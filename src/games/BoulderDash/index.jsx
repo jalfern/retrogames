@@ -406,7 +406,12 @@ const DashGame = () => {
                 ctx.fillStyle = '#a4682e'
                 ctx.fillRect(px + 3 + ((h4 * (TS - 6)) | 0), py + 3 + ((h2 * (TS - 6)) | 0), 2, 2)
             }
-            const shaftShade = 0.05 + (y / H) * 0.26   // #6111: deeper falloff, reads as shaft depth
+            // #7078 art pass: the falloff reads as real shaft depth now —
+            // ~0.51 alpha by the bottom row, not the flat 0.05..0.31 haze it
+            // was, so deep galleries sit under the light instead of reading
+            // as same-flat soil all the way down. Earth stays one tone family
+            // and the settled #6529 rules hold — only the falloff deepens.
+            const shaftShade = 0.09 + (y / H) * 0.42   // reads as shaft depth
             ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
             ctx.fillRect(px, py, TS, TS)
         }
@@ -423,9 +428,22 @@ const DashGame = () => {
                         // #5159 art pass: a cave is not a dead void — a faint
                         // deterministic rock grain keeps dug chambers reading as
                         // caverns while the dirt/cave contrast stays absolute.
-                        if (speck(x, y) > 0.72) {
-                            ctx.fillStyle = 'rgba(122,69,32,0.10)'
+                        // #7078 art pass: deepen the same idea — the cavern gets
+                        // a depth wash that darkens toward the bottom row (mirrors
+                        // the earth falloff), plus a second grain chip at a
+                        // different hash, so a chamber reads as carved rock
+                        // rather than a flat void. One warm hue; sim/rules
+                        // untouched.
+                        const depthShade = 0.06 + (y / H) * 0.16
+                        ctx.fillStyle = `rgba(10,6,3,${depthShade.toFixed(3)})`
+                        ctx.fillRect(px, py, TS, TS)
+                        if (speck(x, y) > 0.66) {
+                            ctx.fillStyle = 'rgba(122,69,32,0.12)'
                             ctx.fillRect(px + ((x * 5 + y * 3) % 10) + 2, py + ((x * 3 + y * 7) % 10) + 2, 2, 2)
+                        }
+                        if (speck(x + 71, y + 13) > 0.82) {
+                            ctx.fillStyle = 'rgba(122,69,32,0.09)'
+                            ctx.fillRect(px + ((x * 7 + y * 5) % 11) + 2, py + ((x * 3 + y * 11) % 10) + 2, 2, 2)
                         }
                         continue
                     }
