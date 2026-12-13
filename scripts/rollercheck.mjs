@@ -518,6 +518,25 @@ const G = await import('../src/games/MarbleRush/ghost.js')
     ok('GHOST: private-mode storage never throws', !threw)
 }
 
+// the visibility toggle (#7149): defaults ON, an explicit off round-trips,
+// corrupt or private-mode storage degrades to ON — the same luxury-not-a-
+// crash rule as the ghost itself
+{
+    const mem = new Map()
+    const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) }
+    ok('GHOST: the toggle defaults to on with an empty store', G.loadGhostOn(store) === true)
+    G.saveGhostOn(store, false)
+    ok('GHOST: an explicit off survives the round-trip', G.loadGhostOn(store) === false && mem.get(G.GHOSTON_KEY) === '0')
+    G.saveGhostOn(store, true)
+    ok('GHOST: turning it back on round-trips', G.loadGhostOn(store) === true && mem.get(G.GHOSTON_KEY) === '1')
+    store.setItem(G.GHOSTON_KEY, 'garbage')
+    ok('GHOST: corrupt toggle storage degrades to on', G.loadGhostOn(store) === true)
+    const hostile = { getItem: () => { throw new Error('private mode') }, setItem: () => { throw new Error('private mode') } }
+    let threw = false
+    try { G.saveGhostOn(hostile, false); G.loadGhostOn(hostile) } catch { threw = true }
+    ok('GHOST: the toggle never throws in private mode and degrades to on', !threw && G.loadGhostOn(hostile) === true)
+}
+
 if (BROWSER) {
     console.log('\n[9] Chrome drive (real keys)')
     const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
@@ -626,6 +645,20 @@ if (BROWSER) {
     // committed — and the first reading is silent, so no pop yet
     ok('ghost: the pace mark is live and placed down-course', gv.mark && gv.mark.op === '0.9' && parseFloat(gv.mark.left) > 0)
     ok('ghost: the trail banks, the sign memory commits, the first reading stays quiet', gv.trail >= 1 && gv.gSign === -1 && gv.pop === false)
+    // the visibility toggle (#7149): a real G keydown during play hides the
+    // whole ghost presence — mesh, trail, pace mark, delta readout — and
+    // persists it; pressing again brings it all back, sign memory re-quiet
+    await page.keyboard.press('g')
+    const gvOff = await page.evaluate(async () => {
+        for (let i = 0; i < 24; i++) await window.__game.frame()
+        return { view: window.__marbleRushTest.ghostView(), stored: localStorage.getItem('marble-rush-ghoston-v1') }
+    })
+    ok('ghost toggle: G hides the ghost — mesh hidden, mark and delta dark, trail drained, sign reset', gvOff.view.on === false && gvOff.view.vis === false && gvOff.view.mark.op === '0' && gvOff.view.dOp === '0' && gvOff.view.trail === 0 && gvOff.view.gSign === 0)
+    ok('ghost toggle: the off state persists to the store', gvOff.stored === '0')
+    await page.keyboard.press('g')
+    const gvOn = await page.evaluate(async () => { await window.__game.frame(); return { view: window.__marbleRushTest.ghostView(), stored: localStorage.getItem('marble-rush-ghoston-v1') } })
+    ok('ghost toggle: G brings the ghost back — mesh placed, mark live, delta reads AHEAD', gvOn.view.on === true && gvOn.view.vis === true && gvOn.view.mark.op === '0.9' && gvOn.view.delta.startsWith('GHOST −'))
+    ok('ghost toggle: the on state persists, the sign memory re-commits silently', gvOn.stored === '1' && gvOn.view.gSign === -1 && gvOn.view.pop === false)
     await page.evaluate(() => {
         localStorage.removeItem('marble-rush-ghost-v1')
         window.__game.reset(1234)

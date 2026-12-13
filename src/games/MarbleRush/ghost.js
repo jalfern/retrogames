@@ -129,3 +129,22 @@ export function saveGhost(store, idx, t, rec) {
         store.setItem(GHOST_KEY, JSON.stringify(all))
     } catch { /* private mode: the ghost is a luxury */ }
 }
+
+// the visibility switch (#7149): does the cabinet render the best-run memory
+// at all? Defaults ON — the ghost is the game's signature; only an explicit
+// off hides it. Corrupt or private-mode storage degrades to ON, the same
+// luxury-not-a-crash rule as the ghost itself. Pure over the store shape, so
+// the Node gate can bite it.
+export const GHOSTON_KEY = 'marble-rush-ghoston-v1'
+
+export function loadGhostOn(store) {
+    try {
+        const raw = store.getItem(GHOSTON_KEY)
+        if (raw == null) return true
+        return !(raw === '0' || raw === 'false')
+    } catch { return true }
+}
+
+export function saveGhostOn(store, on) {
+    try { store.setItem(GHOSTON_KEY, on ? '1' : '0') } catch { /* private mode */ }
+}

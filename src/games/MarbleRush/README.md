@@ -109,6 +109,10 @@ off the bot; humans earn it differently.
    amber behind. The sim never sees any of it: stateHash, autoPad and every
    pinned bot line are byte-identical, and corrupt or private-mode storage
    degrades to no ghost, never to a crash (rollercheck [8b] + `--mutate=ghost`).
+   Visibility toggle (#7149): G during play hides the whole ghost presence —
+   mesh, trail, pace mark, GHOST Δ readout — resets the sign memory (the first
+   reading after it returns is quiet) and persists through
+   `loadGhostOn`/`saveGhostOn`; attract/over keep "any key = roll on".
 3. Tilt controller — deliberately untouched: the pad `method: 'stick'` shape
    is the contract the platform tilt issue will drive.
 4. Surface tone ships (satin/gravel/ice hum per the tagged surface + quiet
