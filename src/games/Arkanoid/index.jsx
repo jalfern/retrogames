@@ -335,6 +335,12 @@ const ArkanoidGame = () => {
         const drawCapsule = (c) => {
             ctx.fillStyle = CAPCOL[c.kind] || '#fff'
             ctx.fillRect(c.x - 7, c.y - 3, 14, 6)
+            // bar 2 (#6800): a falling capsule is motion — a specular glint walks the
+            // shell on the same 2-frame tick cycle the enemies scuttle on, so it reads
+            // as a powered unit, not a dead rect. Render-only: sim never reads this.
+            const frame = Math.floor(gs.tick / 8) % 2
+            ctx.fillStyle = 'rgba(255,255,255,0.5)'
+            ctx.fillRect(c.x - 5 + frame * 8, c.y - 2, 2, 4)
             ctx.strokeStyle = '#06121f'
             ctx.lineWidth = 1
             ctx.strokeRect(c.x - 7.5, c.y - 3.5, 14, 6)
