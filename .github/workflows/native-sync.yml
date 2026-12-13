@@ -4,11 +4,18 @@ name: Native sync
 # (or add to) one open `native-sync` issue for that port, so its native version
 # follows. lane:manual keeps forge lanes and the warden away; Claude works these
 # in studio sessions. Nothing here can block a merge.
+#
+# The closing half (#2442): when a push to main moves a port's OWN native/
+# directory — a catch-up PR — that port's open `native-sync` issue is closed
+# with a link to the catching-up commit, so the thread records what was synced
+# and when. workflow_dispatch is the test path: the catchup job then prints
+# what it WOULD close and closes nothing; the file job never runs on dispatch.
 
 on:
   push:
     branches: [main]
-    paths: ['src/games/**']
+    paths: ['src/games/**', 'native/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,6 +27,7 @@ concurrency:
 
 jobs:
   file:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -51,5 +59,42 @@ jobs:
             else
               gh issue create --title "native-sync: $game" --label native-sync --label lane:manual \
                 --body "$(printf '%s\n\nBring %s up to date with these web changes (native/PORTS.md rules: gameplay follows the web exactly; graphics may improve). Later changes are added below as comments.\n' "$body" "$native")"
+            fi
+          done
+
+  catchup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Close native-sync issues whose port caught up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          DRY: ${{ github.event_name == 'push' && 'false' || 'true' }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE="$AFTER~1"
+          SUBJECT=$(git log -1 --format=%s "$AFTER")
+          # Same "## Ported" table rows as the file job; here the native column
+          # is the thing to watch: a push that moved a port's own directory is
+          # that port's catch-up, so its open native-sync issue closes (#2442).
+          awk '/^## Ported/{on=1;next} /^## /{on=0} on && /^\| / && !/^\| Game \|/' native/PORTS.md | while IFS='|' read -r _ game _web native _rest; do
+            game=$(echo "$game" | xargs)
+            native=$(echo "$native" | tr -d '` ')
+            case "$native" in native/*) ;; *) continue ;; esac
+            files=$(git diff --name-only "$BEFORE" "$AFTER" -- "$native")
+            [ -n "$files" ] || continue
+            n=$(gh issue list --label native-sync --state open --search "in:title \"native-sync: $game\"" --json number,title \
+                  --jq "map(select(.title == \"native-sync: $game\"))[0].number // empty")
+            [ -n "$n" ] || continue
+            if [ "$DRY" = "true" ]; then
+              echo "DRY-RUN: would close #$n (native-sync: $game) — $native moved in $AFTER ($SUBJECT)"
+            else
+              gh issue close "$n" --reason completed --comment "$(printf 'Auto-closed by native-sync.yml (#2442): %s\n\n%s\n\n%s moved %s on main, so this port caught up. The web changes listed above are the record of what was synced — reopen if this push was only a partial catch-up.\n' "$SUBJECT" "$URL" "$native" "$URL")"
+              echo "Closed #$n (native-sync: $game) — $native moved in $AFTER ($SUBJECT)"
             fi
           done
