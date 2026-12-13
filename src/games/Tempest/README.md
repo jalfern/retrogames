@@ -47,16 +47,19 @@ super bullet. `?` pauses. Tap the screen starts and restarts.
 
 ```bash
 npm run lint:tempest               # eslint gate for this game + shared code
-npm run tempestcheck             # 46 Node checks: determinism, ring geometry
+npm run tempestcheck             # 55 Node checks: determinism, ring geometry
                                  # (continuity, wrap, 16·16·32·96 table), the rim
                                  # rule at both longitudes, lane kills, super-bullet
                                  # rake + chain, flipper hinge, pulser homing,
                                  # spinner dive, spawn budget, wave advance + bonus,
                                  # bonus life, death reset, terminal over/win,
-                                 # 4-seed deathless wins + slack rule, and 10 ART
+                                 # 4-seed deathless wins + slack rule, 10 ART
                                  # gates (#298: depth variants per type, hinge on
                                  # the edge line, trail length/width, center glow,
-                                 # hue override, zap decay) via a stub ctx
+                                 # hue override, zap decay) via a stub ctx, and 7
+                                 # entrance-is-heard pins (#7003: one spawn
+                                 # announcement per enemy + the renderer source
+                                 # arm that answers it)
 npm run tempestcheck -- --mutate  # + 4 mutants (rim kill off, lane kill off,
                                  # super pierce off, scoring off) — all must die
 npm run tempestplay            # advisory browser drive (needs npm run dev):
@@ -113,3 +116,20 @@ throughput scheduling, so the harness handicaps the whole economy at once.
 - Far-ring center breathes: radial gradient pulsing with the rim phase.
 - Ship hue rate is tied to wave/score (12°/frame at wave 1, −1 per wave and per
   8k score, floor 4) instead of a flat 6.
+
+## #7003 — the entrance is heard (forge, 2026-12-13)
+
+The sim has always announced every materialization (`spawn` event, `sim.js`),
+but `handleEvents()` had no consumer — enemies popped into the tube in silence
+while fire/kill/death/wave-clear all sounded. Now every entrance gets a faint
+descending **triangle** blip: pulse 1320→880 Hz, flip 990→660, spin 760→480
+(spin rings 0.08 s — the heaviest telegraph on the biggest threat), vol 0.035
+(quieter than fire's 0.045: a warning, not feedback), **panned to the entrance
+longitude** via `posAt(gs, e.A, 0.12).x`, so you hear where the tube is about
+to give something up. Render-only — no sim change, seeded replays bit-exact.
+No waveClear suppression is needed: the sim's law makes the two mutually
+exclusive (a spawn needs `spawned < waveSize`; a clear needs `spawned >=
+waveSize` AND zero enemies alive). The dead `passed` emit stays: it is dead
+only while `rimKill: true`, and deleting it would change the `rimKill: false`
+semantics the mutant suite exercises. `tempestcheck` pins both sides of the
+contract (2 behavioral + 5 source), red-proven pre-fix and by in-place break.
