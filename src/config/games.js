@@ -333,6 +333,12 @@ export const GAMES = [
         component: BeeGame,
         label: 'BEEZEE',
         theme: 'light',
+        // #6872 art pass — the shared shell footer (JALFERN.COM + BEEZEE)
+        // paints its dark watermark directly over the bee's brown thorax
+        // at every frame/resolution, illegible and colliding with the
+        // bee's own silhouette; the game owns its bottom band, so the entry
+        // opts the footer out (Mario #5492 / RaccoonHeist #6613 precedent).
+        footer: 'none',
         description: 'A first-person honeybee flier. Magic Carpet meets Bug\u2019s Life: drop into a summer meadow at knee-height for a bee, hover flower centers to drink nectar and dust pollen, and fly the load home to the hive before the sun sets. Some flowers only show their landing ring in ULTRAVIOLET — flip on your UV eyes and aim dead-center, because the wind absolutely will not aim for you. Webs, wasps, a bird, and the landlord\u2019s pet gecko all have opinions about your flight path.',
         controls: ['Arrows: Yaw left/right, climb/diving pitch', 'Space / Z / A button: Thrust (hold to fly — bees do not idle)', 'Shift / R: Sprint (faster, and wasps respect it)', 'V / UV button: Ultraviolet eyes — deep-cup flowers only answer to UV', 'Fly into the hive mouth to bank your nectar before sundown', WATCH_HELP + ' — the forager that banks the meadows flies you', '?: Pause and read the controls']
     },

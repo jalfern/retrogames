@@ -268,6 +268,17 @@ if (MUT) {
     ok(!/top-[1-5] left-4 right-4 flex/.test(src), 'the HUD row never climbs back under ARCADE/PAUSE (#3916)')
 }
 
+// #6872 (art pass, shell chrome): the shared shell footer (JALFERN.COM + BEEZEE)
+// painted its dark watermark directly over the bee's brown thorax at every
+// frame and resolution — attract, day, UV — so the /beezee registry entry opts
+// `footer: 'none'` (Mario #5492 / RaccoonHeist #6613 precedent). Pin it: the
+// watermark must never ride back over the bee.
+{
+    const src = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const entry = src.slice(src.indexOf("path: '/beezee'"), src.indexOf("path:", src.indexOf("path: '/beezee'") + 10))
+    ok(/^\s*footer:\s*'none',/m.test(entry), 'the /beezee registry entry opts out of the shared shell footer (#6872)')
+}
+
 console.log(`\nbeecheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach(f => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)
