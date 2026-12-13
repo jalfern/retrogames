@@ -600,6 +600,12 @@ export const GAMES = [
         component: MarioKartGame,
         label: 'SUPER MARIO KART',
         theme: 'light',
+        // #6856 QA art pass — the shared shell footer (JALFERN.COM + label)
+        // painted grey text-over-text on the game's own bottom HUD band (the
+        // speed/boost strip and the place chip) in attract AND play. The
+        // in-canvas HUD owns its band (SuperMario #5492 / magic-carpet #5443 /
+        // Frogger #3436 precedent), so the entry opts the footer out.
+        footer: 'none',
         description: 'The SNES classic rebuilt on its own trick: the whole circuit is ONE textured plane rotated and scaled under your kart scanline by scanline — real Mode 7, in canvas, no assets. Five laps of MARIO CIRCUIT from last on the grid against four CPU karts: clip the apex, hold the drift through the hairpin, catch the dash panels on the straight, and take what the ? boxes hand you — a Shell to spin the leader, a Banana for the corner behind you, a Mushroom when the road goes straight. Standing last buys the best items, and the whole GP is proven winnable by the autopilot that scripts the attract demo, tick for tick (it even wins with every item box deleted).',
         controls: ['X: GAS · S: BRAKE · ← → : steer (you cannot turn standing still — the karts work on speed)', 'R / B button: DRIFT — hold through a corner for a tighter arc, and expect the slide', 'Z / A button: use your ITEM — Shell fires forward, Banana drops behind, Mushroom launches', 'HOLD X during the 3-2-1 countdown for a ROCKET START', 'Hit a ? box for an item: last place gets the good ones, and Lap 5 is chaos', 'Hold the dashed DASH PANELS on the straights — they throw you forward', 'Pad (TILT): roll left/right to steer — lean forward is GAS, lean back the BRAKE; DRIFT + ITEM keep their buttons', WATCH_HELP, '?: pause and read the rules of the circuit'],
     },
