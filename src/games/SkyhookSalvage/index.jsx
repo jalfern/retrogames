@@ -42,7 +42,7 @@ import {
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE, rigDeckY,
     CATCH_HEADROOM, RIG_SOLID_BELOW, WINCH_ALT,
-    CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
+    CELLS_MAX, STRIKE_R, STRIKE_WARN, STRIKE_ALT, DODGE_R, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty, rigPay,
     cellTease, TEASE_REACH, salvageTarget, surveyVantage,
@@ -539,7 +539,9 @@ export default function SkyhookSalvageGame() {
         let camInit = false
         let msgs = []           // { text, ttl } — one shown at a time, top-centre
         let attrT = 0
-        const say = (text, ttl = 2.6) => { msgs.push({ text, ttl }); if (msgs.length > 4) msgs.shift() }
+        // #6957 item 4: a payout pre-empts the queue — the intro lines are
+        // never worth hiding a payout (the survey's own feedback).
+        const say = (text, ttl = 2.6, replace = false) => { if (replace) msgs.length = 0; msgs.push({ text, ttl }); if (msgs.length > 4) msgs.shift() }
 
         // — input: keyboard writes THE one pad (the held holder), same channel
         // VirtualControls writes; currentPad('stick') is the single read —
@@ -631,6 +633,10 @@ export default function SkyhookSalvageGame() {
                 } else if (ev.type === 'ping') {
                     audioController.playTone(880, 0.12, 'sine', 0.16)
                     audioController.playTone(1318, 0.2, 'sine', 0.12, 0.1)
+                    // #6957 item 4: the survey pay is the quiet flip it was — say
+                    // it the way the other payouts do, with the same numbers the
+                    // sim awards (sim.js: SURVEY_PAY + (area-1)*50).
+                    say(`SURVEYED  +${SURVEY_PAY + (gs.area - 1) * 50}`, 2.0, true)
                     const v = wreckVis.find((w) => Math.abs(w.w.x - ev.x) < 1 && Math.abs(w.w.z - ev.z) < 1)
                     if (v) v.doneFade = 1
                 } else if (ev.type === 'clear') {
@@ -934,18 +940,25 @@ export default function SkyhookSalvageGame() {
             }
 
             // — the warning burns down with the fuse: the ring is the surge
-            // radius (honest), the pulse quickens as the bolt falls —
+            // radius (honest), the pulse quickens as the bolt falls.
+            // #6957 item 3: when the ship is INSIDE the dodge arc and below
+            // the arc (the surge zone) the hull covers the ring itself, so the
+            // ring and the beam both burn stronger — reading the ring through
+            // the hull is the legibility cue.
             const st = gs.strike
             if (st) {
                 const wy = seaHeight(gs.sea, st.x, st.z, t, gs.storm)
                 const frac = 1 - Math.max(0, st.fuse) / STRIKE_WARN
-                const pulse = 0.5 + 0.5 * Math.sin(t * (5 + frac * 14))
+                const dShip = Math.hypot(s.x - st.x, s.z - st.z)
+                const clear = s.y - wy
+                const urgent = dShip < DODGE_R && clear < STRIKE_ALT + 2
+                const pulse = 0.5 + 0.5 * Math.sin(t * (urgent ? 9 + frac * 22 : 5 + frac * 14))
                 warnRing.visible = true
                 warnRing.position.set(st.x, wy + 0.5, st.z)
-                warnMat.opacity = (0.2 + frac * 0.55) * (0.55 + pulse * 0.45)
+                warnMat.opacity = (urgent ? 0.42 + frac * 0.58 : 0.2 + frac * 0.55) * (0.55 + pulse * 0.45)
                 warnBeam.visible = true
                 warnBeam.position.set(st.x, wy + 35, st.z)
-                warnBeamMat.opacity = 0.04 + frac * 0.08 + pulse * 0.03
+                warnBeamMat.opacity = (urgent ? 0.11 : 0.04) + frac * (urgent ? 0.16 : 0.08) + pulse * (urgent ? 0.05 : 0.03)
             } else {
                 warnRing.visible = false
                 warnBeam.visible = false
@@ -1146,17 +1159,26 @@ export default function SkyhookSalvageGame() {
                 // and target share the frame instead of the hull covering
                 // the very stretch you steer into (#6945 item 1). The want
                 // is law; only the ease lives here — the hash never sees
-                // the camera.
+                // the camera. #6957: an along-axis lift cannot clear the
+                // envelope (the camera→ring line runs straight through the
+                // ~47 m long airship), so the vantage rig also steps aside:
+                // a lateral offset off the forward axis puts the line
+                // camera→ring outside the envelope while keeping both
+                // the nose and the ring in frame.
                 const vant = surveyVantage(gs)
                 vantageBlend += (vant.want - vantageBlend) * Math.min(1, dt * 2.2)
                 const vb = vantageBlend
                 // the envelope is ~47 m long — the chase rig has to sit well
-                // clear of the stern or the ship fills the frame; the
-                // vantage pulls it further back and up
+                // clear of the stern or the ship fills the frame — and the
+                // vantage steps it sideways too, so the look down on the
+                // ring never passes through the hull (the along-axis law
+                // 48+vb*20 / 19+vb*20 stays pure — the §20 mirror pins it)
+                const SIDE = vb * 27
+                const rx = -Math.cos(s.heading), rz = Math.sin(s.heading)
                 camTarget.set(
-                    s.x - fx * (48 + vb * 20) + (Math.random() - 0.5) * shake * 1.6,
+                    s.x - fx * (48 + vb * 20) + rx * SIDE + (Math.random() - 0.5) * shake * 1.6,
                     s.y + 19 + vb * 20 + (Math.random() - 0.5) * shake * 1.2,
-                    s.z - fz * (48 + vb * 20) + (Math.random() - 0.5) * shake * 1.6,
+                    s.z - fz * (48 + vb * 20) + rz * SIDE + (Math.random() - 0.5) * shake * 1.6,
                 )
                 if (!camInit) { camera.position.copy(camTarget); camInit = true }
                 else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3.4))
@@ -1226,6 +1248,7 @@ export default function SkyhookSalvageGame() {
                     (delivered ? ` · RIG +${delivered}` : '')
             }
             if (hud.storm) hud.storm.style.width = `${Math.min(100, gs.storm * 100)}%`
+            if (hud.score) hud.score.textContent = `SCORE ${gs.score}`
             if (hud.alt) hud.alt.textContent = `ALT ${Math.max(0, Math.round(s.y - seaHeight(gs.sea, s.x, s.z, t, gs.storm)))}m`
             if (hud.hdg) {
                 const deg = ((s.heading * 180 / Math.PI) % 360 + 360) % 360
@@ -1458,6 +1481,32 @@ export default function SkyhookSalvageGame() {
             window.__skyhookTest = {
                 start: (seed) => beginRun(seed),
                 state: () => stateOf(gs),
+                // QA (#6957): the vantage camera's live pose — pure read,
+                // never moves the law. Browser proof of the survey vantage.
+                camPose: () => {
+                    camera.updateMatrixWorld()
+                    const v = new THREE.Vector3()
+                    camera.getWorldDirection(v)
+                    const fwd = [v.x, v.y, v.z]
+                    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+                    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+                    const s = gs.ship
+                    const vant = surveyVantage(gs)
+                    const w = vant.idx >= 0 ? gs.wrecks[vant.idx] : null
+                    return {
+                        cam: [Math.round(camera.position.x * 10) / 10, Math.round(camera.position.y * 10) / 10, Math.round(camera.position.z * 10) / 10],
+                        fwd: fwd.map((n) => Math.round(n * 100) / 100),
+                        right: [Math.round(right.x * 100) / 100, Math.round(right.y * 100) / 100, Math.round(right.z * 100) / 100],
+                        up: [Math.round(up.x * 100) / 100, Math.round(up.y * 100) / 100, Math.round(up.z * 100) / 100],
+                        fov: Math.round(camera.fov * 10) / 10,
+                        aspect: Math.round(camera.aspect * 100) / 100,
+                        want: Math.round(vant.want * 1000) / 1000,
+                        blend: Math.round(vantageBlend * 1000) / 1000,
+                        idx: vant.idx,
+                        ship: { x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10, z: Math.round(s.z * 10) / 10, heading: Math.round(s.heading * 1000) / 1000 },
+                        wreck: w ? { x: Math.round(w.x * 10) / 10, z: Math.round(w.z * 10) / 10 } : null,
+                    }
+                },
                 screen: () => screenRef.current,
                 cells: () => gs.cells.map((c) => ({ x: Math.round(c.x), z: Math.round(c.z), r: Math.round(c.r) })),
                 // slice 6: the live wind vector at the hull, from the same law
@@ -1695,17 +1744,22 @@ export default function SkyhookSalvageGame() {
                         rel: (((tg.bearing - gs.ship.heading) * 180 / Math.PI) % 360 + 360) % 360,
                     }
                 },
-                // #6965: arm a bolt by hand — the tell proof needs a pending
-                // strike on demand, at a bearing the driver chooses (rel 0 =
-                // straight ahead of the nose; forward is (sin h, cos h), the
-                // sim's own law). nextStrike is parked so the cadence does not
-                // stack a second bolt on the fuse being proven.
-                strike: (dist = 60, bearingDeg = 0) => {
+                // #6965 + #6957: arm a bolt at the sim's own forward law —
+                // the tell proof wants a pending strike on demand at a
+                // bearing the driver chooses; the ring-legibility shot wants
+                // the ship parked low inside the surge band. cadence parked
+                // so the fuse holds. clear defaults to 25 m (inside the
+                // surge band); pass clear = null to arm without moving the ship.
+                strike: (dist = 60, bearingDeg = 0, clear = 25) => {
                     const s = gs.ship
                     const b = s.heading + bearingDeg * Math.PI / 180
                     gs.strike = { x: s.x + Math.sin(b) * dist, z: s.z + Math.cos(b) * dist, fuse: STRIKE_WARN }
                     gs.nextStrike = 99
-                    return `strike armed ${dist} m at rel ${Math.round(bearingDeg)}° — fuse ${STRIKE_WARN}s`
+                    if (clear != null) {
+                        s.speed = 0; s.pvx = 0; s.pvz = 0
+                        s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + clear
+                    }
+                    return `strike armed ${dist} m at rel ${Math.round(bearingDeg)}° (clear ${clear ?? 'ship unchanged'} m, fuse ${STRIKE_WARN} s)`
                 },
                 // #6965: the strike tell's live read — the browser proof checks
                 // the ring's depth law, the rim chevron and the fuse text
@@ -1843,6 +1897,7 @@ export default function SkyhookSalvageGame() {
                     <div ref={(el) => { hudRef.current.carry = el }} style={{ color: '#8fa8b5', fontSize: narrowUI ? 8 : 10, marginTop: 2, whiteSpace: 'normal', lineHeight: 1.3, letterSpacing: 0.8, opacity: 0, transition: 'opacity 120ms' }}></div>
                 </div>
                 <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap', flex: '0 0 auto', minWidth: narrowUI ? 82 : 120 }}>
+                    <div ref={(el) => { hudRef.current.score = el }} style={{ color: '#e8f2f7', fontSize: narrowUI ? 11 : 13, fontWeight: 700, letterSpacing: 2, marginBottom: 2 }}>SCORE 0</div>
                     <div ref={(el) => { hudRef.current.alt = el }}>ALT 42m</div>
                     <div ref={(el) => { hudRef.current.hdg = el }}>HDG 000</div>
                     <div ref={(el) => { hudRef.current.salv = el }} style={{ color: '#ffb35c', opacity: 0.55 }}>SALV ---</div>
@@ -1855,8 +1910,15 @@ export default function SkyhookSalvageGame() {
                 on-frame ones). The draw loop positions and rotates it. */}
             <div ref={(el) => { hudRef.current.chev = el }} style={{
                 position: 'absolute', left: 0, top: 0, zIndex: 5, pointerEvents: 'none',
-                display: 'none', color: '#ffb35c', fontSize: 16, lineHeight: 1,
-                fontFamily: 'ui-monospace, monospace', textShadow: '0 1px 5px #000',
+                display: 'none', color: '#ffb35c', fontSize: narrowUI ? 26 : 16, lineHeight: 1,
+                fontFamily: 'ui-monospace, monospace',
+                // #6957 item 8: on small viewports the rim is a thin strip of
+                // dark sea — the glyph needs a stronger shadow and a dark pill
+                // behind it to read
+                textShadow: narrowUI ? '0 2px 2px #000, 0 0 10px #000, 0 0 16px rgba(0,0,0,0.9)' : '0 1px 5px #000',
+                padding: narrowUI ? '2px 4px' : '0',
+                background: narrowUI ? 'rgba(8,16,22,0.55)' : 'none',
+                borderRadius: narrowUI ? 3 : 0,
             }}>▲</div>
 
             {/* #6965: the strike tell owns the rim — shown only when the
