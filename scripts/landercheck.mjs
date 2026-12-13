@@ -21,7 +21,7 @@
 //                 energy law are load-bearing, not padding.
 
 import { genTerrain, terrainY, padAt, WORLD_W, NPTS, STEP, GROUND_MIN, GROUND_MAX } from '../src/games/LunarLander/terrain.js'
-import { makeGame, step, stateHash, CFG, ORBIT_Y, TARGET_CYCLES } from '../src/games/LunarLander/sim.js'
+import { makeGame, step, stateHash, CFG, ORBIT_Y, TARGET_CYCLES, snapshotGame, restoreGame } from '../src/games/LunarLander/sim.js'
 import { plan, decide } from '../src/games/LunarLander/planner.js'
 
 let pass = 0, fail = 0
@@ -44,6 +44,37 @@ ok('every campaign reaches a terminal state within budget', RUNS.every(({ r }) =
     }
     ok('identical script → identical state hash (no wall-clock / Math.random)',
         ha.length > 4 && ha.every((h, i) => h === hb[i]))
+}
+
+section('SNAPSHOT / RESTORE')
+{
+    // #6769 — the contract round-trips the sim through JSON (snapshot → restore
+    // → step → restore). The Float64Array heightmap comes back from JSON as a
+    // plain object with no .length, and the horizon band — which divides by
+    // pts.length — saw NaN and threw createLinearGradient every frame after
+    // release(). These pins hold the rehydration, in the module the cabinet flies.
+    const g = makeGame(7)
+    for (let i = 0; i < 120; i++) step(g, { rot: 0, thrust: i % 37 < 18 })
+    const hBefore = stateHash(g)
+    const snap = snapshotGame(g)
+    ok('snapshot heightmap is a real Array of NPTS (not the JSON corpse of a Float64Array)',
+        Array.isArray(snap.terrain.pts) && snap.terrain.pts.length === NPTS)
+    const r1 = restoreGame(snap)
+    ok('restore rehydrates a Float64Array of NPTS',
+        r1.terrain.pts instanceof Float64Array && r1.terrain.pts.length === NPTS)
+    ok('restored state hashes identical to the snapshot source', stateHash(r1) === hBefore)
+    ok('every height survives the round-trip bit-for-bit',
+        r1.terrain.pts.every((v, i) => v === g.terrain.pts[i]))
+    ok('restore does not mutate its input — double-restore is stable (#381)',
+        Array.isArray(snap.terrain.pts) && snap.terrain.pts.length === NPTS
+        && stateHash(restoreGame(snap)) === hBefore && stateHash(restoreGame(snap)) === hBefore)
+    // the pre-fix snapshot shape — a JSON-corpse heightmap object — must still restore
+    const ptsArr = Array.from(g.terrain.pts)
+    const legacy = { terrain: { pts: Object.fromEntries(ptsArr.map((v, i) => [String(i), v])), pads: g.terrain.pads, idx: g.terrain.idx } }
+    const r2 = restoreGame(legacy)
+    ok('a JSON-corpse heightmap (plain-object shape) also restores',
+        r2.terrain.pts instanceof Float64Array && r2.terrain.pts.length === NPTS
+        && r2.terrain.pts.every((v, i) => v === g.terrain.pts[i]))
 }
 
 section('TERRAIN')

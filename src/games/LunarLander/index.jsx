@@ -14,7 +14,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, stateHash, CFG, ORBIT_Y, TARGET_CYCLES, W, H, padSpan } from './sim.js'
+import { makeGame, step, stateHash, CFG, ORBIT_Y, TARGET_CYCLES, W, H, padSpan, snapshotGame, restoreGame } from './sim.js'
 import { attractFrame, DIM } from './attract.js'
 import { terrainY, WORLD_W, PAD_SLOTS, STEP } from './terrain.js'
 import { plan, decide } from './planner.js'
@@ -351,12 +351,17 @@ const LunarLanderGame = () => {
                 for (let i = 0; i < tp.length; i++) rs += tp[i]
                 const ridgeY = rs / tp.length
                 const top = cam.py(ridgeY + 120, camY), bot = cam.py(ridgeY - 4, camY)
-                const hz = ctx.createLinearGradient(0, top, 0, bot)
-                hz.addColorStop(0, 'rgba(110,170,255,0)')
-                hz.addColorStop(0.65, 'rgba(120,180,255,0.11)')
-                hz.addColorStop(1, 'rgba(110,170,255,0)')
-                ctx.fillStyle = hz
-                ctx.fillRect(0, top, W, bot - top)
+                // #6769 — the band is cosmetic; it must never be able to kill a
+                // frame. Refuse to build the gradient unless both edges are finite
+                // (a corrupted heightmap yields NaN here, not a throw).
+                if (Number.isFinite(top) && Number.isFinite(bot)) {
+                    const hz = ctx.createLinearGradient(0, top, 0, bot)
+                    hz.addColorStop(0, 'rgba(110,170,255,0)')
+                    hz.addColorStop(0.65, 'rgba(120,180,255,0.11)')
+                    hz.addColorStop(1, 'rgba(110,170,255,0)')
+                    ctx.fillStyle = hz
+                    ctx.fillRect(0, top, W, bot - top)
+                }
             }
             // the orbit line: a faint dashed rail where the orbiter runs
             ctx.strokeStyle = 'rgba(140,170,230,0.25)'
@@ -604,8 +609,8 @@ const LunarLanderGame = () => {
                     orbX: gs.orb.x, orbVx: gs.orb.vx, seed: gs.seed, hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
-                snapshot: () => JSON.parse(JSON.stringify(gs)),
-                restore: (s) => { gs = s },
+                snapshot: () => snapshotGame(gs),
+                restore: (s) => { gs = restoreGame(s) },
             })
             mountDbg({
                 title: 'LUNAR LANDER',
