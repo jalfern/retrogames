@@ -19,7 +19,8 @@
 //   rule is asserted both ways by beecheck; it is the load-bearing line.
 // - Hazards are four, cheap, and each is *posed* where autopilot will meet one:
 //   webs (stuck, the clock bleeds), wasps (patrol, aggro, sting), a bird
-//   (dive from the sun when you are high and over grass), and a pet gecko on
+//   (commits its strike where a HIGH bee was — break away and it misses, and a
+//   pass that finds no strike departs and returns; #6906), and a pet gecko on
 //   the hive rock (tongue-lash if you linger under it while loading).
 // - Everything random is mulberry32 off one seed: attract demo, harness and
 //   player share one deterministic world per seed.
@@ -164,7 +165,7 @@ export function newGame(gardenIdx = 0, seedShift = 0) {
         health: CFG.health,
         scare: 0,
         goalId: -1,
-        bird: { on: false, x: 0, y: 24, z: 0, mode: 'cruise', t: 0 },
+        bird: { on: false, x: 0, y: 24, z: 0, mode: 'cruise', t: 0, sx: 0, sy: 0, sz: 0 },
         events: [],
         windSeed: mulberry32(world.seed ^ 0x9e3779b9),
     }
@@ -334,7 +335,16 @@ export function step(g, input = {}) {
         }
     }
 
-    // ---- bird: cruises; dives if the bee is high and clear of grass ----
+    // ---- bird: cruises; commits a strike where the bee WAS, and re-arms ----
+    // (#6906: two probes found this hazard dead in two directions. The old dive
+    // re-homed on the bee's LIVE position every tick at 15 m/s — the bee tops
+    // out at 13 sprinting — so once it triggered, a hit was certain: no
+    // counterplay, against this game's own law ("a hazard that cannot be met is
+    // scenery"). And the dive window (bird.t > 3) only opens for the first ~9 s
+    // of a pass: miss it and the bird cruised on forever at 18 m as an inert
+    // shadow (probe: bird.on=true, t=-18 at g.t=30). Now the strike LOCKS the
+    // bee's position and flies it ballistically — break away and it misses —
+    // and a pass whose window expires departs and returns on a timer.
     const bird = g.bird
     bird.t -= dt
     if (!bird.on && bird.t <= 0) {
@@ -352,19 +362,34 @@ export function step(g, input = {}) {
             bird.x += (b.x - bird.x) / toB * 8 * dt
             bird.z += (b.z - bird.z) / toB * 8 * dt
             bird.y = 18 + Math.sin(g.t * 2) * 2
-            if (toB < 14 && b.y > 2.2 && bird.t > 3) bird.mode = 'dive'
-        } else {
-            const dx = b.x - bird.x, dy = b.y - bird.y, dz = b.z - bird.z
+            if (toB < 14 && b.y > 2.2 && bird.t > 3) {
+                bird.mode = 'dive'
+                bird.sx = b.x; bird.sy = b.y; bird.sz = b.z
+                g.events.push({ type: 'dive' })
+            } else if (bird.t <= 0) {
+                // window expired without a strike: the hawk loses interest and
+                // repositions — it comes back on the timer, never a shadow.
+                bird.on = false
+                bird.t = 7 + g.windSeed() * 7
+            }
+        } else if (bird.mode === 'dive') {
+            // committed: fly the LOCKED point, not the bee's new one
+            const dx = bird.sx - bird.x, dy = bird.sy - bird.y, dz = bird.sz - bird.z
             const dd = Math.hypot(dx, dy, dz) || 1
             const s = 15 * dt
             bird.x += dx / dd * s; bird.y += dy / dd * s; bird.z += dz / dd * s
-            if (dd < 0.9 && b.grace <= 0 && b.stuck <= 0) {
+            // contact is still contact: fly INTO the strike path and it stings
+            const bd = Math.hypot(b.x - bird.x, b.y - bird.y, b.z - bird.z)
+            if (bd < 0.9 && b.grace <= 0 && b.stuck <= 0) {
                 b.grace = CFG.stingGrace
                 hurt(g, 'bird')
                 bird.mode = 'pull'
                 bird.t = 4
+            } else if (dd < 0.6 || bird.y < CFG.skyMin + 0.5) {
+                // struck where the bee WAS — miss, pull up, reposition
+                bird.mode = 'pull'
+                bird.t = 4
             }
-            if (bird.y < CFG.skyMin + 0.5) { bird.mode = 'pull'; bird.t = 4 }
         }
         if (bird.mode === 'pull') {
             bird.y += 10 * dt

@@ -621,6 +621,8 @@ const BeeGame = () => {
                 else if (e.type === 'sting') { audioController.playSweep(300, 80, 0.3, 'sawtooth', 0.13); audioController.playNoise(0.18, 0.1) }
                 else if (e.type === 'web') { audioController.playNoise(0.22, 0.05); audioController.playSweep(240, 150, 0.2, 'triangle', 0.05) }
                 else if (e.type === 'spill') audioController.playSweep(620, 220, 0.15, 'sine', 0.07)
+                // #6906: the dive lock — a hard falling screech the instant the bird commits.
+                else if (e.type === 'dive') audioController.playSweep(1500, 340, 0.38, 'sawtooth', 0.085)
                 // #3150: the steer tick — you hear which way the bee leans. Quiet on
                 // purpose: this fires at every turn, not just at events.
                 else if (e.type === 'steer') {
