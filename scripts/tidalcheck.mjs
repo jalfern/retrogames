@@ -404,6 +404,9 @@ if (MUT) {
         // imported constants; a constant change is caught by the race-level
         // pins, a formula change by the mirrors.
         sprintflat: { from: 'const V_THRUST = V_BOOST * V_BOOST', to: 'const V_THRUST = 1', note: 'the squared promise dies — boost re-throttles to cruise (#6886)' },
+        // #6861 item 7 — the clock-attack call goes silent: TT falls back to
+        // RACE's shared countdown sting with no mode tell.
+        ttmute: { file: 'src/games/TidalRush/index.jsx', from: 'sfx.ttStart()', to: '', note: 'TIME TRIALS starts in silence — the stopwatch wind-up is dead (#6861 item 7)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -5165,6 +5168,21 @@ console.log('\n24. the hull reflection (rung 9)')
     // the TT seeds must differ from each other AND from the fresh-seed race
     // space's first draws — a fixed course is only fixed if it is chosen.
     ok('TT: the two bay seeds differ', TT_SEEDS.sunny !== TT_SEEDS.storm)
+}
+
+// ---- #6861 item 7: the clock-attack start cue ------------------------------
+// TT shares RACE's countdown; the cue is presentation only — a stopwatch
+// wind-up fired exactly once inside the TT branch of startRace, on the house
+// audioController path. The ttmute mutant deletes the call: these pins must
+// go red when it does.
+{
+    const jsxTT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('TT cue: the wind-up is defined on the house audio path',
+        jsxTT.includes("ttStart: () => { audioController.playTone(523, 0.05, 'square', 0.1); audioController.playTone(523, 0.05, 'square', 0.1, 0.09); audioController.playSweep(523, 784, 0.24, 'triangle', 0.11, 0, 0.18) }"))
+    ok('TT cue: the call sits in the TT branch, right after startRaceWith',
+        jsxTT.includes('startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])\n                sfx.ttStart()'))
+    ok('TT cue: exactly one call site — no double-sting, no leak into RACE',
+        jsxTT.split('sfx.ttStart()').length === 2)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
