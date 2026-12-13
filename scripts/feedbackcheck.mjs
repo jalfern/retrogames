@@ -1160,6 +1160,43 @@ ok('demo: injector exposes __demoFeedback in plain Node',
 // ships a decorative seed: feedbackreplay opens the game with the report's
 // seed and the game rolls a new world. Static law per game: if the file wires
 // exposeFeedbackState with a seed key, it must also consume seedFromQuery.
+//
+// The old scan `exposeFeedbackState\([\s\S]*?\bseed:` walked the lazy gap past
+// the state getter and matched ANY `seed:` later in the file: MarioKart's
+// confetti particle field `seed: jit(tick…)` (#7074) flagged the seedless title
+// as a seed reporter (red main, 2026-12-13). Extract each call by balanced
+// parens — skipping strings and comments — and judge only the call's own text.
+function feedbackCallBodies(src) {
+    const bodies = []
+    const re = /exposeFeedbackState\s*\(/g
+    let m
+    while ((m = re.exec(src))) {
+        let i = m.index + m[0].length
+        const start = i
+        let depth = 1
+        let quote = null
+        let lineComment = false
+        let blockComment = false
+        while (i < src.length && depth > 0) {
+            const c = src[i]
+            const n = src[i + 1]
+            if (lineComment) { if (c === '\n') lineComment = false }
+            else if (blockComment) { if (c === '*' && n === '/') { blockComment = false; i++ } }
+            else if (quote) {
+                if (c === '\\') i++
+                else if (c === quote) quote = null
+            } else if (c === '/' && n === '/') { lineComment = true; i++ }
+            else if (c === '/' && n === '*') { blockComment = true; i++ }
+            else if (c === '"' || c === "'" || c === '`') quote = c
+            else if (c === '(') depth++
+            else if (c === ')') depth--
+            i++
+        }
+        bodies.push(src.slice(start, i - 1))
+    }
+    return bodies
+}
+const callReportsSeed = (src) => feedbackCallBodies(src).some((b) => /\bseed:/.test(b))
 const gcSrc = readFileSync(new URL('../src/utils/gameContract.js', import.meta.url), 'utf8')
 ok('seedpin: gameContract exports seedFromQuery (the shared half)', /export function seedFromQuery/.test(gcSrc))
 ok('seedpin: helper takes integers only (junk -> null, keep own RNG)',
@@ -1174,7 +1211,7 @@ for (const d of readdirSync(new URL('../src/games/', import.meta.url), { withFil
     const f = new URL(`../src/games/${d.name}/index.jsx`, import.meta.url)
     let src = ''
     try { src = readFileSync(f, 'utf8') } catch { continue }
-    const reportsSeed = /exposeFeedbackState\([\s\S]*?\bseed:/.test(src)
+    const reportsSeed = callReportsSeed(src)
     const pinsSeed = /seedFromQuery\s*\(/.test(src)
     if (reportsSeed) reportingGames++
     if (reportsSeed && !pinsSeed) unpinneable.push(d.name)
@@ -1280,7 +1317,7 @@ const dosShellSrc = readFileSync(new URL('../src/components/DosShell.jsx', impor
 ok('dos: DosShell reports seedless {tick,score,done} while mounted and cleans up',
     /exposeFeedbackState\(\s*\(\)\s*=>\s*\(\{\s*tick\b/.test(dosShellSrc)
     && /score: 0/.test(dosShellSrc) && /done: false/.test(dosShellSrc)
-    && !/exposeFeedbackState\([\s\S]*?\bseed:/.test(dosShellSrc)
+    && !callReportsSeed(dosShellSrc)
     && /unexposeFeedbackState\(\)/.test(dosShellSrc))
 // The two hand-rolled emulator mounts carry the same honest shape in their own
 // files (they cannot reuse DosShell: KingsQuest has its own key/pixel seams,
@@ -1290,7 +1327,7 @@ for (const t of ['KingsQuest', 'Zork']) {
     ok(`dos: ${t} reports seedless {tick,score,done} and cleans up`,
         /exposeFeedbackState\(\s*\(\)\s*=>\s*\(\{\s*tick\b/.test(src)
         && /score: 0/.test(src) && /done: false/.test(src)
-        && !/exposeFeedbackState\([\s\S]*?\bseed:/.test(src)
+        && !callReportsSeed(src)
         && /unexposeFeedbackState\(\)/.test(src))
 }
 
@@ -1400,7 +1437,7 @@ for (const d of readdirSync(new URL('../src/games/', import.meta.url), { withFil
     // Emulator titles mount through the shared shell (Ultima I–V, batch 21):
     // the report lives in DosShell.jsx, so resolve that import before judging.
     if (!/exposeFeedbackState\(\s*\(\)\s*=>\s*\(\{/.test(src) && /from ['"][^'"]*components\/DosShell['"]/.test(src)) src += '\n' + dosShellSrc
-    if (/exposeFeedbackState\(\s*\(\)\s*=>\s*\(\{/.test(src) && !/exposeFeedbackState\([\s\S]*?\bseed:/.test(src)) seedlessReporters++
+    if (/exposeFeedbackState\(\s*\(\)\s*=>\s*\(\{/.test(src) && !callReportsSeed(src)) seedlessReporters++
 }
 ok('seedless: at least 28 titles report without a seed (BardsTale + fixed-world + deco batches + the emulator tier: Ultima I–V, KingsQuest, Zork)', seedlessReporters >= 28, `${seedlessReporters} seedless reporters`)
 
