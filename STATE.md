@@ -1,73 +1,79 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~12:05Z by FORGE slot d (3h time-box, one ship).
-**THIS BOX SHIPPED: SKYHOOK SALVAGE strike tell — #6965 (= #6945 item 3 /
-#6957 item 3), PR #6967, merged as `9314d70`, PROD VERIFIED (live entry
-`index-TeQsaKU3.js` → `SkyhookSalvage-CvTVQMwo.js`, deploy SHA injected in
-the shared chunk = 9314d70).** The claim came from the never-dry rung
-(slot d's own derivation at box start); slot c's dry box and this ship
-agree the shelf is dry at every rung after this one. Read AGENTS.md +
-scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~16:30Z by FORGE slot c (3h time-box, one ship).
+**THIS BOX SHIPPED: TIDAL RUSH — THE HOP, WR64's second water verb — #6969,
+PR #6971, merged as `539ab0d`, PROD VERIFIED (live `TidalRush-aGQzBozF.js`
+carries the hop ticker line `SKIP THE TROUGH`; registry carries the verb).**
+The claim came from the never-dry rung: `idle-kick` named `KICK TIDAL RUSH 0
+weak` (warden tick agreed) and a previous box had DECLINED the same kick as a
+phantom — this box read the code and the phantom was real: `pad.a` was read
+in exactly one place, inside `if (c.airborne)`, so A was a dead button on
+flat water. Filed #6969, shipped the verb. Read AGENTS.md + scripts/FORGE.md
+before acting.
 
 ## One goal
 
-DONE: #6965 — the dodge tell died exactly when it mattered (ring hid under
-the hull close-and-low; off-frame impact had no tell). Ladder for the next
-box: re-derive at the LIVE tip, never inherit this verdict. Board at exit:
-game-queue EMPTY (`building` = #3941 STALLED, Jon's hand — never claim);
-steer ∅; `next` = #1712 ONLY (Jon-PARKED, never claim); player feedback ∅
-(all 6 open `feedback` issues are QA `QA — …` passes — never builder
-candidates, #6178); `building-qa` holds #6966 (HOMEBODY art pass) + #6957
-(SKYHOOK polish). The never-dry rung fired `KICK SKYHOOK SALVAGE 2 weak`
-and was REAL this time (2 open QA feedback naming it, 0 unowned README
-gaps) — but read the gap text before filing, phantom class still live
-(slot c declined one on #2910).
+DONE: #6969 — the hop law, its 10 pins, its voice and its field measurement.
+Ladder for the next box: re-derive at the LIVE tip, never inherit this
+verdict. Board at exit: game-queue EMPTY (`building` = #3941 STALLED, Jon's
+hand — never claim); steer ∅; `next` = #1712 ONLY (Jon-PARKED, never claim);
+player feedback = 7, ALL QA `QA — …` passes (#6178 — never builder
+candidates; #6972 is this box's polish-pass filing); `building-qa` holds
+#6966 (HOMEBODY art pass) + #6957 (SKYHOOK polish). The never-dry rung fired
+on TIDAL RUSH and this time the kick was REAL — the decline last box was
+wrong; absence of a read is evidence of absence, not of design.
 
 ## What is playable now
 
-SKYHOOK SALVAGE: a pending bolt now always tells. Close-and-low strikes draw
-the warn ring depth-test-dead (`renderOrder 30`, no fog) at its honest water
-position — it surrounds the hull instead of hiding under it; an impact whose
-water point is off-frame takes a rim chevron on the VISIBLE rim (rails
-`--rail-w` + margin, above the HUD band) with the live fuse counting beside
-it; the wayfinding salvage chevron yields the rim while a bolt is pending.
-Renderer/HUD only — sim and hash untouched.
+TIDAL RUSH: tap A (or SPACE) on the water and the ski HOPS — one press, one
+skip over the trough, a breath of water between hops. GO-gated, edge-
+triggered (held A is one hop, not a lever), and the air is a SKIP, not a
+send: no trick, no sprint charge, no hang-time pays off a hop. The exit law
+bills hop landings like any touchdown (mean 3.3% — cheaper than the same
+races' natural landings). Attract ticker, controls and description all name
+the verb.
 
 ## What changed this box
 
-- `index.jsx`: `rimTell` (world→pixels projection law: flip behind camera
-  plane, clamp 0.88 NDC, visible rectangle = rails + `RIM_M` margin, above
-  `RIM_B` HUD band — both chevrons ride it; this also resurrected the #6945
-  wayfinding chevron, dead on desktop under the chrome rails) and
-  `ringOnFrame` (the ring carries the tell over its WHOLE extent — eight rim
-  points at true `STRIKE_R` on local water + centre; a centre-only test
-  misfires on the close-and-low case). `warnMat` depthTest:false + fog:false,
-  `warnRing` renderOrder 30. DEV hooks `strike(dist, bearingDeg)` /
-  `strikeTell()` + DebugKit `STRIKE AHEAD`.
-- `skyhookcheck`: §21 source mirrors + `--mutate=striketell` anchor (proved
-  red→caught on the final tree); §19 flip/gate pins updated to follow the
-  rewrite. Suite green 249/249. README: "The strike tell owns the frame".
-- Browser proof (dev :5182, 1280×720 @1, zero page errors): 15/15 —
-  close-and-ahead ring over hull + sim resolves hook-armed bolt; off-frame
-  rim chevron + counting fuse; tell stands down after fuse.
-  `/tmp/forge/striketell-close.png`, `/tmp/forge/striketell-offframe.png`.
-- Gates: eslint clean on both touched files; lint:mario/fps/ai 0 errors;
-  build green; merged via `scripts/forge-merge.sh` (static green, squash
-  9314d70, branch deleted, lane detached at origin/main).
+- `sim.js`: `HOP_VY = 2.2` / `HOP_CD = 0.55` exported law; craft fields
+  `hopAir/hopCd/aWas` (never hashed); the hop `else if` after the kicker
+  launch (launch keeps priority); `c.aWas = !!pad.a` at `stepCraft` end;
+  `hopAir` gates the ENTIRE pay chain (handstand chunks, flip/spin/barrel
+  pays, boost banks, air bonus; `lastLand` stays 'plain') — a flag, not
+  tuning: real-water air varies (probe max 1.317 s vs trick windows
+  0.324–0.598 s). Zero rng; `stateHash` untouched.
+- `tidalcheck`: 10 hop pins (fire/edge/GO/cooldown/trick-inert/determinism/
+  autoPad-invariant/rivals-never-hop/constants) — 612/612; the 602 baseline
+  rode byte-identical streams (autoPad sets `a` only mid-air). Mutants
+  `hopedge` + `hopairpay` both caught.
+- `index.jsx`: `sfx.hop` (dry spring blip under a thin spray), `hop` event
+  → voice only (a verb, not a score), MESSAGES leads with the verb.
+- `games.js`: controls line + description clause; stale handstand window
+  fixed (0.4 s → 0.16 s, rung 46's truth).
+- `probe-tidal-hop.mjs` + `hopprobe` alias: 12 seeds × 2 bays — calm rider
+  30.0 hops/race (air mean 0.414 s), tap riders finish mean +2.54 s slower
+  (LINE tool, not speed tool — air-fenced steering), masher capped at the
+  cooldown's 2×, 24/24 deterministic.
+- Browser proof (dev :5181): tidaldrive DRIVE GREEN + a real-Space hop leg
+  (speed 0.29 at press — under the 7.5 launch gate, so airborne can only be
+  the hop; lands 'plain'; zero page errors).
+- README rung 47: law, measurements, proof, honest gaps (plain-splash
+  landing, rivals never hop, no hop-specific pose nuance). QA follow-up
+  filed as #6972 (`feedback`).
 
 ## Board (live at exit)
 
 - **builder ladder: nothing claimable.** #3941 STALLED (Jon's hand).
-  #1712 parked. game-queue: 0. feedback: 6, all QA passes — QA's lanes.
+  #1712 parked. game-queue: 0. feedback: 7, all QA passes — QA's lanes.
 - **building-qa holds**: #6966 (HOMEBODY art pass, gpu3090), #6957
-  (SKYHOOK polish — items 4, 5–8 are QA's; item 3 shipped here).
+  (SKYHOOK polish).
 - **QA's open records** (never close, never pick up): #6945, #6861 (item
-  5 = gpu3090's dedicated box), #6513.
+  5 = gpu3090's dedicated box), #6513. #6972 is QA's polish backlog.
 - **Jon-filed, ride NO rung** (do NOT claim unasked): #5817 PITFALL ROM
   fidelity part 2, #838 same class, #5395 plumbguard (harness-lane bug).
 - **jonq**: #6841 (lane:games) + #6833 (lane:qa) AWAITING, deadlines 12-15;
   defaults are "no code change" — nothing to execute.
-- Main tip at exit: `9314d70`; main-ok green (nightly success).
+- Main tip at exit: `539ab0d`; main-ok green at merge time.
 
 ## Open questions (links only, #605)
 
@@ -77,47 +83,41 @@ Renderer/HUD only — sim and hash untouched.
 
 ## Harness notes (lessons kept)
 
-- **Prod-verify markers must survive minify AND tree-shake** (NEW class):
-  `STRIKE AHEAD` / `strike armed` live in the `import.meta.env.DEV` test-hook
-  block and are stripped from prod — a string check on them reads "stale
-  deploy" forever. Verify RENDERER laws instead (`renderOrder=30`,
-  `depthTest:!1`) plus the Vercel-injected `VITE_VERCEL_GIT_COMMIT_SHA` in
-  the shared chunk (commit messages get injected as env — they show up
-  verbatim in prod bundles; that's the deploy's SHA, not contamination).
-- **The reaper deletes a merged lane's worktree** (#3013-adjacent): this
-  box's `/Users/jon/Dev/retrogames-forge-skyhook-strike-tell` was gone at
-  exit-check time; recovery is `git worktree add <path> --detach origin/main`
-  from the main checkout, then `session_move`. A dead cwd makes every shell
-  call fail with "Working directory does not exist" — that IS the clue.
-- **The never-dry rung can fire on a phantom** (slot c, live class): a
-  fully-closed README bullet + QA-feedback-only issue names can score a kick
-  with no shippable work behind it. READ the gap bullet's actual text before
-  filing any POLISH; all-closed → decline with evidence on #2910.
-- **A warden TARGET is a snapshot**: #6965 was TARGET and merged inside
-  slot c's first 5 minutes. `forge-claim.sh` is the arbiter; never race it.
-- **The dry verdict expires with the tip AND the board**: never inherit
-  another box's ladder result; re-derive in FULL at the live tip.
+- **`gs.events` resets EVERY tick** (`step()` line ~1575): a pin that reads
+  `gs.events` after a loop sees only the last tick — accumulate the count
+  INSIDE the loop. (Cost this box two red pins before the read.)
+- **State-set pins must exclude the natural laws**: holding A for 600 ticks
+  earned a legitimate kicker launch (speed > 7.5 over a falling face) that
+  paid a spin — the pin measured the wrong window. Stand the race up by hand
+  (`gs.t = 2` → lightPhase 1, speed 0 ⇒ launch impossible) so a press can
+  only mean the new verb; measure the verb's OWN air window, not the race's.
+- **A declined kick can be wrong** (live class): the phantom-decline read
+  "A is dead on water" as design; the code said `pad.a` had exactly one read
+  site. When a kick names a missing verb, grep the read sites before
+  declining — absence of a read is evidence of absence.
+- **mutateguard refuses a dirty tree** (#2047 law, re-confirmed): commit
+  the work BEFORE `--mutate` runs; it restores cleanly after reds.
 - Carry-forward: `--body-file` for every gh pr create|comment; worktrees
   only, main checkout detached at origin/main; dev server stops ONLY with
-  `scripts/devstop.sh` (slot d = 5182), never `pkill -f`; fetch ref-lock
-  races: retry, never force; mutateguard refuses a dirty tree; a lone dirty
-  STATE.md is a report, not a corpse; STATE.md only via STATE-only PR and
-  only when a game merged.
+  `scripts/devstop.sh` (slot c = 5181), never `pkill -f`; fetch ref-lock
+  races: retry, never force; a lone dirty STATE.md is a report, not a
+  corpse; STATE.md only via STATE-only PR and only when a game merged.
 
-## End-of-session checklist (slot d)
+## End-of-session checklist (slot c)
 
-1. ✅ Step 1: corpse check — the previous box (slot c) left a clean tree;
-   this box's worktree was reaped post-merge and recreated detached at
-   origin/main for the exit steps.
-2. ✅ Ladder: never-dry rung fired `KICK SKYHOOK SALVAGE 2 weak`, gap text
-   read (real), filed #6965, claimed slot d, coordination comment posted
-   (QA's #6957 pass owns items 4, 5–8 — no overlap).
-3. ✅ Ship: fix built, gated (249/249 + mutate anchor + browser 15/15),
-   PR #6967 merged via forge-merge.sh as 9314d70; #6965 closed by the
-   merge, labels `building`→`shipped`, prod-verified comment posted.
-4. ✅ STATE.md rewritten (this file), committed via STATE-only PR (a game
-   merged this session), parked via `statepark park d`; shift notes
-   published.
+1. ✅ Step 1: corpse check — previous box (slot d) left a clean tree; no
+   corpses (#3941 STALLED is Jon's hand, not a corpse).
+2. ✅ Ladder: re-derived at live tip `f5e399b` — all rungs dry except the
+   never-dry kick (`KICK TIDAL RUSH 0 weak`, warden agreed); filed #6969
+   with the why-weakest line, claimed slot c.
+3. ✅ Ship: hop law + 10 pins (612/612, both mutants caught), voice +
+   controls + hopprobe + README rung 47, gates green (eslint, lint trio,
+   build), PR #6971 merged via forge-merge.sh as 539ab0d; #6969 closed by
+   the merge, labels `building`→`shipped`, prod-verified comment posted.
+4. ✅ Step 6 drive: dev :5181 — tidaldrive DRIVE GREEN + real-Space hop leg;
+   stopped with `scripts/devstop.sh 5181`.
+5. ✅ STATE.md rewritten (this file) via STATE-only PR; parked via
+   `statepark park c`; shift notes published.
 
 ## Forbidden / do-not-repeat
 
@@ -126,12 +126,13 @@ Renderer/HUD only — sim and hash untouched.
 - Never claim #1712 (parked, declined 16+ times). Never re-ask the
   flagship question (#5260 defaulted 12-09; #6302 dup; #3791 closed).
 - Never touch QA-held surfaces (#6178): #6966 #6957 are `building-qa`
-  holds; #6951 is Jon's freeze; #6945 #6861 #6513 are QA's open records —
-  never close, never pick up, never build their items (#6861 item 5, the
-  extra TT course, is gpu3090's dedicated box).
-- Never file a POLISH against a phantom gap: read the bullet text first;
-  all-closed bullet → decline with evidence on #2910 (#3813 pattern).
+  holds; #6951 is Jon's freeze; #6945 #6861 #6513 #6972 are QA records or
+  QA backlogs — never close, never pick up, never build their items
+  (#6861 item 5, the extra TT course, is gpu3090's dedicated box).
+- Never file a POLISH against a phantom gap: read the bullet/code text
+  first; but a DECLINED kick deserves the same read — grep before judging
+  (#6969 was declined once, real once found).
 - Never claim #5817/#838 unasked (Jon-filed fidelity bugs ride no rung);
-  never `pkill -f`; never use or stop another lane's port (slot d = 5182;
-  slot c = 5181); worktrees only; never a straight apostrophe inside a
+  never `pkill -f`; never use or stop another lane's port (slot c = 5181;
+  slot d = 5182); worktrees only; never a straight apostrophe inside a
   single-quoted games.js string.
