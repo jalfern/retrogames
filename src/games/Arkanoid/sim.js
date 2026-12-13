@@ -404,7 +404,7 @@ export function step(gs, inp) {
             if (ax === 'x') { b.vx = b.x < br.x + CFG.colW / 2 ? -Math.abs(b.vx) : Math.abs(b.vx); b.x = b.x < br.x + CFG.colW / 2 ? br.x - CFG.ballR : br.x + CFG.colW + CFG.ballR }
             else { b.vy = b.y < br.y + CFG.rowH / 2 ? -Math.abs(b.vy) : Math.abs(b.vy); b.y = b.y < br.y + CFG.rowH / 2 ? br.y - CFG.ballR : br.y + CFG.rowH + CFG.ballR }
             clampSpeed(b, sp)
-            if (br.kind === 'gold') { gs.dry++; gs.events.push({ type: 'goldHit' }); break }
+            if (br.kind === 'gold') { gs.dry++; gs.events.push({ type: 'goldHit', x: br.x, y: br.y }); break }
             br.hp--
             if (br.hp > 0) { gs.dry = 0; gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); break }
             br.alive = false

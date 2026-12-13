@@ -104,12 +104,17 @@ console.log('rules')
     const gs3 = makeGame(0)
     build(gs3, 2)
     const gold = gs3.bricks.find((x) => x.kind === 'gold')
+    let goldHits = 0
     for (let i = 0; i < 4000; i++) {
         gs3.balls[0].stuck = false
         gs3.balls[0].x = gold.x + 8; gs3.balls[0].y = gold.y + CFG.rowH + 1; gs3.balls[0].vx = 0; gs3.balls[0].vy = -2
         step(gs3, {})
+        // #6992 — the gold wall answers every contact: goldHit rides the brick's
+        // own coordinates (the silverHit convention one line below it in sim.js).
+        goldHits += gs3.events.filter((e) => e.type === 'goldHit' && e.x === gold.x && e.y === gold.y).length
         gs3.events.splice(0)
     }
+    ok(goldHits > 0, 'every gold contact emits goldHit at the brick', `hits=${goldHits}`)
     ok(gold.alive && gold.hp === 1, 'gold never breaks', `alive=${gold.alive}`)
     ok(destructibleLeft(gs3) > 0 && gs3.clearAt === 0, 'gold does not count toward a clear')
 }
@@ -192,6 +197,21 @@ console.log('paddle art')
     ok(/Math\.floor\(gs\.tick \/ 20\) % 2 === 0 \? '#e9f7ff' : '#ffffff'/.test(body), 'cockpit canopy pulses on a two-frame tick cycle')
     ok(/lastPaddleX/.test(body) && body.includes('rgba(93,200,255,0.5)') && body.includes('rgba(93,200,255,0.25)'), 'thruster flicker answers paddle motion')
     ok(/gs\.tick/.test(body), 'paddle animation is keyed to the sim tick (freezes with pause)')
+}
+
+// ------------------------------------------------------- gold wall feedback ----
+// #6992: gold is the most common collision surface in the mid game and was the
+// only one with zero feedback — silent bounce, plus a silent dry>=60 re-aim.
+// Render-only audit of the goldHit arm in handleEvents: the clank must exist,
+// and the sparks must carry the brick's own gold (#ffe27a, the drawBrick color)
+// so the cue reads as gold, not as silver's hiss or the paddle's blip.
+console.log('gold wall feedback')
+{
+    const src = readFileSync(new URL('../src/games/Arkanoid/index.jsx', import.meta.url).pathname, 'utf8')
+    const arm = src.match(/e\.type === 'goldHit'[^\n]*/)?.[0] ?? ''
+    ok(arm !== '', 'the renderer answers gold contacts — handleEvents has a goldHit arm')
+    ok(/playTone/.test(arm), 'the goldHit arm clanks (a tone, distinct from silver\'s noise)', arm.slice(0, 90))
+    ok(/burst\(/.test(arm) && /#ffe27a/.test(arm), 'the goldHit arm sparks in the brick\'s own gold', arm.slice(0, 90))
 }
 
 // ------------------------------------------------------------------ mutants ----

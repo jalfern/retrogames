@@ -165,6 +165,12 @@ const ArkanoidGame = () => {
             for (const e of evts) {
                 if (e.type === 'brick') { audioController.playTone(420 + (7 - Math.min(e.row ?? 3, 7)) * 60, 0.05, 'square', 0.05); burst(e.x, e.y, 5, e.col || '#ff9d3f') }
                 else if (e.type === 'silverHit') { audioController.playNoise(0.04, 0.06); burst(e.x, e.y, 3, '#cfd8ff') }
+                // #6992 — the gold wall answers: a low short triangle clank (below
+                // the paddle's 220, softer than silver's hiss — gold is a dead
+                // wall, not a dent) plus sparks in the brick's own #ffe27a. The
+                // clank stream is also the cue for the dry>=60 re-aim: the grind
+                // is audible, so being shaken loose reads as the game, not a ghost.
+                else if (e.type === 'goldHit') { audioController.playTone(160, 0.04, 'triangle', 0.06); burst(e.x + 8, e.y + 4, 3, '#ffe27a') }
                 else if (e.type === 'capsule') { say(`CAPSULE ${e.kind === '+' ? 'EXTRA LIFE' : e.kind}`); audioController.playSweep(440, 880, 0.25, 'square', 0.07) }
                 else if (e.type === 'enemy') { audioController.playNoise(0.05, 0.05); burst(e.x, e.y, 6, '#ff5d5d') }
                 else if (e.type === 'laser') audioController.playTone(960, 0.03, 'square', 0.03)
