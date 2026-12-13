@@ -32,7 +32,12 @@
 // for builders, the Nov 22 double-kick). All four verified by hand. For #3419
 // flip the `stampCapMin` default to 0 in scripts/lib/slotlive.mjs — G2 goes
 // red (a mid-sweep mutant stamp would stop blocking kicks, the Nov 25
-// double-spawn). Verified by hand. For #6163 flip `l.startedSec > death.exitSec`
+// double-spawn). Verified by hand. For #6745 flip `has(i, 'parked')` to
+// `false` in the `parked` check of scripts/lib/lanes.mjs — A2b goes red (a
+// parked-label item rides the queue tier back onto the ladder, #549's
+// churn); drop the `STALLED:` title clause — A2b goes red (a stalled corpse
+// rides its `building` label into the warden's kicks, #3941's churn). Both
+// verified by hand. For #6163 flip `l.startedSec > death.exitSec`
 // to `<` in scripts/lib/lanebusy.mjs zombieVerdict — H1 and H2 go red (the
 // predates-death guard inverted: an orphan would HOLD while a listener newer
 // than the corpse — possibly #2121's live serve driver — would be killed)
@@ -101,6 +106,24 @@ section('A. pure planner')
         iss(3, ['game-queue', 'building-qa']),
     ]).map((i) => i.number)
     ok(ladder.length === 0, `A2 parked/QA-held items excluded: got ${ladder}`)
+}
+
+// A2b — #6745: the two mechanical park carriers are honored — the `parked`
+// label ("Jon: not now, not killed. No lane picks it up.", live on #549)
+// and the `STALLED:` title prefix (the documented breaker dailylog.mjs
+// reads; live on #3941, whose `building` label rode the corpse tier into
+// the warden's kicks). A parked item also never inflates the QA queue
+// counts — the same parked() gates lanePlan's ok filter.
+{
+    const ladder = builderLadder([
+        iss(1, ['game-queue', 'parked']),
+        { ...iss(2, ['building']), title: 'STALLED: STEER — GRIND CITY is the new flagship' },
+        iss(3, ['next']),
+    ]).map((i) => i.number)
+    ok(JSON.stringify(ladder) === JSON.stringify([3]), `A2b parked label + STALLED: title excluded: got ${ladder}`)
+    const plan = lanePlan({ issues: [iss(1, ['game-queue', 'parked']), { ...iss(2, ['building']), title: 'STALLED: held' }], freeA: true, freeB: true })
+    ok(plan.counts.queueFree === 0 && plan.targets.a === null && plan.targets.b === null,
+        `A2b parked items never reach a target or the QA counts: ${JSON.stringify(plan.targets)} qf=${plan.counts.queueFree}`)
 }
 
 // A3 — steer counts only from jalfern
