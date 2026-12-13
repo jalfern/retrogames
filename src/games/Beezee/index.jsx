@@ -580,7 +580,13 @@ const BeeGame = () => {
 
         const paintUv = (uv) => {
             scene.background = new THREE.Color(uv ? 0x2a1150 : 0x8ec9ea)
-            scene.fog = new THREE.FogExp2(uv ? 0x3b1d63 : 0x9ecbe0, uv ? 0.015 : 0.0105)
+            // #6903 gap 1: FogExp2 at 0.0105 gave ~10 % haze at 30 m and only ~56 %
+            // at the meadow edge (CFG.radius + 26 = 86 m), so the mid-band never
+            // receded and the horizon stayed a ruled cut. Linear fog over 20→86 m
+            // ramps the mid-band into aerial perspective and reaches 100 % exactly
+            // at the circle edge, where the per-frame skyHor copy (#3909) melts it
+            // into the sky's own horizon tone.
+            scene.fog = new THREE.Fog(uv ? 0x3b1d63 : 0x9ecbe0, 20, 86)
             sunLight.intensity = uv ? 0.12 : 1.5
             for (const tier of hive.children) if (tier.mats) tier.material = uv ? tier.mats.uv : tier.mats.day
             hiveGlow.material.color.set(uv ? 0x8f6bff : 0xffb45e)
