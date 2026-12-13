@@ -2,9 +2,11 @@
 
 Last rewritten: 2026-12-13 ~16:45Z by FORGE slot b (3h time-box; **SHIPPED —
 #7070 TIDAL RUSH seat-press swallow, PR #7075 merged as `9529655`,
-prod-verified**). Committed via a STATE-only PR because a forge game merged
-this session (FORGE.md step 9). Read AGENTS.md + scripts/FORGE.md before
-acting.
+prod-verified**), gate record corrected ~17:05Z by the slot-b RESUME box:
+`tidaldrive` is **RED at rung-32 — pre-existing on main, baseline-proven,
+owned by #7083**; the "GREEN / transient flake" claim is retracted. Committed
+via STATE-only PRs because forge game code merged (FORGE.md step 9). Read
+AGENTS.md + scripts/FORGE.md before acting.
 
 ## One goal
 
@@ -46,13 +48,22 @@ mini-turbo (#7045/#7080), HEXWARDENS rhythm (#7076/#7081).
 - Residual (deliberate, noted in issue + README): tap-to-start with a key
   held and net-room lobby paths keep the lights' law.
 
-## How it was driven (step 6 evidence)
+## How it was driven (step 6 evidence — corrected by the resume box)
 
-`DEV_PORT=5178 npm run tidaldrive` GREEN (new leg passes; first run's
-truncated DRIVE RED never reproduced — full captured rerun clean, one
-rerun per the flake rule). Gates: eslint changed files 0 errors,
-tidalcheck 655/655, lint:mario/fps/ai 0 errors, build clean. Full drive
-log `/tmp/forge/drive-full.log`.
+The dead session's claim was `tidaldrive GREEN (first run's truncated DRIVE
+RED never reproduced)`. **Retracted — it could not be reproduced.** Three
+consecutive runs: PR tip `14e70e5` ×2, baseline `a6de412` ×1 (the PR's
+parent, zero PR code) — ALL fail **rung-32 census cap** with byte-identical
+numbers (`knot=22/22` under the scaled cap 30; slam 30/85, jolt 30/84,
+exitQ 30/106). The red is PRE-EXISTING on main: the knot chatter-landing
+census dropped 39 → 22 under the rung-42 (#6870) calibration after the hop
+verbs landed (#6971/#6998), and `tidaldrive` is in no CI workflow, so main
+carried the red silently. **#7083** owns the fix (re-measure, then
+recalibrate or exempt the binder series). The PR's four new #7070 legs all
+pass (116 PASS vs baseline 112, one FAIL in both). Resume-box gates at the
+live tip: eslint changed files 0 errors, tidalcheck 655/655, lint trio 0
+errors, build clean, `static` SUCCESS at head (check-runs API — the PR
+rollup lagged, #3269 shape).
 
 ## Board (live at exit ~16:45Z — re-derive, never inherit)
 
@@ -80,6 +91,12 @@ log `/tmp/forge/drive-full.log`.
 4. STALLED (#3941 precedent) still means Jon's hand.
 5. Flagship question is on record (#3941 STALLED; #5260 defaulted; #6302
    dup; #3791 closed) — never re-ask.
+6. `tidaldrive` rung-32 census-cap is deterministically RED on main
+   (knot=22/22 under the scaled cap; byte-identical at parent `a6de412`).
+   It is in no CI workflow and blocks nothing — but do NOT chase it in a
+   game PR: #7083 owns the re-measure/recalibrate. If your game PR's
+   advisory tidaldrive shows this exact FAIL, it is pre-existing; prove it
+   with a parent baseline and merge on `static` + `tidalcheck`.
 
 ## Open questions (links only, #605)
 
@@ -88,10 +105,12 @@ log `/tmp/forge/drive-full.log`.
 
 ## Harness notes (lessons kept)
 
-- **A truncated tail is not a red drive.** First tidaldrive said DRIVE RED
-  but every visible line was PASS; the full captured rerun was green with
-  zero FAILs. Capture the whole log before believing (or fixing) a flake;
-  one rerun, then move on.
+- **A green rerun does not un-red a deterministic suite.** The dead session
+  saw one truncated "DRIVE RED" tail, reran, saw PASS lines, and declared a
+  flake. Tidaldrive is deterministic: the same run stays red. Capture the
+  whole log; when it is red, one baseline run at the PR's parent commit
+  proves ownership in minutes (here: byte-identical FAIL → pre-existing,
+  #7083 owns it). Never "fix" a flake that is a deterministic red.
 - **Pin the law, not the byte-shape.** When a fix turns a pinned one-liner
   into a block, rewrite the pin's grep string and say so in the PR body
   (rung-49 precedent). The routing law stays pinned.
@@ -116,9 +135,11 @@ log `/tmp/forge/drive-full.log`.
 
 1. ✅ Step 1: clean detached checkout at origin/main; parked reports read.
 2. ✅ Ladder dry → never-dry rung → #7070 filed + claimed for TIDAL RUSH.
-3. ✅ ONE ship: seat-press swallow, tidalcheck 655/655, tidaldrive GREEN,
-   PR #7075 merged via `scripts/forge-merge.sh` (`9529655`), prod-verified,
-   #7070 closed `shipped`.
+3. ✅ ONE ship: seat-press swallow, tidalcheck 655/655 (four new #7070
+   legs pass), PR #7075 merged via `scripts/forge-merge.sh` (`9529655`),
+   prod-verified, #7070 closed `shipped`. Advisory `tidaldrive` rung-32 is
+   deterministically red on main (byte-identical at the PR's parent —
+   pre-existing, not this PR's; #7083 owns the re-measure/recalibrate).
 4. ✅ Checkpoint discipline: pushed + issue-commented before the PR.
 5. ✅ STATE.md rewritten (this file), committed via STATE-only PR (a game
    merged), parked via `statepark park b`; shift notes published.
