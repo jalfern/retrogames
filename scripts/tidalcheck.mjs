@@ -50,6 +50,8 @@
 //                                                       family: convinv/convair/convblind/convrange/convb/convscope)
 //      node scripts/tidalcheck.mjs --mutate=sprintflat (the sprint re-throttles to cruise — the squared
 //                                                       promise dies → red, #6886 rung 43)
+//      node scripts/tidalcheck.mjs --mutate=ttdnf      (TT records every finish — the record
+//                                                       guard dies → red, #6861 item 9)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -409,6 +411,9 @@ if (MUT) {
         ttmute: { file: 'src/games/TidalRush/index.jsx', from: 'sfx.ttStart()', to: '', note: 'TIME TRIALS starts in silence — the stopwatch wind-up is dead (#6861 item 7)' },
         // #6861 item 6 — the celebration goes flat: the droplet fan never renders.
         recflat: { file: 'src/games/TidalRush/index.jsx', from: 'const TT_DROPS = 14', to: 'const TT_DROPS = 0', note: 'the record moment lands without its burst — the spray is dead (#6861 item 6)' },
+        // #6861 item 9 — the DNF guard dies: every finish records, so an
+        // abandoned-run law (book untouched, no sting) has nothing to stand on.
+        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -5200,6 +5205,20 @@ console.log('\n24. the hull reflection (rung 9)')
         jsxRec.includes('@keyframes tt-rec-slam') && jsxRec.includes('@keyframes tt-drop') && jsxRec.includes('@keyframes tt-ring') && jsxRec.includes('data-tt-burst'))
     ok('TT record: exactly one burst site — the record branch only, sheet copy untouched',
         jsxRec.split('data-tt-burst').length === 2 && jsxRec.includes("'NEW RECORD — FIRST RUN ON THIS MACHINE'"))
+}
+
+// ---- #6861 item 9: the DNF sound pin ----------------------------------------
+// A run that never reaches the line writes the book nothing and plays no
+// record sting: the sting call and the book write ride ONE guard at the line,
+// and the sting has no second, unguarded call site. The tidaldrive DNF leg
+// proves the behavior side; these pins prove the voice side. The ttdnf mutant
+// drops the guard — every finish records — and these pins must go red.
+{
+    const jsxTT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('TT DNF: the book write and the record sting ride one guard',
+        jsxTT.includes('if (record) { saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true) }'))
+    ok('TT DNF: the sting has no second, unguarded call site',
+        jsxTT.split('sfx.record(').length === 3)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

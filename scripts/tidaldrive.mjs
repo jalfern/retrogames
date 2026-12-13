@@ -1091,6 +1091,28 @@ try {
         ok('run 2: the book only ever improves', Number.isFinite(rec2) && rec2 <= rec1, `rec2=${rec2} rec1=${rec1}`)
         ok('run 2 sheet: the clock answers — NEW RECORD or the BEST delta',
             sheet2.includes('NEW RECORD') || sheet2.includes('BEST '), '')
+        // #6861 item 9: the DNF leg — a run abandoned before the line writes the
+        // book NOTHING and shows no record sheet. The book-only-improves law had
+        // the run-2 leg; this is its DNF sibling. The voice side (the sting rides
+        // the record guard) is pinned in tidalcheck.
+        const bookBefore = await page.evaluate((b) => localStorage.getItem(`tidalrush.tt.${b}`), bay)
+        await page.keyboard.press('Space')
+        await wait(600)
+        // under way, nowhere near the line — a few seconds of autopilot on a
+        // ~minute course; the leg is only a DNF if the run truly has not finished
+        await page.evaluate(() => window.__tidalTest.autoDrive(600))
+        const mid = await page.evaluate(() => window.__tidalTest.probe())
+        ok('DNF: the run was under way and had not reached the line',
+            mid.screen === 'play' && !mid.done, `screen=${mid.screen} done=${mid.done}`)
+        // abandon: the rider leaves — the run never crosses, the book never hears
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await wait(500)
+        const bookAfter = await page.evaluate((b) => localStorage.getItem(`tidalrush.tt.${b}`), bay)
+        const sheet3 = await page.evaluate(() => document.body.textContent)
+        ok('DNF: an abandoned run writes the book nothing', bookAfter === bookBefore,
+            `before=${bookBefore} after=${bookAfter}`)
+        ok('DNF: no record sheet for a run that never reached the line',
+            !sheet3.includes('NEW RECORD'), '')
     }
 
     if (process.env.SHOTS) {
