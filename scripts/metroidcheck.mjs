@@ -28,6 +28,7 @@
 //              bit-identical, and notices a dropped tick.
 
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import * as s from '../src/games/MetroidLite/sim.js'
 
 const args = process.argv.slice(2)
@@ -291,6 +292,23 @@ section('PARALLAX (three rates, honoured exactly — metroidplay checks the pixe
         if (want < 0) want += s.STAR_PER
         ok(Math.abs(x1 - want) < 0.001, `layer ${li}: star moved ${x0 - x1}px over a 400px pan — factor ${((x0 - x1) / 400).toFixed(3)}, promised ${f}`)
     }
+}
+
+// ------------------------------------------- one pixel language (#6857) ----
+// The painter's world plane speaks only in hard axis-aligned rect fills; the
+// anti-aliased vector paths (arc/ellipse/stroke/lineTo) were the #1 gap of the
+// art pass — a perfect circle is the one shape the machine never drew. This
+// pin goes red if a vector path comes back into paint().
+{
+    section('PAINTER LANGUAGE — the pixel grid is the only stroke language')
+    const src = readFileSync(new URL('../src/games/MetroidLite/index.jsx', import.meta.url), 'utf8')
+    const a = src.indexOf('const paint = () => {')
+    const b = src.indexOf('const hud = hudRef.current', a)
+    const painter = src.slice(a, b > a ? b : src.length)
+    ok(a > 0 && b > a, 'the painter slice exists to audit')
+    const vec = ['.arc(', '.ellipse(', '.stroke(', '.strokeRect(', '.lineTo(']
+    const found = vec.filter(v => painter.includes(v))
+    ok(found.length === 0, `painter draws vector paths (${found.join(' ')}) — the frame's pixel language broke (#6857)`)
 }
 
 // -------------------------------------------------------------- mutants ----
