@@ -337,8 +337,17 @@ export default function Zelda() {
                 if (ev.e === 'ding') audioController.playTone(1760, 0.04, 'triangle', 0.08)
                 if (ev.e === 'give') audioController.playSweep(523, 1046, 0.3, 'square', 0.09)
                 if (ev.e === 'buy') audioController.playTone(990, 0.08, 'square', 0.08)
+                if (ev.e === 'buyfail') audioController.playTone(110, 0.09, 'square', 0.06) // #6981: duller and heavier than `empty` — the merchant's no, not a whiff
+                if (ev.e === 'ehit') audioController.playTone(196, 0.03, 'square', 0.035) // #6981: short tick — the sword connected, not a kill
+                if (ev.e === 'pot') audioController.playNoise(0.06, 0.1) // #6981: ceramic snap
+                if (ev.e === 'bomb') audioController.playTone(85, 0.1, 'triangle', 0.09) // #6981: the drop thud; `boom` is the blast
+                if (ev.e === 'push') audioController.playNoise(0.07, 0.035) // #6981: quiet scrape of a block across the floor
+                if (ev.e === 'switch') audioController.playSweep(330, 660, 0.07, 'square', 0.05) // #6981: click — something opened
+                if (ev.e === 'shoot') audioController.playSweep(600, 350, 0.06, 'square', 0.03) // #6981: quiet — shooters are frequent, the shot is not the threat
+                if (ev.e === 'fireball') audioController.playSweep(950, 380, 0.16, 'sawtooth', 0.07) // #6981: the boss volley — the core threat, audibly so
+                if (ev.e === 'talk') audioController.playTone(988, 0.03, 'square', 0.04) // #6981: page blip per line, the original's text beep
                 if (ev.e === 'talkStart') audioController.playTone(740, 0.05, 'square', 0.06)
-                if (ev.e === 'wipe') { wipe = 36; audioController.playSweep(900, 200, 0.2, 'triangle', 0.06) }
+                if (ev.e === 'wipe' || ev.e === 'caveOut') { if (ev.e === 'wipe') wipe = 36; audioController.playSweep(900, 200, 0.2, 'triangle', 0.06) } // #6981: caveOut joins the wipe sweep — same transition, sound only, no flash change
                 if (ev.e === 'bossdown') audioController.playNoise(0.6, 0.25)
                 if (ev.e === 'container') audioController.playSweep(440, 1320, 0.4, 'square', 0.1)
                 if (ev.e === 'triforce') audioController.playSweep(260, 2100, 0.8, 'square', 0.12)
