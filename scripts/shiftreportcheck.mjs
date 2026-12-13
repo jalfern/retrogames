@@ -465,8 +465,8 @@ ok('fixture carries the slot rollup summing to the builder count (#1269)', (() =
     return !!s && s.a + s.b + s.both + s.unknown === f.stats.merged.builder
 })())
 ok('reference look is committed', read('docs/forge/shift-report-ref.html').includes('SHIFT REPORT'))
-ok('FORGE.md tells sessions to publish notes', read('scripts/FORGE.md').includes('SHIFTREPORT_NOTES'))
-ok('FORGE.md documents the look picks', read('scripts/FORGE.md').includes('look'))
+ok('LANES.md tells sessions to publish notes', read('scripts/LANES.md').includes('SHIFTREPORT_NOTES'))
+ok('LANES.md documents the look picks', read('scripts/LANES.md').includes('look'))
 ok('report page renders the go-look box', /className="golook"/.test(read('src/pages/ShiftReport.jsx')) && /report\.look/.test(read('src/pages/ShiftReport.jsx')))
 ok('report page shows when it was generated, at the top', (() => {
     const src = read('src/pages/ShiftReport.jsx')

@@ -305,7 +305,7 @@ main() {
     [[ "${SREC:-}" == *asleep=1* ]] && ACTIONS+=("onset:1")
 
     # ---- 2b. HYGIENE (#891): a `shipped` issue is done — close it ----------
-    # FORGE.md adds `shipped` at merge but leaves the issue open (#616 sat
+    # LANES.md adds `shipped` at merge but leaves the issue open (#616 sat
     # there for days). This is the backstop: whatever ships, the next tick
     # closes it. Targeted query, so it is immune to open-list paging.
     SHIPPED_OPEN=$(gh api "repos/$GH/issues?state=open&labels=shipped&per_page=100" \
@@ -655,7 +655,7 @@ main() {
     # provider omlxm5). lanes.mjs plans them with a and b (C_TARGET/D_TARGET,
     # above): a free M5 slot with a target gets it in target-<slot>, the way
     # kick_slot hands a and b theirs. With no target left it is still kicked,
-    # untargeted, and its session runs FORGE.md's own ladder then the never-dry
+    # untargeted, and its session runs LANES.md's ladder then the never-dry
     # stage; forge-claim.sh (one liveness namespace for every lane id) keeps
     # it off items another lane holds either way. Merging this IS the
     # install (the slot-b pattern): the jobs bootstrap from origin/main.
@@ -824,7 +824,7 @@ main() {
                     RED_HAND=$(gh api "repos/$GH/issues/$RED_NUM/comments?per_page=100" --jq '[.[] | select(.body | startswith("WARDEN: red-main handoff"))] | length' 2>/dev/null) || RED_HAND=1
                     if [[ "$RED_HAND" == 0 ]]; then
                         act gh api -X POST "repos/$GH/issues/$RED_NUM/comments" \
-                            -f body="WARDEN: red-main handoff — the QA studio lane has not picked this up (issue ${RED_AGE} min old; studio model on :8000 not answering; no studio session). Next free QA lane (mini): this issue is yours per FORGE-QA.md step 2 a0b — claim it like any item. The studio stays the owner if it returns first; clear it with the normal path (docs/HARNESS.md, \"Clearing a red main\")." \
+                            -f body="WARDEN: red-main handoff — the QA studio lane has not picked this up (issue ${RED_AGE} min old; studio model on :8000 not answering; no studio session). Next free QA lane (mini): this issue is yours per LANES.md rung 2 (a0b) — claim it like any item. The studio stays the owner if it returns first; clear it with the normal path (docs/HARNESS.md, \"Clearing a red main\")." \
                             >> "$LOG" 2>&1 \
                             && log "handed #$RED_NUM to mini (${RED_AGE}m old, studio down) (#6192)" && ACTIONS+=("redmain-handoff")
                     fi
@@ -910,7 +910,7 @@ main() {
         fi
         # studio also earns a session for the QUEUE (#1258 whole queue): no
         # free feedback but more queued games than free builder slots — the
-        # QA session takes the oldest one (FORGE-QA.md 2f), and qa-claim.sh's
+        # QA session takes the oldest one (LANES.md rung 4), and qa-claim.sh's
         # unified namespace keeps it off any builder's game (#878).
         # #1290: mini earns the same right one step behind studio — the planner
         # already reserved studio's share, so both QA lanes can be in the queue

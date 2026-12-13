@@ -330,7 +330,7 @@ co-op titles had rules pinned (recordcheck) and replay drivers (evidence) but no
 `game-queue/building/shipped` GitHub labels, and "＋ PROPOSE A GAME" is a prefilled
 new-issue link — anything Jon files joins the queue. The loop: **launchd**
 (`scripts/com.jalfern.forge.plist` → `scripts/forge.sh`) runs `opencode run` at
-09/13/17/21 with one instruction — execute `scripts/FORGE.md` (the playbook: claim oldest
+09/13/17/21 with one instruction — execute `scripts/LANES.md` (the playbook: claim oldest
 issue → build per conventions + a harness that can fail → the only allowed merge path →
 verify prod → rewrite STATE.md). One game per session, 3-hour cap, stalled-loop exits.
 **Idle has an order (#841, #6178):** claim miss → oldest unclaimed player `feedback` bug,
@@ -401,7 +401,7 @@ merges per lane (branch `forge/*` = builder regardless of slot) — filed for QA
 **M5 builder slots c and d (#6156):** two more builders (Jon, 2026-12-10) whose SESSION
 runs on this Studio but whose MODEL runs on the M5 Ultra Studio (sfm5studio): oMLX serves
 `http://100.65.45.116:8000/v1` over Tailscale, so the route survives the move to the
-garage. `forge.sh` takes a|b|c|d and the FORGE.md ladder names all four; a slot's identity
+garage. `forge.sh` takes a|b|c|d and the LANES.md ladder names all four; a slot's identity
 lives in its prompt ("THE FORGE on slot c|d."), dev ports are 5181/5182, logs land at
 `/tmp/forge/forge-<slot><stamp>.log` (newest symlinked at `last-forge-<slot>.log`).
 Inference goes through provider `omlxm5` in `~/.config/opencode/opencode.json`, which holds

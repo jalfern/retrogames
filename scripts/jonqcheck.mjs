@@ -9,11 +9,11 @@
 //      ranks behind a corpse but ahead of `next`, and the idle order (#841)
 //      puts the flagship polish stage behind the queue and ahead of STOP;
 //   B. the wiring — warden.sh / forge.sh / forge-qa.sh / AGENTS.md /
-//      FORGE.md actually contain the gates the protocol promises (shell that
+//      LANES.md actually contain the gates the protocol promises (shell that
 //      cannot run offline still gets a source-level tripwire: delete the halt
 //      guard from warden.sh and this goes red).
 //
-// Mutant proof (the one required per FORGE.md step 5): flip `isOverdue`'s
+// Mutant proof (the one required per LANES.md's harness rule): flip `isOverdue`'s
 // comparison in scripts/lib/jonq.mjs (`>` -> `<`) -> OVERDUE cases go red.
 
 import { readFileSync } from 'node:fs'
@@ -411,24 +411,24 @@ ok(qp.isQuarantined('watchcheck', [{ label: 'watchcheck', issue: 1 }])
 const rc = read('run-checks.mjs')
 ok(rc.includes('isQuarantined') && rc.includes('QUARANTINED') && rc.includes('quarantine.json'),
     '#2176 run-checks.mjs consults the quarantine and prints the skip on the record')
-const playbook = read('FORGE.md')
-ok(playbook.includes('Halt first') && playbook.includes('steer') && playbook.includes('jonq.mjs list'), 'FORGE.md step 2: halt-first, steer-first, questions are not work items')
-ok(!playbook.includes('three questions for Jon') && playbook.includes('jonq.mjs ask'), 'FORGE.md step 9: STATE links questions, never carries them')
-ok(read('FORGE-QA.md').includes('jonq.mjs ask --lane qa'), 'FORGE-QA.md 5b: decisions ask decidable')
-ok(read('FORGE-QA.md').includes('idle-kick.mjs qa') && read('FORGE-QA.md').includes('Unified queue') && read('FORGE-QA.md').includes('#878'),
-    '#878: FORGE-QA.md step 2 carries the unified-queue flagship borrow (never idle a free QA lane)')
+const playbook = read('LANES.md')
+ok(playbook.includes('Halt first') && playbook.includes('steer') && playbook.includes('jonq.mjs list'), 'LANES.md ladder: halt-first, steer-first, questions are not work items')
+ok(!playbook.includes('three questions for Jon') && playbook.includes('jonq.mjs ask'), 'LANES.md step 7: STATE links questions, never carries them')
+ok(read('LANES.md').includes('jonq.mjs ask --lane qa'), 'LANES.md step 6: decisions ask decidable')
+ok(read('LANES.md').includes('idle-kick.mjs qa') && read('LANES.md').includes('Unified queue') && read('LANES.md').includes('#878'),
+    '#878: LANES.md rung 6 carries the unified-queue flagship borrow (never idle a free lane)')
 
 // --- idle wiring: the playbook + the architecture map (#841) -------------
-ok(!playbook.includes('nothing to forge'), 'FORGE.md still carries the old idle STOP ("nothing to forge")')
+ok(!playbook.includes('nothing to forge'), 'LANES.md still carries the old idle STOP ("nothing to forge")')
 ok(playbook.includes('Never idle the builder') && playbook.includes('#841'),
-    'FORGE.md step 2: the flagship-polish idle clause is missing')
-for (const g of FLAGSHIPS) ok(playbook.includes(g), `FORGE.md idle clause does not name flagship ${g}`)
+    'LANES.md rung 6: the flagship-polish idle clause is missing')
+for (const g of FLAGSHIPS) ok(playbook.includes(g), `LANES.md idle clause does not name flagship ${g}`)
 ok(FLAGSHIPS.join('|') === 'SSX|Emberwood|COMET DRIFT HD|Myst|DOUBLE DRAGON|R-TYPE',
     '#2795: flagship order is Jon\'s — the four originals, then "both flagships starting with double dragon"')
 ok(playbook.includes('take it directly') && playbook.indexOf('take it directly') < playbook.indexOf('Never idle the builder'),
-    'FORGE.md: the direct player-feedback take (#6178) must stay ahead of the flagship stage')
+    'LANES.md: the direct player-feedback take (#6178) must stay ahead of the flagship stage')
 ok(playbook.includes('building-qa') && playbook.includes('then claim it the normal way') && playbook.includes('File that stage as its own'),
-    'FORGE.md idle clause: must skip QA-held games, file the stage as its own issue, then claim normally')
+    'LANES.md idle clause: must skip QA-held games, file the stage as its own issue, then claim normally')
 const map = read('../docs/HARNESS.md')
 ok(map.includes('idle.mjs') && map.includes('SSX/Emberwood/COMET DRIFT HD/Myst') && map.includes('taken directly'),
     'docs/HARNESS.md: the architecture map does not describe the idle order (player feedback -> flagship -> STOP)')

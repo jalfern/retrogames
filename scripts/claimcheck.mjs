@@ -226,18 +226,18 @@ ok(wardenSrc.includes(LIVE),
   'warden.sh kick_slot measures the same liveness rule — three readers, one regex (#3072)')
 ok(wardenSrc.includes('target-held-live') && wardenSrc.includes('pgrep -f "$HPAT"') && wardenSrc.includes('lane_driven "$HDEV"'),
   'warden skip-kicks when a comment-stale holder is provably alive (session pgrep / pinned port) (#3072)')
-const forgeMd = readFileSync(join(here, 'FORGE.md'), 'utf8')
+const forgeMd = readFileSync(join(here, 'LANES.md'), 'utf8')
 ok(forgeMd.includes('FORGE (<slot>): checkpoint <sha>'),
-  'FORGE.md prescribes the checkpoint shape every reader agrees on (#3072)')
+  'LANES.md prescribes the checkpoint shape every reader agrees on (#3072)')
 const pkg = readFileSync(join(here, '..', 'package.json'), 'utf8')
 ok(pkg.includes('"claimcheck"'), 'package.json carries the claimcheck alias')
 const checks = readFileSync(join(here, 'checks.mjs'), 'utf8')
 ok(checks.includes("'claimcheck'"), 'checks.mjs CORE replays claimcheck nightly')
 const ci = readFileSync(join(here, '..', '.github', 'workflows', 'ci.yml'), 'utf8')
 ok(ci.includes('npm run claimcheck'), 'ci.yml static job runs claimcheck')
-const playbook = readFileSync(join(here, 'FORGE-QA.md'), 'utf8')
+const playbook = readFileSync(join(here, 'LANES.md'), 'utf8')
 ok(playbook.includes('claimed') && playbook.includes('#1234'),
-  'FORGE-QA.md step 2 states the liveness rule')
+  'LANES.md states the liveness rule')
 
 console.log(`\x1b[1m\nclaimcheck: ${pass} gates, ${fails.length} failures\x1b[0m`)
 for (const f of fails) console.error(`FAIL ${f}`)

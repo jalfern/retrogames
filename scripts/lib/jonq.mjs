@@ -4,8 +4,8 @@
 // question is ONE issue labeled `waiting-jon` + `question` + `lane:<lane>`,
 // whose body carries Options A/B, the Default the lane will take, and a
 // Deadline (+48 h). No answer by the deadline = the default stands. The QA
-// lane already parked on `waiting-jon` and resumed on a reply (FORGE-QA.md
-// 5b, #180 lesson); this is that loop, lifted to both lanes and given the
+// lane already parked on `waiting-jon` and resumed on a reply (LANES.md
+// step 6, #180 lesson); this is that loop, lifted to both lanes and given the
 // missing half — a question nobody answers must never park a lane forever.
 //
 // This module is the decision logic ONLY: no gh, no fs, no clock it invents
@@ -26,7 +26,7 @@ export const MAX_OPEN_PER_LANE = 3
 
 // Comments the factory writes itself. Anything NOT written by one of these
 // is Jon (or Claude for him) speaking, and Jon outranks his own default —
-// the answer-wins rule copied from FORGE-QA.md step 2.
+// the answer-wins rule copied from LANES.md's ladder.
 //
 // #1418: the old prefix list ('FORGE:', 'WARDEN:', 'QA:', 'QA (') missed the
 // slot-suffixed shape — `FORGE (a): claimed …`, and worse the comma form
@@ -121,7 +121,7 @@ export function validateAsk({ lane, title, question, options = [], defaultText }
     if (!defaultText || !defaultText.trim()) errors.push('a question needs a Default: what the lane does if nobody answers')
     // #1571: a dry queue is not a question — the never-dry rung decides.
     if (DRY_QUEUE_SHAPE.test(String(question || ''))) {
-        errors.push('a dry queue is not a question for Jon (#1571): run the never-dry rung — pick the weakest game on the shelf and ship one gameplay fix (FORGE.md step 2); ask only for a NEW FLAGSHIP TITLE when the whole shelf is gap-free')
+        errors.push('a dry queue is not a question for Jon (#1571): run the never-dry rung — pick the weakest game on the shelf and ship one gameplay fix (LANES.md rung 6); ask only for a NEW FLAGSHIP TITLE when the whole shelf is gap-free')
     }
     // #2176 clause 2: a harness-only fix (thresholds, calibration, timing —
     // no game-behaviour change) is taken without asking Jon, so it must not
@@ -171,7 +171,7 @@ export const capReached = (issues, lane, cap = MAX_OPEN_PER_LANE) => openQuestio
 export const halted = (issues) => issues.some((i) => isOpen(i) && has(i, HALT_LABEL))
 
 // `steer` = Jon's "do this next", honoured at the next cycle boundary:
-// behind a half-built `building` item (FORGE.md step 1b never abandons a
+// behind a half-built `building` item (LANES.md step 1b never abandons a
 // corpse mid-edit), ahead of `next`. Only jalfern's steer counts, and a
 // question is never a work item.
 export function steerIssue(issues, owner = 'jalfern') {
@@ -181,7 +181,7 @@ export function steerIssue(issues, owner = 'jalfern') {
         .sort((a, b) => a.created_at < b.created_at ? -1 : 1)[0]?.number ?? null
 }
 
-// The builder's claim order, in one place so warden.sh and FORGE.md agree:
+// The builder's claim order, in one place so warden.sh and LANES.md agree:
 // resume the corpse > Jon's steer > next > oldest game-queue.
 export function claimOrder(issues, owner = 'jalfern') {
     const ok = issues.filter((i) => isOpen(i) && !has(i, 'stalled') && !isWaiting(i))
@@ -196,7 +196,7 @@ export function claimOrder(issues, owner = 'jalfern') {
 // ---- the never-dry rule (#1571) ----------------------------------------
 // Jon's standing rule: the lanes never run dry, so "the queue is empty,
 // what should we build next?" is NOT a decision for Jon — the never-dry
-// rung of FORGE.md step 2 decides it (pick the weakest game on the shelf,
+// rung of LANES.md (rung 6) decides it (pick the weakest game on the shelf,
 // ship one gameplay fix). `ask` refuses that shape. The one dry-queue
 // question that IS allowed: "which new flagship title?" — capped at one
 // per lane per week (titleAskBlocked), because that genuinely only Jon can

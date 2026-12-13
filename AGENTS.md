@@ -199,5 +199,5 @@ After merging, `gh pr checks --watch` for Vercel, then open `https://jalfern.com
   and the forge loop + warden.
 - **Per-game deep notes** — each game's own README (RaccoonHeist, Galaga, IronKeep, SuperMario,
   Minesweeper, SpyHunter, Joust, QBert).
-- **Playbooks** — `scripts/FORGE.md` (builder), `scripts/FORGE-QA.md` (QA), `scripts/warden.sh`.
+- **Playbooks** — `scripts/LANES.md` (the one session procedure, forge + QA — #5094), `scripts/warden.sh`.
 - Live board: `https://jalfern.com/retrogames/forge`.

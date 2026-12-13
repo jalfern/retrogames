@@ -4,7 +4,7 @@
 //   npm run neverbudrycheck -- --mutant # prove every text law can fail
 //
 // What it pins (all offline — raw text + the pure halves of idle/jonq):
-//   1. FORGE.md step 2 ends in the NEVER RUN DRY rung, AFTER the #841
+//   1. LANES.md's ladder ends in the NEVER RUN DRY rung, AFTER the #841
 //      flagship stage, and the old "may you STOP"-on-flagships sentence is
 //      gone; the rung demands a why-weakest line and a player-noticeable
 //      gameplay fix (refactor/check-only excluded).
@@ -42,7 +42,7 @@ const fails = []
 const ok = (c, m) => { if (c) pass++; else fails.push(m) }
 
 // ---------------------------------------------------------------- texts ----
-const forgeMd = read('scripts/FORGE.md')
+const forgeMd = read('scripts/LANES.md')
 const warden = read('scripts/warden.sh')
 const kick = read('scripts/idle-kick.mjs')
 const idleLib = read('scripts/lib/idle.mjs')
@@ -89,9 +89,9 @@ const flagIsRobotShaped = (t) => /FORGE: unlabeled question/.test(t) // JONQ: wo
 const aliasWired = (p, table) => /"neverbudrycheck"\s*:/.test(p) && /'neverbudrycheck'/.test(table)
 
 // --------------------------------------------------------------- laws ----
-ok(rungPresent(forgeMd), 'FORGE.md is missing the NEVER RUN DRY rung (#1571) — the picking order ends dry')
+ok(rungPresent(forgeMd), 'LANES.md is missing the NEVER RUN DRY rung (#1571) — the picking order ends dry')
 ok(rungAfterFlagship(forgeMd), 'the never-dry rung must sit AFTER the #841 flagship stage (flagship order is Jon\'s)')
-ok(stopOnFlagshipsGone(forgeMd), 'FORGE.md still promises STOP once flagships are spent — that is the dry rule #1571 replaced')
+ok(stopOnFlagshipsGone(forgeMd), 'LANES.md still promises STOP once flagships are spent — that is the dry rule #1571 replaced')
 ok(rungDemands(forgeMd), 'the rung must demand a why-weakest line and exclude refactor/check-only changes')
 ok(kickWired(kick), 'idle-kick.mjs must answer KICK ... weak via weakestStage after flagshipStage')
 ok(idleExports(idleLib), 'lib/idle.mjs must export weakestStage + parseRegistry + heldDirs')
@@ -380,7 +380,7 @@ if (process.argv.includes('--mutant')) {
         table: [checksTable, [(t) => aliasWired(pkg, t)]],
     }
     const mutants = [
-        ['FORGE.md rung deleted', 'forge', (t) => t.replace(/\*\*NEVER RUN DRY[\s\S]*?not a question\)\./, '(rung deleted)')],
+        ['LANES.md rung deleted', 'forge', (t) => t.replace(/\*\*NEVER RUN DRY[\s\S]*?not a question\)\./, '(rung deleted)')],
         ['rung moved before flagship stage', 'forge', (t) => t.replace('Never idle the builder (#841)', 'NEVER RUN DRY (#1571) placeholder')],
         ['old dry STOP restored', 'forge', (t) => t + "\nOnly when every flagship's every gap is owned may you STOP — say so in STATE.md and exit.\n"],
         ['why-weakest bar removed', 'forge', (t) => t.replace(/why-weakest/g, 'nice')],

@@ -88,9 +88,9 @@ case "$NODE" in
 esac
 # Jon 2026-11-23: the WORK a QA lane takes follows its MODEL, not its node. Every QA lane
 # (not the builder spill slot, not the browserless mbp) gets the art & fidelity rung when its
-# queue is dry (FORGE-QA.md step 2 e″); `reimagine` issues go to the lane running Inkling.
+# queue is dry (LANES.md rung 7); `reimagine` issues go to the lane running Inkling.
 case "$NODE" in builder|mbp) ;; *)
-    ART=" When step 2 leaves you nothing (no feedback, no queue item, idle-kick NONE), do one art & fidelity pass per FORGE-QA.md step 2 e″ instead of stopping: screenshot, critique against docs/ART.md, fix the top gap, re-screenshot. All art stays original; never copy or move closer to an original game's sprites or characters."
+    ART=" When the ladder leaves you nothing (no feedback, no queue item, idle-kick NONE), do one art & fidelity pass per LANES.md rung 7 instead of stopping: screenshot, critique against docs/ART.md, fix the top gap, re-screenshot. All art stays original; never copy or move closer to an original game's sprites or characters."
     case "$MODEL" in
         *Inkling*) EXTRA="$EXTRA$ART Your model is the reimagine model: an open \`reimagine\` issue (e″ rule 0) is yours and comes first, then an open \`demo\` issue (rule 0b, docs/DEMO-BRIEF.md) — except one labelled \`node:studio\`, which is the studio lane's model trial: skip it." ;;
         *)         EXTRA="$EXTRA$ART Skip e″ rule 0: \`reimagine\` issues belong to the lane whose model is Inkling. Skip rule 0b too, unless a \`demo\` issue carries your node's label (\`node:$NODE\`): that one is yours, a model trial — build it per docs/DEMO-BRIEF.md." ;;
@@ -167,7 +167,7 @@ git -C "$REPO" show origin/main:scripts/lib/keysync.mjs > "$KEYSYNC" 2>/dev/null
     || cp "$REPO/scripts/lib/keysync.mjs" "$KEYSYNC" 2>/dev/null || true
 [[ -s "$KEYSYNC" ]] && node "$KEYSYNC" sync "$HOME/.config/opencode/opencode.json" >> "$LOG" 2>&1
 
-PROMPT="You are THE QA MASTER on node $NODE. Open scripts/FORGE-QA.md and execute its session procedure exactly, end to end, without asking questions. AGENTS.md is the law. Time-box yourself to 60 minutes.$EXTRA"
+PROMPT="You are THE QA MASTER on node $NODE. Open scripts/LANES.md and execute its session procedure exactly, end to end, without asking questions. AGENTS.md is the law. Time-box yourself to 60 minutes.$EXTRA"
 
 # TAP (#1268 studio, #1356 mini, #2280 mini2): lanes with their own model stream get their
 # own live stream, like the builders' :8010 tap. Merge = install, warden's
@@ -227,10 +227,10 @@ echo "$(date): model route: ${MODEL_ARGS[*]}" >> "$LOG"
 if [[ -x "$REPO/scripts/main-ok.sh" ]] && ! "$REPO/scripts/main-ok.sh" >/dev/null 2>&1; then
     if [[ "$NODE" == studio ]]; then
         echo "$(date): MAIN RED — nightly failed; studio session opens as the red-main owner (#6192)" >> "$LOG"
-        PROMPT="$PROMPT WARNING (#601 merge freeze, #6192 one owner): scripts/main-ok.sh says main is red or unreadable. An open \`red-main\` issue is your FIRST pick, ahead of feedback: the QA studio lane owns the diagnosis and the fix (FORGE-QA.md step 2 a0b). Runbook: \`scripts/redmain-verify.sh\` (#6271) + docs/HARNESS.md \"Clearing a red main\". Do not merge anything else until main is green."
+        PROMPT="$PROMPT WARNING (#601 merge freeze, #6192 one owner): scripts/main-ok.sh says main is red or unreadable. An open \`red-main\` issue is your FIRST pick, ahead of feedback: the QA studio lane owns the diagnosis and the fix (LANES.md rung 2, a0b). Runbook: \`scripts/redmain-verify.sh\` (#6271) + docs/HARNESS.md \"Clearing a red main\". Do not merge anything else until main is green."
     else
         echo "$(date): MAIN RED — nightly failed; $NODE keeps its own item (#6192: the studio owns red main)" >> "$LOG"
-        PROMPT="$PROMPT WARNING (#601 merge freeze): main is red. The QA studio lane owns the fix (#6192) — do NOT open the failing nightly run, do NOT re-run the failing check, do not merge anything until main is green. Keep working your own item: a freeze stops merging, not building (#5094). The one exception: a \`WARDEN: red-main handoff\` comment naming your node makes that issue yours (FORGE-QA.md step 2 a0b)."
+        PROMPT="$PROMPT WARNING (#601 merge freeze): main is red. The QA studio lane owns the fix (#6192) — do NOT open the failing nightly run, do NOT re-run the failing check, do not merge anything until main is green. Keep working your own item: a freeze stops merging, not building (#5094). The one exception: a \`WARDEN: red-main handoff\` comment naming your node makes that issue yours (LANES.md rung 2, a0b)."
     fi
 fi
 
@@ -247,7 +247,7 @@ fi
 # this node's claimed item (its newest claim comment is "QA (<node>): claimed"),
 # commits everything in that item's worktree, pushes the qa/ branch, posts
 # "QA (<node>): checkpoint", and only then kills. The next session resumes the
-# branch (FORGE-QA.md step 2), so a cap costs minutes, not the hour.
+# branch (LANES.md), so a cap costs minutes, not the hour.
 # 2026-11-22 (Jon): the mini slots run Inkling 2 Mini at ~11-17 tok/s with both streams busy; their
 # first session hit the 75-min cap mid-item. Mini default 120; QA_CAP_MIN still overrides.
 case "$NODE" in mini|mini2) CAP_DEFAULT=120 ;; *) CAP_DEFAULT=75 ;; esac
