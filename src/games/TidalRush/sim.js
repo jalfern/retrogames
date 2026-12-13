@@ -1455,9 +1455,12 @@ export function rankAt(gs, id) {
 // compounds. The ledger (gs.bumpEp) is per-pair cumulative sink for the open
 // episode; a pair that separates this tick drops its entry (the episode ended),
 // a graze tick keeps it alive (contact continues, budget persists). It never
-// enters the referee hash. The old throttled 'bump' SFX event is unchanged
-// (shell reads only type === 'bump'); the numeric 'bumpLaw' event carries the
-// attribution for measurement.
+// enters the referee hash. The throttled 'bump' SFX event carries a `capped`
+// flag (QA #6907, item 1): true when this tick's hit landed with the episode
+// budget spent — the hit still lands (push separates, the rammer pays toll)
+// but the victim pays nothing, and the shell swaps in a distinct capped-hit
+// voice so "shoved, no damage" reads as the rule, not a bug. The numeric
+// 'bumpLaw' event still carries the full attribution for measurement.
 function bumpPass(gs) {
     const cs = gs.crafts
     if (!gs.bumpEp) gs.bumpEp = {}
@@ -1475,11 +1478,13 @@ function bumpPass(gs) {
                 b.x += nx * push; b.z += nz * push
                 const roles = bumpRoles(a.speed, a.heading, b.speed, b.heading, nx, nz)
                 const loss = roles.initiator ? bumpLoss(roles.closing) : null
+                let cappedHere = false // QA #6907: did this tick's hit land with the budget spent?
                 if (loss) {
                     const init = roles.initiator === 'a' ? a : b
                     const abs = roles.absorber === 'a' ? a : b
                     const paid = gs.bumpEp[key] || 0
                     const capped = bumpEpLoss(paid, loss)
+                    if (capped.sink === 0) cappedHere = true // the contact is free — the shove pays nothing
                     live[key] = paid + capped.sink
                     init.speed = Math.max(0, init.speed - capped.toll)
                     abs.speed = Math.max(0, abs.speed - capped.sink)
@@ -1488,12 +1493,16 @@ function bumpPass(gs) {
                     // graze / separating: the episode continues but pays nothing —
                     // keep the budget alive so a free tick can't reset the cap
                     live[key] = gs.bumpEp[key] || 0
+                    // QA #6907: a graze on a SPENT budget still reads free — the
+                    // capped flag is sticky for the episode, not per paying hit,
+                    // so the dull voice tracks the economy's state, not its ticks.
+                    if ((gs.bumpEp[key] || 0) >= BUMP_EP_SINK - 1e-9) cappedHere = true
                 }
                 a.hits += 1; b.hits += 1
                 if (gs.tick % 12 === 0) {
-                    if (a.id === 0 || b.id === 0) gs.events.push({ t: gs.tick, type: 'bump', id: 0 })
+                    if (a.id === 0 || b.id === 0) gs.events.push({ t: gs.tick, type: 'bump', id: 0, capped: cappedHere })
                     const h = a.human && a.id !== 0 ? a : (b.human && b.id !== 0 ? b : null)
-                    if (h) gs.events.push({ t: gs.tick, type: 'bump', id: h.id })
+                    if (h) gs.events.push({ t: gs.tick, type: 'bump', id: h.id, capped: cappedHere })
                 }
             }
         }

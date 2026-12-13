@@ -580,6 +580,11 @@ const TidalRushGame = () => {
             trick: () => { audioController.playSweep(1250, 240, 0.2, 'triangle', 0.06); audioController.playNoise(0.1, 0.04); audioController.playTone(660, 0.07, 'square', 0.12); audioController.playTone(880, 0.07, 'square', 0.12, 0.08); audioController.playTone(1320, 0.14, 'square', 0.12, 0.16) },
             splash: () => audioController.playNoise(0.22, 0.14),
             bump: () => audioController.playNoise(0.07, 0.12),
+            // QA #6907 (item 1): a CAPPED hit — the episode budget is spent, the
+            // hull is shoved but pays nothing. A dull low thud, no crack: same
+            // synthesized family as bump(), an octave down and softer, so the
+            // bump-economy is audible and "shoved, no damage" reads as a rule.
+            bumpCapped: () => { audioController.playSweep(150, 82, 0.16, 'sine', 0.09); audioController.playNoise(0.045, 0.04) },
             lap: () => audioController.playTone(990, 0.12, 'triangle', 0.12),
             go: () => audioController.playSweep(440, 880, 0.3, 'square', 0.14),
             // #6788: the false-start buzzer — two detuned saws, a dead flat
@@ -702,7 +707,7 @@ const TidalRushGame = () => {
                     if (hud.pop && e.on) { hud.pop.textContent = 'IN THE SQUALL — HOLD YOUR LINE'; hud.pop.style.opacity = 1 }
                 }
                 if (e.type === 'splashes') sfx.splash()
-                if (e.type === 'bump') sfx.bump()
+                if (e.type === 'bump') (e.capped ? sfx.bumpCapped() : sfx.bump())
                 if (e.type === 'lap') sfx.lap()
                 if (e.type === 'finish') {
                     sfx.finish(gs.rank === 1)
