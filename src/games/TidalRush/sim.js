@@ -34,6 +34,12 @@ export const DT = 1 / 60
 export const LAPS = 3
 export const SIM_MS = 1000 * DT
 
+// #6846 TIME TRIALS — WR64's clock attack rides a FIXED course per bay. The
+// course is buildCourse(seed), so a fixed seed IS the fixed course; the
+// cabinet races these solo through THE CUT's out law (both rival seats
+// struck). '7474' is 'tt' in ASCII — the seeds announce themselves.
+export const TT_SEEDS = { sunny: 0x74740001, storm: 0x74740002 }
+
 // --- tunables ---------------------------------------------------------------
 const V_MAX = 17.0            // m/s cruise (~61 km/h)
 const V_BOOST = 1.32          // sprint multiplier while BOOST is burning

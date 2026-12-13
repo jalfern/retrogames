@@ -4,6 +4,8 @@
 // pixels alive, over → restart. Advisory lane tool (#3104 rung 3).
 import { openGame, launch } from './lib/harness.mjs'
 
+const { TT_SEEDS } = await import('../src/games/TidalRush/sim.js')
+
 const BASE = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
 const browser = await launch()
 const out = []
@@ -978,6 +980,78 @@ try {
         ok('knot receipt ties to the settle-knot tell (rung 34)',
             knotHop.knotCount === knotHop.taxTells && knotHop.taxTells > 0,
             `knotCount=${knotHop.knotCount} taxTells=${knotHop.taxTells}`)
+    }
+
+    // #6846 TIME TRIALS — the solo clock attack in the browser. Real keys walk
+    // the three-mode picker and start the run; the game's OWN autopilot runs
+    // the fixed course; the record book lives in localStorage and the HUD and
+    // the finish sheet read it back. The book only ever improves.
+    {
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await wait(400)
+        const ttChip = () => page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('TIME TRIAL'))
+            return !!b && b.className.includes('border-yellow-300')
+        })
+        const raceChip = () => page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'RACE')
+            return !!b && b.className.includes('border-yellow-300')
+        })
+        // real keys: ▼ walks RACE → BAY SERIES → TIME TRIAL, whatever mode the
+        // legs above left behind — the cycle must visit all three.
+        let chipOn = false
+        for (let i = 0; i < 3 && !chipOn; i++) {
+            await page.keyboard.press('ArrowDown')
+            await wait(200)
+            chipOn = await ttChip()
+        }
+        ok('menu ▼ walks to TIME TRIAL (real key)', chipOn)
+        // real key: ▲ wraps TIME TRIAL back to RACE — the picker is a cycle,
+        // not a wall (▼ walks backwards, ▲ forwards, both wrap)
+        await page.keyboard.press('ArrowUp')
+        await wait(200)
+        ok('menu ▲ wraps back to RACE', await raceChip())
+        // real key: ▼ steps back to TIME TRIAL — race the clock again
+        await page.keyboard.press('ArrowDown')
+        await wait(200)
+        ok('menu ▼ returns to TIME TRIAL', await ttChip())
+        const bay = await page.evaluate(() => window.__tidalTest.probe().stage)
+        await page.evaluate((b) => localStorage.removeItem(`tidalrush.tt.${b}`), bay)
+        // real key: start — solo field on the bay's FIXED seed
+        await page.keyboard.press('Space')
+        await wait(600)
+        const started = await page.evaluate(() => window.__tidalTest.probe())
+        ok('TIME TRIAL starts solo on the bay\'s fixed seed',
+            started.screen === 'play' && started.field === 1 && started.seed === TT_SEEDS[bay],
+            `field=${started.field} seed=${started.seed} want=${TT_SEEDS[bay]} bay=${bay}`)
+        const bestChip = () => page.evaluate(() => {
+            const el = [...document.querySelectorAll('div')].find((d) => /^BEST /.test(d.textContent.trim()))
+            return el ? el.textContent.trim() : ''
+        })
+        ok('HUD: the rank chip is the BEST chip on a fresh book', (await bestChip()) === 'BEST —', `hud="${await bestChip()}"`)
+        // run 1: autopilot takes the clock — the line writes the book
+        await page.evaluate(() => {
+            for (let i = 0; i < 80 && !window.__tidalTest.probe().done; i++) window.__tidalTest.autoDrive(2000)
+        })
+        await wait(400)
+        const rec1 = await page.evaluate((b) => Number(localStorage.getItem(`tidalrush.tt.${b}`)), bay)
+        const sheet1 = await page.evaluate(() => document.body.textContent)
+        ok('run 1 records: the line writes the bay\'s best', Number.isFinite(rec1) && rec1 > 0, `rec=${rec1}`)
+        ok('run 1 sheet: TIME TRIAL · NEW RECORD', sheet1.includes('TIME TRIAL') && sheet1.includes('NEW RECORD'), '')
+        // run 2: the book is open — the BEST chip carries the record, and the
+        // book never regresses (a slower run leaves the record standing).
+        await page.keyboard.press('Space')
+        await wait(600)
+        ok('run 2 HUD: the BEST chip carries the record', /^BEST \d/.test(await bestChip()), `hud="${await bestChip()}"`)
+        await page.evaluate(() => {
+            for (let i = 0; i < 80 && !window.__tidalTest.probe().done; i++) window.__tidalTest.autoDrive(2000)
+        })
+        await wait(400)
+        const rec2 = await page.evaluate((b) => Number(localStorage.getItem(`tidalrush.tt.${b}`)), bay)
+        const sheet2 = await page.evaluate(() => document.body.textContent)
+        ok('run 2: the book only ever improves', Number.isFinite(rec2) && rec2 <= rec1, `rec2=${rec2} rec1=${rec1}`)
+        ok('run 2 sheet: the clock answers — NEW RECORD or the BEST delta',
+            sheet2.includes('NEW RECORD') || sheet2.includes('BEST '), '')
     }
 
     if (process.env.SHOTS) {

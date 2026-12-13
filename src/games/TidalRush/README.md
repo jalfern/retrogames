@@ -2135,6 +2135,60 @@ sensitive, so any future geometry change re-runs the sweep before it merges.
 The jitter varies the RHYTHM on one ellipse; WR64's four courses also varied
 layout family.
 
+## Rung 40 — TIME TRIALS: the clock attack on a fixed course (#6846)
+
+WR64's mode list is Championship, **Time Trials**, Warm Up/Stunt — the manual:
+race a course solo in an attempt to get the best time, and the times are
+recorded in the game's data. The cabinet had RACE and BAY SERIES but no clock
+attack. This rung adds it with **zero new sim law**: every piece already
+existed — THE CUT's out law, `buildCourse(seed)`, the series record language —
+the mode just names them.
+
+### Design: a fixed course IS a fixed seed
+
+The course is `buildCourse(seed)`, so WR64's fixed TT course is a chosen seed
+constant: `TT_SEEDS = { sunny: 0x74740001, storm: 0x74740002 }` ('7474' is
+'tt' in ASCII — the seeds announce themselves). Constants, not draws: the
+lockstep stream and every existing pin stay byte-identical. The solo grid is
+THE CUT's law — `makeGame(seed, bay, [1, 2])` strikes both rival seats into
+one hull: you and the clock.
+
+### The change
+
+- **sim.js** (+6): the `TT_SEEDS` export only. No sim law touched.
+- **index.jsx**: the attract picker cycles RACE → BAY SERIES → TIME TRIAL
+  (▲ forwards, ▼ backwards, both wrap — the `order` walk in the keydown law).
+  `startRace` rides a TT branch: the bay's FIXED seed, `out=[1,2]`, the
+  series' `net.active` guard (solo mode). In TT the rank chip becomes the
+  **BEST chip** (there is nothing to rank against); the line reads the book
+  fresh — never a stale cache — so a record only ever improves; the book is
+  `localStorage` behind the house try/catch (private mode just doesn't
+  persist). The finish sheet is the clock's sheet: NEW RECORD with the margin
+  shaved (▼ delta — the series sheet's record language), or BEST + the delta
+  you were off by. RACE and BAY SERIES paths, the lockstep stream and every
+  existing pin stay byte-identical.
+
+### The proof
+
+- `tidalcheck`'s #6846 section (8 pins): the out law strikes both rivals —
+  one hull lines up; each bay carries its own fixed seed; the same seed
+  rebuilds the same course; a different seed is a different course; autoPad
+  takes P1 on both bays' fixed courses with a sane 45–140 s clock; the two
+  bay seeds differ. 515/515.
+- Proven it can fail: flattening `TT_SEEDS` (both bays one seed) — exactly
+  the distinctness pin goes red (514/515), restored.
+- `tidaldrive`'s TT leg: real keys walk the 3-mode picker (▼ visits all
+  three, ▲ wraps back), start the run on the bay's FIXED seed (solo field,
+  seed matched off `TT_SEEDS`), the BEST chip opens at `BEST —`, run 1 writes
+  the book + the NEW RECORD sheet, run 2's chip carries the record and the
+  book never regresses.
+
+Honest gaps: the book is per-machine (`localStorage`), where WR64's times
+lived in the cart's data — there is no house leaderboard to post to. TT rides
+the two bay courses only; WR64's trials varied course families per cup. The
+record is the run's race clock (`gs.t`) — penalties and DNFs obey the same
+race law as any mode; a DNF simply never writes the book.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

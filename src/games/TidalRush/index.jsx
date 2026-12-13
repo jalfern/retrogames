@@ -18,7 +18,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_SEEDS } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -44,6 +44,20 @@ const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(
 // #6277 item 4: WR64 read course records as xx.xx — the BEST column carries
 // hundredths (the finish column keeps the race clock's tenths).
 const fmtBest = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${String(Math.floor((t * 100) % 100)).padStart(2, '0')}`
+
+// #6846 TIME TRIALS: WR64 records course times in the game's data; this
+// cabinet keeps the bay's best on the machine (house try/catch pattern —
+// private mode just doesn't persist the record).
+const ttKey = (bay) => `tidalrush.tt.${bay}`
+const loadTTBest = (bay) => {
+    try {
+        const v = Number(localStorage.getItem(ttKey(bay)))
+        return Number.isFinite(v) && v > 0 ? v : null
+    } catch { return null }
+}
+const saveTTBest = (bay, t) => {
+    try { localStorage.setItem(ttKey(bay), String(t)) } catch { /* private mode: the record just doesn't persist */ }
+}
 
 const TidalRushGame = () => {
     const stageRef = useRef(null)
@@ -72,9 +86,10 @@ const TidalRushGame = () => {
     }, [])
     // #6168 BAY SERIES: the attract picker chooses RACE or the 4-race season;
     // the season lives in a ref (it outlives renders) and the over-screen
-    // sheet in state (it paints).
-    const [mode, setModeUI] = useState('race')         // 'race' | 'series'
+    // sheet in state (it paints). #6846 adds TIME TRIAL — the third mode.
+    const [mode, setModeUI] = useState('race')         // 'race' | 'series' | 'time'
     const modeRef = useRef('race')
+    const ttBestRef = useRef(null)                    // #6846: the bay's record as this session knows it
     const [seriesView, setSeriesView] = useState(null) // settled sheet + carried table for the over screen
     const seriesRef = useRef(null)
     const heroFinishTRef = useRef(0)                   // world time the hero crossed (settle cap anchor)
@@ -85,7 +100,7 @@ const TidalRushGame = () => {
     const seasonSelRef = useRef(0)
     const seasonRef = useRef(null)
     const pickMode = useCallback((m) => {
-        const next = m === 'series' ? 'series' : 'race'
+        const next = m === 'series' ? 'series' : m === 'time' ? 'time' : 'race'
         if (modeRef.current === next) return
         modeRef.current = next; setModeUI(next)
     }, [])
@@ -673,7 +688,18 @@ const TidalRushGame = () => {
                 if (e.type === 'finish') {
                     sfx.finish(gs.rank === 1)
                     audioController.stopLoopVoice()
-                    setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage })
+                    // #6846 TIME TRIALS: the line is the clock — WR64 records
+                    // the run, and this cabinet keeps the bay's best on the
+                    // machine. The book is read at the line (never cached
+                    // stale), so a record only ever improves.
+                    let tt = null
+                    if (modeRef.current === 'time' && !net.active && !seriesRef.current) {
+                        const prev = loadTTBest(gs.stage)
+                        const record = prev == null || gs.t < prev
+                        if (record) { saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true) }
+                        tt = { record, prev }
+                    }
+                    setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}) })
                     if (seriesRef.current && !net.active) {
                         // #6168: in a BAY SERIES race the hero's line is not the
                         // end — WR64 pays on the final sheet, so the field keeps
@@ -1526,7 +1552,16 @@ const TidalRushGame = () => {
                 const sr = seriesRef.current
                 hud.series.textContent = sr ? `SERIES ${Math.min(sr.race + 1, GP_RACES)}/${GP_RACES}` : ''
             }
-            if (hud.rank) hud.rank.textContent = `P${rankAt(gs, mySeat())}/${gs.crafts.length}`
+            if (hud.rank) {
+                // #6846: in TIME TRIALS the rank chip becomes the record chip —
+                // the field is you and the clock.
+                if (modeRef.current === 'time' && !net.active) {
+                    const b = ttBestRef.current
+                    hud.rank.textContent = b ? `BEST ${fmtBest(b)}` : 'BEST —'
+                } else {
+                    hud.rank.textContent = `P${rankAt(gs, mySeat())}/${gs.crafts.length}`
+                }
+            }
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
             if (hud.pen) hud.pen.style.opacity = p.penalty > 0 ? 1 : 0
@@ -1727,6 +1762,16 @@ const TidalRushGame = () => {
         const startRace = () => {
             humanSeed = seedFromQuery() ?? freshSeed()
             netSay('')
+            // #6846 TIME TRIALS — solo clock attack: the bay's FIXED course
+            // (a fixed seed IS the course), THE CUT's out law strikes both
+            // rivals, and the record book opens on this machine's best.
+            if (modeRef.current === 'time' && !net.active) {
+                seriesRef.current = null
+                setSeriesView(null)
+                ttBestRef.current = loadTTBest(bayRef.current)
+                startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])
+                return
+            }
             // #6168: BAY SERIES — a 4-race season on alternating bays, each
             // race on its own seeded course; the law lives in series.js.
             if (modeRef.current === 'series' && !net.active) {
@@ -2047,9 +2092,12 @@ const TidalRushGame = () => {
                     bayRef.current = next; setBay(next); previewRef.current()
                     return
                 }
-                // #6168: ▲ ▼ on the attract picks RACE ↔ BAY SERIES.
+                // #6168/#6846: ▲ ▼ on the attract walks RACE → BAY SERIES →
+                // TIME TRIAL (▼ wraps back).
                 if (screenRef.current === 'attract' && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && !net.active) {
-                    pickMode(modeRef.current === 'race' ? 'series' : 'race')
+                    const order = ['race', 'series', 'time']
+                    const i = order.indexOf(modeRef.current)
+                    pickMode(order[(i + (e.code === 'ArrowDown' ? order.length - 1 : 1)) % order.length])
                     return
                 }
                 if (net.active) {
@@ -2439,13 +2487,15 @@ const TidalRushGame = () => {
                         <button type="button" onClick={() => pickBay('sunny')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'sunny' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>SUNNY BAY</button>
                         <button type="button" onClick={() => pickBay('storm')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'storm' ? 'border-slate-100 text-slate-100 bg-slate-400/20' : 'border-cyan-300/25 text-cyan-200/45'}`}>STORM BAY</button>
                     </div>
-                    {/* #6168: the season picker — RACE or the BAY SERIES. The
-                        bay chips above still mean something: race 1 rides them. */}
+                    {/* #6168/#6846: the picker — RACE, the BAY SERIES, or the
+                        TIME TRIAL clock attack. The bay chips above still mean
+                        something: race 1 / the TT course ride them. */}
                     <div className="flex items-center gap-2 mb-2">
                         <button type="button" onClick={() => pickMode('race')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>RACE</button>
                         <button type="button" onClick={() => pickMode('series')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'series' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{`BAY SERIES · ${GP_RACES} RACES`}</button>
+                        <button type="button" onClick={() => pickMode('time')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'time' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>TIME TRIAL</button>
                     </div>
-                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
+                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ TO PICK` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
                     <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                 </div>
@@ -2545,12 +2595,35 @@ const TidalRushGame = () => {
 
             {screen === 'over' && result && !seriesView && !(netUi && podium) && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${result.place === 1 ? 'text-yellow-300' : 'text-cyan-200'}`}>
-                        {result.place === 1 ? (result.stage === 'storm' ? 'STORM MASTER' : 'BAY CHAMPION') : `P${result.place} — THE FIELD TOOK IT`}
-                    </h2>
-                    <p className="text-lg mb-3">{result.stage === 'storm' ? 'storm bay' : 'sunny bay'} · time {fmt(result.t)} · score {result.score}</p>
-                    <p className="text-sm text-cyan-200/80 mb-4">{result.place === 1 ? (result.stage === 'storm' ? 'You read a sea that re-rolled under you. The bay never saw you coming.' : 'Mako never saw your wake.') : 'Cleaner gates charge more sprint — try the crests.'}</p>
-                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY · ◀ ▶ PICK BAY</p>
+                    {result.tt ? (
+                        /* #6846 TIME TRIALS: WR64 celebrated a record time — the
+                           sheet names the run, the record, and the margin it
+                           shaved (the series sheet's ▼delta language). */
+                        <>
+                            <style>{`@keyframes tt-rec { 0%, 100% { background: transparent } 50% { background: rgba(52, 211, 153, 0.30) } }`}</style>
+                            <h2 className="text-4xl font-black mb-1 text-yellow-300">TIME TRIAL</h2>
+                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stage === 'storm' ? 'STORM' : 'SUNNY'} BAY · FIXED COURSE · 3 LAPS`}</p>
+                            <p className="text-3xl font-black tabular-nums mb-3" style={{ textShadow: '2px 2px 0 #000' }}>{fmt(result.t)}</p>
+                            {result.tt.record ? (
+                                <p className="px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200 mb-3" style={{ animation: 'tt-rec 0.8s ease-in-out 2' }}>
+                                    {result.tt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · ▼${(result.tt.prev - result.tt.t).toFixed(2)} UNDER YOUR BEST`}
+                                </p>
+                            ) : (
+                                <p className="text-sm text-cyan-200/80 mb-3">{`BEST ${fmtBest(result.tt.prev)} · YOU +${(result.t - result.tt.prev).toFixed(2)}`}</p>
+                            )}
+                            <p className="text-sm text-cyan-200/80 mb-4">{`score ${result.score} · the clock is the only judge`}</p>
+                            <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RUN IT AGAIN · ◀ ▶ PICK BAY</p>
+                        </>
+                    ) : (
+                        <>
+                            <h2 className={`text-4xl font-black mb-1 ${result.place === 1 ? 'text-yellow-300' : 'text-cyan-200'}`}>
+                                {result.place === 1 ? (result.stage === 'storm' ? 'STORM MASTER' : 'BAY CHAMPION') : `P${result.place} — THE FIELD TOOK IT`}
+                            </h2>
+                            <p className="text-lg mb-3">{result.stage === 'storm' ? 'storm bay' : 'sunny bay'} · time {fmt(result.t)} · score {result.score}</p>
+                            <p className="text-sm text-cyan-200/80 mb-4">{result.place === 1 ? (result.stage === 'storm' ? 'You read a sea that re-rolled under you. The bay never saw you coming.' : 'Mako never saw your wake.') : 'Cleaner gates charge more sprint — try the crests.'}</p>
+                            <p className="animate-pulse font-bold">TAP / PRESS ANY KEY · ◀ ▶ PICK BAY</p>
+                        </>
+                    )}
                 </div>
             )}
 
