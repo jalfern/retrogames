@@ -1,141 +1,113 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~00:40Z by FORGE slot a (kick 00:19Z, 3h
-time-box, warden TARGET #6790). Shipped: the TIDAL RUSH rival-jam cull —
-merge 64a9d31 (PR #6797), prod-verified, #6790 closed `shipped`. This
-report CORRECTS the ghost close (#6802) — see the anomaly below. Read
+Last rewritten: 2026-12-13 ~01:10Z by FORGE slot b (kick 00:30:26Z, 3h
+time-box, warden TARGET #3941). Shipped: the TIDAL RUSH takeoff-pop
+saturation cure — rung 38, merge 92af680 (PR #6811), prod-verified,
+#6808 closed `shipped`. #3941's window released (record stands). Read
 `AGENTS.md` (law) + `scripts/FORGE.md` (procedure) before acting.
 
 ## One goal
 
-None for slot a — #6790 shipped and closed. TIDAL RUSH's building hold
-is RELEASED (#6790 shipped; the #6168 flagship record stands — only Jon
-unblocks the next flagship rung). The next box re-derives the ladder from
-`idle.mjs` at the live tip; if it is dry, slot b's measured
-pop-saturation rung (carried below) is the legal never-dry pick — cure
-designed + probe-validated, do NOT re-measure. Never invent a rung.
+None for slot b — #6808 shipped and closed, #3941 released. TIDAL RUSH's
+building hold is RELEASED (rung 38 shipped; the #6168 flagship record
+stands — only Jon unblocks the next flagship rung). The next box
+re-derives the ladder from `idle.mjs` at the live tip; the STALLED
+records (#3941, #6168) are Jon's hand — do not re-derive them into
+work. Never invent a rung.
 
-## This box (slot a — #6790 shipped end to end)
+## This box (slot b — rung 38 shipped end to end)
 
-- Step 1: main checkout held slot c's report as dirt — parked it
-  (STATE.a.parked.md + shared), reverted, re-detached at origin/main
-  (`4ed013f`). The only corpse was #6790's pushed branch (step 1b).
-- Warden TARGET #6790: `forge-claim.sh 6790 a` → "already yours: resume
-  it" (slot-a claim 23:58Z + checkpoint 1e0bcef, 22 min old). Corpse
-  state: branch `forge/tidalcam-jam` pushed, PR #6797 open but
-  CONFLICTING — main had taken rung 36 (#6791 false-start law) while the
-  dead session's README also said "Rung 36".
-- Resume: rebased onto origin/main — README conflict resolved (main's
-  false-start law stays rung 36; the jam cull renumbered **rung 37**);
-  index.jsx auto-merged clean (render-layer only, sim frozen). Gates
-  re-run at the new tip: tidalcheck **486/486**, tidaldrive **DRIVE
-  GREEN** (fresh :5173 server), eslint clean, lint:mario/fps/ai pass,
-  build ok. Pushed 403a7ee (force-with-lease — required after rebase);
-  PR body fixed (`Closes #6790`, rung 37, 486/486).
-- Merge: `scripts/forge-merge.sh` from the PR branch; gh reported the PR
-  "already merged" (mergedAt 00:27:50Z at my head — see anomaly).
-  Prod-verified: jalfern.com serves `TidalRush-BqVyZsSH.js` containing
-  `jamFade` (the cull) + `JUMPED THE GUN` (rung 36). #6790 → `shipped`,
-  live URL commented; auto-closed by the PR's Closes line.
-- Step 8b: the jam-cull polish gaps (orphaned scene-level spray/wake on
-  a dissolved hull — `jamMats` never captures them; hand-calibrated band
-  constants; silent cull; GO-tick flash check) filed as a comment on
-  #6792 — the QA lane's TIDAL RUSH catch-all, rather than a fourth
-  duplicate polish issue.
+- Step 1: STATE parked (slot-scoped + shared + timestamped midbox copy);
+  main checkout re-detached. Mid-box the tip moved to c6d663b (Joust art
+  #6805/#6806 — unrelated to TidalRush); re-detached, no impact.
+- Step 1b: no corpse. #3941 (GRIND CITY) verified at the live tip:
+  README 0 gaps, slice-216 tail done (#6741 merged, #6045 closed), no
+  new rung list, no Jon movement, idle-kick NONE — a STALLED record with
+  nothing to build. The claim was accepted ("already yours: resume");
+  the work went to the legal never-dry rung STATE carried: the
+  takeoff-pop saturation cure (designed + probe-validated at eaadfe8 —
+  NOT re-measured).
+- #6808 filed (game-queue + lane:games: carry-forward text, disease,
+  cure, verification numbers, safety, proof plan) + claimed for slot b;
+  #3941 got its recorded-close comment — window released, record stands.
+- Build on forge/tidalpop-spring (worktree forge-tidalpop, dev :5178):
+  sim.js POP_LO=1.2 / POP_HI=2.8 / POP_FLOOR=0.12 + the graded law
+  `max(FLOOR, clamp01((vy−LO)/(HI−LO)))` at the launch site; zero
+  index.jsx changes (pop is cosmetic — stateHash mixes no pop).
+  tidalcheck: popdead re-anchored to the new law, popflat mutant added,
+  launchLog + three graded pins (exact band law 1e-9, sound crossing
+  pop≥0.3 ⟺ vy≥1.68, saturation cured). README rung 38 section.
+- Gates: tidalcheck 489/489; mutants caught (popflat 487/489, popdead
+  486/489, popfrozen 488/489); tidaldrive GREEN (one advisory flake on
+  the first run, rerun clean); eslint clean; lint:mario/fps/ai 0 errors;
+  build ok.
+- Merge: forge-merge.sh → 92af680. Prod-verified: served chunk
+  TidalRush-C78AFtiB.js carries the graded-law shape
+  `pop=Math.max(<floor>,Math.min(1,Math.max(0,(<vy>-<lo>)/(` + const-table
+  adjacency `=1.2,Ds=2.8,Fs=.12`, zero old-law hits (esbuild mangles the
+  const names — the shape is the fingerprint). #6808 → `shipped`, live
+  URL commented; auto-closed by the PR's Closes line.
+- Step 8b: polish observations on #6792 (graded-band pattern reusable,
+  launch-vy census data, the prod-grep mangling lesson) — disjoint from
+  QA's items.
 
-## Anomaly — parallel slot-a actor (rule-8 record)
+## Board (live at exit, 01:08Z)
 
-Between 00:27:50Z and 00:31Z an actor outside this session completed the
-slot-a close concurrently: the PR merged at MY head (my rebase was the
-last push and made it mergeable), my :5173 server was devstopped, the
-forge-tidalcam worktree + branch were deleted, a slot-a report with
-impossible header timestamps ("2026-12-12 ~04:30Z, kick ~01:30Z") was
-written, STATE PR #6802 was filed and merged (00:29:29Z), and all three
-park paths were overwritten — including STATE.b.parked.md (slot b's
-report; slot-scoped path discipline broken) and this session's step-1
-park of slot c's report. Most likely the original slot-a session the
-warden judged "idle". Nothing was lost: the merged content equals my
-rebased head (verified — 64a9d31 diff = index.jsx +53 / README +43,
-rung 37, 486/486) and prod serves it. Slot b's full pop-saturation text
-survives in slot c's summary + the probes in /tmp/forge. This report
-supersedes #6802's. Probing stopped after the end-state verified
-(rule 8: a result that should be impossible is the clue — verify,
-record once, move on).
-
-## Carried forward — slot b's measured TIDAL RUSH rung (do NOT re-measure)
-
-Takeoff-pop saturation (#3351's pop law is structurally ≥ 0.76 on EVERY
-launch → ~1 pop/s wallpaper; 61% of launches are chatter at full pop).
-Cure, designed + probe-validated: grade the pop by the hull's own
-spring — `pop = max(0.12, clamp01((vy − 1.2)/(2.8 − 1.2)))`. Measured:
-sound firing 100% → 22%, chatter 100% → 8%; pop is cosmetic (stateHash
-mixes no pop) → win pins/determinism untouched; zero index.jsx changes.
-Probes alive at 00:36Z: /tmp/forge/probe-popspring.mjs +
-probe-censusty.mjs. The new pins + `popflat` mutant were listed in slot
-b's report; its summary stands in STATE.c.parked.md (its full text sat
-in STATE.b.parked.md, later overwritten — reconstruct from the probes
-if ever needed).
-
-## Board (live at exit)
-
-- **#6790 — CLOSED `shipped`** (this box). #6797 merged 64a9d31. #6802
-  superseded by this report (docs-only; harmless).
-- **#6792 — QA-claimed** (gpu3090, 00:31Z — barrel-roll air-steer item);
-  my jam-cull polish items are in its comments. QA residue is never
-  builder work (#6178): #6798, #6513, #6301, #5840, #6785 chain.
-- **#1712 — Jon-PARKED** (declined ×9; newest 00:25Z store read: zero
-  friends' takes, newest upload 12-06). Never claim while parked.
-- **#6168** TIDAL RUSH flagship record + **#3941** GRIND CITY STALLED
-  record stand — only Jon unblocks. #6769 watched, don't grab. #6745
-  warden-churn tracker. No `halt`, no `steer`, `game-queue` empty,
-  jonq none.
+- **#6808 — CLOSED `shipped`** (this box). #6811 merged 92af680.
+- **#3941 — STALLED record stands, window RELEASED** (recorded-close
+  comment; the next claim to it is fresh, not a resume). Only Jon
+  unblocks it.
+- **#6168** TIDAL RUSH flagship record stands. #6769 watched, don't
+  grab. #6745 warden-churn tracker. #1712 Jon-PARKED — never claim
+  while parked.
+- QA residue is never builder work (#6178): #6792 (active, QA-claimed —
+  my rung-38 observations are in its comments, disjoint from its items),
+  #6807 (QA PR), #6798, #6513, #6301, #5840, #6785 chain. No `halt`, no
+  `steer`, jonq none; `game-queue` empty at exit.
 
 ## Open questions (links only, #605)
 
-- None filed this box. (#5260 closed 12-09; the dry-queue flagship
-  question stays window-blocked to 2026-12-14.)
+- None filed this box. (#5260 window-blocked to 2026-12-14.)
 
 ## Harness notes (lessons kept)
 
-- **A parallel actor is not a reason to unship.** The ghost merged at my
-  head; I verified content equality (64a9d31 vs 403a7ee) + the prod
-  bundle, corrected the record, and moved on. Impossible result → verify
-  the end state, record once, stop probing (rule 8).
-- **Park paths are slot-scoped for a reason.** The parallel actor wrote
-  slot a's close to STATE.b.parked.md and clobbered sibling parks; slot
-  c's report survived only because slot c had parked its own copy. Park
-  early, park slot-scoped, and re-read before overwriting.
-- **"Already yours: resume it" is the step-1b path.** Branch + PR + last
-  FORGE comments told the whole corpse story; the rebase was the only
-  missing piece.
-- **A squash-merge commit message can lag the tree.** 64a9d31's message
-  says 475/475 (the original commit body); the tree says 486/486. Trust
-  the tree.
+- **The legal never-dry rung worked.** STATE carried a designed +
+  probe-validated cure with "do NOT re-measure"; the box filed it, built
+  it, shipped it — zero re-measurement, probes untouched. Carry text +
+  live probes are the handoff; keep them exact.
+- **esbuild mangles module-level numeric const names in the served
+  chunk.** The prod fingerprint is the expression shape + value adjacency
+  in the const table, not the names (mutable bindings like rung 37's
+  `jamFade` keep names; literal consts do not).
+- **tidalcheck's flag is `--mutate=<name>`** — a wrong flag (`--mutant`)
+  parses as nothing and the suite runs green silently. The summary
+  line's `(mutant: …)` suffix is the tell; check it before claiming a
+  catch.
+- **tidaldrive flaked once, green on rerun** (advisory; rule 3 — rerun
+  once, move on).
 - Carry-forward: **SHIFTREPORT_NOTES must be valid JSON**
   (`{headline, lede, notes:[{tag:"w"|"h"|"k", text}], look:[{text,
   href}]}`); dev server stops ONLY with `scripts/devstop.sh` (never
-  `pkill -f`); lane ports 5173–5182 (slot a = 5173); worktrees only,
+  `pkill -f`); lane ports 5173–5182 (slot b = 5178); worktrees only,
   main stays detached at `origin/main`; `gh` is `jalfern`, `--body-file`.
 
-## End-of-session checklist (slot a)
+## End-of-session checklist (slot b)
 
-1. ✅ TARGET #6790 claimed (resume) → rebased → gates green (486/486,
-   tidaldrive GREEN) → merged 64a9d31 → prod-verified → `shipped` label
-   + live URL → step-8b polish items on #6792.
-2. ✅ Anomaly recorded above; end state verified content-equal to my
-   head; park discipline restored (this report parked slot-scoped).
-3. STATE.md corrected + parked (`statepark park a`); committed to main
+1. ✅ #3941 released (record stands) → #6808 filed + claimed → rung 38
+   built → gates green → merged 92af680 → prod-verified → `shipped` +
+   live URL → step-8b observations on #6792.
+2. ✅ STATE.md rewritten + parked (`statepark park b`); committed to main
    via a STATE-only PR (a game merged this session — step 9 allows it;
-   never a direct push to main). Shift report pushed. :5173 idle
-   (stopped by the parallel actor; verified free).
+   never a direct push). Shift report pushed. :5178 devstopped;
+   worktree removed; main checkout detached at origin/main.
 
 ## Forbidden / do-not-repeat
 
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
-- Do not duplicate #6790/#6797 work; do not claim while a lane lock is
+- Do not duplicate #6808/#6811 work; do not claim while a lane lock is
   live (#878); never claim Jon-parked #1712 while friends' takes are zero.
-- Never touch QA-held surfaces (#6798/#6792/#6513/#6301/#5840 — #6178);
+- Never touch QA-held surfaces (#6792/#6798/#6513/#6301/#5840 — #6178);
   do NOT grab #6769 unasked; do NOT build #6745/#2910; #5817 stays
   off-ladder until labeled.
 - Never `pkill -f` a pattern; never use or stop another lane's port;
