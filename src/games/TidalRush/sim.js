@@ -644,14 +644,51 @@ export const DISC_SETTLE_T = 0.45  // ballistic window: the lean settles to para
 
 // Ballistic time to the water under the hull — the SAME front-mixed surface
 // stepCraft samples (deterministic in (x, z, t, sea tables, front); no rng).
+// Rung 44 (#6892) — THE HONEST CLOCK. The frozen-surface quadratic
+// ((vy + √(vy² + 2Gh)) / G) assumes the water holds its current height, but
+// launch only ever happens over a FALLING face (surfVy < LAUNCH_VY): the
+// surface keeps dropping away under the hull, so the real air outlasts the
+// estimate. The census measured the disease — static τ read 0.00–0.34 s on
+// the armed-2 airs that had 0.42–0.70 s of actual air, and discHoldCommit
+// released every armed pitch commit at its first evaluation ("never held" on
+// all 10 of them; BACK FLIP +300 and HANDSTAND 3/3 paid zero across 12 races
+// × 3 hulls while flat spins paid 93). So root-find the true crossing
+// instead: hull projected on its frozen velocity (heading·speed + rain drift
+// — the same law stepCraft integrates), surface re-sampled at the projected
+// (x, z, t) with the front advanced at FRONT_SPEED. Walk at DT/2 to the
+// FIRST sign change (robust against the surface rising back through the
+// path), then bisect inside that step. Measured against recorded air over
+// 12 races: median |err| 0.01 s, p90 0.02 s — and the hold replay banks the
+// flips the static clock never tried (0 → 4 per 12 races, zero wasted holds).
 export function timeToWater(gs, c) {
-    const fr = gs.front
+    const A = gs.seaCur, B = gs.seaTarget, fr = gs.front
     const surf = fr
-        ? mixHeight(c.x, c.z, gs.t, gs.seaCur, gs.seaTarget, frontW(c.x, c.z, fr))
-        : heightAt(c.x, c.z, gs.t, gs.seaCur)
+        ? mixHeight(c.x, c.z, gs.t, A, B, frontW(c.x, c.z, fr))
+        : heightAt(c.x, c.z, gs.t, A)
     const h = c.y - surf
     if (h <= 0) return 0
-    return (c.vy + Math.sqrt(c.vy * c.vy + 2 * G * h)) / G
+    const wnd = windAt(gs)
+    const rain = c.rain || 0
+    const drift = rain > 0.02 ? RAIN_PUSH * rain * windGust(gs) : 0
+    const vx = Math.sin(c.heading) * c.speed + wnd.x * drift
+    const vz = Math.cos(c.heading) * c.speed + wnd.z * drift
+    const f = (t) => {
+        const ffr = fr ? { dx: fr.dx, dz: fr.dz, h: fr.h, band: fr.band, prog: fr.prog + FRONT_SPEED * t } : null
+        const x = c.x + vx * t, z = c.z + vz * t
+        const s = ffr
+            ? mixHeight(x, z, gs.t + t, A, B, frontW(x, z, ffr))
+            : heightAt(x, z, gs.t + t, A)
+        return c.y + c.vy * t - 0.5 * G * t * t - s
+    }
+    const stepT = DT / 2
+    for (let t = stepT; t <= 4; t += stepT) {
+        if (f(t) <= 0) {
+            let a = t - stepT, b = t
+            for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m }
+            return (a + b) / 2
+        }
+    }
+    return 4
 }
 
 // Should the trick commit still be held? A flip banks at FLIP_BAND; a handstand

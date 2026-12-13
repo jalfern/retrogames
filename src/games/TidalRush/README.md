@@ -2380,6 +2380,70 @@ measured 22.406, under the old law ~17.8.
   the formula/constant split is deliberate: a formula change reddens the
   mirrors, a constant change reddens the race pins.
 
+## Rung 44 — the ballistic clock is honest: root-find the moving water (#6892)
+
+### Measurement first (`node scripts/probe-tidal-air-census.mjs`)
+
+The landing-discipline law (rung 8) trusts `timeToWater` to say how much air
+is left — and the census measured the lie. The frozen-surface quadratic
+(`(vy + √(vy² + 2Gh)) / G`) assumes the water holds its current height, but
+launch only ever happens over a FALLING face (surfVy < LAUNCH_VY): the
+surface keeps dropping away under the hull, so the real air outlasts the
+estimate. Measured on the 12-race census (3 hulls): static τ₀ read
+**0.00–0.34 s** on the armed-2 airs that had **0.42–0.70 s** of actual air —
+`discHoldCommit` released every armed pitch commit at its first evaluation,
+so BACK FLIP +300 and HANDSTAND 3/3 **paid zero across 12 races × 3 hulls**
+while flat spins paid 93. The disease in one fixture (seed 42 / storm, tick
+370, hull 1): h = 0.302 m over a falling face (surfVy = −2.22 m/s, rain = 1)
+— the static clock reads 0.490 s, the honest clock 1.003 s.
+
+Two candidate cures were replayed against every recorded air before shipping
+(pre-registered rule: ship tauLin if it tracks tauRoot closely, else
+tauRoot). It does not: |tauLin − tauRoot| med 0.218 s / mean 0.232 s, and
+tauLin systematically overestimates (medTauErr +0.23/+0.16, p90 |err|
+0.45/0.47 — surfVy oscillates). The hold replay settled it: tauLin holds a
+quarter of the airs to bank the same flips tauRoot banks from a fraction of
+the held air — the extra holds are wasted, and every wasted hold is
+mid-flip landing risk in the live sim. tauRoot tracks the recorded air
+(medTauErr −0.01/−0.00, p90 0.02/0.03). **tauRoot ships.** Arm-3
+(handstand) banks zero under every law — air-starved, not tau-starved (below).
+
+### The change (`sim.js`, `timeToWater` rewritten)
+
+Root-find the true crossing: hull projected on its frozen velocity
+(`sin(heading)·speed + windAt·RAIN_PUSH·rain·windGust` — the same law
+stepCraft integrates), surface re-sampled at the projected (x, z, gs.t + t)
+with the front advanced at FRONT_SPEED, walked at DT/2 to the FIRST sign
+change (robust against the surface rising back through the path), then
+bisected 30 iterations, capped at 4 s. The `h <= 0 → 0` early return is
+preserved. Zero rng, deterministic, lockstep-safe — every input is state the
+tick already carries. (Harness note: the probe's `surfAt`/`vyAt`/projection
+capture their row/table locals first — direct `row.seaN` property access as
+a `mixHeight` argument hits a deterministic phantom TypeError in this
+node; documented in the probe, do not re-probe.)
+
+### The proof — 551/551, the disease pin and the red side
+
+Post-law census (the definitive test): RIVAL1 FLIP-armed airs bank **6/9**
+(was 0/9), airT p50 0.25 → 0.75 s, ≥flip-window 10% → 66.7%; RIVAL2 banks
+**2/26** (was 0). Unbanked charge per race drops 2.07 → 1.19 and 2.69 →
+1.98; the windline's τ₀ now reads 0.45–0.99 s and flips wind at tick 2–3.
+The pins: a bit-exact hand-copy mirror of the root-finder (a mirror that
+catches constant drift must catch logic drift too), the front pin re-aimed
+at the ADVANCING mixed band, and the disease pin above (margin > +0.4 s).
+Win gates untouched — autoPad P1, nine seeds × both bays. One documented
+recalibration: the rung-20 launch floor moves 40 → 38 (measured 39.1) — the
+honest tau shifted the air-throttle coupling (flipWind holds longer, less
+DISC_GAS leaks into the trajectory); the pin's intent holds, and the law
+never moves to fit a pin. Proven it can fail — `frozensurf` (the projection
+freezes wave time: the clock decays back toward the frozen estimate) and
+`discblind` (tau ≡ 0) both redden the suite.
+
+Handstand stays an honest gap, now measured: it needs 1.364 s of committed
+air, the post-law max armed air is 0.70–0.72 s — air-starved, not
+tau-starved, and the launch law is off limits (rung 20–25 saturated). Chunks
+1+ pay now (handPartial 2/rival) where 3/3 never will.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
@@ -2423,7 +2487,25 @@ measured 22.406, under the old law ~17.8.
   pins plus the forced long-air grab contract (race air on the pinned seeds
   is too short for a CPU pitch verb by design); six mutants
   (`discflat`/`discauto`/`discflip`/`discgas`/`discsettle`/`discblind`)
-  proven red. ~~Honest gap: the 92%
+  proven red. ~~the ballistic clock lies about crest airs~~ **CLOSED by
+  rung 44 (#6892)** — `timeToWater` assumed the water holds its height, but
+  launch only ever happens over a falling face, so the real air outlasts the
+  estimate: static τ₀ read 0.00–0.34 s on armed-2 airs with 0.42–0.70 s of
+  actual air, and every armed pitch commit released at its first evaluation
+  — BACK FLIP +300 and HANDSTAND 3/3 paid zero across 12 races × 3 hulls
+  while flat spins paid 93. The honest clock root-finds the true crossing
+  (hull projected on frozen velocity, surface re-sampled at the projected
+  point with the front advanced): median |err| 0.01 s, p90 0.02 s against
+  recorded air. Post-law the rival flip airs bank 6/9 and 2/26 (were zero),
+  unbanked charge per race drops to 1.19/1.98, and the rung-20 launch floor
+  is recalibrated 40 → 38 (measured 39.1 — the honest tau shifted the
+  air-throttle coupling; the pin's intent holds). Pinned by a bit-exact
+  hand-copy mirror + the disease pin (static 0.490 s vs honest 1.003 s on a
+  measured crest air); `frozensurf` + `discblind` proven red. Still open:
+  the handstand — air-starved, not tau-starved (1.364 s of committed air
+  needed, max armed air 0.70–0.72 s post-law), and the launch law is off
+  limits (rung 20–25 saturated).
+  ~~Honest gap: the 92%
   floor is inferred from the manual, not measured off WR64 footage~~
   **CLOSED by the floor rung (#6168)** — footage cannot measure it (the
   original shows no explicit landing-scrub mechanic), so the floor is OURS,
