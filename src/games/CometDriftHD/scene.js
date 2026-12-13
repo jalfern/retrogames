@@ -786,10 +786,36 @@ export function decorateBuggy(root, hex, accentHex) {
     return { group: root, body, brakeMat, wheels, spinMats }
 }
 
+// #7069: one soft elliptical sprite shared by every particle and streak
+// material — white RGB, alpha falls off from the centre ((1-r²)²), so additive
+// neighbours melt into glowing dots/dashes instead of hard square sprites or
+// torn-tape ribbons. DataTexture, never canvas: cometdrifthdcheck builds these
+// pools headless in Node.
+let softDashTex = null
+function softDash() {
+    if (softDashTex) return softDashTex
+    const TS = 32
+    const texData = new Uint8Array(TS * TS * 4)
+    for (let ty = 0; ty < TS; ty++) {
+        for (let tx = 0; tx < TS; tx++) {
+            const u = ((tx + 0.5) / TS) * 2 - 1
+            const v = ((ty + 0.5) / TS) * 2 - 1
+            const d = u * u + v * v
+            const a = Math.max(0, 1 - d)
+            const o = (ty * TS + tx) * 4
+            texData[o] = 255; texData[o + 1] = 255; texData[o + 2] = 255
+            texData[o + 3] = Math.round(255 * a * a)
+        }
+    }
+    softDashTex = new THREE.DataTexture(texData, TS, TS, THREE.RGBAFormat)
+    softDashTex.needsUpdate = true
+    return softDashTex
+}
+
 // ---- GPU particles: pooled additive point systems (sparks, dust, flames).
 // Positions/velocities are integrated here at tick rate; the pool is fixed so
-// allocation never happens mid-race. Node-safe (no map until the browser adds
-// one) so the check can count pools.
+// allocation never happens mid-race. Node-safe: the shared soft sprite is a
+// DataTexture (no canvas), so the check can still count pools headless.
 export function makePool(count, size) {
     const pos = new Float32Array(count * 3)
     const col = new Float32Array(count * 3)
@@ -806,6 +832,7 @@ export function makePool(count, size) {
     const mat = new THREE.PointsMaterial({
         size, vertexColors: true, transparent: true, depthWrite: false,
         blending: THREE.AdditiveBlending, sizeAttenuation: true, opacity: 1,
+        map: softDash(),
     })
     const points = new THREE.Points(geo, mat)
     points.frustumCulled = false
@@ -872,10 +899,16 @@ export function makeStreakPool(count, opts = {}) {
     const pos = new Float32Array(count * 4 * 3)
     const col = new Float32Array(count * 4 * 3)
     const idx = new Uint16Array(count * 6)
+    // #7069: per-quad UVs so the soft-dash map can fade every edge. The raw
+    // quads read as torn gold tape at race scale — hard rectangle silhouettes
+    // stacked per tick zigzagged under the kart instead of glowing.
+    const uv = new Float32Array(count * 4 * 2)
     for (let i = 0; i < count; i++) {
-        const b = i * 4
+        const b = i * 4; const q = i * 8
         idx[i * 6] = b; idx[i * 6 + 1] = b + 1; idx[i * 6 + 2] = b + 2
         idx[i * 6 + 3] = b; idx[i * 6 + 4] = b + 2; idx[i * 6 + 5] = b + 3
+        uv[q] = 0; uv[q + 1] = 0; uv[q + 2] = 1; uv[q + 3] = 0
+        uv[q + 4] = 1; uv[q + 5] = 1; uv[q + 6] = 0; uv[q + 7] = 1
     }
     const geo = new THREE.BufferGeometry()
     const posAttr = new THREE.BufferAttribute(pos, 3)
@@ -884,10 +917,11 @@ export function makeStreakPool(count, opts = {}) {
     colAttr.setUsage(THREE.DynamicDrawUsage)
     geo.setAttribute('position', posAttr)
     geo.setAttribute('color', colAttr)
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
     geo.setIndex(new THREE.BufferAttribute(idx, 1))
     const mat = new THREE.MeshBasicMaterial({
         vertexColors: true, transparent: true, depthWrite: false,
-        blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, map: softDash(),
     })
     const mesh = new THREE.Mesh(geo, mat)
     mesh.frustumCulled = false
