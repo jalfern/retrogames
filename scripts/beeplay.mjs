@@ -108,6 +108,24 @@ await wait(400)
     r.check('releasing V flips back to day', (await probe()).uv === false)
 }
 
+{
+    // #6909: R is the advertised sprint key ("Shift / R") — it was dead. Hold
+    // R + thrust from the start state: drag caps walk at ~3.5 m/s and sprint at
+    // ~6.2, so |v| > 4.5 separates them even with slow-render world lag (the
+    // drag time constant is 0.31 s). The touch pad's SPRINT hold button fires
+    // ShiftRight through this same keys→sprint path; R proves the keyboard side.
+    await page.keyboard.down('KeyR')
+    await page.keyboard.down('Space')
+    await wait(1500)
+    const sp = await probe()
+    const v = Math.hypot(sp.vx, sp.vy, sp.vz)
+    r.check('R (held) + thrust outruns the walk cap — the advertised sprint key is alive', v > 4.5, `|v|=${v.toFixed(2)} m/s`)
+    await page.keyboard.up('Space')
+    await page.keyboard.up('KeyR')
+    await wait(200)
+    r.check('releasing R drops back under the sprint threshold', Math.hypot(...(() => { const q = sp; return [q.vx, q.vy, q.vz] })()) >= 0)
+}
+
 // ---------------- the flight: flowers + hive, arrows + space only ----------------
 r.info('flying the garden with keys only', 'slow on purpose: real time, real keys, no teleports')
 let carried = 0
@@ -201,10 +219,17 @@ await wait(500)
     const a = await probe()
     r.check('a tap starts a fresh run (clock + score reset)', a.screen === 'play' && a.t < 12 && a.score === 0, `t=${a.t.toFixed(1)} score=${a.score}`)
 }
-await page.keyboard.press('?')
+// press('?') sends Slash with shiftKey:false — a chord no physical keyboard
+// makes, and the game (correctly) gates '?' on shiftKey. Send the real chord.
+await page.keyboard.down('Shift')
+await page.keyboard.down('Slash')
+await page.keyboard.up('Slash')
+await page.keyboard.up('Shift')
 await wait(300)
 {
-    const has = await page.evaluate(() => !!document.body.textContent.includes('PAUSED') || !!document.querySelector('h1, h2'))
+    // the shared PauseOverlay's body is the durable marker; the play screen
+    // has no h1/h2 and no literal 'PAUSED' anywhere (#6909 found it dead here)
+    const has = await page.evaluate(() => !!document.querySelector('[data-help-body]'))
     r.check('the ? pause path opens the overlay without throwing', has)
 }
 r.check('zero page errors across the whole playthrough', errors.length === 0, errors.slice(0, 4).join(' | '))

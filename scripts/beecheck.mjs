@@ -1,7 +1,7 @@
 // BEEZEE — the garden audit. No browser, no dev server, ~0.1 s.
 //
 //   npm run beecheck              # fly every garden + pin the rules
-//   npm run beecheck -- --mutate  # put three bugs back and prove this file notices
+//   npm run beecheck -- --mutate  # put four bugs back and prove this file notices
 //   npm run beecheck -- --map 0   # ASCII map of a garden, as the bee sees it
 //
 // Why this exists: the classic failure of a flier level is not an ugly frame, it
@@ -111,6 +111,37 @@ for (let gi = 0; gi < GARDENS.length; gi++) {
     ok(dot > 0, `bee drifted AGAINST the wind vector (wind ${wx0.toFixed(1)},${wz0.toFixed(1)} → moved ${g.bee.x.toFixed(1)},${g.bee.z.toFixed(1)}) — the sign is inverted`)
     const drift = Math.hypot(g.bee.x, g.bee.z)
     ok(drift > wm * 0.6, `drift ${drift.toFixed(2)} m is far below the wind's ${wm.toFixed(2)} m/s — windGain lost teeth`)
+}
+
+// -------------------------------------------------------------------- sprint ----
+// #6909: the controls advertise "Shift / R: Sprint" and the README calls it
+// "the only thing that outruns a wasp" — but R was never read and touch had no
+// sprint verb at all, so on a phone a headwind (up to ~5.8 m/s in SUNNHY) cut
+// ground speed and the gecko's "fast hive approach" counterplay did not exist.
+// The sim half is old; the PINS are new. Drag caps walk at ~3.5 m/s and sprint
+// at ~6.2 — both under the speed caps — so these measure thrust, not the cap.
+const sprintFly = (sprint, secs) => {
+    const g = newGame(0)
+    g.bee.x = 0; g.bee.z = 0; g.bee.y = 2; g.bee.yaw = 0.7; g.bee.pitch = 0
+    g.bee.vx = g.bee.vy = g.bee.vz = 0
+    for (let i = 0; i < Math.round(secs * 60); i++) {
+        g.t = 1 + i * FIXED_DT
+        step(g, { thrust: true, sprint })
+    }
+    return { x: g.bee.x, z: g.bee.z, v: Math.hypot(g.bee.vx, g.bee.vy, g.bee.vz) }
+}
+const sprintReal = () => {
+    const walk = sprintFly(false, 5)
+    const run = sprintFly(true, 5)
+    // wind adds the SAME vector to both runs (same garden, same clock) —
+    // the difference between them is pure thrust.
+    return { walk, run, gain: Math.hypot(run.x - walk.x, run.z - walk.z) }
+}
+{
+    section('SPRINT (the advertised verb must buy ground — #6909)')
+    const { walk, run, gain } = sprintReal()
+    ok(run.v > walk.v + 1, `sprint top speed ${run.v.toFixed(2)} vs walk ${walk.v.toFixed(2)} — sprint does not outrun walk`)
+    ok(gain > 5, `sprint gained only ${gain.toFixed(1)} m over walk in 5 s — the wind/gecko counterplay has no teeth`)
 }
 
 // ------------------------------------------------------------------- the UV rule
@@ -429,6 +460,12 @@ if (MUT) {
         }
         return ticks / 60 < CFG.webStuck - 0.4
     })
+    tryMut('sprint flattened to walk', c => { c.sprintSpeed = c.maxSpeed; c.sprintThrust = c.thrust }, () => {
+        // #6909: with sprint equal to walk the verb buys no ground — the pin
+        // that proves sprint is real must go red.
+        const { walk, run, gain } = sprintReal()
+        return run.v > walk.v + 1 && gain > 5
+    })
 }
 
 // #3912 (art pass, render-only): the GOAL must stay textured, warm and lit.
@@ -466,6 +503,17 @@ if (MUT) {
     const src = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
     const entry = src.slice(src.indexOf("path: '/beezee'"), src.indexOf("path:", src.indexOf("path: '/beezee'") + 10))
     ok(/^\s*footer:\s*'none',/m.test(entry), 'the /beezee registry entry opts out of the shared shell footer (#6872)')
+}
+
+// #6909 (sprint reachability, input path): every advertised sprint key must be
+// wired, and touch must carry the verb — R was dead ("Shift / R" in the
+// controls, read by nothing) and the pad had no sprint button while a 5.8 m/s
+// headwind cut phones to a crawl. The sim-side teeth are pinned above; these
+// pin the shell wiring the browser legs depend on.
+{
+    const src = readFileSync(new URL('../src/games/Beezee/index.jsx', import.meta.url), 'utf8')
+    ok(/keys\.has\('KeyR'\)/.test(src), 'R is dead — the controls advertise "Shift / R: Sprint" but the shell never reads KeyR (#6909)')
+    ok(/thirdAction=\{\{ label: 'SPRINT', code: 'ShiftRight' \}\}/.test(src), 'the touch pad carries no SPRINT hold button — phones cannot sprint against the wind (#6909)')
 }
 
 console.log(`\nbeecheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)

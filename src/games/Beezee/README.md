@@ -53,26 +53,32 @@ meets Bug's Life.
 ## Harnesses
 
 - `npm run beecheck` — Node, ~0.1 s: winnability per garden (bank ≥3, no
-  death, wasps on leash), wind sign, UV gap hover, determinism, the bird's
-  committed strike + lifecycle (#6906),
-  `--mutate` = wind sign / carry / bank / UV / wiggleGain flattened, each
-  MUST go red.
+  death, wasps on leash), wind sign, UV gap hover, sprint-vs-walk ground
+  gain, the bird's committed strike + lifecycle (#6906), determinism,
+  `--mutate` = wind sign / carry / bank / UV / wiggleGain / sprint
+  flattened, each MUST go red.
   Two of the three first-run "survivals" were **bugs in the harness itself**
   (the probe chased its own recomputed offset shut; a print re-called the
   probe after restoring CFG) — another surviving-mutant-that-was-a-test-lie.
-- `npm run beeplay` — Chrome, real keys only. Start → steer → UV → drink 4 →
+- `npm run beeplay` — Chrome, real keys only. Start → steer → UV → **R
+  sprint outruns the walk cap** → drink 4 →
   **bank at the hive** (t≈86) → HUD dots/score compared to the sim → gecko
-  toll → ledger → tap-to-restart, zero page errors. The first version banked
+  toll → ledger → tap-to-restart → `?` pause opens the shared overlay, zero
+  page errors. The first version banked
   nothing at 20/21: three `evaluate` round-trips per tick put the driver
   below the sim's tempo; one `snap()` per tick fixed it. A driver that thinks
-  slower than the world steers nothing.
+  slower than the world steers nothing. Playwright's `press('?')` also sends
+  Slash with `shiftKey:false` — a chord no real keyboard makes — so the `?`
+  leg sends the real Shift+Slash chord (#6909).
 - Not yet in CI: `beeplay` stays manual/advisory (Chrome); `beecheck` +
   `lint:bee` gate `static`.
 
 ## Controls
 
-Arrows yaw/pitch, hold Space/Z to thrust (bees do not idle), Shift sprint
-(the only thing that outruns a wasp), hold V for UV. Tap anywhere to start.
+Arrows yaw/pitch, hold Space/Z to thrust (bees do not idle), Shift **or R**
+sprint (the only thing that outruns a wasp; touch pads get a SPRINT hold
+button — #6909 made the advertised sprint reachable on both), hold V for UV.
+Tap anywhere to start.
 While tangled in a web, shake ←→ (alternate yaw) to snap free early (#6908).
 
 Steering answers back (#3150): each steer edge plays a directional wing tick
