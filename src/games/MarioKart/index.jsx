@@ -199,6 +199,13 @@ export default function MarioKart() {
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
                 if (ev.e === 'rocket') audioController.playSweep(200, 1200, 0.5, 'sawtooth', 0.14)
                 if (ev.e === 'dash') audioController.playSweep(500, 1400, 0.22, 'triangle', 0.1)
+                // mini-turbo release (#7045): the charge pays off with a
+                // rising square chirp — orange shorter, blue longer and
+                // louder, plus a small kick of shake on the blue only
+                if (ev.e === 'mini' && ev.who === 'PLAYER') {
+                    if (ev.lvl === 2) { audioController.playSweep(700, 1700, 0.4, 'square', 0.12); shake = Math.max(shake, 8) }
+                    else audioController.playSweep(500, 1200, 0.28, 'square', 0.1)
+                }
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); shake = 26; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'PLAYER') { audioController.playNoise(0.12, 0.15); shake = 10; rumble(100, 0.4) }
                 if (ev.e === 'lap' && ev.who === 'PLAYER') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
@@ -339,14 +346,20 @@ export default function MarioKart() {
         const jit = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
         const stepFx = (P) => {
             if (P.driftT > 0 && P.v > 1) {
+                // the charge tell (#7045): pale sparks until the mini-turbo
+                // threshold, ORANGE at mt1, BLUE at mt2. The colour is fixed
+                // at spawn, so each spark fades at the level it was born at
+                const lvl = P.driftT >= CFG.mt2 ? 2 : P.driftT >= CFG.mt1 ? 1 : 0
                 const dir = P.steerVis || 1
-                for (let i = 0; i < 2; i++) {
-                    const side = i ? 1 : -1
+                const n = lvl === 2 ? 3 : 2
+                for (let i = 0; i < n; i++) {
+                    const side = i % 2 ? 1 : -1
                     fx.sparks.push({ x: W / 2 + side * 26, y: PLAY_H - 8,
                         vx: -dir * (0.3 + jit(g.tick + i) * 0.7) + side * 0.7,
-                        vy: 0.5 + jit(g.tick * 1.7 + i) * 1.3, life: 12 })
+                        vy: 0.5 + jit(g.tick * 1.7 + i) * 1.3, life: 12,
+                        c: lvl === 2 ? '#48c8f8' : lvl === 1 ? '#f89020' : null, sz: lvl === 2 ? 3 : 2 })
                 }
-                fx.sparkTotal += 2
+                fx.sparkTotal += n
             } else if (P.spinT > 0) {
                 for (let i = 0; i < 3; i++) fx.dust.push({ x: W / 2 + (jit(g.tick * 3.1 + i) - 0.5) * 44,
                     y: PLAY_H - 10, vx: (jit(g.tick * 1.3 + i) - 0.5) * 1.3, vy: 0.2 + jit(g.tick * 2.1 + i) * 0.5, life: 18 })
@@ -367,8 +380,8 @@ export default function MarioKart() {
             }
             for (const s of fx.sparks) {
                 ctx.globalAlpha = Math.max(0, s.life / 12)
-                ctx.fillStyle = s.life > 7 ? '#fff2a0' : s.life > 3 ? '#f8b020' : '#f85800'
-                ctx.fillRect(s.x, s.y, 2, 2)
+                ctx.fillStyle = s.c || (s.life > 7 ? '#fff2a0' : s.life > 3 ? '#f8b020' : '#f85800')
+                ctx.fillRect(s.x, s.y, s.sz || 2, s.sz || 2)
             }
             ctx.globalAlpha = 1
             ctx.restore()
@@ -450,7 +463,7 @@ export default function MarioKart() {
             ctx.fillStyle = '#f8d800'
             ctx.fillText('KART', W / 2, 84)
             // one message at a time, cycling (ART.md rule 6)
-            const msgs = ['MARIO CIRCUIT - 5 LAPS', 'X GAS  S BRAKE  ←→ STEER', 'Z ITEM  R DRIFT  HOLD X AT 3-2-1 = ROCKET']
+            const msgs = ['MARIO CIRCUIT - 5 LAPS', 'X GAS  S BRAKE  ←→ STEER', 'Z ITEM  R DRIFT  HOLD X AT 3-2-1 = ROCKET', 'HOLD THE DRIFT - BLUE SPARKS = MINI-TURBO']
             if (st.ghost) msgs.push('GHOST ON - the certified line')
             msgs.push('autopilot demo (its own proven win)')
             ctx.font = 'bold 11px monospace'

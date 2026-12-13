@@ -17,6 +17,12 @@ export const CFG = {
     spinT: 50, bumpV: 0.42, wallLimit: 200,
     boostAcc: 0.17, boostOver: 4.2, boostDur: 95,
     rocketT: 40,
+    // mini-turbo (#7045): hold a drift this many ticks → orange sparks,
+    // twice that → blue. Releasing while rolling grants a short boost.
+    // Corners here last 5–16 drift ticks (measured, mtmeasure), so the
+    // thresholds sit inside that band: lvl1 = most corner exits, lvl2 =
+    // the long ones, carried by the planner's hold-drift hysteresis
+    mt1: 9, mt2: 16, mt1Boost: 40, mt2Boost: 60,
     shellV: 13.5, shellLife: 85, hitR: 30, bananaR: 24,
     respawnBox: 170, kartR: 27,
     count: 190,
@@ -114,6 +120,9 @@ function spin(k, g, why, by) {
     if (k.spinT > 0 || k.finished) return
     k.spinT = CFG.spinT
     k.boostT = 0
+    k.driftT = 0 // a hit cancels the charge — otherwise driftT freezes and a
+                 // later release would hand out a boost for a drift you never
+                 // finished (#7045)
     g.events.push({ e: 'spin', who: k.name, why, by })
 }
 
@@ -159,6 +168,15 @@ function drive(g, k, inp) {
             k.x += Math.cos(k.a + k.steerVis * Math.PI * 0.35) * k.v * CFG.slide
             k.y += Math.sin(k.a + k.steerVis * Math.PI * 0.35) * k.v * CFG.slide
         } else {
+            // mini-turbo release (#7045): a drift held past the spark threshold,
+            // released while still rolling, pays a short boost. The v > 4.5 gate
+            // means a wall-crash or spin-out release charges nothing — a drifted
+            // hop out of a wreck is not a mini-turbo, same as the original
+            if (k.driftT >= CFG.mt1 && k.v > 4.5) {
+                const lvl = k.driftT >= CFG.mt2 ? 2 : 1
+                k.boostT = Math.max(k.boostT, lvl === 2 ? CFG.mt2Boost : CFG.mt1Boost)
+                g.events.push({ e: 'mini', who: k.name, lvl })
+            }
             k.driftT = 0
             k.a += k.steerVis * CFG.steer * grip
         }
