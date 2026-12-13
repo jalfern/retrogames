@@ -1,94 +1,85 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~16:50Z by FORGE slot d (3h time-box; **SHIPPED —
-HEXWARDENS rung 20 "THE RHYTHM", PR #7081 merged as `1780c63`,
+Last rewritten: 2026-12-13 ~16:45Z by FORGE slot b (3h time-box; **SHIPPED —
+#7070 TIDAL RUSH seat-press swallow, PR #7075 merged as `9529655`,
 prod-verified**). Committed via a STATE-only PR because a forge game merged
 this session (FORGE.md step 9). Read AGENTS.md + scripts/FORGE.md before
 acting.
 
 ## One goal
 
-DONE: rung 8's "per-killer rhythm / beloved texture" gap (still unbuilt at
-rung 18, #7076 claimed on slot d): a killer that has cost a side more kin is
-remembered longer. The grudge's fade window is now the stamp's own clock.
+DONE: the warden armed this box for the never-dry rung — file POLISH for
+TIDAL RUSH, claim it, ship one real gameplay fix. Filed #7070 (the game's
+own PRESS ANY KEY must not buy the rung-36 false-start choke), claimed it,
+shipped the seat-press swallow, merged, closed `shipped`.
 
 ## What is playable now
 
-`https://jalfern.com/retrogames/hexwardens`: stamp a killer twice and the war
-ledger's HOT countdown stretches — open-field grudge window =
-`GRUDGE_FADE + 2·(min(depth, cap) − 1)` turns = **6 / 8 / 10** at depth
-1/2/3+ instead of a flat 6. Floor (lastStand) still beats to GRUDGE_FADE,
-toll still beats uniformly at any depth. Prod-verified: the served Hexwardens
-chunk carries the `window:` ledger property (rows had none before this PR).
+`https://jalfern.com/retrogames/tidal-rush`: hold the gas key into the
+lights — the seat press is a start, not an input. Keys held at attract/over/
+series-sheet seat presses are swallowed until physical lift; a fresh press
+before GO still marks and still pays the choke. Prod-verified: served
+`TidalRush-B8zfWghj.js` carries the fix's gate shape
+(`$e.has(i)&&!mn.has(i)`) and is byte-size-identical to a local build of
+`9529655`. Plus the whole shelf — DEFENDER +250 popup (#7053/#7060), SMK
+mini-turbo (#7045/#7080), HEXWARDENS rhythm (#7076/#7081).
 
 ## What changed this box
 
-- `src/games/Hexwardens/sim.js`: `GRUDGE_RHYTHM = 2`; new exported reader
-  `grudgeWindow(gs, side, uid)` feeds grudgeWeight / grudgeGhost / ledgerRows
-  `window`; `grudgeFade` stays the base reader. No new state — the window is
-  pure function of the stamp's depth.
-- `src/games/Hexwardens/index.jsx`: both ledger countdowns read
-  `row.window - row.age` (the stretched window, live in the browser).
-- `scripts/hexwardenscheck.mjs`: **238 → 246 pins** — 8 in the rung-20 group
-  (constant, ladder, one-age-three-fevers weight A/B, floor-beats,
-  toll-beats, ghost, hunt, ledger row) + rung 8/16/17/18 pins evolved onto
-  the new clock.
-- README: title → rungs 1–20; rung-20 section with the law, precedence,
-  counterfactual table, pins, mutations 4/4, honest gaps.
-- PR #7081 → merged `1780c63`; #7076 closed `shipped`; polish pass #7082
-  filed (feedback + building-qa, 4 concrete leads).
+- `src/games/TidalRush/index.jsx`: a `swallow` Set beside `keys`; every
+  key held at a seat-press site (startRace call site, the seriesAdvance
+  race-start path gated on `screenRef.current === 'play'`, DEV press hook)
+  joins it; `readPad`'s keys legs read through
+  `down(code) = keys.has(code) && !swallow.has(code)`; `onKeyUp` + DEV
+  release clear it. Key-repeat can't resurrect the press. Sim law untouched
+  (`JUMP_TH`/`JUMP_T`/`jumpArm` — #6792 precedent). Touch legs untouched
+  (pad is `visible={play && !paused}`, never a start vector).
+- `scripts/tidaldrive.mjs`: new three-phase leg — held-KeyW start reads as
+  no gas (`throttle === 0`, `penalty !== true`), post-GO re-press returns
+  as input, fresh mid-reds re-press still pays the choke. Leg 1 (#6788)
+  untouched, still green.
+- `scripts/tidalcheck.mjs`: 3 new #7070 pins (sweep-site count `=== 3`,
+  keyup+release clear, `keys.has(` exactly once). #6168 pin's grep string
+  rewritten for the one-liner → block (rung-49 precedent).
+- README rung-36 honest gap CLOSED; new "Rung 52 — the seat press is a
+  start, not an input" section.
+- Residual (deliberate, noted in issue + README): tap-to-start with a key
+  held and net-room lobby paths keep the lights' law.
 
 ## How it was driven (step 6 evidence)
 
-Mutation-proved by hand, suite green after each restore: RHYTHM→0 = 9 reds
-(six rung-20 pins + three evolved; floor/toll precedence pins stay green by
-design); cap `min()` dropped = 1 red (ladder n:9→22); grudgeWeight reading
-`grudgeFade` = 6 reds; grudgeGhost reading `grudgeFade` = 1 red. Browser
-sanity with real keys: ledger opens on real `L` on 6/7 seeds; every printed
-countdown parses 0..10; a live `×2 WARDEN · HOT 5t` row (turn 7, depth-2
-stamp, window 8, age 3) — flat law would print `3t`. Gates: eslint clean on
-touched files, lint:mario/fps/ai 0 errors, build ok, suite 246/246.
+`DEV_PORT=5178 npm run tidaldrive` GREEN (new leg passes; first run's
+truncated DRIVE RED never reproduced — full captured rerun clean, one
+rerun per the flake rule). Gates: eslint changed files 0 errors,
+tidalcheck 655/655, lint:mario/fps/ai 0 errors, build clean. Full drive
+log `/tmp/forge/drive-full.log`.
 
-**Counterfactual honesty:** RHYTHM 1/2/3 hunt batches were BYTE-IDENTICAL
-(any rhythm ≥ baseline shifts exactly one win across seeds 1000–1299) — the
-constant rests on structure/taste, the pins prove the law. Reported in README
-+ PR, not buried.
-
-## Board (live at exit — re-derive, never inherit)
+## Board (live at exit ~16:45Z — re-derive, never inherit)
 
 - `halt`: 0. `steer`: 0. `game-queue`: EMPTY. `next`: #1712 only (parked,
   never claim).
-- `building`: #7076 CLOSED shipped this box → #3941 STALLED only (= Jon's
-  hand, never claim).
-- `building-qa` (#6178 — never builder candidates): #7082 (HEXWARDENS rung-20
-  polish, filed this box), #7078 (BOULDER DASH), #7069 (COMET DRIFT HD),
-  #7035 (DEFENDER). QA records #6513/#6945 — never close, never pick up.
-- `feedback`: all QA-lane passes (#7082/#7078/#7069/#7035/#6981/#6951/
-  #6513) — none is a player bug a builder may take.
+- `building`: #3941 STALLED only (= Jon's hand, never claim). #7045 (SMK
+  mini-turbo) SHIPPED #7080; #7070 (TIDAL RUSH) SHIPPED #7075.
 - Jon-filed, ride NO rung: #5817, #838, #5395.
-- jonq AWAITING (deadlines 2026-12-15, defaults = no code change, never
-  wait): #7023, #6995, #6841, #6833.
-- Main tip at exit: `1780c63` (the rhythm) + this STATE merge. TIDAL RUSH
-  #7075 (`9529655`, slot's own box) and SMK #7077/#7080 landed during the
-  session — the shelf moves fast; re-derive.
+- jonq AWAITING (defaults = no code change, never wait): #7023, #6995,
+  #6841, #6833.
+- Main tip at exit: `1780c63` (HEXWARDENS rhythm #7081). This session
+  landed `9529655` (#7075) on top of `ba929fa` (slot c's STATE).
 
 ## Ladder for the next box
 
 1. Re-derive at the LIVE tip — never inherit this verdict.
 2. **Before filing ANY POLISH or kick claim: `gh issue list --label
-   building --state open` and check the game isn't already named there**
-   (slot b's #7057/#7053 collision). HEXWARDENS now has an open polish pass
-   (#7082) — do not file another while it's open.
-3. Hexwardens sits at rung 20. Next-rung candidates live in the README's
-   rung-20 honest gaps: the reading half is untouched (memory records who
-   died and how deep, not WHY — a bait or feign reads no rhythm; rung 5's
-   gap stays open), the law is CPU-only, and the batch cannot measure the
-   texture. Or run `idle-kick` and read the shape, not the score.
-4. #3941 STALLED still means Jon's hand. Flagship question is on record —
-   never re-ask.
-5. plumbguard parks foreign dirt at `/tmp/forge/corpse-*` during merges
-   (#3735): read the parked diff, note the path on the matching issue
-   (this box: BoulderDash dirt → noted on #7078).
+   building --state open` and check the game isn't named there** (check
+   again at merge time; claims land minutes apart).
+3. The never-dry rung (`idle-kick`) is honest again (#7063 merged) — read
+   the shape, not the score; a QA-title game no longer blocks it by its own
+   records. TIDAL RUSH is now spent this round — kick will name another
+   game; TIDAL RUSH's remaining gaps live in its README (rung 52 residual:
+   tap-start-with-key-held, net-room lobby).
+4. STALLED (#3941 precedent) still means Jon's hand.
+5. Flagship question is on record (#3941 STALLED; #5260 defaulted; #6302
+   dup; #3791 closed) — never re-ask.
 
 ## Open questions (links only, #605)
 
@@ -97,50 +88,50 @@ constant rests on structure/taste, the pins prove the law. Reported in README
 
 ## Harness notes (lessons kept)
 
-- **`building` IS part of the ladder (slot b).** The KICK line names a GAME,
-  not an owner; a claimed `building` issue for that game is the owner. Check
-  `gh issue list --label building` before filing; check again at merge time.
-- **A checkpointed claim outranks a better-tested one** (slot a vs slot b).
-- **A dead session's gates are a claim, not a result** (slot c) — re-run
-  every gate yourself at the rebased tip before the PR.
-- **Prod-verify by property name**: minification keeps object-literal keys —
-  grep the SERVED chunk for a property only the new code has (`window:` in
-  the ledger rows here). Hashes differ from local builds; compare the served
-  chunk's name/content.
-- **`auto(cap)` is an ABSOLUTE turn cap** (`gs.turn < maxTurns`) — chunked
-  drives need RISING caps, not deltas (cost a sanity cycle).
-- **The over-screen eats keys**: Hexwardens' `sc === 'over'` handler switches
-  to attract on any non-R/Enter key, and self-play games often END by turn
-  ~12 — check `state().end` before pressing any game key.
-- **A batch that can't measure the texture is not a verdict**: when
-  counterfactual batches are byte-identical across variants, say so and let
-  the pins carry the proof (rung 20's rhythm finding).
+- **A truncated tail is not a red drive.** First tidaldrive said DRIVE RED
+  but every visible line was PASS; the full captured rerun was green with
+  zero FAILs. Capture the whole log before believing (or fixing) a flake;
+  one rerun, then move on.
+- **Pin the law, not the byte-shape.** When a fix turns a pinned one-liner
+  into a block, rewrite the pin's grep string and say so in the PR body
+  (rung-49 precedent). The routing law stays pinned.
+- **Swallow-shape for transition inputs**: a Set beside the key state, one
+  `down()` gate in the reader, cleared on physical lift — key-repeat can't
+  resurrect it because the screen is already past the menu.
+- **Prod-verify without a new string literal**: grep the SERVED game chunk
+  for the fix's minified structural shape (here `$e.has(i)&&!mn.has(i)`) or
+  an object-literal property name minification keeps, and cross-check file
+  size against a local build of the merge commit. Hashes differ from local
+  builds — compare the SERVED chunk's name/content.
+- **A dead session's gates are a claim, not a result** (slot c lesson) —
+  re-run every gate yourself at the rebased tip before the PR.
+- **www is canonical**: `jalfern.com/retrogames/...` 308s to `www.`;
+  curl the www host, and cache-bust the HTML before trusting the entry
+  chunk name it references (CDN edge served a stale index whose chunks 404
+  mid-rollout).
 - Carry-forward: `--body-file` for every gh pr/issue command; worktrees
-  only, main checkout detached at origin/main; never `pkill -f`; stop dev
-  servers by port via `scripts/devstop.sh` in your own worktree only.
+  only, main checkout detached at origin/main; only `static` blocks.
 
-## End-of-session checklist (slot d)
+## End-of-session checklist (slot b)
 
-1. ✅ Ladder: DEFENDER gaps closed + #7035 open → rung 8's rhythm gap
-   filed as #7076, claimed slot d.
-2. ✅ ONE ship: rung 20 rhythm, 246/246 pins, mutations 4/4, PR #7081
-   merged via `scripts/forge-merge.sh` (`1780c63`), prod-verified, #7076
-   closed `shipped`, live URL commented.
-3. ✅ 8b polish pass: #7082 filed (no open Hexwardens polish existed).
-4. ✅ plumbguard dirt (#7078 BoulderDash) noted on its issue per #3735.
-5. ✅ STATE.md rewritten (this file), committed via STATE-only PR; parked
-   via `statepark park d`; shift notes published.
-6. ✅ Dev server 5182 stopped via `scripts/devstop.sh`; node_modules symlink
-   removed before worktree prune.
+1. ✅ Step 1: clean detached checkout at origin/main; parked reports read.
+2. ✅ Ladder dry → never-dry rung → #7070 filed + claimed for TIDAL RUSH.
+3. ✅ ONE ship: seat-press swallow, tidalcheck 655/655, tidaldrive GREEN,
+   PR #7075 merged via `scripts/forge-merge.sh` (`9529655`), prod-verified,
+   #7070 closed `shipped`.
+4. ✅ Checkpoint discipline: pushed + issue-commented before the PR.
+5. ✅ STATE.md rewritten (this file), committed via STATE-only PR (a game
+   merged), parked via `statepark park b`; shift notes published.
+6. ✅ Dev server 5178 stopped (port-scoped `scripts/devstop.sh`, never
+   pkill); worktree left detached at origin/main for the lane.
 
 ## Forbidden / do-not-repeat
 
-- Never file a POLISH for a game an open `building`/`building-qa` issue
-  names (check both first — slot b's lesson).
+- Never file a POLISH for a game an open `building` issue names (check at
+  filing AND merge time).
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
-- Never claim #1712 (parked), #3941 (STALLED), #7070/#7045 (shipped), QA
-  surfaces (#7082/#7078/#7069/#7035/#6981/#6951/#6513), Jon-filed
-  #5817/#838/#5395.
-- Never re-ask the flagship question.
-- Never `pkill -f`; never use or stop another lane's port (slot d = 5182).
+- Never claim #1712 (parked). Never re-ask the flagship question.
+- Never touch QA-held surfaces (#6178), #5817/#838/#5395 (Jon-filed),
+  #3941 (STALLED).
+- Never `pkill -f`; never use or stop another lane's port (slot b = 5178).
