@@ -394,7 +394,7 @@ const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUnifo
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
-    buildCourse, GATE_JITTER, N_GATES,
+    buildCourse, coursePreview, GATE_JITTER, N_GATES,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_SEEDS } = await import('../src/games/TidalRush/sim.js')
@@ -466,6 +466,51 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('course: every GP season lays four distinct races',
         Array.from({ length: 64 }, (_, base) => base).every((base) =>
             new Set(seriesSeeds(base).map(layout)).size === GP_RACES))
+}
+
+// 1c. #6850 item 2 — the NEXT RACE sheet previews the upcoming course:
+// coursePreview(seed) must BE the rhythm buildCourse lays for that seed, on
+// the unit circle, gate 0 pinned at the top, colours matching the gates.
+{
+    const slot = (Math.PI * 2) / N_GATES
+    const seeds = [0, 1, 7, 11, 42, 99, 256, 1024, 65535, (0x9e3779b9) >>> 0, 2 ** 31, (2 ** 32) - 1]
+    const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+    const baseAt = (i) => (i / N_GATES) * Math.PI * 2 - Math.PI / 2
+    const sig = (s) => coursePreview(s).map((g) => `${g.u.toFixed(6)},${g.v.toFixed(6)}`).join('|')
+
+    ok('preview: the same seed previews the same course twice',
+        JSON.stringify(coursePreview(7)) === JSON.stringify(coursePreview(7)))
+    ok('preview: every gate rides the unit circle',
+        seeds.every((s) => coursePreview(s).every((g) => Math.abs(g.u ** 2 + g.v ** 2 - 1) < 1e-9)))
+    ok('preview: gate 0 stays pinned at the top of the map for every seed',
+        seeds.every((s) => { const g = coursePreview(s)[0]; return Math.abs(g.u) < 1e-9 && Math.abs(g.v + 1) < 1e-9 }))
+    ok('preview: colours alternate red/yellow from gate 0, indices in order',
+        seeds.every((s) => coursePreview(s).every((g, i) =>
+            g.gate === i && g.color === (i % 2 === 0 ? 'red' : 'yellow'))))
+    ok('preview: gates 1..9 slide inside the same slot envelope as the race',
+        seeds.every((s) => coursePreview(s).every((g, i) =>
+            i === 0 || Math.abs(angDiff(Math.atan2(g.v, g.u), baseAt(i))) <= GATE_JITTER * slot + 1e-9)))
+    // THE pin: the preview IS the course — sheet and race can never disagree.
+    ok('preview: the previewed angles are exactly the angles buildCourse lays',
+        seeds.every((s) => {
+            const gates = buildCourse(s).gates
+            return coursePreview(s).every((g, i) =>
+                Math.abs(angDiff(Math.atan2(g.v, g.u), Math.atan2(gates[i].z / RZ, gates[i].x / RX))) < 1e-9)
+        }))
+    ok('preview: distinct seeds preview distinct courses', new Set(seeds.map(sig)).size === seeds.length)
+    // and the season inherits it: every GP base previews GP_RACES distinct
+    // courses (a constant or wrong-seed preview fails here)
+    ok('preview: every GP season previews four distinct courses',
+        Array.from({ length: 64 }, (_, base) => base).every((base) =>
+            new Set(seriesSeeds(base).map(sig)).size === GP_RACES))
+    // the schedule entry the sheet reads is the race's own seed: every season
+    // seed's schedule previews its own race, not just the probed fixed list
+    ok('preview: the settle schedule seed previews its own race',
+        seeds.every((s) => seriesSeeds(s).every((seed) => {
+            const pv = coursePreview(seed), gates = buildCourse(seed).gates
+            return pv.every((g, i) =>
+                Math.abs(angDiff(Math.atan2(g.v, g.u), Math.atan2(gates[i].z / RZ, gates[i].x / RX))) < 1e-9)
+        })))
 }
 
 // 2. determinism: seed + identical pads ⇒ identical hashes; other seeds differ;
