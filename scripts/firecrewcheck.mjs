@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import {
-    makeRun, step, state, setSources, mulberry32, windBias, CLOCK, T, W, H, LOFT_Y1, LADDER_X,
+    makeRun, step, state, setSources, ENGINE, mulberry32, windBias, CLOCK, T, W, H, LOFT_Y1, LADDER_X,
     FUEL, stepToward, lightAt, applyRadio, sweepCovers, SWEEP_COST, VOICE_DRIVE_TICKS, DENY_ECHO_TICKS, inLoft,
     windVoice, ladderCreak, windWhistle, crewTail, WIND_TELEGRAPH, TANK_LOW, tankAlarm,
     CRY_RANGE, CRY_BEATS, helpCry, cryAt, stateHash,
@@ -1025,6 +1025,36 @@ console.log('#2994 — voices in the smoke (never-dry polish)')
         'src pin: cryAt filters to hidden voices on one floor — the law lives in sim.js, where the splits live')
     ok(/if \(g\.sources\[s - 1\] !== 'human'\) continue/.test(fcSim.slice(fcSim.indexOf('export function step(g'))),
         'src pin: step\u2019s naming loop skips non-human seats inside the sim — the stamp belongs to hands-on seats')
+
+    // --- #7001: the down-time law — three knocks drag a seat out for FOUR seconds ---
+    // The dispatch card ("three knocks drag a firefighter out for four seconds")
+    // and the README ("for 4 s") both promise four seconds; the sim's downT
+    // constant is the one that executes it. This pin walks the real damage path
+    // — a human seat-1 standing on burning loft decking, its push rounding back
+    // onto the same tile, so the fire branch runs under its own feet — and
+    // counts the ticks of the drag, so the constant cannot drift from the cards
+    // again.
+    {
+        const g = setSources(makeRun(7), ['human', 'cpu', 'cpu'])
+        const f = g.crew[0]
+        f.x = 5; f.y = LOFT_Y1; f.fx = 5; f.fy = LOFT_Y1 // loft decking: every loft cell carries a fire cell
+        const ci = f.y * W + f.x
+        ok(g.tile[ci] === FUEL && g.cell[ci] && g.cell[ci].burning === false,
+            'pin setup: seat 1 stands on loft decking with an unlit fire cell')
+        g.cell[ci].burning = true
+        // Stack the three knocks through the real branch (the invuln window is
+        // not the law under test — the 3-knock count and the drag length are).
+        for (let knock = 0; knock < 3; knock++) {
+            f.invulnT = 0
+            step(g, { down: true })
+        }
+        ok(f.downT === 240 && f.knocks === 0 && f.x === ENGINE.x && f.y === ENGINE.y + 1,
+            'three knocks drag the seat to the engine for 240 ticks — four seconds at the 60 Hz shell, as both cards promise')
+        for (let i = 0; i < 239; i++) step(g, {})
+        ok(f.downT === 1, 'still down at tick +239 — the drag is not a tap')
+        step(g, {})
+        ok(f.downT === 0, 'back on their feet at tick +240 — the sim finally agrees with the card')
+    }
 
     // --- README doctrine: the decided marker, honestly shaped ---
     const fcReadme = readFileSync(path.join(HERE, '../src/games/FireCrew/README.md'), 'utf8')

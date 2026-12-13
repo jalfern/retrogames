@@ -543,7 +543,8 @@ function moveCrew(g, f, pad) {
         f.knocks++
         f.invulnT = 60
         if (f.knocks >= 3) {
-            f.downT = 180; f.knocks = 0; f.x = ENGINE.x; f.y = ENGINE.y + 1
+            // #7001: four seconds — the dispatch card and the README both promise it; firecrewcheck pins the count
+            f.downT = 240; f.knocks = 0; f.x = ENGINE.x; f.y = ENGINE.y + 1
             f.fx = f.x; f.fy = f.y; f.carrying = null; f.invulnT = 120
             g.message = `CREW DOWN - SEAT ${f.seat} DRAGGED OUT`; g.messageT = 150
         }
