@@ -210,6 +210,17 @@ ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped ghost trail 
     '#3813: parseGaps drops the by-less CLOSED (#<n>) marker')
 ok(parseGaps('## Honest gaps\n- open one\n- shipped **CLOSED (no hash)** names nothing\n').length === 2,
     '#3813: CLOSED ( without a hash must not decline')
+// #6989: a named-unit closure — `CLOSED by slice 2`, `CLOSED by rung 46` —
+// names the unit that closed it even without a `#hash`. TIDAL RUSH's BAY
+// SERIES bullet (every clause struck or CLOSED by slice/rung N) phantom-
+// kicked the never-dry stage `0 weak` twice in one afternoon (2026-12-13):
+// a free lane following the kick files POLISH against completed work.
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped cut — **CLOSED by slice 2 (THE CUT)** — done.\n').length === 1,
+    '#6989: parseGaps drops a named-unit CLOSED-by-slice bullet')
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped economy — **CLOSED by rung 46 (#6921)** — done.\n').length === 1,
+    '#6989: parseGaps drops a named-unit CLOSED-by-rung bullet')
+ok(parseGaps('## Honest gaps\n- open one\n- shipped **CLOSED by 959** — a number is not a unit\n').length === 2,
+    '#6989: the unit word stays required — CLOSED by <number> names nothing (#961 law intact)')
 // #3672: strikethrough is the repo's dominant closed-gap notation, but nothing
 // filtered it — 2026-11-26 idle-kick scored CENTIPEDE 5 with three struck
 // bullets (#3620/#3631/#3632) and Pac-Man gap 0 the same shape.
