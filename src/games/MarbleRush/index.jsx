@@ -16,7 +16,7 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, SIM_MS, DT } from './sim.js'
 import { moverDeck, sweeperBar, STAGES, MARBLE_R } from './course.js'
 import { plateTone, skyAmbience } from './plates.js'
-import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, loadGhosts, saveGhost } from './ghost.js'
+import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, stationAt, overtakeFlip, loadGhosts, saveGhost } from './ghost.js'
 import { makeSky, makeEnv, makeClouds, buildStage, makeBumper, makeDeck, makeBar, makeGate, makeMarble, makeGoal, makeSparks, sparkSpawn, sparkStep, SKY_PALETTES } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -112,6 +112,54 @@ const MarbleRushGame = () => {
         ghostMarble.mesh.material.emissiveIntensity = 0.55
         ghostMarble.mesh.visible = false
         scene.add(ghostMarble.mesh)
+        // ghost juice (#7149): a dissolving trail of light dots behind the
+        // ghost — the pace made visible. A ring buffer of the ghost's world
+        // poses; each instance scales down with its age, so the tail fades
+        // out instead of blinking. Unlit basic material: the trail is light,
+        // not a lit body — it reads as the ghost's wake against any sky.
+        const TRAIL_N = 34
+        const trailMesh = new THREE.InstancedMesh(
+            new THREE.SphereGeometry(0.085, 6, 5),
+            new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.38, depthWrite: false }),
+            TRAIL_N)
+        trailMesh.frustumCulled = false   // instances move every frame; the bounding sphere would go stale
+        trailMesh.visible = false
+        scene.add(trailMesh)
+        const trailBuf = new Float32Array(TRAIL_N * 3)   // ring of world poses, newest at trailHead
+        let trailHead = 0
+        let trailN = 0                                    // valid samples in the ring
+        const trailDummy = new THREE.Object3D()
+        // bank the ghost's current world pose into the ring and lay the
+        // instances along it, oldest-smallest. When the ghost is hidden (fell,
+        // respawning) the tail drains instead of stretching across the scene
+        // from stale positions; a parked ghost lets it settle too.
+        function trailStep(visible, moved) {
+            if (visible && (moved || trailN === 0)) {
+                trailBuf[trailHead * 3] = ghostMarble.mesh.position.x
+                trailBuf[trailHead * 3 + 1] = ghostMarble.mesh.position.y
+                trailBuf[trailHead * 3 + 2] = ghostMarble.mesh.position.z
+                trailHead = (trailHead + 1) % TRAIL_N
+                trailN = Math.min(trailN + 1, TRAIL_N)
+            } else if (!visible && trailN > 0) {
+                // hidden (fell, respawning): drain, never stretch from stale
+                // positions. A parked ghost holds its tail — it hangs in the
+                // air like the memory it is.
+                trailN = Math.max(0, trailN - 2)
+            }
+            trailMesh.visible = trailN > 1
+            for (let i = 0; i < TRAIL_N; i++) {
+                if (i < trailN) {
+                    const j = (trailHead - 1 - i + TRAIL_N * 2) % TRAIL_N
+                    trailDummy.position.set(trailBuf[j * 3], trailBuf[j * 3 + 1], trailBuf[j * 3 + 2])
+                    trailDummy.scale.setScalar(0.3 + 0.7 * (1 - i / TRAIL_N))
+                } else {
+                    trailDummy.scale.setScalar(0)
+                }
+                trailDummy.updateMatrix()
+                trailMesh.setMatrixAt(i, trailDummy.matrix)
+            }
+            if (trailN > 1) trailMesh.instanceMatrix.needsUpdate = true
+        }
         const sparks = makeSparks(LITE ? 260 : 480)
         scene.add(sparks.pts)
         const lights = [
@@ -129,6 +177,8 @@ const MarbleRushGame = () => {
         let ghostRoll = 0              // the ghost's own wheel angle, integrated from its ground distance
         let ghostLastS = 0
         let ghostTumble = 0
+        let ghostSign = 0              // last delta side (-1 ahead, +1 behind); 0 = no reading yet this run
+        let deltaPop = 0               // overtake-pop timer (s): the GHOST box pulses on a sign flip (#7149)
 
         // the stage's ghost, if a best run was ever recorded for it
         const ghostFor = (idx) => {
@@ -265,6 +315,10 @@ const MarbleRushGame = () => {
                 seq.forEach((f, i) => audioController.playTone(f, 0.15, 'square', 0.11, i * 0.11))
             },
             pick: () => audioController.playTone(560, 0.05, 'triangle', 0.08),
+            // ghost juice (#7149): the overtake blips — rising when you pass
+            // your best run, falling when it passes you
+            overtake: () => { audioController.playTone(880, 0.07, 'square', 0.09); audioController.playTone(1318, 0.1, 'square', 0.075, 0.07) },
+            caught: () => audioController.playSweep(520, 260, 0.14, 'square', 0.08),
         }
 
         function drainEvents() {
@@ -348,6 +402,11 @@ const MarbleRushGame = () => {
             ghostRoll = 0
             ghostLastS = 0
             ghostTumble = 0
+            ghostSign = 0
+            deltaPop = 0
+            trailHead = 0
+            trailN = 0
+            trailMesh.visible = false
             ghostMarble.mesh.visible = false
             camInit = false
             goFlash = 0
@@ -479,6 +538,7 @@ const MarbleRushGame = () => {
                     const gnz = Math.sin(gh) * Math.sin(gb)
                     ghostMarble.mesh.position.set(gq.x + gnx * mr, gq.y + gny * mr, gq.z + gnz * mr)
                     const ds = gp.s - ghostLastS
+                    const gMoved = Math.abs(ds) > 1e-6
                     ghostLastS = gp.s
                     if (gp.y < -0.1) {
                         // the ghost fell too: tumble it down with it
@@ -492,8 +552,9 @@ const MarbleRushGame = () => {
                         ghostMarble.mesh.rotation.x = gh
                     }
                     ghostMarble.mesh.visible = gp.y > -2.2
-                } else ghostMarble.mesh.visible = false
-            } else ghostMarble.mesh.visible = false
+                    trailStep(ghostMarble.mesh.visible, gMoved)
+                } else { ghostMarble.mesh.visible = false; trailStep(false, false) }
+            } else { ghostMarble.mesh.visible = false; trailStep(false, false) }
 
             // bumper rings relax after their pop
             for (const bm of bumpers) {
@@ -552,6 +613,15 @@ const MarbleRushGame = () => {
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(gs.v * 3.6))
             if (hud.prog) hud.prog.style.width = `${Math.round((gs.s / course.len) * 100)}%`
+            // ghost juice (#7149): the pace mark — where your best run was at
+            // this moment of your clock, ticked along the progress bar
+            if (hud.gmark) {
+                const at = ghost && screenRef.current !== 'attract' && gs.t > 0.6 ? stationAt(ghost.x, gs.t) : null
+                if (at != null) {
+                    hud.gmark.style.left = `${Math.max(0, Math.min(100, (at / course.len) * 100))}%`
+                    hud.gmark.style.opacity = 0.9
+                } else hud.gmark.style.opacity = 0
+            }
             if (hud.best) hud.best.textContent = bestRef.current[gs.stageIdx] != null ? `BEST ${fmt(bestRef.current[gs.stageIdx])}` : `PAR ${fmt(course.par)}`
             if (hud.delta) {
                 // the race is legible: signed seconds ahead (−, green) or
@@ -564,8 +634,28 @@ const MarbleRushGame = () => {
                         hud.delta.textContent = `GHOST ${ahead ? '−' : '+'}${Math.abs(d).toFixed(2)}`
                         hud.delta.style.color = ahead ? '#7df0a8' : '#ffb26e'
                         hud.delta.style.opacity = 1
+                        // overtake pop (#7149): a DECISIVE sign flip pulses the
+                        // box and blips it (rising when you pass your ghost,
+                        // falling when it passes you). Noise around even — two
+                        // near-identical runs pacing each other — stays quiet.
+                        const flip = overtakeFlip(ghostSign, d)
+                        if (flip.pop) {
+                            deltaPop = 0.55
+                            if (flip.sign < 0) sfx.overtake()
+                            else sfx.caught()
+                        }
+                        ghostSign = flip.sign
                     }
                 } else hud.delta.style.opacity = 0
+                if (deltaPop > 0) {
+                    deltaPop -= DT
+                    const k = Math.max(0, deltaPop / 0.55)
+                    hud.delta.style.transform = `scale(${(1 + 0.38 * k).toFixed(3)})`
+                    hud.delta.style.textShadow = `0 0 ${Math.round(16 * k)}px currentColor`
+                } else if (hud.delta.style.transform) {
+                    hud.delta.style.transform = ''
+                    hud.delta.style.textShadow = ''
+                }
             }
             if (hud.count) {
                 if (gs.phase < 1 && screenRef.current === 'play') {
@@ -690,6 +780,12 @@ const MarbleRushGame = () => {
                     delta: hudRef.current.delta ? hudRef.current.delta.textContent : '',
                     dColor: hudRef.current.delta ? hudRef.current.delta.style.color : '',
                     dOp: hudRef.current.delta ? hudRef.current.delta.style.opacity : '',
+                    // ghost juice (#7149): the sign memory, the pop state, the
+                    // trail length and the pace-mark placement
+                    gSign: ghostSign,
+                    pop: deltaPop > 0,
+                    trail: trailN,
+                    mark: hudRef.current.gmark ? { op: hudRef.current.gmark.style.opacity, left: hudRef.current.gmark.style.left } : null,
                 }),
             }
             mountDbg({
@@ -712,6 +808,11 @@ const MarbleRushGame = () => {
                     ghostRoll = 0
                     ghostLastS = 0
                     ghostTumble = 0
+                    ghostSign = 0
+                    deltaPop = 0
+                    trailHead = 0
+                    trailN = 0
+                    trailMesh.visible = false
                     ghostMarble.mesh.visible = false
                     camInit = false
                     setMode('play')
@@ -762,6 +863,8 @@ const MarbleRushGame = () => {
             sparks.mat.dispose()
             marble.mesh.geometry.dispose()
             marble.shadow.geometry.dispose()
+            trailMesh.geometry.dispose()
+            trailMesh.material.dispose()
             if (env) env.dispose()
             canvas.remove()
         }
@@ -800,6 +903,7 @@ const MarbleRushGame = () => {
                     <div ref={setHud('delta')} className="mt-1 bg-black/45 border border-sky-300/30 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0 }}>GHOST</div>
                 </div>
                 <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
+                    <div ref={setHud('gmark')} className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-sky-100" style={{ left: '0%', opacity: 0, boxShadow: '0 0 6px rgba(191,224,255,0.9)' }} />
                     <div className="h-2.5 rounded bg-black/50 border border-sky-300/30 overflow-hidden">
                         <div ref={setHud('prog')} className="h-full bg-gradient-to-r from-sky-300 to-amber-300" style={{ width: '0%' }} />
                     </div>
