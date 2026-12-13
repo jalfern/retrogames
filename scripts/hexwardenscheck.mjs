@@ -27,6 +27,8 @@
 // · input law (step's edge-derived pad, the cursor's clamp + hold-repeat, the
 // confirm law one button deep — select/move/strike/wait, B deselect-then-end,
 // the tap path)
+// · preview law + denied cues (#6944 — the hovered trade speaks attack()'s
+// exact law, counter included; a confirm that cannot land says so)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -40,6 +42,7 @@ import {
     key, inBounds, hexDist, neighbors, heightBonus, terrDef,
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, step, confirmAt, tapAt, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
+    previewOf,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
     lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N, burnAtk, BURN_ATK,
@@ -2722,8 +2725,9 @@ const strikeReach = (gs, u, c, rr) => {
             ])
             confirmAt(gs, 5, 5)
             confirmAt(gs, foeAt.c, foeAt.r)
-            r.check('input: confirm on an enemy out of range refuses — silently',
+            r.check('input: confirm on an enemy out of range refuses — with a cue (#6944)',
                 gs.events.filter((e) => e.type === 'attack').length === 0 &&
+                gs.events.some((e) => e.type === 'denied' && e.at[0] === foeAt.c && e.at[1] === foeAt.r) &&
                 at(gs, 1).hp === CLASSES.fighter.hp && gs.sel && gs.sel.id === 0)
             const t = spotAt(5, 5, 1)
             confirmAt(gs, t.c, t.r)
@@ -2784,6 +2788,148 @@ const strikeReach = (gs, u, c, rr) => {
         r.check('input: B again ends the turn (the pad one-button-deep chain)',
             gs.phase === 'cpu' && gs.events.some((e) => e.type === 'turn' && e.side === 1))
     }
+}
+
+// ------------------------- preview law + denied cues (#6944) ------------------
+// The strike preview must speak attack()'s law or it lies: same hex, same
+// damage, same counter — pinned here against twin scenes where one gets the
+// preview and the other gets the real button. And a confirm that cannot land
+// (out-of-range enemy, unreachable ground) now pushes a `denied` event instead
+// of dropping the click; the cue is the point, the refusal stays a refusal.
+{
+    const field = (spec, opts) => scene(spec, { phase: 'player', ...opts })
+    // a free hex at exactly dist d from (fc, fr), or null
+    const spotAt = (fc, fr, d) => {
+        for (let c = 0; c < COLS; c++) for (let rr = 0; rr < ROWS; rr++)
+            if (hexDist(fc, fr, c, rr) === d) return { c, r: rr }
+        return null
+    }
+    // press A on `me`, then on the foe — the real button, on a twin of the scene
+    const strike = (spec) => {
+        const gs = field(spec)
+        confirmAt(gs, spec[0].c, spec[0].r)
+        confirmAt(gs, spec[1].c, spec[1].r)
+        return { gs, ev: gs.events.find((e) => e.type === 'attack') }
+    }
+
+    // the law, adjacency: warden vs brute — the counter rides (brute survives,
+    // its rng covers the strike hex)
+    {
+        const adj = spotAt(5, 5, 1)
+        if (!adj) r.skip('preview: the law (adjacent trade)', 'no hex at dist 1')
+        else {
+            const spec = [
+                { side: 0, cls: 'warden', c: 5, r: 5 },
+                { side: 1, cls: 'brute', c: adj.c, r: adj.r },
+            ]
+            const gs = field(spec)
+            const pv = previewOf(gs, at(gs, 0), at(gs, 1))
+            const { ev } = strike(spec)
+            r.check('preview: the hovered trade IS attack()\'s law, counter included',
+                pv && ev && pv.dmg === ev.dmg && pv.counter === ev.counter &&
+                pv.counter > 0 && pv.from[0] === 5 && pv.from[1] === 5,
+                `pv=${JSON.stringify(pv)} ev=${JSON.stringify(ev)}`)
+        }
+    }
+    // the law at range: skirmisher [2,3] vs a fighter three hexes out — the
+    // defender's rng cannot answer, so the preview promises no counter
+    {
+        const far = spotAt(5, 5, 3)
+        if (!far) r.skip('preview: the law (ranged trade)', 'no hex at dist 3')
+        else {
+            const spec = [
+                { side: 0, cls: 'skirmisher', c: 5, r: 5 },
+                { side: 1, cls: 'fighter', c: far.c, r: far.r },
+            ]
+            const gs = field(spec)
+            const pv = previewOf(gs, at(gs, 0), at(gs, 1))
+            const { ev } = strike(spec)
+            r.check('preview: out of the defender\'s reach the preview says "no counter" — and attack agrees',
+                pv && ev && pv.dmg === ev.dmg && pv.counter === 0 && ev.counter === 0 &&
+                pv.from[0] === 5 && pv.from[1] === 5,
+                `pv=${JSON.stringify(pv)} ev=${JSON.stringify(ev)}`)
+        }
+    }
+    // the law on a kill: a foe at the blade's edge trades no counter — the
+    // preview must not promise damage it cannot survive
+    {
+        const adj = spotAt(5, 5, 1)
+        if (!adj) r.skip('preview: the law (the killing trade)', 'no hex at dist 1')
+        else {
+            const spec = [
+                { side: 0, cls: 'warden', c: 5, r: 5 },
+                { side: 1, cls: 'fighter', c: adj.c, r: adj.r, hp: 2 },   // one hp below the warden's blade
+            ]
+            const gs = field(spec)
+            const pv = previewOf(gs, at(gs, 0), at(gs, 1))
+            const { ev, gs: g2 } = strike(spec)
+            r.check('preview: a trade that kills promises no counter',
+                pv && ev && pv.counter === 0 && ev.counter === 0 && ev.killed === true &&
+                pv.dmg === ev.dmg && at(g2, 1).alive === false,
+                `pv=${JSON.stringify(pv)} ev=${JSON.stringify(ev)}`)
+        }
+    }
+    // the best landing tile: target out of range, unit unspent — the preview
+    // quotes the reachable hex whose trade is best, in the sim's own arithmetic
+    {
+        const far = spotAt(5, 5, 4)
+        if (!far) r.skip('preview: the best landing tile', 'no hex at dist 4')
+        else {
+            const gs = field([
+                { side: 0, cls: 'warden', c: 5, r: 5 },
+                { side: 1, cls: 'fighter', c: far.c, r: far.r },
+            ])
+            const u = at(gs, 0), target = at(gs, 1)
+            const pv = previewOf(gs, u, target)
+            const reach = reachable(gs, u)
+            const [lo, hi] = CLASSES.warden.rng
+            const d = pv && hexDist(pv.from[0], pv.from[1], target.c, target.r)
+            // counter recomputed from the landing hex, attack()'s law verbatim
+            let wantCounter = 0
+            if (pv && target.hp - pv.dmg > 0) {
+                const [dlo, dhi] = CLASSES.fighter.rng
+                if (d >= dlo && d <= dhi)
+                    wantCounter = Math.max(1, Math.floor(damageOf(gs, target, { c: pv.from[0], r: pv.from[1], cls: 'warden' }, target.c, target.r) / 2))
+            }
+            r.check('preview: out of range, the quote is the best reachable tile\'s trade',
+                pv && reach.has(key(pv.from[0], pv.from[1])) && d >= lo && d <= hi &&
+                pv.dmg === damageOf(gs, u, target, pv.from[0], pv.from[1]) &&
+                pv.counter === wantCounter,
+                `pv=${JSON.stringify(pv)} reach=${reach.has(key(pv.from[0], pv.from[1]))} d=${d}`)
+        }
+    }
+    // spent move, out of range: the preview refuses to promise a strike the
+    // unit cannot deliver — null, never a fake number
+    {
+        const far = spotAt(5, 5, 4)
+        if (!far) r.skip('preview: the spent-move refusal', 'no hex at dist 4')
+        else {
+            const gs = field([
+                { side: 0, cls: 'warden', c: 5, r: 5 },
+                { side: 1, cls: 'fighter', c: far.c, r: far.r },
+            ])
+            at(gs, 0).moved = true
+            r.check('preview: spent its move and out of range — the preview promises nothing',
+                previewOf(gs, at(gs, 0), at(gs, 1)) === null)
+        }
+    }
+    // the denied cue, ground edition: a confirm on unreachable ground says so
+    // instead of dropping the click (the enemy edition is pinned in the input
+    // group above — "refuses — with a cue")
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 5, r: 5 }])
+        confirmAt(gs, 5, 5)
+        const far = spotAt(5, 5, 5)                   // warden mov 3 — cannot reach
+        confirmAt(gs, far.c, far.r)
+        r.check('denied: an unreachable confirm events the refusal and keeps the selection',
+            gs.events.some((e) => e.type === 'denied' && e.at[0] === far.c && e.at[1] === far.r) &&
+            !gs.events.some((e) => e.type === 'move') &&
+            at(gs, 0).c === 5 && at(gs, 0).r === 5 && gs.sel && gs.sel.id === 0)
+    }
+    // pacing: the enemy turn must be legible — CPU_BEAT is the world's own
+    // statement of how long each enemy action takes (#6944 item 2)
+    r.check('pacing: CPU_BEAT gives each enemy action a readable beat (>= 20 ticks)',
+        CPU_BEAT >= 20, `CPU_BEAT=${CPU_BEAT}`)
 }
 
 // --------------------------------- self-play: termination + determinism ------

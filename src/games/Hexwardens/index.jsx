@@ -365,6 +365,11 @@ export default function HexwardensGame() {
                     else audioController.playSweep(220, 165, 0.16, 'triangle', 0.055)
                 } else if (ev.type === 'heal') {
                     audioController.playSweep(520, 784, 0.12, 'sine', 0.04)
+                } else if (ev.type === 'denied') {
+                    // #6944 item 5 — the refusal speaks: a dry low click, the
+                    // cursor tick's graver cousin. A confirm outside reach is
+                    // an answer, not a dead input.
+                    audioController.playTone(110, 0.06, 'square', 0.045)
                 } else if (ev.type === 'grudge') {
                     // one sting per hunt episode: new hunter, new prey, or a
                     // gap ≥ the grudge's own fade clock (a cooled grudge that
