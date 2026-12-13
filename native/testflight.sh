@@ -26,8 +26,17 @@ KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
 TEAM=LD5J9B949R
 NATIVE=${0:A:h}
 REPO=${NATIVE:h}
-OUT=${TESTFLIGHT_OUT:-$HOME/Library/Developer/retrogames-testflight}
+OUT=${TESTFLIGHT_OUT:-$HOME/Dev/forge-worktrees/retrogames-testflight}
+# #7088: the build checkout moved out of ~/Library/Developer (the ~139 GB
+# backup volume, and outside the one fixed-path ~/Dev/forge-worktrees/
+# exclusion that covers all forge churn) to ~/Dev/forge-worktrees/. One-time
+# migration: carry the stamp over so the first --changed run does not re-upload;
+# the --changed branch retires the old checkout (re-created at the new OUT).
+OLD_OUT=$HOME/Library/Developer/retrogames-testflight
 STAMP=$OUT/last-uploaded            # origin/main sha the --changed mode last shipped
+if [[ -f $OLD_OUT/last-uploaded && ! -f $STAMP ]]; then
+  mkdir -p $OUT && cp $OLD_OUT/last-uploaded $STAMP
+fi
 PLATFORMS=(${=PLATFORMS:-iOS tvOS})
 typeset -A SCHEME=(joust Joust emberwood Emberwood gauntlet Gauntlet)
 ALL=(joust emberwood gauntlet)
@@ -68,6 +77,13 @@ if [[ ${1:-} == --changed ]]; then
   last=$(cat $STAMP 2>/dev/null || true)
   [[ $head == $last ]] && { echo "origin/main $head already uploaded"; exit 0; }
   src=$OUT/src
+  # Retire the pre-#7088 checkout location once (#7088): its stamp already
+  # migrated above, and the branch below re-creates $src at the new OUT.
+  oldsrc=$OLD_OUT/src
+  if [[ -d $oldsrc ]]; then
+    git -C $REPO worktree remove --force $oldsrc 2>/dev/null || rm -rf $oldsrc
+    git -C $REPO worktree prune
+  fi
   # The forge's worktree purge (#2279) would remove this checkout (detached at origin/main,
   # so it looks landed). The untracked marker makes it dirty, which the purge keeps; if it
   # is gone anyway, prune the stale record and re-add it.
