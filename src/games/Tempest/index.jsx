@@ -72,6 +72,7 @@ const TempestGame = () => {
         let fade = null
         let warnA = -1
         let alarmT = 0
+        let sustainT = 0
         let hue = 0
 
         const say = (m) => { toastMsg = m; toast = 150 }
@@ -170,6 +171,28 @@ const TempestGame = () => {
                 if (alarmT <= 0) { audioController.playTone(200 + 420 * tmax, 0.09, 'square', 0.05); alarmT = 5 }
                 alarmT--
             } else warnA = -1
+            // #7033 — the tube hears them move: a faint per-type warble gives
+            // each species a continuous voice while it crosses mid-tube (the
+            // alarm above owns the rim ward). Render-only — reads sim state,
+            // writes nothing back; the seeded streams stay bit-exact.
+            if (--sustainT <= 0) {
+                sustainT = 18
+                let lead = null
+                for (const e of gs.enemies) if (e.t <= 0.85 && (!lead || e.t > lead.t)) lead = e
+                if (lead) {
+                    const pan = Math.max(-1, Math.min(1, (posAt(gs, lead.A, lead.t).x / W) * 2 - 1))
+                    if (lead.type === 'flip') {
+                        // flippers click one of two notes, alternating with their flip direction
+                        audioController.playTone(lead.flipDir > 0 ? 150 : 186, 0.05, 'square', 0.012, 0, pan)
+                    } else if (lead.type === 'pulse') {
+                        // pulses climb a step per stage, wobbling as they travel
+                        audioController.playTone(200 + lead.stage * 70 + Math.sin(gs.tick * 0.2) * 12, 0.06, 'triangle', 0.012, 0, pan)
+                    } else {
+                        // spinners drone; a dive drops them low and long
+                        audioController.playTone(lead.diving ? 74 : 118, lead.diving ? 0.07 : 0.05, 'sawtooth', lead.diving ? 0.014 : 0.011, 0, pan)
+                    }
+                }
+            }
         }
 
         // ------------------------------------------------------------- render ----
