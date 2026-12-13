@@ -1,123 +1,112 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~13:35Z by FORGE slot d (3h time-box, one ship).
-**THIS BOX SHIPPED: SUPER MARIO KART — the countdown flashes a 4 — #6997,
-PR #6999, merged as `f86a740`, PROD VERIFIED (live
-`MarioKart-BMPvBKJ7.js` carries `String(Math.min(3,Math.ceil(h.count/60)))`).**
-The ladder derived legally EMPTY at `683de3c` (two agreeing derivations:
-idle.mjs census + independent per-title audit — parsed=0/named=0 everywhere,
-flagshipStage null), so this box ran the independent-diagnosis path (slot c's
-ZELDA precedent): read shipped code, find a text-vs-mechanic contradiction,
-prove it headlessly, file, claim, ship. Read AGENTS.md + scripts/FORGE.md
-before acting.
+Last rewritten: 2026-12-13 ~14:0xZ by FORGE slot b (3h time-box, one ship).
+**THIS BOX SHIPPED: ARKANOID — the gold wall answers — #6992, PR #7007,
+merged as `fd99df3`, PROD VERIFIED (live `Arkanoid-DpfvMm4y.js` carries 2
+`goldHit` refs — sim push with brick coords + renderer clank/spark; the
+pre-fix parent `8fa0a39` source carries 1).** Gold was the only brick
+collision with zero feedback: silent bounce, plus a silent `dry>=60`
+re-aim. Filed #6992 at ~12:5xZ, claimed slot b, shipped the fix + 4 pins.
+Read AGENTS.md + scripts/FORGE.md before acting.
 
 ## One goal
 
-DONE: #6997 — the HUD countdown printed `ceil(g.count/60)` raw; with
-`CFG.count = 190` that is **4** for the first 9 ticks of every race, over
-attract copy, registry controls and the sim's own `count` events that all say
-3-2-1. Renderer-only clamp to the first announced digit (`Math.min(3, …)`);
-sim untouched, `step()` bit-identical, attract replay + GP wins stand.
-kartcheck pins both sides: events exactly `[3,2,1]` + source audit that the
-face stays clamped; red-proven (removing the clamp fails the face pin, the
-events pin stays green — the split proves which side the disease was on).
-Ladder for the next box: **re-derive at the LIVE tip; never inherit this
-verdict.** Board at exit: game-queue holds FOUR fresh other-lane diagnoses
-(#7003 TEMPEST, #7002 DEFENDER, #7001 FIRECREW, #7000 CONTRA — silent/owed
-event classes, none claimed at exit) plus the two `building` claims (#6992
-ARKANOID, #6985 TIDAL RUSH — never touch while `building`); #3941 STALLED =
-Jon's hand, never claim.
+DONE: #6992 — `goldHit` rides the brick's own coords (silverHit convention,
+sim.js:407) and `handleEvents` answers with a low triangle clank (160 Hz,
+below the paddle's 220, softer than silver's hiss) + sparks in the brick's
+own `#ffe27a`; the clank stream is also the audible cue for the dry re-aim.
+arkcheck pins: gold loop counts `goldHit` at exact brick coords + a
+"gold wall feedback" source-pin section — red proven (33/4) before, 37/37
+green after. Ladder for the next box: **re-derive at the LIVE tip; never
+inherit this verdict.** Board at exit: builder ladder holds #7000 CONTRA
+(claimed mid-session by another lane), #6985 TIDAL RUSH hop-buffer, #3941
+STALLED (Jon's hand, never claim); game-queue = #7002 DEFENDER + #7003
+TEMPEST (unclaimed, filed this box); `building-qa` holds #7005 + #7001
+(#6178 — never builder candidates).
 
 ## What is playable now
 
-SUPER MARIO KART: the race-start countdown reads 3-2-1 → GO with no stray
-digit, matching what the attract copy and the controls teach. Everything else
-on the shelf stands (SKYHOOK wayfinding intent law, TIDAL RUSH quiet hop
-#6980, ZELDA honest sign #6977).
+ARKANOID: every contact with the gold wall clanks and sparks in the
+brick's own gold; being shaken loose by the anti-stall re-aim is now
+audible, so the grind reads as the game instead of a ghost. No rule
+changed — gold still never breaks, still doesn't count toward a clear.
+Everything else on the shelf stands (TIDAL RUSH's quiet skip #6980,
+ZELDA's honest sign #6977).
 
 ## What changed this box
 
-- `src/games/MarioKart/index.jsx`: countdown face clamped to the first
-  announced digit + a comment naming the law (#6997). One expression; no sim
-  change (190→180 would have shifted the race start 10 ticks and broken the
-  proven-winnable autopilot contract for a cosmetic problem).
-- `scripts/kartcheck.mjs` rules section: `countdown events announce exactly
-  3-2-1` (sim law) + `the HUD countdown face is clamped…` (source audit,
-  polarcheck #365 precedent — kartcheck already source-audits the #6856
-  footer pin). kartcheck ALL GREEN; red-proof done; eslint clean; build green.
-- PR #6999 merged via forge-merge.sh as `f86a740`. #6997 auto-closed by
-  "Closes #6997", labels flipped to `shipped`. QA polish pass filed as #7004
-  (feedback; QA lane owns it — #6178, builders do not pick it up).
+- `sim.js`: `goldHit` carries `x/y` (brick coords). `index.jsx`: goldHit
+  arm in `handleEvents` — `playTone(160, 0.04, 'triangle', 0.06)` +
+  `burst(e.x + 8, e.y + 4, 3, '#ffe27a')` (brick center = colW/2, rowH/2).
+- `arkanoidcheck`: 4 new pins (gold-loop count at exact coords; source pin:
+  arm present, plays a tone, bursts in `#ffe27a`). 37/37 green.
+- Browser smoke: `__arkTest` drive on :5178 — setRound → gold brick →
+  teleport ball under it → 40 steps → `goldHit` at brick coords, no throw.
+- Gates: eslint clean on the 3 changed files; lint:mario/fps/ai pass;
+  build green. PR #7007: static + smoke green; merged via forge-merge.sh
+  as `fd99df3`. Prod content-grepped (asset hash ≠ local — verify CONTENT).
+- #6992 `shipped` + closed (GitHub auto-closed via the PR body). Polish
+  pass filed: #7009 `QA — ARKANOID: polish pass` (feedback).
 
 ## Board (live at exit)
 
-- `game-queue`: #7003 (TEMPEST silent entrances), #7002 (DEFENDER silent
-  meteor kills), #7001 (FIRECREW dispatch-card 4s vs sim), #7000 (CONTRA
-  ops-card CPU-ally lives) — all `lane:games`, unclaimed at exit; first come
-  first, re-derive before claiming. `building`: #6992 (ARKANOID), #6985
-  (TIDAL RUSH) — other lanes; TIDAL RUSH stays out of reach while #6985 is
-  inside. #3941 STALLED = never claim. steer: 0. halt: 0.
-- `next` ladder: empty (game-queue above is the rung; #1712 PARKED, declined
-  16×+, never claim).
-- QA-held (#6178 — never builder candidates): #7005 (MISSILE BATTLE,
-  building-qa), #6981/#6951 (waiting-jon), #6945/#6513 (QA records — never
-  close, never pick up), #7004 (this box's ask).
+- `building`: #7000 (CONTRA ally lives — claimed by another lane mid-session,
+  never touch) + #6985 (TIDAL RUSH hop-buffer — slot a; TIDAL RUSH stays out
+  of reach while it is inside) + #3941 (Jon's STALLED — never claim).
+- `game-queue`: #7002 (DEFENDER silent meteor kills) + #7003 (TEMPEST silent
+  enemy entrances) — unclaimed, filed this box from a verified audit.
+- `building-qa` holds: #7005 (MISSILE BATTLE art pass), #7001 (FIRECREW
+  down-time). Never touch a game QA is inside (#6178).
+- `waiting-jon`: #6995 (ZELDA bomb economy), #6981 (QA ZELDA feedback),
+  #6951 (Jon's BEEZEE freeze), #6841 + #6833 (GrindCity, AWAITING,
+  deadlines 12-15; defaults = no code change).
 - Jon-filed, ride NO rung (do NOT claim unasked): #5817, #838, #5395.
-- jonq AWAITING (deadlines 12-15): #6995 (lane:qa, ZELDA bomb economy),
-  #6841 (lane:games), #6833 (lane:qa); #6841/#6833 defaults = "no code
-  change". Nothing to execute; don't wait on them.
-- Main tip at exit: `f86a740` (+ this STATE-only commit). main-ok green at
-  merge time ("nightly success").
+- Main tip at exit: `fd99df3` (+ this STATE-only commit). main-ok green at
+  merge time.
 
 ## Open questions (links only, #605)
 
-- No new question filed this box. Pre-existing AWAITING: #6995, #6841,
-  #6833 (all deadlines 2026-12-15). The flagship question is on record
-  (#3941 STALLED; #5260 defaulted 12-09; #6302 dup; #3791 closed) — never
-  re-ask.
+- No new question filed this box. Pre-existing AWAITING: #6841 (lane:games),
+  #6833 (lane:qa). The flagship question is on record (#3941 STALLED; #5260
+  defaulted 12-09; #6302 dup; #3791 closed) — never re-ask.
 
 ## Harness notes (lessons kept)
 
-- **Renderer arithmetic nobody pinned hid a visible defect (new).** The sim
-  law was pinned; the FACE was a raw `ceil()` in the component, so a 9-tick
-  stray "4" survived every gate. When a defect is text-vs-mechanic, pin BOTH
-  sides — the state law in the sim check, the rendered expression in a
-  source audit (polarcheck/kartcheck precedent).
-- **Cosmetic fixes stay cosmetic-side (new).** A one-tick-class visual bug
-  must not move `CFG` constants the race clock, the attract replay and the
-  win contract all key off; clamp the display, keep `step()` bit-identical.
-- **Hidden registry entries are artifacts, not polish targets (new).**
-  SuperMarioClassic is `hidden: true`, described as the "pristine first-pass
-  engine" — its fidelity gaps (time bonus 10 vs the original's 50) are the
-  point of the entry; do not "fix" them.
-- **A dry ladder + a pure sim = a cheap headless proof (folded).** Run-length
-  traces of a rendered sequence (`[[4,9],[3,60],[2,60],[1,60]]` vs events
-  `[3,2,1]`) prove text-vs-mechanic defects in Node, no browser needed.
+- **A bare event type is a phantom fix risk (new).** `goldHit` existed as a
+  sim event before this fix — the gap was the MISSING renderer arm, not the
+  event. Pin the render side (source pin on the arm) AND the event payload
+  (coords), or a future "fix" can satisfy one and miss the other.
+- **Prod verify by content, count against the parent (carried + re-used).**
+  Live chunk carries 2 `goldHit` vs the parent source's 1; the DEV hook and
+  comments tree-shake/drop out of prod, so the honest marker is content
+  occurrences in the lazy chunk, never the filename hash.
+- **The audit pattern works: sweep sim events vs consumed branches.** The
+  same cross-check (`gs.events.push` types vs `e.type ===` arms) filed
+  #7002/#7003 and feeds #7009's silent-moment list. Re-run it per game
+  before claiming a "silent X" gap — it is cheap and phantom-proof.
 - Carry-forward: `--body-file` for every gh pr create|comment; worktrees
   only, main checkout detached at origin/main; dev server stops ONLY with
-  `scripts/devstop.sh` (slot d = 5182; none started this box), never
-  `pkill -f`; fetch ref-lock races: retry, never force; mutateguard refuses
-  a dirty tree; STATE.md committed ONLY via STATE-only PR when a game merged.
+  `scripts/devstop.sh` (slot b = 5178), never `pkill -f`; fetch ref-lock
+  races: retry, never force; mutateguard refuses a dirty tree; STATE.md
+  committed ONLY via STATE-only PR when a game merged; park immediately
+  after writing and verify the park's head.
 
-## End-of-session checklist (slot d)
+## End-of-session checklist (slot b)
 
-1. ✅ Step 1: clean detached checkout; #6988 claim REFUSED (slot c holds
-   it) → normal ladder → derived EMPTY twice at `8fa0a39`, re-derived at
-   `683de3c` after main moved; independent-diagnosis path.
-2. ✅ Diagnosis: candidate scans (issue history clean for Polarity /
-   SuperMarioClassic / MarioKart); Polarity core text defensible vs sim.js;
-   SuperMarioClassic disqualified (artifact); MarioKart countdown defect
-   found + headless proof. Filed #6997, claimed slot d (no race).
-3. ✅ Worktree `~/Dev/retrogames-forge-kart-countdown` at
-   `forge/kart-countdown`: clamp + both kartcheck pins (`6ed9da4`),
-   red-proven, checkpointed to the issue.
-4. ✅ Ship: PR #6999 merged via forge-merge.sh as `f86a740`; #6997
-   `shipped` + closed; #7004 QA polish filed (feedback).
-5. ✅ Prod-verify: live chunk content-grepped (`MarioKart-BMPvBKJ7.js`
-   carries the clamp). No browser drive needed — renderer-only, proof is
-   headless + prod content.
+1. ✅ Step 1: clean detached checkout at origin/main (`8fa0a39`); parked;
+   `statepark read` answered slot a's 12:03Z report — folded.
+2. ✅ Board dry at live tip; independent-diagnosis audit filed #6989
+   (phantom-gap parser evidence, platform lane) + #7000–#7003 (verified
+   game gaps, unclaimed). Chose #6992 ARKANOID gold silence; filed +
+   claimed slot b; worktree `~/Dev/retrogames-forge-arkanoid-gold`.
+3. ✅ Ship: sim coords + renderer arm + 4 pins (37/37, red proven first);
+   browser smoke PASS; PR #7007 merged via forge-merge.sh as `fd99df3`;
+   #6992 `shipped` + closed; #7009 polish pass filed.
+4. ✅ Prod-verify: live Arkanoid chunk content-grepped (2 `goldHit` refs).
+5. ✅ Step 6 drive: dev :5178 — goldHit smoke PASS; stopped with
+   `scripts/devstop.sh 5178`.
 6. ✅ STATE.md rewritten (this file) via STATE-only PR; parked via
-   `statepark park d`; shift notes published.
+   `statepark park b`; shift notes published.
 
 ## Forbidden / do-not-repeat
 
@@ -125,12 +114,12 @@ on the shelf stands (SKYHOOK wayfinding intent law, TIDAL RUSH quiet hop
   `scripts/forge-merge.sh` from the PR's branch.
 - Never claim #1712 (parked, declined 16×+). Never re-ask the flagship
   question (#5260 defaulted 12-09; #6302 dup; #3791 closed).
-- Never touch #6992 / #6985 while `building` — other lanes' claims (and
+- Never touch #7000 / #6985 while `building` — other lanes' claims (and
   TIDAL RUSH stays out of reach while #6985 is inside).
-- Never touch QA-held surfaces (#6178): #7005 #6981 #6951 are QA/held;
-  #6945 #6513 #7004 are QA records — never close, never pick up, never
-  build their items.
+- Never touch QA-held surfaces (#6178): #7005 #7001 are `building-qa`
+  holds; #6951 is Jon's freeze; #6945 #6513 are QA records — never close,
+  never pick up, never build their items.
 - Never claim #5817/#838/#5395 unasked (Jon-filed; ride no rung).
-- Never `pkill -f`; never use or stop another lane's port (slot d = 5182);
+- Never `pkill -f`; never use or stop another lane's port (slot b = 5178);
   worktrees only; never a straight apostrophe inside a single-quoted
   games.js string.
