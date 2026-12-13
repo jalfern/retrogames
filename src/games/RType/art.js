@@ -379,6 +379,26 @@ if (has) {
     SPR.wingShield = SPR.wingShip.map(shieldTint)
 }
 
+// #7022 pixel-language halos: the docked pod and the docked option used to lay
+// a translucent fillRect square under themselves — over the navy field that
+// desaturated to grey and read as a UI panel welded to the hardware, the last
+// axis-aligned translucent squares left after #6304 outlawed the shield
+// marquee. Halos are now baked pixel circles: same footprint, the sprite's
+// own language.
+if (has) {
+    const glowSpr = (d, rgb, a) => makeSpr(d, d, (g) => {
+        const r = d / 2
+        g.fillStyle = `rgba(${rgb},${a})`
+        for (let y = 0; y < d; y++) {
+            const dy = y - r + 0.5
+            const w = Math.round(Math.sqrt(r * r - dy * dy))
+            if (w > 0) g.fillRect(Math.round(r - w), y, w * 2, 1)
+        }
+    })
+    SPR.podHalo = glowSpr(14, '138,224,255', 0.22)
+    SPR.optHalo = glowSpr(10, '255,216,112', 0.14)
+}
+
 // ----------------------------------------------------------- background ----
 function mulberry(seed) {
     let a = seed >>> 0
@@ -685,7 +705,7 @@ export function drawCap(ctx, c, camX) {
 export function drawSeedPod(ctx, pod, camX, shipAlive) {
     const x = Math.round(pod.x - camX), y = Math.round(pod.y)
     const f = Math.floor(Date.now() / 90) % 4
-    if (shipAlive) { ctx.fillStyle = 'rgba(138,224,255,0.22)'; ctx.fillRect(x - 7, y - 7, 14, 14) } // halo while it plugs fire
+    if (shipAlive) ctx.drawImage(SPR.podHalo, x - 7, y - 7) // pixel-circle halo while it plugs fire
     ctx.drawImage(SPR.seed[f], x - 6, y - 6)
 }
 
@@ -695,8 +715,7 @@ export function drawSeedPod(ctx, pod, camX, shipAlive) {
 export function drawOption(ctx, o, camX) {
     const x = Math.round(o.px - camX), y = Math.round(o.py)
     if (o.docked) {
-        ctx.fillStyle = 'rgba(255,216,112,0.14)'
-        ctx.fillRect(x - 5, y - 5, 10, 10)
+        ctx.drawImage(SPR.optHalo, x - 5, y - 5) // pixel-circle halo on its mount
     } else if (o.fly) {
         // #2925 thrown drone: a hot exhaust burns AFT (the inbound trail is
         // ahead of the orb, home-bound; this one runs out at full throttle)
