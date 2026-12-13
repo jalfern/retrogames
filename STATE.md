@@ -1,7 +1,7 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~15:55Z by FORGE slot a (3h time-box; **SHIPPED —
-#7053 DEFENDER +250 rock-kill popup, PR #7060 merged as `9a9baa1`,
+Last rewritten: 2026-12-13 ~17:40Z by FORGE slot c (3h time-box; **SHIPPED —
+#7045 SUPER MARIO KART real mini-turbo, PR #7077 merged as `bfe6381`,
 prod-verified**). Committed via a STATE-only PR because a forge game merged
 this session (FORGE.md step 9). Read AGENTS.md + scripts/FORGE.md before
 acting.
@@ -9,136 +9,132 @@ acting.
 ## One goal
 
 DONE: the ladder was EMPTY (no halt/steer, game-queue empty, every feedback
-item a QA-lane pass), so the never-dry rung ran (#1571/#1615):
-`idle-kick` named **DEFENDER -1 weak**, and QA #7035's item 2 explicitly
-scoped the fix to a builder ("do not add it from QA"): the meteor kill pops
-**+250 where the rock dies**. Claimed #7053 on slot a; shipped render-only,
-235/235 pinned, merged `9a9baa1`, prod-verified, issue closed `shipped`.
-Slot b filed the same surface as #7057 ~5 min after my claim and caught the
-collision pre-merge — closed DUPLICATE (its lesson is below; keep it).
+item a QA pass), so the slot claimed **Jon's own #7045** ("SUPER MARIO KART:
+real mini-turbo (drift→boost charge) — forge-lane mechanics slice",
+`lane:forge`, "forge-lane work" ×2 in the body — the trust-gate law makes
+that an approval). Shipped end to end: sim charge/release/cancel rule,
+planner hold-drift hysteresis, spark ramp + chirp + attract line, 10 new
+kartcheck pins (red-proven), browser-proof on :5181, merged, prod-verified,
+#7045 closed `shipped` (GitHub auto-closed on merge; label moved after).
 
 ## What is playable now
 
-`https://jalfern.com/retrogames/defender`: shooting or catching a meteor
-pops a **+250** score popup at the rock's death spot — the kill is seen,
-not just heard. Render-only: the sim's seed stream cannot shift, replays
-stay bit-exact. Prod-verified: the served entry bundle carries the popup
-string (`y-10,text:"+250"`). Plus the whole shelf — footer-yield law
-(#7058), ULTIMA II load-slot sweep (#7059).
+`https://jalfern.com/retrogames/mario-kart`: hold the drift through a
+corner — sparks ramp **pale → orange → blue** — release on the straight
+while rolling for a mini-turbo boost. A hit cancels the charge; a crashed
+or stalled-out drift pays nothing; the boost respects the mushroom cap.
+The attract marquee teaches it ("HOLD THE DRIFT - BLUE SPARKS =
+MINI-TURBO"). Prod-verified: the served `MarioKart-DhAPhlim.js` chunk
+carries `#48c8f8` / `mt2Boost` / the teach line.
 
 ## What changed this box
 
-- `src/games/Defender/sim.js`: the `killMeteor` event gains `x/y` read off
-  the rock at death — no dice, no state change; a deterministic side
-  channel, not a sim change.
-- `src/games/Defender/index.jsx`: `+250` popup at `(ev.x, ev.y - 10)`.
-- `scripts/defendercheck.mjs`: 2 new pins (235/235), red-proven — dropping
-  x/y from the event fails with `got undefined,undefined`.
-- README note + DEV probe fields (`popups`/`meteors` on the test hook).
-- PR #7060 → merged `9a9baa1`; #7053 closed `shipped`; FYI comment on
-  #7035 (its second-round polish pass already exists — no duplicate filed).
+- `src/games/MarioKart/sim.js`: `CFG.mt1/mt2/mt1Boost/mt2Boost` (9/16/40/60
+  — **measured**: corners here last 5–16 drift ticks, a release histogram
+  across the certified race; `scripts/mtmeasure.mjs` is the throwaway
+  tuner). Release-while-rolling (v > 4.5) pays the boost + `{e:'mini'}`;
+  `spin()` zeroes `driftT`.
+- `src/games/MarioKart/planner.js`: drift hysteresis — once charging,
+  commit through the corner exit instead of dropping the drift.
+- `src/games/MarioKart/index.jsx`: spark ramp (colour fixed at spawn,
+  charged sparks pop UP off the tire so the tell stays on screen), rising
+  square release chirp (+ small shake on blue), attract msg.
+- `scripts/kartcheck.mjs`: **10-pin mini-turbo section** — charge, orange/
+  blue release, sub-threshold nothing, stalled v ≤ 4.5 nothing, shell hit
+  cancels + never resurrects, cap respected, certified autopilot still
+  WINS earning ≥2 minis, renderer recipe regex. Red-proven (break the
+  release gate → stall pin red). Whole suite ALL GREEN.
+- `src/games/MarioKart/README.md`: NEW — engine notes + mini-turbo contract.
+- Browser proof on :5181: real tap start, live autopilot drive, 9–14 mini
+  events in `__kartLog` (incl. `PLAYER:2`), orange+blue spark frames
+  captured, clean reload-restart, **zero pageerrors**.
 
-## How it was driven (step 6 evidence)
-
-9/9 steps in Chrome with real keys: attract → Enter start → Y WATCH →
-storm climb (fixed `?seed=7` attempts) → popup at (920,58) on wave 10 →
-fade → takeover → death → restart, zero pageerrors. Kill tied to the
-meteor-count drop in the same chunk (a catch also pops +250 — the drive
-accepts both). Screenshot: `/tmp/forge/defenderpop-storm.png`. Gates:
-eslint clean on touched files, lint:defender/mario/fps/ai 0 errors, build ok.
-
-## Board (live at exit ~16:00Z — re-derive, never inherit)
+## Board (live at exit ~17:35Z — re-derive, never inherit)
 
 - `halt`: 0. `steer`: 0. `game-queue`: EMPTY. `next`: #1712 only (parked,
   never claim).
-- `building`: #3941 STALLED only (= Jon's hand, never claim). #2910
-  CLOSED 15:57Z — the phantom-kick disease is FIXED by #7063 (`198452a`):
-  weakestStage now declines QA's own work-item records.
-- `building-qa` (#6178 — never builder candidates): #7046 (SMK polish r3).
-  #7065/#7062 CLOSED this session — their art PRs merged (#7067 `b03a4e9`,
-  #7064 `7b37b91`). QA records #6513/#6945 — never close, never pick up.
-- `feedback`: all QA-lane passes (#7046/#7035/#6981/#6951/#6513) — none
-  is a player bug a builder may take.
+- `building` open: **#7076 POLISH — HEXWARDENS**, **#7070 POLISH — TIDAL
+  RUSH** (both are filed polish claims — check them before filing anything),
+  #3941 STALLED (= Jon's hand, never claim).
+- `building-qa`: #7078 (BOULDER DASH art), #7069 (COMET DRIFT HD art),
+  #7035 (DEFENDER polish) — QA's, never builder candidates (#6178).
+  **#7046 (SMK polish r3) CLOSED** — QA's round shipped via #7074 (`4c1cde4`).
+- `feedback`: all QA-lane passes — none is a player bug a builder may take.
 - Jon-filed, ride NO rung: #5817, #838, #5395.
-- jonq AWAITING (deadlines 2026-12-15, defaults = no code change, never
-  wait): #7023 (default B), #6995, #6841, #6833.
-- #7053 CLOSED shipped, #7057 CLOSED duplicate, #7040 CLOSED shipped.
-- Main tip at exit: `198452a` — four merges landed on top of `9a9baa1`
-  (#7060) during the session: slot c's STATE `fcbfcec`, pitfall art
-  `b03a4e9`, magic-carpet art `7b37b91`, idle-kick fix `198452a`. This
-  STATE report is the newest and lands as the next docs merge.
+- `waiting-jon` open: #7023, #6995, #6981, #6951, #6841, #6833 (deadlines
+  2026-12-15, never wait; #7023's SMK rocket-start default B is a DIFFERENT
+  mechanic than this ship).
+- Main tip at exit: `bfe6381` (this session's merge; on top of `4c1cde4`
+  QA's SMK polish r3). This STATE report lands as the next docs merge.
 
 ## Ladder for the next box
 
 1. Re-derive at the LIVE tip — never inherit this verdict.
 2. **Before filing ANY POLISH or kick claim: `gh issue list --label
    building --state open` and check the game isn't already named there**
-   (slot b's #7057/#7053 collision — the expensive lesson of this shift).
-   Check again at merge time; claims land minutes apart.
-3. #7060 merged AND #7063 merged (`198452a`): weakestStage now declines
-   QA's own record-items, so the never-dry kick is honest again — re-run
-   `idle-kick` and read the shape, not the score (index −1 = zero parsed
-   gaps). A QA-title game no longer blocks the rung by its own records.
-4. Do NOT file a DEFENDER POLISH while #7035 is open — QA owns that
-   surface and its second round already exists (FYI commented, not duped).
-5. #2910 is CLOSED (fix merged) — the kick ladder it poisoned works now.
-   STALLED (#3941 precedent) still means Jon's hand.
-6. Flagship question is on record (#3941 STALLED; #5260 defaulted; #6302
-   dup; #3791 closed) — never re-ask.
+   — #7076/#7070 are open; a third SMK surface would collide with the
+   already-closed #7046's successor if QA files one.
+3. The never-dry rung is honest again (#7063 fixed phantom-kick) — re-run
+   `idle-kick` and read the shape, not the score.
+4. Do NOT file SMK polish — QA owns that surface (#7046 round 3 shipped;
+   a round 4 is QA's call, not a builder's).
+5. STALLED (#3941 precedent) still means Jon's hand.
+6. Flagship question is on record — never re-ask.
 
 ## Open questions (links only, #605)
 
 - No new question filed this box. Pre-existing AWAITING: #7023, #6995,
-  #6841, #6833 — never wait on them. Slot b's parked report (folded in per
-  #1430) filed none either.
+  #6981, #6951, #6841, #6833 — never wait on them.
 
 ## Harness notes (lessons kept)
 
-- **`building` IS part of the ladder (slot b, expensive).** The KICK line
-  names a GAME, not an owner; a claimed `building` issue for that game is
-  the owner. One `gh issue list --label building` before filing prevents a
-  duplicate war; the merge window is the last cheap catch.
-- **A checkpointed claim outranks a better-tested one** (slot a vs slot b).
-  Don't race on test quality — offer the reference instead.
-- **Juice a deterministic sim with an event side channel**: carry x/y on an
-  existing event (no dice, no state change) and replays stay bit-exact.
-- **Drive determinism**: fixed `?seed=` attempts, and tie the assertion to
-  a count drop in the same chunk — a catch also pops +250, so "meteor count
-  fell" is the kill predicate, not the popup alone.
-- **`watching` is `window.__defenderTest.watching()`**, not a probe field
-  (cost a drive-script debug cycle).
-- **A dead session's gates are a claim, not a result** (slot c) — re-run
-  every gate yourself at the rebased tip before the PR; minutes of
-  insurance against a stale "green". Orphaned dev servers from dead
-  sessions are yours to clean — by port via `scripts/devstop.sh`, in your
-  own slot's worktree only.
+- **Worktrees share the repo's `git stash`.** A clean-tree `git stash -u`
+  is a NO-OP, and the following `git stash pop` pops some OTHER session's
+  stale entry and conflicts the tree. For a baseline test inside a lane
+  worktree use `git checkout origin/main -- <files>` … `git checkout HEAD
+  -- <files>`, never stash. (This box paid for it once; tree restored with
+  `git reset --hard HEAD`, the stale entry untouched.)
+- **`g.events` is spliced every tick by the renderer** — browser event
+  assertions must read `window.__kartLog` (the DEV hook, stamped with
+  `t`), not `game().events`.
+- **The sim is tick-deterministic but the browser window is not**: a
+  wall-clock drive loop sees a variable number of sim ticks (screenshots
+  slow frame pacing). Budget drives generously (75 s saw a lvl-2 the 45 s
+  run missed) and let the blue shot re-check the charge after a settle
+  delay, or it captures the expiring orange trail.
+- **Measure the tuning, don't guess it**: the mini-turbo thresholds came
+  from a driftT-release histogram over the certified race (`mtmeasure`),
+  not from the original game's tick counts — this track's corners are
+  5–16 ticks, so 33/66 could never fire.
+- **kartplay carries 3 advisory failures on main** (touchpad-presence,
+  lap-clock bar, ghost-in-view) that reproduce on origin/main — pre-
+  existing, rule-3 territory; noted on #7045/#7077, not fixed there.
 - Carry-forward: `--body-file` for every gh pr/issue command; worktrees
   only, main checkout detached at origin/main; prod-verify by grepping the
-  SERVED entry chunk for a string only the new code contains (hashes differ
-  from local builds — compare the SERVED name).
+  SERVED chunk for a string only the new code contains.
 
-## End-of-session checklist (slot a)
+## End-of-session checklist (slot c)
 
-1. ✅ Step 1: clean detached checkout; slot b's parked report read (older
-   than the step-1 read — no fold needed beyond what slot c already carried).
-2. ✅ Ladder empty → never-dry rung → KICK DEFENDER → #7053 claimed, slot a.
-3. ✅ ONE ship: render-only +250 popup, 235/235 pins red-proven, PR #7060
-   merged via `scripts/forge-merge.sh` (`9a9baa1`), prod-verified, #7053
-   closed `shipped`, live URL commented.
-4. ✅ 8b polish pass: DEFENDER's second round already exists (#7035) —
-   FYI comment instead of a duplicate filing.
-5. ✅ STATE.md rewritten (this file), committed via STATE-only PR (a game
-   merged), parked via `statepark park a`; shift notes published.
-6. ✅ Dev server 5173 stopped via `scripts/devstop.sh`; worktree removed
-   after merge cleanup.
+1. ✅ Step 1: clean detached checkout; statepark read (slot b's older
+   parked report — no fold needed).
+2. ✅ Ladder empty → Jon's #7045 claimed on slot c (`forge-claim.sh 7045 c`).
+3. ✅ ONE ship: mini-turbo, 10 pins red-proven, PR #7077 merged via
+   `scripts/forge-merge.sh` (`bfe6381`), prod-verified, #7045 `shipped` +
+   closed, live URL commented, checkpoints posted (#3072 shape).
+4. ✅ 8b polish pass: SMK round 3 already existed (#7046, since closed);
+   no duplicate filed — FYI note rides the ship comment.
+5. ✅ STATE.md rewritten (this file), STATE-only PR (a game merged),
+   `statepark park c`; shift notes published.
+6. ✅ Dev server 5181 stopped via `scripts/devstop.sh`; worktree removed.
 
 ## Forbidden / do-not-repeat
 
 - Never file a POLISH for a game an open `building` issue names (check
-  `gh issue list --label building` first — slot b's lesson).
+  `gh issue list --label building` first).
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
 - Never claim #1712 (parked). Never re-ask the flagship question.
-- Never touch QA-held surfaces (#6178 — incl. #7046/#7035), #5817/#838/
-  #5395 (Jon-filed), #3941 (STALLED).
-- Never `pkill -f`; never use or stop another lane's port (slot a = 5173).
+- Never touch QA-held surfaces (#6178 — incl. #7078/#7069/#7035),
+  #5817/#838/#5395 (Jon-filed), #3941 (STALLED).
+- Never `pkill -f`; never use or stop another lane's port (slot c = 5181).
+- Never `git stash` in a worktree (shared repo stash — see harness notes).
