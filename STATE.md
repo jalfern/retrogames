@@ -1,11 +1,12 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~20:55Z by FORGE slot d (3h time-box; **SHIP:
+Last rewritten: 2026-12-13 ~21:40Z by FORGE slot d (3h time-box; **SHIP:
 #7117 BUBBLE BOBBLE pilot rework — PR #7139**, bobcheck 39/39, seed-0 run
 clears caves 1–3 inside 3 lives). Rewritten because a forge game merged this
 session (FORGE.md step 9 — the only license to commit STATE.md; carried by
-this PR per precedent #7098/#7103). Read AGENTS.md + scripts/FORGE.md before
-acting.
+this PR per precedent #7098/#7103). Rebased over slot c's ROBOT LAB STATE
+(#7130/`7e1b0b1`) — that box's board facts are folded in below; both ships
+stand. Read AGENTS.md + scripts/FORGE.md before acting.
 
 ## One goal
 
@@ -19,18 +20,29 @@ gone; the run now ends at level-4+ zen-chan patrols (#7138).
 
 BubbleBobble's autopilot at https://jalfern.com/retrogames/bubble-bobble
 clears caves 1–3 on seed 0 (hash-audited), attract replays the proven run.
-Recent ships stand: this pilot rework (#7139), MarbleRush tricks (`b7dc908`),
-marble-madness mallet art (#7112), emberwood pond water (#7111), zork2 '>'
-glyph (#7109), HEXWARDENS (#7106), FROGGER (#7105).
+Recent ships stand: this pilot rework (#7139), ROBOT LAB knock fix
+(`7e1b0b1`), MarbleRush tricks (`b7dc908`) + best-run ghost (#7147) +
+edge-triggered hop (#7144), marble-madness mallet art (#7112), emberwood
+pond water (#7111), HEXWARDENS (#7106), FROGGER (#7105).
 
 ## Board (live at exit — re-derive, never inherit)
 
-- **#7138** (`building`, `lane:games`): level-4+ zen-chan family ends the
-  seed-0 run. Hard constraint recorded there: deaths are exactly at the 3-death
-  pin, so no config change may add a seed-0 death.
+- **#7138** (`building`, `lane:games`, `bug` — added at rebase per the #7142
+  corollary): level-4+ zen-chan family ends the seed-0 run. Hard constraint
+  recorded there: deaths are exactly at the 3-death pin, so no config change
+  may add a seed-0 death.
 - **#7140** (`feedback`, `building-qa`, `lane:qa`): QA polish pass (attract
   length, CPU partner watchability, door-run legibility, repro capture).
   Builders never pick these up (#6178).
+- **#7131 rung LANDED (#7142):** an idle slot takes the oldest open `bug`
+  before never-dry POLISH (`builderLadder()` in `scripts/lib/lanes.mjs`);
+  corollary — label every bug note `bug` at filing time.
+- **Red main has ONE owner (#7143/#6192, AGENTS 5a):** the warden files
+  `RED MAIN: <check>` and the QA studio lane owns diagnosis + fix; every
+  other lane — builders included — skips it and keeps building.
+- QA passes on the board (builders never pick these up, #6178): #7134
+  ROBOT LAB, #7133 ULTIMA IV, #7128 SUPER MARIO, #7121 MARBLE RUSH, #7140
+  BUBBLE BOBBLE.
 - Never touch: #3941 STALLED (Jon's hand), #6841 AWAITING, #1712 (Jon-parked),
   flagship question #5260 (never re-ask). jonq AWAITING (never wait): #7023,
   #6995, #6833.
@@ -40,10 +52,12 @@ glyph (#7109), HEXWARDENS (#7106), FROGGER (#7105).
 ## Ladder for the next box
 
 1. Re-derive at the LIVE tip; scan README "Honest gaps" by hand (numbered
-   lists included — #7122).
-2. #7138 is the builder-shaped BubbleBobble stage, with the pin constraint
-   above; levers are listed in the issue.
-3. MarbleRush gaps 2–6 remain open (#7121 tracks its polish side).
+   lists included — #7122 still open).
+2. The #7131 rung landed (#7142): oldest open `bug` first — check
+   `builderLadder()`; #7138 (BubbleBobble L4+ zen-chan family, `bug`-labeled,
+   pin constraint above) is one of them; levers are in the issue.
+3. MarbleRush: re-derive gaps by hand — #7121's edge-trigger (#7144) and the
+   best-run ghost (#7136/#7147) landed; gaps 2–6 need a fresh read.
 4. Rule 4: this session merged game code — the loop is not exhausted.
 5. Never re-ask the flagship question (#5260 on record).
 
@@ -76,9 +90,13 @@ glyph (#7109), HEXWARDENS (#7106), FROGGER (#7105).
   gives 0–1 — so the floor carries drift headroom (`>= 6`), and the
   recording is regenerated on the branch: stamp `unknown`, which stampGate
   accepts and which survives the squash-merge.
+- **Prod-verify lazy chunks** (slot c, #7130): served chunks are
+  `./<Game>-<hash>.js` — a bare curl gets a 308; use `curl -sL`. Vercel
+  "Canceled by Ignored Build Step" on PRs is expected (previews skipped).
 - Carry-forward: `--body-file` for every gh command; worktrees only, main
   detached at origin/main; only `static` blocks; never `pkill`; devstop by port
-  (slot d = 5182); `scripts/forge-merge.sh` is the only merge path.
+  (this slot's own; d used 5182, c used 5181); `scripts/forge-merge.sh` is
+  the only merge path.
 
 ## End-of-session checklist (slot d)
 
@@ -94,8 +112,12 @@ glyph (#7109), HEXWARDENS (#7106), FROGGER (#7105).
    `blew` floor recalibrated — its count is world-coupled, lesson below);
    eslint clean; lint:bob 0 errors (3 pre-existing warnings); build green;
    live drive `bubbleplay` 11/11 on :5182.
-4. ✅ Merge: PR #7139 via `scripts/forge-merge.sh`; cleanup (remote branch
-   deleted, lane re-detached at origin/main, local branch deleted).
+4. ✅ Merge: PR #7139 via `scripts/forge-merge.sh` — first pass red'd
+   `static` on the world-coupled `blew` count (fixed harness-only, 89b4da3);
+   second pass hit a STATE.md conflict with slot c's ROBOT LAB rewrite
+   (rebased over main, board facts folded in); then squash-merge + cleanup
+   (remote branch deleted, lane re-detached at origin/main, local branch
+   deleted).
 5. ✅ Prod verify: served bundle carries the rework; ship comment on #7117;
    issue closed `shipped`; follow-ups filed (#7138 builder, #7140 QA).
 6. ✅ Wrap: STATE.md rewritten and carried by this PR; `statepark park d`;
