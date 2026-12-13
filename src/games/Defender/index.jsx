@@ -102,6 +102,11 @@ const DefenderGame = () => {
             for (const ev of sim.events) {
                 if (ev.t === 'killLander') audioController.playTone(150, 0.1, 'sawtooth', 0.2)
                 else if (ev.t === 'killMutant') { audioController.playTone(90, 0.14, 'sawtooth', 0.22); audioController.playNoise(0.08, 0.12) }
+                // #7002: the 250-point rock is HEARD, not just seen — a short
+                // ice-crack (noise snap over a high square ping), distinct from
+                // the lander's 150 Hz saw and the mutant's 90 Hz. Render-only;
+                // the sim's killMeteor event is untouched (replays bit-exact).
+                else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1) }
                 else if (ev.t === 'catch') {
                     audioController.playSweep(300, 700, 0.12, 'triangle', 0.12)
                     popups.push({ x: sim.player.x, y: sim.player.y + 22, text: '+250', life: 70 }) // #1907
