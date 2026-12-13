@@ -94,6 +94,20 @@
 //      heading from the first second); done or empty field → null. The HUD
 //      line and the off-frame chevron are presentation mirrors; nothing
 //      enters stateOf or the hash;
+//   20. the survey vantage (#6948, #6945 item 1) — surveyVantage(g) is the
+//      derived chase-rig law: the nearest UNSURVEYED wreck and how hard the
+//      rig wants to sit high and back (1 inside VANTAGE_FULL, a linear ramp
+//      to 0 at VANTAGE_IN, 0 beyond, 0 when the field is surveyed). Pure
+//      presentation law — the hash never sees it; the renderer only eases
+//      toward its want;
+//   21. the strike tell owns the frame (#6965, #6945 item 3 = #6957 item 3)
+//      — the dodge tell died exactly when it mattered: the warn ring drew
+//      depth-tested and hid under the hull on close-and-low strikes, and an
+//      off-frame impact had no tell at all. The ring now draws with its depth
+//      test OFF at its honest water position (same true STRIKE_R, renderOrder
+//      30), the off-frame impact takes the rim chevron with the live fuse
+//      beside it, and the wayfinding chevron yields the rim while a bolt is
+//      pending. Renderer/HUD only — nothing enters stateOf or the hash;
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -141,6 +155,7 @@
 //      node scripts/skyhookcheck.mjs --mutate=salvage-carrying (the carry gate dies → red)
 //      node scripts/skyhookcheck.mjs --mutate=salvage-bearing (the bearing math dies → red)
 //      node scripts/skyhookcheck.mjs --mutate=salvage-donegate (the done gate dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=striketell   (the ring's depth test returns → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -279,6 +294,9 @@ if (MUT) {
         // #6945 item 2: the done gate dies — the law still points after the
         // area is cleared.
         'salvage-donegate': { from: 'if (!g || g.done) return null', to: 'if (!g) return null', note: 'the done gate dies — the law points after the clear' },
+        // #6965: the ring's depth test returns — the strike tell hides under
+        // the hull again on close-and-low strikes (the §21 pin goes red).
+        striketell: { file: 'src/games/SkyhookSalvage/index.jsx', from: 'depthWrite: false, depthTest: false, fog: false', to: 'depthWrite: false, fog: false', note: "the warn ring's depth test returns — the strike tell hides under the hull again" },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -2380,9 +2398,12 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             src.includes('SALV ${String(Math.round(rel) % 360).padStart(3, \'0\')}° ${Math.round(tg.dist)}m'),
             'the loop must read the wayfinding law every frame')
         ok('salv: the chevron is off-frame only — rings and crowns mark the on-frame target',
-            src.includes('const tg = playing && !devCam ? salvageTarget(gs) : null') &&
-            src.includes('if (tmpV.z > 1) { nx = -nx; ny = -ny }'),
-            'the chevron must project, flip behind, and hide on-frame')
+            // #6965: the gate grew the strike yield — while a bolt is pending
+            // the wayfinding chevron stands down (§21 pins that law too)
+            src.includes('const tg = playing && !devCam && !gs.strike ? salvageTarget(gs) : null') &&
+            src.includes('const behind = tmpV.z > 1') &&
+            src.includes('if (behind) { nx = -nx; ny = -ny }'),
+            'the chevron must project, flip behind, hide on-frame, and yield to a pending bolt')
     }
 }
 
@@ -2488,6 +2509,50 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             src.includes('vantageBlend = 0; vantageAimed = false'),
             'the loop must lerp the look toward the ring and beginRun must reset the ease')
     }
+}
+
+// — 21. the strike tell owns the frame (#6965, #6945 item 3 = #6957 item 3)
+// — the dodge tell died exactly when it mattered: on a close-and-low strike
+// the warn ring drew depth-tested and hid under the hull — the one moment
+// the pilot must see it — and an impact off camera had no tell at all. The
+// fix is renderer law: the ring draws with its depth test OFF at its honest
+// water position (same true STRIKE_R geometry — only the occlusion dies),
+// the off-frame impact takes the rim chevron with the live fuse riding
+// beside it (the wayfinding projection law: flip through the centre behind
+// the camera plane, clamp to 0.88 of NDC), and the wayfinding chevron yields
+// the rim while a bolt is pending — survival beats wayfinding. index.jsx
+// needs JSX, plain Node cannot import it; the fix IS the pinned lines. The
+// DEV hook arms a bolt honestly (the sim's own forward law, (sin h, cos h))
+// and parks the cadence, so the browser proof can see the tell without
+// waiting on the storm's own clock.
+{
+    const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+    ok('striketell: the warn ring draws over the hull — depth test off at its honest water position',
+        src.includes('depthWrite: false, depthTest: false, fog: false') &&
+        src.includes('warnRing.renderOrder = 30'),
+        'warnMat must carry depthTest:false + fog:false and the ring renderOrder 30')
+    ok('striketell: the wayfinding chevron yields the rim while a bolt is pending',
+        src.includes('playing && !devCam && !gs.strike ? salvageTarget(gs) : null'),
+        'the wayfinding target must gate on !gs.strike — survival beats wayfinding')
+    ok('striketell: the rim carries the live fuse beside the glyph',
+        src.includes('hud.strikeFuse.textContent = `${Math.max(0, stNow.fuse).toFixed(1)}s`'),
+        'the strike chevron must paint the clamp-zero fuse text')
+    ok('striketell: the DEV hook arms a bolt by the sim\'s own forward law',
+        src.includes('gs.strike = { x: s.x + Math.sin(b) * dist, z: s.z + Math.cos(b) * dist, fuse: STRIKE_WARN }') &&
+        src.includes('gs.nextStrike = 99'),
+        'the strike hook must set the strike at (sin b, cos b)·dist and park the cadence')
+    // the proof measured the old NDC clamp landing the tell under the chrome
+    // rails (x 54 on a 1280 frame): the rim is the VISIBLE rim, one pixel law
+    ok('striketell: the rim is the VISIBLE rim — pixel clamp inside the rails, one law both chevrons',
+        src.includes('const rimTell =') &&
+        src.split('rimTell(nx, ny, behind, wrap.clientWidth, wrap.clientHeight, railW)').length - 1 === 2 &&
+        src.includes("getPropertyValue('--rail-w')"),
+        'rimTell must be the one law, called by both chevrons, reading --rail-w')
+    ok('striketell: the ring carries the tell over visible water — rim and centre, not centre alone',
+        src.includes('const ringOnFrame =') &&
+        src.includes('const ringOn = ringOnFrame(stNow, gs.sea, t, gs.storm, camera, tmpV,') &&
+        src.includes('const rim = ringOn ? null : rimTell('),
+        'the strike chevron must defer to the ring\'s visible extent')
 }
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
