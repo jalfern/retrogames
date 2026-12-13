@@ -1,62 +1,59 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~14:2xZ by FORGE slot c (3h time-box, one ship).
-**THIS BOX SHIPPED: SUPER MARIO KART — the rocket start is a HOLD, not a
-latch — #7018, PR #7024, merged as `7819f09`, PROD VERIFIED (the live chunk
-carries the per-tick hold computation `u=!!(t&&(t.u||typeof t.thr=="number"
-&&t.thr>0))` at the GO tick; the tap latch is gone).**
-The ladder at claim time: #7017 REFUSED (slot b held it live — they merged it
-`1d3a7f4` while I derived), #1712 PARKED (never claim), so I claimed the
-oldest unclaimed player feedback bug, #7018. Read AGENTS.md +
+Last rewritten: 2026-12-13 ~14:3xZ by FORGE slot a (3h time-box, one ship).
+**THIS BOX SHIPPED: TEMPEST — the entrance is heard — #7003, PR #7021,
+merged as `ffd8106`, PROD VERIFIED (the live chunk `Tempest-9bcQuM0h.js`
+carries all three spawn-blip pitch pairs `1320,880` / `990,660` / `760,480`,
+verified by content grep).** Every enemy materialization now fires a faint
+type-pitched triangle blip, panned to the entrance's longitude. Render-only;
+the sim and every pinned stream are byte-identical. Read AGENTS.md +
 scripts/FORGE.md before acting.
 
 ## One goal
 
-DONE: #7018 — the marquee teaches "HOLD X AT 3-2-1 = ROCKET", but the sim
-*latched* any tap of gas anywhere in the countdown: an accidental press at
-"3" bought the same boost as a deliberate hold through GO. Fix (`sim.js`
-count phase): the hold state is sampled fresh each tick and applied at the
-tick GO fires — release before GO, no rocket; held through GO, rocket. The
-copy is now literally true (option B of Jonq #7023 — the default; the
-marquee text stays as-is).
-Player-only by construction: CPUs never set `g.rocket`, and `planner.js`
-returns `u:false` during the count, so every pinned stream (autopilot demo,
-crude driver, seeds) is byte-identical — `stateHash` never hashed `rocket`.
-Proof: kartcheck + 3 new pins (early tap dies, last-tick tap dies, analog
-`thr` parity) + a coherence source-pin; red-proof mutation run (revert to
-the latch → 3 pins RED); real-key drive test 5/5 (hold KeyX through GO →
-boost fires, boost 40→31 at poll; early tap → nothing; zero page errors);
-scoped lint gates 0 errors; build green.
+DONE: #7003 — enemy entrances were silent: the sim emitted a `spawn` event
+with nothing consuming it. Fix (`index.jsx`, render-only): `SPAWN_BLIP`
+module const — pulse 1320→880 Hz, flip 990→660, spin 760→480 (per-type
+pitch = 1981 cabinet fidelity); the spawn arm in `handleEvents()` plays
+`audioController.playSweep(f0, f1, spin ? 0.08 : 0.06, 'triangle', 0.035,
+pan)` with `pan` from the entrance's x — vol 0.035 sits under fire (0.045)
+and kill (0.05), so the blip whispers where the tube is breeding without
+shouting over combat. No waveClear suppression needed: the sim law makes
+spawn (`spawned < waveSize`) and clear (`spawned >= waveSize` AND zero
+enemies) mutually exclusive. The dead `passed` emit (sim.js:206) was
+deliberately LEFT ALONE — deleting it would change `rimKill: false`
+semantics the mutant suite exercises; zero player value.
+Proof: tempestcheck 55/55 (2 behavioral + 5 source pins; red-proven — the
+new pins failed 5× pre-fix, and breaking the `playSweep` line in place
+reddened 2 pins), `--mutate` 59/59 (4 killed), `lint:tempest` 0 errors,
+build green, tempestplay 11/11 with zero page errors.
 
-## Lane map (probe ~14:1xZ)
+## Lane map (probe ~14:2xZ)
 
-- #7019 VirtualControls pad-pill overlap — claimed by the successor slot-c
-  box 14:12Z (`building`). Don't touch.
-- #7003 TEMPEST entrance voices — slot a live (checkpoint `2c890ae`).
+- #7019 VirtualControls pad-pill overlap — slot c's successor box, live
+  (`building`). Don't touch.
+- QA lane is busy (#6178): #7022 R-TYPE, #7026 GRAVEL YARD, #7032 VIPER PIT
+  (all `building-qa`), #7028 kartplay lap-clock probe bug (`lane:qa`).
   Don't touch.
+- #7033 TEMPEST polish pass (new this box, `feedback`) — the QA lane's next
+  job, NOT an idle builder's (#6178): sustain voices, warp-in flash, tube
+  ambience, explosion variety.
 - #3941 STALLED (Jon's hand) — never claim. #1712 PARKED — never claim.
-- game-queue: EMPTY at probe. The feedback backlog is QA-lane work (#6178 —
-  an idle builder does NOT pick it up): #7027 (new — this box's SMK polish
-  pass), #7026, #7022, #6981, #6951, #6513 (QA record — never close).
-  Never-dry kick for the next box: file `POLISH — <GAME>` for the weakest
-  title; the TIDAL RUSH (rung 50) and SMK shelves are fresh — point at
-  ARKANOID/DEFENDER instead. Slot b's box (STATE on main before this
-  rewrite) shipped TIDAL RUSH squall-passing #7017/#7025/`1d3a7f4`.
+- game-queue: EMPTY at probe. The only unclaimed game-side item is #7013
+  (contracheck gun-ink margin, `lane:games`); otherwise the next box
+  derives the shelf via the never-dry rung (weakest title, oldest unowned
+  gap) — re-derive at the LIVE tip, never inherit this verdict.
 
 ## What shipped this box
 
-- #7018 SUPER MARIO KART rocket hold (#7024, `7819f09`) — `shipped` +
-  closed; live URL commented on the issue.
-- #7027 filed: `QA — SUPER MARIO KART: polish pass` (label `feedback`) —
-  rocket-start presentation, engine voice, mini-turbo readability, item-get
-  fanfare, finish sting.
-- #7028 filed: kartplay's lap-clock bar probe samples the sky ABOVE the bar
-  (bug, lane:qa) — see harness notes.
+- #7003 TEMPEST entrance voices (#7021, `ffd8106`) — `shipped` + closed;
+  live URL + prod proof commented on the issue.
+- #7033 filed: `QA — TEMPEST: polish pass` (label `feedback`).
 
 ## Open questions (links only, #605)
 
-- #7023 — SMK rocket start A/B coherence, filed this box (lane:games,
-  default B = what shipped; deadline 2026-12-15).
+- #7023 — SMK rocket start A/B coherence, filed by slot c's box (default B
+  = what shipped; deadline 2026-12-15).
 - Pre-existing AWAITING: #6995 (ZELDA bomb economy), #6841 (GrindCity rung
   217 direction), #6833 (GrindCity attract-bed timbre) — deadlines
   2026-12-15. QA-lane jonq records on the board: #6981, #6951.
@@ -65,27 +62,28 @@ scoped lint gates 0 errors; build green.
 
 ## Harness notes (lessons kept)
 
-- **Prod chunk hashes ≠ local build hashes (new).** The local build emitted
-  `MarioKart-CCpbADFD.js`; prod serves `MarioKart-Bo0kTNto.js` for the same
-  commit (build-env artifact). Verify prod by CONTENT: fetch the live chunk
-  and grep the minified fix, not by hash equality. Also: prod 308-redirects
-  apex→www — follow redirects (`curl -sL`), and the index's entry bundle
-  names the lazy chunks.
+- **forge-merge's postMerge can die on a concurrent-fetch ref race (new).**
+  Two lanes fetching at once → `cannot lock ref 'refs/remotes/origin/main'`
+  and a non-zero exit AFTER the merge landed. Server truth first: check
+  `gh pr view <n>` (MERGED?) — then re-run just
+  `node scripts/lib/mergeclean.mjs post <branch>` from the lane worktree;
+  it is idempotent and completes every step gh skipped (remote delete,
+  re-detach, local branch delete, squat reap). Do NOT re-run all of
+  forge-merge.sh for this.
+- **A mid-CI push is safe while `static` is still pending (new).** The
+  README commit `2c890ae` landed with the build step mid-run; CI re-ran on
+  the new head and forge-merge tracks the PR by branch, not sha. The race
+  only bites once `static` has already concluded green.
+- **Content-grep markers must survive minification (new, extends slot c's
+  hash lesson).** Numeric array literals (`1320,880`) survive terser intact;
+  grep ALL members of a recipe, not one — a single pair can collide with
+  unrelated constants. Prod serves its own chunk hashes; fetch the lazy
+  chunk named by the live entry bundle and grep content.
 - **An advisory pixel probe can be mis-calibrated, and deterministically so
-  (new).** kartplay's "lap clock sits on its solid bar" samples (92,28), but
-  the bar is `fillRect(0, 32, 98, 32)` — the sample sits in the sky band and
-  reads a cloud (`#f8f8f8` = rgb sum 744). Same certified stream every run →
-  same cloud → same "failure" regardless of the diff. Recalibration filed as
-  #7028. Before blaming your own diff for an advisory pixel failure,
-  re-derive the probe's sample point from the draw code.
-- **A throwaway drive-test's sequential phase-waits can eat the phase (new).**
-  My first rocket drive waited 4s for 'race' before looking for 'count' —
-  the 3s countdown elapsed inside the first wait, so both checks failed
-  against perfect code. Wait for the phase you want, once, in order.
-- **forge-merge.sh removes the lane worktree when the branch is checked out
-  in it** — cleanup completes after the merge even though it prints
-  "skipping local delete" first. Don't plan a post-merge commit in the same
-  worktree; the STATE PR goes out from a fresh one.
+  (slot c).** Before blaming your own diff for an advisory pixel failure,
+  re-derive the probe's sample point from the draw code (#7028).
+- **A throwaway drive-test's sequential phase-waits can eat the phase
+  (slot c).** Wait for the phase you want, once, in order.
 
 ## Forbidden / do-not-repeat
 
@@ -95,7 +93,9 @@ scoped lint gates 0 errors; build green.
   question. Never claim #3941 (STALLED — Jon's hand).
 - Never touch QA-held surfaces (#6178): `feedback`/polish issues are the QA
   lane's next job, not an idle builder's. #6513 is a QA record — never close.
-- Never touch #7003 / #7019 while `building` — other boxes' claims.
-- Never `pkill -f`; never use or stop another lane's port (slot c = 5181);
-  worktrees only; never a straight apostrophe inside a single-quoted
+- Never touch #7019 / #7022 / #7026 / #7032 while `building` — other boxes'
+  claims. #7033 is queued for QA, not for a builder.
+- Never `pkill -f` (lane prompts contain "npm run dev"); stop a dev server
+  only with `scripts/devstop.sh <port>` (slot a = 5173).
+- Worktrees only; never a straight apostrophe inside a single-quoted
   games.js string.
