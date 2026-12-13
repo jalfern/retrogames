@@ -374,16 +374,58 @@ const FroggerGame = () => {
         // #3692 — tintable so the lady frog (§Gameplay "brightly colored
         // female frog") is our own original pink sprite, not a recolour of an
         // original asset: same construction language as the player's frog.
-        const drawFrog = (x, y, s, body = '#5adb5a', shade = '#2f9e3f') => {
+        // #7104 art pass — a hop pose. The original's signature motion is the
+        // legs extending mid-jump and tucking on landing; the sprite used to
+        // hold the splayed stance for the whole arc. `stretch` is the travel
+        // axis [sx, sy] (one non-zero): the front pair reaches along it, the
+        // hind pair trails behind. Null keeps the planted stance. Rects only.
+        const drawFrog = (x, y, s, body = '#5adb5a', shade = '#2f9e3f', stretch = null) => {
             // contact shadow — plants the frog on its row
             ctx.fillStyle = 'rgba(0,0,0,0.35)'
             ctx.fillRect(x - 7 * s, y + 5 * s, 14 * s, 2 * s)
-            // hind legs splayed to the sides, feet tipped outward
             ctx.fillStyle = shade
-            ctx.fillRect(x - 9 * s, y - 1 * s, 3 * s, 6 * s)
-            ctx.fillRect(x + 6 * s, y - 1 * s, 3 * s, 6 * s)
-            ctx.fillRect(x - 10 * s, y + 4 * s, 5 * s, 2 * s)
-            ctx.fillRect(x + 5 * s, y + 4 * s, 5 * s, 2 * s)
+            if (stretch) {
+                const [sx, sy] = stretch
+                if (sy < 0) {
+                    // hop UP: front feet reach past the head, hind legs kick out below
+                    ctx.fillRect(x - 9 * s, y - 9 * s, 3 * s, 6 * s)     // front legs (up)
+                    ctx.fillRect(x + 6 * s, y - 9 * s, 3 * s, 6 * s)
+                    ctx.fillRect(x - 10 * s, y - 11 * s, 4 * s, 2 * s)   // front feet
+                    ctx.fillRect(x + 6 * s, y - 11 * s, 4 * s, 2 * s)
+                    ctx.fillRect(x - 8 * s, y + 5 * s, 3 * s, 6 * s)     // hind legs (trail)
+                    ctx.fillRect(x + 5 * s, y + 5 * s, 3 * s, 6 * s)
+                    ctx.fillRect(x - 10 * s, y + 9 * s, 5 * s, 2 * s)    // hind feet
+                    ctx.fillRect(x + 5 * s, y + 9 * s, 5 * s, 2 * s)
+                } else if (sy > 0) {
+                    // hop DOWN (retreat): mirror — front feet reach below, hind above
+                    ctx.fillRect(x - 9 * s, y + 3 * s, 3 * s, 6 * s)
+                    ctx.fillRect(x + 6 * s, y + 3 * s, 3 * s, 6 * s)
+                    ctx.fillRect(x - 10 * s, y + 9 * s, 4 * s, 2 * s)
+                    ctx.fillRect(x + 6 * s, y + 9 * s, 4 * s, 2 * s)
+                    ctx.fillRect(x - 8 * s, y - 11 * s, 3 * s, 6 * s)
+                    ctx.fillRect(x + 5 * s, y - 11 * s, 3 * s, 6 * s)
+                    ctx.fillRect(x - 10 * s, y - 13 * s, 5 * s, 2 * s)
+                    ctx.fillRect(x + 5 * s, y - 13 * s, 5 * s, 2 * s)
+                } else {
+                    // horizontal hop: hind pair trails the -sx side, front pair
+                    // reaches the +sx side, feet tipped along the travel axis
+                    const l = sx
+                    const tl = x + (l > 0 ? -13 * s : 7 * s)   // trailing leg start
+                    const fl = x + (l > 0 ? 7 * s : -13 * s)   // leading leg start
+                    const tf = x + (l > 0 ? -15 * s : 13 * s)  // trailing foot start
+                    const lf = x + (l > 0 ? 13 * s : -15 * s)  // leading foot start
+                    ctx.fillRect(tl, y - 1 * s, 6 * s, 3 * s)
+                    ctx.fillRect(fl, y - 1 * s, 6 * s, 3 * s)
+                    ctx.fillRect(tf, y - 4 * s, 2 * s, 9 * s)
+                    ctx.fillRect(lf, y - 4 * s, 2 * s, 9 * s)
+                }
+            } else {
+                // hind legs splayed to the sides, feet tipped outward
+                ctx.fillRect(x - 9 * s, y - 1 * s, 3 * s, 6 * s)
+                ctx.fillRect(x + 6 * s, y - 1 * s, 3 * s, 6 * s)
+                ctx.fillRect(x - 10 * s, y + 4 * s, 5 * s, 2 * s)
+                ctx.fillRect(x + 5 * s, y + 4 * s, 5 * s, 2 * s)
+            }
             // body — taller and wider than the pre-#5149 blob so the frog
             // reads as a frog at a glance (#5149 art pass)
             ctx.fillStyle = body
@@ -677,10 +719,16 @@ const FroggerGame = () => {
             // ---- frog ----
             let fx = frog.x
             let fy = rowMid(frog.row)
+            let hopStretch = null
             if (frog.animT > 0 && frog.state === 'alive') {
                 const p = 1 - frog.animT / HOP_ANIM
                 fx = frog.prevX + (frog.x - frog.prevX) * p
                 fy = rowMid(frog.prevRow) + (rowMid(frog.row) - rowMid(frog.prevRow)) * p - Math.sin(p * Math.PI) * 8
+                // #7104 — legs extend along the travel axis for the whole
+                // flight and tuck back on landing, like the 1981 original
+                const sdx = Math.sign(frog.x - frog.prevX)
+                const sdy = Math.sign(frog.row - frog.prevRow)
+                hopStretch = sdy !== 0 ? [0, sdy] : [sdx, 0]
             }
             if (frog.state === 'alive' || frog.state === 'home') {
                 if (frog.state === 'home') {
@@ -693,7 +741,7 @@ const FroggerGame = () => {
                     drawFrog(0, 0, 1)
                     ctx.restore()
                 } else {
-                    drawFrog(fx, fy, 1)
+                    drawFrog(fx, fy, 1, '#5adb5a', '#2f9e3f', hopStretch)
                 }
             } else if (frog.state === 'dying') {
                 const p = 1 - frog.deadT / DIE_ANIM
