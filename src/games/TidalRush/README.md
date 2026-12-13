@@ -2310,15 +2310,20 @@ a seat 17 m out in the window keeps the pad exactly: no bias, no re-aim.
   gap 14.6→16.9 s, P1 win gates 24/24 held; the hero's gate-3 census flips
   15/21 → 24/12. Gate 9's +9 (3→12) is accepted: pack-chaos
   redistribution — Σ still down, the win gates untouched.
-- Proven it can fail — seven mutants, one per fence: `convoff` (the law
-  never fires — the rider arrives wide again), `convinv` (the bias pushes
-  the wrong way — the settle becomes a dive deeper out), `convair` (the law
-  rides airborne and trick-armed — the rudder fights the flip commit),
-  `convblind` (`CONV_R0 = 0` — the tight rim miss is steered away),
-  `convrange` (`CONV_R1 = 200` — the window swallows the lap), `convb`
-  (`CONV_B = 1.0` — the nudge becomes a re-aim), `convscope` (the law rides
-  the pack again — the measured Σ146 / gap-19 world). Each takes down its
-  own pins and nothing else.
+- Proven it can fail — seven mutants, one per fence, each measured red:
+  `convoff` (the law never fires — the four bias pins die, 527/531),
+  `convinv` (the bias pushes the wrong way — the four bias pins, the two
+  P1 win gates and rung 11's grind pin die, 524/531: an inverted settle
+  cannot be ridden to a win),
+  `convair` (the law rides airborne and trick-armed — pins (f)/(g) die,
+  529/531), `convblind` (`CONV_R0 = 0` — constants + the blind pin die, and
+  the wake ripples into slice 5 + rung 23, 527/531), `convrange`
+  (`CONV_R1 = 200` — constants + the beyond pin die, rippling into the three
+  slope-law pins, 526/531), `convb` (`CONV_B = 1.0` — constants + the
+  ceiling + the mirror die, 528/531), `convscope` (the law rides the pack
+  again — the scope fence dies and the pack's launches ground, rung 20,
+  529/531: the measured Σ146 / gap-19 world). The fence pins own the law;
+  the ripples are the downstream anatomy it disturbs.
 
 ## Honest gaps (rung 3)
 
