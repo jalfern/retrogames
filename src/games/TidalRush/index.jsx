@@ -77,11 +77,32 @@ const loadTTSplits = (bay) => {
 const saveTTSplits = (bay, splits) => {
     try { localStorage.setItem(ttSplitsKey(bay), JSON.stringify(splits)) } catch { /* private mode: the splits just don't persist */ }
 }
+// #6861 item 1: the ghost of the best run — a per-tick position trace of the
+// hero hull, saved with the record and replayed as a translucent hull on later
+// TT runs in the same bay. Presentation only: the trace never touches the sim,
+// the pad or the law. Flat quantised JSON ({ v, n, d:[x,z,y,heading × n] }) so
+// a parse happens once at run start, never per frame; positions ×100, heading
+// ×1000 — centimetre/course precision at a fraction of raw-float bytes.
+const TT_GHOST_MAX = 30000                          // ~8.3 min of ticks; a trace never grows past this
+const ttGhostKey = (bay) => `tidalrush.tt.ghost.${bay}`
+const saveTTGhost = (bay, trace) => {
+    if (!trace || trace.length === 0) return
+    try { localStorage.setItem(ttGhostKey(bay), JSON.stringify({ v: 1, n: trace.length / 4, d: trace })) } catch { /* private mode: the ghost just doesn't persist */ }
+}
+const loadTTGhost = (bay) => {
+    try {
+        const g = JSON.parse(localStorage.getItem(ttGhostKey(bay)))
+        if (!g || g.v !== 1 || !Number.isInteger(g.n) || g.n <= 0 || !Array.isArray(g.d) || g.d.length !== g.n * 4) return null
+        for (let i = 0; i < g.d.length; i++) if (!Number.isFinite(g.d[i])) return null
+        return g
+    } catch { return null }
+}
 // #6861 item 8: book care — a player stuck with an early bad best needs a
 // way out. Erase is as house-wrapped as the write; the book was never there.
 // Item 2: the splits ride the book — erasing erases both.
+// Item 1: and the ghost of the best run rides it too.
 const clearTTBest = (bay) => {
-    try { localStorage.removeItem(ttKey(bay)); localStorage.removeItem(ttSplitsKey(bay)) } catch { /* private mode: nothing to erase */ }
+    try { localStorage.removeItem(ttKey(bay)); localStorage.removeItem(ttSplitsKey(bay)); localStorage.removeItem(ttGhostKey(bay)) } catch { /* private mode: nothing to erase */ }
 }
 // #6861 item 6: the record-moment celebration — pure presentation. The
 // droplet fan is deterministic (angle/size indexed, no RNG), so every
@@ -127,6 +148,8 @@ const TidalRushGame = () => {
     const ttBestRef = useRef(null)                    // #6846: the bay's record as this session knows it
     const ttBookSplitsRef = useRef(null)             // #6861 item 2: the book's gate splits as this session knows them
     const runSplitsRef = useRef([])                  // #6861 item 2: this run's gate seconds (last pass per gate)
+    const ttTraceRef = useRef([])                   // #6861 item 1: this run's hero trace (memory until the line)
+    const ttGhostRef = useRef(null)                // #6861 item 1: the book's ghost, parsed once at run start
     const [seriesView, setSeriesView] = useState(null) // settled sheet + carried table for the over screen
     const seriesRef = useRef(null)
     const heroFinishTRef = useRef(0)                   // world time the hero crossed (settle cap anchor)
@@ -251,6 +274,18 @@ const TidalRushGame = () => {
             s.jamSolid = true
             return s
         })
+
+        // #6861 item 1: the ghost hull — a translucent replay of the best
+        // run's trace. makeSki mints fresh materials per call, so dimming
+        // this rig can't touch the jam-fade captures on the live hulls.
+        // Not on REFL_LAYER: the ghost is a memory, not a body on the water.
+        const ghostSki = makeSki(gs.crafts[0].color)
+        ghostSki.root.traverse((o) => {
+            if (o.material) { o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false }
+        })
+        ghostSki.flame.visible = false
+        ghostSki.root.visible = false
+        scene.add(ghostSki.root)
 
         // #6168 rung 9: the hull reflection — a mirrored camera renders
         // everything on REFL_LAYER into a low-res target the sea shader
@@ -802,7 +837,7 @@ const TidalRushGame = () => {
                     if (modeRef.current === 'time' && !net.active && !seriesRef.current) {
                         const prev = loadTTBest(gs.stage)
                         const record = prev == null || gs.t < prev
-                        if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true) }
+                        if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }
                         tt = { record, prev }
                     }
                     setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}) })
@@ -1040,6 +1075,14 @@ const TidalRushGame = () => {
                 if (playing) drainEvents()
             } else {
                 step(gs, playing ? readPad() : attractPad(gs))
+                // #6861 item 1: trace the hero for the ghost — memory only,
+                // written to the book at the line and never on a DNF/quit.
+                // After step() so the finish tick's pose is in the trace;
+                // the countdown ticks ride too (the ghost waits on the grid).
+                if (playing && modeRef.current === 'time' && !net.active && !seriesRef.current && ttTraceRef.current.length < TT_GHOST_MAX * 4) {
+                    const c0 = gs.crafts[0]
+                    ttTraceRef.current.push(Math.round(c0.x * 100), Math.round(c0.z * 100), Math.round(c0.y * 100), Math.round(c0.heading * 1000))
+                }
                 if (playing) { drainEvents(); checkSeriesSettle() }
             }
             if (!prevGo && gs.lightPhase >= 1 && playing) {
@@ -1592,6 +1635,21 @@ const TidalRushGame = () => {
                 }
             })
 
+            // #6861 item 1: the ghost of the best run — replay the saved
+            // trace as a translucent hull. gs.tick counts from the countdown
+            // and the trace was captured after step(), so trace index
+            // gs.tick - 1 is this very tick's hero pose; clamped so a
+            // longer live run never reads past the memory's end.
+            const gh = ttGhostRef.current
+            const showGhost = modeRef.current === 'time' && !net.active && !seriesRef.current &&
+                screenRef.current === 'play' && gs.tick >= 1
+            ghostSki.root.visible = showGhost && gh != null && gs.tick <= gh.n
+            if (showGhost && gh != null && gs.tick <= gh.n) {
+                const gi = Math.min(gs.tick - 1, gh.n - 1) * 4
+                ghostSki.root.position.set(gh.d[gi] / 100, gh.d[gi + 2] / 100, gh.d[gi + 1] / 100)
+                ghostSki.root.rotation.y = gh.d[gi + 3] / 1000
+            }
+
             // #3368: spray rides the same headroom law as the crest lines — cool the hue
             // and dim the alpha under storm, so the pool never saturates on whitecaps.
             const tint = sprayTint(stormBlend)
@@ -1883,6 +1941,9 @@ const TidalRushGame = () => {
             trickPop = ''
             // #6861 item 2: a fresh run owns its split ledger
             runSplitsRef.current = []
+            // #6861 item 1: and its trace ledger — the ghost ref rides on
+            // (loaded once per run at startRace, not per restart)
+            ttTraceRef.current = []
             coachFlash = 0
             coachShown.flip = false
             coachShown.handstand = false
@@ -1908,6 +1969,9 @@ const TidalRushGame = () => {
                 setSeriesView(null)
                 ttBestRef.current = loadTTBest(bayRef.current)
                 ttBookSplitsRef.current = loadTTSplits(bayRef.current)
+                // #6861 item 1: the book's ghost, parsed once per run — the
+                // replay reads the flat arrays, never localStorage.
+                ttGhostRef.current = loadTTGhost(bayRef.current)
                 startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])
                 sfx.ttStart()
                 return

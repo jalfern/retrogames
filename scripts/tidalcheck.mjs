@@ -52,6 +52,8 @@
 //                                                       promise dies → red, #6886 rung 43)
 //      node scripts/tidalcheck.mjs --mutate=ttdnf      (TT records every finish — the record
 //                                                       guard dies → red, #6861 item 9)
+//      node scripts/tidalcheck.mjs --mutate=ghosterase (erase spares the ghost — the dead
+//                                                       run haunts the bay → red, #6861 item 1)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -413,7 +415,10 @@ if (MUT) {
         recflat: { file: 'src/games/TidalRush/index.jsx', from: 'const TT_DROPS = 14', to: 'const TT_DROPS = 0', note: 'the record moment lands without its burst — the spray is dead (#6861 item 6)' },
         // #6861 item 9 — the DNF guard dies: every finish records, so an
         // abandoned-run law (book untouched, no sting) has nothing to stand on.
-        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
+        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
+        // #6861 item 1 — the ghost outlives the book: erase clears the best
+        // and its splits but leaves the dead run's hull replaying forever.
+        ghosterase: { file: 'src/games/TidalRush/index.jsx', from: 'localStorage.removeItem(ttSplitsKey(bay)); localStorage.removeItem(ttGhostKey(bay))', to: 'localStorage.removeItem(ttSplitsKey(bay))', note: 'erase spares the ghost — the dead run haunts the bay (#6861 item 1)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -5216,7 +5221,7 @@ console.log('\n24. the hull reflection (rung 9)')
 {
     const jsxTT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     ok('TT DNF: the book write and the record sting ride one guard',
-        jsxTT.includes('if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true) }'))
+        jsxTT.includes('if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }'))
     ok('TT DNF: the sting has no second, unguarded call site',
         jsxTT.split('sfx.record(').length === 3)
 }
@@ -5263,6 +5268,45 @@ console.log('\n24. the hull reflection (rung 9)')
             Math.abs(secs[secs.length - 1] - fin) < 1e-6,
             `last=${secs[secs.length - 1].toFixed(4)} fin=${fin.toFixed(4)}`)
     }
+}
+
+// ---- #6861 item 1: the ghost of the best run ---------------------------------
+// WR64's time trials let the bay remember: the record run's hero trace rides
+// the book and replays as a translucent hull on later TT runs. Presentation
+// only — no sim law, no pad, no difficulty. The book is storage law: a flat
+// quantised versioned trace ({ v, n, d:[x,z,y,heading × n] }) written under
+// the SAME guard as the record (#6861 item 9), parsed once at run start,
+// bounded, and erased with the book. The ghosterase mutant spares the ghost
+// on erase and the erase pin below goes red; ttdnf (guard dies) reddens the
+// write pin just as it reddens the DNF pin.
+{
+    const jsxGhost = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('TT ghost: the book key names the bay and the ghost',
+        jsxGhost.includes('tidalrush.tt.ghost.') && jsxGhost.includes('const ttGhostKey = (bay) =>'))
+    ok('TT ghost: the trace is flat, quantised and versioned',
+        jsxGhost.includes('JSON.stringify({ v: 1, n: trace.length / 4, d: trace })') && jsxGhost.includes('Math.round(c0.x * 100)'))
+    ok('TT ghost: the loader validates (version, shape, finite numbers)',
+        jsxGhost.includes('g.v !== 1') && jsxGhost.includes('g.d.length !== g.n * 4') && jsxGhost.includes('!Number.isFinite(g.d[i])'))
+    ok('TT ghost: the trace is bounded — a runaway run never grows the book',
+        jsxGhost.includes('const TT_GHOST_MAX = 30000') && jsxGhost.includes('ttTraceRef.current.length < TT_GHOST_MAX * 4'))
+    ok('TT ghost: the book write rides the record guard',
+        jsxGhost.includes('saveTTGhost(gs.stage, ttTraceRef.current)'))
+    ok('TT ghost: exactly one writer — the record branch only',
+        jsxGhost.split('saveTTGhost').length === 3)
+    ok('TT ghost: erase clears the ghost with the book',
+        jsxGhost.includes('localStorage.removeItem(ttSplitsKey(bay)); localStorage.removeItem(ttGhostKey(bay))'))
+    ok('TT ghost: the trace records in TT solo play only, never net or series',
+        jsxGhost.includes("playing && modeRef.current === 'time' && !net.active && !seriesRef.current && ttTraceRef.current.length"))
+    ok('TT ghost: the trace ledger clears with the restart',
+        jsxGhost.split('ttTraceRef.current').length === 5)
+    ok('TT ghost: the book loads once, at the TT start',
+        jsxGhost.split('ttGhostRef.current = loadTTGhost(bayRef.current)').length === 2
+        && jsxGhost.split('ttGhostRef.current =').length === 2)
+    ok('TT ghost: the replay gate is TT solo play, on the water, after tick 1',
+        jsxGhost.includes("const showGhost = modeRef.current === 'time' && !net.active && !seriesRef.current")
+        && jsxGhost.includes("screenRef.current === 'play' && gs.tick >= 1"))
+    ok('TT ghost: the hull is a dimmed rig with no flame — presentation, not a racer',
+        jsxGhost.includes('ghostSki.flame.visible = false') && jsxGhost.includes('o.material.opacity = 0.35'))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

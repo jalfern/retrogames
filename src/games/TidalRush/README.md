@@ -2580,6 +2580,29 @@ ticks, gate seconds strictly increase, all 10 gates land in the ledger, and
 gate, measured 3e-12 on both bays). The `ttdnf` mutant (the record guard
 dies) reddens the ledger pin alongside the DNF pin. 590/590.
 
+## Ghost of the best run (#6861 item 1) — the record runs beside you
+
+WR64's trials read the book *during* the run; the cabinet now races it.
+Presentation only: zero sim-law, control or difficulty change.
+
+- **The trace**: a record-candidate TT run pushes the hero hull's
+  `{x, z, y, heading}` every sim tick into `ttTraceRef` (memory only, capped
+  at `TT_GHOST_MAX` = 30000 ticks ≈ 8 min). DNF/quit never writes — the
+  capture gate is `playing && !net.active && !series`.
+- **The book key**: on the record branch only (the same `if (record)` guard
+  as the time and the splits), the trace is quantised (pos ×100, heading
+  ×1000) and saved to `tidalrush.tt.ghost.<bay>`; `clearTTBest` erases it
+  with the other two keys.
+- **The replay**: at the TT start the ghost loads once into `ttGhostRef`
+  (parsed flat arrays, never re-parsed per frame) and one translucent hull
+  (`makeSki`, opacity 0.35, no flame, reflection layer excluded) follows the
+  trace at `gs.tick - 1`, hiding at the trace's end or whenever TT stops.
+- **The proof**: tidalcheck's "#6861 item 1: ghost" section (12 pins) — the
+  capture gate, the one save site inside the record guard, the erase-clears-
+  trio, the parse-once load, the tick-indexed replay. The `ghosterase`
+  mutant (erase loses the ghost key) and `ttdnf` (record guard dies) each
+  redden the section.
+
 ## QA #6907 item 2 — the contact economy READS: no line is forced
 
 The rung-45 census left sunny bay at **zero contact** — the AI lines never
