@@ -24,6 +24,10 @@
 //      order only; the head chip and out-of-range are inert; the promoted
 //      errand rides the pump first and still re-validates; the view routes
 //      (arm/press-lift/settle/pad) and the QCELL-derived head-slot distance.
+//  11. ART #6966 — the resident sprite is a person, not a blob: shade() the
+//      light/dark helper, the shirt's lit row / shadow column / hem off one
+//      hue, sleeves a step off the torso with hands at the cuff, slate
+//      trousers with planted shoe pixels, neck shade, mouth, side-swept crown.
 //
 // Prove it can fail (FORGE step 5): in sim.js, stub the pump guard
 // `p.queue.length && !p.path && !p.goal && !p.use` to `false` -> [ISSUE & DRAIN]
@@ -37,6 +41,11 @@
 // (`if (fade) row.queueY = ...`) — the hold-open pin goes red; restore.
 // Mutant #2474-3: stub queuePromote `return null` — the front-move, rides-the-
 // pump and hash pins go red; restore.
+// Mutant #6966 (art pass): in art.js, revert `const lit/dark/sleeve =
+// shade(p.hue, …)` back to `= p.hue` — the shirt and sleeve pins in
+// [ART #6966] go red; restore. Drop the two shoe-pixel fills — the trouser pin
+// goes red; restore. Drop shade's clamp (Math.max/min) — the clamp pin goes
+// red; restore.
 
 import {
     FIXED_DT, DEF, COLLAPSE_AT,
@@ -201,7 +210,12 @@ section('HASH & REPLAY')
     // #2474 QA recalibration: this constant predated #2503 (ice-cream truck) —
     // truckHour/binAt/iceDay/serial/cone all ride stateHash now, so the frozen
     // 1609037625 was red on main before this branch (verified at 096faac).
-    check('no-tap play is seed-exact', stateHash(p) === 3998885235, `got ${stateHash(p)} (re-sampled for #2721: the garden jar joins the hash, Pip's round shifts the attract tour by nothing in the till but the wing lands a beat earlier; the last join was 3836882361 at 68e1cf1 — sneak #2520, prowl #2532, stroll-neiWalk #2611, mediation-neiMediated #2672; autoplay twin-gate green)`)
+    // #6966 re-sample: the frozen 3998885235 predated fc53a84 (#4504, the
+    // sixth need — hygiene): the shower joins the AI errands and the no-tap
+    // attract tour hashes 206038851 since. Verified stable on clean main at
+    // 7e9a1b4 (same value from two checkouts); the join before that was
+    // 3998885235 at cfacf8d (#2728, the lot grows twice).
+    check('no-tap play is seed-exact', stateHash(p) === 206038851, `got ${stateHash(p)} (re-sampled for #6966: hygiene #4504 joined the attract tour's errands; the last join was 3998885235 at cfacf8d — garden jar #2721, sneak #2520, prowl #2532, stroll-neiWalk #2611, mediation-neiMediated #2672; autoplay twin-gate green)`)
     let sawQueue = false
     const q = newRun(5)
     for (let i = 0; i < 60 * 900 && !q.done; i++) { autoStep(q, DT); drain(q); if (q.people.some((pp) => pp.queue.length)) sawQueue = true }
@@ -423,6 +437,33 @@ section('POLISH 3 #2474 — DRAG-TO-FRONT (promote a queued chip)')
     check('the pad route settles and drags too', idxSrc4.includes('chipDragMove(pad.pointer.x * W, pad.pointer.y * H)') && idxSrc4.includes('chipLift()   // #2474 item 3: pad lift'))
     check('pulling the head chip is the plain press-cancel', /if \(qh\.qi === 0\) \{ queueCancel\(gs, gs\.people\[qh\.pi\], qh\.qi\)/.test(idxSrc4))
     check('the promote has its own two-note up and a spoken line', /case 'queue-promote':[\s\S]{0,420}ORDERED NEXT/.test(idxSrc4))
+}
+
+section('ART #6966 — resident sprite fidelity (shade table, sleeves, trousers, face)')
+{
+    const art = await import('../src/games/Homebody/art.js')
+    const artSrc5 = readFileSync(new URL('../src/games/Homebody/art.js', import.meta.url), 'utf8')
+    const { shade } = art
+    check('shade lights and darkens a hex', shade('#808080', 0.5) === '#c0c0c0' && shade('#808080', -0.5) === '#404040')
+    check('shade clamps at both ends', shade('#ffffff', 0.5) === '#ffffff' && shade('#000000', -0.5) === '#000000' && shade('#e2574c', 1) === '#ffffff' && shade('#e2574c', -1) === '#000000')
+    check('the shirt keeps the resident hue as its base', artSrc5.includes('ctx.fillStyle = p.hue\n    ctx.fillRect(x - 5, y - 6 + bob, 10, 10)'))
+    check('the shirt carries a lit row, a shadow column and a hem off one hue',
+        /const lit = shade\(p\.hue, 0\.\d+\)/.test(artSrc5) && /const dark = shade\(p\.hue, -0\.\d+\)/.test(artSrc5)
+        && artSrc5.includes('ctx.fillRect(x - 5, y - 6 + bob, 10, 2)')
+        && artSrc5.includes('ctx.fillRect(x + 3, y - 4 + bob, 2, 8)')
+        && artSrc5.includes('ctx.fillRect(x - 5, y + 2 + bob, 10, 2)'))
+    check('sleeves sit a step off the torso and keep a hand at the cuff',
+        /const sleeve = shade\(p\.hue, -0\.\d+\)/.test(artSrc5)
+        && artSrc5.includes('ctx.fillRect(x - 7, y + bob - leg * 0.5, 2, 2)')
+        && artSrc5.includes('ctx.fillRect(x + 5, y + bob + leg * 0.5, 2, 2)'))
+    check('trousers are slate and a shoe pixel plants each foot',
+        artSrc5.includes("ctx.fillStyle = '#2f2b33'") && artSrc5.includes("ctx.fillStyle = '#141019'")
+        && artSrc5.includes('ctx.fillRect(x - 4, y + 9 + Math.max(0, leg), 3, 2)')
+        && artSrc5.includes('ctx.fillRect(x + 1, y + 9 + Math.max(0, -leg), 3, 2)'))
+    check('the face keeps a neck shade, a mouth and a side-swept crown',
+        artSrc5.includes("ctx.fillStyle = '#d8ab80'") && artSrc5.includes('ctx.fillRect(x - 1, y - 6 + bob, 2, 2)')
+        && /ctx\.arc\(x - 1, y - 12\.4 \+ bob, 5\.4, Math\.PI, 0\)/.test(artSrc5)
+        && /ctx\.fillRect\(x - 1 \+ ex \* 0\.6, y - 9 \+ bob, 2, 1\)/.test(artSrc5))
 }
 
 console.log(`\nhomebodyqueuecheck: ${pass}/${pass + fail}${fail ? '  FAILED: ' + fails.join(', ') : ''}`)
