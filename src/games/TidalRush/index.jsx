@@ -1401,7 +1401,14 @@ const TidalRushGame = () => {
             if (hud.pen) hud.pen.style.opacity = p.penalty > 0 ? 1 : 0
             // #6168 rung 27: the AIR chip waits for HUD_TICKS of real air — a
             // 1–2-tick chop hop never flashes it; a send announces itself.
-            if (hud.air) hud.air.style.opacity = p.airborne && airTicks[mySeat()] >= HUD_TICKS ? 1 : 0
+            // #6785: the hint band rides the same gate — while the chip reads
+            // REAL AIR, the commit verbs ride with it, so a phone player mid-air
+            // sees the trick vocabulary (the pad wiring made these reachable;
+            // this is the cue that makes them discoverable). Presentation only:
+            // the opacity gate and the sim's laws are untouched.
+            const airLit = p.airborne && airTicks[mySeat()] >= HUD_TICKS
+            if (hud.air) hud.air.style.opacity = airLit ? 1 : 0
+            if (hud.airHint) hud.airHint.style.opacity = airLit ? 1 : 0
             // 3-light countdown, then the GO flash — dots lit by lightPhase
             const playingNow = screenRef.current === 'play'
             if (hud.count) {
@@ -2170,6 +2177,11 @@ const TidalRushGame = () => {
                     </div>
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-cyan-200 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #08f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-yellow-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
+                    {/* #6785: the airborne verb cue — lights with the chip, never lies about real air */}
+                    <div ref={setHud('airHint')} className="mt-1 font-mono text-[10px] tracking-[0.15em] text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 leading-snug max-w-[88vw] transition-opacity duration-150" style={{ opacity: 0 }}>
+                        <div>BRAKE = BACK FLIP</div>
+                        <div>BRAKE + GAS = HANDSTAND</div>
+                    </div>
                     <div ref={setHud('coach')} className="mt-2 text-[11px] font-mono tracking-widest text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 transition-opacity duration-300" style={{ opacity: 0 }} />
                 </div>
                 <div ref={setHud('count')} className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150" style={{ opacity: 0 }}>
