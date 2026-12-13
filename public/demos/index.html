@@ -45,6 +45,10 @@
   /* a Christmas group is allowed to exist but is NOT a model-test round — keep it off the grouplabel class so #5449's 3-label gate stays exact */
   .xmasgroup { margin: 44px 0 16px; font-size: 10px; font-weight: 700; letter-spacing: .34em; color: #e5e7eb; }
   .xmasgroup .gl-sub { display: block; margin-top: 7px; font-size: 8px; font-weight: 400; letter-spacing: .22em; color: var(--dim); }
+  /* #2281: theme groups organize the main flow by subject. Own class, same
+     look — the model-test gate counts .grouplabel exactly (#5449). */
+  .themegroup { margin: 44px 0 16px; font-size: 10px; font-weight: 700; letter-spacing: .34em; color: #e5e7eb; }
+  .themegroup .gl-sub { display: block; margin-top: 7px; font-size: 8px; font-weight: 400; letter-spacing: .22em; color: var(--dim); }
   .mchip { display: inline-block; margin-left: 9px; padding: 2px 8px; font-size: 8px; font-weight: 700;
     letter-spacing: .26em; border: 1px solid; border-radius: 999px; }
   .m-inkling { color: #4dffb8; border-color: rgba(77, 255, 184, .45); }
@@ -61,6 +65,10 @@
   <p class="kicker">JALFERN.COM / DEMOS</p>
   <h1>THE <em>DEMO</em> SCENE</h1>
   <div class="rule"></div>
+
+  <p class="themegroup">WATER — SHORE, REEF &amp; CURRENT
+    <span class="gl-sub">TEN STUDIES — OCEAN, REEF &amp; INK · DRAG TO LOOK AROUND</span></p>
+
 
   <a class="card" id="ocean">
     <div class="row">
@@ -87,7 +95,118 @@
     <div class="meta"><span>WEBGPU · FINITE-VOLUME SWE SURF + LACE FOAM</span><span>2026-12-01</span></div>
   </a>
 
-  <a class="card" id="campfire" style="margin-top:18px">
+  <a class="card" id="reef" style="margin-top:18px">
+    <div class="row">
+      <span class="name">CORAL REEF</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A demoscene drift through a living coral reef: animated caustics ripple over sand, god rays slant down from the surface,
+      soft corals, sea fans and anemones sway in the current, a boids school wheels overhead, and marine snow twinkles past as colour fades
+      with depth — red absorbed first. Drag to look around; click for synthesized underwater ambience.</p>
+    <div class="meta"><span>CANVAS 2D · PARALLAX REEF + CAUSTICS</span><span>2026-10-23</span></div>
+  </a>
+
+  <a class="card" id="tidepool" style="margin-top:18px">
+    <div class="row">
+      <span class="name">TIDE POOL</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A painted top-down tide pool in naturalist field-guide style: a shallow, sandy basin carved in the rock,
+      caustic light crawling across sand, pebbles and weed beds, deep pockets tucked under dark ledges. Live anemones
+      close on tap and slowly reopen; a hermit, shore crabs and a slow-creeping starfish work the rim; fish dart between
+      hiding spots under the rocks. Tap the water for a ripple that startles nearby creatures; hold for a shadow
+      that makes everything hide. An accidental wave washes over the rim every few seconds, stirs the sand and sends
+      everything fleeing.</p>
+    <div class="meta"><span>CANVAS 2D · TAP-TO-RIPPLE · ZERO-LIBRARY</span><span>2026-11-26</span></div>
+  </a>
+
+  <a class="card" id="tidepool-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">TIDE POOL · QWEN4 PLATE</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A rocky tide pool at low tide rendered as a Victorian naturalist's field-guide
+      plate — ink linework with watercolour wash. Anemones close on touch and slowly reopen; shore
+      crabs and a hermit scuttle under ledge shadows; a starfish works the rim; blennies and gobies
+      dart between crevices. Tap for a ripple that startles the pool, hold for a shadow that makes
+      everything hide; a wave spills over the rim every few seconds. Qwen4 model trial (#4855),
+      built fresh beside the Inkling plate.</p>
+    <div class="meta"><span>CANVAS 2D · INK &amp; WASH · ZERO-LIBRARY</span><span>2026-12-05</span></div>
+  </a>
+
+  <a class="card" id="koi" style="margin-top:18px">
+    <div class="row">
+      <span class="name">KOI POND</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A tap-to-ripple koi pond in painted ukiyo-e style: 7 real-variety koi (Kohaku, Sanke, Showa, Asagi,
+      Ogon, Tancho, Bekko) drift in loose flocking over a mottled water surface, with lily pads that bloom flowers,
+      a turtle that surfaces with a wake, a frog on the stone rim, and a garden of maple tree, bridge edge, stone rim,
+      paper grain and a double-rule ink frame. Tap the pond to drop a ripple — koi startle and tuck under pads.
+      Click for synthesized splash audio. A second mode — <b>Lantern night</b> (<code>?style=lantern</code>) — paints
+      the pond as a normal-mapped WebGL2 surface lit by drifting lanterns; the day mode is untouched.</p>
+    <div class="meta"><span>2D CANVAS · TAP-TO-RIPPLE · WEBGL2 NIGHT MODE · ZERO-LIBRARY</span><span>2026-11-27</span></div>
+  </a>
+
+  <a class="card" id="koi-neon" style="margin-top:18px">
+    <div class="row">
+      <span class="name">NISHIKIGOI</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A living Japanese garden koi pond stylized as a Shin-Hanga woodblock print with real-time
+      optical water physics: a 2D wave-equation heightfield refracts the pebbled pond bed and ten articulated
+      Nishikigoi varieties (Kohaku, Taisho Sanke, Showa, Tancho, Yamabuki &amp; Platinum Ogon, Asagi, Shusui,
+      Shiro &amp; Hi Utsuri) beneath drifting caustics, Fresnel reflections, and subtle washi paper grain.
+      Tap to send ripples that startle koi under multi-stage, multi-color water lilies while a pond turtle
+      and frog visit beneath overhanging maple boughs, bamboo spout, and stone lantern. Tap to ripple;
+      T cycles Day / Mist / Dusk; M toggles synthesized garden acoustics.</p>
+    <div class="meta"><span>WEBGL2 + CANVAS 2D · WAVE PDE REFRACTION · SHIN-HANGA</span><span>2026-12-01</span></div>
+  </a>
+
+  <a class="card" id="lanternriver" style="margin-top:18px">
+    <div class="row">
+      <span class="name">LANTERN RIVER</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A moonlit river in cut-paper style, viewed from the riverbank: layered hills and a town of warm
+      windows on the far bank under a cream moon, silver-quiet water below. Tap the water and a paper lantern
+      blooms — glowing, ribbed, capped — then drifts out toward the horizon as it shrinks, dims and vanishes,
+      carrying a long rippling reflection. Two reedy banks sway in the breeze; drag to look around.</p>
+    <div class="meta"><span>CANVAS 2D · TAP-TO-LAUNCH · ZERO-LIBRARY</span><span>2026-11-27</span></div>
+  </a>
+
+  <a class="card" id="inkwater-inkling" style="margin-top:18px">
+    <div class="row">
+      <span class="name">INK IN WATER <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A little ink bottle slides along a rail above an open-top glass tank in a dark
+      room. A droplet falls from its spout and lands on the surface, jolting the water into a live
+      1D wave field while a real 2D dye simulation — curl-noise advection, density-weighted sinking,
+      diffusion, slow fade — disperses the ink through the water. Tap the tank to drop another drop,
+      drag to stir the ink and slide the bottle; M mutes the synthesized plip and hush. Portrait
+      phone first.</p>
+    <div class="meta"><span>CANVAS 2D · DYE SIM · TAP TO DROP · DRAG TO STIR</span><span>2026-12-11</span></div>
+  </a>
+
+  <a class="card" id="inkwater-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">INK IN WATER <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Drops of ink falling into a glass tank and curling into plumes, as a real
+      fluid simulation: a Stam stable-fluids solver — advection, pressure projection, vorticity
+      confinement — with dye sinking under its own weight, rendered as sumi-black ink with an
+      indigo heart on a dark studio set. The dropper cycles on its own; tap the water and a wisp
+      answers, drag to stir the plumes, M mutes the plop and the stir noise.</p>
+    <div class="meta"><span>CANVAS 2D · STAM FLUIDS · SYNTH AUDIO</span><span>2026-12-11</span></div>
+  </a>
+
+  <p class="themegroup">FIRE, SKY &amp; SNOW
+    <span class="gl-sub">TWELVE STUDIES — RAYMARCHED WEATHER, NIGHT SKIES &amp; WINTER</span></p>
+
+
+  <a class="card" id="campfire">
     <div class="row">
       <span class="name">CAMPFIRE</span>
       <span class="play">OPEN ▸</span>
@@ -99,15 +218,16 @@
     <div class="meta"><span>WEBGL2 · VOLUMETRIC RAYMARCH</span><span>2026-10-21</span></div>
   </a>
 
-  <a class="card" id="mountains" style="margin-top:18px">
+  <a class="card" id="volcano" style="margin-top:18px">
     <div class="row">
-      <span class="name">MOUNTAINS</span>
+      <span class="name">VOLCANO</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A WebGL2 raymarched dawn panorama: a ridged multifractal range (height textures, mip-LOD sphere tracing) lit by a low
-      sun with march-softened shadows, snow draped by altitude and slope, valleys dissolved in height-integrated inversion fog, and a still
-      alpine lake mirroring sky and range under a banded cirrus sunrise. Drag to look around.</p>
-    <div class="meta"><span>WEBGL2 · HEIGHTFIELD RAYMARCH</span><span>2026-10-21</span></div>
+    <p class="desc">A demoscene night eruption raymarched in WebGL2: a dark strato-cone lit only by its own lava — glowing channels snake down the
+      slopes to a white-hot crater pool, a ballistic fountain of embers arcs overhead, and a wind-sheared ash plume glows from below with
+      occasional internal flashes, under a twinkling starfield with heat shimmer rising off the vent.
+      Drag to look around; click for synthesized rumble, roar and blasts.</p>
+    <div class="meta"><span>WEBGL2 · RAYMARCHED ERUPTION</span><span>2026-10-25</span></div>
   </a>
 
   <a class="card" id="storm" style="margin-top:18px">
@@ -121,15 +241,29 @@
     <div class="meta"><span>WEBGL2 · VOLUMETRIC STORM + BOLTS</span><span>2026-10-21</span></div>
   </a>
 
-  <a class="card" id="reef" style="margin-top:18px">
+  <a class="card" id="mountains" style="margin-top:18px">
     <div class="row">
-      <span class="name">CORAL REEF</span>
+      <span class="name">MOUNTAINS</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A demoscene drift through a living coral reef: animated caustics ripple over sand, god rays slant down from the surface,
-      soft corals, sea fans and anemones sway in the current, a boids school wheels overhead, and marine snow twinkles past as colour fades
-      with depth — red absorbed first. Drag to look around; click for synthesized underwater ambience.</p>
-    <div class="meta"><span>CANVAS 2D · PARALLAX REEF + CAUSTICS</span><span>2026-10-23</span></div>
+    <p class="desc">A WebGL2 raymarched dawn panorama: a ridged multifractal range (height textures, mip-LOD sphere tracing) lit by a low
+      sun with march-softened shadows, snow draped by altitude and slope, valleys dissolved in height-integrated inversion fog, and a still
+      alpine lake mirroring sky and range under a banded cirrus sunrise. Drag to look around.</p>
+    <div class="meta"><span>WEBGL2 · HEIGHTFIELD RAYMARCH</span><span>2026-10-21</span></div>
+  </a>
+
+  <a class="card" id="aurora" style="margin-top:18px">
+    <div class="row">
+      <span class="name">AURORA</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Northern lights over a frozen lake in zero-library WebGL2: three volumetric
+      curtains of aurora ripple across a star-studded arctic sky above snow-dusted peaks and
+      spruce treeline, mirrored in real time across clear black ice with subsurface fractures,
+      trapped air bubbles, and skaters' trails etched into the surface. Tap anywhere to send a
+      luminous geomagnetic ripple sweeping through the aurora and its reflection; drag to look
+      around; synthesized arctic wind, drone, and harmonic chimes on first tap.</p>
+    <div class="meta"><span>WEBGL2 · VOLUMETRIC AURORA + ICE REFLECTION · TAP-TO-RIPPLE</span><span>2026-12-01</span></div>
   </a>
 
   <a class="card" id="blackhole" style="margin-top:18px">
@@ -146,7 +280,85 @@
     <div class="meta"><span>WEBGL2 · GEODESIC LENSING + DOPPLER DISK + HORIZON PLUNGE</span><span>2026-10-23</span></div>
   </a>
 
-  <a class="card" id="neonrain" style="margin-top:18px">
+  <a class="card" id="orrery" style="margin-top:18px">
+    <div class="row">
+      <span class="name">ORRERY</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">An antique brass clockwork solar system in zero-library Canvas 2D: six planets on a
+      Victorian engraved dial — sunburst rays, graduation ticks, brass rim — orbit an engraved sun on engraved
+      arms. Drag to wind the clockwork: the heavens turn, a ticking ratchet sounds, time flows through Mercury to
+      Saturn. Tap a planet to zoom into a magnifier ring and see its moons. A gear train — honest ratios, teeth ∝
+      period — sits at the foot of the dial. Portrait phone first; synthesized ratchet audio.</p>
+    <div class="meta"><span>CANVAS 2D · DRAG-TO-WIND · ZERO-LIBRARY</span><span>2026-11-27</span></div>
+  </a>
+
+  <a class="card" id="starry-night" style="margin-top:18px">
+    <div class="row">
+      <span class="name">STARRY NIGHT</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A painted-style night sky in raw zero-library WebGL2: a brush-stroked wavy sky, swirling spiral wind,
+      glinting twinkling stars, a crescent moon, silhouette hills, a warm-windowed village and a swaying cypress, all laid over a flat cobalt field —
+      rendered in one scene pass and finished by a flat-band + cross-hatch + ink-edge post pass.
+      Drag to look around. Painted style only — no realistic-mode port.</p>
+    <div class="meta"><span>WEBGL2 · PAINTED SKY · ZERO-LIBRARY</span><span>2026-11-23</span></div>
+  </a>
+
+  <a class="card" id="snowglobe" style="margin-top:18px">
+    <div class="row">
+      <span class="name">SNOW GLOBE</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A hand-painted gouache little room: a glass snow globe on a warm wooden base, a
+      tiny village with a church whose windows light at dusk, two houses, pines and a skating pond.
+      The snow drifts down forever; tilt the phone (or drag / tap to shake) and it swirls, chasing
+      you. At dusk the village lights up one window at a time. Portrait phone first; zero-library
+      Canvas 2D.</p>
+    <div class="meta"><span>CANVAS 2D · TILT/SHAKE-TO-SWIRL · ZERO-LIBRARY</span><span>2026-11-27</span></div>
+  </a>
+
+  <a class="card" id="balloondawn-inkling" style="margin-top:18px">
+    <div class="row">
+      <span class="name">BALLOON DAWN <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Hot-air balloons rising slowly out of a valley at sunrise — first light over layered
+      silhouette ridges, haze drifting through the notch, a winding river catching the sun, soft paper
+      grain over everything. Tap to flare the burner and kick the hero balloon up; hold for a sustained
+      burn; M mutes the synthesized wind and burner. Portrait phone first.</p>
+    <div class="meta"><span>CANVAS 2D · SUNRISE VALLEY · TAP / HOLD BURNS</span><span>2026-12-10</span></div>
+  </a>
+
+  <a class="card" id="snowviaduct-inkling" style="margin-top:18px">
+    <div class="row">
+      <span class="name">SNOW VIADUCT <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A steam train crossing a stone viaduct in falling snow: smoke trailing, a lit
+      window in each car, moonlight over the ridges and a warm amber glow where the ridge crest meets
+      the dusk sky. Tap for the whistle, hold to brake, drag to look across the scene. Portrait phone first.</p>
+    <div class="meta"><span>CANVAS 2D · STEAM TRAIN · FALLING SNOW · DRAG-TO-LOOK</span><span>2026-12-11</span></div>
+  </a>
+
+  <a class="card" id="snowviaduct-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">SNOW VIADUCT <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A steam train crossing a stone viaduct in falling snow, with the camera
+      riding the consist: arches, drifts, snow-capped trees and a trackside lantern slide past
+      at their own parallax while the drivers spin and the stack breathes world-anchored smoke.
+      Every window burns amber against the slate night. Tap for the synthesized whistle and a
+      burst of steam; drag to look around. Portrait phone first.</p>
+    <div class="meta"><span>CANVAS 2D · STEAM CONSIST · WORLD SCROLL · SYNTH WHISTLE</span><span>2026-12-11</span></div>
+  </a>
+
+  <p class="themegroup">CITY &amp; NIGHT
+    <span class="gl-sub">TWO STUDIES — RAIN ON THE BOULEVARD &amp; LANTERN LIGHT</span></p>
+
+
+  <a class="card" id="neonrain">
     <div class="row">
       <span class="name">NEON RAIN</span>
       <span class="play">OPEN ▸</span>
@@ -158,66 +370,25 @@
     <div class="meta"><span>WEBGL2 · RAYMARCHED RAIN CITY</span><span>2026-10-25</span></div>
   </a>
 
-  <a class="card" id="volcano" style="margin-top:18px">
+  <a class="card" id="nightmarket" style="margin-top:18px">
     <div class="row">
-      <span class="name">VOLCANO</span>
+      <span class="name">NIGHT MARKET</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A demoscene night eruption raymarched in WebGL2: a dark strato-cone lit only by its own lava — glowing channels snake down the
-      slopes to a white-hot crater pool, a ballistic fountain of embers arcs overhead, and a wind-sheared ash plume glows from below with
-      occasional internal flashes, under a twinkling starfield with heat shimmer rising off the vent.
-      Drag to look around; click for synthesized rumble, roar and blasts.</p>
-    <div class="meta"><span>WEBGL2 · RAYMARCHED ERUPTION</span><span>2026-10-25</span></div>
+    <p class="desc">An interactive Taipei-style night market street in raw zero-library WebGL2:
+      wander beneath the glowing Raohe archway and swaying red lanterns past neon vertical shop signs,
+      real-time wet-pavement reflections, bustling crowds, rising steam plumes, and sizzling food stalls
+      (pepper buns, oyster omelette, brown sugar boba, stinky tofu, charcoal sausage, herbal pork ribs,
+      popcorn chicken, mango shaved ice). Drag to look, WASD/arrows to walk, E or tap a stall to stop and order;
+      synthesized crowd murmur and proximity-panned sizzle audio.</p>
+    <div class="meta"><span>WEBGL2 · WALKABLE STREET · BLOOM + REFLECTIONS</span><span>2026-12-01</span></div>
   </a>
 
-  <a class="card" id="deepglass" style="margin-top:18px">
-    <div class="row">
-      <span class="name">DEEP GLASS</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">The shared first-person dungeon renderer the arcade's Wizardry-class games will ride: stone, wood, water and stairs in WebGL2,
-      a flickering torch whose light falls off into true darkness, sliding doors, lit monsters in the corridor, and smooth step-and-turn
-      with head-bob. Arrow keys walk, SPACE opens doors and climbs stairs, L casts a green lantern spell; on a phone, swipe and tap.</p>
-    <div class="meta"><span>WEBGL2 · SHARED DUNGEON RENDERER</span><span>2026-10-28</span></div>
-  </a>
+  <p class="themegroup">CREATURES &amp; FLOCKS
+    <span class="gl-sub">TEN STUDIES — GAIT, FLIGHT &amp; SMALL LIFE</span></p>
 
-  <a class="card" id="stickwalk" style="margin-top:18px">
-    <div class="row">
-      <span class="name">STICK WALK</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A 31-joint mocap studio figure walking in WebGL-era 2D-perspective: a procedural gait with real weight shift, contralateral arm swing
-      and feet that plant WITHOUT sliding — stance contacts are frozen in world space and the legs solve by IK from the planted foot, so measured slip is 0 mm.
-      The dynamic Froude number picks the gait: walking keeps double support, and push past ~0.5 and a flight phase appears. Drag to orbit; arrows walk and turn; SPACE jogs; synthesized footsteps on contact.</p>
-    <div class="meta"><span>CANVAS 2D · PROCEDURAL MOCAP GAIT</span><span>2026-10-28</span></div>
-  </a>
 
-  <a class="card" id="physicswalk" style="margin-top:18px">
-    <div class="row">
-      <span class="name">PHYSICS WALK</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">The rung below STICK WALK on the ladder: here nothing is scripted. An 18-mass XPBD rigid-body biped — gravity, joint motors, swinging gait-coupled arms, Coulomb
-      friction — has to balance on its own like an inverted pendulum, catching itself with steps. Tap to push him: light taps stumble and recover,
-      hard ones topple him to a dead ragdoll. Live telemetry (lean, support margin, ground-reaction arrows, CoM plumb) shows he is really balancing.
-      Arrows lean, SPACE shoves.</p>
-    <div class="meta"><span>CANVAS 2D · XPBD RIGID-BODY DYNAMICS</span><span>2026-10-28</span></div>
-  </a>
-
-  <a class="card" id="learnedwalk" style="margin-top:18px">
-    <div class="row">
-      <span class="name">LEARNED WALK</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">The rung above PHYSICS WALK, from the opposite direction: the same 18-mass XPBD body and the same gravity, motors and friction —
-      but here the balance controller is <b>a neural network trained on this machine</b>, not a hand-written PD. One small net reads proprioception
-      (pitch, support margin, contacts, limb deltas) and writes the six leg torques; propulsion, balance and step timing all come from reward alone —
-      survive, stand tall, go forward. Tap to push and it fights the shove. Drag the bottom bar to scrub through training itself: generation 0 flails,
-      mid-runs stumble, the final policy walks. EXPORT EPISODE saves the run in the robot-kit format (#1141).</p>
-    <div class="meta"><span>CANVAS 2D · RL-TRAINED BALANCE POLICY</span><span>2026-11-01</span></div>
-  </a>
-
-  <a class="card" id="horse" style="margin-top:18px">
+  <a class="card" id="horse">
     <div class="row">
       <span class="name">STRIDELINE</span>
       <span class="play">OPEN ▸</span>
@@ -244,23 +415,6 @@
       stride-locked dust. Raw WebGL2, still zero libraries, still one file.
       Drag to look; synthesized hoofbeats on first tap.</p>
     <div class="meta"><span>WEBGL2 · PROCEDURAL ANATOMY + SHADOW MAP</span><span>2026-11-14</span></div>
-  </a>
-
-  <a class="card" id="weightsurgery" style="margin-top:18px">
-    <div class="row">
-      <span class="name">WEIGHT SURGERY</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">Can a forge Qwen fix another Qwen by <b>editing its weights</b>, no training? MIT CSAIL showed a frontier model lifting
-      Qwen3.5-0.8B's math by deleting one loop-causing direction from two MLP layers (0.016% of the weights). This is our honest attempt on the
-      pinned model, run on a laptop-class CPU: read the weights, watch the loops (36/36 problems never terminate), localize the direction yourself,
-      cut it out, re-run — and report what happened <b>either way</b>. Includes the full batch log of every forward pass with what it ruled out,
-      a heatmap of exactly which weights were touched, and the harness trap we fell into mid-experiment (a duplicated sampling flag faking a fix) — caught by re-running the clean version.
-      <b>Round II</b> takes the second cut at a fair 4k horizon: repeat-onset directions across all six attention layers, both the write and the read path —
-      the honest negative stands, but removing d from the read path lifts accuracy 3→5/12, and the detour yielded a ~2× faster Q4 scorer.
-      <b>Final scorecard</b> (n=100 per set, one backend, one seed): the edit did <b>not</b> fix the loops — MATH 4→8% and GSM8K 11→11% sit inside noise, GSM8K loop flags went <i>up</i> 5→20%, and the presence penalty made every number worse.
-      <b>Round 2</b> runs MIT's full 32,768-token horizon on the GPU: the base rows reproduce MIT's loop profile, the rebuilt p50c edit scores 30% MATH accuracy vs MIT's 48% — an honest partial, with the full evidence chain (hash-verified weights, twice-fixed grading, MTP ruled out twice).</p>
-    <div class="meta"><span>LLM LAB · GRADIENT-FREE WEIGHT EDIT + NEGATIVE RESULT</span><span>2026-11-04</span></div>
   </a>
 
   <a class="card" id="horse-gemini" style="margin-top:18px">
@@ -312,33 +466,6 @@
     <div class="meta"><span>WEBGL2 · SMOOTH HD 3D GALLOP + PCF SHADOWS</span><span>2026-11-14</span></div>
   </a>
 
-  <a class="card" id="starry-night" style="margin-top:18px">
-    <div class="row">
-      <span class="name">STARRY NIGHT</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A painted-style night sky in raw zero-library WebGL2: a brush-stroked wavy sky, swirling spiral wind,
-      glinting twinkling stars, a crescent moon, silhouette hills, a warm-windowed village and a swaying cypress, all laid over a flat cobalt field —
-      rendered in one scene pass and finished by a flat-band + cross-hatch + ink-edge post pass.
-      Drag to look around. Painted style only — no realistic-mode port.</p>
-    <div class="meta"><span>WEBGL2 · PAINTED SKY · ZERO-LIBRARY</span><span>2026-11-23</span></div>
-  </a>
-
-
-  <a class="card" id="koi" style="margin-top:18px">
-    <div class="row">
-      <span class="name">KOI POND</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A tap-to-ripple koi pond in painted ukiyo-e style: 7 real-variety koi (Kohaku, Sanke, Showa, Asagi,
-      Ogon, Tancho, Bekko) drift in loose flocking over a mottled water surface, with lily pads that bloom flowers,
-      a turtle that surfaces with a wake, a frog on the stone rim, and a garden of maple tree, bridge edge, stone rim,
-      paper grain and a double-rule ink frame. Tap the pond to drop a ripple — koi startle and tuck under pads.
-      Click for synthesized splash audio. A second mode — <b>Lantern night</b> (<code>?style=lantern</code>) — paints
-      the pond as a normal-mapped WebGL2 surface lit by drifting lanterns; the day mode is untouched.</p>
-    <div class="meta"><span>2D CANVAS · TAP-TO-RIPPLE · WEBGL2 NIGHT MODE · ZERO-LIBRARY</span><span>2026-11-27</span></div>
-  </a>
-
   <a class="card" id="murmuration" style="margin-top:18px">
     <div class="row">
       <span class="name">MURMURATION</span>
@@ -363,141 +490,69 @@
     <div class="meta"><span>CANVAS 2D · SYNCED FIREFLIES · ZERO-LIBRARY</span><span>2026-11-26</span></div>
   </a>
 
-  <a class="card" id="tidepool" style="margin-top:18px">
+  <a class="card" id="pelican-boardwalk" style="margin-top:18px">
     <div class="row">
-      <span class="name">TIDE POOL</span>
+      <span class="name">PELICAN ON THE BOARDWALK</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A painted top-down tide pool in naturalist field-guide style: a shallow, sandy basin carved in the rock,
-      caustic light crawling across sand, pebbles and weed beds, deep pockets tucked under dark ledges. Live anemones
-      close on tap and slowly reopen; a hermit, shore crabs and a slow-creeping starfish work the rim; fish dart between
-      hiding spots under the rocks. Tap the water for a ripple that startles nearby creatures; hold for a shadow
-      that makes everything hide. An accidental wave washes over the rim every few seconds, stirs the sand and sends
-      everything fleeing.</p>
-    <div class="meta"><span>CANVAS 2D · TAP-TO-RIPPLE · ZERO-LIBRARY</span><span>2026-11-26</span></div>
+    <p class="desc">A pelican on a red bicycle cruises a Jersey Shore boardwalk in summer sun — an aging-print
+      scene with paper grain and a warm wash. Plank seams and wood grain scroll past beneath gulls, sailboats,
+      and ocean haze while the pelican's scarf streams behind; tap (or Space) to ring the handlebar bell and
+      send chime rings across the deck.</p>
+    <div class="meta"><span>CANVAS 2D · AGING PRINT · RING THE BELL</span><span>2026-12-05</span></div>
   </a>
 
-  <a class="card" id="tidepool-qwen4" style="margin-top:18px">
+  <a class="card" id="gossamer" style="margin-top:18px">
     <div class="row">
-      <span class="name">TIDE POOL · QWEN4 PLATE</span>
+      <span class="name">GOSSAMER</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A rocky tide pool at low tide rendered as a Victorian naturalist's field-guide
-      plate — ink linework with watercolour wash. Anemones close on touch and slowly reopen; shore
-      crabs and a hermit scuttle under ledge shadows; a starfish works the rim; blennies and gobies
-      dart between crevices. Tap for a ripple that startles the pool, hold for a shadow that makes
-      everything hide; a wave spills over the rim every few seconds. Qwen4 model trial (#4855),
-      built fresh beside the Inkling plate.</p>
-    <div class="meta"><span>CANVAS 2D · INK &amp; WASH · ZERO-LIBRARY</span><span>2026-12-05</span></div>
+    <p class="desc">An orb-weaver builds a web strand by strand at dawn — bridge line, frame, radials,
+      auxiliary spiral, then the sticky capture spiral laid outside-in while it eats the scaffold. Silk is
+      verlet-simulated so the whole web sags, twangs and flexes in the wind; dew beads glint on the capture
+      spiral and a fly eventually blunders in. Drag to look around, tap to wake the synthesized air.
+      Canvas 2D, zero libraries, all audio synthesized.</p>
+    <div class="meta"><span>CANVAS 2D · VERLET SILK · SYNTHESIZED AUDIO · ZERO-LIBRARY</span><span>2026-12-07</span></div>
   </a>
 
-  <a class="card" id="lanternriver" style="margin-top:18px">
+  <p class="themegroup">WALKERS &amp; MACHINES
+    <span class="gl-sub">FIVE STUDIES — PROCEDURAL GAITS &amp; HOROLOGY</span></p>
+
+
+  <a class="card" id="stickwalk">
     <div class="row">
-      <span class="name">LANTERN RIVER</span>
+      <span class="name">STICK WALK</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A moonlit river in cut-paper style, viewed from the riverbank: layered hills and a town of warm
-      windows on the far bank under a cream moon, silver-quiet water below. Tap the water and a paper lantern
-      blooms — glowing, ribbed, capped — then drifts out toward the horizon as it shrinks, dims and vanishes,
-      carrying a long rippling reflection. Two reedy banks sway in the breeze; drag to look around.</p>
-    <div class="meta"><span>CANVAS 2D · TAP-TO-LAUNCH · ZERO-LIBRARY</span><span>2026-11-27</span></div>
+    <p class="desc">A 31-joint mocap studio figure walking in WebGL-era 2D-perspective: a procedural gait with real weight shift, contralateral arm swing
+      and feet that plant WITHOUT sliding — stance contacts are frozen in world space and the legs solve by IK from the planted foot, so measured slip is 0 mm.
+      The dynamic Froude number picks the gait: walking keeps double support, and push past ~0.5 and a flight phase appears. Drag to orbit; arrows walk and turn; SPACE jogs; synthesized footsteps on contact.</p>
+    <div class="meta"><span>CANVAS 2D · PROCEDURAL MOCAP GAIT</span><span>2026-10-28</span></div>
   </a>
 
-  <a class="card" id="orrery" style="margin-top:18px">
+  <a class="card" id="physicswalk" style="margin-top:18px">
     <div class="row">
-      <span class="name">ORRERY</span>
+      <span class="name">PHYSICS WALK</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">An antique brass clockwork solar system in zero-library Canvas 2D: six planets on a
-      Victorian engraved dial — sunburst rays, graduation ticks, brass rim — orbit an engraved sun on engraved
-      arms. Drag to wind the clockwork: the heavens turn, a ticking ratchet sounds, time flows through Mercury to
-      Saturn. Tap a planet to zoom into a magnifier ring and see its moons. A gear train — honest ratios, teeth ∝
-      period — sits at the foot of the dial. Portrait phone first; synthesized ratchet audio.</p>
-    <div class="meta"><span>CANVAS 2D · DRAG-TO-WIND · ZERO-LIBRARY</span><span>2026-11-27</span></div>
+    <p class="desc">The rung below STICK WALK on the ladder: here nothing is scripted. An 18-mass XPBD rigid-body biped — gravity, joint motors, swinging gait-coupled arms, Coulomb
+      friction — has to balance on its own like an inverted pendulum, catching itself with steps. Tap to push him: light taps stumble and recover,
+      hard ones topple him to a dead ragdoll. Live telemetry (lean, support margin, ground-reaction arrows, CoM plumb) shows he is really balancing.
+      Arrows lean, SPACE shoves.</p>
+    <div class="meta"><span>CANVAS 2D · XPBD RIGID-BODY DYNAMICS</span><span>2026-10-28</span></div>
   </a>
 
-  
-  <a class="card" id="snowglobe" style="margin-top:18px">
+  <a class="card" id="learnedwalk" style="margin-top:18px">
     <div class="row">
-      <span class="name">SNOW GLOBE</span>
+      <span class="name">LEARNED WALK</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A hand-painted gouache little room: a glass snow globe on a warm wooden base, a
-      tiny village with a church whose windows light at dusk, two houses, pines and a skating pond.
-      The snow drifts down forever; tilt the phone (or drag / tap to shake) and it swirls, chasing
-      you. At dusk the village lights up one window at a time. Portrait phone first; zero-library
-      Canvas 2D.</p>
-    <div class="meta"><span>CANVAS 2D · TILT/SHAKE-TO-SWIRL · ZERO-LIBRARY</span><span>2026-11-27</span></div>
-  </a>
-
-
-  <a class="card" id="bonsai" style="margin-top:18px">
-    <div class="row">
-      <span class="name">BONSAI</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A gnarled bonsai tree on a stone pot over a wooden stand, drawn in ink-wash.
-      The year turns lazily on its own; drag to scrub the year fast, tap foliage pads to prune
-      them, watch spring blossom bluster through summer green, autumn rust and bare winter,
-      then snow piles up on the pot again. Portrait phone first; zero-library Canvas 2D.</p>
-    <div class="meta"><span>CANVAS 2D · DRAG-TO-SCRUB · ZERO-LIBRARY</span><span>2026-11-27</span></div>
-  </a>
-
-  <a class="card" id="nightmarket" style="margin-top:18px">
-    <div class="row">
-      <span class="name">NIGHT MARKET</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">An interactive Taipei-style night market street in raw zero-library WebGL2:
-      wander beneath the glowing Raohe archway and swaying red lanterns past neon vertical shop signs,
-      real-time wet-pavement reflections, bustling crowds, rising steam plumes, and sizzling food stalls
-      (pepper buns, oyster omelette, brown sugar boba, stinky tofu, charcoal sausage, herbal pork ribs,
-      popcorn chicken, mango shaved ice). Drag to look, WASD/arrows to walk, E or tap a stall to stop and order;
-      synthesized crowd murmur and proximity-panned sizzle audio.</p>
-    <div class="meta"><span>WEBGL2 · WALKABLE STREET · BLOOM + REFLECTIONS</span><span>2026-12-01</span></div>
-  </a>
-
-  <a class="card" id="aurora" style="margin-top:18px">
-    <div class="row">
-      <span class="name">AURORA</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">Northern lights over a frozen lake in zero-library WebGL2: three volumetric
-      curtains of aurora ripple across a star-studded arctic sky above snow-dusted peaks and
-      spruce treeline, mirrored in real time across clear black ice with subsurface fractures,
-      trapped air bubbles, and skaters' trails etched into the surface. Tap anywhere to send a
-      luminous geomagnetic ripple sweeping through the aurora and its reflection; drag to look
-      around; synthesized arctic wind, drone, and harmonic chimes on first tap.</p>
-    <div class="meta"><span>WEBGL2 · VOLUMETRIC AURORA + ICE REFLECTION · TAP-TO-RIPPLE</span><span>2026-12-01</span></div>
-  </a>
-
-  <a class="card" id="cranes" style="margin-top:18px">
-    <div class="row">
-      <span class="name">ORIZURU</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">An interactive 3D origami crane workshop in raw zero-library WebGL2: fold a
-      sheet of traditional Japanese washi paper step by step across nine real geometric creases on
-      a sunlit hinoki workbench — diagonal, square base, kite, petal bird base, reverse neck and
-      tail, beak, and wing spread — then watch each finished crane come to life, beat its articulated
-      paper wings, and flutter freely through the shoji sunbeams. Drag creases to fold, tap cranes in
-      flight, pick from seven procedural washi papers, and drag the room to orbit.</p>
-    <div class="meta"><span>WEBGL2 · INTERACTIVE 3D ORIGAMI + LIVING FLOCK</span><span>2026-12-01</span></div>
-  </a>
-
-  <a class="card" id="koi-neon" style="margin-top:18px">
-    <div class="row">
-      <span class="name">NISHIKIGOI</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A living Japanese garden koi pond stylized as a Shin-Hanga woodblock print with real-time
-      optical water physics: a 2D wave-equation heightfield refracts the pebbled pond bed and ten articulated
-      Nishikigoi varieties (Kohaku, Taisho Sanke, Showa, Tancho, Yamabuki &amp; Platinum Ogon, Asagi, Shusui,
-      Shiro &amp; Hi Utsuri) beneath drifting caustics, Fresnel reflections, and subtle washi paper grain.
-      Tap to send ripples that startle koi under multi-stage, multi-color water lilies while a pond turtle
-      and frog visit beneath overhanging maple boughs, bamboo spout, and stone lantern. Tap to ripple;
-      T cycles Day / Mist / Dusk; M toggles synthesized garden acoustics.</p>
-    <div class="meta"><span>WEBGL2 + CANVAS 2D · WAVE PDE REFRACTION · SHIN-HANGA</span><span>2026-12-01</span></div>
+    <p class="desc">The rung above PHYSICS WALK, from the opposite direction: the same 18-mass XPBD body and the same gravity, motors and friction —
+      but here the balance controller is <b>a neural network trained on this machine</b>, not a hand-written PD. One small net reads proprioception
+      (pitch, support margin, contacts, limb deltas) and writes the six leg torques; propulsion, balance and step timing all come from reward alone —
+      survive, stand tall, go forward. Tap to push and it fights the shove. Drag the bottom bar to scrub through training itself: generation 0 flails,
+      mid-runs stumble, the final policy walks. EXPORT EPISODE saves the run in the robot-kit format (#1141).</p>
+    <div class="meta"><span>CANVAS 2D · RL-TRAINED BALANCE POLICY</span><span>2026-11-01</span></div>
   </a>
 
   <a class="card" id="watchmovement" style="margin-top:18px">
@@ -525,36 +580,97 @@
     <div class="meta"><span>WEBGL2 · HOROLOGICAL 3D · SYNTH AUDIO</span><span>2026-12-05</span></div>
   </a>
 
-  <a class="card" id="pelican-boardwalk" style="margin-top:18px">
+  <p class="themegroup">PAPER &amp; GARDEN
+    <span class="gl-sub">FOUR STUDIES — FOLDS, CRANES &amp; BONSAI</span></p>
+
+
+  <a class="card" id="bonsai">
     <div class="row">
-      <span class="name">PELICAN ON THE BOARDWALK</span>
+      <span class="name">BONSAI</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A pelican on a red bicycle cruises a Jersey Shore boardwalk in summer sun — an aging-print
-      scene with paper grain and a warm wash. Plank seams and wood grain scroll past beneath gulls, sailboats,
-      and ocean haze while the pelican's scarf streams behind; tap (or Space) to ring the handlebar bell and
-      send chime rings across the deck.</p>
-    <div class="meta"><span>CANVAS 2D · AGING PRINT · RING THE BELL</span><span>2026-12-05</span></div>
+    <p class="desc">A gnarled bonsai tree on a stone pot over a wooden stand, drawn in ink-wash.
+      The year turns lazily on its own; drag to scrub the year fast, tap foliage pads to prune
+      them, watch spring blossom bluster through summer green, autumn rust and bare winter,
+      then snow piles up on the pot again. Portrait phone first; zero-library Canvas 2D.</p>
+    <div class="meta"><span>CANVAS 2D · DRAG-TO-SCRUB · ZERO-LIBRARY</span><span>2026-11-27</span></div>
   </a>
 
-  <p class="xmasgroup">CHRISTMAS — NIGHT FLYER
-    <span class="gl-sub">SANTA &amp; THE REINDEER TEAM — ORIGINAL PAINTED NIGHT SKY · INKLING #5884</span></p>
-
-  <a class="card" id="xmas-santa" style="margin-top:18px">
+  <a class="card" id="cranes" style="margin-top:18px">
     <div class="row">
-      <span class="name">SANTA &amp; REINDEER</span>
+      <span class="name">ORIZURU</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A painted night-flyer: Santa and his reindeer team ride a glowing sleigh over a snowy
-      village under a twinkling sky — drag to bend the flight, tap to ring the reindeer, chime rings spread
-      across the dark as snow falls and meteors streak by.</p>
-    <div class="meta"><span>CANVAS 2D · NIGHT SKY · DRAG TO STEER · TAP TO RING</span><span>2026-12-09</span></div>
+    <p class="desc">An interactive 3D origami crane workshop in raw zero-library WebGL2: fold a
+      sheet of traditional Japanese washi paper step by step across nine real geometric creases on
+      a sunlit hinoki workbench — diagonal, square base, kite, petal bird base, reverse neck and
+      tail, beak, and wing spread — then watch each finished crane come to life, beat its articulated
+      paper wings, and flutter freely through the shoji sunbeams. Drag creases to fold, tap cranes in
+      flight, pick from seven procedural washi papers, and drag the room to orbit.</p>
+    <div class="meta"><span>WEBGL2 · INTERACTIVE 3D ORIGAMI + LIVING FLOCK</span><span>2026-12-01</span></div>
+  </a>
+
+  <a class="card" id="origami-inkling" style="margin-top:18px">
+    <div class="row">
+      <span class="name">SELF-FOLDING ORIGAMI <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">One sheet of cream washi paper folding itself into a crane, a frog, then a boat — a
+      real fold engine clips each crease and reflects the moving half through 3D, creases scored onto the
+      sheet and surviving the unfold. Warm blueprint workbench, amber crease glow, synthesized rustle and
+      koto-style plucks. Tap to finish a fold, drag to tilt the bench, M to mute. Portrait phone first.</p>
+    <div class="meta"><span>CANVAS 2D · FOLD ENGINE · CREASE MEMORY · SYNTH AUDIO</span><span>2026-12-11</span></div>
+  </a>
+
+  <a class="card" id="origami-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">SELF-FOLDING ORIGAMI <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">One sheet of paper folding itself into a crane, a frog, then a boat: a real
+      fold engine clips at each crease and reflects the moving half through 3D, creases score onto
+      the sheet and persist between figures. Indigo folding mat, washi fiber, synthesized rustle
+      and koto plucks. Tap to finish a fold, drag to tilt, 1/2/3 to switch figures. Portrait phone first.</p>
+    <div class="meta"><span>CANVAS 2D · FOLD ENGINE · CREASE MEMORY · SYNTH AUDIO</span><span>2026-12-11</span></div>
+  </a>
+
+  <p class="themegroup">LAB BENCH
+    <span class="gl-sub">TWO ENGINES — THE DUNGEON RENDERER &amp; THE WEIGHT LAB</span></p>
+
+
+  <a class="card" id="deepglass">
+    <div class="row">
+      <span class="name">DEEP GLASS</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">The shared first-person dungeon renderer the arcade's Wizardry-class games will ride: stone, wood, water and stairs in WebGL2,
+      a flickering torch whose light falls off into true darkness, sliding doors, lit monsters in the corridor, and smooth step-and-turn
+      with head-bob. Arrow keys walk, SPACE opens doors and climbs stairs, L casts a green lantern spell; on a phone, swipe and tap.</p>
+    <div class="meta"><span>WEBGL2 · SHARED DUNGEON RENDERER</span><span>2026-10-28</span></div>
+  </a>
+
+  <a class="card" id="weightsurgery" style="margin-top:18px">
+    <div class="row">
+      <span class="name">WEIGHT SURGERY</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Can a forge Qwen fix another Qwen by <b>editing its weights</b>, no training? MIT CSAIL showed a frontier model lifting
+      Qwen3.5-0.8B's math by deleting one loop-causing direction from two MLP layers (0.016% of the weights). This is our honest attempt on the
+      pinned model, run on a laptop-class CPU: read the weights, watch the loops (36/36 problems never terminate), localize the direction yourself,
+      cut it out, re-run — and report what happened <b>either way</b>. Includes the full batch log of every forward pass with what it ruled out,
+      a heatmap of exactly which weights were touched, and the harness trap we fell into mid-experiment (a duplicated sampling flag faking a fix) — caught by re-running the clean version.
+      <b>Round II</b> takes the second cut at a fair 4k horizon: repeat-onset directions across all six attention layers, both the write and the read path —
+      the honest negative stands, but removing d from the read path lifts accuracy 3→5/12, and the detour yielded a ~2× faster Q4 scorer.
+      <b>Final scorecard</b> (n=100 per set, one backend, one seed): the edit did <b>not</b> fix the loops — MATH 4→8% and GSM8K 11→11% sit inside noise, GSM8K loop flags went <i>up</i> 5→20%, and the presence penalty made every number worse.
+      <b>Round 2</b> runs MIT's full 32,768-token horizon on the GPU: the base rows reproduce MIT's loop profile, the rebuilt p50c edit scores 30% MATH accuracy vs MIT's 48% — an honest partial, with the full evidence chain (hash-verified weights, twice-fixed grading, MTP ruled out twice).</p>
+    <div class="meta"><span>LLM LAB · GRADIENT-FREE WEIGHT EDIT + NEGATIVE RESULT</span><span>2026-11-04</span></div>
   </a>
 
   <!-- ── MODEL TEST · ROUND 1 — CITY WALK ──────────────────────────────
        Jon ran one one-line brief past three models (#5449). The group is
        labeled and contiguous; each card wears its model's chip. A lane
        adding a model-test card joins its round's group, chip and all. -->
+
   <p class="grouplabel">MODEL TEST · ROUND 1 — CITY WALK
     <span class="gl-sub">ONE ONE-LINE BRIEF · THREE MODELS — INKLING #5276 · QWEN4 #5277 · FLASH-NEXT #5278</span></p>
 
@@ -623,6 +739,7 @@
       monument at the far end. Drag to look; hold to stand still.</p>
     <div class="meta"><span>CANVAS 2D · SOFTWARE 3D · INK BOIL</span><span>2026-12-08</span></div>
   </a>
+
   <a class="card" id="citysketch-flash" style="margin-top:18px">
     <div class="row">
       <span class="name">CITY SKETCH <span class="mchip m-flash" title="Qwen3.8-Flash-Next-oQ4e-mtp · house model">FLASH</span></span>
@@ -668,6 +785,20 @@
       flame on, drag to pan the valley; embers, chimney smoke and birds keep the hour honest.
       Synthesized wind and roar, zero libraries.</p>
     <div class="meta"><span>CANVAS 2D · SUNRISE PARALLAX · TAP-TO-BURN</span><span>2026-12-11</span></div>
+  </a>
+
+  <p class="xmasgroup">CHRISTMAS — NIGHT FLYER
+    <span class="gl-sub">SANTA &amp; THE REINDEER TEAM — ORIGINAL PAINTED NIGHT SKY · INKLING #5884</span></p>
+
+  <a class="card" id="xmas-santa" style="margin-top:18px">
+    <div class="row">
+      <span class="name">SANTA &amp; REINDEER</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A painted night-flyer: Santa and his reindeer team ride a glowing sleigh over a snowy
+      village under a twinkling sky — drag to bend the flight, tap to ring the reindeer, chime rings spread
+      across the dark as snow falls and meteors streak by.</p>
+    <div class="meta"><span>CANVAS 2D · NIGHT SKY · DRAG TO STEER · TAP TO RING</span><span>2026-12-09</span></div>
   </a>
 
   <p class="xmasgroup">CHRISTMAS — HEARTH
@@ -718,107 +849,6 @@
       glass; tap a cookie and it wobbles into crumbs; ring all six and the room warms.
       Drag for parallax; M mutes.</p>
     <div class="meta"><span>CANVAS 2D · SIX BAUBLES · SYNTH CHIMES</span><span>2026-12-10</span></div>
-  </a>
-
-  <a class="card" id="balloondawn-inkling" style="margin-top:18px">
-    <div class="row">
-      <span class="name">BALLOON DAWN <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">Hot-air balloons rising slowly out of a valley at sunrise — first light over layered
-      silhouette ridges, haze drifting through the notch, a winding river catching the sun, soft paper
-      grain over everything. Tap to flare the burner and kick the hero balloon up; hold for a sustained
-      burn; M mutes the synthesized wind and burner. Portrait phone first.</p>
-    <div class="meta"><span>CANVAS 2D · SUNRISE VALLEY · TAP / HOLD BURNS</span><span>2026-12-10</span></div>
-  </a>
-
-  <a class="card" id="snowviaduct-inkling" style="margin-top:18px">
-    <div class="row">
-      <span class="name">SNOW VIADUCT <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A steam train crossing a stone viaduct in falling snow: smoke trailing, a lit
-      window in each car, moonlight over the ridges and a warm amber glow where the ridge crest meets
-      the dusk sky. Tap for the whistle, hold to brake, drag to look across the scene. Portrait phone first.</p>
-    <div class="meta"><span>CANVAS 2D · STEAM TRAIN · FALLING SNOW · DRAG-TO-LOOK</span><span>2026-12-11</span></div>
-  </a>
-
-  <a class="card" id="inkwater-inkling" style="margin-top:18px">
-    <div class="row">
-      <span class="name">INK IN WATER <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A little ink bottle slides along a rail above an open-top glass tank in a dark
-      room. A droplet falls from its spout and lands on the surface, jolting the water into a live
-      1D wave field while a real 2D dye simulation — curl-noise advection, density-weighted sinking,
-      diffusion, slow fade — disperses the ink through the water. Tap the tank to drop another drop,
-      drag to stir the ink and slide the bottle; M mutes the synthesized plip and hush. Portrait
-      phone first.</p>
-    <div class="meta"><span>CANVAS 2D · DYE SIM · TAP TO DROP · DRAG TO STIR</span><span>2026-12-11</span></div>
-  </a>
-  </a>
-
-  <a class="card" id="inkwater-qwen4" style="margin-top:18px">
-    <div class="row">
-      <span class="name">INK IN WATER <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">Drops of ink falling into a glass tank and curling into plumes, as a real
-      fluid simulation: a Stam stable-fluids solver — advection, pressure projection, vorticity
-      confinement — with dye sinking under its own weight, rendered as sumi-black ink with an
-      indigo heart on a dark studio set. The dropper cycles on its own; tap the water and a wisp
-      answers, drag to stir the plumes, M mutes the plop and the stir noise.</p>
-    <div class="meta"><span>CANVAS 2D · STAM FLUIDS · SYNTH AUDIO</span><span>2026-12-11</span></div>
-  </a>
-
-  <a class="card" id="snowviaduct-qwen4" style="margin-top:18px">
-    <div class="row">
-      <span class="name">SNOW VIADUCT <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A steam train crossing a stone viaduct in falling snow, with the camera
-      riding the consist: arches, drifts, snow-capped trees and a trackside lantern slide past
-      at their own parallax while the drivers spin and the stack breathes world-anchored smoke.
-      Every window burns amber against the slate night. Tap for the synthesized whistle and a
-      burst of steam; drag to look around. Portrait phone first.</p>
-    <div class="meta"><span>CANVAS 2D · STEAM CONSIST · WORLD SCROLL · SYNTH WHISTLE</span><span>2026-12-11</span></div>
-  </a>
-
-  <a class="card" id="origami-qwen4" style="margin-top:18px">
-    <div class="row">
-      <span class="name">SELF-FOLDING ORIGAMI <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">One sheet of paper folding itself into a crane, a frog, then a boat: a real
-      fold engine clips at each crease and reflects the moving half through 3D, creases score onto
-      the sheet and persist between figures. Indigo folding mat, washi fiber, synthesized rustle
-      and koto plucks. Tap to finish a fold, drag to tilt, 1/2/3 to switch figures. Portrait phone first.</p>
-    <div class="meta"><span>CANVAS 2D · FOLD ENGINE · CREASE MEMORY · SYNTH AUDIO</span><span>2026-12-11</span></div>
-  </a>
-
-  <a class="card" id="origami-inkling" style="margin-top:18px">
-    <div class="row">
-      <span class="name">SELF-FOLDING ORIGAMI <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">One sheet of cream washi paper folding itself into a crane, a frog, then a boat — a
-      real fold engine clips each crease and reflects the moving half through 3D, creases scored onto the
-      sheet and surviving the unfold. Warm blueprint workbench, amber crease glow, synthesized rustle and
-      koto-style plucks. Tap to finish a fold, drag to tilt the bench, M to mute. Portrait phone first.</p>
-    <div class="meta"><span>CANVAS 2D · FOLD ENGINE · CREASE MEMORY · SYNTH AUDIO</span><span>2026-12-11</span></div>
-  </a>
-
-  <a class="card" id="gossamer" style="margin-top:18px">
-    <div class="row">
-      <span class="name">GOSSAMER</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">An orb-weaver builds a web strand by strand at dawn — bridge line, frame, radials,
-      auxiliary spiral, then the sticky capture spiral laid outside-in while it eats the scaffold. Silk is
-      verlet-simulated so the whole web sags, twangs and flexes in the wind; dew beads glint on the capture
-      spiral and a fly eventually blunders in. Drag to look around, tap to wake the synthesized air.
-      Canvas 2D, zero libraries, all audio synthesized.</p>
-    <div class="meta"><span>CANVAS 2D · VERLET SILK · SYNTHESIZED AUDIO · ZERO-LIBRARY</span><span>2026-12-07</span></div>
   </a>
 
   <p class="more">MORE DEMOS COMING SOON</p>
