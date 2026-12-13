@@ -587,6 +587,10 @@ const TidalRushGame = () => {
             bumpCapped: () => { audioController.playSweep(150, 82, 0.16, 'sine', 0.09); audioController.playNoise(0.045, 0.04) },
             lap: () => audioController.playTone(990, 0.12, 'triangle', 0.12),
             go: () => audioController.playSweep(440, 880, 0.3, 'square', 0.14),
+            // #6861 item 7: the clock-attack call — a stopwatch wind-up over
+            // the first light (two dry ticks, then a rising sweep) so TIME
+            // TRIALS sounds different from a grid race before GO.
+            ttStart: () => { audioController.playTone(523, 0.05, 'square', 0.1); audioController.playTone(523, 0.05, 'square', 0.1, 0.09); audioController.playSweep(523, 784, 0.24, 'triangle', 0.11, 0, 0.18) },
             // #6788: the false-start buzzer — two detuned saws, a dead flat
             // honk under the GO chime for the seat that jumped the gun.
             jump: () => { audioController.playTone(147, 0.3, 'sawtooth', 0.13); audioController.playTone(139, 0.3, 'sawtooth', 0.1) },
@@ -1818,6 +1822,7 @@ const TidalRushGame = () => {
                 setSeriesView(null)
                 ttBestRef.current = loadTTBest(bayRef.current)
                 startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])
+                sfx.ttStart()
                 return
             }
             // #6168: BAY SERIES — a 4-race season on alternating bays, each
