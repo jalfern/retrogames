@@ -1974,6 +1974,49 @@ cabinet, so a rival's jump is invisible until the standings say so; the
 transition-trap (holding ArrowUp from attract into the race) still
 buys the choke — narrow, thematically correct, the lights teach it.
 
+## Rung 37 — the jam cull: rival hulls dissolve inside the chase cam (#6790)
+
+### Measurement first (`/tmp/forge/probe-tidal-cam.mjs`, `probe-tidal-jamradius.mjs`)
+
+Replicating the chase-cam math frame by frame: the countdown grid forms BEHIND
+the leader while the cam hangs behind the player, so the rival a slot back sits
+at the camera itself — within 3.5 m on 1.3–9 frames on average (jam rate
+135–900% sunny, 180–713% storm), hiding the racing line and the control hints;
+race frames jam 2.2–14.5%. The radius probe splits occluders (head projects
+into the frame's bottom band, ndcY < -0.15) from peers (center band):
+countdown occluders sit 3.7–4.2 m from the cam (p50 3.7, max 4.2), race
+occluders p50 5.2 / p90 10.6 — but side-by-side peers come as close as 3.3 m
+(p1). A distance-only band cannot separate the two: jammer and passing hull
+overlap at 3.3–4.2 m. Screen position is the honest discriminator.
+
+### The change (index.jsx only — sim frozen, cam frozen)
+
+Per rig, the material list is collected once (`jamMats`, `baseOpacity` /
+`baseTransparent` captured). Each frame every rival's head (c.y + 1.5) is
+projected through the PREVIOUS frame's camera matrices into NDC; inside the
+bottom band (|ndcX| ≤ 1, ndcY ∈ [-1, -0.15)) and within 7 m, `jamFade` damps
+toward `(jd - 4.5) / 2.5` — fully gone under 4.5 m (covers the countdown
+occluders' 4.2 m max), fully solid past 7 m — else toward 1. Material opacity
+scales by `jamFade`; `root.visible` drops below 0.02. The hero's own hull is
+never touched (`i !== mySeat()`); center-band peers never fade at any radius,
+so side-by-side passes stay solid.
+
+### The proof (A/B frames, `tidalcheck`, `tidaldrive`)
+
+`drive-and-see.mjs` before/after at 1280×720: the countdown frame's bottom
+rival hull (before) is gone (after) — hero, racing line and hints fully
+visible; race frames keep the near peer solid (frame 08: the green ski beside
+the gate buoy, fully opaque) and no far hull pops (occluders past 7 m stay
+solid). Revert the cull and the before frame returns — that is the failure
+proof. `tidalcheck` 486/486 (sim untouched), `tidaldrive` GREEN.
+
+Honest gaps: the band constants are calibrated on six seeds × two bays × two
+drivers; the race-occluder tail past 7 m (p90 10.6) stays solid by design —
+far, not filling the view — fading it would pop distant hulls. The cull is
+render-layer only: collisions, rank and the sim never see it. A hull sitting
+exactly on the band edge can flicker one frame of opacity through a fast cam
+swing; the 10/s damping keeps the step below visible.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

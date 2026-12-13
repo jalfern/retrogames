@@ -170,6 +170,21 @@ const TidalRushGame = () => {
         const skiMeshes = gs.crafts.map((c) => {
             const s = makeSki(c.color)
             scene.add(s.root)
+            // #6790: the rig keeps its own material list for the camera-jam
+            // fade — a rival hull that wanders into the chase-cam's space
+            // dissolves instead of filling the frame. baseOpacity/baseTransparent
+            // are captured once so the fade restores exactly what was composed.
+            const jamMats = []
+            s.root.traverse((o) => {
+                if (o.material && !jamMats.includes(o.material)) {
+                    o.material.userData.baseOpacity = o.material.opacity
+                    o.material.userData.baseTransparent = o.material.transparent
+                    jamMats.push(o.material)
+                }
+            })
+            s.jamMats = jamMats
+            s.jamFade = 1
+            s.jamSolid = true
             return s
         })
 
@@ -208,6 +223,7 @@ const TidalRushGame = () => {
         const camPos = new THREE.Vector3(0, 6, -20)
         const _v3a = new THREE.Vector3()
         const _v3b = new THREE.Vector3()
+        const _v3j = new THREE.Vector3() // #6790: rival-head → NDC for the jam cull
         const _euler = new THREE.Euler()
         const _up = new THREE.Vector3(0, 1, 0)
         const _down = new THREE.Vector3(0, -1, 0)
@@ -1203,7 +1219,42 @@ const TidalRushGame = () => {
             const attractSolo = screenRef.current === 'attract'
             gs.crafts.forEach((c, i) => {
                 const m = skiMeshes[i]
-                m.root.visible = attractSolo ? i === mySeat() : true
+                // #6790: rival-jam cull. The chase cam hangs 7–9 m behind the
+                // hero's hull, so the countdown grid (formed BEHIND the leader)
+                // and pack scrums put rival hulls at the camera itself — they
+                // fill the frame's bottom and hide the racing line (measured:
+                // 2.2–14.5% of race frames, every countdown frame). A hull is
+                // culled only when it is BOTH near AND low in the frame: its
+                // head projects into the bottom band (ndcY < -0.15, the same
+                // test the calibration probe used) and sits inside 7 m — fully
+                // gone under 4.5 m (countdown jammers measure 3.7–4.2 m from
+                // the cam), fully solid past 7 m, damped between so a
+                // peel-away never pops. Distance alone can't cull: side-by-side
+                // peers come as close as 3.3 m and must stay solid — the
+                // screen band is what separates a jammer from a passing hull.
+                // The hero's own hull never fades. Previous-frame camPos and
+                // camera matrices (one frame of lag, ~16 ms).
+                if (i !== mySeat()) {
+                    const jd = Math.hypot(c.x - camPos.x, c.y + 0.8 - camPos.y, c.z - camPos.z)
+                    _v3j.set(c.x, c.y + 1.5, c.z).project(camera)
+                    const low = _v3j.z >= -1 && _v3j.z <= 1 && _v3j.y <= -0.15 && _v3j.y >= -1 && Math.abs(_v3j.x) <= 1
+                    const want = low ? Math.max(0, Math.min(1, (jd - 4.5) / 2.5)) : 1
+                    m.jamFade += (want - m.jamFade) * (1 - Math.exp(-10 * DT))
+                    if (m.jamFade < 0.999) {
+                        m.jamSolid = false
+                        for (const mat of m.jamMats) {
+                            mat.opacity = mat.userData.baseOpacity * m.jamFade
+                            mat.transparent = true
+                        }
+                    } else if (!m.jamSolid) {
+                        m.jamSolid = true
+                        for (const mat of m.jamMats) {
+                            mat.opacity = mat.userData.baseOpacity
+                            mat.transparent = mat.userData.baseTransparent
+                        }
+                    }
+                }
+                m.root.visible = (attractSolo ? i === mySeat() : true) && m.jamFade >= 0.02
                 // slice 4: trough bite — a hull in a deep trough sits lower in
                 // the water (the sea is opaque, so it clips under the line)
                 m.root.position.set(c.x, c.y - (c.sink || 0) * 0.25, c.z)
