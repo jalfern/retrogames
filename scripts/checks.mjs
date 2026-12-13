@@ -355,6 +355,9 @@ export const MANUAL_CHECKS = [
   // #6777: TIDAL RUSH — the DEFAULT touch pad's wire (Chrome via CDP touch,
   // needs the dev server); advisory from the lane: npm run tidalpadcheck.
   "scripts/tidalpadcheck.mjs",
+  // #6792: TIDAL RUSH — BAY SERIES attract chips on real touch (Chrome via
+  // CDP touch, needs the dev server); advisory: npm run tidalseriescheck.
+  "scripts/tidalseriescheck.mjs",
   // #3645: TIDE POOL — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run tidepoolcheck.
   "scripts/tidepoolcheck.mjs",
