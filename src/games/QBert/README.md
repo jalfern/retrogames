@@ -98,7 +98,16 @@ the player actually gets, in plain Node.
   player's score line and shows the active player's lives; `qbertcheck` pins
   the handoff, the per-player 1-up and the both-out game over (a shared life
   pool or a missing handoff goes red).
-  Still missing: the bonus-stage green-field.
+- The bonus-stage green-field is in: every 3rd cleared round opens a flat 4x7
+  field instead of a fresh pyramid — nine creatures (100..900, sum 4500)
+  seeded onto the parity cells reachable from the entry (0,3), diagonal-only
+  10-tick hops, collect-on-land, no hazards at all, and an off-field press is
+  a juice-only honk on the press edge (never a fall). Clearing the field
+  rolls the pyramid on (level++, fresh board). The cadence is an homage —
+  the arcade's exact bonus table is not in the repo materials, and this line
+  is where that disclaimer lives. `qbertcheck` pins the cadence, the field
+  geometry/parity/values, the collect ledger (exactly 4500 walked by the
+  shipped planner), the roll-on, the hot-seat payout and seed determinism.
 - Music is an original bouncy riff, not the Gottlieb melody. Its step grid is
   locked to the sim's 60Hz hop cadence (`MUSIC.qbert.step = 0.1` = exactly 2
   steps per 12-tick hop; the 32-step loop = exactly 16 hops), so the bed and
