@@ -7,7 +7,7 @@ import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, 
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
-import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too
+import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
@@ -497,13 +497,12 @@ export const RIPPLE_POOL = 10
 // #3941 slice 212 — THE BAND'S INNER RADIUS, ONE SOURCE. The ring IS the
 // coverage: the annulus [RIPPLE_INNER·r, r] is the band the point test
 // (bandCovers), the ring geometry (buildRipples) and the shader's step edge
-// all read — three readers of ONE law. Slice 212 single-sources the matched
-// literal (slice 201 took POLISH_TINT out of the gradient code the same
-// way): the value is the law's, 0.82, and the emitted GLSL and geometry stay
-// byte-identical — the readers interpolate the constant; nothing here
-// changes a pixel. The other 0.82s in this file are unrelated laws (the
+// all read — three readers of ONE law. #6731 moved the constant's home into
+// the law module (puddles.js — its kernel clamp reads the SAME number, and
+// puddles.js cannot import this file), so art.js imports RIPPLE_INNER back
+// and the readers below are byte-untouched: the emitted GLSL and geometry
+// stay byte-identical. The other 0.82s in this file are unrelated laws (the
 // grade table's third row, the board tile's box) and stay literals.
-export const RIPPLE_INNER = 0.82
 
 // #3941 slice 215 — THE INK ANSWERS THE YIELD: the band's share of the film
 // signs itself with COLOR. The crossing band (the identity — two same-age

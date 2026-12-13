@@ -110,12 +110,36 @@ export function puddleSplash(pu, board) {
 // The ripple's travel: born at RIPPLE_R0, crosses RIPPLE_SPAN metres over its
 // RIPPLE_LIFE_S — the SAME motion slice 198's sticker had (scale 0.2 → 1.7),
 // now the law's own. The swell is a raised-cosine ridge RIPPLE_BAND wide,
-// peaking at RIPPLE_AMP on the crest's own radius and decaying with its life.
+// peaking at RIPPLE_AMP on the crest's own radius and decaying with its life —
+// and #6731 clamps it to the ink band [RIPPLE_INNER·r, r] (rippleCrest below):
+// the water rises exactly where the film draws, never where it doesn't.
 export const RIPPLE_LIFE_S = 0.7   // s, presentation clock — moved from art.js
 export const RIPPLE_R0 = 0.2       // m, crest radius at birth
 export const RIPPLE_SPAN = 1.5     // m, how far the crest travels over its life
 export const RIPPLE_BAND = 0.5     // m, full swell width (crest ± BAND/2)
 export const RIPPLE_AMP = 0.05     // m, crest height at birth (fades with life)
+
+// #6731 — THE BAND'S INNER RADIUS MOVES HOME. Slice 212 single-sourced the
+// film's annulus [RIPPLE_INNER·r, r] in art.js (the point test, the ring
+// geometry and the shader's step edge all read the constant). #6731's kernel
+// clamp needs the SAME number inside this module — and puddles.js is imported
+// standalone (no imports of its own, so a data-URL check can evaluate it), so
+// the constant's home moves HERE and art.js imports it back. One 0.82, two
+// alphabets: the ink and the swell can never disagree about where the band is.
+export const RIPPLE_INNER = 0.82
+
+// #6731 — THE CLAMP'S FLOAT TOLERANCE. The annulus's inner row sits EXACTLY
+// on the boundary by design — its unit radius is a float32 hypot of 0.82
+// (±6e-8 relative), and the world-path readers (rippleSwellY and the art
+// module's cross pass) re-derive the distance from the float32 position
+// buffer — so a strict `<` at RIPPLE_INNER·r would coin-flip every boundary
+// vertex between the cosine and 0 per carrier noise: a serrated seam at the
+// very edge the film inks, and the own-crest term would stop cancelling
+// inside the field sum (cross() would read own + other instead of the
+// crossing's lift). The tolerance is 1e-6 m: ten times the noise, a
+// millionth of the nearest band feature — the kernel rides the ink to the
+// precision the carriers have.
+const RIPPLE_EPS = 1e-6
 
 // Where is the crest? age 0 → RIPPLE_R0, clamped through RIPPLE_R0 + SPAN at
 // the end of life. Junk answers the birth radius — the crest gate owns death.
@@ -129,10 +153,19 @@ export function rippleRadius(age) {
 // raised cosine (peak RIPPLE_AMP · fade exactly on the crest's radius) inside
 // it. CREST-ONLY: never negative — the water rises where the ring passes and
 // the basin floor below is never touched.
+// #6731 — THE KERNEL RIDES THE INK: the raised cosine's symmetric support
+// (r ± BAND/2) was WIDER than the film's own annulus — it bled 0.25 m past
+// the outer ink edge and, at young ages (r < 0.35 m), into the hole the film
+// never inks. The kernel is now clamped to the band [RIPPLE_INNER·r, r]
+// (within RIPPLE_EPS — the carriers' own float32 noise, so every reader of
+// the band's edge answers the SAME side): the swell lives exactly where the
+// highlight draws, and the surface and the ink answer ONE law about where
+// the water is.
 export function rippleCrest(d, age) {
     if (!Number.isFinite(d) || !Number.isFinite(age)) return 0
     if (age < 0 || age >= RIPPLE_LIFE_S) return 0
     const r = rippleRadius(age)
+    if (d < RIPPLE_INNER * r - RIPPLE_EPS || d > r + RIPPLE_EPS) return 0
     const u = (d - r) / (RIPPLE_BAND * 0.5)
     if (u <= -1 || u >= 1) return 0
     const fade = 1 - age / RIPPLE_LIFE_S

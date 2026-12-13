@@ -14146,3 +14146,37 @@ readable DOM frames AND a dwell (0.52 s) under its own text's reading time
 - **The leg.** `grindlinedrive` expects `MANUAL` lit ≥ 0.867 s via the
   lit-clock fallback (DOM frames stay 0f in CI — rAF starvation is the
   documented artifact, grindlinedrive.mjs lines 63–68). 26/26 PASS.
+
+## QA #6731 — THE SWELL KERNEL RIDES THE INK (the clamp #6703 steered)
+
+#6688's gap #1, QA's hand. The crest's symmetric support (r ± RIPPLE_BAND/2)
+was WIDER than the film's ink band `[RIPPLE_INNER·r, r]`: the surface swell
+bled 0.25 m past the outer ink edge and, at young ages (r < 0.35 m), into the
+hole the film never inks — the water rose where no highlight drew.
+
+- **The law change.** `rippleCrest` clamps to the annulus: `d < RIPPLE_INNER·r
+  − RIPPLE_EPS || d > r + RIPPLE_EPS` answers 0 before the cosine. The band
+  law stays byte-identical (#6703's steer): same 0.82, same geometry, same
+  GLSL — only the KERNEL narrows, never flattens (the peak still sits on the
+  crest's own radius; the inner ink edge still rides at young ages).
+  `RIPPLE_INNER`'s home moves into `puddles.js` (the law module is import-free
+  by design — the clamp lives there) and `art.js` imports it back: one 0.82,
+  two alphabets. `RIPPLE_EPS` (1e-6 m) is the carriers' float32 noise, not a
+  widened band: the annulus's inner row sits EXACTLY on the boundary (its unit
+  radius is a float32 hypot of 0.82, ±6e-8 relative), and a strict `<` would
+  coin-flip every boundary vertex per carrier noise — a serrated seam at the
+  ink edge, and the own-crest term would stop cancelling inside the field sum
+  (`cross()` would read own + other instead of the crossing's lift). The
+  tolerance is ten times the noise and a millionth of the nearest band feature.
+- **The pins.** grindcheck gains a #6731 block (source pin + direct-call
+  runtime leg, the #6688 pattern): the hole is dry at birth, the outer bleed
+  is cured, the peak/inner-edge identities hold bit-exact, and the tolerance
+  signs BOTH ways (5e-7 inside the inner edge rides — inside the noise; 1e-4
+  inside is dry — the tolerance is the noise's width, not the band's). The
+  202 crest leg re-derives the clamped law (r + BAND/4 now answers 0 — it
+  answered half the peak); the 212 def pin follows the constant to its new
+  home. Mutant `swellwide` removes the gate — the 202 block's evaluated
+  module reds its bleed/hole witnesses.
+- **The gap #6688 left.** Item 2 (the probe signs the ALPHA channel only)
+  stays open — slice 215's RGB ink answers it for the film; the SURFACE's
+  color carries no law yet, so no mirror can sign one.
