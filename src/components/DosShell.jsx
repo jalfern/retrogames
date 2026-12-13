@@ -698,8 +698,15 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       just above the far ridgeline, handing off to the mist band and the
                       card's own bottom lift. Static, aria-hidden, pointerEvents none;
                       painted behind the dust and the land so motes stay near-field and
-                      ridgelines stay in front of the air. */}
-                  <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.03) 34%, rgba(${accent.glow},0.065) 52%, rgba(${accent.glow},0.10) 64%, rgba(${accent.glow},0.04) 72%, rgba(${accent.glow},0) 80%)` }} />
+                      ridgelines stay in front of the air.
+                      #6896 art pass (ULTIMA I QA pass) — the ramp still faded too thin to
+                      read on the mid band: 0.03 at 34% peaking at 0.10 at 64% put ~150px
+                      of near-black between the helper line and the far crest (1280x720
+                      @1x). Weights lifted (0.055 @26% / 0.105 @44% / 0.15 @58% / 0.085
+                      @72%) so the air reads as lit night over land, brightest just above
+                      the ridgeline as before. Same ramp, same geometry, same register:
+                      static, aria-hidden, pointerEvents none. */}
+                  <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.055) 26%, rgba(${accent.glow},0.105) 44%, rgba(${accent.glow},0.15) 58%, rgba(${accent.glow},0.085) 72%, rgba(${accent.glow},0) 82%)` }} />
                   {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                       the card fills its void instead of reading as a card on black. */}
                   <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
