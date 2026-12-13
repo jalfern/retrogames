@@ -57,6 +57,7 @@
     "koicheck": "node scripts/koicheck.mjs",
     "tidalcheck": "node scripts/tidalcheck.mjs",
     "tidalcapture": "node scripts/tidalcapture.mjs",
+    "tidalcuecheck": "node scripts/tidalcuecheck.mjs",
     "tidalpadcheck": "node scripts/tidalpadcheck.mjs",
     "tidalseriescheck": "node scripts/tidalseriescheck.mjs",
     "launchprobe": "node scripts/probe-tidal-launch-timing.mjs",
