@@ -35,8 +35,11 @@ AGENTS.md wins.
    every edit happens in the lane worktree opened in step 1b or step 2.
  1b. **Resume before you claim.** Look for a `building` issue with a pushed
     `forge/<slug>` branch — a dead session's corpse. If one exists: open it in
-    the lane worktree —
-    `git worktree add "$HOME/Dev/retrogames-forge-<slug>" -B forge/<slug> origin/forge/<slug>` —
+    the lane worktree — new worktrees live under ONE parent,
+    `~/Dev/forge-worktrees/` (#7088: the fixed path Time Machine can exclude;
+    existing `~/Dev/retrogames-*` trees finish in place, leaf names unchanged
+    so the liveness/purge detectors keep working) —
+    `mkdir -p "$HOME/Dev/forge-worktrees" && git worktree add "$HOME/Dev/forge-worktrees/retrogames-forge-<slug>" -B forge/<slug> origin/forge/<slug>` —
     `cd` into it, read the issue's last `FORGE:` comment and `git log` to see
     how far it got, and **continue the build**. Do not claim a second issue
     while one is half-built.
@@ -74,8 +77,10 @@ AGENTS.md wins.
      lane holds it: take the next ladder item. (A `building` issue whose pushed
      branch is `qa/<slug>` is the QA lane's corpse — never resume it from here.)
      Then open the worktree you build in and `cd` into it for
-     every step below — the main checkout is plumbing, not a workspace:
-     `git worktree add "$HOME/Dev/retrogames-forge-<slug>" -b forge/<slug> origin/main`.
+     every step below — the main checkout is plumbing, not a workspace.
+     New worktrees go under the ONE parent `~/Dev/forge-worktrees/` (#7088),
+     leaf name unchanged:
+     `mkdir -p "$HOME/Dev/forge-worktrees" && git worktree add "$HOME/Dev/forge-worktrees/retrogames-forge-<slug>" -b forge/<slug> origin/main`.
      Your dev server port is named in your prompt (5173 = slot a, 5178 = slot b).
      Stop it only with `scripts/devstop.sh` (by port). Never `pkill -f` a pattern such as
      "npm run dev": it matches every lane's `opencode run` (the prompt is in argv) and kills them.

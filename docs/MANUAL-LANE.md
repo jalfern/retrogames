@@ -37,7 +37,9 @@ work is visible without touching anyone else's queue.
      resume, FORGE.md step 1b), so `building` alone hands the issue straight to
      an automatic builder — only `lane:manual` takes it out of their reach.
 2. **A worktree of your own.**
-   `git -C ~/Dev/retrogames fetch origin && git -C ~/Dev/retrogames worktree add ../retrogames-<name> -b manual/<name> origin/main`
+   `git -C ~/Dev/retrogames fetch origin && mkdir -p ~/Dev/forge-worktrees && git -C ~/Dev/retrogames worktree add ~/Dev/forge-worktrees/retrogames-<name> -b manual/<name> origin/main`
+   (new worktrees live under the ONE parent `~/Dev/forge-worktrees/` — #7088,
+   the fixed path Time Machine can exclude; leaf name unchanged).
 3. **Bring the work in** by the repo's own rules:
    - a demo: `public/demos/README.md`, "Adding a demo". Self-contained, zero
      libraries, credits card (add a guest `builder: { tag, model, where }` and
@@ -56,7 +58,7 @@ work is visible without touching anyone else's queue.
    waits on the required `static` check, squash-merges, and completes the branch
    cleanup `gh` skips; a red main freezes manual lanes too.
 7. **After the merge:**
-   - Detach the worktree: `git -C ../retrogames-<name> fetch origin && git -C ../retrogames-<name> checkout --detach origin/main`
+   - Detach the worktree: `git -C ~/Dev/forge-worktrees/retrogames-<name> fetch origin && git -C ~/Dev/forge-worktrees/retrogames-<name> checkout --detach origin/main`
      and delete the local side of the merged branch (`git branch -D manual/<name>`).
      A worktree parked on the merged branch name squats on it and breaks the next
      lane's merge.

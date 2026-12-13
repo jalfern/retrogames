@@ -54,6 +54,10 @@ import { readFileSync, statSync } from 'node:fs'
 // the path): forge and qa slugs only — never the main checkout. Capture the
 // WHOLE absolute path — starting the match at /Dev/ would hand back a rooted
 // `/Dev/…` and the stamp stat could never resolve.
+// #7088: new lane worktrees live under ~/Dev/forge-worktrees/; this regex
+// matches any parent, so it keeps working at both locations as long as the
+// leaf names (retrogames-forge-* / retrogames-qa-*) are unchanged. If leaf
+// names ever change, update this AND the lanecheck.mjs G12 fixture together.
 const WT_RE = /(\/[^\s"'`)]*retrogames-(?:forge|qa)-[A-Za-z0-9][A-Za-z0-9_-]*)/g
 
 export function slotLive({ pat, log, stampCapMin, logCapMin }) {

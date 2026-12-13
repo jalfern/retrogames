@@ -252,7 +252,10 @@ save_checkpoint() {
     # the path is the only reliable link (on 2026-10-15 a path-by-number lookup
     # found nothing, saved nothing, and the MBP redid #227 from scratch twice).
     local wt br n
-    wt=$(grep -o "$HOME/Dev/retrogames-qa-[^/ \"']*" "$LOG" 2>/dev/null | tail -1)
+    # #7088: worktrees moved under ~/Dev/forge-worktrees/; keep matching the
+    # old ~/Dev/retrogames-qa-* location until those trees drain. The optional
+    # group matches both; tail -1 takes the newest path named in the log.
+    wt=$(grep -oE "$HOME/Dev/(forge-worktrees/)?retrogames-qa-[^/ \"']*" "$LOG" 2>/dev/null | tail -1)
     if [[ -z "$wt" || ! -d "$wt" ]]; then echo "$(date): no worktree in this session's log; nothing to save" >> "$LOG"; return; fi
     br=$(git -C "$wt" branch --show-current)
     [[ "$br" == qa/* ]] || { echo "$(date): $wt is on '$br', not a qa/ branch; not saving" >> "$LOG"; return; }
