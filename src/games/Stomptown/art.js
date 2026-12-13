@@ -155,10 +155,12 @@ export function drawSkylineRow(ctx, arr, parallax, color, winCol, camX, t, haze 
 }
 
 // The street is where every stomp happens, so it carries its share of the
-// light: paving joints and grain that scroll with the world, warm/cool pools
-// spilled by the lit lower windows of each tower, a dusk sheen along the curb,
-// and lane dashes that move with the camera (ART.md MODERN: real light, not
-// flat fills). All deterministic sin-hash — a given city never sparkles.
+// light: bevel-paired paving joints and grain that scroll with the world,
+// warm/cool pools spilled by the lit lower windows of each tower (a strong
+// pool on the sidewalk plus a fainter spill crossing the curb onto the
+// asphalt), a dusk sheen along the curb, and worn lane dashes mid-road that
+// move with the camera (ART.md MODERN: real light, not flat fills). All
+// deterministic sin-hash — a given city never sparkles.
 export function drawGround(ctx, g) {
     const P = pal(g.cityIndex)
     const camX = g.camX
@@ -169,24 +171,38 @@ export function drawGround(ctx, g) {
     // sidewalk: paving joints + grain, both wrapped on the world scroll
     ctx.save()
     ctx.beginPath(); ctx.rect(0, GROUND, W, SW); ctx.clip()
-    ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 1
+    // bevel pair per joint (the masonry rule): a dark cut plus a 1px light
+    // catch on its right edge, so the paving reads at dusk exposure
+    ctx.lineWidth = 1
     const JOINT = 32
     for (let jx = -(((camX % JOINT) + JOINT) % JOINT); jx < W; jx += JOINT) {
+        ctx.strokeStyle = 'rgba(0,0,0,0.38)'
         ctx.beginPath(); ctx.moveTo(jx, GROUND + 2); ctx.lineTo(jx, GROUND + SW); ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,0.09)'
+        ctx.beginPath(); ctx.moveTo(jx + 1, GROUND + 2); ctx.lineTo(jx + 1, GROUND + SW); ctx.stroke()
     }
     for (let i = 0; i < 80; i++) {
         const sx = ((h01(i * 3.7 + 1.3) * W - camX) % W + W) % W
         const sy = GROUND + 3 + h01(i * 9.1 + 2.7) * (SW - 8)
-        ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.38)'
+        ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.38)'
         ctx.fillRect(sx, sy, 2, 1)
     }
     ctx.restore()
-    // asphalt grain below the curb, sparser and darker
-    for (let i = 0; i < 70; i++) {
+    // asphalt grain below the curb: sparser, and paired light+dark so the
+    // road reads as worn pavement instead of a void
+    for (let i = 0; i < 90; i++) {
         const sx = ((h01(i * 5.3 + 41.7) * W - camX * 1.0) % W + W) % W
         const sy = GROUND + SW + 5 + h01(i * 7.9 + 53.1) * (H - GROUND - SW - 12)
-        ctx.fillStyle = i % 4 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.40)'
+        ctx.fillStyle = i % 4 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.45)'
         ctx.fillRect(sx, sy, 2, 1)
+    }
+    // sparse wear streaks: short horizontal scuffs on the same scroll
+    for (let i = 0; i < 10; i++) {
+        const sx = ((h01(i * 6.1 + 71.3) * W - camX) % W + W) % W
+        const sy = GROUND + SW + 8 + h01(i * 8.3 + 83.9) * (H - GROUND - SW - 20)
+        const len = 10 + h01(i * 2.9 + 91.1) * 16
+        ctx.fillStyle = 'rgba(255,255,255,0.05)'
+        ctx.fillRect(sx, sy, len, 1)
     }
     // window light spilled on the sidewalk — warm panes cast warm, cool cast cool
     ctx.save()
@@ -206,26 +222,36 @@ export function drawGround(ctx, g) {
         const n = warm + cool
         if (!n) continue
         const cx = x + b.w / 2
-        const rx = Math.max(56, b.w * 0.9)
-        const a = Math.min(0.22, 0.05 * n)
+        const rx = Math.max(64, b.w)
+        const a = Math.min(0.34, 0.07 * n)
         const col = warm >= cool ? '255,190,100' : '140,200,255'
+        // sidewalk pool: the strong half of the spill
         const pool = ctx.createRadialGradient(cx, GROUND + 10, 6, cx, GROUND + 10, rx)
         pool.addColorStop(0, `rgba(${col},${a})`); pool.addColorStop(1, `rgba(${col},0)`)
         ctx.fillStyle = pool
-        ctx.beginPath(); ctx.ellipse(cx, GROUND + 12, rx, 19, 0, 0, 6.28); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(cx, GROUND + 12, rx, 24, 0, 0, 6.28); ctx.fill()
+        // road spill: the same light crossing the curb onto the asphalt,
+        // wider and fainter so the street band keeps the towers' glow
+        const spill = ctx.createRadialGradient(cx, GROUND + SW + 8, 6, cx, GROUND + SW + 8, rx * 1.15)
+        spill.addColorStop(0, `rgba(${col},${a * 0.5})`); spill.addColorStop(1, `rgba(${col},0)`)
+        ctx.fillStyle = spill
+        ctx.beginPath(); ctx.ellipse(cx, GROUND + SW + 10, rx * 1.15, 16, 0, 0, 6.28); ctx.fill()
     }
     ctx.restore()
     // dusk sheen fading down from the curb — the sky's last light on the road
-    const sheen = ctx.createLinearGradient(0, GROUND + SW, 0, GROUND + SW + 26)
-    sheen.addColorStop(0, hexA(P.haze, 0.16)); sheen.addColorStop(1, hexA(P.haze, 0))
-    ctx.fillStyle = sheen; ctx.fillRect(0, GROUND + SW, W, 26)
+    const sheen = ctx.createLinearGradient(0, GROUND + SW, 0, GROUND + SW + 34)
+    sheen.addColorStop(0, hexA(P.haze, 0.22)); sheen.addColorStop(1, hexA(P.haze, 0))
+    ctx.fillStyle = sheen; ctx.fillRect(0, GROUND + SW, W, 34)
     ctx.strokeStyle = hexA(P.edge, 0.5); ctx.lineWidth = 2
     ctx.beginPath(); ctx.moveTo(0, GROUND + 1); ctx.lineTo(W, GROUND + 1); ctx.stroke()
-    ctx.strokeStyle = 'rgba(255,255,255,0.17)'; ctx.lineWidth = 1.5
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5
     ctx.beginPath(); ctx.moveTo(0, GROUND + SW + 0.5); ctx.lineTo(W, GROUND + SW + 0.5); ctx.stroke()
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30])
+    // worn lane dashes mid-road (they used to sit on the curb line at
+    // GROUND+44 == GROUND+SW, invisible against it); 0.16 alpha reads as
+    // faded paint at dusk exposure
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30])
     ctx.lineDashOffset = -(((camX % 56) + 56) % 56)
-    ctx.beginPath(); ctx.moveTo(0, GROUND + 44); ctx.lineTo(W, GROUND + 44); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(0, GROUND + 70); ctx.lineTo(W, GROUND + 70); ctx.stroke()
     ctx.lineDashOffset = 0
     ctx.setLineDash([])
 }
