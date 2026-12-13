@@ -611,6 +611,32 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   //    it belongs to — never at the end of the line it stranded.
   const sheetItems = Object.keys(verbWords).filter((ch) => !keys.includes(ch)).map((ch) => ({ ch, pair: verbPair(ch) }))
 
+  // #6817 art pass — compact (phone) boot card: the legend and sheet rows were
+  // left to free-wrap, so a row broke into an uneven tail stranded on a lone
+  // continuation line ("· T TALK · Z ZTATS"). The free wrap stays on desktop
+  // (byte-identical); on compact each row splits into two balanced halves —
+  // one centered nowrap line per half, separator still hanging off its verb
+  // (#5701 law), no stranded single-verb tail.
+  const renderLegendRow = (items, marker) => {
+    if (compact && items.length > 2) {
+      const half = Math.ceil(items.length / 2)
+      return [items.slice(0, half), items.slice(half)].map((line, li) => (
+        <div key={li} style={{ display: 'flex', justifyContent: 'center', whiteSpace: 'nowrap' }}>
+          {line.map(({ ch, pair }, i) => (
+            <span key={ch} style={{ whiteSpace: 'nowrap' }}>
+              {i === 0 && marker && li === 0 ? `${marker} ${pair}` : i === 0 ? pair : ` · ${pair}`}
+            </span>
+          ))}
+        </div>
+      ))
+    }
+    return items.map(({ ch, pair }, i) => (
+      <span key={ch} style={{ whiteSpace: 'nowrap' }}>
+        {i === 0 && marker ? `${marker} ${pair}` : i === 0 ? pair : ` · ${pair}`}
+      </span>
+    ))
+  }
+
   // #5381 — one engraved-copper trim arm for the marquee rail (#5381 gap #2):
   // hairline flex sibling of the nameplate, house copper (cabinet hardware,
   // never the per-title accent), brightest at the plate end and fading
@@ -841,21 +867,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
                       legitimately wraps — the wider box just balances its halves. */}
                   {legendItems.length > 0 && (
-                    <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#e6d6ae', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
-                      {legendItems.map(({ ch, pair }, i) => (
-                        <span key={ch} style={{ whiteSpace: 'nowrap' }}>
-                          {i === 0 ? pair : ` · ${pair}`}
-                        </span>
-                      ))}
+                    <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#e6d6ae', display: 'flex', flexDirection: compact ? 'column' : 'row', alignItems: compact ? 'center' : undefined, flexWrap: compact ? 'nowrap' : 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                      {renderLegendRow(legendItems, null)}
                     </div>
                   )}
                   {sheetItems.length > 0 && (
-                    <div aria-hidden="true" style={{ marginTop: compact ? 8 : 12, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#d3c092', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
-                      {sheetItems.map(({ ch, pair }, i) => (
-                        <span key={ch} style={{ whiteSpace: 'nowrap' }}>
-                          {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
-                        </span>
-                      ))}
+                    <div aria-hidden="true" style={{ marginTop: compact ? 8 : 12, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#d3c092', display: 'flex', flexDirection: compact ? 'column' : 'row', alignItems: compact ? 'center' : undefined, flexWrap: compact ? 'nowrap' : 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                      {renderLegendRow(sheetItems, '[KEYS]')}
                     </div>
                   )}
                   </div>
