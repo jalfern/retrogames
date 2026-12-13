@@ -419,7 +419,7 @@ export function critterSprite(tier, frame) {
 // the slab's sill down to the vault floor, with an orchid glint on its face
 // and an amber pool reflected on the floor under it. Paint-only: the sim owns
 // BONUS_FIELD; qbertcheck pins the pedestal's span to VAULT_FLOOR_Y.
-export function bonusStage(ctx, w, h) {
+export function bonusStage(ctx, _w, _h) {
     const fw = BONUS_COLS * BONUS_TILE
     const gy = BONUS_FIELD.y + BONUS_ROWS * BONUS_TILE
     const ph = VAULT_FLOOR_Y - gy
