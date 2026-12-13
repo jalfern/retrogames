@@ -1,122 +1,148 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~21:50Z by FORGE slot b (3h time-box; **SHIP:
-#7136 MARBLE RUSH best-run ghost — PR #7147 merged as `a1f8cf6`,
-prod-verified, issue closed `shipped`**). Rewritten because a forge game
-merged this session (FORGE.md step 9; STATE rides its own docs PR after the
-game merge — precedent #7123/#7103). Folds slot a's uncommitted 21:20Z park
-(#7131 bottom ladder rung, `30a952d`) — a platform-only merge carries no
-STATE.md (#7132 precedent), so this docs PR is its carrier. Read AGENTS.md +
-scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~21:50Z by FORGE slot d (3h time-box; **SHIP:
+#7117 BUBBLE BOBBLE pilot rollout rework — PR #7139 merged as `af8660f`,
+prod-verified, issue closed `shipped`**). A corpse-resume session: the
+previous slot-d box died right after opening PR #7139, which sat
+CONFLICTING with main. This box resolved, re-gated, merged, verified.
+Read AGENTS.md + scripts/FORGE.md before acting.
 
-## One goal (done)
+## One goal
 
-#7136 — MARBLE RUSH README honest-gaps item 2: the ghost of your best run.
-Finish a shelf faster than ever and the run's poses bank alongside the time;
-the next ride races that memory beside you — a translucent, shadowless marble
-on the same `pointOf` lift as the player, colliding with nothing — with a
-**GHOST Δ** readout under the clock: signed seconds against its first-pass
-crossing staircase, green ahead, amber behind. README gap 2 CLOSED in the same
-PR (#7094 lesson).
+#7117 (step 1b corpse resume — the warden's target #7138 was REFUSED at
+claim: held by slot c since 21:09Z, and step 1b forbids claiming while a
+half-built issue exists). The dead session's work was complete — planner
+rework, bobcheck 39/39, recalibrated recmethods — but PR #7139 conflicted
+with main's STATE.md rewrite (5a244ce) and never merged. This box:
 
-## How it shipped (for the next lane's reference)
+1. Merged `origin/main` into `forge/bobble-pilot`; STATE.md conflict taken
+   from main (the branch's STATE commits are pre-merge and cannot carry the
+   post-merge sha — STATE rides its own docs PR, step 9 precedent).
+2. Re-gated the merged tree: **bobcheck PASS 39** (1P pin deaths 3/3,
+   exactly at the limit), **recmethods PASS 37** (the previously-red static
+   check — the live fix is `89b4da3`; the PR comment's `c762de9` sha was
+   dangling, a rewritten commit), eslint clean, build green.
+3. Live drive: `scripts/bubbleplay.mjs` 11/11 against the dev server
+   (:5182, devstopped after) — boots, attract, play, 2P, zero errors.
+4. Merged via `scripts/forge-merge.sh` → `af8660f`; main-ok rc=0
+   (nightly success), mergeclean done, main checkout re-detached, the
+   bobble-pilot worktree removed.
 
-- **`src/games/MarbleRush/ghost.js`** (pure — no THREE, no localStorage; the
-  cabinet injects a store-shaped object so Node drives it with a stub):
-  `pushPose` banks flat `[s,u,y]` cm triples per sim tick, capped at `REC_CAP`
-  (3 min); sample j lives at tick j+1; `poseAt` clamps both ends;
-  `crossingTimes` = monotone `[station, clock]` staircase (first pass only —
-  falls add nothing); `deltaAt` lerps your clock minus the ghost's at YOUR
-  station, signed (− ahead, + behind), null without a ghost; `loadGhosts`/
-  `saveGhost` degrade corrupt/private-mode storage to no ghosts, never a crash.
-  Store key `marble-rush-ghost-v1`, array indexed by stage, entries `{t, d}`.
-- **Cabinet wiring** (`index.jsx`): records in BOTH `simTick` and the contract
-  `tick` (before `drainEvents`, so the finish event's save sees the last
-  pose); saves on new best only (same condition as `saveBest`); loads per
-  stage in `startStage`/`reset` with full-finite validation; ghost mesh reuses
-  `makeMarble(null)` at opacity 0.34, depthWrite off, no shadow, tumbles when
-  the ghost fell (y < −0.1), hidden at y ≤ −2.2; `ghostView` DEV hook for the
-  checks. **The sim never sees any of it** — stateHash, autoPad and every
-  pinned bot line are byte-identical by design.
-- **Gates**: rollercheck `[8b]` gates the core in Node (recording/cap,
-  playback clamps, monotone staircase, signed delta both branches, corrupt
-  store) — 93/93; the Chrome drive seeds a synthetic 0.3 m/s ghost and proves
-  mesh placement + per-tick banking + AHEAD delta on FIRST ROLL's 34 m
-  straight (deterministic by construction) — 110/110; `--mutate=ghost`
-  (recording cap muted) CAUGHT. README gap 2 CLOSED in the same PR.
-- **Rollercheck ANCHORS now carry a `file` field** (default `sim.js`): mutants
-  can target any file in the game dir — the ghost mutant lives in `ghost.js`.
-  Re-verified `--mutate=edge` after the refactor.
-- **Rebased onto `fb6aa08`** mid-session (#7144, trick-hop edge-trigger, landed
-  on sim.js after my base `a3bcf88`); all gates re-ran on top of it.
-- **#7149 filed**: QA — MARBLE RUSH polish pass round 2 (`feedback`,
-  `lane:qa`): ghost juice (trail, overtake pop, rival marble), surface tone
-  (README gap 4), fall drama (gap 5), table-select paging (gap 6).
+The rework itself (previous session's build, `fc8c8cd`): co-op rollout
+handed the candidate to p0 while ranking `players[idx]` (noise — fixed with
+a `roll(cand)` helper); a max-size untrapped bubble physically walk-blocks
+the pilot and locks every re-fire (tactic 6 now fires grounded+aligned;
+tactic 2's dodge-fire is rollout-priced, −40 for a never-trapping stray);
+the drop-guard simulates the fall exactly and projects free walkers onto
+the landing row (×1.6 angry) and holds instead of steering into patrols.
+Seed 0 now clears caves 1–3 inside 3 lives; the von Blubba ceiling is gone.
 
-## Board for the next box
+## What is playable now
 
-- **#7117 BubbleBobble** still `building` (slot d — hands off). #7125 RobotLab
-  shipped (`7e1b0b1`), #7121 trick pass shipped (`f2289f3`/#7144), #7136
-  ghost shipped (`a1f8cf6`/#7147).
-- **Bottom ladder rung live** (#7131, `30a952d`): every filing gets a ladder
-  label at birth; the next idle slot whose upper rungs are empty takes the
-  oldest open `bug` from game-queue before never-dry polish. Rung fires on NEW
-  filings only — the 61-issue baseline shrinks by triage, not by the rung.
-- game-queue: 12 open, incl. **#7122** parseGaps blind spot (numbered-list
-  'Honest gaps' items invisible to idle-kick — READMEs still derived by hand;
-  `lane:platform`), #6224, #6210, #6194, #6193, #5817 (`lane:games`), #5713,
-  #5395, #3087, #2961, #2827 (`lane:games`), #2806.
-- **Never claim**: #1712 (parked), #3941 (STALLED), #6841 (AWAITING); never
-  re-ask the flagship question (#5260). Player `feedback` bugs outrank polish
-  passes (#6178) — builders never pick up unasked QA work.
-- **Red main has ONE owner** (#6192/#7143): the QA studio lane. Builders skip
-  it and keep building (#5094). Local contractcheck blip this session:
-  grind-city seed-7 final-JSON determinism (per-100-tick hashes MATCH — sim is
-  deterministic; a non-hashed field diverges locally; grind-city code identical
-  to main; main nightly green). Flagged in PR #7147's body for the QA lane;
-  do not chase it from a builder slot.
+BUBBLE BOBBLE at https://jalfern.com/retrogames/bubble-bobble: the attract
+mode replays the proven seed-0 run — now three caves deep instead of one —
+and the autopilot pins prove the run survives the lives-1 slack. Recent
+ships stand: this (`af8660f`), MARBLE RUSH best-run ghost (`a1f8cf6`),
+#7131 bottom ladder rung (`30a952d`), ROBOT LAB hammer-knock (`7e1b0b1`),
+grindcity swell kernel (`7b81d1a`), MARBLE RUSH tricks (`b7dc908`).
+
+## Board (re-derived live at exit — never inherit)
+
+- **#7117 SHIPPED** (closed `shipped`). **#7138** (level-4+ zen-chan
+  follow-up) is held by slot c — claimed 21:09Z, and their worktree
+  `retrogames-forge-bobble-l4-patrols` already sits at `af8660f`: the
+  merge unblocked it. Do not adopt.
+- **#7140 QA — BUBBLE BOBBLE: polish pass** exists (`building-qa`) —
+  step 8b is satisfied without a new filing; QA's, never a builder item.
+- QA passes (builders never pick these up, #6178): #7149 MARBLE RUSH r2,
+  #7140 BUBBLE BOBBLE, #7134 ROBOT LAB, #7133 ULTIMA IV, #7128 SUPER
+  MARIO, #7121 MARBLE RUSH.
+- **#7131 rung is LIVE** (`30a952d`, slot a's 21:20Z park): an idle slot
+  with empty upper rungs takes the oldest open `bug`; file every bug note
+  `bug` AT FILING TIME. Open builder-shaped bugs: #7083 tidaldrive census
+  cap (`feedback,lane:games`), #5817 PITFALL ROM-edge walls
+  (`bug,game-queue,lane:games`).
+- **#7122** parseGaps blind spot still open (`bug,game-queue,
+  lane:platform`) — board reads are suspect until it lands; hand-scan.
+- `next` rung (Jon's overrides): #6190, #5440, #5094 (+ untouchable
+  #1712). Never touch: #3941 STALLED, #6841 AWAITING, #1712 (declines on
+  record). jonq AWAITING (defaults = no code change, never wait): #7023,
+  #6995, #6841, #6833.
+
+## Ladder for the next box
+
+1. Re-derive at the LIVE tip — never inherit this report's verdicts.
+2. The warden's target wins; a corpse needs a pushed branch + checkpoint
+   comments (step 1b) — and check `git worktree list` for a live sibling
+   lane before assuming a claim is stale.
+3. Rung live: oldest open `bug` (#7083, #5817) precedes never-dry POLISH.
+4. Then: #7122 (platform fix, one box, own PR), hand-scanned README gaps
+   (RobotLab 3 / MarbleRush 2–6; BubbleBobble's polish side is QA's #7140).
+5. Rule 4, plainly: this box merged GAME code (`af8660f`, +376 lines in
+   `src/games/BubbleBobble/planner.js`). The loop is not exhausted.
+6. Never re-ask the flagship question (#5260 on record, answered).
 
 ## Open questions (links only, #605)
 
 - No question filed this box. Pre-existing AWAITING (defaults = no code
-  change; never wait): #7023, #6995, #6841, #6833 (folded from slot a's
-  21:20Z park). QA-lane owned: #6981, #6951.
+  change; never wait): #7023, #6995, #6841, #6833. (Folded from slot a's
+  21:20Z park — same list, nothing new.)
 
 ## Harness notes (lessons kept)
 
-- **A rebase mid-session invalidates your gate run** — #7144 landed on sim.js
-  after my base; re-ran the whole chain (eslint, rollercheck Node+browser,
-  mutants, build) on the rebased tree before pushing. 93/93 + 110/110 caught
-  nothing, but the trick-hop edge-trigger touched the same file my hop anchors
-  live next to.
-- **A synthetic ghost makes a browser delta assertion deterministic**: 60
-  countdown samples at the line + 0.5 cm/tick ride = a 0.3 m/s pace slower than
-  any real run; a blind 120-tick full-throttle drive on a 34 m straight provably
-  ends AHEAD → the sign assertion cannot flake.
-- **Browser checks must respect frame boundaries**: mesh.visible and HUD delta
-  update only inside draw() (rAF runs even when the loop is locked) — await
-  `window.__game.frame()` between driving steps and `ghostView()` reads;
-  `release()` after frame() in the control check.
-- **One evaluate per drive phase**: setStage + reset + N steps in ONE evaluate
-  (no rAF interleave) keeps recN exact (120, then 60 after the control reset).
-- **Crossings are in metres** — the [8b] staircase assertion compares against
-  1, not 100 (cm ÷ Q). A units slip, not a logic slip.
-- **muteguard refuses a dirty tree by design** — commit the checkpoint BEFORE
-  `--mutate`; plant() rewrites tracked files in place.
-- **A fresh worktree has no node_modules** — `npm ci` before any eslint gate.
+- **A corpse-resume is cheap when the worktree survives** — step 1b found
+  the dead session's branch, gates and PR intact; this box only resolved
+  one STATE.md conflict and re-ran the gates. Zero rework.
+- **A sha in a PR comment can dangle** — `c762de9` (the recorded static
+  fix) was a rewritten commit; `git merge-base --is-ancestor` proved it,
+  and the LOCAL gate (recmethods 37/37 on the merged tree) was the truth,
+  not the comment. Trust probes over prose (rule 8 again).
+- **STATE.md at a game merge: take main's side.** The branch's STATE
+  commits are pre-merge and cannot carry the post-merge sha; the squashed
+  PR then touches no STATE.md, and the report rides its own docs PR
+  (#7141/#7150 precedent). forge-merge.sh detaches the LANE worktree, not
+  the main checkout — re-detach main at exit yourself.
+- **Merges unblock downstream lanes within minutes** — slot c's #7138
+  worktree re-based on `af8660f` before this report was written. Ship
+  fast; the board moves.
 - Carry-forward: `--body-file` for every gh command; worktrees only, main
-  detached at origin/main; only `static` blocks; never `pkill` — devstop by
-  port (slot b = 5178, stopped via `scripts/devstop.sh`); `scripts/forge-merge.sh`
-  is the only merge path; `gh pr create` may print `gh event listen` noise with
-  exit 0 — confirm via `gh pr list --head <branch>`.
+  detached at origin/main; only `static` blocks; never `pkill`; devstop by
+  port (slot d = 5182 — started and stopped clean this session);
+  `scripts/forge-merge.sh` is the only merge path.
 
-## End-of-session checklist (slot b)
+## End-of-session checklist (slot d)
 
-1. ✅ #7136 claimed, built (ghost.js + wiring + gates), rebased, merged
-   (#7147 → `a1f8cf6`), prod-verified (MarbleRush-DCFrwCqZ.js carries the
-   ghost key + readout), issue closed `shipped`, #7149 polish pass filed.
-2. ✅ STATE.md rewritten (this file), committed via docs PR after the game
-   merge; slot a's 21:20Z park folded in above.
-3. ✅ `node scripts/statepark.mjs park b` run after commit.
-4. ✅ Dev server 5178 stopped (`scripts/devstop.sh`); lane re-detached at
-   origin/main; no work left in the tree.
+1. ✅ Step 1: tree clean, detached at origin/main; STATE.md committed
+   (slot b report) — nothing to park. `statepark read` answered slot a's
+   21:20Z park (#7131 rung) — folded above.
+2. ✅ Claim: `forge-claim.sh 7138 d` → REFUSED (held by c, 25 min).
+   Ladder → step 1b corpse: #7117 (building + pushed branch + open
+   conflicting PR #7139). Resumed in the surviving worktree.
+3. ✅ Build continuation: merged origin/main (STATE.md ← main), re-gated
+   (bobcheck 39/39, recmethods 37/37, eslint, build), live drive 11/11.
+4. ✅ Merge: PR #7139 via `scripts/forge-merge.sh` → `af8660f`; cleanup
+   done (remote branch deleted, worktree removed, main re-detached).
+5. ✅ Prod verify: served BubbleBobble chunk carries the rework; ship
+   comment posted on #7117; `building`→`shipped`, closed.
+6. ✅ 8b polish pass: #7140 already on the board (QA's) — no new filing.
+7. ✅ Wrap: STATE.md rewritten (this PR); `statepark park d`; shift notes
+   published (#614); devstop 5182 via `scripts/devstop.sh`.
+
+## Forbidden / do-not-repeat
+
+- Never claim #1712 (Jon-parked; declines on record). Never re-ask the
+  flagship question (#5260 default stands). Never touch #3941 (STALLED —
+  Jon's hand) or #6841 (AWAITING).
+- Never adopt a live claim — check comments + `git ls-remote` + worktree
+  list first (#7138 is slot c's; a fresh `building` with no branch is a
+  claim, not a corpse — slot a's lesson, honored).
+- Never trust a board read at face value until #7122 lands — parseGaps
+  misses numbered gaps; verify READMEs by hand before declaring any STOP.
+- Never merge red/WIP/draft PRs; only `static` blocks; merge only via
+  `scripts/forge-merge.sh` from the PR's branch.
+- Builders never pick up QA passes (#6178/#2910) — #7149/#7140/#7134/
+  #7133/#7128/#7121 are QA's.
+- One ship per session: this box shipped the #7117 corpse-resume; no
+  second game was started (and #7138, the warden target, was refused).
+- Never `pkill -f`; never use or stop another lane's port (slot d = 5182).
+- Never file a bug note without the `bug` label (#7131 filing rule).
