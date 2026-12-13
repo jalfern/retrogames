@@ -24,6 +24,37 @@ meets Bug's Life.
   flip (`lastUv` in the loop) — a material swap wired to nothing shipped once.
 - **Wind is added to position, not just velocity** (`CFG.windGain`): a 3 m/s
   meadow drifts the hover, which is the game. The sign is mutation-pinned.
+- **The wind is gentle OR violent — squalls are the violent half** (#6939,
+  #81's clause). Each garden schedules squalls from its own
+  `mulberry32(seed ^ 0x5eab5eab)` stream (the world's layout stream is never
+  touched, so filed `?seed=N` replays rebuild the exact meadow they always
+  did): smoothstep 1.5 s ramps around a 2.0–3.4 s hold, fully inside the day.
+  `gustAt(world, t)` is the pure envelope; `windAt` scales the AMBIENT
+  magnitude by `1 + (gustGain − 1)·env` — **magnitude only, direction never
+  changes**, so the sign convention above stays pinned and the autopilot's
+  wind compensation suffers the squall exactly like the player, by
+  construction. `gust`/`gustEnd` edge events (0.06 envelope crossing) drive
+  the shell's tells: noise-bed + rising sine on arrival, falling sweep on
+  release, wind-arrow swell, streak thickening, camera shiver — all rendered
+  from `gs.gust`, decided by the sim. Three lessons the squalls bought:
+  - **A calm wind above cruise airspeed is an unflyable garden.** The bee's
+    cruise is thrust/drag = 3.75 m/s; SUNNHY's old 3.4 base (peak 5.8) meant
+    no upwind patch was reachable except in sine troughs — beecheck proved it
+    (autopilot banked 1 nectar in a whole day). Base is now 3.0; the violence
+    comes from the squalls (peak ≈ 13 m/s), not from a base that makes the
+    quiet half unwinnable.
+  - **A fixed-direction wind turns the old boundary flip into a trap.** The
+    ring bounce used to flip whole velocity (`vx *= -0.3`); at the downwind
+    edge the wind pushes outward EVERY tick, so the flip never accumulated
+    inward and the bee sat pinned at the boundary (traced 35 s at 0.1 m/s).
+    Now only the outward radial component cancels (×1.3) — the bounce and the
+    tangential slide stay, inward thrust accumulates, the bee escapes.
+  - **The sticky goal must yield to a headwind.** Displaced 30 m downwind by
+    a squall, nearest-flower selection sent the bot after a patch 16 m further
+    upwind: 30 s against the ring, zero delivered. The hold now drops when
+    the flower is >14 m away under >3.2 m/s headwind, and target scoring
+    prices upwind patches in metres past 2.5 m/s — a real bee works the
+    patch the wind offers.
 - **A stung bee drops its load** (`hurt`): the cost of carelessness is the
   trip, not a life — and THE load is the whole trip: pollen spills with the
   nectar (#6932), pinned by the `pollenDrop` knob. Wasps retreat 5 s after a
@@ -48,6 +79,7 @@ meets Bug's Life.
   `wiggleGain = 0` mutation must go red.
 - **The autopilot holds ONE flower until dry.** "Nearest nectar each tick"
   made it mill between two blooms and starve with a full meadow around it.
+  The hold yields to a headwind (#6939 — see the squall rule above).
 - The `else` after `if (!target && mustBank)` bound to the wrong `if` and
   silently overwrote the flee target with a flower choice — four stings later,
   the trace showed the bot hovering *while being stabbed*. Braces, not vibes.
@@ -55,11 +87,16 @@ meets Bug's Life.
 ## Harnesses
 
 - `npm run beecheck` — Node, ~0.1 s: winnability per garden (bank ≥3, no
-  death, wasps on leash), wind sign, UV gap hover, sprint-vs-walk ground
-  gain, the bird's committed strike + lifecycle (#6906), the sting dropping
-  THE load — pollen with the nectar (#6932), determinism,
+  death, wasps on leash), wind sign, the SQUALLS section (#6939 — schedule
+  fits the day, envelope full-strength and leak-free, peak ratio ≥
+  `gustGain×0.98`, direction preserved at the peak, the autopilot's day
+  *suffers* ≥1 squall so the winnability proof is non-vacuous, and
+  `gust`/`gustEnd` counts match the schedule), UV gap hover, sprint-vs-walk
+  ground gain, the bird's committed strike + lifecycle (#6906), the sting
+  dropping THE load — pollen with the nectar (#6932), determinism,
   `--mutate` = wind sign / carry / bank / UV / wiggleGain / sprint /
-  pollenDrop flattened, each MUST go red.
+  pollenDrop / **gustGain flattened to 1** (gentle-only returns), each MUST
+  go red.
   Two of the three first-run "survivals" were **bugs in the harness itself**
   (the probe chased its own recomputed offset shut; a print re-called the
   probe after restoring CFG) — another surviving-mutant-that-was-a-test-lie.
@@ -95,3 +132,10 @@ plays) so `beecheck` pins them — physics never reads either.
   both; a sting drops THE load, pollen included. The `pollenDrop` knob is
   mutation-pinned — flattening it restores the old clinging-dust bug and
   MUST go red.
+- ~~The wind is never violent~~ — **CLOSED (#6939):** #81 asked for a wind
+  "gentle OR violent"; only gentle shipped (base + slow sine, peak ≈5.8 m/s).
+  Squalls now ride every garden on a deterministic schedule — peak ≈13 m/s,
+  audible and visible tells, and the winnability proof had to get better
+  before the violence could ship (SUNNHY's unflyable calm + the boundary
+  trap + the upwind goal chase, all fixed above). `gustGain = 1` is a
+  mutation: the audit must notice the violence leaving.
