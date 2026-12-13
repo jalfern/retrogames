@@ -135,6 +135,7 @@ let carried = 0
 let banked = 0
 let thrustDown = false
 let uvHeld = false
+let sprintDown = false
 const press = async (code, ms) => { await page.keyboard.down(code); await wait(ms); await page.keyboard.up(code) }
 
 for (let i = 0; i < 520; i++) {
@@ -152,7 +153,16 @@ for (let i = 0; i < 520; i++) {
     // makes FEWER round-trips, which is what actually keeps it in tempo.
     const tx = a.home ? 0 : a.x, tz = a.home ? 0 : a.z
     const d = Math.hypot(tx - s.x, tz - s.z)
-    const dyaw = wrap(Math.atan2(tx - s.x, tz - s.z) - s.yaw)
+    // #6939/#6951: steer toward the AIR velocity the bee needs, not the raw goal.
+    // The wind is added to position as-is (step()), so a straight-at-goal yaw
+    // over-shoots the target in a squall; subtracting windAt from the desired
+    // air velocity is what the autopilot does — same law, real keys.
+    const windX = s.wind ? s.wind[0] : 0
+    const windZ = s.wind ? s.wind[1] : 0
+    const vecK = d < 2.5 ? 1.5 : 2.2
+    const avx = (tx - s.x) * vecK - windX
+    const avz = (tz - s.z) * vecK - windZ
+    const dyaw = wrap(Math.atan2(avx, avz) - s.yaw)
     if (Math.abs(dyaw) > 0.12) {
         const k = dyaw > 0 ? 'ArrowLeft' : 'ArrowRight'
         await page.keyboard.down(k); await wait(Math.min(400, 55 + Math.abs(dyaw) * 210)); await page.keyboard.up(k)
@@ -163,6 +173,12 @@ for (let i = 0; i < 520; i++) {
         const k = dy > 0 ? 'ArrowUp' : 'ArrowDown'
         await page.keyboard.down(k); await wait(Math.min(300, Math.abs(dy) * 170)); await page.keyboard.up(k)
     }
+    // Long aligned legs sprint — the same capability the autopilot gets
+    // (dist > 16 && |dyaw| < 0.6). At cruise (~3.75 m/s) the bee cannot make
+    // headway into a squall; at sprint (~6.5 m/s) it can thread a lull.
+    const wantSprint = d > 16 && Math.abs(dyaw) < 0.6
+    if (wantSprint && !sprintDown) { await page.keyboard.down('KeyR'); sprintDown = true }
+    if (!wantSprint && sprintDown) { await page.keyboard.up('KeyR'); sprintDown = false }
     if (!thrustDown) { await page.keyboard.down('Space'); thrustDown = true }
     await wait(150)
 
@@ -175,6 +191,7 @@ for (let i = 0; i < 520; i++) {
     }
 }
 if (thrustDown) await page.keyboard.up('Space')
+if (sprintDown) await page.keyboard.up('KeyR')
 if (uvHeld) await page.keyboard.up('KeyV')
 r.check('the bee drank nectar with only real keys', carried > 0, `carried=${carried}`)
 r.check('nectar was banked at the hive', banked > 0, `banked=${banked}`)
