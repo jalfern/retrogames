@@ -6,6 +6,7 @@
 import {
     COLS, ROWS, HEX, LIFT, TILES, key, hexX, hexY, inBounds,
     visibleTo, reachable, targetsFrom, grudgeWeight, grudgeHunt, grudgeGhost,
+    CLASSES, previewOf, unitAt,
 } from './sim.js'
 
 export const VIEW_W = 480
@@ -185,6 +186,11 @@ export function makeFx() {
         // walks into view) it moves to ghostOut and fades over ANIM.release
         // instead of popping off the board.
         ghostSeen: new Map(), ghostOut: [],
+        // #6944 item 2 — the enemy-turn tells: attacker holds uid → t0 of the
+        // beat in which the unit last acted (the ring the eye follows), and
+        // lastLog is the board's receipt line — the newest strike or fall,
+        // kept until the next one lands.
+        attacker: new Map(), lastLog: null,
         shake: 0, shakeUntil: 0, s: (Date.now() >>> 0) || 7,
     }
 }
@@ -205,6 +211,18 @@ export function consumeEvents(fx, gs, now) {
             const [tc, tr] = ev.at
             const tx = OX + hexX(tc, tr)
             const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
+            // #6944 item 2 — the last-turn receipt: who struck whom, and who
+            // fell. The enemy turn used to pass with no trace on the board;
+            // this line is what happened while the player looked away.
+            const attU = gs.units.find((u) => u.id === ev.att)
+            const defU = gs.units.find((u) => u.id === ev.def)
+            if (attU && defU) {
+                const dn = CLASSES[defU.cls].name
+                fx.lastLog = {
+                    side: attU.side,
+                    text: `T${gs.turn} · ${CLASSES[attU.cls].name} struck ${dn} -${ev.dmg}${ev.killed ? ` · ${dn} FELL` : ''}`,
+                }
+            }
             burst(fx, tx, ty, now, ev.cpu ? CRIMSON : GOLD, ev.killed ? 14 : 8)
             fx.pops.push({ x: tx, y: ty - 12, text: `-${ev.dmg}`, color: ev.killed ? '#ff8a5c' : '#ffffff', t0: now, life: 650 })
             fx.anim.set(ev.att, { kind: 'lunge', tc, tr, t0: now })
@@ -234,10 +252,22 @@ export function consumeEvents(fx, gs, now) {
             fx.anim.set(ev.id, { kind: 'move', fc: ev.from[0], fr: ev.from[1], tc, tr, t0: now })
             burst(fx, OX + hexX(tc, tr), OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT + 4, now, '#8b93a5', 4, 240)
         } else if (ev.type === 'cpuact') {
+            // #6944 item 2 — the attacker's tell: stamp the beat so paint can
+            // pulse a crimson ring on the unit that just acted.
+            fx.attacker.set(ev.id, now)
             const u = gs.units.find((x) => x.id === ev.id)
             if (u && u.alive && ev.res && (ev.res.moved || ev.res.perch)) {
                 burst(fx, OX + hexX(u.c, u.r), OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT + 4, now, '#6d7688', 3, 200)
             }
+        } else if (ev.type === 'denied') {
+            // #6944 item 5 — the ground refused: a dry red pop where the tap
+            // landed, so a confirm outside reach reads as an answer, not a
+            // dropped click. Clamped in from the board edge so it stays whole.
+            const [tc, tr] = ev.at
+            const tx = Math.max(44, Math.min(VIEW_W - 44, OX + hexX(tc, tr)))
+            const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
+            fx.pops.push({ x: tx, y: ty - 12, text: 'OUT OF REACH', color: '#e5484d', t0: now, life: 520 })
+            burst(fx, tx, ty, now, '#e5484d', 4, 200)
         } else if (ev.type === 'heal') {
             // grove mending: a soft green burst + a +N popup on the mended unit
             const [tc, tr] = ev.at
@@ -407,6 +437,45 @@ function drawGhost(ctx, g, x, y, t) {
     ctx.globalAlpha = 1
 }
 
+// #6944 item 1 — the unit card: one small plate of class, vitals and law,
+// in the frame's own language (hard rect, 1px border, monospace caps — the
+// damage pops' family). cx/uy anchor the plate to a unit's hex; preferBelow
+// flips it under the puck when the strip above is the HUD's or the board's edge.
+// `avoid` is a plate already on screen (the selected warden's file): when the
+// first choice would bury it, the card takes the other side — two plates must
+// not read as one smudge. Returns the rect it claimed.
+function drawCard(ctx, cx, uy, lines, accent, preferBelow, avoid) {
+    ctx.font = 'bold 8px monospace'
+    let w = 0
+    for (const l of lines) w = Math.max(w, ctx.measureText(l.text).width)
+    const bw = Math.ceil(w) + 10
+    const bh = lines.length * 10 + 6
+    const x = Math.max(2, Math.min(VIEW_W - bw - 2, Math.round(cx - bw / 2)))
+    let y = preferBelow ? Math.round(uy) + 18 : Math.round(uy) - 20 - bh
+    if (y < 40) y = Math.round(uy) + 18   // the top strip belongs to the HUD
+    if (y + bh > VIEW_H - 4) y = VIEW_H - bh - 4
+    if (avoid && x < avoid.x + avoid.w && x + bw > avoid.x &&
+        y < avoid.y + avoid.h && y + bh > avoid.y) {
+        y = preferBelow ? Math.round(uy) - 20 - bh : Math.round(uy) + 18
+        if (y < 40) y = 40
+        if (y + bh > VIEW_H - 4) y = VIEW_H - bh - 4
+    }
+    ctx.fillStyle = 'rgba(5,7,15,0.88)'
+    ctx.fillRect(x, y, bw, bh)
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 1
+    ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, bh - 1)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    for (let i = 0; i < lines.length; i++) {
+        ctx.fillStyle = lines[i].color
+        ctx.fillText(lines[i].text, x + 5, y + 4 + i * 10)
+    }
+    ctx.textBaseline = 'alphabetic'
+    ctx.textAlign = 'center'
+    return { x, y, w: bw, h: bh }
+}
+
 export function paint(ctx, gs, fx, now) {
     const sig = terrainSig(gs)
     if (fx.cacheSig !== sig) { paintTerrain(fx.tctx, gs); fx.cacheSig = sig }
@@ -423,6 +492,26 @@ export function paint(ctx, gs, fx, now) {
     }
     ctx.translate(sx, sy)
     ctx.drawImage(fx.cache, 0, 0)
+
+    // #6944 item 2 — blood memory on the board: the ground where OUR wardens
+    // fell keeps a dark stain. gs.blood[0] is the sim's own map (the CPU's
+    // step law already shuns it); now the human eye reads the same ground.
+    // Deterministic splatter from the tile hash — deeper stain, more deaths.
+    for (const [k, n] of gs.blood[0]) {
+        const c = k % COLS, r = (k / COLS) | 0
+        const bx = OX + hexX(c, r)
+        const by = OY + hexY(r) - gs.tiles[k].elev * LIFT
+        const h = tileHash(c, r)
+        const a = Math.min(0.5, 0.2 + 0.09 * n)
+        ctx.fillStyle = `rgba(96,28,34,${a})`
+        for (let i = 0; i < 5; i++) {
+            const ang = (((h >> (i * 3)) & 7) / 8) * Math.PI * 2 + i * 1.3
+            const rad = 2 + ((h >> (i * 5)) & 3)
+            ctx.beginPath()
+            ctx.arc(bx + Math.cos(ang) * rad * 1.5, by + Math.sin(ang) * rad, i === 0 ? 1.8 : 1.1, 0, Math.PI * 2)
+            ctx.fill()
+        }
+    }
 
     // the shrine's exit beacon: a pulsing gold mark on the mission's target
     // tile — drawn only once observed, so the fog stays honest
@@ -572,6 +661,24 @@ export function paint(ctx, gs, fx, now) {
         }
     }
 
+    // #6944 item 2 — the attacker's tell: a crimson ring pulses on the unit
+    // that just acted, beat by beat, so the enemy turn can be FOLLOWED and
+    // not just survived. Fog-honest: a unit the player cannot see gets no ring.
+    for (const [id, t0] of fx.attacker) {
+        const age = now - t0
+        if (age < 0) continue
+        if (age > 700) { fx.attacker.delete(id); continue }
+        const u = gs.units.find((x) => x.id === id)
+        if (!u || !u.alive) { fx.attacker.delete(id); continue }
+        if (u.side === 1 && !visibleTo(gs, 0, u.c, u.r)) continue
+        const ux = OX + hexX(u.c, u.r)
+        const uy = OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT
+        hexPath(ctx, ux, uy)
+        ctx.strokeStyle = `rgba(229,72,77,${0.85 * (1 - age / 700)})`
+        ctx.lineWidth = 2
+        ctx.stroke()
+    }
+
     // #6504 item 1 — grudge telegraph, part 2: the ember. A visible foe at
     // feud wears a small pulsing spectre ember over the puck, one style for
     // both directions: the pack hunting the player's remembered loss
@@ -611,6 +718,46 @@ export function paint(ctx, gs, fx, now) {
         ctx.strokeStyle = `rgba(5,7,15,${a * 0.9})`
         ctx.lineWidth = 0.8
         ctx.beginPath(); ctx.moveTo(mx - 4.5, my - 2.5); ctx.lineTo(mx + 4.5, my + 2.5); ctx.stroke()
+    }
+
+    // #6944 item 1 — the unit cards. The selected warden carries its file
+    // above its head (class · HP · MOV · RNG · ATK — the numbers the controls
+    // list only describes in words, finally matched to the icons); the enemy
+    // under the cursor reads its own plate below, plus the strike preview when
+    // a warden is selected and the law can compute the trade (item 3): what
+    // the strike deals, what the counter takes back.
+    if (gs.phase === 'player' && !gs.end) {
+        let selRect = null
+        if (gs.sel) {
+            const su = gs.units.find((x) => x.id === gs.sel.id)
+            if (su && su.alive) {
+                const cls = CLASSES[su.cls]
+                const sy = OY + hexY(su.r) - gs.tiles[key(su.c, su.r)].elev * LIFT
+                selRect = drawCard(ctx, OX + hexX(su.c, su.r), sy, [
+                    { text: cls.name, color: GOLD },
+                    { text: `HP ${su.hp}/${su.maxHp}  MOV ${cls.mov}`, color: '#ffffff' },
+                    { text: `RNG ${cls.rng[0]}-${cls.rng[1]}  ATK ${cls.atk}`, color: 'rgba(255,255,255,0.72)' },
+                ], 'rgba(255,210,62,0.8)', false)
+            }
+        }
+        const cu = unitAt(gs, gs.cursor.c, gs.cursor.r)
+        if (cu && cu.alive && cu.side === 1 && visibleTo(gs, 0, cu.c, cu.r)) {
+            const cls = CLASSES[cu.cls]
+            const lines = [
+                { text: cls.name, color: CRIMSON },
+                { text: `HP ${cu.hp}/${cu.maxHp}`, color: '#ffffff' },
+            ]
+            if (gs.sel) {
+                const su = gs.units.find((x) => x.id === gs.sel.id)
+                const pv = su && su.alive ? previewOf(gs, su, cu) : null
+                if (pv) lines.push({
+                    text: pv.counter > 0 ? `deal ${pv.dmg} · take ${pv.counter}` : `deal ${pv.dmg} · safe`,
+                    color: pv.counter > 0 ? '#ff8a5c' : '#5ad462',
+                })
+            }
+            const ey = OY + hexY(cu.r) - gs.tiles[key(cu.c, cu.r)].elev * LIFT
+            drawCard(ctx, OX + hexX(cu.c, cu.r), ey, lines, 'rgba(229,72,77,0.8)', true, selRect)
+        }
     }
 
     // hit flashes
@@ -657,6 +804,19 @@ export function paint(ctx, gs, fx, now) {
         ctx.globalAlpha = 1
         return true
     })
+
+    // #6944 item 2 — the last-turn receipt rides the board's bottom shelf
+    // until the next strike or fall replaces it: the enemy turn's one-line
+    // log, readable at a glance instead of reconstructed from memory.
+    if (fx.lastLog) {
+        ctx.font = 'bold 8px monospace'
+        ctx.textAlign = 'center'
+        ctx.strokeStyle = 'rgba(0,0,0,0.75)'
+        ctx.lineWidth = 2.5
+        ctx.strokeText(fx.lastLog.text, VIEW_W / 2, VIEW_H - 6)
+        ctx.fillStyle = fx.lastLog.side === 1 ? 'rgba(229,72,77,0.9)' : 'rgba(255,210,62,0.85)'
+        ctx.fillText(fx.lastLog.text, VIEW_W / 2, VIEW_H - 6)
+    }
 
     ctx.restore()
 }

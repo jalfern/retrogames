@@ -25,7 +25,7 @@ export const HEX = 15                 // pointy-top hex radius (px)
 export const LIFT = 4                 // px of plate rise per elevation level
 export const TILES = COLS * ROWS
 export const CURSOR_REPEAT = 7        // ticks between cursor steps while held
-export const CPU_BEAT = 14            // ticks between enemy unit actions
+export const CPU_BEAT = 26            // ticks between enemy unit actions (#6944: 14 ≈ 0.23 s was a blur; 26 ≈ 0.43 s lets the eye follow each step)
 export const MAX_TURNS = 60           // the board never runs forever; a stall is a loss of nerve, not a draw
 
 export const CLASSES = {
@@ -363,6 +363,45 @@ export function targetsFrom(gs, u, c, r) {
         const d = hexDist(c, r, e.c, e.r)
         return d >= lo && d <= hi
     })())
+}
+
+// #6944 item 3 — the strike preview, in the sim's OWN arithmetic: the two
+// numbers a hovered target would trade. From the unit's current hex when its
+// range covers the target (the exact trade pressing A now delivers); when the
+// unit has not moved yet and the target only answers from a landing tile, the
+// best such tile's trade (most damage, then least counter) — the red ring
+// already promises the target is reachable. Exported: hexwardenscheck pins it
+// against attack()'s real law, counter included.
+export function previewOf(gs, u, target) {
+    if (!u || !u.alive || !target || !target.alive || u.side === target.side) return null
+    const [lo, hi] = CLASSES[u.cls].rng
+    // the trade from striking `target` while standing on (fc, fr). The counter
+    // rides attack()'s law verbatim: half the defender's own damageOf (floor,
+    // min 1), only when the target survives AND its range covers the strike
+    // hex — the proxy def carries the STRIKE hex so height/terrain read there.
+    const trade = (fc, fr) => {
+        const dmg = damageOf(gs, u, target, fc, fr)
+        const killed = target.hp - dmg <= 0
+        let counter = 0
+        if (!killed) {
+            const [dlo, dhi] = CLASSES[target.cls].rng
+            const d = hexDist(target.c, target.r, fc, fr)
+            if (d >= dlo && d <= dhi) counter = Math.max(1, Math.floor(damageOf(gs, target, { c: fc, r: fr, cls: u.cls }, target.c, target.r) / 2))
+        }
+        return { dmg, counter, from: [fc, fr] }
+    }
+    const dNow = hexDist(u.c, u.r, target.c, target.r)
+    if (dNow >= lo && dNow <= hi) return trade(u.c, u.r)
+    if (u.moved) return null   // spent its move: only the hex it stands on can strike
+    let best = null
+    for (const k of reachable(gs, u).keys()) {
+        const c = k % COLS, r = (k / COLS) | 0
+        const d = hexDist(c, r, target.c, target.r)
+        if (d < lo || d > hi) continue
+        const p = trade(c, r)
+        if (!best || p.dmg > best.dmg || (p.dmg === best.dmg && p.counter < best.counter)) best = p
+    }
+    return best
 }
 
 export function moveUnit(gs, id, c, r) {
@@ -1304,6 +1343,9 @@ export function confirmAt(gs, c, r) {
         const [lo, hi] = CLASSES[me.cls].rng
         const d = hexDist(from[0], from[1], u.c, u.r)
         if (d >= lo && d <= hi) attack(gs, me.id, u.id)
+        // #6944 item 5: a confirm that cannot land says so — out of range is
+        // a refusal, not a dropped click
+        else gs.events.push({ type: 'denied', at: [u.c, u.r] })
         return
     }
     if (u && u.side === 0 && u.id !== me.id && !u.acted && !me.moved) {
@@ -1314,6 +1356,9 @@ export function confirmAt(gs, c, r) {
     if (!me.moved) {
         if (moveUnit(gs, me.id, c, r)) { gs.sel = { id: me.id, moved: true }; gs.cursor.c = c; gs.cursor.r = r }
         else if (c === me.c && r === me.r) { waitUnit(gs, me.id) } // confirm on self = hold
+        // #6944 item 5: the move failed (out of reach / blocked) — the tap was
+        // not dropped, the ground refused. Evented so the shell can cue it.
+        else gs.events.push({ type: 'denied', at: [c, r] })
         return
     }
     // moved state: confirm on own hex = wait; anything else deselects
