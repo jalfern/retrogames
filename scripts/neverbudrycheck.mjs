@@ -22,7 +22,8 @@
 //      frozen (`waiting-jon`) feedback suppresses but never weakens (#3074),
 //      and an idle-kick meta-issue is not weakness of the game it cites
 //      (#3981), and naming is title-only — a pass body quoting sibling
-//      titles scores nobody (#4146).
+//      titles scores nobody (#4146), and QA's own work-item records are
+//      not builder weakness (#2910 — a complaint wearing `QA —` still is).
 //   5. the registry really enumerates (the pick must come from the shelf
 //      as it is, not from memory), and the alias + CORE entry exist so CI
 //      actually runs this file.
@@ -70,6 +71,11 @@ const idleDeclinesFrozen = (t) => /includes\('waiting-jon'\)/.test(t)
 // #3981: the phantom's reporter must not weaken the game it cites — the
 // weakestStage named-count must carry the meta-issue decline.
 const idleDeclinesPhantom = (t) => /idle-kick\/i\.test\(q\.title/.test(t) && /\\bKICK\\s\+\[A-Z0-9\]\/\.test\(q\.title/.test(t)
+// #2910: the named count must decline QA's own work-item records — the
+// `QA —` convention prefix AND the work-item shape must BOTH be present,
+// so a complaint wearing the prefix keeps its full power (#3981 boundary).
+const idleDeclinesQaPass = (t) => /QA\\s\*\[—–-\]/.test(t)
+    && /polish pass\(es\)\?\|polish round\|polish carry\|fidelity pass\|first-time player pass/.test(t)
 // #3479: the import regex must carry the default-alias branch — a shelf that
 // silently drops `import XGame from '../games/X'` mis-scores never-dry.
 const idleParsesDefaults = (t) => /\(\?:\\\{\[\^\}\]\*\\\}\|\\w\+\)\\s\+from/.test(t)
@@ -91,6 +97,7 @@ ok(kickWired(kick), 'idle-kick.mjs must answer KICK ... weak via weakestStage af
 ok(idleExports(idleLib), 'lib/idle.mjs must export weakestStage + parseRegistry + heldDirs')
 ok(idleDeclinesFrozen(idleLib), "weakestStage's named count must decline `waiting-jon` feedback (#3074 — an unactionable item is not weakness)")
 ok(idleDeclinesPhantom(idleLib), "weakestStage's named count must decline idle-kick meta-issues (#3981 — a report about the kick naming its own game is not weakness)")
+ok(idleDeclinesQaPass(idleLib), "weakestStage's named count must decline QA work-item records (#2910 — QA's own `QA —` passes stay with QA, #6178; the decline is the work-item shape, so a complaint wearing the prefix still counts)")
 ok(wardenNeverAsks(warden), 'warden.sh files a question — the warden never asks; only sessions ask, via jonq')
 ok(wardenNeverDryRung(warden), 'warden 4b must name the never-dry kick (#1571)')
 ok(jonqRefusesDry(jonqLib), 'validateAsk must refuse dry-queue asks (DRY_QUEUE_SHAPE)')
@@ -242,6 +249,49 @@ ok(weakestStage({ games: [{ dir: 'Ultima4', label: 'ULTIMA IV', gaps: [] }],
     heldDirs: [] }).dir === 'Ultima4',
 '#4146 boundary: a real complaint still weakens — title-named feedback keeps its full power whatever the body channel lost')
 
+// ---- QA's own work items are not builder weakness (#2910) ----------------
+// 2026-12-13 ~15:19Z: `KICK TIDAL RUSH -1 weak` on a gap-free shelf — the
+// score's only source was #6513 (`QA — TIDAL RUSH: polish pass (rung 14 —
+// the gate approach)`, `feedback`), a QA work item FORGE-QA files and claims
+// itself (#6178: the builder rung claims player bug reports; QA's `QA —`
+// passes stay with QA). When QA claimed the item the same shelf answered
+// NONE (building-qa hold) — the kick alternated with the lane that filed
+// it. The decline is the work-item SHAPE (convention prefix + work word),
+// so both #3074 boundaries hold: a complaint wearing `QA —` still scores,
+// and player-style feedback (no prefix) still scores.
+{
+    const workItems2910 = [
+        'QA — TIDAL RUSH: polish pass (rung 14 — the gate approach)',
+        'QA — DEFENDER: polish pass (post #7002 — the meteor kill is heard now)',
+        'QA — ULTIMA II: art & fidelity pass',
+        'QA — SUPER MARIO KART: polish round 3 (rocket-start juice, item fanfare, finish sting)',
+        'QA — ZELDA: first-time player pass (spawn under octorok fire, empty sword cave, jargon HUD)',
+        'QA — GRIND CITY: polish carry (post #6688 — the ULP band ships)',
+    ]
+    const shelf2910 = [
+        { dir: 'TidalRush', label: 'TIDAL RUSH', gaps: [] },
+        { dir: 'Defender', label: 'DEFENDER', gaps: [] },
+        { dir: 'Ultima2', label: 'ULTIMA II', gaps: [] },
+        { dir: 'SuperMarioKart', label: 'SUPER MARIO KART', gaps: [] },
+        { dir: 'Zelda', label: 'ZELDA', gaps: [] },
+        { dir: 'GrindCity', label: 'GRIND CITY', gaps: [] },
+    ]
+    ok(weakestStage({ games: shelf2910,
+        qaIssues: workItems2910.map((t) => ({ title: t, body: 'juice it', labels: ['feedback'] })),
+        heldDirs: [] }) === null,
+        '#2910: a gap-free game named only by QA work-item records scores 0 for the builder rung — never `KICK TIDAL RUSH -1 weak` from #6513\'s own shape (the #6513/#7035/#7054/#7046 family)')
+    ok(weakestStage({ games: [
+        { dir: 'Pong', label: 'PONG', gaps: [] },
+        { dir: 'Other', label: 'OTHER', gaps: [] },
+    ], qaIssues: [{ title: 'OTHER: the gate approach eats every speedrun', body: 'no QA record on the shelf names it', labels: ['feedback'] }], heldDirs: [] }).dir === 'Other',
+        '#2910 boundary: player-style feedback (no `QA —` prefix) naming a gap-free game still weakens — the decline is QA-record-shaped, not feedback-shaped')
+    ok(weakestStage({ games: [
+        { dir: 'Pong', label: 'PONG', gaps: [] },
+        { dir: 'Raccoon', label: 'RACCOON HEIST', gaps: [] },
+    ], qaIssues: [{ title: 'QA — RACCOON HEIST: the shell footer paints over the playfield bottom band', body: 'seen at 1x on desktop', labels: ['feedback'] }], heldDirs: [] }).dir === 'Raccoon',
+        '#2910 boundary: a complaint wearing the `QA —` prefix still weakens — the decline needs the work-item shape too (the RACCOON HEIST art-defect family)')
+}
+
 // ---- Restored subsections do not score (#3553 follow-up, 2026-11-26) ----
 // `### Restored in …` subsections inside Honest gaps are shipped history. The
 // old parser stopped only at h2 and counted nine restored Adventure bullets as
@@ -322,7 +372,7 @@ if (process.argv.includes('--mutant')) {
     const spec = {
         forge: [forgeMd, [rungPresent, rungAfterFlagship, stopOnFlagshipsGone, rungDemands]],
         kick: [kick, [kickWired]],
-        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleDeclinesPhantom, idleParsesDefaults]],
+        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleDeclinesPhantom, idleDeclinesQaPass, idleParsesDefaults]],
         warden: [warden, [wardenNeverAsks, wardenNeverDryRung]],
         jonqLib: [jonqLib, [jonqRefusesDry, jonqCapsTitle, flagIsRobotShaped]],
         jonqCli: [jonqCli, [cliChecksCap, sweepFlagsUnlabeled]],
@@ -337,6 +387,7 @@ if (process.argv.includes('--mutant')) {
         ['idle-kick stops at flagships', 'kick', (t) => t.replace(/\n\s*\|\| weakestStage\([\s\S]*?\)\n/, '\n')],
         ['waiting-jon filter removed (#3074)', 'idleLib', (t) => t.replace("includes('waiting-jon')", "includes('never-jon')")],
         ['phantom-meta decline removed (#3981)', 'idleLib', (t) => t.replace("if (/idle-kick/i.test(q.title || '') || /\\bKICK\\s+[A-Z0-9]/.test(q.title || '')) return false", '')],
+        ['QA work-item decline removed (#2910)', 'idleLib', (t) => t.replace(/if \(\/\^QA\\s\*\[—–-\][\s\S]*?return false/, '')],
         ['registry drops default imports (#3479)', 'idleLib', (t) => t.replace('(?:\\{[^}]*\\}|\\w+)', '(?:\\{[^}]*\\})')],
         ['warden files questions again', 'warden', (t) => t.replace('ACTIONS+=("questions:$N")', 'node "$REPO/scripts/jonq.mjs" ask --lane games --title t --question "queue empty, what next?" --option a --option b --default a; ACTIONS+=("questions:$N")')],
         ['warden forgets the rung', 'warden', (t) => t.replace(/IDLE NEVER-DRY KICK \(#869[^)]*\)/, 'IDLE FLAGSHIP KICK (#869)')],

@@ -271,6 +271,9 @@ const dirWords = (dir) => norm(String(dir).replace(/([a-z0-9])([A-Z])/g, '$1 $2'
 //   conservative (#3074).
 //   `waiting-jon` issues still OWN gaps (suppression, safe direction) but do
 //   not NAMED-count toward weakness (#3074 — see the law in the loop).
+//   QA's own work-item records (`QA — <GAME>: polish pass` and friends)
+//   likewise do not NAMED-count (#2910 — #6178: those passes stay with QA)
+//   but still own gaps (suppression stays).
 // heldDirs: dirs another lane is inside (building / building-qa titles).
 // Returns { game, dir, gap, index, score, weak: true } — gap/index point at
 // the oldest UNOWNED README gap (gap null + index -1 when the game is only
@@ -326,6 +329,25 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [] } = {}) 
             // #3093: same law — a fix owned by a hand-run lane (`lane:manual`)
             // is weakness no automatic lane may act on.
             if ((q.labels || []).includes('lane:manual')) return false
+            // #2910: QA's own work items are not builder weakness. FORGE-QA
+            // files polish work as `QA — <GAME>: <work item>` — polish pass,
+            // art & fidelity pass, polish round N, first-time player pass —
+            // with the `feedback` label, and #6178 keeps those passes with
+            // QA: the builder feedback rung claims PLAYER bug reports. Counting
+            // them scored the kick at the exact work a builder may not take:
+            // 2026-12-13, `KICK TIDAL RUSH -1 weak` on a gap-free README whose
+            // only named source was #6513 (`QA — TIDAL RUSH: polish pass
+            // (rung 14 — the gate approach)`), and the same shelf answered
+            // NONE the moment QA claimed the item (building-qa hold) — the
+            // kick alternated between KICK and NONE with the lane that filed
+            // it. The decline is the work-item SHAPE, not the `QA —` prefix:
+            // a complaint wearing the prefix still names weakness (`QA — PONG:
+            // kickback feel is dead` is #3981's own boundary; `QA — contra:
+            // scroll lock` is lanecheck A11e2). #3074 asymmetry holds: only
+            // false weakness is removed — ownership and holds are untouched,
+            // so a declined work item still SUPPRESSES the gaps it names.
+            if (/^QA\s*[—–-]/.test(q.title || '')
+                && /\b(polish pass(es)?|polish round|polish carry|fidelity pass|first-time player pass)\b/i.test(q.title || '')) return false
             // #3981: the phantom's own reporter is not weakness. Meta-issues
             // about the kick machinery quote the verdict (`KICK <GAME> …` in
             // caps, the kick's output format) or open with `idle-kick:` — and
