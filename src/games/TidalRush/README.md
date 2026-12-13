@@ -2078,6 +2078,63 @@ threshold one tick either way — deterministic per seed, invisible in play. The
 floor (0.12) keeps "every launch pops" (#3351) true: the pose never dies, it
 just stops lying.
 
+## Rung 39 — the seed lays the course: four distinct races, finally (#6847)
+
+### Measurement first (`/tmp/forge/probe-course.mjs`, `probe-gp.mjs`, `probe-old.mjs`, `probe-seed11.mjs`)
+
+`series.js` promises the season is "four distinct races" — `[A,B,A,B]` bays on
+four distinct seeds — but `buildCourse` only ever used the seed as `seed >>> 0`:
+gates sat at fixed base angles, so EVERY seed laid the same ellipse (baseline
+probe: 8 seeds → 1 layout; every GP base → 1 layout). The header claim was
+provably false, and the idle-kick read it (`KICK TIDAL RUSH 0 weak`).
+
+### Design: angular-only jitter on the SAME ellipse
+
+Radial variation was rejected: the prop, bay-bound and world-decoration systems
+are hard-coupled to the fixed ellipse. Instead gates 1..9 slide along the SAME
+ellipse inside their slot — `a_i = base_i + jit[i−1] · 2 · GATE_JITTER · slot`,
+`jit ∈ [−0.5, 0.5]` drawn from a chain LOCAL to `buildCourse`
+(`(seed >>> 0) ^ 0x9e3779b9` → `rnd`): zero new draws in `gs.rngS`, and
+`stateHash` never mixes geometry, so lockstep and determinism do not move. Gate
+0 stays pinned at −π/2 (the start/finish "off the beach"), so the grid
+(`g0 − 4/−9/−14`) and every lap-1 line never move. `< 0.5` keeps the cyclic
+order for every seed — a gate can never reach its neighbour's base angle.
+
+**GATE_JITTER = 0.08 is the MEASURED envelope, not the math max.** Win/loss is
+chaotically sensitive to gate geometry (pin scan: 0.24 fail, 0.20 pass, 0.16
+fail, 0.12/0.08/0.04 pass), and a broad 25-seed × 2-bay sweep (autoPad as the
+drivability proxy) wins 50/50 with zero pathologies at 0.08 — while 0.10–0.24
+each grow a stuck-in-the-chicane race (e.g. seed 11 storm lap 3 orbits a
+jittered gate ~25 s at 0.24; seed 11 storm was ALREADY a Kai loss pre-jitter,
+so those regressions are real, not baseline noise). 0.08 still lays genuinely
+distinct courses: gap spread 14–24 m per course vs the old uniform 38 m chord,
+GP race times 75–90 s, 8 seeds → 8 layouts, and every GP base → 4 distinct
+races.
+
+### The change (sim.js only — consumers untouched)
+
+`buildCourse` draws N_GATES−1 jitter values from the local chain and slides
+gates 1..9; the exported `GATE_JITTER` lets the checks bound the envelope. The
+arc index folds the negative beach wrap onto the far polyline side; spawns hang
+off the pinned gate 0, so nothing downstream moves.
+
+### The proof (`tidalcheck` §1b pins + the `courseflat` mutant)
+
+Nine pins: the jitter constant stays under the order limit; the same seed lays
+the same course twice; gate 0 is pinned for every seed; the grid never moves;
+every gate rides the fixed ellipse; gates 1..9 stay inside their slot envelope;
+the cyclic order holds with bounded gaps (interior ≥ (1−2·GATE_JITTER)·slot,
+wrap onto gate 0 ≥ (1−GATE_JITTER)·slot); distinct seeds lay distinct courses;
+and every GP base (0..63 verified) lays four distinct races. The `courseflat`
+mutant flattens the jitter — exactly the two distinctness pins go red.
+`tidalcheck` 507/507.
+
+Honest gaps: 0.08 is measured with autoPad as the drivability proxy over 25
+seeds × 2 bays — a human line can differ, and win/loss is chaotically
+sensitive, so any future geometry change re-runs the sweep before it merges.
+The jitter varies the RHYTHM on one ellipse; WR64's four courses also varied
+layout family.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
@@ -2141,6 +2198,14 @@ just stops lying.
   plus a seat-only drive-out tone), so a disciplined field visibly roosters
   its clean exits; ~~what stays open is the hull's reflection on the water
   plane~~ **CLOSED by rung 9** (a real planar mirror — engine note above).
+  ~~the GP promises four distinct races and ships the same ellipse four
+  times~~ **CLOSED by rung 39 (#6847)** — `buildCourse` ignored the seed's
+  layout and every seed raced one fixed ellipse; gates 1..9 now slide along
+  the SAME ellipse inside their slot (angular-only jitter, GATE_JITTER = 0.08
+  — the measured envelope; 0.10+ grows stuck-in-the-chicane races), gate 0
+  stays pinned so the grid never moves, and the jitter chain is local to the
+  course (zero new draws in the lockstep stream). Pinned by 9 §1b pins + the
+  `courseflat` mutant; every GP base lays four distinct races.
   Still missing: nothing queued on the #6168 chain beyond rung 13 — rung 11
   took the headland anchor, rung 12 the rim judgement and rung 13 the
   post-finish phantom gates, all off playtest/probe measurement (above); the
