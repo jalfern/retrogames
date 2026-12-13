@@ -77,6 +77,39 @@ function rockTiles() {
     return out
 }
 
+// Pixel-language helpers (#6857 art pass): the tile plane speaks in hard
+// axis-aligned rect fills, but the world plane used to draw its shapes as
+// anti-aliased vector paths (arc / ellipse / stroke / lineTo) — the one
+// language the machine never spoke. These redraw the same shapes as row runs
+// and stair steps: same palette, same sizes, same motion, hard edges.
+const pxDisc = (ctx, cx, cy, r) => {
+    for (let dy = -r; dy <= r; dy++) {
+        const w = Math.floor(Math.sqrt(r * r - dy * dy))
+        ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1)
+    }
+}
+const pxRing = (ctx, cx, cy, r, t) => {
+    const R = Math.round(r)
+    for (let dy = -R; dy <= R; dy++) {
+        const w = Math.round(Math.sqrt(Math.max(0, R * R - dy * dy)))
+        ctx.fillRect(cx - w, cy + dy, t, t)
+        ctx.fillRect(cx + w - t + 1, cy + dy, t, t)
+    }
+}
+const pxBlob = (ctx, cx, cy, rx, ry) => {
+    const ir = Math.floor(ry)
+    for (let dy = -ir; dy <= ir; dy++) {
+        const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / ry) * (dy / ry))))
+        ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1)
+    }
+}
+const pxDiamond = (ctx, cx, cy, hw, hh) => {
+    for (let dy = -hh; dy <= hh; dy++) {
+        const w = Math.round(hw * (1 - Math.abs(dy) / hh))
+        ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1)
+    }
+}
+
 // Depth dither (#5976): three ordered-dither patterns (Bayer 4×4, NES-era
 // two-colour dither, same language as the rock variants) that darken rock with
 // distance from the nearest air-facing face, so the mass carries ambient-
@@ -348,11 +381,13 @@ const MetroidGame = () => {
                 const px = ((bx % 2000) + 2000) % 2000
                 if (px >= VIEW_W + 120 || px <= -120) continue
                 const hgt = 60 + (i % 5) * 26
-                ctx.beginPath()
-                ctx.moveTo(px - 90, VIEW_H)
-                ctx.lineTo(px, VIEW_H - hgt)
-                ctx.lineTo(px + 90, VIEW_H)
-                ctx.fill()
+                // #6857: stair-step the silhouette in 2px rows — the same
+                // triangle spoken in the tile plane's hard-edge language
+                ctx.fillRect(px - 1, VIEW_H - hgt, 2, 2)
+                for (let dy = 2; dy < hgt; dy += 2) {
+                    const w = Math.round(90 * dy / hgt / 2) * 2
+                    ctx.fillRect(px - w, VIEW_H - hgt + dy, w * 2, 2)
+                }
             }
             // Impact shake (#6622): translate the WORLD plane only — sky, haze,
             // stars and ridges stay pinned, because metroidplay predicts their
@@ -504,21 +539,28 @@ const MetroidGame = () => {
                     ctx.fillRect(px, py + TS - 5, TS, 5)
                     ctx.fillStyle = '#c0392b'
                     for (let k = 0; k < 4; k++) {
-                        ctx.beginPath()
-                        ctx.moveTo(px + k * 4, py + TS - 4)
-                        ctx.lineTo(px + k * 4 + 2, py + 1)
-                        ctx.lineTo(px + k * 4 + 4, py + TS - 4)
-                        ctx.fill()
+                        // #6857: pixel spike — 1px rows widening downward
+                        for (let i = 0; i < TS - 4; i++) {
+                            const hw = Math.min(2, Math.floor((i / (TS - 5)) * 2 + 0.5))
+                            ctx.fillRect(px + k * 4 + 2 - hw, py + 1 + i, hw * 2 + 1, 1)
+                        }
                     }
                 } else if (t === CRACK) {
                     ctx.fillStyle = '#4a3320'
                     ctx.fillRect(px, py, TS, TS)
-                    ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 1.5
-                    ctx.beginPath()
-                    ctx.moveTo(px + 3, py + 1); ctx.lineTo(px + 7, py + 8); ctx.lineTo(px + 4, py + 15)
-                    ctx.moveTo(px + 11, py + 2); ctx.lineTo(px + 9, py + 9); ctx.lineTo(px + 13, py + 14)
-                    ctx.stroke()
-                    ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeRect(px + 0.5, py + 0.5, TS - 1, TS - 1)
+                    // #6857: cracks as 1px stair steps, keyline as four rects
+                    ctx.fillStyle = '#e67e22'
+                    const seg = (x0, y0, x1, y1) => {
+                        const n = Math.max(Math.abs(y1 - y0), 1)
+                        for (let i = 0; i <= n; i++) {
+                            ctx.fillRect(px + Math.round(x0 + (x1 - x0) * i / n), py + y0 + Math.round((y1 - y0) * i / n), 1, 1)
+                        }
+                    }
+                    seg(3, 1, 7, 8); seg(7, 8, 4, 15)
+                    seg(11, 2, 9, 9); seg(9, 9, 13, 14)
+                    ctx.fillStyle = 'rgba(0,0,0,.6)'
+                    ctx.fillRect(px, py, TS, 1); ctx.fillRect(px, py + TS - 1, TS, 1)
+                    ctx.fillRect(px, py, 1, TS); ctx.fillRect(px + TS - 1, py, 1, TS)
                 } else if (t === BULK) {
                     ctx.fillStyle = '#1d4d3a'
                     ctx.fillRect(px, py, TS, TS)
@@ -531,24 +573,26 @@ const MetroidGame = () => {
             }
             // beacons
             for (const b of gs.world.beacons) {
-                const px = b.x * TS + 8 - c.x, py = b.y * TS + 16 - c.y
+                const px = Math.round(b.x * TS + 8 - c.x), py = Math.round(b.y * TS + 16 - c.y)
                 const on = gs.save.x === b.x && gs.save.y === b.y
                 ctx.fillStyle = '#39404f'
                 ctx.fillRect(px - 2, py - 20, 4, 20)
                 const pulse = on ? 0.75 + 0.25 * Math.sin(gs.tick / 8) : 0.5 + 0.15 * Math.sin(gs.tick / 25)
                 ctx.fillStyle = on ? `rgba(255,190,70,${pulse.toFixed(2)})` : `rgba(150,190,220,${pulse.toFixed(2)})`
-                ctx.beginPath(); ctx.arc(px, py - 22, 5, 0, Math.PI * 2); ctx.fill()
-                ctx.strokeStyle = on ? 'rgba(255,190,70,0.35)' : 'rgba(150,190,220,0.3)'
-                ctx.beginPath(); ctx.arc(px, py - 22, 9 + (gs.tick % 30) * 0.25, 0, Math.PI * 2); ctx.stroke()
+                pxDisc(ctx, px, py - 22, 5)
+                // #6857: the halo is a pixel ring stepping one px every 4 ticks
+                ctx.fillStyle = on ? 'rgba(255,190,70,0.35)' : 'rgba(150,190,220,0.3)'
+                pxRing(ctx, px, py - 22, 9 + Math.floor((gs.tick % 30) * 0.25), 1)
             }
             // items
             for (const it of gs.world.items) {
                 if (it.taken) continue
-                const px = it.x * TS + 8 - c.x, py = it.y * TS + 8 - c.y + Math.sin(gs.tick / 14) * 2
+                const px = Math.round(it.x * TS + 8 - c.x)
+                const py = Math.round(it.y * TS + 8 - c.y + Math.sin(gs.tick / 14) * 2)
                 ctx.fillStyle = 'rgba(0,0,0,0.35)'
                 ctx.fillRect(px - 8, py - 8, 16, 16)
                 ctx.fillStyle = it.id === 'beam' ? '#39d2ff' : it.id === 'bomb' ? '#ff9f43' : '#ff5cf5'
-                ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill()
+                pxDisc(ctx, px, py, 6)
                 ctx.fillStyle = '#0b1020'
                 if (it.id === 'beam') ctx.fillRect(px - 4, py - 1, 8, 2)
                 else if (it.id === 'bomb') { ctx.fillRect(px - 1, py - 6, 2, 4) } else { ctx.fillRect(px - 3, py - 3, 6, 2); ctx.fillRect(px - 3, py + 1, 6, 2) }
@@ -556,50 +600,46 @@ const MetroidGame = () => {
             // relic: a pulsing gold shard
             {
                 const r = gs.world.relic
-                const px = r.x * TS + 8 - c.x, py = r.y * TS + 8 - c.y
+                const px = Math.round(r.x * TS + 8 - c.x), py = Math.round(r.y * TS + 8 - c.y)
                 const a = 0.6 + 0.4 * Math.sin(gs.tick / 9)
                 ctx.fillStyle = `rgba(255,215,80,${a.toFixed(2)})`
-                ctx.beginPath()
-                ctx.moveTo(px, py - 8); ctx.lineTo(px + 5, py); ctx.lineTo(px, py + 8); ctx.lineTo(px - 5, py)
-                ctx.fill()
-                ctx.strokeStyle = `rgba(255,240,180,${(a * 0.5).toFixed(2)})`
-                ctx.beginPath(); ctx.arc(px, py, 11 + (gs.tick % 26) * 0.2, 0, Math.PI * 2); ctx.stroke()
+                pxDiamond(ctx, px, py, 5, 8)
+                ctx.fillStyle = `rgba(255,240,180,${(a * 0.5).toFixed(2)})`
+                pxRing(ctx, px, py, 11 + Math.floor((gs.tick % 26) * 0.2), 1)
             }
             // crawlers
             for (const cr of gs.world.crawlers) {
                 if (!cr.alive) continue
-                const px = cr.x - c.x, py = cr.y - c.y
+                const px = Math.round(cr.x - c.x), py = Math.round(cr.y - c.y)
                 const legs = Math.floor(gs.tick / 6) % 2
-                ctx.strokeStyle = '#6d2f8f'; ctx.lineWidth = 2
+                // #6857: shins + feet as rect runs, body as a pixel blob
+                ctx.fillStyle = '#6d2f8f'
                 for (let k = 0; k < 3; k++) {
-                    ctx.beginPath()
-                    ctx.moveTo(px + 3 + k * 4, py + 6)
-                    ctx.lineTo(px + k * 4 + (legs ? 1 : 0), py + 11)
-                    ctx.stroke()
+                    ctx.fillRect(px + 3 + k * 4, py + 6, 1, 4)
+                    ctx.fillRect(px + k * 4 + (legs ? 1 : 0), py + 10, 2, 1)
                 }
                 ctx.fillStyle = '#8e44ad'
-                ctx.beginPath(); ctx.ellipse(px + 7, py + 5, 7, 4.5, 0, 0, Math.PI * 2); ctx.fill()
+                pxBlob(ctx, px + 7, py + 5, 7, 4.5)
                 ctx.fillStyle = '#ff4d4d'
                 ctx.fillRect(px + (cr.dir > 0 ? 10 : 2), py + 3, 2, 2)
             }
             // bombs + booms
             for (const b of gs.bombs) {
-                const px = b.x - c.x, py = b.y - c.y
+                const px = Math.round(b.x - c.x), py = Math.round(b.y - c.y)
                 ctx.fillStyle = '#ffb14d'
-                ctx.beginPath(); ctx.arc(px + 5, py + 5, 5, 0, Math.PI * 2); ctx.fill()
+                pxDisc(ctx, px + 5, py + 5, 5)
                 ctx.fillStyle = b.fuse % 8 < 4 ? '#fff' : '#e74c3c'
                 ctx.fillRect(px + 4, py - 2, 2, 3)
             }
             for (const bo of gs.booms) {
                 const k = (gs.tick - bo.t) / 18
-                const px = bo.x - c.x, py = bo.y - c.y
-                ctx.strokeStyle = `rgba(255,${Math.floor(200 - k * 140)},60,${(1 - k).toFixed(2)})`
-                ctx.lineWidth = 3
-                ctx.beginPath(); ctx.arc(px, py, 6 + k * 26, 0, Math.PI * 2); ctx.stroke()
+                const px = Math.round(bo.x - c.x), py = Math.round(bo.y - c.y)
+                ctx.fillStyle = `rgba(255,${Math.floor(200 - k * 140)},60,${(1 - k).toFixed(2)})`
+                pxRing(ctx, px, py, Math.round(6 + k * 26), 2)
             }
             // beams
             for (const s of gs.shots) {
-                const px = s.x - c.x, py = s.y - c.y
+                const px = Math.round(s.x - c.x), py = Math.round(s.y - c.y)
                 ctx.fillStyle = '#7dffd8'
                 ctx.fillRect(px, py, 8, 3)
                 ctx.fillStyle = '#fff'
