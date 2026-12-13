@@ -420,7 +420,12 @@ export default function MarioKart() {
                 ctx.textAlign = 'center'
                 ctx.font = 'bold 48px monospace'
                 ctx.fillStyle = g.phase === 'race' ? '#20e020' : '#f8f8f8'
-                ctx.fillText(g.phase === 'race' ? 'GO!' : String(Math.ceil(g.count / 60)), W / 2, 120)
+                // #6997 — the countdown face is 3-2-1 repo-wide: the sim's count
+                // events fire [3,2,1] and the attract copy says 3-2-1, but raw
+                // ceil(190/60) = 4 flashed a 4 for the first 9 ticks of every
+                // race. Clamp to the first announced digit; kartcheck pins both
+                // sides of that contract.
+                ctx.fillText(g.phase === 'race' ? 'GO!' : String(Math.min(3, Math.ceil(g.count / 60))), W / 2, 120)
                 ctx.textAlign = 'left'
             }
         }
