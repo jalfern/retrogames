@@ -419,6 +419,28 @@ section('THE ENTRANCE IS HEARD (#7003)')
     }
 }
 
+// #7033 — the tube hears them move. The entrance blip (#7003) announced
+// arrivals, but enemies crossed the tube in silence until the rim alarm took
+// over. The renderer now hums a faint per-type warble for the most rim-ward
+// mid-tube enemy: flip clicks alternate with flipDir, pulse climbs a step per
+// stage, spin dives low and long. Render-only by law — the pins audit the
+// source and prove the sim never learned about it.
+section('THE MOVEMENT IS HEARD (#7033)')
+{
+    const src = readFileSync(new URL('../src/games/Tempest/index.jsx', import.meta.url), 'utf8')
+    const at = src.indexOf('if (--sustainT <= 0)')
+    const end = src.indexOf('// ------------------------------------------------------------- render', at)
+    const block = at >= 0 && end > at ? src.slice(at, end) : ''
+    ok('the renderer hums a per-type warble while enemies cross the tube', at >= 0 && end > at, 'no sustain block in index.jsx')
+    ok('the warble stays faint — four 0.01x volumes, under the kill\'s 0.05', (block.match(/0\.01\d/g) || []).length >= 4, block.slice(0, 120))
+    ok('flip clicks alternate with the flip direction', /flipDir > 0 \? 150 : 186/.test(block), block.slice(0, 120))
+    ok('pulse climbs a step per stage', /lead\.stage \* 70/.test(block), block.slice(0, 120))
+    ok('spin dives low and long', /lead\.diving \? 74 : 118/.test(block) && /diving \? 0\.07 : 0\.05/.test(block), block.slice(0, 120))
+    ok('the warble is placed at the enemy longitude (pan)', /posAt\(/.test(block) && /pan/.test(block), block.slice(0, 120))
+    ok('the warble paces itself — a slow pulse, not a buzz', /sustainT = 18/.test(block), block.slice(0, 120))
+    ok('the warble never touches the sim — sim.js stays silent about it', !/sustainT|warble/.test(readFileSync(new URL('../src/games/Tempest/sim.js', import.meta.url), 'utf8')), 'sim.js mentions the warble')
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     section('MUTANTS (each must be CAUGHT — the check must go red)')
