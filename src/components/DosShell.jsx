@@ -562,10 +562,20 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // over. Escape from Mount Pandemonium is the cold-night Ultima — a moonlit
   // silver-blue register, the box-art mood, in key with the card's own ridges
   // and clear of U1's ember and U2's amethyst. End-to-end via the same triplet.
+  // #7133 — Ultima IV had been greeting in the same default copper as V, and
+  // its card fought itself: the ridge band below the ink is midnight blue, so
+  // the house copper rim-light and mist sat off-key against the landscape they
+  // hovered over — the same tension #7118 resolved for U3. Quest of the Avatar
+  // is the dawn Ultima — Britannia at first light over the eight virtues — so
+  // its register is verdigris, the patina of the Avatar's own bronze: cool
+  // enough to sit in key with the card's midnight ridges, and clear of U1's
+  // ember, U2's amethyst, U3's moonlit and the house copper U5 keeps.
+  // End-to-end via the same triplet.
   const accent = {
     I: { ink: '#e0764d', hot: '#ffd9c0', glow: '224,118,77', plate: '#ff9d70' },
     II: { ink: '#c9a8ff', hot: '#f0e6ff', glow: '201,168,255', plate: '#d9c2ff' },
     III: { ink: '#9fb8d8', hot: '#e8f1ff', glow: '159,184,216', plate: '#bcd2ea' },
+    IV: { ink: '#7ab894', hot: '#e3f4e9', glow: '122,184,148', plate: '#95d3af' },
   }[numeral]
     || { ink: '#d6ab71', hot: '#f3dca9', glow: '214,171,113', plate: '#f0c274' }
 
