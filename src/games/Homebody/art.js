@@ -819,40 +819,81 @@ export function drawPerson(ctx, p, t, active, fx = null, lean = 0, stride = null
     }
 }
 
+// #6966 art pass: a resident is a person, not a blob. The shirt keeps its hue
+// as the base but carries a lit shoulder row, a shadow side column and a hem,
+// all derived from that one hue; the sleeves sit a step darker than the torso
+// with a skin hand at the cuff; the trousers are slate with a shoe pixel that
+// plants at each step; the face keeps a neck shade, a mouth and a side-swept
+// fringe. Everything within the sprite's ~20px, PC-2000-era budget — no assets.
+export function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16)
+    const ch = (v) => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)))
+    const r = ch((n >> 16) & 255), g = ch((n >> 8) & 255), b = ch(n & 255)
+    return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`
+}
+
 function body(ctx, p, t, bob, fx = null, lean = 0, stride = null) {
     const x = Math.round(p.x), y = Math.round(p.y)
     const leg = p.path && p.path.length ? Math.sin(p.walkPhase * 2) * 3 : 0
-    // legs
-    ctx.fillStyle = '#3c2a17'
+    const lit = shade(p.hue, 0.22)
+    const dark = shade(p.hue, -0.3)
+    const sleeve = shade(p.hue, -0.14)
+    // legs — slate trousers, a shoe pixel plants each foot at the hem
+    ctx.fillStyle = '#2f2b33'
     ctx.fillRect(x - 4, y + 2 + Math.max(0, leg), 3, 9 - Math.max(0, leg))
     ctx.fillRect(x + 1, y + 2 + Math.max(0, -leg), 3, 9 - Math.max(0, -leg))
-    // torso
+    ctx.fillStyle = '#141019'
+    ctx.fillRect(x - 4, y + 9 + Math.max(0, leg), 3, 2)
+    ctx.fillRect(x + 1, y + 9 + Math.max(0, -leg), 3, 2)
+    // torso — the hue keeps its identity; light and shadow give it a body
     ctx.fillStyle = p.hue
     ctx.fillRect(x - 5, y - 6 + bob, 10, 10)
-    ctx.fillStyle = 'rgba(0,0,0,0.15)'
-    ctx.fillRect(x - 5, y + 1 + bob, 10, 2)
-    // arms — fx 'wave' (#2599 item 2): the meet-up greeting — the host's arm
+    ctx.fillStyle = lit
+    ctx.fillRect(x - 5, y - 6 + bob, 10, 2)
+    ctx.fillStyle = dark
+    ctx.fillRect(x + 3, y - 4 + bob, 2, 8)
+    ctx.fillRect(x - 5, y + 2 + bob, 10, 2)
+    // arms — sleeves a step off the torso, a hand at the cuff.
+    // fx 'wave' (#2599 item 2): the meet-up greeting — the host's arm
     // goes up and pumps, a hand on top; everyone else keeps arms at rest.
-    ctx.fillStyle = p.hue
+    ctx.fillStyle = sleeve
     ctx.fillRect(x - 7, y - 5 + bob - leg * 0.5, 2, 7)
+    ctx.fillStyle = '#e8c29a'
+    ctx.fillRect(x - 7, y + bob - leg * 0.5, 2, 2)
     if (fx === 'wave') {
         const pump = Math.sin(t * 14) > 0 ? 0 : 2
+        ctx.fillStyle = sleeve
         ctx.fillRect(x + 5, y - 9 + bob - pump, 2, 5)
         ctx.fillStyle = '#e8c29a'
         ctx.fillRect(x + 5, y - 11 + bob - pump, 2, 2)
-    } else ctx.fillRect(x + 5, y - 5 + bob + leg * 0.5, 2, 7)
+    } else {
+        ctx.fillStyle = sleeve
+        ctx.fillRect(x + 5, y - 5 + bob + leg * 0.5, 2, 7)
+        ctx.fillStyle = '#e8c29a'
+        ctx.fillRect(x + 5, y + bob + leg * 0.5, 2, 2)
+    }
     // head
     ctx.fillStyle = '#e8c29a'
     ctx.beginPath(); ctx.arc(x, y - 11 + bob, 5.4, 0, 7); ctx.fill()
-    // hair
+    // hair — the crown arc shifts a pixel left so the sweep reads as part:
+    // hair volume over the left temple, a sliver of forehead at the right.
+    // (No brow or temple blocks: at this sprite scale any dark pixel touching
+    // the eye row merges with the eyes into a sunglass band — verified twice
+    // in shot loops; the arc's own chord already clears the eyes by design.)
     ctx.fillStyle = p.name === 'Fern' ? '#2f7d3a' : p.name === 'Mira' ? '#7a4a28' : p.name === 'Ivy' ? '#5d3b63' : '#3c2a17'
-    ctx.beginPath(); ctx.arc(x, y - 12.4 + bob, 5.4, Math.PI, 0); ctx.fill()
+    ctx.beginPath(); ctx.arc(x - 1, y - 12.4 + bob, 5.4, Math.PI, 0); ctx.fill()
+    // neck shade — a step of darker skin under the chin, on the collar
+    ctx.fillStyle = '#d8ab80'
+    ctx.fillRect(x - 1, y - 6 + bob, 2, 2)
     // eyes — on a cold war they turn away from the partner (#2076); on a stroll
     // they turn TOWARD it (#2618 item 1) — mid-route the pair talks faces.
     ctx.fillStyle = '#241a10'
     const ex = (stride ? stride.face * 1.4 : p.face >= 0 ? 1.4 : -1.4) + (fx === 'cold' ? lean * 1.1 : 0)
     ctx.fillRect(x - 2 + ex, y - 12 + bob, 1.4, 1.6)
     ctx.fillRect(x + 1 + ex, y - 12 + bob, 1.4, 1.6)
+    // mouth — one pixel line below the eyes, riding the facing
+    ctx.fillStyle = '#a8674a'
+    ctx.fillRect(x - 1 + ex * 0.6, y - 9 + bob, 2, 1)
     // #2076: mid-spat the brows knife down toward the partner
     if (fx === 'spat') {
         ctx.fillStyle = '#5a2018'
