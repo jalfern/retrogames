@@ -7,7 +7,7 @@ import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePa
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
 import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, chipDocked } from './padFit'
-import { currentPadType, typesFor, setPadType, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
+import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, verbOf } from './padSkin'
 import { CrossVisual } from './padCross'
 import { audioController } from '../utils/AudioController.js'
@@ -139,6 +139,16 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // bar (landscape full pad) would lift it over the playfield's centre text.
     // The law is pure in padFit (chipDocked) so padtypecheck pins it directly.
     const chipDock = chipDocked(barH, vp.h)
+    // #7040 — publish where the chip rides: the shell footer (App.jsx Layout)
+    // yields the top chrome band while the docked chip competes with it on
+    // padBand phones. Only a drawn chip competes — the chip exists when the
+    // game offers a real type choice. Unmount frees the band for the next
+    // route (the store keeps the last state; the footer must not stay faded).
+    const chipShown = typesFor(pad).length > 1
+    useEffect(() => {
+        setChipDocked(chipDock && chipShown)
+    }, [chipDock, chipShown])
+    useEffect(() => () => setChipDocked(false), [])
     const measureFit = useCallback(() => {
         const el = padRef.current
         if (!el) return

@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useCallback, useMemo, Suspense } from 'react'
+import { useState, useEffect, useContext, useCallback, useMemo, Suspense, useSyncExternalStore } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { GAMES } from './config/games'
 import GamesList from './components/GamesList'
@@ -10,7 +10,8 @@ import ClapTest from './pages/ClapTest'
 import { PadContext } from './components/padContext'
 import { GameLabelContext } from './components/gameLabelContext'
 import { padButton, extraButtonsOf } from './components/gamepadMap'
-import { configurePadTypes } from './components/padTypes'
+import { configurePadTypes, getChipDocked, subscribeChipDocked } from './components/padTypes'
+import { footerYields } from './components/padFit'
 import { methodOf } from './utils/onePad'
 import ArcadeShowcase from './pages/ArcadeShowcase'
 import ForgeBoard from './pages/ForgeBoard'
@@ -152,6 +153,16 @@ function Layout({ children }) {
     return () => mq.removeEventListener('change', on)
   }, [])
 
+  // #7040 — the type chip's home (padTypes' chip-dock store): on padBand
+  // phones the footer and the #7019-docked chip compete for the TOP band; the
+  // footer yields (fades) while the chip rides it — decoration yields to
+  // function. useSyncExternalStore, not useState+effect: the pad's effect
+  // fires BEFORE Layout's (children first), so a dock write can land between
+  // render and subscribe — and the external-store contract re-reads the
+  // snapshot right after subscribing, catching exactly that write (the same
+  // race configurePadTypes re-fires for, #3108).
+  const chipDock = useSyncExternalStore(subscribeChipDocked, getChipDocked)
+
   return (
     <GameLabelContext.Provider value={contextValue}>
       {/* #2155: `shell-viewport` = 100dvh (visible area) with a 100vh fallback.
@@ -163,7 +174,7 @@ function Layout({ children }) {
 
         {/* Footer Label (a route can opt out — MYST's caption bar owns the bottom) */}
         {info.footer !== 'none' && (
-          <div className={`fixed left-0 right-0 text-center pointer-events-none opacity-40 hover:opacity-100 transition-opacity duration-500 flex flex-col items-center gap-1`} style={padBand ? { top: 'calc(0.375rem + var(--sat, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' } : { bottom: 'calc(2rem + var(--sab, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' }}>
+          <div data-footer="1" className={`fixed left-0 right-0 text-center pointer-events-none transition-opacity duration-500 flex flex-col items-center gap-1 ${footerYields(padBand, chipDock) ? 'opacity-0' : 'opacity-40 hover:opacity-100'}`} style={padBand ? { top: 'calc(0.375rem + var(--sat, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' } : { bottom: 'calc(2rem + var(--sab, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' }}>
             <h1 className={`${textColor} font-mono text-sm tracking-widest border-b-2 border-transparent ${borderColor} inline-block pb-1`}>
               JALFERN.COM
             </h1>

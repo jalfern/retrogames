@@ -113,6 +113,37 @@ export function setPadType(pad, type) {
     return t
 }
 
+// --- chip-dock store (#7040) -------------------------------------------------
+// VirtualControls writes where the type chip rides (docked in the top chrome
+// band per the #7019 law, vs above the bar); App.jsx's Layout reads it so the
+// JALFERN.COM footer can yield the top band it would compete with on padBand
+// phones. Same one-line contract as the padtype store above: window
+// CustomEvent 'retrogames:chipdock' with { detail: { docked } }. Kept here
+// (not in React state) so the writer and the reader stay decoupled.
+let chipDockNow = false
+
+export function setChipDocked(docked) {
+    docked = docked === true
+    if (docked === chipDockNow) return
+    chipDockNow = docked
+    window.dispatchEvent(new CustomEvent('retrogames:chipdock', { detail: { docked } }))
+}
+
+export function getChipDocked() {
+    return chipDockNow
+}
+
+// The React-side subscribe half (useSyncExternalStore): the callback only
+// signals "re-read me" — the snapshot above is the single source of truth.
+// useSyncExternalStore re-reads the snapshot right after subscribing, which
+// is what catches a dock write that lands between Layout's render and its
+// subscribe (the pad's effect fires first — children before parents).
+export function subscribeChipDocked(cb) {
+    const on = () => cb()
+    window.addEventListener('retrogames:chipdock', on)
+    return () => window.removeEventListener('retrogames:chipdock', on)
+}
+
 // --- tilt (pure part) ---------------------------------------------------------
 // DeviceOrientation gives beta (front/back) and gamma (left/right) in degrees
 // about the DEVICE; the game wants them about the SCREEN. Rotating the delta

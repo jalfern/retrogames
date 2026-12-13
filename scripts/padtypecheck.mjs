@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { validPad } from '../src/components/gamepadMap.js'
 import { dirsFrom, STICK_TRAVEL } from '../src/components/virtualDir.js'
-import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX } from '../src/components/padFit.js'
+import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX, footerYields } from '../src/components/padFit.js'
 // padTypes imports its siblings extensionless (Vite style) — bundle it the
 // way the browser gets it, then import the result.
 const bundle = await build({
@@ -35,6 +35,7 @@ const padTypesMod = await import(
 const {
     PAD_TYPES, PAD_TYPE_LABELS, defaultTypeFor, typesFor, resolveType,
     configurePadTypes, currentPadType, setPadType, padTypeConfig,
+    getChipDocked, setChipDocked, subscribeChipDocked,
     TILT_MAX_DEG, TILT_DEAD, tiltVec, tiltDeadZoned,
 } = padTypesMod
 const tiltDirs = (v) => v * STICK_TRAVEL
@@ -105,6 +106,22 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     setPadType({ layout: 'stick', buttons: [] }, 'dpad')
     ok(store['retrogames:padtype:/marble-madness'] === 'tilt', 'a foreign pad cannot scribble the stored choice')
     ok(!!padTypeConfig(), 'config readable')
+    // #7040 — the chip-dock store: write lands in the snapshot, fires the
+    // one-line event, and a repeat write is a no-op (no event storm). The
+    // subscribe half binds that event for useSyncExternalStore's re-read.
+    ok(getChipDocked() === false, 'the chip starts above the bar — nothing docked (#7040)')
+    let dockBinds = 0
+    globalThis.window.addEventListener = (name) => { if (name === 'retrogames:chipdock') dockBinds++ }
+    const unsubDock = subscribeChipDocked(() => {})
+    ok(dockBinds === 1 && typeof unsubDock === 'function', 'subscribeChipDocked binds the chipdock event and returns its unsubscribe (#7040)')
+    setChipDocked(true)
+    ok(getChipDocked() === true, 'the dock write lands in the snapshot (#7040)')
+    ok(listeners.some((e) => e.detail && e.detail.docked === true), 'the dock event fires with the state (#7040)')
+    const beforeDock = listeners.length
+    setChipDocked(true)
+    ok(listeners.length === beforeDock, 'a repeat write is a no-op — no event storm (#7040)')
+    setChipDocked(false)
+    ok(getChipDocked() === false, 'the unmount reset frees the snapshot (#7040)')
 }
 
 // --- 4. tilt math ---
@@ -300,6 +317,20 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(CHIP_DOCK_BAND > 0 && CHIP_DOCK_BAND < 0.5 && CHIP_DOCK_TOP_PX > 0, 'the dock law constants are sane (band inside the bottom half, a real top padding)')
     ok(vc.includes('chipDocked(barH, vp.h)'), 'VirtualControls derives the chip home from the pure law (#7019)')
     ok(/data-vc="typecycle"[\s\S]{0,900}?top: 'calc\(0\.75rem \+ env\(safe-area-inset-top\)\)'[\s\S]{0,200}?bottom: `calc\(0\.5rem/.test(vc), 'the chip branches: docked = top chrome band, at home = above the bar (#7019)')
+    // #7040 — the footer-yield law: the JALFERN.COM footer owns the TOP band
+    // on padBand phones; the #7019-docked chip competes there on short
+    // landscape (480×320-class). Decoration yields to function — and only
+    // then. Pinned as the pure law on all four combinations, then the
+    // wiring on both ends of the chipdock store.
+    ok(footerYields(true, true) === true, 'padBand phone + docked chip: the footer yields its band (#7040)')
+    ok(footerYields(false, true) === false, 'desktop (footer owns the BOTTOM band): the docked chip never competes — no yield (#7040)')
+    ok(footerYields(true, false) === false, 'padBand phone + chip above the bar: the footer keeps the band (#7040)')
+    ok(footerYields(false, false) === false, 'nothing docked, desktop footer: no yield (#7040)')
+    ok(vc.includes('setChipDocked(chipDock && chipShown)'), 'VirtualControls publishes the chip home — only while a chip is actually drawn (#7040)')
+    ok(vc.includes('useEffect(() => () => setChipDocked(false), [])'), 'unmounting the pad frees the top band for the next route (#7040)')
+    ok(app.includes('useSyncExternalStore(subscribeChipDocked, getChipDocked)'), 'Layout subscribes through the external-store contract — the snapshot re-read catches the pad-fires-first race, no setState-in-effect (#7040)')
+    ok(/footerYields\(padBand, chipDock\)/.test(app), 'the footer yield is the pure law gated on padBand — not a raw boolean (#7040)')
+    ok(app.includes('data-footer="1"'), 'the footer carries a probe hook so the live arm can find it (#7040)')
     const pcx = readFileSync(new URL('../src/components/padCross.jsx', import.meta.url), 'utf8')
     ok(pcx.includes('data-vc="dpadcross"') && pcx.includes('function crossPath('), 'padCross.jsx draws the moulded cross (visual only)')
     ok(pcx.includes('crossPath(a, R, r)') && pcx.includes("'Z'"), 'the plus path is one closed shape')
