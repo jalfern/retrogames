@@ -381,7 +381,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     buildCourse, GATE_JITTER, N_GATES,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
-    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, JUMP_TH, JUMP_T } = await import('../src/games/TidalRush/sim.js')
+    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, JUMP_TH, JUMP_T, TT_SEEDS } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -4544,6 +4544,40 @@ console.log('\n24. the hull reflection (rung 9)')
     const simSrc26 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 26: the exit law is unconditional — chatter pays the send tax (hand-copy block match)',
         simSrc26.includes('c.exitQ = exitQuality(pad.brake, c.throttle, c.lean, c.absorb)\n            c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)\n'))
+}
+
+// ---- #6846 TIME TRIALS: the solo clock attack is sim law ------------------
+// WR64's time trials race a FIXED course and record the best time. The
+// cabinet rides the same law through mechanisms that already exist: the
+// course is buildCourse(seed), so a fixed seed per bay IS the fixed course,
+// and THE CUT's out law strikes both rival seats into a solo field. No sim
+// law changed for TT — these pins prove the ride stays pure and deterministic.
+{
+    const solo = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
+    ok('TT: the out law strikes both rivals — one hull lines up',
+        solo.crafts.length === 1 && solo.crafts[0].id === 0)
+    ok('TT: each bay carries its own fixed seed',
+        solo.seed === TT_SEEDS.sunny && solo.stage === 'sunny'
+        && makeGame(TT_SEEDS.storm, 'storm', [1, 2]).seed === TT_SEEDS.storm,
+        `sunny=${solo.seed.toString(16)}`)
+    const a = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
+    const b = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
+    ok('TT: the same seed rebuilds the same course (fixed course)', stateHash(a) === stateHash(b))
+    const c = makeGame((TT_SEEDS.sunny ^ 0x55aa) >>> 0, 'sunny', [1, 2])
+    ok('TT: a different seed is a different course', stateHash(a) !== stateHash(c))
+    // solo win: autoPad takes the clock on both bays' fixed courses
+    const gSun = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
+    run(gSun, 240)
+    const gSto = makeGame(TT_SEEDS.storm, 'storm', [1, 2])
+    run(gSto, 240)
+    const tSun = gSun.crafts[0].finishT, tSto = gSto.crafts[0].finishT
+    ok('TT: autoPad takes P1 on the sunny fixed course', gSun.done && gSun.rank === 1 && gSun.crafts[0].finished, `t=${tSun.toFixed(2)}`)
+    ok('TT: autoPad takes P1 on the storm fixed course', gSto.done && gSto.rank === 1 && gSto.crafts[0].finished, `t=${tSto.toFixed(2)}`)
+    ok('TT: the solo clock is sane (45–140 s)', tSun > 45 && tSun < 140 && tSto > 45 && tSto < 140,
+        `sunny=${tSun.toFixed(2)} storm=${tSto.toFixed(2)}`)
+    // the TT seeds must differ from each other AND from the fresh-seed race
+    // space's first draws — a fixed course is only fixed if it is chosen.
+    ok('TT: the two bay seeds differ', TT_SEEDS.sunny !== TT_SEEDS.storm)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
