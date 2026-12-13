@@ -547,16 +547,22 @@ export function plan(seed = 0, { players = 1, maxTicks = 120000, stopAtLevel = n
     if (livesOverride !== null) gs.lives = livesOverride
     const script = []
     let deaths = 0
-    let lastLives = gs.lives
     while (!gs.end && script.length < maxTicks) {
         const inputs = gs.players.map((pl, i) => decide(gs, i))
         script.push(players === 1 ? inputs[0] : inputs)
         step(gs, inputs)
         // the live game drains its event log every frame (index.jsx); the
         // planner must too — every rollout clone carries the log, and an
-        // undrained one turns plan() quadratic in run length
-        if (gs.events.length) gs.events.length = 0
-        if (gs.lives < lastLives) { deaths++; lastLives = gs.lives }
+        // undrained one turns plan() quadratic in run length. Counting the
+        // deaths BEFORE draining is free — reading the log is linear, the
+        // quadratic blowup is keeping it — and it is the only honest counter:
+        // a lives-delta goes stale for good after a 1up (#7153: seed 0
+        // crosses the 20,000 extra life and really dies 4 times, the delta
+        // counted 3), and a death sharing a frame with a 1up would vanish.
+        if (gs.events.length) {
+            for (const ev of gs.events) if (ev.type === 'death') deaths++
+            gs.events.length = 0
+        }
         if (stopAtLevel !== null && gs.level >= stopAtLevel && gs.levelPhase === 'clear') break
     }
     return {
