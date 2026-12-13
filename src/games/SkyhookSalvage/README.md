@@ -21,7 +21,7 @@ that don't need it. **Every mesh, texture and sound is generated at runtime.** N
 | `index.jsx` | renderer, camera, input, HUD, run flow, event juice | rules |
 
 `sea.js` and `sim.js` import cleanly into **plain Node**. That is not tidiness — it is what
-lets `npm run skyhookcheck` audit the whole salvage cycle (144 assertions, 21 mutants, a
+lets `npm run skyhookcheck` audit the whole salvage cycle (232 assertions, 30 mutants, a
 five-seed win proof) in about a second, with no browser, before a pixel is drawn. The sim is
 pure and seeded: one seed + one pad ⇒ one hash stream, tick for tick.
 
@@ -609,3 +609,22 @@ moves the sim, by design.
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done
 attract sim re-seeds. If the attract ship can clear an area, the rules are sound.
+
+## The survey vantage — the ring stays in frame (QA polish, #6948 = #6945 item 1)
+
+The survey ring is 24 m and the wreck is a distant smudge; at cruise altitude the *target*
+dropped out of frame, so the act of choosing where to survey happened blind (#6945 item 1).
+
+`surveyVantage(g)` in the sim is a pure law: the nearest unsurveyed wreck, `want = 1` inside
+`VANTAGE_FULL` (34 m), a linear ramp to 0 at `VANTAGE_IN` (90 m), and 0 once every wreck is
+surveyed (nothing left to show — the camera rides home). The renderer eases a `vantageBlend`
+toward `want` and, while it rides, pulls the chase cam +20 m back and +20 m up and drops the
+look target onto the wreck's ring (water +6 m) — the target sits framed from the whole ramp in,
+and the blend rides the same ramp the law computes. `warpWreck(i, dist)` (DEV) parks the ship
+`dist` metres off wreck `i` so the frame is photographable from the check; `vantage()` reads
+`{idx, dist, want, blend}` back.
+
+It is presentation-only: the law never mutates, the hash is blind to the camera, and the work
+cam still owns the frame while the winch is working (workBlend applies after the vantage lerp).
+`skyhookcheck` §20 pins the target pick, the ramp midpoint and endpoints, the surveyed skip,
+all-surveyed zero, hash purity, and three render mirrors.

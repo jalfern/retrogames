@@ -308,6 +308,7 @@ const {
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
     contractBoard, boardDirty, rigDeckY, rigPay, quotaPay,
     cellTease, TEASE_REACH, salvageTarget,
+    surveyVantage, VANTAGE_IN, VANTAGE_FULL,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh, buildRig, TIER_BEACON, tierBeacon, TIER_FLARE, tierFlare } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -2382,6 +2383,110 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             src.includes('const tg = playing && !devCam ? salvageTarget(gs) : null') &&
             src.includes('if (tmpV.z > 1) { nx = -nx; ny = -ny }'),
             'the chevron must project, flip behind, and hide on-frame')
+    }
+}
+
+// — 20. the survey vantage (#6948, #6945 item 1) — the hull hid where you
+// were going: on every approach the wreck ring went under the envelope and
+// the column read only at the bottom edge. The law names the nearest
+// UNSURVEYED wreck and how hard the chase rig wants to sit high and back:
+// 1 inside VANTAGE_FULL, a linear ramp to 0 at VANTAGE_IN, 0 beyond, 0 when
+// every wreck is surveyed. It is derived presentation law, never sim law:
+// pure (the hash never sees it), and the renderer only eases toward its want.
+// Pinned: the target is the nearest unsurveyed wreck, the ramp's endpoints
+// and midpoint, the surveyed-skip, the all-surveyed zero, the purity, and
+// the render mirror's own lines — index.jsx needs JSX, plain Node cannot
+// import it; the ease IS the pinned lines.
+{
+    // stage: park the ship `d` m east of wreck 0, every other wreck far away
+    // so the nearest-unsurveyed pick is deterministic (the §16 stageOut shape)
+    const stageAt = (g, d) => {
+        const w0 = g.wrecks[0]
+        for (let i = 1; i < g.wrecks.length; i++) { g.wrecks[i].x = w0.x + 4000; g.wrecks[i].z = w0.z + 4000 }
+        const s = g.ship
+        s.x = w0.x + d; s.z = w0.z
+        s.heading = -Math.PI / 2
+        s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+        s.y = seaHeight(g.sea, s.x, s.z, g.t, g.storm) + 50
+    }
+
+    // (a) inside the full radius — want 1, target is wreck 0
+    {
+        const g = makeGame(1948)
+        stageAt(g, 20)
+        const v = surveyVantage(g)
+        ok('vantage: inside VANTAGE_FULL want is 1 and the target is the nearest unsurveyed wreck',
+            v.idx === 0 && v.want === 1 && Math.abs(v.dist - 20) < 1e-6,
+            `idx ${v.idx} want ${v.want} dist ${v.dist}`)
+    }
+
+    // (b) the ramp's midpoint — exactly half in
+    {
+        const g = makeGame(1948)
+        const mid = (VANTAGE_FULL + VANTAGE_IN) / 2
+        stageAt(g, mid)
+        const v = surveyVantage(g)
+        ok('vantage: the ramp midpoint reads exactly 0.5 — linear, not stepped',
+            v.idx === 0 && Math.abs(v.want - 0.5) < 1e-6,
+            `idx ${v.idx} want ${v.want} at ${mid} m`)
+    }
+
+    // (c) beyond the reach — want 0, the chase rig stays home
+    {
+        const g = makeGame(1948)
+        stageAt(g, VANTAGE_IN + 30)
+        const v = surveyVantage(g)
+        ok('vantage: beyond VANTAGE_IN want is 0', v.idx === 0 && v.want === 0,
+            `idx ${v.idx} want ${v.want} at ${VANTAGE_IN + 30} m`)
+    }
+
+    // (d) a surveyed wreck is skipped — the law moves to the next one
+    {
+        const g = makeGame(1948)
+        stageAt(g, 20)
+        g.wrecks[0].surveyed = true
+        const v = surveyVantage(g)
+        ok('vantage: a surveyed wreck is skipped — the target moves on',
+            v.idx !== 0 && v.want === 0,
+            `idx ${v.idx} want ${v.want} (the parked wreck is surveyed)`)
+    }
+
+    // (e) every wreck surveyed — the work cam owns the frame, want 0
+    {
+        const g = makeGame(1948)
+        stageAt(g, 20)
+        for (const w of g.wrecks) w.surveyed = true
+        const v = surveyVantage(g)
+        ok('vantage: with every wreck surveyed the vantage sleeps',
+            v.idx === -1 && v.want === 0, `idx ${v.idx} want ${v.want}`)
+    }
+
+    // (f) pure — 50 reads never touch the sim (the hash is blind to it)
+    {
+        const g = makeGame(1948)
+        stageAt(g, 62)
+        const before = hashState(g)
+        for (let i = 0; i < 50; i++) surveyVantage(g)
+        ok('vantage: pure — 50 reads never touch the sim', hashState(g) === before)
+    }
+
+    // (g) the render mirror: the draw loop reads the law, eases the blend,
+    // pulls the rig back and up, and drops the look onto the ring
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('vantage: the draw loop reads the law and eases the blend toward its want',
+            src.includes('const vant = surveyVantage(gs)') &&
+            src.includes('vantageBlend += (vant.want - vantageBlend) * Math.min(1, dt * 2.2)'),
+            'the loop must read surveyVantage(gs) and ease vantageBlend toward vant.want')
+        ok('vantage: the rig pulls back and up with the blend — the ring clears the hull',
+            src.includes('s.x - fx * (48 + vb * 20)') &&
+            src.includes('s.y + 19 + vb * 20') &&
+            src.includes('s.z - fz * (48 + vb * 20)'),
+            'the chase rig must sit 48+vb*20 back and 19+vb*20 up')
+        ok('vantage: the look drops onto the ring and the blend resets with the run',
+            src.includes('tmpV.lerp(vantageAim, vb)') &&
+            src.includes('vantageBlend = 0; vantageAimed = false'),
+            'the loop must lerp the look toward the ring and beginRun must reset the ease')
     }
 }
 
