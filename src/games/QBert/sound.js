@@ -20,7 +20,7 @@ const sweep = (f0, f1, d, type = 'triangle', v = 0.08) => ({ k: 'sweep', f0, f1,
 export const VOICED = [
     'hop', 'points', 'discride', 'snakespawn', 'snakelure', 'ballspawn',
     'runnerspawn', 'slickspawn', 'slickwipe', 'death', 'clear', 'over',
-    'oneup', 'coilyhop', 'nope',
+    'oneup', 'coilyhop', 'nope', 'bonusstart', 'bonuspick', 'bonusclear',
 ]
 
 // Contract: events the sim emits that are silent on purpose.
@@ -73,6 +73,19 @@ export function sfxFor(e) {
             // #3145 — a rejected press answers itself: a muted little "uh-uh",
             // plainly quieter and shorter than the hop so real moves stay loud.
             return [sweep(280, 190, 0.06, 'square', 0.045)]
+        case 'bonusstart':
+            // the field's opening fanfare: four rising notes, the biggest
+            // welcome the cabinet gives outside a 1-up
+            return [note(0, 523), note(0.07, 659), note(0.14, 784), note(0.21, 1047, 0.14)]
+        case 'bonuspick': {
+            // a pickup chime that climbs with the value tier — the player
+            // hears the 900 land brighter than the 100
+            const tier = Math.min(8, Math.max(0, Math.round((e.value || 100) / 100) - 1))
+            const f = 660 + tier * 55
+            return [note(0, f, 0.05), note(0.05, f * 1.25, 0.09)]
+        }
+        case 'bonusclear':
+            return [{ k: 'fanfare' }]
         default:
             return []
     }

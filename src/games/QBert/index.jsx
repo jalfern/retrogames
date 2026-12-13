@@ -17,7 +17,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, padDiagonals, stateHash, cubeXY, id, ROWS, CUBES, neededCubes, W, H, FIXED_DT, HOP_TICKS, TUNNEL } from './sim.js'
+import { makeGame, step, padDiagonals, stateHash, cubeXY, bonusXY, BONUS_FIELD, id, ROWS, CUBES, neededCubes, W, H, FIXED_DT, HOP_TICKS, TUNNEL } from './sim.js'
 import { plan } from './planner.js'
 import { sfxFor } from './sound.js'
 import {
@@ -117,6 +117,11 @@ const QBertGame = () => {
                 if (e.t === 'nope') burst(e.x, e.y + 4, PA.chrome.popBright, 4)
                 if (e.t === 'snakelure') { burst(e.x, e.y, PA.chrome.lure, 10); popups.push({ x: e.x, y: e.y - 12, msg: '+500', ttl: 60 }) }
                 if (e.t === 'clear') say(`ROUND ${e.level} CLEAR  +${e.bonus}`, PA.chrome.clear)
+                // the bonus green-field (#6941): the field's card, a pickup
+                // popup + sparkle per creature, and the field-clear fanfare
+                if (e.t === 'bonusstart') say('BONUS ROUND', PA.chrome.clear)
+                if (e.t === 'bonuspick') { popups.push({ x: e.x, y: e.y - 16, msg: `+${e.value}`, ttl: 55 }); burst(e.x, e.y - 6, PA.chrome.popBright, 8) }
+                if (e.t === 'bonusclear') say(`FIELD CLEAR  +${e.bonus}`, PA.chrome.clear)
                 if (!audible) continue
                 playSfx(e)
             }
@@ -153,24 +158,28 @@ const QBertGame = () => {
         // ------------------------------------------------------------ paint ----
         const bertPos = (s) => {
             const p = s.player
+            // the bonus field is flat: the same hop arc over bonusXY cells
+            const pos = s.phase === 'bonus' ? bonusXY : cubeXY
             if (p.ride) {
                 const k = p.ride.t / 44
                 return { x: p.ride.discX ?? W / 2, y: 26 - Math.sin(k * Math.PI) * 12 }
             }
             if (p.hop) {
-                const k = p.hop.t / 12
-                const to = cubeXY(p.hop.tr, p.hop.tc)
+                const k = p.hop.k ?? p.hop.t / 12
+                const to = pos(p.hop.tr, p.hop.tc)
                 return {
                     x: p.hop.x0 + (to.x - p.hop.x0) * k,
                     y: p.hop.y0 + (to.y - p.hop.y0) * k - Math.sin(k * Math.PI) * 10,
                 }
             }
-            return cubeXY(p.r, p.c)
+            return pos(p.r, p.c)
         }
 
         const paintWorld = (s) => {
             const t = s.tick
             PA.paintBg(ctx, W, H, t)
+            // the bonus green-field replaces the whole pyramid view (#6941)
+            if (s.phase === 'bonus') { paintBonus(s); return }
             ctx.drawImage(PA.tunnelSprite(-1), TUNNEL.left.x0, TUNNEL.left.y0)
             ctx.drawImage(PA.tunnelSprite(1), TUNNEL.right.x0, TUNNEL.right.y0)
             // discs
@@ -223,9 +232,13 @@ const QBertGame = () => {
                 const bf = Math.floor(((b.t % BALL_STEP) / BALL_STEP) * BALL_FRAMES) % BALL_FRAMES
                 ctx.drawImage(PA.ballSprite(bf), Math.round(b.x - BALL_W / 2), Math.round(b.y - 18))
             }
-            // Q*BERT — the hop is a real leap (bertFrame, pinned by qbertcheck):
-            // the up-hop tucks + smiles at the apex, the down-hop stretches, and
-            // a down-landing plays the two-frame splayed squash before idle.
+            paintBert(s)
+        }
+
+        // Q*BERT — the hop is a real leap (bertFrame, pinned by qbertcheck):
+        // the up-hop tucks + smiles at the apex, the down-hop stretches, and
+        // a down-landing plays the two-frame splayed squash before idle.
+        const paintBert = (s) => {
             const p = s.player
             if (!(p.invuln > 0 && Math.floor(p.invuln / 4) % 2 === 0 && screenRef.current === 'play')) {
                 let ph = 'idle', k = 0
@@ -245,6 +258,19 @@ const QBertGame = () => {
             }
         }
 
+        // the bonus green-field (#6941): flat checker plate, creatures bobbing on
+        // their cells, Q*BERT hopping cell to cell over the top.
+        const paintBonus = (s) => {
+            ctx.drawImage(PA.bonusFieldSprite(), BONUS_FIELD.x, BONUS_FIELD.y)
+            for (const c of s.bonus.creatures) {
+                if (c.got) continue
+                const at = bonusXY(c.r, c.c)
+                const fr = Math.floor(s.tick / 10 + c.r * 7 + c.c * 3) % 2
+                ctx.drawImage(PA.critterSprite(Math.round(c.value / 100) - 1, fr), Math.round(at.x - 8), Math.round(at.y - 15))
+            }
+            paintBert(s)
+        }
+
         const pxTri = (x, y) => {
             ctx.fillStyle = PA.chrome.balloon
             ctx.beginPath()
@@ -260,8 +286,10 @@ const QBertGame = () => {
             PA.text5(ctx, `2 ${String(s.players[1].score).padStart(6, '0')}`, 4, 11, on2 ? PA.chrome.active : PA.chrome.inactive, 1)
             const lv = `ROUND ${s.level}`
             PA.text5(ctx, lv, W / 2 - textWidth(lv, 2) / 2, 2, PA.chrome.round, 2)
-            const left = 28 - neededCubes(s).length
-            const pr = `${left}/28`
+            // the bonus field swaps the cube counter for its own collect tally
+            const pr = s.phase === 'bonus'
+                ? `${s.bonus.taken}/${s.bonus.creatures.length}`
+                : `${28 - neededCubes(s).length}/28`
             PA.text5(ctx, pr, W / 2 - textWidth(pr, 2) / 2, 13, PA.chrome.left, 2)
             for (let i = 0; i < s.players[s.active].lives; i++) PA.lifeGlyph(ctx, W - 8 - (i + 1) * 9, 3)
         }
@@ -294,7 +322,9 @@ const QBertGame = () => {
                 ctx.fillRect(0, 0, W, H)
                 flash--
             }
-            if (s.pending && screenRef.current !== 'over') {
+            if (s.pending && screenRef.current !== 'over' && s.phase !== 'bonus') {
+                // the bonus field announces its own clear (FIELD CLEAR toast from
+                // the bonusclear event) — never the ROUND CLEAR banner over it
                 const b = 'ROUND CLEAR!'
                 PA.text5(ctx, b, W / 2 - textWidth(b, 2) / 2, 96, PA.chrome.clear, 2)
             }
@@ -426,7 +456,7 @@ const QBertGame = () => {
                     const bp = bertPos(s)
                     return {
                         screen: screenRef.current,
-                        level: s.level, mode: s.mode, active: s.active,
+                        level: s.level, mode: s.mode, active: s.active, phase: s.phase,
                         score: s.players[s.active].score, lives: s.players[s.active].lives, flips: s.flips,
                         players: s.players.map((p) => ({ score: p.score, total: p.total, lives: p.lives })),
                         needed: neededCubes(s).length,
@@ -434,6 +464,7 @@ const QBertGame = () => {
                         r: s.player.r, c: s.player.c, px: Math.round(bp.x), py: Math.round(bp.y),
                         hop: !!s.player.hop, ride: !!s.player.ride, dying: s.player.dying,
                         balloon: s.balloon,
+                        bonus: s.bonus ? { taken: s.bonus.taken, left: s.bonus.creatures.filter((k) => !k.got).length, total: s.bonus.total } : null,
                         snakes: s.snakes.map((sn) => ({ r: sn.r, c: sn.c, x: Math.round(sn.x), y: Math.round(sn.y) })),
                         balls: s.balls.map((b) => ({ r: b.r, c: b.c, x: Math.round(b.x), y: Math.round(b.y) })),
                         runners: s.runners.map((u) => ({ row: u.row, x: Math.round(u.x) })),
@@ -487,12 +518,17 @@ const QBertGame = () => {
             }
             mountDbg({
                 title: 'Q*BERT',
-                getState: () => gs ? [
-                    `round=${gs.level} mode=${gs.mode} P${gs.active + 1} score=${gs.players[gs.active].score} tick=${gs.tick} end=${gs.end || '-'}`,
-                    `@${gs.player.r},${gs.player.c} up=${gs.player.upChain} flips=${gs.flips} needed=${neededCubes(gs).length}`,
-                    `P1 ${gs.players[0].score}/${gs.players[0].lives}L  P2 ${gs.players[1].score}/${gs.players[1].lives}L`,
-                    `snakes=${gs.snakes.map((s) => `${s.r},${s.c}`).join(' ')} balls=${gs.balls.length} runners=${gs.runners.length} slicks=${gs.slicks.length}`,
-                ] : ['no game'],
+                getState: () => {
+                    if (!gs) return ['no game']
+                    const lines = [
+                        `round=${gs.level} mode=${gs.mode} P${gs.active + 1} score=${gs.players[gs.active].score} tick=${gs.tick} end=${gs.end || '-'}`,
+                        `@${gs.player.r},${gs.player.c} up=${gs.player.upChain} flips=${gs.flips} needed=${neededCubes(gs).length}`,
+                        `P1 ${gs.players[0].score}/${gs.players[0].lives}L  P2 ${gs.players[1].score}/${gs.players[1].lives}L`,
+                        `snakes=${gs.snakes.map((s) => `${s.r},${s.c}`).join(' ')} balls=${gs.balls.length} runners=${gs.runners.length} slicks=${gs.slicks.length}`,
+                    ]
+                    if (gs.phase === 'bonus' && gs.bonus) lines.splice(1, 0, `BONUS FIELD ${gs.bonus.taken}/${gs.bonus.creatures.length} taken (${gs.bonus.total} pot)`)
+                    return lines
+                },
                 actions: [
                     { label: 'START', run: () => { startPlay(); return 'one bird' } },
                     { label: 'ALL GREEN BUT APEX', run: () => {
@@ -531,7 +567,7 @@ const QBertGame = () => {
                 },
                 state: () => ({
                     tick: gs.tick, score: gs.players[gs.active].score, done: !!gs.end,
-                    seed: gs.seed, level: gs.level, mode: gs.mode, flips: gs.flips,
+                    seed: gs.seed, level: gs.level, mode: gs.mode, flips: gs.flips, phase: gs.phase,
                     qr: gs.player.r, qc: gs.player.c,
                     needed: neededCubes(gs).length, p1: gs.players[0].score, lives: gs.players[0].lives,
                     hash: stateHash(gs),

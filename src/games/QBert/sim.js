@@ -31,6 +31,35 @@ export const MAX_LIVES = 9
 // so a slow climb scores singles instead of building to the heli-jump 100.
 export const CHAIN_WINDOW = 60
 
+// ---- the bonus-stage green-field (#6941) ----
+// After every BONUS_EVERY-th cleared round the pyramid gives way to a flat
+// green field: Q*BERT hops diagonal-only between cells (his pinned law) and
+// collects the creatures waiting on the parity class his entry can reach —
+// a diagonal hop never changes (r+c)'s parity, so same-parity cells are
+// exactly the reachable ones. No hazards on the field: it is the breath
+// between pyramids, scored purely on what you gather. The every-3rd-round
+// cadence is a NAMED HOMAGE: the arcade's exact bonus table is not in the
+// repo's materials, and the README says so (the RANGE-knob pattern).
+export const BONUS_EVERY = 3
+export const BONUS_ROWS = 4
+export const BONUS_COLS = 7
+export const BONUS_ENTRY = { r: 0, c: 3 }
+export const BONUS_TILE = 30
+export const BONUS_HOP_TICKS = 10 // the field's hops are a touch quicker than the pyramid's 12
+export const BONUS_VALUES = [100, 200, 300, 400, 500, 600, 700, 800, 900]
+export const BONUS_FIELD = {
+    x: W / 2 - (BONUS_COLS * BONUS_TILE) / 2,
+    y: 52,
+    w: BONUS_COLS * BONUS_TILE,
+    h: BONUS_ROWS * BONUS_TILE,
+}
+// a cell's floor point: where Q*BERT's feet (and a creature's) rest
+export const bonusXY = (r, c) => ({
+    x: BONUS_FIELD.x + TILE_W / 2 + c * TILE_W,
+    y: BONUS_FIELD.y + 16 + r * TILE_W,
+})
+const BONUS_DIR = { ul: [-1, -1], ur: [-1, 1], dl: [1, -1], dr: [1, 1] }
+
 export const id = (r, c) => r * 8 + c
 export const rowOf = (i) => i >> 3
 export const colOf = (i) => i & 7
@@ -114,7 +143,7 @@ export function makeGame({ seed = 7, level = 1, lives = 3 } = {}) {
         ],
         ballTimer: 170, runnerTimer: 380, slickTimer: 520,
         nextSnakeAt: FIRST_SNAKE_FLIPS,
-        flips: 0, snakesWanted: 1, pending: null, phase: 'play', phaseT: 0,
+        flips: 0, snakesWanted: 1, pending: null, phase: 'play', phaseT: 0, bonus: null,
         tick: 0, lastLandTick: -1, end: null, balloon: null, events: [],
     }
     resetRound(gs)
@@ -140,7 +169,7 @@ function resetRound(gs) {
     gs.player.invuln = 40; gs.player.upChain = 0; gs.player.lastCube = -1; gs.player.prevCube = -1; gs.player.facing = 1; gs.player.lastLandDown = false; gs.player.lastDir = null
     gs.colors[id(0, 0)] = flipTarget(gs)
     gs.lastLandTick = -1
-    gs.pending = null; gs.phase = 'play'; gs.phaseT = 0
+    gs.pending = null; gs.phase = 'play'; gs.phaseT = 0; gs.bonus = null
 }
 
 const px = (gs) => cubeXY(gs.player.r, gs.player.c)
@@ -238,6 +267,100 @@ function checkClear(gs) {
     }
 }
 
+// ---- the bonus-stage green-field (#6941) ----
+// The field opens when a cleared round's number is a multiple of BONUS_EVERY:
+// nine creatures (100..900, sum 4500) seeded onto the parity cells Q*BERT can
+// reach from the entry, none of them hazards, all of them collected by
+// landing on them. Clearing the field rolls the pyramid on (level++, a fresh
+// board) — the bonus is a detour, never a dead end.
+function setupBonus(gs) {
+    gs.phase = 'bonus'
+    gs.phaseT = 0
+    gs.pending = null
+    const parity = (BONUS_ENTRY.r + BONUS_ENTRY.c) % 2
+    const cells = []
+    for (let r = 0; r < BONUS_ROWS; r++)
+        for (let c = 0; c < BONUS_COLS; c++)
+            if ((r + c) % 2 === parity && !(r === BONUS_ENTRY.r && c === BONUS_ENTRY.c)) cells.push({ r, c })
+    // the seeded shuffle runs on gs.rng — the same deterministic stream the
+    // pyramid uses, so a filed seed replays the exact field (#737)
+    for (let i = cells.length - 1; i > 0; i--) {
+        const j = Math.floor(gs.rng() * (i + 1))
+        const tmp = cells[i]; cells[i] = cells[j]; cells[j] = tmp
+    }
+    const creatures = cells.slice(0, BONUS_VALUES.length).map((cell, i) => ({ r: cell.r, c: cell.c, value: BONUS_VALUES[i], got: false }))
+    gs.bonus = { creatures, taken: 0, total: BONUS_VALUES.reduce((a, b) => a + b, 0) }
+    const p = gs.player
+    p.hop = null; p.ride = null; p.dying = 0; p.invuln = 0
+    p.r = BONUS_ENTRY.r; p.c = BONUS_ENTRY.c
+    p.upChain = 0; p.lastLandDown = false; p.lastDir = null; p.facing = 1
+    gs.snakes = []; gs.balls = []; gs.runners = []; gs.slicks = []
+    gs.lastLandTick = -1
+    gs.events.push({ t: 'bonusstart', level: gs.level, total: gs.bonus.total })
+}
+
+function stepBonus(gs, input, freshPress) {
+    const p = gs.player
+    if (gs.pending) {
+        gs.pending.t--
+        if (gs.pending.t <= 0) {
+            // the field is done: roll the pyramid on, fresh board, next round
+            gs.bonus = null
+            gs.level++
+            resetRound(gs)
+        }
+        return gs
+    }
+    if (p.hop) {
+        p.hop.t++
+        p.hop.k = p.hop.t / BONUS_HOP_TICKS
+        if (p.hop.t >= BONUS_HOP_TICKS) {
+            const h = p.hop
+            p.hop = null
+            p.r = h.tr; p.c = h.tc
+            p.lastLandDown = h.tr > h.fr
+            gs.lastLandTick = gs.tick
+            landBonus(gs)
+        }
+        return gs
+    }
+    const dk = dirKeyOf(input)
+    if (dk) {
+        const [dr, dc] = BONUS_DIR[dk]
+        const tr = p.r + dr, tc = p.c + dc
+        if (tr < 0 || tr >= BONUS_ROWS || tc < 0 || tc >= BONUS_COLS) {
+            // off the field edge: juice-only nope (never a fall — the field
+            // has no bottom), and only on the press edge so a held direction
+            // does not machine-gun the honk
+            if (freshPress) {
+                const at = bonusXY(p.r, p.c)
+                gs.events.push({ t: 'nope', x: at.x, y: at.y })
+            }
+        } else {
+            p.facing = dc > 0 ? 1 : dc < 0 ? -1 : p.facing
+            const from = bonusXY(p.r, p.c)
+            p.hop = { fr: p.r, fc: p.c, tr, tc, t: 0, k: 0, x0: from.x, y0: from.y }
+            gs.events.push({ t: 'hop' })
+        }
+    }
+    return gs
+}
+
+function landBonus(gs) {
+    const p = gs.player
+    const c = gs.bonus.creatures.find((k) => !k.got && k.r === p.r && k.c === p.c)
+    if (!c) return
+    c.got = true
+    gs.bonus.taken++
+    addScore(gs, c.value)
+    const at = bonusXY(p.r, p.c)
+    gs.events.push({ t: 'bonuspick', value: c.value, taken: gs.bonus.taken, x: at.x, y: at.y })
+    if (gs.bonus.taken === gs.bonus.creatures.length) {
+        gs.events.push({ t: 'bonusclear', bonus: gs.bonus.total })
+        gs.pending = { t: 120 }
+    }
+}
+
 // The cabinet's 4-way stick can only ever register diagonals, so a SINGLE
 // arrow names one diagonal too — exactly what the mobile pad dispatches, one
 // arrow per press (#1196: pairs alone left the pad dead). Rotation: up ->
@@ -278,6 +401,10 @@ export function step(gs, input = {}) {
     const freshPress = dk !== null && dk !== p.lastDir
     p.lastDir = dk
     let answered = !freshPress
+
+    // the bonus field runs on its own quiet step(): no discs, no hazards, no
+    // flip rule — just hops, collects, and the roll-out when the field clears
+    if (gs.phase === 'bonus') return stepBonus(gs, input, freshPress)
 
     for (const d of gs.discs) {
         d.x += d.v
@@ -337,8 +464,13 @@ export function step(gs, input = {}) {
     if (gs.pending) {
         gs.pending.t--
         if (gs.pending.t <= 0) {
-            gs.level++
-            resetRound(gs)
+            // the homage cadence: every BONUS_EVERY-th cleared round rolls
+            // into the bonus-stage green-field instead of a fresh pyramid
+            if (gs.level % BONUS_EVERY === 0) setupBonus(gs)
+            else {
+                gs.level++
+                resetRound(gs)
+            }
         }
         return finish(gs)
     }
@@ -505,6 +637,11 @@ export function stateHash(gs) {
     let h = 0x811c9dc5
     const mix = (n) => { h ^= n & 0xff; h = Math.imul(h, 0x01000193) >>> 0 }
     mix(gs.level); mix(gs.flips); mix(gs.tick); mix(gs.active)
+    mix(gs.phase === 'bonus' ? 1 : 0)
+    if (gs.bonus) {
+        mix(gs.bonus.taken)
+        for (const c of gs.bonus.creatures) mix((c.r * 8 + c.c) * 2 + (c.got ? 1 : 0))
+    }
     for (const pl of gs.players) { mix(pl.score); mix(pl.total); mix(pl.lives) }
     for (const i of CUBES) mix(gs.colors[i])
     mix(gs.player.r * 8 + gs.player.c); mix(gs.player.upChain); mix(gs.player.dying ? 1 : 0)

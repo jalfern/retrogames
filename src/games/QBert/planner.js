@@ -3,7 +3,7 @@
 // step. The attract demo replays this run; qbertcheck proves it clears round 1
 // with one fewer life than the player gets (the slack rule).
 
-import { id, rowOf, colOf, neighbors, neededCubes, edgeDist } from './sim.js'
+import { id, rowOf, colOf, neighbors, neededCubes, edgeDist, BONUS_ROWS, BONUS_COLS } from './sim.js'
 
 function bfsPath(from, targets, blocked) {
     if (targets.has(from)) return []
@@ -37,7 +37,44 @@ function dirBetween(a, b) {
     return 'dr'
 }
 
+// The bonus field (#6941): the same BFS, over the flat 4x7 grid's true
+// diagonals, to the nearest creature still on the field. Nothing blocks a
+// cell here — the field has no hazards — so the pilot simply walks the
+// shortest hop path and collects everything.
+const BONUS_DIRS = { ul: [-1, -1], ur: [-1, 1], dl: [1, -1], dr: [1, 1] }
+
+function planBonus(gs) {
+    const p = gs.player
+    if (gs.pending || p.hop || !gs.bonus) return {}
+    const targets = new Set(gs.bonus.creatures.filter((c) => !c.got).map((c) => id(c.r, c.c)))
+    if (!targets.size) return {}
+    const me = id(p.r, p.c)
+    if (targets.has(me)) return {}
+    const prev = new Map([[me, null]])
+    let frontier = [me], hit = -1
+    outer: while (frontier.length) {
+        const next = []
+        for (const n of frontier) {
+            for (const [d, [dr, dc]] of Object.entries(BONUS_DIRS)) {
+                const rr = rowOf(n) + dr, cc = colOf(n) + dc
+                if (rr < 0 || rr >= BONUS_ROWS || cc < 0 || cc >= BONUS_COLS) continue
+                const m = id(rr, cc)
+                if (prev.has(m)) continue
+                prev.set(m, [n, d])
+                if (targets.has(m)) { hit = m; break outer }
+                next.push(m)
+            }
+        }
+        frontier = next
+    }
+    if (hit < 0) return {}
+    let cur = hit
+    while (prev.get(cur)[0] !== me) cur = prev.get(cur)[0]
+    return { [prev.get(cur)[1]]: true }
+}
+
 export function plan(gs) {
+    if (gs.phase === 'bonus') return planBonus(gs)
     const p = gs.player
     if (gs.end || gs.pending || p.dying || p.hop || p.ride) return {}
     const me = id(p.r, p.c)

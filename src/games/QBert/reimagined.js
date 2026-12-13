@@ -13,8 +13,10 @@ import {
     HW, HH, CUBE_SIDE, BERT_GEO, BALL_R, BALL_W, BALL_H, BALL_BOT, ballScale,
     DISC_R, DISC_RY, discHalfW, COILS, COIL_W, COIL_H, coilX, coilY,
     tunnelArch, cubeTopCol, cubeDarkCol, text5 as classicText5, textWidth,
+    bonusFieldSprite as classicBonusField, critterSprite as classicCritter,
+    CRITTER_W, CRITTER_H,
 } from './art.js'
-import { TUNNEL } from './sim.js'
+import { TUNNEL, BONUS_ROWS, BONUS_COLS, BONUS_TILE } from './sim.js'
 
 // ------------------------------------------------------------------ palette
 export const SKIN_IDS = ['classic', 'reimagined']
@@ -79,6 +81,8 @@ export const CLASSIC_PAINTER = {
     runnerSprite: (kind, frame) => CLASSIC_RUNNER(kind, frame),
     slickSprite: () => CLASSIC_SLICK(),
     tunnelSprite: (side) => CLASSIC_TUNNEL(side),
+    bonusFieldSprite: () => classicBonusField(),
+    critterSprite: (tier, frame) => classicCritter(tier, frame),
     text5: (ctx, str, x, y, color, scale = 1) => classicText5(ctx, str, x, y, color, scale),
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph: (ctx, x, y) => CLASSIC_GLYPH(ctx, x, y),
@@ -356,6 +360,55 @@ export function coilySprite(frame) {
     })
 }
 
+// The bonus-stage green-field (#6941), vault-dressed: an obsidian plate with
+// orchid grid grooves on the cell seams and an amber rim — the sim's geometry
+// (BONUS_FIELD), the museum's materials.
+const VAULT_CRITTERS = ['#ff8a3d', '#f2c46b', '#7dffc8', '#e85cd0', '#7ddba4', '#d8a7ff', '#ff6b9d', '#eafff6', '#ffb347']
+
+export function bonusFieldSprite() {
+    const w = BONUS_COLS * BONUS_TILE, h = BONUS_ROWS * BONUS_TILE
+    return sprite('vault-field', w, h, (g) => {
+        px(g, 0, 0, w, h, REIMAGINED_PAL.obsidianDk)
+        // faint obsidian checker so the cells read without the classic greens
+        for (let r = 0; r < BONUS_ROWS; r++)
+            for (let c = 0; c < BONUS_COLS; c++)
+                if ((r + c) % 2 === 0) px(g, c * BONUS_TILE + 2, r * BONUS_TILE + 2, BONUS_TILE - 4, BONUS_TILE - 4, REIMAGINED_PAL.obsidian)
+        // orchid grid grooves on the seams
+        g.strokeStyle = 'rgba(216,167,255,0.4)'
+        g.lineWidth = 1
+        for (let c = 1; c < BONUS_COLS; c++) { g.beginPath(); g.moveTo(c * BONUS_TILE + 0.5, 2); g.lineTo(c * BONUS_TILE + 0.5, h - 2); g.stroke() }
+        for (let r = 1; r < BONUS_ROWS; r++) { g.beginPath(); g.moveTo(2, r * BONUS_TILE + 0.5); g.lineTo(w - 2, r * BONUS_TILE + 0.5); g.stroke() }
+        // amber rim: lit crown + jambs, deep sill
+        px(g, 0, 0, w, 2, REIMAGINED_PAL.amber)
+        px(g, 0, 0, 2, h, REIMAGINED_PAL.amber)
+        px(g, w - 2, 0, 2, h, REIMAGINED_PAL.amberDk)
+        px(g, 0, h - 2, w, 2, REIMAGINED_PAL.amberDk)
+    })
+}
+
+// A field critter, vault-dressed: the same blob silhouette as the classic
+// (feet planted, body bobbing a pixel), in glowing vault glass — one ember
+// color per value tier, dark eyes, a mint cap light.
+export function critterSprite(tier, frame) {
+    const t = ((tier % 9) + 9) % 9
+    const f = ((frame % 2) + 2) % 2
+    return sprite(`vault-critter-${t}-${f}`, CRITTER_W, CRITTER_H, (g) => {
+        const col = VAULT_CRITTERS[t]
+        const bob = f
+        px(g, 4, 13, 3, 2, REIMAGINED_PAL.obsidian)
+        px(g, 9, 13, 3, 2, REIMAGINED_PAL.obsidian)
+        g.shadowColor = col
+        g.shadowBlur = 3
+        px(g, 3, 4 + bob, 10, 9 - bob, col)
+        px(g, 2, 6 + bob, 12, 6, col)
+        g.shadowBlur = 0
+        px(g, 4, 4 + bob, 8, 1, '#fff0d0')
+        px(g, 5, 7 + bob, 2, 3, '#241508')
+        px(g, 9, 7 + bob, 2, 3, '#241508')
+        px(g, 7, 1 + bob, 2, 2, REIMAGINED_PAL.mint)
+    })
+}
+
 // obsidian shard + mint glint (ugg) / orchid glint (wrongway).
 export function runnerSprite(kind, frame) {
     const glint = kind === 'ugg' ? REIMAGINED_PAL.mint : '#e88aff'
@@ -443,6 +496,8 @@ export const REIMAGINED = {
     runnerSprite,
     slickSprite,
     tunnelSprite,
+    bonusFieldSprite,
+    critterSprite,
     text5,
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph,
