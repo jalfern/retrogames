@@ -58,6 +58,7 @@
     "tidalcheck": "node scripts/tidalcheck.mjs",
     "tidalcapture": "node scripts/tidalcapture.mjs",
     "tidalpadcheck": "node scripts/tidalpadcheck.mjs",
+    "tidalseriescheck": "node scripts/tidalseriescheck.mjs",
     "launchprobe": "node scripts/probe-tidal-launch-timing.mjs",
     "seaprobe": "node scripts/probe-tidal-sea-anatomy.mjs",
     "hopvizprobe": "node scripts/probe-tidal-hopviz.mjs",
