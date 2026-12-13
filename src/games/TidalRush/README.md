@@ -2330,6 +2330,56 @@ a seat 17 m out in the window keeps the pad exactly: no bias, no re-aim.
   The cap mechanism is threshold-independent (production cap 512,
   untouched); all five receipt series stay past the cap on every leg.
 
+## Rung 43 — the sprint multiplier is honest: V_BOOST² (#6886)
+
+### Measurement first (`node scripts/probe-tidal-boost-census.mjs`)
+
+The boost-economy census (6 seeds × 2 bays, autoPad, 12 races) read the meter
+axis the way rung 41 read the choke: where does boost time go, and what does
+the promised multiplier actually deliver? The lie was arithmetic: `V_BOOST =
+1.32` claims a boosted cap of 17 × 1.32 = 22.44 m/s, but the drive terminal is
+`sqrt(THRUST/DRAG)` ≈ 18.9 — the cap sat ABOVE anything the engine could reach,
+so it never bound. Measured: **boosting-at-vCap 0.0% on all 12 races**. The
+sprint bought terminal 17 → 18.9 (+11%), not the promised +32%; the rest was
+charge waste at the 1.0 cap. Rejected targets from the same census: the 48.2%
+deadband (a head artifact — the `.2–.3` refusal bucket is the pad's own
+settings, and `sim.js` allows boosting at any charge > 0; not a law), the
+miss-penalty floor-eating (rung 41 explicitly kept the flat −0.25 — a
+re-derivation, not a discovery), and the scrub/drag tax (tuned earlier).
+
+### The change (`sim.js`, one constant + one branch)
+
+In quadratic drag a speed promise costs **thrust squared** (terminal ∝
+`sqrt(thrust)`). So `V_THRUST = V_BOOST * V_BOOST` (1.7424) and the drive leg
+reads `THRUST * (c.boosting ? V_THRUST : 1)`: the boosted terminal lifts to
+`sqrt(7.5 × 1.7424 / 0.021)` ≈ 24.95 — above the 22.44 cap, so the cap binds
+and the multiplier is real. The cruise leg is untouched: terminal ≈ 19 stands,
+the 17 cap still binds. Post-change census: Σ race-time 948.2 → 921.9 s,
+boosting-at-vCap 0 → 1.0% (charge-limited bursts — the hull rides exactly
+22.44 whenever the meter feeds it).
+
+### The proof — 5 pins, the airborne window
+
+The grounded steady state is NOT bit-exact mirrorable (slope coupling puts the
+equilibrium at ~22.438 with a transient overshoot to 22.4511), and the start
+lights gate the throttle ~1.4 s — so the pin rides the `expectLanding`
+pattern: the drive leg is not airborne-gated, but slope/scrub are, which
+strips the airborne hull down to exactly the hand-copyable force law. Verified
+bit-exact (===, not ≈): sprint from cruise 17 → 17.11665; overspeed 22.5 eases
+onto the promised cap and lands at 22.44 EXACTLY (the ease-off floor); cruise
+untouched at 17.0 EXACTLY (plain THRUST, the 17 cap binds). Plus the
+derivation pin (`V_THRUST === V_BOOST²`) and the strengthened seed-7 race pin:
+maxV moves from the meaningless `> 17` to the honest window (20.4, 22.89] —
+measured 22.406, under the old law ~17.8.
+
+- 545/545 (540 + 5). Win gates held: sunny [1, 7, 42, 99, 1234] + storm
+  [1, 7, 42, 99], all P1; finish-time sanity pins untouched.
+- Proven it can fail — `sprintflat` (`V_THRUST = 1`, the old law): the
+  derivation pin and the race-speed pin die (543/545). The three mirrors stay
+  green BY DESIGN — they hand-copy the formula with the imported constants;
+  the formula/constant split is deliberate: a formula change reddens the
+  mirrors, a constant change reddens the race pins.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

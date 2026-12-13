@@ -48,6 +48,8 @@
 //      node scripts/tidalcheck.mjs --mutate=courseflat (the seed stops laying the course → red, #6847)
 //      node scripts/tidalcheck.mjs --mutate=convoff    (the settle law never fires → red, #6870 rung 42;
 //                                                       family: convinv/convair/convblind/convrange/convb/convscope)
+//      node scripts/tidalcheck.mjs --mutate=sprintflat (the sprint re-throttles to cruise — the squared
+//                                                       promise dies → red, #6886 rung 43)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -380,6 +382,14 @@ if (MUT) {
         convrange: { from: 'export const CONV_R1 = 30', to: 'export const CONV_R1 = 200', note: 'the settle window swallows the lap — every wrong-side hull is steered from the last gate on' },
         convb: { from: 'export const CONV_B = 0.35', to: 'export const CONV_B = 1.0', note: 'the bias ceiling is gone — the nudge becomes a re-aim' },
         convscope: { from: 'if (racing && !c.airborne && c.trickArmed === 0 && (c.id === 0 || c.human))', to: 'if (racing && !c.airborne && c.trickArmed === 0)', note: 'the settle law rides the pack again — the tuned rivals lose their lines (measured: Σ146, the gap 19 s)' },
+        // #6886 rung 43 — the sprint multiplier goes back to fiction: boosted
+        // thrust = cruise thrust, so the 22.44 cap is unreachable again (drive
+        // terminal ≈ 18.9) and boosting-at-vCap returns to the measured 0%.
+        // Reds the derivation pin and the seed-7 race-speed pins. The airborne
+        // mirrors stay green BY DESIGN — they hand-copy the formula with the
+        // imported constants; a constant change is caught by the race-level
+        // pins, a formula change by the mirrors.
+        sprintflat: { from: 'const V_THRUST = V_BOOST * V_BOOST', to: 'const V_THRUST = 1', note: 'the squared promise dies — boost re-throttles to cruise (#6886)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -397,7 +407,8 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     buildCourse, coursePreview, GATE_JITTER, N_GATES,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
-    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_SEEDS } = await import('../src/games/TidalRush/sim.js')
+    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_SEEDS,
+    V_MAX, V_BOOST, V_THRUST } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -700,7 +711,13 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         maxV = Math.max(maxV, p.speed)
     }
     ok('autoPad charges and burns the sprint', sawBoost)
-    ok('sprint pushes speed past cruise (>17 m/s)', maxV > 17)
+    // Rung 43 (#6886): ">17" proved nothing — the old law's drive terminal
+    // (~18.9) clears it without the sprint ever touching the promised cap.
+    // The honest sprint rides the cap V_MAX × V_BOOST = 22.44: demand the hull
+    // passes the old law's ceiling (+20% over cruise) AND respects the new one
+    // (+2% for landing oversample — measured seed-7 max 22.406).
+    ok('the sprint rides past the old-law ceiling (>20.4 m/s)', maxV > V_MAX * 1.2, `${maxV}`)
+    ok('the sprint respects the promised cap (<=22.89 m/s)', maxV <= V_MAX * V_BOOST * 1.02, `${maxV}`)
 }
 
 // 6. air + tricks: kickers fly, the flat 360 banks +250, the barrel +200
@@ -4842,6 +4859,53 @@ console.log('\n24. the hull reflection (rung 9)')
     const simSrc26 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 26: the exit law is unconditional — chatter pays the send tax (hand-copy block match)',
         simSrc26.includes('c.exitQ = exitQuality(pad.brake, c.throttle, c.lean, c.absorb)\n            c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)\n'))
+}
+
+// ---- #6886 RUNG 43: THE SPRINT MULTIPLIER IS HONEST -------------------------
+// V_BOOST 1.32 was fiction: the boosted cap V_MAX × V_BOOST = 22.44 m/s sat
+// ABOVE the drive terminal sqrt(THRUST/DRAG) ≈ 18.9, so the cap never bound
+// while boosting — a 12-race census measured boosting-at-vCap 0.0% (the
+// sprint bought terminal, not the promised 32% speed). The cure costs thrust
+// SQUARED: in quadratic drag a speed promise costs thrust², so V_THRUST =
+// V_BOOST² lifts the boosted terminal to sqrt(THRUST × V_THRUST / DRAG) ≈
+// 24.95 — above the cap, so the cap binds and the multiplier is real. The
+// cruise leg is untouched (terminal ≈ 19 stands; the 17 cap still binds).
+// The drive leg is NOT airborne-gated, but slope/scrub are — so the airborne
+// hull is the bit-exact mirror window (the expectLanding pattern): one tick,
+// hand-copied force, === assertion. The mirrors import the constants, so they
+// pin the FORMULA; the CONSTANTS are pinned by the derivation + the race-speed
+// pins above (mutant sprintflat reddens those, the mirrors stay green by
+// design — a formula change reddens the mirrors instead).
+{
+    const V_CAP = V_MAX * V_BOOST // 22.44 — the promised boosted ceiling
+    const boostTick = (startV, boosted) => {
+        const gs = makeGame(7, 'sunny')
+        for (let i = 0; i < 100; i++) step(gs, autoPad(gs)) // the start lights are gone by tick 92
+        const c = gs.crafts[0]
+        Object.assign(c, { airborne: true, vy: 0.5, y: 5, boost: 0.5, penalty: 0, speed: startV })
+        const pre = c.speed
+        const rain = rainAt(gs, c.x, c.z)
+        step(gs, { throttle: 1, steer: 0, brake: false, a: false, b: boosted })
+        // hand-copy of the airborne drive leg (sim.js:888-891) — no slope, no
+        // scrub, throttle 1: the leg the air window strips down to
+        const thrust = THRUST * (boosted ? V_THRUST : 1)
+        let v = pre + (thrust - (DRAG + RAIN_DRAG * rain) * pre * pre) * DT
+        const vCap = V_MAX * (boosted ? V_BOOST : 1)
+        if (v > vCap) v = Math.max(vCap, v - 8 * DT) // ease off, don't clip
+        if (v < 0) v = 0
+        return { actual: c.speed, mirror: v }
+    }
+    ok('rung 43: V_THRUST is the squared promise — V_BOOST² exactly',
+        V_THRUST === V_BOOST * V_BOOST, `${V_THRUST} vs ${V_BOOST * V_BOOST}`)
+    const bt = boostTick(17, true)
+    ok('rung 43: the sprint opens the throttle from cruise — bit-exact, past 17',
+        bt.actual === bt.mirror && bt.actual > V_MAX, `${bt.actual} vs ${bt.mirror}`)
+    const ov = boostTick(22.5, true)
+    ok('rung 43: overspeed eases onto the promised cap — bit-exact at 22.44',
+        ov.actual === ov.mirror && ov.actual === V_CAP, `${ov.actual} vs ${ov.mirror} (cap ${V_CAP})`)
+    const cr = boostTick(17, false)
+    ok('rung 43: the cruise leg is untouched — plain THRUST, the 17 cap binds bit-exact',
+        cr.actual === cr.mirror && cr.actual === V_MAX, `${cr.actual} vs ${cr.mirror}`)
 }
 
 // ---- #6846 TIME TRIALS: the solo clock attack is sim law ------------------
