@@ -23,6 +23,12 @@
 //      ±1, the analog touch throw could not). Pre-fix this leg FAILS — it is
 //      the regression signal.
 //   7. the SAME throw on water stays RAW (< 0.7) — capture is airborne-only
+//   8. the storm lock, end-to-end on touch (#6907 item 3): a rival hull is
+//      placed astern (the grindRun geometry tidalcheck forces at sim level),
+//      the stick is held on the gas with real CDP touch, and the contact
+//      economy must READ through the #6777 wire — bumpLaw fires with the hero
+//      attributed, the episode ledger fills to BUMP_EP_SINK, and the capped
+//      voice (item 1's wiring) lands on the pad-driven sim.
 // Advisory lane tool (#6777). Needs `npm run dev`; DEV_PORT selects the port.
 import { openGame, launch } from './lib/harness.mjs'
 
@@ -77,7 +83,8 @@ try {
         'SPIN button lands on pad.a', 'BOOST button lands on pad.b',
         'BRAKE rail lands brake',
         'airborne diagonal throw locks the roll (capture shaping)',
-        'water steer stays raw (capture is airborne-only)']
+        'water steer stays raw (capture is airborne-only)',
+        'storm lock driven end-to-end on touch (contact economy reads)']
     if (!stick || !brakeBtn || !aBtn || !bBtn) {
         for (const n of legs) ok(n, false, 'pad element missing — the wire is not there')
     } else {
@@ -198,6 +205,65 @@ try {
         ok('water steer stays raw (capture is airborne-only)',
             waterSeen > 0 && waterMax < 0.7,
             waterSeen ? `max |steer| on water ${waterMax.toFixed(3)} over ${waterSeen} samples` : 'no water sample in 8 s')
+
+        // --- 8. the storm lock, end-to-end on touch (#6907 item 3) --------------
+        // Nobody had driven a contact lock with the real pad. SETUP: a rival hull
+        // goes 2.0 m astern of the hero — inside the 2.4 m BUMP_R bubble, faster
+        // (the rammer; the hero is the hull being absorbed) — the same geometry
+        // tidalcheck's sim-level grindRun forces; the place hook is instrumentation,
+        // the pad is the proof. DRIVE: the stick held on the gas, real CDP touch.
+        // READ: the DEV contact hook — the law must fire through the touch-driven
+        // sim (bumpLaw with the hero attributed), the hero-rival episode ledger
+        // (key 1) must fill to BUMP_EP_SINK, and the capped voice must land. The
+        // rival's autopilot steers its own gate line and drifts off, so the leg
+        // RE-ARMS the placement when contact lapses (capped at 6 — it fails loudly
+        // rather than re-arming forever).
+        const CAP = 1.5 // BUMP_EP_SINK — one episode's sink budget, m/s
+        let lawHits = 0, cappedHits = 0, ledgerPeak = 0, throttleSamples = 0, rearms = 0
+        let lastN = (await page.evaluate(() => window.__tidalTest.contact().n)) || 0
+        let lastHit = Date.now()
+        const arm = () => page.evaluate(() => {
+            const T = window.__tidalTest
+            const h = T.craft()
+            // rival astern on the hero's heading (forward = sin/cos of heading),
+            // 2.0 m back — inside the bubble, closing at 2 m/s like grindRun
+            T.place([
+                { id: 0, speed: 8 },
+                { id: 1, x: h.x - 2.0 * Math.sin(h.heading), z: h.z - 2.0 * Math.cos(h.heading), heading: h.heading, speed: 10 },
+            ])
+        })
+        await arm()
+        rearms++
+        await touch('touchStart', [{ x: stick.x, y: stick.y - 40, id: 1 }])
+        const t8 = Date.now()
+        while (Date.now() - t8 < 30000 && (lawHits === 0 || cappedHits === 0 || ledgerPeak < CAP - 1e-6)) {
+            await wait(120)
+            const s = await page.evaluate((prevN) => {
+                const T = window.__tidalTest
+                const ct = T.contact()
+                return {
+                    fresh: ct.log.slice(-(ct.n - prevN)), // rolling buffer: only what is new since the last poll
+                    heroLedger: ct.ledger[1] || 0,        // the hero-rival pair's episode budget
+                    throttle: T.pad().throttle,
+                }
+            }, lastN)
+            lastN += s.fresh.length
+            ledgerPeak = Math.max(ledgerPeak, s.heroLedger)
+            if (s.throttle > 0.5) throttleSamples++
+            for (const e of s.fresh) {
+                if (e.type === 'bumpLaw' && (e.sinkId === 0 || e.tollId === 0)) { lawHits++; lastHit = Date.now() }
+                if (e.type === 'bump' && e.id === 0 && e.capped === true) cappedHits++
+            }
+            if (Date.now() - lastHit > 1600 && rearms < 6 && (lawHits === 0 || cappedHits === 0 || ledgerPeak < CAP - 1e-6)) {
+                await arm() // contact lapsed (the rival's line drifted) — re-arm behind the hero and keep driving
+                rearms++
+                lastHit = Date.now()
+            }
+        }
+        await touch('touchEnd', [])
+        ok('storm lock driven end-to-end on touch (contact economy reads)',
+            lawHits > 0 && cappedHits > 0 && ledgerPeak >= CAP - 1e-6 && throttleSamples > 0,
+            `lawHits=${lawHits} hero-attributed, capped voices=${cappedHits}, hero-rival ledger peak=${ledgerPeak.toFixed(3)}/${CAP} m/s, touch throttle samples=${throttleSamples}, re-arms=${rearms}`)
     }
 
     ok('no page errors through the run', errors.length === 0, errors.join(';'))
