@@ -398,7 +398,18 @@ const TidalRushGame = () => {
         // a mutable cap and the DEV-only __tidalTest.cap(n) hook scales it:
         // the mechanism is threshold-independent, and the hook is the only way
         // to exercise the cap path — reset-after-cap included — in a test.
+        // #7083: the cap is PER-SERIES. The five series count different
+        // events, and the knot series (plain chatter landings) is the thin
+        // one — its census drifts with every landing-law change (60 → 39 at
+        // rung 42, 22 at #7083's filing, 34 re-measured at the live tip,
+        // ±2 run-to-run), so one shared threshold let the binder gate the
+        // other four's cap proof. The hook scales one series or all five
+        // (`cap(n)` keeps the old shape and clears any override); the
+        // production cap 512 is untouched either way.
+        const CAP_KEYS = ['slam', 'jolt', 'exitQ', 'knot']
         let seriesCap = SLAM_SERIES_CAP
+        const seriesCapOverrides = {}
+        const capOf = (key) => seriesCapOverrides[key] ?? seriesCap
         const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0, taxTells: 0,
             // rung 29: the slam read's own census — every plain-send sheet it
             // emitted, and the absorb at the lightest/heaviest read it saw.
@@ -1257,7 +1268,7 @@ const TidalRushGame = () => {
                         // own input (the clamped absorb) and output (the sheet).
                         // The drive leg proves monotonicity over the WHOLE
                         // series; extremes alone would pass a bowed mapping.
-                        if (hopViz.slamSeries.length < seriesCap) {
+                        if (hopViz.slamSeries.length < capOf('slam')) {
                             hopViz.slamSeries.push([Math.min(1, Math.max(0, c.absorb)), sheet])
                         } else {
                             hopViz.slamSeriesCapped = true
@@ -1303,7 +1314,7 @@ const TidalRushGame = () => {
                         // purpose: their jolt is a constant, not the mapping.
                         if (send && !wasHop) {
                             hopViz.joltCount += 1
-                            if (hopViz.joltSeries.length < seriesCap) {
+                            if (hopViz.joltSeries.length < capOf('jolt')) {
                                 hopViz.joltSeries.push([Math.min(1, Math.max(0, c.absorb)), jolt])
                             } else {
                                 hopViz.joltSeriesCapped = true
@@ -1322,7 +1333,7 @@ const TidalRushGame = () => {
                         // on the law's commit grid; extremes alone would pass a
                         // bowed or stale read (the rung 29/30 disease, third read).
                         hopViz.exitQCount += 1
-                        if (hopViz.exitQSeries.length < seriesCap) {
+                        if (hopViz.exitQSeries.length < capOf('exitQ')) {
                             hopViz.exitQSeries.push([c.throttle, c.lean, Math.min(1, Math.max(0, c.absorb)), q])
                         } else {
                             hopViz.exitQSeriesCapped = true
@@ -1349,7 +1360,7 @@ const TidalRushGame = () => {
                             // receipt (rung 32's contract: the cap truncates the
                             // receipt, it never bows it).
                             hopViz.knotCount += 1
-                            if (hopViz.knotSeries.length < seriesCap) {
+                            if (hopViz.knotSeries.length < capOf('knot')) {
                                 hopViz.knotSeries.push([q, settleKnot[c.id]])
                             } else {
                                 hopViz.knotSeriesCapped = true
@@ -2470,10 +2481,21 @@ const TidalRushGame = () => {
                 // #6168 rung 32: scale the series cap (DEV-only). No natural
                 // session reaches 512 (measured: race ≈104 sends and ends;
                 // attract plateaus ≈67–69), so the cap-path legs prove the
-                // mechanism at a scaled threshold. Non-finite/nested-zero →
-                // the default; the hook is a session-level override — resets
-                // clear the SERIES, never the cap.
-                cap: (n) => { const m = Math.floor(Number(n)); seriesCap = Number.isFinite(m) && m > 0 ? m : SLAM_SERIES_CAP },
+                // mechanism at a scaled threshold. #7083: `cap(n, key)`
+                // scales ONE series (the knot census drifts with every
+                // landing-law change and must not gate the other four);
+                // `cap(n)` scales all five and clears any per-series override
+                // (the old shape). Non-finite/nested-zero → the default;
+                // unknown keys are ignored; the hook is a session-level
+                // override — resets clear the SERIES, never the cap.
+                cap: (n, key) => {
+                    const m = Math.floor(Number(n))
+                    const v = Number.isFinite(m) && m > 0 ? m : SLAM_SERIES_CAP
+                    if (key === undefined) {
+                        seriesCap = v
+                        for (const k of CAP_KEYS) delete seriesCapOverrides[k]
+                    } else if (CAP_KEYS.includes(key)) seriesCapOverrides[key] = v
+                },
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startRace(); else setMode(m) },
                 // #6861 item 2: DEV-only split ledger read — the book as this

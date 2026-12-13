@@ -889,17 +889,34 @@ try {
     // 48 again. The cap mechanism is threshold-independent (the production
     // cap is 512, untouched); 30 keeps all five series past the cap on every
     // leg (the knot series is the binder: 39 in window, 41 at race end).
+    // #7083 re-measured at the live tip across five drive runs: the window
+    // counts came back slam=95 jolt=94 exitQ=128 knot=34 (two runs,
+    // byte-identical, on the OLD shared cap), 81/80/88/8 under heavy CPU
+    // load, 95/94/128/34 idle on the first per-series run, and 85/84/100/16
+    // on the shipped run — the census moves with the run in ways the
+    // landing laws do not explain (the adjacent rung-33 window measured
+    // 63/63/63 across all of them), so the threshold sits below EVERY
+    // observed census, not below the filing's number. History: 60 → 39 →
+    // 22 at the filing's tip. The cap is now PER-SERIES: the three
+    // abundant series keep 30 (observed floor 80, 2.7× margin), the knot
+    // binder caps at 5 — below the observed floor of 8, and a would-be
+    // collapse (census under 5, never observed) still goes red. The
+    // assertions are strict equalities, so a dead or misplaced cap goes red
+    // at any threshold; the mechanism is threshold-independent and the
+    // production cap is 512, untouched. The binder no longer gates the
+    // other four's cap proof; the survival leg's detail carries the raw
+    // race-end census (observed 8, 34–36, 39) so every run re-measures it.
     {
-        await page.evaluate(() => { window.__tidalTest.cap(30); window.__game.reset(11) })
+        await page.evaluate(() => { window.__tidalTest.cap(30); window.__tidalTest.cap(5, 'knot'); window.__game.reset(11) })
         await wait(4200) // countdown out
-        await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s ≈ 65 sends, past the 30 cap
+        await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s of world time — measured up to 95/94/128 sends/jolts/exit-Q past the 30 cap, up to 34 knots past the 5
         const capFull = await page.evaluate(() => window.__tidalTest.probe().hopViz)
         const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, exitQSeries, exitQSeriesCapped, knotSeries, knotSeriesCapped, ...capHop } = capFull
         ok('census cap fires at the threshold (rung 32)',
             slamSeriesCapped && slamSeries.length === 30 && capHop.slamCount > 30
                 && joltSeriesCapped && joltSeries.length === 30 && capHop.joltCount > 30
                 && exitQSeriesCapped && exitQSeries.length === 30 && capHop.exitQCount > 30
-                && knotSeriesCapped && knotSeries.length === 30 && capHop.knotCount > 30,
+                && knotSeriesCapped && knotSeries.length === 5 && capHop.knotCount > 5,
             `slam=${slamSeries.length}/${capHop.slamCount} capped=${slamSeriesCapped} jolt=${joltSeries.length}/${capHop.joltCount} capped=${joltSeriesCapped} exitQ=${exitQSeries.length}/${capHop.exitQCount} capped=${exitQSeriesCapped} knot=${knotSeries.length}/${capHop.knotCount} capped=${knotSeriesCapped}`)
         // the truncated series stays a valid receipt: zero inversions over
         // the whole truncated series, the same structural bounds rungs 30/31
@@ -928,6 +945,8 @@ try {
             `inversions=${capJInv} n=${joltSeries.length}`)
         // the cap state SURVIVES the race ending — it is the record of the
         // session that produced it. Run the 3 laps out, read it on `over`.
+        // The raw knot count rides the detail: the race-end census is the
+        // second constraint on the knot series' scaled threshold (#7083).
         const runOut = await page.evaluate(() => {
             const T = window.__tidalTest
             for (let i = 0; i < 8; i++) {
@@ -937,12 +956,12 @@ try {
             const p = T.probe()
             return { screen: p.screen, capped: p.hopViz.slamSeriesCapped, n: p.hopViz.slamSeries.length,
                 eqCapped: p.hopViz.exitQSeriesCapped, eqN: p.hopViz.exitQSeries.length,
-                knotCapped: p.hopViz.knotSeriesCapped, knotN: p.hopViz.knotSeries.length }
+                knotCapped: p.hopViz.knotSeriesCapped, knotN: p.hopViz.knotSeries.length, knotCount: p.hopViz.knotCount }
         })
         ok('the cap survives the race ending (rung 32)',
             runOut.screen === 'over' && runOut.capped === true && runOut.n === 30
                 && runOut.eqCapped === true && runOut.eqN === 30
-                && runOut.knotCapped === true && runOut.knotN === 30,
+                && runOut.knotCapped === true && runOut.knotN === 5,
             JSON.stringify(runOut))
         // race-start path AFTER the cap: restart from `over`, and the census
         // (series, flags, counts) must come back zero — the capped state of
