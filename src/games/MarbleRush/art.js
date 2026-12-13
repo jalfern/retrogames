@@ -291,53 +291,139 @@ export function makeFallFX(lite) {
     return { group, world, setDeck, punch, wind, step, reset, dispose }
 }
 
-// ---------- satin plate surface ----------
-// One plate cell tiled along the course: a seam groove with a light catch at
-// the tile edge, brushed grain along the road, faint mottle. Multiplied over
-// the vertex colors, so the plate shading (and the start/goal checkers) keep
-// their read; the texture only adds the surface the flat fill was missing.
-// Null outside the browser: rollercheck imports buildStage in Node, which has
-// no canvas — the floor then keeps its vertex colors alone.
-function makePlateTexture() {
+// ---------- plate surfaces ----------
+// The surface tag (satin / gravel / ice) is sound in plates.js and LOOK here
+// (#7149 item 2): at chase-cam distance the tags used to read identical — one
+// smooth ribbon per shelf. Now each tag carries its own grain, sheen and wear,
+// lit by the sky it hangs in (envMapIntensity per tag):
+//   satin  — the shipped brushed sheen, mid roughness, soft env catch
+//   gravel — matte, pebbled, edges worn down by the rails, chipped joints
+//   ice    — bright, slick, hairline cracks, joints frost bright, sky mirror
+// One plate cell tiled along the course per tag: a seam treatment at the tile
+// edge plus the tag grain. Multiplied over the vertex colors, so the plate
+// shading (and the start/goal checkers) keep their read; the texture only adds
+// the surface the flat fill was missing. Textures are cached per tag —
+// buildStage rebuilds on every shelf switch. Null outside the browser:
+// rollercheck imports buildStage in Node, which has no canvas — the floor then
+// keeps its vertex colors alone.
+const PLATE_LOOK = {
+    satin: { roughness: 0.55, metalness: 0.16, envMapIntensity: 0.5 },
+    gravel: { roughness: 0.93, metalness: 0.02, envMapIntensity: 0.2 },
+    ice: { roughness: 0.16, metalness: 0.34, envMapIntensity: 0.95 },
+}
+const plateTexCache = {}
+
+function makePlateTexture(tag) {
     if (typeof document === 'undefined') return null
+    const key = tag in PLATE_LOOK ? tag : 'satin'
+    if (plateTexCache[key]) return plateTexCache[key]
     const c = document.createElement('canvas')
     c.width = 256
     c.height = 256
     const g = c.getContext('2d')
-    g.fillStyle = '#eef0f4'
-    g.fillRect(0, 0, 256, 256)
-    // brushed satin grain along the road (streaks run with v, the s axis).
-    // Fine and faint on purpose: coarser grain reads as woodgrain smudge, and
-    // satin is a sheen, not a pattern (art pass, #5401 gap 1)
-    for (let i = 0; i < 140; i++) {
-        const x = (i * 37) % 256
-        const a = 0.010 + ((i * 13) % 5) * 0.004
-        g.fillStyle = i % 2 ? `rgba(255,255,255,${a})` : `rgba(30,36,48,${a})`
-        g.fillRect(x, 0, 1 + (i % 2), 256)
-    }
-    // faint large-scale mottle so a run of plates never reads as one tone
-    for (let i = 0; i < 4; i++) {
-        const mx = (i * 97) % 256
-        const my = (i * 61) % 256
-        const rg = g.createRadialGradient(mx, my, 4, mx, my, 90)
-        rg.addColorStop(0, i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(24,30,42,0.035)')
-        rg.addColorStop(1, 'rgba(0,0,0,0)')
-        g.fillStyle = rg
+    if (key === 'gravel') {
+        // warm matte base a step under satin's brightness — gravel absorbs
+        g.fillStyle = '#d9d3ca'
         g.fillRect(0, 0, 256, 256)
+        // pebble field: deterministic scatter, mixed dark and light grains
+        for (let i = 0; i < 420; i++) {
+            const x = (i * 67 + ((i * i) % 29) * 7) % 256
+            const y = (i * 113 + ((i * i) % 23) * 11) % 256
+            const r = 0.8 + (i % 3) * 0.7
+            g.fillStyle = i % 3 ? 'rgba(58,52,46,0.20)' : 'rgba(255,250,240,0.16)'
+            g.beginPath()
+            g.arc(x, y, r, 0, 6.2832)
+            g.fill()
+        }
+        // coarse mottle, heavier than satin's faint one
+        for (let i = 0; i < 6; i++) {
+            const mx = (i * 97) % 256
+            const my = (i * 61) % 256
+            const rg = g.createRadialGradient(mx, my, 6, mx, my, 80)
+            rg.addColorStop(0, i % 2 ? 'rgba(255,252,244,0.05)' : 'rgba(70,62,54,0.06)')
+            rg.addColorStop(1, 'rgba(0,0,0,0)')
+            g.fillStyle = rg
+            g.fillRect(0, 0, 256, 256)
+        }
+        // chipped joint: a wide dirt groove with jagged light catch dashes
+        g.fillStyle = 'rgba(40,34,28,0.42)'
+        g.fillRect(0, 0, 256, 5)
+        g.fillRect(0, 251, 256, 5)
+        for (let i = 0; i < 32; i++) {
+            g.fillStyle = 'rgba(255,248,236,0.18)'
+            g.fillRect((i * 41) % 256, i % 2 ? 1 : 252, 6 + (i % 5), 2)
+        }
+    } else if (key === 'ice') {
+        // cool bright base — ice starts light and stays light
+        g.fillStyle = '#f3f8fc'
+        g.fillRect(0, 0, 256, 256)
+        // slick streaks: long, smooth, few — sheen lines running with v
+        for (let i = 0; i < 26; i++) {
+            const x = (i * 53) % 256
+            const a = 0.02 + ((i * 7) % 4) * 0.006
+            g.fillStyle = i % 2 ? `rgba(255,255,255,${a})` : `rgba(150,180,205,${a})`
+            g.fillRect(x, 0, 2 + (i % 3), 256)
+        }
+        // hairline cracks: thin wandering dark lines with a small branch each
+        g.strokeStyle = 'rgba(90,120,150,0.22)'
+        g.lineWidth = 1
+        for (let k = 0; k < 3; k++) {
+            let x = ((k * 83 + 17) % 180) + 30
+            let y = 0
+            g.beginPath()
+            g.moveTo(x, y)
+            for (let j = 1; j <= 5; j++) {
+                x += ((k * 7 + j * 13) % 23) - 11
+                y = j * 51
+                g.lineTo(x, y)
+                if (j === 3) { g.moveTo(x, y); g.lineTo(x + 14, y + 9); g.moveTo(x, y) }
+            }
+            g.stroke()
+        }
+        // frost joint: a bright band with a cool shadow under each edge
+        g.fillStyle = 'rgba(255,255,255,0.5)'
+        g.fillRect(0, 2, 256, 3)
+        g.fillRect(0, 251, 256, 3)
+        g.fillStyle = 'rgba(120,150,180,0.25)'
+        g.fillRect(0, 5, 256, 2)
+        g.fillRect(0, 249, 256, 2)
+    } else {
+        g.fillStyle = '#eef0f4'
+        g.fillRect(0, 0, 256, 256)
+        // brushed satin grain along the road (streaks run with v, the s axis).
+        // Fine and faint on purpose: coarser grain reads as woodgrain smudge, and
+        // satin is a sheen, not a pattern (art pass, #5401 gap 1)
+        for (let i = 0; i < 140; i++) {
+            const x = (i * 37) % 256
+            const a = 0.010 + ((i * 13) % 5) * 0.004
+            g.fillStyle = i % 2 ? `rgba(255,255,255,${a})` : `rgba(30,36,48,${a})`
+            g.fillRect(x, 0, 1 + (i % 2), 256)
+        }
+        // faint large-scale mottle so a run of plates never reads as one tone
+        for (let i = 0; i < 4; i++) {
+            const mx = (i * 97) % 256
+            const my = (i * 61) % 256
+            const rg = g.createRadialGradient(mx, my, 4, mx, my, 90)
+            rg.addColorStop(0, i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(24,30,42,0.035)')
+            rg.addColorStop(1, 'rgba(0,0,0,0)')
+            g.fillStyle = rg
+            g.fillRect(0, 0, 256, 256)
+        }
+        // seam groove across the tile edge (v = 0), split so tiling is seamless:
+        // dark groove with a bright light-catch just inside it
+        g.fillStyle = 'rgba(16,20,30,0.38)'
+        g.fillRect(0, 0, 256, 4)
+        g.fillRect(0, 252, 256, 4)
+        g.fillStyle = 'rgba(255,255,255,0.24)'
+        g.fillRect(0, 4, 256, 2)
+        g.fillRect(0, 250, 256, 2)
     }
-    // seam groove across the tile edge (v = 0), split so tiling is seamless:
-    // dark groove with a bright light-catch just inside it
-    g.fillStyle = 'rgba(16,20,30,0.38)'
-    g.fillRect(0, 0, 256, 4)
-    g.fillRect(0, 252, 256, 4)
-    g.fillStyle = 'rgba(255,255,255,0.24)'
-    g.fillRect(0, 4, 256, 2)
-    g.fillRect(0, 250, 256, 2)
     const tex = new THREE.CanvasTexture(c)
     tex.wrapS = THREE.RepeatWrapping
     tex.wrapT = THREE.RepeatWrapping
     tex.colorSpace = THREE.SRGBColorSpace
     tex.anisotropy = 4
+    plateTexCache[key] = tex
     return tex
 }
 
@@ -360,54 +446,78 @@ export function buildStage(course) {
     }
     if (runStart !== null) runs.push([runStart, course.len])
 
-    const pos = []
-    const col = []
-    const uv = []
-    const idx = []
-    let vi = 0
     // uv: u across the ribbon, v along it in plate cells (seam every 9 m, the
     // same period plateColor's seam band uses) so the texture tiles with the
     // plate rhythm instead of stretching over the whole course
-    const put = (p, c, tu, tv) => { pos.push(p.x, p.y, p.z); col.push(c.r, c.g, c.b); uv.push(tu, tv) }
+    // per-tag floor meshes (#7149 item 2): a run is split into maximal spans
+    // of one surface tag; each span gets its own material (grain + sheen +
+    // env catch per PLATE_LOOK). Spans share their boundary row — duplicated
+    // verts at identical positions, no overlapping faces — so a tag change
+    // reads as a hard seam, not a blend. meshes[0] always starts at s = 0:
+    // rollercheck pins vertex 0 of `mesh` to the manifold sample.
+    const meshes = []
+    const mats = []
 
     for (const [a, b] of runs) {
         const cols = 5
         const rows = Math.max(2, Math.ceil((b - a) / step) + 1)
+        const rowS = []
+        const rowTag = []
         for (let ri = 0; ri < rows; ri++) {
             const s = Math.min(b, a + (ri / (rows - 1)) * (b - a))
-            const w = Math.max(0.25, course.halfWidthOf(s))
-            const goal = s > course.len - 2.5 && s <= course.len
-            const start = a === 0 && s < 3.2
-            for (let ci = 0; ci < cols; ci++) {
-                const u = -w + (2 * w * ci) / (cols - 1)
-                put(course.pointOf(s, u), plateColor(course, hue, s, ci, cols, start, goal), ci / (cols - 1), s / 9)
-            }
+            rowS.push(s)
+            rowTag.push(course.plateAt(s))
         }
-        for (let ri = 0; ri < rows - 1; ri++) {
-            for (let ci = 0; ci < cols - 1; ci++) {
-                const p = vi + ri * cols + ci
-                idx.push(p, p + 1, p + cols, p + 1, p + cols + 1, p + cols)
+        // cell k (rows k..k+1) belongs to rowTag[k]; close a span when the
+        // next row changes tag or the run ends
+        let cell0 = 0
+        for (let k = 0; k < rows - 1; k++) {
+            if (k < rows - 2 && rowTag[k + 1] === rowTag[k]) continue
+            const tag = rowTag[cell0] in PLATE_LOOK ? rowTag[cell0] : 'satin'
+            const look = PLATE_LOOK[tag]
+            const flat = []
+            const flatc = []
+            const suv = []
+            const sidx = []
+            for (let ri = cell0; ri <= k + 1; ri++) {
+                const s = rowS[ri]
+                const w = Math.max(0.25, course.halfWidthOf(s))
+                const goal = s > course.len - 2.5 && s <= course.len
+                const start = a === 0 && s < 3.2
+                for (let ci = 0; ci < cols; ci++) {
+                    const u = -w + (2 * w * ci) / (cols - 1)
+                    const p = course.pointOf(s, u)
+                    const c = plateColor(course, hue, s, ci, cols, start, goal)
+                    flat.push(p.x, p.y, p.z)
+                    flatc.push(c.r, c.g, c.b)
+                    suv.push(ci / (cols - 1), s / 9)
+                }
             }
+            for (let ri = 0; ri < k + 1 - cell0; ri++) {
+                for (let ci = 0; ci < cols - 1; ci++) {
+                    const p = ri * cols + ci
+                    sidx.push(p, p + 1, p + cols, p + 1, p + cols + 1, p + cols)
+                }
+            }
+            const geo2 = new THREE.BufferGeometry()
+            geo2.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3))
+            geo2.setAttribute('color', new THREE.Float32BufferAttribute(flatc, 3))
+            geo2.setAttribute('uv', new THREE.Float32BufferAttribute(suv, 2))
+            geo2.setIndex(sidx)
+            geo2.computeVertexNormals()
+            const mat2 = new THREE.MeshStandardMaterial({
+                vertexColors: true, map: makePlateTexture(tag),
+                metalness: look.metalness, roughness: look.roughness,
+                envMapIntensity: look.envMapIntensity,
+                side: THREE.DoubleSide,
+            })
+            const m2 = new THREE.Mesh(geo2, mat2)
+            group.add(m2)
+            meshes.push(m2)
+            mats.push(mat2)
+            cell0 = k + 1
         }
-        vi += rows * cols
     }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-    geo.setIndex(idx)
-    geo.computeVertexNormals()
-    // Satin, not mirror: low metalness + mid roughness keeps the env sheen soft
-    // so the plate reads as ONE surface near-to-far. A sharper metal here made
-    // the near ribbon a grazing mirror fan and split the road in two tones
-    // (art pass, #5401 gap 1).
-    const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true, map: makePlateTexture(), metalness: 0.16, roughness: 0.55,
-        envMapIntensity: 0.5,
-        side: THREE.DoubleSide,
-    })
-    const mesh = new THREE.Mesh(geo, mat)
-    group.add(mesh)
 
     // neon rails along every run edge. Core stays BELOW the clipping point:
     // emissive 1.6 on a lightness-0.62 hue tone-mapped to a pale white outline
@@ -465,7 +575,7 @@ export function buildStage(course) {
     ugeo.computeVertexNormals()
     group.add(new THREE.Mesh(ugeo, underMat))
 
-    return { group, mat, mesh, railMat, underMat, geo: ugeo, runs }
+    return { group, mesh: meshes[0], meshes, mats, mat: mats[0], railMat, underMat, geo: ugeo, runs }
 }
 
 function plateColor(course, hue, s, ci, cols, isStart, isGoal) {
@@ -478,9 +588,26 @@ function plateColor(course, hue, s, ci, cols, isStart, isGoal) {
     const seg = course.segs.find((g0) => s >= g0.s0 && s < g0.s1) || course.segs[course.segs.length - 1]
     const stripe = (course.segs.indexOf(seg) % 2) * 0.05
     const edge = Math.abs(ci - (cols - 1) / 2) / ((cols - 1) / 2)
+    const bank = seg.k > 0.001 ? 8 : seg.k < -0.001 ? -8 : 0
+    // the tag reads in the fill too, not just the texture (#7149 item 2):
+    // gravel is darker, pebble-jittered and worn at the rails; ice is lighter,
+    // cooler and its joints frost bright instead of grooving dark
+    const tag = course.plateAt ? course.plateAt(s) : 'satin'
+    if (tag === 'gravel') {
+        const hsh = Math.sin(s * 12.9898 + ci * 78.233) * 43758.5453
+        const grit = (hsh - Math.floor(hsh) - 0.5) * 0.055
+        const seam = 1 - 0.24 * (1 - Math.min(1, (s % 9) / 0.5))
+        const l = (0.4 + stripe + grit - edge * 0.16) * seam
+        return hsl(hue + bank, 0.4, Math.max(0.12, l))
+    }
+    if (tag === 'ice') {
+        const seam = 1 + 0.14 * (1 - Math.min(1, (s % 9) / 0.5))
+        const l = (0.47 + stripe - edge * 0.05) * seam
+        return hsl(hue + bank, 0.34, Math.min(0.72, Math.max(0.14, l)))
+    }
     const seam = 1 - 0.18 * (1 - Math.min(1, (s % 9) / 0.5))
     const l = (0.42 + stripe - edge * 0.10) * seam
-    return hsl(hue + (seg.k > 0.001 ? 8 : seg.k < -0.001 ? -8 : 0), 0.5, Math.max(0.14, l))
+    return hsl(hue + bank, 0.5, Math.max(0.14, l))
 }
 
 // ---------- props ----------

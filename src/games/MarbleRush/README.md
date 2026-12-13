@@ -116,8 +116,15 @@ off the bot; humans earn it differently.
 3. Tilt controller — deliberately untouched: the pad `method: 'stick'` shape
    is the contract the platform tilt issue will drive.
 4. Surface tone ships (satin/gravel/ice hum per the tagged surface + quiet
-   per-sky ambience) — the tone is a muted-with-the-plated-surface hum, not an
-   art layer; nothing is textured or lit beyond the tags themselves.
+   per-sky ambience) — **CLOSED by #7149 item 2**: the tags now read by look
+   alone at chase-cam distance. `buildStage` splits each run into per-tag
+   spans; every span carries its own grain texture (satin brushed sheen,
+   gravel pebble field, ice slick streaks + hairline cracks), its own sheen
+   (roughness/metalness per tag — ice mirrors the sky it hangs in, gravel
+   absorbs it) and its own wear (gravel edges worn dark by the rails and
+   chipped joints, ice joints frost bright). Pure render: the sim never sees
+   any of it, so hashes and pinned bot lines are untouched. What remains
+   honest: the tags are surface LOOKS — grip and physics stay in the sim.
 5. Falling marble tumbles and the chase-cam sinks with it, its sky-reflection
    dimming to near-black (#3165). The pop out of existence at FALL_Y is
    **CLOSED by #7149 item 3**: the fall now plunges into weather — a mist deck

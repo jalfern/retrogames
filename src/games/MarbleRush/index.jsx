@@ -207,7 +207,10 @@ const MarbleRushGame = () => {
             const course = courseFor(stageIdx)
             if (stageArt) {
                 scene.remove(stageArt.group)
-                stageArt.mesh.geometry.dispose()
+                // per-tag floor meshes (#7149 item 2): dispose every span's
+                // geometry and material, not just one
+                for (const m of stageArt.meshes) m.geometry.dispose()
+                for (const mt of stageArt.mats) mt.dispose()
                 stageArt = null
             }
             for (const b of bumpers) scene.remove(b)
