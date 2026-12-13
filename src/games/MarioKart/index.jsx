@@ -193,7 +193,14 @@ export default function MarioKart() {
             for (const ev of evs) {
                 if (ev.e === 'count') audioController.playTone(660, 0.12, 'square', 0.12)
                 if (ev.e === 'go') audioController.playSweep(440, 880, 0.4, 'square', 0.14)
-                if (ev.e === 'pickup') audioController.playTone(ev.item === 'mushroom' ? 990 : 740, 0.08, 'square', 0.12)
+                if (ev.e === 'pickup') {
+                    // #7046 gap 4 — the item pickup is a small arpeggio, not a
+                    // lone tone: the banana (triangle) and the two arcade items
+                    // (square) read as three different sounds.
+                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], banana: [620, 830, 1040] }[ev.item] || [740]
+                    const type = ev.item === 'banana' ? 'triangle' : 'square'
+                    seq.forEach((f, i) => audioController.playTone(f, 0.11, type, 0.12, i * 0.055))
+                }
                 if (ev.e === 'shell') audioController.playSweep(1000, 220, 0.18, 'sawtooth', 0.12)
                 if (ev.e === 'banana') audioController.playNoise(0.08, 0.1)
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
@@ -202,7 +209,18 @@ export default function MarioKart() {
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); shake = 26; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'PLAYER') { audioController.playNoise(0.12, 0.15); shake = 10; rumble(100, 0.4) }
                 if (ev.e === 'lap' && ev.who === 'PLAYER') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
-                if (ev.e === 'end') { if (ev.place === 1) audioController.playFanfare(); else audioController.playDeath() }
+                if (ev.e === 'end') {
+                    if (ev.place === 1) {
+                        // #7046 gap 5 — the finish sting: the stock fanfare
+                        // stays untouched; the win stacks a rising sweep, a
+                        // lingering 1568 Hz note and a low rumble on top, win
+                        // only. The loss path falls through to playDeath unchanged.
+                        audioController.playFanfare()
+                        audioController.playSweep(440, 1760, 0.9, 'triangle', 0.16, null, 0.05)
+                        audioController.playTone(1568, 0.4, 'square', 0.14, 0.75)
+                        rumble(500, 0.8)
+                    } else audioController.playDeath()
+                }
             }
         }
 
@@ -335,8 +353,37 @@ export default function MarioKart() {
         // memory (like the camera and shake), never the sim — kartcheck
         // stays hash-for-hash. Jitter is a pure function of the tick, so a
         // replayed attract demo jitters identically (no Math.random). ----
-        const fx = { sparks: [], dust: [], sparkTotal: 0 }
+        const fx = { sparks: [], dust: [], sparkTotal: 0, flames: [], confetti: [], burstT: 0, flashT: 0, itemSpinT: 0 }
         const jit = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
+        // #7046 gap 5 — confetti is frozen at spawn (seeds derived from the
+        // tick), then aged purely by frame: no Math.random in the pool.
+        const spawnConfetti = () => {
+            const confetti = []
+            for (let i = 0; i < 38; i++) {
+                confetti.push({
+                    x: jit(g.tick + i * 1.7) * W,
+                    y: 30 + jit(g.tick + i * 3.3) * 40,
+                    vx: (jit(g.tick + i * 7.1) - 0.5) * 1.1,
+                    vy: 0.55 + jit(g.tick + i * 5.9) * 0.9,
+                    seed: jit(g.tick + i * 9.3),
+                    life: 85 + Math.round(jit(g.tick + i * 11.7) * 45),
+                })
+            }
+            fx.confetti = confetti
+        }
+        const fxFromEvents = (evs, live) => {
+            if (!live) return
+            for (const ev of evs) {
+                // #7046 gap 1 — the rocket launch: flame burst + screen flash +
+                // camera kick. Live only: the attract replay stays quiet.
+                if (ev.e === 'rocket' && ev.who === 'PLAYER') { fx.burstT = 26; fx.flashT = 16; shake = 14 }
+                // #7046 gap 4 — the pickup layer: the slot springs once per pickup
+                if (ev.e === 'pickup' && ev.who === 'PLAYER') { fx.itemSpinT = 16 }
+                // #7046 gap 5 — the finish sting: confetti + kick, win only
+                if (ev.e === 'end' && ev.place === 1) { spawnConfetti(); shake = 18 }
+            }
+        }
+        const clearFx = () => { fx.flames = []; fx.confetti = []; fx.burstT = 0; fx.flashT = 0; fx.itemSpinT = 0 }
         const stepFx = (P) => {
             if (P.driftT > 0 && P.v > 1) {
                 const dir = P.steerVis || 1
@@ -357,6 +404,54 @@ export default function MarioKart() {
             fx.dust = fx.dust.filter((d) => d.life > 0)
             if (fx.sparks.length > 160) fx.sparks.splice(0, fx.sparks.length - 160)
             if (fx.dust.length > 120) fx.dust.splice(0, fx.dust.length - 120)
+            // #7046 gap 1 — 3 burst flames per frame while the burst window is
+            // live (26 frames ≈ 0.43 s), ink-bright at the kart's base
+            if (fx.burstT > 0) {
+                fx.burstT--
+                for (let i = 0; i < 3; i++) {
+                    fx.flames.push({
+                        x: W / 2 + (jit(g.tick * 1.9 + i * 3.1) - 0.5) * 68,
+                        y: PLAY_H - 16,
+                        vx: (jit(g.tick * 2.7 + i) - 0.5) * 1.1,
+                        vy: 0.8 + jit(g.tick * 3.7 + i * 1.3) * 1.4,
+                        w: 6 + Math.round(jit(g.tick * 4.3 + i * 2.9) * 8),
+                        life: 14 + Math.round(jit(g.tick * 5.1 + i * 4.7) * 11),
+                    })
+                }
+            }
+            if (fx.flashT > 0) fx.flashT--
+            if (fx.itemSpinT > 0) fx.itemSpinT--
+            for (const f of fx.flames) { f.x += f.vx; f.y += f.vy; f.life-- }
+            fx.flames = fx.flames.filter((f) => f.life > 0 && f.y < PLAY_H + 6)
+            if (fx.flames.length > 220) fx.flames.splice(0, fx.flames.length - 220)
+            // #7046 gap 5 — confetti drifts and wobbles, then ages out
+            for (const c of fx.confetti) {
+                c.x += c.vx + Math.sin(g.tick * 0.2 + c.seed * 6.28) * 0.6
+                c.y += c.vy
+                c.life--
+            }
+            fx.confetti = fx.confetti.filter((c) => c.life > 0 && c.y < PLAY_H - 4)
+        }
+        const drawLaunchFx = () => {
+            // #7046 gap 1 — the launch flash, drawn over the sprites: a soft
+            // gold wash decaying over the first 16 frames of the burst — a
+            // screen flash, not a star. And the flame burst sprayed from the
+            // kart's base over the world (drawn over the kart, so the burst
+            // actually reads).
+            ctx.save()
+            ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip()
+            if (fx.flashT > 0) {
+                ctx.globalAlpha = (fx.flashT / 16) * 0.38
+                ctx.fillStyle = '#fff2a0'
+                ctx.fillRect(0, 0, W, PLAY_H)
+            }
+            for (const f of fx.flames) {
+                ctx.globalAlpha = Math.max(0, f.life / 25)
+                ctx.fillStyle = f.life > 17 ? '#fff2a0' : f.life > 8 ? '#f8b020' : '#f85800'
+                ctx.fillRect(f.x - f.w / 2, f.y, f.w, 12)
+            }
+            ctx.globalAlpha = 1
+            ctx.restore()
         }
         const drawFx = () => {
             ctx.save()
@@ -369,6 +464,20 @@ export default function MarioKart() {
                 ctx.globalAlpha = Math.max(0, s.life / 12)
                 ctx.fillStyle = s.life > 7 ? '#fff2a0' : s.life > 3 ? '#f8b020' : '#f85800'
                 ctx.fillRect(s.x, s.y, 2, 2)
+            }
+            ctx.globalAlpha = 1
+            ctx.restore()
+        }
+        // #7046 gap 5 — the finish sting: confetti raining over the end panel,
+        // clipped to the playfield above the top chrome and the HUD strip
+        const drawConfetti = () => {
+            if (!fx.confetti.length) return
+            ctx.save()
+            ctx.beginPath(); ctx.rect(0, 30, W, PLAY_H - 30); ctx.clip()
+            for (const c of fx.confetti) {
+                ctx.globalAlpha = 0.55 + 0.4 * Math.sin(g.tick * 0.3 + c.seed * 6.28)
+                ctx.fillStyle = ['#f8d800', '#f85800', '#20c020', '#a8c8f8', '#f8f8f8'][Math.floor(c.seed * 5) % 5]
+                ctx.fillRect(c.x, c.y, 4, 3)
             }
             ctx.globalAlpha = 1
             ctx.restore()
@@ -400,7 +509,25 @@ export default function MarioKart() {
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
                 const im = { banana: S.banana, shell: S.shell, mushroom: S.mushroom }[P.item]
-                ctx.drawImage(im, 10, PLAY_H + 5, 30, 20)
+                if (fx.itemSpinT > 0) {
+                    // #7046 gap 4 — the slot springs: gold flash behind the icon
+                    // and a squash-stretch spin (never Math.random; prog derives
+                    // from the frame).
+                    const prog = 1 - fx.itemSpinT / 16
+                    const sx = Math.max(0.18, Math.abs(Math.cos(prog * Math.PI * 2)))
+                    const bob = Math.sin(prog * Math.PI * 4) * 2.2
+                    ctx.fillStyle = `rgba(248, 216, 0, ${(0.7 - prog * 0.55).toFixed(3)})`
+                    ctx.fillRect(8, PLAY_H + 6, 34, 16)
+                    ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
+                    ctx.strokeRect(8, PLAY_H + 6, 34, 16)
+                    ctx.save()
+                    ctx.translate(25, PLAY_H + 15 + bob)
+                    ctx.scale(sx, 1)
+                    ctx.drawImage(im, -15, -10, 30, 20)
+                    ctx.restore()
+                } else {
+                    ctx.drawImage(im, 10, PLAY_H + 5, 30, 20)
+                }
             }
             ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 11px monospace'
             ctx.fillText(`${Math.round(P.v * 19.5)} KM/H`, 52, PLAY_H + 18)
@@ -536,6 +663,7 @@ export default function MarioKart() {
                 if (log.length > 2000) log.splice(0, log.length - 2000)
             }
             sfx(evs, live)
+            fxFromEvents(evs, live) // #7046 gaps 1/4/5 — presentation rides the same fix
             // Engine voice (#7027 gap 2): the one sound the cabinet always
             // carries — a short sawtooth retriggered every 5 ticks, pitch off
             // v (Defender's thrust-hum pattern #1531: no persistent node, and
@@ -559,7 +687,7 @@ export default function MarioKart() {
                     }
                 }
             }
-            if (!live && g.end) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); st.endT = 0 } }
+            if (!live && g.end) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
             if (live && g.end) { st.screen = 'end'; screenRef.current = 'end'; st.endT = 0; setPadOn(false) }
         }
 
@@ -582,14 +710,18 @@ export default function MarioKart() {
             raster()
             drawFx()
             drawSprites()
+            drawLaunchFx()
             ctx.restore()
             drawHud()
             if (st.screen === 'attract') drawAttract()
             if (st.screen === 'end') drawEnd()
+            // Finish confetti rains over the end panel (the win is the celebration).
+            drawConfetti()
         }
 
         const resetTo = (screen) => {
             Object.assign(g, makeGame())
+            clearFx()
             st.screen = screen; screenRef.current = screen
             st.endT = 0
             st.plan = false; setWatching(false) // #1637 a new GP starts with the wheel in your hands
@@ -681,6 +813,7 @@ export default function MarioKart() {
             fx: () => {
                 const P = g.karts[0]
                 return { sparks: fx.sparks.length, dust: fx.dust.length, sparkTotal: fx.sparkTotal,
+                    flames: fx.flames.length, confetti: fx.confetti.length, burstT: fx.burstT, flashT: fx.flashT, itemSpinT: fx.itemSpinT,
                     frame: P.v > 0.4 ? ((P.anim >> 2) & 1) : 0, driftT: P.driftT, spinT: P.spinT, v: P.v }
             },
             forceSpin: () => { g.karts[0].spinT = 90; return g.karts[0].spinT },

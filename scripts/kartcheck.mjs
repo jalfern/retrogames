@@ -225,6 +225,45 @@ console.log('— rules (proven by state, not prose) —')
         engFound ? 'recipe: 5-tick sawtooth, 46 + v*7.5 Hz, 0.03 under event tones' : 'engine voice wiring not found in index.jsx')
 }
 {
+    // #7046 gap 1 — the rocket presentation. The sim only says the rocket
+    // fired; the renderer owes a flame burst, a screen flash and a camera
+    // kick, live-only (the attract replay stays quiet). Source-pinned like
+    // the engine voice: the headless sim cannot see any of it.
+    const jsx1 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    const g1Found = /if \(!live\) return[\s\S]*?if \(ev\.e === 'rocket' && ev\.who === 'PLAYER'\) \{ fx\.burstT = 26; fx\.flashT = 16; shake = 14 \}/.test(jsx1) &&
+        /if \(fx\.burstT > 0\) \{/.test(jsx1) && /fx\.flames\.push\(\{/.test(jsx1)
+    check('the rocket is presented: burst flames + flash + camera kick, live-only (#7046)',
+        g1Found,
+        g1Found ? 'recipe: burstT 26 frame + flashT 16 + shake 14, 3 flames/frame, cap 220' : 'rocket presentation wiring not found in index.jsx')
+}
+{
+    // #7046 gap 4 — the item pickup. A lone tone reads as a generic chirp;
+    // the item identity lives in a three-note layered arpeggio (banana on
+    // triangle), and the HUD slot springs once per PLAYER pickup (the spin
+    // is a squash-stretch illusion on the icon + a gold flash, PLAYER-only).
+    const jsx2 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
+        /seq\.forEach\(\(f, i\) => audioController\.playTone\(f, 0\.11, type, 0\.12, i \* 0\.055\)\)/.test(jsx2) &&
+        /if \(ev\.e === 'pickup' && ev\.who === 'PLAYER'\) \{ fx\.itemSpinT = 16 \}/.test(jsx2) &&
+        /const prog = 1 - fx\.itemSpinT \/ 16/.test(jsx2)
+    check('the item pickup is an arpeggio + slot spring, live-gated (#7046)',
+        g2Found,
+        g2Found ? 'recipe: 3-note seq (banana triangle), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
+}
+{
+    // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
+    // untouched; the win layers a rising triangle sweep, a lingering note and
+    // a rumble on top, plus confetti that freezes its seeds at spawn and a
+    // camera kick. Losses keep the bare playDeath.
+    const jsx3 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    const g3Found = /if \(ev\.e === 'end'\) \{\s*if \(ev\.place === 1\) \{[\s\S]*?audioController\.playFanfare\(\)[\s\S]*?playSweep\(440, 1760, 0\.9, 'triangle', 0\.16, null, 0\.05\)[\s\S]*?audioController\.playTone\(1568, 0\.4, 'square', 0\.14, 0\.75\)[\s\S]*?rumble\(500, 0\.8\)[\s\S]*?\} else audioController\.playDeath\(\)/.test(jsx3) &&
+        /if \(ev\.e === 'end' && ev\.place === 1\) \{ spawnConfetti\(\); shake = 18 \}/.test(jsx3) &&
+        /fx\.confetti = confetti/.test(jsx3)
+    check('the win is a sting: layered fanfare + confetti + kick, losses untouched (#7046)',
+        g3Found,
+        g3Found ? 'recipe: playFanfare + 440->1760 triangle 0.9s + 1568 Hz tail + rumble, win only, confetti frozen at spawn' : 'win sting wiring not found in index.jsx')
+}
+{
     const g2 = makeGame()
     g2.phase = 'race'
     const k = g2.karts[1]
