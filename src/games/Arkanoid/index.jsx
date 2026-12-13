@@ -171,6 +171,15 @@ const ArkanoidGame = () => {
                 // clank stream is also the cue for the dry>=60 re-aim: the grind
                 // is audible, so being shaken loose reads as the game, not a ghost.
                 else if (e.type === 'goldHit') { audioController.playTone(160, 0.04, 'triangle', 0.06); burst(e.x + 8, e.y + 4, 3, '#ffe27a') }
+                else if (e.type === 'launch') { audioController.playSweep(360, 620, 0.12, 'square', 0.05) }
+                else if (e.type === 'caught') { audioController.playTone(180, 0.08, 'triangle', 0.05) }
+                else if (e.type === 'capsuleDrop') { audioController.playTone(700, 0.05, 'triangle', 0.05) }
+                else if (e.type === 'ballLost') { audioController.playSweep(320, 140, 0.2, 'square', 0.06) }
+                else if (e.type === 'enemySpawn') { audioController.playSweep(820, 240, 0.18, 'sawtooth', 0.04) }
+                else if (e.type === 'enemyTouch') { audioController.playNoise(0.12, 0.07) }
+                else if (e.type === 'salvage') { audioController.playTone(520, 0.07, 'triangle', 0.05) }
+                else if (e.type === 'clear') { audioController.playSweep(520, 1040, 0.28, 'square', 0.07) }
+                else if (e.type === 'win') { audioController.playFanfare() }
                 else if (e.type === 'capsule') { say(`CAPSULE ${e.kind === '+' ? 'EXTRA LIFE' : e.kind}`); audioController.playSweep(440, 880, 0.25, 'square', 0.07) }
                 else if (e.type === 'enemy') { audioController.playNoise(0.05, 0.05); burst(e.x, e.y, 6, '#ff5d5d') }
                 else if (e.type === 'laser') audioController.playTone(960, 0.03, 'square', 0.03)

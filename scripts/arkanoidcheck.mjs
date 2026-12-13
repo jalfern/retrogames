@@ -214,6 +214,31 @@ console.log('gold wall feedback')
     ok(/burst\(/.test(arm) && /#ffe27a/.test(arm), 'the goldHit arm sparks in the brick\'s own gold', arm.slice(0, 90))
 }
 
+// ------------------------------------------- silent player-facing moment ----
+// #7009: nine sim events reach handleEvents with no arm — the launch, the catch,
+// the capsule drop, the ball loss, the enemy spawn, the touch-the-paddle enemy,
+// the round salvage, the round-clear bonus and the win banner — so the sim pushes
+// moments the player never hears. Renderer-only audit: each event must carry a
+// sound arm in handleEvents.
+console.log('silent player-facing moments')
+{
+    const src = readFileSync(new URL('../src/games/Arkanoid/index.jsx', import.meta.url).pathname, 'utf8')
+    const arms = {
+        launch: /e\.type === 'launch'[^\n]*audioController\.playSweep/,
+        caught: /e\.type === 'caught'[^\n]*audioController\.playTone/,
+        capsuleDrop: /e\.type === 'capsuleDrop'[^\n]*audioController\.playTone/,
+        ballLost: /e\.type === 'ballLost'[^\n]*audioController\.playSweep/,
+        enemySpawn: /e\.type === 'enemySpawn'[^\n]*audioController\.playSweep/,
+        enemyTouch: /e\.type === 'enemyTouch'[^\n]*audioController\.playNoise/,
+        salvage: /e\.type === 'salvage'[^\n]*audioController\.playTone/,
+        clear: /e\.type === 'clear'[^\n]*audioController\.playSweep/,
+        win: /e\.type === 'win'[^\n]*audioController\.playFanfare/,
+    }
+    for (const [type, re] of Object.entries(arms)) {
+        ok(re.test(src), `the renderer answers ${type} — handleEvents has an arm`)
+    }
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutate')) {
     const attractPath = new URL('../src/games/Arkanoid/attract.js', import.meta.url).pathname
