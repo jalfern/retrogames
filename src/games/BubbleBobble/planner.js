@@ -167,9 +167,18 @@ export function decide(gs, idx = 0) {
     //    distance was the Level-1 stall (the pilot paced row 8 above a row-10
     //    tongling for 5300 ticks, "surviving" nothing). Floaters and the boss
     //    change rows, so they dodge at any dy.
+    const falling = !p.onGround && (p.vy || 0) > 0
     const near = free.filter((t) => {
         if (Math.hypot(t.x - p.x, t.y - p.y) >= 52) return false
-        return t.state !== 'walk' || Math.abs(t.y - p.y) < 24
+        if (t.state !== 'walk') return true
+        // A falling pilot CROSSES walker rows on the way down — contact kills
+        // mid-fall (|dx|<hitR+6 && |dy|<13), and the dy<24 "can touch" band
+        // goes blind while the fall is still high (#7138: both L4 zen-chan
+        // deaths fell through a 28-tick window with the chaser 26-36px below;
+        // no tactic owned the fall, and the pilot landed in the graze zone).
+        // While falling, count walkers up to 3 cells down: the fall crosses
+        // their row whether or not the landing is still fixable.
+        return Math.abs(t.y - p.y) < (falling ? 48 : 24)
     })
     if (near.length) {
         const candidates = []
