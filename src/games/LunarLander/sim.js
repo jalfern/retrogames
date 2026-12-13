@@ -103,6 +103,27 @@ export function stateHash(g) {
     return (h >>> 0).toString(16)
 }
 
+// #6769 — snapshot/restore must survive JSON. The heightmap is a Float64Array,
+// which JSON.stringify turns into a plain object with no .length; a restore that
+// just assigns it back leaves every consumer that walks pts (the horizon band
+// divides by tp.length) seeing NaN, and createLinearGradient throws every frame.
+// snapshotGame flattens pts to a real Array; restoreGame rehydrates it.
+// restoreGame copies its input (a JSON round-trip), so restoring the SAME
+// snapshot twice is stable (#381), and it accepts the Array / plain-object /
+// typed-array shapes a snapshot can arrive in.
+export function snapshotGame(g) {
+    const s = JSON.parse(JSON.stringify(g))
+    s.terrain.pts = Array.from(g.terrain.pts)
+    return s
+}
+
+export function restoreGame(s) {
+    const g = JSON.parse(JSON.stringify(s))
+    const pts = g.terrain.pts
+    g.terrain.pts = Float64Array.from(Array.isArray(pts) ? pts : Object.values(pts))
+    return g
+}
+
 function footWorld(g, f) {
     const c = Math.cos(g.rot), s = Math.sin(g.rot)
     return [g.x + f[0] * c + f[1] * s, g.y - f[0] * s + f[1] * c]
