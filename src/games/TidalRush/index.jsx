@@ -318,6 +318,8 @@ const TidalRushGame = () => {
         const KNOT_PINCH = 3.0
         const KNOT_DIM = 4.5
         let settleKnot = gs.crafts.map(() => 0)
+        // #6301 item 1: per-hull trough-bite edge flag (rising edge only)
+        let biteHot = gs.crafts.map(() => false)
         let seatAirLit = false
         // #3280: smoothed grab-pose weights per hull (flip rail / handstand bow)
         const grabW = gs.crafts.map(() => ({ f: 0, h: 0 }))
@@ -1078,9 +1080,22 @@ const TidalRushGame = () => {
                 }
                 // bow punch (slice 4): a hull slamming through a trough throws
                 // a short forward burst off the nose — the WR64 trough bite
-                if (!c.airborne && c.sink > 0.35 && c.speed > 9 && gs.tick % 3 === 0) {
+                const bite = !c.airborne && c.sink > 0.35 && c.speed > 9
+                if (bite && gs.tick % 3 === 0) {
                     spraySpawn(spray, c.x + Math.sin(c.heading) * 2.0, c.y + 0.12,
                         c.z + Math.cos(c.heading) * 2.0, 3, 0.8, 2.8, false, 0.5)
+                }
+                // #6301 item 1: the bite announces itself. The 0.25 m drop is
+                // subtle at the chase cam, so the rising edge gets a waterline
+                // foam ring at the bow — the handstand's signature, earned here
+                // by the sea pushing back. Edge-triggered: a held bite sprays,
+                // it does not strobe.
+                if (bite && !biteHot[c.id]) {
+                    biteHot[c.id] = true
+                    rings.flash(c.x + Math.sin(c.heading) * 2.0, c.y + 0.05,
+                        c.z + Math.cos(c.heading) * 2.0)
+                } else if (!bite) {
+                    biteHot[c.id] = false
                 }
                 // emit-time wake width — the spray arms (#3342) and the ribbon share it
                 const wakeW = 0.55 + c.speed * 0.085 + (c.boosting ? 0.5 : 0)
