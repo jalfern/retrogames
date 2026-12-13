@@ -142,55 +142,78 @@ export function envelopeTexture() {
     return canvasTex(512, 256, (g, w, h) => {
         const rng = mulberry32(0x5EA7)
         const grad = g.createLinearGradient(0, 0, 0, h)
-        grad.addColorStop(0, '#9aa394')
-        grad.addColorStop(0.55, '#828b7c')
-        grad.addColorStop(1, '#68715f')
+        grad.addColorStop(0, '#a7b09c')
+        grad.addColorStop(0.55, '#7d8672')
+        grad.addColorStop(1, '#59624f')
         g.fillStyle = grad
         g.fillRect(0, 0, w, h)
-        // weathering blotches
+        // weathering blotches — big enough to survive at chase-cam distance
         for (let i = 0; i < 26; i++) {
-            const x = rng() * w, y = rng() * h, r = 14 + rng() * 44
+            const x = rng() * w, y = rng() * h, r = 24 + rng() * 70
             const rg = g.createRadialGradient(x, y, 2, x, y, r)
-            rg.addColorStop(0, `rgba(70,78,64,${0.10 + rng() * 0.14})`)
+            rg.addColorStop(0, `rgba(70,78,64,${0.12 + rng() * 0.18})`)
             rg.addColorStop(1, 'rgba(70,78,64,0)')
             g.fillStyle = rg
             g.fillRect(x - r, y - r, r * 2, r * 2)
         }
-        // panel seams (meridians) + weld rings (latitudes)
-        g.strokeStyle = 'rgba(70,78,64,0.85)'
-        g.lineWidth = 2
-        for (let x = 0; x <= w; x += 32) {
+        // sun-bleached patches, the counterweight to the grime
+        for (let i = 0; i < 6; i++) {
+            const x = rng() * w, y = rng() * h, r = 30 + rng() * 60
+            const rg = g.createRadialGradient(x, y, 2, x, y, r)
+            rg.addColorStop(0, `rgba(196,204,186,${0.08 + rng() * 0.08})`)
+            rg.addColorStop(1, 'rgba(196,204,186,0)')
+            g.fillStyle = rg
+            g.fillRect(x - r, y - r, r * 2, r * 2)
+        }
+        // panel seams (meridians) + weld rings (latitudes) — drawn as relief:
+        // a dark groove with a lit edge beside it, at a scale mip-blur cannot
+        // erase. 512 px over a 44 m hull means 64 px is ~5.5 m of fabric.
+        g.strokeStyle = 'rgba(58,64,52,0.9)'
+        g.lineWidth = 4
+        for (let x = 0; x <= w; x += 64) {
             g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke()
         }
-        g.lineWidth = 1
-        g.strokeStyle = 'rgba(70,78,64,0.55)'
-        for (let y = 32; y < h; y += 48) {
+        g.strokeStyle = 'rgba(196,204,186,0.45)'
+        g.lineWidth = 1.5
+        for (let x = 4; x <= w; x += 64) {
+            g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke()
+        }
+        g.strokeStyle = 'rgba(58,64,52,0.7)'
+        g.lineWidth = 3
+        for (let y = 32; y < h; y += 64) {
             g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke()
         }
-        // rivets along the seams
-        g.fillStyle = 'rgba(58,64,52,0.9)'
-        for (let x = 0; x <= w; x += 32) {
-            for (let y = 8; y < h; y += 16) {
-                g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill()
+        g.strokeStyle = 'rgba(196,204,186,0.3)'
+        g.lineWidth = 1
+        for (let y = 35; y < h; y += 64) {
+            g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke()
+        }
+        // rivets along the seams — dark bead with a lit crown
+        for (let x = 0; x <= w; x += 64) {
+            for (let y = 8; y < h; y += 24) {
+                g.fillStyle = 'rgba(58,64,52,0.9)'
+                g.beginPath(); g.arc(x, y, 2.2, 0, Math.PI * 2); g.fill()
+                g.fillStyle = 'rgba(196,204,186,0.5)'
+                g.beginPath(); g.arc(x - 0.7, y - 0.7, 0.9, 0, Math.PI * 2); g.fill()
             }
         }
         // rust weeps from a few seams
-        for (let i = 0; i < 9; i++) {
-            const x = Math.floor(rng() * 16) * 32 + (rng() < 0.5 ? 0 : 2)
+        for (let i = 0; i < 12; i++) {
+            const x = Math.floor(rng() * 8) * 64 + (rng() < 0.5 ? 0 : 3)
             const y0 = rng() * h * 0.5
-            const len = 30 + rng() * 90
+            const len = 40 + rng() * 110
             const rg = g.createLinearGradient(0, y0, 0, y0 + len)
-            rg.addColorStop(0, 'rgba(110,70,48,0.4)')
+            rg.addColorStop(0, 'rgba(110,70,48,0.45)')
             rg.addColorStop(1, 'rgba(110,70,48,0)')
             g.fillStyle = rg
-            g.fillRect(x - 1.5, y0, 3, len)
+            g.fillRect(x - 2, y0, 4, len)
         }
-        // the stencil
-        g.fillStyle = 'rgba(40,46,36,0.8)'
-        g.font = 'bold 20px monospace'
-        g.fillText('SKYHOOK · 07', w * 0.30, h * 0.72)
-        g.font = 'bold 12px monospace'
-        g.fillText('SALVAGE COMMAND', w * 0.30, h * 0.72 + 16)
+        // the stencil — big enough to read as marking, not noise
+        g.fillStyle = 'rgba(40,46,36,0.85)'
+        g.font = 'bold 34px monospace'
+        g.fillText('SKYHOOK · 07', w * 0.26, h * 0.70)
+        g.font = 'bold 18px monospace'
+        g.fillText('SALVAGE COMMAND', w * 0.26, h * 0.70 + 26)
     })
 }
 
@@ -247,11 +270,47 @@ export function buildAirship() {
     const strobes = []
 
     const envTex = envelopeTexture()
-    const envMat = new THREE.MeshStandardMaterial({ map: envTex, roughness: 0.85, metalness: 0.05 })
+    // 0.6 roughness / 0.12 metal: the low moon (#6367, ~5° elevation) needs a
+    // material that answers it — at 0.85 the envelope took no sheen and read
+    // as clay at chase-cam distance.
+    const envMat = new THREE.MeshStandardMaterial({ map: envTex, roughness: 0.5, metalness: 0.12 })
     const envGeo = new THREE.SphereGeometry(1, 40, 20)
     envGeo.scale(6.2, 6.2, 22)
     const envelope = new THREE.Mesh(envGeo, envMat)
     group.add(envelope)
+
+    // Moon rim — a fresnel shell gated by the moon's bearing, so the envelope
+    // separates from the night sea/sky at distance: light catches the grazing
+    // edge that faces the moon, a faint ambient rim keeps the far side from
+    // going to a hole. Additive, depth-write off, rides the same geometry.
+    const rimMat = new THREE.ShaderMaterial({
+        uniforms: {
+            rimColor: { value: new THREE.Color(PALETTE.moon) },
+            moonDir: { value: new THREE.Vector3(...PALETTE.moonDir).normalize() },
+        },
+        vertexShader: `
+            varying vec3 vN; varying vec3 vV;
+            void main() {
+                vec4 wp = modelMatrix * vec4(position, 1.0);
+                vN = normalize(mat3(modelMatrix) * normal);
+                vV = normalize(cameraPosition - wp.xyz);
+                gl_Position = projectionMatrix * viewMatrix * wp;
+            }`,
+        fragmentShader: `
+            uniform vec3 rimColor; uniform vec3 moonDir;
+            varying vec3 vN; varying vec3 vV;
+            void main() {
+                vec3 n = normalize(vN); vec3 v = normalize(vV);
+                float fres = pow(1.0 - abs(dot(n, v)), 2.6);
+                float facing = clamp(dot(n, moonDir), 0.0, 1.0);
+                float a = fres * (0.22 + 0.78 * facing) * 0.85;
+                gl_FragColor = vec4(rimColor, a);
+            }`,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+    const rim = new THREE.Mesh(envGeo, rimMat)
+    rim.scale.setScalar(1.015)
+    group.add(rim)
 
     // signal-orange nose cap
     const noseGeo = new THREE.ConeGeometry(2.3, 5, 20)
