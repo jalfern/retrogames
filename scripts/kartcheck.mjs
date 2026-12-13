@@ -152,7 +152,12 @@ console.log('— human thumbs (a crude driver must finish the GP) —')
 
 console.log('— rules (proven by state, not prose) —')
 {
-    // rocket start: holding gas during the countdown fires a boost at GO
+    // #7018 — the rocket is a hold, not a latch: the gas must still be on
+    // at the tick GO fires. The issue's table (a tap @ tick 1 / 40 / 189
+    // each bought the boost) is now the regression list: every tap dies,
+    // the hold fires, and the analog throttle keeps parity with the digital
+    // key. The autopilot and the crude driver both gas nothing during the
+    // count (planner.js / thumb), so no pinned stream below moved.
     const g2 = makeGame()
     for (let i = 0; i < CFG.count; i++) step(g2, { u: true })
     const P2 = g2.karts[0]
@@ -162,6 +167,28 @@ console.log('— rules (proven by state, not prose) —')
     const g3 = makeGame()
     for (let i = 0; i < CFG.count; i++) step(g3, {})
     check('rocket: no gas held = no boost', g3.events.every((e) => e.e !== 'rocket') && g3.karts[0].boostT === 0)
+    const g5 = makeGame()
+    for (let i = 0; i < 10; i++) step(g5, { u: true })   // tap early in the countdown
+    for (let i = 0; i < CFG.count; i++) step(g5, {})      // released — coast through GO
+    check('rocket: an early tap does not latch (#7018)',
+        !g5.events.some((e) => e.e === 'rocket') && g5.karts[0].boostT === 0 && g5.rocket === false,
+        `rocket ${g5.rocket} boostT ${g5.karts[0].boostT}`)
+    const g6 = makeGame()
+    for (let i = 0; i < CFG.count - 2; i++) step(g6, {})  // coast to the tick before the last
+    step(g6, { u: true })                                 // tap on the last tick before GO
+    step(g6, {})                                          // GO tick: gas already released
+    check('rocket: a last-tick tap dies at GO (#7018)',
+        !g6.events.some((e) => e.e === 'rocket') && g6.karts[0].boostT === 0,
+        `boostT ${g6.karts[0].boostT}`)
+    const g7 = makeGame()
+    for (let i = 0; i < CFG.count; i++) step(g7, { thr: 1 })
+    check('rocket: analog throttle held at GO fires too (#7018 parity)',
+        g7.events.some((e) => e.e === 'rocket') && g7.karts[0].boostT > 0,
+        `boostT ${g7.karts[0].boostT}`)
+    const jsx7018 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    const sim7018 = readFileSync(new URL('../src/games/MarioKart/sim.js', import.meta.url), 'utf8')
+    check('the marquee promises a HOLD and the sim judges the hold at GO (#7018 coherence)',
+        /HOLD X AT 3-2-1 = ROCKET/.test(jsx7018) && /g\.rocket = held/.test(sim7018))
 }
 {
     // #6997 — the countdown face is 3-2-1 on BOTH sides: the sim's count

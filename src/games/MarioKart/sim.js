@@ -330,7 +330,13 @@ export function step(g, inp) {
     if (g.end) return
     const P = g.karts[0]
     if (g.phase === 'count') {
-        if (inp && (inp.u || (typeof inp.thr === 'number' && inp.thr > 0))) g.rocket = true
+        // #7018 — the marquee teaches "HOLD X AT 3-2-1 = ROCKET", so the
+        // rocket is a hold, not a latch: an accidental tap used to buy the
+        // same boost as a deliberate hold through GO. The gas must still be
+        // on at the tick GO fires. Player-only — the CPUs never set the
+        // rocket and planner.js gasses nothing during the count, so every
+        // pinned stream (demo, proven win, seeds) is byte-identical.
+        const held = !!(inp && (inp.u || (typeof inp.thr === 'number' && inp.thr > 0)))
         const prev = Math.ceil(g.count / 60)
         g.count--
         const now = Math.ceil(g.count / 60)
@@ -339,6 +345,7 @@ export function step(g, inp) {
             g.phase = 'race'
             g.events.push({ e: 'go' })
             for (const k of g.karts) k.lapStart = g.tick
+            g.rocket = held
             if (g.rocket) { P.boostT = CFG.rocketT; g.events.push({ e: 'rocket', who: 'PLAYER' }) }
         }
     }
