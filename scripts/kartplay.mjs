@@ -53,6 +53,36 @@ await page.waitForTimeout(3500)
 let s = await state()
 r.check('a real TAP starts the race (no keyboard touched)', s.screen === 'race', `screen ${s.screen} phase ${s.phase}`)
 r.check('race: touchpad present for the drive', (await padBtns()) > 0)
+// #7097: the skyline band painted R/B-swapped — the stand trim literals were
+// written as CSS hex straight into the little-endian px buffer, so the "red"
+// trim was blue (0,40,216) and the hills blue-grey. EXACT byte matches in the
+// SKY band only (y < HORIZON = 78): the kerb's #d82800 is byte-identical to
+// the fixed trim, but kerb rides the ground pass (y >= HORIZON) and never
+// reaches this band — the same contamination lesson as the hop witness above.
+// Geometry guarantees both witnesses every frame: the mtn band is >= 26 px
+// across all 512 columns (hills always on screen), and the tallest stand
+// block spans are <= 123 columns apart, so any >= 256-column view holds a
+// full-height stand with its dy===1 trim row.
+const skyline = await page.evaluate(() => {
+    const ctx = document.querySelector('canvas').getContext('2d')
+    const W = ctx.canvas.width
+    const d = ctx.getImageData(0, 0, W, 78).data
+    let trim = 0, hillTop = 0, hillLow = 0, swapTrim = 0, swapHillTop = 0, swapHillLow = 0
+    for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2]
+        if (r === 216 && g === 40 && b === 0) trim++            // #d82800 roof trim, fixed
+        else if (r === 168 && g === 120 && b === 104) hillTop++  // #a87868 hill crest, fixed
+        else if (r === 144 && g === 96 && b === 80) hillLow++    // #906050 hill body, fixed
+        else if (r === 0 && g === 40 && b === 216) swapTrim++    // the old swapped trim — must be gone
+        else if (r === 104 && g === 120 && b === 168) swapHillTop++
+        else if (r === 80 && g === 96 && b === 144) swapHillLow++
+    }
+    return { trim, hillTop, hillLow, swapTrim, swapHillTop, swapHillLow }
+})
+r.check('the skyline paints its intended colors (#7097: no R/B byte-swap)',
+    skyline.trim > 0 && skyline.hillTop > 0 && skyline.hillLow > 0 &&
+    skyline.swapTrim === 0 && skyline.swapHillTop === 0 && skyline.swapHillLow === 0,
+    `fixed seen trim ${skyline.trim} hillTop ${skyline.hillTop} hillLow ${skyline.hillLow}; swapped seen ${skyline.swapTrim}/${skyline.swapHillTop}/${skyline.swapHillLow}`)
 r.info('phase at first poll', s.phase)
 
 // drive with REAL keys: the browser driver holds arrows just long enough
