@@ -26,8 +26,15 @@ import { makeSlot, setSlotKind, padFor } from '../../utils/slotSources'
 import { slotPad } from '../../utils/onePad'
 
 const SIM_MS = 1000 / 60
-let proven = null
-const provenRun = () => { if (!proven) proven = plan(0); return proven }
+// #7140: the attract must read as an attract, not a cabinet mid-run. The full
+// proven seed-0 run is ~29.5k ticks (~8 min) and ends on a dead screen at
+// level 4 — a stuck-looking loop. Cut it at the clean clear of cave 3 (level 2:
+// 4704 ticks, ~78 s, zero deaths, levelPhase 'clear'), so the loop closes on a
+// legible clear and restarts. The watch button (#1637) drives the live
+// prover via decide(), not this script, so this cut only shapes the attract.
+const ATTRACT_LEVEL_CUT = 2
+let attract = null
+const attractRun = () => { if (!attract) attract = plan(0, { stopAtLevel: ATTRACT_LEVEL_CUT }); return attract }
 
 const Bob = () => {
     const stageRef = useRef(null)
@@ -127,7 +134,7 @@ const Bob = () => {
         }
 
         const tickDemo = () => {
-            const run = provenRun()
+            const run = attractRun()
             if (demoAt >= run.script.length) { gs = makeGame(0, { players: 1 }); demoAt = 0; return }
             doSim([run.script[demoAt++]])
             if (gs.end) { gs = makeGame(0, { players: 1 }); demoAt = 0 }

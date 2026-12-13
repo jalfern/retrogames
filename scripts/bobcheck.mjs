@@ -17,7 +17,7 @@
 //              von Blubba, who is unkillable — even lightning
 //   win      : testbed clears level 100 -> end 'win'
 //   pilot    : seed 0 clears >= 1 level within its lives (3 + the 20k 1up);
-//              survives the lives-1 slack; the attract run's score equals its
+//              survives the lives-1 slack; the proven run's score equals its
 //              event ledger and its deaths equal the lives played (#7153)
 //   co-op    : two players drive without error and bank kills
 //   determinism : same seed twice -> identical digest
