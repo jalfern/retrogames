@@ -647,10 +647,10 @@ const Bob = () => {
             // the HUD band carries every readout — nothing sits on the play floor
             text(`1UP ${String(gs.score).padStart(6, '0')}`, 42, 8, 8, '#ff5d5d', 3)
             text(`HI ${String(Math.max(gs.score, board()[0]?.score || 0)).padStart(6, '0')}`, W - 42, 8, 8, '#ffd23f', 3)
-            text(`${gs.enemies.length} left`, 42, 15, 7, gs.enemies.length ? '#8fa3d8' : '#5dff8f', gs.enemies.length ? 0 : 3)
-            text(gs.lv.name, W / 2, 15, 7, '#8fa3d8', 0)
+            text(`${gs.enemies.length} left`, 42, 15, 7, gs.enemies.length ? '#b9cff2' : '#5dff8f', gs.enemies.length ? 0 : 3)
+            text(gs.lv.name, W / 2, 15, 8, '#d6e6ff', 2)
             for (let i = 0; i < LETTERS.length; i++) {
-                ctx.fillStyle = i < gs.letterProg ? '#fff2b0' : 'rgba(255,255,255,0.18)'
+                ctx.fillStyle = i < gs.letterProg ? '#fff2b0' : 'rgba(255,255,255,0.32)'
                 ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center'
                 ctx.fillText(LETTERS[i], W - 40 - 17.5 + i * 7, 15)
             }
@@ -673,9 +673,9 @@ const Bob = () => {
                 // one message at a time, cycling (ART.md rule 6); the glow
                 // separates the line from whatever drifts behind it
                 const msg = Math.floor(gs.tick / 120) % 3
-                if (msg === 0) text('TRAP • POP • CHAIN — 100 CAVES', W / 2, 118, 8, '#8fa3d8', 3)
+                if (msg === 0) text('TRAP • POP • CHAIN — 100 CAVES', W / 2, 118, 8, '#aecbff', 3)
                 else if (msg === 1) text('1 SOLO   2 +CPU BOB   3 TWO PLAYERS', W / 2, 118, 8, '#e9f7ff', 3)
-                else text('DEMO PLAYS THE PROVEN RUN', W / 2, 118, 7, '#5d7094', 2)
+                else text('DEMO PLAYS THE PROVEN RUN', W / 2, 118, 7, '#8ea6cf', 2)
                 if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY TO START', W / 2, 140, 9, '#ffd23f', 5)
                 const b = board()[0]
                 if (b) text(`HI-SCORE ${String(b.score).padStart(6, '0')}`, W / 2, 158, 8, '#5dc8ff', 3)
@@ -685,7 +685,7 @@ const Bob = () => {
                 ctx.fillRect(0, 0, W, H)
                 text(gs.end === 'win' ? 'CAVES CLEARED!' : 'GAME OVER', W / 2, 84, 15, gs.end === 'win' ? '#5dff8f' : '#ff5d5d', 10)
                 text(`SCORE ${String(gs.score).padStart(6, '0')}`, W / 2, 108, 10, '#ffd23f', 4)
-                text(`LEVEL REACHED ${gs.level + 1}`, W / 2, 124, 9, '#8fa3d8', 0)
+                text(`LEVEL REACHED ${gs.level + 1}`, W / 2, 124, 9, '#a9c0ee', 0)
                 if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, 150, 9, '#e9f7ff', 4)
             }
         }
