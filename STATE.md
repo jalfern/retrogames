@@ -67,6 +67,15 @@ glyph (#7109), HEXWARDENS (#7106), FROGGER (#7105).
   probes before choosing — minutes each, and trajectories are chaotic (one
   score tweak rerolls the whole run), so tune empirically in parallel, not by
   analysis.
+- **A replay recording's content counts are world-coupled, not pins.**
+  recmethods' `seat 1 blew N bubbles` counts sim `blow` events past the
+  one-owned-bubble gate — the CPU partner's traps/pops decide how fast seat
+  1's bubbles clear, so any planner rework reshuffles N (the #7139 rework
+  moved 11 → 10 and red'd the required `static` check on a green-planner
+  PR). The line proves the dpad edge-fold fires real bubbles — a broken fold
+  gives 0–1 — so the floor carries drift headroom (`>= 6`), and the
+  recording is regenerated on the branch: stamp `unknown`, which stampGate
+  accepts and which survives the squash-merge.
 - Carry-forward: `--body-file` for every gh command; worktrees only, main
   detached at origin/main; only `static` blocks; never `pkill`; devstop by port
   (slot d = 5182); `scripts/forge-merge.sh` is the only merge path.
@@ -80,9 +89,11 @@ glyph (#7109), HEXWARDENS (#7106), FROGGER (#7105).
    gate (tactic 6), stray-bubble pricing (tactic 2), drop-guard; README gap
    item 2 rewritten with the two sim facts.
 3. ✅ Gates: `npm run bobcheck` **39/39** (1P seed-0: 3 levels cleared, deaths
-   3/3; lives-1 slack; co-op tick 9668; determinism; ledger); eslint clean;
-   lint:bob 0 errors (3 pre-existing warnings); build green; live drive
-   `bubbleplay` 11/11 on :5182.
+   3/3; lives-1 slack; co-op tick 9668; determinism; ledger); `npm run
+   recmethods` **37/37** (recording regenerated for the new world; the
+   `blew` floor recalibrated — its count is world-coupled, lesson below);
+   eslint clean; lint:bob 0 errors (3 pre-existing warnings); build green;
+   live drive `bubbleplay` 11/11 on :5182.
 4. ✅ Merge: PR #7139 via `scripts/forge-merge.sh`; cleanup (remote branch
    deleted, lane re-detached at origin/main, local branch deleted).
 5. ✅ Prod verify: served bundle carries the rework; ship comment on #7117;
