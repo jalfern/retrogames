@@ -47,6 +47,32 @@ const STARS = Array.from({ length: 46 }, (_, i) => [(i * 97) % W, ((i * 61) % 15
 // black. Deterministic furniture: zero per-frame gradient cost, zero sim state.
 let skyLayer = null
 
+// #7005 — the enemy halo is a GLOW, not a disc: the old flat alpha circle had
+// a hard rim that read as a smudge on the lens around every warhead. One
+// radial-gradient sprite per colour, baked on first use (the sky's own
+// pattern) — hot centre falling to nothing, so the falloff IS the light and
+// the core stays the bright dot. Deterministic, zero sim state.
+const glowCache = new Map()
+const glowSprite = (col, radius) => {
+    const key = col + ':' + radius
+    let g = glowCache.get(key)
+    if (g) return g
+    const R = Math.ceil(radius * 2.4)
+    g = document.createElement('canvas')
+    g.width = g.height = R * 2
+    const gc = g.getContext('2d')
+    const gr = gc.createRadialGradient(R, R, 0, R, R, R)
+    const rgb = [parseInt(col.slice(1, 3), 16), parseInt(col.slice(3, 5), 16), parseInt(col.slice(5, 7), 16)].join(',')
+    gr.addColorStop(0, `rgba(${rgb},0.5)`)
+    gr.addColorStop(0.3, `rgba(${rgb},0.26)`)
+    gr.addColorStop(0.65, `rgba(${rgb},0.07)`)
+    gr.addColorStop(1, `rgba(${rgb},0)`)
+    gc.fillStyle = gr
+    gc.fillRect(0, 0, R * 2, R * 2)
+    glowCache.set(key, g)
+    return g
+}
+
 // #5895 — the ground is EARTH, not a slab: the band under groundY bakes once
 // (the sky's own pattern) into a static layer — a faint horizon-lit gradient
 // that darkens with depth, a 1px rim where the ridge's foot seats into it,
@@ -547,12 +573,14 @@ const MissileBattleGame = () => {
                 }
                 ctx.lineCap = prevCap
                 ctx.lineWidth = prevLW
-                // soft halo behind the head — a bright dot, not a sprite
-                ctx.fillStyle = col
-                ctx.globalAlpha = spentVis ? 0.1 : 0.22
-                ctx.beginPath()
-                ctx.arc(e.x, e.y, e.kind === 'bomber' ? 8 : e.kind === 'smart' ? 5.5 : 6, 0, Math.PI * 2)
-                ctx.fill()
+                // halo = baked radial glow (#7005): the flat disc's hard rim
+                // read as a smudge on the lens; the falloff is the light and
+                // the core below stays the bright dot. Integer placement so
+                // the sprite draws 1:1, never resampled.
+                const haloR = e.kind === 'bomber' ? 8 : e.kind === 'smart' ? 5.5 : 6
+                const glow = glowSprite(col, haloR)
+                ctx.globalAlpha = spentVis ? 0.45 : 1
+                ctx.drawImage(glow, Math.round(e.x - glow.width / 2), Math.round(e.y - glow.height / 2))
                 ctx.globalAlpha = 1
                 ctx.fillStyle = col
                 if (e.kind === 'bomber') {
