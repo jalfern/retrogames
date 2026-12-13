@@ -209,8 +209,10 @@ console.log('\n[3c] the trick hop (#3224): speed now, arc later')
 
 console.log('\n[3d] the trick spin (#7116): hold A in the air, land it to bank it')
 {
-    // NOTE: holding A re-hops on the landing tick (the hop verb is a held
-    // state), so every gate here stops at the FIRST land event, not at !air.
+    // NOTE: the hop is a fresh PRESS (#7121), so a held A does not re-hop on
+    // the landing tick; the gates below still stop at the FIRST land event
+    // (the bank, the announce, the reset) and the press-to-hop pin is right
+    // next to it.
     const tick = (g, pad) => { step(g, pad); return g.events.slice() }
     const Z = { throttle: 0, steer: 0, brake: false }
     const mk = () => { const g = makeGame(7, 5); g.phase = 1; g.t = 1.1; g.s = 113; g.v = 16; return g }
@@ -232,6 +234,14 @@ console.log('\n[3d] the trick spin (#7116): hold A in the air, land it to bank i
     ok('the spin announces itself and resets after the bank',
         evs1.some((e) => e.type === 'spin') && evs1.some((e) => e.type === 'trick' && e.n === 1) &&
         g1.spinTricks === 0 && g1.spinAcc === 0 && !g1.spinning)
+    // the faucet is closed (#7121): a held A through the landing tick does
+    // not re-hop — the spin can no longer farm the flat on one hold
+    ok('a held A through the landing tick does NOT re-hop — the faucet is closed',
+        g1.hops === 1 && !g1.air)
+    // and the hop is still press-to-hop: release, then a fresh press pops
+    tick(g1, Z)                                            // settle the edge
+    tick(g1, { ...Z, a: true })                             // fresh press
+    ok('a fresh press re-hops from the ground', g1.hops === 2 && g1.air && g1.events.some((e) => e.type === 'hop'))
     // a kicker-sized arc on the same proven-safe deck: every rotation counts
     const g2 = mk()
     g2.v = 0; g2.air = true; g2.y = 0.01; g2.vy = 6.6

@@ -71,6 +71,7 @@ export function makeGame(seed, stageIdx = 0) {
         cpArmed: false,          // gate crossed — a fall respawns at the gate
         respawned: 0,
         hops: 0,                 // trick hops taken this stage (never by autoPad)
+        prevA: false,            // A's prior tick — the hop fires on the fresh press, not the hold
         spin: 0,                 // continuous trick-spin angle (render only, never reset mid-run)
         spinAcc: 0,              // radians accrued this airborne run — tricks = floor(spinAcc / 2π)
         spinTricks: 0,           // completed rotations awaiting the landing
@@ -86,6 +87,12 @@ export function step(gs, pad) {
     gs.events.length = 0
     gs.tick += 1
     if (gs.done) return
+
+    // The trick hop is a PRESS, not a hold (#7121): it fires on the fresh
+    // A edge and nothing else. Hold A in the air to spin; press A from the
+    // deck to pop — a held A can no longer farm hops on the landing tick.
+    const aEdge = !!pad.a && !gs.prevA
+    gs.prevA = !!pad.a
 
     if (gs.phase < 1) {
         gs.phase += DT / GO_DELAY
@@ -221,7 +228,7 @@ export function step(gs, pad) {
         // Space/A pops the marble off whatever deck it is riding. Costs speed
         // now, buys arc later; the launch tick must not also drop you through
         // the lip edge you jumped from, so it counts as launched.
-        if (!gs.air && pad.a) {
+        if (!gs.air && aEdge) {
             gs.air = true
             gs.vy = HOP_V
             gs.y = 0.01
