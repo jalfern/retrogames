@@ -2017,6 +2017,46 @@ render-layer only: collisions, rank and the sim never see it. A hull sitting
 exactly on the band edge can flicker one frame of opacity through a fast cam
 swing; the 10/s damping keeps the step below visible.
 
+## Rung 38 — the pop's spring: the takeoff pop grades on the crest kick (#6808)
+
+### Measurement first (`/tmp/forge/probe-popspring.mjs`, `probe-censusty.mjs`)
+
+#3351's pop law `min(1, max(0, (vy − surfVy) / 2.5))` is structurally ≥ 0.76 on
+EVERY launch (census, seed 5, idle, 4200t: 78 launches, all ≥ 0.76, median
+1.00; vy p10/p50/p90/max = 0.08/0.38/2.44/3.35) — ~1 pop/s of wallpaper, and
+61% of launches are chatter at full pop, so the sound and pose saturate and
+honest big air stops reading as big. The pop is cosmetic (stateHash mixes no
+pop), so the cure is free: grade it on the hull's own spring — the crest kick
+IS the push the rider springs from.
+
+### The change (sim.js only — consumers untouched)
+
+`pop = max(POP_FLOOR, clamp01((vy − POP_LO) / (POP_HI − POP_LO)))` with the
+named band `POP_LO = 1.2`, `POP_HI = 2.8`, `POP_FLOOR = 0.12`: chatter sits at
+the floor, honest air climbs the band, and the rising-edge sound (`pop >= 0.3`,
+index.jsx) fires only at vy ≥ 1.68. Measured: sound firing 100% → 22%, chatter
+100% → 8%, small 9%, real 49%, big 61% (956 launches, 12 seeds × 2 bays);
+census weak launches (vy ≤ 1.6) all silent, pop > 0 always true. Zero
+index.jsx changes: the sound is a rising edge, the pose is amplitude-scaled,
+the rung-27 hop-viz excludes pop, and the hash never mixes it — win pins and
+determinism untouched.
+
+### The proof (`tidalcheck` pins + the `popflat` mutant)
+
+The seed-5 idle bay now logs every launch's (vy, pop): three graded pins —
+every launch obeys the band law exactly (1e-9), the sound crossing is honest
+(pop ≥ 0.3 ⟺ vy ≥ 1.68), and saturation is cured (chatter pops the floor,
+full pop is a minority — the old law put every launch at ≥ 0.76). The
+`popdead` mutant re-anchors to the new law line; the new `popflat` mutant
+(constant pop) takes the graded pins red. `tidalcheck` 489/489, `tidaldrive`
+GREEN.
+
+Honest gaps: the band (1.2..2.8) is calibrated on the census + the 12-seed
+spring probe; a launch landing exactly on a band edge crosses the sound
+threshold one tick either way — deterministic per seed, invisible in play. The
+floor (0.12) keeps "every launch pops" (#3351) true: the pose never dies, it
+just stops lying.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
