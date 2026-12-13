@@ -1457,6 +1457,21 @@ console.log('Meteor Storm (#3453):')
     // 8) rand-free deal
     ok(JSON.stringify(spawnBonusWave()) === JSON.stringify(spawnBonusWave()),
         'the storm column is identical every deal — the seed stream never shifts')
+    // 9) #7002: the kill is HEARD — soundEvents() answers every other kill in
+    // the game, but the 250-point rock had no branch: a vaporized meteor passed
+    // in silence while the cold-blue burst was easy to miss on a phone. Source
+    // audit (arkanoidcheck:185 paddle-art shape): the soundEvents body must
+    // carry a killMeteor branch that makes sound. Sim side stays pinned by 2).
+    {
+        const start = jsx.indexOf('const soundEvents =')
+        const end = jsx.indexOf('const handleKeyDown =')
+        ok(start !== -1 && end > start, 'soundEvents is present in the renderer')
+        const body = jsx.slice(start, end)
+        const branch = body.match(/ev\.t === 'killMeteor'[^\n]*/)
+        ok(!!branch && /play(Noise|Tone|Sweep|FilteredNoise)\(/.test(branch[0]),
+            'a meteor kill cracks — soundEvents() answers killMeteor with sound',
+            branch ? branch[0].trim() : 'no killMeteor branch in soundEvents()')
+    }
 }
 
 // ------------------------------------------------- desperation law (#4305) ----
