@@ -182,9 +182,12 @@ const DigDugGame = () => {
             const base = LAYERS[layerOf(r)]
             ctx.fillStyle = base
             ctx.fillRect(x, y, CELL, CELL)
-            // speckle grain: two shades of the stratum hue, deterministic
-            for (let i = 0; i < 5; i++) {
-                const hh = hash2(c * 8 + i, r)
+            // speckle grain: two shades of the stratum hue, deterministic.
+            // #7095: sparse 1px speckles read as flat wallpaper — deeper
+            // layers get more grain so the mass reads as dug earth.
+            const speckles = 8 + layerOf(r) * 2
+            for (let i = 0; i < speckles; i++) {
+                const hh = hash2(c * 16 + i * 3, r + 11)
                 ctx.fillStyle = hh & 1 ? shade(base, 0.66) : shade(base, 1.26)
                 // >>> not >>: hash2 returns a uint32, and the signed
                 // shift went negative for hh >= 2^31 — the speckle then
@@ -192,6 +195,15 @@ const DigDugGame = () => {
                 // band (#5852).
                 ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >>> 4) % (CELL - 1)), 1, 1)
             }
+            // embedded pebbles: a dark 2x2 chip and a light 2x1 chip per
+            // cell, per-cell deterministic — the ground carries texture,
+            // not just fills (docs/ART.md rule 3)
+            const ph = hash2(c * 4 + 7, r * 3 + 1)
+            ctx.fillStyle = shade(base, 0.55)
+            ctx.fillRect(x + (ph % (CELL - 3)), y + ((ph >>> 5) % (CELL - 3)), 2, 2)
+            const pl = hash2(c * 4 + 13, r * 3 + 2)
+            ctx.fillStyle = shade(base, 1.34)
+            ctx.fillRect(x + (pl % (CELL - 2)), y + ((pl >>> 5) % (CELL - 2)), 2, 1)
             // grass surface cap on the farm's topsoil row (#5848):
             // the dirt must read as dug earth under a grass horizon,
             // and a dug hole takes its grass with it
