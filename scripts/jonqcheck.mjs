@@ -272,6 +272,18 @@ ok(parseGaps('## Honest gaps\n- live gap stays open here\n- ~~no intermission sc
     '#3672: parseGaps drops a struck-through bullet')
 ok(parseGaps('## Honest gaps\n- open gap with a mid-line ~~strike~~ that stays on the ladder\n').length === 1,
     '#3672: only a leading ~~ closes a gap (mid-bullet strikethroughs stay open)')
+// #7122: numbered-list gaps (`1. …`) are gaps — MarbleRush's whole honest list
+// was numbered, so the dash-only matcher read the board dry while items 2–6
+// sat invisible (found by hand 2026-12-13; item 1 shipped as #7116).
+ok(parseGaps('## Honest gaps\n1. numbered gap one stays open here\n2. numbered gap two stays open here\n').length === 2,
+    '#7122: parseGaps counts numbered-list gap items')
+{
+    const numbered = parseGaps('## Honest gaps\n1. numbered gap one\n   wrapped continuation under it\n2. shipped one — **CLOSED by #959**\n')
+    ok(numbered.length === 1 && numbered[0].includes('wrapped continuation'),
+        '#7122: a numbered item keeps the continuation law and still accepts CLOSED-by markers')
+}
+ok(parseGaps('## Honest gaps\n- dash gap open here\n  1. nested sub-item stays attached\n').length === 1,
+    '#7122: an indented numbered item continues its parent (same law as `- ` sub-bullets)')
 
 // **BLOCKED**: fidelity-declined gaps stay in the prose but off the ladder
 ok(parseGaps('## Honest gaps\n- live gap one here\n- dumb mirror law — **BLOCKED** until BD2 source is in hand.\n').length === 1,
