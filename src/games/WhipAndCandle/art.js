@@ -1,0 +1,498 @@
+// WHIP & CANDLE — the look of Graymount Keep's vigil hall, drawn in code.
+// NES-era discipline: a fixed 256x240 cabinet, a restrained stone palette,
+// 2–4 frame sprites, texture on every surface, flicker on every flame.
+// Nothing here touches the sim; paintWorld/paintHud only read gs + tick.
+
+import { W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, LIVES } from './sim.js'
+
+// ── palette ────────────────────────────────────────────────────────────────
+const STONE_D = '#241f30'   // mortar / deepest shadow
+const STONE = '#3a3448'     // brick body
+const STONE_L = '#4a4258'   // brick highlight
+const STONE_H = '#5c5470'   // ledge top / brightest stone
+const FLOOR = '#2e2838'
+const NIGHT = '#0a0e20'     // window night
+const MOON = '#c8d4e8'
+const FLAME_A = '#f8d800'
+const FLAME_B = '#f8a800'
+const FLAME_C = '#f85800'
+const WAX = '#f0e6d2'
+const CURSE = '#a058e0'
+const CURSE_D = '#5828a0'
+const HEART_R = '#f83600'
+const HEART_L = '#f87858'
+const SKIN = '#e8b088'
+const HAIR = '#7a4420'
+const TUNIC = '#4458b8'
+const TUNIC_D = '#2a3470'
+const BOOT = '#6b3a20'
+const BELT = '#8a5a30'
+const BONE = '#e8e0c8'
+const BONE_D = '#b0a888'
+const EYE = '#44ddcc'
+const AXE_W = '#c8c8d8'
+const AXE_H = '#8a5a30'
+const WHIP = '#c89050'
+const TIER_C = ['#c89050', '#f8d878', '#d070f8']  // tap / hold / full
+
+// ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
+const FONT_ROWS = {
+    A: '01110 10001 11111 10001 10001', B: '11110 10001 11110 10001 11110',
+    C: '01111 10000 10000 10000 01111', D: '11110 10001 10001 10001 11110',
+    E: '11111 10000 11110 10000 11111', F: '11111 10000 11110 10000 10000',
+    G: '01111 10000 10011 10001 01111', H: '10001 10001 11111 10001 10001',
+    I: '11111 00100 00100 00100 11111', J: '00111 00010 00010 10010 01100',
+    K: '10001 10010 11100 10010 10001', L: '10000 10000 10000 10000 11111',
+    M: '10001 11011 10101 10001 10001', N: '10001 11001 10101 10011 10001',
+    O: '01110 10001 10001 10001 01110', P: '11110 10001 11110 10000 10000',
+    Q: '01110 10001 10101 10010 01101', R: '11110 10001 11110 10010 10001',
+    S: '01111 10000 01110 00001 11110', T: '11111 00100 00100 00100 00100',
+    U: '10001 10001 10001 10001 01110', V: '10001 10001 10001 01010 00100',
+    W: '10001 10001 10101 11011 10001', X: '10001 01010 00100 01010 10001',
+    Y: '10001 01010 00100 00100 00100', Z: '11111 00010 00100 01000 11111',
+    '0': '01110 10011 10101 11001 01110', '1': '00100 01100 00100 00100 11111',
+    '2': '11110 00001 01110 10000 11111', '3': '11110 00001 01110 00001 11110',
+    '4': '10010 10010 11111 00010 00010', '5': '11111 10000 11110 00001 11110',
+    '6': '01110 10000 11110 10001 01110', '7': '11111 00010 00100 01000 01000',
+    '8': '01110 10001 01110 10001 01110', '9': '01110 10001 01111 00001 01110',
+    ' ': '00000 00000 00000 00000 00000', ':': '00000 00100 00000 00100 00000',
+    '-': '00000 00000 11111 00000 00000', '!': '00100 00100 00100 00000 00100',
+    '.': '00000 00000 00000 00000 00100', '?': '01110 10001 00110 00000 00100',
+    '/': '00001 00010 00100 01000 10000', "'": '00100 00100 00000 00000 00000',
+}
+const GLYPH = {}
+for (const k of Object.keys(FONT_ROWS)) GLYPH[k] = FONT_ROWS[k].split(' ')
+
+export function text5(ctx, str, x, y, color = '#fff', scale = 1) {
+    ctx.fillStyle = color
+    let cx = Math.round(x)
+    for (const ch of String(str).toUpperCase()) {
+        const glyph = GLYPH[ch] || GLYPH[' ']
+        if (glyph) {
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    if (glyph[r][c] === '1') ctx.fillRect(cx + c * scale, Math.round(y + r * scale), scale, scale)
+                }
+            }
+        }
+        cx += 6 * scale
+    }
+    return cx
+}
+
+export function textWidth(str, scale = 1) {
+    return String(str).length * 6 * scale - scale
+}
+
+export function textCenter(ctx, str, y, color, scale = 1) {
+    return text5(ctx, str, Math.round((W - textWidth(str, scale)) / 2), y, color, scale)
+}
+
+// ── static background, cached (walls, windows, door, floor, ledge) ────────
+let bg = null
+
+function brickHash(r, c) {
+    let h = (r * 73856093) ^ (c * 19349663)
+    h = (h ^ (h >> 13)) * 1274126177
+    return ((h ^ (h >> 16)) >>> 0) / 4294967295
+}
+
+function buildBackground() {
+    const cv = document.createElement('canvas')
+    cv.width = W
+    cv.height = H
+    const g = cv.getContext('2d')
+
+    // wall body + brick courses (16x8 bricks, deterministic weathering)
+    g.fillStyle = STONE_D
+    g.fillRect(0, 0, W, GROUND_Y)
+    for (let r = 0; r * 8 < GROUND_Y; r++) {
+        const off = r % 2 ? 8 : 0
+        for (let c = -1; c * 16 + off < W; c++) {
+            const x = c * 16 + off, y = r * 8
+            const hsh = brickHash(r, c)
+            g.fillStyle = hsh > 0.86 ? STONE_L : hsh > 0.5 ? STONE : '#342e42'
+            g.fillRect(x + 1, y + 1, 14, 6)
+            if (hsh > 0.93) { g.fillStyle = STONE_H; g.fillRect(x + 2, y + 1, 3, 1) }  // chipped highlight
+            if (hsh < 0.06) { g.fillStyle = STONE_D; g.fillRect(x + 9, y + 4, 4, 2) }  // soot
+        }
+    }
+
+    // arched windows — night behind, moon in the left one
+    const win = (wx, wy, ww, wh, moon) => {
+        g.fillStyle = STONE_D
+        g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6)
+        g.fillStyle = NIGHT
+        g.fillRect(wx, wy, ww, wh)
+        g.beginPath()
+        g.arc(wx + ww / 2, wy, ww / 2, Math.PI, 0)
+        g.fillStyle = NIGHT
+        g.fill()
+        g.fillStyle = STONE_D
+        g.fillRect(wx + ww / 2 - 1, wy - ww / 2, 2, wh + ww / 2)   // mullion
+        g.fillRect(wx, wy + wh / 2 - 1, ww, 2)
+        if (moon) {
+            g.fillStyle = MOON
+            g.fillRect(wx + 5, wy + 3, 6, 6)
+            g.fillRect(wx + 4, wy + 4, 8, 4)
+            g.fillStyle = '#a8b4cc'
+            g.fillRect(wx + 7, wy + 5, 2, 2)
+        } else {
+            g.fillStyle = '#28304c'
+            g.fillRect(wx + ww - 8, wy + 6, 2, 2)                   // a star, maybe
+            g.fillRect(wx + 6, wy + wh - 7, 1, 1)
+        }
+    }
+    win(60, 48, 40, 48, true)
+    win(156, 48, 40, 48, false)
+
+    // the Vigil-keeper's door (spawn side) — braced, dark
+    g.fillStyle = STONE_D
+    g.fillRect(WALL_L - 2, GROUND_Y - 58, 26, 58)
+    g.fillStyle = '#1a1424'
+    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 54)
+    g.fillStyle = BELT
+    g.fillRect(WALL_L + 1, GROUND_Y - 40, 20, 3)
+    g.fillRect(WALL_L + 1, GROUND_Y - 16, 20, 3)
+    g.fillStyle = '#0c0814'
+    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 4)
+
+    // floor: slab line + darker undercroft
+    g.fillStyle = STONE_H
+    g.fillRect(0, GROUND_Y, W, 2)
+    g.fillStyle = FLOOR
+    g.fillRect(0, GROUND_Y + 2, W, H - GROUND_Y - 2)
+    for (let x = 0; x < W; x += 24) {
+        g.fillStyle = STONE_D
+        g.fillRect(x, GROUND_Y + 2, 1, H - GROUND_Y - 2)
+    }
+    g.fillStyle = '#241f30'
+    g.fillRect(0, H - 10, W, 10)
+
+    // the one-way ledge — corbelled stone shelf
+    g.fillStyle = STONE_H
+    g.fillRect(PLAT.l, PLAT.y, PLAT.r - PLAT.l, 3)
+    g.fillStyle = STONE
+    g.fillRect(PLAT.l, PLAT.y + 3, PLAT.r - PLAT.l, 5)
+    g.fillStyle = STONE_D
+    g.fillRect(PLAT.l, PLAT.y + 8, PLAT.r - PLAT.l, 2)
+    for (let x = PLAT.l + 6; x < PLAT.r - 4; x += 14) {
+        g.fillStyle = STONE
+        g.fillRect(x, PLAT.y + 10, 6, 4)
+        g.fillRect(x + 1, PLAT.y + 14, 4, 3)
+    }
+
+    // wall-base shadow so the floor reads as depth
+    g.fillStyle = 'rgba(10,8,16,0.5)'
+    g.fillRect(0, GROUND_Y - 6, W, 6)
+    return cv
+}
+
+// ── flames ─────────────────────────────────────────────────────────────────
+function flame(g, x, y, tick, seed, size = 1) {
+    const f = Math.sin(tick * 0.31 + seed) + Math.sin(tick * 0.17 + seed * 2.3)
+    const h = Math.round((5 + f) * size)
+    g.fillStyle = FLAME_C
+    g.fillRect(x - 2 * size, y - h + 2, 4 * size, h - 1)
+    g.fillStyle = FLAME_B
+    g.fillRect(x - 1 * size, y - h + 1, 2 * size, h - 2)
+    g.fillStyle = FLAME_A
+    g.fillRect(x - Math.max(0, size - 1) / 2, y - h + 3, Math.max(1, size), Math.max(1, h - 5))
+    // glow
+    g.globalAlpha = 0.10 + 0.03 * f
+    g.fillStyle = FLAME_B
+    g.fillRect(x - 7 * size, y - h - 4, 14 * size, h + 10)
+    g.globalAlpha = 1
+}
+
+function torch(g, x, y, tick, seed) {
+    g.fillStyle = '#1a1424'
+    g.fillRect(x - 3, y - 2, 6, 8)
+    g.fillStyle = AXE_H
+    g.fillRect(x - 1, y - 6, 3, 6)
+    flame(g, x, y - 6, tick, seed, 1)
+}
+
+// ── the Vigil-keeper ───────────────────────────────────────────────────────
+// 16w x 26h, feet at (x, y). facing via transform; drawn facing right.
+function drawKeeper(g, p, tick) {
+    const t = p.state
+    const bob = t === 'idle' ? (Math.floor(tick / 30) % 2) : 0
+    const legF = Math.floor(p.anim) % 4
+    g.save()
+    g.translate(Math.round(p.x), Math.round(p.y))
+    if (p.facing < 0) g.scale(-1, 1)
+    const hurtFlash = p.inv > 0 && Math.floor(tick / 3) % 2 === 0
+
+    const px = (x, y, w, h, c) => { g.fillStyle = hurtFlash ? '#f8f8f8' : c; g.fillRect(x, y - bob, w, h) }
+
+    if (t === 'dead') {
+        // fallen: lying on his back, fading with deadT
+        g.globalAlpha = Math.max(0.25, 1 - p.deadT / 100)
+        px(-8, -6, 16, 5, TUNIC)
+        px(-11, -5, 4, 4, SKIN)
+        px(6, -4, 5, 3, BOOT)
+        g.globalAlpha = 1
+        g.restore()
+        return
+    }
+
+    // legs
+    if (t === 'air') {
+        px(-5, -8, 4, 6, TUNIC_D); px(1, -10, 4, 8, TUNIC_D)
+        px(-5, -3, 4, 3, BOOT); px(1, -3, 5, 3, BOOT)
+    } else if (t === 'walk') {
+        const sw = [[-4, 0, 3, -3], [-1, 0, 3, 0], [2, -3, 3, 0], [-1, 0, 3, 0]][legF]
+        px(-5 + sw[0], -8 + sw[1], 4, 8 - Math.max(0, sw[1]), TUNIC_D)
+        px(1 + sw[2], -8 + sw[3], 4, 8 - Math.max(0, sw[3]), TUNIC_D)
+        px(-5 + sw[0], -2, 5, 2, BOOT); px(1 + sw[2], -2, 5, 2, BOOT)
+    } else {
+        px(-5, -8, 4, 8, TUNIC_D); px(1, -8, 4, 8, TUNIC_D)
+        px(-6, -2, 5, 2, BOOT); px(1, -2, 5, 2, BOOT)
+    }
+    // torso + belt
+    px(-6, -18, 12, 10, TUNIC)
+    px(-6, -11, 12, 2, BELT)
+    px(-6, -18, 12, 2, '#5a6ed0')            // shoulder highlight
+    // head
+    px(-4, -25, 8, 7, SKIN)
+    px(-5, -26, 9, 3, HAIR)                  // hair
+    px(-5, -24, 2, 3, HAIR)
+    px(2, -22, 2, 1, '#1a1424')              // eye
+    // arms + whip
+    const shoulderY = -16
+    if (t === 'charge') {
+        // wound back, glow grows with charge tier
+        const tier = p.charge >= 32 ? 2 : p.charge >= 14 ? 1 : 0
+        px(-9, shoulderY, 4, 3, SKIN)        // rear arm cocked
+        px(4, shoulderY - 1, 4, 3, SKIN)
+        const gr = 4 + tier * 3 + Math.sin(tick * 0.4) * 1.5
+        g.globalAlpha = 0.5
+        g.fillStyle = TIER_C[tier]
+        g.fillRect(-2 - gr / 2, shoulderY - 2 - gr / 2, gr, gr)
+        g.globalAlpha = 1
+        // coiled whip in hand
+        g.fillStyle = WHIP
+        g.fillRect(-11, shoulderY, 3, 3)
+        g.fillRect(-12, shoulderY + 1, 1, 1)
+    } else if (t === 'whip') {
+        // the lash: extends over whipT, tier-colored, slight sine
+        const prog = Math.min(1, p.whipT / Math.max(1, p.whipDur))
+        const reach = Math.round(p.whipReach * Math.min(1, prog * 1.6))
+        const c = TIER_C[p.whipTier] ?? WHIP
+        px(4, shoulderY - 1, 5, 3, SKIN)     // extended arm
+        g.fillStyle = c
+        const seg = 4
+        for (let i = 0; i < reach; i += seg) {
+            const wob = Math.round(Math.sin(i * 0.35 + prog * 6) * 2 * (1 - prog * 0.5))
+            g.fillRect(8 + i, shoulderY + wob - (i > reach * 0.7 ? 1 : 0), Math.min(seg, reach - i), 2)
+        }
+        if (prog > 0.75) {                    // crack tip
+            g.fillStyle = '#f8f8f8'
+            g.fillRect(6 + reach, shoulderY - 2, 3, 5)
+        }
+    } else if (t === 'hurt') {
+        px(-8, shoulderY - 2, 5, 3, SKIN)    // arms thrown back
+        px(5, shoulderY - 3, 4, 3, SKIN)
+    } else {
+        px(5, shoulderY, 3, 6, SKIN)         // front arm holds the coil
+        g.fillStyle = WHIP
+        g.fillRect(6, shoulderY + 6, 2, 5)
+        g.fillRect(5, shoulderY + 11, 4, 2)
+        g.fillRect(4, shoulderY + 12, 2, 2)
+    }
+    g.restore()
+}
+
+// ── the bonewright ─────────────────────────────────────────────────────────
+// 14w x 26h, feet at (x, y). facing via transform.
+function drawSkel(g, s, tick) {
+    g.save()
+    g.translate(Math.round(s.x), Math.round(s.y))
+    if (s.facing < 0) g.scale(-1, 1)
+
+    if (s.state === 'dead') {
+        // crumble: bones scatter over SKEL_DEAD ticks, then a pile
+        const k = Math.min(1, s.deadT / 40)
+        g.globalAlpha = 1 - k * 0.7
+        const spread = Math.round(k * 10)
+        g.fillStyle = BONE
+        g.fillRect(-7 - spread, -3, 4, 3)
+        g.fillRect(-2, -2 - Math.round(k * 2), 5, 3)
+        g.fillRect(4 + spread, -4 + Math.round(k * 3), 4, 3)
+        g.fillRect(-4 + spread / 2, -8 + Math.round(k * 6), 3, 3)
+        g.fillStyle = BONE_D
+        g.fillRect(1 - spread / 2, -6 + Math.round(k * 5), 3, 2)
+        g.globalAlpha = 1
+        if (k >= 1) {                          // the pile that remains
+            g.fillStyle = BONE_D
+            g.fillRect(-8, -3, 16, 3)
+            g.fillStyle = BONE
+            g.fillRect(-5, -5, 4, 2); g.fillRect(2, -4, 3, 2)
+        }
+        g.restore()
+        return
+    }
+
+    const hurtFlash = s.state === 'hurt' && Math.floor(tick / 2) % 2 === 0
+    const px = (x, y, w, h, c) => { g.fillStyle = hurtFlash ? '#f8f8f8' : c; g.fillRect(x, y, w, h) }
+    const step = s.state === 'walk' ? (Math.floor(s.anim) % 2) : 0
+
+    // legs (bone shins)
+    if (step) {
+        px(-4, -9, 3, 7, BONE); px(2, -8, 3, 6, BONE_D)
+        px(-5, -2, 4, 2, BONE_D); px(2, -2, 5, 2, BONE_D)
+    } else {
+        px(-4, -8, 3, 6, BONE); px(2, -8, 3, 6, BONE)
+        px(-5, -2, 4, 2, BONE_D); px(2, -2, 4, 2, BONE_D)
+    }
+    // pelvis + spine + ribs
+    px(-4, -12, 8, 3, BONE_D)
+    px(-1, -20, 2, 8, BONE)
+    px(-4, -19, 8, 2, BONE)
+    px(-4, -16, 7, 2, BONE)
+    px(-3, -13, 6, 2, BONE_D)
+    // skull
+    px(-4, -26, 8, 6, BONE)
+    px(-3, -20, 5, 2, BONE_D)                 // jaw
+    px(-3, -24, 2, 2, hurtFlash ? '#f83600' : EYE)
+    px(1, -24, 2, 2, hurtFlash ? '#f83600' : EYE)
+    // arms + axe by state
+    if (s.state === 'windup') {
+        px(-6, -22, 3, 5, BONE)               // rear arm raised
+        px(3, -26, 3, 6, BONE)
+        drawAxe(g, 4, -30, -0.9)              // axe cocked overhead
+    } else if (s.state === 'throw') {
+        px(4, -21, 5, 3, BONE)                // arm extended after the release
+        px(-6, -18, 3, 5, BONE)
+    } else if (s.state === 'hurt') {
+        px(-7, -20, 4, 3, BONE)
+        px(4, -22, 4, 3, BONE)
+        drawAxe(g, 5, -18, 0.6)
+    } else {
+        px(4, -19, 3, 6, BONE)                // walking axe, low
+        drawAxe(g, 6, -14, 0.4 + step * 0.2)
+        px(-6, -19, 3, 6, BONE)
+    }
+    g.restore()
+}
+
+function drawAxe(g, x, y, rot) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(rot)
+    g.fillStyle = AXE_H
+    g.fillRect(-1, -6, 2, 12)
+    g.fillStyle = AXE_W
+    g.fillRect(1, -6, 4, 3)
+    g.fillRect(1, -3, 3, 2)
+    g.fillStyle = '#8888a0'
+    g.fillRect(1, -6, 1, 5)
+    g.restore()
+}
+
+// ── set pieces ─────────────────────────────────────────────────────────────
+function drawCandle(g, gs, tick) {
+    const c = gs.candle
+    if (!c.alive) return
+    const x = Math.round(c.x), y = Math.round(c.y)
+    const pulse = Math.sin(tick * 0.08)
+    // curse aura
+    g.globalAlpha = 0.25 + 0.1 * pulse
+    g.fillStyle = CURSE
+    g.fillRect(x - 9, y - 22, 18, 26)
+    g.globalAlpha = 0.5
+    g.fillStyle = CURSE_D
+    g.fillRect(x - 7, y - 20, 14, 22)
+    g.globalAlpha = 1
+    // the candle itself — wax, drips, wick
+    g.fillStyle = WAX
+    g.fillRect(x - 3, y - 14, 6, 14)
+    g.fillRect(x - 4, y - 2, 8, 3)            // pooled base
+    g.fillStyle = '#d8ccb0'
+    g.fillRect(x - 3, y - 10, 2, 5)           // drip shadow
+    g.fillStyle = '#1a1424'
+    g.fillRect(x, y - 17, 1, 3)               // wick
+    flame(g, x, y - 16, tick, 7, 1)
+}
+
+function drawHeart(g, h, tick) {
+    const x = Math.round(h.x), y = Math.round(h.y) + (h.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    g.fillStyle = HEART_R
+    g.fillRect(x - 3, y - 5, 3, 3); g.fillRect(x + 1, y - 5, 3, 3)
+    g.fillRect(x - 4, y - 3, 9, 3)
+    g.fillRect(x - 3, y, 7, 2)
+    g.fillRect(x - 2, y + 2, 5, 2)
+    g.fillRect(x - 1, y + 4, 3, 1)
+    g.fillStyle = HEART_L
+    g.fillRect(x - 3, y - 4, 2, 2)
+}
+
+function drawAxes(g, gs) {
+    for (const a of gs.axes) {
+        g.save()
+        g.translate(Math.round(a.x), Math.round(a.y))
+        g.rotate(a.spin)
+        g.fillStyle = AXE_H
+        g.fillRect(-1, -5, 2, 10)
+        g.fillStyle = AXE_W
+        g.fillRect(1, -5, 3, 3)
+        g.fillRect(-4, -5, 3, 3)
+        g.restore()
+    }
+}
+
+// ── the world frame ────────────────────────────────────────────────────────
+export function paintWorld(ctx, gs, tick) {
+    if (!bg) bg = buildBackground()
+    ctx.drawImage(bg, 0, 0)
+
+    torch(ctx, 30, 120, tick, 1.7)
+    torch(ctx, 226, 120, tick, 4.2)
+    drawCandle(ctx, gs, tick)
+    if (gs.heart) drawHeart(ctx, gs.heart, tick)
+    drawAxes(ctx, gs)
+    drawSkel(ctx, gs.skeleton, tick)
+    drawKeeper(ctx, gs.player, tick)
+}
+
+// ── HUD (topHud: the game owns the band; chrome pills recede, #4715) ──────
+const pad6 = (n) => String(Math.max(0, Math.round(n))).padStart(6, '0')
+
+function heartPip(g, x, y, on) {
+    g.fillStyle = on ? HEART_R : '#3a2030'
+    g.fillRect(x, y, 2, 2); g.fillRect(x + 3, y, 2, 2)
+    g.fillRect(x - 1, y + 1, 7, 2)
+    g.fillRect(x, y + 3, 5, 1)
+    g.fillRect(x + 1, y + 4, 3, 1)
+    if (on) { g.fillStyle = HEART_L; g.fillRect(x, y + 1, 1, 1) }
+}
+
+export function paintHud(ctx, gs, topScore) {
+    // score strip — one row of text, pips beneath, all inside y<=17
+    text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
+    text5(ctx, pad6(gs.score), 38, 3, '#f8f8f8', 1)
+    const secs = Math.ceil(gs.timeLeft / 60)
+    text5(ctx, 'TIME', 118, 3, secs <= 60 ? '#f85858' : '#8888a8', 1)
+    text5(ctx, String(secs).padStart(3, '0'), 146, 3, secs <= 60 ? '#f85858' : '#f8d800', 1)
+    if (topScore > 0) {
+        text5(ctx, 'HI', 196, 3, '#8888a8', 1)
+        text5(ctx, pad6(topScore), 210, 3, '#8888a8', 1)
+    }
+    // lives + heart ammo pips
+    for (let i = 0; i < LIVES; i++) heartPip(ctx, 5 + i * 9, 12, i < gs.lives)
+    if (gs.hearts > 0) {
+        heartPip(ctx, 40, 12, true)
+        text5(ctx, 'X' + gs.hearts, 50, 11, HEART_L, 1)
+    }
+    // the bonewright's stance, once he is awake
+    const s = gs.skeleton
+    if (s.state !== 'dead') {
+        // name left of the bone pips (3 * 7 + 2 gap), never under them
+        text5(ctx, 'BONEWRIGHT', 170, 11, '#8888a8', 1)
+        for (let i = 0; i < SKEL_HP; i++) {
+            ctx.fillStyle = i < s.hp ? BONE : '#3a3448'
+            ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
+        }
+    }
+}

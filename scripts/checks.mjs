@@ -141,6 +141,10 @@ export const SCOPES = {
   // 29 tests pin the field brake, the survey earn, the storm ladder and
   // determinism, plus four mutants on the nightly.
   skyhook: { dirs: ['src/games/SkyhookSalvage'], lint: [], checks: ['skyhookcheck', ['skyhookcheck', true]], smoke: [] },
+  // WHIP & CANDLE (#7415): the Vigil hall — pure sim, candle, heart, one
+  // bonewright. whipcandlecheck is Node-only (21 audits incl. the sensitivity
+  // mutant that proves it can fail), so static carries no browser leg.
+  whipcandle: { dirs: ['src/games/WhipAndCandle'], lint: ['lint:whipcandle'], checks: [['whipcandlecheck', true]], smoke: [] },
   // #7197: public/demos/ is the phone front door (#1258) and dvhcheck scans
   // every demo page for the raw large-viewport form. It had no scope key, so
   // a demo-only diff classified docs → keys=[] → dvhcheck never faced the PR
