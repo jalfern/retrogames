@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, makeGame, step, stateHash } from './sim.js'
+import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash } from './sim.js'
 import { STAGES } from './script.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES } from './attract.js'
@@ -43,6 +43,8 @@ const texHash = (x, y) => {
 
 // dark iridescence for the oil sheen (#4198) — all near-black-era tones, original
 const OIL_SHEEN = ['#2c2c50', '#233a5c', '#3d2c55', '#1e4a4a']
+// smoke-screen ink (#7242): grey puffs in the same pixel vocabulary as the slicks
+const SMOKE = ['#9aa0a6', '#c3c8ce', '#7d838a', '#aeb4ba']
 
 const SpyHunterGame = () => {
     const stageRef = useRef(null)
@@ -56,6 +58,7 @@ const SpyHunterGame = () => {
     const overAtRef = useRef(0)
     const [watching, setWatching] = useState(false) // #1637 WATCH: the prover drives the stage
     const watchingRef = useRef(false)
+    const pendingRkRef = useRef(null)   // HUD chip tap -> absolute rack select, consumed by the next sim tick
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
@@ -78,7 +81,7 @@ const SpyHunterGame = () => {
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         let demoReady = false
-        const keys = { l: false, r: false, f: false, m: false, mEdge: false }
+        const keys = { l: false, r: false, f: false, m: false, mEdge: false, wEdge: 0 }
         const evLog = []
         const parts = []
         // verge vegetation (#5980): a seeded field, not a wallpaper column —
@@ -128,8 +131,14 @@ const SpyHunterGame = () => {
                 else if (e.type === 'cratedrop') say('CRATE AWAY — CATCH IT!')
                 else if (e.type === 'crate') {
                     audioController.playSweep(660, 1320, 0.25, 'square', 0.08)
-                    say(e.kind === 'missile' ? 'MISSILES +3' : e.kind === 'gun' ? 'MACHINE GUN UPGRADE!' : 'REPAIRED')
+                    say(e.kind === 'missile' ? 'MISSILES +3' : e.kind === 'gun' ? 'MACHINE GUN UPGRADE!' : e.kind === 'smoke' ? 'SMOKE +2' : e.kind === 'oil' ? 'OIL +2' : 'REPAIRED')
                 } else if (e.type === 'overheat') say('GUN OVERHEAT!')
+                else if (e.type === 'rack') audioController.playTone(420 + e.rack * 120, 0.05, 'square', 0.04)
+                else if (e.type === 'smoke') { say('SMOKE OUT!'); audioController.playNoise(0.3, 0.05) }
+                else if (e.type === 'smoked') audioController.playTone(170, 0.04, 'square', 0.03)
+                else if (e.type === 'oilpop') { say('OIL AWAY — THEY SPIN!'); audioController.playSweep(300, 110, 0.25, 'sawtooth', 0.06) }
+                else if (e.type === 'ospin') { say(`${(e.kind || 'CAR').toUpperCase()} SPINS!`); audioController.playSweep(520, 130, 0.4, 'sawtooth', 0.06); shake = 4 }
+                else if (e.type === 'pit') { shake = 4 }   // the interceptor is pitting you — the shove is the feedback
                 else if (e.type === 'death') { audioController.playNoise(0.25, 0.09); burst(112, PY, 16, '#ff6d3a'); shake = 8 }
                 else if (e.type === 'stageclear') { say(`STAGE ${e.stage + 1} CLEAR!`); audioController.playSweep(392, 1568, 0.5, 'square', 0.08) }
                 else if (e.type === 'bonusstart') say('BONUS CAR — SHOOT IT!')
@@ -167,8 +176,10 @@ const SpyHunterGame = () => {
             // #1637 WATCH: the lane-modelling prover drives your car — the same
             // decide() huntercheck grades, reading live traffic every tick.
             if (watchingRef.current) doSim(decide(gs))
-            else doSim({ l: keys.l, r: keys.r, f: keys.f, m: keys.mEdge })
+            else doSim({ l: keys.l, r: keys.r, f: keys.f, m: keys.mEdge, w: keys.wEdge, rk: pendingRkRef.current })
             keys.mEdge = false
+            keys.wEdge = 0
+            pendingRkRef.current = null
         }
 
         // music: 8th-note riff on the sim clock, only while driving
@@ -409,6 +420,25 @@ const SpyHunterGame = () => {
                 ctx.fillRect(cx - (o.w >> 1) + 3, cy - 6, Math.max(4, o.w >> 2), 1)
                 ctx.restore()
             }
+            // smoke screen (#7242): the cloud is ink — integer grey puffs hovering
+            // over the drop point, breathing on the world clock, thinning as it
+            // dissipates. Same pixel language as the slicks it answers: no
+            // ellipses, no gradients, no anti-aliased edges.
+            for (const sm of gs.smokes) {
+                const fade = Math.max(0, 1 - sm.t / CFG.smokeLife)
+                const scx = Math.round(sm.x), scy = Math.round(sm.y)
+                ctx.save()
+                ctx.globalAlpha = 0.2 + 0.6 * fade
+                for (let i = 0; i < 6; i++) {
+                    const ox = Math.round((texHash(i * 31 + 5, 7) - 0.5) * sm.r * 1.7)
+                    const oy = Math.round((texHash(i * 17 + 3, 11) - 0.5) * sm.r * 1.3)
+                    const wob = Math.round(Math.sin((gs.tick + i * 9) / 11) * 2)
+                    const s2 = 7 + (i % 3) * 3
+                    ctx.fillStyle = SMOKE[i % SMOKE.length]
+                    ctx.fillRect(scx + ox + wob, scy + oy, s2, Math.max(3, s2 - 2))
+                }
+                ctx.restore()
+            }
             // boats
             if (gs.boat.state === 'run') {
                 const b = gs.boat
@@ -505,6 +535,18 @@ const SpyHunterGame = () => {
             if (h.msl) h.msl.textContent = `MSL ${gs.missiles}${gs.gunUp ? ' ⚡' : ''}`
             if (h.heat) h.heat.style.width = `${Math.min(100, (gs.player.heat / 24) * 100)}%`
             if (h.lock) h.lock.style.opacity = gs.player.lock > 0 ? '1' : '0'
+            // the rack strip (#7242): what the trigger fires, and what each
+            // weapon still has in it
+            const rackTxt = ['GUN', `MSL ${gs.missiles}`, `SMK ${gs.smoke}`, `OIL ${gs.oilAmmo}`]
+            for (let i = 0; i < RACKS.length; i++) {
+                const el = h['rack' + i]
+                if (!el) continue
+                el.textContent = rackTxt[i]
+                const on = gs.rack === i
+                el.style.borderColor = on ? '#fde047' : 'rgba(255,255,255,0.3)'
+                el.style.color = on ? '#fde047' : 'rgba(255,255,255,0.8)'
+                el.style.backgroundColor = on ? 'rgba(0,0,0,0.7)' : 'rgba(0,0,0,0.4)'
+            }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
         }
@@ -530,6 +572,8 @@ const SpyHunterGame = () => {
             noteAt = gs.tick
             evLog.length = 0; parts.length = 0
             keys.l = keys.r = keys.f = keys.m = keys.mEdge = false
+            keys.wEdge = 0
+            pendingRkRef.current = null
             watchingRef.current = false // #1637 a new run starts with the wheel in your hands
             setWatching(false)
             setMode('play')
@@ -551,6 +595,8 @@ const SpyHunterGame = () => {
             if (e.code === 'ArrowRight') keys.r = true
             if (e.code === 'Space') keys.f = true
             if (e.code === 'KeyX' || e.code === 'KeyB' || e.code === 'KeyM') keys.mEdge = true
+            if (e.code === 'ArrowUp') keys.wEdge = 1
+            if (e.code === 'ArrowDown') keys.wEdge = -1
         }
         const onUp = (e) => {
             if (e.code === 'ArrowLeft') keys.l = false
@@ -599,6 +645,7 @@ const SpyHunterGame = () => {
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, stage: gs.stage, score: gs.score,
                     lives: gs.lives, missiles: gs.missiles, gunUp: gs.gunUp, end: gs.end,
+                    rack: gs.rack, smoke: gs.smoke, oilAmmo: gs.oilAmmo, smokes: gs.smokes.length,
                     phase: gs.phase, heat: gs.player.heat, lock: gs.player.lock,
                     player: { x: gs.player.x, spin: gs.player.spin, dead: gs.player.dead, offT: gs.player.offT, invuln: gs.player.invuln },
                     ents: gs.ents.filter((e) => e.state === 'run')
@@ -618,6 +665,9 @@ const SpyHunterGame = () => {
                     if (opts.player) Object.assign(gs.player, opts.player)
                     if (opts.lives !== undefined) gs.lives = opts.lives
                     if (opts.missiles !== undefined) gs.missiles = opts.missiles
+                    if (opts.rack !== undefined) gs.rack = opts.rack
+                    if (opts.smoke !== undefined) gs.smoke = opts.smoke
+                    if (opts.oilAmmo !== undefined) gs.oilAmmo = opts.oilAmmo
                     evLog.length = 0
                     return true
                 },
@@ -626,6 +676,7 @@ const SpyHunterGame = () => {
                 title: 'SPY HUNTER',
                 getState: () => [
                     `${STAGES[gs.stage].name}  stage ${gs.stage + 1}/2  lives ${gs.lives}  score ${gs.score}  msl ${gs.missiles}${gs.gunUp ? '  GUN+' : ''}`,
+                    `rack ${RACKS[gs.rack]}  smoke ${gs.smoke}  oil ${gs.oilAmmo}  clouds ${gs.smokes.length}`,
                     `car ${gs.player.x.toFixed(0)} spin ${gs.player.spin} offT ${gs.player.offT} heat ${gs.player.heat.toFixed(0)}${gs.player.lock ? ' LOCKED' : ''}  phase ${gs.phase}`,
                     `road: ${gs.ents.filter((e) => e.state === 'run').length} cars, ${gs.oils.length} slicks, boat ${gs.boat.state}@${gs.boat.y.toFixed(0)}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
@@ -653,6 +704,9 @@ const SpyHunterGame = () => {
                     },
                     { label: '+1 LIFE', run: () => { gs.lives++; return `lives ${gs.lives}` } },
                     { label: '+3 MISSILES', run: () => { gs.missiles += 3; return `missiles ${gs.missiles}` } },
+                    { label: 'CYCLE RACK', run: () => { gs.rack = (gs.rack + 1) % RACKS.length; return `rack ${RACKS[gs.rack]}` } },
+                    { label: '+2 SMOKE', run: () => { gs.smoke += 2; return `smoke ${gs.smoke}` } },
+                    { label: '+2 OIL', run: () => { gs.oilAmmo += 2; return `oil ${gs.oilAmmo}` } },
                     { label: 'GRANT GUN', run: () => { gs.gunUp = true; return 'rapid gun' } },
                     { label: 'CLEAR OIL', run: () => { gs.oils.length = 0; return 'road clean' } },
                     { label: 'SPAWN BONUS', run: () => { gs.phase = 'bonus'; gs.bonusT = 0; gs.bonusX = undefined; gs.bonusAlive = false; return 'bonus car next' } },
@@ -669,6 +723,8 @@ const SpyHunterGame = () => {
                     noteAt = gs.tick
                     evLog.length = 0; parts.length = 0
                     keys.l = keys.r = keys.f = keys.m = keys.mEdge = false
+                    keys.wEdge = 0
+                    pendingRkRef.current = null
                     prevB = false; demoAt = 0
                     setMode('play')
                 },
@@ -682,6 +738,7 @@ const SpyHunterGame = () => {
                     tick: gs.tick, score: gs.score, done: gs.end !== null,
                     seed: contractSeed, stage: gs.stage, lives: gs.lives,
                     missiles: gs.missiles, gunUp: gs.gunUp, d: gs.d, hash: stateHash(gs),
+                    rack: gs.rack, smoke: gs.smoke, oilAmmo: gs.oilAmmo,
                 }),
                 canvas: () => canvas,
                 snapshot: () => JSON.parse(JSON.stringify(gs)),
@@ -725,6 +782,18 @@ const SpyHunterGame = () => {
                     <span className="ml-auto text-base sm:text-xl font-bold shrink-0" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
                     <span className="text-yellow-200/70 shrink-0"><span ref={setHud('hiscore')}>000000</span></span>
                 </div>
+                {play && (
+                    <div className="absolute inset-x-0 top-7 sm:top-8 flex justify-center gap-1 pointer-events-none">
+                        {RACKS.map((r, i) => (
+                            <span key={r} ref={setHud('rack' + i)}
+                                onPointerDown={() => { pendingRkRef.current = i }}
+                                className="pointer-events-auto border px-1.5 py-0.5 rounded font-mono text-[9px] sm:text-[11px] font-bold cursor-pointer"
+                                style={{ borderColor: 'rgba(255,255,255,0.3)', color: 'rgba(255,255,255,0.8)', backgroundColor: 'rgba(0,0,0,0.4)' }}>
+                                {r.toUpperCase()}
+                            </span>
+                        ))}
+                    </div>
+                )}
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-yellow-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #a60' }} />
             </div>
 

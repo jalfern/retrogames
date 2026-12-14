@@ -60,12 +60,40 @@ once, on a timer off the first paint, and reused by the attract demo.
   your kill — the ledger check recomputes `score` from booked events.
 - Bonus crossing pays 0 or exactly 2000, once.
 
+## The weapon rack (#7242 stage 1 — roster + weapons)
+
+The G-6155's rack cycles **vulcan → missiles → smoke → oil** (ArrowUp/Down
+or the pad's d-pad cycle it; tapping a HUD chip selects directly). The
+trigger fires the SELECTED weapon; the legacy missile button (X) bypasses
+the rack, so the proven campaign, the attract replay and the slack rule stay
+byte-identical no matter where the rack points. Each weapon carries its own
+ammo:
+
+- **Vulcan** — infinite, but the overheat contract above is untouched.
+- **Missiles** — the crate economy (`+3` per crate, the slack rule's lever).
+- **Smoke screen** (start 2, `+2` per Supporter crate) — a cloud that hovers
+  over the drop point; enemy shots crossing it are annihilated. Your own
+  shots fly through: the smoke is not a wall for the one who laid it.
+- **Oil layer** (start 2, `+2` per crate) — a slick behind the car; wheeled
+  enemies that touch it spin ONCE per slick, control stolen for the full
+  spin (the player's own oil contract, mirrored onto the road). The heli
+  flies over it, the boat stays on the water, and your own slick never
+  grabs you.
+- **The black interceptor's PIT** — the rambler keeps its ram tracking, but
+  alongside you it shoves toward the nearest verge: control theft, not a
+  kill. Oil stolen its control? It cannot pit.
+
+Roster verified against the 1984 Bally/Midway cabinet; the one noted
+disagreement: the cabinet's only low flyer is the bomb-dropping helicopter,
+so low aviation is modelled as `heli` (issue #7242's design comment).
+
 ## Slack rule
 
 The proven campaign (win, zero deaths, 21 kills) re-wins with one fewer
 missile per crate, two fewer, ZERO missiles, one fewer life, and
-lives-2+tax-1 together. It fires 6 missiles and catches 2 crates in the
-proof — so the slack claim is not vacuous.
+lives-2+tax-1 together. It fires 6 missiles and catches 4 crates in the
+proof — including the rack's smoke and oil resupply — so the slack claim
+is not vacuous.
 
 ## Files
 
