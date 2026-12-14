@@ -39,23 +39,43 @@ export function lhash(level, salt) {
     return (h ^ (h >>> 16)) >>> 0
 }
 
+// THE BLUBBA TIMING LAW (#7288) — measured, not invented. The old ramp
+// (max(2400, 5400 − level·30)) shrank the budget 5400→2430 while the cave's
+// WORK grew (roster 6→14, and honest cost-per-enemy grows 94→679 clock ticks
+// as geometry and mix get harder): budget-per-enemy collapsed 895→174. The
+// measured consequence: von Blubba arrived MID-CLEAR and killed honest play —
+// over real step() replays the autopilot cleared caves 1–5 at rising clock
+// ratios (0.11→0.77) and died out at cave 6 (8 of 9 deaths `how=blubba`),
+// while optimal play was never touched (teleport-clear lingers 6–16 ticks on
+// every cave). The squeeze punished only clearers — the #7244 law ("punish
+// stalling, never thinking") broken by the numbers. Two pinned halves replace
+// it (both pinned in bobcheck; the warn half lives in sim.js CFG.hurryTicks):
+//   COVERAGE — blubbaAt must cover the cave's work. Honest work ≈ roster ×
+//     cost-per-enemy; the WORST measured cost-per-enemy is 700 clock ticks
+//     (cave 5: 4074/6 = 679; caves 2–4: 315–365; hand-laid cave 1: 87–94).
+//     BLUBBA_COVER 1.5 = worst measured clock ratio (0.77) × ~2 headroom: a
+//     player at the worst measured pace finishes with a third of the budget
+//     in hand. A stall STILL ends in Blubba — the punisher stays finite —
+//     but the budget never shrinks below the work.
+//   BOSS — the boss counts as BLUBBA_BOSS_UNITS trap cycles (bossHp is
+//     pinned at 3 hits; each hit = approach + fire + dive-dodge, dive 1.8 >
+//     walk 1.1). Mechanism-grounded, not ledger-grounded: the autopilot
+//     cannot clear boss caves (README gap 2), so no clock measures them.
+// The old max(2400, …) floor was dead code (5400 − 99·30 = 2430 > 2400 on
+// every level); the coverage minimum (6300) supersedes it.
+export const BLUBBA_CPE_MAX = 700
+export const BLUBBA_COVER = 1.5
+export const BLUBBA_BOSS_UNITS = 3
+export function workBudget(roster, boss) {
+    const units = roster + (boss ? BLUBBA_BOSS_UNITS - 1 : 0)
+    return Math.ceil(BLUBBA_COVER * BLUBBA_CPE_MAX * units)
+}
+
 // A level is: rows of platform spans + optional water. Jump budget the
 // generator must respect (and the audit re-checks): apex 38px = 2 rows up,
 // mid-air reach ~2 cols across. No ladders: the rows are exactly 2 apart and
 // each span overlaps the one below within 2 columns, so floor->apex is a jump
 // chain by construction.
-// The Blubba budget law (#7290): von Blubba's arrival is a pure function of
-// the cave's work — TICKS_PER_ENEMY (15 s at 60 fps) per enemy, no fixed
-// overhead, no depth ramp. The old ramp (`max(2400, 5400 − level·30)`)
-// shrank the budget while the roster GREW (`6 + floor(level/12)`), so from
-// ~level 40 on even a perfect player was chased — the game punished thinking,
-// the exact violation of the law the sim pins ("punishes stalling and never
-// thinking"). 900 is 26% above the worst clean per-enemy pace the pilot
-// measures (715 t/enemy, L5); 6 enemies reproduce the old shallow intent
-// exactly (6 × 900 = 5400 = 90 s). The numbers are still ours — the law is
-// the load-bearing part (README honest gap #1).
-export const TICKS_PER_ENEMY = 900
-
 export function genLevel(level) {
     if (level === 0) return caveOne()
     const h = (salt) => lhash(level + 1, salt)
@@ -124,7 +144,7 @@ export function genLevel(level) {
         entry,
         door,
         roster: kinds.length,
-        blubbaAt: kinds.length * TICKS_PER_ENEMY, // the budget law: work-scaled, never shrinking
+        blubbaAt: workBudget(kinds.length, isBossLevel(level)), // the coverage law (#7288): budget >= work x headroom
     }
 }
 
@@ -161,7 +181,7 @@ function caveOne() {
         entry: { col: 1, row: 2 },
         door: { col: 8, row: 3 },
         roster: spawns.length,
-        blubbaAt: spawns.length * TICKS_PER_ENEMY, // one law everywhere — cave 1 included (7 × 900)
+        blubbaAt: workBudget(spawns.length, false), // the coverage law (#7288) — same formula as the generated caves
     }
 }
 

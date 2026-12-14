@@ -41,9 +41,12 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 - **E-X-T-E-N-D.** Every 7th bubble inflated carries one letter in order;
   popping a letter bubble collects it, and completing EXTEND awards a 1UP
   (`kind:'extend'` event — the ledger proves it, not a score bump).
-- **Von Blubba.** A cave lingering past `max(2400, 5400 − level·30)` ticks
-  spawns Blubba from just off the left edge near the ceiling, a HURRY UP!
-  warning `hurryTicks` (90) ticks before him. The linger clock — and
+- **Von Blubba.** A cave lingering past its **work budget** (#7288:
+  `workBudget(roster, boss) = ⌈1.5 × 700 × units⌉` clock ticks, units =
+  roster + 2 on boss caves) spawns Blubba from just off the left edge near
+  the ceiling, a HURRY UP! warning `hurryTicks` (300) ticks before him —
+  long enough that running at the warning always beats the arrival (worst
+  door walk measured 265t + 30t slack, pinned). The linger clock — and
   everything derived from it (the warning, the arrival, the chase) — pauses
   only while a chain is live (a trapped bubble waiting for a pop): it punishes
   STALLING, never thinking, and a stale chain counter is not a chain. He is
@@ -93,47 +96,62 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   runner opens the gap (measured +54.9 px by tick 120, never caught inside the
   window) and a foot runner is caught (measured tick 251, gap shrinking from
   the first ticks): stalling is taxed, thinking is answerable;
-- the **Blubba budget law** (#7290): `blubbaAt = roster × TICKS_PER_ENEMY` on
-  every cave (cave 1 included), a ≥ 5400 floor on all 100 (no cave stricter
-  than the old shallow intent — the retired depth ramp failed this on every
-  level > 0), and a measured-pace proof: a slack-lives pilot run replayed
-  through the real `step()` must clear ≥ 5 caves with **no `blubba` event
-  inside any winning attempt** — the budget covers a thinking player's actual
-  pace, where the old ramp chased one on deep caves no matter how well it
-  played;
+- the **Blubba timing law** (#7288, superseding #7290's first work-scaled
+  budget): COVERAGE — `blubbaAt = workBudget(roster, boss) = ⌈1.5 × 700 ×
+  units⌉` on every cave (cave 1 included; the boss counts as 3 trap cycles),
+  exact budgets pinned at the extremes, a ≥ 5400 floor on all 100 (no cave
+  stricter than the old shallow intent), and a measured-pace proof: a
+  slack-lives pilot run replayed through the real `step()` must clear ≥ 5
+  caves with **no `blubba` event inside any winning attempt**; ESCAPE
+  PROMISE — the worst graph walk-to-door over all 100 caves (measured 265 t,
+  physics-priced hops) plus 30 t slack fits inside `hurryTicks` (300), so
+  running at the HURRY UP! warn always beats the arrival;
 - the pilot on seed 0 must clear ≥1 cave, produce a real ledger (pops, fruit,
   chain ≥ 2), and die exactly the lives played (3, plus every 1UP earned — the
   run peaks at 4, so the live 1UP cap never binds), surviving the lives-1 slack;
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
 - a testbed win-path that chains all 100 caves through their doors;
-- 9 mutants (traps never escape, door opens while enemies live, chain pay
+- 11 mutants (traps never escape, door opens while enemies live, chain pay
   never escalates, lightning clears Blubba, the Blubba clock runs during chains,
   bubbles stick to the side walls, ceiling bubbles stop drifting, Blubba
-  outruns the green power, the Blubba budget shrinks with depth again) that
-  **must** turn the suite red.
+  outruns the green power, the escape promise breaks again (90t warn), the
+  Blubba budget reverts to the anti-proportional ramp, the boss gets no
+  trap-cycle allowance) that **must** turn the suite red.
 
 ## Honest gaps / deviations (flagged for Jon)
 
-1. **Blubba timing is invented**, not transcribed from the arcade ROM. The
-   reasoning, not the numbers, is the load-bearing part — the linger clock
-   pauses only while a chain is live (a trapped bubble waiting for a pop), so
-   it punishes stalling and never thinking. Three halves of this gap shipped:
-   the chain pay table per-enemy
+1. **Blubba timing: the law is measured, the constants are still ours.** The
+   arcade ROM values were never transcribed. The old ramp
+   (`blubbaAt = max(2400, 5400 − level·30)`) was a QA guess and measurement
+   broke it (#7288): the budget shrank 5400→2430 while the cave's work grew
+   (roster 6→14; honest cost-per-enemy 94→679 clock ticks), so Blubba landed
+   MID-CLEAR — over real step() replays the mortal autopilot cleared caves
+   1–5 at rising clock ratios (0.11→0.77) and died out at cave 6 (8 of 9
+   deaths `how=blubba`), while optimal play was never touched. It is now two
+   pinned laws: COVERAGE (`blubbaAt = workBudget(roster, boss)` — the budget
+   covers the work with 1.5× headroom over the worst measured
+   cost-per-enemy) and the ESCAPE PROMISE (`hurryTicks ≥ worst door walk +
+   slack` — graph-Dijkstra'd over all 100 caves in bobcheck; worst walk
+   265t, law value 300). What remains QA choices *inside* the laws:
+   BLUBBA_CPE_MAX 700, BLUBBA_COVER 1.5, the 30t reaction slack. The
+   reasoning the laws protect is the old gap's: the linger clock pauses only
+   while a chain is live (a trapped bubble waiting for a pop), so it punishes
+   stalling and never thinking. The chain pay table was the other
+   half of this gap and shipped per-enemy
    (#7224: `BASE_PAY[kind] × CHAIN_LADDER`, the shape the arcade uses — the
    values themselves are still ours, the real per-enemy table is undocumented);
    the chase speed (#7275): 2.05 → 1.3, chosen so the law
    `walkSpd < blubbaSpd < fastSpd` holds — the inequality and both chase
    replays are pinned in bobcheck, but 1.3 itself is still our number, not
-   the ROM's; and the arrival budget (#7290): the old per-cave ramp
-   (`max(2400, 5400 − level·30)`) shrank while the roster grew, so deep caves
-   chased even a perfect player — replaced by the work law
-   `blubbaAt = roster × TICKS_PER_ENEMY` (900 = 15 s per enemy), pinned on all
-   100 caves plus a measured-pace proof (the pilot clears ≥ 5 caves without
-   ever meeting Blubba on a winning attempt). What is **still** invented: the
-   900 itself — it is 26% above the worst clean per-enemy pace the pilot
-   measures (715 t/enemy, cave 5), and deep-cave pace is unmeasured because
-   the pilot's skill ceiling ends before the deep caves (gap #2); the 90-tick
-   HURRY UP! warn lead. Both are QA numbers, not ROM transcriptions.
+   the ROM's. The first work-scaled budget shipped per #7290 (a flat
+   900/enemy, with the anti-shrink floor and the measured-pace proof); #7288
+   then measured the constant — the worst honest cost-per-enemy is 679 t
+   (cave 5) and the pilot's own clean pace agrees at 715 — added the boss
+   allowance, and closed the warn half: the 90-tick HURRY UP! lead broke the
+   escape promise on 100/100 caves (worst door walk 265 t). Deep-cave pace
+   remains unmeasured — the pilot's skill ceiling ends before the deep caves
+   (gap #2) — so the 1.5× cover is the load-bearing guess inside an otherwise
+   measured law.
 2. **Pilot ceiling (raised, not gone):** the autopilot now clears caves 1–3 on
    seed 0 inside its 3 lives (audited, hash-for-hash); the old ceiling was a
    von Blubba timer death on level 2+, which is gone — deeper runs end at

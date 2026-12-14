@@ -15,14 +15,18 @@
 //              max-size bubbles block walking; platforms are one-way (jump
 //              up through, drop down with down); a HURRY UP! warning leads
 //              von Blubba, who is unkillable — even lightning; his speed is
-//              the pinned chase law walkSpd < blubbaSpd < fastSpd (#7275)
+//              the pinned chase law walkSpd < blubbaSpd < fastSpd (#7275);
+//              his timing is the pinned fairness law (#7288): every cave's
+//              blubbaAt equals workBudget(roster, boss) — coverage over the
+//              cave's work — and the HURRY UP! warn promises an escape: the
+//              worst graph walk-to-door plus slack fits inside hurryTicks
 //   win      : testbed clears level 100 -> end 'win'
 //   pilot    : seed 0 clears >= 1 level within its lives (3 + the 20k 1up);
 //              survives the lives-1 slack; the proven run's score equals its
 //              event ledger and its deaths equal the lives played (#7153)
 //   co-op    : two players drive without error and bank kills
 //   determinism : same seed twice -> identical digest
-// `-- --mutate` re-plants eight fixed bugs in fresh child processes; each MUST die.
+// `-- --mutate` re-plants eleven fixed bugs in fresh child processes; each MUST die.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -408,6 +412,76 @@ function walkIntoAndPop(gs) {
     ok(gs.events.some((ev) => ev.type === 'blubba') && gs.blubbas.length === 1, 'the rush arrives once the clock is permitted to run', `linger ${gs.lingerT} blubbas ${gs.blubbas.length}`)
 }
 {
+    // Blubba timing law (#7288), half 1 — COVERAGE. The old ramp
+    // (max(2400, 5400 - level*30)) shrank the budget 5400 -> 2430 while the
+    // cave's work grew (roster 6 -> 14; honest cost-per-enemy 94 -> 679):
+    // Blubba landed MID-CLEAR and mortal play died from cave 6 on. (#7290
+    // first retired the ramp with a flat 900/enemy; this law measures the
+    // constant and adds the boss allowance.) Now every blubbaAt is
+    // workBudget(roster, boss): budget >= work x 1.5 headroom
+    // over the worst measured cost-per-enemy (BLUBBA_CPE_MAX 700). The boss
+    // counts as BLUBBA_BOSS_UNITS trap cycles (bossHp is pinned at 3 hits).
+    let covBad = null
+    for (let i = 0; i < LEVEL_COUNT; i++) {
+        const lv = L.genLevel(i)
+        if (lv.blubbaAt !== L.workBudget(lv.roster, L.isBossLevel(i))) covBad = `cave ${i + 1}: ${lv.blubbaAt} vs ${L.workBudget(lv.roster, L.isBossLevel(i))}`
+    }
+    ok(covBad === null, 'every cave budgets Blubba by the coverage law', covBad || '')
+    ok(L.genLevel(0).blubbaAt === 7350, 'cave 1 (hand-laid, 7 spawns) budgets 7350', String(L.genLevel(0).blubbaAt))
+    ok(L.genLevel(11).blubbaAt === 6300, 'cave 12 (generated, roster 6) budgets 6300', String(L.genLevel(11).blubbaAt))
+    ok(L.genLevel(19).blubbaAt === 9450, 'boss cave 20 counts the boss as 3 trap cycles -> 9450', String(L.genLevel(19).blubbaAt))
+    ok(L.genLevel(LEVEL_COUNT - 1).blubbaAt === 16800, 'cave 100 (boss, roster 14) budgets 16 units -> 16800', String(L.genLevel(LEVEL_COUNT - 1).blubbaAt))
+}
+{
+    // Blubba timing law (#7288), half 2 — THE ESCAPE PROMISE. The HURRY UP!
+    // warn leads Blubba by CFG.hurryTicks; for the warn to be a promise, every
+    // stand cell must reach the (open) door before Blubba can spawn. W =
+    // Dijkstra over the planner's own jump/fall graph, physics-priced hops —
+    // upper bounds on true time: walk 16px @ 1.1 -> 15t, fall <= 2 rows ->
+    // 20t, jump-up 1-2 rows -> 40t. Law: worst W + SAFETY <= hurryTicks.
+    // Measured worst W = 265 (caves 45/51/78 floor corners) -> law value 300.
+    // The graph abstraction is the pilot's own; the sim-level escape itself is
+    // exercised by the pilot pins above.
+    const SAFETY = 30
+    const P = await import('../src/games/BubbleBobble/planner.js')
+    const hopCost = (a, b) => {
+        const ra = Math.floor(a / 100), rb = Math.floor(b / 100)
+        if (rb > ra) return 20 // one-way fall, <= 2 rows
+        if (rb < ra) return 40 // jump up 1-2 rows
+        return 15              // walk one cell
+    }
+    let worstW = 0, worstAt = '', unreachable = ''
+    for (let i = 0; i < LEVEL_COUNT; i++) {
+        const lv = L.genLevel(i)
+        const g = P.graphOf(lv)
+        const rev = new Map() // reverse edges: time FROM each cell TO the door
+        for (const [a, set] of g.edges) for (const b of set) {
+            if (!rev.has(b)) rev.set(b, [])
+            rev.get(b).push([a, hopCost(a, b)])
+        }
+        const src = g.key(lv.door.row, lv.door.col)
+        const dist = new Map([[src, 0]])
+        const done = new Set()
+        for (;;) {
+            let u = null, best = Infinity
+            for (const [k, d] of dist) if (!done.has(k) && d < best) { best = d; u = k }
+            if (u === null) break
+            done.add(u)
+            for (const [v, c] of rev.get(u) || []) {
+                const nd = best + c
+                if (nd < (dist.get(v) ?? Infinity)) dist.set(v, nd)
+            }
+        }
+        if (dist.size < g.edges.size && !unreachable) unreachable = `cave ${i + 1}: ${g.edges.size - dist.size} cells`
+        let w = 0
+        for (const [, d] of dist) if (d > w) w = d
+        if (w > worstW) { worstW = w; worstAt = `cave ${i + 1}` }
+    }
+    ok(unreachable === '', 'every stand cell can reach the door on the pilot graph', unreachable)
+    ok(worstW === 265, 'the law constant is measured: worst door walk is 265t', `maxW ${worstW} at ${worstAt}`)
+    ok(worstW + SAFETY <= CFG.hurryTicks, 'the HURRY UP! warn promises an escape that beats Blubba', `maxW ${worstW} + ${SAFETY} vs hurryTicks ${CFG.hurryTicks}`)
+}
+{
     // door discipline + the win path at level 100
     const gs = makeGame(0)
     gs.lives = 9
@@ -503,27 +577,26 @@ console.log('chase law (#7275)')
 }
 
 // ------------------------------------------------------ Blubba budget law ----
-// #7290: von Blubba's arrival is a pure function of the cave's work —
-// blubbaAt = roster × TICKS_PER_ENEMY, every cave, cave 1 included. The old
-// depth ramp (max(2400, 5400 − level·30)) shrank the budget while the roster
-// grew (6 + floor(level/12)): from ~level 40 on, even a perfect player was
-// chased — the game punished thinking, the exact violation of the law the
-// README pins. These pins are the law, the anti-shrink floor, and the
-// measured-pace proof.
-console.log('Blubba budget law (#7290)')
+// #7290 shipped the first work-scaled budget (blubbaAt = roster × 900, every
+// cave): the old depth ramp (max(2400, 5400 − level·30)) shrank the budget
+// while the roster grew (6 + floor(level/12)) — from ~level 40 on, even a
+// perfect player was chased. #7288 then MEASURED the constants and superseded
+// them: the coverage law above pins blubbaAt = workBudget(roster, boss)
+// (⌈1.5 × 700 × units⌉, boss = 3 trap cycles) on all 100 caves, and the
+// escape-promise law pins the warn lead. What stays from #7290: the
+// anti-shrink floor and the measured-pace proof below.
+console.log('Blubba budget law (#7290, constants superseded by #7288)')
 {
-    let lawBad = 0, shrinkBad = 0
+    let shrinkBad = 0
     let minAt = Infinity, maxAt = -Infinity
     for (let n = 0; n < LEVEL_COUNT; n++) {
         const lv = L.genLevel(n)
-        if (lv.blubbaAt !== lv.roster * L.TICKS_PER_ENEMY) lawBad++
         // no cave may be stricter than the old shallow intent (5400 = 90 s):
         // the old ramp failed this on every level > 0
         if (lv.blubbaAt < 5400) shrinkBad++
         minAt = Math.min(minAt, lv.blubbaAt)
         maxAt = Math.max(maxAt, lv.blubbaAt)
     }
-    ok(lawBad === 0, 'every cave pays blubbaAt = roster × TICKS_PER_ENEMY', `${lawBad} of ${LEVEL_COUNT} deviate`)
     ok(shrinkBad === 0, 'no cave is stricter than the old shallow intent (>= 5400 ticks)', `min=${minAt} max=${maxAt}`)
     ok(maxAt > minAt, 'bigger rosters get more time — the depth shrink is gone', `min=${minAt} max=${maxAt}`)
 
@@ -632,7 +705,9 @@ if (process.argv.includes('--mutate')) {
         ['bubbles stick to the side walls', SIM, 'if (b.vx < 0) b.vx = -b.vx * 0.5', 'b.vx = 0'],
         ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28', 'b.vx = 0'],
         ['Blubba outruns the green power', SIM, 'blubbaSpd: 1.3,', 'blubbaSpd: 2.05,'],
-        ['Blubba budget shrinks with depth again', LEVELS, 'blubbaAt: kinds.length * TICKS_PER_ENEMY, // the budget law: work-scaled, never shrinking', 'blubbaAt: Math.max(2400, 5400 - level * 30), // linger too long and HE arrives'],
+        ['the escape promise breaks again (90t warn)', SIM, 'hurryTicks: 300,', 'hurryTicks: 90,'],
+        ['Blubba budget reverts to the anti-proportional ramp', LEVELS, 'blubbaAt: workBudget(kinds.length, isBossLevel(level)), // the coverage law (#7288): budget >= work x headroom', 'blubbaAt: Math.max(2400, 5400 - level * 30),'],
+        ['the boss gets no trap-cycle allowance', LEVELS, 'const units = roster + (boss ? BLUBBA_BOSS_UNITS - 1 : 0)', 'const units = roster'],
     ]
     const files = {}
     let died = 0
