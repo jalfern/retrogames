@@ -148,12 +148,29 @@ function buildTex(key, a) {
     switch (key) {
         // Wet night asphalt: grit, cracks, oil stains, and a roughness companion map
         // (puddles = smooth+dark) carried on the alpha of a second texture.
+        // #7316 gap 3: the ground read as random stains — isotropic noise with no
+        // direction, no joints, no street language. Poured asphalt has a roll
+        // direction (the paver pass), longitudinal cold joints between pours and a
+        // gutter line where the water runs; all three live at frequencies that
+        // survive the mip fold at the chase angle (#6611), so the floor reads as a
+        // surface at play distance instead of a field of blobs.
         case 'asphalt': {
             const S = 256, c = canvasOf(S, S)
             const rough = canvasOf(S, S)
+            // Longitudinal pour seam: one wobbled line per tile, sitting on the wrap
+            // edge so neighbouring tiles join it into a continuous joint running the
+            // length of the street. The wobble is periodic in y (period S/2), so the
+            // seam wraps in both axes and never shows a break.
+            const seamAt = (x, y) => {
+                const dx = x - 2.2 * Math.sin((y / S) * Math.PI * 4)
+                return Math.abs(dx - S * Math.round(dx / S))
+            }
             paint(c, (x, y) => {
                 const g = fbm(x / 7, y / 7, 3, 5)
-                const grit = hash2(x * 3.1, y * 7.7, 9) * 0.25
+                // Grain with a roll direction: the fine grit is stretched along x (the
+                // paver pass) instead of isotropic speckle, so even the averaged field
+                // keeps a direction.
+                const grit = hash2(x * 0.9, y * 7.7, 9) * 0.25
                 const crack = Math.pow(1 - Math.abs(fbm(x / 22, y / 5.5, 11) - 0.5) * 2.6, 6)
                 // Coarse patch tone so the field breaks into poured patches instead of
                 // one uniform noise — the alley reads at a glance (#5953). The amplitude
@@ -164,18 +181,37 @@ function buildTex(key, a) {
                 // Wider and deeper than the old 0.62/2.2 so the stains still read once
                 // the mip chain has averaged the grit out (#6611).
                 const oil = Math.max(0, fbm(x / 34, y / 30, 57, 3) - 0.58) * 2.8
-                const v = 0.42 + g * 0.42 + grit - crack * 0.3 + patch
+                // Roll-direction streaks at the two bands that survive mipping (#6611):
+                // mid-frequency tamp marks and a low-frequency sheen band.
+                const tamp = (fbm(x / 55, y / 7, 13, 3) - 0.5) * 0.22
+                const sheen = (fbm(x / 120, y / 18, 29, 2) - 0.5) * 0.26
+                // The seam in relief, in the brick fix's language (#7316 gap 2): a
+                // recessed dark joint with a bevel highlight on the lit arris and a
+                // compacted halo either side — a joint, not a scratch.
+                const sd = seamAt(x, y)
+                const joint = sd < 2 ? -0.34 : sd < 3 ? 0.2 : sd < 7 ? -0.08 : 0
+                // Gutter line: the channel the water runs in, parallel to the seam —
+                // darker here, so the street has an edge vocabulary instead of noise.
+                const gutter = Math.abs(sd - 46) < 9 ? (1 - Math.abs(sd - 46) / 9) * 0.16 : 0
+                const v = 0.42 + g * 0.42 + grit - crack * 0.3 + patch + tamp + sheen + joint - gutter
                 const t = Math.min(1, Math.max(0, v * 0.8))
                 const col = mixC(PAL.asphalt, PAL.asphaltLit, t)
                 return [col[0] * (1 - oil * 0.45), col[1] * (1 - oil * 0.5), col[2] * (1 - oil * 0.42)]
             })
             paint(rough, (x, y) => {
-                const pool = fbm(x / 30, y / 26, 21, 4)
+                // Pools stretch along the roll direction: water sheets with the grade,
+                // not in round blobs.
+                const pool = fbm(x / 44, y / 12, 21, 4)
                 const p = Math.max(0, (pool - 0.44) * 3.0)
                 // Damp base (185 not 205) and wider pools: night asphalt is wet
                 // everywhere, so the mip-averaged floor still takes a specular
                 // streak at play distance instead of averaging to dead matte (#6611).
-                const v = 185 - p * 160
+                // The wheel tracks run smoother along the roll, and the gutter channel
+                // is the smoothest line on the street — water finds the low place.
+                const track = Math.max(0, fbm(x / 90, y / 10, 61, 2) - 0.5) * 60
+                const sd = seamAt(x, y)
+                const gutterWet = Math.abs(sd - 46) < 6 ? 30 : 0
+                const v = 185 - p * 160 - track - gutterWet
                 return [v, v, v, 255]
             })
             return { map: wrap(c, { rx: a[0] || 1, ry: a[1] || 1 }), rough: wrap(rough, { rx: a[0] || 1, ry: a[1] || 1, srgb: false }) }
