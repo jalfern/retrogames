@@ -444,6 +444,8 @@
     "nightlybot": "node scripts/nightlybot.mjs",
     "nightlybotcheck": "node scripts/nightlybot.mjs --selftest",
     "rostersync": "node scripts/lib/rostersync.mjs",
+    "auditbot": "node scripts/auditbot.mjs",
+    "auditbotcheck": "node scripts/auditbot.mjs --selftest",
     "cachecheck": "node scripts/cachecheck.mjs",
     "ironringcheck": "node scripts/ironringcheck.mjs",
     "ironringnet": "node scripts/ironringnet.mjs",
