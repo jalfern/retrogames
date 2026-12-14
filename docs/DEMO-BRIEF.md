@@ -2,7 +2,8 @@
 
 A demo is one beautiful, interactive scene in a single file (`public/demos/<slug>.html`;
 the rules for adding one are in `public/demos/README.md`, "Adding a demo"). Jon adds the
-`demo` label; only the lane whose model is Inkling builds them (`scripts/LANES.md`, rung 7 rule 0b), unless the issue
+`demo` label; any lane builds them (`scripts/LANES.md`, rung 7 rule 0b — #7254, Jon 2026-12-13: Inkling out
+for now, so the Inkling-only routing is suspended), unless the issue
 also carries `node:<node>`: then that node's lane builds it, to compare models on the same kind of work.
 Koi Pond (#3608) and Fireflies were built this way by hand first; these are their lessons.
 

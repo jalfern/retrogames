@@ -56,7 +56,13 @@ case "$NODE" in
     # 2026-12-06 (Jon): keep a second model's point of view on taste: slot mini goes back to Inkling, mini2 stays
     # on Qwen4. Both fit side by side with Qwen4's PLE offload on (Qwen4 ~22 GB + Inkling ~16 GB of 64 GB).
     # This slot again takes `reimagine` and plain `demo` issues (the Inkling rules below).
-    mini)    MODEL="omlxmini/Inkling-2-Mini-oQ4e-mtp"; PORT=18000; TAG="";         DEV=5174 ;;
+    # 2026-12-13 (Jon, #7254): Inkling out for now — the mini slot goes back to Qwen4-35B-A3B oQ4e, so every
+    # lane runs the same model before "every lane takes all work" (#5094) lands. The second model's point of
+    # view on taste is suspended, not dropped. studio-infra caps the mini's Qwen4 entry at 256K (was 96K) and
+    # turns its PLE SSD offload off right after this merges — the offload only existed to fit beside Inkling.
+    # With no lane on Inkling, `reimagine` and plain `demo` routing opens to every lane (the EXTRA text below).
+    # Roll back: put "omlxmini/Inkling-2-Mini-oQ4e-mtp" back on the mini line.
+    mini)    MODEL="omlxmini/Qwen4-35B-A3B-oQ4e-mtp"; PORT=18000; TAG="";         DEV=5174 ;;
     mini2)   MODEL="omlxmini/Qwen4-35B-A3B-oQ4e-mtp"; PORT=18000; TAG="mini2-";   DEV=5179
              # #2280: the mini's second QA slot — same model stream as mini (Jon
              # accepted shared inference for the two; back off to one slot in
@@ -88,13 +94,14 @@ case "$NODE" in
 esac
 # Jon 2026-11-23: the WORK a QA lane takes follows its MODEL, not its node. Every QA lane
 # (not the builder spill slot, not the browserless mbp) gets the art & fidelity rung when its
-# queue is dry (LANES.md rung 7); `reimagine` issues go to the lane running Inkling.
+# queue is dry (LANES.md rung 7); `reimagine` issues went to the lane running Inkling — #7254
+# (Jon 2026-12-13) pulls Inkling for now, so that routing is open to every lane (text below).
 case "$NODE" in builder|mbp) ;; *)
     ART=" When the ladder leaves you nothing (no feedback, no queue item, idle-kick NONE), do one art & fidelity pass per LANES.md rung 7 instead of stopping: screenshot, critique against docs/ART.md, fix the top gap, re-screenshot. All art stays original; never copy or move closer to an original game's sprites or characters."
-    case "$MODEL" in
-        *Inkling*) EXTRA="$EXTRA$ART Your model is the reimagine model: an open \`reimagine\` issue (e″ rule 0) is yours and comes first, then an open \`demo\` issue (rule 0b, docs/DEMO-BRIEF.md) — except one labelled \`node:studio\`, which is the studio lane's model trial: skip it." ;;
-        *)         EXTRA="$EXTRA$ART Skip e″ rule 0: \`reimagine\` issues belong to the lane whose model is Inkling. Skip rule 0b too, unless a \`demo\` issue carries your node's label (\`node:$NODE\`): that one is yours, a model trial — build it per docs/DEMO-BRIEF.md." ;;
-    esac ;;
+    # #7254 (Jon 2026-12-13): no lane runs Inkling any more, so the e″ rule 0/0b routing
+    # is open to every QA lane — the second model's point of view is suspended, not dropped.
+    # A `node:<node>`-labelled demo issue stays that node's model trial (Jon, 2026-12-04).
+    EXTRA="$EXTRA$ART e″ rule 0 is open to every lane (no lane runs Inkling, #7254): an open \`reimagine\` issue is yours to claim and comes first. Rule 0b too: an open \`demo\` issue is yours to claim per docs/DEMO-BRIEF.md — except one carrying a \`node:\` label: that is that node's model trial, only its lane claims it." ;;
 esac
 export DEV_PORT=$DEV
 EXTRA="$EXTRA Your dev server port is $DEV: start yours with \`npm run dev -- --port $DEV --strictPort\` (DEV_PORT=$DEV is set; the browser scripts read it, and shot.mjs takes --url). Never use or stop the server on 5173 or any other lane's port. Stop your dev server ONLY with \`scripts/devstop.sh\` (kills by port); never \`pkill -f\` a pattern — lane prompts contain \"npm run dev\", so a pattern kill ends the lanes themselves."

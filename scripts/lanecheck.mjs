@@ -685,6 +685,12 @@ ok(forge.includes('TAPPROV=omlxtapc') && forge.includes('TAPPROV=omlxtapd')
 ok(qafa.includes('TAPPORT=8013') && qafa.includes('omlxtapmini')
     && qafa.includes('SRC_PROV=omlxmini') && qafa.includes('!= 502'),
     'forge-qa.sh routes the mini session through tap :8013, cloned from omlxmini, fail-open (#1356)')
+ok(qafa.includes('mini)    MODEL="omlxmini/Qwen4-35B-A3B-oQ4e-mtp"')
+    && !qafa.includes('MODEL="omlxmini/Inkling'),
+    'forge-qa.sh runs the mini QA slot on Qwen4, not Inkling (#7254, Jon 2026-12-13: Inkling out for now)')
+ok(qafa.includes('rule 0 is open to every lane') && !qafa.includes('*Inkling*)')
+    && !qafa.includes('belong to the lane whose model is Inkling'),
+    'forge-qa.sh opens the reimagine/demo routing to every QA lane while no lane runs Inkling (#7254)')
 ok(watch.includes('typeset -A PANEID') && watch.includes('PANEID[$key]=$id')
     && watch.includes('-t "${PANEID[qa-studio]}"') && !/live-studio[^\n]*"\$SESSION:0\./.test(watch),
     'watch.sh targets lanes by captured pane id, never the shifted 0.N index (#1356)')
