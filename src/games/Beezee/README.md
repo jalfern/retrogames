@@ -30,7 +30,9 @@ meets Bug's Life.
   touched, so filed `?seed=N` replays rebuild the exact meadow they always
   did): smoothstep 1.5 s ramps around a 2.0–3.4 s hold, fully inside the day.
   `gustAt(world, t)` is the pure envelope; `windAt` scales the AMBIENT
-  magnitude by `1 + (gustGain − 1)·env` — **magnitude only, direction never
+  magnitude by `1 + (gustGain − 1)·env`, the gain riding the WORLD (#7298: a
+  garden may carry its own `gustGain` — CLOVER is the softer teaching garden,
+  SUNNHY inherits the CFG default 2.4) — **magnitude only, direction never
   changes**, so the sign convention above stays pinned and the autopilot's
   wind compensation suffers the squall exactly like the player, by
   construction. `gust`/`gustEnd` edge events (0.06 envelope crossing) drive
@@ -55,6 +57,16 @@ meets Bug's Life.
     the flower is >14 m away under >3.2 m/s headwind, and target scoring
     prices upwind patches in metres past 2.5 m/s — a real bee works the
     patch the wind offers.
+  - **The first garden is the teaching garden** (#7298, Jon's answer on
+    #6951). CLOVER's old 9.6 m/s peak pushed a sprinting bee BACKWARD ~3 m/s
+    — a new player who has not learned wind compensation was bullied out of
+    the garden. `gustGain` is now per-garden: CLOVER carries 1.5 → worst-case
+    peak (2.4+1.6)×1.5 = 6.0 m/s, still under the sprint airspeed (21/3.2 =
+    6.56), so holding sprint upwind makes headway even at the peak, and
+    cruise drift halves. SUNNHY keeps the hard 2.4 (peak ≈13). The envelope,
+    schedule and ambient sine are untouched — same seeds, same meadow, same
+    tells. beecheck pins the law: worst peak ≤ sprint airspeed − 0.5, and the
+    first garden's gain stays softer than the later one's.
 - **A stung bee drops its load** (`hurt`): the cost of carelessness is the
   trip, not a life — and THE load is the whole trip: pollen spills with the
   nectar (#6932), pinned by the `pollenDrop` knob. Wasps retreat 5 s after a
@@ -89,9 +101,12 @@ meets Bug's Life.
 - `npm run beecheck` — Node, ~0.1 s: winnability per garden (bank ≥3, no
   death, wasps on leash), wind sign, the SQUALLS section (#6939 — schedule
   fits the day, envelope full-strength and leak-free, peak ratio ≥
-  `gustGain×0.98`, direction preserved at the peak, the autopilot's day
+  the WORLD's `gustGain×0.98`, direction preserved at the peak, the autopilot's day
   *suffers* ≥1 squall so the winnability proof is non-vacuous, and
-  `gust`/`gustEnd` counts match the schedule), UV gap hover, sprint-vs-walk
+  `gust`/`gustEnd` counts match the schedule) plus the #7298 FAIRNESS law
+  (CLOVER's worst-case peak ≤ sprint airspeed − 0.5 — a new player holding
+  sprint upwind still makes headway at peak — and the first garden's gain
+  stays softer than SUNNHY's), UV gap hover, sprint-vs-walk
   ground gain, the bird's committed strike + lifecycle (#6906), the sting
   dropping THE load — pollen with the nectar (#6932), determinism,
   `--mutate` = wind sign / carry / bank / UV / wiggleGain / sprint /
@@ -147,8 +162,12 @@ plays) so `beecheck` pins them — physics never reads either.
   sprint on `d > 16` and `|dyaw| < 0.6`), real keys only. Same CLOVER seed:
   `banked = 4` at t≈89s, 23/23. A straight-at-goal player still stalls
   ~30–46 m out — that is the teaching beat of the entry garden, not a
-  regression. CLOVER's ≈9.6 m/s peak is mechanically fair (wind-aware
-  flight + beecheck prove it); whether a first-time player finds the
-  first garden too punishing is a human-feel call — the per-garden
-  `gustGain` / CLOVER ambient knobs are available and deliberately NOT
-  tuned on this pass.
+  regression. CLOVER's ≈9.6 m/s peak was mechanically fair (wind-aware
+   flight + beecheck prove it) — but Jon played the first garden and
+called it too harsh for a new player (#6951 item 2, answered 2026-12-14).
+   **CLOSED by #7298 slice 1:** `gustGain` now rides the world per garden —
+   CLOVER carries 1.5 (worst-case peak 6.0 m/s, under the 6.56 sprint
+   airspeed: holding sprint upwind still makes headway at the peak),
+   SUNNHY keeps the hard 2.4 (peak ≈13). beecheck pins the fairness law:
+   first-garden worst peak ≤ sprint airspeed − 0.5, and softer than the
+   later garden's gain.
