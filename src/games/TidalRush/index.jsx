@@ -540,7 +540,21 @@ const TidalRushGame = () => {
             // untouched, keys untouched, water untouched (airborne gate below).
             if (gs?.crafts?.[mySeat()]?.airborne) steer = shapeAirSteer(steer, true)
             // physical gamepad axis rides the same analog line
-            padRef.steer = Math.max(-1, Math.min(1, steer))
+            // #6168 — THE HANDFLIP. The chase cam sits at p − f·behind looking at
+            // p + f·5.5 with f = (sin h, cos h), and the mesh is
+            // rotation.y = heading, so world +X projects to screen LEFT under
+            // this camera (three.js replica of the cam block: NDC x = −0.38 when
+            // facing +Z; judgeGate agrees — its "right side" is the −X side).
+            // The sim turns heading += steer·TURN_K·…, so a POSITIVE steer swings
+            // the nose toward +X = screen LEFT. Every input path fed the sim's
+            // raw sign, so ArrowRight / stick-right turned the ski screen-left —
+            // inverted against the keys, the stick and the rest of the arcade.
+            // Flip ONCE here, at the input boundary: the sim and its hashes,
+            // autoPad/rivalPad (world space), the six-bit wire
+            // (toWire(readPad()) — both peers run this same code) and recorded
+            // replays (sim-space pads, fed straight to step) all keep their
+            // semantics; only the human→sim mapping turns.
+            padRef.steer = Math.max(-1, Math.min(1, -steer))
             padRef.throttle = throttle
             padRef.brake = down('ArrowDown') || down('KeyS') || held.down
             padRef.a = down('Space') || held.a

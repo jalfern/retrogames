@@ -144,9 +144,33 @@ try {
             T.step(2)
             return T.pad().steer
         })
-        ok('the same key re-pressed after a tap seat is steer again (#6513)', steer2 === -1, `steer=${steer2}`)
+        // #6168 handflip: the input boundary now maps ◀ to +1 (the chase cam
+        // projects world +X to screen-left, so sim-space steer must flip to make
+        // ◀ mean screen-left). The leg pins the MAPPING, whatever its sign.
+        ok('the same key re-pressed after a tap seat is steer again (#6513)', steer2 === 1, `steer=${steer2}`)
         await page.keyboard.up('ArrowLeft')
         await page.evaluate((b) => window.__tidalTest.pickBay(b), bayBefore) // leave reset(7) its bay
+    }
+
+    // #6168 handflip pin — the whole human→screen chain on real keys. The
+    // chase cam projects world +X to screen-LEFT (three.js replica of the cam
+    // block: NDC x = −0.38 facing +Z), the sim turns heading += steer·TURN_K,
+    // so the input boundary flips steer: ▶ must read −1 AND swing the nose
+    // screen-RIGHT (Δheading < 0) at speed. The pad().steer pin above covers
+    // only the mapping half; this leg goes red if the flip is ever undone.
+    {
+        await page.evaluate(() => window.__game.reset(7))
+        await page.waitForFunction('window.__tidalTest.probe().tick >= 90', { timeout: 30000 })
+        await page.keyboard.down('ArrowUp')
+        await page.waitForFunction('window.__tidalTest.craft().speed > 9', { timeout: 30000 })
+        const h0 = (await page.evaluate(() => window.__tidalTest.craft())).heading
+        await page.keyboard.down('ArrowRight')
+        await page.waitForTimeout(600)
+        const leg = await page.evaluate(() => ({ steer: window.__tidalTest.pad().steer, heading: window.__tidalTest.craft().heading }))
+        await page.keyboard.up('ArrowRight')
+        await page.keyboard.up('ArrowUp')
+        ok('#6168 ▶ reads −1 and swings the nose screen-RIGHT (Δheading < 0)', leg.steer === -1 && leg.heading - h0 < -0.2,
+            `steer=${leg.steer} Δh=${(leg.heading - h0).toFixed(3)}`)
     }
 
     // #3276 real keys: the two pitch verbs, driven by evidence the sim itself

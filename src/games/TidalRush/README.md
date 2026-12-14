@@ -3459,3 +3459,37 @@ season on a **NEW** base → sink to the same midpoint cut → real Space RETRY 
 the **SAME** base, race 1, full field, table cleared → sink retry race 1 (no cut
 at race 1). Between every sink race the leg presses real Space (NEXT RACE) so
 the next sink lines up a fresh race rather than re-stepping a settled one.
+
+## The handflip — the input boundary turns the steer (#6168)
+
+Jon played it by hand and said so: *"look at direction / controls, I think
+there is a bug."* He was right. The chase cam sits at `p − f·behind` looking
+at `p + f·5.5` with `f = (sin h, cos h)`, and the mesh is `rotation.y =
+heading` — so under THIS camera world **+X projects to screen LEFT** (a
+three.js replica of the cam block puts +X at NDC x = −0.38 facing +Z;
+`judgeGate` agrees, its "right side" being the −X side). The sim turns
+`heading += steer·TURN_K·…`, so a POSITIVE steer swings the nose toward +X =
+screen LEFT. Every human input path fed the sim's raw sign: ArrowRight, the
+phone stick dragged right, the held-pad right — all turned the ski
+**screen-left**, inverted against the keys, the stick and the rest of the
+arcade. One mapping across all paths, consistently wrong.
+
+The fix is ONE sign flip at the input boundary, in `readPad`:
+`padRef.steer = clamp(-steer)`. It covers keys (`padState`), the analog
+stick (`padState.x`) and the held-pad buttons at the single point where all
+three legs merge, before `shapeAirSteer` (sign-preserving). Deliberately NOT
+in the sim: `step`'s contract is sim-space, so the sim bytes, the replay
+recordings (sim-space pads fed straight to `step`), `autoPad`/`rivalPad`
+(world-space), the six-bit lockstep wire (`toWire(readPad())` — both peers
+run the same flipped code) and the harness `tick(pad)` hook (injects
+sim-space pads) all keep their exact semantics. Only human→sim turns.
+
+Proof chain (`scripts/probe-tidal-steer.mjs`, screenshots in
+`scripts/.shots/steer-*.png`): pre-fix ArrowRight → `pad.steer = +1`,
+Δheading **+0.69** (nose toward +X = screen-left — the bug); post-fix
+ArrowRight → `pad.steer = −1`, Δheading **−0.815** (screen-right), stick
+drag-right → −0.663, hop-air leg (edge-triggered Space held past a tick;
+×0.35 air authority) and the post-penalty choke leg both answer the same
+sign. Regression pin: `tidaldrive`'s #6168 leg drives real ArrowUp+ArrowRight
+and demands `steer === −1` AND `Δheading < −0.2` — mapping and screen turn in
+one leg; the #6513 re-press leg's sign moved with the flip.
