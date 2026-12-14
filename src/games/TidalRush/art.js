@@ -488,17 +488,54 @@ export function makeSki(colorHex) {
     bow.scale.set(1, 1, 0.62)
     bow.position.set(0, 0.12, 2.35)
     tilt.add(bow)
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 1.7), deckMat)
-    deck.position.set(0, 0.38, 0.15)
-    tilt.add(deck)
+    // #6168 scout slice — the deck was ONE flat slab (0.86 wide) and the rider
+    // stood on it like a mannequin on a surfboard. The ski now reads as a ski:
+    // a narrow spine, a raised seat at the stern, two footwells where the
+    // rider's feet actually go, and sponson pods hugged to the hull flanks —
+    // the silhouette a jetski has from the chase cam (hull + bow + pods).
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 1.9), deckMat)
+    spine.position.set(0, 0.36, 0.25)
+    tilt.add(spine)
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.72), darkMat)
+    seat.position.set(0, 0.46, -0.52)
+    seat.rotation.x = -0.14
+    tilt.add(seat)
+    const wellMat = new THREE.MeshStandardMaterial({ color: 0x2a3540, roughness: 0.7 })
+    for (const sx of [-1, 1]) {
+        const well = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.6), wellMat)
+        well.position.set(sx * 0.3, 0.4, 0.56)
+        tilt.add(well)
+        const spon = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), hullMat)
+        spon.scale.set(0.17, 0.15, 0.85)
+        spon.position.set(sx * 0.55, 0.04, 0.4)
+        tilt.add(spon)
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.44), darkMat)
+        fin.position.set(sx * 0.55, 0.2, -0.42)
+        tilt.add(fin)
+    }
 
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), darkMat)
+    // the bar rides close and low now (a crouched rider grips IT, not a plank
+    // in front of him): risers off the spine, a bright grip each end so the
+    // hand-on-grip reads at chase-cam distance against the dark crossbar.
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0xffd35c, roughness: 0.4 })
+    for (const sx of [-1, 1]) {
+        const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.5, 6), darkMat)
+        riser.position.set(sx * 0.18, 0.63, 0.6)
+        tilt.add(riser)
+    }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.78, 6), darkMat)
     bar.rotation.z = Math.PI / 2
-    bar.position.set(0, 0.98, 1.05)
+    bar.position.set(0, 0.88, 0.6)
     tilt.add(bar)
+    for (const sx of [-1, 1]) {
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.17, 8), gripMat)
+        grip.rotation.z = Math.PI / 2
+        grip.position.set(sx * 0.32, 0.88, 0.6)
+        tilt.add(grip)
+    }
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.66, 10), darkMat)
     wheel.rotation.z = Math.PI / 2
-    wheel.position.set(0, 0.98, 1.05)
+    wheel.position.set(0, 0.88, 0.6)
     tilt.add(wheel)
 
     // rider: torso/head/arms/legs — a crouched figure that leans with `lean`
@@ -507,14 +544,20 @@ export function makeSki(colorHex) {
     // over a bright hex chest so the mass reads two-tone from the chase cam
     // instead of one flat box; the total height/extent is unchanged.
     const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.36), new THREE.MeshStandardMaterial({ color: 0x141a20, roughness: 0.55 }))
-    yoke.position.set(0, 1.32, -0.04)
+    // #6168 scout slice — the riding stance: the torso pitches over the bar
+    // (wind at 60 km/h), the mass sits back over the seat, not upright like a
+    // museum figure. The pitch is rest geometry; the per-frame verbs still
+    // layer on top (absorb sinks, pop springs).
+    yoke.position.set(0, 1.28, 0.14)
+    yoke.rotation.x = 0.34
     lean.add(yoke)
     const vest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.4, 0.34), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }))
-    vest.position.set(0, 1.02, -0.05)
+    vest.position.set(0, 1.06, 0.06)
+    vest.rotation.x = 0.34
     lean.add(vest)
     // head rig: a pivot at the neck so a landing can jolt it (head lag)
     const headPivot = new THREE.Group()
-    headPivot.position.set(0, 1.62, 0.02)
+    headPivot.position.set(0, 1.62, 0.24)
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf7d9b8, roughness: 0.6 }))
     head.position.set(0, 0.04, 0)
     headPivot.add(head)
@@ -555,10 +598,14 @@ export function makeSki(colorHex) {
     const mkLeg = (sx, ex) => {
         const hip = new THREE.Group()
         hip.position.set(sx, 0, 0)
-        // rest geometry in hip space: ankle at the old foot-box centre,
-        // knee ON the hip→ankle line (52% down the thigh) — collinear at rest.
-        const d = new THREE.Vector3(ex - sx, -0.42, 0.78)
-        const kneePos = d.clone().multiplyScalar(0.52)
+        // #6168 scout slice — SEATED rest: the thigh runs forward along the
+        // spine and the shin folds DOWN into the footwell (ankle on the well),
+        // knee up at hip level. The old rest was a standing straight diagonal
+        // (knee collinear on hip→ankle) — the mannequin-on-a-slab read. The
+        // per-frame verbs still layer on top: knee fold = tuck/absorb, foot
+        // swing = pop/toe-off, all untouched.
+        const d = new THREE.Vector3(ex - sx, -0.42, 0.62)
+        const kneePos = new THREE.Vector3(ex - sx + 0.04, 0.04, 0.5)
         hip.add(mkLimb(0, 0, 0, kneePos.x, kneePos.y, kneePos.z, 0.1, suitMat))
         const knee = new THREE.Group()
         knee.position.copy(kneePos)
@@ -588,7 +635,10 @@ export function makeSki(colorHex) {
     // keeps a light bend instead of reading as one straight stick).
     const mkArm = (sx) => {
         const pivot = new THREE.Group()
-        pivot.position.set(sx, 1.25, -0.02)
+        // #6168 scout slice — shoulders drop and move forward with the crouch,
+        // so the arm angles DOWN-FORWARD onto the bar instead of a horizontal
+        // plank reaching across an upright chest.
+        pivot.position.set(sx * 0.96, 1.18, 0.1)
         const upLen = 0.33
         const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, upLen, 6), suitMat)
         sleeve.position.set(0, -upLen / 2, 0)
@@ -604,7 +654,7 @@ export function makeSki(colorHex) {
         elbow.add(hand)
         pivot.add(elbow)
         lean.add(pivot)
-        return { pivot, elbow, shoulder: new THREE.Vector3(sx, 1.25, -0.02) }
+        return { pivot, elbow, shoulder: new THREE.Vector3(sx * 0.96, 1.18, 0.1) }
     }
     const arms = [mkArm(-0.26), mkArm(0.26)]
 
