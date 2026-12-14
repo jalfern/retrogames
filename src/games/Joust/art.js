@@ -420,17 +420,35 @@ export function textWidth(str, scale = 1) {
     return w
 }
 
-// deterministic starfield: fixed positions, gentle twinkle
-const STARS = []
+// deterministic starfield: three depth tiers at fixed seeded positions. The
+// old field was one population of white dots — every star the same 1-2 px at
+// even density, and the 2 px ones were the brightest ones (size rode the
+// twinkle phase, so stars strobed). Now the void has depth: a deep dim tier
+// fills the whole sky, a mid tier sits below it, and a bright near tier
+// lives in the upper sky with seeded 1 or 2 px sizes. Twinkle is
+// brightness-only — size is seeded per star and never flickers, so stars
+// breathe instead of strobing (#7312 gap 3).
+const TIERS = []
 {
+    const defs = [
+        // deep: dim, spans sky-to-horizon, the density floor
+        { n: 46, y0: 6, y1: 150, cols: ['#4e4e7c', '#5a5a8a'], big: 0 },
+        // mid: the depth step, upper two thirds
+        { n: 22, y0: 6, y1: 120, cols: ['#8a8ab0', '#a8a8cc'], big: 0 },
+        // near: bright, upper sky only, a third of them 2 px
+        { n: 12, y0: 4, y1: 90, cols: ['#d8d8ee', '#f8f8f8'], big: 1 },
+    ]
     let s = 20261013
-    for (let i = 0; i < 42; i++) {
-        s = (s * 1103515245 + 12345) >>> 0
-        const x = (s >>> 8) % 256
-        s = (s * 1103515245 + 12345) >>> 0
-        const y = (s >>> 8) % 110
-        s = (s * 1103515245 + 12345) >>> 0
-        STARS.push([x, y + 4, s >>> 31])
+    for (const d of defs) {
+        for (let i = 0; i < d.n; i++) {
+            s = (Math.imul(s, 1103515245) + 12345) >>> 0
+            const x = (s >>> 8) % 256
+            s = (Math.imul(s, 1103515245) + 12345) >>> 0
+            const y = d.y0 + ((s >>> 8) % (d.y1 - d.y0))
+            s = (Math.imul(s, 1103515245) + 12345) >>> 0
+            const w = d.big && (s >>> 9) % 3 === 0 ? 2 : 1
+            TIERS.push([x, y, w, d.cols, (x * 7 + y * 13) % 8])
+        }
     }
 }
 
@@ -452,26 +470,13 @@ export function paintSky(ctx, W, H, groundY, t) {
     glow.addColorStop(1, 'rgba(252,178,88,0.45)')
     ctx.fillStyle = glow
     ctx.fillRect(0, groundY - 30, W, 30)
-    // stars: the fixed field (42) plus a dimmer seeded echo row across the
-    // middle sky so the void is never empty; twinkle by brightness, never by
-    // hide-and-show — they breathe instead of stroboscing.
-    for (const [x, y, b] of STARS) {
-        const tw = ((t >> 4) + x + y) % 5
-        const big = tw === 0
-        const col = big ? '#f8f8f8' : tw === 1 ? '#d8d8ee' : tw === 4 ? '#62628c' : (b ? '#e4e4f2' : '#a8a8cc')
-        px(ctx, x, y, big ? 2 : 1, big ? 2 : 1, col)
-    }
-    // dim second layer in the mid-sky, seeded from the fixed magic seed so it
-    // is deterministic across frames
-    let s2 = 97731
-    for (let i = 0; i < 26; i++) {
-        s2 = (Math.imul(s2, 1103515245) + 12345) >>> 0
-        const mx = s2 % W
-        s2 = (Math.imul(s2, 1103515245) + 12345) >>> 0
-        const my = 96 + (s2 % 52)
-        s2 = (Math.imul(s2, 1103515245) + 12345) >>> 0
-        const on = ((t >> 5) + mx + my) % 6 !== 0
-        if (on) px(ctx, mx, my, 1, 1, s2 % 2 ? '#8a8ab0' : '#6a6a92')
+    // stars: the three depth tiers, fixed positions; twinkle steps
+    // brightness between the tier's two tones by phase + time — never size,
+    // never hide-and-show. The deep tier keeps the void from reading empty
+    // near the horizon; the near tier's 2 px stars are the only ones that
+    // get bigger, and they stay bigger across frames.
+    for (const [x, y, w, cols, ph] of TIERS) {
+        px(ctx, x, y, w, w, cols[(ph + (t >> 4)) % 2])
     }
     // distant mountain silhouettes, two ridges — pixel-native: every column
     // is an integer fillRect from the ridgeHeight field, and the haze rim is
