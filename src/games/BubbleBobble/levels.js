@@ -44,6 +44,18 @@ export function lhash(level, salt) {
 // mid-air reach ~2 cols across. No ladders: the rows are exactly 2 apart and
 // each span overlaps the one below within 2 columns, so floor->apex is a jump
 // chain by construction.
+// The Blubba budget law (#7290): von Blubba's arrival is a pure function of
+// the cave's work — TICKS_PER_ENEMY (15 s at 60 fps) per enemy, no fixed
+// overhead, no depth ramp. The old ramp (`max(2400, 5400 − level·30)`)
+// shrank the budget while the roster GREW (`6 + floor(level/12)`), so from
+// ~level 40 on even a perfect player was chased — the game punished thinking,
+// the exact violation of the law the sim pins ("punishes stalling and never
+// thinking"). 900 is 26% above the worst clean per-enemy pace the pilot
+// measures (715 t/enemy, L5); 6 enemies reproduce the old shallow intent
+// exactly (6 × 900 = 5400 = 90 s). The numbers are still ours — the law is
+// the load-bearing part (README honest gap #1).
+export const TICKS_PER_ENEMY = 900
+
 export function genLevel(level) {
     if (level === 0) return caveOne()
     const h = (salt) => lhash(level + 1, salt)
@@ -112,7 +124,7 @@ export function genLevel(level) {
         entry,
         door,
         roster: kinds.length,
-        blubbaAt: Math.max(2400, 5400 - level * 30), // linger too long and HE arrives
+        blubbaAt: kinds.length * TICKS_PER_ENEMY, // the budget law: work-scaled, never shrinking
     }
 }
 
@@ -149,7 +161,7 @@ function caveOne() {
         entry: { col: 1, row: 2 },
         door: { col: 8, row: 3 },
         roster: spawns.length,
-        blubbaAt: 5400, // linger too long and HE arrives
+        blubbaAt: spawns.length * TICKS_PER_ENEMY, // one law everywhere — cave 1 included (7 × 900)
     }
 }
 
