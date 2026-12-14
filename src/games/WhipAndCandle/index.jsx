@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
@@ -27,9 +27,13 @@ const WhipAndCandleGame = () => {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [finalInfo, setFinalInfo] = useState(null)
+    const [contLeft, setContLeft] = useState(0)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
+    const finalInfoRef = useRef(null)
+    const retryRef = useRef(null)      // over-screen retry: continue the hall or run it back
+    const toAttractRef = useRef(null)  // back to the attract demo
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -51,7 +55,7 @@ const WhipAndCandleGame = () => {
         let demo = null
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
-        let keys = { l: false, r: false, down: false, whip: false, jump: false }
+        let keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
         let shake = 0
         let flash = 0
         let popups = []
@@ -88,20 +92,22 @@ const WhipAndCandleGame = () => {
                 } else if (e.t === 'jump') {
                     if (audible) playSfx('jump')
                 } else if (e.t === 'candle') {
-                    burst(s.candle.x, s.candle.y - 8, '#a058e0', 12)
-                    burst(s.candle.x, s.candle.y - 8, '#f0e6d2', 6)
+                    const c = s.room === 1 ? s.ironCandle : s.candle
+                    burst(c.x, c.y - 8, '#a058e0', 12)
+                    burst(c.x, c.y - 8, '#f0e6d2', 6)
                     shake = 6
-                    say('THE CURSE BREAKS', '#a058e0')
+                    say(s.room === 1 ? 'THE IRON CURSE BREAKS' : 'THE CURSE BREAKS', '#a058e0')
                     if (audible) playSfx('candle')
                 } else if (e.t === 'heart') {
                     burst(s.player.x, s.player.y - 14, '#f83600', 8)
                     say('HEART +1', '#f87858')
                     if (audible) playSfx('heart')
                 } else if (e.t === 'hurt') {
-                    // the whip landed on the bonewright
-                    burst(s.skeleton.x, s.skeleton.y - 16, '#e8e0c8', 8)
+                    // the whip landed on the room's foe
+                    const foe = s.room === 1 ? s.knight : s.skeleton
+                    burst(foe.x, foe.y - 16, s.room === 1 ? '#b8b8c8' : '#e8e0c8', 8)
                     shake = 5
-                    if (audible) playSfx('skelhit')
+                    if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'skelhit')
                 } else if (e.t === 'skeldead') {
                     burst(s.skeleton.x, s.skeleton.y - 12, '#e8e0c8', 16)
                     shake = 12
@@ -109,10 +115,32 @@ const WhipAndCandleGame = () => {
                     rumble(300, 1)
                     say('BONEWRIGHT DOWN', '#e8e0c8')
                     if (audible) playSfx('skeldead')
+                } else if (e.t === 'knightdead') {
+                    burst(s.knight.x, s.knight.y - 12, '#b8b8c8', 16)
+                    burst(s.knight.x, s.knight.y - 12, '#787888', 10)
+                    shake = 14
+                    flash = 8
+                    rumble(400, 1)
+                    say('IRON KNIGHT DOWN', '#b8b8c8')
+                    if (audible) playSfx('knightdead')
                 } else if (e.t === 'throw') {
-                    if (audible) playSfx('throw')
+                    if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'throw')
                 } else if (e.t === 'axegone') {
                     if (audible) playSfx('axegone')
+                } else if (e.t === 'stair') {
+                    if (audible) playSfx('stair')
+                } else if (e.t === 'bonk') {
+                    shake = 4
+                    if (audible) playSfx('bonk')
+                } else if (e.t === 'descend') {
+                    say('THE DESCENT', '#58d8f8')
+                    if (audible) playSfx('descend')
+                } else if (e.t === 'arrive') {
+                    say(e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
+                    if (audible) playSfx('banner')
+                } else if (e.t === 'continue') {
+                    say('THE VIGIL RESUMES', '#f8d800')
+                    if (audible) playSfx('continue')
                 } else if (e.t === 'hit') {
                     burst(s.player.x, s.player.y - 14, '#e84a2e', 8)
                     shake = 10
@@ -127,7 +155,7 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx('respawn')
                 } else if (e.t === 'win') {
                     if (audible) playSfx('win')
-                    say('HALL CLEARED', '#58f878')
+                    say('THE VIGIL ENDS', '#58f878')
                 }
             }
         }
@@ -140,9 +168,31 @@ const WhipAndCandleGame = () => {
                 try { localStorage.setItem('arcade.whip-candle.top', String(topScore)) } catch { /* private mode */ }
             }
             overAtRef.current = performance.now()
-            setFinalInfo({ score: s.score, win: s.phase === 'won', reason: s.end.reason, top: topScore })
+            const info = { score: s.score, win: s.phase === 'won', reason: s.end.reason, top: topScore }
+            finalInfoRef.current = info
+            setFinalInfo(info)
+            setContLeft(info.win ? 0 : 9)
             setSc('over')
         }
+
+        // over-screen retry: a loss offers the CONTINUE — the hall you died
+        // in stands between you and the end (the sim restores it); a win runs
+        // it back from the top
+        const retry = () => {
+            const fi = finalInfoRef.current
+            if (fi && !fi.win && gs && continueRun(gs)) {
+                finalInfoRef.current = null
+                setFinalInfo(null)
+                keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
+                shake = 0; flash = 0; parts = []; popups = []
+                setSc('play')
+                audioController.startMusic('underground')
+                return
+            }
+            startPlay()
+        }
+        retryRef.current = retry
+        toAttractRef.current = () => { setSc('attract'); buildDemo() }
 
         const startPlay = () => {
             gs = makeGame()
@@ -211,7 +261,7 @@ const WhipAndCandleGame = () => {
                     } else if (screenRef.current === 'play' && gs) {
                         if (!gs.end) {
                             step(gs, {
-                                left: keys.l, right: keys.r, down: keys.down,
+                                left: keys.l, right: keys.r, up: keys.up, down: keys.down,
                                 a: keys.whip, b: keys.jump,
                             })
                             handleEvents(gs, true)
@@ -230,7 +280,7 @@ const WhipAndCandleGame = () => {
                 if (screenRef.current === 'play') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current) }
                 return
             }
-            if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
                 startPlay()
@@ -238,12 +288,13 @@ const WhipAndCandleGame = () => {
             }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
-                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(); return }
+                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { retry(); return }
                 setSc('attract'); buildDemo(); return
             }
             if (pausedRef.current) return
             if (code === 'ArrowLeft') keys.l = true
             else if (code === 'ArrowRight') keys.r = true
+            else if (code === 'ArrowUp') keys.up = true
             else if (code === 'ArrowDown') keys.down = true
             else if (code === 'Space') keys.whip = true
             else if (code === 'KeyX') keys.jump = true
@@ -251,6 +302,7 @@ const WhipAndCandleGame = () => {
         const onUp = (e) => {
             if (e.code === 'ArrowLeft') keys.l = false
             else if (e.code === 'ArrowRight') keys.r = false
+            else if (e.code === 'ArrowUp') keys.up = false
             else if (e.code === 'ArrowDown') keys.down = false
             else if (e.code === 'Space') keys.whip = false
             else if (e.code === 'KeyX') keys.jump = false
@@ -260,7 +312,7 @@ const WhipAndCandleGame = () => {
             if (sc === 'attract') { startPlay(); return }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
-                startPlay()
+                retry()
                 return
             }
         }
@@ -291,8 +343,12 @@ const WhipAndCandleGame = () => {
                         screen: screenRef.current,
                         tick: s.tick, phase: s.phase, end: s.end || null,
                         playerX: Math.round(s.player.x), playerHp: s.player.hp,
+                        playerState: s.player.state,
+                        room: s.room,
                         skelX: Math.round(s.skeleton.x), skelHp: s.skeleton.hp,
-                        candle: s.candle.alive, hearts: s.hearts, score: s.score,
+                        knightX: Math.round(s.knight.x), knightHp: s.knight.hp,
+                        candle: s.candle.alive, ironCandle: s.ironCandle.alive,
+                        hearts: s.hearts, score: s.score,
                         hash: stateHash(s),
                     }
                 },
@@ -308,25 +364,28 @@ const WhipAndCandleGame = () => {
             }
             exposeGame({
                 id: 'whip-candle',
-                buttons: ['left', 'right', 'down', 'a', 'b'],
+                buttons: ['left', 'right', 'up', 'down', 'a', 'b'],
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame()
                     parts = []; popups = []; shake = 0; flash = 0
-                    keys = { l: false, r: false, down: false, whip: false, jump: false }
+                    keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                     setSc('play')
                 },
                 tick: (pad) => {
                     if (!gs || gs.end) return
-                    step(gs, { left: !!pad.left, right: !!pad.right, down: !!pad.down, a: !!pad.a, b: !!pad.b })
+                    step(gs, { left: !!pad.left, right: !!pad.right, up: !!pad.up, down: !!pad.down, a: !!pad.a, b: !!pad.b })
                     handleEvents(gs, false)
                 },
                 state: () => ({
                     tick: gs.tick, score: gs.score, done: !!gs.end,
                     seed: contractSeed, phase: gs.phase,
                     playerX: Math.round(gs.player.x), playerHp: gs.player.hp,
+                    playerState: gs.player.state, room: gs.room,
                     skelX: Math.round(gs.skeleton.x), skelHp: gs.skeleton.hp,
-                    candle: gs.candle.alive, hearts: gs.hearts, lives: gs.lives,
+                    knightX: Math.round(gs.knight.x), knightHp: gs.knight.hp,
+                    candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
+                    hearts: gs.hearts, lives: gs.lives,
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -350,6 +409,20 @@ const WhipAndCandleGame = () => {
         }
     }, [])
 
+    // the continue countdown: nine seconds on the over screen of a loss,
+    // then the attract demo takes the hall back
+    useEffect(() => {
+        if (screen !== 'over' || !finalInfo || finalInfo.win) return undefined
+        let n = 9
+        setContLeft(n)
+        const iv = setInterval(() => {
+            n -= 1
+            if (n <= 0) { clearInterval(iv); toAttractRef.current?.(); return }
+            setContLeft(n)
+        }, 1000)
+        return () => clearInterval(iv)
+    }, [screen, finalInfo])
+
     const handleResume = () => { setPaused(false); pausedRef.current = false }
     const play = screen === 'play'
 
@@ -366,11 +439,15 @@ const WhipAndCandleGame = () => {
 
             {screen === 'over' && finalInfo && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.win ? 'text-yellow-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.win ? 'HALL CLEARED' : finalInfo.reason === 'time' ? 'THE CLOCK DIED' : 'THE VIGIL FALLS'}</h2>
+                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.win ? 'text-yellow-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.win ? 'THE VIGIL ENDS' : finalInfo.reason === 'time' ? 'THE CLOCK DIED' : 'THE VIGIL FALLS'}</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
-                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? 'the bonewright is dust' : finalInfo.reason === 'time' ? 'the torch-clock ran out' : 'Graymount keeps its dead'}</p>
-                    <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>
-                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? 'the Iron Knight is dust' : finalInfo.reason === 'time' ? 'the torch-clock ran out' : 'Graymount keeps its dead'}</p>
+                    {finalInfo.win ? (
+                        <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>
+                    ) : (
+                        <p className="text-sm text-yellow-300 font-bold mb-2 animate-pulse">CONTINUE? {contLeft} &middot; ENTER / R / TAP</p>
+                    )}
+                    {!finalInfo.win && <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>}
                 </div>
             )}
 

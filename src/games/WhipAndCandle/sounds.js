@@ -88,6 +88,35 @@ export const SFX = {
     banner: [
         { k: 'sweep', f0: 440, f1: 880, d: 0.12, w: 'square', v: 0.05 },
     ],
+    // boots on the strip: a slow stone scrape (one per climb, quiet)
+    stair: [
+        { k: 'noise', d: 0.05, v: 0.05 },
+        { k: 'tone', f: 90, d: 0.05, w: 'square', v: 0.04 },
+    ],
+    // the head-bump law: a flat knock under the gallery
+    bonk: [
+        { k: 'tone', f: 140, d: 0.06, w: 'square', v: 0.09 },
+        { k: 'noise', d: 0.03, v: 0.05 },
+    ],
+    // the Iron Knight's throw: heavier metal, lower whiff
+    knightthrow: [
+        { k: 'sweep', f0: 220, f1: 640, d: 0.12, w: 'sawtooth', v: 0.07 },
+        { k: 'noise', d: 0.05, v: 0.06 },
+    ],
+    // the Iron Knight is down: an anvil crumble
+    knightdead: [
+        { k: 'noise', d: 0.2, v: 0.13 },
+        { k: 'sweep', f0: 240, f1: 50, d: 0.28, w: 'triangle', v: 0.09 },
+    ],
+    // the descent: a falling stair into the dark
+    descend: [
+        { k: 'sweep', f0: 520, f1: 130, d: 0.3, w: 'triangle', v: 0.06 },
+        { k: 'noise', d: 0.1, v: 0.05 },
+    ],
+    // the continue: a life spent, the vigil resumes
+    continue: [
+        { k: 'sweep', f0: 330, f1: 660, d: 0.16, w: 'square', v: 0.06 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

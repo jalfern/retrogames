@@ -396,6 +396,8 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'smash')
       - run: npm run smashcheck
         if: contains(fromJSON(env.KEYS), 'smash')
+      - run: npm run savefamiliescheck
+        if: contains(fromJSON(env.KEYS), 'savefam')
       - run: npm run lint:outrun
         if: contains(fromJSON(env.KEYS), 'outrun')
       - run: npm run outruncheck

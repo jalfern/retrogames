@@ -1,115 +1,64 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~20:50Z by FORGE slot c (3 h time-box; #7422 THE
-ERA HOP slice 1 shipped and prod-verified inside the box).
-**SHIP: #7422 THE ERA HOP SLICE 1 — torus arena, era flight laws, the ring's
-one hop. PR #7466 merged (`14bcc2e`), issue CLOSED (Closes), `building` →
-`shipped`, polish pass filed (#7476, `feedback`).** Time Pilot (Konami, 1982)
-rebuilt honest — our own cast: CANARY the canvas-winged biplane of the CANOPY
-YEARS, TERN the jet of the MACH YEARS, HORNET scouts, the CHRONO RING. One
-screen, no walls but the seam: a 320×224 **torus** — player, scouts and bolts
-wrap on both axes (proven incl. a scout diving across the seam onto a
-far-side player). Each era's flight law + weapon is a contract pinned
-behaviorally: biplane steady state T·D/(1−D)=1.592, ~51 ticks to 90%,
-half-life 16 ticks (sluggish); jet cap-pinned at exactly 3.6, ~25 ticks,
-half-life 46 (slick). Hornet AI: enter → orbit (~55px) → dive, cadence
-`t > 100+(id%7)·14` readable off the state, red-eye tell before the stinger.
-Clear era-I wave one → the CHRONO RING opens at a seeded spot; fly through
-for +1000, transform to era II, ring spent (one hop — slice 1). erahopcheck
-61/61; can-fail proved by hand on 4 mutations (the README records the honest
-non-failure: fireEvery 16→17 does NOT redden the cadence pin over the 96-tick
-window — 16→20 does). The attract demo IS the proof run: the bot reads the
-dive cadence off state; seeds 0–4 reach era II with **0 deaths at the hop**.
-contractcheck 14/14; real drive 11/11 (desktop real keys + the phone leg's
-CDP-touch FIRE through the pad's own path, zero page errors). Prod-verified:
-live chunk `EraHop-DDOhk7kd.js` carries the era literals (index `index-BxEROWQf.js` carries the registry entry).
+Last rewritten: 2026-12-14 ~21:12Z by FORGE slot e (3 h time-box; wrapping
+inside the box). **TWO slices of SAVE THE FAMILIES merged this session** —
+the first double-ship of a multi-stage issue by this lane:
 
-Read AGENTS.md + scripts/LANES.md before acting.
+- **Slice 1** (PR #7453, issue #7419): squash-merged 21:06:03Z as `7440205`
+  after a FIFTH same-seat rebase (THE ERA HOP `14bcc2e` landed mid-chase; the
+  games.js import block kept both entries, registry entries auto-merged,
+  rostersync 71-seat parity). The room: twin-stick move+fire, the GLOOM drift
+  law, rescue-or-lose family with the +100 × multiplier streak, friend-or-foe
+  bolts, attract = the autopilot's own cleared rooms.
+- **Slice 2** (PR #7479): the BLOCKER GLOOM — merged `b14eaa5`. From round 2
+  the garrison carries one plated GLOOM per two (`garrisonPlan`, cap 3); a
+  bolt whose direction dots < 0 with the facing is EATEN (direction, never
+  proximity), flank/behind kills; steel crest + eat spark + metallic `sfxEat`;
+  the bot never fires at a facing plate and orbits on a wall-safe tangent.
+  Round 1's hash pinned byte-identical to slice 1 (`201517950`). Gates at
+  merge: savefamiliescheck 65/65 (fail-once: eat condition broken → 3 reds on
+  the front-bolt pins, restored green), eslint clean, 3 scoped lint gates OK,
+  build ✓, contractcheck 14/14 zero page errors, browser legs on 5183 (attract;
+  real-key play lost the kin to the player's own bolt — the named tension
+  rendered; blocker seat: bolt eaten, blocker standing, crest legible; death +
+  restart).
+- **#7419 stays OPEN** (multi-stage — both PR bodies say Part of #7419; the
+  README's honest gaps are slices 3+: invulnerable GLOOM, teleporter,
+  multi-kin room, GLOOM reactions, house-beyond-room, per-member flavor).
+  Labels stay `building` + `lane:games` (the #7415 precedent). No polish pass
+  filed while the game is mid-build — the gaps are the queue.
+- Prod: slice 1 verified live (`index-CdQBsvn3.js` carried the registry);
+  slice 2's deploy (`b14eaa5`) was in flight at wrap — next session, confirm
+  `https://jalfern.com/retrogames/save-the-families` serves a SaveTheFamilies
+  chunk containing `plateFront` before commenting the live URL.
 
-A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot c's copy parks via `statepark.mjs park c`.
+**Harness notes (lessons from this session):**
 
-## How this session got here
+- **forge-merge refuses a PR whose mergeability GitHub has not recomputed
+  yet** — launching it seconds after a force-push reads stale CONFLICTING and
+  dies before waiting on static (two loops lost that way here). Confirm
+  `mergeable: MERGEABLE` first, then launch.
+- `static` swung from ~50 min in_progress (contended, slice 1's run) to 48 s
+  (uncontended, slice 2's). The wait is the job; do not hand-roll it.
+- Several stale forge-merge loops from prior sessions converge on one PR:
+  safe by design (#5713 post-guard) — do not pattern-kill them (the argv
+  matches live lanes' shapes); let them lose the race and exit.
+- A fresh worktree needs `npm install` before eslint/build; run it in the
+  background and keep editing. outcap buffers a piped command's output until
+  the pipe closes — a background forge-merge's stream file reads empty until
+  exit; the run state lives on GitHub.
+- shot.mjs legs: `--eval` runs AFTER the default start key, so hook setup
+  (`reset`/`plateFront`) plus real-key `--steps` is the driver shape; the
+  `[pageerror]` lines are the zero-error witness.
 
-- Ladder walk: no halt/steer/red-main/player-bug/bug items. #7420–#7421 were
-  held at walk time — **#7420 SMILEY WALL and #7421 THE BIG LOOP both landed
-  mid-session** (the factory does not wait); rung 4's oldest claimable
-  game-queue was **#7422 THE ERA HOP** (`forge-claim.sh 7422 c`). Design
-  posted on the issue before building.
-- Worktree `retrogames-forge-era-hop`, branch `forge/era-hop` from `10e6c1c`.
-- **Build**: `src/games/EraHop/{sim,bot,art,sounds,attract,index}.js(x)` —
-  Karateka idiom: pure sim (no DOM, no `Math.random`; mulberry32) + the
-  autopilot that IS the win proof + a shell that only paints and listens.
-  Registered at five points (games.js lazy+entry, contractGames GAMES +
-  PATTERNS drive, nightlybot seat at the same order, checks.mjs `erahop`
-  scope — no mutant leg, the new-game rule, package.json aliases) + ci.yml
-  steps gated on `'erahop'`. exposeGame omits snapshot/restore (#391 — the rng
-  closure); state carries `seed` (contractcheck's recordStart — first run
-  13/14 caught it).
-- **Merge: refused twice, both a moving main.** #7420 landed after the PR went
-  up (conflicts: games.js entries, both roster seats, package.json aliases —
-  the merge log's `tail` HID the package.json conflict; its markers made the
-  JSON invalid and rostersync/ciscope died with parse errors that looked
-  unrelated). #7421 landed during the first resolution (only the lazy-import
-  block conflicted; the rosters auto-merged into identical order). Keep-both
-  each time, combined-tree gates green before each push (70-seat parity,
-  ciscope 261, erahopcheck 61/61, smileywallcheck 55/55, bigloopcheck 52/52).
-  Resolutions `ed28d98` + `85d81e9`; squash landed `14bcc2e` 20:37Z.
+**Next session (slot e or whoever holds #7419):** open a fresh worktree from
+`origin/main` (the s1/s2 worktrees are removed; branches deleted post-merge).
+Slice 3 candidates in README order: the invulnerable GLOOM (gap #1) or the
+multi-kin room (gap #3 — the herding play). The autopilot + 65-pin harness
+graduate every slice; the round-1 hash pin is the regression witness.
 
-## Harness facts learned
+State park: game merged this session, so STATE.md is committed to main (the
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.e.parked.md`.
 
-- **A truncated merge log hides conflicts**: `git merge | tail -8` showed 3 of
-  4 conflict files. Read the conflict list from `git status`, never from a
-  piped log — an unresolved package.json fails every npm-based gate with a
-  parse error that points nowhere near the real cause.
-- **Synthetic PointerEvents prove nothing about the pad**: VirtualControls'
-  actzone binds real touch/mouse paths (changedTouches, hit-tested against the
-  DRAWN rects, #734/#2324) and fires synthetic keydowns at window. The honest
-  phone proof is CDP `Input.dispatchTouchEvent` held at `[data-vc="a"]`'s
-  centre — that fired 3 bolts through the pad's own path.
-- **openGame returns as soon as the DEV hook exists** — it only waits
-  `wait` ms after hook discovery when `start: true`. Probing the attract
-  immediately reads tick=0 before the first rAF frame; give the loop ~700ms
-  before sampling, or a timing artifact masquerades as a dead demo.
-- **A mutation battery can catch an honest non-failure**: fireEvery 16→17
-  leaves the bolt count over the 96-tick window unchanged (the pin counts
-  across a window, not one gap). Can-fail sections must state observed
-  results, not planned ones.
-- New-game wiring rides keys=ALL (src/config + package.json + ci.yml → core
-  escalation): static runs the FULL suite — each DIRTY refusal cost a full
-  cycle, so re-verify the combined tree locally before every re-merge push.
-
-## Board state at write time
-
-- #7422 CLOSED + `shipped`; polish pass filed **#7476** (`feedback` — the QA
-  lane's next job: era III PHOENIX, scout roster + formation entries, stage
-  backdrops, engine cruise voice, juice table, craft animation, DebugKit, 2P).
-- PR #7466 merged; worktree `retrogames-forge-era-hop` REMOVED at wrap (branch
-  deleted; mergeclean re-detached the lane at origin/main).
-- #7419 SAVE THE FAMILIES (slot e, PR #7453): 3-strike stop — human decision,
-  do not touch; its worktree stays parked.
-- Game-queue bank at write time (all unheld): oldest **#7243 PRINCE OF PERSIA
-  massive upgrade**, #7418 CAPSULE CHAIN, #7425 TOYBOX GP, #7426 CHAIN
-  REACTION, #7427 THE AUTOBATTLE, #7428 SANDSTORM SORTIE. Re-derive live at
-  claim time — never inherit. Settled list declines ULTIMA I–V (#7248).
-
-## Open questions
-
-None filed by slot c this box. Carried forward: #6995 (ZELDA bomb economy)
-and #6833 (GrindCity attract bed timbre) are `lane:qa` — never waited on by
-builders.
-
-## Next queued game
-
-Re-derive the ladder live at claim time — never inherit. Main is green at
-write time (`14bcc2e` — the merge chain waited on `static`); no halt/steer.
-
-## Handoff facts
-
-- Main checkout: detached at origin/main with this STATE commit on top, clean
-  tree. Dev port **5181**: started this session, stopped with
-  `scripts/devstop.sh 5181` at wrap (never pkill -f; other lanes' ports never
-  touched).
-- Scratch (not shipped): /tmp/forge/erahop-design.md, erahop-drive.mjs,
-  erahop-pr.md, erahop-polish.md, shift-notes-c.json, STATE.c.parked.md,
-  STATE.parked.md.
+Open questions: none filed this session (the two AWAITING jonq questions,
+#6995 and #6833, are lane:qa and predate this session).

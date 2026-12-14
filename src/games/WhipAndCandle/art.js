@@ -1,9 +1,14 @@
-// WHIP & CANDLE — the look of Graymount Keep's vigil hall, drawn in code.
+// WHIP & CANDLE — the look of Graymount Keep's vigil halls, drawn in code.
 // NES-era discipline: a fixed 256x240 cabinet, a restrained stone palette,
-// 2–4 frame sprites, texture on every surface, flicker on every flame.
+// 2–4 frame sprites, texture on every surface, flicker on every flame. Two
+// halls share one look: the Gate Hall (ledge + floating candle + bonewright)
+// and the Vigil Hall (gallery + stair strip + iron candle + Iron Knight).
 // Nothing here touches the sim; paintWorld/paintHud only read gs + tick.
 
-import { W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, LIVES } from './sim.js'
+import {
+    W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
+    GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS,
+} from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
 const STONE_D = '#241f30'   // mortar / deepest shadow
@@ -34,6 +39,10 @@ const AXE_W = '#c8c8d8'
 const AXE_H = '#8a5a30'
 const WHIP = '#c89050'
 const TIER_C = ['#c89050', '#f8d878', '#d070f8']  // tap / hold / full
+const IRON = '#787888'      // the Iron Knight's plate
+const IRON_L = '#b8b8c8'    // plate highlight
+const IRON_D = '#3a3a4a'    // plate shadow / joints
+const VISOR = '#f83600'     // the slit's ember
 
 // ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
 const FONT_ROWS = {
@@ -88,8 +97,9 @@ export function textCenter(ctx, str, y, color, scale = 1) {
     return text5(ctx, str, Math.round((W - textWidth(str, scale)) / 2), y, color, scale)
 }
 
-// ── static background, cached (walls, windows, door, floor, ledge) ────────
-let bg = null
+// ── static backgrounds, cached (walls, windows, door, floor, set pieces) ──
+let bg = null    // the Gate Hall (room 0)
+let bg1 = null   // the Vigil Hall (room 1)
 
 function brickHash(r, c) {
     let h = (r * 73856093) ^ (c * 19349663)
@@ -97,13 +107,15 @@ function brickHash(r, c) {
     return ((h ^ (h >> 16)) >>> 0) / 4294967295
 }
 
-function buildBackground() {
+function newCanvas() {
     const cv = document.createElement('canvas')
     cv.width = W
     cv.height = H
-    const g = cv.getContext('2d')
+    return cv
+}
 
-    // wall body + brick courses (16x8 bricks, deterministic weathering)
+// the shared bones: brick wall, floor slabs, the keeper's door, wall shadow
+function paintBricks(g) {
     g.fillStyle = STONE_D
     g.fillRect(0, 0, W, GROUND_Y)
     for (let r = 0; r * 8 < GROUND_Y; r++) {
@@ -117,47 +129,9 @@ function buildBackground() {
             if (hsh < 0.06) { g.fillStyle = STONE_D; g.fillRect(x + 9, y + 4, 4, 2) }  // soot
         }
     }
+}
 
-    // arched windows — night behind, moon in the left one
-    const win = (wx, wy, ww, wh, moon) => {
-        g.fillStyle = STONE_D
-        g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6)
-        g.fillStyle = NIGHT
-        g.fillRect(wx, wy, ww, wh)
-        g.beginPath()
-        g.arc(wx + ww / 2, wy, ww / 2, Math.PI, 0)
-        g.fillStyle = NIGHT
-        g.fill()
-        g.fillStyle = STONE_D
-        g.fillRect(wx + ww / 2 - 1, wy - ww / 2, 2, wh + ww / 2)   // mullion
-        g.fillRect(wx, wy + wh / 2 - 1, ww, 2)
-        if (moon) {
-            g.fillStyle = MOON
-            g.fillRect(wx + 5, wy + 3, 6, 6)
-            g.fillRect(wx + 4, wy + 4, 8, 4)
-            g.fillStyle = '#a8b4cc'
-            g.fillRect(wx + 7, wy + 5, 2, 2)
-        } else {
-            g.fillStyle = '#28304c'
-            g.fillRect(wx + ww - 8, wy + 6, 2, 2)                   // a star, maybe
-            g.fillRect(wx + 6, wy + wh - 7, 1, 1)
-        }
-    }
-    win(60, 48, 40, 48, true)
-    win(156, 48, 40, 48, false)
-
-    // the Vigil-keeper's door (spawn side) — braced, dark
-    g.fillStyle = STONE_D
-    g.fillRect(WALL_L - 2, GROUND_Y - 58, 26, 58)
-    g.fillStyle = '#1a1424'
-    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 54)
-    g.fillStyle = BELT
-    g.fillRect(WALL_L + 1, GROUND_Y - 40, 20, 3)
-    g.fillRect(WALL_L + 1, GROUND_Y - 16, 20, 3)
-    g.fillStyle = '#0c0814'
-    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 4)
-
-    // floor: slab line + darker undercroft
+function paintFloor(g) {
     g.fillStyle = STONE_H
     g.fillRect(0, GROUND_Y, W, 2)
     g.fillStyle = FLOOR
@@ -168,6 +142,80 @@ function buildBackground() {
     }
     g.fillStyle = '#241f30'
     g.fillRect(0, H - 10, W, 10)
+}
+
+function paintDoor(g) {
+    g.fillStyle = STONE_D
+    g.fillRect(WALL_L - 2, GROUND_Y - 58, 26, 58)
+    g.fillStyle = '#1a1424'
+    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 54)
+    g.fillStyle = BELT
+    g.fillRect(WALL_L + 1, GROUND_Y - 40, 20, 3)
+    g.fillRect(WALL_L + 1, GROUND_Y - 16, 20, 3)
+    g.fillStyle = '#0c0814'
+    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 4)
+}
+
+function paintWallShadow(g) {
+    g.fillStyle = 'rgba(10,8,16,0.5)'
+    g.fillRect(0, GROUND_Y - 6, W, 6)
+}
+
+function archWindow(g, wx, wy, ww, wh, moon) {
+    g.fillStyle = STONE_D
+    g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6)
+    g.fillStyle = NIGHT
+    g.fillRect(wx, wy, ww, wh)
+    g.beginPath()
+    g.arc(wx + ww / 2, wy, ww / 2, Math.PI, 0)
+    g.fillStyle = NIGHT
+    g.fill()
+    g.fillStyle = STONE_D
+    g.fillRect(wx + ww / 2 - 1, wy - ww / 2, 2, wh + ww / 2)   // mullion
+    g.fillRect(wx, wy + wh / 2 - 1, ww, 2)
+    if (moon) {
+        g.fillStyle = MOON
+        g.fillRect(wx + 5, wy + 3, 6, 6)
+        g.fillRect(wx + 4, wy + 4, 8, 4)
+        g.fillStyle = '#a8b4cc'
+        g.fillRect(wx + 7, wy + 5, 2, 2)
+    } else {
+        g.fillStyle = '#28304c'
+        g.fillRect(wx + ww - 8, wy + 6, 2, 2)                   // a star, maybe
+        g.fillRect(wx + 6, wy + wh - 7, 1, 1)
+    }
+}
+
+// ── the Gate Hall (room 0): ledge, floating candle, the way down ──────────
+function buildBackground() {
+    const cv = newCanvas()
+    const g = cv.getContext('2d')
+
+    paintBricks(g)
+
+    // arched windows — night behind, moon in the left one
+    archWindow(g, 60, 48, 40, 48, true)
+    archWindow(g, 156, 48, 40, 48, false)
+
+    // the Vigil-keeper's door (spawn side) — braced, dark
+    paintDoor(g)
+
+    // the way down: a stair arch cut into the right wall, steps falling
+    // into the dark — hold right at the edge and the descent takes you
+    g.fillStyle = STONE_D
+    g.fillRect(WALL_R - 12, GROUND_Y - 66, 26, 66)
+    g.fillStyle = '#0c0814'
+    g.fillRect(WALL_R - 8, GROUND_Y - 60, 20, 60)
+    g.beginPath()
+    g.arc(WALL_R + 2, GROUND_Y - 60, 10, Math.PI, 0)
+    g.fillStyle = '#0c0814'
+    g.fill()
+    for (let i = 0; i < 5; i++) {                    // steps falling away
+        g.fillStyle = i % 2 ? STONE : STONE_D
+        g.fillRect(WALL_R - 8 + i * 2, GROUND_Y - 12 - i * 8, 16 - i * 2, 3)
+    }
+
+    paintFloor(g)
 
     // the one-way ledge — corbelled stone shelf
     g.fillStyle = STONE_H
@@ -182,9 +230,57 @@ function buildBackground() {
         g.fillRect(x + 1, PLAT.y + 14, 4, 3)
     }
 
-    // wall-base shadow so the floor reads as depth
-    g.fillStyle = 'rgba(10,8,16,0.5)'
-    g.fillRect(0, GROUND_Y - 6, W, 6)
+    paintWallShadow(g)
+    return cv
+}
+
+// ── the Vigil Hall (room 1): the gallery, the stair strip, no ledge ────────
+function buildBackground1() {
+    const cv = newCanvas()
+    const g = cv.getContext('2d')
+
+    paintBricks(g)
+
+    // windows higher and closer together — this hall is narrower in feel
+    archWindow(g, 104, 40, 36, 44, false)
+    archWindow(g, 176, 40, 36, 44, true)
+
+    // the door back up to the Gate Hall (left wall, where you arrive)
+    paintDoor(g)
+
+    paintFloor(g)
+
+    // the gallery: a corbelled stone shelf across the hall, one-way from
+    // above — the stairs are the only way up
+    g.fillStyle = STONE_H
+    g.fillRect(GALLERY.l, GALLERY.y, GALLERY.r - GALLERY.l, 3)
+    g.fillStyle = STONE
+    g.fillRect(GALLERY.l, GALLERY.y + 3, GALLERY.r - GALLERY.l, 5)
+    g.fillStyle = STONE_D
+    g.fillRect(GALLERY.l, GALLERY.y + 8, GALLERY.r - GALLERY.l, 2)
+    for (let x = GALLERY.l + 8; x < GALLERY.r - 6; x += 16) {
+        g.fillStyle = STONE
+        g.fillRect(x, GALLERY.y + 10, 6, 5)          // corbels
+        g.fillRect(x + 1, GALLERY.y + 15, 4, 4)
+    }
+
+    // the stair strip: 45° stone steps from the floor to the gallery
+    for (let sx = STAIR_BASE_X; sx < STAIR_TOP_X; sx += 4) {
+        const sy = stairLine(sx)
+        g.fillStyle = STONE_H
+        g.fillRect(sx, sy, 4, 2)                     // tread
+        g.fillStyle = STONE
+        g.fillRect(sx, sy + 2, 4, GROUND_Y - sy - 2) // the mass below
+        g.fillStyle = STONE_D
+        g.fillRect(sx, sy + 2, 1, 4)                 // riser shadow
+    }
+    // a banister line along the strip's open side
+    g.fillStyle = STONE_L
+    for (let sx = STAIR_BASE_X; sx < STAIR_TOP_X; sx += 4) {
+        g.fillRect(sx, stairLine(sx) - 10, 2, 10)
+    }
+
+    paintWallShadow(g)
     return cv
 }
 
@@ -391,9 +487,96 @@ function drawAxe(g, x, y, rot) {
     g.restore()
 }
 
+// ── the Iron Knight ────────────────────────────────────────────────────────
+// 16w x 30h, feet at (x, y). facing via transform; drawn facing right. He
+// never climbs — the floor is his hall, the gallery is yours to defend.
+function drawKnight(g, k, tick) {
+    g.save()
+    g.translate(Math.round(k.x), Math.round(k.y))
+    if (k.facing < 0) g.scale(-1, 1)
+
+    if (k.state === 'dead') {
+        // shatter: plates scatter over KNIGHT_DEAD ticks, then a wrecks pile
+        const kk = Math.min(1, k.deadT / 40)
+        g.globalAlpha = 1 - kk * 0.7
+        const spread = Math.round(kk * 10)
+        g.fillStyle = IRON
+        g.fillRect(-8 - spread, -3, 5, 3)
+        g.fillRect(-2, -2 - Math.round(kk * 2), 5, 3)
+        g.fillRect(4 + spread, -4 + Math.round(kk * 3), 5, 3)
+        g.fillRect(-4 + spread / 2, -9 + Math.round(kk * 7), 4, 3)
+        g.fillStyle = IRON_D
+        g.fillRect(1 - spread / 2, -7 + Math.round(kk * 5), 4, 2)
+        g.globalAlpha = 1
+        if (kk >= 1) {                          // the wreck that remains
+            g.fillStyle = IRON_D
+            g.fillRect(-9, -3, 18, 3)
+            g.fillStyle = IRON
+            g.fillRect(-6, -5, 5, 2); g.fillRect(2, -4, 4, 2)
+        }
+        g.restore()
+        return
+    }
+
+    const hurtFlash = k.state === 'hurt' && Math.floor(tick / 2) % 2 === 0
+    const px = (x, y, w, h, c) => { g.fillStyle = hurtFlash ? '#f8f8f8' : c; g.fillRect(x, y, w, h) }
+    const step = k.state === 'walk' ? (Math.floor(k.anim) % 2) : 0
+
+    // legs: plate greaves, heavy treads
+    if (step) {
+        px(-5, -10, 4, 8, IRON_D); px(2, -9, 4, 7, IRON_D)
+        px(-6, -2, 5, 2, IRON); px(2, -2, 6, 2, IRON)
+    } else {
+        px(-5, -9, 4, 7, IRON_D); px(2, -9, 4, 7, IRON_D)
+        px(-6, -2, 5, 2, IRON); px(2, -2, 5, 2, IRON)
+    }
+    // torso: cuirass, faulds, belt
+    px(-7, -20, 14, 11, IRON)
+    px(-7, -20, 14, 2, IRON_L)               // chest highlight
+    px(-7, -16, 14, 1, IRON_D)               // belt line
+    px(-6, -12, 12, 3, IRON_D)               // faulds
+    // helm: great helm, ember slit
+    px(-5, -28, 10, 8, IRON)
+    px(-5, -28, 10, 2, IRON_L)               // crown highlight
+    px(-4, -24, 8, 2, '#14141c')             // the slit
+    px(-3, -24, 2, 2, hurtFlash ? '#f8f8f8' : VISOR)
+    px(1, -24, 2, 2, hurtFlash ? '#f8f8f8' : VISOR)
+    // arms + heavy axe by state
+    if (k.state === 'windup') {
+        px(-7, -24, 4, 6, IRON_D)            // rear arm raised
+        px(4, -28, 4, 7, IRON_D)
+        drawHeavyAxe(g, 5, -33, -1.0)        // axe cocked overhead
+    } else if (k.state === 'throw') {
+        px(5, -22, 6, 4, IRON_D)             // arm extended after the release
+        px(-7, -19, 4, 6, IRON_D)
+    } else if (k.state === 'hurt') {
+        px(-9, -22, 5, 4, IRON_D)
+        px(6, -24, 5, 4, IRON_D)
+        drawHeavyAxe(g, 7, -20, 0.7)
+    } else {
+        px(5, -20, 4, 7, IRON_D)             // walking axe, low
+        drawHeavyAxe(g, 7, -14, 0.4 + step * 0.2)
+        px(-8, -20, 4, 7, IRON_D)
+    }
+    g.restore()
+}
+
+function drawHeavyAxe(g, x, y, rot) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(rot)
+    g.fillStyle = IRON_D
+    g.fillRect(-1, -8, 3, 16)                // long haft
+    g.fillStyle = IRON_L
+    g.fillRect(2, -8, 5, 5)                  // broad blade
+    g.fillRect(2, -3, 4, 3)
+    g.fillStyle = IRON
+    g.fillRect(2, -8, 1, 8)
+    g.restore()
+}
+
 // ── set pieces ─────────────────────────────────────────────────────────────
-function drawCandle(g, gs, tick) {
-    const c = gs.candle
+function drawCandle(g, c, tick, iron = false) {
     if (!c.alive) return
     const x = Math.round(c.x), y = Math.round(c.y)
     const pulse = Math.sin(tick * 0.08)
@@ -405,10 +588,17 @@ function drawCandle(g, gs, tick) {
     g.fillStyle = CURSE_D
     g.fillRect(x - 7, y - 20, 14, 22)
     g.globalAlpha = 1
+    if (iron) {
+        // the iron candle: a blackened bracket rings the wax
+        g.fillStyle = IRON_D
+        g.fillRect(x - 5, y - 3, 10, 4)
+        g.fillStyle = IRON
+        g.fillRect(x - 4, y - 2, 8, 2)
+    }
     // the candle itself — wax, drips, wick
     g.fillStyle = WAX
     g.fillRect(x - 3, y - 14, 6, 14)
-    g.fillRect(x - 4, y - 2, 8, 3)            // pooled base
+    if (!iron) g.fillRect(x - 4, y - 2, 8, 3)  // pooled base
     g.fillStyle = '#d8ccb0'
     g.fillRect(x - 3, y - 10, 2, 5)           // drip shadow
     g.fillStyle = '#1a1424'
@@ -444,16 +634,31 @@ function drawAxes(g, gs) {
 
 // ── the world frame ────────────────────────────────────────────────────────
 export function paintWorld(ctx, gs, tick) {
-    if (!bg) bg = buildBackground()
-    ctx.drawImage(bg, 0, 0)
+    const room1 = gs.room === 1
+    if (room1) { if (!bg1) bg1 = buildBackground1() } else if (!bg) bg = buildBackground()
+    ctx.drawImage(room1 ? bg1 : bg, 0, 0)
 
     torch(ctx, 30, 120, tick, 1.7)
     torch(ctx, 226, 120, tick, 4.2)
-    drawCandle(ctx, gs, tick)
+    if (room1) {
+        drawCandle(ctx, gs.ironCandle, tick, true)
+        drawKnight(ctx, gs.knight, tick)
+    } else {
+        drawCandle(ctx, gs.candle, tick)
+        drawSkel(ctx, gs.skeleton, tick)
+    }
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
     drawAxes(ctx, gs)
-    drawSkel(ctx, gs.skeleton, tick)
     drawKeeper(ctx, gs.player, tick)
+
+    // the descent: the world holds its breath under a fade — dark in, dark
+    // out, the hall swaps at the midpoint (the sim owns that moment)
+    if (gs.trans) {
+        const half = DESCENT_TICKS / 2
+        const a = gs.trans.t < half ? gs.trans.t / half : (DESCENT_TICKS - gs.trans.t) / half
+        ctx.fillStyle = `rgba(0,0,0,${Math.min(1, Math.max(0, a))})`
+        ctx.fillRect(0, 0, W, H)
+    }
 }
 
 // ── HUD (topHud: the game owns the band; chrome pills recede, #4715) ──────
@@ -485,14 +690,26 @@ export function paintHud(ctx, gs, topScore) {
         heartPip(ctx, 40, 12, true)
         text5(ctx, 'X' + gs.hearts, 50, 11, HEART_L, 1)
     }
-    // the bonewright's stance, once he is awake
-    const s = gs.skeleton
-    if (s.state !== 'dead') {
-        // name left of the bone pips (3 * 7 + 2 gap), never under them
-        text5(ctx, 'BONEWRIGHT', 170, 11, '#8888a8', 1)
-        for (let i = 0; i < SKEL_HP; i++) {
-            ctx.fillStyle = i < s.hp ? BONE : '#3a3448'
-            ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
+    // the room's foe's stance, once it is awake
+    if (gs.room === 1) {
+        const k = gs.knight
+        if (k.state !== 'dead') {
+            // name left of the plate pips (4 * 7), never under them
+            text5(ctx, 'IRON KNIGHT', 156, 11, '#8888a8', 1)
+            for (let i = 0; i < KNIGHT_HP; i++) {
+                ctx.fillStyle = i < k.hp ? IRON_L : '#3a3448'
+                ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
+            }
+        }
+    } else {
+        const s = gs.skeleton
+        if (s.state !== 'dead') {
+            // name left of the bone pips (3 * 7 + 2 gap), never under them
+            text5(ctx, 'BONEWRIGHT', 170, 11, '#8888a8', 1)
+            for (let i = 0; i < SKEL_HP; i++) {
+                ctx.fillStyle = i < s.hp ? BONE : '#3a3448'
+                ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
+            }
         }
     }
 }
