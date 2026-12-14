@@ -36,14 +36,19 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   re-trapped) and the chain resets to 0.
 - **Chain ≥ 4 drops a transform** (red = fire breath, cyan = twin bubbles,
   green = speed, pink = long bubble — one active at a time, timed). **Chain ≥ 9
-  drops LIGHTNING**: zap kills every boss-hp-1 enemy on screen and is the only
-  thing that hurts von Blubba.
+  drops LIGHTNING**: zap kills every boss-hp-1 enemy on screen. It does NOT
+  touch von Blubba — he is unkillable and lightning passes straight through him.
 - **E-X-T-E-N-D.** Every 7th bubble inflated carries one letter in order;
   popping a letter bubble collects it, and completing EXTEND awards a 1UP
   (`kind:'extend'` event — the ledger proves it, not a score bump).
 - **Von Blubba.** A cave lingering past `max(2400, 5400 − level·30)` ticks
-  spawns Blubba from a top corner. Lightning kills him (+500, 3 caps); after
-  3 lightning kills he becomes untouchable and stays.
+  spawns Blubba from just off the left edge near the ceiling, a HURRY UP!
+  warning `hurryTicks` (90) ticks before him. The linger clock — and
+  everything derived from it (the warning, the arrival, the chase) — pauses
+  only while a chain is live (a trapped bubble waiting for a pop): it punishes
+  STALLING, never thinking, and a stale chain counter is not a chain. He is
+  unkillable (lightning passes through him), phases through walls at 2.05, and
+  kills on touch — the door (`enemies.length === 0`) is the only answer.
 - **Water** (caves 31–40, 51–70): walkers crossing a water row become **snails**
   (slow, still trappable); leaving water reverts them.
 - **Door discipline.** The exit door stays welded shut until `enemies.length
@@ -63,7 +68,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (47 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (50 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -74,23 +79,30 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   bubble bounces off the ceiling instead of leaving the field;
 - rule pins written against hand-made states (trap→pop ledger, per-enemy pop
   pay, escape-angry, letter sequence, water→snail revert, fire kill, transform
-  table, lightning clears screen, Blubba spawn/caps/untouchable, boss 3-hit,
+  table, lightning clears screen, Blubba spawn/clock-law/untouchable, boss 3-hit,
   door shut while a Blubba lives, one-way and drop-through, max-bubble block);
 - the pilot on seed 0 must clear ≥1 cave, produce a real ledger (pops, fruit,
-  chain ≥ 2), and die no more than 3 times (lives-1 slack);
+  chain ≥ 2), and die exactly the lives played (3, plus every 1UP earned — the
+  run peaks at 4, so the live 1UP cap never binds), surviving the lives-1 slack;
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
 - a testbed win-path that chains all 100 caves through their doors;
-- 6 mutants (traps never escape, door opens while enemies live, chain pay
-  never escalates, lightning clears Blubba, bubbles stick to the side walls,
-  ceiling bubbles stop drifting) that **must** turn the suite red.
+- 7 mutants (traps never escape, door opens while enemies live, chain pay
+  never escalates, lightning clears Blubba, the Blubba clock runs during chains,
+  bubbles stick to the side walls, ceiling bubbles stop drifting) that **must**
+  turn the suite red.
 
 ## Honest gaps / deviations (flagged for Jon)
 
 1. **Blubba timing is invented**, not transcribed from the arcade ROM. The
-   chain pay table was the other half of this gap and shipped per-enemy
+   spawn threshold, the 90-tick HURRY UP! warn, the 2.05 chase speed and the
+   per-cave ramp (`blubbaAt = max(2400, 5400 − level·30)`) are QA choices;
+   the reasoning, not the numbers, is the load-bearing part — the linger clock
+   pauses only while a chain is live (a trapped bubble waiting for a pop), so
+   it punishes stalling and never thinking. The chain pay table was the other
+   half of this gap and shipped per-enemy
    (#7224: `BASE_PAY[kind] × CHAIN_LADDER`, the shape the arcade uses — the
    values themselves are still ours, the real per-enemy table is undocumented).
-   A follow-up QA item owns the timing half.
+   The numeric timing half is still open.
 2. **Pilot ceiling (raised, not gone):** the autopilot now clears caves 1–3 on
    seed 0 inside its 3 lives (audited, hash-for-hash); the old ceiling was a
    von Blubba timer death on level 2+, which is gone — deeper runs end at
@@ -120,8 +132,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 47 checks
-npm run bobcheck -- --mutate  # + 3 mutants that must die
+npm run bobcheck            # Node, 50 checks
+npm run bobcheck -- --mutate  # + 7 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
