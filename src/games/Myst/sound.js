@@ -7,15 +7,17 @@
 // Ages — this layer only dispatches and keeps the re-trigger timer.
 
 import { audioController as A } from '../../utils/AudioController'
-import { plan, TONES } from './soundplan.js'
+import { plan, TONES, bedFor } from './soundplan.js'
 
-// one cue → one sound. Shared by every event and the ambience layer.
+// one cue → one sound. Shared by every event and the ambience layer. Delay
+// rides through where the controller takes it (tone, sweep, filtered noise);
+// raw noise has no delay ear, so a cue that needs one carries a tone.
 function play(c) {
   switch (c.type) {
     case 'tone': A.playTone(c.f, c.dur, c.wave, c.vol, c.delay || 0); break
-    case 'sweep': A.playSweep(c.f0, c.f1, c.dur, c.wave, c.vol); break
+    case 'sweep': A.playSweep(c.f0, c.f1, c.dur, c.wave, c.vol, null, c.delay || 0); break
     case 'noise': A.playNoise(c.dur, c.vol); break
-    case 'fnoise': A.playFilteredNoise(c.dur, c.vol, c.freq); break
+    case 'fnoise': A.playFilteredNoise(c.dur, c.vol, c.freq, c.delay || 0); break
     default: break
   }
 }
@@ -35,5 +37,25 @@ export function ambience(kind, dt, view) {
     for (const c of plan(`amb:${kind}:${view}`)) play(c)
     for (const c of plan(`swell:${view}`)) play(c)
     ambT = 2.4 + Math.random() * 1.6
+  }
+}
+
+// #7200 item 2 — every Age wears a slow musical bed of its own: a drone under
+// a sparse motif (soundplan.js BEDS), bent by the Age's sky tune like the
+// ambience. The bed restarts from the top the moment the player crosses into a
+// new Age — the song IS the arrival — and repeats on the sim clock: `wt` is
+// the loop's own world time, never setTimeout, the storm's law. Within one Age
+// the bed runs unbroken across views (one Age, one song); an unknown view is
+// silent, never a fallback hum.
+let bedSky = ''
+let bedIdx = -1
+export function ageBed(wt, view) {
+  const bed = bedFor(view)
+  if (!bed) { bedSky = ''; bedIdx = -1; return }
+  const idx = Math.floor(wt / bed.period)
+  if (bed.sky !== bedSky || idx !== bedIdx) {
+    bedSky = bed.sky
+    bedIdx = idx
+    for (const e of bed.events) play({ ...e.cue, delay: e.at })
   }
 }

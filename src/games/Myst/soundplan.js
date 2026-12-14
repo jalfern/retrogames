@@ -146,6 +146,65 @@ export function ambCues(kind, view) {
   return cues
 }
 
+// #7200 item 2 — the Ages have ambience, but ambience is weather; the original
+// gave every Age a musical COLOUR of its own. This is that bed: a slow drone
+// under a sparse motif, one period per Age, invented here (never another
+// score's notes) and bent by the same SKY_TUNE the ambience wears — the green
+// caldera sings low and woody, the cloud world high and thin, the forge under
+// a deep square pulse. Pure like everything above: no clock of its own, no
+// Math.random — the browser layer (sound.js `ageBed`) fires a bed's events on
+// the sim clock, the way storm.js gave Selenitic one storm clock. Unknown sky
+// is silent (never a fallback hum — the same law the thaw and gear voices keep).
+// Note shape: { f, at, dur, wave, vol } — `at` is seconds into the period;
+// `drone` is the sustained chord under it, `motif` the sparse figure on top.
+export const BEDS = {
+  // Myst at sunset: warm, open, unresolved — a G that never quite settles.
+  dusk: { period: 9.6,
+    drone: [{ f: 98, at: 0, dur: 3.6, wave: 'sine', vol: 0.026 }, { f: 147, at: 0.5, dur: 2.8, wave: 'sine', vol: 0.014 }],
+    motif: [{ f: 196, at: 3.6, dur: 1.0, wave: 'sine', vol: 0.028 }, { f: 262, at: 6.0, dur: 0.9, wave: 'sine', vol: 0.024 }, { f: 247, at: 7.8, dur: 1.3, wave: 'sine', vol: 0.022 }] },
+  // The landing above the tree line: the island in daylight — brighter, C major, a step up.
+  day: { period: 8.8,
+    drone: [{ f: 131, at: 0, dur: 3.2, wave: 'sine', vol: 0.024 }, { f: 196, at: 0.4, dur: 2.6, wave: 'sine', vol: 0.013 }],
+    motif: [{ f: 330, at: 3.0, dur: 0.8, wave: 'sine', vol: 0.026 }, { f: 392, at: 4.8, dur: 0.7, wave: 'sine', vol: 0.022 }, { f: 440, at: 6.8, dur: 1.0, wave: 'sine', vol: 0.020 }] },
+  // The green caldera: low, woody, minor — the dome holds the note under everything.
+  selenitic: { period: 11.2,
+    drone: [{ f: 73, at: 0, dur: 4.2, wave: 'triangle', vol: 0.030 }, { f: 110, at: 0.6, dur: 3.2, wave: 'triangle', vol: 0.016 }],
+    motif: [{ f: 147, at: 4.4, dur: 1.1, wave: 'triangle', vol: 0.028 }, { f: 175, at: 6.8, dur: 0.9, wave: 'triangle', vol: 0.024 }, { f: 220, at: 9.0, dur: 1.4, wave: 'triangle', vol: 0.022 }] },
+  // The Stoneship Atlantic: seaward and rising — a shanty line over the swell.
+  stoneship: { period: 9.0,
+    drone: [{ f: 110, at: 0, dur: 3.8, wave: 'sine', vol: 0.026 }, { f: 165, at: 0.5, dur: 3.0, wave: 'sine', vol: 0.014 }],
+    motif: [{ f: 220, at: 3.6, dur: 0.9, wave: 'sine', vol: 0.028 }, { f: 262, at: 5.4, dur: 0.8, wave: 'sine', vol: 0.024 }, { f: 294, at: 7.2, dur: 1.2, wave: 'sine', vol: 0.022 }] },
+  // Channelwood's cloud world: thin air — high, airy, almost nothing at all.
+  channelwood: { period: 7.6,
+    drone: [{ f: 220, at: 0, dur: 2.8, wave: 'sine', vol: 0.018 }, { f: 330, at: 0.4, dur: 2.2, wave: 'sine', vol: 0.010 }],
+    motif: [{ f: 440, at: 2.8, dur: 0.7, wave: 'sine', vol: 0.020 }, { f: 494, at: 4.6, dur: 0.6, wave: 'sine', vol: 0.017 }, { f: 587, at: 6.2, dur: 0.9, wave: 'sine', vol: 0.015 }] },
+  // The Mechanical: the forge under everything — a deep square pulse, metal answers.
+  mechanical: { period: 10.4,
+    drone: [{ f: 65, at: 0, dur: 4.4, wave: 'square', vol: 0.020 }, { f: 98, at: 0.7, dur: 3.4, wave: 'square', vol: 0.011 }],
+    motif: [{ f: 131, at: 4.8, dur: 0.5, wave: 'square', vol: 0.024 }, { f: 156, at: 7.0, dur: 0.4, wave: 'square', vol: 0.020 }, { f: 98, at: 8.8, dur: 0.6, wave: 'square', vol: 0.018 }] },
+  // Behind stone and timber: muffled, sparse — one voice in the dark, no fifth.
+  interior: { period: 12.0,
+    drone: [{ f: 87, at: 0, dur: 4.0, wave: 'sine', vol: 0.020 }],
+    motif: [{ f: 131, at: 5.6, dur: 1.6, wave: 'sine', vol: 0.022 }, { f: 175, at: 9.4, dur: 0.9, wave: 'sine', vol: 0.014 }] },
+}
+
+// One Age's bed, bent by its own sky: the same tuneCue law the ambience wears,
+// so the bed and the weather of an Age can never disagree about its colour.
+export function bedForSky(sky) {
+  const bed = BEDS[sky]
+  if (!bed) return null
+  const tune = SKY_TUNE[sky] || { pitch: 1, gain: 1 }
+  const ev = (n) => ({ at: n.at, cue: tuneCue({ type: 'tone', f: n.f, dur: n.dur, wave: n.wave, vol: n.vol }, tune) })
+  return { sky, period: bed.period, events: [...bed.drone.map(ev), ...bed.motif.map(ev)] }
+}
+
+// The bed a view wears: resolved through the node graph, silent for a view
+// that is not in any Age (the law ambCues keeps for an unknown kind).
+export function bedFor(view) {
+  const node = NODES[view]
+  return node ? bedForSky(node.sky) : null
+}
+
 export function plan(ev) {
   // #838 item 8 — the storm's voice (pure, above): the caldera crack + roll.
   if (ev === 'thunder') return thunderCues()

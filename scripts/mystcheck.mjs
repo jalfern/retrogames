@@ -9,7 +9,7 @@ import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, drawLink, l
 import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSeed, NUMBER_WORDS } from '../src/games/Myst/codes.js'
 import { EXPEDITION_KEY, serialize, loadExpedition, storeExpedition, clearExpedition } from '../src/games/Myst/save.js'
 import { MESSAGES, PRESS } from '../src/games/Myst/attract.js'
-import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE } from '../src/games/Myst/soundplan.js'
+import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE, BEDS, bedForSky, bedFor } from '../src/games/Myst/soundplan.js'
 import { domeHeight, SEL_CRESTS, DOME, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight } from '../src/games/Myst/terrain.js'
 import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS } from '../src/games/Myst/sea.js'
 import { STORM, STORM_VIEWS, stormView, stormFlash, skyGain, seaGain } from '../src/games/Myst/storm.js'
@@ -1758,6 +1758,46 @@ console.log('MYST — the ambience wears the Age (#838 item 10: a voice per view
   }
 }
 
+console.log('MYST — the Ages sing their own colour (#7200 item 2: a slow bed per Age — drone + sparse motif, one sim clock)')
+{
+  // — every view wears a bed: no Age stands silent, and none falls back to a hum
+  ok(Object.entries(NODES).every(([v]) => bedFor(v) !== null),
+    'every node\'s sky wears an Age bed — no Age stands silent')
+  ok(bedFor('') === null && bedFor('nowhere') === null,
+    'an unknown view is silent (never a fallback hum)')
+  // — seven skies, seven beds: no two Ages agree
+  ok(Object.keys(BEDS).length === 7 && Object.keys(SKY_TUNE).every((s) => BEDS[s]),
+    'every sky family has a bed of its own')
+  ok(new Set(Object.keys(BEDS).map((s) => JSON.stringify(bedForSky(s)))).size === Object.keys(BEDS).length,
+    'no two Ages share a bed — each sings its own colour', Object.keys(BEDS).join(' '))
+  // — slow and sparse: a bed is a bed, not a beat
+  ok(Object.values(BEDS).every((b) => b.period >= 6),
+    'every bed is slow — a period of six seconds or more')
+  ok(Object.values(BEDS).every((b) => b.drone.length >= 1 && b.drone[0].dur >= 2.5 && b.drone.every((n) => n.dur >= 2.0)),
+    'every bed rests on a sustained drone — the root sings two and a half seconds or longer')
+  ok(Object.values(BEDS).every((b) => b.motif.length >= 1 && b.motif.length <= 4),
+    'the motif stays sparse — one to four notes per period')
+  ok(Object.values(BEDS).every((b) => b.motif.every((n) => n.at >= 2)),
+    'the bed breathes before it speaks — the first motif note lands two seconds in')
+  // — the beds wear the sky like everything else: bent by the Age's own tune
+  ok(bedForSky('selenitic').events[0].cue.f === +(73 * 0.80).toFixed(2),
+    'the caldera bed sings under its own sky — the drone is bent by the selenitic tune')
+  ok(Object.values(BEDS).flatMap((b) => [...b.drone, ...b.motif]).every((n) => n.f > 40 && n.f < 900),
+    'every bed note stays a singer, not a roar — inside the audible palette')
+  // — determinism: the pure law never calls Math.random
+  ok(JSON.stringify(bedForSky('dusk')) === JSON.stringify(bedForSky('dusk')),
+    'bedForSky is deterministic — the same Age sings the same bed every time')
+  // — the browser layer rides the sim clock and announces the new Age
+  {
+    const sd = readFileSync('src/games/Myst/sound.js', 'utf8')
+    const jx = readFileSync('src/games/Myst/index.jsx', 'utf8')
+    ok(/bedFor\(view\)/.test(sd), 'the bed layer routes each view through the pure law')
+    ok(/bed\.sky !== bedSky \|\| idx !== bedIdx/.test(sd), 'crossing into a new Age restarts the bed from the top')
+    ok(/!gs\.ride\) ageBed\(wt, gs\.node\)/.test(jx),
+      'the loop owns the bed\'s clock — and the ride stays silent')
+  }
+}
+
 console.log('MYST — the ship floats (#838 item 12: hull on its swell, deck on the hull, pane on one clock)')
 {
   // — the law: deterministic, moving, and the quarterdeck's alone
@@ -2844,6 +2884,15 @@ console.log('MYST — mutants (each MUST die)')
       'if (o.userData.dial) anim.push', 'if (false && o.userData.dial) anim.push'],
     ['the loop forgets the island cry (gulls wheel in silence)', 'src/games/Myst/index.jsx',
       "if (e > 0.5 && isleCryPrev[gi] <= 0.5) sfx('gull')", 'if (false && isleCryPrev[gi]) sfx(\'gull\')'],
+    // #7200 item 2 — the Ages sing their own colour
+    ['every Age sings the island bed (the skies stop wearing their own colour)', SP,
+      'const bed = BEDS[sky]', 'const bed = BEDS.dusk'],
+    ['the beds stop wearing the sky (every Age sings unbent)', SP,
+      'const tune = SKY_TUNE[sky] || { pitch: 1, gain: 1 }', 'const tune = { pitch: 1, gain: 1 }'],
+    ['the island bed races (a motif becomes a beat)', SP,
+      'dusk: { period: 9.6,', 'dusk: { period: 3.6,'],
+    ['the bed never announces the new Age (crossing skies keeps the old song)', SD,
+      'if (bed.sky !== bedSky || idx !== bedIdx) {', 'if (idx !== bedIdx) {'],
   ]
   let died = 0
   for (const [name, f, from, to] of MUTANTS) {
