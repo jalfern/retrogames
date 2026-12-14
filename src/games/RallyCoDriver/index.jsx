@@ -1277,12 +1277,27 @@ export default function RallyCoDriver() {
             // headlight beams (before the car, additive); the light spills
             // farther when the road tips downhill — the bloom over a crest
             ctx.save()
+            // beams are light ON the ground: never above the horizon seam
+            // (safety clip; the foreshortening below does the real work)
+            ctx.beginPath()
+            ctx.rect(0, HOR, W, H - HOR)
+            ctx.clip()
             ctx.translate(carSx, carSy)
             ctx.rotate(angle)
             ctx.globalCompositeOperation = 'lighter'
             if (!LITE) {
                 const down = Math.max(0, -slopeAt(g.stage, car.s))
-                const reach = Math.min(260, 130 + down * 900)
+                let reach = Math.min(260, 130 + down * 900)
+                // Foreshortening (#7433 gap 3): a wedge aimed at the horizon
+                // read as a searchlight from above. The beam lies on the ground
+                // plane, so compress the reach until the far corner of the
+                // widest cone (half-width ~0.7 * r) stays below the seam; a
+                // beam pointed down the road keeps its full length.
+                const sinA = Math.sin(angle)
+                if (sinA < -0.05) {
+                    const rMax = (carSy - HOR - 2) / (-sinA + 0.7 * Math.abs(Math.cos(angle)))
+                    reach = Math.min(reach, Math.max(46, rMax))
+                }
                 // Layered light (#5579 art pass): one flat wedge read as a grey
                 // overlay pasted on the road. Three nested cones — wide/dim to
                 // narrow/bright, each fading along its own length — give the side
