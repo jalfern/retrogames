@@ -42,13 +42,22 @@ export function riderSprite(kind, frame) {
             : frame === 2
                 ? [[0, -8, -4], [2, -10, -5], [4, -12, -6], [6, -14, -7], [8, -16, -8], [10, -17, -10]]
                 : [[-3, -14, -5], [-2, -19, -5], [-1, -21, -6]]
+        // Each row is cut into 4 px feather segments with 1 px sky gaps, so a
+        // wing reads as overlapping primaries at play distance instead of one
+        // solid slab; every feather keeps its own lit leading edge.
+        // (#7312: the glide frame was a featureless pancake.)
         const wing = (s) => {
             for (const [dy, x0, x1] of rows) {
-                const a = s < 0 ? x0 : -x1
-                const b = s < 0 ? x1 : -x0
-                px(g, cx + a, cy + dy, b - a + 1, 2, p.wing)
-                // leading edge catches the light: hi column on the outer end
-                px(g, cx + (s < 0 ? a : b), cy + dy, 1, 2, p.wingHi)
+                let a = x0
+                while (a <= x1) {
+                    const b = Math.min(x1, a + 3)
+                    const sa = s < 0 ? a : -b
+                    const sb = s < 0 ? b : -a
+                    px(g, cx + sa, cy + dy, sb - sa + 1, 2, p.wing)
+                    // leading edge catches the light: hi column on the outer tip
+                    px(g, cx + (s < 0 ? a : sb), cy + dy, 1, 2, p.wingHi)
+                    a = b + 2 // 1 px sky gap between feathers
+                }
             }
         }
         wing(-1)
@@ -62,6 +71,11 @@ export function riderSprite(kind, frame) {
         px(g, cx - 9, cy - 3, 18, 6, p.mount)
         px(g, cx - 9, cy - 3, 18, 1, p.mountHi)
         px(g, cx - 9, cy + 2, 18, 1, p.mountDark)
+
+        // saddle block + strap: the knight sits ON something, not glued to the
+        // mount's back (#7312)
+        px(g, cx - 6, cy - 3, 12, 2, p.mountDark)
+        px(g, cx - 6, cy - 3, 12, 1, p.knight)
 
         // head + swept-back crest (faces travel dir; index.jsx mirrors).
         // Crest steps stay at x >= cx+4 so the knight's torso (x cx-4..cx+3)
@@ -77,15 +91,23 @@ export function riderSprite(kind, frame) {
         px(g, cx + 12, cy - 4, 4, 2, p.beak)
         px(g, cx + 12, cy - 2, 3, 1, '#101018')
 
-        // legs + feet
-        px(g, cx - 5, cy + 3, 2, 4, p.wing)
-        px(g, cx - 5, cy + 5, 2, 2, p.mountDark)
-        px(g, cx + 3, cy + 3, 2, 4, p.wing)
-        px(g, cx + 3, cy + 5, 2, 2, p.mountDark)
+        // legs tucked back in flight — short angled thighs with trailing feet,
+        // not straight table-leg posts (#7312)
+        px(g, cx - 4, cy + 3, 2, 2, p.wing)
+        px(g, cx - 6, cy + 4, 2, 2, p.wing)
+        px(g, cx - 7, cy + 5, 3, 1, p.mountDark)
+        px(g, cx + 2, cy + 3, 2, 2, p.wing)
+        px(g, cx + 1, cy + 5, 2, 2, p.wing)
+        px(g, cx, cy + 6, 3, 1, p.mountDark)
 
-        // knight torso with shoulder highlight
+        // knight torso with shoulder highlight + belt line (#7312)
         px(g, cx - 4, cy - 13, 7, 10, p.knight)
         px(g, cx - 4, cy - 13, 7, 2, p.knightHi)
+        px(g, cx - 4, cy - 7, 7, 1, p.mountDark)
+
+        // gauntlet arm ties the torso to the lance — no more floating spear (#7312)
+        px(g, cx + 3, cy - 12, 3, 2, p.knight)
+        px(g, cx + 3, cy - 12, 3, 1, p.knightHi)
 
         // helmet + hi cap + visor; plume trailed back as a thin ribbon
         px(g, cx - 1, cy - 18, 6, 5, '#c8c8d8')
@@ -99,6 +121,9 @@ export function riderSprite(kind, frame) {
         px(g, cx + 6, cy - 30, 2, 4, '#f8f8f8')
         px(g, cx + 6, cy - 26, 2, 18, '#e0d8c0')
         px(g, cx + 6, cy - 26, 1, 18, '#f8f4e0')
+        // fist wrapped over the shaft at grip height (#7312)
+        px(g, cx + 6, cy - 12, 2, 2, p.knight)
+        px(g, cx + 6, cy - 12, 2, 1, p.knightHi)
     })
 }
 
