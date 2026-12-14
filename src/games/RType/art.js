@@ -786,6 +786,22 @@ export function drawLance(ctx, q, camX) {
     ctx.fillRect(x + len - 4, y - hh, 4, hh * 2)
 }
 
+// #7372 the charged vulcan round: a gold energy ball with a white heart —
+// the cabinet's charge-and-release made visible, one size per charge tier
+// (3/4/5 px) so the hold reads at a glance against the thin stream rounds.
+// Two-frame flicker keeps it reading as live energy; Date.now never reaches
+// the sim (draw-layer juice only).
+export function drawCharged(ctx, q, camX) {
+    const x = Math.round(q.x + 4 - camX), y = Math.round(q.y)
+    const r = 3 + q.size
+    const hot = (Math.floor(Date.now() / 90) % 2) === 0
+    for (let dy = -r; dy <= r; dy++) {
+        const hw = Math.floor(Math.sqrt(r * r - dy * dy))
+        ctx.fillStyle = Math.abs(dy) <= 1 && hw >= 2 ? '#fff6d8' : hot ? '#ffd23c' : '#f0a020'
+        ctx.fillRect(x - hw, y + dy, hw * 2 + 1, 1)
+    }
+}
+
 export function drawWave(ctx, q, camX) {
     const x = Math.round(q.x - camX), y = Math.round(q.y)
     // #2831: bits broaden the crescent (+2px half-height each) — the sweep
@@ -1232,13 +1248,17 @@ export function drawHud(ctx, gs) {
         ctx.fillRect(bx + 2, by, 4, 4); ctx.fillRect(bx + 1, by + 1, 6, 2); ctx.fillRect(bx + 3, by - 1, 2, 6)
     }
     if (gs.bits.length === 4) drawText(ctx, 'SHIELD', 246, H - 7, (gs.tick % 40) < 28 ? '#7ad64a' : '#2c5018')
-    if (gs.ship.weapon === 'wave' || gs.ship.weapon === 'laser') {
-        // charge gauge: three tier boxes (cyan for the crescent, hot for the
-        // lance) — #4060 shifted right off the option pips onto clear ground
+    if (gs.ship.weapon === 'wave' || gs.ship.weapon === 'laser' || gs.ship.weapon === 'vulcan') {
+        // charge gauge: three tier boxes (gold-green for the charging vulcan
+        // #7372, cyan for the crescent, hot for the lance) — #4060 shifted
+        // right off the option pips onto clear ground; the first box lights
+        // at the release minimum, so the gauge never promises a round the
+        // trigger cannot loose
         const hot = gs.ship.weapon === 'laser'
+        const warm = gs.ship.weapon === 'vulcan'
         for (let i = 0; i < 3; i++) {
             const lit = gs.ship.charge >= [10, 25, 50][i]
-            ctx.fillStyle = lit ? (i === 2 ? (hot ? '#ffe8ee' : '#eaffff') : hot ? '#ff8aa0' : '#8ae8ff') : hot ? '#40121e' : '#1c2c44'
+            ctx.fillStyle = lit ? (i === 2 ? (hot ? '#ffe8ee' : warm ? '#ffd23c' : '#eaffff') : hot ? '#ff8aa0' : warm ? '#9ac93c' : '#8ae8ff') : hot ? '#40121e' : warm ? '#243410' : '#1c2c44'
             ctx.fillRect(150 + i * 10, H - 7, 8, 7)
         }
     }

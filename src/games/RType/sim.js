@@ -6,7 +6,9 @@
 // The spec (issue #2808, the original: Irem M-72 arcade 1987):
 //  - side-scroll, right-only camera; the left edge grinds you flat
 //  - one hit kills; three lives; respawn mercy-flicker; death reverts the arm
-//  - armament: VULCAN stream + LASER (hold-charge lance, pierces) + WAVE
+//  - armament: VULCAN stream — and the cabinet's default shot charges too
+//    (#7372: the hold drinks while the stream keeps firing, the release
+//    looses a gold round) — + LASER (hold-charge lance, pierces) + WAVE
 //    CANNON (hold-charge crescent, pierces a lane); capsules cycle
 //    VULCAN -> LASER -> WAVE -> VULCAN
 //  - THE FORCE (S2): a blue force capsule seeds the S.E.E.D. pod — attach it
@@ -64,6 +66,7 @@ export const CFG = {
     shipSpeed: 2.1,
     vulcanCd: 6,
     vulcanSpeed: 4.6,
+    vulcanMin: 10,      // #7372: ticks of hold before a VULCAN release looses a charged round
     waveMin: 10,       // ticks of hold before a release looses anything
     waveMax: 70,
     waveSpeed: 2.7,
@@ -1061,24 +1064,37 @@ function runWorld(gs, pad, frozen, pad2) {
         // fire / charge
         if (s.cd > 0) s.cd -= 1
         if (s.weapon === 'vulcan') {
-            if (pad.a && s.cd <= 0) {
-                gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
-                // a chained hull outguns the convoy: every bit draws its own
-                // stream from where it rides. #2831 bit×arm matrix: the streams
-                // FAN — a bit off the hull line shoots outward in proportion to
-                // its offset, so the chain buys lanes, not just volume (the
-                // original's spread). Orbiting bits sweep their fan as they spin.
-                for (const bt of gs.bits) {
-                    const by = bt.py ?? s.y
-                    gs.shots.push({ id: gs.nextId++, x: (bt.px ?? s.x) + 10, y: by - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: clamp((by - s.y) * 0.045, -0.5, 0.5) })
+            if (pad.a) {
+                if (s.cd <= 0) {
+                    gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                    // a chained hull outguns the convoy: every bit draws its own
+                    // stream from where it rides. #2831 bit×arm matrix: the streams
+                    // FAN — a bit off the hull line shoots outward in proportion to
+                    // its offset, so the chain buys lanes, not just volume (the
+                    // original's spread). Orbiting bits sweep their fan as they spin.
+                    for (const bt of gs.bits) {
+                        const by = bt.py ?? s.y
+                        gs.shots.push({ id: gs.nextId++, x: (bt.px ?? s.x) + 10, y: by - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: clamp((by - s.y) * 0.045, -0.5, 0.5) })
+                    }
+                    // #2919 the docked options answer every press — one mirrored
+                    // round per orb, straight from where it rides
+                    for (const o of (s.opts || [])) {
+                        if (o.docked) gs.shots.push({ id: gs.nextId++, x: o.px + 12, y: o.py - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                    }
+                    s.cd = CFG.vulcanCd
+                    gs.events.push('shot')
                 }
-                // #2919 the docked options answer every press — one mirrored
-                // round per orb, straight from where it rides
-                for (const o of (s.opts || [])) {
-                    if (o.docked) gs.shots.push({ id: gs.nextId++, x: o.px + 12, y: o.py - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                // #7372 the cabinet's default shot charges from the first second:
+                // the stream keeps drinking lead while the hold drinks charge,
+                // and the release looses a gold round that bites for two
+                if (s.charge < CFG.waveMax) s.charge += 1
+            } else if (s.charge > 0) {
+                if (s.charge >= CFG.vulcanMin) {
+                    const tier = s.charge >= 50 ? 2 : s.charge >= 25 ? 1 : 0
+                    gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: tier, charged: true, pierce: false, hit: [], vy: 0 })
+                    gs.events.push('vcharge')
                 }
-                s.cd = CFG.vulcanCd
-                gs.events.push('shot')
+                s.charge = 0
             }
         } else if (s.weapon === 'double') {
             // #2915 the twin vulcan: one press, two rounds stacked 6 px apart
@@ -1622,7 +1638,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 if (!struck) continue
                 if (e.kind === 'hullseg') { gs.events.push('clank'); dead = true; break } // armour eats it
                 gs.lastHitX = e.x; gs.lastHitY = e.y
-                e.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : 1
+                e.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 q.hit.push(e.id)
                 gs.events.push('hit')
                 // #2937 the carrier answers fire while the answer still flies: a
@@ -1648,7 +1664,7 @@ function runWorld(gs, pad, frozen, pad2) {
         if (!dead && p1 && p1.dyingT === 0 && q.x + lance(q) >= p1.x) {
             const coreY = 120
             if (p1.mouth === 'open' && Math.abs(q.y - coreY) < 16) {
-                p1.coreHp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : 1
+                p1.coreHp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 gs.events.push('corehit')
                 if (p1.coreHp <= 0) {
                     p1.dyingT = 170
@@ -1673,7 +1689,7 @@ function runWorld(gs, pad, frozen, pad2) {
             }
             if (struckCore >= 0) {
                 const c = p2.cores[struckCore]
-                c.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : 1
+                c.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 gs.lastHitX = p2.x + 14; gs.lastHitY = CORE_Y[struckCore] + p2.swayOff
                 gs.events.push('corehit')
                 if (c.hp <= 0) {
@@ -1711,7 +1727,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 }
             }
             if (struck) {
-                dk.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : 1
+                dk.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 gs.lastHitX = dk.x + 14; gs.lastHitY = q.y
                 dk.flashT = 4
                 gs.events.push('dobkhurt')

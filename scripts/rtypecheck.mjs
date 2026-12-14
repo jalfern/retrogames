@@ -264,6 +264,68 @@ const runBot = (seed, max = 20000) => {
     r.check('hold to full and release — the big crescent flies', !!w && w.size === 2, w ? `size=${w.size}` : 'no wave shot')
 }
 
+{ // #7372 VULCAN CHARGES — the cabinet's default shot charges from the first
+  // second: the hold drinks while the stream keeps firing, the release looses
+  // a gold round that bites for two (the charge-and-release the capsule arms
+  // always had, now on the floor arm)
+    const gs = makeGame(73)
+    for (let i = 0; i < 30; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    const streamLive = gs.shots.some((q) => q.kind === 'v' && q.size === 0)
+    r.check('#7372 the held vulcan drinks charge while the stream keeps firing', gs.ship.charge === 30 && streamLive, `charge=${gs.ship.charge} stream=${streamLive}`)
+    step(gs, {}) // release at tier 1 (30 >= 25)
+    const ch = gs.shots.filter((q) => q.kind === 'v' && q.charged)
+    r.check('#7372 a charged release looses the tier round and empties the drink', ch.length === 1 && ch[0].size === 1 && gs.ship.charge === 0, `charged=${ch.length} size=${ch[0]?.size ?? '-'} charge=${gs.ship.charge}`)
+    // a tap under the minimum looses nothing extra — the stream law stands
+    gs.shots.length = 0; gs.ship.charge = 0; gs.ship.cd = 0
+    for (let i = 0; i < 5; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    step(gs, {})
+    r.check('#7372 a tap under the minimum hold looses no charged round', gs.shots.every((q) => !q.charged) && gs.ship.charge === 0, `charge=${gs.ship.charge}`)
+    // the drink caps at the shared max — and a full hold looses the big round.
+    // A stationary hold would be crushed at the wall (the camera outruns it);
+    // inv keeps the hull alive there while the charge drinks to 70.
+    gs.shots.length = 0; gs.ship.charge = 0; gs.ship.inv = 999999
+    for (let i = 0; i < 100; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    r.check('#7372 the charge drinks to the cap and no further', gs.ship.charge === CFG.waveMax, `charge=${gs.ship.charge}`)
+    step(gs, {})
+    const big = gs.shots.filter((q) => q.kind === 'v' && q.charged)
+    r.check('#7372 a full hold looses the tier-2 round', big.length === 1 && big[0].size === 2, `size=${big[0]?.size ?? '-'}`)
+}
+
+{ // #7372 the charged round bites for two — a fighter the stream needs two of
+    const gs = makeGame(73)
+    gs.enemies.length = 0
+    for (let i = 0; i < 12; i++) { step(gs, { a: true }); gs.events.length = 0 } // tier-0 drink
+    gs.enemies.push({ id: 2, kind: 'larva', x: gs.ship.x + 16, y: gs.ship.y - 1, baseY: gs.ship.y - 1, sine: 0, dive: false, state: 'sine', stateT: 0, vx: 0, vy: 0, hp: 2, anim: 0, inv: 0 })
+    const s0 = gs.score
+    step(gs, {}) // the release: the gold round looses 4 px behind the fighter
+    for (let i = 0; i < 10 && gs.enemies.length; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#7372 a charged round pays a two-hp fighter in one bite', gs.enemies.length === 0 && gs.score >= s0 + 100, `enemies=${gs.enemies.length} score +${gs.score - s0}`)
+    // …and it bites for exactly two: a three-hp fighter lives at one
+    const gs2 = makeGame(73)
+    gs2.enemies.length = 0
+    for (let i = 0; i < 12; i++) { step(gs2, { a: true }); gs2.events.length = 0 }
+    gs2.enemies.push({ id: 2, kind: 'larva', x: gs2.ship.x + 16, y: gs2.ship.y - 1, baseY: gs2.ship.y - 1, sine: 0, dive: false, state: 'sine', stateT: 0, vx: 0, vy: 0, hp: 3, anim: 0, inv: 0 })
+    step(gs2, {})
+    for (let i = 0; i < 10 && gs2.enemies.length; i++) { step(gs2, {}); gs2.events.length = 0 }
+    r.check('#7372 the bite is two, not three — the three-hp fighter lives at one', gs2.enemies.length === 1 && gs2.enemies[0].hp === 1, `hp=${gs2.enemies[0]?.hp ?? 'dead'}`)
+}
+
+{ // #7372 the charge never leaks across an arm change (the hold is still up —
+  // the capsule takes the arm mid-drink and the drink empties with it)
+    const gs = makeGame(73)
+    for (let i = 0; i < 30; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'weapon' })
+    step(gs, { a: true })
+    r.check('#7372 a capsule change empties the drink — no leaked round on the new arm', gs.ship.weapon === 'laser' && gs.ship.charge === 0, `weapon=${gs.ship.weapon} charge=${gs.ship.charge}`)
+}
+
+{ // #7372 the autopilot never releases on vulcan — the measured winnability
+  // waters stand byte-identical: the charge drinks, nothing extra looses
+    const gs = makeGame(73)
+    for (let i = 0; i < 300; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
+    r.check('#7372 the autopilot holds the trigger: no charged round ever looses', gs.ship.weapon === 'vulcan' && !gs.shots.some((q) => q.kind === 'v' && q.charged), `weapon=${gs.ship.weapon} charged=${gs.shots.filter((q) => q.kind === 'v' && q.charged).length}`)
+}
+
 { // the hunter law: hard home at launch, then it STRAIGHTENS and sails past
     const gs = makeGame(8)
     gs.missiles.push({ id: 1, x: gs.ship.x + 120, y: gs.ship.y, a: Math.PI, spd: 0.8, t: 300 })

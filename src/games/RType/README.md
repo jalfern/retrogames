@@ -345,12 +345,19 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   a hard loop, not an unwinnable one; loop 0 IS the base table, byte-identical.
   Measured, not assumed: the autopilot's gate-1 fall is 6/6 seeds at loop 0
   and 5/6 at loop 1 — winnable, and harder.
-- **OPEN — the starting arm never charges** (scout, SCOUT R-TYPE #7294):
-  hold-fire on VULCAN only streams; the charge-and-release that opens every
-  R-Type run (hold to glow, release to spread) exists only after a capsule
-  swaps the arm to LASER/WAVE. The cabinet's default shot charges from the
-  first second — a player holding the trigger on the starting gun feels the
-  absence in ten seconds.
+- **CLOSED by #7372** — the starting arm charges now (scout, SCOUT R-TYPE
+  #7294): the cabinet's default shot charges from the first second. Hold the
+  trigger and VULCAN keeps streaming while the hold drinks charge — the HUD's
+  three tier boxes light at the release floor (10 ticks) and the two tier
+  breaks (25/50), with a rising whine you hear drink — and the release looses
+  a gold charged round that bites 2/3/4 by tier: a fighter the stream needs
+  two of dies in one bite. A tap under the floor still only streams (the
+  stream law stands untouched), the drink empties on a capsule change or a
+  wreck and never leaks into a new arm, and the autopilot holds its trigger
+  (it never releases on vulcan), so the measured winnability waters stay
+  byte-identical — a pin proves it. Fidelity interpretation (#7372 item 1):
+  the charged round is this rebuild's reading of the cabinet's charge shot —
+  one gold orb per tier, original art, within the era's palette.
 - **OPEN — the Force pod never fires** (scout, SCOUT R-TYPE #7294): deployed
   or parked, the S.E.E.D. pod only plugs enemy fire and crushes soft Bydo; in
   the cabinet the Force is a forward gun that shoots with you. A shield that
