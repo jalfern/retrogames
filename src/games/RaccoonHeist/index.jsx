@@ -308,7 +308,11 @@ const RaccoonHeistGame = () => {
         let frameMs = 0
         let started = false
 
-        const orbitLook = new THREE.Vector3(0.25, 0.8, 0.9)
+        // #7316 gap 4: the orbit used to pitch the frame at the floor — the
+        // rooftops ended the frame and the city over them was never on camera.
+        // Lifting the look-point one head-height puts the sky band above the
+        // shopfront in frame, so the diorama reads as an alley IN a city.
+        const orbitLook = new THREE.Vector3(0.25, 3.0, 0.9)
         let orbit = 0
 
         const update = (dt) => {
@@ -318,7 +322,7 @@ const RaccoonHeistGame = () => {
                 orbit += dt * 0.05
                 const a = 2.16 + Math.sin(orbit * 0.5) * 0.09
                 const r = 11.4 + Math.sin(orbit * 0.33) * 0.4
-                camera.position.set(Math.cos(a) * r, 4.4 + Math.sin(orbit * 0.42) * 0.3, Math.sin(a) * r)
+                camera.position.set(Math.cos(a) * r, 5.2 + Math.sin(orbit * 0.42) * 0.3, Math.sin(a) * r)
                 camera.lookAt(orbitLook)
                 return
             }
