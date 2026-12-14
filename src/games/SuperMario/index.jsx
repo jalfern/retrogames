@@ -167,10 +167,20 @@ const HILL_GRAIN_BIG = [
     [6, 4, 0], [16, 10, 1], [30, 6, 0], [44, 11, 0], [56, 5, 1], [10, 13, 0], [38, 14, 1],
     [14, 20, 0], [26, 24, 1], [40, 19, 0], [50, 26, 0], [20, 29, 1],
     [24, 36, 0], [32, 40, 1], [38, 35, 0],
+    // #7292 round 3 — density: the ground band packs 6 speckles per 16px tile,
+    // the mound had 15 over 64px. Each addition stays inside its tier's
+    // silhouette (base up 1-16, mid up 16-32 within dx 8-56, crown up 32-44
+    // within dx 20-44) so no speckle floats in sky.
+    [8, 8, 0], [24, 8, 1], [40, 9, 0], [54, 12, 0],
+    [14, 18, 1], [32, 20, 0], [48, 22, 1], [26, 26, 0],
+    [30, 34, 1], [36, 38, 0],
 ]
 const HILL_GRAIN_SMALL = [
     [5, 3, 0], [12, 7, 1], [22, 4, 0], [27, 8, 0], [9, 12, 0], [19, 10, 1],
     [14, 17, 0], [20, 19, 1],
+    // #7292 round 3 — same density law (base up 1-12 dx 0-32, mid up 12-22
+    // within dx 8-24).
+    [16, 5, 0], [26, 8, 1], [11, 14, 1], [19, 16, 0],
 ]
 
 // ---- Sky gradient (#5587 art pass; #7286 polish gap 1) -------------------
@@ -2020,6 +2030,16 @@ const SuperMarioGame = () => {
             ctx.fillRect(x + 5, y + 4, 6, 2)
             ctx.fillRect(x + 13, y + 2, 10, 2)
             ctx.fillRect(x + 25, y + 4, 6, 2)
+            // #7292 round 3 — the goomba's shade language (#7285) on the shrub:
+            // a dark brow band directly under every light lip so each scallop
+            // reads as a volume, a tier-junction under-shade where the crowns
+            // seat on the middle band, and 1px side shade on the mass edges
+            // where the bush meets sky. The 2px dark foot already seats it on
+            // the ground.
+            ctx.fillStyle = C.plantDark
+            ctx.fillRect(x + 5, y + 6, 6, 1); ctx.fillRect(x + 13, y + 4, 10, 1); ctx.fillRect(x + 25, y + 6, 6, 1)
+            ctx.fillRect(x + 2, y + 11, 32, 1)
+            ctx.fillRect(x, y + 12, 1, 4); ctx.fillRect(x + 35, y + 12, 1, 4)
             ctx.fillStyle = C.plantDark
             ctx.fillRect(x, y + 14, 36, 2)
             // #6109 gap 1 — packed grain in the foliage body, the same texture
@@ -2060,11 +2080,24 @@ const SuperMarioGame = () => {
             }
             ctx.fillStyle = C.plantDark
             if (big) {
+                // #7292 round 3 — seated 2px foot (the goomba's feet seat with a
+                // dark top edge), a brow band under every light lip, and a
+                // tier-junction under-shade where each mass seats on the tier
+                // below: the mound stops reading as one flat stair stamp.
+                ctx.fillRect(x, g - 2, 64, 2)
+                ctx.fillRect(x + 20, g - 42, 24, 1)
+                ctx.fillRect(x + 8, g - 30, 12, 1); ctx.fillRect(x + 44, g - 30, 12, 1)
+                ctx.fillRect(x, g - 14, 8, 1); ctx.fillRect(x + 56, g - 14, 8, 1)
+                ctx.fillRect(x + 20, g - 33, 24, 1); ctx.fillRect(x + 8, g - 17, 48, 1)
                 ctx.fillRect(x, g - 1, 64, 1)
                 ctx.fillRect(x + 20, g - 42, 1, 10); ctx.fillRect(x + 43, g - 42, 1, 10)
                 ctx.fillRect(x + 8, g - 30, 1, 14); ctx.fillRect(x + 55, g - 30, 1, 14)
                 ctx.fillRect(x, g - 14, 1, 13); ctx.fillRect(x + 63, g - 14, 1, 13)
             } else {
+                ctx.fillRect(x, g - 2, 32, 2)
+                ctx.fillRect(x + 8, g - 20, 16, 1)
+                ctx.fillRect(x, g - 10, 8, 1); ctx.fillRect(x + 24, g - 10, 8, 1)
+                ctx.fillRect(x + 8, g - 13, 16, 1)
                 ctx.fillRect(x, g - 1, 32, 1)
                 ctx.fillRect(x + 8, g - 20, 1, 8); ctx.fillRect(x + 23, g - 20, 1, 8)
                 ctx.fillRect(x, g - 10, 1, 9); ctx.fillRect(x + 31, g - 10, 1, 9)
