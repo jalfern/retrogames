@@ -314,11 +314,18 @@ function buildTex(key, a) {
             return wrap(c, { rx: a[0] || 1, ry: a[1] || 1 })
         }
         // Fur: directional speckle so a flat-shaded body still has some grain in it.
+        // The strands are long on purpose: the chase camera lives 7 m behind the crew
+        // and a body is ~20 px on screen, so a 64 px tile with 1.6 px streaks averages
+        // out to flat grey and the raccoon reads as a snowman. Long strands + dark
+        // under-fleck keep grain visible at that size (#7316 art pass).
         case 'fur': {
             const S = 64, c = canvasOf(S, S)
             paint(c, (x, y) => {
-                const streak = fbm(x / 1.6, y / 9, 91, 3)
-                return mixC(PAL.fur, PAL.furLite, (streak - 0.5) * 0.7 + 0.2)
+                const streak = fbm(x / 3.4, y / 18, 91, 3)
+                const fleck = fbm(x / 1.3, y / 3.1, 47, 2)
+                let col = mixC(PAL.fur, PAL.furLite, (streak - 0.5) * 1.15 + 0.35)
+                if (fleck > 0.7) col = mixC(col, PAL.furDark, (fleck - 0.7) * 2.4)
+                return col
             })
             return wrap(c, { rx: a[0] || 1, ry: a[1] || 1 })
         }
@@ -590,6 +597,12 @@ export function propMat(kind) {
 export function makeRaccoon(opts = {}) {
     const bandana = opts.bandana ?? PAL.bandanaRed
     const furM = mat('fur' + (opts.seed || 0), { map: makeTex('fur', 2, 2), color: opts.tint ?? 0xffffff, roughness: 1 })
+    // Two darker panels on the same fur grain: a raccoon's back is darker than its
+    // belly, and one fur tone over hips+chest+head reads as a single grey blob at
+    // the chase camera's 7 m. The rump panel breaks the body in two; the crown cap
+    // puts the marking on the angle the player actually lives in (#7316 art pass).
+    const rumpM = mat('furRump' + (opts.seed || 0), { map: makeTex('fur', 2, 2), color: 0x6f757e, roughness: 1 })
+    const capM = mat('furCap' + (opts.seed || 0), { map: makeTex('fur', 2, 2), color: 0x3f454e, roughness: 1 })
     const darkM = mat('furDark', { color: PAL.furDark, roughness: 1 })
     const liteM = mat('furLite', { color: PAL.furLite, roughness: 1 })
     const creamM = mat('cream', { color: PAL.cream, roughness: 1 })
@@ -619,7 +632,7 @@ export function makeRaccoon(opts = {}) {
     }
 
     // body: rump + chest, slightly hunched (a raccoon is front-heavy)
-    put(hips, sph(0.3), furM, 0, 0.3, -0.1, [1, 0.94, 1.1])
+    put(hips, sph(0.3), rumpM, 0, 0.3, -0.1, [1, 0.94, 1.1])
     const chest = new THREE.Group(); chest.position.set(0, 0.33, 0.18); hips.add(chest)
     put(chest, sph(0.23), furM, 0, 0, 0, [1.05, 0.92, 1])
     put(chest, sph(0.2), creamM, 0, -0.09, 0.09, [0.8, 0.6, 0.7])     // pale belly
@@ -627,6 +640,11 @@ export function makeRaccoon(opts = {}) {
     // head on a short neck, so it can bob and tilt independently
     const head = new THREE.Group(); head.position.set(0, 0.5, 0.3); hips.add(head)
     put(head, sph(0.2, 11), furM, 0, 0, 0, [1.06, 0.96, 1])
+    // dark crown cap, ear to ear over the top of the skull: the mask lives on the
+    // face and the chase camera watches the crown, so without this the head reads
+    // plain from behind and above (#7316 art pass). Sits just proud of the skull
+    // so only the top and nape show; eyes, mask and brows stay clear of it.
+    put(head, sph(0.2, 10), capM, 0, 0.075, -0.02, [1, 0.8, 1])
     const snout = put(head, new THREE.ConeGeometry(0.1, 0.2, 8), liteM, 0, -0.045, 0.19, [1, 1, 1])
     snout.rotation.x = Math.PI / 2
     put(head, sph(0.045, 6), noseM, 0, -0.03, 0.3)
