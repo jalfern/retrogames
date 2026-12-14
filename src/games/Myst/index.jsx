@@ -23,6 +23,7 @@ import { freshState, dispatch, runSolver, solveScript, watchResume, RIDE, WHEEL_
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { notebookSeed, storeSeed, loadSeed } from './codes.js'
+import { loadExpedition, storeExpedition } from './save.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { MESSAGES, PRESS } from './attract.js'
 import { buildWorld, atmosphere, updateTrueStars, updateWheel } from './scene.js'
@@ -119,7 +120,14 @@ const MystGame = () => {
 
     // #1473: the URL pin arrives through the shared contract (seedFromQuery is
     // the same integer parser codes.js used); no pin = a fresh random island.
-    let gs = freshState(seedFromQuery())
+    // #7193 — with no pin, the attract rides the island the notebook remembers
+    // (a valid expedition's own seed when it matches), so the tour and the
+    // resumed expedition are the same place; the pin still beats the notebook.
+    const mountPin = seedFromQuery()
+    const mountSaved = mountPin == null ? loadExpedition() : null
+    const mountSeed = mountPin != null ? mountPin
+      : (mountSaved && mountSaved.seed === notebookSeed() ? mountSaved.seed : notebookSeed())
+    let gs = freshState(mountSeed)
     let seedStamp = -1
     const syncStars = () => { if (gs.seed !== seedStamp) { seedStamp = gs.seed; updateTrueStars(root, gs.codes.star); updateWheel(root, gs.codes.wheel) } }
     syncStars()
@@ -136,6 +144,7 @@ const MystGame = () => {
     let raf = 0, last = 0, acc = 0, wt = 0, playTick = 0
     let fade = 1, fadeDir = -1
     let attractIx = 0, attractT = 0, hudStamp = -1
+    let lastSaved = null, lastSaveWt = -9 // #7193 — the throttled expedition write
     let lookYaw = 0
 
     const gotoNode = (id) => {
@@ -436,20 +445,35 @@ const MystGame = () => {
     canvas.addEventListener('pointermove', onMove)
 
     const startPlay = () => {
-      gs = freshState(notebookSeed())
-      storeSeed(gs.seed)
+      // #7193 — the notebook remembers the expedition, not just the island:
+      // a valid save for THIS island resumes where the player stood. The
+      // ?seed= pin beats the notebook (#1008), so it beats the save too —
+      // a pinned island never resumes another island's expedition.
+      const pinned = seedFromQuery()
+      const saved = pinned == null ? loadExpedition() : null
+      if (saved && saved.seed === notebookSeed()) {
+        gs = saved
+      } else {
+        gs = freshState(notebookSeed())
+        storeSeed(gs.seed)
+      }
+      storeExpedition(gs) // anchor: the resumed (or fresh) expedition is the save now
+      lastSaved = gs; lastSaveWt = wt
       stopWatch()
       sing = null; singRingRef.current = -1; setSingRing(-1)
       syncStars()
       gotoNode(gs.node); aim()
-      setMode('play')
       hudStamp = -1
+      if (gs.ending) setMode('ending') // a reached fate survives the reload
+      else setMode('play')
     }
     const restart = () => {
       doAction({ t: 'restart' })
       stopWatch()
       storeSeed(gs.seed)
       gs.message = 'A fresh link, a fresh island — the stone is the same, the locks are new. (seed ' + gs.seed + ')'
+      storeExpedition(gs) // #7193 — the new island is the save from the first tick
+      lastSaved = gs
       sing = null; singRingRef.current = -1; setSingRing(-1)
       setMode('play')
     }
@@ -567,6 +591,14 @@ const MystGame = () => {
         }
         if (screenRef.current === 'play' && !gs.panelOpen && !gs.bookOpen && !gs.ride) ambience(NODES[gs.node].amb, SIM_MS / 1000, gs.node)
       }
+      // #7193 — the notebook remembers: the live expedition is persisted off
+      // the sim clock (never a timer), throttled to one write per ~0.4 s of
+      // world time — and never during attract, whose tour dispatches real
+      // clicks on gs that must not leak into the save.
+      if (screenRef.current !== 'attract' && gs !== lastSaved && wt - lastSaveWt >= 0.4) {
+        lastSaved = gs; lastSaveWt = wt
+        storeExpedition(gs)
+      }
       for (const a of anim) a.f(wt)
       // #1031 — the linking-book starfield: while the sim flies, the overlay
       // owns the screen (the node already swapped underneath the cover).
@@ -623,7 +655,7 @@ const MystGame = () => {
         script: () => solveScript(gs.codes),
         codes: () => ({ seed: gs.seed, ...gs.codes }),
         stars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.trueStar != null) out[o.userData.trueStar] = +o.scale.x.toFixed(3) }); return out },
-        fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); syncStars(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
+        fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); storeExpedition(gs); lastSaved = gs; syncStars(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
         goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; gotoNode(id); aim(); hudStamp = -1; return gs.node },
         notebook: () => ({ stored: loadSeed(), current: gs.seed }),
         sing: () => ({ ring: singRingRef.current, ticks: sing ? sing.ticks : null }),

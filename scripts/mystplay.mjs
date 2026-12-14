@@ -269,4 +269,46 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
   r.check('the phone Spectator ran with zero page errors', errsPh.length === 0, errsPh.join(' | '))
 }
 
+// #7193 — the expedition notebook, live: play real steps, reload the page
+// (the SAME context — the store survives a reload), start again, and the
+// island remembers where the player stood. A ?seed= pin beats the notebook
+// (#1008), so it beats the save too: a pinned page always lands on a fresh
+// island, never on another expedition's walk.
+{
+  const pr = await openGame(browser, { url: URL, hook: '__mystTest', start: true, viewport: { width: 960, height: 540 } })
+  const errsR = []
+  pr.on('pageerror', (e) => errsR.push(String(e)))
+  await pr.evaluate(() => { window.__mystTest.action({ t: 'move', id: 'dockBeach' }); window.__mystTest.action({ t: 'move', id: 'toLanding' }) })
+  // Wait for the throttled write itself — the sim clock (not wall time) gates
+  // it, and a multi-page browser can starve a page's frames. The anchor write
+  // from start already landed, so wait for the POST-WALK state, not the key.
+  await pr.waitForFunction(() => {
+    try { return JSON.parse(localStorage.getItem('myst:expedition-v1') || 'null')?.node === 'landing' } catch { return false }
+  }, null, { timeout: 8000 })
+  const beforeR = await pr.evaluate(() => ({ node: window.__mystTest.state().node, msg: window.__mystTest.state().message }))
+  r.check('the walk really happened before the reload (setup)', beforeR.node === 'landing', beforeR.node)
+  await pr.reload({ waitUntil: 'load' })
+  await pr.waitForFunction(() => !!window.__mystTest, null, { timeout: 15000 })
+  await pr.keyboard.press('Enter')
+  await pr.waitForTimeout(500)
+  const afterR = await pr.evaluate(() => ({ node: window.__mystTest.state().node, msg: window.__mystTest.state().message }))
+  r.check('the expedition survives a reload — same island, same node', afterR.node === 'landing' && afterR.node === beforeR.node, afterR.node)
+  r.check('the last words survive — the player resumes mid-thought', afterR.msg === beforeR.msg, afterR.msg.slice(0, 40))
+  r.check('the resumed expedition ran with zero page errors', errsR.length === 0, errsR.join(' | '))
+  await pr.close()
+
+  const pp = await openGame(browser, { url: `${URL}?seed=42`, hook: '__mystTest', start: true, viewport: { width: 960, height: 540 } })
+  await pp.evaluate(() => { window.__mystTest.action({ t: 'move', id: 'dockBeach' }) })
+  await pp.waitForFunction(() => {
+    try { return JSON.parse(localStorage.getItem('myst:expedition-v1') || 'null')?.node === 'cliffPath' } catch { return false }
+  }, null, { timeout: 8000 })
+  await pp.reload({ waitUntil: 'load' })
+  await pp.waitForFunction(() => !!window.__mystTest, null, { timeout: 15000 })
+  await pp.keyboard.press('Enter')
+  await pp.waitForTimeout(500)
+  const pAfter = await pp.evaluate(() => ({ node: window.__mystTest.state().node, seed: window.__mystTest.codes().seed }))
+  r.check('the ?seed= pin beats the save — a pinned reload lands on the fresh pinned island', pAfter.node === 'dock' && pAfter.seed === 42, `${pAfter.node} seed ${pAfter.seed}`)
+  await pp.close()
+}
+
 r.exit(browser)
