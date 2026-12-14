@@ -537,7 +537,10 @@ const PitfallGame = () => {
                 "        ",
                 "        "
             ],
-            harry_climb: [
+            // #7411 gap 2 — the climb cycles: two frames, the arms and legs
+            // trading which limb reaches (ART.md bar 2: 2-4 frames per
+            // action). The old single pose slid up the rail frozen.
+            harry_climb_0: [
                 " ss     ",
                 " sstt   ",
                 "  tttt  ",
@@ -554,10 +557,32 @@ const PitfallGame = () => {
                 "  wwww  ",
                 " ww  ww ",
                 " ww  ww ",
-                " ww  ww ",
-                " bb  bb ",
-                " bb  bb ",
-                "bb    bb"
+                " ww   w ",
+                " bb   b ",
+                " bb   b ",
+                "bb      "
+            ],
+            harry_climb_1: [
+                "     ss ",
+                "   ssts ",
+                "  tttt  ",
+                "  ssss  ",
+                " sb  bs ",
+                "  ssss  ",
+                "  gggg  ",
+                " gggggg ",
+                "sggggggs",
+                "sggggggs",
+                " gggggg ",
+                "  gggg  ",
+                "  gggg  ",
+                "  wwww  ",
+                " w  ww  ",
+                " w  ww  ",
+                " w   ww ",
+                " b   bb ",
+                " b   bb ",
+                "      bb"
             ],
             harry_swing: [
                 "     ss ",
@@ -1226,6 +1251,7 @@ const PitfallGame = () => {
             player.climbOn = null // #5194 — same for climb ownership
             player.sinkT = 0 // #4943 — new run, dry feet
             player.inCave = false // #7163 — new run, jungle air: the sticky flag belongs to the last run's cave
+            player.dismountAt = undefined // #7411 — the hop-off beat belongs to the last run's ladder
             player.isFalling = false
             player.reachT = 0 // #5069 — fresh run, arms down (a stale pose could
             //                        outlive the reset and flash on the first jump)
@@ -2098,6 +2124,7 @@ const PitfallGame = () => {
                             player.onGround = true; player.state = 'idle'
                             player.x = obj.x // #7163 — solid ground in both room types
                             player.inCave = false // #7163 — out of the cave
+                            player.dismountAt = gameTime // #7411 gap 2 — the hop-off beat (render-only)
                         }
                         // Reached bottom — step off at the underground floor.
                         if (player.onLadder && player.y >= UNDERGROUND_Y) {
@@ -2520,47 +2547,92 @@ const PitfallGame = () => {
                 ctx.fillRect(rx - 3, 354, 20, 2)
             })
 
-            // Underground — black background ($00)
+            // Underground — the cavern, not a brick basement (#7411 gap 1):
+            // black depth, rock strata that darken with depth, a jagged rock
+            // ceiling and a rocky floor ledge. Draw-time only — every law
+            // stands: the floor line at UNDERGROUND_Y, the wall bands at
+            // 85/680, the ladder at 400. Same seeded chain as the soil grain
+            // above (roomTreeBits), so each room keeps its own stable rock.
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 470, SCREEN_WIDTH, 130)
-            // Underground ceiling — dark grey stripe
+            // Ceiling — a jagged rock lip at the mouth of the cave (the dirt
+            // band's teeth one luma step down: rock, not masonry).
             ctx.fillStyle = '#404040'
-            ctx.fillRect(0, 470, SCREEN_WIDTH, 3)
-            // Underground floor — olive/khaki ($14)
-            ctx.fillStyle = '#848424'
-            ctx.fillRect(0, UNDERGROUND_Y, SCREEN_WIDTH, 6)
-            // Floor detail
-            ctx.fillStyle = '#646410'
-            ctx.fillRect(0, UNDERGROUND_Y + 2, SCREEN_WIDTH, 2)
-
-            // Underground brick pattern — grey ($06) and dark red ($42)
-            for (let y = 476; y < UNDERGROUND_Y; y += 8) {
-                const isEvenRow = ((y - 476) / 8) % 2 === 0
-                for (let x = 0; x < SCREEN_WIDTH; x += 20) {
-                    const bx = isEvenRow ? x : x + 10
-                    ctx.fillStyle = '#808080'
-                    ctx.fillRect(bx, y, 18, 3)
-                    ctx.fillStyle = '#803020'
-                    ctx.fillRect(bx, y + 3, 18, 3)
-                    // Mortar lines
-                    ctx.fillStyle = '#404040'
-                    ctx.fillRect(bx + 18, y, 2, 6)
+            ctx.fillRect(0, 470, SCREEN_WIDTH, 4)
+            let ctX = 0
+            while (ctX < SCREEN_WIDTH) {
+                const cw = 6 + Math.floor(grain() * 10)
+                const ch = 2 + Math.floor(grain() * 7)
+                ctx.fillStyle = grain() < 0.6 ? '#404040' : '#343434'
+                ctx.fillRect(ctX, 474, cw, ch)
+                ctX += cw
+            }
+            // Depth gradient — four rock luma steps, the cave mouth lighter
+            // where the dirt band's glow reaches and the floor end near-black.
+            const CAVE_STRATA = ['#404040', '#343434', '#282828', '#1c1c1c']
+            for (let si = 0; si < 4; si++) {
+                ctx.fillStyle = CAVE_STRATA[si]
+                ctx.fillRect(0, 476 + si * 18, SCREEN_WIDTH, 18)
+            }
+            // Rock texture — seeded chunks per stratum: irregular blocks with
+            // dark seams and jagged crowns. No mortar grid, no brick rows.
+            for (let si = 0; si < 4; si++) {
+                const sy = 476 + si * 18
+                let rx = -4
+                while (rx < SCREEN_WIDTH) {
+                    const rw = 7 + Math.floor(grain() * 12)
+                    const rh = 6 + Math.floor(grain() * 10)
+                    const ry = sy + Math.floor(grain() * 3)
+                    ctx.fillStyle = grain() < 0.45
+                        ? (si === 0 ? '#4c4c4c' : '#141414')
+                        : CAVE_STRATA[si]
+                    ctx.fillRect(rx, ry, rw, rh)
+                    ctx.fillStyle = '#101010'
+                    ctx.fillRect(rx + rw, ry, 2, rh + 3)
+                    if (si === 0 && grain() < 0.4) {
+                        ctx.fillStyle = '#5c5c5c'
+                        ctx.fillRect(rx + 1, ry, Math.max(2, rw - 4), 1)
+                    }
+                    rx += rw + 2
                 }
             }
+            // Floor ledge — the law's line stays crisp (2px of $14 so the
+            // standing read never moves); under it a rocky ledge: seeded
+            // chunks in the olives with a jagged bottom into the black.
+            ctx.fillStyle = '#848424'
+            ctx.fillRect(0, UNDERGROUND_Y, SCREEN_WIDTH, 2)
+            let flX = 0
+            while (flX < SCREEN_WIDTH) {
+                const fw = 6 + Math.floor(grain() * 10)
+                const fh = 3 + Math.floor(grain() * 5)
+                ctx.fillStyle = grain() < 0.55 ? '#646410' : '#444400'
+                ctx.fillRect(flX, UNDERGROUND_Y + 2, fw, fh)
+                flX += fw
+            }
+            ctx.fillStyle = '#444400'
+            ctx.fillRect(0, UNDERGROUND_Y + 7, SCREEN_WIDTH, 1)
 
             // --- CURRENT SCREEN FEATURES ---
 
             // Underground wall — only in rooms with ladders (scenes 0, 1).
             // #5817 — at the screen edge (ROM 17/136 ×5), like the original.
+            // #7411 gap 1 — a rock column, not a grey slab: stacked seeded
+            // stones in the bright gray luma steps with dark seams and jagged
+            // flanks, the same 40px band and 472→550 height the law pins.
             if (hasUndergroundWall) {
                 const wallX = undergroundWallSide === 'left' ? 85 : 680
-                ctx.fillStyle = '#909090'
-                ctx.fillRect(wallX - 20, 472, 40, 78)
-                // Brick lines
-                ctx.fillStyle = '#9C2020'
-                for (let wi = 0; wi < 6; wi++) {
-                    const wy = 478 + wi * 12
-                    ctx.fillRect(wallX - 18, wy, 36, 5)
+                let wy = 472
+                let row = 0
+                while (wy < 550) {
+                    const rh = 8 + Math.floor(grain() * 6)
+                    const inset = Math.floor(grain() * 3)
+                    const ww = 40 - inset * 2
+                    ctx.fillStyle = row % 2 === 0 ? '#808080' : '#686868'
+                    ctx.fillRect(wallX - 20 + inset, wy, ww, Math.min(rh - 1, 550 - wy))
+                    ctx.fillStyle = '#101010'
+                    ctx.fillRect(wallX - 20 + inset, Math.min(wy + rh - 1, 549), ww, 1)
+                    wy += rh
+                    row++
                 }
             }
 
@@ -2952,8 +3024,19 @@ const PitfallGame = () => {
                 }
                 if (player.state === 'jump') pSprite = 'harry_jump'
                 if (player.state === 'jump' && player.reachT > 0) pSprite = 'harry_reach' // #5052 — the missed catch, thrown
-                if (player.state === 'climb') pSprite = 'harry_climb'
+                if (player.state === 'climb') pSprite = `harry_climb_${Math.floor(gameTime / 6) % 2}` // #7411 gap 2 — the climb cycles
                 if (player.state === 'swing') pSprite = 'harry_swing'
+
+                // #7411 gap 2 — the hop-off beat: ten ticks after the top
+                // dismount Harry arcs out of the ladder in the jump pose
+                // (render-only — the physics landing already happened; the
+                // sprite sells the step-off the sim always gave him).
+                let hopOff = 0
+                if (player.dismountAt !== undefined && player.state === 'idle'
+                    && gameTime >= player.dismountAt && gameTime - player.dismountAt < 10) {
+                    hopOff = Math.round(Math.sin(Math.PI * (gameTime - player.dismountAt) / 10) * 8)
+                    pSprite = 'harry_jump'
+                }
 
                 if (player.state === 'swim') {
                     // chest above the blue field, arms stroking, wake each side
@@ -3025,7 +3108,7 @@ const PitfallGame = () => {
                         ctx.fillRect(player.x + Math.cos(a) * 15 - 2, player.y - 68 + Math.sin(a) * 5 - 2, 4, 4)
                     }
                 } else {
-                    drawSprite(ctx, pSprite, player.x - 12, player.y - 60, 3, flip)
+                    drawSprite(ctx, pSprite, player.x - 12, player.y - 60 - hopOff, 3, flip)
                 }
                 if (player.state === 'jump' && player.paddleT > 0) {
                     // #4927 — paddle-off strokes trailing the hop off a back

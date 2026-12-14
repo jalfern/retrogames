@@ -243,6 +243,15 @@ disassembly — not a network. The invented multi-level cave (shelves/risers
 - `state()` carries `ladderXs, inCave, wallSide, pitHoles` (#7163), so gates
   audit the cave's live geometry and sticky state off the wire instead of
   re-rolling the LFSR.
+- **The cave draws as rock, not brick (#7411).** The underground strip is
+  black depth under four rock-luma strata that darken with depth, seeded
+  chunks with dark seams and jagged crowns (the same `grain()` chain as the
+  soil above, so each room keeps its own stable rock), a jagged ceiling lip
+  under the dirt band, and the olive rocky ledge below the crisp
+  UNDERGROUND_Y line — the standing read never moves. The bit-7 wall is a
+  stacked-stone column, not a grey slab. Draw-time only; every law above
+  stands. The climb cycles (two frames trading reach) and the top dismount
+  plays a ten-tick hop-off beat — render-only, the sim always landed him.
 
 ## The trip speed-ramp (#5035)
 
