@@ -1100,17 +1100,29 @@ const MomentumGame = () => {
                 if (gy !== null) {
                     const px = z.ck - dx0, py = gy - dy0
                     const on = gs.save.zone === gs.zone && gs.save.x === z.ck
+                    // #7277 gap 4: the dormant beacon was a 0.25-alpha grey ghost —
+                    // no presence at play distance until you were on top of it.
+                    // A ground glow plus a brighter, phase-offset ring pulse give it
+                    // landmark presence; dormant stays neutral grey-blue so the zone
+                    // accent still means "live save" and nothing else.
+                    const pulse = 0.75 + 0.25 * Math.sin(tick * 0.12)
+                    ctx.save(); ctx.translate(px, py); ctx.scale(1, 0.32)
+                    const gg0 = ctx.createRadialGradient(0, 0, 1, 0, 0, 26)
+                    gg0.addColorStop(0, on ? P.glow + (0.32 * pulse).toFixed(3) + ')' : 'rgba(150,175,225,' + (0.34 * pulse).toFixed(3) + ')')
+                    gg0.addColorStop(1, on ? P.glow + '0)' : 'rgba(150,175,225,0)')
+                    ctx.fillStyle = gg0; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill()
+                    ctx.restore()
                     ctx.fillStyle = P.panel0
                     ctx.beginPath(); ctx.moveTo(px - 7, py); ctx.lineTo(px + 7, py); ctx.lineTo(px + 4, py - 8); ctx.lineTo(px - 4, py - 8); ctx.closePath(); ctx.fill()
-                    ctx.strokeStyle = on ? P.accent : 'rgba(120,130,160,0.8)'; ctx.lineWidth = 1.5; ctx.stroke()
+                    ctx.strokeStyle = on ? P.accent : 'rgba(155,175,220,0.9)'; ctx.lineWidth = 1.5; ctx.stroke()
                     const hgt = on ? 46 : 30
                     const bg2 = ctx.createLinearGradient(0, py - hgt, 0, py)
                     bg2.addColorStop(0, 'rgba(255,255,255,0)')
-                    bg2.addColorStop(1, on ? P.glow + '0.55)' : 'rgba(120,130,160,0.25)')
+                    bg2.addColorStop(1, on ? P.glow + '0.55)' : 'rgba(150,170,215,0.45)')
                     ctx.fillStyle = bg2; ctx.fillRect(px - 3, py - hgt, 6, hgt)
                     for (let k = 0; k < 3; k++) {
                         const ry = py - 12 - ((tick * 0.4 + k * 14) % 40)
-                        ctx.strokeStyle = on ? P.glow + '0.5)' : 'rgba(120,130,160,0.3)'
+                        ctx.strokeStyle = on ? P.glow + '0.5)' : 'rgba(165,185,230,' + (0.5 + 0.2 * Math.sin(tick * 0.12 + k * 2.1)).toFixed(3) + ')'
                         ctx.lineWidth = 1.5
                         ctx.beginPath(); ctx.ellipse(px, ry, 5 + k, 1.8, 0, 0, Math.PI * 2); ctx.stroke()
                     }
