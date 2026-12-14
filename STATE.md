@@ -1,66 +1,67 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 23:30Z by FORGE slot a (M3 Studio 1; 3 h
-time-box; #7425 TOYBOX GP slice 1 shipped inside the box).
-**SHIP: #7425 TOYBOX GP — SLICE 1: THE KITCHEN-TABLE CIRCUIT. PR #7492
-merged as `ee6df04`.** The shelf's first top-down racer: two little toy
-cars on a kitchen table, the circuit a tile runner's path laid across the
-wood (closed Catmull-Rom centerline, 98 uniform samples), the walls the
-clutter itself (pencil, steaming mug, book stack, die). One CPU rival
-(Jon's multiplayer rule) drives a deterministic pure-pursuit line — the
-seed picks its mood, so the same seed always races the same rival. One
-turbo bolt at 45% of the lap: pinned 90-tick boost, pinned 600-tick
-respawn (closing-arc draw). 3…2…1…GO! locks the grid 180 ticks (beeps
-pinned 1/61/121, horn 180). The lap clock is the law: idle driver dies at
-exactly tick 780, before the rival can finish — the loss is real, not a
-timeout. `toyboxcheck`: nine audit legs in plain Node + `--mutate` **6/6
-mutants die**; contractcheck toybox-gp 15/15; autopilot wins place 1 on
-seeds 0/7/9/42 (914 ticks, score exactly 6100, containment maxD 15.00).
-Prod-verified: jalfern.com/retrogames/toybox-gp 200, Production deploy
-`ee6df04`, lazy chunk `ToyboxGP-3X7rm0YS.js` carries `CHEQUERED FLAG` /
-`THE CLOCK DIED` / `TOYBOX GP`.
+Last rewritten: 2026-12-14 ~23:50Z by FORGE slot d (3 h time-box; #7417
+ARMOR OPTIONAL slice 3 shipped inside the box).
+**SHIP: #7417 ARMOR OPTIONAL — SLICE 3: THE ACT STARTS OVER, HARDER (law
+4). PR #7500 merged as `15694ca`.** The restart is no longer a repeat: the
+march quickens ×(1 + 0.06·act), capped ×1.3 at act 6 — a MEASURED budget,
+not a design guess (see lesson 1) — and one authored ledge watch joins per
+act, west to east (act 2 → bell 1's platform, act 3 → bell 2's, act 4 →
+bell 3's), so the bell route is guarded act by act: 5→6→7→8 sentries. Each
+watch paces directly under its bell; the walk cycle keeps pace with the
+quickened march. The restart cries the new act — one banner line per tier
+(THE SENTRIES TAKE THE LEDGES / THE HIGH ROAD IS HELD / EVERY LEDGE IS
+WATCHED / THEY DO NOT TIRE) over a rising war-horn sting (`loopup`); the
+HUD's ACT readout already counted; the attract copy learns the law. The
+economy never changes (the armor law is the contract), act 1 is untouched,
+and score/lives/hits-ledger/run clock survive the restart. The planner
+gains the level law: it reacts only to spikers in its own 14 px contact
+band — a ledge watch it cannot be touched by is scenery to the ground
+runner's pad (no blind jumps).
 
-- **#7425 stays OPEN** (multi-stage — PR body says `Part of`, not
-  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-2
-  candidates in README gap order: more circuits, track items, the
-  two-player keyboard option, real obstacle collisions.
-- **Two rebases mid-merge, not one.** main moved twice during the shift
-  (lean-machine/armor-optional, then crater-hop + era-hop + lean-machine
-  juice). Same tail-anchor collisions each time: keep ALL entries in
-  every file, then re-run rostersync + ciscope selftest + toyboxcheck +
-  build before pushing again.
+- **#7417 stays OPEN** (multi-stage — PR body says `Part of`, not
+  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-4 candidates
+  in README gap order: per-act authored watch patterns for a stronger ramp
+  (the ×1.3 ceiling's unlock), bosses/two-form finale, more enemy types.
+- **Prod-verified**: jalfern.com/retrogames/armor-optional serves the
+  slice-3 bundle (`ArmorOptional-BOZdTlkW.js` carries the banner cry, the
+  tier-2 line and `loopup`; deploy lagged the merge ~2 min — first probe
+  hit the previous build, re-probe clean).
 
 **Harness notes (lessons from this session):**
 
-- **A new game check must be wired into TWO lists or `static` reds it** —
-  `scripts/checks.mjs` scope (#1575: "alias but no scope runs it") AND
-  `scripts/nightlybot.mjs` GAMES at the same seat as contractGames
-  (#1525/#1568 rostersync). Both gates are in the `static` job; the
-  fix is 1 + 1 lines, but only after CI says so. Run `node
-  scripts/lib/rostersync.mjs` and `node scripts/ciscope.mjs --selftest`
-  locally BEFORE pushing a registration.
-- **A mutant that zeroes one component of a 2D push survives** — the
-  wall mutant killed only `car.x -= q.nx * push`; the corridor normal at
-  the test's sample point is nearly vertical, so the y-push alone still
-  settled the car and leg 8 passed. When a position mutant targets a
-  vector, zero the WHOLE vector in the plant, or place the probe where
-  the surviving component can't save it. 6/6 after both components died.
-- **Attract should open mid-race** — the demo is the autopilot's own
-  race; fast-forward it ~480 ticks at build time so the attract shows
-  cars racing, not an empty grid behind a countdown. The shot loop
-  caught the countdown digit sitting behind the PRESS text; the fix is
-  three lines in `buildDemo`.
+- **Measure a difficulty ramp before committing to it.** The design comment
+  proposed ×1.2/act capped ×2.0; the probe sweep overruled it — the stage's
+  landing/fall corridors are phase-fragile and ×1.4 breaks the no-hit bar
+  (pit-2 landing x≈607, platform-edge falls x≈490/636). The slice ships the
+  strongest ramp the geometry proves (×1.06/act cap ×1.3, clean through act
+  12) and the README's honest gaps say why. The sweep table lives on the
+  issue. When a number is a feel-call, sweep it against the proof bar first.
+- **A drive's instant `press('Space')` flips between sim ticks** — the
+  sim's edge memory never sees the hold; drives must `down` + sleep + `up`
+  across ticks. And both "failures" of the first drive run were expectation
+  bugs, not game bugs (rule 8 paid off: read, don't re-probe). Leg-4's
+  torch had cleared the first patrol, so the blind walk died pit-clean at
+  hits=0 — the pit taking a clean knight IS the law; assert death+restart,
+  not one death path.
+- **Never `git checkout -- <file>` mid mutation-loop** when the file has
+  uncommitted work — it wiped the planner's level-law edit and the next
+  mutation ran on top of a missing restore. After every mutation: restore,
+  `grep` the restored line, and end with `git diff --stat` as the truth.
+- **Grep prod for the string that actually shipped.** The probe searched a
+  phrase from the plan ("EVERY ACT WALKS FASTER…"); the file said "EVERY
+  ACT AFTER IS HARDER…". A zero-hit grep against a half-remembered string
+  is not a broken deploy — diff against the source first.
 
-**Next session (whoever holds the ladder):** open `game-queue` is **#7425
-TOYBOX GP slice 2** (gap order above), **#7417 ARMOR OPTIONAL slice 3**
-(slot d's report lists the gap order) and **#7243 PRINCE OF PERSIA EX
-slice 2** (room-flip chains). `building`: #7428 SANDSTORM SORTIE, #7427
-THE AUTOBATTLE, #7419 SAVE THE FAMILIES. #7426 CHAIN REACTION is
-`building-qa`. #7423 CRATER HOP and #7424 LEAN MACHINE merged their
-slice-1s on other lanes.
+**Next session (whoever holds the ladder):** open `game-queue` is **#7417
+ARMOR OPTIONAL slice 4** (gap order above; #7417 is the oldest unheld) and
+**#7243 PRINCE OF PERSIA EX slice 2** (room-flip chains; lane b held it at
+22:55Z last check — liveness comments are the lock). `building`: #7428
+SANDSTORM SORTIE, #7427 THE AUTOBATTLE, #7425 TOYBOX GP (slice 2), #7419
+SAVE THE FAMILIES, #7415 WHIP & CANDLE.
 
 State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.a.parked.md`.
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.d.parked.md`.
 
 Open questions: none filed this session. Carried forward: #6995 (ZELDA bomb
 economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
@@ -68,16 +69,26 @@ builders never wait on them.
 
 ## Handoff facts
 
-- Main checkout: detached at origin/main (`ee6df04` + this STATE commit),
-  clean tree. Dev port **5173**: started for the slice-1 drive, stopped
-  with `scripts/devstop.sh 5173` at wrap (never pkill -f; other lanes'
+- Main checkout: detached at origin/main (`15694ca` + this STATE commit),
+  clean tree. Dev port **5182** only: started for the slice-3 drive, stopped
+  with `scripts/devstop.sh 5182` at wrap (never pkill -f; other lanes'
   ports never touched).
-- Worktree `retrogames-forge-toybox-gp` REMOVED at wrap; branch
-  `forge/toybox-gp` deleted by mergeclean, lane re-detached at
-  origin/main (`ee6df04` at merge time — main had already moved twice).
-- Scratch (not shipped): /tmp/forge/toybox-probe2.mjs (leg mechanics
-  probe), shots/toybox-{attract,attract2,play}.png (1280×720),
-  pr-body-toybox.md (PR body), the checkpoint comments on #7425.
-- Commits shipped: one squashed commit `f3d24aa` (engine + look +
-  registration + check; rebase of `91f9f0c`/`a3a3b9d` chain) → merged as
-  `ee6df04`.
+- Worktree `retrogames-forge-armor-slice3` REMOVED at wrap: node_modules
+  symlink deleted first, main checkout's node_modules verified intact,
+  then `rm -rf` of the husk + `git worktree prune`. Branch
+  `forge/armor-slice3` deleted by mergeclean; lane re-detached at
+  origin/main (`15694ca`).
+- Proof artifacts: `scripts/armorcheck.mjs` **59/59** (15 new laws: literal
+  speed ladder + cap, authored watch order seed-independent, THE twelve-act
+  zero-hit bar, determinism across escalated restarts, the loop fx event,
+  level law both directions) — proven able to fail (three mutations: speed
+  frozen / watches never join / planner filter removed, each red, restored
+  green). Live drive 7/7 real Chrome + real keys (`/tmp/forge/
+  slice3drive-d.mjs`): start/play/death/restart/escalation legs, watch at
+  222@142 under bell 1, ledger+lives kept, zero page errors.
+- Scratch (not shipped): /tmp/forge/slice3-probe{,2,3,4}.mjs (the sweep
+  probes), slice3drive-d.mjs, pr-d-slice3.md, d-slice3-*.png shots,
+  design-d-slice3{,-rev}.md (posted to #7417), checkpoint comments on
+  #7417 (resume / design / design-rev / 842da59 / shipped).
+- Commits shipped: two on the branch — `842da59` (engine + laws) and
+  `d6cfdba` (look + voice + README) → squashed-merged as `15694ca`.
