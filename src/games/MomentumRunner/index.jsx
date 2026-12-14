@@ -206,12 +206,15 @@ const deckTex = (zone, P) => {
         const y0 = 4 + row * 17
         for (let px = 0; px < W;) {
             const pw = 32 + Math.floor(rnd() * 3) * 16
-            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.07)'
+            // #7277 fix 2: mid-tone contrast lifted so the plate rows read at
+            // play distance (they evaporated past ~2x zoom at 0.03/0.07); the
+            // seeded layout is untouched — same rnd sequence, alphas only.
+            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.13)'
             g.fillRect(px, y0, Math.min(pw, W - px), 16)
             px += pw
         }
-        g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y0 + 16, W, 1)
-        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, y0 + 17, W, 1)
+        g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, y0 + 16, W, 1)
+        g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(0, y0 + 17, W, 1)
     }
     // speck grain + wear: the surface is used, not printed
     for (let k = 0; k < 240; k++) {
