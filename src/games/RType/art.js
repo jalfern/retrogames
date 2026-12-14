@@ -1263,6 +1263,10 @@ export function drawBanner(ctx, gs) {
     if (gs.mode === 'clear') {
         center('STAGE CLEAR', 96, '#37d0ff', 2)
         center(String(gs.score).padStart(7, '0'), 124, '#f0f0f0')
+    } else if (gs.loop > 0 && gs.tick - gs.loopAt < 130) {
+        // #7360 the loop's voice: the fleet closes ranks — announced like every
+        // other stage beat, one message at a time.
+        center(`LOOP ${gs.loop} : THE FLEET CLOSES RANKS`, 100, '#ff9a3c')
     } else if (gs.dobk && gs.tick - gs.dobk.at < 170) {
         center('WARNING : DOBKERATOPS', 100, gs.tick % 20 < 12 ? '#ff9a3c' : '#7c4010')
     } else if (gs.leg === 3 && gs.tick - gs.legAt < 130) {
@@ -1286,6 +1290,7 @@ export function drawBanner(ctx, gs) {
         const len = gs.wing.out ? 110 : 130
         let start = Math.max(gs.wing.out ? (gs.wingLostAt || 0) : gs.wingAt, 40)
         const push = (s, e) => { if (start < e && s < start + len) start = e }
+        if (gs.loop > 0) push(gs.loopAt, gs.loopAt + 130)
         if (gs.dobk) push(gs.dobk.at, gs.dobk.at + 170)
         else if (gs.leg === 3) push(gs.legAt, gs.legAt + 130)
         else if (gs.p2) push(gs.p2.at, gs.p2.at + 150)
