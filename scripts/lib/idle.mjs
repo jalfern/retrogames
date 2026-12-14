@@ -423,6 +423,47 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
 // Dirs held by open building/building-qa issues — same one-lane-per-game law
 // heldGames() applies to the flagships, for the whole shelf.
 export function heldDirs(games, issues) {
+    // #7289: every name form a game carries — label, camel-split dir words,
+    // raw dir — folded (#4120). The suffix rule below extends a NAMED form.
+    const formsOf = (g) => {
+        const f = []
+        if (g.label) f.push(fold(g.label))
+        f.push(fold(dirWords(g.dir)))
+        f.push(fold(g.dir))
+        return f
+    }
+    // #7289: per building-issue title, the registry name forms the title
+    // fully contains — per named game only its LONGEST contained form, so a
+    // title naming `SUPER MARIO BROS` extends from the full label and not
+    // from the shorter camel-split dir form `super mario` (which would also
+    // hold `SUPER MARIO KART`, a different game — a false hold starves the
+    // kick, #3074). Suffix variants escaped the hold entirely: #7243's
+    // title names `PRINCE OF PERSIA` while the registry also carries
+    // `PRINCE OF PERSIA EX` (dir PrinceOfPersiaEx, the #7243 fork) — the
+    // title never contains the full EX label/dir form, so the EX dir was
+    // never held and the never-dry kick aimed free lanes at the exact game
+    // another lane was inside (`KICK PRINCE OF PERSIA EX 0 weak`,
+    // 2026-12-14). A title naming a game now holds every registry entry
+    // whose name form EXTENDS a named form by suffix words (`… EX`, `… HD`,
+    // `… II`). Over-holding is the safe asymmetry (#3074): a false hold
+    // starves a kick, a false release collides lanes. Title-only (#2571),
+    // substring-conservative (#3074), folded (#4120) — those laws are
+    // unchanged; holds only grow.
+    const namedCache = new Map()
+    const namedForms = (q) => {
+        const n = fold(q.title || '')
+        if (namedCache.has(n)) return namedCache.get(n)
+        const set = new Set()
+        for (const g of games) {
+            let best = ''
+            for (const f of formsOf(g)) {
+                if (f && n.includes(f) && f.length > best.length) best = f
+            }
+            if (best) set.add(best)
+        }
+        namedCache.set(n, set)
+        return set
+    }
     return games.filter((g) => issues.some((q) => {
         const lbl = q.labels || []
         if (!lbl.includes('building') && !lbl.includes('building-qa')) return false
@@ -431,7 +472,17 @@ export function heldDirs(games, issues) {
         // registry label `Q*BERT`; norm preserved the punctuation difference
         // and the phantom kick fired at the game QA was inside.
         const n = fold(q.title || '')
-        return (g.label && n.includes(fold(g.label))) || n.includes(fold(dirWords(g.dir))) || n.includes(fold(g.dir))
+        if ((g.label && n.includes(fold(g.label))) || n.includes(fold(dirWords(g.dir))) || n.includes(fold(g.dir))) return true
+        // #7289: suffix-variant hold — a named registry form that is a
+        // proper word-prefix of this game's name form holds it too. (A form
+        // of g itself can never land here: if the title contained it, the
+        // check above already held g.)
+        for (const f of formsOf(g)) {
+            for (const p of namedForms(q)) {
+                if (f.length > p.length && f.startsWith(p + ' ')) return true
+            }
+        }
+        return false
     })).map((g) => g.dir)
 }
 

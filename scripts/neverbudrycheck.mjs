@@ -185,6 +185,45 @@ ok(ownsGap([{ title: 'QA — PONG: polish', body: 'the flip colors stutter' }], 
 ok(heldDirs([{ dir: 'Pong', label: 'PONG', gaps: [] }], [{ labels: ['building'], title: 'POLISH — HELD GAME: q', body: '' }]).join() === '',
 '#4120 boundary: folding must not phantom-hold — a title holding HELD GAME does not hold PONG')
 
+// ---- suffix-variant holds (#7289) -----------------------------------------
+// 2026-12-14: #7243's title names `PRINCE OF PERSIA`; the registry also
+// carries `PRINCE OF PERSIA EX` (dir PrinceOfPersiaEx — the #7243 fork).
+// heldDirs matched title-contains-full-form only, so the EX dir escaped the
+// hold and the never-dry kick answered `KICK PRINCE OF PERSIA EX 0 weak` —
+// naming the game lane d was inside (one-lane-per-game law, AGENTS.md).
+// A title naming a game now holds every registry entry whose name form
+// EXTENDS that name by suffix words (`… EX`, `… HD`, `… II`); holds may
+// only grow (#3074), title-only (#2571), folded (#4120) — unchanged laws.
+ok(heldDirs([
+    { dir: 'PrinceOfPersia', label: 'PRINCE OF PERSIA', gaps: [] },
+    { dir: 'PrinceOfPersiaEx', label: 'PRINCE OF PERSIA EX', gaps: [] },
+], [{ labels: ['building'], title: 'GAME — PRINCE OF PERSIA: the massive upgrade — way up on graphics, animation, worlds', body: '' }]).join() === 'PrinceOfPersia,PrinceOfPersiaEx',
+'#7289: a title naming the base game holds the EX-suffixed variant — `PRINCE OF PERSIA` in a title holds `PRINCE OF PERSIA EX`')
+ok(heldDirs([
+    { dir: 'PrinceOfPersia', label: 'PRINCE OF PERSIA', gaps: [] },
+    { dir: 'PrinceOfPersiaEx', label: null, gaps: [] },
+], [{ labels: ['building'], title: 'GAME — PRINCE OF PERSIA: the massive upgrade', body: '' }]).join() === 'PrinceOfPersia,PrinceOfPersiaEx',
+'#7289: the suffix hold reads every name form — a label-less EX entry is held through its camel-split dir words')
+ok(weakestStage({ games: [
+    { dir: 'PrinceOfPersia', label: 'PRINCE OF PERSIA', gaps: ['a gap'] },
+    { dir: 'PrinceOfPersiaEx', label: 'PRINCE OF PERSIA EX', gaps: ['stage 2'] },
+], qaIssues: [], heldDirs: heldDirs([
+    { dir: 'PrinceOfPersia', label: 'PRINCE OF PERSIA', gaps: ['a gap'] },
+    { dir: 'PrinceOfPersiaEx', label: 'PRINCE OF PERSIA EX', gaps: ['stage 2'] },
+], [{ labels: ['building'], title: 'GAME — PRINCE OF PERSIA: the massive upgrade', body: '' }]), settled: [] }) === null,
+'#7289 warden replay: the #7243 shelf answers null — never `KICK PRINCE OF PERSIA EX 0 weak` while a building issue is inside the game')
+ok(heldDirs([
+    { dir: 'PrinceOfPersia', label: 'PRINCE OF PERSIA', gaps: [] },
+    { dir: 'PrinceOfPersiaEx', label: 'PRINCE OF PERSIA EX', gaps: [] },
+], [{ labels: ['building'], title: 'QA — MOMENTUM RUNNER: art & fidelity pass', body: '' }]).join() === '',
+'#7289 boundary: the suffix hold fires only off a NAMED registry form — an unrelated title phantom-holds neither')
+ok(heldDirs([
+    { dir: 'SuperMario', label: 'SUPER MARIO BROS', gaps: [] },
+    { dir: 'MarioKart', label: 'SUPER MARIO KART', gaps: [] },
+    { dir: 'SuperMarioClassic', label: 'SUPER MARIO BROS (ORIGINAL)', gaps: [] },
+], [{ labels: ['building-qa'], title: 'QA — SUPER MARIO BROS: polish pass', body: '' }]).join() === 'SuperMario,SuperMarioClassic',
+'#7289 boundary: the suffix hold extends from the LONGEST contained form only — a `SUPER MARIO BROS` title holds the (ORIGINAL) variant but not SUPER MARIO KART, a different game the shorter dir form `super mario` would have false-held (#3074)')
+
 // ---- code spellings must not break the shelf (#4142) ----------------------
 // 2026-11-30 ~01:00Z: the warden launched slot b with `ultima1 -1 weak`
 // while the ONLY evidence on the shelf was #4140 (`QA — ULTIMA II: art &
