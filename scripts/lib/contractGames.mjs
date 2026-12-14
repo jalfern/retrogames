@@ -72,6 +72,7 @@ const GAMES = [
     { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: the side-scrolling flight body, slice 1 — the amber reach
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
     { id: 'blue-blur', path: '/blue-blur' },
+    { id: 'era-hop', path: '/era-hop' }, // #7422: the torus arena, slice 1 — one era, one hop
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: the vector maze, slice 1 — rooms, one shot, Evil Otto
     { id: 'big-loop', path: '/big-loop' }, // #7421: THE RUSH, slice 1 — rail, loop, THE LONG
     { id: 'armor-optional', path: '/armor-optional' }, // #7417: the two-hit economy, slice 1 — the rampart, the torch, the spikers
@@ -103,6 +104,10 @@ const PATTERNS = {
     // Deaths respawn and the run keeps hashing, contra-style.
     'whip-candle': (i) => ({ left: i % 43 < 12 && i % 89 !== 0, right: i % 43 >= 20 && i % 43 < 34, down: i % 53 >= 30 && i % 53 < 38, a: i % 41 < 34, b: i % 211 === 0 }),
     'blue-blur': (i) => ({ right: i % 47 < 42, a: i % 59 < 4 }),
+    // #7422: the torus — wander the eight ways and fire steadily. Deaths are
+    // legal: the scatter + respawn keep ticks flowing and the hashes
+    // deterministic, contra-style.
+    'era-hop': (i) => ({ left: i % 53 < 14, right: i % 53 >= 20 && i % 53 < 34, up: i % 61 < 10, down: i % 61 >= 26 && i % 61 < 40, a: i % 9 < 3 }),
     // #7420: the vector maze — walk the rooms, keep the one shot flying.
     // Deaths respawn and the run keeps hashing, contra-style.
     'smiley-wall': (i) => ({ right: i % 47 < 22, left: i % 47 >= 26 && i % 47 < 34, up: i % 53 < 12, down: i % 53 >= 30 && i % 53 < 38, a: i % 23 < 3 }),

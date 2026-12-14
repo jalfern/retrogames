@@ -258,6 +258,9 @@ const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
 const SmileyWallGame = lazy(() => import('../games/SmileyWall'))
 // BIG LOOP: pseudo-3D rail flight + loop-the-loop + THE LONG boss (#7421).
 const BigLoopGame = lazy(() => import('../games/BigLoop'))
+// THE ERA HOP: pure torus sim + era flight-law contracts + the bot that is
+// the win proof ride with the game (#7422).
+const EraHopGame = lazy(() => import('../games/EraHop'))
 // ARMOR OPTIONAL: the two-hit economy, slice 1 — pure sim + planner + pixel art (#7417).
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 
@@ -2007,6 +2010,20 @@ export const GAMES = [
         theme: 'dark',
         description: 'A momentum platformer in the spirit of the speed-run classics, rebuilt in code at cabinet scale — our own cast, our own hills (#7416). Zeph the wind-courier hare runs HEADWIND HILLS, where every step down is paid back in speed: slopes trade height for velocity, draft strips launch you, and the great loop at the pass reads your speed — enter under the legal minimum and the ring spits you back down the apron. Windrings are your insurance: one thistle hit and they scatter across the hills, re-collectable. Land on a thistle to pop it; touch it slow and it hurts. The harness (blueblurcheck) audits the momentum laws, the energy gate of the loop and the ring economy in Node — the attract demo is the planner holding the loop entry inside the legal-minimum band, which is the proof the loop is winnable at the minimum.',
         controls: ['Arrow Left/Right: run and brake — momentum is the currency', 'SPACE / A: JUMP — stomp thistles from above', 'Slopes pay: falls buy speed, climbs spend it', 'The loop needs 7.6+ entry speed — flat running can never clear it', 'Rings scatter on a hit; with none, the hills take a life', '?: pause and read the rules'],
+    },
+    {
+        path: '/era-hop',
+        footer: 'none',
+        pad: { layout: 'stick', aLabel: 'FIRE', buttons: [], analog: false, supports: ['stick', 'full'], reason: '8-way digital flight: the stick steers the torus, FIRE is the only other verb — no analog trim needed (#4323 sweep: full carries the same verbs through the same channels)' },
+        builtBy: 'forge',
+        genre: 'shooter',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: EraHopGame,
+        label: 'THE ERA HOP',
+        theme: 'dark',
+        description: 'Time Pilot\'s 1982 sky, rebuilt honest — our own cast, our own eras (#7422). One screen, no scroll, no walls but the seam: fly CANARY the canvas-winged biplane in any of eight directions across a 360° TORUS — leave the right edge and you enter from the left; the HORNET scouts do the same, entering from the edges to orbit you and dive (their eye burns red before the stinger lands — read it and break away). Each era has its own flight law and weapon, pinned as contracts: the biplane is heavy — low thrust, heavy drag, plan your turns — with a slow machine gun; clear a wave and the CHRONO RING opens at a seeded spot, and flying through it reborns CANARY as TERN, a jet of the MACH YEARS: fast, slick, a rapid cannon, a deeper sky. The ring is spent after one hop — that is slice 1, one era one hop; era III is an honest gap in the game README. Waves escalate: more scouts, faster scouts, harder divers. Three lives — a touch costs one and the scatter pushes every scout back to an edge for a fair re-entry. Score: 100×era a scout, 250 a wave cleared, 1000 the hop. The harness (erahopcheck, 61 pins) audits the torus on both axes for player, scout and bolt, both flight laws behaviorally, the deterministic ring schedule and the win — the attract autopilot IS the proof: seeds 0–4 clear the wave, take the ring and live in era II.',
+        controls: ['Arrows / the pad: fly — eight directions, the nose follows your speed', 'SPACE / FIRE: shoot — hold for the era\'s cadence (the biplane plods, the jet barks)', 'The field is a torus: every edge wraps to the opposite one — yours, the scouts\', even your bolts\'', 'HORNET scouts orbit you, then dive — see the eye burn, and break away', 'Clear a wave and the CHRONO RING opens — fly through it to hop eras', 'Era II: TERN the jet — faster, slicker, rapid cannon; the scouts speed up with it', 'Three lives — a touch scatters the swarm and costs one · ?: pause and read the rules'],
     },
     {
         path: '/smiley-wall',

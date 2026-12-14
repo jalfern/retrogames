@@ -1,0 +1,104 @@
+# THE ERA HOP (#7422)
+
+Time Pilot's sky (Konami, arcade, 1982) rebuilt honest — **our own cast**:
+CANARY the canvas-winged biplane of the CANOPY YEARS, TERN the jet of the
+MACH YEARS, the HORNET scouts, and the CHRONO RING's one hop. One screen, no
+scroll, no walls but the seam: the field is a **torus** — player, scouts and
+bolts all wrap on both axes. Each era has its own flight law and weapon, and
+the laws are contracts, not vibes.
+
+Slice 1 = *one era, one hop*: the torus, the biplane's sluggish handling, one
+scout type, and the time machine that transforms you into the next era.
+
+## Engine
+
+- `sim.js` — the pure simulation (no DOM, no `Math.random`; mulberry32 from
+  the seed). The era flight laws live in `ERAS`:
+  | law | CANARY (era I) | TERN (era II) |
+  |---|---|---|
+  | thrust px/tick² | 0.075 | 0.16 |
+  | drag (kept/tick) | 0.955 | 0.985 |
+  | top speed px/tick | 1.9 | 3.6 (cap-pinned) |
+  | fire every (ticks) | 16 | 7 |
+  | bolt speed / life | 3.2 / 90 | 4.6 / 110 |
+  | hornet speed / dive | 0.9 / 0.085 | 1.25 / 0.12 |
+
+  Steady state is `T·D/(1−D)`: the biplane converges to 1.592 and takes ~51
+  ticks to 90% of it (the sluggishness you feel); the jet's steady state would
+  be 10.5, so the cap pins it at exactly 3.6 in ~25 ticks. Release the stick
+  and the biplane's speed halves in 16 ticks (drift); the jet holds its line
+  (half-life 46). The hornet speed cap (1.6× its altitude speed) binds every
+  state — enter, orbit, dive.
+- Scouts: **enter** from a seeded edge point → **orbit** you at ~55px (their
+  dive cadence is `t > 100 + (id % 7)·14`, readable off the state) → **dive**
+  (the eye burns red — the tell). A touch costs a life; the scatter pushes
+  every scout back to an edge; 3 lives, then game over → marquee.
+- The **CHRONO RING** opens when era-I wave one is cleared, at a seeded spot
+  ≥70px from you when placement allows. Fly through: +1000, era II, the ring
+  is **spent** (one hop — slice 1). Waves escalate: `min(2 + wave − 1, 6)`
+  scouts, faster per wave and per era (cap 1.7).
+- Score: kill `100 × era`, wave clear `250`, the hop `1000`.
+- `bot.js` — the attract autopilot; it IS the win proof (see Checks). It reads
+  the dive cadence off the state and breaks away before stingers land.
+- `art.js` — 320×224, RETRO bar: our own 5×5 lettering, canvas wings +
+  flickering prop + fluttering scarf, delta jet with a burning throat,
+  warning-striped scouts, the ring's out-of-phase pulse, comic booms. The HUD
+  keeps the corner-clearance law (#2899).
+- `sounds.js` — synthesized recipes via `AudioController` (the biplane plods,
+  the jet barks; the hop is a rising saw into a fanfare).
+
+## Verify
+
+```bash
+npm run erahopcheck                            # 61 pins, Node, no browser
+CONTRACT_ONLY=era-hop npm run contractcheck    # the driving contract
+npm run dev -- --port 5181                     # then drive it for real:
+#   start (any key/tap) → 8-way flight → wrap the seam → fire → kill a scout →
+#   wave clear → ring → hop to era II → die → restart, zero page errors;
+#   phone 390×844: stick + FIRE through the pad path.
+```
+
+**Checks** — `erahopcheck.mjs` proves: boot; determinism (seed + pads ⇒
+identical hashes at every checkpoint, and a different seed diverges); the
+toroidal wrap on both axes for player, scout AND bolt (including a scout
+diving across the seam onto a player on the far side — toroidal collision);
+both flight laws behaviorally (steady state, time-to-speed, decay half-life,
+cadence counts 6-vs-14, bolt expiry) plus the ERAS table ordering contract;
+the deterministic transform schedule (same seed ⇒ same ring tick + place,
+twice identical; different seed ⇒ different place); the **win** — the bot
+reaches era II on seeds 0–4 with ≤1 death at the hop and 2s lived in era II;
+wave escalation numbers; score exactness (scripted kill + wave + hop = 1350);
+death/respawn/invulnerability/scatter/game-over freeze; hash sensitivity
+(1/1000 integers — sub-quantum jitter does not move it); bounds + dive caps
+throughout; the bot's digital-only pad; and no `Math.random` call in sim or
+bot. **Can-fail (by hand, the new-game rule — each verified red, then restored):**
+removing the bolt's wrap (`b.x = wrap(b.x + b.vx, W)` → `b.x += b.vx`) reddens
+the bolt-seam and win-clean-run pins; giving both eras the jet's `thrust`
+reddens the law/canary, law/order and eras-table pins; zeroing the ring's
+pass-through radius (`< 169` → `< 0`) reddens the transform, win and
+score-hop pins; raising era I's `fireEvery` 16→20 reddens the cadence count.
+(16→17 does NOT redden it — the count over the 96-tick window is unchanged,
+which is exactly why the pin counts bolts across a window instead of one gap.)
+
+## Honest gaps (the remaining laws — one slice each)
+
+- **Era III — the CHROME YEARS**: PHOENIX, the swept-wing future craft with
+  its own alien flight law and weapon, and a second ring. The issue's ladder
+  is biplane → jet → swept-wing future; slice 1 ships two of the three eras.
+- **More scout kinds**: slice 1 has one HORNET type (orbit-then-dive). The
+  original's roster escalates — a straight-line charger, a bomber that
+  shadows, a saucer that crosses the seam in arcs.
+- **Real stage backdrops per era**: the canopy rows and jet-lane lights are
+  stubs of the original's painted stages (sea, city, mountain, space).
+- **Engine voice between shots**: no sustained-voice primitive in
+  AudioController yet — the craft are silent in cruise; a prop whir / jet
+  roar loop is a gap (ART.md wants a sound on every action; cruise is one).
+- **Bonus table depth**: no chain bonuses, no extra life at a score
+  threshold — the original pays a table; slice 1 pays the flat score.
+- **Era ladder length**: the ring opens after era-I wave one only. The
+  original runs several stages per era before the time machine; a longer
+  ladder (and a ring that reopens per era) is the next slice's shape.
+- **Two players**: Jon's multiplayer law — a CPU opponent by default (works
+  on phones, gives the harness an autopilot); solo only for now.
+- **DebugKit F1 panel**: not mounted yet (live state + a PROGNOSIS-style
+  probe for the ring schedule).

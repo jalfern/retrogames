@@ -162,6 +162,11 @@ export const SCOPES = {
   // froze main, #7192). Browser-free Node check — it rides static on every
   // demo change; core-path changes fan out to ALL(), which carries this key.
   demos: { dirs: ['public/demos'], lint: [], checks: ['dvhcheck'], smoke: [] },
+  // THE ERA HOP (#7422): 360° toroidal arena; the era flight laws are
+  // contracts. erahopcheck is plain Node (the sim is pure, the bot is the win
+  // witness), so static carries no browser leg. No mutant leg: the new-game
+  // rule — can-fail proven by hand-mutation (README "Checks").
+  erahop: { dirs: ['src/games/EraHop'], lint: ['lint:erahop'], checks: ['erahopcheck'], smoke: [] },
 };
 
 // #6193 part 1: the mutant legs a PR can afford. A game PR already pays its
