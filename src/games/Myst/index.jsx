@@ -8,7 +8,7 @@
 // illusions and starlight never stop moving. Four endings: Atrus, the two
 // brothers — and the rocket, if you find the note that opens its seam.
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import * as THREE from 'three'
 import PauseOverlay from '../../components/PauseOverlay'
 import AttractMessage from '../../components/AttractMessage'
@@ -29,7 +29,8 @@ import { MESSAGES, PRESS } from './attract.js'
 import { buildWorld, atmosphere, updateTrueStars, updateWheel } from './scene.js'
 import { drawVision, drawPortrait } from './visions.js'
 import { shipFloat, SHIP_ROCK } from './sea.js'
-import { drawLink, linkEnvelope, LINK_TICKS } from './link.js'
+import { drawLink, linkEnvelope, LINK_TICKS, LINK_PALETTE } from './link.js'
+import { panelSkin, PANEL_FRAME } from './panelart.js'
 import { sfx, sfxTone, ambience, ageBed } from './sound.js'
 import { singTicks } from './soundplan.js'
 import { stormFlash, STORM } from './storm.js'
@@ -874,7 +875,7 @@ const MystGame = () => {
       )}
 
       {hud.panel === 'safe' && screen === 'play' && (
-        <Panel title="IRON SAFE — three dials" onClose={() => closeHud(false)}>
+        <Panel title="IRON SAFE — three dials" onClose={() => closeHud(false)} skin="iron" ink="#fbbf24">
           <div className="flex gap-6 justify-center my-2">
             {[0, 1, 2].map((i) => (
               <button key={i} className="px-4 py-2 border border-amber-500 text-amber-200 text-2xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'safe', i, v: (Number(hud.dial[i]) + 1) % 10 })}>
@@ -886,7 +887,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'sphere' && screen === 'play' && (
-        <Panel title="THE SPHERE — four ring dials" onClose={() => closeHud(false)}>
+        <Panel title="THE SPHERE — four ring dials" onClose={() => closeHud(false)} skin="stone" ink="#34d399">
           <div className="flex gap-4 justify-center my-2 items-center">
             {(hud.sphere || []).map((v, i) => (
               <button key={i} className={`px-3 py-2 border text-xl ${singRing === i ? 'border-amber-300 bg-emerald-500/40 text-amber-100' : 'border-emerald-500 text-emerald-200'}`} onClick={() => { sfxTone((v + 1) % 4); ctl.current?.action({ t: 'dial', pad: 'sphere', i }) }}>
@@ -898,7 +899,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'star' && screen === 'play' && (
-        <Panel title="STAR PANEL — points of light" onClose={() => closeHud(false)}>
+        <Panel title="STAR PANEL — points of light" onClose={() => closeHud(false)} skin="stone" ink="#7dd3fc">
           <div className="flex gap-4 justify-center my-2">
             {(hud.star || []).map((v, i) => (
               <button key={i} className="px-3 py-2 border border-sky-400 text-sky-200 text-xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'star', i })}>
@@ -910,7 +911,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'wheel' && screen === 'play' && (
-        <Panel title="THE STAR WHEEL — three rings of stars" onClose={() => closeHud(false)}>
+        <Panel title="THE STAR WHEEL — three rings of stars" onClose={() => closeHud(false)} skin="stone" ink="#2dd4bf">
           <div className="flex gap-4 justify-center my-2">
             {(hud.wheel || new Array(WHEEL_RINGS).fill(0)).map((v, i) => (
               <button key={i} className="px-3 py-2 border border-teal-400 text-teal-100" onClick={() => ctl.current?.action({ t: 'dial', pad: 'wheel', i })}>
@@ -923,7 +924,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'switches' && screen === 'play' && (
-        <Panel title="SWITCH PANEL — five iron levers" onClose={() => closeHud(false)}>
+        <Panel title="SWITCH PANEL — five iron levers" onClose={() => closeHud(false)} skin="iron" ink="#f59e0b">
           <div className="flex gap-4 justify-center my-2">
             {(hud.switches || []).map((v, i) => (
               <button key={i} className={`px-3 py-3 border text-lg ${v ? 'bg-amber-500/40 border-amber-300 text-amber-100' : 'border-zinc-500 text-zinc-400'}`} onClick={() => ctl.current?.action({ t: 'toggle', i })}>
@@ -935,7 +936,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'gears' && screen === 'play' && (
-        <Panel title="THE GEAR WALL — five brass slots" onClose={() => closeHud(false)}>
+        <Panel title="THE GEAR WALL — five brass slots" onClose={() => closeHud(false)} skin="brass" ink="#fbbf24">
           <div className="flex flex-col gap-2 justify-center my-2 sm:flex-row sm:flex-wrap">
             {(hud.gears || []).map((g) => (
               <button key={g.key} disabled={g.fixed} data-seat={g.key}
@@ -951,7 +952,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'spectator' && screen === 'play' && (
-        <Panel title="THE SPECTATOR — a sphere of other ages" onClose={() => closeHud(false)}>
+        <Panel title="THE SPECTATOR — a sphere of other ages" onClose={() => closeHud(false)} skin="stone" ink="#7dd3fc">
           <div className="my-2 text-sm min-h-[3rem] text-sky-200">{hud.message}</div>
           {/* #1027 — a taller single-column stack on phones (portrait), two
             columns on wider screens. Each lens paints at 2× its on-screen size
@@ -1011,7 +1012,7 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.panel === 'soundbook' && screen === 'play' && (
-        <Panel title="THE SOUND-BOOK — six painted pages" onClose={() => closeHud(false)}>
+        <Panel title="THE SOUND-BOOK — six painted pages" onClose={() => closeHud(false)} skin="stone" ink="#34d399">
           <div className="flex gap-3 justify-center my-2 items-baseline">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <button key={i} className="px-2 py-2 border border-emerald-600 text-emerald-200" style={{ fontSize: `${26 - i * 3}px` }} onClick={() => ctl.current?.action({ t: 'echo', i })}>
@@ -1023,11 +1024,18 @@ const MystGame = () => {
         </Panel>
       )}
       {hud.book && screen === 'play' && (
-        <Panel title={hud.book === 'red' ? 'THE RED BOOK — Sirrus' : 'THE BLUE BOOK — Achenar'} onClose={() => closeHud(false)}>
-          <div className={`my-2 text-sm min-h-[3rem] ${hud.book === 'red' ? 'text-red-300' : 'text-blue-200'}`} style={{ filter: `blur(${Math.max(0, (1 - (hud.placed[hud.book] || 0) / 4))}px)` }}>
+        <Panel
+          title={hud.book === 'red' ? 'THE RED BOOK — Sirrus' : 'THE BLUE BOOK — Achenar'}
+          onClose={() => closeHud(false)}
+          skin="page"
+          seam={tintHex(hud.book === 'red' ? 'trapRed' : 'trapBlue')}
+          ink={LINK_PALETTE[hud.book === 'red' ? 'trapRed' : 'trapBlue'].ink}
+          inkText={hud.book === 'red' ? '#7f1d1d' : '#1e3a8a'}
+        >
+          <div className="my-2 text-sm min-h-[3rem]" style={{ color: hud.book === 'red' ? '#7f1d1d' : '#1e3a8a', filter: `blur(${Math.max(0, (1 - (hud.placed[hud.book] || 0) / 4))}px)` }}>
             {hud.message}
           </div>
-          <div className="text-xs text-zinc-400">pages returned: {dots(hud.placed[hud.book] || 0)} · the words clear as the pages come home</div>
+          <div className="text-xs" style={{ color: '#57432a' }}>pages returned: {dots(hud.placed[hud.book] || 0)} · the words clear as the pages come home</div>
         </Panel>
       )}
 
@@ -1098,11 +1106,41 @@ const MystGame = () => {
 }
 
 function closeHud(book) { window.dispatchEvent(new CustomEvent('mystclose', { detail: { book: !!book } })) }
-function Panel({ title, children, onClose }) {
+
+// #7200 item 3 — an opened surface is an object: a generated material under a
+// beveled frame, a seam of the surface's own light breathing on the CSS clock,
+// corner rivets on metal and stone, a binding gutter on the books' vellum.
+const PANEL_CSS = `
+.myst-seam{position:absolute;left:8%;right:8%;top:0;height:2px;border-radius:2px;animation:myst-seam 3.6s ease-in-out infinite}
+@keyframes myst-seam{0%,100%{opacity:.45}50%{opacity:.95}}
+.myst-rivet{position:absolute;width:7px;height:7px;border-radius:9999px;background:radial-gradient(circle at 35% 30%,#d9d9de,#63666d 55%,#232327);box-shadow:0 1px 2px rgba(0,0,0,.8)}
+.myst-gutter{position:absolute;top:6px;bottom:6px;left:50%;width:9px;margin-left:-4.5px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.18) 45%,rgba(0,0,0,.26) 50%,rgba(0,0,0,.18) 55%,rgba(0,0,0,0));pointer-events:none}
+@media (prefers-reduced-motion:reduce){.myst-seam{animation:none;opacity:.8}}
+`
+const tintHex = (age) => `#${(LINK_PALETTE[age] || LINK_PALETTE.myst).tint.map((v) => v.toString(16).padStart(2, '0')).join('')}`
+
+function Panel({ title, children, onClose, skin = 'stone', ink = '#f59e0b', seam, inkText }) {
+  const tex = useMemo(() => panelSkin(skin, skin === 'page' ? ink : ''), [skin, ink])
+  const f = PANEL_FRAME[skin] || PANEL_FRAME.stone
+  const light = seam || ink
   return (
-    <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-40" onPointerDown={onClose}>
-      <div className="bg-zinc-900 border-2 border-amber-600/70 rounded-lg px-6 py-4 max-w-md text-center" onPointerDown={(e) => e.stopPropagation()}>
-        <h2 className="text-amber-300 text-sm tracking-widest mb-1">{title}</h2>
+    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-40" onPointerDown={onClose}>
+      <style>{PANEL_CSS}</style>
+      <div
+        className="relative rounded-md px-6 py-4 max-w-md text-center"
+        onPointerDown={(e) => e.stopPropagation()}
+        style={{
+          backgroundImage: `url(${tex})`,
+          backgroundSize: '128px 128px',
+          boxShadow: `0 22px 60px rgba(0,0,0,0.8), 0 0 0 2px ${f.edge}, inset 0 1px 0 ${f.hi}, inset 0 -3px 8px rgba(0,0,0,0.5), inset 0 0 46px rgba(0,0,0,0.45)`,
+        }}
+      >
+        <span className="myst-seam" style={{ background: light, boxShadow: `0 0 14px ${light}` }} />
+        {f.rivets && [[6, 6], ['', 6], [6, ''], ['', '']].map(([l, t], i) => (
+          <span key={i} className="myst-rivet" style={{ left: l || 'auto', right: l ? 'auto' : 6, top: t || 'auto', bottom: t ? 'auto' : 6 }} />
+        ))}
+        {skin === 'page' && <span className="myst-gutter" />}
+        <h2 className="text-sm tracking-widest mb-1" style={{ color: inkText || '#fcd34d' }}>{title}</h2>
         {children}
       </div>
     </div>
