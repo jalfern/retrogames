@@ -28,7 +28,7 @@ import { spawnSync } from 'node:child_process'
 import { attractFrame, INFO_MSGS, HOLD, PRESS, DIM, estWidth } from '../src/games/Pong/attract.js'
 import { serveBall, strikeSpin, SPIN_K, DY_MIN, stepBall, predictLand, tickPong, cpuTier, DIFFS, RANGES, BASE_SPEED, PADDLE_HEIGHT, PADDLE_WIDTH, PADDLE_OFFSET, BALL_SIZE } from '../src/games/Pong/sim.js'
 import { rallyVoice, serveEcho, wallVoice, scoreThud, detentVoice } from '../src/games/Pong/voice.js'
-import { digitSegments, digitRects, titleRects, titleFit, drawBlockScore } from '../src/games/Pong/numerals.js'
+import { digitSegments, digitRects, titleRects, titleFit, drawBlockScore, scorePairCx, scoreWidth } from '../src/games/Pong/numerals.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -518,6 +518,42 @@ console.log('numerals: block video digits (#3536)')
         'and 123 is not mis-clamped to 99')
     // A single-digit score and a two-digit score both center (layout never shifts)
     ok(drawRects(0, 40).length > 0 && drawRects(9, 40).length > 0, '0 and 9 draw')
+    // #7326 — the machine's scoreboard band: the 1972 circuit drew ONE
+    // centered pair of faces at the top of the tube. The pair must center on
+    // the table, keep the fixed band air, stay in the middle (the first cut's
+    // quarters were two corner footnotes), and scoreWidth must equal what
+    // drawBlockScore actually fills.
+    const BW = [512, 600, 242] // desktop cabinet, wide cabinet, phone-width table
+    for (const w of BW) for (const h of [83, 40]) for (const [nL, nR] of [[1, 3], [0, 0], [12, 9]]) {
+        const band = scorePairCx(nL, nR, h, w)
+        const wl = scoreWidth(nL, h), wr = scoreWidth(nR, h)
+        // The PAIR's extent centers (face centers alone are asymmetric when
+        // the two scores have different digit counts).
+        const centered = Math.abs((band.left - wl / 2 + band.right + wr / 2) / 2 - w / 2) <= 1
+        const ordered = band.right - band.left >= (wl + wr) / 2 // faces never overlap
+        ok(centered && ordered,
+            `the score band is one centered pair (${w}x${h}, ${nL}-${nR})`,
+            `left ${band.left} right ${band.right} of ${w}`)
+    }
+    // Non-vacuity against the first cut's quarters: a single-digit face must
+    // sit mid-table, not at w/4 and 3w/4. (A two-digit score on the 242px
+    // phone table legitimately spans most of the width — centered+ordered
+    // above is the law there, not the quarter split.)
+    for (const w of BW) {
+        const band = scorePairCx(1, 3, 83, w)
+        ok(band.left > w * 0.3 && band.right < w * 0.7,
+            `single-digit faces sit mid-table, not in the quarters (${w})`,
+            `left ${band.left} right ${band.right} of ${w}`)
+    }
+    const layout = (n, h) => {
+        const s = String(((Math.round(n) % 100) + 100) % 100)
+        const gap = Math.round(h * 0.18)
+        return [...s].reduce((a, d) => a + digitRects(Number(d), h).w, 0) + gap * (s.length - 1)
+    }
+    ok(layout(12, 44) === scoreWidth(12, 44) && layout(3, 83) === scoreWidth(3, 83)
+        && layout(0, 40) === scoreWidth(0, 40),
+        'scoreWidth equals the digit layout arithmetic (draw never drifts from the face width)')
+    ok(/scorePairCx\(/.test(idx), 'the live score draws as the centered band (#7326)')
     ok(/drawBlockTitle\(/.test(idx) && /titleFit\(/.test(idx), 'the attract title is a fitted block word-mark')
 }
 
@@ -623,7 +659,7 @@ console.log('range: the selectable max-score knob (#3565)')
         // must not be gutted in the shell.
         ok(/flashTicks/.test(idx) && /flashSide/.test(idx),
             'the cap beat is wired (flashTicks countdown + conceded-side flashSide)')
-        ok(/FIRST TO \$\{state\.range\}/.test(idx) && /drawBlockScore\(ctx, state\.width \/ 2, 70, state\.range, 22, '#ffd23f'\)/.test(idx),
+        ok(/FIRST TO \$\{state\.range\}/.test(idx) && /drawBlockScore\(ctx, state\.width \/ 2, 12 \+ scoreH \+ 18, state\.range, 22, '#ffd23f'\)/.test(idx),
             'the target chip renders during play (block-face N under the band)')
         ok(/sfx\('detent', detentVoice\(\)\)/.test(idx),
             'the RANGE dial answers a turn with a detent pip')

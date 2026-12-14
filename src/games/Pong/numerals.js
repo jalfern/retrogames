@@ -39,6 +39,30 @@ export function digitRects(d, h) {
     return { w, rects: r }
 }
 
+// Width of one score face — the same layout drawBlockScore fills (one or two
+// digits plus the inner gap), shared so the band layout computes without
+// drawing. Every digit box is h*SEG_W wide, so the face width is arithmetic.
+export function scoreWidth(n, h) {
+    const s = String(((Math.round(n) % 100) + 100) % 100)
+    const w = digitRects(0, h).w
+    const gap = Math.round(h * 0.18)
+    return s.length * w + gap * (s.length - 1)
+}
+
+// The machine's scoreboard band (#7326): the 1972 video circuit drew the
+// score as ONE centered pair of seven-segment faces at the top of the tube —
+// not two corner footnotes. Returns each face's center x so drawBlockScore's
+// own centering places them; the air between the faces is a fixed fraction of
+// the digit height, so the pair reads as one scoreboard on any table width.
+export function scorePairCx(nL, nR, h, w) {
+    const wl = scoreWidth(nL, h)
+    const wr = scoreWidth(nR, h)
+    const air = Math.round(h * 0.4)
+    const total = wl + air + wr
+    const x0 = Math.round(w / 2 - total / 2)
+    return { left: x0 + Math.round(wl / 2), right: x0 + total - Math.round(wr / 2) }
+}
+
 // A score centered at cx, top at y. One digit below ten, two above — the
 // field centers like the port's fillText did, so layout never shifts.
 // Honest wrap (#3576): a score past 99 cycles 00–99 like the 1972 video
@@ -47,7 +71,7 @@ export function drawBlockScore(ctx, cx, y, n, h, color) {
     const s = String(((Math.round(n) % 100) + 100) % 100)
     const gap = Math.round(h * 0.18)
     const rects = [...s].map((d) => digitRects(Number(d), h))
-    const total = rects.reduce((a, r) => a + r.w, 0) + gap * (rects.length - 1)
+    const total = scoreWidth(n, h)
     ctx.fillStyle = color
     let x = Math.round(cx - total / 2)
     for (const r of rects) {
