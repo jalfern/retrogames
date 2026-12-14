@@ -89,6 +89,27 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   event → soundplan), and the observatory drum wears the wheel's seeded
   point-counts (rebuilt by `updateWheel`). Same seed, same island; different
   seed, different lock.
+- `save.js` — the expedition notebook (#7193): the seed notebook (#1008) kept
+  the island; this keeps the EXPEDITION. The 1993 original held a copy's
+  progress for the lifetime of its SAVE FILE — ours held only the locks, and a
+  reload erased the walk. `serialize` snapshots the live state minus the
+  moment's fields (a leap in flight, a parked trap fate, open panels — the
+  node already swapped under the cover, so a resumed leap lands where it was
+  headed; a ride in flight re-boards at the silo, while `seated` and a reached
+  `ending` are the expedition's own), over an injectable storage — DOM-free by
+  state.js's law, so `mystcheck` drives it in Node. `loadExpedition` validates:
+  corrupt JSON, an unknown node, or codes that do not ride the seed (#1005) is
+  no save. `index.jsx` persists the live state off the sim clock, throttled to
+  one write per ~0.4 s of world time, and NEVER during attract (the tour
+  dispatches real clicks on `gs` that must not leak into the save);
+  `startPlay` resumes a valid save for THIS island — the `?seed=` pin beats the
+  notebook (#1008), so it beats the save too — anchors the save on the first
+  tick, and lands a resumed `ending` on the fate screen. `restart` re-casts a
+  new island and re-saves it (#1008's post-ending law, on the notebook), and
+  the DEV `fresh` hook re-anchors too. A blocked store (private mode) degrades
+  to per-visit play, exactly like the seed notebook. `mystcheck` proves the
+  round-trip, the moment-stripping, the seed law, the corruption and
+  degradation laws, and the watcher's junction from a resumed state.
 - `scene.js` — builds all 27 views as sibling groups spaced `GAP` apart on X;
   the camera teleports. Conventions: a node's camera faces world +z at
   `yaw 0`; spot bearings are relative degrees from there. Sea, fire, gears,
@@ -226,7 +247,7 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
 
 ## Verify
 ```bash
-npm run mystcheck            # Node: graph, every gate, all 8 pages, 4 endings, seeded locks, the ride, the wheel, the lenses, the linking starfield
+npm run mystcheck            # Node: graph, every gate, all 8 pages, 4 endings, seeded locks, the ride, the wheel, the lenses, the linking starfield, the expedition notebook
 npm run mystcheck -- --mutate # the interlocks must be able to fail (186 mutants)
 npm run mystplay             # browser (needs npm run dev): keys, travel, full win, seed wire-up, the wheel + the Spectator lenses live
 npm run mystviewcheck        # browser: every one of the 28 views framed
