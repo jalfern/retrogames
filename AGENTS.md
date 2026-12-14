@@ -45,7 +45,9 @@ lessons below keep games from shipping broken; they are not the goal.
    issues, never in STATE.md (#605): `node scripts/jonq.mjs ask --lane <lane> --title "…"
    --question "…" --option "<A>" --option "<B>" --default "<what you do anyway>"` files one
    issue per question (`waiting-jon` + `question` + `lane:<lane>`; default + 48 h deadline;
-   ≤3 open per lane; taste/priority/hard-to-undo only). Then keep building — past the
+   ≤3 open per lane; taste/priority/hard-to-undo only). Never comment bare on a
+   `question` issue — the sweep reads it as Jon's answer (#3087); factual updates go
+   through `jonq.mjs note <n>`. Then keep building — past the
    deadline the warden's sweep takes the default and records `FORGE: no answer by <date>,
    took <default>`; STATE.md just links the open question issues. `steer` on an issue by
    jalfern goes first at the next cycle boundary; `halt` on any open issue = lanes finish

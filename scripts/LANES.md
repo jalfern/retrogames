@@ -424,6 +424,10 @@ Then the rungs, in order:
    warden's sweep takes the default if the deadline passes and records
    `FORGE: no answer by <date>, took <default>`; a reply from Jon at any time,
    even late, beats the default).
+   **Never comment bare on a `question` issue** (#3087 — three false ANSWERED
+   closes came from unprefixed lane comments): factual updates go through
+   `node scripts/jonq.mjs note <n> --text "…"`, which stamps `FORGE (<lane>):`
+   and ledger-records the comment.
 7. **Wrap.**
    - **Forge slots:** Rewrite `STATE.md` (<150 lines): what shipped, next
      queued game, and an `Open questions` section that only *links* the

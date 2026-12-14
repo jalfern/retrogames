@@ -9,6 +9,9 @@
 //                           --question "…prose…" --option "keep the duplicate" \
 //                           --option "fetch a sixth CC0 body" \
 //                           --default "keep the duplicate" [--hours 48] [--dry]
+//   node scripts/jonq.mjs note <n> [--lane <lane>] --text "…"   # a lane's
+//                           #   factual update on #<n>, stamped FORGE (#3087)
+//                           #   — never comment bare on a question issue
 //   node scripts/jonq.mjs sweep [--lane games] [--dry]   # warden runs it every tick
 //   node scripts/jonq.mjs list  [--lane games] [--json]  # lanes read this at the claim step
 //   node scripts/jonq.mjs halt                            # yes|no  — does a `halt` stop the factory?
@@ -22,13 +25,15 @@
 // rarely is a cap, not an aspiration.
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
 import {
     DEFAULT_DEADLINE_HOURS, MAX_OPEN_PER_LANE, WAITING_LABEL, QUESTION_LABEL,
     claimOrder, decide, defaultComment, formatQuestion, halted, isAnswer,
     laneLabel, openQuestions, steerIssue, validateAsk,
     TITLE_ASK_SHAPE, TITLE_ASK_DAYS, titleAskBlocked,
     hasDefaultLine, unlabeledQuestions, UNLABELED_FLAG,
+    ledgerIdSet, noteStamp,
 } from './lib/jonq.mjs'
 import { computeRunway, digestText } from './lib/runway.mjs'
 import { churnLine, liveLine, sleepLine } from './sleepwatch.mjs'
@@ -44,6 +49,34 @@ function gh(args, { input } = {}) {
 // argument (invalid URL) — normalize here so both spellings work.
 const ghJson = (...args) => JSON.parse(gh(Array.isArray(args[0]) ? args[0] : args))
 
+// #3087 fix 1 — ledger provenance: the ids of the comments jonq itself
+// posts (sweep notes, default notes, malformed/unlabeled annotations, `note`
+// stamps), recorded here and hidden from answer detection (isAnswer/decide)
+// on every run. Honest provenance for the factory's own writes; the prefix
+// grammar stays the first belt, the ledger the second. /tmp/forge is the
+// lane-standard path (asleep.json, STATE parks); JONQ_LEDGER overrides for
+// the harness and other machines. A missing/unreadable file is an empty
+// ledger, never an error — the ledger is a belt, not the braces.
+const LEDGER_PATH = process.env.JONQ_LEDGER || '/tmp/forge/jonq-posted.json'
+const LEDGER_CAP = 1000
+function loadLedger() {
+    try {
+        const rows = JSON.parse(readFileSync(LEDGER_PATH, 'utf8'))
+        return Array.isArray(rows) ? rows : []
+    } catch { return [] }
+}
+let ledger = loadLedger()
+const ledgerIds = () => ledgerIdSet(ledger)
+function recordLedger(id, issue, kind) {
+    if (id == null) return
+    ledger.push({ id: String(id), issue, kind, at: new Date().toISOString() })
+    if (ledger.length > LEDGER_CAP) ledger = ledger.slice(-LEDGER_CAP)
+    try {
+        mkdirSync(dirname(LEDGER_PATH), { recursive: true })
+        writeFileSync(LEDGER_PATH, JSON.stringify(ledger, null, 1))
+    } catch { /* a dead ledger must never take the sweep down with it */ }
+}
+
 const toIssue = (i) => ({
     number: i.number,
     title: i.title,
@@ -57,8 +90,12 @@ const toIssue = (i) => ({
 const openIssues = (labels) =>
     ghJson(`repos/${REPO}/issues?state=open${labels ? `&labels=${labels}` : ''}&per_page=100`)
         .filter((i) => !i.pull_request)
+// id rides along so answer detection can be ledger-aware (#3087): the
+// ledger hides the factory's OWN comments from isAnswer/decide, never from
+// the bookkeeping checks (isDefaultNote, malformed/unlabeled dedupe) that
+// exist to SEE factory comments.
 const commentsOf = (n) => ghJson(`repos/${REPO}/issues/${n}/comments?per_page=100`)
-    .map((c) => ({ author: c.user.login, body: c.body || '', created_at: c.created_at }))
+    .map((c) => ({ id: c.id, author: c.user.login, body: c.body || '', created_at: c.created_at }))
 
 function ensureLabel(name, color = '8C9556') {
     try { gh([`repos/${REPO}/labels/${name}`]) } catch {
@@ -73,6 +110,7 @@ function parseArgs(argv) {
         if (a === '--dry' || a === '--json') opts[a.slice(2)] = true
         else if (a === '--option') opts.options.push(argv[++i])
         else if (a.startsWith('--')) opts[a.slice(2)] = argv[++i]
+        else (opts._ ||= []).push(a) // positional: `note <n> [text…]`
     }
     return opts
 }
@@ -123,14 +161,15 @@ function cmdSweep(opts, now) {
     // waiting-jon ones) so a question whose default was already taken by an
     // earlier sweep — and whose waiting-jon label was dropped — still gets
     // closed here instead of lingering as a DEFAULTED record.
-    const closeQuestion = (n, note) => {
+    const closeQuestion = (n, note, kind = 'sweep-note') => {
         if (opts.dry) { console.log(`DRY #${n} — would close: ${note}`); return }
-        gh(['repos/' + REPO + `/issues/${n}/comments`, '-f', `body=${note}`])
+        const created = ghJson(['repos/' + REPO + `/issues/${n}/comments`, '-f', `body=${note}`])
+        recordLedger(created.id, n, kind) // #3087: our own note is never an answer, ledgered or not
         gh(['-X', 'PATCH', `repos/${REPO}/issues/${n}`, '-f', 'state=closed', '-f', 'state_reason=completed'])
     }
     for (const raw of openIssues(QUESTION_LABEL)) {
         const issue = { ...toIssue(raw), comments: commentsOf(raw.number) }
-        const { state, defaultText } = decide(issue, now)
+        const { state, defaultText } = decide(issue, now, ledgerIds())
         if (opts.lane && opts.lane !== 'all' && !issue.labels.includes(laneLabel(opts.lane))) continue
         if (state === 'ANSWERED') {
             // Jon's word beats the default — the question is resolved, close it.
@@ -139,7 +178,7 @@ function cmdSweep(opts, now) {
             // Jon spoke is a comment whose CONTENT is not factory bookkeeping.
             // decide() gates on that via isAnswer/ROBOT_SHAPE; re-assert at the
             // close site so this cannot regress silently.
-            if (!issue.comments.some(isAnswer)) {
+            if (!issue.comments.some((c) => isAnswer(c, ledgerIds()))) {
                 console.log(`#${issue.number} ANSWERED with no human-shaped comment — skipped (#1418 tripwire)`)
                 continue
             }
@@ -152,7 +191,7 @@ function cmdSweep(opts, now) {
             const note = defaultComment(defaultText, now)
             if (opts.dry) { console.log(`DRY #${issue.number} overdue — ${note} + close`); actions++; continue }
             gh(['-X', 'DELETE', `repos/${REPO}/issues/${issue.number}/labels/${WAITING_LABEL}`])
-            closeQuestion(issue.number, `${note} — closing the question.`)
+            closeQuestion(issue.number, `${note} — closing the question.`, 'default-note')
             console.log(`#${issue.number} DEFAULTED — ${note} + closed`)
             actions++
         } else if (state === 'DEFAULTED') {
@@ -164,7 +203,8 @@ function cmdSweep(opts, now) {
         } else if (state === 'MALFORMED' && !issue.comments.some((c) => c.body.trim().startsWith('FORGE: malformed'))) {
             const note = 'FORGE: malformed question — no **Default:** line, so this can never time out into a decision. Edit the body (see scripts/lib/jonq.mjs) or close it.'
             if (opts.dry) { console.log(`DRY #${issue.number} malformed — annotate`); actions++; continue }
-            gh(['repos/' + REPO + `/issues/${issue.number}/comments`, '-f', `body=${note}`])
+            const created = ghJson(['repos/' + REPO + `/issues/${issue.number}/comments`, '-f', `body=${note}`])
+            recordLedger(created.id, issue.number, 'malformed-note')
             console.log(`#${issue.number} MALFORMED — annotated`)
             actions++
         }
@@ -179,8 +219,9 @@ function cmdSweep(opts, now) {
         const issue = { ...toIssue(raw), comments: commentsOf(raw.number) }
         if (!unlabeledQuestions([issue]).length) continue
         if (opts.dry) { console.log(`DRY #${issue.number} unlabeled question — annotate`); actions++; continue }
-        gh(['repos/' + REPO + `/issues/${issue.number}/comments`, '-f',
+        const created = ghJson(['repos/' + REPO + `/issues/${issue.number}/comments`, '-f',
             `body=${UNLABELED_FLAG} — this issue carries a **Default:** line but no \`question\` label, so the sweep can never resolve it (#1571). Lanes file questions only through scripts/jonq.mjs: add the \`question\` label if this is one, or drop the Default: line if it isn't.`])
+        recordLedger(created.id, issue.number, 'unlabeled-flag')
         console.log(`#${issue.number} UNLABELED QUESTION — annotated`)
         actions++
     }
@@ -190,7 +231,7 @@ function cmdSweep(opts, now) {
 function cmdList(opts) {
     const rows = openIssues(QUESTION_LABEL).map((raw) => {
         const issue = { ...toIssue(raw), comments: commentsOf(raw.number) }
-        const { state, defaultText, deadline } = decide(issue, new Date())
+        const { state, defaultText, deadline } = decide(issue, new Date(), ledgerIds())
         return { number: issue.number, title: issue.title, labels: issue.labels, state, defaultText, deadline: deadline ? deadline.toISOString() : null }
     }).filter((r) => !opts.lane || opts.lane === 'all' || r.labels.includes(laneLabel(opts.lane)))
     if (opts.json) { console.log(JSON.stringify(rows)); return }
@@ -201,12 +242,44 @@ function cmdList(opts) {
     }
 }
 
+// #3087 fix 2 — the safe channel for a lane's factual update on a question
+// issue: stamps the #1418 robot grammar (`FORGE (<lane>): …`), posts, and
+// ledger-records the id. A bare comment on a question issue is Jon's answer
+// to the sweep (#3079/#3054/#2844 — three false closes); this removes the
+// need to shape-guess lane bookkeeping.
+function cmdNote(opts, now) {
+    const positional = opts._ || []
+    const n = Number(positional[0])
+    if (!Number.isInteger(n) || n <= 0) {
+        console.error('usage: jonq.mjs note <n> [--lane <lane>] [--text "…" | text…]')
+        process.exit(2)
+    }
+    const text = opts.text != null ? opts.text : positional.slice(1).join(' ')
+    if (!text || !text.trim()) {
+        console.error('jonq note refused: empty text — a note with nothing to say is not a note')
+        process.exit(2)
+    }
+    const raw = ghJson(`repos/${REPO}/issues/${n}`)
+    const labels = (raw.labels || []).map((l) => (typeof l === 'string' ? l : l.name))
+    const lane = opts.lane || (labels.find((l) => l.startsWith('lane:')) || '').replace('lane:', '')
+    if (!lane) {
+        console.error(`jonq note refused: #${n} carries no lane: label — pass --lane <lane> so the stamp names the writer`)
+        process.exit(2)
+    }
+    const body = noteStamp(lane, text)
+    if (opts.dry) { console.log(`DRY would post on #${n}: ${body}`); return }
+    const created = ghJson(['repos/' + REPO + `/issues/${n}/comments`, '-f', `body=${body}`])
+    recordLedger(created.id, n, 'note')
+    console.log(`#${n} noted (ledger id ${created.id}): ${body}`)
+}
+
 const argv = process.argv.slice(2)
 const cmd = argv[0]
 const opts = parseArgs(argv.slice(1))
 const now = new Date()
 switch (cmd) {
     case 'ask': cmdAsk(opts, now); break
+    case 'note': cmdNote(opts, now); break
     case 'sweep': cmdSweep(opts, now); break
     case 'list': cmdList(opts); break
     case 'halt': console.log(halted(openIssues(null).map(toIssue)) ? 'yes' : 'no'); break
@@ -229,7 +302,7 @@ switch (cmd) {
         const issues = openIssues(null).map(toIssue)
         const questions = openIssues(QUESTION_LABEL).map((raw) => {
             const issue = { ...toIssue(raw), comments: commentsOf(raw.number) }
-            const { state, defaultText, deadline } = decide(issue, new Date())
+            const { state, defaultText, deadline } = decide(issue, new Date(), ledgerIds())
             return {
                 number: issue.number, title: issue.title, state, defaultText,
                 deadline: deadline ? deadline.toISOString() : null,
@@ -270,6 +343,6 @@ switch (cmd) {
         break
     }
     default:
-        console.error('usage: jonq.mjs ask|sweep|list|halt|steer|claim|digest [opts]')
+        console.error('usage: jonq.mjs ask|note|sweep|list|halt|steer|claim|digest [opts]')
         process.exit(2)
 }

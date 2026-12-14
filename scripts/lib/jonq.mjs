@@ -55,6 +55,17 @@ export const MAX_OPEN_PER_LANE = 3
 // stays an answer: it carries neither the paren-label nor the colon shape.
 export const ROBOT_SHAPE = /^(FORGE|QA|WARDEN)( \([a-z0-9 -]+\)|:)/
 
+// #3087: the audit family is robot bookkeeping too, and it bit three times —
+// `AUDIT (Claude for Jon): …` closed #3054 as ANSWERED twice and annotated
+// #2844, and `TRIAGE (Claude for Jon, 2026-12-13): …` rides on #3968. The
+// attribution inside the parens carries capitals ("Claude for Jon"), so the
+// class is `[^)]*`, not ROBOT_SHAPE's `[a-z0-9 -]+`; the delimiter rule is
+// the same (paren label or colon). Jon's OWN relay shapes stay answers —
+// "Jon (chat): …", "**Jon's answer** (relayed by Claude for Jon, …):" —
+// they open with the word Jon, never with AUDIT/TRIAGE. Case-sensitive:
+// prose like "Audit (scope): …" is not the robot's stamp.
+export const AUDIT_SHAPE = /^(AUDIT|TRIAGE)( \([^)]*\)|:)/
+
 export const laneLabel = (lane) => `lane:${lane}`
 const has = (issue, label) => (issue.labels || []).includes(label)
 const isOpen = (issue) => issue.state === 'open'
@@ -133,9 +144,35 @@ export function validateAsk({ lane, title, question, options = [], defaultText }
 }
 
 // ---- per-question state -----------------------------------------------
-export const isAnswer = (comment) => !ROBOT_SHAPE.test(String(comment.body || '').trim())
+// #3087: an answer is neither lane bookkeeping (ROBOT_SHAPE) nor an
+// AUDIT/TRIAGE note (AUDIT_SHAPE). Both gates live here so the sweep's
+// close-site tripwire re-asserts the same union.
+//
+// #3087 fix 1: `ledgeredIds` (optional Set of comment ids the factory
+// recorded when it posted them) hides the factory's OWN comments from
+// answer detection even if their prefix regresses. It applies to answer
+// detection ONLY — isDefaultNote / the malformed / unlabeled bookkeeping
+// checks must still SEE those comments, so decide() never strips wholesale.
+export const isAnswer = (comment, ledgeredIds = null) => {
+    if (ledgeredIds && ledgeredIds.has(String(comment.id))) return false
+    const body = String(comment.body || '').trim()
+    return !ROBOT_SHAPE.test(body) && !AUDIT_SHAPE.test(body)
+}
 export const isDefaultNote = (comment) => String(comment.body || '').trim().startsWith('FORGE: no answer')
 export const isOverdue = (deadline, now) => !!deadline && now.getTime() > deadline.getTime()
+
+// ---- ledger provenance (#3087 fix 1) -----------------------------------
+// The CLI records the comment ids IT posts (sweep notes, default notes,
+// annotations, `note` stamps): honest provenance for the factory's own
+// writes, independent of prefix shape. Pure half — the ledger file IO
+// lives in scripts/jonq.mjs.
+export const ledgerIdSet = (rows) => new Set((rows || []).map((r) => String(r.id)))
+
+// The stamped comment `jonq.mjs note` posts: a lane's factual update on a
+// question issue, in the #1418 robot grammar so the sweep can never read it
+// as Jon's reply. Bare comments on question issues are the #3079/#3054
+// class — this is the safe channel that replaces shape-guessing them.
+export const noteStamp = (lane, text) => `FORGE (${lane}): ${String(text).trim()}`
 
 export const defaultComment = (defaultText, now = new Date()) =>
     `FORGE: no answer by ${now.toISOString().slice(0, 10)}, took ${defaultText}`
@@ -145,10 +182,10 @@ export const defaultComment = (defaultText, now = new Date()) =>
 // ANSWERED  — Jon (or Claude) spoke; his word beats the default, even late
 // DEFAULTED — the default was taken; the question is a record, not a block
 // MALFORMED — no **Default:** line to fall back on; a lane must fix or close it
-export function decide(issue, now = new Date()) {
+export function decide(issue, now = new Date(), ledgeredIds = null) {
     const { defaultText, deadline } = parseQuestion(issue.body)
     const comments = issue.comments || []
-    const answered = comments.some(isAnswer)
+    const answered = comments.some((c) => isAnswer(c, ledgeredIds))
     const defaulted = comments.some(isDefaultNote)
     const state = answered ? 'ANSWERED'
         : defaulted ? 'DEFAULTED'
