@@ -948,7 +948,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // here), then RE-CENTER pins the pose in the player's hands as neutral.
     const tiltPill = 'rounded-full px-3 py-2 ring-1 text-white font-bold ring-1 ' + glass
     const tiltWidget = (
-        <div className="flex flex-col items-center gap-1 select-none pb-1">
+        <div className="pointer-events-auto flex flex-col items-center gap-1 select-none pb-1">
             {tiltOn ? (
                 <button data-vc="tilt-recenter" className={`${tiltPill} bg-emerald-500/30`} onClick={recenterTilt}>RE-CENTER</button>
             ) : (
@@ -1040,7 +1040,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         </div>
     )
     const fullLeft = (
-        <div className="flex items-end select-none" style={{ gap: sz.gap }}>
+        <div className="pointer-events-auto flex items-end select-none" style={{ gap: sz.gap }}>
             <div className="flex flex-col items-center gap-1">
                 {(shL2 || shL) ? (
                     <div className="flex items-end" style={{ gap: sz.gap }}>{shL2 && shChip(shL2)}{shL && shChip(shL)}</div>
@@ -1063,12 +1063,12 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const stackRows = stackFull ? (
         <>
             {(shL2 || shL || shR || shR2) ? (
-                <div className="flex justify-between items-end select-none" style={{ gap: sz.gap }}>
+                <div className="pointer-events-auto flex justify-between items-end select-none" style={{ gap: sz.gap }}>
                     <div className="flex items-end" style={{ gap: sz.gap }}>{shL2 && shChip(shL2)}{shL && shChip(shL)}</div>
                     <div className="flex items-end" style={{ gap: sz.gap }}>{shR && shChip(shR)}{shR2 && shChip(shR2)}</div>
                 </div>
             ) : null}
-            <div className="flex justify-between items-center select-none" style={{ gap: sz.gap }}>
+            <div className="pointer-events-auto flex justify-between items-center select-none" style={{ gap: sz.gap }}>
                 <div className="relative shrink-0" style={{ width: dFull, height: dFull }}>
                     <span aria-hidden="true" className="absolute rounded-full border border-white/25 pointer-events-none" style={{ left: -8, top: -8, right: -8, bottom: -8 }} />
                     {fullDpadBox}
@@ -1078,7 +1078,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     {faceGrid}
                 </div>
             </div>
-            <div className="flex justify-start select-none">{fullStickBox}</div>
+            <div className="pointer-events-auto flex justify-start select-none">{fullStickBox}</div>
         </>
     ) : null
 
@@ -1129,12 +1129,19 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 />
             ) : null}
             {stickZone}
+            {/* #7238 — the bar is CHROME, not a control surface: the root is
+                pointer-transparent and only the interactive clusters opt back
+                in (pointer-events inherits). A full-width pointer-events-auto
+                slab swallowed every touch in the bottom band — where thumbs
+                rest on a phone — so the floating stick (z-40) below could
+                never anchor there, and taps meant for the shell's tap-to-start
+                died on the bar's empty flex space. */}
             <div
                 data-vc="1"
                 data-skin={skinId}
                 data-portrait={stackFull ? 'stack' : undefined}
                 data-full={!stackFull && tFull ? '1' : undefined}
-                className={`fixed flex ${stackFull ? 'flex-col items-stretch gap-1.5' : 'justify-between items-end'} z-50 pointer-events-auto select-none`}
+                className={`fixed flex ${stackFull ? 'flex-col items-stretch gap-1.5' : 'justify-between items-end'} z-50 pointer-events-none select-none`}
                 style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', bottom: 'calc(0.5rem + env(safe-area-inset-bottom))', padding: '0 calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left))' }}
                 ref={padRef}
             >
@@ -1158,7 +1165,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     <div
                         data-vc="fixedstick"
                         ref={fsZoneRef}
-                        className="relative touch-none select-none"
+                        className="pointer-events-auto relative touch-none select-none"
                         style={{ width: sz.stick, height: sz.stick }}
                         onTouchStart={fsTS}
                         onTouchMove={fsTM}
@@ -1180,7 +1187,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         />
                     </div>
                 ) : diag ? (
-                    <div data-vc="diag" className="grid grid-cols-2 gap-1">
+                    <div data-vc="diag" className="pointer-events-auto grid grid-cols-2 gap-1">
                         {[['ul', '↖'], ['ur', '↗'], ['dl', '↙'], ['dr', '↘']].map(([k, sym]) => (
                             <button
                                 key={k}
@@ -1196,7 +1203,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     <div
                         data-vc="dpadgate"
                         ref={dgZoneRef}
-                        className="relative touch-none select-none"
+                        className="pointer-events-auto relative touch-none select-none"
                         style={{ width: sz.stick, height: sz.stick }}
                         onTouchStart={dgTS}
                         onTouchMove={dgTM}
@@ -1222,7 +1229,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     <div
                         data-vc="dpad"
                         ref={dPadRef}
-                        className="relative touch-none select-none"
+                        className="pointer-events-auto relative touch-none select-none"
                         style={{ width: sz.stick, height: sz.stick }}
                         onTouchStart={dTS}
                         onTouchMove={dTM}
@@ -1259,14 +1266,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     pointer so shoulder+face combos work. Only buttons the game
                     declares are drawn; verbs keep their labels (#906). */}
                 {diamond ? (
-                    <div className="flex flex-col items-end select-none" style={{ gap: sz.gap }}>
+                    <div className="pointer-events-auto flex flex-col items-end select-none" style={{ gap: sz.gap }}>
                         {(shR || shR2) ? (
                             <div className="flex items-end" style={{ gap: sz.gap }}>{shR && shChip(shR)}{shR2 && shChip(shR2)}</div>
                         ) : null}
                         {faceGrid}
                     </div>
                 ) : thirdAction ? (
-                    <div className="flex items-end select-none" style={{ gap: sz.gap }}>
+                    <div className="pointer-events-auto flex items-end select-none" style={{ gap: sz.gap }}>
                         <div
                             ref={cBtnRef}
                             data-vc="c"
@@ -1315,7 +1322,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     <div
                         data-vc="actzone"
                         ref={actZoneRef}
-                        className="flex items-end touch-none select-none"
+                        className="pointer-events-auto flex items-end touch-none select-none"
                         style={{ gap: sz.gap, paddingBottom: Math.round(sz.gap * 0.5), paddingRight: Math.round(sz.gap * 0.5) }}
                         onTouchStart={aTS}
                         onTouchMove={aTM}

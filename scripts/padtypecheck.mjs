@@ -245,13 +245,19 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
         // a stick game — the gamepad bridge already drives those titles with
         // the left-stick axes, so pad, stick and tilt all mean one vector. A
         // tilt grant on a layout: 'dpad' title would fork the semantics.
-        const padBlocks = [...src.matchAll(/path: '([^']+)',\s*pad: \{((?:[^{}]|\{[^{}]*\})*)\}/g)]
-        const tiltPaths = padBlocks.filter((m) => /supports: \[[^\]]*'tilt'[^\]]*\]/.test(m[2])).map((m) => m[1]).sort()
+        // #7238: a pad block does not have to sit directly under `path:` — the
+        // flagship sweep slipped `showcase: 'flagship'` between them (MM, SSX),
+        // and the adjacency regex went blind to exactly those two titles. Pair
+        // every registry path with its entry block (blockOf) instead.
+        const padBlocks = [...src.matchAll(/path: '([^']+)'/g)]
+            .map((m) => [m[1], blockOf(m[1])])
+            .filter(([, block]) => /pad: \{/.test(block))
+        const tiltPaths = padBlocks.filter(([, block]) => /supports: \[[^\]]*'tilt'[^\]]*\]/.test(block)).map(([p]) => p).sort()
         ok(tiltPaths.join(',') === '/comet-drift,/comet-drift-hd,/marble-madness,/marble-rush,/mario-kart,/ssx', `exactly the tilt shelf: ${tiltPaths.join(',')}`)
-        for (const m of padBlocks) {
-            if (!/supports: \[[^\]]*'tilt'[^\]]*\]/.test(m[2])) continue
-            ok(!/method: 'dpad'|layout: 'dpad'/.test(m[2]), `${m[1]} is tilt-capable AND stick-based (shouldUseStick true — one stick semantic across pad and tilt)`)
-            ok(/analog: true/.test(m[2]), `${m[1]} consumes the analog vector tilt writes`)
+        for (const [p, block] of padBlocks) {
+            if (!/supports: \[[^\]]*'tilt'[^\]]*\]/.test(block)) continue
+            ok(!/method: 'dpad'|layout: 'dpad'/.test(block), `${p} is tilt-capable AND stick-based (shouldUseStick true — one stick semantic across pad and tilt)`)
+            ok(/analog: true/.test(block), `${p} consumes the analog vector tilt writes`)
         }
     }
     // #3129 rollout tail 2 — pointer supports (taste calls). A game may offer
