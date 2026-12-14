@@ -259,6 +259,16 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   `emberwoodcheck` gates it in the sim (loop legality, halt+hold, personal halt,
   off-tile hail, save roundtrip, hash, determinism) and live in Chrome (travel
   distance, heading-true facing, gait above the idle band, ±9% bounds).)
+- The vale's town was not safe ground: `ow-11` carried a cinderling at the
+  town's southeast that respawned on re-entry and hunted the player between
+  the shop, the signposts and the keeper's counter — observed in live play
+  beating a player down mid-hail (3/3 -> 1/3 hearts during the sweep that
+  opened the shop) and killing four idle runs, with death respawning back
+  into the same patrol. — **CLOSED by #7379** (the town carries no monsters;
+  `emberwoodcheck` pins the rule two ways: the world data holds no enemy on
+  the hub screen, and 900 idle ticks in town leave hearts untouched with no
+  living foe on screen — proved red by re-planting the cinderling for one
+  run.)
 
 ## Act two — Ashfell Ascent and the Hollow Spire (#1044)
 

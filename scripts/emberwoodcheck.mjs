@@ -431,6 +431,19 @@ function arcScript(seed) {
     ok(signs.length >= 3, `town has ${signs.length} signposts (both entrances + shop)`)
 }
 {
+    // #7379 safe ground: the town carries no monsters. The hub screen held a
+    // cinderling that respawned on re-entry and hunted the player mid-shop and
+    // mid-sign; death respawns back into town, so a patrol there is a loop.
+    const town = SCREENS['ow-11']
+    ok(!(town.enemies || []).length, `the town carries no monsters in the world data (${(town.enemies || []).length} on ow-11)`)
+    const s = createSim(7)
+    spawnRoom(s, 'ow-11', [8, 6])
+    const hp0 = s.hero.hp
+    for (let i = 0; i < 900; i++) stepSim(s, inp({}))
+    ok(s.screen === 'ow-11' && s.hero.hp === hp0 && !s.enemies.some((e) => !e.dead),
+        `900 idle ticks in town: hearts untouched (${s.hero.hp}/${hp0}), no living foe on screen (${s.enemies.length})`)
+}
+{
     // ember blade: shop-bought, doubles the sword, boss rules untouched
     const s = createSim(7)
     spawnRoom(s, 'd1-e0', [7, 8])
