@@ -858,10 +858,39 @@ export function decide(gs, idx = 0) {
             // jump window: the rise closes 4.4t-0.11t² against the bubble's
             // 0.42t float — from dy -48 the apex grazes the contact band,
             // from shallower than -8 the bubble is already at head height
-            inp.up = true
-            if (dx > 4) inp.right = true
-            else if (dx < -4) inp.left = true
-            return inp
+            //
+            // #7395: this is a commit, and commits scan (#7315's rule). The
+            // rise crosses the row ABOVE — a walker parked there is outside
+            // the dodge's dy<24 band by design (#7138: it cannot touch a
+            // grounded pilot) but sits in the apex kill corridor: the L4
+            // tArr-2475 death pop-jumped RU under a r6 zenchan at dy 32 and
+            // met it mid-rise; the dodge then rolled every candidate as a
+            // death, honestly, two ticks late. Scan the flight like 1b —
+            // floaters by their exact sweep (widened by the jump's drift
+            // toward the bubble), the rest by the radial gate — and fall
+            // through to the rollout (B) when threatened: it prices the jump
+            // (and the wait) on the real sim, same tick.
+            const arc = huntArc(p, 56)
+            let land = arc.length - 1
+            for (let k = 2; k < arc.length; k++) if (arc[k] >= p.y) { land = k; break }
+            let popThreat = false
+            for (const o of free) {
+                if (o.state === 'float') {
+                    const op = floatPath(o, gs.levelT, land)
+                    for (let t = 0; t <= land; t++) {
+                        if (Math.abs(op[t].x - p.x) < 14 + Math.abs(dx) && Math.abs(op[t].y - arc[t]) < 13) { popThreat = true; break }
+                    }
+                } else if (o.y > p.y - 60 && o.y < p.y + 13 && Math.abs(o.x - p.x) < 120) {
+                    popThreat = true
+                }
+                if (popThreat) break
+            }
+            if (!popThreat) {
+                inp.up = true
+                if (dx > 4) inp.right = true
+                else if (dx < -4) inp.left = true
+                return inp
+            }
         }
         if (Math.abs(dy) < 13 && Math.abs(dx) <= 26) {
             if (dx > 0) inp.right = true
@@ -944,17 +973,33 @@ export function decide(gs, idx = 0) {
             let score = 0
             let diedAt = -1
             let done = false
+            let popped = -1
             for (let k = 0; k < horizon && !done; k++) {
                 step(c, roll(cand))
-                for (let j = evFrom; j < c.events.length; j++) {
-                    const t = c.events[j].type
-                    if (t === 'pop') { score += 1000 + (horizon - k) * 2; done = true; break }
-                    if (t === 'escape') { score -= 200; done = true; break } // the target is gone angry
+                if (popped < 0) {
+                    for (let j = evFrom; j < c.events.length; j++) {
+                        const t = c.events[j].type
+                        if (t === 'pop') { score += 1000 + (horizon - k) * 2; popped = k; break }
+                        if (t === 'escape') { score -= 200; done = true; break } // the target is gone angry
+                    }
+                    evFrom = c.events.length
                 }
-                evFrom = c.events.length
-                if (done) break
                 const cp = c.players[idx]
                 if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
+                if (popped >= 0) {
+                    // #7395: a pop is not the end of the story. The old rollout
+                    // stopped AT the pop event — an AIR pop left the pilot
+                    // mid-arc and the arc's rest was invisible: the L4
+                    // tArr-2475 death RU-popped the bubble at k=3 and rose into
+                    // the r6 zenchan's bounce at k=5, priced a clean win. A pop
+                    // that kills you next tick is not a win. Air pops now roll
+                    // the arc's remainder (36 ticks — rise + fall); a death in
+                    // the tail prices the candidate as the death it is. Ground
+                    // pops stop as before (the dodge owns the row pre-pop).
+                    if (cp.onGround || k - popped >= 36) { done = true; break }
+                    continue
+                }
+                if (done) break
                 if (k % 5 === 4) {
                     const tb = c.bubbles.find((x) => x.id === b.id)
                     if (!tb) { score -= 100; break } // popped/escaped without an event we can see
@@ -1153,11 +1198,12 @@ function steer(gs, p, pr, pc, tr, tc, inp) {
     // cell EVERY tick, and that cell flips as the pilot crosses a column
     // boundary mid-jump — the planned leg alternates and the pilot
     // limit-cycles (the L8 door run: RU/LU/R/L at cols 9-10 for 5000 ticks
-    // under an open door, Blubba collected at ramp 1.45). While airborne,
-    // the horizontal leg commits to the drift already begun (vx is the
-    // previous tick's command) — the gates priced the jump before it
-    // started, so the leg it started is the leg that was chosen. The
-    // vertical leg still reads the path.
+    // under an open door, Blubba collected at ramp 1.45; and the L20 boss
+    // hunt: the jump-fire drift flip-flopped mid-flight and landed 1 of 3
+    // hits). While airborne, the horizontal leg commits to the drift already
+    // begun (vx is the previous tick's command) — the gates priced the jump
+    // before it started, so the leg it started is the leg that was chosen.
+    // The vertical leg still reads the path.
     const air = !p.onGround
     const drift = () => {
         if (p.vx > 0.05) inp.right = true
