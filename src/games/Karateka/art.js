@@ -3,6 +3,8 @@
 // calm white-clad master, one enforcer short of the gate. Every pixel drawn
 // in code, no assets. No font or palette is imported: this table is ours.
 
+import { MOVES, GROUND_Y } from './sim.js'
+
 export const PAL = {
     skyTop: '#160b26',
     skyHorizon: '#c44e1c',
@@ -23,6 +25,7 @@ export const PAL = {
     rimRockHi: '#6b4a2a',
     rimDark: '#241708',
     ikinskin: '#c8895a',
+    skinShade: '#9c6238',
     ikinDark: '#8a5636',
     gi: '#f0e6d2',
     giHi: '#fffaf0',
@@ -260,178 +263,235 @@ export function paintBridge(ctx, W, gapX) {
 }
 
 // ------------------------------------------------------------ figures ----
+// Both fighters are drawn in one pixel language: 2 px limbs on a 22 px body,
+// feet planted on DECK, gi torso + belt + head with a hair cap, and every
+// sim state gets a distinct silhouette. Attacks are phased off the sim's own
+// windup/active/recover clocks (MOVES), so the strike reads before it lands.
+// The character breathes: a 1 px bob on idle and block, a 4-frame stride on
+// walk. Nothing here touches the simulation — poses follow gs state only.
 
-// Every figure is drawn as code-visible shapes, 3-frame cycles. The
-// character breathes: a 2px vertical bounce on idle, a 4px sway on walk.
+const DECK = GROUND_Y
+
+// walk stride, 4 frames: [backFootX, backW, frontFootX, frontW] foot lifts
+// come from the frame index below.
+const STRIDE = [
+    [-5, 2, 3, 2],   // stride: back leg trailing, front leg reaching
+    [-2, 2, 1, 2],   // pass: legs under the body
+    [3, 2, -5, 2],   // stride, swapped
+    [1, 2, -2, 2],   // pass, other leg lifted
+]
+
+// Akira, the white gi. Origin at the feet centre on DECK, facing +x.
 function drawPlayer(ctx, p, t) {
-    const x = Math.round(p.x), y = 118 - 14 // feet at deck, head above
-    const lean = p.face >= 0 ? 0 : 0
-    const frame = p.state === 'walk' ? Math.floor(t / 4) % 2 : 0
-    const attack = p.state === 'attack'
-    const block = p.state === 'block'
-    const stagger = p.state === 'stagger'
-    const downed = p.state === 'downed'
+    const x = Math.round(p.x)
+    const st = p.state
     ctx.save()
-    ctx.translate(x, 0)
-    ctx.translate(0, y)
+    ctx.translate(x, DECK)
     if (p.face < 0) ctx.scale(-1, 1)
 
-    // body — gi torso: white with black belt, dark shade on the back side
-    const torso = attack ? (p.move === 'throw' ? 4 : 5) : 6
-    ctx.fillStyle = PAL.gi
-    ctx.fillRect(-3, -torso, 6, torso - 1)
-    ctx.fillStyle = PAL.giHi
-    ctx.fillRect(-3, -torso, 2, 1)
-    ctx.fillStyle = PAL.giShade
-    ctx.fillRect(2, -torso + 1, 1, torso - 1)
-    // belt — black band across the waist
-    ctx.fillStyle = PAL.belt
-    ctx.fillRect(-3, -3, 6, 2)
-    // legs
-    ctx.fillStyle = PAL.gi
-    if (downed) {
-        ctx.fillRect(-8, -2, 9, 2)
-        ctx.fillRect(1, -2, 8, 2)
-    } else if (stagger) {
-        ctx.fillRect(-2, torso + 0, 2, 3)
-        ctx.fillRect(2, 1, 3, 2)
-    } else if (block) {
-        ctx.fillRect(-4, 1, 3, 3)
-        ctx.fillRect(2, 1, 3, 3)
-    } else if (frame) {
-        ctx.fillRect(-4, 1, 2, 3)
-        ctx.fillRect(2, 2, 2, 2)
-    } else {
-        ctx.fillRect(-3, 1, 2, 3)
-        ctx.fillRect(2, 1, 2, 3)
+    if (st === 'downed') {
+        // lying on the deck: gi horizontal, head away from the foe
+        ctx.fillStyle = PAL.giShade
+        ctx.fillRect(-9, -4, 10, 4)
+        ctx.fillStyle = PAL.gi
+        ctx.fillRect(-9, -4, 10, 2)
+        ctx.fillStyle = PAL.belt
+        ctx.fillRect(-4, -4, 2, 4)
+        ctx.fillStyle = PAL.ikinskin
+        ctx.fillRect(-13, -4, 4, 3)
+        ctx.fillStyle = PAL.hair
+        ctx.fillRect(-13, -5, 4, 1)
+        ctx.fillStyle = PAL.gi
+        ctx.fillRect(1, -3, 8, 2)
+        ctx.restore()
+        return
     }
-    // head — skin, calm hair
-    const hy = -torso - 4
-    ctx.fillStyle = PAL.ikinskin
-    ctx.fillRect(-2, hy, 4, 4)
-    ctx.fillStyle = PAL.hair
-    ctx.fillRect(-2, hy - 1, 4, 2)
-    // arms by pose
+
+    const bob = (st === 'idle' || st === 'block') ? (Math.floor(t / 22) % 2) : 0
+    const attack = st === 'attack'
+    const m = attack ? MOVES[p.move] : null
+    // phase off the sim's own clocks: 0 windup, 1 active, 2 recover
+    const phase = attack ? (p.stateT < m.windup ? 0 : p.stateT < m.windup + m.active ? 1 : 2) : -1
+    const kick = attack && p.move === 'kick'
+    // lean: into the strike on active, cocked back on windup, recoil on stagger
+    const lean = attack ? (phase === 1 ? 2 : phase === 0 ? -1 : 0) : st === 'stagger' ? -2 : 0
+    const hipY = -8 - bob + (st === 'block' ? 1 : 0)
+
+    // ---- legs, planted on the deck ----
     ctx.fillStyle = PAL.gi
-    if (attack) {
-        const len = p.move === 'throw' ? 11 : p.move === 'kick' ? 3 : 8
-        if (p.move === 'punch' || p.move === 'throw') {
-            ctx.fillRect(len - 3, -torso - 1, len, 2)
-            ctx.fillStyle = PAL.ikinskin
-            ctx.fillRect(len - 1, -torso - 1, 2, 2)
-        }
-        if (p.move === 'kick') {
-            ctx.fillRect(-3, 2, 3, 3)
-            ctx.fillStyle = PAL.gi
-            ctx.fillRect(1, 2, len, 2)
-            ctx.fillStyle = PAL.ikinskin
-            ctx.fillRect(len - 2, 2, 2, 2)
-        }
-        if (p.move === 'throw') {
-            // the two-hand clasp
-            ctx.fillRect(6, -torso - 2, 4, 2)
-            ctx.fillStyle = PAL.ikinskin
-            ctx.fillRect(10, -torso - 2, 2, 2)
-        }
-        // back arm tucked
-        ctx.fillStyle = PAL.giShade
-        ctx.fillRect(-4, -torso - 1, 2, 4)
-    } else if (block) {
-        ctx.fillStyle = PAL.gi
-        ctx.fillRect(-4, -torso - 1, 3, 2)
-        ctx.fillRect(2, -torso - 1, 3, 2)
-        ctx.fillStyle = PAL.giHi
-        ctx.fillRect(-4, -torso - 2, 3, 1)
-    } else if (stagger || downed) {
-        ctx.fillStyle = PAL.giShade
-        ctx.fillRect(-4, -torso - 1, 3, 4)
-        ctx.fillRect(2, -torso, 3, 4)
+    const leg = (fx, w, lift) => { if (w > 0) ctx.fillRect(fx, hipY, w, -hipY - lift) }
+    if (kick) {
+        if (phase === 0) { leg(-4, 2, 0); leg(1, 3, 5) }        // knee cocked up
+        else if (phase === 1) { leg(-4, 2, 0); ctx.fillRect(1, -7, 8, 2); ctx.fillStyle = PAL.ikinskin; ctx.fillRect(8, -7, 2, 2); ctx.fillStyle = PAL.gi }
+        else { leg(-4, 2, 0); leg(1, 3, 3) }                    // leg dropping
+    } else if (st === 'walk') {
+        const s = STRIDE[Math.floor(t / 5) % 4]
+        leg(s[0], s[1], Math.floor(t / 5) % 4 === 1 || Math.floor(t / 5) % 4 === 3 ? 1 : 0)
+        leg(s[2], s[3], Math.floor(t / 5) % 4 === 1 || Math.floor(t / 5) % 4 === 3 ? 0 : 1)
+    } else if (st === 'block') {
+        leg(-4, 2, 0); leg(2, 2, 0)                             // knees bent, feet wide
+    } else if (st === 'stagger') {
+        leg(-5, 2, 0); leg(1, 2, 0)                             // trailing stance
+    } else if (attack) {
+        leg(-4, 2, 0); leg(2 + lean, 2, 0)                      // lunge on active
     } else {
-        const sway = frame ? 1 : 0
-        ctx.fillStyle = PAL.gi
-        ctx.fillRect(-4, -torso - 1 + sway, 3, 5)
-        ctx.fillRect(2, -torso - 1 - sway, 3, 5)
+        leg(-4, 2, 0); leg(2, 2, 0)                             // guard stance
+    }
+
+    // ---- torso: gi with collar shade, belt with a hanging tail ----
+    const tx = -3 + lean
+    ctx.fillStyle = PAL.gi
+    ctx.fillRect(tx, hipY - 8, 6, 8)
+    ctx.fillStyle = PAL.giHi
+    ctx.fillRect(tx, hipY - 8, 2, 1)
+    ctx.fillStyle = PAL.giShade
+    ctx.fillRect(tx + 5, hipY - 7, 1, 7)
+    ctx.fillRect(tx + 2, hipY - 8, 1, 3)                        // collar line
+    ctx.fillStyle = PAL.belt
+    ctx.fillRect(tx, hipY - 2, 6, 2)
+    ctx.fillRect(tx - 1, hipY, 1, 3)                            // belt tail
+
+    // ---- head: skin, hair cap, one eye pixel for a facing read ----
+    const hy = hipY - 13
+    ctx.fillStyle = PAL.ikinskin
+    ctx.fillRect(tx + 1, hy, 4, 4)
+    ctx.fillStyle = PAL.hair
+    ctx.fillRect(tx + 1, hy - 1, 4, 2)
+    ctx.fillRect(tx, hy, 1, 3)
+    ctx.fillStyle = PAL.belt
+    ctx.fillRect(tx + 4, hy + 1, 1, 1)                          // eye
+
+    // ---- arms by pose ----
+    const arm = (ax, ay, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(tx + ax, ay, w, h) }
+    const fist = (fx, fy) => { ctx.fillStyle = PAL.ikinskin; ctx.fillRect(tx + fx, fy, 2, 2) }
+    if (attack) {
+        if (p.move === 'punch') {
+            if (phase === 0) { arm(-1, -12, 3, 2, PAL.gi); fist(-2, -13) }          // cocked at the chest
+            else if (phase === 1) { arm(3, -13, 8, 2, PAL.gi); fist(10, -13) }      // full extension
+            else { arm(3, -13, 4, 2, PAL.gi); fist(6, -13) }                        // pulling back
+        } else if (p.move === 'throw') {
+            if (phase === 0) { arm(0, -17, 5, 2, PAL.gi); fist(4, -18) }            // clasped overhead
+            else if (phase === 1) { arm(3, -13, 7, 2, PAL.gi); fist(9, -12) }       // swung down-forward
+            else { arm(2, -11, 4, 2, PAL.gi) }
+        }
+        arm(-5, -12, 2, 4, PAL.giShade)                                             // back arm tucked
+    } else if (st === 'block') {
+        arm(3, -15, 2, 6, PAL.gi)
+        arm(5, -13, 2, 6, PAL.giHi)                                                 // crossed forearms
+        arm(-5, -11, 2, 4, PAL.giShade)
+    } else if (st === 'stagger') {
+        arm(-6, -13, 3, 2, PAL.giShade)
+        arm(-5, -10, 3, 2, PAL.giShade)
+    } else if (st === 'walk') {
+        arm(3, -13, 2, 5, PAL.gi)
+        fist(3, -14)
+        arm(-5, -12, 2, 4, PAL.giShade)
+    } else {
+        // idle guard: lead forearm up, rear fist at the hip, breath bob
+        arm(3, -14 + bob, 2, 5, PAL.gi)
+        fist(3, -15 + bob)
+        arm(-5, -12, 2, 4, PAL.giShade)
     }
     ctx.restore()
 
     // stagger flash — a small impact notch under the figure
-    if (stagger) {
-        ctx.fillStyle = 'rgba(255,120,40,' + (0.6) + ')'
-        ctx.fillRect(x - 4, 118 - 2, 8, 2)
+    if (st === 'stagger') {
+        ctx.fillStyle = 'rgba(255,120,40,0.6)'
+        ctx.fillRect(x - 4, DECK - 2, 8, 2)
     }
-    void lean
-    void t
 }
 
+// The enforcer: bulkier than Akira (8 px torso), maroon gi, grey war-band
+// with a fluttering tail. Same pixel language, same DECK plant.
 function drawEnemy(ctx, e, t) {
     const x = Math.round(e.x)
-    const deck = 118
-    const downed = e.state === 'downed'
-    const telegraph = e.state === 'telegraph'
-    const swing = e.state === 'swing'
-    const hit = e.state === 'hit'
+    const st = e.state
     ctx.save()
-    ctx.translate(x, 0)
-    if (e.face < 0) ctx.scale(-1, 1) // facing the player
-    // legs
-    ctx.fillStyle = PAL.foeShade
-    if (downed) {
-        ctx.fillRect(-8, deck - 2, 9, 2)
-        ctx.fillRect(1, deck - 2, 8, 2)
-    } else {
-        const walk = e.state === 'idle' && Math.floor(t / 5) % 2
-        ctx.fillRect(-4, deck - 4, 3, 4)
-        ctx.fillRect(2, deck - (walk ? 2 : 4), 3, walk ? 2 : 4)
-    }
-    // torso — maroon gi, shade on the back, grey headband
-    const torsoH = 7
-    const hy = deck - 4 - torsoH
-    ctx.fillStyle = PAL.foeGi
-    ctx.fillRect(-3, hy, 6, torsoH)
-    ctx.fillStyle = PAL.foeGiHi
-    ctx.fillRect(-3, hy, 2, 2)
-    ctx.fillStyle = PAL.foeShade
-    ctx.fillRect(2, hy + 1, 1, torsoH - 1)
-    // belt
-    ctx.fillStyle = '#181014'
-    ctx.fillRect(-3, hy + 4, 6, 2)
-    // head
-    const headY = hy - 4
-    ctx.fillStyle = PAL.ikinskin
-    if (downed) ctx.fillRect(9, deck - 3, 4, 3)
-    else ctx.fillRect(-2, headY, 4, 4)
-    if (downed) {
-        ctx.fillStyle = PAL.hair
-        ctx.fillRect(9, deck - 4, 4, 1)
-    } else {
-        // the grey war-band, hair slicked back
-        ctx.fillStyle = PAL.foeBand
-        ctx.fillRect(-2, headY + 1, 4, 1)
-        ctx.fillStyle = PAL.hair
-        ctx.fillRect(-2, headY, 4, 2)
-    }
-    // arms: telegraph = raised back with shake; swing = extended low
-    ctx.fillStyle = PAL.foeGi
-    if (telegraph) {
-        const shake = Math.floor(t / 2) % 2 ? 1 : 0
-        ctx.fillRect(-1, hy - 6 + shake, 5, 2)
+    ctx.translate(x, DECK)
+    if (e.face < 0) ctx.scale(-1, 1)
+
+    if (st === 'downed') {
+        ctx.fillStyle = PAL.foeShade
+        ctx.fillRect(-9, -4, 11, 4)
+        ctx.fillStyle = PAL.foeGi
+        ctx.fillRect(-9, -4, 11, 2)
+        ctx.fillStyle = '#181014'
+        ctx.fillRect(-3, -4, 2, 4)
         ctx.fillStyle = PAL.ikinskin
-        ctx.fillRect(4, hy - 6 + shake, 2, 2)
+        ctx.fillRect(-13, -4, 4, 3)
+        ctx.fillStyle = PAL.hair
+        ctx.fillRect(-13, -5, 4, 1)
+        ctx.fillStyle = PAL.foeShade
+        ctx.fillRect(2, -3, 8, 2)
+        ctx.restore()
+        return
+    }
+
+    const telegraph = st === 'telegraph'
+    const swing = st === 'swing'
+    const hit = st === 'hit'
+    const shake = telegraph ? (Math.floor(t / 2) % 2 ? 1 : 0) : 0
+    const lean = swing ? 2 : hit ? -2 : 0
+    const bob = st === 'idle' ? (Math.floor(t / 26) % 2) : 0
+    const hipY = -9 - bob
+
+    // ---- legs ----
+    ctx.fillStyle = PAL.foeShade
+    if (st === 'idle') {
+        const sh = Math.floor(t / 5) % 2                          // the approach shuffle
+        ctx.fillRect(-4, hipY, 3, -hipY - (sh ? 1 : 0))
+        ctx.fillRect(2, hipY, 3, -hipY - (sh ? 0 : 1))
     } else if (swing) {
-        ctx.fillRect(2, hy - 2, 9, 2)
-        ctx.fillStyle = PAL.ikinskin
-        ctx.fillRect(10, hy - 2, 2, 2)
-    } else if (hit) {
-        ctx.fillStyle = PAL.foeShade
-        ctx.fillRect(-4, hy - 1, 3, 4)
-        ctx.fillRect(2, hy, 3, 4)
-    } else if (downed) {
-        ctx.fillStyle = PAL.foeShade
-        ctx.fillRect(-8, deck - 4, 3, 2)
-        ctx.fillRect(6, deck - 4, 3, 2)
+        ctx.fillRect(-5, hipY, 3, -hipY)
+        ctx.fillRect(3, hipY, 3, -hipY)                           // lunge stride
     } else {
-        ctx.fillRect(-4, hy - 1, 3, 5)
-        ctx.fillRect(2, hy - 1, 3, 5)
+        ctx.fillRect(-4, hipY, 3, -hipY)
+        ctx.fillRect(2, hipY, 3, -hipY)
+    }
+
+    // ---- torso: maroon gi, shade on the back, belt ----
+    const tx = -4 + lean
+    ctx.fillStyle = PAL.foeGi
+    ctx.fillRect(tx, hipY - 8, 8, 8)
+    ctx.fillStyle = PAL.foeGiHi
+    ctx.fillRect(tx, hipY - 8, 2, 2)
+    ctx.fillStyle = PAL.foeShade
+    ctx.fillRect(tx + 7, hipY - 7, 1, 7)
+    ctx.fillStyle = '#181014'
+    ctx.fillRect(tx, hipY - 2, 8, 2)
+
+    // ---- head + grey war-band, tail fluttering with the tick ----
+    const hy = hipY - 12
+    ctx.fillStyle = PAL.ikinskin
+    ctx.fillRect(tx + 2, hy, 4, 4)
+    ctx.fillStyle = PAL.hair
+    ctx.fillRect(tx + 2, hy - 1, 4, 2)
+    ctx.fillStyle = PAL.foeBand
+    ctx.fillRect(tx + 1, hy + 1, 6, 1)
+    ctx.fillRect(tx - 1, hy + 1 + (Math.floor(t / 8) % 2), 2, 1) // band tail
+
+    // ---- arms ----
+    const arm = (ax, ay, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(tx + ax, ay, w, h) }
+    const fist = (fx, fy) => { ctx.fillStyle = PAL.ikinskin; ctx.fillRect(tx + fx, fy, 2, 2) }
+    if (telegraph) {
+        arm(-2, -16 + shake, 4, 2, PAL.foeGi)                     // arm cocked overhead
+        fist(-3, -17 + shake)
+        arm(3, -13, 2, 5, PAL.foeGi)                              // lead guard stays up
+    } else if (swing) {
+        arm(3, -13, 9, 2, PAL.foeGi)                              // full extension
+        fist(11, -13)
+        arm(-5, -11, 3, 3, PAL.foeShade)
+    } else if (st === 'recover') {
+        arm(3, -13, 4, 2, PAL.foeGi)                              // arming back
+        fist(6, -13)
+        arm(-4, -12, 3, 4, PAL.foeShade)
+    } else if (hit) {
+        arm(-5, -12, 3, 4, PAL.foeShade)                          // arms drop, head snaps back
+        arm(3, -12, 3, 4, PAL.foeShade)
+    } else {
+        arm(3, -14 + bob, 2, 5, PAL.foeGi)                        // fists-up guard
+        fist(3, -15 + bob)
+        arm(-6, -13, 3, 4, PAL.foeGi)
     }
     ctx.restore()
 
@@ -440,7 +500,7 @@ function drawEnemy(ctx, e, t) {
         const flash = Math.floor(t / 2) % 2
         if (flash) {
             ctx.fillStyle = '#e84a2e'
-            ctx.fillRect(x - 1, 118 - 26, 2, 3)
+            ctx.fillRect(x - 1, DECK - 26, 2, 3)
         }
     }
 }
