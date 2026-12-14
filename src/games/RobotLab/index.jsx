@@ -370,7 +370,10 @@ export default function RobotLab() {
             dark: new THREE.MeshStandardMaterial({ color: 0x2b3648, metalness: 0.6, roughness: 0.5 }),
             wood: new THREE.MeshStandardMaterial({ color: 0x7c5a38, map: woodTex, roughness: 0.8 }),
             crate: new THREE.MeshStandardMaterial({ color: 0xe0a13c, map: surfaceTexture('crate'), roughness: 0.55 }),
-            can: new THREE.MeshStandardMaterial({ map: surfaceTexture('can'), metalness: 0.7, roughness: 0.3 }),
+            // #7245: a 0.7-metal can is a mirror in a dark cabinet — it reflects
+            // nothing and reads as a black slab. Half-metal, half-diffuse so the
+            // cab light actually lands on it; the cap stays plated.
+            can: new THREE.MeshStandardMaterial({ map: surfaceTexture('can'), metalness: 0.4, roughness: 0.45 }),
             canCap: new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.8, roughness: 0.35 }),
             accent: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4 }),
             // #5972 art pass: the arm link wears the same plated language as the
@@ -467,7 +470,10 @@ export default function RobotLab() {
         // #7240: appliance interior light. The carcass top panels the key light
         // and the hemi sky, so an unlit payoff is no payoff — the stowed can
         // needs its own glow to read through the open front.
-        const cabLight = new THREE.PointLight(0xffd9a6, 0.5, 0.5, 2)
+        // #7245: 0.5 cd at 0.5 m decayed to nothing by the can; 0.9 at 0.65 m
+        // reaches the back panel and the stowed can without leaking past the
+        // carcass onto the bench.
+        const cabLight = new THREE.PointLight(0xffd9a6, 0.9, 0.65, 2)
         cabLight.position.set(-0.22, 1.05, -0.14)
         scene.add(cabLight)
         const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.013, 0.016, 10), mat.dark)
