@@ -65,6 +65,14 @@ export function mixHex(hex, rgb, t) {
     return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')
 }
 
+// hex-to-hex mix (#7370): the edge fringe blends two TERR entries, both hex
+export function mixHexTo(hexA, hexB, t) {
+    const p = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+    const [ar, ag, ab] = p(hexA), [br, bg, bb] = p(hexB)
+    const m = (x, y) => Math.round(x + (y - x) * t).toString(16).padStart(2, '0')
+    return '#' + m(ar, br) + m(ag, bg) + m(ab, bb)
+}
+
 export function builtPalette(base, s) {
     const t = 0.55 * Math.min(1, s)
     return base.map(h => mixHex(h, MORTAR, t))
@@ -247,6 +255,40 @@ export function groundGrain(tx, ty, v, pal) {
         for (let i = 0; i < 2; i++) g.shells.push(pt(251 + i * 4))
     }
     return g
+}
+
+// biome-edge fringe (#7370): terrain types met on hard full-contrast
+// stair-steps — every pair flipped on a straight 32px tile edge with zero
+// transition pixels, so the land read as a collage of colored squares. Each
+// side of a tile whose neighbour is a DIFFERENT land biome grows a seeded
+// fringe of the neighbour's tones along the shared edge: 2px marks, density
+// falling off inland, a seeded wobble so the band itself is never a line.
+// Both tiles meeting at an edge grow their own fringe, so the shared band is
+// mottled with both palettes instead of seamed. Pure math (no canvas) keyed
+// to tile + neighbour only — deterministic, never shimmers between frames.
+// side: 0=N 1=E 2=S 3=W. Returns [x, y, c] marks, tile-local px; c is a
+// palette index: 0 neighbour mid, 1 neighbour mid->lo blend, 2 neighbour lo.
+export const FRINGE_DEPTH = 6
+export function edgeFringe(tx, ty, side) {
+    const marks = []
+    const salt = 301 + side * 17
+    const horiz = side % 2 === 1 // E/W: depth runs along x, marks walk y
+    for (let d = 0; d < FRINGE_DEPTH; d++) {
+        // density falls off with depth: heavy at the edge, thin inland
+        const p = 0.5 - d * 0.07
+        for (let u = 0; u < TILE; u += 2) {
+            // wobble the along-edge coordinate so the band edge is never straight
+            const wob = Math.floor((hash2(tx, ty, salt + u + d * 7) - 0.5) * 3)
+            const uu = u + wob
+            if (uu < 0 || uu >= TILE - 1) continue
+            if (hash2(tx, ty, salt * 3 + u * 5 + d * 11) > p) continue
+            // E/S grow inland from the far edge; -2 keeps every 2px mark inside
+            const depth = side === 1 || side === 2 ? TILE - 2 - d : d
+            marks.push(horiz ? [depth, uu, d < 2 ? 0 : d < 4 ? 1 : 2]
+                : [uu, depth, d < 2 ? 0 : d < 4 ? 1 : 2])
+        }
+    }
+    return marks
 }
 
 // the exact shades the renderer paints for the tile at world (tx,ty): the
