@@ -54,6 +54,10 @@ const CapsuleChainGame = () => {
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
         let keys = { up: false, down: false, left: false, right: false, a: false, b: false }
+        // the speed tap is an EDGE — a quick tap can land between two sim
+        // steps (a slow box runs long frames); latch one pending tap so the
+        // step always sees it. Held keys ride keys.b as before.
+        let pendingB = 0
         let shake = 0
         let flash = 0
         let popups = []
@@ -156,6 +160,7 @@ const CapsuleChainGame = () => {
             popups = []
             shake = 0
             flash = 0
+            pendingB = 0
             setFinalInfo(null)
             setSc('play')
         }
@@ -221,8 +226,9 @@ const CapsuleChainGame = () => {
                     } else if (screenRef.current === 'play' && gs && !gs.end) {
                         step(gs, {
                             up: keys.up, down: keys.down, left: keys.left, right: keys.right,
-                            a: keys.a, b: keys.b,
+                            a: keys.a, b: keys.b || pendingB > 0,
                         })
+                        if (pendingB > 0) pendingB--
                         handleEvents(gs, true)
                         finish(gs)
                     }
@@ -255,7 +261,7 @@ const CapsuleChainGame = () => {
             else if (code === 'ArrowLeft') keys.left = true
             else if (code === 'ArrowRight') keys.right = true
             else if (code === 'Space') keys.a = true
-            else if (code === 'KeyX') keys.b = true
+            else if (code === 'KeyX') { keys.b = true; pendingB++ }
         }
         const onUp = (e) => {
             if (e.code === 'ArrowUp') keys.up = false
@@ -325,6 +331,7 @@ const CapsuleChainGame = () => {
                     gs = makeGame()
                     parts = []; popups = []; shake = 0; flash = 0
                     keys = { up: false, down: false, left: false, right: false, a: false, b: false }
+                    pendingB = 0
                     setSc('play')
                 },
                 tick: (pad) => {

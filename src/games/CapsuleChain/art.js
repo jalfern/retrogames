@@ -71,9 +71,13 @@ export function paintWorld(ctx, gs) {
             ctx.fillRect(st.x, st.y, 1, 1)
         }
     }
-    // the horizon glow band
-    ctx.fillStyle = 'rgba(200,104,16,0.18)'
-    ctx.fillRect(0, 132, W, 26)
+    // the horizon glow band — a soft rise, not a stripe
+    const glow = ctx.createLinearGradient(0, 126, 0, 162)
+    glow.addColorStop(0, 'rgba(200,104,16,0)')
+    glow.addColorStop(0.5, 'rgba(200,104,16,0.20)')
+    glow.addColorStop(1, 'rgba(200,104,16,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 126, W, 36)
 
     // the three mesa layers
     for (const r of RIDGES) {

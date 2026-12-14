@@ -1961,6 +1961,7 @@ export const GAMES = [
         genre: 'shooter',
         added: '2026-12-14',
         visibility: 'private',
+        footer: 'none', // the game owns the canvas's bottom HUD strip (speed bar + chain chip) — the shared JALFERN.COM band painted over it (#4361 precedent)
         component: CapsuleChainGame,
         label: 'CAPSULE CHAIN',
         theme: 'dark',
