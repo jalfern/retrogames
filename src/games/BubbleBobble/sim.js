@@ -22,6 +22,11 @@
 //     fairness law (#7275): walkSpd < blubbaSpd < fastSpd — faster than
 //     any walk, so stalling still costs a life; slower than the green
 //     power, so a thinking player answers the chase instead of fleeing it.
+//     His timing is the measured law (#7288, levels.js workBudget): the
+//     budget covers the cave's work (roster × worst cost-per-enemy × 1.5),
+//     so HE lands after honest clearers finish, never mid-clear; and the
+//     warn promises escape — hurryTicks ≥ worst door walk + slack, so
+//     running at HURRY UP! always beats the arrival. Both halves pinned.
 //   - the door opens when the roster is dead; walk in to take the level.
 //     100 levels -> win. Bosses (every 20th) need three bubble hits.
 
@@ -46,7 +51,12 @@ export const CFG = {
     // 1.3 is strictly between — pinned by bobcheck's inequality check and
     // two step() replays. The old 2.05 outran EVERY player speed, which
     // made arrival a death sentence: it punished thinking, not stalling.
-    blubbaSpd: 1.3, hurryTicks: 90,
+    blubbaSpd: 1.3,
+    // The escape promise (#7288): the warn leads Blubba by hurryTicks, and
+    // hurryTicks >= worst door walk (265t, the cave 45/51/78 floor corners)
+    // + 30t reaction slack — run at HURRY UP! and the door is always beaten,
+    // before Blubba can even spawn. Pinned in bobcheck by graph walk-times.
+    hurryTicks: 300,
     extraLife: 20000, maxLives: 6,
     bossHp: 3, bossHitPts: 500, bossDiveSpd: 1.8,
 }

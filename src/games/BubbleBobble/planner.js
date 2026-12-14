@@ -29,6 +29,25 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const platTop = (row) => FIELD_Y0 + row * CELL
 const stand = (lv, r, c) => c >= 0 && c < COLS && (r === FLOOR_ROW || lv.platforms.some((p) => p.row === r && c >= p.c0 && c <= p.c1))
 const rowFeet = (y) => Math.round((y - FIELD_Y0) / CELL)
+// Floaters sweep ±29 px around their spawn (the sine drift in sim.js is an
+// integral, so the band is bounded): the way to hunt one is the nearest
+// STANDABLE row its sweep passes through, not its current row — rowFeet(e.y)
+// points at open air most of the time, and the pilot then waits on the floor
+// trapping the floater only when a lucky sweep phase bottoms out inside the
+// trap band (the L4 pulppul wall, #7288: 0 of 7 attempts cleared under a
+// fairer budget, where the old budget's luckier dice passed the pin).
+const floatRow = (lv, y) => {
+    let best = FLOOR_ROW
+    let bestD = Infinity
+    for (let r = 1; r <= FLOOR_ROW; r++) {
+        let any = false
+        for (let c = 0; c < COLS; c++) if (stand(lv, r, c)) { any = true; break }
+        if (!any) continue
+        const d = Math.abs(platTop(r) - 8 - y)
+        if (d < bestD) { bestD = d; best = r }
+    }
+    return best
+}
 
 export function graphOf(lv) {
     if (lv._g) return lv._g
@@ -409,7 +428,7 @@ export function decide(gs, idx = 0) {
     // 6) engage nearest enemy: line up and blow
     if (free.length) {
         const e = free.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
-        const targetRow = e.state === 'walk' ? clamp(e.span.row, 1, FLOOR_ROW) : clamp(rowFeet(e.y + 8), 1, FLOOR_ROW)
+        const targetRow = e.state === 'walk' ? clamp(e.span.row, 1, FLOOR_ROW) : e.state === 'float' ? floatRow(gs.lv, e.y) : clamp(rowFeet(e.y + 8), 1, FLOOR_ROW)
         // fire whenever roughly aligned horizontally — but only ON THE GROUND:
         // a bubble blown mid-fall/mid-jump sails at the wrong height, never
         // traps, and the sim allows ONE owned bubble at a time (mine<1), so a
