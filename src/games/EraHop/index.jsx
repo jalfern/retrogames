@@ -99,8 +99,22 @@ const EraHopGame = () => {
                 } else if (e.t === 'kill') {
                     booms.push({ x: e.x, y: e.y, age: 0, era: e.era })
                     burst(e.x, e.y, e.era === 2 ? '#58d8f0' : '#f8d030', 9)
-                    shake = Math.max(shake, 3)
+                    // #7476 item 5 — the payout reads off the kill: what it
+                    // paid, and the chain link if the streak is live.
+                    popups.push({
+                        x: Math.min(W - 30, Math.max(30, e.x)),
+                        y: Math.max(14, e.y - 14),
+                        msg: e.chain >= 2 ? `+${e.pay} x${e.chain}` : `+${e.pay}`,
+                        ttl: 40,
+                        col: e.chain >= 2 ? '#f89030' : '#f8d030',
+                    })
+                    shake = Math.max(shake, 3 + Math.min(e.chain - 1, 4))
                     if (audible) playSfx('kill')
+                } else if (e.t === 'extralife') {
+                    // #7476 item 5 — the arcade's silent gift, said out loud.
+                    say('EXTRA LIFE!', '#58f878')
+                    burst(s.player.x, s.player.y, '#58f878', 14, 1.2)
+                    if (audible) playSfx('extra')
                 } else if (e.t === 'waveClear') {
                     say(`WAVE ${e.wave} CLEARED +250`, '#58f878')
                     if (audible) playSfx('wave')

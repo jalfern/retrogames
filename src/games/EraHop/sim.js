@@ -31,6 +31,13 @@ export const RESPAWN_TICKS = 60
 export const WAVE_BONUS = 250
 export const HOP_BONUS = 1000
 export const KILL_SCORE = 100
+// #7476 item 5 — the juice table. A kill inside CHAIN_WINDOW ticks of the
+// last one stacks the chain: the (n-1)th extra link pays CHAIN_BONUS x era on
+// top of the base kill. Death breaks the chain. And every EXTRA_LIFE_EVERY
+// points banked is an extra ship, arcade standard.
+export const CHAIN_WINDOW = 90
+export const CHAIN_BONUS = 50
+export const EXTRA_LIFE_EVERY = 20000
 
 const TAU = Math.PI * 2
 
@@ -84,6 +91,9 @@ export function makeGame({ seed = 1 } = {}) {
     hornetId: 0,
     spawnQueue: waveCount(1),
     spawnCd: 30,
+    chain: 0,
+    chainT: 0,
+    nextExtra: EXTRA_LIFE_EVERY,
     ring: null,
     events: [],
     stats: { kills: 0, deaths: 0, transforms: 0, ticksEra2: 0 },
@@ -146,6 +156,9 @@ function killPlayer(gs) {
   p.vy = 0
   gs.lives--
   gs.stats.deaths++
+  // Death breaks the chain — the streak is the reward for a clean run.
+  gs.chain = 0
+  gs.chainT = 0
   gs.events.push({ t: 'death', x: p.x, y: p.y })
   // Scatter: every hornet is pushed back to an edge for a fair re-entry.
   for (const h of gs.hornets) {
@@ -171,6 +184,8 @@ export function step(gs, pad = {}) {
   gs.tick++
   const era = ERAS[gs.era]
   const p = gs.player
+  // The chain window steps down even with no kills in flight (#7476 #5).
+  if (gs.chainT > 0 && --gs.chainT === 0) gs.chain = 0
 
   // ---- the player's flight law (the era contract) ----
   if (p.respawnIn > 0) {
@@ -276,9 +291,14 @@ export function step(gs, pad = {}) {
       if (dx * dx + dy * dy < 49) {
         dead.add(h.id)
         b.life = 0
-        gs.score += KILL_SCORE * gs.era
+        // The chain: a kill inside the window stacks; the first link pays
+        // base, each extra link pays CHAIN_BONUS x era on top (#7476 #5).
+        gs.chain = gs.chainT > 0 ? gs.chain + 1 : 1
+        gs.chainT = CHAIN_WINDOW
+        const pay = KILL_SCORE * gs.era + (gs.chain - 1) * CHAIN_BONUS * gs.era
+        gs.score += pay
         gs.stats.kills++
-        gs.events.push({ t: 'kill', x: h.x, y: h.y, era: gs.era })
+        gs.events.push({ t: 'kill', x: h.x, y: h.y, era: gs.era, chain: gs.chain, pay })
         break
       }
     }
@@ -307,6 +327,16 @@ export function step(gs, pad = {}) {
       const dy = wrapDelta(gs.ring.y - p.y, H)
       if (dx * dx + dy * dy < 169) transform(gs)
     }
+  }
+
+  // ---- the extra ship: every EXTRA_LIFE_EVERY points banked (#7476 #5) ----
+  // Checked once per tick after every payout of the tick has landed, so a
+  // kill + wave clear on the same tick crosses at most as many thresholds as
+  // the score actually spans. A tick that ends the run pays nothing more.
+  while (!gs.end && gs.score >= gs.nextExtra) {
+    gs.lives++
+    gs.nextExtra += EXTRA_LIFE_EVERY
+    gs.events.push({ t: 'extralife', lives: gs.lives })
   }
 
   if (gs.era >= 2 && !gs.end) gs.stats.ticksEra2++
@@ -338,6 +368,7 @@ export function stateHash(gs) {
     put(h.dir)
   }
   put(gs.stats.kills); put(gs.stats.deaths); put(gs.stats.transforms); put(gs.stats.ticksEra2)
+  put(gs.chain); put(gs.chainT); put(gs.nextExtra)
   put(gs.won ? 1 : 0); put(gs.ringSpent ? 1 : 0)
   return h >>> 0
 }

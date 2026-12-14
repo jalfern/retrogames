@@ -37,7 +37,12 @@ scout type, and the time machine that transforms you into the next era.
   ≥70px from you when placement allows. Fly through: +1000, era II, the ring
   is **spent** (one hop — slice 1). Waves escalate: `min(2 + wave − 1, 6)`
   scouts, faster per wave and per era (cap 1.7).
-- Score: kill `100 × era`, wave clear `250`, the hop `1000`.
+- Score: kill `100 × era`, wave clear `250`, the hop `1000`. The **chain**
+  (#7476 item 5): a kill within 90 ticks of the last stacks the streak — the
+  n-th link pays `50 × era` on top of the base; death breaks it. Every
+  `20000` points banked is an **extra ship**, threshold stepping up each time.
+  The payout reads off the kill (`+150 x2` popups) and the streak deepens the
+  boom shake.
 - `bot.js` — the attract autopilot; it IS the win proof (see Checks). It reads
   the dive cadence off the state and breaks away before stingers land.
 - `art.js` — 320×224, RETRO bar: our own 5×5 lettering, canvas wings +
@@ -55,7 +60,7 @@ scout type, and the time machine that transforms you into the next era.
 ## Verify
 
 ```bash
-npm run erahopcheck                            # 76 pins, Node, no browser
+npm run erahopcheck                            # 87 pins, Node, no browser
 CONTRACT_ONLY=era-hop npm run contractcheck    # the driving contract
 npm run dev -- --port 5181                     # then drive it for real:
 #   start (any key/tap) → 8-way flight → wrap the seam → fire → kill a scout →
@@ -73,6 +78,11 @@ the deterministic transform schedule (same seed ⇒ same ring tick + place,
 twice identical; different seed ⇒ different place); the **win** — the bot
 reaches era II on seeds 0–4 with ≤1 death at the hop and 2s lived in era II;
 wave escalation numbers; score exactness (scripted kill + wave + hop = 1350);
+the **juice table** (#7476 item 5): link 1 pays base only, link 2 inside the
+window pays base + 50 × era and the kill event carries the link + payout, the
+window expires with no kill, death breaks the streak, the wave-holder keeps a
+scripted chain from mixing in a wave clear, and the extra ship banks exactly
+at the threshold with the next one stepped up;
 death/respawn/invulnerability/scatter/game-over freeze; hash sensitivity
 (1/1000 integers — sub-quantum jitter does not move it); bounds + dive caps
 throughout; the bot's digital-only pad; and no `Math.random` call in sim or
@@ -96,6 +106,9 @@ Engine-voice mutations: `DUCK_SCALE` 0.45→1 reddens the duck pins; dropping
 the ratio clamp (`Math.min(1, sp / top)` → `sp / top`) reddens the clamp pin;
 swapping the two eras' `f0` reddens the jet-above-prop and hop-steps-up pins;
 deleting `duckTicks = DUCK_TICKS` from the shell reddens the shell duck pin.
+Juice-table mutation: forcing the chain to never stack
+(`gs.chain = gs.chainT > 0 ? gs.chain + 1 : 1` → `gs.chain = 1`) reddens the
+stacking pins (verified: the link-2 payout and the event payload, 2 FAIL).
 
 ## Honest gaps (the remaining laws — one slice each)
 

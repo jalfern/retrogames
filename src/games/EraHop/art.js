@@ -270,6 +270,33 @@ export function paintWorld(ctx, s, tick, hop) {
   const fy = Math.min(H - 1, Math.floor(reveal * rows) * 4)
   ctx.fillStyle = 'rgba(248,248,255,0.75)'
   ctx.fillRect(0, fy, W, 1)
+  // #7476 item 5 — the warp tunnel: rings and streaks race out of the hop
+  // point while the old sky tears row by row. The time machine reads as an
+  // event that fills the window, not a cut (#7476 item 1's ask, here for
+  // the hop itself). Pure paint — the sim never sees it.
+  const cx = s.player.x
+  const cy = s.player.y
+  const maxR = 260
+  for (let i = 0; i < 3; i++) {
+    const rr = ((reveal * 1.35 + i / 3) % 1) * maxR
+    if (rr < 6) continue
+    ctx.strokeStyle = i === 1 ? 'rgba(88,216,240,0.5)' : 'rgba(248,248,255,0.55)'
+    ctx.lineWidth = rr > maxR * 0.7 ? 1 : 2
+    ctx.beginPath()
+    ctx.arc(cx, cy, rr, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = 'rgba(248,248,255,0.35)'
+  ctx.lineWidth = 1
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + hop.t * 0.03
+    const r0 = 10 + ((hop.t * 7 + i * 31) % 40)
+    const r1 = r0 + 26 + reveal * 60
+    ctx.beginPath()
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0)
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
+    ctx.stroke()
+  }
 }
 
 // -------------------------------------------------------------- craft ----
