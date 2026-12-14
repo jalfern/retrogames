@@ -198,6 +198,62 @@ await wait(400)
     r.check('a real X-key MISSILE kills the gunboat in the river', !!boatKill, boatKill ? `missiles left ${(await probe()).missiles}` : 'no boat kill in ~60 s of firing')
 }
 
+// ---- intermission two is REAL in the browser (#7242 stage 3): the bridge
+//      falls as data and the span is SOLID, the launch books once and clears
+//      the bridge's world, and the river fights back (patrols shoot, the gun
+//      answers to mines and patrols — never to the water) ----
+{
+    await page.evaluate(() => window.__spyTest.setup({ stage: 3, player: { x: 112, spin: 0, dead: 0, offT: 0, invuln: 1e9 } }))
+    let sawRubble = null, firedAtRubble = false, rubbleKilled = false, launchSeen = null
+    for (let i = 0; i < 260; i++) {
+        const s = await probe()
+        if (s.screen !== 'play') break
+        if (s.evLog.some((e) => e.type === 'launch')) launchSeen = s
+        if (!sawRubble && s.ents.some((e) => e.kind === 'rubble')) sawRubble = s
+        if (sawRubble && !launchSeen) {
+            // track the fallen span with real keys and tap the trigger at it
+            const rb = s.ents.find((e) => e.kind === 'rubble')
+            if (rb && Math.abs(rb.x - s.player.x) > 6) await tap(rb.x > s.player.x ? 'ArrowRight' : 'ArrowLeft', 40)
+            else {
+                firedAtRubble = true
+                await page.keyboard.down('Space'); await wait(80); await page.keyboard.up('Space')
+            }
+            if (s.evLog.some((e) => e.type === 'kill' && e.kind === 'rubble')) { rubbleKilled = true; break }
+        } else await wait(50)
+    }
+    r.check('the bridge SPAWNS rubble in the browser (the demolition is data)', !!sawRubble,
+        sawRubble ? `rubble: ${JSON.stringify(sawRubble.ents.filter((e) => e.kind === 'rubble').slice(0, 2))}` : 'no rubble on the bridge in ~23 s')
+    r.check('the gun CANNOT chew a fallen span (rubble is solid)', firedAtRubble && !rubbleKilled,
+        rubbleKilled ? 'a rubble kill booked — the solidity law broke' : firedAtRubble ? 'trigger tapped at the span, nothing booked' : 'never reached the span with the trigger')
+    if (!launchSeen) {
+        for (let i = 0; i < 400 && !launchSeen; i++) {
+            const s = await probe()
+            if (s.screen !== 'play') break
+            if (s.evLog.some((e) => e.type === 'launch')) launchSeen = s
+            else await wait(50)
+        }
+    }
+    r.check('the launch books once and clears the bridge world', !!launchSeen && launchSeen.ents.length === 0,
+        launchSeen ? `ents at the launch tick: ${launchSeen.ents.length}` : 'no launch event in ~45 s')
+    // the river: patrols spawn and answer; the gun kills what is a threat
+    let patrolSeen = false, patrolFired = false, riverKill = false
+    for (let i = 0; i < 250; i++) {
+        const s = await probe()
+        if (s.screen !== 'play') break
+        if (!patrolSeen && s.ents.some((e) => e.kind === 'patrol')) patrolSeen = true
+        if (patrolSeen && s.eshots > 0) patrolFired = true
+        const th = s.ents.find((e) => e.kind === 'mine' || e.kind === 'patrol')
+        if (th && Math.abs(th.x - s.player.x) > 6) await tap(th.x > s.player.x ? 'ArrowRight' : 'ArrowLeft', 40)
+        else if (th) { await page.keyboard.down('Space'); await wait(80); await page.keyboard.up('Space') }
+        if (s.evLog.some((e) => e.type === 'kill' && ['mine', 'patrol'].includes(e.kind))) riverKill = true
+        if (patrolSeen && patrolFired && riverKill) break
+        await wait(40)
+    }
+    r.check('the river SPAWNS patrol boats (the roster is data)', patrolSeen, patrolSeen ? 'a patrol closed on the boat in the browser' : 'no patrol in ~20 s of river')
+    r.check('patrol boats SHOOT BACK (the river answers)', patrolFired, patrolFired ? 'an aimed shot crossed the water' : 'the patrol sailed past silent')
+    r.check('real keys DESTROY a river threat (mine or patrol)', riverKill, riverKill ? 'a threat exploded under real trigger taps' : 'no river kill in ~20 s')
+}
+
 // ---- death and restart ----
 {
     await page.evaluate(() => window.__spyTest.setup({ stage: 2, lives: 1, player: { x: 55, spin: 0, dead: 0, offT: 0, invuln: 0 } }))
