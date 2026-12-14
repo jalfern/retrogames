@@ -123,6 +123,9 @@ export const GAMES = [
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the EX fork joins the soak at the same seat (#1568)
 ]
 const CAP = 9000
+// #7336: the boot wait per attempt. One attempt times out -> reload and wait
+// again before a boot is a defect; see play().
+const BOOT_MS = 20000
 
 export function mulberry32(a) {
     return function () {
@@ -171,6 +174,7 @@ export function verdict(run, cap) {
     const flags = []
     const warnings = []
     if (run.bootError) flags.push(`boot: ${run.bootError}`)
+    if (run.bootRetryMs) warnings.push(`boot: first attempt stalled past ${BOOT_MS / 1000}s; the retry booted (${run.bootRetryMs}ms total) — load stall, not a defect (#7336)`)
     if (run.pageErrors > 0) flags.push(`${run.pageErrors} page error(s): ${run.errorDetail || ''}`)
     if (run.zeroTick !== 0) flags.push(`reset(seed) started at tick ${run.zeroTick}, expected 0`)
     if (run.seedOut !== run.seed) warnings.push(`state.seed=${run.seedOut} != requested seed ${run.seed} (seed folded by the engine?)`)
@@ -346,6 +350,10 @@ async function selftest() {
         'a folded seed warns but never verdict (engines legitimately consume seeds)')
     ok(verdict({ ...good, scoreDrops: 2 }, CAP).pass && verdict({ ...good, scoreDrops: 2 }, CAP).warnings.length === 1,
         'score drops warn but never verdict')
+    ok(verdict({ ...good, bootRetryMs: 21500 }, CAP).pass && verdict({ ...good, bootRetryMs: 21500 }, CAP).warnings.some(w => /load stall/.test(w)),
+        'a boot that needed the #7336 retry warns but never verdicts')
+    ok(verdict({ ...good, bootError: 'boot: page.waitForFunction: Timeout' }, CAP).pass === false,
+        'a boot that fails the retry too still verdicts (#7336)')
     const F = [{ id: 'tetris', pass: false, flags: ['softlock: frozen at tick 9000 (hash invariant over last 30 steps), score 0'], seed: 20261025 }]
     ok(planFilings(F, []).length === 1, 'a fresh failure files')
     ok(planFilings(F, ['QA — tetris: nightly ' + failureShape(F[0].flags[0])]).length === 0,
@@ -656,7 +664,21 @@ async function play(browser, base, game, seed, mutate) {
     const run = { id: game.id, seed }
     try {
         await page.goto(`${base}${game.path}`, { waitUntil: 'load' })
-        await page.waitForFunction(() => !!window.__game, null, { timeout: 20000 })
+        const t0 = Date.now()
+        try {
+            await page.waitForFunction(() => !!window.__game, null, { timeout: BOOT_MS })
+        } catch {
+            // #7336: one boot stall is not a game defect. The 2026-12-14 nightly
+            // saw pitfall (roster seat 62/64, warm module cache, ZERO page errors)
+            // miss __game inside BOOT_MS on a studio box running four builder
+            // lanes; a rerun of the exact seed booted and passed. A real boot
+            // regression fails the retry too and still files; a load stall
+            // becomes a warning instead of an issue. Same retry/backoff lesson
+            // as harness.mjs's vite wait (#4807).
+            await page.reload({ waitUntil: 'load' })
+            await page.waitForFunction(() => !!window.__game, null, { timeout: BOOT_MS })
+            run.bootRetryMs = Date.now() - t0
+        }
         const meta = await page.evaluate(() => window.__game.meta)
         const res = await page.evaluate(DRIVE, { seed, cap: game.cap || CAP, buttons: meta?.buttons || ['a'], pointer: meta?.method === 'pointer' })
         Object.assign(run, res, { pageErrors, errorDetail: errDetail.join(' | ') })
