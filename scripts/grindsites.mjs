@@ -55,10 +55,16 @@ async function loadPark(src) {
 async function loadSim(src) {
     if (src === parkRaw) return { makeGame, step, stateOf }
     const simRaw = readFileSync(fileURLToPath(new URL('../src/games/GrindCity/sim.js', import.meta.url)), 'utf8')
-    return import('data:text/javascript;base64,' + Buffer.from(
-        simRaw.replace(/from '\.\/park\.js'/g, `from 'data:text/javascript;base64,${Buffer.from(src).toString('base64')}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)
-    ).toString('base64'))
+    // #6193 part 2: the generic re-root (#6208's pattern) — the hard-coded
+    // (park, levels) pair silently misses whatever sim.js imports next (#6191:
+    // slice 198's puddles.js). The mutated park stays inline as a data-URL;
+    // every other relative './X.js' re-roots to the real file. sim.js imports
+    // exactly those two today, so this is behavior-identical now.
+    const GC = new URL('../src/games/GrindCity/', import.meta.url).href
+    const rerooted = simRaw
+        .replace(/from '\.\/park\.js'/g, `from 'data:text/javascript;base64,${Buffer.from(src).toString('base64')}'`)
+        .replace(/from '\.\/([\w-]+\.js)'/g, (_m, f) => `from '${GC}${f}'`)
+    return import('data:text/javascript;base64,' + Buffer.from(rerooted).toString('base64'))
 }
 
 // drive one line; returns bank ticks (first bank per key), win tick, score,

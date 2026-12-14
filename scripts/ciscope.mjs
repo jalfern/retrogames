@@ -4,7 +4,7 @@
 //   node scripts/ciscope.mjs --selftest              -> fixture assertions
 import { readFileSync, appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { classify, touchesShared, CORE, SCOPES, PINS, aliasFiles, checkScopes, MANUAL_CHECKS } from './checks.mjs';
+import { classify, touchesShared, CORE, SCOPES, PINS, aliasFiles, checkScopes, MANUAL_CHECKS, PR_MUTATES, prMutatesFor } from './checks.mjs';
 
 if (process.argv.includes('--selftest')) {
   const cases = [
@@ -103,6 +103,26 @@ if (process.argv.includes('--selftest')) {
       console.log(`FAIL audit MANUAL_CHECKS lists ${f} with no check alias — stale park entry (#1575)`); bad++;
     }
   }
+  // #6193: the PR-mutate table may only name REAL mutant legs of the scope it
+  // is keyed by — a typo or a bare (non-mutant) alias would run the wrong leg
+  // on every PR that touches the game, or die pre-install. 'core' is allowed
+  // (CORE.checks carries the platform legs).
+  const mutantLegs = (entries) => entries.filter((e) => Array.isArray(e) && e[1] === true).map((e) => e[0]);
+  for (const [k, aliases] of Object.entries(PR_MUTATES)) {
+    const pool = k === 'core' ? mutantLegs(CORE.checks) : mutantLegs(SCOPES[k]?.checks ?? []);
+    if (k !== 'core' && !SCOPES[k]) { console.log(`FAIL PR_MUTATES key ${k} is no scope`); bad++; continue; }
+    for (const a of aliases) {
+      if (!pool.includes(a)) { console.log(`FAIL PR_MUTATES ${k}: "${a}" is not a [alias, true] mutant leg of that scope`); bad++; }
+      if (!scripts[a]) { console.log(`FAIL PR_MUTATES ${k}: alias ${a} missing from package.json`); bad++; }
+    }
+  }
+  // #6193: prMutatesFor is the fan-out ci.yml trusts — 'all' must carry every
+  // table leg, an unknown key nothing, and the result stays deduped.
+  const mAll = prMutatesFor(['all']);
+  const wantAll = [...new Set(Object.values(PR_MUTATES).flat())];
+  if (JSON.stringify(mAll) !== JSON.stringify(wantAll)) { console.log(`FAIL prMutatesFor(['all']) = ${JSON.stringify(mAll)}, want ${JSON.stringify(wantAll)}`); bad++; }
+  if (prMutatesFor(['no-such-scope']).length !== 0) { console.log('FAIL prMutatesFor: an unknown key must contribute nothing'); bad++; }
+  if (prMutatesFor(['core', 'core']).some((a, i, arr) => arr.indexOf(a) !== i)) { console.log('FAIL prMutatesFor: duplicate keys must not duplicate aliases'); bad++; }
   console.log(bad ? `ciscope: ${bad} FAILURES` : `ciscope: ${cases.length + 1} cases + ${pinEntries.length} pins + ${audited} checks audited ok (selftest)`);
   process.exit(bad ? 1 : 0);
 }
@@ -110,7 +130,7 @@ if (process.argv.includes('--selftest')) {
 const file = process.argv[2];
 if (file === '--all') {
   const { keys } = classify(['.github/workflows/ci.yml']);
-  const line = `docs=false\nkeys=${JSON.stringify(keys)}\nshared=true`;
+  const line = `docs=false\nkeys=${JSON.stringify(keys)}\nshared=true\nmutate=${JSON.stringify(prMutatesFor(keys))}`;
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, line + '\n');
   console.log(line);
   process.exit(0);
@@ -118,6 +138,6 @@ if (file === '--all') {
 if (!file) { console.error('usage: ciscope.mjs <changed-files.txt> | --all | --selftest'); process.exit(2); }
 const files = readFileSync(file, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
 const { docs, keys } = classify(files);
-const line = `docs=${docs}\nkeys=${JSON.stringify(keys)}\nshared=${touchesShared(files)}`;
+const line = `docs=${docs}\nkeys=${JSON.stringify(keys)}\nshared=${touchesShared(files)}\nmutate=${JSON.stringify(prMutatesFor(keys))}`;
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, line + '\n');
 console.log(line);
