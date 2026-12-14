@@ -14180,3 +14180,31 @@ hole the film never inks — the water rose where no highlight drew.
 - **The gap #6688 left.** Item 2 (the probe signs the ALPHA channel only)
   stays open — slice 215's RGB ink answers it for the film; the SURFACE's
   color carries no law yet, so no mirror can sign one.
+
+## RAIL LINE (#3941, Jon's steer #6841 answer): steel to steel
+
+The park's first true rail line, from Jon's DEPTH answer ("lines that link
+rails together, reasons to seek the next one"):
+
+- **The law (`sim.js`)** — pop off one rail and latch a DIFFERENT rail within
+  `RAIL_LINE_WINDOW` 1.5 s of the exit stamp and the link pays **`Rail Line`
+  +250** as its own unique through the ONE `addTrick`/`pay` economy (stance
+  ×1.25, spell ×2, chain mult and the charge deposit all ride it; the banner
+  prints what `addTrick` returned — read = commit). Both grind exits stamp
+  (end pop and ollie-out); `land()` and `bail()` retire the stamp — concrete
+  breaks the link, a slam burns it. A same-rail re-latch is not a line.
+- **The link (`park.js`)** — one appended rail, `link` (index 8; every old
+  `grind.ri` index rides untouched): the ledge's own line runs on east as a
+  bare handrail at deck height (`LEDGE_Y`, x 21.2 → 27.0, z −5.5), so the
+  ledge end pop catches the arc inside the cooldown + window — proven end to
+  end by the harness ride at 6 m/s. Steel to steel: ledge → link, and the
+  link's own end pop lands the rider back on the pad — the line ends where
+  the sentence does.
+- **Honesty** — the bots ride 4 m west of the spot cluster: both pinned lines
+  bank byte-identical (witness 19530 / searched 32560), zero links fired.
+  RUN_V stays 12 — the two sim fields are additive with honest defaults (old
+  packs resume at `lastRail: -1`); `stateOf` grows nothing (the banner is the
+  tell). grindcheck: 9 new laws (the ride, the window, the loop kill, the
+  concrete reset, the bail burn, read = commit) plus the slice-21 tail pins
+  (now by index 6/7), the slice-142 steel census (four standard pipes) and
+  the slice-174 ring budget (1365 → 1425 — the link's 60 named rings).

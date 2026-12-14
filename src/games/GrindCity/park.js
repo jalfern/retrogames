@@ -252,6 +252,15 @@ export const RAILS = [
     // #3941 slice 142 — `deck` names the concrete lip: a boardslide here
     // drags trucks on stone, not chrome, and pays STEEL_DECK at the bite.
     { id: 'ledge', ax: 15.7, ay: LEDGE_Y + 0.65, az: -5.5, bx: 20.8, by: LEDGE_Y + 0.65, bz: -5.5, kind: 'rail', spot: true, lip: true, deck: true },
+    // #3941 RAIL LINE (Jon's steer: "lines that link rails together") — THE
+    // LINK: the ledge's own line runs on east as a bare handrail at deck
+    // height (LEDGE_Y), so popping the ledge's east end catches the whole pop
+    // arc (grind cooldown 0.4 s + the fall through the ±0.42 m latch window
+    // spans 4–10 m/s of ledge exit speed). Steel to steel: ledge → link is
+    // the park's first true RAIL LINE, and the link's own end pop lands the
+    // rider back on the pad — the line ends where the sentence does. Appended
+    // LAST so every old grind.ri index (stair 6, ledge 7) rides untouched.
+    { id: 'link', ax: 21.2, ay: LEDGE_Y, az: -5.5, bx: 27.0, by: LEDGE_Y, bz: -5.5, kind: 'rail' },
 ]
 
 export function railAt(rail, t) {
