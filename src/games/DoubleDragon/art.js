@@ -917,6 +917,16 @@ const PAL = {
     duel: { head: '#d8d8dc', body: '#26775d', trim: '#174a38', legs: '#8a7550', shoes: '#22262f', band: '#26775d', sweep: '#b03030' },
 }
 
+// #7179 QA art pass: hex tint helper — a 1px highlight/shadow strip turns the
+// flat single-tone garment into a two-tone cloth at cabinet scale.
+function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16)
+    const r = Math.max(0, Math.min(255, (n >> 16) + amt))
+    const g = Math.max(0, Math.min(255, ((n >> 8) & 0xff) + amt))
+    const b = Math.max(0, Math.min(255, (n & 0xff) + amt))
+    return `rgb(${r},${g},${b})`
+}
+
 // generic pixel fighter. pose: idle|walk|jump|punch|kick|spin|windup|attack|
 // hurt|down|getup|grab|grabbed|dying ; t = anim tick; s = scale (abobo 1.3);
 // lean = forward pitch in px (#2819: the barrel-hop read)
@@ -993,9 +1003,23 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     }
     // torso
     R(-5 + hx, -22 + bob, 10 + 2 * bulk, 12, pal.body)
+    const torX = sx + u(-5 + hx) * face
+    const torW = u(10 + 2 * bulk)
+    const torY = sy + u(-22 + bob)
+    ctx.fillStyle = shade(pal.body, 30)
+    ctx.fillRect(torX, torY, torW, 1)
+    ctx.fillStyle = shade(pal.body, -46)
+    ctx.fillRect(torX, torY + u(12) - 2, torW, 2)
     if (pal.band) R(-5 + hx, -16 + bob, 10 + 2 * bulk, 3, pal.trim)
     // head
     R(-4 + hx - bulk, -30 + bob, 8 + 2 * bulk, 8, pal.head)
+    const headX = sx + u(-4 + hx - bulk) * face
+    const headW = u(8 + 2 * bulk)
+    const headY = sy + u(-30 + bob)
+    ctx.fillStyle = shade(pal.head, 34)
+    ctx.fillRect(headX, headY, headW, 1)
+    ctx.fillStyle = shade(pal.head, -42)
+    ctx.fillRect(headX, headY + u(8) - 2, headW, 2)
     if (pal === PAL.billy || pal === PAL.jimmy) { R(-4 + hx, -30 + bob, 8, 2, pal.band); R(-7 + hx, -29 + bob, 3, 2, pal.band) } // headband + tail (both dragons)
     if (pal === PAL.williams) { R(-5 + hx, -31 + bob, 10, 3, pal.band); R(2 + hx, -30 + bob, 4, 2, '#1d6b52') } // cap + brim
     if (pal === PAL.duel) {
