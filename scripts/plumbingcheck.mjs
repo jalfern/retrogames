@@ -20,6 +20,10 @@
 //   E park fails — parking cannot complete (CORPSE_DIR under a regular file):
 //                 forge-merge REFUSES, `gh pr merge` never fires, and the dirt
 //                 stays put untouched (nothing destroyed, nothing guessed).
+//   F #5395 replay — porcelain-quoted names (embedded " and newline) park
+//                 byte-exact via `git status -z`; and a file git reports but
+//                 that is not on disk (broken symlink) fails the park loudly
+//                 per file instead of being silently skipped.
 //npm run plumbingcheck
 import fs from 'node:fs';
 import path from 'node:path';
@@ -137,6 +141,37 @@ say('E — parking cannot complete: forge-merge refuses, gh pr merge never fires
         ok(git(['status', '--porcelain'], s.plumb, s.env).stdout.includes('README.md'), 'dirt stays put — nothing destroyed, nothing guessed');
         fs.rmSync(s.root, { recursive: true, force: true });
     }
+}
+
+say('F — #5395 replay: quoted porcelain names park byte-exact; a reported-but-missing file fails the park loudly');
+{
+    const s = setup('weird', { dirt: true });
+    // The 2026-12-07 junk flight's shape: names git C-quote-escapes in the line
+    // form ("Myst\"" and an embedded newline). With `-z` they must arrive raw.
+    fs.writeFileSync(path.join(s.plumb, 'weird"name.txt'), '"myst fragment\n');
+    fs.writeFileSync(path.join(s.plumb, 'nl\nname.txt'), 'fragment\n');
+    const c = run('node', [path.join(s.lane, 'scripts', 'lib', 'plumbguard.mjs'), 'check'], s.lane, s.env);
+    ok(c.status === 1 && c.stdout.includes('weird"name.txt') && c.stdout.includes('nl\nname.txt'),
+        'check names the quoted-form entries with their real paths');
+    const p = run('node', [path.join(s.lane, 'scripts', 'lib', 'plumbguard.mjs'), 'park'], s.lane, s.env);
+    ok(p.status === 0, `park exits 0 over quoted-form names (got ${p.status}: ${p.stderr.split('\n')[0]})`);
+    const dirs = parkedDirs(s);
+    const parkDir = path.join(s.env.CORPSE_DIR, dirs[0] || '');
+    ok(fs.readFileSync(path.join(parkDir, 'weird"name.txt'), 'utf8') === '"myst fragment\n',
+        'quote-named file preserved byte-exact at its real path');
+    ok(fs.readFileSync(path.join(parkDir, 'nl\nname.txt'), 'utf8') === 'fragment\n',
+        'newline-named file preserved byte-exact at its real path');
+    ok(!fs.existsSync(path.join(s.plumb, 'weird"name.txt')) && !fs.existsSync(path.join(s.plumb, 'nl\nname.txt')),
+        'both off the tree — no silent skip left them behind');
+    // Loud guard: git reports the symlink as present (??), but stat-through-link
+    // says otherwise. The old code skipped it silently; the park must fail by name.
+    fs.symlinkSync('nowhere-at-all', path.join(s.plumb, 'broken-link'));
+    const p2 = run('node', [path.join(s.lane, 'scripts', 'lib', 'plumbguard.mjs'), 'park'], s.lane, s.env);
+    ok(p2.status !== 0, `park fails loudly on a reported-but-missing file (got ${p2.status})`);
+    ok((p2.stdout + p2.stderr).includes('broken-link') && (p2.stdout + p2.stderr).includes('does not exist'),
+        'names the file and says why — no silent skip (#5395)');
+    ok(fs.lstatSync(path.join(s.plumb, 'broken-link')).isSymbolicLink(), 'the dirt stays put — nothing destroyed');
+    fs.rmSync(s.root, { recursive: true, force: true });
 }
 
 say(`plumbingcheck: ${pass} ok, ${fail} fail`);
