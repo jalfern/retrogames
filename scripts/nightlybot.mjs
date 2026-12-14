@@ -121,6 +121,7 @@ export const GAMES = [
     { id: 'pitfall', path: '/pitfall' }, // #4894 grew contractGames; the soak roster missed it — nightly run 47536631036 reddened main (#1525 law: never grow one list without the other)
     { id: 'hexwardens', path: '/hexwardens' }, // #6206 grew contractGames; same miss, same law (#1525)
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the EX fork joins the soak at the same seat (#1568)
+    { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: slice 1 joins the soak at the same seat (#1568, #2806)
 ]
 const CAP = 9000
 // #7336: the boot wait per attempt. One attempt times out -> reload and wait
