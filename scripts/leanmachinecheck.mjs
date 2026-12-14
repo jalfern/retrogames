@@ -14,6 +14,7 @@ import {
     makeGame, step, stateHash, plan, debugPlace, relZ,
     W, H, FIXED_DT, SEG_LEN, SEGS, LOOP, MAX_SPEED,
     TIME_START, GATE_BONUS, GATE_SEGS, CAR_COUNT, CRASH_SPEED, CRASH_INVULN,
+    STAGE_SEGS, STAGE_LEN,
 } from '../src/games/LeanMachine/sim.js'
 import { Report } from './lib/harness.mjs'
 import { readFileSync } from 'node:fs'
@@ -176,6 +177,50 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     }))
 }
 
+// ---- the stages: the ramp is a law --------------------------------------------
+{
+    r.check('a stage hop every 600 segments (120000 units)', STAGE_SEGS === 600 && STAGE_LEN === 120000, `${STAGE_SEGS}x${STAGE_LEN}`)
+    const s = makeGame({ seed: 1 })
+    r.check('a fresh run starts on stage 1 with the 24-car schedule', s.stage === 1 && s.cars.length === 24, `stage ${s.stage}, cars ${s.cars.length}`)
+    // put the bike just short of the first hop and ride over it — tick-exact
+    s.dist = STAGE_LEN - 4000
+    s.pos = s.dist % LOOP
+    let hop = null
+    for (let i = 0; i < 300 && !hop; i++) {
+        const d0 = s.dist
+        step(s, { up: true })
+        if (s.stage === 2) hop = { prev: d0, now: s.dist }
+    }
+    r.check('the stage hops exactly across the stage length',
+        hop !== null && hop.prev < STAGE_LEN && hop.now >= STAGE_LEN,
+        hop ? `${Math.round(hop.prev)} -> ${Math.round(hop.now)}` : 'never hopped')
+    r.check('stage 2 re-pins the schedule denser: 32 cars', s.cars.length === 32, `${s.cars.length}`)
+    let broke = -1
+    for (let i = 0; i < 600; i++) {
+        step(s, plan(s))
+        if (s.stage !== 1 + Math.floor(s.dist / STAGE_LEN)) { broke = s.tick; break }
+    }
+    r.check('the stage never desyncs from the distance ridden', broke < 0, broke < 0 ? '' : `broke at tick ${broke}`)
+}
+{
+    // the ramp is pinned, not random: the same seed hops to the same schedule
+    const atHop = (seed) => {
+        const g = makeGame({ seed })
+        g.dist = STAGE_LEN - 2000
+        g.pos = g.dist % LOOP
+        run(g, { up: true }, 120)
+        return g
+    }
+    const a = atHop(3)
+    const b = atHop(3)
+    const c = atHop(4)
+    r.check('the stage-2 schedule is pinned: same seed, same cars', a.stage === 2 && JSON.stringify(a.cars) === JSON.stringify(b.cars), `stage ${a.stage}`)
+    r.check('a different seed re-pins a different stage-2 schedule', JSON.stringify(a.cars) !== JSON.stringify(c.cars))
+    const d = JSON.parse(JSON.stringify(a))
+    d.stage = 3
+    r.check('the stage is in the state hash', stateHash(d) !== stateHash(a))
+}
+
 // ---- score and the overtake ------------------------------------------------------
 {
     const s = makeGame({ seed: 4 })
@@ -208,6 +253,7 @@ if (process.argv.includes('--mutate')) {
         ['gates stop buying time', 'src/games/LeanMachine/sim.js', 's.timeLeft += GATE_BONUS', 's.timeLeft += 0'],
         ['the road ignores its seed', 'src/games/LeanMachine/sim.js', 'const rng = mulberry32(seed)', 'const rng = mulberry32(1)'],
         ['contact never costs', 'src/games/LeanMachine/sim.js', 'Math.abs(car.x - s.x) < HIT_DX', 'Math.abs(car.x - s.x) < -1'],
+        ['the stage never ramps', 'src/games/LeanMachine/sim.js', 'if (ns > s.stage) {', 'if (false) {'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

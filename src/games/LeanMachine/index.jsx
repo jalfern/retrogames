@@ -24,6 +24,7 @@ const MESSAGES = [
     'UP is throttle, DOWN is the brake',
     'Weave the traffic — passing it scores',
     'Gates buy time: +12s on the clock',
+    'The stage hops as you ride — traffic thickens, speeds climb',
     'Thirty seconds. Ride the curve, hold the line',
 ]
 const PRESS = 'PRESS SPACE / TAP TO RIDE'
@@ -58,13 +59,13 @@ const LeanMachineGame = () => {
         let keys = { l: false, r: false, u: false, d: false, a: false }
         let shake = 0
         let flash = 0
-        let prev = { crashes: 0, overtimes: 0, checks: 0 }
+        let prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.leanmachine.top') || 0) || 0 } catch { /* private mode */ }
 
         const startPlay = () => {
             gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
-            prev = { crashes: 0, overtimes: 0, checks: 0 }
+            prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
             shake = 0; flash = 0
             setFinalInfo(null)
             setSc('play')
@@ -80,7 +81,7 @@ const LeanMachineGame = () => {
             overAtRef.current = performance.now()
             setFinalInfo({
                 score: s.score, top: topScore,
-                gates: s.checks, over: s.stats.overtimes, crashes: s.stats.crashes,
+                gates: s.checks, over: s.stats.overtimes, crashes: s.stats.crashes, stage: s.stage,
             })
             setSc('over')
             audioController.playDeath()
@@ -104,6 +105,13 @@ const LeanMachineGame = () => {
                 audioController.playTone(660, 0.09, 'square', 0.09)
                 audioController.playTone(990, 0.12, 'square', 0.09, 0.09)
                 if (live) rumble(150, 1)
+            }
+            if (s.stage > prev.stage) {
+                prev.stage = s.stage
+                audioController.playTone(520, 0.08, 'square', 0.08)
+                audioController.playTone(780, 0.09, 'square', 0.08, 0.08)
+                audioController.playTone(1040, 0.14, 'square', 0.09, 0.16)
+                if (live) rumble(120, 1)
             }
             // the engine note chugs and rises with the revs
             if (live && s.tick % 6 === 0 && s.speed > 200) {
@@ -220,7 +228,7 @@ const LeanMachineGame = () => {
                         tick: s.tick, phase: s.phase,
                         speed: Math.round(s.speed), x: Math.round(s.x * 100) / 100,
                         lean: Math.round(s.lean * 100) / 100,
-                        checks: s.checks, score: s.score,
+                        checks: s.checks, score: s.score, stage: s.stage,
                         crashes: s.stats.crashes, overtimes: s.stats.overtimes,
                         timeLeft: Math.round(s.timeLeft * 10) / 10,
                         hash: stateHash(s),
@@ -237,7 +245,7 @@ const LeanMachineGame = () => {
             reset: (seed) => {
                 contractSeed = seed >>> 0
                 gs = makeGame({ seed: contractSeed })
-                prev = { crashes: 0, overtimes: 0, checks: 0 }
+                prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
                 keys = { l: false, r: false, u: false, d: false, a: false }
                 setSc('play')
             },
@@ -249,7 +257,7 @@ const LeanMachineGame = () => {
             state: () => ({
                 tick: gs.tick, score: gs.score, done: gs.phase === 'over',
                 speed: gs.speed, x: gs.x, lean: gs.lean,
-                checks: gs.checks, timeLeft: gs.timeLeft, phase: gs.phase,
+                checks: gs.checks, timeLeft: gs.timeLeft, phase: gs.phase, stage: gs.stage,
                 seed: contractSeed,
                 hash: stateHash(gs),
             }),
@@ -290,7 +298,7 @@ const LeanMachineGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
                     <h2 className="text-4xl font-black mb-2 text-red-400" style={{ textShadow: '3px 3px 0 #000' }}>THE CLOCK RAN OUT</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(7, '0')}</p>
-                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(7, '0')} &middot; {finalInfo.gates} gate{finalInfo.gates === 1 ? '' : 's'} &middot; {finalInfo.over} passed &middot; {finalInfo.crashes} crash{finalInfo.crashes === 1 ? '' : 'es'}</p>
+                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(7, '0')} &middot; {finalInfo.gates} gate{finalInfo.gates === 1 ? '' : 's'} &middot; {finalInfo.over} passed &middot; {finalInfo.crashes} crash{finalInfo.crashes === 1 ? '' : 'es'} &middot; stage {finalInfo.stage}</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}

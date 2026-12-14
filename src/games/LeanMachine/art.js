@@ -44,6 +44,9 @@ function starField() {
 }
 const STARS = starField()
 
+// stage names — ours, one per hop (the card announces the stage being ridden)
+const STAGE_NAMES = ['THE DUSK RIBBON', 'THE WEAVE THICKENS', 'NIGHT ON THE RIBBON', 'THE LONG DARK']
+
 function text(ctx, msg, x, y, size, col, align = 'center') {
     ctx.font = `bold ${size}px ui-monospace, Menlo, monospace`
     ctx.textAlign = align
@@ -343,13 +346,21 @@ export function paintHud(ctx, s) {
     ctx.strokeRect(bx - 2.5, by - 2.5, bw + 5, bh + 5)
     text(ctx, 'SPD', bx, by - 12, 12, INK, 'left')
     text(ctx, String(Math.round(s.speed / 20)).padStart(3, '0'), bx + bw + 12, by + bh / 2, 16, INK, 'left')
-    // score + gates, bottom-right
+    // score + gates + stage, bottom-right
+    text(ctx, `STAGE ${s.stage}`, W - 24, H - 42, 12, MAGENTA, 'right')
     text(ctx, String(s.score).padStart(7, '0'), W - 24, H - 26, 18, INK, 'right')
     text(ctx, `GATE ${s.checks}`, W - 24, H - 10, 12, CYAN, 'right')
     // checkpoint flash
     if (s.gateFlash > 0) {
         ctx.globalAlpha = Math.min(1, s.gateFlash / 24)
         text(ctx, `CHECKPOINT  +${12}s`, W / 2, 92, 24, CYAN)
+        ctx.globalAlpha = 1
+    }
+    // the stage card — the hop announces itself
+    if (s.stageFlash > 0) {
+        ctx.globalAlpha = Math.min(1, s.stageFlash / 30)
+        text(ctx, `STAGE ${s.stage}`, W / 2, 122, 30, MAGENTA)
+        text(ctx, STAGE_NAMES[s.stage - 1] || 'THE ROAD AHEAD', W / 2, 150, 15, CYAN)
         ctx.globalAlpha = 1
     }
     // off-road warning
