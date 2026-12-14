@@ -85,6 +85,9 @@ export const SCOPES = {
   // carvable craters, pod + disc schedules. craterhopcheck is Node-only
   // (laws + traversability solver + mutants in one script).
   craterhop: { dirs: ['src/games/CraterHop'], lint: ['lint:craterhop'], checks: [['craterhopcheck', true]], smoke: [] },
+  // TOYBOX GP (#7425): the kitchen-table circuit — pure sim + planner, so
+  // toyboxcheck is Node-only and static carries no browser leg.
+  toyboxgp: { dirs: ['src/games/ToyboxGP'], lint: ['lint:toybox'], checks: [['toyboxcheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).

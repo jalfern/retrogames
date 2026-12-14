@@ -327,6 +327,8 @@
     "lint:armoroptional": "eslint src/games/ArmorOptional src/components src/utils src/config src/main.jsx scripts",
     "craterhopcheck": "node scripts/craterhopcheck.mjs",
     "lint:craterhop": "eslint src/games/CraterHop src/components src/utils src/config src/main.jsx scripts",
+    "toyboxcheck": "node scripts/toyboxcheck.mjs",
+    "lint:toybox": "eslint src/games/ToyboxGP scripts/toyboxcheck.mjs",
     "juiceaudit": "node scripts/juiceaudit.mjs",
     "juicecheck": "node scripts/juicecheck.mjs",
     "boredomaudit": "node scripts/boredomaudit.mjs",
