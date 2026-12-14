@@ -870,6 +870,7 @@ main() {
     # throttle, same witnesses.
     if [[ "$HALTED" != yes ]]; then
         STAGE=""
+        DRYSET=""
         # Materialise helper + pure lib from origin/main before calling them
         # (sleepwatch/runway law): the main checkout's WORKING TREE lags behind
         # origin/main on purpose — it holds the uncommitted STATE.md report — so
@@ -897,8 +898,26 @@ main() {
             # fail closed on any lane the table does not know (the helper only
             # answers lanes it was told about — this is the second belt)
             [[ " ${=LANE_IDS} " == *" $nd_slot "* ]] || continue
-            [[ -n "$STAGE" ]] || STAGE=$(node "$REPO/scripts/idle-kick.mjs" 2>>"$LOG" | tail -1)
-            [[ "$STAGE" == KICK* ]] || break   # NONE = every gap owned, STOP legal
+            # #7248: capture the FULL idle-kick answer — the last line is the
+            # KICK/NONE verdict as ever, but a DRY-SETTLED line before it names
+            # the games Jon's settled/paused list declined, so a dry tick reads
+            # on the pulse as the list, not a dead shelf.
+            if [[ -z "$STAGE" ]]; then
+                KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" 2>>"$LOG")
+                STAGE=$(print -r -- "$KICKOUT" | tail -1)
+                DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
+            fi
+            if [[ "$STAGE" != KICK* ]]; then
+                # NONE = every gap owned, STOP legal — unless the list is why
+                # (#7248: the pulse says a lane found nothing because Jon's
+                # settled/paused list declined it; once, deduped against the
+                # QA flagship sites that share this reason).
+                if [[ -n "${DRYSET:-}" ]] && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
+                    ACTIONS+=("dry-settled:$DRYSET")
+                    log "never-dry: nothing to pick — settled list declined (${DRYSET})"
+                fi
+                break
+            fi
             nd_job=$(lane_get "$nd_slot" JOB)
             # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
@@ -1104,12 +1123,19 @@ main() {
             || gh_lane_live studio "$LOG_DIR/last-qa-studio.log" \
             || ! curl -s -m 3 "http://127.0.0.1:8000/v1/models" >/dev/null 2>&1 \
             || ! launchctl print "gui/$(id -u)/com.jalfern.forge-qa-studio" >/dev/null 2>&1 \
-            || { STAGE=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG" | tail -1)
+            || { KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG")
+                 STAGE=$(print -r -- "$KICKOUT" | tail -1)
+                 DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
                  if [[ "$STAGE" == KICK* ]]; then
                      act launchctl kickstart "gui/$(id -u)/com.jalfern.forge-qa-studio" >> "$LOG" 2>&1
                      comment "$PULSE" "WARDEN: feedback empty, ${STAGE#KICK } unowned — kicked Studio QA to the flagship gap (#878)"
                      ACTIONS+=("qa-flagship:studio"); log "kicked Studio QA to flagship ${STAGE#KICK }"
                      STUDIO_FLAGSHIPPED=1
+                 # #7248: the stage died because Jon's settled/paused list
+                 # declines every listed flagship with an unowned gap — say so
+                 # on the pulse instead of reading as a dead shelf (once).
+                 elif [[ -n "${DRYSET:-}" ]] && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
+                     ACTIONS+=("dry-settled:$DRYSET"); log "QA flagship dry: settled list (${DRYSET})"
                  fi; }
     fi
 
@@ -1128,12 +1154,21 @@ main() {
             || gh_lane_live mini "$LOG_DIR/last-qa.log" \
             || ! curl -s -m 3 "http://127.0.0.1:18000/v1/models" >/dev/null 2>&1 \
             || ! launchctl print "gui/$(id -u)/com.jalfern.forge-qa" >/dev/null 2>&1 \
-            || { [[ -n "${STAGE:-}" ]] || STAGE=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG" | tail -1)
+            || { if [[ -z "${STAGE:-}" ]]; then
+                     KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG")
+                     STAGE=$(print -r -- "$KICKOUT" | tail -1)
+                     DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
+                 fi
                  if [[ "$STAGE" == KICK* ]]; then
                      act launchctl kickstart "gui/$(id -u)/com.jalfern.forge-qa" >> "$LOG" 2>&1
                      comment "$PULSE" "WARDEN: feedback and queue dry for mini, ${STAGE#KICK } unowned — kicked mini QA to the flagship gap (#1372)"
                      ACTIONS+=("qa-flagship:mini"); log "kicked mini QA to flagship ${STAGE#KICK }"
                      MINI_FLAGSHIPPED=1
+                 # #7248: dry because Jon's settled/paused list declined the
+                 # stage — the pulse says so (once; an earlier site may have
+                 # already reported the same reason).
+                 elif [[ -n "${DRYSET:-}" ]] && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
+                     ACTIONS+=("dry-settled:$DRYSET"); log "QA flagship dry: settled list (${DRYSET})"
                  fi; }
     fi
 
@@ -1150,11 +1185,19 @@ main() {
             || gh_lane_live mini2 "$LOG_DIR/last-qa-mini2.log" \
             || ! curl -s -m 3 "http://127.0.0.1:18000/v1/models" >/dev/null 2>&1 \
             || ! launchctl print "gui/$(id -u)/com.jalfern.forge-qa-mini2" >/dev/null 2>&1 \
-            || { [[ -n "${STAGE:-}" ]] || STAGE=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG" | tail -1)
+            || { if [[ -z "${STAGE:-}" ]]; then
+                     KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG")
+                     STAGE=$(print -r -- "$KICKOUT" | tail -1)
+                     DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
+                 fi
                  if [[ "$STAGE" == KICK* ]]; then
                      act launchctl kickstart "gui/$(id -u)/com.jalfern.forge-qa-mini2" >> "$LOG" 2>&1
                      comment "$PULSE" "WARDEN: feedback and queue dry for mini2, ${STAGE#KICK } unowned — kicked mini2 QA to the flagship gap (#2280)"
                      ACTIONS+=("qa-flagship:mini2"); log "kicked mini2 QA to flagship ${STAGE#KICK }"
+                 # #7248: dry because Jon's settled/paused list declined the
+                 # stage — the pulse says so (once, deduped against earlier sites).
+                 elif [[ -n "${DRYSET:-}" ]] && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
+                     ACTIONS+=("dry-settled:$DRYSET"); log "QA flagship dry: settled list (${DRYSET})"
                  fi; }
     fi
 

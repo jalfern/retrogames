@@ -300,6 +300,21 @@ slots = {
 # any more, and a frozen studio-lanes.json would pin fleet:trial on /forge.
 board['slots'] = slots
 
+# #7248 — Jon's settled/paused list ("stop improving these games"), baked
+# with the one-line reasons so the board shows lanes what the pickers
+# decline and why. Materialised from origin/main (the runway pattern — a
+# merge lands on the next tick without touching any working tree); a
+# missing/malformed file just means the board hides the strip.
+try:
+    raw = subprocess.run(['git', '-C', '/Users/jon/Dev/retrogames', 'show',
+                          'origin/main:scripts/settled.json'],
+                         capture_output=True, text=True).stdout
+    settled = json.loads(raw) if raw.strip() else []
+    board['settled'] = [e for e in settled if isinstance(e, dict)
+                        and e.get('game') and e.get('state') in ('settled', 'paused')]
+except Exception:
+    pass
+
 # #1536 — the same gate as telemetry.json: the board carries the samples
 # (act lines, commit subjects) plus issue bodies/comments — lane text.
 # Empty output would clobber the board with an empty file — skip the push.

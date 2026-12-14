@@ -182,6 +182,10 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run lanecheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #7248: Jon's settled/paused list — every done-when proven against the
+      # real seed + the real lanes.mjs bin. Node-only, ~1 s.
+      - run: npm run settledcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run sleepwatchcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run watchsoakcheck
