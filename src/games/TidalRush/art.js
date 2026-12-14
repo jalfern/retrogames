@@ -246,6 +246,17 @@ varying vec3 vWorld;
 varying float vH;
 varying float vBeat;
 varying vec3 vNormalW;
+// #7444 item 3 — seeded value noise for the glitter gate: deterministic in
+// world space (the sea carries no Math.random anywhere), two octaves of smooth
+// cells so the sparkle lands as scattered points, never a tiling row.
+float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x),
+             mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
   // smooth analytic normal (varying), not the screen-space derivative
   vec3 n = normalize(vNormalW);
@@ -258,6 +269,17 @@ void main() {
   // steps back in the storm, whose own chop already foams hard. Heights are
   // untouched — this is a render cue, the ridden surface is still the table.
   vec2 rp = vWorld.xz;
+  // #7444 item 3 — the lattice breaker. The three octaves below are plane
+  // waves: their interference repeats forever, so at grazing angles the
+  // glitter tiles into a regular diamond screen-door. A coarse two-octave
+  // wander (wavelengths 50–130 m, ~30x the ripple's own, drifting with the
+  // wind) bends every wavefront off parallel, so the chop's crosshatch and
+  // the dots it feeds stop repeating across the frame. Displacement is
+  // low-frequency and small vs the ripple wavelength: the analytic gradient
+  // stays exact, the aliasing floor and the ridden surface are untouched.
+  rp += vec2(
+    1.35 * sin(rp.y * 0.110 + uT * 0.21) + 0.55 * sin((rp.x + rp.y) * 0.047 - uT * 0.13),
+    1.15 * cos(rp.x * 0.093 - uT * 0.17) + 0.50 * cos((rp.x - rp.y) * 0.051 + uT * 0.11));
   float ra = 1.7 * rp.x + 1.1 * rp.y - uT * 2.2;
   float rb = 3.1 * rp.x - 2.3 * rp.y + uT * 3.1 + 1.7;
   float rc = 5.3 * (rp.x + rp.y) - uT * 4.4 + 4.2;
@@ -287,7 +309,19 @@ void main() {
   vec3 hv = normalize(v + uSun);
   float spec = pow(max(dot(n, hv), 0.0), 180.0);
   float sheen = pow(max(dot(n, hv), 0.0), 9.0);
-  col += uSunCol * (spec * 1.6 + sheen * 0.30) * (1.0 - uStorm * 0.8);
+  // #7444 item 3 — the sparkle gate. The tight lobe lights every facet the
+  // swell aligns with hv, and the swell is regular, so the glitter band
+  // resolved as a screen-door lattice at grazing angles (where the #6016
+  // chop has already faded by the aliasing floor and nothing breaks the
+  // rows). A wind-advected noise field gates the lobe: sparkle points land
+  // where the field is hot, the rest keeps a dim base so the sheen band
+  // still reads. Intensity only — no new high-frequency geometry, so the
+  // aliasing floor holds; storm attenuation unchanged.
+  vec2 gp = vWorld.xz * 0.85 + vec2(uT * 0.30, -uT * 0.18);
+  float gA = gNoise(gp);
+  float gB = gNoise(gp * 2.6 + 7.31);
+  float sparkle = smoothstep(0.42, 0.78, gA * 0.62 + gB * 0.38);
+  col += uSunCol * (spec * (0.22 + 1.70 * sparkle) + sheen * 0.30) * (1.0 - uStorm * 0.8);
   // crest subsurface glow — teal-green at thin crest tops, under the foam;
   // the bruised storm sea swallows it, glitter and glow both fade with weather
   float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, vH);
