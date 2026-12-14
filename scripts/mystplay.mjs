@@ -226,8 +226,12 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
   const mB = await p5.evaluate(() => window.__mystTest.visionSig('mechanical'))
   r.check('the linked lens is alive — its picture moves on the clock', mA.lit > 4 && mB.lit > 4 && mA.sum !== mB.sum, JSON.stringify([mA, mB]))
   r.check('an unlinked lens keeps its seal — dark churn, no vision', seA.lit <= 4, JSON.stringify(seA))
+  // #7200 item 1 — the five-pane law (#838 item 7 added the dome pane): four
+  // labelled Age lenses (one clear on the way to the sphere, three sealed) +
+  // the myst dome pane, which carries no data-unlocked — it answers true by
+  // standing there, so its entry reads `myst:undefined`.
   const dom = await p5.evaluate(() => [...document.querySelectorAll('canvas[data-vision]')].map((c) => `${c.dataset.vision}:${c.dataset.unlocked}`))
-  r.check('the panel carries one labelled lens per Age', dom.length === 4 && dom.some((d) => d.endsWith(':1')) && dom.filter((d) => d.endsWith(':0')).length === 3, dom.join(','))
+  r.check('the panel carries one labelled lens per Age', dom.length === 5 && dom.some((d) => d.endsWith(':1')) && dom.filter((d) => d.endsWith(':0')).length === 3 && dom.includes('myst:undefined'), dom.join(','))
   await p5.keyboard.press('Space')
   await p5.waitForTimeout(200)
   const spAll = await p5.evaluate(() => {
@@ -249,9 +253,12 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
 }
 
 // #1027 — phone reach: at a phone portrait viewport the Spectator stacks its
-// four lenses in a single (taller) column rather than two tiny panes side by
-// side, and every lens paints at 2× its on-screen size so the gear teeth, the
-// ship and the star-wheel hold their detail on a low-quality phone screen.
+// four Age lenses in a single (taller) column rather than two tiny panes side
+// by side, and every pane paints at 2× its on-screen size so the gear teeth,
+// the ship and the star-wheel hold their detail on a low-quality phone screen.
+// #7200 item 1 — the pane count is five: the four Age lenses plus the #838
+// dome pane, which sits in the home/portrait row below the stack (its centre
+// is not the column's) and paints at 2× like the rest.
 {
   const ph = await openGame(browser, { url: `${URL}?seed=42`, hook: '__mystTest', start: true, viewport: { width: 390, height: 844 } })
   const errsPh = []
@@ -261,11 +268,12 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
   await ph.waitForTimeout(400)
   const lens = await ph.evaluate(() => [...document.querySelectorAll('canvas[data-vision]')].map((c) => {
     const r = c.getBoundingClientRect()
-    return { x: r.x + r.width / 2, back: c.width / (r.width || 1) }
+    return { age: c.dataset.vision, x: r.x + r.width / 2, back: c.width / (r.width || 1) }
   }))
-  const cols = new Set(lens.map((l) => Math.round(l.x))).size
-  r.check('on a phone the four lenses stack in one column', lens.length === 4 && cols === 1, `cols ${cols} x=[${lens.map((l) => Math.round(l.x)).join(',')}]`)
-  r.check('every lens paints at 2× its on-screen size (crisp on a phone)', lens.length === 4 && lens.every((l) => l.back > 1.8 && l.back < 2.2), lens.map((l) => l.back.toFixed(2)).join(','))
+  const ages = lens.filter((l) => l.age !== 'myst')
+  const cols = new Set(ages.map((l) => Math.round(l.x))).size
+  r.check('on a phone the four lenses stack in one column', lens.length === 5 && ages.length === 4 && cols === 1, `cols ${cols} x=[${lens.map((l) => Math.round(l.x)).join(',')}]`)
+  r.check('every lens paints at 2× its on-screen size (crisp on a phone)', lens.length === 5 && lens.every((l) => l.back > 1.8 && l.back < 2.2), lens.map((l) => l.back.toFixed(2)).join(','))
   r.check('the phone Spectator ran with zero page errors', errsPh.length === 0, errsPh.join(' | '))
 }
 
