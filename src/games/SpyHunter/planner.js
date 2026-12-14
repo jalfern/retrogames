@@ -141,9 +141,13 @@ export function plan(opts = {}) {
     const g = opts.game || makeGame(0)
     if (opts.lives !== undefined) g.lives = opts.lives
     if (opts.missileTax !== undefined) g.missileTax = opts.missileTax
+    // the campaign's end moved to the beat (#7242 stage 4): the proven run
+    // stops once the mission has completed and looped (loop >= stopAtLoop),
+    // not on a terminal win — the win is no longer the end of the run
+    const stopAtLoop = opts.stopAtLoop ?? 1
     const script = []
-    const receipts = { kills: 0, deaths: 0, missilesFired: 0, crates: 0, spins: 0, stageClears: 0 }
-    for (let t = 0; t < maxTicks && !g.end; t++) {
+    const receipts = { kills: 0, deaths: 0, missilesFired: 0, crates: 0, spins: 0, stageClears: 0, missionCompletes: 0 }
+    for (let t = 0; t < maxTicks && !g.end && g.loop < stopAtLoop; t++) {
         const inp = decide(g)
         script.push(inp)
         step(g, inp)
@@ -155,8 +159,9 @@ export function plan(opts = {}) {
             if (e.type === 'crate') receipts.crates++
             if (e.type === 'spin') receipts.spins++
             if (e.type === 'stageclear') receipts.stageClears++
+            if (e.type === 'missioncomplete') receipts.missionCompletes++
         }
         g.events.length = 0
     }
-    return { game: g, script, ok: g.end === 'win', receipts }
+    return { game: g, script, ok: g.loop >= stopAtLoop && !g.end, receipts }
 }

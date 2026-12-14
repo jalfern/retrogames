@@ -1,8 +1,9 @@
 # SPY HUNTER
 
 The arcade's 2D driving title: `/spy-hunter`. Two hand-scripted road stages
-of the 1984 highway plus the weapons-factory intermission between them, at
-256x224, all art and audio synthesized at runtime.
+of the 1984 highway, the weapons-factory intermission between them, and the
+bridge-demolition river-run finale — then the mission LOOPS, the way the
+arcade never ends. 256x224, all art and audio synthesized at runtime.
 
 ## The contract that keeps it honest
 
@@ -64,6 +65,9 @@ once, on a timer off the first paint, and reused by the attract demo.
   instead of killing, and a car that runs you over is never credited as
   your kill — the ledger check recomputes `score` from booked events.
 - Bonus crossing pays 0 or exactly 2000, once.
+- The mission never ends: the last stage's clear books the MISSION COMPLETE
+  beat, then the mission loops inside the same credit — score and lives
+  carry, and every road/river threat runs faster (capped) on each loop.
 
 ## The weapon rack (#7242 stage 1 — roster + weapons)
 
@@ -170,13 +174,62 @@ bridge world, patrols spawn and shoot back, a real trigger kills a river
 threat. The boat hull is row spans in the same pixel language (integer
 rects, `texHash`, world clock) — pause freezes the wake mid-stroke.
 
+## The full loop (#7242 stage 4)
+
+The 1984 cabinet has no ending: after the river run the mission begins
+again inside the same credit. So the last stage's clear is no longer a
+terminal win — it books the **MISSION COMPLETE beat** (phase `'mission'`,
+`CFG.missionTicks` ≈ 5 s): the world clears with it (nothing can kill during
+the beat — the factory breather law generalized), a four-note fanfare plays
+on the sim clock (pause freezes it mid-phrase; the riff rests), and the
+banner draws the tally and the loop it feeds. Then **the loop**: `g.loop++`,
+stage 0, the world rebuilt from data, **score and lives carry** (one credit,
+one run), and the car keeps its place with the spawn immunity a fresh game
+gets. The high-score board books the beat — the achievement moment — and
+only on the play screen (the attract replay stays silent and books nothing).
+
+**The ramp**: `loopRamp(loop) = min(1 + 0.1×loop, 1.5)` scales every
+road/river THREAT's spawn speed, capped at +50% (loop 5+). Speed only — the
+Supporter's resupply rhythm, the fire cadences, the tracking laws and the
+factory conveyor stay law on every loop, and the spawn data (`{t,type,x}`)
+fires identically, so every placement law (oil never seals all three lanes,
+nothing off-road, every scripted car reaches the driving row) holds by
+construction on the ramped road. The within-pass ramp already lives in the
+STAGES data (STAGE 2 is denser, killer early).
+
+**Winnability is proven, not assumed**: the proven autopilot — which prices
+the real `step()`, ramp included — reaches the beat with zero deaths (the
+slack rule re-runs to the beat), and clears loop 1's first ramped road
+stage. A ramp that kills the proven run is a ramp that comes down.
+
+The audit: the beat books exactly once per mission; the reset is total;
+score and lives carry (`lives === CFG.life − deaths`); the ramp is
+speed-only and capped; the beat spends no lives. Three mutants guard the
+new laws: `loopRamp=0` (the loop never wakes), `loopRampMax=inf` (the ramp
+never caps), `missionTicks=0` (the beat is not a beat). `hunterplay` grades
+the beat → loop through the browser's stepping arm.
+
+## Honest gaps
+
+- The per-loop ramp is speed-only. A per-loop roster deepening (denser
+  `{t,type,x}` data on later loops) would make the ramp bite harder — but
+  new spawn data is a project under the placement laws, not a tweak.
+- The MISSION COMPLETE tally is static. An arcade-style count-up (and a
+  longer mission-complete sting than the four-note arpeggio) would be
+  juicier; the beat is 5 s of silence after the notes.
+- The loop has no attract hook: the demo replays the campaign to the beat
+  and restarts — it never shows the ramped road (the script stops at
+  `loop >= 1`).
+
 ## Slack rule
 
-The proven campaign (win, zero deaths, 21 kills) re-wins with one fewer
-missile per crate, two fewer, ZERO missiles, one fewer life, and
-lives-2+tax-1 together. It fires 6 missiles and catches 4 crates in the
-proof — including the rack's smoke and oil resupply — so the slack claim
-is not vacuous.
+The proven campaign (the beat + the loop, zero deaths, 54 kills) re-wins
+with one fewer missile per crate, two fewer, ZERO missiles, and one fewer
+life. It fires 6 missiles and catches 5 crates in the proof — including the
+rack's smoke and oil resupply — so the slack claim is not vacuous. "Win"
+now means the beat: the campaign is proven to the MISSION COMPLETE booking
+and the loop that follows it, and the ramped road is re-won by the same
+autopilot.
 
 ## Files
 
@@ -194,7 +247,9 @@ is not vacuous.
 
 **SPY HUNTER** (`/spy-hunter`) is the arcade's driving title: two hand-
 scripted highway stages with a weapons-factory intermission between them
-and a bridge-demolition river-run finale, at 256x224, every sprite and the music
+and a bridge-demolition river-run finale — after which the mission LOOPS
+the way the arcade never ends (MISSION COMPLETE beat, score/lives carry,
+capped speed ramp per loop) — at 256x224, every sprite and the music
 riff synthesized at runtime. `script.js` is the traffic as *data*
 (`{t, type, x}`), which is what lets `huntercheck` audit the road before
 anyone drives it; `sim.js` is pure `step(state, input)` with zero

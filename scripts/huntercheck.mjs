@@ -15,7 +15,7 @@
 //                                     # stopped touching the code
 import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash, FAC_TYPES } from '../src/games/SpyHunter/sim.js'
 import { STAGES, L1, L2, L3 } from '../src/games/SpyHunter/script.js'
-import { plan } from '../src/games/SpyHunter/planner.js'
+import { plan, decide } from '../src/games/SpyHunter/planner.js'
 import fs from 'node:fs'
 
 const MUT = process.argv.includes('--mutate')
@@ -241,27 +241,34 @@ section('INTERMISSION TWO — THE BRIDGE & THE RIVER (stage 3 of #7242)')
         const reached = new Set()          // script types that reached the driving row
         let launches = 0, launchTick = -1, clears = 0, boatFires = 0, rubbleAfterLaunch = -1
         let maxSeal = 0, sealedAt = -1
-        for (let t = 0; t < riv.ticks + CFG.bannerTicks + 60 && !g.end; t++) {
+        // the audit freezes at the beat (#7242 stage 4): the MISSION COMPLETE
+        // beat ends the river's world, and the loop that follows rebuilds the
+        // FIRST road — its spawns belong to loop 1, not to this stage's script
+        let missions = 0, beatSeen = false, boatAtBeat = null
+        for (let t = 0; t < riv.ticks + CFG.missionTicks + 60 && !g.end; t++) {
             g.player.invuln = 99   // the ghost is a camera, not a casualty
             step(g, {})
-            for (const e of g.ents) {
-                // the script says collapse; the water says rubble — one name
-                const type = e.type === 'rubble' ? 'collapse' : e.type
-                if (!seenIds.has(e.id)) {
-                    seenIds.add(e.id)
-                    spawns.set(type, (spawns.get(type) || 0) + 1)
+            if (!beatSeen) {
+                for (const e of g.ents) {
+                    // the script says collapse; the water says rubble — one name
+                    const type = e.type === 'rubble' ? 'collapse' : e.type
+                    if (!seenIds.has(e.id)) {
+                        seenIds.add(e.id)
+                        spawns.set(type, (spawns.get(type) || 0) + 1)
+                    }
+                    if (e.state === 'run' && e.y > PY - 30) reached.add(type)
                 }
-                if (e.state === 'run' && e.y > PY - 30) reached.add(type)
+                // the bridge seal law: rubble in the commit window (the oil
+                // audit's window) — how many lanes are blocked at once?
+                const win = g.ents.filter((e) => e.type === 'rubble' && e.state === 'run' && e.y > PY - 120 && e.y < PY - 20)
+                const blocked = LANES.filter((lx) => win.some((e) => Math.abs(e.x - lx) < 16))
+                if (blocked.length > maxSeal) { maxSeal = blocked.length; sealedAt = t }
             }
-            // the bridge seal law: rubble in the commit window (the oil
-            // audit's window) — how many lanes are blocked at once?
-            const win = g.ents.filter((e) => e.type === 'rubble' && e.state === 'run' && e.y > PY - 120 && e.y < PY - 20)
-            const blocked = LANES.filter((lx) => win.some((e) => Math.abs(e.x - lx) < 16))
-            if (blocked.length > maxSeal) { maxSeal = blocked.length; sealedAt = t }
             for (const e of g.events) {
                 if (e.type === 'launch') { launches++; launchTick = g.stageT; rubbleAfterLaunch = g.ents.filter((x) => x.type === 'rubble').length }
                 if (e.type === 'stageclear') clears++
                 if (e.type === 'boatfire') boatFires++
+                if (e.type === 'missioncomplete') { missions++; beatSeen = true; boatAtBeat = g.boat.state }
             }
             g.events.length = 0
         }
@@ -273,8 +280,9 @@ section('INTERMISSION TWO — THE BRIDGE & THE RIVER (stage 3 of #7242)')
         for (const [type] of want) ok(reached.has(type), `stage ${rivIdx + 1}: scripted ${type} never reached the driving row`)
         ok(maxSeal <= 2, `the bridge sealed ${maxSeal} lanes at t=${sealedAt} — a three-wide seal is an execution, not a hazard`)
         ok(maxSeal === 2, `the double drop never sealed two lanes (max ${maxSeal}) — the demolition's drama is data, and the data says two`)
-        ok(boatFires === 0 && g.boat.state === 'gone', `the gunboat fired ${boatFires} time(s) inside intermission two — it stays in its river`)
-        ok(clears === 1 && g.end === 'win' && g.stage === rivIdx, `the intermission booked ${clears} clear(s), end=${g.end} stage=${g.stage} — the clock must end the run in a win on the last stage`)
+        ok(boatFires === 0 && boatAtBeat === 'gone', `the gunboat fired ${boatFires} time(s) inside intermission two — it stays in its river`)
+        ok(clears === 1 && missions === 1 && g.loop === 1 && g.stage === 0 && g.boat.state === 'run',
+            `the intermission booked ${clears} clear(s) and ${missions} beat(s), loop=${g.loop} stage=${g.stage} boat=${g.boat.state} — the clock must end the mission in the MISSION COMPLETE beat exactly once, and the mission must loop back to the first road with the boat on it`)
     }
 
     // the solids are solid and the threats answer — hand-placed, in the river
@@ -373,13 +381,20 @@ const r = plan({
     },
 })
 const solveMs = Date.now() - t0
-ok(r.ok, `the autopilot did not clear the campaign: end=${r.game.end} stage=${r.game.stage}`)
+ok(r.ok, `the autopilot did not clear the campaign: loop=${r.game.loop} end=${r.game.end} stage=${r.game.stage}`)
 ok(solveMs < 40000, `solve took ${solveMs}ms — the gate must stay seconds`)
 ok(r.receipts.kills >= 12, `only ${r.receipts.kills} kills — the highway did not really fight back`)
 ok(r.receipts.missilesFired >= 1, 'the proven run fired ZERO missiles — the slack rule would be vacuous')
 ok(r.receipts.crates >= 1, 'the proven run caught no crate — the Supporter is theatre')
 ok(r.game.score === ledger, `score ledger lies: score says ${r.game.score}, events say ${ledger}`)
-ok(r.game.stage === STAGES.length - 1 && r.game.end === 'win', 'did not finish on the last stage with a win')
+// the full loop (#7242 stage 4): the win is no longer the end of the run —
+// the last stage's clear books the MISSION COMPLETE beat exactly once, and
+// the mission loops back to the first road inside the same credit: score
+// carries (the ledger above recomputes it across the beat) and lives carry
+// (start lives minus booked deaths — the beat spends nothing)
+ok(r.game.loop === 1 && r.game.stage === 0 && r.receipts.missionCompletes === 1,
+    `the campaign ended at loop=${r.game.loop} stage=${r.game.stage} with ${r.receipts.missionCompletes} beat(s) — the last stage's clear must book the MISSION COMPLETE beat exactly once, then loop to the first road`)
+ok(r.game.lives === CFG.life - r.receipts.deaths, `lives do not carry across the beat: ${r.game.lives} left after ${r.receipts.deaths} death(s) of ${CFG.life}`)
 // the campaign passes THROUGH the factory AND intermission two: the
 // intermissions are not skipped by the proven run, the autopilot actually
 // shoots the line, and the car actually becomes a boat on the river
@@ -392,6 +407,25 @@ ok(r.game.stage === STAGES.length - 1 && r.game.end === 'win', 'did not finish o
     ok(facKills >= 5, `the autopilot destroyed only ${facKills} factory weapons — the line was not really shot`)
     ok(riverKills >= 3, `the autopilot destroyed only ${riverKills} river threats — the run was not really fought`)
     ok(launches >= 1, 'the proven run never launched — the car stayed a car on the river')
+}
+
+// the ramped road is winnable (#7242 stage 4): the proven autopilot — which
+// prices the REAL step(), ramp included — clears loop 1's first road stage
+// with the same wheel and trigger it used on loop 0. A clone: r.game stays
+// untouched for the determinism replay below.
+{
+    const g = structuredClone(r.game)
+    let cleared = false
+    let died = false
+    for (let t = 0; t < 3400 && !cleared && !died; t++) {
+        step(g, decide(g))
+        for (const e of g.events) {
+            if (e.type === 'stageclear' && e.stage === 0) cleared = true
+            if (e.type === 'death') died = true
+        }
+        g.events.length = 0
+    }
+    ok(cleared && !died, `the ramped road is not winnable: loop-1 stage 1 ${died ? 'killed the proven autopilot' : 'was never cleared'} — the ramp must stay inside the autopilot's answer`)
 }
 
 // ---------------------------------------------------------------- determinism ----
@@ -420,7 +454,7 @@ section('SLACK RULE (fewer supplies, same win — or the goods were theatre)')
     const base = r.receipts.missilesFired
     for (const tax of [1, 2, 3]) {
         const rs = plan({ missileTax: tax })
-        ok(rs.ok, `ZERO SLACK — with the Supporter carrying ${3 - tax} missiles per crate the campaign dies (${rs.game.end})`)
+        ok(rs.ok, `ZERO SLACK — with the Supporter carrying ${3 - tax} missiles per crate the campaign dies before the beat (end=${rs.game.end}, loop=${rs.game.loop})`)
         ok(rs.receipts.missilesFired < base || tax === 3, `tax=${tax} fired the same ${rs.receipts.missilesFired} missiles — the tax was not paid`)
     }
     const rl = plan({ lives: 2 })
@@ -836,6 +870,45 @@ if (MUT) {
         console.log(`  mut bridgeTicks=ticks (the launch never comes): ${v === true ? 'SURVIVED (BAD)' : 'caught by the audit'}`)
         ok(v !== true, 'bridgeTicks=ticks SURVIVED — a check stopped touching the launch')
     }
+    // #7242 stage 4: the loop laws each get a mutant that must turn an honest
+    // check red — a ramp that never wakes, a ramp that never caps, and a beat
+    // you can blink through (the beat is a beat: ~5 s on the world clock).
+    const rampProbe = () => {
+        const g0 = makeGame(0)
+        g0.stageT = 59
+        step(g0, {})
+        const g1 = makeGame(0)
+        g1.loop = 1
+        g1.stageT = 59
+        step(g1, {})
+        return g0.ents.length > 0 && g1.ents.length > 0 && g1.ents[0].vy > g0.ents[0].vy
+    }
+    tryMut('loopRamp=0 (the loop never wakes)', flat({ loopRamp: 0 }), rampProbe)
+    const capProbe = () => {
+        const g5 = makeGame(0)
+        g5.loop = 5
+        g5.stageT = 59
+        step(g5, {})
+        const g10 = makeGame(0)
+        g10.loop = 10
+        g10.stageT = 59
+        step(g10, {})
+        return g5.ents.length > 0 && g10.ents.length > 0 && g10.ents[0].vy === g5.ents[0].vy
+    }
+    tryMut('loopRampMax=inf (the ramp never caps)', flat({ loopRampMax: 1e9 }), capProbe)
+    const beatProbe = () => {
+        const g = makeGame(STAGES.length - 1)
+        g.stageT = STAGES[g.stage].ticks - 2
+        let beat = 0
+        let saw = false
+        for (let t = 0; t < 500; t++) {
+            step(g, {})
+            if (g.phase === 'mission') { saw = true; beat++ }
+            else if (saw) return beat >= 100
+        }
+        return false
+    }
+    tryMut('missionTicks=0 (the beat is not a beat)', flat({ missionTicks: 0 }), beatProbe)
 }
 
 // #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at
