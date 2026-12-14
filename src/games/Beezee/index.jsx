@@ -392,6 +392,25 @@ const BeeGame = () => {
             }
         }
 
+        // #7298 slice 2: nectar lights. At flight altitude a flower head is a
+        // few pixels — the goal had to be hunted by scanning, not seen. The hive
+        // proved the language in this game (#3912): a warm breathing beacon is
+        // the most inviting object in the frame. One halo per head, fog-exempt
+        // so the 20→86 m aerial-perspective ramp cannot wash it out, breathing
+        // on the world clock. Drained heads lose their light with the head
+        // itself — the tell never lies about state.
+        const haloTex = keep(texFrom(64, 64, (x, w) => {
+            const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
+            g.addColorStop(0, 'rgba(255,224,150,0.9)')
+            g.addColorStop(0.4, 'rgba(255,196,96,0.42)')
+            g.addColorStop(1, 'rgba(255,180,80,0)')
+            x.fillStyle = g
+            x.fillRect(0, 0, w, w)
+        }))
+        const haloMat = keep(new THREE.SpriteMaterial({
+            map: haloTex, transparent: true, depthWrite: false, fog: false, opacity: 0.5,
+        }))
+
         // #3912: the goal must pull the eye. Flat Lambert spheres sank to dark
         // olive under #3909's dusk ramp (sunLight → 0.6, UV → 0.12), so the
         // destination was the least inviting object in the frame. Now: a woven
@@ -605,6 +624,9 @@ const BeeGame = () => {
                 dome.position.y = 0.05
                 head.add(center, dome)
                 g.add(head)
+                const halo = new THREE.Sprite(haloMat)
+                halo.position.set(0, f.stemH + 0.16, 0)
+                g.add(halo)
                 g.position.set(f.x, 0, f.z)
                 scene.add(g)
                 // Cup the corolla: aim each petal out-and-up (~35°) so a flier at
@@ -615,7 +637,7 @@ const BeeGame = () => {
                     const a = i / nP * Math.PI * 2
                     p.lookAt(f.x + Math.cos(a) * 0.8, f.stemH + 0.62, f.z + Math.sin(a) * 0.8)
                 })
-                flowerNodes.push({ f, group: g, head, center, dome, petals, mats })
+                flowerNodes.push({ f, group: g, head, center, dome, petals, mats, halo })
             }
             for (const w of world.webs) {
                 const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: wTex, transparent: true, opacity: 0.85, depthWrite: false }))
@@ -641,6 +663,8 @@ const BeeGame = () => {
             sunLight.intensity = uv ? 0.12 : 1.5
             for (const tier of hive.children) if (tier.mats) tier.material = uv ? tier.mats.uv : tier.mats.day
             hiveGlow.material.color.set(uv ? 0x8f6bff : 0xffb45e)
+            // #7298 slice 2: the nectar lights speak the same two-state language
+            haloMat.color.set(uv ? 0x9a76ff : 0xffffff)
             for (const n of flowerNodes) {
                 n.center.material = uv ? n.mats.uvCenter : n.mats.center
                 n.dome.material = uv ? domeUvMat : domeDayMat
@@ -836,7 +860,16 @@ const BeeGame = () => {
             const [wx, wz] = windAt(gs.world, gs.t)
             for (const n of flowerNodes) {
                 n.group.rotation.z = Math.sin(gs.t * 1.7 + n.f.sway) * 0.05 * (1 + Math.abs(wx) * 0.12)
-                n.head.visible = n.f.nectar > 0
+                const live = n.f.nectar > 0
+                n.head.visible = live
+                n.halo.visible = live
+                if (live) {
+                    // distance-clamped so a patch keeps a readable angular size
+                    // from hover AND altitude; breathe on the world clock
+                    const d = Math.hypot(n.f.x - b.x, n.f.z - b.z)
+                    const s = Math.min(2.2, Math.max(0.5, d * 0.06)) * (0.9 + 0.1 * Math.sin(gs.t * 3.1 + n.f.sway))
+                    n.halo.scale.set(s, s, 1)
+                }
             }
             gs.world.wasps.forEach((w, i) => {
                 const m = waspNodes[i]
