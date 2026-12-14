@@ -531,12 +531,17 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
 // DRAW sites, not the declarations, so ripping a feature out reddens its law.
 {
     const rx = readFileSync('src/games/RallyCoDriver/index.jsx', 'utf8')
-    ok('night void is a vertical dusk gradient, not a flat fill (rule 3)', /ctx\.createLinearGradient\(0, 0, 0, H\)/.test(rx) && !/ctx\.fillStyle = '#060910'/.test(rx))
-    ok('a horizon glow band tops the void', /addColorStop\(0, HORIZON_GLOW\)/.test(rx) && /ctx\.createLinearGradient\(0, 0, 0, 34\)/.test(rx))
-    ok('the sky dims with the weather fog (mist/rain swallow it)', /ctx\.globalAlpha = st\.a \* skyL/.test(rx) && /Math\.max\(0\.35, Math\.min\(1, \(g\.w && g\.w\.fog\)/.test(rx))
+    // #7412 rung-7: the dusk gradient now stops at the horizon seam (HOR) and
+    // stacks dark-over-lit; the glow band sits ON the seam, not at the zenith.
+    ok('night void is a vertical dusk gradient to the seam, not a flat fill (rule 3)', /ctx\.createLinearGradient\(0, 0, 0, HOR\)/.test(rx) && !/ctx\.fillStyle = '#060910'/.test(rx))
+    ok('a horizon glow band sits on the seam, fading up (#7412)', /addColorStop\(1, HORIZON_GLOW\)/.test(rx) && /ctx\.createLinearGradient\(0, HOR - 40, 0, HOR\)/.test(rx))
+    ok('the sky dims with the weather fog (mist/rain swallow it)', /ctx\.globalAlpha = st\.a \* tw \* skyL/.test(rx) && /Math\.max\(0\.35, Math\.min\(1, \(g\.w && g\.w\.fog\)/.test(rx))
     ok('stars are seeded per stage with a readable alpha floor', /starsFor\(g\.seed\)/.test(rx) && /a: STAR_MIN_A \+ rng\(\)/.test(rx) && !/i \* 733/.test(rx))
     ok('stars draw in their own core colour (not an inherited fill)', /ctx\.fillStyle = '#cfd9ee'/.test(rx))
     ok('stars stay in the sky band (top 36% of canvas)', /H \* 0\.36/.test(rx))
+    ok('the moon is seeded and drawn with halo + craters (#7412)', /moonFor\(g\.seed\)/.test(rx) && /createRadialGradient\(moon\.x/.test(rx) && /moon\.craters/.test(rx))
+    ok('cloud bands drift on the sim clock and wrap (#7412)', /cloudsFor\(g\.seed\)/.test(rx) && /g\.tick \* c\.v/.test(rx))
+    ok('the ridge reads as a silhouette darker than the lit seam (#7412)', /ctx\.fillStyle = '#05080f'/.test(rx))
     ok('trees are two-tone: road-facing lit flank inside headlight reach', /ctx\.fillStyle = LIT_TREE/.test(rx) && /const hl = headLit\(d\)/.test(rx))
     ok('rocks get a lit crown', /ctx\.fillStyle = LIT_ROCK/.test(rx))
     ok('chevron boards burn a reflective tip spec', /ctx\.fillStyle = SPEC_CHEVRON/.test(rx))

@@ -46,8 +46,8 @@ const KM_PER_UNIT = 0.15 * 3.6 * 60 // v (units/tick) -> km/h at 60 Hz
 // #4083 night depth — the void is a graded dusk, not a flat fill, and the
 // roadside scenery catches the headlights within reach. All screen-space
 // presentation; sim.js is never touched here.
-const NIGHT_SKY = ['#0b1322', '#070c16', '#05070d', '#04060a'] // far -> near (rule 3: skies have gradients)
-const HORIZON_GLOW = 'rgba(96,118,158,0.26)' // dusk band where the sky meets the far tree-line
+const NIGHT_SKY = ['#04060c', '#070d18', '#101c33'] // zenith -> horizon: dusk stacks dark-over-lit (#7412)
+const HORIZON_GLOW = 'rgba(96,118,158,0.26)' // dusk band sitting ON the horizon seam (#7412)
 const STAR_MIN_A = 0.3 // low-contrast screens must still read the stars
 const LIT_TREE = '#1e2a3b' // moon/headlight rim on the road-facing flank
 // night-pine tones (#4737 art pass) — one flat pine cutout repeated 130× read
@@ -824,44 +824,112 @@ export default function RallyCoDriver() {
             return s
         }
 
+        // moon + cloud bands (#7412 critique 1): seeded like the stars, so every
+        // replay sees the same night. The moon stays above the ridge's tallest
+        // peak (ridge h <= 30, ridge top >= H*0.44 - 30).
+        const moonCache = new Map()
+        const moonFor = (seed) => {
+            let m = moonCache.get(seed)
+            if (!m) {
+                const rng = mulberry32((seed ^ 0x3d2b1) | 0)
+                const r = 5 + Math.floor(rng() * 3)
+                const craters = []
+                for (let i = 0; i < 3; i++) {
+                    const a = rng() * Math.PI * 2
+                    const d = rng() * (r - 2)
+                    craters.push({ x: Math.round(Math.cos(a) * d), y: Math.round(Math.sin(a) * d) })
+                }
+                m = { x: Math.round(W * (0.16 + rng() * 0.68)), y: Math.round(H * (0.09 + rng() * 0.13)), r, craters }
+                moonCache.set(seed, m)
+            }
+            return m
+        }
+        const cloudCache = new Map()
+        const cloudsFor = (seed) => {
+            let c = cloudCache.get(seed)
+            if (!c) {
+                const rng = mulberry32((seed ^ 0x5c10d) | 0)
+                c = []
+                for (let i = 0; i < 3; i++) {
+                    c.push({
+                        x: Math.floor(rng() * W),
+                        y: Math.floor(H * (0.12 + rng() * 0.22)),
+                        w: 50 + Math.floor(rng() * 90),
+                        h: 2 + Math.floor(rng() * 3),
+                        a: 0.10 + rng() * 0.08,
+                        v: 0.015 + rng() * 0.03,
+                    })
+                }
+                cloudCache.set(seed, c)
+            }
+            return c
+        }
+
         const drawWorld = (g, brake = false) => {
             const car = g.car
             const p0 = stageAt(g.stage, car.s)
             const nx0 = -Math.sin(p0.heading), ny0 = Math.cos(p0.heading)
             cam = { x: p0.x + nx0 * car.lat, y: p0.y + ny0 * car.lat }
 
-            // night ground: graded dusk (rule 3 — skies have gradients) with a
-            // faint horizon glow and a seeded star field that actually reads.
-            // The whole sky dims with the weather's fog so mist/rain swallow it.
+            // night sky (#7412 critique 1): dusk stacks dark-over-lit — the
+            // zenith is the darkest stop and the light pools ON the horizon
+            // seam, the way the classics stack a night sky. A seeded moon and
+            // slow cloud bands give the void something to be a sky over; the
+            // whole layer dims with the weather's fog so mist/rain swallow it.
             const skyL = Math.max(0.35, Math.min(1, (g.w && g.w.fog) || 1))
-            const gsky = ctx.createLinearGradient(0, 0, 0, H)
+            const HOR = H * 0.44
+            const gsky = ctx.createLinearGradient(0, 0, 0, HOR)
             gsky.addColorStop(0, NIGHT_SKY[0])
-            gsky.addColorStop(0.38, NIGHT_SKY[1])
-            gsky.addColorStop(0.72, NIGHT_SKY[2])
-            gsky.addColorStop(1, NIGHT_SKY[3])
+            gsky.addColorStop(0.55, NIGHT_SKY[1])
+            gsky.addColorStop(1, NIGHT_SKY[2])
             ctx.fillStyle = gsky
-            ctx.fillRect(0, 0, W, H)
-            const glow = ctx.createLinearGradient(0, 0, 0, 34)
-            glow.addColorStop(0, HORIZON_GLOW)
-            glow.addColorStop(1, 'rgba(96,118,158,0)')
+            ctx.fillRect(0, 0, W, HOR + 1)
+            // the dusk band sits on the seam, fading up into the gradient
+            const glow = ctx.createLinearGradient(0, HOR - 40, 0, HOR)
+            glow.addColorStop(0, 'rgba(96,118,158,0)')
+            glow.addColorStop(1, HORIZON_GLOW)
             ctx.globalAlpha = skyL
             ctx.fillStyle = glow
-            ctx.fillRect(0, 0, W, 34)
+            ctx.fillRect(0, HOR - 40, W, 40)
+            // seeded stars with a slow twinkle on the sim clock
             for (const st of starsFor(g.seed)) {
-                ctx.globalAlpha = st.a * skyL
+                const tw = 0.72 + 0.28 * Math.sin(g.tick * 0.045 + st.x * 1.7)
+                ctx.globalAlpha = st.a * tw * skyL
                 ctx.fillStyle = '#cfd9ee'
                 ctx.fillRect(st.x, st.y, st.s, st.s)
             }
-            ctx.globalAlpha = 1
-            // far ridge along the horizon: a jagged dark mass the glow
-            // sits over; stars draw behind the silhouette, never over it
-            const ridge = ridgeFor(g.seed)
-            ctx.globalAlpha = skyL * 0.9
-            ctx.fillStyle = '#0a111e'
+            // cloud bands: thin seeded slabs drifting with the road, wrapping
+            const clouds = cloudsFor(g.seed)
+            for (const c of clouds) {
+                const cx = ((c.x + g.tick * c.v) % (W + c.w)) - c.w
+                ctx.globalAlpha = c.a * skyL
+                ctx.fillStyle = '#1a2438'
+                ctx.fillRect(cx, c.y, c.w, c.h)
+            }
+            // the moon: halo, disc, crater pixels — above every ridge peak
+            const moon = moonFor(g.seed)
+            const halo = ctx.createRadialGradient(moon.x, moon.y, 1, moon.x, moon.y, moon.r * 3.2)
+            halo.addColorStop(0, 'rgba(208,218,238,0.30)')
+            halo.addColorStop(1, 'rgba(208,218,238,0)')
+            ctx.globalAlpha = skyL
+            ctx.fillStyle = halo
+            ctx.fillRect(moon.x - moon.r * 3.2, moon.y - moon.r * 3.2, moon.r * 6.4, moon.r * 6.4)
+            ctx.fillStyle = '#c9d2e6'
             ctx.beginPath()
-            ctx.moveTo(0, H * 0.44)
-            for (const p of ridge) ctx.lineTo(p.x, H * 0.44 - p.h)
-            ctx.lineTo(W, H * 0.44)
+            ctx.arc(moon.x, moon.y, moon.r, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = 'rgba(120,132,158,0.55)'
+            for (const cr of moon.craters) ctx.fillRect(moon.x + cr.x, moon.y + cr.y, 1, 1)
+            ctx.globalAlpha = 1
+            // far ridge along the horizon: a jagged dark mass against the lit
+            // seam; stars draw behind the silhouette, never over it
+            const ridge = ridgeFor(g.seed)
+            ctx.globalAlpha = skyL * 0.92
+            ctx.fillStyle = '#05080f'
+            ctx.beginPath()
+            ctx.moveTo(0, HOR)
+            for (const p of ridge) ctx.lineTo(p.x, HOR - p.h)
+            ctx.lineTo(W, HOR)
             ctx.closePath()
             ctx.fill()
             // a cool rim on the ridge edge, so the mass reads as land, not void
@@ -871,7 +939,7 @@ export default function RallyCoDriver() {
             ctx.beginPath()
             for (let i = 0; i < ridge.length; i++) {
                 const p = ridge[i]
-                const ry = H * 0.44 - p.h
+                const ry = HOR - p.h
                 if (i === 0) ctx.moveTo(0, ry)
                 else ctx.lineTo(p.x, ry)
             }
@@ -882,7 +950,6 @@ export default function RallyCoDriver() {
             // earth, not more sky — a graded dirt/rough tone in its own hue, so
             // ground/road/sky layer the way the classics stack them, plus a cool
             // haze at the seam so the horizon is a place, not a cut.
-            const HOR = H * 0.44
             const gnd = ctx.createLinearGradient(0, HOR, 0, H)
             gnd.addColorStop(0, '#151b12')
             gnd.addColorStop(0.45, '#0e120c')
