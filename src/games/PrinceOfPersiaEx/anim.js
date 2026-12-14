@@ -14,6 +14,8 @@
 //
 // Pure math — no DOM — so the Node harness can pin it.
 
+import { CFG } from './sim.js'
+
 export const JOINTS = ['hipY', 'lean', 'head', 'shL', 'elL', 'shR', 'elR', 'hipL', 'knL', 'hipR', 'knR']
 
 const DEFAULT_POSE = {
@@ -128,6 +130,81 @@ const RAW_CLIPS = {
             { t: 1, p: { hipY: 10, lean: 0.1, head: 0.42, shL: 0.04, elL: 0.06, shR: 0.0, elR: 0.05, hipL: 0.3, knL: 1.0, hipR: 1.8, knR: 2.4 }, ease: 'smooth' },
         ],
     },
+    // ---- stage 2b: the second verb (the prince) --------------------------------
+    // strike is the swing's whole arc on the sim's own clock (STRIKE_DUR
+    // ticks, one shot): coil, slash through the hit window (STRIKE_HIT0..HIT1
+    // elapsed = t 0.33..0.67), recover. The blade rides the near forearm, so
+    // the pose IS the sword's trajectory.
+    strike: {
+        dur: 24, loop: false,
+        keys: [
+            { t: 0, p: { hipY: 1, lean: -0.15, head: -0.08, shL: -1.9, elL: 0.9, shR: 0.5, elR: 0.7, hipL: 0.3, knL: 0.4, hipR: -0.25, knR: 0.35 } },
+            { t: 0.33, p: { hipY: 1, lean: 0.3, head: 0.06, shL: 1.35, elL: 0.15, shR: -0.6, elR: 0.5, hipL: 0.75, knL: 0.35, hipR: -0.5, knR: 0.55 }, ease: 'out' },
+            { t: 0.55, p: { hipY: 0.5, lean: 0.34, head: 0.1, shL: 1.55, elL: 0.05, shR: -0.75, elR: 0.55, hipL: 0.8, knL: 0.3, hipR: -0.55, knR: 0.6 }, ease: 'smooth' },
+            { t: 0.75, p: { hipY: 0.5, lean: 0.18, head: 0.04, shL: 0.9, elL: 0.4, shR: -0.3, elR: 0.4, hipL: 0.5, knL: 0.3, hipR: -0.3, knR: 0.4 }, ease: 'smooth' },
+            { t: 1, p: { hipY: 0, lean: 0.06, head: 0, shL: 0.35, elL: 0.5, shR: -0.05, elR: 0.15, hipL: 0.1, knL: 0.12, hipR: -0.06, knR: 0.1 } },
+        ],
+    },
+    // block is a stance, held as long as Up: sword vertical in front, weight
+    // sunk, breathing. The parry is this pose meeting the guard's swing.
+    block: {
+        dur: 64, loop: true,
+        keys: [
+            { t: 0, p: { hipY: 1.5, lean: 0.08, head: -0.02, shL: 0.9, elL: 1.9, shR: 0.4, elR: 1.5, hipL: 0.35, knL: 0.5, hipR: -0.3, knR: 0.4 } },
+            { t: 0.5, p: { hipY: 2.3, lean: 0.1, head: 0.02, shL: 0.96, elL: 1.95, shR: 0.45, elR: 1.55, hipL: 0.37, knL: 0.52, hipR: -0.32, knR: 0.42 }, ease: 'smooth' },
+            { t: 1, p: { hipY: 1.5, lean: 0.08, head: -0.02, shL: 0.9, elL: 1.9, shR: 0.4, elR: 1.5, hipL: 0.35, knL: 0.5, hipR: -0.3, knR: 0.4 } },
+        ],
+    },
+    // ---- stage 2b: the guard ----------------------------------------------------
+    // The guard shares the skeleton but not the soul: heavier, slower, and his
+    // wind-up is the telegraph — the blade rises, HOLDS (the readable beat),
+    // then falls exactly as the sim's hit window opens. guardWind's dur is
+    // GUARD_WIND and guardPose feeds it the sim's own elapsed ticks, so the
+    // slash and the blade are the same event.
+    guardIdle: {
+        dur: 90, loop: true,
+        keys: [
+            { t: 0, p: { hipY: 0, lean: 0.05, head: 0.02, shL: 0.5, elL: 1.2, shR: -0.15, elR: 0.35, hipL: 0.12, knL: 0.15, hipR: -0.1, knR: 0.12 } },
+            { t: 0.5, p: { hipY: 1.3, lean: 0.04, head: -0.02, shL: 0.56, elL: 1.25, shR: -0.1, elR: 0.4, hipL: 0.1, knL: 0.13, hipR: -0.12, knR: 0.14 }, ease: 'smooth' },
+            { t: 1, p: { hipY: 0, lean: 0.05, head: 0.02, shL: 0.5, elL: 1.2, shR: -0.15, elR: 0.35, hipL: 0.12, knL: 0.15, hipR: -0.1, knR: 0.12 } },
+        ],
+    },
+    guardWalk: {
+        dur: 40, loop: true,
+        keys: [
+            { t: 0, p: { hipL: 0.36, knL: 0.14, hipR: -0.26, knR: 0.28, shL: 0.42, elL: 1.15, shR: 0.28, elR: 0.5, lean: 0.08, hipY: 0 } },
+            { t: 0.25, p: { hipL: 0.05, knL: 0.42, hipR: 0.07, knR: 0.1, shL: 0.46, elL: 1.2, shR: 0.1, elR: 0.45, lean: 0.08, hipY: 1.2 }, ease: 'smooth' },
+            { t: 0.5, p: { hipL: -0.26, knL: 0.28, hipR: 0.36, knR: 0.14, shL: 0.42, elL: 1.15, shR: -0.2, elR: 0.4, lean: 0.08, hipY: 0 } },
+            { t: 0.75, p: { hipL: 0.07, knL: 0.1, hipR: 0.05, knR: 0.42, shL: 0.46, elL: 1.2, shR: 0.3, elR: 0.5, lean: 0.08, hipY: 1.2 }, ease: 'smooth' },
+            { t: 1, p: { hipL: 0.36, knL: 0.14, hipR: -0.26, knR: 0.28, shL: 0.42, elL: 1.15, shR: 0.28, elR: 0.5, lean: 0.08, hipY: 0 } },
+        ],
+    },
+    guardWind: {
+        dur: 18, loop: false,
+        keys: [
+            { t: 0, p: { hipY: 1, lean: -0.08, head: -0.04, shL: -0.5, elL: 0.7, shR: 0.3, elR: 0.5, hipL: 0.25, knL: 0.35, hipR: -0.2, knR: 0.3 } },
+            { t: 0.4, p: { hipY: 0, lean: -0.18, head: -0.1, shL: -2.3, elL: 0.35, shR: 0.5, elR: 0.6, hipL: 0.3, knL: 0.4, hipR: -0.25, knR: 0.35 }, ease: 'out' },
+            { t: 0.62, p: { hipY: -0.5, lean: -0.22, head: -0.12, shL: -2.42, elL: 0.3, shR: 0.55, elR: 0.62, hipL: 0.32, knL: 0.42, hipR: -0.27, knR: 0.37 } },
+            { t: 0.85, p: { hipY: 2, lean: 0.35, head: 0.08, shL: 1.5, elL: 0.1, shR: -0.7, elR: 0.55, hipL: 0.7, knL: 0.3, hipR: -0.55, knR: 0.5 }, ease: 'in' },
+            { t: 1, p: { hipY: 1.5, lean: 0.3, head: 0.05, shL: 1.2, elL: 0.3, shR: -0.5, elR: 0.5, hipL: 0.55, knL: 0.3, hipR: -0.4, knR: 0.45 } },
+        ],
+    },
+    guardStun: {
+        dur: 28, loop: false,
+        keys: [
+            { t: 0, p: { hipY: 2, lean: -0.3, head: -0.25, shL: 1.2, elL: 0.6, shR: 1.4, elR: 0.7, hipL: 0.3, knL: 0.4, hipR: -0.25, knR: 0.35 } },
+            { t: 0.5, p: { hipY: 4, lean: -0.42, head: -0.32, shL: 1.5, elL: 0.8, shR: 1.7, elR: 0.9, hipL: 0.5, knL: 0.6, hipR: -0.4, knR: 0.5 }, ease: 'out' },
+            { t: 1, p: { hipY: 2, lean: -0.15, head: -0.1, shL: 0.6, elL: 0.8, shR: 0.7, elR: 0.85, hipL: 0.2, knL: 0.3, hipR: -0.15, knR: 0.28 } },
+        ],
+    },
+    guardDie: {
+        dur: 40, loop: false,
+        keys: [
+            { t: 0, p: { hipY: 3, lean: -0.35, head: -0.28, shL: 1.6, elL: 0.7, shR: 1.8, elR: 0.8, hipL: 0.35, knL: 0.45, hipR: -0.3, knR: 0.4 } },
+            { t: 0.5, p: { hipY: 10, lean: 0.2, head: 0.3, shL: 1.2, elL: 0.5, shR: -0.9, elR: 0.4, hipL: 1.2, knL: 2.0, hipR: 0.8, knR: 1.7 }, ease: 'in' },
+            { t: 1, p: { hipY: 16, lean: 0.55, head: 0.5, shL: 1.8, elL: 0.3, shR: -1.2, elR: 0.3, hipL: 1.4, knL: 2.3, hipR: 0.9, knR: 2.1 } },
+        ],
+    },
 }
 
 // resolve: fill every key's missing joints from the previous resolved pose
@@ -228,11 +305,64 @@ function clipFor(g) {
     if (p.state === 'hang') return 'hang'
     if (p.state === 'climb') return 'climb'
     if (!p.onGround) return p.vy < -0.5 ? 'jumpRise' : 'fall'
+    if (p.strikeT > 0) return 'strike'
     if (p.hurtT > 12) return 'hurt'
+    if (p.block) return 'block'
     const sp = Math.abs(p.vx)
     if (sp > 2.2) return 'run'
     if (sp > 0.3) return 'walk'
     return 'idle'
+}
+
+// ---- stage 2b: the guard's controller -----------------------------------------
+// The guard shares the skeleton but not the soul. Two clips ride the SIM's own
+// clocks instead of the controller's: guardWind is sampled from the wind-up
+// countdown (so the blade and the hit window are the same event, frame for
+// frame) and guardStun from the parry stun — the reeling is the sim's, not a
+// decoration. His walk is read off his own displacement: a guard that moved
+// this tick is walking, one that did not is standing at his post.
+export function makeGuardAnim() {
+    return {
+        clip: 'guardIdle', t: 0,
+        prevClip: null, prevT: 0, blend: 1,
+        facing: -1,
+        pose: { ...DEFAULT_POSE },
+        prevX: null,
+    }
+}
+
+function guardClipFor(gd, a) {
+    if (gd.dead) return 'guardDie'
+    if (gd.state === 'stunned') return 'guardStun'
+    if (gd.state === 'wind') return 'guardWind'
+    if (gd.hurtT > 12) return 'guardStun' // struck: the same reel, briefly
+    if (a.prevX !== null && Math.abs(gd.x - a.prevX) > 0.4) return 'guardWalk'
+    return 'guardIdle'
+}
+
+export function stepGuardAnim(a, gd) {
+    const want = guardClipFor(gd, a)
+    if (want !== a.clip) {
+        a.prevClip = a.clip
+        a.prevT = a.t
+        a.clip = want
+        a.t = 0
+        a.blend = a.prevClip ? 0 : 1
+    }
+    a.blend = Math.min(1, a.blend + 1 / 7)
+    a.prevX = gd.x
+    a.facing = gd.facing
+    a.t++
+
+    // the wind-up rides the sim's countdown: elapsed = GUARD_WIND − windT
+    let tick = a.t
+    if (a.clip === 'guardWind') tick = CFG.GUARD_WIND - gd.windT
+    else if (a.clip === 'guardStun' && gd.state === 'stunned') tick = CFG.PARRY_STUN - gd.stunT
+    else if (a.clip === 'guardStun' && gd.hurtT > 0) tick = 24 - gd.hurtT
+
+    const cur = sampleClip(a.clip, tick)
+    a.pose = a.prevClip && a.blend < 1 ? blendPoses(sampleClip(a.prevClip, a.prevT), cur, EASE.smooth(a.blend)) : cur
+    return a
 }
 
 // advance the animation one tick from the sim state; deterministic by law

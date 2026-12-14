@@ -1,9 +1,11 @@
 // popexplay — the advisory browser driver for PRINCE OF PERSIA EX (stages 1 +
-// 2a of #7243): boot into the attract demo, real-key start, real-key run +
-// jump, a staged fatal fall, the court restarting under the running hour —
+// 2a + 2b of #7243): boot into the attract demo, real-key start, real-key run
+// + jump, a staged fatal fall, the court restarting under the running hour —
 // then the second court: the bottomless shaft and the spike crown killing in
-// the browser, each restarting on the terrace — with zero
-// page errors and screenshots for the eye. Needs `npm run dev` (or POPEX_URL).
+// the browser, each restarting on the terrace; then the third court: the
+// guard's wind-up, the held-block parry, the riposte that kills him and
+// clears the post — with zero page errors and screenshots for the eye.
+// Needs `npm run dev` (or POPEX_URL).
 import { launch, openGame, Report, opt } from './lib/harness.mjs'
 
 const URL = process.env.POPEX_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/prince-of-persia-ex`
@@ -107,7 +109,81 @@ for (let i = 0; i < 60 && p.status !== 'play'; i++) {
 r.check('the spikes restart him on the terrace', p.status === 'play' && p.level === 1 && p.hp === 3, `status=${p.status} hp=${p.hp}`)
 await page.screenshot({ path: 'scripts/.shots/popex-spikes.png' })
 
-// 6. the whole drive left no trace in the console
+// 6. the third court: the guard duel — telegraph, parry, riposte, death
+await page.evaluate(() => window.__popexTest.goto(2))
+await page.waitForTimeout(250)
+p = await probe()
+r.check('the driver reaches the guard post', p.level === 2 && p.status === 'play' && p.guards.length === 1, `level=${p.level} guards=${p.guards.length}`)
+// stage the prince a stride from the post (the audit's own staging), then let
+// the guard notice him. Block goes up and stays up: the parry is sampled
+// inside the swing window, so a held block catches the first wind-up (and
+// any retry), and the riposte strikes underneath it.
+await page.evaluate(() => window.__popexTest.duel())
+await page.keyboard.down('ArrowUp')
+let sawWind = false
+let sawParry = false
+for (let i = 0; i < 200 && !sawParry; i++) {
+    await page.waitForTimeout(50)
+    p = await probe()
+    const gd = p.guards[0]
+    if (gd.state === 'wind') sawWind = true
+    if (gd.state === 'stunned') sawParry = true
+}
+r.check('the guard winds up before he swings', sawWind, `guards=${JSON.stringify(p.guards[0])}`)
+r.check('a block held through the wind-up parries him', sawParry, `state=${p.guards[0].state}`)
+await page.screenshot({ path: 'scripts/.shots/popex-parry.png' })
+// riposte: every time he reels, strike — three hearts, three swings. Block
+// stays held through wind-ups (the strike has no up-gate). Between reels the
+// guard backs off out of blade range, and his wind-up whiffs at the old
+// module's dead band (wind at REACH, blade at REACH-4 — the same 4 px the
+// 1989 rebuild had); the faithful answer is footwork: step in during his cool
+// beat, never during the wind-up, and block again before the blade starts.
+let swings = 0
+const seenStates = {}
+for (let i = 0; i < 600 && !p.guards[0].dead; i++) {
+    const gd = p.guards[0]
+    seenStates[gd.state] = (seenStates[gd.state] || 0) + 1
+    if (gd.state === 'stunned') {
+        await page.keyboard.down('KeyX')
+        await page.waitForTimeout(60)
+        await page.keyboard.up('KeyX')
+        swings++
+        await page.waitForTimeout(300) // the live window plays out inside the reel
+    } else if (gd.state === 'wind') {
+        await page.waitForTimeout(50) // block is up — the parry samples inside
+    } else if (Math.abs(gd.x - p.x) > 40) {
+        // cool (or alert far out): step in, block off while walking
+        await page.keyboard.up('ArrowUp')
+        await page.keyboard.down('ArrowRight')
+        for (let j = 0; j < 40; j++) {
+            await page.waitForTimeout(20)
+            const pr = await probe()
+            if (Math.abs(pr.guards[0].x - pr.x) <= 40 || pr.guards[0].state === 'wind' || pr.guards[0].state === 'stunned') break
+        }
+        await page.keyboard.up('ArrowRight')
+        await page.keyboard.down('ArrowUp')
+    } else {
+        await page.waitForTimeout(50)
+    }
+    p = await probe()
+}
+await page.keyboard.up('ArrowUp')
+r.check('the riposte bites: three swings, three hearts', p.guards[0].hp === 0 && p.guards[0].dead,
+    `hp=${p.guards[0].hp} swings=${swings} states=${JSON.stringify(seenStates)} end=${JSON.stringify(p.guards[0])} prince=${p.x.toFixed(0)},hp${p.hp},block=${p.block},strikeT=${p.strikeT}`)
+r.check('the prince stands unharmed over the fallen guard', p.hp === 3, `hp=${p.hp}`)
+await page.screenshot({ path: 'scripts/.shots/popex-guarddown.png' })
+// and the post clears: walk east to the exit. The end card confirms on a fresh
+// press, so the held ArrowRight cannot insta-restart the run on the win frame.
+await page.keyboard.down('ArrowRight')
+for (let i = 0; i < 200 && p.status !== 'won'; i++) {
+    await page.waitForTimeout(100)
+    p = await probe()
+}
+await page.keyboard.up('ArrowRight')
+r.check('the fallen post clears the court', p.status === 'won', `status=${p.status}`)
+await page.screenshot({ path: 'scripts/.shots/popex-post-cleared.png' })
+
+// 7. the whole drive left no trace in the console
 r.check('zero page errors', errors.length === 0, errors.join(' | '))
 
 r.exit(browser)
