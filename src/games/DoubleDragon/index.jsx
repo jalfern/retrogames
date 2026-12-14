@@ -14,8 +14,8 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, INTRO, endIntro, TIP, TIP_TOUCH, continueRun } from './sim.js'
-import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, INTRO, endIntro, TIP, TIP_TOUCH, continueRun } from './sim.js'
+import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'double-dragon:hiscore'
@@ -326,7 +326,8 @@ export default function DoubleDragon() {
             }
             // #2877: the yard's leaking drum keeps time — one soft water blip
             // per fall, only while the drum is on screen, quieter than the bed.
-            if (gs.stage === 2) {
+            // #7365: the yard is stage 3 now (the site is stage 2).
+            if (gs.stage === 3) {
                 const c = Math.floor(t / DRIP_T)
                 if (c !== dripCycle) {
                     dripCycle = c
@@ -470,8 +471,9 @@ export default function DoubleDragon() {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             // #2877: the lamps are the yard's key light — tell the cast law
-            // where the light is this frame (stage 2 only; street lamps are dead).
-            setLampLight(gs.tick, gs.camX, gs.stage === 2)
+            // where the light is this frame (stage 3 only; the street's lamps
+            // are dead and the site runs its own cool floods, #7365).
+            setLampLight(gs.tick, gs.camX, gs.stage === 3)
             drawBackground(ctx, gs.camX, gs.tick, gs.stage)
             ctx.save()
             ctx.translate(Math.round(sx), Math.round(sy))
@@ -501,7 +503,7 @@ export default function DoubleDragon() {
                 ctx.fillStyle = q.c === 0 ? '#ffd23c' : q.c === 1 ? '#ff6a2a' : q.c === 3 ? '#a8763a' : q.c === 4 ? '#eef6ff' : q.c === 5 ? '#5a8ae8' : '#d9dde2'
                 ctx.fillRect(Math.round(q.x - gs.camX), Math.round(q.y), q.s || 2, q.s || 2)
             }
-            for (const p of (gs.stage === 2 ? PROPS_YARD : PROPS)) drawProp(ctx, p, gs.camX, gs.tick)
+            for (const p of (gs.stage === 2 ? PROPS_SITE : gs.stage === 3 ? PROPS_YARD : PROPS)) drawProp(ctx, p, gs.camX, gs.tick)
             ctx.restore()
             drawHud(ctx, gs, screen === 'play', connectedSlots() >= 2) // #2874: the key strip belongs to the street, not the demo; #2863: slot 2 awake = greet it
             if (screen === 'attract') drawAttract(ctx, Math.floor(gs.tick / 150), gs.tick)
@@ -709,12 +711,26 @@ export default function DoubleDragon() {
                         gs.duelIntro = 90
                         gs.enemies.push({ id: gs.nextId++, kind: 'chief', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 12, state: 'walk', stateT: 0, anim: 0, hasStick: true, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                     }
-                    if (opts.warp === 'hideout' && gs.stage === 1) {
+                    // #7365: the site warp — stage 2 on demand, steel and all.
+                    if (opts.warp === 'site' && gs.stage !== 2) {
                         enterStage2(gs)
                         gs.billy.y = 170
                     }
+                    if (opts.warp === 'hideout' && gs.stage !== 3) {
+                        enterStage3(gs)
+                        gs.billy.y = 170
+                    }
+                    // #7354: the site's closer, on demand — MACK walks in
+                    // announced, bare-handed, the fourth wave's own man.
+                    if (opts.foreman) {
+                        if (gs.stage !== 2) enterStage2(gs)
+                        gs.billy.x = gs.camX + 180
+                        gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true
+                        gs.duelIntro = 90
+                        gs.enemies.push({ id: gs.nextId++, kind: 'foreman', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 10, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                    }
                     if (opts.warp === 'marian') {
-                        if (gs.stage === 1) enterStage2(gs)
+                        if (gs.stage !== 3) enterStage3(gs)
                         gs.waveIdx = 3; gs.waveActive = false; gs.camLock = false
                         gs.enemies.length = 0
                         gs.camX = 640
@@ -785,7 +801,9 @@ export default function DoubleDragon() {
                     { label: 'SPAWN BARREL', run: () => { gs.barrels.push({ id: 90 + gs.barrels.length, x: gs.billy.x + 24, y: gs.billy.y, hp: 3, shake: 0 }); return 'a barrel rolls in' } },
                     { label: 'TO ABOBO', run: () => { window.__ddTest.setup({ warp: 'abobo' }); return 'before the giant' } },
                     { label: 'TO THE CHAMPION', run: () => { window.__ddTest.setup({ chief: true }); return 'the street closer steps into the light' } },
-                    { label: 'TO HIDEOUT', run: () => { window.__ddTest.setup({ warp: 'hideout' }); return 'stage 2 — the yard opens' } },
+                    { label: 'TO THE SITE', run: () => { window.__ddTest.setup({ warp: 'site' }); return 'stage 2 — the pour goes on' } },
+                    { label: 'TO HIDEOUT', run: () => { window.__ddTest.setup({ warp: 'hideout' }); return 'stage 3 — the yard opens' } },
+                    { label: 'TO THE FOREMAN', run: () => { window.__ddTest.setup({ foreman: true }); return 'MACK walks in alone — the site closer' } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },
                     { label: 'FREE MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian', marianFree: true }); return 'ropes cut — the cheer' } },

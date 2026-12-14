@@ -59,7 +59,7 @@ export const CFG = {
                             // read as thrown down, short enough that the classic
                             // stomp-the-downed-man beat still reaches him
         min: 0.06,       // below this the slide is sub-pixel — call it rest
-        mass: { williams: 1, amon: 1.15, abobo: 1.7, duel: 1.35, chief: 1.3 }, // giants barely rock
+        mass: { williams: 1, amon: 1.15, abobo: 1.7, duel: 1.35, chief: 1.3, foreman: 1.1 }, // giants barely rock
     },
     getupTime: 22,        // then this many ticks of enemy i-frames
     respawnIFrames: 100,
@@ -278,6 +278,11 @@ export const ENEMY_DEF = {
     // a crowd wave. The champion is that shape on the street: an elite stick
     // master, tougher than any goon, and the crowd law still holds around him.
     chief: { hp: 12, speed: 1.0, score: 1500, reach: 18, tall: 38, color: 'chief' },
+    // #7365 item 1: the site's closer — the foreman owns the pour. Tougher
+    // than the crowd, quick as the champion, bare-handed: the man who signs
+    // the timesheets settles them with his fists. Every stage ends with one
+    // named man walking in alone (#7354); the site's is MACK.
+    foreman: { hp: 10, speed: 1.0, score: 1200, reach: 17, tall: 36, color: 'foreman' },
 }
 
 export const WAVES = [
@@ -292,16 +297,27 @@ export const WAVES = [
     { triggerX: 720, spawns: [{ kind: 'chief', side: 'right', stick: true }] },
 ]
 
+// #7365 item 1 — S2, the building site: the night shift closes its own pour.
+// The crew pairs up, the mixed shift answers the alarm, the giant finishes
+// what the crowd started, and the FOREMAN walks in alone (#7354: every stage
+// ends with one named man). Two per wave at most — the crowd law holds.
+export const WAVES_S2 = [
+    { triggerX: 90, spawns: [{ kind: 'amon', side: 'right', stick: true }, { kind: 'williams', side: 'left' }] },
+    { triggerX: 340, spawns: [{ kind: 'williams', side: 'left', whip: true }, { kind: 'amon', side: 'right' }] },
+    { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }] },
+    { triggerX: 720, spawns: [{ kind: 'foreman', side: 'right' }] },
+]
+
 // S3 — the hideout: casters first (the arcade stage-2 trademark), then the
 // duel with Williams himself. No third wheel in the duel: one man, one lie.
 // #2944: the yard is the fullest rotation — steel in one pair of hands,
 // leather in the next, knives at the lieutenant's belt.
-export const WAVES_S2 = [
+export const WAVES_S3 = [
     { triggerX: 90, spawns: [{ kind: 'williams', side: 'left', stick: true }, { kind: 'williams', side: 'right' }] },
     { triggerX: 360, spawns: [{ kind: 'williams', side: 'left', knife: true }, { kind: 'williams', side: 'right', whip: true }] },
     { triggerX: 620, spawns: [{ kind: 'duel', side: 'right', knife: true }] },
 ]
-export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : WAVES)
+export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : gs.stage === 3 ? WAVES_S3 : WAVES)
 
 // mulberry32 — the one seeded rng the sim consumes.
 export function mulberry32(seed) {
@@ -413,7 +429,7 @@ export function makeGame(seed = 1, opts = {}) {
         jimmy: coop ? makeFighter('jimmy') : null,
         enemies: [],
         pickups: [],
-        barrels: makeBarrels(1),   // stage props: barrels out front, crates in the yard
+        barrels: makeBarrels(1),   // stage props: barrels out front, steel on the site, crates in the yard
         projectiles: [],
         waveIdx: 0, waveActive: false, banner: 0,
         duelIntro: 0,       // #2825: the lieutenant announces himself (banner + held pose)
@@ -468,10 +484,18 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 // moves asks blocked() (the lamppost law) — Billy walks around them or hops
 // the waist-high ones; goons slide the depth axis to get round them. Three
 // clean hits splinter one and it gives up the steel inside.
-// S3: the hideout yard stacks CRATES instead — same solidity law (the props
-// array keeps its name; `kind` only steers the art), laid out for the duel.
+// #7365 item 1: the building site stacks STEEL instead — girders and oil
+// drums. S3: the hideout yard stacks CRATES. Same solidity law everywhere
+// (the props array keeps its name; `kind` only steers the art).
 export function makeBarrels(stage = 1) {
     if (stage === 2) {
+        return [
+            { id: 1, x: 250, y: DEEP_TOP + 8, hp: CFG.barrelHp, shake: 0, kind: 'girder' },
+            { id: 2, x: 460, y: 168, hp: CFG.barrelHp, shake: 0, kind: 'drum' },
+            { id: 3, x: 690, y: DEEP_BOT - 8, hp: CFG.barrelHp, shake: 0, kind: 'girder' },
+        ]
+    }
+    if (stage === 3) {
         return [
             { id: 1, x: 240, y: DEEP_BOT - 10, hp: CFG.barrelHp, shake: 0, kind: 'crate' },
             { id: 2, x: 420, y: DEEP_TOP + 10, hp: CFG.barrelHp, shake: 0, kind: 'crate' },
@@ -982,7 +1006,7 @@ function updateEnemy(gs, e) {
     // (seeds 7/8/10/19/21/23 all froze this way). Center-line + k-slip keeps
     // the street flowing; a few px of sprite overlap at the rim is the honest
     // arcade abstraction.
-    const rad = e.kind === 'abobo' ? 8 : e.kind === 'amon' || e.kind === 'duel' || e.kind === 'chief' ? 5 : 4
+    const rad = e.kind === 'abobo' ? 8 : e.kind === 'amon' || e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' ? 5 : 4
     if (e.inv > 0) e.inv -= 1
     e.anim += 1
     if (e.wob > 0) e.wob -= 1   // #2857: the stagger wobble settles as he recovers
@@ -995,7 +1019,7 @@ function updateEnemy(gs, e) {
     // #2825 item 4: the duel intro — the lieutenant holds his pose at the
     // frame edge while the banner says his name. He marches IN (the arcade
     // entrance), but nothing else until the announce is done.
-    if ((e.kind === 'duel' || e.kind === 'chief') && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
+    if ((e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman') && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
         e.face = Math.sign(b.x - e.x) || e.face
         return
     }
@@ -1354,13 +1378,29 @@ function clearField(gs) {
     }
 }
 
+// #7365 item 1: the road runs on — Walnuts Street clears to the BUILDING
+// SITE. The site is its own stage now: its own crew, its own steel under
+//foot, and its own named man closing the shift (the foreman, wave four).
 export function enterStage2(gs) {
     gs.stage = 2
     clearField(gs)
     gs.chain = 0; gs.chainT = 0   // #2882: the road carries the score, not the chain
     gs.barrels = makeBarrels(2)
-    gs.marian = { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 }
     gs.bannerKind = 'stage2'
+    gs.banner = 90   // the site announces itself for a beat and a half
+    gs.mode = 'play'
+    gs.events.push('stage')
+}
+
+// #7365 item 1: the site clears to the hideout — the yard is the run's
+// ending now (stage 3): Marian, the ropes, the duel with Williams.
+export function enterStage3(gs) {
+    gs.stage = 3
+    clearField(gs)
+    gs.chain = 0; gs.chainT = 0   // #2882: the road carries the score, not the chain
+    gs.barrels = makeBarrels(3)
+    gs.marian = { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 }
+    gs.bannerKind = 'stage3'
     gs.banner = 90   // the yard announces itself for a beat and a half
     gs.mode = 'play'
     gs.events.push('stage')
@@ -1386,10 +1426,10 @@ export function continueRun(gs) {
     gs.duelIntro = 0
     gs.scoreFlash = null; gs.livesFx = null; gs.fx = null; gs.gripFx = null
     gs.barrels = makeBarrels(gs.stage)
-    gs.marian = gs.stage === 2 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
+    gs.marian = gs.stage === 3 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
     gs.rescueT = 0
-    gs.bannerKind = gs.stage === 2 ? 'stage2' : null
-    if (gs.stage === 2) gs.banner = 90
+    gs.bannerKind = gs.stage === 3 ? 'stage3' : gs.stage === 2 ? 'stage2' : null
+    if (gs.stage >= 2) gs.banner = 90
     gs.events.push('stage')
 }
 
@@ -1406,8 +1446,8 @@ function loopRun(gs) {
 }
 
 export function rescueReady(gs) {
-    return gs.stage === 2 && gs.mode === 'play' && !!gs.marian && !gs.marian.freed &&
-        gs.waveIdx >= WAVES_S2.length && gs.enemies.length === 0
+    return gs.stage === 3 && gs.mode === 'play' && !!gs.marian && !gs.marian.freed &&
+        gs.waveIdx >= WAVES_S3.length && gs.enemies.length === 0
 }
 
 export function step(gs, pad = {}, pad2 = {}) {
@@ -1426,7 +1466,8 @@ export function step(gs, pad = {}, pad2 = {}) {
     if (gs.mode === 'clear') {
         gs.banner -= 1
         if (gs.banner <= 0) {
-            if (gs.stage === 1) enterStage2(gs)          // the road runs on: the hideout
+            if (gs.stage === 1) enterStage2(gs)          // the road runs on: the building site
+            else if (gs.stage === 2) enterStage3(gs)     // the site clears: the hideout
             else loopRun(gs)                             // Marian freed — Walnuts again, score carried
         }
         return gs
@@ -1484,7 +1525,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             // #2825 item 4: the boss wave announces itself — WILLIAMS rides the
             // banner while he holds his pose at the frame edge, then the duel.
             // #7354: the champion announces himself the same way on the street.
-            if (s.kind === 'duel' || s.kind === 'chief') { gs.duelIntro = 90; gs.events.push('duel') }
+            if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman') { gs.duelIntro = 90; gs.events.push('duel') }
         })
         gs.events.push('wave')
     }
@@ -1550,15 +1591,15 @@ export function step(gs, pad = {}, pad2 = {}) {
         gs.camLock = false
         gs.waveIdx += 1
         if (gs.waveIdx >= wavesFor(gs).length) {
-            if (gs.stage === 1) {
+            if (gs.stage === 1 || gs.stage === 2) {
                 gs.mode = 'clear'
                 gs.banner = CFG.clearHold
-                gs.bannerKind = 'stage1'
+                gs.bannerKind = gs.stage === 1 ? 'stage1' : 'stage2'
                 gs.score += 500
                 gs.hi = Math.max(gs.hi, gs.score)
                 gs.events.push('clear')
             }
-            // stage 2: the duel is won — the ropes are next (see rescue below)
+            // stage 3: the duel is won — the ropes are next (see rescue below)
         }
     }
 
@@ -1612,7 +1653,7 @@ export function dragonBrain(gs, b, ally = null) {
         return pad
     }
     // S3: the duel is won and the ropes are waiting — walk to Marian and cut
-    if (gs.stage === 2 && rescueReady(gs)) {
+    if (gs.stage === 3 && rescueReady(gs)) {
         const m = gs.marian
         // #2833: the ropes are no excuse to walk into steel. The duel's last
         // blades can still be in the air when the field empties (rescueReady
@@ -1690,9 +1731,13 @@ export function dragonBrain(gs, b, ally = null) {
         }
         if (threat.state === 'aim' || threat.atkKind === 'whip') {
             // the cast is aimed at THIS lane, and so is the snap — leave before
-            // the blade or the leather answers (same depth law, thrown edition)
+            // the blade or the leather answers (same depth law, thrown edition).
+            // The wall lookahead is a 4px commitment, not a 14px veto: at the
+            // old width the flee flipped every tick one pixel above the line
+            // and danced in place inside the snap's depth (#7365 item 1,
+            // seed 2 — the clamp at DEEP_BOT already holds max separation).
             let dir = b.y > threat.y ? 1 : b.y < threat.y ? -1 : (b.y > (DEEP_TOP + DEEP_BOT) / 2 ? -1 : 1)
-            if (b.y + dir * 14 < DEEP_TOP || b.y + dir * 14 > DEEP_BOT) dir = -dir
+            if (b.y + dir * 4 < DEEP_TOP || b.y + dir * 4 > DEEP_BOT) dir = -dir
             pad[dir > 0 ? 'down' : 'up'] = true
             return pad
         }
@@ -1719,22 +1764,43 @@ export function dragonBrain(gs, b, ally = null) {
     // target's side of the prop, then the lane opens underneath you.
     if (adx > 16 || Math.abs(dy) > 10) { pad.right = dx > 0; pad.left = dx < 0 }
     else {
-        // #2833: the blue seat goes for the showy spin a notch sooner than the
-        // player's own brain would, and snaps it out faster — flamboyant, but
-        // the heel still only boots when two are genuinely within reach.
-        const surroundPad = ally ? 14 : 6
-        const surrounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && Math.abs(e.x - b.x) <= CFG.spin.reach + surroundPad && Math.abs(e.y - b.y) <= 10).length >= 2
-        if (!surrounded && ally) {
-            // #2851 technician's cadence: the arcade duo split by school —
-            // Billy=power (the 9-beat hammer-kick), Jimmy=technique. The blue
-            // seat jabs-jabs-crosses on a 13-beat; 13 ⊥ 9, so the dragons
-            // interleave instead of swinging the same bar in lockstep.
-            const ph = gs.tick % 13
-            if (ph < 2 || (ph >= 3 && ph < 5)) pad.punch = true
-            else if (ph >= 6 && ph < 8) pad.b = true
+        // Face the mark before swinging: face only rides walk input, and the
+        // attack branch never moved — a kick cycle aimed at a fallen corpse
+        // while the live man winds up behind us is the trade that cost the
+        // one-life seeds (#7365 item 1). Pressing into the mark also holds
+        // the gap at kick range instead of drifting out of it. Inside 3px the
+        // deadzone holds the face — at point-blank the mark's sub-pixel
+        // position flips the press every tick and the face flickers away
+        // from the swing (#7365 item 1, probe).
+        if (adx >= 3) { pad.right = dx > 0; pad.left = dx < 0 }
+        // Window law (#7365 item 1): a swing is a 19-tick lock with no
+        // steering — never start one when the mark cannot be hit (rising
+        // i-frames) or is already committed to its own attack. The windup
+        // lands inside our lock and the flee press can't move a committed
+        // body. Face stays on the mark; the honest window (walk/back/
+        // stagger) opens by itself.
+        const swingOk = target.inv <= 0 &&
+            target.state !== 'getup' && target.state !== 'dying' &&
+            target.state !== 'windup' && target.state !== 'attack' &&
+            target.state !== 'aim' && target.state !== 'chargewind' && target.state !== 'charge'
+        if (swingOk) {
+            // #2833: the blue seat goes for the showy spin a notch sooner than the
+            // player's own brain would, and snaps it out faster — flamboyant, but
+            // the heel still only boots when two are genuinely within reach.
+            const surroundPad = ally ? 14 : 6
+            const surrounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && Math.abs(e.x - b.x) <= CFG.spin.reach + surroundPad && Math.abs(e.y - b.y) <= 10).length >= 2
+            if (!surrounded && ally) {
+                // #2851 technician's cadence: the arcade duo split by school —
+                // Billy=power (the 9-beat hammer-kick), Jimmy=technique. The blue
+                // seat jabs-jabs-crosses on a 13-beat; 13 ⊥ 9, so the dragons
+                // interleave instead of swinging the same bar in lockstep.
+                const ph = gs.tick % 13
+                if (ph < 2 || (ph >= 3 && ph < 5)) pad.punch = true
+                else if (ph >= 6 && ph < 8) pad.b = true
+            }
+            else if (!surrounded && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
+            else if (surrounded && gs.tick % (ally ? 5 : 7) < 2) pad.b = true // spin back-heel
         }
-        else if (!surrounded && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
-        else if (surrounded && gs.tick % (ally ? 5 : 7) < 2) pad.b = true // spin back-heel
     }
     return laneChange(gs, b, pad)
 }

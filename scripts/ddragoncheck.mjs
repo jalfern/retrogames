@@ -42,7 +42,7 @@ import { writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, enterStage2, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, enterStage2, enterStage3, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -88,9 +88,10 @@ const koPay = (gs, idBase = 4000) => {
     return gs.score - before
 }
 
-// S3: the whole commission in one drive — Walnuts Street, the hideout, the
-// duel, Marian freed, and the loop home. Done = cleared back on stage 1.
-const runFull = (seed, max = 60000) => {
+// S3: the whole commission in one drive — Walnuts Street, the building site,
+// the hideout, the duel, Marian freed, and the loop home. Done = cleared back
+// on stage 1. Three stages need room — 90,000 ticks.
+const runFull = (seed, max = 90000) => {
     const gs = makeGame(seed)
     while (gs.tick < max) {
         step(gs, autopilot(gs))
@@ -171,7 +172,7 @@ const runFull = (seed, max = 60000) => {
         gs.billy.state === 'idle' && gs.billy.inv > 0,
         `mode=${gs.mode} lives=${gs.billy.lives} score=${gs.score} enemies=${gs.enemies.length} wave=${gs.waveIdx} out=${gs.billy.out} state=${gs.billy.state}`)
     const g2 = makeGame(6)
-    enterStage2(g2)
+    enterStage3(g2)
     g2.score = 999
     g2.billy.inv = 0
     for (let k = 0; k < 3; k++) {
@@ -181,9 +182,19 @@ const runFull = (seed, max = 60000) => {
     }
     continueRun(g2)
     r.check('#7364: the yard re-opens where you fell — stage kept, Marian tied again',
-        g2.mode === 'play' && g2.stage === 2 && g2.score === 999 &&
-        !!g2.marian && g2.marian.freed === false && g2.bannerKind === 'stage2',
+        g2.mode === 'play' && g2.stage === 3 && g2.score === 999 &&
+        !!g2.marian && g2.marian.freed === false && g2.bannerKind === 'stage3',
         `mode=${g2.mode} stage=${g2.stage} score=${g2.score} marian=${g2.marian ? g2.marian.freed : 'none'} banner=${g2.bannerKind}`)
+    // #7365: the credit re-opens the SITE where you fell too — stage kept,
+    // banner re-hung, and no Marian on the scaffolding to re-tie
+    const g3 = makeGame(7)
+    enterStage2(g3)
+    g3.billy.lives = 0; g3.mode = 'gameover'
+    continueRun(g3)
+    r.check('#7364: the credit re-opens the site too — stage kept, banner re-hung, no Marian',
+        g3.mode === 'play' && g3.stage === 2 && g3.billy.lives === CFG.lives &&
+        g3.bannerKind === 'stage2' && !g3.marian,
+        `mode=${g3.mode} stage=${g3.stage} banner=${g3.bannerKind} marian=${g3.marian ? 'present' : 'none'}`)
 }
 
 { // kick knockdown + get-up i-frames
@@ -263,7 +274,7 @@ const runFull = (seed, max = 60000) => {
     }
     r.check('the street locks while a wave lives (you fight where you were caught)', sawLock, `camLock seen=${sawLock}`)
     r.check('the stage is CLEARED, banner and all', clearedMode === 'clear', `mode=${clearedMode}`)
-    r.check('and the road runs on: clearing Walnuts Street opens the hideout (score carried)', (() => {
+    r.check('and the road runs on: clearing Walnuts Street opens the building site (score carried)', (() => {
         for (let i = 0; i < 200 && gs.mode !== 'play'; i++) step(gs, autopilot(gs))
         return gs.mode === 'play' && gs.stage === 2 && gs.waveIdx === 0 && gs.score > 0 && !gs.cleared
     })(), `mode=${gs.mode} stage=${gs.stage} wave=${gs.waveIdx} score=${gs.score}`)
@@ -483,18 +494,23 @@ const runFull = (seed, max = 60000) => {
         !!dropped && clatterAt >= 10, `dropped=${dropped ? dropped.kind : 'nothing'} clatter@spawn=${clatterAt}`)
 }
 
-// ----------------------------------------------------------- S3 the hideout ---
-{ // the stage door: the yard opens furnished
+// ------------------------------------------------- S3 the stages 2 and 3 ---
+{ // the stage doors: the site opens furnished, the hideout behind it
     const gs = runBot(10)
     const carried = gs.score
     const clearedS1 = gs.mode === 'clear' && gs.bannerKind === 'stage1'
     for (let i = 0; i < 200 && gs.mode !== 'play'; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
-    r.check('S3: the yard opens when Walnuts Street falls — stage 2, banner, score carried',
-        clearedS1 && gs.mode === 'play' && gs.stage === 2 && gs.waveIdx === 0 && gs.score >= carried,
+    r.check('S3: the site opens when Walnuts Street falls — stage 2, banner, score carried',
+        clearedS1 && gs.mode === 'play' && gs.stage === 2 && gs.waveIdx === 0 && gs.score >= carried && gs.bannerKind === 'stage2',
         `s1clear=${clearedS1} mode=${gs.mode} stage=${gs.stage} banner=${gs.bannerKind}`)
-    r.check('S3: the yard is furnished for the duel — crates solid, Marian tied at the end',
-        gs.barrels.length === 3 && gs.barrels.every((q) => q.kind === 'crate' && q.hp === CFG.barrelHp) && !!gs.marian && !gs.marian.freed,
-        `props=${gs.barrels.map((q) => q.kind).join(',')} marian=${gs.marian ? (gs.marian.freed ? 'free' : 'tied') : 'none'}`)
+    r.check('S3: the site is furnished for the pour — girders and drums solid, no Marian on the scaffolding',
+        gs.barrels.length === 3 && gs.barrels.map((q) => q.kind).join(',') === 'girder,drum,girder' && gs.barrels.every((q) => q.hp === CFG.barrelHp) && !gs.marian,
+        `props=${gs.barrels.map((q) => q.kind).join(',')} marian=${gs.marian ? 'present' : 'none'}`)
+    const g3 = makeGame(11)
+    enterStage3(g3)
+    r.check('S3: the hideout door opens the yard — stage 3, crates solid, Marian tied at the end',
+        g3.stage === 3 && g3.barrels.length === 3 && g3.barrels.every((q) => q.kind === 'crate' && q.hp === CFG.barrelHp) && !!g3.marian && !g3.marian.freed && g3.bannerKind === 'stage3',
+        `props=${g3.barrels.map((q) => q.kind).join(',')} marian=${g3.marian ? (g3.marian.freed ? 'free' : 'tied') : 'none'}`)
 }
 
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
@@ -549,17 +565,17 @@ const runFull = (seed, max = 60000) => {
 { // S3 the duel: Williams himself — ten hit-points, and the wave ends with him
     r.check('S3: the lieutenant is cut from harder cloth (10 hp, 800 pts)', ENEMY_DEF.duel.hp === 10 && ENEMY_DEF.duel.score === 800, `hp=${ENEMY_DEF.duel.hp} score=${ENEMY_DEF.duel.score}`)
     const gs = makeGame(44)
-    enterStage2(gs)
+    enterStage3(gs)
     gs.waveIdx = 2; gs.waveActive = true; gs.camLock = true
     gs.enemies.push({ id: 920, kind: 'duel', x: gs.camX + W + 44, y: 170, face: -1, hp: CFG.duelHp, state: 'enter', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 60, attackCooldown: 40, inv: 0, spinHit: false })
-    for (let i = 0; i < 5000 && gs.mode === 'play' && gs.waveIdx < WAVES_S2.length; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
-    r.check('S3: the duel is won the honest way — the wave closes only when he falls', gs.waveIdx >= WAVES_S2.length && gs.mode === 'play', `wave=${gs.waveIdx} mode=${gs.mode} lives=${gs.billy.lives}`)
+    for (let i = 0; i < 5000 && gs.mode === 'play' && gs.waveIdx < WAVES_S3.length; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
+    r.check('S3: the duel is won the honest way — the wave closes only when he falls', gs.waveIdx >= WAVES_S3.length && gs.mode === 'play', `wave=${gs.waveIdx} mode=${gs.mode} lives=${gs.billy.lives}`)
     r.check('S3: winning the duel does NOT clear the stage — the rescue must be earned', gs.mode === 'play' && !!gs.marian && !gs.marian.freed && rescueReady(gs), `mode=${gs.mode} ready=${rescueReady(gs)}`)
 }
 
 { // #2825 item 4: the duel announces itself — name cue, intro clock, held pose
     const gs = makeGame(63)
-    enterStage2(gs)
+    enterStage3(gs)
     gs.waveIdx = 2; gs.camX = 340; gs.billy.x = 620; gs.billy.inv = CFG.respawnIFrames
     gs.events.length = 0
     step(gs, {})
@@ -596,7 +612,7 @@ const runFull = (seed, max = 60000) => {
     r.check('the street still reports oak — barrels keep barrel_hit/break', hits1.includes('barrel_hit') && !hits1.includes('crate_hit') && !gs.barrels.includes(bar), `hits=${[...new Set(hits1)].join(',')}`)
     const hits2 = []
     const g2 = makeGame(62)
-    enterStage2(g2)
+    enterStage3(g2)
     const crate = g2.barrels.find((q) => q.kind === 'crate')
     g2.billy.inv = CFG.respawnIFrames
     g2.billy.x = crate.x - 12; g2.billy.y = crate.y
@@ -606,7 +622,7 @@ const runFull = (seed, max = 60000) => {
 
 { // S3 Marian: locked while the duel lives; two cuts and the run goes home
     const gs = makeGame(45)
-    enterStage2(gs)
+    enterStage3(gs)
     gs.waveIdx = 2; gs.waveActive = true; gs.camLock = true; gs.camX = 640
     gs.enemies.push({ id: 921, kind: 'duel', x: 760, y: 150, face: -1, hp: CFG.duelHp, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 999999, attackCooldown: 999999, inv: 0, spinHit: false })
     gs.billy.x = 890; gs.billy.y = gs.marian.y; gs.billy.inv = CFG.respawnIFrames
@@ -625,13 +641,13 @@ const runFull = (seed, max = 60000) => {
     r.check('winnable: the attract autopilot clears Walnuts Street on seeds 1..12', fails.length === 0, fails.length ? `stuck seeds ${fails.join(',')}` : '12/12')
 }
 
-{ // WINNABLE (the whole commission): both stages, the duel, Marian freed
+{ // WINNABLE (the whole commission): all three stages, the foreman, the duel, Marian freed
     const fails = []
     for (let seed = 1; seed <= 12; seed++) {
         const g = runFull(seed)
         if (!(g.cleared && g.mode === 'play' && g.stage === 1)) fails.push(seed)
     }
-    r.check('winnable: the FULL run — Walnuts, the yard, the duel, Marian freed — seeds 1..12', fails.length === 0, fails.length ? `stuck seeds ${fails.join(',')}` : '12/12')
+    r.check('winnable: the FULL run — Walnuts, the site, the hideout, the duel, Marian freed — seeds 1..12', fails.length === 0, fails.length ? `stuck seeds ${fails.join(',')}` : '12/12')
 }
 
 { // #2810 item 6 — the score delta flashes on the HUD when a man goes down
@@ -677,15 +693,15 @@ const runFull = (seed, max = 60000) => {
 { // #2882 — the road carries the score, not the streak
     const gs = makeGame(34)
     const a = koPay(gs, 6000)
-    enterStage2(gs)
+    enterStage3(gs)
     r.check('#2882 the hideout opens cold: score carried, chain cooled',
         a === 200 && gs.score >= 200 && gs.chain === 0 && gs.chainT === 0, `score=${gs.score} chain=${gs.chain}`)
     const p = koPay(gs, 6500)
     r.check('#2882 takes in the yard start fresh at ×1', p === 200 && gs.chain === 1, `pay=${p} chain=${gs.chain}`)
     // Marian's bonus is not a take — the rescue pays its posted value flat
     const b = gs.score
-    gs.waveIdx = WAVES_S2.length; gs.waveActive = false; gs.enemies.length = 0
-    gs.camX = 640   // the end-of-yard camera (enterStage2 left it at the gate; the clamp would drag Billy back)
+    gs.waveIdx = WAVES_S3.length; gs.waveActive = false; gs.enemies.length = 0
+    gs.camX = 640   // the end-of-yard camera (enterStage3 left it at the gate; the clamp would drag Billy back)
     gs.billy.x = 890; gs.billy.y = gs.marian.y; gs.billy.inv = CFG.respawnIFrames
     for (let i = 0; i < 40 && !gs.marian.freed; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
     r.check('#2882 the rescue bonus never rides the chain — flat 1000 on a hot board',
@@ -838,13 +854,13 @@ const runFull = (seed, max = 60000) => {
     const gs5 = makeGame(25, { coop: true })
     gs5.jimmy.lives = 0; gs5.jimmy.out = true; gs5.jimmy.state = 'dying'; gs5.jimmy.stateT = 30
     enterStage2(gs5)
-    r.check('S4: second wind — the hideout opens with both dragons standing, the fallen one on its last life',
+    r.check('S4: second wind — the site opens with both dragons standing, the fallen one on its last life',
         !gs5.jimmy.out && gs5.jimmy.lives === 1 && gs5.stage === 2, `out=${gs5.jimmy.out} lives=${gs5.jimmy.lives}`)
 
     // Marian's ropes answer EITHER dragon's fists
     const gs6 = makeGame(26, { coop: true })
-    enterStage2(gs6)
-    gs6.waveIdx = WAVES_S2.length; gs6.enemies = []; gs6.camLock = false; gs6.camX = 640
+    enterStage3(gs6)
+    gs6.waveIdx = WAVES_S3.length; gs6.enemies = []; gs6.camLock = false; gs6.camX = 640
     gs6.billy.x = 700; gs6.billy.y = 140; gs6.billy.inv = 999          // Billy stays down the yard
     gs6.jimmy.x = gs6.marian.x - 12; gs6.jimmy.y = gs6.marian.y; gs6.jimmy.human = true
     for (let i = 0; i < 60 && !gs6.marian.freed; i++) {
@@ -965,8 +981,8 @@ const runFull = (seed, max = 60000) => {
     // rescue steel: the duel's last knives outrun their throwers — a cutter
     // walking the ropes still slips the lane before it walks into steel
     const gs4 = makeGame(34, { coop: true })
-    enterStage2(gs4)
-    gs4.waveIdx = WAVES_S2.length
+    enterStage3(gs4)
+    gs4.waveIdx = WAVES_S3.length
     gs4.enemies.length = 0
     gs4.billy.x = 880; gs4.billy.y = 170; gs4.billy.inv = 999
     gs4.jimmy.x = 820; gs4.jimmy.y = 170; gs4.jimmy.inv = 999
@@ -1605,7 +1621,7 @@ console.log('p2 pad seat (#2860)')
     const gs2 = makeGame(9)
     gs2.billy.knock = 20
     enterStage2(gs2)
-    r.check('#2874 second wind cancels a pending beat — the new street walks on immediately',
+    r.check('#2874 second wind cancels a pending beat — the new stage walks on immediately',
         gs2.billy.knock === 0 && gs2.billy.state === 'idle', `knock=${gs2.billy.knock} state=${gs2.billy.state}`)
 
     // Hits SHOW: landed blows flash the man white (progress before the KO).
@@ -1765,10 +1781,16 @@ console.log('p2 pad seat (#2860)')
     r.check('#2944 escalation law: Walnuts wave 1 is bare-knuckled, wave 3 answers with the whip',
         WAVES[0].spawns.every((s) => !s.stick && !s.whip && !s.knife)
         && WAVES[2].spawns.some((s) => s.whip) && !WAVES[2].spawns.some((s) => s.knife))
-    r.check('#2944 the yard runs the fullest rotation — steel, then knife AND whip; the duel keeps ONLY knives',
+    r.check('#2944 the hideout runs the fullest rotation — steel, then knife AND whip; the duel keeps ONLY knives',
+        WAVES_S3[0].spawns.some((s) => s.stick)
+        && WAVES_S3[1].spawns.some((s) => s.knife) && WAVES_S3[1].spawns.some((s) => s.whip)
+        && WAVES_S3[2].spawns.every((s) => !s.whip && !s.stick) && WAVES_S3[2].spawns.some((s) => s.knife))
+    r.check('#7365 the site runs the night shift — steel, then leather, the giant, and the foreman walks in bare-handed',
         WAVES_S2[0].spawns.some((s) => s.stick)
-        && WAVES_S2[1].spawns.some((s) => s.knife) && WAVES_S2[1].spawns.some((s) => s.whip)
-        && WAVES_S2[2].spawns.every((s) => !s.whip && !s.stick) && WAVES_S2[2].spawns.some((s) => s.knife))
+        && WAVES_S2[1].spawns.some((s) => s.whip) && !WAVES_S2[1].spawns.some((s) => s.knife)
+        && WAVES_S2[2].spawns.every((s) => !s.stick && !s.whip && !s.knife)
+        && WAVES_S2[3].spawns.length === 1 && WAVES_S2[3].spawns[0].kind === 'foreman'
+        && !WAVES_S2[3].spawns[0].stick && !WAVES_S2[3].spawns[0].whip && !WAVES_S2[3].spawns[0].knife)
 
     // whip reach: on the line it takes a life; one lane over it misses; and it
     // owns a line no bare fist can — the same pixels decide three ways.
@@ -2117,7 +2139,7 @@ if (MUTANT) {
             plant: 'if (false && !m.freed && rescueReady(gs)) { /* MUTANT(rescue-blind): the ropes ignore every cut */',
             harm: async (mod) => {
                 const gs = mod.makeGame(2)
-                const max = 60000
+                const max = 90000
                 while (gs.tick < max) {
                     mod.step(gs, mod.autopilot(gs))
                     gs.events.length = 0
@@ -2125,7 +2147,7 @@ if (MUTANT) {
                     if (gs.cleared && gs.mode === 'play' && gs.stage === 1) break
                 }
                 return !(gs.cleared && gs.stage === 1)
-                    ? `HARM NAMED: the honest autopilot ran 60,000 ticks and never brought Marian home (stage ${gs.stage}, freed ${gs.marian ? gs.marian.freed : 'n/a'}) — if the ropes ignore the cut, the commission has no ending and the loop can never be won`
+                    ? `HARM NAMED: the honest autopilot ran 90,000 ticks and never brought Marian home (stage ${gs.stage}, freed ${gs.marian ? gs.marian.freed : 'n/a'}) — if the ropes ignore the cut, the commission has no ending and the loop can never be won`
                     : null
             },
         },
@@ -3090,7 +3112,7 @@ const defuseConsent = async (page) => {
     await page.keyboard.press('KeyZ')
     await page.waitForTimeout(300)
     const freed = await page.evaluate(() => window.__ddTest.probe())
-    r.check('S3: Z cuts Marian loose through the shell — tied to free on real keystrokes', tied.stage === 2 && tied.marian === 'tied:0' && freed.marian === 'free', `stage=${tied.stage} before=${tied.marian} after=${freed.marian}`)
+    r.check('S3: Z cuts Marian loose through the shell — tied to free on real keystrokes', tied.stage === 3 && tied.marian === 'tied:0' && freed.marian === 'free', `stage=${tied.stage} before=${tied.marian} after=${freed.marian}`)
 
     // drawn-vs-logical: the frame is something, and it changed across inputs
     const frameA = await page.evaluate(() => window.__game && window.__game.frame())
@@ -3239,7 +3261,7 @@ const defuseConsent = async (page) => {
     await page.waitForTimeout(600)
     const yardP = await page.evaluate(() => window.__ddTest.probe())
     r.check('#2877 setup: the yard stands with the end camera locked (cast law live)',
-        yardP.stage === 2 && Math.abs(yardP.cam - 640) < 1 && Math.abs(yardP.x - 850) < 1, `stage=${yardP.stage} cam=${yardP.cam} x=${yardP.x}`)
+        yardP.stage === 3 && Math.abs(yardP.cam - 640) < 1 && Math.abs(yardP.x - 850) < 1, `stage=${yardP.stage} cam=${yardP.cam} x=${yardP.x}`)
     const shadowAt = () => page.evaluate(() => {
         const p = window.__ddTest.probe()
         const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
