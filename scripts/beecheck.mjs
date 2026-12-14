@@ -135,12 +135,13 @@ for (let gi = 0; gi < GARDENS.length; gi++) {
                 `${GARDENS[gi].name}: the squall at t=${q.s.toFixed(1)}s never reaches full strength`)
             ok(gustAt(g.world, q.s - 0.01) === 0 && gustAt(g.world, q.s + q.ramp * 2 + q.hold + 0.01) === 0,
                 `${GARDENS[gi].name}: the squall envelope leaks outside its window — a step, not a swell`)
-            // magnitude-only: at the peak the wind is gustGain × ambient, same direction
+            // magnitude-only: at the peak the wind is the WORLD's gustGain × ambient,
+            // same direction (#7298: the gain travels with the garden, not the CFG)
             const amb = ambientAt(g.world, peakT)
             const [px, pz] = windAt(g.world, peakT)
             const ratio = Math.hypot(px, pz) / amb
-            ok(ratio >= CFG.gustGain * 0.98,
-                `${GARDENS[gi].name}: squall peak is only ${ratio.toFixed(2)}× ambient — gustGain lost teeth`)
+            ok(ratio >= g.world.gustGain * 0.98,
+                `${GARDENS[gi].name}: squall peak is only ${ratio.toFixed(2)}× ambient — gustGain ${g.world.gustGain} lost teeth`)
             const dir = (g.world.seed % 7) / 7 * Math.PI * 2
             const cross = Math.abs(px * Math.sin(dir) - pz * Math.cos(dir))
             ok(cross < 1e-6 && px * Math.cos(dir) + pz * Math.sin(dir) > 0,
@@ -165,6 +166,26 @@ for (let gi = 0; gi < GARDENS.length; gi++) {
     const wa = newGame(1).world.gusts, wb = newGame(1).world.gusts
     ok(wa.length === wb.length && wa.every((q, i) => q.s === wb[i].s && q.hold === wb[i].hold),
         'the squall schedule is not deterministic across builds — filed-seed replays would desync')
+
+    // #7298 slice 1 (Jon's answer on #6951): the FIRST garden is the teaching
+    // garden — its squalls were "too harsh for a new player". Law: at CLOVER's
+    // worst-case squall peak (max ambient sine × its gain) the sprint airspeed
+    // (sprintThrust/drag) still beats the wind by >= 0.5 m/s, so a player who
+    // has NOT yet learned wind compensation can hold sprint upwind and still
+    // make headway at the peak; and the first garden stays softer than the
+    // later one — SUNNHY keeps the hard wind. The envelope, schedule and ambient
+    // sine are untouched: same seeds rebuild the same meadow, same tells.
+    {
+        const sprintEqs = CFG.sprintThrust / CFG.drag
+        const worstPeak = (w) => (w.windBase + w.windGust) * w.gustGain
+        const clover = newGame(0).world, sunnhy = newGame(1).world
+        ok(clover.gustGain < sunnhy.gustGain,
+            `CLOVER gustGain ${clover.gustGain} is not softer than SUNNHY's ${sunnhy.gustGain} — the first garden teaches, the later garden punishes (#7298)`)
+        ok(worstPeak(clover) <= sprintEqs - 0.5,
+            `CLOVER's worst squall peak ${worstPeak(clover).toFixed(2)} m/s is within 0.5 of the sprint airspeed ${sprintEqs.toFixed(2)} — a new player holding sprint upwind cannot make headway at peak (#7298/#6951)`)
+        ok(worstPeak(sunnhy) >= 12,
+            `SUNNHY's worst squall peak ${worstPeak(sunnhy).toFixed(2)} m/s fell below 12 — the hard wind for later gardens must stay hard (#7298)`)
+    }
 }
 
 // -------------------------------------------------------------------- sprint ----

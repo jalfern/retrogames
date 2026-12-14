@@ -42,9 +42,11 @@ export const CFG = {
     bankMax: 0.12,       // rad of visual roll at full yaw — presentation only (#3150)
     drag: 3.2,           // per second, applied to velocity
     windGain: 1,         // metres/second added to *position* per wind m/s — full
-    gustGain: 2.4,       // squall peak = this × ambient wind (#6939 — #81's "gentle OR
+    gustGain: 2.4,       // DEFAULT squall peak = this × ambient wind (#6939 — #81's "gentle OR
                          // violent"). A magnitude event: direction never changes, so the
                          // sign convention stays pinned. 1 = no squalls; --mutate must go red.
+                         // Per-garden override: a GARDENS entry's own `gustGain` wins (#7298 —
+                         // the first garden is the teaching garden, see CLOVER below).
     carry: 4,            // nectar capacity
     stingGrace: 1.5,     // s of invulnerability after a sting
     health: 4,
@@ -72,7 +74,16 @@ export const mulberry32 = (a) => () => {
 // on the hive pad, at least one deep-cup and one web between hive and the far
 // arc — a hazard that cannot be met is scenery, not a hazard).
 export const GARDENS = [
-    { name: 'CLOVER MEADOW', seed: 1337, windBase: 2.4, windGust: 1.6, flowers: 13 },
+    // #7298 slice 1 (Jon's answer on #6951): CLOVER is the TEACHING garden — its
+    // squalls were "too harsh for a new player" (peak 9.6 m/s vs the bee's 3.75
+    // cruise: upwind sprint was pushed BACKWARD ~3 m/s for the whole squall).
+    // gustGain 1.5 → worst-case peak (2.4+1.6)×1.5 = 6.0 m/s: a player holding
+    // sprint (airspeed 21/3.2 = 6.56) still makes headway upwind AT the peak,
+    // cruise drift halves, and the squall still bites — gentler, never gentle.
+    // The envelope, schedule and ambient sine are untouched: same seed rebuilds
+    // the same meadow, same tells. beecheck pins the law (worst peak ≤ sprint
+    // airspeed − 0.5, and softer than SUNNHY's).
+    { name: 'CLOVER MEADOW', seed: 1337, windBase: 2.4, windGust: 1.6, flowers: 13, gustGain: 1.5 },
     // #6939: windBase 3.0, not 3.4. The bee's cruise airspeed is thrust/drag =
     // 3.75 m/s; a meadow whose CALM wind averages above that cannot be flown
     // upwind at all — every north patch was unreachable except in sine troughs,
@@ -80,6 +91,8 @@ export const GARDENS = [
     // The violence now comes from the squalls (peak ≈ 13 m/s), not from a base
     // that makes the quiet half of the day unwinnable. SUNNHY stays the
     // windiest garden: biggest base, biggest sine swing, first squalls.
+    // No gustGain here on purpose: it inherits the CFG default 2.4 — the hard
+    // wind for later gardens (#7298), and the flatten-to-1 mutate rides it.
     { name: 'SUNNHY MEADOW', seed: 80421, windBase: 3.0, windGust: 2.4, flowers: 15 },
 ]
 
@@ -171,6 +184,11 @@ export function buildGarden(gardenIdx) {
 
     return {
         name: g.name, seed: g.seed, windBase: g.windBase, windGust: g.windGust,
+        // #7298: the squall gain travels with the world — a garden may carry its
+        // own (CLOVER), or inherit the CFG default (SUNNHY). windAt reads this,
+        // never CFG, so the flatten-to-1 mutate still reaches every garden that
+        // inherits (beecheck's mutation harness mutates CFG and rebuilds).
+        gustGain: g.gustGain ?? CFG.gustGain,
         flowers, webs, wasps, gecko, gusts,
     }
 }
@@ -214,7 +232,7 @@ export function windAt(gs, t) {
     // direction never changes, so the sign convention above stays pinned, and the
     // autopilot's wind compensation (it subtracts windAt every tick) suffers the
     // squall exactly like the player, by construction.
-    m *= 1 + (CFG.gustGain - 1) * gustAt(gs, t)
+    m *= 1 + (gs.gustGain - 1) * gustAt(gs, t)
     return [Math.cos(dir) * m, Math.sin(dir) * m]
 }
 
