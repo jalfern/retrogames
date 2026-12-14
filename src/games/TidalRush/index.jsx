@@ -24,7 +24,7 @@ import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 const MESSAGES = [
@@ -1279,6 +1279,16 @@ const TidalRushGame = () => {
                         const sheet = Math.round(14 + 16 * slam)
                         spraySpawn(spray, c.x, c.y + 0.2, c.z, sheet, 3.4, 5.0, false, 0, true)
                         spraySpawn(spray, c.x, c.y + 0.15, c.z, Math.round(5 + 7 * slam), 0.45, 6.4, false, 0.85, true)
+                        // #7444 item 2: NOSE SHEET — the send's touchdown planes
+                        // the bow: a sheet thrown FORWARD off the nose inside a
+                        // narrow fan, on top of the pinned centre sheet (the
+                        // census reads the centre; this is the arc the eye
+                        // follows at speed). Reserved ring: a landing is a money
+                        // moment, like the slap it joins.
+                        const nbx = Math.sin(c.heading), nbz = Math.cos(c.heading)
+                        roostSpawn(spray, c.x + nbx * 1.6, c.y + 0.16, c.z + nbz * 1.6, nbx, nbz,
+                            { count: Math.round(4 + 6 * slam), speed: 4 + 3 * slam,
+                              lift: 3.4 + 1.8 * slam, cone: 0.45, life: 0.6, event: true })
                         // census: the read must VARY across sends and rise with
                         // impact — a constant sheet (the rung-29 disease) or an
                         // inverted mapping turns the leg red.
@@ -1413,9 +1423,21 @@ const TidalRushGame = () => {
                     }
                 }
                 if (!c.airborne && Math.abs(c.steer) > 0.55 && c.speed > 8 && gs.tick % 2 === 0) {
-                    const sideX = c.x + Math.cos(c.heading) * (c.steer > 0 ? -0.8 : 0.8)
-                    const sideZ = c.z - Math.sin(c.heading) * (c.steer > 0 ? -0.8 : 0.8)
-                    spraySpawn(spray, sideX, c.y + 0.25, sideZ, 3, 0.9, 3.6, false)
+                    // #7444 item 2: the carve throws a ROOST FAN off the loaded
+                    // sponson — water leaves along the outward lateral rail,
+                    // swept aft by the hull's motion, so the curtain arcs off
+                    // the pod instead of sitting as blobs on the wake. Strength
+                    // rides steer depth past the trigger and hull speed.
+                    const sgn = c.steer > 0 ? -1 : 1
+                    const lx = Math.cos(c.heading) * sgn, lz = -Math.sin(c.heading) * sgn
+                    const sideX = c.x + lx * 0.8
+                    const sideZ = c.z + lz * 0.8
+                    const hard = Math.min(1, (Math.abs(c.steer) - 0.55) / 0.45)
+                    const bx = Math.sin(c.heading), bz = Math.cos(c.heading)
+                    roostSpawn(spray, sideX, c.y + 0.22, sideZ,
+                        lx * 0.9 - bx * 0.4, lz * 0.9 - bz * 0.4,
+                        { count: 2 + Math.round(4 * hard), speed: 3.5 + 2.5 * hard + c.speed * 0.05,
+                          lift: 2.6 + 1.6 * hard, cone: 0.5, life: 0.55 })
                 }
                 // #6882: the settle-grab receipt — when the rung-42 law nudged
                 // this hull back onto the line, the lean side leaks a spray
@@ -1467,6 +1489,19 @@ const TidalRushGame = () => {
                 // emit-time wake width — the spray arms (#3342) and the ribbon share it
                 const wakeW = 0.55 + c.speed * 0.085 + (c.boosting ? 0.5 : 0)
                 if (c.speed > 3 && gs.tick % 3 === 0) wakeSpray(spray, sternX, c.y + 0.05, sternZ, c.heading, wakeW)
+                // #7444 item 2: TRANSOM ROOST — under committed throttle the
+                // hull speed lifts a flat roost off the transom: a trailing
+                // curtain aimed aft and up, wider and longer-lived than the
+                // old two-droplet boost puff (which stays as the boost's own
+                // signature). Planing only — no roost while the hull sits in
+                // the water or is airborne.
+                if (!c.airborne && c.throttle > 0.55 && c.speed > 6 && gs.tick % 3 === 0) {
+                    const bx = Math.sin(c.heading), bz = Math.cos(c.heading)
+                    const t = Math.min(1, c.throttle) * (c.boosting ? 1.25 : 1)
+                    roostSpawn(spray, sternX, c.y + 0.18, sternZ, -bx * 0.8, -bz * 0.8,
+                        { count: 2 + Math.round(3 * Math.min(1, t)), speed: 3 + 2.5 * Math.min(1, t),
+                          lift: 2.2 + 1.4 * Math.min(1, t), cone: 0.7, life: 0.6 })
+                }
                 if (c.boosting && gs.tick % 2 === 0) spraySpawn(spray, sternX, c.y + 0.2, sternZ, 2, 0.5, 1.6, false)
                 // ribbon wake: the solid WR64 streak — stitched stern points,
                 // wider when fast, hottest when boosting
