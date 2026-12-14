@@ -36,7 +36,7 @@
 
 import {
     CELL, COLS, ROWS, W, H, FIELD_Y0, FLOOR_ROW,
-    genLevel, LEVEL_COUNT, chainPay, BASE_PAY, FRUITS, FRUIT_POINTS,
+    genLevel, LEVEL_COUNT, chainPay, BASE_PAY, FRUITS, FRUIT_POINTS, fruitStage,
     LETTERS, POWERS, POWER_TICKS, BOSS_POINTS, LEVEL_BONUS,
 } from './levels.js'
 
@@ -508,9 +508,17 @@ function updateItems(gs) {
             if (Math.abs(p.x - it.x) < 11 && Math.abs(p.y - it.y) < 13) {
                 it.eaten = true
                 if (it.kind === 'fruit') {
-                    const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length]
-                    addScore(gs, pts, { kind: 'fruit', fruit: FRUITS[it.fruit % FRUITS.length] })
-                    gs.events.push({ type: 'fruit', pts, fruit: FRUITS[it.fruit % FRUITS.length], x: it.x, y: it.y })
+                    // The decay law (#7378 bullet 2): the bonus is no longer
+                    // flat until the fruit is gone — the it.life-- above
+                    // already drained one tick, so the stage reads the life
+                    // at pickup: full / half / quarter at the two-thirds and
+                    // one-third marks of fruitLife. A fruit left lying costs
+                    // the player up to 75% of its face value; grabbing it
+                    // early is the whole point.
+                    const stage = fruitStage(it.life, CFG.fruitLife)
+                    const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length] / (2 ** stage)
+                    addScore(gs, pts, { kind: 'fruit', fruit: FRUITS[it.fruit % FRUITS.length], stage })
+                    gs.events.push({ type: 'fruit', pts, fruit: FRUITS[it.fruit % FRUITS.length], stage, x: it.x, y: it.y })
                 } else if (it.kind === 'letter') {
                     gs.letterProg++
                     gs.events.push({ type: 'letter', ch: it.ch, prog: gs.letterProg })

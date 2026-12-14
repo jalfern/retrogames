@@ -30,7 +30,12 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   100]` × the popped enemy's base (`BASE_PAY`: zenchan 100, pulppul 200,
   tongling 300) — the arcade's real table is per-enemy, so hunting the tougher
   families is worth points (the old single table was ladder × 100 exactly: the
-  walkers pay what they always paid); each pop also drops fruit. Trapped
+  walkers pay what they always paid); each pop also drops fruit. The fruit's
+  bonus **decays** (#7378 bullet 2): full pay above two-thirds of `fruitLife`,
+  half above one-third, quarter below — the stages ride the fruit's own
+  countdown (the same clock as its expiry, already in the state hash), and the
+  fruit visibly shrinks and darkens as it steps down, so a lying fruit costs
+  up to 75% of its face value. Trapped
   bubbles **do not age** — a *free* bubble shrinking untouched past ~180 ticks
   bursts and its passenger comes out **angry** (faster, lethal on touch until
   re-trapped) and the chain resets to 0.
@@ -86,7 +91,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (81 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (95 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -257,7 +262,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
    walker/hopper/swimmer + Batoya + Pengu), not sprite reproductions.
- 4. No item-shop, no bonuses timers per fruit decay stages, no two-player *screen*
+ 4. No item-shop (the arcade's fruit stalls never open here), no two-player *screen*
     split (both dragons share the cave — co-op is the original's shape; P2 is
     keyboard WASD+F, CPU partner mode exists for phones/harness).
     #494: seat 2 is a `src/utils/slotSources.js` slot — mode 2 runs it as
@@ -269,8 +274,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 82 checks
-npm run bobcheck -- --mutate  # + 12 mutants that must die
+npm run bobcheck            # Node, 95 checks
+npm run bobcheck -- --mutate  # + 16 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob

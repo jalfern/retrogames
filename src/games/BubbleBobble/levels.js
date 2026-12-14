@@ -199,6 +199,16 @@ export const chainPay = (chainIndex, base = BASE_PAY.zenchan) =>
 // fruit values by kind index
 export const FRUITS = ['apple', 'orange', 'grapes', 'bannana', 'pear', 'melon', 'cake', 'cookie', 'milk', 'candy']
 export const FRUIT_POINTS = [300, 400, 500, 600, 700, 800, 1000, 2000, 3000, 5000]
+// The decay law (#7378 bullet 2): a fruit's bonus steps down in stages as
+// its own life drains — full above two-thirds of fruitLife, half above
+// one-third, quarter below. The stages ride the fruit's countdown (not a
+// second clock), so the tell, the pay and the expiry all read one number,
+// and the state hash already covers it (item life). Every FRUIT_POINTS
+// value is divisible by 4, so every stage pays whole points — no rounding
+// law. Pinned by the fruit-decay-law checks in bobcheck.
+export function fruitStage(life, fruitLife) {
+    return life > (fruitLife * 2) / 3 ? 0 : life > fruitLife / 3 ? 1 : 2
+}
 export const LETTERS = ['E', 'X', 'T', 'E', 'N', 'D']
 // chain >= 4 drops a transform instead of fruit
 export const POWERS = { 4: 'red', 5: 'cyan', 6: 'green', 7: 'pink' }

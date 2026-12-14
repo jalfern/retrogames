@@ -805,6 +805,47 @@ console.log('boss hunt (#7321)')
     ok(clearedAt >= 0, 'L20 clears inside 12000 ticks', `clearedAt=${clearedAt}`)
 }
 
+// ------------------------------------------- fruit decay law (#7378) -------
+console.log('fruit decay law (#7378)')
+{
+    // The law is pure: full above two-thirds of fruitLife, half above
+    // one-third, quarter below. Pin the boundaries both ways — the tick
+    // ON the boundary belongs to the lower stage (life drains first, then
+    // the collect path reads it), so a mutant that flips a comparison dies.
+    ok(L.fruitStage(CFG.fruitLife, CFG.fruitLife) === 0, 'a fresh fruit is stage 0 (full pay)')
+    ok(L.fruitStage(361, CFG.fruitLife) === 0, 'life 361 (above 2/3) is stage 0')
+    ok(L.fruitStage(360, CFG.fruitLife) === 1, 'life 360 (ON the 2/3 mark) is stage 1 — half pay')
+    ok(L.fruitStage(181, CFG.fruitLife) === 1, 'life 181 (above 1/3) is stage 1')
+    ok(L.fruitStage(180, CFG.fruitLife) === 2, 'life 180 (ON the 1/3 mark) is stage 2 — quarter pay')
+    ok(L.fruitStage(1, CFG.fruitLife) === 2, 'life 1 is still stage 2, not gone')
+    // Every fruit value divides by 4 exactly: the three stages never
+    // produce fractional points (no rounding law to drift on).
+    ok(L.FRUIT_POINTS.every((p) => p % 4 === 0 && p / 2 % 2 === 0), 'every fruit value pays whole points at all three stages')
+
+    // Integration: a real step pays the staged amount at pickup. The apple
+    // is worth 300; each probe drops one fruit at the player and eats it.
+    // life counts down BEFORE the collect reads it, so initial life 362
+    // reads as 361 (stage 0) and 361 reads as 360 (stage 1).
+    const eat = (life) => {
+        const gs = makeGame(0)
+        gs.lives = 9
+        const p = gs.players[0]
+        gs.items.length = 0
+        gs.items.push({ id: gs._nextId++, kind: 'fruit', fruit: 0, x: p.x, y: p.y, vy: 0, life, grounded: true })
+        const before = gs.score
+        step(gs, {})
+        const ev = gs.events.find((e) => e.type === 'fruit')
+        return { ev, paid: gs.score - before }
+    }
+    const full = eat(362), half = eat(361), third = eat(182), quarter = eat(181), late = eat(5)
+    ok(full.ev?.stage === 0 && full.ev.pts === 300, 'stage 0 pickup pays full face (300)', `got ${full.ev?.pts}`)
+    ok(half.ev?.stage === 1 && half.ev.pts === 150, 'stage 1 pickup pays half (150)', `got ${half.ev?.pts}`)
+    ok(third.ev?.stage === 1 && third.ev.pts === 150, 'stage 1 pickup at life 182 still pays half')
+    ok(quarter.ev?.stage === 2 && quarter.ev.pts === 75, 'stage 2 pickup pays quarter (75)', `got ${quarter.ev?.pts}`)
+    ok(late.ev?.stage === 2 && late.ev.pts === 75, 'a nearly-expired fruit still pays quarter, not zero')
+    ok(full.paid === 300 && quarter.paid === 75, 'the score delta matches the event pts (ledger self-consistent)')
+}
+
 // ---------------------------------------------------------- determinism ----
 console.log('determinism')
 {
@@ -879,6 +920,7 @@ if (process.argv.includes('--mutate')) {
         ['the hunt predicts the floater sweep on the wrong period', PLANNER, 'const px = ang ? 46 : 64, ax = ang ? 1.3 : 0.75', 'const px = ang ? 46 : 48, ax = ang ? 1.3 : 0.75'],
         ['the rage burst never cools', SIM, 'angryTicks: 180,', 'angryTicks: 9999999,'],
         ['the rage burst cools instantly', SIM, 'angryTicks: 180,', 'angryTicks: 1,'],
+        ['fruit decay never steps down (#7378)', SIM, 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length] / (2 ** stage)', 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length]'],
     ]
     const files = {}
     let died = 0
