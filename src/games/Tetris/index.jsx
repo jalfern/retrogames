@@ -650,9 +650,31 @@ const TetrisGame = () => {
             )}
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                    <div className="w-[min(392px,86vw)] bg-black/45 px-4 py-3" style={{ textShadow: '2px 2px 0 #000' }}>
-                        <AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: '15px', lineHeight: '1.4' }} />
+                <div className="absolute inset-0 bg-black/40 text-center pointer-events-none">
+                    {/* #4107 law, restored: the card wraps its own well and never
+                        the side panel. A window-centred card is wider than the
+                        well at every viewport, so the SCORE/TOP/LINES digits sat
+                        behind the copy; tapGeom carries the canvas->screen scale,
+                        so the card tracks the well instead. Before the first
+                        resize it falls back to the centred card. */}
+                    <div
+                        className="absolute w-[min(392px,86vw)] bg-black/45 px-4 py-2"
+                        style={tapGeom
+                            ? {
+                                left: tapGeom.x + FX * tapGeom.s,
+                                width: 10 * CELL * tapGeom.s,
+                                top: tapGeom.y + FY * tapGeom.s + 4,
+                                textShadow: '2px 2px 0 #000',
+                            }
+                            : {
+                                left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
+                                textShadow: '2px 2px 0 #000',
+                            }}
+                    >
+                        {/* the card is the well's width, so the copy scales with
+                            it: 15px at desktop scale, down to 11px on a phone
+                            where 15px would wrap six lines into the WATCH pill */}
+                        <AttractMessage className={`mb-3 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: `${tapGeom ? Math.min(15, Math.max(11, Math.round(tapGeom.s * 8))) : 15}px`, lineHeight: '1.4' }} />
                         <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
                     </div>
                 </div>
