@@ -409,6 +409,10 @@ export const MANUAL_CHECKS = [
   "scripts/ssxmodelcheck.mjs",
   "scripts/ssxmountaincheck.mjs",
   "scripts/ssxterraincheck.mjs",
+  // #7238: the floating stick must anchor in the pad bar's bottom band on
+  // phone viewports (needs the dev server + CDP touch); advisory from the
+  // lane: npm run stickzonecheck.
+  "scripts/stickzonecheck.mjs",
   "scripts/stickwalkcheck.mjs",
   "scripts/stormcheck.mjs",
   "scripts/textfitcheck.mjs",
