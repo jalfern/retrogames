@@ -111,6 +111,11 @@ await wait(400)
     // (a colour the track, rings and backgrounds never use) at that exact
     // screen pixel, then move the body with a real key and resample — it must
     // still be there.
+    // #7295: the invuln blink (spawn/hit protection) hides the hero 3 of every
+    // 6 ticks BY DESIGN — while it blinks, "not painted" is the contract, not a
+    // violation. So the paint check binds only on VISIBLE ticks: sample, and if
+    // the game reports the body blinked away, wait for the next visible phase
+    // and resample (bounded; phases alternate every 3 ticks, so 2–3 tries).
     const heroAt = () => page.evaluate(() => {
         const q = window.__runnerTest.probe()
         const g = document.querySelector('canvas[data-runner-stage]').getContext('2d')
@@ -118,12 +123,18 @@ await wait(400)
         const d = g.getImageData(Math.max(0, X - 13), Math.max(0, Y - 13), 26, 26).data
         let hero = 0
         for (let i = 0; i < d.length; i += 4) if (d[i] > 75 && d[i] < 135 && d[i + 1] > 225 && d[i + 2] > 235) hero++
-        return { hero, at: q.at }
+        return { hero, at: q.at, blink: q.blink }
     })
-    const s1 = await heroAt()
+    const sampleVisible = async () => {
+        let s = await heroAt()
+        for (let i = 0; i < 8 && s.blink; i++) { await wait(55); s = await heroAt() }
+        return s
+    }
+    const s1 = await sampleVisible()
     await wait(120)
-    const s2 = await heroAt()
-    r.check('the hero is PAINTED on the pixel the physics reports', s1.hero >= 35 && s2.hero >= 35, `hero px ${s1.hero}/${s2.hero} at ${s1.at.x},${s1.at.y}->${s2.at.x},${s2.at.y}`)
+    const s2 = await sampleVisible()
+    const blinkNote = (s1.blink || s2.blink) ? ' (still blinking — invuln never cleared)' : ''
+    r.check('the hero is PAINTED on the pixel the physics reports', s1.hero >= 35 && s2.hero >= 35, `hero px ${s1.hero}/${s2.hero}${blinkNote} at ${s1.at.x},${s1.at.y}->${s2.at.x},${s2.at.y}`)
     await page.keyboard.up('ArrowRight')
 }
 
