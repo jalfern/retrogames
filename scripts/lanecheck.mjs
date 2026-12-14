@@ -57,6 +57,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builderLadder, lanePlan } from './lib/lanes.mjs'
+import { LANE_NAMES } from './lib/laneNames.mjs'
 import { laneVerdict, zombieVerdict, deadEvidence } from './lib/lanebusy.mjs'
 import { slotVerdict, slotLive, DEFAULT_STAMP_CAP_MIN, DEFAULT_LOG_CAP_MIN } from './lib/slotlive.mjs'
 import { parkPath, newestReport, readReport, parkReport } from './lib/statepark.mjs'
@@ -827,19 +828,28 @@ ok(floor.includes('export const throughputLine'), 'floor.js owns the pure throug
 ok(board.includes('throughputLine') && board.includes('data-throughput'),
     'ForgeBoard renders the throughput line (#1377)')
 ok(telem.includes("'samples': samples"), 'telemetry.sh feeds board.json samples — the #1377 source')
-ok(fcli.includes('builder-b') && !fcli.includes('studiotrial.mjs'), 'forge status names slots, trial line retired (#5440)')
+ok(fcli.includes('lane_label') && !fcli.includes('studiotrial.mjs'), 'forge status names lanes through the one mapping, trial line retired (#5440, #5094)')
+// #5094 (Jon, 2026-12-14): the ONE internal-id -> visible-name mapping. The
+// names a human reads (forge status, board prose) come from here; the
+// internal ids — prompts, launchd jobs, warden greps, claim comments, logs —
+// stay behind it. Pin the table as data, not as output strings.
+ok(LANE_NAMES.a === 'M3 Studio 1' && LANE_NAMES.b === 'M3 Studio 2'
+    && LANE_NAMES.c === 'M5 Studio 1' && LANE_NAMES.d === 'M5 Studio 2'
+    && LANE_NAMES.e === 'M5 Studio 3' && LANE_NAMES.studio === 'M3 Studio 3'
+    && LANE_NAMES.mini === 'M5 mini 1' && LANE_NAMES.gpu3090 === 'PC 3090 1',
+    "LANE_NAMES matches Jon's machine+number table (#5094)")
 // #6190 — the sessions() case ladder must name every slot ABOVE the
-// builder-a fallback: zsh `case` matches first-wins, so a b/c/d case dropped
-// or reordered below the fallback turns those sessions back into
-// "builder-a" — the exact misnaming #6190 filed — while the table-driven
-// `builders:` line above it stays green. Pin the ladder, not just a label.
+// slot-a fallback: zsh `case` matches first-wins, so a b/c/d case dropped
+// or reordered below the fallback turns those sessions back into the
+// slot-a label — the exact misnaming #6190 filed — while the table-driven
+// `lanes:` line above it stays green. Pin the ladder, not just a label.
 {
     const fb = fcli.indexOf('*"THE FORGE"*)')
-    ok(fb > -1 && fcli.includes('lane="builder-a"'), 'forge status keeps the builder-a fallback (slot-a prompt shape)')
-    for (const [slot, label] of [['b', 'builder-b'], ['c', 'builder-c (M5)'], ['d', 'builder-d (M5)'], ['e', 'builder-e (M5)']]) {
+    ok(fb > -1 && fcli.includes('lane="$(lane_label a)"'), 'forge status keeps the slot-a fallback (slot-a prompt shape)')
+    for (const slot of ['b', 'c', 'd', 'e']) {
         const at = fcli.indexOf(`*"THE FORGE on slot ${slot}"*)`)
-        ok(at > -1 && at < fb && fcli.includes(`lane="${label}"`),
-            `forge status names slot ${slot} as ${label} above the fallback (#6190)`)
+        ok(at > -1 && at < fb && fcli.includes(`lane="$(lane_label ${slot})"`),
+            `forge status names slot ${slot} through the visible-name label above the fallback (#6190, #5094)`)
     }
 }
 
@@ -1378,8 +1388,10 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     ok(warden.includes('origin/main:scripts/lib/lanes.mjs') && warden.includes('--lane-table')
         && warden.includes('pre-step-2 literals') && warden.includes('lane_get()')
         && warden.includes('origin/main:scripts/lib/settled.mjs')
-        && fcli.includes('origin/main:scripts/lib/settled.mjs'),
-        'J4 warden + forge status materialise the full lanes.mjs import closure (settled.mjs, #7248), fail-open to pinned literals')
+        && fcli.includes('origin/main:scripts/lib/settled.mjs')
+        && warden.includes('origin/main:scripts/lib/laneNames.mjs')
+        && fcli.includes('origin/main:scripts/lib/laneNames.mjs'),
+        'J4 warden + forge status materialise the full lanes.mjs import closure (settled.mjs #7248, laneNames.mjs #5094), fail-open to pinned literals')
     // J5 — ONE kick path: kick_lane reads pattern, log and port from the
     // table; the per-slot literal pattern block is gone.
     ok(warden.includes('spat=$(lane_get "$s" PAT)') && warden.includes('slog="$LOG_DIR/$(lane_get "$s" LOG)"')
@@ -1401,8 +1413,8 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // J7 — forge status lists the lanes from the table, one line each, and
     // says "unavailable" rather than inventing counts when the table is dead.
     ok(fcli.includes('--lane-table') && fcli.includes('lane table unavailable')
-        && fcli.includes('lane $lid: $busy') && !fcli.includes('slots busy'),
-        'J7 forge status is table-driven (busy/idle per lane; no hardcoded builders n/2)')
+        && fcli.includes('$(lane_label "$lid"): $busy') && !fcli.includes('slots busy'),
+        'J7 forge status is table-driven (busy/idle per lane via lane_label; no hardcoded builders n/2)')
     // J8 — the fail-open literals ARE the table: every assignment the render
     // prints appears verbatim in the warden's fallback block, so a table edit
     // that drifts from the literals turns this gate red instead of bricking

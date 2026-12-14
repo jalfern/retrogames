@@ -2,6 +2,14 @@
 
 Moved verbatim from `AGENTS.md` on 2026-10-14. Per-game suite details live in each game's README.
 
+> **Lane naming (#5094, Jon 2026-12-14):** lanes are named by machine and
+> number — M3 Studio 1–3, M5 Studio 1–3, M5 mini 1, PC 3090 1 (the mapping
+> table lives in `scripts/LANES.md`). This document predates the rename: its
+> history sections keep the old vocabulary as written — "builder slot a–e" are
+> the M3/M5 Studio lanes, "QA node studio / mini / gpu3090" are M3 Studio 3 /
+> M5 mini 1 / PC 3090 1 — and the internal ids (slot letters, node names,
+> launchd jobs, log files) stay behind that one mapping everywhere else.
+
 ### The harness must be able to fail — and a mutant that survives everywhere is a report about the code
 
 Before blaming an unreproducible machine for a surviving mutant, ask what makes the mutated
@@ -263,7 +271,7 @@ throughout). The rule-5 merge loop polls `gh pr checks` for `static`; with no su
 Diagnose before you push: is the newest `pull_request` run from your minute?
 `gh run list --limit 5 --json event,headBranch,createdAt` — if it predates your push, do
 **not** keep pushing probes (each queues a delivery that won't land either); checkpoint per
-FORGE-QA step 6, cite #2666, and retry the land next session. Recovery marker: once
+the LANES.md hard rules, cite #2666, and retry the land next session. Recovery marker: once
 deliveries resume, a same-SHA force-push (`git push --force-with-lease origin <branch>`)
 re-fires `synchronize` and the suite registers within seconds — nothing is stranded; every
 open PR still had `static` on its head when the 15:08Z sweep closed #2666. The repo-side
@@ -364,8 +372,8 @@ by Jon's answered #2795), skipping games QA holds `building-qa`, filed as
 its own `game-queue` issue then claimed normally) → only then STOP. The pick logic is
 pure Node; `jonqcheck` pins the order and skips.
 **The warden** (`scripts/warden.sh`, launchd every 10 min) is a plain shell script, not an
-agent: pulse line, trust gate + triage, kick the builder / QA when idle, `stalled` after 3
-kicks with no progress. An empty queue no longer means sleep (#869): when a builder slot is
+agent: pulse line, trust gate + triage, kick an idle lane, `stalled` after 3
+kicks with no progress. An empty queue no longer means sleep (#869): when a lane is
 idle and its ladder came up empty, step 4b asks `scripts/idle-kick.mjs` — the same pure `flagshipStage`
 pick over the README honest-gaps — and kicks only on `KICK`; `NONE` (every gap owned) leaves
 STOP legal. Since #1615 the kick is per slot, not slot-a-only: `scripts/neverdry.mjs` answers
@@ -373,7 +381,7 @@ which free slots qualify (loaded, no step-4 target, past a 30-minute per-slot th
 `/tmp/forge/neverdry-<slot>.last`; helper + pure lib materialised from origin/main into /tmp
 first, like sleepwatch — the lagging main checkout tree is not the prod path), each kick says
 "never-dry: pick the weakest game" on the
-pulse, and `forge.sh` passes the stage it saw into the session prompt. It never calls a model, so it never slows the builder or hangs on oMLX.
+pulse, and `forge.sh` passes the stage it saw into the session prompt. It never calls a model, so it never slows a lane or hangs on oMLX.
 Test any change with `WARDEN_DRY=1 zsh scripts/warden.sh` (reads everything, changes nothing).
 **The daily log** (#516): `scripts/dailylog.mjs` cuts the day at 07:00 Pacific (DST-safe)
 and pushes `log.json` to forge-telemetry with every telemetry tick — shipped (with
@@ -413,7 +421,7 @@ fleet on a direct readout (#5094) — and #5440 retired its machinery: warden st
 `studiotrial.mjs tick`, the `forge status` trial line, the step-4 verdict read and the
 telemetry verdict/trial reads are gone. `studiotrial.mjs` itself stays only because
 lanecheck still imports and pins its pure helpers. Visibility: `forge status` names
-builder-a/b, watch.sh has a
+the Studio lanes (visible name, internal id in parens), watch.sh has a
 BUILDER·B pane, the pulse line carries `builders=N/2`, board.json gains `slots` and
 `/forge` renders the ⚙ SLOTS row (`floor.js slotsLine`, pinned pure). Gate:
 `npm run lanecheck` (45 gates: planner order, slot assignment, QA-queue matrix, slotsLine,
@@ -442,7 +450,7 @@ own liveness (pgrep on the session pattern, `lane_driven` on 5181/5182, `slot_li
 witnesses) and a 30-minute throttle (`/tmp/forge/m5kick-<slot>.last`; a future epoch holds
 the slot until 30 min after it). Visibility only while `com.jalfern.forge-c` is loaded:
 pulse gains a separate `m5=K/2` suffix (builders=N/2 still counts a/b), `forge status`
-labels the session "builder-c (M5)", watch.sh gains BUILDER·C/D panes (HOST=100.65.45.116,
+labels the session "M5 Studio 1 (slot c)", watch.sh gains BUILDER·C/D panes (HOST=100.65.45.116,
 PROV=omlxm5) and the board SLOTS row counts c/d (total 4). Honest gaps: the panes show the
 M5's oMLX health, not a live session stream (no tap provider for omlxm5), and c/d sit
 outside the pulse builders count.
