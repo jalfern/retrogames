@@ -15,8 +15,7 @@ import { MESSAGES, PRESS } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, cellOf, debugSpawn, W, H, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX, VOICES, VOICE_TEXT } from './sounds.js'
 import { paintWorld, paintHud, drawText, textWidth } from './art.js'
@@ -269,7 +268,10 @@ const SmileyWallGame = () => {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const sc = fitFill(W, H, r.width - 8, r.height - 60)
+            // a vector title has no pixel grid to protect — continuous
+            // contain scaling is exact (fitFill's floor-at-1x would spill a
+            // 640-wide frame off a phone)
+            const sc = Math.min((r.width - 8) / W, (r.height - 60) / H)
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
         }
@@ -295,6 +297,15 @@ const SmileyWallGame = () => {
                     }
                 },
                 start: () => startPlay(),
+                // the browser drive's deterministic death: a chaser on the
+                // player's cell, one tick — the same contact law the sim laws pin
+                hurt: () => {
+                    if (!gs || gs.phase !== 'play' || gs.spawnGrace > 0) return false
+                    const [c, r] = cellOf(gs.player.x, gs.player.y)
+                    debugSpawn(gs, 'chaser', c, r)
+                    step(gs, {})
+                    return gs.phase === 'dying'
+                },
                 hash: () => (gs ? stateHash(gs) : 0),
                 gameTime: () => (gs ? gs.tick / 60 : 0),
                 simSleep: (secs) => new Promise((res) => {
