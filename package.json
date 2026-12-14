@@ -381,6 +381,7 @@
     "lanelivecheck": "node scripts/lanelivecheck.mjs",
     "lanecheck": "node scripts/lanecheck.mjs",
     "settledcheck": "node scripts/settledcheck.mjs",
+    "scoutcheck": "node scripts/scoutcheck.mjs",
     "sleepwatchcheck": "node scripts/sleepwatchcheck.mjs",
     "tapstartcheck": "node scripts/tapstart.mjs",
     "landerreplay": "node scripts/landerreplaycheck.mjs",
