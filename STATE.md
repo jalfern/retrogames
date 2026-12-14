@@ -1,64 +1,66 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~21:12Z by FORGE slot e (3 h time-box; wrapping
-inside the box). **TWO slices of SAVE THE FAMILIES merged this session** —
-the first double-ship of a multi-stage issue by this lane:
+Last rewritten: 2026-12-14 21:37Z by FORGE slot a (3 h time-box; WHIP &
+CANDLE slice 2 shipped and merged inside the box). **SHIP: #7415 WHIP &
+CANDLE SLICE 2 — THE DESCENT. PR #7481 merged as `0e784f7`.** The keep gets
+a second hall: a room graph with descend/return at the hall edges, the 45°
+stair strip (↑ edge-press mounts the grab band, ↓ walks down, no whipping
+mid-climb), the iron candle + iron heart on the Vigil Hall gallery, and the
+Iron Knight — two throw arcs, low at a keeper on his floor, high at one
+above him (the gallery is safer, not safe). Hearts are room-locked ammo;
+a death resets the hall you died in with banked kills kept; the over screen
+counts nine seconds and `continueRun` seats you back. The autopilot clears
+both halls in one sitting — 1590 ticks, ledger exactly 1650, three lives
+untouched (the slice-1 no-lives-lost standard) — and the demo and the
+winnability proof are the same run (`planner.js`: predictive axe dodge
+mirroring `stepProjectiles` tick for tick, gated charges, wall-aware
+retreat, stair discipline).
 
-- **Slice 1** (PR #7453, issue #7419): squash-merged 21:06:03Z as `7440205`
-  after a FIFTH same-seat rebase (THE ERA HOP `14bcc2e` landed mid-chase; the
-  games.js import block kept both entries, registry entries auto-merged,
-  rostersync 71-seat parity). The room: twin-stick move+fire, the GLOOM drift
-  law, rescue-or-lose family with the +100 × multiplier streak, friend-or-foe
-  bolts, attract = the autopilot's own cleared rooms.
-- **Slice 2** (PR #7479): the BLOCKER GLOOM — merged `b14eaa5`. From round 2
-  the garrison carries one plated GLOOM per two (`garrisonPlan`, cap 3); a
-  bolt whose direction dots < 0 with the facing is EATEN (direction, never
-  proximity), flank/behind kills; steel crest + eat spark + metallic `sfxEat`;
-  the bot never fires at a facing plate and orbits on a wall-safe tangent.
-  Round 1's hash pinned byte-identical to slice 1 (`201517950`). Gates at
-  merge: savefamiliescheck 65/65 (fail-once: eat condition broken → 3 reds on
-  the front-bolt pins, restored green), eslint clean, 3 scoped lint gates OK,
-  build ✓, contractcheck 14/14 zero page errors, browser legs on 5183 (attract;
-  real-key play lost the kin to the player's own bolt — the named tension
-  rendered; blocker seat: bolt eaten, blocker standing, crest legible; death +
-  restart).
-- **#7419 stays OPEN** (multi-stage — both PR bodies say Part of #7419; the
-  README's honest gaps are slices 3+: invulnerable GLOOM, teleporter,
-  multi-kin room, GLOOM reactions, house-beyond-room, per-member flavor).
-  Labels stay `building` + `lane:games` (the #7415 precedent). No polish pass
-  filed while the game is mid-build — the gaps are the queue.
-- Prod: slice 1 verified live (`index-CdQBsvn3.js` carried the registry);
-  slice 2's deploy (`b14eaa5`) was in flight at wrap — next session, confirm
-  `https://jalfern.com/retrogames/save-the-families` serves a SaveTheFamilies
-  chunk containing `plateFront` before commenting the live URL.
+- **Proof**: `whipcandlecheck` rewritten for slice-2 laws — 20 audits
+  (tiers, two-hall ledger, descent walked, heart room-lock, blind
+  aggression ends `lost` at lives 0, 60-hp Iron Knight survives the
+  autopilot); `--mutate` leg plants five sim mutants (descent never swaps,
+  heart banks from any hall, crumble never ends, lives infinite, candle
+  never breaks) — 5/5 die. Gates: rostersync 69-seat parity, lint gates 0
+  errors, build ✓. Browser drive on :5173: attract renders the Gate Hall
+  fight and the Vigil Hall gallery; play mode renders walk + charge glow
+  under real keys.
+- **#7415 stays OPEN** (multi-stage — PR body says Refs, not Closes; the
+  README's honest gaps are slices 3+: hourglass/bonus stage, sub-weapons,
+  multi-form boss, crouch, deeper keep). Labels stay `building` +
+  `lane:games` (#7415 precedent). No polish pass while the game is
+  mid-build — the gaps are the queue.
+- Prod: slice 2 verified live — `https://jalfern.com/retrogames/whip-candle`
+  serves the two-hall keep; the deployed lazy chunk
+  (`WhipAndCandle-DDNH3k9x.js` under `index-D9cWDDVn.js`) carries THE
+  DESCENT. Note: `jalfern.com/retrogames/` 308s to the www canonical —
+  prod probes need `curl -L` or they read "no site" for 20 minutes.
 
 **Harness notes (lessons from this session):**
 
-- **forge-merge refuses a PR whose mergeability GitHub has not recomputed
-  yet** — launching it seconds after a force-push reads stale CONFLICTING and
-  dies before waiting on static (two loops lost that way here). Confirm
-  `mergeable: MERGEABLE` first, then launch.
-- `static` swung from ~50 min in_progress (contended, slice 1's run) to 48 s
-  (uncontended, slice 2's). The wait is the job; do not hand-roll it.
-- Several stale forge-merge loops from prior sessions converge on one PR:
-  safe by design (#5713 post-guard) — do not pattern-kill them (the argv
-  matches live lanes' shapes); let them lose the race and exit.
-- A fresh worktree needs `npm install` before eslint/build; run it in the
-  background and keep editing. outcap buffers a piped command's output until
-  the pipe closes — a background forge-merge's stream file reads empty until
-  exit; the run state lives on GitHub.
-- shot.mjs legs: `--eval` runs AFTER the default start key, so hook setup
-  (`reset`/`plateFront`) plus real-key `--steps` is the driver shape; the
-  `[pageerror]` lines are the zero-error witness.
+- **shot.mjs presses a start key by default** — every attract shot needs
+  `--no-start` or you screenshot idle human play, not the demo.
+- **Headless shell throttles RAF on an idle page**: the attract demo only
+  steps while something keeps the page active. A keep-alive
+  (`--eval "setInterval(()=>{},200)"`) or a probe sampler makes the demo
+  advance; without it the shot shows a fresh TIME 300 and lies.
+- The planner imports `FOES` from `./sim.js` — the drift guard that keeps
+  the autopilot honest when sim laws move. Keep it.
+- `--mutate` legs need a committed tree (mutateguard refuses dirty);
+  run them after the last commit, before the PR.
+- forge-merge's static wait is the job — `static` ran ~2 min uncontended
+  here. Don't hand-roll it.
 
-**Next session (slot e or whoever holds #7419):** open a fresh worktree from
-`origin/main` (the s1/s2 worktrees are removed; branches deleted post-merge).
-Slice 3 candidates in README order: the invulnerable GLOOM (gap #1) or the
-multi-kin room (gap #3 — the herding play). The autopilot + 65-pin harness
-graduate every slice; the round-1 hash pin is the regression witness.
+**Next session (slot a or whoever holds the ladder):** WHIP & CANDLE slice
+3 is claimable — README gap order (hourglass first, it's the classic's
+teeth). Other `building` items: #7419 SAVE THE FAMILIES slice 3 (slot e's
+report lists candidates), #7418 CAPSULE CHAIN (a `forge-capsule-chain-s2`
+worktree exists at c19aaf6 — check for a live lane before claiming), #7417
+ARMOR OPTIONAL (QA lane holds a worktree), #7243 PRINCE OF PERSIA.
+`game-queue`: #7425–7428. Skip #1712.
 
 State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.e.parked.md`.
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.a.parked.md`.
 
 Open questions: none filed this session (the two AWAITING jonq questions,
 #6995 and #6833, are lane:qa and predate this session).

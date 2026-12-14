@@ -5,7 +5,7 @@
 // rotates the whole world layer around screen center; the rider and HUD stay
 // fixed, like the cabinet's overlay.
 
-import { VIEW_W as W, VIEW_H as H, HORIZON_Y, FOCAL, CAM_HEIGHT, ZONES, bossHead, bossSegment } from './sim.js'
+import { VIEW_W as W, VIEW_H as H, HORIZON_Y, FOCAL, CAM_HEIGHT, ZONES, SPREAD_TICKS, bossHead, bossSegment } from './sim.js'
 
 // One palette per ring — slice 1 ships RING ONE; the engine already carries
 // the others so zone hops are data, not new code.
@@ -193,6 +193,30 @@ function drawRing(ctx, p, t) {
     ctx.restore()
 }
 
+function drawOrb(ctx, p, t) {
+    // SPREAD ORB: a pulsing gold star — three dots fanning out, the gift it carries
+    const s = p.s * 1.5
+    const pulse = 0.75 + Math.sin(t * 0.12) * 0.25
+    ctx.save(); ctx.translate(p.x, p.y)
+    ctx.globalAlpha = 0.35 * pulse
+    ctx.fillStyle = '#ffe066'
+    ctx.beginPath(); ctx.arc(0, 0, s * 1.8, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.fillStyle = '#ffe066'
+    ctx.beginPath(); ctx.arc(0, 0, s * 0.8, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#fffbe6'
+    ctx.beginPath(); ctx.arc(0, 0, s * 0.35, 0, Math.PI * 2); ctx.fill()
+    // the three-shot fan: centre + two wings, rotating slowly
+    const a = t * 0.03
+    ctx.fillStyle = '#ffe066'
+    for (const off of [-0.9, 0, 0.9]) {
+        const dx = Math.sin(a + off) * s * 1.3
+        const dy = -Math.cos(a + off) * s * 1.3
+        ctx.beginPath(); ctx.arc(dx, dy, s * 0.28, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.restore()
+}
+
 function drawBullet(ctx, p, enemy) {
     const s = Math.max(1.2, p.s * (enemy ? 0.9 : 0.7))
     ctx.save(); ctx.translate(p.x, p.y)
@@ -326,7 +350,7 @@ export function drawWorld(ctx, st, t, bank) {
     const visible = []
     for (const e of st.enemies) {
         const rel = e.d - st.d
-        if (rel < 1 || rel > 130 || e.dead || (e.kind === 'ring' && e.taken)) continue
+        if (rel < 1 || rel > 130 || e.dead || ((e.kind === 'ring' || e.kind === 'orb') && e.taken)) continue
         visible.push({ e, rel })
     }
     visible.sort((a, b) => b.rel - a.rel)
@@ -339,6 +363,7 @@ export function drawWorld(ctx, st, t, bank) {
             const pb = proj(e.x, 0, rel, cam), pt = proj(e.x, 6.5, rel, cam)
             drawPillar(ctx, pb, pt, p.s)
         } else if (e.kind === 'ring') drawRing(ctx, p, t)
+        else if (e.kind === 'orb') drawOrb(ctx, p, t + e.phase * 10)
     }
 
     for (const b of st.bullets) {
@@ -376,6 +401,12 @@ function drawHud(ctx, st, pal) {
     ctx.textAlign = 'center'
     ctx.fillStyle = '#eaffff'
     ctx.fillText(ZONES[st.zoneIdx].name, W / 2, 9)
+    // spread timer: a burning gold bar under the score while the orb lasts
+    if (st.spread > 0) {
+        const w = Math.round(40 * st.spread / SPREAD_TICKS)
+        ctx.fillStyle = '#00000099'; ctx.fillRect(4, 13, 40, 3)
+        ctx.fillStyle = '#ffe066'; ctx.fillRect(4, 13, w, 3)
+    }
     // lives as little cycles
     ctx.textAlign = 'right'
     for (let i = 0; i < st.lives - (st.phase === 'dead' ? 0 : 0); i++) {

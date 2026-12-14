@@ -69,13 +69,14 @@ const GAMES = [
     { id: 'hexwardens', path: '/hexwardens' }, // #6167: turn-based hex tactics, slice 1 — the field, the squad, the CPU warband
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the massive-upgrade PoP fork, stage 1 — one night court
     { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: the run-and-gun body, slice 1 — the scrapyard line
-    { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: the side-scrolling flight body, slice 1 — the amber reach
+    { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: the side-scrolling flight body, slice 2 — the amber reach + the escort-pod spring chain
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
     { id: 'blue-blur', path: '/blue-blur' },
     { id: 'era-hop', path: '/era-hop' }, // #7422: the torus arena, slice 1 — one era, one hop
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: the vector maze, slice 1 — rooms, one shot, Evil Otto
     { id: 'big-loop', path: '/big-loop' }, // #7421: THE RUSH, slice 1 — rail, loop, THE LONG
     { id: 'save-the-families', path: '/save-the-families' }, // #7419: twin-stick horde, slice 1 — one room, two verbs
+    { id: 'lean-machine', path: '/lean-machine' }, // #7424: the lean-and-weave bike, slice 1 — the dusk ribbon
     { id: 'armor-optional', path: '/armor-optional' }, // #7417: the two-hit economy, slice 1 — the rampart, the torch, the spikers
 ]
 const TICKS = 600
@@ -123,6 +124,8 @@ const PATTERNS = {
     // #7421: THE RUSH — the rider never stops moving (aimed fire commits at
     // launch, so a weaving rider is the dodge), firing most of the time.
     'big-loop': (i) => ({ a: i % 9 < 7, right: i % 151 < 45, left: i % 151 >= 100 && i % 151 < 145, up: i % 97 < 30, down: i % 97 >= 65 && i % 97 < 95 }),
+    // #7424: the lean-and-weave bike — hold the throttle, lean with the road.
+    'lean-machine': (i) => ({ up: i % 7 < 6, right: i % 89 < 30, left: i % 89 >= 45 && i % 89 < 65, a: i % 131 < 3 }),
     // #7417: the rampart — walk east, leap the spikers and the pit lips,
     // throw the arcing torch on its own cadence. Deaths respawn and the run
     // keeps hashing, contra-style.

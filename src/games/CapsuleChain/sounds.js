@@ -10,6 +10,8 @@ export const SFX = {
     speed1: [{ k: 'tone', f: 784, d: 0.05, w: 'square', v: 0.2 }],
     speed2: [{ k: 'tone', f: 1046, d: 0.05, w: 'square', v: 0.2 }],
     upgrade: [{ k: 'tone', f: 523, d: 0.07, w: 'square', v: 0.22 }, { k: 'tone', f: 784, d: 0.09, w: 'square', v: 0.22 }, { k: 'tone', f: 1046, d: 0.14, w: 'square', v: 0.2 }],
+    podsOn: [{ k: 'tone', f: 587, d: 0.07, w: 'square', v: 0.2 }, { k: 'tone', f: 880, d: 0.07, w: 'square', v: 0.2 }, { k: 'tone', f: 1174, d: 0.12, w: 'square', v: 0.18 }, { k: 'tone', f: 110, d: 0.3, w: 'triangle', v: 0.05 }],
+    podhum: [{ k: 'tone', f: 110, d: 0.16, w: 'triangle', v: 0.05 }],
     dud: [{ k: 'tone', f: 330, d: 0.06, w: 'square', v: 0.14 }],
     tell: [{ k: 'tone', f: 1318, d: 0.05, w: 'square', v: 0.2 }, { k: 'tone', f: 1318, d: 0.05, w: 'square', v: 0.16 }],
     shrineOpen: [{ k: 'noise', d: 0.18, v: 0.2 }, { k: 'sweep', f0: 130, f1: 62, d: 0.2, w: 'triangle', v: 0.26 }],

@@ -31,6 +31,13 @@ export function sfxRing() {
     audioController.playTone(1568, 0.12, 'triangle', 0.1, 0.14)
 }
 
+export function sfxPower() {
+    // the spread orb: a rising three-note fan — the gun opening up
+    audioController.playTone(659, 0.08, 'square', 0.08)
+    audioController.playTone(988, 0.08, 'square', 0.08, 0.08)
+    audioController.playTone(1318, 0.16, 'square', 0.09, 0.16)
+}
+
 export function sfxLoop() {
     // the whoosh of entering the big loop: filtered noise rising then falling
     audioController.playFilteredNoise(1.1, 0.14, 900)

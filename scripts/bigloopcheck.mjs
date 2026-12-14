@@ -16,6 +16,7 @@ import {
     makeRun, tickBigLoop, stateHash, zoneEvents, rollAt, loopYAt,
     bossHead, bossSegment, ZONES, STEER,
     VIEW_W, VIEW_H, X_LIMIT, Y_MIN, Y_MAX, FLY_SPEED, FIRE_EVERY, MAX_BULLETS, INVULN_TICKS,
+    SPREAD_TICKS, SPREAD_VX,
 } from '../src/games/BigLoop/sim.js'
 import { plan } from '../src/games/BigLoop/planner.js'
 import { MESSAGES, PRESS } from '../src/games/BigLoop/attract.js'
@@ -32,6 +33,7 @@ r.check('the frame is 320x224', VIEW_W === 320 && VIEW_H === 224, `${VIEW_W}x${V
 r.check('steering is ax 11, ay 8, damp 0.82', STEER.ax === 11 && STEER.ay === 8 && STEER.damp === 0.82, JSON.stringify(STEER))
 r.check('base flight is 16 u/s, fire every 8 ticks, 14 shots in the air', FLY_SPEED === 16 && FIRE_EVERY === 8 && MAX_BULLETS === 14, `${FLY_SPEED}/${FIRE_EVERY}/${MAX_BULLETS}`)
 r.check('respawn invulnerability is 96 ticks', INVULN_TICKS === 96, String(INVULN_TICKS))
+r.check('the orb\'s gift is 12 s (720 ticks) of 3-way fire, wings at ±2.2 u/s', SPREAD_TICKS === 720 && SPREAD_VX === 2.2, `${SPREAD_TICKS}/${SPREAD_VX}`)
 r.check('the strafe field is x±12, y 1.2..9', X_LIMIT === 12 && Y_MIN === 1.2 && Y_MAX === 9, `${X_LIMIT} ${Y_MIN}..${Y_MAX}`)
 
 // ---- the zone table: three rings, one serpent each -------------------------
@@ -235,6 +237,93 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     r.check('flying through a SKYRING banks exactly +500 with the banner', scored && st.score === 500 && st.msg === 'SKYRING +500', `score=${st.score} msg=${st.msg}`)
 }
 
+// ---- the spread orb: the gun opens up for 12 seconds -------------------------
+{
+    // Seed 0 carries exactly one orb (r ∈ [0.77, 0.85) band): d=418. The orb
+    // is a gift, not a target — bullets pass through it, the planner ignores it.
+    const ev = zoneEvents(0, 0)
+    const orb = ev.find((e) => e.kind === 'orb')
+    r.check('the rail carries exactly one spread orb on seed 0', !!orb && ev.filter((e) => e.kind === 'orb').length === 1, orb ? `d=${orb.d}` : 'none')
+
+    // Pickup: fly through the orb's band — spread lands, no score, banner up.
+    const st = makeRun(0, 0)
+    st.phase = 'rail'
+    st.invuln = 99999 // isolate the gift from the traffic
+    st.d = orb.d - 0.5
+    st.x = orb.x0
+    st.y = orb.y0
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    r.check('flying through the orb grants 720 ticks of spread, the banner, and NO score',
+        st.spread === 720 && st.msg === 'SPREAD' && st.orbSfx === 12 && st.score === 0,
+        `spread=${st.spread} msg=${st.msg} score=${st.score}`)
+
+    // The volley: three shots, the wings diverging at exactly ±SPREAD_VX.
+    tickBigLoop(st, { x: 0, y: 0, shoot: true })
+    const vxs = st.bullets.map((b) => b.vx).sort((a, b) => a - b)
+    r.check('the spread volley is 3 shots with wings at ±2.2 u/s',
+        st.bullets.length === 3 && vxs.join() === '-2.2,0,2.2',
+        `n=${st.bullets.length} vx=[${vxs.join()}]`)
+    // Same origin: every shot moved by exactly its own velocity this tick, so
+    // the pairwise x gap must equal the pairwise vx gap / 60 — the signature
+    // of shots born at one point (y and d carry no velocity, so they match).
+    const b0 = st.bullets[0]
+    const sameOrigin = st.bullets.every((b) => b.y === b0.y && b.d === b0.d &&
+        Math.abs((b.x - b0.x) - (b.vx - b0.vx) / 60) < 1e-9)
+    r.check('all three volley shots leave from the same point', sameOrigin, '')
+
+    // The cap holds: 13 in the air, one trigger pull adds exactly one shot.
+    st.bullets = Array.from({ length: 13 }, () => ({ d: st.d + 100, x: 0, y: 3, vx: 0, vy: 0 }))
+    st.fireCd = 0
+    tickBigLoop(st, { x: 0, y: 0, shoot: true })
+    r.check('the spread volley still respects the 14-shot cap', st.bullets.length === MAX_BULLETS, String(st.bullets.length))
+
+    // Expiry: the gift burns down and the gun closes back to a single shot.
+    const st2 = makeRun(0, 0)
+    st2.phase = 'rail'
+    st2.invuln = 99999
+    st2.spread = 1
+    tickBigLoop(st2, { x: 0, y: 0, shoot: false })
+    r.check('the spread burns down to zero', st2.spread === 0, String(st2.spread))
+    st2.fireCd = 0
+    tickBigLoop(st2, { x: 0, y: 0, shoot: true })
+    r.check('after expiry the gun is a single shot again', st2.bullets.length === 1 && st2.bullets[0].vx === 0, `n=${st2.bullets.length}`)
+
+    // Death strips the gift: the static rider dies (proven law) carrying spread.
+    const st3 = makeRun(0, 0)
+    st3.phase = 'rail'
+    st3.spread = 500
+    let died = false
+    for (let i = 0; i < 600; i++) {
+        tickBigLoop(st3, { x: 0, y: 0, shoot: false })
+        if (st3.lives === 2) { died = true; break }
+    }
+    r.check('death strips the spread with the life', died && st3.spread === 0, `died=${died} spread=${st3.spread}`)
+
+    // The orb is not a target: a bullet parked on it passes straight through.
+    const st4 = makeRun(0, 0)
+    st4.phase = 'rail'
+    st4.invuln = 99999
+    st4.d = orb.d - 20
+    st4.bullets.push({ d: orb.d - 0.5, x: orb.x0, y: orb.y0, vx: 0, vy: 0 })
+    tickBigLoop(st4, { x: 0, y: 0, shoot: false })
+    const o4 = st4.events.find((e) => e.kind === 'orb')
+    r.check('bullets pass through the orb — it is a gift, not a target',
+        st4.bullets.length === 1 && !st4.bullets[0].dead && !o4.taken && !o4.dead,
+        `bullets=${st4.bullets.length} taken=${o4.taken}`)
+
+    // The zone hop keeps any spread still burning.
+    const st5 = makeRun(0, 42)
+    Object.assign(st5, { phase: 'clear', clearT: 1, spread: 300 })
+    tickBigLoop(st5, { x: 0, y: 0, shoot: false })
+    r.check('the zone hop carries the spread across (300 − 1 tick = 299)', st5.zoneIdx === 1 && st5.spread === 299, `zone=${st5.zoneIdx} spread=${st5.spread}`)
+
+    // stateHash sees the gift: two identical runs differ only in spread.
+    const a = makeRun(0, 0)
+    const b = makeRun(0, 0)
+    b.spread = 100
+    r.check('stateHash is sensitive to the spread counter', stateHash(a) !== stateHash(b))
+}
+
 // ---- the registered contract pattern survives 600 ticks ----------------------
 {
     // Mirrors PATTERNS['big-loop'] in scripts/lib/contractGames.mjs and the
@@ -269,8 +358,8 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
 // ---- the attract surface ------------------------------------------------------
 {
     r.check('the attract has messages and a press prompt', Array.isArray(MESSAGES) && MESSAGES.length > 0 && MESSAGES.every((m) => typeof m === 'string') && typeof PRESS === 'string' && PRESS.includes('PRESS'), `${MESSAGES.length} messages`)
-    const fns = ['sfxShoot', 'sfxKill', 'sfxHurt', 'sfxRing', 'sfxLoop', 'sfxBoss', 'sfxClear', 'sfxGameover']
-    r.check('all eight sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
+    const fns = ['sfxShoot', 'sfxKill', 'sfxHurt', 'sfxRing', 'sfxPower', 'sfxLoop', 'sfxBoss', 'sfxClear', 'sfxGameover']
+    r.check('all nine sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
 }
 
 // ---- mutants: prove the checks can fail --------------------------------------
@@ -284,6 +373,7 @@ if (process.argv.includes('--mutate')) {
         ['steering is dead', 'src/games/BigLoop/sim.js', 'export const STEER = { ax: 11, ay: 8, damp: 0.82 }', 'export const STEER = { ax: 0, ay: 0, damp: 0.82 }'],
         ['the seed salt is ignored', 'src/games/BigLoop/sim.js', 'const SEED_SALT = 7919', 'const SEED_SALT = 0'],
         ['respawn skips invulnerability', 'src/games/BigLoop/sim.js', 'st.x = 0; st.y = 3; st.invuln = INVULN_TICKS', 'st.x = 0; st.y = 3; st.invuln = 0'],
+        ['the orb\'s gift never lands', 'src/games/BigLoop/sim.js', 'st.spread = SPREAD_TICKS', 'st.spread = 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

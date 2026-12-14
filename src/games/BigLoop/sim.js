@@ -22,6 +22,8 @@ export const FLY_SPEED = 16       // base forward speed (units/s)
 export const FIRE_EVERY = 8       // ticks between shots while holding fire
 export const MAX_BULLETS = 14
 export const INVULN_TICKS = 96
+export const SPREAD_TICKS = 720   // the orb's gift: 12 s at 60 ticks/s
+export const SPREAD_VX = 2.2      // wing-shot lateral speed (units/s)
 
 // Steering model — one source of truth: the sim integrates it, the planner
 // forward-simulates it. Steady-state speed = ax/60/(1-damp) ≈ 1.0 u/tick
@@ -64,8 +66,11 @@ export function zoneEvents(zoneIdx, seed = 0) {
             ev.push({ d, kind: 'spur', x0: (h(i * 13 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.8 })
         } else if (r < 0.66) {
             ev.push({ d, kind: 'hulk', x0: (h(i * 29 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, phase: h(i * 41) * 6.28 })
-        } else if (r < 0.85) {
+        } else if (r < 0.77) {
             ev.push({ d, kind: 'pillar', x0: (h(i * 53 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.85 })
+        } else if (r < 0.85) {
+            // the spread orb rides the rail like a ring — fly through for the gift
+            ev.push({ d, kind: 'orb', x0: (h(i * 59 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, y0: 2 + h(i * 73) * 4, phase: h(i * 79) * 6.28 })
         } else {
             ev.push({ d, kind: 'ring', x0: (h(i * 67 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.6, y0: 2 + h(i * 71) * 4 })
         }
@@ -97,7 +102,8 @@ export function makeRun(zoneIdx = 0, seed = 0) {
         boss: null,               // {hp, max, t, x, y} when phase === 'boss'
         clearT: 0,
         deadT: 0,
-        hurtSfx: 0, ringSfx: 0, killSfx: 0,
+        hurtSfx: 0, ringSfx: 0, killSfx: 0, orbSfx: 0,
+        spread: 0,                 // ticks of 3-way fire left (orb pickup)
         msg: '',                  // transient banner ("SKYRING +500", "THE LONG!")
         msgT: 0,
     }
@@ -156,6 +162,8 @@ export function tickBigLoop(st, input) {
     if (st.hurtSfx > 0) st.hurtSfx--
     if (st.ringSfx > 0) st.ringSfx--
     if (st.killSfx > 0) st.killSfx--
+    if (st.orbSfx > 0) st.orbSfx--
+    if (st.spread > 0) st.spread--
     if (st.invuln > 0) st.invuln--
 
     if (st.phase === 'title' || st.phase === 'gameover' || st.phase === 'won') {
@@ -184,9 +192,10 @@ export function tickBigLoop(st, input) {
         st.roll *= 0.9
         if (st.clearT <= 0) {
             if (st.zoneIdx >= ZONES.length - 1) { st.phase = 'won'; return st }
-            // next ring: fresh rail, fresh world, keep score, lives and the
+            // next ring: fresh rail, fresh world, keep score, lives, the
             // global tick (t drives the weave phases — it must never reset)
-            const keep = { score: st.score, lives: st.lives, t: st.t }
+            // and any spread still burning
+            const keep = { score: st.score, lives: st.lives, t: st.t, spread: st.spread }
             Object.assign(st, makeRun(st.zoneIdx + 1, st.seed), keep)
             st.phase = 'rail'
             st.msg = ZONES[st.zoneIdx].name; st.msgT = 120
@@ -223,7 +232,14 @@ export function tickBigLoop(st, input) {
     if (input.shoot && st.fireCd <= 0 && st.bullets.length < MAX_BULLETS) {
         st.fireCd = FIRE_EVERY
         // shoot where you face: lateral/vertical intent tilts the shot
-        st.bullets.push({ d: st.d + 2, x: st.x + (input.x || 0) * 0.6, y: playerY(st) + 0.6, vx: (input.x || 0) * 5, vy: (input.y || 0) * 3 })
+        const vx0 = (input.x || 0) * 5
+        const vy0 = (input.y || 0) * 3
+        // the orb's gift: a 3-way volley — centre shot plus two diverging wings
+        const volley = st.spread > 0 ? [-SPREAD_VX, 0, SPREAD_VX] : [0]
+        for (const wing of volley) {
+            if (st.bullets.length >= MAX_BULLETS) break
+            st.bullets.push({ d: st.d + 2, x: st.x + (input.x || 0) * 0.6, y: playerY(st) + 0.6, vx: wing + vx0, vy: vy0 })
+        }
     }
     for (const b of st.bullets) { b.d += 70 / 60; b.x += b.vx / 60; b.y += b.vy / 60 }
     st.bullets = st.bullets.filter(b => b.d - st.d < 140)
@@ -273,13 +289,20 @@ export function tickBigLoop(st, input) {
             st.score += 500
             st.msg = 'SKYRING +500'; st.msgT = 60; st.ringSfx = 12
         }
+        // spread orb: fly through for the 3-way volley gift (no score — the gun is the prize)
+        if (e.kind === 'orb' && !e.taken && rel < 1 && rel > -3 &&
+            Math.abs(e.x - st.x) < 2.2 && Math.abs(e.y0 - st.y) < 2.2) {
+            e.taken = true
+            st.spread = SPREAD_TICKS
+            st.msg = 'SPREAD'; st.msgT = 60; st.orbSfx = 12
+        }
     }
     st.enemies = st.enemies.filter(e => !e.dead && e.d - st.d > -8)
 
     // ---- player bullets vs the world ---------------------------------------
     for (const b of st.bullets) {
         for (const e of st.enemies) {
-            if (e.dead || e.kind === 'ring') continue
+            if (e.dead || e.kind === 'ring' || e.kind === 'orb') continue
             if (Math.abs(b.d - e.d) < 3 && Math.abs(b.x - e.x) < 1.7 && Math.abs(b.y - e.y) < 2.4) {
                 b.dead = true
                 e.hp--
@@ -368,6 +391,7 @@ function fireAimed(st, from, targetX, targetY, spd, spreadX = 0) {
 
 function hurt(st) {
     st.lives--
+    st.spread = 0                  // death strips the orb's gift
     st.invuln = INVULN_TICKS
     st.flash = 10
     st.hurtSfx = 14
@@ -398,7 +422,7 @@ export function bossSegment(st, i) {
 export function stateHash(st) {
     const parts = [st.t, Math.round(st.d * 1e4), Math.round(st.x * 1e4), Math.round(st.y * 1e4),
         st.score, st.lives, st.phase, st.zoneIdx, st.enemies.length, st.bullets.length,
-        st.boss ? st.boss.hp : -1, st.roll ? Math.round(st.roll * 1e3) : 0, st.seed | 0]
+        st.boss ? st.boss.hp : -1, st.roll ? Math.round(st.roll * 1e3) : 0, st.seed | 0, st.spread | 0]
     let h = 2166136261
     for (const p of parts) {
         h ^= Math.round(p) & 0xffffffff

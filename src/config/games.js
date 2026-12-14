@@ -263,6 +263,8 @@ const BigLoopGame = lazy(() => import('../games/BigLoop'))
 const EraHopGame = lazy(() => import('../games/EraHop'))
 // SAVE THE FAMILIES: twin-stick horde, slice 1 — pure sim + autopilot ride with the game (#7419).
 const SaveTheFamiliesGame = lazy(() => import('../games/SaveTheFamilies'))
+// LEAN MACHINE: the lean-and-weave bike, slice 1 — pure sim + art (#7424).
+const LeanMachineGame = lazy(() => import('../games/LeanMachine'))
 // ARMOR OPTIONAL: the two-hit economy, slice 1 — pure sim + planner + pixel art (#7417).
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 
@@ -2071,6 +2073,20 @@ export const GAMES = [
         theme: 'dark',
         description: 'The shelf\'s first dual-stick horde game, in the spirit of Robotron: 2084 (Williams, 1982) — wholly our own: the MARLOW family hides in the living room while the GLOOM, shuffling dark things, picks the house apart. You are the last one awake with the house\'s bolt-thrower, and the people you\'re supposed to save are the hardest thing to protect: touch a family member to save them (+100 × the multiplier, which climbs with every save), but a GLOOM that reaches them takes them — and so does YOUR OWN AMMO, so every shot is a line you must draw around the people. Lose one and the room flashes red, the streak dies, and another slips in through the door while the horde grows by one. Rescue to clear the room: the next round brings one more GLOOM and a faster shuffle (capped). A GLOOM that reaches YOU costs a life — three lives, then the house falls silent. The laws are the classic\'s and the cast is ours: MOM, POP, the KID, GRAN and UNCLE RAY rotate through the door, each with a palette and a line. The attract demo is the autopilot\'s own cleared rooms (scripts/savefamiliescheck.mjs audits the GLOOM\'s movement law, the rescue/loss/death rules, the multiplier ledger and the win proof on seeds 0–4 in plain Node); the sim is pure and deterministic — the same pads hash-for-hash the same run. Slice 1 is the issue\'s named first slice: one room, two verbs; the blocker, the invulnerable-until-hit and the teleport-and-explode GLOOM laws are the README\'s honest gaps, one slice each.',
         controls: ['WASD / stick: MOVE — 8-way from keys, analog from the stick', 'IJKL or ARROWS: the FIRING stick — hold to auto-fire that way, even while running the other way', 'SPACE / Z / ✕: fire the way you face (phone: the stick moves, ✕ fires along your last move)', 'A gamepad\'s right stick is the analog aim — true 360°', 'Touch a family member to SAVE them — +100 × the multiplier', 'A GLOOM that reaches them — or YOUR bolt — loses them: the flash, the streak, and the horde grows', 'A GLOOM that reaches you costs a life — three lives', 'Rescue to clear the room — the next round brings one more GLOOM, faster', 'Attract: the autopilot clears the room — any key or tap takes the seat', '?: pause and read the rules'],
+    },
+    {
+        path: '/lean-machine',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'RIDE', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a four-way bike: left/right is the lean (the lean IS the steering), up/down are throttle and brake — SPACE starts and restarts' },
+        builtBy: 'forge',
+        genre: 'racing',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: LeanMachineGame,
+        label: 'LEAN MACHINE',
+        theme: 'dark',
+        description: 'A Super Hang-On (Sega, 1985)-style lean-and-weave bike racer rebuilt in code at cabinet scale — our own rider, our own dusk road (#7424). The verb is balance: push left or right and the bike leans, the lean IS the steering, and the sprite banks with you over a pseudo-3D ribbon road that shoves you outward on every bend. Throttle up, brake down, weave twenty-four pinned traffic cars — passing one scores — and hit the checkpoint gates to buy time: thirty seconds on the clock, +12s per gate, and the clock is the only opponent. All art is synthesized at runtime in a dusk-violet palette under a banded low sun; the sim is pure and deterministic (seeded road, pinned traffic schedule), and the attract demo is the same autopilot leanmachinecheck graduates on — a clean gate run is the traversability proof.',
+        controls: ['Arrows / d-pad: LEFT/RIGHT lean — the lean is the steering', 'UP: throttle — DOWN: brake', 'Weave the traffic — passing a car scores +100', 'Checkpoint gates buy +12s — thirty seconds to start', 'Contact costs speed; mercy ticks follow, the clock never waits', '?: pause and read the rules'],
     },
     {
         path: '/armor-optional',

@@ -1,8 +1,9 @@
 // CAPSULE CHAIN — the arcade shell over ./sim.js (the pure, audited
 // simulation) and ./planner.js (the autopilot that scripts the attract demo).
 // 256x240 at cabinet scale: THE AMBER REACH at dusk — violet sky over cinder
-// mesas, one glowing capsule, one wayshrine on its pillar, and the SKYLARK
-// riding the speed bar's notches. Keyboard and touch share one code path; the
+// mesas, two glowing capsules, one wayshrine on its pillar, and the SKYLARK
+// riding the speed bar's notches with its escort train of pods behind it.
+// Keyboard and touch share one code path; the
 // sim owns the scroll, the chain and the death law — this file only paints
 // and listens. Verify with `npm run capsulechaincheck` (Node, no browser).
 
@@ -17,7 +18,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, W, H, FIXED_DT, GOAL_X, CHAIN } from './sim.js'
+import { makeGame, step, stateHash, attachPods, W, H, FIXED_DT, GOAL_X, CHAIN } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, camXOf } from './art.js'
@@ -96,14 +97,23 @@ const CapsuleChainGame = () => {
                 const e = s.events.shift()
                 if (e.t === 'fire') {
                     burst(e.x + 11, e.y, e.kind === 'missile' ? ['#f8f8f8', '#f8a800'] : ['#f8d800', '#f8f8f8'], 3, 0.6)
+                    // the train fires with the ship — a spark at every pod muzzle
+                    if (e.pods) {
+                        for (const [px, py] of e.pods) burst(px + 5, py, ['#3ce8f8', '#f8f8f8'], 2, 0.5)
+                    }
                     if (audible) playSfx(e.kind === 'missile' ? 'missile' : 'fire')
                 } else if (e.t === 'speed') {
                     if (audible) playSfx(`speed${e.notch}`)
                 } else if (e.t === 'upgrade') {
                     burst(e.x, e.y, ['#f8d800', '#f8a800', '#f8f8f8', '#ffb020'], 22, 1.5)
                     flash = Math.max(flash, 6)
-                    say('MISSILE ONLINE', '#ffb020')
-                    if (audible) playSfx('upgrade')
+                    if (e.rung === 'pods') {
+                        say('ESCORT PODS ONLINE', '#3ce8f8')
+                        if (audible) playSfx('podsOn')
+                    } else {
+                        say('MISSILE ONLINE', '#ffb020')
+                        if (audible) playSfx('upgrade')
+                    }
                 } else if (e.t === 'dud') {
                     burst(e.x, e.y, ['#785878', '#f8d800'], 8, 0.8)
                     if (audible) playSfx('dud')
@@ -134,6 +144,7 @@ const CapsuleChainGame = () => {
                     shake = Math.max(shake, 14)
                     flash = Math.max(flash, 10)
                     rumble(420, 1)
+                    if (e.chain === 'pods') say('THE PODS ARE LOST', '#3ce8f8')
                     if (audible) playSfx('death')
                 } else if (e.t === 'respawn') {
                     burst(e.x, e.y, ['#3ce8f8', '#f8f8f8'], 10, 1)
@@ -230,6 +241,8 @@ const CapsuleChainGame = () => {
                         })
                         if (pendingB > 0) pendingB--
                         handleEvents(gs, true)
+                        // the train's hum — a quiet bed while the pods ride
+                        if (gs.player.pods.length && gs.tick % 45 === 0) playSfx('podhum')
                         finish(gs)
                     }
                 }
@@ -307,9 +320,9 @@ const CapsuleChainGame = () => {
                         screen: screenRef.current,
                         tick: s.tick, phase: s.phase, end: s.end || null,
                         x: Math.round(s.player.x), y: Math.round(s.player.y),
-                        chain: CHAIN[s.player.chain], notch: s.speedNotch,
+                        chain: CHAIN[s.player.chain], pods: s.player.pods.length, notch: s.speedNotch,
                         deaths: s.deaths, score: s.score,
-                        capsule: s.capsule.taken, shrine: s.shrine.alive,
+                        capsule: s.capsule.taken, capsule2: s.capsule2.taken, shrine: s.shrine.alive,
                         hash: stateHash(s),
                     }
                 },
@@ -345,9 +358,9 @@ const CapsuleChainGame = () => {
                 state: () => ({
                     tick: gs.tick, score: gs.score, done: !!gs.end,
                     seed: contractSeed, phase: gs.phase, deaths: gs.deaths,
-                    chain: gs.player.chain, notch: gs.speedNotch,
+                    chain: gs.player.chain, pods: gs.player.pods.length, notch: gs.speedNotch,
                     x: Math.round(gs.player.x), y: Math.round(gs.player.y),
-                    capsule: gs.capsule.taken, shrine: gs.shrine.alive,
+                    capsule: gs.capsule.taken, capsule2: gs.capsule2.taken, shrine: gs.shrine.alive,
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -361,13 +374,14 @@ const CapsuleChainGame = () => {
                     if (!s) return ['no state']
                     return [
                         `screen ${screenRef.current} · phase ${s.phase} · tick ${s.tick}`,
-                        `x ${Math.round(s.player.x)} y ${Math.round(s.player.y)} · chain ${CHAIN[s.player.chain]} · notch ${s.speedNotch}`,
-                        `deaths ${s.deaths} · score ${s.score} · capsule ${s.capsule.taken ? 'taken' : 'whole'} · shrine ${s.shrine.alive ? `alive (${s.shrine.state})` : 'rubble'}`,
+                        `x ${Math.round(s.player.x)} y ${Math.round(s.player.y)} · chain ${CHAIN[s.player.chain]} · pods ${s.player.pods.length} · notch ${s.speedNotch}`,
+                        `deaths ${s.deaths} · score ${s.score} · capsules ${s.capsule.taken && s.capsule2.taken ? 'both taken' : s.capsule.taken || s.capsule2.taken ? 'one taken' : 'whole'} · shrine ${s.shrine.alive ? `alive (${s.shrine.state})` : 'rubble'}`,
                         `shots ${s.shots.length} · bolts ${s.bolts.length}`,
                     ]
                 },
                 actions: [
-                    { label: 'UPGRADE: MISSILE', run: () => { if (gs) { gs.player.chain = CHAIN.length - 1; return 'chain: missile' } return 'no run' } },
+                    { label: 'UPGRADE: MISSILE', run: () => { if (gs) { gs.player.chain = 1; gs.player.pods = []; return 'chain: missile' } return 'no run' } },
+                    { label: 'ATTACH: PODS', run: () => { if (gs) { gs.player.chain = 2; attachPods(gs); return 'train: 2 pods' } return 'no run' } },
                     { label: 'WARP: GATE', run: () => { if (gs) { gs.player.x = GOAL_X - 8; gs.camX = 3072 - 256; return 'at the gate' } return 'no run' } },
                     { label: 'KILL SHRINE', run: () => { if (gs && gs.shrine.alive) { gs.shrine.alive = false; gs.shrine.hp = 0; gs.score += 300; return 'rubble' } return 'no run' } },
                 ],
@@ -414,7 +428,7 @@ const CapsuleChainGame = () => {
                     <h2 className="text-4xl font-black mb-2 text-yellow-300" style={{ textShadow: '3px 3px 0 #000' }}>REACH CLEAR</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
                     <p className="text-sm text-cyan-300/80 mb-4">{finalInfo.deaths === 0 ? 'not once stripped' : `the reach took you ${finalInfo.deaths} time${finalInfo.deaths === 1 ? '' : 's'}`}</p>
-                    <p className="text-sm text-cyan-100/80 mb-2">the chain goes on — pods, shield, beam</p>
+                    <p className="text-sm text-cyan-100/80 mb-2">the chain goes on — shield, beam</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}
