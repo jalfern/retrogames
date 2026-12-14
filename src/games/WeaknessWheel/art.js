@@ -303,6 +303,8 @@ export function drawPlayer(ctx, p, tick, camX) {
 // ---- RUSTER ------------------------------------------------------------------------
 // The scrap biped: olive-rust body, one red eye, a two-frame tread. It flashes
 // white for six ticks after every bolt that lands (the hit is seen, not guessed).
+// Before a charge it plants for two ticks — tread frozen, eye flaring hot, body
+// leaning into the wind-up — the classic's tell that the lunge is coming.
 export function drawWalker(ctx, w, tick, camX) {
     if (!w.alive) return
     const sx = Math.round(w.x - camX)
@@ -314,7 +316,8 @@ export function drawWalker(ctx, w, tick, camX) {
     const plate = flash ? C.flash : C.rusterPlate
     const leg = flash ? C.flash : C.rusterLeg
     const charging = w.state === 'charge'
-    const lean = charging ? (w.face > 0 ? 1 : -1) : 0
+    const telegraph = w.state === 'telegraph'
+    const lean = (charging || telegraph) ? (w.face > 0 ? 1 : -1) : 0
 
     // tread legs — two frames of stubby stride
     ctx.fillStyle = leg
@@ -336,15 +339,17 @@ export function drawWalker(ctx, w, tick, camX) {
     ctx.fillStyle = plate
     ctx.fillRect(sx - 1 + lean, top + 9 + (step ? 1 : 0), 4, 6)
     ctx.fillRect(sx + 19 + lean, top + 9 - (step ? 1 : 0), 4, 6)
-    // head dome and the one eye — hot when charging
+    // head dome and the one eye — hot when charging, flaring through the wind-up
     ctx.fillStyle = body
     ctx.fillRect(sx + 6 + lean, top, 10, 7)
-    ctx.fillStyle = flash ? C.flash : (charging ? C.eyeHot : C.eye)
+    ctx.fillStyle = flash ? C.flash : ((charging || telegraph) ? C.eyeHot : C.eye)
     const eyeX = w.face > 0 ? sx + 12 : sx + 7
     ctx.fillRect(eyeX + lean, top + 2, 4, 3)
     if (!flash && (tick % 40) < 34) {
-        ctx.globalAlpha = 0.4
-        ctx.fillRect(eyeX + lean - 1, top + 1, 6, 5)
+        // the halo grows and burns brighter while the walker winds up
+        const halo = telegraph ? 2 : 1
+        ctx.globalAlpha = telegraph ? 0.6 : 0.4
+        ctx.fillRect(eyeX + lean - halo, top + 1 - halo, 6 + halo * 2, 5 + halo * 2)
         ctx.globalAlpha = 1
     }
 }

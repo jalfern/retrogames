@@ -44,6 +44,7 @@ export const WALKER_HP = 3
 export const WALKER_PATROL = 0.7
 export const WALKER_CHARGE = 1.5
 export const WALKER_AGRESS = 100       // charge range, same level
+export const WALKER_TELEGRAPH = 2      // ticks of wind-up before the first charge tick
 export const CONTACT_DMG = 4
 export const KNOCKBACK = 12
 export const INVULN_TICKS = 70
@@ -109,7 +110,7 @@ export function makeGame() {
         },
         walkers: WALKER_POSTS.map((w) => ({
             x: w.x, min: w.min, max: w.max, face: -1,
-            hp: WALKER_HP, alive: true, state: 'patrol', anim: 0, hitT: 0,
+            hp: WALKER_HP, alive: true, state: 'patrol', anim: 0, hitT: 0, telegraphT: 0,
         })),
         bolts: [],
         cells: CELLS.map((c) => ({ x: c.x, y: c.y, drop: false, vy: 0, rest: true })),
@@ -129,7 +130,7 @@ function resetStage(gs) {
     p.cooldown = 0; p.slideCd = 0; p.prevA = false; p.prevB = false
     gs.walkers = WALKER_POSTS.map((w) => ({
         x: w.x, min: w.min, max: w.max, face: -1,
-        hp: WALKER_HP, alive: true, state: 'patrol', anim: 0, hitT: 0,
+        hp: WALKER_HP, alive: true, state: 'patrol', anim: 0, hitT: 0, telegraphT: 0,
     }))
     gs.bolts = []
     gs.cells = CELLS.map((c) => ({ x: c.x, y: c.y, drop: false, vy: 0, rest: true }))
@@ -275,9 +276,21 @@ export function step(gs, input = {}) {
         const sameLevel = Math.abs(p.y - GROUND_Y) < 40
         const dist = Math.abs(dx)
         if (sameLevel && dist < WALKER_AGRESS && p.state !== 'dead') {
-            w.state = 'charge'
-            w.x += Math.sign(dx) * WALKER_CHARGE
-            w.face = Math.sign(dx) || w.face
+            if (w.state === 'charge') {
+                w.x += Math.sign(dx) * WALKER_CHARGE
+                w.face = Math.sign(dx) || w.face
+            } else if (w.state === 'telegraph') {
+                // the wind-up: planted, staring, eye hot — the lunge is coming
+                w.face = Math.sign(dx) || w.face
+                if (--w.telegraphT <= 0) {
+                    w.state = 'charge'
+                    w.x += Math.sign(dx) * WALKER_CHARGE
+                }
+            } else {
+                w.state = 'telegraph'
+                w.telegraphT = WALKER_TELEGRAPH
+                w.face = Math.sign(dx) || w.face
+            }
         } else {
             w.state = 'patrol'
             w.x += w.face * WALKER_PATROL
@@ -285,7 +298,8 @@ export function step(gs, input = {}) {
             if (w.x >= w.max) { w.x = w.max; w.face = -1 }
         }
         w.x = clamp(w.x, w.min, w.max)
-        w.anim = (w.anim + 1) % 8
+        // the wind-up plants the tread — a moving tread reads as "still walking"
+        if (w.state !== 'telegraph') w.anim = (w.anim + 1) % 8
         if (w.hitT > 0) w.hitT--
         // contact — the bite, the knockback, the mercy window
         if (p.invuln <= 0 && p.state !== 'dead' &&
