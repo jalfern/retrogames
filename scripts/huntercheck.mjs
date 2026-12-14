@@ -240,6 +240,111 @@ section('RULES THE ARCADE PROMISED')
     }
 }
 
+// ------------------------------------------------------------- the rack ----
+// #7242 stage 1: the weapon rack — vulcan / missiles / smoke / oil, each
+// with its own ammo. Every pin reads BEHAVIOR (displacement, spin duration,
+// annihilation), never the event alone — the README's two probe lessons.
+section('THE RACK (stage 1 of #7242: vulcan / missiles / smoke / oil)')
+{
+    // the rack starts on the vulcan and the w edge walks it and wraps
+    const g = makeGame(0)
+    ok(g.rack === 0, 'the rack does not start on the vulcan — the proven campaign would not be byte-identical')
+    const walked = []
+    for (let i = 0; i < 5; i++) { step(g, { w: 1 }); walked.push(g.rack); g.events.length = 0 }
+    ok(walked.join(',') === '1,2,3,0,1', `the rack walked ${walked.join(',')} — expected 1,2,3,0,1`)
+    // absolute select (the HUD tap) lands and books
+    const g1 = makeGame(0)
+    step(g1, { rk: 2 })
+    ok(g1.rack === 2 && g1.events.some((e) => e.type === 'rack'), 'rk select did not land the rack')
+    // the trigger fires the SELECTED weapon — oil drops a slick, the ammo
+    // moves, and an empty rack drops nothing (the limit is not theatre)
+    const g2 = makeGame(0)
+    g2.rack = 3
+    step(g2, { f: true })
+    ok(g2.oils.some((o) => o.mine) && g2.oilAmmo === CFG.oilStart - 1, 'the oil rack did not drop a slick / move the ammo')
+    g2.oilAmmo = 0
+    const n2 = g2.oils.length
+    step(g2, { f: true })
+    ok(g2.oils.length === n2, 'an empty oil rack still dropped slicks — the limit is theatre')
+    // the missile rack fires on the trigger and spends the warhead
+    const g3 = makeGame(0)
+    g3.rack = 1; g3.missiles = 2
+    step(g3, { f: true })
+    ok(g3.missilesFly.length === 1 && g3.missiles === 1, 'the missile rack did not fire on the trigger')
+    // SMOKE: a cloud annihilates enemy fire aimed at the car — and without
+    // the cloud the same shot kills (the control is the smoke, not luck)
+    const shotAtCar = (gg) => { gg.eshots.push({ x: gg.player.x, y: PY - 60, vx: 0, vy: 2.5 }) }
+    const g4 = makeGame(0)
+    g4.rack = 2; g4.player.invuln = 0
+    step(g4, { f: true })
+    ok(g4.smokes.length === 1 && g4.smoke === CFG.smokeStart - 1, 'the smoke rack did not lay a cloud / move the ammo')
+    shotAtCar(g4)
+    let smoked = false, died4 = false
+    for (let t = 0; t < 60; t++) { step(g4, {}); if (g4.events.some((e) => e.type === 'smoked')) smoked = true; if (g4.events.some((e) => e.type === 'death')) died4 = true; g4.events.length = 0 }
+    ok(smoked && !died4, `smoke did not annihilate the shot aimed at the car (smoked=${smoked} died=${died4})`)
+    const g5 = makeGame(0)
+    g5.smoke = 0; g5.player.invuln = 0
+    shotAtCar(g5)
+    let died5 = false
+    for (let t = 0; t < 60; t++) { step(g5, {}); if (g5.events.some((e) => e.type === 'death')) died5 = true; g5.events.length = 0 }
+    ok(died5, 'without smoke the shot did not kill — the smoke control is rigged')
+    // YOUR oil vs the road: one grab per slick, and the spin DURATION is
+    // the stolen control (an event alone would survive a spin=0 mutant)
+    const g6 = makeGame(0)
+    g6.player.invuln = 99
+    g6.ents.push({ id: 'rack-oil', type: 'rambler', x: g6.player.x, y: PY + 40, vy: 0, t: 0, hp: 1, state: 'run' })
+    g6.rack = 3
+    step(g6, { f: true })
+    let ospins = 0, spunTicks = 0
+    for (let t = 0; t < 60; t++) {
+        step(g6, {})
+        ospins += g6.events.filter((e) => e.type === 'ospin').length
+        if (g6.ents[0] && g6.ents[0].spin > 0) spunTicks++
+        g6.events.length = 0
+    }
+    ok(ospins === 1 && spunTicks >= CFG.enemySpin - 4, `your oil spun the interceptor ${ospins}x for ${spunTicks} ticks — once per slick, control stolen for the full spin`)
+    // your own slick is never a trap for yourself
+    const g7 = makeGame(0)
+    g7.player.invuln = 0
+    g7.oils.push({ x: g7.player.x, y: PY, w: 38, vy: 0, hit: false, mine: true })
+    for (let t = 0; t < 10; t++) step(g7, {})
+    ok(g7.player.spin === 0, 'the player spun on their OWN oil — the rack oil is not a trap for yourself')
+    // the black interceptor PITTES: alongside, it shoves toward the nearest
+    // verge — displacement, not just the event
+    const g8 = makeGame(0)
+    g8.player.invuln = 99
+    g8.player.x = 130                       // right of centre: the pit points at the right verge
+    g8.ents.push({ id: 'rack-pit', type: 'rambler', x: 130, y: PY, vy: 0, t: 0, hp: 1, state: 'run' })
+    const x0 = g8.player.x
+    let pitEv = false
+    for (let t = 0; t < 20; t++) { step(g8, {}); if (g8.events.some((e) => e.type === 'pit')) pitEv = true; g8.events.length = 0 }
+    ok(g8.player.x > x0 + CFG.pitPush * 12 && pitEv, `the interceptor did not pit (x ${x0} -> ${g8.player.x.toFixed(1)} in 20 ticks, pit event ${pitEv})`)
+    // crates resupply the rack (the economy, not a one-shot)
+    const g9 = makeGame(0)
+    g9.smoke = 0; g9.oilAmmo = 0
+    g9.crates.push({ kind: 'smoke', x: g9.player.x, y: PY, vy: 0 })
+    g9.crates.push({ kind: 'oil', x: g9.player.x, y: PY, vy: 0 })
+    step(g9, {})
+    ok(g9.smoke === 2 && g9.oilAmmo === 2, 'the smoke/oil crates did not resupply the rack')
+    // the legacy missile button BYPASSES the rack — the proven campaign's
+    // path stays byte-identical no matter where the rack points
+    const g10 = makeGame(0)
+    g10.rack = 2; g10.missiles = 2
+    step(g10, { m: true })
+    ok(g10.missilesFly.length === 1 && g10.missiles === 1 && g10.smokes.length === 0, 'the legacy m path changed — the campaign is no longer byte-identical')
+    // the rack fires on an INTERVAL: a held trigger is a rhythm, not a
+    // magazine dump (the browser probe caught the dump first), and the rack
+    // re-fires once the interval elapses
+    const pops = (gg) => { const n = gg.events.filter((e) => e.type === 'oilpop').length; gg.events.length = 0; return n }
+    const g11 = makeGame(0)
+    g11.rack = 3
+    let fired = 0
+    for (let t = 0; t < 10; t++) { step(g11, { f: true }); fired += pops(g11) }
+    ok(fired === 1 && g11.oilAmmo === CFG.oilStart - 1, `a held trigger fired ${fired} oil shots in 10 ticks — the rack needs a fire interval`)
+    for (let t = 0; t < CFG.rackCd + 4; t++) { step(g11, { f: true }); fired += pops(g11) }
+    ok(fired === 2, `the rack fired ${fired} times across the interval — it must re-fire once, not dump again`)
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest check red')
@@ -311,6 +416,47 @@ if (MUT) {
     tryMut('offMax=inf (grass is pavement)', flat({ offMax: 1e9 }), grassProbe)
     tryMut('boatFire=inf (the river goes quiet)', flat({ boatFire: 100000 }), boatProbe)
     tryMut('bonus=10 (double-dipping pays)', () => { const save = { points: CFG.points.bonus }; CFG.points.bonus = 10; return save }, bonusProbe)
+    // #7242 stage 1: the rack's three new rules each get a mutant that must
+    // turn an honest check red — the cloud that decorates, oil that polishes
+    // the floor, interceptors that only ram.
+    const smokeProbe = () => {
+        const g = makeGame(0)
+        g.rack = 2; g.player.invuln = 0
+        step(g, { f: true })
+        if (g.smokes.length === 0) return false
+        g.eshots.push({ x: g.player.x, y: PY - 60, vx: 0, vy: 2.5 })
+        for (let t = 0; t < 60; t++) { step(g, {}); if (g.events.some((e) => e.type === 'smoked')) return true; g.events.length = 0 }
+        return false
+    }
+    const oilSpinProbe = () => {
+        const g = makeGame(0)
+        g.player.invuln = 99
+        g.rack = 3
+        g.ents.push({ id: 'mut-oilspin', type: 'rambler', x: g.player.x, y: PY + 40, vy: 0, t: 0, hp: 1, state: 'run' })
+        step(g, { f: true })
+        for (let t = 0; t < 60; t++) { step(g, {}); if (g.ents[0] && g.ents[0].spin > 0) return true; g.events.length = 0 }
+        return false
+    }
+    const pitProbe = () => {
+        const g = makeGame(0)
+        g.player.invuln = 99
+        g.player.x = 130
+        g.ents.push({ id: 'mut-pit', type: 'rambler', x: 130, y: PY, vy: 0, t: 0, hp: 1, state: 'run' })
+        const x0 = g.player.x
+        for (let t = 0; t < 20; t++) { step(g, {}); g.events.length = 0 }
+        return g.player.x > x0 + 8      // the DISPLACEMENT is the pit, not the event
+    }
+    tryMut('smokeR=0 (the cloud is decoration)', flat({ smokeR: 0 }), smokeProbe)
+    tryMut('enemySpin=0 (your oil is floor polish)', flat({ enemySpin: 0 }), oilSpinProbe)
+    tryMut('pitPush=0 (interceptors only ram)', flat({ pitPush: 0 }), pitProbe)
+    const dumpProbe = () => {
+        const g = makeGame(0)
+        g.rack = 3
+        let fired = 0
+        for (let t = 0; t < 10; t++) { step(g, { f: true }); fired += g.events.filter((e) => e.type === 'oilpop').length; g.events.length = 0 }
+        return fired === 1
+    }
+    tryMut('rackCd=0 (the rack is a magazine dump)', flat({ rackCd: 0 }), dumpProbe)
 }
 
 // #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at

@@ -34,6 +34,12 @@ export const CFG = {
     respawn: 95, invuln: 80,
     bonusTicks: 260, bannerTicks: 150,
     boatFire: 105,
+    // the rack (stage 1 of #7242): each weapon carries its own ammo/limits
+    smokeStart: 2, oilStart: 2,
+    smokeLife: 200, smokeR: 24,            // the cloud hovers in screen space
+    enemySpin: 46,                         // ticks your oil steals an enemy's control
+    pitPush: 0.8,                          // px/tick the interceptor pits you toward the verge
+    rackCd: 36,                            // the rack fires on an interval — a held trigger is not a magazine dump
     points: {
         laker: 350, rambler: 400, sweeper: 600, killer: 750,
         traffic: 50, heli: 800, boat: 1000, bonus: 2000, crate: 250, stage: 1000,
@@ -42,6 +48,9 @@ export const CFG = {
 }
 
 let uid = 0
+// the rack order: vulcan cannon, missiles, smoke screen, oil layer
+export const RACKS = ['gun', 'missile', 'smoke', 'oil']
+
 const E = (g, type, x, y, vy, extra = {}) => {
     const e = { id: `${type}-${uid++}`, type, x, y, vy, t: 0, hp: 1, state: 'run', ...extra }
     g.ents.push(e)
@@ -53,10 +62,11 @@ export function makeGame(stage = 0) {
     return {
         tick: 0, stage, stageT: 0, spawnIdx: 0, d: 0, distMark: 0,
         score: 0, lives: CFG.life, missiles: 0, gunUp: false,
+        rack: 0, smoke: CFG.smokeStart, oilAmmo: CFG.oilStart,
         phase: 'drive',                    // drive | bonus | banner | done
         bonusT: 0, bannerT: 0,
-        player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0 },
-        shots: [], eshots: [], missilesFly: [], oils: [], crates: [], parts: 0,
+        player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0, rcd: 0 },
+        shots: [], eshots: [], missilesFly: [], oils: [], smokes: [], crates: [], parts: 0,
         ents: [], boat: { type: 'boat', state: 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 },
         events: [],
         end: null,
@@ -105,10 +115,47 @@ function fireGun(g, p) {
 }
 
 function fireMissile(g, p) {
-    if (g.missiles <= 0 || p.spin > 0 || p.dead) return
+    if (g.missiles <= 0 || p.spin > 0 || p.dead) return false
     g.missiles--
     g.missilesFly.push({ x: p.x, y: PY - 14, vx: 0, vy: -CFG.missileV })
     g.events.push({ type: 'missile', left: g.missiles })
+    return true
+}
+
+// The rack fires what it is pointed at. The legacy `m` input bypasses the
+// rack entirely (direct missile) — that is the proven campaign's path, and
+// it stays byte-identical so the attract replay and the slack rule still mean
+// what they meant. The vulcan keeps its own cooldown and buffered trigger;
+// the other weapons fire on the rack interval (p.rcd) — a held trigger is a
+// rhythm, not a magazine dump (the browser probe caught exactly that).
+function fireRack(g, p) {
+    if (p.spin > 0 || p.dead) return
+    if (g.rack === 0) { fireGun(g, p); return }
+    if (p.rcd > 0) return
+    if (g.rack === 1) { if (fireMissile(g, p)) p.rcd = CFG.rackCd }
+    else if (g.rack === 2) { if (fireSmoke(g, p)) p.rcd = CFG.rackCd }
+    else if (g.rack === 3) { if (fireOil(g, p)) p.rcd = CFG.rackCd }
+}
+
+// Smoke screen: a cloud that hovers in screen space over the drop point.
+// Enemy shots crossing it are annihilated — a defensive answer with a price,
+// never a kill. Your own shots fly through (the cloud is not a wall for you).
+function fireSmoke(g, p) {
+    if (g.smoke <= 0) return false
+    g.smoke--
+    g.smokes.push({ x: p.x, y: PY + 4, r: CFG.smokeR, t: 0 })
+    g.events.push({ type: 'smoke', left: g.smoke })
+    return true
+}
+
+// Oil layer: a slick behind the car. Wheeled enemies that touch it spin once
+// per slick — the player's own oil contract, mirrored onto the road.
+function fireOil(g, p) {
+    if (g.oilAmmo <= 0) return false
+    g.oilAmmo--
+    g.oils.push({ x: p.x, y: PY + 18, w: 38, vy: CFG.scroll, hit: false, mine: true })
+    g.events.push({ type: 'oilpop', left: g.oilAmmo })
+    return true
 }
 
 // The guncar boat is the one enemy the road cannon can never reach — it
@@ -129,13 +176,14 @@ function updateBoat(g) {
 function tickPlayer(g, inp) {
     const p = g.player
     if (p.cd > 0) p.cd--
+    if (p.rcd > 0) p.rcd--
     if (p.lock > 0) p.lock--
     if (p.cd <= 0 && p.lock <= 0) p.heat = Math.max(0, p.heat - CFG.heatCool)
     if (p.invuln > 0) p.invuln--
     if (p.dead > 0) {
         p.dead--
         if (p.dead === 0 && !g.end) {
-            p.x = 112; p.spin = 0; p.offT = 0; p.heat = 0; p.lock = 0
+            p.x = 112; p.spin = 0; p.offT = 0; p.heat = 0; p.lock = 0; p.rcd = 0
             p.invuln = CFG.invuln
             g.events.push({ type: 'respawn', x: p.x })
         }
@@ -162,7 +210,7 @@ function oilVsPlayer(g) {
     const p = g.player
     if (p.dead || p.spin > 0 || p.invuln > 0 || g.phase !== 'drive') return
     for (const o of g.oils) {
-        if (o.hit) continue
+        if (o.hit || o.mine) continue     // your own rack oil is not a trap for yourself
         if (Math.abs(o.y - PY) < 12 && Math.abs(o.x - p.x) < o.w / 2 + 6) {
             o.hit = true
             p.spin = CFG.spin
@@ -201,6 +249,20 @@ function stepEnts(g) {
         e.t++
         e.y += e.vy
         if (e.vx) e.x += e.vx
+        if (e.type === 'supporter' && e.crate === null && e.y < -20) e.state = 'dead'
+        if (e.y > H + 30 || e.y < -40) { e.state = 'gone'; continue }
+        // your oil stole its control: it wobbles, tracks nothing, fires
+        // nothing, pits nobody — the spin DURATION is the stolen control
+        if (e.spin > 0) {
+            e.spin--
+            e.x += Math.sin(e.t * 0.6) * 1.3
+            // the tanker keeps leaking while it spins — oil is its identity
+            if (e.type === 'laker' && e.t % 22 === 0 && e.y > -8 && e.y < H - 10) {
+                g.oils.push({ x: e.x, y: e.y + 10, w: 38, vy: CFG.scroll, hit: false })
+                g.events.push({ type: 'oil', x: Math.round(e.x), y: Math.round(e.y) })
+            }
+            continue
+        }
         if (e.type === 'laker' && e.t % 22 === 0 && e.y > -8 && e.y < H - 10) {
             g.oils.push({ x: e.x, y: e.y + 10, w: 38, vy: CFG.scroll, hit: false })
             g.events.push({ type: 'oil', x: Math.round(e.x), y: Math.round(e.y) })
@@ -208,6 +270,14 @@ function stepEnts(g) {
         if (e.type === 'rambler' && e.y > PY - 140 && e.y < PY - 20 && !p.dead) {
             const d = Math.sign(p.x - e.x)
             e.x += d * 0.9
+        }
+        // the black interceptor's PIT: alongside you, it shoves toward the
+        // nearest verge — control theft, not a kill (the crash rule is the
+        // crash rule). Oil stole its control? It cannot pit.
+        if (e.type === 'rambler' && !p.dead && p.spin <= 0 && e.y >= PY - 20 && e.y <= PY + 18) {
+            const edge = p.x < (ROAD_L + ROAD_R) / 2 ? -1 : 1
+            p.x += edge * CFG.pitPush
+            if (g.tick % 18 === 0) g.events.push({ type: 'pit', dir: edge })
         }
         if (e.type === 'killer' && g.phase === 'drive') {
             e.fire--
@@ -226,10 +296,25 @@ function stepEnts(g) {
                 g.events.push({ type: 'bomb', x: Math.round(e.x) })
             }
         }
-        if (e.type === 'supporter' && e.crate === null && e.y < -20) e.state = 'dead'
-        if (e.y > H + 30 || e.y < -40) e.state = 'gone'
     }
     g.ents = g.ents.filter((e) => e.state !== 'gone')
+}
+
+// Your oil vs the road: one grab per slick (`hit`), control stolen for
+// enemySpin ticks. The heli flies over it and the boat is not on the ents
+// list — water and sky are answers to the slick.
+function oilsVsEnts(g) {
+    for (const e of g.ents) {
+        if (e.state !== 'run' || e.type === 'heli' || e.spin > 0) continue
+        for (const o of g.oils) {
+            if (o.hit || !o.mine) continue
+            if (Math.abs(o.y - e.y) < 12 && Math.abs(o.x - e.x) < o.w / 2 + 6) {
+                o.hit = true
+                e.spin = CFG.enemySpin
+                g.events.push({ type: 'ospin', kind: e.type, x: Math.round(e.x), y: Math.round(e.y) })
+            }
+        }
+    }
 }
 
 function stepShots(g) {
@@ -237,6 +322,18 @@ function stepShots(g) {
     g.shots = g.shots.filter((s) => s.y > -12)
     for (const s of g.eshots) { s.x += s.vx; s.y += s.vy }
     g.eshots = g.eshots.filter((s) => s.y < H + 12 && s.x > -12 && s.x < W + 12)
+    // the smoke screen annihilates incoming fire: an enemy shot crossing a
+    // cloud is spent before it can reach the car. YOUR shots never check
+    // against clouds — the smoke is not a wall for the one who laid it.
+    for (const s of g.eshots) {
+        for (const sm of g.smokes) {
+            if (Math.hypot(s.x - sm.x, s.y - sm.y) < sm.r) {
+                g.events.push({ type: 'smoked', x: Math.round(s.x), y: Math.round(s.y) })
+                s.y = H + 99
+                break
+            }
+        }
+    }
     const p = g.player
     if (!p.dead && p.invuln <= 0 && g.phase === 'drive') {
         for (const s of g.eshots) {
@@ -341,6 +438,11 @@ function stepOils(g) {
     g.oils = g.oils.filter((o) => o.y < H + 16)
 }
 
+function stepSmokes(g) {
+    for (const sm of g.smokes) sm.t++
+    g.smokes = g.smokes.filter((sm) => sm.t < CFG.smokeLife)
+}
+
 function stepCrates(g) {
     const p = g.player
     for (const c of g.crates) c.y += c.vy
@@ -351,6 +453,8 @@ function stepCrates(g) {
             // missiles and requires the SAME script to still win.
             if (c.kind === 'missile') g.missiles += Math.max(0, 3 - (g.missileTax || 0))
             else if (c.kind === 'gun') g.gunUp = true
+            else if (c.kind === 'smoke') g.smoke += 2
+            else if (c.kind === 'oil') g.oilAmmo += 2
             g.score += CFG.points.crate
             g.events.push({ type: 'crate', kind: c.kind, pts: CFG.points.crate, x: Math.round(c.x) })
             if (c.kind === 'repair') { p.offT = 0; p.spin = 0 }
@@ -408,6 +512,7 @@ function stepStage(g) {
             g.player.heat = 0
             g.player.lock = 0
             g.boat = { type: 'boat', state: 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 }
+            g.smokes.length = 0           // the cloud belongs to the road it was laid on
             g.phase = 'drive'
             g.events.push({ type: 'stage', stage: g.stage })
         }
@@ -419,8 +524,17 @@ export function step(g, inp) {
     g.tick++
     if (g.end) return
     const p = g.player
+    // the rack: w is an edge (±1 cycle), rk is an absolute select (HUD tap)
+    if (inp && typeof inp.rk === 'number' && inp.rk >= 0 && inp.rk < RACKS.length && inp.rk !== g.rack) {
+        g.rack = Math.floor(inp.rk)
+        g.events.push({ type: 'rack', rack: g.rack })
+    }
+    if (inp && inp.w) {
+        g.rack = (g.rack + (inp.w > 0 ? 1 : RACKS.length - 1)) % RACKS.length
+        g.events.push({ type: 'rack', rack: g.rack })
+    }
     if (p.cd > 0 && inp && inp.f && p.cd > 1) p.cd = 1      // buffered trigger
-    if (inp && inp.f) fireGun(g, p)
+    if (inp && inp.f) fireRack(g, p)
     if (inp && inp.m) fireMissile(g, p)
     tickPlayer(g, inp || {})
     if (g.phase !== 'done') {
@@ -428,7 +542,9 @@ export function step(g, inp) {
         stepEnts(g)
         stepShots(g)
         stepOils(g)
+        stepSmokes(g)
         stepCrates(g)
+        oilsVsEnts(g)
         oilVsPlayer(g)
         entsVsPlayer(g)
         stepStage(g)
@@ -444,6 +560,7 @@ export function stateHash(g) {
     }
     mix(g.tick); mix(g.score); mix(g.lives); mix(g.missiles); mix(g.d); mix(g.player.x)
     mix(g.gunUp ? 1 : 0); mix(g.missilesFly.length); mix(g.shots.length); mix(g.oils.length)
+    mix(g.rack); mix(g.smoke); mix(g.oilAmmo); mix(g.smokes.length)
     mix(g.ents.length); mix(g.boat ? g.boat.y : 0)
     for (const e of g.ents) { mix(e.y * 0.01 + e.x * 7) }
     return (h >>> 0).toString(16)
