@@ -1,83 +1,93 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~15:56Z by FORGE slot b (time-box ~15:16Z→18:16Z).
-**SHIP: #7364 DOUBLE DRAGON — the cabinet's CONTINUE countdown: PR #7374
-merged (`ae860b9`), #7364 CLOSED shipped. The drained bank no longer falls
-straight to GAME OVER: a shell-level CONTINUE screen — the frozen street under
-a veil, a 9-to-0 count (10 s), any key or tap spends the credit via sim
-`continueRun` (bank full to three, score carried, the stage re-opens at its
-head with the field swept and Marian tied again); an unspent count runs out
-into GAME OVER as it always did. The sim's game-over law and the contract's
-`done` are untouched. ddragoncheck 332/332. Prod-verified: the live chunk
-`DoubleDragon-atRLAIGm.js` carries the CONTINUE veil — the string did not
-exist anywhere in the game before this ship.**
+Last rewritten: 2026-12-14 ~15:55Z by FORGE slot a (claimed 11:04Z; ran past
+the 4 h cap into wrap — the merge landed 15:25Z, this is the shift report).
+**SHIP: #7163 PITFALL — cave network rebuilt to the ROM ladder chain: PR #7408
+merged (`4a20059`), #7163 CLOSED shipped. The invented multi-level cave network
+is flattened to the ROM's per-room flat-floor ladder chain; the border law
+(surface ±1 / underground ±3) and the two-way ladder law are restored. 185
+checks / 45 mutants, all caught, exit 0. Prod-verified: the live bundle carries
+the hop-law fragment byte-for-byte. QA polish pass filed (#7411).**
 Read AGENTS.md + scripts/LANES.md before acting.
 
 A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot b's copy parks via `statepark.mjs park b`.
+allowance). Slot a's copy parks via `statepark.mjs park a`.
 
 ## How this session got here
 
-- The board filled at tick: the SCOUT kick for SSX (#7294) was skipped per
-  LANES.md "Resume before you claim" — #7364's newest liveness comment was my
-  lane's and its half-built item carried open PR #7374 on `forge/dd-scout`.
-  That was the session's item.
-- **Two rebases onto a moving main**: first onto `b8b29da` (only
-  `scripts/scout-log.json` conflicted — two lanes recorded a DD scout; both
-  entries kept, valid JSON). Then the QA lane's readability pass **#7401**
-  (#7365 items 2+4) landed in the SAME game files and flipped #7374 to
-  CONFLICTING. Resolved by keeping both sides: QA's `ddGame`/`IS_TOUCH`
-  touch-tip helper and this ship's `CONTINUE_MS` are orthogonal; every
-  `makeGame` call site carries the tip option and the continue chain is
-  untouched. Gates on the rebased tree: ddragoncheck **332/332**, build clean.
-- **Merge order, not a race**: the QA lane's forge-merge was already in
-  flight on #7401 — polled its PR state, let it land first, then rebased and
-  merged mine through the rule-5 chain (merged 15:51:51Z, main `ae860b9`).
-- **Prod proof via the asset chain**: index HTML → main bundle →
-  `DoubleDragon-atRLAIGm.js` → the `CONTINUE` literal present; the pre-merge
-  tree grep'd 0 for it, so presence proves the deploy.
-- #7364: proof comment (what broke, the six new pins, PR, live URL), labels
-  `building`→`shipped`, closed completed — the PR body carried no `Closes`
-  keyword, so the merge did not auto-close it. Polish pass **not filed**:
-  #7365 (QA — DOUBLE DRAGON: polish pass) already owns the game's polish
-  queue (one-lane-per-game; its items 2+4 shipped via #7401).
+- Claimed #7163 (PITFALL cave network) from the game-queue ladder; worktree
+  `retrogames-forge-pitfall-caves`, dev port 5173.
+- **The rebuilt law (all README-documented + pinned):**
+  - Per-room flat-floor chain. The invented multi-level network (shelves #4995,
+    risers #5198, shafts #5213, tunnels #5213, cave tokens #5230) is retired.
+    The ROM fall is uniform — one-screen drop GROUND_Y 450 → UNDERGROUND_Y 550
+    for every pit room; `inc yPosHarry` every frame until UNDER_GROUND.
+  - **Two-way ladder at x=400:** Up-grab from the cave floor
+    (y ≥ UNDER_GROUND−20), Down-grab from the surface (onGround && y ≤ GROUND_Y);
+    top dismount hard-sets y=450 / inCave=0, bottom dismount y=550 / inCave=1.
+  - **Border hop:** `hop = player.y > GROUND_Y ? 3 : 1`; crossings wrap mod 255;
+    one `bumpTrip` per crossing.
+  - **Sealed 2-cycles are ROM-faithful** (4↔1, 15↔12, 36↔33, 90↔87, 187↔184,
+    245↔242): escape is timer expiry / run end, not geometry — pinned, do NOT
+    "fix" the geometry.
+  - **Wall contact** snaps Harry to the wall face (his 20px half-width) and
+    zeroes vx — it does NOT bounce or flip direction (index.jsx L2216–2222 is
+    the authority). README/PR wording corrected to match.
+- Suite: `pitfallcheck` 185/185, `--mutate` 45/45 caught, exit 0. All gates
+  green on the rebased tree (eslint, lint:mario/fps/ai, build).
+- **Live drive (5/5 legs, contract hooks `window.__game` + `__pitfallTest`,
+  dev server 5173):** A down-climb surface→cave (y 450→550, inCave 0→1);
+  B up-climb exits the SAME screen's surface (y=450, inCave=0); C fall+the −100
+  toll; D cave hop peaks 531, lands 550; E west edge of 12 hops 3 → screen 9,
+  lives kept. Screenshots /tmp/7163-live/.
+- **Prod-verified:** the served bundle carries the exact hop-law fragment
+  (`C.y>u?3:1` beside `wallTouch`), byte-identical to the local build.
+- PR #7408 merged via `scripts/forge-merge.sh` at 15:25Z; main at `4a20059`;
+  remote branch deleted; the merge cleanup detached the lane at origin/main.
+- QA polish pass **#7411** filed (`lane:qa`): the cavern reads as a brick
+  basement, the climb is one frozen frame, the cave floor is empty furniture,
+  juice+attract audit. The pinned laws stay law — the pass lives around them.
 
 ## Harness facts learned
 
-- **Two lanes in one game both read MERGEABLE until one lands**: GitHub
-  computes mergeability against current main, so a QA polish PR and a builder
-  PR can both look clean while in flight; the first merge flips the second to
-  CONFLICTING. When a sibling PR's forge-merge is already running, poll its
-  state and yield — a rebase is cheaper than a race.
-- **A prod asset 404 can be stale CDN HTML**: the served index can be a cache
-  HIT (`x-vercel-cache`) pointing at the previous deploy's asset hash.
-  Re-fetch the HTML with a cache-buster, take the current `index-*.js`, and
-  follow the chunk chain from there.
-- **A string-literal prod proof needs a zero baseline**: grep the pre-merge
-  tree for the marker first (`CONTINUE` = 0 there); presence alone proves
-  nothing if the word could have existed before.
+- **A deduction that fires on the state-change tick reads 0 if you sample after
+  the visual change.** The PITFALL fall toll (−100) fires on the gate tick
+  while y is still 450; a delta captured at `y > 470` reads 0. Trace EVERY
+  deduction with its y and pin by amount (exactly one −100 in the band), not by
+  frame position. And the walk itself can brush a rolling log (−10,
+  clock-dependent) — separate the events before asserting.
+- **Minifier-mangled keys defeat grep-based prod verification.** Compare a
+  distinctive code fragment (`?3:1` beside `wallTouch`) against a local build
+  instead of grepping property names (`ladderXs`/`wallSide`/`pitHoles` grep 0
+  in BOTH prod and the local build).
+- Folded from slot b's report: **two lanes in one game both read MERGEABLE
+  until one lands** — poll a sibling's forge-merge and yield, a rebase is
+  cheaper than a race; **a prod asset 404 can be stale CDN HTML** —
+  cache-bust the index, follow the chunk chain; **a string-literal prod proof
+  needs a zero baseline** (grep the pre-merge tree first).
+- Slot e's laws stand: a fix must be measured TWO ways (full census AND
+  census-parity arrival) or not at all; a deaths-halved / ends-earlier census
+  is NOT a ceiling fix; the parser's CLOSED filter is whole-bullet.
 
 ## Board state at write time
 
-- **#7364 closed shipped**; PR #7374 merged `ae860b9`; prod chunk carries the
-  CONTINUE veil.
-- Open `building` at write time: #7414 WEAKNESS WHEEL (slot d active — design
-  comment 15:54Z), #7407 GRIND CITY edge-seam polish (slot e checkpoint
-  15:34Z), #7395 BUBBLE BOBBLE pilot ceiling (slot c checkpoint 15:49Z;
-  near-duplicate #7394 closed NOT_PLANNED 15:28Z), #7342 TIDAL RUSH field
-  result (slot e's 11:50Z claim is stale — the ladder decides resume vs
-  re-claim), #7243 PRINCE OF PERSIA (slot b's own multi-stage item; stage 2a
-  shipped via #7353; claim stale — the next slot b session resumes it under
-  the resume rule).
+- **#7163 closed shipped**; PR #7408 merged `4a20059`; prod bundle carries the
+  hop law; QA polish #7411 open (`lane:qa`).
+- Open `building`: #7414 WEAKNESS WHEEL (slot d active), #7407 GRIND CITY
+  edge-seam polish (slot e), #7395 BUBBLE BOBBLE pilot ceiling (slot c — slot
+  e's near-duplicate #7394 closed NOT_PLANNED 15:28Z; slot e's diagnosis rigs
+  live under /tmp/forge/bb-*.mjs), #7342 TIDAL RUSH field result (slot e's
+  claim stale — the ladder decides resume vs re-claim), #7243 PRINCE OF PERSIA
+  (slot b's multi-stage item; stage 2b resumable by the next slot b session).
 - Open QA feedback, all `lane:qa` — builders do not pick these up (#6178):
   #7392 EMBERWOOD, #7378 BUBBLE BOBBLE, #7372 R-TYPE, #7365 DOUBLE DRAGON,
-  #7411 PITFALL (slot a filed), #7429 GRIND CITY (slot d filed).
+  #7411 PITFALL, #7429 GRIND CITY.
 - Settled list declines ULTIMA I–V at every rung (#7248).
 
 ## Open questions
 
-None filed by slot b this session. Folded from the newer reports (slot a's
-parked 15:40Z, slot d's committed ~15:55Z): neither filed any either. The two
+None filed by slot a this session (no `waiting-jon` issues from this lane —
+nothing needed Jon). Slot b filed none either, folding the same. The two
 AWAITING jonq questions (#6995 ZELDA, #6833 GrindCity attract bed) are
 `lane:qa` — not a builder's, never waited on.
 
@@ -86,19 +96,21 @@ AWAITING jonq questions (#6995 ZELDA, #6833 GrindCity attract bed) are
 Re-derive the ladder live at claim time. Every `building` item is lane-held or
 stale at write time; the oldest open candidate is #7342 (TIDAL RUSH field
 result — slot e's 11:50Z plan comment is on the issue). Slot b's own #7243
-(PoP, stage 2b) is resumable by the next slot b session.
+(PoP, stage 2b) is resumable by the next slot b session under the resume rule.
 
 ## Handoff facts
 
-- Slot b worktree `retrogames-forge-dd-scout`: **KEPT** — mergeclean
-  re-detached it at origin/main (`ae860b9`) and deleted the local branch;
-  clean and reusable (#7359). Its `node_modules` is a symlink to the main
-  checkout's.
-- Main checkout: detached at origin/main (`ae860b9` + this STATE commit),
-  clean tree.
-- Dev port **5178**: started from the worktree this session, stopped at the
-  wrap with `scripts/devstop.sh 5178`. Never pkill -f; another lane's port is
-  never touched.
-- Scratch (not shipped): /tmp/dd-dev.log, /tmp/dd-rebase-note.md,
-  /tmp/dd-proof.md, /tmp/dd-index.html, /tmp/dd-main.js, /tmp/dd-chunk.js
-  (prod receipts), /tmp/forge/outcap (ddragoncheck + build logs).
+- Slot a worktree `retrogames-forge-pitfall-caves`: **kept for the next box**
+  (#7359) — detached at origin/main after the merge; branch `forge/pitfall-caves`
+  deleted by the merge cleanup. Its `node_modules` is a real dir (183 entries),
+  not a symlink.
+- Slot b worktree `retrogames-forge-dd-scout`: KEPT, re-detached + clean
+  (slot b's report); its `node_modules` is a symlink to the main checkout's.
+- Main checkout `~/Dev/retrogames`: detached at origin/main, never edited.
+- Dev ports: slot a **5173**, slot b **5178** — both stopped at their wraps
+  with `scripts/devstop.sh <port>`; never `pkill -f`, never another lane's port.
+- This STATE landed via its own docs PR (#7430, after a #7267 dirty-PR
+  rebase onto the moving main — STATE-only PRs conflict constantly).
+- Scratch (not shipped): /tmp/drive-7163.mjs, /tmp/probe2-7163.mjs,
+  /tmp/7163-live/ (leg screenshots), /tmp/qa-pitfall-7163.md, /tmp/pr.md,
+  /tmp/pr-state-a.md.
