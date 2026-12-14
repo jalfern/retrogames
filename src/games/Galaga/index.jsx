@@ -355,20 +355,24 @@ const GalagaGame = () => {
                 ctx.fillRect(nx - R, ny - R, 2 * R, 2 * R)
             }
             // Hard pixel points (#5515): snapped coords, tight twinkle tiers so no star
-            // ever muddies to a half-lit block; near stars flare a 1px cross at peak.
+            // ever muddies to a half-lit block. #7377: the near star's shape is its
+            // rays, present at EVERY twinkle phase — dim at trough, brighter at peak —
+            // so a peak star reads as starlight with arms, never as a bare flat block;
+            // the core alpha is capped so the upscaled core never glares into a
+            // stuck-pixel square.
             for (const s of stars) {
                 const y = Math.round((s.y + tk * s.sp) % H)
                 const x = s.x
                 const tw = s.near ? 0.5 + 0.5 * Math.sin(tk * 0.12 + s.phase)
                                   : 0.35 + 0.5 * Math.sin(tk * 0.12 + s.phase)
                 if (s.near) {
-                    ctx.fillStyle = `rgba(205,214,255,${tw.toFixed(3)})`
+                    const core = Math.min(tw, 0.92)
+                    ctx.fillStyle = `rgba(205,214,255,${core.toFixed(3)})`
                     ctx.fillRect(x, y, s.size, s.size)
-                    if (tw > 0.88) {
-                        ctx.fillStyle = `rgba(205,214,255,${(tw * 0.45).toFixed(3)})`
-                        ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + s.size, y, 1, 1)
-                        ctx.fillRect(x, y - 1, s.size, 1); ctx.fillRect(x, y + s.size, s.size, 1)
-                    }
+                    const ray = (0.16 + 0.34 * tw).toFixed(3)
+                    ctx.fillStyle = `rgba(205,214,255,${ray})`
+                    ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + s.size, y, 1, 1)
+                    ctx.fillRect(x, y - 1, s.size, 1); ctx.fillRect(x, y + s.size, s.size, 1)
                 } else {
                     // Colored tiers (gold/rose) draw a touch stronger so the hue reads
                     // through the twinkle; ice tiers keep the dim 0.85 factor (#6652).
