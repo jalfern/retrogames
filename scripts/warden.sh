@@ -888,6 +888,17 @@ main() {
     # their bespoke 300 s untargeted kick (which fired even on a dry shelf)
     # and ride this same path: same eligibility helper, same stage, same
     # throttle, same witnesses.
+    # #7294 (Jon, 2026-12-14): the written gap list is finite — lanes close
+    # its bullets faster than anyone writes them — so a board with zero open
+    # gaps is an empty list, not dry work (three M5 lanes idled up to 1h45m
+    # while idle-kick answered NONE). idle-kick now answers `SCOUT <GAME>`
+    # in that case instead of NONE — Jon's flagships first, then the least
+    # recently scouted unlisted game (scripts/scout-log.json rotates) — and
+    # 4b kicks SCOUT* exactly like KICK*: same throttle, same witnesses,
+    # same per-slot record. The kicked session scouts the named game as a
+    # player and writes the next gaps (LANES.md rung 6). A free slot that
+    # gets NO kick is named on the pulse with its reason — idle more than
+    # two warden ticks is visible history, never silence.
     if [[ "$HALTED" != yes ]]; then
         STAGE=""
         DRYSET=""
@@ -933,12 +944,22 @@ main() {
             # the pulse says so once (deduped against the QA flagship sites
             # that share this reason) — a dry tick reads as the list, not a
             # dead shelf. Then the gate stands as ever.
-            if [[ "$STAGE" != KICK* && -n "${DRYSET:-}" ]] \
+            if [[ "$STAGE" != KICK* && "$STAGE" != SCOUT* && -n "${DRYSET:-}" ]] \
                 && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
                 ACTIONS+=("dry-settled:$DRYSET")
                 log "never-dry: nothing to pick — settled list declined (${DRYSET})"
             fi
-            [[ "$STAGE" == KICK* ]] || break   # NONE = every gap owned, STOP legal
+            # #7294 Done-when #2: a free slot that gets no kick is named on
+            # the pulse WITH the reason. The DRYSET line above already names
+            # the settled-list case; this names the held-everything case —
+            # every unlisted game inside a live lane or on Jon's list.
+            if [[ "$STAGE" != KICK* && "$STAGE" != SCOUT* && -z "${DRYSET:-}" ]] \
+                && [[ " ${ACTIONS[*]} " != *"scout-exhausted:"* ]]; then
+                ACTIONS+=("scout-exhausted:$nd_slot")
+                comment "$PULSE" "WARDEN: builder $nd_slot free — no kick: every unlisted game is held by a lane or declined by Jon's list (#7294)"
+                log "never-dry: slot $nd_slot no target — all held/settled"
+            fi
+            [[ "$STAGE" == KICK* || "$STAGE" == SCOUT* ]] || break   # NONE: every game held/settled — the pulse above named it
             nd_job=$(lane_get "$nd_slot" JOB)
             # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
@@ -957,11 +978,19 @@ main() {
             fi
             if [[ "$DRY" != 1 ]]; then
                 print -r -- "$(date +%s)" > "$LOG_DIR/neverdry-$nd_slot.last"
+                # #7294: a SCOUT verdict carries its own prefix — the
+                # ${STAGE#KICK } strip is a no-op on it — and forge.sh reads
+                # the SCOUT* shape to build the scouting prompt.
                 print -r -- "${STAGE#KICK }" > "$LOG_DIR/neverdry-$nd_slot"   # forge.sh puts it in the prompt
             fi
             act launchctl kickstart "gui/$(id -u)/$nd_job" >> "$LOG" 2>&1
-            comment "$PULSE" "WARDEN: queue empty, builder $nd_slot free — never-dry: pick the weakest game (${STAGE#KICK } unowned) — kicked a never-dry session"
-            ACTIONS+=("idle-kick:$nd_slot"); log "kicked builder $nd_slot for never-dry stage ${STAGE#KICK }"
+            if [[ "$STAGE" == SCOUT* ]]; then
+                comment "$PULSE" "WARDEN: queue empty, builder $nd_slot free — scout (#7294): every written gap is owned — play ${STAGE#SCOUT } as a player, write the next player-visible gap, ship it — kicked a scouting session"
+                ACTIONS+=("idle-kick:$nd_slot"); log "kicked builder $nd_slot for scouting ${STAGE#SCOUT }"
+            else
+                comment "$PULSE" "WARDEN: queue empty, builder $nd_slot free — never-dry: pick the weakest game (${STAGE#KICK } unowned) — kicked a never-dry session"
+                ACTIONS+=("idle-kick:$nd_slot"); log "kicked builder $nd_slot for never-dry stage ${STAGE#KICK }"
+            fi
             ALIVE=kicked
         done
     fi

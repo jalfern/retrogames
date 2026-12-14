@@ -247,13 +247,23 @@ fi
 # have filled between the tick and this start, and since #7131 the ladder
 # itself ends with the oldest unheld `bug` rung — and takes the never-dry
 # rung of LANES.md (rung 6) only if that whole ladder claims nothing.
+# #7294: when the file carries a SCOUT verdict instead (the written gap list
+# is spent — every gap owned or held), the prompt is a SCOUTING session on
+# the named game: play it as a player, write the next player-visible gaps,
+# ship the top one. The ladder still runs first either way.
 if [[ -z "$TARGET" ]]; then
     ndf="$LOG_DIR/neverdry-$SLOT"
     if [[ -n "$(find "$ndf" -maxdepth 0 -mmin -20 2>/dev/null)" ]]; then
         NDSTAGE=$(head -1 "$ndf" 2>/dev/null | tr -dc 'A-Za-z0-9 ._-')
         rm -f "$ndf"   # consumed — the next needed kick rewrites it
-        echo "$(date): never-dry kick — weakest seen: ${NDSTAGE:-?}" >> "$LOG"
-        PROMPT="$PROMPT NEVER-DRY (#1571/#1615, bottom rung #7131): the board was empty when the warden ticked (weakest stage it saw: ${NDSTAGE:-unknown}). Run the normal ladder first — since #7131 it ends with the oldest unheld \`bug\` rung: a lane-filed bug note is builder work, claimed with scripts/forge-claim.sh like any other item. Only if that whole ladder claims nothing, take the never-dry stage: file POLISH for that game, claim it, and ship one real gameplay fix — polish is the LAST resort now, not the second-to-last."
+        if [[ "$NDSTAGE" == SCOUT* ]]; then
+            SCOUTGAME="${NDSTAGE#SCOUT }"
+            echo "$(date): scout kick — target: ${SCOUTGAME:-?}" >> "$LOG"
+            PROMPT="$PROMPT SCOUT (#7294): the board was empty when the warden ticked — every written gap on the shelf is owned or held, so the picker answered a scouting kick for $SCOUTGAME instead of NONE. Run the normal ladder first: if the board filled between the tick and this start, claim the ladder item and skip this. Otherwise run a SCOUTING SESSION on $SCOUTGAME (LANES.md rung 6): play it as a player would — attract, a full run on desktop AND at phone size — hold it against the original it is modelled on and the bar in docs/ART.md, and write what a player would notice is missing or wrong as new Honest-gaps bullets in the game's README (player-visible only: a missing mechanic, enemy, level, mode, weapon or rule from the original, a feel problem, a readability problem — not boot cards, load screens, wrappers, check plumbing or wording). Record the scout in scripts/scout-log.json keyed by the game's registry dir (an object with last as an ISO date, found as a count, and a one-line note) and commit it with the PR. Build the top gap in this same session and ship it the normal way — it is game code, so it counts for AGENTS rule 4. A scout that finds nothing player-visible records found: 0 in one line and stops — it never invents work."
+        else
+            echo "$(date): never-dry kick — weakest seen: ${NDSTAGE:-?}" >> "$LOG"
+            PROMPT="$PROMPT NEVER-DRY (#1571/#1615, bottom rung #7131): the board was empty when the warden ticked (weakest stage it saw: ${NDSTAGE:-unknown}). Run the normal ladder first — since #7131 it ends with the oldest unheld \`bug\` rung: a lane-filed bug note is builder work, claimed with scripts/forge-claim.sh like any other item. Only if that whole ladder claims nothing, take the never-dry stage: file POLISH for that game, claim it, and ship one real gameplay fix — polish is the LAST resort now, not the second-to-last."
+        fi
     fi
 fi
 
