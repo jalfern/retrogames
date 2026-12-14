@@ -51,9 +51,10 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   kills on touch — the door (`enemies.length === 0`) is the only answer.
 - **Water** (caves 31–40, 51–70): walkers crossing a water row become **snails**
   (slow, still trappable); leaving water reverts them.
-- **Door discipline.** The exit door stays welded shut until `enemies.length
-  === 0` *including Blubba*, and `end` requires the player to be at the open
-  door. A cave is never winnable by timer.
+- **Door discipline.** The exit door stays welded shut until the enemy
+  roster is dead (`gs.enemies.length === 0`) — Blubba is not part of the
+  roster and cannot hold the door shut, though he is chasing. `end` requires
+  the player to walk into the open door. A cave is never winnable by timer.
 - **One-way platforms, no ladders.** The arcade has no ladders: up moves pass
   through platforms; `down` drops through; the generator keeps every row
   exactly a jump (2 rows) above a reachable row and each span meeting the one
@@ -80,7 +81,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 - rule pins written against hand-made states (trap→pop ledger, per-enemy pop
   pay, escape-angry, letter sequence, water→snail revert, fire kill, transform
   table, lightning clears screen, Blubba spawn/clock-law/untouchable, boss 3-hit,
-  door shut while a Blubba lives, one-way and drop-through, max-bubble block);
+  door shut while the roster lives, one-way and drop-through, max-bubble block);
 - the pilot on seed 0 must clear ≥1 cave, produce a real ledger (pops, fruit,
   chain ≥ 2), and die exactly the lives played (3, plus every 1UP earned — the
   run peaks at 4, so the live 1UP cap never binds), surviving the lives-1 slack;
