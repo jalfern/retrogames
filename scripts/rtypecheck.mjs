@@ -3599,6 +3599,10 @@ const browser = await launch()
     await page.waitForFunction(() => window.__rTest.probe().screen === 'attract', { timeout: 8000 })
     r.check('#7372 item 4: a key at the card returns the cabinet to attract',
         (await page.evaluate(() => window.__rTest.probe())).screen === 'attract', 'screen back to attract')
+    // the browser leg is ONE session and the laws carry state: hand the next
+    // law a play screen, the way every law before this one left it
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__rTest.probe().screen === 'play', { timeout: 5000 })
 
     await page.evaluate(() => window.__rTest.setup({ spawnCap: true }))
     await page.waitForTimeout(500)
