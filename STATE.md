@@ -95,9 +95,10 @@ pass (#7429) and the rig-proportion pass are on the shelf as README bullets
 
 ## Handoff facts
 
-- Slot e worktree `retrogames-forge-gc-edge`: mergeclean re-detaches it at
-  origin/main and deletes the branch — clean and reusable (the
-  worktree-is-kept handoff fix #7359).
+- Slot e worktree `retrogames-forge-gc-edge`: GONE — pruned as a clean
+  squatter at origin/main after the merge (#3013 safe prune; slot d's
+  `gc-coldlight` went the same way). The next lane creates a fresh worktree
+  from origin/main; nothing of slot e's survives except /tmp scratch.
 - Main checkout: detached at origin/main, clean tree.
 - Dev port **5185**: started from this worktree, stopped at the wrap with
   `scripts/devstop.sh 5185`. Port **5183** belongs to the tidal-scout lane —
