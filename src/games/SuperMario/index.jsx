@@ -163,14 +163,28 @@ const HILL_GRAIN_SMALL = [
     [14, 17, 0], [20, 19, 1],
 ]
 
-// ---- Sky gradient (#5587 art pass) -------------------------------------
-// The surface sky was one flat fill — the largest flat area of the frame, and
-// ART.md bar #3 names skies outright. The fix stays inside the era: three
-// tones of the same blue family (a deep zenith, the base middle, a lifted
-// horizon) joined by 1 px checker dither seams — the NES palette-swap
-// technique. Rendered once into an offscreen canvas at logical resolution and
-// blitted per frame (smoothing is off, so the checks stay crisp). The
-// underground/castle sky stays flat: the dark biomes have no horizon glow.
+// ---- Sky gradient (#5587 art pass; #7286 polish gap 1) -------------------
+// The surface sky was three hard bands (72-88 px each) joined by 2 px checker
+// seams: at play distance the bands read as stripes and the seams as
+// artifacts. The fix stays inside the era AND inside ART.md bar #3: the same
+// blue family sampled as EIGHT narrow 30-row steps (deep zenith → base →
+// lifted horizon, the in-between tones mixed in code). Each step differs from
+// its neighbour by only ~6/255 per channel, so at play distance the steps read
+// as one gradient with no seam and no dither noise — the "narrower band
+// steps" half of the critique, chosen over a dithered falloff after a
+// screenshot pass showed the checker speckle reading as grain at 2x zoom.
+// Rendered once into an offscreen canvas at logical resolution and blitted per
+// frame (smoothing is off). The underground/castle sky stays flat: the dark
+// biomes have no horizon glow.
+function mixHex(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
+    const out = [16, 8, 0].map(s => {
+        const va = (pa >> s) & 255
+        return Math.round(va + (((pb >> s) & 255) - va) * t)
+    })
+    return '#' + out.map(v => v.toString(16).padStart(2, '0')).join('')
+}
+const SKY_STEPS = 8
 let skyGradCache = null
 function skyGradientCanvas() {
     if (!skyGradCache) {
@@ -178,16 +192,12 @@ function skyGradientCanvas() {
         skyGradCache.width = VIEW_W
         skyGradCache.height = VIEW_H
         const g = skyGradCache.getContext('2d')
-        g.fillStyle = C.sky; g.fillRect(0, 0, VIEW_W, VIEW_H)
-        g.fillStyle = C.skyDeep; g.fillRect(0, 0, VIEW_W, 88)
-        g.fillStyle = C.skyLight; g.fillRect(0, 160, VIEW_W, VIEW_H - 160)
-        // Checker seams at both tone changes: the upper tone's teeth bite four
-        // logical rows down into the band below it. Seam B stops at y=160, the
-        // tall hills' crown, so the dither never dithers into decor.
-        g.fillStyle = C.skyDeep
-        for (let y = 88; y < 92; y++) for (let x = 0; x < VIEW_W; x++) if ((x + y) % 2 === 0) g.fillRect(x, y, 1, 1)
-        g.fillStyle = C.skyLight
-        for (let y = 156; y < 160; y++) for (let x = 0; x < VIEW_W; x++) if ((x + y) % 2 === 0) g.fillRect(x, y, 1, 1)
+        const band = VIEW_H / SKY_STEPS
+        for (let k = 0; k < SKY_STEPS; k++) {
+            const t = k / (SKY_STEPS - 1)
+            g.fillStyle = t <= 0.5 ? mixHex(C.skyDeep, C.sky, t * 2) : mixHex(C.sky, C.skyLight, (t - 0.5) * 2)
+            g.fillRect(0, Math.round(k * band), VIEW_W, Math.ceil(band))
+        }
     }
     return skyGradCache
 }
@@ -1963,18 +1973,27 @@ const SuperMarioGame = () => {
             ctx.fillStyle = '#fff0a0'; ctx.fillRect(x + 3, y + 2 + (fl ? 0 : 1), 2, 2)
         }
 
-        // Mirror-symmetric cloud (#6109 gap 3): every lobe mirrors the base about
-        // one vertical axis (x+18). The old crown was left-heavy — band inset 4/8
-        // of the base, lobes 12x8 at y-4 vs 10x8 at y-2 reaching past the band.
-        // Same 36x18 footprint (rows y-4..y+13), same single fill: two equal
-        // lobes over a centred band over the slab, original geometry in code.
-        const drawCloud = (x, y) => {
+        // Mirror-symmetric clouds (#6109 gap 3; #7286 polish gap 1): every lobe
+        // mirrors the base about one vertical axis, and three variants cycle by
+        // decor index so the sky is not one stamp repeated — v0 a small puff for
+        // the high rows, v1 the classic two-lobe cloud, v2 a wide flat stratus
+        // for the rows near the horizon. Same single fill, original geometry.
+        const drawCloud = (x, y, v) => {
             ctx.fillStyle = C.cloud
-            ctx.fillRect(x, y + 6, 36, 8)        // base slab
-            ctx.fillRect(x + 4, y + 2, 28, 6)    // middle band, margins 4/4
-            ctx.fillRect(x + 6, y - 4, 10, 8)    // left lobe  x+6..x+16
-            ctx.fillRect(x + 20, y - 4, 10, 8)   // right lobe x+20..x+30 (mirror)
-            ctx.fillRect(x + 14, y - 2, 8, 6)    // centre fill, closes the nick
+            if (v === 0) {            // puff, 24x14 footprint
+                ctx.fillRect(x + 4, y + 8, 16, 6)
+                ctx.fillRect(x + 8, y + 4, 8, 4)
+            } else if (v === 2) {     // stratus, 48x12 footprint
+                ctx.fillRect(x, y + 6, 48, 6)
+                ctx.fillRect(x + 6, y + 2, 36, 4)
+                ctx.fillRect(x + 10, y - 2, 8, 4); ctx.fillRect(x + 30, y - 2, 8, 4)
+            } else {                  // classic two-lobe, 36x18 footprint
+                ctx.fillRect(x, y + 6, 36, 8)        // base slab
+                ctx.fillRect(x + 4, y + 2, 28, 6)    // middle band, margins 4/4
+                ctx.fillRect(x + 6, y - 4, 10, 8)    // left lobe  x+6..x+16
+                ctx.fillRect(x + 20, y - 4, 10, 8)   // right lobe x+20..x+30 (mirror)
+                ctx.fillRect(x + 14, y - 2, 8, 6)    // centre fill, closes the nick
+            }
         }
         // Three-hump scallop shrub (#6092 gap 1): 2px-stepped rounded crowns over a
         // continuous mass, one green family (bush / plantLight crowns / plantDark base).
@@ -2442,7 +2461,7 @@ const SuperMarioGame = () => {
             const hudUp = state === 'play' || state === 'levelclear' || state === 'dying' || state === 'flag' || state === 'warp'
             if (level.decor) {
                 if (level.decor.hills) level.decor.hills.forEach(([c, big]) => { const sx = c * TILE - cam * 0.6; if (sx > -96 && sx < VIEW_W) drawHill(sx, big) })
-                if (level.decor.clouds) level.decor.clouds.forEach((c, i) => { const sx = c * TILE - cam * 0.4; const cy = (hudUp ? 40 : 16) + (i % 3) * 12; if (sx > -48 && sx < VIEW_W) drawCloud(sx, cy) })
+                if (level.decor.clouds) level.decor.clouds.forEach((c, i) => { const sx = c * TILE - cam * 0.4; const cy = (hudUp ? 40 : 16) + (i % 3) * 12; if (sx > -48 && sx < VIEW_W) drawCloud(sx, cy, i % 3) })
                 for (const c of level.decor.bushes || []) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawBush(sx, 12 * TILE) }
                 if (level.decor.torches) for (const c of level.decor.torches) { const sx = c * TILE - cam; if (sx > -20 && sx < VIEW_W) drawTorch(sx, 3 * TILE) }
             }
@@ -2588,6 +2607,16 @@ const SuperMarioGame = () => {
             // overlays
             if (state === 'attract') {
                 ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+                // #7286 polish gap 3: the type block gets its own plate — a
+                // soft-edged dim band behind the three lines (the edges fade, so
+                // no hard seam) so the backdrop's brick/? row never reads as a
+                // second message behind the first (ART.md bar 6).
+                const plate = ctx.createLinearGradient(0, 38, 0, 130)
+                plate.addColorStop(0, 'rgba(0,0,0,0)')
+                plate.addColorStop(0.25, 'rgba(0,0,0,0.7)')
+                plate.addColorStop(0.75, 'rgba(0,0,0,0.7)')
+                plate.addColorStop(1, 'rgba(0,0,0,0)')
+                ctx.fillStyle = plate; ctx.fillRect(0, 38, VIEW_W, 92)
                 // one message at a time: title / sub-line / blinking press-any-key.
                 // The OPTIONS affordance lives in the DOM OPTIONS button (top-right) + shared PAUSE chrome, never in this block.
                 // y0 anchors the block in the upper third so the DOM WATCH cluster (bottom) never stacks on it.
@@ -2846,7 +2875,7 @@ const SuperMarioGame = () => {
 
                 {ui.screen === 'attract' && (
                     <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-3" style={{ bottom: '24%' }}>
-                        <span className="font-mono text-[11px] font-bold tracking-widest text-emerald-300" style={{ textShadow: '0 2px 8px #000, 0 0 18px #000' }}>{WATCH_ATTRACT_HINT}</span>
+                        <span className="inline-block font-mono text-[11px] font-bold tracking-widest text-emerald-300" style={{ textShadow: '0 2px 8px #000, 0 0 18px #000', backgroundColor: 'rgba(0,0,0,0.5)', padding: '2px 10px', borderRadius: 6 }}>{WATCH_ATTRACT_HINT}</span>
                         <AttractWatchButton />
                     </div>
                 )}
