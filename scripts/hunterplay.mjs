@@ -273,6 +273,31 @@ await wait(400)
     r.check('real keys DESTROY a river threat (mine or patrol)', riverKill, riverKill ? 'a threat exploded under real trigger taps' : 'no river kill in ~20 s')
 }
 
+// ---- the full loop (#7242 stage 4): the beat books, the mission loops ----
+// The beat is a sim law, so it is graded through the game contract's stepping
+// arm (step(pad, n) + release — the same clock the QA bots drive), with the
+// ghost camera (invuln); the real-key checks above own the input/paint laws.
+{
+    await page.evaluate(() => window.__spyTest.setup({ stage: 3, lives: 3, player: { x: 112, spin: 0, dead: 0, offT: 0, invuln: 1e9 } }))
+    const beat = await page.evaluate(() => {
+        window.__game.step({}, 2450)
+        const s = window.__spyTest.probe()
+        return { phase: s.phase, loop: s.loop, stage: s.stage }
+    })
+    r.check('the river clock ends the mission in the MISSION COMPLETE beat (browser)',
+        beat.phase === 'mission' && beat.loop === 0 && beat.stage === 3,
+        `phase=${beat.phase} loop=${beat.loop} stage=${beat.stage}`)
+    const looped = await page.evaluate(() => {
+        window.__game.step({}, 320)
+        window.__game.release()   // hand the clock back to the rAF loop
+        const s = window.__spyTest.probe()
+        return { phase: s.phase, loop: s.loop, stage: s.stage, lives: s.lives }
+    })
+    r.check('the mission LOOPS: stage 1 again in the same credit, the ramp awake (browser)',
+        looped.loop === 1 && looped.stage === 0 && looped.phase === 'drive' && looped.lives === 3,
+        `loop=${looped.loop} stage=${looped.stage} phase=${looped.phase} lives=${looped.lives}`)
+}
+
 // ---- death and restart ----
 {
     await page.evaluate(() => window.__spyTest.setup({ stage: 2, lives: 1, player: { x: 55, spin: 0, dead: 0, offT: 0, invuln: 0 } }))
