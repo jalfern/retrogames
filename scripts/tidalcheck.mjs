@@ -66,6 +66,8 @@
 //                                                       is a skip, the census explodes → red, #7041)
 //      node scripts/tidalcheck.mjs --mutate=hopfence   (the unarmed fence dies — the hop steals
 //                                                       trick discipline → red, #7041)
+//      node scripts/tidalcheck.mjs --mutate=fieldflip  (the field book reads backwards — the
+//                                                       finish order dies at the sheet → red, #7342)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -450,6 +452,9 @@ if (MUT) {
         // #7041 — the unarmed fence dies: an armed rival skips mid-commit, the
         // hop steals trick discipline and the fence pin reddens.
         hopfence: { from: 'if (!c.airborne && c.trickArmed === 0 && !c.finished && (c.hopCd || 0) <= 0', to: 'if (!c.airborne && !c.finished && (c.hopCd || 0) <= 0', note: 'the unarmed fence dies — the hop steals trick discipline (#7041)' },
+        // #7342 — the field book reads backwards: finished hulls sink behind the
+        // hulls still on the water; the finish order dies at the sheet.
+        fieldflip: { from: 'if (a.finished !== b.finished) return a.finished ? -1 : 1', to: 'if (a.finished !== b.finished) return a.finished ? 1 : -1', note: 'the field book reads backwards — the finish order dies (#7342)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -461,7 +466,7 @@ if (MUT) {
 }
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
-const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, bumpEpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS, BUMP_EP_SINK,
+const { makeGame, step, autoPad, attractPad, stateOf, stateHash, fieldRows, rankAt, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, bumpEpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS, BUMP_EP_SINK,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
     buildCourse, coursePreview, GATE_JITTER, N_GATES,
@@ -5869,6 +5874,64 @@ console.log('\n24. the hull reflection (rung 9)')
         ok('hop: air presses belong to the air — never buffered into a hop (#6985)',
             airClean && hops === 1 && !c.airborne)
     }
+}
+
+// ---- #7342 FIELD RESULT: the book at the hero's line -------------------------
+// WR64 books the race for the WHOLE field at the line — the finish order is
+// the race — but the solo RACE over screen booked the hero alone. fieldRows(gs)
+// is the pure law over the sim's own state: rankAt's order widened to every
+// hull (finished by finishT, seat tie-break; still-on-the-water by progress),
+// NO invented times (t is null until the hull crosses), the hero marked. These
+// pins run REAL races: one autoPad wins (the field still out at the hero's
+// line), one settles to the full book, one the hero never crosses (the order
+// reversed — the rivals book the race). The fieldflip mutant (finished hulls
+// sink behind the water) must redden this section.
+{
+    const NO = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    // 1. a real race won by autoPad: at the hero's line the book is the hero
+    //    first (YOU, his time real) and the field still on the water — progress
+    //    order, no invented times. The sheet's ranks ARE rankAt's.
+    const gs = makeGame(7)
+    run(gs, 240)
+    const h0 = stateHash(gs)
+    const rows = fieldRows(gs)
+    const kai = rows[0]
+    ok('field: the won race books the hero first — YOU on the hero row, his time real',
+        gs.done && gs.rank === 1 && rows.length === 3 &&
+        kai.you && kai.finished && kai.t > 0 && kai.name === 'KAI' && kai.rank === 1 &&
+        rows.every((r, i) => r.rank === i + 1 && r.rank === rankAt(gs, r.id)),
+        JSON.stringify(rows.map((r) => [r.name, r.rank, r.finished, r.t])))
+    const waterIds = rows.slice(1).map((r) => r.id).join()
+    const progOrder = [...gs.crafts].filter((c) => !c.finished).sort((a, b) => b.progress - a.progress).map((c) => c.id).join()
+    ok('field: hulls still on the water read progress order — no invented times',
+        rows.slice(1).every((r) => !r.finished && r.t === null) && waterIds === progOrder,
+        `${waterIds} vs ${progOrder}`)
+    ok('field: fieldRows is pure — the hash never moves and the book is stable',
+        stateHash(gs) === h0 && JSON.stringify(fieldRows(gs)) === JSON.stringify(rows))
+    // 2. the settled field: every hull crossed — the full book by finishT.
+    for (let t = 0; t < 60 * 180 && !gs.crafts.every((c) => c.finished); t++) step(gs, autoPad(gs))
+    const settled = fieldRows(gs)
+    ok('field: the settled book carries every hull by finishT — no holes, no inversions',
+        gs.crafts.every((c) => c.finished) && settled.length === 3 &&
+        settled.every((r) => r.finished && r.t > 0) &&
+        settled[0].t <= settled[1].t && settled[1].t <= settled[2].t &&
+        settled.map((r) => r.rank).join() === '1,2,3',
+        JSON.stringify(settled.map((r) => [r.name, r.finished, r.t && Math.round(r.t * 10) / 10])))
+    // 3. the order reversed: a hero that never crosses — the rivals book the
+    //    race first; the hero reads on the water, and no row invents a time
+    //    for a hull that has not crossed.
+    const gs2 = makeGame(7)
+    run(gs2, 240, () => NO)
+    const rows2 = fieldRows(gs2)
+    const fin2 = rows2.filter((r) => r.finished)
+    const water2 = rows2.filter((r) => !r.finished)
+    const hero2 = rows2.find((r) => r.you)
+    ok('field: a hero that never crosses reads behind the booked field',
+        !gs2.done && fin2.length >= 1 && hero2 && !hero2.finished &&
+        rows2.every((r, i) => !r.finished || rows2.slice(0, i).every((p) => p.finished)) &&
+        fin2.every((r, i) => i === 0 || fin2[i - 1].t <= r.t) &&
+        water2.every((r) => r.t === null),
+        JSON.stringify(rows2.map((r) => [r.name, r.finished, r.t && Math.round(r.t * 10) / 10])))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

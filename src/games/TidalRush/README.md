@@ -3501,7 +3501,7 @@ rung list was spent, so the lane played the bay as a player would: attract,
 real-key race legs, a storm squall run, phone-size touch, BAY SERIES settle,
 TIME TRIAL boot; five headless pages, zero page errors). Player-visible only.
 
-1. **The solo race ends without a field result.** Cross the line in RACE mode
+1. ~~**The solo race ends without a field result.** Cross the line in RACE mode
    and the over screen books the hero alone — `BAY CHAMPION · time · score`
    plus one taunt line. Where MAKO and TUNDRA finished is invisible: no place
    list, no times, nothing. Wave Race 64 books the race for the whole field at
@@ -3510,7 +3510,17 @@ TIME TRIAL boot; five headless pages, zero page errors). Player-visible only.
    the championship STANDINGS at series settle — while the sim already carries
    `c.finished`, `c.finishT`, `c.score` and `rankAt` for every hull. A player
    who finishes cannot answer "did I beat Mako, and by how much" without
-   leaving the screen. Gap: the solo RACE over screen shows the hero row only.
+   leaving the screen. Gap: the solo RACE over screen shows the hero row only.~~
+   **CLOSED by #7342 (slot e)** — the solo RACE over screen now books the WHOLE
+   field at the hero's line: a FIELD RESULT sheet in ROOM PODIUM's row idiom —
+   finished hulls by `finishT` (seat tie-break), hulls still on the water by
+   progress with NO invented times (they read their lap instead), YOU on the
+   hero row. The book is the pure `fieldRows(gs)` export in `sim.js` — rankAt's
+   own law widened to every hull — captured at the finish tick and frozen (the
+   field races on behind the screen; the book at the line does not move).
+   Pinned by tidalcheck on real races (the won race with the field still out,
+   the settled book, a hero that never crosses — plus the `fieldflip` mutant,
+   proven red) and a tidaldrive DOM leg.
 2. **The phone stick zone reads faint.** At 390×844 the default touch pad's
    stick area is a barely-visible outline under the "PAD · STICK" chip while
    BRAKE/BOOST/SPIN sit as solid discs — a first-time thumb hunts for where
