@@ -241,6 +241,8 @@ const RTypeGame = lazy(() => import('../games/RType'))
 const StomptownGame = lazy(() => import('../games/Stomptown'))
 // SKYWARD: its own chunk — three.js renderer, seeded island and pure sim ride together.
 const SkywardGame = lazy(() => import('../games/Skyward'))
+// KARATEKA: pure sim + data-driven art + planner ride with the game (#7241).
+const KaratekaGame = lazy(() => import('../games/Karateka'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -1894,5 +1896,21 @@ export const GAMES = [
         theme: 'dark',
         description: 'Turn-based hex tactics in the spirit of the classic war games — our own field, our own cast, no brands (#6167). Three missions rotate by seed: AMBUSH AT CRANEFORD — slay the enemy GENERAL; HOLD THE FORD — survive twelve turns against the general-less marauders; ESCORT TO THE SHRINE — walk the CART to the beacon while the IRONCLAD hunt it. Your wardens deploy on a seeded 15×12 hex field of plains, groves, ruins and marsh, across elevation bands, under fog: hexes you have not seen are dark, and the memory of where the enemy stood fades. Grove cover shaves a damage level and mends the wounded at the top of each turn; marsh bogs feet — two movement to enter, no cover in it; high ground buys +2 damage per level of advantage. The board is DATA: elevation, terrain, deployment and the mission itself generate from the seed and regenerate until the field is crossable, so seed + pads replay the same battle hash-for-hash. Attract mode is the same brain playing both sides — CPU versus CPU until a key or tap takes the field. All art is drawn in code at the field\'s own resolution; every sound is synthesized at runtime.',
         controls: ['Arrows / d-pad: walk the cursor across the hex field', 'SPACE / A / CONFIRM: select a warden, pick a move hex, pick a target — or let her wait', 'B / CANCEL: cancel the current order; with nothing selected it ENDS THE TURN', 'Each warden acts once per turn — move and strike in one activation', 'SKIRMISHER fights at range 2–3; everyone else steps into the hex to hit', 'Counterattacks bite — striking from where you stand wins the tie', 'Fog of war: unseen hexes are dark; last-seen enemy positions fade from memory', 'Three missions by seed: slay the GENERAL · hold the FORD 12 turns · walk the CART to the shrine', 'Grove cover mends the wounded each turn; marsh costs 2 movement and gives no cover', 'Lose every warden — or the cart, on escort — or stall past 60 turns, and the field is lost', 'Attract: CPU vs CPU self-play — any key or tap deploys the squad', '?: pause and read the rules card'],
+    },
+    {
+        path: '/karateka',
+        // the game owns its bottom band (crumble bar, score) — the shared footer
+        // would paint across it the way Grill/SkyHook do.
+        footer: 'none',
+        pad: { layout: 'dpad', buttons: [{ label: 'KICK', code: 'KeyX' }, { label: 'THROW', code: 'KeyZ' }], aLabel: 'PUNCH', analog: false, supports: ['dpad', 'full'], reason: 'fighting along the bridge line: arrows walk, DOWN holds the guard, SPACE punches, KICK and THROW are the two extra verbs — a d-pad + A + two buttons is the honest shape of the original duel' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: KaratekaGame,
+        label: 'KARATEKA',
+        theme: 'dark',
+        description: 'Jordan Mechner\'s 1984 debut duel, rebuilt in code at cabinet scale: Akira strides a crumbling stone bridge over a desert gorge toward the far ledge, fighting a read-the-room enforcer who mirrors your rhythm. Timing is the whole game — punch for speed, kick for range and damage, throw for the clinch — and the bridge literally falls behind you, so the duel is a race against the floor. The enforcer is not an obstacle, it is an opponent: it reads your attacks, winds up, and counters. The harness (karatekacheck) audits the duel rules, the bridge crumble, the block discipline and the score ledger in Node — the attract demo replays the same autopilot run.',
+        controls: ['Arrow Left/Right: walk the bridge', 'HOLD DOWN: guard — eats the enforcer\'s swings', 'SPACE / A: PUNCH — fast, 46px reach, 1 hit', 'X / B: KICK — slower, 58px reach, 2 hits', 'Z: THROW — clinch range, 3 hits', 'KO the enforcer and reach the far ledge before the bridge takes you', '?: pause and read the rules'],
     },
 ]
