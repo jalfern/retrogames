@@ -774,18 +774,15 @@ const DonkeyKongGame = () => {
             ctx.scale(dir, 1)
 
             if (gs.deathTimer > 0) {
-                // Death spin animation
-                const angle = (90 - gs.deathTimer) * 0.15
-                ctx.rotate(angle)
-                // Draw simple X
-                ctx.strokeStyle = '#ff0000'
-                ctx.lineWidth = 2
-                ctx.beginPath()
-                ctx.moveTo(-5, -14); ctx.lineTo(5, -2)
-                ctx.moveTo(5, -14); ctx.lineTo(-5, -2)
-                ctx.stroke()
-                ctx.restore()
-                return
+                // #7223 — the tumble was a red X stub where the sprite should
+                // be: the arcade shows Jumpman himself spinning head-over-
+                // heels, limbs flailed. Keep the spin, but pivot about the
+                // body centre (a feet pivot reads as a pole vault), draw the
+                // real body below with flail limbs, and drop the mallet —
+                // it is gone mid-tumble.
+                ctx.translate(0, -8)
+                ctx.rotate((90 - gs.deathTimer) * 0.15)
+                ctx.translate(0, 8)
             }
 
             // #5688 art pass — he was the last flat-fill character on the site:
@@ -806,7 +803,15 @@ const DonkeyKongGame = () => {
 
             // Limb rects first (pose-dependent), then every halo, then fills.
             const limbs = []
-            if (p.climbing) {
+            if (gs.deathTimer > 0) {
+                // Tumble flail: arms thrown up-and-out, legs kicking. Swapping
+                // the leg pair every half-turn keeps the spin reading as
+                // flailing instead of a stiff card turning over.
+                const fl = Math.floor((90 - gs.deathTimer) / 12) % 2
+                limbs.push([-8, -13, 4, 3], [5, -13, 4, 3])
+                if (fl) limbs.push([-7, -2, 3, 4], [3, -3, 3, 3])
+                else limbs.push([-7, -3, 3, 3], [3, -2, 3, 4])
+            } else if (p.climbing) {
                 // Climbing animation
                 const climbOff = (Math.floor(p.climbFrame / 6) % 2) * 2
                 limbs.push([-5, -1, 3, 3 + climbOff], [2, -1, 3, 3 + (2 - climbOff)])
@@ -860,7 +865,7 @@ const DonkeyKongGame = () => {
             // Mallet (#2018): carried on the shoulder, or mid-swing up / flat /
             // down (the original's sequence). The world already flipped by dir,
             // so forward is +x here.
-            if (gs.hammer > 0) {
+            if (gs.hammer > 0 && gs.deathTimer <= 0) {
                 const phase = gs.swing > 0 ? (gs.swingSeq - 1) % 3 : -1
                 // #5994 art pass — the carried mallet was the same flat fill as
                 // the stage pickup; now the stage mallet's idiom (#5994): halo
@@ -1185,6 +1190,7 @@ const DonkeyKongGame = () => {
                     attract: gs.attract, over: gs.over, score: gs.score, lives: gs.lives,
                     bonus: gs.bonus, // #3786 fuse readout for the drive harness
                     x: gs.player.x, y: gs.player.y, climb: gs.player.climbing, barrels: gs.barrels.length,
+                    death: gs.deathTimer, // #7223 — the death spin is a 90-tick window; drives need to land inside it
                 }),
                 // #1637 b27 — the watch contract the pilot drives against.
                 watching: () => gs.watching,
