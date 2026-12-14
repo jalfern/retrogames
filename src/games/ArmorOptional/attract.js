@@ -1,0 +1,13 @@
+// ARMOR OPTIONAL — the attract screen's one-message-at-a-time cycling copy.
+// Our own lines: the economy is the hook, so the copy sells the two hits.
+export const MESSAGES = [
+    'ARMOR OPTIONAL',
+    'ONE HIT TAKES THE PLATES.',
+    'THE SECOND HIT TAKES THE KNIGHT.',
+    'THE TORCH ARCS — ONE AT A TIME.',
+    'THE RAMPART IS FIXED. LEARN ITS SEQUENCE.',
+    'HOLD THE GATE AND THE ACT STARTS OVER.',
+    'A NO-HIT RUN IS THE BAR.',
+]
+
+export const PRESS = 'PRESS ANY KEY — TAP TO PLAY'
