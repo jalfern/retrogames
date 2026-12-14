@@ -66,7 +66,7 @@ if (MUT) {
 }
 
 const { STAGES } = await import('../src/games/MarbleRush/course.js')
-const { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, HOP_V, HOP_COST, TRICK_SCORE } = await import('../src/games/MarbleRush/sim.js')
+const { makeGame, step, autoPad, mergePad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, HOP_V, HOP_COST, TRICK_SCORE } = await import('../src/games/MarbleRush/sim.js')
 const R = await import('../src/games/MarbleRush/rivals.js')
 
 const drive = (gs, maxS, padFn = null) => {
@@ -290,6 +290,33 @@ console.log('\n[3d] the trick spin (#7116): hold A in the air, land it to bank i
     const bot2 = drive(makeGame(7, 5), 60)
     ok('autoPad never spins — pinned bot lines and baselines survive',
         bot2.done && !bot2.fail && bot2.spinTricks === 0 && !bot2.spinning && bot2.hops === 0)
+}
+
+console.log('\n[3e] the one-pad merge (#7228): keys + analog + holder fold into one verb set')
+{
+    // THE one pad (#420): readPad folds the keyboard keys, the analog stick
+    // vector (padState — touch stick and tilt write it) and the holder fields
+    // (currentPad — the digital dir codes and face buttons every pad type
+    // writes) into the verb set step() reads. The holder half is what the
+    // tilt contract drives; before #7228 readPad ignored it, so brake, the
+    // dpad type's steer and the tilt back-tilt never reached the sim.
+    const kb = { left: false, right: false, up: false, down: false, a: false }
+    const idle = { engaged: false, x: 0, y: 0 }
+    const m = (k, s, h) => mergePad({ ...kb, ...k }, s, { left: false, right: false, up: false, down: false, a: false, ...h })
+    ok('merge: keyboard alone is the old law',
+        m({ right: true }, idle, {}).steer === 1 && m({ up: true }, idle, {}).throttle === 1 &&
+        m({ down: true }, idle, {}).brake === true && m({ a: true }, idle, {}).a === true)
+    ok('merge: analog engaged IS the marble — steer rides it and beats the holder digital',
+        m({ right: true }, { engaged: true, x: 0.6, y: 0 }, { left: true }).steer === 0.6)
+    ok('merge: analog throttle needs y < -0.12',
+        m({}, { engaged: true, x: 0, y: -0.5 }, {}).throttle === 0.5 && m({}, { engaged: true, x: 0, y: -0.1 }, {}).throttle === 0)
+    ok('merge: holder digital steers + throttles when analog is idle (the dpad type)',
+        m({}, idle, { left: true }).steer === -1 && m({}, idle, { up: true }).throttle === 1)
+    ok('merge: holder brake + hop reach the sim (tilt back-tilt, face buttons)',
+        m({}, idle, { down: true }).brake === true && m({}, idle, { a: true }).a === true)
+    ok('merge: brake is not gated by the analog (back-tilt while leaning)',
+        m({}, { engaged: true, x: 0.4, y: 0 }, { down: true }).brake === true)
+    ok('merge: steer clamps to ±1', m({ right: true }, { engaged: true, x: 5, y: 0 }, {}).steer === 1)
 }
 
 console.log('\n[4] every shelf is winnable, inside bronze')
@@ -778,6 +805,72 @@ if (BROWSER) {
     const gv2 = await page.evaluate(async () => { await window.__game.frame(); window.__game.release(); return window.__marbleRushTest.ghostView() })
     ok('ghost: no best run, no ghost — mesh hidden, readout dark, recording restarted', gv2.has === false && gv2.vis === false && gv2.dOp === '0' && gv2.recN === 60)
     ok('ghost: no ghost, no juice — mark dark, trail drained, sign reset', gv2.mark.op === '0' && gv2.trail === 0 && gv2.gSign === 0)
+
+    // the on-screen pad with REAL touch events (#7228): a phone player's
+    // brake, trick hop and dpad steer ride the one-pad holder — the half of
+    // the contract readPad used to ignore. Wake-then-tap (#2759): the trusted
+    // Space that starts the stage hides the pad; one bare touch re-shows it.
+    // The tilt SENSOR itself cannot be driven headless (this Chrome's
+    // requestPermission answers 'prompt', never 'granted', without a real iOS
+    // gesture) — the tilt verbs ride the same holder writes these pins prove,
+    // and the Node [3e] table pins the merge law itself.
+    console.log('\n[10] the on-screen pad (real touches)')
+    {
+        const phone = await browser.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
+        let pErr = 0
+        phone.on('pageerror', () => { pErr += 1 })
+        await phone.goto(url, { waitUntil: 'load' })
+        await phone.waitForFunction(() => !!window.__marbleRushTest, null, { timeout: 15000 })
+        await phone.waitForTimeout(700)
+        await phone.keyboard.press('Space')      // starts the stage; a trusted keydown hides the pad
+        await phone.waitForTimeout(1700)
+        await phone.touchscreen.tap(195, 350)    // wake-then-tap: touchstart re-shows it
+        await phone.waitForTimeout(350)
+        const cdp = await phone.context().newCDPSession(phone)
+        const probe = () => phone.evaluate(() => window.__marbleRushTest.probe())
+        const box = await phone.locator('[data-vc="a"]').boundingBox()
+        const ax = box.x + box.width / 2, ay = box.y + box.height / 2
+        const hops0 = (await probe()).hops
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ax, y: ay }] })
+        await phone.waitForTimeout(300)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await phone.waitForTimeout(300)
+        const hops1 = (await probe()).hops
+        ok('pad: the A button pops the trick hop (held touch, real events)', hops1 > hops0)
+        // the fixed stick: up builds speed through the analog path, then the
+        // SAME touch slides down — the holder dir code must brake it
+        const sb = await phone.locator('[data-vc="fixedstick"]').boundingBox()
+        const sx = sb.x + sb.width / 2, sy = sb.y + sb.height / 2
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy }] })
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: sy - 70 }] })
+        await phone.waitForTimeout(2200)
+        const vUp = (await probe()).speed
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: sy + 70 }] })
+        await phone.waitForTimeout(700)
+        const sDown = await probe()
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        ok('pad: stick-down brakes — the merged pad says brake and the speed falls',
+            sDown.pad.brake === true && vUp > 2 && sDown.speed < vUp - 1)
+        ok('pad: zero page errors on the phone drive', pErr === 0)
+        await phone.close()
+        // the dpad type: its digital steer rides the holder too
+        const dp = await browser.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
+        await dp.goto(`${url}&padtype=dpad`, { waitUntil: 'load' })
+        await dp.waitForFunction(() => !!window.__marbleRushTest, null, { timeout: 15000 })
+        await dp.waitForTimeout(700)
+        await dp.keyboard.press('Space')
+        await dp.waitForTimeout(1500)
+        await dp.touchscreen.tap(195, 350)
+        await dp.waitForTimeout(300)
+        const dcdp = await dp.context().newCDPSession(dp)
+        const db = await dp.locator('[data-vc="dpad"]').boundingBox()
+        await dcdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: db.x + db.width * 0.2, y: db.y + db.height / 2 }] })
+        await dp.waitForTimeout(250)
+        const st = (await dp.evaluate(() => window.__marbleRushTest.probe())).pad
+        await dcdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        ok('pad: the dpad type steers through the holder (was dead before #7228)', st.steer < 0)
+        await dp.close()
+    }
 
     ok('zero page errors across the whole drive', errors === 0)
     await browser.close()
