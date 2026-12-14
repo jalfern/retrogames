@@ -168,7 +168,13 @@ function bossPlan(gs, p, boss) {
         if (dir === 0) continue
         const hit = bossHitTick(path, p, arc, f, dir)
         if (hit < 0) continue
-        if (!bossSafe(path, arc, p, f, dir, Math.min(hit, land))) continue
+        // safety runs to the LANDING, not the hit (#7335): after the bubble
+        // lands its hit the pilot is still airborne at the apex while the
+        // boss's bob/dip keeps coming down — the pre-burst commits gambled
+        // that window and the burst's longer floater phase ended with the
+        // pilot low, where the dip collected them post-hit (8 deaths, 6
+        // hits, no kill). The flight is the commitment; land is its end.
+        if (!bossSafe(path, arc, p, f, dir, land)) continue
         return { jump: grounded, fireIn: f, dir, hitIn: hit }
     }
     // shape B: the stand fire — flat arc, the dip windows, where the boss
@@ -221,6 +227,47 @@ function bossSafe(path, arc, p, f, dir, tMax) {
         if (Math.abs(path[t + 1].x - px) < 22 && Math.abs(path[t + 1].y - arc[t + 1]) < 13) return false
     }
     return true
+}
+
+// The dip is coming for the pilot's row (#7335): the boss's +60 dip loads
+// while sin(diveT/131) > 0.8 and its dive is a pure recursion of diveT —
+// bossPath predicts it exactly. True when, within the horizon, the tracked
+// path enters the pilot's contact band (13 + a 7 px lag margin) WHILE the
+// dip is loaded. The bob never trips this: its range tops out ~20 px above
+// the swept rows and the dip gate is off between windows. The 1c commits own
+// the window when a shot closes from here — this is the fall-through case,
+// where nothing closes and the row is swept anyway (the 1806 death: the
+// dodge jumped INTO a dip 15 px out, every route dead — the boss descends at
+// 1.8, faster than any walk, and the column track keeps it overhead, so the
+// only honest answer to a loaded dip is OFF the row).
+function dipComing(gs, p, boss, horizon = 50) {
+    const path = bossPath(boss, horizon, p.x)
+    for (let t = 1; t < path.length; t++) {
+        if (Math.sin((boss.diveT + t) / 131) <= 0.8) continue
+        if (Math.abs(path[t].y - p.y) < 20 && Math.abs(path[t].x - p.x) < 26) return true
+    }
+    return false
+}
+
+// The boss owns the air above a jump (#7335): dipComing checks the row the
+// pilot STANDS on, but the pop-climb and the reposition climb rise INTO the
+// boss's zone — the 1868 death was a pop climb from row 12 whose first hop
+// (apex 156) met a loaded dip at 146, |dy|=10, the boss tracking the column
+// the whole way up; the 2122 death was a row-8 climb whose apex 92 met the
+// BOB at 84. True when, within the flight, the tracked path enters the jump's
+// apex contact band — dip OR bob. Per row this is exactly the motion that
+// reaches: rows 10-12 apex below the bob's floor (dip-only), row 8 apex inside
+// the bob's band (both). The band carries the 13 px contact radius plus a 3 px
+// margin; the apex is where a rising pilot is highest and a descending boss
+// is lowest — the meeting point.
+function bossJumpThreat(gs, p, boss, horizon = 46) {
+    if (!p.onGround) return false
+    const apex = p.y - 44 // jumpV -4.4, gravity 0.22 -> 44 px of rise
+    const path = bossPath(boss, horizon, p.x)
+    for (let t = 1; t < path.length; t++) {
+        if (Math.abs(path[t].y - apex) < 16 && Math.abs(path[t].x - p.x) < 30) return true
+    }
+    return false
 }
 
 // Plan a jump-fire trap for floater `e` from the pilot's current state.
@@ -370,6 +417,12 @@ export function decide(gs, idx = 0) {
     const pc = clamp(Math.floor(p.x / CELL), 0, COLS - 1)
     const free = gs.enemies.filter((e) => e.state !== 'trap')
 
+    // The dip danger for this tick (#7335), computed once: 1b's flight has no
+    // boss-safe scan, 1c's reposition must not climb into a loaded dip, and
+    // 1d owns the evacuation when the row is swept and no shot closes.
+    const bossNow = gs.enemies.find((e) => e.kind === 'boss')
+    const dipDanger = !!bossNow && dipComing(gs, p, bossNow)
+
     // The rollout must hand the candidate to THIS player: step() maps
     // inputs[i] → players[i], so a bare `[cand]` planned player 0's move
     // while ranking player 1's survival — in co-op every candidate then
@@ -484,7 +537,12 @@ export function decide(gs, idx = 0) {
                     }
                     if (threatened) break
                 }
-                if (!threatened) {
+                // A loaded dip coming for the row vetoes the commit (#7335):
+                // the hunt's flight has no boss-safe scan — the jump rises
+                // into the dip's descent path exactly like the 3157-class
+                // death did. The floater waits; the dip passes; the plan is
+                // re-derived every tick.
+                if (!threatened && !dipDanger) {
                     const pl = hunt.plan
                     if (pl.jump) { inp.up = true; return inp }
                     if (!p.onGround) {
@@ -513,8 +571,15 @@ export function decide(gs, idx = 0) {
     // re-derived every tick, so a commit only ever fires on exact geometry.
     {
         const boss = gs.enemies.find((e) => e.kind === 'boss')
+        // dy window 200, not 160: the reposition below must SEE the floor
+        // dead zone — on the floor (y 216) the bob top (y 26) sits 190 px
+        // out, and a 160 window closed the whole block exactly when the
+        // pilot needed to climb (the 4200-4600 hop-in-place stall: the gate
+        // flickered with the bob and reposition never ran). bossPlan only
+        // commits on exact geometry, so the wider window costs calls, not
+        // commitments.
         if (boss && p.power !== 'red' && p.power !== 'pink'
-            && Math.abs(boss.x - p.x) < 200 && Math.abs(boss.y - p.y) < 160) {
+            && Math.abs(boss.x - p.x) < 200 && Math.abs(boss.y - p.y) < 200) {
             const ownsBubble = gs.bubbles.some((b) => b.owner === p.id && b.kind !== 'flame')
             const blubbaNear = gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)
             const popDebt = gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
@@ -567,6 +632,110 @@ export function decide(gs, idx = 0) {
                         // the plan re-derives every tick and the fire commits
                         // the moment the cooldown and the geometry agree
                     }
+                } else if (free.length === 1 && free[0].kind === 'boss'
+                    && Math.hypot(boss.x - p.x, boss.y - p.y) >= 52
+                    && !dipDanger && !(gs.lv.water && p.inWater)) {
+                    // 1c-posture (#7335): the boss is LAST STANDING and nothing
+                    // closes from here — the floor row is the dive's dead zone
+                    // (the jump apex band never meets the boss's reachable y:
+                    // the dip tops out ~70 px over the floor band) and the
+                    // old fall-through had no answer: tactic 6's engage skips
+                    // the boss (#7321 removed the walk), so the pilot idled
+                    // under the hovering boss for 9000 ticks — hits=0. The
+                    // posture: the FIGHTABLE rows — a NON-DIP tick of the
+                    // tracked path puts the boss in the jump-apex hit band
+                    // [ry-66, ry-30] (apex bubble at ry-48, |dy| < 18), the
+                    // bob windows the live commit fires on. On L20's geometry
+                    // rows 8-9, computed, never hardcoded. Phase-independent
+                    // by construction: the 900-tick path covers the whole
+                    // 823-tick dip cycle from any phase, so the cached set is
+                    // stable — the phase-dependent perch scan it replaces
+                    // flip-flopped the pilot between goals and it hop-in-place
+                    // stalled in the corner for 2000 ticks. The rows are
+                    // DIP-SWEPT by design: 1d evacuates the dip (the floor and
+                    // row 10+ sit below the dip's 146 top), the climb resumes
+                    // after, and the dip-bottom sliver is no target — it is
+                    // the death zone at the apex, which bossSafe already
+                    // rejects. A boss inside the dodge radius falls through:
+                    // tactic 2 owns a closing boss — survival first, as
+                    // everywhere.
+                    let posture = gs._posture
+                    if (!posture || posture.level !== gs.level || posture.hp !== boss.hp) {
+                        const cells = []
+                        for (let r = 1; r <= FLOOR_ROW; r++) {
+                            const ry = FIELD_Y0 + r * CELL - 8
+                            // fightable: the BOB target (the non-dip ty the
+                            // boss tracks tightly — y lags it only around the
+                            // dips) meets the apex hit band [ry-66, ry-30].
+                            // Judged on ty, not the path's lagged y: the
+                            // post-dip lag ticks (sin <= 0.8, y still low)
+                            // marked the dip-safe rows fightable and the
+                            // pilot held row 12 forever — the lag windows are
+                            // rare and the bossSafe scan rejects their
+                            // sliver flights anyway.
+                            let fightable = false
+                            for (let t = 0; t < 900; t++) {
+                                if (Math.sin((boss.diveT + t) / 131) > 0.8) continue
+                                const tyv = platTop(3) - 8 + Math.sin((boss.diveT + t) / 47) * 30
+                                if (tyv >= ry - 66 && tyv <= ry - 30) { fightable = true; break }
+                            }
+                            if (!fightable) continue
+                            for (let c = 0; c < COLS; c++) if (stand(gs.lv, r, c)) cells.push({ r, c })
+                        }
+                        posture = { level: gs.level, hp: boss.hp, cells }
+                        gs._posture = posture
+                    }
+                    let best = null
+                    for (const cell of posture.cells) {
+                        const d = Math.abs(cell.c - pc) + Math.abs(cell.r - pr)
+                        if (!best || d < best.d) best = { ...cell, d }
+                    }
+                    if (best && (best.r !== pr || Math.abs(best.c - pc) > 1)) {
+                        steer(gs, p, pr, pc, best.r, best.c, inp)
+                        return inp
+                    }
+                    // on the posture (or none exists): fall through — holding is
+                    // empty input, and the live plan commits the window
+                }
+            }
+        }
+    }
+
+    // 1d) DIP EVAC (#7335): a loaded dip is coming for the pilot's row and
+    // nothing above owns the window (1c committed a shot, or no plan closes
+    // from here). Horizontal dodge cannot answer it — the boss descends at
+    // 1.8, faster than any walk, and the column track keeps it overhead — so
+    // the answer is the DROP: one-way platforms (down + dropT in the sim) put
+    // the pilot below the sweep, where the bob never follows (the dip tops
+    // out ~70 px over the floor). Target: the nearest standable row BELOW
+    // whose 60-tick predicted path stays outside the contact band; the floor
+    // is always there and always safe. An intermediate unsafe landing keeps
+    // cascading — 1d re-fires the tick the pilot is grounded again, and the
+    // fall outpaces the dip (terminal 3.6 vs 1.8). A pending stand fire owns
+    // the window instead (1c's fall-through: the fire commits the moment the
+    // cooldown agrees) — evacuating would abandon a shot about to land.
+    {
+        const boss = gs.enemies.find((e) => e.kind === 'boss')
+        if (boss && dipDanger && p.onGround
+            && !gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
+            && !gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)) {
+            const pending = free.length === 1 ? bossPlan(gs, p, boss) : null
+            if (!(pending && !pending.jump)) {
+                const path = bossPath(boss, 60, p.x)
+                const cx = pc * CELL + 8
+                let target = -1
+                for (let r = pr + 1; r <= FLOOR_ROW; r++) {
+                    if (r !== FLOOR_ROW && !stand(gs.lv, r, pc)) continue
+                    const ry = FIELD_Y0 + r * CELL - 8
+                    let safe = true
+                    for (let t = 0; t < path.length; t++) {
+                        if (Math.abs(path[t].y - ry) < 20 && Math.abs(path[t].x - cx) < 26) { safe = false; break }
+                    }
+                    if (safe) { target = r; break }
+                }
+                if (target >= 0) {
+                    steer(gs, p, pr, pc, target, pc, inp)
+                    return inp
                 }
             }
         }
@@ -718,6 +887,18 @@ export function decide(gs, idx = 0) {
             if (climb) {
                 const here = climb.r === pr && Math.abs(climb.c - pc) <= 1
                 if (!here) {
+                    // The boss owns the air above: the climb's first hop would
+                    // rise into it (the 1868 death — a pop climb from row 12
+                    // met a dip at 146 with the apex at 156; the 2122 death — a
+                    // row-8 climb met the bob at 84 with the apex at 92 — the
+                    // boss tracking the column the whole way up). The pilot is
+                    // SAFE on the row — so HOLD and wait the boss out rather
+                    // than steer blind; the rollout below would price the jump
+                    // as a death but then walk the pilot sideways into a
+                    // patroller (the pulppul@2511 death). An escape is not a
+                    // death; a climb into the boss is.
+                    const boss = gs.enemies.find((e) => e.kind === 'boss')
+                    if (boss && climb.r < pr && bossJumpThreat(gs, p, boss)) return inp
                     steer(gs, p, pr, pc, climb.r, climb.c, inp)
                     return inp
                 }
@@ -731,6 +912,7 @@ export function decide(gs, idx = 0) {
         //    routes across tiers, so hand-drawn intercepts lose to the box
         const deadline = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
         const horizon = clamp(deadline + 6, 12, 70)
+        const bossPop = gs.enemies.find((e) => e.kind === 'boss')
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
             for (const cy2 of [-1, 0, 1]) {
@@ -742,6 +924,16 @@ export function decide(gs, idx = 0) {
         let bestIn = null, bestScore = -Infinity
         let diedBest = null, diedKey = -Infinity
         for (const cand of candidates) {
+            // A jump the boss owns is a death the deadline-bound horizon can be
+            // too short to see: the 2122 death was a desperate pop jump toward
+            // an UNREACHABLE ceiling bubble (L20's top platform is row 8, the
+            // bubble parked at row 2) that met the bob at k=12 — one tick past
+            // the horizon (deadline 3 + 6). The boss tracks the column, so the
+            // apex contact is certain; the rollout would reject the jump if it
+            // ran long enough. Skip it here and let a safe candidate (wait,
+            // walk) win — an unreachable bubble escapes, the pilot does not die
+            // for it.
+            if (cand.up && bossPop && bossJumpThreat(gs, p, bossPop)) continue
             const c = clone(gs)
             let evFrom = c.events.length
             let score = 0
@@ -934,7 +1126,7 @@ export function decide(gs, idx = 0) {
     return inp
 }
 
-function steer(gs, _p, pr, pc, tr, tc, inp) {
+function steer(gs, p, pr, pc, tr, tc, inp) {
     if (pr === tr && Math.abs(pc - tc) <= 1 && (tc === pc || stand(gs.lv, pr, tc))) {
         if (tc > pc) inp.right = true
         else if (tc < pc) inp.left = true
@@ -959,6 +1151,20 @@ function steer(gs, _p, pr, pc, tr, tc, inp) {
     }
     // vertical leg: jump up (with lateral drift) or drop down
     if (nr < pr) {
+        // The boss owns the air above a climb (#7335, the UNIFIED rule): every
+        // upward jump whose flight enters the boss's contact band is a death —
+        // the dip sweeping rows 4-9, the bob hovering rows 1-3, or a climb into
+        // either. The three deaths this session were one class wearing three
+        // costumes: 1868 (pop-climb row 12 -> apex 156 met a dip at 146), 2122
+        // (rollout pop-jump met the bob at 84), 2714 (engage climb row 12 ->
+        // apex 156 met a dip at 144). Gating here retires the whole class at
+        // once — engage, reposition, loot and the hunt approach all route their
+        // climb through this leg. Hold on the safe row (dip-safe rows 10-12 top
+        // out 22 px below the pilot) and wait the threat out: the boss is not
+        // going anywhere, and the dip cycle leaves a ~650-tick gap between
+        // windows, so the climb resumes the moment the air is clear.
+        const boss = gs.enemies.find((e) => e.kind === 'boss')
+        if (boss && bossJumpThreat(gs, p, boss)) return
         inp.up = true
         if (nc > pc) inp.right = true
         else if (nc < pc) inp.left = true
@@ -1003,4 +1209,4 @@ function hashOf(gs) {
     return JSON.stringify([gs.tick, gs.score, gs.level, gs.lives, gs.kills, gs.end, gs.players[0]?.x.toFixed(2)])
 }
 
-export { isBossLevel }
+export { isBossLevel, bossPlan, bossPath, dipComing }
