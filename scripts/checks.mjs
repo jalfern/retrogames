@@ -85,6 +85,10 @@ export const SCOPES = {
   // carvable craters, pod + disc schedules. craterhopcheck is Node-only
   // (laws + traversability solver + mutants in one script).
   craterhop: { dirs: ['src/games/CraterHop'], lint: ['lint:craterhop'], checks: [['craterhopcheck', true]], smoke: [] },
+  // CHAIN REACTION (#7426): the falling-pair puzzler — pure sim, pinned chain
+  // table, scripted demo waterfall. chainreactioncheck is Node-only (laws +
+  // mutants in one script), so static carries no browser leg.
+  reaction: { dirs: ['src/games/ChainReaction'], lint: ['lint:reaction'], checks: [['chainreactioncheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).

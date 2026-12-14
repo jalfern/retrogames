@@ -269,6 +269,8 @@ const LeanMachineGame = lazy(() => import('../games/LeanMachine'))
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 // CRATER HOP: the Moon Patrol-style side-scroller, slice 1 — pure sim + planner (#7423).
 const CraterHopGame = lazy(() => import('../games/CraterHop'))
+// CHAIN REACTION: the falling-pair puzzler, slice 1 — pure sim + jelly art (#7426).
+const ChainReactionGame = lazy(() => import('../games/ChainReaction'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -2117,5 +2119,18 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first slice of the crater hop — a Moon Patrol (Atari, 1980)-style side-scroller rebuilt in code at cabinet scale, wholly our own: our jeep, our purple pods, our pale disc, drawn at the original\'s 320×180 with smoothing off. The law of the original is the law here: the ground is the game. Every pod blast and every disc bomb CARVES a crater into a seeded heightmap, so the terrain you jump from is the terrain the last explosion left — craters change the next jump. The jeep runs on the surface with a climb-rate limit (a crater wall slammed mid-fall is death), launches off rims with the slope\'s kick, and lands on a damped suspension. Pods erupt on a deterministic schedule and fire at your current position; the disc crosses on another schedule and drops bombs that carve. Shoot the pods (+100), shoot the disc (+200), reach the world\'s end (+500) and the next level regenerates the map. Three lives; the sim is pure and deterministic — the same pads hash-for-hash the same run — and the attract demo is the same autopilot craterhopcheck graduates on: a planner clear of the world is the winnability proof.',
         controls: ['Arrows / d-pad: drive — left brakes, right runs', 'SPACE / A: JUMP — the parabola is physics, not a toggle', 'X / FIRE: the cannon — pods and the disc both die to it', 'Craters are permanent: every blast changes the next jump', 'A crater wall slammed mid-fall kills — jump the rims', 'Reach the world\'s end to clear the level (+500)', '?: pause and read the rules'],
+    },
+    {
+        path: '/chain-reaction',
+        pad: { layout: 'dpad', aLabel: 'TURN', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'grid piece placement — slide/turn/soft-drop on the d-pad, the face button turns too; no analog · full pad offered #4323 sweep' },
+        builtBy: 'forge',
+        genre: 'puzzle',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: ChainReactionGame,
+        label: 'CHAIN REACTION',
+        theme: 'dark',
+        description: 'The first slice of the chain-reaction puzzler — a versus chain-builder in the spirit of Puyo Puyo (Sega, 1992), wholly our own: the JELLY SPRINGS, four invented blob colors with crests of their own (the fin, the ears, the drop tip, the crown), race two wells blob-for-blob against the CPU. The laws are the classic\'s and the body is ours: pairs of two blobs fall into the well — slide them, turn them about their pivot, soft-drop them; a connected group of 4+ of a kind pops, gravity re-settles the columns, and whatever the collapse forms pops next: a CHAIN, paid by the faithful chain table (×1, ×2, ×4, ×8, climbing). The score lives in the chains, not the clears. A blocked spawn tops that side out and ends the match — outlast the CPU. No garbage is sent yet; the nuisance is slice two, and the README\'s honest gaps carry it. All art is synthesized at runtime — jelly beads with faces that blink and go "o" when they pop, squash-and-stretch on landing, a pop pitch that climbs one step per chain — and the sim is pure and deterministic (the same seed hashes the same match). The attract demo is a scripted six-chain waterfall across the whole well, and chainreactioncheck solves it, pins the chain table, and proves the CPU\'s drops are deterministic per seed.',
+        controls: ['Arrows / d-pad: SLIDE the pair — hold to repeat', 'UP / SPACE: TURN — the pair rotates about its pivot', 'Arrow Down: SOFT DROP — one cell every 3 ticks', '4+ of a kind pop; the collapse can pop again — that is a CHAIN', 'The chain table pays ×1, ×2, ×4, ×8… — the score lives in the chains', 'A blocked spawn tops you out — outlast the CPU', 'Attract: the six-chain waterfall — any key or tap takes the seat', '?: pause and read the rules'],
     },
 ]
