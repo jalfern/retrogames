@@ -59,6 +59,39 @@
 
 export const OWNER = 'jalfern'
 
+// #5094 step 2 (Jon 2026-12-13): the builder slots are LANES with
+// capabilities, not four hand-written blocks. One table is the source of
+// truth for the warden's idle detection, its unified kick path, `forge
+// status` and the pulse — every consumer reads these same rows, and a new
+// slot is a row, not a new case statement. Capabilities are data:
+//   loaded  'always' — the job is the factory's own launchd entry (slot a);
+//           'job'    — the lane only counts while its job is loaded.
+//   model   where the session's inference lives ('local' = the Studio's
+//           :8000, 'm5' = the M5 Ultra Studio over Tailscale). The warden
+//           gates 'm5' lanes on the endpoint answering; 'local' lanes are
+//           the launcher's (forge.sh) business.
+//   witness when the liveness witnesses (pgrep, #2121 port, #3419 slot-live)
+//           are consulted: 'idle' folds them into freeness (the M5 lanes'
+//           m5_free shape), 'kick' consults them at kick time (kick_lane).
+//   qaSpill slot a also hosts the QA spill session (#1258 era): a QA item
+//           running there holds the slot, exactly like a live session does.
+export const BUILDER_LANES = [
+    { id: 'a', job: 'com.jalfern.forge', dev: 5173, log: 'last.log', model: 'local', loaded: 'always', witness: 'kick', qaSpill: true },
+    { id: 'b', job: 'com.jalfern.forge-b', dev: 5178, log: 'last-forge-b.log', model: 'local', loaded: 'job', witness: 'kick' },
+    { id: 'c', job: 'com.jalfern.forge-c', dev: 5181, log: 'last-forge-c.log', model: 'm5', loaded: 'job', witness: 'idle' },
+    { id: 'd', job: 'com.jalfern.forge-d', dev: 5182, log: 'last-forge-d.log', model: 'm5', loaded: 'job', witness: 'idle' },
+]
+// Session identity lives in the prompt (forge.sh's SLOT_PAT). Slot a's
+// pattern also matches pre-#1258 prompts ("THE FORGE." with no slot word),
+// so a session in flight across the deploy still owns its slot.
+export const lanePattern = (id) => (id === 'a'
+    ? 'opencode run.*THE FORGE( on slot a)?\\.'
+    : `opencode run.*THE FORGE on slot ${id}\\.`)
+// The model endpoints the warden probes (forge.sh holds the same literals;
+// lanecheck pins the two together).
+export const LOCAL_MODEL_URL = 'http://127.0.0.1:8000/v1'
+export const M5_MODEL_URL = 'http://100.65.45.116:8000/v1'
+
 const has = (i, name) => (i.labels || []).some((l) => (typeof l === 'string' ? l : l.name) === name)
 export const isOpenIssue = (i) => i.state === 'open' && !i.pull_request
 // #6745: park evidence has two mechanical carriers the planner must honor —

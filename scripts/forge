@@ -38,17 +38,50 @@ sessions() {
 show() {
     local h=$(halts | paste -sd' ' -)
     if [[ -n "$h" ]]; then echo "forge: HALTED (#${h// / #})"; else echo "forge: running"; fi
-    # #1258: the fleet is 2 builder slots + QA lanes.
-    local n=0
-    pgrep -f "opencode run.*THE FORGE( on slot a)?\." >/dev/null && n=$((n + 1))
-    pgrep -f "opencode run.*THE FORGE on slot b\." >/dev/null && n=$((n + 1))
-    echo "builders: $n/2 slots busy"
-    # M5 slots c, d (model on the M5 Ultra Studio): shown once their jobs are loaded.
-    if launchctl print "gui/$(id -u)/com.jalfern.forge-c" >/dev/null 2>&1; then
-        local m=0
-        pgrep -f "opencode run.*THE FORGE on slot c\." >/dev/null && m=$((m + 1))
-        pgrep -f "opencode run.*THE FORGE on slot d\." >/dev/null && m=$((m + 1))
-        echo "M5 builders: $m/2 slots busy"
+    # #5094 step 2: the builder lanes are TABLE-driven (scripts/lib/lanes.mjs
+    # via `lanes.mjs --lane-table`): one line per lane, busy/idle, M5 lanes
+    # marked, and a lane whose job is not loaded called out. The table is
+    # materialised from origin/main (the main checkout's tree lags on purpose
+    # — it parks STATE.md — and a stale lanes.mjs would ignore the flag and
+    # hang on stdin). This is a diagnostic: when the table will not load, say
+    # so instead of inventing counts (the warden keeps its own fail-open
+    # literals; this tool must not hide a broken table behind a plausible
+    # number).
+    local tmp lid v busy nb=0 tot=0 mark line table=""
+    tmp=$(mktemp -d 2>/dev/null) || tmp=""
+    if [[ -n "$tmp" ]]; then
+        mkdir -p "$tmp/lib"
+        git -C "$HOME/Dev/retrogames" show origin/main:scripts/lanes.mjs > "$tmp/lanes.mjs" 2>/dev/null || true
+        git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/lanes.mjs > "$tmp/lib/lanes.mjs" 2>/dev/null || true
+        [[ -s "$tmp/lanes.mjs" && -s "$tmp/lib/lanes.mjs" ]] && table=$(node "$tmp/lanes.mjs" --lane-table </dev/null 2>/dev/null)
+        rm -rf "$tmp"
+    fi
+    if [[ -z "$table" ]]; then
+        echo "builders: lane table unavailable (origin/main scripts/lanes.mjs --lane-table)"
+    else
+        eval "$table"
+        [[ -n "${LANE_IDS:-}" ]] || { echo "builders: lane table unavailable"; }
+        if [[ -n "${LANE_IDS:-}" ]]; then
+            line=""
+            for lid in ${=LANE_IDS}; do
+                tot=$((tot + 1))
+                v="LANE_${lid:u}_PAT"
+                if pgrep -f "${(P)v}" >/dev/null 2>&1; then
+                    busy="busy"; nb=$((nb + 1))
+                else
+                    busy="idle"
+                    v="LANE_${lid:u}_LOADED"
+                    if [[ "${(P)v}" == job ]]; then
+                        v="LANE_${lid:u}_JOB"
+                        launchctl print "gui/$(id -u)/${(P)v}" >/dev/null 2>&1 || busy="job not loaded"
+                    fi
+                fi
+                mark=""; v="LANE_${lid:u}_MODEL"; [[ "${(P)v}" == m5 ]] && mark=" (M5)"
+                line="$line
+  lane $lid: $busy$mark"
+            done
+            echo "builders: $nb/$tot lanes busy$line"
+        fi
     fi
     local s=$(sessions)
     if [[ -n "$s" ]]; then echo "sessions:"; print -r -- "$s"; else echo "sessions: none"; fi

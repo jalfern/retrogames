@@ -1,14 +1,19 @@
-// NEVERDRY — which builder slots may take a never-dry kick right now (#1615).
+// NEVERDRY — which builder lanes may take a never-dry kick right now (#1615).
 //
 // The warden's step 4b used to kick only slot a (`ALIVE == no` + one
 // launchd job), so with the queue empty and slot b free nobody started
-// (Nov 5: builders=0/2 queue=0). This helper answers, for BOTH slots, the
-// eligibility half of the kick: free + loaded + no step-4 target this tick +
-// past the 30-minute per-slot throttle (/tmp/forge/neverdry-<slot>.last).
+// (Nov 5: builders=0/2 queue=0). This helper answers, for EVERY builder
+// lane, the eligibility half of the kick: free + loaded + no step-4 target
+// this tick + past the 30-minute per-slot throttle
+// (/tmp/forge/neverdry-<slot>.last).
 // Whether the empty board actually HAS a stage stays idle-kick.mjs's answer;
 // the warden asks this first (cheap: local files only) and idle-kick second.
 //
-// Output one line: `KICK a b` (eligible slots, slot order) or `NONE`.
+// #5094 step 2: the lanes come from --ids (default 'a b c d' — the same set
+// the warden's lane table carries); the M5 lanes c, d lost their bespoke
+// 300 s untargeted kick and ride this path like everyone else.
+//
+// Output one line: `KICK a b` (eligible lanes, lane order) or `NONE`.
 // Any failure answers NONE — a broken helper must never fabricate a kick,
 // same law as idle-kick.mjs.
 //
@@ -31,11 +36,13 @@ try {
     const lastOf = (id) => {
         try { return Number(readFileSync(`${dir}/neverdry-${id}.last`, 'utf8').trim()) || null } catch { return null }
     }
-    const slots = ['a', 'b'].map((id) => ({
+    const slots = arg('ids', 'a b c d').split(/\s+/).filter(Boolean).map((id) => ({
         id,
         free: flag(`free-${id}`),
-        // slot a's job is unconditional; slot b only exists while its trial holds.
-        loaded: id === 'a' ? true : flag('b-loaded'),
+        // lane a's job is the factory's own launchd entry — unconditional;
+        // every other lane only exists while its job is loaded (#1258's
+        // trial-gate is retired, #5440 — loaded is just a fact now).
+        loaded: id === 'a' ? true : flag(`${id}-loaded`),
         target: flag(`target-${id}`),
         lastKick: lastOf(id),
     }))

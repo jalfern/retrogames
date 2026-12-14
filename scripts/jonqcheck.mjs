@@ -366,8 +366,8 @@ ok(/halted=\$HALTED/.test(warden) && /questions=\$QWAIT/.test(warden), 'warden: 
 const sec4b = ((warden.split('---- 4b.')[1] || '').split('---- 5.')[0])
 ok(sec4b.includes('neverdry.mjs') && sec4b.includes('idle-kick.mjs') && sec4b.includes('$HALTED'),
     '#869/#1615: step 4b asks neverdry.mjs which slots qualify, then idle-kick.mjs for the stage, and halt still skips it whole')
-ok(sec4b.includes('com.jalfern.forge') && sec4b.includes('$SLOTB_JOB') && /idle-kick:\$nd_slot/.test(sec4b),
-    '#1615: the never-dry kick reaches BOTH builder jobs and records the slot it kicked')
+ok(sec4b.includes('lane_get "$nd_slot" JOB') && /idle-kick:\$nd_slot/.test(sec4b),
+    '#1615/#5094: the never-dry kick reaches every builder lane (job read from the lane table) and records the lane it kicked')
 ok(sec4b.includes('neverdry-$nd_slot.last'),
     '#1615: each kick stamps its own throttle file — at most one never-dry kick per slot per 30 min')
 ok(sec4b.includes('origin/main:scripts/neverdry.mjs') && sec4b.includes('neverdry-run.mjs')
