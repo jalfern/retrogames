@@ -12,7 +12,7 @@ export const CORE = {
   lint: ['lint:ai', 'lint:forge', 'lint:pw'],
   checks: ['aicheck', 'zorkcheck', 'vpadcheck', 'padtypecheck', 'steercheck', 'fitcanvascheck',
     'ciyamlcheck', 'shimcheck', 'forgecheck', 'dailylogcheck', 'builtbycheck', 'listscheck', 'navcheck', 'visibilitycheck', 'jonqcheck',
-    'pulsecheck', 'shiftreportcheck', 'scrubcheck', 'feedbackcheck', 'feedbackreplay', 'nightlyheal', 'padlayoutcheck', 'nightlybotcheck', 'audiocheck', 'dvhcheck', 'devserverracecheck',
+    'pulsecheck', 'shiftreportcheck', 'scrubcheck', 'feedbackcheck', 'feedbackreplay', 'nightlyheal', 'padlayoutcheck', 'nightlybotcheck', 'audiocheck', 'devserverracecheck',
     // #1667 moved watchcheck to `smoke` (line below) but left its --mutate entry
 // here; the rewritten check is browser-only (requireDevServer hard-exits, and no
 // --mutate path survives the rewrite), so it froze the browser-free nightly
@@ -140,6 +140,13 @@ export const SCOPES = {
   // 29 tests pin the field brake, the survey earn, the storm ladder and
   // determinism, plus four mutants on the nightly.
   skyhook: { dirs: ['src/games/SkyhookSalvage'], lint: [], checks: ['skyhookcheck', ['skyhookcheck', true]], smoke: [] },
+  // #7197: public/demos/ is the phone front door (#1258) and dvhcheck scans
+  // every demo page for the raw large-viewport form. It had no scope key, so
+  // a demo-only diff classified docs → keys=[] → dvhcheck never faced the PR
+  // (#5463 shipped `height:100vh` with no dvh sibling; nightly caught it and
+  // froze main, #7192). Browser-free Node check — it rides static on every
+  // demo change; core-path changes fan out to ALL(), which carries this key.
+  demos: { dirs: ['public/demos'], lint: [], checks: ['dvhcheck'], smoke: [] },
 };
 
 // #6193 part 1: the mutant legs a PR can afford. A game PR already pays its
@@ -598,7 +605,11 @@ export function classify(files) {
   return { docs, keys: [...keys] };
 }
 
-const DOCS = [/^docs\//, /\.md$/i, /^scripts\//, /^\.github\/ISSUE_TEMPLATE\//, /^patches\//, /^public\/demos\//];
+// #7197: public/demos/ is NOT docs — dvhcheck scans every demo page, and a
+// docs classification meant keys=[] so demo-only PRs never faced it (#5463
+// shipped a raw 100vh; the first nightly to see it reddened and froze main).
+// Demos own the `demos` scope below instead.
+const DOCS = [/^docs\//, /\.md$/i, /^scripts\//, /^\.github\/ISSUE_TEMPLATE\//, /^patches\//];
 function isDocs(f) {
   if (f.startsWith('.github/workflows/')) return false;
   return DOCS.some((r) => r.test(f));

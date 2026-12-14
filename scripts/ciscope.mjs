@@ -9,6 +9,12 @@ import { classify, touchesShared, CORE, SCOPES, PINS, aliasFiles, checkScopes, M
 if (process.argv.includes('--selftest')) {
   const cases = [
     { files: ['docs/ART.md'], docs: true, keys: [], shared: false },
+    // #7197: demo-only diffs were docs → keys=[] → dvhcheck never faced the
+    // PR (#5463 shipped a raw 100vh; nightly caught it, main froze at #7192).
+    // public/demos/** now owns the `demos` scope key; README.md stays docs.
+    { files: ['public/demos/gossamer.html'], docs: false, keys: ['demos'], shared: false },
+    { files: ['public/demos/README.md'], docs: true, keys: [], shared: false },
+    { files: ['public/demos/index.html', 'docs/ART.md'], docs: false, keys: ['demos'], shared: false },
     { files: ['src/games/Pong/index.jsx'], docs: false, keys: ['pong', 'watchui'], shared: false },
     { files: ['src/games/SSX/index.jsx', 'public/models/ssx/rogue.glb'], docs: false, keys: ['ssx', 'watchui'], shared: false },
     // #3102: the exact shape that slipped to main (#3098 moved SuperMario's
