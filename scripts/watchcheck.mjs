@@ -3140,8 +3140,10 @@ for (const [name, f] of Object.entries(B4_SRC)) {
     rep.check('GRAVEL YARD: attract shows the shared WATCH hint (import + drawn line)',
         gy.includes('WATCH_ATTRACT_HINT'))
     const gc = readFileSync('scripts/gravelcheck.mjs', 'utf8')
-    rep.check('batch 22: gravelcheck still stamps the seat\'s witness (quota 8/8)',
-        /CPU crew makes quota on 8\/8 seeds/.test(gc))
+    // #6349 moved the law to >=7/8 (seed 4's spill charge pays below quota) —
+    // the pin tracks the witness text gravelcheck actually stamps today.
+    rep.check('batch 22: gravelcheck still stamps the seat\'s witness (quota >=7/8, #6349)',
+        /CPU crew makes quota on >=7\/8 seeds/.test(gc))
     const sos = readFileSync('src/games/ShortOrderShout/index.jsx', 'utf8')
     rep.check('SHORT ORDER SHOUT: the seat imports makeCpuEmitter from its own engine.js',
         /import\s*\{[^}]*makeCpuEmitter[^}]*\}\s*from\s*'\.\/engine\.js'/s.test(sos))
