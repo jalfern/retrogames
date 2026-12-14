@@ -89,18 +89,22 @@ const Bob = () => {
                 parts.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, col })
             }
         }
+        // #7378 bullet 5: impact rings — one expanding stroke per hard hit,
+        // the arcade's "the screen felt that" beat between the burst and the shake
+        const rings = []
+        const ring = (px, py, col) => rings.push({ x: px, y: py, t: 0, col })
 
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 260) evLog.splice(0, evLog.length - 260)
             for (const e of evts) {
                 if (e.type === 'blow') audioController.playSweep(300, 520, 0.08, 'sine', 0.05)
-                else if (e.type === 'trap') { say('TRAPPED!'); audioController.playSweep(620, 300, 0.14, 'sine', 0.07) }
-                else if (e.type === 'pop') { say(`x${e.chain} +${e.pts}`); audioController.playNoise(0.06, 0.07); audioController.playSweep(400 + e.chain * 90, 1200 + e.chain * 120, 0.16, 'square', 0.08); burst(e.x, e.y, 9, '#9fd8ff') }
+                else if (e.type === 'trap') { say('TRAPPED!'); audioController.playSweep(620, 300, 0.14, 'sine', 0.07); burst(e.x, e.y, 5, '#cfe8ff'); ring(e.x, e.y, '#bfe0ff') }
+                else if (e.type === 'pop') { say(`x${e.chain} +${e.pts}`); audioController.playNoise(0.06, 0.07); audioController.playSweep(400 + e.chain * 90, 1200 + e.chain * 120, 0.16, 'square', 0.08); burst(e.x, e.y, 9, '#9fd8ff'); ring(e.x, e.y, '#dff0ff'); shake = Math.min(2 + e.chain, 7) }
                 else if (e.type === 'popFree') audioController.playSweep(500, 700, 0.06, 'sine', 0.04)
                 else if (e.type === 'escape') { say('IT ESCAPED!'); audioController.playSweep(320, 180, 0.2, 'sawtooth', 0.06) }
                 else if (e.type === 'calm') { say('COOLED OFF'); audioController.playSweep(260, 130, 0.22, 'sine', 0.05); burst(e.x, e.y, 5, '#ffd9a0') }
-                else if (e.type === 'fruit') { say(`${e.fruit.toUpperCase()} +${e.pts}`); audioController.playSweep(660 + (e.pts % 300), 1320, 0.18, 'square', 0.07) }
+                else if (e.type === 'fruit') { say(`${e.fruit.toUpperCase()} +${e.pts}`); audioController.playSweep(660 + (e.pts % 300), 1320, 0.18, 'square', 0.07); burst(e.x, e.y, 7, '#ffe08f'); ring(e.x, e.y, '#fff2b0') }
                 else if (e.type === 'letter') { say(e.ch); audioController.playTone(880, 0.09, 'square', 0.07) }
                 else if (e.type === 'extend') { say('EXTEND! 1UP'); audioController.playSweep(440, 1760, 0.5, 'square', 0.09) }
                 else if (e.type === 'power') { say('POWER-UP!'); audioController.playSweep(330, 880, 0.3, 'triangle', 0.08) }
@@ -116,7 +120,7 @@ const Bob = () => {
                 else if (e.type === 'doorOpen') { say('DOOR OPEN!'); audioController.playSweep(520, 1040, 0.3, 'triangle', 0.07) }
                 else if (e.type === 'levelClear') { say(`LEVEL ${e.level} CLEAR`); audioController.playSweep(330, 990, 0.4, 'square', 0.08) }
                 else if (e.type === 'level') say(`LEVEL ${e.level} — ${e.name}`)
-                else if (e.type === 'death') { say('OOPS!'); audioController.playDeath(); shake = 8 }
+                else if (e.type === 'death') { say('OOPS!'); audioController.playDeath(); shake = 8; const dp = gs.players.find((p) => p.deadT > 0); if (dp) { burst(dp.x, dp.y, 12, '#ffd0d0'); ring(dp.x, dp.y, '#ffffff') } }
                 else if (e.type === '1up') { say('1UP!'); audioController.playSweep(440, 1760, 0.5, 'square', 0.08) }
                 else if (e.type === 'win') { say('YOU RESCUED EVERYONE!'); audioController.playSweep(220, 1760, 0.9, 'square', 0.1); shake = 10 }
                 // the shop (#7378 bullet 1)
@@ -346,11 +350,21 @@ const Bob = () => {
         }
         const drawDragon = (p, i) => {
             if (p.deadT > 0) {
+                // #7378 bullet 5: the death is an animation, not a fade — the
+                // dragon spins, rises and flashes out over the respawn window
                 const t = 1 - p.deadT / CFG.respawn
+                ctx.save()
+                ctx.translate(p.x, p.y - t * 10)
+                ctx.rotate(t * 7)
                 ctx.globalAlpha = 1 - t
+                const dh = i === 0
+                ctx.fillStyle = dh ? '#4fd24f' : '#4f9fef'
+                ctx.beginPath(); ctx.ellipse(0, 0, 7, 7.6, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(2, -6, 5, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = (1 - t) * 0.4
                 ctx.fillStyle = '#ffffff'
-                ctx.beginPath(); ctx.arc(p.x, p.y, 6 + t * 14, 0, Math.PI * 2); ctx.fill()
-                ctx.globalAlpha = 1
+                ctx.beginPath(); ctx.arc(0, 0, 8 + t * 8, 0, Math.PI * 2); ctx.fill()
+                ctx.restore()
                 return
             }
             if (p.invuln > 0 && (gs.tick >> 2) % 2 === 0) return
@@ -688,6 +702,15 @@ const Bob = () => {
                 if (p.t < 22) ctx.fillRect(p.x, p.y, 2, 2)
             }
             while (parts.length && parts[0].t >= 22) parts.shift()
+            for (const r of rings) {
+                r.t++
+                ctx.globalAlpha = Math.max(0, 1 - r.t / 16)
+                ctx.strokeStyle = r.col
+                ctx.lineWidth = 1.5
+                ctx.beginPath(); ctx.arc(r.x, r.y, 3 + r.t * 1.7, 0, Math.PI * 2); ctx.stroke()
+            }
+            ctx.globalAlpha = 1
+            while (rings.length && rings[0].t >= 16) rings.shift()
             ctx.restore()
 
             ctx.fillStyle = 'rgba(0,0,0,0.14)'
@@ -891,7 +914,7 @@ const Bob = () => {
                     modeRef.current = players > 1 ? 3 : 1
                     setSlotKind(p2slot, 'off')
                     gs = makeGame(seed >>> 0, { players: players > 1 ? 2 : 1 })
-                    evLog.length = 0; parts.length = 0
+                    evLog.length = 0; parts.length = 0; rings.length = 0
                     demoAt = 0; musicT = 0; shake = 0
                     modelP2 = null
                     for (const k of [keys, p2keys]) { k.l = k.r = k.u = k.d = false; k.fEdge = false }
