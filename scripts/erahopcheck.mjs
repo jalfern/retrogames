@@ -13,7 +13,7 @@
 // the README "Checks" section names the mutations tried and the pin they red.
 
 import { readFileSync } from 'node:fs'
-import { makeGame, step, stateHash, ERAS, W, H, waveCount, hornetSpeed, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS } from '../src/games/EraHop/sim.js'
+import { makeGame, step, stateHash, ERAS, W, H, waveCount, hornetSpeed, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS, CHAIN_WINDOW, CHAIN_BONUS, EXTRA_LIFE_EVERY } from '../src/games/EraHop/sim.js'
 import { plan } from '../src/games/EraHop/bot.js'
 import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, DUCK_SCALE, speedRatio, engineVoice } from '../src/games/EraHop/engineVoice.js'
 
@@ -359,6 +359,92 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
   step(g, {})
   ok(g.era === 2 && g.won && g.ringSpent && g.ring === null && g.score === KILL_SCORE + WAVE_BONUS + HOP_BONUS, `score: the hop pays ${HOP_BONUS} — era II, won, ring spent`)
   ok(g.events.some((e) => e.t === 'transform'), 'score: the hop fires the transform event')
+}
+
+// ------------------------------------------------- the juice table (#7476 #5) ----
+{
+  // The laws as numbers: the window, the link bonus, the extra-ship threshold.
+  ok(CHAIN_WINDOW === 90 && CHAIN_BONUS === 50 && EXTRA_LIFE_EVERY === 20000,
+    'juice: the laws are 90-tick window, 50-per-link, extra ship every 20000')
+}
+{
+  // Chain: two kills inside the window stack the bonus. The target sits at
+  // the orbit radius (err 0 — it holds station); the second target drifts
+  // down the bolt line from farther out; a third hornet parked above the
+  // player (also err 0, off the bolt line) holds the wave open so no wave
+  // clear pollutes the score.
+  const g = makeGame({ seed: 29 })
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.hornets = []
+  g.player.x = 100
+  g.player.y = 100
+  g.player.heading = 0
+  g.player.vx = 0
+  g.player.vy = 0
+  g.player.invuln = 999999
+  const station = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 })
+  g.hornets.push(station(91, 155, 100)) // target one, 55px ahead — holds station
+  g.hornets.push(station(92, 210, 100)) // target two, on the bolt line — drifts in
+  g.hornets.push(station(90, 100, 45))  // the wave-holder, above the player, off the line
+  step(g, { a: true })
+  for (let i = 0; i < 13; i++) step(g, {})
+  ok(g.stats.kills === 1 && g.chain === 1 && g.score === KILL_SCORE,
+    `chain: link 1 pays the base ${KILL_SCORE} x era — no bonus on the first link`)
+  let guard = 0
+  while (g.stats.kills < 2 && guard++ < 200) step(g, { a: true })
+  ok(g.stats.kills === 2, 'chain: the second bolt lands inside the window')
+  ok(g.chain === 2 && g.score === 2 * KILL_SCORE + CHAIN_BONUS,
+    `chain: link 2 pays base + ${CHAIN_BONUS} x era on top`)
+  const k2 = g.events.filter((e) => e.t === 'kill').pop()
+  ok(k2 && k2.chain === 2 && k2.pay === KILL_SCORE + CHAIN_BONUS,
+    'chain: the kill event carries the link count and the payout')
+  ok(g.wave === 1, 'chain: the wave-holder kept the wave open — no clear mixed in')
+}
+{
+  // Decay: the window steps down with no kills in flight; expiry zeroes it.
+  const g = makeGame({ seed: 30 })
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.hornets = []
+  g.player.invuln = 999999
+  g.chain = 2
+  g.chainT = 3
+  for (let i = 0; i < 3; i++) step(g, {})
+  ok(g.chain === 0 && g.chainT === 0, 'chain: the window expires with no kill and zeroes the streak')
+}
+{
+  // Death breaks the chain — the streak is the reward for a clean run.
+  const g = makeGame({ seed: 31 })
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.hornets = [{ id: 1, x: W / 2, y: H / 2, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 }]
+  g.player.invuln = 0
+  g.chain = 2
+  g.chainT = 50
+  step(g, {})
+  ok(g.stats.deaths === 1 && g.chain === 0 && g.chainT === 0, 'chain: death breaks the streak')
+}
+{
+  // Extra ship: the kill that crosses the threshold banks one, and the
+  // threshold steps up by one more every time.
+  const g = makeGame({ seed: 32 })
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.hornets = []
+  g.player.x = 100
+  g.player.y = 100
+  g.player.heading = 0
+  g.player.vx = 0
+  g.player.vy = 0
+  g.player.invuln = 999999
+  g.score = EXTRA_LIFE_EVERY - KILL_SCORE
+  g.hornets.push({ id: 93, x: 155, y: 100, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 })
+  step(g, { a: true })
+  for (let i = 0; i < 13; i++) step(g, {})
+  ok(g.lives === LIVES + 1, `extra: the kill that crosses ${EXTRA_LIFE_EVERY} banks a ship`)
+  ok(g.nextExtra === 2 * EXTRA_LIFE_EVERY, 'extra: the threshold steps up by one more every time')
+  ok(g.events.some((e) => e.t === 'extralife'), 'extra: the extralife event fires')
 }
 
 // --------------------------------------- death, respawn, game over ----

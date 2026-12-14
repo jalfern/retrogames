@@ -32,4 +32,10 @@ export const SFX = {
   gameover: [
     { k: 'sweep', f0: 400, f1: 60, d: 0.8, w: 'triangle', v: 0.12 },
   ],
+  // #7476 item 5 — the extra ship: a rising three-note gift.
+  extra: [
+    { k: 'tone', f: 523, d: 0.08, w: 'square', v: 0.09 },
+    { k: 'tone', f: 659, d: 0.08, w: 'square', v: 0.09, delay: 0.08 },
+    { k: 'tone', f: 784, d: 0.16, w: 'square', v: 0.09, delay: 0.16 },
+  ],
 }
