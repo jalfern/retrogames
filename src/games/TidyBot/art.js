@@ -94,6 +94,26 @@ const makeClassic = () => {
         }
         ctx.restore()
     }
+    // soft contact shadows (#7235 art pass): dark at the contact line, fading
+    // to nothing over a few px — one grounding recipe every prop shares, so
+    // nothing reads as a hard-offset sticker dropped on the floor. The old
+    // flat rgba(0,0,0,0.20) rects all fell off identically no matter what they
+    // were under; a gradient falloff gives each prop real weight.
+    const contact = (ctx, x, y, w, h) => {
+        const g = ctx.createLinearGradient(0, y, 0, y + h)
+        g.addColorStop(0, 'rgba(20,14,8,0.26)')
+        g.addColorStop(0.45, 'rgba(20,14,8,0.12)')
+        g.addColorStop(1, 'rgba(20,14,8,0)')
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h)
+    }
+    const contactEllipse = (ctx, cx, cy, rx, ry) => {
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(1, ry / rx)
+        const g = ctx.createRadialGradient(0, 0, rx * 0.3, 0, 0, rx)
+        g.addColorStop(0, 'rgba(20,14,8,0.26)')
+        g.addColorStop(1, 'rgba(20,14,8,0)')
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill()
+        ctx.restore()
+    }
     return {
         chrome: {
             ring: 'rgba(95,200,222,0.85)', ringSoft: 'rgba(95,200,222,0.35)', dot: 'rgba(143,224,238,0.8)',
@@ -222,15 +242,30 @@ const makeClassic = () => {
             ctx.fillRect(WALL, VIEW_H - WALL - 4, VIEW_W - WALL * 2, 3)
             ctx.fillRect(WALL + 1, WALL, 3, VIEW_H - WALL * 2)
             ctx.fillRect(VIEW_W - WALL - 4, WALL, 3, VIEW_H - WALL * 2)
+            // ambient light (#7235 art pass): the room had no light story — one
+            // uniform exposure made the textured floors read flat at play scale.
+            // A warm pool hangs over the work area (counter/stove side) and a
+            // cool falloff sinks into the far dining corner, so the eye gets a
+            // lit-from-within diagonal. Static gradients, two fills per frame —
+            // same cost class as the HUD vignette; CI software-render safe.
+            const lp = ctx.createRadialGradient(112, 66, 16, 112, 66, 170)
+            lp.addColorStop(0, 'rgba(255,228,164,0.16)')
+            lp.addColorStop(0.55, 'rgba(255,220,150,0.07)')
+            lp.addColorStop(1, 'rgba(255,220,150,0)')
+            ctx.fillStyle = lp; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
+            const cd = ctx.createRadialGradient(286, 208, 26, 286, 208, 128)
+            cd.addColorStop(0, 'rgba(24,32,44,0.17)')
+            cd.addColorStop(1, 'rgba(24,32,44,0)')
+            ctx.fillStyle = cd; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
         },
         paintCounter: (ctx) => {
             // soft grounding shadows first, on the floor right beneath the
-            // furniture so it sits in the room instead of on top of it
-            ctx.fillStyle = 'rgba(0,0,0,0.20)'
-            ctx.fillRect(COUNTER.x - 1, COUNTER.y + COUNTER.h + 1, COUNTER.w + 2, 3)
-            ctx.fillRect(STOVE.x - 1, STOVE.y + STOVE.h + 1, STOVE.w + 2, 3)
+            // furniture so it sits in the room instead of on top of it —
+            // gradient falloff, not hard-offset rects (#7235)
+            contact(ctx, COUNTER.x - 2, COUNTER.y + COUNTER.h, COUNTER.w + 4, 6)
+            contact(ctx, STOVE.x - 2, STOVE.y + STOVE.h, STOVE.w + 4, 6)
             for (const p of PLANTS) {
-                ctx.beginPath(); ctx.ellipse(p.x + p.w / 2, p.y + p.h + 1.5, p.w * 0.72, 1.8, 0, 0, Math.PI * 2); ctx.fill()
+                contactEllipse(ctx, p.x + p.w / 2, p.y + p.h + 1.5, p.w * 0.85, 2.8)
             }
             // counter with speckled laminate + steel sink
             ctx.fillStyle = '#7a6a52'; ctx.fillRect(COUNTER.x, COUNTER.y, COUNTER.w, COUNTER.h)
@@ -263,9 +298,8 @@ const makeClassic = () => {
             }
         },
         paintTable: (ctx) => {
-            // soft grounding shadow beneath the table's foot
-            ctx.fillStyle = 'rgba(0,0,0,0.22)'
-            ctx.fillRect(TABLE.x - 3, TABLE.y + TABLE.h + 1, TABLE.w + 6, 4)
+            // soft grounding shadow beneath the table's foot (#7235 falloff)
+            contact(ctx, TABLE.x - 4, TABLE.y + TABLE.h, TABLE.w + 8, 7)
             ctx.fillStyle = '#6e4423'; ctx.fillRect(TABLE.x - 2, TABLE.y - 2, TABLE.w + 4, TABLE.h + 4)
             ctx.fillStyle = '#8a5a30'; ctx.fillRect(TABLE.x, TABLE.y, TABLE.w, TABLE.h)
             ctx.fillStyle = 'rgba(220,180,130,0.18)'
@@ -293,9 +327,8 @@ const makeClassic = () => {
         },
         paintContainer: (ctx, c, gs2, tick, skip) => {
             const cc = c.id === 'dw' ? gs2.dw : gs2.fr
-            // soft grounding shadow just below the appliance's body
-            ctx.fillStyle = 'rgba(0,0,0,0.20)'
-            ctx.fillRect(c.x + 1, c.y + c.h + 1, c.w - 2, 4)
+            // soft grounding shadow just below the appliance's body (#7235 falloff)
+            contact(ctx, c.x, c.y + c.h, c.w, 6)
             // cavity + rack when open
             const openT = Math.min(1, cc.door)
             ctx.fillStyle = '#3a2c1e'; ctx.fillRect(c.x, c.y, c.w, c.h)
@@ -395,9 +428,8 @@ const makeClassic = () => {
         paintRobot: (ctx, gs2, tick, pullKind) => {
             const x = gs2.rx, y = gs2.ry
             const wob = gs2.walk % 16 < 8 ? 0.6 : -0.6
-            // shadow
-            ctx.fillStyle = 'rgba(0,0,0,0.22)'
-            ctx.beginPath(); ctx.ellipse(x, y + 7, 7, 2.6, 0, 0, Math.PI * 2); ctx.fill()
+            // shadow — soft contact ellipse, same grounding language as the props (#7235)
+            contactEllipse(ctx, x, y + 7, 8.5, 3.2)
             // treads
             ctx.fillStyle = '#12262e'
             ctx.fillRect(x - 7, y - 6, 3, 12); ctx.fillRect(x + 4, y - 6, 3, 12)
