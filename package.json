@@ -315,6 +315,7 @@
     "qbertcheck": "node scripts/qbertcheck.mjs",
     "qbertdive": "node scripts/qbertdive.mjs",
     "vpadcheck": "node scripts/vpadcheck.mjs",
+    "stickzonecheck": "node scripts/stickzonecheck.mjs",
     "padtypecheck": "node scripts/padtypecheck.mjs",
     "padfitcheck": "node scripts/padfitcheck.mjs",
     "padtypeplay": "node scripts/padtypeplay.mjs",
