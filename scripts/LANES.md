@@ -27,11 +27,11 @@ MAY TAKE, never what it is.
   lean (AGENTS rule 9) and pick only items finishable in one short session.
 - **mini2** (#2280): shares a model stream — lean contexts.
 - **mbp**: Node checks only. PARKED 2026-10-19 — the warden no longer kicks it.
-- **Work follows the model where taste matters**: `reimagine` and plain `demo`
-  issues stay with the lane whose model is Inkling (its prompt says so; every
-  other lane never claims them). A `demo` issue that also carries `node:<node>`
-  (e.g. `node:studio`) belongs to that node's lane only — a model trial; the
-  Inkling lane skips it.
+- **Work follows the model where taste matters — suspended while no lane runs
+  Inkling (#7254, Jon 2026-12-13):** every lane runs the same model now, so
+  `reimagine` and plain `demo` issues are open to every lane (its prompt says
+  so). A `demo` issue that also carries `node:<node>` (e.g. `node:studio`)
+  belongs to that node's lane only — a model trial; every other lane skips it.
 
 ## Parallel-lane rules (read twice)
 
@@ -166,9 +166,10 @@ Then the rungs, in order:
    prompt says which rules apply to your model. *Primitive first, then
    fidelity:* a game's simple look is fine while its engine and gameplay
    settle; once it plays end to end, iterate on how it looks.
-   0. **`reimagine` first — only the lane whose model is Inkling** (its prompt
-      says so; every other lane skips this rule and never claims a `reimagine`
-      issue). If an open issue carries the `reimagine` label (Jon's call, only
+   0. **`reimagine` first — open to every lane while no lane runs Inkling
+      (#7254, Jon 2026-12-13; the Inkling-only routing is suspended, not
+      dropped — if a lane returns to Inkling, that lane keeps priority again).**
+      If an open issue carries the `reimagine` label (Jon's call, only
       he adds it), that game beats the rotation: claim it and give the game a
       *completely new look* as an **alternate skin** — selectable by a toggle
       and a `?style=reimagined` URL parameter — with the current look left as
@@ -179,10 +180,10 @@ Then the rungs, in order:
       any pass (before/after per skin, `art(<slug>):` title); Jon decides
       whether it gets promoted to the default, and rolling back is simply not
       promoting it. Multi-session is fine (checkpoint per the hard rules).
-   0b. **`demo` next — also only the Inkling lane** (every other lane skips
-      this rule and never claims a `demo` issue). Exception, for model trials
+   0b. **`demo` next — open to every lane too (#7254, same suspension as
+      rule 0).** Exception, for model trials
       (Jon, 2026-12-04): a `demo` issue that also carries `node:<node>`
-      belongs to that node's lane only; the Inkling lane skips it. If no
+      belongs to that node's lane only; every other lane skips it. If no
       `reimagine` issue is open and an open issue carries the `demo` label
       (Jon's call, only he adds it), claim it and build the demo its body
       describes, following `docs/DEMO-BRIEF.md` (composition first, a
