@@ -85,7 +85,11 @@ export function makeGame(seed = 0, { players = 1 } = {}) {
     return gs
 }
 
-function startLevel(gs, level) {
+// Exported for the harness (#7290): the deep-cave pin must load a level the
+// way the game does — a hand-rolled duplicate drifts (the win-path testbed's
+// enemies=[] is exactly that drift, kept because it tests the door, not the
+// cave).
+export function startLevel(gs, level) {
     gs.level = level
     gs.lv = genLevel(level)
     gs.chain = 0

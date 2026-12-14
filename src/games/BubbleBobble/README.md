@@ -75,7 +75,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (55 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (61 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -93,32 +93,47 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   runner opens the gap (measured +54.9 px by tick 120, never caught inside the
   window) and a foot runner is caught (measured tick 251, gap shrinking from
   the first ticks): stalling is taxed, thinking is answerable;
+- the **Blubba budget law** (#7290): `blubbaAt = roster × TICKS_PER_ENEMY` on
+  every cave (cave 1 included), a ≥ 5400 floor on all 100 (no cave stricter
+  than the old shallow intent — the retired depth ramp failed this on every
+  level > 0), and a measured-pace proof: a slack-lives pilot run replayed
+  through the real `step()` must clear ≥ 5 caves with **no `blubba` event
+  inside any winning attempt** — the budget covers a thinking player's actual
+  pace, where the old ramp chased one on deep caves no matter how well it
+  played;
 - the pilot on seed 0 must clear ≥1 cave, produce a real ledger (pops, fruit,
   chain ≥ 2), and die exactly the lives played (3, plus every 1UP earned — the
   run peaks at 4, so the live 1UP cap never binds), surviving the lives-1 slack;
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
 - a testbed win-path that chains all 100 caves through their doors;
-- 8 mutants (traps never escape, door opens while enemies live, chain pay
+- 9 mutants (traps never escape, door opens while enemies live, chain pay
   never escalates, lightning clears Blubba, the Blubba clock runs during chains,
   bubbles stick to the side walls, ceiling bubbles stop drifting, Blubba
-  outruns the green power) that **must** turn the suite red.
+  outruns the green power, the Blubba budget shrinks with depth again) that
+  **must** turn the suite red.
 
 ## Honest gaps / deviations (flagged for Jon)
 
 1. **Blubba timing is invented**, not transcribed from the arcade ROM. The
-   spawn threshold, the 90-tick HURRY UP! warn and the
-   per-cave ramp (`blubbaAt = max(2400, 5400 − level·30)`) are QA choices;
-   the reasoning, not the numbers, is the load-bearing part — the linger clock
+   reasoning, not the numbers, is the load-bearing part — the linger clock
    pauses only while a chain is live (a trapped bubble waiting for a pop), so
-   it punishes stalling and never thinking. The chain pay table was the other
-   half of this gap and shipped per-enemy
+   it punishes stalling and never thinking. Three halves of this gap shipped:
+   the chain pay table per-enemy
    (#7224: `BASE_PAY[kind] × CHAIN_LADDER`, the shape the arcade uses — the
-   values themselves are still ours, the real per-enemy table is undocumented).
-   The chase speed joined them (#7275): 2.05 → 1.3, chosen so the law
+   values themselves are still ours, the real per-enemy table is undocumented);
+   the chase speed (#7275): 2.05 → 1.3, chosen so the law
    `walkSpd < blubbaSpd < fastSpd` holds — the inequality and both chase
    replays are pinned in bobcheck, but 1.3 itself is still our number, not
-   the ROM's. The remaining numeric timing half (threshold, warn, ramp) is
-   still open.
+   the ROM's; and the arrival budget (#7290): the old per-cave ramp
+   (`max(2400, 5400 − level·30)`) shrank while the roster grew, so deep caves
+   chased even a perfect player — replaced by the work law
+   `blubbaAt = roster × TICKS_PER_ENEMY` (900 = 15 s per enemy), pinned on all
+   100 caves plus a measured-pace proof (the pilot clears ≥ 5 caves without
+   ever meeting Blubba on a winning attempt). What is **still** invented: the
+   900 itself — it is 26% above the worst clean per-enemy pace the pilot
+   measures (715 t/enemy, cave 5), and deep-cave pace is unmeasured because
+   the pilot's skill ceiling ends before the deep caves (gap #2); the 90-tick
+   HURRY UP! warn lead. Both are QA numbers, not ROM transcriptions.
 2. **Pilot ceiling (raised, not gone):** the autopilot now clears caves 1–3 on
    seed 0 inside its 3 lives (audited, hash-for-hash); the old ceiling was a
    von Blubba timer death on level 2+, which is gone — deeper runs end at

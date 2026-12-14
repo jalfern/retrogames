@@ -502,6 +502,61 @@ console.log('chase law (#7275)')
     ok(foot.gaps[120] < foot.d0 - 3, 'the foot gap shrinks from the first ticks (measured -6.0)', `d0=${foot.d0.toFixed(1)} d120=${foot.gaps[120].toFixed(1)}`)
 }
 
+// ------------------------------------------------------ Blubba budget law ----
+// #7290: von Blubba's arrival is a pure function of the cave's work —
+// blubbaAt = roster × TICKS_PER_ENEMY, every cave, cave 1 included. The old
+// depth ramp (max(2400, 5400 − level·30)) shrank the budget while the roster
+// grew (6 + floor(level/12)): from ~level 40 on, even a perfect player was
+// chased — the game punished thinking, the exact violation of the law the
+// README pins. These pins are the law, the anti-shrink floor, and the
+// measured-pace proof.
+console.log('Blubba budget law (#7290)')
+{
+    let lawBad = 0, shrinkBad = 0
+    let minAt = Infinity, maxAt = -Infinity
+    for (let n = 0; n < LEVEL_COUNT; n++) {
+        const lv = L.genLevel(n)
+        if (lv.blubbaAt !== lv.roster * L.TICKS_PER_ENEMY) lawBad++
+        // no cave may be stricter than the old shallow intent (5400 = 90 s):
+        // the old ramp failed this on every level > 0
+        if (lv.blubbaAt < 5400) shrinkBad++
+        minAt = Math.min(minAt, lv.blubbaAt)
+        maxAt = Math.max(maxAt, lv.blubbaAt)
+    }
+    ok(lawBad === 0, 'every cave pays blubbaAt = roster × TICKS_PER_ENEMY', `${lawBad} of ${LEVEL_COUNT} deviate`)
+    ok(shrinkBad === 0, 'no cave is stricter than the old shallow intent (>= 5400 ticks)', `min=${minAt} max=${maxAt}`)
+    ok(maxAt > minAt, 'bigger rosters get more time — the depth shrink is gone', `min=${minAt} max=${maxAt}`)
+
+    // Measured pace, through the real step(): replay a pilot run with slack
+    // lives and assert that on every cave it clears, the successful attempt
+    // finished before von Blubba arrived — a 'blubba' event inside a winning
+    // attempt fails the pin. Deaths restart the screen (startLevel + the
+    // screenReset event, clock and Blubba reset), so only the winning attempt
+    // counts. The run must clear >= 5 caves or the pin is vacuous.
+    const r = S.plan(0, { stopAtLevel: 4, livesOverride: 99, maxTicks: 80000 })
+    ok(r.levelsCleared >= 5, 'the budget-law pilot clears 5 caves (the pin is not vacuous)', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
+    const gs = S.makeGame(0)
+    gs.lives = 99 // mirror the run's livesOverride or the replay diverges (it dies out first)
+    let blubbaSeen = false
+    const chased = []
+    let clears = 0
+    for (const inp of r.script) {
+        S.step(gs, inp)
+        for (const ev of gs.events) {
+            if (ev.type === 'screenReset') blubbaSeen = false // new attempt: clock and Blubba reset
+            else if (ev.type === 'blubba') blubbaSeen = true
+            else if (ev.type === 'levelClear') {
+                clears++
+                if (blubbaSeen) chased.push(ev.level)
+                blubbaSeen = false
+            }
+        }
+        gs.events.length = 0
+    }
+    ok(clears === r.levelsCleared && clears >= 5, 'the replay sees every clear the run reports', `replay=${clears} run=${r.levelsCleared}`)
+    ok(chased.length === 0, 'the pilot never meets Blubba on a cave it cleared', `chased on L${chased.join(', L') || '—'}`)
+}
+
 // ----------------------------------------------------------------- pilot ----
 console.log('pilot')
 {
@@ -577,6 +632,7 @@ if (process.argv.includes('--mutate')) {
         ['bubbles stick to the side walls', SIM, 'if (b.vx < 0) b.vx = -b.vx * 0.5', 'b.vx = 0'],
         ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28', 'b.vx = 0'],
         ['Blubba outruns the green power', SIM, 'blubbaSpd: 1.3,', 'blubbaSpd: 2.05,'],
+        ['Blubba budget shrinks with depth again', LEVELS, 'blubbaAt: kinds.length * TICKS_PER_ENEMY, // the budget law: work-scaled, never shrinking', 'blubbaAt: Math.max(2400, 5400 - level * 30), // linger too long and HE arrives'],
     ]
     const files = {}
     let died = 0
