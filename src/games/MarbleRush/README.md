@@ -49,7 +49,8 @@ Monkey Ball / Marble Blast, with none of their names, courses or art.
   telegraph, cap-glows in hue + 320°, clearly NOT-deck colour), checkpoint
   arches with a road strip that lights green when armed and stays lit.
 - `index.jsx` — the cabinet: fixed-timestep loop with catch-up cap, attract
-  (autopilot preview + ◀ ▶ shelf picker), GO countdown, medal cards,
+  (autopilot preview + shelf-board picker: ten tiles, per-shelf medal dot,
+  ghost-run ring and best time, ◀ ▶ still cycle), GO countdown, medal cards,
   persistent per-stage bests (`localStorage` key `marble-rush-best-v1`),
   fall→retry, post-gate fall → "THE GATE REMEMBERS" → Space respawns at the
   gate, `?` PauseOverlay, stick pad (`VirtualControls`), `tapStart`, trick
@@ -135,5 +136,6 @@ off the bot; humans earn it differently.
    sim never sees any of it, so hashes and pinned bot lines are untouched.
    What remains honest: the deck is mist, not a solid floor; the marble still
    ends at FALL_Y, exactly as before.
-6. Table select shows ten shelves at once; at twelve-plus a paging shelf UI
-   would beat the ◀ ▶ cycle.
+6. ~~Table select paging shelf UI~~ shipped (#7149 item 4): the attract shows
+   all ten shelves as badged tiles (medal / ghost ring / best); the ◀ ▶ cycle
+   remains for keyboard and stick play.
