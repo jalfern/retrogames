@@ -19,7 +19,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, LETTERS } from './levels.js'
+import { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, LETTERS, fruitStage } from './levels.js'
 import { makeGame, step, stateHash, CFG } from './sim.js'
 import { plan, decide } from './planner.js'
 import { makeSlot, setSlotKind, padFor } from '../../utils/slotSources'
@@ -100,7 +100,7 @@ const Bob = () => {
                 else if (e.type === 'popFree') audioController.playSweep(500, 700, 0.06, 'sine', 0.04)
                 else if (e.type === 'escape') { say('IT ESCAPED!'); audioController.playSweep(320, 180, 0.2, 'sawtooth', 0.06) }
                 else if (e.type === 'calm') { say('COOLED OFF'); audioController.playSweep(260, 130, 0.22, 'sine', 0.05); burst(e.x, e.y, 5, '#ffd9a0') }
-                else if (e.type === 'fruit') { say(e.fruit.toUpperCase()); audioController.playSweep(660 + (e.pts % 300), 1320, 0.18, 'square', 0.07) }
+                else if (e.type === 'fruit') { say(`${e.fruit.toUpperCase()} +${e.pts}`); audioController.playSweep(660 + (e.pts % 300), 1320, 0.18, 'square', 0.07) }
                 else if (e.type === 'letter') { say(e.ch); audioController.playTone(880, 0.09, 'square', 0.07) }
                 else if (e.type === 'extend') { say('EXTEND! 1UP'); audioController.playSweep(440, 1760, 0.5, 'square', 0.09) }
                 else if (e.type === 'power') { say('POWER-UP!'); audioController.playSweep(330, 880, 0.3, 'triangle', 0.08) }
@@ -563,18 +563,27 @@ const Bob = () => {
                 const cols = ['#ff4f4f', '#ffa03f', '#c06fff', '#ffe04f', '#8fe07f', '#ff9fd0', '#fff0d0', '#d8a060', '#f0f5ff', '#ffb0d8']
                 const c = cols[it.fruit % cols.length]
                 const fy = it.y + bob * 0.4
+                // The decay tell (#7378 bullet 2): the fruit shrinks and
+                // darkens as its bonus steps down — stage 0 full size and
+                // colour, stage 1 smaller and dimmer, stage 2 smallest and
+                // dimmest. The life < 90 blink above is the expiry tell, not
+                // the decay tell; a stage-2 fruit that has stopped blinking
+                // still reads as half-gone before it vanishes.
+                const st = fruitStage(it.life, CFG.fruitLife)
+                const k = [1, 0.82, 0.66][st]
+                const body = st === 0 ? c : shade(c, st === 1 ? 0.85 : 0.7)
                 // contour ring + body + bottom shadow + lip light (flat
                 // single-tone discs read as bubbles, not produce)
-                ctx.fillStyle = shade(c, 0.5)
-                ctx.beginPath(); ctx.arc(it.x, fy, 5.2, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = c
-                ctx.beginPath(); ctx.arc(it.x, fy, 4.4, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = shade(c, 0.62)
-                ctx.beginPath(); ctx.ellipse(it.x, fy + 2.6, 3.2, 1.8, 0, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = shade(c, 1.35)
-                ctx.beginPath(); ctx.ellipse(it.x - 1.4, fy - 1.6, 1.6, 1.2, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = shade(body, 0.5)
+                ctx.beginPath(); ctx.arc(it.x, fy, 5.2 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = body
+                ctx.beginPath(); ctx.arc(it.x, fy, 4.4 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = shade(body, 0.62)
+                ctx.beginPath(); ctx.ellipse(it.x, fy + 2.6 * k, 3.2 * k, 1.8 * k, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = shade(body, 1.35)
+                ctx.beginPath(); ctx.ellipse(it.x - 1.4 * k, fy - 1.6 * k, 1.6 * k, 1.2 * k, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#5dff8f'
-                ctx.fillRect(it.x - 1, fy - 6, 2, 2)
+                ctx.fillRect(it.x - k, fy - 6 * k, 2 * k, 2 * k)
                 return
             }
             if (it.kind === 'letter') {
