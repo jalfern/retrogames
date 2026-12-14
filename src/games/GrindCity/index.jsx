@@ -5324,6 +5324,7 @@ const GrindCityGame = () => {
                     // (the till still owns the honest path; these drive the physics).
                     { label: 'rig', run: () => { runRig = { pop: 8, save: 1, land: 4, roll: 4 }; applyRig(sim, runRig) } },
                     { label: 'barefoot', run: () => { runRig = { pop: 0, roll: 0, save: 0, land: 0 }; applyRig(sim, runRig) } },
+                    { label: 'switch', run: () => { sim.sw = !sim.sw } },
                 ],
             })
             exposeGame({
@@ -5548,9 +5549,14 @@ const GrindCityGame = () => {
                         {/* #7429 — the phone tells stack: bottom-16/4.6rem/24 all
                         sat inside the pad band (PUMP/OLLIE), so on phones the
                         three tells ride the right column above flow/rival —
-                        right-anchored, 13px apart, no width can reach them. */}
+                        right-anchored, 13px apart, no width can reach them.
+                        #7442 — desktop got the same treatment: the rig tell's
+                        4.6rem cranny sat 9.6px above the switch chip and they
+                        overlapped ~13px whenever both lit; the rig tell now
+                        takes its own slot at bottom-48, above flow, the
+                        column's 32px rhythm unbroken. */}
                         <div ref={hud.switchT} data-q="switch-chip" className={`absolute right-3 rounded border border-[#7dffb0]/60 bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(16.75rem+var(--sab,0px))]' : 'bottom-16'}`} style={{ opacity: 0 }} />
-                        <div ref={hud.rigChip} data-q="rig-chip" className={`absolute right-3 rounded border border-[#ffd35e]/50 bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(14.5rem+var(--sab,0px))]' : 'bottom-[4.6rem]'}`} style={{ opacity: 0 }} />
+                        <div ref={hud.rigChip} data-q="rig-chip" className={`absolute right-3 rounded border border-[#ffd35e]/50 bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(14.5rem+var(--sab,0px))]' : 'bottom-48'}`} style={{ opacity: 0 }} />
                         {/* #3941 slice 4 — special meter: the ONE chip (segments → READY
                             → gold ×2 countdown, driven by charge/specialT), over a warm
                             screen tint that pulses for the spell. Phone-safe column. */}
