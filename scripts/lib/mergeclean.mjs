@@ -10,7 +10,10 @@
 //                 exit code, and complete the cleanup gh skipped. The PR is
 //                 resolved explicitly by branch (#3070 — `gh pr view --repo`
 //                 without a positional cannot infer, and gh's half-cleanup
-//                 may already have moved the lane off its branch).
+//                 may already have moved the lane off its branch). A name
+//                 match is not identity (#5713): the PR's head SHA must equal
+//                 the branch tip — or, once the branch is gone, a mergedAt
+//                 fresh enough to be this session's — before cleanup runs.
 // CLI: node scripts/lib/mergeclean.mjs warn-squats | reap | post <branch>
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -79,20 +82,29 @@ export function reapSquats() {
 // Runs in the lane worktree after `gh pr merge --squash --delete-branch`.
 // Server state is the only truth that matters (#2975: gh can exit 1 AFTER a
 // successful merge). Completes every cleanup step gh may have skipped.
+// #5713-fresh window: post runs seconds after `gh pr merge` returns, so a PR
+// recorded merged inside this window is this session's; a stale same-name PR
+// was merged long ago and must never pass as today's.
+const MERGE_FRESH_S = 1800;
+
 export function postMerge(branch) {
-    let state = '';
+    let state = '', headOid = '', mergedAt = '';
     try {
         // #3070 (3rd bite): the branch is the positional argument. `gh pr view`
         // refuses `--repo` without one ("argument required"), and the old
         // number-less form died exactly here after gh's half-cleanup moved the
         // lane off its branch — killing all cleanup below. Branch lookup is
         // server-side and survives --delete-branch (verified: MERGED #3065).
-        const info = JSON.parse(gh(['pr', 'view', branch, '--repo', REPO, '--json', 'state,headRefName']));
+        // #5713: headRefOid + mergedAt ride along — the local proof that the
+        // server's MERGED refers to THIS lane's work, not a reused branch name.
+        const info = JSON.parse(gh(['pr', 'view', branch, '--repo', REPO, '--json', 'state,headRefName,headRefOid,mergedAt']));
         if (info.headRefName !== branch) {
             console.error(`mergeclean: gh resolved PR for ${info.headRefName}, not ${branch} — refusing on ambiguity.`);
             return 2;
         }
         state = info.state;
+        headOid = String(info.headRefOid || '').trim();
+        mergedAt = String(info.mergedAt || '').trim();
     } catch (e) {
         console.error(`mergeclean: cannot read PR state for ${branch}: ${e.message.split('\n')[0]}`);
         return 2;
@@ -100,6 +112,33 @@ export function postMerge(branch) {
     if (state !== 'MERGED') {
         console.error(`mergeclean: PR for ${branch} is ${state} — nothing merged, leaving every ref untouched.`);
         return 2;
+    }
+    // #5713 — branch name is not identity. `gh pr view <branch>` resolves ANY PR
+    // that ever carried this head branch, so a stale merged PR whose name was
+    // reused answers MERGED while this session shipped nothing (2026-12-09: a QA
+    // lane's uncommitted work was declared shipped and its lane cleaned up over
+    // old PR #5212). Demand local proof before any cleanup step runs.
+    let tip = '';
+    try { tip = git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]); } catch { /* branch gone */ }
+    if (tip) {
+        if (!headOid) {
+            console.error(`mergeclean: PR for ${branch} is MERGED but reports no head SHA — cannot verify it is this lane's work (#5713). Touching nothing.`);
+            return 2;
+        }
+        if (tip !== headOid) {
+            console.error(`mergeclean: PR for ${branch} is MERGED at ${headOid.slice(0, 7)}, but this branch's tip is ${tip.slice(0, 7)} — a stale same-name PR (#5713), not this session's merge. Your work is unshipped: commit, push and open a real PR. Touching nothing.`);
+            return 2;
+        }
+    } else {
+        // gh's own cleanup got all the way home (nothing held `main`): it deleted
+        // the branch, so the tip tie is gone with it. Merge recency is the only
+        // local proof left — a stale same-name PR was merged long ago and
+        // refuses; future clock skew refuses too (fail closed).
+        const ageS = mergedAt ? (Date.now() - Date.parse(mergedAt)) / 1000 : NaN;
+        if (!Number.isFinite(ageS) || ageS > MERGE_FRESH_S || ageS < -300) {
+            console.error(`mergeclean: local branch ${branch} is gone and the MERGED PR's merge time (${mergedAt || 'none'}) is not this session's (#5713) — cannot verify. If the merge landed through the web UI earlier, cleanup already ran; otherwise investigate before retrying. Touching nothing.`);
+            return 2;
+        }
     }
     console.log(`mergeclean: PR for ${branch} is MERGED (server truth) — completing cleanup gh may have skipped`);
     git(['fetch', '--prune', 'origin']);

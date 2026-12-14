@@ -387,6 +387,10 @@ Then the rungs, in order:
                             # main — remote-branch delete, re-detach at origin/main, safe
                             # squat prune (dirty ones named, never destroyed). mergecheck
                             # proves it against a sandbox replay of the trap.
+                            # #5713: a branch-name match is not identity — post refuses a
+                            # stale same-name merged PR (the branch tip must equal the PR's
+                            # headRefOid; once the branch is gone, only a fresh mergedAt
+                            # proves the merge is this session's). Refusal touches nothing.
                             # #3269: GitHub sometimes drops the `pull_request` event for a
                             # lane ref — after two silent polls the wait reads `static` from
                             # the check-runs API at the CURRENT head sha. Re-attach CI with

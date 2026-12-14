@@ -176,15 +176,21 @@ scripts/redmain-verify.sh                 # #6271: clear a red main in minutes, 
                                           #   checkout whose run-checks predates --only.
 node scripts/mergecheck.mjs               # sandbox replay of the trap: fake gh merges
                                           #   server-side then dies on `'main' is already used
-                                          #   by worktree'; scenarios A-J × legs (clean reap,
-                                          #   dirty squat preserved, nothing-merged touches
-                                          #   nothing, late-CI waits then merges only after
-                                          #   SUCCESS, never-reports refuses, red refuses,
-                                          #   #3269: silent rollup + API success merges and
-                                          #   names the fallback, API failure still refuses).
+                                          #   by worktree'; scenarios A-O (clean reap, dirty
+                                          #   squat preserved, nothing-merged touches nothing,
+                                          #   deep half-cleanup, on-main guard, late-CI waits
+                                          #   then merges only after SUCCESS, never-reports
+                                          #   refuses, red refuses, #3269 silent-rollup + API
+                                          #   verdict legs, #4280 decided-verdict reads, #4977
+                                          #   transport fails closed, #5713: a stale same-name
+                                          #   merged PR is refused — branch tip must equal the
+                                          #   PR's headRefOid, and once the branch is gone a
+                                          #   fresh mergedAt must prove the merge — plus the
+                                          #   full-success regression guard).
                                           #   Mutate `state !== 'MERGED'` -> C reds; restore
                                           #   the #3120 fall-through -> F+G red (#3120); drop
-                                          #   the `// ""` rollup normalize -> I+J red (#3269).
+                                          #   the `// ""` rollup normalize -> I+J red (#3269);
+                                          #   drop the #5713 tie -> M+O red.
 node scripts/watchcheck.mjs             # the WATCH key, driven in Chrome (#1624; browser suite)
                                         #   --throttle N reproduces nightly tick debt on one pilot (#2036)
 node scripts/watchrespawncheck.mjs      # #2278: respawn recipe survives tmp_cleaner (macOS

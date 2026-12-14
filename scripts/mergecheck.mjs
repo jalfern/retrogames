@@ -48,6 +48,10 @@ function ok(cond, name) {
     else { fail++; say(`  FAIL ${name}`); }
 }
 function run(cmd, args, cwd, env) {
+    // Guard: an undefined cwd silently runs in the HOST repo — sandbox surgery
+    // with a missing sandbox key nearly rewound the real worktree's branch
+    // (2026-12-14). Every call below passes an explicit sandbox path.
+    if (!cwd) throw new Error(`run: cwd required (${cmd} ${args.join(' ')})`);
     return spawnSync(cmd, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
 }
 const git = (args, cwd, env) => run('git', args, cwd, env);
@@ -148,20 +152,50 @@ case "$1" in
           fi
         fi
         head=$(git -C "$FAKE_BARE" rev-parse --verify --quiet refs/heads/main)
-        oid=$(git -C "$FAKE_BARE" rev-parse --verify --quiet "refs/heads/$FAKE_BRANCH")
         state=OPEN
         [[ -n "$head" && "$head" != "$FAKE_BASE" ]] && state=MERGED
-        emit "{\\"state\\":\\"$state\\",\\"headRefName\\":\\"$FAKE_BRANCH\\",\\"headRefOid\\":\\"$oid\\"}" ;;
+        # #5713-faithful: real gh keeps the PR record — headRefOid and mergedAt —
+        # after --delete-branch removed the branch. The merge-time record wins;
+        # the live ref is only the pre-merge fallback (a deep delete would
+        # otherwise blank the head and hide a stale same-name PR behind an
+        # empty one).
+        oid=""
+        mat=""
+        if [[ -n "$FAKE_HEAD" && -s "$FAKE_HEAD" ]]; then oid=$(cat "$FAKE_HEAD"); fi
+        if [[ -z "$oid" ]]; then oid=$(git -C "$FAKE_BARE" rev-parse --verify --quiet "refs/heads/$FAKE_BRANCH"); fi
+        if [[ "$state" == "MERGED" && -n "$FAKE_MERGED_AT" && -s "$FAKE_MERGED_AT" ]]; then mat=$(cat "$FAKE_MERGED_AT"); fi
+        emit "{\\"state\\":\\"$state\\",\\"headRefName\\":\\"$FAKE_BRANCH\\",\\"headRefOid\\":\\"$oid\\",\\"mergedAt\\":\\"$mat\\"}" ;;
       merge)
         [[ -n "$FAKE_LOG" ]] && print -r -- merge >> "$FAKE_LOG"
         if [[ "$FAKE_MERGE" == "none" ]]; then
             echo "pull request is not mergeable (simulated)" >&2; exit 1
         fi
+        if [[ "$FAKE_MERGE" == "nopr" ]]; then
+            # #5713: no OPEN PR carries this branch (the old same-name PR is
+            # already merged) — real gh's exact failure, and forge-merge falls
+            # through to post with nothing shipped this session.
+            echo "no pull requests found for branch '$FAKE_BRANCH'" >&2; exit 1
+        fi
         git -C "$FAKE_SERVER" fetch -q origin
+        # Real gh writes the PR record at merge time: headRefOid + mergedAt
+        # survive --delete-branch (#5713 tie — post reads them back after the
+        # branch ref is gone; scenario D's deep delete would blank the live ref).
+        if [[ -n "$FAKE_HEAD" ]]; then
+          git -C "$FAKE_BARE" rev-parse --verify --quiet "refs/heads/$FAKE_BRANCH" > "$FAKE_HEAD" || true
+          date -u +%Y-%m-%dT%H:%M:%SZ > "$FAKE_MERGED_AT"
+        fi
         git -C "$FAKE_SERVER" checkout -q -B main origin/main
         git -C "$FAKE_SERVER" merge -q --squash "origin/$FAKE_BRANCH"
         git -C "$FAKE_SERVER" commit -q -m "Squash commit of $FAKE_BRANCH"
         git -C "$FAKE_SERVER" push -q origin main
+        if [[ "$FAKE_MERGE" == "full" ]]; then
+            # gh's bookkeeping completed: nothing held main, so the lane could
+            # switch over and the local branch could die (the #5713 fallback
+            # leg — post sees no branch at all).
+            git checkout -q main 2>/dev/null || true
+            git branch -q -D "$FAKE_BRANCH" 2>/dev/null || true
+            exit 0
+        fi
         if [[ "$FAKE_DEEP" == "1" ]]; then
             # #3070 deep bite: gh got further before dying — remote branch
             # already deleted, and the lane (gh's cwd) switched onto local
@@ -232,6 +266,8 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
     env.FAKE_BARE = origin; env.FAKE_SERVER = path.join(root, 'server');
     env.FAKE_BASE = base; env.FAKE_SQUAT = squat; env.FAKE_MERGE = merge;
     env.FAKE_LOG = path.join(root, 'ghlog.txt');   // ordered log of gh calls (#3120)
+    env.FAKE_HEAD = path.join(root, 'fake-head.txt');           // PR record: head sha at merge time (#5713)
+    env.FAKE_MERGED_AT = path.join(root, 'fake-merged-at.txt'); // PR record: merge time (#5713)
     if (checks) { env.FAKE_SEQ = path.join(root, 'seq.txt'); fs.writeFileSync(env.FAKE_SEQ, checks.join('\n') + '\n'); }
     if (api) env.FAKE_API = api;   // #3269: what the check-runs API answers at the head sha
     if (poll != null) env.MERGE_POLL = String(poll);
@@ -241,6 +277,28 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
 }
 
 const remoteHeads = s => git(['ls-remote', '--heads', 'origin'], s.plumb, s.env).stdout;
+
+// #5713 era-1: an OLD PR on the same branch name merges server-side and its
+// branch is deleted — but the server keeps the PR record (head sha + merge
+// time), exactly like real gh does after --delete-branch. Era-2 lanes then
+// reuse the name with work that was never pushed.
+function stalePrEra(s) {
+    // buildSandbox returns no `server` key — the env path IS the sandbox's own
+    // clone. Never guess: an undefined cwd runs surgery in the HOST repo.
+    const server = s.env.FAKE_SERVER;
+    const must = (label, r) => {
+        if (r.status !== 0) throw new Error(`stalePrEra: ${label} failed (${r.status}): ${(r.stderr || r.stdout || '').trim().slice(0, 200)}`);
+    };
+    const fixSha = git(['rev-parse', 'forge/testfix'], s.lane, s.env).stdout.trim();
+    must('fetch', git(['fetch', '-q', 'origin'], server, s.env));
+    must('checkout', git(['checkout', '-q', '-B', 'main', 'origin/main'], server, s.env));
+    must('squash-merge', git(['merge', '-q', '--squash', 'origin/forge/testfix'], server, s.env));
+    must('commit', git(['commit', '-qm', 'Squash commit of the old PR'], server, s.env));
+    must('push main', git(['push', '-q', 'origin', 'main'], server, s.env));
+    must('delete branch', git(['push', '-q', 'origin', '--delete', 'forge/testfix'], server, s.env));
+    fs.writeFileSync(s.env.FAKE_HEAD, fixSha + '\n');
+    fs.writeFileSync(s.env.FAKE_MERGED_AT, '2026-12-07T12:00:00Z\n'); // merged days ago
+}
 
 // /bin/zsh is the sandbox's shell (the scripts under proof carry #!/bin/zsh).
 // GitHub runners have none — same skip-green pattern watchrespawncheck (#2278)
@@ -461,6 +519,66 @@ say('L — #4977 gh transport error fails the freeze CLOSED (a 403 must not lift
     ok(r.status === 0 && r.stdout.includes('verdict unreadable'),
        `unreadable advisory warns instead of wedging the merge (got ${r.status})`);
     ok(r.stdout.includes('has not run yet'), 'nightly empty + exit 0 still reads "never ran" — the retry invents no verdict');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('M — #5713 replay: a stale same-name merged PR must not pass as this session\'s');
+{
+    // The 2026-12-09 QA-lane incident: the lane committed nothing (its work
+    // sat uncommitted), ran forge-merge on a branch name an old merged PR
+    // (#5212's shape) also carried, and mergeclean declared that old PR
+    // "MERGED (server truth)" and cleaned the lane up over it.
+    const s = buildSandbox('stale', { withSquat: false, merge: 'nopr' });
+    stalePrEra(s);
+    // Era 2: the reused branch name sits at base with the lane's real work
+    // uncommitted — nothing about it was ever pushed.
+    git(['reset', '--hard', s.base], s.lane, s.env);
+    fs.writeFileSync(path.join(s.lane, 'unshipped.txt'), "the lane's real work — never committed\n");
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status !== 0, `forge-merge refuses on the stale PR (got ${r.status})`);
+    ok((r.stderr + r.stdout).includes('#5713'), 'the refusal names the stale-PR trap');
+    ok(log.includes('merge'), 'the merge was attempted (and failed — no open PR)');
+    ok(git(['branch', '--show-current'], s.lane, s.env).stdout.trim() === 'forge/testfix', 'lane still on its branch');
+    ok(git(['rev-parse', 'forge/testfix'], s.lane, s.env).stdout.trim() === s.base, 'branch tip untouched');
+    ok(fs.existsSync(path.join(s.lane, 'unshipped.txt')), "the lane's unshipped work survives");
+    ok(!remoteHeads(s).includes('forge/testfix'), 'nothing pushed on the lane\'s behalf');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('N — gh\'s cleanup fully succeeds (no squat): post still recognises the merge, exits 0');
+{
+    // The flow #3013 never showed: with nothing holding main, gh switches the
+    // lane onto main and deletes the branch itself. At post time the branch —
+    // and the tip tie — is gone; only the fresh mergedAt proves this session's
+    // merge (#5713 tie, fallback leg). The residual steps still run.
+    const s = buildSandbox('full', { withSquat: false, merge: 'full' });
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    ok(r.status === 0, `wrapper exits 0 on the full-success flow (got ${r.status})`);
+    ok(r.stdout.includes('MERGED (server truth)'), 'post recognises the merge via the fresh mergedAt');
+    ok(!remoteHeads(s).includes('forge/testfix'), 'remote branch gone');
+    ok(git(['symbolic-ref', '-q', 'HEAD'], s.lane, s.env).status !== 0, 'lane re-detached');
+    ok(git(['rev-parse', 'HEAD'], s.lane, s.env).stdout.trim()
+        === git(['rev-parse', 'origin/main'], s.plumb, s.env).stdout.trim(), 'lane detached AT origin/main');
+    ok(!git(['rev-parse', '--verify', '--quiet', 'refs/heads/forge/testfix'], s.plumb, s.env).stdout.trim(), 'local branch gone');
+    ok(!git(['branch', '--list', 'main'], s.plumb, s.env).stdout.trim(), 'stray local main swept');
+    ok(git(['ls-tree', '--name-only', 'origin/main'], s.plumb, s.env).stdout.includes('game.js'), 'the squash landed');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('O — #5713 fallback leg stays shut: branch gone + a stale mergedAt still refuses');
+{
+    const s = buildSandbox('stalegone', { withSquat: false, merge: 'nopr' });
+    stalePrEra(s);
+    // The lane's branch is already gone (deleted by hand, or by an earlier
+    // cleanup): the tip tie cannot run, and the record says merged days ago.
+    git(['checkout', '-q', '--detach', 'origin/main'], s.lane, s.env);
+    git(['branch', '-D', 'forge/testfix'], s.lane, s.env);
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'mergeclean.mjs'), 'post', 'forge/testfix'], s.lane, s.env);
+    ok(r.status === 2, `post refuses the unprovable merge (got ${r.status})`);
+    ok((r.stderr + r.stdout).includes('#5713'), 'the refusal names the trap');
+    ok(git(['rev-parse', 'origin/main'], s.plumb, s.env).stdout.trim() === s.base,
+        'origin/main untouched — no cleanup ran over the stale record');
     fs.rmSync(s.root, { recursive: true, force: true });
 }
 
