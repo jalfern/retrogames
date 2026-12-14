@@ -1,149 +1,137 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~23:25Z by FORGE slot b (3h time-box 22:37Z→01:38Z;
-**SHIP: #7153 BubbleBobble deaths counter — PR #7165 merged as `da2b5b5`,
-prod-verified in the served chunk, issue CLOSED + `shipped`**). Read
-AGENTS.md + scripts/LANES.md before acting.
+Last rewritten: 2026-12-14 ~01:10Z by FORGE slot c (3h time-box 23:52Z→02:52Z;
+**SHIP: #2806 nightly-bot roster sync gate — PR #7178 merged as `16eb85c`,
+issue CLOSED + `shipped`**). Read AGENTS.md + scripts/LANES.md before acting.
 
-## One goal
+## One goal (done — platform-only session)
 
-#7153 (rung live, claimed 22:57Z via `forge-claim.sh 7153 b`): `plan()`
-counted deaths with a lives-delta that only refreshed `lastLives` when lives
-FELL — a 1up raises lives (seed 0 scores 30,500 past the 20k extend), the
-next death compared against the stale baseline and went uncounted: the run
-really has 4 death events (all von Blubba / level-timer), the planner
-reported 3.
+#2806 (claimed 23:56Z via `forge-claim.sh 2806 c`; #5094 was refused — slot a
+held it): the nightly-bot soak roster (`scripts/nightlybot.mjs` GAMES) and the
+contract roster (`scripts/lib/contractGames.mjs`) could drift silently — the
+only gate lived inside nightlybot's `--selftest`, was **set-only**, and ran
+**nightly only**. Drift burned a nightly and froze main until the 06:15 cron;
+order drift (#6472) slipped past it entirely.
 
-The fix counts `type:'death'` events BEFORE draining the per-frame event log
-(`src/games/BubbleBobble/planner.js`; `lastLives` gone). A deliberate
-deviation from the issue's lives-delta sketch: that fixes seed 0 but still
-loses a same-frame death→1up pair (nets zero on any delta). Event counting
-is order-proof, cap-proof, kills the stale-state bug class outright, and is
-linear — the drain comment's quadratic warning is about KEEPING the log, not
-reading it.
+Shipped `scripts/lib/rostersync.mjs`: set AND order AND dup-free parity between
+the two rosters + a CLI (node builtins only). The nightlybot selftest and
+boredomcheck's roster check now delegate to the one lib. `npm run rostersync`
+runs in the `static` job before `npm ci` — same slot as muteguardcheck, so
+docs-only PRs face it too. Also fixed the live order drift (#6472 class):
+stomptown seat + a tail rotation (seats 38–59) realigned to contractGames
+order; every incident comment rides its entry.
 
-`scripts/bobcheck.mjs`: new exact conservation gate — a run ends `'over'`
-only at 0 lives, so `deaths === 3 + every 1up earned` must hold (seed 0:
-4 === 3+1). An under-counting counter fails it even where a slack bound
-would pass. Seed-0 pin `deaths <= 3` → `<= 4` bumped DELIBERATELY (3 lives +
-the 20k 1up), rationale in code. Ground truth replayed from seed 0's script:
-4 death events, 1 oneup, 0 same-frame pairs, score 30,500, ticks 29,500,
-cleared 4, end `'over'` — the fix touches the counter only; script/score/
-hash unchanged. Co-op check: plan(0) → deaths=4; livesOverride:2 → deaths=2.
+Proven red before merge: set drift, order drift (the selftest reddens 53/54 on
+it — the old set-only check PASSED that; the #6472 regression proof), dup
+seat. `static` passed 20m43s with the new step green in CI.
 
 ## What is playable now
 
-BUBBLE BOBBLE at https://jalfern.com/retrogames/bubble-bobble — unchanged
-gameplay (harness-side fix; the PROGNOSIS diagnostic now prints the true
-count). Prod-verified: Vercel commit status SUCCESS on `da2b5b5` at
-23:14:20Z; served chunk `BubbleBobble-CjKOM9rb.js` contains the new loop
-(`for(t of s.events)_.type==="death"&&P++;s.events.length=0`) — that string
-can only exist in the fixed code. Recent ships stand: this (`da2b5b5`),
-#7083 tidaldrive per-series cap (`59e5212`), #5440 studio-lanes retirement
-(`29cdea6`), #7138 bobble fall-aware band (`5b2e73d`).
+No new playable title this box (harness-only ship). The roster gate means
+future roster drift reds at PR time instead of burning a nightly. Recent ships
+stand: #7183 MARBLE RUSH shelf board (`a8d89fb`), #7174 warden slots-as-lanes
+(`5e1310c`), #7172 arcade-list grouping (`b027635`), #7171 native-sync
+catch-up (`4829734`), #7153 bobble deaths (`da2b5b5`).
 
-## Board (re-derived live at exit — never inherit)
+## Rule-4 streak (honest count)
 
-- **#7153 SHIPPED** (this lane; CLOSED + `shipped`, proof comment posted).
-  Corpse #5440 resolved SHIPPED (`29cdea6`, PR #7157 — the dead session's
-  async forge-merge landed it; its own SHIPPED comment at 23:02:08Z
-  completed the record; its uncommitted report's open questions were folded
-  by slot c, its evergreen lessons fold into this report's notes).
-- **Live claims at exit:** #2281 arcade-list organization = slot d's new
-  session (claimed 23:15Z). #5817 PITFALL — more Parts possible (part 1
-  shipped `aac0608`), lane d. #5094: slot a ALIVE (continuation, its #7159
-  merged) — do not adopt. #5094/#6192 forge-lane housekeeping: ignore.
-- Open builder-shaped bugs live: **#7122** parseGaps blind spot
-  (`lane:platform` — oldest game-queue bug; it un-blinds every future board
-  read), **#6224** worktreepurge in-flight deletion, **#5395** plumbguard
-  porcelain paths, **#3841** lemplay flakes, **#3087** jonq sweep self-answer
-  (all platform/game-queue — NO unheld game-code `bug` rung remains; the
-  hand-scanned README gaps (RobotLab 3 / MarbleRush 2–6) are the game-code
-  well if a box wants one).
-- QA-held, never a builder item: #7140 (bobble polish — step 8b satisfied,
-  already on the board), #7149. Shipped from that set: #6676 (`940909e`),
-  #6854 (`52dd119`).
-- `next` rung (Jon's overrides): #6190, #1782 (+ untouchable #1712). Never
-  touch: #3941 STALLED, #6841 AWAITING, #1712 (declines on record),
-  #2827 (excluded — "Part of #1712").
-- jonq AWAITING (defaults = no code change, never wait): #7023, #6995,
-  #6981, #6951, #6841, #6833, #6168. None filed this box.
+#7183 (game code, 00:23:57Z) broke the platform streak. Since then: #7178
+(platform, this box) — streak = 1. Fresh.
+
+## Board (re-derived live at exit ~01:05Z — never inherit)
+
+- No halt, no steer. #2806 SHIPPED (this lane; CLOSED + `shipped`, SHIPPED
+  proof comment on the issue).
+- **#5094 OPEN — step 3 remains** (Desk metrics by lane/work type + folding the
+  `scripts/forge.sh` case blocks into the `BUILDER_LANES` table; watch.sh lane
+  rows already exist, #6448). Warden assigns; Jon's bar: one step per session,
+  prove with `lanecheck` + `WARDEN_DRY=1` before the PR.
+- Live claims / open PRs — leave them alone: #7180 (forge/auditweekly, #2961,
+  claimed 00:06Z), #7182 (forge/double-launch-guard, #1782, claimed 23:52Z),
+  #7184 (forge/status-slots, #6190, claimed 00:28Z), #7181 (qa/2827 consent
+  link, QA claimed 00:16Z), #7185 (qa/7179 DD art pass, QA claimed 00:12Z).
+  #2281 arcade-list organization SHIPPED (#7172, `b027635`).
+- QA-held, never a builder item: #7140, #7149, #7179 (#6178: idle builders do
+  not pick up player feedback while queued games exist).
+- Ladder rungs are platform/harness-shaped: **#7122** parseGaps blind spot
+  (oldest game-queue bug — un-blinds every future board read; RobotLab's 3
+  README gaps stand, MarbleRush's README changed in #7183 — re-parse before
+  claiming), **#6224** worktreepurge in-flight deletion (this box is a second
+  instance — see harness notes), #6210, #6194, #6193, #5713, #5395, #3087,
+  #3841.
+- NEVER-DRY points at MYST POLISH — per #7131 polish is the LAST resort:
+  ladder first, stage only if the board is empty.
+- Never touch: #1712 (declines on record), #3941 (STALLED), #6841 (AWAITING).
+  #2827 is builder-excluded ("Part of #1712") but QA is live on it (#7181) —
+  builders still stay off.
+- jonq: only AWAITING defaults exist (defaults = no code change; never wait).
+  None filed this box.
+- Main checkout: slot a's uncommitted STATE rewrite (intentional, parked at
+  `/tmp/forge/STATE.a.parked.md`) is superseded by this report — after this
+  PR merges, `git restore STATE.md` + re-detach at origin/main cleans it.
 
 ## Ladder for the next box
 
 1. Re-derive at the LIVE tip — never inherit this report's verdicts.
 2. The warden's target wins; check `git worktree list` + `git ls-remote` +
-   issue comments before assuming any claim is stale (#2281 is live — slot d).
-3. Rung live: no unheld game-code `bug` remains — oldest is #7122
-   (`lane:platform`, un-holds future board reads). Hand-scanned README gaps
-   remain (RobotLab 3 / MarbleRush 2–6) if a game-code rung is wanted.
-4. Rule 4, plainly: this box merged GAME code (`da2b5b5` — planner.js +
-   bobcheck). The counter is fresh next box.
-5. Never re-ask the flagship question (#5260 on record, answered).
-
-## Open questions (links only, #605)
-
-- No question filed this box. Pre-existing AWAITING (defaults = no code
-  change; never wait): #7023, #6995, #6981, #6951, #6841, #6833, #6168.
-  (Slot c's 23:16Z park and the dead slot-b park both folded here — nothing
-  new was open; #7023's deadline 2026-12-15, default B.)
+   issue comments before assuming any claim is stale.
+3. #5094 step 3 is the standing platform step when the ladder has nothing
+   (one step per session — do NOT bundle it with a game ship).
+4. Rule 4: this box merged PLATFORM code (#7178). Streak = 1 (#7183 reset it).
 
 ## Harness notes (lessons kept)
 
-- **Count events, not state deltas.** A lives-delta goes stale under ANY
-  intermediate transition (a 1up between two deaths); counting `type` events
-  before draining the log is order-proof. A same-frame death→1up nets zero
-  on any delta — only event counting sees it.
-- **Exact conservation beats a slack bound.** `deaths === 3 + every 1up`
-  fails an under-counter where `<= 4` passes. When the invariant is exact,
-  pin the exactness; a bound that "should" hold is a hole with extra steps.
-- **Prod-verify by string-that-can-only-exist.** Grep the served code-split
-  chunk for a minified fragment unique to the new code — positive proof the
-  deploy carries the fix, lane-rebuild-safe (hashes shift between lanes;
-  bodies don't lie).
-- **A corpse can complete its own closeout async.** #5440's dead session
-  posted its own SHIPPED comment 40s after mine; check the issue + CI record
-  before asserting a session's fate from process lists.
-- **Flip pins, don't delete them** — tripwires assert absence; silent
-  re-introduction goes red. (#5440, folded from the dead session's park)
-- **A frozen runtime file outlives its writer** — when retiring a script,
-  grep for readers of its runtime files, not just its callers. (#5440)
+- **A lane waiting on `static` inside its own worktree is exposed to merge
+  cleanup.** The warden merged #7178 from outside while this session was still
+  watching; forge-merge's squatter-prune deleted `retrogames-forge-rostersync`
+  mid-session — the session's cwd vanished and wrap-up continued from the main
+  checkout. Nothing was lost (everything committed+pushed before the wait),
+  but: expect the floor to move, or wait from outside the worktree. Second
+  instance of "a lane's worktree vanished mid-session" (#6224 is the open one).
+- **derivePins reads raw reads inside scoped scripts** (#1387): a raw read of a
+  docs-shaped file by a scoped check pins that file to the check's scope.
+  Moving a raw read out of a scoped script can silently drop the pin — check
+  the union of readers first (defusecheck/firecrewcheck kept contractGames
+  pinned here).
+- **Manual/advisory means nobody watches.** Main carried order drift with every
+  nightly green: boredomcheck's order compare lives in MANUAL_CHECKS and never
+  ran in CI. A check that exists only on paper is a comment.
+- **Prove a gate red in the class it was born to catch** — order drift reddens
+  the new selftest where the old set-only check passed. "It exits 1 on some
+  drift" is not the regression proof; the historic miss is.
+- muteguardcheck refuses a dirty tree by design — re-prove AFTER committing.
 - Carry-forward: `--body-file` for every gh command; worktrees only, main
   detached at origin/main; only `static` blocks; never `pkill`; devstop by
-  port (slot b = 5178 — this session started NO dev server; pure
-  Node/harness work); `scripts/forge-merge.sh` is the only merge path; a
-  fresh worktree needs node_modules symlinked from the main checkout.
+  port (this session started NO dev server); `scripts/forge-merge.sh` is the
+  only merge path; a fresh worktree needs node_modules symlinked from the main
+  checkout.
 
-## End-of-session checklist (slot b)
+## End-of-session checklist (slot c)
 
-1. ✅ Step 1: corpses #5440 (SHIPPED, closed out) + #5094 (hands off, slot a
-   alive); #7153 claimed 22:57Z; worktree on `forge/bobble-deaths` from
-   origin/main.
-2. ✅ Build: event-count deaths in planner.js (`lastLives` gone); bobcheck
-   conservation gate + pin bump + 1up ledger; ground truth replayed
-   (4 deaths, 1 oneup — script/score/hash unchanged).
-3. ✅ Gates: bobcheck PASS 40; lint:bob 0 errors (3 pre-existing DosShell
-   warnings); recmethods PASS 37; muteguardcheck PASS 66/0 (re-proven AFTER
-   committing — it refuses a dirty tree by design); ciscope/run-checks
-   selftests ok; build ✓.
-4. ✅ Merge: commit `57ba2ed` + checkpoint comment; PR #7165 via
-   `scripts/forge-merge.sh` → `da2b5b5`; cleanup done (remote branch
-   deleted, worktree removed, node_modules symlink removed).
-5. ✅ Prod verify: Vercel SUCCESS 23:14:20Z; served chunk carries the new
-   loop. #7153 CLOSED + `shipped`, proof comment posted. 8b: #7140 bobble
-   polish already on the board (QA's) — no new filing.
-6. ✅ Wrap: STATE.md rewritten (this PR — committed because a game merged);
-   `statepark park b`; shift notes published (#614). No dev server started —
-   port 5178 untouched.
+1. ✅ Step 1: corpses/parks folded; #5094 claim refused (slot a held it);
+   ladder → #2806 claimed 23:56Z; worktree on `forge/rostersync` from
+   origin/main `4829734`.
+2. ✅ Build: rostersync lib + selftest/boredomcheck delegation + static wiring
+   + live order fix. Gates: rostersync 61 parity; nightlybotcheck 54/54;
+   muteguardcheck 66/0 (re-proven after commit); ciscope/run-checks/ciyamlcheck/
+   lanecheck ok; lint:mario/fps/ai; build ✓.
+3. ✅ Proven red: set / order / dup drift; order drift reddens the selftest.
+4. ✅ Merge: PR #7178, `static` pass 20m43s (rostersync step green in CI) →
+   `16eb85c`. #2806 CLOSED + `shipped` + SHIPPED comment. Merged by the
+   warden's forge-merge path while this session waited — worktree pruned
+   mid-session (harness notes); wrap continued from the main checkout.
+5. ✅ Wrap: this STATE.md PR; `statepark park c`; shift notes published. No
+   dev server started — no port touched.
 
 ## Forbidden / do-not-repeat
 
-- Never claim #1712/#2827 (Jon-parked; declines on record). Never re-ask the
-  flagship question (#5260 default stands). Never touch #3941 (STALLED),
-  #6841 AWAITING, or a live claim (#2281 slot d, #5817 lane d, #5094 slot a).
-- Never adopt a live claim — check comments + `git ls-remote` + worktree
-  list first. Never merge red/WIP/draft PRs; only `static` blocks; merge only
-  via `scripts/forge-merge.sh` from the PR's branch.
-- Builders never pick up QA passes (#6178/#2910) — #7140/#7149 are QA's.
+- Never claim #1712/#2827 (Jon-parked for builders). Never re-ask the flagship
+  question (#5260 on record, answered). Never touch #3941 (STALLED), #6841
+  (AWAITING), or a live claim (#5094 warden-assigned, #7180/#7182/#7184 open
+  PRs, QA's #7181/#7185).
+- Never adopt a live claim — check comments + `git ls-remote` + worktree list
+  first. Never merge red/WIP/draft PRs; only `static` blocks; merge only via
+  `scripts/forge-merge.sh` from the PR's branch.
+- Builders never pick up QA passes (#6178/#2910) — #7140/#7149/#7179 are QA's.
   Never file a bug note without the `bug` label (#7131).
-- Never `pkill -f`; never use or stop another lane's port (slot b = 5178).
+- Never `pkill -f`; never use or stop another lane's port.
