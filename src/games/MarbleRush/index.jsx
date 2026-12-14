@@ -17,6 +17,7 @@ import { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_
 import { moverDeck, sweeperBar, STAGES, MARBLE_R, FALL_Y } from './course.js'
 import { plateTone, skyAmbience } from './plates.js'
 import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, stationAt, overtakeFlip, loadGhosts, saveGhost, loadGhostOn, saveGhostOn } from './ghost.js'
+import { RIVALS, rivalPace, rivalU, rivalHop } from './rivals.js'
 import { makeSky, makeEnv, makeClouds, makeFallFX, DECK_DROP, buildStage, makeBumper, makeDeck, makeBar, makeGate, makeMarble, makeGoal, makeSparks, sparkSpawn, sparkStep, SKY_PALETTES } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -29,7 +30,7 @@ const MESSAGES = [
     'TIME THE SWEEPING BARS · THE OPEN SIDE WAITS',
     'SPACE / A: TRICK HOP — SKIPS BARS, COSTS SPEED',
     'HOLD A AIRBORNE: EVERY SPIN LANDED = +150',
-    'G: HIDE THE GHOST — RACE THE SHELF ALONE',
+    'G: HIDE GHOST & RIVAL — RACE THE SHELF ALONE',
     'GATES ARM FOR SHELVES 6 TO 10 · FALL LATE, RETURN AT THE GATE',
     'GOLD SILVER BRONZE · TEN SKY SHELVES',
 ]
@@ -136,6 +137,13 @@ const MarbleRushGame = () => {
         ghostMarble.mesh.material.emissiveIntensity = 0.55
         ghostMarble.mesh.visible = false
         scene.add(ghostMarble.mesh)
+        // the rival (#7149 item 1, rival half): the shelf's resident — a named,
+        // opaque, tinted pace phantom racing beside you. Same swirl sphere as
+        // the player's chrome, no shadow (it rides its own synthesized pace,
+        // not the deck), tinted per shelf by armRival below.
+        const rivalMarble = makeMarble(null)
+        rivalMarble.mesh.visible = false
+        scene.add(rivalMarble.mesh)
         // ghost juice (#7149): a dissolving trail of light dots behind the
         // ghost — the pace made visible. A ring buffer of the ghost's world
         // poses; each instance scales down with its age, so the tail fades
@@ -203,7 +211,31 @@ const MarbleRushGame = () => {
         let ghostTumble = 0
         let ghostSign = 0              // last delta side (-1 ahead, +1 behind); 0 = no reading yet this run
         let deltaPop = 0               // overtake-pop timer (s): the GHOST box pulses on a sign flip (#7149)
-        let ghostOn = loadGhostOn(localStorage) // visibility toggle (#7149): G hides the best-run memory; shell-side only — the sim never sees it
+        let ghostOn = loadGhostOn(localStorage) // visibility toggle (#7149): G hides the best-run memory AND the shelf's rival; shell-side only — the sim never sees it
+
+        // rival state (#7149 item 1, rival half) — all shell-side; the sim
+        // never sees any of it, so stateHash and every pinned bot line survive
+        let rivalDef = null             // this shelf's resident (roster entry)
+        let rivalSheet = null           // its pace sheet: { x, gaps, finish, def }
+        let rivalRoll = 0               // its wheel angle, integrated from ground distance
+        let rivalLastS = 0
+
+        // the stage handshake: arm this shelf's resident — synthesize its pace
+        // sheet once, tint its marble and pace mark, hide it until the run starts
+        function armRival(idx) {
+            rivalDef = RIVALS[idx]
+            rivalSheet = rivalPace(courseFor(idx), rivalDef)
+            rivalRoll = 0
+            rivalLastS = 0
+            rivalMarble.mesh.material.color.set(rivalDef.tint)
+            rivalMarble.mesh.material.emissive.set(rivalDef.glow)
+            rivalMarble.mesh.visible = false
+            const rm = hudRef.current.rmark
+            if (rm) {
+                rm.style.backgroundColor = rivalDef.tint
+                rm.style.boxShadow = `0 0 6px ${rivalDef.tint}`
+            }
+        }
 
         // the stage's ghost, if a best run was ever recorded for it
         const ghostFor = (idx) => {
@@ -246,6 +278,8 @@ const MarbleRushGame = () => {
                 marble.mesh.material.needsUpdate = true
                 ghostMarble.mesh.material.envMap = env
                 ghostMarble.mesh.material.needsUpdate = true
+                rivalMarble.mesh.material.envMap = env
+                rivalMarble.mesh.material.needsUpdate = true
                 scene.environment = env
                 envStage = course.sky
             }
@@ -353,10 +387,11 @@ const MarbleRushGame = () => {
             ghost: (on) => audioController.playSweep(on ? 330 : 520, on ? 520 : 330, 0.09, 'triangle', 0.07),
         }
 
-        // Ghost visibility toggle (#7149): G hides the best-run memory — the
-        // mesh, its trail, the pace mark and the GHOST delta all go dark
-        // together (the draw loop gates on `ghostOn`); the sim never sees any
-        // of it. Hiding resets the sign memory, so the first reading after it
+        // Ghost visibility toggle (#7149): G hides the best-run memory AND the
+        // shelf's rival — the mesh, its trail, the pace mark, the GHOST delta
+        // and the RIVAL readout all go dark together (the draw loop gates on
+        // `ghostOn`); the sim never sees any of it. "Race the shelf alone" means
+        // alone. Hiding resets the sign memory, so the first reading after it
         // comes back is quiet again — no stale overtake pop. The choice
         // persists to the store (loadGhostOn/saveGhostOn in ghost.js).
         function toggleGhost() {
@@ -449,6 +484,7 @@ const MarbleRushGame = () => {
             ghostTumble = 0
             ghostSign = 0
             deltaPop = 0
+            armRival(idx)
             trailHead = 0
             trailN = 0
             trailMesh.visible = false
@@ -639,6 +675,32 @@ const MarbleRushGame = () => {
                 } else { ghostMarble.mesh.visible = false; trailStep(false, false) }
             } else { ghostMarble.mesh.visible = false; trailStep(false, false) }
 
+            // the rival (#7149 item 1): the shelf's resident at its synthesized
+            // pace — same pointOf lift as the player, opaque in its own tint,
+            // shadowless, colliding with nothing. It hops the gaps (a sine arc
+            // over the hole) and weaves inside the deck; its clock is the same
+            // axis as yours, so stationAt places it and deltaAt reads it. The G
+            // toggle hides it with the rest of the racing presence — "race the
+            // shelf alone" means alone.
+            if (rivalSheet && ghostOn && screenRef.current !== 'attract') {
+                const rs = stationAt(rivalSheet.x, gs.t)
+                const ru = rivalU(rivalDef, course, rs)
+                const rh = rivalHop(rivalSheet.gaps, rs)
+                const rh0 = course.headingOf(rs)
+                const rb = course.bankOf(rs)
+                const rq = course.pointOf(rs, ru, rh)
+                const rnx = -Math.cos(rh0) * Math.sin(rb)
+                const rny = Math.cos(rb)
+                const rnz = Math.sin(rh0) * Math.sin(rb)
+                rivalMarble.mesh.position.set(rq.x + rnx * mr, rq.y + rny * mr, rq.z + rnz * mr)
+                const rds = rs - rivalLastS
+                rivalLastS = rs
+                rivalRoll += rds / MARBLE_R
+                rivalMarble.mesh.rotation.y = rivalRoll * 0.9
+                rivalMarble.mesh.rotation.x = rh0
+                rivalMarble.mesh.visible = true
+            } else rivalMarble.mesh.visible = false
+
             // bumper rings relax after their pop
             for (const bm of bumpers) {
                 const s0 = bm.userData.ring.scale.x
@@ -706,6 +768,15 @@ const MarbleRushGame = () => {
                     hud.gmark.style.opacity = 0.9
                 } else hud.gmark.style.opacity = 0
             }
+            // the rival's pace mark (#7149 item 1): where the shelf's resident
+            // is at this moment of your clock, ticked along in its own tint.
+            if (hud.rmark) {
+                const at = rivalSheet && ghostOn && screenRef.current !== 'attract' && gs.t > 0.6 ? stationAt(rivalSheet.x, gs.t) : null
+                if (at != null) {
+                    hud.rmark.style.left = `${Math.max(0, Math.min(100, (at / course.len) * 100))}%`
+                    hud.rmark.style.opacity = 0.9
+                } else hud.rmark.style.opacity = 0
+            }
             if (hud.best) hud.best.textContent = bestRef.current[gs.stageIdx] != null ? `BEST ${fmt(bestRef.current[gs.stageIdx])}` : `PAR ${fmt(course.par)}`
             if (hud.delta) {
                 // the race is legible: signed seconds ahead (−, green) or
@@ -742,6 +813,22 @@ const MarbleRushGame = () => {
                     hud.delta.style.transform = ''
                     hud.delta.style.textShadow = ''
                 }
+            }
+            if (hud.rdelta) {
+                // the rival's own signed readout (#7149 item 1): NAME ±seconds
+                // against you at your station — green ahead, amber behind, the
+                // same language as the GHOST line. Hidden with the rest when
+                // the toggle is off: a dark box is the promise nothing races you.
+                const racing = rivalSheet && ghostOn && screenRef.current !== 'attract' && !gs.falling && gs.t > 0.6
+                if (racing) {
+                    const d = deltaAt(rivalSheet.x, gs.t, gs.s)
+                    if (d != null) {
+                        const ahead = d <= 0
+                        hud.rdelta.textContent = `${rivalDef.name} ${ahead ? '−' : '+'}${Math.abs(d).toFixed(2)}`
+                        hud.rdelta.style.color = ahead ? '#7df0a8' : '#ffb26e'
+                        hud.rdelta.style.opacity = 1
+                    }
+                } else hud.rdelta.style.opacity = 0
             }
             if (hud.count) {
                 if (gs.phase < 1 && screenRef.current === 'play') {
@@ -879,6 +966,17 @@ const MarbleRushGame = () => {
                     // ghost visibility toggle (#7149): the switch state
                     on: ghostOn,
                 }),
+                // the rival's wiring (#7149 item 1): is the shelf's resident
+                // armed, is its mesh racing, what does its readout say
+                rivalView: () => ({
+                    has: !!rivalSheet,
+                    name: rivalDef ? rivalDef.name : null,
+                    vis: rivalMarble.mesh.visible,
+                    px: rivalMarble.mesh.position.x, py: rivalMarble.mesh.position.y, pz: rivalMarble.mesh.position.z,
+                    delta: hudRef.current.rdelta ? hudRef.current.rdelta.textContent : '',
+                    dOp: hudRef.current.rdelta ? hudRef.current.rdelta.style.opacity : '',
+                    mark: hudRef.current.rmark ? { op: hudRef.current.rmark.style.opacity, left: hudRef.current.rmark.style.left } : null,
+                }),
             }
             mountDbg({
                 title: 'MARBLE RUSH',
@@ -902,6 +1000,7 @@ const MarbleRushGame = () => {
                     ghostTumble = 0
                     ghostSign = 0
                     deltaPop = 0
+                    armRival(gs.stageIdx)
                     trailHead = 0
                     trailN = 0
                     trailMesh.visible = false
@@ -994,9 +1093,11 @@ const MarbleRushGame = () => {
                     </div>
                     <div ref={setHud('clock')} className="mt-1 bg-black/45 border border-sky-300/30 rounded px-3 py-1 text-sm">0:00.00</div>
                     <div ref={setHud('delta')} className="mt-1 bg-black/45 border border-sky-300/30 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0 }}>GHOST</div>
+                    <div ref={setHud('rdelta')} className="mt-1 bg-black/45 border border-sky-300/30 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0 }}>RIVAL</div>
                 </div>
                 <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
                     <div ref={setHud('gmark')} className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-sky-100" style={{ left: '0%', opacity: 0, boxShadow: '0 0 6px rgba(191,224,255,0.9)' }} />
+                    <div ref={setHud('rmark')} className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full" style={{ left: '0%', opacity: 0, backgroundColor: '#ffb84d', boxShadow: '0 0 6px #ffb84d' }} />
                     <div className="h-2.5 rounded bg-black/50 border border-sky-300/30 overflow-hidden">
                         <div ref={setHud('prog')} className="h-full bg-gradient-to-r from-sky-300 to-amber-300" style={{ width: '0%' }} />
                     </div>

@@ -55,6 +55,11 @@ Monkey Ball / Marble Blast, with none of their names, courses or art.
   fall→retry, post-gate fall → "THE GATE REMEMBERS" → Space respawns at the
   gate, `?` PauseOverlay, stick pad (`VirtualControls`), `tapStart`, trick
   pops (SPIN ×n mid-air, TRICK ×n +pts banking, LOST ×n on a gap-fall).
+- `rivals.js` — the shelf's residents (#7149 item 1, rival half): pure, seeded,
+  no THREE. One named rival per shelf, each with its own tint and a synthesized
+  pace curve (wobble + kick/punch character terms) integrated to a [station,
+  clock] staircase calibrated inside the gold→silver medal band — ghost.js's
+  `stationAt`/`deltaAt` drive it unchanged. The sim never sees any of it.
 
 ## Determinism
 
@@ -68,7 +73,7 @@ on purpose.
 ## Verify
 
 ```bash
-npm run rollercheck                 # 78 checks: rules, verbs, win-by-bot, parity bridge, surface tone, trick hop, trick spin
+npm run rollercheck                 # 124 checks: rules, verbs, win-by-bot, parity bridge, surface tone, trick hop, trick spin, ghost, rivals
 npm run rollercheck -- --browser  #  + 13 Chrome-drive checks incl. the gate-flow UX
 node scripts/rollercheck.mjs --mutate            # edge fall muted     → red
 node scripts/rollercheck.mjs --mutate=budget    # grip budget muted   → red
@@ -76,6 +81,8 @@ node scripts/rollercheck.mjs --mutate=sweep     # bar knock muted     → red
 node scripts/rollercheck.mjs --mutate=gate      # gate arming muted   → red
 node scripts/rollercheck.mjs --mutate=hop       # trick hop muted     → red
 node scripts/rollercheck.mjs --mutate=spin      # trick spin muted    → red
+node scripts/rollercheck.mjs --mutate=ghost     # ghost cap muted     → red
+node scripts/rollercheck.mjs --mutate=rival     # rival finish calibration muted → red
 CONTRACT_ONLY=marble-rush npm run contractcheck
 ```
 
@@ -139,3 +146,16 @@ off the bot; humans earn it differently.
 6. ~~Table select paging shelf UI~~ shipped (#7149 item 4): the attract shows
    all ten shelves as badged tiles (medal / ghost ring / best); the ◀ ▶ cycle
    remains for keyboard and stick play.
+7. Named rival marble — **CLOSED by #7149 (the rival half of item 1)**: every
+   shelf has a resident (`rivals.js`, pure — seeded, no THREE, no store). A
+   named, tinted pace phantom with its own synthesized curve — wobble plus
+   kick/punch character terms — integrated to a staircase calibrated inside the
+   gold→silver medal band, so the rival is a real contest and never a math
+   problem. It races beside you as an opaque marble: its own weave inside the
+   deck half-width, a sine hop over every gap, a RIVAL Δ readout (green ahead /
+   amber behind) and a tinted pace mark on the progress bar; ghost.js's
+   `stationAt`/`deltaAt` drive it unchanged. Render-only: the sim never sees
+   any of it, so stateHash, autoPad and every pinned bot line are byte-identical
+   (rollercheck [8c] + `--mutate=rival`). The G toggle hides it with the ghost —
+   "race the shelf alone" means alone. What remains honest: the rival is a pace
+   reference, not an obstacle — it collides with nothing, including you.

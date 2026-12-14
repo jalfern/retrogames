@@ -14,6 +14,10 @@
 // playback, crossing staircase, signed delta, corrupt-proof store) gated in
 // Node; the Chrome half seeds a synthetic ghost and proves the cabinet wires
 // it — mesh placed, recording banking, delta reading AHEAD of a slower ghost.
+// [8c] is the shelf's rivals (#7149 item 1, rival half): the pure roster, the
+// synthesized pace sheets (monotone, calibrated to the medal band, shaped not
+// linear), the weave/hop containment, and the law that keeps them render-only
+// — the sim never sees them, so every pinned hash survives.
 //
 // Run: npm run rollercheck                           (CI half, Node-only)
 //      npm run rollercheck -- --browser              (+ Chrome drive, lane-run)
@@ -48,6 +52,9 @@ if (MUT) {
         spin: { from: 'gs.spinAcc += SPIN_RATE * DT', to: 'gs.spinAcc += 0', note: 'trick spin muted' },
         // the ghost recording cap dies — a stalled run balloons the store (#7136)
         ghost: { file: 'ghost.js', from: 'if (rec.length >= REC_CAP * 3) return rec', to: 'if (false) return rec', note: 'ghost recording cap muted' },
+        // the rival's finish calibration dies — every resident runs the raw
+        // unit-speed integration instead of landing on its medal-band time (#7149)
+        rival: { file: 'rivals.js', from: 'const scale = finish / tRaw', to: 'const scale = 1', note: 'rival finish calibration muted' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -60,6 +67,7 @@ if (MUT) {
 
 const { STAGES } = await import('../src/games/MarbleRush/course.js')
 const { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, HOP_V, HOP_COST, TRICK_SCORE } = await import('../src/games/MarbleRush/sim.js')
+const R = await import('../src/games/MarbleRush/rivals.js')
 
 const drive = (gs, maxS, padFn = null) => {
     let g = 0
@@ -535,6 +543,109 @@ const G = await import('../src/games/MarbleRush/ghost.js')
     let threw = false
     try { G.saveGhostOn(hostile, false); G.loadGhostOn(hostile) } catch { threw = true }
     ok('GHOST: the toggle never throws in private mode and degrades to on', !threw && G.loadGhostOn(hostile) === true)
+}
+
+console.log('\n[8c] the shelf\'s rivals (#7149 item 1, the rival half)')
+
+// the roster: one resident per shelf, unique names, valid tints, and every
+// finish calibrated inside the gold→silver band of its shelf — a real contest,
+// never a math problem
+{
+    ok('RIVAL: one resident per shelf', R.RIVALS.length === STAGE_COUNT)
+    const names = new Set(R.RIVALS.map((r) => r.name))
+    ok('RIVAL: the roster names are unique', names.size === R.RIVALS.length)
+    const hex = /^#[0-9a-f]{6}$/i
+    ok('RIVAL: every tint and glow is a valid hex', R.RIVALS.every((r) => hex.test(r.tint) && hex.test(r.glow)))
+    ok('RIVAL: every finish lands in its shelf\'s gold→silver band', R.RIVALS.every((r, i) => {
+        const f = R.rivalFinish(r)
+        return f >= STAGES[i].medals[0] - 0.01 && f <= STAGES[i].medals[1] + 0.01
+    }))
+}
+
+// the pace sheet, per shelf: the ghost's own staircase shape — monotone in both
+// axes, start at the line, landing exactly on the calibrated finish, and never
+// a plain linear glide (the wobble and the character terms give each resident
+// its own shape)
+{
+    let allMono = true, allLand = true, allShape = true, allStart = true
+    for (let i = 0; i < STAGE_COUNT; i++) {
+        const course = courseFor(i)
+        const def = R.RIVALS[i]
+        const sheet = R.rivalPace(course, def)
+        if (JSON.stringify(sheet.x) !== JSON.stringify(R.rivalPace(course, def).x)) allStart = false // deterministic
+        const x = sheet.x
+        if (x[0][0] !== 0 || x[0][1] !== 0) allStart = false
+        const last = x[x.length - 1]
+        if (Math.abs(last[0] - course.len) > 1e-9 || Math.abs(last[1] - sheet.finish) > 0.01) allLand = false
+        for (let j = 1; j < x.length; j++) {
+            if (x[j][0] <= x[j - 1][0] || x[j][1] <= x[j - 1][1]) allMono = false
+        }
+        // not a linear glide: some sample deviates from finish·s/len by a real margin
+        let dev = 0
+        for (const [s, t] of x) dev = Math.max(dev, Math.abs(t - (sheet.finish * s) / course.len))
+        if (dev < 0.05) allShape = false
+    }
+    ok('RIVAL: the pace sheets are deterministic (same course + def ⇒ same sheet)', allStart)
+    ok('RIVAL: every staircase starts at the line and lands on the calibrated finish', allLand)
+    ok('RIVAL: every staircase is monotone in station and clock', allMono)
+    ok('RIVAL: every resident has a pace shape, not a linear glide', allShape)
+}
+
+// the weave and the hop: the rival stays inside the deck it rides, and it hops
+// the holes instead of swallowing them
+{
+    let inside = true, alive = true, hopOk = true, hopOff = true
+    for (let i = 0; i < STAGE_COUNT; i++) {
+        const course = courseFor(i)
+        const def = R.RIVALS[i]
+        const sheet = R.rivalPace(course, def)
+        let maxU = 0
+        for (let s = 1; s < course.len; s += 3.7) {
+            const u = R.rivalU(def, course, s)
+            const hw = course.halfWidthOf(s)
+            if (Math.abs(u) > hw * def.weave + 1e-6 || Math.abs(u) > hw + 1e-6) inside = false
+            maxU = Math.max(maxU, Math.abs(u))
+            const h = R.rivalHop(sheet.gaps, s)
+            if (h < 0) hopOk = false
+            const inGap = sheet.gaps.some(([g0, g1]) => s > g0 && s < g1)
+            if (!inGap && h !== 0) hopOff = false
+        }
+        if (maxU < 0.1) alive = false
+        // every gap range carries a real arc: the midpoint peaks near the top
+        for (const [g0, g1] of sheet.gaps) {
+            const peak = R.rivalHop(sheet.gaps, (g0 + g1) / 2)
+            if (peak < 0.9) hopOk = false
+        }
+    }
+    ok('RIVAL: the weave stays inside the deck half-width', inside)
+    ok('RIVAL: the weave is alive — every resident moves laterally', alive)
+    ok('RIVAL: the hop arc peaks over every gap and never dips below the deck', hopOk)
+    ok('RIVAL: the hop arc is flat exactly where the deck carries', hopOff)
+}
+
+// the readout: ghost.js's deltaAt drives a rival's staircase unchanged — even
+// at the line, and at the rival's own finish
+{
+    const course = courseFor(3)
+    const sheet = R.rivalPace(course, R.RIVALS[3])
+    const dEnd = G.deltaAt(sheet.x, sheet.finish, course.len)
+    const dStart = G.deltaAt(sheet.x, 0, 0)
+    ok('RIVAL: deltaAt reads even at the rival\'s own finish', dEnd != null && Math.abs(dEnd) < 0.01)
+    ok('RIVAL: deltaAt reads even at the start line', dStart != null && Math.abs(dStart) < 0.01)
+    ok('RIVAL: stationAt places the rival mid-run', (() => {
+        const at = G.stationAt(sheet.x, sheet.finish / 2)
+        return at > 0 && at < course.len
+    })())
+}
+
+// the determinism law: rivals are render-only. The module is pure (no
+// Math.random, no THREE), and the sim never imports or mentions it — so
+// stateHash, autoPad and every pinned bot line are untouched by design
+{
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/games/MarbleRush/rivals.js'), 'utf8')
+    ok('RIVAL: rivals.js is pure — no Math.random call, no THREE import', !/Math\.random\s*\(/.test(src) && !/from ['"]three/.test(src))
+    const simSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/games/MarbleRush/sim.js'), 'utf8')
+    ok('RIVAL: the sim never sees the rivals', !/rival/i.test(simSrc))
 }
 
 if (BROWSER) {
