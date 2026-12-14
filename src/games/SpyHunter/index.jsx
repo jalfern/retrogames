@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash, isRiver, inBridge, inRiver } from './sim.js'
+import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash, isRiver, inBridge, inRiver, scriptFor } from './sim.js'
 import { STAGES } from './script.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES } from './attract.js'
@@ -1435,6 +1435,9 @@ const SpyHunterGame = () => {
                         // a stage jump is a scene swap: the road's traffic and
                         // its ordnance do not follow the car into the factory
                         gs.stage = opts.stage; gs.stageT = 0; gs.spawnIdx = 0
+                        // …and the table re-resolves with the jump (#7343): a
+                        // jump must never fire the previous stage's traffic
+                        gs.script = scriptFor(gs.stage, gs.loop)
                         gs.ents.length = 0; gs.eshots.length = 0; gs.oils.length = 0
                         gs.smokes.length = 0; gs.crates.length = 0; gs.shots.length = 0
                         gs.missilesFly.length = 0; gs.bonusT = 0; gs.bonusAlive = false

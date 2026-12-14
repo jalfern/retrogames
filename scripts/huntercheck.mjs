@@ -14,7 +14,7 @@
 //                                     # a surviving mutant means a check
 //                                     # stopped touching the code
 import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash, FAC_TYPES } from '../src/games/SpyHunter/sim.js'
-import { STAGES, L1, L2, L3 } from '../src/games/SpyHunter/script.js'
+import { STAGES, L1, L2, L3, stageEvents } from '../src/games/SpyHunter/script.js'
 import { plan, decide } from '../src/games/SpyHunter/planner.js'
 import fs from 'node:fs'
 
@@ -25,34 +25,60 @@ const ok = (c, m) => { if (c) pass++; else fails.push(m) }
 const section = (s) => console.log(`\x1b[1m${s}\x1b[0m`)
 const LANES = [L1, L2, L3]
 
+// Project one road stage as data: a ghost camera drives the real step() and
+// the laws are read off the world — oil seal, wall spawns, which scripted
+// types reach the driving row, and how many spawns the loop actually booked.
+// `events` is the table the stage is expected to fire: the base script on
+// loop 0, the merged script on a deepened loop (#7343) — the law is the
+// same, the data is not.
+const projectRoad = (s, loop, events) => {
+    const st = STAGES[s]
+    const g = makeGame(s, loop)
+    let maxSeal = 0, sealedAt = -1, wallSpawn = 0
+    const seen = new Set()
+    const spawns = new Set()
+    for (let t = 0; t < st.ticks + 300; t++) {
+        g.player.invuln = 99   // the ghost is a camera, not a casualty
+        // …and a camera the pit mechanics cannot drag: sweepers push and
+        // rambler pits shove a NON-STEERING ghost toward the verge, and the
+        // tracking cars then follow it off-road — camera noise, not a data
+        // violation. The law ("nothing spawns off-road") is measured from a
+        // road-centered reference car.
+        g.player.x = 112
+        step(g, {})
+        // nothing spawns inside a car already on the road, or off-road
+        // (the heli flies over the river — its spawn line is the sky)
+        for (const e of g.ents) {
+            spawns.add(e.id)
+            if (e.y > -18 && e.y < PY && e.type !== 'heli') {
+                if (e.x < ROAD_L + 12 || e.x > ROAD_R - 12) wallSpawn++
+            }
+            if (e.state === 'run' && e.y > PY - 30) seen.add(e.type)
+        }
+        // lane sealing: how many lane lines does oil currently cover
+        // in the window where the player must already have committed?
+        const win = g.oils.filter((o) => o.y > PY - 120 && o.y < PY - 20)
+        const blocked = LANES.filter((lx) => win.some((o) => Math.abs(o.x - lx) < o.w / 2 + 4))
+        if (blocked.length > maxSeal) { maxSeal = blocked.length; sealedAt = t }
+        g.events.length = 0
+    }
+    return { maxSeal, sealedAt, wallSpawn, seen, spawns: spawns.size }
+}
+
 // ---------------------------------------------------------------- road audit ----
 section('ROAD AUDIT (the script is projected, not trusted)')
 {
     for (let s = 0; s < STAGES.length; s++) {
         const st = STAGES[s]
         if (st.kind === 'factory' || st.kind === 'river') continue   // the intermissions have their own audits below
-        const g = makeGame(s)
-        let maxSeal = 0, sealedAt = -1, spawnInCar = 0, wallSpawn = 0
-        for (let t = 0; t < st.ticks + 300; t++) {
-            g.player.invuln = 99   // the ghost is a camera, not a casualty
-            step(g, {})
-            // nothing spawns inside a car already on the road, or off-road
-            // (the heli flies over the river — its spawn line is the sky)
-            for (const e of g.ents) {
-                if (e.type === 'heli') continue
-                if (e.y > -18 && e.y < PY) {
-                    if (e.x < ROAD_L + 12 || e.x > ROAD_R - 12) wallSpawn++
-                }
-            }
-            // lane sealing: how many lane lines does oil currently cover
-            // in the window where the player must already have committed?
-            const win = g.oils.filter((o) => o.y > PY - 120 && o.y < PY - 20)
-            const blocked = LANES.filter((lx) => win.some((o) => Math.abs(o.x - lx) < o.w / 2 + 4))
-            if (blocked.length > maxSeal) { maxSeal = blocked.length; sealedAt = t }
+        const pr = projectRoad(s, 0, st.events)
+        ok(pr.maxSeal <= 2, `stage ${s + 1}: oil sealed ${pr.maxSeal} lanes at t=${pr.sealedAt} — three-wide oil is an execution, not a hazard`)
+        ok(pr.wallSpawn === 0, `stage ${s + 1}: ${pr.wallSpawn} cars spawned inside the walls/river`)
+        // every scripted car actually reaches the player's row
+        for (const type of ['laker', 'rambler', 'sweeper', 'killer', 'traffic', 'heli', 'supporter']) {
+            if (!st.events.some((e) => e.type === type)) continue
+            ok(pr.seen.has(type), `stage ${s + 1}: scripted ${type} never reached the driving row`)
         }
-        ok(maxSeal <= 2, `stage ${s + 1}: oil sealed ${maxSeal} lanes at t=${sealedAt} — three-wide oil is an execution, not a hazard`)
-        ok(wallSpawn === 0, `stage ${s + 1}: ${wallSpawn} cars spawned inside the walls/river`)
-        void spawnInCar
     }
     // supplies exist per stage: at least one missile crate and the boat that
     // makes missiles matter
@@ -68,22 +94,43 @@ section('ROAD AUDIT (the script is projected, not trusted)')
         for (let t = 0; t < 900; t++) { g.player.invuln = 99; step(g, {}); fires += g.events.filter((e) => e.type === 'boatfire').length; g.events.length = 0 }
         ok(fires > 0, 'the gunboat never fired once — the missile has no reason to exist')
     }
-    // every scripted car actually reaches the player's row
-    for (let s = 0; s < STAGES.length; s++) {
-        if (STAGES[s].kind === 'factory' || STAGES[s].kind === 'river') continue
-        const g = makeGame(s)
-        const seen = new Set()
-        for (let t = 0; t < STAGES[s].ticks + 300; t++) {
-            g.player.invuln = 99
-            step(g, {})
-            for (const e of g.ents) if (e.state === 'run' && e.y > PY - 30) seen.add(e.type)
-            g.events.length = 0
+}
+
+// ------------------------------------------------- the deepened road (#7343) ----
+section('THE DEEPENED ROAD (loops ≥ 1: the overlay is data, audited like the base)')
+{
+    // the density law: loop 0 IS the base table; every deepened loop fires
+    // strictly more road spawns; the base table survives every merge (the
+    // crate/boat contract is law across loops); and the deepening SATURATES —
+    // an endless road is an unwinnable road, so loop 5 fires what loop 2 does.
+    for (const s of [0, 2]) {
+        const base = STAGES[s].events
+        const l1 = stageEvents(s, 1), l2 = stageEvents(s, 2), l5 = stageEvents(s, 5)
+        ok(stageEvents(s, 0) === base, `stage ${s + 1}: loop 0 is not the base table — the determinism replay would lie`)
+        ok(l1.length > base.length, `stage ${s + 1}: loop 1 is not denser than loop 0 — the ramp would still be speed-only`)
+        ok(l2.length > l1.length, `stage ${s + 1}: loop 2 does not deepen past loop 1`)
+        ok(l5.length === l2.length, `stage ${s + 1}: the deepening does not saturate — loop 5 fires ${l5.length}, loop 2 fires ${l2.length}`)
+        ok(base.every((ev) => l1.includes(ev)), `stage ${s + 1}: loop 1 dropped a base event — the crate/boat contract must survive every loop`)
+        ok(l1.every((ev) => l2.includes(ev)), `stage ${s + 1}: loop 2 dropped a loop-1 event`)
+        // the placement laws hold on the MERGED road, at both deepened loops
+        for (const [loop, evs] of [[1, l1], [2, l2]]) {
+            const pr = projectRoad(s, loop, evs)
+            ok(pr.maxSeal <= 2, `stage ${s + 1} loop ${loop}: oil sealed ${pr.maxSeal} lanes at t=${pr.sealedAt} — the deepened road obeys the oil law`)
+            ok(pr.wallSpawn === 0, `stage ${s + 1} loop ${loop}: ${pr.wallSpawn} spawns off-road — the deepened road obeys the placement law`)
+            for (const type of ['laker', 'rambler', 'sweeper', 'killer', 'traffic', 'heli', 'supporter']) {
+                if (!evs.some((e) => e.type === type)) continue
+                ok(pr.seen.has(type), `stage ${s + 1} loop ${loop}: scripted ${type} never reached the driving row`)
+            }
         }
-        for (const type of ['laker', 'rambler', 'sweeper', 'killer', 'traffic', 'heli', 'supporter']) {
-            if (!STAGES[s].events.some((e) => e.type === type)) continue
-            ok(seen.has(type), `stage ${s + 1}: scripted ${type} never reached the driving row`)
-        }
+        // behavior, not data: the deepened loop really books more spawns
+        const p0 = projectRoad(s, 0, base), p1 = projectRoad(s, 1, l1)
+        ok(p1.spawns > p0.spawns, `stage ${s + 1}: loop 1 booked ${p1.spawns} spawns vs loop 0's ${p0.spawns} — the deepening is theatre`)
     }
+    // the intermissions do NOT deepen: the breather stays a breather on every
+    // loop, and the river's rubble/mine laws are pinned act by act on their
+    // own roster (the speed ramp still bites the river's threats)
+    ok(stageEvents(1, 2).length === STAGES[1].events.length, 'the factory deepened on loop 2 — the breather is not a breather')
+    ok(stageEvents(3, 2).length === STAGES[3].events.length, 'the river deepened on loop 2 — its roster is law until its own proof says otherwise')
 }
 
 // ---------------------------------------------------- the weapons factory ----
@@ -909,6 +956,26 @@ if (MUT) {
         return false
     }
     tryMut('missionTicks=0 (the beat is not a beat)', flat({ missionTicks: 0 }), beatProbe)
+    // #7343: the deepening itself gets a mutant — a road that never deepens
+    // IS the speed-only ramp the gap flagged. The probe counts SPAWNS (entity
+    // ids booked over the stage clock), not table lengths: a probe that reads
+    // data instead of behavior survives exactly the bug it is supposed to
+    // catch (the README's own lesson).
+    const deepenProbe = () => {
+        const count = (loop) => {
+            const g = makeGame(0, loop)
+            const seen = new Set()
+            for (let t = 0; t < STAGES[0].ticks + 300; t++) {
+                g.player.invuln = 99
+                step(g, {})
+                for (const e of g.ents) seen.add(e.id)
+                g.events.length = 0
+            }
+            return seen.size
+        }
+        return count(1) > count(0)
+    }
+    tryMut('rosterDeepen=0 (the road never deepens)', flat({ rosterDeepen: 0 }), deepenProbe)
 }
 
 // #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at

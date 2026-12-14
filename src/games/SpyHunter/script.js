@@ -178,3 +178,77 @@ export const STAGES = [
         ],
     },
 ]
+
+// Per-loop roster deepening (#7343, the gap's first bullet): the loop ramp
+// is speed-only — later loops also bring a DENSER road. The overlay is
+// hand-authored data in the same {t,type,x} language as the base table, and
+// stageEvents() below merges it, so scripts/huntercheck.mjs projects the
+// deepened road under the SAME placement laws as the base (oil never seals
+// all three lanes, nothing spawns off-road, every scripted car reaches the
+// driving row). Roads only, by design: the factory intermission stays a
+// breather every loop, and the river keeps its roster — its rubble/mine
+// laws are pinned act by act, and deepening it is its own proof project.
+// The speed ramp still bites the river's threats on every loop.
+//
+// Two tiers, saturating at loop 2: an endless road is an unwinnable road.
+// loopRampMax keeps scaling speed to loop 5 — the deepening feeds that cap,
+// it does not extend it. Every t stays inside its stage's clock, every
+// ground type sits on a lane center, and no supporter is added: the crate
+// economy (and the slack rule's lever) fires identically every loop.
+export const LOOP_ROSTER = [
+    {
+        // TIER 1 — loop 1+: the gaps widen into traffic, one laker keeps the
+        // oil law honest at distance, and the tail carries a parting car.
+        0: [
+            { t: 230, type: 'traffic', x: L2 },
+            { t: 720, type: 'traffic', x: L3 },
+            { t: 1010, type: 'laker', x: L1 },
+            { t: 1350, type: 'traffic', x: L1 },
+            { t: 1750, type: 'traffic', x: L3 },
+            { t: 2050, type: 'traffic', x: L2 },
+        ],
+        2: [
+            { t: 170, type: 'traffic', x: L3 },
+            { t: 760, type: 'traffic', x: L1 },
+            { t: 1590, type: 'traffic', x: L3 },
+            { t: 1770, type: 'laker', x: L2 },
+            { t: 2150, type: 'traffic', x: L2 },
+        ],
+    },
+    {
+        // TIER 2 — loop 2+: the remaining gaps close, and the deepening
+        // earns its teeth — a rambler mid-road, a killer where the base
+        // already fights. Saturates here (stageEvents caps the tiers).
+        0: [
+            { t: 415, type: 'traffic', x: L2 },
+            { t: 920, type: 'rambler', x: L2 },
+            { t: 1240, type: 'traffic', x: L3 },
+            { t: 1460, type: 'killer', x: L3 },
+            { t: 1860, type: 'traffic', x: L1 },
+        ],
+        2: [
+            { t: 265, type: 'traffic', x: L3 },
+            { t: 570, type: 'rambler', x: L1 },
+            { t: 1100, type: 'traffic', x: L1 },
+            { t: 1680, type: 'killer', x: L1 },
+            { t: 2210, type: 'traffic', x: L1 },
+        ],
+    },
+]
+
+// The stage's event table for a given loop: loop 0 IS the base table (the
+// same array — the determinism replay and every loop-0 proof stay untouched);
+// loop 1 merges tier 1; loop 2+ merges every tier (saturated). The merge is
+// a sorted copy — the base table is never mutated — and the sort is stable,
+// so equal t values keep base-first order.
+export function stageEvents(stage, loop) {
+    const base = STAGES[stage].events
+    if (loop < 1) return base
+    let merged = base
+    for (let tier = 0; tier < Math.min(loop, LOOP_ROSTER.length); tier++) {
+        const add = LOOP_ROSTER[tier][stage]
+        if (add) merged = merged.concat(add)
+    }
+    if (merged === base) return base   // nothing added (the intermissions): the base table, untouched
+    return merged.sort((a, b) => a.t - b.t)
+}

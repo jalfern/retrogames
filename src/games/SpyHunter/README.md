@@ -67,7 +67,9 @@ once, on a timer off the first paint, and reused by the attract demo.
 - Bonus crossing pays 0 or exactly 2000, once.
 - The mission never ends: the last stage's clear books the MISSION COMPLETE
   beat, then the mission loops inside the same credit — score and lives
-  carry, and every road/river threat runs faster (capped) on each loop.
+  carry, every road/river threat runs faster (capped) on each loop, and
+  every loop ≥ 1 brings a DENSER road (#7343: the roster deepens — roads
+  only, saturating at loop 2).
 
 ## The weapon rack (#7242 stage 1 — roster + weapons)
 
@@ -190,36 +192,58 @@ only on the play screen (the attract replay stays silent and books nothing).
 
 **The ramp**: `loopRamp(loop) = min(1 + 0.1×loop, 1.5)` scales every
 road/river THREAT's spawn speed, capped at +50% (loop 5+). Speed only — the
-Supporter's resupply rhythm, the fire cadences, the tracking laws and the
-factory conveyor stay law on every loop, and the spawn data (`{t,type,x}`)
-fires identically, so every placement law (oil never seals all three lanes,
-nothing off-road, every scripted car reaches the driving row) holds by
-construction on the ramped road. The within-pass ramp already lives in the
-STAGES data (STAGE 2 is denser, killer early).
+Supporter's resupply rhythm, the fire cadences and the tracking laws stay
+law on every loop. The within-pass ramp already lives in the STAGES data
+(STAGE 2 is denser, killer early).
+
+**The deepening (#7343)**: the ramp is no longer speed-only — later loops
+also bring a DENSER road. `script.js` carries `LOOP_ROSTER`: two
+hand-authored tiers of `{t,type,x}` overlay for the two ROAD stages, merged
+by `stageEvents(stage, loop)` — loop 0 IS the base table (the same array,
+so every loop-0 proof, the determinism replay and the attract demo stay
+byte-identical), loop 1 merges tier 1, loop 2+ saturates (an endless road
+is an unwinnable road). The arcade's own answer to "the cabinet never
+ends": more traffic, which the ramp then accelerates. Roads only, by
+design — the factory conveyor stays a breather every loop, and the river
+keeps its roster (its rubble/mine laws are pinned act by act; the speed
+ramp still bites every river threat). No supporter is added: the crate
+economy and the slack rule's lever fire identically every loop.
+
+The placement laws hold on the MERGED road by audit, not by construction:
+`huntercheck`'s projection re-runs at loops 1-2 — oil never seals all three
+lanes, nothing spawns off-road, every scripted car reaches the driving row,
+the base table survives every merge (the crate/boat contract is law across
+loops), and the deepening saturates (loop 5 fires what loop 2 does). Stage
+1: 21 → 27 → 32 spawns; stage 2: 26 → 31 → 36. The projection's ghost
+camera is pinned to the road center — pit mechanics drag a non-steering
+ghost toward the verge and tracking cars follow it off-road: camera noise,
+not a data violation.
 
 **Winnability is proven, not assumed**: the proven autopilot — which prices
-the real `step()`, ramp included — reaches the beat with zero deaths (the
-slack rule re-runs to the beat), and clears loop 1's first ramped road
-stage. A ramp that kills the proven run is a ramp that comes down.
+the real `step()`, ramp and deepening included — reaches the beat with zero
+deaths (the slack rule re-runs to the beat), and clears loop 1's first
+deepened road stage: all 27 spawns driven past, zero deaths, cleared at
+tick 2359 of the 3400-tick budget (plan: 5.4 s). A ramp — or a deepening —
+that kills the proven run is a ramp that comes down.
 
 The audit: the beat books exactly once per mission; the reset is total;
-score and lives carry (`lives === CFG.life − deaths`); the ramp is
-speed-only and capped; the beat spends no lives. Three mutants guard the
-new laws: `loopRamp=0` (the loop never wakes), `loopRampMax=inf` (the ramp
-never caps), `missionTicks=0` (the beat is not a beat). `hunterplay` grades
-the beat → loop through the browser's stepping arm.
+score and lives carry (`lives === CFG.life − deaths`); the ramp is capped
+and the deepening audited on the merged data (density, subset, saturation,
+placement laws at loops 1-2, behavioral spawn counts); the beat spends no
+lives. Four mutants guard the loop laws: `loopRamp=0` (the loop never
+wakes), `loopRampMax=inf` (the ramp never caps), `missionTicks=0` (the beat
+is not a beat), `rosterDeepen=0` (the road never deepens — its probe counts
+spawn ids booked over the stage clock, not table lengths). `hunterplay`
+grades the beat → loop through the browser's stepping arm.
 
 ## Honest gaps
 
-- The per-loop ramp is speed-only. A per-loop roster deepening (denser
-  `{t,type,x}` data on later loops) would make the ramp bite harder — but
-  new spawn data is a project under the placement laws, not a tweak.
-- The MISSION COMPLETE tally is static. An arcade-style count-up (and a
-  longer mission-complete sting than the four-note arpeggio) would be
-  juicier; the beat is 5 s of silence after the notes.
 - The loop has no attract hook: the demo replays the campaign to the beat
-  and restarts — it never shows the ramped road (the script stops at
-  `loop >= 1`).
+  and restarts — it never shows the ramped road, still less the deepened
+  one (the script stops at `loop >= 1`).
+- The river run does not deepen on later loops (#7343 deepened the roads
+  only): its roster is law until a proof project of its own says otherwise
+  — the speed ramp still bites every river threat.
 
 ## Slack rule
 
@@ -228,15 +252,15 @@ with one fewer missile per crate, two fewer, ZERO missiles, and one fewer
 life. It fires 6 missiles and catches 5 crates in the proof — including the
 rack's smoke and oil resupply — so the slack claim is not vacuous. "Win"
 now means the beat: the campaign is proven to the MISSION COMPLETE booking
-and the loop that follows it, and the ramped road is re-won by the same
-autopilot.
+and the loop that follows it, and that loop's deepened road is re-won by the
+same autopilot.
 
 ## Files
 
 | file | role |
 |------|------|
 | `sim.js` | pure machine: geometry, entities, weapons, stage flow, events |
-| `script.js` | the stages as data (`{t, type, x}` + lane centers; the factory's `{t, type}` line) |
+| `script.js` | the stages as data (`{t, type, x}` + lane centers; the factory's `{t, type}` line; the per-loop `LOOP_ROSTER` overlay, #7343) |
 | `planner.js` | the autopilot (simulative rollout; the attract demo, the harness oracle) |
 | `index.jsx` | renderer, audio riff, attract replay, DEV hook, DebugKit |
 
@@ -249,8 +273,8 @@ autopilot.
 scripted highway stages with a weapons-factory intermission between them
 and a bridge-demolition river-run finale — after which the mission LOOPS
 the way the arcade never ends (MISSION COMPLETE beat, score/lives carry,
-capped speed ramp per loop) — at 256x224, every sprite and the music
-riff synthesized at runtime. `script.js` is the traffic as *data*
+capped speed ramp and a denser road on every loop ≥ 1) — at 256x224, every
+sprite and the music riff synthesized at runtime. `script.js` is the traffic as *data*
 (`{t, type, x}`), which is what lets `huntercheck` audit the road before
 anyone drives it; `sim.js` is pure `step(state, input)` with zero
 `Math.random`; the autopilot decides by **rolling the real sim forward ~1.3
