@@ -90,6 +90,7 @@ export const SCOPES = {
   pop: { dirs: ['src/games/PrinceOfPersia'], lint: ['lint:pop'], checks: ['popcheck'], smoke: [] },
   popex: { dirs: ['src/games/PrinceOfPersiaEx'], lint: [], checks: ['popexcheck'], smoke: [] }, // #7243: the EX fork's own audit
   smash: { dirs: ['src/games/SmashTV'], lint: ['lint:smash'], checks: [['smashcheck', true]], smoke: [] },
+  savefam: { dirs: ['src/games/SaveTheFamilies'], lint: [], checks: ['savefamiliescheck'], smoke: [] },
   outrun: { dirs: ['src/games/OutRun'], lint: ['lint:outrun'], checks: [['outruncheck', true]], smoke: [] },
   lander: { dirs: ['src/games/LunarLander'], lint: ['lint:lander'], checks: [['landercheck', true], 'landerpolicy', 'landerheatcheck'], smoke: [] },
   tempest: { dirs: ['src/games/Tempest'], lint: ['lint:tempest'], checks: [['tempestcheck', true]], smoke: [] },

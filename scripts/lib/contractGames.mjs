@@ -75,6 +75,7 @@ const GAMES = [
     { id: 'era-hop', path: '/era-hop' }, // #7422: the torus arena, slice 1 — one era, one hop
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: the vector maze, slice 1 — rooms, one shot, Evil Otto
     { id: 'big-loop', path: '/big-loop' }, // #7421: THE RUSH, slice 1 — rail, loop, THE LONG
+    { id: 'save-the-families', path: '/save-the-families' }, // #7419: twin-stick horde, slice 1 — one room, two verbs
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -83,6 +84,14 @@ const TICKS = 600
 const LIVE = ['tetris', 'robot-lab']
 
 const PATTERNS = {
+    'save-the-families': (i) => {
+        // circle the room while firing: the GLOOM's drift punishes standing
+        // still, and the held cadence keeps bolts (and the kin-safe lines) busy
+        const d = i % 8
+        const dirs = [{ right: true }, { right: true, down: true }, { down: true }, { left: true, down: true },
+            { left: true }, { left: true, up: true }, { up: true }, { right: true, up: true }]
+        return { ...dirs[d], a: i % 11 < 2, aimRight: d % 2 === 0, aimUp: d % 4 === 1 }
+    },
     'lunar-lander': (i) => ({ left: i % 71 < 16, right: false, up: i % 37 < 18 }),
     invaders: (i) => ({ left: i % 83 < 30, right: i % 83 >= 40 && i % 83 < 70, a: i % 7 < 3 }),
     tempest: (i) => ({ left: i % 53 < 12, right: i % 53 >= 20 && i % 53 < 34, a: i % 9 < 4 }),

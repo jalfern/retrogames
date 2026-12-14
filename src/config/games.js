@@ -261,6 +261,8 @@ const BigLoopGame = lazy(() => import('../games/BigLoop'))
 // THE ERA HOP: pure torus sim + era flight-law contracts + the bot that is
 // the win proof ride with the game (#7422).
 const EraHopGame = lazy(() => import('../games/EraHop'))
+// SAVE THE FAMILIES: twin-stick horde, slice 1 — pure sim + autopilot ride with the game (#7419).
+const SaveTheFamiliesGame = lazy(() => import('../games/SaveTheFamilies'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -2050,5 +2052,22 @@ export const GAMES = [
         theme: 'dark',
         description: 'THE RUSH, slice one of THE BIG LOOP (#7421): a pseudo-3D rail flight in the spirit of the forwards-scrolling classics, rebuilt in code at cabinet scale — our own cast, our own sky. Dart rides a hover-cycle down RING ONE at full throttle; the camera never stops, you only strafe, climb and shoot where you face. SPURS home in laterally and commit aimed fire; HULKS weave and fan three-way spreads; pillars hold the line. Fly a SKYRING for +500. At the rail\'s end waits THE LONG — a ring-serpent whose body is a train of loops — and it dies to straight shots aimed at where its head will be. Mid-rail, the track loops: a full camera turn with a weightless apex, and the world rolls around you while the rider stays fixed. Everything is drawn and synthesized in code; the sim is deterministic by construction (no RNG — every attack is a function of tick and position), and the harness (bigloopcheck) flies the whole rail headless with the attract planner as the proof: loop completes its turn, boss spawns and dies, same seed replays to the same hash.',
         controls: ['Arrow Left/Right: strafe — the rail runs forward on its own', 'Arrow Up/Down: climb and drop', 'SPACE / X / A: FIRE — shots fly where you face', 'Fly through a SKYRING for +500', 'Enter the loop at speed; the apex is the weightless beat', 'Aim at where THE LONG\'s head will be — its fire flies straight', '?: pause and read the rules'],
+    },
+    {
+        path: '/save-the-families',
+        // the game owns its bottom band (lives · round · family status ride the
+        // canvas's own bottom rows — the shared footer printed across them the
+        // way SmashTV/Karateka do).
+        footer: 'none',
+        pad: { layout: 'stick', buttons: [], aLabel: 'FIRE', analog: false, supports: ['stick', 'full'], reason: 'the twin-stick seam on one thumb: the stick moves, ✕ fires along your last move (the SmashTV precedent) — keyboard carries the true second stick (WASD + IJKL/arrows), a gamepad\'s right stick the analog aim; full offered #4323 sweep (d-pad runs, ✕ FIRE, no verb lost)' },
+        builtBy: 'forge',
+        genre: 'shooter',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: SaveTheFamiliesGame,
+        label: 'SAVE THE FAMILIES',
+        theme: 'dark',
+        description: 'The shelf\'s first dual-stick horde game, in the spirit of Robotron: 2084 (Williams, 1982) — wholly our own: the MARLOW family hides in the living room while the GLOOM, shuffling dark things, picks the house apart. You are the last one awake with the house\'s bolt-thrower, and the people you\'re supposed to save are the hardest thing to protect: touch a family member to save them (+100 × the multiplier, which climbs with every save), but a GLOOM that reaches them takes them — and so does YOUR OWN AMMO, so every shot is a line you must draw around the people. Lose one and the room flashes red, the streak dies, and another slips in through the door while the horde grows by one. Rescue to clear the room: the next round brings one more GLOOM and a faster shuffle (capped). A GLOOM that reaches YOU costs a life — three lives, then the house falls silent. The laws are the classic\'s and the cast is ours: MOM, POP, the KID, GRAN and UNCLE RAY rotate through the door, each with a palette and a line. The attract demo is the autopilot\'s own cleared rooms (scripts/savefamiliescheck.mjs audits the GLOOM\'s movement law, the rescue/loss/death rules, the multiplier ledger and the win proof on seeds 0–4 in plain Node); the sim is pure and deterministic — the same pads hash-for-hash the same run. Slice 1 is the issue\'s named first slice: one room, two verbs; the blocker, the invulnerable-until-hit and the teleport-and-explode GLOOM laws are the README\'s honest gaps, one slice each.',
+        controls: ['WASD / stick: MOVE — 8-way from keys, analog from the stick', 'IJKL or ARROWS: the FIRING stick — hold to auto-fire that way, even while running the other way', 'SPACE / Z / ✕: fire the way you face (phone: the stick moves, ✕ fires along your last move)', 'A gamepad\'s right stick is the analog aim — true 360°', 'Touch a family member to SAVE them — +100 × the multiplier', 'A GLOOM that reaches them — or YOUR bolt — loses them: the flash, the streak, and the horde grows', 'A GLOOM that reaches you costs a life — three lives', 'Rescue to clear the room — the next round brings one more GLOOM, faster', 'Attract: the autopilot clears the room — any key or tap takes the seat', '?: pause and read the rules'],
     },
 ]

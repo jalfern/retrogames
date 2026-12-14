@@ -128,6 +128,7 @@ export const GAMES = [
     { id: 'era-hop', path: '/era-hop' }, // #7422: slice 1 joins the soak at the same seat (#1568, #2806)
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: same seat as contractGames (#1568)
     { id: 'big-loop', path: '/big-loop' }, // #7421: same seat as contractGames (#1568)
+    { id: 'save-the-families', path: '/save-the-families' }, // #7419: twin-stick horde, slice 1 — one room, two verbs
 ]
 const CAP = 9000
 // #7336: the boot wait per attempt. One attempt times out -> reload and wait

@@ -382,6 +382,7 @@
     "nightlyverdictcheck": "node scripts/nightlyverdictcheck.mjs",
     "lint:smash": "eslint src/games/SmashTV src/components src/utils src/config src/main.jsx scripts/smashcheck.mjs scripts/smashplay.mjs scripts/lib",
     "smashcheck": "node scripts/smashcheck.mjs",
+    "savefamiliescheck": "node scripts/savefamiliescheck.mjs",
     "smashplay": "node scripts/smashplay.mjs",
     "lint:outrun": "eslint src/games/OutRun src/components src/utils src/config src/main.jsx scripts/outruncheck.mjs scripts/lib",
     "outruncheck": "node scripts/outruncheck.mjs",
