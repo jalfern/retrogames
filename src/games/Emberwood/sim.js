@@ -170,6 +170,12 @@ export function doorOpen(sim, d) {
 export function spawnRoom(sim, id, entry) {
     const s = SCREENS[id]
     sim.screen = id
+    // #7392 boss-door entry grace: standing on a boss spawn used to chip a
+    // full-health player within 1-2 s (one heart per 45-tick i-frame cycle),
+    // so two of the four boss doors read as ambushes instead of duels. Sixty
+    // ticks of no-damage entry makes every boss door a telegraphed duel; the
+    // first hit after the grace lands exactly when the room asks for it.
+    sim.grace = (s.enemies || []).some(e => e.boss) ? 60 : 0
     sim.enemies = (s.enemies || []).map(e => makeEnemy(e))
     sim.projectiles = []
     sim.bombs = []
@@ -261,6 +267,7 @@ export function stepSim(sim, inp) {
     const h = sim.hero
     if (h.inv > 0) h.inv--
     if (h.hurt > 0) h.hurt--
+    if (sim.grace > 0) sim.grace--
     if (sim.cool > 0) sim.cool--
     if (sim.bombCool > 0) sim.bombCool--
     if (sim.galeCool > 0) sim.galeCool--
@@ -762,6 +769,7 @@ function tryPush(sim, lx, ly) {
 function hurtHero(sim, dmg) {
     const h = sim.hero
     if (h.inv > 0) return
+    if (sim.grace > 0) return
     h.inv = 45; h.hurt = 12
     h.hp -= dmg
     emit(sim, 'hurt', h.x, h.y)
