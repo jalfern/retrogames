@@ -289,6 +289,16 @@ const SpaceInvadersGame = () => {
                 parts.push({ x, y, vx: Math.cos(a) * 1.9, vy: Math.sin(a) * 1.9, life: 20, col, h: 1, grav: 0.04 })
             }
         }
+        // #7218 — the cannon's own death gets the cabinet's answer too: a white
+        // spark fan (two-tone white, the starfield's grey family) off the hull.
+        // Deterministic pseudo-angles from position, no RNG — the sim stream
+        // stays audited. Render decor only, like every burst above.
+        const cannonBurst = (x, y) => {
+            for (let k = 0; k < 8; k++) {
+                const a = ((x + y + k * 41) % 67) / 67 * Math.PI * 2
+                parts.push({ x, y, vx: Math.cos(a) * 1.7, vy: Math.sin(a) * 1.7 - 0.5, life: 16, col: k % 2 ? '#ffffff' : '#c9ccd1', h: 1, grav: 0.05 })
+            }
+        }
         const MARCH_TONES = [110, 98, 87, 78] // the original's descending four
         let marchStep = 0
         let marchAt = 0
@@ -330,7 +340,15 @@ const SpaceInvadersGame = () => {
             const prevUfo = world.ufo
             world = step(world, input, rand)
             if (world.score > prevScore) audioController.playNoise(0.08, 0.12)
-            else if (prevScore === world.score && was === 'play' && world.phase === 'dying') audioController.playNoise(0.4, 0.25)
+            else if (prevScore === world.score && was === 'play' && world.phase === 'dying') {
+                audioController.playNoise(0.4, 0.25)
+                // #7218 — the cannon's death gets the cabinet's answer: a white
+                // spark fan + boom glyph at the kill spot, same grammar as an
+                // invader's death (#3582). Render decor only — sim untouched.
+                const cx = world.playerX + PLAYER_W / 2
+                cannonBurst(cx, PLAYER_Y + PLAYER_H / 2)
+                boom(cx - 5, PLAYER_Y, '#ffffff')
+            }
             if (was === 'play' && world.phase === 'over') {
                 audioController.playSweep(400, 80, 0.5)
                 // #1637 WATCH: the end of the run is the end of the route —
