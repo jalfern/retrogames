@@ -352,18 +352,22 @@ const PongGame = () => {
 
             // Draw Paddles — #5471-art: the face that meets the ball carries
             // the light. A horizontal bevel across the 10 px column (bright
-            // field-side edge to a cool dark back) gives the bar mass without
-            // moving a pixel of geometry; on a strike the whole face goes
-            // white-hot with a halo for the strike window.
+            // field-side edge to a neutral dark back) gives the bar mass
+            // without moving a pixel of geometry; on a strike the whole face
+            // goes white-hot with a halo for the strike window. #7330: the
+            // ramp is pure luminance (white → light grey → mid grey, same
+            // stops as the steel-blue ramp measured out) — the 1972 tube had
+            // one color, so no stop may carry a hue the phosphor field never
+            // shows; the mass reads, the tint is gone.
             const drawPaddle = (x, y, strike, faceRight) => {
                 const g = ctx.createLinearGradient(x, 0, x + 10, 0)
                 if (faceRight) {
                     g.addColorStop(0, '#ffffff')
-                    g.addColorStop(0.55, '#d9dee7')
-                    g.addColorStop(1, '#87909e')
+                    g.addColorStop(0.55, '#dddddd')
+                    g.addColorStop(1, '#8f8f8f')
                 } else {
-                    g.addColorStop(0, '#87909e')
-                    g.addColorStop(0.45, '#d9dee7')
+                    g.addColorStop(0, '#8f8f8f')
+                    g.addColorStop(0.45, '#dddddd')
                     g.addColorStop(1, '#ffffff')
                 }
                 ctx.fillStyle = g
