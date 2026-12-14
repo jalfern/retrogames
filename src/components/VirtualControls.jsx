@@ -8,7 +8,7 @@ import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
 import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, chipDocked } from './padFit'
 import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
-import { GLASS, chipCls as skinChip, KNOB, STICK_RING, verbOf } from './padSkin'
+import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, verbOf } from './padSkin'
 import { CrossVisual } from './padCross'
 import { audioController } from '../utils/AudioController.js'
 
@@ -231,6 +231,21 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const fsPtr = useRef(null)
     const fsKnobRef = useRef(null)
     const fsZoneRef = useRef(null)
+    // #7239 — idle ghost state: the stick starts ghosted (no touch yet), wakes
+    // on touchstart, re-ghosts IDLE_GHOST_MS after the last release. The timer
+    // is a ref so wake/re-ghost stay stable for releaseAll's dep chain, and
+    // unmount cancels it (no setState after teardown).
+    const [fsIdle, setFsIdle] = useState(true)
+    const fsGhostTimer = useRef(null)
+    const fsWake = useCallback(() => {
+        if (fsGhostTimer.current) { clearTimeout(fsGhostTimer.current); fsGhostTimer.current = null }
+        setFsIdle(false)
+    }, [])
+    const fsReGhost = useCallback(() => {
+        if (fsGhostTimer.current) clearTimeout(fsGhostTimer.current)
+        fsGhostTimer.current = setTimeout(() => { fsGhostTimer.current = null; setFsIdle(true) }, IDLE_GHOST_MS)
+    }, [])
+    useEffect(() => () => { if (fsGhostTimer.current) clearTimeout(fsGhostTimer.current) }, [])
 
     // #439 diamond-gate stick: the base zone, the sliding knob, the hysteresis
     // memory (last dominant axis) and the last engaged direction — the latter
@@ -384,6 +399,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         fsPtr.current = null
         fsLast.current = null // #2057
         if (fsKnobRef.current) fsKnobRef.current.style.transform = 'translate(-50%, -50%)'
+        fsReGhost() // #7239 — a forced release (blur, pause, touchcancel) re-ghosts too
         dgPtr.current = null
         dgFinger.current = null // #2057
         dgLast.current = []
@@ -404,7 +420,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         clearHeld()
         setStickUI({ active: false, ax: 0, ay: 0 })
         syncHeld()
-    }, [fire, syncHeld, thirdAction])
+    }, [fire, syncHeld, thirdAction, fsReGhost])
 
     useEffect(() => {
         const onBlur = () => releaseAll()
@@ -638,7 +654,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         setStickVec(v.x, v.y)
         setDirCodes(dirsFrom(v.px, v.py))
     }
-    const fsStart = (cx, cy, id) => { if (fsPtr.current !== null) return; fsPtr.current = id; fsUpdate(cx, cy) }
+    const fsStart = (cx, cy, id) => { fsWake(); if (fsPtr.current !== null) return; fsPtr.current = id; fsUpdate(cx, cy) }
     const fsMove = (cx, cy, id) => { if (id === fsPtr.current) fsUpdate(cx, cy) }
     const fsEnd = (id) => {
         if (id !== fsPtr.current) return
@@ -647,6 +663,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         setStickVec(0, 0)
         setDirCodes([])
         if (fsKnobRef.current) fsKnobRef.current.style.transform = 'translate(-50%, -50%)'
+        fsReGhost() // #7239 — the stick fades back once the thumb leaves
     }
     const fsTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (fsPtr.current === null) fsStart(t.clientX, t.clientY, t.identifier) }
     const fsTM = (e) => { e.preventDefault(); for (const t of e.changedTouches) fsMove(t.clientX, t.clientY, t.identifier) }
@@ -1164,6 +1181,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 ) : fixedStickMode ? (
                     <div
                         data-vc="fixedstick"
+                        data-fsghost={fsIdle ? '1' : '0'}
                         ref={fsZoneRef}
                         className="pointer-events-auto relative touch-none select-none"
                         style={{ width: sz.stick, height: sz.stick }}
@@ -1177,12 +1195,12 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         onMouseLeave={fsMU}
                     >
                         <div
-                            className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${STICK_RING}`}
+                            className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${stickRingCls(fsIdle)}`}
                             style={{ width: STICK_TRAVEL * 2, height: STICK_TRAVEL * 2 }}
                         />
                         <div
                             ref={fsKnobRef}
-                            className={`absolute top-1/2 left-1/2 ${KNOB}`}
+                            className={`absolute top-1/2 left-1/2 ${stickKnobCls(fsIdle)}`}
                             style={{ width: sz.knob, height: sz.knob, transform: 'translate(-50%, -50%)' }}
                         />
                     </div>

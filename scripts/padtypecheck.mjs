@@ -19,11 +19,18 @@
 //   6. VirtualControls source carries the five rails (data-vc markers), the
 //      full cluster keeps the vpadboot-required fixedstick tag, and the TILT
 //      affordances exist; PauseOverlay carries the CONTROLLER row.
+//   7. The #7239 idle-ghost law: the fixed stick ghosts while idle and wakes
+//      to full strength on touch — pure in padSkin, wired in VirtualControls,
+//      and scoped to the fixed stick only (floating stick / phone page stay).
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { validPad } from '../src/components/gamepadMap.js'
 import { dirsFrom, STICK_TRAVEL } from '../src/components/virtualDir.js'
 import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX, footerYields } from '../src/components/padFit.js'
+import {
+    STICK_RING, KNOB, IDLE_GHOST_MS, STICK_FADE, RING_GHOST, KNOB_GHOST,
+    stickRingCls, stickKnobCls,
+} from '../src/components/padSkin.js'
 // padTypes imports its siblings extensionless (Vite style) — bundle it the
 // way the browser gets it, then import the result.
 const bundle = await build({
@@ -342,6 +349,39 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(pcx.includes('crossPath(a, R, r)') && pcx.includes("'Z'"), 'the plus path is one closed shape')
     ok(vc.includes('<CrossVisual size={sz.stick}') && vc.includes('<CrossVisual size={dFull}'), 'both d-pads (cross mode + full-pad left) wear the moulded cross')
     ok(!/dBtnCls\(/.test(vc), 'the four separate pills are gone (no dBtnCls call sites left)')
+}
+
+// --- 7. the #7239 idle-ghost law (fixed stick) ---
+{
+    // The pure law: in use -> full strength byte-for-byte as before; idle ->
+    // ghosted. The ghost must be OPACITY-only on the GLASS fade: the knob's
+    // thumb-tracking transform is imperative, so transition-all would lag it.
+    ok(IDLE_GHOST_MS >= 1000 && IDLE_GHOST_MS <= 2000, `the re-ghost delay sits in the 1-2s window (#7239: ${IDLE_GHOST_MS}ms)`)
+    const ringOn = stickRingCls(false), knobOn = stickKnobCls(false)
+    ok(ringOn.startsWith(STICK_RING) && !ringOn.includes('opacity-'), 'the awake ring is the #885 ring, undimmed')
+    ok(knobOn.startsWith(KNOB) && !knobOn.includes('opacity-'), 'the awake knob is the family knob, undimmed')
+    const ringOff = stickRingCls(true), knobOff = stickKnobCls(true)
+    ok(ringOff.includes(STICK_RING) && ringOff.includes(RING_GHOST), 'the idle ring keeps the #885 shape, dimmed (refines it, does not reverse it)')
+    ok(knobOff.includes(KNOB) && knobOff.includes(KNOB_GHOST), 'the idle knob keeps the family knob, dimmed')
+    const op = (c) => Number(c.match(/opacity-(\d+)/)[1])
+    ok(op(KNOB_GHOST) < op(RING_GHOST), 'the idle knob is fainter than the idle ring (knob nearly invisible, ring faint)')
+    ok(ringOn.includes(STICK_FADE) && knobOn.includes(STICK_FADE), 'both states fade on the GLASS 150ms opacity transition')
+    ok(!ringOn.includes('transition-all') && !knobOn.includes('transition-all'), 'no transition-all — the thumb-tracking knob transform must never lag')
+    // The wiring: wake on touchstart, re-ghost on release (and on the forced
+    // release path), render through the pure law, cancel the timer on unmount.
+    const vc = readFileSync(new URL('../src/components/VirtualControls.jsx', import.meta.url), 'utf8')
+    ok(/const fsStart = \(cx, cy, id\) => \{ fsWake\(\)/.test(vc), 'touching the fixed stick wakes it immediately (#7239)')
+    ok(/const fsEnd = \(id\) => \{[\s\S]{0,400}fsReGhost\(\)/.test(vc), 'releasing re-ghosts after the idle delay (#7239)')
+    ok(/const releaseAll = useCallback[\s\S]{0,1600}fsReGhost\(\)/.test(vc), 'the forced release (blur/pause/touchcancel) re-ghosts too (#7239)')
+    ok(vc.includes('stickRingCls(fsIdle)') && vc.includes('stickKnobCls(fsIdle)'), 'the fixed stick renders through the pure skin law (#7239)')
+    ok(vc.includes("data-fsghost={fsIdle ? '1' : '0'}"), 'the stick zone carries a ghost probe for the browser arm (#7239)')
+    ok(/useEffect\(\(\) => \(\) => \{ if \(fsGhostTimer\.current\) clearTimeout/.test(vc), 'unmounting the pad cancels the re-ghost timer (#7239)')
+    // Scope: the law is the FIXED stick only. The floating stick's halo, the
+    // full-pad left stick and the diamond gate keep the #885 full strength, and
+    // the phone page's knob is untouched (five KNOB call sites, one law each).
+    ok(vc.includes('${STICK_RING}') && vc.includes('${KNOB}'), 'the floating/full/diamond sticks still wear the raw #885 skin (#7239 scope)')
+    const pl = readFileSync(new URL('../src/pages/PadLink.jsx', import.meta.url), 'utf8')
+    ok(pl.includes('KNOB') && !pl.includes('stickKnobCls'), 'the phone page keeps its own knob — the ghost law never reaches PadLink (#7239 scope)')
 }
 
 console.log(`padtypecheck: ${pass}/${pass + fail} pass, ${fail} fail`)
