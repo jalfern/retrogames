@@ -69,6 +69,10 @@ export const SCOPES = {
   wwheel: { dirs: ['src/games/WeaknessWheel'], lint: ['lint:wwheel'], checks: [['weaknesswheelcheck', true]], smoke: [] },
   capsule: { dirs: ['src/games/CapsuleChain'], lint: ['lint:capsule'], checks: [['capsulechaincheck', true]], smoke: [] },
   bblur: { dirs: ['src/games/BlueBlur'], lint: ['lint:blueblur'], checks: [['blueblurcheck', true]], smoke: [] },
+  // THE SMILEY WALL (#7420): the vector maze — pure sim, one-shot gate, Otto.
+  // smileywallcheck is Node-only (laws + mutants in one script), so static
+  // carries no browser leg.
+  smileywall: { dirs: ['src/games/SmileyWall'], lint: ['lint:smileywall'], checks: [['smileywallcheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).
