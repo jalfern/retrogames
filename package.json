@@ -313,6 +313,8 @@
     "whipcandlecheck": "node scripts/whipcandlecheck.mjs",
     "blueblurcheck": "node scripts/blueblurcheck.mjs",
     "lint:blueblur": "eslint src/games/BlueBlur src/components src/utils src/config src/main.jsx scripts",
+    "erahopcheck": "node scripts/erahopcheck.mjs",
+    "lint:erahop": "eslint src/games/EraHop scripts/erahopcheck.mjs",
     "juiceaudit": "node scripts/juiceaudit.mjs",
     "juicecheck": "node scripts/juicecheck.mjs",
     "boredomaudit": "node scripts/boredomaudit.mjs",
