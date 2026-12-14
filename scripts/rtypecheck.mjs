@@ -19,7 +19,7 @@
 import { writeFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -2730,6 +2730,52 @@ const hudClearRow = (src) => {
         stateHash(ha) !== stateHash(hb), '')
 }
 
+// ------------------------- #7372 item 4 — the final heart ends it ----------
+{ // the campaign's curtain: at the cap the clear is an ENDING, below it a loop
+    // wind honestly to a leg-3 gate at the given loop: immortal hull, the
+    // autopilot flies the field out, the tank walks in.
+    const gateAt = (loop) => {
+        const g = makeGame(12345)
+        g.loop = loop
+        escalate(g)
+        g.leg = 3
+        g.schedule = scheduleFor(3, loop)
+        g.camX = STAGE_END3 - 4
+        g.ship.inv = 999999
+        for (let i = 0; i < 400 && !g.dobk; i++) { step(g, autopilot(g)); g.events.length = 0 }
+        return g
+    }
+    const kill = (g) => { g.dobk.hp = 0; g.dobk.dyingT = 1 } // the cascade's last tick
+    const cap = gateAt(RAMP.cap)
+    r.check("#7372 item 4: the cap's gate walks in — the last heart is on the field", !!cap.dobk, `dobk=${!!cap.dobk}`)
+    kill(cap)
+    for (let i = 0; i < 40 && cap.mode === 'play'; i++) { step(cap, {}); cap.events.length = 0 }
+    r.check('the final heart stops — STAGE CLEAR rolls as always', cap.mode === 'clear' && cap.cleared, `mode=${cap.mode}`)
+    for (let i = 0; i < 200 && cap.mode === 'clear'; i++) { step(cap, {}); cap.events.length = 0 }
+    r.check('#7372 item 4: at the cap the curtain rises — the clear is an ENDING, not a loop',
+        cap.mode === 'ending' && !!cap.finale && cap.loop === RAMP.cap && cap.leg === 3 && cap.dobk === null,
+        `mode=${cap.mode} loop=${cap.loop} leg=${cap.leg} dobk=${!!cap.dobk}`)
+    // the sequence is tick arithmetic: hold, ride home, card, done — and the
+    // ride home really moves the world (camX climbs while the hull holds station)
+    const camAtCurtain = cap.camX
+    let rodeHome = false
+    for (let i = 0; i < FINALE.total + 30; i++) {
+        step(cap, {}); cap.events.length = 0
+        if (cap.camX > camAtCurtain + 100) rodeHome = true
+    }
+    r.check('#7372 item 4: the convoy rides home and the card lands — the sequence completes',
+        rodeHome && cap.finale.done && cap.finale.t >= FINALE.total, `rode=${rodeHome ? 1 : 0} done=${cap.finale.done ? 1 : 0} t=${cap.finale.t}`)
+    // the boundary: below the cap the loop still runs — loop 2's clear hands to loop 3
+    const below = gateAt(RAMP.cap - 1)
+    r.check('#7372 item 4: below the cap the gate still walks in', !!below.dobk, `dobk=${!!below.dobk}`)
+    kill(below)
+    for (let i = 0; i < 40 && below.mode === 'play'; i++) { step(below, {}); below.events.length = 0 }
+    for (let i = 0; i < 200 && below.mode === 'clear'; i++) { step(below, {}); below.events.length = 0 }
+    r.check("#7372 item 4: below the cap the loop still runs — loop 2's clear hands to loop 3",
+        below.mode === 'play' && below.loop === RAMP.cap && below.leg === 1 && !below.finale,
+        `mode=${below.mode} loop=${below.loop} leg=${below.leg} finale=${!!below.finale}`)
+}
+
 // ----------------------------------------------------------------- mutant ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
@@ -3539,6 +3585,24 @@ const browser = await launch()
     const loop3dk = await page.evaluate(() => window.__rTest.probe())
     r.check('#7360 the gate carries the ramp — the tank\'s flesh is fatter at loop 3',
         loop3dk.p3hp === 35, `p3hp ${loop3dk.p3hp}`)
+
+    // #7372 item 4 — the final heart ends the campaign: the curtain takes the
+    // frame in the shell, the card owns it, and a key returns to attract
+    await page.evaluate(() => window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }))
+    await page.waitForFunction(() => window.__rTest.probe().mode === 'ending', { timeout: 25000 })
+    const finProbe = await page.evaluate(() => window.__rTest.probe())
+    r.check('#7372 item 4: the shell answers the finale — the curtain takes the frame from play',
+        finProbe.screen === 'ending' && finProbe.mode === 'ending' && finProbe.fin >= 0,
+        `screen=${finProbe.screen} mode=${finProbe.mode} fin=${finProbe.fin}`)
+    await page.waitForFunction(() => window.__rTest.probe().fin > 560, { timeout: 25000 }) // the card is up
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__rTest.probe().screen === 'attract', { timeout: 8000 })
+    r.check('#7372 item 4: a key at the card returns the cabinet to attract',
+        (await page.evaluate(() => window.__rTest.probe())).screen === 'attract', 'screen back to attract')
+    // the browser leg is ONE session and the laws carry state: hand the next
+    // law a play screen, the way every law before this one left it
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__rTest.probe().screen === 'play', { timeout: 5000 })
 
     await page.evaluate(() => window.__rTest.setup({ spawnCap: true }))
     await page.waitForTimeout(500)

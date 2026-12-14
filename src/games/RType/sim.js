@@ -290,6 +290,15 @@ export const WAVES3 = [
 // RAMP.cap: an endless loop is a hard loop, not an unwinnable one.
 export const RAMP = { scroll: 0.04, hp: 0.12, cap: 3 }
 
+// #7372 item 4 — the campaign's curtain: the cap's heart is the last one the
+// cabinet asks for. When its cascade stops, the stage-clear banner expires
+// into the finale instead of the loop. Beats on one clock (gs.finale.t):
+// the sky clears (hold), the convoy rides home (flight), the card owns the
+// frame — then a short hold before the shell returns to attract. Pure tick
+// arithmetic, zero rng: the same law the gate's walk lives by.
+export const FINALE = { clear: 180, home: 360, card: 360, hold: 90 }
+FINALE.total = FINALE.clear + FINALE.home + FINALE.card
+
 // The closing ranks, authored per leg — same grammar as the base tables
 // (camX triggers, delayed spawns), zero rng. Entries sit BETWEEN the base
 // waves so the field thickens without moving a single base trigger.
@@ -424,6 +433,7 @@ export function makeGame(seed = 1) {
         loopAt: 0,                     // #7360 juice (never hashed): the tick LOOP n opened, for the clear banner
         p2: null,                      // S3 Phase-2 fortress: {x,cores:[{hp,mouth,mouthT,enraged}],dyingT,at}
         dobk: null,                    // #2911 Dobkeratops: {x,hp,mouth,mouthT,walkT,dyingT,at,flashT}
+        finale: null,                  // #7372 item 4: {t,done} — the curtain's clock; null until the final heart stops
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
         wingAt: 0,                     // tick the wing joined (banner timing)
         shots: [],                   // player: {id,x,y,kind,size,hit[]}
@@ -989,6 +999,28 @@ function loopStage(gs) {
     // the loop re-runs Walnuts-style: score and lives carry, the arm stays
 }
 
+// #7372 item 4 — THE FINAL HEART: the cap's tank stopped, so the clear
+// banner expires into the curtain instead of the loop. The field empties —
+// the fleet is broken — and the sequence owns the frame: clear, ride home,
+// card. The run's economy is done: the score is final, and the hull that
+// reached the curtain flies it home (mercy on a dying seat — the cabinet's
+// ending never asks for lives).
+function finale(gs) {
+    gs.mode = 'ending'
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.shots.length = 0
+    gs.caps.length = 0
+    gs.pending.length = 0
+    gs.dobk = null
+    gs.camLock = false
+    if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
+    if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = gs.ship.x + POD.noseX; gs.pod.y = gs.ship.y }
+    gs.finale = { t: 0, done: false }
+    gs.events.push('finale')
+}
+
 // ---- the step --------------------------------------------------------------
 
 export function step(gs, pad, pad2) {
@@ -998,7 +1030,32 @@ export function step(gs, pad, pad2) {
 
     if (gs.mode === 'clear') {
         gs.banner -= 1
-        if (gs.banner <= 0) loopStage(gs)
+        // #7372 item 4 — below the cap the loop still runs; AT the cap the
+        // banner expires into the curtain: the campaign's last heart was the
+        // escalation cap's, and the cabinet ends on it.
+        if (gs.banner <= 0) { if (gs.loop >= RAMP.cap) finale(gs); else loopStage(gs) }
+        return
+    }
+
+    // #7372 item 4 — the curtain: three beats on one clock, zero rng. The
+    // shell draws it; the sim keeps time and flies the convoy home.
+    if (gs.mode === 'ending') {
+        const f = gs.finale
+        f.t += 1
+        if (f.t === FINALE.clear) gs.events.push('finalehome')
+        if (f.t > FINALE.clear && f.t <= FINALE.clear + FINALE.home) {
+            gs.camX += 2.2 // the ride home: the world drifts right into the dawn
+            const s = gs.ship
+            s.x = gs.camX + 60
+            s.y += (76 - s.y) * 0.02
+            if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = s.x + POD.noseX; gs.pod.y = s.y }
+            const w = gs.wing
+            if (w && !w.out && !w.dead) {
+                w.x = s.x + 26; w.y = s.y + 18
+                if (w.pod) { w.pod.state = 'attached'; w.pod.x = w.x + POD.noseX; w.pod.y = w.y }
+            }
+        }
+        if (f.t >= FINALE.total && !f.done) { f.done = true; gs.events.push('finaledone') }
         return
     }
 

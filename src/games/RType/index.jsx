@@ -11,8 +11,8 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption } from './art.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, FINALE } from './sim.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -145,6 +145,12 @@ export default function RType() {
             dobkhurt: () => audioController.playTone(104, 0.05, 'sawtooth', 0.1),
             dobkshut: () => { audioController.playSweep(180, 54, 0.24, 'square', 0.1); audioController.playNoise(0.09, 0.08) },
             dobkdie: () => { audioController.playSweep(120, 24, 1.1, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
+            // #7372 item 4 — the finale's voice: a resolving cadence over the
+            // stopped heart, a soft sweep as the convoy rides home, a high
+            // chime as the card lands (original, synthesized — nothing borrowed).
+            finale: () => { [262, 330, 392].forEach((f, i) => audioController.playTone(f, 0.5, 'triangle', 0.07, i * 0.16)); audioController.playTone(523, 0.9, 'triangle', 0.06, 0.55) },
+            finalehome: () => audioController.playSweep(180, 320, 0.8, 'triangle', 0.05),
+            finaledone: () => { audioController.playTone(784, 0.3, 'triangle', 0.05); audioController.playTone(1046, 0.4, 'triangle', 0.04, 0.12) },
             coredown: () => { audioController.playNoise(0.3, 0.18); audioController.playSweep(240, 40, 0.4, 'sawtooth', 0.14); shake = Math.max(shake, 5) },
             enrage: () => { audioController.playTone(880, 0.09, 'square', 0.1); audioController.playTone(660, 0.09, 'square', 0.1, 0.1); audioController.playTone(880, 0.09, 'square', 0.1, 0.2) },
             // S4 seat two: the wing's death is a smaller report than your own;
@@ -269,6 +275,8 @@ export default function RType() {
                 overAt = performance.now()
                 if (gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
             }
+            // #7372 item 4 — the curtain ends the run: the score is final here too
+            if (what === 'ending' && gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
         }
 
         const stepSim = (pad, pad2 = null) => {
@@ -279,6 +287,7 @@ export default function RType() {
             const ch = gs.ship.charge
             if (ch > 0 && ch % 9 === 0) audioController.playTone(180 + ch * 9, 0.05, 'triangle', 0.045)
             if (gs.mode === 'gameover' && screen === 'play') endTo('over')
+            if (gs.mode === 'ending' && screen === 'play') endTo('ending') // #7372 item 4 — the curtain takes the frame
         }
 
         const simPad = () => {
@@ -371,8 +380,9 @@ export default function RType() {
             ctx.restore()
             // the attract card owns the frame: one message at a time, no live
             // HUD zeros/hints under the brand (docs/ART.md — the attract shows
-            // the game off). Play and game-over keep the full HUD.
-            if (screen !== 'attract') drawHud(ctx, gs)
+            // the game off). Play and game-over keep the full HUD; the ending's
+            // card owns the frame too (#7372 item 4).
+            if (screen === 'play' || screen === 'over') drawHud(ctx, gs)
             // #4060 the card floors the demo before the attract text lands on it
             if (screen === 'attract') { drawAttractPanel(ctx); drawAttract(ctx, Math.floor(gs.tick / 170), gs.tick) }
             else drawBanner(ctx, gs)
@@ -385,6 +395,7 @@ export default function RType() {
                     drawText(ctx, 'PUSH ANY KEY', (W - textWidth('PUSH ANY KEY')) / 2, 134, '#ffd23c')
                 }
             }
+            if (screen === 'ending') drawEnding(ctx, gs) // #7372 item 4 — dawn, ride home, card
         }
 
         const frame = (ts) => {
@@ -404,6 +415,11 @@ export default function RType() {
                             else { stepSim(autopilot(gs)); if (gs.mode !== 'play') demoHold = 130 }
                         } else if (screen === 'over') {
                             gs.tick += 1
+                        } else if (screen === 'ending') {
+                            // #7372 item 4 — the sim keeps the curtain's clock;
+                            // after the card's hold the cabinet returns to attract.
+                            stepSim({})
+                            if (gs.finale && gs.finale.t >= FINALE.total + FINALE.hold) endTo('attract')
                         }
                         acc -= SIM_MS
                     }
@@ -418,6 +434,9 @@ export default function RType() {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             if (screen === 'attract') { startPlay(); return }
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract'); return }
+            // #7372 item 4 — a key at the curtain returns to attract, but only
+            // after the opening hold: mashing at the kill cannot eat the ending.
+            if (screen === 'ending') { if (gs.finale && gs.finale.t >= FINALE.clear) endTo('attract'); return }
             if (pausedRef.current) return
             if (e.code === 'ArrowLeft') keys.l = true
             if (e.code === 'ArrowRight') keys.r = true
@@ -453,6 +472,7 @@ export default function RType() {
         const onPointer = () => {
             if (screen === 'attract') { startPlay(); return }
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract') }
+            if (screen === 'ending') { if (gs.finale && gs.finale.t >= FINALE.clear) endTo('attract') } // #7372 item 4
         }
         window.addEventListener('keydown', onDown)
         window.addEventListener('keyup', onUp)
@@ -483,6 +503,7 @@ export default function RType() {
                     spd: gs.ship.spd || 0, // #2915 Speed Up level
                     loop: gs.loop, scroll: Math.round(gs.scroll * 1000) / 1000, hpMul: Math.round(gs.hpMul * 100) / 100, // #7360 the ramp's sim truth
                     mode: gs.mode, cleared: gs.cleared ? 1 : 0,
+                    fin: gs.finale ? gs.finale.t : -1, // #7372 item 4: the curtain's clock (-1: no finale)
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     pod: gs.pod ? gs.pod.state : '-', podX: gs.pod ? Math.round(gs.pod.x) : 0,
@@ -595,6 +616,9 @@ export default function RType() {
                     if (opts.toDobk) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
                     if (opts.openDobk && gs.dobk) { gs.dobk.mouth = 'open'; gs.dobk.mouthT = 10000 }
                     if (typeof opts.dobkHp === 'number' && gs.dobk) gs.dobk.hp = opts.dobkHp
+                    // #7372 item 4 — the final heart's cascade, already running
+                    // (the exact death state: hp 0, the 240-tick wreck stagger)
+                    if (opts.dobkDie && gs.dobk) { gs.dobk.hp = 0; gs.dobk.dyingT = 240 }
                     if (opts.openMouth && gs.p1) { gs.p1.mouth = 'open'; gs.p1.mouthT = 10000 }
                     if (opts.coreHp !== undefined && gs.p1) gs.p1.coreHp = opts.coreHp
                     // #2901 fixture: wind the desperation timer — `heat: n` puts
@@ -650,6 +674,7 @@ export default function RType() {
                     { label: 'GIVE BITS', run: () => { if (shieldOn(gs)) return 'shield already up'; while (gs.bits.length < 4) gs.bits.unshift({ id: gs.nextId++ }); return shieldOn(gs) ? 'shield — four bits orbiting' : 'bits chained' } },
                     { label: 'TO PHASE-2', run: () => { window.__rTest.setup({ toPhase2: true }); return 'the twin-core fortress looms' } },
                     { label: 'TO DOBK', run: () => { window.__rTest.setup({ toDobk: true }); return 'the bridgehead — something enormous walks in' } },
+                    { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
                     { label: 'OPEN VENTS', run: () => { if (!gs.p2) return 'no fortress on screen — TO PHASE-2 first'; window.__rTest.setup({ openVents: true }); return 'both vents gape' } },
                     { label: 'SPAWN BIT POD', run: () => { window.__rTest.setup({ spawnBitPod: { y: Math.round(gs.ship.y) } }); return 'a bit carrier closes in — feed it fire' } },
