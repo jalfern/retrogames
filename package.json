@@ -311,6 +311,7 @@
     "weaknesswheelcheck": "node scripts/weaknesswheelcheck.mjs",
     "lint:whipcandle": "eslint src/games/WhipAndCandle src/components src/utils src/config src/main.jsx scripts",
     "whipcandlecheck": "node scripts/whipcandlecheck.mjs",
+    "blueblurcheck": "node scripts/blueblurcheck.mjs",
     "juiceaudit": "node scripts/juiceaudit.mjs",
     "juicecheck": "node scripts/juicecheck.mjs",
     "boredomaudit": "node scripts/boredomaudit.mjs",
