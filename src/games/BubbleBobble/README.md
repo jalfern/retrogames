@@ -78,7 +78,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (61 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (69 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -106,17 +106,23 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   PROMISE — the worst graph walk-to-door over all 100 caves (measured 265 t,
   physics-priced hops) plus 30 t slack fits inside `hurryTicks` (300), so
   running at the HURRY UP! warn always beats the arrival;
-- the pilot on seed 0 must clear ≥1 cave, produce a real ledger (pops, fruit,
-  chain ≥ 2), and die exactly the lives played (3, plus every 1UP earned — the
-  run peaks at 4, so the live 1UP cap never binds), surviving the lives-1 slack;
+- the pilot on seed 0 must break the deep-cave ceiling (#7315): clear ≥ 15 of
+  the 20 caves (measured 19 — the old law stalled at 4), produce a real ledger
+  (pops, fruit, chain ≥ 2), trap the deep-cave floaters mid-air (≥ 20 pulppul
+  traps on caves 5+, so the ceiling is the hunt's work and not luck), and die
+  exactly the lives played — 3, plus every 1UP **the maxLives cap lets through**
+  (the 169k run earns 8 onesUps and the cap eats 3: 3 + 5 = 8 deaths, ending at
+  0 — the cap tracking replays the sim's own `min(maxLives, lives+1)` rule),
+  surviving the lives-1 slack;
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
 - a testbed win-path that chains all 100 caves through their doors;
-- 11 mutants (traps never escape, door opens while enemies live, chain pay
+- 12 mutants (traps never escape, door opens while enemies live, chain pay
   never escalates, lightning clears Blubba, the Blubba clock runs during chains,
   bubbles stick to the side walls, ceiling bubbles stop drifting, Blubba
   outruns the green power, the escape promise breaks again (90t warn), the
   Blubba budget reverts to the anti-proportional ramp, the boss gets no
-  trap-cycle allowance) that **must** turn the suite red.
+  trap-cycle allowance, the floater hunt predicts the sweep on the wrong
+  period) that **must** turn the suite red.
 
 ## Honest gaps / deviations (flagged for Jon)
 
@@ -148,23 +154,50 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    then measured the constant — the worst honest cost-per-enemy is 679 t
    (cave 5) and the pilot's own clean pace agrees at 715 — added the boss
    allowance, and closed the warn half: the 90-tick HURRY UP! lead broke the
-   escape promise on 100/100 caves (worst door walk 265 t). Deep-cave pace
-   remains unmeasured — the pilot's skill ceiling ends before the deep caves
-   (gap #2) — so the 1.5× cover is the load-bearing guess inside an otherwise
-   measured law.
-2. **Pilot ceiling (raised, not gone):** the autopilot now clears caves 1–3 on
-   seed 0 inside its 3 lives (audited, hash-for-hash); the old ceiling was a
-   von Blubba timer death on level 2+, which is gone — deeper runs end at
-   zen-chan patrols on level 4+, a family still open (#7117 follow-up). Two sim
-   facts shaped the planner. (a) A bubble fired mid-jump that traps nothing is
-   a *stray*: it walk-blocks the pilot for its whole 260-tick life (sim.js
-   walk-block) and the one-owned-bubble gate locks every re-fire — so
-   dodge-fire is rollout-priced: a fire that traps inside the 30-tick horizon
-   wins, a never-trapping one is penalized. (b) A falling pilot cannot stop a
-   fall, so the drop-guard projects each free walker onto the landing row and
-   holds instead of steering into it. When Blubba is on screen and the door is
-   open, the pilot runs for the door with a dodge-scored rollout (the arcade's
-   own answer). Attract = the proven run cut at the third cave's clean clear (`stopAtLevel: 2`), replayed tick-for-tick.
+   escape promise on 100/100 caves (worst door walk 265 t). Deep-cave pace is
+   measured now (#7315): clean hunt play costs 175–420 t/enemy — inside the
+   700 — but trap-heavy layouts still cascade escapes into re-traps (cave 9:
+   5 escapes → 11 trap cycles → cpe 1140, cleared *after* Blubba arrived), so
+   the 1.5× cover holds for clean play and the escape economy is the flagged
+   remainder, not the constant.
+2. **Pilot ceiling (#7315: the floater stall is dead — the boss cave is the
+   new wall):** the mortal pilot now clears 19 of the 20 caves on seed 0
+   (measured: 19 clears, 8 deaths, score 169500; the old law cleared 4 and
+   died 4 times, every death `how=blubba`). The old ceiling was the
+   **floater stall**: a pulppul whose sweep band sits above every standable
+   row (cave 5's sweep bottoms 27 px over the pilot's row) never entered the
+   ground-fire window (|dy| < 14), so the pilot walked the row underneath and
+   waited for a lucky phase — over deep-probe replays 9/9 deaths were
+   `how=blubba` with 1–2 floaters left on caves 5–6. The fix is a
+   **predictive jump-fire hunt** (planner tactic 1b): floater motion is a pure
+   sine recursion of `gs.tick + phase` — player-independent, so the planner
+   predicts the sweep, not a model of it — and the jump arc is exact (apex
+   46.2 px at ~20 t). The hunt commits only when the simulated trap (bubble
+   growth, flight, wall bounces, `enemyTouch`) closes within 15 ticks and
+   within 40 px — poppable before the 300-tick escape clock — behind three
+   guards: a **pop-debt gate** (a trapped bubble within one hunt+pop cycle of
+   escaping pops first — sequential traps without pops were a 54-escape
+   cascade in the first cut of this fix), a **full-flight threat gate** (every
+   other free enemy stays out of the contact band |dx| < 14 && |dy| < 13 for
+   the whole ~40-tick airborne commitment — floaters by their exact sweep,
+   walkers and the boss by a radial gate sized for Blubba's 1.3 to close),
+   and target safety to the trap tick. Two sim facts still shape the planner.
+   (a) A bubble fired mid-jump that traps nothing is a *stray*: it
+   walk-blocks the pilot for its whole 260-tick life (sim.js walk-block) and
+   the one-owned-bubble gate locks every re-fire — so dodge-fire is
+   rollout-priced: a fire that traps inside the 30-tick horizon wins, a
+   never-trapping one is penalized. (b) A falling pilot cannot stop a fall, so
+   the drop-guard projects each free walker onto the landing row and holds
+   instead of steering into it. When Blubba is on screen and the door is open,
+   the pilot runs for the door with a dodge-scored rollout (the arcade's own
+   answer). Attract = the proven run cut at the third cave's clean clear
+   (`stopAtLevel: 2`), replayed tick-for-tick. **The remaining wall is the
+   boss cave (20):** measured over 6 attempts, 0 boss kills — the planner has
+   no boss-attack tactic (the hunt skips `state='boss'`; the engage fire never
+   meets the hovering boss), so with only the boss left the pilot idles under
+   it until Blubba times out, or dies on boss contact from a pop/dodge jump
+   (filed as a follow-up). The one non-boss-cave death is a walker contact off
+   an airborne maneuver (cave 17) — a single death across 19 caves.
 3. Cave 1 is the arcade's round-1 cave, re-laid by hand; the other 99 are
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
@@ -181,8 +214,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 55 checks
-npm run bobcheck -- --mutate  # + 8 mutants that must die
+npm run bobcheck            # Node, 69 checks
+npm run bobcheck -- --mutate  # + 12 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
