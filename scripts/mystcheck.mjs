@@ -7,6 +7,7 @@ import { freshState, dispatch, solveScript, runSolver, watchResume, isWin, STONE
 import { drawVision, drawPortrait, PORTRAIT_TEAR0 } from '../src/games/Myst/visions.js'
 import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
 import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSeed, NUMBER_WORDS } from '../src/games/Myst/codes.js'
+import { EXPEDITION_KEY, serialize, loadExpedition, storeExpedition, clearExpedition } from '../src/games/Myst/save.js'
 import { MESSAGES, PRESS } from '../src/games/Myst/attract.js'
 import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE } from '../src/games/Myst/soundplan.js'
 import { domeHeight, SEL_CRESTS, DOME, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight } from '../src/games/Myst/terrain.js'
@@ -2141,6 +2142,124 @@ console.log('MYST — the island lives (#838 item 16: gulls wheel the bay, the s
   const srcJX16 = readFileSync('src/games/Myst/index.jsx', 'utf8')
   ok(/ISLE_CRY_VIEWS\.includes\(gs\.node\)/.test(srcJX16) && /isleCry\(wt, gs\.node, gi\)/.test(srcJX16) && /e > 0\.5 && isleCryPrev\[gi\] <= 0\.5\) sfx\('gull'\)/.test(srcJX16), 'the loop fires an island cry on each bird\u2019s rising edge, off the sim clock')
   ok(ISLE_VIEWS.length === 4 && ISLE_GULLS.n === 3 && ISLE_CRY_VIEWS.length === 3 && ISLE_CRY_VIEWS.every((v) => ISLE_VIEWS.includes(v)) && PIER_SEATS.length === 6 && PIER_WASH.scale > 0 && ISLECRY.duty > 0 && ISLECRY.duty < 0.5, 'the law table is sane — four poses, three bay gulls, three waterline cries, six pilings, short duty')
+}
+
+console.log('MYST — the expedition notebook (#7193)')
+{
+  // The fake store: a Map in the localStorage shape. save.js is DOM-free by
+  // the same law as state.js, so the whole save rides a Map here in Node.
+  const fakeStore = () => {
+    const m = new Map()
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => { m.set(k, String(v)) },
+      removeItem: (k) => { m.delete(k) },
+      has: (k) => m.has(k),
+    }
+  }
+  ok(EXPEDITION_KEY === 'myst:expedition-v1', 'the key is versioned — a future schema change recasts, never misreads')
+  const store = fakeStore()
+  ok(loadExpedition(store) === null, 'an empty notebook is no save — the first visit stays a fresh island')
+
+  // Round-trip identity on a LIVE state: real actions, then save and load.
+  let s = freshState(4242)
+  for (const a of [{ t: 'move', id: 'dockBeach' }, { t: 'move', id: 'toLanding' }, { t: 'click', id: 'palmIllusion' }]) s = dispatch(s, a).state
+  ok(s.node === 'landing' && s.flags.towerLever, 'the walk is real before the save (setup)')
+  storeExpedition(s, store)
+  ok(store.has(EXPEDITION_KEY), 'the expedition wrote itself to the store')
+  const back = loadExpedition(store)
+  ok(!!back, 'the save loads')
+  ok(back.seed === s.seed && back.node === s.node && back.turn === s.turn, 'seed, node and stance survive — the player resumes where they stood')
+  ok(JSON.stringify(back.flags) === JSON.stringify(s.flags) && JSON.stringify(back.pages) === JSON.stringify(s.pages), 'flags and pages ride the save')
+  ok(JSON.stringify(back.codes) === JSON.stringify(s.codes), 'the seeded codes ride the save — same island, same locks')
+  ok(back.message === s.message, 'the last words survive — the player resumes mid-thought')
+  ok(back.link === null && back.linkT === 0 && back.pending === null && back.panelOpen === null && back.bookOpen === null, 'no moment fields ride — a leap, a parked fate and open panels are not progress')
+  ok(back.ending === null && back.ride === null, 'no fate and no ride on an open expedition')
+
+  // The snapshot never aliases the live state.
+  const snap = serialize(s)
+  snap.flags.towerLever = false
+  snap.node = 'nowhere'
+  ok(s.flags.towerLever === true && s.node === 'landing', 'serialize deep-copies — mutating the snapshot cannot touch the live state')
+
+  // A leap in flight: the node already swapped under the cover (#1031), so a
+  // resumed leap lands where it was headed.
+  const script = solveScript(s.codes)
+  const bookAt = script.findIndex((a) => a.t === 'click' && a.id === 'mechanicalBook')
+  let leap = freshState(4242)
+  for (let i = 0; i <= bookAt; i++) leap = dispatch(leap, script[i]).state
+  ok(leap.link === 'mechanical' && leap.node === 'mechanical', 'the leap is in flight at the save point (setup)')
+  const leapStore = fakeStore()
+  storeExpedition(leap, leapStore)
+  const leapBack = loadExpedition(leapStore)
+  ok(leapBack && leapBack.node === 'mechanical' && leapBack.link === null && leapBack.linkT === 0, 'a resumed leap lands where it was headed — the cover lifts on the destination')
+
+  // The moment's fields, stripped one by one on a hand-set state.
+  const momentStore = fakeStore()
+  storeExpedition({ ...s, pending: 'trappedRed', panelOpen: 'sphere', bookOpen: 'mech', ride: 'ascent', rideT: 40 }, momentStore)
+  const momentBack = loadExpedition(momentStore)
+  ok(momentBack && momentBack.pending === null && momentBack.panelOpen === null && momentBack.bookOpen === null, 'a parked trap fate and open panels do not resume over the world')
+  ok(momentBack && momentBack.ride === null && momentBack.rideT === 0, 'a ride in flight re-boards at the silo — the rocket was mid-ascent, not seated')
+  const seatStore = fakeStore()
+  storeExpedition({ ...s, ride: 'seated', rideT: 0 }, seatStore)
+  const seatBack = loadExpedition(seatStore)
+  ok(seatBack && seatBack.ride === 'seated', 'seated is the expedition — the saddle keeps its rider')
+
+  // A reached fate survives the reload: resume shows the ending screen.
+  const solved = runSolver(freshState(77))
+  ok(!!solved.ending, 'the full route reaches a fate (setup)')
+  const endStore = fakeStore()
+  storeExpedition(solved, endStore)
+  const endBack = loadExpedition(endStore)
+  ok(endBack && endBack.ending === solved.ending, 'the fate survives — restart re-casts the island, the ending screen waits')
+
+  // The watcher still finds the proven line from a resumed state: save with
+  // the sphere panel OPEN, load (panel stripped), watchResume must junction.
+  const sphereAt = script.findIndex((a) => a.t === 'click' && a.id === 'sphere')
+  let mid = freshState(4242)
+  for (let i = 0; i <= sphereAt; i++) mid = dispatch(mid, script[i]).state
+  ok(mid.panelOpen === 'sphere', 'the panel is open at the save point (setup)')
+  const watchStore = fakeStore()
+  storeExpedition(mid, watchStore)
+  const resumed = loadExpedition(watchStore)
+  ok(resumed && resumed.panelOpen === null, 'the open panel does not resume over the world')
+  const guide = watchResume(resumed)
+  ok(!!guide && guide.suffix.length > 0, 'the watcher still finds the proven line from the resumed state — one closePanel step later, never a fake demo')
+
+  // Corrupt or foreign stores are no saves.
+  const bad = (raw) => { const st = fakeStore(); st.setItem(EXPEDITION_KEY, raw); return loadExpedition(st) }
+  ok(bad('{not json') === null, 'corrupt JSON is no save')
+  ok(bad('[1,2,3]') === null, 'an array is no save')
+  ok(bad(JSON.stringify({ ...serialize(s), node: 'nowhere' })) === null, 'an unknown node is no save')
+  ok(bad(JSON.stringify({ ...serialize(s), seed: '4242' })) === null, 'a string seed is no save')
+  const tampered = serialize(s)
+  tampered.codes = { ...tampered.codes, safe: '999' }
+  ok(bad(JSON.stringify(tampered)) === null, 'codes that do not ride the seed are no save — the #1005 law, even against a hand-edited store')
+
+  // A blocked store (private mode) degrades to per-visit play, never a crash.
+  const blocked = { getItem() { throw new Error('denied') }, setItem() { throw new Error('denied') }, removeItem() { throw new Error('denied') } }
+  let degraded = true
+  try {
+    ok(loadExpedition(blocked) === null, 'a blocked store reads as no save')
+    storeExpedition(s, blocked)
+    clearExpedition(blocked)
+  } catch { degraded = false }
+  ok(degraded, 'a blocked store never throws — the island degrades to per-visit, like the seed notebook (#1008)')
+
+  // clearExpedition empties the notebook.
+  clearExpedition(store)
+  ok(loadExpedition(store) === null, 'clear empties the notebook — restart re-casts from a clean store')
+
+  // The wiring: index.jsx owns the laws save.js cannot see.
+  const srcJX = readFileSync('src/games/Myst/index.jsx', 'utf8')
+  ok(/import \{ loadExpedition, storeExpedition \} from '\.\/save\.js'/.test(srcJX), 'the component imports the notebook')
+  ok(/const saved = pinned == null \? loadExpedition\(\) : null/.test(srcJX) && /saved && saved\.seed === notebookSeed\(\)/.test(srcJX), 'startPlay resumes only a valid save for THIS island — the ?seed= pin beats the notebook, so it beats the save too (#1008)')
+  ok(/storeExpedition\(gs\) \/\/ anchor/.test(srcJX), 'startPlay anchors the resumed (or fresh) expedition on the first tick')
+  ok(/if \(gs\.ending\) setMode\('ending'\) \/\/ a reached fate survives the reload/.test(srcJX), 'a resumed fate lands on the ending screen, not the world')
+  ok(/screenRef\.current !== 'attract' && gs !== lastSaved && wt - lastSaveWt >= 0\.4/.test(srcJX) && /lastSaved = gs; lastSaveWt = wt\s+storeExpedition\(gs\)/.test(srcJX), 'the loop persists the live expedition off the sim clock, throttled — and never during attract, whose tour clicks must not leak into the save')
+  ok(/gs\.message = 'A fresh link[\s\S]{0,220}storeExpedition\(gs\)/.test(srcJX), 'restart re-casts the island AND re-saves it — #1008\'s post-ending law, on the notebook')
+  ok(/fresh: \(seed\) => \{ gs = freshState\(seed\); storeSeed\(gs\.seed\); storeExpedition\(gs\)/.test(srcJX), 'the DEV fresh hook re-anchors the notebook — a test reset is a fresh island, full stop')
+  ok(/mountSaved && mountSaved\.seed === notebookSeed\(\) \? mountSaved\.seed : notebookSeed\(\)/.test(srcJX), 'the attract rides the island the notebook remembers — the tour and the resumed expedition are the same place')
 }
 
 // ------------------------------------------------------------------ mutants ----
