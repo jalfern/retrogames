@@ -321,6 +321,8 @@
     "lint:smileywall": "eslint src/games/SmileyWall src/components src/utils src/config src/main.jsx scripts",
     "bigloopcheck": "node scripts/bigloopcheck.mjs",
     "lint:bigloop": "eslint src/games/BigLoop src/components src/utils src/config src/main.jsx scripts",
+    "leanmachinecheck": "node scripts/leanmachinecheck.mjs",
+    "lint:leanmachine": "eslint src/games/LeanMachine src/components src/utils src/config src/main.jsx scripts",
     "juiceaudit": "node scripts/juiceaudit.mjs",
     "juicecheck": "node scripts/juicecheck.mjs",
     "boredomaudit": "node scripts/boredomaudit.mjs",
