@@ -24,7 +24,7 @@ import { AMB, AMB_NAME, AMB_CELL, ambientAt, flockOf, flightOf, progressOf } fro
 import { faceFor, walkFrame, drawAvatar, drawCompanion } from './avatar.js'
 import { PARTY, pushWake, resetWake, memberState } from './company.js'
 import { WARP_LEN, warpFlash, warpRing, warpMotes, warpSwapAt } from './warp.js'
-import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock, stoneGrain, stoneMottle, groundGrain } from './tiles.js'
+import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock, stoneGrain, stoneMottle, groundGrain, edgeFringe, mixHexTo } from './tiles.js'
 import { townScore, stepVoice } from './towns.js'
 import { plotVillage, villageBlockMap, villageTriples, doorFace, townToast, nearestGateIndex, lampLit, roofShade } from './village.js'
 import { plotWalls, wallBlockMap, wallTriples, openTriples } from './walls.js'
@@ -644,6 +644,29 @@ const BritanniaGame = () => {
                     ctx.fillStyle = i % 2 ? g.chipC : g.speckC
                     ctx.fillRect(sx + cx, sy + cy, 1, 1)
                 })
+            }
+            // #7370 biome-edge fringe: a tile beside a DIFFERENT land biome
+            // grows the neighbour's tones along the shared edge (seeded, both
+            // sides grow their own), so terrain pairs meet in a mottled band
+            // instead of a full-contrast stair-step seam. Sea keeps its own
+            // shore-foam language (#1135) and is excluded.
+            if (vv !== 0) {
+                for (let side = 0; side < 4; side++) {
+                    const nx = tx + (side === 1 ? 1 : side === 3 ? -1 : 0)
+                    const ny = ty + (side === 0 ? -1 : side === 2 ? 1 : 0)
+                    const nv = world.get(nx, ny)
+                    if (nv === 0) continue
+                    const nvv = nv < 9 ? nv : 8
+                    if (nvv === vv) continue
+                    const nts = townScore(nx, ny, gates, terrainAt)
+                    const npal = nts > 0 ? builtPalette(TERR[nvv], nts) : TERR[nvv]
+                    const cols = [npal[1], mixHexTo(npal[1], npal[0], 0.5), npal[0]]
+                    const marks = edgeFringe(tx, ty, side)
+                    for (let c = 0; c < 3; c++) {
+                        ctx.fillStyle = cols[c]
+                        for (const m of marks) if (m[2] === c) ctx.fillRect(sx + m[0], sy + m[1], 2, 2)
+                    }
+                }
             }
             if (wallBlock.has(tx + ',' + ty)) { drawWall(sx, sy, tx, ty); return }
             if (villageBlock.has(tx + ',' + ty)) drawCottage(sx, sy, tx, ty, t)
