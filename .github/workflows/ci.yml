@@ -213,6 +213,10 @@ jobs:
       # real seed + the real lanes.mjs bin. Node-only, ~1 s.
       - run: npm run settledcheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #7294: the scouting stage — a dry shelf never answers NONE while a
+      # game is unheld; the scout record's shape is validated here. Node-only.
+      - run: npm run scoutcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run sleepwatchcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run watchsoakcheck

@@ -190,13 +190,49 @@ Then the rungs, in order:
    (the score and what produced it), claim it the normal way, and ship ONE
    real gameplay fix — something a player notices: a rule, a feel, a
    mechanic. A refactor or a check-only change does not count. One game per
-   PR; carry the why-weakest line in the PR too. STOP is legal only when
-   every gap on every unheld title is owned — and **also when Jon's settled/
-   paused list (#7248) is what declined every candidate: running dry because
-   of the list is not a failure**, go deeper on an unlisted game or stop —
+   PR; carry the why-weakest line in the PR too.
+
+   **Scouting — when the written list itself is spent (#7294, Jon
+   2026-12-14).** The honest-gap list is finite and lanes close its bullets
+   faster than anyone writes new ones; a board with zero open gaps is not
+   dry work, it is an empty list. When BOTH the flagship stage and
+   `weakestStage` miss, `idle-kick` answers `SCOUT <GAME>` instead of NONE:
+   Jon's flagships first (Grind City, Tidal Rush, Double Dragon, R-TYPE,
+   then the FLAGSHIPS list), then the least recently scouted unlisted game —
+   `scripts/scout-log.json` records when each game was last scouted and what
+   it found, so scouts rotate and a dry game is not re-scouted every tick.
+   Never a settled/paused game, never a game a live lane is inside. A kicked
+   session runs the ladder first (the board may have filled between the
+   tick and this start), then a SCOUTING SESSION on the named game:
+
+   - Play it as a player would — attract, a full run on desktop AND at phone
+     size — and hold it against the original it is modelled on and the bar
+     in `docs/ART.md`.
+   - Write what a PLAYER would notice is missing or wrong as new Honest-gaps
+     bullets in the game's README: a missing mechanic, enemy, level, mode,
+     weapon or rule from the original, a feel problem, a readability
+     problem. Player-visible only — not boot cards, load screens, wrappers,
+     check plumbing or wording.
+   - Record the scout in `scripts/scout-log.json` (keyed by the game's
+     registry dir: `last` ISO date, `found` count, one-line `note`) and
+     commit it with the PR.
+   - Build the top gap in the SAME session and ship it the normal way — it
+     is game code, so it counts for AGENTS.md rule 4.
+   - A scout that finds nothing player-visible says so in one line
+     (`found: 0`) and the picker rotates; it never invents work.
+
+   A flagship that says "spent" is a scouting target, not a stop: while a
+   jonq question on it is open, the lane keeps scouting that game or
+   another — "waiting on Jon" must not idle a lane.
+
+   STOP is legal only when the scout picker ALSO answers NONE — every gap on
+   every unheld title owned AND every unlisted game held by a live lane or
+   declined by Jon's settled/paused list (#7248) — and **running dry because
+   of the list is not a failure**: go deeper on an unlisted game or stop —
    never invent a fallback that lands back on a listed game. Then the only dry-queue
    question Jon ever sees is "which new flagship title?" (`jonq.mjs ask`, max
-   one per lane per week; jonq refuses everything else: a dry queue is not a question).
+   one per lane per week; jonq refuses everything else: a dry queue is not a
+   question).
 7. **Art & fidelity pass — every lane; work follows the model (Jon,
    2026-11-23).** When the rungs above give nothing, do one art & fidelity
    pass instead of stopping (not in the builder spill slot or on mbp) — **never

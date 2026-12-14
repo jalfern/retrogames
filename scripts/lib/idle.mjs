@@ -420,6 +420,90 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
     return best
 }
 
+// ---- the scouting stage (#7294, Jon 2026-12-14) --------------------------
+// The honest-gap list is FINITE: lanes close its bullets (CLOSED by #N,
+// strike-through, named-unit closures) far faster than anyone writes new
+// ones, and a board with zero open gaps is not dry work — it is an empty
+// list. Evidence (Jon, #7294): on the night of 2026-12-13/14 three M5
+// Studio lanes sat idle up to 1h45m while idle-kick answered NONE; at the
+// tip that morning 97 registry games carried 9 open gaps in 2 games, both
+// held, and the queue had 0 game-queue / 0 steer. A finite list cannot be
+// a never-dry rung, so the picker does not stop on it: it SCOUTS. A
+// scouting session plays the named game as a player would, holds it against
+// the original it is modelled on and the bar in docs/ART.md, and writes
+// what a player would notice as new Honest-gaps bullets — then builds the
+// top one (LANES.md rung 6). The written list refills from play, and the
+// next tick's ladder has real work again.
+//
+// Jon's order (#7294): his flagships FIRST — Grind City, Tidal Rush,
+// Double Dragon, R-TYPE, then the FLAGSHIPS list (deduped) — then the least
+// recently scouted UNLISTED game. Never a settled/paused game (#7248, both
+// states, every name form), never a game a live lane is inside (heldDirs —
+// one lane per game), never a demo. Rotation: scripts/scout-log.json
+// records when each game was last scouted and what it found
+// ({ "<Dir>": { last, found, note } }); within a tier the least recently
+// scouted goes first (never-scouted = oldest), so a dry game is not
+// re-scouted every tick. The picker only READS the log — scouting sessions
+// write it and commit it with their PR; a missing or malformed file fails
+// open to {} at the caller (settled.json's law), and an unreadable entry
+// reads as never-scouted.
+//
+// games: registry order [{dir, label}] (gaps irrelevant — scouting names a
+// game, not a gap; when this stage fires the written list is empty by
+// definition). heldDirs: dirs another lane is inside (building /
+// building-qa titles). settled: parsed scripts/settled.json entries.
+// scoutLog: parsed scripts/scout-log.json. Returns { game, dir, scout: true }
+// — or null when EVERY candidate is held by a live lane or declined by
+// Jon's list: the lone legal NONE (#7294 Done-when — "never NONE, unless
+// every unlisted game is held by a live lane").
+
+// Jon's scouting order (#7294): the flagships he named, in the order he
+// named them, then the FLAGSHIPS list (#841, extended by #2795) deduped
+// behind them.
+export const SCOUT_ORDER = (() => {
+    const named = ['GRIND CITY', 'TIDAL RUSH', 'DOUBLE DRAGON', 'R-TYPE']
+    const out = []
+    for (const n of [...named, ...FLAGSHIPS]) if (!out.includes(n)) out.push(n)
+    return out
+})()
+
+export function scoutStage({ games = [], heldDirs = [], settled = [], scoutLog = {} } = {}) {
+    const held = new Set(heldDirs.map(norm))
+    // -1 = never scouted (or an unreadable entry): older than any real
+    // timestamp, and -1 - -1 = 0 keeps the comparator total (a -Infinity
+    // sentinel would make the comparison NaN).
+    const lastOf = (dir) => {
+        const e = scoutLog && typeof scoutLog === 'object' ? scoutLog[dir] : null
+        const t = e && typeof e.last === 'string' ? Date.parse(e.last) : NaN
+        return Number.isFinite(t) ? t : -1
+    }
+    // A candidate is scoutable when no lane is inside it, it is not a demo,
+    // and Jon's list does not decline it (#7248 — every name form it
+    // carries, same law as weakestStage).
+    const scoutable = (g) => !held.has(norm(g.dir))
+        && !/^demos?\b/i.test(g.label || dirWords(g.dir))
+        && !listState([g.label, g.dir, dirWords(g.dir)], settled)
+    const tier1 = []
+    const taken = new Set()
+    for (const w of SCOUT_ORDER) {
+        const g = games.find((x) => !taken.has(x.dir) && scoutable(x)
+            && [fold(x.label || ''), fold(dirWords(x.dir)), fold(x.dir)].includes(fold(w)))
+        // A flagship with no registry entry is skipped: the picker scouts
+        // the shelf as it is, not from memory (#4142's law).
+        if (g) { taken.add(g.dir); tier1.push(g) }
+    }
+    const tier2 = games.filter((g) => !taken.has(g.dir) && scoutable(g))
+    // Tier first — Jon's flagships outrank the unlisted shelf — then
+    // rotation WITHIN each tier: least recently scouted first. Stable
+    // sorts keep the insertion order (SCOUT_ORDER / registry) on ties, so
+    // an empty log scouts the flagship list top to bottom.
+    const byAge = (a, b) => lastOf(a.dir) - lastOf(b.dir)
+    const pool = [...tier1.sort(byAge), ...tier2.sort(byAge)]
+    if (!pool.length) return null
+    const g = pool[0]
+    return { game: g.label || dirWords(g.dir), dir: g.dir, scout: true }
+}
+
 // Dirs held by open building/building-qa issues — same one-lane-per-game law
 // heldGames() applies to the flagships, for the whole shelf.
 export function heldDirs(games, issues) {
