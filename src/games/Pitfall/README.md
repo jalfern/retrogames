@@ -100,8 +100,9 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
 
 The original's per-screen surface content is a table read, not an invention.
 Stage 1 of #5193 makes ours the same reads, sourced against the Jentzsch v0.9
-disassembly (the cycles-annotated ROM), keeping the 255-screen order and the
-whole cave network untouched:
+disassembly (the cycles-annotated ROM), keeping the 255-screen order — the
+cave below is no invented network to keep untouched, it is the ROM's own
+per-room layer (#7163):
 
 - **Scene → `GroundTypeTab`.** Bits 5-3 name the hazard: 0/1 hole(s) + ladder,
   2 tar, 3 **swamp** (the ROM's BLUEPIT — static blue water, contact-bog with
@@ -129,14 +130,14 @@ whole cave network untouched:
   `bcs` after `inc` still sees the SBC's carry: the inc/dec-dec two-way
   idiom). The #5230 edge-pause and the turnaround are ours; they are retired.
 
-Two recorded liberties stay, both load-bearing: **screen 0** keeps its plain
-ground + escape ladder + Alligator Cavern override even though `decode(0xC4)`
-is a single-hole scene (the #4894/#4930 endings and the home goal card ride
-it), and the **cave network** (#4930/#4995/#5027/#5194/#5198/#5213/#5230) is
-a pinned liberty family, out of stage-1 scope. The cave gem never sits on the
-scorpion's centre anchor — `caveTokenAt` bans x=380, mirrored by the
-`lawTokenX` audit through `scorpSpawnXs`: a structural spawn-on-top kill under
-a fixed anchor is not a hazard a player can read or dodge.
+One recorded liberty stays: **screen 0** keeps its plain ground + escape
+ladder + Alligator Cavern override even though `decode(0xC4)` is a
+single-hole scene (the #4894/#4930 endings and the home goal card ride it).
+The cave-network liberty family (#4930/#4995/#5027/#5194/#5198/#5213/#5230)
+is retired — #7163 rebuilt the underground as the ROM's own per-room ladder
+chain, so nothing down there is an invention needing a pin. The cave gem and
+its `caveTokenAt` x=380 ban retire with the network: there are no cave
+tokens left to keep off the scorpion's centre anchor.
 
 ## The endings (#4894, #4930)
 
@@ -182,54 +183,66 @@ dry ground is gator backs, and the quick-climb home.
   LFSR pit+ladder room whose underground wall sits RIGHT of the ladder foot
   (the ladder lands at x=400, west of the wall at 680), and rooms 9/6/3 are
   wall-free (sceneBits ≥ 2, scorpions only) — climb down at 12, walk west on
-  the 3-screen shortcut, and the cavern is home. `pitfallcheck` re-derives
+  the underground ±3 border hops (12→9→6→3), and the cavern is home.
+  `pitfallcheck` re-derives
   that chain from the LFSR seed, so if the jungle ever changes and the route
   closes, the check goes red.
 - From the surface the cavern reads as cross-section theater: pool, crocs and
   ladder all visible under home.
 
-## The cave map (#4995)
+## The cave (#7163)
 
-Every screen except screen 0 and the croc rooms carries cave shelves:
-deterministic one-way rock ledges with a riser — a climbable column — at one
-end.
+The underground is the ROM's per-room layer, read from the Jentzsch v0.9
+disassembly — not a network. The invented multi-level cave (shelves/risers
+#4995, shafts #5198, tunnels #5213, cave tokens #5230) is retired:
 
-- **Two tiers, both scorpion-safe.** Shelves sit at y = 490 / 510
-  (UNDERGROUND_Y − 60 / − 40). The scorpion kill check needs
-  `player.y >= 540`, so a shelf stander is out of reach whatever the scorpions
-  wander on the cave floor.
-- **Layouts are hashed, not random.** Non-wall rooms pick from six hand-built
-  layouts by `(index + 1) · 2654435761 mod 6` — the same hash family as
-  `crocLayout`. Wall rooms (sceneBits 0/1) compute ranges from the scene and
-  the wall side (#5817 — the walls stand at the screen edges, 85/680): west
-  [117,276] (sceneBits 0) / [117,156] (sceneBits 1); east [524,648]
-  (sceneBits 0, either wall) or, on sceneBits 1, [644,760] against the left
-  wall / [633,648] against the right — the unique legal window east of hole 3's
-  band and west of the wall band's 12px margin (648). #5817 narrowed the holes
-  to the ROM's HoleBoundsTab ×5 — single (360,395], triple (220,275] /
-  (360,395] / (480,535] — and these spans were derived against the old wider
-  bands, so they stay clear of the narrower ones unchanged. The law: every
-  shelf edge stays outside every fall zone — the ±12 landing reach included —
-  and ≥12px from a wall band (wallX±20), and clear of the pit ladder
-  (x=400±15) — a shelf stander is never over a hole (which would re-trigger
-  the fall and its 100-point toll), and a falling player always reaches the
-  cave floor.
-- **Screen 0 and the croc rooms carry none.** The Alligator Cavern keeps its
-  own laws (#4930), and a croc room's river fall zone can span 240–560 — a
-  shelf over water would hand the swim law a player standing on rock.
-- **The riser is terrain, not an object.** A climb column at one shelf end
-  (direction hashed), cave floor to shelf top. Up from the cave floor
-  (y ≥ 546, onGround, |x − riserX| < 15) grabs it; Down from a shelf drops
-  it; 2px/tick, x-locked; Left/Right steps off (state='jump'); arrival at
-  either end lands onGround, state='idle'. `state='climb'` rides the same
-  gravity/collision gates the ladders use.
-- **One-way landings, then support.** A shelf catches a crossing fall (prevY
-  above the line, y at or below it, within reach) — walking under a shelf is
-  never blocked. Step past the edge and the support check drops you: gravity
-  takes the fall to the cave floor. The `inCaveLayer` guard keeps the
-  cave-layer landing law from teleporting a shelf stander to the surface.
-- `state()` carries `ledges` (this screen's shelves) and `riser` (the live
-  climb, else null); `warpTo` clears any mid-climb.
+- **One flat floor, one fall depth.** The ROM's fall is uniform — Harry drops
+  a row at a time until UNDER_GROUND, the same rows in every hole scene — so
+  ours is too: GROUND_Y (450) → UNDERGROUND_Y (550), one screen, every pit
+  room. The fall gate is `roomType === 'pit'`: the croc rooms' river replaces
+  the fall (#4915) — even for a freshly boarded rider. The toll (WITHLADDER,
+  −100) is unchanged, and the cave floor ticks its landings: one dry square,
+  gated on impact.
+- **The ladder is two-way, at x=400.** Every pit room (sceneBits 0/1) carries
+  the ROM's ladder — the ROM's start-climb block has both gates: up from the
+  cave bottom (y ≥ UNDER_GROUND−2) and down from the jungle ground. Ours:
+  Up grabs from the cave floor (y ≥ UNDERGROUND_Y − 20, the sprite-height
+  margin); Down grabs from the surface (onGround and y ≤ GROUND_Y — a hop
+  over the ladder can't grab mid-air). The climb is owned by the ladder it
+  grabbed (letting go frees only its own); a sideways step lets go mid-climb
+  and the cave floor takes him back. The top dismount hops off sideways onto
+  solid ground — x=400 sits outside every HoleBoundsTab band (they end at
+  395/535), so it never re-drops; the bottom dismount stands at
+  UNDERGROUND_Y. Recorded liberty: the ROM snaps to its own ladder x (76 →
+  380 at ×5), which lands inside the single-hole band; ours stands clear.
+- **The wall reads its bit.** Pit rooms carry the underground wall at the
+  ROM's screen-edge position (85/680, #5817), and bit 7 of the room byte
+  picks the side — the wall splits the cave floor into two pockets. Contact
+  snaps Harry back to the wall face (his 20px half-width) and zeroes his
+  velocity; the thud is onset-gated, one voice per contact.
+- **The border hop is the ROM's.** Surface crossings hop ±1 screen;
+  underground crossings hop ±3 (`player.y > GROUND_Y ? 3 : 1`), wrapping mod
+  255 and paying the fuse once per crossing (#4995). This is the jungle's
+  horizontal law now — the shelf walks died with the shelves. Screen 12's
+  west edge still lands on 9 and screen 1's east on 4: the #4930 route by
+  driving.
+- **The ceiling owns the cave.** A sticky `inCave` flag (set by the fall, the
+  ladder's bottom dismount, a sideways step below GROUND_Y or the cave-floor
+  landing; cleared by the ladder top, a surface landing, a warp or a fresh
+  run) clamps cave players at CAVE_CEIL_Y + HARRY_H — feet 530: a cave jump
+  cannot reach the surface, head hits rock, the ladder is the only way up.
+  Swimming and croc-riding are exempt (the cavern's pool law, #4930, stands),
+  and the cave floor answers Space like the jungle floor does — the hop's
+  arc lifts clear of the scorpion kill line (y ≥ 540), the ceiling keeps it
+  under.
+- **Sealed pockets stay sealed.** The no-soft-lock audit climbs every ladder
+  pocket out — from both hop arrivals and the pocket middle (62 pit rooms,
+  0 trapped) — and the 2-cycles that resist (4↔1, 15↔12, 36↔33, 90↔87,
+  187↔184, 245↔242) are pinned as staying sealed: the fuse is their way out,
+  as the ROM's timer is.
+- `state()` carries `ladderXs, inCave, wallSide, pitHoles` (#7163), so gates
+  audit the cave's live geometry and sticky state off the wire instead of
+  re-rolling the LFSR.
 
 ## The trip speed-ramp (#5035)
 
@@ -245,91 +258,6 @@ learned on trip 1 stays learnable forever, just quicker. Trip counts from
 the ramp is a pure function of the walk, so determinism and the same-screen
 laws (#4921/#5027) hold untouched — the ramp scales clocks, never layouts. A
 rising sweep marks each pace step; `state()` carries `crossings, trip, pace`.
-
-## Cave shafts (#5198)
-
-The original's cave rooms each carried a ladder up — falling in was a toll, not
-a trap. Ours connected surface and cave only at the pit ladders (x=400, the
-rooms' own connection), so every scorpion room (sceneBits ≥ 2 — tar, swamp,
-croc, quicksand and treasure, ~5/8 of the shelf) ended at its cave
-floor: the only way up was walking the ±3 shortcut to another pit screen. Each
-of those rooms now carries a **shaft** — a ladder column from the cave floor to
-the ground line, drawn cream with tight rungs, a dark slot punched in the ground
-and signed `WAY UP`: the quick-climb's exit vocabulary, a canopy shorter.
-
-- **An exit, never an entrance.** The law follows the quick-climb (#4930): the
-  shaft grabs only from the cave floor (`y ≥ UNDERGROUND_Y − 20`); on the
-  surface above its own slot, Down and Up find nothing. Getting down stays the
-  pits' job — the jungle keeps its toll.
-- **Normal climb speed** (2px/t against the quick-climb's 3): this way out is
-  earned, and the scorpion tracks the floor Harry leaves — its kill line
-  (`y ≥ 540`) sits exactly where it was, so the climb starts under threat.
-- **Placement is deterministic.** A scorpion room's hashed start phase walks
-  the 140–660 grid and takes the first free slot, banned clear of the
-  tar/sands kill bands ±40, the river pool ±40, the room's own log/fire/snake
-  spawns ±35, this room's shelf risers ±30 and the screen edges. A pit room
-  (#5194) places its shaft inside the ladder-less pocket instead — the wall
-  band seals the cave floor from both sides, so the shaft stands in the narrow
-  strip beyond the edge wall (#5817): west [40,56] holds one slot (the grab
-  rails' ±12 stay clear of the band at 65; the next 20-step would not), east
-  [713,760] holds three (rails clear of the band at 700, screen-edge law
-  keeps ≤760) — with the edge slot as the last resort so a pocket is never
-  without an exit. Same screen, same shaft, every lap — the no-dice law of
-  `crocLayout`/`caveLedges` applied to the cave's third piece of furniture.
-- **Screen 0 carries none** — the Alligator Cavern keeps its #4930 laws.
-- `state()` carries `shaftXs`, so gates audit placement instead of re-rolling
-  the hash; the near-miss invitation (#4964) covers the shaft too, as the
-  fourth ladder kind.
-
-The jungle is now a real network: down at any pit, ±3 along the shortcut,
-**up at almost every screen**.
-
-## Cave tunnels (#5213)
-
-The original's cave map was a screen-by-screen walk: an edge step reached the
-NEXT cave. Ours hopped every underground edge ±3 (#4930's shortcut) — so the
-network was vertical-only: a shaft rose to its own screen, never a neighbour's.
-Now edges where BOTH neighbours are wall-free (sceneBits ≥ 2) stand open: a
-**tunnel** — a dark arched mouth with a stone lintel and lip at the cave floor,
-signed `TUNNEL W` / `TUNNEL E`. Walk into it and the next cave answers.
-
-- **One screen, the original's walk**: an open edge crosses to the adjacent
-  screen and arrives at its FAR edge (walk west, appear at the east bank of the
-  next cave). The network is two-way: walk back through the same mouth.
-- **Edges facing a pit room keep the hop**: pit rooms carry the walls, and the
-  3-screen hop is what carries riders over them. Screen 12's west edge still
-  lands on 9 (the #4930 landing chain survives by driving, not just derivation);
-  screen 1's east edge lands on 4. Pit rooms are connected by their ladders and
-  the hop — never tunnelled.
-- **The cave floor answers Space**: tunnels put Harry on the tracker's floor,
-  so the jump opens underground too. The hop's arc lifts clear of the scorpion
-  kill line (y ≥ 540) — the crossing is timed, not lucky. The cave ceiling
-  stays above the arc; a hop never leaves the cave layer.
-- **Determinism**: a tunnel exists iff both neighbours' sceneBits ≥ 2 — a pure
-  read of the fixed LFSR. Same circuit, same mouths, every lap: no hash, no
-  dice. `state().tunnelW/tunnelE` carry the wire truth for audit.
-- **Fuse and trip law unchanged**: a tunnel crossing pays the destination
-  screen like any border (#4995 first-visit-only), so the walk harvests the
-  screens the hop once skipped — the toll for going slow.
-- **Walk-through feel (#5230)**: a *walked* tunnel crossing dips the whole
-  frame dark for ~0.2 s (`TUNNEL_DIP = 12` frames — quick rise, short hold,
-  fade) instead of the instant edge snap: the mouth swallows you and the next
-  cave opens out of the black. Purely visual — no physics or control change.
-  The dip decays one frame per update, death included (a dead player never
-  loses a life to it); hop crossings at pit-room edges never dip.
-  `state().tunnelDip` carries the frames left (0 = off) for the pin.
-- **Cave voices (#5230)**: a tunnel entry speaks in two voices — the low
-  breath (`playSweep(220→130, triangle)`) plus a shorter, lower muffled
-  answer under it (`playFilteredNoise`, 90 ms lowpassed at 250 Hz, 20 ms
-  delay), so entry no longer reads like the near-miss blip family (880 Hz
-  triangle) or the jump (200 Hz square). The cave floor answers landings
-  with a dry tick (`playTone(300, square, 35 ms)`), gated on impact
-  (`vy > 1.5`): falls and hops tick, standing and walking do not. Both
-  laws are source-pinned in `pitfallcheck` (audio has no runtime spy —
-  the suite's audio law is source + mutants, like every other cue). The wall
-  answers contact with one muffled thud (#5817, `playNoise(0.09, 0.16)`) —
-  onset-gated on `player.wallTouch`: a held direction re-snaps every tick,
-  an ungated noise would machine-gun.
 
 ## Driving it
 
@@ -348,8 +276,9 @@ signed `TUNNEL W` / `TUNNEL E`. Walk into it and the next cave answers.
   answers the river.js verdict at world-x for the live gang (`{mountX,
   fatal}`) — the same function the sim runs (#4921). `state()` also carries
   `crocPhases, crocXs, pool {left,right,width}` so gates read each screen's
-  river instead of hardcoding it, plus `ledges, riser` (#4995) so gates
-  read the cave map's geometry and live climb instead of walking it.
+  river instead of hardcoding it, plus `ladderXs, inCave, wallSide,
+  pitHoles` (#7163) so gates read the cave's live geometry and sticky state
+  off the wire instead of re-rolling the LFSR.
 
 ## Sound (#5062)
 
@@ -383,8 +312,8 @@ glug, yodel) and die on their own law.
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 222 checks in real Chrome
-npm run pitfallcheck -- --mutate       # 36 planted lies, each must die
+npm run pitfallcheck                     # 185 checks in real Chrome
+npm run pitfallcheck -- --mutate       # 45 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -423,10 +352,21 @@ reachFires counted off the state wire), a bank jump timed to the lead catches
 and pays its 100, and the crest release carries the crossing east of the tar
 (x > 500) alive — pinned with the constants named, the net and the blind
 hole-mouth hop retired, and the reel wired to the arc.
+And the cave (#7163): the ladder is two-way and pinned from both ends — a
+driven Down climb from screen 12's surface lands at y=550 with `inCave` set,
+the top dismount stands on solid ground, letting go frees only the ladder
+grabbed; a cave-floor Space hop lifts to y=532, clear of the scorpion kill
+line and under the ceiling; the border law hops 3 underground to the exact
+screens (12's west edge lands on 9, 1's east on 4) and the screen-step law
+pins the ±3/±1 split; a 255-screen audit re-derives the wall side from the
+room byte's bit 7 (62 pit rooms carry wall + ladder, the rest neither) and
+every ladder pocket drives out — with the sealed 2-cycles (1↔4 among them)
+pinned as staying sealed: the fuse is their way out.
 
 ## Honest gaps
 
-- **Surface laws are ROM-read at stage 1 (#5193); one half of the cave waits.**
+- **Surface laws are ROM-read at stage 1 (#5193); the cave's open halves all
+  closed.**
   ~~The underground **wall x** (ours 350/450, the ROM's edge 85/680)~~ CLOSED
   by #5817: the wall stands at the ROM's screen-edge position — 85/680
   (17/136 ×5, bit 7 of the room byte) — collision, draw, the shaft pockets
@@ -438,12 +378,18 @@ hole-mouth hop retired, and the reel wired to the arc.
   invented 200px/120px baths, and `drawPit` draws each band as the shaft it is;
   the wall-room shelf spans, riser bans and pocket-legality holes were re-pinned
   per room (derived against the old wider bands, they stay clear of the
-  narrower). The fall-to-cave-floor toll (WITHLADDER) is unchanged.
+  narrower — the spans and bans retired with the cave network in #7163). The
+  fall-to-cave-floor toll (WITHLADDER) is unchanged.
   And the **scorpion move law** that waited here is resolved and shipped
   (#5818): the ROM's `moveScorpion` tracks Harry at 5px per 8 ticks, faces
   him, and stops on arrival — the disassembly's carry-reuse idiom is
-  unambiguous, and the #5230 edge-pause patrol is retired. The hole-depth
-  half stays open on #7163 for a cave-network rebuild.
+  unambiguous, and the #5230 edge-pause patrol is retired. ~~The hole-depth
+  half stays open on #7163 for a cave-network rebuild.~~ CLOSED by #7163: the
+  ROM's fall is uniform — `inc yPosHarry` a row at a time until UNDER_GROUND,
+  the same rows in every hole scene — so ours is too: one screen, GROUND_Y
+  (450) → UNDERGROUND_Y (550), every pit room. There are no per-hole fall
+  depths in the ROM, and the rebuild is the per-room ladder chain, not a
+  network.
 - ~~The varied crossings #4921 shipped match the original's shape (widths
   160–320px, gangs 1–7, fixed per screen), but the variety is our
   screen-index hash, not the original's per-level ROM.~~ CLOSED by #5027:
@@ -467,9 +413,12 @@ hole-mouth hop retired, and the reel wired to the arc.
   by #5213: cave tunnels — edges between two wall-free rooms carry a
   one-screen walk signed TUNNEL W/E, and the cave floor answers Space so the
   crossing times the scorpion. Pit-facing edges keep the 3-screen hop over
-  their walls. Still short of the original: its cave passages carried treasure
-  rows and its own hazards beyond the scorpion; ours stay single-file and
-  treasure-free (the treasure lives on the surface).
+  their walls. Then #7163 retired the tunnels with the rest of the invented
+  network: the border hop is the horizontal law now — ±3 underground, exactly
+  the original's screen-switch read. Still short of the original: its cave
+  passages carried treasure rows and their own hazards beyond the scorpion;
+  ours stay single-file and treasure-free (the treasure lives on the
+  surface).
 - ~~Vine swing is our pendulum with a generous grab box; the original's grab is
   tighter. The late-release law is modelled (#4985): let go past the bottom of
   the arc and Harry slips — a ballistic spin, then a half-second stun on landing.~~
@@ -480,22 +429,23 @@ hole-mouth hop retired, and the reel wired to the arc.
   near-miss inside 64×80 throws Harry's arms up and blips once per jump, so a
   miss reads as a miss. The reel crosses by the same law: bank wait, lead
   take-off, release at the speed crest, flying ~524–560 clear of the tar.
-And the cave shafts (#5198): a 255-screen sweep says every room but screen
-  0's cavern carries exactly one shaft (#5194 gave every pit room one in its
-  pocket), every shaft sits clear of pools/logs/risers/edges, and the same
-  screen carries the same shaft twice (no dice in the hash); a driven
-  cave-floor climb stands Harry on the surface of the SAME screen alive; the surface above a slot
-  refuses Down and Up alike — an exit, never an entrance; a sideways step lets
-  go mid-climb and the cave floor takes him back; and a real ArrowUp (human
-  path, real events) climbs it. Four mutants — entrance from above, pit rooms
-  double-laddered, a climb stopped short, a hash keyed to the clock — each
-  dies its own law.
+And the cave (#7163), re-audited after the network retirement: a 255-screen
+  sweep says the wall side matches the room byte's bit 7 in every room (62
+  pit rooms carry the wall and the ladder, the rest neither), every ladder
+  pocket drives out from both hop arrivals and the pocket middle (0 trapped),
+  and the sealed 2-cycles stay sealed — the fuse is their way out, as in the
+  ROM. A driven Down climb from screen 12's surface reaches the cave floor
+  with the sticky flag riding down with him; the drive-out audit climbs every
+  pocket ladder to the surface, the up leg driven; a sideways step lets go
+  mid-climb and the cave floor takes him back (pstate=jump, the run
+  continues); the driven legs walk the real pad-input path, so both grab
+  gates and both dismounts answer to a test. Five new mutants — the border
+  hop, both grab gates, the bottom dismount's sticky flag, the fall gate —
+  each dies its own law.
   The late-release spin/stun (#4985) stands untouched.
-  And the ROM wall (#5817): a driven escaper bounces off the edge band on both
-  sides (85/680) into the snap, every pocket shaft sits inside its strip with
-  the grab rails' ±12 clear of the bands (65/700), the riser bands hold their
-  exact pins (65,105 / 660,700), and the wall thud is onset-gated in source —
-  one voice per approach, never a held-key machine-gun.
+  And the ROM wall (#5817) stands: 85/680 at bit 7 of the room byte, pinned
+  by the audit above; the contact snap and the onset-gated thud ride in the
+  sim — one voice per approach, never a held-key machine-gun.
 - ~~Sound is our own shorthand (fanfare, yell, dragnet death) — no attempt at
   the 2600's actual cues.~~ CLOSED by #5062: the jungle now speaks the
   original's onomatopoeia, one voice per event (synthesized, no assets — see

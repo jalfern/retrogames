@@ -44,10 +44,10 @@
 // first-visit law; #4995; #5035 — farmable trip counting and the opened
 // pace cap; #5052 — the reopened grab net, the silenced near-miss and the
 // blinded reel; #5062 — the wail, the ping, the glug and the yodel, each
-// deafened in its own event; #5198 — the shaft opened from above, the climb
-// stopped short and a hash keyed to the clock; #5194 — the pit shaft risen on
-// the ladder side, the pits' shaft forgotten, and the ladder stripping every
-// climb);
+// deafened in its own event; #4930 — the quick-climb opening from the
+// surface; #7163 — the wall read backwards, the pits' ladder forgotten, the
+// cave floor's hop closed, the border's depth forgotten, the ladder's way up
+// and way down, the bottom dismount's flag and the fall gate);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -297,8 +297,8 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     // let the demo play its opening act: the AI drops into the cavern at tick
     // 1 (#4936) and the clock burns a tick per second of world time.
     const a = await page3.evaluate(() => { for (let i = 0; i < 150; i++) window.__game.step({}); return window.__game.state() })
-    // #5213 amendment: the cave floor answers Space now, so the demo's Harry
-    // may be mid-hop on a tunnel screen. Underground reads below the cave
+    // #7163 amendment: the cave floor answers Space now, so the demo's Harry
+    // may be mid-hop underground. Underground reads below the cave
     // ceiling (y > 470), not floor-locked — the surface he must NOT be on
     // stands at exactly 450. The premise (cave layer, clock burning) is unchanged.
     const premise = up3 && a.tick >= 140 && a.y > 470 && a.timeLeft <= 1198
@@ -405,9 +405,11 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     // source law: the light covers every ladder kind, and both exit signs read
     // at the HUD's size language (the old 10px was a 6px speck in playtests).
     const src = readFileSync(GAME_FILE, 'utf8')
-    r.check('#4964 the near-miss light covers every ladder kind (pit, way out, quick-climb, shaft #5198)',
-        src.includes("obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb' || obj.type === 'shaft'")
-        && (src.match(/drawLadderHint\(ctx,/g) || []).length === 4, 'source')
+    // #7163 — the shaft kind died with the cave network; the three kinds left
+    // are the ROM ladder, the way out and the quick-climb.
+    r.check('#4964 the near-miss light covers every ladder kind (pit ladder, way out, quick-climb)',
+        src.includes("obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb'")
+        && (src.match(/drawLadderHint\(ctx,/g) || []).length === 3, 'source')
     const signPx = (label) => {
         const at = src.indexOf(`fillText('${label}'`)
         if (at < 0) return -1
@@ -1522,56 +1524,11 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             && !src.includes("ctx.fillText('QUICK-CLIMB', obj.x + 70, UNDERGROUND_Y - 14)"), 'source')
     }
 
-    { // #4995 — the cave map: deterministic one-way shelves on two scorpion-safe
-      // tiers, a riser at each shelf end, and the climb law that drives them.
-      // Geometry is read off state across the screen shelf; the climb is driven
-      // through the DEV warps; the render/simState/warpTo laws are source pins.
-        const geo = await page.evaluate(() => {
-            const g = window.__game
-            g.reset(0)
-            const read = () => {
-                const out = []
-                for (let n = 0; n <= 15; n++) {
-                    window.__pitfallTest.warpScreen(n)
-                    const s = g.state()
-                    out.push({ n, room: s.room, pitHoles: s.pitHoles, ledges: s.ledges, again: JSON.stringify(s.ledges) })
-                }
-                return out
-            }
-            const pass1 = read()
-            const pass2 = read() // determinism: the same screens, re-read
-            return { pass1, stable: pass1.every((e, i) => JSON.stringify(e.ledges) === pass2[i].again) }
-        })
-        const screens = geo.pass1
-        const s0 = screens.find(e => e.n === 0)
-        r.check('#4995 screen 0 keeps its own laws — no shelves over the Alligator Cavern',
-            s0.ledges.length === 0, JSON.stringify(s0.ledges))
-        const crocRooms = screens.filter(e => e.room === 'croc_pit')
-        r.check('#4995 croc rooms carry no shelves — the river fall zone stays water',
-            crocRooms.every(e => e.ledges.length === 0),
-            JSON.stringify(crocRooms.map(e => [e.n, e.ledges.length])))
-        const shelfRooms = screens.filter(e => e.n !== 0 && e.room !== 'croc_pit')
-        r.check('#4995 every other screen carries shelves, deterministically',
-            geo.stable && shelfRooms.length > 0 && shelfRooms.every(e => e.ledges.length > 0),
-            JSON.stringify(shelfRooms.map(e => [e.n, e.ledges.length])))
-        const allLedges = shelfRooms.flatMap(e => e.ledges)
-        r.check('#4995 the tiers are the two scorpion-safe lines (490 / 510)',
-            allLedges.every(l => l.y === 490 || l.y === 510),
-            JSON.stringify([...new Set(allLedges.map(l => l.y))]))
-        const pitRisers = screens.filter(e => e.room === 'pit' && e.n !== 0)
-            .flatMap(e => e.ledges.map(l => ({ rx: l.riser === 'w' ? l.x : l.x + l.w, holes: e.pitHoles })))
-        // #5817 — the walls stand at the screen edges (bands 65–105 / 660–700)
-        // and the ROM's narrow hole bands (HoleBoundsTab ×5) differ per room,
-        // so each riser is checked against ITS room's bands ±20, the wall bands
-        // and the ladder (400±20). A riser foot standing over a hole would
-        // re-trigger the pit toll every tick (#4995's own geometry keeps it clear).
-        r.check('#4995 pit-room risers stay clear of the wall band, the ladder and the room hole bands',
-            pitRisers.length > 0 && pitRisers.every(({ rx, holes }) => {
-                const bands = holes === 'triple' ? [[220, 275], [360, 395], [480, 535]] : [[360, 395]]
-                return !(rx > 65 && rx < 105) && !(rx > 660 && rx < 700) && !(rx > 380 && rx < 420) &&
-                    !bands.some(([a, b]) => rx > a - 20 && rx < b + 20)
-            }),
-            JSON.stringify(pitRisers))
+    { // #5817 — the ROM's hole bands (HoleBoundsTab ×5) still catch Harry.
+      // #7163 retired the #4995 shelf/riser cave network (the ROM has no
+      // multi-level caves — one flat cave floor per room), so the shelf
+      // geometry, riser-foot and climb-law pins go with it. What survives is
+      // the hole law itself: the bands are the ROM's, and they still toll.
         // #5817 — the bands are literally the ROM's HoleBoundsTab ×5.
         const srcBands = readFileSync(GAME_FILE, 'utf8')
         r.check('#5817 HOLE_BANDS are the ROM HoleBoundsTab x5 (single 360-395, triple 220/360/480)',
@@ -1606,69 +1563,6 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 return t.x > first[0] && t.x <= first[1] && t.lives === 3
             }),
             JSON.stringify(bandDrive))
-        // the riser's foot stands on solid cave floor: pit rooms are the only
-        // screens with holes, and no foot may sit in one (the toll would fire
-        // every tick — #4995's own geometry keeps it clear).
-        const footDrain = await page.evaluate(() => {
-            const g = window.__game
-            let worst = 0
-            for (let n = 1; n <= 15; n++) {
-                window.__pitfallTest.warpScreen(n)
-                const s = g.state()
-                if (s.room !== 'pit' || n === 0) continue
-                for (const l of s.ledges) {
-                    const rx = l.riser === 'w' ? l.x : l.x + l.w
-                    const score0 = g.state().score
-                    window.__pitfallTest.warpTo(rx, 550)
-                    for (let i = 0; i < 10; i++) g.step({})
-                    worst = Math.max(worst, score0 - g.state().score)
-                }
-            }
-            return worst
-        })
-        r.check('#4995 no riser foot stands over a hole — the climb never pays the pit toll',
-            footDrain === 0, `worst drain=${footDrain}`)
-        // the climb law, driven: up from the cave floor to the shelf top, step
-        // off the edge and fall to the floor, then down the riser and back.
-        const climb = await page.evaluate(() => {
-            const g = window.__game
-            let target = null
-            for (let n = 1; n <= 15 && !target; n++) {
-                window.__pitfallTest.warpScreen(n)
-                const s = g.state()
-                if (s.ledges.length > 0) target = { n, l: s.ledges[0] }
-            }
-            if (!target) return { found: false }
-            const l = target.l
-            const rx = l.riser === 'w' ? l.x : l.x + l.w
-            window.__pitfallTest.warpScreen(target.n)
-            window.__pitfallTest.warpTo(rx, 550)
-            let s = g.state()
-            for (let i = 0; i < 60; i++) { g.step({ up: true }); s = g.state(); if (s.pstate === 'idle' && s.y === l.y) break }
-            const up = { y: s.y, pstate: s.pstate, lives: s.lives }
-            for (let i = 0; i < 120 && s.y < 550; i++) { g.step({ right: true }); s = g.state() }
-            const off = { y: s.y, lives: s.lives }
-            window.__pitfallTest.warpTo(rx, l.y)
-            let d = g.state()
-            for (let i = 0; i < 60; i++) { g.step({ down: true }); d = g.state(); if (d.pstate === 'idle' && d.y === 550) break }
-            return { found: true, n: target.n, shelfY: l.y, up, off, down: { y: d.y, pstate: d.pstate, riser: d.riser } }
-        })
-        r.check('#4995 Up from the cave floor climbs the riser to the shelf top',
-            climb.found && climb.up.y === climb.shelfY && climb.up.pstate === 'idle' && climb.up.lives === 3,
-            JSON.stringify(climb))
-        r.check('#4995 stepping past the shelf edge falls to the cave floor',
-            climb.found && climb.off.y === 550 && climb.off.lives === 3, JSON.stringify(climb.off))
-        r.check('#4995 Down from the shelf climbs back to the floor and lets go',
-            climb.found && climb.down.y === 550 && climb.down.pstate === 'idle' && climb.down.riser === null,
-            JSON.stringify(climb.down))
-        const src4995 = readFileSync(GAME_FILE, 'utf8')
-        r.check('#4995 the shelves render as rock: slab, riser column, rung shadows',
-            src4995.includes('ctx.fillRect(rx - 5, l.y, 10, UNDERGROUND_Y - l.y)')
-            && src4995.includes("ctx.fillStyle = '#808080'"), 'source')
-        r.check('#4995 simState exposes the shelves and the live riser',
-            src4995.includes('ledges: caveLedgesArr.map') && src4995.includes('riser: player.climbRiser ?'), 'source')
-        r.check('#4995 a warp never leaves Harry mid-climb',
-            src4995.includes('player.climbRiser = null // #4995 — a warp never leaves Harry mid-climb'), 'source')
         await page.evaluate(() => window.__game.reset(0))
     }
 
@@ -1821,9 +1715,10 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('#4985 the vine hangs to grab height (280px, tip bottoms at y=360)',
         src.includes('length: 280, angle: Math.PI / 4'))
     // #4995 — the shelf landing is a third tumble floor: surface, cave floor
-    // and shelf rock all call spinLand.
-    r.check('#4995 all three landing floors take the tumble (surface, cave floor and shelf call spinLand)',
-        (src.match(/=== 'spin'\) spinLand\(\)/g) || []).length === 3)
+    // and cave floor all call spinLand (#7163: the shelf floors went with the
+    // cave network; the two landing floors left are the surface and the cave).
+    r.check('#7163 both landing floors take the tumble (surface and cave floor call spinLand)',
+        (src.match(/=== 'spin'\) spinLand\(\)/g) || []).length === 2)
     r.check('#4985 the dizzy counts itself out (stunT drains to standing)',
         src.includes("if (player.state === 'stun' && --player.stunT <= 0) {"))
     r.check('#4985 spin and stun sit outside the input and jump gates',
@@ -2080,230 +1975,85 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         src.includes('cues: { ...cues }') && src.includes('resetCues()'))
 }
 
-// ------------------------------------------------- #5198 cave shafts ----
-// Connected cave network, slice 1: every scorpion room gets a SHAFT — a
-// hashed ladder from the cave floor to the ground line. The law is the
-// quick-climb's (#4930): an exit, never an entrance. Pinned four ways: a
-// sweep of all 255 screens for presence, zero-presence, legality and
-// load-twice determinism; a driven climb out of a live scorpion room onto
-// the SAME screen's surface; a refused grab from the surface above; a
-// sideways step off mid-climb; and the load-bearing clauses in source.
+// ------------------------------------------------ #7163 the two-way ladder ----
+// #7163 restored the ROM's ladder law: every pit room carries ONE ladder at
+// x=400 — solid ground, outside every HoleBoundsTab band — and it is TWO-WAY:
+// climb UP from the cave floor, climb DOWN from the surface. The climb is
+// owned by the ladder kind that grabbed it; letting go frees only that climb.
+// The driven laws (pocket drive-out, sealed cycles, the wall audit) live in
+// the #5194/#7163 no-soft-lock gate below; these are the clauses that ARE
+// the law.
 {
-    const results = await page.evaluate(() => {
-        const g = window.__game, T = window.__pitfallTest
-        g.reset(7)
-        const out = []
-        const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
-        const S = () => g.state()
-        // A — sweep all 255 screens twice (the load-twice pair folds the
-        // determinism pass into the same walk): presence, zero-presence and
-        // legality, one aggregate verdict per law.
-        const first = {}, second = {}
-        const absentBad = [], zeroBad = [], legalBad = [], detBad = []
-        let pick = null
-        for (let pass = 0; pass < 2; pass++) {
-            for (let n = 0; n < 255; n++) {
-                g.step({}) // the clock moves between loads — a shaft keyed to
-                T.warpScreen(n) // time (a mutant) must fall on the determinism law
-                const s = S()
-                const xs = s.shaftXs || []
-                ;(pass === 0 ? first : second)[n] = xs.join(',')
-                if (pass > 0) continue
-                if (n === 0) {
-                    if (xs.length !== 0) zeroBad.push(`#${n}(${s.room}) carries ${xs}`)
-                    continue
-                }
-                if (xs.length !== 1) { absentBad.push(`#${n}(${s.room}) got ${xs.length}`); continue }
-                const x = xs[0]
-                if (s.room === 'pit') {
-                    // #5194 — the pit room's shaft rises in the pocket WITHOUT
-                    // the ladder: strictly pocket-side, clear of the hole
-                    // patterns ±20 and the screen edges by 40. #5817 — the
-                    // wall stands at the screen edge, so the pocket is the
-                    // narrow strip beyond the wall band: west [40,56],
-                    // east [713,760].
-                    const wallL = s.wallSide === 'left'
-                    if (wallL && (x < 40 || x > 56)) legalBad.push(`#${n} x=${x} outside the west pocket`)
-                    if (!wallL && (x < 713 || x > 760)) legalBad.push(`#${n} x=${x} outside the east pocket`)
-                    // #5817 — the ROM's narrow hole bands (HoleBoundsTab ×5), ±20.
-                    const holes = s.pitHoles === 'triple' ? [[220, 275], [360, 395], [480, 535]] : [[360, 395]]
-                    for (const [a, b] of holes) if (x >= a - 20 && x <= b + 20) legalBad.push(`#${n} x=${x} over hole ${a}-${b}`)
-                } else {
-                    if (x < 140 || x > 660) legalBad.push(`#${n} x=${x} past the edge band`)
-                }
-                if (s.room === 'tar_pit' && x > 260 && x < 540) legalBad.push(`#${n} x=${x} in the tar band`)
-                if (s.room === 'quicksand' && x > 290 && x < 510) legalBad.push(`#${n} x=${x} in the sands`)
-                if (s.room === 'swamp' && x > 290 && x < 510) legalBad.push(`#${n} x=${x} in the swamp`)
-                if (s.room === 'croc_pit' && s.pool && x > s.pool.left - 40 && x < s.pool.right + 40)
-                    legalBad.push(`#${n} x=${x} in the pool`)
-                for (const lx of s.logSpawnXs || []) if (Math.abs(x - lx) < 35) legalBad.push(`#${n} x=${x} on a log spawn`)
-                for (const l of s.ledges || []) {
-                    const rx = l.riser === 'w' ? l.x : l.x + l.w
-                    if (Math.abs(x - rx) < 30) legalBad.push(`#${n} x=${x} on a riser`)
-                }
-                // the live-climb stage wants a room it can stand in: no pool,
-                // and the chase starts far enough to allow the climb.
-                if (!pick && s.room !== 'croc_pit' && s.room !== 'pit' && xs.length === 1 &&
-                    (s.scorpSpawnXs || []).every((sp) => Math.abs(x - sp) >= 25)) {
-                    pick = { n, x }
-                }
-            }
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#7163 the ladder is two-way: Up grabs from the cave floor, Down from the surface',
+        src.includes('(player.y >= UNDERGROUND_Y - 20 && keys.ArrowUp) ||') &&
+        src.includes('(player.onGround && player.y <= GROUND_Y && keys.ArrowDown)'))
+    r.check('#7163 the climb is owned by the ladder it grabbed; letting go frees only its own',
+        src.includes('player.climbOn = obj') &&
+        src.includes('else if (player.onLadder && player.climbOn === obj)'))
+    r.check('#7163 the top dismount hops off sideways — the ladder stands on solid ground',
+        src.includes('player.x = obj.x // #7163'))
+}
+
+// The down leg, DRIVEN. The pins above say the ladder is two-way; this walks
+// one way across it. Stand on the surface at the ladder foot (x=400 — solid
+// ground in both room types, outside every HoleBoundsTab band), hold Down:
+// the ROM's second climb start (`.skipClimbUp`, Jentzsch v0.9) grabs, the
+// climb steps down 2px/tick, and the bottom dismount stands Harry at
+// UNDER_GROUND with the sticky flag riding down with him (#7163). This is
+// also the driven leg the human-path cut removed — the harness walks the real
+// input path, so the down grab and the bottom dismount answer to a test.
+{
+    const res = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest, S = () => g.state()
+        T.warpScreen(12); T.warpTo(400) // the surface at the ladder foot
+        let sawClimb = false
+        for (let t = 0; t < 120; t++) {
+            g.step({ down: true })
+            const s = S()
+            if (s.pstate === 'climb') sawClimb = true
+            if (s.screen !== 12 || s.lives !== 3) break
         }
-        for (let n = 0; n < 255; n++) if (first[n] !== second[n]) detBad.push(`#${n} ${first[n]} ≠ ${second[n]}`)
-        window.__shaftPick = pick // the real-key leg below drives this stage
-        ok('#5198/#5194 every room but the screen 0 cavern carries exactly one shaft (255-screen sweep)',
-            absentBad.length === 0, absentBad.slice(0, 5).join(' '))
-        ok('#5198 the screen 0 cavern carries NONE (the quick-climb is its way up)',
-            zeroBad.length === 0, zeroBad.slice(0, 5).join(' '))
-        ok('#5198 every shaft sits clear of hazards, risers and the screen edges',
-            legalBad.length === 0, legalBad.slice(0, 6).join(' '))
-        ok('#5198 the same screen carries the same shaft, twice (no dice in the hash)',
-            detBad.length === 0, detBad.slice(0, 4).join(' '))
-
-        // B — driven: down is the pits' job, up is the shaft's. Stand on the
-        // cave floor of a live scorpion room and hold Up: the climb starts,
-        // the ground line takes Harry back on the SAME screen, and the life
-        // stays in his pocket.
-        ok('#5198 a scorpion room exists to test (the sweep found a stage)', !!pick, JSON.stringify(pick))
-        if (pick) {
-            // the legs re-read the live x after the warp: the laws under test
-            // are presence, arrival, refusal and release — determinism is the
-            // sweep's job, and one mutant must fall on exactly one law.
-            const liveX = () => (S().shaftXs || [])[0]
-            const climbOut = () => {
-                T.warpScreen(pick.n)
-                const x = liveX()
-                if (x == null) return { arrived: false, sawClimb: false, s: S() }
-                T.warpTo(x, 550)
-                let sawClimb = false
-                for (let t = 0; t < 90; t++) {
-                    g.step({ up: true })
-                    const s = S()
-                    if (s.pstate === 'climb') sawClimb = true
-                    if (s.pstate === 'dead') return { dead: true, s }
-                    if (s.pstate === 'idle' && s.y === 450) return { arrived: true, sawClimb, s }
-                }
-                return { arrived: false, sawClimb, s: S() }
-            }
-            const cr = climbOut()
-            ok('#5198 holding Up on the cave floor climbs the shaft and stands Harry on the surface of the SAME screen',
-                cr.arrived && cr.sawClimb && cr.s.screen === pick.n && cr.s.lives === 3,
-                JSON.stringify({ pick, arrived: cr.arrived, climbed: cr.sawClimb, screen: cr.s.screen, y: cr.s.y, lives: cr.s.lives }))
-
-            // C — exit, never an entrance: on the surface above its own slot,
-            // Down finds no shaft and Up finds nothing to grab.
-            const refused = (pad) => {
-                T.warpScreen(pick.n)
-                const x = liveX()
-                if (x == null) return { leaked: true, s: S() }
-                T.warpTo(x, 450)
-                for (let t = 0; t < 40; t++) {
-                    g.step(pad)
-                    const s = S()
-                    if (s.pstate === 'climb' || s.y > 470) return { leaked: true, s }
-                    if (s.pstate === 'dead') return { dead: true, s }
-                }
-                return { leaked: false, s: S() }
-            }
-            const rD = refused({ down: true })
-            const rU = refused({ up: true })
-            ok('#5198 the surface above a shaft refuses it — an exit, never an entrance',
-                !rD.leaked && !rU.leaked, JSON.stringify({ down: rD, up: rU }))
-
-            // D — the grip is breakable sideways: step off mid-climb and the
-            // cave floor takes him back (the same exit, twice if need be).
-            T.warpScreen(pick.n)
-            const dx = liveX()
-            if (dx != null) T.warpTo(dx, 550)
-            for (let t = 0; t < 12; t++) g.step({ up: true })
-            g.step({ right: true })
-            const off = g.state()
-            let landed = null
-            for (let t = 0; t < 40; t++) {
-                g.step({})
-                const s = S()
-                if (s.pstate === 'idle' && s.y === 550) { landed = s; break }
-                if (s.pstate === 'dead') break
-            }
-            ok('#5198 a sideways step lets go mid-climb and the cave floor takes him back',
-                dx != null && off.pstate === 'jump' && !!landed, JSON.stringify({ p: off.pstate, landed: !!landed }))
+        const fin = S()
+        return {
+            sawClimb, y: fin.y, inCave: fin.inCave, screen: fin.screen, lives: fin.lives,
         }
-        return out
     })
-    for (const t of results) r.check(t.name, t.pass, t.detail)
-
-    // E — the source side: the clauses that ARE the law.
-    const srcShaft = readFileSync(GAME_FILE, 'utf8')
-    r.check('#5198 the shaft grabs from the cave floor only (the quick-climb\'s exit law)',
-        srcShaft.includes("if (obj.type === 'shaft') {") &&
-        srcShaft.includes('(player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))'))
-    r.check('#5198 the climb ends at the ground line, and the hash declines screen 0',
-        srcShaft.includes('if (player.onLadder && player.y <= GROUND_Y) {') &&
-        srcShaft.includes('if (i === 0) return null') &&
-        srcShaft.includes("objects.push({ type: 'shaft', x: sx })"))
-    r.check('#5194 the pit shaft is keyed to the wall side and pockets, with a last-resort edge slot',
-        srcShaft.includes('if (sceneBits < 2) {') &&
-        srcShaft.includes('const wallLeft = !(roomByte & 0x80)') &&
-        srcShaft.includes('return wallLeft ? 40 : 760'))
-    r.check('#5194 a climb is owned by the ladder it grabbed; the ladder release only frees its own',
-        srcShaft.includes('player.climbOn = obj') &&
-        srcShaft.includes('else if (player.onLadder && player.climbOn === obj)'))
-    r.check('#5198 the shaft is drawn as an exit ladder: cream rails, punched slot, named WAY UP',
-        srcShaft.includes("ctx.fillText('WAY UP'") &&
-        srcShaft.includes("if (obj.type === 'shaft') {"))
+    r.check('#7163 the ladder answers Down from the surface: the climb carries Harry to the cave floor, the flag with him',
+        res.sawClimb && res.y >= 546 && res.inCave === 1 && res.screen === 12 && res.lives === 3,
+        JSON.stringify(res))
 }
 
-{ // #5198 — the human path: real keyboard events, the component's own rAF
-    // loop (the sweep above drove the same law through the contract; this leg
-    // proves a player's ArrowUp does it). The suite has burned thousands of
-    // contract ticks by now — a clocked-out run kills the rAF chain, and the
-    // reset hook restarts the SIM, not the loop. So reload: this leg runs on
-    // a freshly spawned loop, the way the game meets a real player.
-    const pick = await page.evaluate(() => window.__shaftPick)
-    if (pick) {
-        await page.bringToFront()
-        await page.goto('http://localhost:' + (process.env.DEV_PORT || 5173) + '/retrogames/pitfall?lite=1',
-            { waitUntil: 'domcontentloaded' })
-        await sleep(2500)
-        const x = await page.evaluate((p) => {
-            window.__game.reset(7)
-            window.__pitfallTest.warpScreen(p.n)
-            const sx = (window.__game.state().shaftXs || [])[0]
-            window.__pitfallTest.warpTo(sx, 550)
-            return sx
-        }, pick)
-        await page.keyboard.down('ArrowUp')
-        await sleep(1200) // grab + the 50-tick climb + arrival, in real time
-        await page.keyboard.up('ArrowUp')
-        const s = await S()
-        r.check('#5198 a real ArrowUp climbs the shaft onto the surface of the same screen (human path)',
-            x != null && s.pstate === 'idle' && s.y === 450 && s.screen === pick.n && s.lives === 3,
-            JSON.stringify({ pick, x, p: s.pstate, y: s.y, screen: s.screen, lives: s.lives }))
-    } else {
-        r.check('#5198 a real ArrowUp climbs the shaft onto the surface of the same screen (human path)',
-            false, 'no stage stashed')
-    }
-}
-
-// ------------------------------------------------- #5194 no soft-lock ----
-// The wall band seals its pocket from both sides, so a pit room's cave floor
-// is two pockets and the ladder stands in only one; hops between pit rooms
-// could cycle (observed 246↔249) with the ladder forever behind a wall. The
-// law: every pit-room pocket without the ladder carries the shaft. Pinned by
-// driving a climb-hungry walker out of both pockets of every pit room.
+// ------------------------------------------------- #5194/#7163 no soft-lock ----
+// The ROM's own law, restored by #7163: every pit room carries a wall (bit7),
+// and the wall splits the cave floor into two pockets — the ladder (x=400)
+// stands in one, the other is sealed off from it. The original seals pockets
+// with the same walls, the same LFSR and the same ±3 underground hop: some
+// arrival pairs cycle forever (4↔1, 15↔12, 36↔33, 90↔87, 187↔184, 245↔242)
+// and the ROM ends those runs with the timer. A sealed pocket is not a bug
+// to fix — it is the ROM's geometry (#7163 accepts it; the old #5194 law,
+// "every pocket escapes via a shaft", is retired with the shafts). What
+// #7163 still guarantees, and this gate pins, is twofold: every pocket whose
+// arrival side carries the ladder drives out — walked to, grabbed, climbed —
+// and the wall law itself is the ROM's, re-derived here from the LFSR
+// (copied, not imported) screen by screen. A derived sealed 2-cycle is
+// pinned as sealed: the driver must not walk out of it; the run ends it.
 {
     const res = await page.evaluate(() => {
         const g = window.__game, T = window.__pitfallTest
         const GROUND = 450
         const out = []
         const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
-        // Wire-guided walker: the law says every pocket carries its own exit
-        // (ladder or shaft), so aim at the nearest exit of the pocket Harry
-        // stands in and press Up on arrival; a pocket with no exit walks to the
-        // edge and takes the hop/tunnel. Success = back on the surface (climbed
-        // out, or a hazard's respawn — either way, not soft-locked). Screen
-        // revisits are counted on transitions: six visits to one screen with no
-        // way up IS the cycle this check exists to catch.
+        // #7163 — the ROM's driver: the exit is the ladder (x=400), and it is
+        // in Harry's pocket iff the wall (if any) does not stand between. Walk
+        // there, press Up, climb out the top onto the screen he fell under. No
+        // ladder in the pocket: walk to the near edge and take the ±3 crossing
+        // — the ROM's sealed cycles eat the budget and the timer ends them, so
+        // 'stuck' there is the law, not a failure. Scorpion law (#5818): one
+        // conditional hop clears the kill line ahead. Success = back on the
+        // surface ('escaped'), or the run ended by hazard/timer ('ended') —
+        // either way, not soft-locked. Screen revisits are counted on
+        // transitions: six visits to one screen IS a cycle.
         const escaper = (budget) => {
             let t = 0
             const l0 = g.state().lives
@@ -2312,439 +2062,170 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             visits[last] = 1
             while (t < budget) {
                 const s = g.state()
-                if (s.done || s.y < GROUND + 2 || s.lives < l0) return true
+                if (s.done) return 'ended'
+                if (s.y < GROUND + 2) return 'escaped'
+                if (s.lives < l0) return 'ended'
                 if (s.screen !== last) {
                     last = s.screen
                     visits[last] = (visits[last] || 0) + 1
                     if (visits[last] > 6) return { stuck: `cycle@${last}` }
                 }
                 const wallX = s.wallSide === 'left' ? 85 : s.wallSide === 'right' ? 680 : null // #5817
-                const inWest = wallX === null || s.x < wallX
-                const exits = [...(s.ladderXs || []), ...(s.shaftXs || [])]
-                    .filter((x) => wallX === null || (inWest ? x < wallX : x > wallX))
-                if (exits.length) {
-                    const ex = exits.reduce((a, b) => (Math.abs(b - s.x) < Math.abs(a - s.x) ? b : a))
-                    if (Math.abs(s.x - ex) <= 12) { g.step({ up: true }); t++; continue }
-                    g.step(ex > s.x ? { right: true } : { left: true }); t++
+                const ladder = (s.ladderXs || []).find((x) =>
+                    wallX === null || (s.x < wallX ? x < wallX : x > wallX))
+                if (ladder !== undefined) {
+                    if (Math.abs(s.x - ladder) <= 12) { g.step({ up: true }); t++; continue }
+                    const dir = ladder > s.x ? 1 : -1
+                    const scorp = (s.scorpXs || [])[0]
+                    const ahead = scorp === undefined ? -1 : (scorp - s.x) * dir
+                    const hop = ahead > 0 && ahead < 40
+                    g.step(dir > 0 ? { right: true, a: hop } : { left: true, a: hop }); t++
                 } else {
                     g.step(s.x < 400 ? { left: true } : { right: true }); t++
                 }
             }
             return { stuck: `@${g.state().screen}x${Math.round(g.state().x)}y${g.state().y}` }
         }
-        const trapped = []
+        // Is the ladder in the pocket Harry stands in? (x, wallSide) → bool.
+        const ladderInPocket = (x, wallSide) => {
+            const wallX = wallSide === 'left' ? 85 : wallSide === 'right' ? 680 : null
+            return wallX === null || (x < wallX ? 400 < wallX : 400 > wallX)
+        }
+        // An independent re-derivation of the wall law (same LFSR as the route
+        // audit, copied not imported): pit room = sceneBits 0/1, wall side =
+        // bit7 (1 → right/680, 0 → left/85) — Jentzsch v0.9, straight.
+        const lfsr = (b) => ((b << 1) & 0xFF) | (((b >> 3) & 1) ^ ((b >> 4) & 1) ^ ((b >> 5) & 1) ^ ((b >> 7) & 1))
+        const byteAt = (n) => { let b = 0xC4; for (let i = 0; i < ((n % 255) + 255) % 255; i++) b = lfsr(b); return b }
+        const isPit = (n) => ((byteAt(n) >> 3) & 7) <= 1
+        const wantWall = (n) => (byteAt(n) & 0x80) ? 'right' : 'left'
+
+        // 1 — the wall law, screen by screen: the wire matches the LFSR on
+        // every pit room, the ladder stands in every one, non-pit rooms carry
+        // no wall at all.
+        const wallBad = []
         let pitRooms = 0
+        const sealedCycles = []
         for (let n = 1; n < 255; n++) {
             g.reset(0)
             T.warpScreen(n)
             const s = g.state()
-            if (s.room !== 'pit') continue
+            if (!isPit(n)) {
+                if (s.wallSide !== null) wallBad.push(`#${n} non-pit wall ${s.wallSide}`)
+                continue
+            }
             pitRooms++
+            if (s.wallSide !== wantWall(n)) wallBad.push(`#${n} wall ${s.wallSide} want ${wantWall(n)}`)
+            if ((s.ladderXs || []).indexOf(400) === -1) wallBad.push(`#${n} ladderless`)
+            // The ROM's sealed 2-cycles, derived: wall(A)=L seals A's west
+            // arrival (x=10, west of the wall) and wall(A-3)=R seals the west-
+            // crossing arrival at A-3 (x=790, east of its wall) — the pair
+            // eats the walker forever. Mirror: wall(A)=R / wall(A+3)=L.
+            if (wantWall(n) === 'left' && isPit(n - 3) && wantWall(n - 3) === 'right')
+                sealedCycles.push({ a: n, x: 10, b: n - 3 })
+            if (wantWall(n) === 'right' && isPit(n + 3) && wantWall(n + 3) === 'left')
+                sealedCycles.push({ a: n, x: 790, b: n + 3 })
+        }
+        ok('#7163 the wall law is the ROM\'s, re-derived: pit rooms carry the bit7 wall and the ladder, the rest no wall (255-screen audit)',
+            wallBad.length === 0 && pitRooms >= 40, `${pitRooms} pit rooms: ${wallBad.slice(0, 6).join(' ')}`)
+
+        // 2 — every ladder pocket drives out: the ladder-side hop arrivals and
+        // the ladder-side pocket middle (#5817's four standing points, the
+        // sealed half retired — the ROM seals it, #7163 accepts).
+        const trapped = []
+        for (let n = 1; n < 255; n++) {
+            g.reset(0)
+            T.warpScreen(n)
+            const s = g.state()
+            if (!isPit(n)) continue
             const wallL = s.wallSide === 'left'
-            // #5817 — hop arrivals (the screen edges) + the middles of both
-            // pockets: the wall at 85/680 leaves the west strip [0,65] and
-            // the east strip [700,800] as the narrow pockets.
             const entries = [10, 790, wallL ? 35 : 250, wallL ? 550 : 750]
+                .filter((x) => ladderInPocket(x, s.wallSide))
             for (const x of entries) {
                 T.warpTo(x, 550)
                 const r0 = escaper(4000)
-                if (r0 !== true) trapped.push(`#${n}@${x}${r0.stuck}`)
+                if (r0 !== 'escaped' && r0 !== 'ended') trapped.push(`#${n}@${x}${r0.stuck}`)
             }
         }
-        ok('#5194 every pit room pocket drives out — ladder side or shaft side, both hop arrivals too',
-            trapped.length === 0 && pitRooms >= 40, `${pitRooms} pit rooms, trapped: ${trapped.slice(0, 6).join(' ')}`)
-        // and the trap that started it all, replayed: the 249↔246 hop cycle
-        g.reset(0); T.warpScreen(249); T.warpTo(10, 550)
-        ok('#5194 the 249↔246 lock pair (Jon\'s playtest shape) walks out', escaper(4000) === true)
+        ok('#7163 every ladder pocket drives out — climb the ROM ladder from both hop arrivals and the pocket middle',
+            trapped.length === 0, `${trapped.length} trapped: ${trapped.slice(0, 6).join(' ')}`)
+
+        // 3 — the sealed cycle stays sealed: the ROM seals it with the same
+        // walls, the same LFSR, the same ±3 hop. The driver must NOT walk out
+        // of one; the run ends it (timer), as the original ends it.
+        const cycle = sealedCycles[0]
+        let cycleHeld = sealedCycles.length > 0
+        let cycleDetail = `${sealedCycles.length} sealed cycles derived`
+        if (cycle) {
+            g.reset(0)
+            T.warpScreen(cycle.a); T.warpTo(cycle.x, 550)
+            const r0 = escaper(3000)
+            cycleHeld = r0 !== 'escaped'
+            cycleDetail = JSON.stringify({ cycle: [cycle.a, cycle.b], result: r0 === 'escaped' ? 'escaped' : r0 === 'ended' ? 'ended' : 'stuck' })
+        }
+        ok('#7163 a sealed 2-cycle stays sealed (the ROM\'s own pockets; the timer ends them)',
+            cycleHeld, cycleDetail)
         return out
     })
     for (const q of res) r.check(q.name, q.pass, q.detail)
 }
 
-// #5213 — CAVE TUNNELS (connected cave network, slice 2). The original's cave
-// map was a screen-by-screen walk; our underground edges hopped ±3 (#4930's
-// shortcut). Now edges between two wall-free rooms carry the walk: one screen,
-// the NEXT cave, signed TUNNEL W/E at the floor. Edges touching a pit room keep
-// the 3-screen hop — it is what carries riders over the walls, so the #4930
-// landing chain (12→9, screen 0 included) survives. Audit the flags from the
-// LFSR independently, drive both directions, and pin the hop where it stands.
+// ------------------------------------------------ #7163 border law + chains ----
+// The ROM's screen-step law, restored: the underground hop is ±3 screens, the
+// surface one (the scene-step runs the LFSR x+1 times above ground, x=2 below
+// — RightRandom/LeftRandom). So the #4930 landing chain survives by DRIVING
+// (12→9 west, 1→4 east), not derivation; the one-screen cave walk of #5213
+// died with the tunnels. The cave floor still answers Space and still ticks
+// its landings. Pinned where they stand.
 {
-    const results = await page.evaluate(() => {
+    const res = await page.evaluate(() => {
         const g = window.__game, T = window.__pitfallTest, S = () => g.state()
         const out = []
         const ok = (name, pass, detail) => out.push({ name, pass: !!pass, detail })
-
-        // An independent re-derivation: same LFSR as the route check above,
-        // copied, not imported — the audit must not share code with the law.
-        const lfsr = (b) => ((b << 1) & 0xFF) | (((b >> 3) & 1) ^ ((b >> 4) & 1) ^ ((b >> 5) & 1) ^ ((b >> 7) & 1))
-        const byteAt = (n) => { let b = 0xC4; for (let i = 0; i < ((n % 255) + 255) % 255; i++) b = lfsr(b); return b }
-        const open = (n) => ((byteAt(n) >> 3) & 7) >= 2
-
-        // A — wire audit, load twice: flags match the adjacency law on every
-        // screen, and the same screen carries the same mouths twice. The clock
-        // moves between loads (a mouth keyed to time is a mutant).
-        const bad = [], detBad = []
-        let mouths = 0, pickW = null, first = [], second = []
-        for (let pass = 0; pass < 2; pass++) {
-            for (let n = 0; n < 255; n++) {
-                g.step({})
-                T.warpScreen(n)
-                const s = S()
-                const key = `${!!s.tunnelW},${!!s.tunnelE}`
-                ;(pass === 0 ? first : second)[n] = key
-                if (pass > 0) continue
-                const wantW = open(n) && open(n - 1), wantE = open(n) && open(n + 1)
-                if (!!s.tunnelW !== wantW) bad.push(`#${n} W=${!!s.tunnelW} want ${wantW}`)
-                if (!!s.tunnelE !== wantE) bad.push(`#${n} E=${!!s.tunnelE} want ${wantE}`)
-                if (wantW) mouths++
-                // a west-walk stage: open here and west, and the scorpion's
-                // anchor sits east of the human path (100px to the mouth).
-                // #5818 — the anchor is the dead centre (380): the tracker
-                // walks Harry's x, so a west-bound walker meets it head-on
-                // and the conditional-hop driver clears it; what the stage
-                // needs is the anchor off the mouth, so the walk-in never
-                // starts inside the kill line.
-                if (!pickW && wantW && s.room !== 'croc_pit' &&
-                    (s.scorpSpawnXs || []).every((sp) => sp > 100)) pickW = n
-            }
-        }
-        for (let n = 0; n < 255; n++) if (first[n] !== second[n]) detBad.push(`#${n} ${first[n]} ≠ ${second[n]}`)
-        ok('#5213 every edge carries a tunnel iff both rooms are wall-free, and the walk has road (255-screen audit)',
-            bad.length === 0 && mouths > 0, `${bad.slice(0, 6).join(' ')} count=${mouths}`)
-        ok('#5213 the same screen carries the same mouths, twice (no dice, no clock)',
-            detBad.length === 0, detBad.slice(0, 4).join(' '))
-
-        // B — the cave answers Space: the tunnels put Harry on a floor with a
-        // tracker on it, so the hop must open underground too. Stand on the
-        // cave floor and press: y lifts clear of the scorpion line (540).
-        T.warpScreen(3); T.warpTo(200, 550) // scorpion here tracks from 380 (#5818 chase law) — clear water
+        // A — the cave answers Space: the fall puts Harry on a cave floor with
+        // a tracker on it, so the hop must open underground too. Stand on the
+        // floor and press: y lifts clear of the scorpion line (540).
+        T.warpScreen(3); T.warpTo(200, 550) // scorpion here tracks from 380 (#5818 chase law)
         g.step({ a: true })
         let hopped = false
         for (let t = 0; t < 12 && !hopped; t++) { hopped = S().y < 540; if (!hopped) g.step({ a: true }) }
-        ok('#5213 the cave floor answers Space: a hop lifts Harry clear of the scorpion line',
+        ok('#7163 the cave floor answers Space: a hop lifts Harry clear of the scorpion line',
             hopped, `y=${S().y}`)
-
-        // C — driven west. Fall context: stand on screen 12's cave floor (its
-        // ladder foot x=400, west of its wall) and walk off the west edge:
-        // screen 12 is a pit room, its edge must still HOP — land on 9, the
-        // #4930 landing chain proven by driving, not just derived. Plain walk:
-        // no hop near a hop-edge, the step law is read at the crossing tick.
-        const walkWest = (from) => {
+        // B — the #4930 landing chain, driven. Screen 12 is a pit room; its
+        // west edge must still HOP ±3 — land on 9, lives kept. Plain walk:
+        // grounded at the edge, the step law is read at the crossing tick.
+        // (Screen 12's wall stands right/680 — west of it is open road.)
+        const walkPlain = (from, key) => {
             for (let t = 0; t < 600; t++) {
                 const s = S()
                 if (s.screen !== from) return s
                 if (s.pstate === 'dead') return s
-                // #5818 — the tracker changed the driver. The scorpion now
-                // follows Harry's x, so a west walk meets it head-on: the
-                // old always-hop landed Harry ON the shelf tops (where the
-                // jump law is closed, #5213), and he ran off the west lip
-                // into the waiting tracker. Same law as walkEast (#5193):
-                // plain walk UNDER the shelves at floor level, and one hop
-                // when the scorpion closes within 40px ahead — the airborne
-                // ticks carry him over the kill line, and the game ignores
-                // `a` airborne, so the hop clears the floor hazard and
-                // nothing more.
-                const scorp = s.scorpXs[0]
-                const hop = scorp !== undefined && scorp < s.x && s.x - scorp < 40
-                g.step({ left: true, a: hop })
+                g.step({ [key]: true })
             }
             return S()
         }
-        // #5193 — plain walk + a conditional hop. The ROM-fixed scorpion anchor
-        // (380) made the old always-hop driver deterministic: it bunny-hopped
-        // onto screen 7's cave ledge (A, x 520–680), and the hop law excludes
-        // shelf tops, so Harry ran off the ledge's east edge and fell through
-        // the scorpion's kill line into the fixed anchor. A plain walk passes
-        // UNDER the ledges at floor level (a shelf landing needs prevY < ledge.y;
-        // a floor walker's prevY=550 never qualifies), and the hop fires only
-        // when the scorpion closes within 40px ahead — the game ignores `a`
-        // airborne, so one hop clears the floor hazard and nothing more.
-        const walkEast = (from) => {
-            for (let t = 0; t < 600; t++) {
-                const s = S()
-                if (s.screen !== from) return s
-                if (s.pstate === 'dead') return s
-                const scorp = s.scorpXs[0]
-                const hop = scorp !== undefined && scorp > s.x && scorp - s.x < 40
-                g.step({ right: true, a: hop })
-            }
-            return S()
-        }
-        const walkWestPlain = (from) => {
-            for (let t = 0; t < 600; t++) {
-                const s = S()
-                if (s.screen !== from) return s
-                if (s.pstate === 'dead') return s
-                g.step({ left: true }) // plain walk: grounded at the edge, the hop is read there
-            }
-            return S()
-        }
-        const walkEastPlain = (from) => {
-            for (let t = 0; t < 600; t++) {
-                const s = S()
-                if (s.screen !== from) return s
-                if (s.pstate === 'dead') return s
-                g.step({ right: true })
-            }
-            return S()
-        }
-        const hops = []
-        T.warpScreen(12); T.warpTo(400, 550)
-        const at9 = walkWestPlain(12)
-        hops.push(at9)
-        ok('#5213 a pit room still rides the hop: screen 12\'s west edge lands on 9, lives kept (#4930 route by driving)',
+        T.warpScreen(12); T.warpTo(400, 550) // the ladder foot — solid ground, west of the wall
+        const at9 = walkPlain(12, 'left')
+        ok('#7163 a pit room still rides the ±3 hop: screen 12\'s west edge lands on 9, lives kept (#4930 route by driving)',
             at9.screen === 9 && at9.lives === 3 && at9.pstate !== 'dead',
             JSON.stringify({ screen: at9.screen, lives: at9.lives }))
-
-        // From 9, the tunnels: three consecutive one-screen crossings, each
-        // arriving at the far edge of the next cave (opposite edge — the walk
-        // is screen by screen, never a skip).
-        const seq = []
-        let cur = at9
-        for (let k = 0; k < 3; k++) {
-            cur = walkWest(cur.screen)
-            seq.push({ n: cur.screen, x: cur.x, alive: cur.lives === 3 })
-        }
-        ok('#5213 the tunnels walk the cave one screen at a time: 9→8→7→6, each arrival at the far edge',
-            seq.every((q, i) => q.n === 8 - i && q.alive), JSON.stringify(seq))
-
-        // East round-trip: back through the same mouths, arriving on the west
-        // edge — the network is two-way, the original's.
-        const back = []
-        for (let k = 0; k < 4; k++) {
-            cur = walkEast(cur.screen)
-            back.push({ n: cur.screen, x: cur.x, alive: cur.lives === 3 })
-        }
-        ok('#5213 the mouths carry east too: 6→7→8→9→10, arriving on the west edge (two-way)',
-            back.every((q, i) => q.n === 7 + i && q.alive), JSON.stringify(back))
-        ok('#5213 the arrival lands at the far edge of the cave walked into',
-            back.every((q) => q.x === 10) && hops[0] && seq.every((q) => q.x === 790),
-            JSON.stringify({ eastArrivals: back.map((q) => q.x), westArrival: seq.map((q) => q.x) }))
-
-        // #5230 — the walk-through dips: crossing a tunnel mouth darkens the
-        // frame for a beat instead of snapping at the edge. Plain walks (no
-        // hop) stay grounded at the mouth, so the dip is deterministic.
-        T.warpScreen(9); T.warpTo(60, 550)
-        const dipW = walkWestPlain(9)
-        ok('#5230 a west tunnel crossing dips the frame: arrival dark, lives kept',
-            dipW.screen === 8 && dipW.tunnelDip === 12 && dipW.lives === 3,
-            JSON.stringify({ screen: dipW.screen, dip: dipW.tunnelDip, lives: dipW.lives }))
-        // The dip decays one frame at a time — 11, 10, … 0 — and keeps decaying
-        // through a death (a passage cue, not a state gate).
-        const dipDecay = []
-        for (let i = 0; i < 14; i++) { g.step({}); dipDecay.push(S().tunnelDip) }
-        ok('#5230 the dip decays one frame at a time down to zero',
-            dipDecay.every((v, i) => v === Math.max(0, 11 - i)),
-            JSON.stringify(dipDecay))
-        // East too: reset first (warpScreen keeps lives/pstate), then walk east
-        // out of screen 9's east mouth — the round-trip above proves it exists.
-        g.reset(3)
-        T.warpScreen(9); T.warpTo(740, 550)
-        const dipE = walkEastPlain(9)
-        ok('#5230 an east tunnel crossing dips the frame too',
-            dipE.screen === 10 && dipE.tunnelDip === 12 && dipE.lives === 3,
-            JSON.stringify({ screen: dipE.screen, dip: dipE.tunnelDip, lives: dipE.lives }))
-
-        // The hop east too: screen 1 is a pit room (no scorpion to disturb the
-        // plain walk), its east edge faces open rooms — still hops three,
-        // landing on 4. Pit edges hop in both directions, whatever faces them.
-        T.warpScreen(1); T.warpTo(720, 550) // #5817 — east of screen 1's wall (right, at 680), in the pocket, on the cave floor
-        const at4 = walkEastPlain(1)
-        ok('#5213 a pit room still hops east too: screen 1\'s east edge lands on 4',
-            at4.screen === 4 && at4.lives === 3, JSON.stringify({ screen: at4.screen, lives: at4.lives }))
-        // The hop crossing does NOT dip — the dip is the tunnel walk's cue alone
-        // (the ~75-step walk also burns any stale dip, so this reads 0 either way).
-        ok('#5230 the hop crossing does not dip: the dark frame belongs to tunnel walks alone',
-            at4.tunnelDip === 0, JSON.stringify({ dip: at4.tunnelDip }))
-
-        window.__tunnelStage = pickW !== null && at9.screen === 9 ? pickW : null
+        // C — the hop east too: screen 1's east edge (east of its right wall,
+        // in the pocket) faces open rooms — still hops three, landing on 4.
+        // Pit edges hop in both directions, whatever faces them.
+        T.warpScreen(1); T.warpTo(720, 550)
+        const at4 = walkPlain(1, 'right')
+        ok('#7163 a pit room still hops east too: screen 1\'s east edge lands on 4, lives kept',
+            at4.screen === 4 && at4.lives === 3 && at4.pstate !== 'dead',
+            JSON.stringify({ screen: at4.screen, lives: at4.lives }))
         return out
     })
-    for (const t of results) r.check(t.name, t.pass, t.detail)
+    for (const t of res) r.check(t.name, t.pass, t.detail)
 
     // Source side: the clauses that ARE the law.
-    const srcT = readFileSync(GAME_FILE, 'utf8')
-    r.check('#5213 the crossing law asks the adjacency, hop kept on both branches; wire exposes the mouths',
-        srcT.includes('step = tunnelAt(currentScreen).east ? 1 : 3') &&
-        srcT.includes('step = tunnelAt(currentScreen).west ? 1 : 3') &&
-        srcT.includes('sceneOpen(i) && sceneOpen(i - 1)') &&
-        srcT.includes('tunnelW: tunnelAt(currentScreen).west'))
-    r.check('#5213 the mouths are drawn and named: dark arch with lintel, lip and TUNNEL signs',
-        srcT.includes("drawTunnelName('TUNNEL W'") && srcT.includes("drawTunnelName('TUNNEL E'"))
-    // #5230 — the mouth is a stepped arch, not a flat box: three steps recede
-    // as the ceiling curves, stone nubs sit on the step corners, and a two-band
-    // blocky gradient (dark earth → darker → black core) gives the depth cue.
-    // The flat-box fill is the mutant this pin refuses.
-    r.check('#5230 the mouth is a stepped arch with nubs and a two-band gradient, never a flat box',
-        (srcT.match(/mouthSteps/g) || []).length >= 3 &&
-        srcT.includes("ctx.fillRect(d - 4, y0, 4, y1 - y0)") &&
-        srcT.includes("ctx.fillRect(d - 8, y0, 4, y1 - y0)") &&
-        srcT.includes("ctx.fillRect(d - 3, y0, 3, 2)") &&
-        srcT.includes('drawTunnelMouth(true)') &&
-        !srcT.includes('fillRect(0, UNDERGROUND_Y - ARCH_H, 26, ARCH_H + 6)'))
-    // #5230 — the names wear the shelf-card weight WAY UP uses, on a one-pixel
-    // dark backing so they don't shimmer over brick.
-    r.check('#5230 the tunnel names wear the shelf-card weight on a dark backing',
-        srcT.includes('const drawTunnelName =') &&
-        srcT.includes("ctx.fillText(text, x + 1, UNDERGROUND_Y - ARCH_H - 8)") &&
-        srcT.includes("ctx.fillText(text, x - 1, UNDERGROUND_Y - ARCH_H - 8)") &&
-        srcT.includes("ctx.fillText(text, x, UNDERGROUND_Y - ARCH_H - 7)"))
-    r.check('#5230 the dip is the law\'s shadow: both tunnel branches set it, the decay runs every frame, the wire exposes it',
-        (srcT.match(/tunnelDip = TUNNEL_DIP/g) || []).length === 2 &&
-        srcT.includes('if (tunnelDip > 0) tunnelDip--') &&
-        srcT.includes('tunnelDip,'))
-    r.check('#5230 the entry speaks twice: the breath plus a muffled answer, on both branches',
-        (srcT.match(/playFilteredNoise\(0\.09, 0\.05, 250, 0\.02\)/g) || []).length === 2, 'source')
-    r.check('#5230 the cave floor ticks its landings: one dry square, gated on impact',
-        srcT.includes("if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045)"), 'source')
-}
-
-{ // #5230 item 6 — the CAVE TOKEN: rare, its own ledger, the 1-in-4 rhythm.
-    // The audit recomputes the token law from the wire data (the audit above
-    // proves the mouth flags are the LFSR law), then drives the gem: collect,
-    // persist across a reload, reset for a fresh run.
-    const results = await page.evaluate(() => {
-        const g = window.__game, T = window.__pitfallTest, S = () => g.state()
-        const out = []
-        const ok = (name, pass, detail) => out.push({ name, pass: !!pass, detail })
-
-        const XS = [140, 220, 300, 380, 460, 540, 620, 700]
-        // The game's law, recomputed from the wire: the mouth flags are proven
-        // LFSR law above; the gem adds the rhythm, the terrain bans and the
-        // first-fit pick — none of it shared with the game's finder.
-        const lawTokenX = (n, s) => {
-            if (n === 0) return null
-            if (!s.tunnelW && !s.tunnelE) return null
-            if (n % 4 !== 1) return null
-            const bans = []
-            for (const l of s.ledges) bans.push(l.riser === 'w' ? l.x : l.x + l.w)
-            for (const sx of (s.shaftXs || [])) bans.push(sx)
-            // #5193 — the scorpion's centre anchor is terrain now: a gem never
-            // sits on it (the game bans the same column, same 30px margin).
-            for (const sp of (s.scorpSpawnXs || [])) bans.push(sp)
-            for (const x of XS) {
-                if (bans.every((b) => Math.abs(x - b) > 30)) return x
-            }
-            return null
-        }
-
-        // A — the sweep: every screen's gem must equal the recomputed law, and
-        // the same screen must carry the same gem twice (no dice, no clock).
-        g.reset(3)
-        const pass = () => {
-            const mism = []
-            let gems = 0, firstGem = null, firstGemX = null
-            for (let i = 0; i < 255; i++) {
-                g.step({})
-                T.warpScreen(i)
-                const s = S()
-                const want = lawTokenX(i, s)
-                if (s.caveTokenX !== want) mism.push(`#${i}:${s.caveTokenX}!=${want}`)
-                if (want !== null) { gems++; if (firstGem === null) { firstGem = i; firstGemX = want } }
-            }
-            return { mism, gems, firstGem, firstGemX }
-        }
-        const p0 = pass()
-        const p1 = pass()
-        ok('#5230 every screen\'s cave token matches the recomputed law (255-screen audit)',
-            p0.mism.length === 0 && p0.gems > 0,
-            `${p0.mism.slice(0, 6).join(' ')} gems=${p0.gems}`)
-        ok('#5230 the same screen carries the same gem, twice (no dice, no clock)',
-            p1.mism.length === 0 && p1.gems === p0.gems && p1.firstGem === p0.firstGem && p1.firstGemX === p0.firstGemX,
-            p1.mism.slice(0, 4).join(' '))
-
-        if (p0.firstGem === null) {
-            ok('#5230 a gem screen exists to drive', false, 'none found — the law or the finder is broken')
-            return out
-        }
-        // B — driven: stand on the gem, one tick, the ledger and the purse answer.
-        // #5193 — the scorpion on a gem screen sits at the centre anchor (380);
-        // the finder's anchor ban keeps the nearest candidate clear of it for
-        // the one tick (and one tick of #5818 chase moves it at most a single
-        // 5px step — still clear of the kill line).
-        g.reset(3)
-        T.warpScreen(p0.firstGem)
-        const before = S()
-        T.warpTo(p0.firstGemX, 550)
-        g.step({})
-        const after = S()
-        ok('#5230 the gem is taken on the cave floor: gone from the screen, +1 on its ledger, +250 on the purse',
-            after.caveTokenX === null && after.caveTokens === before.caveTokens + 1 && after.score === before.score + 250,
-            JSON.stringify({ token: after.caveTokenX, cave: `${before.caveTokens}->${after.caveTokens}`, score: `${before.score}->${after.score}` }))
-        ok('#5230 the gem never joins the treasure ledger: the 32-treasure escape law is untouched',
-            after.treasures === before.treasures,
-            JSON.stringify({ treasures: `${before.treasures}->${after.treasures}` }))
-        // C — persistence: a collected gem does not respawn across a screen change.
-        T.warpScreen((p0.firstGem + 1) % 255)
-        T.warpScreen(p0.firstGem)
-        const back = S()
-        ok('#5230 a collected gem does not respawn when the screen reloads',
-            back.caveTokenX === null && back.caveTokens === after.caveTokens,
-            JSON.stringify({ token: back.caveTokenX, cave: back.caveTokens }))
-        // D — a fresh run owes every gem again.
-        g.reset(3)
-        T.warpScreen(p0.firstGem)
-        const fresh = S()
-        ok('#5230 a fresh run owes the gem again, at the law\'s x',
-            fresh.caveTokenX === p0.firstGemX && fresh.caveTokens === 0,
-            JSON.stringify({ token: fresh.caveTokenX, want: p0.firstGemX, cave: fresh.caveTokens }))
-        return out
-    })
-    for (const t of results) r.check(t.name, t.pass, t.detail)
-
-    // Source side: the clauses that ARE the law.
-    const srcT = readFileSync(GAME_FILE, 'utf8')
-    r.check('#5230 the token law is the rhythm: not screen 0, not without a mouth, not off the 1-in-4 beat',
-        srcT.includes('if (i === 0) return null') &&
-        srcT.includes('if (!west && !east) return null') &&
-        srcT.includes('if (i % 4 !== 1) return null'))
-    r.check('#5230 the gem clears the terrain: riser columns and the shaft mouth ban, 30px margin',
-        srcT.includes("bans.push(l.riser === 'w' ? l.x : l.x + l.w)") &&
-        srcT.includes('if (sx !== null) bans.push(sx)') &&
-        srcT.includes('if (bans.every((b) => Math.abs(x - b) > 30)) return x'))
-    r.check('#5230 the gem rides its own ledger: the take adds to cave tokens, the escape law still reads treasures',
-        srcT.includes('collectedCaveTokens.add(currentScreen)') &&
-        srcT.includes('const n = collectedTreasures.size'))
-    r.check('#5230 the gem persists like treasure: the spawn asks the ledger, a fresh run clears it',
-        srcT.includes('if (tokenX !== null && !collectedCaveTokens.has(index))') &&
-        srcT.includes('collectedCaveTokens = new Set()'))
-    r.check('#5230 the wire names the gem: the finder and the ledger count both ride the state',
-        srcT.includes("const o = activeObjects.find(o => o.type === 'cavetoken' && !o.collected)") &&
-        srcT.includes('caveTokens: collectedCaveTokens.size,'))
-}
-
-{ // #5213 — the human path: real ArrowLeft walks a tunnel (the driven legs ran
-    // the contract; this proves the component's loop and keyboard agree). Reload
-    // first: the suite's contract ticks have burned the run out (#5198 lesson).
-    const stage = await page.evaluate(() => window.__tunnelStage)
-    const place = () => page.evaluate((n) => {
-        const g = window.__game, T = window.__pitfallTest
-        g.reset(3)
-        T.warpScreen(n)
-        const s0 = g.state()
-        const x0 = s0.tunnelW ? 100 : s0.tunnelE ? 700 : null
-        if (x0 != null) T.warpTo(x0, 550)
-        return { n, x0, s: g.state() }
-    }, stage)
-    if (stage !== null && stage !== undefined) {
-        await page.bringToFront()
-        await page.goto('http://localhost:' + (process.env.DEV_PORT || 5173) + '/retrogames/pitfall?lite=1',
-            { waitUntil: 'domcontentloaded' })
-        await sleep(2500)
-        const w = await place() // reset + placement
-        const key = w.s.tunnelW ? 'ArrowLeft' : 'ArrowRight'
-        await page.keyboard.down(key)
-        await sleep(900) // 100px at walk pace, in real time
-        await page.keyboard.up(key)
-        const s = await S()
-        const want = w.s.tunnelW ? w.n - 1 : w.n + 1
-        r.check('#5213 a real key walks a tunnel exactly one screen (human path)',
-            w.x0 != null && s.screen === want && s.lives === 3 && s.y === 550,
-            JSON.stringify({ n: w.n, x0: w.x0, screen: s.screen, y: s.y, lives: s.lives }))
-    } else {
-        r.check('#5213 a real key walks a tunnel exactly one screen (human path)',
-            false, 'no stage stashed')
-    }
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#7163 the screen-step law is the ROM\'s: underground hops 3, the surface 1',
+        src.includes('const hop = player.y > GROUND_Y ? 3 : 1'))
+    r.check('#7163 the cave floor ticks its landings: one dry square, gated on impact',
+        src.includes("if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045)"), 'source')
 }
 
 // ------------------------------------------------- #5819 object voices ----
@@ -2936,101 +2417,22 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'cueYodel()',
             'cues.yodel += 0 // mutant: mute the yodel'],
-        ['#5198 the shaft opens from the surface: the exit becomes an entrance',
+        ['#4930 the quick-climb opens from the surface again: the exit becomes an entrance',
             GAME_FILE,
-            `(player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))
-                    if (Math.abs(player.x - obj.x) < 15 && grabbable) {
-                        player.state = 'climb'
-                        player.onLadder = true
-                        player.climbOn = obj // #5194 — this kind owns the climb now
-                        player.onGround = false
-                        player.vx = 0; player.vy = 0
-                        player.x = obj.x
-                        if (keys.ArrowUp) player.y -= 2`,
-            `(player.y >= GROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))
-                    if (Math.abs(player.x - obj.x) < 15 && grabbable) {
-                        player.state = 'climb'
-                        player.onLadder = true
-                        player.climbOn = obj // #5194 — this kind owns the climb now
-                        player.onGround = false
-                        player.vx = 0; player.vy = 0
-                        player.x = obj.x
-                        if (keys.ArrowUp) player.y -= 2`],
-        ['#5194 the pit shaft rises on the ladder side: the trapped pocket gets nothing',
+            '(player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))',
+            '(player.y >= GROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))'],
+        ['#7163 the wall stands on the wrong side: the ROM bit reads backwards',
             GAME_FILE,
-            'const wallLeft = !(roomByte & 0x80)',
-            'const wallLeft = !!(roomByte & 0x80)'],
-        ['#5194 the pits forget the shaft again: a pit-room pocket becomes a trap',
+            "undergroundWallSide = (roomByte & 0x80) ? 'right' : 'left'",
+            "undergroundWallSide = (roomByte & 0x80) ? 'left' : 'right'"],
+        ['#7163 the pits forget the ladder again: every pocket becomes a trap',
             GAME_FILE,
-            'if (sceneBits < 2) {',
-            'if (sceneBits < 0) {'],
-        ['#5194 the ladder strips every climb: shafts in pit rooms fall at the band',
+            "objects.push({ type: 'ladder', x: 400 })",
+            '/* mutant: the pit rooms forget their ladder */'],
+        ['#7163 the cave floor closes its hop: Space stops answering underground',
             GAME_FILE,
-            'else if (player.onLadder && player.climbOn === obj) {',
-            'else if (player.onLadder) {'],
-        ['#5198 the climb stops short: the shaft no longer reaches the jungle',
-            GAME_FILE,
-            'if (player.onLadder && player.y <= GROUND_Y) {',
-            'if (player.onLadder && player.y <= GROUND_Y - 240) {'],
-        ['#5198 the shaft drifts: its x becomes a function of the clock',
-            GAME_FILE,
-            'const h = Math.imul(i + 1, 2654435761) >>> 0',
-            'const h = Math.imul(i + 1 + gameTime, 2654435761) >>> 0'],
-        ['#5213 the wire forgets the mouths: gates audit an audit-blind network',
-            GAME_FILE,
-            'tunnelW: tunnelAt(currentScreen).west,\n            tunnelE: tunnelAt(currentScreen).east,',
-            'tunnelW: false,\n            tunnelE: false,'],
-        ['#5213 the cave floor closes its hop: the walk dies at the scorpion',
-            GAME_FILE,
-            'player.onGround && player.y >= UNDERGROUND_Y || // opens its own hop',
-            'false || // opens its own hop'],
-        ['#5213 the east branch always hops: the walk stops at the edge',
-            GAME_FILE,
-            'step = tunnelAt(currentScreen).east ? 1 : 3',
-            'step = 3'],
-        ['#5213 the west branch always hops: the cave walk dies going home',
-            GAME_FILE,
-            'step = tunnelAt(currentScreen).west ? 1 : 3',
-            'step = 3'],
-        ['#5213 the hop shortens to two: the landing chain breaks on 10',
-            GAME_FILE,
-            'step = tunnelAt(currentScreen).west ? 1 : 3',
-            'step = tunnelAt(currentScreen).west ? 1 : 2'],
-        ['#5213 the mouth loses its name: a dark gap with no reading',
-            GAME_FILE,
-            "drawTunnelName('TUNNEL W'",
-            "drawTunnelName('',"],
-        ['#5230 the dip never fires: the crossing snaps at the edge like before',
-            GAME_FILE,
-            'tunnelDip = TUNNEL_DIP',
-            'tunnelDip = 0'],
-        ['#5230 the dip never decays: one crossing leaves the frame dark forever',
-            GAME_FILE,
-            'if (tunnelDip > 0) tunnelDip--',
-            'if (tunnelDip > 0) tunnelDip++'],
-        ['#5230 the hop gets the dip too: the pit crossing darkens like a tunnel',
-            GAME_FILE,
-            'step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut',
-            'step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut\n                    if (step === 3) tunnelDip = TUNNEL_DIP'],
-        ['#5230 the answer turns bright: the muffled thud climbs out of the cave',
-            GAME_FILE,
-            'playFilteredNoise(0.09, 0.05, 250, 0.02)',
-            'playFilteredNoise(0.09, 0.05, 900, 0.02)'],
-        ['#5230 the landing tick stops at the gentle: only falls tick, steps do not',
-            GAME_FILE,
-            "if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045)",
-            "if (player.vy > 15) audioController.playTone(300, 0.035, 'square', 0.045)"],
-        ['#5230 the wire field forgets the gem ever existed', GAME_FILE,
-            "caveTokenX: (() => { const o = activeObjects.find(o => o.type === 'cavetoken' && !o.collected); return o ? o.x : null })(),",
-            'caveTokenX: null,'],
-        ['#5230 the gem pays nothing when taken', GAME_FILE,
-            'score += CAVE_TOKEN_VALUE', 'score += 0'],
-        ['#5230 the gem joins the treasure ledger instead of its own', GAME_FILE,
-            'collectedCaveTokens.add(currentScreen)', 'collectedTreasures.add(currentScreen)'],
-        ['#5230 the gem respawns on every screen reload', GAME_FILE,
-            'if (tokenX !== null && !collectedCaveTokens.has(index)) {', 'if (tokenX !== null) {'],
-        ['#5230 the rhythm thickens: a gem on every mouth screen', GAME_FILE,
-            'if (i % 4 !== 1) return null', 'if (false) return null'],
+            "player.onGround && player.y >= UNDERGROUND_Y || // #7163 — the cave floor's own hop, ceiling-clamped above",
+            "false || // #7163 — the cave floor's own hop, ceiling-clamped above"],
         ['#5819 the log\'s rumble is deafened: the roll is silent again', GAME_FILE,
             "audioController.playTone(58, 0.06, 'sine', 0.035)",
             '/* the log keeps its old silence */'],
@@ -3043,6 +2445,30 @@ if (process.argv.includes('--mutate')) {
         ['#7065 the canopy holes are punched chips again', GAME_FILE,
             'ctx.fillRect(hx + 6, hy - 4, 12, 4)',
             'ctx.fillRect(hx + 6, hy - 4, 12, 0)'],
+        // #7163 — the ROM laws this rebuild restored: the border hop,
+        // the two-way ladder, the sticky cave flag, the fall gate. Each
+        // lies at one law site; the #7163 section's drives and the
+        // 255-screen audit kill them.
+        ['#7163 the border forgets the depth: every crossing hops one screen',
+            GAME_FILE,
+            'const hop = player.y > GROUND_Y ? 3 : 1',
+            'const hop = 1'],
+        ['#7163 the ladder forgets the way up: the cave pocket grabs nothing',
+            GAME_FILE,
+            '(player.y >= UNDERGROUND_Y - 20 && keys.ArrowUp) ||',
+            'false ||'],
+        ['#7163 the ladder forgets the way down: the surface never opens',
+            GAME_FILE,
+            '(player.onGround && player.y <= GROUND_Y && keys.ArrowDown)',
+            '(false)'],
+        ['#7163 the bottom dismount forgets the sticky flag: the cave never owns him',
+            GAME_FILE,
+            'player.inCave = true // #7163 — down in the cave',
+            'player.inCave = false // #7163 — down in the cave'],
+        ['#7163 the fall gate never fires: no hole swallows Harry anywhere',
+            GAME_FILE,
+            "} else if (roomType === 'pit' && player.onGround && player.y <= GROUND_Y) {",
+            "} else if (false && roomType === 'pit' && player.onGround && player.y <= GROUND_Y) {"],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
