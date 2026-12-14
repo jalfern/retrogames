@@ -69,7 +69,7 @@ const GAMES = [
     { id: 'hexwardens', path: '/hexwardens' }, // #6167: turn-based hex tactics, slice 1 — the field, the squad, the CPU warband
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the massive-upgrade PoP fork, stage 1 — one night court
     { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: the run-and-gun body, slice 1 — the scrapyard line
-    { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: the side-scrolling flight body, slice 1 — the amber reach
+    { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: the side-scrolling flight body, slice 2 — the amber reach + the escort-pod spring chain
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
     { id: 'blue-blur', path: '/blue-blur' },
     { id: 'era-hop', path: '/era-hop' }, // #7422: the torus arena, slice 1 — one era, one hop
