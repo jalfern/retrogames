@@ -186,12 +186,34 @@ function buildTex(key, a) {
                 const row = Math.floor(y / 16)
                 const off = (row % 2) * 16
                 const bx = (x + off) % 32, by = y % 16
-                const mortar = bx < 2 || by < 2
+                // 3px joint, not 2 (#7316 gap 2): at the grazing angles the chase cam
+                // lives at the old 2px line was sub-pixel before the mip chain touched
+                // it. Recessed dark, with a 1px bevel highlight on the brick side so the
+                // joint reads as relief (light catches the arris) instead of a scratch.
+                const mortar = bx < 3 || by < 3
+                const bevel = !mortar && (bx === 3 || by === 3)
                 const n = fbm(x / 9, y / 9, row * 3 + 1, 3)
-                if (mortar) return mixC(0x8d9395, 0x646b6d, n)
-                const base = mixC(0x7d6159, PAL.brickDark, hash2(Math.floor((x + off) / 32), row, 5))
-                const c2 = mixC(base[0], base[1], base[2])
-                return mixC(c2, [52, 46, 50], Math.max(0, n - 0.55) * 1.2)
+                if (mortar) return mixC(0x57494a, 0x35302f, n)
+                // Per-brick tone over a wide tan-umber range: neighbours must never
+                // average to one mean colour once the mips start folding bricks.
+                const col = Math.floor((x + off) / 32)
+                let base = mixC(0x8a6a58, 0x463531, hash2(col, row, 5))
+                // A few repainted bricks — high-contrast landmarks that survive the mip
+                // fold where fine grain does not, so the wall keeps a pattern at range.
+                if (hash2(col, row, 17) > 0.88) base = [mix(base[0], 150, 0.55), mix(base[1], 120, 0.55), mix(base[2], 96, 0.55)]
+                // The #6611 lesson, applied to masonry: at chase-camera distance the
+                // fine grit averages away and only low frequencies remain on screen, so
+                // the tone breakup lives at course and tile scale too — course-band drift
+                // plus soot patches — and the mip mean is no longer one flat tan.
+                const course = (hash2(row, 3, 23) - 0.5) * 0.30
+                const patch = (fbm(x / 80, y / 80, 71, 3) - 0.5) * 0.40
+                const k = 1 + course + patch
+                const damp = Math.max(0, n - 0.55) * 0.45
+                const r = base[0] * k * (1 - damp * 0.3)
+                const g = base[1] * k * (1 - damp * 0.3)
+                const b = base[2] * k * (1 - damp * 0.25)
+                if (bevel) return [r * 1.22, g * 1.2, b * 1.18]
+                return [r, g, b]
             })
             return wrap(c, { rx: a[0] || 1, ry: a[1] || 1 })
         }
