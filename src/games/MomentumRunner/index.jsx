@@ -97,10 +97,19 @@ const facade = (zone, layer, i, w, h, P) => {
         fg.addColorStop(0, 'rgba(152,186,226,0.50)')
         fg.addColorStop(1, 'rgba(112,148,194,0.26)')
         g.fillStyle = fg; g.fillRect(0, 0, w, h)
-        const n = 2 + Math.floor(rnd() * 4)
+        // #7277: at play distance the old 2-5 dots at 0.16-0.38 alpha vanished
+        // into the haze and the slabs read as flat grey cards while the mid
+        // towers beside them stayed lit. Denser, brighter window dots plus a
+        // couple of faint floor lines keep the far layer a city at range.
+        const n = 4 + Math.floor(rnd() * 5)
         for (let k = 0; k < n; k++) {
-            g.fillStyle = P.window; g.globalAlpha = 0.16 + rnd() * 0.22
+            g.fillStyle = P.window; g.globalAlpha = 0.30 + rnd() * 0.30
             g.fillRect(1 + Math.floor(rnd() * Math.max(1, w - 3)), 3 + Math.floor(rnd() * Math.max(1, h - 6)), 2, 2)
+        }
+        const rows = 1 + Math.floor(rnd() * 3)
+        for (let k = 0; k < rows; k++) {
+            g.fillStyle = 'rgba(190,220,250,0.10)'
+            g.fillRect(1, 5 + k * 9 + Math.floor(rnd() * 4), w - 2, 1)
         }
         g.globalAlpha = 1
         g.fillStyle = 'rgba(190,220,250,0.35)'; g.fillRect(0, 0, w, 1)
