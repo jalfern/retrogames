@@ -230,21 +230,58 @@ const PolarityGame = () => {
         }
         const drawCore = (e, f) => {
             const { x, y } = e
-            ctx.fillStyle = '#3a4166'
+            // #7385 art pass: the win-condition sprite was two flat discs while
+            // every hull family carried a facet pass (#6631/#6637). Same radii,
+            // same shell arc, same pip slots — now a shaded reactor body: a
+            // steel family gradient (deep/lit ends of the existing #3a4166 hue,
+            // nothing new enters the palette), eight panel seams, a rim-lit limb,
+            // a glow-haloed shell arc so the shell colour reads at a glance, a
+            // pulsing hot core in its socket and housed quota pips. Renderer-only:
+            // the sim never sees the painter, so the hitbox, the shell rotation
+            // and the quota law are untouched.
+            const gBody = ctx.createRadialGradient(x - 5, y - 6, 2, x, y, 15)
+            gBody.addColorStop(0, '#59639c'); gBody.addColorStop(0.55, '#3a4166'); gBody.addColorStop(1, '#232849')
+            ctx.fillStyle = gBody
             ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = '#59639c'
-            ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = e.shell === 'L' ? '#cfeaff' : '#c95dff'
-            const ph = (gs.pt % CFG.shellPeriod) / CFG.shellPeriod
-            ctx.beginPath(); ctx.arc(x, y, 12, -Math.PI / 2 + ph * Math.PI * 4, -Math.PI / 2 + ph * Math.PI * 4 + Math.PI); ctx.lineWidth = 4
-            ctx.strokeStyle = ctx.fillStyle; ctx.stroke()
-            ctx.fillStyle = e.shell === 'L' ? '#eaf7ff' : '#f2b8ff'
-            ctx.fillRect(x - 3, y - 3, 6, 6)
-            for (const [dx, q] of [[-7, e.quota.L], [7, e.quota.D]]) {
-                ctx.fillStyle = dx < 0 ? '#bfe9ff' : '#e07aff'
-                for (let i = 0; i < q; i++) ctx.fillRect(x + dx - 1, y + 18 - i * 3, 3, 2)
+            ctx.strokeStyle = '#8f9ad0'; ctx.lineWidth = 1; ctx.globalAlpha = 0.8 // rim light on the upper-left limb
+            ctx.beginPath(); ctx.arc(x, y, 14.5, Math.PI * 0.95, Math.PI * 1.75); ctx.stroke()
+            ctx.globalAlpha = 1
+            ctx.strokeStyle = '#232849'; ctx.globalAlpha = 0.9 // eight panel seams, inner ring to hull edge
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2 + Math.PI / 8
+                ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9)
+                ctx.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15); ctx.stroke()
             }
-            void f
+            ctx.globalAlpha = 1
+            const gInner = ctx.createLinearGradient(x, y - 9, x, y + 9) // inner ring: lit top, shaded bottom
+            gInner.addColorStop(0, '#6a76b4'); gInner.addColorStop(1, '#333a63')
+            ctx.fillStyle = gInner
+            ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill()
+            const shellCol = e.shell === 'L' ? '#cfeaff' : '#c95dff'
+            const ph = (gs.pt % CFG.shellPeriod) / CFG.shellPeriod
+            const a0 = -Math.PI / 2 + ph * Math.PI * 4
+            ctx.strokeStyle = shellCol; ctx.globalAlpha = 0.22; ctx.lineWidth = 7 // glow halo behind the arc
+            ctx.beginPath(); ctx.arc(x, y, 12, a0, a0 + Math.PI); ctx.stroke()
+            ctx.globalAlpha = 1; ctx.lineWidth = 4 // the shell arc itself, unchanged geometry
+            ctx.beginPath(); ctx.arc(x, y, 12, a0, a0 + Math.PI); ctx.stroke()
+            ctx.strokeStyle = e.shell === 'L' ? '#eaf7ff' : '#f2b8ff'; ctx.lineWidth = 1; ctx.globalAlpha = 0.9
+            ctx.beginPath(); ctx.arc(x, y, 12, a0, a0 + Math.PI); ctx.stroke() // lit edge along the arc
+            ctx.globalAlpha = 1
+            ctx.fillStyle = '#161a33' // the core sits in a socket, not on the plate
+            ctx.fillRect(x - 4, y - 4, 8, 8)
+            ctx.fillStyle = f % 16 < 8 ? (e.shell === 'L' ? '#eaf7ff' : '#f2b8ff') : shellCol // hot core pulses
+            ctx.fillRect(x - 3, y - 3, 6, 6)
+            ctx.fillStyle = '#ffffff' // glint on the socket corner
+            ctx.fillRect(x - 3, y - 3, 1, 1)
+            for (const [dx, q] of [[-7, e.quota.L], [7, e.quota.D]]) {
+                const pip = dx < 0 ? '#bfe9ff' : '#e07aff'
+                for (let i = 0; i < q; i++) {
+                    ctx.fillStyle = '#232849' // housing behind each pip
+                    ctx.fillRect(x + dx - 2, y + 17 - i * 3, 5, 4)
+                    ctx.fillStyle = pip
+                    ctx.fillRect(x + dx - 1, y + 18 - i * 3, 3, 2)
+                }
+            }
         }
         const drawPlayer = (x, y, pol, f) => {
             // #4650 art pass: the DARK hull (#2a123f) vanished against the night sky —
