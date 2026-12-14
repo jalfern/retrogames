@@ -211,6 +211,13 @@ PROMPT="You are THE FORGE on slot $SLOT. Open scripts/LANES.md and execute its s
 export DEV_PORT=$DEV
 PROMPT="$PROMPT Slot notes (#1258): claim with scripts/forge-claim.sh <n> $SLOT \"<plan>\"; your dev server port is $DEV — start yours with \`npm run dev -- --port $DEV --strictPort\` (DEV_PORT is exported; browser scripts read it). Never use or stop another lane's port. Stop your dev server ONLY with \`scripts/devstop.sh\` (kills by port); never \`pkill -f\` a pattern — lane prompts contain \"npm run dev\", so a pattern kill ends the lanes themselves."
 
+# #6194: AGENTS rule 9, enforced by the harness instead of lane discipline —
+# a single base64/minified line must never reach a lane's model context
+# (#6191). The lane prompt points at scripts/lib/outcap.mjs; the FULL output
+# stays on disk under FORGE_OUTCAP_DIR for when a lane really needs it.
+export FORGE_OUTCAP_DIR="${FORGE_OUTCAP_DIR:-/tmp/forge/outcap}"
+PROMPT="$PROMPT OUTPUT CAP (#6194, AGENTS rule 9 enforced): pipe any output that may be long through \`scripts/lib/outcap.mjs\` (\`cmd | scripts/lib/outcap.mjs\`, or \`scripts/lib/outcap.mjs -- cmd\`): single lines over 2000 chars are capped (\`…[N chars cut]\`), base64/minified lines (500+ chars) become a one-line marker, and the FULL output is kept under $FORGE_OUTCAP_DIR — the marker names the path. Never let a raw log, build dump or base64 blob into your context."
+
 # target (#1258): the warden writes its assignment to /tmp/forge/target-<slot>
 # right before kickstart; fresh (<20 min) means it belongs to THIS fire. A
 # session takes it FIRST but still via forge-claim.sh — a stale assignment

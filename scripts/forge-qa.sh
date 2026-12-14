@@ -99,6 +99,13 @@ esac
 export DEV_PORT=$DEV
 EXTRA="$EXTRA Your dev server port is $DEV: start yours with \`npm run dev -- --port $DEV --strictPort\` (DEV_PORT=$DEV is set; the browser scripts read it, and shot.mjs takes --url). Never use or stop the server on 5173 or any other lane's port. Stop your dev server ONLY with \`scripts/devstop.sh\` (kills by port); never \`pkill -f\` a pattern — lane prompts contain \"npm run dev\", so a pattern kill ends the lanes themselves."
 
+# #6194: AGENTS rule 9, enforced by the harness instead of lane discipline —
+# a single base64/minified line must never reach a lane's model context
+# (#6191). The lane prompt points at scripts/lib/outcap.mjs; the FULL output
+# stays on disk under FORGE_OUTCAP_DIR for when a lane really needs it.
+export FORGE_OUTCAP_DIR="${FORGE_OUTCAP_DIR:-/tmp/forge/outcap}"
+EXTRA="$EXTRA OUTPUT CAP (#6194, AGENTS rule 9 enforced): pipe any output that may be long through \`scripts/lib/outcap.mjs\` (\`cmd | scripts/lib/outcap.mjs\`, or \`scripts/lib/outcap.mjs -- cmd\`): single lines over 2000 chars are capped (\`…[N chars cut]\`), base64/minified lines (500+ chars) become a one-line marker, and the FULL output is kept under $FORGE_OUTCAP_DIR — the marker names the path. Never let a raw log, build dump or base64 blob into your context."
+
 LOG_DIR="/tmp/forge"
 mkdir -p "$LOG_DIR"
 STAMP=$(date +%Y%m%d-%H%M%S)

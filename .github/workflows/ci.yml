@@ -172,6 +172,8 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run neverbudrycheck
         if: contains(fromJSON(env.KEYS), 'core')
+      - run: npm run outcapcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run tpscheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run lanecheck
