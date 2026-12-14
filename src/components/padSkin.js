@@ -30,6 +30,25 @@ export const KNOB = 'rounded-full bg-white/25 ring-1 ring-white/70 backdrop-blur
 // (#885: a visible bright ring, not a ghost).
 export const STICK_RING = 'rounded-full border-2 border-white/40 bg-white/5 shadow-[inset_0_0_14px_rgba(255,255,255,0.12)]'
 
+// --- Fixed-stick idle ghost law (#7239) ---
+// The fixed stick (#420) is a control, not chrome: with no finger down it
+// ghosts to a faint outline (ring faint, knob nearly invisible) and wakes to
+// FULL strength the instant a touch lands, re-ghosting IDLE_GHOST_MS after
+// release. This refines #885, it does not reverse it — the ring stays a ring,
+// just dimmed while idle. Opacity-only, on the GLASS 150ms fade: the knob's
+// thumb-tracking transform is set imperatively and must never lag, so the
+// fade must NOT be transition-all (pinned by padtypecheck). Pure classes —
+// the component owns the idle flag and the timer.
+export const IDLE_GHOST_MS = 1500
+export const STICK_FADE = 'transition-opacity duration-150'
+export const RING_GHOST = 'opacity-40'
+export const KNOB_GHOST = 'opacity-25'
+
+// The law as a function: in use -> full strength exactly as before; idle ->
+// ghosted. One pair of call sites keeps ring and knob fading together.
+export const stickRingCls = (idle) => `${STICK_RING} ${STICK_FADE}${idle ? ` ${RING_GHOST}` : ''}`
+export const stickKnobCls = (idle) => `${KNOB} ${STICK_FADE}${idle ? ` ${KNOB_GHOST}` : ''}`
+
 // The POSITION carries the PlayStation glyph, so □/△/○/✕ prefixes in labels
 // are stripped — what's left is what the button DOES in this game (#906 law).
 export const verbOf = (label) => (label || '').replace(/^(?:[□△○✕×]|L1|L2|R1|R2)\s*/, '')
