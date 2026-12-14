@@ -21,7 +21,7 @@
 //              event ledger and its deaths equal the lives played (#7153)
 //   co-op    : two players drive without error and bank kills
 //   determinism : same seed twice -> identical digest
-// `-- --mutate` re-plants six fixed bugs in fresh child processes; each MUST die.
+// `-- --mutate` re-plants seven fixed bugs in fresh child processes; each MUST die.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -386,6 +386,27 @@ function walkIntoAndPop(gs) {
     ok(gs.blubbas.length === 1 && !gs.events.some((e) => e.type === 'blubbaGone'), 'Blubba is unkillable — even lightning leaves him on screen')
 }
 {
+    // Blubba's clock runs against STALLING, never thinking: a live chain — a
+    // trapped bubble waiting for a pop — pauses it. A stale chain counter or
+    // an empty airspace is not a chain and never pauses the rush.
+    const gs = makeGame(0)
+    gs.lives = 9
+    gs.lingerT = gs.lv.blubbaAt - 1 // one tick from arrival
+    const e = gs.enemies.find((x) => x.state !== 'trap')
+    e.state = 'trap'
+    e.trapT = 0
+    gs.bubbles.push({ id: gs._nextId++, kind: 'water', owner: 0, x: e.x, y: e.y, vx: 0, vy: 0, r: 10, max: CFG.bubbleMax, life: 60, letter: null, trapped: e.id, hitIds: [] })
+    step(gs, {})
+    ok(gs.lingerT === gs.lv.blubbaAt - 1, 'the clock never advances while a chain is live', `linger ${gs.lingerT}`)
+    ok(!gs.events.some((ev) => ev.type === 'blubbaWarn' || ev.type === 'blubba') && gs.blubbas.length === 0, 'no HURRY UP! / arrival while the chain is live')
+    gs.bubbles = gs.bubbles.filter((b) => !b.trapped)
+    e.state = 'walk'
+    e.angry = true
+    gs.chain = 0
+    step(gs, {})
+    ok(gs.events.some((ev) => ev.type === 'blubba') && gs.blubbas.length === 1, 'the rush arrives once the clock is permitted to run', `linger ${gs.lingerT} blubbas ${gs.blubbas.length}`)
+}
+{
     // door discipline + the win path at level 100
     const gs = makeGame(0)
     gs.lives = 9
@@ -496,6 +517,7 @@ if (process.argv.includes('--mutate')) {
         ['door opens while enemies live', SIM, 'const cleared = gs.enemies.length === 0', 'const cleared = gs.enemies.length >= 0'],
         ['chain pay never escalates', LEVELS, 'base * CHAIN_LADDER[Math.min(CHAIN_LADDER.length - 1, chainIndex)]', 'base * CHAIN_LADDER[0]'],
         ['lightning clears Blubba again', SIM, '    // von Blubba is unkillable — the lightning passes right through him\n}', '    if (gs.blubbas.length) { gs.blubbas = []; gs.events.push({ type: \'blubbaGone\' }) }\n}'],
+        ['Blubba clock runs during chains', SIM, '    if (!gs.bubbles.some((b) => b.trapped)) {', '    if (true) {'],
         ['bubbles stick to the side walls', SIM, 'if (b.vx < 0) b.vx = -b.vx * 0.5', 'b.vx = 0'],
         ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28', 'b.vx = 0'],
     ]
