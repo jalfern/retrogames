@@ -1,4 +1,4 @@
-// armorcheck — ARMOR OPTIONAL (queue #7417, slices 1+2) audited in plain Node,
+// armorcheck — ARMOR OPTIONAL (queue #7417, slices 1+2+3) audited in plain Node,
 // no browser. sim.js + planner.js are pure, so the two-hit economy, the torch
 // arc and the one-torch law, the fixed stage sequence, the power-up drops
 // (bells, spread, shield, invincibility) and the autopilot's no-hit clear are
@@ -13,8 +13,15 @@
 // spends it; the gifts ride the seed; each power's economy law holds; death
 // reverts to the torch; the loop restores the stage; and a powered run stays
 // hash-for-hash deterministic.
+// Slice 3's laws (checks 18-22): law 4 — "clear it once and it starts over,
+// harder" — the measured escalation ladder (×1.06/act, cap ×1.3: the stage's
+// needle geometry budgets no more), the authored watch order (one ledge per
+// act, west to east, seed-independent), the bar SPANNING the escalation
+// (twelve acts, zero hits, determinism across the restarts), the restart's
+// loop event, and the level law in both directions (the ground runner ignores
+// a watch it cannot be touched by; the climber — and the torch — do not).
 
-import { makeGame, step, stateHash, publicState, CFG, STAGE } from '../src/games/ArmorOptional/sim.js'
+import { makeGame, step, stateHash, publicState, loopMult, CFG, STAGE } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
 import { Report } from './lib/harness.mjs'
 
@@ -375,6 +382,120 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('determinism: the scripted run really rang, collected and threw',
         A.gs.bells[0].alive === false && A.gs.throws >= 4 && A.gs.tick === RUN,
         `bells0 alive=${A.gs.bells[0].alive} throws=${A.gs.throws}`)
+}
+
+// ---------- 18. THE escalation ladder: law 4 — "harder", measured ----------
+{
+    // the literal measure: spiker-0's dx over 10 idle ticks (its patrol is
+    // wide enough that no bounce can enter the window at any cap speed)
+    const dxOver = (loop, ticks = 10) => {
+        const gs = makeGame({ seed: 1, loop })
+        const s0 = gs.spikers[0].x
+        for (let t = 0; t < ticks; t++) step(gs, {})
+        return +(gs.spikers[0].x - s0).toFixed(2)
+    }
+    r.check('escalation: act 1 walks the old crawl — untouched',
+        loopMult(0) === 1 && dxOver(0) === 5 && makeGame({ seed: 1 }).spikers.length === 5,
+        `mult=${loopMult(0)} dx10=${dxOver(0)}`)
+    r.check('escalation: the march quickens ×1.06 per act — literal ladder',
+        dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
+        `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
+    r.check('escalation: the cap holds at ×1.3 from act 6 — the measured ceiling',
+        loopMult(5) === 1.3 && loopMult(9) === 1.3 && dxOver(5) === 6.5 && dxOver(9) === 6.5,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} dx=${dxOver(5)}/${dxOver(9)}`)
+}
+
+// ---------- 19. the second watch: authored order, seed-independent ----------
+{
+    const seat = (loop, seed = 1) => makeGame({ seed, loop }).spikers
+        .filter((s) => s.y !== undefined)
+        .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
+    r.check('watch: act 2 puts one on the first platform — under bell 1',
+        JSON.stringify(seat(1)) === JSON.stringify(['222@142[200-244]']), seat(1).join(' '))
+    r.check('watch: act 3 takes the middle, act 4 the last — west to east',
+        seat(2).length === 2 && seat(2)[1] === '444@138[420-468]' &&
+        seat(3).length === 3 && seat(3)[2] === '660@142[640-680]' &&
+        makeGame({ seed: 1, loop: 4 }).spikers.length === 8,
+        `act3 ${seat(2).join(' ')} act4 ${seat(3).join(' ')}`)
+    r.check('watch: the order is authored, never rolled — seed-independent',
+        JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 99)) &&
+        JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 1)))
+}
+
+// ---------- 20. THE bar across the escalation: twelve acts, zero hits ----------
+{
+    // the attract demo loops forever, so the bar must span the ramp: the
+    // planner clears act after escalated act with the ledger never touched.
+    // The ×1.4 sweep broke at the stage's landing/fall corridors; ×1.3 is the
+    // measured ceiling and this run is its proof (probes: /tmp/forge slice3).
+    const RUN = 8600
+    const MARKS = [999, 2999, 4999, 6999, 8599]
+    const run = () => {
+        const gs = makeGame({ seed: 1 })
+        const hashes = {}
+        let clears = 0
+        let prev = 'play'
+        for (let t = 0; t < RUN; t++) {
+            step(gs, plan(gs))
+            if (gs.phase === 'clear' && prev !== 'clear') clears++
+            prev = gs.phase
+            if (MARKS.includes(gs.tick)) hashes[gs.tick] = stateHash(gs)
+        }
+        return { gs, hashes, clears }
+    }
+    const A = run()
+    r.check('escalation bar: twelve acts, zero hits — the proof spans the ramp',
+        A.clears === 12 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 12,
+        `clears=${A.clears} hits=${A.gs.hitsTaken} lives=${A.gs.lives} loop=${A.gs.loop}`)
+    const B = run()
+    r.check('determinism: hash-for-hash across the escalated restarts',
+        MARKS.every((t) => typeof A.hashes[t] === 'number' && A.hashes[t] === B.hashes[t]) &&
+        stateHash(A.gs) === stateHash(B.gs),
+        MARKS.map((t) => `${t}:${A.hashes[t] >>> 0}`).join(' '))
+}
+
+// ---------- 21. the restart's voice: the loop event the shell drains ----------
+{
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    r.check('loop fx: the gate ends the act', gs.phase === 'clear')
+    for (let t = 0; t < 152; t++) step(gs, {})
+    const ev = gs.fx.find((f) => f.t === 'loop')
+    r.check('loop fx: the restart cries the new act',
+        gs.loop === 1 && ev && ev.loop === 1, `loop=${gs.loop} fx=${ev ? ev.loop : 'none'}`)
+}
+
+// ---------- 22. the level law: ignored from below, felt from the ledge ----------
+{
+    // act 3 (loop 2): the middle-platform watch patrols over the walkway
+    const gs = makeGame({ seed: 1, loop: 2 })
+    gs.k.x = 440; gs.k.y = CFG.GROUND_Y; gs.k.onGround = true
+    const watch = gs.spikers.find((s) => s.y === 138)
+    r.check('level law: the watch exists over the walkway',
+        !!watch && watch.x >= 420 && watch.x <= 468, watch ? `x=${watch.x}` : 'missing')
+    r.check('level law: a ground runner does not jump at a watch it cannot be touched by',
+        plan(gs).up !== true, `up=${plan(gs).up}`)
+    // the control: the same watch at ground level IS a threat — the jump fires
+    watch.y = undefined
+    r.check('level law: lowered to the walkway, the same watch triggers the jump',
+        plan(gs).up === true, `up=${plan(gs).up}`)
+    // the climber's law: on the platform, the watch's own level takes him
+    const gs2 = makeGame({ seed: 1, loop: 2 })
+    gs2.k.x = 452; gs2.k.y = 144; gs2.k.onGround = true
+    step(gs2, {})
+    r.check('level law: the ledge watch takes the climber — strip, not shield',
+        gs2.k.armor === 0 && gs2.hitsTaken === 1 && gs2.k.grace === 96,
+        `armor=${gs2.k.armor} hits=${gs2.hitsTaken} grace=${gs2.k.grace}`)
+    // and the climber's answer: the torch bites the watch on ITS ledge (the
+    // spiker bite reads s.y — the same datum the contact law uses)
+    const gs3 = makeGame({ seed: 1, loop: 2 })
+    gs3.k.x = 430; gs3.k.y = 144; gs3.k.onGround = true; gs3.k.facing = 1
+    step(gs3, { b: true })
+    for (let t = 0; t < 20 && gs3.spikers[6].alive; t++) step(gs3, {})
+    r.check('level law: the torch bites the watch on its ledge',
+        gs3.spikers[6].alive === false && gs3.kills === 1 && gs3.score === 150 && gs3.torch === null,
+        `alive=${gs3.spikers[6].alive} kills=${gs3.kills} score=${gs3.score}`)
 }
 
 r.exit()

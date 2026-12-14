@@ -54,6 +54,12 @@ export const CFG = {
   INV_TICKS: 360,    // brief invincibility: six seconds of holy light
   FAN_UP: 1.05,      // the spread fan: the steeper torch rides TORCH_VY - FAN_UP
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
+  // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
+  LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
+  LOOP_CAP: 1.3,     // …capped at act 6. MEASURED BUDGET: the stage's landing and
+                     // fall corridors are phase-fragile — ×1.4 breaks the no-hit bar
+                     // (armorcheck's act sweep proves ×1.3 clean through act 12).
+                     // A stronger ramp needs per-act authored watch patterns (gap).
 }
 
 // The fixed sequence — authored, never rolled (law 3). Ground segments with
@@ -89,9 +95,27 @@ export const STAGE = {
     { x: 444, y: 116 },
     { x: 660, y: 120 },
   ],
+  // The second watch (law 4): one authored ledge watch joins per act, west to
+  // east — the direction of the player's own march. Each paces directly under
+  // a warning bell, so the bell route — the game's risk-and-reward core — is
+  // guarded act by act. y is the spiker's body level (platform top − 6), the
+  // same datum the contact law reads; the patrols inset 4 px from the ledge.
+  ledges: [
+    { x: 222, y: 142, x0: 200, x1: 244 }, // act 2 — the first platform (bell 1)
+    { x: 444, y: 138, x0: 420, x1: 468 }, // act 3 — the middle (bell 2)
+    { x: 660, y: 142, x0: 640, x1: 680 }, // act 4 — the last (bell 3)
+  ],
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
+
+// Law 4's march: the act number IS the difficulty. ×(1 + STEP·loop), capped —
+// a pure function of gs.loop, which stateHash already mixes, so the whole
+// escalation rides the hash without a new field. The economy never changes:
+// the armor law is the contract; the rampart hardens around it.
+export function loopMult(loop) {
+  return Math.min(1 + CFG.LOOP_STEP * loop, CFG.LOOP_CAP)
+}
 
 // The three gifts, in the order the issue names them (law 2b). A bell's drop
 // draws one by the sim's own xorshift — seed + pads stay deterministic, and
@@ -132,12 +156,13 @@ export function groundTopAt(gs, x) {
 
 export function makeGame(opts = {}) {
   const seed = opts.seed >>> 0 || 1
+  const loop = opts.loop >>> 0 || 0
   const gs = {
     seed,
     tick: 0,
     score: 0,
     lives: CFG.LIVES,
-    loop: 0,               // the act restarts when held; escalation is a gap
+    loop,                  // the act's number — the escalation rides it (law 4)
     phase: 'play',         // play | clear | over
     phaseT: 0,
     hitsTaken: 0,          // the economy's ledger — armorcheck pins it
@@ -160,9 +185,16 @@ export function makeGame(opts = {}) {
     bells: STAGE.bells.map((b) => ({ x: b.x, y: b.y, alive: true })),
     icons: [],             // dropped gifts: falling, settled, or taken
     rng: seed,             // mulberry32 state — the bell's gift rides the seed
-    spikers: STAGE.spikers.map((s) => ({
-      x: s.x, x0: s.x0, x1: s.x1, dir: 1, alive: true, animT: (s.x * 7) % 60,
-    })),
+    spikers: [
+      ...STAGE.spikers.map((s) => ({
+        x: s.x, x0: s.x0, x1: s.x1, dir: 1, alive: true, animT: (s.x * 7) % 60,
+      })),
+      // the second watch joins from act 2 — one authored ledge per act, west
+      // to east (law 4). Fixed per act tier, never rolled: law 3 extends.
+      ...STAGE.ledges.slice(0, Math.min(loop, STAGE.ledges.length)).map((s) => ({
+        x: s.x, x0: s.x0, x1: s.x1, y: s.y, dir: 1, alive: true, animT: (s.x * 7) % 60,
+      })),
+    ],
     prev: { up: false, b: false },
     fx: [],                // sim-side event queue (juice drains it; trace-excluded)
   }
@@ -274,7 +306,7 @@ function advanceShot(gs, t) {
       s.alive = false
       gs.score += CFG.SPIKER_SCORE
       gs.kills++
-      gs.fx.push({ t: 'pop', x: s.x, y: CFG.GROUND_Y - 6 })
+      gs.fx.push({ t: 'pop', x: s.x, y: s.y ?? CFG.GROUND_Y - 6 })
       return 'spent'
     }
   }
@@ -327,15 +359,18 @@ export function step(gs, input = {}) {
   if (gs.phase === 'clear') {
     gs.phaseT++
     if (gs.phaseT >= CFG.CLEAR_TICKS) {
-      // The act starts over (law 5's shell; slice 1 holds the same difficulty
-      // — the escalation is an honest gap, not smuggled in). The run clock
-      // survives the restart: tick is monotonic for the whole run, so replays
-      // and hashes never see it rewind (armorcheck's probe caught the rewind).
+      // The act starts over — harder (law 4). The run clock survives the
+      // restart: tick is monotonic for the whole run, so replays and hashes
+      // never see it rewind (armorcheck's probe caught the rewind). The fresh
+      // act rebuilds its spiker set for the new tier — the quicker march and
+      // the ledge watch are authored per act, seed-independent (law 3 holds).
       gs.loop++
       const keep = { score: gs.score, lives: gs.lives, loop: gs.loop, tick: gs.tick, hitsTaken: gs.hitsTaken, throws: gs.throws, kills: gs.kills, rng: gs.rng }
-      const fresh = makeGame({ seed: gs.seed })
+      const fresh = makeGame({ seed: gs.seed, loop: gs.loop })
       Object.assign(gs, fresh, keep)
       gs.phase = 'play'
+      // law 4's voice: the shell drains this into the act's banner + sting
+      gs.fx.push({ t: 'loop', loop: gs.loop })
     }
     return
   }
@@ -440,10 +475,11 @@ export function step(gs, input = {}) {
   }
 
   // ---- the spikers ----
+  const mult = loopMult(gs.loop)
   for (const s of gs.spikers) {
     if (!s.alive) continue
-    s.animT++
-    s.x += CFG.SPIKER_SPEED * s.dir
+    s.animT += mult // the legs keep pace with the march — no ice-skating (law 4)
+    s.x += CFG.SPIKER_SPEED * mult * s.dir
     if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
     if (s.x >= s.x1) { s.x = s.x1; s.dir = -1 }
     // contact: the walkway's width — one overlap window per approach

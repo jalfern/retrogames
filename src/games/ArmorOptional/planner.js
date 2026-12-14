@@ -5,8 +5,11 @@
 // pit lips 14 px ahead; score with the torch when a spiker sits in the
 // arc's descent window (56–96 px out, where the falling torch crosses body
 // height). Law 2 is obeyed: it never asks for a second torch while one flies.
+// Level law (slice 3): it reacts only to spikers in its own contact band —
+// the same 14 px window the sim's contact rule reads — so a ledge watch it
+// cannot reach is no business of a ground runner's pad (no blind jumps).
 
-import { surfacesAt } from './sim.js'
+import { surfacesAt, CFG } from './sim.js'
 
 export const JUMP_DX = 34      // spiker jump trigger
 export const PIT_PROBE = 14    // px ahead the pit probe looks
@@ -22,6 +25,9 @@ export function plan(gs) {
   let inWindow = false
   for (const s of gs.spikers) {
     if (!s.alive) continue
+    // the level law: only what can touch you is a threat (the contact rule's
+    // own 14 px window) — a ledge watch above the walkway is scenery to this pad
+    if (Math.abs((s.y ?? CFG.GROUND_Y - 6) - k.y) >= 14) continue
     const dx = s.x - k.x
     if (dx <= -6 || dx >= 120) continue
     if (nearest === null || dx < nearest) nearest = dx
