@@ -1,7 +1,8 @@
 # SPY HUNTER
 
-The arcade's 2D driving title: `/spy-hunter`. Two hand-scripted stages of the
-1984 highway at 256x224, all art and audio synthesized at runtime.
+The arcade's 2D driving title: `/spy-hunter`. Two hand-scripted road stages
+of the 1984 highway plus the weapons-factory intermission between them, at
+256x224, all art and audio synthesized at runtime.
 
 ## The contract that keeps it honest
 
@@ -11,7 +12,11 @@ off the stage clock. That is what lets `scripts/huntercheck.mjs` project the
 road as data before anyone drives it: oil may never seal all three lanes
 (spinning has no answer when there is nowhere to land), nothing spawns
 off-road, every scripted car reaches the driving row, every stage carries
-its missile crate AND the boat that makes missiles matter.
+its missile crate AND the boat that makes missiles matter. The intermission
+is audited with the same contract: every scripted weapon spawns on the line,
+the line feeds the chute, the gun can reach every item, the clock ends the
+stage, and nothing in the factory can kill. A road that can't be won is a
+build failure; so is a factory that can.
 
 ## Why the autopilot simulates instead of scoring
 
@@ -90,6 +95,45 @@ Roster verified against the 1984 Bally/Midway cabinet; the one noted
 disagreement: the cabinet's only low flyer is the bomb-dropping helicopter,
 so low aviation is modelled as `heli` (issue #7242's design comment).
 
+## The weapons-factory intermission (#7242 stage 2)
+
+Between the two road stages the campaign enters `INTERMISSION — WEAPONS
+FACTORY`: a side-view factory where the enemy builds its hardware. Weapons
+enter at the left as **parts** (`facSpawnX`), ride the conveyor at
+`facLineV`, and assemble in three visible stages (parts → frame → finished,
+`build` 0..1) toward the **chute** at `facShipX`. Roster in `FAC_TYPES`
+(`sim.js`): rocket (hp 1 / 400), tank (3 / 600), chopper (2 / 800),
+speedboat (2 / 700) — armor is the difficulty curve, and every chip is
+visible (notches chewed into the silhouette + a spark glint).
+
+The contract the audit enforces:
+
+- **The line is data.** Spawn events are `{t, type}` in `script.js`, fired
+  off the same stage clock as road traffic. The audit projects all 17:
+  spawns match the script, the chute feeds, nothing over-delivers.
+- **The gun reaches the line.** Vulcan bullets and missiles both answer to
+  line items; a hand-placed 3-hp tank proves the armor falls chip by chip
+  before the kill books (a hp-1 rocket would prove nothing).
+- **A shipped weapon is the enemy's, not yours.** Reaching the chute books
+  a `ship` event (toast + lamp flash + shipped counter) — never a death.
+  The price of a missed shot is a harder road, not a lost life.
+- **The intermission is a breather.** No walls, no grass damage, no enemy
+  fire; the boat stays `state:'gone'` in its river for the whole stage. The
+  audit parks the car at the wall with the trigger hot for the full clock:
+  zero deaths, lives untouched.
+- **Road weapons stay road weapons.** Smoke and oil refuse to fire here and
+  spend nothing (the limit is not theatre in either direction).
+- **The clock is the threat.** ~30 s (`ticks:1800`) and the stage ends
+  straight into the banner — no bonus crossing; that one belongs to the
+  road. The shift-clock strip on the wall empties as it runs out.
+
+The autopilot's factory branch is one rule — align under any `run` item and
+fire — and the proven campaign re-wins through it (the slack rule counts
+factory kills too). The scene draws in the road's own pixel language:
+integer rects, `texHash` texture, every machine/piston/rotor/lamp on the
+world clock (pause freezes them mid-stride), factory music a lower
+mechanical pulse with the press keeping time.
+
 ## Slack rule
 
 The proven campaign (win, zero deaths, 21 kills) re-wins with one fewer
@@ -103,7 +147,7 @@ is not vacuous.
 | file | role |
 |------|------|
 | `sim.js` | pure machine: geometry, entities, weapons, stage flow, events |
-| `script.js` | the two stages as data (`{t, type, x}` + lane centers) |
+| `script.js` | the stages as data (`{t, type, x}` + lane centers; the factory's `{t, type}` line) |
 | `planner.js` | the autopilot (simulative rollout; the attract demo, the harness oracle) |
 | `index.jsx` | renderer, audio riff, attract replay, DEV hook, DebugKit |
 
@@ -113,7 +157,8 @@ is not vacuous.
 ## Spy Hunter
 
 **SPY HUNTER** (`/spy-hunter`) is the arcade's driving title: two hand-
-scripted stages of the 1984 highway at 256x224, every sprite and the music
+scripted stages of the 1984 highway with a weapons-factory intermission
+between them, at 256x224, every sprite and the music
 riff synthesized at runtime. `script.js` is the traffic as *data*
 (`{t, type, x}`), which is what lets `huntercheck` audit the road before
 anyone drives it; `sim.js` is pure `step(state, input)` with zero

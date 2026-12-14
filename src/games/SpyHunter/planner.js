@@ -1,9 +1,10 @@
 // SPY HUNTER — the autopilot. It reads ONLY the sim state (no peeking past
-// step()) and drives the real input struct, tick by tick, until the two
-// stages are cleared or the engine says stop. The attract demo replays its
-// winning script through the real step(); huntercheck re-runs it with one
-// fewer missile and one fewer life. If this file cannot clear a stage, the
-// stage does not ship.
+// step()) and drives the real input struct, tick by tick, until the campaign
+// is cleared or the engine says stop. The attract demo replays its winning
+// script through the real step(); huntercheck re-runs it with one fewer
+// missile and one fewer life. If this file cannot clear a stage, the stage
+// does not ship. The weapons-factory intermission (#7242 stage 2) is no
+// exception: its rollout shoots the line like any other stage.
 //
 // The model IS the sim: for each candidate lane the car clones the whole
 // world and rolls it forward ~1.3 s under the real step(), steering toward
@@ -13,7 +14,7 @@
 // model of the game, it IS the game. Hand-drawn threat rings lost to the
 // real box twice: they always will.
 
-import { makeGame, step, CFG, PY } from './sim.js'
+import { makeGame, step, CFG, PY, isFactory } from './sim.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const DEPTH = 78
@@ -22,6 +23,14 @@ const CENTER = 112
 export function wantFire(g, x) {
     const p = g.player
     if (p.spin > 0 || p.dead) return false
+    // the intermission: the only targets are the weapons on the line —
+    // align under one and the vulcan chews through its armor
+    if (isFactory(g)) {
+        for (const it of g.line) {
+            if (it.state === 'run' && Math.abs(it.x - x) < 13) return true
+        }
+        return false
+    }
     if (g.bonusT > 0 && g.bonusAlive && Math.abs(g.bonusX - x) < 11) return true
     for (const e of g.ents) {
         if (e.state !== 'run') continue

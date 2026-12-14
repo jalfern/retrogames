@@ -12,7 +12,7 @@
 //   npm run huntercheck -- --mutate   # re-break the load-bearing rules;
 //                                     # a surviving mutant means a check
 //                                     # stopped touching the code
-import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash } from '../src/games/SpyHunter/sim.js'
+import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash, FAC_TYPES } from '../src/games/SpyHunter/sim.js'
 import { STAGES, L1, L2, L3 } from '../src/games/SpyHunter/script.js'
 import { plan } from '../src/games/SpyHunter/planner.js'
 import fs from 'node:fs'
@@ -29,6 +29,7 @@ section('ROAD AUDIT (the script is projected, not trusted)')
 {
     for (let s = 0; s < STAGES.length; s++) {
         const st = STAGES[s]
+        if (st.kind === 'factory') continue   // the intermission has its own audit below
         const g = makeGame(s)
         let maxSeal = 0, sealedAt = -1, spawnInCar = 0, wallSpawn = 0
         for (let t = 0; t < st.ticks + 300; t++) {
@@ -55,6 +56,7 @@ section('ROAD AUDIT (the script is projected, not trusted)')
     // supplies exist per stage: at least one missile crate and the boat that
     // makes missiles matter
     for (let s = 0; s < STAGES.length; s++) {
+        if (STAGES[s].kind === 'factory') continue   // no river, no boat, no slack lever here
         const crates = STAGES[s].events.filter((e) => e.type === 'supporter' && e.crate === 'missile')
         ok(crates.length >= 1, `stage ${s + 1} carries no missile crate — the boat is unbeatable and the slack rule is vacuous`)
     }
@@ -67,6 +69,7 @@ section('ROAD AUDIT (the script is projected, not trusted)')
     }
     // every scripted car actually reaches the player's row
     for (let s = 0; s < STAGES.length; s++) {
+        if (STAGES[s].kind === 'factory') continue
         const g = makeGame(s)
         const seen = new Set()
         for (let t = 0; t < STAGES[s].ticks + 300; t++) {
@@ -82,23 +85,143 @@ section('ROAD AUDIT (the script is projected, not trusted)')
     }
 }
 
+// ---------------------------------------------------- the weapons factory ----
+// #7242 stage 2: the intermission is audited with the same contract as the
+// road — the line is projected as data before anyone drives it. Every scripted
+// weapon spawns, the line feeds the chute, the gun can reach every item, the
+// clock ends the stage, and NOTHING in the factory can kill (it is the
+// breather between road sections — a factory that dies is not a breather).
+section('THE WEAPONS FACTORY (stage 2 of #7242: the line is projected, not trusted)')
+{
+    const facIdx = STAGES.findIndex((s) => s.kind === 'factory')
+    ok(facIdx >= 0, 'no factory stage in STAGES — intermission one is missing')
+    const fac = STAGES[facIdx]
+    ok(fac.events.length >= 8, `the line carries ${fac.events.length} weapons — an intermission needs a real output`)
+    for (const ev of fac.events) ok(FAC_TYPES[ev.type] != null, `factory script fires unknown weapon '${ev.type}' — the line would spawn a ghost`)
+
+    // the whole intermission, projected cold: spawns match the script, the
+    // line feeds the chute, the boat stays in its river, the clock ends it
+    {
+        const g = makeGame(facIdx)
+        let spawns = 0, ships = 0, boatFires = 0, deaths = 0, cleared = 0
+        for (let t = 0; t < fac.ticks + CFG.bannerTicks + 60; t++) {
+            step(g, {})
+            for (const e of g.events) {
+                if (e.type === 'facspawn') spawns++
+                if (e.type === 'ship') ships++
+                if (e.type === 'boatfire') boatFires++
+                if (e.type === 'death') deaths++
+                if (e.type === 'stageclear' && e.stage === facIdx) cleared++
+            }
+            g.events.length = 0
+        }
+        ok(spawns === fac.events.length, `the line spawned ${spawns}/${fac.events.length} scripted weapons`)
+        ok(ships > 0 && ships <= fac.events.length, `${ships} weapons shipped — the chute must feed and never over-deliver`)
+        ok(boatFires === 0, `the gunboat fired ${boatFires} times inside the factory — it stays in its river`)
+        ok(deaths === 0, `the factory killed ${deaths} times with the gun cold — the intermission is not safe`)
+        ok(cleared === 1, `the factory clock booked ${cleared} stage clears — exactly one, when the time runs out`)
+        ok(g.stage === facIdx + 1, `the factory ended on stage ${g.stage} — the road must take the car back`)
+    }
+
+    // the gun can reach the line: armor falls chip by chip, then the kill
+    // books — the DISPLACEMENT of hp, not merely a hit event
+    {
+        const g = makeGame(facIdx)
+        for (let t = 0; t < fac.events[0].t + 5; t++) { g.player.invuln = 99; step(g, {}) }
+        const it = g.line[0]
+        ok(!!it, 'no weapon on the line after its spawn time — the line is empty')
+        ok(it.y < PY - 40 && it.y > 8, `the line sits at y=${it.y} — outside the gun's answer arc`)
+        // a hand-placed 3-hp weapon: the vulcan must chip it TWICE before the
+        // kill books (a hp-1 rocket would prove nothing about the armor)
+        g.line.length = 0
+        g.line.push({ id: 'fac-probe', type: 'tank', x: it.x, y: CFG.facLineY, hp: 3, maxHp: 3, build: 0.5, state: 'run', t: 0 })
+        const probe = g.line[0]
+        let chips = 0, killed = false
+        for (let t = 0; t < 400 && !killed; t++) {
+            if (probe.state === 'run') g.player.x = probe.x
+            g.player.invuln = 99
+            step(g, { f: probe.state === 'run' })
+            chips += g.events.filter((e) => e.type === 'hit' && e.kind === 'tank').length
+            if (g.events.some((e) => e.type === 'kill' && e.kind === 'tank')) killed = true
+            g.events.length = 0
+        }
+        ok(chips >= 2 && killed, `the gun never chipped the armor (chips=${chips} killed=${killed}) — the factory is decoration`)
+    }
+
+    // the floor is safe even parked against the wall with the trigger hot:
+    // walls, grass and the river are road hazards, and this is not the road
+    {
+        const g = makeGame(facIdx)
+        g.player.invuln = 0
+        g.player.x = 13
+        let deaths = 0
+        for (let t = 0; t < fac.ticks; t++) {
+            step(g, { f: true, l: true })
+            deaths += g.events.filter((e) => e.type === 'death').length
+            g.events.length = 0
+        }
+        ok(deaths === 0 && g.lives === CFG.life, `the factory spent ${CFG.life - g.lives} lives parked at the wall — the intermission must be a breather`)
+    }
+
+    // smoke and oil are road weapons: they do not fire in the factory, and
+    // they spend nothing there (the limit is not theatre in either direction)
+    {
+        const g = makeGame(facIdx)
+        g.rack = 2
+        step(g, { f: true })
+        ok(g.smokes.length === 0 && g.smoke === CFG.smokeStart, 'smoke fired in the factory — road weapons are not intermission weapons')
+        g.rack = 3
+        step(g, { f: true })
+        ok(g.oils.length === 0 && g.oilAmmo === CFG.oilStart, 'oil fired in the factory — the floor has no wheeled enemies to spin')
+        // the missile DOES answer to the line: the rack's warhead chips armor
+        g.missiles = 1
+        g.rack = 1
+        for (let t = 0; t < fac.events[0].t + 5; t++) { g.player.invuln = 99; step(g, {}) }
+        const it = g.line[0]
+        g.player.x = it.x
+        step(g, { f: true })
+        let mslKill = false
+        for (let t = 0; t < 200 && !mslKill; t++) {
+            if (it.state === 'run') g.player.x = it.x
+            g.player.invuln = 99
+            step(g, {})
+            mslKill = g.events.some((e) => e.type === 'kill' && e.kind === it.type)
+            g.events.length = 0
+        }
+        ok(mslKill, 'a missile never destroyed a line weapon — the warhead ignores the conveyor')
+    }
+}
+
 // --------------------------------------------------------- the campaign run ----
 section('THE CAMPAIGN (autopilot = attract demo) + LEDGER')
 const t0 = Date.now()
 let ledger = 0
+let facKills = 0
+const clears = []
+const FAC_KINDS = new Set(Object.keys(FAC_TYPES))
 const r = plan({
     onEvent: (e) => {
         if (e.type === 'kill' || e.type === 'crate' || e.type === 'dist' || e.type === 'stageclear') ledger += e.pts
+        if (e.type === 'stageclear') clears.push(e.stage)
+        if (e.type === 'kill' && FAC_KINDS.has(e.kind)) facKills++
     },
 })
 const solveMs = Date.now() - t0
-ok(r.ok, `the autopilot did not clear both stages: end=${r.game.end} stage=${r.game.stage}`)
+ok(r.ok, `the autopilot did not clear the campaign: end=${r.game.end} stage=${r.game.stage}`)
 ok(solveMs < 40000, `solve took ${solveMs}ms — the gate must stay seconds`)
 ok(r.receipts.kills >= 12, `only ${r.receipts.kills} kills — the highway did not really fight back`)
 ok(r.receipts.missilesFired >= 1, 'the proven run fired ZERO missiles — the slack rule would be vacuous')
 ok(r.receipts.crates >= 1, 'the proven run caught no crate — the Supporter is theatre')
 ok(r.game.score === ledger, `score ledger lies: score says ${r.game.score}, events say ${ledger}`)
-ok(r.game.stage === STAGES.length - 1 && r.game.end === 'win', 'did not finish on stage 2 with a win')
+ok(r.game.stage === STAGES.length - 1 && r.game.end === 'win', 'did not finish on the last stage with a win')
+// the campaign passes THROUGH the factory: the intermission is not skipped
+// by the proven run, and the autopilot actually shoots the line
+{
+    const facIdx = STAGES.findIndex((s) => s.kind === 'factory')
+    ok(clears.includes(facIdx), `the proven run never cleared the factory intermission (clears: ${clears.join(',')})`)
+    ok(clears.length === STAGES.length, `the campaign booked ${clears.length} stage clears across ${STAGES.length} stages`)
+    ok(facKills >= 5, `the autopilot destroyed only ${facKills} factory weapons — the line was not really shot`)
+}
 
 // ---------------------------------------------------------------- determinism ----
 section('DETERMINISM (the attract replay is not theatre)')
@@ -457,6 +580,43 @@ if (MUT) {
         return fired === 1
     }
     tryMut('rackCd=0 (the rack is a magazine dump)', flat({ rackCd: 0 }), dumpProbe)
+    // #7242 stage 2: the factory's three load-bearing rules — the conveyor
+    // moves, the gun can reach the line, the chute is at the END of it.
+    const facIdxMut = STAGES.findIndex((s) => s.kind === 'factory')
+    const lineProbe = () => {
+        const g = makeGame(facIdxMut)
+        for (let t = 0; t < STAGES[facIdxMut].events[0].t + 30; t++) step(g, {})
+        const it = g.line[0]
+        if (!it) return false
+        const x0 = it.x
+        for (let t = 0; t < 60; t++) step(g, {})
+        // the DISPLACEMENT is the conveyor, not a 'moved' event
+        return g.line.some((i) => i.id === it.id && i.x > x0 + 10)
+    }
+    tryMut('facLineV=0 (the conveyor is decoration)', flat({ facLineV: 0 }), lineProbe)
+    const reachProbe = () => {
+        const g = makeGame(facIdxMut)
+        for (let t = 0; t < STAGES[facIdxMut].events[0].t + 5; t++) step(g, {})
+        const it = g.line[0]
+        if (!it) return false
+        let killed = false
+        for (let t = 0; t < 400 && !killed; t++) {
+            if (it.state === 'run') g.player.x = it.x
+            g.player.invuln = 99
+            step(g, { f: it.state === 'run' })
+            killed = g.events.some((e) => e.type === 'kill' && e.kind === it.type)
+            g.events.length = 0
+        }
+        return killed
+    }
+    tryMut('facLineY=400 (the line is out of gun reach)', flat({ facLineY: 400 }), reachProbe)
+    const shipProbe = () => {
+        const g = makeGame(facIdxMut)
+        let ships = 0
+        for (let t = 0; t < 200; t++) { step(g, {}); ships += g.events.filter((e) => e.type === 'ship').length; g.events.length = 0 }
+        return ships === 0   // baseline: the first weapon cannot reach the chute in 200 ticks
+    }
+    tryMut('facShipX=0 (everything ships the instant it spawns)', flat({ facShipX: 0 }), shipProbe)
 }
 
 // #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at

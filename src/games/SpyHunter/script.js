@@ -1,4 +1,4 @@
-// SPY HUNTER — the two stages, written as pure data.
+// SPY HUNTER — the stages, written as pure data.
 //
 // Every enemy that ever touches the road is one entry here: {t, type, ...}
 // fires when the stage clock (ticks since stage start) reaches t. Nothing in
@@ -12,6 +12,11 @@
 // killer (matches speed, fires back), traffic (oncoming), heli (bombs),
 // supporter (carries a crate — shoot it, then catch the crate).
 // Boats run outside the table: one per stage, wrapping the river.
+//
+// The intermission (#7242 stage 2) is a stage too: kind 'factory' swaps the
+// road for the weapons factory — its events are {t, type} weapons on the
+// assembly line (FAC_TYPES in sim.js carries the armor/points), fired off
+// the same stage clock. The line feeds the chute; the gun answers.
 
 // Lane centers on the 26..198 road.
 export const L1 = 55, L2 = 112, L3 = 169
@@ -42,6 +47,33 @@ export const STAGES = [
             { t: 1810, type: 'traffic', x: L1 },
             { t: 1900, type: 'rambler', x: L3 },
             { t: 1990, type: 'traffic', x: L2 },
+        ],
+    },
+    {
+        // INTERMISSION ONE — the weapons factory (#7242 stage 2). The line
+        // ramps: lone rockets early, the enemy's heavy hardware later, and a
+        // dense last third — the clock is the threat, the chute is the price.
+        name: 'INTERMISSION — WEAPONS FACTORY',
+        kind: 'factory',
+        ticks: 1800,           // ~30 s at 60 fps; the line feeds at CFG.facLineV
+        events: [
+            { t: 90, type: 'rocket' },
+            { t: 200, type: 'tank' },
+            { t: 330, type: 'rocket' },
+            { t: 430, type: 'chopper' },
+            { t: 560, type: 'tank' },
+            { t: 660, type: 'speedboat' },
+            { t: 760, type: 'rocket' },
+            { t: 850, type: 'chopper' },
+            { t: 950, type: 'tank' },
+            { t: 1030, type: 'rocket' },
+            { t: 1120, type: 'speedboat' },
+            { t: 1210, type: 'chopper' },
+            { t: 1300, type: 'tank' },
+            { t: 1380, type: 'rocket' },
+            { t: 1470, type: 'chopper' },
+            { t: 1560, type: 'speedboat' },
+            { t: 1650, type: 'tank' },
         ],
     },
     {

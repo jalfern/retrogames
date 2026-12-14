@@ -140,36 +140,67 @@ await wait(400)
     }
 }
 
+// ---- the weapons factory is REAL in the browser (#7242 stage 2): the line
+//      feeds, real keys destroy a weapon, and nothing in it can kill ----
+{
+    await page.evaluate(() => window.__spyTest.setup({ stage: 1, player: { x: 112, spin: 0, dead: 0, offT: 0, invuln: 1e9 } }))
+    let sawItem = null, killedItem = false
+    for (let i = 0; i < 400; i++) {
+        const s = await probe()
+        if (!sawItem && s.line && s.line.length) sawItem = s
+        if (sawItem) {
+            // track the nearest weapon with real keys and tap the trigger
+            const it = s.line[0]
+            if (it && Math.abs(it.x - s.player.x) > 6) await tap(it.x > s.player.x ? 'ArrowRight' : 'ArrowLeft', 40)
+            else { await page.keyboard.down('Space'); await wait(80); await page.keyboard.up('Space') }
+            if (s.evLog.some((e) => e.type === 'kill' && ['rocket', 'tank', 'chopper', 'speedboat'].includes(e.kind))) { killedItem = true; break }
+        } else await wait(50)
+    }
+    r.check('the factory line SPAWNS weapons in the browser', !!sawItem,
+        sawItem ? `line: ${JSON.stringify(sawItem.line.slice(0, 2))}` : 'no weapon on the conveyor in 20 s')
+    r.check('real keys DESTROY a line weapon (the gun reaches the conveyor)', killedItem,
+        killedItem ? 'a factory weapon exploded under real trigger taps' : 'no factory kill in the intermission')
+    // the floor is a breather: parked at the wall with the trigger hot, the
+    // intermission spends no lives (walls/grass/river are road hazards)
+    await page.evaluate(() => window.__spyTest.setup({ stage: 1, lives: 3, player: { x: 13, spin: 0, dead: 0, offT: 0, invuln: 0 } }))
+    await page.keyboard.down('ArrowLeft')
+    await page.keyboard.down('Space')
+    let factoryDeaths = 0
+    for (let i = 0; i < 200; i++) {
+        const s = await probe()
+        factoryDeaths += s.evLog.filter((e) => e.type === 'death').length
+        if (s.lives < 3) break
+        await wait(50)
+    }
+    await page.keyboard.up('ArrowLeft')
+    await page.keyboard.up('Space')
+    r.check('nothing in the factory can kill (parked at the wall, trigger hot)', factoryDeaths === 0, `deaths=${factoryDeaths}`)
+}
+
 // ---- a real X-key missile kills the gunboat — the river the cannon can't reach ----
 {
-    await page.evaluate(() => window.__spyTest.setup({ stage: 1, lives: 9, missiles: 8, player: { x: 112, spin: 0, dead: 0, offT: 0, invuln: 1e9 } }))
+    await page.evaluate(() => window.__spyTest.setup({ stage: 2, lives: 9, missiles: 8, player: { x: 112, spin: 0, dead: 0, offT: 0, invuln: 1e9 } }))
     let boatKill = null
     for (let i = 0; i < 700 && !boatKill; i++) {
         const s = await probe()
         if (s.evLog.some((e) => e.type === 'kill' && e.kind === 'boat')) { boatKill = s; break }
-        // dodge with real keys: a car closing on my lane (or oil under me)
-        const threat = s.ents.find((e) => ['traffic', 'laker', 'rambler', 'sweeper'].includes(e.kind) && e.y > 40 && e.y < 170 && Math.abs(e.x - s.player.x) < 26)
-        const oil = s.oils.find((o) => o.y > 60 && o.y < 176 && Math.abs(o.x - s.player.x) < 26)
-        const away = threat || oil
-        if (away) {
-            const dir = away.x > 112 ? 'ArrowLeft' : 'ArrowRight'
-            const want = away.x > 112 ? Math.min(169, s.player.x + 55) : Math.max(55, s.player.x - 55)
-            if (Math.abs(s.player.x - want) > 6) await tap(dir, 60)
-            else await wait(20)
-        } else {
-            if (s.player.x < 108) await tap('ArrowRight', 40)
-            if (s.player.x > 116) await tap('ArrowLeft', 40)
-            await page.keyboard.press('KeyX')
-            await wait(80)
-        }
-        boatKill = null
+        // the car is invulnerable here (this tests the MISSILE, not the
+        // driving): drift toward center and fire every beat — stage 2 traffic
+        // is dense enough that a dodge-first loop fired almost nothing
+        if (s.player.x < 108) await tap('ArrowRight', 40)
+        if (s.player.x > 116) await tap('ArrowLeft', 40)
+        // cars can steal a homing missile; if the rack runs dry, restock
+        // (re-setup is safe here: a pending kill would have broken the loop)
+        if (s.missiles === 0) await page.evaluate(() => window.__spyTest.setup({ stage: 2, missiles: 8, player: { x: 112, invuln: 1e9 } }))
+        await page.keyboard.press('KeyX')
+        await wait(80)
     }
     r.check('a real X-key MISSILE kills the gunboat in the river', !!boatKill, boatKill ? `missiles left ${(await probe()).missiles}` : 'no boat kill in ~60 s of firing')
 }
 
 // ---- death and restart ----
 {
-    await page.evaluate(() => window.__spyTest.setup({ stage: 1, lives: 1, player: { x: 55, spin: 0, dead: 0, offT: 0, invuln: 0 } }))
+    await page.evaluate(() => window.__spyTest.setup({ stage: 2, lives: 1, player: { x: 55, spin: 0, dead: 0, offT: 0, invuln: 0 } }))
     let died = null
     for (let i = 0; i < 900 && !died; i++) {
         const s = await probe()

@@ -45,6 +45,9 @@ const texHash = (x, y) => {
 const OIL_SHEEN = ['#2c2c50', '#233a5c', '#3d2c55', '#1e4a4a']
 // smoke-screen ink (#7242): grey puffs in the same pixel vocabulary as the slicks
 const SMOKE = ['#9aa0a6', '#c3c8ce', '#7d838a', '#aeb4ba']
+// the factory's pulse (#7242 stage 2): lower and mechanical — the road riff
+// stops at the gate, and the press keeps time underneath it
+const FAC_BASS = [62, 62, 70, 62, 55, 55, 62, 70]
 
 const SpyHunterGame = () => {
     const stageRef = useRef(null)
@@ -80,6 +83,7 @@ const SpyHunterGame = () => {
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
+        let shipAt = -999          // the chute's last ship, on the world clock
         let demoReady = false
         const keys = { l: false, r: false, f: false, m: false, mEdge: false, wEdge: 0 }
         const evLog = []
@@ -140,9 +144,17 @@ const SpyHunterGame = () => {
                 else if (e.type === 'ospin') { say(`${(e.kind || 'CAR').toUpperCase()} SPINS!`); audioController.playSweep(520, 130, 0.4, 'sawtooth', 0.06); shake = 4 }
                 else if (e.type === 'pit') { shake = 4 }   // the interceptor is pitting you — the shove is the feedback
                 else if (e.type === 'death') { audioController.playNoise(0.25, 0.09); burst(112, PY, 16, '#ff6d3a'); shake = 8 }
-                else if (e.type === 'stageclear') { say(`STAGE ${e.stage + 1} CLEAR!`); audioController.playSweep(392, 1568, 0.5, 'square', 0.08) }
+                else if (e.type === 'stageclear') {
+                    const fac = STAGES[e.stage] && STAGES[e.stage].kind === 'factory'
+                    say(fac ? 'INTERMISSION COMPLETE!' : `STAGE ${e.stage + 1} CLEAR!`)
+                    audioController.playSweep(392, 1568, 0.5, 'square', 0.08)
+                }
                 else if (e.type === 'bonusstart') say('BONUS CAR — SHOOT IT!')
                 else if (e.type === 'stage') say(STAGES[gs.stage].name)
+                // the factory line (#7242 stage 2): a new weapon indexes onto
+                // the conveyor, and a shipped one is the enemy's — not yours
+                else if (e.type === 'facspawn') audioController.playTone(160, 0.04, 'square', 0.025)
+                else if (e.type === 'ship') { say('A WEAPON SHIPPED!'); audioController.playSweep(220, 90, 0.35, 'sawtooth', 0.06); shake = 4; shipAt = gs.tick }
                 else if (e.type === 'rumble') audioController.playNoise(0.02, 0.02)
                 else if (e.type === 'respawn') audioController.playTone(520, 0.12, 'square', 0.05)
             }
@@ -182,15 +194,21 @@ const SpyHunterGame = () => {
             pendingRkRef.current = null
         }
 
-        // music: 8th-note riff on the sim clock, only while driving
+        // music: 8th-note riff on the sim clock, only while driving — and in
+        // the factory, the lower mechanical pulse (#7242 stage 2)
         let noteAt = 0
         const music = () => {
             if (screenRef.current !== 'play' || pausedRef.current || gs.end || gs.player.dead) return
             if (gs.tick - noteAt < 14) return
             noteAt = gs.tick
             const i = Math.floor(gs.tick / 14) % 8
-            audioController.playTone(RIFF[i], 0.11, 'square', 0.035)
-            audioController.playTone(BASS[i], 0.16, 'triangle', 0.05)
+            if (STAGES[gs.stage].kind === 'factory') {
+                audioController.playTone(FAC_BASS[i], 0.15, 'square', 0.04)
+                if (gs.tick % 28 < 14) audioController.playNoise(0.02, 0.012)
+            } else {
+                audioController.playTone(RIFF[i], 0.11, 'square', 0.035)
+                audioController.playTone(BASS[i], 0.16, 'triangle', 0.05)
+            }
         }
 
         // ---------------------------------------------------------------- paint ----
@@ -247,11 +265,7 @@ const SpyHunterGame = () => {
             if (tk % 6 < 3 && gs.tick % 4 < 2) { ctx.fillStyle = '#5df'; ctx.fillRect(x - 9, y - 13, 2, 3) }
         }
 
-        const paint = () => {
-            const sx = shake > 0 ? Math.sin(gs.tick * 3.1) * shake * 0.5 : 0
-            const sy = shake > 0 ? Math.sin(gs.tick * 2.3) * shake * 0.4 : 0
-            if (shake > 0) { shake *= 0.85; if (shake < 0.4) shake = 0 }
-            const scr = gs.d % H
+        const paintRoad = (scr) => {
             // grass
             ctx.fillStyle = '#1c7129'
             ctx.fillRect(0, 0, ROAD_L, H)
@@ -380,6 +394,239 @@ const SpyHunterGame = () => {
                     ctx.fillRect(v.x + 4, ty, 1, 4)
                 }
             }
+        }
+
+        // ------------------------------------------------------- the factory ----
+        // #7242 stage 2 — the weapons factory intermission, drawn in the same
+        // pixel language as the road: integer rects, texHash texture, lamps
+        // and pistons on the WORLD clock (pause freezes them mid-stride).
+        // No ellipses, no gradients, nothing anti-aliased (#6671 law).
+        const FAC = { lite: '#9aa0a8', mid: '#6a7078', dark: '#4a5058', red: '#d33', warn: '#ffd23f' }
+        // A weapon in build: parts -> frame -> finished, by line position.
+        // Damage chips dark notches into the silhouette and sparks on the
+        // world clock while it bleeds armor — the hp is visible, not hidden.
+        const drawFactoryItem = (it) => {
+            const x = Math.round(it.x), y = it.y, b = it.build
+            const chips = it.maxHp - it.hp
+            ctx.fillStyle = '#22222c'
+            ctx.fillRect(x - 12, y + 9, 24, 3)              // the cradle on the rail
+            if (b <= 0.2) {
+                // raw parts — the weapon is not a weapon yet
+                ctx.fillStyle = FAC.dark
+                ctx.fillRect(x - 7, y + 3, 6, 5)
+                ctx.fillRect(x + 1, y + 1, 5, 7)
+                ctx.fillStyle = FAC.mid
+                ctx.fillRect(x - 3, y + 6, 7, 2)
+                ctx.fillStyle = FAC.lite
+                ctx.fillRect(x - 1, y - 1, 3, 3)
+            } else if (it.type === 'rocket') {
+                ctx.fillStyle = FAC.mid
+                ctx.fillRect(x - 10, y - 3, 20, 6)          // the tube
+                if (b > 0.45) {
+                    ctx.fillStyle = FAC.red
+                    ctx.fillRect(x - 4, y - 3, 3, 6)        // warning bands
+                    ctx.fillRect(x + 2, y - 3, 3, 6)
+                }
+                if (b > 0.7) {
+                    ctx.fillStyle = FAC.lite
+                    ctx.fillRect(x - 10, y - 3, 14, 2)
+                    ctx.fillStyle = '#ff5d5d'
+                    ctx.fillRect(x + 10, y - 2, 4, 4)       // the nose
+                    ctx.fillStyle = FAC.dark
+                    ctx.fillRect(x - 13, y - 6, 3, 12)      // tail fins
+                }
+            } else if (it.type === 'tank') {
+                ctx.fillStyle = FAC.dark
+                ctx.fillRect(x - 13, y + 4, 26, 5)          // tread bed
+                if (b > 0.4) {
+                    ctx.fillStyle = FAC.mid
+                    ctx.fillRect(x - 11, y - 2, 22, 6)      // hull
+                }
+                if (b > 0.6) {
+                    ctx.fillStyle = FAC.lite
+                    ctx.fillRect(x - 5, y - 7, 10, 5)       // turret
+                    ctx.fillStyle = FAC.dark
+                    ctx.fillRect(x + 5, y - 6, 9, 2)        // barrel
+                }
+                if (b > 0.85) {
+                    ctx.fillStyle = FAC.red
+                    ctx.fillRect(x - 11, y - 2, 2, 2)       // unit mark
+                    ctx.fillStyle = '#2c3138'
+                    for (let i = 0; i < 5; i++) ctx.fillRect(x - 12 + i * 5 + (gs.tick % 6 < 3 ? 1 : 0), y + 5, 3, 3)
+                }
+            } else if (it.type === 'chopper') {
+                ctx.fillStyle = FAC.mid
+                ctx.fillRect(x - 8, y - 4, 14, 8)           // fuselage
+                ctx.fillStyle = FAC.dark
+                ctx.fillRect(x + 6, y - 2, 8, 3)            // tail boom
+                ctx.fillRect(x + 12, y - 6, 2, 6)           // tail fin
+                if (b > 0.45) {
+                    ctx.fillStyle = '#2a2a6a'
+                    ctx.fillRect(x - 6, y - 3, 5, 3)        // canopy glass
+                    ctx.fillStyle = FAC.dark
+                    ctx.fillRect(x - 9, y + 4, 16, 2)       // skids
+                }
+                if (b > 0.7) {
+                    // the rotor turns on the world clock — it is ALIVE on the line
+                    ctx.fillStyle = gs.tick % 4 < 2 ? '#e8e8e8' : '#5a5f66'
+                    ctx.fillRect(x - 14, y - 8, 26, 2)
+                    ctx.fillStyle = FAC.dark
+                    ctx.fillRect(x - 1, y - 8, 2, 4)
+                }
+            } else {
+                // speedboat: hull -> sheer line -> cabin
+                ctx.fillStyle = FAC.mid
+                ctx.fillRect(x - 12, y + 1, 24, 6)
+                if (b > 0.45) {
+                    ctx.fillStyle = FAC.lite
+                    ctx.fillRect(x - 12, y + 1, 24, 2)
+                    ctx.fillStyle = FAC.dark
+                    ctx.fillRect(x - 12, y + 5, 24, 2)
+                }
+                if (b > 0.7) {
+                    ctx.fillStyle = FAC.mid
+                    ctx.fillRect(x - 4, y - 5, 9, 6)        // cabin
+                    ctx.fillStyle = '#2a2a6a'
+                    ctx.fillRect(x - 2, y - 4, 5, 3)        // glass
+                    ctx.fillStyle = FAC.red
+                    ctx.fillRect(x + 8, y + 2, 3, 2)        // hull mark
+                }
+            }
+            // damage: notches chewed into the silhouette + a spark glint
+            for (let i = 0; i < chips; i++) {
+                ctx.fillStyle = '#14141a'
+                ctx.fillRect(x - 8 + i * 6, y - 1 + (i % 2) * 3, 3, 3)
+            }
+            if (chips > 0 && gs.tick % 6 < 2) {
+                ctx.fillStyle = FAC.warn
+                ctx.fillRect(x - 2 + (chips % 2) * 4, y - 7, 2, 2)
+            }
+        }
+
+        const paintFactory = () => {
+            const ly = CFG.facLineY
+            // back wall
+            ctx.fillStyle = '#14141c'
+            ctx.fillRect(0, 0, W, H)
+            // wall panels
+            ctx.fillStyle = '#1a1a26'
+            for (let x = 2; x < W; x += 32) ctx.fillRect(x, 6, 28, 40)
+            // girder columns with rivets
+            for (let x = 10; x < W; x += 64) {
+                ctx.fillStyle = '#22222e'
+                ctx.fillRect(x, 0, 5, 52)
+                ctx.fillStyle = '#33334a'
+                for (let y = 6; y < 50; y += 12) ctx.fillRect(x + 2, y, 1, 1)
+            }
+            // pipe run under the panels, with valve bodies
+            ctx.fillStyle = '#26262e'
+            ctx.fillRect(0, 50, W, 4)
+            ctx.fillStyle = '#30303a'
+            for (let x = 16; x < W; x += 48) ctx.fillRect(x, 48, 4, 8)
+            // mid-wall speckle: texture, not flat fill (ART bar 3)
+            ctx.fillStyle = '#1c1c28'
+            for (let y = 58; y < 146; y += 4) {
+                for (let x = 1; x < W; x += 5) {
+                    if (texHash(x + 13, y + 29) < 0.07) ctx.fillRect(x, y, 1, 1)
+                }
+            }
+            // machines: bodies, pistons sliding on the world clock, lamps
+            for (let m = 0; m < 3; m++) {
+                const mx = 18 + m * 88
+                ctx.fillStyle = '#1c1c28'
+                ctx.fillRect(mx, 96, 44, 48)
+                ctx.fillStyle = '#26262f'
+                ctx.fillRect(mx + 4, 100, 36, 8)
+                const rod = Math.floor((Math.sin((gs.tick + m * 40) / 22) + 1) * 3)
+                ctx.fillStyle = '#3a3a46'
+                ctx.fillRect(mx + 10, 112, 6, 16 + rod)
+                ctx.fillRect(mx + 26, 116, 6, 12 - rod)
+                ctx.fillStyle = (gs.tick + m * 40) % 120 < 60 ? '#ff5d5d' : '#5df75d'
+                ctx.fillRect(mx + 36, 102, 3, 3)
+            }
+            // oil drums against the wall — factory furniture
+            for (const dx of [70, 158]) {
+                ctx.fillStyle = '#3a4a3a'
+                ctx.fillRect(dx, 126, 12, 26)
+                ctx.fillStyle = '#2a362a'
+                ctx.fillRect(dx, 132, 12, 2)
+                ctx.fillRect(dx, 142, 12, 2)
+                ctx.fillStyle = '#4a5a4a'
+                ctx.fillRect(dx + 1, 126, 10, 2)
+            }
+            // the conveyor: rail with a lit top edge, rollers crawling with
+            // the line, posts — the machine part the whole intermission hangs on
+            ctx.fillStyle = '#3a3a48'
+            ctx.fillRect(0, ly + 10, W, 4)
+            ctx.fillStyle = '#6a6a7c'
+            ctx.fillRect(0, ly + 10, W, 1)
+            ctx.fillStyle = '#55556a'
+            const ro = Math.floor(gs.tick * CFG.facLineV) % 8
+            for (let x = -8; x < W; x += 8) ctx.fillRect(x + ro, ly + 14, 3, 3)
+            ctx.fillStyle = '#2a2a36'
+            for (let x = 12; x < W; x += 48) ctx.fillRect(x, ly + 17, 4, 150 - ly - 17)
+            // the chute: the hatch finished weapons drop into, at the line's end.
+            // A lit mouth with a stepped ramp lip and a red ship-lamp above —
+            // the payoff point has to READ as the payoff point.
+            ctx.fillStyle = '#0a0a10'
+            ctx.fillRect(226, ly - 16, 26, 30)
+            ctx.fillStyle = '#161620'
+            ctx.fillRect(229, ly - 12, 20, 22)
+            ctx.fillStyle = '#2c2c3a'
+            ctx.fillRect(226, ly - 16, 26, 3)
+            ctx.fillRect(226, ly - 16, 3, 30)
+            ctx.fillRect(249, ly - 16, 3, 30)
+            ctx.fillRect(229, ly + 10, 6, 4)      // ramp lip, stepped
+            ctx.fillRect(235, ly + 12, 6, 4)
+            ctx.fillStyle = gs.tick % 60 < 30 ? '#ff5d5d' : '#5a1a1a'
+            ctx.fillRect(236, ly - 22, 4, 4)      // the ship lamp
+            // the shipped counter under the chute — the price of a missed shot
+            ctx.fillStyle = '#8a8a9a'
+            ctx.font = '8px monospace'
+            ctx.fillText(String(gs.shipped), 236, ly + 28)
+            // the ship flash: the hatch glows a few world ticks after a ship
+            if (gs.tick - shipAt < 20) {
+                ctx.fillStyle = gs.tick % 4 < 2 ? '#ffd23f' : '#ff9a3d'
+                ctx.fillRect(230, ly - 12, 18, 3)
+                ctx.fillRect(234, ly - 8, 10, 2)
+            }
+            // the shift clock: a light strip at the wall/floor boundary,
+            // world truth — it empties as the intermission runs out
+            const frac = Math.max(0, 1 - gs.stageT / STAGES[gs.stage].ticks)
+            ctx.fillStyle = '#101018'
+            ctx.fillRect(0, 146, W, 3)
+            ctx.fillStyle = '#fde047'
+            ctx.fillRect(0, 146, Math.floor(W * frac), 3)
+            // factory floor: slab, hazard edge, expansion joints, seam, speckle
+            ctx.fillStyle = '#2e2e36'
+            ctx.fillRect(0, 150, W, H - 150)
+            ctx.fillStyle = '#d8b62a'
+            for (let x = 0; x < W; x += 16) ctx.fillRect(x, 150, 8, 4)
+            ctx.fillStyle = '#1a1a1a'
+            for (let x = 8; x < W; x += 16) ctx.fillRect(x, 150, 8, 4)
+            ctx.fillStyle = '#24242c'
+            for (let x = 42; x < W; x += 42) ctx.fillRect(x, 154, 2, H - 154)
+            ctx.fillRect(0, 186, W, 2)
+            ctx.fillStyle = '#38383f'
+            for (let y = 156; y < H; y += 4) {
+                for (let x = 2; x < W; x += 5) {
+                    if (texHash(x, y + 7) < 0.1) ctx.fillRect(x, y, 1, 1)
+                }
+            }
+            ctx.fillStyle = '#26262e'
+            for (let y = 158; y < H; y += 5) {
+                for (let x = 1; x < W; x += 6) {
+                    if (texHash(x + 31, y) < 0.08) ctx.fillRect(x, y, 1, 1)
+                }
+            }
+        }
+
+        const paint = () => {
+            const sx = shake > 0 ? Math.sin(gs.tick * 3.1) * shake * 0.5 : 0
+            const sy = shake > 0 ? Math.sin(gs.tick * 2.3) * shake * 0.4 : 0
+            if (shake > 0) { shake *= 0.85; if (shake < 0.4) shake = 0 }
+            if (STAGES[gs.stage].kind === 'factory') paintFactory()
+            else paintRoad(gs.d % H)
             ctx.save(); ctx.translate(sx, sy)
             // oil slicks — flat black read as potholes (#4198): oil gets dark
             // iridescent sheen patches + a rim glint, shimmering on WORLD ticks
@@ -478,6 +725,9 @@ const SpyHunterGame = () => {
                     ctx.fillRect(e.x - 16, e.y - 8, 32, 2)
                 }
             }
+            // the factory line (#7242 stage 2): weapons in build riding the
+            // conveyor toward the chute — empty on the road, harmless there
+            for (const it of gs.line) drawFactoryItem(it)
             // bonus car crossing
             if (gs.bonusT > 0 && gs.bonusAlive) {
                 drawCar(gs.bonusX, 96, '#3d7df2', '#102a66')
@@ -650,6 +900,8 @@ const SpyHunterGame = () => {
                     player: { x: gs.player.x, spin: gs.player.spin, dead: gs.player.dead, offT: gs.player.offT, invuln: gs.player.invuln },
                     ents: gs.ents.filter((e) => e.state === 'run')
                         .map((e) => ({ kind: e.type, x: Math.round(e.x), y: Math.round(e.y), crate: e.crate ?? null })),
+                    line: gs.line.map((it) => ({ kind: it.type, x: Math.round(it.x), y: it.y, hp: it.hp, build: +it.build.toFixed(2) })),
+                    shipped: gs.shipped,
                     boat: { y: Math.round(gs.boat.y), state: gs.boat.state },
                     oils: gs.oils.map((o) => ({ x: Math.round(o.x), y: Math.round(o.y), mine: !!o.mine })),
                     crates: gs.crates.map((c) => ({ kind: c.kind, x: Math.round(c.x), y: Math.round(c.y) })),
@@ -661,7 +913,18 @@ const SpyHunterGame = () => {
                 hash: () => stateHash(gs),
                 setup: (opts = {}) => {
                     if (screenRef.current !== 'play') return false
-                    if (opts.stage !== undefined) { gs.stage = opts.stage; gs.stageT = 0; gs.spawnIdx = 0 }
+                    if (opts.stage !== undefined) {
+                        // a stage jump is a scene swap: the road's traffic and
+                        // its ordnance do not follow the car into the factory
+                        gs.stage = opts.stage; gs.stageT = 0; gs.spawnIdx = 0
+                        gs.ents.length = 0; gs.eshots.length = 0; gs.oils.length = 0
+                        gs.smokes.length = 0; gs.crates.length = 0; gs.shots.length = 0
+                        gs.missilesFly.length = 0; gs.bonusT = 0; gs.bonusAlive = false
+                        gs.line.length = 0; gs.shipped = 0
+                        const fac = STAGES[opts.stage] != null && STAGES[opts.stage].kind === 'factory'
+                        gs.boat.state = fac ? 'gone' : 'run'
+                        if (!fac) { gs.boat.y = -20; gs.boat.t = 0; gs.boat.respawnAt = 0 }
+                    }
                     if (opts.player) Object.assign(gs.player, opts.player)
                     if (opts.lives !== undefined) gs.lives = opts.lives
                     if (opts.missiles !== undefined) gs.missiles = opts.missiles
@@ -675,10 +938,12 @@ const SpyHunterGame = () => {
             mountDbg({
                 title: 'SPY HUNTER',
                 getState: () => [
-                    `${STAGES[gs.stage].name}  stage ${gs.stage + 1}/2  lives ${gs.lives}  score ${gs.score}  msl ${gs.missiles}${gs.gunUp ? '  GUN+' : ''}`,
+                    `${STAGES[gs.stage].name}  stage ${gs.stage + 1}/${STAGES.length}  lives ${gs.lives}  score ${gs.score}  msl ${gs.missiles}${gs.gunUp ? '  GUN+' : ''}`,
                     `rack ${RACKS[gs.rack]}  smoke ${gs.smoke}  oil ${gs.oilAmmo}  clouds ${gs.smokes.length}`,
                     `car ${gs.player.x.toFixed(0)} spin ${gs.player.spin} offT ${gs.player.offT} heat ${gs.player.heat.toFixed(0)}${gs.player.lock ? ' LOCKED' : ''}  phase ${gs.phase}`,
-                    `road: ${gs.ents.filter((e) => e.state === 'run').length} cars, ${gs.oils.length} slicks, boat ${gs.boat.state}@${gs.boat.y.toFixed(0)}`,
+                    STAGES[gs.stage].kind === 'factory'
+                        ? `factory: ${gs.line.length} on the line (${gs.line.map((i) => i.type).join(',') || 'empty'}), ${gs.shipped} shipped, clock ${Math.max(0, STAGES[gs.stage].ticks - gs.stageT)}`
+                        : `road: ${gs.ents.filter((e) => e.state === 'run').length} cars, ${gs.oils.length} slicks, boat ${gs.boat.state}@${gs.boat.y.toFixed(0)}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
                 ],
                 actions: [
@@ -812,7 +1077,7 @@ const SpyHunterGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-yellow-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-green-300' : 'text-red-400'}`}>{end.win ? 'MISSION COMPLETE!' : 'GAME OVER'}</h2>
-                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — both stages cleared' : ''}</p>
+                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — campaign cleared' : ''}</p>
                     <div className="bg-black/50 border border-yellow-400/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-yellow-300 font-bold mb-1 tracking-widest">HALL OF FAME</div>
                         {board().map((r, i) => (
