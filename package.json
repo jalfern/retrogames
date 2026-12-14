@@ -312,6 +312,7 @@
     "lint:whipcandle": "eslint src/games/WhipAndCandle src/components src/utils src/config src/main.jsx scripts",
     "whipcandlecheck": "node scripts/whipcandlecheck.mjs",
     "blueblurcheck": "node scripts/blueblurcheck.mjs",
+    "lint:blueblur": "eslint src/games/BlueBlur src/components src/utils src/config src/main.jsx scripts",
     "juiceaudit": "node scripts/juiceaudit.mjs",
     "juicecheck": "node scripts/juicecheck.mjs",
     "boredomaudit": "node scripts/boredomaudit.mjs",

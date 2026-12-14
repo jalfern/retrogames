@@ -73,6 +73,7 @@ export const GAMES = [
     { id: 'ice-climber', path: '/ice-climber' },
     { id: 'joust', path: '/joust' },
     { id: 'karateka', path: '/karateka' },
+    { id: 'blue-blur', path: '/blue-blur' },
     { id: 'qbert', path: '/qbert' },
     { id: 'comet-drift', path: '/comet-drift' },
     { id: 'comet-drift-hd', path: '/comet-drift-hd' },
