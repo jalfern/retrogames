@@ -374,12 +374,12 @@ export default function RobotLab() {
             arm: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4, map: surfaceTexture('arm') }),
             floor: new THREE.MeshStandardMaterial({ color: 0x171e2b, map: floorTex, roughness: 0.9 }),
         }
-        const box = (w, h, d, m, x, y, z) => {
+        const box = (w, h, d, m, x, y, z, parent = scene) => {
             const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)
             o.position.set(x, y, z)
             o.castShadow = !LITE
             o.receiveShadow = !LITE
-            scene.add(o)
+            parent.add(o)
             return o
         }
 
@@ -409,6 +409,26 @@ export default function RobotLab() {
         const legs = [[-0.82, -0.55], [0.82, -0.55], [-0.82, 0.28], [0.82, 0.28]].map(([x, z]) => box(0.06, 0.86, 0.06, mat.dark, x, 0.43, z))
         void legs
 
+        // #7240: draw what the sim runs. The drawer is an open-top compound
+        // (props.js createDrawer: bottom + four 12 mm walls) and the cabinet an
+        // open-front carcass (createCabinet: back + two sides + top, bench top
+        // as floor). Solid boxes used to hide the two payoff props — the crate
+        // riding the drawer cavity and the can stowed in the cabinet — inside
+        // opaque geometry, and the drawn door was 2× its collider. Mesh now
+        // matches collider panel for panel; the camera looks down at the bench,
+        // so both cavities read from the default view.
+        const WALL = 0.012 // transcribed wall thickness — props.js T
+        const drawerMesh = new THREE.Group()
+        drawerMesh.userData.kit = 'drawer'
+        // local to the drawer body center; compound halves [.20, .045, .16]
+        box(0.376, WALL, 0.296, mat.steel, 0, -0.045 + WALL / 2, 0, drawerMesh) // bottom
+        box(WALL, 0.09, 0.32, mat.steel, -0.194, 0, 0, drawerMesh) // left wall
+        box(WALL, 0.09, 0.32, mat.steel, 0.194, 0, 0, drawerMesh) // right wall
+        box(0.4, 0.09, WALL, mat.steel, 0, 0, -0.154, drawerMesh) // back wall
+        box(0.4, 0.09, WALL, mat.steel, 0, 0, 0.154, drawerMesh) // front wall
+        for (const p of drawerMesh.children) p.userData.kit = 'drawer'
+        scene.add(drawerMesh)
+
         const meshes = {
             base: box(0.11, 0.42, 0.11, mat.dark, 0, 1.11, -0.30),
             yoke: box(0.1, 0.1, 0.09, mat.steel, 0, 1.30, -0.30),
@@ -417,16 +437,35 @@ export default function RobotLab() {
             hand: box(0.07, 0.04, 0.06, mat.steel, 0, 1.0, -0.10),
             fingerL: box(0.024, 0.07, 0.04, mat.dark, 0.04, 0.95, -0.10),
             fingerR: box(0.024, 0.07, 0.04, mat.dark, -0.04, 0.95, -0.10),
-            drawer: box(0.4, 0.09, 0.32, mat.steel, 0.16, 0.945, -0.08),
+            drawer: drawerMesh,
             handle: box(0.12, 0.02, 0.02, mat.accent, 0.16, 1.002, 0.088),
-            cabinet: box(0.28, 0.26, 0.30, mat.dark, -0.26, 1.03, -0.36),
-            door: box(0.28, 0.26, 0.024, mat.steel, -0.26, 1.03, -0.212),
-            knob: box(0.03, 0.03, 0.03, mat.accent, -0.358, 1.03, -0.19),
+            // door = the door collider (props.js: half .112 × .118 × T/2); the
+            // old .28 × .26 × .024 box was 25% wider and 2× thicker than the
+            // panel the hinge actually swings.
+            door: box(0.224, 0.236, WALL, mat.steel, -0.244, 1.03, -0.074),
+            knob: box(0.03, 0.03, 0.03, mat.accent, -0.334, 1.03, -0.053),
             crate: box(0.065, 0.065, 0.065, mat.crate, 0.05, 0.93, 0.15),
             can: new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.09, 18), [mat.can, mat.canCap, mat.canCap]),
         }
         meshes.can.castShadow = !LITE
         scene.add(meshes.can)
+        // #7240: cabinet carcass — back panel, two sides, top; open front (the
+        // door covers it) and open bottom (the bench top is the floor). Static:
+        // the anchor body never moves (props.js createCabinet). The old solid
+        // box's drawn front face sat 0.12 m in FRONT of the physics opening, so
+        // the stowed can was behind geometry even with the door swung open.
+        const cabinetMesh = new THREE.Group()
+        box(0.28, 0.26, WALL, mat.dark, -0.26, 1.03, -0.39, cabinetMesh) // back
+        box(WALL, 0.26, 0.30, mat.dark, -0.394, 1.03, -0.24, cabinetMesh) // left side
+        box(WALL, 0.26, 0.30, mat.dark, -0.126, 1.03, -0.24, cabinetMesh) // right side
+        box(0.28, WALL, 0.30, mat.dark, -0.26, 1.154, -0.24, cabinetMesh) // top
+        scene.add(cabinetMesh)
+        // #7240: appliance interior light. The carcass top panels the key light
+        // and the hemi sky, so an unlit payoff is no payoff — the stowed can
+        // needs its own glow to read through the open front.
+        const cabLight = new THREE.PointLight(0xffd9a6, 0.5, 0.5, 2)
+        cabLight.position.set(-0.22, 1.05, -0.14)
+        scene.add(cabLight)
         const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.013, 0.016, 10), mat.dark)
         lens.position.set(0, 0.028, 0)
         meshes.hand.add(lens)
@@ -502,7 +541,7 @@ export default function RobotLab() {
             }
             put(meshes.door, sim.cabinet.body)
             meshes.handle.position.copy(meshes.drawer.position).add(new THREE.Vector3(0, 0.057, 0.168).applyQuaternion(meshes.drawer.quaternion))
-            meshes.knob.position.copy(meshes.door.position).add(new THREE.Vector3(-0.098, 0, 0.022).applyQuaternion(meshes.door.quaternion))
+            meshes.knob.position.copy(meshes.door.position).add(new THREE.Vector3(-0.09, 0, 0.021).applyQuaternion(meshes.door.quaternion))
             put(meshes.crate, sim.crate)
             put(meshes.can, sim.can)
             return st
@@ -527,7 +566,9 @@ export default function RobotLab() {
             const r = canvas.getBoundingClientRect()
             ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
             ray.setFromCamera(ndc, cam)
-            const hit = ray.intersectObjects(pickables, false)[0]
+            // recursive: the drawer is a panel group now — taps must reach the
+            // child walls (each carries userData.kit = 'drawer').
+            const hit = ray.intersectObjects(pickables, true)[0]
             if (hit) {
                 const p = hit.point
                 sim.tap(hit.object.userData.kit, [p.x, p.y, p.z])

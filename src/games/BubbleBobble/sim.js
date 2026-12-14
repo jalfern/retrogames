@@ -15,8 +15,10 @@
 //     pink long); chain 9+ drops LIGHTNING, which zaps every free enemy on
 //     screen into fruit. von Blubba is the one thing it does not touch.
 //   - linger past lv.blubbaAt and BARON VON BLUBBA arrives — a HURRY UP!
-//     warning leads him by hurryTicks. He is unkillable; the door is the
-//     only answer.
+//     warning leads him by hurryTicks. The linger clock — and everything
+//     derived from it — pauses only while a chain is live, a trapped
+//     bubble waiting for a pop: that is thinking, not stalling. He is
+//     unkillable; the door is the only answer.
 //   - the door opens when the roster is dead; walk in to take the level.
 //     100 levels -> win. Bosses (every 20th) need three bubble hits.
 
@@ -489,14 +491,23 @@ function zap(gs) {
 // ---------------------------------------------------------------- blubba ----
 function updateBlubba(gs) {
     if (gs.levelPhase !== 'play') return
-    gs.lingerT++
-    if (!gs.blubbaWarned && gs.lingerT >= gs.blubbaNext - CFG.hurryTicks) {
-        gs.blubbaWarned = true
-        gs.events.push({ type: 'blubbaWarn' })
-    }
-    if (!gs.blubbas.length && gs.lingerT >= gs.blubbaNext) {
-        gs.blubbas.push({ id: gs._nextId++, x: -12, y: FIELD_Y0 + 24 })
-        gs.events.push({ type: 'blubba' })
+    // The linger clock — and everything derived from it (the HURRY UP!
+    // warning, the arrival, the chase) — runs against STALLING, not
+    // thinking: a live chain — a trapped bubble waiting for a pop — is the
+    // player working, so the clock pauses. A stale chain counter alone is
+    // not a chain, and never pauses the rush: lingering with nothing in the
+    // air IS the stall Blubba exists to punish. The clock resumes the
+    // moment the last trap is resolved (popped or escaped).
+    if (!gs.bubbles.some((b) => b.trapped)) {
+        gs.lingerT++
+        if (!gs.blubbaWarned && gs.lingerT >= gs.blubbaNext - CFG.hurryTicks) {
+            gs.blubbaWarned = true
+            gs.events.push({ type: 'blubbaWarn' })
+        }
+        if (!gs.blubbas.length && gs.lingerT >= gs.blubbaNext) {
+            gs.blubbas.push({ id: gs._nextId++, x: -12, y: FIELD_Y0 + 24 })
+            gs.events.push({ type: 'blubba' })
+        }
     }
     for (const b of gs.blubbas) {
         const p = nearestPlayer(gs, b)

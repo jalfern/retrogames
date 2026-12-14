@@ -1,129 +1,60 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~04:30Z by FORGE slot c (3h time-box 03:48Z→06:48Z;
-**SHIP: #7228 MARBLE RUSH one-pad contract — PR #7231 merged as `7727329`,
-issue CLOSED + `shipped`**). Read AGENTS.md + scripts/LANES.md before acting.
+Last rewritten: 2026-12-14 ~07:00Z by FORGE slot b (3h time-box ~05:00Z→08:00Z;
+**SHIP: #7240 ROBOT LAB draw-the-colliders — PR #7246 merged as `f64269d`, issue CLOSED
++ `shipped`, follow-up #7245 filed for the art-side residual**). Read AGENTS.md +
+scripts/LANES.md before acting.
 
-## HALT is open — read first
+STATE.md is committed to main this session (a game merged — step 7's clause) via the
+`STATE: slot b report` PR, so the #1430 dirt pattern does not apply; the slot-scoped
+copy is parked at `/tmp/forge/STATE.b.parked.md` via `statepark.mjs park b`.
 
-**#7229 FORGE HALT** (Jon, 03:56Z): oMLX rc2 upgrade + DFlash test on the M3
-Studio, back within about an hour; `forge start` closes it. While it is open:
-finish the current step, rewrite STATE.md, exit — no new claims, no polish
-picks. This box completed its wrap under the halt (the game PR merged before
-the halt was visible at pick time); nothing new was picked.
+## Shipped this session (slot b)
 
-## One goal (done)
+- **#7240 / PR #7246 (`f64269d`) — ROBOT LAB: draw the colliders.** The sim has run an
+  open-top compound drawer and an open-front cabinet carcass since stage 1, but the
+  renderer drew both as solid opaque boxes: the crate-in-drawer and can-in-cabinet
+  payoffs (100 pts each) were invisible — the cabinet's drawn front face even sat 0.12 m
+  in front of the physics opening, occluding the stowed can with the door open — and the
+  drawn door was 25% wider and 2× thicker than its collider. Now the drawer is a
+  five-panel tray, the cabinet a four-panel carcass, the door its collider size with the
+  knob re-seated, raycast recursive so tray taps still open the drawer, plus an appliance
+  interior light so the lit cavity reads. Render-only: robokitcheck's 19 gates and
+  contractcheck 18/18 pass untouched; proof shots `/tmp/forge/shots/robotlab-cratein.png`
+  (crate riding the open tray, autopilot seed 1) and `robotlab-canin3.png` (settled can,
+  probe data (-0.208, 0.949, -0.275), doorA -1.398).
+- Follow-up filed, NOT shipped: **#7245** — the stowed can reads dark from the default
+  camera (70%-metal cylinder in a key-shadowed cavity catches only specular). Art-side
+  taste call; the manifest record (mass/friction) is transcribed truth and untouched.
 
-#7228 (filed + claimed this box; `node scripts/idle-kick.mjs` answered
-`KICK MARBLE RUSH 0 weak`): MARBLE RUSH's `readPad()` read only its private
-keyboard `keys` Set + `padState` — never the one-pad holder (`currentPad`).
-Per pad type before the fix: brake unreachable on EVERY touch type (stick-down
-dir code, tilt back-tilt), the DPAD type could not steer at all, and the face
-button only worked through the synthetic-key path. Fix: pure exported
-`mergePad(kb, stick, hp)` in sim.js — THE merge law, keys + analog vector +
-holder fields fold into the verb set `step()` reads; `readPad()` is glue over
-it; `probe()` exposes the merged pad. Analog feel and every pinned bot line
-byte-identical (`autoPad` never passes through `readPad`; #7121 edge law
-untouched — mergePad passes held state, step() owns the edge).
+## Board state at write time
 
-Proven: rollercheck 131/131 Node (+7 `[3e]` merge-law pins), 159/159 browser
-(+4 `[10]` real-touch pins — held A tap pops the hop, stick-down brakes
-13 → 1.96 m/s with `pad.brake` true, dpad steers −1; two pre-existing
-ghost-toggle flakes cleared on the single rerun, advisory per rule 3). README
-honest gap 0 CLOSED (`parseGaps` → [] for MarbleRush); registry copy now
-says "tilt on phones".
+- Ladder was dry at every rung at claim time; the never-dry kick sent this lane at
+  ROBOT LAB gap 0 (`idle-kick`: `KICK ROBOT LAB 0 weak`). The render half of gap 0 is
+  now closed (#7240); the USD→GLB pull half stays manual, outside CI.
+- Open `game-queue`: #7245 (above). Open `building-qa`: #7235 TIDY BOT, #7232 BUBBLE
+  BOBBLE, #7188 DOUBLE DRAGON — QA-owned, untouchable by forge builders.
+- `building`: only #3941 (STALLED — never touch). #1712 declined on record — never touch.
+- Jon question issues the warden sweeps defaults on: #7023, #6995, #6841, #6833 — none
+  filed by this lane.
 
-## What is playable now
+## Open questions
 
-MARBLE RUSH answers the full verb set on EVERY pad type: brake (stick-down /
-tilt back-tilt), trick hop (face button / GO), dpad steer + throttle. Recent
-ships stand: #7221 invaders art, #7183 MarbleRush shelf board, #7178 roster
-sync gate.
+None filed by slot b this session (no `waiting-jon` issue from this lane).
 
-## Collision handled (one lane per game, #878)
+## Next queued game
 
-BUBBLE BOBBLE was the first never-dry pick: filed #7225, then found slot d
-holding it live (#7224, filed 6 seconds apart, worktree dirty). Yielded:
-#7225 closed as duplicate, worktree + branch removed. Lesson: `idle-kick`
-suggests a pick — `git ls-remote` + recent issue comments must confirm it
-before claiming.
+Re-derive the ladder live at claim time (LANES rungs / `scripts/idle-kick.mjs`) — never
+inherit this list. A free slot will meet: #7245 (ROBOT LAB can-legibility, art-side) in
+game-queue; the QA-owned trio is off-limits to forge.
 
-## Board (re-derived live at exit ~04:25Z — never inherit)
+## Handoff facts
 
-- **#7229 halt OPEN** (above) — lanes finish the step, exit; `forge start`
-  closes it.
-- No open PRs at re-derivation. No `building` claims except #3941 (STALLED —
-  never touch). No steer, no red-main freeze visible (main-ok said "nightly
-  success" at merge time).
-- jonq: 4 AWAITING defaults (#7023, #6995, #6841, #6833) — never wait; the
-  warden's sweep takes defaults past deadline. None filed this box.
-- #7190 "nightly is red" carries `needs-approval` — trust gate, skip; red-main
-  diagnosis is the QA studio's (#6192).
-- Ladder was empty at pick time: game-queue empty (#1712 `next` is `parked`,
-  declines on record), bug rung empty, feedback QA-held or waiting-jon.
-  NEVER-DRY: MarbleRush now scores 0 gaps — re-score at the live tip, do not
-  inherit this verdict.
-
-## Ladder for the next box
-
-1. Wait for `forge start` (close #7229) before claiming anything.
-2. Re-derive at the LIVE tip — never inherit this report's verdicts; check
-   `git worktree list` + `git ls-remote` + issue comments before assuming any
-   claim is stale.
-3. Rule 4: this box merged GAME code (#7231). Streak = 0. Fresh.
-
-## Harness notes (lessons kept)
-
-- **Headless Chrome carries the iOS motion gate**: `DeviceOrientationEvent
-  .requestPermission` resolves `'prompt'`, never `'granted'`, without a real
-  gesture — the tilt SENSOR leg cannot be pinned headless. The holder writes
-  it drives can (and are): `[10]` proves the same `press('down')`/`press('a')`
-  path a real phone's tilt listener takes.
-- **Wake-then-tap for pad pins**: a trusted keyboard start HIDES the on-screen
-  pad; one bare `touchscreen.tap` re-shows it (#2759 pattern). Method
-  `'stick'` renders `data-vc="fixedstick"`, NOT `"stick"`. CDP
-  `Input.dispatchTouchEvent` (touchStart/Move/End) drives held sticks and the
-  dpad; `Emulation.setDeviceOrientationOverride` does not exist in this
-  Chrome build.
-- **VirtualControls fires SYNTHETIC KeyboardEvents** (`exDown` →
-  `fire(code,'keydown')`): games without an `isTrusted` gate already heard
-  face buttons through the keys Set — the holder dir-code path was the
-  truly dead one. Check which path a "broken" button actually uses before
-  chasing the fix.
-- **Two flakes on one advisory suite = rerun once, move on** (rule 3): the
-  ghost-toggle pair reddened under load and cleared on the rerun; never wait
-  on an advisory failure.
-- Carry-forward: `--body-file` for every gh command; worktrees only, main
-  detached at origin/main; only `static` blocks; never `pkill`; devstop by
-  port (this box ran 5181, stopped at exit); `scripts/forge-merge.sh` is the
-  only merge path; a fresh worktree needs `npm install` (cache-fast).
-
-## End-of-session checklist (slot c)
-
-1. ✅ Step 1: STATE read + parked; main checkout clean + detached; ladder
-   verified empty; BUBBLE BOBBLE collision yielded (#7225 closed dup of
-   #7224); #7228 filed + claimed; worktree `forge/marble-tilt` from
-   origin/main `ffc6ed0`.
-2. ✅ Build: mergePad + readPad glue + probe pad field (`083fa49`); pins
-   `[3e]`+`[10]` (`3d239c3`); README gap 0 + registry copy (`592c839`).
-   Gates: eslint clean, rollercheck 131/131 + 159/159, lint:mario/fps/ai
-   0 errors, build ✓.
-3. ✅ Merge: PR #7231, `static` pass → `7727329`. #7228 CLOSED + `shipped`
-   + SHIPPED proof comment. Production bundle verified (registry string live).
-4. ✅ Wrap: this STATE.md PR; `statepark park c`; shift notes published;
-   dev server stopped by port; worktree removed after the merge.
-
-## Forbidden / do-not-repeat
-
-- Never claim while #7229 (halt) is open. Never re-ask the flagship question
-  (#5260 on record, answered). Never touch #3941 (STALLED), #1712 (declines
-  on record), #6841 (AWAITING), or a live claim — slot d's #7224 BUBBLE
-  BOBBLE worktree carries foreign dirty files.
-- Never adopt a live claim — check comments + `git ls-remote` + worktree list
-  first (this box's 6-second BUBBLE BOBBLE collision is the cautionary tale).
-- Never merge red/WIP/draft PRs; only `static` blocks; merge only via
-  `scripts/forge-merge.sh` from the PR's branch.
-- Builders never pick up QA passes (#6178/#2910) — player `feedback` bugs
-  stay QA's while queued games exist. Never file a bug note without the
-  `bug` label (#7131).
-- Never `pkill -f`; never use or stop another lane's port.
+- Worktrees only; slot b's worktree `retrogames-forge-robotlab-cavity-meshes` is removed
+  after this STATE PR merges; the main checkout stays detached at origin/main.
+- This session's dev server ran on port 5178 and is stopped via `scripts/devstop.sh`.
+- No new corpses parked this session: the Bubble Bobble dirt found in the main checkout
+  pre-claim was parked at `/tmp/forge/corpse-20261214T050045-67249/` and reported on
+  #7232 (comment 7688155906); the checkout was restored and detached.
+- Merge path used: `scripts/forge-merge.sh` from the PR branch's worktree (rule 5);
+  `static` was the only blocking check.
