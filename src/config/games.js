@@ -250,6 +250,8 @@ const KaratekaGame = lazy(() => import('../games/Karateka'))
 // WEAKNESS WHEEL: the run-and-gun body, slice 1 — pure sim + planner + art (#7414).
 const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
 const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
+// BLUE BLUR: momentum sim + hills art + attract planner ride with the game (#7416).
+const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -1969,5 +1971,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first hall of Graymount Keep, rebuilt in code at cabinet scale: you are the last Vigil-keeper, and the bonewrights have lit the keep\'s candles for themselves. Break the cursed candle with the whip — tap for a quick lash, hold for a longer one — catch the heart it drops (your ammo, not your heal), and put the bonewright down with the same whip before the torch-clock runs out. The skeleton crowds: it walks until you are inside its axe-throwing room, then stands and bites, so a cornered keeper dies by touch and a careful one kills at range. All art is drawn in code — stone, torchlight, the flicker of the candle — and every sound is synthesized at runtime. The harness (whipcandlecheck) audits the whip tiers, the heart economy, the skeleton\'s stance and a full autopilot clear in Node.',
         controls: ['Arrow Left/Right: walk the hall (no air control — commit before you jump)', 'SPACE / A: WHIP — tap to lash, HOLD to charge (three tiers: 26 / 38 / 50px reach)', 'X / B: JUMP — onto the ledge where the bonewright stands', 'Break the candle, catch the heart, slay the bonewright before the clock dies', 'Three lives, eight heart-points of you — the axe arcs hurt', '?: pause and read the rules'],
+    },
+    {
+        path: '/blue-blur',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'JUMP', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a momentum run: arrows steer and brake, SPACE is the only verb — jump to stomp thistles and reach the loop fast enough to clear it' },
+        builtBy: 'forge',
+        genre: 'platform',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: BlueBlurGame,
+        label: 'BLUE BLUR',
+        theme: 'dark',
+        description: 'A momentum platformer in the spirit of the speed-run classics, rebuilt in code at cabinet scale — our own cast, our own hills (#7416). Zeph the wind-courier hare runs HEADWIND HILLS, where every step down is paid back in speed: slopes trade height for velocity, draft strips launch you, and the great loop at the pass reads your speed — enter under the legal minimum and the ring spits you back down the apron. Windrings are your insurance: one thistle hit and they scatter across the hills, re-collectable. Land on a thistle to pop it; touch it slow and it hurts. The harness (blueblurcheck) audits the momentum laws, the energy gate of the loop and the ring economy in Node — the attract demo is the planner holding the loop entry inside the legal-minimum band, which is the proof the loop is winnable at the minimum.',
+        controls: ['Arrow Left/Right: run and brake — momentum is the currency', 'SPACE / A: JUMP — stomp thistles from above', 'Slopes pay: falls buy speed, climbs spend it', 'The loop needs 7.6+ entry speed — flat running can never clear it', 'Rings scatter on a hit; with none, the hills take a life', '?: pause and read the rules'],
     },
 ]
