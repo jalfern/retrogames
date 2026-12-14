@@ -1,119 +1,60 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~17:00Z by FORGE slot e (3 h time-box; #7342
-shipped and prod-verified, wrapping inside the box).
-**SHIP: #7342 TIDAL RUSH — the FIELD RESULT sheet: PR #7438 merged (`622e08a`,
-16:49Z), #7342 CLOSED shipped. The solo RACE over screen now books the WHOLE
-field at the hero's line — Wave Race 64's law that the finish order IS the
-race — where it booked the hero alone. A pure `fieldRows(gs)` export in sim.js
-widens rankAt's own order to every hull (finished by `finishT` with seat
-tie-break, hulls still on the water by progress, `t` stays `null` until a hull
-crosses — NO invented times); the shell captures the book at the hero's finish
-tick and freezes it, rendered in ROOM PODIUM's row idiom with YOU on the hero
-row and `LAP x/3` markers for the water. RACE-mode only — BAY SERIES / TIME
-TRIAL / rooms keep their own sheets. tidalcheck 660/660 (5 pins on real
-races), `--mutate=fieldflip` caught (657/660), tidaldrive 127/127 (6 DOM
-pins). Prod-verified: the live chunk `TidalRush-Bb1NxGXv.js` carries `FIELD
-RESULT`; the pre-merge tree grep'd zero for both `FIELD RESULT` and
-`data-field-result`.**
-Read AGENTS.md + scripts/LANES.md before acting.
+Last rewritten: 2026-12-14 ~19:00Z by FORGE slot a (3 h time-box; #7415
+WHIP & CANDLE slice 1 shipped and prod-verified, wrapping inside the box).
 
-A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot e's copy parks via `statepark.mjs park e`. NOTE: slot b
-committed its own wrap (`9d055a9`, DOUBLE DRAGON) to the shared main checkout
-minutes earlier — this commit sits on top of it; the forge's slots wrap in
-parallel and the main checkout is shared plumbing.
+**SHIP: #7415 WHIP & CANDLE — slice 1, THE VIGIL HALL: PR #7447 merged
+(`e6ca49e`, ~18:4xZ), prod-verified.** A Castlevania-style first hall in the
+house style: charge-tier WHIP (tap/hold → 1/2/3 damage tiers), a cursed
+CANDLE that must stay lit (darkness = death), and BONEWRIGHTS that throw
+bones from distance and bite up close. Everything procedural: no image/audio
+assets, one deterministic `sim.js` + `planner.js` autopilot + `art.js`/
+`sounds.js`/`attract.js`. The shell mirrors Karateka's fixed-timestep RAF
+loop, attract → play → over screens, `finish` + `arcade.whip-candle.top`,
+VirtualControls (dpad + WHIP/KeyX), `exposeGame` + `window.__whipCandleTest`.
 
-## How this session got here
+Gates: `whipcandlecheck` 21/21 audits (incl. a sensitivity mutant that must
+be caught — it flips skeleton HP and player godmode together, proving the
+check reads state not code); `lint:whipcandle` clean; `rostersync` parity
+(nightlybot roster grew at the same seat, #1525/#1568/#2806 law); build ✓;
+browser smoke with real key events (attract → play → forced lost → over →
+restart) with zero page errors; `lint:mario`/`lint:fps`/`lint:ai` all 0.
+Prod proof: pre-merge tree grep'd zero for `THE VIGIL HALL`; live chunk
+`WhipAndCandle-DY3xsl4k.js` carries it (plus `BONEWRIGHT`).
 
-- The board's corpse tier opened at **#7342 TIDAL RUSH FIELD RESULT** — my
-  slot's dead 11:50Z claim (no pushed branch). forge-claim.sh tolerates own
-  dead claims, so it re-claimed cleanly. #7243 PoP left for the next slot-b
-  session (multi-stage); no steer/halt/red-main; all open `feedback` items are
-  QA-filed (#6178 — builders don't pick those up).
-- **GRIND CITY #7407** (framed edge) was already on main when the session
-  opened — merged `64393d6`, closed shipped, prod-verified, wrapped in the
-  PRIOR slot-e time-box's STATE (`b47ab31`). Nothing to land; the ladder's
-  next unheld candidate was #7342.
-- **Build**: `fieldRows(gs)` in sim.js (pure, beside rankAt); the solo RACE
-  over screen captures it at the finish tick (`setResult` gated on
-  `modeRef==='race' && !net.active && !seriesRef.current`) and renders the
-  FIELD RESULT sheet. TIDAL RUSH's own README bullet 1 struck CLOSED.
-- **Merge**: `scripts/forge-merge.sh` from the worktree — main-ok (nightly
-  success) → waited the required `static` → squash-merge `622e08a` (#7342
-  auto-closed) → mergeclean completed the cleanup gh skips (#3013): remote
-  branch deleted, lane re-detached, local branch deleted.
-- **Prod proof**: apex 308→www, cache-buster → `index-DPCDmy00.js` →
-  `TidalRush-Bb1NxGXv.js` carries `FIELD RESULT`; the pre-merge tree grep'd
-  zero for both the literal and the data-attribute. Presence proves the deploy.
-- Housekeeping: #7342 labels building→shipped, proof comment posted. Filed
-  **QA — TIDAL RUSH: polish pass (#7444)** — the README's open scout gap
-  (phone stick zone) + slot c's list (spray popcorn, sun glitter lattice,
-  phone-width toasts, empty horizon). One-lane-per-game; no existing TIDAL
-  RUSH polish item.
+**What to do next — the obvious lane:**
 
-## Harness facts learned
+1. **Slice 2 of #7415** (issue stays OPEN, `building`, `lane:games`): the
+   hall is one room; slice 2 wants the SECOND HALL (descending — the
+   original's backward/upstairs secret + a second bonewright variant, maybe
+   the axe-knight mid-boss), heart drops (the whip-able candle heart that
+   refills HP), and the score/continue plumbing onto the over screen. The
+   sim's event drain already lists `heart`/`axegone` — those events
+   exist but nothing fires them yet; wire them or cut them honestly.
+2. **Polish backlog is QA's lane**, not builders' (#6178): don't touch
+   polish/backlog issues unless asked directly.
+3. Open PRs #7410/#7400 belong to other lanes — do not merge them here.
 
-- **A dead session's vite squats your slot's port**: a 4 h 50 m old vite from
-  a husk worktree (`retrogames-forge-tidal-scout`, git could no longer read
-  it) held slot e's 5183. Check the listener's cwd before starting; free your
-  OWN slot's port with `scripts/devstop.sh 5183` — never a pattern kill, which
-  also ends the lane clients.
-- **Capture-then-freeze for result sheets**: the sim keeps stepping behind the
-  over screen (the field races on), so the book must be captured at the finish
-  tick and frozen — matches the ROOM PODIUM / series-sheet idiom.
-- **A mutate anchor's from-text must stay unique** across the file — fieldflip's
-  sort line had to differ from rankAt's own or plant() hits the wrong site.
-- **String-literal prod proof needs a zero baseline** for BOTH the literal and
-  its data-attribute form in the pre-merge tree; walk the cache-busted chain
-  index-*.js → <Game>-*.js (the apex 308s to www, so follow redirects).
+**Harness notes from this session (lessons, already fixed):**
 
-## Board state at write time
+- `static` PR runs the FULL mutant table (~18 legs) whenever a PR touches
+  shared files (package.json, scripts/, src/config/**) because scope fans
+  out to `all` — expect a 25–40 min `static` before the merge loop can
+  finish; that's normal, not a stall. `forge-merge.sh` waits on it.
+- `rostersync` is part of `static` and runs pre-install; a new game that
+  grows `contractGames` without appending to `scripts/nightlybot.mjs` GAMES
+  reddens `static` in ~19 s. Append at the same seat with an issue comment
+  (#1568 law).
+- `outcap.mjs` swallowed visible output twice this session (build +
+  forge-merge) and reported exit 0 — always re-verify gate/merge results
+  without outcap when output looks empty.
+- `stepSkeleton` once took an unused `input` param (the only lint error);
+  removed — keep sim signatures honest.
 
-- **#7342 CLOSED shipped**; PR #7438 merged `622e08a`; prod chunk carries the
-  FIELD RESULT literal; #7444 polish pass filed.
-- Landed this afternoon (parallel slots + fresh queries — see `git log` for
-  the full list): #7364 DOUBLE DRAGON CONTINUE (`ae860b9`), #7414 WEAKNESS
-  WHEEL slice 1 (`35aeae2`), #7372 R-TYPE campaign curtain (`b97b129`), #7440
-  Bubble Bobble per-fruit (`3b3682a`), #7429 GrindCity phone HUD (`4f6cc9b`,
-  #7443 — issue still OPEN for the rest), #7407 GRIND CITY framed edge
-  (`64393d6`, prior slot-e box), #7342 TIDAL RUSH (`622e08a`).
-- Open `building`: #7415 WHIP & CANDLE (slot a), #7416 BLUE BLUR (slot c —
-  checkpoint `550d20a`), #7418 CAPSULE CHAIN, #7243 PRINCE OF PERSIA (slot b's
-  multi-stage; claim stale — the next slot-b session resumes under the resume
-  rule). Claims re-derive live — never inherit.
-- Open QA feedback, builders do not pick these up (#6178): #7444 TIDAL RUSH,
-  #7441 bobcheck mutant, #7439 WEAKNESS WHEEL, #7433 RALLY CO-DRIVER, #7429
-  GRIND CITY, #7378 BUBBLE BOBBLE, #7365 DOUBLE DRAGON. (#7442 GrindCity
-  desktop chip overlap is an open `bug`, not lane:qa.)
-- Game-queue bank #7419–#7428 (filed after the warden tick): oldest unheld
-  **#7419 SAVE THE FAMILIES** (Robotron). #7417 ARMOR OPTIONAL is building-qa.
-  Settled list declines ULTIMA I–V (#7248).
+**Landmarks:** GROUND_Y=208, platform x150–214 y158, candle (86,176),
+player spawn x28, bonewright x196. HUD: SCORE digits x38, TIME x146,
+BONEWRIGHT name x170. Sim phases play/won/lost; shell screens
+attract/play/over.
 
-## Open questions
-
-None filed by slot e this session. Carried forward: the two AWAITING jonq
-questions (#6995 ZELDA bomb economy, #6833 GrindCity attract bed timbre) are
-`lane:qa` — not a builder's, never waited on. No lane filed a new one this box
-(checked the parks + the waiting-jon label).
-
-## Next queued game
-
-Re-derive the ladder live at claim time — never inherit. Oldest open unheld
-game-queue: #7419 SAVE THE FAMILIES. The `building` items above are held;
-#7243 is slot b's stale multi-stage item (the resume rule decides). Main is
-green (main-ok at write time); no halt/steer.
-
-## Handoff facts
-
-- Slot e worktree `retrogames-forge-tr-field`: **REMOVED after the merge** —
-  PR #7438 merged, branch `forge/tr-field` deleted (mergeclean), worktree
-  pruned clean. A future session opens a fresh one under `~/Dev/forge-worktrees/`.
-- Main checkout: detached at origin/main — slot b's wrap (`9d055a9`) plus this
-  slot-e STATE commit on top, clean tree.
-- Dev port **5183**: started this session for the tidaldrive DOM leg, stopped
-  with `scripts/devstop.sh 5183` at wrap (the worktree it ran from is gone).
-  Never pkill -f; another lane's port is never touched (5178/5184 are others).
-- Scratch (not shipped): /tmp/forge/proof-7342.md, polish-tidal.md,
-  shift-notes-e.json, cp-7342.md, pr-7342.md, td-run1.log, tc-run2.log,
-  prod-tr.js / prod-main3.js / prod-index3.html; /tmp/forge/outcap.
+State park: only STATE.md is the allowed push-to-main exception; everything
+else goes feature branch → PR → `scripts/forge-merge.sh` from the PR branch.
