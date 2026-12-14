@@ -6,7 +6,8 @@
 // behaviorally (steady state, time-to-speed, decay half-life, cadence, bolt
 // speed) plus the ERAS table contract · the deterministic transform schedule ·
 // the win across seeds 0-4 (the bot IS the witness) · death/respawn/
-// invulnerability/game-over · score exactness · hash sensitivity · bounds.
+// invulnerability/game-over · score exactness · hash sensitivity · bounds ·
+// the engine voice law (#7476 item 4) plus the shell's wiring of it.
 //
 // No mutant suite (the new-game rule): can-fail is proven by hand-mutation —
 // the README "Checks" section names the mutations tried and the pin they red.
@@ -14,6 +15,7 @@
 import { readFileSync } from 'node:fs'
 import { makeGame, step, stateHash, ERAS, W, H, waveCount, hornetSpeed, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS } from '../src/games/EraHop/sim.js'
 import { plan } from '../src/games/EraHop/bot.js'
+import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, DUCK_SCALE, speedRatio, engineVoice } from '../src/games/EraHop/engineVoice.js'
 
 let pass = 0
 let fail = 0
@@ -424,6 +426,78 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
   const sim = readFileSync(new URL('../src/games/EraHop/sim.js', import.meta.url), 'utf8')
   const bot = readFileSync(new URL('../src/games/EraHop/bot.js', import.meta.url), 'utf8')
   ok(!/Math\.random\s*\(/.test(sim) && !/Math\.random\s*\(/.test(bot), 'source: neither the sim nor the bot CALLS Math.random (the determinism law)')
+}
+
+// ------------------------------------------------- engine voice (item 4) ----
+// The recipe behind the loop engine (#7476 item 4): pure numbers, pinned here
+// so a louder or non-finite recipe fails at the gate, not at the speaker.
+{
+  ok(ENGINE_LAWS[1] && ENGINE_LAWS[2] && !ENGINE_LAWS[0], 'engine: both eras own a law, slot 0 unused')
+  const a = ENGINE_LAWS[1]
+  const b = ENGINE_LAWS[2]
+  ok(a.f0 < b.f0 && a.cut0 < b.cut0 && a.wobbleHz < b.wobbleHz,
+    'engine: the jet rides higher, brighter and faster-churning than the prop')
+
+  // the ratio axis — the one thing the whole voice rides
+  ok(speedRatio(0, 0, 100) === 0, 'engine: ratio is 0 at rest')
+  ok(speedRatio(100, 0, 100) === 1, 'engine: ratio is 1 at the era cap')
+  ok(speedRatio(300, 400, 100) === 1, 'engine: ratio clamps above the cap')
+  ok(speedRatio(5, 5, 0) === 0 && speedRatio(5, 5, -1) === 0, 'engine: a zero/negative cap never divides')
+
+  // finite sweep — a non-finite AudioParam setter throws and can kill the
+  // caller's frame loop (the #3300 lesson), so every field must stay finite
+  // across the whole input space, inside the gain ceiling.
+  let finite = true
+  for (const law of [a, b]) {
+    for (let r = 0; r <= 1.0001; r += 0.05) {
+      for (let t = 0; t < 3; t += 0.07) {
+        for (const duck of [0, DUCK_TICKS]) {
+          const v = engineVoice(law, t, r, duck)
+          if (![v.freq, v.cut, v.gain, v.cents].every(Number.isFinite)) finite = false
+          if (v.gain < 0 || v.gain > ENGINE_MAX_GAIN) finite = false
+        }
+      }
+    }
+  }
+  ok(finite, 'engine: every voice is finite and inside the gain ceiling')
+
+  // cruise rides above idle on all three load axes
+  const v0 = engineVoice(a, 0.3, 0, 0)
+  const v1 = engineVoice(a, 0.3, 1, 0)
+  ok(v1.freq > v0.freq && v1.cut > v0.cut && v1.gain > v0.gain,
+    'engine: cruise is higher, brighter and louder than idle')
+
+  // the duck — gain only; pitch and filter keep riding speed
+  const vd = engineVoice(a, 0.3, 0.5, DUCK_TICKS)
+  const vn = engineVoice(a, 0.3, 0.5, 0)
+  ok(near(vd.gain, vn.gain * DUCK_SCALE, 1e-9) && vd.gain < vn.gain,
+    'engine: a shot ducks the voice by exactly DUCK_SCALE')
+  ok(near(vd.freq, vn.freq, 1e-9) && near(vd.cut, vn.cut, 1e-9),
+    'engine: the duck touches gain only')
+
+  // the blade-pass wobble never exceeds the law's amplitude
+  let wob = true
+  for (const law of [a, b]) {
+    for (let t = 0; t < 2; t += 0.013) {
+      if (Math.abs(engineVoice(law, t, 0.7, 0).cents) > law.wobble + 1e-9) wob = false
+    }
+  }
+  ok(wob, 'engine: the wobble stays inside the law')
+
+  // the transform is audible: era II steps the pitch up at equal speed
+  ok(engineVoice(b, 0.3, 0.5, 0).freq > engineVoice(a, 0.3, 0.5, 0).freq,
+    'engine: the hop steps the pitch up — era II is audible, not just painted')
+}
+
+// shell wiring pin — the numbers above are only a recipe if the shell plays them
+{
+  const shell = readFileSync(new URL('../src/games/EraHop/index.jsx', import.meta.url), 'utf8')
+  ok(/engineVoice\(/.test(shell) && /startLoopEngine/.test(shell) && /stopLoopEngine/.test(shell),
+    'shell: frame() drives the loop engine through engineVoice() and owns its lifecycle')
+  ok(/duckTicks\s*=\s*DUCK_TICKS/.test(shell),
+    'shell: shots duck the engine voice')
+  ok(/pausedRef\.current[\s\S]{0,300}stopLoopEngine/.test(shell),
+    'shell: pause stops the bed — it must not drone over the menu')
 }
 
 console.log(fail ? `erahopcheck: ${pass} ok, ${fail} FAILURES` : `erahopcheck: ${pass}/${pass} pins green`)

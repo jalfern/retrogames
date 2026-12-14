@@ -46,11 +46,16 @@ scout type, and the time machine that transforms you into the next era.
   keeps the corner-clearance law (#2899).
 - `sounds.js` — synthesized recipes via `AudioController` (the biplane plods,
   the jet barks; the hop is a rising saw into a fanfare).
+- `engineVoice.js` — the sustained engine bed's law (#7476 item 4): pure
+  numbers, no side effects. One law per era rides the player's speed ratio —
+  CANOPY YEARS a low dark prop whir, MACH YEARS a higher brighter jet roar —
+  with a blade-pass wobble and a shot-duck; the voice itself is
+  AudioController's dual-saw `startLoopEngine` (#3300). Pinned by erahopcheck.
 
 ## Verify
 
 ```bash
-npm run erahopcheck                            # 61 pins, Node, no browser
+npm run erahopcheck                            # 76 pins, Node, no browser
 CONTRACT_ONLY=era-hop npm run contractcheck    # the driving contract
 npm run dev -- --port 5181                     # then drive it for real:
 #   start (any key/tap) → 8-way flight → wrap the seam → fire → kill a scout →
@@ -71,7 +76,15 @@ wave escalation numbers; score exactness (scripted kill + wave + hop = 1350);
 death/respawn/invulnerability/scatter/game-over freeze; hash sensitivity
 (1/1000 integers — sub-quantum jitter does not move it); bounds + dive caps
 throughout; the bot's digital-only pad; and no `Math.random` call in sim or
-bot. **Can-fail (by hand, the new-game rule — each verified red, then restored):**
+bot. The **engine voice law** (#7476 item 4): both eras own a law and the
+jet rides higher/brighter than the prop; the speed ratio is 0 at rest, 1 at
+the cap, clamped above it and never divides by a zero cap; every voice is
+finite and inside the gain ceiling across the whole input space; cruise rides
+above idle on all three load axes; a shot ducks the gain by exactly
+DUCK_SCALE and touches nothing else; the wobble stays inside the law; and the
+hop steps the pitch up. Plus the shell's wiring: the loop-engine lifecycle,
+the shot-duck and the pause-stop are pinned by source regex.
+**Can-fail (by hand, the new-game rule — each verified red, then restored):**
 removing the bolt's wrap (`b.x = wrap(b.x + b.vx, W)` → `b.x += b.vx`) reddens
 the bolt-seam and win-clean-run pins; giving both eras the jet's `thrust`
 reddens the law/canary, law/order and eras-table pins; zeroing the ring's
@@ -79,6 +92,10 @@ pass-through radius (`< 169` → `< 0`) reddens the transform, win and
 score-hop pins; raising era I's `fireEvery` 16→20 reddens the cadence count.
 (16→17 does NOT redden it — the count over the 96-tick window is unchanged,
 which is exactly why the pin counts bolts across a window instead of one gap.)
+Engine-voice mutations: `DUCK_SCALE` 0.45→1 reddens the duck pins; dropping
+the ratio clamp (`Math.min(1, sp / top)` → `sp / top`) reddens the clamp pin;
+swapping the two eras' `f0` reddens the jet-above-prop and hop-steps-up pins;
+deleting `duckTicks = DUCK_TICKS` from the shell reddens the shell duck pin.
 
 ## Honest gaps (the remaining laws — one slice each)
 
@@ -100,6 +117,14 @@ which is exactly why the pin counts bolts across a window instead of one gap.)
 - **Engine voice between shots**: no sustained-voice primitive in
   AudioController yet — the craft are silent in cruise; a prop whir / jet
   roar loop is a gap (ART.md wants a sound on every action; cruise is one).
+  **STRUCK — shipped this session (#7476 item 4)**: the note was stale —
+  AudioController has had the dual-saw `startLoopEngine` since #3300, and
+  ERA HOP now drives it: a prop whir under CANARY / a jet roar under TERN,
+  pitch + lowpass + gain riding the speed ratio, a blade-pass wobble, the
+  guns ducking the bed for ~83 ms per shot, the transform audible as a
+  pitch/filter step, and the bed stopping on pause, game-over and unmount.
+  The law lives in a pure `engineVoice.js` so erahopcheck pins it without a
+  browser; sim laws untouched.
 - **Bonus table depth**: no chain bonuses, no extra life at a score
   threshold — the original pays a table; slice 1 pays the flat score.
 - **Era ladder length**: the ring opens after era-I wave one only. The

@@ -16,9 +16,10 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, ERAS, W, H, FIXED_DT } from './sim.js'
 import { plan } from './bot.js'
 import { SFX } from './sounds.js'
+import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, speedRatio, engineVoice } from './engineVoice.js'
 import { paintWorld, paintHud, drawCanary, drawTern, drawHornet, drawRing, drawBoom, text5, textWidth } from './art.js'
 
 const SIM_MS = FIXED_DT
@@ -60,6 +61,10 @@ const EraHopGame = () => {
         let parts = []
         let booms = []
         let topScore = 0
+        // #7476 item 4 — the engine voice: the loop engine's lifecycle and the
+        // shot-duck countdown, both frame-local.
+        let engineOn = false
+        let duckTicks = 0
         try { topScore = Number(localStorage.getItem('arcade.erahop.top') || 0) || 0 } catch { /* private mode */ }
 
         const playSfx = (id) => {
@@ -87,6 +92,9 @@ const EraHopGame = () => {
             while (s.events.length) {
                 const e = s.events.shift()
                 if (e.t === 'shot') {
+                    // #7476 item 4 — the guns sit on top of the engine bed:
+                    // every shot ducks the sustained voice for a few ticks.
+                    duckTicks = DUCK_TICKS
                     if (audible) playSfx(e.era === 2 ? 'shot2' : 'shot1')
                 } else if (e.t === 'kill') {
                     booms.push({ x: e.x, y: e.y, age: 0, era: e.era })
@@ -215,7 +223,12 @@ const EraHopGame = () => {
             if (!last) last = ts
             const ft = Math.min(ts - last, 250)
             last = ts
-            if (pausedRef.current) return
+            if (pausedRef.current) {
+                // the bed must not drone over the pause menu — stop it; the
+                // next playing frame restarts it at whatever law is current.
+                if (engineOn) { audioController.stopLoopEngine(); engineOn = false }
+                return
+            }
             if (contractHoldsLoop()) acc = 0
             else {
                 acc += ft
@@ -231,6 +244,24 @@ const EraHopGame = () => {
                         finish(gs)
                     }
                 }
+            }
+            // ---- engine voice (#7476 item 4): the sustained bed under the SFX ----
+            // Only while a human run is alive: attract stays silent, death fades
+            // the ratio to idle, the end of the run stops the cabinet. The law
+            // follows the era (the transform is audible as a pitch/filter step),
+            // the ratio follows the player's speed, duckTicks follows the guns.
+            const voiceWanted = screenRef.current === 'play' && gs && !gs.end
+            if (voiceWanted) {
+                if (!engineOn) engineOn = audioController.startLoopEngine(ENGINE_LAWS[gs.era].f0, ENGINE_MAX_GAIN)
+                if (engineOn) {
+                    const law = ENGINE_LAWS[gs.era]
+                    const v = engineVoice(law, ts / 1000, speedRatio(gs.player.vx, gs.player.vy, ERAS[gs.era].top), duckTicks)
+                    duckTicks = duckTicks > 0 ? duckTicks - 1 : 0
+                    audioController.setLoopEngine(v.freq, v.gain, v.cut, v.cents)
+                }
+            } else if (engineOn) {
+                audioController.stopLoopEngine()
+                engineOn = false
             }
             paint()
         }
@@ -369,6 +400,7 @@ const EraHopGame = () => {
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
             cancelAnimationFrame(raf)
+            if (engineOn) { audioController.stopLoopEngine(); engineOn = false }
             canvas.remove()
         }
     }, [])
