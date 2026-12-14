@@ -110,6 +110,7 @@ const Bob = () => {
                 else if (e.type === 'snail') say('SPLASH! SNAIL')
                 else if (e.type === 'blubbaWarn') { say('HURRY UP!'); audioController.playTone(990, 0.08, 'square', 0.08); audioController.playTone(990, 0.08, 'square', 0.06, 0.1) }
                 else if (e.type === 'blubba') { say('BARON VON BLUBBA!'); audioController.playSweep(160, 90, 0.5, 'sawtooth', 0.09); shake = 6 }
+                else if (e.type === 'blubbaHeat') audioController.playSweep(240, 660, 0.35, 'sawtooth', 0.045)
                 else if (e.type === 'bossHit') { audioController.playNoise(0.08, 0.07); burst(e.x, e.y, 8, '#e08fff') }
                 else if (e.type === 'bossKill') { say('BOSS DOWN +' + e.pts); audioController.playSweep(220, 1400, 0.5, 'square', 0.1); shake = 10 }
                 else if (e.type === 'doorOpen') { say('DOOR OPEN!'); audioController.playSweep(520, 1040, 0.3, 'triangle', 0.07) }
@@ -597,20 +598,47 @@ const Bob = () => {
             ctx.moveTo(it.x + 2, it.y - 7); ctx.lineTo(it.x - 3, it.y + 1); ctx.lineTo(it.x, it.y + 1); ctx.lineTo(it.x - 2, it.y + 7); ctx.lineTo(it.x + 3, it.y - 1); ctx.lineTo(it.x, it.y - 1)
             ctx.closePath(); ctx.fill()
         }
+        // The pressure tell (#7382): the sim owns b.spd — the frame only
+        // reads it. heat 0 = the pinned entry speed (cool blue); heat 1 =
+        // the ramp cap (the game's own flame tone), speed lines against the
+        // heading, wings at double time. A hand-placed Blubba (test rigs)
+        // has no spd yet — ?? keeps it cool until the first step sets it.
+        const mixHex = (a, b, t) => {
+            const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
+            const r = Math.round(((pa >> 16) & 255) + (((pb >> 16) & 255) - ((pa >> 16) & 255)) * t)
+            const g = Math.round(((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * t)
+            const bl = Math.round((pa & 255) + ((pb & 255) - (pa & 255)) * t)
+            return `rgb(${r},${g},${bl})`
+        }
         const drawBlubba = (b) => {
+            const heat = Math.min(1, Math.max(0,
+                ((b.spd ?? CFG.blubbaSpd) - CFG.blubbaSpd) / (CFG.blubbaRampCap - CFG.blubbaSpd)))
+            if (heat > 0.04) {
+                ctx.strokeStyle = `rgba(159,196,255,${(0.2 + 0.5 * heat).toFixed(2)})`
+                ctx.lineWidth = 2
+                const len = 6 + 10 * heat
+                for (const off of [-4, 0, 4]) {
+                    ctx.beginPath()
+                    ctx.moveTo(b.x - b.dx * 12 - b.dy * off, b.y - b.dy * 12 + b.dx * off)
+                    ctx.lineTo(b.x - b.dx * (12 + len) - b.dy * off, b.y - b.dy * (12 + len) + b.dx * off)
+                    ctx.stroke()
+                }
+                ctx.lineWidth = 1
+            }
             ctx.fillStyle = '#141f4d'
             ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = (gs.tick >> 3) % 2 === 0 ? '#5f8fff' : '#3f5fd0'
+            const pulse = (gs.tick >> 3) % 2 === 0 ? '#5f8fff' : '#3f5fd0'
+            ctx.fillStyle = heat > 0 ? mixHex(pulse, '#ff5d2f', heat) : pulse
             ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = 'rgba(63,95,208,0.6)'
-            const wf = (gs.tick >> 2) % 2
+            ctx.fillStyle = heat > 0.5 ? 'rgba(255,93,47,0.5)' : 'rgba(63,95,208,0.6)'
+            const wf = (gs.tick >> (heat >= 0.5 ? 1 : 2)) % 2
             ctx.beginPath(); ctx.ellipse(b.x - 11, b.y - 2 + wf, 5, 3, -0.6, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.ellipse(b.x + 11, b.y - 2 + wf, 5, 3, 0.6, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = '#fff'
             ctx.beginPath(); ctx.arc(b.x - 3, b.y - 2, 2.4, 0, Math.PI * 2); ctx.arc(b.x + 3, b.y - 2, 2.4, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = '#0b0b1c'
             ctx.fillRect(b.x - 3.6, b.y - 2.6, 1.4, 1.6); ctx.fillRect(b.x + 2.2, b.y - 2.6, 1.4, 1.6)
-            ctx.fillStyle = '#1a1a3f'
+            ctx.fillStyle = heat > 0.5 ? '#3d0b0b' : '#1a1a3f'
             ctx.beginPath(); ctx.arc(b.x, b.y + 3, 3, 0, Math.PI); ctx.fill()
         }
 
