@@ -3549,9 +3549,13 @@ session's ship, the rest are the work list:
   blobs along the wake; WR64 throws water in SHEETS — a directional roost fan
   off the sponsons in a carve, a transom roost under acceleration, a nose
   sheet on touchdown. Nothing arcs off the hull at 60 km/h.
-- **Sun glitter is a diamond lattice.** At grazing angles the glitter
-  resolves into a regular screen-door grid on the water (right of frame in
-  every sunny shot); it should break into irregular sparkle, not tile.
+- **Sun glitter is a diamond lattice — SHIPPED (#7444 item 3).** At grazing
+  angles the glitter used to resolve into a regular screen-door grid on the
+  water (right of frame in every sunny shot). The fragment sea now domain-
+  warps the ripple field (coarse wind-drift wander, wavefronts off parallel)
+  and gates the tight specular lobe with a seeded two-octave noise field, so
+  sparkle lands as scattered points instead of tiling. Render-only: heights,
+  the ridden surface and every pin untouched.
 - **Phone-width toasts collide with the side HUD.** A long toast ("MISS —
   THROTTLE DOWN" at 390 px) paints across the SCORE and SPEED boxes; the top
   band needs its own row or a width cap at phone widths.
