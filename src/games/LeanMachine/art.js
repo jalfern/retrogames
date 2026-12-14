@@ -4,7 +4,7 @@
 // silhouette we drew ourselves. Everything is generated in code; no assets,
 // nothing borrowed from the original's sprites.
 
-import { W, H, SEG_LEN, SEGS, LOOP, MAX_SPEED } from './sim.js'
+import { W, H, SEG_LEN, SEGS, LOOP, MAX_SPEED, WIPE_TICKS } from './sim.js'
 
 const CAM_H = 1000 // camera height above the tarmac, world units
 const CAM_DEPTH = 0.84 // 1/tan(fov/2), fov 100°
@@ -244,13 +244,31 @@ export function paintWorld(ctx, s, tick) {
 
 function drawBike(ctx, s, tick) {
     const grip = s.speed / MAX_SPEED
-    const bx = W / 2 + s.lean * 16
+    // the wipeout (#7486 gap 2): tb = 1 is mid-tumble, it eases to 0 over the
+    // last WIPE_TICKS/4 ticks — the recovery beat where the bars come back.
+    const tb = s.wipe > 0 ? Math.min(1, s.wipe / (WIPE_TICKS / 4)) : 0
+    const wob = Math.sin(tick * 0.5) * 0.55 * tb // the tumble wobble
+    const bx = W / 2 + s.lean * 16 + Math.sin(tick * 0.34) * 13 * tb // slide
     const by = H - 54 + Math.sin(tick * 0.4) * grip * 1.5 // engine shimmer, juice only
+        - Math.abs(Math.sin(tick * 0.62)) * 7 * tb // the hop out of the contact
     const flicker = s.invuln > 0 && (s.tick % 8) < 4
     ctx.save()
     ctx.translate(bx, by)
-    ctx.rotate(s.lean * 0.38)
+    ctx.rotate(s.lean * 0.38 * (1 - tb) + wob)
     if (flicker) ctx.globalAlpha = 0.35
+    // wipeout sparks — magenta scrape off the tarmac while the bike is down
+    if (tb > 0.25) {
+        ctx.lineWidth = 2
+        for (let i = 0; i < 6; i++) {
+            const a = (tick * 0.21 + i * 1.047) % (Math.PI * 2)
+            const r = 20 + ((tick * 3 + i * 17) % 26)
+            ctx.strokeStyle = i % 2 ? 'rgba(255,59,107,0.7)' : 'rgba(142,246,255,0.55)'
+            ctx.beginPath()
+            ctx.moveTo(Math.cos(a) * r, 14 + Math.sin(a) * r * 0.35)
+            ctx.lineTo(Math.cos(a) * (r + 9), 14 + Math.sin(a) * (r + 9) * 0.35)
+            ctx.stroke()
+        }
+    }
     // speed streaks
     if (grip > 0.72) {
         ctx.strokeStyle = 'rgba(142,246,255,0.3)'
@@ -293,13 +311,15 @@ function drawBike(ctx, s, tick) {
     ctx.fillStyle = CYAN
     ctx.fillRect(-20 + hx, -17, 5, 6)
     ctx.fillRect(15 + hx, -17, 5, 6)
-    // rider: jacket, leaning further with the bike
-    const sh = s.lean * 7
+    // rider: jacket, leaning further with the bike — mid-wipeout the body is
+    // thrown off the seat and the arms flail for the bars that aren't there
+    const sh = s.lean * 7 * (1 - tb) + Math.sin(tick * 0.55) * 5 * tb
+    const flail = Math.sin(tick * 0.7) * 7 * tb
     ctx.fillStyle = '#181828'
     ctx.beginPath()
     ctx.moveTo(-11, 2)
-    ctx.lineTo(-9 + sh, -24)
-    ctx.lineTo(9 + sh, -24)
+    ctx.lineTo(-9 + sh, -24 - 4 * tb)
+    ctx.lineTo(9 + sh, -24 - 4 * tb)
     ctx.lineTo(11, 2)
     ctx.closePath(); ctx.fill()
     // spine stripe
@@ -309,18 +329,18 @@ function drawBike(ctx, s, tick) {
     ctx.moveTo(sh * 0.6, -22)
     ctx.lineTo(0, 0)
     ctx.stroke()
-    // arms to the bars
+    // arms to the bars (or reaching for them mid-tumble)
     ctx.strokeStyle = '#181828'
     ctx.lineWidth = 5
-    ctx.beginPath(); ctx.moveTo(-8 + sh, -20); ctx.lineTo(-16 + hx, -15); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(8 + sh, -20); ctx.lineTo(16 + hx, -15); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(-8 + sh, -20); ctx.lineTo(-16 + hx, -15 - 16 * tb + flail); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(8 + sh, -20); ctx.lineTo(16 + hx, -15 - 16 * tb - flail); ctx.stroke()
     // helmet
     ctx.fillStyle = INK
     ctx.beginPath()
-    ctx.arc(sh * 1.2, -31, 8, 0, Math.PI * 2)
+    ctx.arc(sh * 1.2, -31 - 3 * tb, 8, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = MAGENTA
-    ctx.fillRect(sh * 1.2 - 2, -39, 4, 8) // the stripe on the back of the helmet
+    ctx.fillRect(sh * 1.2 - 2, -39 - 3 * tb, 4, 8) // the stripe on the back of the helmet
     ctx.restore()
     ctx.globalAlpha = 1
 }
@@ -361,6 +381,12 @@ export function paintHud(ctx, s) {
         ctx.globalAlpha = Math.min(1, s.stageFlash / 30)
         text(ctx, `STAGE ${s.stage}`, W / 2, 122, 30, MAGENTA)
         text(ctx, STAGE_NAMES[s.stage - 1] || 'THE ROAD AHEAD', W / 2, 150, 15, CYAN)
+        ctx.globalAlpha = 1
+    }
+    // the wipeout callout — the tumble announces itself, then the recovery
+    if (s.wipe > 0) {
+        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(s.tick * 0.5)
+        text(ctx, 'WIPEOUT!', W / 2, 64, 24, MAGENTA)
         ctx.globalAlpha = 1
     }
     // off-road warning
