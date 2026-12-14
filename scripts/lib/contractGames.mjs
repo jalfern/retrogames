@@ -131,10 +131,11 @@ const PATTERNS = {
     // throw the arcing torch on its own cadence. Deaths respawn and the run
     // keeps hashing, contra-style.
     'armor-optional': (i) => ({ right: i % 47 < 40, left: i % 47 >= 42 && i % 47 < 45, up: i % 61 < 8, b: i % 29 < 2 }),
-    // #7428: the basin — wander north and fire the rack; the tank is finite,
-    // so every soak run ends in done (a dry crash), and the hashes stay
-    // deterministic.
-    'sandstorm-sortie': (i) => ({ up: i % 41 < 32, right: i % 97 < 38, left: i % 97 >= 52 && i % 97 < 74, a: i % 19 < 6 }),
+    // #7428: the basin — the measured route: diagonal in, north leg, coast to
+    // a stop ON the DEPOT F1 pad (settles 9.8 px from the center, radius 38),
+    // then hover and fire the rack. The tank is finite, so the pattern sips:
+    // fuel caps at 100 and the run never ends — 600 ticks of live hashes.
+    'sandstorm-sortie': (i) => (i < 100 ? { up: true, left: true } : i < 305 ? { up: true } : i < 360 ? {} : { a: i % 17 < 6 }),
     qbert: (i) => ({ left: i % 43 < 18 && i % 89 < 50, right: i % 43 >= 20 && i % 43 < 38, up: i % 29 < 14, down: i % 29 >= 15 && i % 29 < 28, a: i % 31 < 2 }),
     'comet-drift': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),
     'comet-drift-hd': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),

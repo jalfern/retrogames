@@ -358,6 +358,16 @@ const SandstormSortieGame = () => {
                     }
                 },
                 start: () => startPlay(),
+                // the DebugKit's cheats, on the hook too: a QA bot needs to
+                // see the depot glow and the crash without flying the basin
+                warp: (where) => {
+                    if (!gs || gs.phase !== 'play') return false
+                    const p = where === 'depot' ? MAP.depot : where === 'mast' ? { x: MAP.mast.x, y: MAP.mast.y + 150 } : MAP.start
+                    gs.heli.x = p.x; gs.heli.y = p.y; gs.heli.vx = 0; gs.heli.vy = 0
+                    if (where === 'mast') gs.heli.face = -Math.PI / 2
+                    return true
+                },
+                dry: () => { if (gs && gs.phase === 'play') { gs.fuel = 2; return true } return false },
                 hash: () => (gs ? stateHash(gs) : 0),
                 gameTime: () => (gs ? gs.tick / 60 : 0),
                 simSleep: (secs) => new Promise((res) => {
