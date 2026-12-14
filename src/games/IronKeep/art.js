@@ -29,10 +29,13 @@ export function shadePixel(u, f) {
 // Pre-shaded copies of one bitmap. The renderer picks a level from distance and
 // blits texels with zero arithmetic — this is what makes a software raycaster hit
 // 60fps in JS. Level 0 is brightest, SHADES-1 is the fog floor.
-export function shadeTable(src, transparent = false) {
+// `drop` is how far the floor falls from full light: walls/floors keep 0.88 (the
+// 12% fog), sprites take 0.62 (a 38% floor) so a legionary at the fog edge still
+// reads as a figure instead of merging into the dim wall behind it (#7307 gap 2).
+export function shadeTable(src, transparent = false, drop = 0.88) {
     const out = []
     for (let i = 0; i < SHADES; i++) {
-        const f = 1 - (i / (SHADES - 1)) * 0.88
+        const f = 1 - (i / (SHADES - 1)) * drop
         const t = new Uint32Array(src.length)
         for (let k = 0; k < src.length; k++) {
             if (transparent && src[k] === 0) continue
@@ -823,7 +826,7 @@ export function buildArt() {
         const frames = meta.frames || [null]
         for (const f of frames) {
             const g = f ? make(f) : make()
-            variants[f || 'base'] = { w: g.w, h: g.h, p: g.p, shades: shadeTable(g.p, true) }
+            variants[f || 'base'] = { w: g.w, h: g.h, p: g.p, shades: shadeTable(g.p, true, 0.62) }
         }
         sprites[name] = { meta, variants }
     }
