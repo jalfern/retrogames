@@ -1,0 +1,10 @@
+QA (mini): art & fidelity pass — ranked critique (RETRO bar, docs/ART.md)
+
+Evidence: `shots/7222/before-bootcard.png` (1280×720, scale 1, `--no-start`, settle 1500ms — the boot card is this title's attract screen) + `before-phone.png` (390×844, scale 2, `--no-start`, settle 1500ms), against `src/components/DosShell.jsx` (compact #6817 two-halves law, `renderLegendRow`, the sheet row's `[KEYS]` marker). The phone shot also catches the shared #1147 rotate hint in some boots — timing-dependent, not this pass's surface.
+
+1. **Phone sheet-verb row clips both edges.** ULTIMA V ships fifteen unbar letter verbs (D F G I K L M P R U V W X Z Q) beside the eight bar verbs. The #6817 two-balanced-halves law splits a 15-item row 8/7 — the 8-item line is wider than the 390px surface, so a centered nowrap line clips the `[KEYS]` marker and the "D" verb off the left edge and the "P PUSH" verb off the right edge — the boot card teaches only half the sheet's meaning. The bar row (8 items → 4+4) is fine and renders fully; the sheet row is the broken one. Fix: for rows longer than 8 items, chunk the compact lines at 4 per line instead of halving — every line fits the surface, no stranded tail; desktop (non-compact) keeps the free-wrap single-string path byte-identical.
+2. Desktop boot card reads polished — copper register, "LOADING DOSBOX" bar, starfield + night-air ramp, mountain silhouette, hairline, balanced two-half legend. No top-level gap.
+3. Portrait-phone rotate hint (#1147 / #1673, shared chrome) covers the card on some boots — by design, out of this pass's ownership. Left alone.
+4. Guest-boot golden shot not taken — the guest boot is timing-dependent and is not the ULTIMA V boot card this pass targets. Noted, not shipped.
+
+Fix for #1 (`renderLegendRow`, compact branch only): rows longer than 8 chunk at 4 items per line instead of two balanced halves — `sheetItems.length` 15 → lines of 4/4/4/3, every line fits the 390px surface, `[KEYS]` marker + "D" and tail verbs read fully. Desktop gains nothing (the compact branch is never taken there) — pixel-diff of the before/after boot card confirms the desktop legend renders byte-identical.
