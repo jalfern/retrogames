@@ -37,6 +37,14 @@ const PAL = {
     skin: '#d8a878', skinShade: '#b88858',
     hair: '#33241c', cap: '#7a2838',
     boot: '#5a4a3c',
+    // the guard (stage 2b): steel over dark cloth — the prince in reverse.
+    // Where the prince is white tunic and crimson sash, the guard is iron and
+    // night, so the duel reads at a glance: light answers dark.
+    armor: '#50506e', armorShade: '#383850', armorDark: '#2a2a40',
+    helm: '#62627e', helmDark: '#44445c',
+    guardCloth: '#3c3450',
+    blade: '#d8e0f0', bladeDark: '#9aa4bc',
+    shieldFace: '#5c4c30', shieldRim: '#8a7448',
     hud: '#e8d060', hudDim: '#8a8ab0',
     flask: '#d04050', flaskEmpty: '#3a3040',
 }
@@ -539,6 +547,122 @@ function drawPrinceAt(ctx, g, a) {
     drawChain(ctx, a.beard, 3.4, 1.1, PAL.hair, PAL.hair)
 }
 
+// ---- the guard ------------------------------------------------------------------
+
+// The guard shares the prince's skeleton and wears it inverted: iron over dark
+// cloth, a helm where the prince has a cap, a round shield on the far arm and
+// the scimitar on the near one — the blade rides the near forearm's angle, so
+// the pose tables ARE the sword's trajectory (wind-up holds it high, the slash
+// carries it through the hit window). A struck guard flashes: the harness goes
+// white-hot for a few ticks, the only light he ever gives.
+function drawGuardAt(ctx, gd, ga) {
+    const pose = ga.pose
+    const sk = skeleton(pose)
+    ctx.save()
+    ctx.translate(gd.x, gd.y)
+    // contact shadow — he never leaves his floor
+    ctx.fillStyle = 'rgba(6,6,16,0.32)'
+    ctx.beginPath(); ctx.ellipse(0, -1.5, 14.5, 3.8, 0, 0, 6.283); ctx.fill()
+    ctx.scale(ga.facing >= 0 ? 1 : -1, 1)
+
+    const flash = gd.hurtT > 16 && !gd.dead
+    const armor = flash ? '#9a9ec2' : PAL.armor
+    const armorSh = flash ? '#7c80a4' : PAL.armorShade
+    const cloth = flash ? '#6a6488' : PAL.guardCloth
+
+    // far limbs first, in shadow — the shield arm
+    limbPath(ctx, sk.chest, sk.elbR, 5, cloth)
+    limbPath(ctx, sk.elbR, sk.handR, 4.2, cloth)
+    limbPath(ctx, sk.hip, sk.knR, 6.4, armorSh)
+    limbPath(ctx, sk.knR, sk.footR, 5, PAL.armorDark)
+
+    // torso: the harness — heavier stroke than the prince's tunic, plus a
+    // breast plate and a belt; the skirt is dark cloth
+    limbPath(ctx, sk.hip, sk.chest, 12.5, armor)
+    ctx.fillStyle = cloth
+    ctx.beginPath()
+    ctx.moveTo(sk.hip.x - 6.5, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 6.5, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 9, sk.hip.y + 9)
+    ctx.lineTo(sk.hip.x - 9, sk.hip.y + 9)
+    ctx.closePath(); ctx.fill()
+    // breast plate: a lit band across the chest
+    limbPath(ctx, { x: sk.chest.x - 3, y: sk.chest.y + 1 }, { x: sk.chest.x + 4, y: sk.chest.y + 6 }, 6, flash ? '#c0c4e0' : PAL.helm)
+    // belt
+    ctx.fillStyle = PAL.armorDark
+    ctx.fillRect(sk.hip.x - 7.5, sk.hip.y - 4, 15, 4.5)
+
+    // near leg
+    limbPath(ctx, sk.hip, sk.knL, 6.8, armor)
+    limbPath(ctx, sk.knL, sk.footL, 5.4, PAL.armorDark)
+    ctx.fillStyle = PAL.armorDark
+    ctx.beginPath(); ctx.ellipse(sk.footL.x + 3, sk.footL.y + 1, 5.4, 2.7, 0, 0, 6.283); ctx.fill()
+
+    // head: the helm — dome, nasal bar over the face, a short crest ridge
+    ctx.fillStyle = PAL.helm
+    ctx.beginPath(); ctx.arc(sk.head.x, sk.head.y, 6.6, 0, 6.283); ctx.fill()
+    ctx.fillStyle = PAL.helmDark
+    ctx.beginPath(); ctx.arc(sk.head.x, sk.head.y - 1.2, 6.6, Math.PI * 1.02, Math.PI * 1.98); ctx.fill()
+    ctx.fillRect(sk.head.x - 6.6, sk.head.y - 3.2, 13.2, 2.4)
+    // nasal: the bar down the face's front edge
+    ctx.fillStyle = PAL.helm
+    ctx.fillRect(sk.head.x + 3.4, sk.head.y - 2.6, 2.2, 6.4)
+    // eye slit — a dark line under the brow, facing forward
+    ctx.fillStyle = '#14141f'
+    ctx.fillRect(sk.head.x + 1.2, sk.head.y - 0.6, 4.6, 1.6)
+    // crest ridge
+    ctx.strokeStyle = PAL.helmDark
+    ctx.lineWidth = 2.2
+    ctx.beginPath(); ctx.moveTo(sk.head.x - 5, sk.head.y - 5.4); ctx.quadraticCurveTo(sk.head.x, sk.head.y - 9.4, sk.head.x + 5, sk.head.y - 5.4); ctx.stroke()
+
+    // near arm over the torso — the sword arm
+    limbPath(ctx, sk.chest, sk.elbL, 5.4, cloth)
+    limbPath(ctx, sk.elbL, sk.handL, 4.4, cloth)
+
+    // the scimitar: crossguard at the hand, a curved blade carried on the
+    // forearm's angle; the wind-up's held beat gets a glint on the tip so the
+    // telegraph reads even in the torch shadows
+    const a2 = pose.shL + pose.elL
+    const dx = Math.sin(a2)
+    const dy = Math.cos(a2)
+    const px = Math.cos(a2)
+    const py = -Math.sin(a2)
+    const hx = sk.handL.x
+    const hy = sk.handL.y
+    ctx.strokeStyle = PAL.bladeDark
+    ctx.lineWidth = 2.6
+    ctx.beginPath(); ctx.moveTo(hx - px * 4, hy - py * 4); ctx.lineTo(hx + px * 4, hy + py * 4); ctx.stroke()
+    ctx.strokeStyle = flash ? '#ffffff' : PAL.blade
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(hx + dx * 2, hy + dy * 2)
+    ctx.quadraticCurveTo(hx + dx * 13 + px * 2.5, hy + dy * 13 + py * 2.5, hx + dx * 25, hy + dy * 25)
+    ctx.stroke()
+    if (ga.clip === 'guardWind' && CFG.GUARD_WIND - gd.windT >= 8 && !gd.dead) {
+        // the held beat: the tip catches the torch light
+        const gx = hx + dx * 25
+        const gy = hy + dy * 25
+        ctx.fillStyle = 'rgba(255,240,200,0.85)'
+        ctx.beginPath(); ctx.arc(gx, gy, 1.8, 0, 6.283); ctx.fill()
+        ctx.strokeStyle = 'rgba(255,240,200,0.35)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.arc(gx, gy, 4.4, 0, 6.283); ctx.stroke()
+    }
+
+    // the round shield rides the far forearm, a half-step outside it
+    const sx = sk.handR.x + Math.sin(pose.shR + pose.elR) * 3
+    const sy = sk.handR.y + Math.cos(pose.shR + pose.elR) * 3
+    ctx.fillStyle = PAL.shieldFace
+    ctx.beginPath(); ctx.arc(sx, sy, 7.4, 0, 6.283); ctx.fill()
+    ctx.strokeStyle = PAL.shieldRim
+    ctx.lineWidth = 1.8
+    ctx.beginPath(); ctx.arc(sx, sy, 7.4, 0, 6.283); ctx.stroke()
+    ctx.fillStyle = PAL.shieldRim
+    ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, 6.283); ctx.fill()
+
+    ctx.restore()
+}
+
 function drawChain(ctx, chain, w0, w1, col, colDark) {
     const n = chain.nodes.length
     ctx.strokeStyle = col
@@ -631,8 +755,23 @@ export function drawScene(ctx, g, a, opts = {}) {
     drawTorches(ctx, g, camX, opts)
     drawBanners(ctx, g, camX)
     drawDust(ctx, g, camX, opts)
+    // world-space actors ride the camera with the tiles: the third court is
+    // wider than the viewport, so prince, guards and shadows scroll (the first
+    // two courts never scroll — camX is 0 there — but the transform is uniform,
+    // and the grid's own origin is GRID_Y, the same offset the tiles take)
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
     drawShadow(ctx, g)
+    if (opts.guardAnims) {
+        // one anim controller per guard; a frame can race a court swap (the
+        // controller array is rebuilt in update, draw may run first) — skip
+        // until it is in step rather than draw an undefined pose
+        for (let i = 0; i < g.guards.length; i++) {
+            if (opts.guardAnims[i]) drawGuardAt(ctx, g.guards[i], opts.guardAnims[i])
+        }
+    }
     drawPrinceAt(ctx, g, a)
+    ctx.restore()
     // vignette — the court's darkness closes in at the edges
     if (!opts.lite) {
         const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.52, VW / 2, VH / 2, VH * 1.06)

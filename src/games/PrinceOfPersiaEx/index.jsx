@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { makeGame, step, cloneGame, clockText, stateHash, CFG } from './sim.js'
-import { makeAnim, stepAnim } from './anim.js'
+import { makeAnim, stepAnim, makeGuardAnim, stepGuardAnim } from './anim.js'
 import { makeDemo, demoInput } from './planner.js'
 import { drawScene, VW, VH, fitAttractFont } from './art.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -16,10 +16,11 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'TWO COURTS — ONE HOUR, NO LIVES',
+    'THREE COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
     'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
+    'THE GUARD WINDS UP BEFORE HE STRIKES — ↑ BLOCKS, X STRIKES BACK',
     'PRESS ANY KEY TO START',
 ]
 
@@ -28,6 +29,7 @@ const DEATH_WHY = {
     time: 'THE SANDS RUN OUT',
     void: 'THE SHAFT IS BOTTOMLESS',
     spike: 'IMPALED ON THE SPIKES',
+    guard: 'CUT DOWN AT THE POST',
 }
 
 const PrinceOfPersiaExGame = () => {
@@ -56,6 +58,14 @@ const PrinceOfPersiaExGame = () => {
 
         let g = makeGame(0)
         let anim = makeAnim()
+        // stage 2b: one animation controller per guard, indexed like g.guards —
+        // rebuilt only when the guard count changes (a restart within a court
+        // keeps the controller; the pose blends from whatever it was doing)
+        let guardAnims = []
+        const syncGuardAnims = () => {
+            while (guardAnims.length < g.guards.length) guardAnims.push(makeGuardAnim())
+            if (guardAnims.length > g.guards.length) guardAnims.length = g.guards.length
+        }
         const demo = makeDemo()
         // #7243: the sim is authored — no randomness reaches state(), so the
         // feedback state carries no seed (the same argument PoP #1473 makes)
@@ -64,11 +74,15 @@ const PrinceOfPersiaExGame = () => {
         let attractT = 0
         let endAttract = 0
         let endSeen = false
+        // the end card confirms on a FRESH press (see handleKeyDown): a key
+        // held through the win — auto-repeat keeps firing keydown — must not
+        // insta-restart the run under the player's foot
+        let endKey = false
         // the contract's seed rides through reset() and into state() — the
         // stage-1 sim is authored (nothing consumes it yet), but the recorder
         // and the determinism pins read it like every other title (#377)
         let contractSeed = 0
-        const keys = { left: false, right: false, up: false, down: false, jump: false }
+        const keys = { left: false, right: false, up: false, down: false, jump: false, strike: false }
 
         const readInputs = () => ({ ...keys })
 
@@ -90,6 +104,7 @@ const PrinceOfPersiaExGame = () => {
             anim = makeAnim()
             Object.assign(demo, makeDemo())
             endSeen = false
+            endKey = false
         }
 
         const handleKeyDown = (e) => {
@@ -112,11 +127,19 @@ const PrinceOfPersiaExGame = () => {
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             if (attract) startAttract()
+            // a FRESH press of a verb (not an auto-repeat of a held key) after
+            // the end card confirms the restart; the held state is read before
+            // the assignment below flips it
+            const fresh = (e.code === 'Space' && !keys.jump) || (e.code === 'ArrowLeft' && !keys.left) || (e.code === 'ArrowRight' && !keys.right)
+            if (fresh && endSeen) endKey = true
             if (e.code === 'Space') { keys.jump = true; e.preventDefault() }
             if (e.code === 'ArrowLeft') { keys.left = true; e.preventDefault() }
             if (e.code === 'ArrowRight') { keys.right = true; e.preventDefault() }
             if (e.code === 'ArrowUp') { keys.up = true; e.preventDefault() }
             if (e.code === 'ArrowDown') { keys.down = true; e.preventDefault() }
+            // the second verb: X on the keyboard, ⚔ on the pad (VirtualControls
+            // dispatches the same code); strike is edge-triggered in the sim
+            if (e.code === 'KeyX') { keys.strike = true; e.preventDefault() }
             if (!attract && e.code === 'KeyR' && (g.status === 'won' || g.status === 'lost')) restart()
         }
         const handleKeyUp = (e) => {
@@ -125,6 +148,7 @@ const PrinceOfPersiaExGame = () => {
             if (e.code === 'ArrowRight') keys.right = false
             if (e.code === 'ArrowUp') keys.up = false
             if (e.code === 'ArrowDown') keys.down = false
+            if (e.code === 'KeyX') keys.strike = false
         }
 
         // ---- audio off sim events (ART.md: a sound on every action) --------
@@ -137,6 +161,14 @@ const PrinceOfPersiaExGame = () => {
                 else if (ev.type === 'climb') audioController.playSweep(300, 460, 0.12, 'triangle', 0.07)
                 else if (ev.type === 'drop') audioController.playSweep(400, 220, 0.1, 'triangle', 0.06)
                 else if (ev.type === 'hurt') audioController.playSweep(300, 120, 0.22, 'sawtooth', 0.12)
+                // the duel (stage 2b): the guard's growl, his wind-up's rising
+                // tension, the parry's clang, steel on steel, and the fall
+                else if (ev.type === 'guardAlert') audioController.playTone(170, 0.1, 'square', 0.09)
+                else if (ev.type === 'guardWind') audioController.playSweep(220, 430, 0.32, 'sawtooth', 0.055)
+                else if (ev.type === 'parry') { audioController.playTone(1250, 0.07, 'square', 0.1); audioController.playNoise(0.05, 0.09) }
+                else if (ev.type === 'strike') audioController.playSweep(520, 210, 0.09, 'triangle', 0.07)
+                else if (ev.type === 'guardHit') { audioController.playTone(150, 0.08, 'square', 0.1); audioController.playNoise(0.04, 0.07) }
+                else if (ev.type === 'guardDown') audioController.playSweep(320, 70, 0.42, 'sawtooth', 0.1)
                 else if (ev.type === 'die') audioController.playDeath()
                 else if (ev.type === 'win') audioController.playFanfare()
                 else if (ev.type === 'clear') audioController.playTone(880, 0.12, 'square', 0.1)
@@ -173,18 +205,20 @@ const PrinceOfPersiaExGame = () => {
                 } else endAttract = 0
             } else {
                 if ((g.status === 'won' || g.status === 'lost') && !endSeen) endSeen = true
-                if (endSeen && (keys.jump || keys.right || keys.left)) restart()
+                if (endSeen && endKey) { endKey = false; restart() }
                 step(g, watchingRef.current ? demoInput(demo, g) : readInputs())
                 if (watchingRef.current && (g.status === 'won' || g.status === 'lost')) { watchingRef.current = false; setWatching(false); playWatchStop() }
             }
             stepAnim(anim, g)
+            syncGuardAnims()
+            for (let i = 0; i < g.guards.length; i++) stepGuardAnim(guardAnims[i], g.guards[i])
             sfx(before)
             ambience()
         }
 
         const draw = () => {
             ctx.clearRect(0, 0, VW, VH)
-            drawScene(ctx, g, anim, { attract, lite: LITE })
+            drawScene(ctx, g, anim, { attract, lite: LITE, guardAnims })
             ctx.textAlign = 'center'
             if (attract) {
                 const msg = ATTRACT_MSGS[Math.floor(attractT / 150) % ATTRACT_MSGS.length]
@@ -216,7 +250,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('BOTH COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('ALL THREE COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)
@@ -239,20 +273,24 @@ const PrinceOfPersiaExGame = () => {
         if (import.meta.env.DEV) {
             exposeGame({
                 id: 'prince-of-persia-ex',
-                buttons: ['up', 'down', 'left', 'right', 'a'],
+                buttons: ['up', 'down', 'left', 'right', 'a', 'strike'],
                 reset: (seed) => {
                     attract = false
                     setAttractUi(false)
                     contractSeed = (seed >>> 0) || 0
                     g = makeGame(0)
                     anim = makeAnim()
+                    guardAnims = []
                     Object.assign(demo, makeDemo())
                     endSeen = false
+                    endKey = false
                     return contractState()
                 },
                 tick: (pad) => {
-                    step(g, { left: !!pad.left, right: !!pad.right, up: !!pad.up, down: !!pad.down, jump: !!pad.a })
+                    step(g, { left: !!pad.left, right: !!pad.right, up: !!pad.up, down: !!pad.down, jump: !!pad.a, strike: !!pad.strike })
                     stepAnim(anim, g)
+                    syncGuardAnims()
+                    for (let i = 0; i < g.guards.length; i++) stepGuardAnim(guardAnims[i], g.guards[i])
                 },
                 state: contractState,
                 canvas: () => canvas,
@@ -265,9 +303,12 @@ const PrinceOfPersiaExGame = () => {
                     hang: g.p.state === 'hang', clock: g.clock,
                     events: g.events.length, clip: anim.clip,
                     deathReason: g.p.deathReason,
+                    // stage 2b: the duel's visible state for the browser driver
+                    strikeT: g.p.strikeT, block: g.p.block,
+                    guards: g.guards.map((gd) => ({ state: gd.state, hp: gd.hp, dead: gd.dead, x: +gd.x.toFixed(1), windT: gd.windT })),
                 }),
                 hash: () => stateHash(g),
-                goto: (i) => { attract = false; setAttractUi(false); g = makeGame(i); anim = makeAnim() },
+                goto: (i) => { attract = false; setAttractUi(false); g = makeGame(i); anim = makeAnim(); guardAnims = [] },
                 watching: () => watchingRef.current,
                 // stage a fatal fall — the browser driver's death/restart pin
                 // (five floors over solid ground; the sim does the rest)
@@ -279,6 +320,19 @@ const PrinceOfPersiaExGame = () => {
                     g.p.onGround = false
                     g.p.state = 'fall'
                     g.p.fallFrom = 4 * CFG.TILE
+                },
+                // stage the guard duel — the prince stands a stride from the
+                // post's guard (same staging the audit's scripted-duel pin uses)
+                duel: () => {
+                    const gd = g.guards[0]
+                    if (!gd) return
+                    g.p.x = gd.x - 30
+                    g.p.y = gd.y
+                    g.p.vx = 0
+                    g.p.vy = 0
+                    g.p.onGround = true
+                    g.p.state = 'idle'
+                    g.p.facing = 1
                 },
                 // stage a spike contact — the hazard pin: stand the prince on
                 // the first spike cell of the current court (the crown rule:
@@ -413,7 +467,7 @@ const PrinceOfPersiaExGame = () => {
                     </div>
                 )}
             </div>
-            <VirtualControls visible={!paused} />
+            <VirtualControls visible={!paused} secondAction={{ label: '⚔', code: 'KeyX' }} />
         </div>
     )
 }

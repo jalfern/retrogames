@@ -1,4 +1,4 @@
-// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1 + 2a of #7243).
+// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1 + 2a + 2b of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
@@ -8,10 +8,14 @@
 // twice to identical hashes. Stage 2a adds the second court: the void (a hole
 // in the floor row is a bottomless shaft — the fall is not caught and it
 // kills), the spikes (solid like stone, lethal on touch from flank or crown),
-// the moon terrace winnable by the brain, and the full two-court run to won
-// on one clock. The animation system is pinned too: every clip
-// samples finite, the run cycle is continuous, the sash trails the stride.
-// No browser, no DOM — sim/anim/levels/planner are pure by law.
+// the moon terrace winnable by the brain. Stage 2b adds the duel: the guard
+// patrols its post and alerts on sight, its wind-up is the readable telegraph,
+// Block held through the hit window parries and stuns the guard, Strike kills
+// it in GUARD_HP hits, the guard is the corridor wall (bodies do not pass
+// bodies), and the brain wins the guard post at full health. The animation
+// system is pinned too: every clip samples finite, the run cycle is continuous,
+// the sash trails the stride. No browser, no DOM — sim/anim/levels/planner are
+// pure by law.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -19,7 +23,7 @@ import { dirname, join } from 'node:path'
 import { makeGame, step, cloneGame, stateHash, clockText, isSolid, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
-import { LEVELS, LEVEL_COUNT } from '../src/games/PrinceOfPersiaEx/levels.js'
+import { LEVELS, LEVEL_COUNT, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
 
 let pass = 0, fail = 0
 const ok = (name, cond) => { if (cond) { pass++; console.log(`PASS ${name}`) } else { fail++; console.log(`FAIL ${name}`) } }
@@ -39,7 +43,19 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('two courts: NIGHT COURT then MOON TERRACE', LEVEL_COUNT === 2 && LEVELS[0].name === 'THE NIGHT COURT' && LEVELS[1].name === 'THE MOON TERRACE')
+    ok('three courts: NIGHT COURT, MOON TERRACE, GUARD POST',
+        LEVEL_COUNT === 3 && LEVELS[0].name === 'THE NIGHT COURT' &&
+        LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST')
+    ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
+        LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
+    // the guard glyph obeys the same floor law as P and E — a guard with no
+    // floor under it fails loudly at parse time (start/exit get valid floors
+    // here, so the guard is the only thing that can throw)
+    let guardThrew = false
+    try {
+        parse({ name: 'BAD', rows: ['.G.', '...', '###'] })
+    } catch { guardThrew = true }
+    ok('a guard with no floor under it throws', guardThrew)
     ok('start stands on floor', g.level.solid[(g.level.start.r + 1) * g.level.W + g.level.start.c] === 1)
     ok('exit stands on floor', g.level.solid[(g.level.exit.r + 1) * g.level.W + g.level.exit.c] === 1)
     ok('torches and banners parsed', g.level.torches.length === 2 && g.level.banners.length === 2)
@@ -285,27 +301,166 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the brain clears it unhurt', b.p.hp === CFG.startHP, `hp=${b.p.hp}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: both courts on one clock, through the advance, to won —
-    // and deterministic to the hash across two runs
+    // the whole run: all three courts on one clock, through the advances, to
+    // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
         const d = makeDemo()
         let t = 0
         let level = 0
-        let advanced = false
+        const visited = [0]
         while (c.status !== 'won' && c.status !== 'lost' && t < 60 * 60 * 6) {
             step(c, c.status === 'play' ? demoInput(d, c) : {})
-            if (c.levelIndex !== level) { level = c.levelIndex; advanced = true }
+            if (c.levelIndex !== level) { level = c.levelIndex; visited.push(level) }
             t++
         }
-        return { c, t, advanced }
+        return { c, t, visited }
     }
     const r1 = runChain()
-    ok('both courts fall to the brain on one clock', r1.c.status === 'won' && r1.advanced, `status=${r1.c.status} ticks=${r1.t}`)
+    ok('all three courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 3, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health', r1.c.p.hp === CFG.startHP && !hasEv(r1.c, 'restart'))
     const r2 = runChain()
     ok('the full run is deterministic', stateHash(r1.c) === stateHash(r2.c))
+}
+
+// ---- 8b. the duel: the guard post (stage 2b) -----------------------------------
+{
+    // Park the prince on the guard's floor, 30 px from the post — inside the
+    // trigger range, outside the body wall. The guard starts patrolling.
+    const post = () => {
+        const g = makeGame(2)
+        const gd = g.guards[0]
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        clearEv(g)
+        return { g, gd }
+    }
+
+    // the telegraph: sight alerts the guard, and the blade only lands
+    // GUARD_HIT0 ticks into the wind-up — never on the spot it sees him
+    {
+        const { g, gd } = post()
+        let alertAt = -1, windAt = -1, hitAt = -1
+        for (let i = 0; i < 120 && hitAt < 0; i++) {
+            step(g, {})
+            for (const e of g.events) {
+                if (e.type === 'guardAlert' && alertAt < 0) alertAt = i
+                if (e.type === 'guardWind' && windAt < 0) windAt = i
+                if (e.type === 'hurt' && hitAt < 0) hitAt = i
+            }
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('sight alerts the guard', alertAt >= 0 && alertAt <= 2, `alertAt=${alertAt}`)
+        ok('the wind-up telegraphs before the blade', windAt >= 0 && hitAt - windAt >= CFG.GUARD_HIT0,
+            `windAt=${windAt} hitAt=${hitAt}`)
+        ok('the blade costs the prince a heart', g.p.hp === CFG.startHP - 1, `hp=${g.p.hp}`)
+        ok('the hit knocks the prince back', g.p.hurtT > 0 && Math.abs(g.p.vx) > 0)
+    }
+
+    // the parry: Block held through the hit window leaves the guard reeling —
+    // and the prince unhurt. The stun is the opening.
+    {
+        const { g, gd } = post()
+        let parried = false
+        for (let i = 0; i < 120 && !parried; i++) {
+            step(g, { up: true })
+            if (hasEv(g, 'parry')) parried = true
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('Block parries the swing', parried)
+        ok('the parry leaves the guard reeling', gd.state === 'stunned' && gd.stunT > 0)
+        ok('the parry costs the prince nothing', g.p.hp === CFG.startHP, `hp=${g.p.hp}`)
+    }
+
+    // the riposte: a scripted duel hand — parry every wind-up, riposte every
+    // stun, close the floor between openings — puts the guard down at full
+    // health. This is the whole 1989 lesson, played by rules. (The prince
+    // starts at the post: the walk there is the brain's own, pinned below.)
+    {
+        const { g } = post()
+        let strikeCD = 0
+        let guardDown = false
+        for (let i = 0; i < 1500 && !guardDown; i++) {
+            const p = g.p
+            const gd = g.guards[0]
+            const inp = {}
+            if (strikeCD > 0) strikeCD--
+            const dx = gd.x - p.x
+            const adx = Math.abs(dx)
+            if (gd.state === 'wind') {
+                inp.up = true                                   // parry the telegraph
+            } else if (gd.state === 'stunned') {
+                if (strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4) {
+                    inp.strike = true                           // riposte the stun
+                    strikeCD = 30
+                } else if (adx > 30) {
+                    inp.right = dx > 0                           // the reel runs; close it
+                }
+            } else if (adx > CFG.GUARD_REACH - 10) {
+                inp.right = dx > 0                               // stand just outside trigger
+            }
+            step(g, inp)
+            for (const e of g.events) if (e.type === 'guardDown') guardDown = true
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('the duel is winnable with steel alone', guardDown && g.guards[0].dead,
+            `guardDead=${g.guards[0].dead} hp=${g.guards[0].hp}`)
+        ok('the scripted duel ends at full health', g.p.hp === CFG.startHP, `hp=${g.p.hp}`)
+    }
+
+    // a live guard is the corridor wall: the prince cannot walk through it —
+    // steel-or-wall, and the wall holds (a cool guard still has a body)
+    {
+        const { g, gd } = post()
+        gd.state = 'cool'          // between swings: no blade, but the body
+        gd.coolT = 0               // is still the corridor's wall
+        g.p.x = gd.x - 60
+        let passed = false
+        for (let i = 0; i < 30; i++) {
+            step(g, { right: true })
+            if (g.p.x > gd.x) passed = true
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('the prince cannot walk through a live guard', !passed && g.p.x < gd.x)
+        ok('the body wall holds a body-width apart', Math.abs(g.p.x - gd.x) >= CFG.BODY_W / 2 + 8,
+            `dx=${(g.p.x - gd.x).toFixed(1)}`)
+    }
+
+    // death restarts the court — and the guard post with it: the guard is
+    // court state, restored fresh like the prince (the hour keeps running)
+    {
+        const { g, gd } = post()
+        gd.hp = 1
+        g.p.y = g.H * T + 10          // below the grid — the void takes him
+        g.p.onGround = false
+        g.p.state = 'fall'
+        clearEv(g)
+        let t = 0
+        while (g.status === 'play' && t++ < 10) step(g, {})
+        ok('the void kills below the grid', g.status === 'dying' && g.p.deathReason === 'void')
+        while (g.status !== 'play' && t++ < CFG.DYING_TICKS + 30) step(g, {})
+        ok('death restores the guard post', !g.guards[0].dead && g.guards[0].hp === CFG.GUARD_HP,
+            `hp=${g.guards[0].hp} dead=${g.guards[0].dead}`)
+    }
+
+    // the brain alone clears the guard post at full health — the duel is part
+    // of the game's own lesson, not an exception to its brain
+    {
+        const b = makeGame(2)
+        const ticks = pilot(b)
+        ok('the brain clears the guard post', b.status === 'clear', `status=${b.status} ticks=${ticks}`)
+        ok('the brain clears it at full health', b.p.hp === CFG.startHP, `hp=${b.p.hp}`)
+        ok('the brain puts the guard down', b.guards[0].dead)
+    }
 }
 
 // ---- 9. the animation system ---------------------------------------------------------------
