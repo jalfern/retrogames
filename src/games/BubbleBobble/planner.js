@@ -74,13 +74,17 @@ const HALF = CELL / 2
 // Floater positions for the next `ticks` ticks: index i = position at the end
 // of tick tick0+i (i=0 is the current position, end of tick tick0-1). Replicates
 // sim.js's float branch exactly — period, amplitude, angry variant, clamps.
+// The angry variant is per-tick (#7335): the rage burst ends at angryUntil
+// and the sweep reverts to the calm period on the same tick the sim's calm
+// check flips e.angry off, so the hunt predicts the boundary exactly.
 function floatPath(e, tick0, ticks) {
     const pts = [{ x: e.x, y: e.y }]
     let x = e.x, y = e.y
-    const px = e.angry ? 46 : 64, ax = e.angry ? 1.3 : 0.75
-    const py = e.angry ? 30 : 52, ay = e.angry ? 0.85 : 0.55
     for (let k = 1; k <= ticks; k++) {
         const t = tick0 + k
+        const ang = e.angry && (!e.angryUntil || t < e.angryUntil)
+        const px = ang ? 46 : 64, ax = ang ? 1.3 : 0.75
+        const py = ang ? 30 : 52, ay = ang ? 0.85 : 0.55
         x += Math.cos((t + e.phase) / px) * ax
         y += Math.sin((t + e.phase) / py) * ay
         if (x < HALF) x = HALF
@@ -891,6 +895,9 @@ export function decide(gs, idx = 0) {
                 if (w.state !== 'walk' || !w.span || w.span.row !== lr) return false
                 let sp = w.kind === 'tongling' ? 1.0 : 0.55
                 if (w.snail) sp = 0.3
+                // Angry-for-the-whole-flight is the conservative read (#7335):
+                // a burst that cools mid-fall only makes this projection
+                // overestimate the approach, never miss it.
                 sp *= w.angry ? 1.6 : 1
                 return Math.abs(w.x + w.dir * sp * ft - targetX) < 26
             })

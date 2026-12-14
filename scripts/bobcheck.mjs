@@ -654,6 +654,10 @@ console.log('pilot')
         for (const ev of gs.events) {
             if (ev.type === 'score') ledger += ev.pts
             else if (ev.type === '1up') { onesUps++; if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
+            // the letter-extend is a life the cap gates exactly like a 1up
+            // (#7335: the seed-0 run completed the letters once — a pin that
+            // only tracked '1up' under-counted the lives played)
+            else if (ev.type === 'extend') { if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
             else if (ev.type === 'death') { deaths++; lives-- }
             else if (ev.type === 'trap' && ev.kind === 'pulppul' && gs.level >= 4) deepPulp++
         }

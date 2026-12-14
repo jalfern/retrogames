@@ -44,6 +44,13 @@ export const CFG = {
     bubbleV: 1.6, bubbleGrow: 0.09, bubbleMax: 10, bubbleLife: 260,
     bubbleCool: 14, popR: 8,
     floatV: -0.42, escapeTicks: 300, angryMul: 1.6,
+    // The rage burst (#7335): a freed enemy is angry for angryTicks, then
+    // it cools. Permanent anger made every escape compound (escape → faster
+    // → harder to re-trap → escape again): the trap-heavy caves ran the
+    // budget past Blubba's arrival. A bounded burst keeps the freed enemy
+    // the sharper threat and gives the pilot a re-trap window — the
+    // cascade ends by law, not by luck.
+    angryTicks: 180,
     flameV: 3, flameLife: 40, flamePts: 200,
     fruitLife: 540, letterLife: 420, powerLife: 600,
     respawn: 120, invuln: 150, clearPause: 150,
@@ -132,7 +139,7 @@ function spawnEnemy(gs, s, i) {
         x: (col * CELL + half), y: platTop(s.row) - 8,
         dir: (gs.seed + i) % 2 === 0 ? 1 : -1,
         state: s.kind === 'pulppul' ? 'float' : s.kind === 'boss' ? 'boss' : 'walk',
-        trapT: 0, angry: false, snail: false, hp: s.kind === 'boss' ? CFG.bossHp : 1,
+        trapT: 0, angry: false, angryUntil: 0, snail: false, hp: s.kind === 'boss' ? CFG.bossHp : 1,
         span: null, phase: i * 41, diveT: 0, home: { x: (col * CELL + half), y: platTop(s.row) - 8 },
     }
     if (e.state === 'walk') {
@@ -291,6 +298,7 @@ function updateBubbles(gs) {
                 e.state = e.home ? 'walk' : 'float'
                 if (e.kind === 'pulppul') e.state = 'float'
                 e.angry = true
+                e.angryUntil = gs.tick + CFG.angryTicks
                 gs.chain = 0
                 gs.events.push({ type: 'escape', id: e.id, x: e.x, y: e.y })
                 continue
@@ -314,6 +322,7 @@ function updateBubbles(gs) {
                 if (e) {
                     e.state = e.kind === 'pulppul' ? 'float' : 'walk'
                     e.angry = true
+                    e.angryUntil = gs.tick + CFG.angryTicks
                     gs.chain = 0
                     gs.events.push({ type: 'escape', id: e.id, x: e.x, y: e.y })
                 }
@@ -394,6 +403,14 @@ function hitBoss(gs, e, n) {
 function updateEnemies(gs) {
     for (const e of gs.enemies) {
         if (e.state === 'trap') continue
+        // The burst ends by law (#7335): one calm event at the deadline,
+        // then the enemy moves and reads as the enemy it was before.
+        // Hand-built enemies without a deadline keep the old permanent
+        // anger (bobcheck rigs); the sim's own enemies always book one.
+        if (e.angry && e.angryUntil && gs.tick >= e.angryUntil) {
+            e.angry = false
+            gs.events.push({ type: 'calm', id: e.id, x: e.x, y: e.y })
+        }
         const speedMul = e.angry ? CFG.angryMul : 1
         if (e.state === 'float') {
             e.x += Math.cos((gs.tick + e.phase) / (e.angry ? 46 : 64)) * (e.angry ? 1.3 : 0.75)
