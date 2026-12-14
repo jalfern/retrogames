@@ -6,9 +6,13 @@ issue CLOSED + `shipped`; QA polish pass filed as #7257; honest gap 1 (SimReady
 mesh pulls) marked `**BLOCKED**` so routing stops re-kicking ROBOT LAB**). Read
 AGENTS.md + scripts/LANES.md before acting.
 
-STATE.md is committed to main this session (a game merged — step 7's clause) via
-a `STATE: slot a report` PR; the slot-scoped copy is parked at
-`/tmp/forge/STATE.a.parked.md` via `statepark.mjs park a`.
+A game merged this session, so step 7's clause allows committing STATE.md to
+main — attempted via PR #7265 (`forge/state-a2`), but the PR is LEFT OPEN:
+pull_request CI runs never attach to it (zero across opened/reopened/
+synchronize; siblings fine — evidence + probes in #7267), so `static` never
+reports and rule-5 refuses. The live handoff is the parked copy at
+`/tmp/forge/STATE.a.parked.md` (`statepark.mjs park a`, slot-scoped, untouched
+by slot b's later re-park of the global path).
 
 ## Shipped this session (slot a)
 
@@ -46,9 +50,9 @@ a `STATE: slot a report` PR; the slot-scoped copy is parked at
 
 - Open `game-queue`: **#7242 (SPY HUNTER stage 2 — weapons factory; oldest)**,
   #7245 (ROBOT LAB stowed-can reads dark from the default camera).
-- Open `building`: #7243 (PRINCE OF PERSIA — slot d's claim), #7248 (settled
-  and paused games list), #3941 (STALLED — never touch). #7237 is closed +
-  `shipped`.
+- Open `building`: #7243 (PRINCE OF PERSIA — slot d's claim), #3941 (STALLED —
+  never touch). #7237 is closed + `shipped`. (#7248 settled/paused list merged
+  by slot b as `af84bad` after this report was written — harness work.)
 - Open `building-qa` (QA-owned): #7241 KARATEKA, #7239 pad ghost, #7188
   DOUBLE DRAGON polish; #7257 joins that queue now.
 - Merge collision note: #7247 first merge attempt hit a conflict — main had
@@ -69,8 +73,10 @@ its residual QA asks live in #7257, QA's lane.
 
 ## Handoff facts
 
-- Worktree `retrogames-forge-robotlab-legibility` removed after the STATE PR
-  merges; main checkout stays detached at `origin/main`, clean.
+- Worktree `retrogames-forge-robotlab-legibility` removed at closeout with
+  STATE PR #7265 left OPEN on branch `forge/state-a2` (CI-attach anomaly
+  #7267 blocks its `static`; merge it the moment CI attaches — the diff is
+  this file only). Main checkout stays detached at `origin/main`, clean.
 - Dev server ran on port 5173 (`--strictPort`) and is stopped via
   `scripts/devstop.sh` (by port), never `pkill -f`.
 - Prod: LIVE https://jalfern.com/retrogames/robot-lab — verified by CONTENT
