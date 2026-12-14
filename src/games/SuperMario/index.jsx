@@ -8,6 +8,16 @@ import { WATCH_ATTRACT_HINT, NO_GUIDE, isWatchKey, isTakeoverKey, playWatchStart
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 
+// #7286 gap 3: dark backing plate for the attract WATCH hint line, so the
+// line sits on its own ground over the dimmed world instead of over the
+// backdrop's props (ART.md bar 6). Module scope keeps the JSX line short.
+const HINT_PLATE = {
+    textShadow: '0 2px 8px #000, 0 0 18px #000',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    padding: '2px 10px',
+    borderRadius: 6,
+}
+
 // =====================================================================
 // SUPER MARIO BROS  -  World 1-1 & 1-2
 // Original engine. Sprites drawn with canvas primitives (no ripped art).
@@ -2875,7 +2885,7 @@ const SuperMarioGame = () => {
 
                 {ui.screen === 'attract' && (
                     <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-3" style={{ bottom: '24%' }}>
-                        <span className="inline-block font-mono text-[11px] font-bold tracking-widest text-emerald-300" style={{ textShadow: '0 2px 8px #000, 0 0 18px #000', backgroundColor: 'rgba(0,0,0,0.5)', padding: '2px 10px', borderRadius: 6 }}>{WATCH_ATTRACT_HINT}</span>
+                        <span className="inline-block font-mono text-[11px] font-bold tracking-widest text-emerald-300" style={HINT_PLATE}>{WATCH_ATTRACT_HINT}</span>
                         <AttractWatchButton />
                     </div>
                 )}
