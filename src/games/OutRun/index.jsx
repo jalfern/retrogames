@@ -422,8 +422,12 @@ const OutRunGame = () => {
             ctx.restore()
         }
 
-        const text = (s, x, y, size, col, glow = 0, align = 'center') => {
+        const text = (s, x, y, size, col, glow = 0, align = 'center', outline = 0) => {
             ctx.font = `bold ${size}px monospace`; ctx.textAlign = align
+            // Dark outline stroke FIRST, before the glow: it separates the glyph from
+            // whatever sky the HUD sits on — a bright fill alone vanishes on a bright
+            // sky, and a glow in the fill colour only smears that fill further.
+            if (outline) { ctx.lineWidth = outline; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(5,8,20,0.85)'; ctx.strokeText(s, x, y) }
             if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow }
             ctx.fillStyle = col; ctx.fillText(s, x, y); ctx.shadowBlur = 0
         }
@@ -433,7 +437,9 @@ const OutRunGame = () => {
             ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, 26)
             text(`TIME ${String(tl).padStart(2, '0')}`, 12, 19, 18, tl <= 10 ? ((gs.tick >> 2) % 2 ? '#ff5d5d' : '#ffd23f') : '#e9f7ff', tl <= 10 ? 8 : 3, 'left')
             text(`${KMH(gs.speed)} KM/H`, W - 12, 18, 15, '#8fff9f', 3, 'right')
-            text(gs.gear === 0 ? 'LOW' : 'HIGH', W - 12, 44, 11, gs.gear === 0 ? '#ff8a3f' : '#5dc8ff', 3, 'right')
+            // Gear readout: outlined + brightened (#7347 gap #1) — LOW/HIGH caps top
+            // speed, so it must read at a glance on any of the five stage skies.
+            text(gs.gear === 0 ? 'LOW' : 'HIGH', W - 12, 44, 11, gs.gear === 0 ? '#ffa04f' : '#8ce0ff', 3, 'right', 2)
             text(`STAGE ${gs.depth + 1}/5`, W / 2, 17, 10, '#ffd23f', 2)
             text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, 12, 42, 11, '#e9f7ff', 2, 'left')
         }
