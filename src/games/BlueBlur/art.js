@@ -542,14 +542,16 @@ function zephRunner(ctx, x, y, p, tick, alpha) {
     ctx.fill()
     const lean = moving ? Math.min(3, spd * 0.35) : 0
     const hy = y - 25 + bob // head center
-    // scarf — a stroked curve streaming behind, amplitude with speed
+    // scarf — a stroked curve streaming behind, amplitude with speed; at a
+    // standstill it hangs off the shoulders instead of flying straight
+    const droop = Math.max(0, 1 - spd / 3)
     ctx.strokeStyle = PAL.scarfShade
     ctx.lineWidth = 4.5
     ctx.beginPath()
     ctx.moveTo(x - f * 2, y - 20 + bob)
     for (let i = 1; i <= 4; i++) {
         const sx = x - f * (2 + i * 4.6) - f * lean * 0.4
-        const sy = y - 20 + bob + Math.sin(tick * 0.28 + i * 0.9) * (0.7 + spd * 0.2) * (0.4 + i * 0.3) - i * spd * 0.14
+        const sy = y - 20 + bob + Math.sin(tick * 0.28 + i * 0.9) * (0.7 + spd * 0.2) * (0.4 + i * 0.3) - i * spd * 0.14 + droop * i * i * 0.55
         ctx.lineTo(sx, sy)
     }
     ctx.stroke()
