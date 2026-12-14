@@ -285,6 +285,71 @@ main() {
     fi
     [[ "$PULSE" =~ ^[0-9]+$ ]] || { log "pulse lookup failed (got: ${PULSE:-empty}) — aborting, no duplicate"; return 1; }
 
+    # ---- 1g. LANE-LIVENESS WITNESS (#1782) ----------------------------------
+    # Every witness above is process-local: pgrep names the `opencode run`
+    # launch form, lanebusy descends from a live opencode process, slotlive
+    # reads warden-launch artifacts (pid, session log, mutant stamp). A
+    # session started by ANOTHER harness leaves none of them — 2026-12-11
+    # every witness sat dark while the real slot-a session worked #6338
+    # posting fresh `FORGE (a):` checkpoints, and the warden kicked a second
+    # driver onto the very issue its own lane held (#1782, the consolidated
+    # double-launch class; the #2797 holder skip inside kick_lane only fires
+    # when ANOTHER lane holds the target, and no path ever asked whether the
+    # kicked lane itself is alive ANYWHERE in the record). The GitHub comment
+    # record survives every launcher: the factory's own liveness rule —
+    # forge-claim.sh holder(): ANY comment in the (QA|FORGE) <lane>: namespace
+    # except the three named releases, 90-minute window — read at LANE level
+    # over the window-filtered comment page (lanelive.mjs, materialised from
+    # origin/main like the other libs). One fetch per tick (lazy, cached).
+    # Failures fail CLOSED (#3836: a failed query must not read as "no claim"
+    # — a skipped kick retries next tick, a phantom kick burns a lane); a
+    # MISSING lib fails OPEN like lanebusy/slotlive (a broken probe never
+    # blocks the factory). Provable death outranks the record: a session log
+    # whose tail carries the launcher's `session exit=N` line (#3419's own
+    # discriminator, written by forge.sh and forge-qa.sh) AND was written
+    # within slotlive's 45-min log cap means the lane's last session is DONE —
+    # a finished lane is kickable immediately, never taxed. An OLD exit line
+    # is history, not the current session's death: today's session (possibly
+    # harness-hosted, writing nowhere) is not the one that exited, so the
+    # record decides.
+    LANEL="$LOG_DIR/lanelive.mjs"
+    git -C "$REPO" show origin/main:scripts/lib/lanelive.mjs > "$LANEL" 2>/dev/null \
+        || cp "$REPO/scripts/lib/lanelive.mjs" "$LANEL" 2>/dev/null || true
+    GH_COMMENTS=""; GH_COMMENTS_TRIED=0
+    gh_comments() {   # once per tick; empty on failure (fail-closed downstream)
+        (( GH_COMMENTS_TRIED )) && return 0
+        GH_COMMENTS_TRIED=1
+        local since
+        since=$(date -u -v-90M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || since=""
+        GH_COMMENTS=$(gh api "repos/$GH/issues/comments?per_page=100&sort=created&direction=desc&since=$since" 2>/dev/null) || GH_COMMENTS=""
+    }
+    slot_exited() {   # $1 = the lane's session log — provable death of its LAST
+                      # session? The launcher's `session exit=N` tail line
+                      # (slotlive.mjs matches it in the last 200 chars — same
+                      # window here) AND a write within slotlive's 45-min log
+                      # cap (DEFAULT_LOG_CAP_MIN; an older tail is history).
+        local f="${1:-}" age
+        [[ -n "$f" && -s "$f" ]] || return 1
+        tail -c 200 "$f" | grep -qE 'session exit=[0-9]' || return 1
+        age=$(( $(date +%s) - $(stat -f %m "$f") ))
+        (( age <= 2700 ))
+    }
+    gh_lane_live() {  # $1 = lane id (a|b|c|d|studio|mini|mini2|gpu3090|builder),
+                      # $2 = its session log (provable-death override). Exit 0 =
+                      # ALIVE by the record (or the record unreadable — closed):
+                      # do not kick. Exit 1 = quiet or provably finished.
+        [[ -s "$LANEL" ]] || return 1
+        slot_exited "${2:-}" && return 1
+        gh_comments
+        [[ -n "$GH_COMMENTS" ]] || return 0
+        local v
+        v=$(print -r -- "$GH_COMMENTS" | node "$LANEL" --lane "$1" 2>/dev/null | tail -1)
+        case "$v" in
+            LIVE*|INCONCLUSIVE*|FAIL*) return 0 ;;
+        esac
+        return 1
+    }
+
     # ---- #1622: screenshot capability on the pulse -----------------------
     # The lanes' session-start smoke (chromesmoke) leaves its verdict in
     # /tmp/forge/chrome-smoke.json; ride it as `shots=ok(mode)`/`shots=broken(…)`
@@ -621,6 +686,20 @@ main() {
             ACTIONS+=("slot-alive:$s")
             return 0
         fi
+        # #1782: the comment record is the witness that survives every
+        # launcher — a fresh namespace comment from THIS lane means it is
+        # alive even when pgrep/port/slot_live are all dark (harness-hosted
+        # session, #6338's shape), including on the target issue itself:
+        # forge-claim.sh's own "already yours: resume it" rule for a same-slot
+        # holder must never be contradicted by the kick below it (#3110's
+        # shape — two drivers by design). A log ending `session exit=`
+        # outranks the record: a finished lane is kickable immediately, never
+        # taxed (#3419's law).
+        if gh_lane_live "$s" "$slog"; then
+            log "#$n: slot $s skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+            ACTIONS+=("lane-gh-live:$s")
+            return 0
+        fi
         # #2797: target-held skip. The planner reads `building` LABELS and the
         # comments are not in its input, so a slot can be targeted at an issue
         # the OTHER slot is demonstrably live inside — the claim layer catches
@@ -828,6 +907,14 @@ main() {
                 ACTIONS+=("slot-alive:$nd_slot")
                 continue
             fi
+            # #1782: same lane-level record witness as kick_lane — a slot
+            # quiet only because its live session posts checkpoints from a
+            # launcher no process witness can see must not be re-kicked.
+            if gh_lane_live "$nd_slot" "$LOG_DIR/$(lane_get "$nd_slot" LOG)"; then
+                log "never-dry: slot $nd_slot skip-kick — lane posted a fresh namespace comment (#1782)"
+                ACTIONS+=("lane-gh-live:$nd_slot")
+                continue
+            fi
             if [[ "$DRY" != 1 ]]; then
                 print -r -- "$(date +%s)" > "$LOG_DIR/neverdry-$nd_slot.last"
                 print -r -- "${STAGE#KICK }" > "$LOG_DIR/neverdry-$nd_slot"   # forge.sh puts it in the prompt
@@ -976,6 +1063,16 @@ main() {
             ACTIONS+=("slot-alive:qa-$node")
             continue
         fi
+        # #1782: the comment record is the witness that survives every
+        # launcher — a fresh QA (<node>): namespace comment means the node's
+        # session is alive even when pgrep/port/slot_live are all dark
+        # (#1955's shape). A log ending `session exit=` outranks it: a
+        # finished QA lane is kickable immediately.
+        if gh_lane_live "$node" "$qa_log"; then
+            log "QA $node skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+            ACTIONS+=("lane-gh-live:qa-$node")
+            continue
+        fi
         # studio also earns a session for the QUEUE (#1258 whole queue): no
         # free feedback but more queued games than free builder slots — the
         # QA session takes the oldest one (LANES.md rung 4), and qa-claim.sh's
@@ -1004,6 +1101,7 @@ main() {
     if [[ "$HALTED" != yes && "$ALIVE" == yes && "$QA_STUDIO_QUEUE" != 1 ]] && (( ! STUDIO_KICKED )); then
         pgrep -f "opencode run.*QA MASTER on node studio\\." >/dev/null \
             || lane_driven 5176 \
+            || gh_lane_live studio "$LOG_DIR/last-qa-studio.log" \
             || ! curl -s -m 3 "http://127.0.0.1:8000/v1/models" >/dev/null 2>&1 \
             || ! launchctl print "gui/$(id -u)/com.jalfern.forge-qa-studio" >/dev/null 2>&1 \
             || { STAGE=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG" | tail -1)
@@ -1027,6 +1125,7 @@ main() {
         && (( ! MINI_KICKED )) && (( ! STUDIO_FLAGSHIPPED )); then
         pgrep -f "opencode run.*QA MASTER on node mini\\." >/dev/null \
             || lane_driven 5174 \
+            || gh_lane_live mini "$LOG_DIR/last-qa.log" \
             || ! curl -s -m 3 "http://127.0.0.1:18000/v1/models" >/dev/null 2>&1 \
             || ! launchctl print "gui/$(id -u)/com.jalfern.forge-qa" >/dev/null 2>&1 \
             || { [[ -n "${STAGE:-}" ]] || STAGE=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG" | tail -1)
@@ -1048,6 +1147,7 @@ main() {
         && (( ! MINI2_KICKED )) && (( ! MINI_FLAGSHIPPED )) && (( ! STUDIO_FLAGSHIPPED )); then
         pgrep -f "opencode run.*QA MASTER on node mini2\\." >/dev/null \
             || lane_driven 5179 \
+            || gh_lane_live mini2 "$LOG_DIR/last-qa-mini2.log" \
             || ! curl -s -m 3 "http://127.0.0.1:18000/v1/models" >/dev/null 2>&1 \
             || ! launchctl print "gui/$(id -u)/com.jalfern.forge-qa-mini2" >/dev/null 2>&1 \
             || { [[ -n "${STAGE:-}" ]] || STAGE=$(node "$REPO/scripts/idle-kick.mjs" qa 2>>"$LOG" | tail -1)
