@@ -28,6 +28,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { BUILDER_LANES, LOCAL_MODEL_URL, M5_MODEL_URL, lanePattern, lanePlan } from './lib/lanes.mjs'
+import { LANE_NAMES } from './lib/laneNames.mjs'
 import { parseSettled } from './lib/settled.mjs'
 
 const argv = process.argv.slice(2)
@@ -50,6 +51,7 @@ if (argv.includes('--lane-table')) {
     console.log(`LANE_IDS=${q(BUILDER_LANES.map((l) => l.id).join(' '))}`)
     for (const l of BUILDER_LANES) {
         const u = l.id.toUpperCase()
+        console.log(`LANE_${u}_NAME=${q(LANE_NAMES[l.id] || l.id)}`)
         console.log(`LANE_${u}_JOB=${q(l.job)}`)
         console.log(`LANE_${u}_DEV=${l.dev}`)
         console.log(`LANE_${u}_LOG=${q(l.log)}`)
@@ -58,6 +60,12 @@ if (argv.includes('--lane-table')) {
         console.log(`LANE_${u}_WITNESS=${q(l.witness)}`)
         console.log(`LANE_${u}_PAT=${q(lanePattern(l.id))}`)
         l.qaSpill && console.log(`LANE_${u}_QASPILL=1`)
+    }
+    // #5094: visible names for the QA node ids too — one mapping (LANE_NAMES),
+    // one emitter; `scripts/forge` reads these for the sessions() labels.
+    for (const [node, name] of Object.entries(LANE_NAMES)) {
+        if (BUILDER_LANES.some((l) => l.id === node)) continue
+        console.log(`LANE_${node.toUpperCase()}_NAME=${q(name)}`)
     }
     console.log(`LOCAL_MODEL_URL=${q(LOCAL_MODEL_URL)}`)
     console.log(`M5_MODEL_URL=${q(M5_MODEL_URL)}`)
