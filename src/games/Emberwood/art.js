@@ -177,6 +177,20 @@ export function makeTextures() {
         speckle(g, 16, 16, '#565263', 20, 16)
         return c
     })()
+    // #7392 art pass: the undergrounds' floor is moss-over-stone, not the vale's
+    // lawn — the same tile read dark still says "cave", and the moss patches
+    // keep the bramble-hollow green without the flat-grass slab read.
+    T.dungeonFloor = (() => {
+        const [c, g] = mk(16, 16)
+        g.fillStyle = '#37333f'; g.fillRect(0, 0, 16, 16)
+        g.fillStyle = '#2c4a2e'
+        g.fillRect(1, 2, 4, 3); g.fillRect(10, 5, 5, 3); g.fillRect(4, 11, 4, 3)
+        g.fillStyle = '#24402a'
+        g.fillRect(2, 3, 2, 1); g.fillRect(12, 6, 2, 1); g.fillRect(5, 12, 2, 1)
+        g.strokeStyle = '#2a2731'; g.strokeRect(0.5, 0.5, 15, 15)
+        speckle(g, 16, 16, '#3d3947', 18, 14)
+        return c
+    })()
     T.wall = (() => {
         const [c, g] = mk(16, 16)
         g.fillStyle = '#3a3745'; g.fillRect(0, 0, 16, 16)

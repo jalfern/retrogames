@@ -385,7 +385,7 @@ void main(){
         // (#22305a) — the "navy" half of the frame that fought the declared
         // dusk-amber vale. Warm dusk plum so the lit island reads against it.
         scene.background = new THREE.Color(dark ? '#0d0b14' : '#352631')
-        hemi.intensity = dark ? 0.5 : 1.15
+        hemi.intensity = dark ? 0.62 : 1.15
         sun.intensity = dark ? 0.12 : 2.4
         lantern.intensity = dark ? 4 : 0
         const spots = []
@@ -408,7 +408,8 @@ void main(){
         for (let y = 0; y < SH; y++) {
             for (let x = 0; x < SW; x++) {
                 const ch = tileAt(s, x, y)
-                const tex = T(tileTexKey(ch))
+                // #7392: dark rooms read as caves — moss-over-stone floor, not lawn.
+                const tex = T(dark && ch === '.' ? 'dungeonFloor' : tileTexKey(ch))
                 const z0 = ch === '~' ? -0.6 : 0
                 const m = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: tex }))
                 m.position.set(FX(x * TS + 8), y * TS + 8, z0)
@@ -470,8 +471,54 @@ void main(){
                     const topKey = ch === '#' ? 'wallTop' : (ch === 'H' || ch === 'R' ? 'roof' : (ch === '=' ? 'fence' : 'rock'))
                     const box = new THREE.Mesh(new THREE.BoxGeometry(TS, TS, h), new THREE.MeshLambertMaterial({ map: ch === '#' ? T('wall') : (ch === '=' ? T('fence') : T(topKey)), color: ch === '#' ? '#9a95ad' : 0xffffff }))
                     box.position.set(FX(x * TS + 8), y * TS + 8, h / 2)
+                    // #7392: at cabinet scale the sun is 0.12 underground — plain
+                    // Lambert walls read as a black void ring. A faint emissive on
+                    // the masonry lets the torches model the blocks instead; the
+                    // floor and the void stay moody (the brightness gate).
+                    if (dark && ch === '#') { box.material.emissive.set('#3f3850'); box.material.emissiveIntensity = 0.8 }
                     if (!lite) { box.castShadow = true; box.receiveShadow = true }
                     screenGroup.add(box); staticMeshes.push(box)
+                }
+            }
+        }
+        // #7392: the undergrounds earn the overworld's diorama bar — crag rocks,
+        // broken pillar stumps and rubble as real geometry, scattered on the
+        // walkable floor the screen data leaves free (`reserved` keeps every
+        // interactable clear, so nothing readable is ever covered). Visual only:
+        // the sim never sees it, so no path can ever be blocked. Deterministic
+        // per (screen, tile): same room, same dressing, every run.
+        if (dark) {
+            const seed = id.length * 131 + id.charCodeAt(0)
+            for (let y = 1; y < SH - 1; y++) {
+                for (let x = 1; x < SW - 1; x++) {
+                    if (tileAt(s, x, y) !== '.' || reserved.has(`${x},${y}`)) continue
+                    // mixing hash, not a linear one: (a*x + b*y) % n bands into
+                    // diagonals and reads as a pattern, not as scattered rubble
+                    let h = Math.abs(Math.imul(x + 1 + seed, 374761393) + Math.imul(y + 1, 668265263)) % 97
+                    if (h > 11) continue
+                    const px = FX(x * TS + 8), py = y * TS + 8
+                    const kind = h % 3
+                    if (kind === 0) {
+                        const rock = new THREE.Mesh(new THREE.BoxGeometry(8, 7, 6), new THREE.MeshLambertMaterial({ map: T('crag'), emissive: '#332b3d', emissiveIntensity: 0.5 }))
+                        rock.position.set(px, py, 3)
+                        rock.rotation.y = ((x * 11 + y * 7) % 12) * Math.PI / 6
+                        if (!lite) rock.castShadow = true
+                        screenGroup.add(rock); staticMeshes.push(rock)
+                    } else if (kind === 1) {
+                        const stump = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.4, 11, 6), new THREE.MeshLambertMaterial({ map: T('stone'), emissive: '#332b3d', emissiveIntensity: 0.5 }))
+                        stump.position.set(px, py, 5.5)
+                        stump.rotation.y = ((x * 5 + y * 3) % 6) * Math.PI / 3
+                        if (!lite) stump.castShadow = true
+                        screenGroup.add(stump); staticMeshes.push(stump)
+                    } else {
+                        for (const [ox, oy, w] of [[-3, 2, 3], [3, -2, 2.4], [0, 4, 2]]) {
+                            const r = new THREE.Mesh(new THREE.BoxGeometry(w, w, w * 0.7), new THREE.MeshLambertMaterial({ map: T('stoneDark'), emissive: '#332b3d', emissiveIntensity: 0.5 }))
+                            r.position.set(px + ox, py + oy, w * 0.35)
+                            r.rotation.y = ((x + y + ox) % 8) * Math.PI / 4
+                            if (!lite) r.castShadow = true
+                            screenGroup.add(r); staticMeshes.push(r)
+                        }
+                    }
                 }
             }
         }
