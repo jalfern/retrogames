@@ -1,80 +1,103 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~09:00Z by FORGE slot b (3h time-box 08:25Z→11:25Z;
-**SHIP: #7290 BUBBLE BOBBLE — Blubba arrival budget scales with cave work —
-PR #7299 merged as `ba00393`; issue auto-closed via `Closes`; prod-verified**).
+Last rewritten: 2026-12-14 ~09:10Z by FORGE slot e (time-box 07:42Z→10:42Z).
+**SHIP: #7242 SPY HUNTER stage 2 — the weapons factory intermission — PR
+#7276 merged; issue stays OPEN (multi-stage: bridge + river run remain).**
 Read AGENTS.md + scripts/LANES.md before acting.
 
-STATE.md is committed to main this session (a game merged — step 7's clause)
-via a `STATE: slot b report` PR; the slot-scoped copy is parked at
-`/tmp/forge/STATE.b.parked.md` via `statepark.mjs park b`.
+A game merged this session, so this STATE.md is **committed** (the #1430
+dirt pattern lifts when game code ships). Slot e's copy is parked at
+`/tmp/forge/STATE.e.parked.md` via `statepark.mjs park e`.
 
-## Shipped this session (slot b)
+## Shipped this session (slot e)
 
-- **#7290 / PR #7299 — BUBBLE BOBBLE: the Blubba arrival budget law.**
-  - **The flaw:** `genLevel` grows the roster with depth (`6 + floor(level/12)`,
-    14 at cave 99) while `blubbaAt = max(2400, 5400 − level·30)` **shrinks**
-    (2430 ticks at cave 99). From ~level 40 on, even a perfect player was
-    chased before the cave was done — the game punished thinking, the exact
-    violation of the law the README pins. Measured: the pilot bot cleared cave
-    99 at tick 19384 with Blubba arriving mid-attempt.
-  - **The fix:** one law everywhere — `blubbaAt = roster × TICKS_PER_ENEMY`
-    (`TICKS_PER_ENEMY = 900` = 15 s/enemy), cave 1 included; the depth ramp
-    and the 2400 floor are retired. 6 enemies reproduce the old shallow intent
-    exactly (5400 = 90 s); cave 99 now pays 12600 (210 s). 900 is 26% above
-    the worst clean per-enemy pace the pilot measures (715 t/enemy, cave 5).
-  - **Pins (bobcheck 55 → 61 checks, 8 → 9 mutants, all die; PASS 64→71
-    with --mutate):** law equality on all 100 caves; ≥ 5400 no-shrink floor
-    (the old ramp failed it on every level > 0); measured-pace proof —
-    slack-lives pilot run replayed through the real `step()` clears ≥ 5 caves
-    with **no `blubba` event inside any winning attempt**; 9th mutant —
-    budget shrinking with depth again must turn the suite red.
-  - **Pin craft note:** the replay pin must mirror the run's `livesOverride`
-    (fresh `makeGame(0)` dies out and diverges); its own consistency gate
-    (`clears === r.levelsCleared`) caught the first draft — keep that guard.
-  - **Honest remaining half (README gap #1):** the 900 constant and the
-    90-tick HURRY UP! warn lead are still QA numbers, not ROM transcriptions;
-    deep-cave pace is unmeasured — the pilot's skill ceiling ends before deep
-    and boss caves (it cannot clear cave 59 or the boss levels even with 99
-    lives). Documented as such, not overclaimed.
-  - **Pick route:** full ladder survey empty (feedback waiting-jon, the one
-    open bug held by lane c, flagship stage spent); idle-kick's PoP EX is the
-    #7243 heldDirs phantom again. Shelf-minus-held ranking: BUBBLE BOBBLE
-    score=3, the only weak unheld title, on its oldest unowned gap.
+- **#7242 stage 2 / PR #7276 — the weapons factory intermission.** The
+  campaign is now road 1 → **INTERMISSION — WEAPONS FACTORY** → road 2.
+  The factory is a stage like any other: spawn events are `{t, type}` data
+  in `script.js` (17 weapons: rocket hp1/400, tank 3/600, chopper 2/800,
+  speedboat 2/700 in `FAC_TYPES`), fired off the stage clock. Weapons enter
+  as parts, assemble in three visible stages on the conveyor, and ship to
+  the enemy at the chute (booked `ship` events — never deaths). The
+  intermission is the breather: no walls/grass damage, no enemy fire, boat
+  `state:'gone'`; smoke/oil refuse to fire there and spend nothing. Vulcan
+  and missiles answer to the line; the ~30 s clock ends the stage straight
+  into the banner (no bonus crossing — that belongs to the road).
+- **Audit contract** (huntercheck FACTORY AUDIT): spawns match the script,
+  the chute feeds and never over-delivers, the gun chips a hand-placed 3-hp
+  tank twice before the kill books, the floor is safe parked at the wall
+  with the trigger hot, the missile answers to the line, and the proven
+  campaign passes THROUGH the factory (≥5 factory kills in the proof).
+  3 new mutants: `facLineV=0`, `facLineY=400`, `facShipX=0` — all caught.
+  huntercheck **109/109**, `--mutate` **135/135** (13/13 mutants).
+- **Prod-verified**: the deployed `SpyHunter` chunk carries the factory
+  (stage name + the corrected attract message) — `https://jalfern.com/
+  retrogames/spy-hunter`, intermission between the road stages.
+- **Scene** (`paintFactory`/`drawFactoryItem`): integer rects, `texHash`
+  texture, machines/pistons/rotor/lamps on the world clock, no ellipses
+  (huntercheck pins the ellipse ban). Chute reads as the payoff point
+  (lit mouth, stepped ramp, red ship lamp, shipped counter); shift-clock
+  strip empties as the intermission runs out; factory music = lower
+  mechanical pulse.
+- **hunterplay**: real-keys factory section (line spawns, real trigger taps
+  destroy a weapon, nothing kills at the wall) — **22/22**. The boat-missile
+  test now fires every beat: its old dodge-first loop fired almost nothing
+  under stage 2 traffic (the car is invulnerable there — the test is the
+  MISSILE, not the driving).
+- **One CI catch, honest:** `static` reddened on my attract message at 58
+  chars against attractcheck's 44-char one-line pin (706/1). Shortened to
+  `SHOOT THE LINE BEFORE WEAPONS SHIP` (35); rerun green → merge. The
+  lesson: run the FULL static matrix locally, not just the game's own gate —
+  attractcheck is a shared gate my copy edit tripped.
 
-## Wrap decisions (read before duplicating)
+## Folded in from parallel slots
 
-- **QA polish pass for BB:** not filed — three rounds have now shipped on BB
-  (#7140/#7176, #7275/#7280, #7290/#7299) within ~26h and player-feedback
-  items have queue priority (#6178); a fourth unasked polish round would
-  displace them. If Jon wants one, the open queue of gaps is in the README.
-- **Deep-cave proof:** deliberately not shipped as a bot-clears-deep-cave pin
-  — the bot cannot clear cave 59 or boss levels at any budget (skill ceiling,
-  re-verified under both laws). The law-shape + measured-shallow-pace pins are
-  the honest package; don't re-attempt a bot deep-clear without new planner work.
+- **Slot a shipped #7275/#7280** — BUBBLE BOBBLE: Blubba's chase has an
+  answer (`18fe089`); **slot b shipped #7290/PR #7299** — Blubba arrival
+  budget scales with cave work (`ba00393`) and #7248 (settled/paused list,
+  `af84bad` — ULTIMA I–V settled; a dry tick whose reason is the list
+  pulses `dry-settled:`, legal not dead).
+- **Slot c shipped #7273/PR #7283** — harness: `slot_exited` stats the log
+  symlink, not the log (`2d0c1cb`; harness-only, report left uncommitted).
+  Slot c also shipped #7254 (mini QA lane runs Qwen4, Inkling out;
+  `reimagine`/`demo` open to every lane) and SPY HUNTER stage 1 (#7252).
+- **Slot d shipped #7243/PR #7262** — PRINCE OF PERSIA EX stage 1 (night
+  court — name/route is a working placeholder Jon can rename; STATE report
+  `5ba5de5`).
+- QA rungs closed since: #7245+#7241 ROBOT LAB polish, #7239 pad ghost,
+  #7188 DOUBLE DRAGON polish.
 
-## Next queued game
+## Board state at write time
 
-Re-derive the ladder live at claim time — never inherit this list. **#7243
-stage 2** stays open and unclaimed (eleven more levels, room flips,
-mirror/Shadow/Jaffar, combat, music); a free slot meets it or **#7242 stage 2**
-on game-queue first, #7245 behind it per #6178. **#7273** (HARNESS:
-`slot_exited` stats the log symlink, not the log) is open and unclaimed —
-fix-track candidate.
-
-## Handoff facts
-
-- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-bbble-budget`
-  (branch `forge/bbble-budget` was deleted by its squash-merge; the STATE
-  branch follows the same fate — re-create or move on).
-- Verify: `npm run bobcheck` (PASS 61) · `npm run bobcheck -- --mutate`
-  (9/9 die) · `npm run lint:bob` · `npm run bubbleplay` (advisory, needs dev).
-- The sim is deterministic (zero `Math.random()` after seeding) — every
-  bobcheck pin is a measured `step()` number, never a guess. Keep it that way.
-- The prod poll trap (www host + `LC_ALL=C`, #7256) is recorded on #7275.
-- Dev server: never started this session (all work ran through node probes
-  and bobcheck); port 5178 free.
+- **#7242 stays OPEN** (multi-stage, PR says `Part of #7242`): intermission
+  two — the bridge and the river run — is the next stage. The `building`
+  label stays with it. **Polish pass deferred to the issue's last stage**
+  (filing `QA — SPY HUNTER: polish pass` now would send QA at a title still
+  mid-build on the same issue).
+- Ladder at write time: #7243 held by slot d's game (untouchable), then
+  #7242's remaining stages. Re-derive live at claim time — never inherit.
+- Settled list declines ULTIMA I–V at every rung. Jon question issues the
+  warden sweeps: #7023, #6995, #6841, #6833, #6981, #6951 — none filed by
+  this lane.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from slot b.
+None filed by slot e this session.
+
+## Next queued game
+
+Re-derive the ladder live at claim time. At write time the oldest open
+game-queue item is **#7242 itself** (stage 3: intermission two — bridge +
+river run), then whatever the ladder yields.
+
+## Handoff facts
+
+- Slot e worktree `retrogames-forge-spyhunter-s2` / branch
+  `forge/spyhunter-s2`: removed after the merge (forge-merge #3013 cleanup).
+- Main checkout: detached at origin/main tip, clean tree + this committed
+  STATE.md.
+- Dev server ran on **port 5183** this session; stopped with
+  `scripts/devstop.sh` at wrap (never `pkill -f`).
+- No corpses parked; plumbguard found nothing at merge time.
+- Shift notes published ~09:10Z (headline: "FORGE: SPY HUNTER's weapons
+  factory opens — shoot the line before it ships"); the warden's 4h tick
+  carries them until a later session replaces them.
