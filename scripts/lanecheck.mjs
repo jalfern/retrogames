@@ -809,6 +809,20 @@ ok(board.includes('throughputLine') && board.includes('data-throughput'),
     'ForgeBoard renders the throughput line (#1377)')
 ok(telem.includes("'samples': samples"), 'telemetry.sh feeds board.json samples — the #1377 source')
 ok(fcli.includes('builder-b') && !fcli.includes('studiotrial.mjs'), 'forge status names slots, trial line retired (#5440)')
+// #6190 — the sessions() case ladder must name every slot ABOVE the
+// builder-a fallback: zsh `case` matches first-wins, so a b/c/d case dropped
+// or reordered below the fallback turns those sessions back into
+// "builder-a" — the exact misnaming #6190 filed — while the table-driven
+// `builders:` line above it stays green. Pin the ladder, not just a label.
+{
+    const fb = fcli.indexOf('*"THE FORGE"*)')
+    ok(fb > -1 && fcli.includes('lane="builder-a"'), 'forge status keeps the builder-a fallback (slot-a prompt shape)')
+    for (const [slot, label] of [['b', 'builder-b'], ['c', 'builder-c (M5)'], ['d', 'builder-d (M5)']]) {
+        const at = fcli.indexOf(`*"THE FORGE on slot ${slot}"*)`)
+        ok(at > -1 && at < fb && fcli.includes(`lane="${label}"`),
+            `forge status names slot ${slot} as ${label} above the fallback (#6190)`)
+    }
+}
 
 ok(forgeMd.includes('scripts/forge-claim.sh') && !forgeMd.includes('gh issue edit <n> --add-label building'),
     'LANES.md claims via the atomic script, never by hand')
