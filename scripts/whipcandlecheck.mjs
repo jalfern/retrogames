@@ -12,8 +12,11 @@
 // a tougher Iron Knight and demands the run does NOT clear — proof that
 // test 3's victory is earned by the rules, not vacuous.
 
+import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { makeGame, step, stateHash } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
+import { plant, pull } from './lib/mutateguard.mjs'
 
 let failures = 0
 const ok = (name, cond, detail = '') => {
@@ -145,6 +148,31 @@ const run = (gs, inputFn, ticks) => {
     while (!gs.end && ticks < 3600) { step(gs, plan(gs)); gs.events.length = 0; ticks++ }
     ok('a 60-hp Iron Knight survives the autopilot', !(gs.phase === 'won') && gs.knight.hp > 0,
         `${ticks} ticks, knight hp ${gs.knight.hp}, player hp ${gs.player.hp}, phase ${gs.phase}`)
+}
+
+// ---------------------------------------------------------------- mutants: prove the checks can fail
+// NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
+// committed state.
+if (process.argv.includes('--mutate')) {
+    const CHILD = 'scripts/whipcandlecheck.mjs'
+    const MUTANTS = [
+        ['the descent never swaps the hall', 'src/games/WhipAndCandle/sim.js', 'gs.room = gs.trans.to', 'gs.room = 0'],
+        ['a heart banks from any hall', 'src/games/WhipAndCandle/sim.js', 'h.room === gs.room', 'true'],
+        ['the crumble never ends the run', 'src/games/WhipAndCandle/sim.js', 'foe.deadT >= cfg.dead + WIN_HOLD', 'foe.deadT >= 999999'],
+        ['lives are infinite', 'src/games/WhipAndCandle/sim.js', 'gs.lives--', 'gs.lives -= 0'],
+        ['the candle never breaks', 'src/games/WhipAndCandle/sim.js', 'c.alive = false', 'c.alive = true'],
+    ]
+    let died = 0
+    for (const [name, file, from, to] of MUTANTS) {
+        const orig = readFileSync(file, 'utf8')
+        if (!orig.includes(from)) { ok(`mutant anchor: ${name}`, false, file); continue }
+        plant(file, orig.replace(from, to))
+        const res = spawnSync(process.execPath, [CHILD], { encoding: 'utf8' })
+        if (res.status !== 0) { died++; ok(`mutant dies: ${name}`, true) }
+        else ok(`mutant dies: ${name}`, false, 'child passed despite the bug')
+        pull(file)
+    }
+    ok(`all ${MUTANTS.length} mutants die`, died === MUTANTS.length, `${died}/${MUTANTS.length}`)
 }
 
 console.log(failures === 0 ? '\nwhipcandlecheck: all audits pass' : `\nwhipcandlecheck: ${failures} FAILURE(S)`)
