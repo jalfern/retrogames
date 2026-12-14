@@ -440,6 +440,12 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'erahop')
       - run: npm run erahopcheck
         if: contains(fromJSON(env.KEYS), 'erahop')
+      # #7417: ARMOR OPTIONAL — same law: the two-hit economy's gate rides
+      # the PR that touches it, Node-only like the check itself.
+      - run: npm run lint:armoroptional
+        if: contains(fromJSON(env.KEYS), 'armoroptional')
+      - run: npm run armorcheck
+        if: contains(fromJSON(env.KEYS), 'armoroptional')
       - run: npm run lint:pw
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run build

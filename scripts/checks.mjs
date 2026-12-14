@@ -78,6 +78,9 @@ export const SCOPES = {
   // pinned traffic, gate clock. leanmachinecheck is Node-only (laws + mutants
   // in one script), so static carries no browser leg.
   leanmachine: { dirs: ['src/games/LeanMachine'], lint: ['lint:leanmachine'], checks: [['leanmachinecheck', true]], smoke: [] },
+  // ARMOR OPTIONAL (#7417): the two-hit economy — pure sim + planner, so
+  // armorcheck is Node-only and static carries no browser leg.
+  armoroptional: { dirs: ['src/games/ArmorOptional'], lint: ['lint:armoroptional'], checks: [['armorcheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).

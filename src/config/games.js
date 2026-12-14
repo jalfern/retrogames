@@ -265,6 +265,8 @@ const EraHopGame = lazy(() => import('../games/EraHop'))
 const SaveTheFamiliesGame = lazy(() => import('../games/SaveTheFamilies'))
 // LEAN MACHINE: the lean-and-weave bike, slice 1 — pure sim + art (#7424).
 const LeanMachineGame = lazy(() => import('../games/LeanMachine'))
+// ARMOR OPTIONAL: the two-hit economy, slice 1 — pure sim + planner + pixel art (#7417).
+const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -2085,5 +2087,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'A Super Hang-On (Sega, 1985)-style lean-and-weave bike racer rebuilt in code at cabinet scale — our own rider, our own dusk road (#7424). The verb is balance: push left or right and the bike leans, the lean IS the steering, and the sprite banks with you over a pseudo-3D ribbon road that shoves you outward on every bend. Throttle up, brake down, weave twenty-four pinned traffic cars — passing one scores — and hit the checkpoint gates to buy time: thirty seconds on the clock, +12s per gate, and the clock is the only opponent. All art is synthesized at runtime in a dusk-violet palette under a banded low sun; the sim is pure and deterministic (seeded road, pinned traffic schedule), and the attract demo is the same autopilot leanmachinecheck graduates on — a clean gate run is the traversability proof.',
         controls: ['Arrows / d-pad: LEFT/RIGHT lean — the lean is the steering', 'UP: throttle — DOWN: brake', 'Weave the traffic — passing a car scores +100', 'Checkpoint gates buy +12s — thirty seconds to start', 'Contact costs speed; mercy ticks follow, the clock never waits', '?: pause and read the rules'],
+    },
+    {
+        path: '/armor-optional',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'THROW', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a two-button platformer: the d-pad walks the rampart and up is the leap, SPACE is the torch — the arcing one-shot weapon, one in flight at a time' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: ArmorOptionalGame,
+        label: 'ARMOR OPTIONAL',
+        theme: 'dark',
+        description: 'A Ghosts \'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet scale — our own knight, our own rampart, our own lines (#7417). The armor IS the health bar: one hit strips the plates and the knight fights on in his red tunic, and the next hit kills — no regen, only the respawn re-plates you. The torch is the weapon and it arcs on a real parabola, spinning, ONE at a time: the next throw waits for the last to land or expire. The rampart is a fixed authored sequence — three walkway segments, two spiked pits, three stone ledges, five spikers on patrols — and holding the gate at the end starts the act over. The attract demo is the planner\'s no-hit clear: a perfect armor economy is the winnability proof, and armorcheck pins every law in plain Node.',
+        controls: ['Arrows / d-pad: walk the rampart — up is the leap', 'SPACE / A: THROW the torch — it arcs, and ONE flies at a time', 'One hit takes the plates; the next hit takes the knight', 'A pit kills whatever it is wearing — armor or no', 'The torch bites a spiker (+150); the gate pays the clear (+1000)', 'Hold the gate and the act starts over', '?: pause and read the rules'],
     },
 ]

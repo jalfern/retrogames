@@ -1,0 +1,423 @@
+// ARMOR OPTIONAL — the arcade shell over ./sim.js (the pure, audited
+// simulation: the two-hit economy, the arcing one-torch law, the fixed
+// stage), ./planner.js (the autopilot the attract demo flies and armorcheck
+// graduates on), ./art.js (the night-rampart pixel look) and ./sounds.js
+// (the synthesized cabinet voice). The sim owns the knight, the spikers and
+// the gate; this file paints, listens, rumbles and wires the harness.
+// Verify with `npm run armorcheck` (Node, no browser).
+
+import React, { useEffect, useRef, useState } from 'react'
+import PauseOverlay from '../../components/PauseOverlay'
+import VirtualControls from '../../components/VirtualControls'
+import AttractMessage from '../../components/AttractMessage'
+import { rumble } from '../../components/gamepadMap'
+import { MESSAGES, PRESS } from './attract.js'
+import { GAMES } from '../../config/games'
+import { audioController } from '../../utils/AudioController'
+import { mountDbg, unmountDbg } from '../../utils/DebugKit'
+import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
+import { fitFill } from '../../utils/fitCanvas'
+import { makeGame, step, stateHash, publicState, CFG, W, H, FIXED_DT } from './sim.js'
+import { plan } from './planner.js'
+import { SFX } from './sounds.js'
+import { paintWorld, paintHud, drawText, textWidth, camXOf } from './art.js'
+
+const SIM_MS = FIXED_DT
+
+const ArmorOptionalGame = () => {
+    const stageRef = useRef(null)
+    const [screen, setScreen] = useState('attract')
+    const [paused, setPaused] = useState(false)
+    const [finalInfo, setFinalInfo] = useState(null)
+    const screenRef = useRef('attract')
+    const pausedRef = useRef(false)
+    const overAtRef = useRef(0)
+
+    useEffect(() => {
+        const wrap = stageRef.current
+        if (!wrap) return undefined
+        const setSc = (s) => { screenRef.current = s; setScreen(s) }
+
+        const canvas = document.createElement('canvas')
+        canvas.dataset.armoroptionalStage = '1'
+        canvas.width = W
+        canvas.height = H
+        canvas.className = 'block'
+        canvas.style.touchAction = 'none'
+        wrap.appendChild(canvas)
+        const ctx = canvas.getContext('2d')
+        ctx.imageSmoothingEnabled = false // a pixel title keeps its grid
+
+        let gs = null
+        let demo = null
+        let contractSeed = 0
+        let raf = 0, last = 0, acc = 0
+        let keys = { l: false, r: false, u: false, b: false }
+        let shake = 0
+        let flash = 0
+        let popups = []
+        let parts = []
+        let topScore = 0
+        try { topScore = Number(localStorage.getItem('arcade.armoroptional.top') || 0) || 0 } catch { /* private mode */ }
+
+        const playSfx = (id) => {
+            const recipe = SFX[id]
+            if (!recipe) return
+            for (const v of recipe) {
+                if (v.k === 'tone') { if (v.f > 0) audioController.playTone(v.f, v.d, v.w, v.v, v.delay) }
+                else if (v.k === 'sweep') audioController.playSweep(v.f0, v.f1, v.d, v.w, v.v, undefined, v.delay)
+                else if (v.k === 'noise') audioController.playNoise(v.d, v.v)
+                else if (v.k === 'fnoise') audioController.playFilteredNoise(v.d, v.v, v.freq, v.delay)
+                else if (v.k === 'fanfare') audioController.playFanfare()
+                else if (v.k === 'death') audioController.playDeath()
+            }
+        }
+
+        // particles live in WORLD coordinates; the camera comes off before
+        // the ink or every flash detaches from its cause by +camX
+        const burst = (x, y, col, n = 8, spd = 1) => {
+            for (let i = 0; i < n; i++) {
+                const a = (i / n) * Math.PI * 2
+                parts.push({ x, y, vx: Math.cos(a) * (0.8 + (i % 3) * 0.5) * spd, vy: Math.sin(a) * (0.8 + (i % 3) * 0.5) * spd - 0.4, ttl: 18 + (i % 3) * 8, col })
+            }
+        }
+
+        const handleEvents = (s, audible) => {
+            while (s.fx.length) {
+                const e = s.fx.shift()
+                if (e.t === 'jump') {
+                    burst(e.x, e.y, '#8890a8', 4, 0.5)
+                    if (audible) playSfx('jump')
+                } else if (e.t === 'throw') {
+                    burst(e.x, e.y - 12, '#f8d040', 5, 0.8) // sparks at the hand-off
+                    if (audible) playSfx('throw')
+                } else if (e.t === 'torchland') {
+                    burst(e.x, e.y, '#f08020', 6, 0.7)
+                    if (audible) playSfx('torchland')
+                } else if (e.t === 'pop') {
+                    burst(e.x, e.y - 6, '#909aa8', 10, 1.1)
+                    burst(e.x, e.y - 6, '#f04040', 4, 0.8)
+                    shake = Math.max(shake, 3)
+                    if (audible) playSfx('pop')
+                } else if (e.t === 'strip') {
+                    // the plates leave: steel shards, a rattle, our one line
+                    burst(e.x, e.y - 12, '#c0c8d8', 12, 1.2)
+                    burst(e.x, e.y - 10, '#8890a8', 6, 0.9)
+                    shake = Math.max(shake, 5)
+                    flash = 4
+                    rumble(180, 1)
+                    popups = [{ msg: 'MY PLATES!', ttl: 70, col: '#f8f0a0' }]
+                    if (audible) playSfx('strip')
+                } else if (e.t === 'death') {
+                    burst(e.x, e.y - 10, '#e8e0d0', 14, 1.3)
+                    burst(e.x, e.y - 10, '#c83838', 8, 1)
+                    shake = 9
+                    flash = 6
+                    rumble(280, 1)
+                    if (audible) playSfx('death')
+                } else if (e.t === 'clear') {
+                    burst(e.x, e.y - 12, '#f8d048', 14, 1.1)
+                    popups = [{ msg: `STAGE HELD  +${CFG.CLEAR_SCORE}`, ttl: 100, col: '#f8d048' }]
+                    if (audible) playSfx('clear')
+                }
+            }
+        }
+
+        const finish = (s) => {
+            if (s.phase !== 'over') return
+            if (s.score > topScore) {
+                topScore = s.score
+                try { localStorage.setItem('arcade.armoroptional.top', String(topScore)) } catch { /* private mode */ }
+            }
+            overAtRef.current = performance.now()
+            setFinalInfo({ score: s.score, top: topScore, act: s.loop + 1, kills: s.kills, hits: s.hitsTaken, throws: s.throws })
+            setSc('over')
+            playSfx('over')
+        }
+
+        const startPlay = () => {
+            gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
+            parts = []
+            popups = []
+            shake = 0
+            flash = 0
+            keys = { l: false, r: false, u: false, b: false }
+            setFinalInfo(null)
+            setSc('play')
+        }
+
+        // the attract demo is the planner's proof run: seed 1, deterministic —
+        // the same autopilot armorcheck graduates on (a no-hit clear)
+        const buildDemo = () => { demo = makeGame({ seed: 1 }) }
+
+        // ---------------------------------------------------- paint ----
+        const paint = () => {
+            ctx.save()
+            if (shake > 0) {
+                ctx.translate(((shake * 7919) % 5) - 2, ((shake * 104729) % 5) - 2)
+                shake--
+            }
+            ctx.fillStyle = '#000'
+            ctx.fillRect(-4, -4, W + 8, H + 8)
+            const s = screenRef.current === 'attract' ? demo : gs
+            if (!s) { ctx.restore(); return }
+            const camX = camXOf(s)
+            paintWorld(ctx, s, s.tick, camX)
+            parts = parts.filter((p) => p.ttl > 0)
+            for (const p of parts) {
+                p.x += p.vx; p.y += p.vy; p.ttl--
+                ctx.globalAlpha = Math.min(1, p.ttl / 12)
+                ctx.fillStyle = p.col
+                ctx.fillRect(Math.round(p.x - camX - 1.5), Math.round(p.y - 1.5), 3, 3)
+            }
+            ctx.globalAlpha = 1
+            popups = popups.filter((p) => p.ttl > 0)
+            for (const p of popups) {
+                p.ttl--
+                ctx.globalAlpha = p.ttl > 25 ? 1 : p.ttl / 25
+                drawText(ctx, p.msg, W / 2 - textWidth(p.msg, 2) / 2, 56, 2, p.col)
+            }
+            ctx.globalAlpha = 1
+            if (flash > 0) {
+                ctx.fillStyle = `rgba(248,248,255,${flash / 30})`
+                ctx.fillRect(0, 0, W, H)
+                flash--
+            }
+            ctx.restore()
+            paintHud(ctx, s, topScore)
+        }
+
+        // ---------------------------------------------------- frame ----
+        const frame = (ts) => {
+            raf = requestAnimationFrame(frame)
+            if (!last) last = ts
+            const ft = Math.min(ts - last, 250)
+            last = ts
+            if (pausedRef.current) return
+            if (contractHoldsLoop()) acc = 0
+            else {
+                acc += ft
+                while (acc >= SIM_MS) {
+                    acc -= SIM_MS
+                    if (screenRef.current === 'attract' && demo) {
+                        step(demo, plan(demo))
+                        handleEvents(demo, false)
+                        if (demo.phase === 'over') buildDemo()
+                    } else if (screenRef.current === 'play' && gs && gs.phase !== 'over') {
+                        step(gs, { left: keys.l, right: keys.r, up: keys.u, b: keys.b })
+                        handleEvents(gs, true)
+                        finish(gs)
+                    }
+                }
+            }
+            paint()
+        }
+
+        // ---------------------------------------------------- input ----
+        const onDown = (e) => {
+            const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
+            if (code === 'Question') {
+                if (screenRef.current === 'play') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current) }
+                return
+            }
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
+            const sc = screenRef.current
+            if (sc === 'attract') {
+                startPlay()
+                return
+            }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current < 800) return
+                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(); return }
+                setSc('attract'); return
+            }
+            if (pausedRef.current) return
+            if (code === 'ArrowLeft') keys.l = true
+            else if (code === 'ArrowRight') keys.r = true
+            else if (code === 'ArrowUp') keys.u = true
+            else if (code === 'Space') keys.b = true // the torch is the action button
+        }
+        const onUp = (e) => {
+            if (e.code === 'ArrowLeft') keys.l = false
+            else if (e.code === 'ArrowRight') keys.r = false
+            else if (e.code === 'ArrowUp') keys.u = false
+            else if (e.code === 'Space') keys.b = false
+        }
+        const onPointer = () => {
+            const sc = screenRef.current
+            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current < 800) return
+                startPlay()
+            }
+        }
+
+        window.addEventListener('keydown', onDown)
+        window.addEventListener('keyup', onUp)
+        window.addEventListener('pointerdown', onPointer)
+
+        const resize = () => {
+            const r = wrap.getBoundingClientRect()
+            if (!r.width || !r.height) return
+            const s = fitFill(W, H, r.width - 8, r.height - 60)
+            canvas.style.width = `${W * s}px`
+            canvas.style.height = `${H * s}px`
+        }
+        window.addEventListener('resize', resize)
+
+        buildDemo()
+        resize()
+        raf = requestAnimationFrame(frame)
+
+        // the economy's two notches, on demand: zero the mercy and step the
+        // knight INTO the nearest patrol — the sim's own bounds clamp would
+        // snap a teleported spiker straight back to its authored range, so
+        // the knight is the one that moves. notch() twice is strip-then-death.
+        const notch = () => {
+            if (!gs || gs.phase !== 'play' || gs.k.dead) return false
+            gs.k.grace = 0
+            let nearest = null
+            for (const s of gs.spikers) {
+                if (!s.alive) continue
+                if (nearest === null || Math.abs(s.x - gs.k.x) < Math.abs(nearest.x - gs.k.x)) nearest = s
+            }
+            if (!nearest) return false
+            gs.k.x = nearest.x
+            step(gs, {})
+            return true
+        }
+
+        // ---------------------------------------------------- DEV ----
+        if (import.meta.env.DEV) {
+            window.__armoroptionalTest = {
+                probe: () => {
+                    const s = screenRef.current === 'attract' ? demo : gs
+                    if (!s) return { screen: screenRef.current }
+                    return {
+                        screen: screenRef.current,
+                        tick: s.tick, phase: s.phase,
+                        x: Math.round(s.k.x), y: Math.round(s.k.y),
+                        armor: s.k.armor, grace: s.k.grace, dead: s.k.dead,
+                        lives: s.lives, loop: s.loop, score: s.score,
+                        hits: s.hitsTaken, throws: s.throws, kills: s.kills,
+                        spikers: s.spikers.filter((sp) => sp.alive).length,
+                        torch: !!s.torch,
+                        hash: stateHash(s),
+                    }
+                },
+                start: () => startPlay(),
+                notch,
+                // the browser drive's deterministic game over: one life,
+                // plates off, one contact — then the LIVE loop runs the death
+                // spin and the curtain (a hook that flips the phase itself
+                // would step past finish(), which only runs inside a loop
+                // iteration that crosses the boundary)
+                drain: () => {
+                    if (!gs || gs.phase !== 'play' || gs.k.dead) return false
+                    gs.lives = 1
+                    gs.k.armor = 0
+                    return notch()
+                },
+                hash: () => (gs ? stateHash(gs) : 0),
+                gameTime: () => (gs ? gs.tick / 60 : 0),
+                simSleep: (secs) => new Promise((res) => {
+                    const target = gs ? gs.tick + Math.round(secs * 60) : 0
+                    const iv = setInterval(() => {
+                        if (!gs || gs.tick >= target || screenRef.current !== 'play') { clearInterval(iv); res() }
+                    }, 16)
+                }),
+            }
+            exposeGame({
+                id: 'armor-optional',
+                buttons: ['left', 'right', 'up', 'b'],
+                reset: (seed) => {
+                    contractSeed = seed >>> 0
+                    gs = makeGame({ seed: contractSeed })
+                    parts = []; popups = []; shake = 0; flash = 0
+                    keys = { l: false, r: false, u: false, b: false }
+                    setSc('play')
+                },
+                tick: (pad) => {
+                    if (!gs || gs.phase === 'over') return
+                    step(gs, { left: !!pad.left, right: !!pad.right, up: !!pad.up, b: !!pad.b })
+                    handleEvents(gs, false)
+                },
+                state: () => publicState(gs),
+                canvas: () => canvas,
+                snapshot: () => JSON.parse(JSON.stringify(gs)),
+                restore: (s) => { gs = s },
+            })
+            mountDbg({
+                title: 'ARMOR OPTIONAL',
+                getState: () => {
+                    const s = gs || demo
+                    if (!s) return ['no state']
+                    return [
+                        `screen ${screenRef.current} · phase ${s.phase} · tick ${s.tick} · act ${s.loop + 1}`,
+                        `x ${Math.round(s.k.x)} y ${Math.round(s.k.y)} · armor ${s.k.armor === 1 ? 'PLATES' : 'UNDERSHORTS'} · grace ${s.k.grace}`,
+                        `lives ${s.lives} · score ${s.score} · hits ${s.hitsTaken} · throws ${s.throws} · kills ${s.kills}`,
+                        `spikers ${s.spikers.filter((sp) => sp.alive).length}/5 · torch ${s.torch ? 'in flight' : 'held'}`,
+                        `hash ${(stateHash(s) >>> 0).toString(16)}`,
+                    ]
+                },
+                actions: [
+                    { label: 'NOTCH (plates off)', run: () => (notch() ? `hits ${(gs.hitsTaken)}` : 'no run') },
+                    { label: 'GRACE 999', run: () => { if (gs) { gs.k.grace = 999; return 'mercy lit' } return 'no run' } },
+                    { label: 'WARP: GATE', run: () => { if (gs) { gs.k.x = CFG.EXIT_X - 8; return 'at the gate' } return 'no run' } },
+                    { label: 'PLANNER ×60', run: () => { if (!gs) return 'no run'; for (let i = 0; i < 60; i++) step(gs, plan(gs)); return `tick ${gs.tick}` } },
+                ],
+            })
+        }
+
+        exposeFeedbackState(() => ({
+            tick: gs ? gs.tick : 0, score: gs ? gs.score : 0,
+            done: !!gs && gs.phase === 'over', phase: gs ? gs.phase : 'attract',
+        }))
+
+        return () => {
+            unexposeFeedbackState()
+            if (import.meta.env.DEV) {
+                if (window.__armoroptionalTest) delete window.__armoroptionalTest
+                unmountDbg()
+                unexposeGame()
+            }
+            window.removeEventListener('keydown', onDown)
+            window.removeEventListener('keyup', onUp)
+            window.removeEventListener('pointerdown', onPointer)
+            window.removeEventListener('resize', resize)
+            cancelAnimationFrame(raf)
+            canvas.remove()
+        }
+    }, [])
+
+    const handleResume = () => { setPaused(false); pausedRef.current = false }
+    const play = screen === 'play'
+
+    return (
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
+
+            {screen === 'attract' && (
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                    <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
+                    <p className="text-lg font-mono font-bold animate-pulse text-amber-300">{PRESS}</p>
+                </div>
+            )}
+
+            {screen === 'over' && finalInfo && (
+                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
+                    <h2 className="text-4xl font-black mb-2 text-red-400" style={{ textShadow: '3px 3px 0 #000' }}>NO PLATES. NO KNIGHT.</h2>
+                    <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
+                    <p className="text-sm text-amber-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; ACT {finalInfo.act} &middot; {finalInfo.kills} spikers &middot; {finalInfo.hits} hit{finalInfo.hits === 1 ? '' : 's'} taken</p>
+                    <p className="text-sm text-amber-100/80 mb-2">ENTER / R runs it back</p>
+                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                </div>
+            )}
+
+            {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'ARMOR OPTIONAL')} onResume={handleResume} />}
+            <VirtualControls visible={play && !paused} />
+        </div>
+    )
+}
+
+export default ArmorOptionalGame
