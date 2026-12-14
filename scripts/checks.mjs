@@ -67,6 +67,7 @@ export const SCOPES = {
   joust: { dirs: ['src/games/Joust'], lint: ['lint:joust'], checks: ['joustcheck', ['joustcheck', true], 'goldentracecheck'], smoke: [] },
   karateka: { dirs: ['src/games/Karateka'], lint: ['lint:karateka'], checks: [['karatekacheck', true]], smoke: [] },
   wwheel: { dirs: ['src/games/WeaknessWheel'], lint: ['lint:wwheel'], checks: [['weaknesswheelcheck', true]], smoke: [] },
+  capsule: { dirs: ['src/games/CapsuleChain'], lint: ['lint:capsule'], checks: [['capsulechaincheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).

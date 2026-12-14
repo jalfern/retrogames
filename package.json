@@ -309,6 +309,8 @@
     "karatekacheck": "node scripts/karatekacheck.mjs",
     "lint:wwheel": "eslint src/games/WeaknessWheel src/components src/utils src/config src/main.jsx scripts",
     "weaknesswheelcheck": "node scripts/weaknesswheelcheck.mjs",
+    "lint:capsule": "eslint src/games/CapsuleChain src/components src/utils src/config src/main.jsx scripts",
+    "capsulechaincheck": "node scripts/capsulechaincheck.mjs",
     "juiceaudit": "node scripts/juiceaudit.mjs",
     "juicecheck": "node scripts/juicecheck.mjs",
     "boredomaudit": "node scripts/boredomaudit.mjs",
