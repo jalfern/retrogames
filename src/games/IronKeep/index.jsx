@@ -91,6 +91,24 @@ const IronKeepGame = () => {
         const weaponCanvas = {}
         for (const k of Object.keys(art.weapons)) weaponCanvas[k] = toCanvas(art.weapons[k])
         const flashCanvas = toCanvas(art.flash)
+        // Torch vignette: bake a soft elliptical edge falloff once — the two
+        // 3px bars it replaces read as a frame, not depth (#7307 gap 3). The
+        // circle is scaled to the viewport aspect so corners and edge midpoints
+        // darken together instead of a circle the rect clips. Viewport-sized;
+        // drawn under weapon/crosshair, so those stay bright.
+        const vigCanvas = document.createElement('canvas')
+        vigCanvas.width = RW
+        vigCanvas.height = RH
+        const vc = vigCanvas.getContext('2d')
+        vc.translate(RW / 2, RH / 2)
+        vc.scale(RW / RH, 1)
+        const vg = vc.createRadialGradient(0, 0, RH * 0.4, 0, 0, RH * 0.75)
+        vg.addColorStop(0, 'rgba(0,0,0,0)')
+        vg.addColorStop(0.5, 'rgba(0,0,0,0.05)')
+        vg.addColorStop(0.8, 'rgba(0,0,0,0.17)')
+        vg.addColorStop(1, 'rgba(0,0,0,0.34)')
+        vc.fillStyle = vg
+        vc.fillRect(-RH, -RH, RH * 2, RH * 2)
         // "hot" (pain-flash) copy of every sprite: blown-out red, used for 2 frames.
         for (const name of Object.keys(art.sprites)) {
             for (const key of Object.keys(art.sprites[name].variants)) {
@@ -1038,9 +1056,9 @@ const IronKeepGame = () => {
                 ctx.fillRect(0, 0, RW, RH)
             }
 
-            // torch vignette (cheap depth cue around the viewport edges)
-            ctx.fillStyle = 'rgba(0,0,0,0.20)'
-            ctx.fillRect(0, 0, RW, 3); ctx.fillRect(0, RH - 3, RW, 3)
+            // torch vignette (cheap depth cue around the viewport edges):
+            // soft elliptical falloff baked once in the assets block (#7307)
+            ctx.drawImage(vigCanvas, 0, 0)
 
             // ---- weapon ----
             if (mode === 'play' || mode === 'clear') {
