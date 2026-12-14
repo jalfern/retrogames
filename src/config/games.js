@@ -247,6 +247,8 @@ const StomptownGame = lazy(() => import('../games/Stomptown'))
 const SkywardGame = lazy(() => import('../games/Skyward'))
 // KARATEKA: pure sim + data-driven art + planner ride with the game (#7241).
 const KaratekaGame = lazy(() => import('../games/Karateka'))
+// WEAKNESS WHEEL: the run-and-gun body, slice 1 — pure sim + planner + art (#7414).
+const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -1936,5 +1938,18 @@ export const GAMES = [
         theme: 'dark',
         description: 'Jordan Mechner\'s 1984 debut duel, rebuilt in code at cabinet scale: Akira strides a crumbling stone bridge over a desert gorge toward the far ledge, fighting a read-the-room enforcer who mirrors your rhythm. Timing is the whole game — punch for speed, kick for range and damage, throw for the clinch — and the bridge literally falls behind you, so the duel is a race against the floor. The enforcer is not an obstacle, it is an opponent: it reads your attacks, winds up, and counters. The harness (karatekacheck) audits the duel rules, the bridge crumble, the block discipline and the score ledger in Node — the attract demo replays the same autopilot run.',
         controls: ['Arrow Left/Right: walk the bridge', 'HOLD DOWN: guard — eats the enforcer\'s swings', 'SPACE / A: PUNCH — fast, 46px reach, 1 hit', 'X / B: KICK — slower, 58px reach, 2 hits', 'Z: THROW — clinch range, 3 hits', 'KO the enforcer and reach the far ledge before the bridge takes you', '?: pause and read the rules'],
+    },
+    {
+        path: '/weakness-wheel',
+        pad: { layout: 'dpad', aLabel: 'JUMP', buttons: [{ label: 'FIRE', code: 'KeyX' }], supports: ['dpad', 'full'], reason: 'the run-and-gun seam: the thumb jumps and the finger fires — arrows run, DOWN + JUMP slides, X fires the finite-ammo cannon; full offered #4323 sweep (d-pad runs digitally, ✕ JUMP · ○ FIRE, no verb lost)' },
+        builtBy: 'forge',
+        genre: 'platform',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: WeaknessWheelGame,
+        label: 'WEAKNESS WHEEL',
+        theme: 'dark',
+        description: 'The first slice of the weakness wheel — a run-and-gun body in the spirit of Mega Man 2 (Capcom, NES, 1988), wholly our own: VOLT-9, a salvage runner in amber armor, runs THE SCRAPYARD LINE with a bolt cannon that drinks FINITE ammo refilled from pickup cells. The laws are the classic\'s and the body is ours: run, jump (the press is the edge — holding never re-fires), and the SLIDE (down + jump on the run — faster than a run, low profile, a spark trail behind). Three RUSTER walkers — rust-olive scrap bipeds with one red eye — hold the line; each takes exactly three hits and then bursts, dropping a cell. Three hazard-striped pits warn what waits below: fall in and the stage you died on restarts (the stage-death law — fresh body, fresh ammo, fresh garrison). Reach the gate at the end of the line and the stage is clear. The wheel itself — the stage-select map, the rival bosses, the weapon-get, the damage table that makes the order of your fights matter — is the next slices; this slice is the body that will carry them, and the autopilot that runs the line is the same brain the harness graduates on. All art and sound synthesized at runtime; the sim is pure and deterministic (the same pads hash-for-hash the same run), and the attract mode flies the same autopilot weaknesswheelcheck proves clears the line without a death.',
+        controls: ['Arrows / d-pad: RUN — left and right along the line', 'SPACE / A: JUMP — the press is the edge; holding never re-fires it', 'X / FIRE: the bolt cannon — hold to keep firing, one ammo a bolt', 'HOLD DOWN + JUMP on the run: SLIDE — faster than a run, low profile, sparks', 'Ammo cells refill +6; a burst RUSTER drops +4 — the barrel caps at 16', 'Pits are death — the line you died on restarts', 'Reach the gate at the end of the line to clear the stage', 'Attract: the autopilot runs the line — any key or tap takes the seat', '?: pause and read the rules'],
     },
 ]

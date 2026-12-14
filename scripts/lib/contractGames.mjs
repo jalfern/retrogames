@@ -68,6 +68,7 @@ const GAMES = [
     { id: 'pitfall', path: '/pitfall' }, // #4894: the jungle joins the spine with its escape endings
     { id: 'hexwardens', path: '/hexwardens' }, // #6167: turn-based hex tactics, slice 1 — the field, the squad, the CPU warband
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the massive-upgrade PoP fork, stage 1 — one night court
+    { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: the run-and-gun body, slice 1 — the scrapyard line
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -184,6 +185,10 @@ const PATTERNS = {
     // #7243 stage 1: run right, hop the cadences, climb when a ledge is caught
     // (up while hanging). Deaths and restarts are legal — the run keeps ticking.
     'prince-of-persia-ex': (i) => ({ right: i % 67 < 48, a: i % 53 < 3, up: i % 71 < 6, down: i % 89 < 3 }),
+    // #7414 slice 1: run the line right, hop on a cadence, fire the cannon,
+    // and press down often enough to catch a slide. Pit deaths and restarts
+    // are legal — the run keeps ticking and the hashes stay deterministic.
+    'weakness-wheel': (i) => ({ right: i % 47 < 40, down: i % 61 < 6, a: i % 29 < 3, b: i % 17 < 4 }),
     // gentle air: mostly banked circles with periodic GO — free flight never
     // needs input; crashes are legal and respawn keeps ticks flowing.
 }
