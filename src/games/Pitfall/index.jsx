@@ -30,10 +30,13 @@ const PitfallGame = () => {
         const SCREEN_HEIGHT = 600
         const GROUND_Y = 450
         const UNDERGROUND_Y = 550
-        // #5230 — the walk-through dip: a tunnel crossing dips the frame dark for
-        // a beat instead of snapping at the edge. Purely visual — the crossing's
-        // law (tunnelAt, step) is untouched.
-        const TUNNEL_DIP = 12
+        // #7163 — the cave's ceiling: the dirt band ends at 470, the black
+        // cave interior runs 470→550. Harry is 60px, so a cave-floor stander's
+        // head sits at 490 — a 20px gap the jump (apex 77px) must not punch
+        // through. The ceiling is solid everywhere EXCEPT the ladder's opening
+        // (the ROM's climb law passes it), hence the climb exclusion below.
+        const CAVE_CEIL_Y = 470
+        const HARRY_H = 60
         // #5818 — the ROM's scorpion move law (Jentzsch v0.9, moveScorpion:
         // "move the scorpion towards harry"). The scorpion tracks Harry's x at
         // one ROM pixel per eight frames — ×5 scale: SCORP_STEP px per
@@ -44,9 +47,6 @@ const PitfallGame = () => {
         // invention; the ROM has neither. When Harry moves away it re-tracks.
         const SCORP_STEP = 5
         const SCORP_GATE = 8
-        // #5230 item 6 — the cave token: a rare bonus gem deep in the tunnels.
-        // Purely additive: it never touches the 32-treasure escape law.
-        const CAVE_TOKEN_VALUE = 250
         const PLAYER_SPEED = 4
         const JUMP_FORCE = -10
         const GRAVITY = 0.65
@@ -63,6 +63,18 @@ const PitfallGame = () => {
         }
         const holeBandAt = (x, pattern) =>
             (HOLE_BANDS[pattern] || []).some(([a, b]) => x > a && x <= b)
+        // #7163 — the ROM-scale hole fall-depth, re-derived off the disassembly.
+        // The ROM's fall is ONE screen and UNIFORM: `.loopBounds` (Jentzsch v0.9)
+        // gates on `cmp #JUNGLE_GROUND / bne` — Harry exactly at the ground line
+        // — then `inc yPosHarry` every frame until the floor catch at
+        // UNDER_GROUND, in every hole scene alike. HoleBoundsTab is read against
+        // xPosHarry: its rows are horizontal BOUNDS (the hole widths, ×5 = the
+        // #7161 bands), not depths. So the ROM has no per-hole fall depth; the
+        // one-screen drop GROUND_Y → UNDERGROUND_Y is the ROM fall row at our
+        // scale, and the cave floor is a single law for every room. The invented
+        // multi-level underground (shelves/risers #4995, shafts #5198, tunnels
+        // #5213, cave tokens #5230) is retired here: underground is per-screen,
+        // flat, one-way — fall in, climb out the ladder (#7163).
         // #5052 — the honest vine grab. The box is a hand's reach at the tip
         // (was 40×60 of thin air), so a crossing must MEET the vine: run to
         // the bank, watch the swing, jump as it comes to you. VINE_REACH_* is
@@ -156,11 +168,6 @@ const PitfallGame = () => {
         // pool so non-croc screens are unaffected.
         let river = { left: 300, right: 500, width: 200, deep: false }
         let collectedTreasures = new Set()
-        // #5230 item 6 — the cave tokens have their own ledger, deliberately:
-        // the escape bonus counts collectedTreasures.size only, so a gem never
-        // shades the 32-treasure law. Persisted across deaths and screen
-        // reloads, exactly like the treasure guard below.
-        let collectedCaveTokens = new Set()
         // #4995 — the fuse state: ticks spent on the current screen, the
         // screens whose crossing bonus this run has already claimed, and what
         // the last crossing paid (0 when it paid nothing — gates read it right
@@ -191,10 +198,9 @@ const PitfallGame = () => {
             state: 'idle', // idle, run, jump, climb, swing, swim, ride, spin, stun, dead
             onGround: true,
             onLadder: false,
-            climbOn: null, // #5194 — which ladder-kind holds the climb (shaft vs ladder)
+            climbOn: null, // #5194 — which ladder-kind holds the climb (escape, quick-climb vs ladder)
             wallTouch: false, // #5817 — Harry is against the underground wall this tick (thud onset gate)
             vine: null,
-            climbRiser: null, // #4995 — the cave riser Harry is climbing (terrain, not an object)
             rideOn: null, // the croc Harry is riding across the river (#4915)
             sinkT: 0, // #4943 — ticks spent sinking in deep water (>= DEEP_WIDTH)
             paddleT: 0, // #4927 — paddle-off strokes right after hopping a mount
@@ -207,7 +213,8 @@ const PitfallGame = () => {
             knockbackCooldown: 0,
             deathTimer: 0,
             deathFlash: false,
-            isFalling: false
+            isFalling: false,
+            inCave: false // #7163 — sticky underground flag: set on the fall, cleared on the way out
         }
 
         // #4964 — the one drain path: a point loss is faithful (the original is
@@ -924,203 +931,9 @@ const PitfallGame = () => {
             return { left, right, width, deep, crocs }
         }
 
-        // #4995 — cave shelves: one-way rock ledges cut into the cave at two
-        // tiers, 60px and 40px above the cave floor. Both tiers sit above the
-        // scorpion kill line (which needs y >= 540), so a shelf is always a
-        // safe perch. Deterministic per screen — the same no-dice discipline as
-        // the river ROM lookup (#5027) — so the same room always carries the
-        // same shelves.
-        // Screen 0 keeps its own laws (#4930), and croc rooms stay floor-flat:
-        // the river's fall zone owns the mid-screen there, and a shelf over
-        // water would hand the swim law a player standing on rock.
-        const CAVE_LEDGE_TIERS = [UNDERGROUND_Y - 60, UNDERGROUND_Y - 40] // 490 / 510
-        // Non-wall rooms: hand-built layouts, every span clear of the screen
-        // edges and of each other. Wall rooms compute theirs from the wall
-        // side so no shelf ever spans the wall band, a fall hole or the ladder.
-        const CAVE_LEDGE_LAYOUTS = [
-            [{ x: 80, w: 130, tier: 0 }],
-            [{ x: 590, w: 130, tier: 1 }],
-            [{ x: 100, w: 110, tier: 1 }, { x: 560, w: 120, tier: 0 }],
-            [{ x: 200, w: 150, tier: 0 }],
-            [{ x: 520, w: 160, tier: 0 }, { x: 120, w: 100, tier: 1 }],
-            [{ x: 60, w: 120, tier: 0 }, { x: 620, w: 110, tier: 1 }],
-        ]
-        const caveLedges = (index) => {
-            if (index === 0) return [] // the Alligator Cavern keeps its own laws (#4930)
-            const roomByte = getRoomByte(index)
-            const sceneBits = (roomByte >> 3) & 0x07
-            if (sceneBits === 4) return [] // croc rooms: the river's fall zone owns the mid-screen
-            const h = (Math.imul(index + 1, 2654435761) >>> 0)
-            const ledges = []
-            const push = (x, w, tier, riser) => ledges.push({ x, w, y: CAVE_LEDGE_TIERS[tier], tier, riser })
-            if (sceneBits === 0 || sceneBits === 1) {
-                // Wall rooms — the walls stand at the screen edges (#5817,
-                // the ROM's 17/136 ×5 = 85/680), so the shelves keep clear
-                // of the wall bands (±20) as well as the holes: every shelf
-                // edge stays outside every fall zone — the ±12 landing reach
-                // included — and ≥12px from a band, so a falling player
-                // always reaches the cave floor and a shelf-standing player
-                // is never over a hole (which would re-trigger the fall and
-                // its toll). #5817 — the holes are now the ROM's narrow bands
-                // (HOLE_BANDS): single (360,395], triple (220,275] / (360,395]
-                // / (480,535]. These spans were derived against the old wider
-                // bands and stay clear of the narrower ones — the single hole
-                // leaves the mid-screen free; the triple holes still push the
-                // shelves to the edges, and past hole 3's band (535) the
-                // right-wall window keeps [633,648] / [644,760] legal.
-                const wallLeft = !(roomByte & 0x80)
-                const west = sceneBits === 0 ? [117, 276] : [117, 156]
-                const east = sceneBits === 0 ? [524, 648] : wallLeft ? [644, 760] : [633, 648]
-                push(west[0], west[1] - west[0], h & 1, (h >> 2) & 1 ? 'e' : 'w')
-                if (h & 2) push(east[0], east[1] - east[0], (h >> 1) & 1, (h >> 3) & 1 ? 'e' : 'w')
-            } else {
-                const layout = CAVE_LEDGE_LAYOUTS[h % CAVE_LEDGE_LAYOUTS.length]
-                layout.forEach((l, i) => push(l.x, l.w, l.tier, ((h >> (4 + i)) & 1) ? 'e' : 'w'))
-            }
-            ledges.sort((a, b) => a.y - b.y)
-            return ledges
-        }
-
-        // #5198 — CAVE SHAFTS (connected cave network, slice 1). The original's
-        // cave rooms each carried a ladder up: falling in was a toll, not a trap.
-        // Ours connected the layers only at the pit ladders (x=400, sceneBits
-        // 0/1), so every other cave room — the scorpion rooms — ended at its
-        // floor: the only way up was walking the ±3 shortcut to another pit
-        // screen. Those rooms now carry a shaft: a ladder column from the cave
-        // floor to the ground line. Its law mirrors the quick-climb above it
-        // (#4930): AN EXIT, NEVER AN ENTRANCE — grabbable from the cave floor
-        // only, never from the surface. Determinism untouched — x is a pure
-        // hash of this room's byte plus its shelves, banned clear of every
-        // surface hazard (tar/quicksand bands at their widest, the river pool,
-        // the room's own log/fire/snake spawns), this room's risers and the
-        // screen edges. No shaft on screen 0 (the Alligator Cavern keeps its
-        // #4930 laws) and none in pit rooms (their ladder is the connection).
-        const shaftX = (index) => {
-            const i = ((index % 255) + 255) % 255
-            if (i === 0) return null
-            const roomByte = getRoomByte(i)
-            const sceneBits = (roomByte >> 3) & 0x07
-            // #5194 — pit rooms used to return null here ("their ladder is the
-            // connection"). But the wall band seals its pocket from BOTH sides,
-            // so a pit room's cave floor is two pockets and the ladder stands in
-            // only one of them; falls and ±3 hops land in the other, and hops
-            // between pit rooms could cycle (246↔249) with the ladder forever
-            // behind a wall — a soft-lock. The original kept its promise that
-            // every drop has a way up, so the ladder-less pocket gets a shaft:
-            // same hash family, same exit-never-entrance law (#5198 intact),
-            // placed inside the pocket, banned clear of the hole patterns, the
-            // room's surface spawns and its risers, with an edge slot as the
-            // last resort so a pit-room pocket is never without an exit.
-            if (sceneBits < 2) {
-                const wallLeft = !(roomByte & 0x80) // wall at 85 → ladder sits east
-                // #5817 — the wall stands at the screen edge (ROM 17/136),
-                // so the ladder-less pocket is the narrow strip beyond it:
-                // the west strip [40,56] holds one slot (the rails' ±12 stay
-                // clear of the band at 65; the next 20-step would not), the
-                // east strip [713,760] three (rails' ±12 clear of the band
-                // at 700, screen-edge law keeps ≤760).
-                const lo = wallLeft ? 40 : 713
-                const hi = wallLeft ? 56 : 760
-                const pBans = []
-                // #5817 — the ROM's narrow hole bands (HoleBoundsTab ×5), ±20.
-                const holes = sceneBits === 1 ? HOLE_BANDS.triple : HOLE_BANDS.single
-                holes.forEach(([a, b]) => pBans.push([a - 20, b + 20]))
-                // #5193 — one ground object per screen at xPosObject (620),
-                // whatever its type: rolling/stationary log, fire or cobra.
-                pBans.push([585, 655])
-                for (const l of caveLedges(i)) {
-                    const rx = l.riser === 'w' ? l.x : l.x + l.w
-                    pBans.push([rx - 30, rx + 30])
-                }
-                const cols = Math.floor((hi - lo) / 20) + 1
-                const pPh = (Math.imul(i + 1, 2654435761) >>> 0) % cols
-                for (let k = 0; k < cols; k++) {
-                    const x = lo + ((pPh + k) % cols) * 20
-                    if (pBans.every(([a, b]) => x < a || x > b)) return x
-                }
-                return wallLeft ? 40 : 760 // the last-resort slot is clear of every ban by construction
-            }
-            const ban = (x, m) => bans.push([x - m, x + m])
-            const bans = []
-            if (sceneBits === 2) ban(400, 140) // tar 300–500 +40
-            if (sceneBits === 3 || sceneBits >= 5) ban(400, 110) // swamp/quicksand 330–470 +40
-            if (sceneBits === 4) {
-                const r = crocLayout(i)
-                bans.push([r.left - 40, r.right + 40])
-            }
-            // #5193 — one surface object (or the scene-5 treasure) at 620 on
-            // every non-croc screen; the croc river's fall zone owns scene 4.
-            if (sceneBits !== 4) ban(620, 35)
-            for (const l of caveLedges(i)) ban(l.riser === 'w' ? l.x : l.x + l.w, 30)
-            const h = Math.imul(i + 1, 2654435761) >>> 0
-            const p = h % 14 // hashed start phase…
-            for (let k = 0; k < 14; k++) { // …then the whole 140..660 grid
-                const x = 140 + ((p + k) % 14) * 40
-                if (bans.every(([a, b]) => x < a || x > b)) return x
-            }
-            return null
-        }
-
-        // #5213 — CAVE TUNNELS (connected cave network, slice 2). The original's
-        // cave map was a screen-by-screen walk: an edge step reached the NEXT
-        // cave, never a distant one. Ours hopped every underground edge ±3
-        // (#4930's shortcut). Now edges where BOTH neighbours are wall-free
-        // (sceneBits ≥ 2 on both sides) stand open: walking an open edge
-        // carries exactly ONE screen — the original's cave walk, signed at the
-        // floor. Edges touching a pit room (either side) keep the 3-screen hop:
-        // pit rooms carry the walls, and the hop is what carries riders over
-        // them, so the #4930 landing chain (12→9→6→3→0, screen 0 included)
-        // survives untouched. Pure LFSR derivation — same circuit, same
-        // tunnels, every lap; no hash, no dice.
-        const sceneOpen = (index) => ((getRoomByte(((index % 255) + 255) % 255) >> 3) & 0x07) >= 2
-        const tunnelAt = (index) => {
-            const i = ((index % 255) + 255) % 255
-            return { west: sceneOpen(i) && sceneOpen(i - 1), east: sceneOpen(i) && sceneOpen(i + 1) }
-        }
-        // #5230 — the dip's alpha curve: t counts down from TUNNEL_DIP; a quick
-        // rise to full dark, a short hold, then a fade. 0 = no dip.
-        const tunnelDipAlpha = (t) => {
-            if (t <= 0) return 0
-            if (t >= 10) return 0.75 + (TUNNEL_DIP - t) * 0.125 // 12→0.75, 11→0.875, 10→1
-            if (t >= 7) return 1
-            return (t / 7) * 0.9
-        }
-        // #5230 item 6 — the CAVE TOKEN: one rare bonus gem per tunnel screen,
-        // a reason to walk the open edges instead of only crossing them. The
-        // law is a pure function of the screen index — deterministic, and it
-        // never touches the 32-treasure escape law (its own Set, its own value).
-        // A gem lives on a screen only when BOTH hold: the screen has a tunnel
-        // mouth (an open west or east edge — tunnelAt), and the screen is one
-        // of every fourth (i % 4 === 1) — a sparse, findable rhythm, never on
-        // screen 0. The x is the first candidate clear of
-        // every riser column and this room's shaft — same 30px margin the
-        // shaft law uses for its own risers (#5198).
-        const CAVE_TOKEN_XS = [140, 220, 300, 380, 460, 540, 620, 700]
-        const caveTokenAt = (index) => {
-            const i = ((index % 255) + 255) % 255
-            if (i === 0) return null
-            const { west, east } = tunnelAt(i)
-            if (!west && !east) return null
-            if (i % 4 !== 1) return null
-            const bans = []
-            for (const l of caveLedges(i)) bans.push(l.riser === 'w' ? l.x : l.x + l.w)
-            const sx = shaftX(i)
-            if (sx !== null) bans.push(sx)
-            // #5193 — the scorpion's anchor is the dead centre (380) on every
-            // scorpion room now; a gem never sits ON the anchor (same 30px
-            // margin as risers and shafts). The patrol still crosses the gem —
-            // that is the drama — but the take is never a spawn-on-top kill.
-            if (((getRoomByte(i) >> 3) & 0x07) >= 2) bans.push(380)
-            for (const x of CAVE_TOKEN_XS) {
-                if (bans.every((b) => Math.abs(x - b) > 30)) return x
-            }
-            return null
-        }
 
         // ENTITIES (Active per screen)
         let activeObjects = []
-        let caveLedgesArr = [] // #4995 — this screen's cave shelves (empty on screen 0 and croc rooms)
-        let tunnelDip = 0 // #5230 — frames left in the tunnel-crossing dark dip (0 = off)
 
         const loadScreen = (index) => {
             // Wrap around 255-screen LFSR cycle
@@ -1255,16 +1068,6 @@ const PitfallGame = () => {
                 objects.push({ type: 'scorpion', x: 380, spawnX: 380, face: 1, underground: true })
             }
 
-            // #5230 item 6 — the cave token: one gem on a tunnel screen, under
-            // the same persistence law the treasure wears (a collected gem stays
-            // collected across deaths and screen reloads). Screen 0 is safe twice
-            // over: the law itself excludes it, and the override below reassigns
-            // objects anyway.
-            const tokenX = caveTokenAt(index)
-            if (tokenX !== null && !collectedCaveTokens.has(index)) {
-                objects.push({ type: 'cavetoken', x: tokenX, underground: true })
-            }
-
             // #4894 — screen 0 is the way home. The original's screen 1 is plain
             // jungle (no pit beside the ladder out), so the LFSR room is overridden
             // here: no hazard, hazard-object, vine or scorpion next to the escape —
@@ -1306,11 +1109,7 @@ const PitfallGame = () => {
                 }))
             }
 
-            caveLedgesArr = caveLedges(index) // #4995 — the new screen's shelves
-            player.climbRiser = null // #4995 — a riser never carries across screens
             player.climbOn = null // #5194 — with new objects, no climb carries over
-            const sx = shaftX(index) // #5198 — this screen's shaft up to the jungle
-            if (sx !== null) objects.push({ type: 'shaft', x: sx })
             activeObjects = objects
         }
 
@@ -1403,13 +1202,11 @@ const PitfallGame = () => {
             lives = 3
             score = 2000
             scoreFlash = 0 // #4964 — a fresh run starts with a clean readout
-            tunnelDip = 0 // #5230 — a stale dip never leaks across a reset
             scorePops = []
             goalCardT = 0 // #4964 — the goal card window restarts with the run
             timeLeft = 20 * 60
             gameTime = 0
             collectedTreasures = new Set()
-            collectedCaveTokens = new Set() // #5230 — a fresh run owes no cave tokens
             // #4995 — a fresh run marks the START screen as visited (you're
             // already on it, so crossing into it pays nothing), and the bonus
             // readout clears with the rest of the score.
@@ -1426,9 +1223,10 @@ const PitfallGame = () => {
             player.state = 'idle'
             player.vine = null
             player.rideOn = null
-            player.climbRiser = null // #4995 — a fresh run never starts on a riser
             player.climbOn = null // #5194 — same for climb ownership
             player.sinkT = 0 // #4943 — new run, dry feet
+            player.inCave = false // #7163 — new run, jungle air: the sticky flag belongs to the last run's cave
+            player.isFalling = false
             player.reachT = 0 // #5069 — fresh run, arms down (a stale pose could
             //                        outlive the reset and flash on the first jump)
             player.reachBlip = true // #5069 — the new run's first near-miss may speak
@@ -1486,9 +1284,6 @@ const PitfallGame = () => {
             // #4964 — drain feedback runs every frame, death included: the
             // flash expires and the floating deductions rise and fade.
             if (scoreFlash > 0) scoreFlash--
-            // #5230 — the dip decays every frame, death included: it's a passage
-            // cue, not a state gate.
-            if (tunnelDip > 0) tunnelDip--
             if (scorePops.length) {
                 scorePops.forEach(p => p.t--)
                 scorePops = scorePops.filter(p => p.t > 0)
@@ -1515,6 +1310,7 @@ const PitfallGame = () => {
                     player.rideOn = null
                     player.deathFlash = false
                     player.isFalling = false
+                    player.inCave = false // #7163 — a fresh drop starts above ground
                     // #4951 — the gang reset must ride the LANDING, not the death
                     // (#4915 planted it at kill time): the 90-tick death animation
                     // advanced the clock, so at the drop the retry faced the spawn
@@ -1869,8 +1665,8 @@ const PitfallGame = () => {
             const inWater = player.state === 'swim' || player.state === 'ride'
             if (keys.Space && player.state !== 'climb' &&
                 player.state !== 'spin' && player.state !== 'stun' && // #4985 — not mid-tumble, not mid-dizzy
-                ((player.onGround && player.y <= GROUND_Y) || // #5213 — the cave floor
-                    player.onGround && player.y >= UNDERGROUND_Y || // opens its own hop
+                ((player.onGround && player.y <= GROUND_Y) || // the surface
+                    player.onGround && player.y >= UNDERGROUND_Y || // #7163 — the cave floor's own hop, ceiling-clamped above
                     inWater)) {
                 const wasRide = player.state === 'ride'
                 player.vy = player.state === 'swim' ? JUMP_FORCE * 0.85 : JUMP_FORCE
@@ -1889,9 +1685,23 @@ const PitfallGame = () => {
             }
 
             // Apply Velocity
-            const prevY = player.y // #4995 — the shelf-crossing test needs the pre-move line
             player.x += player.vx
             player.y += player.vy
+
+            // #7163 — cave ceiling clamp: underground, the dirt band is solid.
+            // A hop from the cave floor stops with Harry's head at the ceiling
+            // (feet 530) — the one-way holds from below, and the surface (450)
+            // stays unreachable. The ladder's own opening is exempt (climb).
+            // Swimmers and riders are exempt too (same exclusions as the
+            // cave-layer landing below): the surface river's swim line sits
+            // inside the band by design, and a stale flag must never yank a
+            // rider off a croc's back.
+            if (player.inCave && !player.onLadder && player.state !== 'climb' &&
+                player.state !== 'swim' && player.state !== 'ride' &&
+                player.y < CAVE_CEIL_Y + HARRY_H) {
+                player.y = CAVE_CEIL_Y + HARRY_H
+                if (player.vy < 0) player.vy = 0
+            }
 
             // --- COLLISIONS & INTERACTIONS ---
 
@@ -1948,10 +1758,23 @@ const PitfallGame = () => {
                             if (deep > 0.4) audioController.playFilteredNoise(0.3, 0.1 + deep * 0.08, 320 - deep * 120, 0.03)
                             if (river.deep) audioController.playSweep(200, 90, 0.3, 'triangle', 0.12) // #4943 — deep water swallows the entry whole
                         }
-                    } else if (player.y >= GROUND_Y && player.onGround) {
-                        // Falling into pit — drop to underground
+                    } else if (roomType === 'pit' && player.onGround && player.y <= GROUND_Y) {
+                        // Falling into pit — drop to underground. #7163 — the
+                        // ROM's fall gate is `cmp #JUNGLE_GROUND / bne`: Harry
+                        // EXACTLY at the ground line, never below it. The old
+                        // `y >= GROUND_Y` also matched a cave-floor stander
+                        // (550, onGround) over a hole band, re-firing the toll
+                        // every tick — a drain loop. One fall per drop, ROM-style.
+                        // The roomType guard is #4915's law made explicit: the
+                        // croc room's river REPLACES the cave fall, so nothing
+                        // over the pool may fall — the old unguarded chain caught
+                        // a freshly boarded rider (y=450, onGround) in its else,
+                        // charged the toll, and stuck the sticky flag on a
+                        // surface croc screen. Ride and swim manage their own
+                        // croc contact (above); pit holes are the only fall.
                         player.onGround = false
                         player.isFalling = true
+                        player.inCave = true // #7163 — the sticky flag: underground until the ladder says otherwise
                         player.vx = 0
                         player.vy = 2
                         drainScore(100, player.x, player.y - 20) // #4964 — the pit's toll, floated
@@ -1985,50 +1808,21 @@ const PitfallGame = () => {
                     killPlayer(100, 0.24)
                 } else {
                     // Normal surface ground
-                    // #4995 — a player standing on a cave shelf (490/510) sits
-                    // inside this landing band; the cave layer must not teleport
-                    // them to the surface. Swimmers and riders keep the old
-                    // pop-to-bank law (the surface river's swim line, 476, is
-                    // inside the band by design) — hence the state exclusions.
+                    // #7163 — a player anywhere in the cave band (450→550,
+                    // exclusive) must not be teleported to the surface; the
+                    // cave layer is its own floor. Swimmers and riders keep
+                    // the old pop-to-bank law (the surface river's swim line,
+                    // 476, is inside the band by design) — hence the state
+                    // exclusions.
                     const inCaveLayer = currentScreen !== 0 && player.y > GROUND_Y + 20 &&
                         player.y < UNDERGROUND_Y && player.state !== 'swim' && player.state !== 'ride'
                     if (player.y > GROUND_Y && player.y < UNDERGROUND_Y - 10 && player.vy >= 0 && !inCaveLayer) {
                         player.y = GROUND_Y; player.vy = 0; player.onGround = true
+                        player.inCave = false // #7163 — back on the jungle: the flag drops
                         // #4985 — a spin-out lands on its face; everything
                         // else lands into run or idle as before.
                         if (player.state === 'spin') spinLand()
                         else player.state = player.vx !== 0 ? 'run' : 'idle'
-                    }
-
-                    // #4995 — cave shelves: one-way rock ledges. Only outside
-                    // hole zones (this branch), and only a crossing counts —
-                    // prevY above the shelf line, y at or below it — so walking
-                    // under a shelf is never blocked and standing on one never
-                    // re-triggers. Sorted y-ascending: the highest shelf crossed
-                    // wins, then break.
-                    if (player.vy >= 0 && player.y > GROUND_Y + 20 && currentScreen !== 0) {
-                        for (const l of caveLedgesArr) {
-                            if (l.y > player.y) break
-                            if (prevY < l.y && player.y >= l.y &&
-                                player.x > l.x - 12 && player.x < l.x + l.w + 12) {
-                                player.y = l.y; player.vy = 0; player.onGround = true
-                                player.isFalling = false
-                                if (player.state === 'spin') spinLand()
-                                else player.state = player.vx !== 0 ? 'run' : 'idle'
-                                break
-                            }
-                        }
-                    }
-
-                    // #4995 — shelf support: standing on a shelf, the rock must
-                    // still be under your feet. Step past the edge and gravity
-                    // takes the fall down to the cave floor. The 548 ceiling
-                    // keeps cave-floor standers (550) out of the test.
-                    if (player.onGround && player.y > 470 && player.y < 548 && currentScreen !== 0) {
-                        const supported = caveLedgesArr.some(l =>
-                            Math.abs(player.y - l.y) < 3 &&
-                            player.x > l.x - 12 && player.x < l.x + l.w + 12)
-                        if (!supported) { player.onGround = false; player.vy = 0 }
                     }
                 }
 
@@ -2044,6 +1838,7 @@ const PitfallGame = () => {
                     if (player.state === 'spin') spinLand() // #4985 — the cave floor takes the tumble too
                     else player.state = player.vx !== 0 ? 'run' : 'idle'
                     player.isFalling = false
+                    player.inCave = true // #7163 — every road to the cave floor ends here; the ceiling clamp owns him from now on
                 }
                 if (overCavePool && player.state !== 'ride' && player.state !== 'swim' &&
                     player.state !== 'dead' && !player.onLadder) {
@@ -2090,11 +1885,14 @@ const PitfallGame = () => {
                 // ladder Harry can reach from the floor he stands on, but has
                 // not lined up with (15px <= dx < 45px), lights a soft column
                 // and names itself — the same 15px boundary the grab uses.
-                if (obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb' || obj.type === 'shaft') {
+                if (obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb') {
                     const dx = Math.abs(player.x - obj.x)
-                    const reachable = obj.type === 'quickclimb' || obj.type === 'shaft'
-                        ? player.y >= UNDERGROUND_Y - 20 // the cavern ladder and the #5198 shaft grab from the cave floor
-                        : player.onGround // the way out and the pit ladders: the floor Harry stands on
+                    // #7163 — the pit ladders join the cavern law: they grab from
+                    // the CAVE floor only (the ROM's one-way climb). The way-out
+                    // ladder stays a surface law.
+                    const reachable = obj.type === 'escape'
+                        ? player.onGround
+                        : player.y >= UNDERGROUND_Y - 20
                     obj.hint = dx >= 15 && dx < 45 && reachable && !player.onLadder &&
                         player.state !== 'climb' && player.state !== 'dead'
                 } else {
@@ -2211,8 +2009,8 @@ const PitfallGame = () => {
                 }
 
                 // QUICK-CLIMB (#4930) — the cavern's ladder up through the
-                // canopy. Grab from the west bank only (its shaft starts at the
-                // cave floor — the surface keeps screen 0's cream ladder as the
+                // canopy. Grab from the west bank only (it starts at the cave
+                // floor — the surface keeps screen 0's cream ladder as the
                 // casual way out); climbs at QUICK_CLIMB_SPEED, faster than any
                 // other ladder, and the top of it ends the run escaped.
                 if (obj.type === 'quickclimb') {
@@ -2252,16 +2050,24 @@ const PitfallGame = () => {
                     }
                 }
 
-                // CAVE SHAFT (#5198) — the scorpion rooms' ladder up to the
-                // jungle. The law follows the quick-climb it sits above:
-                // grabbable only from the cave floor — an exit, never an
-                // entrance (getting DOWN is the pits' job). Its climb is the
-                // normal 2px/t: this way out is earned, and the scorpion
-                // tracks the floor it leaves (#5818). At the ground line Harry stands
-                // back on the jungle surface, the SAME screen he fell under.
-                if (obj.type === 'shaft') {
+                // LADDERS (#7163 — the ROM's two-way ladder law). Jentzsch v0.9
+                // has TWO climb starts: from the cave bottom (y ≥ UNDER_GROUND−2,
+                // joystick up → LADDER_BOTTOM−1) and from the jungle ground
+                // (y == JUNGLE_GROUND, joystick down → LADDER_TOP+1) — the
+                // `.skipClimbUp` branch is the second start, not a skip. The
+                // fall gate skips while climbPos ≠ 0 (our onGround=false does
+                // the same). Climb: up/down step climbPos; the top locks
+                // (NO_MOVE) and left/right hops off; the bottom drops Harry at
+                // UNDER_GROUND, standing. Ours: grab at either end (the cave
+                // floor's −20 tolerance is the codebase's sprite-height margin;
+                // the surface gate needs onGround so a hop over the ladder can't
+                // grab mid-air). x=400 sits outside every HoleBoundsTab band in
+                // both room types (the bands end at 395/535), so the top
+                // dismount lands on solid ground and never re-drops.
+                if (obj.type === 'ladder') {
                     const grabbable = player.onLadder ||
-                        (player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))
+                        (player.y >= UNDERGROUND_Y - 20 && keys.ArrowUp) ||
+                        (player.onGround && player.y <= GROUND_Y && keys.ArrowDown)
                     if (Math.abs(player.x - obj.x) < 15 && grabbable) {
                         player.state = 'climb'
                         player.onLadder = true
@@ -2272,8 +2078,7 @@ const PitfallGame = () => {
                         if (keys.ArrowUp) player.y -= 2
                         if (keys.ArrowDown) player.y += 2
 
-                        // Step off sideways — onto the cave floor's problem,
-                        // and gravity takes it from there.
+                        // Allow stepping off the ladder with left/right
                         if (keys.ArrowLeft || keys.ArrowRight) {
                             const dir = keys.ArrowLeft ? -1 : 1
                             player.x = obj.x + dir * 50
@@ -2281,62 +2086,27 @@ const PitfallGame = () => {
                             player.onGround = false
                             player.state = 'jump'
                             player.vy = 0
+                            // #7163 — stepped off into the dirt band: the cave
+                            // layer owns him from here (the ceiling clamp below).
+                            if (player.y > GROUND_Y) player.inCave = true
                         }
 
-                        // Reached the bottom — stand again on the cave floor.
-                        if (player.onLadder && player.y >= UNDERGROUND_Y) {
-                            player.y = UNDERGROUND_Y; player.onLadder = false
-                            player.onGround = true; player.state = 'idle'
-                        }
-
-                        // Reached the surface — the shaft did its one job.
+                        // Reached top — step off onto the jungle, the same
+                        // screen he fell under (#7163: the ROM's ladder chain).
                         if (player.onLadder && player.y <= GROUND_Y) {
                             player.y = GROUND_Y; player.onLadder = false
                             player.onGround = true; player.state = 'idle'
+                            player.x = obj.x // #7163 — solid ground in both room types
+                            player.inCave = false // #7163 — out of the cave
                         }
-                    }
-                }
-
-                // LADDERS
-                if (obj.type === 'ladder') {
-                    if (Math.abs(player.x - obj.x) < 15) {
-                        if (keys.ArrowDown || keys.ArrowUp || player.onLadder) {
-                            player.state = 'climb'
-                            player.onLadder = true
-                            player.climbOn = obj // #5194 — this kind owns the climb now
-                            player.onGround = false
-                            player.vx = 0; player.vy = 0
-                            player.x = obj.x
-                            if (keys.ArrowUp) player.y -= 2
-                            if (keys.ArrowDown) player.y += 2
-
-                            // Allow stepping off the ladder with left/right
-                            if (keys.ArrowLeft || keys.ArrowRight) {
-                                const dir = keys.ArrowLeft ? -1 : 1
-                                player.x = obj.x + dir * 50
-                                player.onLadder = false
-                                player.onGround = false
-                                player.state = 'jump'
-                                player.vy = 0
-                            }
-
-                            // Reached top — step off to solid ground beside the pit
-                            if (player.y <= GROUND_Y) {
-                                player.y = GROUND_Y; player.onLadder = false
-                                player.onGround = true; player.state = 'idle'
-                                // Move to solid ground (left side of pit)
-                                player.x = 250
-                            }
-                            // Reached bottom — step off at underground floor
-                            if (player.y >= UNDERGROUND_Y) {
-                                player.y = UNDERGROUND_Y; player.onLadder = false
-                                player.onGround = true; player.state = 'idle'
-                            }
+                        // Reached bottom — step off at the underground floor.
+                        if (player.onLadder && player.y >= UNDERGROUND_Y) {
+                            player.y = UNDERGROUND_Y; player.onLadder = false
+                            player.onGround = true; player.state = 'idle'
+                            player.inCave = true // #7163 — down in the cave
                         }
                     } else if (player.onLadder && player.climbOn === obj) {
-                        // #5194 — releases only ITS OWN climb: a shaft climber
-                        // in this same room (pit rooms now carry both) must not
-                        // be knocked off at the shaft's first tick past 530.
+                        // #5194 — releases only ITS OWN climb.
                         player.onLadder = false; player.onGround = false; player.state = 'jump'
                     }
                 }
@@ -2389,92 +2159,11 @@ const PitfallGame = () => {
                         cueBloop()
                     }
                 }
-                // #5230 item 6 — the CAVE TOKEN is taken on the cave floor. The
-                // y-box is intrinsic: the surface line (450) sits 100px off the
-                // cave floor (550), so no surface/underground gate is needed.
-                // It rides its own ledger — the 32-treasure escape law never
-                // sees it — and speaks the treasure's own voice.
-                if (obj.type === 'cavetoken' && !obj.collected) {
-                    if (Math.abs(player.x - obj.x) < 20 && Math.abs(player.y - UNDERGROUND_Y) < 10) {
-                        obj.collected = true
-                        collectedCaveTokens.add(currentScreen)
-                        score += CAVE_TOKEN_VALUE
-                        cueBloop()
-                    }
-                }
             })
 
-            // #4995 — CAVE RISERS: the quick-climb columns cut into the shelf
-            // ends. Terrain, not objects — Up from the cave floor grabs a foot,
-            // Down from a shelf drops one, Left/Right steps off into a fall.
-            // The climb is 2px/tick with x locked, and state='climb' keeps the
-            // gravity and collision blocks gated exactly like the ladders do.
-            if (player.climbRiser) {
-                const r = player.climbRiser
-                if (keys.ArrowLeft || keys.ArrowRight) {
-                    // Step off: the riser lets go, gravity does the rest
-                    player.climbRiser = null
-                    player.onGround = false
-                    player.state = 'jump'
-                    player.vx = 0; player.vy = 0
-                } else if (keys.ArrowUp && player.y > r.topY) {
-                    player.x = r.x
-                    player.y -= 2
-                    if (player.y <= r.topY) {
-                        // Reached the shelf top — stand up on the rock
-                        player.y = r.topY
-                        player.climbRiser = null
-                        player.onGround = true
-                        player.state = 'idle'
-                    }
-                } else if (keys.ArrowDown && player.y < r.botY) {
-                    player.x = r.x
-                    player.y += 2
-                    if (player.y >= r.botY) {
-                        player.y = r.botY
-                        player.climbRiser = null
-                        player.onGround = true
-                        player.state = 'idle'
-                    }
-                }
-            } else if (currentScreen !== 0 && player.onGround && !player.onLadder &&
-                player.state !== 'climb' && player.state !== 'swim' && player.state !== 'ride' &&
-                player.state !== 'spin' && player.state !== 'stun' && player.state !== 'dead') {
-                if (keys.ArrowUp && player.y >= UNDERGROUND_Y - 4) {
-                    // Up from the cave floor: grab a riser's foot
-                    for (const l of caveLedgesArr) {
-                        const rx = l.riser === 'w' ? l.x : l.x + l.w
-                        if (Math.abs(player.x - rx) < 15) {
-                            player.climbRiser = { x: rx, topY: l.y, botY: UNDERGROUND_Y, dir: l.riser }
-                            player.state = 'climb'
-                            player.onGround = false
-                            player.vx = 0; player.vy = 0
-                            player.x = rx
-                            break
-                        }
-                    }
-                } else if (keys.ArrowDown) {
-                    // Down from a shelf: drop the riser at your feet
-                    for (const l of caveLedgesArr) {
-                        if (Math.abs(player.y - l.y) < 4) {
-                            const rx = l.riser === 'w' ? l.x : l.x + l.w
-                            if (Math.abs(player.x - rx) < 15) {
-                                player.climbRiser = { x: rx, topY: l.y, botY: UNDERGROUND_Y, dir: l.riser }
-                                player.state = 'climb'
-                                player.onGround = false
-                                player.vx = 0; player.vy = 0
-                                player.x = rx
-                                break
-                            }
-                        }
-                    }
-                }
-            }
-
-            // #4995 hygiene: a climb with neither ladder nor riser is orphaned —
-            // drop back to idle rather than freeze (every loadScreen path clears
-            // the riser, so this can only ever catch a stale state).
-            if (player.state === 'climb' && !player.onLadder && !player.climbRiser) {
+            if (player.state === 'climb' && !player.onLadder) {
+                // #7163 — a climb with no ladder is orphaned (the ladders' own
+                // else-branch releases it; this catches any stale state).
                 player.state = 'idle'
             }
 
@@ -2543,36 +2232,24 @@ const PitfallGame = () => {
 
             // Screen Switching
             screenTicks += paceMul() // #4995 fuse burns one tick per frame — #5035: faster each trip
+            // The ROM's border law (the scene-step that runs at a border): the
+            // surface moves ONE scene, the underground THREE — RightRandom /
+            // LeftRandom step the LFSR x+1 times, x=0 above ground, x=2 below
+            // (#4930's shortcut; the one-screen cave walk of #5213 dies with
+            // the tunnels). Gated on y exactly as the ROM gates on
+            // yPosHarry: standing on the surface is not underground, falling
+            // and the cave floor are.
+            const hop = player.y > GROUND_Y ? 3 : 1
             if (player.x > SCREEN_WIDTH) {
                 // Going Right
-                let step = 1
-                // #5213 — underground, an open edge (both rooms wall-free) walks ONE
-                // screen — the original's cave walk; a wall edge keeps the #4930 hop.
-                if (player.y > UNDERGROUND_Y - 20) {
-                    step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut
-                    if (step === 1) {
-                        tunnelDip = TUNNEL_DIP // #5230 — the walk-through dips the frame dark
-                        audioController.playSweep(220, 130, 0.12, 'triangle', 0.06) // the tunnel's low breath
-                        audioController.playFilteredNoise(0.09, 0.05, 250, 0.02) // #5230 — the cave's muffled answer: shorter, lower, under the breath
-                    }
-                }
-                payCrossing(currentScreen + step) // #4995 — pay the border BEFORE the fuse resets
-                loadScreen(currentScreen + step)
+                payCrossing(currentScreen + hop) // #4995 — pay the border BEFORE the fuse resets
+                loadScreen(currentScreen + hop)
                 player.x = 10
                 bumpTrip() // #5035 — a border crossed
             } else if (player.x < 0) {
                 // Going Left
-                let step = 1
-                if (player.y > UNDERGROUND_Y - 20) { // #5213 — see the east branch
-                    step = tunnelAt(currentScreen).west ? 1 : 3 // Underground Shortcut
-                    if (step === 1) {
-                        tunnelDip = TUNNEL_DIP // #5230 — see the east branch
-                        audioController.playSweep(220, 130, 0.12, 'triangle', 0.06)
-                        audioController.playFilteredNoise(0.09, 0.05, 250, 0.02) // #5230 — see the east branch
-                    }
-                }
-                payCrossing(currentScreen - step) // #4995 — pay the border BEFORE the fuse resets
-                loadScreen(currentScreen - step)
+                payCrossing(currentScreen - hop) // #4995 — pay the border BEFORE the fuse resets
+                loadScreen(currentScreen - hop)
                 player.x = SCREEN_WIDTH - 10
                 bumpTrip() // #5035 — a border crossed
             }
@@ -2887,100 +2564,6 @@ const PitfallGame = () => {
                 }
             }
 
-            // #5213 — cave tunnels: dark passages punched in the cave side where
-            // two wall-free rooms meet. The cut-away speaks the pit-slot's
-            // vocabulary — black opening, stone lintel and lip, yellow name — and
-            // the rule is exactly what the mouth shows: walk into it and the NEXT
-            // cave answers (one screen, the original's walk), while an edge left
-            // solid rock still rides the 3-screen hop.
-            const tun = tunnelAt(currentScreen)
-            const ARCH_H = 58
-            // #5230 — mouth art: the opening is a stepped arch, not a flat box.
-            // Three ~5px steps recede as the ceiling curves, a stone lip follows
-            // each step with two nub pixels on the corners, and a two-band
-            // blocky inner gradient (rim #26190e → #120b06 → #000000 core) so
-            // the mouth reads as depth into the rock. Deterministic pixels only
-            // (no Math.random — README law). Drawn for the west mouth and
-            // mirrored for the east; the name is drawn unmirrored after.
-            const MOUTH_D = 26
-            const mouthSteps = [
-                // [yTop, yBottom, depth] — inner edge steps in toward the ceiling
-                [UNDERGROUND_Y - ARCH_H, UNDERGROUND_Y - ARCH_H + 18, MOUTH_D - 12],
-                [UNDERGROUND_Y - ARCH_H + 18, UNDERGROUND_Y - 20, MOUTH_D - 6],
-                [UNDERGROUND_Y - 20, UNDERGROUND_Y + 6, MOUTH_D],
-            ]
-            const drawTunnelMouth = (mirror) => {
-                ctx.save()
-                if (mirror) { ctx.translate(SCREEN_WIDTH, 0); ctx.scale(-1, 1) }
-                for (const [y0, y1, d] of mouthSteps) {
-                    ctx.fillStyle = '#000000'
-                    ctx.fillRect(0, y0, d, y1 - y0)
-                    // Blocky gradient from the rim inward — depth cue, not
-                    // shading: dark earth at the rim, a darker band, black core.
-                    ctx.fillStyle = '#26190e'
-                    ctx.fillRect(d - 4, y0, 4, y1 - y0)
-                    ctx.fillStyle = '#120b06'
-                    ctx.fillRect(d - 8, y0, 4, y1 - y0)
-                }
-                // Stone lip along the stepped inner edge + corner nubs.
-                ctx.fillStyle = '#404040'
-                for (const [y0, y1, d] of mouthSteps) {
-                    ctx.fillRect(d, y0, 4, y1 - y0)
-                    ctx.fillRect(d - 3, y0, 3, 2)
-                    ctx.fillRect(d - 2, y0 + 5, 2, 2)
-                }
-                // Lintel beam over the opening (kept from the original mouth).
-                ctx.fillStyle = '#404040'
-                ctx.fillRect(0, UNDERGROUND_Y - ARCH_H - 3, 30, 3)
-                ctx.restore()
-            }
-            // #5230 — signage: the shelf-card weight WAY UP uses (14px) plus a
-            // one-pixel dark backing so the name doesn't shimmer over brick.
-            const drawTunnelName = (text, x, align) => {
-                ctx.font = '14px monospace'
-                ctx.textAlign = align
-                ctx.fillStyle = '#000000'
-                ctx.fillText(text, x + 1, UNDERGROUND_Y - ARCH_H - 8)
-                ctx.fillText(text, x - 1, UNDERGROUND_Y - ARCH_H - 8)
-                ctx.fillText(text, x, UNDERGROUND_Y - ARCH_H - 7)
-                ctx.fillStyle = '#FCFC68'
-                ctx.fillText(text, x, UNDERGROUND_Y - ARCH_H - 8)
-                ctx.textAlign = 'left'
-            }
-            if (tun.west) {
-                drawTunnelMouth(false)
-                drawTunnelName('TUNNEL W', 36, 'left') // named at cave-ceiling height
-            }
-            if (tun.east) {
-                drawTunnelMouth(true)
-                drawTunnelName('TUNNEL E', SCREEN_WIDTH - 36, 'right')
-            }
-
-            // #4995 — cave shelves and risers: one-way rock ledges with a
-            // climbable end column. Terrain in the cut-away, drawn like the
-            // wall's rock: pale slab, lit top edge, dark underside, rung
-            // shadows down the riser, a cap where the climb ends.
-            for (const l of caveLedgesArr) {
-                const rx = l.riser === 'w' ? l.x : l.x + l.w
-                // riser column — cave floor to shelf top
-                ctx.fillStyle = '#646410'
-                ctx.fillRect(rx - 5, l.y, 10, UNDERGROUND_Y - l.y)
-                ctx.fillStyle = '#404040'
-                for (let ry = l.y + 6; ry < UNDERGROUND_Y - 2; ry += 8) {
-                    ctx.fillRect(rx - 4, ry, 8, 2) // rung shadows
-                }
-                // slab
-                ctx.fillStyle = '#808080'
-                ctx.fillRect(l.x - 4, l.y, l.w + 8, 6)
-                ctx.fillStyle = '#A0A0A0'
-                ctx.fillRect(l.x - 4, l.y, l.w + 8, 2) // top light
-                ctx.fillStyle = '#404040'
-                ctx.fillRect(l.x - 4, l.y + 6, l.w + 8, 2) // underside shadow
-                // riser cap — the perch the climb ends on
-                ctx.fillStyle = '#909090'
-                ctx.fillRect(rx - 6, l.y - 2, 12, 4)
-            }
-
             // #4930 — the Alligator Cavern under screen 0, in cross-section:
             // the cave floor is cut open bank to bank, backs flush with the
             // banks, a slow shimmer under the waterline. Always visible from
@@ -3199,8 +2782,8 @@ const PitfallGame = () => {
                     ctx.textAlign = 'center'
                     // #4936 — the sign hangs at the canopy beside its hole, like
                     // WAY OUT's: the exit reads from the surface, not from the
-                    // brick it climbs past. The shaft stays unlabelled and the
-                    // grab guard (cave floor only) is untouched.
+                    // brick it climbs past. The grab guard (cave floor only) is
+                    // untouched.
                     ctx.fillText('QUICK-CLIMB', obj.x + 70, CANOPY_Y - 3)
                     ctx.textAlign = 'left'
                     if (obj.hint) {
@@ -3208,36 +2791,6 @@ const PitfallGame = () => {
                         ctx.font = '10px monospace'
                         ctx.textAlign = 'center'
                         ctx.fillText('LINE UP ↑', obj.x, UNDERGROUND_Y - 64) // #4964 — above Harry's head
-                        ctx.textAlign = 'left'
-                    }
-                }
-                if (obj.type === 'shaft') {
-                    // #5198 — the cave shaft: a cream ladder from the cave floor
-                    // to a dark slot punched in the ground line, the exit-ladder
-                    // vocabulary of the quick-climb (cream rails, tight rungs,
-                    // punched opening) with its own difference: the hole sits at
-                    // GROUND level and the name hangs at the surface — this one
-                    // is not a way out of the jungle, it is a way UP to it.
-                    const topY = GROUND_Y - 4
-                    if (obj.hint) drawLadderHint(ctx, obj.x, topY, UNDERGROUND_Y - topY + 4) // #4964 near-miss light
-                    ctx.fillStyle = '#ECECEC'
-                    ctx.fillRect(obj.x - 12, topY, 4, UNDERGROUND_Y - topY + 4)
-                    ctx.fillRect(obj.x + 8, topY, 4, UNDERGROUND_Y - topY + 4)
-                    for (let ly = topY + 4; ly < UNDERGROUND_Y; ly += 16) {
-                        ctx.fillRect(obj.x - 12, ly, 24, 3)
-                    }
-                    ctx.fillStyle = '#000000'
-                    ctx.fillRect(obj.x - 16, topY - 8, 32, 12) // the slot in the ground
-                    ctx.fillStyle = '#FCFC68'
-                    ctx.font = '14px monospace'
-                    ctx.textAlign = 'center'
-                    ctx.fillText('WAY UP', obj.x + 58, GROUND_Y - 10) // named at the surface, HUD size language
-                    ctx.textAlign = 'left'
-                    if (obj.hint) {
-                        ctx.fillStyle = '#FCFC68'
-                        ctx.font = '10px monospace'
-                        ctx.textAlign = 'center'
-                        ctx.fillText('LINE UP ↑', obj.x, UNDERGROUND_Y - 64) // #4964 — above Harry's head, cave side
                         ctx.textAlign = 'left'
                     }
                 }
@@ -3261,24 +2814,6 @@ const PitfallGame = () => {
                         ? 'scorpion_stop'
                         : (Math.floor(gameTime / SCORP_GATE) % 2 === 0 ? 'scorpion' : 'scorpion_1')
                     drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.face < 0, 0.35)
-                }
-                // #5230 item 6 — the cave token, drawn in code: no sprite. This
-                // stone is ours, cut from three slabs — crown, body, keel — in
-                // the cave's cool blues, sitting on the cave floor with a slow
-                // facet glint so it reads as light, not as a blob.
-                if (obj.type === 'cavetoken' && !obj.collected) {
-                    const gy = UNDERGROUND_Y // the floor line: the gem's bottom
-                    ctx.fillStyle = '#0E7C8C' // keel
-                    ctx.fillRect(obj.x - 7, gy - 7, 14, 7)
-                    ctx.fillRect(obj.x - 3, gy - 3, 6, 3)
-                    ctx.fillStyle = '#19B8CE' // body
-                    ctx.fillRect(obj.x - 11, gy - 16, 22, 9)
-                    ctx.fillStyle = '#5FE3F0' // crown
-                    ctx.fillRect(obj.x - 7, gy - 22, 14, 6)
-                    const facet = Math.floor(gameTime / 10) % 4
-                    const GLINTS = [[-5, -21], [3, -19], [-7, -13], [1, -11]]
-                    ctx.fillStyle = '#FFFFFF'
-                    ctx.fillRect(obj.x + GLINTS[facet][0], gy + GLINTS[facet][1], 3, 3)
                 }
                 // Crocs — #4915: surfaced backs bob at the waterline, sink as
                 // the warning, then leave only ripple rings where they went down.
@@ -3585,8 +3120,8 @@ const PitfallGame = () => {
                 // #5487 — the goal speaks in the scene's own sign language: shadowed
                 // yellow 14px monospace over the $A4 sky band, no translucent panel.
                 // The toast slab was the one modern-overlay element on screen; the
-                // game's own text (WAY OUT, TUNNEL W/E) is a one-pixel dark backing
-                // under #FCFC68 — same family, same shadow offsets as drawTunnelName.
+                // game's own text (WAY OUT) is a one-pixel dark backing
+                // under #FCFC68 — same family, same shadow offsets.
                 const goalText = 'GRAB TREASURE, CLIMB THE WAY OUT TO END THE RUN'
                 const gx = SCREEN_WIDTH / 2
                 const gy = 256 // inside the $A4 body band (218–284)
@@ -3655,14 +3190,6 @@ const PitfallGame = () => {
                     ctx.fillText(l.text, l.x, l.y)
                 }
                 ctx.textAlign = 'start'
-            }
-
-            // #5230 — the walk-through dip darkens the whole frame (HUD included)
-            // for a beat after a tunnel crossing. Virtual coords: the translate/
-            // scale and clip are already applied; the letterbox is pre-filled black.
-            if (tunnelDip > 0) {
-                ctx.fillStyle = `rgba(0,0,0,${tunnelDipAlpha(tunnelDip)})`
-                ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT)
             }
 
             ctx.restore()
@@ -3743,27 +3270,17 @@ const PitfallGame = () => {
             // on the wire, so gates can pin the chase law (face tracks Harry,
             // freezes on arrival) off state instead of diffing x-plateaus.
             scorpFaces: activeObjects.filter(o => o.type === 'scorpion').map(o => o.face),
-            // #5198 — this screen's shaft(s), so gates audit the placement law
-            // (presence, bans, determinism) instead of re-deriving the hash.
-            shaftXs: activeObjects.filter(o => o.type === 'shaft').map(o => o.x),
-            // #5194 — the cave ladders too, so gates can see which pocket the
-            // ladder stands in without re-deriving the room.
+            // #7163 — the ROM ladders (x=400, two-way), so gates can see which
+            // screen carries the exit without re-deriving the room.
             ladderXs: activeObjects.filter(o => o.type === 'ladder').map(o => o.x),
-            // #5194 — the wall side, so gates audit the pocket-shaft placement
-            // law (the shaft rises in the pocket WITHOUT the ladder) off wire
+            // #7163 — the sticky underground flag: set by the fall, cleared by
+            // the ladder top or a surface landing. Gates audit the cave state off it.
+            inCave: player.inCave ? 1 : 0,
+            // #7163 — the wall side, so gates audit the ROM wall law (bit7 picks
+            // the side; the wall splits the cave floor into two pockets) off wire
             // data instead of re-rolling the LFSR.
             wallSide: hasUndergroundWall ? undergroundWallSide : null,
-            pitHoles: roomType === 'pit' ? holePattern : null, // #5194 — single/triple, for the pocket-shaft hole ban
-            // #5213 — this screen's tunnel mouths, so gates audit the adjacency
-            // law off wire data instead of re-rolling the LFSR blind.
-            tunnelW: tunnelAt(currentScreen).west,
-            tunnelE: tunnelAt(currentScreen).east,
-            tunnelDip, // #5230 — frames left in the walk-through dip (0 = off)
-            // #5230 item 6 — the cave token's x (null when this screen has no
-            // gem or it is collected) and the run's gem count, so gates audit
-            // the sparse law and the collection off wire data.
-            caveTokenX: (() => { const o = activeObjects.find(o => o.type === 'cavetoken' && !o.collected); return o ? o.x : null })(),
-            caveTokens: collectedCaveTokens.size,
+            pitHoles: roomType === 'pit' ? holePattern : null, // #5817 — single/triple, the ROM HoleBoundsTab pattern
             // #4927 — the gang's identity law and the river's weight cues, so
             // gates can audit variety, boarding squash and paddle-off.
             crocVariants: activeObjects.filter(o => o.type === 'croc').map(o => o.variant),
@@ -3796,12 +3313,7 @@ const PitfallGame = () => {
             sinkT: player.sinkT, // #4943 — the deep's count, so gates can watch the sink
             cavern: caverMode(),
             route: escaped ? escapeRoute : null,
-            // #4995 — this screen's cave shelves, and the riser Harry is on, so
-            // gates can audit the geometry law and the climb without walking.
-            ledges: caveLedgesArr.map(l => ({ x: l.x, w: l.w, y: l.y, tier: l.tier, riser: l.riser })),
-            riser: player.climbRiser ? { x: player.climbRiser.x, topY: player.climbRiser.topY, botY: player.climbRiser.botY } : null,
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
-                collectedCaveTokens.size, // #5230 — the gems ride determinism too
                 escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
                 player.state, gameOver ? 1 : 0, crossings, trip // #5035 — the ramp rides determinism too
             ].join('|')),
@@ -3855,6 +3367,7 @@ const PitfallGame = () => {
                     player.vx = 0; player.vy = 0
                     player.onGround = true; player.state = 'idle'
                     player.vine = null; player.rideOn = null
+                    player.inCave = false; player.isFalling = false // #7163 — a teleport lands on the target screen's own law, never carrying the last screen's cave flag
                     return currentScreen
                 },
                 // DEV-only: stand Harry on the east bank of the Alligator
@@ -3868,6 +3381,7 @@ const PitfallGame = () => {
                     player.onGround = true; player.state = 'idle'
                     player.vine = null; player.rideOn = null
                     player.onLadder = false
+                    player.inCave = false; player.isFalling = false // #7163 — the cavern's own laws re-assert from here; no carried flag
                     return { cavern: caverMode(), screen: currentScreen }
                 },
                 // DEV-only: stand Harry at an absolute x on the surface floor
@@ -3881,8 +3395,8 @@ const PitfallGame = () => {
                     player.vx = 0; player.vy = 0
                     player.onGround = true; player.state = 'idle'
                     player.onLadder = false
-                    player.climbRiser = null // #4995 — a warp never leaves Harry mid-climb
                     player.climbOn = null // #5194 — nor mid-a-ladder
+                    player.inCave = false; player.isFalling = false // #7163 — same clean-landing law as the other warps
                     return { x: player.x, y: player.y }
                 },
                 // DEV-only: pin a croc's phase for the river gates (#4915) — the
