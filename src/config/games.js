@@ -428,6 +428,7 @@ export const GAMES = [
     },
     {
         path: '/ice-climber',
+        showcase: 'coop',
         // #4331: P1's floating stick + ✕ JUMP — co-op: the second thumb pad
         // (P2, bottom-center) owns the middle of the bottom band, so this
         // title sticks to the stick type only (no full-pad switch — the full
@@ -493,6 +494,7 @@ export const GAMES = [
         // Frogger #3436 law: the game owns its bottom band)
         footer: 'none',
         path: '/missile-battle',
+        showcase: 'coop',
         pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'shooter',
@@ -572,6 +574,7 @@ export const GAMES = [
     },
     {
         path: '/paperboy',
+        showcase: 'flagship',
         pad: { layout: 'stick', buttons: [{ label: 'F', code: 'KeyF' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'action',
@@ -1223,6 +1226,7 @@ export const GAMES = [
     },
     {
         path: '/marble-madness',
+        showcase: 'flagship',
         pad: { layout: 'stick', buttons: [], analog: true, supports: ['stick', 'tilt', 'full'] , reason: '#4323 sweep — full pad offered: the same verbs through the same channels (#3108 law)'},
         builtBy: 'forge',
         genre: 'puzzle',
@@ -1235,6 +1239,7 @@ export const GAMES = [
     },
     {
         path: '/gauntlet',
+        showcase: 'flagship',
         pad: { layout: 'stick', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         players: 2,
         builtBy: 'forge',
@@ -1286,6 +1291,7 @@ export const GAMES = [
     },
     {
         path: '/out-run',
+        showcase: 'flagship',
         pad: { layout: 'stick', buttons: [{ label: 'GEAR', code: 'KeyB' }], analog: true , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'racing',
@@ -1310,6 +1316,7 @@ export const GAMES = [
     },
     {
         path: '/myst',
+        showcase: 'flagship',
         // #4331: the first-person island. The default stick carries the same
         // turn/step/use verbs as the keyboard (arrows turn, ▲ steps, SPACE/A
         // uses the center target); ↺ is the turn-left second verb and rides
@@ -1359,6 +1366,7 @@ export const GAMES = [
     },
     {
         path: '/ssx',
+        showcase: 'flagship',
         pad: {
             layout: 'stick', analog: true,
             // #3108 pilot: the Sony full pad — two thumbs cover everything
@@ -1387,6 +1395,7 @@ export const GAMES = [
     },
     {
         path: '/prince-of-persia',
+        showcase: 'flagship',
         tapStart: true,
         pad: { layout: 'stick', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
@@ -1406,6 +1415,7 @@ export const GAMES = [
     },
     {
         path: '/civilization-v',
+        showcase: 'flagship',
         pad: { layout: 'stick', buttons: [{ label: 'E', code: 'KeyE' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'sim',
@@ -1514,6 +1524,7 @@ export const GAMES = [
     },
     {
         path: '/britannia',
+        showcase: 'flagship',
         pad: { layout: 'dpad', aLabel: 'GATE', buttons: [], analog: false, reason: 'arrows walk and sail; the one on-screen action (GATE/Space) answers the moongate when it whirls — dismiss is Escape / tap-outside, so no second button · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         // #1221: the bottom-centre JALFERN mark sat in the middle of the map on
         // iPhone landscape (the pad band's top-band move is portrait-only) — the
@@ -1566,6 +1577,7 @@ export const GAMES = [
     },
     {
         path: '/robot-lab',
+        showcase: 'ai',
         pad: { layout: 'stick', buttons: [{ label: 'GRIP', code: 'Space' }, { label: 'LIFT', code: 'ShiftLeft' }], analog: true, reason: 'drive the gripper: stick reaches, GRIP grabs/latches, LIFT flips the stick to vertical · full pad offered #4323 sweep' , supports: ['stick', 'full']},
         builtBy: 'forge',
         genre: 'sim',
@@ -1594,6 +1606,7 @@ export const GAMES = [
     },
     {
         path: '/short-order-shout',
+        showcase: 'coop',
         pad: { layout: 'dpad', buttons: [{ label: 'TAKE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], reason: 'kitchen work on a grid: arrows walk, TAKE grabs/uses/stirs/serves at whatever you face, TOSS flings ingredients and dishes over the counter · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'sim',
@@ -1615,6 +1628,7 @@ export const GAMES = [
     },
     {
         path: '/gravel-yard',
+        showcase: 'coop',
         pad: { layout: 'dpad', buttons: [{ label: 'DIG', code: 'Space' }, { label: 'DUMP', code: 'KeyB' }], reason: 'the yard runs on one law: arrows drive where you face, DIG works the cell in front (cut gravel at the pile, load at a bay, cycle the gate at the console), DUMP lets it go (into the hopper, at the dock, and it also jogs a jammed screen) · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'sim',
@@ -1633,6 +1647,7 @@ export const GAMES = [
     },
     {
         path: '/talk-me-down',
+        showcase: 'ai',
         pad: { layout: 'dpad', aLabel: 'DO', buttons: [{ label: 'PAGE', code: 'KeyB' }], reason: 'wires, dials and glyphs want exact aiming: arrows aim at the module part, DO commits the verb (cut/SET/press), PAGE flips the manual rail · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
@@ -1647,6 +1662,7 @@ export const GAMES = [
     },
     {
         path: '/fire-crew',
+        showcase: 'coop',
         pad: { layout: 'dpad', aLabel: 'SOAK', buttons: [{ label: 'FLARE', code: 'KeyB' }], reason: 'the hose is the thumb business: arrows aim the nozzle, SOAK opens the line, FLARE punches light through the smoke; rescue and ladder ride autopilot on phones · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'sim',
@@ -1661,6 +1677,7 @@ export const GAMES = [
     },
     {
         path: '/rally-co-driver',
+        showcase: 'coop',
         // #4331: no registry pad — the only second action ('3'/KeyB) is guest-
         // mode-only, written in the component; an app-level registry pad would
         // paint a dead '3' in driver play, and a second pad would double-paint.
@@ -1677,6 +1694,7 @@ export const GAMES = [
     },
     {
         path: '/bomb-defuse',
+        showcase: 'coop',
         pad: { layout: 'dpad', aLabel: 'ACT', buttons: [{ label: 'HOLD', code: 'KeyB' }], reason: 'every step asks for two things at once: the d-pad aims the cutter arm, ACT turns the key / snips / seats the needle, HOLD pins the stabilizer bar · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
@@ -1691,6 +1709,7 @@ export const GAMES = [
     },
     {
         path: '/contra',
+        showcase: 'flagship',
         pad: { layout: 'dpad', aLabel: 'JUMP', buttons: [{ label: 'FIRE', code: 'KeyX' }], supports: ['dpad', 'full'], reason: 'the cabinet seam: the thumb jumps and the finger fires — arrows run and aim all eight ways; full offered #3118 (chrome audit clean — ✕ JUMP · ○ FIRE, no verb lost)' },
         builtBy: 'forge',
         genre: 'shooter',
@@ -1705,6 +1724,7 @@ export const GAMES = [
     },
     {
         path: '/double-dragon',
+        showcase: 'flagship',
         pad: { layout: 'dpad', aLabel: 'JUMP', buttons: [{ label: 'KICK', code: 'KeyX' }, { label: 'PUNCH', code: 'KeyZ', pad: 2 }], supports: ['dpad', 'full'], reason: 'the cabinet seam: thumb walks the street (depth is the dodge), the two fingers hold the fight — kick knocks down, punch jabs quick; full offered #3118 (□ PUNCH keeps the third verb on the diamond — ✕ JUMP · ○ KICK · □ PUNCH)' },
         builtBy: 'forge',
         genre: 'action',
@@ -1719,6 +1739,7 @@ export const GAMES = [
     },
     {
         path: '/r-type',
+        showcase: 'flagship',
         pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [{ label: 'FIRE', code: 'KeyX' }, { label: 'POD', code: 'KeyB' }, { label: 'THROW', code: 'KeyN', pad: 3 }], supports: ['dpad', 'full'], reason: 'the cabinet seam: the thumb flies the R-7C through the lane war, the fingers own the fight — hold FIRE for the charge arms, tap POD to deploy and recall the S.E.E.D.; full offered #3118 (third verb #2931 rides △ THROW in the diamond — ✕ FIRE · ○ POD · △ THROW, no verb lost)' },
         builtBy: 'forge',
         genre: 'shooter',
@@ -1738,7 +1759,7 @@ export const GAMES = [
     {
         path: '/pinball',
         pad: { layout: 'dpad', aLabel: 'PULL', buttons: [{ label: 'PULL', code: 'Space' }, { label: 'NUDGE', code: 'KeyB' }], reason: 'the thumb flips (dpad left/right), the fingers pull the plunger and nudge — three-button pinball, rung 1 · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
-        builtBy: 'claude',
+        builtBy: 'forge',
         genre: 'action',
         added: '2026-11-24',
         visibility: 'private',
