@@ -188,8 +188,16 @@ try {
         // The SAME diagonal throw, but only samples while the hull is ON the
         // water count: capture shaping is airborne-gated, so water steer must
         // stay the raw 0.639-class value (< 0.7). A shaped water steer is a bug.
+        // #6168: the sample's `steer` was computed at the LAST TICK through the
+        // gate `craft().airborne` AS OF THAT TICK, while `air` here is read NOW
+        // — a hull that lands between tick and sample leaks one shaped (0.75 =
+        // CAPTURE_FLOOR) steer into the water count. Count only a hull grounded
+        // for ≥120 ms straight: the consumed tick then sat inside the grounded
+        // window (no hop/kicker air lasts <35 ms, let alone 120).
         let waterSeen = 0
         let waterMax = 0
+        let groundedFor = 0
+        let lastAt = Date.now()
         await touch('touchStart', [{ x: stick.x, y: stick.y - 56, id: 1 }])
         await wait(150)
         await touch('touchMove', [{ x: stick.x + 36, y: stick.y - 40, id: 1 }])
@@ -199,7 +207,10 @@ try {
                 const t = window.__tidalTest
                 return { air: !!t.craft().airborne, steer: t.pad().steer }
             })
-            if (!s.air) {
+            const now = Date.now()
+            groundedFor = s.air ? 0 : groundedFor + (now - lastAt)
+            lastAt = now
+            if (!s.air && groundedFor >= 120) {
                 waterSeen++
                 waterMax = Math.max(waterMax, Math.abs(s.steer))
             }
