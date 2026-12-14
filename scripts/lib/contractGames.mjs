@@ -74,6 +74,7 @@ const GAMES = [
     { id: 'blue-blur', path: '/blue-blur' },
     { id: 'era-hop', path: '/era-hop' }, // #7422: the torus arena, slice 1 — one era, one hop
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: the vector maze, slice 1 — rooms, one shot, Evil Otto
+    { id: 'big-loop', path: '/big-loop' }, // #7421: THE RUSH, slice 1 — rail, loop, THE LONG
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -109,6 +110,9 @@ const PATTERNS = {
     // #7420: the vector maze — walk the rooms, keep the one shot flying.
     // Deaths respawn and the run keeps hashing, contra-style.
     'smiley-wall': (i) => ({ right: i % 47 < 22, left: i % 47 >= 26 && i % 47 < 34, up: i % 53 < 12, down: i % 53 >= 30 && i % 53 < 38, a: i % 23 < 3 }),
+    // #7421: THE RUSH — the rider never stops moving (aimed fire commits at
+    // launch, so a weaving rider is the dodge), firing most of the time.
+    'big-loop': (i) => ({ a: i % 9 < 7, right: i % 151 < 45, left: i % 151 >= 100 && i % 151 < 145, up: i % 97 < 30, down: i % 97 >= 65 && i % 97 < 95 }),
     qbert: (i) => ({ left: i % 43 < 18 && i % 89 < 50, right: i % 43 >= 20 && i % 43 < 38, up: i % 29 < 14, down: i % 29 >= 15 && i % 29 < 28, a: i % 31 < 2 }),
     'comet-drift': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),
     'comet-drift-hd': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),

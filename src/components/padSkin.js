@@ -27,22 +27,25 @@ export const chipCls = (held, tintOn, tintOff, shape = 'rounded-xl') =>
 export const KNOB = 'rounded-full bg-white/25 ring-1 ring-white/70 backdrop-blur-md shadow-[inset_0_1px_2px_rgba(255,255,255,0.4),0_2px_8px_rgba(0,0,0,0.4)]'
 
 // The stick well/travel ring: the bright circle a thumb travels inside
-// (#885: a visible bright ring, not a ghost).
-export const STICK_RING = 'rounded-full border-2 border-white/40 bg-white/5 shadow-[inset_0_0_14px_rgba(255,255,255,0.12)]'
+// (#885: a visible bright ring, not a ghost). The well also carries a faint
+// glass floor (#7444 item 1): at rest the zone must read as a dim disc a thumb
+// can find, not a hairline — the action chips sit as solid discs beside it.
+export const STICK_RING = 'rounded-full border-2 border-white/55 bg-white/10 shadow-[inset_0_0_14px_rgba(255,255,255,0.12)]'
 
 // --- Fixed-stick idle ghost law (#7239) ---
 // The fixed stick (#420) is a control, not chrome: with no finger down it
-// ghosts to a faint outline (ring faint, knob nearly invisible) and wakes to
+// ghosts to a dim-but-definite well (ring dimmed, knob faint) and wakes to
 // FULL strength the instant a touch lands, re-ghosting IDLE_GHOST_MS after
 // release. This refines #885, it does not reverse it — the ring stays a ring,
-// just dimmed while idle. Opacity-only, on the GLASS 150ms fade: the knob's
-// thumb-tracking transform is set imperatively and must never lag, so the
-// fade must NOT be transition-all (pinned by padtypecheck). Pure classes —
-// the component owns the idle flag and the timer.
+// just dimmed while idle, and the floor stays visible enough that a first-time
+// thumb can find the zone at rest (#7444 item 1). Opacity-only, on the GLASS
+// 150ms fade: the knob's thumb-tracking transform is set imperatively and must
+// never lag, so the fade must NOT be transition-all (pinned by padtypecheck).
+// Pure classes — the component owns the idle flag and the timer.
 export const IDLE_GHOST_MS = 1500
 export const STICK_FADE = 'transition-opacity duration-150'
-export const RING_GHOST = 'opacity-40'
-export const KNOB_GHOST = 'opacity-25'
+export const RING_GHOST = 'opacity-75'
+export const KNOB_GHOST = 'opacity-40'
 
 // The law as a function: in use -> full strength exactly as before; idle ->
 // ghosted. One pair of call sites keeps ring and knob fading together.

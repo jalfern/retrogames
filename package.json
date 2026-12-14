@@ -319,6 +319,8 @@
     "lint:erahop": "eslint src/games/EraHop scripts/erahopcheck.mjs",
     "smileywallcheck": "node scripts/smileywallcheck.mjs",
     "lint:smileywall": "eslint src/games/SmileyWall src/components src/utils src/config src/main.jsx scripts",
+    "bigloopcheck": "node scripts/bigloopcheck.mjs",
+    "lint:bigloop": "eslint src/games/BigLoop src/components src/utils src/config src/main.jsx scripts",
     "juiceaudit": "node scripts/juiceaudit.mjs",
     "juicecheck": "node scripts/juicecheck.mjs",
     "boredomaudit": "node scripts/boredomaudit.mjs",
