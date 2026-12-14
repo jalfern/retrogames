@@ -21,9 +21,9 @@
 // be removed — uncommitted work, commits GitHub has never seen, an OPEN
 // PR, a detached HEAD somewhere main does not carry, the main checkout
 // itself, and a tree with `.mutant-running` at its root (#2047). A lane
-// still sitting in the directory (a young opencode/vite process with its
-// cwd inside) also keeps it: the sweep must never pull a workspace out
-// from under a live session.
+// still sitting in the directory (a young opencode/vite process, or a
+// `node … --mutate` sweep child, with its cwd inside) also keeps it (#6224):
+// the sweep must never pull a workspace out from under a live session.
 //
 // Removal is `git worktree remove` WITHOUT --force, so git itself has
 // the last word on dirt; ignored cruft (node_modules, .vite) does not
@@ -81,13 +81,19 @@ const git = (repo, ...args) => {
     }
 }
 
-// Young opencode/vite processes → [{ cwd, age }]. Any failure is simply an
-// empty witness list: a probe that cannot see adds no keeps, but deletion
-// still requires the positive landed proof from the git/gh facts.
-function liveCwds() {
+// Young opencode/vite processes, plus any `node … mutate` process → [{ cwd, age }].
+// #6224: a bare `--mutate` sweep (grindcheck nightly, ws2/ws3/sweep/watch/kart
+// copies) runs children whose cwd is the worktree — a running child IS proof
+// the lane is in flight, and the pre-#6224 witness list (opencode|vite only)
+// was blind to them, so the warden purge ate in-flight sweep worktrees and
+// every dead child counted as a false SURVIVOR (phantom red main). Any
+// failure is simply an empty witness list: a probe that cannot see adds no
+// keeps, but deletion still requires the positive landed proof from the
+// git/gh facts.
+export function liveCwds() {
     const out = []
     let pids = []
-    for (const pat of ['opencode', 'vite']) {
+    for (const pat of ['opencode', 'vite', 'node.*mutate']) {
         try {
             const o = execFileSync('pgrep', ['-f', pat], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })
             pids.push(...o.split('\n').map((s) => Number(s.trim())).filter((p) => p > 0))
