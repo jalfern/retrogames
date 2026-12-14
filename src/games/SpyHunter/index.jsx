@@ -28,6 +28,48 @@ const SIM_MS = 1000 / 60
 let proven = null
 const provenRun = () => { if (!proven) proven = plan(); return proven }
 
+// #7352 the attract hook: the proven script stops ON the loop transition
+// tick, so a replay alone never shows the deepened road — it books the beat
+// and resets to loop 0. A second plan, seeded from the proven run's END
+// state with stopAtLoop 2, carries the demo through the beat into the
+// deepened roster. It is built chunk by chunk across attract frames (a
+// wall-clock slice, never one freeze — a monolithic roll would stall the
+// tab mid-demo). plan() itself is untouched: the stepper below is the same
+// decide()/step() loop plan() runs, with plan()'s own stop conditions.
+const DEEP_BUILD_MS = 4        // wall-clock slice per frame — under the 16 ms budget,
+                               // so a fast box cannot run away inside one frame
+const DEEP_STOP_AT_LOOP = 2
+const DEEP_MAX_TICKS = 40000   // plan()'s ceiling — a pathological loop cannot spin forever
+let deep = null
+const deepPlan = () => {
+    if (!deep) {
+        const seed = structuredClone(provenRun().game)
+        // two clones: the builder mutates its own, the seed stays pristine
+        // for the demo to splice in at the beat
+        deep = { seed, game: structuredClone(seed), script: [], t: 0, done: false }
+    }
+    return deep
+}
+// the splice is honest only if the deepened plan actually WON (plan()'s ok,
+// with stopAtLoop 2): reached the second loop, never ended
+const deepReady = () => {
+    const d = deep
+    return !!d && d.done && !d.game.end && d.game.loop >= DEEP_STOP_AT_LOOP && d.script.length > 0
+}
+const tickDeepBuild = () => {
+    const d = deepPlan()
+    if (d.done) return
+    const t0 = performance.now()
+    while (!d.done && performance.now() - t0 < DEEP_BUILD_MS) {
+        if (d.game.end || d.game.loop >= DEEP_STOP_AT_LOOP || d.t >= DEEP_MAX_TICKS) { d.done = true; break }
+        const inp = decide(d.game)
+        d.script.push(inp)
+        step(d.game, inp)
+        d.game.events.length = 0
+        d.t++
+    }
+}
+
 // the riff: a climbing chromatic over a driving bass — pastiche of the
 // arcade's mood, synthesized here note by note, no audio files anywhere.
 const RIFF = [294, 311, 330, 349, 392, 349, 330, 311]
@@ -90,7 +132,7 @@ const SpyHunterGame = () => {
 
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
-        let demoAt = 0, toast = 0, toastMsg = '', shake = 0
+        let demoAt = 0, demoSeg = 0, toast = 0, toastMsg = '', shake = 0
         let shipAt = -999          // the chute's last ship, on the world clock
         let launchAt = -999        // the car became a boat, on the world clock (#7242 stage 3)
         let fanfareAt = -999       // the MISSION COMPLETE beat's fanfare, on the world clock (#7242 stage 4)
@@ -218,9 +260,20 @@ const SpyHunterGame = () => {
 
         const tickDemo = () => {
             if (!demoReady) return
-            const run = provenRun()
-            if (gs.end || demoAt >= run.script.length) { gs = makeGame(0); demoAt = 0; launchAt = -999 }
-            doSim(run.script[demoAt++])
+            // the run ended under us (DEV hooks, or a takeover that bled in):
+            // the cycle starts over
+            if (gs.end) { gs = makeGame(0); demoSeg = 0; demoAt = 0; launchAt = -999 }
+            if (demoSeg === 0 && demoAt >= provenRun().script.length) {
+                // #7352 the attract hook: the proven script ends on the loop
+                // transition tick. Carry the proven end-state into the
+                // deepened road when it is planned — the demo shows the
+                // loop >= 1 roster instead of resetting — else restart.
+                if (deepReady()) { gs = structuredClone(deepPlan().seed); demoSeg = 1; demoAt = 0; launchAt = -999 }
+                else { gs = makeGame(0); demoAt = 0; launchAt = -999 }
+            }
+            if (demoSeg === 1 && demoAt >= deepPlan().script.length) { gs = makeGame(0); demoSeg = 0; demoAt = 0; launchAt = -999 }
+            const script = demoSeg === 0 ? provenRun().script : deepPlan().script
+            doSim(script[demoAt++])
         }
 
         const doFrameSim = () => {
@@ -1328,6 +1381,9 @@ const SpyHunterGame = () => {
                     while (acc >= SIM_MS) { doFrameSim(); music(); acc -= SIM_MS }
                 }
             }
+            // #7352 the attract hook: the deepened plan is built a wall-clock
+            // slice at a time, only while the demo runs — never during play
+            if (!pausedRef.current && demoReady && screenRef.current === 'attract') tickDeepBuild()
             paint()
             syncHud()
         }
@@ -1425,6 +1481,9 @@ const SpyHunterGame = () => {
                     crates: gs.crates.map((c) => ({ kind: c.kind, x: Math.round(c.x), y: Math.round(c.y) })),
                     shots: gs.shots.length, eshots: gs.eshots.length, mslFly: gs.missilesFly.length,
                     board: board(), evLog: evLog.slice(-90),
+                    // #7352 the attract hook, visible to QA: which demo segment
+                    // is replaying, and whether the deepened plan has landed
+                    demo: { seg: demoSeg, at: demoAt, deep: deep ? { done: deep.done, len: deep.script.length } : null },
                 }),
                 start: startPlay,
                 watching: () => watchingRef.current, // #1637 watchcheck: is the prover driving?
