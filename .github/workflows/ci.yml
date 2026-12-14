@@ -245,6 +245,11 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'firecrew')
       - run: npm run builtbycheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #2281: the games list + demos index stay organized and reachable —
+      # genre groups in the rendered menu, demo file ↔ card ↔ DEMO_INDEX
+      # bijection, every demo card under a group header. Node-only, ~1 s.
+      - run: npm run listscheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run navcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run visibilitycheck

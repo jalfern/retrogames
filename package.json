@@ -241,6 +241,7 @@
     "firecrewplay": "node scripts/firecrewplay.mjs",
     "tendeepplay": "node scripts/tendeepplay.mjs",
     "builtbycheck": "node scripts/builtbycheck.mjs",
+    "listscheck": "node scripts/listscheck.mjs",
     "navcheck": "node scripts/navcheck.mjs",
     "visibilitycheck": "node scripts/visibilitycheck.mjs",
     "lint:hunter": "eslint src/games/SpyHunter src/components src/utils src/config src/main.jsx scripts",
