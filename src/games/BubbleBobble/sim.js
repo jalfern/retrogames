@@ -5,7 +5,7 @@
 //
 // The load-bearing rules (the ones the harness pins):
 //   - a bubble that touches a free enemy TRAPS it; the trapped bubble floats
-//     up; touch it to pop: chain pay CHAIN_PAY[n] and fruit/transform drops.
+//     up; touch it to pop: chain pay BASE_PAY[kind]×ladder and fruit/transform drops.
 //   - an un-popped trap releases the enemy ANGRY after ESCAPE ticks and the
 //     chain resets; max-size bubbles block walking; small ones pass through.
 //   - letter bubbles carry E,X,T,E,N,D in order; all six = EXTEND = 1UP.
@@ -22,7 +22,7 @@
 
 import {
     CELL, COLS, ROWS, W, H, FIELD_Y0, FLOOR_ROW,
-    genLevel, LEVEL_COUNT, chainPay, CHAIN_PAY, FRUITS, FRUIT_POINTS,
+    genLevel, LEVEL_COUNT, chainPay, BASE_PAY, FRUITS, FRUIT_POINTS,
     LETTERS, POWERS, POWER_TICKS, BOSS_POINTS, LEVEL_BONUS,
 } from './levels.js'
 
@@ -210,7 +210,8 @@ function popTrapped(gs, b, byFlame) {
         gs.events.push({ type: 'flameKill', x: e.x, y: e.y, pts: CFG.flamePts })
     } else {
         gs.chain++
-        const pts = chainPay(gs.chain - 1)
+        // per-enemy pay: the harder the family, the more the pop is worth
+        const pts = chainPay(gs.chain - 1, BASE_PAY[e.kind] ?? BASE_PAY.zenchan)
         addScore(gs, pts, { kind: 'pop', chain: gs.chain })
         gs.events.push({ type: 'pop', chain: gs.chain, pts, x: e.x, y: e.y, kind: e.kind })
     }

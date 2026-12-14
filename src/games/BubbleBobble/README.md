@@ -26,8 +26,11 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 - **Trap, then pop.** An enemy touching an expanding bubble becomes `trapped`
   and rides it up. Touching a trapped bubble pops it, and consecutive pops in
-  one cave climb the chain pay table `[100, 200, 300, 400, 500, 1000, 2000,
-  3000, 4000, 5000, 6000, 8000, 10000]`; each pop also drops fruit. Trapped
+  one cave climb the chain ladder `[1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 80,
+  100]` × the popped enemy's base (`BASE_PAY`: zenchan 100, pulppul 200,
+  tongling 300) — the arcade's real table is per-enemy, so hunting the tougher
+  families is worth points (the old single table was ladder × 100 exactly: the
+  walkers pay what they always paid); each pop also drops fruit. Trapped
   bubbles **do not age** — a *free* bubble shrinking untouched past ~180 ticks
   bursts and its passenger comes out **angry** (faster, lethal on touch until
   re-trapped) and the chain resets to 0.
@@ -60,7 +63,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (39 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (47 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -69,10 +72,10 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 - a **walls** pass: a bubble blown into the side wall bounces back into the
   field, a trapped bubble at the ceiling drifts along it, and a rising water
   bubble bounces off the ceiling instead of leaving the field;
-- rule pins written against hand-made states (trap→pop ledger, escape-angry,
-  letter sequence, water→snail revert, fire kill, transform table, lightning
-  clears screen, Blubba spawn/caps/untouchable, boss 3-hit, door shut while a
-  Blubba lives, one-way and drop-through, max-bubble block);
+- rule pins written against hand-made states (trap→pop ledger, per-enemy pop
+  pay, escape-angry, letter sequence, water→snail revert, fire kill, transform
+  table, lightning clears screen, Blubba spawn/caps/untouchable, boss 3-hit,
+  door shut while a Blubba lives, one-way and drop-through, max-bubble block);
 - the pilot on seed 0 must clear ≥1 cave, produce a real ledger (pops, fruit,
   chain ≥ 2), and die no more than 3 times (lives-1 slack);
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
@@ -83,9 +86,11 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Honest gaps / deviations (flagged for Jon)
 
-1. **The chain pay table and Blubba timing are invented**, not transcribed
-   from the arcade ROM (the real table is per-enemy and undocumented here).
-   Polish issue asks Jon to confirm or replace.
+1. **Blubba timing is invented**, not transcribed from the arcade ROM. The
+   chain pay table was the other half of this gap and shipped per-enemy
+   (#7224: `BASE_PAY[kind] × CHAIN_LADDER`, the shape the arcade uses — the
+   values themselves are still ours, the real per-enemy table is undocumented).
+   A follow-up QA item owns the timing half.
 2. **Pilot ceiling (raised, not gone):** the autopilot now clears caves 1–3 on
    seed 0 inside its 3 lives (audited, hash-for-hash); the old ceiling was a
    von Blubba timer death on level 2+, which is gone — deeper runs end at
@@ -115,7 +120,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, ~2s, 38 checks
+npm run bobcheck            # Node, 47 checks
 npm run bobcheck -- --mutate  # + 3 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)

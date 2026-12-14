@@ -155,9 +155,15 @@ function caveOne() {
 
 export const LEVEL_COUNT = 100
 
-// chain pay when a trapped enemy pops (1st, 2nd, ... on this screen)
-export const CHAIN_PAY = [100, 200, 300, 400, 500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000]
-export const chainPay = (chainIndex) => CHAIN_PAY[Math.min(CHAIN_PAY.length - 1, chainIndex)]
+// chain pay when a trapped enemy pops (1st, 2nd, ... on this screen).
+// The arcade's real table is PER-ENEMY (README honest gap #1), so ours is too:
+// pay = BASE_PAY[kind] × CHAIN_LADDER[chainIndex]. The ladder × 100 reproduces
+// the old single table exactly, so the walker family pays what it always paid.
+export const CHAIN_LADDER = [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 80, 100]
+export const BASE_PAY = { zenchan: 100, pulppul: 200, tongling: 300, boss: 500 }
+export const CHAIN_PAY = CHAIN_LADDER.map((m) => m * BASE_PAY.zenchan)
+export const chainPay = (chainIndex, base = BASE_PAY.zenchan) =>
+    base * CHAIN_LADDER[Math.min(CHAIN_LADDER.length - 1, chainIndex)]
 // fruit values by kind index
 export const FRUITS = ['apple', 'orange', 'grapes', 'bannana', 'pear', 'melon', 'cake', 'cookie', 'milk', 'candy']
 export const FRUIT_POINTS = [300, 400, 500, 600, 700, 800, 1000, 2000, 3000, 5000]

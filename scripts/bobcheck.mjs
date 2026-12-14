@@ -6,7 +6,7 @@
 //              two-row jump chain floor->apex is re-walked, not trusted
 //   walls    : the cave is boxed in — bubbles bounce off the thick side
 //              walls, and a trapped bubble at the ceiling drifts along it
-//   rules    : trap -> float -> pop pays CHAIN_PAY by chain index; unpopped
+//   rules    : trap -> float -> pop pays BASE_PAY[kind]×CHAIN_LADDER by chain index; unpopped
 //              traps release angry and reset the chain; E,X,T,E,N,D = EXTEND
 //              1UP; LIGHTNING zaps every free enemy (Blubba survives it);
 //              water turns floor walkers into snails (slow, still trappable);
@@ -34,7 +34,7 @@ const ok = (cond, name, detail = '') => {
 }
 
 const L = await import('../src/games/BubbleBobble/levels.js')
-const { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, chainPay, CHAIN_PAY, LEVEL_COUNT, isBossLevel } = L
+const { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, chainPay, CHAIN_PAY, CHAIN_LADDER, BASE_PAY, LEVEL_COUNT, isBossLevel } = L
 
 async function fresh() {
     const sim = await import(`../src/games/BubbleBobble/sim.js?c=${Date.now()}${Math.random()}`)
@@ -208,6 +208,25 @@ function walkIntoAndPop(gs) {
     const before2 = gs.score
     ok(walkIntoAndPop(gs), 'second pop')
     ok(gs.score - before2 === CHAIN_PAY[1], `chain-2 pop pays ${CHAIN_PAY[1]} (chain ledger escalates)`, `got ${gs.score - before2}`)
+}
+{
+    // #7224: per-enemy pay — the arcade's real table is per-enemy, so ours is:
+    // a tougher family pays more at the same chain step.
+    const gs = makeGame(0)
+    const P = platformOf(gs)
+    rig(gs, P.row, 2, 8, 'pulppul')
+    gs.chain = 0 // rig keeps the chain on purpose (the block above leans on it)
+    ok(trapOnce(gs), 'a pulppul gets TRAPPED')
+    const before = gs.score
+    ok(walkIntoAndPop(gs), 'the player pops the trapped pulppul')
+    ok(gs.score - before === BASE_PAY.pulppul * CHAIN_LADDER[0], `pulppul pop pays ${BASE_PAY.pulppul * CHAIN_LADDER[0]} (base × ladder)`, `got ${gs.score - before}`)
+    rig(gs, P.row, 2, 8, 'tongling')
+    gs.chain = 0
+    ok(trapOnce(gs), 'a tongling gets TRAPPED')
+    const before2 = gs.score
+    ok(walkIntoAndPop(gs), 'the player pops the trapped tongling')
+    ok(gs.score - before2 === BASE_PAY.tongling * CHAIN_LADDER[0], `tongling pop pays ${BASE_PAY.tongling * CHAIN_LADDER[0]} (base × ladder)`, `got ${gs.score - before2}`)
+    ok(chainPay(5, BASE_PAY.pulppul) === 2000 && chainPay(5, BASE_PAY.tongling) === 3000, 'the ladder scales the per-enemy base (chain-6: 2000 / 3000)')
 }
 {
     const gs = makeGame(0)
@@ -475,7 +494,7 @@ if (process.argv.includes('--mutate')) {
     const MUTANTS = [
         ['trapped enemies never escape', SIM, 'escapeTicks: 300,', 'escapeTicks: 9999999,'],
         ['door opens while enemies live', SIM, 'const cleared = gs.enemies.length === 0', 'const cleared = gs.enemies.length >= 0'],
-        ['chain pay never escalates', LEVELS, 'CHAIN_PAY[Math.min(CHAIN_PAY.length - 1, chainIndex)]', 'CHAIN_PAY[0]'],
+        ['chain pay never escalates', LEVELS, 'base * CHAIN_LADDER[Math.min(CHAIN_LADDER.length - 1, chainIndex)]', 'base * CHAIN_LADDER[0]'],
         ['lightning clears Blubba again', SIM, '    // von Blubba is unkillable — the lightning passes right through him\n}', '    if (gs.blubbas.length) { gs.blubbas = []; gs.events.push({ type: \'blubbaGone\' }) }\n}'],
         ['bubbles stick to the side walls', SIM, 'if (b.vx < 0) b.vx = -b.vx * 0.5', 'b.vx = 0'],
         ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28', 'b.vx = 0'],
