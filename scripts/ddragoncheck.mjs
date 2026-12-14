@@ -43,7 +43,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, enterStage2, rescueReady, dragonBrain, INTRO, TIP } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, GREY_INK, GREY_OUT, CPU_T } from '../src/games/DoubleDragon/art.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -274,6 +274,34 @@ const runFull = (seed, max = 60000) => {
     }
     r.check('knife: a thrown blade flat-kills a Williams (4 dmg)', sawBlade && killed, `flew=${sawBlade} dead=${killed}`)
     r.check('knife: reusable steel — the knife lands back on the street', reborn, `pickups=${gs.pickups.map((p) => p.kind).join(',')}`)
+}
+
+{ // #7188 item 4 — the seat-specific throw: the delivery beats are pinned to
+    // the sim's throw clock and the seat (paint law — the hash never moves)
+    r.check('throw beat: the cock beats back before the release tick',
+        throwBeat('throw', 0, 'billy') === 'throwwind' && throwBeat('throw', 3, 'jimmy') === 'throwwind',
+        `b0=${throwBeat('throw', 0, 'billy')} j3=${throwBeat('throw', 3, 'jimmy')}`)
+    r.check('throw beat: the red seat overhands it heavy',
+        throwBeat('throw', 4, 'billy') === 'throw' && throwBeat('throw', 13, 'billy') === 'throw',
+        `t4=${throwBeat('throw', 4, 'billy')} t13=${throwBeat('throw', 13, 'billy')}`)
+    r.check('throw beat: the blue seat flicks it flat',
+        throwBeat('throw', 4, 'jimmy') === 'throwb' && throwBeat('throw', 13, 'jimmy') === 'throwb',
+        `t4=${throwBeat('throw', 4, 'jimmy')} t13=${throwBeat('throw', 13, 'jimmy')}`)
+    r.check('throw beat: nothing outside the throw state',
+        throwBeat('idle', 0, 'billy') === null && throwBeat('punch', 2, 'jimmy') === null,
+        `idle=${throwBeat('idle', 0, 'billy')} punch=${throwBeat('punch', 2, 'jimmy')}`)
+    // and the beats ride the live sim clock — the same knife the S2 block throws
+    const gs = makeGame(24)
+    gs.billy.weapon = 'knife'
+    gs.enemies.length = 0; gs.billy.inv = 60
+    step(gs, { punch: true }); gs.events.length = 0
+    r.check('throw beat: the live cock beats back — state throw, beat throwwind',
+        gs.billy.state === 'throw' && throwBeat(gs.billy.state, gs.billy.stateT, gs.billy.tag) === 'throwwind',
+        `state=${gs.billy.state} stateT=${gs.billy.stateT}`)
+    for (let i = 0; i < 4; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('throw beat: the live release — the red seat is mid-overhand',
+        throwBeat(gs.billy.state, gs.billy.stateT, gs.billy.tag) === 'throw',
+        `state=${gs.billy.state} stateT=${gs.billy.stateT}`)
 }
 
 { // S2 — the whip: the long lash catches the whole line, and skips the downed

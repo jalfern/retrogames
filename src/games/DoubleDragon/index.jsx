@@ -770,13 +770,27 @@ export default function DoubleDragon() {
                     screen = 'play'
                     setMode('play')
                 },
-                tick: (pad) => {
+                tick: (pad, pads) => {
+                    // One pad per seat (#494): pads[1] is the friend's normalized
+                    // pad when the caller stepped an array. The legacy p2_* fields
+                    // stay as a fallback — single-pad callers see an empty seat,
+                    // exactly as before.
+                    const s2 = (pads && pads[1]) || {}
+                    const p2 = {
+                        left: s2.left || pad.p2_left, right: s2.right || pad.p2_right,
+                        up: s2.up || pad.p2_up, down: s2.down || pad.p2_down,
+                        a: s2.a || pad.p2_a, b: s2.b || pad.p2_b,
+                        punch: s2.boost || pad.p2_punch,
+                    }
                     step(gs, {
                         left: !!pad.left, right: !!pad.right, up: !!pad.up, down: !!pad.down,
-                        a: !!pad.a, b: !!pad.b, punch: !!pad.punch,
+                        // The one-pad's punch field is `boost` (#377) — reading a
+                        // `punch` that normalizePad never emits made the contract
+                        // unable to throw, the game's signature move.
+                        a: !!pad.a, b: !!pad.b, punch: !!pad.punch || !!pad.boost,
                     }, {
-                        left: !!pad.p2_left, right: !!pad.p2_right, up: !!pad.p2_up, down: !!pad.p2_down,
-                        a: !!pad.p2_a, b: !!pad.p2_b, punch: !!pad.p2_punch,
+                        left: !!p2.left, right: !!p2.right, up: !!p2.up, down: !!p2.down,
+                        a: !!p2.a, b: !!p2.b, punch: !!p2.punch,
                     })
                     drain()
                 },

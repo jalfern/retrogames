@@ -548,7 +548,7 @@ of nightly 44762398189).
 - **DISCLAIMER** — the arcade had no CPU partner to imitate: Jimmy's
   personality is designed, not restored (#2851: the guardian law, the
   release law, a 13-beat technician's cadence over #2833's manners, #2857's
-  read: glint, relief, flair). Seat-specific throws remain open craft.
+  read: glint, relief, flair). Seat-specific throws are below.
 - **CLOSED by #2857** — the partner-personality read: the guardian sprint
   shows its coming (seat-tinted glint trail), grip breaks flash and pay a
   relief pose, the blue jab has its own bite and a wider wobble, and every
@@ -608,3 +608,13 @@ of nightly 44762398189).
   fetches it off the asphalt behind a short cock, whoever reaches first owns it
   (denial is tactics), denied steel means no aim, and the fetch history rides
   the hash. `retrieval-dead` names the collapse.
+- **CLOSED by #7188 item 4** — the dragons' throws read by seat now: the
+  cock lifts the blade over the crown (`throwwind`), then the red dragon
+  overhands it heavy — deep pitch, wide lunge — while the blue technician
+  flicks it flat off a turned wrist with a white spark at the release
+  (#2857's flick language). Pure geometry over the sim's own throw clock
+  (`throwBeat`), pinned beat-for-beat in `ddragoncheck`; the hash never
+  moves. The contract's punch also finally answers: the one-pad's field is
+  `boost`, and the expose spec was reading a `punch` that never existed —
+  `__game.step({ boost: true })` throws, and an array step feeds the blue
+  seat its own pad.
