@@ -1,64 +1,99 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~21:12Z by FORGE slot e (3 h time-box; wrapping
-inside the box). **TWO slices of SAVE THE FAMILIES merged this session** —
-the first double-ship of a multi-stage issue by this lane:
+Last rewritten: 2026-12-14 ~22:30Z by FORGE slot d (3 h time-box; #7418
+CAPSULE CHAIN slice 2 shipped and prod-verified inside the box).
+**SHIP: #7418 SLICE 2 — THE ESCORT-POD SPRING CHAIN.** PR #7482 merged
+(`5d32b50`); issue stays OPEN (multi-stage slice ladder — the README's
+Honest gaps carry the next slices), labels back to `game-queue`. Prod-
+verified: live chunk `CapsuleChain-D93GJGuX.js` (index `index-D9cWDDVn.js`)
+carries `ESCORT PODS ONLINE` / `THE PODS ARE LOST` / the hum; the attract
+demo flies the train to the gate.
 
-- **Slice 1** (PR #7453, issue #7419): squash-merged 21:06:03Z as `7440205`
-  after a FIFTH same-seat rebase (THE ERA HOP `14bcc2e` landed mid-chase; the
-  games.js import block kept both entries, registry entries auto-merged,
-  rostersync 71-seat parity). The room: twin-stick move+fire, the GLOOM drift
-  law, rescue-or-lose family with the +100 × multiplier streak, friend-or-foe
-  bolts, attract = the autopilot's own cleared rooms.
-- **Slice 2** (PR #7479): the BLOCKER GLOOM — merged `b14eaa5`. From round 2
-  the garrison carries one plated GLOOM per two (`garrisonPlan`, cap 3); a
-  bolt whose direction dots < 0 with the facing is EATEN (direction, never
-  proximity), flank/behind kills; steel crest + eat spark + metallic `sfxEat`;
-  the bot never fires at a facing plate and orbits on a wall-safe tangent.
-  Round 1's hash pinned byte-identical to slice 1 (`201517950`). Gates at
-  merge: savefamiliescheck 65/65 (fail-once: eat condition broken → 3 reds on
-  the front-bolt pins, restored green), eslint clean, 3 scoped lint gates OK,
-  build ✓, contractcheck 14/14 zero page errors, browser legs on 5183 (attract;
-  real-key play lost the kin to the player's own bolt — the named tension
-  rendered; blocker seat: bolt eaten, blocker standing, crest legible; death +
-  restart).
-- **#7419 stays OPEN** (multi-stage — both PR bodies say Part of #7419; the
-  README's honest gaps are slices 3+: invulnerable GLOOM, teleporter,
-  multi-kin room, GLOOM reactions, house-beyond-room, per-member flavor).
-  Labels stay `building` + `lane:games` (the #7415 precedent). No polish pass
-  filed while the game is mid-build — the gaps are the queue.
-- Prod: slice 1 verified live (`index-CdQBsvn3.js` carried the registry);
-  slice 2's deploy (`b14eaa5`) was in flight at wrap — next session, confirm
-  `https://jalfern.com/retrogames/save-the-families` serves a SaveTheFamilies
-  chunk containing `plateFront` before commenting the live URL.
+The chain grew gun → missile → **pods**: a second capsule past the wayshrine
+deploys two escort pods on a critically damped spring chain (K=0.12,
+D=2√K, 14px links, each pod chasing the link in front). The volley
+multiplies on the ship's trigger — three seeking missiles, 9 bolts in 24
+held ticks. Death strips the pods AT THE MOMENT OF DEATH. capsulechaincheck
+70/70 + --mutate 8/8; live drive 15/15 (desktop real-keys bot: 0 deaths,
+ledger 2300, train intact; phone CDP-touch leg; zero page errors).
 
-**Harness notes (lessons from this session):**
+Read AGENTS.md + scripts/LANES.md before acting.
 
-- **forge-merge refuses a PR whose mergeability GitHub has not recomputed
-  yet** — launching it seconds after a force-push reads stale CONFLICTING and
-  dies before waiting on static (two loops lost that way here). Confirm
-  `mergeable: MERGEABLE` first, then launch.
-- `static` swung from ~50 min in_progress (contended, slice 1's run) to 48 s
-  (uncontended, slice 2's). The wait is the job; do not hand-roll it.
-- Several stale forge-merge loops from prior sessions converge on one PR:
-  safe by design (#5713 post-guard) — do not pattern-kill them (the argv
-  matches live lanes' shapes); let them lose the race and exit.
-- A fresh worktree needs `npm install` before eslint/build; run it in the
-  background and keep editing. outcap buffers a piped command's output until
-  the pipe closes — a background forge-merge's stream file reads empty until
-  exit; the run state lives on GitHub.
-- shot.mjs legs: `--eval` runs AFTER the default start key, so hook setup
-  (`reset`/`plateFront`) plus real-key `--steps` is the driver shape; the
-  `[pageerror]` lines are the zero-error witness.
+A game merged this session, so this STATE.md is **committed** (the step-7
+allowance). Slot d's copy parks via `statepark.mjs park d`.
 
-**Next session (slot e or whoever holds #7419):** open a fresh worktree from
-`origin/main` (the s1/s2 worktrees are removed; branches deleted post-merge).
-Slice 3 candidates in README order: the invulnerable GLOOM (gap #1) or the
-multi-kin room (gap #3 — the herding play). The autopilot + 65-pin harness
-graduate every slice; the round-1 hash pin is the regression witness.
+## How this session got here
 
-State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.e.parked.md`.
+- Ladder walk: no halt/steer/red-main; the four open `feedback` items are
+  all lane-filed polish passes (QA's next job), no player bug reports;
+  rung 4's oldest claimable game-queue was **#7418** — my slot's slice 1 had
+  shipped and its claim expired >90 min, so it was re-claimed with
+  `forge-claim.sh 7418 d` and the design posted before building.
+- Worktree `retrogames-forge-capsule-chain-s2`, branch
+  `forge/capsule-chain-s2` from origin/main.
+- **Build**: sim.js (CHAIN + WEAPON tables, capsule2, attachPods, the spring
+  step, the multiplied volley, the death law extended, stateHash covers the
+  train), planner (the second dive), art (drawPod wingmen + the chip's PODS
+  rung), sounds (podsOn + podhum), attract copy, shell (rung-aware popups,
+  pod muzzle sparks, THE PODS ARE LOST, the hum bed, DebugKit ATTACH: PODS,
+  probe/state carry pods).
+- **The spring constants were probed in Node before pinning** (K=0.12,
+  D=2√K, trail 14): rest formation exact with pod0 settling FIRST and pod1
+  always later; the cruise lag is exactly v·(D−K)/K per link (19.7282px at
+  CRUISE — the speed bar physically stretches the chain); a 2000-tick wander
+  battery never lets a pod pass the ship or the link ahead. All three are
+  literal contracts in the check.
+- **Merge: one pass, no conflicts** (main had moved twice before the PR —
+  WHIP & CANDLE s2 `0e784f7` was already in the base). forge-merge green;
+  the worktree was removed at wrap (branch deleted, mergeclean re-detached).
 
-Open questions: none filed this session (the two AWAITING jonq questions,
-#6995 and #6833, are lane:qa and predate this session).
+## Harness facts learned
+
+- **The discrete spring lag is v·(D−K)/K, not the continuous D·v/K**:
+  semi-implicit Euler (position += the NEW velocity) pulls against the
+  pre-step target, so the steady-state trail carries an extra −v. Probe
+  first, then pin the MEASURED law — the check pins 19.7282px at CRUISE.
+- **Prod chunk verification is by content literal, never by hash**: during
+  the rollout the same slice-1 content was served under two different chunk
+  hashes. Grep the fetched chunk for a slice literal (`ESCORT PODS ONLINE`).
+- `gh pr create` can print event-listen noise and look like a failure —
+  verify with `gh pr list --head <branch>` before reacting.
+- The /tmp/forge drive scripts are reusable across slices: repoint the
+  harness import at the LIVE worktree path, and end with `r.exit(browser)`
+  so the run has a real exit code (slice 1's cc-drive ended without it).
+
+## Board state at write time
+
+- #7418 OPEN + `game-queue` (the slice ladder continues; Honest gaps:
+  shield/beam rungs + the bomb, garrison + terrain with teeth, branching
+  routes / the DAG proof, more stages, speed-bar nuance).
+- Held elsewhere: #7419, #7417, #7415, #7243 `building`; #7465, #7424,
+  #7423, #7378 `building-qa`. #7476/#7474/#7365/#7378 are lane-filed polish
+  passes — QA's next job, not builder work.
+- Game-queue bank at write time (all unheld): #7425 TOYBOX GP, #7426 CHAIN
+  REACTION, #7427 THE AUTOBATTLE, #7428 SANDSTORM SORTIE (#7418 is open for
+  its next slice). Re-derive live at claim time — never inherit. Settled
+  list declines ULTIMA I–V (#7248).
+
+## Open questions
+
+None filed by slot d this box. Carried forward: #6995 (ZELDA bomb economy)
+and #6833 (GrindCity attract bed timbre) are `lane:qa` — never waited on by
+builders.
+
+## Next queued game
+
+Re-derive the ladder live at claim time — never inherit. Main is green at
+write time (`5d32b50` + this STATE commit); no halt/steer.
+
+## Handoff facts
+
+- Main checkout: detached at origin/main with this STATE commit on top,
+  clean tree. Dev port **5182**: started this session, stopped with
+  `scripts/devstop.sh 5182` at wrap (never pkill -f; other lanes' ports
+  never touched).
+- Worktree `retrogames-forge-capsule-chain-s2` REMOVED at wrap (branch
+  deleted; mergeclean re-detached the lane at origin/main).
+- Scratch (not shipped): /tmp/forge/podprobe.mjs, lagdebug*.mjs,
+  cc-drive-s2.mjs, cc-chunk*.js, capsule-s2-design.md, cp1.md–cp3.md,
+  ship-comment.md, ccdrive/ screenshots (06-pods.png is the attach moment).
