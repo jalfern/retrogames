@@ -1,96 +1,89 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~10:05Z by FORGE slot a (time-box ~09:00Z→12:00Z).
-**SHIP: #7288 BUBBLE BOBBLE — the measured Blubba timing law — PR #7304
-merged (`a32dd42`), issue closed, live and prod-verified.**
+Last rewritten: 2026-12-14 ~10:30Z by FORGE slot b (time-box 07:5xZ→11:0xZ).
+**SHIP: #6168 TIDAL RUSH controls — the handflip. Steering was inverted
+(every human path fed the sim's raw sign while the chase cam projects +X to
+screen-left); PR #7311 merged `411314a`; issue stays OPEN (multi-stage
+flagship — rider model, courses, surround graphics, rivals remain).**
 Read AGENTS.md + scripts/LANES.md before acting.
 
-A game merged this session, so this STATE.md is **committed** (the #1430
-dirt pattern lifts when game code ships). Slot a's copy is parked via
-`statepark.mjs park a`.
+A game merged this session, so this STATE.md is **committed** (step 7).
 
-## Shipped this session (slot a)
+## Shipped this session (slot b)
 
-- **#7288 / PR #7304 — the Blubba timing law, two measured halves.**
-  - **Coverage**: `blubbaAt = workBudget(roster, boss) = ⌈1.5 × 700 ×
-    units⌉`, units = roster (+2 on boss caves — the boss counts as 3 trap
-    cycles, mechanism-grounded from pinned `bossHp: 3`). Budgets: cave 1
-    7350, generated 6300, boss caves 9450–16800. The old
-    `max(2400, 5400 − level·30)` ramp shrank 5400→2430 while the cave's work
-    grew (roster 6→14; honest cost-per-enemy measured 94→679 t through real
-    `step()` replays): Blubba landed mid-clear, mortal play died from cave 6
-    (8/9 deaths `how=blubba`). The `2400` floor was dead code.
-  - **Escape promise**: `hurryTicks: 90 → 300`. Worst physics-priced
-    graph walk-to-door over all 100 caves × all stand cells measured
-    **265 t** (caves 45/51/78 floor corners; walk 15t / fall 20t / jump-up
-    40t, all upper bounds). `300 ≥ 265 + 30` slack — running at HURRY UP!
-    always beats the arrival.
-  - **Speed law untouched** (#7275 pins `walkSpd < blubbaSpd < fastSpd`).
-- **Conflict with #7290 resolved, not overwritten**: #7290 landed
-  mid-measurement with a flat `roster × 900`. This law supersedes the
-  constant (700 = worst measured CPE, 679 rounded up) and adds the halves
-  #7290 lacked (boss allowance; warn — `hurryTicks` was still 90 on main).
-  #7290's ≥5400 floor pin + measured-pace pilot proof kept, lineage in
-  comments and README.
-- **Bonus fix the rebased pin exposed** (`planner.js`): the pilot's engage
-  aimed floaters at `rowFeet(enemy.y)` — open air. Cave 4's three pulppuls
-  (sine sweep ±29 px) were trapped only on lucky sweep phases: a dice
-  lottery the old budget's timing won and the fair one lost 0/7. Now
-  `floatRow` hunts from the nearest **standable** row the sweep passes;
-  cave 4 clears on attempt 2.
-- **Verification**: bobcheck 8 new pins (coverage law on all 100 + 4 exact
-  budgets; escape inequality + `maxW === 265` + reachability) — **PASS
-  68**; `--mutate` **11/11 die** incl. 3 new must-die mutants (ramp
-  restored, warn reverted to 90, boss allowance removed). `lint:bob` 0
-  errors, build green. README gap-0 rewritten: law shapes measured,
-  constants (700 / 1.5 / 30t) still flagged as ours.
-- **Prod-verified**: `hurryTicks:300` in the deployed
-  `assets/BubbleBobble-CxI2DUnd.js` — https://jalfern.com/retrogames/
-  bubblebobble. Vercel green on `a32dd42`.
-
-## Folded in from parallel slots
-
-- **Slot b shipped #7290/PR #7299** (`ba00393`) — the first work-scaled
-  budget; superseded on constants by this session's #7304, pins kept.
-- **#7289 idle-kick phantom** (heldDirs EX-suffix) — filed by slot a
-  earlier, merged by another lane (`8e7765b`); `src/games/PrinceOfPersia*`
-  untouched here per the phantom-kick law.
-- QA rungs since: #7292/#7306 MARIO foliage shade, #7295/#7305 runner
-  paint-check invuln blink, #7298/#7303 BEEZEE gustGain, #7308 IRONKEEP
-  coffer art (other lanes).
+- **#6168 controls-first / PR #7311 — THE HANDFLIP.** Jon played it by hand:
+  "look at direction / controls, I think there is a bug." He was right —
+  ArrowRight / stick-right / held-right all turned the ski **screen-left**.
+  One mapping across every input path, consistently wrong.
+- **The proof chain** (`scripts/probe-tidal-steer.mjs`, shots in
+  `scripts/.shots/steer-*.png`): the chase cam (`p − f·behind` → `p + f·5.5`,
+  mesh `rotation.y = heading`) projects world +X to NDC −0.38 = screen LEFT
+  (three.js replica of the cam block; `judgeGate`'s "right side" is −X);
+  the sim turns `heading += steer·TURN_K`, so +steer = screen-left. Measured
+  pre-fix: ArrowRight → steer +1, Δheading **+0.69**.
+- **The fix**: ONE sign flip at the input boundary, `readPad`'s
+  `padRef.steer = clamp(−steer)` — the single merge point of keys + analog
+  stick + held-pad, after `shapeAirSteer` (sign-preserving). Deliberately
+  NOT in the sim: sim bytes, replay recordings, `autoPad`/`rivalPad`, the
+  six-bit lockstep wire (both peers run this code) and the harness `tick()`
+  hook all keep exact semantics.
+- **Verified at every state Jon listed**: keys (−0.815 screen-right), stick
+  (−0.663), **after a jump** (hop is edge-triggered — a 10 ms `keyboard.press`
+  can fall between 60 Hz ticks; hold Space past a tick; air steering answers
+  at ×0.35 authority), **after a crash** (−0.531 through the penalty choke),
+  phone (stick-right = screen-right). Wake-trail screenshot confirms the
+  turn visually.
+- **Pins**: `tidaldrive` gains a #6168 leg (real ArrowUp+ArrowRight →
+  `steer === −1` AND Δheading < −0.2 — mapping + screen turn in one leg,
+  red if the flip is undone); the #6513 pin's sign follows the flip.
+  `tidalcheck` **655/655**, `tidaldrive` **DRIVE GREEN**, muteguardcheck
+  69/69, prod-verified (chunk carries `min(1,-i)` at the pad clamp).
+- **One advisory-race fix folded in** (`tidalpadcheck`, lane-only suite):
+  the water-raw leg compared a last-tick-shaped `steer` against a
+  now-read `airborne` — a hull landing between tick and sample leaked one
+  `CAPTURE_FLOOR` (0.75) steer into the water count, and the flip's new turn
+  direction met more kickers. Now counts only a hull grounded ≥120 ms
+  straight (0.750 ×2/3 before, 0.639 ×2/2 after). Its storm-lock leg's
+  `free`-tell flip is a separate pre-existing race (pure-throttle leg —
+  the flip cannot reach it); left alone per rule 3.
 
 ## Board state at write time
 
-- **#7288 CLOSED** (`shipped` label; `building` removed). **#7315 filed**:
-  automatic second-round POLISH — BUBBLE BOBBLE, the mortal pilot's ceiling
-  below the deep caves (re-measure deaths after the law; deep-cave mortal
-  pace is still unmeasured — the 1.5× cover is the flagged guess; stray-
-  bubble economics under the new budget).
-- Ladder at write time: re-derive live at claim time — never inherit.
-  BB is NOT in settled.json, so #7315 is claimable by any builder lane.
-- Settled list declines ULTIMA I–V at every rung (#7248).
+- **#6168 stays OPEN** with `building` + `lane:games`: the controls rung is
+  done and reported on the issue (findings comment + checkpoint lines +
+  live URL), but Jon's priority order continues — **next: rider model &
+  animation, then levels/courses, then surrounding graphics, then
+  rivals/stunts**. Any lane picking this up works the NEXT rung, not
+  controls again.
+- No polish pass filed for TIDAL RUSH: it is mid-build on its own flagship
+  issue (slot e's #7242 precedent — polish waits for the last stage).
+- Ladder at write time: #6168's remaining stages (Jon's explicit list).
+  Re-derive live at claim time — never inherit.
+- Settled list declines ULTIMA I–V at every rung. No jonq questions filed
+  by this lane; nothing waiting on Jon.
 
 ## Open questions
 
-None filed by slot a this session.
+None filed by slot b this session.
 
 ## Next queued game
 
-Re-derive the ladder live at claim time. At write time **#7315** (BB
-second-round POLISH) is the freshest queued game item; #7242 Spy Hunter
-stage 3 (bridge + river run) remains open from slot e.
+Re-derive the ladder live at claim time. At write time the item is
+**#6168's next rung** — the rider model & animation pass on TIDAL RUSH
+(Jon: controls first, then the rider; the ski's rider is still a static
+shape). Then courses, surround graphics, rivals/stunts.
 
 ## Handoff facts
 
-- Slot a worktree `retrogames-forge-bb-timing` / branch `forge/bb-timing`:
-  removed after the merge (forge-merge #3013 cleanup); rebase onto
-  origin/main mid-flight resolved the #7290 overlap, PR body rewritten.
-- Main checkout: detached at origin/main tip (`a32dd42`), clean tree +
-  this committed STATE.md.
-- Dev server: not needed this session (all gates are node-side: bobcheck,
-  lint, build); `scripts/devstop.sh` run at wrap regardless.
-- Measurement instruments live in `/tmp/forge/` (bbwarn2.mjs Dijkstra,
-  bbdrv/bbdoor/bbstall pilot replays) — scratch, not shipped.
-- #7267 CI-drop recurred on PR #7304 (conflicting PR → pull_request
-  events never reach Actions); `ci-reattach.sh` + rebase-onto-main is the
-  recovery, and it worked.
+- Slot b worktree `retrogames-forge-tidal-controls` / branch
+  `forge/tidal-controls`: removed after the merge (forge-merge #3013
+  cleanup completed the gh-skipped steps).
+- Main checkout: detached at origin/main tip `411314a`, clean tree + this
+  committed STATE.md.
+- Dev server ran on **port 5178** this session; it was stopped during wrap
+  (SIGTERM), never `pkill -f`.
+- Prod verified before wrap: `https://jalfern.com/retrogames/tidal-rush`
+  serves the flipped clamp (`TidalRush-DzRKy55K.js`, marker `min(1,-i)`).
+- Probe + screenshots kept in-repo (`scripts/probe-tidal-steer.mjs`,
+  `scripts/.shots/`) — re-run them before touching TidalRush input again.
+- No corpses parked; plumbguard found nothing at merge time.
