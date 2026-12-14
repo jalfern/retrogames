@@ -13,25 +13,30 @@
 //       the selected skill), plus one slide that re-targets mid-press and one
 //       tap on empty air that commits nothing.
 //
-// Each file is (re)recorded here, written to disk, read back, and replayed
-// through verifyRecording with the game's own contract fold — the sim must
-// hit the recorded state.hash at every checkpoint. Coverage gate: the
-// rec/v1 files in public/replays must span dpad + stick + pointer.
+// Each file is (re)recorded here, compared against the committed sample, and
+// replayed through verifyRecording with the game's own contract fold — the sim
+// must hit the recorded state.hash at every checkpoint. A committed sample that
+// no longer matches the fresh record is stale (#7461): the plain run goes red
+// at this step and never writes over it, so a sim change without a replay
+// refresh can't dirty the worktree and red the next --mutate leg instead.
+// Coverage gate: the rec/v1 files in public/replays must span dpad + stick +
+// pointer.
 //
-//   node scripts/recmethods.mjs             # green, (re)writes both files
+//   node scripts/recmethods.mjs             # green; red on a stale committed
+//                                           # sample (tree untouched)
 //   node scripts/recmethods.mjs --mutate    # mutant detection for both files
 //                                           # (a dropped press / pad must be
 //                                           # caught at the next checkpoint)
-//   node scripts/recmethods.mjs --rebuild   # force the fresh build stamp onto the
-//                                           # files even when bytes are unchanged —
-//                                           # run from a detached main tip to
-//                                           # regenerate with a stamp that survives
-//                                           # the merge
+//   node scripts/recmethods.mjs --rebuild   # regenerate: fresh record + fresh
+//                                           # build stamp even when the bytes
+//                                           # are unchanged — run from a
+//                                           # detached main tip so the stamp
+//                                           # survives the merge
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { createRecorder, validate, verifyRecording, REC_FORMAT } from '../src/utils/recording.js'
 import { makeSlot, padFor } from '../src/utils/slotSources.js'
 import { press, release, rawPad, clearAllSlots, setPointer, currentPad, pointerGesture } from '../src/utils/onePad.js'
@@ -74,11 +79,27 @@ const build = onMainLine ? (gitOut('git rev-parse HEAD') || 'unknown') : 'unknow
 // is preserved from disk when the bytes are unchanged (#527 item 5): a branch or
 // CI run must never re-stamp the sample with a commit that won't survive the
 // merge, and a committed stamp that names a dead commit is caught by stampGate.
-const commitSample = (file, path) => {
+//
+// #7461: a committed sample that no longer matches the fresh record is STALE —
+// a sim change landed without a replay refresh. That used to pass silently:
+// commitSample overwrote the stale bytes, roundTrip then compared the file it
+// had just written, and the dirtied worktree exploded the next --mutate leg
+// (mutateguard, #2047) on every registry-touching PR. Staleness is now red
+// HERE, at recmethods' own step, and the tree is never written over. The only
+// legal difference is the build stamp; `--rebuild` is the explicit
+// regeneration (fresh record + fresh stamp, from a detached main tip).
+const commitSample = (file, path, label) => {
     if (!MUTATE) {
         if (!REBUILD && existsSync(path)) {
             const prev = JSON.parse(readFileSync(path, 'utf8'))
-            if (prev && JSON.stringify({ ...prev, build: file.build }) === JSON.stringify(file)) file.build = prev.build
+            if (prev && JSON.stringify({ ...prev, build: file.build }) === JSON.stringify(file)) {
+                file.build = prev.build
+                ok(true, `${label}: committed replay matches the current sim`)
+            } else {
+                ok(false, `${label}: committed replay matches the current sim`,
+                    `stale sample — regenerate from a detached main tip: node scripts/recmethods.mjs --rebuild, then commit ${basename(path)}`)
+                return prev
+            }
         }
         writeFileSync(path, JSON.stringify(file) + '\n')
     }
@@ -201,7 +222,7 @@ console.log('bubble-bobble 2P co-op (dpad)')
     const travel2 = Math.hypot(gs.players[1].x - home2.x, gs.players[1].y - home2.y)
     ok(travel1 > 0.5, `seat 1 traveled ${travel1.toFixed(2)} under its dpad`)
     ok(travel2 > 0.4, `cpu seat 2 traveled ${travel2.toFixed(2)} under decide()`)
-    const onDisk = commitSample(file, BOB_FILE)
+    const onDisk = commitSample(file, BOB_FILE, 'bubble-bobble')
     roundTrip(onDisk, file, 'bubble-bobble')
     stampGate(onDisk, 'bubble-bobble')
     const res = replayBob(onDisk)
@@ -415,7 +436,7 @@ console.log('lemmings pointer (THE SPIRE, solver script as finger taps)')
     ok(missNoop, 'the empty-air tap committed nothing')
     ok(g.end === 'clear' && g.win, `the pointer-only run clears THE SPIRE (${g.exited}/${g.level.need} out, ${g.dead} dead)`)
     ok(file.slots[0].raw.some((r) => r.px || r.py), 'the raw channel carries the pre-clamp pointer (px/py)')
-    const onDisk = commitSample(file, LEM_FILE)
+    const onDisk = commitSample(file, LEM_FILE, 'lemmings')
     roundTrip(onDisk, file, 'lemmings')
     stampGate(onDisk, 'lemmings')
     const res = replayLem(onDisk)
