@@ -8,5 +8,10 @@
     "last": "2026-12-14T14:10:00Z",
     "found": 4,
     "note": "scout (SCOUT DOUBLE DRAGON, #7294): the street closed without the arcade's stage-end boss (top gap — built + shipped same session, #7354: the champion, wave four, announced + held pose + boss tell); two places loop where the arcade walked four stages; the hideout reads near-black above the waist line; the lieutenant's HP was invisible (tell shipped with the champion)."
+  },
+  "Emberwood": {
+    "last": "2026-12-14T14:00:00Z",
+    "found": 1,
+    "note": "scout (SCOUT EMBERWOOD, #7294): the shop town was not safe ground — a respawning cinderling patrolled ow-11 and hunted the player mid-shop and mid-sign (top gap, built + shipped same session, #7379: the town carries no monsters, pinned two ways in emberwoodcheck); shop UI, Maw/Wyrm tells, signposts, attract/continue/watch, death/win and the phone leg all verified sound in live play."
   }
 }

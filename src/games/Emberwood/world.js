@@ -129,7 +129,8 @@ export const SCREENS = {
             { x: 13, y: 3, msg: 'EAST AND NORTH: THE SHRINE, THE WOOD, AND TWO DARK DOORS BELOW.' },
             { x: 1, y: 8, msg: 'A COLPORTER HIDES IN THE SOUTHWEST CORNER — BUT ONLY FOR THOSE WHO CARRY THE EMBER BLADE.' },
         ],
-        enemies: [{ type: 'cinderling', x: 13, y: 9, i: 0 }],
+        // #7379 safe ground: the town carries no monsters. The shop hub is home
+        // base and death respawns back into town — a patrol there is a loop.
     }),
 
     // ---------------- THE CLIFFS — the burned face and the hawk's mesa (#1623) ----------------
