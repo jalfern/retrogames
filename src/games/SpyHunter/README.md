@@ -66,8 +66,11 @@ The G-6155's rack cycles **vulcan → missiles → smoke → oil** (ArrowUp/Down
 or the pad's d-pad cycle it; tapping a HUD chip selects directly). The
 trigger fires the SELECTED weapon; the legacy missile button (X) bypasses
 the rack, so the proven campaign, the attract replay and the slack rule stay
-byte-identical no matter where the rack points. Each weapon carries its own
-ammo:
+byte-identical no matter where the rack points. The vulcan keeps its own
+cooldown and buffered trigger; missiles/smoke/oil fire on a shared rack
+interval (`CFG.rackCd`) — a held trigger is a rhythm, not a magazine dump
+(the browser probe caught the dump before the pin did). Each weapon carries
+its own ammo:
 
 - **Vulcan** — infinite, but the overheat contract above is untouched.
 - **Missiles** — the crate economy (`+3` per crate, the slack rule's lever).

@@ -332,6 +332,17 @@ section('THE RACK (stage 1 of #7242: vulcan / missiles / smoke / oil)')
     g10.rack = 2; g10.missiles = 2
     step(g10, { m: true })
     ok(g10.missilesFly.length === 1 && g10.missiles === 1 && g10.smokes.length === 0, 'the legacy m path changed — the campaign is no longer byte-identical')
+    // the rack fires on an INTERVAL: a held trigger is a rhythm, not a
+    // magazine dump (the browser probe caught the dump first), and the rack
+    // re-fires once the interval elapses
+    const pops = (gg) => { const n = gg.events.filter((e) => e.type === 'oilpop').length; gg.events.length = 0; return n }
+    const g11 = makeGame(0)
+    g11.rack = 3
+    let fired = 0
+    for (let t = 0; t < 10; t++) { step(g11, { f: true }); fired += pops(g11) }
+    ok(fired === 1 && g11.oilAmmo === CFG.oilStart - 1, `a held trigger fired ${fired} oil shots in 10 ticks — the rack needs a fire interval`)
+    for (let t = 0; t < CFG.rackCd + 4; t++) { step(g11, { f: true }); fired += pops(g11) }
+    ok(fired === 2, `the rack fired ${fired} times across the interval — it must re-fire once, not dump again`)
 }
 
 // ------------------------------------------------------------------ mutations ----
@@ -438,6 +449,14 @@ if (MUT) {
     tryMut('smokeR=0 (the cloud is decoration)', flat({ smokeR: 0 }), smokeProbe)
     tryMut('enemySpin=0 (your oil is floor polish)', flat({ enemySpin: 0 }), oilSpinProbe)
     tryMut('pitPush=0 (interceptors only ram)', flat({ pitPush: 0 }), pitProbe)
+    const dumpProbe = () => {
+        const g = makeGame(0)
+        g.rack = 3
+        let fired = 0
+        for (let t = 0; t < 10; t++) { step(g, { f: true }); fired += g.events.filter((e) => e.type === 'oilpop').length; g.events.length = 0 }
+        return fired === 1
+    }
+    tryMut('rackCd=0 (the rack is a magazine dump)', flat({ rackCd: 0 }), dumpProbe)
 }
 
 // #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at

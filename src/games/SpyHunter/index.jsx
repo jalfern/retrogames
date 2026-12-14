@@ -651,7 +651,7 @@ const SpyHunterGame = () => {
                     ents: gs.ents.filter((e) => e.state === 'run')
                         .map((e) => ({ kind: e.type, x: Math.round(e.x), y: Math.round(e.y), crate: e.crate ?? null })),
                     boat: { y: Math.round(gs.boat.y), state: gs.boat.state },
-                    oils: gs.oils.map((o) => ({ x: Math.round(o.x), y: Math.round(o.y) })),
+                    oils: gs.oils.map((o) => ({ x: Math.round(o.x), y: Math.round(o.y), mine: !!o.mine })),
                     crates: gs.crates.map((c) => ({ kind: c.kind, x: Math.round(c.x), y: Math.round(c.y) })),
                     shots: gs.shots.length, eshots: gs.eshots.length, mslFly: gs.missilesFly.length,
                     board: board(), evLog: evLog.slice(-90),

@@ -39,6 +39,7 @@ export const CFG = {
     smokeLife: 200, smokeR: 24,            // the cloud hovers in screen space
     enemySpin: 46,                         // ticks your oil steals an enemy's control
     pitPush: 0.8,                          // px/tick the interceptor pits you toward the verge
+    rackCd: 36,                            // the rack fires on an interval — a held trigger is not a magazine dump
     points: {
         laker: 350, rambler: 400, sweeper: 600, killer: 750,
         traffic: 50, heli: 800, boat: 1000, bonus: 2000, crate: 250, stage: 1000,
@@ -64,7 +65,7 @@ export function makeGame(stage = 0) {
         rack: 0, smoke: CFG.smokeStart, oilAmmo: CFG.oilStart,
         phase: 'drive',                    // drive | bonus | banner | done
         bonusT: 0, bannerT: 0,
-        player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0 },
+        player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0, rcd: 0 },
         shots: [], eshots: [], missilesFly: [], oils: [], smokes: [], crates: [], parts: 0,
         ents: [], boat: { type: 'boat', state: 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 },
         events: [],
@@ -114,41 +115,47 @@ function fireGun(g, p) {
 }
 
 function fireMissile(g, p) {
-    if (g.missiles <= 0 || p.spin > 0 || p.dead) return
+    if (g.missiles <= 0 || p.spin > 0 || p.dead) return false
     g.missiles--
     g.missilesFly.push({ x: p.x, y: PY - 14, vx: 0, vy: -CFG.missileV })
     g.events.push({ type: 'missile', left: g.missiles })
+    return true
 }
 
 // The rack fires what it is pointed at. The legacy `m` input bypasses the
 // rack entirely (direct missile) — that is the proven campaign's path, and
 // it stays byte-identical so the attract replay and the slack rule still mean
-// what they meant.
+// what they meant. The vulcan keeps its own cooldown and buffered trigger;
+// the other weapons fire on the rack interval (p.rcd) — a held trigger is a
+// rhythm, not a magazine dump (the browser probe caught exactly that).
 function fireRack(g, p) {
     if (p.spin > 0 || p.dead) return
-    if (g.rack === 1) fireMissile(g, p)
-    else if (g.rack === 2) fireSmoke(g, p)
-    else if (g.rack === 3) fireOil(g, p)
-    else fireGun(g, p)
+    if (g.rack === 0) { fireGun(g, p); return }
+    if (p.rcd > 0) return
+    if (g.rack === 1) { if (fireMissile(g, p)) p.rcd = CFG.rackCd }
+    else if (g.rack === 2) { if (fireSmoke(g, p)) p.rcd = CFG.rackCd }
+    else if (g.rack === 3) { if (fireOil(g, p)) p.rcd = CFG.rackCd }
 }
 
 // Smoke screen: a cloud that hovers in screen space over the drop point.
 // Enemy shots crossing it are annihilated — a defensive answer with a price,
 // never a kill. Your own shots fly through (the cloud is not a wall for you).
 function fireSmoke(g, p) {
-    if (g.smoke <= 0) return
+    if (g.smoke <= 0) return false
     g.smoke--
     g.smokes.push({ x: p.x, y: PY + 4, r: CFG.smokeR, t: 0 })
     g.events.push({ type: 'smoke', left: g.smoke })
+    return true
 }
 
 // Oil layer: a slick behind the car. Wheeled enemies that touch it spin once
 // per slick — the player's own oil contract, mirrored onto the road.
 function fireOil(g, p) {
-    if (g.oilAmmo <= 0) return
+    if (g.oilAmmo <= 0) return false
     g.oilAmmo--
     g.oils.push({ x: p.x, y: PY + 18, w: 38, vy: CFG.scroll, hit: false, mine: true })
     g.events.push({ type: 'oilpop', left: g.oilAmmo })
+    return true
 }
 
 // The guncar boat is the one enemy the road cannon can never reach — it
@@ -169,13 +176,14 @@ function updateBoat(g) {
 function tickPlayer(g, inp) {
     const p = g.player
     if (p.cd > 0) p.cd--
+    if (p.rcd > 0) p.rcd--
     if (p.lock > 0) p.lock--
     if (p.cd <= 0 && p.lock <= 0) p.heat = Math.max(0, p.heat - CFG.heatCool)
     if (p.invuln > 0) p.invuln--
     if (p.dead > 0) {
         p.dead--
         if (p.dead === 0 && !g.end) {
-            p.x = 112; p.spin = 0; p.offT = 0; p.heat = 0; p.lock = 0
+            p.x = 112; p.spin = 0; p.offT = 0; p.heat = 0; p.lock = 0; p.rcd = 0
             p.invuln = CFG.invuln
             g.events.push({ type: 'respawn', x: p.x })
         }
