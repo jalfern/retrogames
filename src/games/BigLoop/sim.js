@@ -1,0 +1,408 @@
+// BIG LOOP — the pure simulation. No canvas, no React: a fixed-timestep rail
+// flight you can run headless from Node (scripts/bigloopcheck.mjs) or drive
+// from the attract planner. Deterministic by construction: every attack is a
+// function of a tick counter and the player's position — no RNG anywhere, so
+// the same seed + same inputs replay to the same hash, bit for bit.
+//
+// World frame: the rail runs along +z ("d" is distance along it). x is the
+// lateral axis (±X_LIMIT), y is height above the rail path. The camera is
+// carried forward automatically — the player only strafes, climbs/drops and
+// shoots. Loops live on the rail as (start, len) spans; while the camera is
+// inside one, the roll angle sweeps a full turn and speed eases at the top.
+
+export const VIEW_W = 320
+export const VIEW_H = 224
+export const HORIZON_Y = 92       // where depth → infinity lands on screen
+export const FOCAL = 190          // perspective constant: scale = FOCAL/depth
+export const CAM_HEIGHT = 5.5     // camera hovers this far above the rail path
+
+export const X_LIMIT = 12         // strafe bounds
+export const Y_MIN = 1.2, Y_MAX = 9
+export const FLY_SPEED = 16       // base forward speed (units/s)
+export const FIRE_EVERY = 8       // ticks between shots while holding fire
+export const MAX_BULLETS = 14
+export const INVULN_TICKS = 96
+
+// Steering model — one source of truth: the sim integrates it, the planner
+// forward-simulates it. Steady-state speed = ax/60/(1-damp) ≈ 1.0 u/tick
+// lateral, ≈ 0.74 vertical: a full-field sweep in ~0.4 s (arcade-snappy,
+// but committed fire stays dodgeable with early movement).
+export const STEER = { ax: 11, ay: 8, damp: 0.82 }
+
+// The three rings of the Big Loop. Slice 1 builds the rail, the loop and the
+// boss per the issue; zones 2–3 already share the engine (their events come
+// from zoneEvents) but the slice-1 ship targets RING ONE end to end.
+// Loop spans are in rail units: ~36–44 units at speed 16–20 is a 2–2.5 s
+// full-turn beat (with the apex ease), not a long detour.
+export const ZONES = [
+    { name: 'RING ONE',    len: 2400, speed: 16, loops: [[900, 36]],  boss: 'THE LONG' },
+    { name: 'RING TWO',    len: 2800, speed: 18, loops: [[700, 40], [1900, 40]], boss: 'THE LONG' },
+    { name: 'RING THREE',  len: 3200, speed: 20, loops: [[600, 44], [1500, 44], [2400, 44]], boss: 'THE LONG' },
+]
+
+// Deterministic hash — stands in for RNG where a spawn needs variety.
+export function hash01(n) {
+    const s = Math.sin(n * 12.9898) * 43758.5453
+    return s - Math.floor(s)
+}
+
+// The event table for a zone: what sits on the rail and where. Enemies are
+// (d, kind); rings are SKYRINGS to fly through. Pure function of zone + seed —
+// the SEED salts the layout (so reset(seed) + the same pads replay exactly,
+// and a different seed flies a different rail), but every attack in flight
+// stays a pure function of tick and position: no runtime randomness at all.
+const SEED_SALT = 7919
+export function zoneEvents(zoneIdx, seed = 0) {
+    const z = ZONES[zoneIdx]
+    const salt = (seed >>> 0) * SEED_SALT
+    const h = (n) => hash01(n + salt)
+    const ev = []
+    let i = 0
+    for (let d = 160; d < z.len - 140; d += 95 + Math.floor(h(zoneIdx * 97 + i) * 70)) {
+        const r = h(zoneIdx * 311 + i * 7)
+        if (r < 0.42) {
+            ev.push({ d, kind: 'spur', x0: (h(i * 13 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.8 })
+        } else if (r < 0.66) {
+            ev.push({ d, kind: 'hulk', x0: (h(i * 29 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, phase: h(i * 41) * 6.28 })
+        } else if (r < 0.85) {
+            ev.push({ d, kind: 'pillar', x0: (h(i * 53 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.85 })
+        } else {
+            ev.push({ d, kind: 'ring', x0: (h(i * 67 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.6, y0: 2 + h(i * 71) * 4 })
+        }
+        i++
+    }
+    return ev
+}
+
+export function makeRun(zoneIdx = 0, seed = 0) {
+    return {
+        zoneIdx,
+        seed: seed >>> 0,
+        phase: 'title',           // title | rail | boss | clear | dead | gameover | won
+        t: 0,                     // global tick counter (drives everything)
+        d: 0,                     // distance along the rail
+        speed: ZONES[zoneIdx].speed,
+        x: 0, y: 3,               // player position on the rail cross-section
+        vx: 0, vy: 0,
+        lives: 3, score: 0,
+        invuln: 0, fireCd: 0, bossSpawned: false,
+        flash: 0,                 // white-flash ticks on a hit
+        bullets: [],              // {d, x, y} player shots, running away in +d
+        ebullets: [],             // enemy/boss shots, running toward the camera
+        enemies: [],              // spawned from zoneEvents as the rail nears them
+        evCursor: 0,
+        events: zoneEvents(zoneIdx, seed >>> 0),
+        roll: 0,                  // current loop roll angle (radians)
+        loopT: -1,                // -1 = not in a loop; else 0..1 progress
+        boss: null,               // {hp, max, t, x, y} when phase === 'boss'
+        clearT: 0,
+        deadT: 0,
+        hurtSfx: 0, ringSfx: 0, killSfx: 0,
+        msg: '',                  // transient banner ("SKYRING +500", "THE LONG!")
+        msgT: 0,
+    }
+}
+
+// Roll profile for the loop: a full turn of camera rotation, eased at the top
+// (weightless) and re-spun at the exit. s = progress 0..1 through the loop.
+export function rollAt(s) {
+    // smooth ease-in/out around the apex so the top feels floaty
+    const ease = s < 0.5 ? 2 * s * s : 1 - 2 * (1 - s) * (1 - s)
+    return ease * Math.PI * 2
+}
+
+// Camera height above ground while on a loop (world y offset added to y).
+export function loopYAt(s) {
+    return 1 - Math.cos(s * Math.PI * 2) // 0 → 2 → 0 across the loop (R = 1 unit scale)
+}
+
+function spawnAhead(st) {
+    const z = ZONES[st.zoneIdx]
+    while (st.evCursor < st.events.length && st.events[st.evCursor].d < st.d + 130) {
+        const e = st.events[st.evCursor]
+        st.enemies.push({
+            kind: e.kind, d: e.d, x0: e.x0, y0: e.y0 ?? 2.2, phase: e.phase ?? 0,
+            x: e.x0, y: e.y0 ?? 2.2, hp: e.kind === 'pillar' ? 3 : (e.kind === 'hulk' ? 4 : 2),
+            fire: 40 + Math.floor(hash01(st.evCursor * 3 + st.seed * SEED_SALT) * 40),
+            dead: false,
+        })
+        st.evCursor++
+    }
+    void z
+}
+
+function inLoopAt(d, zoneIdx) {
+    const z = ZONES[zoneIdx]
+    for (const [start, len] of z.loops) {
+        if (d >= start && d < start + len) return (d - start) / len
+    }
+    return -1
+}
+
+// Where an entity sits in loop-space: entities past a loop keep their rail y,
+// the camera's own y/roll are what spin (art.js handles the visual).
+function playerY(st) {
+    const s = st.loopT
+    return st.y + (s >= 0 ? loopYAt(s) * 9 : 0)
+}
+
+export function tickBigLoop(st, input) {
+    st.t++
+    const z = ZONES[st.zoneIdx]
+
+    // ---- banners / sfx timers -------------------------------------------
+    if (st.msgT > 0) st.msgT--
+    if (st.flash > 0) st.flash--
+    if (st.hurtSfx > 0) st.hurtSfx--
+    if (st.ringSfx > 0) st.ringSfx--
+    if (st.killSfx > 0) st.killSfx--
+    if (st.invuln > 0) st.invuln--
+
+    if (st.phase === 'title' || st.phase === 'gameover' || st.phase === 'won') {
+        // attract keeps the rail alive behind the title: ghost flight
+        st.d = (st.d + 6 / 60) % z.len
+        st.loopT = inLoopAt(st.d, st.zoneIdx)
+        st.roll = st.loopT >= 0 ? rollAt(st.loopT) : 0
+        return st
+    }
+
+    if (st.phase === 'dead') {
+        st.deadT--
+        if (st.deadT <= 0) {
+            if (st.lives <= 0) { st.phase = 'gameover'; return st }
+            // respawn where we died: a boss kill keeps the arena, not the rail
+            st.phase = st.bossSpawned ? 'boss' : 'rail'
+            st.x = 0; st.y = 3; st.invuln = INVULN_TICKS
+            st.bullets.length = 0; st.ebullets.length = 0
+        }
+        return st
+    }
+
+    if (st.phase === 'clear') {
+        st.clearT--
+        st.d += 4 / 60
+        st.roll *= 0.9
+        if (st.clearT <= 0) {
+            if (st.zoneIdx >= ZONES.length - 1) { st.phase = 'won'; return st }
+            // next ring: fresh rail, fresh world, keep score, lives and the
+            // global tick (t drives the weave phases — it must never reset)
+            const keep = { score: st.score, lives: st.lives, t: st.t }
+            Object.assign(st, makeRun(st.zoneIdx + 1, st.seed), keep)
+            st.phase = 'rail'
+            st.msg = ZONES[st.zoneIdx].name; st.msgT = 120
+        }
+        return st
+    }
+
+    // ---- forward motion ---------------------------------------------------
+    let sp = z.speed
+    const s = inLoopAt(st.d, st.zoneIdx)
+    st.loopT = s
+    if (s >= 0) {
+        // ease at the apex of the loop — the weightless beat
+        const top = 1 - Math.abs(s - 0.5) * 2 // 0 at entry/exit, 1 at apex
+        sp *= 1 - 0.3 * top
+    }
+    st.roll = s >= 0 ? rollAt(s) : 0
+    st.d += (st.speed = sp) / 60
+
+    // ---- steering ----------------------------------------------------------
+    // Tuned so a full-field sweep from rest takes ~0.5 s (29 ticks): fast
+    // enough to feel arcade, slow enough that committed fire is dodgeable
+    // with early movement. The planner forward-simulates these exact
+    // constants (STEER).
+    const ax = (input.x || 0) * STEER.ax
+    const ay = (input.y || 0) * STEER.ay
+    st.vx = st.vx * STEER.damp + ax / 60
+    st.vy = st.vy * STEER.damp + ay / 60
+    st.x = Math.max(-X_LIMIT, Math.min(X_LIMIT, st.x + st.vx))
+    st.y = Math.max(Y_MIN, Math.min(Y_MAX, st.y + st.vy))
+
+    // ---- firing ------------------------------------------------------------
+    st.fireCd = (st.fireCd || 0) - 1
+    if (input.shoot && st.fireCd <= 0 && st.bullets.length < MAX_BULLETS) {
+        st.fireCd = FIRE_EVERY
+        // shoot where you face: lateral/vertical intent tilts the shot
+        st.bullets.push({ d: st.d + 2, x: st.x + (input.x || 0) * 0.6, y: playerY(st) + 0.6, vx: (input.x || 0) * 5, vy: (input.y || 0) * 3 })
+    }
+    for (const b of st.bullets) { b.d += 70 / 60; b.x += b.vx / 60; b.y += b.vy / 60 }
+    st.bullets = st.bullets.filter(b => b.d - st.d < 140)
+
+    // ---- world --------------------------------------------------------------
+    if (st.phase === 'rail') {
+        spawnAhead(st)
+
+        // boss trigger: the rail closes into the arena
+        if (st.d >= z.len - 90 && !st.bossSpawned) {
+            st.phase = 'boss'
+            st.bossSpawned = true
+            st.boss = { hp: 60 + st.zoneIdx * 30, max: 60 + st.zoneIdx * 30, t: 0, x: 0, y: 4 }
+            st.msg = z.boss; st.msgT = 120
+            st.enemies.length = 0
+        }
+    }
+
+    for (const e of st.enemies) {
+        if (e.dead) continue
+        const rel = e.d - st.d
+        if (rel > 130 || rel < -6) continue
+        // movement: spurs home laterally, hulks weave, pillars/rings hold
+        if (e.kind === 'spur') {
+            e.x += Math.max(-1, Math.min(1, st.x - e.x)) * 3.2 / 60
+            if (--e.fire <= 0 && rel < 90 && rel > 8) {
+                e.fire = 110
+                fireAimed(st, e, st.x, playerY(st), 26)
+            }
+        } else if (e.kind === 'hulk') {
+            e.x = e.x0 + Math.sin(st.t * 0.045 + e.phase) * 5
+            if (--e.fire <= 0 && rel < 100 && rel > 10) {
+                e.fire = 160
+                for (const off of [-6, 0, 6]) fireAimed(st, e, st.x, playerY(st), 22, off)
+            }
+        }
+        // enemy body ram: close range, near lateral
+        if (rel < 3 && rel > -2 && st.invuln <= 0 &&
+            Math.abs(e.x - st.x) < 1.6 && Math.abs(e.y - playerY(st)) < 2 &&
+            (e.kind === 'spur' || e.kind === 'hulk' || e.kind === 'pillar')) {
+            hurt(st)
+        }
+        // skyring: fly through for bonus
+        if (e.kind === 'ring' && !e.taken && rel < 1 && rel > -3 &&
+            Math.abs(e.x - st.x) < 2.2 && Math.abs(e.y0 - st.y) < 2.2) {
+            e.taken = true
+            st.score += 500
+            st.msg = 'SKYRING +500'; st.msgT = 60; st.ringSfx = 12
+        }
+    }
+    st.enemies = st.enemies.filter(e => !e.dead && e.d - st.d > -8)
+
+    // ---- player bullets vs the world ---------------------------------------
+    for (const b of st.bullets) {
+        for (const e of st.enemies) {
+            if (e.dead || e.kind === 'ring') continue
+            if (Math.abs(b.d - e.d) < 3 && Math.abs(b.x - e.x) < 1.7 && Math.abs(b.y - e.y) < 2.4) {
+                b.dead = true
+                e.hp--
+                if (e.hp <= 0) {
+                    e.dead = true
+                    st.score += e.kind === 'hulk' ? 250 : 100
+                    st.killSfx = 8
+                }
+                break
+            }
+        }
+        // boss head: depth oscillates around 34; hit window is generous
+        if (st.boss && st.phase === 'boss') {
+            const bz = bossHead(st)
+            if (Math.abs(b.d - st.d - bz.z) < 5 && Math.abs(b.x - bz.x) < 3.4 && Math.abs(b.y - bz.y) < 3) {
+                b.dead = true
+                st.boss.hp--
+                st.killSfx = 6
+            }
+        }
+    }
+    st.bullets = st.bullets.filter(b => !b.dead)
+
+    // ---- enemy fire ----------------------------------------------------------
+    for (const eb of st.ebullets) {
+        eb.d -= eb.spd / 60
+        // every shot flies the straight line it was committed to at launch
+        eb.x += eb.vx
+        eb.y += eb.vy
+        if (st.invuln <= 0 && eb.d - st.d < 2.2 && eb.d - st.d > -2 &&
+            Math.abs(eb.x - st.x) < 1.5 && Math.abs(eb.y - playerY(st)) < 2) {
+            eb.dead = true
+            hurt(st)
+        }
+    }
+    st.ebullets = st.ebullets.filter(eb => !eb.dead && eb.d - st.d > -6 && eb.d - st.d < 150)
+
+    // ---- boss ---------------------------------------------------------------
+    if (st.phase === 'boss' && st.boss) {
+        const B = st.boss
+        B.t++
+        // head: pure Lissajous of its own tick — the attack schedule below is
+        // a pure function of (B.t, player position): deterministic by proof.
+        B.x = Math.sin(B.t * 0.021) * 7
+        B.y = 4 + Math.sin(B.t * 0.033 + 1.3) * 2.5
+        const enraged = B.hp < B.max * 0.4
+        const rate = enraged ? 0.62 : 1
+        // fan every 150 ticks (scaled by phase), aimed
+        if (B.t % Math.round(150 * rate) === 0) {
+            for (let i = -2; i <= 2; i++) {
+                fireAimed(st, { d: st.d + 34, x: B.x + i * 0.8, y: B.y }, st.x, playerY(st), 24, i * 2.2)
+            }
+        }
+        // ring burst every 260 ticks: 12 radial, no aim — pure geometry
+        if (B.t % Math.round(260 * rate) === 0) {
+            for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * Math.PI * 2
+                st.ebullets.push({ d: st.d + 34, x: B.x, y: B.y, vx: Math.cos(a) * 0.22, vy: Math.sin(a) * 0.16, spd: 26, radial: true })
+            }
+        }
+        if (B.hp <= 0) {
+            st.score += 5000
+            st.phase = 'clear'
+            st.clearT = 150
+            st.msg = 'RING CLEARED'; st.msgT = 150
+            st.ebullets.length = 0
+        }
+    }
+
+    return st
+}
+
+// Straight-line aimed fire: the shot is committed at launch to the point the
+// player occupied — no homing, so continued movement always dodges. This is
+// the genre-honest bullet (Space Harrier's fire flies straight; you move).
+function fireAimed(st, from, targetX, targetY, spd, spreadX = 0) {
+    const rel = Math.max(4, from.d - st.d)
+    const T = rel / ((spd + st.speed) / 60) // ticks until it reaches the camera's d
+    st.ebullets.push({
+        d: from.d, x: from.x, y: from.y,
+        vx: (targetX + spreadX - from.x) / T,
+        vy: (targetY - from.y) / T,
+        spd,
+    })
+}
+
+function hurt(st) {
+    st.lives--
+    st.invuln = INVULN_TICKS
+    st.flash = 10
+    st.hurtSfx = 14
+    st.phase = 'dead'
+    st.deadT = 90
+}
+
+// Boss head position in (lateral, height, depth-ahead-of-camera) — pure of B.t.
+export function bossHead(st) {
+    const B = st.boss
+    return { x: B.x, y: B.y, z: 34 + Math.sin(B.t * 0.017) * 8 }
+}
+
+// Where boss body segment i hangs: the head at an earlier tick. Because the
+// head path is pure in t, the whole serpent is a pure function — no history.
+export function bossSegment(st, i) {
+    const B = st.boss
+    const tt = B.t - i * 7
+    if (tt < 0) return null
+    return {
+        x: Math.sin(tt * 0.021) * 7,
+        y: 4 + Math.sin(tt * 0.033 + 1.3) * 2.5,
+        z: 34 + i * 6 + Math.sin(tt * 0.017) * 8,
+    }
+}
+
+// Round-robin hash of the run — the determinism proof in bigloopcheck.
+export function stateHash(st) {
+    const parts = [st.t, Math.round(st.d * 1e4), Math.round(st.x * 1e4), Math.round(st.y * 1e4),
+        st.score, st.lives, st.phase, st.zoneIdx, st.enemies.length, st.bullets.length,
+        st.boss ? st.boss.hp : -1, st.roll ? Math.round(st.roll * 1e3) : 0, st.seed | 0]
+    let h = 2166136261
+    for (const p of parts) {
+        h ^= Math.round(p) & 0xffffffff
+        h = Math.imul(h, 16777619)
+    }
+    return (h >>> 0).toString(16)
+}
