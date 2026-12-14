@@ -44,7 +44,7 @@ const { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, chainPay, CHAIN_PAY, CHAIN_LADDER
 async function fresh() {
     const sim = await import(`../src/games/BubbleBobble/sim.js?c=${Date.now()}${Math.random()}`)
     const planner = await import(`../src/games/BubbleBobble/planner.js?c=${Date.now()}${Math.random()}`)
-    return { ...sim, plan: planner.plan }
+    return { ...sim, plan: planner.plan, decide: planner.decide }
 }
 const S = await fresh()
 const { makeGame, step, CFG } = S
@@ -638,8 +638,12 @@ console.log('pilot')
     // 4 deaths was how=blubba with 1-2 pulppul/float left on caves 4-5, the
     // pilot never firing because the sweep band sat above every ground-fire
     // window (cave 5's sweep bottoms 27px over the pilot's row). The
-    // jump-fire hunt (planner tactic 1b) broke it: seed 0 now clears 19 of
-    // the 20 caves and dies on the boss cave. >= 15 keeps the gate a slack
+    // jump-fire hunt (planner tactic 1b) broke it: seed 0 clears 19 of
+    // the 20 caves. #7321's boss hunt then killed the cave-20 wall in
+    // isolation (pinned below — zero-death clear), while the mortal census
+    // holds at 19 clears / 8 deaths: the run's cave-20 deaths are
+    // arrival-phase dynamics (its gs.tick differs from the isolated cave's),
+    // flagged in the README. >= 15 keeps the gate a slack
     // bound on the measured run; deaths <= 8 is the old shape's slack bound
     // (the conservation gate below proves the law exactly).
     ok(r.levelsCleared >= 15 && r.deaths <= 8, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
@@ -676,6 +680,35 @@ console.log('pilot')
     ok(sl.levelsCleared >= 1, 'the proven run survives the lives-1 slack', `cleared=${sl.levelsCleared}`)
     const co = S.plan(0, { players: 2 })
     ok(co.gs.players.length === 2 && co.gs.tick > 1000, 'two players drive the sim without error', `ticks=${co.gs.tick}`)
+}
+
+// ---------------------------------------------------------- boss hunt (#7321) ----
+console.log('boss hunt (#7321)')
+{
+    // L20 in isolation, seed 0, mortal planner. The boss dive is a pure
+    // recursion of its own diveT (y bob ±30 around row 3 + the +60 dip while
+    // sin(diveT/131) > 0.8, x column track 0.9) — player-independent, so
+    // tactic 1c predicts it exactly and must land all three direct hits.
+    // Before #7321 the planner had no boss tactic: 0 hits over 6 attempts,
+    // 7 of 9 L20 deaths boss-contact, an idle stall under the hovering boss.
+    // The ceiling pin cannot catch a boss-tactic regression — it passed at
+    // 19 clears while the boss cave sat uncleared.
+    const gs = makeGame(0, { players: 1 })
+    gs.lives = 99
+    S.startLevel(gs, 19)
+    let hits = 0, deaths = 0, clearedAt = -1
+    for (let t = 0; t < 12000 && gs.levelPhase === 'play' && !gs.end; t++) {
+        step(gs, [S.decide(gs, 0)])
+        for (const ev of gs.events) {
+            if (ev.type === 'bossHit') hits++
+            if (ev.type === 'death') deaths++
+        }
+        gs.events.length = 0
+        if (gs.levelPhase !== 'play' && clearedAt < 0) clearedAt = t
+    }
+    ok(hits >= 3, 'the boss hunt lands all three direct hits on L20', `hits=${hits}`)
+    ok(deaths === 0, 'L20 is cleared without a single death', `deaths=${deaths}`)
+    ok(clearedAt >= 0, 'L20 clears inside 12000 ticks', `clearedAt=${clearedAt}`)
 }
 
 // ---------------------------------------------------------- determinism ----

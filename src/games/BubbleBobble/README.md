@@ -78,7 +78,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (69 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (72 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -160,10 +160,11 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    5 escapes → 11 trap cycles → cpe 1140, cleared *after* Blubba arrived), so
    the 1.5× cover holds for clean play and the escape economy is the flagged
    remainder, not the constant.
-2. **Pilot ceiling (#7315: the floater stall is dead — the boss cave is the
-   new wall):** the mortal pilot now clears 19 of the 20 caves on seed 0
-   (measured: 19 clears, 8 deaths, score 169500; the old law cleared 4 and
-   died 4 times, every death `how=blubba`). The old ceiling was the
+2. **Pilot ceiling (#7315/#7321: the floater stall and the boss wall are
+   both dead):** the mortal pilot now clears 19 of the 20 caves on seed 0
+   (measured: 19 clears, 8 deaths, score 170700 — the +1200 over #7315's
+   169500 is all cave-20 earnings, where the hunt now fires; the old law
+   cleared 4 and died 4 times, every death `how=blubba`). The old ceiling was the
    **floater stall**: a pulppul whose sweep band sits above every standable
    row (cave 5's sweep bottoms 27 px over the pilot's row) never entered the
    ground-fire window (|dy| < 14), so the pilot walked the row underneath and
@@ -191,13 +192,25 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    instead of steering into it. When Blubba is on screen and the door is open,
    the pilot runs for the door with a dodge-scored rollout (the arcade's own
    answer). Attract = the proven run cut at the third cave's clean clear
-   (`stopAtLevel: 2`), replayed tick-for-tick. **The remaining wall is the
-   boss cave (20):** measured over 6 attempts, 0 boss kills — the planner has
-   no boss-attack tactic (the hunt skips `state='boss'`; the engage fire never
-   meets the hovering boss), so with only the boss left the pilot idles under
-   it until Blubba times out, or dies on boss contact from a pop/dodge jump
-   (filed as a follow-up). The one non-boss-cave death is a walker contact off
-   an airborne maneuver (cave 17) — a single death across 19 caves.
+   (`stopAtLevel: 2`), replayed tick-for-tick. **The boss cave (20) fell the
+   same way (#7321):** the boss dive is a pure recursion of its own `diveT`
+   (y bob ±30 around row 3 + a +60 dip while `sin(diveT/131) > 0.8`, x column
+   track 0.9) — player-independent, so tactic 1c predicts it exactly and
+   commits the same jump-fire pattern, plus a stand fire for the dip windows,
+   behind the boss's wider contact band (|dx| < 22, hitR 16+6) and the same
+   full-flight threat gate; tactic 6 no longer walks at the boss (steering to
+   its row walked the pilot into the sweep — 8 of 9 deaths in a 12000-tick
+   L20 window were boss contact, every dump hp=3, plus the idle stall under
+   the hovering boss). Measured on L20 in isolation, seed 0: **3 hits, boss
+   killed, zero deaths, cleared in <12000 ticks** — pinned by `boss hunt
+   (#7321)`, three checks the ceiling pin cannot be (it passed at 19 clears
+   while the boss cave sat uncleared). The mortal run still ends `over` on
+   cave 20 — its arrival phases (gs.tick ~55k vs the isolated cave's fresh
+   zero) and the life economy differ from the pinned cave, so the remaining
+   cave-20 deaths are an arrival-state question for whoever measures it next;
+   the tactic itself is proven and pinned. The one non-boss-cave death is a
+   walker contact off an airborne maneuver (cave 17) — a single death across
+   19 caves.
 3. Cave 1 is the arcade's round-1 cave, re-laid by hand; the other 99 are
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
@@ -214,7 +227,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 69 checks
+npm run bobcheck            # Node, 72 checks
 npm run bobcheck -- --mutate  # + 12 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)

@@ -12,7 +12,8 @@
 // Tactics, in order: when Baron von Blubba is on screen and the door is open,
 // run for it (he phases through walls at 1.3 — faster than any walk — so the
 // door is the only answer for a foot player, and a dodge only delays the
-// inevitable); dodge a
+// inevitable); hunt floaters (#7315) and the cave boss (#7321) with exact
+// predict-and-commit jump-fire; dodge a
 // close free enemy by rolling the REAL sim forward; pop a trapped bubble —
 // cheap ballistic hops when the geometry is kind, the same real-sim rollout
 // when it is not. Pop order is deadline-aware: slack = escape countdown minus
@@ -103,6 +104,119 @@ function huntArc(p, ticks) {
         arc.push(y)
     }
     return arc
+}
+
+// ---- the boss hunt (#7321) -------------------------------------------------
+// The cave boss takes DIRECT bubble contact (hitBoss: |dx| < 18+r, |dy| < 18,
+// hp 3 -> 0, no trap, no pop) — and its motion is a pure recursion of its own
+// diveT, player-independent like the floater sweep: y bobs sin(diveT/47)*30
+// around row 3 with a +60 dip while sin(diveT/131) > 0.8, following the target
+// at bossDiveSpd 1.8; x tracks the pilot's column at 0.9 (sim.js updateEnemies).
+// So the hunt predicts the dive exactly and commits the same jump-fire the
+// floater hunt uses — plus a stand fire for the dip windows, where the boss
+// comes to the pilot's row instead of the other way round. The boss's contact
+// band is WIDER than a floater's (hitR 16 + 6 = 22, vs 14): the safety scan
+// uses it, and the commit gate gives every other free enemy the same
+// full-flight treatment #7315 gave the floater hunt.
+function bossPath(boss, ticks, targetX) {
+    const pts = [{ x: boss.x, y: boss.y }]
+    let x = boss.x, y = boss.y
+    for (let k = 1; k <= ticks; k++) {
+        const diveT = boss.diveT + k
+        x += clamp(targetX - x, -1, 1) * 0.9
+        const ty = platTop(3) - 8 + Math.sin(diveT / 47) * 30 + (Math.sin(diveT / 131) > 0.8 ? 60 : 0)
+        y += clamp(ty - y, -CFG.bossDiveSpd, CFG.bossDiveSpd)
+        x = clamp(x, 20, W - 20)
+        pts.push({ x, y })
+    }
+    return pts
+}
+
+// Plan a direct hit on the boss from the pilot's current state. Returns
+// { jump, fireIn, dir, hitIn } — same shape as huntPlan (jump: grounded, jump
+// NOW; fireIn: ticks to the fire input; dir: the fire direction). The scan is
+// exact like the hunt's: the fire is only chosen when the simulated bubble
+// (growth, flight, wall bounces) meets the simulated boss inside the hit
+// window, and no flight tick enters the boss's contact band. Two shapes:
+// A) the jump-fire (apex ~46 px up — the bob zone), B) the stand fire (flat,
+//    the dip windows — f starts at the fire cooldown). null = nothing closes
+//    from here; the caller falls through (tactic 2's dodge owns a closing
+//    boss — survival first, as everywhere).
+function bossPlan(gs, p, boss) {
+    if (gs.lv.water && p.inWater) return null
+    const grounded = p.onGround
+    // the sim's boss tracks players[0].x (W/2 when that pilot is dead); the
+    // committed pilot holds the column (the 1.1 px fire-tick drift is modeled
+    // on the pilot side of the contact scan, as in huntPlan)
+    const t0 = gs.players[0] && gs.players[0].deadT === 0 ? gs.players[0].x : W / 2
+    const targetX = grounded ? p.x : t0
+    const path = bossPath(boss, 170, targetX)
+    // shape A: the jump-fire, the #7315 pattern verbatim (grounded: fMin 8 —
+    // the arc needs the climb; airborne: re-derivation at the top of the
+    // current arc, fireIn 0 = fire this tick). Early fires at cool > 0 are
+    // no-ops that self-heal by re-derivation, as in the hunt.
+    const arc = huntArc(p, 56)
+    let land = arc.length - 1
+    for (let k = 2; k < arc.length; k++) if (arc[k] >= p.y) { land = k; break }
+    for (let f = grounded ? 8 : 0; f <= 38; f++) {
+        if (grounded ? arc[f + 1] > p.y - 6 : arc[f + 1] > p.y + 2) continue
+        const dir = Math.sign(path[f + 1].x - p.x)
+        if (dir === 0) continue
+        const hit = bossHitTick(path, p, arc, f, dir)
+        if (hit < 0) continue
+        if (!bossSafe(path, arc, p, f, dir, Math.min(hit, land))) continue
+        return { jump: grounded, fireIn: f, dir, hitIn: hit }
+    }
+    // shape B: the stand fire — flat arc, the dip windows, where the boss
+    // comes to the pilot's row instead of the other way round. The fire
+    // input is a no-op while cool > 0 (the sim decrements before the fire
+    // check), so the scan starts at the cooldown; the safety scan runs to the
+    // hit (a standing pilot has no landing to hide behind — the dodge owns
+    // the boss after the bubble is spent).
+    if (grounded) {
+        const cool = Math.max(0, Math.ceil(p.cool || 0))
+        const flat = new Array(57).fill(p.y)
+        for (let f = cool; f <= 10; f++) {
+            const dir = Math.sign(path[f + 1].x - p.x)
+            if (dir === 0) continue
+            const hit = bossHitTick(path, p, flat, f, dir)
+            if (hit < 0) continue
+            if (!bossSafe(path, flat, p, f, dir, hit)) continue
+            return { jump: false, fireIn: f, dir, hitIn: hit }
+        }
+    }
+    return null
+}
+
+// The simulated bubble's first hit tick on the boss (f+m reads path[f+m] —
+// the hunt's proven indexing), or -1. Bubble: spawn (p.x + dir*11.1, arc-2),
+// vx = dir*bubbleV, r 5 -> max, wall bounces damped ×0.5; the hit window is
+// the sim's boss branch: |dx| < 18+r && |dy| < 18.
+function bossHitTick(path, p, arc, f, dir) {
+    const by = arc[f + 1] - 2
+    let bx = p.x + dir * 11.1
+    let vx = dir * CFG.bubbleV
+    let r = 5
+    for (let m = 1; m <= 20; m++) {
+        r = Math.min(CFG.bubbleMax, r + CFG.bubbleGrow)
+        bx += vx
+        if (bx < r + HALF) { bx = r + HALF; if (vx < 0) vx = -vx * 0.5 }
+        if (bx > W - r - HALF) { bx = W - r - HALF; if (vx > 0) vx = -vx * 0.5 }
+        const pt = path[f + m]
+        if (Math.abs(pt.x - bx) < 18 + r && Math.abs(pt.y - by) < 18) return f + m
+    }
+    return -1
+}
+
+// Contact safety for a boss commitment: the boss (band |dx| < 22, |dy| < 13 —
+// hitR 16 + 6, wider than a floater's 14) vs the pilot on every vulnerable
+// tick up to tMax; the 1.1 px fire-tick drift is modeled as in huntPlan.
+function bossSafe(path, arc, p, f, dir, tMax) {
+    for (let t = 0; t <= tMax; t++) {
+        const px = p.x + (t >= f ? dir * 1.1 : 0)
+        if (Math.abs(path[t + 1].x - px) < 22 && Math.abs(path[t + 1].y - arc[t + 1]) < 13) return false
+    }
+    return true
 }
 
 // Plan a jump-fire trap for floater `e` from the pilot's current state.
@@ -383,6 +497,77 @@ export function decide(gs, idx = 0) {
         }
     }
 
+    // 1c) BOSS HUNT (#7321) — the cave boss takes 3 direct bubble hits (no
+    // trap, no pop), and its dive is a pure recursion of its own diveT — the
+    // floater hunt's predict-and-commit, with the boss's wider contact band
+    // (|dx| < 22) in the safety scan and the same full-flight threat gate for
+    // every OTHER free enemy. Two shapes commit: the jump-fire (the bob zone,
+    // apex ~46 px up) and the stand fire (the dip windows, where the boss
+    // comes to the pilot's row). Yields to survival first, as 1b does: an
+    // owned bubble in flight, Blubba within 70 px, pop debt, or a power that
+    // changes the bubble's geometry (red flame, pink long). The plan is
+    // re-derived every tick, so a commit only ever fires on exact geometry.
+    {
+        const boss = gs.enemies.find((e) => e.kind === 'boss')
+        if (boss && p.power !== 'red' && p.power !== 'pink'
+            && Math.abs(boss.x - p.x) < 200 && Math.abs(boss.y - p.y) < 160) {
+            const ownsBubble = gs.bubbles.some((b) => b.owner === p.id && b.kind !== 'flame')
+            const blubbaNear = gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)
+            const popDebt = gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
+            if (!ownsBubble && !blubbaNear && !popDebt) {
+                const plan = bossPlan(gs, p, boss)
+                if (plan) {
+                    // full-flight threat: every OTHER free enemy out of the
+                    // contact band for the whole commitment — floaters by
+                    // their exact sweep, the rest by the radial gate (the
+                    // #7315 treatment). Horizon: the arc's landing for a
+                    // jump/airborne commit; the hit tick for a stand fire —
+                    // whose pilot arc is flat (it never jumps).
+                    const pl = plan
+                    const standFire = p.onGround && !pl.jump
+                    const arc = standFire ? new Array(64).fill(p.y) : huntArc(p, 56)
+                    let land = arc.length - 1
+                    if (!standFire) for (let k = 2; k < arc.length; k++) if (arc[k] >= p.y) { land = k; break }
+                    const horizon = standFire ? pl.hitIn : land
+                    let threatened = false
+                    for (const o of free) {
+                        if (o.kind === 'boss') continue
+                        if (o.state === 'float') {
+                            const op = floatPath(o, gs.tick, horizon)
+                            for (let t = 0; t <= horizon; t++) {
+                                if (Math.abs(op[t].x - p.x) < 14 && Math.abs(op[t].y - arc[t]) < 13) { threatened = true; break }
+                            }
+                        } else if (o.y > p.y - 60 && o.y < p.y + 13 && Math.abs(o.x - p.x) < 120) {
+                            threatened = true
+                        }
+                        if (threatened) break
+                    }
+                    if (!threatened) {
+                        if (pl.jump) { inp.up = true; return inp }
+                        if (!p.onGround) {
+                            if (pl.fireIn === 0) {
+                                if (pl.dir > 0) inp.right = true
+                                else if (pl.dir < 0) inp.left = true
+                                inp.fire = true
+                                return inp
+                            }
+                            return inp // hold the arc — vertical, no drift — until the fire tick
+                        }
+                        if (pl.fireIn === 0) {
+                            if (pl.dir > 0) inp.right = true
+                            else if (pl.dir < 0) inp.left = true
+                            inp.fire = true
+                            return inp
+                        }
+                        // stand fire waiting out the cooldown: fall through —
+                        // the plan re-derives every tick and the fire commits
+                        // the moment the cooldown and the geometry agree
+                    }
+                }
+            }
+        }
+    }
+
     // 2) dodge a close FREE enemy by rolling the REAL sim forward per
     //    candidate input (the Spy Hunter lesson: hand-drawn threat models lose
     //    to the actual box) — keep the candidate that survives longest and
@@ -630,9 +815,15 @@ export function decide(gs, idx = 0) {
         return inp
     }
 
-    // 6) engage nearest enemy: line up and blow
-    if (free.length) {
-        const e = free.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
+    // 6) engage nearest enemy: line up and blow. The boss is NOT a walk
+    // target (#7321): steering to its row walked the pilot into the sweep —
+    // the column track held it overhead and the bob collected (7 of the 9
+    // L20 deaths how=boss with hp=3 every time; the engage fire window
+    // |dy|<14 never opened on a boss that bobs ±30 and dips +60). The hunt
+    // (1c) owns the boss; the roster keeps the engage.
+    const engage = free.filter((x) => x.kind !== 'boss')
+    if (engage.length) {
+        const e = engage.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
         const targetRow = e.state === 'walk' ? clamp(e.span.row, 1, FLOOR_ROW) : e.state === 'float' ? floatRow(gs.lv, e.y) : clamp(rowFeet(e.y + 8), 1, FLOOR_ROW)
         // fire whenever roughly aligned horizontally — but only ON THE GROUND:
         // a bubble blown mid-fall/mid-jump sails at the wrong height, never
