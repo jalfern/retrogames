@@ -158,12 +158,18 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    measured now (#7315): clean hunt play costs 175–420 t/enemy — inside the
    700 — but trap-heavy layouts still cascade escapes into re-traps (cave 9:
    5 escapes → 11 trap cycles → cpe 1140, cleared *after* Blubba arrived), so
-   the 1.5× cover holds for clean play and the escape economy is the flagged
-   remainder, not the constant.
+   the 1.5× cover holds for clean play . The escape economy — this gap's flagged remainder — is now law too (#7335):
+   a freed enemy is angry for a bounded `CFG.angryTicks` (180 t ≈ 3 s), then
+   cools with exactly one calm event, so the trap-heavy cascade ends by law
+   instead of compounding past Blubba's arrival. Permanent anger made every
+   escape feed the next (faster → harder to re-trap → escape again); the
+   bounded burst keeps the freed enemy the sharper threat but gives the pilot a
+   re-trap window. Pinned by the burst-law checks (still-angry 30 t in, single
+   calm at the deadline) and two mutants (never-cool, instant-cool).
 2. **Pilot ceiling (#7315/#7321: the floater stall and the boss wall are
-   both dead):** the mortal pilot now clears 19 of the 20 caves on seed 0
-   (measured: 19 clears, 8 deaths, score 170700 — the +1200 over #7315's
-   169500 is all cave-20 earnings, where the hunt now fires; the old law
+   both dead):** the mortal pilot now clears 22 caves on seed 0 (measured:
+   22 clears, 11 deaths, score 212200 — #7335's rage burst + boss-owns-the-air
+   gate moved it from #7321's 19 clears / 8 deaths / 170700; the old law
    cleared 4 and died 4 times, every death `how=blubba`). The old ceiling was the
    **floater stall**: a pulppul whose sweep band sits above every standable
    row (cave 5's sweep bottoms 27 px over the pilot's row) never entered the
@@ -204,13 +210,17 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    the hovering boss). Measured on L20 in isolation, seed 0: **3 hits, boss
    killed, zero deaths, cleared in <12000 ticks** — pinned by `boss hunt
    (#7321)`, three checks the ceiling pin cannot be (it passed at 19 clears
-   while the boss cave sat uncleared). The mortal run still ends `over` on
-   cave 20 — its arrival phases (gs.tick ~55k vs the isolated cave's fresh
-   zero) and the life economy differ from the pinned cave, so the remaining
-   cave-20 deaths are an arrival-state question for whoever measures it next;
-   the tactic itself is proven and pinned. The one non-boss-cave death is a
-   walker contact off an airborne maneuver (cave 17) — a single death across
-   19 caves.
+   while the boss cave sat uncleared). #7335 gave the hunt its missing law —
+   **the boss owns the air above a climb**: every upward jump whose flight
+   enters the boss's contact band (the dip sweeping rows 4-9, the bob hovering
+   rows 1-3) is a death, so the planner holds on a dip-safe row and waits the
+   threat out. One gate in `steer`'s vertical leg retires the whole class — the
+   1868 pop-climb, the 2122 pop-jump and the 2714 engage-climb were one death
+   wearing three costumes — and the isolated cave holds at 3 hits / zero
+   deaths. The mortal census now clears PAST cave 20 (22 clears), though it
+   still dies 6 times on L20's arrival phase: the census pilot reaches the cave
+   at a different gs.tick than the isolated one, an arrival-state question the
+   isolated pin does not model. The tactic itself is proven and pinned.
 3. Cave 1 is the arcade's round-1 cave, re-laid by hand; the other 99 are
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:

@@ -99,6 +99,7 @@ const Bob = () => {
                 else if (e.type === 'pop') { say(`x${e.chain} +${e.pts}`); audioController.playNoise(0.06, 0.07); audioController.playSweep(400 + e.chain * 90, 1200 + e.chain * 120, 0.16, 'square', 0.08); burst(e.x, e.y, 9, '#9fd8ff') }
                 else if (e.type === 'popFree') audioController.playSweep(500, 700, 0.06, 'sine', 0.04)
                 else if (e.type === 'escape') { say('IT ESCAPED!'); audioController.playSweep(320, 180, 0.2, 'sawtooth', 0.06) }
+                else if (e.type === 'calm') { say('COOLED OFF'); audioController.playSweep(260, 130, 0.22, 'sine', 0.05); burst(e.x, e.y, 5, '#ffd9a0') }
                 else if (e.type === 'fruit') { say(e.fruit.toUpperCase()); audioController.playSweep(660 + (e.pts % 300), 1320, 0.18, 'square', 0.07) }
                 else if (e.type === 'letter') { say(e.ch); audioController.playTone(880, 0.09, 'square', 0.07) }
                 else if (e.type === 'extend') { say('EXTEND! 1UP'); audioController.playSweep(440, 1760, 0.5, 'square', 0.09) }
