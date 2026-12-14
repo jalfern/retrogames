@@ -73,6 +73,7 @@ export const SCOPES = {
   // smileywallcheck is Node-only (laws + mutants in one script), so static
   // carries no browser leg.
   smileywall: { dirs: ['src/games/SmileyWall'], lint: ['lint:smileywall'], checks: [['smileywallcheck', true]], smoke: [] },
+  bigloop: { dirs: ['src/games/BigLoop'], lint: ['lint:bigloop'], checks: [['bigloopcheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).
