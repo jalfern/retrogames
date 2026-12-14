@@ -630,15 +630,40 @@ const MissileCommandGame = () => {
                     ctx.closePath()
                     ctx.fillStyle = '#55565e'
                     ctx.fill()
+                    // #7318 art pass — the battery, not a tent: a lit ridge on
+                    // the sun side gives the pyramid volume, and a dark launch
+                    // chute sits at the engine's true spawn point (silo.y =
+                    // GROUND_Y - 20, sim.js fireFrom), so the white ABM trail
+                    // has a visible origin instead of emerging from a flat
+                    // face. Paint-only: the silhouette, footprint and hit
+                    // anchors are untouched (the #5749 city lesson).
+                    ctx.strokeStyle = '#d6d8e2'
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.moveTo(s.x, GROUND_Y - 30)
+                    ctx.lineTo(s.x + 20, GROUND_Y)
+                    ctx.stroke()
+                    ctx.fillStyle = '#101018' // launch chute at the spawn point
+                    ctx.fillRect(s.x - 2, GROUND_Y - 22, 4, 5)
+                    ctx.fillStyle = '#e8eaf2' // the chute lip catches the sky
+                    ctx.fillRect(s.x - 3, GROUND_Y - 23, 6, 1)
                     ctx.fillStyle = '#aaaaaa'
 
+                    // #7318 — the magazine: the pips seat in a dark inset at
+                    // the base of the pyramid, so ammo reads as missiles in a
+                    // rack instead of snow on a slope. The bottom row centres
+                    // under the two full rows; paint-only, the sim counts
+                    // s.ammo and never sees these pixels.
+                    ctx.fillStyle = '#101018'
+                    ctx.fillRect(s.x - 12, GROUND_Y - 13, 24, 13)
                     ctx.fillStyle = '#ffffff'
                     for (let i2 = 0; i2 < s.ammo; i2++) {
                         let row = 0
                         let col = i2
                         if (i2 > 3) { row = 1; col = i2 - 4 }
                         if (i2 > 7) { row = 2; col = i2 - 8 }
-                        ctx.fillRect(s.x - 12 + (col * 6), GROUND_Y - 10 + (row * 4), 4, 4)
+                        const px = row === 2 ? s.x - 6 + col * 8 : s.x - 12 + col * 6
+                        ctx.fillRect(px, GROUND_Y - 12 + (row * 4), 4, 4)
                     }
                     ctx.fillStyle = '#aaaaaa'
 
@@ -648,7 +673,10 @@ const MissileCommandGame = () => {
                     // whose missiles outrun one (manual §6).
                     ctx.font = '10px monospace'
                     ctx.textAlign = 'center'
-                    ctx.fillStyle = '#7a7a7a'
+                    // #7318 — the wear must be readable: #7a7a7a on the black
+                    // sky was invisible, and the law this label teaches (the
+                    // three-button law, #3695) is the game's core lesson.
+                    ctx.fillStyle = '#d4d4de'
                     // #3760 — the wear follows the seat: batteries teach Z/X/C
                     // while a human holds seat 2, and 1/2/3 the rest of the time.
                     ctx.fillText(gs.twoP && gs.turn === 2 && !gs.p2cpu ? 'ZXC'[i] : String(i + 1), s.x, GROUND_Y - 34)
