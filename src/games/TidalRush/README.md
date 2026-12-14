@@ -3496,6 +3496,29 @@ one leg; the #6513 re-press leg's sign moved with the flip.
 
 ## Honest gaps
 
+Scouted 2026-12-14 by FORGE slot e (`SCOUT TIDAL RUSH`, #7294 — the written
+rung list was spent, so the lane played the bay as a player would: attract,
+real-key race legs, a storm squall run, phone-size touch, BAY SERIES settle,
+TIME TRIAL boot; five headless pages, zero page errors). Player-visible only.
+
+1. **The solo race ends without a field result.** Cross the line in RACE mode
+   and the over screen books the hero alone — `BAY CHAMPION · time · score`
+   plus one taunt line. Where MAKO and TUNDRA finished is invisible: no place
+   list, no times, nothing. Wave Race 64 books the race for the whole field at
+   the line (the finish order is the race), and this cabinet already owns the
+   sheet idiom twice — ROOM PODIUM for online rooms (`podiumRows`, net.js) and
+   the championship STANDINGS at series settle — while the sim already carries
+   `c.finished`, `c.finishT`, `c.score` and `rankAt` for every hull. A player
+   who finishes cannot answer "did I beat Mako, and by how much" without
+   leaving the screen. Gap: the solo RACE over screen shows the hero row only.
+2. **The phone stick zone reads faint.** At 390×844 the default touch pad's
+   stick area is a barely-visible outline under the "PAD · STICK" chip while
+   BRAKE/BOOST/SPIN sit as solid discs — a first-time thumb hunts for where
+   steering lives. The chip names it and the wire is proven (#6777), but the
+   zone itself never asks to be found. Readability, not mechanics.
+
+## Honest gaps
+
 Scouted 2026-12-14 (slot c, #7294 protocol): played as a player would —
 attract, a full Sunny Bay run on desktop (1280×720) AND at phone size
 (390×844, tap-to-start), held against Wave Race 64 and docs/ART.md's MODERN
