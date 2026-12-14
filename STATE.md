@@ -4,7 +4,7 @@ Last rewritten: 2026-12-14 ~19:00Z by FORGE slot a (3 h time-box; #7415
 WHIP & CANDLE slice 1 shipped and prod-verified, wrapping inside the box).
 
 **SHIP: #7415 WHIP & CANDLE — slice 1, THE VIGIL HALL: PR #7447 merged
-(`e6ca49e`, ~18:4xZ), prod-verified.** A Castlevania-style first hall in the
+(`e6ca49e`, 17:37Z), prod-verified.** A Castlevania-style first hall in the
 house style: charge-tier WHIP (tap/hold → 1/2/3 damage tiers), a cursed
 CANDLE that must stay lit (darkness = death), and BONEWRIGHTS that throw
 bones from distance and bite up close. Everything procedural: no image/audio
