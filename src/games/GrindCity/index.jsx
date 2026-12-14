@@ -338,6 +338,21 @@ const GrindCityGame = () => {
     // for the chips/screen (the closure owns the truth); `shopOpen` is the till.
     const [shopV, setShopV] = useState(null)   // null = store not read yet
     const [shopOpen, setShopOpen] = useState(false)
+    // #7429 — the phone-HUD gate: on a touch phone the pad owns the bottom
+    // band (App.jsx #885: 84px buttons + the stick span), so the centered
+    // coach pill and the bottom-right tell cluster (special/rig/switch) would
+    // sit UNDER the face buttons. Same query the shell's padBand uses; the
+    // pill rides the left band above the pad and the tells stack in the
+    // phone-safe right column (the one flow/rival already keep). Presentation
+    // only — no sim byte reads this.
+    const [phoneHud, setPhoneHud] = useState(() =>
+        window.matchMedia?.('(max-width: 480px) and (pointer: coarse)')?.matches === true)
+    useEffect(() => {
+        const mq = window.matchMedia('(max-width: 480px) and (pointer: coarse)')
+        const on = (e) => setPhoneHud(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
     const shopOpenRef = useRef(false)
     // #4173 — the SOLD deflate moment: a one-shot flag set on the transaction
     // tick (presentation-only, like keeperTalk), so reopening the till over
@@ -5479,7 +5494,13 @@ const GrindCityGame = () => {
                 {/* #3941 slice 13: the coach chip hoists above the screens — it
                     speaks in live play (slice 11) AND over the teaching attract
                     (slice 13); the loop owns its opacity. */}
-                <div ref={hud.coach} data-q="coach" className="pointer-events-none absolute left-1/2 bottom-16 max-w-[92vw] -translate-x-1/2 truncate rounded border border-[#7dffb0]/40 bg-black/45 px-3 py-1 text-center text-[11px] font-black italic tracking-[0.14em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                {/* #7429 — the coach pill's phone home: the pad band owns the
+                bottom (PUMP at x196+, the type chip above it), so the pill
+                rides the LEFT band, above both, and wraps to two honest lines
+                (the longest hint is 34 chars — truncate hid half of it). */}
+                <div ref={hud.coach} data-q="coach" className={`pointer-events-none absolute rounded border border-[#7dffb0]/40 bg-black/45 px-3 py-1 text-[11px] font-black italic tracking-[0.14em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud
+                    ? 'left-2 bottom-[calc(8rem+var(--sab,0px))] max-w-[47vw] text-left whitespace-normal leading-[1.2]'
+                    : 'left-1/2 bottom-16 max-w-[92vw] -translate-x-1/2 truncate text-center'}`} style={{ opacity: 0 }} />
                 {/* #5018 — the paid-flick callout, hoisted above the screens
                     (coach-chip precedent, slice 13): it shouts in live play AND
                     over the teaching attract, where the HEEL loop banks the
@@ -5516,13 +5537,17 @@ const GrindCityGame = () => {
                         {/* #3941 slice 3 — switch stance chip: the single tell,
                             green, phone-safe right column (SHARE lives on menu
                             screens only, never on play) */}
-                        <div ref={hud.switchT} data-q="switch-chip" className="absolute right-3 bottom-16 rounded border border-[#7dffb0]/60 bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        <div ref={hud.rigChip} data-q="rig-chip" className="absolute right-3 bottom-[4.6rem] rounded border border-[#ffd35e]/50 bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #7429 — the phone tells stack: bottom-16/4.6rem/24 all
+                        sat inside the pad band (PUMP/OLLIE), so on phones the
+                        three tells ride the right column above flow/rival —
+                        right-anchored, 13px apart, no width can reach them. */}
+                        <div ref={hud.switchT} data-q="switch-chip" className={`absolute right-3 rounded border border-[#7dffb0]/60 bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(16.75rem+var(--sab,0px))]' : 'bottom-16'}`} style={{ opacity: 0 }} />
+                        <div ref={hud.rigChip} data-q="rig-chip" className={`absolute right-3 rounded border border-[#ffd35e]/50 bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(14.5rem+var(--sab,0px))]' : 'bottom-[4.6rem]'}`} style={{ opacity: 0 }} />
                         {/* #3941 slice 4 — special meter: the ONE chip (segments → READY
                             → gold ×2 countdown, driven by charge/specialT), over a warm
                             screen tint that pulses for the spell. Phone-safe column. */}
                         <div ref={hud.tint} data-q="special-tint" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,170,60,0)_38%,rgba(255,150,40,.5)_100%)]" style={{ opacity: 0 }} />
-                        <div ref={hud.special} data-q="special-meter" className="absolute right-3 bottom-24 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.special} data-q="special-meter" className={`absolute right-3 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(12.25rem+var(--sab,0px))]' : 'bottom-24'}`} style={{ opacity: 0 }} />
                         {/* #3941 slice 165 — the right column's top band belongs
                             to the chrome until the wood arrives: PAUSE (0.75rem)
                             and PADS (2.75rem) are fixed top-right at EVERY width,
@@ -5533,7 +5558,13 @@ const GrindCityGame = () => {
                             column sits left of the wood, and the tight top band
                             comes back (min-[1200px] = RAIL_MQ, the same line). */}
                         <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2 max-w-[48vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-[calc(6.75rem+var(--sat,0px))] min-[1200px]:top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #7429 — the goal chip at phone width: 45vw (175px)
+                        ellipsized "GAP BIG AIR" to "GAP BIG A…"; 68vw (265px)
+                        carries the worst-case text ("GOAL 1/4 · TWIN REVERTS
+                        12/15" ≈ 256px with padding) with truncate still the
+                        honest fallback. The top-right column is clear left of
+                        it — nothing shares that band. */}
+                        <div ref={hud.chalChip} data-q="chal-chip" className={`absolute right-3 top-[calc(6.75rem+var(--sat,0px))] min-[1200px]:top-10 truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'max-w-[68vw]' : 'max-w-[45vw]'}`} style={{ opacity: 0 }} />
                         <div ref={hud.spotChip} data-q="spot-chip" className="absolute right-3 top-[calc(8.625rem+var(--sat,0px))] min-[1200px]:top-[4.4rem] max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
                             pink, stacked under the special meter (phone-safe column) */}
