@@ -166,6 +166,16 @@ scripts/forge-merge.sh                    # #3013: the whole rule-5 merge — ma
                                           #   log names the source of the verdict.
                                           #   worktreepurge keeps main-squatters ('pushed,
                                           #   unmerged'); this is their only exit besides Jon.
+scripts/ci-reattach.sh <pr>              # #7267: recovery when GitHub drops a PR's
+                                          #   `pull_request` event (zero runs at the head
+                                          #   sha; `static` never reports; forge-merge
+                                          #   refuses). Dispatches ci.yml with the new
+                                          #   `pr` input — the scope job reads the PR's
+                                          #   own file list from the API, so the run is
+                                          #   scoped like a real PR run (docs-only PRs
+                                          #   stay < 1 min), and forge-merge's #3269
+                                          #   check-runs fallback picks up the verdict.
+                                          #   No-op when runs already exist.
 scripts/redmain-verify.sh                 # #6271: clear a red main in minutes, not 2-3 h.
                                           #   Same DECIDED verdict main-ok.sh reads, failed
                                           #   labels out of the red run's log, validated with

@@ -102,6 +102,11 @@ while :; do
     fi
     if (( $(date +%s) >= deadline )); then
         echo "forge-merge: \`static\` never reported a state (last seen: ${s:-none}${api:+, api: $api}) — refusing to merge unverified (#3120)" >&2
+        # #7267 — total silence usually means GitHub dropped the pull_request
+        # event (zero runs at the head sha). Name the recovery path at the
+        # exact moment a lane hits it; re-attach is scoped, not --all.
+        prn=$(gh pr view --json number --jq '.number' 2>/dev/null || echo '')
+        echo "forge-merge: if this PR has zero runs (dropped event, #7267), re-attach: scripts/ci-reattach.sh ${prn:-<pr-number>}" >&2
         exit 1
     fi
     sleep "$POLL"
