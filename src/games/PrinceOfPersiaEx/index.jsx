@@ -16,15 +16,18 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'THE NIGHT COURT — ONE HOUR, NO LIVES',
+    'TWO COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
+    'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
     'PRESS ANY KEY TO START',
 ]
 
 const DEATH_WHY = {
     fall: 'A BAD LANDING',
     time: 'THE SANDS RUN OUT',
+    void: 'THE SHAFT IS BOTTOMLESS',
+    spike: 'IMPALED ON THE SPIKES',
 }
 
 const PrinceOfPersiaExGame = () => {
@@ -213,7 +216,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('THE NIGHT COURT IS CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('BOTH COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)
