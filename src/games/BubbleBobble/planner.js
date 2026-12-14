@@ -1281,4 +1281,4 @@ function hashOf(gs) {
     return JSON.stringify([gs.tick, gs.score, gs.level, gs.lives, gs.kills, gs.end, gs.players[0]?.x.toFixed(2)])
 }
 
-export { isBossLevel, bossPlan, bossPath, dipComing }
+export { isBossLevel, bossPlan, bossPath, dipComing, floatPath }
