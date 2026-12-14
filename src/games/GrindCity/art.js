@@ -3109,6 +3109,65 @@ export function buildCity(scene) {
     return g
 }
 
+// ── THE FRAMED EDGE (#7407 scout) ──────────────────────────────────────────
+// The sim clamps the board at ±BOUND (park.js) and nothing was ever drawn
+// there: a novice run pinned its corner against empty air, and the park mesh
+// just ended at a bare seam onto the city floor — the margin between clamp
+// and ambience ring road (ROAD_IN 52.5) was dead unmarked ground. THPS frames
+// every park with its street edge; this is the same framing, drawn. A
+// poured-concrete curb ring seated on the clamp line (the barrier the player
+// already meets), a sidewalk margin carrying the park out to the mesh seam at
+// ±52, and a faded paint line at the curb. Pure renderer geometry: the sim
+// never sees it, the clamp stays at 48 and every pin stands byte-identical.
+export function buildEdge(scene) {
+    const g = new THREE.Group()
+    const B = 48      // the sim's own clamp line — the curb sits ON it
+    const SEAM = 52   // the park mesh ends here (MESH_RANGE); city floor begins
+    const H = 0.6, W = 0.42   // tall enough to read as a barrier from the chase cam
+    // tones separated ON PURPOSE, and DARK: the chase cam looks down over the
+    // curb, so what reads from the seat is the margin's top faces — a dark
+    // poured curb + dark sidewalk against the park's light concrete frames the
+    // play space from above AND from the low angles where the sides show
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x5f5a52, roughness: 1 })
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x767066, roughness: 1 })
+    const walkMat = new THREE.MeshStandardMaterial({ color: 0x8a8478, roughness: 1 })
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xd8bd54, transparent: true, opacity: 0.8 })
+    // the curb: four poured segments, corners overlapping so the ring closes;
+    // a lighter cap reads worn concrete, not painted board
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const horiz = sx === 0
+        const len = (B + W / 2) * 2
+        const m = new THREE.Mesh(horiz ? new THREE.BoxGeometry(len, H, W) : new THREE.BoxGeometry(W, H, len), curbMat)
+        m.position.set(horiz ? 0 : sx * (B + W / 2), H / 2, horiz ? sz * (B + W / 2) : 0)
+        g.add(m)
+        const cap = new THREE.Mesh(horiz ? new THREE.BoxGeometry(len, 0.06, W * 0.8) : new THREE.BoxGeometry(W * 0.8, 0.06, len), capMat)
+        cap.position.set(m.position.x, H + 0.03, m.position.z)
+        g.add(cap)
+    }
+    // the sidewalk margin: curb out to the mesh seam. Horizontal bands stop at
+    // the corner squares so the two families never overlap (no z-fight).
+    const MW = SEAM - (B + W)
+    const cw = B + W + MW / 2
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const horiz = sx === 0
+        const walk = new THREE.Mesh(
+            horiz ? new THREE.PlaneGeometry((B + W) * 2, MW) : new THREE.PlaneGeometry(MW, SEAM * 2),
+            walkMat)
+        walk.rotation.x = -Math.PI / 2
+        walk.position.set(horiz ? 0 : sx * cw, 0.02, horiz ? sz * cw : 0)
+        g.add(walk)
+        // faded paint at the curb: where a real plaza marks its edge
+        const line = new THREE.Mesh(
+            horiz ? new THREE.PlaneGeometry((B + W) * 2 - 2, 0.14) : new THREE.PlaneGeometry(0.14, SEAM * 2 - 2),
+            lineMat)
+        line.rotation.x = -Math.PI / 2
+        line.position.set(horiz ? 0 : sx * (B + W + 0.35), 0.035, horiz ? sz * (B + W + 0.35) : 0)
+        g.add(line)
+    }
+    scene.add(g)
+    return g
+}
+
 // Little people and traffic: one small group per actor, positioned every frame
 // by stepLife from ambience.js poses (world clock — so pause freezes the city
 // exactly like the park). ~1.5 m people, tangent-facing cars.
