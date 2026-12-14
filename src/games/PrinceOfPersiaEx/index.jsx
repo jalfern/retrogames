@@ -9,6 +9,8 @@ import { makeGame, step, cloneGame, clockText, stateHash, CFG } from './sim.js'
 import { makeAnim, stepAnim } from './anim.js'
 import { makeDemo, demoInput } from './planner.js'
 import { drawScene, VW, VH, fitAttractFont } from './art.js'
+import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
+import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
 const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.search)
 
@@ -30,6 +32,14 @@ const PrinceOfPersiaExGame = () => {
     const containerRef = useRef(null)
     const [paused, setPaused] = React.useState(false)
     const pausedRef = useRef(false)
+    const [watching, setWatching] = React.useState(false) // #1637 WATCH: the planner drives the court
+    const watchingRef = useRef(false)
+    // #1656: the closure's `attract` mirrored into state so the JSX chrome
+    // (attract ▶ WATCH) can scope itself to the attract screen
+    const [attractUi, setAttractUi] = React.useState(true)
+    // #1624 WATCH: a tap on the attract ▶ WATCH banks a pending seat that
+    // startAttract seats — one tap starts the run AND watches the proven route
+    const pendingWatchRef = useRef(false)
 
     const handleResume = () => {
         setPaused(false)
@@ -61,10 +71,13 @@ const PrinceOfPersiaExGame = () => {
 
         const startAttract = () => {
             attract = false
+            setAttractUi(false)
             g = makeGame(0)
             anim = makeAnim()
             Object.assign(demo, makeDemo())
             Object.keys(keys).forEach((k) => { keys[k] = false })
+            // one tap still starts the run AND watches the proven route
+            if (pendingWatchRef.current) { pendingWatchRef.current = false; watchingRef.current = true; setWatching(true); playWatchStart() }
             audioController.playTone(660, 0.08, 'square', 0.12)
             audioController.startMusic('keep')
         }
@@ -84,6 +97,17 @@ const PrinceOfPersiaExGame = () => {
                 return
             }
             if (pausedRef.current) return
+            if (isWatchKey(e)) {
+                if (attract) { pendingWatchRef.current = true; startAttract(); return }
+                // Y seats a LIVE run only — on the end card there is no route
+                // left to watch, and a press must not re-seat a finished court
+                if (g.status !== 'play') return
+                watchingRef.current = !watchingRef.current
+                setWatching(watchingRef.current)
+                if (watchingRef.current) { Object.assign(demo, makeDemo()); playWatchStart() } else playWatchStop()
+                return
+            }
+            if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             if (attract) startAttract()
             if (e.code === 'Space') { keys.jump = true; e.preventDefault() }
             if (e.code === 'ArrowLeft') { keys.left = true; e.preventDefault() }
@@ -147,7 +171,8 @@ const PrinceOfPersiaExGame = () => {
             } else {
                 if ((g.status === 'won' || g.status === 'lost') && !endSeen) endSeen = true
                 if (endSeen && (keys.jump || keys.right || keys.left)) restart()
-                step(g, readInputs())
+                step(g, watchingRef.current ? demoInput(demo, g) : readInputs())
+                if (watchingRef.current && (g.status === 'won' || g.status === 'lost')) { watchingRef.current = false; setWatching(false); playWatchStop() }
             }
             stepAnim(anim, g)
             sfx(before)
@@ -214,6 +239,7 @@ const PrinceOfPersiaExGame = () => {
                 buttons: ['up', 'down', 'left', 'right', 'a'],
                 reset: (seed) => {
                     attract = false
+                    setAttractUi(false)
                     contractSeed = (seed >>> 0) || 0
                     g = makeGame(0)
                     anim = makeAnim()
@@ -237,7 +263,8 @@ const PrinceOfPersiaExGame = () => {
                     events: g.events.length, clip: anim.clip,
                 }),
                 hash: () => stateHash(g),
-                goto: (i) => { attract = false; g = makeGame(i); anim = makeAnim() },
+                goto: (i) => { attract = false; setAttractUi(false); g = makeGame(i); anim = makeAnim() },
+                watching: () => watchingRef.current,
                 // stage a fatal fall — the browser driver's death/restart pin
                 // (five floors over solid ground; the sim does the rest)
                 plunge: () => {
@@ -345,6 +372,25 @@ const PrinceOfPersiaExGame = () => {
             <div ref={containerRef} className="relative w-full max-w-[960px] aspect-[16/9] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
                 <canvas ref={canvasRef} className="block w-full h-full outline-none" tabIndex={0} />
                 {paused && <PauseOverlay game={GAMES.find((game) => game.label === 'PRINCE OF PERSIA EX')} onResume={handleResume} />}
+                {/* #1624 WATCH — the proven route is the court's own brain; the
+                    chip rides the flow so no % float can cross the copy (#4489) */}
+                {attractUi && (
+                    <div className="absolute inset-0 z-[70] flex items-end justify-center pb-24 pointer-events-none">
+                        <div className="flex flex-col items-center rounded-xl border border-white/15 bg-black/60 px-4 py-2">
+                            <span className="font-mono text-[10px] tracking-widest text-emerald-200/80">{WATCH_ATTRACT_HINT}</span>
+                            {/* #4564 watch-in-flow — the attractUi band owns this chip */}
+                            <AttractWatchButton className="mt-1" />
+                        </div>
+                    </div>
+                )}
+                {!attractUi && watching && <WatchToast className="absolute z-50" />}
+                {/* the pill docks top-centre: the free chrome column between
+                    ARCADE/FEEDBACK and PAUSE/PADS at every viewport (#3950) */}
+                {!attractUi && !paused && (
+                    <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(0.75rem + var(--sat, 0px))', left: '50%', transform: 'translateX(-50%)' }}>
+                        <WatchButton on={watching} />
+                    </div>
+                )}
             </div>
             <VirtualControls visible={!paused} />
         </div>
