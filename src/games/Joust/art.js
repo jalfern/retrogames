@@ -513,6 +513,28 @@ export function paintSky(ctx, W, H, groundY, t) {
         ctx.fillStyle = rim
         for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x], 1, 1)
     }
+    // Atmospheric second layer (#7312 gap 4): the farthest range, read through
+    // the dusk haze so the backdrop is three planes, not one flat silhouette.
+    // Aerial perspective: distant land is the LIGHTEST value in the frame —
+    // backlit distance catches the horizon light — so the near ridges below
+    // read as dark silhouettes against it. Broader hills (the height field
+    // sampled at half rate), no strata grain (distance dissolves texture),
+    // one soft warm rim on the crest. Flat bands, integer columns — the
+    // fillRect discipline holds.
+    const far = (col, hi, rim, seed, topBase, scale) => {
+        const tops = []
+        ctx.fillStyle = col
+        for (let x = 0; x < W; x++) {
+            const top = Math.round((topBase - ridgeHeight(seed, x >> 1) * scale) / 2) * 2
+            tops.push(top)
+            ctx.fillRect(x, top, 1, groundY - top)
+        }
+        ctx.fillStyle = hi
+        for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x] + 1, 1, 2)
+        ctx.fillStyle = rim
+        for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x], 1, 1)
+    }
+    far('#6f4c7e', '#7d5789', 'rgba(252,178,88,0.30)', 31337, groundY - 12, 1.25)
     ridge('#241c50', '#2e2560', '#1b1440', 'rgba(252,178,88,0.40)', 7919, groundY - 10, 1)
     ridge('#2e2258', '#392b6a', '#251b48', 'rgba(252,178,88,0.26)', 104729, groundY - 6, 0.62)
 }
