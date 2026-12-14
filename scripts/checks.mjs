@@ -81,6 +81,10 @@ export const SCOPES = {
   // ARMOR OPTIONAL (#7417): the two-hit economy — pure sim + planner, so
   // armorcheck is Node-only and static carries no browser leg.
   armoroptional: { dirs: ['src/games/ArmorOptional'], lint: ['lint:armoroptional'], checks: [['armorcheck', true]], smoke: [] },
+  // CRATER HOP (#7423): the Moon Patrol-style side-scroller — pure sim,
+  // carvable craters, pod + disc schedules. craterhopcheck is Node-only
+  // (laws + traversability solver + mutants in one script).
+  craterhop: { dirs: ['src/games/CraterHop'], lint: ['lint:craterhop'], checks: [['craterhopcheck', true]], smoke: [] },
   // SANDSTORM SORTIE (#7428): the fuel-economy heli sim — pure sim + planner,
   // so sandstormcheck is Node-only and static carries no browser leg.
   sandstormsortie: { dirs: ['src/games/SandstormSortie'], lint: ['lint:sandstormsortie'], checks: [['sandstormcheck', true]], smoke: [] },

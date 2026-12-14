@@ -266,6 +266,69 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     r.check('the state is JSON-copyable (snapshot law)', j.cars.length === 24 && j.curve.length === SEGS)
 }
 
+// ---- the gearbox: the engine note's load layer (#7486 gap 2) ----------------
+// These laws run the box on an empty straight road — traffic and curves have
+// laws of their own; here the gears must be provable tick-exact.
+{
+    const bench = () => {
+        const s = makeGame({ seed: 1 })
+        s.cars = [] // the gearbox is provable without traffic in the way
+        s.curve = s.curve.map(() => 0) // and without the curve shoving x
+        return s
+    }
+    const fresh = makeGame({ seed: 1 })
+    r.check('the box starts in first: gear 1, no revs, no shifts, no overrun',
+        fresh.gear === 1 && fresh.revs === 0 && fresh.shifts === 0 && fresh.overrun === false)
+
+    // full throttle climbs all four gears: the bands are 1500 u/s wide and
+    // the upshift fires past 0.94 of a band — gear 4 by tick 102, top by 240
+    const climb = bench()
+    run(climb, { up: true }, 240)
+    r.check('full throttle climbs to top gear: gear 4, three shifts',
+        climb.gear === 4 && climb.shifts === 3, `gear ${climb.gear}, shifts ${climb.shifts}`)
+    r.check('wide open the revs sit at one full band', climb.revs === 1, `${climb.revs}`)
+
+    // the revs ARE the gear-band position: gear 2 coasting from 2250 reads
+    // (2250 - 15 - 1500) / 1500 = 0.49 after one tick
+    const band = bench()
+    band.gear = 2
+    band.speed = 2250
+    step(band, {})
+    r.check('revs are the gear-band position, verbatim', band.revs === 0.49, `${band.revs}`)
+
+    // off throttle the box falls one band at a time — no oscillation: the
+    // downshift needs the throttle OFF, so landing at revs ~1.0 is stable
+    const fall = bench()
+    run(fall, { up: true }, 240) // gear 4, 6000 u/s
+    run(fall, {}, 280) // coast: three downshifts, back to first
+    r.check('coasting drops three gears back to first',
+        fall.gear === 1 && fall.shifts === 6, `gear ${fall.gear}, shifts ${fall.shifts}`)
+
+    // the overrun: coasting above 2100 u/s pops the cylinders; throttle or
+    // brake cancels it, and below the speed there is no crackle at all
+    const ov = bench()
+    ov.speed = 3000
+    step(ov, {})
+    r.check('coasting above 2100 u/s is an overrun', ov.overrun === true)
+    step(ov, { up: true })
+    r.check('throttle cancels the overrun', ov.overrun === false)
+    ov.speed = 3000
+    step(ov, { down: true })
+    r.check('braking is not an overrun', ov.overrun === false)
+    ov.speed = 2000
+    step(ov, {})
+    r.check('below the crackle speed there is no overrun', ov.overrun === false)
+
+    // the box is gameplay, not juice: it rides in the state hash
+    const ha = bench()
+    const hb = JSON.parse(JSON.stringify(ha))
+    hb.gear = 4
+    r.check('the gear is in the state hash', stateHash(ha) !== stateHash(hb))
+    const hc = JSON.parse(JSON.stringify(ha))
+    hc.overrun = true
+    r.check('the overrun flag is in the state hash', stateHash(ha) !== stateHash(hc))
+}
+
 // ---- mutants: prove the checks can fail ------------------------------------------
 if (process.argv.includes('--mutate')) {
     const CHILD = 'scripts/leanmachinecheck.mjs'
@@ -276,6 +339,7 @@ if (process.argv.includes('--mutate')) {
         ['contact never costs', 'src/games/LeanMachine/sim.js', 'Math.abs(car.x - s.x) < HIT_DX', 'Math.abs(car.x - s.x) < -1'],
         ['the stage never ramps', 'src/games/LeanMachine/sim.js', 'if (ns > s.stage) {', 'if (false) {'],
         ['the wipeout never tumbles', 'src/games/LeanMachine/sim.js', 's.wipe = WIPE_TICKS', 's.wipe = 0'],
+        ['the gearbox never upshifts', 'src/games/LeanMachine/sim.js', 'if (pad.up && s.revs > REV_UP && s.gear < GEARS) {', 'if (pad.up && s.revs > REV_UP && s.gear < 1) {'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

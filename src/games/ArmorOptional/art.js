@@ -194,14 +194,136 @@ export function paintWorld(ctx, gs, tick, camX) {
         wallTorch(ctx, sx, 198, tick + tx)
     }
 
+    // the warning bells — the stage's item surface (slice 2): struck by the
+    // torch, they drop the gift
+    for (const b of gs.bells) {
+        if (!b.alive) continue
+        if (b.x < x0 - 24 || b.x > x1 + 24) continue
+        paintBell(ctx, b, camX, tick)
+    }
+
+    // the dropped gifts — falling or settled, they glow until taken
+    for (const ic of gs.icons) paintIcon(ctx, ic, camX, tick)
+
     // the cast
     for (const s of gs.spikers) {
         if (!s.alive) continue
         if (s.x < x0 - 16 || s.x > x1 + 16) continue
         paintSpiker(ctx, s, camX)
     }
+    // the holy light rides BEHIND the knight (slice 2) — and it blinks out in
+    // the last second, the classic tell that the gift is about to end
+    if (gs.power.invT > 0 && !gs.k.dead && !(gs.power.invT < 60 && (gs.power.invT >> 2) % 2 === 1)) {
+        ctx.globalAlpha = 0.16 + 0.06 * Math.sin(tick * 0.25)
+        disc(ctx, Math.round(gs.k.x - camX), Math.round(gs.k.y) - 10, 16, '#f8d048')
+        ctx.globalAlpha = 1
+        for (let i = 0; i < 3; i++) {
+            const a = tick * 0.11 + (i * Math.PI * 2) / 3
+            ctx.fillStyle = '#f8f8b0'
+            ctx.fillRect(Math.round(gs.k.x - camX + Math.cos(a) * 14), Math.round(gs.k.y - 10 + Math.sin(a) * 10), 2, 2)
+        }
+    }
     paintKnight(ctx, gs.k, tick, camX)
+    // the shield bubble rides OVER the knight — a ring that says the next hit
+    // is somebody else's
+    if (gs.power.shield && !gs.k.dead) {
+        ctx.globalAlpha = 0.5 + 0.2 * Math.sin(tick * 0.18)
+        ringOutline(ctx, Math.round(gs.k.x - camX), Math.round(gs.k.y) - 10, 15, '#a8d8f8')
+        ctx.globalAlpha = 1
+    }
     if (gs.torch) paintTorch(ctx, gs.torch, camX)
+    // the fan's extra torches (slice 2) — same spin, same flame
+    for (const f of gs.fan) paintTorch(ctx, f, camX)
+}
+
+// A pixel ring outline (an arc would antialias; this is a pixel title).
+function ringOutline(ctx, cx, cy, r, col) {
+    ctx.fillStyle = col
+    const steps = r * 8
+    for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2
+        ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1)
+    }
+}
+
+// The warning bell: a stone bracket rising from its platform, a cross-arm,
+// and a bronze bell that never quite stills. A faint glint says "strike me" —
+// the route in is a torch throw from the ledge below (or a jump-throw).
+function paintBell(ctx, b, camX, tick) {
+    const sx = Math.round(b.x - camX)
+    const topY = b.y                 // the bell hangs here
+    const baseY = b.y + 28           // its platform (authored 28 px below)
+    ctx.fillStyle = '#5a6270'
+    ctx.fillRect(sx - 1, topY + 2, 2, baseY - topY - 2)
+    ctx.fillStyle = '#485060'
+    ctx.fillRect(sx - 1, topY + 2, 1, baseY - topY - 2)
+    ctx.fillStyle = '#78808f'
+    ctx.fillRect(sx - 5, topY + 1, 10, 2)
+    // the bell — it sways on a 4-beat clock, the clapper a beat behind
+    const sway = [0, 1, 0, -1][(tick >> 4) % 4]
+    const bx = sx + sway
+    ctx.fillStyle = '#8a6428'
+    ctx.fillRect(bx - 4, topY + 4, 8, 1)
+    ctx.fillStyle = '#c89848'
+    ctx.fillRect(bx - 4, topY + 5, 8, 4)
+    ctx.fillRect(bx - 3, topY + 9, 6, 1)
+    ctx.fillStyle = '#f0c868'
+    ctx.fillRect(bx - 3, topY + 5, 2, 4)
+    ctx.fillStyle = '#384050'
+    ctx.fillRect(bx - 1 + sway, topY + 10, 2, 2)
+    // the glint — every 90 ticks a spark says "strike me"
+    if ((tick + b.x * 3) % 90 < 16) {
+        ctx.fillStyle = '#f8f8b0'
+        ctx.fillRect(bx + 2, topY + 6, 2, 2)
+    }
+}
+
+// The dropped gift: a breathing glow and one of three readable silhouettes —
+// the fanned torches (spread), the shield, the holy cross. Once settled it
+// hovers a pixel, so a gift is never mistaken for scenery.
+function paintIcon(ctx, ic, camX, tick) {
+    const sx = Math.round(ic.x - camX)
+    const bob = ic.settled ? (tick >> 4) % 2 : 0
+    const sy = Math.round(ic.y) - 6 - bob
+    const pulse = 0.12 + 0.08 * Math.sin(tick * 0.2 + ic.x)
+    if (ic.type === 'spread') {
+        ctx.globalAlpha = pulse
+        disc(ctx, sx, sy, 8, '#f08020')
+        ctx.globalAlpha = 1
+        ctx.fillStyle = '#8a5a2a'
+        ctx.fillRect(sx - 1, sy + 1, 2, 4)
+        ctx.fillStyle = '#f08020'
+        ctx.fillRect(sx - 4, sy - 3, 2, 4)
+        ctx.fillRect(sx - 1, sy - 5, 2, 5)
+        ctx.fillRect(sx + 2, sy - 3, 2, 4)
+        ctx.fillStyle = '#f8d040'
+        ctx.fillRect(sx - 4, sy - 3, 2, 2)
+        ctx.fillRect(sx - 1, sy - 5, 2, 2)
+        ctx.fillRect(sx + 2, sy - 3, 2, 2)
+    } else if (ic.type === 'shield') {
+        ctx.globalAlpha = pulse
+        disc(ctx, sx, sy, 8, '#88c0f8')
+        ctx.globalAlpha = 1
+        ctx.fillStyle = '#f8d048'
+        ctx.fillRect(sx - 4, sy - 5, 8, 7)
+        ctx.fillRect(sx - 3, sy + 2, 6, 2)
+        ctx.fillRect(sx - 2, sy + 4, 4, 1)
+        ctx.fillStyle = '#3858a8'
+        ctx.fillRect(sx - 3, sy - 4, 6, 5)
+        ctx.fillRect(sx - 2, sy + 1, 4, 2)
+        ctx.fillStyle = '#e8f0f8'
+        ctx.fillRect(sx - 1, sy - 3, 2, 2)
+    } else {
+        ctx.globalAlpha = pulse
+        disc(ctx, sx, sy, 8, '#f8f8b0')
+        ctx.globalAlpha = 1
+        ctx.fillStyle = '#f8d048'
+        ctx.fillRect(sx - 1, sy - 6, 3, 12)
+        ctx.fillRect(sx - 4, sy - 3, 9, 3)
+        ctx.fillStyle = '#f8f8b0'
+        ctx.fillRect(sx - 1, sy - 6, 1, 12)
+        ctx.fillRect(sx - 4, sy - 3, 9, 1)
+    }
 }
 
 function wallTorch(ctx, x, y, phase) {
@@ -457,6 +579,37 @@ export function paintHud(ctx, gs, top) {
     ctx.fillStyle = '#2a2a48'
     ctx.fillRect(0, H - 16, W, 1)
     for (let i = 0; i < gs.lives; i++) helmIcon(ctx, 8 + i * 11, H - 11)
+    // the gifts on the strip (slice 2): fan / shield / cross, and the holy
+    // light's burn-down bar — what the knight is wearing, at a glance
+    let gx = 8 + gs.lives * 11 + 8
+    if (gs.power.spread) {
+        ctx.fillStyle = '#f08020'
+        ctx.fillRect(gx, H - 8, 1, 3)
+        ctx.fillRect(gx + 2, H - 10, 1, 5)
+        ctx.fillRect(gx + 4, H - 8, 1, 3)
+        ctx.fillStyle = '#f8d040'
+        ctx.fillRect(gx, H - 8, 1, 1)
+        ctx.fillRect(gx + 2, H - 10, 1, 1)
+        ctx.fillRect(gx + 4, H - 8, 1, 1)
+        gx += 8
+    }
+    if (gs.power.shield) {
+        ctx.fillStyle = '#f8d048'
+        ctx.fillRect(gx, H - 11, 5, 4)
+        ctx.fillRect(gx + 1, H - 7, 3, 1)
+        ctx.fillStyle = '#3858a8'
+        ctx.fillRect(gx + 1, H - 10, 3, 3)
+        gx += 8
+    }
+    if (gs.power.invT > 0) {
+        ctx.fillStyle = '#f8d048'
+        ctx.fillRect(gx + 1, H - 12, 2, 7)
+        ctx.fillRect(gx - 1, H - 10, 6, 2)
+        ctx.fillStyle = '#2a2a48'
+        ctx.fillRect(gx - 1, H - 4, 7, 1)
+        ctx.fillStyle = '#f8f8b0'
+        ctx.fillRect(gx - 1, H - 4, Math.max(1, Math.round((7 * gs.power.invT) / 360)), 1)
+    }
     const act = `ACT ${gs.loop + 1}`
     drawText(ctx, act, W - 8 - textWidth(act, 1), H - 12, 1, '#c8d0f0')
 }

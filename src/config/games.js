@@ -267,6 +267,8 @@ const SaveTheFamiliesGame = lazy(() => import('../games/SaveTheFamilies'))
 const LeanMachineGame = lazy(() => import('../games/LeanMachine'))
 // ARMOR OPTIONAL: the two-hit economy, slice 1 — pure sim + planner + pixel art (#7417).
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
+// CRATER HOP: the Moon Patrol-style side-scroller, slice 1 — pure sim + planner (#7423).
+const CraterHopGame = lazy(() => import('../games/CraterHop'))
 
 // SANDSTORM SORTIE: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (#7428).
 const SandstormSortieGame = lazy(() => import('../games/SandstormSortie'))
@@ -2102,8 +2104,22 @@ export const GAMES = [
         component: ArmorOptionalGame,
         label: 'ARMOR OPTIONAL',
         theme: 'dark',
-        description: 'A Ghosts \'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet scale — our own knight, our own rampart, our own lines (#7417). The armor IS the health bar: one hit strips the plates and the knight fights on in his red tunic, and the next hit kills — no regen, only the respawn re-plates you. The torch is the weapon and it arcs on a real parabola, spinning, ONE at a time: the next throw waits for the last to land or expire. The rampart is a fixed authored sequence — three walkway segments, two spiked pits, three stone ledges, five spikers on patrols — and holding the gate at the end starts the act over. The attract demo is the planner\'s no-hit clear: a perfect armor economy is the winnability proof, and armorcheck pins every law in plain Node.',
-        controls: ['Arrows / d-pad: walk the rampart — up is the leap', 'SPACE / A: THROW the torch — it arcs, and ONE flies at a time', 'One hit takes the plates; the next hit takes the knight', 'A pit kills whatever it is wearing — armor or no', 'The torch bites a spiker (+150); the gate pays the clear (+1000)', 'Hold the gate and the act starts over', '?: pause and read the rules'],
+        description: 'A Ghosts \'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet scale — our own knight, our own rampart, our own lines (#7417). The armor IS the health bar: one hit strips the plates and the knight fights on in his red tunic, and the next hit kills — no regen, only the respawn re-plates you. The torch is the weapon and it arcs on a real parabola, spinning, ONE at a time: the next throw waits for the last to land or expire. Three warning bells hang over the ledges — ring one with the torch and it drops a gift: the spread shot (the fan rides every throw), the shield (it takes one hit for the plates), or brief invincibility — the gifts ride the seed, and death takes them all back. The rampart is a fixed authored sequence — three walkway segments, two spiked pits, three stone ledges, five spikers on patrols — and holding the gate at the end starts the act over. The attract demo is the planner\'s no-hit clear: a perfect armor economy is the winnability proof, and armorcheck pins every law in plain Node.',
+        controls: ['Arrows / d-pad: walk the rampart — up is the leap', 'SPACE / A: THROW the torch — it arcs, and ONE flies at a time', 'Ring the bells over the ledges — the gifts ride the seed', 'One hit takes the plates; the next hit takes the knight', 'The shield takes one hit for you; holy light takes nothing — but the pit takes everyone', 'A pit kills whatever it is wearing — armor or no', 'The torch bites a spiker (+150); the gate pays the clear (+1000)', 'Hold the gate and the act starts over', '?: pause and read the rules'],
+    },
+    {
+        path: '/crater-hop',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'JUMP', buttons: [{ label: 'FIRE', code: 'KeyX' }], analog: false, supports: ['dpad', 'full'], reason: 'the side-scroller seam: the d-pad drives, SPACE is the jump and X is the cannon — two verbs, no aim; full offered #4323 sweep (✕ JUMP · ○ FIRE)' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: CraterHopGame,
+        label: 'CRATER HOP',
+        theme: 'dark',
+        description: 'The first slice of the crater hop — a Moon Patrol (Atari, 1980)-style side-scroller rebuilt in code at cabinet scale, wholly our own: our jeep, our purple pods, our pale disc, drawn at the original\'s 320×180 with smoothing off. The law of the original is the law here: the ground is the game. Every pod blast and every disc bomb CARVES a crater into a seeded heightmap, so the terrain you jump from is the terrain the last explosion left — craters change the next jump. The jeep runs on the surface with a climb-rate limit (a crater wall slammed mid-fall is death), launches off rims with the slope\'s kick, and lands on a damped suspension. Pods erupt on a deterministic schedule and fire at your current position; the disc crosses on another schedule and drops bombs that carve. Shoot the pods (+100), shoot the disc (+200), reach the world\'s end (+500) and the next level regenerates the map. Three lives; the sim is pure and deterministic — the same pads hash-for-hash the same run — and the attract demo is the same autopilot craterhopcheck graduates on: a planner clear of the world is the winnability proof.',
+        controls: ['Arrows / d-pad: drive — left brakes, right runs', 'SPACE / A: JUMP — the parabola is physics, not a toggle', 'X / FIRE: the cannon — pods and the disc both die to it', 'Craters are permanent: every blast changes the next jump', 'A crater wall slammed mid-fall kills — jump the rims', 'Reach the world\'s end to clear the level (+500)', '?: pause and read the rules'],
     },
     {
         path: '/sandstorm-sortie',

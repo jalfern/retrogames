@@ -325,6 +325,8 @@
     "lint:leanmachine": "eslint src/games/LeanMachine src/components src/utils src/config src/main.jsx scripts",
     "armorcheck": "node scripts/armorcheck.mjs",
     "lint:armoroptional": "eslint src/games/ArmorOptional src/components src/utils src/config src/main.jsx scripts",
+    "craterhopcheck": "node scripts/craterhopcheck.mjs",
+    "lint:craterhop": "eslint src/games/CraterHop src/components src/utils src/config src/main.jsx scripts",
     "sandstormcheck": "node scripts/sandstormcheck.mjs",
     "lint:sandstormsortie": "eslint src/games/SandstormSortie src/components src/utils src/config src/main.jsx scripts",
     "juiceaudit": "node scripts/juiceaudit.mjs",
