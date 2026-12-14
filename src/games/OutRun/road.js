@@ -117,8 +117,10 @@ export function buildStage(depth, col) {
     const drand = rng(id * 40503 + 777)
     const decoType = () => theme.props[Math.floor(drand() * theme.props.length)]
     for (let i = 6; i < segCount - FORK_SEGS; i++) {
-        if (drand() < 0.30) segs[i].deco.push({ offset: (drand() < 0.5 ? -1 : 1) * (1.12 + drand() * 0.30), type: decoType() })
-        if (drand() < 0.10) segs[i].deco.push({ offset: (drand() < 0.5 ? -1 : 1) * (2.4 + drand() * 1.6), type: theme.band === 'mountain' ? 'pine' : decoType() })
+        // #7347: denser verge (deco seed is render-only — the collision layout
+        // seed above is untouched) so the near field reads as a lined coast
+        if (drand() < 0.50) segs[i].deco.push({ offset: (drand() < 0.5 ? -1 : 1) * (1.12 + drand() * 0.30), type: decoType() })
+        if (drand() < 0.20) segs[i].deco.push({ offset: (drand() < 0.5 ? -1 : 1) * (2.4 + drand() * 1.6), type: theme.band === 'mountain' ? 'pine' : decoType() })
     }
     // a goal gantry on the last straight of a final-stage depth
     if (depth === 4) segs[segCount - 8].sprites.push({ offset: 0, type: 'goal', big: true })

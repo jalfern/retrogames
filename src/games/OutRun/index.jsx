@@ -338,7 +338,11 @@ const OutRunGame = () => {
                 for (const sp of seg.deco || []) {
                     const img = SP.props[sp.type]
                     if (!img) continue
-                    const s = Math.max(0.10, Math.min(3.2, k))
+                    // #7347 art pass: the verge is RENDER ONLY, so its scale is
+                    // free — at k~0.2 a 150px palm drew as a 30px sapling and the
+                    // roadside read as confetti. Verge silhouettes ride ~2.6x so
+                    // near-field trees tower over the car like the cabinet's.
+                    const s = Math.max(0.15, Math.min(3.6, k * 2.6))
                     const dw = img.width * s, dh = img.height * s
                     const sx = p1.x + sp.offset * p1.w - dw / 2
                     const sy = p1.y - dh
@@ -349,7 +353,10 @@ const OutRunGame = () => {
                 for (const sp of seg.sprites) {
                     const img = sp.type === 'goal' ? SP.goal : SP.props[sp.type]
                     if (!img) continue
-                    const s = Math.max(0.05, Math.min(3.2, k * (sp.big ? 1.5 : 1)))
+                    // #7347: collidable props keep a modest lift (1.35x) — their
+                    // hitboxes are the sim's, so the visual stays near the size a
+                    // driver reads as "the thing beside the tarmac", not a building.
+                    const s = Math.max(0.06, Math.min(3.2, k * 1.35 * (sp.big ? 1.5 : 1)))
                     const dw = img.width * s, dh = img.height * s
                     const sx = p1.x + sp.offset * p1.w - dw / 2
                     const sy = p1.y - dh
