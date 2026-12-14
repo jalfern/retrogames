@@ -1,6 +1,7 @@
-# SAVE THE FAMILIES — slice 1: *one room, two verbs*
+# SAVE THE FAMILIES — *one room, two verbs*
 
-The first slice of the shelf's dual-stick horde game, in the spirit of
+Slice 1: one room, two verbs. Slice 2: the BLOCKER GLOOM. The first slices
+of the shelf's dual-stick horde game, in the spirit of
 Robotron: 2084 (Williams, 1982) — **our own cast, our own house, our own
 look**. The mechanics are rebuilt to the classic's bar; the characters, the
 stages and the names are invented here (docs/ART.md: never copy the
@@ -38,6 +39,33 @@ rescues and zero deaths in 3600 ticks — the issue's proof that a room can be
 cleared by fleeing in a safe pattern. It protects the family first: it never
 fires a line that crosses them, and never fires with them at its feet.
 
+## What slice 2 is — THE BLOCKER GLOOM
+
+The horde is not one enemy. From **round 2** the garrison carries one plated
+GLOOM per two (`garrisonPlan`, capped at three) — the issue's second named
+law: *"one blocks your shots until flanked."*
+
+- **The plate**: the blocker's facing IS its drift axis, and a bolt that hits
+  the facing hemisphere is **EATEN** — consumed with a spark, zero damage,
+  the blocker stands. Only a bolt from the side or behind kills it. The
+  hemisphere test is the bolt's **direction** against the facing (dot < 0 =
+  coming at the plate), never proximity.
+- **The read**: the blocker rides slice 1's lurch in a colder steel shell, and
+  its facing carries a drawn **crest** — a pulsing crossbar with bright rivets
+  — so which way it faces is legible at a glance. The eaten bolt sparks on the
+  plate; the flank kill pops like the others.
+- **The sound split**: a metallic tick (`sfxEat`) when the plate eats, the
+  splat when it falls — "why didn't that die" is a sound before it is a
+  thought.
+- **The autopilot learned to flank**: the bot never fires at a facing plate
+  (the same direction-dot test); when a plated GLOOM is the only thing
+  guarding the family it **orbits** — a wall-safe tangent swing around the
+  plate — until the flank opens, then the clean-line shot falls. Survival
+  still wins: the orbit only rides the move-to-kin branch, never the flee.
+- **Slice 1's room is untouched**: round 1 garrisons pure drifters and the
+  run hashes **byte-identical** to slice 1's (the check pins it — the
+  pure-drifter room is the regression witness).
+
 ## Engine notes
 
 - `sim.js` is **pure and deterministic**: no `Math.random`, no `Date`, no
@@ -64,40 +92,45 @@ fires a line that crosses them, and never fires with them at its feet.
   `AudioController`): the rescue arpeggio RISES with the multiplier — the
   streak you can hear — and the lost rescue lands as a falling sting under
   noise.
+- Slice 2's blocker law lives in the sim (`garrisonPlan`, the eat branch of
+  the bullet×horde collision) — the art and the sound only READ the event;
+  the crest is painted from the entity's live facing. `stateHash` carries a
+  blocker's kind and no drifter's, so a pure-drifter room's hash never moves.
 
 ## Verify
 
 ```bash
-npm run savefamiliescheck     # 51 pins: boot, the GLOOM law, the rules,
-                              # the ledger, the win proof (seeds 0-4), the
-                              # determinism law — plain Node, no browser
+npm run savefamiliescheck     # 65 pins: boot, the GLOOM law, the rules,
+                              # the BLOCKER law (garrison plan, front-eaten /
+                              # flank-killed, plated containment), the ledger,
+                              # the win proof (seeds 0-4), the determinism law
+                              # and the round-1 hash pin — plain Node, no browser
 CONTRACT_ONLY=save-the-families npm run contractcheck   # the __game contract
 ```
 
 Fail-once proof (the build track, no mutant suite for a new game): removing
 the GLOOM's left-wall clamp turns `savefamiliescheck` red on containment
-(50/1); restored, it is green again.
+(50/1); restored, it is green again. Slice 2: flipping the plate's eat
+condition (`dot < 0` → `dot < -99`) turns it red on exactly the three front-
+bolt pins (62/3); restored, it is green again.
 
 ## Honest gaps (the issue's remaining laws — one slice each)
 
-1. **The blocker GLOOM** — "one blocks your shots until flanked": a GLOOM
-   that eats bolts from the direction it faces and only dies from behind or
-   the side. Slice 1 has no blocking enemy yet.
-2. **The invulnerable GLOOM** — "one is invulnerable until hit": armored
+1. **The invulnerable GLOOM** — "one is invulnerable until hit": armored
    until its first hit (or until it strikes — the slice will pick the
-   reading the playtest supports), then vulnerable. Not in slice 1.
-3. **The teleporter GLOOM** — "one teleports and explodes": blink-repositions
+   reading the playtest supports), then vulnerable.
+2. **The teleporter GLOOM** — "one teleports and explodes": blink-repositions
    beside the family (or the hero) and detonates — a telegraphed blast the
-   player can outrun. Not in slice 1.
-4. **A family worth herding** — slice 1 rescues ONE person at a time; the
+   player can outrun.
+3. **A family worth herding** — the game rescues ONE person at a time; the
    classic's wave is a crowd of humanoids, and the herding play (mass the
    GLOOM, then mow) needs the crowd. Multi-kin rooms are the next slice.
-5. **GLOOM reactions** — the classic's horde presses and scatters around a
-   confident hero; slice 1's GLOOM is blind to you (its law is the drift).
+4. **GLOOM reactions** — the classic's horde presses and scatters around a
+   confident hero; the GLOOM is blind to you (its law is the drift).
    Threat-aware movement (and the herding it enables) is a gap.
-6. **The house beyond the room** — the original's signature look is the
+5. **The house beyond the room** — the original's signature look is the
    split view of the arena; our room is one screen. Doors onward (a house
    with rooms behind it, or a second viewport on the horde) are a look gap.
-7. **Per-member flavor** — the roster rotates palettes and lines, but each
+6. **Per-member flavor** — the roster rotates palettes and lines, but each
    family member could carry a small habit (the KID bolts for the door, GRAN
    hides) — readability of WHO is at risk is a feel gap.
