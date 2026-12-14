@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
@@ -5628,11 +5628,85 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         })())
     ok('#3941 slice 21 rail law: exactly the two appended rails carry the spot flag — old grind.ri indices ride untouched — and they sit in the spot box',
         RAILS.length >= 8 && RAILS.filter((r) => r.spot === true).map((r) => r.id).sort().join(',') === 'ledge,stair'
-        && RAILS[RAILS.length - 2].id === 'stair' && RAILS[RAILS.length - 1].id === 'ledge'
-        && [RAILS[RAILS.length - 2], RAILS[RAILS.length - 1]].every((r) => r.ax > 14 && r.bx < 22 && r.az > -6 && r.bz < 2.2))
+        && RAILS[6].id === 'stair' && RAILS[7].id === 'ledge'
+        && [RAILS[6], RAILS[7]].every((r) => r.ax > 14 && r.bx < 22 && r.az > -6 && r.bz < 2.2))
     ok('#3941 slice 21 off the win line: every letter and gem sits well clear of both spot rails — the autopilot pins cannot be bumped by the spot',
-        LETTERS.every((l) => [RAILS[RAILS.length - 2], RAILS[RAILS.length - 1]].every((r) => railClosest(r, l.x, l.z).d > 3))
-        && GEMS.every((g) => [RAILS[RAILS.length - 2], RAILS[RAILS.length - 1]].every((r) => railClosest(r, g.x, g.z).d > 1.5)))
+        LETTERS.every((l) => [RAILS[6], RAILS[7], RAILS.find((r) => r.id === 'link')].every((r) => railClosest(r, l.x, l.z).d > 3))
+        && GEMS.every((g) => [RAILS[6], RAILS[7], RAILS.find((r) => r.id === 'link')].every((r) => railClosest(r, g.x, g.z).d > 1.5)))
+
+    // ── #3941 RAIL LINE (Jon's steer #3941/#6841: "lines that link rails
+    // together, reasons to seek the next one") — steel to steel ─────────────
+    {
+        const ledgeRi = RAILS.findIndex((r) => r.id === 'ledge')
+        const linkRi = RAILS.findIndex((r) => r.id === 'link')
+        ok('#3941 RAIL LINE: the link exists, appended LAST (every old grind.ri index rides untouched), bare kind at deck height, dead east of the spot, no spot flag',
+            linkRi === RAILS.length - 1 && linkRi > ledgeRi && RAILS[linkRi].kind === 'rail' && RAILS[linkRi].spot !== true
+            && Math.abs(RAILS[linkRi].ay - LEDGE_Y) < 1e-9 && Math.abs(RAILS[linkRi].by - LEDGE_Y) < 1e-9
+            && RAILS[linkRi].az === RAILS[linkRi].bz && RAILS[linkRi].ax >= 21 && RAILS[linkRi].bx > RAILS[linkRi].ax)
+    }
+    {
+        // THE LINK RIDES: the real path — ollie onto the ledge from the deck
+        // approach, ride it east, pop the end: the link catches the arc and
+        // the line pays its own unique at read = commit.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 15.2; s.z = -5.5; s.y = parkHeight(15.2, -5.5); s.heading = 0; s.speed = 6
+        step(s, { a: true })
+        let t = 0
+        while (!s.grind && t++ < 120) step(s, {})
+        ok('RAIL LINE setup: the ledge catches the deck approach', !!s.grind && RAILS[s.grind.ri].id === 'ledge')
+        t = 0
+        while (s.grind && s.phase === 'play' && t++ < 400) step(s, {})
+        ok('RAIL LINE setup: the ledge end pops into air, stamping the steel it left', !s.grind && s.air && s.phase === 'play' && s.lastRail === RAILS.findIndex((r) => r.id === 'ledge') && s.lastRailT >= 0)
+        const ptsBefore = s.chainPts
+        t = 0
+        let latched = false
+        while (t++ < 120) { step(s, {}); if (s.grind) { latched = true; break } }
+        ok('RAIL LINE: the link catches the pop arc inside the window', latched && RAILS[s.grind.ri].id === 'link' && s.lastRailT <= RAIL_LINE_WINDOW)
+        ok('RAIL LINE: the link pays as its own unique — read = commit, raw at rest',
+            s.events.includes('railline') && s.chain.includes('Rail Line')
+            && s.chainPts - ptsBefore === TRICK_PTS[s.grind.name] + RAIL_LINE_PTS)
+    }
+    {
+        // THE WINDOW IS REAL: a stale stamp pays nothing, however fresh the latch.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 21.0; s.z = -5.5; s.y = 1.6; s.heading = 0; s.speed = 5; s.air = true; s.vy = 0
+        s.lastRail = RAILS.findIndex((r) => r.id === 'ledge'); s.lastRailT = RAIL_LINE_WINDOW + 0.5
+        let t = 0
+        while (!s.grind && t++ < 60) step(s, {})
+        ok('RAIL LINE: a stale stamp pays nothing — the window is the law',
+            !!s.grind && RAILS[s.grind.ri].id === 'link' && !s.chain.includes('Rail Line') && !s.events.includes('railline'))
+    }
+    {
+        // THE LINE IS THE LINK, NOT THE LOOP: re-latching the same rail pays nothing.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 21.0; s.z = -5.5; s.y = 1.6; s.heading = 0; s.speed = 5; s.air = true; s.vy = 0
+        s.lastRail = RAILS.findIndex((r) => r.id === 'link'); s.lastRailT = 0.3
+        let t = 0
+        while (!s.grind && t++ < 60) step(s, {})
+        ok('RAIL LINE: a same-rail re-latch is not a line',
+            !!s.grind && !s.chain.includes('Rail Line') && !s.events.includes('railline'))
+    }
+    {
+        // CONCRETE BREAKS THE LINK: a clean landing retires the stamp…
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 0; s.z = 8; s.y = parkHeight(0, 8) + 1.2; s.air = true; s.vy = -1
+        s.lastRail = 3; s.lastRailT = 0.2
+        let t = 0
+        while (s.air && t++ < 120) step(s, {})
+        ok('RAIL LINE: a clean landing retires the stamp — steel to steel, nothing between', !s.air && s.lastRail === -1 && s.lastRailT === 0)
+    }
+    {
+        // …and so does a bail: the line dies with the slam.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 0; s.z = 0; s.y = 0; s.heading = 0; s.speed = 3
+        s.lastRail = 3; s.lastRailT = 0.2
+        step(s, { a: true })
+        s.airTrick.flip = 1; s.airTrick.flipDir = 1; s.airTrick.flipRot = 100
+        s.vy = -20
+        let t = 0
+        while (s.phase === 'play' && t++ < 200) step(s, {})
+        ok('RAIL LINE: a bail burns the link', s.phase === 'tumble' && s.lastRail === -1)
+    }
 
     ok('#3941 slice 21 barefoot by birth: a fresh sim carries no sentence — zero flags on sim and state',
         (() => { const j = stateOf(makeGame(7, 'run')); return j.spotArmed === false && j.spotOut === false && j.spotDone === false })())
@@ -17087,10 +17161,10 @@ const WORDS62 = {
         && RUN_V === 12)
 
     // L2 — the census: the plaza the sim prices is the plaza park builds.
-    ok('#3941 slice 142 the census — the plaza is exactly three steels: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, ONE concrete lip (the spot\'s `ledge`, flagged `deck: true` on its own line in park.js) charges STEEL_DECK, and the three standard pipes (dropin, plaza, stair) charge the shipped RAIL_TOLL byte-exact. Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+    ok('#3941 slice 142 the census — the plaza is exactly three steels: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, ONE concrete lip (the spot\'s `ledge`, flagged `deck: true` on its own line in park.js) charges STEEL_DECK, and the four standard pipes (dropin, plaza, stair, and the RAIL LINE\'s `link` — the plaza\'s standard pipe, appended last) charge the shipped RAIL_TOLL byte-exact. Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
         RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge'
         && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'deckedge,pipe-far,pipe-near,roof'
-        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'dropin,plaza,stair'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'dropin,link,plaza,stair'
         && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
         && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
         && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
@@ -20473,11 +20547,11 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the longest rail\'s ring count is pinned (281 rings × 5 arc points — bounded, no growth by accident), and the whole park\'s ring total stays under 1400 (the blit\'s cost is law, not luck)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the longest rail\'s ring count is pinned (281 rings × 5 arc points — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 1425 (the RAIL LINE\'s `link` added its 60 named rings — 1365 → 1425; the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 1400)
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 1425)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {

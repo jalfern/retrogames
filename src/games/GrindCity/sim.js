@@ -299,6 +299,18 @@ export const RUNG_FLOW_CAP = 2.2    // m/s — pinned to BASE+2·STEP: MANUAL_SP
 export const RAIL_FAST = 9.0
 export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
 
+// #3941 RAIL LINE (Jon's steer, #6841 answer: "make rails the heart — lines
+// that link rails together, reasons to seek the next one"). STEEL TO STEEL:
+// pop off one rail and latch a DIFFERENT rail within the window — rail→air→
+// rail, no concrete touch (land() and bail() break the link) — and the link
+// pays as its own unique through the ONE addTrick/pay economy (stance ×1.25,
+// spell ×2, chain mult, charge deposit all ride it like any commit). Same
+// rail re-latched pays nothing — the line is the LINK, not the loop. The
+// window measures from the rail's own exit stamp; the grind cooldown already
+// paces the shortest pop (~0.4 s), so 1.5 s is reach, not slack.
+export const RAIL_LINE_PTS = 250
+export const RAIL_LINE_WINDOW = 1.5
+
 // #3941 slice 140 — STOMP THE LATCH: THE RAIL TAKES ITS TOLL, AND THE BOARD CAN
 // REFUSE MOST OF IT. Slice 137 gauged the rail's speed but never said the rail
 // CHARGES for it: since rails first paid, the latch has skimmed 8% of along-speed
@@ -648,6 +660,8 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         airTrick: null,          // {t,grab,flip,flipDir,spin,hold,rot,flipRot,flipTurns,flipHold}
         manualT: 0,
         grindCd: 0,
+        lastRail: -1,          // RAIL LINE: ri of the rail the line last LEFT (-1 = none) — additive; old packs resume at the -1 default
+        lastRailT: 0,          // RAIL LINE: seconds since that exit — the link window counts off it
         airVXZ: 0,             // scratch: speed at the last launch (read falsy-safe; declared so the #3470 snapshot schema sees every field step() can carry)
         launchY: 0,            // y at the moment of launch — #3941 amplitude base
         airTop: 0,             // apex y so far this air — #3941 amplitude peak
@@ -1009,6 +1023,7 @@ function bail(s, why) {
     s.dareSizzle = 0                         // #3941 slice 151 — …and burns the simmer with it: a stale dwell can never leak into the next dare
     s.dareRailDwell = 0; s.dareStallDwell = 0 // #3941 slice 153 — …and burns the kitchen names with it: a stale attribution can never leak into the next dare
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
+    s.lastRail = -1; s.lastRailT = 0         // RAIL LINE — the line dies with the bail: a slam never links steel
     s.chain = []; s.chainPts = 0; s.chainClean = 0
     s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
     s.speed = 0; s.vy = 0
@@ -1054,6 +1069,7 @@ function commitGrindGrab(s) {
 function land(s) {
     const at = s.airTrick
     s.air = false
+    s.lastRail = -1; s.lastRailT = 0         // RAIL LINE — concrete breaks the link: the law is steel to steel
     let bailedAir = false
     if (at) {
         // rig wink (#3941 slice 20): paid pads widen both bail margins — a
@@ -1307,6 +1323,16 @@ function tryLatch(s, down) {
         if (r.spot === true) s.spotArmed = true   // the SPOT LINE arms on the spot's rails (#21)
         addTrick(s, s.grind.name, TRICK_PTS[s.grind.name])
         say(s, s.grind.name.toUpperCase())
+        // #3941 RAIL LINE — the link pays its own headline: steel left, steel
+        // caught, air between (lastRail stamps at the EXIT, land()/bail()
+        // retire it, a same-rail re-latch is not a line). The paid value is
+        // what addTrick returned — stance ×1.25 and spell ×2 ride it, and the
+        // banner can't over-promise (read = commit, #3233).
+        if (s.lastRail >= 0 && s.lastRail !== ri && s.lastRailT <= RAIL_LINE_WINDOW) {
+            const rlPaid = addTrick(s, 'Rail Line', RAIL_LINE_PTS)
+            say(s, `RAIL LINE +${rlPaid}`)
+            ev(s, 'railline')
+        }
         // #3941 slice 137 — THE RAIL SINGS ITS SPEED: report the board's real speed
         // at the latch on ONE additive byte (grants nothing — see RAIL_FAST doctrine).
         // Emitted BEFORE grind:start so the cabinet sets its juice before the clang.
@@ -1331,6 +1357,7 @@ export function step(s, input, dt = 1 / 60) {
     if (s.cutFlashT > 0) s.cutFlashT -= dt
     if (s.dareFlashT > 0) s.dareFlashT -= dt   // #3941 slice 151 — the green flash self-clears like its two elders
     if (s.grindCd > 0) s.grindCd -= dt
+    if (s.lastRail >= 0) s.lastRailT += dt   // RAIL LINE — the window counts off the exit stamp; land()/bail() retire it
     if (s.camShake > 0) s.camShake = Math.max(0, s.camShake - dt * 2.2)
     // the spell burns with the world — it keeps counting through tumbles
     // (signature 5: the clock never refunds), and its expiry has a voice
@@ -1457,6 +1484,7 @@ export function step(s, input, dt = 1 / 60) {
         s.heading = Math.atan2(rz * s.grind.travel, rx * s.grind.travel)
         if (aEdge) {   // ollie out of the grind — keeps the chain alive
             commitGrindGrab(s)
+            s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the exit stamps the steel the line left
             s.grind = null
             s.tell = 0   // #3941 slice 149 — leaving the steel clean retires the warning: an air bail after this says tell:0, honest — no live meter was speaking
             s.grindCd = 0.3
@@ -1467,6 +1495,7 @@ export function step(s, input, dt = 1 / 60) {
             ev(s, 'ollie')
         } else if (s.grind.t <= 0 || s.grind.t >= 1) {
             commitGrindGrab(s)
+            s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the end pop stamps the steel too; the link is the air between, not the ride
             s.grind = null
             s.tell = 0   // #3941 slice 149 — the rail ended; the warning ends with it (#3289's own exit discipline)
             s.grindCd = 0.4
