@@ -351,26 +351,42 @@ const SonarGame = () => {
                     ctx.fillRect(px - TS * 0.4, py - TS * 0.4, TS * 1.8, TS * 1.8)
                 }
             }
-            // #2367: the wavefront as a SHAPE. A faint ring expands from every
-            // live ping at the sim's own wave speed (with a short trail), closing
-            // when its last bucket lands. It teaches the ring→distance mapping the
-            // #2365 heat cue leans on: the ring is out there, the walls answer
-            // when it gets back. Decorative — cells still light solely by BFS
-            // arrival in sim.js; this circle is drawn from gs.pings (the fact
-            // that YOU made a sound), never from eel truth.
+            // #2367: the wavefront as a SHAPE. It expands from every live ping at
+            // the sim's own wave speed, closing when its last bucket lands. It
+            // teaches the ring→distance mapping the #2365 heat cue leans on: the
+            // wave is out there, the walls answer when it gets back.
+            // #7373 rank 1: the front and its trail used to be four thin stroke
+            // circles — over open water they read as isolated blue dashes adrift
+            // from the light they announce. Now ONE soft band rides the front: a
+            // radial gradient whose crest sits at the wave radius, the trail
+            // folded into an asymmetric wake behind it (long lift, quick fall),
+            // drawn additive so it glows across black water and adds to lit
+            // ground alike. One expanding wavefront, not a wireframe. Decorative
+            // — cells still light solely by BFS arrival in sim.js; this is drawn
+            // from gs.pings (the fact that YOU made a sound), never from eel truth.
             for (const p of gs.pings) {
                 const k = t - p.t0
                 if (k < 0 || k > p.maxK + RING_TRAIL) continue
                 const fade = 1 - k / (p.maxK + RING_TRAIL + 1)
                 const sx = cx(p.src) * TS + 8, sy = cy(p.src) * TS + 8
-                const lead = Math.min(k, p.maxK)
-                ctx.lineWidth = 2
-                ctx.strokeStyle = `rgba(140,230,255,${(0.55 * fade).toFixed(3)})`
-                ctx.beginPath(); ctx.arc(sx, sy, lead * CFG.waveSpeed * TS + 4, 0, Math.PI * 2); ctx.stroke()
-                for (let tr = 1; tr <= RING_TRAIL && k - tr >= 0; tr++) {
-                    ctx.strokeStyle = `rgba(140,230,255,${(0.55 * fade * (1 - tr / (RING_TRAIL + 1))).toFixed(3)})`
-                    ctx.beginPath(); ctx.arc(sx, sy, (lead - tr * 0.7) * CFG.waveSpeed * TS + 4, 0, Math.PI * 2); ctx.stroke()
-                }
+                const lead = Math.min(k, p.maxK) * CFG.waveSpeed * TS
+                const tail = RING_TRAIL * 0.7 * CFG.waveSpeed * TS
+                const r0 = lead + TS * 0.7
+                const r1 = Math.max(1, lead - tail)
+                const g = ctx.createRadialGradient(sx, sy, r1, sx, sy, r0)
+                g.addColorStop(0, 'rgba(140,230,255,0)')
+                g.addColorStop(0.5, `rgba(120,210,250,${(0.05 * fade).toFixed(3)})`)
+                g.addColorStop(0.86, `rgba(150,235,255,${(0.42 * fade).toFixed(3)})`)
+                g.addColorStop(1, 'rgba(140,230,255,0)')
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter'
+                ctx.fillStyle = g
+                ctx.beginPath(); ctx.arc(sx, sy, r0, 0, Math.PI * 2); ctx.fill()
+                // the crest: a thin bright rim so the front keeps an edge
+                ctx.strokeStyle = `rgba(170,240,255,${(0.55 * fade).toFixed(3)})`
+                ctx.lineWidth = 1.5
+                ctx.beginPath(); ctx.arc(sx, sy, lead, 0, Math.PI * 2); ctx.stroke()
+                ctx.restore()
             }
             // vent: a swirl the sonar actually touched. #2367: it RIPPLES only
             // while the knowledge is fresh — a front arrived within CFG.swirlFresh
@@ -404,8 +420,23 @@ const SonarGame = () => {
                 const c = gs.pearls[i]
                 const px = cx(c) * TS, py = cy(c) * TS
                 if (sig === 2) {
-                    ctx.fillStyle = 'rgba(255,220,240,0.85)'
-                    ctx.beginPath(); ctx.arc(px + 8, py + 8, 3.5, 0, Math.PI * 2); ctx.fill()
+                    // #7373 rank 2: lustre. A flat alpha dot had no sphere read —
+                    // now a radial body (white core → rose → deep shadow rim), a
+                    // cool counter-light arc on the shadow side so the bead reads
+                    // as LIT by the sonar flash rather than self-emitting, and the
+                    // old glint kept. Iridescence stays inside the pearl palette
+                    // (pink/white/ice): no new hues.
+                    const bx = px + 8, by = py + 8
+                    const body = ctx.createRadialGradient(bx - 1.2, by - 1.4, 0.4, bx, by, 3.8)
+                    body.addColorStop(0, 'rgba(255,250,252,0.95)')
+                    body.addColorStop(0.45, 'rgba(255,214,236,0.9)')
+                    body.addColorStop(0.85, 'rgba(228,150,196,0.85)')
+                    body.addColorStop(1, 'rgba(150,90,140,0.6)')
+                    ctx.fillStyle = body
+                    ctx.beginPath(); ctx.arc(bx, by, 3.8, 0, Math.PI * 2); ctx.fill()
+                    ctx.strokeStyle = 'rgba(160,220,255,0.35)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.arc(bx, by, 3.4, Math.PI * 0.15, Math.PI * 0.75); ctx.stroke()
                     ctx.fillStyle = '#fff'
                     ctx.fillRect(px + 6, py + 5, 2, 2)
                 } else {
