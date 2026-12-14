@@ -65,8 +65,15 @@ const PHOSPHORS = {
     // screen-doors the prose. A real P3 face stays black with a faint grain,
     // so the amber tube rides the same law at its own alphas: the beam glow
     // still registers, the floor stays black.
-    grain: [0.05, 0.032, 0.014],
-    haze: [0.045, 0.012],
+    // #7210: the QA rung-7 pass measured #6539's over-correction — at these
+    // alphas the amber face read as a dead void at d1 (centre-haze luminance
+    // ~3% against the P1's ~6.5%, lattice invisible), while the sibling's
+    // equal-boost A/B showed the lit glass it was meant to keep. The law is
+    // unchanged — glow registers, floor stays black — the alphas simply move
+    // back up to it, short of the P1 pair that went brown: haze 0.045 -> 0.075
+    // (~5.5% luminance), grain 0.05/0.032/0.014 -> 0.07/0.045/0.02.
+    grain: [0.07, 0.045, 0.02],
+    haze: [0.075, 0.018],
     commandClass: 'font-bold',
     commandStyle: { color: '#ffe9a8', textShadow: '0 0 6px rgba(255, 233, 168, 0.55)' },
     systemClass: 'italic',
