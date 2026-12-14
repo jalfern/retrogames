@@ -52,6 +52,18 @@ deadline=$(( $(date +%s) + WAIT ))
 misses=0
 api=""
 while :; do
+    # #7267 — a PR that conflicts with main NEVER gets a pull_request run:
+    # GitHub cannot build refs/pull/N/merge, so `static` stays silent forever
+    # and the wait below would freeze into its full timeout before refusing.
+    # Read mergeability each poll; an explicit conflict refuses at once with
+    # the recovery. null (GitHub still computing — or never computing, which
+    # is what a dropped event looks like) is not a verdict: only false.
+    m=$(gh pr view --json mergeable --jq '.mergeable' 2>/dev/null) || m=""
+    [[ "$m" == "null" ]] && m=""
+    if [[ "$m" == "false" ]]; then
+        echo "forge-merge: PR is dirty — it conflicts with main, and a conflicting PR never gets pull_request runs (#7267). Rebase onto origin/main, push, and re-run." >&2
+        exit 1
+    fi
     # A missing `static` entry must read as NO ENTRY: `[][0].state` on an empty
     # rollup makes jq print the string "null", which is indistinguishable from a
     # state by `-z` alone (and a dropped pull_request event looks exactly like
