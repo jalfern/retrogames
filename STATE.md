@@ -28,8 +28,8 @@ allowance). Slot c's copy parks via `statepark.mjs park c`.
   `/priority` on the new queue items; no Jon replies on #7395.
 - **Merge**: `scripts/forge-merge.sh` from the worktree — main-ok (nightly
   success) → waited the required `static` → squash-merge `847ab66` (16:08:59Z,
-  #7395 auto-closed) → cleanup: remote branch deleted, lane re-detached at
-  origin/main, local branch deleted; worktree KEPT (#7359).
+  #7395 auto-closed) → mergeclean completed the cleanup gh skips (#3013):
+  remote branch deleted, lane worktree REMOVED, local branch deleted.
 - **Prod proof, two lessons**: (1) the apex `https://jalfern.com/retrogames/`
   308-redirects to `www.jalfern.com` — 20 probes died on the 15-byte
   "Redirecting..." body until I read it instead of guessing; `curl -L` fixed
@@ -94,11 +94,12 @@ stays unscouted in `scout-log.json`; the picker re-answers next tick.
 
 ## Handoff facts
 
-- Slot c worktree `retrogames-forge-bb-pilot-ceiling`: **KEPT** — mergeclean
-  re-detached it at `847ab66` and deleted the local branch; clean and
-  reusable (#7359).
-- Main checkout: detached at origin/main (`3dac13d` + this STATE commit),
-  clean tree.
+- Slot c worktree `retrogames-forge-bb-pilot-ceiling`: **PRUNED, not kept** —
+  forge-merge's mergeclean removed it after the merge (#3013 path; the same
+  correction slot e filed for gc-edge in `2201eba`). No surviving lane
+  worktree; a future session opens a fresh one under `~/Dev/forge-worktrees/`.
+- Main checkout: detached at origin/main — the slot-c STATE (`9e3b252`) plus
+  this correction on top, clean tree.
 - Dev port **5181**: NOT started this session — the item was a merge-resume
   and the prod proof ran against the live site; nothing to stop (no devstop
   needed). Never pkill -f; another lane's port is never touched.
