@@ -282,6 +282,10 @@ export default function RobotLab() {
             // won/lost screens; goalFlash names the chip that just landed.
             const [result, setResult] = useState(null)
             const [goalFlash, setGoalFlash] = useState(null)
+            // #7257 item 1: the goal payoff toast — names the landed goal and
+            // its payout at the hand for ~1.3 s (the chip flash alone reads as
+            // noise on a phone at arm's length).
+            const [goalToast, setGoalToast] = useState(null)
             const [runs, setRuns] = useState(() => episodeStats())
             const [wristOn, setWristOn] = useState(true)
             const phaseRef = useRef('attract')
@@ -585,6 +589,13 @@ export default function RobotLab() {
         let prevGoals = {}
         let prevGoalsN = 0
         let goalFlashTimer = 0
+        // #7257 polish pass: goal-toast fuse, the last-10s urgency tick driver,
+        // and the per-run peaks the end-screen recap reports (slips ride st).
+        let goalToastTimer = 0
+        let prevLeftS = null
+        let urgencyTicks = 0
+        let peakTorque = 0
+        let peakStrain = 0
         let whineT = 0
         const fall = { crate: null, can: null }
         // #5142 prop-side juice: drawer slide rumble + latch clunks, with
@@ -611,6 +622,8 @@ export default function RobotLab() {
             prevHeld = null
             prevGoals = {}; prevGoalsN = 0 // #7237
             clearTimeout(goalFlashTimer); setGoalFlash(null); setResult(null) // #7237
+            clearTimeout(goalToastTimer); setGoalToast(null) // #7257
+            prevLeftS = null; urgencyTicks = 0; peakTorque = 0; peakStrain = 0 // #7257
             fall.crate = null; fall.can = null
             prevDrawerZ = null; prevClosed = { drawer: null, door: null }; rumbleT = 0
             propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0; propFx.slams = 0
@@ -721,10 +734,33 @@ export default function RobotLab() {
                                 setGoalFlash(fresh)
                                 clearTimeout(goalFlashTimer)
                                 goalFlashTimer = setTimeout(() => setGoalFlash(null), 650)
+                                // #7257 item 1: name the goal and its payout — the
+                                // chip flash is 6px of chrome on a phone; this is
+                                // the payoff landing where the eyes already are.
+                                const row = GOAL_ROWS.find((r) => r[0] === fresh)
+                                if (row) {
+                                    setGoalToast({ lbl: row[1], pts: row[2] })
+                                    clearTimeout(goalToastTimer)
+                                    goalToastTimer = setTimeout(() => setGoalToast(null), 1300)
+                                }
                             }
                             prevGoals = { ...st.goals }
                         }
                         prevGoalsN = gNow
+                        // #7257 item 3 fuel: per-run peaks for the end-screen recap.
+                        peakTorque = Math.max(peakTorque, Math.abs(st.torque.yaw), Math.abs(st.torque.phi1), Math.abs(st.torque.phi2), Math.abs(st.torque.gamw))
+                        peakStrain = Math.max(peakStrain, st.baseStrainN ?? 0)
+                        // #7257 item 2: the last-10s urgency layer — a per-second
+                        // tick under the servo whine (louder + higher on the final
+                        // three), so the climax is audible with the eyes elsewhere.
+                        const leftS = Math.ceil((WIN_TICKS - st.tick) / 60)
+                        if (leftS > 0 && leftS <= 10 && leftS !== prevLeftS) {
+                            prevLeftS = leftS
+                            urgencyTicks++
+                            const final = leftS <= 3
+                            audioController.playTone(final ? 1420 : 1180, 0.045, 'square', final ? 0.20 : 0.12)
+                            audioController.playTone(520, 0.03, 'sine', 0.07, 0.012)
+                        }
                         whineT++
                         if (whineT % 6 === 0) {
                             const e = Math.max(Math.abs(st.torque.yaw), Math.abs(st.torque.phi1), Math.abs(st.torque.phi2), Math.abs(st.torque.gamw))
@@ -799,7 +835,7 @@ export default function RobotLab() {
                             ep = null
                             setPhase('won')
                             // #7237: freeze the payout for the won screen
-                            setResult({ score: st.score, goals: { ...st.goals }, left: Math.max(0, Math.ceil((WIN_TICKS - st.tick) / 60)) })
+                            setResult({ score: st.score, goals: { ...st.goals }, left: Math.max(0, Math.ceil((WIN_TICKS - st.tick) / 60)), slips: st.slips, strain: peakStrain, torque: peakTorque }) // #7257 item 3: recap fuel
                             watchingRef.current = false; setWatching(false) // #1637 the shift is over — the wheel is yours again
                             audioController.playSweep(440, 880, 0.3)
                         } else if (st.timeout && ep.ticks > 0) {
@@ -809,7 +845,7 @@ export default function RobotLab() {
                             ep = null
                             setPhase('lost')
                             // #7237: freeze the payout for the lost screen
-                            setResult({ score: st.score, goals: { ...st.goals }, left: Math.max(0, Math.ceil((WIN_TICKS - st.tick) / 60)) })
+                            setResult({ score: st.score, goals: { ...st.goals }, left: Math.max(0, Math.ceil((WIN_TICKS - st.tick) / 60)), slips: st.slips, strain: peakStrain, torque: peakTorque }) // #7257 item 3: recap fuel
                             watchingRef.current = false; setWatching(false) // #1637 the shift is over
                             audioController.playSweep(300, 110, 0.5)
                         }
@@ -912,6 +948,9 @@ export default function RobotLab() {
                 },
                 watchSfx: watchSfxLog,
                 propFx: () => ({ ...propFx }),
+                // #7257 item 2: the last-10s urgency layer's fire count + current
+                // whole seconds left, so a QA probe can prove the tick drove.
+                urgency: () => ({ ticks: urgencyTicks, left: prevLeftS }),
                 // #7134 fire the hard-slam cue on demand (QA photography; the
                 // hammer itself is harness-only, so nothing in-game triggers it).
                 slam: () => {
@@ -940,6 +979,7 @@ export default function RobotLab() {
             unmountDbg()
             clearTimeout(ngTimer)
             clearTimeout(goalFlashTimer) // #7237
+            clearTimeout(goalToastTimer) // #7257
             if (window.__robotTest) delete window.__robotTest
             renderer.dispose()
         }
@@ -966,7 +1006,9 @@ export default function RobotLab() {
                         (<=8 ticks in) the prose line still carries the task. */}
                     {tq ? (
                         <>
-                            <div className={`text-[13px] font-bold leading-5 ${tq.lf <= 10 ? 'text-amber-300' : 'text-emerald-200'}`}>TIME {tq.lf} · SCORE {tq.sc}/{GOAL_TOTAL}</div>
+                            {/* #7257 item 2: under 10 s the clock strip pulses with
+                                the per-second tick — amber alone is easy to miss. */}
+                            <div className={`text-[13px] font-bold leading-5 ${tq.lf <= 10 ? 'animate-pulse text-amber-300' : 'text-emerald-200'}`}>TIME {tq.lf} · SCORE {tq.sc}/{GOAL_TOTAL}</div>
                             <GoalChips goals={tq.gl} flashKey={goalFlash} />
                         </>
                     ) : (
@@ -1040,6 +1082,9 @@ export default function RobotLab() {
                     {result && (
                         <>
                             <div className="mt-2 text-sm text-white">SCORE {result.score} · TIME LEFT {result.left}s</div>
+                            {/* #7257 item 3: one-line shift recap — the same numbers
+                                the HUD streamed, closed out against the saved episode. */}
+                            <div className="mt-1 text-[11px] text-slate-400">SHIFT RECAP · SLIPS {result.slips} · PEAK STRAIN {result.strain.toFixed(1)} N · TORQUE PEAK {result.torque.toFixed(0)}%</div>
                             <div className="mt-3"><GoalChips goals={result.goals} /></div>
                         </>
                     )}
@@ -1053,6 +1098,9 @@ export default function RobotLab() {
                     {result && (
                         <>
                             <div className="mt-2 text-sm text-white">SCORE {result.score}/{GOAL_TOTAL} · {Object.values(result.goals).filter(Boolean).length}/{GOAL_ROWS.length} GOALS</div>
+                            {/* #7257 item 3: same recap on the timeout screen — the
+                                shift still happened, and the episode is still saved. */}
+                            <div className="mt-1 text-[11px] text-slate-400">SHIFT RECAP · SLIPS {result.slips} · PEAK STRAIN {result.strain.toFixed(1)} N · TORQUE PEAK {result.torque.toFixed(0)}%</div>
                             <div className="mt-3"><GoalChips goals={result.goals} /></div>
                         </>
                     )}
@@ -1062,6 +1110,13 @@ export default function RobotLab() {
             {paused && <PauseOverlay game={entry} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
             {/* #1624 WATCH — the arm runs the proven task script. */}
             {phase === 'play' && watching && <WatchToast className="absolute z-50" />}
+            {/* #7257 item 1: the goal-payoff toast — "CRATE IN +100" where the
+                hand already is, ~1.3 s, pointer-through. */}
+            {phase === 'play' && goalToast && (
+                <div className="absolute top-10 left-1/2 -translate-x-1/2 bg-black/85 border border-emerald-400 text-emerald-200 font-mono text-xs tracking-widest px-4 py-2 rounded pointer-events-none z-50 uppercase">
+                    {goalToast.lbl} <span className="text-white">+{goalToast.pts}</span>
+                </div>
+            )}
             {noGuide && (
                 <div className="absolute top-10 left-1/2 -translate-x-1/2 bg-black/85 border border-amber-500 text-amber-100 font-mono text-xs tracking-widest px-4 py-2 rounded pointer-events-none z-50 uppercase text-center">
                     {NO_GUIDE}
