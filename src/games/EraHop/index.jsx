@@ -55,6 +55,7 @@ const EraHopGame = () => {
         const keys = { up: false, down: false, left: false, right: false, a: false }
         let shake = 0
         let flash = 0
+        let hopFx = null
         let popups = []
         let parts = []
         let booms = []
@@ -102,6 +103,10 @@ const EraHopGame = () => {
                 } else if (e.t === 'transform') {
                     flash = 16
                     shake = 10
+                    // #7476 item 3: the hop is a time-machine event — the old
+                    // sky gives way to the new one row by row, the era plate
+                    // split-flaps over. The sim already flipped; this is paint.
+                    hopFx = { t: 0, total: 50, from: s.era === 2 ? 1 : 2, to: s.era }
                     rumble(250, 1)
                     burst(s.player.x, s.player.y, '#fff8d8', 18, 1.6)
                     say('ERA II — THE MACH YEARS', '#58d8f0')
@@ -139,6 +144,7 @@ const EraHopGame = () => {
             booms = []
             shake = 0
             flash = 0
+            hopFx = null
             keys.up = keys.down = keys.left = keys.right = keys.a = false
             setFinalInfo(null)
             setSc('play')
@@ -146,7 +152,7 @@ const EraHopGame = () => {
 
         // the attract demo is the graduated proof run: seed 1, the bot flies —
         // deterministic, so the attract never differs
-        const buildDemo = () => { demo = makeGame({ seed: 1 }) }
+        const buildDemo = () => { demo = makeGame({ seed: 1 }); hopFx = null }
 
         // ---------------------------------------------------- paint ----
         const paint = () => {
@@ -157,7 +163,7 @@ const EraHopGame = () => {
             }
             const s = screenRef.current === 'attract' ? demo : gs
             if (!s) { ctx.restore(); return }
-            paintWorld(ctx, s, s.tick)
+            paintWorld(ctx, s, s.tick, hopFx)
             if (s.ring) drawRing(ctx, s.ring.x, s.ring.y, s.ring.t)
             for (const h of s.hornets) {
                 const hd = Math.hypot(h.vx, h.vy) > 0.1 ? Math.atan2(h.vy, h.vx) : 0
@@ -193,12 +199,13 @@ const EraHopGame = () => {
                 p.y -= 0.2; p.ttl--
                 text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, p.y, p.ttl > 34 ? p.col : '#787878', 2)
             }
-            paintHud(ctx, s)
+            paintHud(ctx, s, hopFx)
             if (flash > 0) {
                 ctx.fillStyle = `rgba(248,248,255,${(flash / 26).toFixed(3)})`
                 ctx.fillRect(0, 0, W, H)
                 flash--
             }
+            if (hopFx && ++hopFx.t > hopFx.total) hopFx = null
             ctx.restore()
         }
 
@@ -307,6 +314,15 @@ const EraHopGame = () => {
                 start: () => startPlay(),
                 hash: () => (gs ? stateHash(gs) : 0),
                 gameTime: () => (gs ? gs.tick / 60 : 0),
+                setEra: (era) => {
+                    // DEV-only visual proof hook: flip the era as if the ring
+                    // was taken — the sim is not stepped, the shell paints the
+                    // new sky with the hop stutter (#7476 item 3 screenshots).
+                    if (!gs || gs.end) return
+                    const from = gs.era
+                    gs.era = era
+                    hopFx = { t: 0, total: 50, from, to: era }
+                },
                 simSleep: (secs) => new Promise((res) => {
                     const target = gs ? gs.tick + Math.round(secs * 60) : 0
                     const iv = setInterval(() => {

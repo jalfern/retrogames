@@ -88,8 +88,15 @@ which is exactly why the pin counts bolts across a window instead of one gap.)
 - **More scout kinds**: slice 1 has one HORNET type (orbit-then-dive). The
   original's roster escalates — a straight-line charger, a bomber that
   shadows, a saucer that crosses the seam in arcs.
-- **Real stage backdrops per era**: the canopy rows and jet-lane lights are
+- **Real stage backdrops per era**: the canopy rows and jet-lane lights were
   stubs of the original's painted stages (sea, city, mountain, space).
+  **STRUCK — shipped this session (#7476 item 3)**: each era now owns a
+  painted stage — dusk over ridge and crop field with the scan-lined sun
+  (CANOPY YEARS), stratosphere night with crescent moon, cirrus and the
+  lit city grid below (MACH YEARS) — and the ring-take is a time-machine
+  event: the old sky gives way row by row to the new one, the reveal
+  frontier tearing, the era plate split-flapping over. Still short of the
+  original's sea/mountain/space set — the two eras we have each own one.
 - **Engine voice between shots**: no sustained-voice primitive in
   AudioController yet — the craft are silent in cruise; a prop whir / jet
   roar loop is a gap (ART.md wants a sound on every action; cruise is one).

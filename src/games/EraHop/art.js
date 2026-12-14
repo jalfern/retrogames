@@ -68,57 +68,208 @@ const CLOUDS = (() => {
   }))
 })()
 
-// ------------------------------------------------------------- world ----
-export function paintWorld(ctx, s, tick) {
-  // black sky — the sprites pop the way the cabinet's did
-  ctx.fillStyle = '#000000'
-  ctx.fillRect(0, 0, W, H)
+// ------------------------------------------------- the era backdrops ----
+// #7476 item 3: one painted stage per era, the way the cabinet's painted
+// stages were the memory. Each era gets a cached parallax layer, 2W wide so
+// the drift wraps seamlessly (a W-wide window is always drawn from [off,
+// off+W) inside it). Built lazily on first paint, seeded, never rng-fed by
+// the sim. CANOPY YEARS: dusk over ridge and crop field. MACH YEARS:
+// stratosphere night — crescent moon, cirrus, the city grid far below.
+let canopyLayer = null
+let machLayer = null
 
-  // stars (twinkle is juice: a pure function of tick, no rng)
-  for (const st of STARS) {
-    const a = st.b * (0.55 + 0.45 * Math.sin((tick + st.ph) * 0.045))
-    ctx.fillStyle = s.era === 2 ? `rgba(168,224,248,${a.toFixed(3)})` : `rgba(240,238,220,${a.toFixed(3)})`
-    ctx.fillRect(st.x | 0, st.y | 0, 1, 1)
-  }
-
-  if (s.era === 1) {
-    // THE CANOPY YEARS: crop fields below — dark olive rows, and cloud wisps
-    // drifting east. Subtle: the field is the game, the sky is the set.
-    ctx.fillStyle = '#131a0c'
-    ctx.fillRect(0, H - 34, W, 34)
-    ctx.fillStyle = '#1b2412'
-    for (let y = H - 30; y < H; y += 6) {
-      const off = Math.sin(y * 1.7) * 3
-      ctx.fillRect(0, y + (off | 0) * 0, W, 1)
+function buildCanopyLayer() {
+  const c = document.createElement('canvas')
+  c.width = W * 2
+  c.height = H
+  const g = c.getContext('2d')
+  const rng = makeRng(0x5eed1)
+  // far ridge — two sine-mixed hill bands, dark against the dusk
+  const ridge = (base, amp, f1, f2, ph, col) => {
+    g.fillStyle = col
+    for (let x = 0; x < W * 2; x += 2) {
+      const h = amp * (0.6 + 0.4 * Math.sin(x * f1 + ph)) + amp * 0.5 * Math.sin(x * f2 + ph * 2)
+      g.fillRect(x, base - Math.max(2, h | 0), 2, H - base + Math.max(2, h | 0))
     }
-    ctx.fillStyle = '#232d16'
-    for (let x = 6; x < W; x += 24) ctx.fillRect(x + ((tick * 0.02) | 0) % 3, H - 33, 1, 33)
+  }
+  ridge(H - 40, 11, 0.021, 0.047, 1.3, '#141d29')
+  ridge(H - 33, 8, 0.033, 0.071, 4.1, '#18251c')
+  // the crop field: furlow rows with perspective spacing, posts every 24px
+  g.fillStyle = '#131a0c'
+  g.fillRect(0, H - 26, W * 2, 26)
+  for (let i = 0; i < 7; i++) {
+    const y = H - 24 + i * i * 0.55 + i * 2
+    g.fillStyle = i % 2 ? '#1b2412' : '#202a14'
+    g.fillRect(0, y | 0, W * 2, 1 + (i > 3 ? 1 : 0))
+  }
+  g.fillStyle = '#232d16'
+  for (let x = 6; x < W * 2; x += 24) g.fillRect(x, H - 25, 1, 6)
+  // a few field lights — the farm that never sleeps, warm pixels in the dark
+  g.fillStyle = '#f8b040'
+  for (let i = 0; i < 10; i++) {
+    g.fillRect((rng() * W * 2) | 0, H - 22 + ((rng() * 18) | 0), 1, 1)
+  }
+  return c
+}
+
+function buildMachLayer() {
+  const c = document.createElement('canvas')
+  c.width = W * 2
+  c.height = H
+  const g = c.getContext('2d')
+  const rng = makeRng(0xc1e7)
+  // cirrus — thin high wisps, broken into segments so they read as wind
+  for (let i = 0; i < 5; i++) {
+    const y = 26 + i * 30 + ((rng() * 8) | 0)
+    let x = rng() * 60
+    while (x < W * 2) {
+      const len = 30 + rng() * 70
+      g.fillStyle = `rgba(150,190,225,${(0.08 + rng() * 0.08).toFixed(3)})`
+      g.fillRect(x | 0, y, len | 0, 1)
+      if (rng() < 0.5) g.fillRect((x + 6) | 0, y - 1, (len * 0.6) | 0, 1)
+      x += len + 20 + rng() * 80
+    }
+  }
+  // the city grid far below — blocks with lit windows, streets between
+  g.fillStyle = '#070b14'
+  g.fillRect(0, H - 24, W * 2, 24)
+  for (let bx = 0; bx < W * 2; bx += 18) {
+    const bh = 6 + ((rng() * 14) | 0)
+    g.fillStyle = '#0c1322'
+    g.fillRect(bx + 2, H - bh, 13, bh)
+    for (let wy = H - bh + 2; wy < H - 2; wy += 3) {
+      for (let wx = bx + 3; wx < bx + 14; wx += 3) {
+        const r = rng()
+        if (r < 0.4) continue
+        g.fillStyle = r < 0.75 ? '#f8d030' : r < 0.92 ? '#58d8f0' : '#e87840'
+        g.fillRect(wx, wy, 1, 1)
+      }
+    }
+  }
+  return c
+}
+
+// draw one era's whole sky (base, stars, layer, moving bits) — the hop
+// transition renders the destination era through this into a scratch canvas
+function drawEraSky(ctx, era, tick) {
+  if (era === 1) {
+    // THE CANOPY YEARS: dusk — deep blue overhead falling to a burnt horizon,
+    // the scan-lined sun low over the ridge, cloud wisps drifting east.
+    const grad = ctx.createLinearGradient(0, 0, 0, H)
+    grad.addColorStop(0, '#0b1020')
+    grad.addColorStop(0.55, '#1c1626')
+    grad.addColorStop(0.8, '#3a2430')
+    grad.addColorStop(1, '#5a3428')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, W, H)
+    // early stars only in the upper sky — none over the fields
+    for (const st of STARS) {
+      if (st.y > H - 78) continue
+      const a = st.b * (0.55 + 0.45 * Math.sin((tick + st.ph) * 0.045))
+      ctx.fillStyle = `rgba(240,238,220,${a.toFixed(3)})`
+      ctx.fillRect(st.x | 0, st.y | 0, 1, 1)
+    }
+    // the retro sun: a disc with scan gaps across its lower half
+    const sx = 232, sy = H - 62
+    ctx.fillStyle = '#f8b040'
+    ctx.beginPath()
+    ctx.arc(sx, sy, 15, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#3a2430'
+    ctx.fillRect(sx - 16, sy + 3, 32, 2)
+    ctx.fillRect(sx - 16, sy + 8, 32, 2)
+    ctx.fillRect(sx - 16, sy + 12, 32, 3)
+    // ridge + fields drift slow (the layer), clouds drift over them
+    if (!canopyLayer) canopyLayer = buildCanopyLayer()
+    const off = (tick * 0.12) % W
+    ctx.drawImage(canopyLayer, -off | 0, 0)
     for (const c of CLOUDS) {
       const cx = (c.x + tick * c.sp) % (W + 70) - 35
-      ctx.fillStyle = 'rgba(38,44,52,0.5)'
+      ctx.fillStyle = 'rgba(120,90,80,0.4)'
       ctx.fillRect(cx, c.y, c.w, 3)
       ctx.fillRect(cx + 6, c.y - 2, c.w - 14, 2)
       ctx.fillRect(cx + 4, c.y + 3, c.w - 10, 2)
     }
   } else {
-    // THE MACH YEARS: a deeper sky with jet-lane lights along the bottom and
-    // contrail streaks overhead.
+    // THE MACH YEARS: stratosphere night — near-black overhead, a crescent
+    // moon, cirrus and the city grid sliding below, contrails overhead.
     const grad = ctx.createLinearGradient(0, 0, 0, H)
-    grad.addColorStop(0, 'rgba(8,14,32,0.85)')
-    grad.addColorStop(1, 'rgba(4,8,18,0.85)')
+    grad.addColorStop(0, '#04060e')
+    grad.addColorStop(0.6, '#0a1226')
+    grad.addColorStop(1, '#101c32')
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, W, H)
-    ctx.fillStyle = '#16233c'
-    ctx.fillRect(0, H - 12, W, 12)
-    ctx.fillStyle = '#2c4468'
-    for (let x = 8; x < W; x += 32) ctx.fillRect(x, H - 8, 2, 2)
-    ctx.fillStyle = 'rgba(120,160,200,0.16)'
+    for (const st of STARS) {
+      const a = st.b * (0.55 + 0.45 * Math.sin((tick + st.ph) * 0.045))
+      ctx.fillStyle = `rgba(168,224,248,${a.toFixed(3)})`
+      ctx.fillRect(st.x | 0, st.y | 0, 1, 1)
+    }
+    // the crescent moon — a lit disc with the night taking a bite out of it
+    ctx.fillStyle = '#dce8f0'
+    ctx.beginPath()
+    ctx.arc(272, 34, 11, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#04060e'
+    ctx.beginPath()
+    ctx.arc(277, 31, 10, 0, Math.PI * 2)
+    ctx.fill()
+    // cirrus + city drift; the city faster (it is nearer)
+    if (!machLayer) machLayer = buildMachLayer()
+    const off = (tick * 0.22) % W
+    ctx.drawImage(machLayer, -off | 0, 0)
+    // contrail streaks — the era's signature, faster than the cirrus
+    ctx.fillStyle = 'rgba(120,180,220,0.2)'
     for (let i = 0; i < 3; i++) {
       const y = 30 + i * 52
       const x = (W + 120 - ((tick * (0.5 + i * 0.2)) % (W + 120))) - 60
       ctx.fillRect(x, y, 46, 1)
+      ctx.fillRect(x + 8, y + 2, 30, 1)
     }
+    // one night traffic light crossing the low sky, blinking
+    const tx = (tick * 0.35) % (W + 40) - 20
+    ctx.fillStyle = tick % 30 < 15 ? '#f04030' : '#581810'
+    ctx.fillRect(tx | 0, H - 34, 2, 1)
   }
+}
+
+// ------------------------------------------------------------- world ----
+// hop (#7476 item 3): { t, total, from, to } — the time-machine stutter. The
+// old sky holds, then the new one stamps in row by row from the top, the
+// reveal frontier jittering and glowing like a torn window. Render-side only:
+// the sim's era flipped the moment the ring was taken; this is the paint.
+let hopCanvas = null
+
+export function paintWorld(ctx, s, tick, hop) {
+  if (!hop) {
+    drawEraSky(ctx, s.era, tick)
+    return
+  }
+  drawEraSky(ctx, hop.from, tick)
+  if (!hopCanvas) {
+    hopCanvas = document.createElement('canvas')
+    hopCanvas.width = W
+    hopCanvas.height = H
+  }
+  const hg = hopCanvas.getContext('2d')
+  hg.clearRect(0, 0, W, H)
+  drawEraSky(hg, hop.to, tick)
+  const reveal = Math.min(1, hop.t / hop.total)
+  const rows = H / 4
+  for (let r = 0; r < rows; r++) {
+    const th = r / rows
+    if (reveal <= th) continue
+    const y = r * 4
+    const frontier = reveal - th < 0.06
+    // the frontier tears; a few rows past it stutter out of true
+    const jx = frontier
+      ? ((r * 37 + hop.t * 5) % 9) - 4
+      : ((r * 131 + hop.t * 7) % 97 < 6 ? ((r * 17) % 7) - 3 : 0)
+    ctx.drawImage(hopCanvas, 0, y, W, 4, jx, y, W, 4)
+  }
+  // the reveal frontier itself — a bright line sweeping down the window
+  const fy = Math.min(H - 1, Math.floor(reveal * rows) * 4)
+  ctx.fillStyle = 'rgba(248,248,255,0.75)'
+  ctx.fillRect(0, fy, W, 1)
 }
 
 // -------------------------------------------------------------- craft ----
@@ -320,14 +471,22 @@ export function drawBoom(ctx, x, y, age, era) {
 // ---------------------------------------------------------------- HUD ----
 // The top strip keeps the corner-clearance law (#2899): no ink left of x=78
 // or right of x=294 on the top rows — the ARCADE/PAUSE pills own those.
-export function paintHud(ctx, s) {
+// hop (#7476 item 3): while the time-machine stutter plays, the era plate is
+// a split-flap — the old year flips over to the new one, then settles white.
+export function paintHud(ctx, s, hop) {
   text5(ctx, `SCORE ${String(s.score).padStart(6, '0')}`, 84, 5, '#f8f8f8', 1)
   // lives as little x-marks after the score
   for (let i = 0; i < s.lives; i++) {
     text5(ctx, 'x', 84 + 72 + i * 8, 5, s.era === 2 ? '#58d8f0' : '#e8d8a8', 1)
   }
-  const eraTxt = s.era === 2 ? 'ERA II' : 'ERA I'
-  text5(ctx, eraTxt, 190, 5, s.era === 2 ? '#58d8f0' : '#f8d030', 1)
+  let eraTxt = s.era === 2 ? 'ERA II' : 'ERA I'
+  let eraCol = s.era === 2 ? '#58d8f0' : '#f8d030'
+  if (hop && hop.t < 18) {
+    const oldTxt = hop.from === 2 ? 'ERA II' : 'ERA I'
+    if (hop.t % 6 < 3) eraTxt = oldTxt
+    if (hop.t >= 12) eraCol = '#f8f8f8'
+  }
+  text5(ctx, eraTxt, 190, 5, eraCol, 1)
   const waveTxt = `WAVE ${s.wave}`
   text5(ctx, waveTxt, 290 - textWidth(waveTxt, 1), 5, '#a8b0b8', 1)
 }
