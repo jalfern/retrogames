@@ -14,7 +14,7 @@ import { rumble } from '../../components/gamepadMap'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { makeGame, step, stateHash, plan, W, H, FIXED_DT, MAX_SPEED } from './sim.js'
+import { makeGame, step, stateHash, plan, W, H, FIXED_DT } from './sim.js'
 import { paintWorld, paintHud } from './art.js'
 
 const SIM_MS = FIXED_DT
@@ -60,14 +60,15 @@ const LeanMachineGame = () => {
         let shake = 0
         let flash = 0
         let prevWipe = 0
-        let prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
+        let prevOverrun = false
+        let prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0 }
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.leanmachine.top') || 0) || 0 } catch { /* private mode */ }
 
         const startPlay = () => {
             gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
-            prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
-            shake = 0; flash = 0; prevWipe = 0
+            prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0 }
+            shake = 0; flash = 0; prevWipe = 0; prevOverrun = false
             setFinalInfo(null)
             setSc('play')
         }
@@ -120,9 +121,33 @@ const LeanMachineGame = () => {
                 audioController.playTone(1040, 0.14, 'square', 0.09, 0.16)
                 if (live) rumble(120, 1)
             }
-            // the engine note chugs and rises with the revs
+            // the shift blip: a gear change reads as a two-note click — up
+            // climbs, down drops (gated to live play; the contract drive is silent)
+            if (live && s.shifts > prev.shifts) {
+                prev.shifts = s.shifts
+                if (s.shiftDir > 0) {
+                    audioController.playTone(240, 0.04, 'square', 0.05)
+                    audioController.playTone(360, 0.05, 'square', 0.05, 0.03)
+                } else {
+                    audioController.playTone(360, 0.04, 'square', 0.05)
+                    audioController.playTone(240, 0.05, 'square', 0.05, 0.03)
+                }
+            }
+            // the overrun crackle: roll off the throttle above the crackle
+            // speed and the cylinders pop — one pop on the edge, then a
+            // sparse tick while it lasts
+            if (live && s.overrun && !prevOverrun) {
+                audioController.playNoise(0.06, 0.07)
+            }
+            prevOverrun = s.overrun
+            if (live && s.overrun && s.tick % 5 === 0) {
+                audioController.playNoise(0.03, 0.03)
+            }
+            // the engine note chugs and rises with the REVS, not the speed:
+            // the gear band sets the note, the revs its climb, and every gear
+            // up sits a shade deeper — the load layer (#7486 gap 2)
             if (live && s.tick % 6 === 0 && s.speed > 200) {
-                audioController.playTone(46 + (s.speed / MAX_SPEED) * 130, 0.05, 'square', 0.035)
+                audioController.playTone(40 + s.revs * 118 - (s.gear - 1) * 6, 0.05, 'square', 0.035)
             }
         }
 
@@ -252,8 +277,9 @@ const LeanMachineGame = () => {
             reset: (seed) => {
                 contractSeed = seed >>> 0
                 gs = makeGame({ seed: contractSeed })
-                prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
+                prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0 }
                 prevWipe = 0
+                prevOverrun = false
                 keys = { l: false, r: false, u: false, d: false, a: false }
                 setSc('play')
             },

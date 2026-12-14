@@ -55,6 +55,13 @@ const STAGE_SPEED_SHIFT_CAP = 600
 // ---- the crash -------------------------------------------------------------
 export const CRASH_SPEED = 600 // what contact costs you
 export const CRASH_INVULN = 90 // ticks of mercy after a crash
+
+// ---- the gearbox: the engine note's load layer (#7486 gap 2) ----------------
+export const GEARS = 4 // the box has four gears
+const GEAR_SPAN = MAX_SPEED / GEARS // world units of speed per gear band
+const REV_UP = 0.94 // upshift past this rev fraction — and only ON throttle
+const REV_DOWN = 0.22 // downshift below this rev fraction, only OFF throttle
+const OVERRUN_SPEED = 2100 // coasting above this speed crackles off throttle
 export const WIPE_TICKS = 48 // the wipeout: tumble + recovery beat (#7486 gap 2)
 const WIPE_LEAN = 0.82 // mid-tumble the bars are refused — lean only bleeds off
 
@@ -131,6 +138,11 @@ export function makeGame({ seed = 1 } = {}) {
         invuln: 0,
         wipe: 0, // the crash tumble timer (0 = back on the bars)
         stage: 1, // the ramp: stage = 1 + floor(dist / STAGE_LEN)
+        gear: 1, // the box: 1..GEARS; the chug's note rides the revs, not speed
+        revs: 0, // 0..1 — position inside the current gear's speed band
+        shifts: 0, // total gear changes (the audio edge trigger)
+        shiftDir: 0, // +1 up, -1 down — the last shift's direction
+        overrun: false, // coasting above OVERRUN_SPEED: the crackle is live
         // juice timers (cosmetic; derived, never gameplay)
         gateFlash: 0,
         stageFlash: 0,
@@ -174,6 +186,22 @@ export function step(s, pad) {
     else s.speed -= COAST * DT
     if (Math.abs(s.x) > 1.05 && s.speed > OFFROAD_MAX) s.speed -= OFFROAD_DRAG * DT
     s.speed = clamp(s.speed, 0, MAX_SPEED)
+
+    // -- the gearbox: the revs ride the gear band, the note follows the revs --
+    // Upshift needs the throttle held; downshift needs it OFF. The two rules
+    // together kill the oscillation: a downshift lands the revs near 1.0 and
+    // only throttle would ever ask for the gear back.
+    s.revs = clamp((s.speed - (s.gear - 1) * GEAR_SPAN) / GEAR_SPAN, 0, 1)
+    if (pad.up && s.revs > REV_UP && s.gear < GEARS) {
+        s.gear++
+        s.shifts++
+        s.shiftDir = 1
+    } else if (!pad.up && s.revs < REV_DOWN && s.gear > 1) {
+        s.gear--
+        s.shifts++
+        s.shiftDir = -1
+    }
+    s.overrun = !pad.up && !pad.down && s.speed > OVERRUN_SPEED
 
     // -- the lean IS the steering ---------------------------------------------
     // lateral travel is the lean angle times speed — a bike that is not
@@ -304,6 +332,7 @@ export function stateHash(s) {
     const put = (v) => { h = Math.imul(h ^ (Math.round(v * 100) | 0), 0x01000193) }
     put(s.tick); put(s.pos); put(s.x); put(s.lean); put(s.speed)
     put(s.timeLeft); put(s.checks); put(s.score); put(s.invuln); put(s.stage); put(s.wipe)
+    put(s.gear); put(s.revs); put(s.overrun ? 1 : 0)
     put(s.stats.crashes); put(s.stats.overtimes)
     h = Math.imul(h ^ (s.phase === 'over' ? 31 : 17), 0x01000193)
     for (const car of s.cars) {
