@@ -546,3 +546,8 @@ mutation.
 - #470 — visible assign result (grant flash, refusal sound, charge accounting).
   **CLOSED by #470**
 - #1637 — WATCH autopilot replay with sound. **CLOSED by #1637**
+- #3841 — press-preview lag across the nearest boundary. The frame loop now
+  steps the gesture AFTER the sim catch-up, so `gest.aim` is the argmin of
+  the same body state the probe reads; before, the aim named the pre-step
+  column and a walking column could flip the nearest mid-catch-up, lagging
+  the preview by exactly the crossing tick. **CLOSED by #3841**

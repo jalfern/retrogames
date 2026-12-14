@@ -680,6 +680,61 @@ await wait(600)
         }
     }
 
+    // 6. #3841 — the preview names the lemming under the finger AT EVERY
+    // INSTANT, not just at the press. Hold the press and poll while the column
+    // walks: same-direction walkers keep constant spacing, so the pressed
+    // lemming drifts from the frozen press point while the mate behind closes
+    // on it — at delta = s/2 the nearest flips. The engine re-targets every
+    // frame (#432), so the aim must equal this script's recomputation on EVERY
+    // poll. Pre-#3841 the frame stepped the gesture BEFORE its sim catch-up,
+    // so the aim lagged the probe by exactly the crossing tick (repro: aim=#0
+    // while nearest=#1, delta 0.613 vs s/2 0.593, on 10 of 13 polls). The
+    // walker must have its mate BEHIND it (the column extends west) — with the
+    // mate ahead the nearest never flips and the hold proves nothing — and the
+    // polls run back-to-back: the lag window is the gap between the crossing
+    // frame and the next frame's gesture step (~16 ms), so a coarse poll
+    // cadence walks right past it.
+    {
+        let W = null
+        for (let i = 0; i < 40 && !W; i++) {
+            const pro = await tprobe()
+            if (pro.screen !== 'play') break
+            const walkers = (pro.lemmings || []).filter(l => l.live && l.state === 'walk' && l.dir === 1 && l.x > 5.5 && l.x < 12.5)
+            for (const l of walkers) {
+                let md = Infinity
+                for (const o of walkers) if (o.id !== l.id && o.x < l.x - 0.05) md = Math.min(md, l.x - o.x)
+                if (md < 2.6) { W = { l, md }; break }
+            }
+            if (!W) await tpage.waitForTimeout(150)
+        }
+        r.check('#3841: a walker with a mate behind it to hold across the boundary', !!W, W ? `mate d=${W.md.toFixed(2)}` : 'none found')
+        if (W) {
+            const proA = await tprobe()
+            const aF = proA.lemmings.find(l => l.id === W.l.id) || W.l
+            const R4 = await stageRect()
+            const sA = sp(R4, aF), wA = wp(R4, sA)
+            await tDown(sA.x, sA.y)
+            let bad = null, crossed = false
+            const t0 = Date.now()
+            while (!bad && Date.now() - t0 < 2600) {
+                const pro = await tprobe()
+                const A1 = pro.lemmings.find(l => l.id === aF.id)
+                if (!A1 || !A1.live) break
+                const delta = Math.hypot(A1.x - aF.x, (A1.y - 0.5) - (aF.y - 0.5))
+                const n = nearestLive(pro, wA)
+                const alive = pro.lemmings.some(l => l.id === pro.aim?.id && l.live)
+                if (pro.aim && n && alive && pro.aim.id !== n.id) bad = { tick: pro.tick, delta, aim: pro.aim.id, nearest: n.id }
+                if (delta > W.md / 2 + 0.1) crossed = true
+                if (crossed && delta > W.md / 2 + 0.35) break   // the crossing is well behind; no lag seen
+            }
+            await tUp()
+            await tpage.waitForTimeout(200)
+            r.check('#3841: the preview never lags the column across the boundary', !bad,
+                bad ? `tick=${bad.tick} aim=#${bad.aim} nearest=#${bad.nearest} delta=${bad.delta.toFixed(3)} s/2=${(W.md / 2).toFixed(3)}`
+                    : `held past s/2=${(W.md / 2).toFixed(3)} (crossed=${crossed}), aim === nearest on every poll`)
+        }
+    }
+
     r.check('touch: zero page errors on the touch page', terr.length === 0, terr.slice(0, 3).join(' | '))
     await tpage.close()
 }
