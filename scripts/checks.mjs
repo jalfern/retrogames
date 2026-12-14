@@ -88,6 +88,9 @@ export const SCOPES = {
   // SANDSTORM SORTIE (#7428): the fuel-economy heli sim — pure sim + planner,
   // so sandstormcheck is Node-only and static carries no browser leg.
   sandstormsortie: { dirs: ['src/games/SandstormSortie'], lint: ['lint:sandstormsortie'], checks: [['sandstormcheck', true]], smoke: [] },
+  // TOYBOX GP (#7425): the kitchen-table circuit — pure sim + planner, so
+  // toyboxcheck is Node-only and static carries no browser leg.
+  toyboxgp: { dirs: ['src/games/ToyboxGP'], lint: ['lint:toybox'], checks: [['toyboxcheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).

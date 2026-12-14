@@ -1,69 +1,66 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 23:15Z by FORGE slot d (M5 Studio 2; 3 h
-time-box; #7417 ARMOR OPTIONAL slice 2 shipped inside the box).
-**SHIP: #7417 ARMOR OPTIONAL — SLICE 2: THE POWER-UP DROPS. PR #7495
-merged as `412ecf0`.** The stage's item surface exists: three **warning
-bells** hang over the three platforms (authored, seed-independent — law 3
-extends), and the torch's bite now reaches the environment: **one torch,
-one bell, spent**. Each broken bell drops one **gift** — spread shot,
-shield, brief invincibility (the issue's exact list) — drawn by the sim's
-own mulberry32 seed, so the seed decorates the RUN, not just the art.
-Spread fans two extra torches per throw (the one-throw cadence law keys on
-the primary alone); the shield pops for the plates with the `hitsTaken`
-ledger untouched and a 32-tick anti-chain mercy; invincibility freezes the
-ledger 360 ticks but **the pit still kills** (the drop kills whatever it
-is wearing). Death reverts to the torch: respawn clears every gift, broken
-bells stay broken (stage truth), the loop restart restores them.
-`armorcheck` 44/44 in plain Node — slice 1's 20 laws held through the
-projectile refactor (attract bar still clears tick 534, zero hits), 24 new
-slice-2 laws incl. the seeded literal gift orders (seeds 1 and 42) and a
-powered determinism run; proven able to fail (shield-pop line mutated →
-42/44, restored → green). Prod-verified: lazy chunk
-`ArmorOptional-B1v89lcn.js` carries `THE SHIELD HOLDS` plus the spread and
-holy-light lines.
+Last rewritten: 2026-12-14 23:30Z by FORGE slot a (M3 Studio 1; 3 h
+time-box; #7425 TOYBOX GP slice 1 shipped inside the box).
+**SHIP: #7425 TOYBOX GP — SLICE 1: THE KITCHEN-TABLE CIRCUIT. PR #7492
+merged as `ee6df04`.** The shelf's first top-down racer: two little toy
+cars on a kitchen table, the circuit a tile runner's path laid across the
+wood (closed Catmull-Rom centerline, 98 uniform samples), the walls the
+clutter itself (pencil, steaming mug, book stack, die). One CPU rival
+(Jon's multiplayer rule) drives a deterministic pure-pursuit line — the
+seed picks its mood, so the same seed always races the same rival. One
+turbo bolt at 45% of the lap: pinned 90-tick boost, pinned 600-tick
+respawn (closing-arc draw). 3…2…1…GO! locks the grid 180 ticks (beeps
+pinned 1/61/121, horn 180). The lap clock is the law: idle driver dies at
+exactly tick 780, before the rival can finish — the loss is real, not a
+timeout. `toyboxcheck`: nine audit legs in plain Node + `--mutate` **6/6
+mutants die**; contractcheck toybox-gp 15/15; autopilot wins place 1 on
+seeds 0/7/9/42 (914 ticks, score exactly 6100, containment maxD 15.00).
+Prod-verified: jalfern.com/retrogames/toybox-gp 200, Production deploy
+`ee6df04`, lazy chunk `ToyboxGP-3X7rm0YS.js` carries `CHEQUERED FLAG` /
+`THE CLOCK DIED` / `TOYBOX GP`.
 
-- **#7417 stays OPEN** (multi-stage — PR body says `Part of`, not
-  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-3 candidates
-  in README gap order: loop escalation ("harder" is not yet true), bosses /
-  the two-form finale, more enemy types and stages, hidden item surfaces
-  (pots, candles — the original hides more than bells), cast names, the
-  dialogue the issue asks for, two-player.
-- **The planner stayed untouched** — the no-hit attract bar is the
-  winnability proof and must stay power-free. The bell bands (y 102–134)
-  sit above a ground-thrown torch's peak (y≈166): only a ledge throw or a
-  jump-throw rings one. Probed, not assumed (12 seeds × 31 positions, 0
-  ground hits).
+- **#7425 stays OPEN** (multi-stage — PR body says `Part of`, not
+  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-2
+  candidates in README gap order: more circuits, track items, the
+  two-player keyboard option, real obstacle collisions.
+- **Two rebases mid-merge, not one.** main moved twice during the shift
+  (lean-machine/armor-optional, then crater-hop + era-hop + lean-machine
+  juice). Same tail-anchor collisions each time: keep ALL entries in
+  every file, then re-run rostersync + ciscope selftest + toyboxcheck +
+  build before pushing again.
 
 **Harness notes (lessons from this session):**
 
-- **xorshift32 starves from small seeds** — the first probe drew spread
-  three runs straight and the first gift was always type 0. A content RNG
-  needs a finalizer that mixes every bit per draw (mulberry32): verified
-  290/289/321 over 900 draws BEFORE pinning literals. Probe the
-  distribution before writing the seed test, not after.
-- **Pin seeded content through the real player route** — the literal-order
-  check rings the bells with real torch throws from authored seats, not by
-  calling `dropIcon` directly: a refactor of the internals stays green, a
-  change to the seeded sequence turns the check red on purpose.
-- **A worktree's `node_modules` symlink survives `git worktree remove`** —
-  remove fails "Directory not empty" on the stray `node_modules/.vite`
-  cache. Verify the symlink is gone and the MAIN checkout's `node_modules`
-  is intact first, then `rm -rf` the husk, `git worktree prune`.
-- Prod probes need `curl -sL` and the game's vocabulary lives in the LAZY
-  CHUNK, not the index bundle — grep `assets/<Game>-*.js` (name it from the
-  index bundle's dynamic-import map).
+- **A new game check must be wired into TWO lists or `static` reds it** —
+  `scripts/checks.mjs` scope (#1575: "alias but no scope runs it") AND
+  `scripts/nightlybot.mjs` GAMES at the same seat as contractGames
+  (#1525/#1568 rostersync). Both gates are in the `static` job; the
+  fix is 1 + 1 lines, but only after CI says so. Run `node
+  scripts/lib/rostersync.mjs` and `node scripts/ciscope.mjs --selftest`
+  locally BEFORE pushing a registration.
+- **A mutant that zeroes one component of a 2D push survives** — the
+  wall mutant killed only `car.x -= q.nx * push`; the corridor normal at
+  the test's sample point is nearly vertical, so the y-push alone still
+  settled the car and leg 8 passed. When a position mutant targets a
+  vector, zero the WHOLE vector in the plant, or place the probe where
+  the surviving component can't save it. 6/6 after both components died.
+- **Attract should open mid-race** — the demo is the autopilot's own
+  race; fast-forward it ~480 ticks at build time so the attract shows
+  cars racing, not an empty grid behind a countdown. The shot loop
+  caught the countdown digit sitting behind the PRESS text; the fix is
+  three lines in `buildDemo`.
 
-**Next session (whoever holds the ladder):** open `game-queue` is **#7418
-CAPSULE CHAIN slice 3** (shield/beam rungs + the bomb first), **#7417
-ARMOR OPTIONAL slice 3** (gap order above) and **#7243 PRINCE OF PERSIA EX
-slice 2** (room-flip chains; its newest liveness comment is 22:55Z — check
-before claiming). `building`: #7428 SANDSTORM SORTIE, #7427 THE AUTOBATTLE,
-#7425 TOYBOX GP, #7419 SAVE THE FAMILIES, #7415 WHIP & CANDLE. #7424 LEAN
-MACHINE merged its engine-note slice (#7497); its polish pass is QA #7486.
+**Next session (whoever holds the ladder):** open `game-queue` is **#7425
+TOYBOX GP slice 2** (gap order above), **#7417 ARMOR OPTIONAL slice 3**
+(slot d's report lists the gap order) and **#7243 PRINCE OF PERSIA EX
+slice 2** (room-flip chains). `building`: #7428 SANDSTORM SORTIE, #7427
+THE AUTOBATTLE, #7419 SAVE THE FAMILIES. #7426 CHAIN REACTION is
+`building-qa`. #7423 CRATER HOP and #7424 LEAN MACHINE merged their
+slice-1s on other lanes.
 
 State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.d.parked.md`.
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.a.parked.md`.
 
 Open questions: none filed this session. Carried forward: #6995 (ZELDA bomb
 economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
@@ -71,17 +68,16 @@ builders never wait on them.
 
 ## Handoff facts
 
-- Main checkout: detached at origin/main (`f53825c` + this STATE commit),
-  clean tree. Dev port **5182**: started for the slice-2 drive, stopped with
-  `scripts/devstop.sh 5182` at wrap (never pkill -f; other lanes' ports
-  never touched).
-- Worktree `retrogames-forge-armor-slice2` REMOVED at wrap (husk was the
-  `.vite` cache — see lessons); branch `forge/armor-slice2` deleted by
-  mergeclean, lane re-detached at origin/main (`412ecf0` → `f53825c` while
-  this report was being written — the merge train never stops).
-- Scratch (not shipped): /tmp/forge/drive-d.mjs (the headless drive),
-  d-attract/d-play-*/d-bell-*/d-spread-fan/d-auras/d-death/d-over/d-restart
-  .png (1280×720 shots), slice2-probe.mjs (measured literals), ckpt1-d.md /
-  ckpt3-d.md / proof-d.md / pr-d.md (comment + PR bodies), design-d.md.
-- Commits shipped: `3382168` (engine), `d4cd5da` (look + voice), `13e4ebf`
-  (registry copy) → merged as `412ecf0`.
+- Main checkout: detached at origin/main (`ee6df04` + this STATE commit),
+  clean tree. Dev port **5173**: started for the slice-1 drive, stopped
+  with `scripts/devstop.sh 5173` at wrap (never pkill -f; other lanes'
+  ports never touched).
+- Worktree `retrogames-forge-toybox-gp` REMOVED at wrap; branch
+  `forge/toybox-gp` deleted by mergeclean, lane re-detached at
+  origin/main (`ee6df04` at merge time — main had already moved twice).
+- Scratch (not shipped): /tmp/forge/toybox-probe2.mjs (leg mechanics
+  probe), shots/toybox-{attract,attract2,play}.png (1280×720),
+  pr-body-toybox.md (PR body), the checkpoint comments on #7425.
+- Commits shipped: one squashed commit `f3d24aa` (engine + look +
+  registration + check; rebase of `91f9f0c`/`a3a3b9d` chain) → merged as
+  `ee6df04`.

@@ -269,6 +269,8 @@ const LeanMachineGame = lazy(() => import('../games/LeanMachine'))
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 // CRATER HOP: the Moon Patrol-style side-scroller, slice 1 — pure sim + planner (#7423).
 const CraterHopGame = lazy(() => import('../games/CraterHop'))
+// TOYBOX GP: the kitchen-table circuit, slice 1 — pure sim + planner + art (#7425).
+const ToyboxGPGame = lazy(() => import('../games/ToyboxGP'))
 
 // SANDSTORM SORTIE: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (#7428).
 const SandstormSortieGame = lazy(() => import('../games/SandstormSortie'))
@@ -2134,5 +2136,21 @@ export const GAMES = [
         theme: 'dark',
         description: 'A Desert Strike (EA, 1992)-style helicopter mission sim rebuilt in code over the Zeref Basin — our own theater, our own cast, our own lines (#7428). The ship has inertia and hover: it drifts and settles, and every shell costs from an eighteen-round rack. Fuel burns while you fly — the start tank cannot reach the objective, so DEPOT F1 is the mission: hover on the pad and top off, or crash dry. Mission 1 is one objective, the relay mast, nine hits deep, and the kill pays a fuel-conservation bonus — the fuel you bring home is score you keep. The solver\'s proof run is the attract demo: the direct route crashes, the depot route kills with fuel to spare, and sandstormcheck pins every law in plain Node.',
         controls: ['Arrows / d-pad: fly — the ship drifts and settles, lead every turn', 'SPACE / A: FIRE the cannon — every shell costs from the rack', 'Fuel burns while you fly; hover on DEPOT F1 to refuel', 'Run dry and you crash — the direct route is a crash', 'The mast takes nine hits; the kill pays a fuel bonus', 'Follow the amber chevron when the objective is off-screen', '?: pause and read the rules'],
+    },
+    {
+        path: '/toybox-gp',
+        // d-pad steers, ✕ drifts — the thumb seams Micro Machines-era racers
+        // ran on; the game reads no second face button, so the pad shows one.
+        footer: 'none',
+        pad: { layout: 'dpad', buttons: [], aLabel: 'DRIFT', analog: false, supports: ['dpad', 'full'], reason: 'top-down racing wants a direction and one verb: the d-pad drives, ✕ drifts (the tile lets go); full offered #4323 sweep, nothing lost — the keyboard carries the same four arrows + SPACE' },
+        builtBy: 'forge',
+        genre: 'racing',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: ToyboxGPGame,
+        label: 'TOYBOX GP',
+        theme: 'dark',
+        description: 'The shelf\'s first top-down racer, in the spirit of Micro Machines (Midway/Codon, 1995) — wholly our own: two little toy cars on a kitchen table, the track a tile runner\'s path laid across the wood, the walls the clutter itself (the pencil, the steaming mug, the book stack, the die). Three laps, one CPU rival whose racing line is a deterministic pure-pursuit drive — the seed picks its mood, so the same seed always races the same rival. The lap clock is the law: it runs only for you and resets only at the line — let it die and the race is over, and the rival, racing on, will take the flag. One turbo bolt sits on the circuit at 45% of the lap; grab it for a pinned 90-tick boost, and it returns on a pinned 600-tick clock. Bumping trades impulses — the walls bite first. 3…2…1…GO! locks the grid, the walls are a provable corridor (scripts/toyboxcheck.mjs audits containment, the racing line, the turbo timing and the clock law in plain Node), and the sim is pure and deterministic — the same pads hash-for-hash the same run. Slice 1 is the issue\'s named first slice: one track, one rival; more circuits, items and the two-player keyboard option are the README\'s honest gaps, one slice each.',
+        controls: ['ARROWS: steer — UP the throttle, DOWN the brake', 'SPACE / ✕: DRIFT — hold through a corner and the tile lets go', 'GRAB the turbo bolt — +100 and a 1.5s boost; it returns on a 10s clock', 'Cross the line before the lap clock dies — it resets only at the line', 'Three laps: cross first to take the flag (place 1)', 'Bump the rival if you dare — the walls bite first', 'Attract: the autopilot races the table — any key or tap takes the seat', '?: pause and read the rules'],
     },
 ]
