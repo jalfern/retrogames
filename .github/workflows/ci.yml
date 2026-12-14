@@ -71,6 +71,11 @@ jobs:
       # added to scripts/*.mjs must red here, not merge green and freeze main
       # at the next nightly (#601). Node builtins only, ~1 s, no install.
       - run: npm run muteguardcheck
+      # #2806: the nightly-bot soak roster must match contractGames (set AND
+      # order, #1568 law) at PR time — the nightlybot selftest only proved it
+      # nightly, so drift burned a nightly and froze main until the 06:15 cron
+      # (#1525 law). Node builtins only, no install, same slot as muteguardcheck.
+      - run: npm run rostersync
       - uses: actions/setup-node@v7
         if: needs.scope.outputs.docs != 'true'
         with:

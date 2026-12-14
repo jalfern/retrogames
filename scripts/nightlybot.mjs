@@ -45,13 +45,15 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { launch, relayNoise } from './lib/harness.mjs'
 import { scrub } from './lib/scrub.mjs'
+import { rosterSyncProblems } from './lib/rostersync.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = 'repos/jalfern/forge-telemetry'
 const CDN = 'https://raw.githubusercontent.com/jalfern/forge-telemetry/main/nightly.json'
 
-// The contract roster. nightlybotcheck.mjs pins this set against
-// contractcheck's roster (scripts/lib/contractGames.mjs) so the two cannot drift silently.
+// The contract roster. scripts/lib/rostersync.mjs pins this set AND order
+// against contractcheck's roster (scripts/lib/contractGames.mjs) — at PR time
+// (the `static` job) as well as nightly — so the two cannot drift silently (#2806).
 // cap = world ticks a run gets before it is called unfinished. Defaults are
 // generous (150 s of world time); games listed here override when a full
 // credit-free run legitimately needs longer.
@@ -94,6 +96,7 @@ export const GAMES = [
     { id: 'viper-pit', path: '/viper-pit' },
     { id: 'britannia', path: '/britannia' },
     { id: 'pick-rush', path: '/pick-rush' },
+    { id: 'stomptown', path: '/stomptown' }, // #3105-era shelf; contractGames grew, soak roster missed it (#1525)
     { id: 'tidy-bot', path: '/tidy-bot' },
     { id: 'robot-lab', path: '/robot-lab' },
     { id: 'floor-boss', path: '/floor-boss' },
@@ -109,13 +112,12 @@ export const GAMES = [
     { id: 'double-dragon', path: '/double-dragon' }, // #2807: join BOTH lists at once (#1525)
     { id: 'r-type', path: '/r-type' }, // #2808: join BOTH lists at once (#1525)
     { id: 'pinball', path: '/pinball' }, // #3103 grew contractGames; the soak roster missed it — nightly run 45450160001 reddened main (#1525 law: never grow one list without the other)
-    { id: 'marble-rush', path: '/marble-rush' }, // #3107 grew contractGames; same miss, same law (#1525)
-    { id: 'stomptown', path: '/stomptown' }, // #3105-era shelf; contractGames grew, soak roster missed it (#1525)
     { id: 'tidal-rush', path: '/tidal-rush' }, // #3104 — same miss (#1525)
     { id: 'grind-city', path: '/grind-city' }, // #3106 — same miss (#1525)
     { id: 'skyward', path: '/skyward' }, // #3105 — same miss (#1525)
-    { id: 'pitfall', path: '/pitfall' }, // #4894 grew contractGames; the soak roster missed it — nightly run 47536631036 reddened main (#1525 law: never grow one list without the other)
+    { id: 'marble-rush', path: '/marble-rush' }, // #3107 grew contractGames; same miss, same law (#1525)
     { id: 'skyhook-salvage', path: '/skyhook-salvage' }, // #6184 grew contractGames; the soak roster missed it — nightly run 48896822232 reddened main (#1525 law: never grow one list without the other)
+    { id: 'pitfall', path: '/pitfall' }, // #4894 grew contractGames; the soak roster missed it — nightly run 47536631036 reddened main (#1525 law: never grow one list without the other)
     { id: 'hexwardens', path: '/hexwardens' }, // #6206 grew contractGames; same miss, same law (#1525)
 ]
 const CAP = 9000
@@ -312,7 +314,7 @@ export function updateStreaks(prev, results) {
 
 // ---------- selftest ----------
 
-function selftest() {
+async function selftest() {
     let pass = 0, fail = 0
     const ok = (cond, msg) => {
         if (cond) { pass++; console.log(`ok   ${msg}`) }
@@ -428,16 +430,12 @@ function selftest() {
     ok(nextGreenStreak(null, true) === 1, 'first green night is streak 1')
     ok(nextGreenStreak({ greenStreak: 2 }, true) === 3, 'green nights accumulate')
     ok(nextGreenStreak({ greenStreak: 2 }, false) === 0, 'one red night resets the soak')
-    const ccSrc = readFileSync(path.join(ROOT, 'scripts/lib/contractGames.mjs'), 'utf8')
-    const ccIds = [...ccSrc.matchAll(/\{ id: '([^']+)', path: '([^']+)'(?:,[^}]*?)?\s*\}/g)].map(m => `${m[1]}@${m[2]}`)
-    const mine = GAMES.map(g => `${g.id}@${g.path}`)
-    // SET equality, not order: append order legitimately differs when separate PRs
-    // grow the two lists (fixing one drift, #1350, only set up the second by 2026-10-31).
-    // Sorted comparison still catches every add/remove/dup — seeds take indexOf offsets,
-    // which vary nightly anyway (the seed rides in the repro command itself).
-    ok(ccIds.length === new Set(ccIds).size && mine.length === new Set(mine).size &&
-        JSON.stringify([...ccIds].sort()) === JSON.stringify([...mine].sort()),
-        `roster matches contractcheck (${mine.length} games)`)
+    // Parity is owned by scripts/lib/rostersync.mjs (#2806): set AND order,
+    // the same lib the PR-time `static` gate runs. The old set-only check
+    // here missed #6472's order drift; seats must match contractGames 1:1 (#1568).
+    const drift = await rosterSyncProblems()
+    ok(drift.length === 0,
+        `roster matches contractcheck (${GAMES.length} games)${drift.length ? ` — ${drift.join('; ')}` : ''}`)
     const selfSrc = readFileSync(fileURLToPath(import.meta.url), 'utf8')
     const declAt = selfSrc.search(/const failed = results\.filter/)
     const useAt = selfSrc.search(/failed\.length/)
@@ -813,5 +811,5 @@ async function main() {
     process.exit(failed.length ? 1 : 0)
 }
 
-if (args.includes('--selftest')) selftest()
+if (args.includes('--selftest')) await selftest()
 else await main()
