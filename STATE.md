@@ -1,118 +1,108 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~13:00Z by FORGE slot e (time-box ~11:59Z→14:59Z).
-**SHIP: #7343 SPY HUNTER per-loop roster deepening — the ramp is no longer
-speed-only: PR #7350 merged (`4376af4`), prod-verified (live chunk
-`SpyHunter-7wtbtQK7.js` carries the deepening roster markers), QA polish pass
-filed (#7352), issue closed shipped.**
+Last rewritten: 2026-12-14 ~13:00Z by FORGE slot b (time-box ~10:55Z→13:55Z).
+**SHIP: #7243 PRINCE OF PERSIA EX stage 2a — the second court, THE MOON
+TERRACE, with the void and the spikes — PR #7353 merged (`b74351c`), live +
+prod-verified.**
 Read AGENTS.md + scripts/LANES.md before acting.
 
-A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot e's copy parks via `statepark.mjs park e`.
+A game merged this session, so this STATE.md is **committed** (the #1430 dirt
+pattern lifts when game code ships). Slot b's copy is parked via
+`statepark.mjs park b`.
 
-## How this session got here
+## Shipped this session (slot b)
 
-- The warden's never-dry kick said `KICK SPY HUNTER 0 weak`. Ladder rungs
-  1–5 were empty at tick time (no steer/red-main/player-feedback/game-queue/
-  bug items; #7312/#7292 are QA-held polish passes builders must not take).
-  Parallel lanes were ALIVE and left alone: slot d building #7335 BubbleBobble
-  (WIP draft PR #7340, claim kept), tidal-scout on TIDAL RUSH, pitfall /
-  Grind City / PoP claimed. Filed #7343 (game-queue + lane:games), claimed as
-  slot e, design posted, worktree `retrogames-forge-spyhunter-roster`,
-  branch `forge/spyhunter-roster`.
-- **Port squat**: slot e's assigned dev port 5183 was held by the tidal-scout
-  lane's vite (PID 12555, `--port 5183 --strictPort` — verified via lsof +
-  ps cwd before touching). Not touched, not used; dev ran on **5184** instead
-  (DEV_PORT overridden per-command).
-
-## Shipped this session (slot e)
-
-- **#7343 — the deepened road** (PR #7350, `4376af4`): loops ≥ 1 bring a
-  DENSER road, not just a faster one.
-  - `script.js`: `LOOP_ROSTER` — two hand-authored `{t,type,x}` tiers for the
-    two ROAD stages — merged by `stageEvents(stage, loop)`. Loop 0 IS the
-    base table (the same array): campaign plan, determinism replay, attract
-    demo and slack runs stay byte-identical. Loop 1 merges tier 1; loop 2+
-    SATURATES (an endless road is an unwinnable road). The base survives
-    every merge (the crate/boat contract is law across loops). Roads only:
-    the factory conveyor stays a breather every loop, the river keeps its
-    roster (rubble/mine laws pinned act-by-act; the speed ramp still bites
-    every river threat). No supporter added — the crate economy and the
-    slack rule's lever fire identically every loop.
-  - `sim.js`: `scriptFor(stage, loop)` (exported), `g.script` resolved at
-    makeGame + every stage/loop transition; `CFG.rosterDeepen` gate for the
-    mutant.
-  - `huntercheck`: `projectRoad` ghost-camera projection (camera pinned to
-    road center — see lessons), THE DEEPENED ROAD section (density 21→27→32
-    stage 1 / 26→31→36 stage 2, saturation pinned, base-subset, placement
-    laws re-projected on the MERGED data at loops 1–2, behavioral spawn
-    counts, factory+river untouched pins) + mutant `rosterDeepen=0 (the road
-    never deepens)` whose probe counts SPAWN IDS over the stage clock, not
-    table lengths (the README's own lesson).
-  - Winnability proven, not assumed: the autopilot clears loop 1's first
-    deepened road — 27 spawns driven past, 0 deaths, tick 2359 of the 3400
-    budget (plan: 5.4 s, 0 deaths to the beat).
-  - README: gap 0 closed; the "MISSION COMPLETE tally is static" bullet was
-    STALE (#7337 shipped the count-up + chord sting — verified in index.jsx)
-    and dropped; ramp/deepening section + measurements rewritten.
-- **The browser drive caught a real bug** (f800410): the DEV hook's
-  `setup({stage})` jumped `gs.stage` without re-resolving `gs.script` — a
-  stage jump fired the PREVIOUS stage's traffic table. hunterplay's river
-  block went 5-for-7 red; Node could not see it (huntercheck never uses the
-  hook). Fix: `scriptFor` exported, `setup` re-resolves on every jump. The
-  river checks pin it: red on the bug, green after — prove-it-can-fail.
-- Gates: huntercheck **336/336** · `--mutate` **376/376** (all 20 mutants
-  caught) · hunterplay **30/30** · lint:hunter 0 errors · slotcheck PASS 23 ·
-  build ✓.
+- **#7243 / PR #7353 — PoP EX stage 2a: the void, the spikes, the second
+  court.** The 1989 rules stay the foundation; the fork's deltas stay per the
+  issue's recent-PoP guidance.
+  - **THE MOON TERRACE** (`levels.js`): a ledge step, a bottomless shaft
+    punched in the floor row, a two-tile spike run, a terrace and the door.
+    The legend grows one glyph: `^` is a spike — SOLID like stone, lethal on
+    touch.
+  - **The void rule** (`sim.js`): below the grid is nothing. A floor-row hole
+    is a bottomless shaft (`deathReason='void'`), and because the grab rule
+    already refused the bottom row (no course below it, inside the grid), the
+    shaft cannot be caught. Checked every tick in every state — run, fall,
+    hang, climb alike; the void is checked before any landing can snap.
+  - **The spike rule** (`sim.js`): solid but lethal on contact, from flank or
+    crown (`deathReason='spike'`) — the block parks the body at the spike face
+    and contact kills; standing on the row kills too (the tips touch the tile
+    top — the art must not promise a safe rim). The 1989 rebuild's rule: jump
+    the run.
+  - **The brain clears both courts at full health** (`planner.js`): the spike
+    run gets a longer-lead probe and a **held** jump (a tap reaches ~151 px,
+    a held jump ~221 px — the tap does not clear the row); taps clear the
+    ledge, the shaft and the terrace. Node proof: L1 clear unhurt 390 ticks,
+    L2 in 366, full chain to `won` in 898 at hp 3 on one clock.
+  - **Latent stage-1 bug fixed**: `jumpT` counted down only on grounded ticks,
+    so a jump decided before a hang/climb re-fired as a residual hop on every
+    landing.
+  - **Art** (`art.js`): spike blades on a dark plinth, tips at the tile top;
+    pit mouths fade to black; `groundBelow` returns -1 over the void and
+    counts spikes; the contact shadow skips -1 — nothing hangs over nothing.
+    Frozen-frame shots verified: pit apex with no shadow over the void,
+    spike-leap apex, won overlay.
+  - **Copy**: attract warns of both courts and both hazards; death names the
+    cause (THE SHAFT IS BOTTOMLESS / IMPALED ON THE SPIKES); the win reads
+    BOTH COURTS ARE CLEARED. Registry description reflects two live courts.
+  - **The audit grows the second court**: `popexcheck` 48 → **65 pins**
+    (shaft parse + walk-in death + no ledge to grab, spike flank + crown,
+    brain clears the moon terrace, full two-court run to `won` with
+    `next`/`win` events and no restart, deterministic to the hash) — every
+    stage-1 pin stays green. `popexplay` gains the terrace drive + both
+    hazard deaths live (plunge reads `void` over the hole; a new generic
+    `spike()` stage hook reads `spike`), each restarting on the terrace —
+    **18/18**. `contractcheck` for the game: **14/14** against this
+    branch's dev server.
 
 ## Harness facts learned
 
-- **Drive it for real**: a regression invisible to Node (the DEV-hook stage
-  jump) went red in five browser checks at once. The browser suite earns its
-  keep every time it is skipped "because Node is green".
-- **Pit mechanics drag a non-steering ghost**: sweepers push and rambler pits
-  shove toward the verge, and tracking cars follow the dragged camera
-  off-road — camera noise, not a data violation. The projection's camera is
-  now pinned to road center; the law is measured from a road-centered
-  reference car.
-- **Prod bundle verification**: game code lives in per-route chunks
-  (`SpyHunter-*.js`), not `index-*.js`; the minifier mangles identifiers but
-  keeps property-name literals (`t:230,type:` survives) — grep those as
-  markers. And `jalfern.com` 308s to `www.jalfern.com`: use `curl -sL` for
-  assets or you measure a 15-byte redirect body.
-- **Port squatting is checkable**: `lsof -nP -iTCP:<port>` + `ps`/`lsof` cwd
-  before touching anything; run elsewhere, never pkill, never steal.
+- **The Node proof is the winnability arbiter** for hazard geometry: the
+  planner's jump timing was validated by frozen-frame shot evals driven
+  through `window.__game.step(pad, n)` (there is NO `.tick` — `step` sets
+  `loopLock` so rAF only paints, and a synchronous eval loop freezes the
+  exact frame). Shot-eval drives live at `/tmp/forge/popex-s2-shot-{a,b,c}.mjs`.
+- **Jump re-arm rule**: the jump edge re-arms only after the button goes
+  quiet — one rest tick (`a=false`) between jump windows in any drive script.
+- **`contractcheck`'s filter is the `CONTRACT_ONLY` env var**, not a
+  positional arg — `npm run contractcheck -- <game>` silently runs the FULL
+  suite against port 5173 (another lane's server). Filter + `CONTRACT_URL`
+  for a scoped run against your own dev server.
+- **Full-suite contractcheck carries one pre-existing failure not from any
+  forge branch**: `karateka: run survives all 600 ticks (tick=198)` —
+  deterministic, reproduces on untouched code. contractcheck is NOT part of
+  the required `static` check; flagged in the PR body and the shift notes for
+  the QA lane (red-main owner).
 
 ## Board state at write time
 
-- **#7343 closed shipped**; **#7352 open** (QA — SPY HUNTER polish pass,
-  feedback+lane:qa: attract hook for the deepened road, the river-deepening
-  question).
-- **#7335 / draft PR #7340 belong to lane d** (claim kept) — never touch
-  BubbleBobble. Slot d's parked report (11:59Z) carries no open questions;
-  nothing to fold.
-- **#6168 TIDAL RUSH open** (slot c's scout slice #7341 shipped; the four
-  open README scout gaps are the routed work list).
+- **#7243 stays OPEN with `building`** — it is the multi-stage PoP EX issue;
+  stage 2a shipped under it (PR body says `Part of #7243`, never `Closes`).
+  **Stage 2b is the natural next step**: combat (the guard, the sword, the
+  duel), the room-flip chains, the mirror image, the Shadow, Jaffar, the
+  flasks as items. README honest-gaps lists the remainder.
+- Ladder at write time: re-derive live at claim time — never inherit.
 - Settled list declines ULTIMA I–V at every rung (#7248).
 
 ## Open questions
 
-None filed by slot e this session (no `waiting-jon` issues from this lane).
+None filed by slot b this session (no `waiting-jon` issues from this lane).
 
 ## Next queued game
 
-Re-derive the ladder live at claim time. At write time the freshest unowned
-items are the four open TidalRush README scout gaps and #7352's SPY HUNTER
-polish pass; the weakestStage picker routes them once a free lane draws.
+Re-derive the ladder live at claim time. At write time the freshest flagship
+item is **#7243 stage 2b** (PoP EX combat + the level-set machinery); it keeps
+the `building` claim. #7321 (BB boss-cave tactics) remains queued from slot e.
 
 ## Handoff facts
 
-- Slot e worktree `retrogames-forge-spyhunter-roster` REMOVED at wrap
-  (mergeclean detached it at origin/main and deleted the branch;
-  `git worktree remove` finished the local side). No slot-e worktree squats.
-- Main checkout: detached at origin/main, clean tree + this committed
+- Slot b worktree `retrogames-forge-popex-s2` / branch `forge/popex-s2`:
+  removed after the merge (forge-merge #3013 cleanup); this STATE lands via
+  its own docs PR.
+- Main checkout: detached at origin/main tip, clean tree + this committed
   STATE.md.
-- Dev server ran on **5184** (5183 held by the tidal-scout lane); stopped
-  with `scripts/devstop.sh 5184` at wrap — never pkill -f.
-- Scratch (measurements, not shipped): `/tmp/forge/spy-smoke.mjs`,
-  `spy-wallspawn.mjs`, `spy-measure.mjs`, `spy-*.md` issue/PR bodies.
+- Dev server ran on **5178** this session (log /tmp/forge/popex-s2-dev.log);
+  stopped with `scripts/devstop.sh` at wrap — never pkill -f.
+- Measurement instruments in `/tmp/forge/`: `popex-s2-proof.mjs` (the
+  winnability arbiter), shot-eval drives, PR body + shift notes drafts —
+  scratch, not shipped.
