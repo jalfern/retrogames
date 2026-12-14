@@ -12,8 +12,9 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { padState } from '../../utils/padState'
+import { currentPad } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, SIM_MS, DT } from './sim.js'
+import { makeGame, step, autoPad, mergePad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, SIM_MS, DT } from './sim.js'
 import { moverDeck, sweeperBar, STAGES, MARBLE_R, FALL_Y } from './course.js'
 import { plateTone, skyAmbience } from './plates.js'
 import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, stationAt, overtakeFlip, loadGhosts, saveGhost, loadGhostOn, saveGhostOn } from './ghost.js'
@@ -345,17 +346,23 @@ const MarbleRushGame = () => {
         const padRef = { throttle: 0, steer: 0, brake: false, a: false, b: false }
 
         function readPad() {
-            let steer = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0)
-            let throttle = keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0
-            if (padState.engaged) {
-                steer = padState.x
-                if (padState.y < -0.12) throttle = Math.max(throttle, -padState.y)
+            // THE one pad (#420, #7228): keyboard keys + the analog stick
+            // vector + the holder fields every pad type writes fold through
+            // mergePad (sim.js) — brake, trick hop and the dpad type's
+            // steer/throttle reach the sim from touch and tilt, not just keys.
+            const kb = {
+                left: keys.has('ArrowLeft') || keys.has('KeyA'),
+                right: keys.has('ArrowRight') || keys.has('KeyD'),
+                up: keys.has('ArrowUp') || keys.has('KeyW'),
+                down: keys.has('ArrowDown') || keys.has('KeyS'),
+                a: keys.has('Space'),
             }
-            padRef.steer = Math.max(-1, Math.min(1, steer))
-            padRef.throttle = throttle
-            padRef.brake = keys.has('ArrowDown') || keys.has('KeyS')
-            padRef.a = keys.has('Space')
-            padRef.b = keys.has('ShiftLeft') || keys.has('ShiftRight')
+            const m = mergePad(kb, padState, currentPad('stick'))
+            padRef.steer = m.steer
+            padRef.throttle = m.throttle
+            padRef.brake = m.brake
+            padRef.a = m.a
+            padRef.b = keys.has('ShiftLeft') || keys.has('ShiftRight') // the sim never reads b
             return padRef
         }
 
@@ -936,7 +943,7 @@ const MarbleRushGame = () => {
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startStage(selRef.current); else { attractLoop(); setMode('attract') } },
                 setStage: (i) => { selRef.current = Math.max(0, Math.min(STAGE_COUNT - 1, i)); setStageSel(selRef.current); attractLoop() },
-                probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current }),
+                probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, pad: { steer: padRef.steer, throttle: padRef.throttle, brake: padRef.brake, a: padRef.a } }),
                 view: () => ({ spinZ: marble.mesh.rotation.z, camY: camera.position.y, envI: marble.mesh.material.envMapIntensity, y: gs.y, falling: gs.falling }),
                 forceFall: () => { gs.falling = true; gs.vy = -1 },
                 prognose: () => {

@@ -309,6 +309,40 @@ export function step(gs, pad) {
     }
 }
 
+// ---- the one pad (#420): THE merge law for player input --------------------
+// Every pad type VirtualControls draws funnels into three sources: the
+// keyboard's key set, the analog stick vector (padState — the touch stick and
+// the tilt listener both write it), and the holder fields (currentPad) that
+// the digital dir codes and the face buttons land on. This is the one place
+// those fold into the verb set step() reads — the game reads THE one pad, so
+// keys, touch, tilt, gamepad and a scripted step all speak the same language.
+// When the analog vector is engaged it IS the marble: steer/throttle ride it
+// (that feel is the pinned one). The holder's digital set fills in the rest —
+// brake, the trick hop, and the dpad type's steer/throttle (#7228: the tilt
+// contract — a back-tilt brake and a face-button hop arrive through here,
+// and the hop keeps its #7121 fresh-press law in step(): mergePad passes the
+// held state, step() owns the edge).
+// kb: {left,right,up,down,a} from the key set · stick: the padState snapshot ·
+// hp: the one-pad holder fields. Pure — rollercheck pins the whole table.
+export function mergePad(kb, stick, hp) {
+    let steer = (kb.right ? 1 : 0) - (kb.left ? 1 : 0)
+    let throttle = kb.up ? 1 : 0
+    if (stick.engaged) {
+        steer = stick.x
+        if (stick.y < -0.12) throttle = Math.max(throttle, -stick.y)
+    } else {
+        const d = (hp.right ? 1 : 0) - (hp.left ? 1 : 0)
+        if (d !== 0) steer = d
+        if (hp.up) throttle = Math.max(throttle, 1)
+    }
+    return {
+        steer: Math.max(-1, Math.min(1, steer)),
+        throttle,
+        brake: !!(kb.down || hp.down),
+        a: !!(kb.a || hp.a),
+    }
+}
+
 // ---- autopilot: the same driver the attract mode shows and the check proves --
 export function autoPad(gs) {
     if (gs.done || gs.falling) return { throttle: 0, steer: 0, brake: false }

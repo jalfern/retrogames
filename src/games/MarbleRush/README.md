@@ -121,8 +121,22 @@ off the bot; humans earn it differently.
    mesh, trail, pace mark, GHOST Δ readout — resets the sign memory (the first
    reading after it returns is quiet) and persists through
    `loadGhostOn`/`saveGhostOn`; attract/over keep "any key = roll on".
-3. Tilt controller — deliberately untouched: the pad `method: 'stick'` shape
-   is the contract the platform tilt issue will drive.
+3. Tilt controller — **CLOSED by #7228**: the pad `method: 'stick'` shape WAS
+   the contract, and the game now honours it. `readPad()` folds through
+   `mergePad` (sim.js, pure): keyboard keys + the analog stick vector + the
+   one-pad holder fields (the digital dir codes and face buttons every pad
+   type writes) fold into one verb set — so the brake (stick-down dir code,
+   tilt back-tilt), the trick hop and the dpad type's steer/throttle reach
+   the sim on EVERY pad type. The analog feel and every pinned bot line are
+   byte-identical (`autoPad` never passes through `readPad`); rollercheck
+   `[3e]` pins the merge table in Node, `[10]` drives the pad with real touch
+   events (held A pops the hop, stick-down brakes 13 → 1.96 m/s, dpad
+   steers). What remains honest: the tilt SENSOR leg (ENABLE TILT → the
+   iOS-style motion permission, then `deviceorientation`) is platform code
+   #3108 and unchanged — headless Chrome answers `'prompt'` to
+   `requestPermission`, so the sensor itself can't be pinned headless; the
+   tilt verbs ride the same holder writes `[10]` proves, and on a real phone
+   the permission tap grants and the listener drives.
 4. Surface tone ships (satin/gravel/ice hum per the tagged surface + quiet
    per-sky ambience) — **CLOSED by #7149 item 2**: the tags now read by look
    alone at chase-cam distance. `buildStage` splits each run into per-tag
