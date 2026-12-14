@@ -252,6 +252,8 @@ const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
 const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
 // BLUE BLUR: momentum sim + hills art + attract planner ride with the game (#7416).
 const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
+// THE SMILEY WALL: the vector maze, slice 1 — pure sim + planner + art (#7420).
+const SmileyWallGame = lazy(() => import('../games/SmileyWall'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -1985,5 +1987,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'A momentum platformer in the spirit of the speed-run classics, rebuilt in code at cabinet scale — our own cast, our own hills (#7416). Zeph the wind-courier hare runs HEADWIND HILLS, where every step down is paid back in speed: slopes trade height for velocity, draft strips launch you, and the great loop at the pass reads your speed — enter under the legal minimum and the ring spits you back down the apron. Windrings are your insurance: one thistle hit and they scatter across the hills, re-collectable. Land on a thistle to pop it; touch it slow and it hurts. The harness (blueblurcheck) audits the momentum laws, the energy gate of the loop and the ring economy in Node — the attract demo is the planner holding the loop entry inside the legal-minimum band, which is the proof the loop is winnable at the minimum.',
         controls: ['Arrow Left/Right: run and brake — momentum is the currency', 'SPACE / A: JUMP — stomp thistles from above', 'Slopes pay: falls buy speed, climbs spend it', 'The loop needs 7.6+ entry speed — flat running can never clear it', 'Rings scatter on a hit; with none, the hills take a life', '?: pause and read the rules'],
+    },
+    {
+        path: '/smiley-wall',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a four-way vector maze: the d-pad walks the rooms and corridors, SPACE is the only verb — the one shot that breaks walls, kills robots and passes straight through Evil Otto' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: SmileyWallGame,
+        label: 'THE SMILEY WALL',
+        theme: 'dark',
+        description: 'A Berzerk (Stern, 1980)-style vector maze rebuilt in code at cabinet scale — our own maze, our own cast (#7420). Six neon rooms and the corridors between them, drawn as glowing edge segments on a black void, with a stroke font for every glyph. You are the white runner; the walls are destructible, so every shot can open a shortcut — or a door for something else to walk through. Robots stream in on a cadence: green wanderers, red chasers that walk the maze gradient at you, orange shooters that fire down an open row. Any contact is instant death — the original\'s one-hit law. And if you linger in one room for eight seconds, EVIL OTTO arrives: the bouncing smiley comes through walls, cannot be shot, and is faster than nothing but slower than you. Reach the gate, take the bonus, and the next maze spawns faster. All art and the square-wave voice are synthesized at runtime; the sim is pure and deterministic, and the attract demo is the same autopilot smileywallcheck graduates on — a planner clear is the winnability proof.',
+        controls: ['Arrows / d-pad: walk the maze — four ways, no diagonal', 'SPACE / A: FIRE — one shot at a time; it breaks walls and kills robots', 'Evil Otto passes through walls and cannot be shot — keep moving', 'Linger in one room too long and Otto comes (DANGER! DANGER!)', 'Any contact kills — robots, their bolts, Otto. One hit, one life', 'Reach the gate at the bottom-right to clear the maze (+250)', '?: pause and read the rules'],
     },
 ]
