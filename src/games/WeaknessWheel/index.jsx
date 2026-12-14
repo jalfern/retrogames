@@ -51,6 +51,9 @@ const WeaknessWheelGame = () => {
 
         let gs = null
         let demo = null
+        // the demo's exit from a cleared line: a hold at the gate, a fade to
+        // black, a fade in on the next run — no hard cut (#7448 item 3)
+        let demoHold = 0, demoFade = 0, demoIn = 0
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
         let keys = { l: false, r: false, down: false, a: false, b: false }
@@ -152,6 +155,7 @@ const WeaknessWheelGame = () => {
             popups = []
             shake = 0
             flash = 0
+            demoHold = 0; demoFade = 0; demoIn = 0
             setFinalInfo(null)
             setSc('play')
         }
@@ -212,6 +216,15 @@ const WeaknessWheelGame = () => {
                 ctx.fillRect(0, 0, W, H)
                 flash--
             }
+            // the demo's exit veil — fade out on the cleared line, fade in on
+            // the next run; both ends of one continuous black (#7448 item 3)
+            const veil = screenRef.current === 'attract' && demo
+                ? (demoFade > 0 ? (12 - demoFade) / 12 : demoIn > 0 ? demoIn / 12 : 0)
+                : 0
+            if (veil > 0) {
+                ctx.fillStyle = `rgba(0,0,0,${veil})`
+                ctx.fillRect(-4, -4, W + 8, H + 8)
+            }
             ctx.restore()
         }
 
@@ -228,9 +241,18 @@ const WeaknessWheelGame = () => {
                 while (acc >= SIM_MS) {
                     acc -= SIM_MS
                     if (screenRef.current === 'attract' && demo) {
-                        step(demo, plan(demo))
-                        handleEvents(demo, false)
-                        if (demo.end) buildDemo()
+                        if (demo.end) {
+                            // the cleared line rests at the gate for half a
+                            // second, fades to black, and the next run fades
+                            // in — the demo never hard-cuts (#7448 item 3)
+                            if (demoFade > 0) { if (--demoFade === 0) { buildDemo(); demoIn = 12 } }
+                            else if (demoHold > 0) { if (--demoHold === 0) demoFade = 12 }
+                            else demoHold = 30
+                        } else {
+                            if (demoIn > 0) demoIn--
+                            step(demo, plan(demo))
+                            handleEvents(demo, false)
+                        }
                     } else if (screenRef.current === 'play' && gs && !gs.end) {
                         step(gs, {
                             left: keys.l, right: keys.r, down: keys.down,
