@@ -302,7 +302,7 @@ export default function RType() {
             shake = Math.max(0, shake - 0.45)
             const sxo = shake > 0 ? Math.round((Math.random() - 0.5) * shake) : 0
             const syo = shake > 0 ? Math.round((Math.random() - 0.5) * shake) : 0
-            drawBackground(ctx, gs.camX, gs.tick)
+            drawBackground(ctx, gs.camX, gs.tick, gs.leg, gs.loop)
             ctx.save()
             ctx.translate(sxo, syo)
             if (gs.p1) drawP1(ctx, gs.p1, gs.camX, gs.tick)
