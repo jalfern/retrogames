@@ -1019,6 +1019,26 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     const u = (v) => Math.round(v * s)
     const rx = (x, w) => (face === 1 ? x : -x - w)   // extent mirrored about the anchor
     const R = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(sx + u(rx(x, w)), sy + u(y), u(w), u(h)) }
+    // #7365 item 3: the shade table — one key light from above-front (the
+    // cabinet's street lamp), so every limb carries a lit crown and a lit
+    // front edge over a shadowed back edge. Cloth and skin read as volume
+    // instead of flat colour chips. The trailing limb of a pair sits a shade
+    // under the lead (the caller passes the darker base), so a stride reads
+    // as two legs. Paint law: the sim never sees a pixel of this.
+    const L = (x, y, w, h, col) => {
+        R(x, y, w, h, col)
+        R(x, y, w, 1, shade(col, 30))                            // lit crown
+        if (w > 1) R(x + w - 1, y + 1, 1, h - 1, shade(col, 22)) // lit front edge
+        if (h > 2) R(x, y + 1, 1, h - 1, shade(col, -34))        // shadowed back edge
+    }
+    // #7365 item 3: the swing's own path told in light — three pixels of arc
+    // trailing the fist or foot, on the extension beat only (st = the state
+    // clock). Alpha rides fighter's own save/restore, never leaks.
+    const arc = (rects, a) => {
+        ctx.globalAlpha = a
+        for (const [ax, ay, aw, ah] of rects) R(ax, ay, aw, ah, '#eef6ff')
+        ctx.globalAlpha = 1
+    }
     // extent-mirrored rects keep the facing flip crisp around x=0 — a left-facing
     // body used to drift ~10px right of its feet/shadow (the down/dying sprawl
     // was the only explicit-span fix; the standing poses still used the old
@@ -1074,29 +1094,39 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         ctx.restore(); return
     }
     const bob = (pose === 'jump' ? -1 : breathe) + bobY
-    // legs
+    // legs — #7365 item 3: the shade table rides every limb, the trailing leg
+    // of a pair sits a shade under the lead, and the strike poses brace (punch
+    // strides, kick plants) instead of standing on the idle legs.
     if (pose === 'kick') {
-        R(-2, -10, 4, 10, pal.legs)                       // stand leg
-        R(2, -14, 12, 4, pal.legs); R(13, -15, 4, 3, pal.shoes) // kicking leg
+        L(-2, -10, 4, 10, shade(pal.legs, -26))                  // planted leg
+        R(-3, -1, 5, 2, shade(pal.shoes, -20))
+        L(2, -14, 12, 4, pal.legs)                               // kicking leg
+        R(13, -15, 4, 3, pal.shoes); R(15, -15, 2, 1, shade(pal.shoes, 40)) // heel + lit toe
+    } else if (pose === 'punch' || pose === 'attack') {
+        L(-6, -10, 4, 10, shade(pal.legs, -26))                  // rear leg drives
+        L(2, -10, 4, 10, pal.legs)                               // lead leg braces
+        R(-7, -1, 5, 2, shade(pal.shoes, -20)); R(1, -1, 5, 2, pal.shoes)
     } else if (pose === 'jump') {
-        R(-4, -12, 4, 7, pal.legs); R(1, -12, 4, 7, pal.legs)
+        L(-4, -12, 4, 7, shade(pal.legs, -20)); L(1, -12, 4, 7, pal.legs)
         R(-5, -6, 5, 3, pal.shoes); R(1, -6, 5, 3, pal.shoes)
     } else if (pose === 'throw' || pose === 'throwb') {
         // #7188 item 4: the delivery commits the feet — the heavy overhand
         // strides wide, the flat flick steps short.
-        const st = pose === 'throwb' ? 1 : 2
-        R(-5 - st, -10, 4, 10, pal.legs)
-        R(1 + st, -10, 4, 10, pal.legs)
-        R(-6 - st, -1, 5, 2, pal.shoes)
-        R(st, -1, 5, 2, pal.shoes)
+        const sp = pose === 'throwb' ? 1 : 2
+        L(-5 - sp, -10, 4, 10, shade(pal.legs, -26))
+        L(1 + sp, -10, 4, 10, pal.legs)
+        R(-6 - sp, -1, 5, 2, shade(pal.shoes, -20))
+        R(sp, -1, 5, 2, pal.shoes)
     } else if (stride) {
-        R(legSwing[0], -10, 4, 10, pal.legs)
-        R(legSwing[1], -10, 4, 10, pal.legs)
-        R(legSwing[0] - 1, -1, 5, 2, pal.shoes)
-        R(legSwing[1] - 1, -1, 5, 2, pal.shoes)
+        const fx = legSwing[0] >= legSwing[1] ? legSwing[0] : legSwing[1]
+        const tx = fx === legSwing[0] ? legSwing[1] : legSwing[0]
+        L(tx, -10, 4, 10, shade(pal.legs, -26))                  // trailing leg
+        L(fx, -10, 4, 10, pal.legs)                              // lead leg
+        R(tx - 1, -1, 5, 2, shade(pal.shoes, -20))
+        R(fx - 1, -1, 5, 2, pal.shoes)
     } else {
-        R(-3, -10, 4, 10, pal.legs); R(1, -10, 4, 10, pal.legs)
-        R(-4, -1, 5, 2, pal.shoes); R(1, -1, 5, 2, pal.shoes)
+        L(-3, -10, 4, 10, shade(pal.legs, -26)); L(1, -10, 4, 10, pal.legs)
+        R(-4, -1, 5, 2, shade(pal.shoes, -20)); R(1, -1, 5, 2, pal.shoes)
     }
     // torso
     R(-5 + hx, -22 + bob, 10 + 2 * bulk, 12, pal.body)
@@ -1180,12 +1210,29 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
             R(2, -18 + bob, 6, 4, SKIN)               // arm cocked across the chest
             R(-6, -19 + bob, 3, 7, SKIN)
         }
+    } else if (pose === 'kick') {
+        // #7365 item 3: the kick balances — the rear arm swept up and back,
+        // the lead arm tucked by the chin; the body reads as one committed
+        // strike instead of a guard stance with a leg raised.
+        L(-9, -23 + bob, 4, 7, SKIN)
+        R(5, -17 + bob, 3, 5, SKIN)
     } else if (pose === 'hurt') {
         R(-7, -20 + bob, 3, 8, SKIN); R(4, -18 + bob, 3, 6, SKIN)
     } else {
-        R(3 + sway, -20 + bob, 3, 8, SKIN)                  // guard stance (arms counter-swing on the walk)
-        R(-6 - sway, -19 + bob, 3, 7, SKIN)
+        // guard stance — on the walk the arms counter-swing against the legs
+        // (#7365 item 3): two pixels of travel opposite the stride, so the
+        // walk reads as a body and not a sliding torso.
+        const aw = stride ? Math.round(-legSwing[0] / 2) : 0
+        L(3 + sway + aw, -20 + bob, 3, 8, SKIN)
+        L(-6 - sway - aw, -19 + bob, 3, 7, SKIN)
     }
+    // #7365 item 3: the swing's own path told in light — a two-pixel streak
+    // trails the fist or foot on the extension beat. The pose IS the beat
+    // (punch/kick/attack fire only past CFG's on-set), so no clock rides
+    // this; pure juice, the sim never sees a pixel of it.
+    if (pose === 'punch') arc([[16, -21 + bob, 2, 2], [18, -20 + bob, 1, 2]], 0.38)
+    else if (pose === 'attack') arc([[19, -20 + bob, 2, 3], [21, -19 + bob, 1, 2]], 0.45)
+    else if (pose === 'kick') arc([[17, -16 + bob, 2, 2], [19, -15 + bob, 1, 2]], 0.38)
     ctx.restore()
 }
 
