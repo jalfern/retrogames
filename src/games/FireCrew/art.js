@@ -263,6 +263,12 @@ export function drawFx(ctx, g, t) {
 
 export function drawSmoke(ctx, g) {
     const t = (g.tick >> 2) & 1023
+    // A tile counts as plume only if it would actually paint: same density and
+    // light laws the loop below uses, so the fringe test and the core agree.
+    const thick = (xx, yy) => {
+        if (xx < 0 || yy < 0 || xx >= W || yy >= 16) return false
+        return g.smoke[yy * W + xx] > 0.04 && lightAt(g, xx, yy, 0) < 0.86
+    }
     for (let y = 0; y < 16; y++) {
         for (let x = 0; x < W; x++) {
             const s = g.smoke[y * W + x]
@@ -273,11 +279,35 @@ export function drawSmoke(ctx, g) {
             // 0.62-black quad at ~0.48 alpha — net ~0.18 grey on the floor.)
             const l = lightAt(g, x, y, 0)
             if (l >= 0.86) continue
-            const jx = ((hash(x, y, t) - 0.5) * 6) | 0
-            const jy = ((hash(y, x, t ^ 0x5a) - 0.5) * 6) | 0
-            ctx.globalAlpha = Math.min(0.66, s * 0.66) * (1 - Math.min(1, l * 0.9))
+            const a = Math.min(0.66, s * 0.66) * (1 - Math.min(1, l * 0.9))
             ctx.fillStyle = s > 0.55 ? '#a2958a' : '#7d746d'
-            ctx.fillRect(x * T + jx, y * T + jy, T, T)
+            // Core sits ON the grid: edge-to-edge with its neighbours, so a
+            // plume has no seams or gaps inside (the jittered inset tiles used
+            // to read as pasted grey blocks, #7409).
+            ctx.globalAlpha = a
+            ctx.fillRect(x * T, y * T, T, T)
+            // ART.md bar 3 — texture, not flat fill: a seeded streak or two
+            // inside the core so a dense tile has grain, re-seeded per frame
+            // so the plume keeps crawling between advection ticks.
+            ctx.globalAlpha = a * 0.55
+            ctx.fillStyle = '#5f574f'
+            if (hash(x, y, t) < 0.5) ctx.fillRect(x * T + ((hash(x, y, t + 1) * 8) | 0), y * T + ((hash(y, x, t + 2) * 10) | 0), 6, 2)
+            if (hash(x, y, t + 7) < 0.35) ctx.fillRect(x * T + ((hash(y, x, t + 3) * 10) | 0), y * T + ((hash(x, y, t + 4) * 12) | 0), 4, 2)
+            // Dithered fringe (#7409, the britannia #7376 edge language): on
+            // every side that faces open air, a seeded 2px checker dissolves
+            // the boundary instead of stair-stepping it. The jitter rides the
+            // fringe only — the core stays aligned, the edge breathes.
+            ctx.globalAlpha = a * 0.5
+            ctx.fillStyle = s > 0.55 ? '#a2958a' : '#7d746d'
+            const jx = ((hash(x, y, t) - 0.5) * 4) | 0
+            const jy = ((hash(y, x, t ^ 0x5a) - 0.5) * 4) | 0
+            const edge = (fx, fy) => {
+                if (hash(x * T + fx, y * T + fy, t) < 0.5) ctx.fillRect(x * T + jx + fx, y * T + jy + fy, 2, 2)
+            }
+            if (!thick(x, y - 1)) for (let fx = 0; fx < T; fx += 2) edge(fx, -2)
+            if (!thick(x, y + 1)) for (let fx = 0; fx < T; fx += 2) edge(fx, T)
+            if (!thick(x - 1, y)) for (let fy = 0; fy < T; fy += 2) edge(-2, fy)
+            if (!thick(x + 1, y)) for (let fy = 0; fy < T; fy += 2) edge(T, fy)
         }
     }
     ctx.globalAlpha = 1
