@@ -2891,7 +2891,7 @@ const TidalRushGame = () => {
                     <div ref={setHud('gate')} className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm font-bold tracking-widest">
                         <span ref={setHud('gateNext')} /><span ref={setHud('gateThen')} style={{ opacity: 0.6, fontWeight: 600 }} />
                     </div>
-                    <div ref={setHud('pop')} data-hud="pop" className="mt-2 text-xl font-black text-cyan-200 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #08f, 2px 2px 0 #000' }} />
+                    <div ref={setHud('pop')} data-hud="pop" className="mt-2 text-xl font-black text-cyan-200 transition-opacity duration-300 max-w-[50vw] break-words" style={{ opacity: 0, textShadow: '0 0 14px #08f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-yellow-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                     {/* #6785: the airborne verb cue — lights with the chip, never lies about real air */}
                     <div ref={setHud('airHint')} className="mt-1 font-mono text-[10px] tracking-[0.15em] text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 leading-snug max-w-[88vw] transition-opacity duration-150" style={{ opacity: 0 }}>
