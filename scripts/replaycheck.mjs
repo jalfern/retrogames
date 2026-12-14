@@ -8,7 +8,8 @@
 // checkpoint. That is the issue's done-when: seed + pad streams ⇒ same hashes,
 // written down once, replayable forever.
 //
-//   node scripts/replaycheck.mjs              # green, (re)writes the example file
+//   node scripts/replaycheck.mjs              # green; red on a stale committed
+//                                            # sample (tree untouched — #7465)
 //   node scripts/replaycheck.mjs --mutate   # RED by design: one pad dropped
 //                                            # mid-file must be caught at its tick
 //   node scripts/replaycheck.mjs --rebuild  # force the fresh build stamp onto the
@@ -131,14 +132,29 @@ ok(nudges > 3, `sub-dead-zone nudges recorded in raw while the pad idled (${nudg
 
 // --- write + read back the example file -----------------------------------------
 if (!existsSync(dirname(REC_FILE))) throw new Error('missing public/replays')
+// #7465 (the #7461 class): a committed sample that no longer matches the fresh
+// record is STALE — a sim change landed without a replay refresh. Writing over
+// it here would PASS this step anyway and dirty the worktree, exploding the
+// next --mutate leg (mutateguard, #2047): that is exactly how #7465's refusal
+// reded static. Same treatment as recmethods (e118e87): stale = FAIL here, at
+// replaycheck's own step, tree untouched. The only legal difference is the
+// build stamp; `--rebuild` stays the explicit regeneration.
+let stale = false
 if (!MUTATE) {
     // Bytes unchanged: keep the committed stamp — a branch or CI run must never
     // re-stamp the sample with a commit that won't survive the merge.
     if (!REBUILD && existsSync(REC_FILE)) {
         const prev = JSON.parse(readFileSync(REC_FILE, 'utf8'))
-        if (prev && JSON.stringify({ ...prev, build: file.build }) === JSON.stringify(file)) file.build = prev.build
+        if (prev && JSON.stringify({ ...prev, build: file.build }) === JSON.stringify(file)) {
+            file.build = prev.build
+            ok(true, 'committed replay matches the current sim')
+        } else {
+            stale = true
+            ok(false, 'committed replay matches the current sim',
+                'stale sample — regenerate from a detached main tip: node scripts/replaycheck.mjs --rebuild, then commit public/replays/gauntlet-2p.json')
+        }
     }
-    writeFileSync(REC_FILE, JSON.stringify(file) + '\n')
+    if (!stale) writeFileSync(REC_FILE, JSON.stringify(file) + '\n')
 }
 const onDisk = JSON.parse(readFileSync(REC_FILE, 'utf8'))
 // The build stamp is whatever commit generated the sample; everything else in
