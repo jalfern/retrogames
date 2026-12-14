@@ -419,8 +419,12 @@ GPU3090=0; launchctl print "gui/$(id -u)/com.jalfern.forge-qa-3090" >/dev/null 2
 NLANES=$(( 4 + MINI2 + GPU3090 ))
 # BUILDER·C and BUILDER·D, the M5 Studio's builder slots (#6156), the same way:
 # only while com.jalfern.forge-c is loaded. HOST points their health line at the M5.
+# BUILDER·E (#7255, the third M5 slot on trial) rides the same block but its own
+# job gate — and only inside M5, so the pane cascade keeps one anchor chain.
 M5=0; launchctl print "gui/$(id -u)/com.jalfern.forge-c" >/dev/null 2>&1 && M5=1
 (( M5 )) && NLANES=$(( NLANES + 2 ))
+M5E=0; (( M5 )) && launchctl print "gui/$(id -u)/com.jalfern.forge-e" >/dev/null 2>&1 && M5E=1
+(( M5E )) && NLANES=$(( NLANES + 1 ))
 
 # First pane: new-session can't use `pane`, so bake it and record it by hand.
 bake builder-a 'BUILDER·A' "$LANE_BODY" L='BUILDER·A' KL='BUILDER-A' PORT=8000 PROV=omlx FIT=$FITPATH \
@@ -443,6 +447,11 @@ if (( M5 )); then
     ENVK=(L='BUILDER·D' KL='BUILDER-D M5' HOST=100.65.45.116 PORT=8000 PROV=omlxm5 FIT=$FITPATH P1='opencode run.*THE FORGE on slot d' P2='\.')
     pane builder-d 'BUILDER·D' "$LANE_BODY" -v -l 66% -t "${PANEID[builder-c]}"
     MINI_ABOVE=builder-d
+    if (( M5E )); then   # lane e (#7255): same M5 host, its own job gate
+        ENVK=(L='BUILDER·E' KL='BUILDER-E M5' HOST=100.65.45.116 PORT=8000 PROV=omlxm5 FIT=$FITPATH P1='opencode run.*THE FORGE on slot e' P2='\.')
+        pane builder-e 'BUILDER·E' "$LANE_BODY" -v -l 58% -t "${PANEID[builder-d]}"
+        MINI_ABOVE=builder-e
+    fi
 fi
 ENVK=(L='QA·MINI' KL='QA-MINI' PORT=18000 PROV=omlxmini FIT=$FITPATH P1='opencode run.*QA MASTER on node ' P2='mini\.')
 pane qa-mini 'QA·MINI' "$LANE_BODY" -v -l 75% -t "${PANEID[$MINI_ABOVE]}"
@@ -488,6 +497,7 @@ set_title "$QWEN_PANE" 'QWEN'
 # (#6440). Every target is the PANEID captured
 # at creation — an index would name the wrong row once any earlier pane has
 # been split (the #1356 bug: live-studio at 0.4 fell onto QA·MBP's row).
+# builder-e :8018 (#7255) joins while its own job is loaded.
 if (( LIVE )); then
     ENVK=(L='BUILDER' KL='BUILDER' LANE=builder TAPPORT=8010 FIT=$FITPATH)
     pane live-builder 'BUILDER·A · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-a]}"
@@ -498,6 +508,10 @@ if (( LIVE )); then
         pane live-builderc 'BUILDER·C · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-c]}"
         ENVK=(L='BUILDER·D' KL='BUILDER-D' LANE=builderd TAPPORT=8017 FIT=$FITPATH)
         pane live-builderd 'BUILDER·D · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-d]}"
+    fi
+    if (( M5E )); then  # tap :8018 (#7255)
+        ENVK=(L='BUILDER·E' KL='BUILDER-E' LANE=buildere TAPPORT=8018 FIT=$FITPATH)
+        pane live-buildere 'BUILDER·E · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-e]}"
     fi
     ENVK=(L='QA·MINI' KL='QA-MINI' LANE=mini TAPPORT=8013 FIT=$FITPATH)
     pane live-mini 'QA·MINI · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[qa-mini]}"
@@ -514,6 +528,7 @@ if (( LIVE )); then
     set_title "${PANEID[live-builder]}" 'BUILDER·A · output'
     set_title "${PANEID[live-builderb]}" 'BUILDER·B · output'
     (( M5 )) && { set_title "${PANEID[live-builderc]}" 'BUILDER·C · output'; set_title "${PANEID[live-builderd]}" 'BUILDER·D · output'; }
+    (( M5E )) && set_title "${PANEID[live-buildere]}" 'BUILDER·E · output'
     set_title "${PANEID[live-mini]}" 'QA·MINI · output'
     (( MINI2 )) && set_title "${PANEID[live-mini2]}" 'QA·MINI·2 · output'
     (( GPU3090 )) && set_title "${PANEID[live-gpu3090]}" 'QA·GPU·3090 · output'

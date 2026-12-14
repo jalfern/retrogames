@@ -286,10 +286,14 @@ slots = {
     'a': live('opencode run.*THE FORGE( on slot a)?\\.'),
     'b': live('opencode run.*THE FORGE on slot b\\.'),
     # M5 builder slots (#6156): present only while their launchd job is loaded,
-    # so the board shows them exactly when the forge can run them.
+    # so the board shows them exactly when the forge can run them. Lane e
+    # (#7255, the third M5 slot on trial) carries its own job gate.
     **({'c': live('opencode run.*THE FORGE on slot c\\.'),
         'd': live('opencode run.*THE FORGE on slot d\\.')}
        if subprocess.run(['launchctl', 'print', 'gui/%d/com.jalfern.forge-c' % os.getuid()],
+                         capture_output=True).returncode == 0 else {}),
+    **({'e': live('opencode run.*THE FORGE on slot e\\.')}
+       if subprocess.run(['launchctl', 'print', 'gui/%d/com.jalfern.forge-e' % os.getuid()],
                          capture_output=True).returncode == 0 else {}),
     'qaStudio': live('opencode run.*QA MASTER on node studio\\.'),
     'qaMini': live('opencode run.*QA MASTER on node mini\\.'),

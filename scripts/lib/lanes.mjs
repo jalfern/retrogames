@@ -51,9 +51,10 @@
 //     two mini lanes pick different items or yield.
 //
 // Targets are assigned to FREE slots in slot order (a, b, then the M5 Studio's
-// c, d — #6156): a busy slot takes nothing, so the next free slot inherits its
-// ladder position — every free builder aims at a different issue, and the QA
-// lanes' queue shares count all four slots. Actual collision safety lives
+// c, d — #6156 — and e, the third M5 slot on trial (#7255)): a busy slot takes
+// nothing, so the next free slot inherits its ladder position — every free
+// builder aims at a different issue, and the QA lanes' queue shares count all
+// five slots. Actual collision safety lives
 // at claim time (scripts/forge-claim.sh + qa-claim.sh, cross-namespace); this
 // plan only avoids the wasted race.
 
@@ -82,6 +83,10 @@ export const BUILDER_LANES = [
     { id: 'b', job: 'com.jalfern.forge-b', dev: 5178, log: 'last-forge-b.log', model: 'local', loaded: 'job', witness: 'kick' },
     { id: 'c', job: 'com.jalfern.forge-c', dev: 5181, log: 'last-forge-c.log', model: 'm5', loaded: 'job', witness: 'idle' },
     { id: 'd', job: 'com.jalfern.forge-d', dev: 5182, log: 'last-forge-d.log', model: 'm5', loaded: 'job', witness: 'idle' },
+    // #7255: lane e — the third M5 Studio builder, on trial until 2027-01-08.
+    // Removable without leftovers: delete this row, the two plists, the
+    // forge.sh tap branch and the warden literals, and the factory forgets it.
+    { id: 'e', job: 'com.jalfern.forge-e', dev: 5183, log: 'last-forge-e.log', model: 'm5', loaded: 'job', witness: 'idle' },
 ]
 // Session identity lives in the prompt (forge.sh's SLOT_PAT). Slot a's
 // pattern also matches pre-#1258 prompts ("THE FORGE." with no slot word),
@@ -180,21 +185,23 @@ export function builderLadder(issues, { owner = OWNER, settled = [] } = {}) {
 // a settled game's player `feedback` bug still counts as free feedback (it is
 // still fixed — #6178's builder feedback rung and QA's feedback-first both
 // reach it).
-export function lanePlan({ issues = [], owner = OWNER, settled = [], freeA = false, freeB = false, bLoaded = true, freeC = false, freeD = false, studioUp = true, miniUp = true } = {}) {
+// freeE (#7255) = the same fact for the third M5 slot, on trial.
+export function lanePlan({ issues = [], owner = OWNER, settled = [], freeA = false, freeB = false, bLoaded = true, freeC = false, freeD = false, freeE = false, studioUp = true, miniUp = true } = {}) {
     const ladder = builderLadder(issues, { owner, settled })
     const rest = ladder.slice()
-    const targets = { a: null, b: null, c: null, d: null }
+    const targets = { a: null, b: null, c: null, d: null, e: null }
     if (freeA && rest.length) targets.a = rest.shift().number
     if (freeB && bLoaded && rest.length) targets.b = rest.shift().number
     if (freeC && rest.length) targets.c = rest.shift().number
     if (freeD && rest.length) targets.d = rest.shift().number
-    const kick = { a: targets.a != null, b: targets.b != null, c: targets.c != null, d: targets.d != null }
+    if (freeE && rest.length) targets.e = rest.shift().number
+    const kick = { a: targets.a != null, b: targets.b != null, c: targets.c != null, d: targets.d != null, e: targets.e != null }
 
     const ok = issues.filter((i) => isOpenIssue(i) && !parked(i) && !manualHeld(i) && !settledHold(i, settled, owner))
     const feedbackFree = ok.filter((i) => has(i, 'feedback') && !qaHeld(i) && !has(i, 'building')).length
     const queueFree = ok.filter((i) => (has(i, 'game-queue') || has(i, 'next') || has(i, 'steer'))
         && !has(i, 'building') && !qaHeld(i)).length
-    const freeSlots = (freeA ? 1 : 0) + (freeB && bLoaded ? 1 : 0) + (freeC ? 1 : 0) + (freeD ? 1 : 0)
+    const freeSlots = (freeA ? 1 : 0) + (freeB && bLoaded ? 1 : 0) + (freeC ? 1 : 0) + (freeD ? 1 : 0) + (freeE ? 1 : 0)
     const qaStudioQueue = feedbackFree === 0 && queueFree > freeSlots
     // #1290: mini is the LAST lane — it takes the queue only when items remain
     // after builders and (if it can run) studio have each taken theirs.

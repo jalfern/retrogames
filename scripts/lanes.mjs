@@ -7,6 +7,7 @@
 //   B_TARGET=1254
 //   C_TARGET=-          (M5 Studio slots c, d: --free-c / --free-d, #6156)
 //   D_TARGET=-
+//   E_TARGET=-          (the third M5 slot, on trial — #7255: --free-e)
 //   KICK_A=1
 //   KICK_B=1
 //   QA_STUDIO_QUEUE=0
@@ -35,7 +36,7 @@ const flag = (name, dflt) => {
     return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : dflt
 }
 if (argv.includes('--help')) {
-    console.log('usage: <issues.json> lanes.mjs --free-a 0|1 --free-b 0|1 --b-loaded 0|1 --free-c 0|1 --free-d 0|1 --studio-up 0|1 --mini-up 0|1 [--settled <path>]')
+    console.log('usage: <issues.json> lanes.mjs --free-a 0|1 --free-b 0|1 --b-loaded 0|1 --free-c 0|1 --free-d 0|1 --free-e 0|1 --studio-up 0|1 --mini-up 0|1 [--settled <path>]')
     console.log('       lanes.mjs --lane-table   (no stdin: eval-ready zsh lane table, #5094 step 2)')
     process.exit(0)
 }
@@ -96,6 +97,7 @@ const plan = lanePlan({
     bLoaded: flag('b-loaded', '1') === '1',
     freeC: flag('free-c', '0') === '1',
     freeD: flag('free-d', '0') === '1',
+    freeE: flag('free-e', '0') === '1',
     studioUp: flag('studio-up', '1') === '1',
     miniUp: flag('mini-up', '1') === '1',
 })
@@ -103,6 +105,7 @@ console.log(`A_TARGET=${plan.targets.a ?? '-'}`)
 console.log(`B_TARGET=${plan.targets.b ?? '-'}`)
 console.log(`C_TARGET=${plan.targets.c ?? '-'}`)
 console.log(`D_TARGET=${plan.targets.d ?? '-'}`)
+console.log(`E_TARGET=${plan.targets.e ?? '-'}`)
 console.log(`KICK_A=${plan.kick.a ? 1 : 0}`)
 console.log(`KICK_B=${plan.kick.b ? 1 : 0}`)
 console.log(`QA_STUDIO_QUEUE=${plan.qaStudioQueue ? 1 : 0}`)
