@@ -191,6 +191,10 @@ const BlobBattleGame = lazy(() => import('../games/BlobBattle'))
 // ports, the three-height duel, the hour, slack and determinism) ride in their
 // own chunk; the harness imports sim/levels/planner unchanged in Node.
 const PrinceOfPersiaGame = lazy(() => import('../games/PrinceOfPersia'))
+// PRINCE OF PERSIA EX (#7243): the massive-upgrade fork — a new shaft from
+// scratch, the 1989 rules taken further with recent-PoP-grade presentation.
+// The original stays live and untouched until this reaches playable parity.
+const PrinceOfPersiaExGame = lazy(() => import('../games/PrinceOfPersiaEx'))
 
 // CIVILIZATION V: the biggest lazy chunk of all — three.js plus a hex-map
 // generator, fog, city/economy sim and the autopilot that founds and grows a
@@ -1414,6 +1418,26 @@ export const GAMES = [
         footer: 'none',
         description: "Jordan Mechner's 1989 Brøderbund classic, rebuilt whole in code. One hour on the dungeon clock, and no lives: when you die the level starts over while the hour keeps running — that is the whole tension. You begin UNARMED; the sword lies in the first dungeon, and outside a fight it stays sheathed. The movement is the game: a run that builds and skids, speed-scaled jumps you can hold to extend, and a ledge you catch only by holding SHIFT as you fall, then climb, shimmy or hang-jump from. Levels are chains of rooms — walk through a doorway and the screen flips. Raise buttons lift gates that then close slowly, so you race them; chomper jaws snap on a schedule; loose floors fall and stay as rubble; a floor plate opens the exit door for good. The duel is timing: read the guard's wind-up, BLOCK it in time, and the parry opens your counter. The flasks are the originals — small red, large red, poison, slow-fall, upside-down. Every stone, torch flame, animated runner and note is generated at runtime; the whole hour is re-proven winnable, at a shortened clock and one fewer hit on every guard, by the same autopilot that fences through the attract demo.",
         controls: ['← / →: walk, then run — the first press walks, held it builds; reverse presses skid', 'SPACE / A: jump — hold while rising to fly farther; speed scales the distance', 'SHIFT or ✋: grab — hold it while falling to catch a ledge (it also keeps you to a walk on the ground)', 'While hanging: ↑ climb up · ↓ let go · ← / → shimmy · SPACE / A hang-jump', 'In a duel: ↑ block — a lunge blocked in time is parried, and the parry opens your counter', 'X / Z / ⚔: strike — close in and time it against the wind-up; you need the sword first', 'Flasks: small red heals · big red raises the maximum · blue is poison · pale blue slow-fall · purple flips the world · R restarts after sunrise', WATCH_HELP],
+    },
+    {
+        path: '/prince-of-persia-ex',
+        tapStart: true,
+        pad: { layout: 'stick', buttons: [], analog: false, supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕ jumps (Space); stage 1 of #7243 has no second verb yet' },
+        builtBy: 'forge',
+        genre: 'platform',
+        added: '2026-12-14',
+        component: PrinceOfPersiaExGame,
+        label: 'PRINCE OF PERSIA EX',
+        theme: 'dark',
+        // the game owns its frame — flagstone floor and sky band run to the
+        // canvas edge in attract and play, so the shared footer opts out
+        // (the PoP / Frogger #3436 precedent)
+        footer: 'none',
+        // #7243: the massive-upgrade fork. Stage 1 ships one playable court;
+        // only Jon promotes a private title, so this waits under 'private'.
+        visibility: 'private',
+        description: "The massive upgrade of the shelf's Prince of Persia (#7243) — a new shaft from scratch: the 1989 rules taken further with recent-PoP-grade presentation, all original and code-generated. The hour still owns everything — no lives, death restarts the court while the clock runs, falls are measured in floors (two hurts, three kills) — but the motion is the biggest animation jump on the shelf: the prince is a procedural skeleton driven by keyframed pose tables, in-betweened with per-joint easing, with a crimson sash and beard simulated as verlet chains that trail every stride. The ledge is caught automatically as you fall toward it and the climb-over is one fluid pull — steering away mid-fall is the leap of faith, and the floors are measured. The night court is layered: parallax skyline and arcaded wall, torches pooling trembling light with rising sparks, banners swaying in analytic cloth, dust in the glow, contact shadows under every landing. Stage 1 is one court; the twelve-level run, the mirror, the Shadow and Jaffar follow in stages, and the untouched 1989 rebuild stays live until this reaches parity.",
+        controls: ['← / →: walk, then run — the first press walks, held it builds; reverse presses skid', 'SPACE / A: jump — hold while rising to fly farther; from a ledge it is a leap of faith', 'Falling toward a ledge catches it automatically — ↑ climbs over in one fluid motion', 'While hanging: ↑ climb up · ↓ let go · ← / → shimmy · SPACE / A hang-jump off the wall', 'Falls are measured in floors: one lands safe · two costs blood · three kills', 'The hour keeps running through deaths — when the sands run out, the court starts over', WATCH_HELP],
     },
     {
         path: '/civilization-v',

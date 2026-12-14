@@ -1,0 +1,297 @@
+// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stage 1 of #7243).
+// Boots the pure sim and pins the 1989 rules the fork carries: the run that
+// builds and skids, the variable jump, the ledge caught automatically as you
+// fall toward it and the fluid climb-over, the leap of faith (steer away, no
+// grab), falls measured in floors (one safe, two blood, three kills), no
+// lives — death restarts the court while the hour keeps running — the hour
+// itself, and the court winnable by the game's own brain at full health,
+// twice to identical hashes. The animation system is pinned too: every clip
+// samples finite, the run cycle is continuous, the sash trails the stride.
+// No browser, no DOM — sim/anim/levels/planner are pure by law.
+
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+import { makeGame, step, cloneGame, stateHash, clockText, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
+import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
+import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
+import { LEVELS, LEVEL_COUNT } from '../src/games/PrinceOfPersiaEx/levels.js'
+
+let pass = 0, fail = 0
+const ok = (name, cond) => { if (cond) { pass++; console.log(`PASS ${name}`) } else { fail++; console.log(`FAIL ${name}`) } }
+
+const T = CFG.TILE
+const run = (g, ticks, inp = {}) => { for (let i = 0; i < ticks; i++) step(g, inp) }
+const hasEv = (g, type, pred = () => true) => g.events.some((e) => e.type === type && pred(e))
+const clearEv = (g) => g.events.splice(0)
+const pilot = (g, maxT = 60 * 60 * 2) => {
+    const d = makeDemo()
+    let t = 0
+    while (g.status === 'play' && t < maxT) { step(g, demoInput(d, g)); t++ }
+    return t
+}
+
+// ---- 1. boots ------------------------------------------------------------------
+{
+    const g = makeGame(0)
+    ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
+    ok('level is THE NIGHT COURT', LEVEL_COUNT === 1 && LEVELS[0].name === 'THE NIGHT COURT')
+    ok('start stands on floor', g.level.solid[(g.level.start.r + 1) * g.level.W + g.level.start.c] === 1)
+    ok('exit stands on floor', g.level.solid[(g.level.exit.r + 1) * g.level.W + g.level.exit.c] === 1)
+    ok('torches and banners parsed', g.level.torches.length === 2 && g.level.banners.length === 2)
+    ok('the hour is one hour', g.clock === 60 * 60 * 60 && clockText(g) === '60:00')
+    ok('prince starts at the marker', Math.round(g.p.x) === g.level.start.c * T + T / 2 && Math.round(g.p.y) === (g.level.start.r + 1) * T)
+}
+
+// ---- 2. the run ------------------------------------------------------------------
+{
+    const g = makeGame(0)
+    const x0 = g.p.x
+    run(g, 100, { right: true })
+    ok('running builds speed', g.p.vx > CFG.RUN_MAX - 0.2 && g.p.state === 'run')
+    ok('running covers ground', g.p.x - x0 > 300)
+    ok('facing the run', g.p.facing === 1)
+    // skid: reverse at speed decelerates hard, then turns
+    run(g, 40, { left: true })
+    ok('reverse skids then turns', g.p.vx < 0 || g.p.facing === -1)
+    // friction stops him
+    const vxAfter = Math.abs(g.p.vx)
+    run(g, 30, {})
+    ok('friction brings him to rest', Math.abs(g.p.vx) < vxAfter)
+}
+
+// ---- 3. the jump -------------------------------------------------------------------
+{
+    const g = makeGame(0)
+    run(g, 60, { right: true })
+    clearEv(g)
+    step(g, { right: true, jump: true }) // the edge
+    step(g, { right: true })             // released — a tap
+    ok('tap jump leaves the ground', !g.p.onGround && g.p.vy < 0 && g.p.state === 'jump')
+    ok('jump fires an event', hasEv(g, 'jump'))
+    let tapApex = g.p.y
+    for (let i = 0; i < 90 && !g.p.onGround; i++) { step(g, { right: true }); tapApex = Math.min(tapApex, g.p.y) }
+    ok('tap jump lands', g.p.onGround && hasEv(g, 'land'))
+
+    const h = makeGame(0)
+    run(h, 60, { right: true })
+    step(h, { right: true, jump: true })
+    let holdApex = h.p.y
+    for (let i = 0; i < 120 && !h.p.onGround; i++) { step(h, { right: true, jump: true }); holdApex = Math.min(holdApex, h.p.y) }
+    ok('held jump flies higher', holdApex < tapApex - 40)
+    ok('held jump still lands', h.p.onGround)
+}
+
+// ---- 4. the ledge grammar ----------------------------------------------------------
+{
+    // white-box: falling beside the wall (cols 16-17, top at row 7)
+    const g = makeGame(0)
+    g.p.x = 16 * T - 14
+    g.p.y = 300
+    g.p.vx = 0
+    g.p.vy = 2
+    g.p.onGround = false
+    g.p.state = 'fall'
+    g.p.facing = 1
+    g.p.fallFrom = 300
+    clearEv(g)
+    let t = 0
+    while (g.p.state !== 'hang' && t++ < 30) step(g, {})
+    ok('the ledge is caught as you fall', g.p.state === 'hang' && hasEv(g, 'grab'))
+    ok('hang pins to the ledge top', g.p.hangCol === 16 && g.p.hangRow === 7)
+    // settle into the hang, then climb over
+    run(g, 14, {})
+    ok('the body settles into the hang', Math.abs(g.p.y - (7 * T + CFG.HANG_DROP)) < 6)
+    clearEv(g)
+    run(g, CFG.CLIMB_TICKS + 4, { up: true })
+    ok('climb-over stands him on the ledge', g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - 7 * T) < 1)
+    ok('climb lands him on the wall tile', g.p.x >= 16 * T && g.p.x <= 18 * T)
+    ok('climb fires its cues', hasEv(g, 'climb') && hasEv(g, 'climbed'))
+
+    // steering away mid-fall is the leap of faith: no grab, straight down
+    const l = makeGame(0)
+    l.p.x = 16 * T - 14
+    l.p.y = 300
+    l.p.vy = 2
+    l.p.onGround = false
+    l.p.state = 'fall'
+    l.p.facing = 1
+    l.p.fallFrom = 300
+    clearEv(l)
+    let t2 = 0
+    while (l.p.state === 'fall' && l.p.y < 7 * T + 120 && t2++ < 60) step(l, { left: true })
+    ok('steering away refuses the grab (leap of faith)', !hasEv(l, 'grab') && l.p.y > 7 * T)
+
+    // drop from the hang
+    const d = makeGame(0)
+    d.p.x = 16 * T - 14
+    d.p.y = 300
+    d.p.vy = 2
+    d.p.onGround = false
+    d.p.state = 'fall'
+    d.p.facing = 1
+    let t3 = 0
+    while (d.p.state !== 'hang' && t3++ < 30) step(d, {})
+    run(d, 12, {})
+    clearEv(d)
+    step(d, { down: true })
+    ok('down lets go', d.p.state === 'fall' && hasEv(d, 'drop'))
+    // and the cooldown keeps the re-grab from snapping him straight back
+    run(d, 3, { right: true })
+    ok('release has a cooldown', d.p.state === 'fall' && !hasEv(d, 'grab'))
+}
+
+// ---- 5. falls are measured in floors --------------------------------------------------
+{
+    // one floor: safe
+    const g = makeGame(0)
+    g.p.x = 18 * T + T / 2 // the step at col 18, top at row 8
+    g.p.y = 8 * T
+    g.p.fallFrom = 8 * T
+    g.p.onGround = true
+    g.p.state = 'idle'
+    clearEv(g)
+    run(g, 40, { right: true }) // walk off the step onto the ground
+    ok('one floor lands safe', g.p.hp === CFG.startHP && !hasEv(g, 'hurt') && (hasEv(g, 'land') || g.p.onGround))
+
+    // two floors: blood — a clean vertical drop from two floors up
+    const h = makeGame(0)
+    h.p.x = 15 * T + T / 2 // over the ground at col 15, two floors up
+    h.p.y = 7 * T
+    h.p.fallFrom = 7 * T
+    h.p.vx = 0
+    h.p.onGround = true
+    h.p.state = 'idle'
+    clearEv(h)
+    let th = 0
+    while (h.p.onGround && th++ < 60) step(h, {}) // let go of the perch
+    run(h, 30, {})                                // and the fall does the rest
+    ok('two floors cost blood', h.p.hp === CFG.startHP - 1 && hasEv(h, 'hurt', (e) => e.fall >= 2 && e.fall < 3))
+
+    // three floors and up: death — and the hour keeps running
+    const k = makeGame(0, { clock: 5000 })
+    k.p.x = 10 * T + T / 2
+    k.p.y = 300
+    k.p.vy = 2
+    k.p.onGround = false
+    k.p.state = 'fall'
+    k.p.fallFrom = 4 * T // five floors of fall, measured from the launch
+    clearEv(k)
+    let t = 0
+    while (k.status === 'play' && t++ < 90) step(k, {})
+    ok('the deep fall kills', k.status === 'dying' && k.p.deathReason === 'fall' && hasEv(k, 'die'))
+    const clockAtDeath = k.clock
+    run(k, CFG.DYING_TICKS + 4, {})
+    ok('death restarts the court', k.status === 'play' && k.p.hp === k.p.maxHP && Math.round(k.p.y) === (k.level.start.r + 1) * T)
+    ok('the hour kept running through the death', k.clock < clockAtDeath && k.clock > clockAtDeath - 200)
+}
+
+// ---- 6. the hour -----------------------------------------------------------------------
+{
+    const g = makeGame(0, { clock: 90 })
+    run(g, 95, {})
+    ok('the sands run out', g.status === 'lost' && g.clock === 0 && g.p.deathReason === 'time')
+    ok('clockText counts down', clockText(makeGame(0, { clock: 47 * 60 + 12 })) === '0:47')
+}
+
+// ---- 7. winnable, by the game's own brain, twice ----------------------------------------
+{
+    const a = makeGame(0)
+    const ticks = pilot(a)
+    ok('the brain clears the court', a.status === 'won' || (a.status === 'clear'), `status=${a.status} ticks=${ticks}`)
+    ok('the brain clears it unhurt', a.p.hp === CFG.startHP, `hp=${a.p.hp}`)
+    ok('the clear happens inside the hour', ticks < 60 * 60)
+
+    const b = makeGame(0)
+    pilot(b)
+    const c = makeGame(0)
+    pilot(c)
+    ok('the run is deterministic', stateHash(b) === stateHash(c))
+
+    // and the clone is a real clone: mutating it leaves the original alone
+    const d = makeGame(0)
+    run(d, 30, { right: true })
+    const e = cloneGame(d)
+    run(e, 60, { right: true, jump: true })
+    ok('cloneGame isolates the original', d.p.x !== e.p.x && Math.abs(d.tick - 30) < 1e-9)
+}
+
+// ---- 8. the animation system ---------------------------------------------------------------
+{
+    // every clip samples finite across its whole span
+    let finite = true
+    for (const name of Object.keys(CLIPS)) {
+        const clip = CLIPS[name]
+        for (let t = 0; t <= clip.dur; t += Math.max(1, Math.floor(clip.dur / 12))) {
+            const pose = sampleClip(name, t)
+            for (const j of JOINTS) {
+                if (!Number.isFinite(pose[j])) { finite = false; break }
+            }
+        }
+    }
+    ok('every pose table samples finite', finite)
+
+    // the run cycle is continuous — in-betweening, not stepping
+    // (hipY is a root offset in px; the rest are joint angles in radians)
+    let maxAng = 0
+    let maxRoot = 0
+    let prev = sampleClip('run', 0)
+    for (let t = 1; t <= CLIPS.run.dur * 2; t++) {
+        const pose = sampleClip('run', t)
+        for (const j of JOINTS) {
+            const d = Math.abs(pose[j] - prev[j])
+            if (j === 'hipY') maxRoot = Math.max(maxRoot, d)
+            else maxAng = Math.max(maxAng, d)
+        }
+        prev = pose
+    }
+    ok('the run cycle interpolates smoothly', maxAng < 0.6 && maxRoot < 2.5, `maxAngle=${maxAng.toFixed(3)} maxRoot=${maxRoot.toFixed(3)}`)
+
+    // the sash trails the stride (verlet inertia, deterministic wind)
+    const fake = (n, x, vx) => ({
+        tick: n, status: 'play',
+        p: { x, y: 432, vx, vy: 0, facing: vx >= 0 ? 1 : -1, onGround: true, state: 'run', hp: 3, hurtT: 0, deathReason: null, jumpHeld: false },
+    })
+    const anim = makeAnim()
+    for (let n = 0; n < 50; n++) stepAnim(anim, fake(n, 100 + n * 3, 3))
+    const anchor = anim.sash.nodes[0]
+    const tail = anim.sash.nodes[anim.sash.nodes.length - 1]
+    ok('the sash trails behind the run', tail.x < anchor.x - 2, `tail=${tail.x.toFixed(1)} anchor=${anchor.x.toFixed(1)}`)
+    ok('the sash hangs, not floats', tail.y > anchor.y)
+
+    // clip changes cross-fade, never pop
+    const anim2 = makeAnim()
+    stepAnim(anim2, fake(0, 100, 0))
+    const moving = fake(1, 100, 3)
+    stepAnim(anim2, moving)
+    ok('a clip change blends', anim2.blend < 1 && anim2.prevClip === 'idle')
+    for (let n = 2; n < 20; n++) stepAnim(anim2, fake(n, 100 + n * 3, 3))
+    ok('the blend completes', anim2.blend === 1)
+
+    // the controller reads the sim: hang → hang clip, dying → a death clip
+    const hangG = { tick: 5, status: 'play', p: { x: 754, y: 398, vx: 0, vy: 0, facing: 1, onGround: false, state: 'hang', hp: 3, hurtT: 0, deathReason: null, jumpHeld: false, hangCol: 16, hangRow: 7 } }
+    const anim3 = makeAnim()
+    for (let n = 0; n < 5; n++) stepAnim(anim3, hangG)
+    ok('the hang gets the hang clip', anim3.clip === 'hang')
+    const deadG = { ...hangG, status: 'dying', p: { ...hangG.p, state: 'dying', deathReason: 'fall' } }
+    for (let n = 0; n < 5; n++) stepAnim(anim3, deadG)
+    ok('a bad landing gets the fall death', anim3.clip === 'dieFall')
+    const timeG = { ...deadG, p: { ...deadG.p, deathReason: 'time' } }
+    for (let n = 0; n < 5; n++) stepAnim(anim3, timeG)
+    ok('the sands run out gets the kneel', anim3.clip === 'dieTime')
+}
+
+// ---- 9. the determinism law: no Math.random in the spine --------------------------------------
+{
+    const here = dirname(fileURLToPath(import.meta.url))
+    const spine = ['sim.js', 'anim.js', 'levels.js', 'planner.js']
+    let clean = true
+    for (const f of spine) {
+        const src = readFileSync(join(here, '../src/games/PrinceOfPersiaEx', f), 'utf8')
+        if (/Math\.random/.test(src)) { clean = false; console.log(`  Math.random found in ${f}`) }
+    }
+    ok('the spine never touches Math.random', clean)
+}
+
+console.log(`\npopexcheck: ${pass} pass, ${fail} fail`)
+process.exit(fail ? 1 : 0)

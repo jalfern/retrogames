@@ -67,6 +67,7 @@ const GAMES = [
     { id: 'skyhook-salvage', path: '/skyhook-salvage' }, // #6166: cargo airship over a storm sea, slice 1
     { id: 'pitfall', path: '/pitfall' }, // #4894: the jungle joins the spine with its escape endings
     { id: 'hexwardens', path: '/hexwardens' }, // #6167: turn-based hex tactics, slice 1 — the field, the squad, the CPU warband
+    { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the massive-upgrade PoP fork, stage 1 — one night court
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -180,6 +181,9 @@ const PATTERNS = {
     // verb fires on its own cadence; a dead end is legal (the run keeps
     // ticking to the win/loss banner) and hashes stay deterministic.
     hexwardens: (i) => ({ left: i % 11 < 2, right: i % 11 >= 7 && i % 11 < 9, up: i % 13 < 2, down: i % 13 >= 9 && i % 13 < 11, a: i % 17 < 2, b: i % 29 < 2 }),
+    // #7243 stage 1: run right, hop the cadences, climb when a ledge is caught
+    // (up while hanging). Deaths and restarts are legal — the run keeps ticking.
+    'prince-of-persia-ex': (i) => ({ right: i % 67 < 48, a: i % 53 < 3, up: i % 71 < 6, down: i % 89 < 3 }),
     // gentle air: mostly banked circles with periodic GO — free flight never
     // needs input; crashes are legal and respawn keeps ticks flowing.
 }

@@ -163,6 +163,16 @@ const PILOTS = [
             advanced: (a, b) => b.score > a.score || Math.abs(b.paddle - a.paddle) > 4,
             note: (a, b) => `score ${a.score} -> ${b.score}, paddle ${a.paddle.toFixed(0)} -> ${b.paddle.toFixed(0)}`,
         },
+        {
+            id: 'prince-of-persia-ex', hook: '__popexTest',
+            // #7243: the proven route is the court's OWN brain (planner.js — the
+            // demo attract runs and PROGNOSIS answers with). The prince visibly
+            // moves, so x/y are the advance proof; a deep fall ends the route and
+            // the court restarts under the hour, which x/y keep moving through.
+            advanced: (a, b) => Math.abs(b.x - a.x) > 2 || Math.abs(b.y - a.y) > 2,
+            note: (a, b) => `x ${a.x.toFixed(0)} -> ${b.x.toFixed(0)}, y ${a.y.toFixed(0)} -> ${b.y.toFixed(0)}`,
+            takeover: 'ArrowLeft',
+        },
     ].map((g) => ({
         id: g.id, url: `${BASE}/${g.id}`, hook: g.hook,
         async run(page, rep) {
