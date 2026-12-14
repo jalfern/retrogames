@@ -767,15 +767,27 @@ function buildTextures() {
     T.ceil = texCanvas((g) => {
         g.fillStyle = '#33374a'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(71)
-        // One wide rib per 16px strip: dark seam, bright lit ridge, body below.
+        // One wide rib per 16px strip: dark seam, bright lit ridge, coffered body below.
+        // #7307 art pass: the body used to be one uniform plate per strip (narrow
+        // 0.85-1.09 tone range, no per-cell relief), so the largest surface in an
+        // interior view read flat while the floor carried per-cell masonry. Each
+        // strip is now cut into 16px coffers in the floor's language: per-cell tone
+        // jitter over the wider range, lit top edge, dark foot and right seam —
+        // shaped stone overhead. Still no full-height diagonals (the old spiderweb
+        // bake stays buried); the 32px groins below remain the dominant verticals.
         for (let cy = 0; cy < 4; cy++) {
             const y = cy * 16
             g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y, TEX, 2)
             g.fillStyle = 'rgba(216,226,244,0.24)'; g.fillRect(0, y + 2, TEX, 2)
-            const t = 0.85 + r() * 0.24
-            g.fillStyle = `rgb(${Math.round(58 * t)},${Math.round(62 * t)},${Math.round(78 * t)})`
-            g.fillRect(0, y + 4, TEX, 12)
-            g.fillStyle = 'rgba(216,226,244,0.07)'; g.fillRect(0, y + 4, TEX, 1)
+            for (let cx = 0; cx < 4; cx++) {
+                const x = cx * 16
+                const t = 0.66 + r() * 0.62
+                g.fillStyle = `rgb(${Math.round(58 * t)},${Math.round(62 * t)},${Math.round(78 * t)})`
+                g.fillRect(x + 1, y + 4, 14, 12)
+                g.fillStyle = 'rgba(216,226,244,0.14)'; g.fillRect(x + 1, y + 4, 14, 1)
+                g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(x + 1, y + 15, 14, 1)
+                g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(x + 14, y + 4, 1, 12)
+            }
         }
         // Vertical groins: thick seam + lit edge every 32px, so the vault reads as
         // crossed ribs. No diagonal lines — those are what made the old bake look
