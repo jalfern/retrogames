@@ -343,6 +343,48 @@ try {
     ok('scene renders (not black)', px.lum > 40, `mean lum=${px.lum.toFixed(1)}`)
     ok('sea reads blue', px.blue > px.red, `b=${px.blue.toFixed(1)} r=${px.red.toFixed(1)}`)
 
+    // #7342 FIELD RESULT: the solo RACE over screen books the WHOLE field at
+    // the hero's line — finished hulls by time, hulls still on the water by
+    // progress with NO invented times, YOU on the hero row. The drive leg
+    // above left the page at the hero's finish (screen 'over'); the sheet is
+    // frozen at that tick — the field races on behind it, the book does not.
+    {
+        const fr = await page.evaluate(() => {
+            const el = document.querySelector('[data-field-result]')
+            if (!el) return null
+            return {
+                head: el.textContent.includes('FIELD RESULT'),
+                rows: [...el.querySelectorAll('[data-field-row]')].map((r) => ({
+                    rank: +r.getAttribute('data-rank'),
+                    name: r.getAttribute('data-name'),
+                    finished: r.getAttribute('data-finished') === '1',
+                    you: r.getAttribute('data-you') === '1',
+                    text: r.textContent,
+                })),
+            }
+        })
+        ok('FIELD RESULT sheet renders on the solo RACE over screen',
+            !!fr && fr.head && fr.rows.length === 3, `head=${fr && fr.head} rows=${fr && fr.rows.length}`)
+        const kai = fr && fr.rows.find((r) => r.name === 'KAI')
+        ok('YOU marks the hero row — and only the hero row',
+            !!kai && kai.you && fr.rows.filter((r) => r.you).length === 1 &&
+            fr.rows.every((r) => r.you === (r.name === 'KAI')),
+            JSON.stringify(fr && fr.rows.map((r) => [r.name, r.you])))
+        ok('the hero row is finished at the line — a real time, no lap marker',
+            !!kai && kai.finished && /\d:\d\d\.\d/.test(kai.text) && !/LAP/.test(kai.text),
+            kai && kai.text)
+        ok('the book reads finished-first — no hull on the water above a finished one',
+            !!fr && fr.rows.every((r, i) => i === 0 || (fr.rows[i - 1].finished || !r.finished)),
+            JSON.stringify(fr && fr.rows.map((r) => r.finished)))
+        const water = fr && fr.rows.filter((r) => !r.finished)
+        ok('hulls still on the water read LAP x/3 — no invented times',
+            !!fr && water.every((r) => /LAP \d\/3/.test(r.text) && !/\d:\d\d\.\d/.test(r.text)),
+            JSON.stringify(water && water.map((r) => r.text)))
+        ok('the sheet ranks the field P1..P3',
+            !!fr && fr.rows.every((r, i) => r.rank === i + 1),
+            JSON.stringify(fr && fr.rows.map((r) => r.rank)))
+    }
+
     // real key: over → press any key restarts
     const over = await page.evaluate(() => window.__tidalTest.probe().screen)
     await page.keyboard.press('Space')

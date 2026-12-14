@@ -1592,6 +1592,36 @@ export function rankAt(gs, id) {
     return order.findIndex((c) => c.id === id) + 1
 }
 
+// FIELD RESULT (#7342): the book at the hero's line. WR64 books the race for
+// the WHOLE field at the line — the finish order is the race — but the solo
+// RACE over screen booked the hero alone: where MAKO and TUNDRA were stood
+// invisible. This is rankAt's own law widened to every hull, pure over the
+// sim's existing state: finished hulls first by finishT (seat tie-break, the
+// podiumRows idiom), hulls still on the water by progress — with NO invented
+// times (t stays null until the hull crosses; the sheet reads their lap
+// instead). The shell captures it at the hero's finish tick and freezes it —
+// the field races on behind the over screen, the book at the line does not.
+// Presentation only: nothing here enters the referee hash, and it writes
+// nothing (the sort rides a copy).
+export function fieldRows(gs) {
+    return [...gs.crafts]
+        .sort((a, b) => {
+            if (a.finished !== b.finished) return a.finished ? -1 : 1
+            if (a.finished) return (a.finishT - b.finishT) || (a.id - b.id)
+            return (b.progress - a.progress) || (a.id - b.id)
+        })
+        .map((c, i) => ({
+            rank: i + 1,
+            id: c.id,
+            name: c.name,
+            you: c.id === 0,
+            finished: c.finished,
+            t: c.finished ? c.finishT : null,
+            score: c.score,
+            lap: c.lap,
+        }))
+}
+
 // rival-vs-rival and rival-vs-player proximity: spark, shove, noise.
 // Rung 7 — THE BUMP: the sticky `speed *= 0.985` grind is gone. A contact now
 // pays by the law: the positional push stays, and the impact follows the

@@ -18,7 +18,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -935,7 +935,14 @@ const TidalRushGame = () => {
                         if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }
                         tt = { record, prev, name: course.name }
                     }
-                    setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}) })
+                    // #7342: the solo RACE books the WHOLE field at the hero's
+                    // line — fieldRows(gs) rides the sim's own state (finished
+                    // by finishT, still-on-the-water by progress, no invented
+                    // times) and freezes with the sheet. Series, TIME TRIAL and
+                    // rooms book their own field (seriesView / the TT block /
+                    // ROOM PODIUM) — this capture is RACE-mode only.
+                    const soloRace = modeRef.current === 'race' && !net.active && !seriesRef.current
+                    setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field: fieldRows(gs) } : {}) })
                     if (seriesRef.current && !net.active) {
                         // #6168: in a BAY SERIES race the hero's line is not the
                         // end — WR64 pays on the final sheet, so the field keeps
@@ -3174,6 +3181,32 @@ const TidalRushGame = () => {
                             </h2>
                             <p className="text-lg mb-3">{result.stage === 'storm' ? 'storm bay' : 'sunny bay'} · time {fmt(result.t)} · score {result.score}</p>
                             <p className="text-sm text-cyan-200/80 mb-4">{result.place === 1 ? (result.stage === 'storm' ? 'You read a sea that re-rolled under you. The bay never saw you coming.' : 'Mako never saw your wake.') : 'Cleaner gates charge more sprint — try the crests.'}</p>
+                            {result.field && (
+                                /* #7342 FIELD RESULT — the book at the hero's line:
+                                   the WHOLE field in ROOM PODIUM's row idiom.
+                                   Finished hulls carry their time; hulls still on
+                                   the water read their lap — no invented times.
+                                   YOU rides the hero row. The book freezes at the
+                                   line: the field races on behind the screen, the
+                                   sheet does not move. */
+                                <div data-field-result className="w-72 max-w-full mb-4">
+                                    <h3 className="text-[10px] tracking-[0.3em] text-cyan-300/70 mb-1.5 text-center">FIELD RESULT</h3>
+                                    <div className="flex flex-col gap-1">
+                                        {result.field.map((r) => (
+                                            <div key={r.id} data-field-row data-rank={r.rank} data-name={r.name} data-finished={r.finished ? '1' : '0'} data-you={r.you ? '1' : '0'}
+                                                className={`flex items-center gap-2 rounded border px-3 py-1.5 text-sm font-bold ${r.you ? 'border-yellow-300/60 bg-yellow-300/10 text-yellow-200' : 'border-cyan-300/25 bg-cyan-300/5 text-cyan-100'}`}>
+                                                <span className="w-6 shrink-0">{`P${r.rank}`}</span>
+                                                <span className="flex-1 text-left">{r.name}</span>
+                                                {r.finished
+                                                    ? <span className="tabular-nums">{fmt(r.t)}</span>
+                                                    : <span className="text-[10px] opacity-70">{`LAP ${Math.min(r.lap, LAPS)}/${LAPS}`}</span>}
+                                                <span className="tabular-nums opacity-80">{r.score}</span>
+                                                {r.you && <span className="text-[9px] px-1.5 py-0.5 rounded bg-yellow-300/25 text-yellow-100">YOU</span>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY · ◀ ▶ PICK BAY</p>
                         </>
                     )}
