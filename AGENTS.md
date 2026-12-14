@@ -26,10 +26,10 @@ lessons below keep games from shipping broken; they are not the goal.
    exit code from the PR's *state*, remote-branch delete, lane re-detach at `origin/main`,
    safe prune of clean squatters (dirty ones are named, never destroyed).
 5a. **A red main clears within 2 hours (#2176).** ONE owner (#6192): the
-    warden files a `RED MAIN: <check>` issue on the first red nightly and the
-    QA studio lane owns diagnosis + fix (handed to the next free QA lane if
-    the studio is down >60 min); every other lane, builders included, skips
-    it and keeps building (#5094: a freeze stops merging, not building) — no
+    warden files a `RED MAIN: <check>` issue on the first red nightly and
+    M3 Studio 3 (`m3studio-3`, internal id `studio`) owns diagnosis + fix
+    (handed to the next free QA lane if it is down >60 min); every other lane
+    skips it and keeps building (#5094: a freeze stops merging, not building) — no
     lane re-runs the failing check but the owner. A harness-only fix
     (thresholds, calibration, timing; no game-behaviour change) is taken without
     asking Jon — jonq refuses such questions. If there is no clear fix inside
@@ -82,11 +82,14 @@ History: `docs/qwen-run-2026-09-postmortem.md` explains why these rules exist.
 
 - **Demos are self-contained.** `/retrogames/demos/` is the only surface for demo
   titles — no registry entries, no arcade menu/footer links.
-- **QA is a lane of its own.** Builder lanes do not pick up QA tasks (polish
-  passes, playtest backlogs); they stay on game code unless asked directly —
-  and since 2026-12-10 that includes player `feedback` bugs once queued games
-  run out: with four builder slots on one shared queue, an idle builder must
-  not get unasked polish work while player-reported bugs wait (#6178, Jon).
+- **~~QA is a lane of its own~~ — SUPERSEDED (#5094, Jon 2026-12-13/14).**
+  There is one kind of lane: every lane takes any kind of work, lanes are
+  named by machine and number (M3 Studio 1–3, M5 Studio 1–3, M5 mini 1,
+  PC 3090 1 — the mapping lives in `scripts/LANES.md`), and all of them draw
+  from the one ladder. The old split — builder slots staying on game code,
+  idle builders not getting unasked polish work while player-reported bugs
+  wait (#6178, Jon) — died with the builder/QA roles; the ladder itself still
+  puts player `feedback` bugs at rung 3, ahead of polish and queue work.
 
 ## Stack
 React 19 + Vite 7 + React Router 7 + Tailwind CSS 4. `js-dos` + `ifvms` for DOS/IF titles
