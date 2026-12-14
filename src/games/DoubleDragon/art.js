@@ -1708,6 +1708,20 @@ export function drawBanner(ctx, gs) {
     }
 }
 
+// #7364 the cabinet's second chance, over the frozen street: the countdown the
+// arcade ran while a credit sat unspent. The digits do not blink (a count is
+// read, not felt); the hint does, on the attract screen's own cadence.
+export function drawContinue(ctx, secs, tick) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)'
+    ctx.fillRect(0, 0, W, H)
+    const title = 'CONTINUE'
+    labelOut(ctx, title, Math.round((W - textWidth(title, 2)) / 2), 66, '#ffd98a', 2)
+    const n = String(Math.max(0, Math.min(9, secs)))
+    labelOut(ctx, n, Math.round((W - textWidth(n, 4)) / 2), 96, '#ff5a52', 4)
+    const hint = 'PRESS ANY KEY'
+    labelOut(ctx, hint, Math.round((W - textWidth(hint, 1)) / 2), 158, Math.floor(tick / 24) % 2 ? '#fff' : '#9fb3e8', 1)
+}
+
 // #2863 join juice — the arcade shouted a new player into the game; so does
 // the cabinet. A blue flare pops ON the taking seat (bright cross, then four
 // bracket corners springing outward) under a blinking PLAYER 2. Pure juice:

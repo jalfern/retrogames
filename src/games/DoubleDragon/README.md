@@ -655,3 +655,13 @@ of nightly 44762398189).
   `boost`, and the expose spec was reading a `punch` that never existed —
   `__game.step({ boost: true })` throws, and an array step feeds the blue
   seat its own pad.
+- **CLOSED by #7364 (scout)** — the cabinet's second chance: the drained
+  bank used to fall straight to GAME OVER, but the arcade always asked first —
+  a CONTINUE countdown (9→0, ten seconds) over the frozen street, any key or
+  tap spending the credit to re-open the stage you fell on with the bank full
+  and the score carried; only an unspent count runs out into GAME OVER. The
+  window is shell-level (the sim's game-over law and the contract's `done`
+  are untouched), `continueRun` re-opens stage and field in one sweep, and six
+  pins in `ddragoncheck` name the law: drained bank meets CONTINUE, the credit
+  re-opens the street, the yard re-opens where you fell, an unspent count runs
+  out, and the old key-to-attract law still holds behind it.

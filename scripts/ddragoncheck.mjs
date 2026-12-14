@@ -42,7 +42,7 @@ import { writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, enterStage2, rescueReady, dragonBrain, INTRO, TIP } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, enterStage2, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -152,6 +152,38 @@ const runFull = (seed, max = 60000) => {
     gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
     for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('three lives and no more: the run GAME OVERs on the last one', gs.mode === 'gameover', `mode=${gs.mode} lives=${gs.billy.lives}`)
+}
+
+{ // #7364 the cabinet's second chance: a spent CONTINUE re-opens the stage
+    const gs = makeGame(5)
+    gs.score = 4321
+    gs.billy.inv = 0
+    for (let k = 0; k < 3; k++) {
+        gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
+        for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
+        gs.billy.inv = 0
+    }
+    r.check('#7364: the last life ends the run before the credit is spent', gs.mode === 'gameover', `mode=${gs.mode}`)
+    continueRun(gs)
+    r.check('#7364: the credit re-opens the street — bank full, score carried, field swept',
+        gs.mode === 'play' && gs.billy.lives === CFG.lives && gs.score === 4321 &&
+        gs.enemies.length === 0 && gs.waveIdx === 0 && gs.billy.out === false &&
+        gs.billy.state === 'idle' && gs.billy.inv > 0,
+        `mode=${gs.mode} lives=${gs.billy.lives} score=${gs.score} enemies=${gs.enemies.length} wave=${gs.waveIdx} out=${gs.billy.out} state=${gs.billy.state}`)
+    const g2 = makeGame(6)
+    enterStage2(g2)
+    g2.score = 999
+    g2.billy.inv = 0
+    for (let k = 0; k < 3; k++) {
+        g2.enemies.push(mk('williams', g2.billy.x + 10, g2.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
+        for (let i = 0; i < 8; i++) { step(g2, {}); g2.events.length = 0 }
+        g2.billy.inv = 0
+    }
+    continueRun(g2)
+    r.check('#7364: the yard re-opens where you fell — stage kept, Marian tied again',
+        g2.mode === 'play' && g2.stage === 2 && g2.score === 999 &&
+        !!g2.marian && g2.marian.freed === false && g2.bannerKind === 'stage2',
+        `mode=${g2.mode} stage=${g2.stage} score=${g2.score} marian=${g2.marian ? g2.marian.freed : 'none'} banner=${g2.bannerKind}`)
 }
 
 { // kick knockdown + get-up i-frames
@@ -3143,9 +3175,23 @@ const defuseConsent = async (page) => {
     // #3007 calibration: wait for the event, not the clock — a saturated box
     // (other lanes' inference at 97 % CPU, seen mid-suite Nov 22) starves rAF
     // and the death→gameover cascade lands past a fixed 700 ms window.
-    try { await page.waitForFunction(() => { const p = window.__ddTest.probe(); return p.screen === 'over' || p.mode === 'gameover' }, { timeout: 8000 }) } catch {}
+    try { await page.waitForFunction(() => { const p = window.__ddTest.probe(); return p.screen === 'continue' || p.screen === 'over' || p.mode === 'gameover' }, { timeout: 8000 }) } catch {}
     const dead = await page.evaluate(() => window.__ddTest.probe())
     r.check('dying is real: both banks drained ends the run', dead.screen === 'over' || dead.mode === 'gameover', `screen=${dead.screen} mode=${dead.mode}`)
+    // #7364: the cabinet asks before it ends — the drained bank meets the
+    // CONTINUE countdown, and a key inside the window spends the credit.
+    const asked = await page.evaluate(() => window.__ddTest.probe())
+    r.check('#7364: the drained bank meets CONTINUE, not GAME OVER', asked.screen === 'continue', `screen=${asked.screen}`)
+    await page.keyboard.press('Space')
+    try { await page.waitForFunction(() => window.__ddTest.probe().screen === 'play', { timeout: 3000 }) } catch {}
+    const spent = await page.evaluate(() => window.__ddTest.probe())
+    r.check('#7364: the credit re-opens the street — the bank is full again', spent.screen === 'play' && spent.lives === 3, `screen=${spent.screen} lives=${spent.lives}`)
+    // …and an unspent count still runs out into GAME OVER, as it always did.
+    await page.evaluate(() => window.__ddTest.setup({ killBilly: true, lives: 1, killAlly: true, allyLives: 1, allyHuman: true }))
+    try { await page.waitForFunction(() => window.__ddTest.probe().screen === 'continue', { timeout: 8000 }) } catch {}
+    try { await page.waitForFunction(() => window.__ddTest.probe().screen === 'over', { timeout: 20000 }) } catch {}
+    const expired = await page.evaluate(() => window.__ddTest.probe())
+    r.check('#7364: an unspent count runs out — GAME OVER as it always was', expired.screen === 'over', `screen=${expired.screen}`)
     await page.waitForTimeout(1100)
     await page.keyboard.press('Space')
     try { await page.waitForFunction(() => window.__ddTest.probe().screen === 'attract', { timeout: 3000 }) } catch {}
