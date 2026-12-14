@@ -96,9 +96,11 @@ the `building` claim. #7321 (BB boss-cave tactics) remains queued from slot e.
 
 ## Handoff facts
 
-- Slot b worktree `retrogames-forge-popex-s2` / branch `forge/popex-s2`:
-  removed after the merge (forge-merge #3013 cleanup); this STATE lands via
-  its own docs PR.
+- Slot b worktree `retrogames-forge-popex-s2`: **kept for the next box** —
+  detached at origin/main after both merges (branches `forge/popex-s2` and
+  `forge/state-b`/`-fix` deleted; #3013 cleanup); `node_modules` is a symlink
+  into the main checkout. This STATE landed via docs PR #7358 + a one-line
+  handoff fix.
 - Main checkout: detached at origin/main tip, clean tree + this committed
   STATE.md.
 - Dev server ran on **5178** this session (log /tmp/forge/popex-s2-dev.log);
