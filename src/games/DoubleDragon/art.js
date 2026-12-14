@@ -454,6 +454,68 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     ctx.fillRect(0, DEEP_TOP - 6, W, 6)
     ctx.fillStyle = '#2a2e3f'
     ctx.fillRect(0, DEEP_TOP, W, 2)
+    // #7189: dead street lamps — the glow pools below ride on these; the
+    // fittings were bare, so the haze floated with no source. Dead fittings,
+    // same anchor as the pools: dark steel pole, moonlit rim, lantern head
+    // unlit with dust in the glass — no glow, no cast (the cast law stays yard-only).
+    for (let i = 0; i < 6; i++) {
+        const lx = Math.round(i * 190 + 60 - camX)
+        if (lx < -24 || lx > W + 24) continue
+        const baseY = DEEP_TOP - 1
+        const topY = baseY - 42
+        // pole rising off the curb, moonlit left rim
+        ctx.fillStyle = '#1b2231'
+        ctx.fillRect(lx - 1, topY, 3, baseY - topY)
+        ctx.fillStyle = '#2e384c'
+        ctx.fillRect(lx - 1, topY, 1, baseY - topY)
+        // collar band where the head seated
+        ctx.fillStyle = '#11161f'
+        ctx.fillRect(lx - 2, topY + 10, 5, 2)
+        // dead lantern head — cap, dead glass, faint moonlight on the rim
+        ctx.fillStyle = '#11161f'
+        ctx.fillRect(lx - 6, topY - 7, 13, 3)
+        ctx.fillStyle = '#333d52'
+        ctx.fillRect(lx - 6, topY - 7, 13, 1)
+        ctx.fillStyle = '#0e131c'
+        ctx.fillRect(lx - 5, topY - 4, 11, 4)
+        ctx.fillStyle = '#1a2230'
+        ctx.fillRect(lx - 3, topY - 3, 7, 2)
+    }
+    // #7189: wreckage along the curb seam — a litter-dumped edge, not a clean line.
+    // Small, low-contrast, world-anchored (same seed law as the tar seams).
+    for (let i = 0; i < 5; i++) {
+        const wx = 140 * i + 112
+        const sx = Math.round(wx - camX)
+        if (sx < -14 || sx > W + 14) continue
+        const ry = DEEP_TOP - 5
+        const kind = i % 3
+        if (kind === 0) {
+            // trash bag squashed against the curb — warm canvas, not foliage
+            ctx.fillStyle = '#3d352a'
+            ctx.fillRect(sx - 4, ry - 4, 8, 4)
+            ctx.fillRect(sx - 2, ry - 6, 4, 2)
+            ctx.fillStyle = '#52482f'
+            ctx.fillRect(sx - 2, ry - 5, 3, 2)
+            ctx.fillStyle = '#2a251d'
+            ctx.fillRect(sx - 4, ry - 1, 8, 1)
+        } else if (kind === 1) {
+            // crushed cans lined up the curb — grey body, copper top rim
+            ctx.fillStyle = '#46505e'
+            ctx.fillRect(sx - 3, ry - 4, 3, 4)
+            ctx.fillStyle = '#5a6572'
+            ctx.fillRect(sx + 1, ry - 3, 2, 3)
+            ctx.fillStyle = '#6a5638'
+            ctx.fillRect(sx - 3, ry - 4, 2, 1)
+        } else {
+            // a bottle on its side — pale grey-blue glass, not leaves
+            ctx.fillStyle = '#33606a'
+            ctx.fillRect(sx - 5, ry - 2, 8, 2)
+            ctx.fillStyle = '#4a8288'
+            ctx.fillRect(sx - 5, ry - 2, 4, 1)
+            ctx.fillStyle = '#24434a'
+            ctx.fillRect(sx + 2, ry - 2, 1, 1)
+        }
+    }
     // asphalt band with grain + tar seams
     for (let y = DEEP_TOP + 2; y < H; y++) {
         const t = (y - DEEP_TOP) / (H - DEEP_TOP)
@@ -579,6 +641,9 @@ export function drawProp(ctx, p, camX, tick = 0) {
     const sx = Math.round(p.x - camX)
     if (sx < -30 || sx > W + 30) return
     if (p.kind === 'bin') {
+        // #7189: the bin wears a shadow like everything else on the street —
+        // drawn lightly, straight down (street cast law: no lean)
+        drawShadow(ctx, sx, p.y + 1, 15, 0.30)
         ctx.fillStyle = '#31404e'
         ctx.fillRect(sx - 7, p.y - 16, 14, 16)
         ctx.fillStyle = '#243240'
@@ -618,6 +683,8 @@ export function drawProp(ctx, p, camX, tick = 0) {
         ctx.fillRect(sx - 12, p.y - 1, 24, 1)
         ctx.fillRect(sx - 4, p.y - 7, 2, 6); ctx.fillRect(sx + 3, p.y - 7, 2, 6)
     } else {
+        // #7189: hydrant grounds itself with the same as the bin
+        drawShadow(ctx, sx, p.y + 1, 10, 0.30)
         ctx.fillStyle = '#7a2a2a'
         ctx.fillRect(sx - 3, p.y - 12, 6, 12)
         ctx.fillRect(sx - 5, p.y - 14, 10, 3)
@@ -1467,7 +1534,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // #2874: the arcade marquee's promise, kept — for the first seconds of a
     // fresh street the cabinet names its keys; then it gets out of the way.
     if (playing && gs.tipT > 0 && gs.mode === 'play' && !gs.intro && (gs.tipT > 60 || gs.tipT % 8 < 6)) {
-        labelOut(ctx, gs.tipText || TIP, Math.round((W - textWidth(gs.tipText || TIP, 1)) / 2), 34, '#8fd0ff', 1)
+        labelOut(ctx, gs.tipText || TIP, Math.round((W - textWidth(gs.tipText || TIP, 1)) / 2), 48, '#8fd0ff', 1)
     }
     // score delta floats under the HUD on each KO/pickup, arcade-style
     if (gs.scoreFlash && gs.scoreFlash.t % 8 < 6) {
