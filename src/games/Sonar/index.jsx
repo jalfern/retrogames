@@ -466,16 +466,22 @@ const SonarGame = () => {
             }
             // the diver — you always know your own lungs
             const pxp = cx(gs.player.c) * TS, pyp = cy(gs.player.c) * TS
-            // #6148: own-light halo, α band untouched (0.16) so sonarcheck's
-            // grain/ghost/bright floors still read the same behind the sprite.
-            ctx.fillStyle = 'rgba(120,220,255,0.16)'
+            // #7371: own-light as falloff, not a token. The old pair of flat
+            // alpha discs (0.16 halo + 0.10 core) stepped to black at a hard
+            // rim and read as a pasted highlight circle on the busiest board;
+            // one radial gradient from the chest to nothing at the cell rim
+            // reads as light thrown into water. Same footprint as the old halo
+            // (radius TS), same cyan family, brighter core so sonarplay's
+            // pp>30 mean at the player only grows, and the rim fades instead
+            // of stepping — the neighbour pixels it used to flat-fill lose
+            // light, never gain it.
+            const pool = ctx.createRadialGradient(pxp + 8, pyp + 8, 1, pxp + 8, pyp + 8, TS)
+            pool.addColorStop(0, 'rgba(150,232,255,0.26)')
+            pool.addColorStop(0.5, 'rgba(120,220,255,0.13)')
+            pool.addColorStop(0.85, 'rgba(120,220,255,0.04)')
+            pool.addColorStop(1, 'rgba(120,220,255,0)')
+            ctx.fillStyle = pool
             ctx.beginPath(); ctx.arc(pxp + 8, pyp + 8, TS, 0, Math.PI * 2); ctx.fill()
-            // #6473: avatar legibility. An inner core pool sized to stay inside
-            // the diver's own cell (so the 0.16 halo band and the neighbour-cell
-            // grain/known floors sonarplay samples are untouched) gives the eye
-            // a lock-on point on the busiest board.
-            ctx.fillStyle = 'rgba(120,220,255,0.10)'
-            ctx.beginPath(); ctx.arc(pxp + 8, pyp + 8, 6.5, 0, Math.PI * 2); ctx.fill()
             // #6148: facing + kick are RENDER-ONLY (face/moveT written in
             // movePlayer, reset in loadDepth). A landing stroke kicks the fins
             // for a few ticks, then the diver glides; idle adds a slow 1px
@@ -510,6 +516,10 @@ const SonarGame = () => {
             ctx.fillStyle = '#1f7fa8'; ctx.fillRect(pxp + 4, pyp + 7, 7, 4)
             ctx.fillStyle = '#155f80'; ctx.fillRect(pxp + 4, pyp + 10, 7, 1)
             ctx.fillStyle = '#1f7fa8'; ctx.fillRect(pxp + 10, pyp + 9, 3, 2)
+            // #7371: 1px rim-light along the suit's top edge — the same cyan
+            // family as the mask glint — so the figure reads at cabinet scale
+            // against both the pool core and dark water. Inside the cell.
+            ctx.fillStyle = 'rgba(191,244,255,0.55)'; ctx.fillRect(pxp + 4, pyp + 7, 7, 1)
             // helmet (skin) + dark mask + glint + forehead lamp
             ctx.fillStyle = '#ffd9a0'; ctx.beginPath(); ctx.arc(pxp + 10, pyp + 6, 3, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = '#0b2e44'; ctx.fillRect(pxp + 10, pyp + 5, 3, 3)
