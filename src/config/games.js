@@ -249,9 +249,13 @@ const SkywardGame = lazy(() => import('../games/Skyward'))
 const KaratekaGame = lazy(() => import('../games/Karateka'))
 // WEAKNESS WHEEL: the run-and-gun body, slice 1 — pure sim + planner + art (#7414).
 const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
+// CAPSULE CHAIN: the side-scrolling flight body, slice 1 — pure sim + planner + art (#7418).
+const CapsuleChainGame = lazy(() => import('../games/CapsuleChain'))
 const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
 // BLUE BLUR: momentum sim + hills art + attract planner ride with the game (#7416).
 const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
+// THE SMILEY WALL: the vector maze, slice 1 — pure sim + planner + art (#7420).
+const SmileyWallGame = lazy(() => import('../games/SmileyWall'))
 // THE ERA HOP: pure torus sim + era flight-law contracts + the bot that is
 // the win proof ride with the game (#7422).
 const EraHopGame = lazy(() => import('../games/EraHop'))
@@ -1959,6 +1963,20 @@ export const GAMES = [
         controls: ['Arrows / d-pad: RUN — left and right along the line', 'SPACE / A: JUMP — the press is the edge; holding never re-fires it', 'X / FIRE: the bolt cannon — hold to keep firing, one ammo a bolt', 'HOLD DOWN + JUMP on the run: SLIDE — faster than a run, low profile, sparks', 'Ammo cells refill +6; a burst RUSTER drops +4 — the barrel caps at 16', 'Pits are death — the line you died on restarts', 'Reach the gate at the end of the line to clear the stage', 'Attract: the autopilot runs the line — any key or tap takes the seat', '?: pause and read the rules'],
     },
     {
+        path: '/capsule-chain',
+        pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [{ label: 'SPEED', code: 'KeyX' }], supports: ['dpad', 'full'], reason: 'the shmup seam: the thumb flies the 8-way and the finger owns the stream — hold A to fire, tap the face button to walk the speed bar; full offered (✕ FIRE · ○ SPEED, no verb lost)' },
+        builtBy: 'forge',
+        genre: 'shooter',
+        added: '2026-12-14',
+        visibility: 'private',
+        footer: 'none', // the game owns the canvas's bottom HUD strip (speed bar + chain chip) — the shared JALFERN.COM band painted over it (#4361 precedent)
+        component: CapsuleChainGame,
+        label: 'CAPSULE CHAIN',
+        theme: 'dark',
+        description: 'The first slice of the capsule chain — a side-scrolling flight in the spirit of Gradius (Konami, arcade, 1985), wholly our own: the SKYLARK rides THE AMBER REACH at dusk with the speed bar under the thumb — three notches (SLOW/CRUISE/FAST) set the scroll and the chime climbs with every step. The laws are the classic\'s and the body is ours: fly the 8-way, hold the trigger for the stream, and one glowing capsule on the reach turns the GUN into the MISSILE that seeks the eye-lens. One WAYSHRINE waits on its pillar — an angular idol, not a Moai head: the "!" tell, then it opens and fires aimed volleys on a deterministic clock; three hits and it is rubble, or fly past and pray. Death strips the chain back to the gun — in-place respawn, brief invincibility, the reach goes on. Reach the gate at the end of the reach and the stage is clear. The rest of the chain — the escort pods in their spring lag, the shield, the beam, the bomb, the branching routes — is the next slices; this slice is the body that will carry them, and the autopilot that runs the reach is the same brain capsulechaincheck proves clears it without a death. All art and sound synthesized at runtime; the sim is pure and deterministic (the same pads hash-for-hash the same run).',
+        controls: ['Arrows / d-pad: FLY — 8-way across the reach', 'SPACE / A: FIRE — hold for the stream', 'X / SPEED: walk the speed bar — SLOW → CRUISE → FAST, a chime per notch', 'The capsule turns the GUN into the MISSILE — one rung, one at a time', 'The wayshrine: the "!" tell, then open fire — three hits make it rubble', 'Death strips the chain back to the GUN — the reach goes on', 'Reach the gate at the end of the reach to clear', 'Attract: the autopilot runs the reach — any key or tap takes the seat', '?: pause and read the rules'],
+    },
+    {
         path: '/whip-candle',
         // the game owns its HUD band (score/timer/lives strip inside the canvas
         // top, below the chrome corners) — same opt-out as Grill/SkyHook/Karateka.
@@ -2002,5 +2020,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'Time Pilot\'s 1982 sky, rebuilt honest — our own cast, our own eras (#7422). One screen, no scroll, no walls but the seam: fly CANARY the canvas-winged biplane in any of eight directions across a 360° TORUS — leave the right edge and you enter from the left; the HORNET scouts do the same, entering from the edges to orbit you and dive (their eye burns red before the stinger lands — read it and break away). Each era has its own flight law and weapon, pinned as contracts: the biplane is heavy — low thrust, heavy drag, plan your turns — with a slow machine gun; clear a wave and the CHRONO RING opens at a seeded spot, and flying through it reborns CANARY as TERN, a jet of the MACH YEARS: fast, slick, a rapid cannon, a deeper sky. The ring is spent after one hop — that is slice 1, one era one hop; era III is an honest gap in the game README. Waves escalate: more scouts, faster scouts, harder divers. Three lives — a touch costs one and the scatter pushes every scout back to an edge for a fair re-entry. Score: 100×era a scout, 250 a wave cleared, 1000 the hop. The harness (erahopcheck, 61 pins) audits the torus on both axes for player, scout and bolt, both flight laws behaviorally, the deterministic ring schedule and the win — the attract autopilot IS the proof: seeds 0–4 clear the wave, take the ring and live in era II.',
         controls: ['Arrows / the pad: fly — eight directions, the nose follows your speed', 'SPACE / FIRE: shoot — hold for the era\'s cadence (the biplane plods, the jet barks)', 'The field is a torus: every edge wraps to the opposite one — yours, the scouts\', even your bolts\'', 'HORNET scouts orbit you, then dive — see the eye burn, and break away', 'Clear a wave and the CHRONO RING opens — fly through it to hop eras', 'Era II: TERN the jet — faster, slicker, rapid cannon; the scouts speed up with it', 'Three lives — a touch scatters the swarm and costs one · ?: pause and read the rules'],
+    },
+    {
+        path: '/smiley-wall',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a four-way vector maze: the d-pad walks the rooms and corridors, SPACE is the only verb — the one shot that breaks walls, kills robots and passes straight through Evil Otto' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: SmileyWallGame,
+        label: 'THE SMILEY WALL',
+        theme: 'dark',
+        description: 'A Berzerk (Stern, 1980)-style vector maze rebuilt in code at cabinet scale — our own maze, our own cast (#7420). Six neon rooms and the corridors between them, drawn as glowing edge segments on a black void, with a stroke font for every glyph. You are the white runner; the walls are destructible, so every shot can open a shortcut — or a door for something else to walk through. Robots stream in on a cadence: green wanderers, red chasers that walk the maze gradient at you, orange shooters that fire down an open row. Any contact is instant death — the original\'s one-hit law. And if you linger in one room for eight seconds, EVIL OTTO arrives: the bouncing smiley comes through walls, cannot be shot, and is faster than nothing but slower than you. Reach the gate, take the bonus, and the next maze spawns faster. All art and the square-wave voice are synthesized at runtime; the sim is pure and deterministic, and the attract demo is the same autopilot smileywallcheck graduates on — a planner clear is the winnability proof.',
+        controls: ['Arrows / d-pad: walk the maze — four ways, no diagonal', 'SPACE / A: FIRE — one shot at a time; it breaks walls and kills robots', 'Evil Otto passes through walls and cannot be shot — keep moving', 'Linger in one room too long and Otto comes (DANGER! DANGER!)', 'Any contact kills — robots, their bolts, Otto. One hit, one life', 'Reach the gate at the bottom-right to clear the maze (+250)', '?: pause and read the rules'],
     },
 ]
