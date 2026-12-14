@@ -1,0 +1,15 @@
+// TOYBOX GP attract copy — the single source of truth the shell renders
+// through <AttractMessage>. One informational line at a time.
+
+export const PRESS = 'PRESS ANY KEY OR TAP'
+
+export const MESSAGES = [
+    'TOYBOX GP · THE KITCHEN-TABLE GRAND PRIX',
+    'ARROWS STEER — UP IS THE THROTTLE, DOWN THE BRAKE',
+    'HOLD A TO DRIFT — THE TILE LETS GO, THE CORNER HOLDS',
+    'GRAB THE TURBO BOLT — IT RETURNS ON A TEN-SECOND CLOCK',
+    'THREE LAPS · THE LAP CLOCK RESETS ONLY AT THE LINE',
+    'BUMP THE RIVAL IF YOU DARE — THE WALLS BITE FIRST',
+    'LET THE CLOCK DIE AND THE RACE IS OVER',
+    'PRESS ? TO READ THE RULES',
+]
