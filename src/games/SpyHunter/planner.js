@@ -96,7 +96,7 @@ function rollout(g, target, wantMissile) {
     return { cost }
 }
 
-export function decide(g) {
+export function decide(g, mem) {
     const p = g.player
     const inp = {}
     if (p.dead || g.phase === 'done' || p.spin > 0) return inp
@@ -105,23 +105,44 @@ export function decide(g) {
     const wantMissile = g.missiles > 0 && !!g.boat && g.boat.state === 'run' &&
         g.boat.y > 24 && g.boat.y < 150
     const offs = [-66, -44, -22, 0, 22, 44, 66]
-    let seen = new Set()
-    let best = null, bestScore = 1e18
-    for (const o of offs) {
-        const t = clamp(p.x + o, 20, 200)
-        if (seen.has(t)) continue
-        seen.add(t)
-        if (pull !== null && Math.abs(t - p.x) > Math.abs(pull - p.x)) continue
-        const r = rollout(g, t, false)
-        if (r.dead) continue
-        let s = r.cost
-        if (pull !== null) s -= 500 * Math.max(0.2, 1 - Math.abs(t - pull) / 80)
-        if (s < bestScore) { bestScore = s; best = t }
+
+    // #7387 lane commitment. The candidate grid is player-relative, and a
+    // reward lane (a crate prices -600, a kill -70) can outbid every other
+    // lane by hundreds — two of them 60px apart flip control EVERY tick as
+    // the grid shifts under the car's 3px steps, and the car wiggles in
+    // place. That is how loop 2's river killed the first autopilot: 35
+    // ticks of x=65<->68 oscillation inside the 1700-heli's bomb column
+    // (|dx|<10 is the hitbox), every rollout counting the bomb down
+    // (D36 -> D2) while the two cheapest lanes fought over the wheel. A
+    // human picks a lane and commits to it; so does this. The committed
+    // lane's own rollout is the only re-check — dead (or arrived) re-picks,
+    // alive stays the course. The model is still the sim: no hand-drawn
+    // threat ring, no peeking past step().
+    let best = null
+    if (mem && mem.lane != null) {
+        if (Math.abs(p.x - mem.lane) <= 1) mem.lane = null      // arrived — re-pick below
+        else if (!rollout(g, mem.lane, false).dead) best = mem.lane
     }
     if (best === null) {
-        // every one-second horizon ends dead: keep the lane and fire — a
-        // better pad is some other car's problem; this one dies shooting
-        best = p.x
+        let seen = new Set()
+        let bestScore = 1e18
+        for (const o of offs) {
+            const t = clamp(p.x + o, 20, 200)
+            if (seen.has(t)) continue
+            seen.add(t)
+            if (pull !== null && Math.abs(t - p.x) > Math.abs(pull - p.x)) continue
+            const r = rollout(g, t, false)
+            if (r.dead) continue
+            let s = r.cost
+            if (pull !== null) s -= 500 * Math.max(0.2, 1 - Math.abs(t - pull) / 80)
+            if (s < bestScore) { bestScore = s; best = t }
+        }
+        if (best === null) {
+            // every one-second horizon ends dead: keep the lane and fire — a
+            // better pad is some other car's problem; this one dies shooting
+            best = p.x
+        }
+        if (mem) mem.lane = best
     }
     if (best > p.x + 1) inp.r = true
     else if (best < p.x - 1) inp.l = true
@@ -146,9 +167,10 @@ export function plan(opts = {}) {
     // not on a terminal win — the win is no longer the end of the run
     const stopAtLoop = opts.stopAtLoop ?? 1
     const script = []
+    const mem = {}                        // #7387: the run's lane commitment
     const receipts = { kills: 0, deaths: 0, missilesFired: 0, crates: 0, spins: 0, stageClears: 0, missionCompletes: 0 }
     for (let t = 0; t < maxTicks && !g.end && g.loop < stopAtLoop; t++) {
-        const inp = decide(g)
+        const inp = decide(g, mem)
         script.push(inp)
         step(g, inp)
         for (const e of g.events) {

@@ -480,29 +480,35 @@ ok(r.game.lives === CFG.life - r.receipts.deaths, `lives do not carry across the
     ok(launches >= 1, 'the proven run never launched — the car stayed a car on the river')
 }
 
-// loop 1 is winnable end to end (#7242 stage 4; deepened river #7368): the
-// proven autopilot — which prices the REAL step(), ramp and deepening
-// included — clears loop 1's FULL chain (the deepened road, the factory
-// breather, the second road, the bridge and the deepened river) with the same
-// wheel and trigger it used on loop 0, and ZERO deaths. A clone: r.game stays
-// untouched for the determinism replay below.
+// loop 1 AND loop 2 are winnable end to end (#7242 stage 4; deepened river
+// #7368; the loop-2 bar #7387): the proven autopilot — which prices the REAL
+// step(), ramp and deepening included, and now commits to its lane (#7387) —
+// clears loop 1's FULL chain (the deepened road, the factory breather, the
+// second road, the bridge and the deepened river) AND loop 2's saturated
+// chain, where the 1700-heli's bomb cascade at ramp 1.2 killed the first
+// autopilot, with the same wheel and trigger it used on loop 0, and ZERO
+// deaths. A clone: r.game stays untouched for the determinism replay below.
 {
     const g = structuredClone(r.game)
+    const mem = {}
     let deaths = 0
     const cleared = new Set()
-    let riverCleared = false
-    for (let t = 0; t < 13000 && !riverCleared; t++) {
-        step(g, decide(g))
+    let riverCleared = false, river2Cleared = false
+    for (let t = 0; t < 26000 && !river2Cleared; t++) {
+        step(g, decide(g, mem))
         for (const e of g.events) {
             if (e.type === 'death') deaths++
             if (e.type === 'stageclear') cleared.add(e.stage)
-            if (e.type === 'stageclear' && e.stage === 3) riverCleared = true
+            if (e.type === 'stageclear' && e.stage === 3) {
+                if (g.loop === 1) riverCleared = true
+                if (g.loop === 2) river2Cleared = true
+            }
         }
         g.events.length = 0
         if (g.end) break
     }
-    ok(riverCleared && deaths === 0 && !g.end,
-        `loop 1 is not winnable: the deepened river ${g.end ? `ended the run (${g.end})` : deaths ? `killed the proven autopilot ${deaths}×` : 'was never cleared'} — the deepening must stay inside the autopilot's answer`)
+    ok(riverCleared && river2Cleared && deaths === 0 && !g.end,
+        `loop 1/2 is not winnable: ${g.end ? `the run ended (${g.end})` : deaths ? `the proven autopilot died ${deaths}×` : !riverCleared ? `loop 1's deepened river was never cleared` : `loop 2's saturated river was never cleared`} — the deepening must stay inside the autopilot's answer`)
     ok(cleared.has(0) && cleared.has(1) && cleared.has(2) && cleared.has(3),
         `loop 1 did not clear every stage before the river: cleared [${[...cleared].sort().join(', ')}]`)
 }

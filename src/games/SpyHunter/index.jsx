@@ -31,14 +31,17 @@ const provenRun = () => { if (!proven) proven = plan(); return proven }
 // #7352 the attract hook: the proven script stops ON the loop transition
 // tick, so a replay alone never shows the deepened road — it books the beat
 // and resets to loop 0. A second plan, seeded from the proven run's END
-// state with stopAtLoop 2, carries the demo through the beat into the
-// deepened roster. It is built chunk by chunk across attract frames (a
-// wall-clock slice, never one freeze — a monolithic roll would stall the
-// tab mid-demo). plan() itself is untouched: the stepper below is the same
-// decide()/step() loop plan() runs, with plan()'s own stop conditions.
+// state with stopAtLoop 3, carries the demo through the beat into the
+// deepened rosters — loop 1's and loop 2's saturated river (#7387) included:
+// the proof the harness carries, the demo shows. It is built chunk by chunk
+// across attract frames (a wall-clock slice, never one freeze — a monolithic
+// roll would stall the tab mid-demo). plan() itself is untouched: the
+// stepper below is the same decide()/step() loop plan() runs, with plan()'s
+// own stop conditions.
 const DEEP_BUILD_MS = 4        // wall-clock slice per frame — under the 16 ms budget,
                                // so a fast box cannot run away inside one frame
-const DEEP_STOP_AT_LOOP = 2
+const DEEP_STOP_AT_LOOP = 3    // #7387: through loop 2's saturated river — the deep
+                               // plan covers loops 1 AND 2, stopping on entering 3
 const DEEP_MAX_TICKS = 40000   // plan()'s ceiling — a pathological loop cannot spin forever
 let deep = null
 const deepPlan = () => {
@@ -46,12 +49,12 @@ const deepPlan = () => {
         const seed = structuredClone(provenRun().game)
         // two clones: the builder mutates its own, the seed stays pristine
         // for the demo to splice in at the beat
-        deep = { seed, game: structuredClone(seed), script: [], t: 0, done: false }
+        deep = { seed, game: structuredClone(seed), script: [], t: 0, done: false, mem: {} }
     }
     return deep
 }
 // the splice is honest only if the deepened plan actually WON (plan()'s ok,
-// with stopAtLoop 2): reached the second loop, never ended
+// with stopAtLoop 3): three full passes deep, never ended
 const deepReady = () => {
     const d = deep
     return !!d && d.done && !d.game.end && d.game.loop >= DEEP_STOP_AT_LOOP && d.script.length > 0
@@ -62,7 +65,7 @@ const tickDeepBuild = () => {
     const t0 = performance.now()
     while (!d.done && performance.now() - t0 < DEEP_BUILD_MS) {
         if (d.game.end || d.game.loop >= DEEP_STOP_AT_LOOP || d.t >= DEEP_MAX_TICKS) { d.done = true; break }
-        const inp = decide(d.game)
+        const inp = decide(d.game, d.mem)
         d.script.push(inp)
         step(d.game, inp)
         d.game.events.length = 0
@@ -133,6 +136,7 @@ const SpyHunterGame = () => {
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, demoSeg = 0, toast = 0, toastMsg = '', shake = 0
+        let watchMem = {}           // #7387: the WATCH autopilot's lane commitment
         let shipAt = -999          // the chute's last ship, on the world clock
         let launchAt = -999        // the car became a boat, on the world clock (#7242 stage 3)
         let fanfareAt = -999       // the MISSION COMPLETE beat's fanfare, on the world clock (#7242 stage 4)
@@ -282,7 +286,7 @@ const SpyHunterGame = () => {
             if (sc !== 'play') return
             // #1637 WATCH: the lane-modelling prover drives your car — the same
             // decide() huntercheck grades, reading live traffic every tick.
-            if (watchingRef.current) doSim(decide(gs))
+            if (watchingRef.current) doSim(decide(gs, watchMem))
             else doSim({ l: keys.l, r: keys.r, f: keys.f, m: keys.mEdge, w: keys.wEdge, rk: pendingRkRef.current })
             keys.mEdge = false
             keys.wEdge = 0
@@ -1390,6 +1394,7 @@ const SpyHunterGame = () => {
 
         const startPlay = () => {
             gs = makeGame(0)
+            watchMem = {}               // #7387: a fresh run re-picks its first lane
             noteAt = gs.tick
             evLog.length = 0; parts.length = 0
             launchAt = -999
