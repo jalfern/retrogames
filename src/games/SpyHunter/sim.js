@@ -118,8 +118,9 @@ export const loopRamp = (loop) => Math.min(1 + CFG.loopRamp * loop, CFG.loopRamp
 
 // the stage's event table for a given loop (#7343): the merged script when
 // the deepening is on, the base table when it is off (the mutant's world) —
-// one resolver, so makeGame and every transition agree on what spawnIdx walks.
-const scriptFor = (stage, loop) => (CFG.rosterDeepen ? stageEvents(stage, loop) : STAGES[stage].events)
+// one resolver, so makeGame, every transition AND the DEV hook's stage jump
+// agree on what spawnIdx walks.
+export const scriptFor = (stage, loop) => (CFG.rosterDeepen ? stageEvents(stage, loop) : STAGES[stage].events)
 // intermission two's two acts: the bridge (the road's last crossing, under
 // demolition) and the river run (the car becomes a boat), split at bridgeTicks
 export const inBridge = (g) => isRiver(g) && g.stageT < STAGES[g.stage].bridgeTicks
