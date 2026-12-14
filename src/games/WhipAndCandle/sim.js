@@ -1,20 +1,27 @@
-// WHIP & CANDLE — the pure simulation (Slice 1: the Gate Hall of Graymount Keep).
+// WHIP & CANDLE — the pure simulation (Slice 2: THE DESCENT).
 // No DOM, no randomness, no Math.random — the same ticks the browser runs are
 // the ticks scripts/whipcandlecheck.mjs audits in plain Node.
 //
-// The laws this slice carries (from #7415, Castlevania NES 1986 as the spec):
+// The laws this sim carries (from #7415, Castlevania NES 1986 as the spec):
 //   · the whip charges in three tiers — tap, hold, full charge — and the
 //     tier decides the reach of the slash, never the damage;
-//   · a candle, broken by the whip, drops a heart; hearts are AMMO (slice 1
-//     banks them; spending them is a later slice);
-//   · a bonewright advances and hurls axes in an arc — it telegraphs, so the
-//     fight is reading, not reflex;
+//   · a candle, broken by the whip, drops a heart; hearts are AMMO (they are
+//     banked; spending them is a later slice);
+//   · a foe advances and hurls in an arc — it telegraphs, so the fight is
+//     reading, not reflex;
 //   · no air control: a jump commits its horizontal speed at takeoff, like
 //     the original;
-//   · hurt = knockback + invulnerability flicker; lives, then the end.
+//   · hurt = knockback + invulnerability flicker; lives, then the end — and
+//     the end now offers CONTINUE (the hall you died in stands between you);
+//   · STAIRS: climbed slowly (0.5 px/tick on both axes), no whip, no jump,
+//     no air control while mounted — the climb is a commitment;
+//   · the gallery above the Vigil Hall is one-way and its underside is a
+//     head-bump: the stairs are the ONLY way up (auditable, not a vibe);
+//   · a two-hall room graph: descend right from the Gate Hall, return left;
+//     the run ends only when the Iron Knight of the Vigil Hall falls.
 //
-// Everything else the original has — stairs, the hourglass, sub-weapon use,
-// the multi-form final boss — is a later slice (see the game's README).
+// Everything else the original has — the hourglass, sub-weapon use, the
+// multi-form final boss — is a later slice (see the game's README).
 
 export const W = 256, H = 240
 export const FIXED_DT = 1000 / 60
@@ -67,6 +74,66 @@ export const AXE_VX = 1.7
 export const AXE_VY = -2.8
 export const AXE_GRAV = 0.15
 
+// ── Slice 2: THE DESCENT ────────────────────────────────────────────────────
+// The room graph: two halls, one screen each. Room 0 is the Gate Hall
+// (slice 1, unchanged). Room 1 is the Vigil Hall: a 45° stair strip from the
+// floor up to a gallery, an iron candle on the gallery, and the Iron Knight
+// patrolling the floor beneath it. The knight never climbs — the gallery is
+// his cathedral, not his staircase.
+export const GALLERY = { l: 88, r: 242, y: 160 }   // one-way gallery, room 1
+export const STAIR_BASE_X = 40                     // strip foot, on the floor
+export const STAIR_TOP_X = 88                      // strip head, at gallery level
+export const STAIR_SPEED = 0.5                     // px/tick on BOTH axes
+export const STAIR_GRAB = 26                       // strip this far above the feet is grabbable
+export const IRON_CANDLE = { x: 150, y: 128 }      // the candle on the gallery
+export const KNIGHT_SPAWN_X = 180                  // where the Iron Knight stands
+export const ROOM1_SPAWN_X = 34                    // arriving from the Gate Hall
+export const ROOM0_RETURN_X = 224                  // arriving back from the Vigil Hall
+export const DESCEND_R0_X = 230                    // room 0: the way down (hold right)
+export const DESCEND_R1_X = 26                     // room 1: the way back (hold left)
+export const DESCENT_TICKS = 24                    // transition length; swap at half
+export const HEAD_H = 30                           // head offset for the bonk law
+
+// The Iron Knight: slower, heavier, longer windup than the bonewright — and
+// he reads elevation. A target above him (on the gallery) draws the HIGH arc,
+// which peaks near the iron candle's height and lands ~68 px out; a target on
+// the floor draws the FLAT arc, a low skimming throw.
+export const KNIGHT_HP = 4
+export const KNIGHT_WALK = 0.35
+export const KNIGHT_RANGE = 140
+export const KNIGHT_THROW_MIN = 28
+export const KNIGHT_WINDUP = 36
+export const KNIGHT_THROW = 10
+export const KNIGHT_COOLDOWN = 50
+export const KNIGHT_HURT = 16
+export const KNIGHT_DEAD = 40
+export const KNIGHT_SCORE = 750
+export const KNIGHT_ARC_LOW = { vx: 2.0, vy: -1.0 }
+export const KNIGHT_ARC_HIGH = { vx: 1.4, vy: -4.2 }
+
+// The foes, by kind. Module-level (never inside gs) so the sim state stays
+// JSON-safe for snapshot/restore. `win` marks the foe whose crumble ends the
+// run: only the Iron Knight. The bonewright's fall is a toll, not a finish.
+export const FOES = {
+    skel: {
+        hp: SKEL_HP, walk: SKEL_WALK, range: SKEL_RANGE, throwMin: SKEL_THROW_MIN,
+        windup: SKEL_WINDUP, throw: SKEL_THROW, cooldown: SKEL_COOLDOWN,
+        hurt: SKEL_HURT, dead: SKEL_DEAD, score: 500,
+        arc: { vx: AXE_VX, vy: AXE_VY },
+        deadEvent: 'skeldead', win: false,
+    },
+    knight: {
+        hp: KNIGHT_HP, walk: KNIGHT_WALK, range: KNIGHT_RANGE, throwMin: KNIGHT_THROW_MIN,
+        windup: KNIGHT_WINDUP, throw: KNIGHT_THROW, cooldown: KNIGHT_COOLDOWN,
+        hurt: KNIGHT_HURT, dead: KNIGHT_DEAD, score: KNIGHT_SCORE,
+        arcLow: KNIGHT_ARC_LOW, arcHigh: KNIGHT_ARC_HIGH,
+        deadEvent: 'knightdead', win: true,
+    },
+}
+
+// The stair strip line: y of the strip at a given x (45°, floor → gallery).
+export function stairLine(x) { return GROUND_Y - (x - STAIR_BASE_X) }
+
 export function tierFor(charge) {
     let t = 0
     for (let i = 0; i < WHIP_TIERS.length; i++) if (charge >= WHIP_TIERS[i].minHold) t = i
@@ -86,7 +153,7 @@ export function makeGame() {
             x: SPAWN_X, y: GROUND_Y, vx: 0, vy: 0,
             facing: 1, onGround: true,
             hp: PLAYER_HP, inv: 0,
-            state: 'idle',                // idle|walk|air|charge|whip|hurt|dead
+            state: 'idle',                // idle|walk|air|charge|whip|hurt|dead|stair|descend
             stateT: 0, anim: 0,
             charge: 0,
             whipT: 0, whipDur: 0, whipReach: 0, whipTier: 0,
@@ -97,11 +164,19 @@ export function makeGame() {
             hp: SKEL_HP, state: 'walk', stateT: 0, cooldown: 40,
             deadT: 0, anim: 0,
         },
+        knight: {
+            x: KNIGHT_SPAWN_X, y: GROUND_Y, facing: -1,
+            hp: KNIGHT_HP, state: 'walk', stateT: 0, cooldown: 60,
+            deadT: 0, anim: 0,
+        },
         candle: { x: CANDLE.x, y: CANDLE.y, alive: true },
-        heart: null,                      // { x, y, vy, landed } while it exists
+        ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
+        heart: null,                      // { x, y, vy, restY, landed } while it exists
         axes: [],                         // { x, y, vx, vy, spin }
+        room: 0,                          // 0 = Gate Hall, 1 = Vigil Hall
+        trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
-        prevA: false, prevB: false,
+        prevA: false, prevB: false, prevUp: false,
         stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0 },
         _hitSet: null,
     }
@@ -136,13 +211,20 @@ function killPlayer(gs, reason) {
 
 function respawn(gs) {
     const p = gs.player
-    p.x = SPAWN_X; p.y = GROUND_Y; p.vx = 0; p.vy = 0
+    p.x = gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.y = GROUND_Y; p.vx = 0; p.vy = 0
     p.facing = 1; p.onGround = true
     p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
-    const s = gs.skeleton
-    s.x = SKEL_X; s.y = GROUND_Y; s.facing = -1
-    s.hp = SKEL_HP; s.state = 'walk'; s.stateT = 0; s.cooldown = 40; s.deadT = 0
+    // the hall you died in resets its foe — unless the foe is already dead
+    // (a kill stands; deadT keeps counting toward the win)
+    const foe = gs.room === 1 ? gs.knight : gs.skeleton
+    if (foe.state !== 'dead') {
+        const cfg = gs.room === 1 ? FOES.knight : FOES.skel
+        foe.x = gs.room === 1 ? KNIGHT_SPAWN_X : SKEL_X
+        foe.y = GROUND_Y; foe.facing = -1
+        foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+    }
     gs.axes = []
     gs.events.push({ t: 'respawn' })
 }
@@ -160,11 +242,29 @@ export function step(gs, input = {}) {
     if (gs.end || gs.phase !== 'play') return
     gs.tick++
     const p = gs.player
-    const s = gs.skeleton
 
     // ---------------------------------------------------------- clock ----
     gs.timeLeft--
-    if (gs.timeLeft <= 0 && p.state !== 'dead') { gs._lastSrcX = null; killPlayer(gs, 'time') }
+    if (gs.timeLeft <= 0 && !gs.trans && p.state !== 'dead') { gs._lastSrcX = null; killPlayer(gs, 'time') }
+
+    // ------------------------------------------------------ transition --
+    // Mid-descent: the clock runs, the world holds its breath. At the
+    // midpoint the hall swaps; the foe and any axes in flight stay frozen
+    // until the traveler lands. DESCENT_TICKS long, swap at half.
+    if (gs.trans) {
+        gs.trans.t++
+        if (gs.trans.t * 2 === DESCENT_TICKS) {
+            gs.room = gs.trans.to
+            p.x = gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
+            p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
+            p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
+            gs.axes = []
+            gs.events.push({ t: 'arrive', room: gs.room })
+        }
+        if (gs.trans.t >= DESCENT_TICKS) gs.trans = null
+        gs.prevA = !!input.a; gs.prevB = !!input.b; gs.prevUp = !!input.up
+        return
+    }
 
     // ---------------------------------------------------------- player ----
     p.anim++
@@ -183,8 +283,8 @@ export function step(gs, input = {}) {
             if (gs.lives <= 0) { gs.phase = 'lost'; gs.end = { reason: gs._endReason || 'slain' } }
             else respawn(gs)
         }
-        gs.prevA = aHeld; gs.prevB = bHeld
-        stepSkeleton(gs, input)
+        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+        stepFoes(gs)
         stepProjectiles(gs)
         return
     }
@@ -196,8 +296,35 @@ export function step(gs, input = {}) {
         p.x += p.vx
         if (p.y >= GROUND_Y) { p.y = GROUND_Y; p.vy = 0; p.onGround = true }
         if (p.stateT >= HURT_TICKS) p.state = p.onGround ? 'idle' : 'air'
-        gs.prevA = aHeld; gs.prevB = bHeld
-        stepSkeleton(gs, input)
+        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+        stepFoes(gs)
+        stepProjectiles(gs)
+        return
+    }
+
+    // ---------------------------------------------------------- stairs ---
+    // Mounted on the strip: climb (up/right) or descend (down/left) at
+    // STAIR_SPEED on BOTH axes — the 45° strip is 48 px of run, so a full
+    // climb from the foot is exactly 96 ticks. No whip, no jump, no air
+    // control: the climb is a commitment, exactly as the original asks of
+    // you. Auto-dismount at either end. A hurt knockback shakes you off.
+    if (p.state === 'stair') {
+        p.vx = 0; p.vy = 0
+        if (input.up || input.right) {
+            p.x += STAIR_SPEED; p.y -= STAIR_SPEED; p.facing = 1
+            if (p.x >= STAIR_TOP_X) {
+                p.x = STAIR_TOP_X; p.y = GALLERY.y; p.onGround = true; p.state = 'idle'
+                gs.events.push({ t: 'stairend' })
+            }
+        } else if (input.down || input.left) {
+            p.x -= STAIR_SPEED; p.y += STAIR_SPEED; p.facing = -1
+            if (p.x <= STAIR_BASE_X) {
+                p.x = STAIR_BASE_X; p.y = GROUND_Y; p.onGround = true; p.state = 'idle'
+                gs.events.push({ t: 'stairend' })
+            }
+        }
+        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+        stepFoes(gs)
         stepProjectiles(gs)
         return
     }
@@ -223,7 +350,20 @@ export function step(gs, input = {}) {
         if (p.whipT >= p.whipDur) { p.state = p.onGround ? 'idle' : 'air'; p.whipT = 0 }
     } else {
         // idle / walk / air — free to move, charge or jump
-        if (aEdge) { p.state = 'charge'; p.charge = 0 }
+        // Mount the strip: grounded, within its x-range, the strip line close
+        // enough to grab (STAIR_GRAB), and the UP EDGE — up is the intention,
+        // pressed at the strip's foot. Walking right under the strip never
+        // mounts, and holding up can never re-mount you at the strip's ends
+        // (the dismount loop the held law would spin).
+        if (gs.room === 1 && input.up && !gs.prevUp && p.onGround &&
+            p.x >= STAIR_BASE_X && p.x <= STAIR_TOP_X &&
+            Math.abs(p.y - stairLine(p.x)) <= STAIR_GRAB) {
+            p.x = Math.max(STAIR_BASE_X, Math.min(STAIR_TOP_X, p.x))
+            p.y = stairLine(p.x)
+            p.vx = 0; p.vy = 0
+            p.state = 'stair'
+            gs.events.push({ t: 'stair' })
+        } else if (aEdge) { p.state = 'charge'; p.charge = 0 }
         else if (bEdge && p.onGround) {
             p.vy = JUMP_V
             p.onGround = false
@@ -231,7 +371,7 @@ export function step(gs, input = {}) {
             p.state = 'air'
             gs.events.push({ t: 'jump' })
         }
-        if (p.state !== 'charge' && p.state !== 'whip') {
+        if (p.state !== 'charge' && p.state !== 'whip' && p.state !== 'stair') {
             if (p.onGround) {
                 if (input.left && !input.right) { p.vx = -WALK; p.facing = -1; p.state = 'walk' }
                 else if (input.right && !input.left) { p.vx = WALK; p.facing = 1; p.state = 'walk' }
@@ -246,61 +386,91 @@ export function step(gs, input = {}) {
         p.vy += GRAV
         p.y += p.vy
         p.x += p.vx
-        // one-way ledge: land only from above, falling
-        if (p.vy > 0 && p.y >= PLAT.y && p.y - p.vy <= PLAT.y + 1 && p.x >= PLAT.l - 2 && p.x <= PLAT.r + 2) {
-            p.y = PLAT.y; p.vy = 0; p.onGround = true
-            if (p.state === 'air') p.state = 'idle'
+        if (gs.room === 0) {
+            // one-way ledge: land only from above, falling
+            if (p.vy > 0 && p.y >= PLAT.y && p.y - p.vy <= PLAT.y + 1 && p.x >= PLAT.l - 2 && p.x <= PLAT.r + 2) {
+                p.y = PLAT.y; p.vy = 0; p.onGround = true
+                if (p.state === 'air') p.state = 'idle'
+            }
+        } else {
+            // the gallery: one-way, land only from above, falling
+            if (p.vy > 0 && p.y >= GALLERY.y && p.y - p.vy <= GALLERY.y + 1 && p.x >= GALLERY.l - 2 && p.x <= GALLERY.r + 2) {
+                p.y = GALLERY.y; p.vy = 0; p.onGround = true
+                if (p.state === 'air') p.state = 'idle'
+            }
+            // the head-bump law: rising under the gallery, the head may not
+            // cross the gallery line. The stairs are the ONLY way up — this
+            // is the audit, not a vibe. Clamp the feet to GALLERY.y + HEAD_H
+            // (head exactly at the line), kill the rise, announce it.
+            if (p.vy < 0 && p.x >= GALLERY.l - 2 && p.x <= GALLERY.r + 2 &&
+                p.y - HEAD_H < GALLERY.y && p.y - p.vy - HEAD_H >= GALLERY.y) {
+                p.y = GALLERY.y + HEAD_H; p.vy = 0
+                gs.events.push({ t: 'bonk' })
+            }
+            // falling onto the strip line mounts it (any x in the strip range)
+            if (!p.onGround && p.vy > 0 && p.x >= STAIR_BASE_X && p.x <= STAIR_TOP_X) {
+                const ly = stairLine(p.x)
+                if (p.y >= ly && p.y - p.vy <= ly + 1) {
+                    p.y = ly; p.vy = 0; p.onGround = true; p.state = 'stair'; p.vx = 0
+                    gs.events.push({ t: 'stair' })
+                }
+            }
         }
         if (p.y >= GROUND_Y) { p.y = GROUND_Y; p.vy = 0; p.onGround = true; if (p.state === 'air') p.state = 'idle' }
     } else {
         p.x += p.vx
-        if (p.y < GROUND_Y && !(p.x >= PLAT.l - 2 && p.x <= PLAT.r + 2 && Math.abs(p.y - PLAT.y) < 2)) {
+        const onLedge = gs.room === 0
+            ? (p.x >= PLAT.l - 2 && p.x <= PLAT.r + 2 && Math.abs(p.y - PLAT.y) < 2)
+            : (p.x >= GALLERY.l - 2 && p.x <= GALLERY.r + 2 && Math.abs(p.y - GALLERY.y) < 2)
+        if (p.y < GROUND_Y && !onLedge) {
             // walked off the ledge edge into the air
             p.onGround = false; p.vy = 0
         }
     }
     p.x = Math.max(WALL_L + 7, Math.min(WALL_R - 7, p.x))
 
-    // whip hits
+    // whip hits — the candle and the foe of the room you stand in
     if (p.state === 'whip' && p.whipT >= WHIP_HIT_FROM && p.whipT < p.whipDur + WHIP_HIT_TO) {
         const r = whipRect(p)
-        if (gs.candle.alive) {
-            const c = gs.candle
+        const c = gs.room === 0 ? gs.candle : gs.ironCandle
+        const foe = gs.room === 0 ? gs.skeleton : gs.knight
+        const cfg = gs.room === 0 ? FOES.skel : FOES.knight
+        if (c.alive) {
             if (overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
                 c.alive = false
-                gs.heart = { x: c.x, y: c.y, vy: -1.2, landed: false }
+                gs.heart = { x: c.x, y: c.y, vy: -1.2, landed: false, restY: heartRestY(gs.room, c.x), room: gs.room }
                 gs.score += 100
                 gs.events.push({ t: 'candle' })
             }
         }
-        if (s.hp > 0 && s.state !== 'dead' && !gs._hitSet.has('sk')) {
-            if (overlaps(r.x0, r.x1, r.y0, r.y1, s.x - 8, s.x + 8, s.y - 28, s.y)) {
-                gs._hitSet.add('sk')
-                s.hp--
-                s.state = 'hurt'
-                s.stateT = 0
-                s.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, s.x + p.facing * 5))
+        if (foe.hp > 0 && foe.state !== 'dead' && !gs._hitSet.has('foe')) {
+            if (overlaps(r.x0, r.x1, r.y0, r.y1, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+                gs._hitSet.add('foe')
+                foe.hp--
+                foe.state = 'hurt'
+                foe.stateT = 0
+                foe.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, foe.x + p.facing * 5))
                 gs.events.push({ t: 'hurt' })
-                if (s.hp <= 0) {
-                    s.state = 'dead'
-                    s.deadT = 0
-                    gs.score += 500
+                if (foe.hp <= 0) {
+                    foe.state = 'dead'
+                    foe.deadT = 0
+                    gs.score += cfg.score
                     gs.stats.kills++
-                    gs.events.push({ t: 'skeldead' })
+                    gs.events.push({ t: cfg.deadEvent })
                 }
             }
         }
     }
 
-    // heart pickup
+    // heart pickup — only in the room it fell in (a heart left behind waits)
     if (gs.heart && !gs.heart.taken) {
         const h = gs.heart
         if (!h.landed) {
             h.vy += 0.2
             h.y += h.vy
-            if (h.y >= GROUND_Y - 5) { h.y = GROUND_Y - 5; h.landed = true; h.vy = 0 }
+            if (h.y >= h.restY) { h.y = h.restY; h.landed = true; h.vy = 0 }
         }
-        if (h.landed && Math.abs(p.x - h.x) < 11 && Math.abs(p.y - h.y) < 24) {
+        if (h.landed && h.room === gs.room && Math.abs(p.x - h.x) < 11 && Math.abs(p.y - h.y) < 24) {
             h.taken = true
             gs.heart = null
             gs.hearts++
@@ -310,56 +480,90 @@ export function step(gs, input = {}) {
         }
     }
 
-    gs.prevA = aHeld; gs.prevB = bHeld
-    stepSkeleton(gs)
+    // ------------------------------------------------------ descend ------
+    // The way down / the way back, by intention: hold the direction at the
+    // hall's edge. Knockback (hurt) can't trigger it — the state gate holds.
+    if (p.onGround && (p.state === 'idle' || p.state === 'walk')) {
+        if (gs.room === 0 && p.x >= DESCEND_R0_X && input.right) startDescent(gs, 1)
+        else if (gs.room === 1 && p.x <= DESCEND_R1_X && input.left) startDescent(gs, 0)
+    }
+
+    gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+    stepFoes(gs)
     stepProjectiles(gs)
 }
 
-function stepSkeleton(gs) {
-    const s = gs.skeleton
+function heartRestY(room, x) {
+    // a heart from the iron candle rests on the gallery surface; any other
+    // heart rests on the floor
+    if (room === 1 && x >= GALLERY.l && x <= GALLERY.r) return GALLERY.y - 5
+    return GROUND_Y - 5
+}
+
+function startDescent(gs, to) {
+    gs.trans = { t: 0, to }
+    gs.player.state = 'descend'
+    gs.events.push({ t: 'descend', to })
+}
+
+function stepFoes(gs) {
+    // only the foe of the room you are in acts; the other hall holds still
+    if (gs.room === 0) stepFoe(gs, gs.skeleton, FOES.skel)
+    else stepFoe(gs, gs.knight, FOES.knight)
+}
+
+function stepFoe(gs, foe, cfg) {
     const p = gs.player
-    s.anim++
-    if (s.state === 'dead') {
-        s.deadT++
-        if (s.deadT === SKEL_DEAD + WIN_HOLD && !gs.end) {
+    foe.anim++
+    if (foe.state === 'dead') {
+        foe.deadT++
+        // only the Iron Knight's crumble ends the run (cfg.win): the
+        // bonewright's fall is a toll, not a finish
+        if (cfg.win && foe.deadT >= cfg.dead + WIN_HOLD && !gs.end) {
             gs.phase = 'won'
             gs.end = { reason: 'cleared' }
             gs.events.push({ t: 'win' })
         }
         return
     }
-    const dx = p.x - s.x
+    const dx = p.x - foe.x
     const adx = Math.abs(dx)
-    if (s.state !== 'hurt') s.facing = dx >= 0 ? 1 : -1
+    if (foe.state !== 'hurt') foe.facing = dx >= 0 ? 1 : -1
 
-    if (s.state === 'walk') {
-        s.cooldown = Math.max(0, s.cooldown - 1)
-        if (adx >= SKEL_THROW_MIN && adx <= SKEL_RANGE && s.cooldown <= 0) {
-            s.state = 'windup'; s.stateT = 0
+    if (foe.state === 'walk') {
+        foe.cooldown = Math.max(0, foe.cooldown - 1)
+        if (adx >= cfg.throwMin && adx <= cfg.range && foe.cooldown <= 0) {
+            foe.state = 'windup'; foe.stateT = 0
         } else if (adx > 12) {
             // it crowds: walks in until it is on top of you — a cornered
-            // Vigil-keeper has nowhere to go but through the contact hits
-            s.x += Math.sign(dx) * SKEL_WALK
+            // foe has nowhere to go but through the contact hits
+            foe.x += Math.sign(dx) * cfg.walk
         }
         // inside 12px it stands its ground; the contact check below bites
-        s.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, s.x))
-        if (adx < 13 && Math.abs(p.y - s.y) < 20 && p.state !== 'dead') {
-            gs._lastSrcX = s.x
+        foe.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, foe.x))
+        if (adx < 13 && Math.abs(p.y - foe.y) < 20 && p.state !== 'dead') {
+            gs._lastSrcX = foe.x
             hurtPlayer(gs, 'touch')
         }
-    } else if (s.state === 'windup') {
-        s.stateT++
-        if (s.stateT >= SKEL_WINDUP) {
-            s.state = 'throw'; s.stateT = 0
-            gs.axes.push({ x: s.x + s.facing * 8, y: s.y - 20, vx: s.facing * AXE_VX, vy: AXE_VY, spin: 0 })
+    } else if (foe.state === 'windup') {
+        foe.stateT++
+        if (foe.stateT >= cfg.windup) {
+            foe.state = 'throw'; foe.stateT = 0
+            // the knight reads elevation: a target above him (on the gallery)
+            // draws the HIGH arc — it peers near the iron candle's height and
+            // lands ~68 px out, threatening the perch. A floor target draws
+            // the FLAT arc, a low skimming throw. The bonewright has one arc.
+            let arc = cfg.arc || cfg.arcLow
+            if (cfg.arcHigh && p.y < foe.y - 16) arc = cfg.arcHigh
+            gs.axes.push({ x: foe.x + foe.facing * 8, y: foe.y - 20, vx: foe.facing * arc.vx, vy: arc.vy, spin: 0 })
             gs.events.push({ t: 'throw' })
         }
-    } else if (s.state === 'throw') {
-        s.stateT++
-        if (s.stateT >= SKEL_THROW) { s.state = 'walk'; s.cooldown = SKEL_COOLDOWN }
-    } else if (s.state === 'hurt') {
-        s.stateT++
-        if (s.stateT >= SKEL_HURT) { s.state = 'walk'; s.cooldown = Math.max(s.cooldown, 20) }
+    } else if (foe.state === 'throw') {
+        foe.stateT++
+        if (foe.stateT >= cfg.throw) { foe.state = 'walk'; foe.cooldown = cfg.cooldown }
+    } else if (foe.state === 'hurt') {
+        foe.stateT++
+        if (foe.stateT >= cfg.hurt) { foe.state = 'walk'; foe.cooldown = Math.max(foe.cooldown, 20) }
     }
 }
 
@@ -385,6 +589,37 @@ function stepProjectiles(gs) {
     gs.axes = keep
 }
 
+// CONTINUE — the run is not over while a life remains to be spent. The hall
+// you died in stands between you and the end: its foe returns at full, the
+// clock resets, score and hearts are kept. The other hall keeps its state (a
+// kill you already banked stays banked). Returns false if not on the over
+// screen — the shell guards this, the sim refuses to lie.
+export function continueRun(gs) {
+    if (gs.phase !== 'lost') return false
+    gs.phase = 'play'
+    gs.end = null
+    gs.lives = LIVES
+    gs.timeLeft = TIME_LIMIT
+    const p = gs.player
+    p.x = gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
+    p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
+    p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
+    const foe = gs.room === 1 ? gs.knight : gs.skeleton
+    if (foe.state !== 'dead') {
+        const cfg = gs.room === 1 ? FOES.knight : FOES.skel
+        foe.x = gs.room === 1 ? KNIGHT_SPAWN_X : SKEL_X
+        foe.y = GROUND_Y; foe.facing = -1
+        foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+    }
+    gs.axes = []
+    gs.heart = null
+    gs._hitSet = null
+    gs._lastSrcX = null
+    gs.events.push({ t: 'continue' })
+    return true
+}
+
 export function stateHash(gs) {
     let h = 2166136261
     const put = (v) => { h ^= Math.round((v || 0) * 100); h = Math.imul(h, 16777619) }
@@ -395,8 +630,14 @@ export function stateHash(gs) {
     put(p.hp); put(p.inv); put(p.state.length); put(p.charge); put(p.whipT); put(p.whipTier)
     const s = gs.skeleton
     put(s.x); put(s.facing); put(s.hp); put(s.state.length); put(s.stateT); put(s.cooldown); put(s.deadT)
+    const k = gs.knight
+    put(k.x); put(k.facing); put(k.hp); put(k.state.length); put(k.stateT); put(k.cooldown); put(k.deadT)
+    put(gs.room)
+    put(gs.trans ? gs.trans.t : -1)
     put(gs.candle.alive ? 1 : 0)
+    put(gs.ironCandle.alive ? 1 : 0)
     put(gs.heart ? (gs.heart.x + (gs.heart.landed ? 1000 : 0)) : -1)
+    put(gs.heart ? gs.heart.y : -1)
     put(gs.axes.length)
     for (const ax of gs.axes) { put(ax.x); put(ax.y) }
     put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills)
