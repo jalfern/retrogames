@@ -1731,9 +1731,13 @@ export function dragonBrain(gs, b, ally = null) {
         }
         if (threat.state === 'aim' || threat.atkKind === 'whip') {
             // the cast is aimed at THIS lane, and so is the snap — leave before
-            // the blade or the leather answers (same depth law, thrown edition)
+            // the blade or the leather answers (same depth law, thrown edition).
+            // The wall lookahead is a 4px commitment, not a 14px veto: at the
+            // old width the flee flipped every tick one pixel above the line
+            // and danced in place inside the snap's depth (#7365 item 1,
+            // seed 2 — the clamp at DEEP_BOT already holds max separation).
             let dir = b.y > threat.y ? 1 : b.y < threat.y ? -1 : (b.y > (DEEP_TOP + DEEP_BOT) / 2 ? -1 : 1)
-            if (b.y + dir * 14 < DEEP_TOP || b.y + dir * 14 > DEEP_BOT) dir = -dir
+            if (b.y + dir * 4 < DEEP_TOP || b.y + dir * 4 > DEEP_BOT) dir = -dir
             pad[dir > 0 ? 'down' : 'up'] = true
             return pad
         }
@@ -1760,22 +1764,43 @@ export function dragonBrain(gs, b, ally = null) {
     // target's side of the prop, then the lane opens underneath you.
     if (adx > 16 || Math.abs(dy) > 10) { pad.right = dx > 0; pad.left = dx < 0 }
     else {
-        // #2833: the blue seat goes for the showy spin a notch sooner than the
-        // player's own brain would, and snaps it out faster — flamboyant, but
-        // the heel still only boots when two are genuinely within reach.
-        const surroundPad = ally ? 14 : 6
-        const surrounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && Math.abs(e.x - b.x) <= CFG.spin.reach + surroundPad && Math.abs(e.y - b.y) <= 10).length >= 2
-        if (!surrounded && ally) {
-            // #2851 technician's cadence: the arcade duo split by school —
-            // Billy=power (the 9-beat hammer-kick), Jimmy=technique. The blue
-            // seat jabs-jabs-crosses on a 13-beat; 13 ⊥ 9, so the dragons
-            // interleave instead of swinging the same bar in lockstep.
-            const ph = gs.tick % 13
-            if (ph < 2 || (ph >= 3 && ph < 5)) pad.punch = true
-            else if (ph >= 6 && ph < 8) pad.b = true
+        // Face the mark before swinging: face only rides walk input, and the
+        // attack branch never moved — a kick cycle aimed at a fallen corpse
+        // while the live man winds up behind us is the trade that cost the
+        // one-life seeds (#7365 item 1). Pressing into the mark also holds
+        // the gap at kick range instead of drifting out of it. Inside 3px the
+        // deadzone holds the face — at point-blank the mark's sub-pixel
+        // position flips the press every tick and the face flickers away
+        // from the swing (#7365 item 1, probe).
+        if (adx >= 3) { pad.right = dx > 0; pad.left = dx < 0 }
+        // Window law (#7365 item 1): a swing is a 19-tick lock with no
+        // steering — never start one when the mark cannot be hit (rising
+        // i-frames) or is already committed to its own attack. The windup
+        // lands inside our lock and the flee press can't move a committed
+        // body. Face stays on the mark; the honest window (walk/back/
+        // stagger) opens by itself.
+        const swingOk = target.inv <= 0 &&
+            target.state !== 'getup' && target.state !== 'dying' &&
+            target.state !== 'windup' && target.state !== 'attack' &&
+            target.state !== 'aim' && target.state !== 'chargewind' && target.state !== 'charge'
+        if (swingOk) {
+            // #2833: the blue seat goes for the showy spin a notch sooner than the
+            // player's own brain would, and snaps it out faster — flamboyant, but
+            // the heel still only boots when two are genuinely within reach.
+            const surroundPad = ally ? 14 : 6
+            const surrounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && Math.abs(e.x - b.x) <= CFG.spin.reach + surroundPad && Math.abs(e.y - b.y) <= 10).length >= 2
+            if (!surrounded && ally) {
+                // #2851 technician's cadence: the arcade duo split by school —
+                // Billy=power (the 9-beat hammer-kick), Jimmy=technique. The blue
+                // seat jabs-jabs-crosses on a 13-beat; 13 ⊥ 9, so the dragons
+                // interleave instead of swinging the same bar in lockstep.
+                const ph = gs.tick % 13
+                if (ph < 2 || (ph >= 3 && ph < 5)) pad.punch = true
+                else if (ph >= 6 && ph < 8) pad.b = true
+            }
+            else if (!surrounded && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
+            else if (surrounded && gs.tick % (ally ? 5 : 7) < 2) pad.b = true // spin back-heel
         }
-        else if (!surrounded && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
-        else if (surrounded && gs.tick % (ally ? 5 : 7) < 2) pad.b = true // spin back-heel
     }
     return laneChange(gs, b, pad)
 }
