@@ -90,6 +90,8 @@ const SpyHunterGame = () => {
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         let shipAt = -999          // the chute's last ship, on the world clock
         let launchAt = -999        // the car became a boat, on the world clock (#7242 stage 3)
+        let fanfareAt = -999       // the MISSION COMPLETE beat's fanfare, on the world clock (#7242 stage 4)
+        let fanfareNote = 0
         let demoReady = false
         const keys = { l: false, r: false, f: false, m: false, mEdge: false, wEdge: 0 }
         const evLog = []
@@ -153,11 +155,24 @@ const SpyHunterGame = () => {
                 else if (e.type === 'stageclear') {
                     const fac = STAGES[e.stage] && STAGES[e.stage].kind === 'factory'
                     const riv = STAGES[e.stage] && STAGES[e.stage].kind === 'river'
-                    say(riv ? 'FAR BANK REACHED — RUN COMPLETE!' : fac ? 'INTERMISSION COMPLETE!' : `STAGE ${e.stage + 1} CLEAR!`)
+                    // the river's clear is no longer the end of the run — the
+                    // beat follows it and the mission loops (#7242 stage 4)
+                    say(riv ? 'FAR BANK REACHED!' : fac ? 'INTERMISSION COMPLETE!' : `STAGE ${e.stage + 1} CLEAR!`)
                     audioController.playSweep(392, 1568, 0.5, 'square', 0.08)
                 }
+                // the full loop (#7242 stage 4): the beat IS the achievement
+                // moment — the board books here (not on a terminal win, which
+                // no longer exists), and the fanfare carries it. The banner
+                // (syncHud) does the talking; the attract replay stays silent.
+                else if (e.type === 'missioncomplete') {
+                    fanfareAt = gs.tick
+                    fanfareNote = 0
+                    if (screenRef.current === 'play') {
+                        localStorage.setItem('spyhunter.board', JSON.stringify([...board(), { score: e.score, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+                    }
+                }
                 else if (e.type === 'bonusstart') say('BONUS CAR — SHOOT IT!')
-                else if (e.type === 'stage') say(STAGES[gs.stage].name)
+                else if (e.type === 'stage') say(e.loop > 0 ? `LOOP ${e.loop + 1} — ${STAGES[gs.stage].name}` : STAGES[gs.stage].name)
                 // the factory line (#7242 stage 2): a new weapon indexes onto
                 // the conveyor, and a shipped one is the enemy's — not yours
                 else if (e.type === 'facspawn') audioController.playTone(160, 0.04, 'square', 0.025)
@@ -215,6 +230,16 @@ const SpyHunterGame = () => {
         let noteAt = 0
         const music = () => {
             if (screenRef.current !== 'play' || pausedRef.current || gs.end || gs.player.dead) return
+            // the beat (#7242 stage 4): the fanfare carries the moment and
+            // the riff rests — four rising notes on the sim clock, one per 15
+            // ticks, so pause freezes them mid-phrase
+            if (gs.phase === 'mission') {
+                if (fanfareNote < 4 && gs.tick - fanfareAt >= fanfareNote * 15) {
+                    audioController.playTone([523, 659, 784, 1047][fanfareNote], 0.24, 'square', 0.06)
+                    fanfareNote++
+                }
+                return
+            }
             if (gs.tick - noteAt < 14) return
             noteAt = gs.tick
             const i = Math.floor(gs.tick / 14) % 8
@@ -1214,6 +1239,22 @@ const SpyHunterGame = () => {
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
             if (h.hiscore) h.hiscore.textContent = String(Math.max(gs.score, ...board().map((b) => b.score), 0)).padStart(6, '0')
             if (h.stage) h.stage.textContent = String(gs.stage + 1)
+            // the loop pill (#7242 stage 4): the mission's pass number, shown
+            // once the credit has completed a mission and begun again
+            if (h.loop) {
+                h.loop.textContent = gs.loop > 0 ? `LOOP ${gs.loop + 1}` : ''
+                h.loop.style.opacity = gs.loop > 0 ? '1' : '0'
+            }
+            // the beat banner (#7242 stage 4): MISSION COMPLETE on the world
+            // clock — the tally, and the loop it feeds
+            if (h.beat) {
+                const on = gs.phase === 'mission' && screenRef.current === 'play'
+                h.beat.style.opacity = on ? '1' : '0'
+                if (on) {
+                    if (h.beatscore) h.beatscore.textContent = `${gs.score} PTS`
+                    if (h.beatloop) h.beatloop.textContent = `LOOP ${gs.loop + 2} NEXT`
+                }
+            }
             if (h.lives) h.lives.textContent = '🚗'.repeat(Math.max(0, gs.lives))
             if (h.msl) h.msl.textContent = `MSL ${gs.missiles}${gs.gunUp ? ' ⚡' : ''}`
             if (h.heat) h.heat.style.width = `${Math.min(100, (gs.player.heat / 24) * 100)}%`
@@ -1255,6 +1296,7 @@ const SpyHunterGame = () => {
             noteAt = gs.tick
             evLog.length = 0; parts.length = 0
             launchAt = -999
+            fanfareAt = -999; fanfareNote = 0
             keys.l = keys.r = keys.f = keys.m = keys.mEdge = false
             keys.wEdge = 0
             pendingRkRef.current = null
@@ -1328,7 +1370,7 @@ const SpyHunterGame = () => {
             window.__spyTest = {
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, stage: gs.stage, score: gs.score,
-                    lives: gs.lives, missiles: gs.missiles, gunUp: gs.gunUp, end: gs.end,
+                    lives: gs.lives, missiles: gs.missiles, gunUp: gs.gunUp, end: gs.end, loop: gs.loop,
                     rack: gs.rack, smoke: gs.smoke, oilAmmo: gs.oilAmmo, smokes: gs.smokes.length,
                     phase: gs.phase, heat: gs.player.heat, lock: gs.player.lock,
                     player: { x: gs.player.x, spin: gs.player.spin, dead: gs.player.dead, offT: gs.player.offT, invuln: gs.player.invuln },
@@ -1373,7 +1415,7 @@ const SpyHunterGame = () => {
             mountDbg({
                 title: 'SPY HUNTER',
                 getState: () => [
-                    `${STAGES[gs.stage].name}  stage ${gs.stage + 1}/${STAGES.length}  lives ${gs.lives}  score ${gs.score}  msl ${gs.missiles}${gs.gunUp ? '  GUN+' : ''}`,
+                    `${STAGES[gs.stage].name}  stage ${gs.stage + 1}/${STAGES.length}${gs.loop > 0 ? `  LOOP ${gs.loop + 1}` : ''}  lives ${gs.lives}  score ${gs.score}  msl ${gs.missiles}${gs.gunUp ? '  GUN+' : ''}`,
                     `rack ${RACKS[gs.rack]}  smoke ${gs.smoke}  oil ${gs.oilAmmo}  clouds ${gs.smokes.length}`,
                     `car ${gs.player.x.toFixed(0)} spin ${gs.player.spin} offT ${gs.player.offT} heat ${gs.player.heat.toFixed(0)}${gs.player.lock ? ' LOCKED' : ''}  phase ${gs.phase}`,
                     STAGES[gs.stage].kind === 'factory'
@@ -1430,6 +1472,7 @@ const SpyHunterGame = () => {
                     keys.wEdge = 0
                     pendingRkRef.current = null
                     prevB = false; demoAt = 0
+                    fanfareAt = -999; fanfareNote = 0
                     setMode('play')
                 },
                 tick: (pad) => {
@@ -1442,7 +1485,7 @@ const SpyHunterGame = () => {
                     tick: gs.tick, score: gs.score, done: gs.end !== null,
                     seed: contractSeed, stage: gs.stage, lives: gs.lives,
                     missiles: gs.missiles, gunUp: gs.gunUp, d: gs.d, hash: stateHash(gs),
-                    rack: gs.rack, smoke: gs.smoke, oilAmmo: gs.oilAmmo,
+                    rack: gs.rack, smoke: gs.smoke, oilAmmo: gs.oilAmmo, loop: gs.loop,
                 }),
                 canvas: () => canvas,
                 snapshot: () => JSON.parse(JSON.stringify(gs)),
@@ -1453,7 +1496,7 @@ const SpyHunterGame = () => {
         // #1473: production-safe feedback state, every build. SpyHunter's road is a
         // fixed stage script (sim.js: nothing here reads the clock or Math.random) —
         // no per-run seed exists: {tick,score,done,lives,stage}.
-        exposeFeedbackState(() => ({ tick: gs.tick, score: gs.score, done: gs.end != null, lives: gs.lives, stage: gs.stage }))
+        exposeFeedbackState(() => ({ tick: gs.tick, score: gs.score, done: gs.end != null, lives: gs.lives, stage: gs.stage, loop: gs.loop }))
 
         return () => {
             unexposeFeedbackState()
@@ -1479,6 +1522,7 @@ const SpyHunterGame = () => {
             <div ref={hudBoxRef} className={`absolute pointer-events-none overflow-hidden transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="absolute inset-x-0 top-0 flex items-center gap-2 sm:gap-3 text-white font-mono text-[10px] sm:text-xs px-2 pt-1">
                     <span ref={setHud('stage')} className="border border-yellow-300/60 text-yellow-200 px-1 sm:px-2 py-0.5 rounded bg-black/40 shrink-0">1</span>
+                    <span ref={setHud('loop')} className="border border-cyan-300/60 text-cyan-200 px-1 sm:px-2 py-0.5 rounded bg-black/40 shrink-0 transition-opacity" style={{ opacity: 0 }} />
                     <span className="text-red-300 text-[10px] sm:text-sm shrink-0"><span ref={setHud('lives')}>🚗🚗</span></span>
                     <span ref={setHud('msl')} className="text-cyan-200 font-bold shrink-0">MSL 0</span>
                     <span className="hidden sm:inline text-orange-300/90 shrink-0">HEAT<span className="inline-block w-16 h-2 ml-1 border border-orange-300/60 align-middle"><span ref={setHud('heat')} className="block h-full bg-orange-400" style={{ width: '0%' }} /></span></span>
@@ -1499,6 +1543,13 @@ const SpyHunterGame = () => {
                     </div>
                 )}
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-yellow-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #a60' }} />
+                {/* the beat (#7242 stage 4): MISSION COMPLETE — the tally and
+                    the loop it feeds, over the world's slow drift */}
+                <div ref={setHud('beat')} className="absolute inset-0 flex flex-col items-center justify-center text-center font-mono transition-opacity duration-300" style={{ opacity: 0 }}>
+                    <div className="text-3xl sm:text-5xl font-black text-green-300 px-2" style={{ textShadow: '0 4px 0 #123, 0 10px 24px #000' }}>MISSION COMPLETE</div>
+                    <div className="mt-2 text-yellow-200 font-bold text-lg sm:text-2xl" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('beatscore')}>0 PTS</span></div>
+                    <div className="mt-1 text-cyan-200/90 font-bold text-xs sm:text-base tracking-widest"><span ref={setHud('beatloop')}>LOOP 2 NEXT</span></div>
+                </div>
             </div>
 
             {screen === 'attract' && (
