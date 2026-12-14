@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawPodTether, drawForceMerge, drawOption } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -63,6 +63,9 @@ export default function RType() {
             // vulcan body: alternating pitch + a crackle layer so the stream
             // reads as a chain-gun, not a beep repeater (#2818)
             shot: () => { audioController.playTone(860 + (gs.tick % 2) * 70, 0.03, 'square', 0.05); audioController.playNoise(0.02, 0.035) },
+            // #7372 the charged release speaks heavier than the stream tick:
+            // a low square thump under the stream's own pitch, plus the crackle
+            vcharge: () => { audioController.playTone(240, 0.09, 'square', 0.1); audioController.playTone(720, 0.07, 'square', 0.08, 0.03); audioController.playNoise(0.04, 0.05) },
             wave: () => audioController.playSweep(220, 940, 0.22, 'triangle', 0.12),
             capsule: () => { audioController.playTone(660, 0.07, 'square', 0.1); audioController.playTone(880, 0.07, 'square', 0.1, 0.07); audioController.playTone(1320, 0.1, 'square', 0.1, 0.14) },
             // #2915 special pods speak their own names: D is a stacked two-hit
@@ -271,7 +274,8 @@ export default function RType() {
         const stepSim = (pad, pad2 = null) => {
             step(gs, pad, pad2)
             drain()
-            // charge tell: a rising whine as the wave cannon drinks (#2818)
+            // charge tell: a rising whine as any charging arm drinks (#2818, #7372 —
+            // the vulcan charges too now)
             const ch = gs.ship.charge
             if (ch > 0 && ch % 9 === 0) audioController.playTone(180 + ch * 9, 0.05, 'triangle', 0.045)
             if (gs.mode === 'gameover' && screen === 'play') endTo('over')
@@ -319,7 +323,8 @@ export default function RType() {
             for (const b of gs.bullets) drawBullet(ctx, b, gs.camX)
             for (const m of gs.missiles) drawMissile(ctx, m, gs.camX)
             for (const q of gs.shots) {
-                if (q.kind === 'v') drawBullet(ctx, { x: q.x + 8, y: q.y }, gs.camX)
+                if (q.kind === 'v' && q.charged) drawCharged(ctx, q, gs.camX) // #7372 the charged vulcan round
+                else if (q.kind === 'v') drawBullet(ctx, { x: q.x + 8, y: q.y }, gs.camX)
                 else if (q.kind === 'l') drawLance(ctx, q, gs.camX)
                 else drawWave(ctx, q, gs.camX)
             }
