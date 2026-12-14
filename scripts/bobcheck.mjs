@@ -27,6 +27,9 @@
 //   pilot    : seed 0 clears >= 1 level within its lives (3 + the 20k 1up);
 //              survives the lives-1 slack; the proven run's score equals its
 //              event ledger and its deaths equal the lives played (#7153)
+//   shop     : the inter-round shop pays in coins on a non-score event, buys
+//              are optional (the census never buys), the shield absorbs one
+//              hit with no death (#7378 bullet 1)
 //   co-op    : two players drive without error and bank kills
 //   determinism : same seed twice -> identical digest
 // `-- --mutate` re-plants eleven fixed bugs in fresh child processes; each MUST die.
@@ -764,6 +767,141 @@ console.log('pilot')
     ok(sl.levelsCleared >= 1, 'the proven run survives the lives-1 slack', `cleared=${sl.levelsCleared}`)
     const co = S.plan(0, { players: 2 })
     ok(co.gs.players.length === 2 && co.gs.tick > 1000, 'two players drive the sim without error', `ticks=${co.gs.tick}`)
+}
+
+// ------------------------------------------------------- item shop (#7378) ----
+// The inter-round shop is a SEPARATE wallet: the door pays LEVEL_BONUS/100
+// coins on a non-'score' event, so the census ledger pin never sees it and
+// the shop can never inflate the run score. Buying is optional input — the
+// shop auto-advances after shopPause ticks and the census pilot (decide()
+// returns idle outside 'play') walks past every shop without buying. The
+// shield is the one mechanic that touches the death path: it absorbs one hit
+// with NO death event and no life lost, so the deaths/lives conservation pin
+// stays exact around it.
+console.log('item shop (#7378 bullet 1)')
+{
+    // door wallet: coins ride a separate event, score is untouched
+    const gs = makeGame(0)
+    gs.lives = 9
+    gs.level = 2
+    gs.lv = L.genLevel(2)
+    gs.lv._g = null
+    gs.door = { x: (gs.lv.door.col + 0.5) * CELL, y: FIELD_Y0 + gs.lv.door.row * CELL - 12, open: false }
+    gs.enemies = []
+    let ledger = 0, doorPts = 0, earned = -1
+    step(gs, {}) // the roster is empty: the door opens and pays
+    for (const ev of gs.events) {
+        if (ev.type === 'score') ledger += ev.pts
+        else if (ev.type === 'doorOpen') doorPts = ev.pts
+        else if (ev.type === 'coinsEarn') earned = ev.n
+    }
+    gs.events.length = 0
+    ok(ledger === gs.score, 'the door bonus stays in score — the coin wallet is a separate currency', `${ledger} vs ${gs.score}`)
+    ok(earned === doorPts / 100 && gs.coins === earned && gs.coinsEarned === earned,
+        'the door pays LEVEL_BONUS/100 coins on its own event', `earned=${earned} pts=${doorPts}`)
+    // clear -> shop: the countdown hands over (the final level still wins
+    // straight from the countdown — pinned by the win-path test below)
+    gs.players[0].x = gs.door.x; gs.players[0].y = gs.door.y
+    step(gs, {})
+    ok(gs.levelPhase === 'clear', 'walking into the open door clears the cave')
+    let sawShop = false
+    for (let i = 0; i < CFG.clearPause + 2 && !sawShop; i++) {
+        step(gs, {})
+        for (const ev of gs.events) if (ev.type === 'shop') sawShop = true
+        gs.events.length = 0
+    }
+    ok(sawShop && gs.levelPhase === 'shop' && gs.phaseT === CFG.shopPause,
+        'the clear countdown hands over to the shop with a full countdown', `phase=${gs.levelPhase} t=${gs.phaseT}`)
+    // purchases: debit, order slip, deny rules
+    gs.coins = 20
+    step(gs, { fire: true }) // cursor 0 = speed, cost 3
+    ok(gs.coins === 17 && gs.coinsSpent === 3 && gs.pendingPower === 'green' && gs.events.some((e) => e.type === 'shopBuy' && e.item === 'speed'),
+        'buying SPEED debits the wallet and sets the pending power', `coins=${gs.coins} spent=${gs.coinsSpent} pending=${gs.pendingPower}`)
+    gs.events.length = 0
+    // the cursor rides held up/down with sim-side edges: press = move, hold = no repeat
+    step(gs, { down: true })
+    const cur1 = gs.shopCursor
+    step(gs, { down: true })
+    ok(cur1 === 1 && gs.shopCursor === 1, 'the cursor steps on the press edge and does NOT repeat while held', `c=${cur1}->${gs.shopCursor}`)
+    step(gs, { down: false })
+    step(gs, { down: true })
+    ok(gs.shopCursor === 2, 'a release-press steps the cursor again', `c=${gs.shopCursor}`)
+    gs.events.length = 0
+    // power conflict: speed and flame share the p.power slot — the second is denied, never charged
+    gs.shopCursor = 1
+    step(gs, { fire: true })
+    ok(gs.events.some((e) => e.type === 'shopDeny' && e.item === 'flame') && gs.coins === 17 && gs.coinsSpent === 3 && gs.pendingPower === 'green',
+        'a second power is DENIED while one is pending — no charge', `coins=${gs.coins} spent=${gs.coinsSpent}`)
+    gs.events.length = 0
+    // shield: own slot, stacks with the power
+    gs.shopCursor = 2
+    step(gs, { fire: true })
+    ok(gs.events.some((e) => e.type === 'shopBuy' && e.item === 'shield') && gs.coins === 10 && gs.coinsSpent === 10 && gs.pendingShield === true,
+        'buying the SHIELD debits and stacks beside the power', `coins=${gs.coins} pending=${gs.pendingShield}`)
+    gs.events.length = 0
+    step(gs, { fire: true })
+    ok(gs.events.some((e) => e.type === 'shopDeny' && e.item === 'shield') && gs.coins === 10,
+        'a second shield is DENIED — no charge', `coins=${gs.coins}`)
+    gs.events.length = 0
+    // insufficient funds
+    gs.coins = 2
+    gs.shopCursor = 0
+    step(gs, { fire: true })
+    ok(gs.events.some((e) => e.type === 'shopDeny' && e.item === 'speed') && gs.coins === 2 && gs.coinsSpent === 10,
+        'an unaffordable item is DENIED — the wallet is never overdrawn', `coins=${gs.coins}`)
+    gs.events.length = 0
+    // auto-advance: no input at all, the countdown runs and the buffs ride in
+    for (let i = 0; i < CFG.shopPause && gs.levelPhase === 'shop'; i++) { step(gs, {}); gs.events.length = 0 }
+    const bp = gs.players[0]
+    ok(gs.levelPhase === 'play' && gs.level === 3, 'the shop auto-advances with zero input — never a stall', `phase=${gs.levelPhase} level=${gs.level}`)
+    ok(bp.power === 'green' && bp.powerT === L.POWER_TICKS && bp.shield === true,
+        'the bought buffs apply at level start', `power=${bp.power} t=${bp.powerT} shield=${bp.shield}`)
+    ok(gs.pendingPower === 'green' && gs.pendingShield === true,
+        'the order slip survives startLevel — a death retry keeps the buff', `pending=${gs.pendingPower}/${gs.pendingShield}`)
+    S.startLevel(gs, gs.level) // the death-retry path
+    ok(gs.players[0].power === 'green' && gs.players[0].shield === true, 'the retry re-applies the bought buff', '')
+    // the door wipes the slip: a bought buff lives exactly one cave
+    gs.pendingPower = 'red'; gs.pendingShield = true
+    gs.enemies = []
+    step(gs, {}); gs.events.length = 0 // door opens
+    gs.players[0].x = gs.door.x; gs.players[0].y = gs.door.y
+    step(gs, {})
+    ok(gs.levelPhase === 'clear' && gs.pendingPower === null && gs.pendingShield === false,
+        'reaching the door wipes the order slip — the next shop starts clean', `pending=${gs.pendingPower}/${gs.pendingShield}`)
+    // the shield absorbs one hit on the death path itself
+    const rig = (p) => ([{
+        id: 9001, kind: 'pulppul', x: p.x, y: p.y, dir: 1, state: 'float',
+        trapT: 0, angry: false, angryUntil: 0, snail: false, hp: 1,
+        span: null, phase: 0, diveT: 0, home: { x: p.x, y: p.y },
+    }])
+    const g2 = makeGame(0)
+    g2.lives = 9
+    S.startLevel(g2, 0)
+    const p2 = g2.players[0]
+    p2.invuln = 0; p2.shield = true
+    g2.enemies = rig(p2)
+    g2.events.length = 0
+    step(g2, {})
+    const t2 = g2.events.map((e) => e.type)
+    ok(t2.includes('shieldBreak') && !t2.includes('death'),
+        'the shield ABSORBS a lethal touch — no death event', t2.join(','))
+    ok(g2.lives === 9 && p2.shield === false && p2.invuln === CFG.invuln,
+        'absorb costs no life and opens the invuln window so the break cannot chain', `lives=${g2.lives} invuln=${p2.invuln}`)
+    // control: the same rig WITHOUT the shield kills — the absorb is the shield, not luck
+    const g3 = makeGame(0)
+    g3.lives = 9
+    S.startLevel(g3, 0)
+    const p3 = g3.players[0]
+    p3.invuln = 0
+    g3.enemies = rig(p3)
+    g3.events.length = 0
+    step(g3, {})
+    ok(g3.events.some((e) => e.type === 'death') && g3.lives === 8 && p3.deadT > 0,
+        'without the shield the same touch kills — the absorb is the item, not a bug', `lives=${g3.lives}`)
+    // the census pilot walks past every shop without buying
+    const r = S.plan(0, { stopAtLevel: 4, livesOverride: 99 })
+    ok(r.gs.coinsEarned > 0 && r.gs.coinsSpent === 0,
+        'the census pilot never buys — the shop is optional input, the run is unchanged', `earned=${r.gs.coinsEarned} spent=${r.gs.coinsSpent}`)
 }
 
 // ---------------------------------------------------------- boss hunt (#7321) ----

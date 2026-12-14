@@ -1272,7 +1272,11 @@ export function plan(seed = 0, { players = 1, maxTicks = 120000, stopAtLevel = n
     return {
         script, gs, deaths, ticks: script.length,
         won: gs.end === 'win',
-        levelsCleared: gs.level + (gs.end === 'win' ? 1 : gs.levelPhase === 'clear' ? 1 : 0),
+        // 'shop' counts too (#7378): the shop opens AFTER a clear, so a run
+        // that ends mid-shop (budget exhausted) has already cleared this
+        // level — the replay counts its 'levelClear' event, the formula must
+        // too or the replay-clears equality breaks.
+        levelsCleared: gs.level + (gs.end === 'win' ? 1 : gs.levelPhase === 'clear' || gs.levelPhase === 'shop' ? 1 : 0),
         hash: hashOf(gs),
     }
 }

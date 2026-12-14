@@ -58,6 +58,10 @@ export const CFG = {
     flameV: 3, flameLife: 40, flamePts: 200,
     fruitLife: 540, letterLife: 420, powerLife: 600,
     respawn: 120, invuln: 150, clearPause: 150,
+    // The shop (#7378 bullet 1) opens between caves and auto-advances after
+    // shopPause ticks — buying is optional input, so the census pilot walks
+    // through it idle and never stalls.
+    shopPause: 300,
     // The chase law (#7275): walkSpd (1.1) < blubbaSpd < fastSpd (1.55).
     // 1.3 is strictly between — pinned by bobcheck's inequality check and
     // two step() replays. The old 2.05 outran EVERY player speed, which
@@ -83,6 +87,17 @@ export const CFG = {
     bossHp: 3, bossHitPts: 500, bossDiveSpd: 1.8,
 }
 
+// The shop catalog (#7378 bullet 1). Costs are tuned against the door grant
+// (LEVEL_BONUS/100 = 2 x (level+1) coins): speed lands a couple of caves in,
+// flame mid-run, the shield by late. Shield is its own slot and stacks with
+// a power; speed and flame SHARE the p.power slot, so one pending power at
+// a time (a second purchase is denied, never charged).
+export const SHOP_ITEMS = [
+    { id: 'speed', label: 'SPEED', cost: 3, desc: 'GREEN POWER - ONE CAVE' },
+    { id: 'flame', label: 'FLAME', cost: 5, desc: 'RED POWER - ONE CAVE' },
+    { id: 'shield', label: 'SHIELD', cost: 7, desc: 'ABSORBS ONE HIT' },
+]
+
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const half = CELL / 2
 const platTop = (row) => FIELD_Y0 + row * CELL
@@ -100,7 +115,7 @@ function makePlayer(gs, idx) {
         id: idx, x: (lv.entry.col * CELL + half), y: FIELD_Y0 + lv.entry.row * CELL + 8,
         vx: 0, vy: 0, dir: 1, onGround: false, dropT: 0,
         deadT: 0, invuln: 90, power: null, powerT: 0, cool: 0,
-        moving: false, inWater: false, walkT: 0,
+        moving: false, inWater: false, walkT: 0, shield: false,
     }
 }
 
@@ -110,6 +125,13 @@ export function makeGame(seed = 0, { players = 1 } = {}) {
         tick: 0, score: 0, lives: 3, level: 0, chain: 0, letterProg: 0,
         kills: 0, end: null, events: [], _nextId: 1, upTo: CFG.extraLife,
         levelPhase: 'play', phaseT: 0, levelT: 0, lingerT: 0, blubbaWarned: false, blubbaHeated: false, bubbleSeq: 0,
+        // The shop wallet (#7378 bullet 1): a SEPARATE currency from score,
+        // paid on the door as a non-'score' event, so the run ledger's pins
+        // never see it. The pending flags are the shop's order slip —
+        // startLevel applies them to every player, the door reach wipes them.
+        coins: 0, coinsEarned: 0, coinsSpent: 0,
+        pendingPower: null, pendingShield: false,
+        shopCursor: 0, shopPrevUp: false, shopPrevDown: false,
         blubbaNext: 0, players: [], bubbles: [], enemies: [], items: [], blubbas: [],
         door: { x: 0, y: 0, open: false },
     }
@@ -147,6 +169,13 @@ export function startLevel(gs, level) {
         const p = makePlayer(gs, i)
         p.x += i * 14
         gs.players.push(p)
+    }
+    // Shop purchases apply here (#7378): EVERY entry into a cave — including
+    // a death retry — carries the pending buffs, and the door reach wipes
+    // them, so a bought buff lives exactly one cave (plus its retries).
+    for (const p of gs.players) {
+        if (gs.pendingPower) { p.power = gs.pendingPower; p.powerT = POWER_TICKS }
+        if (gs.pendingShield) p.shield = true
     }
     gs.enemies = gs.lv.spawns.map((s, i) => spawnEnemy(gs, s, i))
     gs.events.push({ type: 'level', level: level + 1, name: gs.lv.name })
@@ -603,9 +632,37 @@ function updateBlubba(gs) {
     }
 }
 
+// ---------------------------------------------------------------- shop ----
+function shopBuy(gs) {
+    const it = SHOP_ITEMS[gs.shopCursor]
+    if (!it) return
+    const power = it.id === 'speed' ? 'green' : it.id === 'flame' ? 'red' : null
+    // one pending power at a time (they share the p.power slot); the shield
+    // is its own slot. A blocked purchase is DENIED, never charged.
+    const blocked = power ? !!gs.pendingPower : !!gs.pendingShield
+    if (blocked || gs.coins < it.cost) {
+        gs.events.push({ type: 'shopDeny', item: it.id })
+        return
+    }
+    gs.coins -= it.cost
+    gs.coinsSpent += it.cost
+    if (power) gs.pendingPower = power
+    else gs.pendingShield = true
+    gs.events.push({ type: 'shopBuy', item: it.id, cost: it.cost })
+}
+
 // ---------------------------------------------------------------- death ----
 function killPlayer(gs, p, how) {
     if (p.deadT > 0 || gs.end || gs.levelPhase !== 'play') return
+    // The shop shield (#7378) absorbs one hit: no death, no life lost — the
+    // deaths/lives conservation pins never see it — and the invuln window
+    // keeps the next hit from chaining through the break.
+    if (p.shield) {
+        p.shield = false
+        p.invuln = CFG.invuln
+        gs.events.push({ type: 'shieldBreak', how })
+        return
+    }
     p.deadT = CFG.respawn
     gs.lives--
     gs.events.push({ type: 'death', how, lives: gs.lives })
@@ -640,9 +697,32 @@ export function step(gs, inputs) {
     if (gs.levelPhase === 'clear') {
         gs.phaseT--
         if (gs.phaseT <= 0) {
+            // The win check stays HERE: the last cave wins straight from the
+            // countdown — the shop never opens on the final level.
             if (gs.level + 1 >= LEVEL_COUNT) { gs.end = 'win'; gs.events.push({ type: 'win' }); return gs }
-            startLevel(gs, gs.level + 1)
+            gs.levelPhase = 'shop'
+            gs.phaseT = CFG.shopPause
+            gs.shopCursor = 0
+            gs.events.push({ type: 'shop', level: gs.level + 1 })
         }
+        return gs
+    }
+
+    // The shop (#7378 bullet 1): spend the door's coins on buffs for the
+    // next cave. The countdown auto-advances — buying is optional, never a
+    // stall. Up/down are HELD keys in the shell, so the cursor rides its own
+    // edge tracking; fire arrives edge-triggered from the shell (fEdge).
+    if (gs.levelPhase === 'shop') {
+        const inp = arr[0] || {}
+        const upEdge = !!inp.up && !gs.shopPrevUp
+        const downEdge = !!inp.down && !gs.shopPrevDown
+        gs.shopPrevUp = !!inp.up
+        gs.shopPrevDown = !!inp.down
+        if (upEdge) gs.shopCursor = (gs.shopCursor + SHOP_ITEMS.length - 1) % SHOP_ITEMS.length
+        if (downEdge) gs.shopCursor = (gs.shopCursor + 1) % SHOP_ITEMS.length
+        if (inp.fire) shopBuy(gs)
+        gs.phaseT--
+        if (gs.phaseT <= 0) startLevel(gs, gs.level + 1)
         return gs
     }
 
@@ -666,6 +746,12 @@ export function step(gs, inputs) {
         gs.door.open = true
         addScore(gs, LEVEL_BONUS(gs.level), { kind: 'levelBonus' })
         gs.events.push({ type: 'doorOpen', level: gs.level + 1, pts: LEVEL_BONUS(gs.level) })
+        // The shop wallet pays on the door (#7378): LEVEL_BONUS/100 =
+        // 2 x (level+1) coins, a non-'score' event the ledger pins never see.
+        const coins = LEVEL_BONUS(gs.level) / 100
+        gs.coins += coins
+        gs.coinsEarned += coins
+        gs.events.push({ type: 'coinsEarn', n: coins, level: gs.level + 1 })
     }
     if (gs.door.open) {
         for (const p of gs.players) {
@@ -673,6 +759,10 @@ export function step(gs, inputs) {
             if (Math.abs(p.x - gs.door.x) < 12 && Math.abs(p.y - gs.door.y) < 18) {
                 gs.levelPhase = 'clear'
                 gs.phaseT = CFG.clearPause
+                // the buff lives the cave it was bought for (#7378): the door
+                // wipes the pending flags, so the next shop starts clean
+                gs.pendingPower = null
+                gs.pendingShield = false
                 gs.events.push({ type: 'levelClear', level: gs.level + 1 })
                 break
             }
@@ -684,8 +774,8 @@ export function step(gs, inputs) {
 // ---------------------------------------------------------------- hash ----
 export function stateHash(gs) {
     const parts = [
-        gs.tick, gs.level, gs.lives, gs.score, gs.chain, gs.letterProg, gs.kills, gs.end || '-', gs.levelPhase,
-        ...gs.players.map((p) => `${p.id}${p.x.toFixed(2)},${p.y.toFixed(2)}${p.onGround ? 'G' : ''}${p.power || ''}${p.deadT}`),
+        gs.tick, gs.level, gs.lives, gs.score, gs.chain, gs.letterProg, gs.kills, gs.end || '-', gs.levelPhase, gs.coins, gs.pendingPower || '', gs.pendingShield ? 'SHLD' : '',
+        ...gs.players.map((p) => `${p.id}${p.x.toFixed(2)},${p.y.toFixed(2)}${p.onGround ? 'G' : ''}${p.power || ''}${p.shield ? 'S' : ''}${p.deadT}`),
         ...gs.bubbles.map((b) => `${b.id}${b.kind}${b.x.toFixed(1)},${b.y.toFixed(1)}r${b.r.toFixed(1)}t${b.trapped || 0}${b.letter || ''}`),
         ...gs.enemies.map((e) => `${e.id}${e.kind}${e.state}${e.x.toFixed(1)},${e.y.toFixed(1)}d${e.dir}${e.angry ? 'A' : ''}${e.snail ? 'S' : ''}h${e.hp}${e.trapT}`),
         ...gs.items.map((it) => `${it.id}${it.kind}${it.x.toFixed(1)},${it.y.toFixed(1)}l${it.life}`),

@@ -20,7 +20,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, LETTERS, fruitStage } from './levels.js'
-import { makeGame, step, stateHash, CFG } from './sim.js'
+import { makeGame, step, stateHash, CFG, SHOP_ITEMS } from './sim.js'
 import { plan, decide } from './planner.js'
 import { makeSlot, setSlotKind, padFor } from '../../utils/slotSources'
 import { slotPad } from '../../utils/onePad'
@@ -119,6 +119,12 @@ const Bob = () => {
                 else if (e.type === 'death') { say('OOPS!'); audioController.playDeath(); shake = 8 }
                 else if (e.type === '1up') { say('1UP!'); audioController.playSweep(440, 1760, 0.5, 'square', 0.08) }
                 else if (e.type === 'win') { say('YOU RESCUED EVERYONE!'); audioController.playSweep(220, 1760, 0.9, 'square', 0.1); shake = 10 }
+                // the shop (#7378 bullet 1)
+                else if (e.type === 'shop') { say('ITEM SHOP'); audioController.playSweep(392, 784, 0.25, 'triangle', 0.07) }
+                else if (e.type === 'coinsEarn') audioController.playTone(1320, 0.06, 'square', 0.045)
+                else if (e.type === 'shopBuy') { say(`${e.item.toUpperCase()} — NEXT CAVE`); audioController.playSweep(523, 1046, 0.22, 'square', 0.08) }
+                else if (e.type === 'shopDeny') { say('NO!'); audioController.playSweep(180, 110, 0.18, 'sawtooth', 0.06) }
+                else if (e.type === 'shieldBreak') { say('SHIELD DOWN'); audioController.playNoise(0.1, 0.08); audioController.playSweep(900, 280, 0.25, 'triangle', 0.08); shake = 5 }
             }
         }
 
@@ -705,6 +711,32 @@ const Bob = () => {
             }
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6); toast-- }
 
+            // The item shop (#7378 bullet 1): a full-screen panel between
+            // caves. The sim owns the countdown and auto-advances — this is
+            // a window onto gs, never a second clock.
+            if (gs.levelPhase === 'shop') {
+                ctx.fillStyle = 'rgba(6,8,22,0.88)'
+                ctx.fillRect(0, 0, W, H)
+                text('ITEM SHOP', W / 2, 44, 13, '#ffd23f', 4)
+                text(`COINS ${gs.coins}`, W / 2, 62, 9, '#9fd8ff', 2)
+                if (gs.pendingPower || gs.pendingShield) {
+                    const owned = [gs.pendingPower === 'green' ? 'SPEED' : gs.pendingPower === 'red' ? 'FLAME' : null, gs.pendingShield ? 'SHIELD' : null].filter(Boolean).join(' + ')
+                    text(`NEXT CAVE: ${owned}`, W / 2, 76, 7, '#5dff8f', 2)
+                }
+                for (let i = 0; i < SHOP_ITEMS.length; i++) {
+                    const it = SHOP_ITEMS[i]
+                    const y = 102 + i * 30
+                    const sel = i === gs.shopCursor
+                    const afford = gs.coins >= it.cost
+                    if (sel) text('>', W / 2 - 66, y, 10, '#fff2b0', 3)
+                    text(it.label, W / 2, y, 10, sel ? '#fff2b0' : afford ? '#b9cff2' : '#5a6a8c', sel ? 3 : 0)
+                    text(`${it.cost}`, W / 2 + 66, y, 9, afford ? '#ffd23f' : '#5a6a8c', 0)
+                    text(it.desc, W / 2, y + 12, 6, sel ? '#8fa3c8' : '#46567a', 0)
+                }
+                text('UP/DOWN SELECT   A BUY', W / 2, H - 36, 7, '#8fa3c8', 0)
+                text(`NEXT CAVE IN ${Math.max(0, Math.ceil(gs.phaseT / 60))}`, W / 2, H - 22, 7, '#5a6a8c', 0)
+            }
+
             const sc = screenRef.current
             if (sc === 'attract') {
                 // light enough that the live proven-run scene reads at
@@ -757,6 +789,7 @@ const Bob = () => {
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
             if (h.lives) h.lives.textContent = String(gs.lives)
             if (h.level) h.level.textContent = `LV ${gs.level + 1}`
+            if (h.coins) h.coins.textContent = String(gs.coins)
         }
 
         // ---------------------------------------------------------------- input ----
@@ -880,6 +913,7 @@ const Bob = () => {
                     tick: gs.tick, score: gs.score, done: !!gs.end,
                     seed: gs.seed, lives: gs.lives, level: gs.level, chain: gs.chain,
                     enemies: gs.enemies.length, door: !!gs.door.open,
+                    coins: gs.coins, shop: gs.levelPhase === 'shop',
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -941,6 +975,7 @@ const Bob = () => {
             <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
                 <span>SCORE <span ref={setHud('score')} className="text-[#ffd23f]">000000</span></span>
                 <span>LEVEL <span ref={setHud('level')} className="text-[#e9f7ff]">LV 1</span></span>
+                <span>COINS <span ref={setHud('coins')} className="text-[#9fd8ff]">0</span></span>
                 <span>LIVES <span ref={setHud('lives')} className="text-[#5dff8f]">3</span></span>
             </div>
             {/* #1637 WATCH — the prover bubbles the tower; any key takes over. */}
