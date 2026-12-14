@@ -533,6 +533,9 @@ const ArenaArcheryGame = () => {
         // for visor and belt, leather for the quiver. Original code art only.
         const ARCHER_DARK = '#141a2e'
         const ARCHER_SHADE = { '#ff5d6c': '#93323f', '#4ad7ff': '#2a7d9d' }
+        // #7327 art pass — a top-light rim per seat tone (moonlight from above):
+        // the torso and head read as volumes, not flat blocks at play distance.
+        const ARCHER_LIGHT = { '#ff5d6c': '#ff98a2', '#4ad7ff': '#9feaff' }
         const drawArcher = (c, p, color, sq, tick = 0) => {
             if (!p.alive) return
             if (p.invuln > 0 && Math.floor(p.invuln / 4) % 2) return
@@ -546,6 +549,12 @@ const ArenaArcheryGame = () => {
             c.scale(sx, sy)
             const face = p.face >= 0 ? 1 : -1
             const shade = ARCHER_SHADE[color] || ARCHER_DARK
+            const light = ARCHER_LIGHT[color] || '#f2f5ff'
+            // #7327 idle breath — a 2-frame chest rise off the SIM tick while
+            // standing still: the frozen pose gets life, and the ember law
+            // holds (deterministic, pause freezes it with the stone).
+            const br = p.grounded && Math.abs(p.vx) <= 0.2 && !p.firing
+                ? (Math.floor(tick / 15) % 2 ? -1 : 0) : 0
             // Walk cycle: four phases off the SIM tick — stride, pass, stride,
             // pass — deterministic, so a paused arena freezes the legs with the
             // stone (the ember law). Stride SPLITS the legs (a sliding merged
@@ -563,15 +572,22 @@ const ArenaArcheryGame = () => {
                 c.fillRect(s - 4, -5, 3, 5)
                 c.fillRect(s + 1, -5, 3, 5)
             }
-            // torso + far-side shade column + belt
+            // torso + far-side shade column + belt — the whole upper body
+            // rides the breath (#7327)
+            c.save()
+            c.translate(0, br)
             c.fillStyle = color
-            c.fillRect(-5, -14, 10, 9)
+            c.fillRect(-5, -14, 10, 10)
+            c.fillStyle = light
+            c.fillRect(-5, -14, 10, 1)
             c.fillStyle = shade
-            c.fillRect(face > 0 ? 2 : -5, -14, 3, 9)
+            c.fillRect(face > 0 ? 2 : -5, -14, 3, 10)
             c.fillRect(-5, -7, 10, 2)
             // head, visor slit on the facing side, glint at its front edge
             c.fillStyle = color
             c.fillRect(-4, -21, 8, 7)
+            c.fillStyle = light
+            c.fillRect(-4, -21, 8, 1)
             c.fillStyle = ARCHER_DARK
             c.fillRect(face > 0 ? 0 : -4, -19, 4, 2)
             c.fillStyle = '#f2f5ff'
@@ -590,11 +606,25 @@ const ArenaArcheryGame = () => {
             const ax = p.aimX / m, ay = p.aimY / m
             const bx = ax * 9, by = ay * 9 - 9
             const tx = -ay * 6, ty = ax * 6
-            c.strokeStyle = '#c9905a'
-            c.lineWidth = 2
+            // #7327 the bow reads as a held object: dark under-limb, lit top
+            // limb, leather grip at the hand — not a stray tan stick
+            c.strokeStyle = '#6b4526'
+            c.lineWidth = 3
             c.beginPath()
             c.moveTo(bx + tx, by + ty)
             c.quadraticCurveTo(bx + ax * 4, by + ay * 4, bx - tx, by - ty)
+            c.stroke()
+            c.strokeStyle = '#d9a066'
+            c.lineWidth = 1
+            c.beginPath()
+            c.moveTo(bx + tx, by + ty)
+            c.quadraticCurveTo(bx + ax * 4, by + ay * 4, bx - tx, by - ty)
+            c.stroke()
+            c.strokeStyle = '#4a3922'
+            c.lineWidth = 3
+            c.beginPath()
+            c.moveTo(bx + ax * 2 + tx * 0.3, by + ay * 2 + ty * 0.3)
+            c.lineTo(bx + ax * 2 - tx * 0.3, by + ay * 2 - ty * 0.3)
             c.stroke()
             const pull = p.firing && p.charge > 0.02 ? p.charge * 7 : 0
             c.strokeStyle = '#f2f5ff'
@@ -609,11 +639,36 @@ const ArenaArcheryGame = () => {
             c.beginPath(); c.moveTo(face * 2, -11); c.lineTo(bx, by); c.stroke()
             if (pull) {
                 c.beginPath(); c.moveTo(-face * 2, -11); c.lineTo(bx - ax * pull, by - ay * pull); c.stroke()
+                // #7327 the nocked shaft: the draw verb is visible before the
+                // release — shaft along the aim, gold head, owner-coloured barbs
+                c.strokeStyle = '#e8d9a0'
+                c.lineWidth = 1
+                c.beginPath()
+                c.moveTo(bx - ax * pull, by - ay * pull)
+                c.lineTo(bx + ax * 6, by + ay * 6)
+                c.stroke()
+                c.fillStyle = '#ffd23e'
+                c.beginPath()
+                c.moveTo(bx + ax * 9, by + ay * 9)
+                c.lineTo(bx + ax * 6 - ay * 2.5, by + ay * 6 + ax * 2.5)
+                c.lineTo(bx + ax * 6 + ay * 2.5, by + ay * 6 - ax * 2.5)
+                c.closePath()
+                c.fill()
+                c.strokeStyle = color
+                c.beginPath()
+                c.moveTo(bx - ax * pull, by - ay * pull)
+                c.lineTo(bx - ax * (pull + 2) - ay * 2, by - ay * (pull + 2) + ax * 2)
+                c.stroke()
+                c.beginPath()
+                c.moveTo(bx - ax * pull, by - ay * pull)
+                c.lineTo(bx - ax * (pull + 2) + ay * 2, by - ay * (pull + 2) - ax * 2)
+                c.stroke()
             }
             if (p.firing && p.charge > 0.02) {
                 c.fillStyle = '#ffd23e'
                 c.fillRect(-10, -28, Math.max(2, p.charge * 20), 3)
             }
+            c.restore()
             c.restore()
         }
 
