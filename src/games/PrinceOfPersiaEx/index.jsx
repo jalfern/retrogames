@@ -4,8 +4,8 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
-import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { makeGame, step, cloneGame, clockText } from './sim.js'
+import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
+import { makeGame, step, cloneGame, clockText, stateHash, CFG } from './sim.js'
 import { makeAnim, stepAnim } from './anim.js'
 import { makeDemo, demoInput } from './planner.js'
 import { drawScene, VW, VH, fitAttractFont } from './art.js'
@@ -51,6 +51,10 @@ const PrinceOfPersiaExGame = () => {
         let attractT = 0
         let endAttract = 0
         let endSeen = false
+        // the contract's seed rides through reset() and into state() — the
+        // stage-1 sim is authored (nothing consumes it yet), but the recorder
+        // and the determinism pins read it like every other title (#377)
+        let contractSeed = 0
         const keys = { left: false, right: false, up: false, down: false, jump: false }
 
         const readInputs = () => ({ ...keys })
@@ -208,8 +212,9 @@ const PrinceOfPersiaExGame = () => {
             exposeGame({
                 id: 'prince-of-persia-ex',
                 buttons: ['up', 'down', 'left', 'right', 'a'],
-                reset: () => {
+                reset: (seed) => {
                     attract = false
+                    contractSeed = (seed >>> 0) || 0
                     g = makeGame(0)
                     anim = makeAnim()
                     Object.assign(demo, makeDemo())
@@ -231,20 +236,27 @@ const PrinceOfPersiaExGame = () => {
                     hang: g.p.state === 'hang', clock: g.clock,
                     events: g.events.length, clip: anim.clip,
                 }),
-                hash: () => {
-                    const p = g.p
-                    const s = `${g.tick}|${g.clock}|${g.status}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.state}`
-                    let h = 5381
-                    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
-                    return h >>> 0
-                },
+                hash: () => stateHash(g),
                 goto: (i) => { attract = false; g = makeGame(i); anim = makeAnim() },
+                // stage a fatal fall — the browser driver's death/restart pin
+                // (five floors over solid ground; the sim does the rest)
+                plunge: () => {
+                    g.p.x = 10 * CFG.TILE + CFG.TILE / 2
+                    g.p.y = 4 * CFG.TILE
+                    g.p.vx = 0
+                    g.p.vy = 2
+                    g.p.onGround = false
+                    g.p.state = 'fall'
+                    g.p.fallFrom = 4 * CFG.TILE
+                },
             }
         }
 
         function contractState() {
             return {
                 tick: g.tick,
+                seed: contractSeed,
+                hash: stateHash(g),
                 score: g.status === 'won' ? 1 : 0,
                 done: g.status === 'won' || g.status === 'lost',
                 status: g.status,
@@ -294,10 +306,15 @@ const PrinceOfPersiaExGame = () => {
             const frame = Math.min(ts - lastTime, 100)
             lastTime = ts
             if (!pausedRef.current) {
-                acc += frame
-                let n = 0
-                while (acc >= FIXED_DT && n < 6) { update(); acc -= FIXED_DT; n++ }
-                if (n === 6) acc = 0
+                // the contract drive owns the clock while it steps (gameContract):
+                // rAF paints, never simulates (#377)
+                if (contractHoldsLoop()) acc = 0
+                else {
+                    acc += frame
+                    let n = 0
+                    while (acc >= FIXED_DT && n < 6) { update(); acc -= FIXED_DT; n++ }
+                    if (n === 6) acc = 0
+                }
                 draw()
             }
             raf = requestAnimationFrame(loop)

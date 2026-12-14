@@ -15,6 +15,9 @@ export const VW = 960
 export const VH = 540
 const T = CFG.TILE
 const GRID_Y = VH - 10 * T // the court floor sits at the bottom; sky above
+// the sky band: the arcaded wall's cornice sits here, so the night sky, the
+// moon and the far city all live above it and read as sky, not as wall
+const SKY = 140
 
 // ---- palette ----------------------------------------------------------------
 
@@ -50,7 +53,7 @@ function mulberry32(seed) {
 }
 const rngStars = mulberry32(20261214)
 const STARS = Array.from({ length: 46 }, () => ({
-    x: rngStars() * VW, y: rngStars() * (GRID_Y - 40) + 6,
+    x: rngStars() * VW, y: rngStars() * (SKY - 24) + 4,
     r: 0.6 + rngStars() * 1.1, ph: rngStars() * 6.28,
 }))
 const rngGrain = mulberry32(777)
@@ -126,7 +129,7 @@ function drawSky(ctx, g, opts) {
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill()
     }
     // the moon, well clear of the reserved corners
-    const mx = VW * 0.68, my = 74
+    const mx = VW * 0.68, my = 64
     const glow = ctx.createRadialGradient(mx, my, 6, mx, my, 90)
     glow.addColorStop(0, PAL.moonGlow)
     glow.addColorStop(1, 'rgba(244,236,216,0)')
@@ -145,7 +148,7 @@ function drawFarCity(ctx, camX) {
     ctx.save()
     ctx.translate(px, 0)
     ctx.fillStyle = PAL.far
-    const base = GRID_Y - 6
+    const base = SKY + 8 // the city stands behind the wall's cornice
     for (let i = 0; i < 26; i++) {
         const x = i * 130 - 60
         const h = 40 + ((i * 73) % 57)
@@ -154,12 +157,12 @@ function drawFarCity(ctx, camX) {
             ctx.beginPath(); ctx.arc(x + 48, base - h, 30, Math.PI, 0); ctx.fill()
         }
         if (i % 4 === 1) { // minaret
-            ctx.fillRect(x + 100, base - h - 66, 12, h + 66)
-            ctx.beginPath(); ctx.arc(x + 106, base - h - 66, 9, Math.PI, 0); ctx.fill()
+            ctx.fillRect(x + 100, base - h - 50, 12, h + 50)
+            ctx.beginPath(); ctx.arc(x + 106, base - h - 50, 9, Math.PI, 0); ctx.fill()
         }
     }
     ctx.fillStyle = PAL.farEdge
-    ctx.fillRect(-60, base - 4, 26 * 130, 4)
+    ctx.fillRect(-60, base - 12, 26 * 130, 4)
     ctx.restore()
 }
 
@@ -168,9 +171,9 @@ function drawMidArcade(ctx, g, camX) {
     const px = -camX * 0.5
     ctx.save()
     ctx.translate(px, 0)
-    const top = GRID_Y - 210
+    const top = SKY
     ctx.fillStyle = PAL.mid
-    ctx.fillRect(-80, top, g.W * T * 0.5 + VW + 200, 210 + (VH - GRID_Y - 210))
+    ctx.fillRect(-80, top, g.W * T * 0.5 + VW + 200, VH - SKY)
     ctx.fillStyle = PAL.midDark
     ctx.fillRect(-80, top, g.W * T * 0.5 + VW + 200, 8)
     const aw = 120
