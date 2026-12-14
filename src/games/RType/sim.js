@@ -274,6 +274,78 @@ export const WAVES3 = [
     { at: 280, pod: { y: 160, missiles: 3 } },
 ]
 
+// #7360 THE LOOP ESCALATES: the cabinet's campaign climbs — six areas, each
+// denser and hotter than the last, ending on a final heart. This rebuild runs
+// one stage on a loop, so the climb lives in the loop: loop 0 IS the base
+// table (the same arrays, the same mapping — every loop-0 stream stays
+// byte-identical and the winnability waters stay the waters the forge
+// calibrated); loop >= 1 merges an authored extra tier into the leg's
+// schedule, quickens the scroll and fattens the hearts. Saturates at
+// RAMP.cap: an endless loop is a hard loop, not an unwinnable one.
+export const RAMP = { scroll: 0.08, hp: 0.2, cap: 3 }
+
+// The closing ranks, authored per leg — same grammar as the base tables
+// (camX triggers, delayed spawns), zero rng. Entries sit BETWEEN the base
+// waves so the field thickens without moving a single base trigger.
+export const LOOP_EXTRA = [
+    // leg 1: a larva pair early, a missile pod mid-slab, a wave before the O
+    // pod's lip, a third duel over the last stretch, a wave under the close.
+    [
+        { at: 100, spawn: [
+            { kind: 'larva', d: 0, y: 150, dive: 1 }, { kind: 'larva', d: 18, y: 76, dive: 1 },
+            { kind: 'larva', d: 36, y: 120 } ] },
+        { at: 240, pod: { y: 130, missiles: 2 } },
+        { at: 410, spawn: [
+            { kind: 'larva', d: 0, y: 60, dive: 1 }, { kind: 'larva', d: 20, y: 140 },
+            { kind: 'larva', d: 40, y: 100, dive: 1 } ] },
+        { at: 545, dlc: { y: 120 } },
+        { at: 740, spawn: [
+            { kind: 'larva', d: 0, y: 100, dive: 1 }, { kind: 'larva', d: 18, y: 160 },
+            { kind: 'larva', d: 36, y: 70 } ] },
+    ],
+    // leg 2: the carriers get company — a wave opening, a second ferry under
+    // the first slab, a wave mid-field and a duel over the tail.
+    [
+        { at: 80, spawn: [
+            { kind: 'larva', d: 0, y: 120 }, { kind: 'larva', d: 20, y: 60, dive: 1 },
+            { kind: 'larva', d: 40, y: 170 } ] },
+        { at: 220, bpod: { y: 110, n: 2 } },
+        { at: 360, spawn: [
+            { kind: 'larva', d: 0, y: 140, dive: 1 }, { kind: 'larva', d: 22, y: 90 } ] },
+        { at: 425, dlc: { y: 70 } },
+    ],
+    // leg 3: the bridgehead thickens on the short run to the gate.
+    [
+        { at: 90, spawn: [
+            { kind: 'larva', d: 0, y: 70 }, { kind: 'larva', d: 20, y: 150, dive: 1 } ] },
+        { at: 210, pod: { y: 120, missiles: 2 } },
+    ],
+]
+
+const LEG_BASE = [WAVES, WAVES2, WAVES3]
+const LEG_IDX_OFF = [0, 50, 70]
+
+// The leg's schedule for a loop: loop 0 maps the base table exactly as the
+// stage always has; loop >= 1 merges the leg's closing ranks, sorted by camX
+// (sort is stable, so every base trigger keeps its authored order).
+export function scheduleFor(leg, loop) {
+    const base = LEG_BASE[leg - 1]
+    const off = LEG_IDX_OFF[leg - 1]
+    if (Math.min(loop, RAMP.cap) < 1) return base.map((w, i) => ({ ...w, idx: off + i, fired: false }))
+    const merged = [...base, ...(LOOP_EXTRA[leg - 1] || [])].sort((a, b) => a.at - b.at)
+    return merged.map((w, i) => ({ ...w, idx: off + i, fired: false }))
+}
+
+// #7360 the ramp itself: scroll, hearts and schedule from the loop count,
+// saturating at RAMP.cap. Idempotent — loopStage and the leg handoffs both
+// call it, and loop 0 resolves to the base truth exactly.
+export function escalate(gs) {
+    const L = Math.min(gs.loop, RAMP.cap)
+    gs.scroll = SCROLL * (1 + RAMP.scroll * L)
+    gs.hpMul = 1 + RAMP.hp * L
+    gs.schedule = scheduleFor(gs.leg, gs.loop)
+}
+
 // mulberry32 as a state-carried step (snapshot/restore stays byte-exact).
 export function rng(gs) {
     gs.rngState = (gs.rngState + 0x6D2B79F5) | 0
@@ -342,6 +414,10 @@ export function makeGame(seed = 1) {
         seatIn: 0,                     // #2980 which seat came back (1 | 2) while seatAnn rides
         leg: 1,                        // S3: 1 until Phase-1 falls, then 2 (the twin-core leg); #2911: 3 is the bridgehead to the walking gate
         legAt: 0,                      // tick LEG 2 opened (banner timing)
+        loop: 0,                       // #7360 the loop count: 0 is the base stage, >=1 escalates (saturating at RAMP.cap)
+        scroll: SCROLL,                // #7360 the camera's push this loop (escalate() resolves it)
+        hpMul: 1,                      // #7360 the hearts' multiplier this loop (escalate() resolves it)
+        loopAt: 0,                     // #7360 juice (never hashed): the tick LOOP n opened, for the clear banner
         p2: null,                      // S3 Phase-2 fortress: {x,cores:[{hp,mouth,mouthT,enraged}],dyingT,at}
         dobk: null,                    // #2911 Dobkeratops: {x,hp,mouth,mouthT,walkT,dyingT,at,flashT}
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
@@ -622,7 +698,7 @@ function startPhase1(gs) {
     const hx = gs.camX + 170   // hull face anchors mid-right of screen
     gs.p1 = {
         x: gs.camX + W + 150, targetX: hx, vx: -0.9,
-        coreHp: 12, coreMax: 12,
+        coreHp: Math.round(12 * gs.hpMul), coreMax: Math.round(12 * gs.hpMul),
         mouth: 'closed', mouthT: 140,          // first gape after 140 ticks
         dyingT: 0,
         hot: false, lockAt: gs.tick,          // #2901: desperation timer runs from the lock
@@ -651,8 +727,8 @@ function startPhase2(gs) {
     gs.p2 = {
         x: gs.camX + W + 170, targetX: gs.camX + 176, vx: -0.9,
         cores: [
-            { hp: 8, max: 8, mouth: 'closed', mouthT: 130, enraged: false },
-            { hp: 8, max: 8, mouth: 'closed', mouthT: 185, enraged: false },
+            { hp: Math.round(8 * gs.hpMul), max: Math.round(8 * gs.hpMul), mouth: 'closed', mouthT: 130, enraged: false },
+            { hp: Math.round(8 * gs.hpMul), max: Math.round(8 * gs.hpMul), mouth: 'closed', mouthT: 185, enraged: false },
         ],
         dyingT: 0, at: gs.tick,
         // #2835 offense/death: the mass sways (whole face, no rng — pure tick
@@ -716,7 +792,7 @@ function startLeg2(gs) {
     gs.shots.length = 0
     gs.caps.length = 0
     gs.pending.length = 0
-    gs.schedule = WAVES2.map((w, i) => ({ ...w, idx: 50 + i, fired: false }))
+    gs.schedule = scheduleFor(2, gs.loop)
     gs.banner = 0
     if (gs.pod && gs.pod.state === 'park') gs.pod.x = gs.camX + W - POD.parkPad
     if (gs.wing && gs.wing.pod && gs.wing.pod.state === 'park') gs.wing.pod.x = gs.camX + W - POD.parkPad
@@ -737,7 +813,7 @@ function startLeg3(gs) {
     gs.shots.length = 0
     gs.caps.length = 0
     gs.pending.length = 0
-    gs.schedule = WAVES3.map((w, i) => ({ ...w, idx: 70 + i, fired: false }))
+    gs.schedule = scheduleFor(3, gs.loop)
     gs.banner = 0
     if (gs.pod && gs.pod.state === 'park') gs.pod.x = gs.camX + W - POD.parkPad
     if (gs.wing && gs.wing.pod && gs.wing.pod.state === 'park') gs.wing.pod.x = gs.camX + W - POD.parkPad
@@ -757,7 +833,7 @@ function startDobk(gs) {
     gs.missiles.length = 0
     gs.dobk = {
         x: gs.camX + W + 150, targetX: gs.camX + DOBK.station, vx: -0.9,
-        hp: DOBK.hp, max: DOBK.hp,
+        hp: Math.round(DOBK.hp * gs.hpMul), max: Math.round(DOBK.hp * gs.hpMul),
         mouth: 'closed', mouthT: DOBK.firstVolley + 30, // +30 = the opening window before volley one
         walkT: 0,          // stomp clock: runs always; footfalls mark it
         dyingT: 0, at: gs.tick, flashT: 0,
@@ -869,7 +945,13 @@ function loopStage(gs) {
     gs.p2 = null
     gs.dobk = null
     gs.leg = 1
-    gs.schedule = WAVES.map((w, i) => ({ ...w, idx: i, fired: false }))
+    // #7360 the fleet closes ranks: the loop count climbs, the ramp re-resolves
+    // (scroll, hearts, merged schedule) and the clear banner answers with the
+    // loop's voice. Loop 0 never passes through here.
+    gs.loop += 1
+    escalate(gs)
+    gs.loopAt = gs.tick
+    gs.events.push('loopin')
     gs.waveIdx = 0
     gs.banner = 0
     // #2980 — a dark seat gets a free life at the loop: the partner's carry
@@ -953,7 +1035,7 @@ function runWorld(gs, pad, frozen, pad2) {
     // --- camera: right only, ever; LEG 2 ends at the twin-core fortress,
     // LEG 3 (#2911) at the walking gate
     if (!gs.camLock) {
-        gs.camX += SCROLL
+        gs.camX += gs.scroll
         const end = gs.leg === 3 ? STAGE_END3 : gs.leg === 2 ? STAGE_END2 : STAGE_END
         if (gs.camX >= end) {
             gs.camX = end
@@ -2102,7 +2184,7 @@ export function wingBrain(gs) {
             // #2937 seat two reads the carrier's answer the same way (docs/AI.md:
             // a lane a brain must dodge has to be sensed by that brain)
             if (e.kind === 'sting' && e.vx < 0 && e.x > w.x - 6) {
-                const t = (e.x - w.x) / (-e.vx + SCROLL)
+                const t = (e.x - w.x) / (-e.vx + gs.scroll)
                 if (t < 48 && Math.abs(e.y + e.vy * t - y) < 11) consider(t)
             }
             // #2934 seat two reads the duel the same way: crouch and pass are
@@ -2114,7 +2196,7 @@ export function wingBrain(gs) {
                 } else if (e.state === 'windup' && e.x > w.x - 6) {
                     consider(Math.max(1, e.stateT + (e.x - w.x) / DUEL.dash))
                 } else if (e.x > w.x && e.x - w.x < 170 && Math.abs(e.y - y) < 12) {
-                    consider((e.x - w.x) / (DUEL.close + SCROLL))
+                    consider((e.x - w.x) / (DUEL.close + gs.scroll))
                 }
             }
         }
@@ -2145,7 +2227,7 @@ export function wingBrain(gs) {
                 if (t < 40 && Math.abs(e.y + e.vy * t - y) < 12) breathe(t)
             }
             if (e.kind === 'sting' && e.vx < 0 && e.x > w.x - 6) {
-                const t = (e.x - w.x) / (-e.vx + SCROLL)
+                const t = (e.x - w.x) / (-e.vx + gs.scroll)
                 if (t < 48 && Math.abs(e.y + e.vy * t - y) < 11) breathe(t)
             }
         }
@@ -2279,7 +2361,7 @@ function fanSlip(gs, hx, hy) {
     let dir = 0, best = 12
     for (const b of gs.bullets) {
         if (!b.volley || b.vx >= 0 || b.x - hx < -4) continue
-        const t = (b.x - hx) / (-b.vx + SCROLL)
+        const t = (b.x - hx) / (-b.vx + gs.scroll)
         if (t >= 70) continue
         const d = b.y + b.vy * t - hy
         if (Math.abs(d) < best) { best = Math.abs(d); dir = d > 0 ? -1 : 1 }
@@ -2333,7 +2415,7 @@ export function autopilot(gs) {
             // #2937 the carrier's answer is a committed line — the same intercept
             // math the duel's dash uses: where it's going, not where it is.
             if (e.kind === 'sting' && e.vx < 0 && e.x > px - 6) {
-                const t = (e.x - px) / (-e.vx + SCROLL) // closing speed: its dive + the camera push
+                const t = (e.x - px) / (-e.vx + gs.scroll) // closing speed: its dive + the camera push
                 if (t < 48 && Math.abs(e.y + e.vy * t - y) < 11) consider(t)
             }
             // #2934 the duel has three faces: while it hunts, its lane merely
@@ -2346,7 +2428,7 @@ export function autopilot(gs) {
                 } else if (e.state === 'windup' && e.x > px - 6) {
                     consider(Math.max(1, e.stateT + (e.x - px) / DUEL.dash))
                 } else if (e.x > px && e.x - px < 170 && Math.abs(e.y - y) < 12) {
-                    consider((e.x - px) / (DUEL.close + SCROLL))
+                    consider((e.x - px) / (DUEL.close + gs.scroll))
                 }
             }
         }
@@ -2478,6 +2560,7 @@ export function stateHash(gs) {
     mix(gs.bits.length)
     for (const bt of gs.bits) { mix(bt.px ?? 0); mix(bt.py ?? 0) }
     mix(gs.leg)
+    mix(gs.loop) // #7360 the loop count is sim truth — the ramp rides the hash
     mix(gs.shots.length)
     for (const q of gs.shots) { mix(q.x); mix(q.y); mix(q.kind === 'w' ? q.size + 1 : q.kind === 'l' ? q.size + 4 : 0) }
     mix(gs.bullets.length)

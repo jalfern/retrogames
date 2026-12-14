@@ -11,7 +11,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop } from './sim.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate } from './sim.js'
 import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawPodTether, drawForceMerge, drawOption } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -132,6 +132,9 @@ export default function RType() {
             // gape horn is the dread's, grown fat; the ricochet fan answers
             // with three heavier reports; and the death out-stays the fortress.
             leg3: () => { audioController.playTone(330, 0.12, 'square', 0.1); audioController.playTone(415, 0.12, 'square', 0.1, 0.1); audioController.playTone(523, 0.16, 'square', 0.1, 0.2) },
+            // #7360 the loop's voice: a climb over the leg-3 call — the fleet
+            // closes ranks and the run starts hotter.
+            loopin: () => { audioController.playTone(262, 0.1, 'square', 0.1); audioController.playTone(392, 0.1, 'square', 0.1, 0.09); audioController.playTone(523, 0.1, 'square', 0.1, 0.18); audioController.playTone(659, 0.18, 'square', 0.1, 0.27) },
             dobkarrive: () => { audioController.playSweep(46, 92, 1.2, 'sawtooth', 0.16); audioController.playTone(58, 1.0, 'triangle', 0.08) },
             dobkstep: () => { audioController.playTone(52, 0.06, 'square', 0.05); audioController.playNoise(0.04, 0.03); shake = Math.max(shake, 1) },
             dobkopen: () => audioController.playSweep(60, 130, 0.6, 'sawtooth', 0.12),
@@ -473,6 +476,7 @@ export default function RType() {
                     camX: Math.round(gs.camX), lives: gs.lives, score: gs.score,
                     weapon: gs.ship.weapon, charge: gs.ship.charge, inv: gs.ship.inv,
                     spd: gs.ship.spd || 0, // #2915 Speed Up level
+                    loop: gs.loop, scroll: Math.round(gs.scroll * 1000) / 1000, hpMul: Math.round(gs.hpMul * 100) / 100, // #7360 the ramp's sim truth
                     mode: gs.mode, cleared: gs.cleared ? 1 : 0,
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
                     missiles: gs.missiles.length, shots: gs.shots.length,
@@ -571,6 +575,10 @@ export default function RType() {
                     if (opts.giveSpeed !== undefined) gs.ship.spd = Math.max(0, Math.min(2, opts.giveSpeed))
                     if (opts.giveBits) { while (gs.bits.length < 4) gs.bits.unshift({ id: gs.nextId++ }) }
                     if (opts.force && !gs.pod) gs.pod = { id: gs.nextId++, state: 'attached', x: gs.ship.x + POD.noseX, y: gs.ship.y }
+                    // #7360 the ramp fixture: `loop: n` winds the loop count and
+                    // re-resolves the ramp BEFORE any boss fixture below, so the
+                    // hearts spawn at the loop's multiplier.
+                    if (opts.loop !== undefined) { gs.loop = opts.loop; escalate(gs) }
                     if (opts.crushShip) gs.ship.x = gs.camX
                     if (opts.toPhase1) { gs.camX = STAGE_END; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
                     if (opts.toPhase2) { gs.p1 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1'); gs.bullets.length = 0; gs.camLock = false; gs.leg = 2; gs.camX = STAGE_END2; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
