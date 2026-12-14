@@ -499,18 +499,28 @@ const LemGame = () => {
             if (!last) last = ts
             const ft = Math.min(ts - last, 250)
             last = ts
-            // #432: the one pad, one gesture — the finger (or a scripted
-            // __game.step) writes the pointer's down / x / y, and the shared
-            // press-preview-release gesture steps here: press previews, a slide
-            // re-targets, the release assigns. CYCLE is gone (the panel picks).
-            if (!pausedRef.current && screenRef.current === 'play' && !contractHoldsLoop()) {
-                stepGesture(currentPad('pointer').pointer)
-            }
             if (!pausedRef.current) {
                 if (contractHoldsLoop()) { acc = 0 }
                 else {
                     acc += ft * (ffHeld ? FF_SPEED : 1)
                     while (acc >= FIXED_DT * 1000) { doSim(); acc -= FIXED_DT * 1000 }
+                    // #432: the one pad, one gesture — the finger (or a scripted
+                    // __game.step) writes the pointer's down / x / y, and the shared
+                    // press-preview-release gesture steps here: press previews, a
+                    // slide re-targets, the release assigns. CYCLE is gone (the
+                    // panel picks).
+                    // #3841: the gesture steps AFTER the sim catch-up, never before.
+                    // gest.aim is the argmin against the bodies the ring, the probe
+                    // and any harness recomputation read — at the same instant.
+                    // Stepped before the catch-up it named the pre-step column: a
+                    // walking column crosses the nearest boundary (delta = s/2
+                    // between the pressed lemming and the mate behind) INSIDE the
+                    // skew, and the preview lagged the probe by exactly the crossing
+                    // tick (repro: aim=#0 while nearest=#1, delta 0.613 vs s/2
+                    // 0.593 — 0.040 ≈ one tick of walking — on 10 of 13 polls).
+                    // The scripted __game.tick keeps gesture-then-step on purpose:
+                    // its skew is one CONSTANT tick, and replays pin that order.
+                    if (screenRef.current === 'play') stepGesture(currentPad('pointer').pointer)
                 }
             }
             if (introUntil !== null && gs.tick >= introUntil) { introUntil = null; setIntro(null) }   // #3949: the goal card expires on the WORLD clock
