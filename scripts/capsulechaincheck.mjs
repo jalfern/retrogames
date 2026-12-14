@@ -1,23 +1,28 @@
-// capsulechaincheck — CAPSULE CHAIN slice 1 (the side-scrolling flight body)
-// audited in plain Node, no browser.
+// capsulechaincheck — CAPSULE CHAIN slice 2 (the side-scrolling flight body
+// plus the escort-pod spring chain) audited in plain Node, no browser.
 //
 // The contract: sim.js is pure (deterministic ticks, no randomness, no DOM),
-// so the speed bar's three notch rates, the capsule chain (one capsule, one
-// rung, one at a time), the wayshrine's deterministic schedule (the "!" tell
-// ALWAYS precedes its first shot, aimed volleys on a fixed clock), the
-// contact/shot death and the chain-stripping respawn, and the gate are all
-// provable offline against the SAME code the tab runs. Expectations are
-// LITERAL numbers, not the sim's own constants — a check that imports the
-// number it audits cannot see the number change. The autopilot that drives
-// the attract demo must clear the reach without a death, and every run must
-// be hash-for-hash deterministic.
+// so the speed bar's three notch rates, the capsule chain (gun → missile →
+// pods, one capsule, one rung, one at a time), the escort pods' spring chain
+// (rest formation in order, the exact cruise lag v·(D−K)/K per link, no pod
+// ever passing the ship or the link ahead), the multiplied volley, the
+// wayshrine's deterministic schedule (the "!" tell ALWAYS precedes its first
+// shot, aimed volleys on a fixed clock), the contact/shot death and the
+// chain-stripping respawn (pods lost at the moment of death), and the gate
+// are all provable offline against the SAME code the tab runs. Expectations
+// are LITERAL numbers, not the sim's own constants — a check that imports
+// the number it audits cannot see the number change. The autopilot that
+// drives the attract demo must clear the reach without a death and with the
+// train intact, and every run must be hash-for-hash deterministic.
 
 import {
-    makeGame, step, stateHash,
+    makeGame, step, stateHash, attachPods,
     W, H, STAGE_W, HUD_H, GOAL_X,
     SHIP_W, SHIP_H, SHIP_SPEED, FIRE_CD,
-    CHAIN, NOTCHES, SCROLL,
-    CAPSULE_SCORE, SHRINE_HP, SHRINE_SCORE,
+    CHAIN, WEAPON, NOTCHES, SCROLL,
+    POD_COUNT, POD_TRAIL, POD_K, POD_D,
+    CAPSULE_X, CAPSULE_Y, CAPSULE2_X, CAPSULE2_Y,
+    CAPSULE_SCORE, SHRINE_X, SHRINE_HP, SHRINE_SCORE,
     TRIGGER_DX, TELL_TICKS, OPEN_TICKS, CLOSE_TICKS, SHOT_AT,
     MISSILE_HOME, GATE_BONUS, RESPAWN_INVULN, DEATH_TICKS,
 } from '../src/games/CapsuleChain/sim.js'
@@ -49,7 +54,16 @@ r.check('the guns fire every 8 ticks', FIRE_CD === 8, `cd=${FIRE_CD}`)
 // ---- the laws, as data (literal) -----------------------------------------
 r.check('the speed bar carries three notches, SLOW/CRUISE/FAST', NOTCHES.length === 3 && NOTCHES[0] === 'SLOW' && NOTCHES[1] === 'CRUISE' && NOTCHES[2] === 'FAST', NOTCHES.join('/'))
 r.check('the notches scroll the world at 0.6 / 1.2 / 2.0 px per tick', SCROLL[0] === 0.6 && SCROLL[1] === 1.2 && SCROLL[2] === 2.0, SCROLL.join('/'))
-r.check('slice 1\'s chain is gun → missile', CHAIN.length === 2 && CHAIN[0] === 'gun' && CHAIN[1] === 'missile', CHAIN.join(' → '))
+r.check('the chain is gun → missile → pods, and the pods rung still flies the missile',
+    CHAIN.length === 3 && CHAIN[0] === 'gun' && CHAIN[1] === 'missile' && CHAIN[2] === 'pods' &&
+    WEAPON[0] === 'gun' && WEAPON[1] === 'missile' && WEAPON[2] === 'missile',
+    CHAIN.join(' → '))
+r.check('the pod spring: two pods, 14px links, K=0.12, critically damped D=2√K',
+    POD_COUNT === 2 && POD_TRAIL === 14 && POD_K === 0.12 && Math.abs(POD_D - 2 * Math.sqrt(0.12)) < 1e-12,
+    `n=${POD_COUNT} trail=${POD_TRAIL} K=${POD_K} D=${POD_D.toFixed(6)}`)
+r.check('the second capsule rides at x2304 y150, past the wayshrine',
+    CAPSULE_X === 896 && CAPSULE_Y === 120 && CAPSULE2_X === 2304 && CAPSULE2_Y === 150 && CAPSULE2_X > SHRINE_X,
+    `cap1=${CAPSULE_X},${CAPSULE_Y} cap2=${CAPSULE2_X},${CAPSULE2_Y} shrine=${SHRINE_X}`)
 r.check('the wayshrine takes exactly three hits and pays 300', SHRINE_HP === 3 && SHRINE_SCORE === 300, `hp=${SHRINE_HP} pay=${SHRINE_SCORE}`)
 r.check('the capsule pays 500, the gate pays 1000', CAPSULE_SCORE === 500 && GATE_BONUS === 1000, `${CAPSULE_SCORE}/${GATE_BONUS}`)
 r.check('the wake clock: trigger 170px, tell 30, open 96, close 90, shots at elapsed 56/16', TRIGGER_DX === 170 && TELL_TICKS === 30 && OPEN_TICKS === 96 && CLOSE_TICKS === 90 && SHOT_AT[0] === 56 && SHOT_AT[1] === 16, `${TRIGGER_DX}/${TELL_TICKS}/${OPEN_TICKS}/${CLOSE_TICKS}/${SHOT_AT.join(',')}`)
@@ -59,13 +73,13 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
 {
     const gs = makeGame()
     const p = gs.player
-    r.check('the SKYLARK spawns at x40 y140 on the gun, mid notch, untouchable',
+    r.check('the SKYLARK spawns at x40 y140 on the gun, mid notch, untouchable, trainless',
         gs.tick === 0 && gs.phase === 'play' && p.x === 40 && p.y === 140 &&
-        p.chain === 0 && p.invuln === RESPAWN_INVULN && gs.speedNotch === 1 && gs.camX === 0,
+        p.chain === 0 && p.pods.length === 0 && p.invuln === RESPAWN_INVULN && gs.speedNotch === 1 && gs.camX === 0,
         `x=${p.x} y=${p.y} chain=${CHAIN[p.chain]} notch=${gs.speedNotch}`)
-    r.check('the capsule is whole and the wayshrine sleeps at full health',
-        !gs.capsule.taken && gs.shrine.alive && gs.shrine.hp === 3 && gs.shrine.state === 'closed',
-        `cap=${gs.capsule.taken} shrine=${gs.shrine.state}:${gs.shrine.hp}`)
+    r.check('both capsules are whole and the wayshrine sleeps at full health',
+        !gs.capsule.taken && !gs.capsule2.taken && gs.shrine.alive && gs.shrine.hp === 3 && gs.shrine.state === 'closed',
+        `cap=${gs.capsule.taken}/${gs.capsule2.taken} shrine=${gs.shrine.state}:${gs.shrine.hp}`)
 }
 
 // ---- the speed bar: taps walk the notches, the scroll follows --------------
@@ -92,20 +106,134 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
     r.check('ten ticks of scroll measure 6 / 12 / 20 px — the notch IS the rate', rates[0] === 6 && rates[1] === 12 && rates[2] === 20, rates.join('/'))
 }
 
-// ---- the capsule: one rung, one at a time ----------------------------------
+// ---- the capsules: one rung, one at a time ----------------------------------
 {
     const gs = makeGame()
     gs.camX = 760
     gs.player.x = 896; gs.player.y = 120
     step(gs, {})
     const ev = drain(gs)
-    r.check('flying through the capsule turns the GUN into the MISSILE', gs.player.chain === 1 && gs.capsule.taken && ev.includes('upgrade') && gs.score === 500, `chain=${gs.player.chain} ev=${ev.join(',')}`)
-    // the dud — a capsule at max chain pays, but the chain holds
-    gs.capsule.taken = false
-    gs.player.x = 896; gs.player.y = 120
+    r.check('the first capsule turns the GUN into the MISSILE', gs.player.chain === 1 && gs.capsule.taken && ev.includes('upgrade') && gs.score === 500, `chain=${gs.player.chain} ev=${ev.join(',')}`)
+    r.check('the missile rung carries no train yet', gs.player.pods.length === 0, `pods=${gs.player.pods.length}`)
+    // the second capsule — past the wayshrine — deploys the escort pods
+    gs.player.chain = 1
+    gs.camX = 2200
+    gs.player.x = CAPSULE2_X; gs.player.y = CAPSULE2_Y
     step(gs, {})
     const ev2 = drain(gs)
-    r.check('a capsule at max chain is a dud — the chain never jumps a rung', gs.player.chain === 1 && ev2.includes('dud') && !ev2.includes('upgrade'), `chain=${gs.player.chain} ev=${ev2.join(',')}`)
+    r.check('the second capsule deploys the ESCORT PODS', gs.player.chain === 2 && gs.capsule2.taken && gs.player.pods.length === 2 && ev2.includes('upgrade'), `chain=${gs.player.chain} pods=${gs.player.pods.length} ev=${ev2.join(',')}`)
+    // the dud — a capsule at max chain pays, but the chain holds
+    gs.capsule.taken = false
+    gs.camX = 760
+    gs.player.x = CAPSULE_X; gs.player.y = CAPSULE_Y
+    step(gs, {})
+    const ev3 = drain(gs)
+    r.check('a capsule at max chain is a dud — the chain never jumps a rung, the train never doubles', gs.player.chain === 2 && ev3.includes('dud') && !ev3.includes('upgrade') && gs.player.pods.length === 2, `chain=${gs.player.chain} pods=${gs.player.pods.length} ev=${ev3.join(',')}`)
+}
+
+// ---- the spring chain: the pods' provable laws --------------------------------
+{
+    // rest formation — the ship pinned: the chain settles in order, pod0
+    // first, pod1 answering later (the chain, not two twin springs)
+    const gs = makeGame()
+    gs.player.chain = 2
+    attachPods(gs)
+    let t0 = -1, t1 = -1
+    for (let t = 1; t <= 60; t++) {
+        pin(gs, 0, 100, 120)
+        step(gs, {})
+        const p = gs.player
+        const e0 = Math.abs(p.pods[0].x - (p.x - 14)) + Math.abs(p.pods[0].y - p.y)
+        const e1 = Math.abs(p.pods[1].x - (p.x - 28)) + Math.abs(p.pods[1].y - p.y)
+        if (t0 < 0 && e0 < 0.5) t0 = t
+        if (t1 < 0 && e1 < 0.5) t1 = t
+    }
+    r.check('the chain settles in order — pod0 first, pod1 always answers later', t0 > 0 && t1 > t0, `pod0@${t0} pod1@${t1}`)
+    const p = gs.player
+    r.check('the rest formation is exact — one 14px link per pod behind the ship',
+        Math.abs(p.pods[0].x - (p.x - 14)) < 0.05 && Math.abs(p.pods[0].y - p.y) < 0.05 &&
+        Math.abs(p.pods[1].x - (p.x - 28)) < 0.05 && Math.abs(p.pods[1].y - p.y) < 0.05,
+        `d0=${(p.pods[0].x - p.x).toFixed(3)} d1=${(p.pods[1].x - p.x).toFixed(3)}`)
+
+    // the cruise law — at steady scroll the train trails by v·(D−K)/K per
+    // link: 1.2·(2√0.12−0.12)/0.12 = 5.7282px, so the link sits 19.7282px
+    // behind its anchor. The speed bar physically stretches the chain.
+    const g2 = makeGame()
+    g2.player.chain = 2
+    attachPods(g2)
+    g2.camX = 1000
+    g2.player.x = 1237            // the right edge — the clamp pins the ship to the scroll
+    g2.player.y = 120
+    for (let t = 0; t < 240; t++) {
+        g2.player.invuln = 999999
+        step(g2, { right: true })
+        g2.events.length = 0
+    }
+    const q = g2.player
+    r.check('the cruise stretches the chain by the exact spring law — 19.7282px per link at CRUISE',
+        Math.abs((q.x - q.pods[0].x) - 19.7282032) < 0.01 &&
+        Math.abs((q.pods[0].x - q.pods[1].x) - 19.7282032) < 0.01 &&
+        Math.abs(q.pods[0].y - q.y) < 0.01 && Math.abs(q.pods[1].y - q.y) < 0.01,
+        `trail0=${(q.x - q.pods[0].x).toFixed(4)} trail1=${(q.pods[0].x - q.pods[1].x).toFixed(4)}`)
+
+    // the wander battery — 2000 ticks of hard direction changes: no pod ever
+    // passes the ship, and no pod ever passes the link in front of it
+    const g3 = makeGame()
+    g3.player.chain = 2
+    attachPods(g3)
+    let worstPass0 = 0, worstPass1 = 0
+    for (let t = 1; t <= 2000; t++) {
+        g3.player.invuln = 999999
+        const seg = Math.floor(t / 40) % 4
+        const pad = seg === 0 ? { up: true } : seg === 1 ? { down: true } : seg === 2 ? { right: true } : { left: true }
+        step(g3, pad)
+        g3.events.length = 0
+        const w = g3.player
+        worstPass0 = Math.max(worstPass0, w.pods[0].x - w.x)
+        worstPass1 = Math.max(worstPass1, w.pods[1].x - w.pods[0].x)
+    }
+    r.check('the wander battery: no pod ever passes the ship or the link ahead — 2000 ticks',
+        worstPass0 <= 0 && worstPass1 <= 0, `pass0=${worstPass0.toFixed(4)} pass1=${worstPass1.toFixed(4)}`)
+
+    // the multiplication — the pods ride the ship's trigger: one volley is
+    // three missiles, each muzzle its own pod (far from the shrine here, so
+    // nothing intercepts the count)
+    const g4 = makeGame()
+    g4.player.chain = 2
+    attachPods(g4)
+    for (let i = 0; i < 40; i++) { pin(g4, 600, 600, 140); step(g4, {}) }
+    drain(g4)
+    step(g4, { a: true })
+    const ev4 = drain(g4)
+    const m = g4.player
+    r.check('the pods multiply the volley — three missiles, one per muzzle',
+        g4.bolts.length === 3 && g4.bolts.every((b) => b.kind === 'missile') && ev4.includes('fire'),
+        `bolts=${g4.bolts.length} kinds=${g4.bolts.map((b) => b.kind).join(',')}`)
+    r.check('the pod bolts leave the pods — each muzzle 10.5px ahead of its pod (4px muzzle + one tick of flight)',
+        Math.abs(g4.bolts[1].x - m.pods[0].x - 10.5) < 0.01 && Math.abs(g4.bolts[2].x - m.pods[1].x - 10.5) < 0.01,
+        `b1=${g4.bolts[1].x.toFixed(2)} pod0=${m.pods[0].x.toFixed(2)}`)
+    const g5 = makeGame()
+    g5.player.chain = 2
+    attachPods(g5)
+    for (let i = 0; i < 40; i++) { pin(g5, 600, 600, 140); step(g5, {}) }
+    drain(g5)
+    for (let i = 0; i < 24; i++) { pin(g5, 600, 600, 140); step(g5, { a: true }); drain(g5) }
+    r.check('the trigger is shared — 24 ticks of held fire fly 3 volleys × 3 = 9 bolts', g5.bolts.length === 9, `bolts=${g5.bolts.length}`)
+
+    // the death law, extended — the pods are lost at the moment of death
+    const g6 = makeGame()
+    g6.player.chain = 2
+    attachPods(g6)
+    g6.player.invuln = 0
+    g6.player.x = 300; g6.player.y = 120
+    g6.camX = 200
+    g6.capsule.taken = true
+    g6.capsule2.taken = true
+    g6.shots.push({ x: g6.player.x - 4, y: g6.player.y, vx: 2.2, vy: 0, life: 0 })
+    step(g6, {})
+    r.check('death strips the pods at the moment of death', g6.phase === 'dying' && g6.player.pods.length === 0, `phase=${g6.phase} pods=${g6.player.pods.length}`)
+    run(g6, {}, DEATH_TICKS)
+    r.check('the respawn is back to the gun — the chain stripped whole', g6.player.chain === 0 && g6.player.pods.length === 0, `chain=${g6.player.chain} pods=${g6.player.pods.length}`)
 }
 
 // ---- the guns: the bolt flies straight, the missile seeks -------------------
@@ -230,15 +358,23 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
     r.check('a cleared reach stays cleared', gs.phase === 'won', `phase=${gs.phase}`)
 }
 
-// ---- winnable: the autopilot clears the reach without a death ------------------------
+// ---- winnable: the autopilot clears the reach with the train intact --------------
 {
     const gs = makeGame()
     let ticks = 0
-    while (gs.phase !== 'won' && ticks < 20000) { step(gs, plan(gs)); gs.events.length = 0; ticks++ }
+    let podPassed = false
+    while (gs.phase !== 'won' && ticks < 20000) {
+        step(gs, plan(gs))
+        gs.events.length = 0
+        const p = gs.player
+        for (const pod of p.pods) if (pod.x > p.x) podPassed = true
+        ticks++
+    }
     r.check('the attract autopilot clears the reach', gs.phase === 'won' && gs.end && gs.end.reason === 'gate', `ticks=${ticks} phase=${gs.phase}`)
     r.check('it clears WITHOUT a death — the reach is provably winnable', gs.deaths === 0, `deaths=${gs.deaths}`)
-    r.check('the clear pays the whole ledger: capsule 500 + idol 300 + gate 1000', gs.score === 1800, `score=${gs.score}`)
-    r.check('it flew the line: capsule taken, idol rubble', gs.capsule.taken && !gs.shrine.alive, `cap=${gs.capsule.taken} shrine=${gs.shrine.alive}`)
+    r.check('the clear pays the whole ledger: two capsules 1000 + idol 300 + gate 1000', gs.score === 2300, `score=${gs.score}`)
+    r.check('it flew the line: both capsules taken, idol rubble, the train intact at the gate', gs.capsule.taken && gs.capsule2.taken && !gs.shrine.alive && gs.player.pods.length === 2, `cap=${gs.capsule.taken}/${gs.capsule2.taken} pods=${gs.player.pods.length}`)
+    r.check('no pod ever passed the ship across the whole run', !podPassed, `passed=${podPassed}`)
     r.check('the clear takes under 20000 ticks (under ~5.5 world-minutes)', ticks < 20000, `ticks=${ticks}`)
 }
 
@@ -283,10 +419,13 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
         paintWorld(stub, gs); paintHud(stub, gs)
         gs.shrine.alive = false; gs.shrine.hp = 0
         gs.capsule.taken = true
-        gs.player.chain = 1; gs.player.invuln = 30
+        gs.capsule2.taken = true
+        gs.player.chain = 2; gs.player.invuln = 30
+        attachPods(gs)
+        for (let i = 0; i < 30; i++) { step(gs, {}); gs.events.length = 0 }
         paintWorld(stub, gs)
         gs.phase = 'dying'; paintWorld(stub, gs); paintHud(stub, gs)
-        gs.phase = 'won'; gs.score = 1800; gs.speedNotch = 2
+        gs.phase = 'won'; gs.score = 2300; gs.speedNotch = 2
         paintWorld(stub, gs); paintHud(stub, gs)
         drawShip(stub, { x: 10, y: 100 }, 3, 0)
         drawShip(stub, { x: 10, y: 100 }, 3, 1)
@@ -305,6 +444,7 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
         SFX[id].every((v) => ['tone', 'sweep', 'noise', 'fanfare'].includes(v.k)))
     r.check('every action has a synthesized voice', ok, `${SFX_IDS.length} sfx`)
     r.check('the speed bar chimes in three pitches — one per notch', SFX.speed0 && SFX.speed1 && SFX.speed2 && SFX.speed0 !== SFX.speed1 && SFX.speed1 !== SFX.speed2)
+    r.check('the pods ride a quiet hum — a bed under the fight, never a hit', SFX.podhum && SFX.podhum.every((v) => v.v <= 0.08), SFX.podhum ? `v=${SFX.podhum[0].v}` : 'missing')
     r.check('the attract copy cycles real lines', typeof PRESS === 'string' && PRESS.length > 0 && MESSAGES.length >= 6 && MESSAGES.every((m) => typeof m === 'string' && m.length > 0), `${MESSAGES.length} messages`)
 }
 
@@ -317,6 +457,9 @@ if (process.argv.includes('--mutate')) {
         ['the wayshrine fires before its tell', 'src/games/CapsuleChain/sim.js', 'export const TELL_TICKS = 30', 'export const TELL_TICKS = 1'],
         ['the speed bar ignores the notch', 'src/games/CapsuleChain/sim.js', 'export const SCROLL = [0.6, 1.2, 2.0]', 'export const SCROLL = [1.2, 1.2, 1.2]'],
         ['the gate pays nothing', 'src/games/CapsuleChain/sim.js', 'gs.score += GATE_BONUS', 'gs.score += 0'],
+        ['the pods never multiply the shot', 'src/games/CapsuleChain/sim.js', 'for (const pod of p.pods) {', 'for (const pod of []) {'],
+        ['death leaves the pods', 'src/games/CapsuleChain/sim.js', 'gs.player.pods = []', 'gs.player.pods = gs.player.pods'],
+        ['the spring never pulls', 'src/games/CapsuleChain/sim.js', '(tx - pod.x) * POD_K', '(tx - pod.x) * 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -1,21 +1,29 @@
-// CAPSULE CHAIN — AMBER REACH (slice 1) in pure, deterministic ticks.
+// CAPSULE CHAIN — AMBER REACH (slice 2) in pure, deterministic ticks.
 // No Math.random, no Date, no DOM: the same tick sequence in and out of a
 // browser, which lets scripts/capsulechaincheck.mjs audit the rules offline —
 // and lets the attract demo be the same autopilot that clears the reach.
 //
-// Slice 1 is the body that will carry the chain: the SKYLARK flies THE AMBER
-// REACH — fly, shoot, one capsule that upgrades the gun to the missile, the
-// speed bar with its three notches, and one WAYSHRINE turret that opens and
-// fires after its "!" tell. No escort pods yet; the bomb, the shield, the
-// beam and the looping routes are the next slices (the game README's gaps).
+// Slice 2 adds THE ESCORT PODS — the laws' spring chain: a second capsule on
+// the reach carries the pods rung, and two pods spring out of the SKYLARK and
+// settle into a train behind it, multiplying the shot. The bomb, the shield,
+// the beam and the looping routes are the next slices (the game README's
+// gaps).
 //
 // The laws this file owns (the issue's spec):
 //   speed bar            — three notches; the world scrolls at the notch rate
-//   capsule chain        — one capsule, one rung: gun → missile, one at a time
+//   capsule chain        — one capsule, one rung: gun → missile → pods, one
+//                         at a time; a capsule at max chain is a dud
+//   the spring chain     — each pod is a critically damped spring chasing the
+//                         link in front (pod0 at the ship's trail); at steady
+//                         scroll v the train trails by exactly v·(D−K)/K px
+//                         per link — the speed bar stretches the chain
+//   the multiplication   — pods fire in sync with the ship (same trigger,
+//                         same weapon): one volley is 1 + POD_COUNT shots
 //   wayshrine            — deterministic schedule: "!" tell, then open, aimed
 //                         shots on a fixed volley clock; contact kills
-//   death strips chain   — die, and the chain is back to the gun (respawn in
-//                         place, brief invincibility, the reach goes on)
+//   death strips chain   — die, and the chain is back to the gun — pods lost
+//                         with it (respawn in place, brief invincibility,
+//                         the reach goes on)
 //   the gate             — reach the end of the reach and the stage is clear
 
 export const W = 256, H = 240
@@ -39,12 +47,27 @@ export const NOTCHES = ['SLOW', 'CRUISE', 'FAST']
 export const SCROLL = [0.6, 1.2, 2.0]     // world px per tick, per notch
 export const START_NOTCH = 1
 
-// The chain, as data: slice 1 carries gun → missile; the laws' full chain
-// (speed, escort pods, shield, beam) joins rung by rung in later slices.
-export const CHAIN = ['gun', 'missile']
+// The chain, as data: gun → missile → pods; the laws' remaining rungs (shield,
+// beam) join rung by rung in later slices. The WEAPON the rung flies: the
+// pods rung still carries the missile — the pods multiply it, they don't
+// replace it.
+export const CHAIN = ['gun', 'missile', 'pods']
+export const WEAPON = ['gun', 'missile', 'missile']
 
-// The capsule — one pod on the reach, one rung of chain inside it.
+// The escort pods — the laws' spring chain. Each pod is a critically damped
+// spring (D = 2√K: the chain settles without overshoot, probed in Node)
+// chasing the link in front of it: pod0 at the ship's trail, pod1 at pod0.
+// At steady scroll v the train trails by exactly v·(D−K)/K px per link —
+// the speed bar physically stretches the chain (the check pins the number).
+export const POD_COUNT = 2
+export const POD_TRAIL = 14               // px between links
+export const POD_K = 0.12                 // the spring constant
+export const POD_D = 2 * Math.sqrt(POD_K) // critical damping
+
+// The capsules — one pod on the reach, one rung of chain inside it. The
+// second capsule rides past the wayshrine: the missile first, then the train.
 export const CAPSULE_X = 896, CAPSULE_Y = 120, CAPSULE_R = 10
+export const CAPSULE2_X = 2304, CAPSULE2_Y = 150
 export const CAPSULE_SCORE = 500
 
 // The wayshrine — one turret on its pillar, dead ahead of the capsule.
@@ -79,11 +102,13 @@ export function makeGame() {
         player: {
             x: SHIP_X0, y: SHIP_Y0,    // the ship's centre
             chain: 0,                  // an index into CHAIN
+            pods: [],                  // the escort train — springs, world space
             cooldown: 0,
             invuln: RESPAWN_INVULN,
             prevB: false,
         },
         capsule: { x: CAPSULE_X, y: CAPSULE_Y, taken: false },
+        capsule2: { x: CAPSULE2_X, y: CAPSULE2_Y, taken: false },
         shrine: {
             x: SHRINE_X, hp: SHRINE_HP, alive: true,
             state: 'closed',           // closed | tell | open
@@ -95,8 +120,18 @@ export function makeGame() {
     return gs
 }
 
-// The death law: die, and the chain is stripped back to the gun. The ship
-// respawns where it fell (the reach goes on), brief and untouchable.
+// The escort train deploys: POD_COUNT pods spring out of the ship's position
+// (zero velocity) and the chain pulls them into formation — the attach is
+// motion, not a snap.
+export function attachPods(gs) {
+    const p = gs.player
+    p.pods = []
+    for (let i = 0; i < POD_COUNT; i++) p.pods.push({ x: p.x, y: p.y, vx: 0, vy: 0 })
+}
+
+// The death law: die, and the chain is stripped back to the gun — the pods
+// are lost at the moment of death, not at the respawn. The ship respawns
+// where it fell (the reach goes on), brief and untouchable.
 function respawn(gs) {
     const p = gs.player
     p.chain = 0
@@ -111,7 +146,8 @@ function playerDies(gs) {
     gs.phase = 'dying'
     gs.phaseT = DEATH_TICKS
     gs.deaths++
-    gs.events.push({ t: 'death', x: gs.player.x, y: gs.player.y })
+    gs.player.pods = []
+    gs.events.push({ t: 'death', x: gs.player.x, y: gs.player.y, chain: CHAIN[gs.player.chain] })
 }
 
 const shipBox = (p) => ({ x: p.x - SHIP_W / 2, y: p.y - SHIP_H / 2, w: SHIP_W, h: SHIP_H })
@@ -152,31 +188,53 @@ export function step(gs, input = {}) {
     p.x = clamp(p.x, gs.camX + 10 + SHIP_W / 2, gs.camX + W - 10 - SHIP_W / 2)
     p.y = clamp(p.y, SHIP_Y_MIN + SHIP_H / 2, SHIP_Y_MAX - SHIP_H / 2)
 
-    // ---- the guns — hold to keep firing; the missile seeks ----------------
-    if (input.a && p.cooldown <= 0) {
-        p.cooldown = FIRE_CD
-        const kind = CHAIN[p.chain]
-        if (kind === 'missile') {
-            gs.bolts.push({ x: p.x + SHIP_W / 2 + 2, y: p.y, vx: MISSILE_SPEED, vy: 0, kind, life: 0 })
-        } else {
-            gs.bolts.push({ x: p.x + SHIP_W / 2 + 2, y: p.y, vx: BOLT_SPEED, vy: 0, kind, life: 0 })
+    // ---- the escort train — the spring chain --------------------------------
+    // each pod is a critically damped spring chasing the link in front of it
+    // (pod0 at the ship's trail, pod1 at pod0): the chain settles without
+    // overshoot, so no pod ever passes the ship or the link ahead of it.
+    {
+        let tx = p.x - POD_TRAIL, ty = p.y
+        for (let i = 0; i < p.pods.length; i++) {
+            const pod = p.pods[i]
+            pod.vx += (tx - pod.x) * POD_K - pod.vx * POD_D
+            pod.vy += (ty - pod.y) * POD_K - pod.vy * POD_D
+            pod.x += pod.vx
+            pod.y += pod.vy
+            tx = pod.x - POD_TRAIL
+            ty = pod.y
         }
-        gs.events.push({ t: 'fire', kind, x: p.x, y: p.y })
     }
 
-    // ---- the capsule — one pod, one rung, one at a time --------------------
-    const c = gs.capsule
-    if (!c.taken) {
+    // ---- the guns — hold to keep firing; the missile seeks ----------------
+    // the pods ride the SAME trigger: one volley is the ship's shot plus one
+    // per pod, the same weapon from each muzzle — the multiplication law.
+    if (input.a && p.cooldown <= 0) {
+        p.cooldown = FIRE_CD
+        const kind = WEAPON[p.chain]
+        const vx = kind === 'missile' ? MISSILE_SPEED : BOLT_SPEED
+        gs.bolts.push({ x: p.x + SHIP_W / 2 + 2, y: p.y, vx, vy: 0, kind, life: 0 })
+        for (const pod of p.pods) {
+            gs.bolts.push({ x: pod.x + 4, y: pod.y, vx, vy: 0, kind, life: 0 })
+        }
+        gs.events.push({ t: 'fire', kind, x: p.x, y: p.y, pods: p.pods.map((q) => [q.x, q.y]) })
+    }
+
+    // ---- the capsules — one pod, one rung, one at a time --------------------
+    const grab = (c) => {
+        if (c.taken) return
         const box = { x: c.x - CAPSULE_R, y: c.y - CAPSULE_R, w: CAPSULE_R * 2, h: CAPSULE_R * 2 }
         if (overlaps(shipBox(p), box)) {
             c.taken = true
             const next = Math.min(p.chain + 1, CHAIN.length - 1)
             const upgraded = next > p.chain
             p.chain = next
+            if (upgraded && CHAIN[next] === 'pods') attachPods(gs)
             gs.score += CAPSULE_SCORE
-            gs.events.push({ t: upgraded ? 'upgrade' : 'dud', x: c.x, y: c.y })
+            gs.events.push({ t: upgraded ? 'upgrade' : 'dud', x: c.x, y: c.y, rung: CHAIN[next] })
         }
     }
+    grab(gs.capsule)
+    grab(gs.capsule2)
 
     // ---- the wayshrine — a deterministic schedule --------------------------
     // closed → (ship within TRIGGER_DX) → tell ("!") → open → aimed volleys →
@@ -278,6 +336,8 @@ export function stateHash(gs) {
         px: Math.round(gs.player.x * 100), py: Math.round(gs.player.y * 100),
         chain: gs.player.chain, cd: gs.player.cooldown, iv: gs.player.invuln,
         cap: gs.capsule.taken ? 1 : 0,
+        cap2: gs.capsule2.taken ? 1 : 0,
+        po: gs.player.pods.map((q) => `${Math.round(q.x * 10)},${Math.round(q.y * 10)}`),
         shr: `${gs.shrine.x},${gs.shrine.hp},${gs.shrine.alive ? 1 : 0},${gs.shrine.state},${gs.shrine.t},${gs.shrine.volleys}`,
         sh: gs.shots.map((q) => `${Math.round(q.x * 10)},${Math.round(q.y * 10)}`),
         bo: gs.bolts.map((b) => `${Math.round(b.x * 10)},${Math.round(b.y * 10)},${b.kind}`),

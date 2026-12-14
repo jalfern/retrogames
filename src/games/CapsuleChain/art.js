@@ -1,13 +1,14 @@
 // CAPSULE CHAIN art — THE AMBER REACH at dusk, 256x240, every pixel generated
 // in code (docs/ART.md): a violet-indigo sky over cinder mesa ridges that
 // drift in three parallax layers, the wayshrine's stone pillar, the glowing
-// capsule, the SKYLARK's pale hull against the dark, and the HUD strip —
-// speed bar with its three notches, the chain chip, the score.
+// capsules, the SKYLARK's pale hull against the dark with its escort train
+// of slate pods behind it, and the HUD strip — speed bar with its three
+// notches, the chain chip, the score.
 //
 // The ridges are precomputed once at module load from a seeded PRNG (no
 // Math.random anywhere in a paint path — the same frame paints the same
 // frame). Animation comes from gs.tick: engine flicker, capsule pulse, lens
-// glow, shot pulse, gate curtain.
+// glow, shot pulse, gate curtain, pod wake flicker.
 
 import {
     W, H, HUD_H, STAGE_W, CHAIN, NOTCHES,
@@ -136,11 +137,40 @@ export function paintWorld(ctx, gs) {
         }
     }
 
+    // the escort train — the spring chain, behind and below the SKYLARK
+    if (gs.phase !== 'dying') {
+        for (const pod of gs.player.pods) drawPod(ctx, { x: pod.x - camX, y: pod.y }, tick)
+    }
+
     // the SKYLARK — it falls when the ship is dying
     const p = gs.player
     if (gs.phase !== 'dying' && !(p.invuln > 0 && (tick % 8) < 4)) {
         drawShip(ctx, { x: p.x - camX, y: p.y }, tick, p.chain)
     }
+}
+
+// ---- the escort pod ----------------------------------------------------------------
+// a small angular wingman of the SKYLARK's own family: slate hull, cyan eye,
+// amber wake trailing off its tail. It faces the same way as the ship — it
+// fires the same way.
+export function drawPod(ctx, c, tick) {
+    const { x, y } = c
+    // the hull — a slate diamond, smaller than the ship it escorts
+    ctx.fillStyle = '#7890a8'
+    ctx.beginPath()
+    ctx.moveTo(x + 4, y)
+    ctx.lineTo(x - 2, y - 3)
+    ctx.lineTo(x - 4, y)
+    ctx.lineTo(x - 2, y + 3)
+    ctx.closePath()
+    ctx.fill()
+    // the eye — cyan, the SKYLARK's cockpit colour
+    ctx.fillStyle = '#3ce8f8'
+    ctx.fillRect(x + 1, y - 1, 2, 2)
+    // the wake — amber, two flicker frames, trailing left
+    const fl = (tick % 2 === 0) ? 3 : 2
+    ctx.fillStyle = '#f8a800'
+    ctx.fillRect(x - 4 - fl, y - 1, fl, 2)
 }
 
 // ---- the ship -------------------------------------------------------------------
@@ -358,14 +388,24 @@ export function paintHud(ctx, gs) {
     ctx.fillStyle = '#f8d800'
     ctx.fillText(NOTCHES[gs.speedNotch], bx + bw + 6, y + 8)
 
-    // the chain chip — GUN until the capsule carries the missile
+    // the chain chip — GUN, then MISSILE, then the PODS rung with its train
     const cx = W - 60
     ctx.fillStyle = '#2a1a3a'
     ctx.fillRect(cx, y + 5, 52, 13)
     ctx.strokeStyle = '#785878'
     ctx.lineWidth = 1
     ctx.strokeRect(cx + 0.5, y + 5.5, 51, 12)
-    if (gs.player.chain >= CHAIN.indexOf('missile')) {
+    const rung = CHAIN[gs.player.chain]
+    if (rung === 'pods') {
+        ctx.fillStyle = '#1a4a56'
+        ctx.fillRect(cx + 1, y + 6, 50, 11)
+        ctx.fillStyle = '#3ce8f8'
+        ctx.fillText('PODS', cx + 5, y + 8)
+        // the train's count — two amber pips, one per pod
+        ctx.fillStyle = '#f8d800'
+        ctx.fillRect(cx + 33, y + 9, 3, 5)
+        ctx.fillRect(cx + 39, y + 9, 3, 5)
+    } else if (rung === 'missile') {
         ctx.fillStyle = '#c86810'
         ctx.fillRect(cx + 1, y + 6, 50, 11)
         ctx.fillStyle = '#f8f8f8'
