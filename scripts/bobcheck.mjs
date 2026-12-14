@@ -248,6 +248,38 @@ function walkIntoAndPop(gs) {
     ok(!!escaped && gs.enemies[0].angry && gs.chain === 0, 'un-popped trap releases the enemy ANGRY and resets the chain')
 }
 {
+    // The rage burst ends BY LAW (#7335): a freed enemy is angry for
+    // angryTicks, then cools with exactly one calm event — the escape economy's
+    // promise that a freed enemy is a TEMPORARY threat, not a permanent one
+    // (permanent anger made every escape compound past Blubba's arrival). Pin
+    // both ends of the window: still-angry 30t in (an instant-cool mutant
+    // trips this) and the single calm at the deadline (a never-cool mutant
+    // trips this). The loop bound is independent of angryTicks so a giant
+    // angryTicks mutant fails fast instead of hanging the suite; rig's invuln
+    // keeps the player alive through the angry phase.
+    const gs = makeGame(0)
+    const P = platformOf(gs)
+    rig(gs, P.row, 2, 8)
+    trapOnce(gs)
+    const window = CFG.escapeTicks + 360
+    let escapeTick = -1, calms = 0, angryAt30 = null, calmAt = -1
+    for (let i = 0; i < window; i++) {
+        gs.players[0].x = 20
+        step(gs, {})
+        for (const e of gs.events) {
+            if (e.type === 'escape') escapeTick = gs.tick
+            if (e.type === 'calm' && e.id === 900) { calms++; if (calmAt < 0) calmAt = gs.tick }
+        }
+        gs.events.length = 0
+        const freed = gs.enemies.find((e) => e.id === 900)
+        if (escapeTick >= 0 && gs.tick === escapeTick + 30) angryAt30 = freed.angry
+    }
+    ok(escapeTick >= 0, 'the rig escapes (the burst pin is not vacuous)', `escapeTick=${escapeTick}`)
+    ok(angryAt30 === true, 'a freed enemy is still angry 30t into the burst', `angryAt30=${angryAt30}`)
+    ok(calmAt >= 0 && calmAt <= escapeTick + CFG.angryTicks + 2, 'the burst cools by its deadline', `calmAt=${calmAt} deadline=${escapeTick + CFG.angryTicks + 2}`)
+    ok(calms === 1, 'exactly one calm event per freed enemy', `calms=${calms}`)
+}
+{
     // max-size bubbles block the walk; small ones pass
     const gs = makeGame(0)
     const P = platformOf(gs)
@@ -641,12 +673,16 @@ console.log('pilot')
     // jump-fire hunt (planner tactic 1b) broke it: seed 0 clears 19 of
     // the 20 caves. #7321's boss hunt then killed the cave-20 wall in
     // isolation (pinned below — zero-death clear), while the mortal census
-    // holds at 19 clears / 8 deaths: the run's cave-20 deaths are
-    // arrival-phase dynamics (its gs.tick differs from the isolated cave's),
-    // flagged in the README. >= 15 keeps the gate a slack
-    // bound on the measured run; deaths <= 8 is the old shape's slack bound
-    // (the conservation gate below proves the law exactly).
-    ok(r.levelsCleared >= 15 && r.deaths <= 8, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
+    // runs further: #7335 (rage burst + "the boss owns the air above a
+    // climb") moved seed 0 from 19 clears / 8 deaths to 22 clears / 11. The
+    // extra deaths are arrival-phase dynamics, not a regression — the census
+    // pilot reaches L20 at a different gs.tick than the isolated cave (its 6
+    // cave-20 deaths are flagged in the README), and the rest spread
+    // 1/6/1/3 across L11/L20/L22/L23 at the same ~0.5 deaths/cave rate the
+    // old shape had (8/19). The conservation gate below proves the lives law
+    // exactly. >= 15 keeps the clearing gate a slack bound on the measured
+    // run; deaths <= 13 is the new shape's slack bound (an explosion trips it).
+    ok(r.levelsCleared >= 15 && r.deaths <= 13, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
     let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
@@ -764,7 +800,9 @@ if (process.argv.includes('--mutate')) {
         ['the escape promise breaks again (90t warn)', SIM, 'hurryTicks: 300,', 'hurryTicks: 90,'],
         ['Blubba budget reverts to the anti-proportional ramp', LEVELS, 'blubbaAt: workBudget(kinds.length, isBossLevel(level)), // the coverage law (#7288): budget >= work x headroom', 'blubbaAt: Math.max(2400, 5400 - level * 30),'],
         ['the boss gets no trap-cycle allowance', LEVELS, 'const units = roster + (boss ? BLUBBA_BOSS_UNITS - 1 : 0)', 'const units = roster'],
-        ['the hunt predicts the floater sweep on the wrong period', PLANNER, 'const px = e.angry ? 46 : 64, ax = e.angry ? 1.3 : 0.75', 'const px = e.angry ? 46 : 48, ax = e.angry ? 1.3 : 0.75'],
+        ['the hunt predicts the floater sweep on the wrong period', PLANNER, 'const px = ang ? 46 : 64, ax = ang ? 1.3 : 0.75', 'const px = ang ? 46 : 48, ax = ang ? 1.3 : 0.75'],
+        ['the rage burst never cools', SIM, 'angryTicks: 180,', 'angryTicks: 9999999,'],
+        ['the rage burst cools instantly', SIM, 'angryTicks: 180,', 'angryTicks: 1,'],
     ]
     const files = {}
     let died = 0
