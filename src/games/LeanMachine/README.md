@@ -1,4 +1,4 @@
-# LEAN MACHINE (#7424, slice 1)
+# LEAN MACHINE (#7424)
 
 A Super Hang-On (Sega, arcade 1985)-style lean-and-weave bike racer, rebuilt in
 code to that bar — our own rider, our own road, our own gates. The verb is
@@ -20,6 +20,12 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   300/650/1000) each buy +12s; crossing is detected on total distance, so it
   is lap-exact. The clock at zero ends the run. Contact with traffic costs
   speed down to the 600 u/s floor and grants 90 mercy ticks.
+- **The stages**: every 600 segments ridden (120000 units) the stage hops —
+  the traffic re-pins denser (+8 cars per stage, capped at 40) and faster
+  (+200 u/s band shift per stage, capped), announced by a stage card and a
+  chime. Stage 1 is the slice-1 schedule verbatim (the stage salt is 0);
+  the stage is distance (`1 + floor(dist / STAGE_LEN)`), so it can never
+  desync from the road.
 - `src/games/LeanMachine/art.js` — the look: a dusk-violet pseudo-3D ribbon
   (segment projection, painter's far→near), banded low sun, magenta rumble
   strips, dashed cyan lane light, boxy tourer traffic with tail-light glow,
@@ -41,30 +47,28 @@ code to that bar — our own rider, our own road, our own gates. The verb is
 ## Verify
 
 ```bash
-npm run leanmachinecheck          # 42 laws, Node-only
-npm run leanmachinecheck -- --mutate   # the 4 mutants must die (clean tree first)
+npm run leanmachinecheck          # 50 laws, Node-only
+npm run leanmachinecheck -- --mutate   # the 5 mutants must die (clean tree first)
 npm run lint:leanmachine          # scoped lint gate
 CONTRACT_ONLY=lean-machine npm run contractcheck
 ```
 
 ## Honest gaps (the remaining laws — one playable slice each)
 
-1. **Density ramps per stage** — the laws say traffic density ramps per stage;
-   slice 1 is one stage at one fixed density (24 cars/lap). Stage 2+ needs its
-   own schedule and a visible ramp.
-2. **Stage progression** — one loop only; no stage change, no stage intro card,
-   no second road personality (the laws imply a per-stage curve).
-3. **The crash wipeout** — contact costs speed and grants mercy, but the rider
+1. **The second road** — stages hop and the traffic re-pins, but the curve
+   strip is the same road every stage; the original's stages have their own
+   roads and looks (a per-stage curve personality is the missing half).
+2. **The crash wipeout** — contact costs speed and grants mercy, but the rider
    never goes down: no tumble animation, no recovery beat (ART.md bar 5 wants
    a death/impact animation).
-4. **The engine note** — the chug rises with speed, but the laws ask for a note
+3. **The engine note** — the chug rises with speed, but the laws ask for a note
    that rises with the *revs*: no load layer (gear feel), no overrun crackle
    off throttle.
-5. **Oncoming traffic** — the road is one-way; the original's two-way weave
+4. **Oncoming traffic** — the road is one-way; the original's two-way weave
    (cars coming AT you on the wrong side) is missing.
-6. **Hills and crests** — the road is flat: curves only. Elevation changes
+5. **Hills and crests** — the road is flat: curves only. Elevation changes
    (the jump-crest read, the compression in the dips) are not in the strip.
-7. **Rider pose frames** — the bike banks, but the rider's body is one pose:
+6. **Rider pose frames** — the bike banks, but the rider's body is one pose:
    no knee/elbow shift, no tuck at speed, no arm-load frames (ART.md bar 2).
-8. **The speed-bar notch chime** — the laws ask for a chime at each speed-bar
+7. **The speed-bar notch chime** — the laws ask for a chime at each speed-bar
    notch; the bar exists, the notch chime does not.

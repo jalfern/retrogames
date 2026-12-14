@@ -3,8 +3,9 @@
 // state is JSON-copyable. The laws (the issue body is the spec): the lean IS
 // the steering — lean angle drives lateral travel and the sprite banks with
 // it; throttle/brake; traffic is a pinned, deterministic schedule; checkpoint
-// gates extend the countdown; the clock at zero ends the run. One stage, one
-// loop. All content ours — our rider, our road, our gates.
+// gates extend the countdown; the clock at zero ends the run. Stages ride the
+// ramp — every 600 segments the traffic re-pins denser and faster. One loop
+// road. All content ours — our rider, our road, our gates.
 // Verify with `npm run leanmachinecheck` (Node, no browser).
 
 export const W = 640
@@ -42,6 +43,14 @@ const HIT_DX = 0.3 // road-widths of lateral overlap that counts as contact
 export const TIME_START = 30 // seconds on the clock at the start
 export const GATE_BONUS = 12 // seconds a gate adds
 export const GATE_SEGS = [300, 650, 1000] // gate positions, in segments
+
+// ---- the stages: the ramp is the race ---------------------------------------
+export const STAGE_SEGS = 600 // a stage hop every 600 segments
+export const STAGE_LEN = STAGE_SEGS * SEG_LEN // 120000 world units per stage
+const STAGE_DENSITY = 8 // cars added per stage
+const STAGE_DENSITY_CAP = 40
+const STAGE_SPEED_SHIFT = 200 // u/s added to the traffic band per stage
+const STAGE_SPEED_SHIFT_CAP = 600
 
 // ---- the crash -------------------------------------------------------------
 export const CRASH_SPEED = 600 // what contact costs you
@@ -83,15 +92,19 @@ export function makeRoad(seed) {
     return curve
 }
 
-function makeCars(seed) {
-    const rng = mulberry32((seed ^ 0x9E3779B9) >>> 0)
+// The pinned schedule, per stage: stage 1 is the slice-1 schedule verbatim
+// (the stage salt is 0 at stage 1), later stages re-pin it denser and faster.
+function makeCars(seed, stage = 1) {
+    const rng = mulberry32((seed ^ (0x9E3779B9 + Math.imul(stage - 1, 0x85EBCA6B))) >>> 0)
+    const count = Math.min(CAR_COUNT + (stage - 1) * STAGE_DENSITY, STAGE_DENSITY_CAP)
+    const shift = Math.min((stage - 1) * STAGE_SPEED_SHIFT, STAGE_SPEED_SHIFT_CAP)
     const cars = []
-    for (let i = 0; i < CAR_COUNT; i++) {
-        const dist = Math.floor((i + 0.35 + rng() * 0.3) * (LOOP / CAR_COUNT))
+    for (let i = 0; i < count; i++) {
+        const dist = Math.floor((i + 0.35 + rng() * 0.3) * (LOOP / count))
         cars.push({
             dist,
             x: LANES[Math.floor(rng() * 4)] + (rng() - 0.5) * 0.12,
-            speed: CAR_SPEED_MIN + Math.floor(rng() * (CAR_SPEED_MAX - CAR_SPEED_MIN)),
+            speed: CAR_SPEED_MIN + shift + Math.floor(rng() * (CAR_SPEED_MAX - CAR_SPEED_MIN)),
             kind: Math.floor(rng() * 3),
             ahead: dist < LOOP / 2, // relZ(pos=0, dist) > 0
         })
@@ -114,12 +127,14 @@ export function makeGame({ seed = 1 } = {}) {
         checks: 0,
         score: 0,
         invuln: 0,
+        stage: 1, // the ramp: stage = 1 + floor(dist / STAGE_LEN)
         // juice timers (cosmetic; derived, never gameplay)
         gateFlash: 0,
+        stageFlash: 0,
         shake: 0,
         blip: 0,
         curve: makeRoad(seed),
-        cars: makeCars(seed),
+        cars: makeCars(seed, 1),
         stats: { crashes: 0, overtimes: 0 },
     }
 }
@@ -175,6 +190,14 @@ export function step(s, pad) {
         }
     }
 
+    // -- the stages: distance rides the ramp — a hop re-pins a denser schedule --
+    const ns = 1 + Math.floor(s.dist / STAGE_LEN)
+    if (ns > s.stage) {
+        s.stage = ns
+        s.cars = makeCars(s.seed, ns)
+        s.stageFlash = 150
+    }
+
     // -- traffic: the pinned schedule moves, contact costs speed ----------------
     for (const car of s.cars) {
         car.dist = (car.dist + car.speed * DT) % LOOP
@@ -204,6 +227,7 @@ export function step(s, pad) {
 
     s.score = Math.floor(s.dist / 100) + s.stats.overtimes * 100 + s.checks * 500
     if (s.gateFlash > 0) s.gateFlash--
+    if (s.stageFlash > 0) s.stageFlash--
     if (s.shake > 0) s.shake--
     if (s.blip > 0) s.blip--
     return s
@@ -269,7 +293,7 @@ export function stateHash(s) {
     let h = 0x811c9dc5
     const put = (v) => { h = Math.imul(h ^ (Math.round(v * 100) | 0), 0x01000193) }
     put(s.tick); put(s.pos); put(s.x); put(s.lean); put(s.speed)
-    put(s.timeLeft); put(s.checks); put(s.score); put(s.invuln)
+    put(s.timeLeft); put(s.checks); put(s.score); put(s.invuln); put(s.stage)
     put(s.stats.crashes); put(s.stats.overtimes)
     h = Math.imul(h ^ (s.phase === 'over' ? 31 : 17), 0x01000193)
     for (const car of s.cars) {
