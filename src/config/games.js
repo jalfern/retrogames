@@ -268,6 +268,9 @@ const LeanMachineGame = lazy(() => import('../games/LeanMachine'))
 // ARMOR OPTIONAL: the two-hit economy, slice 1 — pure sim + planner + pixel art (#7417).
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 
+// SANDSTORM SORTIE: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (#7428).
+const SandstormSortieGame = lazy(() => import('../games/SandstormSortie'))
+
 // Game Registry
 // Theme 'dark' = white text (background is black)
 // Theme 'light' = black text (background is white)
@@ -2101,5 +2104,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'A Ghosts \'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet scale — our own knight, our own rampart, our own lines (#7417). The armor IS the health bar: one hit strips the plates and the knight fights on in his red tunic, and the next hit kills — no regen, only the respawn re-plates you. The torch is the weapon and it arcs on a real parabola, spinning, ONE at a time: the next throw waits for the last to land or expire. The rampart is a fixed authored sequence — three walkway segments, two spiked pits, three stone ledges, five spikers on patrols — and holding the gate at the end starts the act over. The attract demo is the planner\'s no-hit clear: a perfect armor economy is the winnability proof, and armorcheck pins every law in plain Node.',
         controls: ['Arrows / d-pad: walk the rampart — up is the leap', 'SPACE / A: THROW the torch — it arcs, and ONE flies at a time', 'One hit takes the plates; the next hit takes the knight', 'A pit kills whatever it is wearing — armor or no', 'The torch bites a spiker (+150); the gate pays the clear (+1000)', 'Hold the gate and the act starts over', '?: pause and read the rules'],
+    },
+    {
+        path: '/sandstorm-sortie',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a one-button heli sim: the d-pad flies with inertia and SPACE is the cannon — every shell costs from the rack, and the tank is the mission' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: SandstormSortieGame,
+        label: 'SANDSTORM SORTIE',
+        theme: 'dark',
+        description: 'A Desert Strike (EA, 1992)-style helicopter mission sim rebuilt in code over the Zeref Basin — our own theater, our own cast, our own lines (#7428). The ship has inertia and hover: it drifts and settles, and every shell costs from an eighteen-round rack. Fuel burns while you fly — the start tank cannot reach the objective, so DEPOT F1 is the mission: hover on the pad and top off, or crash dry. Mission 1 is one objective, the relay mast, nine hits deep, and the kill pays a fuel-conservation bonus — the fuel you bring home is score you keep. The solver\'s proof run is the attract demo: the direct route crashes, the depot route kills with fuel to spare, and sandstormcheck pins every law in plain Node.',
+        controls: ['Arrows / d-pad: fly — the ship drifts and settles, lead every turn', 'SPACE / A: FIRE the cannon — every shell costs from the rack', 'Fuel burns while you fly; hover on DEPOT F1 to refuel', 'Run dry and you crash — the direct route is a crash', 'The mast takes nine hits; the kill pays a fuel bonus', 'Follow the amber chevron when the objective is off-screen', '?: pause and read the rules'],
     },
 ]

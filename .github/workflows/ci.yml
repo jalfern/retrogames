@@ -446,6 +446,12 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'armoroptional')
       - run: npm run armorcheck
         if: contains(fromJSON(env.KEYS), 'armoroptional')
+      # #7428: SANDSTORM SORTIE — same law: the fuel-economy gate rides
+      # the PR that touches it, Node-only like the check itself.
+      - run: npm run lint:sandstormsortie
+        if: contains(fromJSON(env.KEYS), 'sandstormsortie')
+      - run: npm run sandstormcheck
+        if: contains(fromJSON(env.KEYS), 'sandstormsortie')
       - run: npm run lint:pw
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run build

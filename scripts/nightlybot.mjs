@@ -131,6 +131,7 @@ export const GAMES = [
     { id: 'save-the-families', path: '/save-the-families' }, // #7419: twin-stick horde, slice 1 — one room, two verbs
     { id: 'lean-machine', path: '/lean-machine' }, // #7424: same seat as contractGames (#1568)
     { id: 'armor-optional', path: '/armor-optional' }, // #7417: slice 1 joins the soak at the same seat (#1568, #2806)
+    { id: 'sandstorm-sortie', path: '/sandstorm-sortie' }, // #7428: slice 1 joins the soak at the same seat (#1568, #2806)
 ]
 const CAP = 9000
 // #7336: the boot wait per attempt. One attempt times out -> reload and wait
