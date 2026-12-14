@@ -58,7 +58,13 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
   transitions carry the score, never the streak. `chain`/`chainT` ride
   `stateHash` (pure arithmetic, zero `gs.r`); the ×N HUD tag rides the flash.
 - **Stick**: armed Amon drops it on KO; reach + damage double; it dies with you.
-- **Stage loop**: three waves → banner → Walnuts Street re-runs, score carries.
+- **Stage loop**: four waves → banner → the hideout; the loop home re-runs Walnuts
+  Street, score carries.
+- **The champion** (#7354): wave four walks in ALONE — the arcade's stage-end
+  shape on the street. Announced (the banner rides, he holds his pose at the frame
+  edge — the duel's own machinery), stick in hand, twelve points, mass 1.3. The
+  depth law, the crowd law and the weight ladder rule him like any man; his fall
+  clears the street to the STAGE CLEAR banner.
 
 S2 (the weapons wall, #2807):
 
@@ -544,6 +550,25 @@ Roster notes: joined BOTH lists at once — `scripts/lib/contractGames.mjs`
 of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
+
+- **OPEN — the street closed without the arcade's boss** (scout #7294, 2026-12-14):
+  the cabinet ended EVERY stage with a named man walking in alone; Walnuts Street
+  ended with a crowd wave and a banner — no boss walks in, no held pose, no boss to
+  answer. **STRUCK — shipped this session (#7354)**: wave four is the champion
+  (KANE, THE CHAMPION): solo, announced on the banner with the held pose, stick in
+  hand, twelve points; the depth law still decides his lane.
+- **OPEN — two places loop where the arcade walked four** (scout #7294): street →
+  hideout → loop, forever. The cabinet's run was street, construction site, factory
+  and hideout to a rescue ending. A third set — the construction site — is the next
+  lane's routed work; it is the biggest player-visible difference left on the shelf.
+- **OPEN — the hideout reads near-black above the waist line** (scout #7294): the
+  yard's corrugated wall, pipes and valve wheels only surface under the two chain
+  lamps; a caster cocks his blade out of the dark and is unreadable until he is
+  already on you. The cast law is right; the ambient floor under it is too low.
+- **CLOSED by #7354 — the boss tell**: the lieutenant's ten hit-points were
+  invisible — the fight's length was a guess. The HUD's third row now counts any
+  living boss (lieutenant or champion) from his own HP, clear of the score popup
+  (row two) and the life flash (left flank).
 
 - **DISCLAIMER** — the arcade had no CPU partner to imitate: Jimmy's
   personality is designed, not restored (#2851: the guardian law, the

@@ -237,6 +237,51 @@ const runFull = (seed, max = 60000) => {
     })(), `mode=${gs.mode} stage=${gs.stage} wave=${gs.waveIdx} score=${gs.score}`)
 }
 
+{ // #7354 — the street's closer: the champion walks in alone, announced, held,
+    // lethal on his lane only, and his fall closes the street like any wave's
+    r.check('the street carries four waves and the fourth is the champion, ALONE with his stick',
+        WAVES.length === 4 && WAVES[3].spawns.length === 1 && WAVES[3].spawns[0].kind === 'chief' && WAVES[3].spawns[0].stick === true,
+        `waves=${WAVES.length} last=${JSON.stringify((WAVES[3] || {}).spawns)}`)
+    const gs = makeGame(7354)
+    gs.waveIdx = 3; gs.waveActive = false; gs.billy.x = 740; gs.billy.y = 170
+    step(gs, {}); gs.events.length = 0
+    const chief = gs.enemies.find((e) => e.kind === 'chief')
+    r.check('walking past the fourth trigger sends the champion in, stick in hand',
+        !!chief && chief.hasStick === true && gs.duelIntro > 0, `chief=${!!chief} stick=${chief && chief.hasStick} intro=${gs.duelIntro}`)
+    // the announcement hold: he marches IN, then holds his pose at the frame
+    // edge while the banner names him — nothing else until the announce is done
+    for (let i = 0; i < 300 && chief.state === 'enter'; i++) { step(gs, {}); gs.events.length = 0 }
+    const hx = chief.x
+    for (let i = 0; i < 12; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('the champion holds his pose while the banner names him',
+        Math.abs(chief.x - hx) <= 1 && gs.duelIntro > 0, `dx=${(chief.x - hx).toFixed(1)} intro=${gs.duelIntro}`)
+    // and then the duel: his windup resolves to the stick, like any carrier's
+    let winded = null
+    for (let i = 0; i < 600 && !winded; i++) { step(gs, {}); gs.events.length = 0; if (chief.state === 'windup') winded = chief.atkKind }
+    r.check('the champion winds up with the stick, like any carrier', winded === 'stick', `atkKind=${winded}`)
+    // the depth law still decides: a stick swung from another lane whooses past
+    const gs2 = makeGame(7355)
+    gs2.billy.y = 170; gs2.billy.inv = 0
+    const c2 = mk('chief', gs2.billy.x + 14, gs2.billy.y + 20, { hp: 12, hasStick: true, state: 'windup', stateT: 2, atkKind: 'stick', attackCooldown: 9999 })
+    gs2.enemies.push(c2)
+    for (let i = 0; i < 16; i++) { step(gs2, {}); gs2.events.length = 0 }
+    r.check('depth still decides: the stick of the champion whooses past a lane he is not on',
+        gs2.billy.lives === 3 && gs2.billy.state !== 'dying', `lives=${gs2.billy.lives} state=${gs2.billy.state}`)
+    // his fall closes the street: wave four falls, the banner answers
+    const gs3 = makeGame(7356)
+    gs3.waveIdx = 3; gs3.waveActive = false; gs3.billy.x = 740; gs3.billy.y = 170
+    step(gs3, {}); gs3.events.length = 0
+    const c3 = gs3.enemies.find((e) => e.kind === 'chief')
+    c3.state = 'dying'; c3.stateT = 0
+    for (let i = 0; i < 80 && gs3.mode === 'play'; i++) { step(gs3, {}); gs3.events.length = 0 }
+    r.check('the fall of the champion clears Walnuts Street to the STAGE CLEAR banner',
+        gs3.mode === 'clear' && gs3.bannerKind === 'stage1' && gs3.waveIdx === 4, `mode=${gs3.mode} banner=${gs3.bannerKind} wave=${gs3.waveIdx}`)
+    // the boss tell: the HUD counts a living boss's points on its third row
+    const artSrc = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
+    r.check('the boss tell counts a living boss on the third HUD row, from his own HP',
+        /label\(ctx, 'BOSS', 108, 34/.test(artSrc) && /ENEMY_DEF\[boss\.kind\]\.hp/.test(artSrc), 'tell row pinned')
+}
+
 { // the stick: pickup, double reach, lost on death
     const gs = makeGame(11)
     gs.pickups.push({ x: gs.billy.x + 6, y: gs.billy.y, kind: 'stick', bob: 0 })

@@ -4,7 +4,7 @@
 // palette at a glance: sodium-lamp blue-black night, Billy's red headband and
 // white gi, Williams' green cap, Amon's brown vest, Abobo's slab of charcoal.
 
-import { W, H, DEEP_TOP, DEEP_BOT, rescueReady, ENEMY_DEF, TIP, INTRO, CFG as SIMCFG } from './sim.js'
+import { W, H, DEEP_TOP, DEEP_BOT, rescueReady, ENEMY_DEF, TIP, INTRO, wavesFor, CFG as SIMCFG } from './sim.js'
 
 // ------------------------------------------------------------- pixel font ---
 // 5x7, one string per glyph, '#' = ink. Original to this repo (arcade-cabinet
@@ -982,6 +982,10 @@ const PAL = {
     // S3 the duel: Williams the lieutenant — the same green, worn better:
     // deeper shade, tan canvas pants, and the red sweep over the cap.
     duel: { head: '#d8d8dc', body: '#26775d', trim: '#174a38', legs: '#8a7550', shoes: '#22262f', band: '#26775d', sweep: '#b03030' },
+    // #7354 the street's champion: the crew's green is for the crowd; the
+    // man who closes the street wears crimson with a gold band — one palette
+    // the street has never worn, so he reads as nobody's rank-and-file.
+    chief: { head: '#c98d5e', body: '#8a2f38', trim: '#5a1c22', legs: '#33384a', shoes: '#20242c', band: '#ffd98a' },
 }
 
 // #7179 QA art pass: hex tint helper — a 1px highlight/shadow strip turns the
@@ -1377,7 +1381,7 @@ export function drawEnemy(ctx, e, camX) {
     const sx = Math.round(e.x - camX)
     if (sx < -50 || sx > W + 50) return
     const sy = Math.round(e.y)
-    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18 }[e.kind]
+    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22 }[e.kind]
     let pose = 'walk'
     if (e.state === 'idle') pose = 'idle'
     else if (e.state === 'windup') pose = 'windup'
@@ -1582,14 +1586,34 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     const WC = { stick: '#e8c87a', knife: '#e8ecf2', whip: '#b07840' }
     if (gs.billy.weapon) label(ctx, WL[gs.billy.weapon] || 'STICK', 78, 11, WC[gs.billy.weapon] || '#e8c87a', 1)
     // #2810 item 6: wave ticks where the cabinet shows the stage number — the
-    // current wave blinks before it starts, fills gold once it is live/cleared
-    for (let i = 0; i < 3; i++) {
+    // current wave blinks before it starts, fills gold once it is live/cleared.
+    // #7354: the street carries four waves now (the champion closes it); the
+    // tick row shifts left a pitch so the fourth never touches the stage tag.
+    const nw = wavesFor(gs).length
+    const tx0 = nw > 3 ? 96 : 102
+    for (let i = 0; i < nw; i++) {
         const live = i < gs.waveIdx || (i === gs.waveIdx && gs.waveActive)
         ctx.fillStyle = live ? '#ffd98a' : (i === gs.waveIdx && gs.tick % 30 < 18 ? '#8a7333' : '#3a3f52')
-        ctx.fillRect(102 + i * 6, 19, 4, 3)
+        ctx.fillRect(tx0 + i * 6, 19, 4, 3)
     }
     // S3: the cabinet numbers its chapters — Walnuts Street or the hideout
     label(ctx, gs.stage === 2 ? '2-1' : '1-1', 124, 19, gs.stage === 2 ? '#ff9a7a' : '#8fd0ff', 1)
+    // #7354 the boss tell: while a boss lives, a segmented bar counts his
+    // points down on the HUD's third row (the score popup owns row two, the
+    // left flank owns the life flash). The lieutenant's ten hit-points used to
+    // be invisible — the fight's length was a guess; now it is a read. Juice
+    // only in feel, truth only in substance: it reads gs.enemies, never gs.r.
+    if (playing) {
+        const boss = gs.enemies.find((e) => (e.kind === 'duel' || e.kind === 'chief') && e.state !== 'dying')
+        if (boss) {
+            const maxHp = ENEMY_DEF[boss.kind].hp
+            label(ctx, 'BOSS', 108, 34, '#ff9a7a', 1)
+            for (let i = 0; i < maxHp; i++) {
+                ctx.fillStyle = i < boss.hp ? '#ff5a52' : '#3a3f52'
+                ctx.fillRect(136 + i * 4, 34, 3, 3)
+            }
+        }
+    }
     // #2874: show the cost — a lost life blinks its seat tag and bank at the
     // HUD's left flank (the score popup owns the centre, so the two never
     // crowd each other). A newcomer reads WHICH seat fell and how many left.
@@ -1653,14 +1677,17 @@ export function drawBanner(ctx, gs) {
         }
     } else if (gs.mode === 'gameover') {
         labelOut(ctx, 'GAME OVER', 104, 92, '#ff5a52', 2)
+    } else if (gs.mode === 'play' && gs.duelIntro > 0) {
+        // #2825 item 4: the boss wave announces itself before the exchange —
+        // and #7354 puts that announcement on EITHER stage now: the
+        // lieutenant in the yard, the champion on the street.
+        const chief = gs.enemies.some((e) => e.kind === 'chief')
+        labelOut(ctx, chief ? 'KANE' : 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
+        labelOut(ctx, chief ? 'THE CHAMPION' : 'THE LIEUTENANT', chief ? 90 : 96, 108, '#fff', 1)
     } else if (gs.mode === 'play' && gs.stage === 2) {
         if (gs.banner > 0 && (gs.banner > 20 || gs.banner % 6 < 4)) {
             labelOut(ctx, 'STAGE 2', 116, 78, '#ff9a7a', 2)
             labelOut(ctx, 'THE HIDEOUT', 102, 108, '#fff', 1)
-        } else if (gs.duelIntro > 0) {
-            // #2825 item 4: the boss wave announces itself before the exchange
-            labelOut(ctx, 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
-            labelOut(ctx, 'THE LIEUTENANT', 96, 108, '#fff', 1)
         } else if (rescueReady(gs) && gs.tick % 40 < 28) {
             labelOut(ctx, 'CUT HER LOOSE!', 96, 84, '#ff9ec0', 1)
         }
