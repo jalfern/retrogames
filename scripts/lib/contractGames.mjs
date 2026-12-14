@@ -70,6 +70,7 @@ const GAMES = [
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the massive-upgrade PoP fork, stage 1 — one night court
     { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: the run-and-gun body, slice 1 — the scrapyard line
     { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: the side-scrolling flight body, slice 1 — the amber reach
+    { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -93,6 +94,10 @@ const PATTERNS = {
     'ice-climber': (i) => ({ left: i % 41 < 15, right: i % 41 >= 19 && i % 41 < 33, up: i % 53 < 12, down: i % 53 >= 26 && i % 53 < 36, a: i % 9 < 3 }),
     joust: (i) => ({ left: i % 37 < 14, right: i % 37 >= 17 && i % 37 < 30, a: i % 5 < 2 }),
     karateka: (i) => ({ left: i % 43 < 10 && i % 89 !== 0, right: i % 43 >= 20 && i % 43 < 34, down: i % 29 < 5, a: i % 13 < 2, b: i % 23 < 1 }),
+    // #7415: the Vigil hall — walk the hall, hold the whip through its full
+    // charge (34-tick bursts so tiers 1–3 all get exercised), occasional hop.
+    // Deaths respawn and the run keeps hashing, contra-style.
+    'whip-candle': (i) => ({ left: i % 43 < 12 && i % 89 !== 0, right: i % 43 >= 20 && i % 43 < 34, down: i % 53 >= 30 && i % 53 < 38, a: i % 41 < 34, b: i % 211 === 0 }),
     qbert: (i) => ({ left: i % 43 < 18 && i % 89 < 50, right: i % 43 >= 20 && i % 43 < 38, up: i % 29 < 14, down: i % 29 >= 15 && i % 29 < 28, a: i % 31 < 2 }),
     'comet-drift': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),
     'comet-drift-hd': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),

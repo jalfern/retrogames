@@ -3209,7 +3209,10 @@ export function buildLife(scene) {
 // Advance the city by world clock t: walkers shuffle their circuits (with a
 // step bob + leg swing), cars run the ring road. Pure placement — the sim is
 // never told any of this happened.
-export function stepLife(life, t) {
+// #7429 — `react` (optional, {x, z} or null): the line flying past. A walker
+// within earshot of it hops and turns to watch — the cabinet's crowds watch,
+// the statues don't. Placement-only like the rest of this function.
+export function stepLife(life, t, react) {
     // #5655 slice 166 — the sky moves on the same world clock: cloud bands
     // creep around the dome (pause freezes them, like the walkers)
     for (const c of CLOUDS) {
@@ -3219,10 +3222,34 @@ export function stepLife(life, t) {
     }
     life.walkers.forEach((w, i) => {
         const p = walkerPose(i, t)
-        w.g.position.set(p.x, p.y + p.bob, p.z)
-        w.g.rotation.y = p.heading
-        w.legL.rotation.x = p.swing * 0.55
-        w.legR.rotation.x = -p.swing * 0.55
+        // #7429 — spectator juice: earshot of the flying line = hop + turn.
+        // The cheer is a timestamp; its amplitude decays over 0.7 s so a
+        // rider passing through the plaza trips one hop per walker, not a
+        // held pose, and the turn eases in with it (walkers watch, then walk).
+        let hop = 0
+        let turn = 0
+        if (react) {
+            const dx = p.x - react.x
+            const dz = p.z - react.z
+            if (dx * dx + dz * dz < 36) w.cheer = t
+            if (w.cheer !== undefined) {
+                const amp = Math.max(0, 1 - (t - w.cheer) / 0.7)
+                hop = amp * 0.34
+                turn = Math.min(1, amp * 1.6)
+            }
+        }
+        w.g.position.set(p.x, p.y + p.bob + hop, p.z)
+        let hd = p.heading
+        if (turn > 0) {
+            const bear = Math.atan2(react.x - p.x, react.z - p.z)
+            let d = bear - hd
+            while (d > Math.PI) d -= Math.PI * 2
+            while (d < -Math.PI) d += Math.PI * 2
+            hd += d * turn
+        }
+        w.g.rotation.y = hd
+        w.legL.rotation.x = p.swing * 0.55 - hop * 1.6
+        w.legR.rotation.x = -p.swing * 0.55 - hop * 1.6
     })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)

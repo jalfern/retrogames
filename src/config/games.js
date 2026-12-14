@@ -251,6 +251,7 @@ const KaratekaGame = lazy(() => import('../games/Karateka'))
 const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
 // CAPSULE CHAIN: the side-scrolling flight body, slice 1 — pure sim + planner + art (#7418).
 const CapsuleChainGame = lazy(() => import('../games/CapsuleChain'))
+const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -1967,5 +1968,22 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first slice of the capsule chain — a side-scrolling flight in the spirit of Gradius (Konami, arcade, 1985), wholly our own: the SKYLARK rides THE AMBER REACH at dusk with the speed bar under the thumb — three notches (SLOW/CRUISE/FAST) set the scroll and the chime climbs with every step. The laws are the classic\'s and the body is ours: fly the 8-way, hold the trigger for the stream, and one glowing capsule on the reach turns the GUN into the MISSILE that seeks the eye-lens. One WAYSHRINE waits on its pillar — an angular idol, not a Moai head: the "!" tell, then it opens and fires aimed volleys on a deterministic clock; three hits and it is rubble, or fly past and pray. Death strips the chain back to the gun — in-place respawn, brief invincibility, the reach goes on. Reach the gate at the end of the reach and the stage is clear. The rest of the chain — the escort pods in their spring lag, the shield, the beam, the bomb, the branching routes — is the next slices; this slice is the body that will carry them, and the autopilot that runs the reach is the same brain capsulechaincheck proves clears it without a death. All art and sound synthesized at runtime; the sim is pure and deterministic (the same pads hash-for-hash the same run).',
         controls: ['Arrows / d-pad: FLY — 8-way across the reach', 'SPACE / A: FIRE — hold for the stream', 'X / SPEED: walk the speed bar — SLOW → CRUISE → FAST, a chime per notch', 'The capsule turns the GUN into the MISSILE — one rung, one at a time', 'The wayshrine: the "!" tell, then open fire — three hits make it rubble', 'Death strips the chain back to the GUN — the reach goes on', 'Reach the gate at the end of the reach to clear', 'Attract: the autopilot runs the reach — any key or tap takes the seat', '?: pause and read the rules'],
+    },
+    {
+        path: '/whip-candle',
+        // the game owns its HUD band (score/timer/lives strip inside the canvas
+        // top, below the chrome corners) — same opt-out as Grill/SkyHook/Karateka.
+        footer: 'none',
+        topHud: true,
+        pad: { layout: 'dpad', aLabel: 'WHIP', buttons: [{ label: 'JUMP', code: 'KeyX' }], analog: false, supports: ['dpad', 'full'], reason: 'one hall, one whip: arrows walk (no air control), SPACE cracks the whip (hold to charge), X jumps — the honest shape of the genre\'s first hall' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: WhipAndCandleGame,
+        label: 'WHIP & CANDLE',
+        theme: 'dark',
+        description: 'The first hall of Graymount Keep, rebuilt in code at cabinet scale: you are the last Vigil-keeper, and the bonewrights have lit the keep\'s candles for themselves. Break the cursed candle with the whip — tap for a quick lash, hold for a longer one — catch the heart it drops (your ammo, not your heal), and put the bonewright down with the same whip before the torch-clock runs out. The skeleton crowds: it walks until you are inside its axe-throwing room, then stands and bites, so a cornered keeper dies by touch and a careful one kills at range. All art is drawn in code — stone, torchlight, the flicker of the candle — and every sound is synthesized at runtime. The harness (whipcandlecheck) audits the whip tiers, the heart economy, the skeleton\'s stance and a full autopilot clear in Node.',
+        controls: ['Arrow Left/Right: walk the hall (no air control — commit before you jump)', 'SPACE / A: WHIP — tap to lash, HOLD to charge (three tiers: 26 / 38 / 50px reach)', 'X / B: JUMP — onto the ledge where the bonewright stands', 'Break the candle, catch the heart, slay the bonewright before the clock dies', 'Three lives, eight heart-points of you — the axe arcs hurt', '?: pause and read the rules'],
     },
 ]

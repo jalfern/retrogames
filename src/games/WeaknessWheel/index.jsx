@@ -174,12 +174,17 @@ const WeaknessWheelGame = () => {
             // the slide's spark trail — the feel the issue names
             const p = s.player
             if (p.state === 'slide' && screenRef.current !== 'attract') {
-                for (let i = 0; i < 2; i++) {
+                // a roost at the heels, not a scattered line (#7439 item 1):
+                // three sparks a frame in a tight cluster, kicked UP and
+                // short-lived, so the wake stays under the slide instead of
+                // stretching into a thin dotted trail behind it
+                for (let i = 0; i < 3; i++) {
                     parts.push({
-                        x: p.x + 10 - p.face * 8 + Math.random() * 4, y: p.y - 2,
-                        vx: -p.face * (0.8 + Math.random()), vy: -Math.random() * 1.2,
-                        ttl: 10 + Math.floor(Math.random() * 8),
-                        col: Math.random() < 0.5 ? '#f8d800' : '#f8f8f8', g: 0.08,
+                        x: p.x + 10 - p.face * 7 + Math.random() * 3 - 1.5, y: p.y - 1,
+                        vx: -p.face * (0.2 + Math.random() * 0.5), vy: -(0.6 + Math.random() * 1.4),
+                        ttl: 8 + Math.floor(Math.random() * 4),
+                        col: i === 0 ? '#f8a800' : (Math.random() < 0.5 ? '#f8d800' : '#f8f8f8'),
+                        g: 0.09,
                     })
                 }
             }

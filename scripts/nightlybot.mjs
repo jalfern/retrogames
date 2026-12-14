@@ -123,6 +123,7 @@ export const GAMES = [
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the EX fork joins the soak at the same seat (#1568)
     { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: slice 1 joins the soak at the same seat (#1568, #2806)
     { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: slice 1 joins the soak at the same seat (#1568, #2806)
+    { id: 'whip-candle', path: '/whip-candle' }, // #7415: slice 1 joins the soak at the same seat (#1568, #2806)
 ]
 const CAP = 9000
 // #7336: the boot wait per attempt. One attempt times out -> reload and wait

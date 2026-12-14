@@ -3231,7 +3231,11 @@ const GrindCityGame = () => {
             puddleTick(puddles, worldDt84); ripples.step(worldDt84); rippleSwell(puddleGroup, ripples.rings())
             // #3941 slice 11 (#3964 finding 7): the city lives on the world
             // clock — pause freezes it exactly like the park.
-            stepLife(life, clock)
+            // #7429 — and the crowd has ears: a line flying past at ride speed
+            // (play, attract demo, replay — whoever the eye follows) trips the
+            // plaza walkers' hop-and-turn. Idle or parked riders react to
+            // nothing; the statues start watching.
+            stepLife(life, clock, vst.speed > 3.5 ? vst : null)
             if (PERF) fAmb84 += performance.now() - ta84
             // #3941 slice 11 (#3964 finding 4): the coach chip — one beat at a
             // time, live play only (never attract, never replay). Doing the beat
@@ -4020,9 +4024,13 @@ const GrindCityGame = () => {
             // #3941 slice 72 — the tour chip names the station the crane is on;
             // it pops on arrival (KICK_T, chip grammar) and dims mid-flight so
             // the DWELL reads as the beat. Gone the moment the tour drops.
+            // #7429 — and gone on the COLD-LOAD ATTRACT: the title column is the
+            // attract's one message, and a station chip floating over it (or over
+            // the tagline at phone width) is world chrome riding the title stack.
+            // The recap flight keeps its chip — that screen has no title column.
             if (hud.tourChip.current) {
                 const el72 = hud.tourChip.current
-                if (tour && tHit72 && tTab) {
+                if (tour && tHit72 && tTab && !attractMode) {
                     // #3941 slice 103 — on the whisper beat the chip is no
                     // longer naming a station: it recites the salvage.
                     if (wBeat72) el72.textContent = flightEcho
@@ -5736,6 +5744,15 @@ const GrindCityGame = () => {
                             flashes on commits while the searcher thinks. Bottom-left:
                             the top-left corner belongs to the ARCADE/FEEDBACK chrome. */}
                         <div ref={hud.styleChip} data-q="attract-style" className="absolute left-3 bottom-3 rounded border border-white/25 px-2 py-0.5 text-[10px] font-black italic tracking-[0.2em] text-white/45 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #7429 — THE TITLE PLATE: the attract's one message rides
+                            its own frosted plate, so world chrome (the spinning
+                            S-K-A-T-E cards, deck paint) reads as park BEHIND the
+                            column instead of riding over the title, the tagline or
+                            the RUN 01 / FREE SKATE row at any camera angle. Same
+                            grammar as the crown card (rounded, black/60 family);
+                            the blur is what keeps a gold card from reading as ink
+                            on the title. */}
+                        <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6">
                         <div data-q="attract-title" className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
                         <div className="mt-1 text-sm tracking-[0.5em] text-white/80">ONE PARK · LONG LINES</div>
                         {best && (
@@ -5831,6 +5848,7 @@ const GrindCityGame = () => {
                             </div>
                         )}
                         <div className="mt-5 sm:mt-10"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
+                        </div>
                         </div>
                     </div>
                 )}

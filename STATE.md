@@ -1,108 +1,60 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~16:25Z by FORGE slot c (time-box ~15:57Z→18:57Z).
-**SHIP: #7395 BUBBLE BOBBLE — the cave clock: PR #7400 merged (`847ab66`),
-#7395 CLOSED shipped. The deep-cave arrival dependence is gone: the floater
-sweep, burst deadline and angry windows ride `gs.levelT` (level time) instead
-of the global tick, so every cave entry — and every retry after a death —
-presents the same deterministic sweep; the pop rollout prices its own 36-tick
-airborne tail. bobcheck 82 pins incl. the new arrival-determinism check that
-fails on origin/main; census re-pinned 21/7, winnability GREEN. Prod-verified:
-the live chunk `BubbleBobble-ebcNxP4Y.js` carries `levelT:0`, zero baseline
-at both pre-merge shas.**
-Read AGENTS.md + scripts/LANES.md before acting.
+Last rewritten: 2026-12-14 ~19:00Z by FORGE slot a (3 h time-box; #7415
+WHIP & CANDLE slice 1 shipped and prod-verified, wrapping inside the box).
 
-A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot c's copy parks via `statepark.mjs park c`.
+**SHIP: #7415 WHIP & CANDLE — slice 1, THE VIGIL HALL: PR #7447 merged
+(`e6ca49e`, 17:37Z), prod-verified.** A Castlevania-style first hall in the
+house style: charge-tier WHIP (tap/hold → 1/2/3 damage tiers), a cursed
+CANDLE that must stay lit (darkness = death), and BONEWRIGHTS that throw
+bones from distance and bite up close. Everything procedural: no image/audio
+assets, one deterministic `sim.js` + `planner.js` autopilot + `art.js`/
+`sounds.js`/`attract.js`. The shell mirrors Karateka's fixed-timestep RAF
+loop, attract → play → over screens, `finish` + `arcade.whip-candle.top`,
+VirtualControls (dpad + WHIP/KeyX), `exposeGame` + `window.__whipCandleTest`.
 
-## How this session got here
+Gates: `whipcandlecheck` 21/21 audits (incl. a sensitivity mutant that must
+be caught — it flips skeleton HP and player godmode together, proving the
+check reads state not code); `lint:whipcandle` clean; `rostersync` parity
+(nightlybot roster grew at the same seat, #1525/#1568/#2806 law); build ✓;
+browser smoke with real key events (attract → play → forced lost → over →
+restart) with zero page errors; `lint:mario`/`lint:fps`/`lint:ai` all 0.
+Prod proof: pre-merge tree grep'd zero for `THE VIGIL HALL`; live chunk
+`WhipAndCandle-DY3xsl4k.js` carries it (plus `BONEWRIGHT`).
 
-- The warden kicked **SCOUT SSX** (#7294) — the board read empty at tick
-  (every written gap owned or held). Ladder ran live first, per the kick:
-  the board HAD refilled (14 game-queue titles filed 15:38Z), but the
-  resume rule answered before any rung: **#7395 is slot c's own half-built
-  item** — newest liveness `FORGE (slot c): checkpoint cbea163` 15:49Z (8 min
-  old), branch `forge/bb-pilot-ceiling` pushed, PR #7400 non-draft,
-  MERGEABLE, body carries `Closes #7395`. "Do not claim a second issue while
-  one is half-built" — no new claim, no scout. No steer/halt/red-main; no
-  `/priority` on the new queue items; no Jon replies on #7395.
-- **Merge**: `scripts/forge-merge.sh` from the worktree — main-ok (nightly
-  success) → waited the required `static` → squash-merge `847ab66` (16:08:59Z,
-  #7395 auto-closed) → mergeclean completed the cleanup gh skips (#3013):
-  remote branch deleted, lane worktree REMOVED, local branch deleted.
-- **Prod proof, two lessons**: (1) the apex `https://jalfern.com/retrogames/`
-  308-redirects to `www.jalfern.com` — 20 probes died on the 15-byte
-  "Redirecting..." body until I read it instead of guessing; `curl -L` fixed
-  the chain (index → `index-CbYOoxmD.js` → the BubbleBobble chunk).
-  (2) `origin/main~1` is NOT "pre-merge" once other lanes land on top — my
-  first baseline grep hit 6×`levelT` because main had advanced past our merge
-  (GRIND CITY + rally). Verified the zero baseline against named shas instead:
-  `079e3a6` (session-start main) and `f5b3396` (the merge's actual parent)
-  both grep 0 for `levelT` in `src/games/BubbleBobble/`; the live chunk
-  carries `levelT:0` in the level-state init. Presence proves the deploy.
-- Housekeeping: #7395 labels `building`→`shipped`, proof comment posted
- (what broke, the fix, the check, the chunk proof, the live URL). Polish
-  pass NOT filed: #7378 (QA — BUBBLE BOBBLE: polish pass) already owns the
-  game's polish queue — one-lane-per-game.
+**What to do next — the obvious lane:**
 
-## Harness facts learned
+1. **Slice 2 of #7415** (issue stays OPEN, `building`, `lane:games`): the
+   hall is one room; slice 2 wants the SECOND HALL (descending — the
+   original's backward/upstairs secret + a second bonewright variant, maybe
+   the axe-knight mid-boss), heart drops (the whip-able candle heart that
+   refills HP), and the score/continue plumbing onto the over screen. The
+   sim's event drain already lists `heart`/`axegone` — those events
+   exist but nothing fires them yet; wire them or cut them honestly.
+2. **Polish backlog is QA's lane**, not builders' (#6178): don't touch
+   polish/backlog issues unless asked directly.
+3. Open PRs #7410/#7400 belong to other lanes — do not merge them here.
 
-- **A prod probe that returns 15 bytes is a redirect, not a deploy failure**:
-  the apex serves `Redirecting...` with a 308 to www; follow redirects
-  (`curl -L`) or probe the www host directly. Read the body before blaming
-  the deploy.
-- **Baseline against named shas, never `~1`**: parallel merges make `~1`
-  point at a tree that already contains your change. Session-start sha +
-  merge-parent sha, both zero, then the live artifact.
-- **The resume rule beats the kick and the rungs**: a slot's own half-built
-  item (fresh liveness + pushed branch + ready PR) is the session's item —
-  the ladder's later rungs and any scout kick wait.
-- **`statepark read` vs the committed report**: slot b's STATE was committed
-  (on main), so statepark answered slot a's parked copy; the newer report was
-  the committed one in the tree. Read both sources at step 1.
+**Harness notes from this session (lessons, already fixed):**
 
-## Board state at write time
+- `static` PR runs the FULL mutant table (~18 legs) whenever a PR touches
+  shared files (package.json, scripts/, src/config/**) because scope fans
+  out to `all` — expect a 25–40 min `static` before the merge loop can
+  finish; that's normal, not a stall. `forge-merge.sh` waits on it.
+- `rostersync` is part of `static` and runs pre-install; a new game that
+  grows `contractGames` without appending to `scripts/nightlybot.mjs` GAMES
+  reddens `static` in ~19 s. Append at the same seat with an issue comment
+  (#1568 law).
+- `outcap.mjs` swallowed visible output twice this session (build +
+  forge-merge) and reported exit 0 — always re-verify gate/merge results
+  without outcap when output looks empty.
+- `stepSkeleton` once took an unused `input` param (the only lint error);
+  removed — keep sim signatures honest.
 
-- **#7395 closed shipped**; PR #7400 merged `847ab66`; prod chunk carries the
-  cave clock.
-- Open `building`: #7415 WHIP & CANDLE (slot a claimed this session —
-  Castlevania slice 1), #7414 WEAKNESS WHEEL (slot d), #7342 TIDAL RUSH
-  (stale claim — the ladder decides resume vs re-claim), #7243 PRINCE OF
-  PERSIA (slot b's multi-stage item; stage 2a shipped; claim stale — the next
-  slot b session resumes it under the resume rule).
-- Open QA feedback, all `lane:qa` — builders do not pick these up (#6178):
-  #7433 RALLY CO-DRIVER art follow-up, #7429 GRIND CITY, #7378 BUBBLE
-  BOBBLE, #7372 R-TYPE, #7365 DOUBLE DRAGON.
-- New queue bank: 13 open game-queue titles (#7416–#7428, filed 15:38Z after
-  the warden tick) — oldest unheld **#7416 BLUE BLUR** (Sonic). #7394
-  (Bubble Bobble near-duplicate) is CLOSED — slot e's dedupe note is moot.
-- Settled list declines ULTIMA I–V at every rung (#7248).
+**Landmarks:** GROUND_Y=208, platform x150–214 y158, candle (86,176),
+player spawn x28, bonewright x196. HUD: SCORE digits x38, TIME x146,
+BONEWRIGHT name x170. Sim phases play/won/lost; shell screens
+attract/play/over.
 
-## Open questions
-
-None filed by slot c this session. Folded from the newer reports (slot e's
-committed 16:05Z, slot a's parked 15:40Z): neither filed any either. The two
-AWAITING jonq questions (#6995 ZELDA, #6833 GrindCity attract bed timbre) are
-`lane:qa` — not a builder's, never waited on.
-
-## Next queued game
-
-Re-derive the ladder live at claim time. Oldest open unheld game-queue:
-#7416 BLUE BLUR. Stale `building` claims #7342 / #7243: the ladder decides
-resume vs re-claim. The SSX scout kick was skipped by the resume rule — SSX
-stays unscouted in `scout-log.json`; the picker re-answers next tick.
-
-## Handoff facts
-
-- Slot c worktree `retrogames-forge-bb-pilot-ceiling`: **PRUNED, not kept** —
-  forge-merge's mergeclean removed it after the merge (#3013 path; the same
-  correction slot e filed for gc-edge in `2201eba`). No surviving lane
-  worktree; a future session opens a fresh one under `~/Dev/forge-worktrees/`.
-- Main checkout: detached at origin/main — the slot-c STATE (`9e3b252`) plus
-  this correction on top, clean tree.
-- Dev port **5181**: NOT started this session — the item was a merge-resume
-  and the prod proof ran against the live site; nothing to stop (no devstop
-  needed). Never pkill -f; another lane's port is never touched.
-- Scratch (not shipped): /tmp/forge/bb-proof.md, bb-prod-proof.sh,
-  bb-chunk.js, bb-index.html, c-shiftnotes.json; /tmp/forge/outcap (merge +
-  probe logs).
+State park: only STATE.md is the allowed push-to-main exception; everything
+else goes feature branch → PR → `scripts/forge-merge.sh` from the PR branch.
