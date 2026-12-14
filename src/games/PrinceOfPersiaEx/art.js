@@ -102,13 +102,16 @@ export function fitAttractFont(msg, maxW, size, min) {
     return s
 }
 
-// ground y below a point (for contact shadows) — first solid tile top
+// ground y below a point (for contact shadows) — first solid tile top. Spikes
+// count (they ARE solid); the void under the grid returns -1 — a bottomless
+// shaft has no floor to cast a shadow on, and drawShadow skips it.
 function groundBelow(g, x, y) {
     const c = Math.floor(x / T)
     for (let r = Math.floor(y / T); r < g.H; r++) {
-        if (g.level.solid[r * g.W + c] === 1) return r * T
+        const v = g.level.solid[r * g.W + c]
+        if (v === 1 || v === 2) return r * T
     }
-    return g.H * T + GRID_Y
+    return -1
 }
 
 // ---- the world ----------------------------------------------------------------
@@ -249,6 +252,48 @@ function drawTiles(ctx, g, camX) {
             const right = c === g.W - 1 || g.level.solid[r * g.W + c + 1] === 1
             if (!right) { ctx.fillStyle = 'rgba(8,8,20,0.35)'; ctx.fillRect((c + 1) * T - 3, r * T, 3, T) }
         }
+    }
+    // spike run: solid stone's deadlier cousin — three blades on a dark
+    // plinth. The tips touch the tile's top edge on purpose: spikeAt kills on
+    // ANY contact with the tile, so the art must not promise a safe rim.
+    for (let r = 0; r < g.H; r++) {
+        for (let c = c0; c <= c1; c++) {
+            if (g.level.solid[r * g.W + c] !== 2) continue
+            const x = c * T, y = r * T
+            ctx.fillStyle = PAL.stoneDark
+            ctx.fillRect(x, y + T * 0.62, T, T * 0.38)
+            for (let i = 0; i < 3; i++) {
+                const bx = x + i * 16
+                ctx.beginPath()
+                ctx.moveTo(bx + 1, y + T * 0.62)
+                ctx.lineTo(bx + 8, y + 2)
+                ctx.lineTo(bx + 15, y + T * 0.62)
+                ctx.closePath()
+                ctx.fillStyle = '#9a94b8'
+                ctx.fill()
+                // shaded right flank — the light comes from the left
+                ctx.beginPath()
+                ctx.moveTo(bx + 8, y + 2)
+                ctx.lineTo(bx + 15, y + T * 0.62)
+                ctx.lineTo(bx + 8, y + T * 0.62)
+                ctx.closePath()
+                ctx.fillStyle = '#6f6a90'
+                ctx.fill()
+            }
+        }
+    }
+    // pit mouths: a hole punched in the floor row is the void itself — a dark
+    // shaft fading to black, so the drop reads as bottomless at a glance (the
+    // 1989 rebuild's "a drop is really lethal" lesson, drawn).
+    const br = g.H - 1
+    for (let c = c0; c <= c1; c++) {
+        if (g.level.solid[br * g.W + c] !== 0) continue
+        const x = c * T, y = br * T
+        const grad = ctx.createLinearGradient(0, y, 0, y + T)
+        grad.addColorStop(0, 'rgba(4,4,10,0.55)')
+        grad.addColorStop(1, 'rgba(0,0,0,0.95)')
+        ctx.fillStyle = grad
+        ctx.fillRect(x, y, T, T)
     }
     ctx.restore()
 }
@@ -510,6 +555,7 @@ function drawChain(ctx, chain, w0, w1, col, colDark) {
 function drawShadow(ctx, g) {
     const p = g.p
     const gy = groundBelow(g, p.x, p.y - 2)
+    if (gy < 0) return // over the void — nothing below to catch the shadow
     const h = clamp((gy - p.y) / 170, 0, 1)
     const w = 16 - h * 7
     const alpha = 0.34 * (1 - h * 0.75)

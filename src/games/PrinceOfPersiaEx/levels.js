@@ -2,14 +2,22 @@
 //
 // Legend:
 //   #  solid stone (floor, wall, ledge — its TOP is the climbable surface)
+//   ^  spike (solid stone's deadlier cousin: SOLID, but touching it kills —
+//      jump the run; the 1989 rebuild's '^' under the same rule)
 //   .  open air
 //   P  the prince's start (stands on the floor below it)
 //   E  the exit door (reach it on foot; the door is drawn rising from it)
 //   T  wall torch (sconce on the back wall — light, no collision)
 //   B  hanging banner (cloth simulated from its top row — no collision)
 //
-// Stage 1 of #7243 ships one level. The room-flip chains, the mirror image,
-// the Shadow, Jaffar and the hour's full twelve-level run are stage 2.
+// Depth (stage 2a of #7243): below the bottom row is the VOID, not bedrock —
+// a hole punched in the floor row is a bottomless shaft (the 1989 rebuild
+// keeps "two pit rows below the ground floor so a drop is really lethal";
+// EX's grid is one floor thick, so the shaft IS the hole). Level 1's two-wide
+// gap in its floor row was a staged drop under bedrock; it is now a real pit.
+//
+// The room-flip chains, the mirror image, the Shadow, Jaffar and the hour's
+// full twelve-level run remain stage 2/3.
 
 const RAW = [
     {
@@ -25,6 +33,27 @@ const RAW = [
             '................##............',
             '.P..............###......E....',
             '#############..###############',
+        ],
+    },
+    {
+        // stage 2a of #7243: the second court. Same grammar as the night court
+        // (ledge to climb, gap to leap) plus the two new teeth: a spike run to
+        // jump and a hole punched in the floor row — under the void rule that
+        // hole is a bottomless shaft. EX names its own courts (the 1989
+        // rebuild's names are its own); the moon terrace sits under the same
+        // night sky the backdrop already paints.
+        name: 'THE MOON TERRACE',
+        rows: [
+            '..............................',
+            '....B...............B.........',
+            '..............................',
+            '..............T...............',
+            '..............................',
+            '.......................T......',
+            '..............................',
+            '..............................',
+            '.P...##.......^^....##...E....',
+            '##########..##################',
         ],
     },
 ]
@@ -47,6 +76,7 @@ function parse(def) {
             const ch = line[c] || '.'
             const i = r * W + c
             if (ch === '#') solid[i] = 1
+            else if (ch === '^') solid[i] = 2 // solid, but lethal on touch
             else if (ch === 'P') start = { c, r }
             else if (ch === 'E') exit = { c, r }
             else if (ch === 'T') torches.push({ c, r })

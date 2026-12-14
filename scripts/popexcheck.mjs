@@ -1,18 +1,22 @@
-// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stage 1 of #7243).
+// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1 + 2a of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
 // grab), falls measured in floors (one safe, two blood, three kills), no
 // lives — death restarts the court while the hour keeps running — the hour
 // itself, and the court winnable by the game's own brain at full health,
-// twice to identical hashes. The animation system is pinned too: every clip
+// twice to identical hashes. Stage 2a adds the second court: the void (a hole
+// in the floor row is a bottomless shaft — the fall is not caught and it
+// kills), the spikes (solid like stone, lethal on touch from flank or crown),
+// the moon terrace winnable by the brain, and the full two-court run to won
+// on one clock. The animation system is pinned too: every clip
 // samples finite, the run cycle is continuous, the sash trails the stride.
 // No browser, no DOM — sim/anim/levels/planner are pure by law.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, cloneGame, stateHash, clockText, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
+import { makeGame, step, cloneGame, stateHash, clockText, isSolid, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT } from '../src/games/PrinceOfPersiaEx/levels.js'
@@ -35,7 +39,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('level is THE NIGHT COURT', LEVEL_COUNT === 1 && LEVELS[0].name === 'THE NIGHT COURT')
+    ok('two courts: NIGHT COURT then MOON TERRACE', LEVEL_COUNT === 2 && LEVELS[0].name === 'THE NIGHT COURT' && LEVELS[1].name === 'THE MOON TERRACE')
     ok('start stands on floor', g.level.solid[(g.level.start.r + 1) * g.level.W + g.level.start.c] === 1)
     ok('exit stands on floor', g.level.solid[(g.level.exit.r + 1) * g.level.W + g.level.exit.c] === 1)
     ok('torches and banners parsed', g.level.torches.length === 2 && g.level.banners.length === 2)
@@ -216,7 +220,95 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('cloneGame isolates the original', d.p.x !== e.p.x && Math.abs(d.tick - 30) < 1e-9)
 }
 
-// ---- 8. the animation system ---------------------------------------------------------------
+// ---- 8. the second court: the void and the spikes (stage 2a) ---------------------------------
+{
+    const g = makeGame(1)
+    ok('the second court is THE MOON TERRACE', g.levelIndex === 1 && g.level.name === 'THE MOON TERRACE')
+    ok('start and exit stand on floor',
+        g.level.solid[(g.level.start.r + 1) * g.W + g.level.start.c] === 1 &&
+        g.level.solid[(g.level.exit.r + 1) * g.W + g.level.exit.c] === 1)
+
+    // the floor row is punched with a shaft; below the grid there is no bedrock
+    const holes = []
+    for (let c = 0; c < g.W; c++) if (g.level.solid[(g.H - 1) * g.W + c] === 0) holes.push(c)
+    ok('the floor row carries a bottomless shaft', holes.length === 2 && holes[0] === 10 && holes[1] === 11)
+    ok('a hole is not solid', isSolid(g, 10, g.H - 1) === false && isSolid(g, 11, g.H - 1) === false)
+    ok('below the grid is nothing (the void, not bedrock)', isSolid(g, 5, g.H) === false)
+
+    // spikes: solid like stone (they block a move the same way) but lethal
+    let spikeCells = 0
+    for (let i = 0; i < g.level.solid.length; i++) if (g.level.solid[i] === 2) spikeCells++
+    ok('the spike run parses to two solid cells', spikeCells === 2 && isSolid(g, 14, 8) === true && isSolid(g, 15, 8) === true)
+
+    // walk into the shaft: the fall is not caught — the bottom row has no
+    // course below it, so the ledge grab refuses — and the void kills
+    const v = makeGame(1)
+    v.p.x = 9 * T + T / 2 // on the floor just left of the hole (col 9)
+    v.p.y = (g.H - 1) * T
+    v.p.onGround = true
+    v.p.state = 'idle'
+    v.p.facing = 1
+    clearEv(v)
+    let tv = 0
+    while (v.status === 'play' && tv++ < 300) step(v, { right: true })
+    ok('walking into the shaft kills', v.status === 'dying' && v.p.deathReason === 'void' && hasEv(v, 'die', (e) => e.why === 'void'))
+    ok('the shaft gives no ledge to grab', !hasEv(v, 'grab'))
+
+    // the spike run from the flank: the block parks the body at the spike
+    // face and contact kills — you cannot press a spike run (1989 rule)
+    const s = makeGame(1)
+    s.p.x = 13 * T + T / 2 // on the floor left of the run (col 13)
+    s.p.y = (g.H - 1) * T
+    s.p.onGround = true
+    s.p.state = 'idle'
+    s.p.facing = 1
+    clearEv(s)
+    let ts = 0
+    while (s.status === 'play' && ts++ < 300) step(s, { right: true })
+    ok('walking into the spikes kills', s.status === 'dying' && s.p.deathReason === 'spike')
+
+    // and the crown: standing on the spike row kills too — the tips touch the
+    // tile top, so there is no safe rim to land on
+    const st = makeGame(1)
+    st.p.x = 14 * T + T / 2
+    st.p.y = 8 * T
+    st.p.onGround = true
+    st.p.state = 'idle'
+    clearEv(st)
+    run(st, 3, {})
+    ok('standing on the spikes kills', st.status === 'dying' && st.p.deathReason === 'spike')
+
+    // the brain clears the second court unhurt, on its own
+    const b = makeGame(1)
+    const ticks = pilot(b)
+    ok('the brain clears the moon terrace', b.status === 'clear', `status=${b.status} ticks=${ticks}`)
+    ok('the brain clears it unhurt', b.p.hp === CFG.startHP, `hp=${b.p.hp}`)
+    ok('the second clear happens inside the hour', ticks < 60 * 60)
+
+    // the whole run: both courts on one clock, through the advance, to won —
+    // and deterministic to the hash across two runs
+    const runChain = () => {
+        const c = makeGame(0)
+        const d = makeDemo()
+        let t = 0
+        let level = 0
+        let advanced = false
+        while (c.status !== 'won' && c.status !== 'lost' && t < 60 * 60 * 6) {
+            step(c, c.status === 'play' ? demoInput(d, c) : {})
+            if (c.levelIndex !== level) { level = c.levelIndex; advanced = true }
+            t++
+        }
+        return { c, t, advanced }
+    }
+    const r1 = runChain()
+    ok('both courts fall to the brain on one clock', r1.c.status === 'won' && r1.advanced, `status=${r1.c.status} ticks=${r1.t}`)
+    ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
+    ok('the full run ends at full health', r1.c.p.hp === CFG.startHP && !hasEv(r1.c, 'restart'))
+    const r2 = runChain()
+    ok('the full run is deterministic', stateHash(r1.c) === stateHash(r2.c))
+}
+
+// ---- 9. the animation system ---------------------------------------------------------------
 {
     // every clip samples finite across its whole span
     let finite = true
@@ -281,7 +373,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the sands run out gets the kneel', anim3.clip === 'dieTime')
 }
 
-// ---- 9. the determinism law: no Math.random in the spine --------------------------------------
+// ---- 10. the determinism law: no Math.random in the spine --------------------------------------
 {
     const here = dirname(fileURLToPath(import.meta.url))
     const spine = ['sim.js', 'anim.js', 'levels.js', 'planner.js']

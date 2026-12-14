@@ -72,8 +72,13 @@ export function makeGame(levelIndex = 0, opts = {}) {
     return g
 }
 
+// Stage 2a of #7243: below the grid is the VOID, not bedrock. A hole punched
+// in the floor row is a bottomless shaft — step() kills the fall. Spikes
+// (value 2) are SOLID like stone but kill on touch, so they block a move the
+// same way and the prince dies standing on them just as he dies walking into
+// their flank (the 1989 rebuild's rule: solid but lethal — jump the run).
 export const isSolid = (g, c, r) =>
-    c < 0 || c >= g.W ? true : r < 0 ? false : r >= g.H ? true : g.level.solid[r * g.W + c] === 1
+    c < 0 || c >= g.W ? true : r < 0 || r >= g.H ? false : g.level.solid[r * g.W + c] === 1 || g.level.solid[r * g.W + c] === 2
 
 // ---- collision ------------------------------------------------------------
 
@@ -141,6 +146,27 @@ function grounded(g) {
         if (isSolid(g, c, row)) return row
     }
     return -1
+}
+
+// does the prince touch a spike? The body box runs 1 px wide on each side and
+// 1 px below the feet, so the flank-blocked press against a spike run kills on
+// contact (the block parks the body exactly at the spike's face) and so does
+// standing or landing on top of one. Jumping the run keeps the box above the
+// spike row and reads clean.
+function spikeAt(g) {
+    const p = g.p
+    const c0 = Math.floor((p.x - CFG.BODY_W / 2 - 1) / CFG.TILE)
+    const c1 = Math.floor((p.x + CFG.BODY_W / 2 + 1) / CFG.TILE)
+    const r0 = Math.floor((p.y - CFG.BODY_H) / CFG.TILE)
+    const r1 = Math.floor((p.y + 1) / CFG.TILE)
+    for (let r = r0; r <= r1; r++) {
+        if (r < 0 || r >= g.H) continue
+        for (let c = c0; c <= c1; c++) {
+            if (c < 0 || c >= g.W) continue
+            if (g.level.solid[r * g.W + c] === 2) return true
+        }
+    }
+    return false
 }
 
 // ---- outcomes --------------------------------------------------------------
@@ -410,6 +436,14 @@ export function step(g, inp = {}) {
     else if (p.state === 'climb') stepClimb(g)
     else if (p.state === 'dying') { /* handled by status */ }
     else stepAirOrGround(g, inp, jumpEdge)
+
+    // stage 2a's two teeth: below the grid is the void (a hole in the floor
+    // row is a bottomless shaft), and a spike is solid but lethal on touch.
+    // Both are checked here so every state — run, fall, hang, climb — obeys.
+    if (g.status === 'play' && p.state !== 'dying') {
+        if (p.y > g.H * CFG.TILE) die(g, 'void')
+        else if (spikeAt(g)) die(g, 'spike')
+    }
 
     // the exit door: reach it on foot and the court is cleared
     if (g.status === 'play' && p.state !== 'dying') {

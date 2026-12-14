@@ -16,15 +16,18 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'THE NIGHT COURT — ONE HOUR, NO LIVES',
+    'TWO COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
+    'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
     'PRESS ANY KEY TO START',
 ]
 
 const DEATH_WHY = {
     fall: 'A BAD LANDING',
     time: 'THE SANDS RUN OUT',
+    void: 'THE SHAFT IS BOTTOMLESS',
+    spike: 'IMPALED ON THE SPIKES',
 }
 
 const PrinceOfPersiaExGame = () => {
@@ -213,7 +216,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('THE NIGHT COURT IS CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('BOTH COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)
@@ -261,6 +264,7 @@ const PrinceOfPersiaExGame = () => {
                     hp: g.p.hp, state: g.p.state, onGround: g.p.onGround,
                     hang: g.p.state === 'hang', clock: g.clock,
                     events: g.events.length, clip: anim.clip,
+                    deathReason: g.p.deathReason,
                 }),
                 hash: () => stateHash(g),
                 goto: (i) => { attract = false; setAttractUi(false); g = makeGame(i); anim = makeAnim() },
@@ -275,6 +279,23 @@ const PrinceOfPersiaExGame = () => {
                     g.p.onGround = false
                     g.p.state = 'fall'
                     g.p.fallFrom = 4 * CFG.TILE
+                },
+                // stage a spike contact — the hazard pin: stand the prince on
+                // the first spike cell of the current court (the crown rule:
+                // the tips touch the tile top, so there is no safe rim)
+                spike: () => {
+                    for (let i = 0; i < g.level.solid.length; i++) {
+                        if (g.level.solid[i] !== 2) continue
+                        const r = Math.floor(i / g.W)
+                        const c = i % g.W
+                        g.p.x = c * CFG.TILE + CFG.TILE / 2
+                        g.p.y = r * CFG.TILE
+                        g.p.vx = 0
+                        g.p.vy = 0
+                        g.p.onGround = true
+                        g.p.state = 'idle'
+                        return
+                    }
                 },
             }
         }
