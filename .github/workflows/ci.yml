@@ -404,7 +404,8 @@ jobs:
       - name: Touched-game mutant legs (#6193)
         if: needs.scope.outputs.docs != 'true'
         run: |
-          for a in $(node -e 'for (const x of JSON.parse(process.env.MUTATES || "[]")) console.log(x)'); do
+          list=$(node -e 'const a = JSON.parse(process.env.MUTATES || "[]"); if (!Array.isArray(a)) throw new Error("MUTATES is not a list"); for (const x of a) console.log(x)') || exit 1
+          for a in $list; do
             echo "::group::$a -- --mutate"
             if node scripts/lib/quarantine.mjs skip "$a -- --mutate"; then
               echo "::endgroup::"

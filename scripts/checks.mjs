@@ -145,14 +145,45 @@ export const SCOPES = {
 // ~2-minute runner budget, so ci.yml's static job re-proves them on the PR
 // itself — #6191's art.js mutants only surfaced at the nightly, after the
 // change had merged, and the forge froze on a red main. Now the break reds
-// the PR. Wall times are measured per leg on a lane box shared with other
-// lanes (an upper bound); the GH runner is slower, so only legs with room
-// under the budget are listed. Legs over budget stay nightly-only —
-// run-checks.mjs replays them with mutants ON — and the note below names
-// them (the issue's "say so in the check's header").
-// Keyed by scope key ('core' allowed); ciscope --selftest pins every entry
-// to a real [alias, true] leg of the named scope, so it cannot rot.
+// the PR.
+//
+// Timing sweep 2026-12-14 (every mutant leg in the table, run on a lane box
+// shared with other lanes — an upper bound; the GH runner is slower per
+// core). Marking line, deliberately conservative: green + <= 40 s here,
+// which is <= ~100 s on the runner — under the issue's ~2-minute budget with
+// room for variance. Nightly-only, measured (the issue's "say so"):
+// grindcheck / gauntletcheck / joustcheck / goldentracecheck / smashcheck /
+// pacmancheck / froggercheck / stompcheck — >= 75 s (capped, true time
+// unknown); tetrischeck 72 s, skywardcheck 67 s, dugcheck 64 s, mystcheck
+// 60 s, attractcheck 45 s, bobcheck 42 s — over the line. The platform legs
+// (muteguardcheck 2.2 s, keycheck 9.0 s) stay nightly too: the issue asks for
+// touched GAMES' legs, and muteguardcheck's unmutated audit already gates
+// every PR (#1808). Promote a leg here when a sweep shows room under the
+// budget — the selftest below keeps the table honest meanwhile.
+// Keyed by scope key; ciscope --selftest pins every entry to a real
+// [alias, true] leg of the named scope, so it cannot rot.
 export const PR_MUTATES = {
+  lode: ['lodecheck'],
+  archery: ['archerycheck'],
+  dog: ['dogfightcheck'],
+  sweep: ['sweepcheck'],
+  paper: ['papercheck'],
+  tendeep: ['tendeepcheck'],
+  firecrew: ['firecrewcheck'],
+  hunter: ['huntercheck'],
+  excite: ['excitecheck'],
+  qbert: ['qbertcheck'],
+  gauntlet: ['replaycheck'],
+  tempest: ['tempestcheck'],
+  outrun: ['outruncheck'],
+  lander: ['landercheck'],
+  pong: ['pongcheck'],
+  rogue: ['roguecheck'],
+  rally: ['rallycheck', 'rallylinkcheck'],
+  marbleRush: ['rollercheck'],
+  skyhook: ['skyhookcheck'],
+  lem: ['recmethods'],
+  bob: ['recmethods'],
 };
 
 // The PR-eligible mutant aliases for a set of scope keys — 'all' (the
