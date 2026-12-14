@@ -5,16 +5,30 @@
 # synchronize while sibling PRs attach within ~a minute — the event never
 # reaches Actions (Vercel's app still sees it), `static` never reports, and
 # forge-merge correctly refuses to merge unverified (#3120). Reopen and empty
-# pushes do not re-create the run object; a plain `gh workflow run ci.yml`
-# dispatch does run but scopes to --all (300+ steps). ci.yml now takes a `pr`
-# input: the scope job reads the PR's own file list from the API and gates
-# exactly what a pull_request run would have. The dispatched run's check-runs
-# land at the branch tip; forge-merge's #3269 fallback reads `static` from the
-# check-runs API at the current head sha, so the merge chain unblocks itself.
+# pushes during the drop window do not re-create the run object; a plain
+# `gh workflow run ci.yml` dispatch does run but scopes to --all (300+ steps).
+#
+# Recovery, cheapest first:
+#   1. If the drop window has passed (siblings attaching), ANY new push to the
+#      branch re-fires a scoped `synchronize` run — the pull_request path needs
+#      no workflow change. `git commit --allow-empty -m "ci: re-attach probe"`.
+#   2. ci.yml now takes a `pr` input (#7267): a dispatch at the branch with
+#      `-f pr=<n>` scopes the run to the PR's own file list via the API. This
+#      only works when the BRANCH's ci.yml declares the input (a dispatch runs
+#      the workflow version on its ref) — i.e. branches cut after the fix.
+#      The dispatched run's check-runs land at the branch tip; forge-merge's
+#      #3269 fallback reads `static` from the check-runs API at the current
+#      head sha, so the merge chain unblocks itself.
+# This script does 2 when the branch is current, and names 1 (or a rebase)
+# when it is not, instead of silently burning a --all run.
 set -euo pipefail
 n=${1:-}
 repo=jalfern/retrogames
-[ -n "$n" ] || { echo "usage: ci-reattach.sh <pr-number>"; exit 2; }
+FORCE=0
+[ "${1:-}" = "--force" ] && { FORCE=1; shift; }
+[ "${2:-}" = "--force" ] && FORCE=1
+n=${1:-}
+[ -n "$n" ] || { echo "usage: ci-reattach.sh <pr-number> [--force dispatch even on a stale branch]"; exit 2; }
 case "$n" in ''|*[!0-9]*) echo "pr number must be numeric, got '$n'" >&2; exit 2 ;; esac
 
 info=$(gh api "repos/$repo/pulls/$n" --jq '{state: .state, branch: .head.ref, sha: .head.sha}' 2>/dev/null) \
@@ -28,6 +42,22 @@ echo "PR #$n ($branch @ ${sha:0:7}, $state): $total Actions run(s) at the head s
 if [ "$total" != "?" ] && [ "$total" -gt 0 ]; then
   echo "ci-reattach: runs exist — the event was not dropped; watch with: gh pr checks $n --watch"
   exit 0
+fi
+
+# Does the BRANCH's ci.yml declare the pr input? A dispatch runs the workflow
+# version on its ref, so a stale branch would silently fall back to --all.
+has_input=$(gh api "repos/$repo/contents/.github/workflows/ci.yml?ref=$branch" --jq '.content' 2>/dev/null \
+  | base64 --decode 2>/dev/null | grep -c "inputs:" || true)
+if [ "${has_input:-0}" -lt 1 ] && [ "$FORCE" -ne 1 ]; then
+  echo "ci-reattach: $branch's ci.yml predates the pr input (#7267) — a dispatch there" >&2
+  echo "ci-reattach: would run the old --all scope (300+ steps). Cheaper recoveries:" >&2
+  echo "ci-reattach:   a) push any commit to the branch (synchronize re-fires a scoped run" >&2
+  echo "ci-reattach:      when the drop window has passed — siblings are attaching again):" >&2
+  echo "ci-reattach:      git commit --allow-empty -m 'ci: re-attach probe (#7267)' && git push" >&2
+  echo "ci-reattach:   b) rebase the branch onto origin/main (brings the fixed ci.yml) and" >&2
+  echo "ci-reattach:      re-run this script — the dispatch is then scoped (docs-only: <1 min)." >&2
+  echo "ci-reattach:      --force dispatches anyway on a stale branch (--all scope)." >&2
+  exit 1
 fi
 
 gh workflow run ci.yml --repo "$repo" --ref "$branch" -f "pr=$n"
