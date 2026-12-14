@@ -155,6 +155,21 @@ const RAW_CLIPS = {
             { t: 1, p: { hipY: 1.5, lean: 0.08, head: -0.02, shL: 0.9, elL: 1.9, shR: 0.4, elR: 1.5, hipL: 0.35, knL: 0.5, hipR: -0.3, knR: 0.4 } },
         ],
     },
+    // ---- stage 3 slice 1: the flasks (the prince) -------------------------------
+    // drink is the 1989 story pose, on the sim's own clock (DRINK_TICKS, one
+    // shot): the right arm folds the flask to the lips, the head tips back, a
+    // long swallow, the arm comes down. It outranks the gait and never locks
+    // the input — the rebuild drinks while it walks.
+    drink: {
+        dur: 26, loop: false,
+        keys: [
+            { t: 0, p: { hipY: 0.5, lean: 0.04, head: 0, shL: 0.1, elL: 0.14, shR: 0.5, elR: 0.8, hipL: 0.08, knL: 0.1, hipR: -0.06, knR: 0.1 } },
+            { t: 0.28, p: { hipY: 0.5, lean: -0.02, head: -0.14, shL: 0.1, elL: 0.14, shR: 1.95, elR: 2.25, hipL: 0.08, knL: 0.1, hipR: -0.06, knR: 0.1 }, ease: 'out' },
+            { t: 0.55, p: { hipY: 0.8, lean: -0.05, head: -0.2, shL: 0.12, elL: 0.16, shR: 2.05, elR: 2.35, hipL: 0.08, knL: 0.1, hipR: -0.06, knR: 0.1 }, ease: 'smooth' },
+            { t: 0.8, p: { hipY: 0.5, lean: 0, head: -0.08, shL: 0.1, elL: 0.14, shR: 1.1, elR: 1.35, hipL: 0.08, knL: 0.1, hipR: -0.06, knR: 0.1 }, ease: 'smooth' },
+            { t: 1, p: { hipY: 0.3, lean: 0.03, head: 0, shL: 0.08, elL: 0.12, shR: 0.1, elR: 0.25, hipL: 0.06, knL: 0.08, hipR: -0.05, knR: 0.08 } },
+        ],
+    },
     // ---- stage 2b: the guard ----------------------------------------------------
     // The guard shares the skeleton but not the soul: heavier, slower, and his
     // wind-up is the telegraph — the blade rises, HOLDS (the readable beat),
@@ -308,6 +323,9 @@ function clipFor(g) {
     if (p.strikeT > 0) return 'strike'
     if (p.hurtT > 12) return 'hurt'
     if (p.block) return 'block'
+    // the story pose: the flask outranks the gait (the rebuild's precedence),
+    // but a swing, a stagger, the ledge and the air all keep their word first
+    if (p.drinkT > 0) return 'drink'
     const sp = Math.abs(p.vx)
     if (sp > 2.2) return 'run'
     if (sp > 0.3) return 'walk'

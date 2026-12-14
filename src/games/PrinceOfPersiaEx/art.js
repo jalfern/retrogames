@@ -47,6 +47,7 @@ const PAL = {
     shieldFace: '#5c4c30', shieldRim: '#8a7448',
     hud: '#e8d060', hudDim: '#8a8ab0',
     flask: '#d04050', flaskEmpty: '#3a3040',
+    poison: '#5a7cf0',   // the blue flask's liquid (stage 3 slice 1 of #7243)
 }
 
 // deterministic noise for stars + grain (module-load, seeded — never Math.random)
@@ -324,6 +325,69 @@ function flame(ctx, x, y, s, tick, idx) {
         ctx.closePath()
         ctx.fill()
     }
+}
+
+// stage 3 slice 1: the flasks in the world — the HUD's own vocabulary at
+// walk-up scale. Glass, liquid by type (red teaches, big red rewards, blue
+// kills), a pool of light breathing on the stone, the big flask sparking.
+// The bob is tick arithmetic (deterministic, like everything else here).
+function drawFlasks(ctx, g, camX, opts) {
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    for (let i = 0; i < g.pots.length; i++) {
+        const pot = g.pots[i]
+        if (pot.taken) continue
+        const x = pot.c * T + T / 2
+        const floorY = (pot.r + 1) * T
+        const big = pot.type === '+'
+        const R = big ? 11 : pot.type === 'b' ? 9 : 8
+        const rgb = pot.type === 'b' ? '90,124,240' : '208,64,80'
+        const bob = Math.sin(g.tick * 0.055 + i * 2.1) * 1.6
+        const y = floorY - R - 7 + bob
+        // the pool of light on the stone — the flask is lit from within
+        const glow = ctx.createRadialGradient(x, y, 2, x, y, big ? 46 : 34)
+        const breathe = 0.8 + 0.2 * Math.sin(g.tick * 0.05 + i * 1.3)
+        glow.addColorStop(0, `rgba(${rgb},${0.26 * breathe})`)
+        glow.addColorStop(0.6, `rgba(${rgb},${0.10 * breathe})`)
+        glow.addColorStop(1, `rgba(${rgb},0)`)
+        ctx.fillStyle = glow
+        ctx.fillRect(x - 46, y - 46, 92, 92)
+        // its shadow stays on the floor while the flask breathes above it
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'
+        ctx.beginPath()
+        ctx.ellipse(x, floorY - 2.5, R * 0.9, 3, 0, 0, 6.283)
+        ctx.fill()
+        // neck and lip — the HUD's silhouette, scaled up
+        ctx.fillStyle = 'rgba(214,222,240,0.35)'
+        ctx.fillRect(x - 2.5, y - R - 8, 5, 8)
+        ctx.fillRect(x - 4, y - R - 9.5, 8, 2.5)
+        // glass body: a faint shell over the liquid
+        ctx.fillStyle = 'rgba(214,222,240,0.10)'
+        ctx.strokeStyle = 'rgba(214,222,240,0.50)'
+        ctx.lineWidth = 1.6
+        ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.fill(); ctx.stroke()
+        ctx.fillStyle = `rgb(${rgb})`
+        ctx.beginPath(); ctx.arc(x, y + 1, R - 2.2, 0, 6.283); ctx.fill()
+        // the glint — one bright spot, upper left of the liquid
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'
+        ctx.beginPath(); ctx.arc(x - R * 0.35, y - R * 0.3, 1.6, 0, 6.283); ctx.fill()
+        // the reward sparkles: three deterministic sparks circling the big flask
+        if (big && !opts.lite) {
+            for (let k = 0; k < 3; k++) {
+                const ang = g.tick * 0.04 + k * 2.094
+                const sx = x + Math.cos(ang) * (R + 7)
+                const sy = y + Math.sin(ang) * (R + 5) - 2
+                const al = 0.35 + 0.35 * Math.sin(g.tick * 0.09 + k * 2)
+                ctx.strokeStyle = `rgba(255,224,170,${al})`
+                ctx.lineWidth = 1.2
+                ctx.beginPath()
+                ctx.moveTo(sx - 3, sy); ctx.lineTo(sx + 3, sy)
+                ctx.moveTo(sx, sy - 3); ctx.lineTo(sx, sy + 3)
+                ctx.stroke()
+            }
+        }
+    }
+    ctx.restore()
 }
 
 function drawTorches(ctx, g, camX, opts) {
@@ -754,6 +818,7 @@ export function drawScene(ctx, g, a, opts = {}) {
     drawDoor(ctx, g, camX)
     drawTorches(ctx, g, camX, opts)
     drawBanners(ctx, g, camX)
+    drawFlasks(ctx, g, camX, opts)
     drawDust(ctx, g, camX, opts)
     // world-space actors ride the camera with the tiles: the third court is
     // wider than the viewport, so prince, guards and shadows scroll (the first

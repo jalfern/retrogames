@@ -6,9 +6,9 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stages 1–2b: three playable courts,
+`/retrogames/prince-of-persia-ex` — stages 1–3·slice-1: three playable courts,
 **THE NIGHT COURT**, **THE MOON TERRACE** and **THE GUARD POST**, with the
-first guard duel.
+first guard duel and the flasks as items.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -120,16 +120,67 @@ first guard duel.
 - Copy — the attract warns of all three courts and the guard; death names the
   cause (CUT DOWN AT THE POST); the win reads ALL THREE COURTS ARE CLEARED.
 
+## Stage 3 slice 1 of #7243 — the flasks as items
+
+- `levels.js` — the legend grows three glyphs: `r` is the red flask (drink to
+  restore one heart, capped at maxHP — the teaching item), `+` the large red
+  (+1 to maxHP **and** a heart — the reward), `b` the blue poison (a heart
+  lost; at zero, death by poison — it sits where a walker drinks it). One of
+  each on a court's walkable row: Night Court teaches, Moon Terrace rewards,
+  Guard Post kills. The parse throws when a flask has no floor under it — the
+  same law as P, E and G. The flasks' other brothers are honest cuts of this
+  slice: EX's grid is one floor thick with no water, so `f` (fire aura) and `u`
+  (water reverse) have no EX home yet.
+- `sim.js` — the pickup geometry verbatim from the 1989 rebuild: an 18 px grab
+  radius (BODY_W/2 + 8) and a one-floor row window (`|stand − pot.r| ≤ 1`),
+  **no ground check** — a fall into the range drinks in the air. The effects
+  are the rebuild's: `r` heals one heart capped at maxHP (drunk even at full —
+  the event fires, the flask empties), `+` lifts maxHP and hp together, `b`
+  costs a heart and at zero `die('poison')`. `drinkT` (26 ticks) is animation
+  only — it never feeds the physics. Max hearts carry through deaths and
+  courts, the rebuild's `bonusMax` rule: the pots reset on every room load,
+  the earned max stays yours, and a second `+` lifts the cap again. And the
+  court's own pots ride the advance and the restart — the first cut of this
+  slice shipped the old court's array into the next one (the full-run pin
+  caught it; two direct pins now guard the swap).
+- `anim.js` — the drink clip: one-shot on the sim's own clock, outranking the
+  gait so the pose reads.
+- `art.js` — `drawFlasks`: the HUD's own vocabulary at walk-up scale — a glass
+  shell over the liquid (red teaches, big red rewards, blue kills), a pool of
+  light breathing on the stone (lit from within), the shadow staying on the
+  floor while the flask bobs above it on tick arithmetic, and three
+  deterministic sparks circling the reward (`?lite=1` trims them).
+- `planner.js` — two measured brain moves. The **poison hop**: an untouched
+  `b` one-to-two tiles ahead on this floor folds into the held hop — the hop
+  carries ~3.9 tiles (measured: D 187 px, apex 3.3 floors, 52 ticks), so a
+  4-tile trigger would land the prince ON the vial; triggered at ≤2 tiles the
+  18 px radius is crossed near the apex, two-plus floors up — clean air under
+  the rebuild's row rule. The **riposte gate**: a swing owns the body for 23
+  ticks (`strikeT > 0` locks Block out) and a guard who wakes in reach
+  re-opens his window 42 ticks after the parry that stunned him (28 stun + 1
+  wake + 13 telegraph, all measured) — a swing started with under ~10 ticks of
+  stun left is still in flight when the window opens, and the prince eats its
+  first tick. The riposte now requires `stunT ≥ 12`; an opening that closes
+  too fast is answered with Block, as always.
+- `index.jsx` — the flasks have their own voices: a glug for every drink,
+  then the verdict — a bright note for red, a rising pair for the big flask, a
+  sickly fall for the blue one. Death names the cause (THE BLUE FLASK WAS
+  POISON).
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 83 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 103 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
-                       # guard's fall), all three courts winnable by the brain,
-                       # the full run to won on one clock, deterministic to the
-                       # hash, the animation system, the determinism grep
+                       # guard's fall), the flasks (legend and floor law, the
+                       # pickup radius and row rule, all three kinds, max hearts
+                       # carried through death and the advance, the brain's
+                       # poison hop), all three courts winnable by the brain,
+                       # the full run to won on one clock at full health,
+                       # deterministic to the hash, the animation system, the
+                       # determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
 npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
@@ -142,8 +193,9 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 ## Honest gaps (stage 3 of #7243)
 
 - **Two courts of the twelve-level run.** The room-flip chains, the mirror
-  image, the Shadow, Jaffar, the flasks as items — stage 3. The sword and the
-  first duel landed with 2b.
+  image, the Shadow, Jaffar — stage 3. The sword and the first duel landed
+  with 2b; the flasks (`r`, `+`, `b`) landed with slice 1. The fire and water
+  flasks (`f`, `u`) are honest cuts until the grid has water to fall into.
 - **One guard, one post.** The 1989 rebuild's duel etiquette (closest engaged
   guard duels, the rest escort and wait their turn) has nothing to arbitrate
   while a court holds a single guard; it returns with the level set, where

@@ -1,4 +1,5 @@
-// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1 + 2a + 2b of #7243).
+// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1, 2a, 2b and
+// 3-slice-1 of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
@@ -12,7 +13,11 @@
 // patrols its post and alerts on sight, its wind-up is the readable telegraph,
 // Block held through the hit window parries and stuns the guard, Strike kills
 // it in GUARD_HP hits, the guard is the corridor wall (bodies do not pass
-// bodies), and the brain wins the guard post at full health. The animation
+// bodies), and the brain wins the guard post at full health. Stage 3 slice 1
+// adds the flasks: the red that teaches, the large red that rewards, the
+// poison that kills — the 1989 rebuild's pickup geometry verbatim (the grab
+// radius, the one-floor row window, no ground check), max hearts carried
+// through deaths and courts, and the brain's measured hop over the poison. The animation
 // system is pinned too: every clip samples finite, the run cycle is continuous,
 // the sash trails the stride. No browser, no DOM — sim/anim/levels/planner are
 // pure by law.
@@ -294,11 +299,13 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     run(st, 3, {})
     ok('standing on the spikes kills', st.status === 'dying' && st.p.deathReason === 'spike')
 
-    // the brain clears the second court unhurt, on its own
+    // the brain clears the second court, the big flask drunk and carried
     const b = makeGame(1)
     const ticks = pilot(b)
     ok('the brain clears the moon terrace', b.status === 'clear', `status=${b.status} ticks=${ticks}`)
-    ok('the brain clears it unhurt', b.p.hp === CFG.startHP, `hp=${b.p.hp}`)
+    ok('the brain drinks the big flask and clears with it',
+        b.pots[0].taken && b.p.hp === b.p.maxHP && b.p.maxHP === CFG.startHP + 1,
+        `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
     // the whole run: all three courts on one clock, through the advances, to
@@ -320,7 +327,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('all three courts fall to the brain on one clock',
         r1.c.status === 'won' && r1.visited.length === 3, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
-    ok('the full run ends at full health', r1.c.p.hp === CFG.startHP && !hasEv(r1.c, 'restart'))
+    ok('the full run ends at full health, the big flask carried through the advance',
+        r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 1 && !hasEv(r1.c, 'restart'))
     const r2 = runChain()
     ok('the full run is deterministic', stateHash(r1.c) === stateHash(r2.c))
 }
@@ -460,6 +468,168 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         ok('the brain clears the guard post', b.status === 'clear', `status=${b.status} ticks=${ticks}`)
         ok('the brain clears it at full health', b.p.hp === CFG.startHP, `hp=${b.p.hp}`)
         ok('the brain puts the guard down', b.guards[0].dead)
+        // and the poison flask is left untouched: the brain's hop over it is
+        // real, measured against EX's longer jump (stage 3 slice 1)
+        ok('the brain never drinks the poison', !b.pots[0].taken && b.p.maxHP === CFG.startHP)
+    }
+}
+
+// ---- 8c. the flasks: stage 3 slice 1 of #7243 ---------------------------------------
+{
+    // the legend: three courts, three flasks — r teaches (Night Court), + rewards
+    // (Moon Terrace, past the spike run), b kills (the Guard Post approach,
+    // where the brain's own hop is measured against it)
+    ok('the night court carries the red flask', LEVELS[0].pots.length === 1 &&
+        LEVELS[0].pots[0].type === 'r' && LEVELS[0].pots[0].c === 5 && LEVELS[0].pots[0].r === 8)
+    ok('the moon terrace carries the large red flask', LEVELS[1].pots.length === 1 &&
+        LEVELS[1].pots[0].type === '+' && LEVELS[1].pots[0].c === 17 && LEVELS[1].pots[0].r === 8)
+    ok('the guard post carries the poison flask', LEVELS[2].pots.length === 1 &&
+        LEVELS[2].pots[0].type === 'b' && LEVELS[2].pots[0].c === 16 && LEVELS[2].pots[0].r === 8)
+    // every flask stands where the prince walks: solid floor under it, or the
+    // parse fails loudly (the same law as P, E and G)
+    let flaskThrew = false
+    try { parse({ name: 'BAD', rows: ['.P..r..E.', '.........', '##....##.'] }) } catch { flaskThrew = true }
+    ok('a flask with no floor under it throws', flaskThrew)
+    ok('makeGame carries a max heart in', makeGame(1, { maxHP: 5 }).p.maxHP === 5)
+
+    // white-box pickup, the rebuild's geometry: |dx| < body half-width + 8
+    // (=18 px), |stand − pot.r| ≤ 1, and NO onGround check
+    {
+        const g = makeGame(0)
+        const pot = g.pots[0]
+        g.p.hp = 1
+        g.p.x = (pot.c + 0.5) * T - 40     // 40 px out: outside the 18 px grab
+        g.p.y = (pot.r + 1) * T            // on the floor below the flask
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        clearEv(g)
+        run(g, 6)
+        ok('a flask 40 px away is not taken', !pot.taken && !hasEv(g, 'flask'))
+        let t = 0
+        while (!pot.taken && t++ < 40) step(g, { right: true })
+        ok('walking into the red flask drinks it', pot.taken && hasEv(g, 'flask', (e) => e.kind === 'r'))
+        ok('the red flask gives one heart back', g.p.hp === 2, `hp=${g.p.hp}`)
+        ok('the drink pose fires on the sim clock', g.p.drinkT === CFG.DRINK_TICKS, `drinkT=${g.p.drinkT}`)
+    }
+    // capped: at full health the red is a no-op (but still taken — the rebuild
+    // drinks it either way)
+    {
+        const g = makeGame(0)
+        const pot = g.pots[0]
+        g.p.x = (pot.c + 0.5) * T - 30
+        g.p.y = (pot.r + 1) * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        let t = 0
+        while (!pot.taken && t++ < 40) step(g, { right: true })
+        ok('the red flask at full health is a no-op',
+            pot.taken && g.p.hp === g.p.maxHP && g.p.hp === CFG.startHP, `hp=${g.p.hp}`)
+    }
+    // the large red: a heart AND a max-heart — the reward
+    {
+        const g = makeGame(1)
+        const pot = g.pots[0]
+        g.p.x = (pot.c + 0.5) * T - 30
+        g.p.y = (pot.r + 1) * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        let t = 0
+        while (!pot.taken && t++ < 40) step(g, { right: true })
+        ok('the large red flask raises max and health',
+            pot.taken && g.p.maxHP === CFG.startHP + 1 && g.p.hp === CFG.startHP + 1,
+            `hp=${g.p.hp} maxHP=${g.p.maxHP}`)
+    }
+    // the poison: a heart lost — and at one heart, death by poison
+    {
+        const g = makeGame(2)
+        const pot = g.pots[0]
+        g.p.x = (pot.c + 0.5) * T - 30
+        g.p.y = (pot.r + 1) * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        clearEv(g)
+        let t = 0
+        while (!pot.taken && t++ < 40) step(g, { right: true })
+        ok('the poison flask costs a heart',
+            pot.taken && g.p.hp === CFG.startHP - 1 && hasEv(g, 'flask', (e) => e.kind === 'b'),
+            `hp=${g.p.hp}`)
+    }
+    {
+        const g = makeGame(2)
+        const pot = g.pots[0]
+        g.p.hp = 1
+        g.p.x = (pot.c + 0.5) * T - 30
+        g.p.y = (pot.r + 1) * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        clearEv(g)
+        let t = 0
+        while (g.status === 'play' && t++ < 40) step(g, { right: true })
+        ok('poison at one heart kills',
+            g.status === 'dying' && g.p.deathReason === 'poison' &&
+            hasEv(g, 'die', (e) => e.why === 'poison'), `reason=${g.p.deathReason}`)
+    }
+    // the row rule: two floors up is clean air; the fall into the one-floor
+    // window drinks it — in the air, no ground check (this is the clean air
+    // the brain's poison hop depends on)
+    {
+        const g = makeGame(0)
+        const pot = g.pots[0]
+        g.p.x = (pot.c + 0.5) * T          // dead over the flask
+        g.p.y = 6 * T + 10                 // stand 6: |6 − 8| = 2 — clean
+        g.p.vx = 0
+        g.p.vy = 0
+        g.p.onGround = false
+        g.p.state = 'fall'
+        clearEv(g)
+        run(g, 3)
+        ok('two floors above the flask is clean air', !pot.taken && !hasEv(g, 'flask'))
+        let t = 0
+        let takenInAir = false
+        while (!pot.taken && t++ < 60) { step(g, {}); if (pot.taken) takenInAir = !g.p.onGround }
+        ok('the fall into range drinks it, in the air', pot.taken && takenInAir)
+    }
+    // maxHP is carried and the flasks come back: a death restart restores the
+    // earned max heart, and the court's pots reset — the rebuild's death calls
+    // loadLevel, which resets every pot (a second '+' then lifts the cap again)
+    {
+        const g = makeGame(0)
+        g.p.maxHP = 4
+        g.p.hp = 2
+        g.pots[0].taken = true             // the court's flask, already drunk
+        g.p.y = g.H * T + 10               // below the grid — the void takes him
+        g.p.onGround = false
+        g.p.state = 'fall'
+        let t = 0
+        while (g.status === 'play' && t++ < 10) step(g, {})
+        while (g.status !== 'play' && t++ < CFG.DYING_TICKS + 30) step(g, {})
+        ok('a death restart keeps the earned max heart and returns the flasks',
+            g.status === 'play' && g.p.maxHP === 4 && g.p.hp === 4 &&
+            g.pots.length === LEVELS[0].pots.length && g.pots.every((p) => !p.taken))
+    }
+    // the advance swaps in the next court's own flasks — the old court's pots
+    // must not ride along (the rebuild's loadLevel resets them on every room)
+    {
+        const g = makeGame(0)
+        const d = makeDemo()
+        let t = 0
+        while (g.levelIndex === 0 && t++ < 60 * 60) step(g, g.status === 'play' ? demoInput(d, g) : {})
+        ok('the advance swaps in fresh flasks for the next court',
+            g.levelIndex === 1 && g.pots.length === LEVELS[1].pots.length &&
+            g.pots.every((p, i) => p.type === LEVELS[1].pots[i].type && !p.taken))
+    }
+    // the drink clip: one shot, on the sim's own clock, over the gait
+    {
+        ok('the drink clip exists', CLIPS.drink && CLIPS.drink.dur === CFG.DRINK_TICKS && CLIPS.drink.loop === false)
+        const anim = makeAnim()
+        anim.prevOnGround = true           // skip the landing accent
+        const drinkG = {
+            tick: 5, status: 'play',
+            p: { x: 264, y: 432, vx: 3, vy: 0, facing: 1, onGround: true, state: 'run', hp: 3, maxHP: 3, hurtT: 0, strikeT: 0, block: false, drinkT: CFG.DRINK_TICKS, deathReason: null, jumpHeld: false },
+        }
+        stepAnim(anim, drinkG)
+        ok('the drink pose outranks the gait', anim.clip === 'drink', `clip=${anim.clip}`)
     }
 }
 
