@@ -14233,3 +14233,41 @@ the top one built and shipped the same session.
   behind the button — and the `PAD · STICK` chip collides with the SPECIAL
   meter chip in the bottom-right cluster during play. Stands for the next
   lane.
+## The framed edge (#7407 scout slice)
+
+Scout rotation (#7294, slot e): played as a player would — attract, a full
+desktop run, a phone-size run — against the original it is modelled on (Tony
+Hawk's Pro Skater, PlayStation 1999) and the bar in docs/ART.md. What a
+player would notice: **the park was not framed.** The sim clamps at ±48
+(`BOUND`) and nothing was drawn on that line — a novice run pinned its
+south-west corner against empty air for ~40 of its 120 seconds; the park mesh
+ended at a bare seam at ±52 onto the city floor, with an unmarked dead margin
+out to the ambience ring road (`ROAD_IN` 52.5). THPS frames every park with
+its street; this one now frames itself.
+
+- **`buildEdge` in `art.js`** — a poured-concrete curb ring seated exactly on
+  the ±48 clamp (the barrier the player already meets): a 0.6 m dark poured
+  face with a worn cap, so it reads from the chase cam looking down over it
+  AND from the low angles where its sides show; a sidewalk margin carrying the
+  park out to the mesh seam at ±52; a faded paint line at the curb. Dark
+  poured tones against the park's light concrete — the margin reads as margin
+  from the seat. Pure renderer geometry: the sim never sees it, the clamp stays
+  at 48, no sim field is added and no RUN_V moves. `grindcheck` ALL GREEN —
+  every pin byte-identical (the bot lines never ride the margin).
+- **Proof** — before/after at the south-west corner on the dev server: a bare
+  seam became a curb wall + cap + sidewalk margin; the view stays unblocked
+  and nothing z-fights (the bands sit 0.02–0.66 m above the floor, and the
+  sidewalk families never overlap at the corner squares).
+
+Honest gaps left (same scout, player-visible, not built this session):
+
+- At phone size (390×844) the GOAL chip truncates mid-word ("GAP BIG A…") and
+  the top watermark (JALFERN.COM / GRIND CITY) sits behind the ARCADE/FEEDBACK
+  buttons — the phone HUD needs its own type scale, not the desktop chips.
+  Slot d's scout at the same size added the collisions (coach pill under PUMP,
+  PAD·STICK into SPECIAL): one bullet for the next lane — the phone HUD is
+  unsolved, truncation and collisions together.
+- The skater reads as a blocky toy at chase distance (a red box with a cap):
+  the pose library is deep, but the silhouette at the seat is what the player
+  stares at for two minutes — an art pass on the rig's proportions is a
+  multi-session job, the poses are pinned.
