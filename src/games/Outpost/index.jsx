@@ -32,6 +32,16 @@ const PXH = H * CH
 const TOOLS = ['dig', 'farm', 'rally']
 const TOOLCOL = { dig: '#ff7d5d', farm: '#7ddc5d', rally: '#ffd23e' }
 
+// Two-frame work poses over the shoulder (#7274 art pass): the pick swing and
+// the sowing flicker read at a glance in the game's own glyph language; haul
+// and rally keep their tint as the signal. Original glyphs, code-drawn.
+const POSE = {
+    dig: { frames: ['/', '\\'], col: '#ff7d5d' },
+    farm: { frames: [',', "'"], col: '#7ddc5d' },
+    pick: { frames: [',', "'"], col: '#7ddc5d' },
+    eat: { frames: ['.', ','], col: '#ffd23e' },
+}
+
 // Depth for the rock field (#4396): a wide cool value-ramp plus a proximity
 // halo. The grain stays a pure function of the tile index; the halo band is a
 // pure function of the cave layout (Chebyshev BFS from open ground through
@@ -270,12 +280,33 @@ const OutpostGame = () => {
                     g.n++
                     if (d.hunger >= CFG.HUNGER_MAX) g.hungry = true
                     if (d.carryFood || d.carryOre) g.carry = true
-                } else byTile.set(k, { n: 1, hungry: d.hunger >= CFG.HUNGER_MAX, carry: !!(d.carryFood || d.carryOre) })
+                    if (!g.walker && d.act === 'walk') g.walker = d
+                    if (!g.worker && d.act === 'work') g.worker = d
+                } else byTile.set(k, {
+                    n: 1, hungry: d.hunger >= CFG.HUNGER_MAX, carry: !!(d.carryFood || d.carryOre),
+                    walker: d.act === 'walk' ? d : null, worker: d.act === 'work' ? d : null,
+                })
             }
             for (const [k, g] of byTile) {
                 const x = k % W, y = (k - x) / W
+                // Pose-driven workers (#7274): a step bob while walking, a slow
+                // breath at idle, a contact shadow so nobody floats — render-side
+                // only, the sim and its rules are untouched.
+                const bob = g.walker ? (g.walker.moveIn + g.walker.id) % 2
+                    : ((gs.tick + k) % 48 < 24 ? 0 : -1)
+                ctx.fillStyle = 'rgba(4, 6, 10, 0.5)'
+                ctx.fillRect(x * CW + 4, y * CH + CH - 5, CW - 8, 2)
                 ctx.fillStyle = g.hungry ? '#ff5d5d' : g.carry ? '#ffd23e' : '#f2f5ff'
-                ctx.fillText('@', x * CW + CW / 2, y * CH + CH - 7)
+                ctx.fillText('@', x * CW + CW / 2, y * CH + CH - 7 + bob)
+                if (g.worker) {
+                    const pose = POSE[g.worker.workKind]
+                    if (pose) {
+                        ctx.font = 'bold 10px monospace'
+                        ctx.fillStyle = pose.col
+                        ctx.fillText(pose.frames[g.worker.dwell % 2], x * CW + CW / 2 - 3, y * CH + 9)
+                        ctx.font = `bold ${CH - 6}px monospace`
+                    }
+                }
                 if (g.n > 1) {
                     ctx.font = 'bold 10px monospace'
                     ctx.fillStyle = '#4ad7ff'
