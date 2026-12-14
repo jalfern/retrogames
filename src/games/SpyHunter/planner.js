@@ -4,7 +4,9 @@
 // script through the real step(); huntercheck re-runs it with one fewer
 // missile and one fewer life. If this file cannot clear a stage, the stage
 // does not ship. The weapons-factory intermission (#7242 stage 2) is no
-// exception: its rollout shoots the line like any other stage.
+// exception: its rollout shoots the line like any other stage — nor is
+// intermission two (#7242 stage 3): its rollout crosses the bridge under
+// demolition and runs the river, dodging the solids and shooting the threats.
 //
 // The model IS the sim: for each candidate lane the car clones the whole
 // world and rolls it forward ~1.3 s under the real step(), steering toward
@@ -14,7 +16,7 @@
 // model of the game, it IS the game. Hand-drawn threat rings lost to the
 // real box twice: they always will.
 
-import { makeGame, step, CFG, PY, isFactory } from './sim.js'
+import { makeGame, step, CFG, PY, isFactory, isSolidType } from './sim.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const DEPTH = 78
@@ -40,6 +42,7 @@ export function wantFire(g, x) {
         }
         if (e.type === 'traffic') continue     // you dodge traffic, you do not duel it
         if (e.type === 'sweeper') continue     // polite company
+        if (isSolidType(e.type)) continue      // the gun answers to threats, not to the river
         if (e.y > PY - 20 || e.y < 8) continue
         if (Math.abs(e.x - x) < 13) return true
     }

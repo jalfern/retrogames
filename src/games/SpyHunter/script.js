@@ -17,6 +17,15 @@
 // road for the weapons factory — its events are {t, type} weapons on the
 // assembly line (FAC_TYPES in sim.js carries the armor/points), fired off
 // the same stage clock. The line feeds the chute; the gun answers.
+//
+// Intermission two (#7242 stage 3) is one stage in two acts: kind 'river'
+// runs the bridge first (bridgeTicks), then the river run. The bridge's
+// demolition is {t, type:'collapse', x} — a span falls ahead and lands as
+// rubble; the audit projects that the rubble may never seal all three lanes
+// (the oil law, generalized). The river's roster is RIVER_TYPES in sim.js:
+// solid things you dodge (log, rock, rubble), threats you shoot (mine,
+// patrol), plus the usual heli/supporter. The launch (the car becomes a
+// boat) is booked at bridgeTicks — never silent.
 
 // Lane centers on the 26..198 road.
 export const L1 = 55, L2 = 112, L3 = 169
@@ -106,6 +115,66 @@ export const STAGES = [
             { t: 1890, type: 'traffic', x: L1 },
             { t: 1970, type: 'laker', x: L1 },
             { t: 2050, type: 'traffic', x: L3 },
+        ],
+    },
+    {
+        // INTERMISSION TWO — the bridge & the river run (#7242 stage 3).
+        // One stage, two acts, split at bridgeTicks: first the bridge —
+        // a road crossing under demolition, {t, type:'collapse', x} firing
+        // spans into lane-blocking rubble while helis strafe — then the
+        // launch, and the river run: dodge, shoot, reach the end. The issue
+        // body is the spec; the audit generalizes the oil law (the rubble
+        // may never seal all three lanes) and pins the river's teeth.
+        name: 'INTERMISSION TWO — BRIDGE & RIVER',
+        kind: 'river',
+        bridgeTicks: 900,          // ~15 s of bridge, then the car becomes a boat
+        ticks: 2400,               // ~40 s total; the clock IS the far bank
+        events: [
+            // ACT ONE — THE BRIDGE (t < 900): strafing runs + the demolition.
+            { t: 90, type: 'heli', x: 235, vx: -1.7, bombs: 3 },
+            { t: 180, type: 'collapse', x: L1 },
+            { t: 240, type: 'rambler', x: L2 },
+            { t: 330, type: 'collapse', x: L3 },
+            { t: 430, type: 'killer', x: L2 },
+            { t: 500, type: 'heli', x: 30, vx: 1.8, bombs: 3 },
+            { t: 540, type: 'collapse', x: L1 },
+            { t: 565, type: 'collapse', x: L3 },   // the double drop — two lanes, never three
+            { t: 660, type: 'rambler', x: L3 },
+            { t: 700, type: 'collapse', x: L2 },
+            { t: 790, type: 'collapse', x: L1 },
+            { t: 860, type: 'collapse', x: L3 },   // the last span falls as you launch
+            // ACT TWO — THE RIVER RUN (t >= 900): dodge, shoot, reach the end.
+            { t: 940, type: 'log', x: L2, vx: 0.4 },
+            { t: 980, type: 'mine', x: L2 },
+            { t: 1020, type: 'patrol', x: L1 },
+            { t: 1060, type: 'rock', x: L3 },
+            { t: 1080, type: 'supporter', x: L2, crate: 'missile' },  // the supply contract
+            { t: 1120, type: 'mine', x: L1 },
+            { t: 1160, type: 'log', x: L1, vx: -0.35 },
+            { t: 1210, type: 'patrol', x: L3 },
+            { t: 1260, type: 'rock', x: L2 },
+            { t: 1300, type: 'mine', x: L3 },
+            { t: 1350, type: 'heli', x: 235, vx: -1.8, bombs: 3 },
+            { t: 1400, type: 'log', x: L3, vx: 0.5 },
+            { t: 1450, type: 'patrol', x: L2 },
+            { t: 1500, type: 'mine', x: L2 },
+            { t: 1560, type: 'supporter', x: L1, crate: 'gun' },
+            { t: 1600, type: 'rock', x: L1 },
+            { t: 1650, type: 'log', x: L2, vx: -0.4 },
+            { t: 1700, type: 'heli', x: 30, vx: 1.8, bombs: 3 },
+            { t: 1750, type: 'patrol', x: L1 },
+            { t: 1800, type: 'mine', x: L1 },
+            { t: 1850, type: 'rock', x: L3 },
+            { t: 1900, type: 'log', x: L1, vx: 0.45 },
+            { t: 1950, type: 'patrol', x: L3 },
+            { t: 2000, type: 'mine', x: L3 },
+            { t: 2050, type: 'rock', x: L2 },
+            { t: 2100, type: 'log', x: L3, vx: -0.5 },
+            { t: 2150, type: 'patrol', x: L2 },
+            { t: 2200, type: 'mine', x: L2 },
+            { t: 2250, type: 'rock', x: L1 },
+            { t: 2300, type: 'log', x: L2, vx: 0.4 },
+            { t: 2350, type: 'patrol', x: L1 },
         ],
     },
 ]
