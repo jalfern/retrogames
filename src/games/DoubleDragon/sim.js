@@ -387,6 +387,12 @@ const COMMITTED = new Set(['windup', 'chargewind', 'charge', 'aim', 'cast', 'att
 // and for the first seconds of 1-1. Lives in the sim so the check can pin the
 // words themselves, not just that something drew.
 export const TIP = 'ARROWS WALK  Z PUNCH  X KICK  SPACE JUMP'
+// #7365 item 4: the pad's own verbs. On a touch device the strip that rides
+// the street used to teach keyboard keys under a thumb that sits on
+// JUMP / KICK / PUNCH — the hint now wears the pad's wording there. TIP above
+// stays the keyboard strip (the check pins its words); the component picks
+// which one the sim wears via makeGame's `tip` option.
+export const TIP_TOUCH = 'STICK WALKS  JUMP  KICK  PUNCH'
 
 export function makeGame(seed = 1, opts = {}) {
     // rng rides IN the state so snapshot/restore is byte-exact (#391):
@@ -416,7 +422,7 @@ export function makeGame(seed = 1, opts = {}) {
         scoreFlash: null, // { v, t } — HUD score delta on a KO/pickup (juice, not scored state)
         livesFx: null,  // #2874 { tag, t } — a seat just lost a life; the HUD blinks its LIVES
         tipT: CFG.tipHold, // #2874 ticks left showing the key strip at play's start
-        tipText: TIP,   // #2874 the strip itself (a sim constant so checks can pin its words)
+        tipText: opts.tip || TIP,   // #2874 the strip itself (a sim constant so checks can pin its words); #7365 item 4: `tip` lets a pad device wear TIP_TOUCH
         fx: null,       // { x, y } — where the last barrel splintered (shell shard spawn, juice)
         gripFx: null,   // #2857 { x, y } — where a grip just broke (shell impact flash, juice)
         events: [],   // one-shot cues drained by the shell (sound/juice only)
