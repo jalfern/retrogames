@@ -634,26 +634,44 @@ console.log('Blubba budget law (#7290, constants superseded by #7288)')
 console.log('pilot')
 {
     const r = S.plan(0)
-    // #7153: the pilot really dies 4 times on seed 0 — its 3 lives plus the
-    // 1up earned past 20,000. The old `deaths <= 3` encoded "no more deaths
-    // than starting lives", which was only ever true because the counter
-    // under-counted. The honest ceiling is the lives played, proven exactly
-    // by the conservation gate below; <= 4 keeps this gate's shape as a
-    // slack bound on the proven run.
-    ok(r.levelsCleared >= 1 && r.deaths <= 4, 'seed 0 clears at least one level within its lives (3 + the 20k 1up)', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
-    let ledger = 0, onesUps = 0
+    // #7315: the mortal ceiling WAS the floater stall — every one of the old
+    // 4 deaths was how=blubba with 1-2 pulppul/float left on caves 4-5, the
+    // pilot never firing because the sweep band sat above every ground-fire
+    // window (cave 5's sweep bottoms 27px over the pilot's row). The
+    // jump-fire hunt (planner tactic 1b) broke it: seed 0 now clears 19 of
+    // the 20 caves and dies on the boss cave. >= 15 keeps the gate a slack
+    // bound on the measured run; deaths <= 8 is the old shape's slack bound
+    // (the conservation gate below proves the law exactly).
+    ok(r.levelsCleared >= 15 && r.deaths <= 8, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
+    let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
         step(gs, inp)
-        for (const ev of gs.events) { if (ev.type === 'score') ledger += ev.pts; else if (ev.type === '1up') onesUps++ }
+        for (const ev of gs.events) {
+            if (ev.type === 'score') ledger += ev.pts
+            else if (ev.type === '1up') { onesUps++; if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
+            else if (ev.type === 'death') { deaths++; lives-- }
+            else if (ev.type === 'trap' && ev.kind === 'pulppul' && gs.level >= 4) deepPulp++
+        }
         gs.events.length = 0
     }
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
-    // #7153 tripwire: the run ends 'over' only at 0 lives, so deaths must be
-    // exactly the lives played — 3 to start plus every 1up earned (maxLives
-    // is 6 and this run peaks at 4, so the cap never binds). A counter that
-    // under-counts fails here even where a slack pin would pass.
-    ok(r.gs.end === 'over' && r.deaths === 3 + onesUps, 'deaths equal the lives played: 3 + every 1up earned', `deaths=${r.deaths} 1ups=${onesUps} end=${r.gs.end}`)
+    // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
+    // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the
+    // maxLives=6 cap eats 3 of them; deaths are exactly the lives played:
+    // 3 + the 5 the cap lets through, ending at 0 lives. The tracking replays
+    // the sim's own rule (addScore: min(maxLives, lives+1), killPlayer
+    // decrements before the death event). A counter that under- or over-counts
+    // fails here even where a slack pin would pass.
+    ok(r.gs.end === 'over' && deaths === r.deaths && r.deaths === 3 + eff && lives === 0,
+        'deaths equal the lives played: 3 + every 1up the cap lets through',
+        `deaths=${r.deaths} 1ups=${onesUps} effective=${eff} capped=${wasted} end=${r.gs.end}`)
+    // #7315 non-vacuity: the deep caves are cleared BY the hunt, not around
+    // it — floaters whose sweep band is above every ground-fire window are
+    // trapped mid-air. The old pilot trapped ~none past cave 4 (it stalled
+    // there); the measured run traps dozens. A hunt that silently stops
+    // working collapses this even where the clearing bound still passes.
+    ok(deepPulp >= 20, 'the jump-fire hunt traps the deep-cave floaters (the ceiling pin is not luck)', `pulppul traps on caves 5+ = ${deepPulp}`)
     const sl = S.plan(0, { livesOverride: 2 })
     ok(sl.levelsCleared >= 1, 'the proven run survives the lives-1 slack', `cleared=${sl.levelsCleared}`)
     const co = S.plan(0, { players: 2 })
@@ -696,6 +714,7 @@ if (process.argv.includes('--mutate')) {
     console.log('mutants (must die)')
     const SIM = 'src/games/BubbleBobble/sim.js'
     const LEVELS = 'src/games/BubbleBobble/levels.js'
+    const PLANNER = 'src/games/BubbleBobble/planner.js'
     const MUTANTS = [
         ['trapped enemies never escape', SIM, 'escapeTicks: 300,', 'escapeTicks: 9999999,'],
         ['door opens while enemies live', SIM, 'const cleared = gs.enemies.length === 0', 'const cleared = gs.enemies.length >= 0'],
@@ -708,6 +727,7 @@ if (process.argv.includes('--mutate')) {
         ['the escape promise breaks again (90t warn)', SIM, 'hurryTicks: 300,', 'hurryTicks: 90,'],
         ['Blubba budget reverts to the anti-proportional ramp', LEVELS, 'blubbaAt: workBudget(kinds.length, isBossLevel(level)), // the coverage law (#7288): budget >= work x headroom', 'blubbaAt: Math.max(2400, 5400 - level * 30),'],
         ['the boss gets no trap-cycle allowance', LEVELS, 'const units = roster + (boss ? BLUBBA_BOSS_UNITS - 1 : 0)', 'const units = roster'],
+        ['the hunt predicts the floater sweep on the wrong period', PLANNER, 'const px = e.angry ? 46 : 64, ax = e.angry ? 1.3 : 0.75', 'const px = e.angry ? 46 : 48, ax = e.angry ? 1.3 : 0.75'],
     ]
     const files = {}
     let died = 0

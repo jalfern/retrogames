@@ -49,6 +49,138 @@ const floatRow = (lv, y) => {
     return best
 }
 
+// ---- the floater jump-fire hunt (#7315) ------------------------------------
+// A pulppul whose sweep band sits above every standable row cannot be trapped
+// from the ground: the engage fire branch needs |dy| < 14, and the sweep
+// bottoms ~27 px above the pilot's row in cave 5. The old answer was to walk
+// the row under it and wait for a lucky phase — #7315 measured that stall as
+// the mortal ceiling: 9/9 deaths how=blubba with 1-2 enemies left and a
+// pulppul nearest, on caves 4-6 (the budget-law pin only passed because its
+// "99" lives clamp to maxLives at the first 1UP and retries eventually rolled
+// a lucky phase). But the sweep is a pure sine recursion of gs.tick + phase
+// (sim.js updateEnemies) — player-independent — so it is not a model, it is
+// THE TRUTH: predict it exactly, jump so a flight tick puts the floater in
+// the fire band, and fire when the trap closes. Every geometry below is
+// replicated from sim.js: the jump arc (vy = jumpV on the jump tick, gravity
+// after; apex 46.2 px at ~20 t), the bubble (r 5 → max at bubbleGrow, trap
+// needs r >= max*0.6, flies bubbleV, wall bounces damped ×0.5), enemyTouch
+// (|dx| < r+7, |dy| < 14), and the contact-kill band (|dx| < 14, |dy| < 13)
+// the maneuver must never enter. Water is out of scope (in-water fires get
+// vy -0.8 and damped jumps — different geometry; water caves sit far below
+// the measured ceiling).
+const HALF = CELL / 2
+
+// Floater positions for the next `ticks` ticks: index i = position at the end
+// of tick tick0+i (i=0 is the current position, end of tick tick0-1). Replicates
+// sim.js's float branch exactly — period, amplitude, angry variant, clamps.
+function floatPath(e, tick0, ticks) {
+    const pts = [{ x: e.x, y: e.y }]
+    let x = e.x, y = e.y
+    const px = e.angry ? 46 : 64, ax = e.angry ? 1.3 : 0.75
+    const py = e.angry ? 30 : 52, ay = e.angry ? 0.85 : 0.55
+    for (let k = 1; k <= ticks; k++) {
+        const t = tick0 + k
+        x += Math.cos((t + e.phase) / px) * ax
+        y += Math.sin((t + e.phase) / py) * ay
+        if (x < HALF) x = HALF
+        if (x > W - HALF) x = W - HALF
+        y = clamp(y, FIELD_Y0 + 12, H - 12)
+        pts.push({ x, y })
+    }
+    return pts
+}
+
+// The pilot's y per tick from now: index 0 = the y decide() sees; a grounded
+// pilot's plan includes the jump itself (tick 1 = the jump tick). Replicates
+// updatePlayer's order: vy += gravity, y += vy; the jump sets vy = jumpV.
+function huntArc(p, ticks) {
+    const arc = [p.y]
+    let v = p.onGround ? 0 : (p.vy || 0)
+    let y = p.y
+    for (let k = 1; k <= ticks; k++) {
+        v = p.onGround && k === 1 ? CFG.jumpV : Math.min(CFG.terminal, v + CFG.gravity)
+        y += v
+        arc.push(y)
+    }
+    return arc
+}
+
+// Plan a jump-fire trap for floater `e` from the pilot's current state.
+// Returns { jump, fireIn, dir } — jump: grounded, jump NOW (the fire lands
+// fireIn ticks later); fireIn: ticks from now to the fire input (airborne
+// re-derivation: 0 = fire this tick); dir: the fire direction. null = no trap
+// closes from here — the caller falls through to the old tactics. The scan is
+// exact, not heuristic: the fire is only chosen when the simulated bubble
+// (with the sim's growth, flight and wall bounces) traps the simulated
+// floater, no flight tick enters the contact band, and the pilot is still
+// airborne at the fire tick. The trap must also be POPPABLE (#7315's second
+// measurement): a trapped bubble rides up at floatV and leaves the jump-pop
+// band (apex ±13) in ~(y-77)/0.42 ticks — 26 from an apex-height trap — so
+// the fire only commits when the trap closes within 15 ticks (the pilot is
+// still near the apex, the bubble has flown ≤ 24px) and within 40px of him
+// (tactic 3's jump-toward-it contact closes that in ~15). A far trap rises
+// out of reach and escapes ANGRY — the first cut of this hunt fired from 200px
+// out and turned every clear into an escape cascade (54 escapes, deaths to the
+// angry families it created).
+function huntPlan(gs, p, e) {
+    if (gs.lv.water && p.inWater) return null
+    const grounded = p.onGround
+    const path = floatPath(e, gs.tick, 170)
+    const arc = huntArc(p, 56)
+    // the landing tick: the first one back at/below the start height — the
+    // pilot is exposed to the sweep until then, protected after it
+    let land = arc.length - 1
+    for (let k = 2; k < arc.length; k++) if (arc[k] >= p.y) { land = k; break }
+    const fMin = grounded ? 8 : 0
+    const fMax = 38
+    for (let f = fMin; f <= fMax; f++) {
+        // airborne at the fire tick: grounded fires near the apex (>= 6 px
+        // above the row); an airborne re-derivation fires at/near the top of
+        // the current arc (never sinking more than 2 px — a late fire would
+        // land first or sit below every band the sweep uses)
+        if (grounded ? arc[f + 1] > p.y - 6 : arc[f + 1] > p.y + 2) continue
+        const dir = Math.sign(path[f + 1].x - p.x)
+        if (dir === 0) continue
+        // the trap: bubble from (p.x + dir*11.1, arc[f+1] - 2) — the fire
+        // tick's drift plus the sim's +10 offset — flying at bubbleV, growing,
+        // wall-bouncing damped; trap needs r >= max*0.6 and enemyTouch. The
+        // check at tick f+m reads the floater at path[f+m] (updateBubbles runs
+        // before updateEnemies: the bubble meets last tick's floater position).
+        const by = arc[f + 1] - 2
+        let bx = p.x + dir * 11.1
+        let vx = dir * CFG.bubbleV
+        let r = 5
+        let trapped = -1
+        for (let m = 1; m <= 15; m++) {
+            r = Math.min(CFG.bubbleMax, r + CFG.bubbleGrow)
+            bx += vx
+            if (bx < r + HALF) { bx = r + HALF; if (vx < 0) vx = -vx * 0.5 }
+            if (bx > W - r - HALF) { bx = W - r - HALF; if (vx > 0) vx = -vx * 0.5 }
+            const pt = path[f + m]
+            if (r >= CFG.bubbleMax * 0.6 && Math.abs(pt.x - bx) < r + 7 && Math.abs(pt.y - by) < 14) { trapped = f + m; break }
+        }
+        if (trapped < 0) continue
+        // poppable: the trap closes near the pilot, who is still airborne near
+        // the apex when it does (a bubble 40px+ away rises out of the jump-pop
+        // band before tactic 3's jump-toward-it contact can reach it)
+        if (Math.abs(path[trapped].x - p.x) > 40) continue
+        // contact safety on every vulnerable tick: the target floater (after
+        // its move) vs the pilot — |dx| < 14 && |dy| < 13 kills — up to the
+        // trap tick (after which the floater is harmless) or the landing,
+        // whichever comes first. The fire tick's input drifts the pilot 1.1 px
+        // toward the floater; model it.
+        let unsafe = false
+        const tMax = Math.min(trapped, land)
+        for (let t = 0; t <= tMax; t++) {
+            const px = p.x + (t >= f ? dir * 1.1 : 0)
+            if (Math.abs(path[t + 1].x - px) < 14 && Math.abs(path[t + 1].y - arc[t + 1]) < 13) { unsafe = true; break }
+        }
+        if (unsafe) continue
+        return { jump: grounded, fireIn: f, dir, trapIn: trapped }
+    }
+    return null
+}
+
 export function graphOf(lv) {
     if (lv._g) return lv._g
     const edges = new Map()
@@ -176,6 +308,79 @@ export function decide(gs, idx = 0) {
         if (diedBest) return diedBest
         steer(gs, p, pr, pc, clamp(rowFeet(gs.door.y + 12), 1, FLOOR_ROW), Math.floor(gs.door.x / CELL), inp)
         return inp
+    }
+
+    // 1b) FLOATER JUMP-FIRE HUNT (#7315) — when a floater sits above the
+    // pilot's fire band and the exact prediction (huntPlan) says a jump-fire
+    // traps it, own the maneuver: jump straight up (vertical — the arc is the
+    // prediction), hold the flight, fire on the tick the trap closes. The
+    // branch yields to survival first: Blubba within 70 px, any other free
+    // enemy within 46 px, or an owned bubble in flight all fall through to
+    // the old tactics (the dodge, the pop). Grounded with no valid plan also
+    // falls through — tactic 6's engage still walks the row under the
+    // floater, and the plan is re-derived every tick, so the jump commits the
+    // moment the walk + the sweep phase line up.
+    {
+        const ownsBubble = gs.bubbles.some((b) => b.owner === p.id && b.kind !== 'flame')
+        const blubbaNear = gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)
+        // Pop debt: the hunt traps a roster in the time the old ground fire
+        // trapped one enemy — sequential traps with no pops between ride out
+        // the 300-tick escape clock and release ANGRY families (the second
+        // #7315 measurement: 34 escapes feeding three ANGRY deaths on cave 9).
+        // A trapped bubble within one hunt+pop cycle of escaping pops first.
+        const popDebt = gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
+        if (!ownsBubble && !blubbaNear && !popDebt) {
+            let hunt = null
+            for (const e of free) {
+                if (e.state !== 'float') continue
+                // grounded: the floater must be well above the contact band
+                // (the branch's premise — a floater at fire height is the
+                // engage fire branch's job); airborne: near the arc's band.
+                if (p.onGround ? e.y >= p.y - 20 : e.y >= p.y + 30 || e.y < p.y - 64) continue
+                if (Math.abs(e.x - p.x) > 200) continue
+                const plan = huntPlan(gs, p, e)
+                if (plan) { hunt = { e, plan }; break }
+            }
+            if (hunt) {
+                // The commitment is ~40 ticks of an announced vertical arc:
+                // every OTHER free enemy must stay out of the contact band
+                // (|dx| < 14, |dy| < 13) for the whole flight. Floaters are
+                // predicted by their exact sweep (floatPath); everything else
+                // by a radial gate wide enough for the fastest walk (Blubba's
+                // 1.3) to close inside the flight. A false "threatened" only
+                // costs the tick — the plan is re-derived every tick, so the
+                // jump commits the moment the sky is clear.
+                const arc = huntArc(p, 56)
+                let land = arc.length - 1
+                for (let k = 2; k < arc.length; k++) if (arc[k] >= p.y) { land = k; break }
+                let threatened = false
+                for (const o of free) {
+                    if (o === hunt.e) continue
+                    if (o.state === 'float') {
+                        const op = floatPath(o, gs.tick, land)
+                        for (let t = 0; t <= land; t++) {
+                            if (Math.abs(op[t].x - p.x) < 14 && Math.abs(op[t].y - arc[t]) < 13) { threatened = true; break }
+                        }
+                    } else if (o.y > p.y - 60 && o.y < p.y + 13 && Math.abs(o.x - p.x) < 120) {
+                        threatened = true
+                    }
+                    if (threatened) break
+                }
+                if (!threatened) {
+                    const pl = hunt.plan
+                    if (pl.jump) { inp.up = true; return inp }
+                    if (!p.onGround) {
+                        if (pl.fireIn === 0) {
+                            if (pl.dir > 0) inp.right = true
+                            else if (pl.dir < 0) inp.left = true
+                            inp.fire = true
+                            return inp
+                        }
+                        return inp // hold the arc — vertical, no drift — until the fire tick
+                    }
+                }
+            }
+        }
     }
 
     // 2) dodge a close FREE enemy by rolling the REAL sim forward per
