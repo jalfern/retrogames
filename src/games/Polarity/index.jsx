@@ -81,7 +81,10 @@ const PolarityGame = () => {
                 x: skyRng() * W, y0: skyRng() * H, sp: 0.2 + skyRng() * 0.9,
                 size: big ? 2.6 : mid ? 2.0 : 1.4,
                 base: 0.35 + skyRng() * 0.6,
-                tone: skyRng() < 0.16 ? '#ffe3c4' : skyRng() < 0.5 ? '#cfeaff' : '#ffffff',
+                // #7391: the dust family carried a warm cream (#ffe3c4) that went
+                // muddy at low alpha over the blue-black sky. Cool it into the
+                // steel family — a pale steel blue reads as starlight, not dust.
+                tone: skyRng() < 0.16 ? '#b9c8ea' : skyRng() < 0.5 ? '#cfeaff' : '#ffffff',
                 ph: skyRng() * Math.PI * 2, rate: 0.05 + skyRng() * 0.08,
             })
         }
@@ -217,12 +220,20 @@ const PolarityGame = () => {
             ctx.strokeStyle = P.rim; ctx.lineWidth = 1; ctx.globalAlpha = 0.85
             ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x, y - 8); ctx.lineTo(x + w, y); ctx.stroke()
             ctx.globalAlpha = 1
-            ctx.fillStyle = c === 'L' ? '#173a5e' : '#31104f'
+            ctx.fillStyle = c === 'L' ? '#173a5e' : '#31104f' // the glass stays dark — it is a canopy
             ctx.fillRect(x - 3, y - 3, 6, 6)
             ctx.fillStyle = P.lit // cockpit rim catches the light on its top edge
             ctx.fillRect(x - 3, y - 3, 6, 1)
-            ctx.fillStyle = '#ffffff' // cockpit glint on the glass
-            ctx.fillRect(x - 2, y - 2, 1, 1)
+            // #7391: the glass was a flat dark square with one rim row — a hole,
+            // not glass. The darts and the player hull carry a pulsing canopy
+            // (#6631/#6637); the weaver gets the same breath now: an inner pane
+            // that pulses between the family's shade and glow tones inside the
+            // dark frame, and a specular glint that grows on the pulse peak.
+            // Same families, nothing new enters the palette.
+            ctx.fillStyle = f % 16 < 8 ? P.shade : P.glow
+            ctx.fillRect(x - 2, y - 2, 4, 4)
+            ctx.fillStyle = '#ffffff' // cockpit glint on the glass, wider at the peak
+            ctx.fillRect(x - 2, y - 2, f % 16 < 8 ? 2 : 1, 1)
             ctx.fillStyle = f % 20 < 10 ? '#ffdf6e' : '#ff8a5c'
             ctx.fillRect(x - 1, y + 7, 2, 3)
             ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow under the tail flame
@@ -313,9 +324,19 @@ const PolarityGame = () => {
             ctx.fillRect(x - 1, y - 6, 1, 2)
             ctx.fillStyle = pol === 'L' ? '#cfeaff' : '#8d3fd4'
             ctx.fillRect(x - 8, y + 1, 3, 5); ctx.fillRect(x + 5, y + 1, 3, 5)
-            if (gs.charge >= CFG.chargeMax && f % 20 < 10) {
-                ctx.fillStyle = 'rgba(160,240,255,0.75)'
+            if (gs.charge >= CFG.chargeMax) {
+                // #7391: the ready ring was one flat translucent disc blinking
+                // on/off. It is the "you can win now" readout — give it a rim
+                // light and a breath pulse (continuous sine, same hue family as
+                // the FLUX NOVA text): a soft inner wash that swells, a bright
+                // 1px rim that holds, and a faint outer halo that breathes.
+                const br = 0.5 + 0.5 * Math.sin(f / 9)
+                ctx.fillStyle = `rgba(160,240,255,${0.14 + 0.2 * br})`
                 ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill()
+                ctx.strokeStyle = `rgba(200,248,255,${0.55 + 0.35 * br})`; ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.stroke()
+                ctx.strokeStyle = `rgba(160,240,255,${0.12 + 0.22 * br})`; ctx.lineWidth = 2
+                ctx.beginPath(); ctx.arc(x, y, 14.5, 0, Math.PI * 2); ctx.stroke()
             }
         }
 
@@ -645,12 +666,19 @@ const PolarityGame = () => {
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #0af' }} />
             </div>
 
+            {/* #7391: the proven-run replay has ticked since day one (#127) but the
+                centered plate buried it — first paint read as a static title card.
+                The card now rides the top and bottom edges and the middle of the
+                screen is left to the live demo, so the attract shows the game off
+                (ART.md bar 6) from the first frame. */}
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                    <h1 className="text-4xl font-black mb-5" style={{ color: '#8fd8ff', textShadow: '3px 0 0 #c05dff, -3px 0 0 #39c2ff, 0 10px 24px #000' }}>POLARITY</h1>
-                    <AttractMessage className="mb-5 text-cyan-100/80" messages={MESSAGES} />
-                    <p className="text-white font-mono font-bold animate-pulse">{PRESS}</p>
-                    <span className="block mt-2 text-xs text-white/50 tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-between text-center px-6 pointer-events-none" style={{ paddingTop: '8vh', paddingBottom: '36vh' }}>
+                    <h1 className="text-3xl font-black" style={{ color: '#8fd8ff', textShadow: '3px 0 0 #c05dff, -3px 0 0 #39c2ff, 0 10px 24px #000' }}>POLARITY</h1>
+                    <div className="flex flex-col items-center gap-1.5">
+                        <AttractMessage className="text-cyan-100/80" messages={MESSAGES} />
+                        <p className="text-white font-mono font-bold animate-pulse">{PRESS}</p>
+                        <span className="block text-xs text-white/50 tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                    </div>
                 </div>
             )}
 
