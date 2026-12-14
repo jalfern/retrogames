@@ -15,8 +15,11 @@
 //              max-size bubbles block walking; platforms are one-way (jump
 //              up through, drop down with down); a HURRY UP! warning leads
 //              von Blubba, who is unkillable — even lightning; his speed is
-//              the pinned chase law walkSpd < blubbaSpd < fastSpd (#7275);
-//              his timing is the pinned fairness law (#7288): every cave's
+//              the pinned chase law walkSpd < blubbaSpd < fastSpd (#7275),
+//              and his chase is a pressure curve (#7382): speed climbs from
+//              blubbaSpd toward a cap strictly inside the band on the stall
+//              clock since arrival — stalling compounds, thinking never
+//              feeds it; his timing is the pinned fairness law (#7288): every cave's
 //              blubbaAt equals workBudget(roster, boss) — coverage over the
 //              cave's work — and the HURRY UP! warn promises an escape: the
 //              worst graph walk-to-door plus slack fits inside hurryTicks
@@ -554,7 +557,7 @@ function walkIntoAndPop(gs) {
 }
 
 // ------------------------------------------------------------- chase law ----
-console.log('chase law (#7275)')
+console.log('chase law (#7275, pressure curve #7382)')
 {
     // The law itself: von Blubba must be faster than any walk (stalling still
     // costs a life) and slower than the green power (a thinking player can
@@ -564,15 +567,25 @@ console.log('chase law (#7275)')
         'walkSpd < blubbaSpd < fastSpd',
         `walk=${CFG.walkSpd} blubba=${CFG.blubbaSpd} fast=${CFG.fastSpd}`)
 
+    // The pressure curve (#7382): the climb's cap sits strictly inside the
+    // band, so no tick of the chase can outrun the green power — the law's
+    // second half holds at EVERY tick, not just at the entry speed.
+    ok(CFG.blubbaSpd < CFG.blubbaRampCap && CFG.blubbaRampCap < CFG.fastSpd && CFG.blubbaRampTicks > 0,
+        'the ramp cap sits inside the fairness band',
+        `entry=${CFG.blubbaSpd} cap=${CFG.blubbaRampCap} fast=${CFG.fastSpd} window=${CFG.blubbaRampTicks}`)
+
     // Replay rig: real arrival on level 0 (lingerT forced to blubbaNext), one
     // far zenchan kept alive so the door stays closed, items cleared — the
     // chase is the only dynamic under test. The sim is deterministic (zero
     // Math.random after seeding), so these are measured numbers, taken
     // through the REAL step():
-    //   green runner (fastSpd 1.55): gap 37.4 -> 92.3 by tick 120 (+54.9),
-    //     first death tick 237 (the dumb runner pins itself at the right wall)
-    //   foot runner (walkSpd 1.1):  gap 37.4 -> 31.4 by tick 120 (-6.0),
-    //     caught at tick 251 — stalling is still taxed, just answerably
+    //   green runner (fastSpd 1.55): gap 38.2 -> 87.8 by tick 120 (+49.6
+    //     under the ramp; the flat cruise measured +54.1), never caught
+    //     inside 120 (the dumb runner pins itself at the right wall)
+    //   foot runner (walkSpd 1.1):  gap 38.2 -> 27.0 by tick 120 (-11.2),
+    //     caught at tick 204 — the flat chase caught at 251, so the ramp
+    //     taxes stalling 47 ticks harder — the catch landing on the climbed
+    //     ramp at ~1.43, not the flat entry speed
     const replay = (power, ticks) => {
         const g = makeGame(0)
         g.lives = 9
@@ -588,6 +601,10 @@ console.log('chase law (#7275)')
         const d0 = Math.hypot(b.x - pl.x, b.y - pl.y)
         let deathAt = -1
         const gaps = {}
+        // per-tick displacement through the real step() — the speed the sim
+        // actually moved him; the band law is measured, never read off CFG
+        const spds = []
+        let px = b.x, py = b.y
         for (let t = 0; t < ticks; t++) {
             step(g, { right: true })
             const ev = g.events.find((e) => e.type === 'death')
@@ -595,17 +612,30 @@ console.log('chase law (#7275)')
             g.events.length = 0
             if (g.levelPhase !== 'play') break
             gaps[t + 1] = g.blubbas[0] ? Math.hypot(g.blubbas[0].x - pl.x, g.blubbas[0].y - pl.y) : -1
+            if (g.blubbas[0]) {
+                spds.push(Math.hypot(g.blubbas[0].x - px, g.blubbas[0].y - py))
+                px = g.blubbas[0].x; py = g.blubbas[0].y
+            }
         }
-        return { d0, deathAt, gaps }
+        return { d0, deathAt, gaps, spds }
     }
 
+    const inBand = (s) => s > CFG.walkSpd && s < CFG.fastSpd
     const green = replay('green', 120)
     ok(green.deathAt < 0, 'a green runner is never caught inside 120 ticks', `deathAt=${green.deathAt}`)
-    ok(green.gaps[120] - green.d0 >= 25, 'the green power opens the gap (measured +54.9)', `d0=${green.d0.toFixed(1)} d120=${green.gaps[120].toFixed(1)}`)
+    ok(green.gaps[120] - green.d0 >= 25, 'the green power opens the gap (measured +49.6 under the ramp)', `d0=${green.d0.toFixed(1)} d120=${green.gaps[120].toFixed(1)}`)
+    ok(green.spds.every(inBand), 'the green chase stays inside the fairness band at EVERY tick', `max=${Math.max(...green.spds).toFixed(3)}`)
 
     const foot = replay(null, 360)
-    ok(foot.deathAt >= 0 && foot.deathAt < 300, 'a foot runner IS caught — stalling still costs a life (measured tick 251)', `deathAt=${foot.deathAt}`)
-    ok(foot.gaps[120] < foot.d0 - 3, 'the foot gap shrinks from the first ticks (measured -6.0)', `d0=${foot.d0.toFixed(1)} d120=${foot.gaps[120].toFixed(1)}`)
+    ok(foot.deathAt >= 0 && foot.deathAt < 300, 'a foot runner IS caught — stalling still costs a life (measured tick 204 under the ramp)', `deathAt=${foot.deathAt}`)
+    ok(foot.gaps[120] < foot.d0 - 3, 'the foot gap shrinks from the first ticks (measured -11.2 under the ramp)', `d0=${foot.d0.toFixed(1)} d120=${foot.gaps[120].toFixed(1)}`)
+    ok(foot.spds.every(inBand), 'the foot chase stays inside the fairness band at EVERY tick', `max=${Math.max(...foot.spds).toFixed(3)}`)
+    // The climb must actually climb inside the chase window — a flat cruise
+    // is the reverted feature (#7382): the catch lands on peak pressure, and
+    // the curve never reverses on the way.
+    const lastS = foot.spds[foot.spds.length - 1]
+    ok(lastS > CFG.blubbaSpd + 0.05, 'the catch lands on the climbed ramp, not the flat entry speed (measured 1.428)', `last=${lastS.toFixed(3)}`)
+    ok(foot.spds.every((s, i) => i === 0 || s >= foot.spds[i - 1] - 1e-9), 'the pressure curve climbs monotonically', `first=${foot.spds[0].toFixed(3)} last=${lastS.toFixed(3)}`)
 }
 
 // ------------------------------------------------------ Blubba budget law ----
@@ -675,14 +705,15 @@ console.log('pilot')
     // isolation (pinned below — zero-death clear), while the mortal census
     // runs further: #7335 (rage burst + "the boss owns the air above a
     // climb") moved seed 0 from 19 clears / 8 deaths to 22 clears / 11. The
-    // extra deaths are arrival-phase dynamics, not a regression — the census
-    // pilot reaches L20 at a different gs.tick than the isolated cave (its 6
-    // cave-20 deaths are flagged in the README), and the rest spread
-    // 1/6/1/3 across L11/L20/L22/L23 at the same ~0.5 deaths/cave rate the
-    // old shape had (8/19). The conservation gate below proves the lives law
-    // exactly. >= 15 keeps the clearing gate a slack bound on the measured
-    // run; deaths <= 13 is the new shape's slack bound (an explosion trips it).
-    ok(r.levelsCleared >= 15 && r.deaths <= 13, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
+    // pressure curve (#7382) moved it again — to 30 clears / 18 deaths, and
+    // the shape inverted: the honest rollout steps the REAL sim, so the
+    // planner now predicts the climbing Baron and routes around him —
+    // Blubba is 1 of the 18 deaths, the rest deep-cave enemy dynamics
+    // (zenchan 10, boss 4, pulppul 3) on a run that reaches a cave 8
+    // deeper. The conservation gate below proves the lives law exactly.
+    // >= 15 keeps the clearing gate a slack bound on the measured run;
+    // deaths <= 20 is the new shape's slack bound (an explosion trips it).
+    ok(r.levelsCleared >= 15 && r.deaths <= 20, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
     let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
@@ -797,6 +828,7 @@ if (process.argv.includes('--mutate')) {
         ['bubbles stick to the side walls', SIM, 'if (b.vx < 0) b.vx = -b.vx * 0.5', 'b.vx = 0'],
         ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28', 'b.vx = 0'],
         ['Blubba outruns the green power', SIM, 'blubbaSpd: 1.3,', 'blubbaSpd: 2.05,'],
+        ['Blubba ramp outruns the green power', SIM, 'blubbaRampCap: 1.45,', 'blubbaRampCap: 2.05,'],
         ['the escape promise breaks again (90t warn)', SIM, 'hurryTicks: 300,', 'hurryTicks: 90,'],
         ['Blubba budget reverts to the anti-proportional ramp', LEVELS, 'blubbaAt: workBudget(kinds.length, isBossLevel(level)), // the coverage law (#7288): budget >= work x headroom', 'blubbaAt: Math.max(2400, 5400 - level * 30),'],
         ['the boss gets no trap-cycle allowance', LEVELS, 'const units = roster + (boss ? BLUBBA_BOSS_UNITS - 1 : 0)', 'const units = roster'],

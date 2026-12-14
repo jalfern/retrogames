@@ -57,7 +57,15 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   walk, so stalling still costs a life; slower than the green power, so a
   thinking player answers the chase instead of merely fleeing it. The old
   2.05 outran every player speed: arrival was a death sentence, which
-  punished thinking, not stalling.
+  punished thinking, not stalling. His chase is a **pressure curve** (#7382):
+  speed climbs from `blubbaSpd` (1.3) toward `blubbaRampCap` (1.45 — strictly
+  inside the band, so the law holds at EVERY tick) on the stall clock since
+  arrival (`lingerT − blubbaNext`), over `blubbaRampTicks` (240 — the
+  measured close-on window, where the flat chase used to catch): stalling
+  compounds, thinking never feeds the ramp (the clock pauses with a live
+  chain). The frame reads the sim's own `b.spd` — speed lines against the
+  heading, the core heating toward the game's flame tone, wings at double
+  time past half.
 - **Water** (caves 31–40, 51–70): walkers crossing a water row become **snails**
   (slow, still trappable); leaving water reverts them.
 - **Door discipline.** The exit door stays welded shut until the enemy
@@ -78,7 +86,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (72 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (81 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -91,11 +99,15 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   pay, escape-angry, letter sequence, water→snail revert, fire kill, transform
   table, lightning clears screen, Blubba spawn/clock-law/untouchable, boss 3-hit,
   door shut while the roster lives, one-way and drop-through, max-bubble block);
-- the **chase law** (#7275): the `walkSpd < blubbaSpd < fastSpd` inequality on
-  CFG, plus two deterministic `step()` replays of the real arrival — a green
-  runner opens the gap (measured +54.9 px by tick 120, never caught inside the
-  window) and a foot runner is caught (measured tick 251, gap shrinking from
-  the first ticks): stalling is taxed, thinking is answerable;
+- the **chase law** (#7275) and its **pressure curve** (#7382): the
+  `walkSpd < blubbaSpd < fastSpd` inequality on CFG, the ramp cap pinned
+  strictly inside the band, plus two deterministic `step()` replays of the
+  real arrival — the band measured at EVERY tick's displacement through the
+  real `step()` (never read off CFG): a green runner opens the gap (measured
+  +49.6 px by tick 120 under the ramp, never caught inside the window) and a
+  foot runner is caught (measured tick 204 — the flat chase caught at 251, so
+  the ramp taxes stalling 47 ticks harder) on the climbed ramp (~1.43), the
+  curve monotonic on the way: stalling is taxed, thinking is answerable;
 - the **Blubba timing law** (#7288, superseding #7290's first work-scaled
   budget): COVERAGE — `blubbaAt = workBudget(roster, boss) = ⌈1.5 × 700 ×
   units⌉` on every cave (cave 1 included; the boss counts as 3 trap cycles),
@@ -147,9 +159,15 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    (#7224: `BASE_PAY[kind] × CHAIN_LADDER`, the shape the arcade uses — the
    values themselves are still ours, the real per-enemy table is undocumented);
    the chase speed (#7275): 2.05 → 1.3, chosen so the law
-   `walkSpd < blubbaSpd < fastSpd` holds — the inequality and both chase
-   replays are pinned in bobcheck, but 1.3 itself is still our number, not
-   the ROM's. The first work-scaled budget shipped per #7290 (a flat
+   `walkSpd < blubbaSpd < fastSpd` holds — and the chase is no longer a flat
+   cruise: the **pressure curve CLOSED by #7382** climbs from 1.3 toward 1.45
+   on the stall clock since arrival (measured 240t window; cap pinned
+   strictly inside the band; every-tick displacement, monotonicity and
+   catch-on-the-ramp pinned in bobcheck, one new mutant). What remains ours:
+   the ROM's own numbers — the curve's shape is measured inside the pinned
+   laws, never transcribed (the lane law allows no network beyond GitHub /
+   npm), flagged for Jon like the rest of this section. The first
+   work-scaled budget shipped per #7290 (a flat
    900/enemy, with the anti-shrink floor and the measured-pace proof); #7288
    then measured the constant — the worst honest cost-per-enemy is 679 t
    (cave 5) and the pilot's own clean pace agrees at 715 — added the boss
@@ -237,7 +255,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 72 checks
+npm run bobcheck            # Node, 81 checks
 npm run bobcheck -- --mutate  # + 12 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)

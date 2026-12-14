@@ -451,10 +451,12 @@ export function decide(gs, idx = 0) {
             let score = 0
             let diedAt = -1
             let lastDoor = 0
-            // Blubba moves at 1.3 — faster than any walk — so a 30-tick
-            // lookahead is too short to route around him: roll 45 (the
-            // rollout reads his live position, so the deeper roll stays
-            // correct under the chase law, just more conservative).
+            // Blubba enters at 1.3 and climbs the pressure curve toward
+            // 1.45 on the stall clock (#7382) — faster than any walk — so a
+            // 30-tick lookahead is too short to route around him: roll 45
+            // (the rollout steps the REAL sim, so it reads his live position
+            // AND his ramp — the deeper roll stays correct under the chase
+            // law, just more conservative).
             for (let k = 0; k < 45; k++) {
                 step(c, roll(cand))
                 const cp = c.players[idx]

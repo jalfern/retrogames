@@ -22,6 +22,10 @@
 //     fairness law (#7275): walkSpd < blubbaSpd < fastSpd — faster than
 //     any walk, so stalling still costs a life; slower than the green
 //     power, so a thinking player answers the chase instead of fleeing it.
+//     His chase is a pressure curve (#7382): speed climbs from blubbaSpd
+//     toward blubbaRampCap — strictly under fastSpd, so the band holds at
+//     EVERY tick — on the stall clock since arrival: stalling compounds,
+//     thinking never feeds the ramp.
 //     His timing is the measured law (#7288, levels.js workBudget): the
 //     budget covers the cave's work (roster × worst cost-per-enemy × 1.5),
 //     so HE lands after honest clearers finish, never mid-clear; and the
@@ -59,6 +63,17 @@ export const CFG = {
     // two step() replays. The old 2.05 outran EVERY player speed, which
     // made arrival a death sentence: it punished thinking, not stalling.
     blubbaSpd: 1.3,
+    // The pressure curve (#7382): the chase is not a flat cruise. Speed
+    // climbs from blubbaSpd toward blubbaRampCap on the STALL CLOCK since
+    // arrival (lingerT - blubbaNext) — it freezes while a chain is live, so
+    // thinking never feeds the ramp, only stalling does. The cap stays
+    // strictly below fastSpd: the fairness band holds at EVERY tick of the
+    // chase, so a green-power runner still answers the chase at peak
+    // pressure. The window is the measured close-on geometry, not a guess:
+    // the foot replay's noose closes (<30px) at 127t and the flat chase
+    // caught at 251t — the ramp peaks where the flat law used to catch.
+    blubbaRampCap: 1.45,
+    blubbaRampTicks: 240,
     // The escape promise (#7288): the warn leads Blubba by hurryTicks, and
     // hurryTicks >= worst door walk (265t, the cave 45/51/78 floor corners)
     // + 30t reaction slack — run at HURRY UP! and the door is always beaten,
@@ -94,7 +109,7 @@ export function makeGame(seed = 0, { players = 1 } = {}) {
         seed, playersN: Math.max(1, Math.min(2, players)),
         tick: 0, score: 0, lives: 3, level: 0, chain: 0, letterProg: 0,
         kills: 0, end: null, events: [], _nextId: 1, upTo: CFG.extraLife,
-        levelPhase: 'play', phaseT: 0, lingerT: 0, blubbaWarned: false, bubbleSeq: 0,
+        levelPhase: 'play', phaseT: 0, lingerT: 0, blubbaWarned: false, blubbaHeated: false, bubbleSeq: 0,
         blubbaNext: 0, players: [], bubbles: [], enemies: [], items: [], blubbas: [],
         door: { x: 0, y: 0, open: false },
     }
@@ -118,6 +133,7 @@ export function startLevel(gs, level) {
     gs.items = []
     gs.blubbas = []
     gs.blubbaWarned = false
+    gs.blubbaHeated = false
     gs.blubbaNext = gs.lv.blubbaAt
     gs.door = { x: (gs.lv.door.col * CELL + half), y: platTop(gs.lv.door.row) - 12, open: false }
     gs.players = []
@@ -551,8 +567,23 @@ function updateBlubba(gs) {
         const p = nearestPlayer(gs, b)
         if (!p) continue
         const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1
-        b.x += (dx / d) * CFG.blubbaSpd
-        b.y += (dy / d) * CFG.blubbaSpd
+        // The pressure curve (#7382): climb toward the cap on the stall
+        // clock since arrival — the clock pauses with a live chain, so the
+        // ramp pauses with it. b.spd / b.dx / b.dy ride for the renderer's
+        // tell (speed lines against the heading, the heated core); the sim
+        // owns the number, the frame never fakes one.
+        const chaseT = Math.max(0, gs.lingerT - gs.blubbaNext)
+        const ramp = Math.min(1, chaseT / CFG.blubbaRampTicks)
+        const spd = CFG.blubbaSpd + (CFG.blubbaRampCap - CFG.blubbaSpd) * ramp
+        b.spd = spd
+        b.dx = dx / d
+        b.dy = dy / d
+        if (!gs.blubbaHeated && ramp >= 0.5) {
+            gs.blubbaHeated = true
+            gs.events.push({ type: 'blubbaHeat' })
+        }
+        b.x += (dx / d) * spd
+        b.y += (dy / d) * spd
         if (p.invuln <= 0 && d < 12) killPlayer(gs, p, 'blubba')
     }
 }
