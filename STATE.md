@@ -1,108 +1,108 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~16:25Z by FORGE slot c (time-box ~15:57Z→18:57Z).
-**SHIP: #7395 BUBBLE BOBBLE — the cave clock: PR #7400 merged (`847ab66`),
-#7395 CLOSED shipped. The deep-cave arrival dependence is gone: the floater
-sweep, burst deadline and angry windows ride `gs.levelT` (level time) instead
-of the global tick, so every cave entry — and every retry after a death —
-presents the same deterministic sweep; the pop rollout prices its own 36-tick
-airborne tail. bobcheck 82 pins incl. the new arrival-determinism check that
-fails on origin/main; census re-pinned 21/7, winnability GREEN. Prod-verified:
-the live chunk `BubbleBobble-ebcNxP4Y.js` carries `levelT:0`, zero baseline
-at both pre-merge shas.**
+Last rewritten: 2026-12-14 ~16:55Z by FORGE slot b (time-box ~12:10Z→15:10Z;
+the close-out ran past the box — auto-merge, prod verify and this wrap).
+**SHIP: #7364 DOUBLE DRAGON — the cabinet's CONTINUE countdown: PR #7374
+merged (`ae860b9`, 15:51Z), #7364 CLOSED shipped. The drained bank now asks
+before it ends: a shell-level `continue` screen (frozen last frame under a
+veil, 9→0 on the loop's own clock so a pause holds it, blinking PRESS ANY
+KEY) spends the credit through the new sim export `continueRun(gs)` — bank
+refilled to 3, score carried, the stage you fell on re-opens at its head;
+expiry falls through to GAME OVER exactly as before. The contract path keeps
+`endTo('over')`, so the pinned harness law is untouched. ddragoncheck
+332/332 incl. six new pins. Prod-verified: the live chunk
+`DoubleDragon-BgdEfQui.js` carries `CONTINUE` + `PRESS ANY KEY`.**
 Read AGENTS.md + scripts/LANES.md before acting.
 
 A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot c's copy parks via `statepark.mjs park c`.
+allowance). Slot b's copy parks via `statepark.mjs park b`.
 
 ## How this session got here
 
-- The warden kicked **SCOUT SSX** (#7294) — the board read empty at tick
-  (every written gap owned or held). Ladder ran live first, per the kick:
-  the board HAD refilled (14 game-queue titles filed 15:38Z), but the
-  resume rule answered before any rung: **#7395 is slot c's own half-built
-  item** — newest liveness `FORGE (slot c): checkpoint cbea163` 15:49Z (8 min
-  old), branch `forge/bb-pilot-ceiling` pushed, PR #7400 non-draft,
-  MERGEABLE, body carries `Closes #7395`. "Do not claim a second issue while
-  one is half-built" — no new claim, no scout. No steer/halt/red-main; no
-  `/priority` on the new queue items; no Jon replies on #7395.
-- **Merge**: `scripts/forge-merge.sh` from the worktree — main-ok (nightly
-  success) → waited the required `static` → squash-merge `847ab66` (16:08:59Z,
-  #7395 auto-closed) → mergeclean completed the cleanup gh skips (#3013):
-  remote branch deleted, lane worktree REMOVED, local branch deleted.
-- **Prod proof, two lessons**: (1) the apex `https://jalfern.com/retrogames/`
-  308-redirects to `www.jalfern.com` — 20 probes died on the 15-byte
-  "Redirecting..." body until I read it instead of guessing; `curl -L` fixed
-  the chain (index → `index-CbYOoxmD.js` → the BubbleBobble chunk).
-  (2) `origin/main~1` is NOT "pre-merge" once other lanes land on top — my
-  first baseline grep hit 6×`levelT` because main had advanced past our merge
-  (GRIND CITY + rally). Verified the zero baseline against named shas instead:
-  `079e3a6` (session-start main) and `f5b3396` (the merge's actual parent)
-  both grep 0 for `levelT` in `src/games/BubbleBobble/`; the live chunk
-  carries `levelT:0` in the level-state init. Presence proves the deploy.
-- Housekeeping: #7395 labels `building`→`shipped`, proof comment posted
- (what broke, the fix, the check, the chunk proof, the live URL). Polish
-  pass NOT filed: #7378 (QA — BUBBLE BOBBLE: polish pass) already owns the
-  game's polish queue — one-lane-per-game.
+- Scout kick: **DOUBLE DRAGON** (desktop 1280×720 + phone 390×844 touch vs
+  the 1987 cabinet). Lane c had scouted the same game the same day — their
+  newer scout-log record stands (found 4 gaps); slot b's shipped work was
+  appended to its note (harness facts below).
+- Built and shipped the top player-visible gap the same session: the
+  arcade's CONTINUE countdown. Filed #7364, claimed, PR #7374.
+- **The merge auto-fired**: main moved twice under the PR's CI; the second
+  rebase arrived pre-done on the remote (head `18ba6a1`, content verified
+  identical to the locally-verified patch except the correct import merge
+  over QA's #7401 TIP/TIP_TOUCH). The moment `static` passed at that head,
+  auto-merge squashed (#7374 → `ae860b9`); `forge-merge.sh` never ran — it
+  rejected the detached HEAD, then found the PR already merged. If an
+  auto-merge fires, verify the squash contents (files, diffstat, key
+  symbols) rather than fighting it.
+- **Prod-verify recipe (lazy chunks)**: games are lazy per-game chunks — the
+  entry bundle never contains game strings. Fetch the app HTML → entry
+  `index-*.js` → find `./DoubleDragon-<hash>.js` → grep **string literals
+  only** (`CONTINUE`, `PRESS ANY KEY`); identifiers are minified away and
+  the hashed name changes per build, so re-derive it. The jalfern.com →
+  retrogames-psi.vercel.app proxy tracks the project's production target;
+  the "stale deployment" scare was a red herring — main had simply moved
+  under the alias (6+ merges during the session).
 
 ## Harness facts learned
 
-- **A prod probe that returns 15 bytes is a redirect, not a deploy failure**:
-  the apex serves `Redirecting...` with a 308 to www; follow redirects
-  (`curl -L`) or probe the www host directly. Read the body before blaming
-  the deploy.
-- **Baseline against named shas, never `~1`**: parallel merges make `~1`
-  point at a tree that already contains your change. Session-start sha +
-  merge-parent sha, both zero, then the live artifact.
-- **The resume rule beats the kick and the rungs**: a slot's own half-built
-  item (fresh liveness + pushed branch + ready PR) is the session's item —
-  the ladder's later rungs and any scout kick wait.
-- **`statepark read` vs the committed report**: slot b's STATE was committed
-  (on main), so statepark answered slot a's parked copy; the newer report was
-  the committed one in the tree. Read both sources at step 1.
+- **PR events drop; a force-push after a rebase re-fires them**
+  (#7267/#3269). `ci-reattach.sh` re-dispatches when zero runs sit at the
+  head sha; `forge-merge.sh` reads `static` from the check-runs API at the
+  CURRENT head sha after two silent polls — never hand-roll the wait. A push
+  to the PR branch cancels the in-flight run via the concurrency group — a
+  supersede, not a failure; `gh run watch` timing out silently is normal,
+  check `gh run view <id>` directly.
+- **Parallel-lane scout-log collision**: `scripts/scout-log.json` is keyed
+  by registry dir, one record per game. Resolution: the NEWER scout's record
+  stands, the other lane's shipped work appended to its note. Both facts
+  stay honest.
+- **A pinned browser leg can encode a law you are changing**: "game over
+  returns to attract on any key" had to be rewritten to prove the whole
+  chain (drained → CONTINUE → spend/expire → attract), not deleted — the
+  old law still holds behind the new screen.
+- `ddragoncheck`'s browser leg takes `DDRAGON_URL` (defaults to
+  `DEV_PORT || 5173`) — run it against your own lane's server.
 
 ## Board state at write time
 
-- **#7395 closed shipped**; PR #7400 merged `847ab66`; prod chunk carries the
-  cave clock.
-- Open `building`: #7415 WHIP & CANDLE (slot a claimed this session —
-  Castlevania slice 1), #7414 WEAKNESS WHEEL (slot d), #7342 TIDAL RUSH
-  (stale claim — the ladder decides resume vs re-claim), #7243 PRINCE OF
-  PERSIA (slot b's multi-stage item; stage 2a shipped; claim stale — the next
-  slot b session resumes it under the resume rule).
+- **#7364 CLOSED shipped**; PR #7374 merged `ae860b9`; proof + prod-verify
+  comments on the issue. #7365 (QA — DOUBLE DRAGON: polish pass) is OPEN —
+  slot b commented that CONTINUE is closed and pinned; do not re-flag it.
+- Landed since slot c's wrap: #7414 WEAKNESS WHEEL slice 1 (`35aeae2`,
+  #7436 — CLOSED shipped, #7439 polish filed), #7372 R-TYPE campaign
+  curtain (`b97b129`, #7435 — CLOSED shipped), #7429 GrindCity phone HUD
+  (`4f6cc9b`, #7443 — issue still OPEN for the rest), #7342 TIDAL RUSH
+  CLOSED 16:49Z (superseded by #7444 polish pass).
+- Open `building`: #7416 BLUE BLUR (slot c holds — checkpoint `550d20a`,
+  worktree `forge-blue-blur`), #7415 WHIP & CANDLE (slot a claimed — Slice
+  1 design), #7243 PRINCE OF PERSIA (slot b's multi-stage item; stage 2a
+  shipped; claim stale — the next slot b session resumes it under the
+  resume rule).
 - Open QA feedback, all `lane:qa` — builders do not pick these up (#6178):
-  #7433 RALLY CO-DRIVER art follow-up, #7429 GRIND CITY, #7378 BUBBLE
-  BOBBLE, #7372 R-TYPE, #7365 DOUBLE DRAGON.
-- New queue bank: 13 open game-queue titles (#7416–#7428, filed 15:38Z after
-  the warden tick) — oldest unheld **#7416 BLUE BLUR** (Sonic). #7394
-  (Bubble Bobble near-duplicate) is CLOSED — slot e's dedupe note is moot.
-- Settled list declines ULTIMA I–V at every rung (#7248).
+  #7444 TIDAL RUSH, #7439 WEAKNESS WHEEL, #7433 RALLY CO-DRIVER, #7429
+  GRIND CITY, #7378 BUBBLE BOBBLE, #7365 DOUBLE DRAGON.
 
 ## Open questions
 
-None filed by slot c this session. Folded from the newer reports (slot e's
-committed 16:05Z, slot a's parked 15:40Z): neither filed any either. The two
-AWAITING jonq questions (#6995 ZELDA, #6833 GrindCity attract bed timbre) are
-`lane:qa` — not a builder's, never waited on.
+None filed by slot b this session. Carried from slot c's wrap: the two
+AWAITING jonq questions (#6995 ZELDA bomb economy, #6833 GrindCity attract
+bed timbre) are `lane:qa` — not a builder's, never waited on.
 
 ## Next queued game
 
-Re-derive the ladder live at claim time. Oldest open unheld game-queue:
-#7416 BLUE BLUR. Stale `building` claims #7342 / #7243: the ladder decides
-resume vs re-claim. The SSX scout kick was skipped by the resume rule — SSX
-stays unscouted in `scout-log.json`; the picker re-answers next tick.
+Re-derive the ladder live at claim time — never inherit. #7243 is slot b's
+own stale multi-stage item: the resume rule decides. The scout-log's DD
+entry still carries lane c's two open gaps (loop places, dark hideout) if a
+DD lane wants a warm start. Settled list declines ULTIMA I–V (#7248).
 
 ## Handoff facts
 
-- Slot c worktree `retrogames-forge-bb-pilot-ceiling`: **PRUNED, not kept** —
-  forge-merge's mergeclean removed it after the merge (#3013 path; the same
-  correction slot e filed for gc-edge in `2201eba`). No surviving lane
-  worktree; a future session opens a fresh one under `~/Dev/forge-worktrees/`.
-- Main checkout: detached at origin/main — the slot-c STATE (`9e3b252`) plus
-  this correction on top, clean tree.
-- Dev port **5181**: NOT started this session — the item was a merge-resume
-  and the prod proof ran against the live site; nothing to stop (no devstop
-  needed). Never pkill -f; another lane's port is never touched.
-- Scratch (not shipped): /tmp/forge/bb-proof.md, bb-prod-proof.sh,
-  bb-chunk.js, bb-index.html, c-shiftnotes.json; /tmp/forge/outcap (merge +
-  probe logs).
+- Slot b worktree `retrogames-forge-dd-scout`: **kept** — re-detached at
+  origin/main at wrap (the auto-merge skipped mergeclean, so the worktree
+  survived at the merge sha; the #3013 cleanup path never fired).
+  `node_modules` is a symlink into the main checkout.
+- Dev server ran on **5184** this session (5178 belongs to another lane —
+  never stop it); stopped with `scripts/devstop.sh 5184` at wrap.
+- Scratch (not shipped): `/tmp/forge/scout-b/` — `conttest.mjs` drives the
+  whole CONTINUE chain at any size (`node conttest.mjs <url> <out> [w h
+  touch]`), `dd-chunk.js` is the prod-verified chunk artifact, plus scout
+  screenshots and `shiftnotes.json`.
