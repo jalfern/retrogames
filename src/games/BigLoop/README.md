@@ -25,11 +25,11 @@ TWO and RING THREE, so the shipped game is the whole line, win proven.
 
 ## Our own, not a copy
 
-SPURS (fast homing drones), HULKS (armored weavers, 3-shot fans), SKYRINGS
-(+500 to fly through), pillars, THE LONG. Attract demo IS the planner's full
-flight, loop included.
+SPURS (fast homing drones), HULKS (armored weavers, 3-shot fans), SPREAD ORBS
+(12 s of 3-way fire — the gift, not a target), SKYRINGS (+500 to fly through),
+pillars, THE LONG. Attract demo IS the planner's full flight, loop included.
 
-## The laws (all provable — `npm run bigloopcheck`, 52/52)
+## The laws (all provable — `npm run bigloopcheck`, 64/64)
 
 - **Committed fire.** Every enemy shot is a straight line committed at launch
   (`fireAimed`) — the check watches each bullet's velocity tick after tick:
@@ -43,7 +43,12 @@ flight, loop included.
   (`st.t`, which drives the weave phases) survive into the next ring.
 - **The damage law.** A static rider dies to committed fire (seed 0's first
   spur lands at tick 387); respawn is clean: origin, 96 ticks invulnerable,
-  world cleared.
+  world cleared — and death strips any spread still burning.
+- **The orb's gift.** Fly through a spread orb: 720 ticks (12 s) of 3-way fire
+  — wings at exactly ±2.2 u/s, the 14-shot cap holds, the volley still leaves
+  from one point — and the gun closes back to a single shot at expiry. The orb
+  gives no score, bullets pass through it, and the zone hop carries the gift
+  across. (`SPREAD_TICKS`/`SPREAD_VX`, #7474 item 3.)
 - **Winnability.** The planner (`planner.js` — glide-sim lane search, boss
   predictive aim) wins the whole game headless on seeds 0/7/9: three full
   2π loops, three THE LONG kills, `won`.
@@ -54,7 +59,7 @@ flight, loop included.
   / `stateHash(st)`. Input `{x, y, shoot}` in −1..1.
 - `planner.js` — the autopilot brain; also the attract demo. Pure, deterministic.
 - `art.js` — palettes + all drawing (`drawWorld`, `drawTitle`).
-- `sounds.js` — eight synthesized voices through `audioController`.
+- `sounds.js` — nine synthesized voices through `audioController`.
 - `attract.js` — attract messages.
 - `index.jsx` — the shell: accumulator loop, keys (arrows + Space/X/Z),
   VirtualControls, PauseOverlay, `exposeGame` (id `big-loop`, snapshot/restore),
