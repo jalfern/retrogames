@@ -47,10 +47,10 @@ const { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, chainPay, CHAIN_PAY, CHAIN_LADDER
 async function fresh() {
     const sim = await import(`../src/games/BubbleBobble/sim.js?c=${Date.now()}${Math.random()}`)
     const planner = await import(`../src/games/BubbleBobble/planner.js?c=${Date.now()}${Math.random()}`)
-    return { ...sim, plan: planner.plan, decide: planner.decide }
+    return { ...sim, plan: planner.plan, decide: planner.decide, floatPath: planner.floatPath }
 }
 const S = await fresh()
-const { makeGame, step, CFG } = S
+const { makeGame, step, CFG, floatPath } = S
 
 // ---------------------------------------------------------------- geometry ----
 // independent reachability: stand cells, walks, falls, 2-row jumps,
@@ -803,6 +803,50 @@ console.log('boss hunt (#7321)')
     ok(hits >= 3, 'the boss hunt lands all three direct hits on L20', `hits=${hits}`)
     ok(deaths <= 1, 'L20 is cleared with at most the measured entry graze', `deaths=${deaths}`)
     ok(clearedAt >= 0, 'L20 clears inside 12000 ticks', `clearedAt=${clearedAt}`)
+}
+
+// ------------------------------- floater prediction law (#7441) ------------
+console.log('floater prediction law (#7441)')
+{
+    // floatPath() claims to replicate sim.js's float branch exactly, and the
+    // hunt rides that prediction for 170 ticks. Pin the claim directly: rig a
+    // lone floater, run the REAL sim with no input, and compare its true
+    // (x, y) against the predicted path tick for tick — the calm leg, then
+    // the angry leg across the #7335 calm boundary (angryUntil mid-run).
+    // The outcome pins cannot catch a wrong sweep period: mis-prediction
+    // only mis-times the pilot's jumps, and the wall clamps plus the
+    // generous ceiling/death/pulp budgets absorb it (#7441: the 64 -> 48
+    // mutant survived all 95 pins). Phase error compounds — at t=320 the
+    // two periods sit 1.7 rad apart, tens of pixels of drift.
+    const sweep = (angry, ticks) => {
+        const gs = makeGame(0)
+        gs.players[0].invuln = 9999
+        gs.enemies = [{
+            id: 903, kind: 'zenchan', x: W / 2, y: FIELD_Y0 + 2 * CELL,
+            dir: 1, state: 'float', trapT: 0, angry, snail: false,
+            hp: 1, span: { row: 2, c0: 0, c1: COLS - 1 }, phase: 7, diveT: 0,
+            home: { x: 0, y: 0 }, angryUntil: gs.levelT + (angry ? 100 : 0),
+        }]
+        gs.bubbles = []; gs.items = []; gs.blubbas = []
+        gs.levelPhase = 'play'
+        gs.door.open = false
+        const tick0 = gs.levelT
+        const path = floatPath(gs.enemies[0], tick0, ticks)
+        const actual = []
+        for (let i = 0; i < ticks; i++) {
+            step(gs, {})
+            actual.push({ x: gs.enemies[0].x, y: gs.enemies[0].y })
+        }
+        let maxErr = 0
+        for (let i = 0; i < ticks; i++) {
+            maxErr = Math.max(maxErr, Math.abs(actual[i].x - path[i + 1].x), Math.abs(actual[i].y - path[i + 1].y))
+        }
+        return maxErr
+    }
+    const calmErr = sweep(false, 320)
+    ok(calmErr === 0, 'floatPath replicates the calm sweep exactly (period 64)', `maxErr=${calmErr}`)
+    const rageErr = sweep(true, 200)
+    ok(rageErr === 0, 'floatPath replicates the angry sweep and the #7335 calm boundary', `maxErr=${rageErr}`)
 }
 
 // ------------------------------------------- fruit decay law (#7378) -------
