@@ -8,7 +8,7 @@ import { attractFrame, estWidth, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { serveBall, tickPong, BASE_SPEED, PADDLE_HEIGHT, BALL_SIZE, DIFFS, RANGES } from './sim.js'
 import { rallyVoice, serveEcho, wallVoice, scoreThud, detentVoice } from './voice.js'
-import { drawBlockScore, drawBlockTitle, titleFit } from './numerals.js'
+import { drawBlockScore, drawBlockTitle, scorePairCx, titleFit } from './numerals.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
 // PONG (#1473 batch 16) — the Feb port had no terminal, no restart and dice
@@ -502,17 +502,24 @@ const PongGame = () => {
                 // (12% of its height, 40px floor) so the score reads at a
                 // glance like the 1972 video circuit's, on any cabinet width.
                 const scoreH = Math.max(40, Math.round(state.height * 0.12))
-                drawBlockScore(ctx, state.width / 4, 12, state.left.score, scoreH, 'rgba(255, 255, 255, 0.85)')
-                drawBlockScore(ctx, 3 * state.width / 4, 12, state.right.score, scoreH, 'rgba(255, 255, 255, 0.85)')
+                // #7326 — the machine's band: ONE centered pair of faces at the
+                // top of the tube (the 1972 circuit's placement), not two quarter
+                // footnotes. Face and size unchanged (#3536/#5603); only the
+                // placement is the machine's. Pure draw call: no sim, seed or
+                // geometry change.
+                const band = scorePairCx(state.left.score, state.right.score, scoreH, state.width)
+                drawBlockScore(ctx, band.left, 12, state.left.score, scoreH, 'rgba(255, 255, 255, 0.85)')
+                drawBlockScore(ctx, band.right, 12, state.right.score, scoreH, 'rgba(255, 255, 255, 0.85)')
                 // #3576 — the target, on the table for the whole match (not only on the
-                // over card): a small label + the block-face digit, top-center under the
-                // numeral band. The 1972 table had none of this chrome; this is QA honesty
+                // over card): a small label + the block-face digit, under the band
+                // (the center belongs to the machine's pair), top-center of the field.
+                // The 1972 table had none of this chrome; this is QA honesty
                 // — the chip is the contract the match played, never a sixth seat.
                 if (state.range !== null && (!state.over || flashTicks > 0)) {
                     ctx.font = '10px monospace'
                     ctx.fillStyle = 'rgba(255, 210, 63, 0.55)'
-                    ctx.fillText('FIRST TO', state.width / 2, 66)
-                    drawBlockScore(ctx, state.width / 2, 70, state.range, 22, '#ffd23f')
+                    ctx.fillText('FIRST TO', state.width / 2, 12 + scoreH + 14)
+                    drawBlockScore(ctx, state.width / 2, 12 + scoreH + 18, state.range, 22, '#ffd23f')
                 }
                 // #3576 — the cap beat: the conceded edge blinks net-dash, one blink
                 // before the card lands (the win sting rings the same frame; the card
