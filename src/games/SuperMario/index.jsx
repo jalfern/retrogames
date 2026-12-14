@@ -71,6 +71,8 @@ const C = {
     coinDark: '#b07800',
     coinLight: '#fff3a6',
     goomba: '#9c5a1c',
+    goombaLight: '#c98036',
+    goombaDark: '#6b3a0c',
     goombaFoot: '#5c2e00',
     koopa: '#00a800',
     koopaShell: '#10a010',
@@ -2186,19 +2188,34 @@ const SuperMarioGame = () => {
             const x = px(e.x), y = px(e.y)
             if (e.squash > 0) {
                 ctx.fillStyle = C.goomba; ctx.fillRect(x, y + 10, 14, 6)
+                ctx.fillStyle = C.goombaLight; ctx.fillRect(x, y + 10, 14, 1)
+                ctx.fillStyle = C.goombaDark; ctx.fillRect(x, y + 14, 14, 2)
                 return
             }
             const step = Math.floor(e.anim / 8) % 2
+            // head + body base (silhouette unchanged), then the shade pass: a light
+            // cap row, a dark brow band over the eyes, side and under shade so the
+            // enemy reads as a volume and not two flat rects (#7282 art pass)
             ctx.fillStyle = C.goomba
             ctx.fillRect(x + 1, y, 12, 9)      // head
             ctx.fillRect(x, y + 6, 14, 4)      // body
+            ctx.fillStyle = C.goombaLight; ctx.fillRect(x + 2, y, 10, 2)
+            ctx.fillStyle = C.goombaDark
+            ctx.fillRect(x + 1, y + 2, 12, 1)  // brow band
+            ctx.fillRect(x + 1, y + 7, 12, 2)  // head under-shade
+            ctx.fillRect(x + 1, y + 2, 1, 5); ctx.fillRect(x + 12, y + 2, 1, 5) // head sides
+            ctx.fillRect(x, y + 6, 1, 4); ctx.fillRect(x + 13, y + 6, 1, 4)     // body sides
+            ctx.fillRect(x, y + 9, 14, 1)      // body under-shade
             // eyes
             ctx.fillStyle = C.white; ctx.fillRect(x + 2, y + 3, 3, 4); ctx.fillRect(x + 9, y + 3, 3, 4)
             ctx.fillStyle = C.black; ctx.fillRect(x + 3, y + 4, 1, 2); ctx.fillRect(x + 10, y + 4, 1, 2)
-            // feet
+            // feet: dark top edge seats them on the ground, base keeps the shuffle
+            ctx.fillStyle = C.goombaDark
+            if (step === 0) { ctx.fillRect(x, y + 10, 5, 1); ctx.fillRect(x + 9, y + 10, 5, 1) }
+            else { ctx.fillRect(x + 1, y + 10, 5, 1); ctx.fillRect(x + 8, y + 10, 5, 1) }
             ctx.fillStyle = C.goombaFoot
-            if (step === 0) { ctx.fillRect(x, y + 10, 5, 4); ctx.fillRect(x + 9, y + 10, 5, 4) }
-            else { ctx.fillRect(x + 1, y + 10, 5, 4); ctx.fillRect(x + 8, y + 10, 5, 4) }
+            if (step === 0) { ctx.fillRect(x, y + 11, 5, 3); ctx.fillRect(x + 9, y + 11, 5, 3) }
+            else { ctx.fillRect(x + 1, y + 11, 5, 3); ctx.fillRect(x + 8, y + 11, 5, 3) }
         }
 
         // Piranha plant: 12x26 sprite drawn from its animated top-left, clipped at the
