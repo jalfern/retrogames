@@ -305,12 +305,34 @@ r.check('the banner hands the sky over to the script', !!st, `phase=${(await pro
     const refusal = await waitEv((ev) => ev.type === 'denySeat' && ev.seat === 1, 200)
     r.check('deep east on seat one: the sector says NO in its own voice', !!refusal,
         refusal ? '' : JSON.stringify((await probe()).evLog.slice(-5).map((e) => e.type)))
-    // the tap-fire budget below expects the launch to be observable in the log
-    // AND the tube to have counted it: on a saturated CI box a single 50ms-poll
-    // can lose the frame that pushed the event, so grade both.
+    // #3968: the refusal's step and the own-sector tap must not share a frame
+    // window. The sim's fire edge-latch (fireHeld) eats a tap whose step still
+    // sees the latch UP: the refusal's own step raises it, and on a saturated
+    // box the driver's observe+click round-trip fits inside one frame gap, so
+    // the tap is consumed against the latch and NO event is ever pushed —
+    // "no launch" with fired 0 -> 0 and ev=[go, denySeat] (nightly
+    // 46214214175, after #3969's pre-stage wait). Settle first: wait for a
+    // full step AFTER the refusal's tick — that step carries no fire input, so
+    // the latch is down. Then tap, and re-tap while no launch is observable:
+    // a starved box may still drop the tap, and the check must grade the
+    // first real launch, never a silence. The log may already hold a launch
+    // the wait missed — check it before re-clicking, so a retry never spends
+    // a second interceptor on a tap that already fired.
+    if (refusal) {
+        for (let i = 0; i < 40; i++) {
+            if ((await probe()).tick > refusal.tick + 1) break
+            await wait(50)
+        }
+    }
     const fired0 = (await probe()).fired
-    await page.mouse.click(box0.left + (54 / 256) * box0.w, box0.top + (60 / 224) * box0.h)
-    const own = await waitEv((ev) => ev.type === 'ifire', 200)
+    let own = null
+    for (let attempt = 0; attempt < 3 && !own; attempt++) {
+        if (attempt > 0) own = (await probe()).evLog.find((ev) => ev.type === 'ifire') || null
+        if (!own) {
+            await page.mouse.click(box0.left + (54 / 256) * box0.w, box0.top + (60 / 224) * box0.h)
+            own = await waitEv((ev) => ev.type === 'ifire', 60)
+        }
+    }
     const fired = (await probe()).fired
     r.check('inside its own sector the partner fires freely', !!own && (own.bat === 0 || own.bat === 1) && fired > fired0,
         own ? `bat=${own.bat}` : `no launch — fired ${fired0} -> ${fired}, ev=${JSON.stringify((await probe()).evLog.slice(-5).map((e) => e.type))}`)
