@@ -69,6 +69,7 @@ const GAMES = [
     { id: 'hexwardens', path: '/hexwardens' }, // #6167: turn-based hex tactics, slice 1 — the field, the squad, the CPU warband
     { id: 'prince-of-persia-ex', path: '/prince-of-persia-ex' }, // #7243: the massive-upgrade PoP fork, stage 1 — one night court
     { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: the run-and-gun body, slice 1 — the scrapyard line
+    { id: 'capsule-chain', path: '/capsule-chain' }, // #7418: the side-scrolling flight body, slice 1 — the amber reach
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
     { id: 'blue-blur', path: '/blue-blur' },
 ]
@@ -196,6 +197,10 @@ const PATTERNS = {
     // and press down often enough to catch a slide. Pit deaths and restarts
     // are legal — the run keeps ticking and the hashes stay deterministic.
     'weakness-wheel': (i) => ({ right: i % 47 < 40, down: i % 61 < 6, a: i % 29 < 3, b: i % 17 < 4 }),
+    // #7418 slice 1: ride the right edge, stream the guns, sway the altitude
+    // and tap the speed bar now and then. Deaths are legal — the respawn
+    // keeps ticks flowing and the hashes stay deterministic.
+    'capsule-chain': (i) => ({ right: true, up: i % 61 < 10, down: i % 61 >= 30 && i % 61 < 38, a: i % 5 < 4, b: i % 199 < 2 }),
     // gentle air: mostly banked circles with periodic GO — free flight never
     // needs input; crashes are legal and respawn keeps ticks flowing.
 }

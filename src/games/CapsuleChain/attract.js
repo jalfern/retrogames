@@ -1,0 +1,18 @@
+// CAPSULE CHAIN attract copy — the single source of truth the shell renders
+// through <AttractMessage> and capsulechaincheck audits. One informational
+// line at a time, never over the HUD (ART.md rule 6).
+
+export const PRESS = 'PRESS ANY KEY OR TAP'
+
+export const MESSAGES = [
+    'CAPSULE CHAIN — THE AMBER REACH, SLICE 1',
+    'ARROWS FLY · A FIRES · B WALKS THE SPEED BAR',
+    'THE SPEED BAR SETS THE SCROLL — FAST REACHES SOONER, SLOW REACTS BETTER',
+    'ONE CAPSULE ON THE REACH — IT TURNS THE GUN INTO THE MISSILE',
+    'A WAYSHRINE WAITS AHEAD — THE "!" MEANS IT IS ABOUT TO OPEN',
+    'THREE HITS AND THE IDOL IS RUBBLE — OR FLY PAST IT AND PRAY',
+    'DEATH STRIPS THE CHAIN BACK TO THE GUN',
+    'REACH THE GATE AT THE END OF THE REACH',
+    'THE CHAIN GOES ON — PODS, SHIELD, BEAM COME NEXT',
+    'PRESS ? TO READ THE RULES',
+]

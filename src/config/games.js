@@ -249,6 +249,8 @@ const SkywardGame = lazy(() => import('../games/Skyward'))
 const KaratekaGame = lazy(() => import('../games/Karateka'))
 // WEAKNESS WHEEL: the run-and-gun body, slice 1 — pure sim + planner + art (#7414).
 const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
+// CAPSULE CHAIN: the side-scrolling flight body, slice 1 — pure sim + planner + art (#7418).
+const CapsuleChainGame = lazy(() => import('../games/CapsuleChain'))
 const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
 // BLUE BLUR: momentum sim + hills art + attract planner ride with the game (#7416).
 const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
@@ -1954,6 +1956,20 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first slice of the weakness wheel — a run-and-gun body in the spirit of Mega Man 2 (Capcom, NES, 1988), wholly our own: VOLT-9, a salvage runner in amber armor, runs THE SCRAPYARD LINE with a bolt cannon that drinks FINITE ammo refilled from pickup cells. The laws are the classic\'s and the body is ours: run, jump (the press is the edge — holding never re-fires), and the SLIDE (down + jump on the run — faster than a run, low profile, a spark trail behind). Three RUSTER walkers — rust-olive scrap bipeds with one red eye — hold the line; each takes exactly three hits and then bursts, dropping a cell. Three hazard-striped pits warn what waits below: fall in and the stage you died on restarts (the stage-death law — fresh body, fresh ammo, fresh garrison). Reach the gate at the end of the line and the stage is clear. The wheel itself — the stage-select map, the rival bosses, the weapon-get, the damage table that makes the order of your fights matter — is the next slices; this slice is the body that will carry them, and the autopilot that runs the line is the same brain the harness graduates on. All art and sound synthesized at runtime; the sim is pure and deterministic (the same pads hash-for-hash the same run), and the attract mode flies the same autopilot weaknesswheelcheck proves clears the line without a death.',
         controls: ['Arrows / d-pad: RUN — left and right along the line', 'SPACE / A: JUMP — the press is the edge; holding never re-fires it', 'X / FIRE: the bolt cannon — hold to keep firing, one ammo a bolt', 'HOLD DOWN + JUMP on the run: SLIDE — faster than a run, low profile, sparks', 'Ammo cells refill +6; a burst RUSTER drops +4 — the barrel caps at 16', 'Pits are death — the line you died on restarts', 'Reach the gate at the end of the line to clear the stage', 'Attract: the autopilot runs the line — any key or tap takes the seat', '?: pause and read the rules'],
+    },
+    {
+        path: '/capsule-chain',
+        pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [{ label: 'SPEED', code: 'KeyX' }], supports: ['dpad', 'full'], reason: 'the shmup seam: the thumb flies the 8-way and the finger owns the stream — hold A to fire, tap the face button to walk the speed bar; full offered (✕ FIRE · ○ SPEED, no verb lost)' },
+        builtBy: 'forge',
+        genre: 'shooter',
+        added: '2026-12-14',
+        visibility: 'private',
+        footer: 'none', // the game owns the canvas's bottom HUD strip (speed bar + chain chip) — the shared JALFERN.COM band painted over it (#4361 precedent)
+        component: CapsuleChainGame,
+        label: 'CAPSULE CHAIN',
+        theme: 'dark',
+        description: 'The first slice of the capsule chain — a side-scrolling flight in the spirit of Gradius (Konami, arcade, 1985), wholly our own: the SKYLARK rides THE AMBER REACH at dusk with the speed bar under the thumb — three notches (SLOW/CRUISE/FAST) set the scroll and the chime climbs with every step. The laws are the classic\'s and the body is ours: fly the 8-way, hold the trigger for the stream, and one glowing capsule on the reach turns the GUN into the MISSILE that seeks the eye-lens. One WAYSHRINE waits on its pillar — an angular idol, not a Moai head: the "!" tell, then it opens and fires aimed volleys on a deterministic clock; three hits and it is rubble, or fly past and pray. Death strips the chain back to the gun — in-place respawn, brief invincibility, the reach goes on. Reach the gate at the end of the reach and the stage is clear. The rest of the chain — the escort pods in their spring lag, the shield, the beam, the bomb, the branching routes — is the next slices; this slice is the body that will carry them, and the autopilot that runs the reach is the same brain capsulechaincheck proves clears it without a death. All art and sound synthesized at runtime; the sim is pure and deterministic (the same pads hash-for-hash the same run).',
+        controls: ['Arrows / d-pad: FLY — 8-way across the reach', 'SPACE / A: FIRE — hold for the stream', 'X / SPEED: walk the speed bar — SLOW → CRUISE → FAST, a chime per notch', 'The capsule turns the GUN into the MISSILE — one rung, one at a time', 'The wayshrine: the "!" tell, then open fire — three hits make it rubble', 'Death strips the chain back to the GUN — the reach goes on', 'Reach the gate at the end of the reach to clear', 'Attract: the autopilot runs the reach — any key or tap takes the seat', '?: pause and read the rules'],
     },
     {
         path: '/whip-candle',
