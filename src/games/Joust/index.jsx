@@ -21,7 +21,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { riderSprite, eggSprite, handSprite, stoneTile, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph } from './art.js'
+import { riderSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph } from './art.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
 const SIM_MS = FIXED_DT
@@ -196,6 +196,11 @@ const JoustGame = () => {
                     const w = Math.min(16, g.x1 - x)
                     // tile index picks the carve, so no two neighbours stamp alike (#5200)
                     ctx.drawImage(stoneTile(crumbled, heat, x >> 4), x, g.y, w, 8)
+                    // floating ledges carry the shadowed belly below the band, so
+                    // the slab reads as rock with depth against the sky, not a
+                    // girder (#7312 gap 2); the ground row sits on bedrock and
+                    // needs none
+                    if (g.y < GROUND_Y) ctx.drawImage(slabUnderside(crumbled, heat, x >> 4), x, g.y + 8, w, 3)
                 }
             }
             // eggs

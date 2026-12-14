@@ -16,7 +16,7 @@ import { plan, simCourse, bestCourse } from '../src/games/Joust/planner.js'
 import { SFX, SFX_IDS } from '../src/games/Joust/sounds.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/Joust/attract.js'
-import { stoneCarve, ridgeHeight } from '../src/games/Joust/art.js'
+import { stoneCarve, ledgeBelly, ridgeHeight } from '../src/games/Joust/art.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -575,6 +575,34 @@ const ATTRACT = {
     r.check('stoneTile draws from stoneCarve', artSrc.includes('const c = stoneCarve(ti)'))
 }
 
+// -------------------------------------- ledge belly, not girder (#7312 gap 2) ----
+// The cap carve (#5200) fixed the top face, but the slab still ended in one
+// flat dark row, so against the sky it read as a girder seen from the side.
+// The belly is the rock's shadowed underside: jagged break-off runs per tile,
+// never one full-width line. ledgeBelly is pure of the canvas, so it is
+// audited here the same way. Prove-it-can-fail: the w=16 mutant makes the
+// break-off one flat run, the seed mutant stamps every belly alike.
+{
+    let flatBad = 0, jagBad = 0, detBad = 0
+    const seen = new Set()
+    for (let ti = 0; ti < 16; ti++) {
+        const b = ledgeBelly(ti)
+        if (JSON.stringify(ledgeBelly(ti)) !== JSON.stringify(b)) detBad++
+        seen.add(JSON.stringify(b))
+        if (b.runs.some(([x0, x1]) => x1 - x0 >= 16)) flatBad++
+        const cover = b.runs.reduce((n, [x0, x1]) => n + (x1 - x0), 0)
+        if (b.runs.length < 2 || cover < 4 || cover > 12) jagBad++
+    }
+    r.check('no belly run spans the tile (the flat-band tell)', flatBad === 0, `${flatBad}/16 bad`)
+    r.check('the break-off edge is jagged: gapped runs, 4-12px covered', jagBad === 0, `${jagBad}/16 bad`)
+    r.check('the belly is deterministic per tile index', detBad === 0, `${detBad}/16`)
+    r.check('belly edges vary by position (no 16px stamp repeat)', seen.size >= 12, `${seen.size}/16 distinct`)
+    const jsx = readFileSync('src/games/Joust/index.jsx', 'utf8')
+    r.check('renderer draws the belly under floating ledges only', jsx.includes('if (g.y < GROUND_Y) ctx.drawImage(slabUnderside(crumbled, heat, x >> 4)'))
+    const artSrc = readFileSync('src/games/Joust/art.js', 'utf8')
+    r.check('slabUnderside draws from ledgeBelly', artSrc.includes('const b = ledgeBelly(ti)'))
+}
+
 // ridgeHeight is pure of the canvas, so the silhouette is audited here in Node
 // the same way as the sim and the carves: heights on 2px steps, deterministic,
 // peaks that actually vary (the old sawtooth repeated identical triangles
@@ -619,6 +647,8 @@ if (process.argv.includes('--mutate')) {
     const MUTANTS = [
         ['#5200 the seam reverts to a straight full-height mortar (girder)', 'src/games/Joust/art.js', 'const seam = [[seamC, 2], [seamC, 3], [seamC + seamStep, 4], [seamC + seamStep, 5], [seamC, 6]]', 'const seam = [[seamC, 2], [seamC, 3], [seamC, 4], [seamC, 5], [seamC, 6]]'],
         ['#5200 every tile stamps the same carve', 'src/games/Joust/art.js', 'let s = (Math.imul(ti + 1, 2654435761) >>> 16) >>> 0', 'let s = (Math.imul(1, 2654435761) >>> 16) >>> 0'],
+        ['#7312 the belly break-off reverts to one flat full-width run', 'src/games/Joust/art.js', 'const w = 1 + rnd(3)', 'const w = 16'],
+        ['#7312 every belly stamps the same edge', 'src/games/Joust/art.js', 'let s = (Math.imul(ti + 7, 2246822519) >>> 16) >>> 0', 'let s = (Math.imul(7, 2246822519) >>> 16) >>> 0'],
         ['#5200 the cap notch is zeroed (machined straight cap)', 'src/games/Joust/art.js', 'const nw = 2 + rnd(3)', 'const nw = 0'],
         ['#5952 the ridge reverts to a tiling single octave', 'src/games/Joust/art.js', 'const h = oct(41, 26, s % 7) + oct(9, 8, (s * 3) % 11)', 'const h = oct(9, 8, (s * 3) % 11)'],
         ['#5952 the ridge heights leave their 2px steps', 'src/games/Joust/art.js', 'return Math.round(h / 2) * 2', 'return Math.round(h)'],
