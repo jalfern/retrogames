@@ -738,26 +738,26 @@ export default function RallyCoDriver() {
             return (vis - d) / (vis * 0.35)
         }
 
-        // a road band between two named edges over the given samples, fog-faded
-        // at its mid-distance (the road literally stops existing at the cut)
-        const band = (pts, xa, ya, xb, yb, fill, vis) => {
-            if (pts.length < 2) return
+        // one road segment between two adjacent samples: a quad between the
+        // named edges of p and q, filled at the given fog alpha. Per-sample
+        // quads (instead of chunked bands) so the ribbon has no periodic seam:
+        // adjacent quads share their edge exactly, so at full alpha they tile
+        // with no AA line, and in the fade zone the residual edge contrast
+        // scales with the alpha and dies with the fog (#7433 critique 1)
+        const quad = (p, q, ka, kb, la, lb, fill, a) => {
+            const [x0, y0] = worldToScreen(ctx, cam.x, cam.y, p[ka], p[kb])
+            const [x1, y1] = worldToScreen(ctx, cam.x, cam.y, p[la], p[lb])
+            const [x2, y2] = worldToScreen(ctx, cam.x, cam.y, q[la], q[lb])
+            const [x3, y3] = worldToScreen(ctx, cam.x, cam.y, q[ka], q[kb])
             ctx.beginPath()
-            const [x0, y0] = worldToScreen(ctx, cam.x, cam.y, pts[0][xa], pts[0][ya])
             ctx.moveTo(x0, y0)
-            for (let i = 1; i < pts.length; i++) {
-                const [x, y] = worldToScreen(ctx, cam.x, cam.y, pts[i][xa], pts[i][ya])
-                ctx.lineTo(x, y)
-            }
-            for (let i = pts.length - 1; i >= 0; i--) {
-                const [x, y] = worldToScreen(ctx, cam.x, cam.y, pts[i][xb], pts[i][yb])
-                ctx.lineTo(x, y)
-            }
+            ctx.lineTo(x1, y1)
+            ctx.lineTo(x2, y2)
+            ctx.lineTo(x3, y3)
             ctx.closePath()
-            ctx.globalAlpha = fogAlpha((pts[0].d + pts[pts.length - 1].d) / 2, vis)
+            ctx.globalAlpha = a
             ctx.fillStyle = fill
             ctx.fill()
-            ctx.globalAlpha = 1
         }
 
         let cam = { x: 0, y: 0 }
@@ -991,17 +991,21 @@ export default function RallyCoDriver() {
             }
             ctx.globalAlpha = 1
 
-            // shoulders (gravel) and asphalt, chunked for the fog fade
-            const chunk = LITE ? 3 : 2
-            // stride 1 behind the car: the tail fade is per-sample there so the
-            // dissolve is smooth; ahead of it the coarser chunk stands
-            for (let i = 0; i < visIdx - 1; i += pts[i].d < 0 ? 1 : chunk) {
-                const j = Math.min(i + chunk, visIdx - 1)
-                const seg = pts.slice(i, j + 1)
-                band(seg, 'lx', 'ly', 'cxL', 'cyL', '#1c1811', vis)
-                band(seg, 'cxR', 'cyR', 'rx', 'ry', '#1c1811', vis)
-                band(seg, 'cxL', 'cyL', 'cxR', 'cyR', '#252932', vis)
+            // shoulders (gravel) and asphalt: stride-1 quads with the smooth
+            // fog alpha. The old chunked bands were per-chunk polygons with a
+            // mid-chunk alpha — adjacent chunks stepped in tone and their AA'd
+            // shared edges double-covered, which read as regular tick seams
+            // across the road (#7433 critique 1). Stride-1 also removes the
+            // old 1-sample chunk overlap behind the car.
+            for (let i = 0; i < visIdx - 1; i++) {
+                const p = pts[i], q = pts[i + 1]
+                const a = fogAlpha((p.d + q.d) / 2, vis)
+                if (a <= 0.02) continue
+                quad(p, q, 'lx', 'ly', 'cxL', 'cyL', '#1c1811', a)
+                quad(p, q, 'cxR', 'cyR', 'rx', 'ry', '#1c1811', a)
+                quad(p, q, 'cxL', 'cyL', 'cxR', 'cyR', '#252932', a)
             }
+            ctx.globalAlpha = 1
             // grain on the asphalt and the gravel (ART.md bar 3 — texture, not
             // flat fills): seeded speckle pinned to road distance scrolls with
             // the world and never shimmers. Two worn tyre lanes run darker down
