@@ -72,6 +72,19 @@ const ConsentGate = ({ defaultName = '', hasMic = true, onDecide }) => {
                 <div className="mt-1 text-center text-xs text-gray-400">
                     One answer per person — different humans on this phone each decide for themselves. Private research store, revocable anytime, nothing leaves this phone without a YES below.
                 </div>
+                {/* #2827: a friend asked "what's this?" gets an answer without losing the
+                    gate — the how-to (#2824) opens in a new tab, run and gate intact. */}
+                <div className="mt-2 text-center">
+                    <a
+                        id="consent-whats-this"
+                        href="/retrogames/join"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-[#39ff14] underline underline-offset-2 hover:text-[#7dff6a]"
+                    >
+                        What's this?
+                    </a>
+                </div>
                 <label htmlFor="consent-name" className="mt-4 block">
                     <span className="block text-xs text-gray-400">Who is playing?</span>
                     <input
