@@ -16,6 +16,22 @@ export const SFX = {
     ],
     death: [{ k: 'noise', d: 0.4, v: 0.4 }, { k: 'sweep', f0: 420, f1: 30, d: 0.5, w: 'sawtooth', v: 0.3 }],
     clear: [{ k: 'fanfare' }],
+    // slice 2: the bell's ring (a struck bronze partial pair over a click),
+    // the gift's grab (a rising grab), and the shield taking one for the plates
+    bell: [
+        { k: 'tone', f: 1046, d: 0.3, w: 'sine', v: 0.2 },
+        { k: 'tone', f: 1568, d: 0.22, w: 'sine', v: 0.1, delay: 0.01 },
+        { k: 'noise', d: 0.04, v: 0.06 },
+    ],
+    pickup: [
+        { k: 'tone', f: 523, d: 0.07, w: 'square', v: 0.15 },
+        { k: 'tone', f: 659, d: 0.07, w: 'square', v: 0.15, delay: 0.07 },
+        { k: 'tone', f: 784, d: 0.12, w: 'square', v: 0.17, delay: 0.14 },
+    ],
+    shieldpop: [
+        { k: 'sweep', f0: 320, f1: 960, d: 0.12, w: 'square', v: 0.16 },
+        { k: 'noise', d: 0.06, v: 0.1 },
+    ],
     over: [
         { k: 'tone', f: 294, d: 0.16, w: 'square', v: 0.2 },
         { k: 'tone', f: 233, d: 0.16, w: 'square', v: 0.2, delay: 0.18 },
