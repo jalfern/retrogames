@@ -292,7 +292,15 @@ const LEVEL_1 = buildLevel({
         { type: 'goomba', c: 110 }, { type: 'goomba', c: 124 }, { type: 'goomba', c: 125 },
         { type: 'koopa', c: 134 },
     ],
-    decor: { clouds: [8, 19, 27, 35, 44, 55, 67, 75, 83, 95, 108, 120, 133, 148], bushes: [3, 12, 23, 41, 60, 74, 92, 110, 130, 150],
+    // #7292 gap 2 — overworld mid-band density (cols 20-80): the ground line had
+    // a 16-col hole (24->40) with zero silhouettes and the sky held one cloud per
+    // view. Bushes close the hole in the hill-bush rhythm (30/35 between the big
+    // hill at 24 and the small at 40; 54/65 pair with 60/70, kept clear of the
+    // warp pipe at 57-58); clouds land every 4-6 cols so the 0.4-parallax window
+    // shows 2-3 at a time and the i%3 variants keep alternating. Adds only, at
+    // cols >= 20, so the pinned decor indices (cloud 0 = col 8, hill 0 = col 1)
+    // and every spawn-camera probe stay put. Pure decor: drawn behind the tiles.
+    decor: { clouds: [8, 19, 24, 27, 31, 35, 44, 49, 55, 61, 67, 71, 75, 83, 95, 108, 120, 133, 148], bushes: [3, 12, 23, 30, 35, 41, 54, 60, 65, 74, 92, 110, 130, 150],
         hills: [[1, 1], [15, 0], [24, 1], [40, 0], [52, 1], [70, 0], [82, 1], [100, 0], [118, 1], [138, 0], [150, 1], [168, 0]] },
 })
 
