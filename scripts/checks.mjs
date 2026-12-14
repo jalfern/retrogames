@@ -74,6 +74,10 @@ export const SCOPES = {
   // carries no browser leg.
   smileywall: { dirs: ['src/games/SmileyWall'], lint: ['lint:smileywall'], checks: [['smileywallcheck', true]], smoke: [] },
   bigloop: { dirs: ['src/games/BigLoop'], lint: ['lint:bigloop'], checks: [['bigloopcheck', true]], smoke: [] },
+  // LEAN MACHINE (#7424): the lean-and-weave bike — pure sim, seeded road,
+  // pinned traffic, gate clock. leanmachinecheck is Node-only (laws + mutants
+  // in one script), so static carries no browser leg.
+  leanmachine: { dirs: ['src/games/LeanMachine'], lint: ['lint:leanmachine'], checks: [['leanmachinecheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).

@@ -1,0 +1,225 @@
+// leanmachinecheck — LEAN MACHINE (#7424, slice 1) audited in plain Node,
+// no browser.
+//
+// The contract: sim.js is pure (deterministic ticks, all randomness from the
+// seed, JSON-copyable state), so the lean-to-steer transfer, the throttle/
+// brake laws, the pinned traffic schedule, the gate timer and the
+// winnability proof are all provable offline against the SAME code the tab
+// runs. Expectations are LITERAL numbers, not the sim's own constants — a
+// check that imports the number it audits cannot see the number change. The
+// attract autopilot IS the proof: plan() reaching the first gate clean is
+// the traversability law.
+
+import {
+    makeGame, step, stateHash, plan, debugPlace, relZ,
+    W, H, FIXED_DT, SEG_LEN, SEGS, LOOP, MAX_SPEED,
+    TIME_START, GATE_BONUS, GATE_SEGS, CAR_COUNT, CRASH_SPEED, CRASH_INVULN,
+} from '../src/games/LeanMachine/sim.js'
+import { Report } from './lib/harness.mjs'
+import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { plant, pull } from './lib/mutateguard.mjs'
+
+const r = new Report('leanmachinecheck')
+
+const NEUTRAL = {}
+const DT = 1 / 60
+const run = (s, pad, n) => { for (let i = 0; i < n; i++) step(s, pad) }
+
+// ---- literal constants (the rules, not the constants) ---------------------
+r.check('the frame is 640x360 at a fixed 60Hz step', W === 640 && H === 360 && FIXED_DT === 1000 / 60, `${W}x${H}`)
+r.check('the loop is 1200 segments of 200 units (240000 per lap)', SEGS === 1200 && SEG_LEN === 200 && LOOP === 240000, `${SEGS}x${SEG_LEN}`)
+r.check('top speed is 6000 u/s', MAX_SPEED === 6000, `${MAX_SPEED}`)
+r.check('the clock starts at 30s and a gate buys 12s', TIME_START === 30 && GATE_BONUS === 12, `${TIME_START}/${GATE_BONUS}`)
+r.check('there are three gates per lap, at segments 300/650/1000', GATE_SEGS.length === 3 && GATE_SEGS[0] === 300 && GATE_SEGS[1] === 650 && GATE_SEGS[2] === 1000, JSON.stringify(GATE_SEGS))
+r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${CAR_COUNT}`)
+{
+    const s = makeGame({ seed: 1 })
+    r.check('a fresh run: tick 0, playing, stopped, centre, 30s on the clock',
+        s.tick === 0 && s.phase === 'play' && s.speed === 0 && s.x === 0 && s.lean === 0 && s.timeLeft === 30 && s.score === 0 && s.checks === 0,
+        JSON.stringify({ tick: s.tick, speed: s.speed, x: s.x, timeLeft: s.timeLeft }))
+    r.check('the traffic schedule is pinned: 24 cars, literal speed band, on-road lanes',
+        s.cars.length === 24 && s.cars.every((c) => c.speed >= 2200 && c.speed <= 3800 && Math.abs(c.x) <= 0.75),
+        JSON.stringify(s.cars.map((c) => c.speed)))
+}
+
+// ---- the road is a deterministic curve strip --------------------------------
+{
+    const a = makeGame({ seed: 1 }).curve
+    const b = makeGame({ seed: 1 }).curve
+    const c = makeGame({ seed: 2 }).curve
+    r.check('the same seed builds the same road, verbatim', JSON.stringify(a) === JSON.stringify(b))
+    r.check('a different seed builds a different road', JSON.stringify(a) !== JSON.stringify(c))
+    r.check('no curve exceeds the 4-unit law', a.every((v) => Math.abs(v) <= 4), String(Math.max(...a.map(Math.abs))))
+    r.check('the wrap seam is straight at both ends', a[SEGS - 1] === 0 && a[0] === 0, `${a[SEGS - 1]},${a[0]}`)
+}
+
+// ---- the lean IS the steering (the contract) --------------------------------
+{
+    // spool up first: a bike that is not moving does not turn
+    const s = makeGame({ seed: 1 })
+    run(s, { up: true }, 90)
+    r.check('throttle spools the bike up (90 ticks > 3500 u/s)', s.speed > 3500, `${Math.round(s.speed)}`)
+    const x0 = s.x
+    run(s, { up: true, right: true }, 6)
+    r.check('early lean barely moves the bike — travel follows the ANGLE, not the key',
+        s.lean > 0.25 && s.lean < 0.4 && s.x - x0 < 0.04, `lean ${s.lean.toFixed(3)}, dx ${(s.x - x0).toFixed(4)}`)
+    run(s, { up: true, right: true }, 30)
+    r.check('full right lean drives the bike right (x grows, lean pinned at 1)',
+        s.lean === 1 && s.x > x0 + 0.15, `lean ${s.lean}, dx ${(s.x - x0).toFixed(3)}`)
+    // mirror: the same hold left is the exact reflection (same seed, same
+    // speed history — the only difference is the sign of the lean)
+    const m = makeGame({ seed: 1 })
+    run(m, { up: true }, 90)
+    run(m, { up: true, left: true }, 36)
+    r.check('left and right are exact mirrors (the transfer is symmetric)',
+        m.lean === -1 && Math.abs(m.x - (2 * x0 - s.x)) < 1e-9, `L ${m.x.toFixed(4)} R ${s.x.toFixed(4)}`)
+    // release settles the lean back to dead centre
+    run(s, { up: true }, 20)
+    r.check('a released lean settles to zero in 20 ticks', Math.abs(s.lean) < 0.01, `${s.lean.toFixed(4)}`)
+}
+
+// ---- throttle / brake --------------------------------------------------------
+{
+    // the speed laws are isolated from traffic (mercy ticks) and run from
+    // the start straight, so the literal rates are exact
+    const s = makeGame({ seed: 1 })
+    s.invuln = 99999
+    run(s, { up: true }, 30)
+    r.check('throttle adds exactly 2600 u/s per second (30 ticks = +1300)', Math.abs(s.speed - 1300) < 1e-6, `${s.speed}`)
+    debugPlace(s, 0, 0); s.speed = 5900
+    run(s, { up: true }, 30)
+    r.check('wide-open throttle pins at exactly the 6000 top speed', s.speed === 6000, `${s.speed}`)
+    debugPlace(s, 0, 0); s.speed = 6000
+    run(s, { down: true }, 30)
+    r.check('brake sheds exactly 5200 u/s per second (30 ticks = -2600)', Math.abs(s.speed - 3400) < 1e-6, `${s.speed}`)
+    debugPlace(s, 0, 0); s.speed = 1000
+    run(s, { down: true }, 30)
+    r.check('braking to a stop floors at exactly zero', s.speed === 0, `${s.speed}`)
+    run(s, NEUTRAL, 120)
+    r.check('a stopped bike stays stopped on neutral', s.speed === 0, `${s.speed}`)
+    debugPlace(s, 0, 0); s.speed = 4000
+    run(s, NEUTRAL, 45)
+    r.check('coast bleeds exactly 900 u/s per second with no input', s.speed === 3325, `${s.speed}`)
+}
+
+// ---- off-road drag -------------------------------------------------------------
+{
+    const s = makeGame({ seed: 1 })
+    s.speed = 5000
+    debugPlace(s, 5 * SEG_LEN, 1.5)
+    run(s, NEUTRAL, 120)
+    r.check('the dirt beyond the rumble drags the bike down', s.speed < 2000, `${Math.round(s.speed)}`)
+}
+
+// ---- traffic is pinned and moves at its own schedule ---------------------------
+{
+    const s = makeGame({ seed: 1 })
+    const car = s.cars[0]
+    const d0 = car.dist, v0 = car.speed
+    step(s, NEUTRAL)
+    r.check('a traffic car advances by exactly speed/60 per tick', Math.abs(((car.dist - d0 + LOOP) % LOOP) - v0 * DT) < 1e-6, `${car.dist - d0}`)
+    const vBefore = s.cars.map((c) => c.speed)
+    run(s, NEUTRAL, 600)
+    r.check('traffic speeds never drift (the schedule is pinned)', s.cars.every((c, i) => c.speed === vBefore[i]), `${s.cars[0].speed}`)
+}
+
+// ---- the crash costs -----------------------------------------------------------
+{
+    const s = makeGame({ seed: 1 })
+    const car = s.cars[0]
+    debugPlace(s, car.dist - 100, car.x)
+    s.speed = 3000
+    let hit = false
+    for (let i = 0; i < 60 && !hit; i++) { step(s, { up: true }); if (s.stats.crashes === 1) hit = true }
+    r.check('contact with traffic happens', hit)
+    r.check('a crash costs down to the 600 u/s floor and grants mercy',
+        s.speed <= CRASH_SPEED && s.invuln >= CRASH_INVULN - 2 && s.stats.crashes === 1, `speed ${Math.round(s.speed)}, invuln ${s.invuln}`)
+    // mercy holds: park on another car while invulnerable — no second crash
+    const car2 = s.cars[1]
+    debugPlace(s, car2.dist - 100, car2.x)
+    run(s, { up: true }, 30)
+    r.check('mercy ticks refuse a second crash', s.stats.crashes === 1 && s.invuln === 59, `${s.stats.crashes}, invuln ${s.invuln}`)
+    // burn the mercy exactly down, then the next contact costs again
+    run(s, { up: true }, 59)
+    r.check('mercy expires to the tick', s.invuln === 0 && s.stats.crashes === 1, `invuln ${s.invuln}`)
+    debugPlace(s, car2.dist - 100, car2.x)
+    run(s, { up: true }, 30)
+    r.check('after mercy, contact costs again', s.stats.crashes === 2, `${s.stats.crashes}`)
+}
+
+// ---- the clock and the gates ---------------------------------------------------
+{
+    const s = makeGame({ seed: 1 })
+    run(s, NEUTRAL, 1801)
+    r.check('thirty seconds of doing nothing ends the run', s.phase === 'over' && s.done === true && s.timeLeft === 0, `${s.timeLeft}`)
+    r.check('a dead run stays dead', (step(s, { up: true }), s.tick === 1801 && s.phase === 'over'))
+}
+{
+    // the gate law, tick-exact: crossing adds exactly +12s minus the tick
+    const s = makeGame({ seed: 1 })
+    let crossed = null
+    for (let i = 0; i < 3600 && !crossed; i++) {
+        const t0 = s.timeLeft, c0 = s.checks
+        step(s, plan(s))
+        if (s.checks > c0) crossed = { d: s.timeLeft - t0, score0: s.score }
+    }
+    r.check('the autopilot reaches the first gate inside the clock', crossed !== null, `checks ${s.checks}, crashes ${s.stats.crashes}`)
+    if (crossed) {
+        r.check('a gate buys exactly +12s (minus the tick it landed on)', Math.abs(crossed.d - (GATE_BONUS - DT)) < 1e-9, `${crossed.d}`)
+        r.check('the gate was reached with time in hand and clean', s.timeLeft > 5 && s.stats.crashes === 0, `timeLeft ${s.timeLeft.toFixed(1)}, crashes ${s.stats.crashes}`)
+    }
+    r.check('the winnable proof holds on eight seeds: the autopilot keeps the clock alive and keeps reaching gates', [1, 2, 3, 4, 5, 6, 7, 8].every((seed) => {
+        const g = makeGame({ seed })
+        for (let i = 0; i < 3600; i++) step(g, plan(g))
+        return g.phase === 'play' && g.timeLeft > 3 && g.checks >= 2
+    }))
+}
+
+// ---- score and the overtake ------------------------------------------------------
+{
+    const s = makeGame({ seed: 4 })
+    for (let i = 0; i < 2400; i++) step(s, plan(s))
+    const expect = Math.floor(s.dist / 100) + s.stats.overtimes * 100 + s.checks * 500
+    r.check('score is distance + passes + gates, verbatim', s.score === expect, `${s.score} vs ${expect}`)
+    r.check('a full autopilot lap passes traffic', s.stats.overtimes >= 3, `${s.stats.overtimes}`)
+}
+
+// ---- determinism: seed + pads => the same run ------------------------------------
+{
+    const pads = (i) => ({ up: true, right: i % 97 < 30, left: i % 97 >= 55 && i % 97 < 75, down: i % 131 === 0 })
+    const a = makeGame({ seed: 7 })
+    for (let i = 0; i < 600; i++) step(a, pads(i))
+    const b = makeGame({ seed: 7 })
+    for (let i = 0; i < 600; i++) step(b, pads(i))
+    r.check('the same seed and pads hash equal, 600 ticks in', stateHash(a) === stateHash(b), `${stateHash(a)} vs ${stateHash(b)}`)
+    const c = makeGame({ seed: 8 })
+    for (let i = 0; i < 600; i++) step(c, pads(i))
+    r.check('a different seed diverges', stateHash(c) !== stateHash(a))
+    const j = JSON.parse(JSON.stringify(a))
+    r.check('the state is JSON-copyable (snapshot law)', j.cars.length === 24 && j.curve.length === SEGS)
+}
+
+// ---- mutants: prove the checks can fail ------------------------------------------
+if (process.argv.includes('--mutate')) {
+    const CHILD = 'scripts/leanmachinecheck.mjs'
+    const MUTANTS = [
+        ['steering bypasses the lean', 'src/games/LeanMachine/sim.js', 's.x += s.lean * TURN * grip * DT', 's.x += target * TURN * grip * DT'],
+        ['gates stop buying time', 'src/games/LeanMachine/sim.js', 's.timeLeft += GATE_BONUS', 's.timeLeft += 0'],
+        ['the road ignores its seed', 'src/games/LeanMachine/sim.js', 'const rng = mulberry32(seed)', 'const rng = mulberry32(1)'],
+        ['contact never costs', 'src/games/LeanMachine/sim.js', 'Math.abs(car.x - s.x) < HIT_DX', 'Math.abs(car.x - s.x) < -1'],
+    ]
+    let died = 0
+    for (const [name, file, from, to] of MUTANTS) {
+        const orig = readFileSync(file, 'utf8')
+        if (!orig.includes(from)) { r.check(`mutant anchor: ${name}`, false, file); continue }
+        plant(file, orig.replace(from, to))
+        const res = spawnSync(process.execPath, [CHILD], { encoding: 'utf8' })
+        if (res.status !== 0) { died++; r.check(`mutant dies: ${name}`, true) }
+        else r.check(`mutant dies: ${name}`, false, 'child passed despite the bug')
+        pull(file)
+    }
+    r.check(`all ${MUTANTS.length} mutants die`, died === MUTANTS.length, `${died}/${MUTANTS.length}`)
+}
+
+r.exit()

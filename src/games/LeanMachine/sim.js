@@ -1,0 +1,279 @@
+// LEAN MACHINE — the pure, audited simulation (#7424, slice 1).
+// Deterministic: every random the sim consumes comes from the seed, and the
+// state is JSON-copyable. The laws (the issue body is the spec): the lean IS
+// the steering — lean angle drives lateral travel and the sprite banks with
+// it; throttle/brake; traffic is a pinned, deterministic schedule; checkpoint
+// gates extend the countdown; the clock at zero ends the run. One stage, one
+// loop. All content ours — our rider, our road, our gates.
+// Verify with `npm run leanmachinecheck` (Node, no browser).
+
+export const W = 640
+export const H = 360
+export const FIXED_DT = 1000 / 60
+const DT = 1 / 60
+
+// ---- the road: a seeded curve strip, the same every run ------------------
+export const SEG_LEN = 200 // world units per segment
+export const SEGS = 1200 // the loop is 1200 segments
+export const LOOP = SEGS * SEG_LEN // 240000 world units per lap
+const CURVE_MAX = 4
+
+// ---- the bike ------------------------------------------------------------
+export const MAX_SPEED = 6000 // world units per second, wide open
+const ACCEL = 2600
+const BRAKE = 5200
+const COAST = 900
+const OFFROAD_MAX = 1400
+const OFFROAD_DRAG = 3800
+const LEAN_IN = 3.2 // lean per second while leaning into a hold
+const LEAN_OUT = 4.2 // lean per second while settling back
+const TURN = 1.7 // road-widths per second at full lean, full speed
+const CENTRIFUGAL = 0.3 // outward push per curve unit at full speed
+
+// ---- traffic: a pinned schedule ------------------------------------------
+export const CAR_COUNT = 24
+const CAR_SPEED_MIN = 2200
+const CAR_SPEED_MAX = 3800
+const LANES = [-0.62, -0.22, 0.22, 0.62]
+const HIT_DZ = 260 // world units of overlap that counts as contact
+const HIT_DX = 0.3 // road-widths of lateral overlap that counts as contact
+
+// ---- the clock and the gates ----------------------------------------------
+export const TIME_START = 30 // seconds on the clock at the start
+export const GATE_BONUS = 12 // seconds a gate adds
+export const GATE_SEGS = [300, 650, 1000] // gate positions, in segments
+
+// ---- the crash -------------------------------------------------------------
+export const CRASH_SPEED = 600 // what contact costs you
+export const CRASH_INVULN = 90 // ticks of mercy after a crash
+
+function mulberry32(a) {
+    return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0
+        let t = Math.imul(a ^ (a >>> 15), 1 | a)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+}
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
+
+// The curve strip: straight runs broken by eased curve runs, so the road
+// never kinks. The strip is a loop — the tail is forced straight so the wrap
+// seam is clean.
+export function makeRoad(seed) {
+    const rng = mulberry32(seed)
+    const curve = new Array(SEGS).fill(0)
+    let i = 0
+    while (i < SEGS) {
+        i += 18 + Math.floor(rng() * 40) // a straight (curve stays 0)
+        if (i >= SEGS) break
+        const dir = rng() < 0.5 ? -1 : 1
+        const mag = 1 + Math.floor(rng() * CURVE_MAX)
+        const len = 24 + Math.floor(rng() * 30)
+        const ramp = Math.min(8, Math.floor(len / 3))
+        for (let k = 0; k < len && i < SEGS; k++, i++) {
+            let c = dir * mag
+            if (k < ramp) c = dir * mag * (k / ramp)
+            else if (k > len - 1 - ramp) c = dir * mag * ((len - 1 - k) / ramp)
+            curve[i] = Math.round(c * 100) / 100
+        }
+    }
+    for (let k = SEGS - 16; k < SEGS; k++) curve[k] = 0 // clean wrap seam
+    return curve
+}
+
+function makeCars(seed) {
+    const rng = mulberry32((seed ^ 0x9E3779B9) >>> 0)
+    const cars = []
+    for (let i = 0; i < CAR_COUNT; i++) {
+        const dist = Math.floor((i + 0.35 + rng() * 0.3) * (LOOP / CAR_COUNT))
+        cars.push({
+            dist,
+            x: LANES[Math.floor(rng() * 4)] + (rng() - 0.5) * 0.12,
+            speed: CAR_SPEED_MIN + Math.floor(rng() * (CAR_SPEED_MAX - CAR_SPEED_MIN)),
+            kind: Math.floor(rng() * 3),
+            ahead: dist < LOOP / 2, // relZ(pos=0, dist) > 0
+        })
+    }
+    return cars
+}
+
+export function makeGame({ seed = 1 } = {}) {
+    return {
+        seed: seed >>> 0,
+        tick: 0,
+        phase: 'play', // 'play' | 'over'
+        done: false,
+        pos: 0, // camera position on the loop, [0, LOOP)
+        dist: 0, // total distance ridden (never wraps — score and gates read it)
+        x: 0, // lateral offset in road-widths (|x| > 1 is off the tarmac)
+        lean: 0, // -1 .. 1; the lean IS the steering
+        speed: 0,
+        timeLeft: TIME_START,
+        checks: 0,
+        score: 0,
+        invuln: 0,
+        // juice timers (cosmetic; derived, never gameplay)
+        gateFlash: 0,
+        shake: 0,
+        blip: 0,
+        curve: makeRoad(seed),
+        cars: makeCars(seed),
+        stats: { crashes: 0, overtimes: 0 },
+    }
+}
+
+// Signed forward distance from the camera to a world position on the loop.
+export function relZ(pos, dist) {
+    let r = (dist - pos) % LOOP
+    if (r < 0) r += LOOP
+    return r > LOOP / 2 ? r - LOOP : r
+}
+
+export function curveAt(s) {
+    return s.curve[Math.floor(s.pos / SEG_LEN) % SEGS]
+}
+
+// One fixed tick. `pad` = { left, right, up, down, a }.
+export function step(s, pad) {
+    if (s.phase !== 'play') return s
+    s.tick++
+
+    // -- the lean: input ramps it, release settles it back ------------------
+    const target = (pad.right ? 1 : 0) - (pad.left ? 1 : 0)
+    const rate = target === 0 ? LEAN_OUT : LEAN_IN
+    s.lean += clamp(target - s.lean, -rate * DT, rate * DT)
+
+    // -- throttle / brake ----------------------------------------------------
+    if (pad.up) s.speed += ACCEL * DT
+    else if (pad.down) s.speed -= BRAKE * DT
+    else s.speed -= COAST * DT
+    if (Math.abs(s.x) > 1.05 && s.speed > OFFROAD_MAX) s.speed -= OFFROAD_DRAG * DT
+    s.speed = clamp(s.speed, 0, MAX_SPEED)
+
+    // -- the lean IS the steering ---------------------------------------------
+    // lateral travel is the lean angle times speed — a bike that is not
+    // moving does not turn, and the road's curve shoves you outward.
+    const grip = s.speed / MAX_SPEED
+    s.x += s.lean * TURN * grip * DT
+    s.x -= curveAt(s) * CENTRIFUGAL * grip * grip * DT
+    s.x = clamp(s.x, -2.2, 2.2)
+
+    // -- forward ----------------------------------------------------------------
+    const prevDist = s.dist
+    s.pos = (s.pos + s.speed * DT) % LOOP
+    s.dist += s.speed * DT
+
+    // -- the gates: crossing one extends the clock ------------------------------
+    for (let gi = 0; gi < GATE_SEGS.length; gi++) {
+        const g = GATE_SEGS[gi] * SEG_LEN
+        if (Math.floor((s.dist - g) / LOOP) > Math.floor((prevDist - g) / LOOP)) {
+            s.checks++
+            s.timeLeft += GATE_BONUS
+            s.gateFlash = 70
+        }
+    }
+
+    // -- traffic: the pinned schedule moves, contact costs speed ----------------
+    for (const car of s.cars) {
+        car.dist = (car.dist + car.speed * DT) % LOOP
+        const rel = relZ(s.pos, car.dist)
+        const ahead = rel > 0
+        if (car.ahead && !ahead) {
+            s.stats.overtimes++ // we passed it — score it
+            s.blip = 8
+        }
+        car.ahead = ahead
+        if (s.invuln <= 0 && rel > -60 && rel < HIT_DZ && Math.abs(car.x - s.x) < HIT_DX) {
+            s.speed = Math.min(s.speed, CRASH_SPEED)
+            s.invuln = CRASH_INVULN
+            s.stats.crashes++
+            s.shake = 20
+        }
+    }
+    if (s.invuln > 0) s.invuln--
+
+    // -- the clock ----------------------------------------------------------------
+    s.timeLeft -= DT
+    if (s.timeLeft <= 0) {
+        s.timeLeft = 0
+        s.phase = 'over'
+        s.done = true
+    }
+
+    s.score = Math.floor(s.dist / 100) + s.stats.overtimes * 100 + s.checks * 500
+    if (s.gateFlash > 0) s.gateFlash--
+    if (s.shake > 0) s.shake--
+    if (s.blip > 0) s.blip--
+    return s
+}
+
+// The attract autopilot AND the winnability proof: lean into the curve,
+// hold the centre line, give traffic room — and when a car is genuinely on
+// top of us, brake instead of weaving. Avoidance OVERRIDES line-holding:
+// the centre line is a luxury, the car is not. Deterministic — the same
+// seed flies the same line every run.
+export function plan(s) {
+    const c = curveAt(s)
+    const threats = []
+    let panic = false
+    for (const car of s.cars) {
+        const rel = relZ(s.pos, car.dist)
+        if (rel > 40 && rel < 3200 && Math.abs(car.x - s.x) < 1.6) {
+            threats.push({ rel, x: car.x })
+            if (rel < 900 && Math.abs(car.x - s.x) < 0.5) panic = true
+        }
+    }
+    // gap choice: sweep candidate lines and keep the one whose worst
+    // clearance from every threat is best — picking "the nearest car" alone
+    // could steer straight into the next one (#7424 seeds 1/3/8/10)
+    let xTarget = 0
+    if (threats.length) {
+        let nearest = threats[0]
+        for (const t of threats) if (t.rel < nearest.rel) nearest = t
+        let best = -Infinity
+        for (let cx = -0.9; cx <= 0.901; cx += 0.15) {
+            let m = Infinity
+            for (const t of threats) {
+                let d = Math.abs(cx - t.x) - 0.42 + (t.rel < 1200 ? 0 : 0.3)
+                // crossing penalty: reaching cx by passing through the
+                // NEAREST threat's lane is not a gap, it is a head-on
+                if (t === nearest && (t.x - s.x) * (cx - t.x) > 0) d -= 0.8
+                m = Math.min(m, d)
+            }
+            const score = m - Math.abs(cx - s.x) * 0.08 - Math.abs(cx) * 0.03
+            if (score > best) { best = score; xTarget = cx }
+        }
+    }
+    const leanCmd = clamp((xTarget - s.x) * 2.0 + c * 0.32, -1, 1)
+    const err = leanCmd - s.lean
+    return {
+        right: err > 0.1,
+        left: err < -0.1,
+        up: !panic && s.speed < MAX_SPEED * (1 - Math.abs(c) * 0.05),
+        down: panic && s.speed > 2600,
+    }
+}
+
+// Test hook: put the bike at a literal spot on the loop (the crash laws use
+// it to place a hit deterministically).
+export function debugPlace(s, dist, x) {
+    s.pos = ((dist % LOOP) + LOOP) % LOOP
+    s.x = x
+}
+
+// FNV-ish state hash over the gameplay fields (juice timers excluded — they
+// are cosmetic and derived).
+export function stateHash(s) {
+    let h = 0x811c9dc5
+    const put = (v) => { h = Math.imul(h ^ (Math.round(v * 100) | 0), 0x01000193) }
+    put(s.tick); put(s.pos); put(s.x); put(s.lean); put(s.speed)
+    put(s.timeLeft); put(s.checks); put(s.score); put(s.invuln)
+    put(s.stats.crashes); put(s.stats.overtimes)
+    h = Math.imul(h ^ (s.phase === 'over' ? 31 : 17), 0x01000193)
+    for (const car of s.cars) {
+        put(car.dist); put(car.x); put(car.speed); put(car.ahead ? 1 : 0)
+    }
+    return h >>> 0
+}

@@ -76,6 +76,7 @@ const GAMES = [
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: the vector maze, slice 1 — rooms, one shot, Evil Otto
     { id: 'big-loop', path: '/big-loop' }, // #7421: THE RUSH, slice 1 — rail, loop, THE LONG
     { id: 'save-the-families', path: '/save-the-families' }, // #7419: twin-stick horde, slice 1 — one room, two verbs
+    { id: 'lean-machine', path: '/lean-machine' }, // #7424: the lean-and-weave bike, slice 1 — the dusk ribbon
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -122,6 +123,8 @@ const PATTERNS = {
     // #7421: THE RUSH — the rider never stops moving (aimed fire commits at
     // launch, so a weaving rider is the dodge), firing most of the time.
     'big-loop': (i) => ({ a: i % 9 < 7, right: i % 151 < 45, left: i % 151 >= 100 && i % 151 < 145, up: i % 97 < 30, down: i % 97 >= 65 && i % 97 < 95 }),
+    // #7424: the lean-and-weave bike — hold the throttle, lean with the road.
+    'lean-machine': (i) => ({ up: i % 7 < 6, right: i % 89 < 30, left: i % 89 >= 45 && i % 89 < 65, a: i % 131 < 3 }),
     qbert: (i) => ({ left: i % 43 < 18 && i % 89 < 50, right: i % 43 >= 20 && i % 43 < 38, up: i % 29 < 14, down: i % 29 >= 15 && i % 29 < 28, a: i % 31 < 2 }),
     'comet-drift': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),
     'comet-drift-hd': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),
