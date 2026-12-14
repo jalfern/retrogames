@@ -77,6 +77,13 @@ const fold = (s) => norm(s).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').tri
 // Evidence (#3553, 2026-11-26): ADVENTURE scored 13 on never-dry where the
 // honest count was 1 — nine of thirteen came from Restored subsections or the
 // variant-selector line whose own SELECT GAME text names its shipping pass.
+// #7122: numbered-list gaps count too. MarbleRush's whole honest list was
+// written `1. …`-style, invisible to the dash-only matcher, so the never-dry
+// board read dry while items 2–6 sat unworked (lane c found item 1 by hand
+// 2026-12-13 and shipped #7116; RobotLab and BubbleBobble carried three
+// numbered gaps each). A column-0 `N. ` starts a gap and an indented one
+// continues the previous gap — the same law as `- ` bullets, so a nested
+// numbered sub-item stays attached to its parent.
 export function parseGaps(md) {
     const out = []
     let inSection = false
@@ -84,9 +91,9 @@ export function parseGaps(md) {
         if (/^##\s+Honest gaps/i.test(line)) { inSection = true; continue }
         if (inSection && /^##+\s/.test(line)) break
         if (!inSection) continue
-        const bullet = line.match(/^\s*- (.+)/)
+        const bullet = line.match(/^\s*(?:-|\d+\.) (.+)/)
         if (bullet) {
-            if (line.startsWith('- ')) out.push(bullet[1].trim())
+            if (/^(?:-|\d+\.) /.test(line)) out.push(bullet[1].trim())
             else if (out.length) out[out.length - 1] += ' ' + bullet[1].trim()
         } else if (/^\s+\S/.test(line) && out.length) {
             out[out.length - 1] += ' ' + line.trim()
