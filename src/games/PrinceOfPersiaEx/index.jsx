@@ -264,6 +264,7 @@ const PrinceOfPersiaExGame = () => {
                     hp: g.p.hp, state: g.p.state, onGround: g.p.onGround,
                     hang: g.p.state === 'hang', clock: g.clock,
                     events: g.events.length, clip: anim.clip,
+                    deathReason: g.p.deathReason,
                 }),
                 hash: () => stateHash(g),
                 goto: (i) => { attract = false; setAttractUi(false); g = makeGame(i); anim = makeAnim() },
@@ -278,6 +279,23 @@ const PrinceOfPersiaExGame = () => {
                     g.p.onGround = false
                     g.p.state = 'fall'
                     g.p.fallFrom = 4 * CFG.TILE
+                },
+                // stage a spike contact — the hazard pin: stand the prince on
+                // the first spike cell of the current court (the crown rule:
+                // the tips touch the tile top, so there is no safe rim)
+                spike: () => {
+                    for (let i = 0; i < g.level.solid.length; i++) {
+                        if (g.level.solid[i] !== 2) continue
+                        const r = Math.floor(i / g.W)
+                        const c = i % g.W
+                        g.p.x = c * CFG.TILE + CFG.TILE / 2
+                        g.p.y = r * CFG.TILE
+                        g.p.vx = 0
+                        g.p.vy = 0
+                        g.p.onGround = true
+                        g.p.state = 'idle'
+                        return
+                    }
                 },
             }
         }
