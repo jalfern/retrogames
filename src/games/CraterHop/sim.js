@@ -1,0 +1,340 @@
+// CRATER HOP — the sim (#7423, slice 1). Pure module: no React, no DOM, no
+// Math.random() anywhere. Every tick is a function of (state, pad) alone, and
+// all world randomness comes from the seed via mulberry32 — so a contract
+// reset(seed) replays exactly, and the check script proves the laws offline.
+//
+// The Moon Patrol core, provably: the terrain is a seeded heightmap; pod
+// blasts and UFO bombs CARVE it (craters change the next jump's takeoff);
+// the jeep jumps a parabola and lands on the ground that exists under it.
+// Slice 1 ships: jeep, carvable craters, erupting pods, one patrolling UFO,
+// level-clear at the world end. Crawlers/later waves are future slices.
+
+import { seedRng } from '../../utils/gameContract.js'
+
+// ---- world ----
+export const W = 320
+export const H = 180
+export const WORLD_W = 4096
+export const H_STEP = 8 // heightmap sample spacing
+export const N_SAMPLES = WORLD_W / H_STEP + 1
+export const SKY_MIN = 24 // terrain can never rise above this
+export const GROUND_MIN = 88 // and never below this (craters cut down to it)
+export const GRAV = 0.12 // world units per tick^2
+export const JUMP_V = 2.6 // takeoff velocity — the parabola is provable
+export const MAX_RUN = 2.1
+export const ACCEL = 0.045
+export const BRAKE = 0.07
+export const FRICTION = 0.02
+export const MAX_FALL = 4.2
+export const CLIMB_LIMIT = 1.6 // ground rising faster than this blocks the axle
+export const JEEP_W = 18
+export const JEEP_H = 10
+
+export const FIXED_DT = 1000 / 60
+
+// ---- scoring / schedule ----
+export const POINTS = { pod: 100, ufo: 200, clear: 500, dist: 1 }
+export const START_LIVES = 3
+export const POD_PERIOD = 420 // ticks between pod eruptions (deterministic)
+export const UFO_PERIOD = 2400 // ticks between UFO passes (deterministic)
+export const BOMB_DROP_Y = 46 // UFO releases when it descends past this
+
+// ---- terrain: seeded sines with integer cycles, so the map tiles the world ----
+function terrainBase(seed) {
+    const rng = seedRng(seed >>> 0)
+    const a1 = rng() * Math.PI * 2
+    const a2 = rng() * Math.PI * 2
+    const a3 = rng() * Math.PI * 2
+    const hs = []
+    for (let i = 0; i < N_SAMPLES; i++) {
+        const x = i * H_STEP
+        let y = 128
+        y += 16 * Math.sin((x / WORLD_W) * Math.PI * 2 * 3 + a1)
+        y += 9 * Math.sin((x / WORLD_W) * Math.PI * 2 * 7 + a2)
+        y += 4 * Math.sin((x / WORLD_W) * Math.PI * 2 * 17 + a3)
+        hs.push(Math.max(SKY_MIN, Math.min(GROUND_MIN + 24, y)))
+    }
+    return hs
+}
+
+// Carve a bowl into the heightmap (crater law: blasts change the ground).
+export function carve(hs, cx, radius, depth) {
+    const i0 = Math.max(0, Math.floor((cx - radius) / H_STEP))
+    const i1 = Math.min(N_SAMPLES - 1, Math.ceil((cx + radius) / H_STEP))
+    for (let i = i0; i <= i1; i++) {
+        const dx = (i * H_STEP - cx) / radius
+        if (dx * dx <= 1) {
+            const bowl = Math.cos(dx * Math.PI * 0.5) // 1 at center, 0 at rim
+            const cut = depth * bowl
+            hs[i] = Math.max(GROUND_MIN, hs[i] + cut)
+        }
+    }
+}
+
+export function groundAt(hs, x) {
+    if (x <= 0) return hs[0]
+    if (x >= WORLD_W) return hs[N_SAMPLES - 1]
+    const i = Math.floor(x / H_STEP)
+    const t = (x - i * H_STEP) / H_STEP
+    return hs[i] * (1 - t) + hs[Math.min(N_SAMPLES - 1, i + 1)] * t
+}
+
+// Slope of the ground under the axle (ground rises to the right = positive).
+function slopeAt(hs, x) {
+    return (groundAt(hs, x + 4) - groundAt(hs, x - 4)) / 8
+}
+
+// ---- entities ----
+export function makeGame({ seed }) {
+    const s = seed >>> 0
+    const terrain = terrainBase(s)
+    return {
+        seed: s,
+        tick: 0,
+        phase: 'play', // play | dying | clear
+        level: 1,
+        score: 0,
+        lives: START_LIVES,
+        done: false,
+        terrain,
+        cam: 0,
+        jeep: {
+            x: 40, y: groundAt(terrain, 40), vy: 0, vx: 0,
+            grounded: true, suspended: 0, // suspension wobble on landing
+            dead: 0, invuln: 0, face: 1,
+        },
+        pods: [], podTimer: 120, podSeq: 0,
+        ufo: null, ufoTimer: 600,
+        shots: [], bombs: [], booms: [],
+        stats: { kills: 0, craters: 0, jumps: 0 },
+    }
+}
+
+function spawnPod(gs, x) {
+    gs.pods.push({ x, phase: 'rise', t: 0, hp: 1, cooldown: 90 })
+    gs.podSeq++
+}
+
+function spawnUfo(gs) {
+    const y = 34 + (gs.podSeq % 3) * 6 // deterministic variation per pass
+    gs.ufo = { x: gs.jeep.x + W + 40, y, dir: -1, dropped: 0 }
+}
+
+function boom(gs, x, y, r, depth, kind) {
+    carve(gs.terrain, x, r, depth)
+    gs.booms.push({ x, y, t: 0, kind })
+    gs.stats.craters++
+}
+
+function killJeep(gs) {
+    if (gs.jeep.invuln > 0 || gs.phase !== 'play') return
+    gs.jeep.dead = 70
+    gs.phase = 'dying'
+    gs.lives--
+    boom(gs, gs.jeep.x, gs.jeep.y - 4, 14, 8, 'death')
+}
+
+// ---- one tick ----
+export function step(gs, pad) {
+    if (gs.phase === 'clear' || gs.phase === 'dead') return
+    gs.tick++
+    const j = gs.jeep
+
+    // --- jeep control ---
+    const dir = (pad.right ? 1 : 0) - (pad.left ? 1 : 0)
+    if (j.grounded) {
+        if (dir > 0) j.vx = Math.min(MAX_RUN, j.vx + ACCEL)
+        else if (dir < 0) j.vx = Math.max(-MAX_RUN * 0.6, j.vx - BRAKE)
+        else j.vx *= 1 - FRICTION
+        if (pad.a && j.vy === 0) {
+            j.vy = -JUMP_V
+            j.grounded = false
+            gs.stats.jumps++
+        }
+    } else {
+        if (dir > 0) j.vx = Math.min(MAX_RUN, j.vx + ACCEL * 0.5)
+        if (dir < 0) j.vx = Math.max(-MAX_RUN, j.vx - ACCEL * 0.5)
+        j.vy = Math.min(MAX_FALL, j.vy + GRAV)
+    }
+
+    j.x = Math.max(8, Math.min(WORLD_W - 8, j.x + j.vx))
+    j.y += j.vy
+
+    // --- terrain contact: snap, climb-rate limit, rim-launch ---
+    const g = groundAt(gs.terrain, j.x)
+    if (j.y >= g) {
+        const rising = groundAt(gs.terrain, j.x + 6) - groundAt(gs.terrain, j.x - 6)
+        if (j.vy > 0 && rising > CLIMB_LIMIT * 2 && !j.grounded) {
+            // slammed into a crater wall mid-fall: die against it
+            killJeep(gs)
+        }
+        j.y = g
+        j.vy = 0
+        if (!j.grounded) {
+            j.grounded = true
+            j.suspended = 6 // damped suspension wobble, cosmetic but deterministic
+        }
+    } else if (j.grounded) {
+        // drove off a rim: launch with the slope's upward kick
+        const sl = slopeAt(gs.terrain, j.x)
+        j.grounded = false
+        j.vy = Math.min(0, j.vx * sl) - 0.2
+    }
+    j.suspended = Math.max(0, j.suspended - 1)
+
+    // --- pods: erupt on a deterministic schedule, shoot at the jeep ---
+    if (--gs.podTimer <= 0) {
+        gs.podTimer = POD_PERIOD
+        const ahead = j.x + 120 + ((gs.podSeq * 137) % 160)
+        if (ahead < WORLD_W - 60) spawnPod(gs, ahead)
+    }
+    for (const p of gs.pods) {
+        p.t++
+        if (p.phase === 'rise') {
+            if (p.t > 40) { p.phase = 'aim'; p.t = 0 }
+        } else if (p.phase === 'aim') {
+            if (p.t > 25) {
+                // fire one shot at the jeep's current position
+                const px = j.x - p.x
+                const py = (j.y - 4) - (groundAt(gs.terrain, p.x) - 14)
+                const d = Math.hypot(px, py) || 1
+                p.bx = p.x
+                p.by = groundAt(gs.terrain, p.x) - 14
+                p.vx = (px / d) * 2.2
+                p.vy = (py / d) * 2.2
+                p.shot = true
+                p.phase = 'cool'
+                p.t = 0
+            }
+        } else if (p.phase === 'cool' && p.t > p.cooldown) { p.phase = 'rise'; p.t = 0 }
+        if (p.shot) {
+            p.bx += p.vx
+            p.by += p.vy
+            if (Math.abs(p.bx - j.x) < 10 && Math.abs(p.by - (j.y - 4)) < 9) {
+                p.shot = false
+                killJeep(gs)
+            }
+            if (p.by > groundAt(gs.terrain, p.bx)) {
+                p.shot = false
+                boom(gs, p.bx, p.by, 10, 6, 'podmiss')
+            }
+        }
+    }
+
+    // --- UFO: crosses on a deterministic schedule, bombs carve ---
+    if (!gs.ufo && --gs.ufoTimer <= 0) {
+        gs.ufoTimer = UFO_PERIOD
+        spawnUfo(gs)
+    }
+    if (gs.ufo) {
+        const u = gs.ufo
+        u.x += u.dir * 1.4
+        if (!u.dropped && u.y >= BOMB_DROP_Y) {
+            u.dropped = 1
+            gs.bombs.push({ x: u.x, y: u.y + 4, vy: 0 })
+        }
+        if (u.x < gs.cam - 60 || u.x > gs.cam + W + 80) gs.ufo = null
+    }
+    for (const b of gs.bombs) {
+        b.vy = Math.min(MAX_FALL, b.vy + GRAV)
+        b.y += b.vy
+        if (Math.abs(b.x - j.x) < 10 && Math.abs(b.y - (j.y - 4)) < 9) {
+            b.done = true
+            killJeep(gs)
+        }
+        if (b.y >= groundAt(gs.terrain, b.x)) {
+            b.done = true
+            boom(gs, b.x, b.y, 13, 9, 'bomb')
+        }
+    }
+    gs.bombs = gs.bombs.filter((b) => !b.done)
+
+    // --- shots: the jeep's cannon kills pods and the UFO ---
+    for (const sh of gs.shots) {
+        sh.x += 3.4
+        for (const p of gs.pods) {
+            if (!p.dead && Math.abs(sh.x - p.x) < 8 && Math.abs(sh.y - (groundAt(gs.terrain, p.x) - 10)) < 14) {
+                sh.done = true
+                p.dead = true
+                gs.score += POINTS.pod
+                gs.stats.kills++
+                boom(gs, p.x, groundAt(gs.terrain, p.x) - 8, 9, 6, 'pod')
+            }
+        }
+        if (gs.ufo && Math.abs(sh.x - gs.ufo.x) < 12 && Math.abs(sh.y - gs.ufo.y) < 8) {
+            sh.done = true
+            gs.ufo = null
+            gs.score += POINTS.ufo
+            gs.stats.kills++
+            boom(gs, j.x + 60, 40, 8, 5, 'ufo')
+        }
+        if (sh.x > gs.cam + W + 20) sh.done = true
+    }
+    gs.shots = gs.shots.filter((sh) => !sh.done)
+    gs.pods = gs.pods.filter((p) => !p.dead)
+    gs.booms = gs.booms.filter((b) => (b.t++, b.t < 26))
+
+    // --- firing (B button, per the VirtualControls secondAction codec) ---
+    if (pad.b && gs.tick % 6 === 0) {
+        gs.shots.push({ x: j.x + JEEP_W, y: j.y - 5 })
+    }
+
+    // --- death / respawn / clear ---
+    if (gs.phase === 'dying') {
+        if (--j.dead <= 0) {
+            if (gs.lives <= 0) {
+                gs.phase = 'dead'
+                gs.done = true
+            } else {
+                j.x = Math.max(40, j.x - 60)
+                j.y = groundAt(gs.terrain, j.x)
+                j.vy = 0; j.vx = 0
+                j.grounded = true
+                j.invuln = 120
+                gs.phase = 'play'
+            }
+        }
+    }
+    j.invuln = Math.max(0, j.invuln - 1)
+
+    if (j.x >= WORLD_W - 24) {
+        gs.score += POINTS.clear
+        gs.level++
+        gs.phase = 'clear'
+        gs.done = false // the shell advances to the next level
+    }
+
+    // --- camera: follow the jeep, never rewind ---
+    const target = Math.max(0, Math.min(WORLD_W - W, j.x - W * 0.35))
+    gs.cam = Math.max(gs.cam, target)
+
+    // distance score, per whole unit traveled
+    gs.score += j.vx > 0 ? POINTS.dist : 0
+}
+
+// ---- next-level handoff: same jeep, fresh terrain, keep score/lives ----
+export function nextLevel(gs) {
+    const s = (gs.seed + gs.level * 7919) >>> 0
+    const kept = { score: gs.score, lives: gs.lives, level: gs.level, kills: gs.stats.kills }
+    const g = makeGame({ seed: s })
+    g.score = kept.score
+    g.lives = kept.lives
+    g.level = kept.level
+    g.stats.kills = kept.kills
+    return g
+}
+
+export function stateHash(gs) {
+    const s = JSON.stringify({
+        tick: gs.tick, phase: gs.phase, level: gs.level, score: gs.score, lives: gs.lives,
+        jx: Math.round(gs.jeep.x * 100), jy: Math.round(gs.jeep.y * 100),
+        jvy: Math.round(gs.jeep.vy * 100), jg: gs.jeep.grounded ? 1 : 0,
+        cam: Math.round(gs.cam),
+        pods: gs.pods.map((p) => `${Math.round(p.x)},${p.phase},${p.t}`),
+        ufo: gs.ufo ? `${Math.round(gs.ufo.x)},${Math.round(gs.ufo.y)},${gs.ufo.dropped}` : null,
+        shots: gs.shots.length, bombs: gs.bombs.length, booms: gs.booms.length,
+    })
+    let h = 2166136261
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) }
+    return (h >>> 0).toString(16)
+}
