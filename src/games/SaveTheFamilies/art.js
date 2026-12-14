@@ -235,6 +235,12 @@ export function consumeEvents(events, fx) {
             case 'clink':
                 fx.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 4, col: '#9aa4b2', size: 1 })
                 break
+            case 'eat':
+                // the plate's answer: a metallic spark — no ring, no shake (a
+                // kill gets both). The bolt is consumed; the blocker stands.
+                burst(fx, e.x, e.y, 4, '#cdd7e6', 1.1, 12)
+                fx.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 3, col: '#ffffff', size: 2 })
+                break
             default: break
         }
     }
@@ -281,7 +287,10 @@ export function paint(ctx, gs, fx, tick, attract = false) {
         ctx.fillRect((b.x - 1) | 0, (b.y - 1) | 0, 1, 1)
     }
 
-    // the GLOOM — lurching blobs (2-frame squash), glowing eyes, soft shadow
+    // the GLOOM — lurching blobs (2-frame squash), glowing eyes, soft shadow.
+    // The BLOCKER (slice 2) rides the same law in a colder shell, and its
+    // facing carries a steel crest: the plate a player reads at a glance, and
+    // the side that eats bolts.
     const frame = (tick >> 3) & 1
     for (const e of gs.horde) {
         const bob = Math.sin(e.walk * 0.9)
@@ -290,12 +299,32 @@ export function paint(ctx, gs, fx, tick, attract = false) {
         ctx.save()
         ctx.translate(e.x | 0, e.y | 0)
         ctx.scale(1 + bob * 0.08, 1 - bob * 0.08)
-        drawMap(ctx, frame ? GLOOM_MAP2 : GLOOM_MAP, PAL.gloom, -4, -4)
+        drawMap(ctx, frame ? GLOOM_MAP2 : GLOOM_MAP, PAL.gloom, -4, -4,
+            e.kind === 'blocker' ? { b: '#5d5673', B: '#403a55' } : null)
         ctx.restore()
         // eye glow
         ctx.fillStyle = `rgba(142,240,255,${0.25 + 0.15 * Math.sin(tick * 0.2 + e.walk)})`
         ctx.fillRect((e.x - 3) | 0, (e.y - 1) | 0, 2, 1)
         ctx.fillRect((e.x + 1) | 0, (e.y - 1) | 0, 2, 1)
+        if (e.kind === 'blocker') {
+            // the crest: a steel crossbar across the facing, 2px out from the
+            // heart, with bright rivets at the ends — the legible weak side's
+            // opposite. The plate pulses so it catches the eye in a dark room.
+            const fl = Math.hypot(e.dx, e.dy) || 1
+            const ux = e.dx / fl, uy = e.dy / fl
+            const px = -uy, py = ux   // the crossbar runs perpendicular to the facing
+            const cx0 = e.x + ux * 2, cy0 = e.y + uy * 2
+            const pulse = 0.75 + 0.25 * Math.sin(tick * 0.15 + e.walk)
+            ctx.strokeStyle = `rgba(185,196,214,${pulse})`
+            ctx.lineWidth = 2
+            ctx.beginPath()
+            ctx.moveTo((cx0 - px * 2.5) | 0, (cy0 - py * 2.5) | 0)
+            ctx.lineTo((cx0 + px * 2.5) | 0, (cy0 + py * 2.5) | 0)
+            ctx.stroke()
+            ctx.fillStyle = '#e8eef8'
+            ctx.fillRect((cx0 - px * 2.5 - 0.5) | 0, (cy0 - py * 2.5 - 0.5) | 0, 1, 1)
+            ctx.fillRect((cx0 + px * 2.5 - 0.5) | 0, (cy0 + py * 2.5 - 0.5) | 0, 1, 1)
+        }
     }
 
     // the family — roster palette, wobble, panic shiver + the "!" and a halo

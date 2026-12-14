@@ -68,6 +68,14 @@ export function sfxClink() {
     at.playTone(1600, 0.02, 'square', 0.012)
 }
 
+export function sfxEat() {
+    // the metallic tick — the plate eats the bolt. Not the splat: the sound
+    // of "why didn't that die", so the player hears the law before they read it.
+    at.playTone(2350, 0.035, 'square', 0.032)
+    at.playTone(3140, 0.025, 'square', 0.018, 0.012)
+    at.playNoise(0.02, 0.015)
+}
+
 export function sfxStart() {
     at.playTone(262, 0.1, 'square', 0.05)
     at.playTone(330, 0.1, 'square', 0.05, 0.09)

@@ -12,6 +12,15 @@
 // door, the horde grows by one). A shambler that reaches YOU costs a life.
 // Rescue to clear the room: the next round brings one more shambler and a
 // faster shuffle (capped). Three lives; zero is game over.
+//
+// Slice 2 — THE BLOCKER GLOOM: from round 2 the garrison carries one plated
+// GLOOM per two (garrisonPlan, capped). Its facing IS its drift axis, and a
+// bolt that hits the facing hemisphere is EATEN (the eat event: no score, no
+// death) — only a bolt from the side or behind kills it. The hemisphere test is
+// the bolt's DIRECTION against the facing (dot < 0 = coming at the plate),
+// never proximity: the law the harness pins. Round 1 stays a pure-drifter room,
+// byte-identical to slice 1 (the hash carries a blocker's kind and nothing
+// else's).
 
 export const VIEW_W = 320
 export const VIEW_H = 240
@@ -36,6 +45,16 @@ export const CFG = {
     rescuePts: 100, killPts: 25,
     roundHorde: (round) => Math.min(1 + round, 6), // round 1 → 2 … cap 6
     lostHordeCap: 7,                                // a lost rescue feeds the horde
+    blockerCap: 3,                                  // slice 2: the plated ones cap at three
+}
+
+// The garrison law (#7419 slice 2): from round 2 the room's horde carries one
+// BLOCKER per two GLOOM (capped); round 1 is the pure-drifter room. The plan is
+// the law — makeGame/nextRound spawn it, the harness pins it.
+export function garrisonPlan(round) {
+    const total = CFG.roundHorde(round)
+    const blockers = round >= 2 ? Math.min(Math.floor(total / 2), CFG.blockerCap) : 0
+    return { total, blockers }
 }
 
 // The family — our own cast (the issue: invent it). The roster rotates per
@@ -99,14 +118,18 @@ function spawnKin(gs) {
     gs.events.push({ k: 'reenter', x: gs.kin.x, y: gs.kin.y, who: gs.kin.who })
 }
 
-function spawnHorde(gs) {
+function spawnHorde(gs, kind) {
     const p = spawnPoint(gs, 70, 50)
     const d = DIRS8[Math.floor(lcg(gs.rng) * 8)]
-    gs.horde.push({
+    const e = {
         x: p.x, y: p.y, dx: d[0], dy: d[1],
         turnT: 60 + Math.floor(lcg(gs.rng) * 80),
         walk: lcg(gs.rng) * 6,
-    })
+    }
+    // the BLOCKER's kind rides the entity; drifters carry no field (slice 1's
+    // shape, and the hash's)
+    if (kind === 'blocker') e.kind = 'blocker'
+    gs.horde.push(e)
     gs.events.push({ k: 'spawn', x: p.x, y: p.y })
 }
 
@@ -134,7 +157,8 @@ export function makeGame(seed = 0) {
         end: false,
     }
     spawnKin(gs)
-    for (let i = 0; i < gs.hordeMax; i++) spawnHorde(gs)
+    const plan = garrisonPlan(gs.round)
+    for (let i = 0; i < plan.total; i++) spawnHorde(gs)
     return gs
 }
 
@@ -146,7 +170,10 @@ export function nextRound(gs) {
     gs.spawnT = CFG.spawnEvery
     gs.phase = 'play'
     spawnKin(gs)
-    for (let i = 0; i < gs.hordeMax; i++) spawnHorde(gs)
+    // drifters first, the plated ones after — the garrison's shape is the plan
+    const plan = garrisonPlan(gs.round)
+    for (let i = 0; i < plan.total - plan.blockers; i++) spawnHorde(gs)
+    for (let i = 0; i < plan.blockers; i++) spawnHorde(gs, 'blocker')
     gs.events.push({ k: 'round', round: gs.round })
 }
 
@@ -287,12 +314,20 @@ export function step(gs, inp = {}) {
             gs.phaseT = CFG.clearBanner
             return gs
         }
-        // bullet × horde — a GLOOM falls
+        // bullet × horde — a GLOOM falls; the BLOCKER's plate EATS front bolts
         for (let i = gs.bullets.length - 1; i >= 0; i--) {
             const b = gs.bullets[i]
             for (let j = gs.horde.length - 1; j >= 0; j--) {
                 const e = gs.horde[j]
                 if (Math.hypot(b.x - e.x, b.y - e.y) < CFG.bulletR + CFG.hordeR) {
+                    // the hemisphere test is the bolt's DIRECTION against the
+                    // facing — dot < 0 means it came at the plate. Eaten: the
+                    // bolt is consumed, the blocker stands, nothing scores.
+                    if (e.kind === 'blocker' && b.dx * e.dx + b.dy * e.dy < 0) {
+                        gs.bullets.splice(i, 1)
+                        gs.events.push({ k: 'eat', x: b.x, y: b.y })
+                        break
+                    }
                     gs.horde.splice(j, 1)
                     gs.bullets.splice(i, 1)
                     gs.score += CFG.killPts
@@ -352,7 +387,7 @@ export function stateHash(gs) {
     put(`${gs.tick}|${gs.score}|${gs.lives}|${gs.round}|${gs.mult}|${gs.lost}|${gs.phase}|${gs.phaseT}|${gs.rescued}|${gs.rng.v}|${gs.hordeMax}|${gs.spawnT}|${gs.reentryT}|${gs.end ? 1 : 0}`)
     put(`p${gs.player.x},${gs.player.y},${gs.player.face.dx},${gs.player.face.dy},${gs.player.cool},${gs.player.invuln}`)
     if (gs.kin) put(`k${gs.kin.alive ? 1 : 0},${gs.kin.x},${gs.kin.y},${gs.kin.dx},${gs.kin.dy},${gs.kin.turnT},${gs.kin.who},${gs.kin.panic}`)
-    for (const e of gs.horde) put(`h${e.x},${e.y},${e.dx},${e.dy},${e.turnT},${e.walk}`)
+    for (const e of gs.horde) put(`h${e.x},${e.y},${e.dx},${e.dy},${e.turnT},${e.walk}${e.kind === 'blocker' ? ',B' : ''}`)
     for (const b of gs.bullets) put(`b${b.x},${b.y},${b.dx},${b.dy},${b.t}`)
     return h >>> 0
 }

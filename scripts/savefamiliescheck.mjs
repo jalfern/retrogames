@@ -12,6 +12,12 @@
 //              streak reset, hordeMax +1, a re-entry after kinReentry ticks);
 //              a GLOOM that reaches the hero costs a life, zero is game over;
 //              the fire cadence is exactly one bolt per fireEvery ticks.
+//   blocker  : slice 2's law — the garrison plan (round 1 pure drifters; from
+//              round 2 one plated GLOOM per two, capped), and the plate itself:
+//              a bolt's DIRECTION against the facing decides (dot < 0 = coming
+//              at the plate → EATEN, no score, blocker stands; flank/behind →
+//              the kill falls). Never proximity. Round 1's hash is pinned to
+//              slice 1's: the pure-drifter room is byte-identical.
 //   ledger   : the run's score == the sum of its scored events, kill by kill
 //              and rescue by rescue (the mult at payout time).
 //   win      : the autopilot (bot.js — the same driver the attract rides)
@@ -28,7 +34,7 @@
 //   node scripts/savefamiliescheck.mjs
 
 import {
-    makeGame, step, stateHash, hordeSpeed, CFG, FAMILY,
+    makeGame, step, stateHash, hordeSpeed, garrisonPlan, nextRound, CFG, FAMILY,
     AX0, AY0, AX1, AY1,
 } from '../src/games/SaveTheFamilies/sim.js'
 import { botPad } from '../src/games/SaveTheFamilies/bot.js'
@@ -174,6 +180,88 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     }
     // ticks 1, 10, 19, 28 → four bolts in thirty ticks
     ok(shots === 4, `fire cadence: 4 bolts in 30 held ticks (got ${shots})`)
+}
+
+// --------------------------------------------------------------- blocker ----
+{
+    // the garrison plan: round 1 is the pure-drifter room; from round 2 the
+    // horde carries one plated GLOOM per two, capped
+    const gs0 = makeGame(0)
+    ok(gs0.horde.every((e) => e.kind !== 'blocker'), 'blocker: the round-1 garrison is pure drifters')
+    for (const round of [2, 3, 4, 5, 6, 9]) {
+        const gs = makeGame(11)
+        gs.round = round - 1
+        nextRound(gs)
+        const plan = garrisonPlan(round)
+        const plated = gs.horde.filter((e) => e.kind === 'blocker').length
+        ok(gs.round === round && gs.horde.length === plan.total && plated === plan.blockers,
+            `blocker: round ${round} garrisons ${plan.total} GLOOM with ${plan.blockers} plated (got ${gs.horde.length}/${plated})`)
+    }
+}
+{
+    // the plate law: a FRONT bolt is always eaten, a FLANK bolt always kills —
+    // the hemisphere is the bolt's direction against the facing, never proximity.
+    // A frozen blocker (turnT pinned) at the room's heart; kin and hero parked
+    // far away so only the plate is under test.
+    const frozen = (fdx, fdy) => {
+        const gs = makeGame(21)
+        gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
+        gs.horde.push({ x: 160, y: 120, dx: fdx, dy: fdy, turnT: 99999, walk: 0, kind: 'blocker' })
+        gs.kin.x = AX0 + 10; gs.kin.y = AY0 + 10
+        gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
+        return gs
+    }
+    {
+        // front: it faces right; a bolt flying left (-1,0) came at the plate → dot = -1
+        const gs = frozen(1, 0)
+        gs.bullets.push({ x: 166, y: 120, dx: -1, dy: 0, t: 0 })
+        step(gs, {})
+        const eat = gs.events.find((e) => e.k === 'eat')
+        ok(!!eat, 'blocker: a front bolt is EATEN by the plate')
+        ok(gs.horde.length === 1 && gs.horde[0].kind === 'blocker', 'blocker: the eaten bolt leaves the blocker standing')
+        ok(gs.bullets.length === 0 && gs.score === 0, 'blocker: the eaten bolt is consumed and scores nothing')
+    }
+    {
+        // flank from the side: it faces right; a bolt flying down (0,1) → dot = 0 → the kill falls
+        const gs = frozen(1, 0)
+        gs.bullets.push({ x: 160, y: 113, dx: 0, dy: 1, t: 0 })
+        step(gs, {})
+        ok(!!gs.events.find((e) => e.k === 'kill') && gs.horde.length === 0 && gs.score === CFG.killPts,
+            'blocker: a flank bolt (dot = 0) always kills')
+    }
+    {
+        // from behind: it faces right; a bolt flying right (1,0) → dot = +1 → the kill falls
+        const gs = frozen(1, 0)
+        gs.bullets.push({ x: 153, y: 120, dx: 1, dy: 0, t: 0 })
+        step(gs, {})
+        ok(!!gs.events.find((e) => e.k === 'kill') && gs.horde.length === 0 && gs.score === CFG.killPts,
+            'blocker: a behind bolt always kills')
+    }
+    {
+        // the plated garrison keeps the GLOOM law: containment over 600 ticks
+        const gs = makeGame(31)
+        gs.round = 2
+        nextRound(gs)
+        gs.hordeMax = 0 // watch the garrison only — no reinforcements
+        let contained = true
+        for (let t = 0; t < 600; t++) {
+            step(gs, { mx: 0, my: 0, fx: 0, fy: 0, fire: false })
+            for (const e of gs.horde) {
+                if (e.x < AX0 + CFG.hordeR - 0.001 || e.x > AX1 - CFG.hordeR + 0.001
+                    || e.y < AY0 + CFG.hordeR - 0.001 || e.y > AY1 - CFG.hordeR + 0.001) contained = false
+            }
+        }
+        ok(contained, 'blocker: the plated garrison keeps total wall containment')
+    }
+}
+{
+    // round 1 is byte-identical to slice 1 — the pin was taken from the
+    // slice-1 sim (seed 0, 120 idle ticks): slice 2 may not touch the
+    // pure-drifter room, its hash or its law
+    const gs = makeGame(0)
+    for (let t = 0; t < 120; t++) step(gs, {})
+    ok(gs.round === 1 && stateHash(gs) === 201517950,
+        'determinism: the round-1 hash pin holds — slice 2 left the pure-drifter room byte-identical')
 }
 
 // ---------------------------------------------------------------- ledger ----
