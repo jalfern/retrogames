@@ -57,6 +57,8 @@
 // at claim time (scripts/forge-claim.sh + qa-claim.sh, cross-namespace); this
 // plan only avoids the wasted race.
 
+import { namesSettled } from './settled.mjs'
+
 export const OWNER = 'jalfern'
 
 // #5094 step 2 (Jon 2026-12-13): the builder slots are LANES with
@@ -109,6 +111,28 @@ const qaHeld = (i) => has(i, 'building-qa')
 // (the warden's triage uses the same QA* title discriminator). Those stay
 // with the QA lanes; only player bug reports ride the builder feedback rung.
 const qaPass = (i) => /^QA\b/i.test(String(i.title || '').trim())
+// #7248: Jon's settled/paused list gates the ladder. Entries name games
+// (scripts/settled.json); an issue NAMES a listed game when its title carries
+// the entry's name on word boundaries (titles name their game — #2571; the
+// boundary is what keeps "Ultima I" from holding "ULTIMA III" work). The hold:
+//   - a jalfern `steer` on the issue overrides the list, for that one issue
+//     (Jon's word on the issue beats his word on the game — the list is his
+//     too, and steer is the sanctioned per-issue channel);
+//   - paused: EVERYTHING is held — the issue is skipped where it sits, never
+//     closed (unpausing brings it back as it was);
+//   - settled: everything held EXCEPT a real player `feedback` bug (the
+//     feedback label with a non-QA title — #6178's discriminator): player bug
+//     reports on settled games are still fixed. QA-filed passes ("QA — …"),
+//     `next`/`game-queue` items and `bug` notes for the game decline.
+// Hold means "the ladder never returns it" — the issue stays open, labels and
+// all; nothing is closed, edited or commented.
+const settledHold = (i, settled, owner) => {
+    const e = namesSettled(i.title, settled)
+    if (!e) return false
+    if (has(i, 'steer') && i.user && i.user.login === owner) return false
+    if (e.state === 'paused') return true
+    return !(has(i, 'feedback') && !qaPass(i))
+}
 // #3093: `lane:manual` marks work a hand-run lane owns or will own (docs/MANUAL-LANE.md).
 // It never enters any automatic ladder — not the builder tiers (a manual claim carries
 // `building` too, which would otherwise ride the corpse rung straight to a builder), and
@@ -117,8 +141,12 @@ const manualHeld = (i) => has(i, 'lane:manual')
 const byAge = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0)
 
 // builderLadder — every claimable issue for a builder slot, best first.
-export function builderLadder(issues, { owner = OWNER } = {}) {
-    const ok = (issues || []).filter((i) => isOpenIssue(i) && !parked(i) && !qaHeld(i) && !manualHeld(i))
+// settled (#7248): parsed scripts/settled.json entries — issues naming a
+// listed game are held (see settledHold): paused holds everything but a
+// jalfern `steer`; settled holds everything but a real player `feedback` bug
+// and a `steer`. Held issues stay open, skipped where they sit.
+export function builderLadder(issues, { owner = OWNER, settled = [] } = {}) {
+    const ok = (issues || []).filter((i) => isOpenIssue(i) && !parked(i) && !qaHeld(i) && !manualHeld(i) && !settledHold(i, settled, owner))
     const isB = (i) => has(i, 'building')
     const steer = (i) => has(i, 'steer') && i.user && i.user.login === owner
     const tier = [...ok.filter(isB),
@@ -146,8 +174,14 @@ export function builderLadder(issues, { owner = OWNER } = {}) {
 // miniUp (#2280) = the same fact for the mini lane, so mini2 reserves mini's share.
 // freeC/freeD (#6156) = that M5 Studio slot can take a session now: job loaded,
 // the M5 Studio's model answers, no live session. Default false: no M5, no change.
-export function lanePlan({ issues = [], owner = OWNER, freeA = false, freeB = false, bLoaded = true, freeC = false, freeD = false, studioUp = true, miniUp = true } = {}) {
-    const ladder = builderLadder(issues, { owner })
+// settled (#7248): parsed scripts/settled.json entries — held issues (see
+// settledHold) leave the ladder AND the QA lanes' feedback/queue counts, so no
+// QA lane is kicked at a listed game's queue item; a `steer` still counts, and
+// a settled game's player `feedback` bug still counts as free feedback (it is
+// still fixed — #6178's builder feedback rung and QA's feedback-first both
+// reach it).
+export function lanePlan({ issues = [], owner = OWNER, settled = [], freeA = false, freeB = false, bLoaded = true, freeC = false, freeD = false, studioUp = true, miniUp = true } = {}) {
+    const ladder = builderLadder(issues, { owner, settled })
     const rest = ladder.slice()
     const targets = { a: null, b: null, c: null, d: null }
     if (freeA && rest.length) targets.a = rest.shift().number
@@ -156,7 +190,7 @@ export function lanePlan({ issues = [], owner = OWNER, freeA = false, freeB = fa
     if (freeD && rest.length) targets.d = rest.shift().number
     const kick = { a: targets.a != null, b: targets.b != null, c: targets.c != null, d: targets.d != null }
 
-    const ok = issues.filter((i) => isOpenIssue(i) && !parked(i) && !manualHeld(i))
+    const ok = issues.filter((i) => isOpenIssue(i) && !parked(i) && !manualHeld(i) && !settledHold(i, settled, owner))
     const feedbackFree = ok.filter((i) => has(i, 'feedback') && !qaHeld(i) && !has(i, 'building')).length
     const queueFree = ok.filter((i) => (has(i, 'game-queue') || has(i, 'next') || has(i, 'steer'))
         && !has(i, 'building') && !qaHeld(i)).length

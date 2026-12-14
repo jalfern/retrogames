@@ -79,6 +79,7 @@ const ForgeBoard = () => {
     const [runway, setRunway] = useState(null)
     const [runwayOpen, setRunwayOpen] = useState(false)
     const [slots, setSlots] = useState(null)   // #1258 live slots
+    const [settled, setSettled] = useState(null)   // #7248 Jon's settled/paused list
     const reload = useRef(() => {})
 
     useEffect(() => {
@@ -114,6 +115,7 @@ const ForgeBoard = () => {
                 setGenerated(d.generated ?? null)
                 setRunway(d.runway ?? null)
                 setSlots(d.slots ?? null)
+                setSettled(d.settled ?? null)
                 try {
                     const lr = await fetch(`${LOG_RAW}?t=${Math.floor(Date.now() / 60000)}`)
                     if (lr.ok) setDaily(await lr.json())
@@ -327,6 +329,24 @@ const ForgeBoard = () => {
                         </div>
                     )
                 })()}
+
+                {settled && settled.length > 0 && (
+                    // #7248 — Jon's settled/paused list, with his one-line
+                    // reasons: what the pickers decline and why. Old board.json
+                    // has no `settled` and the strip simply does not render.
+                    <div data-settled={settled.length}
+                        className="border border-gray-800 px-4 py-2 mx-auto w-fit max-w-xl text-[10px] leading-relaxed text-gray-500 mb-2">
+                        <div className="tracking-widest text-gray-600 mb-1">⏸ SETTLED / PAUSED — Jon's list; lanes never pick, never file, never polish these</div>
+                        {settled.map((e) => (
+                            <div key={`${e.game}-${e.state}`} className="flex justify-between gap-4">
+                                <span className="shrink-0 text-gray-400">
+                                    {e.game} <span className={e.state === 'settled' ? 'text-[#8f8]' : 'text-[#f80]'}>{e.state}</span>
+                                </span>
+                                <span className="opacity-80 text-right">{e.reason}{e.date ? ` (${e.date})` : ''}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
 
                 <div className="flex justify-center gap-4 mb-6">
                     <a className="border-2 border-[#ffe14d] text-[#ffe14d] px-4 py-2 text-xs tracking-wider hover:bg-[#ffe14d] hover:text-black transition-colors"

@@ -378,6 +378,7 @@
     "claimcheck": "node scripts/claimcheck.mjs",
     "lanelivecheck": "node scripts/lanelivecheck.mjs",
     "lanecheck": "node scripts/lanecheck.mjs",
+    "settledcheck": "node scripts/settledcheck.mjs",
     "sleepwatchcheck": "node scripts/sleepwatchcheck.mjs",
     "tapstartcheck": "node scripts/tapstart.mjs",
     "landerreplay": "node scripts/landerreplaycheck.mjs",

@@ -21,9 +21,18 @@ import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, heldDirs } from './lib/idle.mjs'
+import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, heldDirs, ownsGap } from './lib/idle.mjs'
+import { parseSettled, settledState, listState } from './lib/settled.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+// #7248: Jon's settled/paused list. Committed next to this script, so the
+// warden's origin/main checkout carries it. Fail-open to [] on a missing or
+// malformed file — the pickers then honor nothing and behave pre-#7248; the
+// LOUD half is settledcheck, which fails CI on malformed entries so a bad
+// Jon-side edit is named, not silently honored.
+let settled = []
+try { settled = parseSettled(readFileSync(join(ROOT, 'scripts/settled.json'), 'utf8')) } catch { settled = [] }
 
 let issues = []
 try {
@@ -72,7 +81,31 @@ const shelf = parseRegistry(readFileSync(join(ROOT, 'src/config/games.js'), 'utf
 // of idling while the builder is busy on a queued title. Same NONE-on-failure rule.
 const qaMode = (process.argv[2] || '') === 'qa'
 const stage = qaMode
-    ? qaIdleStage({ issues, gapsByGame })
-    : flagshipStage({ gapsByGame, qaIssues, buildingQa })
-      || weakestStage({ games: shelf, qaIssues, heldDirs: heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa'))) })
-console.log(stage ? `KICK ${stage.game} ${stage.index}${stage.weak ? ' weak' : ''}` : 'NONE')
+    ? qaIdleStage({ issues, gapsByGame, settled })
+    : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled })
+      || weakestStage({ games: shelf, qaIssues, heldDirs: heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa'))), settled })
+
+// #7248 visibility: when the answer is NONE, name the listed games that WOULD
+// have been candidates — a listed flagship/shelf game with an unowned gap. The
+// line rides stdout BEFORE the verdict, so the warden's `tail -1` (and every
+// KICK* check) still sees exactly KICK or NONE as the last line, and the
+// warden can carry the reason onto the pulse from the same single call —
+// "the lane found nothing" then reads as Jon's list declining the game, not
+// as a dead shelf.
+const verdict = stage ? `KICK ${stage.game} ${stage.index}${stage.weak ? ' weak' : ''}` : 'NONE'
+if (!stage && settled.length) {
+    const named = []
+    const unowned = (name, gaps) => (gaps || []).some((x) => !ownsGap(qaIssues, name, x))
+    for (const g of FLAGSHIPS) {
+        if (settledState(g, settled) && unowned(g, gapsByGame[g])) named.push(g)
+    }
+    if (!qaMode) {
+        const held = new Set(heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa'))).map((d) => String(d).toLowerCase()))
+        for (const g of shelf) {
+            if (FLAGSHIPS.includes(g.label) || held.has(String(g.dir).toLowerCase())) continue
+            if (listState([g.label, g.dir], settled) && unowned(g.label || g.dir, g.gaps)) named.push(g.label || g.dir)
+        }
+    }
+    if (named.length) console.log(`DRY-SETTLED: ${named.join('; ')}`)
+}
+console.log(verdict)

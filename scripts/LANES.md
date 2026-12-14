@@ -58,6 +58,34 @@ frozen the factory — finish the step you are in, rewrite STATE.md (forge
 slots) or post your one-line report (QA nodes) and exit; claim and start
 nothing new (the warden stops kicking while it is there).
 
+**Jon's settled/paused list (#7248) — gates EVERY rung below.**
+`scripts/settled.json` is Jon's "stop improving these games" list: one entry
+per game — `{ game, state, reason, date }` — with two states. **Lanes never
+add, remove or change entries; only Jon's word does** (a lane may edit the
+file for him when he asks, nothing more). The mechanical half is
+`scripts/lib/settled.mjs`, and every picker honors it: the never-dry /
+weakest-game picker and the flagship stage (`lib/idle.mjs`), `idle-kick.mjs`,
+the builder ladder and the QA lanes' counts (`lib/lanes.mjs`), and the polish
+filing below. An issue NAMES a listed game when its title carries the entry's
+name on word boundaries ("Ultima I" never holds "ULTIMA III" work).
+
+- **settled** — the game is finished: no never-dry pick, no art & fidelity
+  pass, no polish pass, and never file an automatic `QA — <GAME>: polish
+  pass` for it (step 5). A **real player `feedback` bug** on it is still
+  fixed — player bug reports are game code (#6178) and outrank the list.
+- **paused** — not now, coming back later: NOTHING is picked for it, and its
+  open issues (queue, feedback, polish) are **skipped where they sit — never
+  closed**; unpausing brings them back exactly as they were.
+- A **`steer` by `jalfern`** (or `/priority`) on an issue overrides the list
+  for that one issue — Jon's word on the issue beats his word on the game.
+
+**Running dry because of the list is ALLOWED and is not a failure**: go
+deeper on an unlisted game no other lane holds, or stop. Never invent a
+fallback that sends you back to a listed game. `idle-kick.mjs` answers NONE
+with a `DRY-SETTLED: <games>` line first when the list is why, and the
+warden's pulse says so (`dry-settled:…`) — a dry tick reads as Jon's list,
+not a dead shelf. The board (/retrogames/forge) shows the list with reasons.
+
 **Resume before you claim.** An open `building`/`building-qa` issue whose
 newest liveness comment is YOURS (`FORGE (<slot>):` / `QA (<node>):`) and that
 has a pushed branch (`forge/<slug>` / `qa/<slug>`) is a half-built item —
@@ -103,7 +131,7 @@ Then the rungs, in order:
    the same small edit across many games. Take detail only when no meat item
    is open. Then: most `+1` reactions; oldest.
 4. **Queued game titles.** Any issue labeled `next` (Jon's manual override),
-   then the oldest `game-queue`. **Queue build (#1258, mini included #1290):**
+   then the oldest `game-queue`. **The settled/paused list (#7248) skips a queued title naming a listed game** — settled declines it, paused holds it in place; a `steer` by `jalfern` overrides. **Queue build (#1258, mini included #1290):**
    every lane works the whole queue (#878) — when your lane has no feedback
    item but claimable `game-queue` items exist, take the OLDEST claimable one
    (skip stalled, needs-approval, waiting-jon/question, building, building-qa)
@@ -126,8 +154,10 @@ Then the rungs, in order:
    Jon's flagship games in his order — **SSX, Emberwood, COMET DRIFT HD, Myst,
    DOUBLE DRAGON, R-TYPE** — the last two join by Jon's answered #2795 ("both
    flagships starting with double dragon") — skipping any game another lane
-   holds as `building`/`building-qa` (never touch a game a lane is inside),
-   and take the oldest item in that game's README "Honest gaps" list that no
+   holds as `building`/`building-qa` (never touch a game a lane is inside)
+   **and any game on Jon's settled/paused list (#7248: settled and paused
+   games are never picked, never filed at, never polished — the list is his,
+   a `steer` on one issue overrides it)**, and take the oldest item in that game's README "Honest gaps" list that no
    open issue already owns (an issue owns a gap when its title/body names the
    game and repeats the gap's opening words; when unsure, treat it as owned —
    this stage exists only for what no lane has reached). **File that stage as its own
@@ -140,7 +170,10 @@ Then the rungs, in order:
    with a dry feedback queue runs `node scripts/idle-kick.mjs qa` — it answers
    `KICK <GAME> <gapIndex>` for the oldest unowned honest gap of SSX /
    Emberwood / COMET DRIFT HD / Myst that no lane is inside, or `NONE` when
-   every gap is owned (Unified queue — never idle a free lane, #878).
+   every gap is owned (Unified queue — never idle a free lane, #878). It
+   answers `NONE` with a `DRY-SETTLED: <games>` line first when Jon's settled/
+   paused list (#7248) is what declined the stage — the warden's pulse then
+   says so instead of reading as a dead shelf.
 
    **NEVER RUN DRY (#1571) — the last rung.** Since #7131 the bottom `bug`
    rung sits between the normal ladder and this stage: a never-dry-kicked
@@ -157,12 +190,17 @@ Then the rungs, in order:
    real gameplay fix — something a player notices: a rule, a feel, a
    mechanic. A refactor or a check-only change does not count. One game per
    PR; carry the why-weakest line in the PR too. STOP is legal only when
-   every gap on every unheld title is owned — and then the only dry-queue
+   every gap on every unheld title is owned — and **also when Jon's settled/
+   paused list (#7248) is what declined every candidate: running dry because
+   of the list is not a failure**, go deeper on an unlisted game or stop —
+   never invent a fallback that lands back on a listed game. Then the only dry-queue
    question Jon ever sees is "which new flagship title?" (`jonq.mjs ask`, max
    one per lane per week; jonq refuses everything else: a dry queue is not a question).
 7. **Art & fidelity pass — every lane; work follows the model (Jon,
    2026-11-23).** When the rungs above give nothing, do one art & fidelity
-   pass instead of stopping (not in the builder spill slot or on mbp). Your
+   pass instead of stopping (not in the builder spill slot or on mbp) — **never
+   for a game on Jon's settled/paused list (#7248): settled is finished, paused
+   is not now; a real player `feedback` bug is still fixed, but no art pass**. Your
    prompt says which rules apply to your model. *Primitive first, then
    fidelity:* a game's simple look is fine while its engine and gameplay
    settle; once it plays end to end, iterate on how it looks.
@@ -405,7 +443,7 @@ Then the rungs, in order:
    `gh issue edit <n> --remove-label building --add-label shipped`, then
    `gh issue close <n> --reason completed` (skip only a multi-stage issue
    whose PRs say `Part of #<n>`: it stays open until its last stage).
-   **File the polish pass.** Every game gets a second round. Open
+   **File the polish pass.** Every game gets a second round — **except one on Jon's settled/paused list (#7248): settled gets no polish pass ever, paused no pass until Jon unpauses it.** (A real player `feedback` bug on it is still fixed; this is only the automatic pass.) Open
    `QA — <NAME>: polish pass` with label `feedback`, listing what is still
    short of `docs/ART.md` and of the original: missing signature features,
    animation, sound, juice. Be specific; this is the QA lane's next job.

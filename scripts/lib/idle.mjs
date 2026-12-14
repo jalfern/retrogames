@@ -17,6 +17,14 @@
 // Flagship order is Jon's (#841, extended by his answered dry-shelf question
 // #2795 of 2026-11-20 — "both flagships starting with double dragon"):
 // SSX, Emberwood, COMET DRIFT HD, Myst, DOUBLE DRAGON, R-TYPE.
+//
+// #7248: every picker in this file honors Jon's settled/paused list
+// (scripts/settled.json, lib/settled.mjs) — a listed game is never returned
+// by flagshipStage, qaIdleStage or weakestStage, in either state, however
+// weak it scores. Running dry BECAUSE of the list is allowed: the lane goes
+// deeper on an unlisted game or stops; it never falls back to a listed one.
+
+import { settledState, listState, namesSettled } from './settled.mjs'
 
 export const FLAGSHIPS = ['SSX', 'Emberwood', 'COMET DRIFT HD', 'Myst', 'DOUBLE DRAGON', 'R-TYPE']
 
@@ -166,12 +174,16 @@ export function heldGames(buildingQaIssues) {
 // Pick the flagship polish stage. gapsByGame: { <FLAGSHIPS name>: string[] }
 // (README order = oldest first). qaIssues: open issues on the QA lanes
 // (feedback/building-qa) as {title, body}. buildingQa: flagship names the QA
-// lane currently holds — never touch those games. Returns { game, gap, index }
-// or null (every gap owned => STOP is finally legal).
-export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [] } = {}) {
+// lane currently holds — never touch those games. settled (#7248): parsed
+// scripts/settled.json entries — a listed flagship is skipped (settled AND
+// paused; only a jalfern `steer` overrides, and a steer never rides here).
+// Returns { game, gap, index } or null (every gap owned => STOP is finally
+// legal — and so is dry-because-listed).
+export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [], settled = [] } = {}) {
     const held = new Set(buildingQa.map(norm))
     for (const game of FLAGSHIPS) {
         if (held.has(norm(game))) continue
+        if (settledState(game, settled)) continue // #7248: Jon's list declines it
         const gaps = gapsByGame[game] || []
         for (let i = 0; i < gaps.length; i++) {
             if (!ownsGap(qaIssues, game, gaps[i])) return { game, gap: gaps[i], index: i }
@@ -192,8 +204,12 @@ export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [] 
 // feedback miss), then the flagship stage. One lane per game is kept: every game
 // another lane is already inside — a `building` title (the builder's live game)
 // or a `building-qa` title (any QA lane) — is skipped, so the builder and a QA
-// lane can never be sent at the same flagship.
-export function qaIdleStage({ issues = [], gapsByGame = {} } = {}) {
+// lane can never be sent at the same flagship. settled (#7248): parsed
+// scripts/settled.json entries — a listed flagship is skipped in BOTH states
+// (the automatic polish pass dies with the list; a player `feedback` bug on a
+// settled game is still claimable feedback, so it keeps the QA lanes off the
+// flagship stage via claimableFeedback above).
+export function qaIdleStage({ issues = [], gapsByGame = {}, settled = [] } = {}) {
     const lbl = (i, l) => (i.labels || []).includes(l)
     // #3093: `lane:manual` feedback belongs to a hand-run lane (docs/MANUAL-LANE.md) —
     // not claimable QA work, and it must not count as feedback that keeps the QA
@@ -203,7 +219,7 @@ export function qaIdleStage({ issues = [], gapsByGame = {} } = {}) {
     if (claimableFeedback) return null
     const qaIssues = issues.filter((i) => lbl(i, 'feedback') || lbl(i, 'building-qa'))
     const held = heldGames(issues.filter((i) => lbl(i, 'building') || lbl(i, 'building-qa')))
-    return flagshipStage({ gapsByGame, qaIssues, buildingQa: held })
+    return flagshipStage({ gapsByGame, qaIssues, buildingQa: held, settled })
 }
 
 // ---- the never-dry rung (#1571) ----------------------------------------
@@ -282,17 +298,24 @@ const dirWords = (dir) => norm(String(dir).replace(/([a-z0-9])([A-Z])/g, '$1 $2'
 //   likewise do not NAMED-count (#2910 — #6178: those passes stay with QA)
 //   but still own gaps (suppression stays).
 // heldDirs: dirs another lane is inside (building / building-qa titles).
-// Returns { game, dir, gap, index, score, weak: true } — gap/index point at
+// settled (#7248): parsed scripts/settled.json entries — a listed game is
+// never the weakest pick, in either state, however weak it scores (a player
+// `feedback` bug on it is still fixed through the ladder's feedback rung, not
+// through this never-dry rung). Returns { game, dir, gap, index, score, weak: true } — gap/index point at
 // the oldest UNOWNED README gap (gap null + index -1 when the game is only
 // named by feedback and its gap list is empty), or null when nothing on the
 // shelf is weak enough to matter (every score 0 — only then is STOP legal).
-export function weakestStage({ games = [], qaIssues = [], heldDirs = [] } = {}) {
+export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled = [] } = {}) {
     const held = new Set(heldDirs.map(norm))
     let best = null
     for (const g of games) {
         if (held.has(norm(g.dir))) continue
         const name = g.label || dirWords(g.dir)
         if (/^demos?\b/i.test(name)) continue
+        // #7248: Jon's settled/paused list declines the game for the
+        // never-dry rung in BOTH states — every name form it carries (label,
+        // raw dir, spaced dir words) is checked against the list.
+        if (listState([g.label, g.dir, dirWords(g.dir)], settled)) continue
         // #4142: ownership ORs the game's name variants (label / camel-split /
         // raw dir). Before this fix `name` was all ownsGap ever saw; once labels
         // parse (#4142 fix A), an issue that owned the gap by dir-form reference

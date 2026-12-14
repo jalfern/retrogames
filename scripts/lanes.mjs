@@ -23,7 +23,11 @@
 // --mini-up 0|1 (#2280): the same fact for the mini lane — mini2 reserves
 // mini's share before falling through itself.
 
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { BUILDER_LANES, LOCAL_MODEL_URL, M5_MODEL_URL, lanePattern, lanePlan } from './lib/lanes.mjs'
+import { parseSettled } from './lib/settled.mjs'
 
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => {
@@ -31,7 +35,7 @@ const flag = (name, dflt) => {
     return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : dflt
 }
 if (argv.includes('--help')) {
-    console.log('usage: <issues.json> lanes.mjs --free-a 0|1 --free-b 0|1 --b-loaded 0|1 --free-c 0|1 --free-d 0|1 --studio-up 0|1 --mini-up 0|1')
+    console.log('usage: <issues.json> lanes.mjs --free-a 0|1 --free-b 0|1 --b-loaded 0|1 --free-c 0|1 --free-d 0|1 --studio-up 0|1 --mini-up 0|1 [--settled <path>]')
     console.log('       lanes.mjs --lane-table   (no stdin: eval-ready zsh lane table, #5094 step 2)')
     process.exit(0)
 }
@@ -74,8 +78,19 @@ try {
     process.exit(1)
 }
 
+// #7248: Jon's settled/paused list — committed next to this bin, so the
+// warden's origin/main checkout carries it. --settled overrides the path
+// (settledcheck's fixtures point it at a temp file). Fail-open to [] on a
+// missing or malformed file: the plan then honors nothing (pre-#7248
+// behavior, the warden's own fail-open shape); settledcheck is the LOUD half
+// that fails CI on malformed entries instead.
+const settledPath = flag('settled', join(dirname(fileURLToPath(import.meta.url)), 'settled.json'))
+let settled = []
+try { settled = parseSettled(readFileSync(settledPath, 'utf8')) } catch { settled = [] }
+
 const plan = lanePlan({
     issues,
+    settled,
     freeA: flag('free-a', '0') === '1',
     freeB: flag('free-b', '0') === '1',
     bLoaded: flag('b-loaded', '1') === '1',
