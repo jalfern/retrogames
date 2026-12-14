@@ -11,7 +11,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 279 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates)
+node scripts/rtypecheck.mjs       # sim + browser: 294 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind p1 core` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -104,6 +104,14 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   but the left wall still grinds a shell the pilot abandons. Attached, the
   shell burns with the pilot (killShip drops it); a deployed one outlives its
   pilot and can be picked up again next life.
+- **The Force is a forward gun (#7372 item 2)**: a deployed shell (`fly` or
+  `park`) looses its own vulcan-law rounds forward every `POD.fireCd` (9)
+  ticks whether or not the throat is held — the cabinet's independent
+  attacker; a hair slower than the stream (6) so it reads as its own voice.
+  Attached or flying home it stays a shield: no round from the nose, none
+  from the rail. Seat two's shell is the same gun (#2972's initiative throws
+  carry teeth, not just a ram). The rounds are plain `kind: 'v'` — they fly
+  the vulcan law and die to it, no second collision code.
 - **POD is a press-verb, so the shell latches it** (`podQ` in index.jsx, the
   Double Dragon kick-queue pattern): synthetic taps from bots complete inside
   one 16 ms sim tick and a level-read would miss them entirely. The edge

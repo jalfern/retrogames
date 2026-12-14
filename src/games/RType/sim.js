@@ -94,6 +94,9 @@ export const POD = {
     dockGrace: 10,      // #2823: ticks of air after leaving the nose — a nudge
                         // must not snap a freshly deployed shell straight back
     parkPad: 14,        // parked at camX + W - parkPad (never leaves the screen)
+    fireCd: 9,          // #7372: the deployed shell's own gun — a hair slower
+                        // than the vulcan stream (6) so it reads as its own
+                        // voice, not a second barrel of the same gun
     laserMin: 8,        // laser: ticks of hold before a release looses anything
     laserSpeed: 6.2,
     laserTiers: [24, 42, 62],   // lance lengths at charge <25 / <50 / max
@@ -1389,6 +1392,18 @@ function runWorld(gs, pad, frozen, pad2) {
             if (m <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
             else { pd.x += (dx / m) * POD.recall; pd.y += (dy / m) * POD.recall }
         }
+        // #7372 item 2: the Force is a forward gun — a deployed shell answers
+        // on its own cadence, the cabinet's independent attacker: detach it and
+        // it streams forward whether or not the throat is held. Attached or
+        // flying home it stays a shield; the gun lives only out there.
+        if (!frozen && sAlive && (pd.state === 'fly' || pd.state === 'park')) {
+            pd.cd = (pd.cd ?? 0) - 1
+            if (pd.cd <= 0) {
+                gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                pd.cd = POD.fireCd
+                gs.events.push('shot')
+            }
+        }
         if (pd.state !== 'attached') {
             // armour shrugs the shell off — the pod cannot push a dread forward
             for (const e of gs.enemies) {
@@ -2127,6 +2142,17 @@ function runWing(gs, pad2, frozen) {
             }
             else if (m <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
             else { pd.x += (dx / m) * POD.recall; pd.y += (dy / m) * POD.recall }
+        }
+        // #7372 item 2: the wing's own shell is the same gun — seat two's
+        // deployed S.E.E.D. streams forward on the same cadence (#2972's
+        // initiative throws now carry teeth, not just a ram)
+        if (!frozen && (pd.state === 'fly' || pd.state === 'park')) {
+            pd.cd = (pd.cd ?? 0) - 1
+            if (pd.cd <= 0) {
+                gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                pd.cd = POD.fireCd
+                gs.events.push('shot')
+            }
         }
         if (pd.state !== 'attached') {
             for (const e of gs.enemies) {
