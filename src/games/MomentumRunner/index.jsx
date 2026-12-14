@@ -802,9 +802,11 @@ const MomentumGame = () => {
                 const liftA = Math.max(0, Math.cos(ph)) * 3, liftB = Math.max(0, Math.cos(ph + Math.PI)) * 3
                 const hipX = -0.5, hipY = 4
                 // contact shadow: anchors the figure to the deck so it stops
-                // reading as a floating smudge at speed
-                ctx.fillStyle = 'rgba(1,6,12,0.45)'
-                ctx.beginPath(); ctx.ellipse(0.5, 10.6, 7.5, 2.1, 0, 0, Math.PI * 2); ctx.fill()
+                // reading as a floating smudge at speed. Wider + darker than
+                // the first art pass: at sprint zoom the old 0.45/7.5x2.1
+                // ellipse vanished into the deck's own dark band.
+                ctx.fillStyle = 'rgba(1,6,12,0.6)'
+                ctx.beginPath(); ctx.ellipse(0.5, 10.7, 8.4, 2.3, 0, 0, Math.PI * 2); ctx.fill()
                 const leg = (fx, fy, col, shoe) => {
                     const kx = (hipX + fx) / 2 + 1.6, ky = (hipY + fy) / 2 - 0.5
                     cap(hipX, hipY, kx, ky, 2.6, col)
@@ -812,11 +814,19 @@ const MomentumGame = () => {
                     cap(fx, fy, fx + 2.2, fy, 1.8, shoe)
                 }
                 leg(hipX + swB * 5.2, 9 - liftB, JOINT, 'rgba(102,246,255,0.55)')      // back leg
+                // Rim light (critique #3 of #7277): at sprint zoom the dark-teal
+                // figure melts into the deck's own dark band. A cold crescent on
+                // the rear/upper edge — an offset capsule peeking out from behind
+                // the dark outline ring — restores the silhouette. Drawn before
+                // the plate fill, so the chest core keeps its unique HERO colour
+                // and runnerplay's paint-check still proves the body is here.
+                capsule(ctx, hipX - 1.1, hipY - 0.6, 0.4, -5.6, 7.6, 'rgba(214,255,255,0.6)')
                 cap(hipX, hipY, 1.5, -5, 4.6, PLATE)                                   // torso plate
                 capsule(ctx, hipX - 1, hipY - 0.5, 0.5, -4.5, 1.2, HERO_EDGE)          // chest seam light
                 leg(hipX + swA * 5.2, 9 - liftA, JOINT, HERO)                          // front leg
                 cap(1, -4.5, 1 + swB * 3.6, -2.2, 2, JOINT)                            // back arm
                 cap(1, -4.5, 1 + swA * 3.6, -2.2, 2, PLATE)                            // front arm
+                ctx.fillStyle = 'rgba(214,255,255,0.6)'; circle(ctx, 2.5, -8.3, 4.0); ctx.fill()   // head rim
                 circle(ctx, 3.4, -7.6, 3.6); ctx.fillStyle = OUT; ctx.fill()           // head
                 ctx.fillStyle = JOINT; circle(ctx, 3.4, -7.6, 2.8); ctx.fill()
                 ctx.fillStyle = PLATE                                                  // visor, wider
