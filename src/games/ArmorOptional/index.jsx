@@ -17,7 +17,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, publicState, CFG, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, publicState, ringBellAt, grantPower, CFG, W, H, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, drawText, textWidth, camXOf } from './art.js'
@@ -99,6 +99,25 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y - 6, '#f04040', 4, 0.8)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('pop')
+                } else if (e.t === 'bellbreak') {
+                    // the bell takes the bite: bronze shards, a ring, a shake
+                    burst(e.x, e.y + 6, '#c89848', 10, 1.0)
+                    burst(e.x, e.y + 6, '#f8f8b0', 5, 0.7)
+                    shake = Math.max(shake, 4)
+                    if (audible) playSfx('bell')
+                } else if (e.t === 'pickup') {
+                    // the gift takes hold — one line per gift, our own
+                    const col = e.type === 'spread' ? '#f08020' : e.type === 'shield' ? '#a8d8f8' : '#f8f8b0'
+                    const msg = e.type === 'spread' ? 'SPREAD TORCHES!' : e.type === 'shield' ? 'THE SHIELD HOLDS' : 'HOLY LIGHT!'
+                    burst(e.x, e.y - 6, col, 12, 1.1)
+                    popups = [{ msg, ttl: 80, col }]
+                    if (audible) playSfx('pickup')
+                } else if (e.t === 'shieldpop') {
+                    // the bubble takes it for the plates: a blue scatter, no rattle
+                    burst(e.x, e.y - 12, '#a8d8f8', 12, 1.2)
+                    burst(e.x, e.y - 12, '#e8f0f8', 6, 0.8)
+                    shake = Math.max(shake, 3)
+                    if (audible) playSfx('shieldpop')
                 } else if (e.t === 'strip') {
                     // the plates leave: steel shards, a rattle, our one line
                     burst(e.x, e.y - 12, '#c0c8d8', 12, 1.2)
@@ -302,11 +321,18 @@ const ArmorOptionalGame = () => {
                         hits: s.hitsTaken, throws: s.throws, kills: s.kills,
                         spikers: s.spikers.filter((sp) => sp.alive).length,
                         torch: !!s.torch,
+                        spread: s.power.spread, shield: s.power.shield, invT: s.power.invT,
+                        bells: s.bells.filter((b) => b.alive).length,
+                        icons: s.icons.length, fan: s.fan.length,
                         hash: stateHash(s),
                     }
                 },
                 start: () => startPlay(),
                 notch,
+                // slice 2's knobs: ring a bell through the sim's own laws, or
+                // hand the knight a gift directly (the browser drive's route)
+                ring: (i) => (gs ? ringBellAt(gs, i) : false),
+                give: (type) => { if (!gs) return false; grantPower(gs, type); return true },
                 // the browser drive's deterministic game over: one life,
                 // plates off, one contact — then the LIVE loop runs the death
                 // spin and the curtain (a hook that flips the phase itself
@@ -356,13 +382,20 @@ const ArmorOptionalGame = () => {
                         `screen ${screenRef.current} · phase ${s.phase} · tick ${s.tick} · act ${s.loop + 1}`,
                         `x ${Math.round(s.k.x)} y ${Math.round(s.k.y)} · armor ${s.k.armor === 1 ? 'PLATES' : 'UNDERSHORTS'} · grace ${s.k.grace}`,
                         `lives ${s.lives} · score ${s.score} · hits ${s.hitsTaken} · throws ${s.throws} · kills ${s.kills}`,
-                        `spikers ${s.spikers.filter((sp) => sp.alive).length}/5 · torch ${s.torch ? 'in flight' : 'held'}`,
+                        `spikers ${s.spikers.filter((sp) => sp.alive).length}/5 · torch ${s.torch ? 'in flight' : 'held'}${s.fan.length ? ` · fan ${s.fan.length}` : ''}`,
+                        `gifts: ${[s.power.spread ? 'SPREAD' : null, s.power.shield ? 'SHIELD' : null, s.power.invT > 0 ? `LIGHT ${s.power.invT}` : null].filter(Boolean).join(' ') || 'none'} · bells ${s.bells.filter((b) => b.alive).length}/3 · drops ${s.icons.length}`,
                         `hash ${(stateHash(s) >>> 0).toString(16)}`,
                     ]
                 },
                 actions: [
                     { label: 'NOTCH (plates off)', run: () => (notch() ? `hits ${(gs.hitsTaken)}` : 'no run') },
                     { label: 'GRACE 999', run: () => { if (gs) { gs.k.grace = 999; return 'mercy lit' } return 'no run' } },
+                    { label: 'RING BELL 1', run: () => (gs && ringBellAt(gs, 0) ? 'the bell drops its gift' : 'no bell / no run') },
+                    { label: 'RING BELL 2', run: () => (gs && ringBellAt(gs, 1) ? 'the bell drops its gift' : 'no bell / no run') },
+                    { label: 'RING BELL 3', run: () => (gs && ringBellAt(gs, 2) ? 'the bell drops its gift' : 'no bell / no run') },
+                    { label: 'GIVE: SPREAD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'spread'); return 'the fan rides every throw' } },
+                    { label: 'GIVE: SHIELD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'shield'); return 'the next hit is somebody else\'s' } },
+                    { label: 'GIVE: HOLY LIGHT', run: () => { if (!gs) return 'no run'; grantPower(gs, 'inv'); return 'nothing lands for six seconds' } },
                     { label: 'WARP: GATE', run: () => { if (gs) { gs.k.x = CFG.EXIT_X - 8; return 'at the gate' } return 'no run' } },
                     { label: 'PLANNER ×60', run: () => { if (!gs) return 'no run'; for (let i = 0; i < 60; i++) step(gs, plan(gs)); return `tick ${gs.tick}` } },
                 ],
