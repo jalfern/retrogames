@@ -59,6 +59,7 @@ const LeanMachineGame = () => {
         let keys = { l: false, r: false, u: false, d: false, a: false }
         let shake = 0
         let flash = 0
+        let prevWipe = 0
         let prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.leanmachine.top') || 0) || 0 } catch { /* private mode */ }
@@ -66,7 +67,7 @@ const LeanMachineGame = () => {
         const startPlay = () => {
             gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
             prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
-            shake = 0; flash = 0
+            shake = 0; flash = 0; prevWipe = 0
             setFinalInfo(null)
             setSc('play')
         }
@@ -96,6 +97,12 @@ const LeanMachineGame = () => {
                 audioController.playSweep(320, 60, 0.3, 'sawtooth', 0.16)
                 if (live) rumble(300, 1)
             }
+            // the recovery beat: the wipeout ends, the bars come back
+            if (s.wipe === 0 && prevWipe > 0) {
+                audioController.playTone(392, 0.06, 'square', 0.07)
+                audioController.playTone(587, 0.09, 'square', 0.07, 0.06)
+            }
+            prevWipe = s.wipe
             if (s.stats.overtimes > prev.overtimes) {
                 prev.overtimes = s.stats.overtimes
                 audioController.playTone(880, 0.05, 'square', 0.05)
@@ -246,6 +253,7 @@ const LeanMachineGame = () => {
                 contractSeed = seed >>> 0
                 gs = makeGame({ seed: contractSeed })
                 prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1 }
+                prevWipe = 0
                 keys = { l: false, r: false, u: false, d: false, a: false }
                 setSc('play')
             },

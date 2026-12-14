@@ -55,6 +55,8 @@ const STAGE_SPEED_SHIFT_CAP = 600
 // ---- the crash -------------------------------------------------------------
 export const CRASH_SPEED = 600 // what contact costs you
 export const CRASH_INVULN = 90 // ticks of mercy after a crash
+export const WIPE_TICKS = 48 // the wipeout: tumble + recovery beat (#7486 gap 2)
+const WIPE_LEAN = 0.82 // mid-tumble the bars are refused — lean only bleeds off
 
 function mulberry32(a) {
     return function () {
@@ -127,6 +129,7 @@ export function makeGame({ seed = 1 } = {}) {
         checks: 0,
         score: 0,
         invuln: 0,
+        wipe: 0, // the crash tumble timer (0 = back on the bars)
         stage: 1, // the ramp: stage = 1 + floor(dist / STAGE_LEN)
         // juice timers (cosmetic; derived, never gameplay)
         gateFlash: 0,
@@ -156,9 +159,14 @@ export function step(s, pad) {
     s.tick++
 
     // -- the lean: input ramps it, release settles it back ------------------
-    const target = (pad.right ? 1 : 0) - (pad.left ? 1 : 0)
-    const rate = target === 0 ? LEAN_OUT : LEAN_IN
-    s.lean += clamp(target - s.lean, -rate * DT, rate * DT)
+    // (mid-wipeout the bars are refused: the lean only bleeds off)
+    if (s.wipe > 0) {
+        s.lean *= WIPE_LEAN
+    } else {
+        const target = (pad.right ? 1 : 0) - (pad.left ? 1 : 0)
+        const rate = target === 0 ? LEAN_OUT : LEAN_IN
+        s.lean += clamp(target - s.lean, -rate * DT, rate * DT)
+    }
 
     // -- throttle / brake ----------------------------------------------------
     if (pad.up) s.speed += ACCEL * DT
@@ -211,11 +219,13 @@ export function step(s, pad) {
         if (s.invuln <= 0 && rel > -60 && rel < HIT_DZ && Math.abs(car.x - s.x) < HIT_DX) {
             s.speed = Math.min(s.speed, CRASH_SPEED)
             s.invuln = CRASH_INVULN
+            s.wipe = WIPE_TICKS
             s.stats.crashes++
             s.shake = 20
         }
     }
     if (s.invuln > 0) s.invuln--
+    if (s.wipe > 0) s.wipe--
 
     // -- the clock ----------------------------------------------------------------
     s.timeLeft -= DT
@@ -293,7 +303,7 @@ export function stateHash(s) {
     let h = 0x811c9dc5
     const put = (v) => { h = Math.imul(h ^ (Math.round(v * 100) | 0), 0x01000193) }
     put(s.tick); put(s.pos); put(s.x); put(s.lean); put(s.speed)
-    put(s.timeLeft); put(s.checks); put(s.score); put(s.invuln); put(s.stage)
+    put(s.timeLeft); put(s.checks); put(s.score); put(s.invuln); put(s.stage); put(s.wipe)
     put(s.stats.crashes); put(s.stats.overtimes)
     h = Math.imul(h ^ (s.phase === 'over' ? 31 : 17), 0x01000193)
     for (const car of s.cars) {

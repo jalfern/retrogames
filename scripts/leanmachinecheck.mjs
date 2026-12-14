@@ -149,6 +149,27 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     r.check('after mercy, contact costs again', s.stats.crashes === 2, `${s.stats.crashes}`)
 }
 
+// ---- the wipeout: tumble + recovery beat (#7486, gap 2) ----------------------
+{
+    const s = makeGame({ seed: 1 })
+    const car = s.cars[0]
+    // build some lean first, so the lock has something to refuse
+    run(s, { up: true }, 60)
+    run(s, { up: true, right: true }, 20)
+    r.check('the rider leans before the crash (the lock has work to do)', s.lean > 0.9, `${s.lean.toFixed(3)}`)
+    // contact from right behind, throttle only — no drift off the car's flank
+    debugPlace(s, car.dist - 100, car.x)
+    let hit = false
+    for (let i = 0; i < 60 && !hit; i++) { step(s, { up: true }); if (s.stats.crashes === 1) hit = true }
+    r.check('the crash starts the wipeout', hit && s.wipe === 47, `wipe ${s.wipe}`) // the crash tick is tumble tick 1 of 48
+    // hold right through the whole tumble — the bars are refused, the lean bleeds off
+    run(s, { up: true, right: true }, 47)
+    r.check('the tumble refuses steering (lean stays pinned near zero)', Math.abs(s.lean) < 0.02, `${s.lean.toFixed(4)}`)
+    r.check('the wipeout bleeds to zero — the rider is back on the bars', s.wipe === 0, `${s.wipe}`)
+    run(s, { up: true, right: true }, 15)
+    r.check('after the recovery beat the lean answers again', s.lean > 0.5, `${s.lean.toFixed(3)}`)
+}
+
 // ---- the clock and the gates ---------------------------------------------------
 {
     const s = makeGame({ seed: 1 })
@@ -254,6 +275,7 @@ if (process.argv.includes('--mutate')) {
         ['the road ignores its seed', 'src/games/LeanMachine/sim.js', 'const rng = mulberry32(seed)', 'const rng = mulberry32(1)'],
         ['contact never costs', 'src/games/LeanMachine/sim.js', 'Math.abs(car.x - s.x) < HIT_DX', 'Math.abs(car.x - s.x) < -1'],
         ['the stage never ramps', 'src/games/LeanMachine/sim.js', 'if (ns > s.stage) {', 'if (false) {'],
+        ['the wipeout never tumbles', 'src/games/LeanMachine/sim.js', 's.wipe = WIPE_TICKS', 's.wipe = 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

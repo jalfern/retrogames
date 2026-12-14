@@ -29,26 +29,28 @@ code to that bar — our own rider, our own road, our own gates. The verb is
 - `src/games/LeanMachine/art.js` — the look: a dusk-violet pseudo-3D ribbon
   (segment projection, painter's far→near), banded low sun, magenta rumble
   strips, dashed cyan lane light, boxy tourer traffic with tail-light glow,
-  gate pylons, and the banked rider silhouette seen from behind. All generated
-  in code; RETRO bar (docs/ART.md).
+  gate pylons, and the banked rider silhouette seen from behind — including
+  the wipeout tumble (sparks, flail, hop) and its recovery ease-back. All
+  generated in code; RETRO bar (docs/ART.md).
 - `src/games/LeanMachine/index.jsx` — the shell: fixed timestep, attract demo
   (the autopilot's proof run, seed 1), `'?'` pause, VirtualControls (dpad:
   left/right lean, up/down throttle/brake), engine chug + gate chime + crash
-  sweep, all synthesized via `audioController`.
-- `scripts/leanmachinecheck.mjs` — 42 laws + 4 mutants, Node-only: frame and
+  sweep + wipeout recovery beep, all synthesized via `audioController`.
+- `scripts/leanmachinecheck.mjs` — 55 laws + 6 mutants, Node-only: frame and
   loop laws, road determinism (same seed verbatim, different seed diverges,
   curve cap, clean seam), the lean contract (early travel follows the ANGLE,
   full-lean travel, exact left/right mirror, settle), literal throttle/brake/
   coast rates, off-road drag, the pinned traffic schedule, the crash economy
-  (floor, mercy, mercy expiry), the gate timer (+12s tick-exact), the
+  (floor, mercy, mercy expiry), the wipeout (48-tick tumble, steering refused
+  mid-tumble, recovery beat), the gate timer (+12s tick-exact), the
   winnability proof (the autopilot keeps the clock alive and reaches gates on
   eight seeds), score identity, and hash determinism.
 
 ## Verify
 
 ```bash
-npm run leanmachinecheck          # 50 laws, Node-only
-npm run leanmachinecheck -- --mutate   # the 5 mutants must die (clean tree first)
+npm run leanmachinecheck          # 55 laws, Node-only
+npm run leanmachinecheck -- --mutate   # the 6 mutants must die (clean tree first)
 npm run lint:leanmachine          # scoped lint gate
 CONTRACT_ONLY=lean-machine npm run contractcheck
 ```
@@ -58,17 +60,14 @@ CONTRACT_ONLY=lean-machine npm run contractcheck
 1. **The second road** — stages hop and the traffic re-pins, but the curve
    strip is the same road every stage; the original's stages have their own
    roads and looks (a per-stage curve personality is the missing half).
-2. **The crash wipeout** — contact costs speed and grants mercy, but the rider
-   never goes down: no tumble animation, no recovery beat (ART.md bar 5 wants
-   a death/impact animation).
-3. **The engine note** — the chug rises with speed, but the laws ask for a note
+2. **The engine note** — the chug rises with speed, but the laws ask for a note
    that rises with the *revs*: no load layer (gear feel), no overrun crackle
    off throttle.
-4. **Oncoming traffic** — the road is one-way; the original's two-way weave
+3. **Oncoming traffic** — the road is one-way; the original's two-way weave
    (cars coming AT you on the wrong side) is missing.
-5. **Hills and crests** — the road is flat: curves only. Elevation changes
+4. **Hills and crests** — the road is flat: curves only. Elevation changes
    (the jump-crest read, the compression in the dips) are not in the strip.
-6. **Rider pose frames** — the bike banks, but the rider's body is one pose:
+5. **Rider pose frames** — the bike banks, but the rider's body is one pose:
    no knee/elbow shift, no tuck at speed, no arm-load frames (ART.md bar 2).
-7. **The speed-bar notch chime** — the laws ask for a chime at each speed-bar
+6. **The speed-bar notch chime** — the laws ask for a chime at each speed-bar
    notch; the bar exists, the notch chime does not.
