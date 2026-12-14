@@ -304,6 +304,9 @@ export const MANUAL_CHECKS = [
   // no dev server); advisory from the lane: npm run gossamercheck.
   "scripts/gossamercheck.mjs",
   "scripts/gravelcheck.mjs",
+  // #7402: GRIND CITY — the cold-load attract lighting gate (browser-driven;
+  // needs the dev server); advisory from the lane: npm run grindcoldcheck.
+  "scripts/grindcoldcheck.mjs",
   // #2147: STRIDELINE — browser-driven like the other demo gates (needs the
   // dev server); advisory from the lane: npm run horsecheck.
   "scripts/homebodyqueuecheck.mjs",

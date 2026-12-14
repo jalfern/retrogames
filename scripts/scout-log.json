@@ -18,5 +18,10 @@
     "last": "2026-12-14T14:00:00Z",
     "found": 1,
     "note": "scout (SCOUT EMBERWOOD, #7294): the shop town was not safe ground — a respawning cinderling patrolled ow-11 and hunted the player mid-shop and mid-sign (top gap, built + shipped same session, #7379: the town carries no monsters, pinned two ways in emberwoodcheck); shop UI, Maw/Wyrm tells, signposts, attract/continue/watch, death/win and the phone leg all verified sound in live play."
+  },
+  "GrindCity": {
+    "last": "2026-12-14T15:09:00Z",
+    "found": 2,
+    "note": "scout (SCOUT GRIND CITY, #7294): cold-load attract + a full desktop run + a full phone run against the cabinet; the cold-load attract rendered the park's lit surfaces black (top gap — built + shipped same session, #7402: buildPark copied colLive above the fill loop, so the palette shipped zero until the first wearBlit); the phone HUD collides at 390x844 (coach pill under PUMP, PAD·STICK into SPECIAL) — stands for the next lane."
   }
 }
