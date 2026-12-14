@@ -125,6 +125,14 @@ jobs:
       # merge loop per PR. Proved offline against a stub API — see the script.
       - run: npm run shimcheck
         if: needs.scope.outputs.docs != 'true'
+      # #7197: dvhcheck faces demo PRs. public/demos/ used to classify docs →
+      # keys=[] → the check never met a demo-only PR (#5463 shipped a raw
+      # 100vh; the first nightly to see it reddened and froze main, #7192).
+      # The `demos` scope key comes from public/demos/** changes; the ALL()
+      # fan-out (core/shared code) carries it too, so index.css/App.jsx edits
+      # face the same gate. Browser-free Node — no dev server needed.
+      - run: npm run dvhcheck
+        if: contains(fromJSON(env.KEYS), 'demos')
       - run: npm run lint:mario
         if: contains(fromJSON(env.KEYS), 'mario')
       - run: npm run lint:fps
