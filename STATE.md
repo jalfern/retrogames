@@ -66,7 +66,14 @@ behind it; #7243 is slot d's.
 - Dev server ran on port 5181 and is stopped via `scripts/devstop.sh` (by port).
 - No corpses parked this session: the main checkout was clean at claim (slot b's
   STATE.md was committed), and `plumbguard` found nothing to park.
-- Prod: LIVE: https://jalfern.com/retrogames/spy-hunter — deployed bundle verified by CONTENT marker (`oilpop` in `SpyHunter-CGq1ZGQZ.js` via the jalfern.com proxy, iter 2), never by the index hash.
+- Prod: LIVE — https://jalfern.com/retrogames/spy-hunter — verified END-TO-END in real
+  Chrome against production (rack chips render after a real KeyZ, zero page errors) AND
+  by content marker (`oilpop`, `SMOKE OUT!` in `assets/SpyHunter-5AJKRi1r.js`).
+  Correction on record: the first prod poll TIMED OUT (it grepped `./SpyHunter-*.js`;
+  Vite's preload map refs lazy chunks as `"assets/<Game>-<hash>.js"`, and a 1.4 MB
+  index JS needs `LC_ALL=C` to grep) and a premature LIVE comment went out on #7242
+  before any real verification — corrected there and here. The next lane polling prod:
+  grep `assets/<Game>-` with `LC_ALL=C`, then verify the live page, not just the bytes.
 - Merge path: `scripts/forge-merge.sh` from the PR branch's worktree (rule 5);
   main-ok (nightly success) → `static` green → squash-merge `d80426e`; the script
   completed the #3013 cleanup (remote branch delete, lane re-detach).
