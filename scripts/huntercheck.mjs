@@ -126,11 +126,35 @@ section('THE DEEPENED ROAD (loops ≥ 1: the overlay is data, audited like the b
         const p0 = projectRoad(s, 0, base), p1 = projectRoad(s, 1, l1)
         ok(p1.spawns > p0.spawns, `stage ${s + 1}: loop 1 booked ${p1.spawns} spawns vs loop 0's ${p0.spawns} — the deepening is theatre`)
     }
-    // the intermissions do NOT deepen: the breather stays a breather on every
-    // loop, and the river's rubble/mine laws are pinned act by act on their
-    // own roster (the speed ramp still bites the river's threats)
+    // the factory breather stays a breather on every loop — it does NOT deepen
     ok(stageEvents(1, 2).length === STAGES[1].events.length, 'the factory deepened on loop 2 — the breather is not a breather')
-    ok(stageEvents(3, 2).length === STAGES[3].events.length, 'the river deepened on loop 2 — its roster is law until its own proof says otherwise')
+}
+
+// ------------------------------------------------- the deepened river (#7368) ----
+// The river run deepens too — the gap's second bullet, and its own proof
+// project (the pin this replaces said the river's roster was law "until its
+// own proof says otherwise"). The bridge act (t < bridgeTicks) is law and
+// stays untouched; the tier additions are river-run only. No supporter is
+// added — the crate economy and the slack rule's lever fire identically.
+section('THE DEEPENED RIVER (loops ≥ 1: the bridge is law, the channel deepens)')
+{
+    const base = STAGES[3].events
+    const l1 = stageEvents(3, 1), l2 = stageEvents(3, 2), l5 = stageEvents(3, 5)
+    ok(stageEvents(3, 0) === base, 'stage 4: loop 0 is not the base table — the determinism replay would lie')
+    ok(l1.length > base.length, 'stage 4: loop 1 is not denser than loop 0 — the river would still be speed-only')
+    ok(l2.length > l1.length, 'stage 4: loop 2 does not deepen past loop 1')
+    ok(l5.length === l2.length, `stage 4: the river deepening does not saturate — loop 5 fires ${l5.length}, loop 2 fires ${l2.length}`)
+    ok(base.every((ev) => l1.includes(ev)), 'stage 4: loop 1 dropped a base event — the crate/boat contract must survive every loop')
+    ok(l1.every((ev) => l2.includes(ev)), 'stage 4: loop 2 dropped a loop-1 event')
+    // the bridge act is law: every base demolition event below bridgeTicks survives every merge
+    const bridge = base.filter((ev) => ev.t < STAGES[3].bridgeTicks)
+    ok(bridge.every((ev) => l2.includes(ev)), `stage 4: the bridge act deepened — its ${bridge.length} demolition events are law on every loop`)
+    // the tier additions: river-run only, ground types on lane centers, no supporter / collapse
+    const added = l2.filter((ev) => !base.includes(ev))
+    ok(added.length > 0, 'stage 4: the river carries no tier events — the deepening is theatre')
+    ok(added.every((ev) => ev.t >= STAGES[3].bridgeTicks && ev.t < STAGES[3].ticks), 'stage 4: a tier event sits outside the river-run clock — the bridge or the far bank was touched')
+    ok(added.every((ev) => ev.type === 'heli' || LANES.includes(ev.x)), 'stage 4: a tier event spawns off a lane center — the channel placement law')
+    ok(added.every((ev) => ev.type !== 'supporter' && ev.type !== 'collapse'), 'stage 4: a tier added a supporter or a collapse — the crate economy and the bridge choreography are law every loop')
 }
 
 // ---------------------------------------------------- the weapons factory ----
@@ -456,23 +480,31 @@ ok(r.game.lives === CFG.life - r.receipts.deaths, `lives do not carry across the
     ok(launches >= 1, 'the proven run never launched — the car stayed a car on the river')
 }
 
-// the ramped road is winnable (#7242 stage 4): the proven autopilot — which
-// prices the REAL step(), ramp included — clears loop 1's first road stage
-// with the same wheel and trigger it used on loop 0. A clone: r.game stays
+// loop 1 is winnable end to end (#7242 stage 4; deepened river #7368): the
+// proven autopilot — which prices the REAL step(), ramp and deepening
+// included — clears loop 1's FULL chain (the deepened road, the factory
+// breather, the second road, the bridge and the deepened river) with the same
+// wheel and trigger it used on loop 0, and ZERO deaths. A clone: r.game stays
 // untouched for the determinism replay below.
 {
     const g = structuredClone(r.game)
-    let cleared = false
-    let died = false
-    for (let t = 0; t < 3400 && !cleared && !died; t++) {
+    let deaths = 0
+    const cleared = new Set()
+    let riverCleared = false
+    for (let t = 0; t < 13000 && !riverCleared; t++) {
         step(g, decide(g))
         for (const e of g.events) {
-            if (e.type === 'stageclear' && e.stage === 0) cleared = true
-            if (e.type === 'death') died = true
+            if (e.type === 'death') deaths++
+            if (e.type === 'stageclear') cleared.add(e.stage)
+            if (e.type === 'stageclear' && e.stage === 3) riverCleared = true
         }
         g.events.length = 0
+        if (g.end) break
     }
-    ok(cleared && !died, `the ramped road is not winnable: loop-1 stage 1 ${died ? 'killed the proven autopilot' : 'was never cleared'} — the ramp must stay inside the autopilot's answer`)
+    ok(riverCleared && deaths === 0 && !g.end,
+        `loop 1 is not winnable: the deepened river ${g.end ? `ended the run (${g.end})` : deaths ? `killed the proven autopilot ${deaths}×` : 'was never cleared'} — the deepening must stay inside the autopilot's answer`)
+    ok(cleared.has(0) && cleared.has(1) && cleared.has(2) && cleared.has(3),
+        `loop 1 did not clear every stage before the river: cleared [${[...cleared].sort().join(', ')}]`)
 }
 
 // ---------------------------------------------------------------- determinism ----
@@ -957,15 +989,16 @@ if (MUT) {
     }
     tryMut('missionTicks=0 (the beat is not a beat)', flat({ missionTicks: 0 }), beatProbe)
     // #7343: the deepening itself gets a mutant — a road that never deepens
-    // IS the speed-only ramp the gap flagged. The probe counts SPAWNS (entity
-    // ids booked over the stage clock), not table lengths: a probe that reads
-    // data instead of behavior survives exactly the bug it is supposed to
-    // catch (the README's own lesson).
+    // IS the speed-only ramp the gap flagged. #7368 extends it to the river:
+    // the roads AND the river must deepen, or the ramp is still speed-only.
+    // The probe counts SPAWNS (entity ids booked over the stage clock), not
+    // table lengths: a probe that reads data instead of behavior survives
+    // exactly the bug it is supposed to catch (the README's own lesson).
     const deepenProbe = () => {
-        const count = (loop) => {
-            const g = makeGame(0, loop)
+        const count = (stage, loop) => {
+            const g = makeGame(stage, loop)
             const seen = new Set()
-            for (let t = 0; t < STAGES[0].ticks + 300; t++) {
+            for (let t = 0; t < STAGES[stage].ticks + 300; t++) {
                 g.player.invuln = 99
                 step(g, {})
                 for (const e of g.ents) seen.add(e.id)
@@ -973,9 +1006,9 @@ if (MUT) {
             }
             return seen.size
         }
-        return count(1) > count(0)
+        return count(0, 1) > count(0, 0) && count(3, 1) > count(3, 0)
     }
-    tryMut('rosterDeepen=0 (the road never deepens)', flat({ rosterDeepen: 0 }), deepenProbe)
+    tryMut('rosterDeepen=0 (the roads and river never deepen)', flat({ rosterDeepen: 0 }), deepenProbe)
 }
 
 // #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at

@@ -185,10 +185,11 @@ export const STAGES = [
 // stageEvents() below merges it, so scripts/huntercheck.mjs projects the
 // deepened road under the SAME placement laws as the base (oil never seals
 // all three lanes, nothing spawns off-road, every scripted car reaches the
-// driving row). Roads only, by design: the factory intermission stays a
-// breather every loop, and the river keeps its roster — its rubble/mine
-// laws are pinned act by act, and deepening it is its own proof project.
-// The speed ramp still bites the river's threats on every loop.
+// driving row). The roads deepened first (#7343); the river run deepens too
+// (#7368, the gap's second bullet — its own proof project): the bridge act
+// stays law (tier additions are river-run only, t >= 900), and the factory
+// intermission stays a breather every loop. The speed ramp still bites
+// every river threat on every loop.
 //
 // Two tiers, saturating at loop 2: an endless road is an unwinnable road.
 // loopRampMax keeps scaling speed to loop 5 — the deepening feeds that cap,
@@ -214,6 +215,19 @@ export const LOOP_ROSTER = [
             { t: 1770, type: 'laker', x: L2 },
             { t: 2150, type: 'traffic', x: L2 },
         ],
+        3: [
+            // THE RIVER RUN deepens too (#7368): the gaps close into
+            // traffic — a rock where the base swims clear, a mine between
+            // the two L1 spawns, logs in the channel's drift lanes. The
+            // bridge act (t < 900) is law and stays untouched; no
+            // supporter is added — the crate economy fires identically.
+            { t: 1000, type: 'rock', x: L3 },
+            { t: 1140, type: 'mine', x: L3 },
+            { t: 1285, type: 'log', x: L2, vx: 0.45 },
+            { t: 1525, type: 'rock', x: L3 },
+            { t: 1775, type: 'mine', x: L2 },
+            { t: 2025, type: 'log', x: L1, vx: 0.4 },
+        ],
     },
     {
         // TIER 2 — loop 2+: the remaining gaps close, and the deepening
@@ -232,6 +246,19 @@ export const LOOP_ROSTER = [
             { t: 1100, type: 'traffic', x: L1 },
             { t: 1680, type: 'killer', x: L1 },
             { t: 2210, type: 'traffic', x: L1 },
+        ],
+        3: [
+            // TIER 2 — loop 2+: the deepening earns its teeth in the LATE
+            // channel, where the base already fights — a mine between the
+            // patrols, a patrol mid-stream, a rock at the far bank. Late on
+            // purpose: events at t >= 1980 do not fire until stageT 1980, and
+            // the autopilot reads only fired threats, so the early/mid channel
+            // (and the 1700 heli's bomb) plays out exactly as loop 1 proved
+            // it. No heli: the base's two strafing runs are the sky's full
+            // bomb pressure — a third would seal it. Saturates here.
+            { t: 1980, type: 'mine', x: L2 },
+            { t: 2130, type: 'patrol', x: L1 },
+            { t: 2330, type: 'rock', x: L3 },
         ],
     },
 ]

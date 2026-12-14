@@ -196,54 +196,67 @@ Supporter's resupply rhythm, the fire cadences and the tracking laws stay
 law on every loop. The within-pass ramp already lives in the STAGES data
 (STAGE 2 is denser, killer early).
 
-**The deepening (#7343)**: the ramp is no longer speed-only — later loops
-also bring a DENSER road. `script.js` carries `LOOP_ROSTER`: two
-hand-authored tiers of `{t,type,x}` overlay for the two ROAD stages, merged
-by `stageEvents(stage, loop)` — loop 0 IS the base table (the same array,
-so every loop-0 proof, the determinism replay and the attract demo stay
-byte-identical), loop 1 merges tier 1, loop 2+ saturates (an endless road
-is an unwinnable road). The arcade's own answer to "the cabinet never
-ends": more traffic, which the ramp then accelerates. Roads only, by
-design — the factory conveyor stays a breather every loop, and the river
-keeps its roster (its rubble/mine laws are pinned act by act; the speed
-ramp still bites every river threat). No supporter is added: the crate
-economy and the slack rule's lever fire identically every loop.
+**The deepening (#7343, river #7368)**: the ramp is no longer speed-only —
+later loops also bring a DENSER road, and a denser river. `script.js`
+carries `LOOP_ROSTER`: two hand-authored tiers of `{t,type,x}` overlay for
+the two ROAD stages and the river run, merged by `stageEvents(stage, loop)`
+— loop 0 IS the base table (the same array, so every loop-0 proof, the
+determinism replay and the attract demo stay byte-identical), loop 1 merges
+tier 1, loop 2+ saturates (an endless road is an unwinnable road). The
+arcade's own answer to "the cabinet never ends": more traffic, which the
+ramp then accelerates. The factory conveyor stays a breather every loop,
+and the river's bridge act is law — the river's tier additions are river-run
+only (t >= 900, the 12 demolition events untouched), and no supporter is
+added: the crate economy and the slack rule's lever fire identically every
+loop. The river tiers deepen the channel itself: tier 1 fills the gaps
+between the base roster; tier 2 adds late-channel teeth placed past the
+1700 heli's bomb window, so the mid-river path stays the one loop 1 proved.
 
 The placement laws hold on the MERGED road by audit, not by construction:
 `huntercheck`'s projection re-runs at loops 1-2 — oil never seals all three
 lanes, nothing spawns off-road, every scripted car reaches the driving row,
 the base table survives every merge (the crate/boat contract is law across
 loops), and the deepening saturates (loop 5 fires what loop 2 does). Stage
-1: 21 → 27 → 32 spawns; stage 2: 26 → 31 → 36. The projection's ghost
-camera is pinned to the road center — pit mechanics drag a non-steering
-ghost toward the verge and tracking cars follow it off-road: camera noise,
-not a data violation.
+1: 21 → 27 → 32 spawns; stage 2: 26 → 31 → 36. The river is audited the
+same way over its own merged table — density, saturation, the 12-event
+bridge act surviving every merge, every tier event on a lane center inside
+the river-run clock, no supporter: 43 → 49 → 52 spawns. The projection's
+ghost camera is pinned to the road center — pit mechanics drag a
+non-steering ghost toward the verge and tracking cars follow it off-road:
+camera noise, not a data violation.
 
 **Winnability is proven, not assumed**: the proven autopilot — which prices
 the real `step()`, ramp and deepening included — reaches the beat with zero
-deaths (the slack rule re-runs to the beat), and clears loop 1's first
-deepened road stage: all 27 spawns driven past, zero deaths, cleared at
-tick 2359 of the 3400-tick budget (plan: 5.4 s). A ramp — or a deepening —
-that kills the proven run is a ramp that comes down.
+deaths (the slack rule re-runs to the beat), and clears loop 1's FULL chain
+with zero deaths: the deepened road, the factory breather, the second road,
+the bridge and the deepened river — every stage booked, the river's MISSION
+COMPLETE at chain tick 9520 (the whole proof runs ~11 s). That is the road
+precedent's bar — loop 1, the first deepened loop — carried through the
+river; the saturated loop-2+ table is proven by the density/saturation data
+law (its autopilot run is a separate planner matter, below). A ramp — or a
+deepening — that kills the proven run is a ramp that comes down.
 
 The audit: the beat books exactly once per mission; the reset is total;
 score and lives carry (`lives === CFG.life − deaths`); the ramp is capped
-and the deepening audited on the merged data (density, subset, saturation,
-placement laws at loops 1-2, behavioral spawn counts); the beat spends no
-lives. Four mutants guard the loop laws: `loopRamp=0` (the loop never
-wakes), `loopRampMax=inf` (the ramp never caps), `missionTicks=0` (the beat
-is not a beat), `rosterDeepen=0` (the road never deepens — its probe counts
-spawn ids booked over the stage clock, not table lengths). `hunterplay`
-grades the beat → loop through the browser's stepping arm.
+and the deepening audited on the merged data — roads AND river (density,
+subset, saturation, placement laws at loops 1-2, the bridge act surviving
+every merge, behavioral spawn counts); the beat spends no lives. Four
+mutants guard the loop laws: `loopRamp=0` (the loop never wakes),
+`loopRampMax=inf` (the ramp never caps), `missionTicks=0` (the beat is not
+a beat), `rosterDeepen=0` (the roads and river never deepen — its probe
+counts spawn ids booked over each stage clock, not table lengths).
+`hunterplay` grades the beat → loop through the browser's stepping arm.
 
 ## Honest gaps
 
-- The loop has no attract hook: the demo replays the campaign to the beat
-  and restarts — it never shows the ramped road, still less the deepened
-  one (the script stops at `loop >= 1`).
-- The river run does not deepen on later loops (#7343 deepened the roads
-  only): its roster is law until a proof project of its own says otherwise
-  — the speed ramp still bites every river threat.
+- The river deepens on every loop now, but the autopilot winnability proof
+  reaches loop 1 (the road precedent's bar — the first deepened loop). The
+  saturated loop-2+ roster runs the same channel at ramp 1.2+, where the
+  1700 heli's bomb cascade is a planner-robustness matter the density /
+  saturation data law does not cover: a loop-2 autopilot proof does not
+  exist yet. That is the planner's question, not the roster's — closing it
+  means either a loop-2 proof or a planner that reads the heli's bomb
+  window at the higher ramp.
 
 ## Slack rule
 
@@ -260,7 +273,7 @@ same autopilot.
 | file | role |
 |------|------|
 | `sim.js` | pure machine: geometry, entities, weapons, stage flow, events |
-| `script.js` | the stages as data (`{t, type, x}` + lane centers; the factory's `{t, type}` line; the per-loop `LOOP_ROSTER` overlay, #7343) |
+| `script.js` | the stages as data (`{t, type, x}` + lane centers; the factory's `{t, type}` line; the per-loop `LOOP_ROSTER` overlay, #7343 roads / #7368 river) |
 | `planner.js` | the autopilot (simulative rollout; the attract demo, the harness oracle) |
 | `index.jsx` | renderer, audio riff, attract replay, DEV hook, DebugKit |
 
@@ -273,8 +286,8 @@ same autopilot.
 scripted highway stages with a weapons-factory intermission between them
 and a bridge-demolition river-run finale — after which the mission LOOPS
 the way the arcade never ends (MISSION COMPLETE beat, score/lives carry,
-capped speed ramp and a denser road on every loop ≥ 1) — at 256x224, every
-sprite and the music riff synthesized at runtime. `script.js` is the traffic as *data*
+capped speed ramp and a denser road AND river on every loop ≥ 1) — at
+256x224, every sprite and the music riff synthesized at runtime. `script.js` is the traffic as *data*
 (`{t, type, x}`), which is what lets `huntercheck` audit the road before
 anyone drives it; `sim.js` is pure `step(state, input)` with zero
 `Math.random`; the autopilot decides by **rolling the real sim forward ~1.3
