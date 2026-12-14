@@ -442,6 +442,7 @@
     "lobbycheck": "node scripts/lobbycheck.mjs",
     "nightlybot": "node scripts/nightlybot.mjs",
     "nightlybotcheck": "node scripts/nightlybot.mjs --selftest",
+    "rostersync": "node scripts/lib/rostersync.mjs",
     "cachecheck": "node scripts/cachecheck.mjs",
     "ironringcheck": "node scripts/ironringcheck.mjs",
     "ironringnet": "node scripts/ironringnet.mjs",

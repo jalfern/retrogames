@@ -192,14 +192,14 @@ if (!NO_BROWSER && !ENV_ON) {
         ok('committed public/forge/boredom.json exists and parses', false, e.message.split('\n')[0])
     }
 
-    // roster parity with the nightly bot — parse its source (importing the
-    // module would launch its fleet; nightlybot selftests the same way back)
-    const nbSrc = readFileSync(join(HERE, 'nightlybot.mjs'), 'utf8')
-    const nbIds = [...nbSrc.matchAll(/\{ id: '([^']+)', path: '([^']+)' \}/g)].map((m) => m[1])
-    const { GAMES } = await import('./lib/contractGames.mjs')
-    ok('boredom roster matches the nightly bot roster',
-        nbIds.length === GAMES.length && nbIds.every((id, i) => id === GAMES[i].id),
-        `${GAMES.length} games`)
+    // roster parity with the nightly bot — the shared lib (#2806): set AND
+    // order, the same comparison the PR-time `static` gate runs. (Parsing
+    // nightlybot's source here too is how the copies drifted apart; importing
+    // it would launch its fleet.)
+    const { rosterSyncProblems } = await import('./lib/rostersync.mjs')
+    const drift = await rosterSyncProblems()
+    ok('boredom roster matches the nightly bot roster', drift.length === 0,
+        drift.join('; ') || 'set + order parity')
 }
 
 console.log(`\nboredomcheck: ${failed ? `${failed} FAILED` : 'OK'}`)
