@@ -385,6 +385,11 @@ export function paintWorld(ctx, gs) {
 // ---- the HUD -------------------------------------------------------------------------
 // The vertical health bar lives below the top chrome strip (corner-clearance
 // law #2899): x8, y20 — never in the canvas's top corners.
+// #7448 item 2: every HUD string gets a 1px near-black shadow pass first.
+// At phone width the 8px courier upscale leaves the title and the AMMO label
+// at the legibility edge; the shadow keeps an edge through the scaling.
+// Paint-only — font, sizes, positions and the bars are untouched.
+const HUD_SHADOW = '#101018'
 export function paintHud(ctx, gs) {
     const p = gs.player
     ctx.font = FONT
@@ -407,13 +412,21 @@ export function paintHud(ctx, gs) {
     const amW = Math.round((p.ammo / MAX_AMMO) * 48)
     ctx.fillStyle = C.ammoCol
     ctx.fillRect(8, 100, amW, 6)
+    ctx.fillStyle = HUD_SHADOW
+    ctx.fillText('AMMO', 61, 100)
     ctx.fillStyle = C.dim
     ctx.fillText('AMMO', 60, 99)
     // the stage, centered — and the death count under it
     const title = 'THE SCRAPYARD LINE'
+    const tx = Math.round((W - textW(title)) / 2)
+    ctx.fillStyle = HUD_SHADOW
+    ctx.fillText(title, tx + 1, 7)
     ctx.fillStyle = C.ink
-    ctx.fillText(title, Math.round((W - textW(title)) / 2), 6)
-    ctx.fillStyle = C.dim
+    ctx.fillText(title, tx, 6)
+    ctx.fillStyle = HUD_SHADOW
     const sub = `SLICE 1 · DEATHS ${gs.deaths}`
-    ctx.fillText(sub, Math.round((W - textW(sub)) / 2), 16)
+    const sx = Math.round((W - textW(sub)) / 2)
+    ctx.fillText(sub, sx + 1, 17)
+    ctx.fillStyle = C.dim
+    ctx.fillText(sub, sx, 16)
 }

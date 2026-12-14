@@ -73,6 +73,7 @@ export const SCOPES = {
   // smileywallcheck is Node-only (laws + mutants in one script), so static
   // carries no browser leg.
   smileywall: { dirs: ['src/games/SmileyWall'], lint: ['lint:smileywall'], checks: [['smileywallcheck', true]], smoke: [] },
+  bigloop: { dirs: ['src/games/BigLoop'], lint: ['lint:bigloop'], checks: [['bigloopcheck', true]], smoke: [] },
   // ARMOR OPTIONAL (#7417): the two-hit economy — pure sim + planner, so
   // armorcheck is Node-only and static carries no browser leg.
   armoroptional: { dirs: ['src/games/ArmorOptional'], lint: ['lint:armoroptional'], checks: [['armorcheck', true]], smoke: [] },

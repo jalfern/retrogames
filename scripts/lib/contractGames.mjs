@@ -73,6 +73,7 @@ const GAMES = [
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
     { id: 'blue-blur', path: '/blue-blur' },
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: the vector maze, slice 1 — rooms, one shot, Evil Otto
+    { id: 'big-loop', path: '/big-loop' }, // #7421: THE RUSH, slice 1 — rail, loop, THE LONG
     { id: 'armor-optional', path: '/armor-optional' }, // #7417: the two-hit economy, slice 1 — the rampart, the torch, the spikers
 ]
 const TICKS = 600
@@ -105,6 +106,9 @@ const PATTERNS = {
     // #7420: the vector maze — walk the rooms, keep the one shot flying.
     // Deaths respawn and the run keeps hashing, contra-style.
     'smiley-wall': (i) => ({ right: i % 47 < 22, left: i % 47 >= 26 && i % 47 < 34, up: i % 53 < 12, down: i % 53 >= 30 && i % 53 < 38, a: i % 23 < 3 }),
+    // #7421: THE RUSH — the rider never stops moving (aimed fire commits at
+    // launch, so a weaving rider is the dodge), firing most of the time.
+    'big-loop': (i) => ({ a: i % 9 < 7, right: i % 151 < 45, left: i % 151 >= 100 && i % 151 < 145, up: i % 97 < 30, down: i % 97 >= 65 && i % 97 < 95 }),
     // #7417: the rampart — walk east, leap the spikers and the pit lips,
     // throw the arcing torch on its own cadence. Deaths respawn and the run
     // keeps hashing, contra-style.

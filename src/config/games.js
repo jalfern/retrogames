@@ -256,6 +256,8 @@ const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
 const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
 // THE SMILEY WALL: the vector maze, slice 1 — pure sim + planner + art (#7420).
 const SmileyWallGame = lazy(() => import('../games/SmileyWall'))
+// BIG LOOP: pseudo-3D rail flight + loop-the-loop + THE LONG boss (#7421).
+const BigLoopGame = lazy(() => import('../games/BigLoop'))
 // ARMOR OPTIONAL: the two-hit economy, slice 1 — pure sim + planner + pixel art (#7417).
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 
@@ -2019,6 +2021,20 @@ export const GAMES = [
         theme: 'dark',
         description: 'A Berzerk (Stern, 1980)-style vector maze rebuilt in code at cabinet scale — our own maze, our own cast (#7420). Six neon rooms and the corridors between them, drawn as glowing edge segments on a black void, with a stroke font for every glyph. You are the white runner; the walls are destructible, so every shot can open a shortcut — or a door for something else to walk through. Robots stream in on a cadence: green wanderers, red chasers that walk the maze gradient at you, orange shooters that fire down an open row. Any contact is instant death — the original\'s one-hit law. And if you linger in one room for eight seconds, EVIL OTTO arrives: the bouncing smiley comes through walls, cannot be shot, and is faster than nothing but slower than you. Reach the gate, take the bonus, and the next maze spawns faster. All art and the square-wave voice are synthesized at runtime; the sim is pure and deterministic, and the attract demo is the same autopilot smileywallcheck graduates on — a planner clear is the winnability proof.',
         controls: ['Arrows / d-pad: walk the maze — four ways, no diagonal', 'SPACE / A: FIRE — one shot at a time; it breaks walls and kills robots', 'Evil Otto passes through walls and cannot be shot — keep moving', 'Linger in one room too long and Otto comes (DANGER! DANGER!)', 'Any contact kills — robots, their bolts, Otto. One hit, one life', 'Reach the gate at the bottom-right to clear the maze (+250)', '?: pause and read the rules'],
+    },
+    {
+        path: '/big-loop',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a rail flight: arrows strafe and climb, the camera runs forward on its own — SPACE is the only verb, and you shoot where you face' },
+        builtBy: 'forge',
+        genre: 'shooter',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: BigLoopGame,
+        label: 'BIG LOOP',
+        theme: 'dark',
+        description: 'THE RUSH, slice one of THE BIG LOOP (#7421): a pseudo-3D rail flight in the spirit of the forwards-scrolling classics, rebuilt in code at cabinet scale — our own cast, our own sky. Dart rides a hover-cycle down RING ONE at full throttle; the camera never stops, you only strafe, climb and shoot where you face. SPURS home in laterally and commit aimed fire; HULKS weave and fan three-way spreads; pillars hold the line. Fly a SKYRING for +500. At the rail\'s end waits THE LONG — a ring-serpent whose body is a train of loops — and it dies to straight shots aimed at where its head will be. Mid-rail, the track loops: a full camera turn with a weightless apex, and the world rolls around you while the rider stays fixed. Everything is drawn and synthesized in code; the sim is deterministic by construction (no RNG — every attack is a function of tick and position), and the harness (bigloopcheck) flies the whole rail headless with the attract planner as the proof: loop completes its turn, boss spawns and dies, same seed replays to the same hash.',
+        controls: ['Arrow Left/Right: strafe — the rail runs forward on its own', 'Arrow Up/Down: climb and drop', 'SPACE / X / A: FIRE — shots fly where you face', 'Fly through a SKYRING for +500', 'Enter the loop at speed; the apex is the weightless beat', 'Aim at where THE LONG\'s head will be — its fire flies straight', '?: pause and read the rules'],
     },
     {
         path: '/armor-optional',

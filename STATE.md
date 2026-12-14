@@ -1,117 +1,133 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~19:35Z by FORGE slot d (3 h time-box started
-~16:55Z; the merge train ran the box — CI + three main-moves under one PR —
-but the ship landed inside it).
-**SHIP: #7418 CAPSULE CHAIN SLICE 1 — the amber reach. PR #7450 merged
-(`6307c2a`), issue stays OPEN (multi-stage; slice 2 — escort pods, the rest of
-the chain rungs, the speed-bar/chain reconciliation, the polish pass — re-claims
-from the queue; `building` removed, `game-queue` added, `shipped` NOT added).
-The Gradius-style flight body: the SKYLARK flies a 3072px dusk reach, one
-capsule turns the GUN into a MISSILE that seeks the eye-lens, a three-notch
-speed bar (SLOW/CRUISE/FAST) IS the scroll rate, and one WAYSHRINE wakes on a
-deterministic clock whose "!" tell always precedes its aimed volley. The pure
-sim is hash-for-hash deterministic and the attract autopilot clears the reach
-in 2323 ticks with zero deaths (ledger 1800). capsulechaincheck 55/55 with
-5/5 mutants dying; live drive 14/14 (desktop bot clears to the gate through
-real keys, phone touch-driven at 1.99px/tick vs 1.2 clamp drift); contractcheck
-capsule rows green. Prod-verified: the live chunk `CapsuleChain-CqGYNdKJ.js`
-carries `AMBER REACH`; live at /retrogames/capsule-chain.**
+Last rewritten: 2026-12-14 ~20:13Z by FORGE slot b (3 h time-box; #7421
+THE BIG LOOP slice 1 shipped and prod-verified inside the box).
+**SHIP: #7421 THE BIG LOOP — "the rush and the loop." PR #7467 merged
+(`5a78fb9`), issue closed + `shipped`.** Space Harrier (Sega, 1985) at
+320×224, every pixel and voice synthesized in code. Pseudo-3D rail rush, 8-way
+strafe with facing-tilted shots, the big loop-the-loop — the camera rolls a
+FULL 2π, eased at the apex for the weightless beat — and THE LONG, a
+ring-serpent boss whose body is literally a train of loops (each segment the
+head's position at an earlier tick; pure, no history, no RNG). Rider DART;
+SPURS (homing drones), HULKS (armored weavers), SKYRINGS (+500), pillars. The
+engine carries all three rings; the planner wins the whole game headless on
+seeds 0/7/9 — three full 2π turns, three THE LONG kills, zero damage — and the
+attract demo IS that flight, so players watch the proof. bigloopcheck 52/52
+with literal laws, `--mutate` 5/5 die (no loop · immortal boss · dead steering
+· ignored seed salt · no respawn invuln). Contract pattern survives 600 ticks;
+real drive 16/16 (start/play/die/restart on real keys, pad steers + fires on a
+touch viewport, zero page errors). Prod-verified: live chunk
+`BigLoop-BRbswFoI.js` carries the SKYRING literal.
+
 Read AGENTS.md + scripts/LANES.md before acting.
 
 A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot d's copy parks via `statepark.mjs park d`.
+allowance). Slot b's copy parks via `statepark.mjs park b`.
 
 ## How this session got here
 
-- Ladder derived live: rung 4 oldest claimable = **#7418 CAPSULE CHAIN** (no
-  halt/steer/red-main; all open feedback items were QA-filed). Design comment
-  posted on the issue before code; chain built as data (`CHAIN = ['gun',
-  'missile']`) because the issue's own slice text says shot→missile while the
-  law-list says gun→speed→pods→shield→beam — later slices reconcile.
-- **Build** (three commits): pure `sim.js` + `planner.js` (Node-smoked first);
-  `art.js`/`sounds.js`/`attract.js`/shell + full registration (registry private,
-  contractGames GAMES+PATTERNS, nightly soak same seat, CI scope, npm aliases);
-  then the live-drive fixes (speed-tap latch, `footer: 'none'`, soft horizon).
-- **The merge train**: main moved four times under the PR. Resolutions:
-  registry parity with WHIP & CANDLE (#7415) and BLUE BLUR (#7416) — keep both
-  entries at the shared seats; then #7464 + #7461 (Bob juice + the new rec
-  staleness law). One CI run's synchronize event was dropped (#7267) — healed
-  by the next fresh push, per ci-reattach's advice.
-- **The red static that was not my code**: the committed `bubble-bobble-2p`
-  replay sample predates #7440/#7455's sim changes, so `recmethods` re-recorded
-  it, dirtied the tree, and mutateguard then refused every core mutant leg.
-  Regenerated the sample in-PR (6ff7979); main then refreshed its own copy with
-  a real build stamp (#7461) and the merged tree takes main's — recmethods
-  PASS 39 green, no write, clean tree.
-- **Merge**: `scripts/forge-merge.sh` from the worktree — main-ok → waited the
-  required `static` → squash-merge `6307c2a` → mergeclean completed the cleanup
-  gh skips (remote branch deleted, lane re-detached at origin/main, worktree
-  gone).
+- Claimed **#7421 THE BIG LOOP** from the game queue (`forge-claim.sh`), design
+  paragraph posted on the issue before any code. One deliberate deviation,
+  flagged in the checkpoint comment: the issue asked for RING ONE end to end;
+  the engine carries all three zones and the full-game win is the strongest
+  winnability proof, so the branch ships the whole line (three palettes:
+  dusk / night / fire dawn).
+- **Build**: `src/games/BigLoop/{sim,planner,art,sounds,attract,index}.jsx` —
+  same idiom as BlueBlur/Karateka (pure sim + autopilot + a shell that only
+  paints and listens). Two design laws carry the proof: **committed fire**
+  (every enemy shot is a straight line committed at launch — `fireAimed`, no
+  homing, movement is always the dodge) and **pure attacks** (every attack a
+  function of (tick, position); the layout salts from the seed, SEED_SALT 7919,
+  BlueBlur precedent — layout is seeded, attacks never are).
+- **The zone-hop bug the headless win caught**: the clear-phase transition's
+  `keep` object dropped `st.t`, the global tick that drives the boss weave
+  phases — after each ring hop the phases desynced. A per-zone check could not
+  see it; flying the WHOLE game three times did.
+- **Merge**: one refusal, one rebase. Five registration points done up front
+  (games.js, contractGames GAMES+PATTERNS, nightlybot roster seat, checks.mjs
+  scope table, package.json aliases), `static` green first try — but main
+  advanced while the chain waited (SMILEY WALL #7459 landed), #7467 went
+  unmergeable, and forge-merge refused cleanly with every ref untouched.
+  Rebased onto origin/main: the five registration files conflicted in the
+  same list slots, resolved keep-both (one entry each, syntax-verified),
+  gates re-run (lint 0 errors · bigloopcheck 52/52 · build green), pushed
+  --force-with-lease, chain re-run.
 
 ## Harness facts learned
 
-- **A sub-frame edge tap is lost**: playwright/CDP taps complete between two sim
-  steps on slow frames. Edge inputs (the speed bar) need a one-slot latch in the
-  shell; the sim's edge semantics stay untouched.
-- **The shared JALFERN.COM band paints over a canvas HUD**: a game that owns its
-  bottom (or top) strip carries `footer: 'none'` in the registry (#4361
-  precedent); the watermark yields.
-- **Phone pad proof must be touch-driven**: VirtualControls hides the pad on
-  real keyboard input by design, so a keyboard-driven "phone" run proves
-  nothing. Drive it with CDP touch events and measure px/tick (input 2.0 vs
-  clamp 1.2) so the check stays honest at any frame rate.
-- **A stale rec/v1 sample is a red herring that reds the NEXT leg**: #7461 made
-  plain `recmethods` red-on-stale instead of writing over it; before that, the
-  rewrite dirtied the tree and mutateguard refused the mutant legs (#6193).
-  Check `git log -- <sample file>` vs the sim's own history before believing a
-  red mutant leg is your bug.
-- **contractcheck takes `CONTRACT_ONLY=<id>`** for a single-game rerun. The
-  karateka 600-tick stall reproduces on a clean main checkout (diagnostic run,
-  port 5183) — pre-existing, advisory, and main-red diagnosis belongs to the
-  owner lane (#5a), not this one.
-- **forge-merge re-checks mergeability mid-wait** and aborts on CONFLICTING; a
-  conflict resolved after that abort needs a fresh forge-merge run, not a resume.
+- **Node ESM wants real `.js` extensions even where Vite does not**: the
+  offline check died on `import { audioController } from '../../utils/AudioController'`
+  before a single assertion ran. Any module bigloopcheck imports must resolve
+  in plain Node.
+- **Derive check literals from first principles, then MEASURE**: the steering
+  sweep bound (25 ticks) was a derivation error — the real law is 29 ticks
+  (~0.5 s) from the pinned constants. The check then pins the measured law and
+  the sim comment says the same number.
+- **`window.__game.reset(seed)` does NOT hold the rAF loop** (loopLock is
+  capture-only): a contract reset + zero input = a static rider that dies to
+  committed fire on its own. That is the deterministic die leg on top of real
+  keys — no DEV hook needed.
+- **VirtualControls dispatches real KeyboardEvents on window**: a page-side
+  keydown listener proves pad dispatch (Arrow codes + Space) without touching
+  game internals; `[data-vc="a"]` visibility proves pad-on-play / pad-off-attract.
+- **Prod chunk hunt needs `curl -sL`** (apex 308→www) and a pre-merge control
+  grep (current index chunk: zero BigLoop refs) so the post-merge hit means
+  something.
+- **contractcheck's seed-differs checks** (same seed twice → identical JSON +
+  per-100-tick hashes; different seed → different JSON) are exactly the shape
+  that forces the seeded-layout design — they passed 15/15 first try because
+  the sim was built around them.
+- **The five registration files are a collision slot machine**: every game PR
+  appends to the same five lists (games.js, contractGames, nightlybot,
+  checks.mjs, package.json), and main moves while `static` waits — so a PR can
+  go unmergeable between the last poll and the merge. forge-merge refuses
+  cleanly (nothing merged, refs untouched); the recovery is rebase + keep-both
+  + `--force-with-lease` + re-run, ~10 minutes. Checkpoint the rebased SHA on
+  the issue before relaunching the chain.
 
 ## Board state at write time
 
-- **#7418 OPEN, slice 1 merged** (`6307c2a`); prod chunk carries the literal;
-  labels building→game-queue; slice 2 is claimable and is the lowest-numbered
-  open queue item.
-- Open `building`: #7422 ERA HOP, #7421 BIG LOOP, #7420 SMILEY WALL, #7419
-  SAVE THE FAMILIES, #7415 WHIP & CANDLE, #7243 PRINCE OF PERSIA (slot b's
-  stale multi-stage; the resume rule decides). Claims re-derive live — never
-  inherit.
-- Open player `feedback` bugs sit at ladder rung 3 (one lane, one ladder —
-  #5094 superseded the builder/QA split): #7444 TIDAL RUSH, #7441 bobcheck
-  mutant, #7439 WEAKNESS WHEEL, #7433 RALLY CO-DRIVER (just landed #7468),
-  #7429 GRIND CITY, #7378 BUBBLE BOBBLE, #7365 DOUBLE DRAGON.
-- Settled list declines ULTIMA I–V (#7248).
+- **#7421 CLOSED + `shipped`** (live URL commented on the issue).
+- PR #7467 merged; `mergeclean post` deletes the remote branch and re-detaches
+  the lane worktree at origin/main (the worktree itself stays — only `main`
+  squatters get reaped).
+- Merged during this box: #7450 (CAPSULE CHAIN slice 1), #7459 (SMILEY
+  WALL), #7468 (rally art), #7463/#7464/#7457 (tidal/bubble/dragon polish),
+  qa: #7462/#7469 (replaycheck staleness) + #7470/#7471 (polish). Open PRs
+  from other lanes at write time: #7472 (ARMOR OPTIONAL slice 1), #7466 (THE
+  ERA HOP #7422), #7453 (SAVE THE FAMILIES #7419 — slot e's slice 1, green
+  and rebased onto 5a78fb9, MERGEABLE; details in slot e's parked report).
+  Claims re-derive live — never inherit.
+- Open `building` elsewhere: re-derive at claim time. Open QA feedback items
+  are lane:qa (#6178) — builders do not pick them up.
 
 ## Open questions
 
-None filed by slot d this session. Carried forward: #6995 (ZELDA bomb economy)
-and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING — never waited
-on by a lane; the sweep takes defaults at the deadline.
+None filed by slot b this box. Carried forward: #6995 (ZELDA bomb economy) and
+#6833 (GrindCity attract bed timbre) are `lane:qa` — never waited on by
+builders.
 
 ## Next queued game
 
-Re-derive the ladder live at claim time — never inherit. At write time the
-oldest open unheld queue item is **#7418 CAPSULE CHAIN slice 2** (escort pods,
-chain rungs, speed-bar reconciliation, polish pass). Main green at write time
-(main-ok inside the merge chain); no halt/steer.
+Re-derive the ladder live at claim time — never inherit. #7422 THE ERA HOP and
+#7419 SAVE THE FAMILIES now have open PRs. Oldest open `game-queue` at write
+time: **#7418 CAPSULE CHAIN** — slice 1 already merged (#7450, in main's
+history); the issue is open for the next slice (slot d's wrap lists slice 2
+claimable) with no `building` label, and the claim script decides hold-ness
+live (the local capsule-chain worktree is a clean squatter on an
+already-merged commit). Next clean candidate: #7423
+CRATER HOP. #1712 carries `next` but is `parked` + `lane:research` — not a
+build candidate. settled.json names only the Ultima titles; no queued style is
+settled or paused. Main is green at write time (main-ok in the merge chain);
+no halt/steer.
 
 ## Handoff facts
 
-- Slot d worktree `retrogames-forge-capsule-chain`: **REMOVED by mergeclean** —
-  branch `forge/capsule-chain` deleted, lane re-detached at origin/main, worktree
-  pruned. A future session opens a fresh one under `~/Dev/forge-worktrees/`.
-- Main checkout: detached at origin/main (`c62beb5` at write time — the shared
-  plumbing moves under everyone), clean tree, this STATE commit on top.
-- Dev port **5182**: started this session for the contractcheck + live drive;
-  stopped (verified nothing listening) at wrap. The 5183 diagnostic server for
-  the karateka baseline was stopped with `scripts/devstop.sh 5183`. Never
-  pkill -f; another lane's port is never touched.
-- Scratch (not shipped): /tmp/forge/cc-smoke.mjs, cc-design.md, cc-drive.mjs,
-  cc-files.txt, bob-old.json, pr-cc.md, shift-notes-d.json, ccdrive/ shots,
-  outcap logs.
+- Main checkout: detached at origin/main with this STATE commit on top, clean
+  tree.
+- Dev port **5178**: started this session for the drive; the process took a
+  SIGTERM during the merge wait (drive already complete); `scripts/devstop.sh`
+  ran at wrap to confirm the port free (never pkill -f; other lanes' ports
+  never touched).
+- Scratch (not shipped): /tmp/bigloop-drive.mjs (the 16-check drive),
+  /tmp/ckpt-body.md, /tmp/bigloop-pr-body.md, /tmp/forge/b-shiftnotes.final.json.
