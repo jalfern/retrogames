@@ -30,19 +30,23 @@ function git(args, cwd) {
 // real files — collapsed `?? src/` would park whole source trees sight-unseen).
 // Returns [{ xy, paths }]; rename/copy entries keep both sides so restoring
 // either side still names the real files.
+// -z is not cosmetic (#5395): the line form C-quote-escapes paths containing
+// " or newline, and a guessed unquote parses to a path that is not on disk —
+// the 2026-12-07 junk flight then "parked" as a silent skip and PARK INCOMPLETE
+// blocked the merge. With -z every record is `XY <SP> <raw path>` NUL-terminated
+// (rename/copy follow their new path with the old one as the next record), so
+// paths arrive byte-exact and fs calls see the real files.
 function foreignDirt(cwd) {
     let out;
-    try { out = git(['status', '--porcelain', '-uall'], cwd); }
+    try { out = git(['status', '--porcelain', '-uall', '-z'], cwd); }
     catch { return null; } // not a checkout — caller decides
+    const tokens = out.split('\0');
     const dirt = [];
-    for (const line of out.split('\n')) {
-        if (!line.trim()) continue;
-        const xy = line.slice(0, 2);
-        let rest = line.slice(3);
-        const paths = [];
-        const arrow = rest.indexOf(' -> ');
-        if (arrow >= 0 && /^[R C]/.test(xy)) { paths.push(rest.slice(0, arrow)); rest = rest.slice(arrow + 4); }
-        paths.push(rest.replace(/^"|"$/g, ''));
+    for (let i = 0; i < tokens.length; i++) {
+        if (!tokens[i]) continue;
+        const xy = tokens[i].slice(0, 2);
+        const paths = [tokens[i].slice(3)];
+        if (/^[RC]/.test(xy) && i + 1 < tokens.length && tokens[i + 1]) paths.push(tokens[++i]);
         if (paths.some(p => p === 'STATE.md' || p.endsWith('/STATE.md'))) continue;
         dirt.push({ xy, paths });
     }
@@ -104,7 +108,16 @@ export function park(root) {
                         fs.copyFileSync(src, dst); // copy+unlink: rename dies cross-device
                         fs.unlinkSync(src);
                     }
-                } // deleted tracked files: nothing to copy; the diff records the loss
+                } else if (/^[RC]/.test(d.xy) || d.xy.includes('D')) {
+                    // Deleted or rename/copy source: absence IS the change; the diff records it.
+                } else {
+                    // #5395: never skip silently. A missing file that git still
+                    // reports as present (or untracked) means the parse lied or
+                    // the tree moved under us — a skipped copy is exactly the
+                    // case that must not pass, so it fails the park loudly.
+                    restored = false;
+                    console.error(`plumbguard: ${p} does not exist but git reports ${d.xy} — refusing to park past it (#5395)`);
+                }
             } catch (e) {
                 restored = false;
                 console.error(`plumbguard: could not park ${p}: ${e.message.split('\n')[0]}`);
