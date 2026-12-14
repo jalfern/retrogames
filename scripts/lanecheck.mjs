@@ -1371,10 +1371,15 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     }
     // J4 — the warden materialises the table from origin/main (sleepwatch law)
     // and FAILS OPEN to the pre-step-2 literals: a broken lib can never idle
-    // the factory or misname a slot.
+    // the factory or misname a slot. #7248: lanes.mjs imports lib/settled.mjs,
+    // so BOTH materialisation sites (warden 1f + forge status) must copy the
+    // whole import closure — a missing file kills the table on the import and
+    // the diagnostic lies ("unavailable") about a main that is fine.
     ok(warden.includes('origin/main:scripts/lib/lanes.mjs') && warden.includes('--lane-table')
-        && warden.includes('pre-step-2 literals') && warden.includes('lane_get()'),
-        'J4 warden materialises the lane table from origin/main, fail-open to pinned literals')
+        && warden.includes('pre-step-2 literals') && warden.includes('lane_get()')
+        && warden.includes('origin/main:scripts/lib/settled.mjs')
+        && fcli.includes('origin/main:scripts/lib/settled.mjs'),
+        'J4 warden + forge status materialise the full lanes.mjs import closure (settled.mjs, #7248), fail-open to pinned literals')
     // J5 — ONE kick path: kick_lane reads pattern, log and port from the
     // table; the per-slot literal pattern block is gone.
     ok(warden.includes('spat=$(lane_get "$s" PAT)') && warden.includes('slog="$LOG_DIR/$(lane_get "$s" LOG)"')

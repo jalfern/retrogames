@@ -216,6 +216,11 @@ main() {
         || cp "$REPO/scripts/lanes.mjs" "$LOG_DIR/lanes-bin.mjs" 2>/dev/null || true
     git -C "$REPO" show origin/main:scripts/lib/lanes.mjs > "$LOG_DIR/lib/lanes.mjs" 2>/dev/null \
         || cp "$REPO/scripts/lib/lanes.mjs" "$LOG_DIR/lib/lanes.mjs" 2>/dev/null || true
+    # #7248: lanes.mjs imports lib/settled.mjs — without it --lane-table dies on
+    # the import and the warden silently rides the literals below (safe, but the
+    # table path is dead). Missing on old mains = harmless (no import there).
+    git -C "$REPO" show origin/main:scripts/lib/settled.mjs > "$LOG_DIR/lib/settled.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lib/settled.mjs" "$LOG_DIR/lib/settled.mjs" 2>/dev/null || true
     LANE_TABLE=""
     if [[ -s "$LOG_DIR/lanes-bin.mjs" && -s "$LOG_DIR/lib/lanes.mjs" ]]; then
         # </dev/null: a pre-step-2 bin ignores --lane-table and reads stdin —

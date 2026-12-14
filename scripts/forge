@@ -54,6 +54,10 @@ show() {
         mkdir -p "$tmp/lib"
         git -C "$HOME/Dev/retrogames" show origin/main:scripts/lanes.mjs > "$tmp/lanes.mjs" 2>/dev/null || true
         git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/lanes.mjs > "$tmp/lib/lanes.mjs" 2>/dev/null || true
+        # #7248: lanes.mjs imports lib/settled.mjs — without it the table dies
+        # on the import and the diagnostic below lies ("unavailable") on a main
+        # that is fine. Missing on old mains = harmless (no import there).
+        git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/settled.mjs > "$tmp/lib/settled.mjs" 2>/dev/null || true
         [[ -s "$tmp/lanes.mjs" && -s "$tmp/lib/lanes.mjs" ]] && table=$(node "$tmp/lanes.mjs" --lane-table </dev/null 2>/dev/null)
         rm -rf "$tmp"
     fi
