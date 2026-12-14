@@ -36,6 +36,17 @@ lane. The model IS the game, so nothing the game can kill you with is
 invisible to the driver. Decision cost is ~2 s for a whole campaign — paid
 once, on a timer off the first paint, and reused by the attract demo.
 
+The rollout fixed the twitch's cause but not its shape: a reward lane (a
+crate prices -600, a kill -70) can outbid every other lane by hundreds, and
+two of them 60 px apart flip control every tick as the player-relative grid
+shifts under the car's steps — the equilibrium trap wearing a new face.
+#7387 added the half the cost function could not: `decide()` COMMITS to the
+lane it picked; the committed lane's own rollout is the only re-check (dead
+or arrived re-picks, alive stays the course). Loop 2's river had killed the
+first autopilot with 35 ticks of x=65<->68 oscillation inside the 1700-heli's
+bomb column — every rollout counting the bomb down while the two cheapest
+lanes fought over the wheel. Commitment walks out of it.
+
 ## Where the harness found REAL bugs
 
 - The boat object had no `type` field. Missile kills booked `kind:
@@ -226,15 +237,19 @@ non-steering ghost toward the verge and tracking cars follow it off-road:
 camera noise, not a data violation.
 
 **Winnability is proven, not assumed**: the proven autopilot — which prices
-the real `step()`, ramp and deepening included — reaches the beat with zero
-deaths (the slack rule re-runs to the beat), and clears loop 1's FULL chain
-with zero deaths: the deepened road, the factory breather, the second road,
-the bridge and the deepened river — every stage booked, the river's MISSION
-COMPLETE at chain tick 9520 (the whole proof runs ~11 s). That is the road
-precedent's bar — loop 1, the first deepened loop — carried through the
-river; the saturated loop-2+ table is proven by the density/saturation data
-law (its autopilot run is a separate planner matter, below). A ramp — or a
-deepening — that kills the proven run is a ramp that comes down.
+the real `step()`, ramp and deepening included, and commits to its lane
+(#7387) — reaches the beat with zero deaths (the slack rule re-runs to the
+beat), and clears loop 1's FULL chain with zero deaths: the deepened road,
+the factory breather, the second road, the bridge and the deepened river —
+every stage booked, the river's MISSION COMPLETE at chain tick 9520. The
+chain drive then carries through loop 2's saturated chain — the ramp-1.2
+channel where the 1700-heli's bomb cascade killed the first autopilot
+(#7387: reward-lane oscillation inside the bomb column, fixed by commitment)
+— and loop 2's river books MISSION COMPLETE at chain tick 19339, still zero
+deaths (the whole proof runs ~15 s). The saturated loop-2+ table is proven
+twice over now: by the density/saturation data law AND by the autopilot's
+own run. A ramp — or a deepening — that kills the proven run is a ramp that
+comes down.
 
 The audit: the beat books exactly once per mission; the reset is total;
 score and lives carry (`lives === CFG.life − deaths`); the ramp is capped
@@ -249,20 +264,24 @@ counts spawn ids booked over each stage clock, not table lengths).
 
 ## Honest gaps
 
-- The river deepens on every loop now, but the autopilot winnability proof
+- ~~The river deepens on every loop now, but the autopilot winnability proof
   reaches loop 1 (the road precedent's bar — the first deepened loop). The
   saturated loop-2+ roster runs the same channel at ramp 1.2+, where the
   1700 heli's bomb cascade is a planner-robustness matter the density /
   saturation data law does not cover: a loop-2 autopilot proof does not
-  exist yet. That is the planner's question, not the roster's — closing it
-  means either a loop-2 proof or a planner that reads the heli's bomb
-  window at the higher ramp.
+  exist yet.~~ CLOSED (#7387): the proof exists — the chain drive carries
+  through loop 2's saturated river with zero deaths (chain tick 19339). The
+  cause was the planner's, exactly as the gap guessed: a reward-lane
+  oscillation (the equilibrium trap's descendant) parked the car inside the
+  1700-heli's bomb column for 35 ticks; `decide()` now commits to its lane.
+  The attract demo replays the proof — DEEP_STOP_AT_LOOP 3 carries it through
+  the saturated river.
 
 ## Slack rule
 
-The proven campaign (the beat + the loop, zero deaths, 54 kills) re-wins
+The proven campaign (the beat + the loop, zero deaths, 50 kills) re-wins
 with one fewer missile per crate, two fewer, ZERO missiles, and one fewer
-life. It fires 6 missiles and catches 5 crates in the proof — including the
+life. It fires 6 missiles and catches 8 crates in the proof — including the
 rack's smoke and oil resupply — so the slack claim is not vacuous. "Win"
 now means the beat: the campaign is proven to the MISSION COMPLETE booking
 and the loop that follows it, and that loop's deepened road is re-won by the
@@ -274,7 +293,7 @@ same autopilot.
 |------|------|
 | `sim.js` | pure machine: geometry, entities, weapons, stage flow, events |
 | `script.js` | the stages as data (`{t, type, x}` + lane centers; the factory's `{t, type}` line; the per-loop `LOOP_ROSTER` overlay, #7343 roads / #7368 river) |
-| `planner.js` | the autopilot (simulative rollout; the attract demo, the harness oracle) |
+| `planner.js` | the autopilot (simulative rollout + lane commitment, #7387; the attract demo, the harness oracle) |
 | `index.jsx` | renderer, audio riff, attract replay, DEV hook, DebugKit |
 
 `huntercheck` (Node) is in the `static` CI gate with `--mutate`;
@@ -291,7 +310,8 @@ capped speed ramp and a denser road AND river on every loop ≥ 1) — at
 (`{t, type, x}`), which is what lets `huntercheck` audit the road before
 anyone drives it; `sim.js` is pure `step(state, input)` with zero
 `Math.random`; the autopilot decides by **rolling the real sim forward ~1.3
-s per candidate lane** (hand-drawn threat rings lost to the real box twice
-— see `src/games/SpyHunter/README.md`), and the attract demo is that
-proven run replayed tick-for-tick. Verify with `npm run huntercheck --
+s per candidate lane** and **committing to the pick** (hand-drawn threat
+rings lost to the real box twice — see `src/games/SpyHunter/README.md`), and
+the attract demo is that proven run replayed tick-for-tick — through loop 2's
+saturated river included (#7387). Verify with `npm run huntercheck --
 --mutate` (in the `static` gate) and `npm run hunterplay`.
