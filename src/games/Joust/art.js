@@ -322,6 +322,50 @@ export function stoneTile(cracked, warm = 0, ti = 0) {
     })
 }
 
+// The belly of a floating ledge (#7312 gap 2): the carved cap band ended in
+// one flat dark row, so against the sky the slab still read as a girder.
+// This is the rock's shadowed underside — a dark junction row where the
+// stone turns under, a pitted body, and a jagged break-off edge whose runs
+// vary per tile, so no two ledges end alike and nothing hangs a flat band
+// below a ledge. Pure of the canvas like stoneCarve, so joustcheck audits it
+// in Node. Seeded on its own stream — the belly must not repeat the cap's
+// carve, or the two bands would stamp as one machined piece.
+export function ledgeBelly(ti) {
+    let s = (Math.imul(ti + 7, 2246822519) >>> 16) >>> 0
+    const rnd = (m) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 16) % m }
+    // break-off edge: 1-3px runs separated by 1-2px sky gaps; a run never
+    // spans the tile, because one flat full-width line IS the girder tell
+    const runs = []
+    let x = rnd(2)
+    let guard = 0
+    while (x < 15 && guard++ < 12) {
+        const w = 1 + rnd(3)
+        const end = Math.min(16, x + w)
+        if (end > x) runs.push([x, end])
+        x = end + 1 + rnd(2)
+    }
+    const pits = [[rnd(14), 1 + rnd(2)], [rnd(14), 1 + rnd(2)]]
+    const crack = rnd(3) ? -1 : 3 + rnd(10)
+    return { runs, pits, crack }
+}
+
+export function slabUnderside(cracked, warm = 0, ti = 0) {
+    return sprite(`under-${cracked ? 1 : 0}-${warm}-${ti}`, 16, 3, (g) => {
+        const b = ledgeBelly(ti)
+        const join = warm ? '#302014' : '#1c222c'
+        const body = warm ? '#463222' : '#252c38'
+        const deep = warm ? '#241608' : '#181c24'
+        px(g, 0, 0, 16, 1, join)
+        px(g, 0, 1, 16, 1, body)
+        for (const [qx, qy] of b.pits) px(g, qx, qy, 1, 1, deep)
+        for (const [x0, x1] of b.runs) px(g, x0, 2, x1 - x0, 1, deep)
+        if (cracked && b.crack >= 0) px(g, b.crack, 0, 1, 3, deep)
+        // crumble ledges hang over the lava wells: the belly catches a sliver
+        // of their underlight, same law as the cap's warm rim
+        if (warm > 0) px(g, 0, 2, 16, 1, `rgba(248,120,0,${0.22 * warm})`)
+    })
+}
+
 const FONT = {
     '0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'],
     '2': ['111', '001', '111', '100', '111'], '3': ['111', '001', '111', '001', '111'],
