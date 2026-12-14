@@ -71,6 +71,7 @@ const GAMES = [
     { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: the run-and-gun body, slice 1 — the scrapyard line
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
     { id: 'blue-blur', path: '/blue-blur' },
+    { id: 'era-hop', path: '/era-hop' }, // #7422: the torus arena, slice 1 — one era, one hop
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -99,6 +100,10 @@ const PATTERNS = {
     // Deaths respawn and the run keeps hashing, contra-style.
     'whip-candle': (i) => ({ left: i % 43 < 12 && i % 89 !== 0, right: i % 43 >= 20 && i % 43 < 34, down: i % 53 >= 30 && i % 53 < 38, a: i % 41 < 34, b: i % 211 === 0 }),
     'blue-blur': (i) => ({ right: i % 47 < 42, a: i % 59 < 4 }),
+    // #7422: the torus — wander the eight ways and fire steadily. Deaths are
+    // legal: the scatter + respawn keep ticks flowing and the hashes
+    // deterministic, contra-style.
+    'era-hop': (i) => ({ left: i % 53 < 14, right: i % 53 >= 20 && i % 53 < 34, up: i % 61 < 10, down: i % 61 >= 26 && i % 61 < 40, a: i % 9 < 3 }),
     qbert: (i) => ({ left: i % 43 < 18 && i % 89 < 50, right: i % 43 >= 20 && i % 43 < 38, up: i % 29 < 14, down: i % 29 >= 15 && i % 29 < 28, a: i % 31 < 2 }),
     'comet-drift': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),
     'comet-drift-hd': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),

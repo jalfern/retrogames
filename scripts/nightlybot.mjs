@@ -124,6 +124,7 @@ export const GAMES = [
     { id: 'weakness-wheel', path: '/weakness-wheel' }, // #7414: slice 1 joins the soak at the same seat (#1568, #2806)
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: slice 1 joins the soak at the same seat (#1568, #2806)
     { id: 'blue-blur', path: '/blue-blur' }, // #7416: same seat as contractGames (#1568)
+    { id: 'era-hop', path: '/era-hop' }, // #7422: slice 1 joins the soak at the same seat (#1568, #2806)
 ]
 const CAP = 9000
 // #7336: the boot wait per attempt. One attempt times out -> reload and wait

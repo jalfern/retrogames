@@ -432,6 +432,12 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'comet')
       - run: npm run cometcheck
         if: contains(fromJSON(env.KEYS), 'comet')
+      # #7422: THE ERA HOP — the scope's own gate rides the PR that touches
+      # it (#6193: a break reds THIS job, not the next nightly).
+      - run: npm run lint:erahop
+        if: contains(fromJSON(env.KEYS), 'erahop')
+      - run: npm run erahopcheck
+        if: contains(fromJSON(env.KEYS), 'erahop')
       - run: npm run lint:pw
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run build
