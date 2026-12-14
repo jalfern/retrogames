@@ -973,10 +973,10 @@ export const castPx = (wx) => (castOn ? castAt(wx, castTick, castCam) : 0) // ex
 const SKIN = '#d8a06a', SKIN_D = '#b57d46'
 const CFG = { punchOn: 4, kickOn: 6 }
 const PAL = {
-    billy: { head: '#e8e8ec', body: '#dcdce4', trim: '#c8302f', legs: '#dcdce4', shoes: '#5a3a24', band: '#c8302f' },
+    billy: { head: '#e8e8ec', body: '#dcdce4', trim: '#c8302f', legs: '#4d5a7d', shoes: '#5a3a24', band: '#c8302f' },
     // Jimmy (S4 blue seat): same skin, blue everything else — 1987 arcade palette
-    jimmy: { head: '#e8e8ec', body: '#dcdce4', trim: '#2f5fd0', legs: '#dcdce4', shoes: '#5a3a24', band: '#2f5fd0' },
-    williams: { head: '#d8d8dc', body: '#2f8f74', trim: '#1d6b52', legs: '#3a3f52', shoes: '#22262f', band: '#2f8f74' },
+    jimmy: { head: '#e8e8ec', body: '#dcdce4', trim: '#2f5fd0', legs: '#4d5a7d', shoes: '#5a3a24', band: '#2f5fd0' },
+    williams: { head: '#d8d8dc', body: '#2f8f74', trim: '#1d6b52', legs: '#3a3f52', shoes: '#22262f', band: '#2f8f74', bulk: 1 },
     amon: { head: '#8a5a34', body: '#8a5a34', trim: '#5f3d22', legs: '#2c2f3c', shoes: '#1c1e26', band: null },
     abobo: { head: '#6a4a2c', body: '#2e3138', trim: '#1c1e24', legs: '#17191f', shoes: '#0e0f13', band: null },
     // S3 the duel: Williams the lieutenant — the same green, worn better:
@@ -999,19 +999,23 @@ function shade(hex, amt) {
 // lean = forward pitch in px (#2819: the barrel-hop read)
 function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     const u = (v) => Math.round(v * s)
-    const R = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(sx + u(x) * face, sy + u(y), u(w), u(h)) }
-    // mirrored rects keep the facing flip crisp around x=0
+    const rx = (x, w) => (face === 1 ? x : -x - w)   // extent mirrored about the anchor
+    const R = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(sx + u(rx(x, w)), sy + u(y), u(w), u(h)) }
+    // extent-mirrored rects keep the facing flip crisp around x=0 — a left-facing
+    // body used to drift ~10px right of its feet/shadow (the down/dying sprawl
+    // was the only explicit-span fix; the standing poses still used the old
+    // position-only mirror and showed a broken silhouette at face === -1)
     const stride = pose === 'walk' || pose === 'flourish'   // #2889 item 3: the strut walks too
     const walk = stride ? Math.floor(t / 6) % 4 : 0
     const breathe = pose === 'idle' ? (Math.floor(t / 24) % 2) : 0
-    const legSwing = [[-3, 3], [-1, 1], [3, -3], [1, -1]][walk]
+    const legSwing = [[-4, 4], [-2, 2], [4, -4], [2, -2]][walk]
     // #2810 item 1: the cabinet's fighters bounce on the balls of their feet —
     // a small vertical bob on the stride plus a shoulder counter-swing that
     // leans the torso against the leading leg.
-    const bobY = stride ? [0, -1, -1, 0][walk] : 0
+    const bobY = stride ? [0, -2, -2, 0][walk] : 0
     const sway = stride ? -Math.sign(legSwing[0]) : 0
     const hx = sway + (pose === 'charge' ? 3 : 0) + lean // lean: shoulders lead the body-check / the hop
-    const bulk = s >= 1.3 ? 1 : 0                  // #2810 item 8: Abobo's slabs wider
+    const bulk = s >= 1.3 || !!pal.bulk ? 1 : 0    // #2810 item 8: Abobo's slabs wider; Williams reads heavy too
     // #2897: the tumble settles — after 8 ticks the dead lie in the axis-aligned
     // sprawl below, hard pixel edges intact. A held ~71° rotation only fuzzes AA
     // seams between the limb rects into the asphalt (QA #2897 item 2).
@@ -1070,7 +1074,7 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     }
     // torso
     R(-5 + hx, -22 + bob, 10 + 2 * bulk, 12, pal.body)
-    const torX = sx + u(-5 + hx) * face
+    const torX = sx + u(rx(-5 + hx, 10 + 2 * bulk))
     const torW = u(10 + 2 * bulk)
     const torY = sy + u(-22 + bob)
     ctx.fillStyle = shade(pal.body, 30)
@@ -1080,7 +1084,7 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     if (pal.band) R(-5 + hx, -16 + bob, 10 + 2 * bulk, 3, pal.trim)
     // head
     R(-4 + hx - bulk, -30 + bob, 8 + 2 * bulk, 8, pal.head)
-    const headX = sx + u(-4 + hx - bulk) * face
+    const headX = sx + u(rx(-4 + hx - bulk, 8 + 2 * bulk))
     const headW = u(8 + 2 * bulk)
     const headY = sy + u(-30 + bob)
     ctx.fillStyle = shade(pal.head, 34)
@@ -1243,6 +1247,9 @@ function drawFighter(ctx, b, camX, pal, props) {
     // the KO flourish over an idle or a walk. Juice rides the pose, nothing else.
     if (b.relief > 0 && pose === 'idle') pose = 'relief'
     else if (b.flourish > 0 && (pose === 'idle' || pose === 'walk')) pose = 'flourish'
+    // attack poses lean into the strike — windup braces back, punch/attack
+    // pitch shoulders forward — the read is the body loading the shot
+    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2 }
     // #2889 item 3 / #2942 item 4: the arcade strut WALKED — the pose rode a
     // step-back. The drift is render-only (x truth untouched, juice law) and
     // rides the flourish CLOCK (strutDrift), so a swing that clips the strut
@@ -1252,13 +1259,14 @@ function drawFighter(ctx, b, camX, pal, props) {
     if (hop) drawShadow(ctx, sx + castPx(b.x), sy + 1, 10, 0.22)
     else drawShadow(ctx, sx + castPx(b.x), sy + 1, 14, 0.35 - b.z * 0.02)
     const lift = Math.round(b.z)
+    const lean = hop ? 1 : pose === 'flourish' ? (b.flourish <= 10 ? 1 : 0) : (poseLean[pose] ?? 0)
     if (b.state === 'dying') {
         if (b.stateT > 26) return
         if (b.stateT > 16) ctx.globalAlpha = 1 - (b.stateT - 16) / 10
     }
     fighter(ctx, bx, sy - lift, b.face, pose,
         pose === 'dying' ? b.stateT : pose === 'flourish' ? b.flourish : b.anim, pal, 1,   // #2897: dying rides the death clock (tumble + settle)
-        hop ? 1 : pose === 'flourish' && b.flourish <= 10 ? 1 : 0)
+        lean)
     // #2857 guardian telegraph, #2889 item 1: chevrons off the trailing
     // shoulder while this dragon sprints the holder of his brother — seat-
     // tinted by the band (red answers red, blue answers blue), shimmering on
@@ -1342,7 +1350,8 @@ export function drawEnemy(ctx, e, camX) {
     // and the man's position are untouched.
     const sq = koSquash(e.state, e.stateT)
     if (sq) { ctx.save(); ctx.translate(sx, sy); ctx.scale(sq.w, sq.h); ctx.translate(-sx, -sy) }
-    fighter(ctx, sx + jx, sy, e.face, pose === 'getup' ? 'jump' : pose, pose === 'dying' ? e.stateT : e.anim, PAL[e.kind], def)
+    const lean = ({ windup: -2, attack: 3, spin: 2, grab: 1, hurt: -2, charge: 0 })[pose] ?? 0
+    fighter(ctx, sx + jx, sy, e.face, pose === 'getup' ? 'jump' : pose, pose === 'dying' ? e.stateT : e.anim, PAL[e.kind], def, lean)
     if (sq) ctx.restore()
     // #2874: hits SHOW — every landed blow lights the man white for a flash,
     // and a wounded goon wears a thin bank over his head, so a newcomer sees
