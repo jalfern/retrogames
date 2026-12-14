@@ -1316,7 +1316,7 @@ clearAllSlots()
         '#885 glass: face buttons stack an inline-SVG icon over the verb label')
     ok(/\|\| 'FIRE'/.test(readFileSync(new URL('../src/components/gamepadMap.js', import.meta.url), 'utf8')) && /faceLayout\(pad\)/.test(vc),
         '#885: A is labelled by what it does — aLabel wins via faceLayout, arcade default FIRE')
-    ok(/border-white\/40/.test(both), '#885 glass: stick travel ring is a visible bright ring')
+    ok(/border-white\/55/.test(both), '#885 glass: stick travel ring is a visible bright ring')
     ok(/bottom: 'calc\(0\.5rem \+ env\(safe-area-inset-bottom\)\)'/.test(vc),
         '#885: the pad sits low in the band below the play area (0.5rem + safe area)')
     // #3127 — one visual family: both surfaces import padSkin, and the glass
