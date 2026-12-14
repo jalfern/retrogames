@@ -670,6 +670,14 @@ export default function DoubleDragon() {
                         gs.waveIdx = 2; gs.waveActive = true; gs.camLock = true
                         gs.enemies.push({ id: gs.nextId++, kind: 'abobo', x: 640, y: 170, face: -1, hp: 14, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 40, inv: 0, spinHit: false })
                     }
+                    // #7354: the street's closer, on demand — the champion walks
+                    // in announced, stick in hand, the fourth wave's own man.
+                    if (opts.chief) {
+                        gs.billy.x = gs.camX + 180
+                        gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true
+                        gs.duelIntro = 90
+                        gs.enemies.push({ id: gs.nextId++, kind: 'chief', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 12, state: 'walk', stateT: 0, anim: 0, hasStick: true, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                    }
                     if (opts.warp === 'hideout' && gs.stage === 1) {
                         enterStage2(gs)
                         gs.billy.y = 170
@@ -745,6 +753,7 @@ export default function DoubleDragon() {
                     { label: 'GIVE WHIP', run: () => { gs.billy.weapon = 'whip'; return 'coil in hand — PUNCH lashes' } },
                     { label: 'SPAWN BARREL', run: () => { gs.barrels.push({ id: 90 + gs.barrels.length, x: gs.billy.x + 24, y: gs.billy.y, hp: 3, shake: 0 }); return 'a barrel rolls in' } },
                     { label: 'TO ABOBO', run: () => { window.__ddTest.setup({ warp: 'abobo' }); return 'before the giant' } },
+                    { label: 'TO THE CHAMPION', run: () => { window.__ddTest.setup({ chief: true }); return 'the street closer steps into the light' } },
                     { label: 'TO HIDEOUT', run: () => { window.__ddTest.setup({ warp: 'hideout' }); return 'stage 2 — the yard opens' } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },

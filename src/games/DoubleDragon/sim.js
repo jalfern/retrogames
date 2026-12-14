@@ -59,7 +59,7 @@ export const CFG = {
                             // read as thrown down, short enough that the classic
                             // stomp-the-downed-man beat still reaches him
         min: 0.06,       // below this the slide is sub-pixel — call it rest
-        mass: { williams: 1, amon: 1.15, abobo: 1.7, duel: 1.35 }, // giants barely rock
+        mass: { williams: 1, amon: 1.15, abobo: 1.7, duel: 1.35, chief: 1.3 }, // giants barely rock
     },
     getupTime: 22,        // then this many ticks of enemy i-frames
     respawnIFrames: 100,
@@ -273,6 +273,11 @@ export const ENEMY_DEF = {
     // S3 duel: Williams the lieutenant (the arcade's stage-2 boss) — faster,
     // tougher than his cap-wearing namesakes, and he fights with steel.
     duel: { hp: CFG.duelHp, speed: CFG.duelSpeed, score: CFG.duelScore, reach: CFG.duelReach, tall: 34, color: 'duel' },
+    // #7354 S1's closer: the street's champion. The arcade ended EVERY stage
+    // with a named man walking in alone; Walnuts Street only ever ended with
+    // a crowd wave. The champion is that shape on the street: an elite stick
+    // master, tougher than any goon, and the crowd law still holds around him.
+    chief: { hp: 12, speed: 1.0, score: 1500, reach: 18, tall: 38, color: 'chief' },
 }
 
 export const WAVES = [
@@ -281,6 +286,10 @@ export const WAVES = [
     // #2944: the later waves carry steel that BITES — Walnuts' third wave
     // answers with the arcade's whip man beside the giant.
     { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }, { kind: 'williams', side: 'right', whip: true }] },
+    // #7354: the arcade's stage-end shape — the crowd falls away and ONE named
+    // man walks in alone. The champion closes Walnuts Street the way the
+    // lieutenant closes the yard: solo, announced, held pose, then the duel.
+    { triggerX: 720, spawns: [{ kind: 'chief', side: 'right', stick: true }] },
 ]
 
 // S3 — the hideout: casters first (the arcade stage-2 trademark), then the
@@ -967,7 +976,7 @@ function updateEnemy(gs, e) {
     // (seeds 7/8/10/19/21/23 all froze this way). Center-line + k-slip keeps
     // the street flowing; a few px of sprite overlap at the rim is the honest
     // arcade abstraction.
-    const rad = e.kind === 'abobo' ? 8 : e.kind === 'amon' || e.kind === 'duel' ? 5 : 4
+    const rad = e.kind === 'abobo' ? 8 : e.kind === 'amon' || e.kind === 'duel' || e.kind === 'chief' ? 5 : 4
     if (e.inv > 0) e.inv -= 1
     e.anim += 1
     if (e.wob > 0) e.wob -= 1   // #2857: the stagger wobble settles as he recovers
@@ -980,7 +989,7 @@ function updateEnemy(gs, e) {
     // #2825 item 4: the duel intro — the lieutenant holds his pose at the
     // frame edge while the banner says his name. He marches IN (the arcade
     // entrance), but nothing else until the announce is done.
-    if (e.kind === 'duel' && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
+    if ((e.kind === 'duel' || e.kind === 'chief') && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
         e.face = Math.sign(b.x - e.x) || e.face
         return
     }
@@ -1441,7 +1450,8 @@ export function step(gs, pad = {}, pad2 = {}) {
             if (s.whip) e.hasWhip = true   // #2944: the rotation walks in armed
             // #2825 item 4: the boss wave announces itself — WILLIAMS rides the
             // banner while he holds his pose at the frame edge, then the duel.
-            if (s.kind === 'duel') { gs.duelIntro = 90; gs.events.push('duel') }
+            // #7354: the champion announces himself the same way on the street.
+            if (s.kind === 'duel' || s.kind === 'chief') { gs.duelIntro = 90; gs.events.push('duel') }
         })
         gs.events.push('wave')
     }
