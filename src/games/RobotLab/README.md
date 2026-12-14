@@ -195,7 +195,13 @@ The drawer **refuses to close** when the crate sits on the rail track
 ## Honest gaps (next sessions / QA)
 1. SimReady mesh pulls: USD→GLB conversion + exact USD-side friction/mass
    transcription is the manual step (outside CI); until pulled, records are
-   published-spec estimates and the game renders its own meshes.
+   published-spec estimates and the game renders its own meshes. The render
+   half of that promise is closed by #7240: the drawer and cabinet are drawn
+   panel-for-panel as the compound colliders the sim actually runs (open-top
+   tray, open-front carcass, door at its collider size) with an appliance
+   interior light, so the crate-in-drawer and can-in-cabinet payoffs are
+   visible instead of hidden inside solid boxes. The pulls remain the open
+   half.
 2. ~~Modem-level juice: drawer rumble, latch clunks on the prop side (the arm
    side landed in stage 4a: sparks/dust/whine/click/shake).~~ **CLOSED by #5142**:
    the drawer rumbles under servo drive (pitch/volume track slide speed) and
