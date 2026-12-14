@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path'
 import {
     claimOrder, decide, defaultComment, formatQuestion, halted, isAnswer,
     openQuestions, capReached, parseQuestion, steerIssue, validateAsk,
+    AUDIT_SHAPE, isDefaultNote, ledgerIdSet, noteStamp,
 } from './lib/jonq.mjs'
 import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, ownsGap, flagshipStage, heldGames, qaIdleStage, neverDrySlots } from './lib/idle.mjs'
 import { parseQuarantine as qpParse, invalidQuarantine as qpInvalid, isQuarantined } from './lib/quarantine.mjs'
@@ -109,6 +110,49 @@ ok(decide({ ...Q(60), comments: [{ author: 'jalfern', body: 'FORGE (b), rule-4 c
     '#1418: the exact #1403 victim event — a slot-prefixed comma comment does not steal Jon\'s decision; the overdue question defaults instead of false-closing ANSWERED')
 ok(decide({ ...Q(61), comments: [{ author: 'jalfern', body: 'FORGE (lane c) update, 2026-12-12 ~09:50Z — measured data for this question after the box closed' }] }, NOW).state === 'AWAITING',
     '#6586: the exact #6586 victim event — the lane\'s own update comment is not an answer; the question stays AWAITING instead of false-closing ANSWERED')
+// #3087: the audit family is robot bookkeeping too — the audit comments on
+// #3054 ("AUDIT (Claude for Jon): …") closed that question as ANSWERED
+// twice, #2844 carries the same shape, and #3968 has "TRIAGE (Claude for
+// Jon, 2026-12-13): …". The attribution carries capitals, so AUDIT_SHAPE's
+// parens class is `[^)]*`; the stamp is case-sensitive so Jon prose never
+// becomes a robot, and Jon's OWN relay shapes stay answers.
+for (const b of [
+    'AUDIT (Claude for Jon): reopened. Jon didn\'t answer this question. The comment c…',
+    'AUDIT (Claude for Jon): 2026-11-22. **Reopened.** This was closed as "Jon\'s reply…',
+    'TRIAGE (Claude for Jon, 2026-12-13): this issue now owns the `missileplay` quarantine entry.',
+    'AUDIT: a scope note with no attribution paren.',
+]) {
+    ok(!isAnswer({ body: b }), `#3087: the audit family is not an answer: "${b.slice(0, 40)}…"`)
+}
+ok(!AUDIT_SHAPE.test('Audit (scope): prose about an audit is not a robot stamp'), '#3087: the stamp is case-sensitive — Jon prose never becomes a robot')
+for (const b of [
+    'Jon (chat): B — bookend to 120s. The capstone gets the full run time back.',
+    '**Jon\'s answer** (relayed by Claude for Jon, 2026-11-22): **Yes, Jon played all of it.**',
+    'Jon (2026-11-28): **pause BERZERK.** Don\'t start it yet.',
+]) {
+    ok(isAnswer({ body: b }), `#3087: Jon's relay still answers: "${b.slice(0, 40)}…"`)
+}
+ok(decide({ ...Q(80), comments: [{ id: 1, author: 'jalfern', body: 'AUDIT (Claude for Jon): reopened. Jon didn\'t answer this question.' }] }, LATE).state === 'OVERDUE',
+    '#3087: the exact #3054 victim event — the AUDIT note does not steal Jon\'s decision; the overdue question defaults instead of false-closing ANSWERED')
+// #3087 fix 1: ledger provenance. An un-prefixed lane comment (#3079 class)
+// is not shape-guessable — the ledger catches the factory's OWN writes by
+// the id it recorded when it posted them, prefix or no prefix.
+const bareNote = { id: 3079, author: 'jalfern', body: 'Slot b update for your decision, no new question: the anchor behind this question moved.' }
+ok(isAnswer(bareNote), '#3079: a bare lane comment reads as an answer on shape alone — exactly why provenance must come from the ledger')
+ok(!isAnswer(bareNote, ledgerIdSet([{ id: 3079 }])), '#3087: the same comment, ledgered by the factory at post time, is not an answer')
+ok(decide({ ...Q(81), comments: [bareNote] }, LATE, ledgerIdSet([{ id: 3079 }])).state === 'OVERDUE', '#3087: a ledgered bare comment — the question defaults, not ANSWERED')
+ok(decide({ ...Q(82), comments: [bareNote] }, LATE).state === 'ANSWERED', 'control: the same comment un-ledgered still reads as an answer — the ledger is the catcher, not the shape')
+// The ledger hides factory comments from ANSWER detection only: the
+// bookkeeping readers that exist to SEE them (isDefaultNote, the malformed
+// and unlabeled-flag dedupes) must keep seeing them.
+const defNote = { id: 99, author: 'jalfern', body: defaultComment('keep the duplicate', LATE) }
+ok(isDefaultNote(defNote), 'isDefaultNote still sees the default note')
+ok(decide({ ...Q(83), comments: [defNote] }, LATE, ledgerIdSet([{ id: 99 }])).state === 'DEFAULTED', 'a ledgered default note still reads DEFAULTED')
+// #3087 fix 2: `jonq.mjs note` stamps the #1418 robot grammar — the safe
+// channel that replaces shape-guessing lane bookkeeping.
+ok(noteStamp('games', 'the ladder stays open; no decision taken') === 'FORGE (games): the ladder stays open; no decision taken', 'noteStamp stamps the lane grammar')
+ok(!isAnswer({ body: noteStamp('games', 'a factual update') }), 'a stamped note is not an answer')
+ok(!isAnswer({ body: noteStamp('qa', 'a factual update') }), 'a stamped qa note is not an answer')
 ok(decide({ ...Q(7), comments: [{ author: 'jalfern', body: defaultComment('keep the duplicate', LATE) }] }, LATE).state === 'DEFAULTED', 'a taken default reads DEFAULTED, not ANSWERED')
 ok(decide({ ...Q(8), body: '**Lane:** games\nno markers here' }, LATE).state === 'MALFORMED', 'no Default line: MALFORMED (nothing can time out)')
 ok(defaultComment('keep the duplicate', LATE) === 'FORGE: no answer by 2026-10-22, took keep the duplicate', 'default note matches the spec wording exactly')
@@ -396,6 +440,7 @@ ok(fs.includes('neverdry-$SLOT') && fs.includes('NEVER-DRY') && fs.includes('-z 
 ok(read('forge-qa.sh').includes('jonq.mjs" halt'), 'forge-qa.sh: refuses to start while halted')
 const law = read('../AGENTS.md')
 ok(/rule 7|7\. Every ~4 hours/.test(law) && law.includes('jonq.mjs ask') && !law.includes('three questions for Jon'), 'AGENTS.md rule 7: questions are issues now, not STATE lines')
+ok(law.includes('jonq.mjs note'), 'AGENTS.md rule 7: never comment bare on a question issue — `jonq.mjs note` stamps the update (#3087)')
 ok(law.includes('`halt`') && law.includes('`steer`'), 'AGENTS.md: halt + steer are law')
 // #2176: red main clears within 2 h — the rule is law, and the quarantine
 // mechanism it names exists and behaves (skip by label, refuse entry w/o issue).
@@ -415,6 +460,7 @@ const playbook = read('LANES.md')
 ok(playbook.includes('Halt first') && playbook.includes('steer') && playbook.includes('jonq.mjs list'), 'LANES.md ladder: halt-first, steer-first, questions are not work items')
 ok(!playbook.includes('three questions for Jon') && playbook.includes('jonq.mjs ask'), 'LANES.md step 7: STATE links questions, never carries them')
 ok(read('LANES.md').includes('jonq.mjs ask --lane qa'), 'LANES.md step 6: decisions ask decidable')
+ok(read('LANES.md').includes('jonq.mjs note'), 'LANES.md: a factual update on a question issue goes through `jonq.mjs note` — never a bare comment (#3087)')
 ok(read('LANES.md').includes('idle-kick.mjs qa') && read('LANES.md').includes('Unified queue') && read('LANES.md').includes('#878'),
     '#878: LANES.md rung 6 carries the unified-queue flagship borrow (never idle a free lane)')
 

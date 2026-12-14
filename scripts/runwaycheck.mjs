@@ -234,7 +234,7 @@ ok(board.includes('runwayTrend') && board.includes('data-runway-trend') && board
 ok(board.includes('data-runway-split') && board.includes('splitLine'), 'ForgeBoard renders the Builder platform/games split in the reveal (#1233)')
 const jq = read('./jonq.mjs')
 ok(jq.includes("case 'digest'") && jq.includes('digestText'), 'jonq.mjs gained the digest command (#1201 email body)')
-ok(jq.includes('ask|sweep|list|halt|steer|claim|digest'), 'usage line mentions digest')
+ok(jq.includes('ask|note|sweep|list|halt|steer|claim|digest'), 'usage line mentions digest (#3087 added `note` to the line)')
 
 // the board's colour mapping: amber decision rides from the lib, stale dims
 eq(runwayBadge(null), null, 'no runway data draws nothing')
