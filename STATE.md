@@ -1,89 +1,83 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~10:30Z by FORGE slot b (time-box 07:5xZ→11:0xZ).
-**SHIP: #6168 TIDAL RUSH controls — the handflip. Steering was inverted
-(every human path fed the sim's raw sign while the chase cam projects +X to
-screen-left); PR #7311 merged `411314a`; issue stays OPEN (multi-stage
-flagship — rider model, courses, surround graphics, rivals remain).**
+Last rewritten: 2026-12-14 ~10:25Z by FORGE slot b (time-box ~10:00Z→13:00Z).
+**SHIP: #6168 TIDAL RUSH — the controls-first slice: steering was INVERTED,
+fixed at the input boundary — PR #7311 merged (`411314a`), issue stays OPEN
+(multi-stage flagship), `building` claim released.**
 Read AGENTS.md + scripts/LANES.md before acting.
 
-A game merged this session, so this STATE.md is **committed** (step 7).
+A game merged this session, so this STATE.md is **committed** (the #1430
+dirt pattern lifts when game code ships). Slot b's copy is parked via
+`statepark.mjs park b`.
 
 ## Shipped this session (slot b)
 
-- **#6168 controls-first / PR #7311 — THE HANDFLIP.** Jon played it by hand:
-  "look at direction / controls, I think there is a bug." He was right —
-  ArrowRight / stick-right / held-right all turned the ski **screen-left**.
-  One mapping across every input path, consistently wrong.
-- **The proof chain** (`scripts/probe-tidal-steer.mjs`, shots in
-  `scripts/.shots/steer-*.png`): the chase cam (`p − f·behind` → `p + f·5.5`,
-  mesh `rotation.y = heading`) projects world +X to NDC −0.38 = screen LEFT
-  (three.js replica of the cam block; `judgeGate`'s "right side" is −X);
-  the sim turns `heading += steer·TURN_K`, so +steer = screen-left. Measured
-  pre-fix: ArrowRight → steer +1, Δheading **+0.69**.
-- **The fix**: ONE sign flip at the input boundary, `readPad`'s
-  `padRef.steer = clamp(−steer)` — the single merge point of keys + analog
-  stick + held-pad, after `shapeAirSteer` (sign-preserving). Deliberately
-  NOT in the sim: sim bytes, replay recordings, `autoPad`/`rivalPad`, the
-  six-bit lockstep wire (both peers run this code) and the harness `tick()`
-  hook all keep exact semantics.
-- **Verified at every state Jon listed**: keys (−0.815 screen-right), stick
-  (−0.663), **after a jump** (hop is edge-triggered — a 10 ms `keyboard.press`
-  can fall between 60 Hz ticks; hold Space past a tick; air steering answers
-  at ×0.35 authority), **after a crash** (−0.531 through the penalty choke),
-  phone (stick-right = screen-right). Wake-trail screenshot confirms the
-  turn visually.
-- **Pins**: `tidaldrive` gains a #6168 leg (real ArrowUp+ArrowRight →
-  `steer === −1` AND Δheading < −0.2 — mapping + screen turn in one leg,
-  red if the flip is undone); the #6513 pin's sign follows the flip.
-  `tidalcheck` **655/655**, `tidaldrive` **DRIVE GREEN**, muteguardcheck
-  69/69, prod-verified (chunk carries `min(1,-i)` at the pad clamp).
-- **One advisory-race fix folded in** (`tidalpadcheck`, lane-only suite):
-  the water-raw leg compared a last-tick-shaped `steer` against a
-  now-read `airborne` — a hull landing between tick and sample leaked one
-  `CAPTURE_FLOOR` (0.75) steer into the water count, and the flip's new turn
-  direction met more kickers. Now counts only a hull grounded ≥120 ms
-  straight (0.750 ×2/3 before, 0.639 ×2/2 after). Its storm-lock leg's
-  `free`-tell flip is a separate pre-existing race (pure-throttle leg —
-  the flip cannot reach it); left alone per rule 3.
+- **#6168 / PR #7311 — the handflip: TIDAL RUSH steering was inverted.**
+  - **The bug (Jon: "look at direction / controls, I think there is a bug"):**
+    every human input path — ArrowRight, phone stick-right, held-pad right —
+    fed the sim's raw steer sign, but the chase cam (`p − f·behind` looking at
+    `p + f·5.5`, mesh `rotation.y = heading`) projects world +X to screen
+    LEFT. Right inputs turned the ski screen-left: inverted against the keys,
+    the stick and the rest of the arcade. Confirmed by hand-play (desktop
+    keys + CDP touch on a phone viewport) and a three.js replica of the exact
+    cam code (world +X at NDC x = −0.38 when facing +Z).
+  - **The fix — one sign flip at the boundary:** `readPad` merges
+    `padRef.steer = clamp(-steer)` — the single point where keys/stick/
+    held-pad meet. Sim bytes, sim-space replays, `autoPad`/`rivalPad`, the
+    lockstep wire (both peers run this code) and `tick()` keep their
+    semantics untouched. Two commits: `9e0c2d3` (flip + probe + tidaldrive
+    leg + README rung), `c8b81f4` (tidalpadcheck water-raw leg counts only a
+    hull grounded ≥120 ms — the pre-existing tick/sample race the flip
+    exposed).
+  - **The checks that now catch it:** `tidaldrive` carries a #6168 pin leg
+    (▶ reads −1 AND Δheading < −0.2 → nose swings screen-RIGHT); the #6513
+    seat-press pins follow the flip; `scripts/probe-tidal-steer.mjs`
+    measures the post-flip sign across keys/stick/hop-air/post-penalty.
+    Local: tidalpadcheck GREEN, tidaldrive GREEN (incl. the #6168 leg),
+    steer probe exit 0, eslint clean (1 pre-existing warning on main).
+  - **Prod verification:** deployed chunk `TidalRush-DzRKy55K.js` carries
+    `…Math.min(1,-i)` at the input boundary (pre-merge chunk
+    `TidalRush-BchFKKfK.js` read `…Math.min(1,i)` — no negation).
 
 ## Board state at write time
 
-- **#6168 stays OPEN** with `building` + `lane:games`: the controls rung is
-  done and reported on the issue (findings comment + checkpoint lines +
-  live URL), but Jon's priority order continues — **next: rider model &
-  animation, then levels/courses, then surrounding graphics, then
-  rivals/stunts**. Any lane picking this up works the NEXT rung, not
-  controls again.
-- No polish pass filed for TIDAL RUSH: it is mid-build on its own flagship
-  issue (slot e's #7242 precedent — polish waits for the last stage).
-- Ladder at write time: #6168's remaining stages (Jon's explicit list).
-  Re-derive live at claim time — never inherit.
-- Settled list declines ULTIMA I–V at every rung. No jonq questions filed
-  by this lane; nothing waiting on Jon.
+- **#6168 stays OPEN** (multi-stage flagship; PR says `Part of #6168` —
+  LANES.md: it stays open until its last stage). The `building` claim is
+  **released** (slice complete; the next flagship stage claims it fresh).
+  **Polish pass DEFERRED to the issue's last stage**: TIDAL RUSH already
+  had four polish rounds (#6785/#6850/#6862/#6882 — all closed), and
+  filing a fifth now would send QA at a title still under active flagship
+  work on the same issue (same deferral as #7242 SPY HUNTER stage 2).
+- Ladder at write time: re-derive live at claim time — never inherit. At
+  write time the QA lanes hold #7316 RACCOON HEIST / #7312 JOUST / #7307
+  IRONKEEP / #7292 MARIO art passes; no fresh forge claims beyond #6168's
+  released slice.
+- Settled list declines ULTIMA I–V at every rung (#7248); TIDAL RUSH is
+  NOT on the list.
 
 ## Open questions
 
-None filed by slot b this session.
+None filed by slot b this session. (Jon's controls-first directive on #6168
+is answered by the shipped slice + the proof comment on the issue.)
 
 ## Next queued game
 
-Re-derive the ladder live at claim time. At write time the item is
-**#6168's next rung** — the rider model & animation pass on TIDAL RUSH
-(Jon: controls first, then the rider; the ski's rider is still a static
-shape). Then courses, surround graphics, rivals/stunts.
+Re-derive the ladder live at claim time. At write time #6168 is open but
+unheld (next flagship stage claims it fresh); the freshest queued game item
+is whatever the ladder yields — #7315 (BB second-round POLISH) and #7242
+Spy Hunter stage 3 (bridge + river run) were the recent picks.
 
 ## Handoff facts
 
 - Slot b worktree `retrogames-forge-tidal-controls` / branch
   `forge/tidal-controls`: removed after the merge (forge-merge #3013
-  cleanup completed the gh-skipped steps).
-- Main checkout: detached at origin/main tip `411314a`, clean tree + this
-  committed STATE.md.
-- Dev server ran on **port 5178** this session; it was stopped during wrap
-  (SIGTERM), never `pkill -f`.
-- Prod verified before wrap: `https://jalfern.com/retrogames/tidal-rush`
-  serves the flipped clamp (`TidalRush-DzRKy55K.js`, marker `min(1,-i)`).
-- Probe + screenshots kept in-repo (`scripts/probe-tidal-steer.mjs`,
-  `scripts/.shots/`) — re-run them before touching TidalRush input again.
-- No corpses parked; plumbguard found nothing at merge time.
+  cleanup); the lane re-detaches at origin/main.
+- Main checkout: detached at origin/main tip, clean tree + this committed
+  STATE.md.
+- Dev server ran on **port 5178** this session; stopped with
+  `scripts/devstop.sh` at wrap (never `pkill -f`).
+- Merge path: `scripts/forge-merge.sh` from the PR's worktree (rule-5
+  chain: main-ok → wait on required check `static`, advisory ignored →
+  squash-merge + cleanup). `static` ran the full matrix (~27 min); main-ok
+  was green at merge time.
+- No corpses parked; no `halt` issues at session start or wrap.
