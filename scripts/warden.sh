@@ -569,14 +569,33 @@ main() {
         # phantom kick burns a lane.
         local KICKS HOLDER HAGE HQ
         HQ=$(set -o pipefail; gh api --paginate "repos/$GH/issues/$n/comments?per_page=100" | jq -rs '
-            (add // [])
+            def lane: capture("^(QA|FORGE) \\((?<n>[a-z0-9-]+)\\)").n;
+            def released: test("^(QA|FORGE) \\([a-z0-9-]+\\): (yielding|claim dead|waiting on Jon)");
+            (add // []) as $all
             | [.[] | .body] as $b
             | ($b | (map(startswith("WARDEN") | not) | rindex(true)) as $last
                | $b[(($last // -1) + 1):] | map(select(startswith("WARDEN: builder '"$s"' idle"))) | length) as $kicks
-            | ([.[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): (?!yielding|claim dead|waiting on Jon)"))] | last) as $q
-            | ([.[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): claimed"))] | last) as $c
-            | if $c == null or $q == null then "\($kicks) - 999"
-              else "\($kicks) \($c.body | capture("^(QA|FORGE) \\((?<name>[a-z0-9-]+)\\)").name) \(((now - ($q.created_at | fromdateiso8601)) / 60) | floor)" end') || HQ=""
+            | ([$all[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\):"))]) as $ns
+            | ($ns | last) as $nl
+            | ([$ns[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): (?!yielding|claim dead|waiting on Jon)"))] | last) as $q
+            | ([$ns[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): claimed"))] | last) as $c
+            # #7173: a release frees the item — same rule as qa-claim.sh /
+            # forge-claim.sh. Freed reads as "no holder" so a released item
+            # never trips the target-held skip and returns to normal kicks.
+            | (if $c == null then false
+               else ($nl != null and ($nl.body | released)
+                     and ($nl.body | lane) == ($c.body | lane) and $nl.created_at > $c.created_at)
+               end) as $freed1
+            | (if $c == null then null
+               else ([$ns[] | select(.created_at > $c.created_at and (.body | released)
+                             and (.body | lane) == ($c.body | lane))][0])
+               end) as $R
+            | (if $R == null then false
+               else ([$ns[] | select(.created_at > $R.created_at
+                             and ((.body | released) | not))][0] == null)
+               end) as $freed2
+            | if ($freed1 or $freed2) or $c == null or $q == null then "\($kicks) - 999"
+              else "\($kicks) \($c.body | lane) \(((now - ($q.created_at | fromdateiso8601)) / 60) | floor)" end') || HQ=""
         if [[ -z "$HQ" ]]; then
             log "#$n: slot $s skip-kick — holder query failed (gh/jq silent), failing closed (#3836)"
             ACTIONS+=("holder-query-failed:$s")
