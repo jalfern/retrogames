@@ -1,0 +1,46 @@
+name: Audit weekly (npm audit)
+
+# #2961: the weekly npm-audit watcher. `npm audit --json` on main, maintained
+# as ONE tracking issue (scripts/auditbot.mjs): patch/minor-fixable advisories
+# make it claimable (game-queue) so a lane ships the #2960-precedent fix PR
+# (npm audit fix, lockfile only -> npm ci -> build -> lint gates -> prodsmoke
+# -> rule-5 merge); major/no-fix advisories sit on the same issue with their
+# shipped-vs-dev-only reach; a clean week closes it (nightly-heal #888).
+# Nothing here can block a merge — the workflow only files/comments (the
+# native-sync pattern). Real filing is double-gated (this `if` + the ref check
+# in planMode): the schedule, or a dispatch with file=1 on main. A branch
+# dispatch or a local run prints DRY-RUN lines and touches nothing.
+
+on:
+  schedule:
+    - cron: '50 6 * * 1'   # Mondays 06:50 UTC — after the nightly verdict (06:15), quiet hours
+  workflow_dispatch:
+    inputs:
+      file:
+        # The post-merge live-path proof (and any future calibration): 1 files
+        # for real, and only on main. The schedule never sets it.
+        description: '1 = file for real (main only; default = dry-run print)'
+        required: false
+        default: '0'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: audit-weekly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # No npm ci: `npm audit` and `npm ls --package-lock-only` read the
+      # lockfile; nothing here installs or builds.
+      - name: npm audit -> one tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIT_EVENT: ${{ github.event_name }}
+          AUDIT_FILE: ${{ github.event.inputs.file }}
+        run: node scripts/auditbot.mjs
