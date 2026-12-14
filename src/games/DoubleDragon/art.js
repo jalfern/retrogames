@@ -235,9 +235,15 @@ function wall(ctx) {
     const c = document.createElement('canvas')
     c.width = W; c.height = DEEP_TOP + 2
     const g = c.getContext('2d')
+    // #7365 item 2: the ambient floor, raised. The wall used to sit at
+    // rgb(15..25, 12..19, 15..21) — near-black above the waist, so the yard's
+    // skin only surfaced inside the two lamp pools. The cast law stays (the
+    // lamps are still the only key light); this is the floor UNDER it, lifted
+    // just enough that corrugation, pipes and valve wheels read in the dark
+    // and a caster cocks his blade against a visible wall, not a void.
     for (let y = 0; y < c.height; y++) {
         const t = y / c.height
-        g.fillStyle = `rgb(${Math.round(15 + t * 10)},${Math.round(12 + t * 7)},${Math.round(15 + t * 6)})`
+        g.fillStyle = `rgb(${Math.round(28 + t * 12)},${Math.round(22 + t * 9)},${Math.round(27 + t * 10)})`
         g.fillRect(0, y, W, 1)
     }
     wallCache = c
@@ -249,14 +255,16 @@ function corrugation(ctx, camX) {
     for (let x = -8; x < W + 8; x += 6) {
         const wx = x + off
         const ph = ((wx % 6) + 6) % 6
-        if (ph < 1) { ctx.fillStyle = '#2b211d'; ctx.fillRect(x, 6, 1, DEEP_TOP - 4) }
-        else if (ph >= 3 && ph < 4) { ctx.fillStyle = '#0d0a0e'; ctx.fillRect(x, 6, 1, DEEP_TOP - 4) }
+        // #7365 item 2: rib highlights/shadows ride the raised ambient floor —
+        // same 6px rhythm, lifted so the sheet reads between the lamp pools.
+        if (ph < 1) { ctx.fillStyle = '#463629'; ctx.fillRect(x, 6, 1, DEEP_TOP - 4) }
+        else if (ph >= 3 && ph < 4) { ctx.fillStyle = '#1b151a'; ctx.fillRect(x, 6, 1, DEEP_TOP - 4) }
     }
     // sheet joins every 96 world px + rivet rows
     const jx = ((-off % 96) + 96) % 96
     for (let x = jx - 96; x < W + 96; x += 96) {
-        ctx.fillStyle = '#0b0809'; ctx.fillRect(x, 6, 2, DEEP_TOP - 4)
-        ctx.fillStyle = '#392d24'
+        ctx.fillStyle = '#1c1512'; ctx.fillRect(x, 6, 2, DEEP_TOP - 4)
+        ctx.fillStyle = '#574536'
         for (const ry of [14, 60, 106]) { ctx.fillRect(x - 3, ry, 2, 2); ctx.fillRect(x + 3, ry, 2, 2) }
     }
 }
@@ -266,12 +274,14 @@ function transoms(ctx, camX, tick) {
     for (let i = -1; i < 5; i++) {
         const bx = i * 92 - off
         const seed = Math.floor(camX * 0.7 / 92) + i
-        ctx.fillStyle = '#18171b'
+        // #7365 item 2: frames lifted with the wall; the sodium glass below
+        // is unchanged — it was never the unreadable part.
+        ctx.fillStyle = '#24222a'
         ctx.fillRect(bx, 12, 34, 20)
-        ctx.fillStyle = '#241d16'
+        ctx.fillStyle = '#352b1e'
         ctx.fillRect(bx - 2, 10, 38, 3)
         // mullions
-        ctx.fillStyle = '#2e2820'
+        ctx.fillStyle = '#42392a'
         ctx.fillRect(bx + 10, 12, 2, 20); ctx.fillRect(bx + 22, 12, 2, 20)
         if (R(seed * 7) > 0.55) {                    // some glass wears sodium light
             const flick = R(seed * 3) > 0.8 && tick % 90 < 12
@@ -288,20 +298,22 @@ function transoms(ctx, camX, tick) {
 
 function pipes(ctx, camX) {
     const off = Math.round((camX * 0.7) % 118)
-    ctx.fillStyle = '#37302a'
+    // #7365 item 2: the pipe run and its valve wheels lift with the ambient
+    // floor — the yard's hardware reads above the waist now, not only in a pool.
+    ctx.fillStyle = '#4e443a'
     ctx.fillRect(0, 44, W, 3)
-    ctx.fillStyle = '#241f1a'
+    ctx.fillStyle = '#352e26'
     ctx.fillRect(0, 47, W, 1)
     for (let i = -1; i < 4; i++) {
         const px = i * 118 - off
-        ctx.fillStyle = '#453b30'
+        ctx.fillStyle = '#5e5243'
         ctx.fillRect(px, 42, 4, 7)                    // flanges
-        ctx.fillStyle = '#3d342a'
+        ctx.fillStyle = '#554838'
         ctx.fillRect(px + 46, 47, 3, 10)             // short drop
-        ctx.fillStyle = '#59493a'
+        ctx.fillStyle = '#776349'
         ctx.fillRect(px + 44, 57, 7, 2)
         // valve wheel
-        ctx.fillStyle = '#6b2f28'
+        ctx.fillStyle = '#8f4034'
         ctx.fillRect(px + 84, 50, 8, 2)
         ctx.fillRect(px + 87, 47, 2, 8)
     }
@@ -327,11 +339,13 @@ function hangingLamps(ctx, camX, tick) {
         const seed = Math.floor(camX * 0.85 / 176) + i
         const sway = lampSwayAt(seed, tick)
         // chain
-        ctx.fillStyle = '#2c2620'
+        // #7365 item 2: chain and shade lift with the floor — the lamp itself
+        // reads against the wall it hangs from, not only its pool below.
+        ctx.fillStyle = '#3e362c'
         for (let s = 0; s < 46; s += 3) ctx.fillRect(lx + Math.round(sway * (s / 46)), s, 1, 2)
         // shade + bulb
         const bx = lx + sway
-        ctx.fillStyle = '#3f3527'
+        ctx.fillStyle = '#564836'
         ctx.fillRect(bx - 7, 46, 14, 4)
         ctx.fillRect(bx - 5, 50, 10, 2)
         ctx.fillStyle = '#ffd98a'

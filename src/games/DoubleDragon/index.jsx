@@ -14,7 +14,7 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, INTRO, endIntro } from './sim.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, INTRO, endIntro, TIP, TIP_TOUCH } from './sim.js'
 import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, drawHud, drawBanner, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -27,6 +27,12 @@ const coopOn = () => new URLSearchParams(window.location.search).get('solo') !==
 // Walnuts Street). The sim/contract/reset streams default to none; `?nointro=1`
 // declines it on the cabinet too.
 const introOn = () => new URLSearchParams(window.location.search).get('nointro') !== '1'
+// #7365 item 4: the first-timer strip wears the pad's verbs on a pad device.
+// Same touch idiom the rest of the arcade uses; the sim stays device-blind
+// (makeGame's `tip` option carries the choice, TIP stays the keyboard strip).
+const IS_TOUCH = typeof window !== 'undefined' &&
+    ((window.matchMedia?.('(pointer: coarse)')?.matches === true) || 'ontouchstart' in window)
+const ddGame = (seed, opts = {}) => makeGame(seed, { ...opts, tip: IS_TOUCH ? TIP_TOUCH : TIP })
 
 export default function DoubleDragon() {
     const wrapRef = useRef(null)
@@ -44,7 +50,7 @@ export default function DoubleDragon() {
         const ctx = canvas.getContext('2d')
         ctx.imageSmoothingEnabled = false
 
-        let gs = makeGame((seedFromQuery() ?? ((Date.now() * 2654435761) >>> 8)) >>> 0, { coop: coopOn() })
+        let gs = ddGame((seedFromQuery() ?? ((Date.now() * 2654435761) >>> 8)) >>> 0, { coop: coopOn() })
         let screen = 'attract'
         let raf = 0
         let last = 0
@@ -343,7 +349,7 @@ export default function DoubleDragon() {
         }
 
         const startPlay = (intro = introOn()) => {
-            gs = makeGame((seedFromQuery() ?? ((Date.now() * 2654435761) >>> 8)) >>> 0, { coop: coopOn(), intro })
+            gs = ddGame((seedFromQuery() ?? ((Date.now() * 2654435761) >>> 8)) >>> 0, { coop: coopOn(), intro })
             gs.hi = hiscore
             part.length = 0
             demoHold = 0
@@ -423,7 +429,7 @@ export default function DoubleDragon() {
             reset: (seed, players) => {
                 // replay rebuilds the live run exactly — movie first if the
                 // cabinet played it (the banked presses carry the same skip beat)
-                gs = makeGame(seed >>> 0, { coop: (players | 0) >= 2, intro: introOn() })
+                gs = ddGame(seed >>> 0, { coop: (players | 0) >= 2, intro: introOn() })
                 gs.hi = hiscore
                 part.length = 0
                 demoHold = 0
@@ -513,7 +519,7 @@ export default function DoubleDragon() {
                             if (p2Seat(gs, slotActive(2))) seatJoin(isReSeat(seat2At))
                             stepSim(simPad())
                         } else if (screen === 'attract') {
-                            if (demoHold > 0) { demoHold -= 1; if (demoHold === 0) gs = makeGame((gs.seed + 7) >>> 0, { coop: coopOn() }) }
+                            if (demoHold > 0) { demoHold -= 1; if (demoHold === 0) gs = ddGame((gs.seed + 7) >>> 0, { coop: coopOn() }) }
                             else { stepSim(autopilot(gs)); if (gs.mode !== 'play') demoHold = 120 }
                             gs.tick += 0 // attract demo world-ticks ride stepSim
                         } else if (screen === 'over') {
@@ -767,7 +773,7 @@ export default function DoubleDragon() {
                 id: 'double-dragon',
                 buttons: ['left', 'right', 'up', 'down', 'a', 'b'],
                 reset: (seed) => {
-                    gs = makeGame(seed >>> 0, { coop: coopOn() })
+                    gs = ddGame(seed >>> 0, { coop: coopOn() })
                     part.length = 0
                     keys.l = keys.r = keys.u = keys.d = keys.j = keys.k = keys.p = false
                     keys2.l = keys2.r = keys2.u = keys2.d = keys2.j = keys2.k = keys2.p = false

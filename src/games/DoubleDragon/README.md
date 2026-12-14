@@ -565,6 +565,18 @@ of nightly 44762398189).
   yard's corrugated wall, pipes and valve wheels only surface under the two chain
   lamps; a caster cocks his blade out of the dark and is unreadable until he is
   already on you. The cast law is right; the ambient floor under it is too low.
+  **STRUCK — shipped this session (#7365 item 2)**: the ambient floor itself is
+  raised — the wall gradient, corrugation ribs/joins/rivets, the pipe run with
+  its valve wheels, the transom frames and the lamp chains/shades all lift
+  together, while the two sodium pools stay the only key light (the cast law
+  was right and is untouched). The yard's hardware reads above the waist now,
+  out of the dark.
+- **CLOSED by #7365 item 4 — the first-timer strip wore keyboard keys on a
+  phone**: `ARROWS WALK Z PUNCH X KICK SPACE JUMP` rode the street under a thumb
+  that sits on JUMP / KICK / PUNCH. `sim.js` now exports `TIP_TOUCH`
+  (`STICK WALKS  JUMP  KICK  PUNCH` — the pad's own verbs); `makeGame` takes a
+  `tip` option and the component picks by the repo's touch idiom. The keyboard
+  strip (`TIP`) is unchanged — ddragoncheck still pins its words.
 - **CLOSED by #7354 — the boss tell**: the lieutenant's ten hit-points were
   invisible — the fight's length was a guess. The HUD's third row now counts any
   living boss (lieutenant or champion) from his own HP, clear of the score popup
