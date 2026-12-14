@@ -159,6 +159,32 @@ const runBot = (seed, max = 20000) => {
     r.check('armour refuses the pod — the shell never crosses a hull-plate', stayedOut, `pod=${gs2.pod ? `x${Math.round(gs2.pod.x)} vs wall ${wallX}` : 'grinded/lost'}`)
 }
 
+{ // THE FORCE — the gun (#7372 item 2): a deployed shell streams forward on
+  // its own cadence; attached or flying home it stays a shield
+    const gs = makeGame(12)
+    gs.ship.inv = 999999
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0 // attach
+    let fired = 0
+    for (let i = 0; i < 30; i++) { step(gs, {}); fired += gs.events.filter((e) => e === 'shot').length; gs.events.length = 0 }
+    r.check('an attached shell is a shield, not a gun — the nose stays silent', fired === 0 && gs.pod.state === 'attached', `fired=${fired} pod=${gs.pod.state}`)
+    // deploy: one B press; the throat is NEVER held — the shell answers alone
+    step(gs, { b: true }); gs.events.length = 0
+    const first = gs.shots[gs.shots.length - 1]
+    r.check('the launch tick looses the first round ahead of the shell', gs.pod.state === 'fly' && !!first && first.kind === 'v' && first.vy === 0 && first.x > gs.ship.x + 10, `state=${gs.pod.state} shot=${first ? `${first.kind}@${Math.round(first.x)}` : 'none'}`)
+    const x0 = first.x
+    step(gs, {}); gs.events.length = 0
+    r.check('…and it flies forward on the vulcan law', gs.shots.includes(first) && first.x > x0, `x ${Math.round(x0)} -> ${Math.round(first.x)}`)
+    fired = 0
+    for (let i = 0; i < 36; i++) { step(gs, {}); fired += gs.events.filter((e) => e === 'shot').length; gs.events.length = 0 }
+    r.check('the deployed shell streams on its own cadence — 36 ticks, pad empty', fired === 4, `fired=${fired}`)
+    // recall: the gun falls silent on the rail home
+    step(gs, { b: true }); gs.events.length = 0 // B again -> return
+    fired = 0
+    for (let i = 0; i < 20; i++) { step(gs, {}); fired += gs.events.filter((e) => e === 'shot').length; gs.events.length = 0 }
+    r.check('recalled, the shell is a shield again — no round from the rail home', fired === 0 && gs.pod && gs.pod.state === 'return', `fired=${fired} state=${gs.pod ? gs.pod.state : 'gone'}`)
+}
+
 { // THE FORCE — deploy, park, retrieve, and the wall grinds a parked shell
     const gs = makeGame(14)
     gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
@@ -902,6 +928,20 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     gs.bullets.push({ id: 4, x: gs.wing.x + 3, y: gs.wing.y + 5, vx: 0, vy: -1.4 })
     for (let i = 0; i < 40 && !gs.wing.dead; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('a dying wing loses ITS shell and chain — seat one keeps theirs', gs.wing.bits.length === 0 && !gs.wing.pod && gs.lives === 3, `wing bits ${gs.wing.bits.length}`)
+}
+
+{ // THE FORCE — the wing's shell is the same gun (#7372 item 2: #2972's
+  // initiative throws now carry teeth, not just a ram)
+    const gs = coopGame(12)
+    gs.ship.inv = 999999
+    gs.wing.inv = 999999
+    gs.wing.human = true // the pad2 verb deploys it — wingBrain's initiative is for the run, not the pin
+    gs.caps.push({ id: 1, x: gs.wing.x + 4, y: gs.wing.y, baseY: gs.wing.y, bob: 0, type: 'force' })
+    step(gs, {}, {}); gs.events.length = 0 // attach
+    step(gs, {}, { b: true }); gs.events.length = 0 // launch
+    let fired = 0
+    for (let i = 0; i < 20; i++) { step(gs, {}, {}); fired += gs.events.filter((e) => e === 'shot').length; gs.events.length = 0 }
+    r.check('the deployed wing shell streams too — seat two\'s shell answers alone', fired === 2 && gs.wing.pod && (gs.wing.pod.state === 'fly' || gs.wing.pod.state === 'park'), `fired=${fired} state=${gs.wing.pod ? gs.wing.pod.state : 'none'}`)
 }
 
 { // the decoy law: Bydo guns take the nearer hull
