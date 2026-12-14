@@ -344,15 +344,33 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
-- **OPEN (half) — the campaign never ends** (scout, SCOUT R-TYPE #7294): after
-  the loop, the cabinet's finale is still missing — Irem's six areas end on a
-  final heart and an ending; this rebuild loops forever with no curtain. The
-  ESCALATION half is **CLOSED by #7360**: loop >= 1 merges the closing ranks
-  (scroll +4% per loop, hearts +12%, an authored extra-spawn tier per leg,
-  the LOOP n voice at the clear), saturating at loop 3 so an endless loop is
-  a hard loop, not an unwinnable one; loop 0 IS the base table, byte-identical.
-  Measured, not assumed: the autopilot's gate-1 fall is 6/6 seeds at loop 0
-  and 5/6 at loop 1 — winnable, and harder.
+- **CLOSED by #7372 item 4** — the campaign ends now (scout, SCOUT R-TYPE
+  #7294): the cabinet's finale is live. Irem's six areas end on a final heart
+  and an ending; here the escalation cap's heart — the Dobkeratops of loop 3
+  (RAMP.cap), the last heart the cabinet asks for — is the curtain's trigger:
+  when its cascade stops, the STAGE CLEAR banner expires into the FINALE
+  instead of loopStage. The field empties (the fleet is broken), a warm dawn
+  wash clears the sky over 180 ticks, the convoy rides home for 360 (camera +
+  hull drift right, ember motes stream past), and the card owns the frame for
+  360 in the attract panel's own language — "THE BYDO HEART IS SILENT" /
+  "THE CONVOY RIDES HOME" / the score line / a blinking "THE END" — then the
+  cabinet returns to attract (a key skips, but only after the opening hold,
+  so mashing at the kill cannot eat the ending). Below the cap the loop still
+  runs: loop 2's clear still hands to loop 3 (boundary pinned). Fidelity
+  interpretation (#237 rule, recorded): the scout read the cabinet as six
+  areas ending on a final heart + ending; this engine's looping stage
+  compresses that arc (#2911's recorded compression), and the curtain falls
+  on the heart at the escalation cap so #7360's arc is the campaign's spine —
+  ending after the scout's literal six areas (two loops) would strand
+  RAMP.cap, unreachable in play. Zero rng (the sequence is tick arithmetic);
+  all art original and in code, era palette, compared against our own attract
+  card. The winnability waters measure loop 0/1 gates and stay byte-identical.
+  The ESCALATION half was **CLOSED by #7360**: loop >= 1 merges the closing
+  ranks (scroll +4% per loop, hearts +12%, an authored extra-spawn tier per
+  leg, the LOOP n voice at the clear), saturating at loop 3 so the hard loop
+  is winnable; loop 0 IS the base table, byte-identical. Measured, not
+  assumed: the autopilot's gate-1 fall is 6/6 seeds at loop 0 and 5/6 at
+  loop 1 — winnable, and harder.
 - **CLOSED by #7372** — the starting arm charges now (scout, SCOUT R-TYPE
   #7294): the cabinet's default shot charges from the first second. Hold the
   trigger and VULCAN keeps streaming while the hold drinks charge — the HUD's

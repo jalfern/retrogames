@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE } from './sim.js'
 
 // ------------------------------------------------------------ pixel font ---
 // 5x7 arcade-cube glyphs cut for this cabinet (rows: '#' = ink).
@@ -1367,4 +1367,54 @@ export function drawAttract(ctx, phase, tick) {
     center(msgs[phase % msgs.length], 124, '#f0f0f0')
     if ((tick >> 4) % 2 === 0) center('PUSH ANY KEY', 152, '#ffd23c')
     center('IREM-ERA CABINET, REBUILT IN CODE', 176, '#8a9ab8')
+}
+
+// #7372 item 4 — the curtain: the campaign's ending in the attract panel's
+// own language (dark wash, hairline edges, corner ticks — one message stack,
+// docs/ART.md). Three beats on the sim's clock (gs.finale.t, zero rng):
+// the sky clears over the frozen field, the convoy rides home into the dawn,
+// and the card takes the frame. All original, all in code, era palette —
+// nothing borrowed.
+export function drawEnding(ctx, gs) {
+    const f = gs.finale
+    if (!f) return
+    const t = f.t
+    const homeEnd = FINALE.clear + FINALE.home
+    // beats 1-2 — a warm dawn wash lifts the bridgehead's ember dusk; the sky
+    // is never a flat fill (ART.md): the gradient breathes with the clock.
+    const warm = Math.min(1, t / FINALE.clear) * 0.16
+    ctx.fillStyle = `rgba(255,170,80,${warm.toFixed(3)})`
+    ctx.fillRect(0, 0, W, H)
+    if (t > FINALE.clear && t <= homeEnd) {
+        // riding home: ember motes stream past the hull — the world moves.
+        // Deterministic positions (tick arithmetic), the same law as the gate.
+        for (let i = 0; i < 14; i++) {
+            const ex = W - ((t * 3 + i * 53) % (W + 40))
+            const ey = 30 + ((i * 71 + ((t * 2 + i * 29) % 40)) % 160)
+            ctx.fillStyle = i % 3 ? '#ff9a4a' : '#ffd23c'
+            ctx.fillRect(ex, ey, 2, 2)
+        }
+    }
+    // beat 3 — the card owns the frame: it fades up over a second, then the
+    // message stack lands (one voice at a time — the attract's own discipline)
+    if (t > homeEnd) {
+        const a = Math.min(1, (t - homeEnd) / 60)
+        ctx.fillStyle = `rgba(4,6,14,${(0.92 * a).toFixed(3)})`
+        ctx.fillRect(0, 0, W, H)
+        if (a >= 1) {
+            const center = (s, y, col, sc = 1) => drawText(ctx, s, Math.round((W - textWidth(s, sc)) / 2), y, col, sc)
+            center('THE BYDO HEART IS SILENT', 78, '#8ae8ff')
+            center('THE CONVOY RIDES HOME', 96, '#f0f0f0')
+            center(`SCORE ${gs.score}   HI ${gs.hi}`, 120, '#37d0ff')
+            if ((gs.tick % 50) < 36) center('THE END', 142, '#ffd23c', 2)
+            // hairline frame + corner ticks — the attract panel's own edges
+            ctx.fillStyle = '#1c2440'
+            ctx.fillRect(0, 0, W, 1); ctx.fillRect(0, H - 1, W, 1)
+            ctx.fillStyle = '#2c3c5e'
+            ctx.fillRect(4, 3, 1, 3); ctx.fillRect(4, 3, 3, 1)
+            ctx.fillRect(W - 5, 3, 1, 3); ctx.fillRect(W - 7, 3, 3, 1)
+            ctx.fillRect(4, H - 5, 1, 3); ctx.fillRect(4, H - 3, 3, 1)
+            ctx.fillRect(W - 5, H - 5, 1, 3); ctx.fillRect(W - 7, H - 3, 3, 1)
+        }
+    }
 }
