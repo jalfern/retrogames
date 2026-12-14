@@ -109,7 +109,7 @@ export function makeGame(seed = 0, { players = 1 } = {}) {
         seed, playersN: Math.max(1, Math.min(2, players)),
         tick: 0, score: 0, lives: 3, level: 0, chain: 0, letterProg: 0,
         kills: 0, end: null, events: [], _nextId: 1, upTo: CFG.extraLife,
-        levelPhase: 'play', phaseT: 0, lingerT: 0, blubbaWarned: false, blubbaHeated: false, bubbleSeq: 0,
+        levelPhase: 'play', phaseT: 0, levelT: 0, lingerT: 0, blubbaWarned: false, blubbaHeated: false, bubbleSeq: 0,
         blubbaNext: 0, players: [], bubbles: [], enemies: [], items: [], blubbas: [],
         door: { x: 0, y: 0, open: false },
     }
@@ -128,6 +128,12 @@ export function startLevel(gs, level) {
     gs.kills = 0
     gs.levelPhase = 'play'
     gs.phaseT = 0
+    // The cave clock (#7395): the floater sweep and the burst deadline run on
+    // LEVEL time, so every entry into a cave — and every retry after a death —
+    // presents the same deterministic sweep. The arrival state no longer
+    // depends on the global tick: the cave a player (or the census pilot)
+    // walks into is the cave its tactics were proven against, every time.
+    gs.levelT = 0
     gs.lingerT = 0
     gs.bubbles = []
     gs.items = []
@@ -314,7 +320,7 @@ function updateBubbles(gs) {
                 e.state = e.home ? 'walk' : 'float'
                 if (e.kind === 'pulppul') e.state = 'float'
                 e.angry = true
-                e.angryUntil = gs.tick + CFG.angryTicks
+                e.angryUntil = gs.levelT + CFG.angryTicks
                 gs.chain = 0
                 gs.events.push({ type: 'escape', id: e.id, x: e.x, y: e.y })
                 continue
@@ -338,7 +344,7 @@ function updateBubbles(gs) {
                 if (e) {
                     e.state = e.kind === 'pulppul' ? 'float' : 'walk'
                     e.angry = true
-                    e.angryUntil = gs.tick + CFG.angryTicks
+                    e.angryUntil = gs.levelT + CFG.angryTicks
                     gs.chain = 0
                     gs.events.push({ type: 'escape', id: e.id, x: e.x, y: e.y })
                 }
@@ -423,14 +429,15 @@ function updateEnemies(gs) {
         // then the enemy moves and reads as the enemy it was before.
         // Hand-built enemies without a deadline keep the old permanent
         // anger (bobcheck rigs); the sim's own enemies always book one.
-        if (e.angry && e.angryUntil && gs.tick >= e.angryUntil) {
+        if (e.angry && e.angryUntil && gs.levelT >= e.angryUntil) {
             e.angry = false
             gs.events.push({ type: 'calm', id: e.id, x: e.x, y: e.y })
         }
         const speedMul = e.angry ? CFG.angryMul : 1
         if (e.state === 'float') {
-            e.x += Math.cos((gs.tick + e.phase) / (e.angry ? 46 : 64)) * (e.angry ? 1.3 : 0.75)
-            e.y += Math.sin((gs.tick + e.phase) / (e.angry ? 30 : 52)) * (e.angry ? 0.85 : 0.55)
+            // the sweep rides the CAVE clock (#7395): same entry, same sweep
+            e.x += Math.cos((gs.levelT + e.phase) / (e.angry ? 46 : 64)) * (e.angry ? 1.3 : 0.75)
+            e.y += Math.sin((gs.levelT + e.phase) / (e.angry ? 30 : 52)) * (e.angry ? 0.85 : 0.55)
             if (e.x < half) e.x = half
             if (e.x > W - half) e.x = W - half
             e.y = clamp(e.y, FIELD_Y0 + 12, H - 12)
@@ -633,6 +640,11 @@ export function step(gs, inputs) {
 
     postUpdate(gs)
     if (gs.end) return gs
+    // the cave clock advances only while the cave is simulated — and AFTER
+    // postUpdate, so a screen-reset tick (startLevel re-laid the level,
+    // levelT=0) moves the enemies at levelT=1 exactly like a fresh entry:
+    // every entry into a cave, and every retry, presents the same sweep.
+    gs.levelT++
     for (let i = 0; i < gs.players.length; i++) updatePlayer(gs, gs.players[i], arr[i] || {})
     updateBubbles(gs)
     updateEnemies(gs)

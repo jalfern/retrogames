@@ -185,7 +185,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    re-trap window. Pinned by the burst-law checks (still-angry 30 t in, single
    calm at the deadline) and two mutants (never-cool, instant-cool).
 2. **Pilot ceiling (#7315/#7321: the floater stall and the boss wall are
-   both dead):** the mortal pilot now clears 22 caves on seed 0 (measured:
+   both dead):** the mortal pilot cleared 22 caves on seed 0 at #7335 (measured:
    22 clears, 11 deaths, score 212200 — #7335's rage burst + boss-owns-the-air
    gate moved it from #7321's 19 clears / 8 deaths / 170700; the old law
    cleared 4 and died 4 times, every death `how=blubba`). The old ceiling was the
@@ -226,19 +226,33 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    its row walked the pilot into the sweep — 8 of 9 deaths in a 12000-tick
    L20 window were boss contact, every dump hp=3, plus the idle stall under
    the hovering boss). Measured on L20 in isolation, seed 0: **3 hits, boss
-   killed, zero deaths, cleared in <12000 ticks** — pinned by `boss hunt
+   killed, cleared in <12000 ticks** — pinned by `boss hunt
    (#7321)`, three checks the ceiling pin cannot be (it passed at 19 clears
-   while the boss cave sat uncleared). #7335 gave the hunt its missing law —
+   while the boss cave sat uncleared). The zero-death bound was the #7321
+   shape; #7395's cave clock re-phased the arrival and the pin now measures
+   one entry graze (deaths ≤ 1) — the hunt itself lands all three hits with
+   no boss-contact death. #7335 gave the hunt its missing law —
    **the boss owns the air above a climb**: every upward jump whose flight
    enters the boss's contact band (the dip sweeping rows 4-9, the bob hovering
    rows 1-3) is a death, so the planner holds on a dip-safe row and waits the
    threat out. One gate in `steer`'s vertical leg retires the whole class — the
    1868 pop-climb, the 2122 pop-jump and the 2714 engage-climb were one death
-   wearing three costumes — and the isolated cave holds at 3 hits / zero
-   deaths. The mortal census now clears PAST cave 20 (22 clears), though it
-   still dies 6 times on L20's arrival phase: the census pilot reaches the cave
-   at a different gs.tick than the isolated one, an arrival-state question the
-   isolated pin does not model. The tactic itself is proven and pinned.
+   wearing three costumes — and the isolated cave holds at 3 hits.
+   The mortal census now clears PAST cave 20. It used to die 6 times on L20's
+   arrival phase: the census pilot reached the cave at a different gs.tick than
+   the isolated one — an arrival-state question the isolated pin did not model.
+   **#7395 closed it** — the floater sweep rides the cave clock (`gs.levelT`,
+   reset at every `startLevel`), so every entry, and every retry after a
+   death, presents the same sweep; the arrival-determinism check (bobcheck,
+   determinism) is its proof, and it fails on the old global-tick law. Under
+   the new law seed 0 measures 21 clears / 7 deaths, and the wall moved
+   deeper: the L22 cluster (×6) is deep-cave dynamics under a sweep that no
+   longer re-rolls per entry. The planner travelled with it — airborne leg
+   commitment (the mid-air snap limit-cycled the door run and destabilised
+   the boss-hunt drift), the pop-jump ascent scan (#7315's rule on the
+   ballistic window), and the pop survival tail (a rollout that stopped AT
+   the pop event priced a pop-then-die jump a clean win — the L4 tArr-2475
+   death). The tactic itself is proven and pinned.
 3. Cave 1 is the arcade's round-1 cave, re-laid by hand; the other 99 are
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
@@ -255,7 +269,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 81 checks
+npm run bobcheck            # Node, 82 checks
 npm run bobcheck -- --mutate  # + 12 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
