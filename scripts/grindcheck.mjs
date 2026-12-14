@@ -5364,9 +5364,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 : MUT === 'rigland' ? simRaw20.replace('const padDeg = s.rig.land * RIG_LAND', 'const padDeg = 0')
                     : simRaw20
     const S20 = simMut20 === simRaw20 ? { makeGame, step, applyRig } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut20
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut20)).toString('base64'))
     // rigbrand (#3941 slice 22): reroute every label unit into pop — the
     // flat ladder reborn; the brand/personality/niche/stack laws must see red.
     const shopRaw22 = readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8')
@@ -5575,9 +5573,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                     : MUT === 'spotonce' ? simRaw21.replace('if (s.spotArmed && s.spotOut && !s.spotDone && s.chain.length > 0)', 'if (s.spotArmed && s.spotOut && s.chain.length > 0)')
                         : simRaw21
     const S21 = simMut21 === simRaw21 ? { makeGame, step } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut21
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut21)).toString('base64'))
 
     // The drive, proven on the sim: roll off the deck, down the stairs, ollie
     // at the foot into the pad rail, slide it out, land, manual. Optional
@@ -5723,9 +5719,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 : MUT === 'savedep' ? simRaw23.replace('s.rig.land > 0 && s.saveLeft', 's.saveLeft').replace('s.rig.land * RIG_BANK', 'RIG_BANK')
                     : simRaw23
     const S23 = simMut23 === simRaw23 ? { makeGame, step, applyRig } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut23
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut23)).toString('base64'))
     // ride n chain banks on a rigged run; report the pocket the tick each save lands
     const bankRide = (rig, n) => {
         const s = S23.makeGame(3, 'run'); s.phase = 'play'
@@ -5973,9 +5967,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 : MUT === 'spotvis' ? simRaw27.replace('s.spotPts = pts', 's.spotPts = 0')
                     : simRaw27
     const S27 = simMut27 === simRaw27 ? { makeGame, step, stateOf } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut27
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut27)).toString('base64'))
 
     // mid-sentence state planted by hand: rail locked and landed out, manual
     // grace open, k unique tricks standing in the chain.
@@ -6068,9 +6060,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ? simRaw28.replace('r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY', 'GRIND_DY')
         : simRaw28
     const S28 = simMut28 === simRaw28 ? { makeGame, step, stateOf } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut28
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut28)).toString('base64'))
     const IN28 = (o = {}) => ({ left: !!o.left, right: !!o.right, up: !!o.up, down: !!o.down, a: !!o.a, b: !!o.b })
     const ledgeI = RAILS.findIndex((r) => r.id === 'ledge')
     const stairI = RAILS.findIndex((r) => r.id === 'stair')
@@ -6162,9 +6152,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                         ? simRaw29.replace('PUSH_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt', 'PUSH_GAIN * dt')
                         : simRaw29
     const S29 = simMut29 === simRaw29 ? { makeGame, step, stateOf, applyRig } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut29
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut29)).toString('base64'))
     // pushwitness kills the MAIN push gate — the one every attract line and the
     // witness ride through. Slice 152's dare ride-out (v12) carries its own copy
     // of the same gate string one indent deeper, and String.replace hits the
@@ -6428,9 +6416,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ? simRaw31.replace('const ROLL = 0.0225', 'const ROLL = 0.045')
         : simRaw31
     const S31 = simMut31 === simRaw31 ? { makeGame, step, stateOf } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut31
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut31)).toString('base64'))
     const srchMut31 = MUT === 'skewsched'
         ? srchRaw31.replace('bot.sc = 1', 'bot.sc = 0')
         : MUT === 'softowe'
@@ -6444,10 +6430,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const SR31 = srchMut31 === srchRaw31
         ? { makeSearchBot, searchPad, landOwe, searchValue, SOFT_SWING, LETTER_FUTURE }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(srchMut31
-                .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(srchMut31)).toString('base64'))
 
     const flat31 = (sd, over = {}) => {
         const s = S31.makeGame(sd, 'run'); s.phase = 'play'
@@ -6579,10 +6562,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const SR32 = srchMut32 === srchRaw32
         ? { makeSearchBot, searchPad }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(srchMut32
-                .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(srchMut32)).toString('base64'))
 
     ok('#3941 slice 32 the mirror is real — drive() presses push exactly where planner presses (|slope| < 0.18, speed < 5, grounded) with the pump gate (lastSlope > 0.18) intact beside it: disjoint gates, one crouch one verb, in the SAME tick-priority order (pump then push)',
         srchRaw32.includes(PUSH_LINE)
@@ -6667,9 +6647,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ? simRaw33.replace('export const CARVE = 0.05', 'export const CARVE = 0.10')
         : simRaw33
     const S33 = simMut33 === simRaw33 ? { makeGame, step, stateOf, CARVE } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut33
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut33)).toString('base64'))
     const srchMut33 = MUT === 'carveburn'
         ? srchRaw33.replace('export const SCRUB_K = 250', 'export const SCRUB_K = 0')
         : MUT === 'burnfact'
@@ -6678,10 +6656,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const SR33 = srchMut33 === srchRaw33
         ? { makeSearchBot, searchPad, rollout, searchValue, burnOwe, SCRUB_K, cloneSim }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(srchMut33
-                .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(srchMut33)).toString('base64'))
 
     ok('#3941 slice 33 the brake is halved in exactly one place — CARVE 0.05 exported from sim (the searcher reads the SAME constant), the drag line still multiplies |turn|·min(v,8)·CARVE, and TURN rides out for the mirror',
         (simRaw33.match(/export const CARVE = 0\.05/g) || []).length === 1
@@ -6842,9 +6817,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S35 = simMut35 === simRaw35
         ? { makeGame, step, applyRig, RUN_V, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, TRICK_PTS, OLLIE_VY: 4.6, RIG_POP }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut35
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut35)).toString('base64'))
 
     // shared drive: pump up the south quarterpipe and press at the gate
     const plantRun = (seed, { speed0 = 6, extra } = {}) => {
@@ -7053,9 +7026,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S36 = simMut36 === simRaw36
         ? { makeGame, step, TRICK_PTS, GRAB_PTS, RUN_V }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut36
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut36)).toString('base64'))
 
     // press A in a settled air with `mod` held; returns the committed name,
     // the voice and the event wire of the press tick.
@@ -7136,9 +7107,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S41 = simMut41 === simRaw41
         ? { makeGame, step, stateOf, TRICK_PTS, GRAB_PTS, grabPts, RUN_V }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut41
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut41)).toString('base64'))
 
     // press with `mod` in a settled air, ride to touchdown, read wire + toast.
     const pressLandGrab = (mod = {}) => {
@@ -7217,9 +7186,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S37 = simMut37 === simRaw37
         ? { makeGame, step, TRICK_PTS, RUN_V, spinName, spinPts, spinHalfTurns }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut37
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut37)).toString('base64'))
 
     // A settled air over the plaza with a fresh takeoff-commit (spin + hold wired
     // exactly as the ollie branch builds them), ridden with a steer schedule:
@@ -7405,9 +7372,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S38 = simMut38 === simRaw38
         ? { makeGame, step, stateOf, TRICK_PTS, RUN_V, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut38
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut38)).toString('base64'))
 
     // Flat-ground manual rider (seed 9 plaza east, the #3233 tell staging): ollie,
     // land, press A in the grace — then a steer schedule steerOf(k) ∈ {−1,0,+1}
@@ -7569,9 +7534,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S39 = simMut39 === simRaw39
         ? { makeGame, step, stateOf, hashState, RUN_V, MANUAL_SPIN_MAX }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut39
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut39)).toString('base64'))
 
     const cabRaw39 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut39 = MUT === 'teachearn'
@@ -7745,10 +7708,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     if (MUT === 'noladder') srchMut40 = srchRaw40.replace('manualSched(6, 40), ...c]', 'manualSched(6, 40)]')
     const SR40 = srchMut40 === srchRaw40
         ? { makeSearchBot, searchPad, rollout, cloneSim }
-        : await import('data:text/javascript;base64,' + Buffer.from(srchMut40
-            .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-            .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(srchMut40)).toString('base64'))
 
     ok('#3941 slice 40 schedule steer is authority, not an OR — one steerMerge helper, called at all three word sites (rollout proof + live sched overlay + commit word[0]), so proof and execution merge identically; the planner keeps reciting, untouched (no authority machinery in planner.js). Slice 48 note: this row reads the MUTATED source (holdsteal/proofblind delete a site) — the authority machinery is load-bearing whether or not this line\'s budget currently rides a rung',
         (srchMut40.match(/steerMerge\(/g) || []).length === 3
@@ -7856,9 +7816,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             : simRaw42
     const S42 = mut42 === simRaw42
         ? { makeGame, step }
-        : await import('data:text/javascript;base64,' + Buffer.from(mut42
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(mut42)).toString('base64'))
 
     // drive the south quarterpipe and plant (slice-35 drive verbatim)
     const plant42 = (seed) => {
@@ -7949,9 +7907,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S43 = simMut43 === simRaw43
         ? { makeGame, step, stateOf, RUN_V, isTransition, REVERT_SPEED }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut43
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut43)).toString('base64'))
 
     const cabRaw43 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut43 = MUT === 'revertwire' ? cabRaw43.replace("markBeat('revert')", 'void 0') : cabRaw43
@@ -8096,9 +8052,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                     : simRaw43
     const S43 = mut43 === simRaw43
         ? { makeGame, step }
-        : await import('data:text/javascript;base64,' + Buffer.from(mut43
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(mut43)).toString('base64'))
 
     // pop an ollie on the flat run-up and ride the B through the air however b() asks
     const flipRun = (bFn) => {
@@ -8219,9 +8173,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S45 = simMut45 === simRaw45
         ? { makeGame, step, stateOf }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut45
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut45)).toString('base64'))
 
     const cabRaw45 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut45 = MUT === 'noflipearn'
@@ -8498,9 +8450,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         : simRaw121
     const S121 = simMut121 === simRaw121
         ? { makeGame, step }
-        : await import('data:text/javascript;base64,' + Buffer.from(simMut121
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simMut121)).toString('base64'))
 
     ok('#3941 slice 121 the name table — a committed exit names the spin Halfcab where Spin stood, and ONLY one turn (a 360 keeps its ladder word — a cab is HALF a caballerial); the flick composes Halfcab in front of the full slice-120 stack (Halfcab Nollie Double *), a falsy cab keeps the slice-119/120 bytes exactly, and a dir that is not finite IGNORES the cab (legacy name — the slice-118/119/120 guard shape)',
         CAB_SPIN === 'Halfcab'
@@ -9750,9 +9700,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S52 = cpSrc === simRaw52
         ? { makeGame, step }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(cpSrc
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(cpSrc)).toString('base64'))
     const atWall52 = (x, z, hdg, v) => {
         const s = S52.makeGame(7, 'run'); s.phase = 'play'
         s.x = x; s.z = z; s.y = 0; s.heading = hdg; s.speed = v; s.vy = 0; s.air = false
@@ -9824,10 +9772,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const S53 = wp53 === searchRaw53
         ? { makeSearchBot, searchPad }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(wp53
-                .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(wp53)).toString('base64'))
     const roofRun53 = (sd) => {
         const s = makeGame(sd, 'run'); s.phase = 'play'
         const b = S53.makeSearchBot()
@@ -10179,7 +10124,7 @@ const WORDS62 = {
         ? { makeGame, step, stateOf }
         : await import('data:text/javascript;base64,' + Buffer.from(simRaw59
             .replace(/from '\.\/park\.js'/g, `from 'data:text/javascript;base64,${Buffer.from(pSrc59).toString('base64')}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${DIR59}levels.js'`)).toString('base64'))
+            .replace(/from '\.\/([\w-]+\.js)'/g, (_m, f) => `from '${DIR59}${f}'`)).toString('base64'))
     const WORD = 'SKATE'
     const bankDrive = (seed, searcher = false) => {
         const s = S59.makeGame(seed, 'run'); s.phase = 'play'
@@ -10254,7 +10199,7 @@ const WORDS62 = {
         ? { makeGame, step, stateOf }
         : await import('data:text/javascript;base64,' + Buffer.from(simRaw60
             .replace(/from '\.\/park\.js'/g, `from 'data:text/javascript;base64,${Buffer.from(pSrc60).toString('base64')}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${DIR60}levels.js'`)).toString('base64'))
+            .replace(/from '\.\/([\w-]+\.js)'/g, (_m, f) => `from '${DIR60}${f}'`)).toString('base64'))
 
     const kRow60 = PN60.LETTERS.find((l) => l.k === 'K')
     ok('#3941 slice 80 (#4583 C) THE SWAP — arrow and letter share the LINE, not the POINT: the table bolts K to GAP_LIP\'s ROW (z ≡ the takeoff row, structural through the constant) and never to the anchor point — x sits 0.5 m down the row so the objective arrow keeps (4, 3.2) to itself while the paint rides the line every driven loop pops along, the letter floats 1.0 m off real terrain at its own column exactly like the anchor does, and the five letters stay at five distinct spots spelling S-K-A-T-E (klip bolts K back onto the point — the never-the-point clause catches it)',
@@ -10350,7 +10295,7 @@ const WORDS62 = {
         ? { makeGame, step, stateOf }
         : await import('data:text/javascript;base64,' + Buffer.from(simRaw61
             .replace(/from '\.\/park\.js'/g, `from 'data:text/javascript;base64,${Buffer.from(pSrc61).toString('base64')}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${DIR61}levels.js'`)).toString('base64'))
+            .replace(/from '\.\/([\w-]+\.js)'/g, (_m, f) => `from '${DIR61}${f}'`)).toString('base64'))
 
     // The law of the table: three sessions, the same five keys in the same
     // word order, distinct spots, and K anchored at a COMMITTED moment by
@@ -16385,9 +16330,7 @@ const WORDS62 = {
     const S135 = simMut135 === simRaw135
         ? { makeGame, step, stateOf, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut135
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut135)).toString('base64'))
 
     // Flat-plaza rung rider (the slice-38 staging, seed 9 plaza east): ollie, land,
     // press A in the grace, hold steer on `dir` until |rot| reaches wantRot (or to
@@ -16508,9 +16451,7 @@ const WORDS62 = {
     const S136 = simMut136 === simRaw136
         ? { makeGame, step }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut136
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut136)).toString('base64'))
     // cabinet mutants kill ONE load-bearing presentation byte each (source-graded,
     // the shout-family precedent — the leg proves the pixels, these prove the wiring).
     const cabMut136 = MUT === 'rungflowflat'
@@ -17004,9 +16945,7 @@ const WORDS62 = {
     // were exactly that on their first run (HARNESS.md: a survivor is a report
     // about the test). No plant => the pristine import, byte-cheap.
     const S141 = simSrc141 === simRaw141 ? { makeGame, step, stateOf } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simSrc141
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc141)).toString('base64'))
 
     // L1 — one clock, one gate. cAge: initialized in makeGame, written ONCE,
     // spent ONCE; the curve exported and pinned at its edges; nothing grants.
@@ -17127,9 +17066,7 @@ const WORDS62 = {
     // slice-29 data-URL pattern — HARNESS.md's survivor law: economics and the
     // wire need the child to drive, text pins alone prove nothing about the sim).
     const S142 = simSrc142 === simRaw142 ? { makeGame, step, stateOf } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simSrc142
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc142)).toString('base64'))
 
     // L1 — source & site: the steel table, the two pure lookups, the one spend
     // site inside tryLatch, the identity byte once per latch, the wire key.
@@ -17521,9 +17458,7 @@ const WORDS62 = {
     if (MUT === 'lipfloorless') simSrc145 = simSrc145.replace('export const LIP_PAY_FLOOR = 1.2', 'export const LIP_PAY_FLOOR = 0.0')
     const S145 = simSrc145 === simRaw145
         ? { makeGame, step, stateOf, hashState, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc145
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc145)).toString('base64'))
     const riOf = (id) => RAILS.findIndex((r) => r.id === id)
     // A forced grind, straight down the rail: drift 0, no steer, vt pinned —
     // every chainPts delta between the latch and the exit is one spark.
@@ -17650,9 +17585,7 @@ const WORDS62 = {
     if (MUT === 'stallbiteflat') simSrc146 = simSrc146.replace(STALL_BAL, 'st.bal += (st.drift + steer * 1.6) * dt')
     const S146 = simSrc146 === simRaw146
         ? { makeGame, step, stateOf, lipPay }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc146
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc146)).toString('base64'))
     const riOf146 = (id) => RAILS.findIndex((r) => r.id === id)
     const DT146 = 1 / 60
 
@@ -17789,9 +17722,7 @@ const WORDS62 = {
     if (MUT === 'fallmute') simSrc147 = simSrc147.replace('ev(s, `fall:${s.fallRk}`)', 'ev(s, `fall:${0}`)')
     const S147 = simSrc147 === simRaw147
         ? { makeGame, step, stateOf, lipPay, BAIL_T, RIG_SAVE_T, RUN_V }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc147
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc147)).toString('base64'))
     const cab147 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const artRaw147 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const artSrc147 = MUT === 'wreckflat'
@@ -17989,9 +17920,7 @@ const WORDS62 = {
     if (MUT === 'pillflat') simSrc148 = simSrc148.replace(' \u2014 GROUND TAKES ${cut}', '')
     const S148 = simSrc148 === simRaw148
         ? { makeGame, step, stateOf, lipPay, RUN_V }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc148
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc148)).toString('base64'))
     const cabSrc148 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut148 = MUT === 'cutmute' ? cabSrc148.replace("else if (e.startsWith('cut'))", "else if (false && e.startsWith('cut'))") : cabSrc148
     const ri148 = (id) => RAILS.findIndex((r) => r.id === id)
@@ -18159,9 +18088,7 @@ const WORDS62 = {
     if (MUT === 'tellstale') simSrc149 = simSrc149.replace("            s.tell = 0   // #3941 slice 149 — leaving the steel clean retires the warning: an air bail after this says tell:0, honest — no live meter was speaking\n", '')
     const S149 = simSrc149 === simRaw149
         ? { makeGame, step, stateOf, lipPay, RUN_V }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc149
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc149)).toString('base64'))
     const cabSrc149 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut149 = MUT === 'groanmute' ? cabSrc149.replace('>= TELL_WARN && tellArmed', '>= TELL_WARN && false && tellArmed') : cabSrc149
     const artRaw149 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
@@ -18389,9 +18316,7 @@ const WORDS62 = {
     if (MUT === 'darenomon') simSrc150 = simSrc150.replace(WIRE150, 'dare: 0,')
     const S150 = simSrc150 === simRaw150
         ? { makeGame, step, stateOf, lipPay, RUN_V, TELL_WARN, DARE_GAIN }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc150
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc150)).toString('base64'))
     const cabSrc150 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const ri150 = (id) => RAILS.findIndex((r) => r.id === id)
     const E150 = (id) => Math.round((S150.lipPay(RAILS[ri150(id)].ay + 0.02) - 1) * 100)
@@ -18554,9 +18479,7 @@ const WORDS62 = {
     if (MUT === 'sizzall') simSrc151 = simSrc151.replace(new RegExp(FEED151.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), 's.dareSizzle += dt')
     const S151 = simSrc151 === simRaw151
         ? { makeGame, step, stateOf, lipPay, RUN_V, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc151
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc151)).toString('base64'))
     const cabRaw151 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabSrc151 = MUT === 'pillmute' ? cabRaw151.replace('dk = !bk && !ct && sim.dareFlashT > 0', 'dk = false') : cabRaw151
     const ri151 = (id) => RAILS.findIndex((r) => r.id === id)
@@ -18857,9 +18780,7 @@ const WORDS62 = {
     if (MUT === 'srcflashmute') simSrc153 = simSrc153.replace(STAMP153, "s.dareFlashSrc = ''")
     const S153 = simSrc153 === simRaw153
         ? { makeGame, step, stateOf, lipPay, RUN_V, TELL_WARN, DARE_GAIN }
-        : await import('data:text/javascript;base64,' + Buffer.from(simSrc153
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc153)).toString('base64'))
     const cabRaw153 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const ri153 = (id) => RAILS.findIndex((r) => r.id === id)
     const DE153 = RAILS[ri153('deckedge')]
@@ -19285,9 +19206,7 @@ const WORDS62 = {
     const S155 = simMut155 === simRaw155
         ? { makeGame, step }
         : await import(
-            'data:text/javascript;base64,' + Buffer.from(simMut155
-                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut155)).toString('base64'))
 
     ok('#3941 slice 155 source and site — THE PURSE BUYS SPEED: the kick lives at ONE site in the clean-landing pay block, in order — the flash stamps its name (dareSrcOf), THEN vPre/kick/voice, THEN the peak zeroes (the gift rides inside the same `darePeak >= TELL_WARN` block that pays the byte, after the money and before the consumption); the physics line stands verbatim exactly once, double-clamped (DARE_KICK_CAP then MAXV), the three constants exported exactly once each (BASE 1.2 — the rung ladder\'s entry word, RATE 0.003, CAP 2.5 — binds above 433 pts), and the voice gate is the GRANTED delta (toFixed(2) of applied, fired only when applied > 0 AFTER the clamp — a run at the ceiling pays no byte and never voices). The bail region stays kick-free (the forfeit mirror — a bail returned above the site and both burn paths zeroed the peak, so only a dare that came home pays), and DARE_KICK never touches a save line. Zero new persistent state: RUN_V stays 12',
         RUN_V === 12
@@ -20072,9 +19991,7 @@ const WORDS62 = {
     const cabRaw169 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const simMut169 = MUT === 'fin' ? simRaw169.replace('done: !!done', 'done: false') : simRaw169
     const SIM169 = simMut169 === simRaw169 ? { packStages, validStageStore } : await import(
-        'data:text/javascript;base64,' + Buffer.from(simMut169
-            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
-            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut169)).toString('base64'))
     const n169 = (s, x) => s.split(x).length - 1
 
     ok('#3941 slice 169 codec law — the done bit round-trips or refuses: packStages writes it honestly (a crowned pack keeps true, the no-crown pack writes false), every honest pack validates, a legacy v1 store WITHOUT the field stays valid (it reads false — the wire is compatible both ways), and a lying `done` refuses the whole store like any corruption',
