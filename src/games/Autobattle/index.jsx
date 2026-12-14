@@ -331,6 +331,19 @@ const AutobattleGame = () => {
                 },
                 start: () => startPlay(),
                 hash: () => (gs ? stateHash(gs) : 0),
+                // the brain plays out: a synchronous fast-forward through the
+                // bot's plan (single-threaded — the rAF loop cannot interleave;
+                // the hexwardens auto precedent). DEV-only visual/replay proof.
+                auto: () => {
+                    if (!gs || finished(gs)) return 'auto: idle'
+                    let n = 0
+                    while (!finished(gs) && n++ < 20000) {
+                        step(gs, plan(gs))
+                        handleEvents(gs, false)
+                    }
+                    finish(gs)
+                    return `auto: tick ${gs.tick} phase=${gs.phase} winner=${gs.winner || '-'}`
+                },
                 gameTime: () => (gs ? gs.tick / 60 : 0),
                 simSleep: (secs) => new Promise((res) => {
                     const target = gs ? gs.tick + Math.round(secs * 60) : 0
@@ -341,7 +354,7 @@ const AutobattleGame = () => {
             }
             exposeGame({
                 id: 'autobattle',
-                buttons: ['up', 'down', 'left', 'right'],
+                buttons: ['up', 'down', 'left', 'right', 'a'], // 'a' = Space/A: starts and restarts (the sim itself has no fire verb)
                 reset: (seed) => {
                     gs = makeGame({ seed: seed >>> 0 })
                     parts = []; popups = []; shake = 0; flash = 0

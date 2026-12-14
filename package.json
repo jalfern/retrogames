@@ -312,6 +312,7 @@
     "lint:capsule": "eslint src/games/CapsuleChain src/components src/utils src/config src/main.jsx scripts",
     "capsulechaincheck": "node scripts/capsulechaincheck.mjs",
     "autobattlecheck": "node scripts/autobattlecheck.mjs",
+    "autobattledrive": "node scripts/autobattledrive.mjs",
     "lint:whipcandle": "eslint src/games/WhipAndCandle src/components src/utils src/config src/main.jsx scripts",
     "whipcandlecheck": "node scripts/whipcandlecheck.mjs",
     "blueblurcheck": "node scripts/blueblurcheck.mjs",
