@@ -233,8 +233,27 @@ await wait(400)
             else await wait(50)
         }
     }
-    r.check('the launch books once and clears the bridge world', !!launchSeen && launchSeen.ents.length === 0,
-        launchSeen ? `ents at the launch tick: ${launchSeen.ents.length}` : 'no launch event in ~45 s')
+    // the probe is asynchronous: it can only sample the launch event some
+    // ticks AFTER it fires, and the river's own traffic starts at t=940 —
+    // so "ents empty at the launch tick" is a race, not a law (the sim's
+    // clear is pinned deterministically in huntercheck: one launch at
+    // bridgeTicks, zero rubble surviving). What holds at ANY sample after
+    // the launch: the event is booked, no rubble ever returns (every
+    // collapse fired at t<=860 — a surviving span would still show), and
+    // the river's roster takes the water.
+    let rubbleAfter = false, riverAfter = false
+    if (launchSeen) {
+        for (let i = 0; i < 40; i++) {
+            const s = await probe()
+            if (s.screen !== 'play') break
+            if (s.ents.some((e) => e.kind === 'rubble')) rubbleAfter = true
+            if (s.ents.some((e) => ['log', 'rock', 'mine', 'patrol', 'supporter'].includes(e.kind))) riverAfter = true
+            await wait(50)
+        }
+    }
+    r.check('the launch books once and clears the bridge world',
+        !!launchSeen && !rubbleAfter && riverAfter,
+        launchSeen ? `launch seen; rubble after launch: ${rubbleAfter}; river roster on the water: ${riverAfter}` : 'no launch event in ~45 s')
     // the river: patrols spawn and answer; the gun kills what is a threat
     let patrolSeen = false, patrolFired = false, riverKill = false
     for (let i = 0; i < 250; i++) {
