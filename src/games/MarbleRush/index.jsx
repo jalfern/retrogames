@@ -48,6 +48,13 @@ const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(
 
 const MEDAL_COL = { gold: '#ffd34d', silver: '#cfd8e6', bronze: '#d99a5b', none: '#7e8ba0' }
 
+// the shelf board's medal read (#7149 item 4): the best time against the
+// shelf's gold/silver/bronze upper bounds, same order the clear card uses.
+const medalOf = (i, b) => (b == null ? 'none'
+    : b <= STAGES[i].medals[0] ? 'gold'
+        : b <= STAGES[i].medals[1] ? 'silver'
+            : b <= STAGES[i].medals[2] ? 'bronze' : 'none')
+
 const MarbleRushGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -55,6 +62,10 @@ const MarbleRushGame = () => {
     const [result, setResult] = useState(null)          // { kind:'clear'|'final'|'fall', ... }
     const [stageSel, setStageSel] = useState(0)
     const [best, setBest] = useState(loadBest)
+    // which shelves have a recorded best-run ghost (#7149 item 4) — the board
+    // badges them. Read inline: React only re-renders on state changes (the
+    // draw loop paints through refs), so the store parse is once per attract.
+    const ghostHas = loadGhosts(localStorage).map((g) => g != null)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const selRef = useRef(0)
@@ -996,12 +1007,40 @@ const MarbleRushGame = () => {
                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <h1 className="text-6xl font-black italic mb-2 text-white" style={{ textShadow: '4px 0 0 #2a7fd0, -4px 0 0 #ff9a3c, 0 12px 30px #000' }}>MARBLE RUSH</h1>
                     <p className="text-[10px] tracking-[0.35em] text-sky-200/60 mb-5">TEN SHELVES HUNG IN THE SKY · ONE STICK · MEDALS FOR MERCY</p>
-                    <div className="flex items-center gap-2 mb-6 text-[11px] tracking-[0.2em]">
-                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + STAGE_COUNT - 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto px-2 py-1 border border-sky-300/30 rounded text-sky-200/70">◀</button>
-                        <span className="px-3 py-1 border border-amber-300/50 rounded text-amber-200 font-bold bg-amber-300/10">
-                            {STAGES[stageSel].name} {best[stageSel] != null ? `· ${fmt(best[stageSel])}` : ''}
-                        </span>
-                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto px-2 py-1 border border-sky-300/30 rounded text-sky-200/70">▶</button>
+                    <div className="flex w-full max-w-[640px] items-center gap-2 mb-5">
+                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + STAGE_COUNT - 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto shrink-0 px-2 py-1 border border-sky-300/30 rounded text-sky-200/70">◀</button>
+                        <div className="flex flex-1 flex-col gap-1">
+                            <div className="grid grid-cols-5 gap-1.5">
+                                {STAGES.map((s, i) => {
+                                    const sel = i === stageSel
+                                    const medal = medalOf(i, best[i])
+                                    return (
+                                        <button
+                                            key={s.name}
+                                            type="button"
+                                            onPointerDown={(e) => { if (sel) return; e.stopPropagation(); selRef.current = i; setStageSel(i); if (attractRef.current) attractRef.current() }}
+                                            className={`pointer-events-auto flex flex-col items-center gap-0.5 rounded border px-1 py-1 transition-colors ${sel ? 'border-amber-300/60 bg-amber-300/15' : 'border-sky-300/25 bg-black/45'}`}
+                                        >
+                                            <span className="flex w-full items-center justify-between px-0.5">
+                                                <span className={`text-[12px] font-black leading-none ${sel ? 'text-amber-200' : 'text-sky-100/85'}`}>{i + 1}</span>
+                                                <span className="flex items-center gap-1">
+                                                    {ghostHas[i] && <span className="h-1.5 w-1.5 rounded-full border border-sky-100/90" style={{ boxShadow: '0 0 5px rgba(191,224,255,0.8)' }} />}
+                                                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: MEDAL_COL[medal], opacity: medal === 'none' ? 0.4 : 1, boxShadow: medal === 'none' ? 'none' : `0 0 6px ${MEDAL_COL[medal]}` }} />
+                                                </span>
+                                            </span>
+                                            <span className="w-full truncate text-center text-[7px] leading-tight tracking-wider text-sky-200/70">{s.name}</span>
+                                            <span className={`text-[8px] leading-none ${best[i] != null ? 'text-amber-200/90' : 'text-sky-200/40'}`}>{best[i] != null ? fmt(best[i]) : '—'}</span>
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                            <div className="flex items-center justify-center gap-3 text-[7px] tracking-[0.2em] text-sky-200/50">
+                                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full" style={{ background: MEDAL_COL.gold }} /> MEDAL</span>
+                                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full border border-sky-100/80" /> GHOST RUN</span>
+                                <span>BEST TIME</span>
+                            </div>
+                        </div>
+                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto shrink-0 px-2 py-1 border border-sky-300/30 rounded text-sky-200/70">▶</button>
                     </div>
                     <AttractMessage className="mb-6 text-sky-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-amber-300">{PRESS}</p>
