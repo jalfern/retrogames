@@ -579,4 +579,27 @@ console.log(failures === 0 ? 'robokitcheck: OK' : `robokitcheck: ${failures} FAI
     check('prop-side juice (#5142): rumble/clunk conditions reached in wins + wiring ships', problems.length === 0, problems.join('; '))
 }
 
+// 20. Task-loop legibility (#7237): the mission clock, live score, six-goal
+//     checklist and the goal-landing cue ship wired (source tripwires —
+//     invisible work is undone work), and the clock math matches WIN_TICKS.
+{
+    const problems = []
+    const game = readFileSync(join(ROOT, 'src', 'games', 'RobotLab', 'index.jsx'), 'utf8')
+    if (!game.includes('WIN_TICKS')) problems.push('mission clock not wired to WIN_TICKS')
+    if (!/TIME \{tq\.lf\}/.test(game)) problems.push('no mission clock in HUD')
+    if (!/SCORE \{tq\.sc\}\/\{GOAL_TOTAL\}/.test(game)) problems.push('no live score vs goal budget in HUD')
+    if (!game.includes('GOAL_ROWS')) problems.push('no subgoal checklist rows')
+    if (!game.includes('<GoalChips')) problems.push('checklist never rendered')
+    if (!/prevGoalsN/.test(game)) problems.push('goal-landing edge not tracked')
+    if (!/goalFlash/.test(game)) problems.push('no goal-landing chip flash')
+    if (!game.includes('TIME LEFT')) problems.push('won screen lacks the final payout')
+    if (!game.includes('GOALS')) problems.push('lost screen lacks the goal tally')
+    // clock math: seconds left = ceil((WIN_TICKS - tick) / 60), clamped at 0
+    const sim = createRobotSim(3)
+    for (let i = 0; i < 600; i++) sim.step({ pad: {} })
+    const left = Math.max(0, Math.ceil((WIN_TICKS - sim.tick) / 60))
+    if (left !== 60) problems.push(`clock math drift: ${left} at tick ${sim.tick}, want 60`)
+    check('legibility #7237: mission clock + score + checklist + goal cue wired', problems.length === 0, problems.join('; '))
+}
+
 process.exit(failures === 0 ? 0 : 1)
