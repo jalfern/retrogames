@@ -139,7 +139,7 @@ const CORRIDOR = (src) => /watch-wrapper-corridor/.test(src)
 // left:'50%' AND the translateX(-50%) must ALL be present, and the centred
 // rect is still fit-checked + PAUSE-checked per viewport below — so dropping
 // any single part lands in the failed branch, never a silent hole.
-const CENTERED = ['TalkMeDown']
+const CENTERED = ['TalkMeDown', 'PrinceOfPersiaEx']
 let worstChromeGap = Infinity, worstChromeGame = ''
 let worstPadsGap = Infinity, worstPadsGame = ''
 for (const g of games) {
