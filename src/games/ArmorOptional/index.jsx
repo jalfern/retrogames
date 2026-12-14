@@ -269,9 +269,10 @@ const ArmorOptionalGame = () => {
         resize()
         raf = requestAnimationFrame(frame)
 
-        // the economy's two notches, on demand: zero the mercy, put the
-        // nearest spiker on the knight, step once — the same contact law
-        // armorcheck pins. notch() twice is strip-then-death.
+        // the economy's two notches, on demand: zero the mercy and step the
+        // knight INTO the nearest patrol — the sim's own bounds clamp would
+        // snap a teleported spiker straight back to its authored range, so
+        // the knight is the one that moves. notch() twice is strip-then-death.
         const notch = () => {
             if (!gs || gs.phase !== 'play' || gs.k.dead) return false
             gs.k.grace = 0
@@ -281,7 +282,7 @@ const ArmorOptionalGame = () => {
                 if (nearest === null || Math.abs(s.x - gs.k.x) < Math.abs(nearest.x - gs.k.x)) nearest = s
             }
             if (!nearest) return false
-            nearest.x = gs.k.x
+            gs.k.x = nearest.x
             step(gs, {})
             return true
         }
@@ -307,14 +308,15 @@ const ArmorOptionalGame = () => {
                 start: () => startPlay(),
                 notch,
                 // the browser drive's deterministic game over: one life,
-                // plates off, one contact — then the death spin runs to the end
+                // plates off, one contact — then the LIVE loop runs the death
+                // spin and the curtain (a hook that flips the phase itself
+                // would step past finish(), which only runs inside a loop
+                // iteration that crosses the boundary)
                 drain: () => {
-                    if (!gs || gs.phase !== 'play') return false
+                    if (!gs || gs.phase !== 'play' || gs.k.dead) return false
                     gs.lives = 1
                     gs.k.armor = 0
-                    if (!notch()) return false
-                    for (let i = 0; i < CFG.DEATH_TICKS + 4; i++) step(gs, {})
-                    return gs.phase === 'over'
+                    return notch()
                 },
                 hash: () => (gs ? stateHash(gs) : 0),
                 gameTime: () => (gs ? gs.tick / 60 : 0),
