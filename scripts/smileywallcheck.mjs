@@ -90,6 +90,11 @@ r.check('Otto arrives after 8 seconds of lingering (480 ticks)', OTTO_AT === 480
     r.check('the press leaves exactly one bolt', s.bullet !== null && s.events.some((e) => e.t === 'shot'))
     run(s, { a: true }, 5)
     r.check('holding fire cannot leave a second bolt', s.bullet !== null)
+    // the sharper form: a held trigger must not RE-fire the live bolt — an
+    // open gate resets the bolt to the muzzle every tick, and every reset is
+    // another 'shot' event. One press, one shot, however long the hold.
+    const shotCount = s.events.filter((e) => e.t === 'shot').length
+    r.check('holding fire does not re-fire the live bolt', shotCount === 1, `shot events=${shotCount}`)
     // let the bolt die on a wall, then fire again
     let guard = 0
     while (s.bullet && guard++ < 200) step(s, NEUTRAL)

@@ -63,7 +63,7 @@ one-hit law honest without the coin-flip.
 ## Verify
 
 ```bash
-npm run smileywallcheck        # Node, no browser: 51 laws + 4 mutants
+npm run smileywallcheck        # Node, no browser: 52 laws + 4 mutants
 npm run smileywallcheck -- --mutate   # prove the laws can fail
 npm run lint:smileywall        # the scoped lint gate
 ```
