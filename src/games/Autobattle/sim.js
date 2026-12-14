@@ -211,7 +211,6 @@ function checkEngagement(gs) {
 
 function applyBlow(gs, strikerSide) {
   const a = gs.arena
-  const striker = a[strikerSide]
   const victim = a[strikerSide === 'light' ? 'dark' : 'light']
   victim.hp = Math.max(0, victim.hp - DMG)
   // Knockback: one square along the approach (the engager's jump vector);
@@ -262,7 +261,7 @@ function resolveDuel(gs) {
 // ---- the dark knight's arena mind: the same greedy the world map walks,
 // jumped — the offset that lands closest to the light knight (pinned order).
 // Exported because the attract bot (the win proof) reads the dark mind to
-// choose when to engage and when to dodge the coin.
+// choose when to commit the engagement.
 export function darkArenaPlan(gs) {
   const a = gs.arena
   let best = null

@@ -5,18 +5,19 @@
 //
 // Proves: boot · the DIR_OFFSET bijection cell by cell (all eight knight
 // jumps reachable, none lost) · the world-map step law and the pinned AI
-// trajectory · the snap · the momentum law (the side that moves in strikes
-// first; the simultaneous landing flips the seeded coin) · the blow cadence,
-// knockback and the wall grind · possession and defeat · determinism (seed +
-// pads => identical hashes, every tick) · hash sensitivity · the win across
-// seeds 0-4 (the bot IS the witness).
+// trajectory · the snap · the momentum law (the side that landed most
+// recently strikes first; the dead tie goes to the lower square index — no
+// coin, no randomness) · the blow cadence, knockback and the re-arm law ·
+// possession and defeat · determinism (seed + pads => identical hashes,
+// every tick) · hash sensitivity · the win across seeds 0-4 (the bot IS the
+// witness).
 //
 // No mutant suite (the new-game rule): can-fail is proven by hand-mutation —
 // the README "Checks" section names the mutations tried and the pin they red.
 
 import {
-  makeGame, step, stateHash, pickOffset, greedyStep, padDir, darkArenaPlan,
-  makeRng, WORLD, ARENA, KNIGHT_OFFSETS, DIR_OFFSET, COMPASS,
+  makeGame, step, stateHash, pickOffset, greedyStep, darkArenaPlan,
+  WORLD, ARENA, KNIGHT_OFFSETS, DIR_OFFSET,
   MOVE_EVERY, AI_EVERY, SNAP_TICKS, JUMP_TICKS, JUMP_SETTLE,
   CLASH_TICKS, BLOW_EVERY, BLOW_WIND, HP, DMG, SCORE_BLOW, SCORE_POSSESS,
   ARENA_START, WORLD_START,
