@@ -11,8 +11,8 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 271 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading)
-node scripts/rtypecheck.mjs --mutant   # red as `armour-blind p1 core` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop`
+node scripts/rtypecheck.mjs       # sim + browser: 279 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates)
+node scripts/rtypecheck.mjs --mutant   # red as `armour-blind p1 core` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
 one-hit death + mercy + death-reverts-the-arm, capsule cycle, wave charge
@@ -336,6 +336,29 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **OPEN (half) — the campaign never ends** (scout, SCOUT R-TYPE #7294): after
+  the loop, the cabinet's finale is still missing — Irem's six areas end on a
+  final heart and an ending; this rebuild loops forever with no curtain. The
+  ESCALATION half is **CLOSED by #7360**: loop >= 1 merges the closing ranks
+  (scroll +8% per loop, hearts +20%, an authored extra-spawn tier per leg,
+  the LOOP n voice at the clear), saturating at loop 3 so an endless loop is
+  a hard loop, not an unwinnable one; loop 0 IS the base table, byte-identical.
+- **OPEN — the starting arm never charges** (scout, SCOUT R-TYPE #7294):
+  hold-fire on VULCAN only streams; the charge-and-release that opens every
+  R-Type run (hold to glow, release to spread) exists only after a capsule
+  swaps the arm to LASER/WAVE. The cabinet's default shot charges from the
+  first second — a player holding the trigger on the starting gun feels the
+  absence in ten seconds.
+- **OPEN — the Force pod never fires** (scout, SCOUT R-TYPE #7294): deployed
+  or parked, the S.E.E.D. pod only plugs enemy fire and crushes soft Bydo; in
+  the cabinet the Force is a forward gun that shoots with you. A shield that
+  never answers is half a pod.
+- **OPEN — the world never changes** (scout, SCOUT R-TYPE #7294): every leg
+  and every boss fights over the same starfield-and-nebula backdrop; the
+  cabinet's areas have their own ground and biomes (battlefield dirt through
+  hive flesh). Here the stage reads as one empty room repeated — the set
+  pieces move, the world does not.
+
 - **CLOSED by #2922** — the capsule list is complete: the Half-Capsule (H) is
   a fixed-spot pod on leg 1's upper lane (authored y 44 at camX 620, zero rng
   like its siblings). It steps the ARM down one level of the lineage — wave to
@@ -504,7 +527,7 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 The registry entry is `private` until Jon promotes it (#379).
 
 ## Harness
-- `scripts/rtypecheck.mjs` — 263 sim+browser laws, thirty-three named mutants
+- `scripts/rtypecheck.mjs` — 279 sim+browser laws, thirty-eight named mutants
   (`armour-blind p1 core`, `pod-blind`, `shield-blind`, `pool-blind`,
   `cargo-blind`, `salvo-blind`, `vent-blind`, `panic-deaf`, `tempo-deaf`,
   `hot-leaks`, `cold-guns`, `spasm-deaf`, `ember-mute`, `dobk-blind`,
@@ -512,7 +535,7 @@ The registry entry is `private` until Jon promotes it (#379).
   `launch-deaf`, `rearm-deaf`, `pursuit-deaf`, `commit-deaf`,
   `duel-ghost`, `coast-through`, `dart-plain`, `flash-deaf`,
   `pre-dodge-deaf`, `cross-blind`, `graze-blind`, `cover-deaf`,
-  `shell-deaf`, `dark-deaf`, `fare-blind`).
+  `shell-deaf`, `dark-deaf`, `fare-blind`, `loop-deaf`).
 - `__rTest` DEV hook: `probe()` (incl. pod/bits/shield/leg/p2 + wing/wingX/
   wingY/wingLives/wingHuman/wingPod/wingBits/wingShield/p1out) / `setup({…})`
   (`force`, `spawnFCap`, `spawnBCap`, `giveBits`, `toPhase1`, `toPhase2`,
@@ -544,7 +567,10 @@ The registry entry is `private` until Jon promotes it (#379).
    seat two's dark flag) and setup `p1Out` (burn seat one's tickets — the
    mirror of `wingOut`); the stage-clear loop laws drive the gate with
    deterministic `__game.step` batches — late-leg rAF throttling makes
-   wall-clock Space pulses too slow to reach the walk-in.
+   wall-clock Space pulses too slow to reach the walk-in. #7360 adds probe
+   `loop`/`scroll`/`hpMul` (the ramp's sim truth) and setup `loop: n` (wind
+   the loop count and re-resolve the ramp BEFORE any boss fixture, so the
+   hearts spawn at the loop's multiplier).
 - DebugKit (F1): GIVE POD, POD OUT/IN, GIVE BITS, TO PHASE-2, OPEN VENTS,
   SPAWN BIT POD, GIVE LASER, TO PHASE-1, OPEN MAW, HEAT CORE, P2 SEAT IN/OUT, +1 WING LIFE, WING OUT, P1 OUT,
   GEAR THE WING, TO DOBK, DOBK MAW, GIVE DOUBLE, GIVE SPEED UP, SPAWN O POD, GIVE OPTIONS, THROW OPTIONS,

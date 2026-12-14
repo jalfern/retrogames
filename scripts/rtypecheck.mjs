@@ -19,7 +19,7 @@
 import { writeFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, makeGame, step, autopilot, wingBrain, stateHash, enableCoop } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -2589,10 +2589,62 @@ const hudClearRow = (src) => {
         hudClearRow(artSrc), `clean=${hudClearRow(artSrc)}`)
 }
 
+// --------------------------------------------- #7360 the loop escalates ----
+{
+    // loop 0 IS the base table — the mapping the stage has always run
+    const g0 = makeGame(1)
+    r.check('#7360 loop 0 is quiet — base scroll, base hearts, base schedule, byte-identical mapping',
+        g0.loop === 0 && g0.scroll === SCROLL && g0.hpMul === 1 &&
+        g0.schedule.length === WAVES.length && g0.schedule.every((w, i) => w.idx === i && !w.fired && w.at === WAVES[i].at),
+        `loop ${g0.loop} scroll ${g0.scroll} sched ${g0.schedule.length}`)
+    // the merge: every base trigger survives in order, the closing ranks sit between
+    const s1 = scheduleFor(1, 1)
+    const baseAts = WAVES.map((w) => w.at)
+    const merged = s1.map((w) => w.at)
+    r.check('#7360 loop 1 merges the closing ranks — base triggers all survive, in order',
+        baseAts.every((a) => merged.includes(a)) && merged.every((v, i) => i === 0 || merged[i - 1] <= v) &&
+        merged.length === WAVES.length + LOOP_EXTRA[0].length,
+        `${merged.length} vs ${WAVES.length}+${LOOP_EXTRA[0].length}`)
+    const s2 = scheduleFor(2, 1), s3 = scheduleFor(3, 1)
+    r.check('#7360 every leg closes ranks — leg 2 and leg 3 merge their own tier, idx offsets kept',
+        s2.length === WAVES2.length + LOOP_EXTRA[1].length && s3.length === WAVES3.length + LOOP_EXTRA[2].length &&
+        s2[0].idx === 50 && s3[0].idx === 70,
+        `leg2 ${s2.length} leg3 ${s3.length}`)
+    // the ramp numbers, and the cap
+    const g1 = makeGame(1); g1.loop = 1; escalate(g1)
+    const g3 = makeGame(1); g3.loop = 3; escalate(g3)
+    const g9 = makeGame(1); g9.loop = 9; escalate(g9)
+    r.check('#7360 the ramp climbs — scroll +8% and hearts +20% per loop',
+        Math.abs(g1.scroll - SCROLL * (1 + RAMP.scroll)) < 1e-9 && g1.hpMul === 1 + RAMP.hp &&
+        Math.abs(g3.scroll - SCROLL * (1 + RAMP.scroll * 3)) < 1e-9 && g3.hpMul === 1 + RAMP.hp * 3,
+        `l1 ${g1.scroll.toFixed(3)}/${g1.hpMul} l3 ${g3.scroll.toFixed(3)}/${g3.hpMul}`)
+    r.check('#7360 the ramp saturates — an endless loop is a hard loop, not an unwinnable one',
+        g9.scroll === g3.scroll && g9.hpMul === g3.hpMul &&
+        JSON.stringify(g9.schedule.map((w) => w.at)) === JSON.stringify(g3.schedule.map((w) => w.at)),
+        `l9 ${g9.scroll.toFixed(3)}/${g9.hpMul}`)
+    // the loop count is sim truth — the ramp rides the hash like every body
+    const ha = makeGame(2); const hb = makeGame(2); hb.loop = 1; escalate(hb)
+    r.check('#7360 the loop count rides the stateHash — the ramp is sim truth',
+        stateHash(ha) !== stateHash(hb), '')
+}
+
 // ----------------------------------------------------------------- mutant ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
     const plants = [
+        {
+            name: 'loop-deaf', // #7360: the ramp stops climbing — the loop is the same room forever
+            anchor: "const L = Math.min(gs.loop, RAMP.cap)",
+            plant: "const L = 0 /* MUTANT(loop-deaf): the ramp never climbs */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(1)
+                gs.loop = 2
+                mod.escalate(gs)
+                return gs.scroll === mod.SCROLL && gs.hpMul === 1
+                    ? 'HARM NAMED: the ramp never climbs — loop 2 flies at the base scroll with the base hearts, the closing ranks never merge, and clearing the stage buys the pilot nothing but the same room again'
+                    : null
+            },
+        },
         {
             name: 'shell-deaf', // #2972: seat two stops committing its own shell
             anchor: "if (pdW && !pdW.hand && pdW.state === 'attached' && incomingAt(w.y) >= 12 && softAhead(150, 10)) pad.b = true",
@@ -3371,6 +3423,20 @@ const browser = await launch()
     await page.keyboard.up('ArrowRight')
     const moved = await page.evaluate(() => window.__rTest.probe())
     r.check('ArrowRight thrusts the R-7C forward', moved.x > started.x - 4 && moved.mode === 'play', `x ${started.x} -> ${moved.x}`)
+
+    // #7360 the ramp's hearts: the fixtures wind the loop BEFORE the boss
+    // fixture, so the hull spawns at the loop's multiplier
+    await page.evaluate(() => window.__rTest.setup({ loop: 1, toPhase1: true }))
+    const loop1p1 = await page.evaluate(() => window.__rTest.probe())
+    await page.evaluate(() => window.__rTest.setup({ loop: 0, toPhase1: true }))
+    const loop0p1 = await page.evaluate(() => window.__rTest.probe())
+    r.check('#7360 the hearts carry the ramp — loop 1\'s core is fatter than loop 0\'s, the scroll faster',
+        loop1p1.p1.endsWith(':14') && loop0p1.p1.endsWith(':12') && loop1p1.scroll === 0.486,
+        `l0 ${loop0p1.p1}@${loop0p1.scroll} l1 ${loop1p1.p1}@${loop1p1.scroll}`)
+    await page.evaluate(() => window.__rTest.setup({ loop: 3, toDobk: true }))
+    const loop3dk = await page.evaluate(() => window.__rTest.probe())
+    r.check('#7360 the gate carries the ramp — the tank\'s flesh is fatter at loop 3',
+        loop3dk.p3hp === 42, `p3hp ${loop3dk.p3hp}`)
 
     await page.evaluate(() => window.__rTest.setup({ spawnCap: true }))
     await page.waitForTimeout(500)

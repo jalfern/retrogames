@@ -580,7 +580,7 @@ export default function RType() {
                     // hearts spawn at the loop's multiplier.
                     if (opts.loop !== undefined) { gs.loop = opts.loop; escalate(gs) }
                     if (opts.crushShip) gs.ship.x = gs.camX
-                    if (opts.toPhase1) { gs.camX = STAGE_END; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    if (opts.toPhase1) { gs.p1 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1'); gs.camLock = false; gs.camX = STAGE_END; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
                     if (opts.toPhase2) { gs.p1 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1'); gs.bullets.length = 0; gs.camLock = false; gs.leg = 2; gs.camX = STAGE_END2; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
                     if (opts.spawnVolley) { // #2951 — a marked fan crossing the yard, for QA legs
                         const px = gs.ship.x + 120, py = gs.ship.y + 2
