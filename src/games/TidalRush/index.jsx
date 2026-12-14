@@ -1646,8 +1646,12 @@ const TidalRushGame = () => {
                 // #3276: the pitch verbs ride the tilt group — flip over the bow
                 // or nose-down inverted; the sky-dim below reads how deep upside-down Kai is.
                 m.tilt.rotation.x = c.pitch + (c.airborne ? c.flipAng : 0)
-                m.tilt.rotation.z = c.roll * 0.6
-                m.lean.rotation.z = -c.lean
+                // #6168 scout slice — the carve reads at the chase cam: the hull
+                // rolls a touch deeper into the turn and the rider hangs a touch
+                // further in, so a hard steer is visible in the silhouette, not
+                // just in the heading. Cosmetic: sim lean/roll untouched.
+                m.tilt.rotation.z = c.roll * 0.75
+                m.lean.rotation.z = -c.lean * 1.15
                 m.flame.visible = c.boosting
                 if (c.boosting) m.flame.scale.set(1, 1 + Math.sin(t * 40) * 0.25, 1)
                 // head lag on landing: jolt the head pivot, decaying
@@ -1725,7 +1729,10 @@ const TidalRushGame = () => {
                     // lags a little on the same body signal; absorb reads as the
                     // helmet NOD (rotation.x), never a second downward punch.
                     m.headPivot.position.y = 1.62 - 0.06 * skiJolt[i] - 0.10 * tuck - 0.05 * pop
-                    m.headPivot.rotation.x = skiJolt[i] * 0.5 + tuck * 0.55 + wind * 0.12 - 0.28 * pop + 0.34 * absorb
+                    // #6168 scout slice — chin-up base: the crouch pitches the
+                    // torso over the bar, so the head rides low and looks UP
+                    // over the bow (the old upright head read as a floating ball).
+                    m.headPivot.rotation.x = -0.15 + skiJolt[i] * 0.5 + tuck * 0.55 + wind * 0.12 - 0.28 * pop + 0.34 * absorb
                 }
                 // arms track the bar grip through the local lean; #3280 blends
                 // them off the bar into a GRAB while a pitch trick turns — flip
@@ -1738,7 +1745,7 @@ const TidalRushGame = () => {
                     for (let a = 0; a < m.arms.length; a++) {
                         const arm = m.arms[a]
                         const side = a === 0 ? -1 : 1
-                        _v3a.set(side * 0.30, 0.98, 1.05)
+                        _v3a.set(side * 0.32, 0.88, 0.6)
                         if (w.f > 0.01) _v3a.lerp(_v3b.set(side * 0.52, 0.62, 0.12), w.f)
                         if (w.h > 0.01) _v3a.lerp(_v3b.set(side * 0.3, 0.5, 1.72), w.h)
                         _v3a.applyEuler(_euler.set(0, 0, c.lean))

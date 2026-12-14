@@ -3493,3 +3493,35 @@ drag-right → −0.663, hop-air leg (edge-triggered Space held past a tick;
 sign. Regression pin: `tidaldrive`'s #6168 leg drives real ArrowUp+ArrowRight
 and demands `steer === −1` AND `Δheading < −0.2` — mapping and screen turn in
 one leg; the #6513 re-press leg's sign moved with the flip.
+
+## Honest gaps
+
+Scouted 2026-12-14 (slot c, #7294 protocol): played as a player would —
+attract, a full Sunny Bay run on desktop (1280×720) AND at phone size
+(390×844, tap-to-start), held against Wave Race 64 and docs/ART.md's MODERN
+bar. Player-visible findings, oldest-first; the struck bullet is this
+session's ship, the rest are the work list:
+
+- ~~The rider and the ski read as an upright mannequin standing on a flat
+  slab: torso vertical, arms a horizontal plank whose hand never reached the
+  bar, legs a standing straight diagonal on one wide deck box; no sponsons,
+  no grips, no seat — and a hard carve barely bent the silhouette at the
+  chase cam.~~ Shipped in this slice (#6168 scout): seated crouch — knees
+  folded into two footwells, torso pitched over the bar, chin up over the
+  bow; the bar rides close and low with risers and bright grips so the hand
+  closes ON a grip (arm reach now matches); the hull carries sponson pods,
+  stern fins and a raised seat instead of one slab; carve roll/lean amplified
+  so a hard steer reads in the silhouette.
+- **Spray is popcorn, not roost.** The pooled droplets sit as scattered soft
+  blobs along the wake; WR64 throws water in SHEETS — a directional roost fan
+  off the sponsons in a carve, a transom roost under acceleration, a nose
+  sheet on touchdown. Nothing arcs off the hull at 60 km/h.
+- **Sun glitter is a diamond lattice.** At grazing angles the glitter
+  resolves into a regular screen-door grid on the water (right of frame in
+  every sunny shot); it should break into irregular sparkle, not tile.
+- **Phone-width toasts collide with the side HUD.** A long toast ("MISS —
+  THROTTLE DOWN" at 390 px) paints across the SCORE and SPEED boxes; the top
+  band needs its own row or a width cap at phone widths.
+- **The horizon is empty.** The headlands are flat untextured grey domes and
+  the shore band carries nothing — no shore detail, buildings, boats, crowds
+  (Jon's #6168 item 4: "surrounding models/graphics").
