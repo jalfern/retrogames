@@ -426,43 +426,99 @@ const STARS = (() => {
     return layers
 })()
 
-export function drawBackground(ctx, camX, tick) {
+// #7372 item 3 — the world changes. The cabinet's areas have their own ground
+// and biome; this rebuild fought every leg and every boss over one
+// starfield-and-nebula gradient. Leg is area: leg 1 the open sky (the
+// cabinet's indigo — untouched), leg 2 high orbit over the planet the fortress
+// was cut from (steel sky, cold nebulae, the planet's dark limb under the
+// field), leg 3 the descent to the Bydo bridgehead (ember sky, warm haze, a
+// jagged crust on the horizon — the area's own ground). The loop drifts the
+// sky one deterministic step (#7360 gave the loop a voice; now it has a sky
+// too), saturating at RAMP.cap = 3. Shared: the star layers, the sparkle, the
+// vignette — only the world's paint changes. All original, all in code.
+const WORLD = {
+    1: {
+        sky: ['#04040f', '#0a0a24', '#101034'],
+        neb: [[64, 28, 110, 0.3], [20, 90, 120, 0.22], [150, 30, 70, 0.2]],
+        haze: [90, 120, 170, 0.14],
+        wash: [[52, 190, 150, 0.11], [52, 130, 190, 0.07]],
+        edge: '#1c2440',
+    },
+    2: {
+        sky: ['#05070d', '#0a1120', '#121b2b'],
+        neb: [[70, 120, 165, 0.22], [30, 60, 120, 0.2], [150, 110, 60, 0.14]],
+        haze: [125, 155, 190, 0.12],
+        wash: [[95, 145, 190, 0.1], [56, 88, 128, 0.06]],
+        edge: '#22304a',
+    },
+    3: {
+        sky: ['#0d0407', '#1d0810', '#2b0d15'],
+        neb: [[155, 40, 50, 0.26], [110, 30, 90, 0.2], [195, 95, 40, 0.16]],
+        haze: [195, 115, 80, 0.13],
+        wash: [[195, 95, 50, 0.1], [150, 50, 60, 0.07]],
+        edge: '#3a1c22',
+    },
+}
+// the loop's sky drift: loop 0 is the base sky; each loop tints it one step
+// (cool → violet → ember), saturating at RAMP.cap — an endless loop keeps a
+// steady sky rather than drifting forever
+const LOOP_SKY = [null, 'rgba(70,110,170,0.05)', 'rgba(120,80,170,0.06)', 'rgba(185,80,60,0.07)']
+// leg 3's horizon crust: a seeded jagged silhouette along the field floor —
+// the bridgehead's own ground, dark against the ember sky, every crest wearing
+// a 1px ember rim (hard pixels, the frame's one language)
+const RIDGE = (() => {
+    const r = mulberry(0xb71d5e)
+    const pts = []
+    for (let x = 0; x < W; x += 6) pts.push({ x, h: 5 + Math.round(r() * 18) })
+    return pts
+})()
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
+
+export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
+    const biome = WORLD[leg] || WORLD[1]
     const grad = ctx.createLinearGradient(0, 0, 0, H)
-    grad.addColorStop(0, '#04040f')
-    grad.addColorStop(0.55, '#0a0a24')
-    grad.addColorStop(1, '#101034')
+    grad.addColorStop(0, biome.sky[0])
+    grad.addColorStop(0.55, biome.sky[1])
+    grad.addColorStop(1, biome.sky[2])
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, W, H)
-    // slow nebula bloomed behind the field
+    // slow nebula bloomed behind the field — the biome's own colours
     const nx = ((-camX * 0.12) % (W * 2))
     const neb = ctx.createRadialGradient(nx + 230, 150, 10, nx + 230, 150, 130)
-    neb.addColorStop(0, 'rgba(64,28,110,0.30)')
-    neb.addColorStop(1, 'rgba(64,28,110,0)')
+    neb.addColorStop(0, rgba(biome.neb[0], biome.neb[0][3]))
+    neb.addColorStop(1, rgba(biome.neb[0], 0))
     ctx.fillStyle = neb
     ctx.fillRect(0, 0, W, H)
     const neb2 = ctx.createRadialGradient(((nx + 640) % (W * 2)) - 220, 70, 6, ((nx + 640) % (W * 2)) - 220, 70, 90)
-    neb2.addColorStop(0, 'rgba(20,90,120,0.22)')
-    neb2.addColorStop(1, 'rgba(20,90,120,0)')
+    neb2.addColorStop(0, rgba(biome.neb[1], biome.neb[1][3]))
+    neb2.addColorStop(1, rgba(biome.neb[1], 0))
     ctx.fillStyle = neb2
     ctx.fillRect(0, 0, W, H)
     const neb3 = ctx.createRadialGradient(W * 0.82 - (camX * 0.06) % 90, H * 0.62, 8, W * 0.82 - (camX * 0.06) % 90, H * 0.62, 64)
-    neb3.addColorStop(0, 'rgba(150,30,70,0.20)')
-    neb3.addColorStop(1, 'rgba(150,30,70,0)')
+    neb3.addColorStop(0, rgba(biome.neb[2], biome.neb[2][3]))
+    neb3.addColorStop(1, rgba(biome.neb[2], 0))
     ctx.fillStyle = neb3
     ctx.fillRect(0, 0, W, H)
-    // faint distant haze along the field horizon — the cabinet's own atmosphere,
-    // a soft cool band that gives the upper playfield depth instead of flat dark
+    // the loop's drift: one deterministic tint step per loop, over the sky and
+    // its nebulae — the stars stay crisp above it
+    const drift = LOOP_SKY[Math.min(loop | 0, LOOP_SKY.length - 1)]
+    if (drift) {
+        ctx.fillStyle = drift
+        ctx.fillRect(0, 0, W, H)
+    }
+    // faint distant haze along the field horizon — the biome's own atmosphere,
+    // a soft band that gives the upper playfield depth instead of flat dark
     const haze = ctx.createLinearGradient(0, FIELD_TOP, 0, 68)
-    haze.addColorStop(0, 'rgba(90,120,170,0.14)')
-    haze.addColorStop(1, 'rgba(90,120,170,0)')
+    haze.addColorStop(0, rgba(biome.haze, biome.haze[3]))
+    haze.addColorStop(1, rgba(biome.haze, 0))
     ctx.fillStyle = haze
     ctx.fillRect(0, FIELD_TOP, W, 68 - FIELD_TOP)
-    // a soft energy wash low in the field, behind the ship pool — a faint cool
-    // glow that lifts the mid-field instead of a flat indigo sky
+    // a soft energy wash low in the field, behind the ship pool — a faint glow
+    // that lifts the mid-field instead of a flat sky
     const wash = ctx.createRadialGradient(W * 0.5, FIELD_BOT + 14, 20, W * 0.5, FIELD_BOT + 14, 152)
-    wash.addColorStop(0, 'rgba(52,190,150,0.11)')
-    wash.addColorStop(0.55, 'rgba(52,130,190,0.07)')
-    wash.addColorStop(1, 'rgba(52,130,190,0)')
+    wash.addColorStop(0, rgba(biome.wash[0], biome.wash[0][3]))
+    wash.addColorStop(0.55, rgba(biome.wash[1], biome.wash[1][3]))
+    wash.addColorStop(1, rgba(biome.wash[1], 0))
     ctx.fillStyle = wash
     ctx.fillRect(0, 0, W, H)
     // four parallax layers, far to near: far = sparse, small, dim blue-gray;
@@ -500,6 +556,34 @@ export function drawBackground(ctx, camX, tick) {
             ctx.fillRect(sx | 0, st.y | 0, sz, sz)
         }
     }
+    // the area's own ground — drawn over the stars so the horizon occludes
+    // them: leg 2's planet limb, leg 3's crust. Leg 1 is open sky; nothing
+    // between it and the stars.
+    if (leg === 2) {
+        // high orbit — the planet's dark limb under the field, one cold rim
+        // pixel where crust meets sky (the fortress was cut from this world)
+        ctx.fillStyle = '#070c14'
+        ctx.beginPath()
+        ctx.arc(160, 568, 372, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(78,118,158,0.5)'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(160, 568, 372, 0, Math.PI * 2)
+        ctx.stroke()
+    } else if (leg === 3) {
+        // the bridgehead — a seeded jagged crust along the field floor, dark
+        // against the ember sky, every crest wearing a 1px ember rim
+        ctx.fillStyle = '#150608'
+        ctx.beginPath()
+        ctx.moveTo(-2, H + 2)
+        for (const p of RIDGE) ctx.lineTo(p.x, FIELD_BOT - p.h)
+        ctx.lineTo(W + 2, H + 2)
+        ctx.closePath()
+        ctx.fill()
+        ctx.fillStyle = 'rgba(198,90,45,0.55)'
+        for (const p of RIDGE) ctx.fillRect(p.x, FIELD_BOT - p.h, 6, 1)
+    }
     // CRT vignette: corners deepen the way a real cabinet's film does —
     // felt across the whole frame, no sprites involved
     const vin = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.98)
@@ -507,8 +591,8 @@ export function drawBackground(ctx, camX, tick) {
     vin.addColorStop(1, 'rgba(0,0,6,0.42)')
     ctx.fillStyle = vin
     ctx.fillRect(0, 0, W, H)
-    // playfield boundary hairlines (cabinet framing)
-    ctx.fillStyle = '#1c2440'
+    // playfield boundary hairlines (cabinet framing) — the biome's own edge
+    ctx.fillStyle = biome.edge
     ctx.fillRect(0, FIELD_TOP - 2, W, 1)
     ctx.fillRect(0, FIELD_BOT + 2, W, 1)
 }

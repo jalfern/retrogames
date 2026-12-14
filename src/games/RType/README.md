@@ -112,6 +112,16 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   from the rail. Seat two's shell is the same gun (#2972's initiative throws
   carry teeth, not just a ram). The rounds are plain `kind: 'v'` — they fly
   the vulcan law and die to it, no second collision code.
+- **The world has biomes (#7372 item 3)**: `drawBackground(ctx, camX, tick,
+  leg, loop)` paints one of three area skies — leg 1 the base indigo
+  (byte-identical to the pre-pass look: same stops, same nebulae, no drift,
+  no signature), leg 2 steel orbit with the planet's dark limb under the
+  field, leg 3 the ember bridgehead with a seeded jagged crust on the
+  horizon (the area's own ground) — and each loop adds one deterministic
+  tint step (cool → violet → ember, saturating at `RAMP.cap` = 3). The sim
+  never reads the table: it is paint only, keyed off `gs.leg`/`gs.loop`, so
+  the winnability waters stay byte-identical. Stars, sparkle, vignette and
+  the pixel language are shared — only the world's paint changes.
 - **POD is a press-verb, so the shell latches it** (`podQ` in index.jsx, the
   Double Dragon kick-queue pattern): synthetic taps from bots complete inside
   one 16 ms sim tick and a level-read would miss them entirely. The edge
@@ -366,15 +376,20 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   byte-identical — a pin proves it. Fidelity interpretation (#7372 item 1):
   the charged round is this rebuild's reading of the cabinet's charge shot —
   one gold orb per tier, original art, within the era's palette.
-- **OPEN — the Force pod never fires** (scout, SCOUT R-TYPE #7294): deployed
-  or parked, the S.E.E.D. pod only plugs enemy fire and crushes soft Bydo; in
-  the cabinet the Force is a forward gun that shoots with you. A shield that
-  never answers is half a pod.
-- **OPEN — the world never changes** (scout, SCOUT R-TYPE #7294): every leg
-  and every boss fights over the same starfield-and-nebula backdrop; the
-  cabinet's areas have their own ground and biomes (battlefield dirt through
-  hive flesh). Here the stage reads as one empty room repeated — the set
-  pieces move, the world does not.
+- **CLOSED by #7372** — the Force pod fires now (scout, SCOUT R-TYPE #7294,
+  PR #7399): a deployed shell streams forward on its own cadence — the
+  cabinet's forward gun; attached or flying home it stays a shield.
+- **CLOSED by #7372** — the world changes now (scout, SCOUT R-TYPE #7294):
+  every leg fights over its own sky. Leg 1 keeps the cabinet's indigo open
+  sky (untouched); leg 2 is high orbit — a steel sky, cold nebulae and the
+  planet's dark limb under the field; leg 3 is the descent to the Bydo
+  bridgehead — an ember sky, warm haze and a seeded jagged crust on the
+  horizon, the area's own ground. The loop drifts the sky one deterministic
+  step per loop (cool → violet → ember, saturating at RAMP.cap = 3), so the
+  endless campaign changes its world too. All original, all in code, within
+  the era's palette; the stars, sparkle and vignette are shared — only the
+  world's paint changes. Fidelity interpretation: the cabinet's area biomes
+  are this rebuild's reading — original art, nothing borrowed.
 
 - **CLOSED by #2922** — the capsule list is complete: the Half-Capsule (H) is
   a fixed-spot pod on leg 1's upper lane (authored y 44 at camX 620, zero rng
