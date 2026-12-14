@@ -14,8 +14,8 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, INTRO, endIntro, TIP, TIP_TOUCH } from './sim.js'
-import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, drawHud, drawBanner, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, INTRO, endIntro, TIP, TIP_TOUCH, continueRun } from './sim.js'
+import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'double-dragon:hiscore'
@@ -33,6 +33,9 @@ const introOn = () => new URLSearchParams(window.location.search).get('nointro')
 const IS_TOUCH = typeof window !== 'undefined' &&
     ((window.matchMedia?.('(pointer: coarse)')?.matches === true) || 'ontouchstart' in window)
 const ddGame = (seed, opts = {}) => makeGame(seed, { ...opts, tip: IS_TOUCH ? TIP_TOUCH : TIP })
+// #7364: the cabinet's countdown — ten seconds of CONTINUE, the digits 9 down
+// to 0, then GAME OVER as it always was. Any key inside the window spends it.
+const CONTINUE_MS = 10000
 
 export default function DoubleDragon() {
     const wrapRef = useRef(null)
@@ -57,6 +60,7 @@ export default function DoubleDragon() {
         let acc = 0
         let demoHold = 0
         let overAt = 0
+        let contT = 0    // #7364: countdown ms left in the CONTINUE window
         let shake = 0
         // #1712 S2: the tick the blue seat went HUMAN (-1 while it is the
         // CPU's). Rides the take's rules so a replay seats Jimmy at the exact
@@ -378,12 +382,18 @@ export default function DoubleDragon() {
         const endTo = (what) => {
             screen = what
             setMode(what)
+            if (what === 'continue') contT = CONTINUE_MS // #7364: the countdown opens
             if (what === 'over') {
                 overAt = performance.now()
                 if (gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
                 endRun() // #1711: the take ends with the run (no-op when idle/declined)
             }
         }
+
+        // #7364: the credit was spent inside the window — the sim re-opens the
+        // stage with the bank full and the score carried, and the street takes
+        // us straight back. The run never rewinds: the arcade put you where you died.
+        const takeContinue = () => { continueRun(gs); endTo('play') }
 
         const stepSim = (pad) => {
             const p2 = simPad2()
@@ -401,7 +411,7 @@ export default function DoubleDragon() {
                 // a short pad-2 rumble, the join shout's inverse).
                 if (gs.jimmy && prevHuman && !gs.jimmy.human) { cpuFx = CPU_T; sfx.seatBack(); rumbleSlot(2, 100, 0.5) }
                 if (gs.jimmy) prevHuman = gs.jimmy.human
-                if (gs.mode === 'gameover' && screen === 'play') endTo('over')
+                if (gs.mode === 'gameover' && screen === 'play') endTo('continue') // #7364: the cabinet asks before it ends
             }
         }
 
@@ -495,10 +505,13 @@ export default function DoubleDragon() {
             ctx.restore()
             drawHud(ctx, gs, screen === 'play', connectedSlots() >= 2) // #2874: the key strip belongs to the street, not the demo; #2863: slot 2 awake = greet it
             if (screen === 'attract') drawAttract(ctx, Math.floor(gs.tick / 150), gs.tick)
-            else drawBanner(ctx, gs)
+            else if (screen !== 'continue') drawBanner(ctx, gs) // #7364: the veil owns the screen — GAME OVER waits behind it
             // #2863: the drop-in shout, over the street and under nothing else
             if (screen === 'play' && gs.jimmy) drawJoinFx(ctx, joinFx, Math.round(gs.jimmy.x - gs.camX), Math.round(gs.jimmy.y), joinBack)
             if (screen === 'play' && gs.jimmy) drawSeatCpu(ctx, cpuFx, Math.round(gs.jimmy.x - gs.camX), Math.round(gs.jimmy.y))
+            // #7364: the cabinet's second chance, over everything — the street
+            // froze; only the count and the hint keep time.
+            if (screen === 'continue') drawContinue(ctx, Math.floor(contT / 1000), gs.tick)
         }
 
         const frame = (ts) => {
@@ -524,6 +537,12 @@ export default function DoubleDragon() {
                             gs.tick += 0 // attract demo world-ticks ride stepSim
                         } else if (screen === 'over') {
                             gs.tick += 1
+                        } else if (screen === 'continue') {
+                            // #7364: the frozen street waits; the countdown runs
+                            // on the loop's own clock, so a pause holds it.
+                            contT -= SIM_MS
+                            gs.tick += 1
+                            if (contT <= 0) endTo('over')
                         }
                         acc -= SIM_MS
                     }
@@ -538,6 +557,9 @@ export default function DoubleDragon() {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             if (screen === 'attract') { humanStart(); return }
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract'); return }
+            // #7364: the cabinet asks — any key or tap inside the window spends
+            // the credit and the street re-opens where the dragons fell.
+            if (screen === 'continue') { takeContinue(); return }
             // #2891: any key lifts the curtain — and lands as a real input the
             // same instant (skip into gameplay, never eat the press).
             if (screen === 'play' && gs.intro && gs.intro.t > INTRO.grace) endIntro(gs)
@@ -588,6 +610,9 @@ export default function DoubleDragon() {
         const onPointer = () => {
             if (screen === 'attract') { humanStart(); return }
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract'); return }
+            // #7364: the cabinet asks — any key or tap inside the window spends
+            // the credit and the street re-opens where the dragons fell.
+            if (screen === 'continue') { takeContinue(); return }
             if (screen === 'play' && gs.intro && gs.intro.t > INTRO.grace) endIntro(gs)
         }
         window.addEventListener('keydown', onDown)

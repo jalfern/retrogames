@@ -1366,6 +1366,33 @@ export function enterStage2(gs) {
     gs.events.push('stage')
 }
 
+// #7364 the cabinet's second chance: a spent CONTINUE re-opens the stage the
+// dragons fell on — the bank refills to the full three and the score carries
+// the way a cabinet always carried it. The run never rewinds to stage 1:
+// the arcade put you back where you died, richer in nothing but time.
+export function continueRun(gs) {
+    gs.mode = 'play'
+    gs.chain = 0; gs.chainT = 0   // #2882: the continue carries the score, not the streak
+    clearField(gs)                // waves, camera, field and seats back to the stage head
+    for (const p of fighters(gs)) {
+        p.lives = CFG.lives       // the full bank, not the second wind's single life
+        p.weapon = null
+        p.attackHit = null
+        p.presses = 0; p.pressCooldown = 0
+        p.lash = 0
+        p.guard = 0; p.relief = 0; p.flourish = 0
+        p.face = 1
+    }
+    gs.duelIntro = 0
+    gs.scoreFlash = null; gs.livesFx = null; gs.fx = null; gs.gripFx = null
+    gs.barrels = makeBarrels(gs.stage)
+    gs.marian = gs.stage === 2 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
+    gs.rescueT = 0
+    gs.bannerKind = gs.stage === 2 ? 'stage2' : null
+    if (gs.stage === 2) gs.banner = 90
+    gs.events.push('stage')
+}
+
 function loopRun(gs) {
     gs.mode = 'play'
     gs.cleared = true
