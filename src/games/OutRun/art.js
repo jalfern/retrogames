@@ -173,6 +173,24 @@ export function makeBackdrop(theme) {
         s.fillRect(Math.floor(grand() * W), Math.floor(grand() * H), 1 + Math.floor(grand() * 2), 1)
     }
 
+    // #7347: shaped cloud bands — stacked-ellipse silhouettes, warm-white so the
+    // sunset light catches their undersides. The 1px grain above read as noise;
+    // the cabinet's sky carries clouds, not speckle. Drawn BEFORE the sun so the
+    // disc's glow still punches through.
+    const cloudBand = (cy, sc, alpha) => {
+        for (let i = 0; i < 5; i++) {
+            const cx = (i * 137 + 40) % W
+            s.fillStyle = `rgba(255,244,228,${alpha})`
+            s.beginPath()
+            s.ellipse(cx, cy, 26 * sc, 7 * sc, 0, 0, Math.PI * 2)
+            s.ellipse(cx + 18 * sc, cy + 2 * sc, 16 * sc, 5 * sc, 0, 0, Math.PI * 2)
+            s.ellipse(cx - 16 * sc, cy + 3 * sc, 14 * sc, 4.5 * sc, 0, 0, Math.PI * 2)
+            s.fill()
+        }
+    }
+    cloudBand(26, 1.0, 0.40)
+    cloudBand(48, 0.7, 0.28)
+
     if (theme.sun) {
         // disc sits ON the silhouette band (band top = H - 26): it sets into the
         // water instead of floating above it. No spoke rays — glow rings + disc.
@@ -185,7 +203,9 @@ export function makeBackdrop(theme) {
     // SCROLLING strip: silhouette band + warm haze only, transparent sky above.
     // One tile wide; the renderer blits it twice (-off, -off + w) to wrap.
     const c = cv(W, H), x = c.getContext('2d')
-    if (theme.band === 'ocean') { x.fillStyle = '#2a6fae'; x.fillRect(0, H - 26, W, 26); x.fillStyle = 'rgba(255,255,255,0.25)'; for (let i = 0; i < 8; i++) x.fillRect((i * 61) % W, H - 14 - (i % 3) * 4, 24, 2) }
+    // #7347: ocean glints are short varied dashes at staggered depths — the old
+    // uniform 24px bars read as white confetti on the water
+    if (theme.band === 'ocean') { x.fillStyle = '#2a6fae'; x.fillRect(0, H - 26, W, 26); x.fillStyle = 'rgba(255,255,255,0.22)'; for (let i = 0; i < 14; i++) x.fillRect((i * 37 + 11) % W, H - 6 - (i % 4) * 5, 5 + ((i * 53) % 12), 1) }
     else if (theme.band === 'mountain') { x.fillStyle = '#4a5f8a'; for (let i = 0; i < 6; i++) { const bx = i * (W / 6), bw = W / 6; x.beginPath(); x.moveTo(bx, H); x.lineTo(bx + bw * 0.5, H * 0.30 + (i % 2) * 14); x.lineTo(bx + bw, H); x.fill(); x.fillStyle = '#eaf2ff'; x.beginPath(); x.moveTo(bx + bw * 0.5, H * 0.30 + (i % 2) * 14); x.lineTo(bx + bw * 0.5 - 8, H * 0.42 + (i % 2) * 14); x.lineTo(bx + bw * 0.5 + 8, H * 0.42 + (i % 2) * 14); x.fill(); x.fillStyle = '#4a5f8a' } }
     else if (theme.band === 'mesa') { x.fillStyle = '#b07a44'; for (let i = 0; i < 5; i++) { const bx = i * (W / 5) + 8, bw = W / 5 - 14; x.beginPath(); x.moveTo(bx, H); x.lineTo(bx + bw * 0.2, H * 0.58); x.lineTo(bx + bw * 0.8, H * 0.55); x.lineTo(bx + bw, H); x.fill() } }
     else if (theme.band === 'skyline') { x.fillStyle = '#3a4a6a'; for (let i = 0; i < 16; i++) { const bx = i * (W / 16), bh = 24 + ((i * 37) % 40); x.fillRect(bx + 2, H - bh, W / 16 - 4, bh); x.fillStyle = 'rgba(255,240,160,0.5)'; for (let wy = H - bh + 4; wy < H - 4; wy += 8) x.fillRect(bx + 5, wy, 3, 3); x.fillStyle = '#3a4a6a' } }
