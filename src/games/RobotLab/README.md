@@ -193,15 +193,16 @@ The drawer **refuses to close** when the crate sits on the rail track
 - Harness: gates 14 (stats + HUD tripwires) and 15 (restore round-trip).
 
 ## Honest gaps (next sessions / QA)
-1. SimReady mesh pulls: USD→GLB conversion + exact USD-side friction/mass
-   transcription is the manual step (outside CI); until pulled, records are
-   published-spec estimates and the game renders its own meshes. The render
-   half of that promise is closed by #7240: the drawer and cabinet are drawn
-   panel-for-panel as the compound colliders the sim actually runs (open-top
-   tray, open-front carcass, door at its collider size) with an appliance
-   interior light, so the crate-in-drawer and can-in-cabinet payoffs are
-   visible instead of hidden inside solid boxes. The pulls remain the open
-   half.
+1. **BLOCKED**: SimReady mesh pulls — the USD→GLB conversion plus exact
+   USD-side friction/mass transcription is a manual step outside CI that no
+   lane can build, so routing must stop re-kicking this gap (the #6989/#3672
+   phantom-kick class). The render half of that promise is closed by #7240:
+   the drawer and cabinet are drawn panel-for-panel as the compound colliders
+   the sim actually runs (open-top tray, open-front carcass, door at its
+   collider size) with an appliance interior light, so the crate-in-drawer
+   and can-in-cabinet payoffs are visible instead of hidden inside solid
+   boxes. The pulls remain the open half: until a human pulls them, records
+   stay published-spec estimates.
 2. ~~Modem-level juice: drawer rumble, latch clunks on the prop side (the arm
    side landed in stage 4a: sparks/dust/whine/click/shake).~~ **CLOSED by #5142**:
    the drawer rumbles under servo drive (pitch/volume track slide speed) and
@@ -257,4 +258,34 @@ Harness: gate 16 asserts the knock-recovery tiers (0.3 and 0.8 N·s, both
 directions, fresh sim each) and the `_twist` wiring (mutant-proven: dropping
 the hinge registry turns the gate red; dropping `uprightRecover()` turns the
 hammer tiers red).
+
+## Task-loop legibility (#7237, slot a)
+The sim always knew how the shift was going — `state().tick/score/goals` —
+but the HUD never said so: a player had no clock, no score and no idea which
+of the six task goals had landed, so a 70-second mission read as an open
+sandbox and the episode save felt arbitrary. This pass puts the task loop on
+screen, all from existing sim state (no sim changes):
+- **Mission clock**: `TIME <s>` counts down against `WIN_TICKS` (4200 ticks
+  = 70 s), amber under 10 s, on the title strip; the won/lost screens carry
+  `TIME LEFT <s>` / the timeout tally.
+- **Live score**: `SCORE <n>/400` against the six-goal point budget
+  (`GOAL_ROWS` totals), next to the clock; the won/lost screens freeze the
+  final payout (`result` state, set on the done/timeout edges).
+- **Subgoal checklist**: the prose objective line ("PUT THE CRATE IN THE
+  DRAWER · …") became six `GoalChips` — one per sim goal key, dim until it
+  lands, emerald + `✓` after, points printed at ≥640px (the phone strip
+  budget wraps them to three rows otherwise and would eat the torque panel).
+- **Goal-landing cue**: an edge on the goal count (play phase only) fires a
+  chime that climbs with the goal count, a spark shower at the hand, and a
+  ~0.6 s white flash on the chip that landed.
+Verified by pixels (early/mid play, one-chip, amber clock, won, lost — the
+last four posed through the contract's snapshot/restore, the QA bots' own
+hook, because rAF pace under software rendering makes real-time waits flaky)
+and by harness: gate 20 pins the wiring and the clock math, mutant-proven
+(breaking `TIME {tq.lf}` turns it red).
+
+Observation, not fixed here: the WATCH autopilot (gate-6 proven on seeds
+1..12) can stall on unproven random seeds — a run on a `Date.now()` seed sat
+at score 0 through tick 2746 with the base straining. Seeding (`?seed=`)
+covers the harness; a seed-robust route is a sim-kit task, not a HUD one.
 

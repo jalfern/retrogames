@@ -18,7 +18,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, recordLiveTick, exposeFeed
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
-import { createRobotSim, createAutopilot, createEpisode, saveEpisode, episodeStats, manifestSummary, MANIFEST_REV } from '../../utils/robot'
+import { createRobotSim, createAutopilot, createEpisode, saveEpisode, episodeStats, manifestSummary, MANIFEST_REV, WIN_TICKS } from '../../utils/robot'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 
@@ -235,6 +235,40 @@ function surfaceTexture(kind, size = 256) {
     return t
 }
 
+// #7237 legibility pass: the six task goals as a live checklist. The old
+// prose objective line ("PUT THE CRATE IN THE DRAWER · STOW THE CAN · CLOSE
+// UP") became this — same information, but each goal shows whether it has
+// landed and what it pays. Points ride only at >=640px: on a phone the strip
+// budget wraps the chips to three rows and would eat the torque panel below.
+// The won/lost screens always carry them (GoalChips is reused there).
+const GOAL_ROWS = [
+    ['drawerOpen', 'DRAWER OPEN', 50],
+    ['crateIn', 'CRATE IN', 100],
+    ['drawerClosed', 'DRAWER SHUT', 50],
+    ['doorOpen', 'CAB OPEN', 50],
+    ['canIn', 'CAN IN', 100],
+    ['doorClosed', 'CAB SHUT', 50],
+]
+const GOAL_TOTAL = GOAL_ROWS.reduce((s, r) => s + r[2], 0)
+function GoalChips({ goals, flashKey = null }) {
+    return (
+        <div className="mt-0.5 flex max-w-[530px] flex-wrap gap-1 font-mono text-[9px] leading-[13px]">
+            {GOAL_ROWS.map(([k, lbl, pts]) => {
+                const on = !!goals?.[k]
+                const flash = flashKey === k
+                return (
+                    <span
+                        key={k}
+                        className={`border px-1 ${on ? 'border-emerald-400/70 text-emerald-300' : 'border-slate-600/60 text-slate-500'} ${flash ? 'border-white bg-emerald-400/25 text-white' : ''}`}
+                    >
+                        {on ? '✓ ' : ''}{lbl}<span className="hidden sm:inline"> {pts}</span>
+                    </span>
+                )
+            })}
+        </div>
+    )
+}
+
 export default function RobotLab() {
             const mountRef = useRef(null)
             const canvasRef = useRef(null)
@@ -244,6 +278,10 @@ export default function RobotLab() {
             const rotHint = useRotateHint()
             const [paused, setPaused] = useState(false)
             const [tq, setTq] = useState(null)
+            // #7237 legibility: result freezes the final score + goals for the
+            // won/lost screens; goalFlash names the chip that just landed.
+            const [result, setResult] = useState(null)
+            const [goalFlash, setGoalFlash] = useState(null)
             const [runs, setRuns] = useState(() => episodeStats())
             const [wristOn, setWristOn] = useState(true)
             const phaseRef = useRef('attract')
@@ -543,6 +581,10 @@ export default function RobotLab() {
         let lastSlips = 0
         let shake = 0
         let prevHeld = null
+        // #7237: goal-landing edge state (chime + spark + chip flash)
+        let prevGoals = {}
+        let prevGoalsN = 0
+        let goalFlashTimer = 0
         let whineT = 0
         const fall = { crate: null, can: null }
         // #5142 prop-side juice: drawer slide rumble + latch clunks, with
@@ -567,6 +609,8 @@ export default function RobotLab() {
             lastSlips = 0
             shake = 0
             prevHeld = null
+            prevGoals = {}; prevGoalsN = 0 // #7237
+            clearTimeout(goalFlashTimer); setGoalFlash(null); setResult(null) // #7237
             fall.crate = null; fall.can = null
             prevDrawerZ = null; prevClosed = { drawer: null, door: null }; rumbleT = 0
             propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0; propFx.slams = 0
@@ -662,6 +706,25 @@ export default function RobotLab() {
                             spawn(5, st.hand, 'dust')
                         }
                         prevHeld = st.held
+                        // #7237 legibility: every goal landing gets its own cue —
+                        // a chime that climbs with the goal count, a spark shower
+                        // at the hand, and the checklist chip flashes white (~0.6 s
+                        // via goalFlash; the tq sync re-renders clear it).
+                        const gNow = Object.values(st.goals).filter(Boolean).length
+                        if (gNow > prevGoalsN) {
+                            const fresh = Object.keys(st.goals).find((k) => st.goals[k] && !prevGoals[k]) || null
+                            const note = 620 + (gNow - 1) * 90
+                            audioController.playTone(note, 0.05, 'square', 0.10)
+                            audioController.playTone(note * 1.5, 0.09, 'square', 0.07, 0.05)
+                            spawn(8, st.hand, 'spark')
+                            if (fresh) {
+                                setGoalFlash(fresh)
+                                clearTimeout(goalFlashTimer)
+                                goalFlashTimer = setTimeout(() => setGoalFlash(null), 650)
+                            }
+                            prevGoals = { ...st.goals }
+                        }
+                        prevGoalsN = gNow
                         whineT++
                         if (whineT % 6 === 0) {
                             const e = Math.max(Math.abs(st.torque.yaw), Math.abs(st.torque.phi1), Math.abs(st.torque.phi2), Math.abs(st.torque.gamw))
@@ -735,6 +798,8 @@ export default function RobotLab() {
                             setRuns(episodeStats())
                             ep = null
                             setPhase('won')
+                            // #7237: freeze the payout for the won screen
+                            setResult({ score: st.score, goals: { ...st.goals }, left: Math.max(0, Math.ceil((WIN_TICKS - st.tick) / 60)) })
                             watchingRef.current = false; setWatching(false) // #1637 the shift is over — the wheel is yours again
                             audioController.playSweep(440, 880, 0.3)
                         } else if (st.timeout && ep.ticks > 0) {
@@ -743,6 +808,8 @@ export default function RobotLab() {
                             setRuns(episodeStats())
                             ep = null
                             setPhase('lost')
+                            // #7237: freeze the payout for the lost screen
+                            setResult({ score: st.score, goals: { ...st.goals }, left: Math.max(0, Math.ceil((WIN_TICKS - st.tick) / 60)) })
                             watchingRef.current = false; setWatching(false) // #1637 the shift is over
                             audioController.playSweep(300, 110, 0.5)
                         }
@@ -789,7 +856,9 @@ export default function RobotLab() {
             }
             if (phaseRef.current !== 'attract' && sim.tick % 8 === 0) {
                 const s2 = sim.state()
-                setTq({ t: s2.torque, sat: s2.sat, g: s2.gripN, b: s2.budgetN, s: s2.slips, p: s2.gap, h: s2.held, sr: s2.baseStrainN, bd: s2.baseDelta })
+                // #7237: sc/lf/gl ride the same 8-tick sync — the mission clock
+                // (seconds left vs WIN_TICKS), live score, and the goal map.
+                setTq({ t: s2.torque, sat: s2.sat, g: s2.gripN, b: s2.budgetN, s: s2.slips, p: s2.gap, h: s2.held, sr: s2.baseStrainN, bd: s2.baseDelta, sc: s2.score, lf: Math.max(0, Math.ceil((WIN_TICKS - s2.tick) / 60)), gl: s2.goals })
             }
         }
         raf = requestAnimationFrame(loop)
@@ -870,6 +939,7 @@ export default function RobotLab() {
             unexposeGame()
             unmountDbg()
             clearTimeout(ngTimer)
+            clearTimeout(goalFlashTimer) // #7237
             if (window.__robotTest) delete window.__robotTest
             renderer.dispose()
         }
@@ -889,7 +959,19 @@ export default function RobotLab() {
             {phase !== 'attract' && (
                 <div className="pointer-events-none absolute select-none font-mono text-[11px] leading-4 text-emerald-300/90" style={{ top: 'calc(6.5rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12, maxWidth: railInset ? `calc(100% - max(120px, 28%) - 2rem - ${railInset}px)` : 'calc(100% - max(120px, 28%) - 2rem)' }}>
                     <div>ROBOT LAB</div>
-                    <div>PUT THE CRATE IN THE DRAWER · STOW THE CAN · CLOSE UP</div>
+                    {/* #7237 legibility: the prose objective became a live mission
+                        readout — the clock vs WIN_TICKS (amber under 10 s), the
+                        score against the 400-point goal budget, and the six-goal
+                        checklist with the landing flash. Until the first tq sync
+                        (<=8 ticks in) the prose line still carries the task. */}
+                    {tq ? (
+                        <>
+                            <div className={`text-[13px] font-bold leading-5 ${tq.lf <= 10 ? 'text-amber-300' : 'text-emerald-200'}`}>TIME {tq.lf} · SCORE {tq.sc}/{GOAL_TOTAL}</div>
+                            <GoalChips goals={tq.gl} flashKey={goalFlash} />
+                        </>
+                    ) : (
+                        <div>PUT THE CRATE IN THE DRAWER · STOW THE CAN · CLOSE UP</div>
+                    )}
                     <div className="text-slate-500">EPISODES {runs.saved} SAVED · {runs.won} WON</div>
                 </div>
             )}
@@ -952,15 +1034,29 @@ export default function RobotLab() {
                 </div>
             )}
             {phase === 'won' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 font-mono text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 px-4 font-mono text-center">
                     <div className="text-3xl font-bold text-emerald-300">TASKS COMPLETE</div>
-                    <div className="mt-2 text-xs text-slate-300">EPISODE SAVED · PRESS ANY KEY</div>
+                    {/* #7237: the payout — final score, time left, per-goal checklist */}
+                    {result && (
+                        <>
+                            <div className="mt-2 text-sm text-white">SCORE {result.score} · TIME LEFT {result.left}s</div>
+                            <div className="mt-3"><GoalChips goals={result.goals} /></div>
+                        </>
+                    )}
+                    <div className="mt-3 text-xs text-slate-300">EPISODE SAVED · PRESS ANY KEY</div>
                 </div>
             )}
             {phase === 'lost' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 font-mono text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 px-4 font-mono text-center">
                     <div className="text-3xl font-bold text-rose-400">TASK TIMEOUT</div>
-                    <div className="mt-2 text-xs text-slate-300">EPISODE SAVED · PRESS ANY KEY</div>
+                    {/* #7237: how far the shift got — score vs budget, goals landed */}
+                    {result && (
+                        <>
+                            <div className="mt-2 text-sm text-white">SCORE {result.score}/{GOAL_TOTAL} · {Object.values(result.goals).filter(Boolean).length}/{GOAL_ROWS.length} GOALS</div>
+                            <div className="mt-3"><GoalChips goals={result.goals} /></div>
+                        </>
+                    )}
+                    <div className="mt-3 text-xs text-slate-300">EPISODE SAVED · PRESS ANY KEY</div>
                 </div>
             )}
             {paused && <PauseOverlay game={entry} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
