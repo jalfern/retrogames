@@ -40,9 +40,19 @@ export const CFG = {
     enemySpin: 46,                         // ticks your oil steals an enemy's control
     pitPush: 0.8,                          // px/tick the interceptor pits you toward the verge
     rackCd: 36,                            // the rack fires on an interval — a held trigger is not a magazine dump
+    // the weapons factory (#7242 stage 2): the intermission's assembly line.
+    // The line is a conveyor across the top of the screen; weapons enter as
+    // raw parts at facSpawnX and are SHIPPED to the enemy at facShipX. The
+    // factory is the breather between road sections: nothing in it can kill.
+    facLineY: 64,                          // the conveyor's row
+    facLineV: 0.55,                        // px/tick the line feeds the chute
+    facSpawnX: -18,                        // weapons enter off-screen left, as parts
+    facShipX: 234,                         // past this the line has shipped them
     points: {
         laker: 350, rambler: 400, sweeper: 600, killer: 750,
         traffic: 50, heli: 800, boat: 1000, bonus: 2000, crate: 250, stage: 1000,
+        // the factory roster: the enemy's own hardware, built against you
+        rocket: 400, tank: 600, chopper: 800, speedboat: 700,
     },
     distPer: 160, distPts: 5,
 }
@@ -50,6 +60,19 @@ export const CFG = {
 let uid = 0
 // the rack order: vulcan cannon, missiles, smoke screen, oil layer
 export const RACKS = ['gun', 'missile', 'smoke', 'oil']
+
+// The factory roster: what the line builds. hp is the armor contract (the
+// vulcan chews through it), pts the ledger's. Data, like everything else —
+// script.js fires these off the stage clock.
+export const FAC_TYPES = {
+    rocket: { hp: 1, pts: 400 },
+    tank: { hp: 3, pts: 600 },
+    chopper: { hp: 2, pts: 800 },
+    speedboat: { hp: 2, pts: 700 },
+}
+
+// the intermission test — one place says what a factory stage is
+export const isFactory = (g) => STAGES[g.stage] != null && STAGES[g.stage].kind === 'factory'
 
 const E = (g, type, x, y, vy, extra = {}) => {
     const e = { id: `${type}-${uid++}`, type, x, y, vy, t: 0, hp: 1, state: 'run', ...extra }
@@ -59,6 +82,7 @@ const E = (g, type, x, y, vy, extra = {}) => {
 
 export function makeGame(stage = 0) {
     uid = 0
+    const fac = STAGES[stage] != null && STAGES[stage].kind === 'factory'
     return {
         tick: 0, stage, stageT: 0, spawnIdx: 0, d: 0, distMark: 0,
         score: 0, lives: CFG.life, missiles: 0, gunUp: false,
@@ -67,7 +91,13 @@ export function makeGame(stage = 0) {
         bonusT: 0, bannerT: 0,
         player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0, rcd: 0 },
         shots: [], eshots: [], missilesFly: [], oils: [], smokes: [], crates: [], parts: 0,
-        ents: [], boat: { type: 'boat', state: 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 },
+        ents: [],
+        // the factory's assembly line (#7242 stage 2): weapons in build, and
+        // the booked count of the ones the line shipped to the enemy
+        line: [], shipped: 0,
+        // the gunboat stays in its river during an intermission — `gone` for
+        // the whole factory stage, so nothing targets or fires it there
+        boat: { type: 'boat', state: fac ? 'gone' : 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 },
         events: [],
         end: null,
     }
@@ -105,6 +135,43 @@ function spawnScripted(g) {
     }
 }
 
+// The factory's line, fired off the intermission clock: every scripted weapon
+// enters as raw parts at the left end and travels toward the chute. Same
+// contract as the road — the table is the arcade's hand, the sim never rolls.
+function spawnFactory(g) {
+    const st = STAGES[g.stage]
+    while (g.spawnIdx < st.events.length && st.events[g.spawnIdx].t <= g.stageT) {
+        const ev = st.events[g.spawnIdx++]
+        const spec = FAC_TYPES[ev.type] || FAC_TYPES.rocket
+        g.line.push({
+            id: `fac-${ev.type}-${uid++}`, type: ev.type,
+            x: CFG.facSpawnX, y: CFG.facLineY,
+            hp: spec.hp, maxHp: spec.hp, build: 0,
+            state: 'run', t: 0,
+        })
+        g.events.push({ type: 'facspawn', kind: ev.type })
+    }
+}
+
+// The conveyor: weapons travel right, completing as they go. One that reaches
+// the chute is SHIPPED to the enemy — a booked event, a missed opportunity,
+// never a death (the factory is the breather between road sections).
+function stepFactory(g) {
+    const span = CFG.facShipX - CFG.facSpawnX
+    for (const it of g.line) {
+        if (it.state !== 'run') continue
+        it.t++
+        it.x += CFG.facLineV
+        it.build = Math.max(0, Math.min(1, (it.x - CFG.facSpawnX) / span))
+        if (it.x >= CFG.facShipX) {
+            it.state = 'shipped'
+            g.shipped++
+            g.events.push({ type: 'ship', kind: it.type, x: CFG.facShipX, y: CFG.facLineY })
+        }
+    }
+    g.line = g.line.filter((it) => it.state === 'run')
+}
+
 function fireGun(g, p) {
     if (p.cd > 0 || p.lock > 0 || p.spin > 0 || p.dead) return
     p.cd = g.gunUp ? CFG.gunCdUp : CFG.gunCd
@@ -140,8 +207,10 @@ function fireRack(g, p) {
 // Smoke screen: a cloud that hovers in screen space over the drop point.
 // Enemy shots crossing it are annihilated — a defensive answer with a price,
 // never a kill. Your own shots fly through (the cloud is not a wall for you).
+// A road weapon: the factory floor has no enemy fire to answer, so it does
+// not fire there — and spends nothing.
 function fireSmoke(g, p) {
-    if (g.smoke <= 0) return false
+    if (isFactory(g) || g.smoke <= 0) return false
     g.smoke--
     g.smokes.push({ x: p.x, y: PY + 4, r: CFG.smokeR, t: 0 })
     g.events.push({ type: 'smoke', left: g.smoke })
@@ -149,9 +218,10 @@ function fireSmoke(g, p) {
 }
 
 // Oil layer: a slick behind the car. Wheeled enemies that touch it spin once
-// per slick — the player's own oil contract, mirrored onto the road.
+// per slick — the player's own oil contract, mirrored onto the road. A road
+// weapon like smoke: no wheeled enemies on the factory floor, so no firing.
 function fireOil(g, p) {
-    if (g.oilAmmo <= 0) return false
+    if (isFactory(g) || g.oilAmmo <= 0) return false
     g.oilAmmo--
     g.oils.push({ x: p.x, y: PY + 18, w: 38, vy: CFG.scroll, hit: false, mine: true })
     g.events.push({ type: 'oilpop', left: g.oilAmmo })
@@ -197,12 +267,16 @@ function tickPlayer(g, inp) {
         if (inp.r) p.x += CFG.steer
     }
     p.x = Math.max(12, Math.min(210, p.x))
-    if (p.x < 16 || p.x > 204) damage(g, 'wall')
-    if (onRoad(p.x)) p.offT = 0
-    else {
-        p.offT++
-        if (p.offT % 20 === 0) g.events.push({ type: 'rumble' })
-        if (p.offT >= CFG.offMax) damage(g, 'offroad')
+    // the factory floor is safe: the walls and the verge are road hazards,
+    // and the intermission is the breather between road sections
+    if (!isFactory(g)) {
+        if (p.x < 16 || p.x > 204) damage(g, 'wall')
+        if (onRoad(p.x)) p.offT = 0
+        else {
+            p.offT++
+            if (p.offT % 20 === 0) g.events.push({ type: 'rumble' })
+            if (p.offT >= CFG.offMax) damage(g, 'offroad')
+        }
     }
 }
 
@@ -373,14 +447,32 @@ function stepShots(g) {
             g.score += CFG.points.bonus
             g.events.push({ type: 'kill', kind: 'bonus', pts: CFG.points.bonus, x: Math.round(g.bonusX), y: 96 })
         }
+        // the vulcan reaches the factory line: a shot that crosses a weapon
+        // in build chips its armor, and the last chip books the kill
+        for (const it of g.line) {
+            if (it.state !== 'run') continue
+            if (Math.abs(s.y - it.y) < 12 && Math.abs(s.x - it.x) < 11) {
+                s.y = -99
+                it.hp--
+                if (it.hp <= 0) killCredit(g, it)
+                else g.events.push({ type: 'hit', kind: it.type })
+                break
+            }
+        }
     }
-    // missiles home on any vehicle the gun cannot reach — cars, heli, boat
+    // missiles home on any vehicle the gun cannot reach — cars, heli, boat —
+    // and on the factory's line when the intermission is up
     for (const m of g.missilesFly) {
         let best = null, bd = 1e9
         for (const e of g.ents) {
             if (e.state !== 'run' || e.type === 'supporter') continue
             const dd = Math.hypot(e.x - m.x, e.y - m.y)
             if (dd < bd) { bd = dd; best = e }
+        }
+        for (const it of g.line) {
+            if (it.state !== 'run') continue
+            const dd = Math.hypot(it.x - m.x, it.y - m.y)
+            if (dd < bd) { bd = dd; best = it }
         }
         if (g.boat && g.boat.state === 'run') {
             const dd = Math.hypot(RIVER_X - m.x, g.boat.y - m.y)
@@ -411,6 +503,15 @@ function stepShots(g) {
                 m.y = 1e9
                 e.hp = 0
                 killCredit(g, e)
+            }
+        }
+        // the factory line answers to the missile too — one warhead, one weapon
+        for (const it of g.line) {
+            if (it.state !== 'run') continue
+            if (Math.abs(m.y - it.y) < 14 && Math.abs(m.x - it.x) < 12) {
+                m.y = 1e9
+                it.hp = 0
+                killCredit(g, it)
             }
         }
         if (g.boat && g.boat.state === 'run' && Math.abs(m.y - g.boat.y) < 14 && Math.abs(m.x - RIVER_X) < 16) {
@@ -467,21 +568,34 @@ function stepCrates(g) {
 function stepStage(g) {
     const p = g.player
     if (g.phase === 'drive') {
-        g.d += CFG.scroll
-        g.stageT++
-        const mark = Math.floor(g.d / CFG.distPer)
-        if (mark > g.distMark) {
-            g.score += CFG.distPts * (mark - g.distMark)
-            g.events.push({ type: 'dist', pts: CFG.distPts * (mark - g.distMark) })
-            g.distMark = mark
+        // the factory floor does not scroll: no road, no distance points
+        if (!isFactory(g)) {
+            g.d += CFG.scroll
+            const mark = Math.floor(g.d / CFG.distPer)
+            if (mark > g.distMark) {
+                g.score += CFG.distPts * (mark - g.distMark)
+                g.events.push({ type: 'dist', pts: CFG.distPts * (mark - g.distMark) })
+                g.distMark = mark
+            }
         }
-        spawnScripted(g)
+        g.stageT++
+        if (isFactory(g)) spawnFactory(g)
+        else spawnScripted(g)
         if (g.stageT >= STAGES[g.stage].ticks) {
-            g.phase = 'bonus'
-            g.bonusT = 0
-            g.bonusX = undefined
-            g.bonusAlive = false
-            g.events.push({ type: 'bonusstart', stage: g.stage })
+            if (isFactory(g)) {
+                // the clock runs out: the intermission is over, back to the
+                // road. No bonus crossing here — that one belongs to the road.
+                g.score += CFG.points.stage
+                g.events.push({ type: 'stageclear', pts: CFG.points.stage, stage: g.stage })
+                g.phase = 'banner'
+                g.bannerT = 0
+            } else {
+                g.phase = 'bonus'
+                g.bonusT = 0
+                g.bonusX = undefined
+                g.bonusAlive = false
+                g.events.push({ type: 'bonusstart', stage: g.stage })
+            }
         }
     } else if (g.phase === 'bonus') {
         g.d += CFG.scroll * 0.4
@@ -512,6 +626,9 @@ function stepStage(g) {
             g.player.heat = 0
             g.player.lock = 0
             g.boat = { type: 'boat', state: 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 }
+            g.line.length = 0            // the line belongs to the intermission it fed
+            // entering the intermission: the gunboat stays in its river
+            if (isFactory(g)) { g.boat.state = 'gone'; g.shipped = 0 }
             g.smokes.length = 0           // the cloud belongs to the road it was laid on
             g.phase = 'drive'
             g.events.push({ type: 'stage', stage: g.stage })
@@ -540,6 +657,7 @@ export function step(g, inp) {
     if (g.phase !== 'done') {
         if (g.boat && g.boat.state === 'run') updateBoat(g)
         stepEnts(g)
+        if (isFactory(g) && g.phase === 'drive') stepFactory(g)
         stepShots(g)
         stepOils(g)
         stepSmokes(g)
@@ -562,6 +680,8 @@ export function stateHash(g) {
     mix(g.gunUp ? 1 : 0); mix(g.missilesFly.length); mix(g.shots.length); mix(g.oils.length)
     mix(g.rack); mix(g.smoke); mix(g.oilAmmo); mix(g.smokes.length)
     mix(g.ents.length); mix(g.boat ? g.boat.y : 0)
+    mix(g.line.length); mix(g.shipped)
     for (const e of g.ents) { mix(e.y * 0.01 + e.x * 7) }
+    for (const it of g.line) { mix(it.x * 3 + it.hp) }
     return (h >>> 0).toString(16)
 }
