@@ -60,6 +60,15 @@ export const CFG = {
     STRIKE_LUNGE: 1.6,
     STRIKE_LUNGE_T: 10,
     STRIKE_REACH: 44,
+    // ---- stage 3 slice 1 of #7243: the flasks (the 1989 rebuild, ported) ------
+    // Three of the rebuild's five potions land here: 'r' red (one heart back,
+    // capped), '+' large red (a heart AND a max-heart — the reward), 'b' blue
+    // poison (a heart lost; at zero, death by poison). The rebuild's 'f'
+    // (fire aura) and 'u' (water reverse) are honest cuts — the EX grid is one
+    // floor thick and has no water for them to live in. drinkT is animation-
+    // only, as in the rebuild: drinking never locks the input.
+    DRINK_TICKS: 26,
+    FLASK_REACH: 8,        // px of grab slack past the body half-width (rebuild: HW + 8)
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -86,7 +95,8 @@ export function makeGame(levelIndex = 0, opts = {}) {
             grabCD: 0,
             hurtT: 0,
             hp: opts.hp ?? CFG.startHP,
-            maxHP: CFG.startHP,
+            maxHP: opts.maxHP ?? CFG.startHP,
+            drinkT: 0,
             jumpHeld: false,
             deathReason: null,
             // stage 2b: the second verb. strikeT counts the swing's elapsed
@@ -97,6 +107,9 @@ export function makeGame(levelIndex = 0, opts = {}) {
             strikeHeld: false,
             block: false,
         },
+        // stage 3 slice 1: the flasks of the court. Each is a copy of its
+        // glyph — taken is per-run state, the grid itself is never mutated.
+        pots: level.pots.map((pot) => ({ ...pot, taken: false })),
         // stage 2b: the guard post. A guard is patrol-bound to its post, sees
         // the prince along its own floor, winds up before it swings (the
         // telegraph is the whole lesson) and dies in GUARD_HP strikes.
@@ -248,9 +261,15 @@ function land(g) {
 }
 
 function reloadLevel(g) {
-    const fresh = makeGame(g.levelIndex, { clock: g.clock, hp: g.p.maxHP })
+    // death restarts the court — at full health, and with the max-health the
+    // flasks earned (the rebuild keeps bonusMax across deaths and rooms)
+    const fresh = makeGame(g.levelIndex, { clock: g.clock, hp: g.p.maxHP, maxHP: g.p.maxHP })
     g.p = fresh.p
     g.guards = fresh.guards
+    // and the court's flasks come back fresh — the rebuild's loadLevel resets
+    // every pot on every room load, deaths included; the max heart you earned
+    // is the part that stays yours (a second '+' then lifts it again, as there)
+    g.pots = fresh.pots
     g.status = 'play'
     g.statusT = 0
     g.level = fresh.level
@@ -265,9 +284,14 @@ function advance(g) {
         g.status = 'won'
         g.events.push({ type: 'win' })
     } else {
-        const next = makeGame(g.levelIndex + 1, { clock: g.clock })
+        // the next court answers to the health you carry (the rebuild keeps
+        // hp and bonusMax across rooms — a '+' drunk here is still yours there)
+        const next = makeGame(g.levelIndex + 1, { clock: g.clock, hp: g.p.hp, maxHP: g.p.maxHP })
         g.p = next.p
         g.guards = next.guards
+        // the next court brings its own flasks, all fresh — the old court's
+        // pots must not ride along (the rebuild's loadLevel resets them too)
+        g.pots = next.pots
         g.level = next.level
         g.levelIndex = next.levelIndex
         g.W = next.W
@@ -632,6 +656,7 @@ export function step(g, inp = {}) {
     p.jumpHeld = !!inp.jump
     if (p.hurtT > 0) p.hurtT--
     if (p.grabCD > 0) p.grabCD--
+    if (p.drinkT > 0) p.drinkT--
 
     // stage 2b: the second verb. Strike is edge-triggered (X / B) and roots
     // the prince; Block is the grounded Up stance — held inside the guard's
@@ -659,6 +684,31 @@ export function step(g, inp = {}) {
     if (g.status === 'play' && p.state !== 'dying') {
         if (p.y > g.H * CFG.TILE) die(g, 'void')
         else if (spikeAt(g)) die(g, 'spike')
+    }
+
+    // stage 3 slice 1: the flasks. Walking within grab range on the pot's
+    // floor row takes it — the 1989 rebuild's geometry, verbatim: |dx| < the
+    // body half-width plus FLASK_REACH, and |stand − pot.r| ≤ 1, with NO
+    // onGround check (a jump two floors above reads |Δrow| ≥ 2 — clean air,
+    // which is what lets the brain hop the poison; its hop window is measured
+    // against EX's longer jump so the radius crossing happens near the apex).
+    if (g.status === 'play' && p.state !== 'dying') {
+        const stand = Math.floor(p.y / CFG.TILE)
+        for (const pot of g.pots) {
+            if (pot.taken || p.state === 'dying') continue
+            if (Math.abs(p.x - (pot.c + 0.5) * CFG.TILE) < CFG.BODY_W / 2 + CFG.FLASK_REACH &&
+                Math.abs(stand - pot.r) <= 1) {
+                pot.taken = true
+                p.drinkT = CFG.DRINK_TICKS
+                g.events.push({ type: 'flask', kind: pot.type })
+                if (pot.type === 'r') p.hp = Math.min(p.maxHP, p.hp + 1)
+                else if (pot.type === '+') { p.maxHP += 1; p.hp += 1 }
+                else if (pot.type === 'b') {
+                    p.hp -= 1
+                    if (p.hp <= 0) die(g, 'poison')
+                }
+            }
+        }
     }
 
     // stage 2b: the duel. Guards think after the prince moves, and a live
@@ -711,16 +761,17 @@ export function clockText(g) {
 
 export function stateHash(g) {
     const p = g.p
-    const s = `${g.tick}|${g.clock}|${g.status}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}`
+    const s = `${g.tick}|${g.clock}|${g.status}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}`
     let h = 5381
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
     return h >>> 0
 }
 
 // deep enough for the DebugKit's prognosis: the level grid is shared (never
-// mutated), the prince, the guards and the clock are copied, events are dropped
+// mutated), the prince, the guards, the flasks and the clock are copied, events
+// are dropped. The pots are copied per-run — a prognosis must not drink them.
 export function cloneGame(g) {
-    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), events: [] }
+    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), pots: g.pots.map((pot) => ({ ...pot })), events: [] }
 }
 
 export { LEVELS }

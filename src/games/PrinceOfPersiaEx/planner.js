@@ -64,7 +64,20 @@ export function demoInput(d, g) {
     const cAhead = Math.floor((p.x + 34) / T)
     const gap = !solidAt(g, cAhead, Math.floor((p.y + 8) / T)) &&
         !solidAt(g, cAhead, Math.floor((p.y + 56) / T))
-    if ((wall || spike || gap) && d.jumpT <= 0) d.jumpT = 16
+    // … or an untouched poison flask 1–2 tiles ahead on this same floor (stage
+    // 3 slice 1). The 1989 brain hops those on a 2–4 tile window — but EX's
+    // held hop carries ~3.9 tiles (measured: D 187 px, apex 3.3 floors, 52
+    // ticks), so a 4-tile trigger would land the prince ON the vial. Triggering
+    // at ≤2 tiles lands ~91 px past it, and the 18 px pickup radius is crossed
+    // near the apex, two-plus floors up — clean air under the rebuild's row
+    // rule, which EX keeps verbatim.
+    const poison = g.pots.some((pot) => {
+        if (pot.type !== 'b' || pot.taken) return false
+        if (Math.abs(p.y - (pot.r + 1) * T) >= T * 0.5) return false
+        const ahead = pot.c * T + T / 2 - p.x
+        return ahead > T && ahead <= 2 * T
+    })
+    if ((wall || spike || gap || poison) && d.jumpT <= 0) d.jumpT = 16
     if (d.jumpT > 0) { inp.jump = true; d.jumpT-- }
     return inp
 }
@@ -82,8 +95,17 @@ function duelInput(d, g, gd, inp) {
         if (d.jumpT > 0) { inp.jump = true; d.jumpT-- }
         return inp
     }
-    // the riposte: the stunned guard is open — one swing per opening
-    if (gd.state === 'stunned' && d.strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4) {
+    // the riposte: the stunned guard is open — one swing per opening. But the
+    // swing owns the body for 23 ticks (strikeT > 0 locks Block out), and a
+    // guard that wakes in reach re-opens its window 42 ticks after the parry
+    // that stunned it (28 stun + 1 wake + 13 telegraph, all measured). A swing
+    // started with under ~10 ticks of stun left is still in flight when the
+    // window opens — the prince eats the first window tick and parries a tick
+    // late (the guard post's third wind-up, stage 3: stunT=9 cost a heart).
+    // Gate the riposte on a stun that can hold the whole swing; an opening
+    // that closes too fast is answered with Block, as always.
+    if (gd.state === 'stunned' && d.strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4 &&
+        gd.stunT >= 12) {
         inp.strike = true
         d.strikeCD = 30
         return inp

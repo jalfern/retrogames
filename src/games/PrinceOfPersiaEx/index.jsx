@@ -30,6 +30,7 @@ const DEATH_WHY = {
     void: 'THE SHAFT IS BOTTOMLESS',
     spike: 'IMPALED ON THE SPIKES',
     guard: 'CUT DOWN AT THE POST',
+    poison: 'THE BLUE FLASK WAS POISON',   // stage 3 slice 1 of #7243
 }
 
 const PrinceOfPersiaExGame = () => {
@@ -160,6 +161,15 @@ const PrinceOfPersiaExGame = () => {
                 else if (ev.type === 'grab') audioController.playTone(340, 0.06, 'square', 0.08)
                 else if (ev.type === 'climb') audioController.playSweep(300, 460, 0.12, 'triangle', 0.07)
                 else if (ev.type === 'drop') audioController.playSweep(400, 220, 0.1, 'triangle', 0.06)
+                // the flasks (stage 3 slice 1 of #7243): a glug for every drink,
+                // then the verdict — a bright note for red, a rising pair for
+                // the big flask, a sickly fall for the blue one
+                else if (ev.type === 'flask') {
+                    audioController.playSweep(150, 210, 0.07, 'triangle', 0.08)
+                    if (ev.kind === '+') { audioController.playTone(660, 0.09, 'square', 0.09); audioController.playSweep(660, 1180, 0.24, 'triangle', 0.08) }
+                    else if (ev.kind === 'b') audioController.playSweep(320, 70, 0.36, 'sawtooth', 0.11)
+                    else audioController.playTone(784, 0.11, 'square', 0.09)
+                }
                 else if (ev.type === 'hurt') audioController.playSweep(300, 120, 0.22, 'sawtooth', 0.12)
                 // the duel (stage 2b): the guard's growl, his wind-up's rising
                 // tension, the parry's clang, steel on steel, and the fall

@@ -11,6 +11,12 @@
 //   B  hanging banner (cloth simulated from its top row — no collision)
 //   G  guard post (stage 2b of #7243): a guard stands on the floor below it
 //      (same convention as P and E) and patrols from there — steel only
+//   r  red flask (stage 3 slice 1 of #7243): drink to restore one heart,
+//      capped at maxHP — the 1989 rebuild's teaching item
+//   +  large red flask: +1 to maxHP AND one heart restored — the reward item
+//   b  blue poison flask: one heart lost; at zero, death by poison. It sits
+//      where a walker drinks it — the brain measures its own hop over it
+//      (EX's jump carries ~3.9 tiles, so the 1989 hop window does not fit)
 //
 // Depth (stage 2a of #7243): below the bottom row is the VOID, not bedrock —
 // a hole punched in the floor row is a bottomless shaft (the 1989 rebuild
@@ -18,8 +24,10 @@
 // EX's grid is one floor thick, so the shaft IS the hole). Level 1's two-wide
 // gap in its floor row was a staged drop under bedrock; it is now a real pit.
 //
-// The room-flip chains, the mirror image, the Shadow, Jaffar and the hour's
-// full twelve-level run remain stage 2/3.
+// The flasks' other brothers are honest cuts of this slice: the EX grid is
+// one floor thick with no water, so 'f' (fire aura) and 'u' (water reverse)
+// have no EX home yet — the mirror image, the Shadow, Jaffar, the room-flip
+// chains and the hour's full twelve-level run remain later stage-3 slices.
 
 const RAW = [
     {
@@ -33,7 +41,7 @@ const RAW = [
             '..........T...................',
             '..............................',
             '................##............',
-            '.P..............###......E....',
+            '.P...r..........###......E....',
             '#############..###############',
         ],
     },
@@ -54,7 +62,7 @@ const RAW = [
             '.......................T......',
             '..............................',
             '..............................',
-            '.P...##.......^^....##...E....',
+            '.P...##.......^^.+..##...E....',
             '##########..##################',
         ],
     },
@@ -74,7 +82,7 @@ const RAW = [
             '..........T.....................',
             '................................',
             '................................',
-            '.P........##............G.....E.',
+            '.P........##....b.......G.....E.',
             '################################',
         ],
     },
@@ -91,6 +99,7 @@ export function parse(def) {
     const torches = []
     const banners = []
     const guards = []
+    const pots = []
     let start = { c: 1, r: H - 2 }
     let exit = { c: W - 2, r: H - 2 }
     for (let r = 0; r < H; r++) {
@@ -105,6 +114,7 @@ export function parse(def) {
             else if (ch === 'T') torches.push({ c, r })
             else if (ch === 'B') banners.push({ c, r })
             else if (ch === 'G') guards.push({ c, r })
+            else if (ch === 'r' || ch === '+' || ch === 'b') pots.push({ c, r, type: ch })
         }
     }
     // the start must stand on something; the exit must too — fail loudly at
@@ -121,7 +131,14 @@ export function parse(def) {
             throw new Error(`level ${def.name}: guard has no floor under it`)
         }
     }
-    return { name: def.name, W, H, solid, torches, banners, guards, start, exit }
+    // a flask sits on the walkable row — on the floor below it, like P/E/G
+    // (stage 3 slice 1: the 1989 rebuild's potions stand where the prince walks)
+    for (const pot of pots) {
+        if (pot.r + 1 >= H || solid[(pot.r + 1) * W + pot.c] !== 1) {
+            throw new Error(`level ${def.name}: flask has no floor under it`)
+        }
+    }
+    return { name: def.name, W, H, solid, torches, banners, guards, pots, start, exit }
 }
 
 export const LEVELS = RAW.map(parse)
