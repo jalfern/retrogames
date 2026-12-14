@@ -643,8 +643,17 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // (#5701 law), no stranded single-verb tail.
   const renderLegendRow = (items, marker) => {
     if (compact && items.length > 2) {
-      const half = Math.ceil(items.length / 2)
-      return [items.slice(0, half), items.slice(half)].map((line, li) => (
+      // #6817 — compact rows split into two balanced halves so no line
+      // strands a single-verb tail. That law only holds to ~8 items: a
+      // 15-verb sheet row (ULTIMA V) split 8/7 renders an 8-item line wider
+      // than the phone viewport, so a centered nowrap line clips the [KEYS]
+      // marker and the first verbs off the left edge and the tail verbs off
+      // the right. Rows longer than 8 chunk at 4 per line — every line fits
+      // the surface; 8 or fewer keeps the two-halves look unchanged.
+      const chunk = items.length > 8 ? 4 : Math.ceil(items.length / 2)
+      const lines = []
+      for (let i = 0; i < items.length; i += chunk) lines.push(items.slice(i, i + chunk))
+      return lines.map((line, li) => (
         <div key={li} style={{ display: 'flex', justifyContent: 'center', whiteSpace: 'nowrap' }}>
           {line.map(({ ch, pair }, i) => (
             <span key={ch} style={{ whiteSpace: 'nowrap' }}>
