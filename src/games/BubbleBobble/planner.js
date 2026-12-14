@@ -58,8 +58,9 @@ const floatRow = (lv, y) => {
 // the mortal ceiling: 9/9 deaths how=blubba with 1-2 enemies left and a
 // pulppul nearest, on caves 4-6 (the budget-law pin only passed because its
 // "99" lives clamp to maxLives at the first 1UP and retries eventually rolled
-// a lucky phase). But the sweep is a pure sine recursion of gs.tick + phase
-// (sim.js updateEnemies) — player-independent — so it is not a model, it is
+// a lucky phase). But the sweep is a pure sine recursion of the cave clock +
+// phase (sim.js updateEnemies, #7395 — levelT, so every entry presents the
+// same sweep) — player-independent — so it is not a model, it is
 // THE TRUTH: predict it exactly, jump so a flight tick puts the floater in
 // the fire band, and fire when the trap closes. Every geometry below is
 // replicated from sim.js: the jump arc (vy = jumpV on the jump tick, gravity
@@ -74,6 +75,8 @@ const HALF = CELL / 2
 // Floater positions for the next `ticks` ticks: index i = position at the end
 // of tick tick0+i (i=0 is the current position, end of tick tick0-1). Replicates
 // sim.js's float branch exactly — period, amplitude, angry variant, clamps.
+// tick0 is the CAVE clock (gs.levelT, #7395), so the prediction matches the
+// sweep the sim will actually ride on every entry.
 // The angry variant is per-tick (#7335): the rage burst ends at angryUntil
 // and the sweep reverts to the calm period on the same tick the sim's calm
 // check flips e.angry off, so the hunt predicts the boundary exactly.
@@ -290,7 +293,7 @@ function bossJumpThreat(gs, p, boss, horizon = 46) {
 function huntPlan(gs, p, e) {
     if (gs.lv.water && p.inWater) return null
     const grounded = p.onGround
-    const path = floatPath(e, gs.tick, 170)
+    const path = floatPath(e, gs.levelT, 170)
     const arc = huntArc(p, 56)
     // the landing tick: the first one back at/below the start height — the
     // pilot is exposed to the sweep until then, protected after it
@@ -530,7 +533,7 @@ export function decide(gs, idx = 0) {
                 for (const o of free) {
                     if (o === hunt.e) continue
                     if (o.state === 'float') {
-                        const op = floatPath(o, gs.tick, land)
+                        const op = floatPath(o, gs.levelT, land)
                         for (let t = 0; t <= land; t++) {
                             if (Math.abs(op[t].x - p.x) < 14 && Math.abs(op[t].y - arc[t]) < 13) { threatened = true; break }
                         }
@@ -604,7 +607,7 @@ export function decide(gs, idx = 0) {
                     for (const o of free) {
                         if (o.kind === 'boss') continue
                         if (o.state === 'float') {
-                            const op = floatPath(o, gs.tick, horizon)
+                            const op = floatPath(o, gs.levelT, horizon)
                             for (let t = 0; t <= horizon; t++) {
                                 if (Math.abs(op[t].x - p.x) < 14 && Math.abs(op[t].y - arc[t]) < 13) { threatened = true; break }
                             }
@@ -1146,9 +1149,26 @@ function steer(gs, p, pr, pc, tr, tc, inp) {
     // patrolling feet — #7117.)
     const [nk] = path
     const nr = Math.floor(nk / 100), nc = nk % 100
+    // #7395 airborne commitment: the mid-air snap re-plans from the landing
+    // cell EVERY tick, and that cell flips as the pilot crosses a column
+    // boundary mid-jump — the planned leg alternates and the pilot
+    // limit-cycles (the L8 door run: RU/LU/R/L at cols 9-10 for 5000 ticks
+    // under an open door, Blubba collected at ramp 1.45). While airborne,
+    // the horizontal leg commits to the drift already begun (vx is the
+    // previous tick's command) — the gates priced the jump before it
+    // started, so the leg it started is the leg that was chosen. The
+    // vertical leg still reads the path.
+    const air = !p.onGround
+    const drift = () => {
+        if (p.vx > 0.05) inp.right = true
+        else if (p.vx < -0.05) inp.left = true
+    }
     if (nr === pr) {
-        if (nc > pc) inp.right = true
-        else if (nc < pc) inp.left = true
+        if (air) drift()
+        else {
+            if (nc > pc) inp.right = true
+            else if (nc < pc) inp.left = true
+        }
         return
     }
     // vertical leg: jump up (with lateral drift) or drop down
@@ -1168,11 +1188,15 @@ function steer(gs, p, pr, pc, tr, tc, inp) {
         const boss = gs.enemies.find((e) => e.kind === 'boss')
         if (boss && bossJumpThreat(gs, p, boss)) return
         inp.up = true
-        if (nc > pc) inp.right = true
-        else if (nc < pc) inp.left = true
+        if (air) drift()
+        else {
+            if (nc > pc) inp.right = true
+            else if (nc < pc) inp.left = true
+        }
     } else {
-        if (nc !== pc) { if (nc > pc) inp.right = true; else inp.left = true }
-        else inp.down = true
+        if (air) drift()
+        else if (nc !== pc) { if (nc > pc) inp.right = true; else inp.left = true }
+        if (!air && nc === pc) inp.down = true
     }
 }
 
