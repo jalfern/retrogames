@@ -73,6 +73,7 @@ const GAMES = [
     { id: 'whip-candle', path: '/whip-candle' }, // #7415: the Vigil hall, slice 1 — candle, heart, one bonewright
     { id: 'blue-blur', path: '/blue-blur' },
     { id: 'smiley-wall', path: '/smiley-wall' }, // #7420: the vector maze, slice 1 — rooms, one shot, Evil Otto
+    { id: 'armor-optional', path: '/armor-optional' }, // #7417: the two-hit economy, slice 1 — the rampart, the torch, the spikers
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -104,6 +105,10 @@ const PATTERNS = {
     // #7420: the vector maze — walk the rooms, keep the one shot flying.
     // Deaths respawn and the run keeps hashing, contra-style.
     'smiley-wall': (i) => ({ right: i % 47 < 22, left: i % 47 >= 26 && i % 47 < 34, up: i % 53 < 12, down: i % 53 >= 30 && i % 53 < 38, a: i % 23 < 3 }),
+    // #7417: the rampart — walk east, leap the spikers and the pit lips,
+    // throw the arcing torch on its own cadence. Deaths respawn and the run
+    // keeps hashing, contra-style.
+    'armor-optional': (i) => ({ right: i % 47 < 40, left: i % 47 >= 42 && i % 47 < 45, up: i % 61 < 8, b: i % 29 < 2 }),
     qbert: (i) => ({ left: i % 43 < 18 && i % 89 < 50, right: i % 43 >= 20 && i % 43 < 38, up: i % 29 < 14, down: i % 29 >= 15 && i % 29 < 28, a: i % 31 < 2 }),
     'comet-drift': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),
     'comet-drift-hd': (i) => ({ left: i % 43 < 15, right: i % 43 >= 21 && i % 43 < 34, up: i % 59 !== 0, a: i % 11 < 4 }),

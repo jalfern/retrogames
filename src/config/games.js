@@ -256,6 +256,8 @@ const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
 const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
 // THE SMILEY WALL: the vector maze, slice 1 — pure sim + planner + art (#7420).
 const SmileyWallGame = lazy(() => import('../games/SmileyWall'))
+// ARMOR OPTIONAL: the two-hit economy, slice 1 — pure sim + planner + pixel art (#7417).
+const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -2017,5 +2019,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'A Berzerk (Stern, 1980)-style vector maze rebuilt in code at cabinet scale — our own maze, our own cast (#7420). Six neon rooms and the corridors between them, drawn as glowing edge segments on a black void, with a stroke font for every glyph. You are the white runner; the walls are destructible, so every shot can open a shortcut — or a door for something else to walk through. Robots stream in on a cadence: green wanderers, red chasers that walk the maze gradient at you, orange shooters that fire down an open row. Any contact is instant death — the original\'s one-hit law. And if you linger in one room for eight seconds, EVIL OTTO arrives: the bouncing smiley comes through walls, cannot be shot, and is faster than nothing but slower than you. Reach the gate, take the bonus, and the next maze spawns faster. All art and the square-wave voice are synthesized at runtime; the sim is pure and deterministic, and the attract demo is the same autopilot smileywallcheck graduates on — a planner clear is the winnability proof.',
         controls: ['Arrows / d-pad: walk the maze — four ways, no diagonal', 'SPACE / A: FIRE — one shot at a time; it breaks walls and kills robots', 'Evil Otto passes through walls and cannot be shot — keep moving', 'Linger in one room too long and Otto comes (DANGER! DANGER!)', 'Any contact kills — robots, their bolts, Otto. One hit, one life', 'Reach the gate at the bottom-right to clear the maze (+250)', '?: pause and read the rules'],
+    },
+    {
+        path: '/armor-optional',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'THROW', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a two-button platformer: the d-pad walks the rampart and up is the leap, SPACE is the torch — the arcing one-shot weapon, one in flight at a time' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: ArmorOptionalGame,
+        label: 'ARMOR OPTIONAL',
+        theme: 'dark',
+        description: 'A Ghosts \'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet scale — our own knight, our own rampart, our own lines (#7417). The armor IS the health bar: one hit strips the plates and the knight fights on in his red tunic, and the next hit kills — no regen, only the respawn re-plates you. The torch is the weapon and it arcs on a real parabola, spinning, ONE at a time: the next throw waits for the last to land or expire. The rampart is a fixed authored sequence — three walkway segments, two spiked pits, three stone ledges, five spikers on patrols — and holding the gate at the end starts the act over. The attract demo is the planner\'s no-hit clear: a perfect armor economy is the winnability proof, and armorcheck pins every law in plain Node.',
+        controls: ['Arrows / d-pad: walk the rampart — up is the leap', 'SPACE / A: THROW the torch — it arcs, and ONE flies at a time', 'One hit takes the plates; the next hit takes the knight', 'A pit kills whatever it is wearing — armor or no', 'The torch bites a spiker (+150); the gate pays the clear (+1000)', 'Hold the gate and the act starts over', '?: pause and read the rules'],
     },
 ]
