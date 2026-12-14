@@ -16,6 +16,13 @@ export const SFX = {
     ],
     death: [{ k: 'noise', d: 0.4, v: 0.4 }, { k: 'sweep', f0: 420, f1: 30, d: 0.5, w: 'sawtooth', v: 0.3 }],
     clear: [{ k: 'fanfare' }],
+    // slice 3: the act's cry — a war horn rising over a drum click (law 4:
+    // the rampart quickens and the watches take the ledges)
+    loopup: [
+        { k: 'sweep', f0: 98, f1: 196, d: 0.4, w: 'sawtooth', v: 0.2 },
+        { k: 'tone', f: 147, d: 0.22, w: 'square', v: 0.16, delay: 0.1 },
+        { k: 'noise', d: 0.08, v: 0.1 },
+    ],
     // slice 2: the bell's ring (a struck bronze partial pair over a click),
     // the gift's grab (a rising grab), and the shield taking one for the plates
     bell: [

@@ -373,10 +373,12 @@ function paintGate(ctx, gx, tick) {
 }
 
 // The spiker: an iron ball on stubby legs, six spikes, one red eye that
-// faces its crawl. Two leg frames + a bob — it never stands still.
+// faces its crawl. Two leg frames + a bob — it never stands still. Ground
+// or ledge: it stands where its y says (law 4's watches pace the platforms,
+// and the walk cycle keeps pace with the act's quickened march).
 function paintSpiker(ctx, s, camX) {
     const sx = Math.round(s.x - camX)
-    const sy = CFG.GROUND_Y
+    const sy = (s.y ?? CFG.GROUND_Y - 6) + 6
     const bob = (s.animT >> 3) % 2
     const cy = sy - 6 - bob
     // legs
