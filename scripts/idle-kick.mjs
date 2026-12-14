@@ -7,10 +7,15 @@
 // answers one line — `KICK <GAME> <gapIndex>` when flagshipStage() finds
 // unowned honest gaps, `KICK <GAME> <gapIndex> weak` when the flagship stage
 // is spent but the NEVER-DRY rung (#1571) finds a weak game on the whole
-// shelf, and `NONE` only when every gap on every unheld title is owned —
-// then STOP is legal and nobody is kicked.
-// The warden kicks only on KICK. With `qa` as argv[2] it answers for a free QA
-// lane instead (#878): the unowned flagship gap it may take when feedback is dry.
+// shelf, `SCOUT <GAME>` when the written gap list ITSELF is spent (#7294 —
+// Jon: a finite list cannot be a never-dry rung; the lane scouts the named
+// game as a player would and writes the next gaps), and `NONE` only when
+// every gap on every unheld title is owned AND every unlisted game is held
+// by a live lane or declined by Jon's list — the lone legal stop.
+// The warden kicks only on KICK/SCOUT. With `qa` as argv[2] it answers for a
+// free QA lane instead (#878): the unowned flagship gap it may take when
+// feedback is dry. (Scouting is builder-mode only — #7294's context is the
+// forge lanes idling; the QA path keeps its NONE → rung-7 art-pass route.)
 //
 // It fetches the issues itself (gh api): warden.sh forbids stdin, and passing
 // 100 issue bodies as one argument rides the ARG_MAX line. READMEs come from
@@ -21,7 +26,7 @@ import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, heldDirs, ownsGap } from './lib/idle.mjs'
+import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, heldDirs, ownsGap } from './lib/idle.mjs'
 import { parseSettled, settledState, listState } from './lib/settled.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -33,6 +38,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 // Jon-side edit is named, not silently honored.
 let settled = []
 try { settled = parseSettled(readFileSync(join(ROOT, 'scripts/settled.json'), 'utf8')) } catch { settled = [] }
+
+// #7294: the scout record — when each game was last scouted and what it
+// found ({ "<Dir>": { last, found, note } }). Committed next to settled.json;
+// scouting sessions write it, the picker only reads. Same fail-open law:
+// {} on a missing or malformed file rotates on "never scouted"; the LOUD
+// half is scoutcheck, which fails CI on malformed entries.
+let scoutLog = {}
+try { scoutLog = JSON.parse(readFileSync(join(ROOT, 'scripts/scout-log.json'), 'utf8')) } catch { scoutLog = {} }
 
 let issues = []
 try {
@@ -80,10 +93,15 @@ const shelf = parseRegistry(readFileSync(join(ROOT, 'src/config/games.js'), 'utf
 // claimable feedback the QA lane may take the unowned flagship gap itself, instead
 // of idling while the builder is busy on a queued title. Same NONE-on-failure rule.
 const qaMode = (process.argv[2] || '') === 'qa'
+// #7294: one heldDirs computation serves both builder rungs (weakest + scout).
+const builderHeld = heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa')))
 const stage = qaMode
     ? qaIdleStage({ issues, gapsByGame, settled })
     : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled })
-      || weakestStage({ games: shelf, qaIssues, heldDirs: heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa'))), settled })
+      || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled })
+      // #7294: the written gap list is spent — scout instead of stopping.
+      // Builder mode only (see the header): the QA path keeps its NONE.
+      || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog })
 
 // #7248 visibility: when the answer is NONE, name the listed games that WOULD
 // have been candidates — a listed flagship/shelf game with an unowned gap. The
@@ -92,7 +110,12 @@ const stage = qaMode
 // warden can carry the reason onto the pulse from the same single call —
 // "the lane found nothing" then reads as Jon's list declining the game, not
 // as a dead shelf.
-const verdict = stage ? `KICK ${stage.game} ${stage.index}${stage.weak ? ' weak' : ''}` : 'NONE'
+// #7294: the scouting stage answers `SCOUT <GAME>` — no gap index: the
+// session writes the gaps itself (LANES.md rung 6), so there is nothing to
+// point at yet. The warden kicks on SCOUT* exactly like KICK*.
+const verdict = stage
+    ? (stage.scout ? `SCOUT ${stage.game}` : `KICK ${stage.game} ${stage.index}${stage.weak ? ' weak' : ''}`)
+    : 'NONE'
 if (!stage && settled.length) {
     const named = []
     const unowned = (name, gaps) => (gaps || []).some((x) => !ownsGap(qaIssues, name, x))
