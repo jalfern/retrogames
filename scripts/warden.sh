@@ -334,10 +334,19 @@ main() {
                       # (slotlive.mjs matches it in the last 200 chars — same
                       # window here) AND a write within slotlive's 45-min log
                       # cap (DEFAULT_LOG_CAP_MIN; an older tail is history).
-        local f="${1:-}" age
+                      # $1 is the launcher's SYMLINK (forge.sh/forge-qa.sh
+                      # ln -sf at session start — the link's mtime is the
+                      # START, not the last write) and BSD stat does not
+                      # follow links: stat the link and the cap measures the
+                      # session's AGE, so a >45-min session's provable death
+                      # never fires and the record holds the finished lane the
+                      # full 90 min (#7273). Resolve with :A first; slotlive's
+                      # statSync follows the link for free.
+        local f="${1:-}" r age
         [[ -n "$f" && -s "$f" ]] || return 1
-        tail -c 200 "$f" | grep -qE 'session exit=[0-9]' || return 1
-        age=$(( $(date +%s) - $(stat -f %m "$f") ))
+        r="${f:A}"
+        tail -c 200 "$r" | grep -qE 'session exit=[0-9]' || return 1
+        age=$(( $(date +%s) - $(stat -f %m "$r") ))
         (( age <= 2700 ))
     }
     gh_lane_live() {  # $1 = lane id (a|b|c|d|studio|mini|mini2|gpu3090|builder),
