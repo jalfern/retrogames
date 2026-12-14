@@ -20,7 +20,7 @@ import {
     PAL, makeTex, propMat, tileBox, tilePlane, rng, makeRaccoon, animRaccoon, makeSky,
     makeCardboardBox, makeDumpster, makeTrashCan, makeTrashBag, makeCrate, makePallet,
     makeLamppost, makeBush, makePuddle, makeFence, makeWindow, makeFireEscape, makeAC,
-    makeHydrant, makeAwning, makeRooftopGear, makeMoon, makeWashingLine,
+    makeHydrant, makeAwning, makeRooftopGear, makeMoon, makeWashingLine, makeCityRing,
 } from './art.js'
 
 // Rain is a square point sprite, so the streak has to be drawn inside a square canvas.
@@ -94,6 +94,26 @@ export function makeAlley(o = {}) {
     group.add(doorGlow); flicker.push(doorGlow)
     const winD = makeWindow(1.2, 1.2, 0.5); winD.position.set(-1.4, 3.4, -6.02); group.add(winD)
 
+    // #7316 gap 4: the lit windows were lone flat quads — an amber rectangle
+    // pinned to a wall with no light in the air around it. One additive halo quad
+    // per lit room, on the room's own facing, gives the glow a falloff; the wall
+    // wash stays the point lights' job, and the flicker contract (userData.pane)
+    // is untouched.
+    const haloMat = new THREE.MeshBasicMaterial({
+        map: makeTex('glow'), color: PAL.amber, transparent: true, opacity: 0.4,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    })
+    for (const [x, y, z, s, ry] of [
+        [2.05, 4.6, -2.2, 2.6, -Math.PI / 2],   // winA — the bright one on the brick face
+        [2.05, 8.4, -4.6, 2.0, -Math.PI / 2],   // winC
+        [-1.4, 3.4, -5.95, 2.2, 0],             // winD on the shopfront
+    ]) {
+        const h = new THREE.Mesh(new THREE.PlaneGeometry(s, s), haloMat)
+        h.position.set(x, y, z)
+        h.rotation.y = ry
+        group.add(h)
+    }
+
     // Fire escape silhouette on the brick face (its deck runs out along -X)
     const fe = makeFireEscape(3)
     fe.position.set(2.12, 0, 2.6); fe.rotation.y = -Math.PI / 2
@@ -149,6 +169,13 @@ export function makeAlley(o = {}) {
     // ---- sky / rain / motes -------------------------------------------------
     const sky = makeSky(seed)
     group.add(sky)
+
+    // The city past the block (#7316 gap 4): the orbit camera used to see the
+    // rooftops end in flat black. A fog-wrapped ring of lit towers plus a horizon
+    // haze band gives the frame a mid-band — the town carries on, the way a real
+    // night does. Seeded off the alley seed but on its own stream, so the diorama
+    // layout never moves.
+    group.add(makeCityRing(seed + 21, { rIn: 20, rOut: 56, n: 34 }))
 
     // Rain as LineSegments, not Points: a point sprite is always square, and a square
     // raindrop reads as snow. Two verts per drop, dropped and recycled on CPU — at

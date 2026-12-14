@@ -317,6 +317,21 @@ function buildTex(key, a) {
             void S
             return wrap(c)
         }
+        // Soft radial light bloom: one white falloff sprite, tinted by whatever
+        // material colour a halo wears. Under additive blending black reads as "no
+        // light", so the gradient falls to pure black at the rim — a halo is light
+        // with a falloff, not a quad with a border (#7316 gap 4).
+        case 'glow': {
+            const S = 128, c = canvasOf(S, S)
+            const ctx = c.getContext('2d')
+            const g = ctx.createRadialGradient(S / 2, S / 2, 1, S / 2, S / 2, S / 2)
+            g.addColorStop(0, 'rgba(255,255,255,1)')
+            g.addColorStop(0.22, 'rgba(255,255,255,0.5)')
+            g.addColorStop(0.55, 'rgba(255,255,255,0.14)')
+            g.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+            return wrap(c)
+        }
         // Soft wet patch: a radial fade, so a puddle is a stain rather than a polygon.
         case 'puddle': {
             const S = 64, c = canvasOf(S, S)
@@ -1117,6 +1132,128 @@ export function makeWindow(w = 1, h = 1.2, glow = 1) {
     const barV = new THREE.Mesh(box(0.05, h, 0.02), mat('bar', { color: 0x12171b, roughness: 1 }))
     barV.position.z = 0.08; g.add(barV)
     g.userData.pane = pane
+    return g
+}
+
+/**
+ * The city that carries on past the block (#7316 gap 4). A night frame used to
+ * end at its own rooftops: past the last wall the frame went flat black, which
+ * reads as "the game ran out", not "it is night over a town". Two depth bands
+ * of fog-wrapped tower silhouettes rise out of a horizon haze band, each band
+ * carrying window grids on its map-facing side — and every lit room wears a
+ * soft additive halo, so distance light reads as light with a falloff instead
+ * of a flat quad pinned on the void. Visual only: the caller places the ring
+ * far outside the sim's world, and nothing in it casts or receives a shadow.
+ */
+export function makeCityRing(seed = 5, o = {}) {
+    const R = rng(seed)
+    const g = new THREE.Group()
+    const rIn = o.rIn ?? 32, rOut = o.rOut ?? 76
+    const N = o.n ?? 30
+    const nearGeos = [], farGeos = []
+    const coolPins = [], warmPins = []
+    const coolHalo = [], warmHalo = []
+    for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2 + (R() - 0.5) * 0.24
+        const d = rIn + R() * (rOut - rIn)
+        const th = 6 + R() * 22
+        const tw = 4 + R() * 6, td = 4 + R() * 6
+        const bx = Math.cos(a) * d, bz = Math.sin(a) * d
+        const tg = new THREE.BoxGeometry(tw, th, td)
+        tg.applyMatrix4(new THREE.Matrix4().makeTranslation(bx, th / 2 - 0.1, bz))
+        ;(d < (rIn + rOut) / 2 ? nearGeos : farGeos).push(tg)
+        // Window grid on the map-facing side; most rooms dark — a fully lit grid
+        // is a Christmas tree, a city is the rooms that happen to be on.
+        const yaw = Math.atan2(-bx, -bz)
+        const nx = Math.sin(yaw), nz = Math.cos(yaw)
+        const tx = -nz, tz = nx
+        const cols = 2 + Math.floor(R() * 3)
+        const rows = 2 + Math.floor(th / 7)
+        for (let cx = 0; cx < cols; cx++) {
+            for (let ry = 0; ry < rows; ry++) {
+                if (R() > 0.3) continue
+                const warm = R() < 0.6
+                const off = (cols > 1 ? cx / (cols - 1) - 0.5 : 0) * tw * 0.55
+                const hy = th * (0.16 + 0.68 * (rows > 1 ? ry / (rows - 1) : 0.5))
+                const px = bx + nx * (td * 0.5 + 0.06) + tx * off
+                const pz = bz + nz * (td * 0.5 + 0.06) + tz * off
+                const pg = new THREE.PlaneGeometry(0.5, 0.72)
+                pg.applyMatrix4(new THREE.Matrix4().compose(
+                    new THREE.Vector3(px, hy, pz),
+                    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
+                    new THREE.Vector3(1, 1, 1)))
+                ;(warm ? warmPins : coolPins).push(pg)
+                ;(warm ? warmHalo : coolHalo).push([px, hy, pz, yaw, warm ? 4.2 : 3.2])
+            }
+        }
+    }
+    const towerMat = (name, color) => new THREE.MeshStandardMaterial({ name, color, roughness: 1, metalness: 0, envMapIntensity: 0.4 })
+    const addBatch = (geos, material) => {
+        if (!geos.length) return
+        const m = new THREE.Mesh(batch(geos.map((geo) => ({ geo, matrix: new THREE.Matrix4() }))), material)
+        m.castShadow = false
+        m.receiveShadow = false
+        g.add(m)
+    }
+    // Silhouettes must sit DARKER than the sky band behind them: at this fog
+    // density a "fog-wrapped" tower blends to almost the dome's own value and the
+    // skyline disappears into the void it was meant to fill. Night reads as mass
+    // against light, so the bands go near-black and let fog lift only their edges.
+    addBatch(nearGeos, towerMat('cityNear', 0x0a141d))
+    addBatch(farGeos, towerMat('cityFar', 0x060d15))
+    for (const [geos, name, color, inten] of [
+        [coolPins, 'cityPinCool', PAL.cityCool, 2.2],
+        [warmPins, 'cityPinWarm', PAL.sodium, 2.6],
+    ]) {
+        if (!geos.length) continue
+        const m = new THREE.Mesh(batch(geos.map((geo) => ({ geo, matrix: new THREE.Matrix4() }))),
+            new THREE.MeshStandardMaterial({ name, color: 0x0a141d, emissive: color, emissiveIntensity: inten, roughness: 0.6, metalness: 0 }))
+        g.add(m)
+    }
+    // Halos: additive quads on the facing wall, one batch per temperature — the
+    // falloff lives in the 'glow' texture, so no light budget is spent per room.
+    // Quads, not point sprites: a halo is light falling on the air in front of a
+    // window, and it must share the window's own facing or it reads as a sticker.
+    const haloBatch = (list, name, color, opacity) => {
+        if (!list.length) return
+        const items = list.map(([x, y, z, yaw, s]) => {
+            const pg = new THREE.PlaneGeometry(s, s)
+            pg.applyMatrix4(new THREE.Matrix4().compose(
+                new THREE.Vector3(x, y, z),
+                new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
+                new THREE.Vector3(1, 1, 1)))
+            return { geo: pg, matrix: new THREE.Matrix4() }
+        })
+        const m = new THREE.Mesh(batch(items), new THREE.MeshBasicMaterial({
+            name, map: makeTex('glow'), color, transparent: true, opacity,
+            blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+        }))
+        m.castShadow = false
+        m.receiveShadow = false
+        g.add(m)
+    }
+    haloBatch(warmHalo, 'cityHaloWarm', PAL.sodium, 0.5)
+    haloBatch(coolHalo, 'cityHaloCool', PAL.cityCool, 0.38)
+    // Horizon haze: an open band at ROOFTOP height, not at the waterline. The
+    // attract frame's visible sky is the strip above the shopfront — a glow
+    // sitting at y=0 never reaches it, and the mid-band went back to void.
+    // Sodium low in the band fading to nothing at its top: the towers write
+    // depth in front of it, so silhouettes read against the glow and the glow
+    // shows only where there is sky.
+    const hc = canvasOf(8, 128)
+    const hctx = hc.getContext('2d')
+    const hg = hctx.createLinearGradient(0, 128, 0, 0)
+    hg.addColorStop(0, 'rgba(122,92,60,0.55)')
+    hg.addColorStop(0.4, 'rgba(62,86,110,0.34)')
+    hg.addColorStop(0.75, 'rgba(30,50,70,0.14)')
+    hg.addColorStop(1, 'rgba(10,21,34,0)')
+    hctx.fillStyle = hg; hctx.fillRect(0, 0, 8, 128)
+    const haze = new THREE.Mesh(
+        new THREE.CylinderGeometry(rOut + 6, rOut + 6, 26, 32, 1, true),
+        new THREE.MeshBasicMaterial({ map: wrap(hc), transparent: true, side: THREE.BackSide, depthWrite: false, fog: false })
+    )
+    haze.position.y = 17
+    g.add(haze)
     return g
 }
 
