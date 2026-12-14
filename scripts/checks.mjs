@@ -85,6 +85,9 @@ export const SCOPES = {
   // carvable craters, pod + disc schedules. craterhopcheck is Node-only
   // (laws + traversability solver + mutants in one script).
   craterhop: { dirs: ['src/games/CraterHop'], lint: ['lint:craterhop'], checks: [['craterhopcheck', true]], smoke: [] },
+  // TOYBOX GP (#7425): the kitchen-table circuit — pure sim + planner, so
+  // toyboxcheck is Node-only and static carries no browser leg.
+  toyboxgp: { dirs: ['src/games/ToyboxGP'], lint: ['lint:toybox'], checks: [['toyboxcheck', true]], smoke: [] },
   // CHAIN REACTION (#7426): the falling-pair puzzler — pure sim, pinned chain
   // table, scripted demo waterfall. chainreactioncheck is Node-only (laws +
   // mutants in one script), so static carries no browser leg.

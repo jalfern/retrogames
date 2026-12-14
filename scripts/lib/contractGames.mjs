@@ -79,6 +79,7 @@ const GAMES = [
     { id: 'lean-machine', path: '/lean-machine' }, // #7424: the lean-and-weave bike, slice 1 — the dusk ribbon
     { id: 'armor-optional', path: '/armor-optional' }, // #7417: the two-hit economy, slice 1 — the rampart, the torch, the spikers
     { id: 'crater-hop', path: '/crater-hop' }, // #7423: the Moon Patrol-style side-scroller, slice 1 — jeep, carvable craters, pods, disc
+    { id: 'toybox-gp', path: '/toybox-gp' }, // #7425: the kitchen-table circuit, slice 1 — one track, one rival
     { id: 'chain-reaction', path: '/chain-reaction' }, // #7426: the falling-pair puzzler, slice 1 — the first chain
 ]
 const TICKS = 600
@@ -115,6 +116,11 @@ const PATTERNS = {
     // charge (34-tick bursts so tiers 1–3 all get exercised), occasional hop.
     // Deaths respawn and the run keeps hashing, contra-style.
     'whip-candle': (i) => ({ left: i % 43 < 12 && i % 89 !== 0, right: i % 43 >= 20 && i % 43 < 34, down: i % 53 >= 30 && i % 53 < 38, a: i % 41 < 34, b: i % 211 === 0 }),
+    // #7425: the kitchen-table circuit — throttle held, a gentle weave through
+    // the corridor, one drift burst per five seconds. The car must keep moving:
+    // the lap clock is the law, and a patterned driver that stalls proves
+    // nothing about the drive.
+    'toybox-gp': (i) => ({ up: true, left: i % 240 < 40, right: i % 240 >= 160 && i % 240 < 200, a: i % 300 === 0 }),
     'blue-blur': (i) => ({ right: i % 47 < 42, a: i % 59 < 4 }),
     // #7422: the torus — wander the eight ways and fire steadily. Deaths are
     // legal: the scatter + respawn keep ticks flowing and the hashes

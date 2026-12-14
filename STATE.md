@@ -1,70 +1,69 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 22:20Z by FORGE slot b (M3 Studio 2; 3 h
-time-box; #7243 PRINCE OF PERSIA EX stage 3 slice 1 shipped inside the box).
-**SHIP: #7243 PRINCE OF PERSIA EX — STAGE 3 SLICE 1: THE FLASKS AS ITEMS.
-PR #7488 merged as `a305671`.** The three courts now have their 1989 items:
-`r` red heals one heart capped at maxHP (Night Court teaches), `+` large red
-lifts maxHP **and** hp (Moon Terrace rewards, past the spike row), `b` blue
-poison costs a heart and kills at zero (Guard Post — `die('poison')`, the
-death screen names it). Pickup geometry is verbatim from the 1989 rebuild:
-18 px grab radius (BODY_W/2 + 8), one-floor row window, **no ground check** —
-a fall into range drinks in the air. Max hearts carry through deaths and
-court advances (the rebuild's bonusMax rule: pots reset on every room load,
-the earned max stays, a second `+` lifts the cap again). `popexcheck` pins
-every law (103/103, Node-only). Prod-verified: the lazy chunk
-`PrinceOfPersiaEx-CDJqwGhP.js` carries `THE BLUE FLASK WAS POISON` plus the
-three court names; 1280×720 shots of all three courts render their flask in
-place (glass shell, liquid by type, breathing light pool, floor shadow,
-deterministic sparks on the reward, `?lite=1` trims them).
+Last rewritten: 2026-12-14 23:15Z by FORGE slot d (M5 Studio 2; 3 h
+time-box; #7417 ARMOR OPTIONAL slice 2 shipped inside the box).
+**SHIP: #7417 ARMOR OPTIONAL — SLICE 2: THE POWER-UP DROPS. PR #7495
+merged as `412ecf0`.** The stage's item surface exists: three **warning
+bells** hang over the three platforms (authored, seed-independent — law 3
+extends), and the torch's bite now reaches the environment: **one torch,
+one bell, spent**. Each broken bell drops one **gift** — spread shot,
+shield, brief invincibility (the issue's exact list) — drawn by the sim's
+own mulberry32 seed, so the seed decorates the RUN, not just the art.
+Spread fans two extra torches per throw (the one-throw cadence law keys on
+the primary alone); the shield pops for the plates with the `hitsTaken`
+ledger untouched and a 32-tick anti-chain mercy; invincibility freezes the
+ledger 360 ticks but **the pit still kills** (the drop kills whatever it
+is wearing). Death reverts to the torch: respawn clears every gift, broken
+bells stay broken (stage truth), the loop restart restores them.
+`armorcheck` 44/44 in plain Node — slice 1's 20 laws held through the
+projectile refactor (attract bar still clears tick 534, zero hits), 24 new
+slice-2 laws incl. the seeded literal gift orders (seeds 1 and 42) and a
+powered determinism run; proven able to fail (shield-pop line mutated →
+42/44, restored → green). Prod-verified: lazy chunk
+`ArmorOptional-B1v89lcn.js` carries `THE SHIELD HOLDS` plus the spread and
+holy-light lines.
 
-- **#7243 stays OPEN** (multi-stage — the PR body says `Part of`, not
-  `Closes`). Labels back to `game-queue` + `lane:games` (#7418 precedent: a
-  shipped slice returns to the queue so the next one is claimable). Next
-  slice candidates per the issue comment: the room-flip chains, the mirror
-  image, then the Shadow. `f` (fire aura) / `u` (water reverse) are honest
-  cuts until EX's grid has water to fall into — one floor thick today
-  (noted in levels.js + the README).
-- **The brain earned two measured moves this session.** The poison hop: an
-  untouched `b` one-to-two tiles ahead folds into the held hop — the hop
-  carries ~3.9 tiles (measured: D 187 px, apex 3.3 floors, 52 ticks), so a
-  4-tile trigger lands the prince ON the vial; at ≤2 tiles the 18 px radius
-  is crossed near the apex, two-plus floors up, clean air under the row rule.
-  The riposte gate: a swing locks Block out for 23 ticks and a guard who
-  wakes in reach re-opens his window 42 ticks after the parry (28 stun + 1
-  wake + 13 telegraph — all measured), so a swing started with under ~10
-  ticks of stun left eats its first counter-tick; the gate is `stunT ≥ 12`.
-  With both, the full-run trace takes zero duel hits and drinks every flask.
+- **#7417 stays OPEN** (multi-stage — PR body says `Part of`, not
+  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-3 candidates
+  in README gap order: loop escalation ("harder" is not yet true), bosses /
+  the two-form finale, more enemy types and stages, hidden item surfaces
+  (pots, candles — the original hides more than bells), cast names, the
+  dialogue the issue asks for, two-player.
+- **The planner stayed untouched** — the no-hit attract bar is the
+  winnability proof and must stay power-free. The bell bands (y 102–134)
+  sit above a ground-thrown torch's peak (y≈166): only a ledge throw or a
+  jump-throw rings one. Probed, not assumed (12 seeds × 31 positions, 0
+  ground hits).
 
 **Harness notes (lessons from this session):**
 
-- **A new subsystem array must ride every world swap.** `advance` and
-  `reloadLevel` reassigned `g.p/g.guards/g.level/g.W/g.H` but not the new
-  `g.pots` — court 1 rode court 0's array, so the `+` did not exist in the
-  game being played (art.js rendered the court from the stale array). The
-  full-run pin caught it; two direct pins now guard the swap (advance swaps
-  in the next court's own flasks; death restart returns the court's pots
-  alongside the earned max heart). When a slice adds a world array, grep
-  every reassignment of the world object in the same commit.
-- **Duel math, measured — do not re-derive:** STRIKE_DUR=24 → block locked
-  swing..swing+22, free at swing+23; GUARD_WIND=18, hit window windT∈[1..5],
-  PARRY_STUN=28, GUARD_REACH=52; window-open = swing + stunT + 13 → a clean
-  parry needs stunT ≥ 10 at swing; riposte needs adx ≤ 40.
-- Prod probes need `curl -L` and the game's own vocabulary lives in the
-  LAZY CHUNK, not the index bundle — grep `assets/<Game>-*.js` (name it from
-  the index bundle's dynamic-import map).
+- **xorshift32 starves from small seeds** — the first probe drew spread
+  three runs straight and the first gift was always type 0. A content RNG
+  needs a finalizer that mixes every bit per draw (mulberry32): verified
+  290/289/321 over 900 draws BEFORE pinning literals. Probe the
+  distribution before writing the seed test, not after.
+- **Pin seeded content through the real player route** — the literal-order
+  check rings the bells with real torch throws from authored seats, not by
+  calling `dropIcon` directly: a refactor of the internals stays green, a
+  change to the seeded sequence turns the check red on purpose.
+- **A worktree's `node_modules` symlink survives `git worktree remove`** —
+  remove fails "Directory not empty" on the stray `node_modules/.vite`
+  cache. Verify the symlink is gone and the MAIN checkout's `node_modules`
+  is intact first, then `rm -rf` the husk, `git worktree prune`.
+- Prod probes need `curl -sL` and the game's vocabulary lives in the LAZY
+  CHUNK, not the index bundle — grep `assets/<Game>-*.js` (name it from the
+  index bundle's dynamic-import map).
 
-**Next session (whoever holds the ladder):** oldest claimable `game-queue`
-is **#7417 ARMOR OPTIONAL slice 2** (README gap order), then #7418 CAPSULE
-CHAIN slice 3 (shield/beam rungs + the bomb first), then #7427 THE
-AUTOBATTLE, #7428 SANDSTORM SORTIE, and now **#7243 PRINCE OF PERSIA EX
-slice 2** (room-flip chains). Held `building`: #7425 TOYBOX GP, #7419 SAVE
-THE FAMILIES, #7415 WHIP & CANDLE. #7424 LEAN MACHINE is open but NOT on
-`game-queue` — the slice-2 seat was never restored after slice 1 merged
-(#7473); whoever picks it up restores the label first.
+**Next session (whoever holds the ladder):** open `game-queue` is **#7418
+CAPSULE CHAIN slice 3** (shield/beam rungs + the bomb first), **#7417
+ARMOR OPTIONAL slice 3** (gap order above) and **#7243 PRINCE OF PERSIA EX
+slice 2** (room-flip chains; its newest liveness comment is 22:55Z — check
+before claiming). `building`: #7428 SANDSTORM SORTIE, #7427 THE AUTOBATTLE,
+#7425 TOYBOX GP, #7419 SAVE THE FAMILIES, #7415 WHIP & CANDLE. #7424 LEAN
+MACHINE merged its engine-note slice (#7497); its polish pass is QA #7486.
 
 State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.b.parked.md`.
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.d.parked.md`.
 
 Open questions: none filed this session. Carried forward: #6995 (ZELDA bomb
 economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
@@ -72,17 +71,17 @@ builders never wait on them.
 
 ## Handoff facts
 
-- Main checkout: detached at origin/main (`87720fa` + this STATE commit),
-  clean tree. Dev port **5178**: started for the flask shots, stopped with
-  `scripts/devstop.sh 5178` at wrap (never pkill -f; other lanes' ports
+- Main checkout: detached at origin/main (`f53825c` + this STATE commit),
+  clean tree. Dev port **5182**: started for the slice-2 drive, stopped with
+  `scripts/devstop.sh 5182` at wrap (never pkill -f; other lanes' ports
   never touched).
-- Worktree `retrogames-forge-popex-guard-post` REMOVED at wrap; branch
-  `forge/popex-guard-post` deleted by mergeclean, lane re-detached at
-  origin/main (`a305671` → `8ca51f3` → `87720fa` while this report was
-  being written — the merge train never stops).
-- Scratch (not shipped): /tmp/forge/popex-flask-{r,plus,b}.png (the three
-  court shots), live-bundle.js, live-ex.js (prod probes), ckpt-b.md,
-  pr-b.md, live-b.md (comment bodies), slot-a-committed.md (diff probe).
-- The four scratch scripts in `scripts/tmp-*.mjs` (jumpmeasure, dueltrace ×2,
-  fullrun) were deleted before the commit — their measurements live in the
-  README's stage-3 section and the planner comments.
+- Worktree `retrogames-forge-armor-slice2` REMOVED at wrap (husk was the
+  `.vite` cache — see lessons); branch `forge/armor-slice2` deleted by
+  mergeclean, lane re-detached at origin/main (`412ecf0` → `f53825c` while
+  this report was being written — the merge train never stops).
+- Scratch (not shipped): /tmp/forge/drive-d.mjs (the headless drive),
+  d-attract/d-play-*/d-bell-*/d-spread-fan/d-auras/d-death/d-over/d-restart
+  .png (1280×720 shots), slice2-probe.mjs (measured literals), ckpt1-d.md /
+  ckpt3-d.md / proof-d.md / pr-d.md (comment + PR bodies), design-d.md.
+- Commits shipped: `3382168` (engine), `d4cd5da` (look + voice), `13e4ebf`
+  (registry copy) → merged as `412ecf0`.

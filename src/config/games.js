@@ -269,6 +269,8 @@ const LeanMachineGame = lazy(() => import('../games/LeanMachine'))
 const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 // CRATER HOP: the Moon Patrol-style side-scroller, slice 1 — pure sim + planner (#7423).
 const CraterHopGame = lazy(() => import('../games/CraterHop'))
+// TOYBOX GP: the kitchen-table circuit, slice 1 — pure sim + planner + art (#7425).
+const ToyboxGPGame = lazy(() => import('../games/ToyboxGP'))
 // CHAIN REACTION: the falling-pair puzzler, slice 1 — pure sim + jelly art (#7426).
 const ChainReactionGame = lazy(() => import('../games/ChainReaction'))
 
@@ -2103,8 +2105,8 @@ export const GAMES = [
         component: ArmorOptionalGame,
         label: 'ARMOR OPTIONAL',
         theme: 'dark',
-        description: 'A Ghosts \'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet scale — our own knight, our own rampart, our own lines (#7417). The armor IS the health bar: one hit strips the plates and the knight fights on in his red tunic, and the next hit kills — no regen, only the respawn re-plates you. The torch is the weapon and it arcs on a real parabola, spinning, ONE at a time: the next throw waits for the last to land or expire. The rampart is a fixed authored sequence — three walkway segments, two spiked pits, three stone ledges, five spikers on patrols — and holding the gate at the end starts the act over. The attract demo is the planner\'s no-hit clear: a perfect armor economy is the winnability proof, and armorcheck pins every law in plain Node.',
-        controls: ['Arrows / d-pad: walk the rampart — up is the leap', 'SPACE / A: THROW the torch — it arcs, and ONE flies at a time', 'One hit takes the plates; the next hit takes the knight', 'A pit kills whatever it is wearing — armor or no', 'The torch bites a spiker (+150); the gate pays the clear (+1000)', 'Hold the gate and the act starts over', '?: pause and read the rules'],
+        description: 'A Ghosts \'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet scale — our own knight, our own rampart, our own lines (#7417). The armor IS the health bar: one hit strips the plates and the knight fights on in his red tunic, and the next hit kills — no regen, only the respawn re-plates you. The torch is the weapon and it arcs on a real parabola, spinning, ONE at a time: the next throw waits for the last to land or expire. Three warning bells hang over the ledges — ring one with the torch and it drops a gift: the spread shot (the fan rides every throw), the shield (it takes one hit for the plates), or brief invincibility — the gifts ride the seed, and death takes them all back. The rampart is a fixed authored sequence — three walkway segments, two spiked pits, three stone ledges, five spikers on patrols — and holding the gate at the end starts the act over. The attract demo is the planner\'s no-hit clear: a perfect armor economy is the winnability proof, and armorcheck pins every law in plain Node.',
+        controls: ['Arrows / d-pad: walk the rampart — up is the leap', 'SPACE / A: THROW the torch — it arcs, and ONE flies at a time', 'Ring the bells over the ledges — the gifts ride the seed', 'One hit takes the plates; the next hit takes the knight', 'The shield takes one hit for you; holy light takes nothing — but the pit takes everyone', 'A pit kills whatever it is wearing — armor or no', 'The torch bites a spiker (+150); the gate pays the clear (+1000)', 'Hold the gate and the act starts over', '?: pause and read the rules'],
     },
     {
         path: '/crater-hop',
@@ -2119,6 +2121,22 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first slice of the crater hop — a Moon Patrol (Atari, 1980)-style side-scroller rebuilt in code at cabinet scale, wholly our own: our jeep, our purple pods, our pale disc, drawn at the original\'s 320×180 with smoothing off. The law of the original is the law here: the ground is the game. Every pod blast and every disc bomb CARVES a crater into a seeded heightmap, so the terrain you jump from is the terrain the last explosion left — craters change the next jump. The jeep runs on the surface with a climb-rate limit (a crater wall slammed mid-fall is death), launches off rims with the slope\'s kick, and lands on a damped suspension. Pods erupt on a deterministic schedule and fire at your current position; the disc crosses on another schedule and drops bombs that carve. Shoot the pods (+100), shoot the disc (+200), reach the world\'s end (+500) and the next level regenerates the map. Three lives; the sim is pure and deterministic — the same pads hash-for-hash the same run — and the attract demo is the same autopilot craterhopcheck graduates on: a planner clear of the world is the winnability proof.',
         controls: ['Arrows / d-pad: drive — left brakes, right runs', 'SPACE / A: JUMP — the parabola is physics, not a toggle', 'X / FIRE: the cannon — pods and the disc both die to it', 'Craters are permanent: every blast changes the next jump', 'A crater wall slammed mid-fall kills — jump the rims', 'Reach the world\'s end to clear the level (+500)', '?: pause and read the rules'],
+    },
+    {
+        path: '/toybox-gp',
+        // d-pad steers, ✕ drifts — the thumb seams Micro Machines-era racers
+        // ran on; the game reads no second face button, so the pad shows one.
+        footer: 'none',
+        pad: { layout: 'dpad', buttons: [], aLabel: 'DRIFT', analog: false, supports: ['dpad', 'full'], reason: 'top-down racing wants a direction and one verb: the d-pad drives, ✕ drifts (the tile lets go); full offered #4323 sweep, nothing lost — the keyboard carries the same four arrows + SPACE' },
+        builtBy: 'forge',
+        genre: 'racing',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: ToyboxGPGame,
+        label: 'TOYBOX GP',
+        theme: 'dark',
+        description: 'The shelf\'s first top-down racer, in the spirit of Micro Machines (Midway/Codon, 1995) — wholly our own: two little toy cars on a kitchen table, the track a tile runner\'s path laid across the wood, the walls the clutter itself (the pencil, the steaming mug, the book stack, the die). Three laps, one CPU rival whose racing line is a deterministic pure-pursuit drive — the seed picks its mood, so the same seed always races the same rival. The lap clock is the law: it runs only for you and resets only at the line — let it die and the race is over, and the rival, racing on, will take the flag. One turbo bolt sits on the circuit at 45% of the lap; grab it for a pinned 90-tick boost, and it returns on a pinned 600-tick clock. Bumping trades impulses — the walls bite first. 3…2…1…GO! locks the grid, the walls are a provable corridor (scripts/toyboxcheck.mjs audits containment, the racing line, the turbo timing and the clock law in plain Node), and the sim is pure and deterministic — the same pads hash-for-hash the same run. Slice 1 is the issue\'s named first slice: one track, one rival; more circuits, items and the two-player keyboard option are the README\'s honest gaps, one slice each.',
+        controls: ['ARROWS: steer — UP the throttle, DOWN the brake', 'SPACE / ✕: DRIFT — hold through a corner and the tile lets go', 'GRAB the turbo bolt — +100 and a 1.5s boost; it returns on a 10s clock', 'Cross the line before the lap clock dies — it resets only at the line', 'Three laps: cross first to take the flag (place 1)', 'Bump the rival if you dare — the walls bite first', 'Attract: the autopilot races the table — any key or tap takes the seat', '?: pause and read the rules'],
     },
     {
         path: '/chain-reaction',
