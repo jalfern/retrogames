@@ -10,8 +10,9 @@
 // every row.
 //
 // Tactics, in order: when Baron von Blubba is on screen and the door is open,
-// run for it (he phases through walls at 2.05 — faster than any walk — so the
-// door is the only answer, and a dodge only delays the inevitable); dodge a
+// run for it (he phases through walls at 1.3 — faster than any walk — so the
+// door is the only answer for a foot player, and a dodge only delays the
+// inevitable); dodge a
 // close free enemy by rolling the REAL sim forward; pop a trapped bubble —
 // cheap ballistic hops when the geometry is kind, the same real-sim rollout
 // when it is not. Pop order is deadline-aware: slack = escape countdown minus
@@ -128,8 +129,10 @@ export function decide(gs, idx = 0) {
             let score = 0
             let diedAt = -1
             let lastDoor = 0
-            // Blubba moves at 2.05 — faster than any walk — so a 30-tick
-            // lookahead is too short to route around him: roll 45.
+            // Blubba moves at 1.3 — faster than any walk — so a 30-tick
+            // lookahead is too short to route around him: roll 45 (the
+            // rollout reads his live position, so the deeper roll stays
+            // correct under the chase law, just more conservative).
             for (let k = 0; k < 45; k++) {
                 step(c, roll(cand))
                 const cp = c.players[idx]
@@ -160,8 +163,9 @@ export function decide(gs, idx = 0) {
     //    candidate input (the Spy Hunter lesson: hand-drawn threat models lose
     //    to the actual box) — keep the candidate that survives longest and
     //    stays far from enemies. Blubba is deliberately NOT a dodge trigger:
-    //    he phases through walls at 2.05, so dodging only delays a death the
-    //    door (tactic 1) or a fast clear is the answer to. Walkers are too:
+    //    he phases through walls at 1.3 — faster than any walk — so dodging
+    //    only delays a death the door (tactic 1) or a fast clear is the
+    //    answer to. Walkers are too:
     //    the sim pins them to their span row and contact kills at |dy|<13, so
     //    a walker two rows down cannot touch you — dodging it by Euclidean
     //    distance was the Level-1 stall (the pilot paced row 8 above a row-10

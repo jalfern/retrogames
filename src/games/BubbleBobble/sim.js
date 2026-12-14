@@ -18,7 +18,10 @@
 //     warning leads him by hurryTicks. The linger clock — and everything
 //     derived from it — pauses only while a chain is live, a trapped
 //     bubble waiting for a pop: that is thinking, not stalling. He is
-//     unkillable; the door is the only answer.
+//     unkillable; the door is the only answer. His speed is a pinned
+//     fairness law (#7275): walkSpd < blubbaSpd < fastSpd — faster than
+//     any walk, so stalling still costs a life; slower than the green
+//     power, so a thinking player answers the chase instead of fleeing it.
 //   - the door opens when the roster is dead; walk in to take the level.
 //     100 levels -> win. Bosses (every 20th) need three bubble hits.
 
@@ -39,7 +42,11 @@ export const CFG = {
     flameV: 3, flameLife: 40, flamePts: 200,
     fruitLife: 540, letterLife: 420, powerLife: 600,
     respawn: 120, invuln: 150, clearPause: 150,
-    blubbaSpd: 2.05, hurryTicks: 90,
+    // The chase law (#7275): walkSpd (1.1) < blubbaSpd < fastSpd (1.55).
+    // 1.3 is strictly between — pinned by bobcheck's inequality check and
+    // two step() replays. The old 2.05 outran EVERY player speed, which
+    // made arrival a death sentence: it punished thinking, not stalling.
+    blubbaSpd: 1.3, hurryTicks: 90,
     extraLife: 20000, maxLives: 6,
     bossHp: 3, bossHitPts: 500, bossDiveSpd: 1.8,
 }

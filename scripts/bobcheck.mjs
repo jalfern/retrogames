@@ -14,14 +14,15 @@
 //              bubble hits; the door opens only when the roster is empty;
 //              max-size bubbles block walking; platforms are one-way (jump
 //              up through, drop down with down); a HURRY UP! warning leads
-//              von Blubba, who is unkillable — even lightning
+//              von Blubba, who is unkillable — even lightning; his speed is
+//              the pinned chase law walkSpd < blubbaSpd < fastSpd (#7275)
 //   win      : testbed clears level 100 -> end 'win'
 //   pilot    : seed 0 clears >= 1 level within its lives (3 + the 20k 1up);
 //              survives the lives-1 slack; the proven run's score equals its
 //              event ledger and its deaths equal the lives played (#7153)
 //   co-op    : two players drive without error and bank kills
 //   determinism : same seed twice -> identical digest
-// `-- --mutate` re-plants seven fixed bugs in fresh child processes; each MUST die.
+// `-- --mutate` re-plants eight fixed bugs in fresh child processes; each MUST die.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -446,6 +447,61 @@ function walkIntoAndPop(gs) {
     ok(Math.abs(p.y - (FIELD_Y0 + 8 * CELL - 8)) < 2, 'DOWN drops THROUGH the platform onto the one below', `y=${p.y.toFixed(0)}`)
 }
 
+// ------------------------------------------------------------- chase law ----
+console.log('chase law (#7275)')
+{
+    // The law itself: von Blubba must be faster than any walk (stalling still
+    // costs a life) and slower than the green power (a thinking player can
+    // answer the chase). The old 2.05 broke the second half — arrival was a
+    // death sentence for every player speed, punishing thinking, not stalling.
+    ok(CFG.walkSpd < CFG.blubbaSpd && CFG.blubbaSpd < CFG.fastSpd,
+        'walkSpd < blubbaSpd < fastSpd',
+        `walk=${CFG.walkSpd} blubba=${CFG.blubbaSpd} fast=${CFG.fastSpd}`)
+
+    // Replay rig: real arrival on level 0 (lingerT forced to blubbaNext), one
+    // far zenchan kept alive so the door stays closed, items cleared — the
+    // chase is the only dynamic under test. The sim is deterministic (zero
+    // Math.random after seeding), so these are measured numbers, taken
+    // through the REAL step():
+    //   green runner (fastSpd 1.55): gap 37.4 -> 92.3 by tick 120 (+54.9),
+    //     first death tick 237 (the dumb runner pins itself at the right wall)
+    //   foot runner (walkSpd 1.1):  gap 37.4 -> 31.4 by tick 120 (-6.0),
+    //     caught at tick 251 — stalling is still taxed, just answerably
+    const replay = (power, ticks) => {
+        const g = makeGame(0)
+        g.lives = 9
+        const pl = g.players[0]
+        g.items = []; g.bubbles = []
+        pl.invuln = 0
+        if (power) pl.power = power
+        const far = g.enemies.filter((e) => e.y > 200)
+        g.enemies = far.length ? [far[far.length - 1]] : []
+        g.lingerT = g.blubbaNext // real arrival: the HURRY UP window is past
+        step(g, {})
+        const b = g.blubbas[0]
+        const d0 = Math.hypot(b.x - pl.x, b.y - pl.y)
+        let deathAt = -1
+        const gaps = {}
+        for (let t = 0; t < ticks; t++) {
+            step(g, { right: true })
+            const ev = g.events.find((e) => e.type === 'death')
+            if (ev) { deathAt = t; break }
+            g.events.length = 0
+            if (g.levelPhase !== 'play') break
+            gaps[t + 1] = g.blubbas[0] ? Math.hypot(g.blubbas[0].x - pl.x, g.blubbas[0].y - pl.y) : -1
+        }
+        return { d0, deathAt, gaps }
+    }
+
+    const green = replay('green', 120)
+    ok(green.deathAt < 0, 'a green runner is never caught inside 120 ticks', `deathAt=${green.deathAt}`)
+    ok(green.gaps[120] - green.d0 >= 25, 'the green power opens the gap (measured +54.9)', `d0=${green.d0.toFixed(1)} d120=${green.gaps[120].toFixed(1)}`)
+
+    const foot = replay(null, 360)
+    ok(foot.deathAt >= 0 && foot.deathAt < 300, 'a foot runner IS caught — stalling still costs a life (measured tick 251)', `deathAt=${foot.deathAt}`)
+    ok(foot.gaps[120] < foot.d0 - 3, 'the foot gap shrinks from the first ticks (measured -6.0)', `d0=${foot.d0.toFixed(1)} d120=${foot.gaps[120].toFixed(1)}`)
+}
+
 // ----------------------------------------------------------------- pilot ----
 console.log('pilot')
 {
@@ -520,6 +576,7 @@ if (process.argv.includes('--mutate')) {
         ['Blubba clock runs during chains', SIM, '    if (!gs.bubbles.some((b) => b.trapped)) {', '    if (true) {'],
         ['bubbles stick to the side walls', SIM, 'if (b.vx < 0) b.vx = -b.vx * 0.5', 'b.vx = 0'],
         ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28', 'b.vx = 0'],
+        ['Blubba outruns the green power', SIM, 'blubbaSpd: 1.3,', 'blubbaSpd: 2.05,'],
     ]
     const files = {}
     let died = 0
