@@ -140,6 +140,63 @@ export const SCOPES = {
   skyhook: { dirs: ['src/games/SkyhookSalvage'], lint: [], checks: ['skyhookcheck', ['skyhookcheck', true]], smoke: [] },
 };
 
+// #6193 part 1: the mutant legs a PR can afford. A game PR already pays its
+// scope's lints + checks in `static`; the legs below ALSO measure under the
+// ~2-minute runner budget, so ci.yml's static job re-proves them on the PR
+// itself — #6191's art.js mutants only surfaced at the nightly, after the
+// change had merged, and the forge froze on a red main. Now the break reds
+// the PR.
+//
+// Timing sweep 2026-12-14 (every mutant leg in the table, run on a lane box
+// shared with other lanes — an upper bound; the GH runner is slower per
+// core). Marking line, deliberately conservative: green + <= 40 s here,
+// which is <= ~100 s on the runner — under the issue's ~2-minute budget with
+// room for variance. Nightly-only, measured (the issue's "say so"):
+// grindcheck / gauntletcheck / joustcheck / goldentracecheck / smashcheck /
+// pacmancheck / froggercheck / stompcheck — >= 75 s (capped, true time
+// unknown); tetrischeck 72 s, skywardcheck 67 s, dugcheck 64 s, mystcheck
+// 60 s, attractcheck 45 s, bobcheck 42 s — over the line. The platform legs
+// (muteguardcheck 2.2 s, keycheck 9.0 s) stay nightly too: the issue asks for
+// touched GAMES' legs, and muteguardcheck's unmutated audit already gates
+// every PR (#1808). Promote a leg here when a sweep shows room under the
+// budget — the selftest below keeps the table honest meanwhile.
+// Keyed by scope key; ciscope --selftest pins every entry to a real
+// [alias, true] leg of the named scope, so it cannot rot.
+export const PR_MUTATES = {
+  lode: ['lodecheck'],
+  archery: ['archerycheck'],
+  dog: ['dogfightcheck'],
+  sweep: ['sweepcheck'],
+  paper: ['papercheck'],
+  tendeep: ['tendeepcheck'],
+  firecrew: ['firecrewcheck'],
+  hunter: ['huntercheck'],
+  excite: ['excitecheck'],
+  qbert: ['qbertcheck'],
+  gauntlet: ['replaycheck'],
+  tempest: ['tempestcheck'],
+  outrun: ['outruncheck'],
+  lander: ['landercheck'],
+  pong: ['pongcheck'],
+  rogue: ['roguecheck'],
+  rally: ['rallycheck', 'rallylinkcheck'],
+  marbleRush: ['rollercheck'],
+  skyhook: ['skyhookcheck'],
+  lem: ['recmethods'],
+  bob: ['recmethods'],
+};
+
+// The PR-eligible mutant aliases for a set of scope keys — 'all' (the
+// fan-out classify() uses for shared code) takes every table leg. Deduped,
+// table order. ci.yml's static job loops this list.
+export function prMutatesFor(keys) {
+  const out = [];
+  const add = (list) => { for (const a of list ?? []) if (!out.includes(a)) out.push(a); };
+  if ((keys ?? []).includes('all')) { for (const list of Object.values(PR_MUTATES)) add(list); return out; }
+  for (const k of keys ?? []) add(PR_MUTATES[k]);
+  return out;
+}
+
 // #1575: the explicit manual park. A check script that joins scripts/ with a
 // package.json alias must face its own audit — ciscope --selftest fails if an
 // aliased scripts/*check.mjs is in NEITHER a scope above (some scope's

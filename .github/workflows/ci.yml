@@ -2,8 +2,10 @@ name: CI
 
 # #601: a PR pays only for what it changed.
 #   scope   — git diff -> gate list (scripts/ciscope.mjs + scripts/checks.mjs)
-#   static  — REQUIRED check. Scoped lints/checks, no `--mutate` (those run
-#             nightly). Docs/scripts-only PRs: selftest + nothing else —
+#   static  — REQUIRED check. Scoped lints/checks, plus the touched game's
+#             mutant legs when PR_MUTATES (scripts/checks.mjs) measures them
+#             under the ~2-min runner budget (#6193); the over-budget legs
+#             run nightly. Docs/scripts-only PRs: selftest + nothing else —
 #             except pinned text (#1387): editing a file a check reads raw
 #             (scripts/telemetry.sh etc) faces that check in this very PR.
 #             muteguardcheck's wiring audit also always runs (#1808): a
@@ -30,6 +32,7 @@ jobs:
       docs: ${{ steps.scope.outputs.docs }}
       keys: ${{ steps.scope.outputs.keys }}
       shared: ${{ steps.scope.outputs.shared }}
+      mutate: ${{ steps.scope.outputs.mutate }}
     steps:
       - uses: actions/checkout@v7
       - name: Changed files -> gate list
@@ -54,6 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KEYS: ${{ needs.scope.outputs.keys }}
+      MUTATES: ${{ needs.scope.outputs.mutate }}
     steps:
       - uses: actions/checkout@v7
       # Drift detector: every alias in scripts/checks.mjs must exist and the
@@ -391,6 +395,27 @@ jobs:
         if: needs.scope.outputs.docs != 'true'
       - run: npm run pwacheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #6193: a PR that touches a game also re-proves that game's mutant legs
+      # — the ones the PR_MUTATES table (scripts/checks.mjs) measures under the
+      # ~2-minute runner budget. #6191's art.js mutants only surfaced at the
+      # nightly, after merge, and froze the forge on a red main; now the break
+      # reds THIS job. Quarantine-aware (#2176: same skip wrapper the
+      # watchpill/attract steps use); the over-budget legs stay nightly-only
+      # (run-checks.mjs replays them with mutants ON). Last step on purpose:
+      # a cheap scoped failure above skips the slow legs.
+      - name: Touched-game mutant legs (#6193)
+        if: needs.scope.outputs.docs != 'true'
+        run: |
+          list=$(node -e 'const a = JSON.parse(process.env.MUTATES || "[]"); if (!Array.isArray(a)) throw new Error("MUTATES is not a list"); for (const x of a) console.log(x)') || exit 1
+          for a in $list; do
+            echo "::group::$a -- --mutate"
+            if node scripts/lib/quarantine.mjs skip "$a -- --mutate"; then
+              echo "::endgroup::"
+              continue
+            fi
+            npm run "$a" -- --mutate || exit 1
+            echo "::endgroup::"
+          done
 
   # Advisory (branch protection requires only `static`). Scoped per #601; the
   # full set replays nightly. ~10 s of checking per included game.
