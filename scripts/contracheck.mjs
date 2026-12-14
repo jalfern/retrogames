@@ -5659,10 +5659,19 @@ const browser = await launch()
 // pixels. Inversion proof: bandana red on the FEET line mid-arc — impossible
 // for the static tuck this gap shipped with (the head sat at -31 all flight).
 // Arm law by DIFFERENCE: two identical seeded hops (same seed, so the same
-// rollT stream — rotating limbs, flicker cadence and background cancel) that
-// differ only in held aim; dark gun ink above the pivot on the AIM-UP hop but
-// not the flat hop proves the barrel stays at the live aim while the body
-// turns — the sprite keeps matching the logical state.
+// rollT stream — rotating limbs and background cancel) that differ only in
+// held aim; dark gun ink above the pivot on the AIM-UP hop but not the flat
+// hop proves the barrel stays at the live aim while the body turns — the
+// sprite keeps matching the logical state.
+// #7013: the mean counts ONLY frames where the hero is actually drawn. The
+// spawn-grace respawn flicker (inv=120 ticks, art.js drawPlayer's first line,
+// a 4-on/4-off blink keyed to the global tick) hides the WHOLE sprite for
+// half of the window, and the blink phase relative to the hop shifts with
+// fps — that, not the box, is what made the raw mean machine-dependent (the
+// issue box read up 3.5/3.7 on slot c where this box reads 4.7). Arm-skin
+// pixels are the visibility marker: the gun arm is drawn on every path that
+// does not early-return, so vis>0 ⟺ drawPlayer ran, and the gated mean is
+// stub-ink-only — machine-invariant by construction.
 {
     const hp = await openGame(browser, { url: `${BASE}/contra`, hook: '__contraTest', start: true, wait: 300 })
     const hErrs = []
@@ -5680,6 +5689,9 @@ const browser = await launch()
             // blue-leading test separates steel #20242c/#3c4650 from bark- and
             // leaf-darks, which run green-warm: b < g).
             const GUN = (r, g, b) => r < 70 && g < 80 && b > r + 6 && b > g + 4 && b < 120
+            // C.skin #e8b88f — the ONE warm-skin test that passes nothing else
+            // in the palette (tank g=231, band g=59, sand r=180 all fail).
+            const SKIN = (r, g, b) => r > 200 && g > 140 && g < 220 && b > 100 && b < 180
             const count = (x0, y0, w, h, test) => {
                 const d = c.getContext('2d').getImageData(Math.round(x0 * k), Math.round(y0 * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))).data
                 let n = 0
@@ -5695,11 +5707,25 @@ const browser = await launch()
                 if (p.roll > 0 && !p.onGround) {
                     air++
                     const cx = p.x - p.cam, cy = p.y
-                    // ArrowUp alone aims straight up (ax=0) — the barrel stub
-                    // stands OVER the body centre, x -2..+6, rows -33..-22.
-                    // Boots (cold dark too) sweep this box identically on both
-                    // arm-states, so the mean difference is the held barrel.
-                    frames.push({ roll: p.roll, redBelow: count(cx - 10, cy - 7, 20, 9, RED), gunAbove: count(cx - 2, cy - 33, 8, 12, GUN) })
+                    // ArrowUp alone aims straight up (ax=0): the stub runs
+                    // x -1..0, rows -31..-29 (art.js gun arm, drawn unrotated).
+                    // The box keeps ONLY the stub-exclusive band rows -32..-30
+                    // (#7013): around the (0,-15) somersault pivot the rotating
+                    // boots top out at row -28.4 and the rotating eye at -29.3,
+                    // so neither can ever enter it. The old 8x12 box caught
+                    // their sweep as ~2.5px of flat-hop noise (measured on the
+                    // issue box: up 3.5 vs flat 2.5 — the noise ate the 1.5
+                    // margin). The stub pixels in this band are fully covered —
+                    // no anti-aliasing — so the signal is machine-invariant and
+                    // the mean difference is the held barrel and nothing else.
+                    // #7013: `match` — the frame's OWN key state must agree
+                    // with the arm-state being captured. captureHop fires
+                    // keydown after evaluate starts, so a lost keydown would
+                    // otherwise fold a flat hop into the up mean (measured:
+                    // one lost hop cost exactly 25% of the mean, 4.0 -> 3.0).
+                    // Aim is purely pad-driven every tick (sim.js aimFrom),
+                    // so keys.u IS the aim this frame drew.
+                    frames.push({ roll: p.roll, redBelow: count(cx - 10, cy - 7, 20, 9, RED), gunAbove: count(cx - 2, cy - 32, 4, 3, GUN), vis: count(cx - 2, cy - 20, 8, 4, SKIN), match: (!!p.keys.u) === up })
                 } else if (air > 0) { resolve(frames); return }
                 if (performance.now() - t0 > 4000) { resolve(frames); return }
                 requestAnimationFrame(grab)
@@ -5731,12 +5757,21 @@ const browser = await launch()
     }
     const invFrames = (f) => f.reduce((a, x) => a + (x.redBelow >= 5 ? 1 : 0), 0)
     const invMax = (f) => Math.max(0, ...f.map((x) => x.redBelow))
-    const gunMean = (f) => { const s = f.filter((x) => x.roll >= 8); return s.length ? s.reduce((a, x) => a + x.gunAbove, 0) / s.length : 0 }
+    // #7013: roll>=8 keeps the arc past the take-off crouch; vis>0 keeps the
+    // spawn-flicker frames (hero not drawn) out of the mean; match keeps a
+    // hop whose keydown never landed out of the other arm's mean — see the
+    // block comment. The 4-frame floor is a sanity gate, not a signal
+    // promise: the gated signal is a constant (stub rows fully covered on
+    // every drawn frame), so even a handful of samples decide it.
+    const sig = (f) => f.filter((x) => x.roll >= 8 && x.vis > 0 && x.match)
+    const visMean = (f) => { const s = sig(f); return s.length ? s.reduce((a, x) => a + x.gunAbove, 0) / s.length : 0 }
+    const visN = (f) => sig(f).length
     const ok = upFrames.length >= 12 && flatFrames.length >= 12 &&
+        visN(upFrames) >= 4 && visN(flatFrames) >= 4 &&
         invFrames(upFrames) >= 1 && invFrames(flatFrames) >= 1 &&
-        gunMean(upFrames) >= gunMean(flatFrames) + 1.5
+        visMean(upFrames) >= visMean(flatFrames) + 1.5
     r.check('#3035 live somersault: band-in-the-feet-line frames appear on both arm-states (the body turns whatever the arrows do), and the AIM-UP hops carry dark barrel ink above the pivot that the flat hops do not (body turns, aim does not)',
-        ok, `up=${upFrames.length}f inv=${invFrames(upFrames)}(max ${invMax(upFrames)}) gun=${gunMean(upFrames).toFixed(1)} | flat=${flatFrames.length}f inv=${invFrames(flatFrames)}(max ${invMax(flatFrames)}) gun=${gunMean(flatFrames).toFixed(1)}`)
+        ok, `up=${upFrames.length}f/${visN(upFrames)}vis inv=${invFrames(upFrames)}(max ${invMax(upFrames)}) gun=${visMean(upFrames).toFixed(1)} | flat=${flatFrames.length}f/${visN(flatFrames)}vis inv=${invFrames(flatFrames)}(max ${invMax(flatFrames)}) gun=${visMean(flatFrames).toFixed(1)}`)
     r.check('#3035 somersault legs: zero page errors', hErrs.length === 0, hErrs.join(' | '))
     await hp.close()
 }
