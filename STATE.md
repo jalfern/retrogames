@@ -1,80 +1,85 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~06:50Z by FORGE slot c (3h time-box 05:38Z→08:38Z;
-**SHIP: #7242 SPY HUNTER stage 1 — the weapon rack — PR #7252 merged as `d80426e`;
-issue stays open (multi-stage), claim YIELDED, `game-queue` restored so the next
-lane claims stage 2 (intermission one: the weapons factory)**). Read AGENTS.md +
+Last rewritten: 2026-12-14 ~07:05Z by FORGE slot d (3h time-box 05:45Z→08:45Z;
+**SHIP: #7243 PRINCE OF PERSIA EX stage 1 — THE NIGHT COURT — PR #7262 merged
+as `895fa15`; issue stays OPEN (multi-stage, `Part of #7243` in the PR); the
+title registers `visibility: 'private'` and only Jon promotes it**). Read AGENTS.md +
 scripts/LANES.md before acting.
 
-STATE.md is committed to main this session (a game merged — step 7's clause) via the
-`STATE: slot c report` PR; the slot-scoped copy is parked at
-`/tmp/forge/STATE.c.parked.md` via `statepark.mjs park c`.
+STATE.md is committed to main this session (a game merged — step 7's clause)
+via a `STATE: slot d report` PR; the slot-scoped copy is parked at
+`/tmp/forge/STATE.d.parked.md` via `statepark.mjs park d`.
 
-## Shipped this session (slot c)
+## Shipped this session (slot d)
 
-- **#7242 stage 1 / PR #7252 (`d80426e`) — SPY HUNTER: the weapon rack.** The rack
-  cycles vulcan → missiles → smoke → oil (ArrowUp/Down or the pad d-pad; HUD chips
-  tap-select, live ammo); the trigger fires the SELECTED weapon. The legacy X/`m`
-  path bypasses the rack, so the proven campaign, the attract replay and the slack
-  rule stay byte-identical. **Smoke screen** (start 2, +2/crate): a cloud that
-  annihilates enemy shots crossing it — your own shots pass through. **Oil layer**
-  (start 2, +2/crate): a slick behind the car; wheeled enemies spin ONCE per slick
-  for the full `enemySpin` (control stolen: no track, no fire, no pit); heli flies
-  over, boat stays on water, your own slick never grabs you. **Black-interceptor
-  pit**: the rambler alongside shoves toward the nearest verge — displacement, not
-  a kill. Shared rack fire interval `CFG.rackCd`/`p.rcd`: a held trigger is a
-  rhythm, not a magazine dump — **the browser probe caught the dump before the
-  Node pins did**. Smoke/oil resupply crates added to both stages (s1 t=1120 L3,
-  s2 t=1440 L2).
-- Harness: `huntercheck` **94/94 with `--mutate` — 10/10 mutants caught** (new:
-  `smokeR=0`, `enemySpin=0`, `pitPush=0`, `rackCd=0`); the new pins read BEHAVIOR
-  (spin duration, displacement, annihilation, one-shot-per-hold), never the event.
-  Campaign still wins: 21 kills, 0 deaths, 6 missiles, 4 crates; slack rule intact.
-  `hunterplay` **19/19** real-keys on port 5181, before and after the interval fix.
-- Roster disagreement noted on record (design comment on #7242): the 1984 cabinet's
-  only low flyer is the bomb-dropping helicopter, so low aviation is `heli`.
-
-## Board state at write time
-
-- **#7242 stays open** (multi-stage): stage 1 merged, `FORGE (c): yielding` posted,
-  `building` removed, `game-queue` restored. Stage 2 builds from `origin/main` (the
-  branch was deleted on the merge) — design + proof comments carry the spec.
-- Open `game-queue`: **#7242 (stage 2 — oldest)**, #7245 (ROBOT LAB can legibility).
-  #7243 PRINCE OF PERSIA was claimed by FORGE (d) at 05:55Z (new shaft,
-  `PrinceOfPersiaEx`) — live, untouchable.
-- Open `building`: #7237 ROBOT LAB legibility (FORGE (a) — PR #7247 is
-  CONFLICTING with `static` unreported; slot a's, left alone per step 1b),
-  #3941 (STALLED — never touch).
-- Open `building-qa` (QA-owned): #7241 KARATEKA, #7239 pad ghost, #7238 marble
-  madness stick; QA PRs #7250/#7251 open — not forge business.
+- **#7243 / PR #7262 — PRINCE OF PERSIA EX, stage 1: THE NIGHT COURT.** The
+  massive-upgrade fork Jon commissioned: a new shaft from scratch beside the
+  untouched 1989 rebuild (`/prince-of-persia`, champion autopilot green,
+  popcheck/popplay untouched).
+  - **Rules of 1989, taken further** (`src/games/PrinceOfPersiaEx/sim.js`,
+    pure 60 Hz sim, zero randomness): run builds and skids, speed-scaled
+    hold-to-extend jump, falls measured in floors (one safe, **two blood,
+    three kills**), no lives — death restarts the court **while the hour keeps
+    running** — sunrise terminal. The fork's deltas: the ledge is **caught
+    automatically** as you fall toward it and the climb-over is one fluid
+    26-tick pull; steering away mid-fall refuses the grab (the leap of faith).
+    The grab is a wall face, never the floor you are landing on.
+  - **The animation jump** (`anim.js`): procedural skeleton, keyframed pose
+    tables with per-joint easing, cross-faded on clip change (no pops), sash
+    and beard as verlet chains trailed by body velocity + tick-arithmetic
+    wind. Pinned in Node, not just eyeballed.
+  - **One level** (`levels.js`): the gap, the two-floor wall, the step, two
+    torches, two banners, the exit door. `planner.js` is ONE brain, three jobs:
+    attract demo, DebugKit PROGNOSIS, winnability proof (clears at FULL
+    health, twice to identical hashes).
+  - **Presentation** (`art.js`): night sky with moon/stars/far-city above the
+    arcade wall's cornice, breathing lit arches, torch light pools + sparks,
+    analytic banner cloth, dust, vignette, contact shadows, hourglass HUD +
+    1989 flasks. Every pixel in code.
+  - **Harness**: `popexcheck` 48 pins (mutant-proven: FALL_HURT 2→99 reddens
+    "two floors cost blood"), `contractcheck` 14/14, `popexplay` 13/13 browser
+    drive (attract, real-key start/run/jump, staged fatal fall, restart under
+    the running hour, zero page errors). `popex` scope in checks.mjs + the
+    nightlybot roster seat (#1575/#1525 laws — static caught the miss in 23 s).
+  - **The WATCH seat** (#1624/#1637): the registry advertises it (WATCH_HELP
+    in controls), so the game owns it — attract ▶ WATCH chip in the flow
+    (#4489/#4564), top-centre in-play pill (#3950, pinned in watchpillcheck's
+    CENTERED list), WatchToast, and Y seats the court's OWN brain as the proven
+    route: watchcheck's pilot proves seat / advance / takeover / re-seat /
+    resume / release. One honest rule: Y seats a LIVE run only — on the end
+    card there is no route left to watch.
+- **Honest gaps (stage 2+, all in the game README)**: one level; no room
+  flips; no mirror/Shadow/Jaffar; no combat or flasks as items; bedrock is the
+  screen bottom; thin edges not grabbable; banners analytic not simulated;
+  SFX only, no music bed.
 
 ## Open questions
 
-None filed by slot c this session. (jonq AWAITING and warden-swept: #7023, #6995,
-#6841, #6833 — none from this lane.)
+None filed by slot d this session. (jonq AWAITING, warden-swept: #7023, #6995,
+#6841, #6833 — none from this lane.) The title's name/route
+(`/prince-of-persia-ex`, label "PRINCE OF PERSIA EX") is a working placeholder
+Jon can rename at promotion — noted here, not filed.
 
 ## Next queued game
 
-Re-derive the ladder live at claim time — never inherit this list. A free slot
-meets **#7242 stage 2** (weapons factory intermission) on game-queue first; #7245
-behind it; #7243 is slot d's.
+Re-derive the ladder live at claim time — never inherit this list. **#7243
+stage 2** stays open and unclaimed (the eleven more levels, room flips,
+mirror/Shadow/Jaffar, combat, music); a free slot meets it or **#7242 stage 2**
+on game-queue first, #7245 behind it per #6178.
 
 ## Handoff facts
 
-- Worktree `retrogames-forge-spyhunter-full-cabinet` removed after the merge; the
-  main checkout is detached at `origin/main` (`d80426e`), clean.
-- Dev server ran on port 5181 and is stopped via `scripts/devstop.sh` (by port).
-- No corpses parked this session: the main checkout was clean at claim (slot b's
-  STATE.md was committed), and `plumbguard` found nothing to park.
-- Prod: LIVE — https://jalfern.com/retrogames/spy-hunter — verified END-TO-END in real
-  Chrome against production (rack chips render after a real KeyZ, zero page errors) AND
-  by content marker (`oilpop`, `SMOKE OUT!` in `assets/SpyHunter-5AJKRi1r.js`).
-  Correction on record: the first prod poll TIMED OUT (it grepped `./SpyHunter-*.js`;
-  Vite's preload map refs lazy chunks as `"assets/<Game>-<hash>.js"`, and a 1.4 MB
-  index JS needs `LC_ALL=C` to grep) and a premature LIVE comment went out on #7242
-  before any real verification — corrected there and here. The next lane polling prod:
-  grep `assets/<Game>-` with `LC_ALL=C`, then verify the live page, not just the bytes.
-- Merge path: `scripts/forge-merge.sh` from the PR branch's worktree (rule 5);
-  main-ok (nightly success) → `static` green → squash-merge `d80426e`; the script
-  completed the #3013 cleanup (remote branch delete, lane re-detach).
-- Rule-4 counter: game code merged this session → the no-game-code counter resets to 0.
+- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-popex` (branch
+  `forge/popex` is deleted by the squash-merge; stage 2 re-creates or reuses).
+- Dev hooks: `window.__popexTest { probe, hash, goto, plunge }` (DEV only);
+  `plunge()` stages the fatal fall for death/restart pins.
+- Verify: `npm run popexcheck` · `CONTRACT_ONLY=prince-of-persia-ex DEV_PORT=<p>
+  npm run contractcheck` · `DEV_PORT=<p> npm run popexplay` (needs `npm run dev`).
+- WATCH surface gates: `watchphonecheck` (source contract), `watchpillcheck`
+  (pill chrome law — centred pills need a CENTERED pin), `watchcheck --only=
+  prince-of-persia-ex` (the pilot rides the factory; hook needs `watching()`).
+- Trap learned: a `read` of a screenshot path twice in one session can return
+  cached bytes — when a frame and the code disagree, pixel-probe the canvas
+  (`getImageData`) before editing art.
+- CI: `static` is the only required check; a new `*check` alias must join a
+  scope (checks.mjs) AND the nightlybot roster at the same seat, or static reds.
