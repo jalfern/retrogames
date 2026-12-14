@@ -33,10 +33,12 @@
 // registration.
 // Mutant proof: drop any gh_lane_live call site -> C5/C6 red; widen
 // WINDOW_MIN -> A2/A3 red; drop the release lookahead in the lib -> A4 red;
-// drop slot_exited from gh_lane_live -> C4 red.
+// drop slot_exited from gh_lane_live -> C4 red; revert slot_exited's :A
+// resolution -> E1 red (the link's own old mtime reads as an old log, #7273).
 
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, writeFileSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { laneLive, WINDOW_MIN, PAGE_FULL } from './lib/lanelive.mjs';
@@ -163,6 +165,8 @@ section('C. warden wiring');
     ok(slotlive.includes('session exit=') && slotlive.includes('DEFAULT_LOG_CAP_MIN = 45'), 'C4d slotlive owns the same token and a 45-min cap');
     ok(warden.includes('age <= 2700'), 'C4e the override\'s freshness cap is slotlive\'s 45 min (2700 s) — an old exit line is history');
     ok(warden.includes('gh_lane_live "$node" "$qa_log"'), 'C4f the QA loop passes its session log — provable death honoured there too');
+    ok(warden.includes('gh_lane_live "$nd_slot" "$LOG_DIR/$(lane_get "$nd_slot" LOG)"'), 'C4g the never-dry call site passes its symlinked lane log too');
+    ok(warden.includes('r="${f:A}"') && warden.includes('stat -f %m "$r"'), "C4h the override stats the RESOLVED target — the link's own mtime is the session start, not the last write (#7273)");
 }
 {
     // C5 — every kick path consults the witness. The record subsumes the
@@ -209,6 +213,70 @@ section('D. registration');
     const pkg = JSON.parse(read('../package.json'));
     ok(pkg.scripts.lanelivecheck === 'node scripts/lanelivecheck.mjs', 'D1 package.json carries the alias');
     ok(read('checks.mjs').includes("'lanelivecheck'"), 'D2 checks.mjs CORE runs it (static + nightly)');
+}
+
+// ---- E. slot_exited follows the log symlink (functional, #7273) ---------------
+section('E. slot_exited follows the log symlink');
+{
+    // The warden is pointed at SYMLINKS: forge.sh ln -sf's last[-forge-<slot>].log
+    // and forge-qa.sh last-qa[-tag].log at session START, so the link's mtime is
+    // the start, not the last write. BSD stat does not follow links: statting the
+    // link path measures the SESSION's age, the 45-min cap never fires for a
+    // >45-min session, its `session exit=N` death stays invisible, and #1782's
+    // record holds the finished lane the full 90-min window (#7273 — 4 lanes × 3
+    // passes on 2026-12-13, the largest idle leak measured). The fix resolves
+    // ${f:A} before stat. This gate runs the REAL function out of warden.sh —
+    // the one code path all three gh_lane_live call sites ride (C5a/b/c, C4f/g).
+    // The warden is macOS-only (launchd, BSD stat); CI runs Linux. The shim
+    // translates the ONE stat invocation to its GNU spelling — the path under
+    // test (:A resolution + stat of the resolved target) is warden.sh's own.
+    const m = warden.match(/slot_exited\(\) \{[\s\S]*?\n {4}\}/);
+    ok(m !== null, 'E0 the function extracts from warden.sh verbatim');
+    if (m) {
+        const dir = mkdtempSync(join(tmpdir(), 'lanelivecheck-slotexit-'));
+        const harness = join(dir, 'probe.zsh');
+        writeFileSync(harness, [
+            '#!/bin/zsh',
+            'if [[ "$OSTYPE" == linux* ]]; then',
+            '    stat() { if [[ "$1" == "-f" && "$2" == "%m" ]]; then command stat -c %Y "${@:3}"; else command stat "$@"; fi; }',
+            'fi',
+            m[0],
+            'slot_exited "$1"',
+            '',
+        ].join('\n'));
+        const run = (p) => {
+            const r = spawnSync('zsh', [harness, p], { encoding: 'utf8' });
+            if (r.error) { fails.push(`E-run zsh unavailable: ${r.error.message}`); return -1; }
+            return r.status;
+        };
+        const stamp = (ms) => {
+            const d = new Date(ms); const p = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${p(d.getSeconds())}`;
+        };
+        const now = Date.now();
+        const target = join(dir, 'target.log');
+        const link = join(dir, 'last-forge-zz.log');
+        writeFileSync(target, '... checkpoint, PR in the merge loop\nsession exit=0\n');
+        symlinkSync(target, link);
+        // E1 — the launcher's shape: a fresh exit line on the target, the link's
+        // OWN mtime aged to session start (2 h ago). Kickable. The buggy stat
+        // reads the link, sees 2 h, and calls the death history.
+        execFileSync('touch', ['-h', '-t', stamp(now - 2 * 3600e3), link]);
+        ok(run(link) === 0, "E1 a fresh exit under an old link is kickable (0) — the cap reads the TARGET's mtime");
+        // E2 — the cap still bites: an old target is history even under a fresh
+        // link. Passes on the buggy code too; its job is to red when the cap
+        // itself is dropped.
+        writeFileSync(target, 'session exit=0\n');
+        execFileSync('touch', ['-t', stamp(now - 46 * 60e3), target]);
+        ok(run(link) === 1, 'E2 a 46-min-old exit line is history (1) — the cap survives the fix');
+        // E3 — no exit token is no provable death, however fresh.
+        writeFileSync(target, 'FORGE (zz): checkpoint\n');
+        ok(run(link) === 1, 'E3 a log without the exit token is not provable death (1)');
+        // E4 — the direct-path case (slotlive reads real paths): a plain file
+        // with a fresh exit still fires; :A is the identity on it.
+        writeFileSync(target, 'session exit=0\n');
+        ok(run(target) === 0, 'E4 a plain (non-symlink) path with a fresh exit fires (0)');
+    }
 }
 
 // ---- verdict ------------------------------------------------------------------
