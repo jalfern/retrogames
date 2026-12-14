@@ -1,0 +1,430 @@
+#!/usr/bin/env node
+// ERA HOP rules gate (#7422) — Node, no browser: the sim is pure.
+//
+// Proves: boot · determinism (seed + pads => identical hashes) · the toroidal
+// wrap on both axes for player, hornet and bolt · both era flight laws
+// behaviorally (steady state, time-to-speed, decay half-life, cadence, bolt
+// speed) plus the ERAS table contract · the deterministic transform schedule ·
+// the win across seeds 0-4 (the bot IS the witness) · death/respawn/
+// invulnerability/game-over · score exactness · hash sensitivity · bounds.
+//
+// No mutant suite (the new-game rule): can-fail is proven by hand-mutation —
+// the README "Checks" section names the mutations tried and the pin they red.
+
+import { readFileSync } from 'node:fs'
+import { makeGame, step, stateHash, ERAS, W, H, waveCount, hornetSpeed, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS } from '../src/games/EraHop/sim.js'
+import { plan } from '../src/games/EraHop/bot.js'
+
+let pass = 0
+let fail = 0
+const ok = (cond, msg) => {
+  if (cond) { pass++; console.log(`ok   ${msg}`) } else { fail++; console.log(`FAIL ${msg}`) }
+}
+const near = (a, b, eps) => Math.abs(a - b) <= eps
+
+// A wandering pad script — deterministic in the tick index, never in Math.random.
+const padAt = (i) => ({ right: i % 47 < 20, down: i % 61 < 15, a: i % 23 < 3 })
+
+const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.player.invuln = 999999 }
+
+// ---------------------------------------------------------------- boot ----
+{
+  const g = makeGame({ seed: 7 })
+  ok(g.tick === 0 && g.era === 1 && g.wave === 1 && g.lives === LIVES && g.score === 0, 'boot: fresh game at era 1, wave 1, full lives')
+  ok(g.player.alive && g.player.x === W / 2 && g.player.y === H / 2, 'boot: player starts at the field centre, alive')
+  ok(g.spawnQueue === waveCount(1) && g.hornets.length === 0, 'boot: wave 1 queues its scouts, none on the field yet')
+  ok(makeGame({ seed: -5 }).seed === (-5 >>> 0), 'boot: the seed normalises to uint32')
+  const g2 = makeGame({ seed: 7 })
+  for (let i = 0; i < 31; i++) step(g2, {})
+  ok(g2.hornets.length >= 1, 'boot: the first scout enters within 31 ticks')
+}
+
+// ------------------------------------------------------- determinism ----
+{
+  const run = (seed) => {
+    const g = makeGame({ seed })
+    const hashes = []
+    for (let i = 0; i < 600; i++) { step(g, padAt(i)); if (i % 60 === 59) hashes.push(stateHash(g)) }
+    return { g, hashes }
+  }
+  const a = run(42)
+  const b = run(42)
+  ok(a.hashes.every((h, i) => h === b.hashes[i]) && a.g.tick === 600, 'determinism: seed 42 + the same pads => identical hashes at every checkpoint')
+  const c = run(43)
+  ok(a.hashes[9] !== c.hashes[9], 'determinism: a different seed diverges (the seed is the only well of randomness)')
+}
+
+// ---------------------------------------------------- toroidal wrap ----
+{
+  // player, X axis: start 3px from the right seam, hold RIGHT — the field must
+  // carry the craft across and out the left side, never leaving [0, W).
+  const g = makeGame({ seed: 17 })
+  quiet(g)
+  g.player.x = W - 3
+  let wrapped = false
+  let prev = g.player.x
+  let inBounds = true
+  for (let i = 0; i < 60; i++) {
+    step(g, { right: true })
+    const x = g.player.x
+    if (x < 0 || x >= W) inBounds = false
+    if (prev > W - 20 && x < 20) wrapped = true
+    prev = x
+  }
+  ok(inBounds && wrapped && g.player.x < W / 2, 'wrap: the player crosses the right seam and re-enters left, always in bounds')
+}
+{
+  // player, Y axis
+  const g = makeGame({ seed: 18 })
+  quiet(g)
+  g.player.y = H - 3
+  let wrapped = false
+  let prev = g.player.y
+  for (let i = 0; i < 60; i++) {
+    step(g, { down: true })
+    const y = g.player.y
+    if (prev > H - 20 && y < 20) wrapped = true
+    prev = y
+  }
+  ok(wrapped && g.player.y < H / 2 && g.player.y >= 0 && g.player.y < H, 'wrap: the player crosses the bottom seam and re-enters top')
+}
+{
+  // both axes at once, from the corner
+  const g = makeGame({ seed: 19 })
+  quiet(g)
+  g.player.x = W - 2
+  g.player.y = H - 2
+  let wx = 0
+  let wy = 0
+  let px = g.player.x
+  let py = g.player.y
+  for (let i = 0; i < 120; i++) {
+    step(g, { right: true, down: true })
+    if (px > W - 20 && g.player.x < 20) wx++
+    if (py > H - 20 && g.player.y < 20) wy++
+    px = g.player.x
+    py = g.player.y
+  }
+  ok(wx >= 1 && wy >= 1, 'wrap: diagonal flight wraps BOTH axes from the corner')
+}
+{
+  // a hornet dives ACROSS the seam at a player on the far side — toroidal
+  // collision must find it (the seam is not a wall for anything on the field)
+  const g = makeGame({ seed: 20 })
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.player.x = 8
+  g.player.y = H / 2
+  g.player.invuln = 0
+  g.hornets = [{ id: 2, x: W - 8, y: H / 2, vx: 0, vy: 0, state: 'dive', t: 0, dir: 1, speed: 1.2 }]
+  let wrapped = false
+  let prev = g.hornets[0].x
+  for (let i = 0; i < 60; i++) {
+    step(g, {})
+    if (!g.hornets.length) break
+    const h = g.hornets[0]
+    if (prev > W - 20 && h.x < 20) wrapped = true
+    prev = h.x
+  }
+  ok(wrapped && g.stats.deaths === 1, 'wrap: a hornet dives across the seam and hits the player on the far side (toroidal collision)')
+}
+{
+  // bolts wrap too — one field law for everything that flies
+  const g = makeGame({ seed: 21 })
+  quiet(g)
+  g.player.x = W - 20
+  g.player.y = 100
+  g.player.heading = 0
+  step(g, { a: true })
+  ok(g.bolts.length === 1 && g.bolts[0].x > W - 12, 'bolt: fired from near the right seam, the bolt starts just past it (spawn wraps)')
+  let wrapped = false
+  let prev = g.bolts[0]?.x ?? 0
+  let inBounds = true
+  for (let i = 0; i < 10; i++) {
+    step(g, {})
+    const b = g.bolts[0]
+    if (!b) break
+    if (b.x < 0 || b.x >= W) inBounds = false
+    if (prev > W - 20 && b.x < 20) wrapped = true
+    prev = b.x
+  }
+  ok(wrapped && inBounds, 'wrap: the bolt crosses the seam and stays in bounds')
+}
+
+// ------------------------------------------------- the era flight laws ----
+{
+  // CANARY, era 1: steady state v_ss = T*D/(1-D); 90% of it at t = ln(0.1)/ln(D)
+  const g = makeGame({ seed: 22 })
+  quiet(g)
+  const e1 = ERAS[1]
+  const vss = (e1.thrust * e1.drag) / (1 - e1.drag)
+  let t90 = -1
+  for (let i = 0; i < 240; i++) {
+    step(g, { right: true })
+    if (t90 < 0 && g.player.vx >= 0.9 * vss) t90 = i + 1
+  }
+  ok(near(g.player.vx, vss, vss * 0.02), `law/canary: steady-state speed converges to T*D/(1-D) = ${vss.toFixed(3)}`)
+  ok(t90 >= 40 && t90 <= 62, `law/canary: sluggish — 90% of steady state takes ${t90} ticks (band 40..62)`)
+  ok(Math.hypot(g.player.vx, g.player.vy) <= e1.top + 1e-9, 'law/canary: the speed cap holds')
+  var canaryT90 = t90
+}
+{
+  // TERN, era 2: fast — 90% of TOP in a quarter of the biplane's patience, and
+  // the cap pins it exactly (v_ss would be 10.5, the cap is 3.6).
+  const g = makeGame({ seed: 23 })
+  quiet(g)
+  g.era = 2
+  const e2 = ERAS[2]
+  let t90 = -1
+  for (let i = 0; i < 240; i++) {
+    step(g, { right: true })
+    if (t90 < 0 && g.player.vx >= 0.9 * e2.top) t90 = i + 1
+  }
+  ok(t90 > 5 && t90 <= 35, `law/tern: fast — 90% of top speed in ${t90} ticks (band 5..35)`)
+  ok(t90 < canaryT90, 'law/order: the jet reaches its pace faster than the biplane reaches its own')
+  ok(near(g.player.vx, e2.top, 1e-9), 'law/tern: the cap pins the jet at exactly top speed')
+}
+{
+  // decay: release the stick — the biplane drifts to a stop (half-life ~15),
+  // the jet holds its line (slick: ~46)
+  const decay = (era, v0) => {
+    const g = makeGame({ seed: 24 })
+    quiet(g)
+    g.era = era
+    g.player.vx = v0
+    let half = -1
+    for (let i = 0; i < 90; i++) {
+      step(g, {})
+      if (half < 0 && g.player.vx < v0 / 2) half = i + 1
+    }
+    return half
+  }
+  const h1 = decay(1, 1.5)
+  const h2 = decay(2, 3.0)
+  ok(h1 >= 12 && h1 <= 19, `law/canary: release drift — speed halves in ${h1} ticks (band 12..19)`)
+  ok(h2 >= 40 && h2 <= 55, `law/tern: slick drag — speed halves in ${h2} ticks (band 40..55)`)
+  ok(h2 > h1, 'law/order: the jet holds its speed longer than the biplane')
+}
+{
+  // The ERAS table itself — the ordering IS the design (heavy biplane, slick
+  // fast jet with the sharper weapon). Pin every clause.
+  const [e1, e2] = [ERAS[1], ERAS[2]]
+  ok(e2.thrust > e1.thrust, 'eras table: the jet thrusts harder')
+  ok(e2.top > e1.top, 'eras table: the jet flies faster')
+  ok(e2.drag > e1.drag, 'eras table: the jet is slicker (keeps more speed per tick)')
+  ok(e2.fireEvery < e1.fireEvery, 'eras table: the jet fires faster')
+  ok(e2.boltSpeed > e1.boltSpeed && e2.boltLife > e1.boltLife, 'eras table: the jet bolts are faster and live longer')
+  ok(e2.hornetSpeed > e1.hornetSpeed && e2.hornetDive > e1.hornetDive, 'eras table: era II hornets are faster and dive harder')
+  ok(e1.craft === 'CANARY' && e2.craft === 'TERN' && e1.name === 'THE CANOPY YEARS' && e2.name === 'THE MACH YEARS', 'eras table: the cast and the era names')
+}
+{
+  // fire cadence: 96 ticks of held FIRE — era 1 fires at 1+16k (6 bolts),
+  // era 2 at 1+7k (14 bolts). Exact counts, both eras.
+  const shots = (era) => {
+    const g = makeGame({ seed: 25 })
+    quiet(g)
+    g.era = era
+    let n = 0
+    for (let i = 0; i < 96; i++) {
+      step(g, { a: true })
+      n += g.events.filter((e) => e.t === 'shot').length
+      g.events.length = 0
+    }
+    return n
+  }
+  const s1 = shots(1)
+  const s2 = shots(2)
+  ok(s1 === 6, `cadence/canary: 6 bolts in 96 ticks (every ${ERAS[1].fireEvery})`)
+  ok(s2 === 14, `cadence/tern: 14 bolts in 96 ticks (every ${ERAS[2].fireEvery})`)
+  ok(s2 > s1, 'cadence: the era II weapon out-rates the era I weapon')
+}
+{
+  // bolt life: a bolt expires and is removed
+  const g = makeGame({ seed: 26 })
+  quiet(g)
+  step(g, { a: true })
+  for (let i = 0; i < 50; i++) step(g, {})
+  ok(g.bolts.length === 1, 'bolt: still in flight at half life')
+  for (let i = 0; i < 45; i++) step(g, {})
+  ok(g.bolts.length === 0, 'bolt: expires at boltLife and is removed')
+}
+
+// ------------------------------------------- the transform schedule ----
+{
+  // The ring schedule is deterministic per seed: run the bot twice on seed 3
+  // and the ring opens at the same tick, at the same place, and the hop lands
+  // at the same tick.
+  const run = (seed) => {
+    const g = makeGame({ seed })
+    let ringTick = -1
+    let ringAt = null
+    let transformTick = -1
+    for (let i = 0; i < 3600 && !g.end; i++) {
+      step(g, plan(g))
+      for (const e of g.events) {
+        if (e.t === 'ringSpawn' && ringTick < 0) { ringTick = g.tick; ringAt = { x: e.x, y: e.y } }
+        if (e.t === 'transform') transformTick = g.tick
+      }
+      g.events.length = 0
+      if (transformTick > 0) break
+    }
+    return { ringTick, ringAt, transformTick, won: g.won, era: g.era, deaths: g.stats.deaths, kills: g.stats.kills, score: g.score }
+  }
+  const a = run(3)
+  const b = run(3)
+  ok(a.ringTick === b.ringTick && a.ringAt.x === b.ringAt.x && a.ringAt.y === b.ringAt.y && a.transformTick === b.transformTick,
+    `transform: seed 3 is scripted by the seed alone — ring at tick ${a.ringTick} (${a.ringAt.x.toFixed(1)},${a.ringAt.y.toFixed(1)}), hop at tick ${a.transformTick}, twice identical`)
+  ok(a.ringTick > 0 && a.transformTick > a.ringTick, 'transform: the ring opens before the hop lands')
+  const c = run(4)
+  ok(c.ringAt.x !== a.ringAt.x || c.ringAt.y !== a.ringAt.y, 'transform: a different seed opens the ring somewhere else')
+  ok(torusDist(a.ringAt.x, a.ringAt.y, W / 2, H / 2) > 0 && a.ringTick > 60, 'transform: the ring does not sit on the start position')
+}
+
+// ------------------------------------------------ the win, seeds 0-4 ----
+{
+  // The bot IS the win proof: every seed clears wave one, takes the ring, and
+  // lives in era II — with at most one death per seed.
+  let allWon = true
+  let allClean = true
+  const lines = []
+  for (let seed = 0; seed <= 4; seed++) {
+    const g = makeGame({ seed })
+    let tickAtWon = -1
+    let deathsAtHop = -1
+    let inBounds = true
+    let capHeld = true
+    for (let i = 0; i < 3600 && !g.end; i++) {
+      step(g, plan(g))
+      if (g.won && tickAtWon < 0) { tickAtWon = g.tick; deathsAtHop = g.stats.deaths }
+      if (i % 15 === 0) {
+        for (const o of [g.player, ...g.hornets, ...g.bolts]) {
+          if (o.x < 0 || o.x >= W || o.y < 0 || o.y >= H) inBounds = false
+        }
+        for (const h of g.hornets) {
+          if (Math.hypot(h.vx, h.vy) > h.speed * 1.6 + 1e-6) capHeld = false
+        }
+      }
+      g.events.length = 0
+    }
+    // The win is the arc: wave one cleared, ring taken, era II reached with a
+    // clean run to the hop (<=1 death) and 2 seconds lived in the new era.
+    // Era II escalation is allowed to eventually overwhelm the bot — that is
+    // the game; the slice's proof ends at surviving the hop.
+    const won = g.won && g.era === 2 && g.stats.transforms === 1 && g.stats.ticksEra2 >= 120
+    const clean = deathsAtHop >= 0 && deathsAtHop <= 1
+    if (!won) allWon = false
+    if (!clean) allClean = false
+    if (!inBounds || !capHeld) allClean = false
+    lines.push(`seed ${seed}: won=${won} hop@${tickAtWon} deaths@hop=${deathsAtHop} deaths=${g.stats.deaths} kills=${g.stats.kills} score=${g.score}`)
+  }
+  ok(allWon, `win: the bot reaches era II on seeds 0-4 — ${lines.join(' | ')}`)
+  ok(allClean, 'win: a clean run to the hop (<=1 death), bounds and dive caps hold throughout')
+}
+
+// ---------------------------------------------------- wave escalation ----
+{
+  ok(waveCount(1) === 2 && waveCount(2) === 3 && waveCount(3) === 4 && waveCount(5) === 6 && waveCount(9) === 6,
+    'waves: the count climbs 2,3,4,... capped at 6')
+  ok(hornetSpeed(1, 1) === 0.9 && near(hornetSpeed(3, 1), 1.02, 1e-9) && hornetSpeed(1, 2) === 1.25 && hornetSpeed(20, 1) === 1.7,
+    'waves: scouts are faster per wave and per era, capped at 1.7')
+}
+
+// --------------------------------------------------- score exactness ----
+{
+  // Scripted: one stationary hornet 55px ahead (orbit radius, speed 0 — it
+  // holds station), a clean kill, the wave clear, the ring, the hop.
+  const g = makeGame({ seed: 27 })
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.hornets = []
+  g.player.x = 100
+  g.player.y = 100
+  g.player.heading = 0
+  g.player.vx = 0
+  g.player.vy = 0
+  g.player.invuln = 999999
+  g.hornets.push({ id: 99, x: 155, y: 100, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 })
+  step(g, { a: true })
+  ok(g.score === 0 && g.bolts.length === 1, 'score: the bolt is away, nothing paid yet')
+  for (let i = 0; i < 13; i++) step(g, {})
+  // It was the LAST scout of wave 1, so the kill (100 x era) and the wave
+  // clear (250) land on the same tick — and the ring opens with them.
+  ok(g.stats.kills === 1 && g.score === KILL_SCORE + WAVE_BONUS, `score: the kill pays ${KILL_SCORE} x era and the wave clear pays ${WAVE_BONUS} (same tick — last scout of the wave)`)
+  ok(g.wave === 2 && g.ring !== null, 'score: wave 2 is queued and the CHRONO RING opens')
+  ok(g.spawnQueue === waveCount(2), 'score: wave 2 queues its (larger) scout count')
+  g.player.x = g.ring.x
+  g.player.y = g.ring.y
+  step(g, {})
+  ok(g.era === 2 && g.won && g.ringSpent && g.ring === null && g.score === KILL_SCORE + WAVE_BONUS + HOP_BONUS, `score: the hop pays ${HOP_BONUS} — era II, won, ring spent`)
+  ok(g.events.some((e) => e.t === 'transform'), 'score: the hop fires the transform event')
+}
+
+// --------------------------------------- death, respawn, game over ----
+{
+  const g = makeGame({ seed: 28 })
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.hornets = [{ id: 1, x: W / 2, y: H / 2, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 }]
+  g.player.invuln = 0
+  step(g, {})
+  ok(g.lives === LIVES - 1 && g.stats.deaths === 1 && !g.player.alive && g.player.respawnIn > 0, 'death: a hornet touch costs a life and starts the respawn')
+  const h = g.hornets[0]
+  ok(h.x < 6 || h.x > W - 6 || h.y < 6 || h.y > H - 6, 'death: the scatter pushes every hornet back to an edge')
+  for (let i = 0; i < 60; i++) step(g, {})
+  ok(g.player.alive && g.player.invuln > 0 && g.player.x === W / 2, 'respawn: the craft returns at the centre under invulnerability')
+  g.hornets[0].x = g.player.x
+  g.hornets[0].y = g.player.y
+  step(g, {})
+  ok(g.lives === LIVES - 1, 'invulnerability: a touch during invuln costs nothing')
+  // burn the last life
+  g.player.invuln = 0
+  g.hornets[0].x = g.player.x
+  g.hornets[0].y = g.player.y
+  g.lives = 1
+  step(g, {})
+  ok(g.lives === 0 && g.phase === 'over' && g.end?.reason === 'gameover', 'game over: the last life ends the run')
+  const frozen = stateHash(g)
+  for (let i = 0; i < 10; i++) step(g, { right: true, a: true })
+  ok(stateHash(g) === frozen, 'game over: the sim is frozen — the hash does not move')
+}
+
+// --------------------------------------------------- hash sensitivity ----
+{
+  const a = makeGame({ seed: 31 })
+  const b = makeGame({ seed: 31 })
+  for (let i = 0; i < 30; i++) { step(a, padAt(i)); step(b, padAt(i)) }
+  ok(stateHash(a) === stateHash(b), 'hash: identical runs hash identical')
+  b.score += 1
+  ok(stateHash(a) !== stateHash(b), 'hash: one point of score moves the hash')
+  b.score -= 1
+  // Snap both to the 1/1000 grid first — the hash IS the grid, so jitter below
+  // one quantum must not move it, and one quantum must.
+  const gx = Math.round(a.player.x * 1000) / 1000
+  a.player.x = gx
+  b.player.x = gx
+  ok(stateHash(a) === stateHash(b), 'hash: grid-snapped identical states hash identical')
+  b.player.x = gx + 0.0004
+  ok(stateHash(a) === stateHash(b), 'hash: sub-quantum jitter (0.0004) does NOT move it — the hash is 1/1000 integers')
+  b.player.x = gx + 0.002
+  ok(stateHash(a) !== stateHash(b), 'hash: two quanta of position move it')
+}
+
+// ------------------------------------------------------- bot contract ----
+{
+  const g = makeGame({ seed: 33 })
+  for (let i = 0; i < 200; i++) step(g, plan(g))
+  const pad = plan(g)
+  const keys = Object.keys(pad).sort().join(',')
+  ok(keys === 'a,down,left,right,up' && Object.values(pad).every((v) => typeof v === 'boolean'),
+    'bot: the pad is exactly the digital 8-way + FIRE contract — no analog fields')
+}
+
+// ------------------------------------------------ determinism of source ----
+{
+  const sim = readFileSync(new URL('../src/games/EraHop/sim.js', import.meta.url), 'utf8')
+  const bot = readFileSync(new URL('../src/games/EraHop/bot.js', import.meta.url), 'utf8')
+  ok(!/Math\.random\s*\(/.test(sim) && !/Math\.random\s*\(/.test(bot), 'source: neither the sim nor the bot CALLS Math.random (the determinism law)')
+}
+
+console.log(fail ? `erahopcheck: ${pass} ok, ${fail} FAILURES` : `erahopcheck: ${pass}/${pass} pins green`)
+process.exit(fail ? 1 : 0)

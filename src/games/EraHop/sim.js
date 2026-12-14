@@ -1,0 +1,343 @@
+// ERA HOP — the pure simulation (#7422). Time Pilot's laws (Konami, arcade,
+// 1982), our own cast: CANARY the biplane of the CANOPY YEARS, TERN the jet
+// of the MACH YEARS, the HORNET scouts, and the CHRONO RING's one hop.
+//
+// No DOM in here and no Math.random — every random the sim consumes comes
+// from the seed (mulberry32), so seed + pad stream => identical hashes (the
+// determinism law, docs/GAME-SHELL.md). The shell paints; this file rules.
+// Verified with `npm run erahopcheck` (Node, no browser).
+
+export const W = 320
+export const H = 224
+export const FIXED_DT = 1000 / 60
+
+// The two eras of slice 1 — the flight laws are CONTRACTS: erahopcheck pins
+// every number and the ordering between them (canary heavy, tern slick).
+//   thrust    px/tick^2 added per axis while the stick holds that axis
+//   drag      velocity kept per tick (1 - drag = the drift felt on release)
+//   top       speed cap, px/tick
+//   fireEvery ticks between bolts while FIRE is held
+//   boltSpeed / boltLife   the weapon of the era
+//   hornetSpeed / hornetDive  the roster's bite at this altitude
+export const ERAS = [
+  null,
+  { n: 1, name: 'THE CANOPY YEARS', craft: 'CANARY', thrust: 0.075, drag: 0.955, top: 1.9, fireEvery: 16, boltSpeed: 3.2, boltLife: 90, hornetSpeed: 0.9, hornetDive: 0.085 },
+  { n: 2, name: 'THE MACH YEARS', craft: 'TERN', thrust: 0.16, drag: 0.985, top: 3.6, fireEvery: 7, boltSpeed: 4.6, boltLife: 110, hornetSpeed: 1.25, hornetDive: 0.12 },
+]
+
+export const LIVES = 3
+export const INVULN_TICKS = 120
+export const RESPAWN_TICKS = 60
+export const WAVE_BONUS = 250
+export const HOP_BONUS = 1000
+export const KILL_SCORE = 100
+
+const TAU = Math.PI * 2
+
+// mulberry32 — the seed is the only well of randomness (determinism law).
+export function makeRng(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// The torus: leave one edge, arrive at the opposite one.
+export const wrap = (v, size) => ((v % size) + size) % size
+
+// Shortest signed delta on a torus of `size` (the seam-aware way to aim).
+export const wrapDelta = (d, size) => wrap(d + size / 2, size) - size / 2
+
+export const torusDist = (ax, ay, bx, by) =>
+  Math.hypot(wrapDelta(bx - ax, W), wrapDelta(by - ay, H))
+
+// Wave escalation (the contract): more scouts every wave, capped; faster with
+// the wave and with the era.
+export const waveCount = (wave) => Math.min(2 + (wave - 1), 6)
+export const hornetSpeed = (wave, era) =>
+  Math.min(ERAS[era].hornetSpeed + (wave - 1) * 0.06, 1.7)
+
+export function makeGame({ seed = 1 } = {}) {
+  return {
+    seed: seed >>> 0,
+    rng: makeRng(seed),
+    tick: 0,
+    era: 1,
+    wave: 1,
+    score: 0,
+    lives: LIVES,
+    phase: 'play',
+    end: null,
+    won: false, // the hop is done: era II reached — the slice-1 win proof
+    ringSpent: false,
+    player: {
+      x: W / 2, y: H / 2, vx: 0, vy: 0,
+      heading: -Math.PI / 2, // nose up at the start
+      alive: true, invuln: 90, respawnIn: 0, fireCd: 0,
+    },
+    bolts: [],
+    hornets: [],
+    hornetId: 0,
+    spawnQueue: waveCount(1),
+    spawnCd: 30,
+    ring: null,
+    events: [],
+    stats: { kills: 0, deaths: 0, transforms: 0, ticksEra2: 0 },
+  }
+}
+
+function spawnHornet(gs) {
+  const e = Math.floor(gs.rng() * 4)
+  let x, y
+  if (e === 0) { x = gs.rng() * W; y = 2 }
+  else if (e === 1) { x = W - 2; y = gs.rng() * H }
+  else if (e === 2) { x = gs.rng() * W; y = H - 2 }
+  else { x = 2; y = gs.rng() * H }
+  return {
+    id: gs.hornetId++, x, y, vx: 0, vy: 0,
+    state: 'enter', t: 0, dir: gs.rng() < 0.5 ? 1 : -1,
+    speed: hornetSpeed(gs.wave, gs.era),
+  }
+}
+
+function clearWave(gs) {
+  gs.score += WAVE_BONUS
+  gs.events.push({ t: 'waveClear', wave: gs.wave })
+  gs.wave++
+  gs.spawnQueue = waveCount(gs.wave)
+  gs.spawnCd = 50
+  // Era 1, and the ring has not opened yet => the CHRONO RING opens. It stays
+  // open until flown through (ringSpent locks the one hop of slice 1).
+  if (gs.era === 1 && !gs.ringSpent && !gs.ring) {
+    const p = gs.player
+    let x = W / 2, y = H / 2, best = -1
+    for (let tries = 0; tries < 24; tries++) {
+      const cx = 24 + gs.rng() * (W - 48)
+      const cy = 24 + gs.rng() * (H - 48)
+      const d = torusDist(cx, cy, p.x, p.y)
+      if (d > best) { best = d; x = cx; y = cy }
+      if (d > 70) break
+    }
+    gs.ring = { x, y, t: 0 }
+    gs.events.push({ t: 'ringSpawn', x, y })
+  }
+}
+
+function transform(gs) {
+  gs.ring = null
+  gs.ringSpent = true
+  gs.era = 2
+  gs.score += HOP_BONUS
+  gs.won = true
+  gs.stats.transforms++
+  gs.player.fireCd = 0
+  gs.events.push({ t: 'transform', era: 2 })
+}
+
+function killPlayer(gs) {
+  const p = gs.player
+  p.alive = false
+  p.respawnIn = RESPAWN_TICKS
+  p.vx = 0
+  p.vy = 0
+  gs.lives--
+  gs.stats.deaths++
+  gs.events.push({ t: 'death', x: p.x, y: p.y })
+  // Scatter: every hornet is pushed back to an edge for a fair re-entry.
+  for (const h of gs.hornets) {
+    const e = Math.floor(gs.rng() * 4)
+    if (e === 0) { h.x = gs.rng() * W; h.y = 4 }
+    else if (e === 1) { h.x = W - 4; h.y = gs.rng() * H }
+    else if (e === 2) { h.x = gs.rng() * W; h.y = H - 4 }
+    else { h.x = 4; h.y = gs.rng() * H }
+    h.state = 'enter'
+    h.t = 0
+    h.vx = 0
+    h.vy = 0
+  }
+  if (gs.lives <= 0) {
+    gs.phase = 'over'
+    gs.end = { reason: 'gameover', tick: gs.tick }
+    gs.events.push({ t: 'gameover', score: gs.score })
+  }
+}
+
+export function step(gs, pad = {}) {
+  if (gs.end) return gs
+  gs.tick++
+  const era = ERAS[gs.era]
+  const p = gs.player
+
+  // ---- the player's flight law (the era contract) ----
+  if (p.respawnIn > 0) {
+    p.respawnIn--
+    if (p.respawnIn === 0) {
+      p.alive = true
+      p.x = W / 2; p.y = H / 2; p.vx = 0; p.vy = 0
+      p.heading = -Math.PI / 2
+      p.invuln = INVULN_TICKS
+      p.fireCd = 0
+    }
+  } else if (p.alive) {
+    const dx = (pad.right ? 1 : 0) - (pad.left ? 1 : 0)
+    const dy = (pad.down ? 1 : 0) - (pad.up ? 1 : 0)
+    let ax = dx, ay = dy
+    if (dx !== 0 && dy !== 0) { ax *= 0.70710678; ay *= 0.70710678 }
+    p.vx = (p.vx + ax * era.thrust) * era.drag
+    p.vy = (p.vy + ay * era.thrust) * era.drag
+    const sp = Math.hypot(p.vx, p.vy)
+    if (sp > era.top) { p.vx = (p.vx / sp) * era.top; p.vy = (p.vy / sp) * era.top }
+    p.x = wrap(p.x + p.vx, W)
+    p.y = wrap(p.y + p.vy, H)
+    if (sp > 0.12) {
+      // the nose follows the velocity — heading is what the bolts inherit
+      const target = Math.atan2(p.vy, p.vx)
+      let d = target - p.heading
+      while (d > Math.PI) d -= TAU
+      while (d < -Math.PI) d += TAU
+      p.heading += d * 0.25
+    }
+    p.fireCd--
+    if (pad.a && p.fireCd <= 0) {
+      const nx = Math.cos(p.heading), ny = Math.sin(p.heading)
+      gs.bolts.push({
+        x: wrap(p.x + nx * 9, W), y: wrap(p.y + ny * 9, H),
+        vx: nx * era.boltSpeed, vy: ny * era.boltSpeed,
+        life: era.boltLife, era: gs.era,
+      })
+      p.fireCd = era.fireEvery
+      gs.events.push({ t: 'shot', era: gs.era })
+    }
+    if (p.invuln > 0) p.invuln--
+  }
+
+  // ---- bolts: the field law applies to them too — they wrap ----
+  gs.bolts = gs.bolts.filter((b) => {
+    b.x = wrap(b.x + b.vx, W)
+    b.y = wrap(b.y + b.vy, H)
+    b.life--
+    return b.life > 0
+  })
+
+  // ---- wave spawns ----
+  if (gs.spawnQueue > 0) {
+    gs.spawnCd--
+    if (gs.spawnCd <= 0) {
+      gs.spawnQueue--
+      gs.spawnCd = 40
+      gs.hornets.push(spawnHornet(gs))
+    }
+  }
+
+  // ---- hornets: enter, orbit, dive (one scout type in slice 1) ----
+  for (const h of gs.hornets) {
+    h.t++
+    const dx = wrapDelta(p.x - h.x, W)
+    const dy = wrapDelta(p.y - h.y, H)
+    const dist = Math.hypot(dx, dy) || 0.0001
+    if (h.state === 'enter') {
+      h.vx = (dx / dist) * h.speed
+      h.vy = (dy / dist) * h.speed
+      if (dist < 95) { h.state = 'orbit'; h.t = 0; h.dir = gs.rng() < 0.5 ? 1 : -1 }
+    } else if (h.state === 'orbit') {
+      const rad = 55
+      const tx = (-dy / dist) * h.dir
+      const ty = (dx / dist) * h.dir
+      const err = dist - rad
+      h.vx = tx * h.speed + (dx / dist) * err * 0.03
+      h.vy = ty * h.speed + (dy / dist) * err * 0.03
+      if (h.t > 100 + (h.id % 7) * 14) { h.state = 'dive'; h.t = 0 }
+    } else {
+      h.vx += (dx / dist) * era.hornetDive
+      h.vy += (dy / dist) * era.hornetDive
+      if (h.t > 80 || dist < 7) { h.state = 'orbit'; h.t = 0; h.dir = -h.dir; h.vx *= 0.4; h.vy *= 0.4 }
+    }
+    // The era's speed cap binds EVERY state — enter, orbit and dive alike:
+    // nothing on the field moves faster than its altitude allows.
+    const sp = Math.hypot(h.vx, h.vy)
+    const cap = h.speed * 1.6
+    if (sp > cap) { h.vx = (h.vx / sp) * cap; h.vy = (h.vy / sp) * cap }
+    h.x = wrap(h.x + h.vx, W)
+    h.y = wrap(h.y + h.vy, H)
+  }
+
+  // ---- bolts vs hornets ----
+  const dead = new Set()
+  for (const b of gs.bolts) {
+    if (b.life <= 0) continue
+    for (const h of gs.hornets) {
+      if (dead.has(h.id)) continue
+      const dx = wrapDelta(h.x - b.x, W)
+      const dy = wrapDelta(h.y - b.y, H)
+      if (dx * dx + dy * dy < 49) {
+        dead.add(h.id)
+        b.life = 0
+        gs.score += KILL_SCORE * gs.era
+        gs.stats.kills++
+        gs.events.push({ t: 'kill', x: h.x, y: h.y, era: gs.era })
+        break
+      }
+    }
+  }
+  if (dead.size) {
+    gs.bolts = gs.bolts.filter((b) => b.life > 0)
+    gs.hornets = gs.hornets.filter((h) => !dead.has(h.id))
+    if (gs.hornets.length === 0 && gs.spawnQueue === 0) clearWave(gs)
+  }
+
+  // ---- hornets vs the player ----
+  const pAlive = p.alive && p.respawnIn === 0
+  if (pAlive && p.invuln <= 0) {
+    for (const h of gs.hornets) {
+      const dx = wrapDelta(h.x - p.x, W)
+      const dy = wrapDelta(h.y - p.y, H)
+      if (dx * dx + dy * dy < 81) { killPlayer(gs); break }
+    }
+  }
+
+  // ---- the CHRONO RING: the one hop of slice 1 ----
+  if (gs.ring) {
+    gs.ring.t++
+    if (pAlive && gs.era === 1 && !gs.ringSpent) {
+      const dx = wrapDelta(gs.ring.x - p.x, W)
+      const dy = wrapDelta(gs.ring.y - p.y, H)
+      if (dx * dx + dy * dy < 169) transform(gs)
+    }
+  }
+
+  if (gs.era >= 2 && !gs.end) gs.stats.ticksEra2++
+  return gs
+}
+
+// FNV-1a over the quantized state — floats never enter the hash raw (the
+// trace law: 1/1000 integers). The rng is a function and rides excluded, like
+// every other game's: seed + pads reproduce it exactly.
+export function stateHash(gs) {
+  let h = 0x811c9dc5
+  const put = (v) => {
+    const x = Math.round(v * 1000) | 0
+    h ^= x & 0xff; h = Math.imul(h, 0x01000193)
+    h ^= (x >>> 8) & 0xff; h = Math.imul(h, 0x01000193)
+    h ^= (x >>> 16) & 0xff; h = Math.imul(h, 0x01000193)
+    h ^= (x >>> 24) & 0xff; h = Math.imul(h, 0x01000193)
+  }
+  put(gs.tick); put(gs.era); put(gs.wave); put(gs.score); put(gs.lives)
+  const p = gs.player
+  put(p.x); put(p.y); put(p.vx); put(p.vy); put(p.heading)
+  put(p.invuln); put(p.respawnIn); put(p.fireCd); put(p.alive ? 1 : 0)
+  put(gs.spawnQueue); put(gs.spawnCd); put(gs.hornetId)
+  put(gs.ring ? gs.ring.x : -1); put(gs.ring ? gs.ring.y : -2); put(gs.ring ? gs.ring.t : -3)
+  for (const b of gs.bolts) { put(b.x); put(b.y); put(b.vx); put(b.vy); put(b.life); put(b.era) }
+  for (const h of gs.hornets) {
+    put(h.x); put(h.y); put(h.vx); put(h.vy); put(h.t); put(h.speed)
+    put(h.state === 'enter' ? 0 : h.state === 'orbit' ? 1 : 2)
+    put(h.dir)
+  }
+  put(gs.stats.kills); put(gs.stats.deaths); put(gs.stats.transforms); put(gs.stats.ticksEra2)
+  put(gs.won ? 1 : 0); put(gs.ringSpent ? 1 : 0)
+  return h >>> 0
+}

@@ -1,0 +1,390 @@
+// THE ERA HOP — the arcade shell over ./sim.js (the pure, audited simulation:
+// the torus, the era flight laws, the CHRONO RING's one hop), ./bot.js (the
+// attract autopilot that IS the win proof), ./art.js (the 320x224 cabinet
+// look) and ./sounds.js (the synthesized cabinet). Keyboard and touch share
+// one code path; the sim owns the flight, the loop's gate and the ring — this
+// file only paints, listens and rumbles.
+// Verify with `npm run erahopcheck` (Node, no browser).
+
+import React, { useEffect, useRef, useState } from 'react'
+import PauseOverlay from '../../components/PauseOverlay'
+import VirtualControls from '../../components/VirtualControls'
+import AttractMessage from '../../components/AttractMessage'
+import { rumble } from '../../components/gamepadMap'
+import { MESSAGES, PRESS } from './attract.js'
+import { GAMES } from '../../config/games'
+import { audioController } from '../../utils/AudioController'
+import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
+import { fitFill } from '../../utils/fitCanvas'
+import { makeGame, step, stateHash, W, H, FIXED_DT } from './sim.js'
+import { plan } from './bot.js'
+import { SFX } from './sounds.js'
+import { paintWorld, paintHud, drawCanary, drawTern, drawHornet, drawRing, drawBoom, text5, textWidth } from './art.js'
+
+const SIM_MS = FIXED_DT
+
+const EraHopGame = () => {
+    const stageRef = useRef(null)
+    const [screen, setScreen] = useState('attract')
+    const [paused, setPaused] = useState(false)
+    const [finalInfo, setFinalInfo] = useState(null)
+    const screenRef = useRef('attract')
+    const pausedRef = useRef(false)
+    const overAtRef = useRef(0)
+
+    useEffect(() => {
+        const wrap = stageRef.current
+        if (!wrap) return undefined
+        const setSc = (s) => { screenRef.current = s; setScreen(s) }
+
+        const canvas = document.createElement('canvas')
+        canvas.dataset.erahopStage = '1'
+        canvas.width = W
+        canvas.height = H
+        canvas.className = 'block'
+        canvas.style.imageRendering = 'pixelated'
+        canvas.style.touchAction = 'none'
+        wrap.appendChild(canvas)
+        const ctx = canvas.getContext('2d')
+        ctx.imageSmoothingEnabled = false
+
+        let gs = null
+        let demo = null
+        let contractSeed = 0
+        let raf = 0, last = 0, acc = 0
+        const keys = { up: false, down: false, left: false, right: false, a: false }
+        let shake = 0
+        let flash = 0
+        let popups = []
+        let parts = []
+        let booms = []
+        let topScore = 0
+        try { topScore = Number(localStorage.getItem('arcade.erahop.top') || 0) || 0 } catch { /* private mode */ }
+
+        const playSfx = (id) => {
+            const recipe = SFX[id]
+            if (!recipe) return
+            for (const v of recipe) {
+                if (v.k === 'tone') audioController.playTone(v.f, v.d, v.w, v.v, v.delay)
+                else if (v.k === 'sweep') audioController.playSweep(v.f0, v.f1, v.d, v.w, v.v, undefined, v.delay)
+                else if (v.k === 'noise') audioController.playNoise(v.d, v.v)
+                else if (v.k === 'fanfare') audioController.playFanfare()
+                else if (v.k === 'death') audioController.playDeath()
+            }
+        }
+
+        const say = (m, c = '#f8d030') => { popups.push({ x: W / 2, y: 60, msg: m, ttl: 80, col: c }) }
+
+        const burst = (x, y, col, n = 10, spd = 1) => {
+            for (let i = 0; i < n; i++) {
+                const a = (i / n) * Math.PI * 2
+                parts.push({ x, y, vx: Math.cos(a) * (0.6 + (i % 3) * 0.5) * spd, vy: Math.sin(a) * (0.6 + (i % 3) * 0.5) * spd, ttl: 20 + (i % 3) * 7, col })
+            }
+        }
+
+        const handleEvents = (s, audible) => {
+            while (s.events.length) {
+                const e = s.events.shift()
+                if (e.t === 'shot') {
+                    if (audible) playSfx(e.era === 2 ? 'shot2' : 'shot1')
+                } else if (e.t === 'kill') {
+                    booms.push({ x: e.x, y: e.y, age: 0, era: e.era })
+                    burst(e.x, e.y, e.era === 2 ? '#58d8f0' : '#f8d030', 9)
+                    shake = Math.max(shake, 3)
+                    if (audible) playSfx('kill')
+                } else if (e.t === 'waveClear') {
+                    say(`WAVE ${e.wave} CLEARED +250`, '#58f878')
+                    if (audible) playSfx('wave')
+                } else if (e.t === 'ringSpawn') {
+                    say('THE CHRONO RING OPENS', '#f8d030')
+                    burst(e.x, e.y, '#f8d030', 12, 0.7)
+                    if (audible) playSfx('ring')
+                } else if (e.t === 'transform') {
+                    flash = 16
+                    shake = 10
+                    rumble(250, 1)
+                    burst(s.player.x, s.player.y, '#fff8d8', 18, 1.6)
+                    say('ERA II — THE MACH YEARS', '#58d8f0')
+                    if (audible) playSfx('transform')
+                } else if (e.t === 'death') {
+                    booms.push({ x: e.x, y: e.y, age: 0, era: s.era })
+                    burst(e.x, e.y, '#f04030', 14, 1.3)
+                    shake = 12
+                    flash = 8
+                    rumble(300, 1)
+                    if (audible) playSfx('death')
+                } else if (e.t === 'gameover') {
+                    if (audible) playSfx('gameover')
+                }
+            }
+        }
+
+        const finish = (s) => {
+            if (!s.end) return
+            if (s.score > topScore) {
+                topScore = s.score
+                try { localStorage.setItem('arcade.erahop.top', String(topScore)) } catch { /* private mode */ }
+            }
+            overAtRef.current = performance.now()
+            setFinalInfo({ score: s.score, won: s.won, era: s.era, kills: s.stats.kills, top: topScore })
+            setSc('over')
+        }
+
+        const startPlay = () => {
+            // human runs get a fresh seed — the ring and the swarm differ per
+            // run; contract runs get the exact seed the harness hands us
+            gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
+            parts = []
+            popups = []
+            booms = []
+            shake = 0
+            flash = 0
+            keys.up = keys.down = keys.left = keys.right = keys.a = false
+            setFinalInfo(null)
+            setSc('play')
+        }
+
+        // the attract demo is the graduated proof run: seed 1, the bot flies —
+        // deterministic, so the attract never differs
+        const buildDemo = () => { demo = makeGame({ seed: 1 }) }
+
+        // ---------------------------------------------------- paint ----
+        const paint = () => {
+            ctx.save()
+            if (shake > 0) {
+                ctx.translate(((shake * 7919) % 5) - 2, ((shake * 104729) % 5) - 2)
+                shake--
+            }
+            const s = screenRef.current === 'attract' ? demo : gs
+            if (!s) { ctx.restore(); return }
+            paintWorld(ctx, s, s.tick)
+            if (s.ring) drawRing(ctx, s.ring.x, s.ring.y, s.ring.t)
+            for (const h of s.hornets) {
+                const hd = Math.hypot(h.vx, h.vy) > 0.1 ? Math.atan2(h.vy, h.vx) : 0
+                drawHornet(ctx, h.x, h.y, hd, s.tick, h.state)
+            }
+            // bolts — tracers that change color with the era
+            for (const b of s.bolts) {
+                ctx.fillStyle = b.era === 2 ? '#58d8f0' : '#f8b040'
+                const tx = b.x - b.vx * 1.4
+                const ty = b.y - b.vy * 1.4
+                ctx.strokeStyle = ctx.fillStyle
+                ctx.lineWidth = b.era === 2 ? 2 : 1.5
+                ctx.beginPath()
+                ctx.moveTo(tx, ty)
+                ctx.lineTo(b.x, b.y)
+                ctx.stroke()
+            }
+            if (s.player.alive || s.player.respawnIn === 0) {
+                const draw = s.era === 2 ? drawTern : drawCanary
+                draw(ctx, s.player.x, s.player.y, s.player.heading, s.tick, s.player.invuln > 0)
+            }
+            // booms (the comic bursts) + particles + popups
+            booms = booms.filter((b) => b.age < 12)
+            for (const b of booms) { b.age++; drawBoom(ctx, b.x, b.y, b.age, b.era) }
+            parts = parts.filter((p) => p.ttl > 0)
+            for (const p of parts) {
+                p.x += p.vx; p.y += p.vy; p.ttl--
+                ctx.fillStyle = p.col
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2)
+            }
+            popups = popups.filter((p) => p.ttl > 0)
+            for (const p of popups) {
+                p.y -= 0.2; p.ttl--
+                text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, p.y, p.ttl > 34 ? p.col : '#787878', 2)
+            }
+            paintHud(ctx, s)
+            if (flash > 0) {
+                ctx.fillStyle = `rgba(248,248,255,${(flash / 26).toFixed(3)})`
+                ctx.fillRect(0, 0, W, H)
+                flash--
+            }
+            ctx.restore()
+        }
+
+        // ---------------------------------------------------- frame ----
+        const frame = (ts) => {
+            raf = requestAnimationFrame(frame)
+            if (!last) last = ts
+            const ft = Math.min(ts - last, 250)
+            last = ts
+            if (pausedRef.current) return
+            if (contractHoldsLoop()) acc = 0
+            else {
+                acc += ft
+                while (acc >= SIM_MS) {
+                    acc -= SIM_MS
+                    if (screenRef.current === 'attract' && demo) {
+                        step(demo, plan(demo))
+                        handleEvents(demo, false)
+                        if (demo.end) buildDemo()
+                    } else if (screenRef.current === 'play' && gs && !gs.end) {
+                        step(gs, keys)
+                        handleEvents(gs, true)
+                        finish(gs)
+                    }
+                }
+            }
+            paint()
+        }
+
+        // ---------------------------------------------------- input ----
+        const onDown = (e) => {
+            const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
+            if (code === 'Question') {
+                if (screenRef.current === 'play') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current) }
+                return
+            }
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
+            const sc = screenRef.current
+            if (sc === 'attract') {
+                startPlay()
+                return
+            }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current < 800) return
+                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(); return }
+                setSc('attract'); return
+            }
+            if (pausedRef.current) return
+            if (code === 'ArrowLeft') keys.left = true
+            else if (code === 'ArrowRight') keys.right = true
+            else if (code === 'ArrowUp') keys.up = true
+            else if (code === 'ArrowDown') keys.down = true
+            else if (code === 'Space') keys.a = true
+        }
+        const onUp = (e) => {
+            if (e.code === 'ArrowLeft') keys.left = false
+            else if (e.code === 'ArrowRight') keys.right = false
+            else if (e.code === 'ArrowUp') keys.up = false
+            else if (e.code === 'ArrowDown') keys.down = false
+            else if (e.code === 'Space') keys.a = false
+        }
+        const onPointer = () => {
+            const sc = screenRef.current
+            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current < 800) return
+                startPlay()
+            }
+        }
+
+        window.addEventListener('keydown', onDown)
+        window.addEventListener('keyup', onUp)
+        window.addEventListener('pointerdown', onPointer)
+
+        const resize = () => {
+            const r = wrap.getBoundingClientRect()
+            if (!r.width || !r.height) return
+            const s = fitFill(W, H, r.width - 8, r.height - 60)
+            canvas.style.width = `${W * s}px`
+            canvas.style.height = `${H * s}px`
+        }
+        window.addEventListener('resize', resize)
+
+        buildDemo()
+        resize()
+        raf = requestAnimationFrame(frame)
+
+        // ---------------------------------------------------- DEV ----
+        if (import.meta.env.DEV) {
+            window.__erahopTest = {
+                probe: () => {
+                    const s = screenRef.current === 'attract' ? demo : gs
+                    return {
+                        screen: screenRef.current,
+                        tick: s.tick, era: s.era, wave: s.wave,
+                        end: s.end || null,
+                        px: Math.round(s.player.x), py: Math.round(s.player.y),
+                        vx: Number(s.player.vx.toFixed(2)), vy: Number(s.player.vy.toFixed(2)),
+                        lives: s.lives, score: s.score, won: s.won,
+                        hornets: s.hornets.length, bolts: s.bolts.length,
+                        ring: s.ring ? { x: Math.round(s.ring.x), y: Math.round(s.ring.y) } : null,
+                        deaths: s.stats.deaths, kills: s.stats.kills,
+                        hash: stateHash(s),
+                    }
+                },
+                start: () => startPlay(),
+                hash: () => (gs ? stateHash(gs) : 0),
+                gameTime: () => (gs ? gs.tick / 60 : 0),
+                simSleep: (secs) => new Promise((res) => {
+                    const target = gs ? gs.tick + Math.round(secs * 60) : 0
+                    const iv = setInterval(() => {
+                        if (!gs || gs.tick >= target || screenRef.current !== 'play') { clearInterval(iv); res() }
+                    }, 16)
+                }),
+            }
+            exposeGame({
+                id: 'era-hop',
+                buttons: ['up', 'down', 'left', 'right', 'a'],
+                reset: (seed) => {
+                    contractSeed = seed >>> 0
+                    gs = makeGame({ seed: contractSeed })
+                    parts = []; popups = []; booms = []; shake = 0; flash = 0
+                    keys.up = keys.down = keys.left = keys.right = keys.a = false
+                    setSc('play')
+                },
+                tick: (pad) => {
+                    if (!gs || gs.end) return
+                    step(gs, { up: !!pad.up, down: !!pad.down, left: !!pad.left, right: !!pad.right, a: !!pad.a })
+                    handleEvents(gs, false)
+                },
+                state: () => ({
+                    tick: gs.tick, score: gs.score, done: !!gs.end,
+                    seed: gs.seed,
+                    era: gs.era, wave: gs.wave, lives: gs.lives,
+                    deaths: gs.stats.deaths, kills: gs.stats.kills, won: gs.won,
+                    px: Math.round(gs.player.x), py: Math.round(gs.player.y),
+                    hash: stateHash(gs),
+                }),
+                canvas: () => canvas,
+                // no snapshot/restore: the sim holds its rng closure, which
+                // JSON cannot copy (#391 — the Galaga precedent)
+            })
+        }
+
+        exposeFeedbackState(() => ({ tick: gs ? gs.tick : 0, score: gs ? gs.score : 0, done: !!gs && gs.end != null, phase: gs ? gs.phase : 'attract', era: gs ? gs.era : 1 }))
+
+        return () => {
+            unexposeFeedbackState()
+            if (import.meta.env.DEV) { if (window.__erahopTest) delete window.__erahopTest; unexposeGame() }
+            window.removeEventListener('keydown', onDown)
+            window.removeEventListener('keyup', onUp)
+            window.removeEventListener('pointerdown', onPointer)
+            window.removeEventListener('resize', resize)
+            cancelAnimationFrame(raf)
+            canvas.remove()
+        }
+    }, [])
+
+    const handleResume = () => { setPaused(false); pausedRef.current = false }
+    const play = screen === 'play'
+
+    return (
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
+
+            {screen === 'attract' && (
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                    <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
+                    <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
+                </div>
+            )}
+
+            {screen === 'over' && finalInfo && (
+                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
+                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.won ? 'text-cyan-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.won ? 'THE HOP HOLDS' : 'GAME OVER'}</h2>
+                    <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
+                    <p className="text-sm text-amber-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; ERA {finalInfo.era === 2 ? 'II — THE MACH YEARS' : 'I'} &middot; {finalInfo.kills} HORNETS DOWN</p>
+                    <p className="text-sm text-amber-100/80 mb-2">ENTER / R flies it again</p>
+                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                </div>
+            )}
+
+            {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'THE ERA HOP')} onResume={handleResume} />}
+            <VirtualControls visible={play && !paused} />
+        </div>
+    )
+}
+
+export default EraHopGame
