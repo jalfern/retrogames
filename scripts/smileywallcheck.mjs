@@ -3,7 +3,7 @@
 //
 // The contract: sim.js is pure (deterministic ticks, all randomness from the
 // seed, JSON-copyable state), so the maze laws, the one-shot gate, the robot
-// stream, Evil Otto's linger trigger and the winnability proof are all
+// stream, the Grin's linger trigger and the winnability proof are all
 // provable offline against the SAME code the tab runs. Expectations are
 // LITERAL numbers, not the sim's own constants — a check that imports the
 // number it audits cannot see the number change. The attract autopilot IS the
@@ -12,7 +12,7 @@
 import {
     makeGame, step, stateHash, debugSpawn, cellOf, cellCenter,
     roomOf, isFloor, COLS, ROWS, W, H, FIXED_DT,
-    SPAWN_CELL, EXIT_CELL, POINTS, OTTO_AT,
+    SPAWN_CELL, EXIT_CELL, POINTS, GRIN_AT,
 } from '../src/games/SmileyWall/sim.js'
 import { plan } from '../src/games/SmileyWall/planner.js'
 import { Report } from './lib/harness.mjs'
@@ -28,7 +28,7 @@ const run = (s, pad, n) => { for (let i = 0; i < n; i++) step(s, pad) }
 // ---- literal constants (the rules, not the constants) -------------------
 r.check('the frame is 640x480 at a fixed 60Hz step', W === 640 && H === 480 && FIXED_DT === 1000 / 60, `${W}x${H}`)
 r.check('the maze is 24x16 cells', COLS === 24 && ROWS === 16, `${COLS}x${ROWS}`)
-r.check('Otto arrives after 8 seconds of lingering (480 ticks)', OTTO_AT === 480, `${OTTO_AT}`)
+r.check('the Grin arrives after 8 seconds of lingering (480 ticks)', GRIN_AT === 480, `${GRIN_AT}`)
 {
     const s = makeGame({ seed: 1 })
     r.check('a fresh run: 3 lives, maze 1, zero score, playing', s.lives === 3 && s.level === 1 && s.score === 0 && s.phase === 'play', JSON.stringify({ lives: s.lives, level: s.level, phase: s.phase }))
@@ -151,15 +151,15 @@ r.check('Otto arrives after 8 seconds of lingering (480 ticks)', OTTO_AT === 480
     r.check('after the death pause you respawn at the start, graced', s2.phase === 'play' && Math.abs(s2.player.x - 101.5) < 0.01 && s2.spawnGrace > 0, `phase=${s2.phase} grace=${s2.spawnGrace}`)
 }
 
-// ---- Evil Otto: the linger trigger, the wall pass, the immunity -----------
+// ---- the Grin: the linger trigger, the wall pass, the immunity -----------
 {
     const s = makeGame({ seed: 1 })
     step(s, NEUTRAL) // first tick arms the room tracker (lingerRoom = 0)
     r.check('lingering in room A is tracked', s.lingerRoom === 0 && s.linger === 0, `room=${s.lingerRoom} linger=${s.linger}`)
     s.linger = 479
     step(s, NEUTRAL)
-    r.check('480 ticks in one room summons Otto', s.otto !== null, `linger=${s.linger}`)
-    r.check('the summon announces itself (DANGER + the smiley speaks)', s.events.some((e) => e.t === 'ottoSpawn') && s.events.filter((e) => e.t === 'voice').length >= 2)
+    r.check('480 ticks in one room summons the Grin', s.grin !== null, `linger=${s.linger}`)
+    r.check('the summon announces itself (the alarm + the smiley speaks)', s.events.some((e) => e.t === 'grinSpawn') && s.events.filter((e) => e.t === 'voice').length >= 2)
     // moving to another room resets the timer (fresh game)
     const s2 = makeGame({ seed: 1 })
     step(s2, NEUTRAL)
@@ -167,27 +167,42 @@ r.check('Otto arrives after 8 seconds of lingering (480 ticks)', OTTO_AT === 480
     s2.player.x = b.x; s2.player.y = b.y
     step(s2, NEUTRAL)
     r.check('a room change resets the linger timer', s2.lingerRoom === 1 && s2.linger === 0, `room=${s2.lingerRoom} linger=${s2.linger}`)
-    // Otto walks through walls: over 400 ticks his path must cross a wall cell
+    // the Grin walks through walls: over 400 ticks his path must cross a wall cell
     let crossed = 0
     for (let i = 0; i < 400; i++) {
         step(s, NEUTRAL)
-        if (!s.otto) break
-        const [oc, or_] = cellOf(s.otto.x, s.otto.y)
+        if (!s.grin) break
+        const [oc, or_] = cellOf(s.grin.x, s.grin.y)
         if (oc >= 0 && or_ >= 0 && oc < COLS && or_ < ROWS && s.grid[or_ * COLS + oc] === 1) crossed++
     }
-    r.check('Otto passes through walls', crossed > 0, `${crossed} ticks inside wall cells`)
-    // Otto is unkillable: a bolt fired straight at him passes through
+    r.check('the Grin passes through walls', crossed > 0, `${crossed} ticks inside wall cells`)
+    // the Grin is unkillable: a bolt fired straight at him passes through
     const s3 = makeGame({ seed: 1 })
-    s3.otto = { x: s3.player.x + 60, y: s3.player.y, vx: 0, vy: 0 }
+    s3.grin = { x: s3.player.x + 60, y: s3.player.y, vx: 0, vy: 0, spd: 2 }
     s3.player.dir = [1, 0]
     step(s3, { a: true })
     run(s3, NEUTRAL, 12)
-    r.check('a bolt cannot kill Otto — he passes through it', s3.otto !== null)
+    r.check('a bolt cannot kill the Grin — he passes through it', s3.grin !== null)
     // ...and his touch is death
     const s4 = makeGame({ seed: 1 })
-    s4.otto = { x: s4.player.x + 10, y: s4.player.y, vx: 0, vy: 0 }
+    s4.grin = { x: s4.player.x + 10, y: s4.player.y, vx: 0, vy: 0, spd: 2 }
     step(s4, NEUTRAL)
-    r.check("Otto's touch kills", s4.phase === 'dying' && s4.events.some((e) => e.t === 'death' && e.by === 'otto'), `phase=${s4.phase}`)
+    r.check("the Grin's touch kills", s4.phase === 'dying' && s4.events.some((e) => e.t === 'death' && e.by === 'grin'), `phase=${s4.phase}`)
+}
+
+// ---- the approach law: the pursuer speeds up when you stall ---------------
+{
+    const s = makeGame({ seed: 5 })
+    step(s, NEUTRAL) // arm the room tracker
+    s.linger = 479
+    step(s, NEUTRAL) // the Grin arrives from a long stall
+    r.check('the stalled summon starts at the base pace', s.grin !== null && s.grin.spd === 2, s.grin ? `spd=${s.grin.spd}` : 'no Grin')
+    // stand still: the speed must climb to the cap (the literal: 3.0)
+    run(s, NEUTRAL, 100)
+    r.check('the Grin speeds up when you stall', s.grin !== null && s.grin.spd === 3, s.grin ? `spd=${s.grin.spd}` : 'no Grin')
+    // move: it must settle back to the base pace (the literal: 2.0)
+    run(s, { up: true }, 10)
+    r.check('and settles back when you move', s.grin !== null && s.grin.spd === 2, s.grin ? `spd=${s.grin.spd}` : 'no Grin')
 }
 
 // ---- shooters fire down an open row; their bolts kill ---------------------
@@ -264,7 +279,7 @@ r.check('Otto arrives after 8 seconds of lingering (480 ticks)', OTTO_AT === 480
     debugSpawn(s, 'walker', 4, 2)
     debugSpawn(s, 'chaser', 6, 2)
     debugSpawn(s, 'shooter', 8, 2)
-    s.otto = { x: 300, y: 200, vx: 2, vy: 1 }
+    s.grin = { x: 300, y: 200, vx: 2, vy: 1 }
     art.paintWorld(ctx, s, 100)
     art.paintHud(ctx, s, 1234)
     r.check('the world and the HUD paint without throwing', true)
@@ -307,7 +322,7 @@ if (process.argv.includes('--mutate')) {
     const MUTANTS = [
         ['the one-shot gate opens', 'src/games/SmileyWall/sim.js', 'if (pad.a && !s.bullet) {', 'if (pad.a) {'],
         ['walls stop breaking', 'src/games/SmileyWall/sim.js', 's.grid[br * COLS + bc] = FLOOR\n                s.wallVersion++', 's.grid[br * COLS + bc] = WALL\n                s.wallVersion++'],
-        ['lingering never summons Otto', 'src/games/SmileyWall/sim.js', 'if (s.linger >= OTTO_AT) {', 'if (s.linger >= OTTO_AT * 100) {'],
+        ['lingering never summons the Grin', 'src/games/SmileyWall/sim.js', 'if (s.linger >= GRIN_AT) {', 'if (s.linger >= GRIN_AT * 100) {'],
         ['robot contact stops killing', 'src/games/SmileyWall/sim.js', 'if ((rp.x - p.x) ** 2 + (rp.y - p.y) ** 2 < ROBOT_KILL_D * ROBOT_KILL_D) {', 'if ((rp.x - p.x) ** 2 + (rp.y - p.y) ** 2 < 0) {'],
     ]
     let died = 0

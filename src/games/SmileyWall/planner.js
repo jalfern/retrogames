@@ -1,7 +1,7 @@
 // THE SMILEY WALL — the autopilot. The same brain the attract demo flies and
 // smileywallcheck graduates on: walk the BFS gradient to the gate, put down
 // anything that lines up on your column or row, dodge bolts that come down
-// your lane, and when Evil Otto comes, run the maze-step distance away from
+// your lane, and when the Grin comes, run the maze-step distance away from
 // him — preferring open cells and steps that still make progress toward the
 // gate. No cheating — it reads the same state a player does, so a planner
 // clear IS the winnability proof.
@@ -104,19 +104,19 @@ export function plan(s) {
         }
     }
 
-    // ---- Evil Otto or a close crowd: run the maze-step distance ------------
+    // ---- the Grin or a close crowd: run the maze-step distance ------------
     // walkers are slow — only the contact range scares them; chasers and
     // shooters get a wider berth
-    const ottoClose = s.otto && Math.hypot(s.otto.x - p.x, s.otto.y - p.y) < 170
+    const grinClose = s.grin && Math.hypot(s.grin.x - p.x, s.grin.y - p.y) < 170
     const closeRobots = s.robots.filter((rb) => {
         const rp = robotPos(rb)
         const d = Math.hypot(rp.x - p.x, rp.y - p.y)
         return rb.type === 'walker' ? d < 2 * CELL : d < 4.5 * CELL
     })
-    if (ottoClose || closeRobots.length) {
+    if (grinClose || closeRobots.length) {
         const threats = []
-        if (ottoClose) {
-            const [oc, or_] = cellOf(s.otto.x, s.otto.y)
+        if (grinClose) {
+            const [oc, or_] = cellOf(s.grin.x, s.grin.y)
             threats.push([oc, or_])
         }
         for (const rb of closeRobots) threats.push(rb.cell)

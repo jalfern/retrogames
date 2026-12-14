@@ -198,7 +198,7 @@ function drawRobot(ctx, x, y, type, tick) {
     }
 }
 
-function drawOtto(ctx, x, y, tick) {
+function drawGrin(ctx, x, y, tick) {
     const pulse = 1 + Math.sin(tick * 0.12) * 0.06
     const r = 11 * pulse
     const p = new Path2D()
@@ -239,7 +239,7 @@ export function paintWorld(ctx, s, tick) {
         const rp = robotPos(rb)
         drawRobot(ctx, rp.x, rp.y, rb.type, tick + rb.fireCd)
     }
-    if (s.otto) drawOtto(ctx, s.otto.x, s.otto.y, tick)
+    if (s.grin) drawGrin(ctx, s.grin.x, s.grin.y, tick)
     // bolts
     if (s.bullet) {
         const b = s.bullet

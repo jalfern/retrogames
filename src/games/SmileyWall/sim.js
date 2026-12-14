@@ -1,6 +1,6 @@
 // THE SMILEY WALL — the pure simulation. A Berzerk (Stern, 1980)-style vector
 // maze in the one-screen idiom: rooms and corridors, walls that shoot open,
-// robots that stream in, ONE shot at a time, and Evil Otto — the unkillable
+// robots that stream in, ONE shot at a time, and the Grin — the unkillable
 // smiley sphere that comes for you if you linger in one room too long.
 //
 // No DOM, no React, no assets: deterministic 60Hz ticks, every random derived
@@ -55,10 +55,11 @@ export const BULLET_SPD = 6.5
 export const EBULLET_SPD = 4.0
 export const ROBOT_R = 8
 export const ROBOT_KILL_D = 15     // contact death distance, robot
-export const OTTO_R = 11
-export const OTTO_KILL_D = 17
-export const OTTO_SPD = 2.0        // slower than you — avoidable, never killable
-export const OTTO_AT = 480         // ticks of lingering in ONE room = 8 seconds
+export const GRIN_R = 11
+export const GRIN_KILL_D = 17
+export const GRIN_SPD = 2.0        // slower than you — avoidable, never killable
+export const GRIN_SPD_MAX = 3.0    // the approach law's cap: stalling feeds it
+export const GRIN_AT = 480         // ticks of lingering in ONE room = 8 seconds
 export const DEATH_TICKS = 70
 export const CLEAR_TICKS = 90
 export const MAZE_BONUS = 250
@@ -135,13 +136,13 @@ export function makeGame({ seed = 1 } = {}) {
         bullet: null,
         ebullets: [],
         robots: [],
-        otto: null,
-        lingerRoom: -1, linger: 0, ottoArmed: true,
+        grin: null,
+        lingerRoom: -1, linger: 0, stall: 0, grinArmed: true,
         spawnTimer: 240, spawnCount: 0,
         deathTimer: 0, clearTimer: 0, spawnGrace: 0,
         wallVersion: 1,
         events: [],
-        stats: { kills: 0, mazes: 0, ottoSpawns: 0, deaths: 0 },
+        stats: { kills: 0, mazes: 0, grinSpawns: 0, deaths: 0 },
     }
     const p = cellCenter(SPAWN_CELL[0], SPAWN_CELL[1])
     s.player.x = p.x
@@ -242,25 +243,25 @@ function lineOfSight(s, c1, r1, c2, r2) {
     return false
 }
 
-function spawnOtto(s) {
+function spawnGrin(s) {
     const corners = [
-        [OX + OTTO_R + 2, OY + OTTO_R + 2],
-        [OX + COLS * CELL - OTTO_R - 2, OY + OTTO_R + 2],
-        [OX + OTTO_R + 2, OY + ROWS * CELL - OTTO_R - 2],
-        [OX + COLS * CELL - OTTO_R - 2, OY + ROWS * CELL - OTTO_R - 2],
+        [OX + GRIN_R + 2, OY + GRIN_R + 2],
+        [OX + COLS * CELL - GRIN_R - 2, OY + GRIN_R + 2],
+        [OX + GRIN_R + 2, OY + ROWS * CELL - GRIN_R - 2],
+        [OX + COLS * CELL - GRIN_R - 2, OY + ROWS * CELL - GRIN_R - 2],
     ]
     let best = corners[0], bd = -1
     for (const [cx, cy] of corners) {
         const d = (cx - s.player.x) ** 2 + (cy - s.player.y) ** 2
         if (d > bd) { bd = d; best = [cx, cy] }
     }
-    const vx = s.player.x > best[0] ? OTTO_SPD : -OTTO_SPD
-    const vy = s.player.y > best[1] ? OTTO_SPD : -OTTO_SPD
-    s.otto = { x: best[0], y: best[1], vx, vy }
-    s.stats.ottoSpawns++
-    s.events.push({ t: 'ottoSpawn', x: best[0], y: best[1] })
+    const vx = s.player.x > best[0] ? GRIN_SPD : -GRIN_SPD
+    const vy = s.player.y > best[1] ? GRIN_SPD : -GRIN_SPD
+    s.grin = { x: best[0], y: best[1], vx, vy, spd: GRIN_SPD }
+    s.stats.grinSpawns++
+    s.events.push({ t: 'grinSpawn', x: best[0], y: best[1] })
     s.events.push({ t: 'voice', id: 'danger' })
-    s.events.push({ t: 'voice', id: 'otto' })
+    s.events.push({ t: 'voice', id: 'grin' })
 }
 
 function die(s, by) {
@@ -282,10 +283,11 @@ function nextLevel(s) {
     s.robots = []
     s.ebullets = []
     s.bullet = null
-    s.otto = null
+    s.grin = null
     s.lingerRoom = -1
     s.linger = 0
-    s.ottoArmed = true
+    s.stall = 0
+    s.grinArmed = true
     s.spawnCount = 0
     s.spawnTimer = cadence(s.level)
     s.spawnGrace = 120
@@ -376,6 +378,9 @@ export function step(s, pad) {
     p.lastReq = [dx, dy]
     if (p.moving && p.x === ox && p.y === oy) p.stuck++
     else p.stuck = 0
+    // the approach law's clock: a runner who is not moving is stalled
+    if (p.moving) s.stall = 0
+    else s.stall++
 
     // -- fire: ONE shot at a time — the bolt must die before the next leaves
     if (pad.a && !s.bullet) {
@@ -388,7 +393,7 @@ export function step(s, pad) {
         s.events.push({ t: 'shot', x: p.x, y: p.y })
     }
 
-    // -- the player's bolt: breaks walls, kills robots, passes through Otto
+    // -- the player's bolt: breaks walls, kills robots, passes through Grin
     if (s.bullet) {
         const b = s.bullet
         b.x += b.vx; b.y += b.vy
@@ -475,33 +480,37 @@ export function step(s, pad) {
         }
     }
 
-    // -- Evil Otto: the linger timer. Stand in ONE room for OTTO_AT ticks and
+    // -- the Grin: the linger timer. Stand in ONE room for GRIN_AT ticks and
     // he arrives — through walls, unshooting-able, and he never leaves alone.
-    if (s.otto) {
-        const o = s.otto
-        o.x += o.vx; o.y += o.vy
-        const minX = OX + OTTO_R + 1, maxX = OX + COLS * CELL - OTTO_R - 1
-        const minY = OY + OTTO_R + 1, maxY = OY + ROWS * CELL - OTTO_R - 1
+    if (s.grin) {
+        const o = s.grin
+        // the approach law: stall and the Grin speeds up; move and it settles
+        if (s.stall > 60) o.spd = Math.min(o.spd + 0.05, GRIN_SPD_MAX)
+        else o.spd = Math.max(o.spd - 0.2, GRIN_SPD)
+        const k = o.spd / GRIN_SPD
+        o.x += o.vx * k; o.y += o.vy * k
+        const minX = OX + GRIN_R + 1, maxX = OX + COLS * CELL - GRIN_R - 1
+        const minY = OY + GRIN_R + 1, maxY = OY + ROWS * CELL - GRIN_R - 1
         if (o.x < minX) { o.x = minX; o.vx = Math.abs(o.vx) }
         if (o.x > maxX) { o.x = maxX; o.vx = -Math.abs(o.vx) }
         if (o.y < minY) { o.y = minY; o.vy = Math.abs(o.vy) }
         if (o.y > maxY) { o.y = maxY; o.vy = -Math.abs(o.vy) }
-        if (s.spawnGrace <= 0 && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < OTTO_KILL_D * OTTO_KILL_D) {
-            die(s, 'otto')
+        if (s.spawnGrace <= 0 && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < GRIN_KILL_D * GRIN_KILL_D) {
+            die(s, 'grin')
             return
         }
-    } else if (s.ottoArmed) {
+    } else if (s.grinArmed) {
         const [pc, pr] = cellOf(p.x, p.y)
         const room = roomOf(pc, pr)
         if (room !== s.lingerRoom) {
             s.lingerRoom = room
             s.linger = 0
-            s.ottoArmed = true
+            s.grinArmed = true
         } else {
             s.linger++
-            if (s.linger >= OTTO_AT) {
-                spawnOtto(s)
-                s.ottoArmed = false
+            if (s.linger >= GRIN_AT) {
+                spawnGrin(s)
+                s.grinArmed = false
             }
         }
     }
@@ -555,7 +564,7 @@ export function stateHash(s) {
         const rp = robotPos(rb)
         put(POINTS[rb.type]); put(rp.x); put(rp.y); put(rb.t)
     }
-    put(s.otto ? s.otto.x : -999); put(s.otto ? s.otto.y : -999)
-    put(s.linger); put(s.spawnTimer); put(s.spawnGrace); put(s.wallVersion); put(s.rngState)
+    put(s.grin ? s.grin.x : -999); put(s.grin ? s.grin.y : -999); put(s.grin ? s.grin.spd : -999)
+    put(s.linger); put(s.stall); put(s.spawnTimer); put(s.spawnGrace); put(s.wallVersion); put(s.rngState)
     return h >>> 0
 }

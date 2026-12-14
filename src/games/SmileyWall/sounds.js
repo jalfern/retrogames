@@ -21,7 +21,7 @@ export const SFX = {
     robotDie: [{ k: 'sweep', f0: 620, f1: 100, d: 0.15, w: 'square', v: 0.09 }, { k: 'noise', d: 0.1, v: 0.07 }],
     spawn: [{ k: 'tone', f: 440, d: 0.05, w: 'square', v: 0.06 }, { k: 'tone', f: 660, d: 0.05, w: 'square', v: 0.06, delay: 0.06 }],
     eshot: [{ k: 'tone', f: 220, d: 0.06, w: 'sawtooth', v: 0.06 }],
-    ottoSpawn: [{ k: 'sweep', f0: 130, f1: 40, d: 0.5, w: 'square', v: 0.09 }],
+    grinSpawn: [{ k: 'sweep', f0: 130, f1: 40, d: 0.5, w: 'square', v: 0.09 }],
     death: [{ k: 'death' }],
     mazeClear: [{ k: 'fanfare' }],
     gameOver: [
@@ -35,17 +35,17 @@ export const SFX = {
 export const VOICES = {
     danger: phrase([[320, 0.09], [360, 0.09], [320, 0.09], [360, 0.09], [320, 0.09], [400, 0.16]]),
     coming: phrase([[280, 0.07], [300, 0.07], [260, 0.07], [240, 0.07], [260, 0.07], [280, 0.07], [300, 0.07], [320, 0.1], [300, 0.1], [280, 0.14]]),
-    otto: phrase([[500, 0.1], [450, 0.08], [400, 0.08], [350, 0.1], [300, 0.1], [250, 0.16]]),
+    grin: phrase([[500, 0.1], [450, 0.08], [400, 0.08], [350, 0.1], [300, 0.1], [250, 0.16]]),
     taunt: phrase([[300, 0.08], [320, 0.08], [280, 0.08], [300, 0.08], [340, 0.08], [360, 0.08], [320, 0.13]]),
     why: phrase([[260, 0.1], [240, 0.1], [280, 0.08], [300, 0.08], [260, 0.08], [240, 0.08], [220, 0.1], [200, 0.15]]),
     victory: phrase([[400, 0.08], [440, 0.08], [480, 0.08], [520, 0.22]]),
 }
 
 export const VOICE_TEXT = {
-    danger: 'DANGER! DANGER!',
+    danger: 'THE GRIN IS HERE',
     coming: 'ANOTHER ROBOT... COMING THROUGH!',
-    otto: "I'M EVIL OTTO!",
-    taunt: 'COME AND GET ME!',
-    why: 'WHY DO YOU KEEP PLAYING?',
+    grin: 'NOWHERE TO RUN',
+    taunt: 'TOO SLOW, RUNNER',
+    why: 'THE MAZE HUNGERS',
     victory: 'VICTORY!',
 }

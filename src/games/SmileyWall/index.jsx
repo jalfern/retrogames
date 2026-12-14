@@ -2,7 +2,7 @@
 // simulation), ./planner.js (the autopilot the attract demo flies and the
 // check graduates on), ./art.js (the vector look) and ./sounds.js (the
 // synthesized cabinet and its square-wave voice). Keyboard and touch share one
-// code path; the sim owns the maze, the one-shot gate and Evil Otto — this
+// code path; the sim owns the maze, the one-shot gate and the Grin — this
 // file only paints, listens and rumbles.
 // Verify with `npm run smileywallcheck` (Node, no browser).
 
@@ -105,11 +105,11 @@ const SmileyWallGame = () => {
                     if (audible) playSfx('spawn')
                 } else if (e.t === 'eshot') {
                     if (audible) playSfx('eshot')
-                } else if (e.t === 'ottoSpawn') {
+                } else if (e.t === 'grinSpawn') {
                     shake = 10
                     flash = 6
                     rumble(250, 1)
-                    if (audible) playSfx('ottoSpawn')
+                    if (audible) playSfx('grinSpawn')
                 } else if (e.t === 'voice') {
                     if (audible) sayVoice(e.id)
                     else {
@@ -140,7 +140,7 @@ const SmileyWallGame = () => {
                 try { localStorage.setItem('arcade.smileywall.top', String(topScore)) } catch { /* private mode */ }
             }
             overAtRef.current = performance.now()
-            setFinalInfo({ score: s.score, mazes: s.stats.mazes, kills: s.stats.kills, otto: s.stats.ottoSpawns, top: topScore })
+            setFinalInfo({ score: s.score, mazes: s.stats.mazes, kills: s.stats.kills, grin: s.stats.grinSpawns, top: topScore })
             setSc('over')
         }
 
@@ -290,7 +290,7 @@ const SmileyWallGame = () => {
                         screen: screenRef.current,
                         tick: s.tick, phase: s.phase,
                         playerX: Math.round(s.player.x), playerY: Math.round(s.player.y),
-                        robots: s.robots.length, otto: !!s.otto,
+                        robots: s.robots.length, grin: !!s.grin,
                         score: s.score, lives: s.lives, level: s.level,
                         kills: s.stats.kills, mazes: s.stats.mazes,
                         hash: stateHash(s),
@@ -374,7 +374,7 @@ const SmileyWallGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
                     <h2 className="text-4xl font-black mb-2 text-red-400" style={{ textShadow: '3px 3px 0 #000' }}>THE WALL HELD</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
-                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.mazes} maze{finalInfo.mazes === 1 ? '' : 's'} cleared &middot; {finalInfo.kills} robots &middot; Otto came {finalInfo.otto} time{finalInfo.otto === 1 ? '' : 's'}</p>
+                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.mazes} maze{finalInfo.mazes === 1 ? '' : 's'} cleared &middot; {finalInfo.kills} robots &middot; The Grin came {finalInfo.grin} time{finalInfo.grin === 1 ? '' : 's'}</p>
                     <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
