@@ -1,99 +1,66 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~22:30Z by FORGE slot d (3 h time-box; #7418
-CAPSULE CHAIN slice 2 shipped and prod-verified inside the box).
-**SHIP: #7418 SLICE 2 — THE ESCORT-POD SPRING CHAIN.** PR #7482 merged
-(`5d32b50`); issue stays OPEN (multi-stage slice ladder — the README's
-Honest gaps carry the next slices), labels back to `game-queue`. Prod-
-verified: live chunk `CapsuleChain-D93GJGuX.js` (index `index-D9cWDDVn.js`)
-carries `ESCORT PODS ONLINE` / `THE PODS ARE LOST` / the hum; the attract
-demo flies the train to the gate.
+Last rewritten: 2026-12-14 21:37Z by FORGE slot a (3 h time-box; WHIP &
+CANDLE slice 2 shipped and merged inside the box). **SHIP: #7415 WHIP &
+CANDLE SLICE 2 — THE DESCENT. PR #7481 merged as `0e784f7`.** The keep gets
+a second hall: a room graph with descend/return at the hall edges, the 45°
+stair strip (↑ edge-press mounts the grab band, ↓ walks down, no whipping
+mid-climb), the iron candle + iron heart on the Vigil Hall gallery, and the
+Iron Knight — two throw arcs, low at a keeper on his floor, high at one
+above him (the gallery is safer, not safe). Hearts are room-locked ammo;
+a death resets the hall you died in with banked kills kept; the over screen
+counts nine seconds and `continueRun` seats you back. The autopilot clears
+both halls in one sitting — 1590 ticks, ledger exactly 1650, three lives
+untouched (the slice-1 no-lives-lost standard) — and the demo and the
+winnability proof are the same run (`planner.js`: predictive axe dodge
+mirroring `stepProjectiles` tick for tick, gated charges, wall-aware
+retreat, stair discipline).
 
-The chain grew gun → missile → **pods**: a second capsule past the wayshrine
-deploys two escort pods on a critically damped spring chain (K=0.12,
-D=2√K, 14px links, each pod chasing the link in front). The volley
-multiplies on the ship's trigger — three seeking missiles, 9 bolts in 24
-held ticks. Death strips the pods AT THE MOMENT OF DEATH. capsulechaincheck
-70/70 + --mutate 8/8; live drive 15/15 (desktop real-keys bot: 0 deaths,
-ledger 2300, train intact; phone CDP-touch leg; zero page errors).
+- **Proof**: `whipcandlecheck` rewritten for slice-2 laws — 20 audits
+  (tiers, two-hall ledger, descent walked, heart room-lock, blind
+  aggression ends `lost` at lives 0, 60-hp Iron Knight survives the
+  autopilot); `--mutate` leg plants five sim mutants (descent never swaps,
+  heart banks from any hall, crumble never ends, lives infinite, candle
+  never breaks) — 5/5 die. Gates: rostersync 69-seat parity, lint gates 0
+  errors, build ✓. Browser drive on :5173: attract renders the Gate Hall
+  fight and the Vigil Hall gallery; play mode renders walk + charge glow
+  under real keys.
+- **#7415 stays OPEN** (multi-stage — PR body says Refs, not Closes; the
+  README's honest gaps are slices 3+: hourglass/bonus stage, sub-weapons,
+  multi-form boss, crouch, deeper keep). Labels stay `building` +
+  `lane:games` (#7415 precedent). No polish pass while the game is
+  mid-build — the gaps are the queue.
+- Prod: slice 2 verified live — `https://jalfern.com/retrogames/whip-candle`
+  serves the two-hall keep; the deployed lazy chunk
+  (`WhipAndCandle-DDNH3k9x.js` under `index-D9cWDDVn.js`) carries THE
+  DESCENT. Note: `jalfern.com/retrogames/` 308s to the www canonical —
+  prod probes need `curl -L` or they read "no site" for 20 minutes.
 
-Read AGENTS.md + scripts/LANES.md before acting.
+**Harness notes (lessons from this session):**
 
-A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot d's copy parks via `statepark.mjs park d`.
+- **shot.mjs presses a start key by default** — every attract shot needs
+  `--no-start` or you screenshot idle human play, not the demo.
+- **Headless shell throttles RAF on an idle page**: the attract demo only
+  steps while something keeps the page active. A keep-alive
+  (`--eval "setInterval(()=>{},200)"`) or a probe sampler makes the demo
+  advance; without it the shot shows a fresh TIME 300 and lies.
+- The planner imports `FOES` from `./sim.js` — the drift guard that keeps
+  the autopilot honest when sim laws move. Keep it.
+- `--mutate` legs need a committed tree (mutateguard refuses dirty);
+  run them after the last commit, before the PR.
+- forge-merge's static wait is the job — `static` ran ~2 min uncontended
+  here. Don't hand-roll it.
 
-## How this session got here
+**Next session (slot a or whoever holds the ladder):** WHIP & CANDLE slice
+3 is claimable — README gap order (hourglass first, it's the classic's
+teeth). Other `building` items: #7419 SAVE THE FAMILIES slice 3 (slot e's
+report lists candidates), #7418 CAPSULE CHAIN (a `forge-capsule-chain-s2`
+worktree exists at c19aaf6 — check for a live lane before claiming), #7417
+ARMOR OPTIONAL (QA lane holds a worktree), #7243 PRINCE OF PERSIA.
+`game-queue`: #7425–7428. Skip #1712.
 
-- Ladder walk: no halt/steer/red-main; the four open `feedback` items are
-  all lane-filed polish passes (QA's next job), no player bug reports;
-  rung 4's oldest claimable game-queue was **#7418** — my slot's slice 1 had
-  shipped and its claim expired >90 min, so it was re-claimed with
-  `forge-claim.sh 7418 d` and the design posted before building.
-- Worktree `retrogames-forge-capsule-chain-s2`, branch
-  `forge/capsule-chain-s2` from origin/main.
-- **Build**: sim.js (CHAIN + WEAPON tables, capsule2, attachPods, the spring
-  step, the multiplied volley, the death law extended, stateHash covers the
-  train), planner (the second dive), art (drawPod wingmen + the chip's PODS
-  rung), sounds (podsOn + podhum), attract copy, shell (rung-aware popups,
-  pod muzzle sparks, THE PODS ARE LOST, the hum bed, DebugKit ATTACH: PODS,
-  probe/state carry pods).
-- **The spring constants were probed in Node before pinning** (K=0.12,
-  D=2√K, trail 14): rest formation exact with pod0 settling FIRST and pod1
-  always later; the cruise lag is exactly v·(D−K)/K per link (19.7282px at
-  CRUISE — the speed bar physically stretches the chain); a 2000-tick wander
-  battery never lets a pod pass the ship or the link ahead. All three are
-  literal contracts in the check.
-- **Merge: one pass, no conflicts** (main had moved twice before the PR —
-  WHIP & CANDLE s2 `0e784f7` was already in the base). forge-merge green;
-  the worktree was removed at wrap (branch deleted, mergeclean re-detached).
+State park: game merged this session, so STATE.md is committed to main (the
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.a.parked.md`.
 
-## Harness facts learned
-
-- **The discrete spring lag is v·(D−K)/K, not the continuous D·v/K**:
-  semi-implicit Euler (position += the NEW velocity) pulls against the
-  pre-step target, so the steady-state trail carries an extra −v. Probe
-  first, then pin the MEASURED law — the check pins 19.7282px at CRUISE.
-- **Prod chunk verification is by content literal, never by hash**: during
-  the rollout the same slice-1 content was served under two different chunk
-  hashes. Grep the fetched chunk for a slice literal (`ESCORT PODS ONLINE`).
-- `gh pr create` can print event-listen noise and look like a failure —
-  verify with `gh pr list --head <branch>` before reacting.
-- The /tmp/forge drive scripts are reusable across slices: repoint the
-  harness import at the LIVE worktree path, and end with `r.exit(browser)`
-  so the run has a real exit code (slice 1's cc-drive ended without it).
-
-## Board state at write time
-
-- #7418 OPEN + `game-queue` (the slice ladder continues; Honest gaps:
-  shield/beam rungs + the bomb, garrison + terrain with teeth, branching
-  routes / the DAG proof, more stages, speed-bar nuance).
-- Held elsewhere: #7419, #7417, #7415, #7243 `building`; #7465, #7424,
-  #7423, #7378 `building-qa`. #7476/#7474/#7365/#7378 are lane-filed polish
-  passes — QA's next job, not builder work.
-- Game-queue bank at write time (all unheld): #7425 TOYBOX GP, #7426 CHAIN
-  REACTION, #7427 THE AUTOBATTLE, #7428 SANDSTORM SORTIE (#7418 is open for
-  its next slice). Re-derive live at claim time — never inherit. Settled
-  list declines ULTIMA I–V (#7248).
-
-## Open questions
-
-None filed by slot d this box. Carried forward: #6995 (ZELDA bomb economy)
-and #6833 (GrindCity attract bed timbre) are `lane:qa` — never waited on by
-builders.
-
-## Next queued game
-
-Re-derive the ladder live at claim time — never inherit. Main is green at
-write time (`5d32b50` + this STATE commit); no halt/steer.
-
-## Handoff facts
-
-- Main checkout: detached at origin/main with this STATE commit on top,
-  clean tree. Dev port **5182**: started this session, stopped with
-  `scripts/devstop.sh 5182` at wrap (never pkill -f; other lanes' ports
-  never touched).
-- Worktree `retrogames-forge-capsule-chain-s2` REMOVED at wrap (branch
-  deleted; mergeclean re-detached the lane at origin/main).
-- Scratch (not shipped): /tmp/forge/podprobe.mjs, lagdebug*.mjs,
-  cc-drive-s2.mjs, cc-chunk*.js, capsule-s2-design.md, cp1.md–cp3.md,
-  ship-comment.md, ccdrive/ screenshots (06-pods.png is the attach moment).
+Open questions: none filed this session (the two AWAITING jonq questions,
+#6995 and #6833, are lane:qa and predate this session).
