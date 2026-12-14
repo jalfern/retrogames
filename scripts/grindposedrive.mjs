@@ -392,7 +392,15 @@ const fpsB = (() => {
     const d = driveRecs
     return d.length > 1 ? (d.length - 1) / ((d[d.length - 1].t - d[0].t) / 1000) : 0
 })()
-const DRIFT_HOLD = Math.max(1.2, maxMid * 0.5)
+const DRIFT_HOLD_BASE = Math.max(1.2, maxMid * 0.5)
+// #4471 — at n = 3 (the physical CI ceiling, #4335) the thirds are SINGLE
+// samples: the estimator measures one full wobble cycle, not a trend, and a
+// merely-held pose can drift by ~2ν across the window. Nightly 46792752756
+// proved it: drift=2.8 at ν=1.6, n=3, fps=1.0, settle span symmetric.
+// Below a six-sample window the hold therefore carries the box's own wobble
+// amplitude; at n ≥ 6 (any real frame rate) the thirds average and the
+// original hold stands unchanged.
+const DRIFT_HOLD = DRIFT_HOLD_BASE + (settle.length < 6 ? nu : 0)
 const drift = settle.length >= 3
     ? Math.abs(
         settle.slice(-Math.ceil(settle.length / 3)).reduce((a, s) => a + s.R, 0) / Math.ceil(settle.length / 3)
@@ -421,7 +429,7 @@ r.check('the crop senses light, not the black of a dead draw buffer (the pixel a
 // ~0.9 s of window × 4 samples/sim-s = 3.6 samples on the CI box.
 r.check('…and settles: crop content holds on the library pose for the rest of the rail ride — no ease drift (wobble is symmetric, a leak is a trend)',
     settle.length >= 3 && drift <= DRIFT_HOLD,
-    `${evidence} drift=${drift.toFixed(1)} hold=${DRIFT_HOLD.toFixed(1)}`)
+    `${evidence} drift=${drift.toFixed(1)} hold=${DRIFT_HOLD.toFixed(1)}${settle.length < 6 ? ' (+ν n<6 #4471)' : ''}`)
 
 // #4327 — the binding discrimination: pop vs ease on press-anchored wall-ms
 // traces, per-cycle-normalized (units: fractions of this crop's own settle

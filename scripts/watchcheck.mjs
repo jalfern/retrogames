@@ -1207,17 +1207,28 @@ const PILOTS = [
             await page.waitForTimeout(600)
             await key(page, 'KeyY')
             rep.check('MYST: Y starts the watcher', await page.evaluate(() => window.__mystTest.watching()))
-            await page.waitForTimeout(500)
+            // #4471 — the route is built on the FIRST sim tick after Y. On the
+            // CI box (software render at the 250 ms catch-up cap, fps ≈ 1) that
+            // tick lands later than any fixed ms wait: nightly 46792752756 read
+            // `suffix 0 of 108` where the route stood at 105 four seconds
+            // later — the probe outran the arm. Wait for the arm itself; a
+            // timeout stays red (a route that never arms is a real failure).
+            const armed = await page.waitForFunction(
+                () => window.__mystTest.watchLen() > 0, null, { timeout: 15000 }).then(() => true, () => false)
+            await page.waitForTimeout(150)
             rep.check('MYST: handoff blip once the route is proven',
-                (await page.evaluate(() => window.__mystTest.watchSfx())).at(-1) === 'start')
+                armed && (await page.evaluate(() => window.__mystTest.watchSfx())).at(-1) === 'start')
             const len1 = await page.evaluate(() => window.__mystTest.watchLen())
             const full = await page.evaluate(() => window.__mystTest.script().length)
-            rep.check('MYST: the route resumed from the dock at full length', len1 >= full - 8 && len1 <= full,
+            rep.check('MYST: the route resumed from the dock at full length', armed && len1 >= full - 8 && len1 <= full,
                 `suffix ${len1} of ${full} (2-3 moves already run at read time)`)
-            await page.waitForTimeout(4000)
+            // The island moves on ITS clock (world pace, not wall ms): wait for
+            // the route to actually shorten, capped so a stalled watch is red.
+            const moved = await page.waitForFunction(
+                (l1) => window.__mystTest.watchLen() < l1, len1, { timeout: 10000 }).then(() => true, () => false)
             const p = await page.evaluate(() => window.__mystTest.probe())
             const len2 = await page.evaluate(() => window.__mystTest.watchLen())
-            rep.check('MYST: the island moves on its own', p.node !== 'dock' && len2 < len1,
+            rep.check('MYST: the island moves on its own', moved && p.node !== 'dock' && len2 < len1,
                 `node ${p.node}, route ${len1} -> ${len2}`)
             if (p.node !== 'dock') await page.screenshot({ path: '/tmp/forge/watch-myst.png' }) // PR evidence: mid-watch
             await page.keyboard.down('ArrowLeft')
@@ -3129,8 +3140,10 @@ for (const [name, f] of Object.entries(B4_SRC)) {
     rep.check('GRAVEL YARD: attract shows the shared WATCH hint (import + drawn line)',
         gy.includes('WATCH_ATTRACT_HINT'))
     const gc = readFileSync('scripts/gravelcheck.mjs', 'utf8')
-    rep.check('batch 22: gravelcheck still stamps the seat\'s witness (quota 8/8)',
-        /CPU crew makes quota on 8\/8 seeds/.test(gc))
+    // #6349 moved the law to >=7/8 (seed 4's spill charge pays below quota) —
+    // the pin tracks the witness text gravelcheck actually stamps today.
+    rep.check('batch 22: gravelcheck still stamps the seat\'s witness (quota >=7/8, #6349)',
+        /CPU crew makes quota on >=7\/8 seeds/.test(gc))
     const sos = readFileSync('src/games/ShortOrderShout/index.jsx', 'utf8')
     rep.check('SHORT ORDER SHOUT: the seat imports makeCpuEmitter from its own engine.js',
         /import\s*\{[^}]*makeCpuEmitter[^}]*\}\s*from\s*'\.\/engine\.js'/s.test(sos))
