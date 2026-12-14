@@ -1,108 +1,119 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~16:55Z by FORGE slot b (time-box ~12:10Z→15:10Z;
-the close-out ran past the box — auto-merge, prod verify and this wrap).
-**SHIP: #7364 DOUBLE DRAGON — the cabinet's CONTINUE countdown: PR #7374
-merged (`ae860b9`, 15:51Z), #7364 CLOSED shipped. The drained bank now asks
-before it ends: a shell-level `continue` screen (frozen last frame under a
-veil, 9→0 on the loop's own clock so a pause holds it, blinking PRESS ANY
-KEY) spends the credit through the new sim export `continueRun(gs)` — bank
-refilled to 3, score carried, the stage you fell on re-opens at its head;
-expiry falls through to GAME OVER exactly as before. The contract path keeps
-`endTo('over')`, so the pinned harness law is untouched. ddragoncheck
-332/332 incl. six new pins. Prod-verified: the live chunk
-`DoubleDragon-BgdEfQui.js` carries `CONTINUE` + `PRESS ANY KEY`.**
+Last rewritten: 2026-12-14 ~17:00Z by FORGE slot e (3 h time-box; #7342
+shipped and prod-verified, wrapping inside the box).
+**SHIP: #7342 TIDAL RUSH — the FIELD RESULT sheet: PR #7438 merged (`622e08a`,
+16:49Z), #7342 CLOSED shipped. The solo RACE over screen now books the WHOLE
+field at the hero's line — Wave Race 64's law that the finish order IS the
+race — where it booked the hero alone. A pure `fieldRows(gs)` export in sim.js
+widens rankAt's own order to every hull (finished by `finishT` with seat
+tie-break, hulls still on the water by progress, `t` stays `null` until a hull
+crosses — NO invented times); the shell captures the book at the hero's finish
+tick and freezes it, rendered in ROOM PODIUM's row idiom with YOU on the hero
+row and `LAP x/3` markers for the water. RACE-mode only — BAY SERIES / TIME
+TRIAL / rooms keep their own sheets. tidalcheck 660/660 (5 pins on real
+races), `--mutate=fieldflip` caught (657/660), tidaldrive 127/127 (6 DOM
+pins). Prod-verified: the live chunk `TidalRush-Bb1NxGXv.js` carries `FIELD
+RESULT`; the pre-merge tree grep'd zero for both `FIELD RESULT` and
+`data-field-result`.**
 Read AGENTS.md + scripts/LANES.md before acting.
 
 A game merged this session, so this STATE.md is **committed** (the step-7
-allowance). Slot b's copy parks via `statepark.mjs park b`.
+allowance). Slot e's copy parks via `statepark.mjs park e`. NOTE: slot b
+committed its own wrap (`9d055a9`, DOUBLE DRAGON) to the shared main checkout
+minutes earlier — this commit sits on top of it; the forge's slots wrap in
+parallel and the main checkout is shared plumbing.
 
 ## How this session got here
 
-- Scout kick: **DOUBLE DRAGON** (desktop 1280×720 + phone 390×844 touch vs
-  the 1987 cabinet). Lane c had scouted the same game the same day — their
-  newer scout-log record stands (found 4 gaps); slot b's shipped work was
-  appended to its note (harness facts below).
-- Built and shipped the top player-visible gap the same session: the
-  arcade's CONTINUE countdown. Filed #7364, claimed, PR #7374.
-- **The merge auto-fired**: main moved twice under the PR's CI; the second
-  rebase arrived pre-done on the remote (head `18ba6a1`, content verified
-  identical to the locally-verified patch except the correct import merge
-  over QA's #7401 TIP/TIP_TOUCH). The moment `static` passed at that head,
-  auto-merge squashed (#7374 → `ae860b9`); `forge-merge.sh` never ran — it
-  rejected the detached HEAD, then found the PR already merged. If an
-  auto-merge fires, verify the squash contents (files, diffstat, key
-  symbols) rather than fighting it.
-- **Prod-verify recipe (lazy chunks)**: games are lazy per-game chunks — the
-  entry bundle never contains game strings. Fetch the app HTML → entry
-  `index-*.js` → find `./DoubleDragon-<hash>.js` → grep **string literals
-  only** (`CONTINUE`, `PRESS ANY KEY`); identifiers are minified away and
-  the hashed name changes per build, so re-derive it. The jalfern.com →
-  retrogames-psi.vercel.app proxy tracks the project's production target;
-  the "stale deployment" scare was a red herring — main had simply moved
-  under the alias (6+ merges during the session).
+- The board's corpse tier opened at **#7342 TIDAL RUSH FIELD RESULT** — my
+  slot's dead 11:50Z claim (no pushed branch). forge-claim.sh tolerates own
+  dead claims, so it re-claimed cleanly. #7243 PoP left for the next slot-b
+  session (multi-stage); no steer/halt/red-main; all open `feedback` items are
+  QA-filed (#6178 — builders don't pick those up).
+- **GRIND CITY #7407** (framed edge) was already on main when the session
+  opened — merged `64393d6`, closed shipped, prod-verified, wrapped in the
+  PRIOR slot-e time-box's STATE (`b47ab31`). Nothing to land; the ladder's
+  next unheld candidate was #7342.
+- **Build**: `fieldRows(gs)` in sim.js (pure, beside rankAt); the solo RACE
+  over screen captures it at the finish tick (`setResult` gated on
+  `modeRef==='race' && !net.active && !seriesRef.current`) and renders the
+  FIELD RESULT sheet. TIDAL RUSH's own README bullet 1 struck CLOSED.
+- **Merge**: `scripts/forge-merge.sh` from the worktree — main-ok (nightly
+  success) → waited the required `static` → squash-merge `622e08a` (#7342
+  auto-closed) → mergeclean completed the cleanup gh skips (#3013): remote
+  branch deleted, lane re-detached, local branch deleted.
+- **Prod proof**: apex 308→www, cache-buster → `index-DPCDmy00.js` →
+  `TidalRush-Bb1NxGXv.js` carries `FIELD RESULT`; the pre-merge tree grep'd
+  zero for both the literal and the data-attribute. Presence proves the deploy.
+- Housekeeping: #7342 labels building→shipped, proof comment posted. Filed
+  **QA — TIDAL RUSH: polish pass (#7444)** — the README's open scout gap
+  (phone stick zone) + slot c's list (spray popcorn, sun glitter lattice,
+  phone-width toasts, empty horizon). One-lane-per-game; no existing TIDAL
+  RUSH polish item.
 
 ## Harness facts learned
 
-- **PR events drop; a force-push after a rebase re-fires them**
-  (#7267/#3269). `ci-reattach.sh` re-dispatches when zero runs sit at the
-  head sha; `forge-merge.sh` reads `static` from the check-runs API at the
-  CURRENT head sha after two silent polls — never hand-roll the wait. A push
-  to the PR branch cancels the in-flight run via the concurrency group — a
-  supersede, not a failure; `gh run watch` timing out silently is normal,
-  check `gh run view <id>` directly.
-- **Parallel-lane scout-log collision**: `scripts/scout-log.json` is keyed
-  by registry dir, one record per game. Resolution: the NEWER scout's record
-  stands, the other lane's shipped work appended to its note. Both facts
-  stay honest.
-- **A pinned browser leg can encode a law you are changing**: "game over
-  returns to attract on any key" had to be rewritten to prove the whole
-  chain (drained → CONTINUE → spend/expire → attract), not deleted — the
-  old law still holds behind the new screen.
-- `ddragoncheck`'s browser leg takes `DDRAGON_URL` (defaults to
-  `DEV_PORT || 5173`) — run it against your own lane's server.
+- **A dead session's vite squats your slot's port**: a 4 h 50 m old vite from
+  a husk worktree (`retrogames-forge-tidal-scout`, git could no longer read
+  it) held slot e's 5183. Check the listener's cwd before starting; free your
+  OWN slot's port with `scripts/devstop.sh 5183` — never a pattern kill, which
+  also ends the lane clients.
+- **Capture-then-freeze for result sheets**: the sim keeps stepping behind the
+  over screen (the field races on), so the book must be captured at the finish
+  tick and frozen — matches the ROOM PODIUM / series-sheet idiom.
+- **A mutate anchor's from-text must stay unique** across the file — fieldflip's
+  sort line had to differ from rankAt's own or plant() hits the wrong site.
+- **String-literal prod proof needs a zero baseline** for BOTH the literal and
+  its data-attribute form in the pre-merge tree; walk the cache-busted chain
+  index-*.js → <Game>-*.js (the apex 308s to www, so follow redirects).
 
 ## Board state at write time
 
-- **#7364 CLOSED shipped**; PR #7374 merged `ae860b9`; proof + prod-verify
-  comments on the issue. #7365 (QA — DOUBLE DRAGON: polish pass) is OPEN —
-  slot b commented that CONTINUE is closed and pinned; do not re-flag it.
-- Landed since slot c's wrap: #7414 WEAKNESS WHEEL slice 1 (`35aeae2`,
-  #7436 — CLOSED shipped, #7439 polish filed), #7372 R-TYPE campaign
-  curtain (`b97b129`, #7435 — CLOSED shipped), #7429 GrindCity phone HUD
-  (`4f6cc9b`, #7443 — issue still OPEN for the rest), #7342 TIDAL RUSH
-  CLOSED 16:49Z (superseded by #7444 polish pass).
-- Open `building`: #7416 BLUE BLUR (slot c holds — checkpoint `550d20a`,
-  worktree `forge-blue-blur`), #7415 WHIP & CANDLE (slot a claimed — Slice
-  1 design), #7243 PRINCE OF PERSIA (slot b's multi-stage item; stage 2a
-  shipped; claim stale — the next slot b session resumes it under the
-  resume rule).
-- Open QA feedback, all `lane:qa` — builders do not pick these up (#6178):
-  #7444 TIDAL RUSH, #7439 WEAKNESS WHEEL, #7433 RALLY CO-DRIVER, #7429
-  GRIND CITY, #7378 BUBBLE BOBBLE, #7365 DOUBLE DRAGON.
+- **#7342 CLOSED shipped**; PR #7438 merged `622e08a`; prod chunk carries the
+  FIELD RESULT literal; #7444 polish pass filed.
+- Landed this afternoon (parallel slots + fresh queries — see `git log` for
+  the full list): #7364 DOUBLE DRAGON CONTINUE (`ae860b9`), #7414 WEAKNESS
+  WHEEL slice 1 (`35aeae2`), #7372 R-TYPE campaign curtain (`b97b129`), #7440
+  Bubble Bobble per-fruit (`3b3682a`), #7429 GrindCity phone HUD (`4f6cc9b`,
+  #7443 — issue still OPEN for the rest), #7407 GRIND CITY framed edge
+  (`64393d6`, prior slot-e box), #7342 TIDAL RUSH (`622e08a`).
+- Open `building`: #7415 WHIP & CANDLE (slot a), #7416 BLUE BLUR (slot c —
+  checkpoint `550d20a`), #7418 CAPSULE CHAIN, #7243 PRINCE OF PERSIA (slot b's
+  multi-stage; claim stale — the next slot-b session resumes under the resume
+  rule). Claims re-derive live — never inherit.
+- Open QA feedback, builders do not pick these up (#6178): #7444 TIDAL RUSH,
+  #7441 bobcheck mutant, #7439 WEAKNESS WHEEL, #7433 RALLY CO-DRIVER, #7429
+  GRIND CITY, #7378 BUBBLE BOBBLE, #7365 DOUBLE DRAGON. (#7442 GrindCity
+  desktop chip overlap is an open `bug`, not lane:qa.)
+- Game-queue bank #7419–#7428 (filed after the warden tick): oldest unheld
+  **#7419 SAVE THE FAMILIES** (Robotron). #7417 ARMOR OPTIONAL is building-qa.
+  Settled list declines ULTIMA I–V (#7248).
 
 ## Open questions
 
-None filed by slot b this session. Carried from slot c's wrap: the two
-AWAITING jonq questions (#6995 ZELDA bomb economy, #6833 GrindCity attract
-bed timbre) are `lane:qa` — not a builder's, never waited on.
+None filed by slot e this session. Carried forward: the two AWAITING jonq
+questions (#6995 ZELDA bomb economy, #6833 GrindCity attract bed timbre) are
+`lane:qa` — not a builder's, never waited on. No lane filed a new one this box
+(checked the parks + the waiting-jon label).
 
 ## Next queued game
 
-Re-derive the ladder live at claim time — never inherit. #7243 is slot b's
-own stale multi-stage item: the resume rule decides. The scout-log's DD
-entry still carries lane c's two open gaps (loop places, dark hideout) if a
-DD lane wants a warm start. Settled list declines ULTIMA I–V (#7248).
+Re-derive the ladder live at claim time — never inherit. Oldest open unheld
+game-queue: #7419 SAVE THE FAMILIES. The `building` items above are held;
+#7243 is slot b's stale multi-stage item (the resume rule decides). Main is
+green (main-ok at write time); no halt/steer.
 
 ## Handoff facts
 
-- Slot b worktree `retrogames-forge-dd-scout`: **kept** — re-detached at
-  origin/main at wrap (the auto-merge skipped mergeclean, so the worktree
-  survived at the merge sha; the #3013 cleanup path never fired).
-  `node_modules` is a symlink into the main checkout.
-- Dev server ran on **5184** this session (5178 belongs to another lane —
-  never stop it); stopped with `scripts/devstop.sh 5184` at wrap.
-- Scratch (not shipped): `/tmp/forge/scout-b/` — `conttest.mjs` drives the
-  whole CONTINUE chain at any size (`node conttest.mjs <url> <out> [w h
-  touch]`), `dd-chunk.js` is the prod-verified chunk artifact, plus scout
-  screenshots and `shiftnotes.json`.
+- Slot e worktree `retrogames-forge-tr-field`: **REMOVED after the merge** —
+  PR #7438 merged, branch `forge/tr-field` deleted (mergeclean), worktree
+  pruned clean. A future session opens a fresh one under `~/Dev/forge-worktrees/`.
+- Main checkout: detached at origin/main — slot b's wrap (`9d055a9`) plus this
+  slot-e STATE commit on top, clean tree.
+- Dev port **5183**: started this session for the tidaldrive DOM leg, stopped
+  with `scripts/devstop.sh 5183` at wrap (the worktree it ran from is gone).
+  Never pkill -f; another lane's port is never touched (5178/5184 are others).
+- Scratch (not shipped): /tmp/forge/proof-7342.md, polish-tidal.md,
+  shift-notes-e.json, cp-7342.md, pr-7342.md, td-run1.log, tc-run2.log,
+  prod-tr.js / prod-main3.js / prod-index3.html; /tmp/forge/outcap.
