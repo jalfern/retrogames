@@ -744,6 +744,12 @@ const MomentumGame = () => {
         const ZONE_TAG = ['SECTOR 01 // NEON MEGACITY', 'SECTOR 02 // MOLTEN FOUNDRY', 'SECTOR 03 // ORBITAL RING']
         const HERO_DARK = '#14586e', HERO_EDGE = 'rgba(102,246,255,0.55)'
 
+        // Invuln blink: while invulnerable (spawn/hit protection, sim.js) the
+        // hero is hidden 3 of every 6 ticks. ONE source of truth — the painter
+        // skips the body on these ticks and the probe reports `blink`, so the
+        // paint-check knows when "not painted" is by design (#7295).
+        const blinkHidden = () => gs.p.invuln > 0 && gs.tick % 6 < 3
+
         const drawHero = (px, py) => {
             const p = gs.p
             ctx.save()
@@ -754,7 +760,7 @@ const MomentumGame = () => {
             else if (p.mode === 'air') rot = Math.max(-0.5, Math.min(0.5, p.vy * 0.0005))
             else rot = p.lastTheta || 0
             ctx.rotate(rot)
-            if (p.invuln > 0 && gs.tick % 6 < 3) { ctx.restore(); return }
+            if (blinkHidden()) { ctx.restore(); return }
             const ph = wheelAng
             // backlight: a dark halo behind the body so the silhouette reads over
             // ANY surface — dark sky, lit slabs or the deck's own glow
@@ -1558,7 +1564,7 @@ const MomentumGame = () => {
                         loopTaken: gs.loopTaken, phi: Math.round(p.phi * 100) / 100,
                         cut: !!p.cut,
                         save: { ...gs.save }, goal: ZONES[gs.zone].goal, end: gs.end,
-                        invuln: p.invuln, speed: Math.round(Math.abs(p.s || 0)),
+                        invuln: p.invuln, blink: blinkHidden(), speed: Math.round(Math.abs(p.s || 0)),
                         music: audioController._musicState(),
                         taken: [...gs.taken], evLog: evLog.slice(-80),
                         hist: hist.slice(-60), dbg: { ...dbg },
