@@ -30,7 +30,7 @@ import { buildWorld, atmosphere, updateTrueStars, updateWheel } from './scene.js
 import { drawVision, drawPortrait } from './visions.js'
 import { shipFloat, SHIP_ROCK } from './sea.js'
 import { drawLink, linkEnvelope, LINK_TICKS } from './link.js'
-import { sfx, sfxTone, ambience } from './sound.js'
+import { sfx, sfxTone, ambience, ageBed } from './sound.js'
 import { singTicks } from './soundplan.js'
 import { stormFlash, STORM } from './storm.js'
 import { STONE_VIEWS, GULLS, gullCry } from './stone.js'
@@ -590,6 +590,11 @@ const MystGame = () => {
           camera.rotation.z = 0
         }
         if (screenRef.current === 'play' && !gs.panelOpen && !gs.bookOpen && !gs.ride) ambience(NODES[gs.node].amb, SIM_MS / 1000, gs.node)
+        // #7200 item 2 — the Age's own bed rides the sim clock (the loop owns
+        // timing, the storm's law): it keeps singing under an open book or
+        // panel — music does not stop for paper — but never during the ride,
+        // so the dark coast stays provably silent.
+        if (screenRef.current === 'play' && !gs.ride) ageBed(wt, gs.node)
       }
       // #7193 — the notebook remembers: the live expedition is persisted off
       // the sim clock (never a timer), throttled to one write per ~0.4 s of
