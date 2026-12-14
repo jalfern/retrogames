@@ -1269,7 +1269,6 @@ export function buildPark(scene) {
     // without a rebuild (the #4327 A/B pattern).
     const colWorn = new Float32Array((N + 1) * (N + 1) * 3)
     const colRun = new Float32Array((N + 1) * (N + 1) * 3)
-    const colLive = new Float32Array(colWorn)
     const idx = []
     const c = new THREE.Color()
     const c2 = new THREE.Color()
@@ -1310,6 +1309,11 @@ export function buildPark(scene) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     // ships WORN by default — the ground remembers; the DEV knobs can show
     // the clean twin or the raw run palette for A/B proof (#4327 pattern).
+    // #7402 — the copy rides AFTER the fill loop: `colLive` is the mesh's
+    // own attribute, and copying colWorn above the loop shipped a zero
+    // (black) palette until the first wearBlit armed it at run start — the
+    // cold-load attract rendered the whole park black under a bright sky.
+    const colLive = new Float32Array(colWorn)
     geo.setAttribute('color', new THREE.BufferAttribute(colLive, 3))
     // 4 m-tiling UVs for the concrete texture
     const uv = new Float32Array((N + 1) * (N + 1) * 2)

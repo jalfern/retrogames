@@ -14208,3 +14208,28 @@ rails together, reasons to seek the next one"):
   concrete reset, the bail burn, read = commit) plus the slice-21 tail pins
   (now by index 6/7), the slice-142 steel census (four standard pipes) and
   the slice-174 ring budget (1365 → 1425 — the link's 60 named rings).
+
+## Scout (#7294 SCOUT GRIND CITY, slot d, 2026-12-14)
+
+Played as a player would — attract, a full 2:00 RUN 01 on desktop 1280x720
+with real keys, a full run on phone 390x844 with real touches — and held
+against the cabinet it is modelled on and the MODERN bar in docs/ART.md.
+Zero page errors on both legs; the whole journey (attract -> drop-in -> run
+-> tape -> flight -> over -> plaza) holds. Two player-visible gaps written;
+the top one built and shipped the same session.
+
+- ~~**The cold-load attract renders the park's lit surfaces black.**~~ CLOSED
+  #7402 — `buildPark` copied `colLive` (the mesh's own vertex palette) from
+  `colWorn` ABOVE the loop that fills it, so the attribute shipped all-zero
+  and the concrete read black until the first `wearBlit` armed it at run
+  start: a cold page showed a void under a bright sky, while the same mesh
+  was lit concrete from the drop-in and in the post-run attract. The copy
+  now rides after the fill (the palette ships WORN, as the law always said);
+  `npm run grindcoldcheck` pins it — a fresh mount, no key, no run, the
+  ground band's mean luminance over the attract screenshot must read lit
+  concrete (floor 60; the bug read ~20-35, the fix ~150).
+- **The phone HUD collides at 390x844.** The coach-hint pill ("HOLD B ON
+  FLAT — PUSH OFF") sits UNDER the PUMP face button — its right half hides
+  behind the button — and the `PAD · STICK` chip collides with the SPECIAL
+  meter chip in the bottom-right cluster during play. Stands for the next
+  lane.
