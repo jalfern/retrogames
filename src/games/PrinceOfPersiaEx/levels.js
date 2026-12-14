@@ -9,6 +9,8 @@
 //   E  the exit door (reach it on foot; the door is drawn rising from it)
 //   T  wall torch (sconce on the back wall — light, no collision)
 //   B  hanging banner (cloth simulated from its top row — no collision)
+//   G  guard post (stage 2b of #7243): a guard stands on the floor below it
+//      (same convention as P and E) and patrols from there — steel only
 //
 // Depth (stage 2a of #7243): below the bottom row is the VOID, not bedrock —
 // a hole punched in the floor row is a bottomless shaft (the 1989 rebuild
@@ -56,18 +58,39 @@ const RAW = [
             '##########..##################',
         ],
     },
+    {
+        // stage 2b of #7243: the third court — the guard post. One guard walks
+        // between the prince and the door: the iconic wall you answer with
+        // steel (strike on X/B, block on Up). A low ledge breaks the walk so
+        // the duel is not a straight line, but the floor is whole — the fight,
+        // not the footing, is the lesson here.
+        name: 'THE GUARD POST',
+        rows: [
+            '................................',
+            '.....B...............B..........',
+            '..........................T.....',
+            '................................',
+            '................................',
+            '..........T.....................',
+            '................................',
+            '................................',
+            '.P........##............G.....E.',
+            '################################',
+        ],
+    },
 ]
 
 export const LEVEL_COUNT = RAW.length
 export const LEVEL_NAMES = RAW.map((l) => l.name)
 
-function parse(def) {
+export function parse(def) {
     const rows = def.rows
     const H = rows.length
     const W = Math.max(...rows.map((r) => r.length))
     const solid = new Uint8Array(W * H)
     const torches = []
     const banners = []
+    const guards = []
     let start = { c: 1, r: H - 2 }
     let exit = { c: W - 2, r: H - 2 }
     for (let r = 0; r < H; r++) {
@@ -81,6 +104,7 @@ function parse(def) {
             else if (ch === 'E') exit = { c, r }
             else if (ch === 'T') torches.push({ c, r })
             else if (ch === 'B') banners.push({ c, r })
+            else if (ch === 'G') guards.push({ c, r })
         }
     }
     // the start must stand on something; the exit must too — fail loudly at
@@ -91,7 +115,13 @@ function parse(def) {
     if (exit.r + 1 >= H || solid[(exit.r + 1) * W + exit.c] !== 1) {
         throw new Error(`level ${def.name}: exit has no floor under it`)
     }
-    return { name: def.name, W, H, solid, torches, banners, start, exit }
+    // a guard stands where the prince does — on the floor below (stage 2b)
+    for (const gd of guards) {
+        if (gd.r + 1 >= H || solid[(gd.r + 1) * W + gd.c] !== 1) {
+            throw new Error(`level ${def.name}: guard has no floor under it`)
+        }
+    }
+    return { name: def.name, W, H, solid, torches, banners, guards, start, exit }
 }
 
 export const LEVELS = RAW.map(parse)

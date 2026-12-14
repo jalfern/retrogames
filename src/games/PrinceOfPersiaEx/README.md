@@ -6,8 +6,9 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stage 2a: **THE NIGHT COURT** and **THE
-MOON TERRACE**, two playable courts.
+`/retrogames/prince-of-persia-ex` — stages 1–2b: three playable courts,
+**THE NIGHT COURT**, **THE MOON TERRACE** and **THE GUARD POST**, with the
+first guard duel.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -78,29 +79,75 @@ MOON TERRACE**, two playable courts.
   cause (THE SHAFT IS BOTTOMLESS / IMPALED ON THE SPIKES); the win reads BOTH
   COURTS ARE CLEARED.
 
+## Stage 2b of #7243 — the guard post and the first guard
+
+- `levels.js` — the third court, THE GUARD POST: a flat post court with one
+  guard. The legend grows one glyph: `G` is a guard, standing on the floor
+  row like everything else.
+- `sim.js` — the guard's state machine: **patrol** his beat → **alert** on
+  sight (GUARD_SIGHT, same floor band) → **wind** (the telegraph: GUARD_WIND
+  18 ticks, blade lands in the last beats of it) → **cool** → alert again; a
+  prince who is blocking and grounded inside the swing window **parries** him
+  into **stunned** (PARRY_STUN 28 ticks of reeling back). The prince's strike
+  (X / ⚔) is a 24-tick swing with a 10-tick lunge, a live window inside it,
+  STRIKE_REACH 44 and one guard per swing; knockback asks `isSolid` like every
+  other push. Guard HP 3, then he falls. **Body wall**: a live guard refuses
+  steps into the prince and the prince cannot walk past him — the post clears
+  only when he is down (or under a jump-over: the push skips while the prince
+  is airborne past his shoulder, hanging or climbing).
+- The footwork truth: the wind-up triggers at GUARD_REACH but the blade only
+  lands at REACH−4 — the same 4 px dead band the 1989 rebuild has, where a
+  stationary blocker's wind whiffs. The faithful answer is footwork, and both
+  brains use it: step in on his **cool** beat, never inside the wind-up.
+- `anim.js` — the guard clips (guardIdle / guardWalk / guardWind with the
+  rising tip glint / guardStun reel / guardDie fall) plus the prince's strike
+  and the block stance; one controller per guard, stepped off the sim clock so
+  replays and the harness agree frame for frame.
+- `art.js` — `drawGuardAt`: helm with nasal and crest, curved blade along the
+  off-hand forearm, shield on the far arm, hurt flash and a contact shadow;
+  the actor layer draws under the court camera (`translate(-camX, GRID_Y)`) so
+  guards and prince sit on the tiles the court scrolls.
+- `planner.js` — `duelInput`: block held through wind-ups (the parry is
+  sampled inside the swing), step in on cool, riposte on every reel. The brain
+  and the scripted bot both win the post at FULL health — the slack rule holds.
+- `index.jsx` — the end card confirms on a **fresh** press: a key held through
+  the win (auto-repeat keeps firing keydown) no longer insta-restarts the run
+  under the player's foot. The duel has its own voices (growl, wind-up sweep,
+  parry clang, steel on steel, the fall); the pad grows a ⚔ second action.
+- Etiquette note: one guard per court, so the 1989 rebuild's closest-engaged-
+  guard rule (the rest escort and wait their turn) has nothing to arbitrate
+  here — it returns with the level set, where posts hold escorts.
+- Copy — the attract warns of all three courts and the guard; death names the
+  cause (CUT DOWN AT THE POST); the win reads ALL THREE COURTS ARE CLEARED.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 65 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 83 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
-                       # grab, spike flank and crown, solid-but-lethal), both
-                       # courts winnable by the brain, the full two-court run
-                       # to won on one clock, deterministic to the hash, the
-                       # animation system, the determinism grep
+                       # grab, spike flank and crown, solid-but-lethal), the
+                       # duel (telegraph, parry, riposte, the body wall, the
+                       # guard's fall), all three courts winnable by the brain,
+                       # the full run to won on one clock, deterministic to the
+                       # hash, the animation system, the determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
-npm run popexplay      # advisory browser drive, incl. the shaft and spike deaths
+npm run popexplay      # advisory browser drive: the shaft and spike deaths and
+                       # the whole duel in real keys — parry, riposte, the
+                       # fallen post clearing the court
 ```
 
 `popexcheck` is proven able to fail: breaking `FALL_HURT` (2 → 99) reddens
 "two floors cost blood"; restoring it greens the suite.
 
-## Honest gaps (stage 2b+ of #7243)
+## Honest gaps (stage 3 of #7243)
 
 - **Two courts of the twelve-level run.** The room-flip chains, the mirror
-  image, the Shadow, Jaffar, the flasks as items, the sword and the duel —
-  stage 2b/3.
-- **No combat yet.** The hazards (void, spikes) are this stage's teeth; the
-  guard, the sword and the duel come with the level set.
+  image, the Shadow, Jaffar, the flasks as items — stage 3. The sword and the
+  first duel landed with 2b.
+- **One guard, one post.** The 1989 rebuild's duel etiquette (closest engaged
+  guard duels, the rest escort and wait their turn) has nothing to arbitrate
+  while a court holds a single guard; it returns with the level set, where
+  posts hold escorts.
 - **Thin platform edges are not grabbable** — the grab needs a wall face (a
   course below the ledge). One-way tiles and edge-catches come with the level
   set.

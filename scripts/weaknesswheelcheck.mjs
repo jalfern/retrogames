@@ -3,9 +3,10 @@
 //
 // The contract: sim.js is pure (deterministic ticks, no randomness, no DOM),
 // so the run/jump/slide physics, the finite-ammo cannon, the RUSTER damage
-// table (exactly three hits, then the burst and the drop), the contact rule
-// with its mercy window, the pit death and the stage restart, and the gate
-// are all provable offline against the SAME code the tab runs. Expectations
+// table (exactly three hits, then the burst and the drop), the two-tick charge
+// wind-up, the contact rule with its mercy window, the pit death and the stage
+// restart, and the gate are all provable offline against the SAME code the tab
+// runs. Expectations
 // are LITERAL numbers, not the sim's own constants — a check that imports the
 // number it audits cannot see the number change. The autopilot that drives
 // the attract demo must clear the line without a death, and every run must be
@@ -176,12 +177,33 @@ r.check('the death burst runs 55 ticks before the stage restarts', DEATH_TICKS =
     gs.player.x = w.x
     step(gs, {})
     const ev = drain(gs)
-    // the walker charges 1.5px into the bite; the knockback moves VOLT-9 exactly 12px away
-    r.check('a RUSTER bite costs 4 hp, knocks back 12px, and announces', gs.player.hp === 12 && gs.player.x === 442 && ev.includes('hurt'), `hp=${gs.player.hp} x=${gs.player.x} w=${w.x}`)
+    // the first aggro tick is the wind-up — the walker plants instead of drifting
+    // into the bite — and the knockback still moves VOLT-9 exactly 12px away
+    r.check('a RUSTER bite costs 4 hp, knocks back 12px, and announces', gs.player.hp === 12 && gs.player.x === 418 && ev.includes('hurt'), `hp=${gs.player.hp} x=${gs.player.x} w=${w.x}`)
     r.check('the mercy window opens for 70 ticks', gs.player.invuln === INVULN_TICKS, `invuln=${gs.player.invuln}`)
     step(gs, {})
     drain(gs)
     r.check('the second bite inside the window does nothing', gs.player.hp === 12, `hp=${gs.player.hp}`)
+}
+
+// ---- the charge telegraph: the wind-up before the lunge -------------------------------
+{
+    const gs = makeGame()
+    const w = gs.walkers[0]
+    gs.player.x = w.x + 60            // inside the aggro ring, not touching
+    const x0 = w.x
+    step(gs, {})
+    drain(gs)
+    r.check('aggro opens with a wind-up — the RUSTER plants and stares, no lunge',
+        w.state === 'telegraph' && w.x === x0 && w.face === 1, `state=${w.state} x=${w.x} face=${w.face}`)
+    step(gs, {})
+    drain(gs)
+    r.check('the wind-up is two ticks long — still planted on the second',
+        w.state === 'telegraph' && w.x === x0, `state=${w.state} x=${w.x}`)
+    step(gs, {})
+    drain(gs)
+    r.check('the third tick hands off to the charge — the lunge moves at last',
+        w.state === 'charge' && w.x > x0, `state=${w.state} x=${w.x}`)
 }
 
 // ---- the pit death and the stage restart ------------------------------------------
@@ -259,6 +281,7 @@ r.check('the death burst runs 55 ticks before the stage restarts', DEATH_TICKS =
         paintWorld(stub, gs); paintHud(stub, gs)
         drawPlayer(stub, { x: 10, y: 100, state: 'idle', face: 1, anim: 0, invuln: 0 }, 0, 0)
         drawWalker(stub, { x: 10, face: -1, anim: 3, state: 'patrol', hitT: 0, alive: true }, 0, 0)
+        drawWalker(stub, { x: 10, face: 1, anim: 3, state: 'telegraph', hitT: 0, alive: true, telegraphT: 1 }, 0, 0)
         camXOf(gs)
     } catch { threw = true }
     r.check('paintWorld, paintHud and the sprites survive a headless pass', !threw)
@@ -282,6 +305,7 @@ if (process.argv.includes('--mutate')) {
         ['the slide crawls at run speed', 'src/games/WeaknessWheel/sim.js', 'export const SLIDE_SPEED = 2.9', 'export const SLIDE_SPEED = 1.7'],
         ['the gate pays nothing', 'src/games/WeaknessWheel/sim.js', 'gs.score += GATE_BONUS', 'gs.score += 0'],
         ['gravity doubled — the jump cannot reach the far rim', 'src/games/WeaknessWheel/sim.js', 'export const GRAVITY = 0.24', 'export const GRAVITY = 0.48'],
+        ['the charge lunges with no wind-up (the telegraph cut)', 'src/games/WeaknessWheel/sim.js', "w.state = 'telegraph'", "w.state = 'charge'"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

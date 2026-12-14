@@ -221,6 +221,10 @@ main() {
     # table path is dead). Missing on old mains = harmless (no import there).
     git -C "$REPO" show origin/main:scripts/lib/settled.mjs > "$LOG_DIR/lib/settled.mjs" 2>/dev/null \
         || cp "$REPO/scripts/lib/settled.mjs" "$LOG_DIR/lib/settled.mjs" 2>/dev/null || true
+    # #5094: the bin also imports lib/laneNames.mjs (the visible-name mapping) —
+    # same closure rule, same fail-open shape.
+    git -C "$REPO" show origin/main:scripts/lib/laneNames.mjs > "$LOG_DIR/lib/laneNames.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lib/laneNames.mjs" "$LOG_DIR/lib/laneNames.mjs" 2>/dev/null || true
     LANE_TABLE=""
     if [[ -s "$LOG_DIR/lanes-bin.mjs" && -s "$LOG_DIR/lib/lanes.mjs" ]]; then
         # </dev/null: a pre-step-2 bin ignores --lane-table and reads stdin —
@@ -234,6 +238,10 @@ main() {
     else
         log "lane table missing (origin/main + tree both failed) — pre-step-2 literals"
         LANE_IDS='a b c d e'
+        # #5094 visible names — forge status reads them; mirrored here so the
+        # literals stay byte-identical to the render (lanecheck J8).
+        LANE_A_NAME='M3 Studio 1'; LANE_B_NAME='M3 Studio 2'; LANE_C_NAME='M5 Studio 1'; LANE_D_NAME='M5 Studio 2'; LANE_E_NAME='M5 Studio 3'
+        LANE_STUDIO_NAME='M3 Studio 3'; LANE_MINI_NAME='M5 mini 1'; LANE_GPU3090_NAME='PC 3090 1'
         LANE_A_JOB='com.jalfern.forge';   LANE_A_DEV=5173; LANE_A_LOG='last.log';         LANE_A_MODEL='local'; LANE_A_LOADED='always'; LANE_A_WITNESS='kick'; LANE_A_QASPILL=1; LANE_A_PAT='opencode run.*THE FORGE( on slot a)?\.'
         LANE_B_JOB='com.jalfern.forge-b'; LANE_B_DEV=5178; LANE_B_LOG='last-forge-b.log'; LANE_B_MODEL='local'; LANE_B_LOADED='job';    LANE_B_WITNESS='kick'; LANE_B_PAT='opencode run.*THE FORGE on slot b\.'
         LANE_C_JOB='com.jalfern.forge-c'; LANE_C_DEV=5181; LANE_C_LOG='last-forge-c.log'; LANE_C_MODEL='m5';    LANE_C_LOADED='job';    LANE_C_WITNESS='idle'; LANE_C_PAT='opencode run.*THE FORGE on slot c\.'

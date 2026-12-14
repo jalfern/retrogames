@@ -8,7 +8,7 @@ import { CFG } from './sim.js'
 
 const T = CFG.TILE
 
-export const makeDemo = () => ({ jumpT: 0, lastX: -1, stuckT: 0 })
+export const makeDemo = () => ({ jumpT: 0, lastX: -1, stuckT: 0, strikeCD: 0 })
 
 const solidAt = (g, c, r) =>
     c < 0 || c >= g.W ? true : r < 0 || r >= g.H ? false : g.level.solid[r * g.W + c] !== 0
@@ -22,6 +22,18 @@ export function demoInput(d, g) {
     if (g.status !== 'play') return inp
     if (p.state === 'hang') { inp.up = true; d.jumpT = 0; return inp } // climb over what we caught
     if (p.state === 'climb') { d.jumpT = 0; return inp }
+
+    // stage 2b: the duel. A live guard on our floor that has noticed us (or
+    // is nearly upon us) is the wall — the brain answers with steel: close
+    // and face it, hold Block through the wind-up telegraph, riposte the
+    // stun. The stuck watchdog is suspended here; a standoff is not stuck.
+    const gd = g.guards.find((o) =>
+        !o.dead && Math.abs(o.y - p.y) < T * 0.6 && Math.abs(o.x - p.x) <= CFG.GUARD_SIGHT + 60)
+    if (gd && (gd.state !== 'patrol' || Math.abs(gd.x - p.x) <= 100)) {
+        d.stuckT = 0
+        return duelInput(d, g, gd, inp)
+    }
+
     inp.right = true
     if (!p.onGround) {
         // the hold lives in real ticks and is SENT in the air too: the sim's
@@ -54,5 +66,33 @@ export function demoInput(d, g) {
         !solidAt(g, cAhead, Math.floor((p.y + 56) / T))
     if ((wall || spike || gap) && d.jumpT <= 0) d.jumpT = 16
     if (d.jumpT > 0) { inp.jump = true; d.jumpT-- }
+    return inp
+}
+
+// The duel, in the 1989 grammar: the guard's wind-up is the telegraph and
+// Block held through it is the parry; the parry's stun is the opening and
+// Strike is the answer. The brain never jumps in a duel — the floor is whole,
+// the fight is the lesson — and it never strikes outside its own reach.
+function duelInput(d, g, gd, inp) {
+    const p = g.p
+    const dx = gd.x - p.x
+    const adx = Math.abs(dx)
+    if (d.strikeCD > 0) d.strikeCD--
+    if (!p.onGround) {
+        if (d.jumpT > 0) { inp.jump = true; d.jumpT-- }
+        return inp
+    }
+    // the riposte: the stunned guard is open — one swing per opening
+    if (gd.state === 'stunned' && d.strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4) {
+        inp.strike = true
+        d.strikeCD = 30
+        return inp
+    }
+    // the parry: hold Block through the whole telegraph (the hit window is
+    // the wind-up's last ticks; holding from its first covers all of them)
+    if (gd.state === 'wind') { inp.up = true; return inp }
+    // the cooldown and the wake: keep standing ground just outside the
+    // trigger range, facing the guard, until it commits again
+    if (adx > CFG.GUARD_REACH - 10) inp[dx > 0 ? 'right' : 'left'] = true
     return inp
 }

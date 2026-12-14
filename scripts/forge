@@ -18,21 +18,37 @@ PAT="opencode run (--auto|--model)"
 
 halts() { gh issue list -R $R -l halt --state open --json number -q '.[].number' 2>/dev/null; }
 
+# #5094 (Jon, 2026-12-14): lanes are named by machine and number. The visible
+# name comes from the ONE mapping (lib/laneNames.mjs LANE_NAMES, rendered as
+# LANE_<ID>_NAME by the table show() evals); the internal id stays in parens
+# because prompts, launchd jobs, logs and claim comments still carry it. No
+# table loaded -> fall back to the internal id (fail-open, the builders line's
+# own shape): the diagnostic never hides a broken table behind a wrong name.
+lane_label() {
+    local v="LANE_${1:u}_NAME" nm
+    nm="${(P)v}"
+    [[ -n "$nm" ]] && print -r -- "$nm ($1)" || print -r -- "slot $1"
+}
+
 sessions() {
-    local pid etime args lane
+    local pid etime args lane node nm v
     for pid in $(pgrep -f "$PAT"); do
         etime=$(ps -o etime= -p $pid 2>/dev/null | tr -d ' ') || continue
         args=$(ps -o args= -p $pid 2>/dev/null)
         case "$args" in
-            *"QA MASTER on node "*) lane="QA $(print -r -- "$args" | sed -E 's/.*QA MASTER on node ([a-z]+).*/\1/')" ;;
-            *"THE FORGE on slot b"*) lane="builder-b" ;;
-            *"THE FORGE on slot c"*) lane="builder-c (M5)" ;;
-            *"THE FORGE on slot d"*) lane="builder-d (M5)" ;;
-            *"THE FORGE on slot e"*) lane="builder-e (M5)" ;;
-            *"THE FORGE"*)          lane="builder-a" ;;
+            *"QA MASTER on node "*)
+                # [a-z0-9]+ — the old [a-z]+ dropped the digits of gpu3090.
+                node=$(print -r -- "$args" | sed -E 's/.*QA MASTER on node ([a-z0-9]+).*/\1/')
+                v="LANE_${node:u}_NAME"; nm="${(P)v}"
+                [[ -n "$nm" ]] && lane="$nm ($node)" || lane="QA $node" ;;
+            *"THE FORGE on slot b"*) lane="$(lane_label b)" ;;
+            *"THE FORGE on slot c"*) lane="$(lane_label c)" ;;
+            *"THE FORGE on slot d"*) lane="$(lane_label d)" ;;
+            *"THE FORGE on slot e"*) lane="$(lane_label e)" ;;
+            *"THE FORGE"*)          lane="$(lane_label a)" ;;
             *)                      lane="other opencode run" ;;
         esac
-        printf '  %-10s %-16s up %s\n' $pid "$lane" $etime
+        printf '  %-10s %-22s up %s\n' $pid "$lane" $etime
     done
 }
 
@@ -58,14 +74,16 @@ show() {
         # on the import and the diagnostic below lies ("unavailable") on a main
         # that is fine. Missing on old mains = harmless (no import there).
         git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/settled.mjs > "$tmp/lib/settled.mjs" 2>/dev/null || true
+        # #5094: the bin also imports lib/laneNames.mjs — same closure rule.
+        git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/laneNames.mjs > "$tmp/lib/laneNames.mjs" 2>/dev/null || true
         [[ -s "$tmp/lanes.mjs" && -s "$tmp/lib/lanes.mjs" ]] && table=$(node "$tmp/lanes.mjs" --lane-table </dev/null 2>/dev/null)
         rm -rf "$tmp"
     fi
     if [[ -z "$table" ]]; then
-        echo "builders: lane table unavailable (origin/main scripts/lanes.mjs --lane-table)"
+        echo "lanes: lane table unavailable (origin/main scripts/lanes.mjs --lane-table)"
     else
         eval "$table"
-        [[ -n "${LANE_IDS:-}" ]] || { echo "builders: lane table unavailable"; }
+        [[ -n "${LANE_IDS:-}" ]] || { echo "lanes: lane table unavailable"; }
         if [[ -n "${LANE_IDS:-}" ]]; then
             line=""
             for lid in ${=LANE_IDS}; do
@@ -83,9 +101,9 @@ show() {
                 fi
                 mark=""; v="LANE_${lid:u}_MODEL"; [[ "${(P)v}" == m5 ]] && mark=" (M5)"
                 line="$line
-  lane $lid: $busy$mark"
+  $(lane_label "$lid"): $busy$mark"
             done
-            echo "builders: $nb/$tot lanes busy$line"
+            echo "lanes: $nb/$tot busy$line"
         fi
     fi
     local s=$(sessions)

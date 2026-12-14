@@ -262,7 +262,15 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
    walker/hopper/swimmer + Batoya + Pengu), not sprite reproductions.
- 4. No item-shop (the arcade's fruit stalls never open here), no two-player *screen*
+ 4. Item shop: BETWEEN caves the run stops at a shop (#7378 bullet 1) — the
+    door pays LEVEL_BONUS/100 coins on a `coinsEarn` event (a separate wallet,
+    the run score's ledger stays exact), and SPEED (green power) / FLAME (red
+    power) / SHIELD (absorbs one hit) are bought with the cursor + fire. The
+    buffs apply at level start and survive death retries; reaching the next
+    door wipes the order slip. Auto-advances after `CFG.shopPause` ticks, so
+    headless runs never stall; the census pilot never buys (the shop is
+    optional input). The arcade's full fruit-stall goods (hammock, 100k…) are
+    out of scope. No two-player *screen*
     split (both dragons share the cave — co-op is the original's shape; P2 is
     keyboard WASD+F, CPU partner mode exists for phones/harness).
     #494: seat 2 is a `src/utils/slotSources.js` slot — mode 2 runs it as

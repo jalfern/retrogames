@@ -252,6 +252,8 @@ const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
 // CAPSULE CHAIN: the side-scrolling flight body, slice 1 — pure sim + planner + art (#7418).
 const CapsuleChainGame = lazy(() => import('../games/CapsuleChain'))
 const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
+// BLUE BLUR: momentum sim + hills art + attract planner ride with the game (#7416).
+const BlueBlurGame = lazy(() => import('../games/BlueBlur'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -1427,7 +1429,7 @@ export const GAMES = [
     {
         path: '/prince-of-persia-ex',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false, supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕ jumps (Space); stage 1 of #7243 has no second verb yet' },
+        pad: { layout: 'stick', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false, supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕ jumps (Space); stage 2b of #7243 adds the duel\'s second verb — ⚔ strikes (KeyX), the same code the 1989 rebuild declares' },
         builtBy: 'forge',
         genre: 'platform',
         added: '2026-12-14',
@@ -1441,8 +1443,8 @@ export const GAMES = [
         // #7243: the massive-upgrade fork. Stage 2a ships two playable courts;
         // only Jon promotes a private title, so this waits under 'private'.
         visibility: 'private',
-        description: "The massive upgrade of the shelf's Prince of Persia (#7243) — a new shaft from scratch: the 1989 rules taken further with recent-PoP-grade presentation, all original and code-generated. The hour still owns everything — no lives, death restarts the court while the clock runs, falls are measured in floors (two hurts, three kills) — but the motion is the biggest animation jump on the shelf: the prince is a procedural skeleton driven by keyframed pose tables, in-betweened with per-joint easing, with a crimson sash and beard simulated as verlet chains that trail every stride. The ledge is caught automatically as you fall toward it and the climb-over is one fluid pull — steering away mid-fall is the leap of faith, and the floors are measured. The night court is layered: parallax skyline and arcaded wall, torches pooling trembling light with rising sparks, banners swaying in analytic cloth, dust in the glow, contact shadows under every landing. Two courts are live — the Night Court and the Moon Terrace, where the floor holes are bottomless and the spike runs do not bluff; the twelve-level run, the mirror, the Shadow and Jaffar follow in stages, and the untouched 1989 rebuild stays live until this reaches parity.",
-        controls: ['← / →: walk, then run — the first press walks, held it builds; reverse presses skid', 'SPACE / A: jump — hold while rising to fly farther; from a ledge it is a leap of faith', 'Falling toward a ledge catches it automatically — ↑ climbs over in one fluid motion', 'While hanging: ↑ climb up · ↓ let go · ← / → shimmy · SPACE / A hang-jump off the wall', 'Falls are measured in floors: one lands safe · two costs blood · three kills', 'The hour keeps running through deaths — when the sands run out, the court starts over', WATCH_HELP],
+        description: "The massive upgrade of the shelf's Prince of Persia (#7243) — a new shaft from scratch: the 1989 rules taken further with recent-PoP-grade presentation, all original and code-generated. The hour still owns everything — no lives, death restarts the court while the clock runs, falls are measured in floors (two hurts, three kills) — but the motion is the biggest animation jump on the shelf: the prince is a procedural skeleton driven by keyframed pose tables, in-betweened with per-joint easing, with a crimson sash and beard simulated as verlet chains that trail every stride. The ledge is caught automatically as you fall toward it and the climb-over is one fluid pull — steering away mid-fall is the leap of faith, and the floors are measured. The night court is layered: parallax skyline and arcaded wall, torches pooling trembling light with rising sparks, banners swaying in analytic cloth, dust in the glow, contact shadows under every landing. Three courts are live — the Night Court, the Moon Terrace where the floor holes are bottomless and the spike runs do not bluff, and the Guard Post, where a patrol-bound guard winds up before every swing and the duel is answered with timing: ↑ blocks the swing into a parry that leaves him reeling, X strikes the riposte into his three hearts. The twelve-level run, the mirror, the Shadow and Jaffar follow in stages, and the untouched 1989 rebuild stays live until this reaches parity.",
+        controls: ['← / →: walk, then run — the first press walks, held it builds; reverse presses skid', 'SPACE / A: jump — hold while rising to fly farther; from a ledge it is a leap of faith', 'Falling toward a ledge catches it automatically — ↑ climbs over in one fluid motion', 'While hanging: ↑ climb up · ↓ let go · ← / → shimmy · SPACE / A hang-jump off the wall', 'In a duel: ↑ while grounded is Block — hold it inside the guard\'s swing and the swing is parried, leaving him reeling', 'X / ⚔: Strike — a short lunge with a live window; time it against his wind-up and riposte the stun', 'Falls are measured in floors: one lands safe · two costs blood · three kills', 'The hour keeps running through deaths — when the sands run out, the court starts over', WATCH_HELP],
     },
     {
         path: '/civilization-v',
@@ -1985,5 +1987,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first hall of Graymount Keep, rebuilt in code at cabinet scale: you are the last Vigil-keeper, and the bonewrights have lit the keep\'s candles for themselves. Break the cursed candle with the whip — tap for a quick lash, hold for a longer one — catch the heart it drops (your ammo, not your heal), and put the bonewright down with the same whip before the torch-clock runs out. The skeleton crowds: it walks until you are inside its axe-throwing room, then stands and bites, so a cornered keeper dies by touch and a careful one kills at range. All art is drawn in code — stone, torchlight, the flicker of the candle — and every sound is synthesized at runtime. The harness (whipcandlecheck) audits the whip tiers, the heart economy, the skeleton\'s stance and a full autopilot clear in Node.',
         controls: ['Arrow Left/Right: walk the hall (no air control — commit before you jump)', 'SPACE / A: WHIP — tap to lash, HOLD to charge (three tiers: 26 / 38 / 50px reach)', 'X / B: JUMP — onto the ledge where the bonewright stands', 'Break the candle, catch the heart, slay the bonewright before the clock dies', 'Three lives, eight heart-points of you — the axe arcs hurt', '?: pause and read the rules'],
+    },
+    {
+        path: '/blue-blur',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'JUMP', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a momentum run: arrows steer and brake, SPACE is the only verb — jump to stomp thistles and reach the loop fast enough to clear it' },
+        builtBy: 'forge',
+        genre: 'platform',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: BlueBlurGame,
+        label: 'BLUE BLUR',
+        theme: 'dark',
+        description: 'A momentum platformer in the spirit of the speed-run classics, rebuilt in code at cabinet scale — our own cast, our own hills (#7416). Zeph the wind-courier hare runs HEADWIND HILLS, where every step down is paid back in speed: slopes trade height for velocity, draft strips launch you, and the great loop at the pass reads your speed — enter under the legal minimum and the ring spits you back down the apron. Windrings are your insurance: one thistle hit and they scatter across the hills, re-collectable. Land on a thistle to pop it; touch it slow and it hurts. The harness (blueblurcheck) audits the momentum laws, the energy gate of the loop and the ring economy in Node — the attract demo is the planner holding the loop entry inside the legal-minimum band, which is the proof the loop is winnable at the minimum.',
+        controls: ['Arrow Left/Right: run and brake — momentum is the currency', 'SPACE / A: JUMP — stomp thistles from above', 'Slopes pay: falls buy speed, climbs spend it', 'The loop needs 7.6+ entry speed — flat running can never clear it', 'Rings scatter on a hit; with none, the hills take a life', '?: pause and read the rules'],
     },
 ]

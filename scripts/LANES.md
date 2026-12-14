@@ -6,23 +6,42 @@ item. `AGENTS.md` is the law; this file is the procedure. If the two ever
 conflict, AGENTS.md wins.
 
 There is ONE kind of lane now (#5094, Jon): every lane takes any kind of work
-— player bugs, queued game titles, harness fixes, polish, art passes. Your
-prompt names your lane and its box:
+— player bugs, queued game titles, harness fixes, polish, art passes. Lanes
+are named by machine and number (Jon, 2026-12-14). The internal ids — slot
+letters, node names, launchd job names, log files — stay behind this one
+mapping, because session prompts, warden greps and claim comments still carry
+them:
 
-- **"THE FORGE on slot a|b|c|d|e"** — a builder session, time-boxed to 3 hours.
-  No slot named = a. Slots c, d and e are the M5 slots (e is the third, on
-  trial — #7255): same playbook, model on
+| Lane | Id | Internal id (prompts, jobs, claim comments) |
+|---|---|---|
+| M3 Studio 1 | `m3studio-1` | slot `a` (`com.jalfern.forge`) |
+| M3 Studio 2 | `m3studio-2` | slot `b` (`forge-b`) |
+| M3 Studio 3 | `m3studio-3` | QA node `studio` (`forge-qa-studio`) |
+| M5 Studio 1 | `m5studio-1` | slot `c` (`forge-c`) |
+| M5 Studio 2 | `m5studio-2` | slot `d` (`forge-d`) |
+| M5 Studio 3 | `m5studio-3` | slot `e` (`forge-e`) — trial #7255 |
+| M5 mini 1 | `m5mini-1` | QA node `mini` (`forge-qa`) |
+| PC 3090 1 | `pc3090-1` | QA node `gpu3090` (`forge-qa-3090`) |
+
+`mini2`, `mbp` and the `builder` spill node keep their internal ids — no
+machine number is filed for them yet. Your prompt names your lane and its box:
+
+- **"THE FORGE on slot a|b|c|d|e"** — a build session on a Studio machine
+  (slot a = M3 Studio 1, b = M3 Studio 2, c/d/e = M5 Studio 1/2/3),
+  time-boxed to 3 hours. No slot named = a. Slots c, d and e are the M5
+  Studio machines (e is the third, on trial — #7255): same playbook, model on
   the M5 Ultra Studio. Your dev-server port is named in your prompt
   (5173 = slot a, 5178 = slot b, 5181/5182/5183 = c/d/e).
 - **"THE QA MASTER on node mini|mini2|studio|builder|mbp|gpu3090"** — a QA
-  session, time-boxed to 60 minutes (a watchdog stops it at the cap: 75 by
+  session (node studio = M3 Studio 3, mini = M5 mini 1, gpu3090 = PC 3090 1),
+  time-boxed to 60 minutes (a watchdog stops it at the cap: 75 by
   default, 120 on mini/mini2). No node named = mini. Your port is named in
   your prompt; 5173 is the forge's.
 
 Lane capabilities, not roles (Jon, #5094): hardware limits say what a lane
 MAY TAKE, never what it is.
 
-- **gpu3090** (#4821): idle-time only — training always wins the GPU. If its
+- **PC 3090 1** (`gpu3090`, #4821): idle-time only — training always wins the GPU. If its
   model server answers 503 "3090 busy", rewrite STATE.md honestly and exit
   cleanly, never retry or churn the issue. Small context (40K-64K): keep reads
   lean (AGENTS rule 9) and pick only items finishable in one short session.
@@ -112,7 +131,7 @@ Then the rungs, in order:
    `game-queue` issues: add label `next` to it (that is the forge lane's
    override) and say so — then continue with your own rung.
 2. **RED MAIN — the studio owns it (#6192; the QA ladder's `a0b)` rung).** An open issue labeled
-   `red-main` is the QA studio lane's FIRST pick, ahead of everything but
+   `red-main` is M3 Studio 3's (internal id `studio`) FIRST pick, ahead of everything but
    `steer` and `/priority`: the studio owns the diagnosis and the fix. The
    issue body links the red nightly run; runbook `scripts/redmain-verify.sh`
    (#6271, replays only the failed checks) + docs/HARNESS.md ("Clearing a
@@ -557,7 +576,7 @@ Then the rungs, in order:
 - Never merge a draft PR, or one with a "hold" / "don't merge" comment from
   `jalfern`. Read the PR's comments before `gh pr merge`; a hold is done when
   Jon (or Claude for him) marks the PR ready again.
-- Red main has ONE owner (#6192): the QA studio lane. The warden files a
+- Red main has ONE owner (#6192): M3 Studio 3 (internal id `studio`). The warden files a
   `RED MAIN: <check>` issue on the first red nightly; you do NOT take it, do
   NOT read the failing run, do NOT re-run the failing check — keep building
   your item (a freeze stops merging, not building, #5094). The owner verifies
