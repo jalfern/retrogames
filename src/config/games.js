@@ -2158,7 +2158,7 @@ export const GAMES = [
         footer: 'none',
         pad: { layout: 'dpad', aLabel: 'AGAIN', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a four-way duel: the d-pad is the whole game — a compass step on the world map, a knight jump in the arena; SPACE only starts and restarts' },
         builtBy: 'forge',
-        genre: 'strategy',
+        genre: 'sim',
         added: '2026-12-14',
         visibility: 'private',
         component: AutobattleGame,
