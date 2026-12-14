@@ -907,17 +907,16 @@ main() {
                 STAGE=$(print -r -- "$KICKOUT" | tail -1)
                 DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
             fi
-            if [[ "$STAGE" != KICK* ]]; then
-                # NONE = every gap owned, STOP legal — unless the list is why
-                # (#7248: the pulse says a lane found nothing because Jon's
-                # settled/paused list declined it; once, deduped against the
-                # QA flagship sites that share this reason).
-                if [[ -n "${DRYSET:-}" ]] && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
-                    ACTIONS+=("dry-settled:$DRYSET")
-                    log "never-dry: nothing to pick — settled list declined (${DRYSET})"
-                fi
-                break
+            # #7248: on a NONE verdict, if Jon's settled/paused list is why,
+            # the pulse says so once (deduped against the QA flagship sites
+            # that share this reason) — a dry tick reads as the list, not a
+            # dead shelf. Then the gate stands as ever.
+            if [[ "$STAGE" != KICK* && -n "${DRYSET:-}" ]] \
+                && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
+                ACTIONS+=("dry-settled:$DRYSET")
+                log "never-dry: nothing to pick — settled list declined (${DRYSET})"
             fi
+            [[ "$STAGE" == KICK* ]] || break   # NONE = every gap owned, STOP legal
             nd_job=$(lane_get "$nd_slot" JOB)
             # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
