@@ -3431,12 +3431,12 @@ const browser = await launch()
     await page.evaluate(() => window.__rTest.setup({ loop: 0, toPhase1: true }))
     const loop0p1 = await page.evaluate(() => window.__rTest.probe())
     r.check('#7360 the hearts carry the ramp — loop 1\'s core is fatter than loop 0\'s, the scroll faster',
-        loop1p1.p1.endsWith(':14') && loop0p1.p1.endsWith(':12') && loop1p1.scroll === 0.486,
+        loop1p1.p1.endsWith(':13') && loop0p1.p1.endsWith(':12') && loop1p1.scroll === 0.468,
         `l0 ${loop0p1.p1}@${loop0p1.scroll} l1 ${loop1p1.p1}@${loop1p1.scroll}`)
     await page.evaluate(() => window.__rTest.setup({ loop: 3, toDobk: true }))
     const loop3dk = await page.evaluate(() => window.__rTest.probe())
     r.check('#7360 the gate carries the ramp — the tank\'s flesh is fatter at loop 3',
-        loop3dk.p3hp === 42, `p3hp ${loop3dk.p3hp}`)
+        loop3dk.p3hp === 35, `p3hp ${loop3dk.p3hp}`)
 
     await page.evaluate(() => window.__rTest.setup({ spawnCap: true }))
     await page.waitForTimeout(500)

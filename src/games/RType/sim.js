@@ -282,14 +282,16 @@ export const WAVES3 = [
 // calibrated); loop >= 1 merges an authored extra tier into the leg's
 // schedule, quickens the scroll and fattens the hearts. Saturates at
 // RAMP.cap: an endless loop is a hard loop, not an unwinnable one.
-export const RAMP = { scroll: 0.08, hp: 0.2, cap: 3 }
+export const RAMP = { scroll: 0.04, hp: 0.12, cap: 3 }
 
 // The closing ranks, authored per leg — same grammar as the base tables
 // (camX triggers, delayed spawns), zero rng. Entries sit BETWEEN the base
 // waves so the field thickens without moving a single base trigger.
 export const LOOP_EXTRA = [
-    // leg 1: a larva pair early, a missile pod mid-slab, a wave before the O
-    // pod's lip, a third duel over the last stretch, a wave under the close.
+    // leg 1: a larva pair early, a missile pod mid-slab and a wave before the
+    // O pod's lip — the field thickens between the base triggers, and the
+    // closing ranks stop there: the autopilot's gate-1 fall is measured, not
+    // assumed (5 of 6 seeds at loop 1; loop 0 stays 6 of 6).
     [
         { at: 100, spawn: [
             { kind: 'larva', d: 0, y: 150, dive: 1 }, { kind: 'larva', d: 18, y: 76, dive: 1 },
@@ -298,10 +300,6 @@ export const LOOP_EXTRA = [
         { at: 410, spawn: [
             { kind: 'larva', d: 0, y: 60, dive: 1 }, { kind: 'larva', d: 20, y: 140 },
             { kind: 'larva', d: 40, y: 100, dive: 1 } ] },
-        { at: 545, dlc: { y: 120 } },
-        { at: 740, spawn: [
-            { kind: 'larva', d: 0, y: 100, dive: 1 }, { kind: 'larva', d: 18, y: 160 },
-            { kind: 'larva', d: 36, y: 70 } ] },
     ],
     // leg 2: the carriers get company — a wave opening, a second ferry under
     // the first slab, a wave mid-field and a duel over the tail.

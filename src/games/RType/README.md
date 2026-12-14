@@ -340,9 +340,11 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the loop, the cabinet's finale is still missing — Irem's six areas end on a
   final heart and an ending; this rebuild loops forever with no curtain. The
   ESCALATION half is **CLOSED by #7360**: loop >= 1 merges the closing ranks
-  (scroll +8% per loop, hearts +20%, an authored extra-spawn tier per leg,
+  (scroll +4% per loop, hearts +12%, an authored extra-spawn tier per leg,
   the LOOP n voice at the clear), saturating at loop 3 so an endless loop is
   a hard loop, not an unwinnable one; loop 0 IS the base table, byte-identical.
+  Measured, not assumed: the autopilot's gate-1 fall is 6/6 seeds at loop 0
+  and 5/6 at loop 1 — winnable, and harder.
 - **OPEN — the starting arm never charges** (scout, SCOUT R-TYPE #7294):
   hold-fire on VULCAN only streams; the charge-and-release that opens every
   R-Type run (hold to glow, release to spread) exists only after a capsule
