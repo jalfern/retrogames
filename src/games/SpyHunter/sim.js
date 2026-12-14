@@ -33,6 +33,18 @@ export const CFG = {
     offMax: 110,                           // off-road ticks before the car is spent
     respawn: 95, invuln: 80,
     bonusTicks: 260, bannerTicks: 150,
+    // the full loop (#7242 stage 4): the mission is a cycle, not a line. The
+    // last stage's clear books the MISSION COMPLETE beat, then the mission
+    // loops — score and lives carry (one credit, one run), and every road/
+    // river threat's SPAWN SPEED scales by the loop factor, capped. The guns
+    // do not speed up, the tracking laws do not change, and the factory
+    // conveyor stays untouched (the breather law holds across loops). Spawn
+    // data ({t,type,x}) fires identically every loop, so the placement laws
+    // (oil never seals all three lanes, nothing off-road, every car reaches
+    // the driving row) hold by construction on the ramped road.
+    missionTicks: 300,                     // the beat: ~5 s of MISSION COMPLETE
+    loopRamp: 0.1,                        // +10% threat speed per loop…
+    loopRampMax: 1.5,                     // …capped at +50% (loop 5+): the ramped road stays winnable
     boatFire: 105,
     // the rack (stage 1 of #7242): each weapon carries its own ammo/limits
     smokeStart: 2, oilStart: 2,
@@ -96,6 +108,10 @@ export const isSolidType = (t) => RIVER_TYPES[t] != null && RIVER_TYPES[t].solid
 // the intermission tests — one place says what each intermission is
 export const isFactory = (g) => STAGES[g.stage] != null && STAGES[g.stage].kind === 'factory'
 export const isRiver = (g) => STAGES[g.stage] != null && STAGES[g.stage].kind === 'river'
+
+// the loop ramp (#7242 stage 4): threat speed scales per loop, capped. Speed
+// only — spawn data, fire cadence, tracking and the factory line are law.
+export const loopRamp = (loop) => Math.min(1 + CFG.loopRamp * loop, CFG.loopRampMax)
 // intermission two's two acts: the bridge (the road's last crossing, under
 // demolition) and the river run (the car becomes a boat), split at bridgeTicks
 export const inBridge = (g) => isRiver(g) && g.stageT < STAGES[g.stage].bridgeTicks
@@ -115,11 +131,11 @@ export function makeGame(stage = 0) {
     const inter = STAGES[stage] != null &&
         (STAGES[stage].kind === 'factory' || STAGES[stage].kind === 'river')
     return {
-        tick: 0, stage, stageT: 0, spawnIdx: 0, d: 0, distMark: 0,
+        tick: 0, stage, stageT: 0, spawnIdx: 0, d: 0, distMark: 0, loop: 0,
         score: 0, lives: CFG.life, missiles: 0, gunUp: false,
         rack: 0, smoke: CFG.smokeStart, oilAmmo: CFG.oilStart,
-        phase: 'drive',                    // drive | bonus | banner | done
-        bonusT: 0, bannerT: 0,
+        phase: 'drive',                    // drive | bonus | banner | mission | done
+        bonusT: 0, bannerT: 0, missionT: 0,
         player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0, rcd: 0 },
         shots: [], eshots: [], missilesFly: [], oils: [], smokes: [], crates: [], parts: 0,
         ents: [],
@@ -152,23 +168,28 @@ function killCredit(g, e) {
 
 function spawnScripted(g) {
     const st = STAGES[g.stage]
+    // the loop ramp scales THREAT speed at spawn — the Supporter is friendly
+    // resupply and stays at its rhythm (the crate economy, and the slack
+    // rule's proof, do not ramp); fire cadence and tracking are behavior,
+    // not speed, and stay law on every loop
+    const ramp = loopRamp(g.loop)
     while (g.spawnIdx < st.events.length && st.events[g.spawnIdx].t <= g.stageT) {
         const ev = st.events[g.spawnIdx++]
-        if (ev.type === 'laker') E(g, 'laker', ev.x, -20, 0.9)
-        else if (ev.type === 'rambler') E(g, 'rambler', ev.x, -20, 1.15)
-        else if (ev.type === 'sweeper') E(g, 'sweeper', ev.x, -20, 1.0, { push: ev.push })
-        else if (ev.type === 'killer') E(g, 'killer', ev.x, -20, 0.3, { fire: 40 })
-        else if (ev.type === 'traffic') E(g, 'traffic', ev.x, -24, 5.8)
-        else if (ev.type === 'heli') E(g, 'heli', ev.x, -18, 1.35, { vx: ev.vx, bombs: ev.bombs, fire: 18 })
+        if (ev.type === 'laker') E(g, 'laker', ev.x, -20, 0.9 * ramp)
+        else if (ev.type === 'rambler') E(g, 'rambler', ev.x, -20, 1.15 * ramp)
+        else if (ev.type === 'sweeper') E(g, 'sweeper', ev.x, -20, 1.0 * ramp, { push: ev.push })
+        else if (ev.type === 'killer') E(g, 'killer', ev.x, -20, 0.3 * ramp, { fire: 40 })
+        else if (ev.type === 'traffic') E(g, 'traffic', ev.x, -24, 5.8 * ramp)
+        else if (ev.type === 'heli') E(g, 'heli', ev.x, -18, 1.35 * ramp, { vx: ev.vx != null ? ev.vx * ramp : undefined, bombs: ev.bombs, fire: 18 })
         else if (ev.type === 'supporter') E(g, 'supporter', ev.x, H + 20, -1.5, { crate: ev.crate })
         // intermission two (#7242 stage 3): the bridge's demolition and the
         // river's own traffic. One spawn path, one clock — the acts are just
         // t values: bridge events fire below bridgeTicks, river events above.
         else if (ev.type === 'collapse') spawnCollapse(g, ev.x)
-        else if (ev.type === 'log') E(g, 'log', ev.x, -20, CFG.scroll + 0.4, { vx: ev.vx || 0.4 })
-        else if (ev.type === 'rock') E(g, 'rock', ev.x, -20, CFG.scroll)
-        else if (ev.type === 'mine') E(g, 'mine', ev.x, -20, CFG.scroll)
-        else if (ev.type === 'patrol') E(g, 'patrol', ev.x, -20, 4.4, { fire: CFG.patrolFire })
+        else if (ev.type === 'log') E(g, 'log', ev.x, -20, (CFG.scroll + 0.4) * ramp, { vx: (ev.vx || 0.4) * ramp })
+        else if (ev.type === 'rock') E(g, 'rock', ev.x, -20, CFG.scroll * ramp)
+        else if (ev.type === 'mine') E(g, 'mine', ev.x, -20, CFG.scroll * ramp)
+        else if (ev.type === 'patrol') E(g, 'patrol', ev.x, -20, 4.4 * ramp, { fire: CFG.patrolFire })
     }
 }
 
@@ -177,7 +198,7 @@ function spawnScripted(g) {
 // projects that the rubble may never seal all three lanes (the oil law,
 // generalized to the bridge).
 function spawnCollapse(g, x) {
-    E(g, 'rubble', x, -30, CFG.rubbleV, { hp: 1e9 })
+    E(g, 'rubble', x, -30, CFG.rubbleV * loopRamp(g.loop), { hp: 1e9 })
     g.events.push({ type: 'collapse', x: Math.round(x) })
 }
 
@@ -630,6 +651,24 @@ function stepCrates(g) {
     })
 }
 
+// the last stage's clear books the MISSION COMPLETE beat instead of ending
+// the run (#7242 stage 4): the world ends with it — nothing on the field can
+// kill during the beat (the factory breather law, generalized) — and the
+// loop begins after (phase 'mission', below)
+function bookMissionComplete(g) {
+    g.ents.length = 0
+    g.eshots.length = 0
+    g.shots.length = 0
+    g.missilesFly.length = 0
+    g.oils.length = 0
+    g.smokes.length = 0
+    g.crates.length = 0
+    g.line.length = 0
+    g.phase = 'mission'
+    g.missionT = 0
+    g.events.push({ type: 'missioncomplete', stage: g.stage, score: g.score })
+}
+
 function stepStage(g) {
     const p = g.player
     if (g.phase === 'drive') {
@@ -658,11 +697,11 @@ function stepStage(g) {
             if (isFactory(g) || isRiver(g)) {
                 // the clock runs out: the intermission is over, back to the
                 // road. No bonus crossing here — that one belongs to the
-                // road. On the last stage the intermission ends the campaign:
-                // the run is complete.
+                // road. On the last stage the intermission books the MISSION
+                // COMPLETE beat — the mission is complete, and it loops.
                 g.score += CFG.points.stage
                 g.events.push({ type: 'stageclear', pts: CFG.points.stage, stage: g.stage })
-                if (g.stage >= STAGES.length - 1) { g.end = 'win'; g.phase = 'done' }
+                if (g.stage >= STAGES.length - 1) bookMissionComplete(g)
                 else { g.phase = 'banner'; g.bannerT = 0 }
             } else {
                 g.phase = 'bonus'
@@ -685,7 +724,8 @@ function stepStage(g) {
         if (g.bonusT >= CFG.bonusTicks) {
             g.score += CFG.points.stage
             g.events.push({ type: 'stageclear', pts: CFG.points.stage, stage: g.stage })
-            if (g.stage >= STAGES.length - 1) { g.end = 'win'; g.phase = 'done' } else {
+            if (g.stage >= STAGES.length - 1) bookMissionComplete(g)
+            else {
                 g.phase = 'banner'
                 g.bannerT = 0
             }
@@ -707,7 +747,42 @@ function stepStage(g) {
             if (isFactory(g)) g.shipped = 0
             g.smokes.length = 0           // the cloud belongs to the road it was laid on
             g.phase = 'drive'
-            g.events.push({ type: 'stage', stage: g.stage })
+            g.events.push({ type: 'stage', stage: g.stage, loop: g.loop })
+        }
+    } else if (g.phase === 'mission') {
+        // the beat (#7242 stage 4): MISSION COMPLETE on the world clock — a
+        // slow drift, the field cleared when it booked, nothing can kill.
+        // Then the loop: the mission begins again inside the SAME credit —
+        // score and lives carry, the world is rebuilt from data, and the
+        // ramp wakes up (loopRamp reads g.loop). The car keeps its place and
+        // gets the spawn immunity a fresh game gets.
+        g.d += CFG.scroll * 0.2
+        g.missionT++
+        if (g.missionT >= CFG.missionTicks) {
+            g.loop++
+            g.stage = 0
+            g.stageT = 0
+            g.spawnIdx = 0
+            g.ents.length = 0
+            g.eshots.length = 0
+            g.shots.length = 0
+            g.missilesFly.length = 0
+            g.oils.length = 0
+            g.smokes.length = 0
+            g.crates.length = 0
+            g.line.length = 0
+            g.shipped = 0
+            g.boat = { type: 'boat', state: 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 }
+            const p2 = g.player
+            p2.dead = 0
+            p2.spin = 0
+            p2.spinDrift = 0
+            p2.offT = 0
+            p2.heat = 0
+            p2.lock = 0
+            p2.invuln = 60
+            g.phase = 'drive'
+            g.events.push({ type: 'stage', stage: 0, loop: g.loop })
         }
     }
     void p
@@ -752,7 +827,7 @@ export function stateHash(g) {
         h ^= Math.round(n * 1000) & 0xffffffff
         h = Math.imul(h, 16777619)
     }
-    mix(g.tick); mix(g.score); mix(g.lives); mix(g.missiles); mix(g.d); mix(g.player.x)
+    mix(g.tick); mix(g.score); mix(g.lives); mix(g.missiles); mix(g.d); mix(g.player.x); mix(g.loop)
     mix(g.gunUp ? 1 : 0); mix(g.missilesFly.length); mix(g.shots.length); mix(g.oils.length)
     mix(g.rack); mix(g.smoke); mix(g.oilAmmo); mix(g.smokes.length)
     mix(g.ents.length); mix(g.boat ? g.boat.y : 0)
