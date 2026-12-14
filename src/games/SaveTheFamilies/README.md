@@ -83,10 +83,11 @@ law: *"one blocks your shots until flanked."*
   vignette, and a door in the right wall with a warm light spill — the door
   is where family members slip in (the re-entry story is the room's own).
 - Contract-wired (`exposeGame`, id `save-the-families`, `reads` includes the
-  aim fields). DEV hooks: `window.__stfTest` (state/hash/step/reset) and the
-  DebugKit F1 panel (spawn a GLOOM / lose the kin / clear the room / next
-  round). `?seed=N` is honored at the human-start site (seed pinning, #737)
-  and reported through `exposeFeedbackState`.
+  aim fields). DEV hooks: `window.__stfTest` (state/hash/step/reset, plus the
+  test-seat hooks `lastLife`/`hurt`/`plateFront`) and the
+  DebugKit F1 panel (spawn a GLOOM / plate a GLOOM / lose the kin / clear the
+  room / next round). `?seed=N` is honored at the human-start site (seed
+  pinning, #737) and reported through `exposeFeedbackState`.
 - All art generated in code (`art.js` — string-map sprites, a cached floor
   per seed), all sound synthesized at runtime (`audio.js` →
   `AudioController`): the rescue arpeggio RISES with the multiplier — the

@@ -301,6 +301,15 @@ export default function SaveTheFamiliesGame() {
                 reset: (seed) => startPlay(seed),
                 lastLife: cheatLastLife,
                 hurt: cheatHurt,
+                // slice 2's test seat (DEV): a frozen BLOCKER plated in front of
+                // the hero, facing him — the eat law's browser bench. The setup
+                // rides the hook; the presses stay real keys in the driver.
+                plateFront: () => {
+                    if (!gs) return false
+                    gs.horde.push({ x: gs.player.x + 34, y: gs.player.y, dx: -1, dy: 0, turnT: 999999, walk: 0, kind: 'blocker' })
+                    gs.player.face.dx = 1; gs.player.face.dy = 0
+                    return true
+                },
             }
         }
 
