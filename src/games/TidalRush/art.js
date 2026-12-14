@@ -783,6 +783,44 @@ export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0, eve
     }
 }
 
+// #7444 item 2 — ROOST: WR64 throws water in SHEETS, not popcorn. spraySpawn
+// scatters droplets isotropically ((rand-0.5)*3.4 on both horizontals), so a
+// carve reads as blobs loose ON the wake. A roost is directional: droplets
+// leave the hull along (dirX, dirZ) inside a ±cone fan, with lift and speed
+// jitter, so the curtain arcs OFF the sponson / transom / bow instead of
+// sitting on the water. Same pool, same disjoint rings, same eviction
+// counters as spraySpawn (#5558: still one pooled Points draw) — only the
+// launch velocity is shaped. Pure renderer-side: nothing here feeds the
+// lockstep stream, and the churn stays out of the hash like the rest.
+export function roostSpawn(sp, x, y, z, dirX, dirZ, opts = {}) {
+    const count = opts.count ?? 5
+    const speed = opts.speed ?? 4.5
+    const lift = opts.lift ?? 3.2
+    const cone = opts.cone ?? 0.55 // ±radians of the fan
+    const life = opts.life ?? 0
+    const ev0 = sp.ev0 ?? sp.n
+    const event = !!opts.event && ev0 < sp.n
+    for (let k = 0; k < count; k++) {
+        let i
+        if (event) { i = sp.cursorE; sp.cursorE = sp.cursorE + 1 >= sp.n ? ev0 : sp.cursorE + 1 }
+        else { i = sp.cursor; sp.cursor = sp.cursor + 1 >= ev0 ? 0 : sp.cursor + 1 }
+        if (sp.life[i] > 0) { if (i >= ev0) sp.evictMoney++; else sp.evictWake++ }
+        const a = (Math.random() - 0.5) * 2 * cone
+        const ca = Math.cos(a), sa = Math.sin(a)
+        const dx = dirX * ca - dirZ * sa
+        const dz = dirX * sa + dirZ * ca
+        const v = speed * (0.65 + Math.random() * 0.7)
+        sp.pos[i * 3] = x + (Math.random() - 0.5) * 0.5
+        sp.pos[i * 3 + 1] = y + Math.random() * 0.15
+        sp.pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.5
+        sp.vel[i * 3] = dx * v + (Math.random() - 0.5) * 1.2
+        sp.vel[i * 3 + 1] = lift * (0.6 + Math.random() * 0.9)
+        sp.vel[i * 3 + 2] = dz * v + (Math.random() - 0.5) * 1.2
+        sp.life[i] = life > 0 ? life * (0.7 + Math.random() * 0.6) : 0.5 + Math.random() * 0.35
+        sp.wake[i] = 0
+    }
+}
+
 export function sprayStep(sp, dt) {
     for (let i = 0; i < sp.n; i++) {
         if (sp.life[i] <= 0) continue
