@@ -12,7 +12,7 @@
 // events with the arithmetic attached so the harness can recompute the
 // score ledger from scratch — the tendeepcheck lesson.
 
-import { STAGES } from './script.js'
+import { STAGES, stageEvents } from './script.js'
 
 export const W = 256
 export const H = 224
@@ -38,13 +38,16 @@ export const CFG = {
     // loops — score and lives carry (one credit, one run), and every road/
     // river threat's SPAWN SPEED scales by the loop factor, capped. The guns
     // do not speed up, the tracking laws do not change, and the factory
-    // conveyor stays untouched (the breather law holds across loops). Spawn
-    // data ({t,type,x}) fires identically every loop, so the placement laws
-    // (oil never seals all three lanes, nothing off-road, every car reaches
-    // the driving row) hold by construction on the ramped road.
+    // conveyor stays untouched (the breather law holds across loops).
+    // #7343: later loops also bring a DENSER road — the roster overlay in
+    // script.js (LOOP_ROSTER) merges into the stage table on loop >= 1, so
+    // the placement laws (oil never seals all three lanes, nothing off-road,
+    // every car reaches the driving row) are re-audited on the MERGED data
+    // at loops 1-2, and the proven autopilot re-wins the deepened road.
     missionTicks: 300,                     // the beat: ~5 s of MISSION COMPLETE
     loopRamp: 0.1,                        // +10% threat speed per loop…
     loopRampMax: 1.5,                     // …capped at +50% (loop 5+): the ramped road stays winnable
+    rosterDeepen: 1,                      // #7343: later loops fire denser roads (LOOP_ROSTER, saturating at loop 2); 0 = the mutant's world — the ramp stays speed-only
     boatFire: 105,
     // the rack (stage 1 of #7242): each weapon carries its own ammo/limits
     smokeStart: 2, oilStart: 2,
@@ -112,6 +115,11 @@ export const isRiver = (g) => STAGES[g.stage] != null && STAGES[g.stage].kind ==
 // the loop ramp (#7242 stage 4): threat speed scales per loop, capped. Speed
 // only — spawn data, fire cadence, tracking and the factory line are law.
 export const loopRamp = (loop) => Math.min(1 + CFG.loopRamp * loop, CFG.loopRampMax)
+
+// the stage's event table for a given loop (#7343): the merged script when
+// the deepening is on, the base table when it is off (the mutant's world) —
+// one resolver, so makeGame and every transition agree on what spawnIdx walks.
+const scriptFor = (stage, loop) => (CFG.rosterDeepen ? stageEvents(stage, loop) : STAGES[stage].events)
 // intermission two's two acts: the bridge (the road's last crossing, under
 // demolition) and the river run (the car becomes a boat), split at bridgeTicks
 export const inBridge = (g) => isRiver(g) && g.stageT < STAGES[g.stage].bridgeTicks
@@ -123,7 +131,7 @@ const E = (g, type, x, y, vy, extra = {}) => {
     return e
 }
 
-export function makeGame(stage = 0) {
+export function makeGame(stage = 0, loop = 0) {
     uid = 0
     // the gunboat stays in its river for either intermission — `gone` for the
     // whole factory floor and the whole bridge/river run, so nothing targets
@@ -131,7 +139,7 @@ export function makeGame(stage = 0) {
     const inter = STAGES[stage] != null &&
         (STAGES[stage].kind === 'factory' || STAGES[stage].kind === 'river')
     return {
-        tick: 0, stage, stageT: 0, spawnIdx: 0, d: 0, distMark: 0, loop: 0,
+        tick: 0, stage, stageT: 0, spawnIdx: 0, d: 0, distMark: 0, loop,
         score: 0, lives: CFG.life, missiles: 0, gunUp: false,
         rack: 0, smoke: CFG.smokeStart, oilAmmo: CFG.oilStart,
         phase: 'drive',                    // drive | bonus | banner | mission | done
@@ -144,6 +152,11 @@ export function makeGame(stage = 0) {
         line: [], shipped: 0,
         boat: { type: 'boat', state: inter ? 'gone' : 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 },
         events: [],
+        // the stage's spawn table for THIS loop (#7343): loop 0 is the base
+        // data; loop >= 1 merges the LOOP_ROSTER overlay (roads only). Resolved
+        // here and re-resolved at every stage/loop transition — spawnIdx walks
+        // it, and the sim never re-merges mid-stage.
+        script: scriptFor(stage, loop),
         end: null,
     }
 }
@@ -167,14 +180,15 @@ function killCredit(g, e) {
 }
 
 function spawnScripted(g) {
-    const st = STAGES[g.stage]
     // the loop ramp scales THREAT speed at spawn — the Supporter is friendly
     // resupply and stays at its rhythm (the crate economy, and the slack
     // rule's proof, do not ramp); fire cadence and tracking are behavior,
-    // not speed, and stay law on every loop
+    // not speed, and stay law on every loop. The table walked is the game's
+    // resolved script for its loop (#7343): base on loop 0, deepened after.
     const ramp = loopRamp(g.loop)
-    while (g.spawnIdx < st.events.length && st.events[g.spawnIdx].t <= g.stageT) {
-        const ev = st.events[g.spawnIdx++]
+    const evs = g.script
+    while (g.spawnIdx < evs.length && evs[g.spawnIdx].t <= g.stageT) {
+        const ev = evs[g.spawnIdx++]
         if (ev.type === 'laker') E(g, 'laker', ev.x, -20, 0.9 * ramp)
         else if (ev.type === 'rambler') E(g, 'rambler', ev.x, -20, 1.15 * ramp)
         else if (ev.type === 'sweeper') E(g, 'sweeper', ev.x, -20, 1.0 * ramp, { push: ev.push })
@@ -206,9 +220,9 @@ function spawnCollapse(g, x) {
 // enters as raw parts at the left end and travels toward the chute. Same
 // contract as the road — the table is the arcade's hand, the sim never rolls.
 function spawnFactory(g) {
-    const st = STAGES[g.stage]
-    while (g.spawnIdx < st.events.length && st.events[g.spawnIdx].t <= g.stageT) {
-        const ev = st.events[g.spawnIdx++]
+    const evs = g.script
+    while (g.spawnIdx < evs.length && evs[g.spawnIdx].t <= g.stageT) {
+        const ev = evs[g.spawnIdx++]
         const spec = FAC_TYPES[ev.type] || FAC_TYPES.rocket
         g.line.push({
             id: `fac-${ev.type}-${uid++}`, type: ev.type,
@@ -737,6 +751,7 @@ function stepStage(g) {
             g.stage++
             g.stageT = 0
             g.spawnIdx = 0
+            g.script = scriptFor(g.stage, g.loop)   // the next stage's table for THIS loop (#7343)
             g.player.offT = 0
             g.player.heat = 0
             g.player.lock = 0
@@ -763,6 +778,7 @@ function stepStage(g) {
             g.stage = 0
             g.stageT = 0
             g.spawnIdx = 0
+            g.script = scriptFor(g.stage, g.loop)   // the loop wakes: the deepened road (#7343)
             g.ents.length = 0
             g.eshots.length = 0
             g.shots.length = 0
