@@ -261,6 +261,14 @@ function kartSprite(col, helmet, suit) {
         const bob = rev ? -1 : 0    // the body hops on the rev frame
         const sink = rev ? 1 : 0    // the wheels sink a touch
         return sprite(`mkart-${col}-${helmet}-${suit}-${steer}-${rev}`, KART.w, KART.h, (g) => {
+            // the contact shadow: a fake-blob ellipse under the whole kart so
+            // the pack sits ON the road instead of floating over it (the
+            // SNES-era grounding idiom). Drawn first and never bobbed with the
+            // rev hop — the shadow stays on the ground while the body hops;
+            // wheels, body and bumper cover the middle so only the grounded
+            // smear under the chassis shows.
+            g.fillStyle = 'rgba(16,16,24,0.34)'
+            g.beginPath(); g.ellipse(38, 49, 27, 4.6, 0, 0, Math.PI * 2); g.fill()
             // the front (far) wheels peek over the top, shifted with the steer
             const fwy = 25 + bob
             for (const fx of [28 + so * 0.5, 48 - so * 0.5]) {
