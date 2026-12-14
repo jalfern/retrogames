@@ -1,0 +1,599 @@
+// art.js — every pixel of PRINCE OF PERSIA EX, generated in code. MODERN bar
+// per docs/ART.md (#7243 asks for recent-PoP-grade presentation): a layered
+// night court — parallax skyline and arcaded wall, torches that pool trembling
+// light, banners that sway, dust in the glow, contact shadows under the
+// prince — while the 1989 identity stays readable in five seconds: the palace,
+// the flasks, the hour, the white-tuned prince with the crimson sash.
+//
+// Nothing here feeds the sim; the determinism law is untouched (every wobble
+// is tick arithmetic, no Math.random in anything that reaches state()).
+
+import { CFG } from './sim.js'
+import { JOINTS } from './anim.js'
+
+export const VW = 960
+export const VH = 540
+const T = CFG.TILE
+const GRID_Y = VH - 10 * T // the court floor sits at the bottom; sky above
+
+// ---- palette ----------------------------------------------------------------
+
+const PAL = {
+    skyTop: '#0a0a1e', skyMid: '#141433', skyLow: '#2a2040',
+    star: '#cdd3ff',
+    moon: '#f4ecd8', moonGlow: 'rgba(244,236,216,0.10)',
+    far: '#161629', farEdge: '#20203a',
+    mid: '#232340', midDark: '#1b1b32', arch: '#141428',
+    window: '#e8a84a',
+    stone: '#3a3a58', stoneDark: '#2c2c46', mortar: '#22223a',
+    ledgeTop: '#8d87a8', ledgeWarm: '#a89878',
+    torchWarm: '#ffb04a', torchMid: '#ff8a2a', torchCore: '#ffe8a0',
+    door: '#120e18', doorGlow: '#ffc86a',
+    tunic: '#e9ddc2', tunicShade: '#c9ba9c', tunicDark: '#a89878',
+    sash: '#b03040', sashDark: '#7e2030',
+    skin: '#d8a878', skinShade: '#b88858',
+    hair: '#33241c', cap: '#7a2838',
+    boot: '#5a4a3c',
+    hud: '#e8d060', hudDim: '#8a8ab0',
+    flask: '#d04050', flaskEmpty: '#3a3040',
+}
+
+// deterministic noise for stars + grain (module-load, seeded — never Math.random)
+function mulberry32(seed) {
+    let a = seed | 0
+    return () => {
+        a = (a + 0x6d2b79f5) | 0
+        let t = Math.imul(a ^ (a >>> 15), 1 | a)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+}
+const rngStars = mulberry32(20261214)
+const STARS = Array.from({ length: 46 }, () => ({
+    x: rngStars() * VW, y: rngStars() * (GRID_Y - 40) + 6,
+    r: 0.6 + rngStars() * 1.1, ph: rngStars() * 6.28,
+}))
+const rngGrain = mulberry32(777)
+const GRAIN = Array.from({ length: 220 }, () => ({ x: rngGrain(), y: rngGrain(), a: 0.04 + rngGrain() * 0.08 }))
+
+// ---- stone texture (precomputed once; patterns align in world space) --------
+
+let stoneTex = null
+function getStoneTex() {
+    if (stoneTex || typeof document === 'undefined') return stoneTex
+    const cnv = document.createElement('canvas')
+    cnv.width = T * 2
+    cnv.height = T * 2
+    const c = cnv.getContext('2d')
+    c.fillStyle = PAL.stone
+    c.fillRect(0, 0, T * 2, T * 2)
+    // two brick courses per tile, offset half a brick per course
+    const bh = T / 2
+    const bw = T
+    c.strokeStyle = PAL.mortar
+    c.lineWidth = 2
+    for (let row = 0; row < 4; row++) {
+        const y = row * bh
+        c.beginPath(); c.moveTo(0, y); c.lineTo(T * 2, y); c.stroke()
+        const off = row % 2 ? bw / 2 : 0
+        for (let x = -bw; x < T * 2 + bw; x += bw) {
+            c.beginPath(); c.moveTo(x + off, y); c.lineTo(x + off, y + bh); c.stroke()
+        }
+    }
+    // grain speckle
+    for (const gr of GRAIN) {
+        c.fillStyle = `rgba(${gr.a > 0.08 ? '255,244,220' : '10,10,24'},${gr.a})`
+        c.fillRect(gr.x * T * 2, gr.y * T * 2, 2, 2)
+    }
+    stoneTex = cnv
+    return stoneTex
+}
+
+// ---- helpers ------------------------------------------------------------------
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
+
+export function fitAttractFont(msg, maxW, size, min) {
+    let s = size
+    while (s > min && msg.length * s * 0.62 > maxW) s--
+    return s
+}
+
+// ground y below a point (for contact shadows) — first solid tile top
+function groundBelow(g, x, y) {
+    const c = Math.floor(x / T)
+    for (let r = Math.floor(y / T); r < g.H; r++) {
+        if (g.level.solid[r * g.W + c] === 1) return r * T
+    }
+    return g.H * T + GRID_Y
+}
+
+// ---- the world ----------------------------------------------------------------
+
+function drawSky(ctx, g, opts) {
+    const grad = ctx.createLinearGradient(0, 0, 0, VH)
+    grad.addColorStop(0, PAL.skyTop)
+    grad.addColorStop(0.55, PAL.skyMid)
+    grad.addColorStop(1, PAL.skyLow)
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, VW, VH)
+    // stars — twinkle is tick arithmetic
+    const n = opts.lite ? 18 : STARS.length
+    for (let i = 0; i < n; i++) {
+        const s = STARS[i]
+        const tw = 0.55 + 0.45 * Math.sin(g.tick * 0.02 + s.ph)
+        ctx.fillStyle = `rgba(205,211,255,${0.5 * tw})`
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill()
+    }
+    // the moon, well clear of the reserved corners
+    const mx = VW * 0.68, my = 74
+    const glow = ctx.createRadialGradient(mx, my, 6, mx, my, 90)
+    glow.addColorStop(0, PAL.moonGlow)
+    glow.addColorStop(1, 'rgba(244,236,216,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(mx - 90, my - 90, 180, 180)
+    ctx.fillStyle = PAL.moon
+    ctx.beginPath(); ctx.arc(mx, my, 26, 0, 6.283); ctx.fill()
+    ctx.fillStyle = 'rgba(190,182,160,0.5)'
+    ctx.beginPath(); ctx.arc(mx - 8, my - 5, 5, 0, 6.283); ctx.fill()
+    ctx.beginPath(); ctx.arc(mx + 7, my + 8, 3.4, 0, 6.283); ctx.fill()
+}
+
+function drawFarCity(ctx, camX) {
+    // parallax skyline: domes and minarets, deterministic from x
+    const px = -camX * 0.22
+    ctx.save()
+    ctx.translate(px, 0)
+    ctx.fillStyle = PAL.far
+    const base = GRID_Y - 6
+    for (let i = 0; i < 26; i++) {
+        const x = i * 130 - 60
+        const h = 40 + ((i * 73) % 57)
+        ctx.fillRect(x, base - h, 96, h)
+        if (i % 3 === 0) { // dome
+            ctx.beginPath(); ctx.arc(x + 48, base - h, 30, Math.PI, 0); ctx.fill()
+        }
+        if (i % 4 === 1) { // minaret
+            ctx.fillRect(x + 100, base - h - 66, 12, h + 66)
+            ctx.beginPath(); ctx.arc(x + 106, base - h - 66, 9, Math.PI, 0); ctx.fill()
+        }
+    }
+    ctx.fillStyle = PAL.farEdge
+    ctx.fillRect(-60, base - 4, 26 * 130, 4)
+    ctx.restore()
+}
+
+function drawMidArcade(ctx, g, camX) {
+    // parallax arcaded wall behind the court: arches, some lit from within
+    const px = -camX * 0.5
+    ctx.save()
+    ctx.translate(px, 0)
+    const top = GRID_Y - 210
+    ctx.fillStyle = PAL.mid
+    ctx.fillRect(-80, top, g.W * T * 0.5 + VW + 200, 210 + (VH - GRID_Y - 210))
+    ctx.fillStyle = PAL.midDark
+    ctx.fillRect(-80, top, g.W * T * 0.5 + VW + 200, 8)
+    const aw = 120
+    const count = Math.ceil((g.W * T * 0.5 + VW + 200) / aw)
+    for (let i = 0; i < count; i++) {
+        const x = -80 + i * aw
+        // arch opening
+        ctx.fillStyle = PAL.arch
+        ctx.beginPath()
+        ctx.moveTo(x + 22, top + 200)
+        ctx.lineTo(x + 22, top + 96)
+        ctx.arc(x + 52, top + 96, 30, Math.PI, 0)
+        ctx.lineTo(x + 82, top + 200)
+        ctx.closePath()
+        ctx.fill()
+        // a lit window in every third arch, breathing slowly
+        if (i % 3 === 1) {
+            const lit = 0.5 + 0.5 * Math.sin(g.tick * 0.008 + i * 2.1)
+            ctx.fillStyle = `rgba(232,168,74,${0.16 + 0.2 * lit})`
+            ctx.beginPath()
+            ctx.moveTo(x + 34, top + 190)
+            ctx.lineTo(x + 34, top + 110)
+            ctx.arc(x + 52, top + 110, 18, Math.PI, 0)
+            ctx.lineTo(x + 70, top + 190)
+            ctx.closePath()
+            ctx.fill()
+        }
+        // column highlight
+        ctx.fillStyle = 'rgba(140,140,180,0.10)'
+        ctx.fillRect(x + 88, top + 8, 6, 200)
+    }
+    ctx.restore()
+}
+
+function drawTiles(ctx, g, camX) {
+    const tex = getStoneTex()
+    const c0 = Math.max(0, Math.floor(camX / T))
+    const c1 = Math.min(g.W - 1, Math.ceil((camX + VW) / T))
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    if (tex) {
+        const pat = ctx.createPattern(tex, 'repeat')
+        ctx.fillStyle = pat || PAL.stone
+        for (let r = 0; r < g.H; r++) {
+            for (let c = c0; c <= c1; c++) {
+                if (g.level.solid[r * g.W + c] !== 1) continue
+                ctx.fillRect(c * T, r * T, T, T)
+            }
+        }
+    } else {
+        ctx.fillStyle = PAL.stone
+        for (let r = 0; r < g.H; r++) {
+            for (let c = c0; c <= c1; c++) {
+                if (g.level.solid[r * g.W + c] === 1) ctx.fillRect(c * T, r * T, T, T)
+            }
+        }
+    }
+    // ledge readability: lit top edge where air meets stone (the 1989 lesson —
+    // a floor must read as a floor at a glance)
+    for (let r = 0; r < g.H; r++) {
+        for (let c = c0; c <= c1; c++) {
+            if (g.level.solid[r * g.W + c] !== 1) continue
+            const above = r === 0 ? false : g.level.solid[(r - 1) * g.W + c] === 1
+            if (!above) {
+                ctx.fillStyle = PAL.ledgeTop
+                ctx.fillRect(c * T, r * T, T, 3)
+                ctx.fillStyle = 'rgba(255,220,160,0.14)'
+                ctx.fillRect(c * T, r * T + 3, T, 2)
+            }
+            // dark face on exposed sides
+            const left = c === 0 || g.level.solid[r * g.W + c - 1] === 1
+            if (!left) { ctx.fillStyle = 'rgba(8,8,20,0.35)'; ctx.fillRect(c * T, r * T, 3, T) }
+            const right = c === g.W - 1 || g.level.solid[r * g.W + c + 1] === 1
+            if (!right) { ctx.fillStyle = 'rgba(8,8,20,0.35)'; ctx.fillRect((c + 1) * T - 3, r * T, 3, T) }
+        }
+    }
+    ctx.restore()
+}
+
+function flame(ctx, x, y, s, tick, idx) {
+    // layered teardrop flame; flicker is tick arithmetic per torch
+    const f1 = Math.sin(tick * 0.21 + idx * 2.4) + Math.sin(tick * 0.047 + idx) * 0.6
+    const f2 = Math.sin(tick * 0.33 + idx * 5.1)
+    const layers = [
+        [PAL.torchWarm, 1.0, f1 * 2.2],
+        [PAL.torchMid, 0.66, f2 * 1.6],
+        [PAL.torchCore, 0.34, f1 * 0.9],
+    ]
+    for (const [col, w, dx] of layers) {
+        ctx.fillStyle = col
+        ctx.beginPath()
+        ctx.moveTo(x - 5 * s * w + dx * 0.4, y)
+        ctx.quadraticCurveTo(x - 6 * s * w, y - 9 * s, x + dx * 0.7, y - (15 + f2 * 2) * s * w)
+        ctx.quadraticCurveTo(x + 6 * s * w, y - 9 * s, x + 5 * s * w + dx * 0.4, y)
+        ctx.closePath()
+        ctx.fill()
+    }
+}
+
+function drawTorches(ctx, g, camX, opts) {
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    for (let i = 0; i < g.level.torches.length; i++) {
+        const t = g.level.torches[i]
+        const x = t.c * T + T / 2
+        const y = t.r * T + T / 2
+        // sconce: bracket + bowl on the back wall
+        ctx.fillStyle = '#1c1c30'
+        ctx.fillRect(x - 2, y - 2, 4, 16)
+        ctx.fillStyle = '#4a3a28'
+        ctx.beginPath()
+        ctx.moveTo(x - 7, y - 2); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x + 4, y + 5); ctx.lineTo(x - 4, y + 5)
+        ctx.closePath(); ctx.fill()
+        // light pool first (under the flame, over the stone)
+        const R = opts.lite ? 70 : 105
+        const glow = ctx.createRadialGradient(x, y - 8, 4, x, y - 8, R)
+        const breathe = 0.86 + 0.14 * Math.sin(g.tick * 0.05 + i * 1.7)
+        glow.addColorStop(0, `rgba(255,176,74,${0.30 * breathe})`)
+        glow.addColorStop(0.5, `rgba(255,140,50,${0.12 * breathe})`)
+        glow.addColorStop(1, 'rgba(255,140,50,0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(x - R, y - 8 - R, R * 2, R * 2)
+        flame(ctx, x, y - 4, 1.15, g.tick, i)
+        // sparks rise and fade — deterministic
+        if (!opts.lite) {
+            for (let s = 0; s < 3; s++) {
+                const life = ((g.tick * (0.9 + s * 0.23) + i * 37 + s * 53) % 60) / 60
+                const sy = y - 8 - life * 34
+                const sx = x + Math.sin(life * 9 + s * 2 + i) * 5
+                ctx.fillStyle = `rgba(255,220,140,${(1 - life) * 0.7})`
+                ctx.fillRect(sx, sy, 1.6, 1.6)
+            }
+        }
+    }
+    ctx.restore()
+}
+
+function drawBanners(ctx, g, camX) {
+    // hanging banners — analytic cloth: the sway grows toward the free hem,
+    // folds shade by their slope. Dense ambient motion without a sim.
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    for (let i = 0; i < g.level.banners.length; i++) {
+        const b = g.level.banners[i]
+        const ax = b.c * T + T / 2
+        const ay = b.r * T
+        const rows = 7
+        const rh = 26
+        const phase = i * 2.6
+        // rod
+        ctx.fillStyle = '#4a3a28'
+        ctx.fillRect(ax - 16, ay - 3, 32, 4)
+        for (let r = 0; r < rows; r++) {
+            const y0 = ay + r * rh
+            const y1 = ay + (r + 1) * rh
+            const droop = r / rows
+            const sway0 = Math.sin(g.tick * 0.028 + phase + r * 0.55) * 7 * droop
+            const sway1 = Math.sin(g.tick * 0.028 + phase + (r + 1) * 0.55) * 7 * ((r + 1) / rows)
+            const w0 = 26 - r * 1.4
+            const w1 = 26 - (r + 1) * 1.4
+            const fold = Math.cos(g.tick * 0.028 + phase + r * 0.55)
+            const shade = 0.72 + 0.28 * fold
+            ctx.fillStyle = `rgba(${Math.round(122 * shade)},${Math.round(34 * shade)},${Math.round(48 * shade)},0.94)`
+            ctx.beginPath()
+            ctx.moveTo(ax - w0 / 2 + sway0, y0)
+            ctx.lineTo(ax + w0 / 2 + sway0, y0)
+            ctx.lineTo(ax + w1 / 2 + sway1, y1)
+            ctx.lineTo(ax - w1 / 2 + sway1, y1)
+            ctx.closePath()
+            ctx.fill()
+        }
+        // hem weight
+        const hemSway = Math.sin(g.tick * 0.028 + phase + rows * 0.55) * 7
+        ctx.fillStyle = PAL.sashDark
+        ctx.beginPath()
+        ctx.moveTo(ax - 16 + hemSway, ay + rows * rh)
+        ctx.lineTo(ax + 16 + hemSway, ay + rows * rh)
+        ctx.lineTo(ax + hemSway, ay + rows * rh + 7)
+        ctx.closePath(); ctx.fill()
+    }
+    ctx.restore()
+}
+
+function drawDoor(ctx, g, camX) {
+    const e = g.level.exit
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    const x = e.c * T
+    const y = e.r * T
+    const pulse = 0.8 + 0.2 * Math.sin(g.tick * 0.04)
+    // the way out: a warm arch of light in the dark stone
+    const glow = ctx.createRadialGradient(x + T / 2, y + T * 0.4, 6, x + T / 2, y + T * 0.4, 90)
+    glow.addColorStop(0, `rgba(255,200,106,${0.22 * pulse})`)
+    glow.addColorStop(1, 'rgba(255,200,106,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(x + T / 2 - 90, y + T * 0.4 - 90, 180, 180)
+    ctx.fillStyle = PAL.door
+    ctx.beginPath()
+    ctx.moveTo(x + 6, y + T)
+    ctx.lineTo(x + 6, y + 14)
+    ctx.arc(x + T / 2, y + 14, T / 2 - 6, Math.PI, 0)
+    ctx.lineTo(x + T - 6, y + T)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = `rgba(255,200,106,${0.5 * pulse})`
+    ctx.beginPath()
+    ctx.moveTo(x + 12, y + T)
+    ctx.lineTo(x + 12, y + 18)
+    ctx.arc(x + T / 2, y + 18, T / 2 - 12, Math.PI, 0)
+    ctx.lineTo(x + T - 12, y + T)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+}
+
+function drawDust(ctx, g, camX, opts) {
+    if (opts.lite) return
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    for (let i = 0; i < 26; i++) {
+        const speed = 0.14 + (i % 5) * 0.05
+        const x = ((i * 137.5 + g.tick * speed) % (g.W * T + 40)) - 20
+        const y = 40 + ((i * 61) % 380) + Math.sin(g.tick * 0.012 + i * 1.3) * 9
+        const a = 0.05 + 0.05 * Math.sin(g.tick * 0.02 + i * 2.2)
+        ctx.fillStyle = `rgba(220,214,190,${a})`
+        ctx.fillRect(x, y, 1.8, 1.8)
+    }
+    ctx.restore()
+}
+
+// ---- the prince ----------------------------------------------------------------
+
+// skeleton anchors in local space (feet at 0,0; +x = facing)
+function skeleton(pose) {
+    const hip = { x: 0, y: -24 + pose.hipY }
+    const tl = pose.lean
+    const chest = { x: hip.x + Math.sin(tl) * 15, y: hip.y - Math.cos(tl) * 15 }
+    const neck = { x: chest.x + Math.sin(tl) * 5, y: chest.y - Math.cos(tl) * 5 }
+    const ha = tl + pose.head
+    const head = { x: neck.x + Math.sin(ha) * 8, y: neck.y - Math.cos(ha) * 8 }
+    const limb = (ox, oy, a1, l1, a2, l2) => {
+        const j1 = { x: ox + Math.sin(a1) * l1, y: oy + Math.cos(a1) * l1 }
+        const j2 = { x: j1.x + Math.sin(a2) * l2, y: j1.y + Math.cos(a2) * l2 }
+        return [j1, j2]
+    }
+    // arms hang from the chest point; elbows bend forward (a1 + el)
+    const [elbL, handL] = limb(chest.x, chest.y, pose.shL, 12, pose.shL + pose.elL, 11)
+    const [elbR, handR] = limb(chest.x, chest.y, pose.shR, 12, pose.shR + pose.elR, 11)
+    // legs hang from the hip; knees bend backward (hip - knee)
+    const [knL, footL] = limb(hip.x, hip.y, pose.hipL, 13, pose.hipL - pose.knL, 12)
+    const [knR, footR] = limb(hip.x, hip.y, pose.hipR, 13, pose.hipR - pose.knR, 12)
+    return { hip, chest, neck, head, elbL, handL, elbR, handR, knL, footL, knR, footR }
+}
+
+function limbPath(ctx, a, b, w, col) {
+    ctx.strokeStyle = col
+    ctx.lineWidth = w
+    ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
+}
+
+function drawPrinceAt(ctx, g, a) {
+    const p = g.p
+    const pose = a.pose
+    const sk = skeleton(pose)
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.scale(a.facing >= 0 ? 1 : -1, 1)
+
+    const dying = g.status === 'dying' || p.state === 'dying'
+    const tunic = dying ? PAL.tunicShade : PAL.tunic
+    const tunicSh = PAL.tunicShade
+
+    // far limbs first, in shadow
+    limbPath(ctx, sk.chest, sk.elbR, 5, PAL.skinShade)
+    limbPath(ctx, sk.elbR, sk.handR, 4.2, PAL.skinShade)
+    limbPath(ctx, sk.hip, sk.knR, 6.4, tunicSh)
+    limbPath(ctx, sk.knR, sk.footR, 5, PAL.boot)
+
+    // torso: the tunic — thick stroke plus a skirt flare at the hip
+    limbPath(ctx, sk.hip, sk.chest, 11, tunic)
+    ctx.fillStyle = tunic
+    ctx.beginPath()
+    ctx.moveTo(sk.hip.x - 6, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 6, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 8.5, sk.hip.y + 9)
+    ctx.lineTo(sk.hip.x - 8.5, sk.hip.y + 9)
+    ctx.closePath(); ctx.fill()
+    // the crimson sash knot at the waist (the ribbon itself rides the chain)
+    ctx.fillStyle = PAL.sash
+    ctx.fillRect(sk.hip.x - 7, sk.hip.y - 4, 14, 5)
+
+    // near leg
+    limbPath(ctx, sk.hip, sk.knL, 6.8, tunic)
+    limbPath(ctx, sk.knL, sk.footL, 5.4, PAL.boot)
+    // foot
+    ctx.fillStyle = PAL.skin
+    ctx.beginPath(); ctx.ellipse(sk.footL.x + 3, sk.footL.y + 1, 5, 2.6, 0, 0, 6.283); ctx.fill()
+
+    // head: face, cap, beard seed (the beard rides its own chain)
+    ctx.fillStyle = PAL.skin
+    ctx.beginPath(); ctx.arc(sk.head.x, sk.head.y, 6.4, 0, 6.283); ctx.fill()
+    ctx.fillStyle = PAL.cap
+    ctx.beginPath(); ctx.arc(sk.head.x, sk.head.y - 1.4, 6.4, Math.PI * 1.05, Math.PI * 1.95); ctx.fill()
+    ctx.fillRect(sk.head.x - 6.4, sk.head.y - 3.4, 12.8, 2.6)
+    // eye — one dark bead, facing forward
+    ctx.fillStyle = PAL.hair
+    ctx.fillRect(sk.head.x + 3, sk.head.y - 1.6, 1.7, 1.7)
+
+    // near arm over the torso
+    limbPath(ctx, sk.chest, sk.elbL, 5.4, PAL.skin)
+    limbPath(ctx, sk.elbL, sk.handL, 4.4, PAL.skin)
+
+    ctx.restore()
+
+    // sash + beard: world-space chains, drawn as tapered ribbons
+    drawChain(ctx, a.sash, 5.2, 1.6, PAL.sash, PAL.sashDark)
+    drawChain(ctx, a.beard, 3.4, 1.1, PAL.hair, PAL.hair)
+}
+
+function drawChain(ctx, chain, w0, w1, col, colDark) {
+    const n = chain.nodes.length
+    ctx.strokeStyle = col
+    ctx.lineCap = 'round'
+    for (let i = 1; i < n; i++) {
+        const a = chain.nodes[i - 1]
+        const b = chain.nodes[i]
+        ctx.strokeStyle = i % 2 ? col : colDark
+        ctx.lineWidth = w0 + (w1 - w0) * (i / (n - 1))
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
+    }
+}
+
+function drawShadow(ctx, g) {
+    const p = g.p
+    const gy = groundBelow(g, p.x, p.y - 2)
+    const h = clamp((gy - p.y) / 170, 0, 1)
+    const w = 16 - h * 7
+    const alpha = 0.34 * (1 - h * 0.75)
+    ctx.save()
+    ctx.fillStyle = `rgba(6,6,16,${alpha})`
+    ctx.beginPath()
+    ctx.ellipse(p.x, gy - 1.5, w, 4.2 - h * 1.6, 0, 0, 6.283)
+    ctx.fill()
+    ctx.restore()
+}
+
+// ---- HUD ------------------------------------------------------------------------
+
+function drawHUD(ctx, g) {
+    // the hour, top centre — the corner clearance law stays untouched
+    ctx.save()
+    ctx.textAlign = 'center'
+    const cx = VW / 2
+    // hourglass icon
+    const hx = cx - 52
+    const hy = 20
+    const low = g.clock < 600 // last ten minutes burn brighter
+    ctx.strokeStyle = low ? '#e06040' : PAL.hud
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(hx - 6, hy - 7); ctx.lineTo(hx + 6, hy - 7)
+    ctx.lineTo(hx - 6, hy + 7); ctx.lineTo(hx + 6, hy + 7)
+    ctx.closePath(); ctx.stroke()
+    const sand = clamp(g.clock / (60 * 60 * 60), 0, 1)
+    ctx.fillStyle = low ? '#e06040' : PAL.hud
+    ctx.beginPath()
+    ctx.moveTo(hx - 5 * sand, hy + 6); ctx.lineTo(hx + 5 * sand, hy + 6); ctx.lineTo(hx, hy + 1); ctx.closePath(); ctx.fill()
+    ctx.font = 'bold 17px monospace'
+    ctx.fillStyle = low ? '#e07050' : PAL.hud
+    ctx.fillText(clockLabel(g), cx + 8, hy + 6)
+    ctx.font = '9px monospace'
+    ctx.fillStyle = PAL.hudDim
+    ctx.fillText(g.level.name, cx, hy + 22)
+
+    // health as flasks, bottom left — the 1989 vocabulary
+    for (let i = 0; i < g.p.maxHP; i++) {
+        const fx = 20 + i * 20
+        const fy = VH - 20
+        ctx.strokeStyle = PAL.hudDim
+        ctx.lineWidth = 1.4
+        ctx.beginPath(); ctx.arc(fx, fy, 6.4, 0, 6.283); ctx.stroke()
+        ctx.fillRect(fx - 2, fy - 11, 4, 5)
+        if (i < g.p.hp) {
+            ctx.fillStyle = PAL.flask
+            ctx.beginPath(); ctx.arc(fx, fy, 4.8, 0, 6.283); ctx.fill()
+        }
+    }
+    ctx.restore()
+}
+
+function clockLabel(g) {
+    const s = Math.max(0, g.clock)
+    const m = Math.floor(s / 3600)
+    const sec = Math.floor((s % 3600) / 60)
+    return `${m}:${String(sec).padStart(2, '0')}`
+}
+
+// ---- the scene --------------------------------------------------------------------
+
+export function drawScene(ctx, g, a, opts = {}) {
+    const camX = clamp(g.p.x - VW * 0.45, 0, Math.max(0, g.W * T - VW))
+    ctx.save()
+    drawSky(ctx, g, opts)
+    drawFarCity(ctx, camX)
+    drawMidArcade(ctx, g, camX)
+    drawTiles(ctx, g, camX)
+    drawDoor(ctx, g, camX)
+    drawTorches(ctx, g, camX, opts)
+    drawBanners(ctx, g, camX)
+    drawDust(ctx, g, camX, opts)
+    drawShadow(ctx, g)
+    drawPrinceAt(ctx, g, a)
+    // vignette — the court's darkness closes in at the edges
+    if (!opts.lite) {
+        const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.52, VW / 2, VH / 2, VH * 1.06)
+        vg.addColorStop(0, 'rgba(4,4,12,0)')
+        vg.addColorStop(1, 'rgba(4,4,12,0.42)')
+        ctx.fillStyle = vg
+        ctx.fillRect(0, 0, VW, VH)
+    }
+    drawHUD(ctx, g)
+    ctx.restore()
+}
+
+export { JOINTS }
