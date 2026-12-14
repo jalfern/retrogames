@@ -134,8 +134,8 @@ export const STAGES = [
             { t: 90, type: 'heli', x: 235, vx: -1.7, bombs: 3 },
             { t: 180, type: 'collapse', x: L1 },
             { t: 240, type: 'rambler', x: L2 },
+            { t: 300, type: 'killer', x: L2 },   // slow strafe: it must finish its arc before the launch (573 ticks to the row)
             { t: 330, type: 'collapse', x: L3 },
-            { t: 430, type: 'killer', x: L2 },
             { t: 500, type: 'heli', x: 30, vx: 1.8, bombs: 3 },
             { t: 540, type: 'collapse', x: L1 },
             { t: 565, type: 'collapse', x: L3 },   // the double drop — two lanes, never three
