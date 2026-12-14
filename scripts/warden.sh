@@ -228,11 +228,12 @@ main() {
         log "lane table: ids=$LANE_IDS (from origin/main)"
     else
         log "lane table missing (origin/main + tree both failed) — pre-step-2 literals"
-        LANE_IDS='a b c d'
+        LANE_IDS='a b c d e'
         LANE_A_JOB='com.jalfern.forge';   LANE_A_DEV=5173; LANE_A_LOG='last.log';         LANE_A_MODEL='local'; LANE_A_LOADED='always'; LANE_A_WITNESS='kick'; LANE_A_QASPILL=1; LANE_A_PAT='opencode run.*THE FORGE( on slot a)?\.'
         LANE_B_JOB='com.jalfern.forge-b'; LANE_B_DEV=5178; LANE_B_LOG='last-forge-b.log'; LANE_B_MODEL='local'; LANE_B_LOADED='job';    LANE_B_WITNESS='kick'; LANE_B_PAT='opencode run.*THE FORGE on slot b\.'
         LANE_C_JOB='com.jalfern.forge-c'; LANE_C_DEV=5181; LANE_C_LOG='last-forge-c.log'; LANE_C_MODEL='m5';    LANE_C_LOADED='job';    LANE_C_WITNESS='idle'; LANE_C_PAT='opencode run.*THE FORGE on slot c\.'
         LANE_D_JOB='com.jalfern.forge-d'; LANE_D_DEV=5182; LANE_D_LOG='last-forge-d.log'; LANE_D_MODEL='m5';    LANE_D_LOADED='job';    LANE_D_WITNESS='idle'; LANE_D_PAT='opencode run.*THE FORGE on slot d\.'
+        LANE_E_JOB='com.jalfern.forge-e'; LANE_E_DEV=5183; LANE_E_LOG='last-forge-e.log'; LANE_E_MODEL='m5';    LANE_E_LOADED='job';    LANE_E_WITNESS='idle'; LANE_E_PAT='opencode run.*THE FORGE on slot e\.'
         LOCAL_MODEL_URL='http://127.0.0.1:8000/v1'
         M5_MODEL_URL='http://100.65.45.116:8000/v1'
     fi
@@ -383,12 +384,14 @@ main() {
             pgrep -f "$(lane_get "$lid" PAT)" >/dev/null && nb=$((nb + 1))
         done
         [[ -n "$ASLEEP" ]] && suf=" $ASLEEP"
-        # #6156: the M5 builder slots c, d count separately (m5=K/2), only while loaded.
+        # #6156: the M5 builder slots count separately, only while loaded —
+        # #7255 widened the set to c, d and e (the third M5 slot, on trial):
+        # m5=K/3 now.
         if launchctl print "gui/$(id -u)/$(lane_get c JOB)" >/dev/null 2>&1; then
-            for lid in c d; do
+            for lid in c d e; do
                 pgrep -f "$(lane_get "$lid" PAT)" >/dev/null && nm=$((nm + 1))
             done
-            suf="$suf m5=$nm/2"
+            suf="$suf m5=$nm/3"
         fi
         [[ -n "$SHOTS" ]] && suf="$suf $SHOTS"
         echo "$(date +%H:%M) alive=$1 queue=$QUEUE building=$BUILDING shipped=$SHIPPED main=$MAIN qa=$QA_OPEN mini=$MINI gate=$GATE halted=$HALTED questions=$QWAIT manual=$MANUAL builders=$nb/2$suf actions=$2"
@@ -545,14 +548,14 @@ main() {
     #                    (kick_lane) — the a/b shape, unchanged;
     #   qaSpill        — slot a also hosts the QA spill session; a QA item
     #                    running there holds the slot like a live session.
-    A_IDLE=1; B_IDLE=0; C_IDLE=0; D_IDLE=0; C_TARGET=""; D_TARGET=""; B_LOADED=0; C_LOADED=0; D_LOADED=0
+    A_IDLE=1; B_IDLE=0; C_IDLE=0; D_IDLE=0; E_IDLE=0; C_TARGET=""; D_TARGET=""; E_TARGET=""; B_LOADED=0; C_LOADED=0; D_LOADED=0; E_LOADED=0
     for lid in ${=LANE_IDS}; do
         idle=1
         ljob=$(lane_get "$lid" JOB)
         if [[ "$(lane_get "$lid" LOADED)" == job ]]; then
             if launchctl print "gui/$(id -u)/$ljob" >/dev/null 2>&1; then
                 case "$lid" in
-                    b) B_LOADED=1 ;; c) C_LOADED=1 ;; d) D_LOADED=1 ;;
+                    b) B_LOADED=1 ;; c) C_LOADED=1 ;; d) D_LOADED=1 ;; e) E_LOADED=1 ;;
                 esac
             else
                 idle=0
@@ -572,7 +575,7 @@ main() {
         pgrep -f "$(lane_get "$lid" PAT)" >/dev/null 2>&1 && idle=0
         [[ "$(lane_get "$lid" QASPILL)" == 1 && "$BSLOT_QA" == 1 ]] && idle=0
         case "$lid" in
-            a) A_IDLE=$idle ;; b) B_IDLE=$idle ;; c) C_IDLE=$idle ;; d) D_IDLE=$idle ;;
+            a) A_IDLE=$idle ;; b) B_IDLE=$idle ;; c) C_IDLE=$idle ;; d) D_IDLE=$idle ;; e) E_IDLE=$idle ;;
         esac
     done
 
@@ -599,16 +602,18 @@ main() {
     # free one gets its own ladder target, and the QA lanes' queue shares
     # count them. Their freeness (job loaded, endpoint answering, witnesses)
     # is computed by the table loop above; 4a kicks them exactly like a and b,
-    # and 4b's never-dry covers them too (#5094 step 2).
+    # and 4b's never-dry covers them too (#5094 step 2). Lane e (#7255) is the
+    # third M5 slot on trial — the same shape, one more row of the table.
     if [[ "$HALTED" != yes ]]; then
         PLAN=$(print -r -- "$ISSUES" | node "$REPO/scripts/lanes.mjs" \
-              --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" --free-c "$C_IDLE" --free-d "$D_IDLE" --studio-up "$STUDIO_UP" --mini-up "$MINI_UP" 2>>"$LOG" | tail -13)
+              --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" --free-c "$C_IDLE" --free-d "$D_IDLE" --free-e "$E_IDLE" --studio-up "$STUDIO_UP" --mini-up "$MINI_UP" 2>>"$LOG" | tail -14)
         if [[ -n "$PLAN" ]]; then
             eval "$PLAN"   # int/- values only; lanes.mjs guarantees
             [[ "${A_TARGET:-}" == "-" ]] && A_TARGET=""
             [[ "${B_TARGET:-}" == "-" ]] && B_TARGET=""
             [[ "${C_TARGET:-}" == "-" ]] && C_TARGET=""
             [[ "${D_TARGET:-}" == "-" ]] && D_TARGET=""
+            [[ "${E_TARGET:-}" == "-" ]] && E_TARGET=""
         else
             # planner missing/broken: keep the factory moving on the pre-#1258
             # inline ladder, slot a only (the fallback cannot name two targets).
@@ -626,7 +631,7 @@ main() {
             log "lanes.mjs failed — legacy single-slot ladder: ${A_TARGET:-none}"
         fi
         TARGET=${A_TARGET:-}
-        log "lane plan: ladder=${LADDER:-?} a=${A_TARGET:-none} b=${B_TARGET:-none} c=${C_TARGET:-none} d=${D_TARGET:-none} qb=$B_LOADED qsq=$QA_STUDIO_QUEUE qmq=$QA_MINI_QUEUE qmf=$QA_MINI_FLAGSHIP qm2q=$QA_MINI2_QUEUE qm2f=$QA_MINI2_FLAGSHIP sup=$STUDIO_UP mup=$MINI_UP"
+        log "lane plan: ladder=${LADDER:-?} a=${A_TARGET:-none} b=${B_TARGET:-none} c=${C_TARGET:-none} d=${D_TARGET:-none} e=${E_TARGET:-none} qb=$B_LOADED qsq=$QA_STUDIO_QUEUE qmq=$QA_MINI_QUEUE qmf=$QA_MINI_FLAGSHIP qm2q=$QA_MINI2_QUEUE qm2f=$QA_MINI2_FLAGSHIP sup=$STUDIO_UP mup=$MINI_UP"
     fi
 
     key_dead() {   # $1 = lane id — does that lane's newest session log carry a
@@ -651,10 +656,10 @@ main() {
     clear_target() {  # a skipped target is not owned work (#2797): clear it so
                       # the slot stays eligible for a stage it CAN claim (4b/4a').
         case "$1" in
-            a) A_TARGET="" ;; b) B_TARGET="" ;; c) C_TARGET="" ;; d) D_TARGET="" ;;
+            a) A_TARGET="" ;; b) B_TARGET="" ;; c) C_TARGET="" ;; d) D_TARGET="" ;; e) E_TARGET="" ;;
         esac
     }
-    kick_lane() {   # $1 = lane id (a–d), $2 = issue number, $3 = launchd job
+    kick_lane() {   # $1 = lane id (a–e), $2 = issue number, $3 = launchd job
         local s=$1 n=$2 job=$3
         [[ -z "$n" ]] && return 0
         # #5094 step 2: ONE kick path for every builder lane — pattern, log
@@ -829,7 +834,8 @@ main() {
         fi
     }
     # ---- 4a. TARGETED KICKS — ONE PATH FOR EVERY LANE (#5094 step 2) -------
-    # a, b and the M5 lanes c, d (2026-12-10, Jon) all ride kick_lane: the
+    # a, b and the M5 lanes c, d (2026-12-10, Jon) — and e, the third M5 slot
+    # on trial (#7255) — all ride kick_lane: the
     # pattern, log, pinned dev port and job come from the lane table, and the
     # c/d lanes gain the guards a/b always had (orphan witness #6163, holder
     # skip #2797/#3072, the 3-strike stall counter, key-death #1614 — the old
@@ -887,8 +893,10 @@ main() {
             ND=$(node "$NDJS" --dir "$LOG_DIR" \
                   --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" \
                   --free-c "$C_IDLE" --free-d "$D_IDLE" --c-loaded "$C_LOADED" --d-loaded "$D_LOADED" \
+                  --free-e "$E_IDLE" --e-loaded "$E_LOADED" \
                   --target-a "${A_TARGET:+1}" --target-b "${B_TARGET:+1}" \
-                  --target-c "${C_TARGET:+1}" --target-d "${D_TARGET:+1}" 2>>"$LOG" | tail -1)
+                  --target-c "${C_TARGET:+1}" --target-d "${D_TARGET:+1}" \
+                  --target-e "${E_TARGET:+1}" 2>>"$LOG" | tail -1)
         else
             log "never-dry: helper missing (origin/main + tree both failed) — no kick"
         fi

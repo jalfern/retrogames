@@ -430,6 +430,16 @@ PROV=omlxm5) and the board SLOTS row counts c/d (total 4). Honest gaps: the pane
 M5's oMLX health, not a live session stream (no tap provider for omlxm5), and c/d sit
 outside the pulse builders count.
 
+**M5 builder slot e (#7255, trial until 2027-01-08):** the third M5 builder, wired the same
+way c and d are — one row of `scripts/lib/lanes.mjs`'s BUILDER_LANES table feeds the warden's
+lane loop, the unified kick path, `forge status` and the planner (`--free-e` → `E_TARGET`;
+never-dry `--ids` defaults to `a b c d e`). `forge.sh e`: dev port 5183, logs
+`/tmp/forge/forge-e<stamp>.log`, tap :8018 (provider `omlxtape`, cloned from `omlxm5` at
+launch), plists `com.jalfern.forge-e` + `com.jalfern.tap-buildere`, pulse `m5=K/3`. The
+`omlxtape` provider entry and the first live session are Jon's side of the trial; removing
+lane e afterwards is a table row, two plists and the forge.sh branches — nothing else
+carries it.
+
 **Aggregate throughput measured (#1299):** the #1258 trial report could answer "tokens/hr with
 N streams" honestly. `tps.mjs` sums `tokens_per_second` over EVERY generating stream (was
 `generating[0]`), reports `gen`/`p` (tokens in flight across streams), `n` (active streams)

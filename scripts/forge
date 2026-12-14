@@ -28,6 +28,7 @@ sessions() {
             *"THE FORGE on slot b"*) lane="builder-b" ;;
             *"THE FORGE on slot c"*) lane="builder-c (M5)" ;;
             *"THE FORGE on slot d"*) lane="builder-d (M5)" ;;
+            *"THE FORGE on slot e"*) lane="builder-e (M5)" ;;
             *"THE FORGE"*)          lane="builder-a" ;;
             *)                      lane="other opencode run" ;;
         esac

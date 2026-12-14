@@ -197,21 +197,22 @@ section('A. pure planner')
         `A5 busy a, b inherits ladder head: got ${JSON.stringify(plan.targets)}`)
 }
 
-// A5b — the M5 Studio slots c, d ride the same ladder (#6156): four free slots,
-// four distinct targets in slot order; a busy slot passes its position down;
-// and the QA queue shares count c and d as builder slots.
+// A5b — the M5 Studio slots c, d ride the same ladder (#6156), and lane e
+// (#7255, the third M5 slot on trial) joins it: five free slots, five
+// distinct targets in slot order; a busy slot passes its position down;
+// and the QA queue shares count c, d and e as builder slots.
 {
     const q = (n) => iss(n, ['game-queue'], { created_at: `2026-10-${10 + n}T00:00:00Z` })
-    const four = lanePlan({ issues: [q(4), q(5), q(6), q(7)], freeA: true, freeB: true, freeC: true, freeD: true })
-    ok(JSON.stringify(four.targets) === JSON.stringify({ a: 4, b: 5, c: 6, d: 7 }) && four.kick.c && four.kick.d,
-        `A5b four free slots, four distinct targets: got ${JSON.stringify(four.targets)}`)
+    const five = lanePlan({ issues: [q(4), q(5), q(6), q(7), q(8)], freeA: true, freeB: true, freeC: true, freeD: true, freeE: true })
+    ok(JSON.stringify(five.targets) === JSON.stringify({ a: 4, b: 5, c: 6, d: 7, e: 8 }) && five.kick.c && five.kick.d && five.kick.e,
+        `A5b five free slots, five distinct targets: got ${JSON.stringify(five.targets)}`)
     const cd = lanePlan({ issues: [q(4), q(5)], freeA: false, freeB: false, freeC: true, freeD: true })
-    ok(cd.targets.c === 4 && cd.targets.d === 5 && !cd.targets.a && !cd.targets.b,
-        `A5b busy a/b, c/d inherit the ladder head: got ${JSON.stringify(cd.targets)}`)
+    ok(cd.targets.c === 4 && cd.targets.d === 5 && !cd.targets.a && !cd.targets.b && !cd.targets.e,
+        `A5b busy a/b, c/d inherit the ladder head and e stays null: got ${JSON.stringify(cd.targets)}`)
     const none = lanePlan({ issues: [q(4)], freeA: true, freeB: true })
-    ok(none.targets.c === null && none.targets.d === null && !none.kick.c && !none.kick.d,
-        'A5b c/d default to not free: no M5 Studio, no target')
-    ok(lanePlan({ issues: [q(4), q(5)], freeA: false, freeB: false, freeC: true, freeD: true }).qaStudioQueue === false
+    ok(none.targets.c === null && none.targets.d === null && none.targets.e === null && !none.kick.c && !none.kick.d && !none.kick.e,
+        'A5b c/d/e default to not free: no M5 Studio, no target')
+    ok(lanePlan({ issues: [q(4), q(5)], freeA: false, freeB: false, freeC: true, freeD: true, freeE: true }).qaStudioQueue === false
         && lanePlan({ issues: [q(4), q(5), q(6)], freeA: false, freeB: false, freeC: true, freeD: true }).qaStudioQueue === true,
         'A5b QA studio takes the queue only past the free M5 slots too')
 }
@@ -669,7 +670,7 @@ ok(tapMini.includes('<string>com.jalfern.tap-mini</string>') && /<string>8013<\/
 ok(forge.includes('8012') && forge.includes('omlxtapb') && forge.includes('com.jalfern.tap-builderb')
     && forge.includes('origin/main:scripts/$TAPJOB.plist') && forge.includes('launchctl bootstrap'),
     'forge.sh routes slot b through its own tap :8012 and self-bootstraps the plist (#1356)')
-const tapC = read('com.jalfern.tap-builderc.plist'), tapD = read('com.jalfern.tap-builderd.plist')
+const tapC = read('com.jalfern.tap-builderc.plist'), tapD = read('com.jalfern.tap-builderd.plist'), tapE = read('com.jalfern.tap-buildere.plist')
 ok(tapC.includes('<string>com.jalfern.tap-builderc</string>') && /<string>8016<\/string>/.test(tapC)
     && tapC.includes('<string>100.65.45.116</string>') && tapC.includes('stream-builderc.log')
     && tapC.includes('<key>KeepAlive</key>'),
@@ -678,10 +679,14 @@ ok(tapD.includes('<string>com.jalfern.tap-builderd</string>') && /<string>8017<\
     && tapD.includes('<string>100.65.45.116</string>') && tapD.includes('stream-builderd.log')
     && tapD.includes('<key>KeepAlive</key>'),
     'tap-builderd plist: :8017 -> M5 :8000 -> stream-builderd.log, KeepAlive (#6156)')
-ok(forge.includes('TAPPROV=omlxtapc') && forge.includes('TAPPROV=omlxtapd')
-    && forge.includes('8016') && forge.includes('8017')
+ok(tapE.includes('<string>com.jalfern.tap-buildere</string>') && /<string>8018<\/string>/.test(tapE)
+    && tapE.includes('<string>100.65.45.116</string>') && tapE.includes('stream-buildere.log')
+    && tapE.includes('<key>KeepAlive</key>'),
+    'tap-buildere plist: :8018 -> M5 :8000 -> stream-buildere.log, KeepAlive (#7255)')
+ok(forge.includes('TAPPROV=omlxtapc') && forge.includes('TAPPROV=omlxtapd') && forge.includes('TAPPROV=omlxtape')
+    && forge.includes('8016') && forge.includes('8017') && forge.includes('8018')
     && read('tap.mjs').includes("arg('upstream-host'"),
-    'forge.sh routes M5 slots c/d through their own taps :8016/:8017, fail-open (#6156)')
+    'forge.sh routes M5 slots c/d/e through their own taps :8016/:8017/:8018, fail-open (#6156, #7255)')
 ok(qafa.includes('TAPPORT=8013') && qafa.includes('omlxtapmini')
     && qafa.includes('SRC_PROV=omlxmini') && qafa.includes('!= 502'),
     'forge-qa.sh routes the mini session through tap :8013, cloned from omlxmini, fail-open (#1356)')
@@ -701,14 +706,16 @@ ok(watch.includes('LANE=builderb') && watch.includes('TAPPORT=8012')
 // #6156 follow-up — the M5 Studio slots c, d are planned, not just kicked.
 // #5094 step 2: they ride the SAME kick path as a, b — freeness still goes
 // through the planner, the target file is written by kick_lane, and the
-// bespoke m5_free/m5kick machinery is gone.
-ok(warden.includes('--free-c "$C_IDLE" --free-d "$D_IDLE"') && warden.includes('print -r -- "$n" > "$LOG_DIR/target-$s"')
+// bespoke m5_free/m5kick machinery is gone. #7255: lane e (the third M5
+// slot, on trial) joins the same call with --free-e.
+ok(warden.includes('--free-c "$C_IDLE" --free-d "$D_IDLE" --free-e "$E_IDLE"') && warden.includes('print -r -- "$n" > "$LOG_DIR/target-$s"')
     && !warden.includes('m5_free'),
-    'warden passes c/d freeness to the planner and kick_lane hands every lane its target file (#6156, unified #5094)')
+    'warden passes c/d/e freeness to the planner and kick_lane hands every lane its target file (#6156, #7255, unified #5094)')
 ok(watch.includes('LANE=builderc') && watch.includes('TAPPORT=8016')
     && watch.includes('LANE=builderd') && watch.includes('TAPPORT=8017')
+    && watch.includes('LANE=buildere') && watch.includes('TAPPORT=8018')
     && watch.includes('-t "${PANEID[builder-c]}"'),
-    'watch.sh --live gives BUILDER·C and BUILDER·D their own live panes over taps :8016/:8017 (#6440)')
+    'watch.sh --live gives BUILDER·C/D/E their own live panes over taps :8016/:8017/:8018 (#6440, #7255)')
 
 // #2280 — the mini's second QA slot: node, ports, tap, pane, board, trial.
 {
@@ -735,7 +742,7 @@ ok(watch.includes('LANE=builderc') && watch.includes('TAPPORT=8016')
     }
     ok(warden.includes('mini2 18000 QA_WAITING 1 com.jalfern.forge-qa-mini2 5179'),
         'warden step 5 LANES carries the mini2 lane (#2280)')
-    ok(warden.includes('--mini-up "$MINI_UP"') && warden.includes('MINI_UP=1') && warden.includes('tail -13'),
+    ok(warden.includes('--mini-up "$MINI_UP"') && warden.includes('MINI_UP=1') && warden.includes('tail -14'),
         'warden computes MINI_UP (idle+up+job), passes it to the planner, and evals the two new vars')
     ok(warden.includes('"$node" == mini2 && "$QA_MINI2_QUEUE" == 1'),
         'mini2 earns the queue fallthrough from the planner flag (#2280)')
@@ -806,8 +813,14 @@ ok(watch.includes('LANE=builderc') && watch.includes('TAPPORT=8016')
     // if the 200-comparison line dies, a busy 3090 silently starts sessions.
     // (proven red below by the same --mutate harness the other gates use.)
 }
-ok(telem.includes("board['slots']") && telem.includes('opencode run.*THE FORGE on slot b'),
-    'telemetry bakes live slots into board.json')
+ok(telem.includes("board['slots']") && telem.includes('opencode run.*THE FORGE on slot b')
+    && telem.includes("'e': live('opencode run.*THE FORGE on slot e"),
+    'telemetry bakes live slots into board.json — c/d while forge-c loads, e on its own job gate (#7255)')
+{
+    const sle = slotsLine({ a: null, b: null, c: { pid: 3, up: '01' }, d: null, e: { pid: 4, up: '02' } })
+    ok(sle && /builder-e·m5:up 02/.test(sle.text) && sle.busy === 2 && sle.total === 5,
+        `slotsLine carries lane e on the fleet row (#7255): ${sle && sle.text}`)
+}
 ok(floor.includes('export const slotsLine'), 'floor.js owns the pure slotsLine')
 ok(board.includes('slotsLine') && board.includes('data-slots'), 'ForgeBoard renders the slots line')
 ok(floor.includes('export const throughputLine'), 'floor.js owns the pure throughputLine (#1377)')
@@ -823,7 +836,7 @@ ok(fcli.includes('builder-b') && !fcli.includes('studiotrial.mjs'), 'forge statu
 {
     const fb = fcli.indexOf('*"THE FORGE"*)')
     ok(fb > -1 && fcli.includes('lane="builder-a"'), 'forge status keeps the builder-a fallback (slot-a prompt shape)')
-    for (const [slot, label] of [['b', 'builder-b'], ['c', 'builder-c (M5)'], ['d', 'builder-d (M5)']]) {
+    for (const [slot, label] of [['b', 'builder-b'], ['c', 'builder-c (M5)'], ['d', 'builder-d (M5)'], ['e', 'builder-e (M5)']]) {
         const at = fcli.indexOf(`*"THE FORGE on slot ${slot}"*)`)
         ok(at > -1 && at < fb && fcli.includes(`lane="${label}"`),
             `forge status names slot ${slot} as ${label} above the fallback (#6190)`)
@@ -1321,13 +1334,14 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // logs match forge.sh's own case blocks (the launcher is the second copy;
     // this pin is what keeps the two from drifting apart).
     {
-        const rows = lib.match(/\{ id: '[a-d]'[^}]*\}/g) || []
-        ok(rows.length === 4, `J2 the table carries exactly four builder lanes: got ${rows.length}`)
+        const rows = lib.match(/\{ id: '[a-e]'[^}]*\}/g) || []
+        ok(rows.length === 5, `J2 the table carries exactly five builder lanes: got ${rows.length}`)
         for (const [id, dev, job, logf] of [
             ['a', '5173', 'com.jalfern.forge', 'last.log'],
             ['b', '5178', 'com.jalfern.forge-b', 'last-forge-b.log'],
             ['c', '5181', 'com.jalfern.forge-c', 'last-forge-c.log'],
             ['d', '5182', 'com.jalfern.forge-d', 'last-forge-d.log'],
+            ['e', '5183', 'com.jalfern.forge-e', 'last-forge-e.log'],
         ]) {
             const row = rows.find((r) => r.includes(`id: '${id}'`)) || ''
             ok(row.includes(`dev: ${dev}`) && row.includes(`job: '${job}'`) && row.includes(`log: '${logf}'`),
@@ -1338,10 +1352,10 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // with the literals intact (a quote inside would break the warden's eval).
     {
         const out = execFileSync(process.execPath, [join(here, 'lanes.mjs'), '--lane-table'], { encoding: 'utf8' })
-        ok(out.includes("LANE_IDS='a b c d'") && out.includes('LANE_A_DEV=5173')
+        ok(out.includes("LANE_IDS='a b c d e'") && out.includes('LANE_A_DEV=5173')
             && out.includes("LANE_D_MODEL='m5'") && out.includes('LANE_A_QASPILL=1')
             && !out.includes('LANE_B_QASPILL'),
-            'J3 lanes.mjs --lane-table renders the four lanes (a carries the QA spill; b–d do not)')
+            'J3 lanes.mjs --lane-table renders the five lanes (a carries the QA spill; b–e do not)')
         // zsh lives at different paths by platform (/bin/zsh on macOS,
         // /usr/bin/zsh on the ubuntu runners); probe the candidates and SKIP
         // the eval only where zsh is nowhere (plumbingcheck's #2278 pattern —
@@ -1350,7 +1364,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         const zsh = ['/bin/zsh', '/usr/bin/zsh'].find((p) => existsSync(p))
         if (zsh) {
             const z = execFileSync(zsh, ['-c', `${out}; print -r -- "$LANE_IDS/$LANE_B_DEV/$LANE_C_PAT"`], { encoding: 'utf8' })
-            ok(z.includes('a b c d/5178/'), `J3 the render evals under zsh: ${z.trim()}`)
+            ok(z.includes('a b c d e/5178/'), `J3 the render evals under zsh: ${z.trim()}`)
         } else {
             console.log('  SKIP — no zsh on this host: J3 eval rides the Studio lanes where zsh lives')
         }
@@ -1367,16 +1381,18 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         && warden.includes('dev=$(lane_get "$s" DEV)')
         && !warden.includes('local spat="opencode run.*THE FORGE on slot $s'),
         'J5 kick_lane takes pattern, log and port from the table — one path for every lane')
-    // J6 — never-dry covers all four lanes (the M5 lanes lost their bespoke
+    // J6 — never-dry covers all five lanes (the M5 lanes lost their bespoke
     // 300 s untargeted kick): the helper defaults to the table's set, and the
-    // warden feeds c/d freeness, loaded and target to it.
+    // warden feeds c/d/e freeness, loaded and target to it.
     const nd = read('neverdry.mjs')
-    ok(nd.includes("arg('ids', 'a b c d')") && nd.includes('flag(`${id}-loaded`)')
+    ok(nd.includes("arg('ids', 'a b c d e')") && nd.includes('flag(`${id}-loaded`)')
         && !nd.includes("['a', 'b']"),
         'J6 neverdry.mjs decides for every lane (--ids defaults to the table set)')
     ok(warden.includes('--free-c "$C_IDLE" --free-d "$D_IDLE" --c-loaded "$C_LOADED" --d-loaded "$D_LOADED"')
-        && warden.includes('--target-c "${C_TARGET:+1}" --target-d "${D_TARGET:+1}"'),
-        'J6 warden feeds c/d freeness, loaded and target to the never-dry helper')
+        && warden.includes('--free-e "$E_IDLE" --e-loaded "$E_LOADED"')
+        && warden.includes('--target-c "${C_TARGET:+1}" --target-d "${D_TARGET:+1}"')
+        && warden.includes('--target-e "${E_TARGET:+1}"'),
+        'J6 warden feeds c/d/e freeness, loaded and target to the never-dry helper')
     // J7 — forge status lists the lanes from the table, one line each, and
     // says "unavailable" rather than inventing counts when the table is dead.
     ok(fcli.includes('--lane-table') && fcli.includes('lane table unavailable')

@@ -9,9 +9,10 @@
 // Whether the empty board actually HAS a stage stays idle-kick.mjs's answer;
 // the warden asks this first (cheap: local files only) and idle-kick second.
 //
-// #5094 step 2: the lanes come from --ids (default 'a b c d' — the same set
+// #5094 step 2: the lanes come from --ids (default 'a b c d e' — the same set
 // the warden's lane table carries); the M5 lanes c, d lost their bespoke
-// 300 s untargeted kick and ride this path like everyone else.
+// 300 s untargeted kick and ride this path like everyone else. Lane e (#7255,
+// the third M5 slot on trial) joins the default set with the table row.
 //
 // Output one line: `KICK a b` (eligible lanes, lane order) or `NONE`.
 // Any failure answers NONE — a broken helper must never fabricate a kick,
@@ -36,7 +37,7 @@ try {
     const lastOf = (id) => {
         try { return Number(readFileSync(`${dir}/neverdry-${id}.last`, 'utf8').trim()) || null } catch { return null }
     }
-    const slots = arg('ids', 'a b c d').split(/\s+/).filter(Boolean).map((id) => ({
+    const slots = arg('ids', 'a b c d e').split(/\s+/).filter(Boolean).map((id) => ({
         id,
         free: flag(`free-${id}`),
         // lane a's job is the factory's own launchd entry — unconditional;

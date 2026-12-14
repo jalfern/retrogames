@@ -9,10 +9,11 @@ There is ONE kind of lane now (#5094, Jon): every lane takes any kind of work
 — player bugs, queued game titles, harness fixes, polish, art passes. Your
 prompt names your lane and its box:
 
-- **"THE FORGE on slot a|b|c|d"** — a builder session, time-boxed to 3 hours.
-  No slot named = a. Slots c and d are the M5 slots: same playbook, model on
+- **"THE FORGE on slot a|b|c|d|e"** — a builder session, time-boxed to 3 hours.
+  No slot named = a. Slots c, d and e are the M5 slots (e is the third, on
+  trial — #7255): same playbook, model on
   the M5 Ultra Studio. Your dev-server port is named in your prompt
-  (5173 = slot a, 5178 = slot b, 5181/5182 = c/d).
+  (5173 = slot a, 5178 = slot b, 5181/5182/5183 = c/d/e).
 - **"THE QA MASTER on node mini|mini2|studio|builder|mbp|gpu3090"** — a QA
   session, time-boxed to 60 minutes (a watchdog stops it at the cap: 75 by
   default, 120 on mini/mini2). No node named = mini. Your port is named in

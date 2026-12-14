@@ -1,7 +1,7 @@
 #!/bin/zsh
 # The FORGE driver — one session = one game. Invoked by launchd
-# (com.jalfern.forge / com.jalfern.forge-b / -c / -d) or by hand:
-#   scripts/forge.sh [a|b|c|d] [--foreground]
+# (com.jalfern.forge / com.jalfern.forge-b / -c / -d / -e) or by hand:
+#   scripts/forge.sh [a|b|c|d|e] [--foreground]
 # Logs land in /tmp/forge/<timestamp>.log (slot a, newest symlinked at
 # last.log) and /tmp/forge/forge-b<timestamp>.log (slot b, newest at
 # last-forge-b.log).
@@ -19,6 +19,10 @@
 # (newest at last-forge-<slot>.log), use dev ports 5181/5182, and reach the
 # model through provider `omlxm5` in ~/.config/opencode/opencode.json, which
 # holds the M5's own oMLX key (the omlxmini pattern; never read or logged here).
+# Slot e (#7255, trial until 2027-01-08) is the third M5 builder: same shape,
+# dev port 5183, tap :8018 (provider `omlxtape`, cloned from `omlxm5` at
+# launch like c/d's), and removable without leftovers — the lane table row,
+# the two plists and the branches below are the whole trail.
 
 set -u
 SLOT=a
@@ -27,7 +31,7 @@ for a in "$@"; do
     case "$a" in
         --foreground) FG=1 ;;
         a|b) SLOT=$a ;;
-        c|d) SLOT=$a ;;   # M5 slots
+        c|d|e) SLOT=$a ;;   # M5 slots
     esac
 done
 
@@ -43,7 +47,7 @@ if [[ "$SLOT" == a ]]; then
     LOG="$LOG_DIR/$STAMP.log"
     ln -sf "$LOG" "$LOG_DIR/last.log"
     SLOT_PAT="THE FORGE( on slot a)?\\."
-elif [[ "$SLOT" == c || "$SLOT" == d ]]; then
+elif [[ "$SLOT" == c || "$SLOT" == d || "$SLOT" == e ]]; then
     LOG="$LOG_DIR/forge-$SLOT$STAMP.log"
     ln -sf "$LOG" "$LOG_DIR/last-forge-$SLOT.log"
     SLOT_PAT="THE FORGE on slot $SLOT\\."
@@ -82,7 +86,7 @@ cd "$REPO" || exit 1
 # #1266: lane-scoped. Each slot's profiles live under /tmp/forge/p<port>/ (the
 # checks namespace by DEV_PORT), so restarting one slot no longer kills the
 # other slot's LIVE browsers. Never matches a normal Chrome.
-case "$SLOT" in a) DEV=5173 ;; b) DEV=5178 ;; c) DEV=5181 ;; d) DEV=5182 ;; esac
+case "$SLOT" in a) DEV=5173 ;; b) DEV=5178 ;; c) DEV=5181 ;; d) DEV=5182 ;; e) DEV=5183 ;; esac
 pkill -u "$(id -u)" -f "user-data-dir=/tmp/forge/p$DEV/" 2>/dev/null || true
 # Legacy unsuffixed dirs predate #1266's namespacing; a session still running
 # old code may own one, so sweep those only when slot a starts with every
@@ -125,6 +129,7 @@ git -C "$REPO" show origin/main:scripts/lib/keysync.mjs > "$KEYSYNC" 2>/dev/null
 # OWN tap (:8010 slot a, :8012 slot b) so the live panes don't mix streams.
 # #6156: the M5 slots get their own too (:8016 c, :8017 d, upstream-host
 # 100.65.45.116) so the live viewer's panes show the M5 build streams.
+# #7255: lane e joins with :8018 (provider `omlxtape`).
 # Fail-open: no tap, or no provider -> the session talks to oMLX directly, as
 # before. (The model string still contains no lane pattern: see watch.sh.)
 if [[ "$SLOT" == a ]]; then
@@ -135,6 +140,8 @@ elif [[ "$SLOT" == c ]]; then
     TAPPORT=8016; TAPPROV=omlxtapc; TAPJOB=com.jalfern.tap-builderc
 elif [[ "$SLOT" == d ]]; then
     TAPPORT=8017; TAPPROV=omlxtapd; TAPJOB=com.jalfern.tap-builderd
+elif [[ "$SLOT" == e ]]; then
+    TAPPORT=8018; TAPPROV=omlxtape; TAPJOB=com.jalfern.tap-buildere
 else
     TAPPORT=""; TAPPROV=""; TAPJOB=""
 fi
@@ -163,6 +170,7 @@ if [[ -n "$TAPJOB" ]]; then
     case "$SLOT" in
         c) TAPSRC=omlxm5; TAPCLONE=8016 ;;
         d) TAPSRC=omlxm5; TAPCLONE=8017 ;;
+        e) TAPSRC=omlxm5; TAPCLONE=8018 ;;
         *) TAPSRC=omlx; TAPCLONE=$TAPPORT ;;
     esac
     if jq -e ".provider.$TAPSRC" "$OCFG" >/dev/null 2>&1 && ! jq -e ".provider.$TAPPROV" "$OCFG" >/dev/null 2>&1; then
@@ -175,7 +183,7 @@ OCFG="$HOME/.config/opencode/opencode.json"
 MODEL_ARGS=()
 # (Any HTTP answer counts, even a 401 from oMLX's key check; 000 = tap down,
 # 502 = tap up but oMLX behind it down.)
-if [[ "$SLOT" == c || "$SLOT" == d ]]; then
+if [[ "$SLOT" == c || "$SLOT" == d || "$SLOT" == e ]]; then
     # M5 slots authenticate the way the mini lanes do: the M5's oMLX has its
     # OWN API key, kept in provider omlxm5 of ~/.config/opencode/opencode.json
     # (set up once by hand, like omlxmini; keysync.mjs never touches it and
@@ -297,10 +305,11 @@ echo "$(date): kicked forge session pid=$BG log=$LOG slot=$SLOT" >> "$LOG"
     gh issue list --repo jalfern/retrogames --label game-queue --json number,title --jq '.[] | "queued #\(.number) \(.title)"' 2>/dev/null
 } >> "$LOG"
 
-# prune to the newest 50 runs (each slot); nonomatch: a slot with no logs yet (c, d) must not abort the script
+# prune to the newest 50 runs (each slot); nonomatch: a slot with no logs yet (c, d, e) must not abort the script
 setopt nonomatch
 ls -t "$LOG_DIR"/2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 ls -t "$LOG_DIR"/forge-b2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 ls -t "$LOG_DIR"/forge-c2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 ls -t "$LOG_DIR"/forge-d2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
+ls -t "$LOG_DIR"/forge-e2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 exit $STATUS
