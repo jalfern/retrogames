@@ -995,8 +995,8 @@ function shade(hex, amt) {
 }
 
 // generic pixel fighter. pose: idle|walk|jump|punch|kick|spin|windup|attack|
-// hurt|down|getup|grab|grabbed|dying ; t = anim tick; s = scale (abobo 1.3);
-// lean = forward pitch in px (#2819: the barrel-hop read)
+// hurt|down|getup|grab|grabbed|dying|throwwind|throw|throwb ; t = anim tick;
+// s = scale (abobo 1.3); lean = forward pitch in px (#2819: the barrel-hop read)
 function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     const u = (v) => Math.round(v * s)
     const rx = (x, w) => (face === 1 ? x : -x - w)   // extent mirrored about the anchor
@@ -1063,6 +1063,14 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     } else if (pose === 'jump') {
         R(-4, -12, 4, 7, pal.legs); R(1, -12, 4, 7, pal.legs)
         R(-5, -6, 5, 3, pal.shoes); R(1, -6, 5, 3, pal.shoes)
+    } else if (pose === 'throw' || pose === 'throwb') {
+        // #7188 item 4: the delivery commits the feet — the heavy overhand
+        // strides wide, the flat flick steps short.
+        const st = pose === 'throwb' ? 1 : 2
+        R(-5 - st, -10, 4, 10, pal.legs)
+        R(1 + st, -10, 4, 10, pal.legs)
+        R(-6 - st, -1, 5, 2, pal.shoes)
+        R(st, -1, 5, 2, pal.shoes)
     } else if (stride) {
         R(legSwing[0], -10, 4, 10, pal.legs)
         R(legSwing[1], -10, 4, 10, pal.legs)
@@ -1101,7 +1109,26 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     if (pal === PAL.amon) { R(-4 + hx, -26 + bob, 8, 2, SKIN_D) }
     R(2 + hx, -27 + bob, 1, 1, '#1a1208') // eye toward the fight
     // arms
-    if (pose === 'punch') {
+    if (pose === 'throwwind') {
+        // #7188 item 4: the cock — arm raised high behind the crown, the
+        // blade (painted by drawFighter) rides the hand; the lead arm
+        // points the lane the steel will fly down.
+        R(-6, -27 + bob, 4, 9, SKIN)
+        R(-7, -29 + bob, 4, 3, SKIN_D)
+        R(3, -19 + bob, 3, 7, SKIN)
+    } else if (pose === 'throw') {
+        // #7188 item 4: the heavy overhand — arm driven down-forward, the
+        // follow-through across the body, the back arm trails the swing.
+        R(3, -18 + bob, 12, 3, SKIN)
+        R(14, -17 + bob, 3, 4, SKIN_D)
+        R(-7, -17 + bob, 3, 6, SKIN)
+    } else if (pose === 'throwb') {
+        // #7188 item 4: the technician's flick — arm snaps out flat at
+        // shoulder height, wrist turned over; the spark rides drawFighter.
+        R(3, -21 + bob, 11, 3, SKIN)
+        R(13, -22 + bob, 3, 4, SKIN_D)
+        R(-6, -19 + bob, 3, 7, SKIN)
+    } else if (pose === 'punch') {
         R(3, -20 + bob, 11, 3, SKIN)                 // jab out
         R(13, -21 + bob, 3, 4, SKIN_D)
         R(-6, -19 + bob, 3, 7, SKIN)                 // back arm guard
@@ -1218,6 +1245,19 @@ export function reliefBlink(relief) {
     return relief > 0 && relief % 2 === 1
 }
 
+// #7188 item 4: the seat-specific throw — the delivery reads seat-first, the
+// same personality law the guardian sprint and the KO strut ride. Three beats
+// on the sim's throw clock (startup 4, total 14): the COCK beats back with the
+// blade raised over the crown, then the release splits by seat — the red dragon
+// overhands it heavy (deep pitch, wide lunge), the blue technician flicks it
+// flat (wrist snap, white spark at the release, #2857's flick language). Pure
+// geometry — pinnable; the hash never moves (paint law).
+export function throwBeat(state, stateT, tag) {
+    if (state !== 'throw') return null
+    if (stateT < SIMCFG.throwK.startup) return 'throwwind'
+    return tag === 'jimmy' ? 'throwb' : 'throw'
+}
+
 export function drawBilly(ctx, b, camX, props) { drawFighter(ctx, b, camX, PAL.billy, props) }
 export function drawJimmy(ctx, b, camX, props) { drawFighter(ctx, b, camX, PAL.jimmy, props) }
 
@@ -1238,7 +1278,7 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'punch') pose = b.stateT >= CFG.punchOn ? 'punch' : 'windup'
     else if (b.state === 'kick') pose = b.stateT >= CFG.kickOn ? 'kick' : 'windup'
     else if (b.state === 'spin') pose = 'spin'
-    else if (b.state === 'throw') pose = b.stateT >= 4 ? 'punch' : 'windup'
+    else if (b.state === 'throw') pose = throwBeat(b.state, b.stateT, b.tag)   // #7188 item 4: the seat-specific delivery
     else if (b.state === 'whip') pose = b.stateT >= 8 ? 'attack' : 'windup'
     else if (b.state === 'grabbed') pose = 'grabbed'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
@@ -1249,7 +1289,7 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.flourish > 0 && (pose === 'idle' || pose === 'walk')) pose = 'flourish'
     // attack poses lean into the strike — windup braces back, punch/attack
     // pitch shoulders forward — the read is the body loading the shot
-    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2 }
+    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2, throwwind: -2, throw: 3, throwb: 2 }
     // #2889 item 3 / #2942 item 4: the arcade strut WALKED — the pose rode a
     // step-back. The drift is render-only (x truth untouched, juice law) and
     // rides the flourish CLOCK (strutDrift), so a swing that clips the strut
@@ -1294,6 +1334,24 @@ function drawFighter(ctx, b, camX, pal, props) {
         ctx.fillStyle = '#5a3a20'                   // coil at the belt
         ctx.fillRect(bx - 4, sy - lift - 13, 8, 2)
         ctx.fillRect(bx - 4, sy - lift - 11, 2, 2)
+    }
+    // #7188 item 4: the throw's own steel and spark — the sim already emptied
+    // the hand at the cock, so the paint carries the blade up to the release
+    // tick and burns the blue seat's wrist-snap white (#2857's flick
+    // language). Juice law: paint only, the sim never moves.
+    if (b.state === 'throw') {
+        const beat = throwBeat(b.state, b.stateT, b.tag)
+        if (beat === 'throwwind') {
+            ctx.fillStyle = '#cfd6de'                       // blade raised behind the crown
+            ctx.fillRect(bx - 12 * b.face, sy - lift - 30, 7 * b.face, 2)
+            ctx.fillStyle = '#eef2f6'
+            ctx.fillRect(bx - 12 * b.face, sy - lift - 30, 1, 2)   // the point catches the lamp
+            ctx.fillStyle = '#3a2c1c'
+            ctx.fillRect(bx - 5 * b.face, sy - lift - 30, 2 * b.face, 2)  // the handle, toward the cocked hand
+        } else if (beat === 'throwb' && b.stateT <= 6) {
+            ctx.fillStyle = '#ffffff'                       // the flick's spark, two beats
+            ctx.fillRect(bx + 16 * b.face, sy - lift - 22, 2, 2)
+        }
     }
     if (b.state === 'whip' && b.stateT >= 8 && b.stateT <= 16) {
         // the lash: a cracking line out to full reach, pixel-stepped
