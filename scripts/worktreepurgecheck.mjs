@@ -19,13 +19,16 @@
 //   D. #2293 regression mutant — the detached-gate reverted: the fresh
 //      lane worktree purges (git does not refuse a clean tree), proving
 //      the `&& !wt.branch` gate load-bearing by loss.
+//   E. #6224 regression — a live `node … --mutate` sweep child (cwd inside
+//      a directory) must be witnessed by liveCwds(), and grindcheck's bare
+//      sweep must self-stamp `.mutant-running` for the run's whole life.
 
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { purgeVerdict } from './worktreepurge.mjs'
+import { purgeVerdict, liveCwds } from './worktreepurge.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUNNER = resolve(HERE, 'worktreepurge.mjs')
@@ -188,6 +191,44 @@ try {
     fail += 1
     const why = (e.stderr || String(e)).toString().trim().split('\n')[0]
     console.log(`FAIL sandbox crashed — ${why}`)
+}
+
+// ---- E. #6224 regression — a live `node … --mutate` sweep child keeps its tree ----
+// A bare `--mutate` sweep (grindcheck nightly, ws2/ws3/sweep/watch/kart copies)
+// spawns children whose cwd is the worktree. Pre-#6224, liveCwds() witnessed
+// only opencode/vite, so the warden purge ate in-flight sweep worktrees and
+// every dead child counted as a false SURVIVOR (409/606, 2026-12-11 slot-c).
+// The collector must see a running mutate child with its cwd inside.
+{
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'wtcheck-e-')))
+    let child = null
+    try {
+        const witness = join(root, 'mutate-witness.mjs')
+        writeFileSync(witness, 'setTimeout(() => {}, 30000)\n')
+        child = spawn(process.execPath, [witness], { cwd: root, stdio: 'ignore' })
+        // give pgrep/lsof a moment to see it (synchronous sleep — no timers here)
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 700)
+        const cwds = liveCwds()
+        ok(cwds.some((w) => w.cwd === root), 'sandbox: live --mutate child witnessed (#6224)',
+            JSON.stringify(cwds.map((w) => w.cwd)))
+    } finally {
+        if (child) child.kill('SIGKILL')
+        rmSync(root, { recursive: true, force: true })
+    }
+}
+
+// Shape pin (#6224 option 2): the bare sweep must self-stamp `.mutant-running`
+// for the run's whole life and remove it via finish() — process.exit() skips
+// finally, so every bare-sweep exit goes through finish().
+{
+    const gc = readFileSync(resolve(HERE, 'grindcheck.mjs'), 'utf8')
+    const start = gc.indexOf('if (MUTI > -1 && !MUT) {')
+    const end = gc.indexOf('\n}\n', start)
+    const bare = start > -1 && end > start ? gc.slice(start, end) : ''
+    const bareCode = bare.replace(/\/\/.*$/gm, '')
+    ok(bare.includes('writeFileSync(stamp') && bare.includes('rmSync(stamp') &&
+        !/process\.exit\((?!code)/.test(bareCode),
+        'shape: bare sweep self-stamps and finish()es every exit (#6224)')
 }
 
 console.log(`\nworktreepurgecheck: ${pass} passed, ${fail} failed`)

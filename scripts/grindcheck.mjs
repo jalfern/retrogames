@@ -14,7 +14,7 @@ import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, 
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
 import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
 const dt = 1 / 60
@@ -47,6 +47,17 @@ const SELF = fileURLToPath(import.meta.url)
 const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
+    // #6224: the bare sweep self-stamps `.mutant-running` at the worktree root
+    // for the run's whole life — worktreepurge keeps stamped trees (#2047).
+    // Without it, a sweep run bare in a clean worktree detached at tip was
+    // purged mid-run and every dead child counted as a false SURVIVOR
+    // (phantom red main, 2026-12-11 slot-c evidence). process.exit() skips
+    // finally, so the stamp is removed explicitly before each exit below.
+    const stampRoot = spawnSync('git', ['rev-parse', '--show-toplevel'],
+        { encoding: 'utf8', timeout: 10000 }).stdout?.trim() || process.cwd()
+    const stamp = `${stampRoot}/.mutant-running`
+    writeFileSync(stamp, `pid ${process.pid} bare-sweep #6224\n`)
+    const finish = (code) => { try { rmSync(stamp, { force: true }) } catch { /* stamp already gone */ } process.exit(code) }
     let died = 0
     const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
@@ -176,10 +187,10 @@ if (MUTI > -1 && !MUT) {
     console.log(`mutants: ${died}/${RULES.length} caught`
         + (survived.length ? `, ${survived.length} SURVIVED (${survived.join(', ')})` : '')
         + (crashed.length ? `, ${crashed.length} CRASHED (${crashed.join(', ')})` : ''))
-    if (crashed.length) { console.error(`HARNESS FAULT — ${crashed.length} mutant children crashed; the check never ran them. Fix the harness; do not read this as a toothless check (#6203).`); process.exit(1) }
-    if (survived.length) { console.error('check is toothless: rules above survived'); process.exit(1) }
+    if (crashed.length) { console.error(`HARNESS FAULT — ${crashed.length} mutant children crashed; the check never ran them. Fix the harness; do not read this as a toothless check (#6203).`); finish(1) }
+    if (survived.length) { console.error('check is toothless: rules above survived'); finish(1) }
     console.log(`ALL MUTANTS CAUGHT (${died}/${RULES.length})`)
-    process.exit(0)
+    finish(0)
 }
 
 // ── boot ──────────────────────────────────────────────────────────────────

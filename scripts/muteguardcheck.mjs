@@ -152,6 +152,12 @@ const SAFE = {
     // targets mkdtempSync(tmpdir()/lanecheck-probe-*|statepark) dirs — wiring
     // pins read scripts by path but never write; nothing tracked is rewritten.
     'lanecheck.mjs': 'mkdtemp fixture dirs under tmpdir only; reads scripts, writes nothing tracked',
+    // Read 2026-12-14 (#6224): the bare-sweep's only writes are the
+    // `.mutant-running` stamp at the worktree root (gitignored, untracked,
+    // removed via finish() before every exit; a SIGKILL leaves it behind,
+    // which worktreepurge reads as a conservative KEEP). Mutants run in
+    // memory in spawned children — no tracked file is ever rewritten.
+    'grindcheck.mjs': 'writes only the gitignored .mutant-running sweep stamp (#6224); mutants run in memory',
 }
 
 function audit() {
