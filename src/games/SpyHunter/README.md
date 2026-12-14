@@ -134,6 +134,42 @@ integer rects, `texHash` texture, every machine/piston/rotor/lamp on the
 world clock (pause freezes them mid-stride), factory music a lower
 mechanical pulse with the press keeping time.
 
+## Intermission two: the bridge and the river run (#7242 stage 3)
+
+The campaign's last stage (`kind:'river'`, `bridgeTicks:900`, `ticks:2400`)
+is one stage in two acts. **Act one, the bridge** (`stageT < bridgeTicks`):
+the deck IS road asphalt — `paintRoad` first, then water, railings and
+piers over it, so the continuity reads. The sim's walls (x<16 / x>204) are
+drawn exactly there: railing posts over open water, piers standing in the
+current at the 61px expansion joints, foam at the waterline, warning lamps
+on the world clock. Demolition events drop **rubble spans** — solid
+(`RIVER_TYPES`: log, rock, rubble all `isSolidType`), with armor far past
+any chip (hp 1e9: the gun cannot chew a fallen span, and the draw shows no
+spark for a reason). The bridge is a slalom, not a shooting gallery; oil
+still works on the deck (the sim refuses it only `inRiver`).
+
+**The launch** (`bridgeTicks`) is booked once by the sim: it clears
+`ents`/`eshots` and pushes `{type:'launch'}`. The renderer answers with a
+sweep, a shake, a toast — and the car becomes a boat **from the launch,
+not from the stage**: the switch is `inRiver`, never `isRiver` (a browser
+shot caught the car sailing the deck; the wheels leave with the hull).
+
+**Act two, the river run**: the channel widens between dried banks
+(reeds, driftwood, mud), the boat clamps to 30..194, and the roster swims:
+logs and rocks drift as solids, **mines** sit armed (horn + lamp),
+**patrol boats** rush down-screen at vy 4.4 and fire one aimed shot per
+pass (wake trails up), and supporter **rafts** carry the same missile/gun
+crate contract as road supporters. Water shimmer rides under the road riff
+in the boat act (`playNoise` on a 28-tick half-cycle).
+
+The stage clock is the threat again: at `ticks:2400` the far bank books
+`stageclear` + the campaign **win** — no bonus crossing (that one belongs
+to the road). `hunterplay` pins the act with seven real-key checks: rubble
+spawns and the gun cannot chew it, the launch books once and clears the
+bridge world, patrols spawn and shoot back, a real trigger kills a river
+threat. The boat hull is row spans in the same pixel language (integer
+rects, `texHash`, world clock) — pause freezes the wake mid-stroke.
+
 ## Slack rule
 
 The proven campaign (win, zero deaths, 21 kills) re-wins with one fewer
@@ -157,8 +193,8 @@ is not vacuous.
 ## Spy Hunter
 
 **SPY HUNTER** (`/spy-hunter`) is the arcade's driving title: two hand-
-scripted stages of the 1984 highway with a weapons-factory intermission
-between them, at 256x224, every sprite and the music
+scripted highway stages with a weapons-factory intermission between them
+and a bridge-demolition river-run finale, at 256x224, every sprite and the music
 riff synthesized at runtime. `script.js` is the traffic as *data*
 (`{t, type, x}`), which is what lets `huntercheck` audit the road before
 anyone drives it; `sim.js` is pure `step(state, input)` with zero

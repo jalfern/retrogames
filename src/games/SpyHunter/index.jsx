@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash } from './sim.js'
+import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash, isRiver, inBridge, inRiver } from './sim.js'
 import { STAGES } from './script.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES } from './attract.js'
@@ -48,6 +48,11 @@ const SMOKE = ['#9aa0a6', '#c3c8ce', '#7d838a', '#aeb4ba']
 // the factory's pulse (#7242 stage 2): lower and mechanical — the road riff
 // stops at the gate, and the press keeps time underneath it
 const FAC_BASS = [62, 62, 70, 62, 55, 55, 62, 70]
+// the river run (#7242 stage 3): the channel is the road-side river's water,
+// widened to the screen — the SAME tones, so one pixel language covers both
+// (ART.md: palette coherence). The banks are the verge's earth, dried.
+const RIVER_PAL = { base: '#2a5fd0', deep: '#20499c', mid: '#4d7fe0', lite: '#5d8fe8', foam: '#dce8ff' }
+const BANK = { soil: '#2a3a1e', patch: '#3a4a28', mud: '#4a5a30', reed: '#1f9e3a', reedDark: '#188a30' }
 
 const SpyHunterGame = () => {
     const stageRef = useRef(null)
@@ -84,6 +89,7 @@ const SpyHunterGame = () => {
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         let shipAt = -999          // the chute's last ship, on the world clock
+        let launchAt = -999        // the car became a boat, on the world clock (#7242 stage 3)
         let demoReady = false
         const keys = { l: false, r: false, f: false, m: false, mEdge: false, wEdge: 0 }
         const evLog = []
@@ -146,7 +152,8 @@ const SpyHunterGame = () => {
                 else if (e.type === 'death') { audioController.playNoise(0.25, 0.09); burst(112, PY, 16, '#ff6d3a'); shake = 8 }
                 else if (e.type === 'stageclear') {
                     const fac = STAGES[e.stage] && STAGES[e.stage].kind === 'factory'
-                    say(fac ? 'INTERMISSION COMPLETE!' : `STAGE ${e.stage + 1} CLEAR!`)
+                    const riv = STAGES[e.stage] && STAGES[e.stage].kind === 'river'
+                    say(riv ? 'FAR BANK REACHED — RUN COMPLETE!' : fac ? 'INTERMISSION COMPLETE!' : `STAGE ${e.stage + 1} CLEAR!`)
                     audioController.playSweep(392, 1568, 0.5, 'square', 0.08)
                 }
                 else if (e.type === 'bonusstart') say('BONUS CAR — SHOOT IT!')
@@ -156,6 +163,15 @@ const SpyHunterGame = () => {
                 else if (e.type === 'facspawn') audioController.playTone(160, 0.04, 'square', 0.025)
                 else if (e.type === 'ship') { say('A WEAPON SHIPPED!'); audioController.playSweep(220, 90, 0.35, 'sawtooth', 0.06); shake = 4; shipAt = gs.tick }
                 else if (e.type === 'rumble') audioController.playNoise(0.02, 0.02)
+                // intermission two (#7242 stage 3): a span falls, and the
+                // launch is never silent — the scene swap is booked
+                else if (e.type === 'collapse') { audioController.playNoise(0.14, 0.04); shake = 3 }
+                else if (e.type === 'launch') {
+                    say('BOAT MODE — REACH THE FAR BANK')
+                    audioController.playSweep(180, 720, 0.5, 'sawtooth', 0.07)
+                    shake = 5
+                    launchAt = gs.tick
+                }
                 else if (e.type === 'respawn') audioController.playTone(520, 0.12, 'square', 0.05)
             }
         }
@@ -177,7 +193,7 @@ const SpyHunterGame = () => {
         const tickDemo = () => {
             if (!demoReady) return
             const run = provenRun()
-            if (gs.end || demoAt >= run.script.length) { gs = makeGame(0); demoAt = 0 }
+            if (gs.end || demoAt >= run.script.length) { gs = makeGame(0); demoAt = 0; launchAt = -999 }
             doSim(run.script[demoAt++])
         }
 
@@ -208,6 +224,9 @@ const SpyHunterGame = () => {
             } else {
                 audioController.playTone(RIFF[i], 0.11, 'square', 0.035)
                 audioController.playTone(BASS[i], 0.16, 'triangle', 0.05)
+                // the river run carries a water shimmer under the riff
+                // (#7242 stage 3) — quiet, on the world clock, boat act only
+                if (isRiver(gs) && !inBridge(gs) && gs.tick % 28 < 14) audioController.playNoise(0.025, 0.01)
             }
         }
 
@@ -621,11 +640,404 @@ const SpyHunterGame = () => {
             }
         }
 
+        // ------------------------------------------------- intermission two ----
+        // #7242 stage 3 — the bridge & the river run, in the same pixel
+        // language as the road and the factory: integer rects, texHash
+        // texture, lamps and wakes on the WORLD clock (pause freezes them
+        // mid-stride). No ellipses, no gradients, nothing anti-aliased
+        // (#6671 law).
+        //
+        // THE BRIDGE is the road's last crossing under demolition: the same
+        // asphalt deck over open water — steel railings where the verge was
+        // (the wall IS the water under them: the sim's rule, drawn), piers
+        // standing in the current, expansion joints every slab, warning lamps
+        // on the rail. Rubble is a fallen span: broken slabs, twisted
+        // girders, hazard paint — solid, and the gun knows it (no chips).
+        //
+        // THE RIVER RUN is that water widened: the channel fills the screen
+        // between dried banks, the banks clamp the hull (the sim's law,
+        // drawn), and the G-6155 rides as a boat — same driver, same guns,
+        // new hull, with a wake that says speed.
+
+        // The boat: the car's own language rebuilt as a hull — pointed bow in
+        // integer row spans (the slick's circle law), the same cockpit, the
+        // same driver, the same gun pods on the sills.
+        const drawBoat = (x, y, tk) => {
+            ctx.fillStyle = '#f2f2ff'
+            for (const [dy, w] of [[-13, 4], [-12, 6], [-11, 8], [-10, 10], [-9, 12]]) ctx.fillRect(x - w / 2, y + dy, w, 1)
+            ctx.fillRect(x - 7, y - 8, 14, 17)            // amidships
+            ctx.fillRect(x - 6, y + 9, 12, 4)             // the transom
+            ctx.fillStyle = '#c8c8d8'
+            ctx.fillRect(x + 5, y - 8, 2, 17)             // starboard tone step
+            ctx.fillStyle = '#9aa0b0'
+            ctx.fillRect(x - 7, y + 7, 14, 2)             // the chines
+            // gun pods on the sills — stowed dark, raised bright (the car's law)
+            ctx.fillStyle = gs.gunUp ? '#9aa0a8' : '#5a5f66'
+            ctx.fillRect(x - 10, y - 3, 3, 8); ctx.fillRect(x + 7, y - 3, 3, 8)
+            if (gs.gunUp) {
+                ctx.fillStyle = '#ffd23f'
+                ctx.fillRect(x - 9, y - 6, 1, 3); ctx.fillRect(x + 8, y - 6, 1, 3)
+            }
+            // cockpit: dark slot, red jacket, yellow helmet — the same driver
+            ctx.fillStyle = '#1a1a2e'
+            ctx.fillRect(x - 4, y - 4, 8, 9)
+            ctx.fillStyle = '#c22'
+            ctx.fillRect(x - 3, y - 1, 6, 5)
+            ctx.fillStyle = '#ffd23f'
+            ctx.fillRect(x - 2, y - 3, 4, 2)
+            // nav lights flush with the bow: port red, starboard green
+            ctx.fillStyle = '#e33'; ctx.fillRect(x - 6, y - 12, 1, 2)
+            ctx.fillStyle = '#5df75d'; ctx.fillRect(x + 5, y - 12, 1, 2)
+            // bow spray at the chines, flickering on the world clock
+            ctx.fillStyle = RIVER_PAL.foam
+            if (tk % 4 < 2) { ctx.fillRect(x - 8, y - 11, 2, 2); ctx.fillRect(x + 6, y - 11, 2, 2) }
+            else { ctx.fillRect(x - 9, y - 9, 2, 2); ctx.fillRect(x + 7, y - 9, 2, 2) }
+        }
+        // The wake: two diverging foam lines + churn behind the transom.
+        const drawWake = (x, y, tk) => {
+            ctx.fillStyle = RIVER_PAL.foam
+            for (let i = 0; i < 8; i++) {
+                const wy = y + 14 + i * 3
+                const spread = 3 + i
+                const wob = Math.round(Math.sin((tk + i * 7) / 5))
+                ctx.fillRect(Math.round(x) - spread + wob, wy, 2, 2)
+                ctx.fillRect(Math.round(x) + spread - 2 - wob, wy, 2, 2)
+            }
+            ctx.fillStyle = '#eef4ff'
+            for (let i = 0; i < 4; i++) {
+                const cx = Math.round(x) - 4 + Math.floor(texHash(i * 13, Math.floor(tk / 6) + i) * 8)
+                ctx.fillRect(cx, y + 13 + i * 2, 2, 2)
+            }
+        }
+        // The launch splash: foam opens where the wheels left the deck, then
+        // the river closes over it (drawn under the hull).
+        const drawLaunchSplash = (x, age) => {
+            if (age < 0 || age >= 14) return
+            const r = 5 + age * 2
+            const cx = Math.round(x)
+            ctx.fillStyle = age < 7 ? RIVER_PAL.foam : '#9db8e8'
+            for (let dy = -r; dy <= r; dy += 2) {
+                const t = 1 - (dy * dy) / (r * r)
+                if (t <= 0) continue
+                const span = 2 * Math.round(Math.sqrt(t) * r)
+                ctx.fillRect(cx - span / 2, PY + dy, span, 1)
+            }
+            ctx.fillStyle = '#ffffff'
+            for (let i = 0; i < 5; i++) {
+                const a = (i / 5) * Math.PI * 2 + age * 0.25
+                ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(PY + Math.sin(a) * r), 2, 2)
+            }
+        }
+        // The river's roster, drawn: SOLID things are the river itself — the
+        // gun answers to threats, not to the water. You dodge logs and rocks;
+        // you shoot mines and patrol boats; the raft carries the contract.
+        const drawLog = (e) => {
+            const x = Math.round(e.x), y = Math.round(e.y) + Math.round(Math.sin((gs.tick + e.x) / 9))
+            ctx.fillStyle = '#5a3a1a'
+            ctx.fillRect(x - 15, y - 4, 30, 8)            // the timber
+            ctx.fillStyle = '#7a5a30'
+            ctx.fillRect(x - 15, y - 4, 30, 3)            // lit top bark
+            ctx.fillStyle = '#3a2a12'
+            for (const off of [-10, -4, 2, 8]) ctx.fillRect(x + off, y - 4, 1, 8)   // bark seams
+            ctx.fillStyle = '#c9a86a'                     // end grain, both ends
+            ctx.fillRect(x - 15, y - 3, 2, 6); ctx.fillRect(x + 13, y - 3, 2, 6)
+            ctx.fillStyle = RIVER_PAL.foam                // foam at the shoulders
+            if (gs.tick % 6 < 3) { ctx.fillRect(x - 17, y - 2, 2, 4); ctx.fillRect(x + 15, y - 2, 2, 4) }
+            else { ctx.fillRect(x - 16, y + 3, 2, 2); ctx.fillRect(x + 14, y + 3, 2, 2) }
+        }
+        const drawRock = (e) => {
+            const x = Math.round(e.x), y = Math.round(e.y)
+            const seed = parseInt(e.id.slice(e.id.indexOf('-') + 1), 10) || 0
+            ctx.fillStyle = RIVER_PAL.foam                // the collar: solid in moving water
+            for (let i = 0; i < 6; i++) {
+                const fx = x - 9 + Math.floor(texHash(i * 11 + seed, Math.floor(gs.tick / 8)) * 18)
+                if (gs.tick % 8 < 5 || i % 2) ctx.fillRect(fx, y + 5 + (i % 2), 2, 2)
+            }
+            ctx.fillStyle = '#3a3a44'                     // waterline shadow
+            ctx.fillRect(x - 9, y + 3, 18, 3)
+            ctx.fillStyle = '#6a6a72'                     // the body
+            ctx.fillRect(x - 8, y - 5, 16, 9)
+            ctx.fillStyle = '#7a7a84'                     // lit facets
+            ctx.fillRect(x - 6, y - 7, 8, 4)
+            ctx.fillRect(x + 1, y - 4, 5, 5)
+            ctx.fillStyle = '#565660'                     // dark facets
+            ctx.fillRect(x - 8, y + 1, 6, 3)
+            ctx.fillRect(x + 4, y - 1, 4, 4)
+            ctx.fillStyle = '#8a8a94'
+            ctx.fillRect(x - 4 + (seed % 3), y - 8, 4, 2) // the peak
+        }
+        const drawMine = (e) => {
+            const x = Math.round(e.x), y = Math.round(e.y)
+            ctx.fillStyle = '#1a1a22'                     // horns: N/S/E/W + diagonals
+            ctx.fillRect(x - 1, y - 10, 2, 4); ctx.fillRect(x - 1, y + 6, 2, 4)
+            ctx.fillRect(x - 10, y - 1, 4, 2); ctx.fillRect(x + 6, y - 1, 4, 2)
+            ctx.fillRect(x - 8, y - 8, 3, 3); ctx.fillRect(x + 5, y + 5, 3, 3)
+            ctx.fillRect(x + 5, y - 8, 3, 3); ctx.fillRect(x - 8, y + 5, 3, 3)
+            ctx.fillStyle = '#2a2a34'                     // body: row spans of a circle
+            for (let dy = -6; dy <= 6; dy++) {
+                const t = 1 - (dy * dy) / 49
+                if (t <= 0) continue
+                const span = 2 * Math.round(Math.sqrt(t) * 7)
+                ctx.fillRect(x - span / 2, y + dy, span, 1)
+            }
+            ctx.fillStyle = '#3d3d4a'                     // the lit upper arc
+            for (let dy = -5; dy <= -2; dy++) {
+                const t = 1 - (dy * dy) / 49
+                if (t <= 0) continue
+                const span = 2 * Math.round(Math.sqrt(t) * 5)
+                ctx.fillRect(x - span / 2 - 1, y + dy, Math.max(2, span - 2), 1)
+            }
+            ctx.fillStyle = gs.tick % 40 < 20 ? '#ff3d3d' : '#5a1a1a'   // the lamp
+            ctx.fillRect(x - 1, y - 4, 2, 2)
+            ctx.fillStyle = RIVER_PAL.foam                // waterline foam
+            if (gs.tick % 8 < 4) { ctx.fillRect(x - 9, y + 5, 3, 2); ctx.fillRect(x + 6, y + 5, 3, 2) }
+        }
+        const drawPatrol = (e) => {
+            const x = Math.round(e.x), y = Math.round(e.y)
+            // the wake it trails UP-stream: it comes at you at 4.4 px/tick
+            ctx.fillStyle = RIVER_PAL.foam
+            for (let i = 0; i < 7; i++) {
+                const wy = y - 14 - i * 3
+                const spread = 3 + i
+                ctx.fillRect(x - spread, wy, 2, 2)
+                ctx.fillRect(x + spread - 2, wy, 2, 2)
+            }
+            ctx.fillStyle = '#8a8f9c'                     // hull — the bow points DOWN-screen
+            ctx.fillRect(x - 6, y - 12, 12, 18)
+            for (const [dy, w] of [[6, 10], [8, 8], [10, 6], [12, 4]]) ctx.fillRect(x - w / 2, y + dy, w, 2)
+            ctx.fillStyle = '#6a7078'
+            ctx.fillRect(x + 3, y - 12, 3, 18)            // starboard shade
+            ctx.fillStyle = '#4a5058'                     // the cabin
+            ctx.fillRect(x - 4, y - 8, 8, 7)
+            ctx.fillStyle = '#2a2a6a'
+            ctx.fillRect(x - 3, y - 7, 6, 3)              // glass
+            ctx.fillStyle = '#d33'                        // hull marks
+            ctx.fillRect(x - 6, y + 2, 2, 3); ctx.fillRect(x + 4, y + 2, 2, 3)
+            ctx.fillStyle = '#eef4ff'                     // bow wave
+            if (gs.tick % 4 < 2) { ctx.fillRect(x - 7, y + 10, 2, 3); ctx.fillRect(x + 5, y + 10, 2, 3) }
+            else { ctx.fillRect(x - 8, y + 8, 2, 3); ctx.fillRect(x + 6, y + 8, 2, 3) }
+        }
+        const drawRaft = (e) => {
+            // the supporter on the water: a lashed plank raft — shoot it and
+            // the supply contract still answers
+            const x = Math.round(e.x)
+            const y = Math.round(e.y) + Math.round(Math.sin((gs.tick + e.x) / 11))
+            ctx.fillStyle = '#3a2a12'
+            ctx.fillRect(x - 13, y - 9, 26, 18)           // shadow under the planks
+            for (let i = 0; i < 4; i++) {
+                ctx.fillStyle = i % 2 ? '#7a5a30' : '#8a6a3a'
+                ctx.fillRect(x - 12, y - 8 + i * 4, 24, 3)
+            }
+            ctx.fillStyle = '#2a1e0e'                     // lash straps
+            ctx.fillRect(x - 7, y - 9, 1, 18); ctx.fillRect(x + 6, y - 9, 1, 18)
+            if (e.crate) {
+                ctx.fillStyle = e.crate === 'missile' ? '#ff5d5d' : e.crate === 'gun' ? '#ffd23f' : '#5df75d'
+                ctx.fillRect(x - 4, y - 5, 8, 8)
+                ctx.fillStyle = '#111'
+                ctx.font = '7px monospace'
+                ctx.fillText(e.crate[0].toUpperCase(), x - 2, y + 2)
+            }
+            ctx.fillStyle = RIVER_PAL.foam
+            if (gs.tick % 6 < 3) { ctx.fillRect(x - 14, y + 6, 2, 3); ctx.fillRect(x + 12, y + 6, 2, 3) }
+        }
+        const drawRubble = (e) => {
+            // the fallen span: broken slabs, twisted girders, hazard paint,
+            // dust that never settles. SOLID — hp 1e9 in the sim, and the ink
+            // agrees: no chips, no spark, nothing the rack can answer but a
+            // change of line.
+            const x = Math.round(e.x), y = Math.round(e.y)
+            ctx.fillStyle = '#8a8a92'                     // dust on the world clock
+            for (const [ox, oy] of [[-12, -8], [-5, -10], [2, -9], [9, -7], [14, -4]]) {
+                if (gs.tick % 10 < 7) ctx.fillRect(x + ox, y + oy, 2, 2)
+            }
+            ctx.fillStyle = '#62626b'                     // the slab heap
+            ctx.fillRect(x - 16, y - 4, 32, 12)
+            ctx.fillStyle = '#7a7a84'
+            ctx.fillRect(x - 12, y - 8, 14, 6)
+            ctx.fillRect(x + 2, y - 6, 10, 5)
+            ctx.fillStyle = '#50505a'
+            ctx.fillRect(x - 16, y + 4, 10, 4)
+            ctx.fillRect(x + 6, y + 3, 10, 5)
+            ctx.fillStyle = FAC.dark                      // twisted girders, stepped
+            ctx.fillRect(x - 14, y - 6, 8, 2); ctx.fillRect(x - 8, y - 4, 8, 2); ctx.fillRect(x - 2, y - 2, 8, 2)
+            ctx.fillRect(x + 4, y - 6, 8, 2); ctx.fillRect(x - 2, y - 8, 8, 2)
+            ctx.fillStyle = FAC.lite
+            ctx.fillRect(x - 14, y - 6, 2, 1)             // lit girder edges
+            ctx.fillStyle = '#5a4a3a'                     // rebar stubs
+            ctx.fillRect(x - 10, y - 10, 1, 3); ctx.fillRect(x + 5, y - 9, 1, 3); ctx.fillRect(x + 12, y - 4, 1, 3)
+            for (let i = 0; i < 5; i++) {                 // hazard paint on the near edge
+                ctx.fillStyle = i % 2 ? '#1a1a1a' : '#d8b62a'
+                ctx.fillRect(x - 16 + i * 3, y + 6, 3, 2)
+            }
+        }
+
+        const paintBridge = (scr) => {
+            // the bridge is the road's deck over open water: paint the road,
+            // then take the verge away — water where the grass was, steel
+            // railings at the deck's edge (the wall IS the water under them),
+            // piers in the current, expansion joints every slab.
+            paintRoad(scr)
+            // water, both sides — over the grass and the road-side strip
+            ctx.fillStyle = RIVER_PAL.base
+            ctx.fillRect(0, 0, 16, H)
+            ctx.fillRect(204, 0, W - 204, H)
+            // the current's grain: dark speckle
+            ctx.fillStyle = RIVER_PAL.deep
+            for (let y = 0; y < H; y += 3) {
+                for (let x = 1; x < 15; x += 3) {
+                    if (texHash(x + 61, y) < 0.3) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                }
+                for (let x = 205; x < W - 1; x += 3) {
+                    if (texHash(x + 37, y) < 0.3) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                }
+            }
+            // ripple rows — the road river's own language (2px light + 1px dark)
+            for (let y = 0; y < H; y += 5) {
+                const wy = (y + scr * 1.15) % (H + 20) - 10
+                if (wy < 0 || wy >= H) continue
+                if (texHash(3, y) < 0.5) {
+                    ctx.fillStyle = RIVER_PAL.mid
+                    ctx.fillRect(1 + Math.floor(texHash(5, y) * 8), wy, 7, 2)
+                    ctx.fillRect(208 + Math.floor(texHash(9, y) * 36), wy, 10, 2)
+                } else {
+                    ctx.fillStyle = RIVER_PAL.deep
+                    ctx.fillRect(2 + Math.floor(texHash(11, y) * 9), wy, 8, 1)
+                    ctx.fillRect(206 + Math.floor(texHash(13, y) * 40), wy, 11, 1)
+                }
+            }
+            // piers standing in the current at the slab joints, foam at the
+            // waterline — the bridge is held UP by something
+            for (let y = -61; y < H + 61; y += 61) {
+                const py = y + (scr % 61)
+                ctx.fillStyle = '#4a4a54'
+                ctx.fillRect(4, py, 12, 14)
+                ctx.fillRect(206, py, 12, 14)
+                ctx.fillStyle = '#5a5a66'
+                ctx.fillRect(4, py, 12, 3)
+                ctx.fillRect(206, py, 12, 3)
+                ctx.fillStyle = RIVER_PAL.foam
+                ctx.fillRect(2, py + 12, 3, 2); ctx.fillRect(15, py + 12, 3, 2)
+                ctx.fillRect(204, py + 12, 3, 2); ctx.fillRect(217, py + 12, 3, 2)
+            }
+            // railings: factory steel where the verge was — cross ties and
+            // rivets crawl with the deck. The deck's edge is x 16 and x 204,
+            // exactly where the sim's wall lives: past the railing is water.
+            ctx.fillStyle = FAC.dark
+            ctx.fillRect(16, 0, 10, H)
+            ctx.fillStyle = FAC.mid
+            ctx.fillRect(24, 0, 2, H)                     // lit edge, deck side
+            for (let y = -12; y < H + 12; y += 12) ctx.fillRect(17, y + (scr % 12), 7, 2)
+            ctx.fillStyle = FAC.lite
+            for (let y = -24; y < H + 24; y += 24) ctx.fillRect(18, y + (scr % 24), 2, 2)
+            ctx.fillStyle = FAC.dark
+            ctx.fillRect(198, 0, 6, H)
+            ctx.fillStyle = FAC.mid
+            ctx.fillRect(198, 0, 2, H)                    // lit edge, deck side
+            for (let y = -12; y < H + 12; y += 12) ctx.fillRect(200, y + (scr % 12), 4, 2)
+            ctx.fillStyle = FAC.lite
+            for (let y = -24; y < H + 24; y += 24) ctx.fillRect(201, y + (scr % 24), 2, 2)
+            // warning lamps on the railings — the demolition is announced;
+            // left and right blink out of phase
+            ctx.fillStyle = gs.tick % 50 < 25 ? FAC.warn : '#6a5a1a'
+            for (let y = -30; y < H + 30; y += 60) ctx.fillRect(19, y + (scr % 60), 3, 3)
+            ctx.fillStyle = (gs.tick + 25) % 50 < 25 ? FAC.warn : '#6a5a1a'
+            for (let y = -30; y < H + 30; y += 60) ctx.fillRect(200, y + (scr % 60) + 30, 3, 3)
+            // expansion joints: the deck's slabs, every 76 px of road
+            for (let y = -76; y < H + 76; y += 76) {
+                const jy = y + (scr % 76)
+                ctx.fillStyle = '#50505a'
+                ctx.fillRect(ROAD_L, jy, ROAD_R - ROAD_L, 2)
+                ctx.fillStyle = '#7a7a84'
+                ctx.fillRect(ROAD_L, jy + 2, ROAD_R - ROAD_L, 1)
+            }
+        }
+
+        const paintRiver = (scr) => {
+            // the river run: the channel fills the screen between dried banks.
+            // The banks clamp the hull (the sim's law: no wall deaths out
+            // here — the water's contents are the danger), so the ink agrees:
+            // earth and reeds at x 0..22 and 202..256, water between.
+            ctx.fillStyle = RIVER_PAL.base
+            ctx.fillRect(0, 0, W, H)
+            // depth: the channel is darker at the banks
+            ctx.fillStyle = RIVER_PAL.deep
+            ctx.fillRect(22, 0, 6, H)
+            ctx.fillRect(196, 0, 6, H)
+            // the current: ripple rows in the road river's own language,
+            // crawling at 1.15x — the water moves relative to the hull
+            for (let y = 0; y < H; y += 5) {
+                const wy = (y + scr * 1.15) % (H + 20) - 10
+                if (wy < 0 || wy >= H) continue
+                for (const [hx, hw] of [[3, 10], [11, 8], [23, 9]]) {
+                    const rx = 26 + Math.floor(texHash(hx, y) * (168 - hw))
+                    ctx.fillStyle = texHash(hx + 5, y) < 0.5 ? RIVER_PAL.mid : RIVER_PAL.deep
+                    ctx.fillRect(rx, wy, hw, 2)
+                }
+            }
+            // the current's edge: foam where water meets bank
+            const fo = Math.floor(scr * 1.15)
+            ctx.fillStyle = RIVER_PAL.foam
+            for (let y = -16; y < H + 16; y += 16) {
+                const fy = (y + fo) % (H + 16) - 8
+                if (fy < -2 || fy >= H) continue
+                ctx.fillRect(21, fy, 2, 6)
+                ctx.fillRect(201, fy + 8, 2, 6)
+            }
+            // drift foam: white water riding the current, a deterministic field
+            ctx.fillStyle = '#eef4ff'
+            for (let i = 0; i < 14; i++) {
+                const fx = 28 + Math.floor(texHash(i * 13 + 5, 31) * 164)
+                const fy = (Math.floor(texHash(i * 7, 97) * H) + Math.floor(scr * 1.1)) % (H + 12) - 6
+                if (texHash(i, Math.floor(scr / 30)) < 0.8) ctx.fillRect(fx, fy, 2 + (i % 2), 2)
+            }
+            // banks: the verge's earth, dried — soil, patches, mud waterline
+            ctx.fillStyle = BANK.soil
+            ctx.fillRect(0, 0, 22, H)
+            ctx.fillRect(202, 0, W - 202, H)
+            ctx.fillStyle = BANK.patch
+            for (let i = 0; i < 8; i++) {
+                const bx = i % 2 ? 204 + Math.floor(texHash(i + 3, 17) * 40) : 2 + Math.floor(texHash(i + 9, 23) * 15)
+                const by = (Math.floor(texHash(i + 41, 7) * H) + scr) % (H + 14) - 7
+                ctx.fillRect(bx, by, 8 + (i % 3) * 3, 5)
+            }
+            ctx.fillStyle = BANK.mud
+            ctx.fillRect(20, 0, 2, H)
+            ctx.fillRect(202, 0, 2, H)
+            // reeds at the waterline
+            for (let i = 0; i < 10; i++) {
+                const rx = i % 2 ? 205 + Math.floor(texHash(i * 11, 5) * 42) : 3 + Math.floor(texHash(i * 11, 9) * 14)
+                const ry = (Math.floor(texHash(i * 19, 61) * H) + scr) % (H + 20) - 10
+                ctx.fillStyle = i % 3 ? BANK.reed : BANK.reedDark
+                ctx.fillRect(rx, ry, 1, 6)
+                ctx.fillRect(rx + 2, ry + 2, 1, 5)
+                ctx.fillRect(rx + 4, ry - 1, 1, 6)
+            }
+            // driftwood: grey-brown snags per bank, scrolling with the world
+            for (const [dx, dy] of [[6, 40], [212, 130], [9, 200], [226, 20]]) {
+                const wy = (dy + scr) % (H + 24) - 12
+                ctx.fillStyle = '#6a5a44'
+                ctx.fillRect(dx, wy, 12, 3)
+                ctx.fillStyle = '#5a4a36'
+                ctx.fillRect(dx + 3, wy - 2, 2, 2)
+            }
+            // bank texture: the earth's grain, scrolling
+            ctx.fillStyle = '#22301a'
+            for (let y = 0; y < H; y += 3) {
+                for (let x = 1; x < 21; x += 3) {
+                    if (texHash(x + 71, y) < 0.28) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                }
+                for (let x = 203; x < W - 1; x += 3) {
+                    if (texHash(x + 37, y) < 0.28) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                }
+            }
+        }
+
         const paint = () => {
             const sx = shake > 0 ? Math.sin(gs.tick * 3.1) * shake * 0.5 : 0
             const sy = shake > 0 ? Math.sin(gs.tick * 2.3) * shake * 0.4 : 0
             if (shake > 0) { shake *= 0.85; if (shake < 0.4) shake = 0 }
             if (STAGES[gs.stage].kind === 'factory') paintFactory()
+            else if (STAGES[gs.stage].kind === 'river') { if (inBridge(gs)) paintBridge(gs.d % H); else paintRiver(gs.d % H) }
             else paintRoad(gs.d % H)
             ctx.save(); ctx.translate(sx, sy)
             // oil slicks — flat black read as potholes (#4198): oil gets dark
@@ -708,13 +1120,16 @@ const SpyHunterGame = () => {
                 } else if (e.type === 'killer') drawCar(e.x, e.y, '#2a2a2e', '#000')
                 else if (e.type === 'traffic') drawCar(e.x, e.y, '#4ac0d8', '#164a58')
                 else if (e.type === 'supporter') {
-                    drawCar(e.x, e.y, '#e8e8e8', '#888', 1)
-                    if (e.crate) {
-                        ctx.fillStyle = e.crate === 'missile' ? '#ff5d5d' : e.crate === 'gun' ? '#ffd23f' : '#5df75d'
-                        ctx.fillRect(e.x - 4, e.y - 22, 8, 8)
-                        ctx.fillStyle = '#111'
-                        ctx.font = '7px monospace'
-                        ctx.fillText(e.crate[0].toUpperCase(), e.x - 2, e.y - 15)
+                    if (inRiver(gs)) drawRaft(e)          // the raft carries the same contract
+                    else {
+                        drawCar(e.x, e.y, '#e8e8e8', '#888', 1)
+                        if (e.crate) {
+                            ctx.fillStyle = e.crate === 'missile' ? '#ff5d5d' : e.crate === 'gun' ? '#ffd23f' : '#5df75d'
+                            ctx.fillRect(e.x - 4, e.y - 22, 8, 8)
+                            ctx.fillStyle = '#111'
+                            ctx.font = '7px monospace'
+                            ctx.fillText(e.crate[0].toUpperCase(), e.x - 2, e.y - 15)
+                        }
                     }
                 } else if (e.type === 'heli') {
                     ctx.fillStyle = '#9aa0a8'
@@ -723,7 +1138,11 @@ const SpyHunterGame = () => {
                     ctx.fillRect(e.x + 8, e.y - 1, 8, 3)
                     ctx.fillStyle = gs.tick % 4 < 2 ? '#e8e8e8' : '#5a5f66'
                     ctx.fillRect(e.x - 16, e.y - 8, 32, 2)
-                }
+                } else if (e.type === 'log') drawLog(e)
+                else if (e.type === 'rock') drawRock(e)
+                else if (e.type === 'mine') drawMine(e)
+                else if (e.type === 'patrol') drawPatrol(e)
+                else if (e.type === 'rubble') drawRubble(e)
             }
             // the factory line (#7242 stage 2): weapons in build riding the
             // conveyor toward the chute — empty on the road, harmless there
@@ -737,6 +1156,10 @@ const SpyHunterGame = () => {
             }
             // crates
             for (const c of gs.crates) {
+                if (inRiver(gs)) {                        // a crate rides the current: foam at its shoulders
+                    ctx.fillStyle = RIVER_PAL.foam
+                    if (gs.tick % 6 < 3) { ctx.fillRect(Math.round(c.x) - 8, Math.round(c.y) + 4, 2, 2); ctx.fillRect(Math.round(c.x) + 6, Math.round(c.y) + 4, 2, 2) }
+                }
                 ctx.fillStyle = c.kind === 'missile' ? '#ff5d5d' : c.kind === 'gun' ? '#ffd23f' : '#5df75d'
                 ctx.fillRect(c.x - 6, c.y - 6, 12, 12)
                 ctx.fillStyle = '#00000066'
@@ -761,7 +1184,17 @@ const SpyHunterGame = () => {
                 ctx.fillRect(m.x - 1, m.y + 5, 3, 3)
             }
             const p = gs.player
-            if (p.dead === 0 && !(p.invuln > 0 && gs.tick % 8 < 3)) drawPlayer(p.x, PY, gs.tick)
+            if (p.dead === 0 && !(p.invuln > 0 && gs.tick % 8 < 3)) {
+                if (inRiver(gs)) {
+                    // the river run: the splash under the hull at the launch,
+                    // the wake behind it, and the boat itself (#7242 stage 3)
+                    // — on the BRIDGE it is still the car: the wheels only
+                    // leave the deck at the launch
+                    drawLaunchSplash(p.x, gs.tick - launchAt)
+                    drawWake(p.x, PY, gs.tick)
+                    drawBoat(p.x, PY, gs.tick)
+                } else drawPlayer(p.x, PY, gs.tick)
+            }
             ctx.restore()
             for (let i = parts.length - 1; i >= 0; i--) {
                 const pa = parts[i]; pa.t++; pa.x += pa.vx; pa.y += pa.vy + 1
@@ -821,6 +1254,7 @@ const SpyHunterGame = () => {
             gs = makeGame(0)
             noteAt = gs.tick
             evLog.length = 0; parts.length = 0
+            launchAt = -999
             keys.l = keys.r = keys.f = keys.m = keys.mEdge = false
             keys.wEdge = 0
             pendingRkRef.current = null
@@ -921,9 +1355,10 @@ const SpyHunterGame = () => {
                         gs.smokes.length = 0; gs.crates.length = 0; gs.shots.length = 0
                         gs.missilesFly.length = 0; gs.bonusT = 0; gs.bonusAlive = false
                         gs.line.length = 0; gs.shipped = 0
-                        const fac = STAGES[opts.stage] != null && STAGES[opts.stage].kind === 'factory'
-                        gs.boat.state = fac ? 'gone' : 'run'
-                        if (!fac) { gs.boat.y = -20; gs.boat.t = 0; gs.boat.respawnAt = 0 }
+                        const inter = STAGES[opts.stage] != null
+                            && (STAGES[opts.stage].kind === 'factory' || STAGES[opts.stage].kind === 'river')
+                        gs.boat.state = inter ? 'gone' : 'run'
+                        if (!inter) { gs.boat.y = -20; gs.boat.t = 0; gs.boat.respawnAt = 0 }
                     }
                     if (opts.player) Object.assign(gs.player, opts.player)
                     if (opts.lives !== undefined) gs.lives = opts.lives
@@ -943,7 +1378,11 @@ const SpyHunterGame = () => {
                     `car ${gs.player.x.toFixed(0)} spin ${gs.player.spin} offT ${gs.player.offT} heat ${gs.player.heat.toFixed(0)}${gs.player.lock ? ' LOCKED' : ''}  phase ${gs.phase}`,
                     STAGES[gs.stage].kind === 'factory'
                         ? `factory: ${gs.line.length} on the line (${gs.line.map((i) => i.type).join(',') || 'empty'}), ${gs.shipped} shipped, clock ${Math.max(0, STAGES[gs.stage].ticks - gs.stageT)}`
-                        : `road: ${gs.ents.filter((e) => e.state === 'run').length} cars, ${gs.oils.length} slicks, boat ${gs.boat.state}@${gs.boat.y.toFixed(0)}`,
+                        : STAGES[gs.stage].kind === 'river'
+                            ? (inBridge(gs)
+                                ? `bridge: ${gs.ents.filter((e) => e.state === 'run' && e.type === 'rubble').length} rubble, launch in ${Math.max(0, STAGES[gs.stage].bridgeTicks - gs.stageT)}`
+                                : `river: ${gs.ents.filter((e) => e.state === 'run').length} on the water, clock ${Math.max(0, STAGES[gs.stage].ticks - gs.stageT)} to the far bank`)
+                            : `road: ${gs.ents.filter((e) => e.state === 'run').length} cars, ${gs.oils.length} slicks, boat ${gs.boat.state}@${gs.boat.y.toFixed(0)}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
                 ],
                 actions: [

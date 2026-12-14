@@ -1,12 +1,13 @@
 // SPY HUNTER — the harness. No browser, a few seconds. This is the gate for
-// the issue's muscle ("faithful replica of the original arcade"): the two
-// stages are audited tick by tick as DATA before the autopilot ever drives
-// them — oil may never seal all three lanes, nothing may spawn inside a
-// wall, every stage must carry its supplies. Then the campaign runs for
-// real through the same step() the player drives, the score ledger is
-// recomputed from events the machine itself booked, and the slack rule
-// re-wins it with one fewer missile per crate, with NO missiles at all, and
-// with one fewer life.
+// the issue's muscle ("faithful replica of the original arcade"): the stages
+// are audited tick by tick as DATA before the autopilot ever drives them —
+// oil may never seal all three lanes, nothing may spawn inside a wall, every
+// stage must carry its supplies, the factory's line may never over-deliver,
+// and the bridge's rubble may never seal all three lanes (the oil law,
+// generalized). Then the campaign runs for real through the same step() the
+// player drives, the score ledger is recomputed from events the machine
+// itself booked, and the slack rule re-wins it with one fewer missile per
+// crate, with NO missiles at all, and with one fewer life.
 //
 //   npm run huntercheck
 //   npm run huntercheck -- --mutate   # re-break the load-bearing rules;
@@ -29,7 +30,7 @@ section('ROAD AUDIT (the script is projected, not trusted)')
 {
     for (let s = 0; s < STAGES.length; s++) {
         const st = STAGES[s]
-        if (st.kind === 'factory') continue   // the intermission has its own audit below
+        if (st.kind === 'factory' || st.kind === 'river') continue   // the intermissions have their own audits below
         const g = makeGame(s)
         let maxSeal = 0, sealedAt = -1, spawnInCar = 0, wallSpawn = 0
         for (let t = 0; t < st.ticks + 300; t++) {
@@ -69,7 +70,7 @@ section('ROAD AUDIT (the script is projected, not trusted)')
     }
     // every scripted car actually reaches the player's row
     for (let s = 0; s < STAGES.length; s++) {
-        if (STAGES[s].kind === 'factory') continue
+        if (STAGES[s].kind === 'factory' || STAGES[s].kind === 'river') continue
         const g = makeGame(s)
         const seen = new Set()
         for (let t = 0; t < STAGES[s].ticks + 300; t++) {
@@ -192,18 +193,183 @@ section('THE WEAPONS FACTORY (stage 2 of #7242: the line is projected, not trust
     }
 }
 
+// ------------------------------------------------- intermission two: bridge & river ----
+// #7242 stage 3: the bridge is projected as data before anyone drives it —
+// the oil law, generalized: the rubble may never seal all three lanes (a
+// sealed crossing is an execution, not a hazard). The river run carries the
+// same contract as the road: spawns match the script, the solids are solid
+// (the gun answers to THREATS, not to the water), the threats answer (mines
+// die to one chip, patrol boats chip before the kill books, and the boats
+// shoot back), the launch is booked and clears the bridge's world, the clock
+// ends the run — and the run has TEETH: a passive driver dies. An
+// intermission that cannot be won is a build failure; so is one that cannot
+// kill (that law belongs to the factory floor — the river run is the mission).
+section('INTERMISSION TWO — THE BRIDGE & THE RIVER (stage 3 of #7242)')
+{
+    const rivIdx = STAGES.findIndex((s) => s.kind === 'river')
+    ok(rivIdx >= 0, 'no river stage in STAGES — intermission two is missing')
+    const riv = STAGES[rivIdx]
+    ok(riv.bridgeTicks > 0 && riv.bridgeTicks < riv.ticks, `bridgeTicks ${riv.bridgeTicks} outside (0, ${riv.ticks}) — the intermission needs two acts`)
+    ok(riv.events.length >= 20, `the script carries ${riv.events.length} events — an intermission needs a real river`)
+    // the clock fires events in ARRAY order — an unsorted script spawns late
+    // (the stage-3 audit caught exactly that: a killer queued behind a later
+    // collapse spawned 30 ticks late and never finished its arc)
+    for (let i = 1; i < riv.events.length; i++) {
+        ok(riv.events[i].t >= riv.events[i - 1].t, `the river script is unsorted at index ${i} (t=${riv.events[i].t} after ${riv.events[i - 1].t}) — the clock fires in array order`)
+    }
+    const KNOWN = new Set(['laker', 'rambler', 'sweeper', 'killer', 'traffic', 'heli', 'supporter', 'collapse', 'log', 'rock', 'mine', 'patrol'])
+    for (const ev of riv.events) ok(KNOWN.has(ev.type), `the river script fires unknown type '${ev.type}' — the sim would spawn a ghost`)
+    const collapses = riv.events.filter((e) => e.type === 'collapse')
+    ok(collapses.length >= 3, `the bridge gets ${collapses.length} collapses — the demolition is the act, it needs a script`)
+    for (const ev of collapses) ok(LANES.includes(ev.x), `a collapse fired off-lane (x=${ev.x}) — rubble in the walls is not demolition`)
+    ok(riv.events.some((e) => e.type === 'supporter' && e.crate === 'missile'), 'the river carries no missile crate — the supply contract is broken')
+    ok(riv.events.some((e) => e.type === 'mine') && riv.events.some((e) => e.type === 'patrol'), 'the river carries no threats — "dodge, shoot, reach the end" needs things to shoot')
+    // spawns stay on the water (data level: every non-heli event spawns in the lanes)
+    for (const ev of riv.events) {
+        if (ev.type === 'heli') continue   // the heli flies over the bank — its spawn line is the sky
+        ok(ev.x > ROAD_L + 12 && ev.x < ROAD_R - 12, `stage ${rivIdx + 1}: a ${ev.type} spawned at x=${ev.x} — off the water`)
+    }
+
+    // the whole intermission, projected cold: the launch books once at
+    // bridgeTicks and clears the bridge's world, the spawns match the script,
+    // every type reaches the driving row, the gunboat stays in its river, the
+    // rubble never seals three lanes, and the clock ends the run in a win
+    {
+        const g = makeGame(rivIdx)
+        const seenIds = new Set()
+        const spawns = new Map()           // script type -> distinct ents observed
+        const reached = new Set()          // script types that reached the driving row
+        let launches = 0, launchTick = -1, clears = 0, boatFires = 0, rubbleAfterLaunch = -1
+        let maxSeal = 0, sealedAt = -1
+        for (let t = 0; t < riv.ticks + CFG.bannerTicks + 60 && !g.end; t++) {
+            g.player.invuln = 99   // the ghost is a camera, not a casualty
+            step(g, {})
+            for (const e of g.ents) {
+                // the script says collapse; the water says rubble — one name
+                const type = e.type === 'rubble' ? 'collapse' : e.type
+                if (!seenIds.has(e.id)) {
+                    seenIds.add(e.id)
+                    spawns.set(type, (spawns.get(type) || 0) + 1)
+                }
+                if (e.state === 'run' && e.y > PY - 30) reached.add(type)
+            }
+            // the bridge seal law: rubble in the commit window (the oil
+            // audit's window) — how many lanes are blocked at once?
+            const win = g.ents.filter((e) => e.type === 'rubble' && e.state === 'run' && e.y > PY - 120 && e.y < PY - 20)
+            const blocked = LANES.filter((lx) => win.some((e) => Math.abs(e.x - lx) < 16))
+            if (blocked.length > maxSeal) { maxSeal = blocked.length; sealedAt = t }
+            for (const e of g.events) {
+                if (e.type === 'launch') { launches++; launchTick = g.stageT; rubbleAfterLaunch = g.ents.filter((x) => x.type === 'rubble').length }
+                if (e.type === 'stageclear') clears++
+                if (e.type === 'boatfire') boatFires++
+            }
+            g.events.length = 0
+        }
+        ok(launches === 1 && launchTick === riv.bridgeTicks, `the launch booked ${launches} time(s) at stageT ${launchTick} — exactly once, at bridgeTicks`)
+        ok(rubbleAfterLaunch === 0, `${rubbleAfterLaunch} rubble ent(s) survived the launch — the scene swap must clear the bridge's world`)
+        const want = new Map()
+        for (const ev of riv.events) want.set(ev.type, (want.get(ev.type) || 0) + 1)
+        for (const [type, n] of want) ok(spawns.get(type) === n, `the river spawned ${spawns.get(type) || 0}/${n} scripted ${type} — spawns must match the script`)
+        for (const [type] of want) ok(reached.has(type), `stage ${rivIdx + 1}: scripted ${type} never reached the driving row`)
+        ok(maxSeal <= 2, `the bridge sealed ${maxSeal} lanes at t=${sealedAt} — a three-wide seal is an execution, not a hazard`)
+        ok(maxSeal === 2, `the double drop never sealed two lanes (max ${maxSeal}) — the demolition's drama is data, and the data says two`)
+        ok(boatFires === 0 && g.boat.state === 'gone', `the gunboat fired ${boatFires} time(s) inside intermission two — it stays in its river`)
+        ok(clears === 1 && g.end === 'win' && g.stage === rivIdx, `the intermission booked ${clears} clear(s), end=${g.end} stage=${g.stage} — the clock must end the run in a win on the last stage`)
+    }
+
+    // the solids are solid and the threats answer — hand-placed, in the river
+    // act, with the script held silent (spawnIdx at the end): the gun chews
+    // the mine, chips the patrol's armor before the kill books, and CANNOT
+    // touch the river itself
+    {
+        const g = makeGame(rivIdx)
+        g.stageT = riv.bridgeTicks + 1
+        g.spawnIdx = riv.events.length
+        g.player.x = 112
+        const rock = { id: 'i2-rock', type: 'rock', x: 112, y: 60, vy: 0, t: 0, hp: 1, state: 'run' }
+        const mine = { id: 'i2-mine', type: 'mine', x: 112, y: 40, vy: 0, t: 0, hp: 1, state: 'run' }
+        const patrol = { id: 'i2-patrol', type: 'patrol', x: 112, y: 20, vy: 0, t: 0, hp: 2, state: 'run', fire: 9999 }
+        g.ents.push(rock, mine, patrol)
+        let solidHits = 0, mineKill = false, patrolChips = 0, patrolKill = false
+        for (let t = 0; t < 400 && !(mineKill && patrolKill); t++) {
+            g.player.invuln = 99
+            step(g, { f: true })
+            for (const e of g.events) {
+                if ((e.type === 'hit' || e.type === 'kill') && e.kind === 'rock') solidHits++
+                if (e.type === 'kill' && e.kind === 'mine') mineKill = true
+                if (e.type === 'hit' && e.kind === 'patrol') patrolChips++
+                if (e.type === 'kill' && e.kind === 'patrol') patrolKill = true
+            }
+            g.events.length = 0
+        }
+        ok(solidHits === 0 && rock.state === 'run', `the gun chewed the river itself (${solidHits} hit(s) on a rock) — solids are dodged, not shot`)
+        ok(mineKill, 'the gun never destroyed a mine — the vulcan has no purpose on the water')
+        ok(patrolChips >= 1 && patrolKill, `the patrol boat's armor never fell (chips=${patrolChips}) — a hp-2 boat must chip before the kill books`)
+    }
+
+    // the patrol boats shoot back — one aimed shot per pass (the interval
+    // must fit the pass at 4.4 px/tick, or the boat sails past silent)
+    {
+        const g = makeGame(rivIdx)
+        g.stageT = riv.bridgeTicks + 1
+        g.spawnIdx = riv.events.length
+        g.player.invuln = 99
+        g.ents.push({ id: 'i2-patrolfire', type: 'patrol', x: 112, y: -20, vy: 4.4, t: 0, hp: 2, state: 'run', fire: CFG.patrolFire })
+        let fires = 0
+        for (let t = 0; t < 60; t++) { step(g, {}); fires += g.events.filter((e) => e.type === 'patrolfire').length; g.events.length = 0 }
+        ok(fires >= 1, 'the patrol boat sailed past silent — the river run is "dodge, shoot", and the boats must shoot first')
+    }
+
+    // water rules: oil refuses on the moving river and spends nothing; smoke
+    // works there (it answers to patrol fire); the bridge is the road's last
+    // crossing, so road weapons work ON it
+    {
+        const g = makeGame(rivIdx)
+        g.stageT = riv.bridgeTicks + 1
+        g.spawnIdx = riv.events.length
+        g.rack = 3
+        step(g, { f: true })
+        ok(g.oils.length === 0 && g.oilAmmo === CFG.oilStart, 'oil fired on the moving river — the current washes it away; it must refuse and spend nothing')
+        g.rack = 2
+        step(g, { f: true })
+        ok(g.smokes.length === 1 && g.smoke === CFG.smokeStart - 1, 'smoke refused on the river — the cloud answers to patrol fire there')
+        const g2 = makeGame(rivIdx)
+        g2.rack = 3
+        step(g2, { f: true })
+        ok(g2.oils.length === 1 && g2.oilAmmo === CFG.oilStart - 1, 'oil refused on the bridge — the bridge is the road, and road weapons are road weapons')
+    }
+
+    // the run has teeth: a passive driver (cold wheel, cold trigger) dies.
+    // Deterministic — the sim never rolls a die, so this pin is a number.
+    {
+        const g = makeGame(rivIdx)
+        let deaths = 0
+        for (let t = 0; t < riv.ticks + 200 && !g.end; t++) {
+            step(g, {})
+            deaths += g.events.filter((e) => e.type === 'death').length
+            g.events.length = 0
+        }
+        ok(deaths >= 1, 'intermission two killed NOBODY with the wheel cold — "dodge, shoot, reach the end" is theatre without teeth')
+    }
+}
+
 // --------------------------------------------------------- the campaign run ----
 section('THE CAMPAIGN (autopilot = attract demo) + LEDGER')
 const t0 = Date.now()
 let ledger = 0
 let facKills = 0
+let riverKills = 0
+let launches = 0
 const clears = []
 const FAC_KINDS = new Set(Object.keys(FAC_TYPES))
+const RIVER_KINDS = new Set(['mine', 'patrol'])
 const r = plan({
     onEvent: (e) => {
         if (e.type === 'kill' || e.type === 'crate' || e.type === 'dist' || e.type === 'stageclear') ledger += e.pts
         if (e.type === 'stageclear') clears.push(e.stage)
         if (e.type === 'kill' && FAC_KINDS.has(e.kind)) facKills++
+        if (e.type === 'kill' && RIVER_KINDS.has(e.kind)) riverKills++
+        if (e.type === 'launch') launches++
     },
 })
 const solveMs = Date.now() - t0
@@ -214,13 +380,18 @@ ok(r.receipts.missilesFired >= 1, 'the proven run fired ZERO missiles — the sl
 ok(r.receipts.crates >= 1, 'the proven run caught no crate — the Supporter is theatre')
 ok(r.game.score === ledger, `score ledger lies: score says ${r.game.score}, events say ${ledger}`)
 ok(r.game.stage === STAGES.length - 1 && r.game.end === 'win', 'did not finish on the last stage with a win')
-// the campaign passes THROUGH the factory: the intermission is not skipped
-// by the proven run, and the autopilot actually shoots the line
+// the campaign passes THROUGH the factory AND intermission two: the
+// intermissions are not skipped by the proven run, the autopilot actually
+// shoots the line, and the car actually becomes a boat on the river
 {
     const facIdx = STAGES.findIndex((s) => s.kind === 'factory')
+    const rivIdx = STAGES.findIndex((s) => s.kind === 'river')
     ok(clears.includes(facIdx), `the proven run never cleared the factory intermission (clears: ${clears.join(',')})`)
+    ok(clears.includes(rivIdx), `the proven run never cleared intermission two (clears: ${clears.join(',')})`)
     ok(clears.length === STAGES.length, `the campaign booked ${clears.length} stage clears across ${STAGES.length} stages`)
     ok(facKills >= 5, `the autopilot destroyed only ${facKills} factory weapons — the line was not really shot`)
+    ok(riverKills >= 3, `the autopilot destroyed only ${riverKills} river threats — the run was not really fought`)
+    ok(launches >= 1, 'the proven run never launched — the car stayed a car on the river')
 }
 
 // ---------------------------------------------------------------- determinism ----
@@ -617,6 +788,54 @@ if (MUT) {
         return ships === 0   // baseline: the first weapon cannot reach the chute in 200 ticks
     }
     tryMut('facShipX=0 (everything ships the instant it spawns)', flat({ facShipX: 0 }), shipProbe)
+    // #7242 stage 3: intermission two's load-bearing rules — the rubble
+    // actually falls, the patrol boats actually shoot, the launch actually
+    // comes before the end.
+    const rivIdxMut = STAGES.findIndex((s) => s.kind === 'river')
+    const rubbleProbe = () => {
+        const g = makeGame(rivIdxMut)
+        for (let t = 0; t < 400; t++) { g.player.invuln = 99; step(g, {}) }
+        // the DISPLACEMENT is the fall: rubble must reach the driving row
+        return g.ents.some((e) => e.type === 'rubble' && e.y > PY - 30)
+    }
+    tryMut('rubbleV=0 (the bridge never falls)', flat({ rubbleV: 0 }), rubbleProbe)
+    const patrolFireProbe = () => {
+        const g = makeGame(rivIdxMut)
+        g.stageT = STAGES[rivIdxMut].bridgeTicks + 1
+        g.spawnIdx = STAGES[rivIdxMut].events.length
+        g.player.invuln = 99
+        g.ents.push({ id: 'mut-patrolfire', type: 'patrol', x: 112, y: -20, vy: 4.4, t: 0, hp: 2, state: 'run', fire: CFG.patrolFire })
+        let fires = 0
+        for (let t = 0; t < 60; t++) { step(g, {}); fires += g.events.filter((e) => e.type === 'patrolfire').length; g.events.length = 0 }
+        return fires >= 1
+    }
+    tryMut('patrolFire=inf (the river goes quiet)', flat({ patrolFire: 1e9 }), patrolFireProbe)
+    // the launch must come BEFORE the end — a stage-data mutant needs its own
+    // save/restore (tryMut's flat() only patches CFG)
+    {
+        const riv = STAGES[rivIdxMut]
+        const save = riv.bridgeTicks
+        const launchProbe = () => {
+            const g = makeGame(rivIdxMut)
+            let launches = 0, launchTick = -1
+            for (let t = 0; t < riv.ticks + 60 && !g.end; t++) {
+                g.player.invuln = 99
+                step(g, {})
+                for (const e of g.events) if (e.type === 'launch') { launches++; launchTick = g.stageT }
+                g.events.length = 0
+            }
+            // the river run must EXIST before the clock ends it: the launch
+            // books at bridgeTicks, strictly inside the stage
+            return launches === 1 && launchTick < riv.ticks - 60
+        }
+        const base = launchProbe()
+        ok(base === true, `mutation harness broken: baseline for 'bridgeTicks=ticks' is not the expected true`)
+        riv.bridgeTicks = riv.ticks
+        const v = launchProbe()
+        riv.bridgeTicks = save
+        console.log(`  mut bridgeTicks=ticks (the launch never comes): ${v === true ? 'SURVIVED (BAD)' : 'caught by the audit'}`)
+        ok(v !== true, 'bridgeTicks=ticks SURVIVED — a check stopped touching the launch')
+    }
 }
 
 // #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at

@@ -48,11 +48,20 @@ export const CFG = {
     facLineV: 0.55,                        // px/tick the line feeds the chute
     facSpawnX: -18,                        // weapons enter off-screen left, as parts
     facShipX: 234,                         // past this the line has shipped them
+    // the river run (#7242 stage 3): rubble falls at its own rate (a mutant
+    // that stops it must turn the audit red), and the patrol boats keep their
+    // own rhythm — the river fights back, unlike the factory floor. The
+    // patrol closes at 4.4 px/tick, so its window (y 10..152) is ~32 ticks:
+    // the interval must fit inside one pass or the boat sails past silent.
+    rubbleV: 3.2,
+    patrolFire: 24,
     points: {
         laker: 350, rambler: 400, sweeper: 600, killer: 750,
         traffic: 50, heli: 800, boat: 1000, bonus: 2000, crate: 250, stage: 1000,
         // the factory roster: the enemy's own hardware, built against you
         rocket: 400, tank: 600, chopper: 800, speedboat: 700,
+        // the river roster: what the water carries against you
+        mine: 300, patrol: 900,
     },
     distPer: 160, distPts: 5,
 }
@@ -71,8 +80,26 @@ export const FAC_TYPES = {
     speedboat: { hp: 2, pts: 700 },
 }
 
-// the intermission test — one place says what a factory stage is
+// The river roster (#7242 stage 3): what the water carries. SOLID things are
+// the river itself — the gun answers to threats, not to the water: you dodge
+// logs and rocks (and the bridge's own rubble), you shoot mines and patrol
+// boats. hp/pts are the ledger's, like FAC_TYPES.
+export const RIVER_TYPES = {
+    log: { solid: true },
+    rock: { solid: true },
+    rubble: { solid: true },
+    mine: { hp: 1, pts: 300 },
+    patrol: { hp: 2, pts: 900 },
+}
+export const isSolidType = (t) => RIVER_TYPES[t] != null && RIVER_TYPES[t].solid === true
+
+// the intermission tests — one place says what each intermission is
 export const isFactory = (g) => STAGES[g.stage] != null && STAGES[g.stage].kind === 'factory'
+export const isRiver = (g) => STAGES[g.stage] != null && STAGES[g.stage].kind === 'river'
+// intermission two's two acts: the bridge (the road's last crossing, under
+// demolition) and the river run (the car becomes a boat), split at bridgeTicks
+export const inBridge = (g) => isRiver(g) && g.stageT < STAGES[g.stage].bridgeTicks
+export const inRiver = (g) => isRiver(g) && g.stageT >= STAGES[g.stage].bridgeTicks
 
 const E = (g, type, x, y, vy, extra = {}) => {
     const e = { id: `${type}-${uid++}`, type, x, y, vy, t: 0, hp: 1, state: 'run', ...extra }
@@ -82,7 +109,11 @@ const E = (g, type, x, y, vy, extra = {}) => {
 
 export function makeGame(stage = 0) {
     uid = 0
-    const fac = STAGES[stage] != null && STAGES[stage].kind === 'factory'
+    // the gunboat stays in its river for either intermission — `gone` for the
+    // whole factory floor and the whole bridge/river run, so nothing targets
+    // or fires it there (the river run has its own patrol boats, as data)
+    const inter = STAGES[stage] != null &&
+        (STAGES[stage].kind === 'factory' || STAGES[stage].kind === 'river')
     return {
         tick: 0, stage, stageT: 0, spawnIdx: 0, d: 0, distMark: 0,
         score: 0, lives: CFG.life, missiles: 0, gunUp: false,
@@ -95,9 +126,7 @@ export function makeGame(stage = 0) {
         // the factory's assembly line (#7242 stage 2): weapons in build, and
         // the booked count of the ones the line shipped to the enemy
         line: [], shipped: 0,
-        // the gunboat stays in its river during an intermission — `gone` for
-        // the whole factory stage, so nothing targets or fires it there
-        boat: { type: 'boat', state: fac ? 'gone' : 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 },
+        boat: { type: 'boat', state: inter ? 'gone' : 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 },
         events: [],
         end: null,
     }
@@ -132,7 +161,24 @@ function spawnScripted(g) {
         else if (ev.type === 'traffic') E(g, 'traffic', ev.x, -24, 5.8)
         else if (ev.type === 'heli') E(g, 'heli', ev.x, -18, 1.35, { vx: ev.vx, bombs: ev.bombs, fire: 18 })
         else if (ev.type === 'supporter') E(g, 'supporter', ev.x, H + 20, -1.5, { crate: ev.crate })
+        // intermission two (#7242 stage 3): the bridge's demolition and the
+        // river's own traffic. One spawn path, one clock — the acts are just
+        // t values: bridge events fire below bridgeTicks, river events above.
+        else if (ev.type === 'collapse') spawnCollapse(g, ev.x)
+        else if (ev.type === 'log') E(g, 'log', ev.x, -20, CFG.scroll + 0.4, { vx: ev.vx || 0.4 })
+        else if (ev.type === 'rock') E(g, 'rock', ev.x, -20, CFG.scroll)
+        else if (ev.type === 'mine') E(g, 'mine', ev.x, -20, CFG.scroll)
+        else if (ev.type === 'patrol') E(g, 'patrol', ev.x, -20, 4.4, { fire: CFG.patrolFire })
     }
+}
+
+// The demolition: a span falls AHEAD of the car and lands as rubble — solid,
+// lane-blocking, scrolling at CFG.rubbleV. Data, never dice: the audit
+// projects that the rubble may never seal all three lanes (the oil law,
+// generalized to the bridge).
+function spawnCollapse(g, x) {
+    E(g, 'rubble', x, -30, CFG.rubbleV, { hp: 1e9 })
+    g.events.push({ type: 'collapse', x: Math.round(x) })
 }
 
 // The factory's line, fired off the intermission clock: every scripted weapon
@@ -219,9 +265,11 @@ function fireSmoke(g, p) {
 
 // Oil layer: a slick behind the car. Wheeled enemies that touch it spin once
 // per slick — the player's own oil contract, mirrored onto the road. A road
-// weapon like smoke: no wheeled enemies on the factory floor, so no firing.
+// weapon like smoke: no wheeled enemies on the factory floor, so no firing —
+// and the river washes it away: a slick on moving water is not a trap, so it
+// refuses to fire there and spends nothing.
 function fireOil(g, p) {
-    if (isFactory(g) || g.oilAmmo <= 0) return false
+    if (isFactory(g) || inRiver(g) || g.oilAmmo <= 0) return false
     g.oilAmmo--
     g.oils.push({ x: p.x, y: PY + 18, w: 38, vy: CFG.scroll, hit: false, mine: true })
     g.events.push({ type: 'oilpop', left: g.oilAmmo })
@@ -268,8 +316,15 @@ function tickPlayer(g, inp) {
     }
     p.x = Math.max(12, Math.min(210, p.x))
     // the factory floor is safe: the walls and the verge are road hazards,
-    // and the intermission is the breather between road sections
-    if (!isFactory(g)) {
+    // and the intermission is the breather between road sections. The river
+    // run is not safe — but its banks CLAMP the hull: no wall deaths there,
+    // the water's contents are the danger. The bridge is the road's last
+    // crossing: road rules (the wall is the water under the railing).
+    if (isFactory(g)) {
+        // nothing to do — the floor is the breather
+    } else if (inRiver(g)) {
+        p.x = Math.max(30, Math.min(194, p.x))
+    } else {
         if (p.x < 16 || p.x > 204) damage(g, 'wall')
         if (onRoad(p.x)) p.offT = 0
         else {
@@ -323,6 +378,11 @@ function stepEnts(g) {
         e.t++
         e.y += e.vy
         if (e.vx) e.x += e.vx
+        // the log rides the current, and the current hugs the banks
+        if (e.type === 'log' && (e.x < ROAD_L + 13 || e.x > ROAD_R - 13)) {
+            e.x = Math.max(ROAD_L + 13, Math.min(ROAD_R - 13, e.x))
+            e.vx = -e.vx
+        }
         if (e.type === 'supporter' && e.crate === null && e.y < -20) e.state = 'dead'
         if (e.y > H + 30 || e.y < -40) { e.state = 'gone'; continue }
         // your oil stole its control: it wobbles, tracks nothing, fires
@@ -353,12 +413,14 @@ function stepEnts(g) {
             p.x += edge * CFG.pitPush
             if (g.tick % 18 === 0) g.events.push({ type: 'pit', dir: edge })
         }
-        if (e.type === 'killer' && g.phase === 'drive') {
+        // the killer and the river's patrol boat both fire back — the river
+        // run is "dodge, SHOOT, reach the end", and the boats shoot first
+        if ((e.type === 'killer' || e.type === 'patrol') && g.phase === 'drive') {
             e.fire--
             if (e.fire <= 0 && e.y > 10 && e.y < PY - 30 && !p.dead) {
-                e.fire = 55
+                e.fire = e.type === 'patrol' ? CFG.patrolFire : 55
                 g.eshots.push({ x: e.x, y: e.y + 14, vx: 0, vy: 3.1 })
-                g.events.push({ type: 'killerfire', x: Math.round(e.x), y: Math.round(e.y) })
+                g.events.push({ type: e.type === 'patrol' ? 'patrolfire' : 'killerfire', x: Math.round(e.x), y: Math.round(e.y) })
             }
         }
         if (e.type === 'heli') {
@@ -419,10 +481,12 @@ function stepShots(g) {
     }
     // gun bullets only answer to things on the road — the boat lives in the
     // river and never once has been hit by a road cannon (that is what the
-    // missiles are for, and huntercheck pins this)
+    // missiles are for, and huntercheck pins this). On the river run the gun
+    // answers to THREATS, not to the water: solids (log, rock, rubble) are
+    // dodged, not shot.
     for (const s of g.shots) {
         for (const e of g.ents) {
-            if (e.state !== 'run' || e.type === 'supporter') continue
+            if (e.state !== 'run' || e.type === 'supporter' || isSolidType(e.type)) continue
             if (Math.abs(s.y - e.y) < 14 && Math.abs(s.x - e.x) < 11) {
                 s.y = -99
                 e.hp--
@@ -461,11 +525,12 @@ function stepShots(g) {
         }
     }
     // missiles home on any vehicle the gun cannot reach — cars, heli, boat —
-    // and on the factory's line when the intermission is up
+    // on the factory's line when the intermission is up, and on the river's
+    // threats; the water itself (solids) is not a target
     for (const m of g.missilesFly) {
         let best = null, bd = 1e9
         for (const e of g.ents) {
-            if (e.state !== 'run' || e.type === 'supporter') continue
+            if (e.state !== 'run' || e.type === 'supporter' || isSolidType(e.type)) continue
             const dd = Math.hypot(e.x - m.x, e.y - m.y)
             if (dd < bd) { bd = dd; best = e }
         }
@@ -498,7 +563,7 @@ function stepShots(g) {
     g.missilesFly = g.missilesFly.filter((m) => m.y > -20 && m.y < H + 20 && m.x > -20 && m.x < W + 20)
     for (const m of g.missilesFly) {
         for (const e of g.ents) {
-            if (e.state !== 'run') continue
+            if (e.state !== 'run' || isSolidType(e.type)) continue
             if (Math.abs(m.y - e.y) < 14 && Math.abs(m.x - e.x) < 12) {
                 m.y = 1e9
                 e.hp = 0
@@ -579,16 +644,26 @@ function stepStage(g) {
             }
         }
         g.stageT++
+        if (isRiver(g) && g.stageT === STAGES[g.stage].bridgeTicks) {
+            // the launch: the bridge ends, the car becomes a boat — the scene
+            // swap is booked, never silent, and the bridge's world ends with
+            // it (the river's own traffic starts firing from its own t values)
+            g.ents.length = 0
+            g.eshots.length = 0
+            g.events.push({ type: 'launch' })
+        }
         if (isFactory(g)) spawnFactory(g)
         else spawnScripted(g)
         if (g.stageT >= STAGES[g.stage].ticks) {
-            if (isFactory(g)) {
+            if (isFactory(g) || isRiver(g)) {
                 // the clock runs out: the intermission is over, back to the
-                // road. No bonus crossing here — that one belongs to the road.
+                // road. No bonus crossing here — that one belongs to the
+                // road. On the last stage the intermission ends the campaign:
+                // the run is complete.
                 g.score += CFG.points.stage
                 g.events.push({ type: 'stageclear', pts: CFG.points.stage, stage: g.stage })
-                g.phase = 'banner'
-                g.bannerT = 0
+                if (g.stage >= STAGES.length - 1) { g.end = 'win'; g.phase = 'done' }
+                else { g.phase = 'banner'; g.bannerT = 0 }
             } else {
                 g.phase = 'bonus'
                 g.bonusT = 0
@@ -627,8 +702,9 @@ function stepStage(g) {
             g.player.lock = 0
             g.boat = { type: 'boat', state: 'run', y: -20, t: 0, vy: 0.9, respawnAt: 0 }
             g.line.length = 0            // the line belongs to the intermission it fed
-            // entering the intermission: the gunboat stays in its river
-            if (isFactory(g)) { g.boat.state = 'gone'; g.shipped = 0 }
+            // entering an intermission: the gunboat stays in its river
+            if (isFactory(g) || isRiver(g)) { g.boat.state = 'gone' }
+            if (isFactory(g)) g.shipped = 0
             g.smokes.length = 0           // the cloud belongs to the road it was laid on
             g.phase = 'drive'
             g.events.push({ type: 'stage', stage: g.stage })
