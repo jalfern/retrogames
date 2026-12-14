@@ -627,8 +627,21 @@ export function paintBedrock(ctx, W, top, H, pits, t) {
 
 // tiny knight glyph for the lives row
 export function lifeGlyph(ctx, x, y, col) {
-    px(ctx, x, y + 2, 7, 3, col)
-    px(ctx, x + 2, y, 3, 2, '#c8c8d8')
-    px(ctx, x - 2, y + 3, 2, 1, col)
-    px(ctx, x + 7, y + 3, 2, 1, col)
+    // #7356 gap 5: the life count read as one purple ribbon — the old glyph's
+    // 11px footprint overlapped the next life's at the 10px HUD pitch, and a
+    // flat fill gave each life no structure of its own. Now it speaks the rider
+    // sprite's language (lit crest, wing over the back, head with eye, beak,
+    // lit crown over the mount colour over an ink belly line) inside an 8px
+    // slot, so the pitch leaves a sky gap between lives and the count reads at
+    // a glance. Paint-only.
+    const lit = '#c8c8d8'
+    const ink = '#101018'
+    px(ctx, x + 4, y, 2, 1, lit)            // crest catch-light, swept back
+    px(ctx, x + 1, y + 1, 2, 2, col)        // wing raised over the back
+    px(ctx, x + 4, y + 1, 3, 2, col)        // head
+    px(ctx, x + 5, y + 2, 1, 1, ink)        // eye
+    px(ctx, x + 7, y + 2, 1, 1, '#f8d800')  // beak
+    px(ctx, x + 1, y + 3, 6, 1, lit)        // lit shoulder crown
+    px(ctx, x + 1, y + 4, 6, 1, col)        // mount body
+    px(ctx, x + 1, y + 5, 6, 1, ink)        // belly shadow line
 }
