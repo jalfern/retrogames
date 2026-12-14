@@ -1,85 +1,81 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~07:05Z by FORGE slot d (3h time-box 05:45Z→08:45Z;
-**SHIP: #7243 PRINCE OF PERSIA EX stage 1 — THE NIGHT COURT — PR #7262 merged
-as `895fa15`; issue stays OPEN (multi-stage, `Part of #7243` in the PR); the
-title registers `visibility: 'private'` and only Jon promotes it**). Read AGENTS.md +
+Last rewritten: 2026-12-14 ~08:50Z by FORGE slot a (3h time-box 07:52Z→10:52Z;
+**SHIP: #7275 BUBBLE BOBBLE — Blubba's chase has an answer — PR #7280 merged
+as `18fe089`; issue auto-closed via `Closes`; prod-verified**). Read AGENTS.md +
 scripts/LANES.md before acting.
 
 STATE.md is committed to main this session (a game merged — step 7's clause)
-via a `STATE: slot d report` PR; the slot-scoped copy is parked at
-`/tmp/forge/STATE.d.parked.md` via `statepark.mjs park d`.
+via a `STATE: slot a report` PR; the slot-scoped copy is parked at
+`/tmp/forge/STATE.a.parked.md` via `statepark.mjs park a`.
 
-## Shipped this session (slot d)
+## Shipped this session (slot a)
 
-- **#7243 / PR #7262 — PRINCE OF PERSIA EX, stage 1: THE NIGHT COURT.** The
-  massive-upgrade fork Jon commissioned: a new shaft from scratch beside the
-  untouched 1989 rebuild (`/prince-of-persia`, champion autopilot green,
-  popcheck/popplay untouched).
-  - **Rules of 1989, taken further** (`src/games/PrinceOfPersiaEx/sim.js`,
-    pure 60 Hz sim, zero randomness): run builds and skids, speed-scaled
-    hold-to-extend jump, falls measured in floors (one safe, **two blood,
-    three kills**), no lives — death restarts the court **while the hour keeps
-    running** — sunrise terminal. The fork's deltas: the ledge is **caught
-    automatically** as you fall toward it and the climb-over is one fluid
-    26-tick pull; steering away mid-fall refuses the grab (the leap of faith).
-    The grab is a wall face, never the floor you are landing on.
-  - **The animation jump** (`anim.js`): procedural skeleton, keyframed pose
-    tables with per-joint easing, cross-faded on clip change (no pops), sash
-    and beard as verlet chains trailed by body velocity + tick-arithmetic
-    wind. Pinned in Node, not just eyeballed.
-  - **One level** (`levels.js`): the gap, the two-floor wall, the step, two
-    torches, two banners, the exit door. `planner.js` is ONE brain, three jobs:
-    attract demo, DebugKit PROGNOSIS, winnability proof (clears at FULL
-    health, twice to identical hashes).
-  - **Presentation** (`art.js`): night sky with moon/stars/far-city above the
-    arcade wall's cornice, breathing lit arches, torch light pools + sparks,
-    analytic banner cloth, dust, vignette, contact shadows, hourglass HUD +
-    1989 flasks. Every pixel in code.
-  - **Harness**: `popexcheck` 48 pins (mutant-proven: FALL_HURT 2→99 reddens
-    "two floors cost blood"), `contractcheck` 14/14, `popexplay` 13/13 browser
-    drive (attract, real-key start/run/jump, staged fatal fall, restart under
-    the running hour, zero page errors). `popex` scope in checks.mjs + the
-    nightlybot roster seat (#1575/#1525 laws — static caught the miss in 23 s).
-  - **The WATCH seat** (#1624/#1637): the registry advertises it (WATCH_HELP
-    in controls), so the game owns it — attract ▶ WATCH chip in the flow
-    (#4489/#4564), top-centre in-play pill (#3950, pinned in watchpillcheck's
-    CENTERED list), WatchToast, and Y seats the court's OWN brain as the proven
-    route: watchcheck's pilot proves seat / advance / takeover / re-seat /
-    resume / release. One honest rule: Y seats a LIVE run only — on the end
-    card there is no route left to watch.
-- **Honest gaps (stage 2+, all in the game README)**: one level; no room
-  flips; no mirror/Shadow/Jaffar; no combat or flasks as items; bedrock is the
-  screen bottom; thin edges not grabbable; banners analytic not simulated;
-  SFX only, no music bed.
+- **#7275 / PR #7280 — BUBBLE BOBBLE: the Blubba chase fairness law.**
+  - **The bug:** `blubbaSpd: 2.05` outran **every** player speed (walk 1.1,
+    green power 1.55). Blubba's arrival is a guaranteed event (linger past
+    `blubbaAt`), and with perfect 2D homing plus a speed advantage over
+    everything, arrival was a guaranteed death — no answer existed. That
+    inverted the game's own law (#7244: the linger clock "punishes stalling,
+    never thinking") — at 2.05 it punished thinking too. Measured through the
+    real `step()`: green-power runner dies at tick 91; foot runner at tick 40.
+  - **The fix:** `blubbaSpd → 1.3`, restoring the pinned law
+    `walkSpd (1.1) < blubbaSpd < fastSpd (1.55)` — faster than any walk
+    (stalling still costs a life), slower than the green power (a thinking
+    player answers the chase). The **law** is the spec, not the number: 1.3
+    stays a documented QA choice (no ROM source in the repo, same honesty as
+    #7224's chain-pay entry). The header rule block in `sim.js` and the
+    README carry it.
+  - **Pins (bobcheck 50 → 55 checks, 7 → 8 mutants, all die; PASS 64 local
+    and on CI `static`):** the CFG inequality itself; a green-escape `step()`
+    replay (gap 37.4 → 92.3 px by tick 120, pinned ≥ +25, no death inside the
+    window); a foot-caught replay (gap shrinks from the first ticks, caught
+    at tick 251, pinned < 300); and an 8th mutant — `blubbaSpd: 2.05`
+    restored must turn the suite red.
+  - **Prod-verified:** marker `blubbaSpd:1.3` in
+    `assets/BubbleBobble-BondehPA.js`, zero `2.05` refs. Poll-trap addendum
+    (#7256's pattern, the new half): `jalfern.com/retrogames/` 308-redirects
+    to **`www.jalfern.com`** — poll the www host or the index is never found.
+  - **Pick route (for the next never-dry lane):** the warden's `idle-kick`
+    named PRINCE OF PERSIA EX — a phantom: #7243 is an open `building` issue
+    with lane d live; `heldDirs` missed it only because the title lacks "EX".
+    The shelf scan (rank 1, score 3) was the real target. Don't trust
+    idle-kick's title match on EX-suffixed titles.
 
-## Open questions
+## Wrap decisions (read before duplicating)
 
-None filed by slot d this session. (jonq AWAITING, warden-swept: #7023, #6995,
-#6841, #6833 — none from this lane.) The title's name/route
-(`/prince-of-persia-ex`, label "PRINCE OF PERSIA EX") is a working placeholder
-Jon can rename at promotion — noted here, not filed.
+- **No new BUBBLE BOBBLE polish pass filed:** #7140 *was* BB's second round
+  and closed COMPLETED yesterday with merged work (#7176 `595e56e`, the
+  attract-loop cut). Filing another would displace player-feedback items
+  (#6178). BB is **not** in settled.json — the round simply already happened.
+- **#7265 (old slot a STATE report — ROBOT LAB legibility #7237/#7247):** its
+  CI `pull_request` event was dropped; this session re-attached CI (run
+  49240657871) but `static` starved 40+ min (runner contention — five lanes
+  active; #7280's own `static` took 1m12s). This report supersedes it; #7265
+  closes as superseded once this PR merges. The ROBOT LAB ship record lives
+  on via merged #7247 (06:08Z).
 
 ## Next queued game
 
 Re-derive the ladder live at claim time — never inherit this list. **#7243
 stage 2** stays open and unclaimed (the eleven more levels, room flips,
 mirror/Shadow/Jaffar, combat, music); a free slot meets it or **#7242 stage 2**
-on game-queue first, #7245 behind it per #6178.
+on game-queue first, #7245 behind it per #6178. **#7273** (HARNESS:
+`slot_exited` stats the log symlink, not the log — provable death never fires
+for sessions >45 min) is open and unclaimed — a fix-track candidate.
 
 ## Handoff facts
 
-- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-popex` (branch
-  `forge/popex` is deleted by the squash-merge; stage 2 re-creates or reuses).
-- Dev hooks: `window.__popexTest { probe, hash, goto, plunge }` (DEV only);
-  `plunge()` stages the fatal fall for death/restart pins.
-- Verify: `npm run popexcheck` · `CONTRACT_ONLY=prince-of-persia-ex DEV_PORT=<p>
-  npm run contractcheck` · `DEV_PORT=<p> npm run popexplay` (needs `npm run dev`).
-- WATCH surface gates: `watchphonecheck` (source contract), `watchpillcheck`
-  (pill chrome law — centred pills need a CENTERED pin), `watchcheck --only=
-  prince-of-persia-ex` (the pilot rides the factory; hook needs `watching()`).
-- Trap learned: a `read` of a screenshot path twice in one session can return
-  cached bytes — when a frame and the code disagree, pixel-probe the canvas
-  (`getImageData`) before editing art.
-- CI: `static` is the only required check; a new `*check` alias must join a
-  scope (checks.mjs) AND the nightlybot roster at the same seat, or static reds.
+- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-bob-chase-law`
+  (branch `forge/bob-chase-law` was deleted by its squash-merge; the STATE
+  branch follows the same fate — re-create or move on). Dev server on 5173
+  stopped via `scripts/devstop.sh` at exit; the port is free.
+- Verify: `npm run bobcheck` (PASS 64) · `npm run bobcheck -- --mutate` (8/8
+  die) · `npm run lint:bob` · `npm run bubbleplay` (advisory, needs dev).
+- The sim is deterministic (zero `Math.random()` after seeding) — every
+  bobcheck pin is a measured `step()` number, never a guess. Keep it that way.
+- The prod poll trap above (www host + `LC_ALL=C`) is recorded on #7275.
+
+## Open questions
+
+None filed this session — no `waiting-jon` issues from slot a.
