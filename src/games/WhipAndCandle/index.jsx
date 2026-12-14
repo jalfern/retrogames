@@ -1,0 +1,386 @@
+// WHIP & CANDLE — the arcade shell over ./sim.js (the pure, audited
+// simulation) and ./planner.js (the autopilot that scripts the attract demo).
+// 256x240, Graymount Keep palette: stone, torchlight, the curse on the
+// candle. Keyboard and touch share one code path; the sim owns the hall, the
+// whip tiers and the score — this file only paints and listens.
+// Verify with `npm run whipcandlecheck` (Node, no browser).
+
+import React, { useEffect, useRef, useState } from 'react'
+import PauseOverlay from '../../components/PauseOverlay'
+import VirtualControls from '../../components/VirtualControls'
+import AttractMessage from '../../components/AttractMessage'
+import { rumble } from '../../components/gamepadMap'
+import { MESSAGES, PRESS } from './attract.js'
+import { GAMES } from '../../config/games'
+import { audioController } from '../../utils/AudioController'
+import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
+import { fitFill } from '../../utils/fitCanvas'
+import { makeGame, step, stateHash, W, H, FIXED_DT } from './sim.js'
+import { plan } from './planner.js'
+import { SFX } from './sounds.js'
+import { paintWorld, paintHud, text5, textWidth } from './art.js'
+
+const SIM_MS = FIXED_DT
+
+const WhipAndCandleGame = () => {
+    const stageRef = useRef(null)
+    const [screen, setScreen] = useState('attract')
+    const [paused, setPaused] = useState(false)
+    const [finalInfo, setFinalInfo] = useState(null)
+    const screenRef = useRef('attract')
+    const pausedRef = useRef(false)
+    const overAtRef = useRef(0)
+
+    useEffect(() => {
+        const wrap = stageRef.current
+        if (!wrap) return undefined
+        const setSc = (s) => { screenRef.current = s; setScreen(s) }
+
+        const canvas = document.createElement('canvas')
+        canvas.dataset.whipcandleStage = '1'
+        canvas.width = W
+        canvas.height = H
+        canvas.className = 'block'
+        canvas.style.imageRendering = 'pixelated'
+        canvas.style.touchAction = 'none'
+        wrap.appendChild(canvas)
+        const ctx = canvas.getContext('2d')
+        ctx.imageSmoothingEnabled = false
+
+        let gs = null
+        let demo = null
+        let contractSeed = 0
+        let raf = 0, last = 0, acc = 0
+        let keys = { l: false, r: false, down: false, whip: false, jump: false }
+        let shake = 0
+        let flash = 0
+        let popups = []
+        let parts = []
+        let topScore = 0
+        try { topScore = Number(localStorage.getItem('arcade.whip-candle.top') || 0) || 0 } catch { /* private mode */ }
+
+        const playSfx = (id) => {
+            const recipe = SFX[id]
+            if (!recipe) return
+            for (const v of recipe) {
+                if (v.k === 'tone') audioController.playTone(v.f, v.d, v.w, v.v)
+                else if (v.k === 'sweep') audioController.playSweep(v.f0, v.f1, v.d, v.w, v.v)
+                else if (v.k === 'noise') audioController.playNoise(v.d, v.v)
+                else if (v.k === 'fanfare') audioController.playFanfare()
+                else if (v.k === 'death') audioController.playDeath()
+            }
+        }
+
+        const say = (m, c = '#f8d800') => { popups.push({ x: W / 2, y: 66, msg: m, ttl: 70, col: c }) }
+
+        const burst = (x, y, col, n = 10) => {
+            for (let i = 0; i < n; i++) {
+                const a = (i / n) * Math.PI * 2
+                parts.push({ x, y, vx: Math.cos(a) * (0.8 + (i % 3) * 0.4), vy: Math.sin(a) * (0.8 + (i % 3) * 0.4) - 0.5, ttl: 22 + (i % 3) * 6, col })
+            }
+        }
+
+        const handleEvents = (s, audible) => {
+            while (s.events.length) {
+                const e = s.events.shift()
+                if (e.t === 'whip') {
+                    if (audible) playSfx(e.tier >= 2 ? 'whip3' : e.tier === 1 ? 'whip2' : 'whip1')
+                } else if (e.t === 'jump') {
+                    if (audible) playSfx('jump')
+                } else if (e.t === 'candle') {
+                    burst(s.candle.x, s.candle.y - 8, '#a058e0', 12)
+                    burst(s.candle.x, s.candle.y - 8, '#f0e6d2', 6)
+                    shake = 6
+                    say('THE CURSE BREAKS', '#a058e0')
+                    if (audible) playSfx('candle')
+                } else if (e.t === 'heart') {
+                    burst(s.player.x, s.player.y - 14, '#f83600', 8)
+                    say('HEART +1', '#f87858')
+                    if (audible) playSfx('heart')
+                } else if (e.t === 'hurt') {
+                    // the whip landed on the bonewright
+                    burst(s.skeleton.x, s.skeleton.y - 16, '#e8e0c8', 8)
+                    shake = 5
+                    if (audible) playSfx('skelhit')
+                } else if (e.t === 'skeldead') {
+                    burst(s.skeleton.x, s.skeleton.y - 12, '#e8e0c8', 16)
+                    shake = 12
+                    flash = 8
+                    rumble(300, 1)
+                    say('BONEWRIGHT DOWN', '#e8e0c8')
+                    if (audible) playSfx('skeldead')
+                } else if (e.t === 'throw') {
+                    if (audible) playSfx('throw')
+                } else if (e.t === 'axegone') {
+                    if (audible) playSfx('axegone')
+                } else if (e.t === 'hit') {
+                    burst(s.player.x, s.player.y - 14, '#e84a2e', 8)
+                    shake = 10
+                    flash = 6
+                    if (audible) playSfx('hurt')
+                } else if (e.t === 'die') {
+                    shake = 14
+                    flash = 10
+                    rumble(400, 1)
+                    if (audible) playSfx('die')
+                } else if (e.t === 'respawn') {
+                    if (audible) playSfx('respawn')
+                } else if (e.t === 'win') {
+                    if (audible) playSfx('win')
+                    say('HALL CLEARED', '#58f878')
+                }
+            }
+        }
+
+        const finish = (s) => {
+            if (!s.end) return
+            audioController.stopMusic()
+            if (s.score > topScore) {
+                topScore = s.score
+                try { localStorage.setItem('arcade.whip-candle.top', String(topScore)) } catch { /* private mode */ }
+            }
+            overAtRef.current = performance.now()
+            setFinalInfo({ score: s.score, win: s.phase === 'won', reason: s.end.reason, top: topScore })
+            setSc('over')
+        }
+
+        const startPlay = () => {
+            gs = makeGame()
+            parts = []
+            popups = []
+            shake = 0
+            flash = 0
+            setFinalInfo(null)
+            setSc('play')
+            audioController.startMusic('underground')
+            playSfx('banner')
+        }
+
+        const buildDemo = () => { demo = makeGame() }
+
+        // ---------------------------------------------------- paint ----
+        const paint = () => {
+            ctx.save()
+            if (shake > 0) {
+                ctx.translate(((shake * 7919) % 5) - 2, ((shake * 104729) % 5) - 2)
+                shake--
+            }
+            ctx.fillStyle = '#000'
+            ctx.fillRect(-4, -4, W + 8, H + 8)
+            const s = screenRef.current === 'attract' ? demo : gs
+            if (!s) { ctx.restore(); return }
+            paintWorld(ctx, s, s.tick)
+            paintHud(ctx, s, topScore)
+            // particles
+            parts = parts.filter((p) => p.ttl > 0)
+            for (const p of parts) {
+                p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.ttl--
+                ctx.fillStyle = p.col
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2)
+            }
+            // popups
+            popups = popups.filter((p) => p.ttl > 0)
+            for (const p of popups) {
+                p.y -= 0.25; p.ttl--
+                text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, p.y, p.ttl > 30 ? p.col : '#787878', 2)
+            }
+            if (flash > 0) {
+                ctx.fillStyle = `rgba(248,56,0,${flash / 26})`
+                ctx.fillRect(0, 0, W, H)
+                flash--
+            }
+            ctx.restore()
+        }
+
+        // ---------------------------------------------------- frame ----
+        const frame = (ts) => {
+            raf = requestAnimationFrame(frame)
+            if (!last) last = ts
+            const ft = Math.min(ts - last, 250)
+            last = ts
+            if (pausedRef.current) return
+            if (contractHoldsLoop()) acc = 0
+            else {
+                acc += ft
+                while (acc >= SIM_MS) {
+                    acc -= SIM_MS
+                    if (screenRef.current === 'attract' && demo) {
+                        step(demo, plan(demo))
+                        handleEvents(demo, false)
+                        if (demo.end) buildDemo()
+                    } else if (screenRef.current === 'play' && gs) {
+                        if (!gs.end) {
+                            step(gs, {
+                                left: keys.l, right: keys.r, down: keys.down,
+                                a: keys.whip, b: keys.jump,
+                            })
+                            handleEvents(gs, true)
+                        }
+                        finish(gs)   // also catches an end set outside the loop (contract step)
+                    }
+                }
+            }
+            paint()
+        }
+
+        // ---------------------------------------------------- input ----
+        const onDown = (e) => {
+            const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
+            if (code === 'Question') {
+                if (screenRef.current === 'play') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current) }
+                return
+            }
+            if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
+            const sc = screenRef.current
+            if (sc === 'attract') {
+                startPlay()
+                return
+            }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current < 800) return
+                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(); return }
+                setSc('attract'); buildDemo(); return
+            }
+            if (pausedRef.current) return
+            if (code === 'ArrowLeft') keys.l = true
+            else if (code === 'ArrowRight') keys.r = true
+            else if (code === 'ArrowDown') keys.down = true
+            else if (code === 'Space') keys.whip = true
+            else if (code === 'KeyX') keys.jump = true
+        }
+        const onUp = (e) => {
+            if (e.code === 'ArrowLeft') keys.l = false
+            else if (e.code === 'ArrowRight') keys.r = false
+            else if (e.code === 'ArrowDown') keys.down = false
+            else if (e.code === 'Space') keys.whip = false
+            else if (e.code === 'KeyX') keys.jump = false
+        }
+        const onPointer = () => {
+            const sc = screenRef.current
+            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current < 800) return
+                startPlay()
+                return
+            }
+        }
+
+        window.addEventListener('keydown', onDown)
+        window.addEventListener('keyup', onUp)
+        window.addEventListener('pointerdown', onPointer)
+
+        const resize = () => {
+            const r = wrap.getBoundingClientRect()
+            if (!r.width || !r.height) return
+            const s = fitFill(W, H, r.width - 8, r.height - 60)
+            canvas.style.width = `${W * s}px`
+            canvas.style.height = `${H * s}px`
+        }
+        window.addEventListener('resize', resize)
+
+        buildDemo()
+        resize()
+        raf = requestAnimationFrame(frame)
+
+        // ---------------------------------------------------- DEV ----
+        if (import.meta.env.DEV) {
+            window.__whipCandleTest = {
+                probe: () => {
+                    const s = screenRef.current === 'attract' ? demo : gs
+                    return {
+                        screen: screenRef.current,
+                        tick: s.tick, phase: s.phase, end: s.end || null,
+                        playerX: Math.round(s.player.x), playerHp: s.player.hp,
+                        skelX: Math.round(s.skeleton.x), skelHp: s.skeleton.hp,
+                        candle: s.candle.alive, hearts: s.hearts, score: s.score,
+                        hash: stateHash(s),
+                    }
+                },
+                start: () => startPlay(),
+                hash: () => (gs ? stateHash(gs) : 0),
+                gameTime: () => (gs ? gs.tick / 60 : 0),
+                simSleep: (secs) => new Promise((res) => {
+                    const target = gs ? gs.tick + Math.round(secs * 60) : 0
+                    const iv = setInterval(() => {
+                        if (!gs || gs.tick >= target || screenRef.current !== 'play') { clearInterval(iv); res() }
+                    }, 16)
+                }),
+            }
+            exposeGame({
+                id: 'whip-candle',
+                buttons: ['left', 'right', 'down', 'a', 'b'],
+                reset: (seed) => {
+                    contractSeed = seed >>> 0
+                    gs = makeGame()
+                    parts = []; popups = []; shake = 0; flash = 0
+                    keys = { l: false, r: false, down: false, whip: false, jump: false }
+                    setSc('play')
+                },
+                tick: (pad) => {
+                    if (!gs || gs.end) return
+                    step(gs, { left: !!pad.left, right: !!pad.right, down: !!pad.down, a: !!pad.a, b: !!pad.b })
+                    handleEvents(gs, false)
+                },
+                state: () => ({
+                    tick: gs.tick, score: gs.score, done: !!gs.end,
+                    seed: contractSeed, phase: gs.phase,
+                    playerX: Math.round(gs.player.x), playerHp: gs.player.hp,
+                    skelX: Math.round(gs.skeleton.x), skelHp: gs.skeleton.hp,
+                    candle: gs.candle.alive, hearts: gs.hearts, lives: gs.lives,
+                    hash: stateHash(gs),
+                }),
+                canvas: () => canvas,
+                snapshot: () => JSON.parse(JSON.stringify(gs)),
+                restore: (s) => { gs = s },
+            })
+        }
+
+        exposeFeedbackState(() => ({ tick: gs ? gs.tick : 0, score: gs ? gs.score : 0, done: !!gs && gs.end != null, phase: gs ? gs.phase : 'attract' }))
+
+        return () => {
+            unexposeFeedbackState()
+            audioController.stopMusic()
+            if (import.meta.env.DEV) { if (window.__whipCandleTest) delete window.__whipCandleTest; unexposeGame() }
+            window.removeEventListener('keydown', onDown)
+            window.removeEventListener('keyup', onUp)
+            window.removeEventListener('pointerdown', onPointer)
+            window.removeEventListener('resize', resize)
+            cancelAnimationFrame(raf)
+            canvas.remove()
+        }
+    }, [])
+
+    const handleResume = () => { setPaused(false); pausedRef.current = false }
+    const play = screen === 'play'
+
+    return (
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
+
+            {screen === 'attract' && (
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                    <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
+                    <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
+                </div>
+            )}
+
+            {screen === 'over' && finalInfo && (
+                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
+                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.win ? 'text-yellow-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.win ? 'HALL CLEARED' : finalInfo.reason === 'time' ? 'THE CLOCK DIED' : 'THE VIGIL FALLS'}</h2>
+                    <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
+                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? 'the bonewright is dust' : finalInfo.reason === 'time' ? 'the torch-clock ran out' : 'Graymount keeps its dead'}</p>
+                    <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>
+                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                </div>
+            )}
+
+            {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'WHIP & CANDLE')} onResume={handleResume} />}
+            <VirtualControls
+                visible={play && !paused}
+                secondAction={{ label: 'JUMP', code: 'KeyX' }}
+            />
+        </div>
+    )
+}
+
+export default WhipAndCandleGame

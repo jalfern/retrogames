@@ -1,0 +1,93 @@
+// WHIP & CANDLE — the sound table. The whip cracks in three registers (tap
+// snaps high and thin, hold growls, full charge tears); the cursed candle
+// shatters into a curse sigh; the heart chimes on the catch; bones crack and
+// crumble; the axe arcs with a metallic whiff and lands as a clink. Deaths
+// read as a falling thud, the win as the fanfare, the hall lost as the dirge.
+// Pure data — the shell plays recipes voice by voice.
+//
+// Recipes are lists of voices (the AudioController primitives):
+//   { k:'tone',  f, d, w, v }   { k:'sweep', f0, f1, d, w, v }
+//   { k:'noise', d, v }         { k:'fanfare' }   { k:'death' }
+
+export const SFX = {
+    // tap lash: a thin snap
+    whip1: [
+        { k: 'noise', d: 0.04, v: 0.07 },
+        { k: 'sweep', f0: 900, f1: 320, d: 0.06, w: 'sawtooth', v: 0.05 },
+    ],
+    // held lash: a growling crack
+    whip2: [
+        { k: 'noise', d: 0.06, v: 0.09 },
+        { k: 'sweep', f0: 700, f1: 220, d: 0.1, w: 'sawtooth', v: 0.07 },
+    ],
+    // full charge: the tear — low body under a high rip
+    whip3: [
+        { k: 'noise', d: 0.09, v: 0.12 },
+        { k: 'sweep', f0: 1200, f1: 180, d: 0.14, w: 'sawtooth', v: 0.08 },
+        { k: 'tone', f: 110, d: 0.07, w: 'square', v: 0.09 },
+    ],
+    // the cursed candle breaks: glass into a curse sigh
+    candle: [
+        { k: 'tone', f: 1568, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'noise', d: 0.08, v: 0.08 },
+        { k: 'sweep', f0: 800, f1: 140, d: 0.24, w: 'triangle', v: 0.07 },
+    ],
+    // the heart caught: two rising chimes
+    heart: [
+        { k: 'tone', f: 660, d: 0.07, w: 'square', v: 0.08 },
+        { k: 'tone', f: 990, d: 0.11, w: 'square', v: 0.08 },
+    ],
+    // bone takes the whip: a crack under a thud
+    skelhit: [
+        { k: 'tone', f: 180, d: 0.05, w: 'square', v: 0.1 },
+        { k: 'noise', d: 0.05, v: 0.08 },
+    ],
+    // the bonewright is down: the crumble
+    skeldead: [
+        { k: 'noise', d: 0.16, v: 0.12 },
+        { k: 'sweep', f0: 320, f1: 70, d: 0.22, w: 'triangle', v: 0.08 },
+    ],
+    // the axe leaves the hand: a metallic whiff
+    throw: [
+        { k: 'sweep', f0: 300, f1: 820, d: 0.1, w: 'sawtooth', v: 0.06 },
+        { k: 'noise', d: 0.04, v: 0.05 },
+    ],
+    // the axe lands: a steel clink
+    axegone: [
+        { k: 'tone', f: 1240, d: 0.04, w: 'square', v: 0.06 },
+        { k: 'tone', f: 1860, d: 0.05, w: 'triangle', v: 0.04 },
+    ],
+    // the keeper is hurt: a low thud under a fall
+    hurt: [
+        { k: 'tone', f: 100, d: 0.07, w: 'square', v: 0.1 },
+        { k: 'sweep', f0: 220, f1: 90, d: 0.13, w: 'sawtooth', v: 0.07 },
+    ],
+    // a life spent: the fall
+    die: [
+        { k: 'sweep', f0: 400, f1: 60, d: 0.3, w: 'triangle', v: 0.09 },
+        { k: 'noise', d: 0.12, v: 0.07 },
+    ],
+    // back at the door: a rising clear tone
+    respawn: [
+        { k: 'sweep', f0: 220, f1: 660, d: 0.14, w: 'square', v: 0.06 },
+    ],
+    // the jump: a short blip
+    jump: [
+        { k: 'sweep', f0: 300, f1: 520, d: 0.07, w: 'square', v: 0.05 },
+    ],
+    // the hall is cleared: the fanfare
+    win: [
+        { k: 'fanfare' },
+        { k: 'tone', f: 1568, d: 0.22, w: 'square', v: 0.08 },
+    ],
+    // the Vigil falls: the dirge
+    lose: [
+        { k: 'death' },
+    ],
+    // the banner: one rising clear tone
+    banner: [
+        { k: 'sweep', f0: 440, f1: 880, d: 0.12, w: 'square', v: 0.05 },
+    ],
+}
+
+export const SFX_IDS = Object.keys(SFX)

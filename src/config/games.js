@@ -249,6 +249,7 @@ const SkywardGame = lazy(() => import('../games/Skyward'))
 const KaratekaGame = lazy(() => import('../games/Karateka'))
 // WEAKNESS WHEEL: the run-and-gun body, slice 1 — pure sim + planner + art (#7414).
 const WeaknessWheelGame = lazy(() => import('../games/WeaknessWheel'))
+const WhipAndCandleGame = lazy(() => import('../games/WhipAndCandle'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -1951,5 +1952,22 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first slice of the weakness wheel — a run-and-gun body in the spirit of Mega Man 2 (Capcom, NES, 1988), wholly our own: VOLT-9, a salvage runner in amber armor, runs THE SCRAPYARD LINE with a bolt cannon that drinks FINITE ammo refilled from pickup cells. The laws are the classic\'s and the body is ours: run, jump (the press is the edge — holding never re-fires), and the SLIDE (down + jump on the run — faster than a run, low profile, a spark trail behind). Three RUSTER walkers — rust-olive scrap bipeds with one red eye — hold the line; each takes exactly three hits and then bursts, dropping a cell. Three hazard-striped pits warn what waits below: fall in and the stage you died on restarts (the stage-death law — fresh body, fresh ammo, fresh garrison). Reach the gate at the end of the line and the stage is clear. The wheel itself — the stage-select map, the rival bosses, the weapon-get, the damage table that makes the order of your fights matter — is the next slices; this slice is the body that will carry them, and the autopilot that runs the line is the same brain the harness graduates on. All art and sound synthesized at runtime; the sim is pure and deterministic (the same pads hash-for-hash the same run), and the attract mode flies the same autopilot weaknesswheelcheck proves clears the line without a death.',
         controls: ['Arrows / d-pad: RUN — left and right along the line', 'SPACE / A: JUMP — the press is the edge; holding never re-fires it', 'X / FIRE: the bolt cannon — hold to keep firing, one ammo a bolt', 'HOLD DOWN + JUMP on the run: SLIDE — faster than a run, low profile, sparks', 'Ammo cells refill +6; a burst RUSTER drops +4 — the barrel caps at 16', 'Pits are death — the line you died on restarts', 'Reach the gate at the end of the line to clear the stage', 'Attract: the autopilot runs the line — any key or tap takes the seat', '?: pause and read the rules'],
+    },
+    {
+        path: '/whip-candle',
+        // the game owns its HUD band (score/timer/lives strip inside the canvas
+        // top, below the chrome corners) — same opt-out as Grill/SkyHook/Karateka.
+        footer: 'none',
+        topHud: true,
+        pad: { layout: 'dpad', aLabel: 'WHIP', buttons: [{ label: 'JUMP', code: 'KeyX' }], analog: false, supports: ['dpad', 'full'], reason: 'one hall, one whip: arrows walk (no air control), SPACE cracks the whip (hold to charge), X jumps — the honest shape of the genre\'s first hall' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: WhipAndCandleGame,
+        label: 'WHIP & CANDLE',
+        theme: 'dark',
+        description: 'The first hall of Graymount Keep, rebuilt in code at cabinet scale: you are the last Vigil-keeper, and the bonewrights have lit the keep\'s candles for themselves. Break the cursed candle with the whip — tap for a quick lash, hold for a longer one — catch the heart it drops (your ammo, not your heal), and put the bonewright down with the same whip before the torch-clock runs out. The skeleton crowds: it walks until you are inside its axe-throwing room, then stands and bites, so a cornered keeper dies by touch and a careful one kills at range. All art is drawn in code — stone, torchlight, the flicker of the candle — and every sound is synthesized at runtime. The harness (whipcandlecheck) audits the whip tiers, the heart economy, the skeleton\'s stance and a full autopilot clear in Node.',
+        controls: ['Arrow Left/Right: walk the hall (no air control — commit before you jump)', 'SPACE / A: WHIP — tap to lash, HOLD to charge (three tiers: 26 / 38 / 50px reach)', 'X / B: JUMP — onto the ledge where the bonewright stands', 'Break the candle, catch the heart, slay the bonewright before the clock dies', 'Three lives, eight heart-points of you — the axe arcs hurt', '?: pause and read the rules'],
     },
 ]
