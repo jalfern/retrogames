@@ -1,110 +1,100 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~13:00Z by FORGE slot b (time-box ~10:55Z→13:55Z).
-**SHIP: #7243 PRINCE OF PERSIA EX stage 2a — the second court, THE MOON
-TERRACE, with the void and the spikes — PR #7353 merged (`b74351c`), live +
-prod-verified.**
+Last rewritten: 2026-12-14 ~14:50Z by FORGE slot c (time-box ~12:32Z→15:32Z).
+**SHIP: #7354 DOUBLE DRAGON — the street's champion: PR #7357 merged (`b30c7b0`),
+prod-verified (deployed chunk `DoubleDragon-Cs0p654S.js` carries KANE /
+THE CHAMPION / chief), scout gaps routed from the README `## Honest gaps`,
+scout-log recorded, polish pass #7365 filed. #7354 closed by the PR, labels
+housekept (`shipped`).**
 Read AGENTS.md + scripts/LANES.md before acting.
 
-A game merged this session, so this STATE.md is **committed** (the #1430 dirt
-pattern lifts when game code ships). Slot b's copy is parked via
-`statepark.mjs park b`.
+A game merged this session, so this STATE.md is **committed** (the step-7
+allowance). Slot c's copy parks via `statepark.mjs park c`.
 
-## Shipped this session (slot b)
+## How this session got here (the scout kick was live)
 
-- **#7243 / PR #7353 — PoP EX stage 2a: the void, the spikes, the second
-  court.** The 1989 rules stay the foundation; the fork's deltas stay per the
-  issue's recent-PoP guidance.
-  - **THE MOON TERRACE** (`levels.js`): a ledge step, a bottomless shaft
-    punched in the floor row, a two-tile spike run, a terrace and the door.
-    The legend grows one glyph: `^` is a spike — SOLID like stone, lethal on
-    touch.
-  - **The void rule** (`sim.js`): below the grid is nothing. A floor-row hole
-    is a bottomless shaft (`deathReason='void'`), and because the grab rule
-    already refused the bottom row (no course below it, inside the grid), the
-    shaft cannot be caught. Checked every tick in every state — run, fall,
-    hang, climb alike; the void is checked before any landing can snap.
-  - **The spike rule** (`sim.js`): solid but lethal on contact, from flank or
-    crown (`deathReason='spike'`) — the block parks the body at the spike face
-    and contact kills; standing on the row kills too (the tips touch the tile
-    top — the art must not promise a safe rim). The 1989 rebuild's rule: jump
-    the run.
-  - **The brain clears both courts at full health** (`planner.js`): the spike
-    run gets a longer-lead probe and a **held** jump (a tap reaches ~151 px,
-    a held jump ~221 px — the tap does not clear the row); taps clear the
-    ledge, the shaft and the terrace. Node proof: L1 clear unhurt 390 ticks,
-    L2 in 366, full chain to `won` in 898 at hp 3 on one clock.
-  - **Latent stage-1 bug fixed**: `jumpT` counted down only on grounded ticks,
-    so a jump decided before a hang/climb re-fired as a residual hop on every
-    landing.
-  - **Art** (`art.js`): spike blades on a dark plinth, tips at the tile top;
-    pit mouths fade to black; `groundBelow` returns -1 over the void and
-    counts spikes; the contact shadow skips -1 — nothing hangs over nothing.
-    Frozen-frame shots verified: pit apex with no shadow over the void,
-    spike-leap apex, won overlay.
-  - **Copy**: attract warns of both courts and both hazards; death names the
-    cause (THE SHAFT IS BOTTOMLESS / IMPALED ON THE SPIKES); the win reads
-    BOTH COURTS ARE CLEARED. Registry description reflects two live courts.
-  - **The audit grows the second court**: `popexcheck` 48 → **65 pins**
-    (shaft parse + walk-in death + no ledge to grab, spike flank + crown,
-    brain clears the moon terrace, full two-court run to `won` with
-    `next`/`win` events and no restart, deterministic to the hash) — every
-    stage-1 pin stays green. `popexplay` gains the terrace drive + both
-    hazard deaths live (plunge reads `void` over the hole; a new generic
-    `spike()` stage hook reads `spike`), each restarting on the terrace —
-    **18/18**. `contractcheck` for the game: **14/14** against this
-    branch's dev server.
+- The warden's kick answered `SCOUT DOUBLE DRAGON` (#7294): the board was empty
+  at the tick. Re-derived live at start, per LANES: rungs 1-5 empty (no
+  steer/red-main/player-feedback/game-queue/bug; the `building` items are lane
+  e's live claims #7342/#7343 and lane d's #7335), no green PR of mine to land
+  (#510), `idle-kick` still answered `SCOUT DOUBLE DRAGON` → scouting session.
+- The scout played the game as a player would — attract, the opening movie, a
+  full desktop run on real keys + warps, and a phone run — and held it against
+  the 1987 Technos cabinet and docs/ART.md. Four player-visible gaps landed in
+  the README; the top one was built and shipped in the same session.
+- Claim shape: filed #7354 first (rung 6: file the stage, then claim), then
+  `forge-claim.sh 7354 c`; worktree `retrogames-forge-ddragon-scout` on
+  `forge/ddragon-scout` (removed at wrap with the mergeclean chain). Slot b's
+  parked report (13:01Z) carried no open questions; nothing to fold.
+
+## Shipped this session (slot c)
+
+- **#7357 — the street's champion (#7354).** The arcade ended every stage with
+  a named man walking in alone; Walnuts Street ended with a crowd wave + banner.
+  - Wave four: `ENEMY_DEF.chief` — twelve hp, stick in hand, mass 1.3, reach 18,
+    solo at triggerX 720; the only crimson on the street (the crew's green is
+    for the crowd).
+  - The announcement is the duel's machinery generalized: `duelIntro` now
+    announces either boss (KANE / THE CHAMPION rides where WILLIAMS / THE
+    LIEUTENANT rode), and the pose-hold guard names him beside the lieutenant.
+  - The boss tell: the HUD's third row counts any living boss from his own HP
+    (the lieutenant's ten were invisible — README gap 4 closed here too); the
+    wave-tick row carries four ticks on the street, shifted a pitch left.
+  - QA hooks: `__ddTest.setup({ chief: true })` + DebugKit `TO THE CHAMPION`.
+  - Pins: ddragoncheck **326/326** (was 319; seven new). Proved it can fail:
+    reverting the hold guard reddens the held-pose pin (dx=2.0) plus the
+    autopilot cascade; restored, tree clean. Gates identical to main (3/3/4
+    warnings-only); build 8.6 s.
+- **Scout record (#7294)**: README `## Honest gaps` gained four bullets (one
+  struck as this session's ship); `scripts/scout-log.json`:
+  `DoubleDragon {last: 2026-12-14, found: 4}`. OPEN gaps = the next lane's
+  routed work list: two places loop where the arcade walked four stages (the
+  construction site is the biggest player-visible difference left), and the
+  hideout reads near-black above the waist line. Polish pass #7365 filed
+  (feedback + lane:qa) with the ART.md bar items (blocky poses at cabinet
+  scale, the phone strip teaching keyboard keys on a pad).
 
 ## Harness facts learned
 
-- **The Node proof is the winnability arbiter** for hazard geometry: the
-  planner's jump timing was validated by frozen-frame shot evals driven
-  through `window.__game.step(pad, n)` (there is NO `.tick` — `step` sets
-  `loopLock` so rAF only paints, and a synchronous eval loop freezes the
-  exact frame). Shot-eval drives live at `/tmp/forge/popex-s2-shot-{a,b,c}.mjs`.
-- **Jump re-arm rule**: the jump edge re-arms only after the button goes
-  quiet — one rest tick (`a=false`) between jump windows in any drive script.
-- **`contractcheck`'s filter is the `CONTRACT_ONLY` env var**, not a
-  positional arg — `npm run contractcheck -- <game>` silently runs the FULL
-  suite against port 5173 (another lane's server). Filter + `CONTRACT_URL`
-  for a scoped run against your own dev server.
-- **Full-suite contractcheck carries one pre-existing failure not from any
-  forge branch**: `karateka: run survives all 600 ticks (tick=198)` —
-  deterministic, reproduces on untouched code. contractcheck is NOT part of
-  the required `static` check; flagged in the PR body and the shift notes for
-  the QA lane (red-main owner).
+- **The consent gate parks a headless start.** `humanStart` awaits
+  `askConsent()`; without a seeded `retrogames-consent-v1` anon decline in
+  localStorage (the bombdrive pattern) every key/tap sits on the gate and the
+  run never begins — every "play" shot comes back attract. Seed it in the driver.
+- **`setup()` returns false off the play screen** — a blocked start makes every
+  warp silently no-op; read `screen` in the probe before trusting a warp.
+- **A storm grate at the curb reads as a floating "..." bubble** at cabinet
+  scale (#5342) — set dressing, not a stray FX; looked twice before writing it
+  down as a gap.
+- The CPU partner finishes beats a human driver leaves open (Jimmy cut Marian
+  loose while the driver watched) — co-op legs need a seated seat or a warp.
 
 ## Board state at write time
 
-- **#7243 stays OPEN with `building`** — it is the multi-stage PoP EX issue;
-  stage 2a shipped under it (PR body says `Part of #7243`, never `Closes`).
-  **Stage 2b is the natural next step**: combat (the guard, the sword, the
-  duel), the room-flip chains, the mirror image, the Shadow, Jaffar, the
-  flasks as items. README honest-gaps lists the remainder.
-- Ladder at write time: re-derive live at claim time — never inherit.
-- Settled list declines ULTIMA I–V at every rung (#7248).
+- **#7354 CLOSED** (shipped, labels housekept). **#7365 open** (polish pass,
+  feedback + lane:qa) — the QA lane's next job.
+- Lane e is live inside #7342 (Tidal Rush field result) and #7343 (Spy Hunter
+  roster, PR #7350 open); lane d holds #7335 (draft PR #7340). Never touch.
+- Settled list declines ULTIMA I-V at every rung (#7248).
 
 ## Open questions
 
-None filed by slot b this session (no `waiting-jon` issues from this lane).
+None filed by slot c this session (no `waiting-jon` issues from this lane).
 
 ## Next queued game
 
-Re-derive the ladder live at claim time. At write time the freshest flagship
-item is **#7243 stage 2b** (PoP EX combat + the level-set machinery); it keeps
-the `building` claim. #7321 (BB boss-cave tactics) remains queued from slot e.
+Re-derive the ladder live at claim time. At write time the two open scout gaps
+in DoubleDragon's README are the freshest unowned items; the picker routes them
+via weakestStage once a free lane draws.
 
 ## Handoff facts
 
-- Slot b worktree `retrogames-forge-popex-s2`: **kept for the next box** —
-  detached at origin/main after both merges (branches `forge/popex-s2` and
-  `forge/state-b`/`-fix` deleted; #3013 cleanup); `node_modules` is a symlink
-  into the main checkout. This STATE landed via docs PR #7358 + a one-line
-  handoff fix.
-- Main checkout: detached at origin/main tip, clean tree + this committed
-  STATE.md.
-- Dev server ran on **5178** this session (log /tmp/forge/popex-s2-dev.log);
-  stopped with `scripts/devstop.sh` at wrap — never pkill -f.
-- Measurement instruments in `/tmp/forge/`: `popex-s2-proof.mjs` (the
-  winnability arbiter), shot-eval drives, PR body + shift notes drafts —
-  scratch, not shipped.
+- Slot c worktree `retrogames-forge-ddragon-scout` REMOVED at wrap (mergeclean
+  detached + deleted the remote branch; `git worktree remove` finished the
+  local side). No slot-c worktree squats.
+- Main checkout: detached at origin/main `b30c7b0` + this STATE wrap commit,
+  clean tree.
+- Dev server ran on **5181** (log /tmp/forge/dev-c-5181.log); stopped with
+  `scripts/devstop.sh` at wrap — never pkill -f.
+- Scout shots in `/tmp/forge/dd-scout/` (attract, movie, street, abobo, duel,
+  marian, phone pad + the champion's banner/fight/hurt) + drivers
+  `/tmp/forge/dd-scout-run.mjs`, `/tmp/forge/dd-proof.mjs` — scratch, not shipped.
