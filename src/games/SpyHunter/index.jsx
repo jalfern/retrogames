@@ -48,6 +48,9 @@ const SMOKE = ['#9aa0a6', '#c3c8ce', '#7d838a', '#aeb4ba']
 // the factory's pulse (#7242 stage 2): lower and mechanical — the road riff
 // stops at the gate, and the press keeps time underneath it
 const FAC_BASS = [62, 62, 70, 62, 55, 55, 62, 70]
+// the beat's count-up window (#7334): the MISSION COMPLETE tally climbs
+// 0 -> booked over these ticks, blips ride the climb, the chord lands on it
+const BEAT_COUNT = 120
 // the river run (#7242 stage 3): the channel is the road-side river's water,
 // widened to the screen — the SAME tones, so one pixel language covers both
 // (ART.md: palette coherence). The banks are the verge's earth, dried.
@@ -92,6 +95,11 @@ const SpyHunterGame = () => {
         let launchAt = -999        // the car became a boat, on the world clock (#7242 stage 3)
         let fanfareAt = -999       // the MISSION COMPLETE beat's fanfare, on the world clock (#7242 stage 4)
         let fanfareNote = 0
+        // the beat's tally climb (#7334): the booked score the count-up lands
+        // on, the blips fired so far, and where the sting's cadence stands
+        let beatScore = 0
+        let beatBlip = 0
+        let beatCadence = 0
         let demoReady = false
         const keys = { l: false, r: false, f: false, m: false, mEdge: false, wEdge: 0 }
         const evLog = []
@@ -167,6 +175,9 @@ const SpyHunterGame = () => {
                 else if (e.type === 'missioncomplete') {
                     fanfareAt = gs.tick
                     fanfareNote = 0
+                    beatScore = e.score   // the tally's target (#7334) — the score the beat booked
+                    beatBlip = 0
+                    beatCadence = 0
                     if (screenRef.current === 'play') {
                         localStorage.setItem('spyhunter.board', JSON.stringify([...board(), { score: e.score, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
                     }
@@ -234,9 +245,33 @@ const SpyHunterGame = () => {
             // the riff rests — four rising notes on the sim clock, one per 15
             // ticks, so pause freezes them mid-phrase
             if (gs.phase === 'mission') {
-                if (fanfareNote < 4 && gs.tick - fanfareAt >= fanfareNote * 15) {
+                const t = gs.tick - fanfareAt
+                if (fanfareNote < 4 && t >= fanfareNote * 15) {
                     audioController.playTone([523, 659, 784, 1047][fanfareNote], 0.24, 'square', 0.06)
                     fanfareNote++
+                }
+                // the tally's climb carries blips (#7334): a short tick per
+                // step while the number rises, pitch climbing with it — on the
+                // sim clock like the rest, so pause freezes the phrase mid-climb
+                if (t >= 18 && t < BEAT_COUNT && beatBlip < 17 && t >= 18 + beatBlip * 6) {
+                    audioController.playTone(700 + 600 * (t / BEAT_COUNT), 0.045, 'square', 0.03)
+                    beatBlip++
+                }
+                // the landing (#7334): a chord stab as the tally lands, then a
+                // quiet two-note tease so the drift reads as a breath before
+                // the loop, not dead air
+                if (t >= BEAT_COUNT && beatCadence === 0) {
+                    audioController.playTone(1047, 0.3, 'square', 0.05)
+                    audioController.playTone(1319, 0.3, 'square', 0.04)
+                    audioController.playTone(1568, 0.32, 'square', 0.035)
+                    audioController.playTone(262, 0.35, 'triangle', 0.05)
+                    beatCadence = 1
+                } else if (t >= 240 && beatCadence === 1) {
+                    audioController.playTone(392, 0.12, 'square', 0.028)
+                    beatCadence = 2
+                } else if (t >= 252 && beatCadence === 2) {
+                    audioController.playTone(523, 0.16, 'square', 0.028)
+                    beatCadence = 3
                 }
                 return
             }
@@ -1251,7 +1286,13 @@ const SpyHunterGame = () => {
                 const on = gs.phase === 'mission' && screenRef.current === 'play'
                 h.beat.style.opacity = on ? '1' : '0'
                 if (on) {
-                    if (h.beatscore) h.beatscore.textContent = `${gs.score} PTS`
+                    // the tally counts up arcade-style (#7334): 0 -> the score
+                    // the beat booked over the first ~2 s, ease-out landing on
+                    // the chord — the number moves, the moment has a shape
+                    const t = gs.tick - fanfareAt
+                    const p = Math.min(1, Math.max(0, (t - 15) / (BEAT_COUNT - 15)))
+                    const shown = Math.round(beatScore * (1 - (1 - p) * (1 - p)))
+                    if (h.beatscore) h.beatscore.textContent = `${shown} PTS`
                     if (h.beatloop) h.beatloop.textContent = `LOOP ${gs.loop + 2} NEXT`
                 }
             }
@@ -1297,6 +1338,7 @@ const SpyHunterGame = () => {
             evLog.length = 0; parts.length = 0
             launchAt = -999
             fanfareAt = -999; fanfareNote = 0
+            beatScore = 0; beatBlip = 0; beatCadence = 0
             keys.l = keys.r = keys.f = keys.m = keys.mEdge = false
             keys.wEdge = 0
             pendingRkRef.current = null
@@ -1473,6 +1515,7 @@ const SpyHunterGame = () => {
                     pendingRkRef.current = null
                     prevB = false; demoAt = 0
                     fanfareAt = -999; fanfareNote = 0
+                    beatScore = 0; beatBlip = 0; beatCadence = 0
                     setMode('play')
                 },
                 tick: (pad) => {
