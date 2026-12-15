@@ -283,6 +283,13 @@ export const ENEMY_DEF = {
     // the timesheets settles them with his fists. Every stage ends with one
     // named man walking in alone (#7354); the site's is MACK.
     foreman: { hp: 10, speed: 1.0, score: 1200, reach: 17, tall: 36, color: 'foreman' },
+    // #7526 the factory's closer — VANCE, THE MACHINIST: the man who signs the
+    // work orders settles them with his fists, bare-handed like the foreman and
+    // a touch tougher (the run's third place sits between the site and the
+    // hideout). Every stage ends with one named man walking in alone (#7354);
+    // the factory's is VANCE. His draw case (color 'machinist') lands with the
+    // wiring session — data first, green and additive.
+    vance: { hp: 11, speed: 1.0, score: 1350, reach: 18, tall: 37, color: 'machinist' },
 }
 
 export const WAVES = [
@@ -318,6 +325,42 @@ export const WAVES_S3 = [
     { triggerX: 620, spawns: [{ kind: 'duel', side: 'right', knife: true }] },
 ]
 export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : gs.stage === 3 ? WAVES_S3 : WAVES)
+
+// #7526 — the factory floor: the cabinet's third place (street → site →
+// FACTORY → hideout → rescue). DATA FIRST, green and additive: wavesFor() and
+// the progression still run street → site → hideout until the wiring session
+// inserts this table as gs.stage 3 and renumbers the hideout to 4.
+// The night shift in its own rotation — steel in the first pair of hands, the
+// mixed shift answers the alarm, the giant clears the aisle — and VANCE walks
+// in alone at the end (#7354's law holds on every stage). Two or three a wave:
+// the crowd law holds.
+//
+// WIRING MAP (sim.js @ fa25ea4, verified by grep — the next session's runway):
+//   wavesFor()          — stage 3 → WAVES_FACTORY, stage 4 → WAVES_S3
+//   makeBarrels(stage)  — stage 3 → factory props (own kind — press/oil drum;
+//                         art lands with them), stage 4 → the hideout crates
+//   enterStage3()       — becomes the factory entry; a new enterStage4() keeps
+//                         the hideout body (marian, banner 'stage4')
+//   progression (~1469)— stage 2 clears → factory entry; factory clears → enterStage4
+//   hideout keys on stage === 3 → 4: marian (1429), banner (1431-1432),
+//                         rescueReady (1449-1450), closer logic (1594),
+//                         rescue trigger (1656), mix(gs.stage) (1848)
+//   index.jsx           — the factory's banner text (its own announcement),
+//                         the machinist draw case for color 'machinist',
+//                         the factory background pass (presses, conveyor runs,
+//                         molten glow under grating — original per docs/ART.md,
+//                         never the arcade's)
+//   ddragoncheck.mjs    — 84 stage/WAVES references; the hideout laws that pin
+//                         stage === 3 (crates, marian, bannerKind 'stage3',
+//                         the duel walk) renumber to 4, THEN new factory laws:
+//                         traversable + winnable, VANCE walks in alone on the
+//                         last wave (#7354), crowd law two-or-three a wave.
+export const WAVES_FACTORY = [
+    { triggerX: 90, spawns: [{ kind: 'williams', side: 'right', whip: true }, { kind: 'williams', side: 'left' }] },
+    { triggerX: 340, spawns: [{ kind: 'amon', side: 'left', stick: true }, { kind: 'amon', side: 'right' }] },
+    { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left', knife: true }] },
+    { triggerX: 720, spawns: [{ kind: 'vance', side: 'right' }] },
+]
 
 // mulberry32 — the one seeded rng the sim consumes.
 export function mulberry32(seed) {
