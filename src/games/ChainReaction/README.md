@@ -1,4 +1,4 @@
-# CHAIN REACTION — the first chain (#7426, slice 1)
+# CHAIN REACTION — the classic's teeth (#7426, slice 2)
 
 A versus chain-builder in the spirit of Puyo Puyo (Sega, 1992) — the mechanics
 are the classic's, the body is ours: the JELLY SPRINGS, four invented blob
@@ -18,7 +18,14 @@ at runtime; no assets.
 - **The chain table** — `CHAIN_TABLE` in `sim.js` is pure pinned data: chain n
   pays `10 × popped × CHAIN_TABLE[n]` (×1, ×2, ×4, ×8, climbing to ×512).
 - **Versus** — you and the CPU race; a blocked spawn tops that side out and
-  ends the match. **No garbage is sent yet** (slice 2).
+  ends the match — and since slice 2 the stones can be the reason it is
+  blocked.
+- **The stone law** — a cleared chain sends `GARBAGE_TABLE[chain]` nuisance
+  stone to the opponent (1 for a single clear — a careful seat can no longer
+  outlive the pressure — up to 64 at chain 7+). Stone never pops on its own:
+  it only moves when a color pop touches it, and banked stone rises between
+  pairs through the lowest open column, heaving the floor. The attract demo
+  sends nothing — the proof stays a proof.
 - **The CPU is simple on purpose** — it wants the pop and nothing else (no
   height discipline, no chain lookahead, seeded jitter for tie-breaks). Its
   drops are deterministic per seed.
@@ -30,10 +37,12 @@ at runtime; no assets.
   (`index.jsx`) paints and listens. Fixed timestep `1000/60`, catch-up cap,
   `contractHoldsLoop` for the harness clock.
 - Phase machine per side: `spawn → fall → land → (pop → settle)* → spawn`.
-  The sim emits events (`land`, `pop` with cells+chain, `settle` with fall
-  distances, `topout`); `art.js` turns them into squash-and-stretch, the
-  gravity slide, the pop swell + particles, the chain callout and the shake —
-  juice never reaches `state()` or the hash.
+  The sim emits events (`land`, `pop` with cells+chain+stones, `settle` with
+  fall distances, `garbage`, `rise`, `topout`); `art.js` turns them into
+  squash-and-stretch, the gravity slide, the pop swell + particles, the chain
+  callout, the stone's matte cracked skin (no gloss, no crest, heavy lids) and
+  the rise heave + incoming-tide dots under the floor — juice never reaches
+  `state()` or the hash.
 - **The attract demo is a proof**: `DEMO_ROWS` is a hand-built well (six
   columns of triples, one trigger blob per column on row 8) and `DEMO_PLAN`
   is the scripted drop (slide two left, soft-drop). The trigger pair starts a
@@ -49,22 +58,19 @@ at runtime; no assets.
 ## Verify
 
 ```bash
-npm run chainreactioncheck          # 24 Node audits: laws, table, waterfall, ledger, determinism, winnability
-npm run chainreactioncheck -- --mutate   # five sim mutants — all must die
+npm run chainreactioncheck          # 35 Node audits: laws, tables, stone law, waterfall, ledger, determinism, winnability
+npm run chainreactioncheck -- --mutate   # seven sim mutants — all must die
 CONTRACT_ONLY=chain-reaction npm run contractcheck   # the contract drive (browser suite)
 ```
 
 ## Honest gaps (the slice ladder — one playable slice each)
 
-1. **Garbage / nuisance blobs** — cleared chains send pressure to the opponent
-   (the classic's teeth); slice 1 sends nothing, so a careful seat can survive
-   forever. This is the next slice.
-2. **Next-next preview + hold** — the classic shows two ahead and lets you
-   hold a pair; slice 1 shows one.
-3. **Level gravity ramp** — the fall speeds up as the well clears; slice 1 is
-   one fixed pace (26 ticks).
-4. **More colors (5–6) and the color-toggle rule** — the classic's late wells.
-5. **CPU difficulty tiers** — one simple brain today; the classic scales from
+1. **Next-next preview + hold** — the classic shows two ahead and lets you
+   hold a pair; the game shows one.
+2. **Level gravity ramp** — the fall speeds up as the well clears; one fixed
+   pace (26 ticks) today.
+3. **More colors (5–6) and the color-toggle rule** — the classic's late wells.
+4. **CPU difficulty tiers** — one simple brain today; the classic scales from
    trivial to cruel.
-6. **All-clear bonus + the score table's deep end** — big clears pay bonuses
-   the slice-1 ledger doesn't yet have.
+5. **All-clear bonus + the score table's deep end** — big clears pay bonuses
+   the ledger doesn't yet have.

@@ -15,6 +15,8 @@ export const SFX = {
     pop6: [{ k: 'tone', f: 784, d: 0.11, w: 'square', v: 0.2 }, { k: 'noise', d: 0.07, v: 0.11 }],
     chain: [{ k: 'sweep', f0: 420, f1: 940, d: 0.16, w: 'square', v: 0.12 }],
     bigchain: [{ k: 'fanfare' }],
+    send: [{ k: 'tone', f: 196, d: 0.06, w: 'square', v: 0.09 }, { k: 'tone', f: 262, d: 0.09, w: 'square', v: 0.09 }],
+    stone: [{ k: 'noise', d: 0.09, v: 0.12 }, { k: 'tone', f: 88, d: 0.13, w: 'sine', v: 0.16 }],
     topout: [{ k: 'sweep', f0: 520, f1: 70, d: 0.5, w: 'sawtooth', v: 0.16 }],
     win: [{ k: 'tone', f: 523, d: 0.09, w: 'square', v: 0.18 }, { k: 'tone', f: 659, d: 0.09, w: 'square', v: 0.18 }, { k: 'tone', f: 784, d: 0.16, w: 'square', v: 0.2 }],
     lose: [{ k: 'sweep', f0: 400, f1: 120, d: 0.4, w: 'triangle', v: 0.16 }],

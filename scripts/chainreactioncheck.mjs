@@ -1,19 +1,22 @@
-// chainreactioncheck — CHAIN REACTION slice 1 (the falling-pair puzzler and
-// the first chain) audited in plain Node, no browser.
+// chainreactioncheck — CHAIN REACTION (the falling-pair puzzler, the first
+// chain, and the stones that rise for them) audited in plain Node, no browser.
 //
 // The contract: sim.js is pure (deterministic ticks, no DOM), so the four-pop
-// law, the gravity re-settle, the pinned chain table, the demo board's
-// six-chain waterfall (scored by the literal ledger), the soft-drop law, the
-// blocked-spawn top-out, the CPU's per-seed determinism, and a winnable match
-// are all provable offline against the SAME code the tab runs. Expectations
-// are LITERAL numbers, not the sim's own constants. The --mutate leg plants
-// five sim mutants and proves this check can fail.
+// law, the gravity re-settle, the pinned chain table, the pinned garbage
+// table, the nuisance law (stone never pops on its own; it pops when a color
+// pop touches it), the live send-and-rise of a cleared chain, the demo board's
+// six-chain waterfall (scored by the literal ledger, garbage-free), the
+// soft-drop law, the blocked-spawn top-out — stone included — the CPU's
+// per-seed determinism, and a winnable match are all provable offline against
+// the SAME code the tab runs. Expectations are LITERAL numbers, not the sim's
+// own constants. The --mutate leg plants seven sim mutants and proves this
+// check can fail.
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import {
     makeGame, makeDemo, step, stateHash, findGroups, settle, evalLanding, cpuPad,
-    CHAIN_TABLE, DEMO_ROWS, POP_AT, ROWS, COLS, emptyGrid,
+    CHAIN_TABLE, GARBAGE_TABLE, NUISANCE, DEMO_ROWS, POP_AT, ROWS, COLS, emptyGrid,
 } from '../src/games/ChainReaction/sim.js'
 import { MESSAGES, PRESS } from '../src/games/ChainReaction/attract.js'
 import { SFX, SFX_IDS } from '../src/games/ChainReaction/sounds.js'
@@ -31,6 +34,23 @@ check('the chain table is the literal faithful ladder',
     JSON.stringify(CHAIN_TABLE) === JSON.stringify([0, 1, 2, 4, 8, 16, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512]),
     JSON.stringify(CHAIN_TABLE.slice(0, 8)))
 check('the pop law is 4', POP_AT === 4, `POP_AT=${POP_AT}`)
+check('the garbage table is the literal pinned ladder',
+    JSON.stringify(GARBAGE_TABLE) === JSON.stringify([0, 1, 2, 4, 8, 16, 32, 48, 64]),
+    JSON.stringify(GARBAGE_TABLE))
+check('the nuisance is stone 5, outside the jelly palette', NUISANCE === 5 && NUISANCE > 4, `NUISANCE=${NUISANCE}`)
+
+// ---- the nuisance law: stone never pops on its own ----------------------------
+{
+    const g = emptyGrid()
+    g[11][0] = NUISANCE; g[11][1] = NUISANCE; g[11][2] = NUISANCE; g[11][3] = NUISANCE
+    check('four stones in a row never pop', findGroups(g).length === 0)
+    const h = emptyGrid()
+    h[11][0] = 1; h[11][1] = 1; h[11][2] = 1; h[10][0] = 1; h[11][3] = NUISANCE
+    const groups = findGroups(h)
+    check('a stone beside a color four is not part of it',
+        groups.length === 1 && groups[0].cells.length === 4 && groups[0].cells.every(([r, c]) => h[r][c] !== NUISANCE),
+        `groups=${groups.length}`)
+}
 
 // ---- the four-pop law: 3 never, 4 always ------------------------------------
 {
@@ -82,6 +102,99 @@ check('the pop law is 4', POP_AT === 4, `POP_AT=${POP_AT}`)
     check('the waterfall ends the demo well', demo.end === 'demo', `end=${demo.end}`)
 }
 
+// ---- the stone law, live part 1: a color four pops the stones touching it,
+// and the ended chain banks stone under the opponent's floor ------------------
+{
+    const s = makeGame(11)
+    const checker = (r, c) => ((r + c) % 2) + 1
+    // The CPU well wears a one-high checkerboard skirt (cols 0–4) and keeps
+    // its spawn rows open: a well filled to the spawn tops that side out on
+    // the spot (the teeth test below owns that path), which would end the
+    // match before the player's chain ever resolves.
+    for (let c = 0; c < 5; c++) s.c.grid[ROWS - 1][c] = checker(ROWS - 1, c)
+    // p's well: a red three on the floor with two stones riding above it
+    s.p.grid[11][0] = 1; s.p.grid[11][1] = 1; s.p.grid[11][2] = 1
+    s.p.grid[10][0] = NUISANCE; s.p.grid[10][1] = NUISANCE
+    // p's pair: red beside red, soft-dropped — it completes the four
+    s.p.pair = { r: 9, c: 2, rot: 1, cols: [1, 1] }
+    s.p.phase = 'fall'; s.p.fallT = 0
+    let sent = null
+    for (let t = 0; t < 200 && !s.end && !sent; t++) {
+        step(s, { down: true })
+        for (const e of s.events) {
+            if (e.t === 'garbage' && e.side === 'p' && !sent) {
+                sent = e
+                let pStones = 0
+                for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (s.p.grid[r][c] === NUISANCE) pStones++
+                check('the touched stones pop with the color four', pStones === 0, `${pStones} stones left`)
+                check('the chain banks GARBAGE_TABLE[1] stone under the CPU floor',
+                    e.count === 1 && s.c.incoming === 1, `count=${e.count} incoming=${s.c.incoming}`)
+            }
+        }
+        s.events.length = 0
+    }
+    check('a cleared chain sends garbage to the opponent', sent !== null && sent.count === 1, sent ? `count=${sent.count}` : 'never sent')
+}
+
+// ---- the stone law, live part 2: banked stone rises through the floor — the
+// lowest column takes it, between pairs. Audited DIRECTLY (incoming banked by
+// hand, the CPU's pair pinned) because the CPU's seeded play would steer,
+// build and chain for hundreds of ticks before its first nextPair — by then
+// its own jelly could hold col 5 and the audit would prove nothing. The send
+// wiring above is what feeds incoming in a real match. -----------------------
+{
+    const s = makeGame(11)
+    const checker = (r, c) => ((r + c) % 2) + 1
+    for (let c = 0; c < 5; c++) s.c.grid[ROWS - 1][c] = checker(ROWS - 1, c)
+    s.c.incoming = 1
+    // Pin the CPU's pair: straight down col 2 (plan matches the pair, so
+    // cpuPad never steers) onto the skirt — its first nextPair comes fast,
+    // with col 5 still the unique open column.
+    s.c.pair = { r: 9, c: 2, rot: 0, cols: [1, 2] }
+    s.c.plan = { col: 2, rot: 0, score: 0 }
+    s.c.phase = 'fall'; s.c.fallT = 0
+    // The player coasts (no input): its pairs fall at normal speed and land
+    // long after the CPU's rise — nothing else touches either floor in time.
+    let risen = null
+    for (let t = 0; t < 300 && !s.end && !risen; t++) {
+        step(s, {})
+        for (const e of s.events) {
+            if (e.t === 'rise' && e.side === 'c' && !risen) risen = e
+        }
+        s.events.length = 0
+    }
+    check('the banked stone lands on the CPU floor', risen !== null)
+    check('the stone rises through the lowest open column',
+        risen !== null && s.c.grid[ROWS - 1][5] === NUISANCE && s.c.incoming === 0,
+        risen ? `floor=${s.c.grid[ROWS - 1][5]} incoming=${s.c.incoming}` : 'never rose')
+}
+
+// ---- the attract demo stays a proof: no garbage rides the waterfall ----------
+{
+    const demo = makeDemo()
+    let junk = 0
+    for (let t = 0; t < 500 && !demo.end; t++) {
+        step(demo)
+        for (const e of demo.events) if (e.t === 'garbage' || e.t === 'rise') junk++
+        demo.events.length = 0
+    }
+    check('the demo sends no garbage — the proof stays a proof',
+        junk === 0 && demo.p.incoming === 0 && demo.c.incoming === 0 && demo.p.sent === 0, `junk=${junk}`)
+}
+
+// ---- the teeth are real: stone on a near-full well tops that side out --------
+{
+    const s = makeGame(13)
+    const checker = (r, c) => ((r + c) % 2) + 1
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < 5; c++) s.c.grid[r][c] = checker(r, c)
+    s.c.incoming = 6
+    s.c.pair = { r: 9, c: 5, rot: 0, cols: [1, 2] }
+    s.c.phase = 'fall'; s.c.fallT = 0
+    for (let t = 0; t < 400 && !s.end; t++) step(s, {})
+    check('stone landing on a near-full well tops that side out',
+        s.end === 'topout' && s.winner === 'p', `end=${s.end} winner=${s.winner}`)
+}
+
 // ---- the soft-drop law --------------------------------------------------------
 {
     const countToLand = (pad) => {
@@ -120,9 +233,10 @@ check('the pop law is 4', POP_AT === 4, `POP_AT=${POP_AT}`)
 }
 
 // ---- a winnable match: a careful bot (built here on evalLanding) vs the
-// simple CPU. Slice 1 sends no garbage, so a careful seat may survive — the
-// law is: every match either ends with a top-out, or keeps PROGRESSING
-// (score climbing, stack below the danger rows). Nothing may stall. ----
+// simple CPU. Since slice 2 the stones fly both ways, so the well is under
+// pressure from two directions — the law is unchanged: every match either ends
+// with a top-out, or keeps PROGRESSING (score climbing, stack below the danger
+// rows). Nothing may stall. ----
 {
     const strongMove = (side) => {
         let best = null
@@ -188,6 +302,8 @@ if (process.argv.includes('--mutate')) {
         ['the soft drop becomes the fall', 'src/games/ChainReaction/sim.js', 'export const SOFT_EVERY = 3', 'export const SOFT_EVERY = 26'],
         ['the blocked spawn never tops out', 'src/games/ChainReaction/sim.js', "s.end = 'topout'", "s.end = 'topoutX'"],
         ['gravity never re-settles', 'src/games/ChainReaction/sim.js', 'grid[write][c] = col', 'grid[r][c] = col'],
+        ['the stones pop on their own', 'src/games/ChainReaction/sim.js', 'if (!col || col === NUISANCE || seen[r][c]) continue', 'if (!col || seen[r][c]) continue'],
+        ['a single clear sends nothing', 'src/games/ChainReaction/sim.js', 'export const GARBAGE_TABLE = [0, 1, 2,', 'export const GARBAGE_TABLE = [0, 0, 0,'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
