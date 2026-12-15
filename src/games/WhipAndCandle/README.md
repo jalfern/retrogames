@@ -7,6 +7,28 @@ and the run ends only when he falls. Break the candles, bank the hearts they
 cough up, and descend: the keep is a room graph now, and every hall is a
 decision.
 
+## Look — Graymount Keep (#7548 rule 1)
+
+The title's identity, designed from the original (Castlevania, NES 1986),
+not from its siblings:
+
+- **Cold blue-grey stone, not purple-navy.** The 2026-12-14 batch shared a
+  dark-navy/purple family. Graymount's masonry sits at hue ≈220°, desaturated:
+  mortar `#20242e`, brick body `#3a4150`, highlights to `#5f6a7e`. The
+  weathering (chips, soot) stays deterministic — same hashes, new hue.
+- **Warm oak, not neon.** The keeper's door is planked oak (the `#7a4a28`
+  family) with iron bands — the one warm mass in the Gate Hall, and what the
+  torch flames read against. No sunset stripes, no grid, no glow gradients.
+- **Two halls, two temperatures.** The Gate Hall (room 0) is the warm hall:
+  oak door, torchlight, a faint amber wash over the masonry. The Vigil Hall
+  (room 1) is the cold hall: the same stone under a cold blue wash, an
+  iron-banded door, bare-stone gallery. Descending should feel like walking
+  out of the firelight and into the keep's cold heart.
+- **Accents carry meaning, nothing decorative is neon**: flame = fire and
+  candle, violet = the curse, red = hearts, bone-white = the dead, iron-grey
+  = the Knight. Charge tiers keep their leather → gold → violet ramp — that
+  is gameplay, not decoration.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with

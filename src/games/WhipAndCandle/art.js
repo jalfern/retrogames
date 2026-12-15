@@ -11,11 +11,11 @@ import {
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
-const STONE_D = '#241f30'   // mortar / deepest shadow
-const STONE = '#3a3448'     // brick body
-const STONE_L = '#4a4258'   // brick highlight
-const STONE_H = '#5c5470'   // ledge top / brightest stone
-const FLOOR = '#2e2838'
+const STONE_D = '#20242e'   // mortar / deepest shadow
+const STONE = '#3a4150'     // brick body
+const STONE_L = '#4b5364'   // brick highlight
+const STONE_H = '#5f6a7e'   // ledge top / brightest stone
+const FLOOR = '#2a303c'
 const NIGHT = '#0a0e20'     // window night
 const MOON = '#c8d4e8'
 const FLAME_A = '#f8d800'
@@ -32,6 +32,9 @@ const TUNIC = '#4458b8'
 const TUNIC_D = '#2a3470'
 const BOOT = '#6b3a20'
 const BELT = '#8a5a30'
+const WOOD = '#7a4a28'      // the keeper's door — oak planks (warm hall)
+const WOOD_D = '#4e3018'    // plank shadow
+const WOOD_L = '#9a6438'    // plank highlight
 const BONE = '#e8e0c8'
 const BONE_D = '#b0a888'
 const EYE = '#44ddcc'
@@ -123,7 +126,7 @@ function paintBricks(g) {
         for (let c = -1; c * 16 + off < W; c++) {
             const x = c * 16 + off, y = r * 8
             const hsh = brickHash(r, c)
-            g.fillStyle = hsh > 0.86 ? STONE_L : hsh > 0.5 ? STONE : '#342e42'
+            g.fillStyle = hsh > 0.86 ? STONE_L : hsh > 0.5 ? STONE : '#333947'
             g.fillRect(x + 1, y + 1, 14, 6)
             if (hsh > 0.93) { g.fillStyle = STONE_H; g.fillRect(x + 2, y + 1, 3, 1) }  // chipped highlight
             if (hsh < 0.06) { g.fillStyle = STONE_D; g.fillRect(x + 9, y + 4, 4, 2) }  // soot
@@ -140,20 +143,36 @@ function paintFloor(g) {
         g.fillStyle = STONE_D
         g.fillRect(x, GROUND_Y + 2, 1, H - GROUND_Y - 2)
     }
-    g.fillStyle = '#241f30'
+    g.fillStyle = '#1c202b'
     g.fillRect(0, H - 10, W, 10)
 }
 
-function paintDoor(g) {
+// the keeper's door — oak planks with iron bands in the warm hall (room 0),
+// iron-banded and dark in the cold hall (room 1)
+function paintDoor(g, wood) {
     g.fillStyle = STONE_D
     g.fillRect(WALL_L - 2, GROUND_Y - 58, 26, 58)
-    g.fillStyle = '#1a1424'
-    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 54)
-    g.fillStyle = BELT
-    g.fillRect(WALL_L + 1, GROUND_Y - 40, 20, 3)
-    g.fillRect(WALL_L + 1, GROUND_Y - 16, 20, 3)
-    g.fillStyle = '#0c0814'
-    g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 4)
+    if (wood) {
+        g.fillStyle = WOOD_D
+        g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 54)
+        for (let px = 0; px < 4; px++) {                 // oak planks
+            g.fillStyle = px % 2 ? WOOD : '#6e4224'
+            g.fillRect(WALL_L + 2 + px * 5, GROUND_Y - 53, 4, 52)
+            g.fillStyle = WOOD_L
+            g.fillRect(WALL_L + 2 + px * 5, GROUND_Y - 53, 1, 52)
+        }
+        g.fillStyle = '#3a3a4a'                          // iron bands
+        g.fillRect(WALL_L + 1, GROUND_Y - 40, 20, 3)
+        g.fillRect(WALL_L + 1, GROUND_Y - 16, 20, 3)
+    } else {
+        g.fillStyle = '#181c26'
+        g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 54)
+        g.fillStyle = '#787888'
+        g.fillRect(WALL_L + 1, GROUND_Y - 40, 20, 2)
+        g.fillRect(WALL_L + 1, GROUND_Y - 16, 20, 2)
+        g.fillStyle = '#0b0e16'
+        g.fillRect(WALL_L + 1, GROUND_Y - 54, 20, 4)
+    }
 }
 
 function paintWallShadow(g) {
@@ -192,23 +211,25 @@ function buildBackground() {
     const g = cv.getContext('2d')
 
     paintBricks(g)
+    g.fillStyle = 'rgba(248,168,0,0.05)'   // firelight wash — the warm hall
+    g.fillRect(0, 0, W, GROUND_Y)
 
     // arched windows — night behind, moon in the left one
     archWindow(g, 60, 48, 40, 48, true)
     archWindow(g, 156, 48, 40, 48, false)
 
     // the Vigil-keeper's door (spawn side) — braced, dark
-    paintDoor(g)
+    paintDoor(g, true)
 
     // the way down: a stair arch cut into the right wall, steps falling
     // into the dark — hold right at the edge and the descent takes you
     g.fillStyle = STONE_D
     g.fillRect(WALL_R - 12, GROUND_Y - 66, 26, 66)
-    g.fillStyle = '#0c0814'
+    g.fillStyle = '#0b0e16'
     g.fillRect(WALL_R - 8, GROUND_Y - 60, 20, 60)
     g.beginPath()
     g.arc(WALL_R + 2, GROUND_Y - 60, 10, Math.PI, 0)
-    g.fillStyle = '#0c0814'
+    g.fillStyle = '#0b0e16'
     g.fill()
     for (let i = 0; i < 5; i++) {                    // steps falling away
         g.fillStyle = i % 2 ? STONE : STONE_D
@@ -240,13 +261,15 @@ function buildBackground1() {
     const g = cv.getContext('2d')
 
     paintBricks(g)
+    g.fillStyle = 'rgba(70,100,180,0.08)'   // cold wash — the keep's heart
+    g.fillRect(0, 0, W, GROUND_Y)
 
     // windows higher and closer together — this hall is narrower in feel
     archWindow(g, 104, 40, 36, 44, false)
     archWindow(g, 176, 40, 36, 44, true)
 
     // the door back up to the Gate Hall (left wall, where you arrive)
-    paintDoor(g)
+    paintDoor(g, false)
 
     paintFloor(g)
 
@@ -302,7 +325,7 @@ function flame(g, x, y, tick, seed, size = 1) {
 }
 
 function torch(g, x, y, tick, seed) {
-    g.fillStyle = '#1a1424'
+    g.fillStyle = '#181c26'
     g.fillRect(x - 3, y - 2, 6, 8)
     g.fillStyle = AXE_H
     g.fillRect(x - 1, y - 6, 3, 6)
