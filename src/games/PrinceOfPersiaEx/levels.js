@@ -32,9 +32,9 @@
 //
 // The flasks' other brothers are honest cuts: the EX grid is one floor thick
 // with no water, so 'f' (fire aura) and 'u' (water reverse) have no EX home
-// yet. The mirror image arrived in slice 3 (the 'm'/'M' pair below); the
-// Shadow, Jaffar, the mouse and the hour's full twelve-level run remain
-// later stage-3 slices.
+// yet. The courts grew with the stages — the spike walk and the broken span
+// arrived in stage 4 slice 1 (six courts now); the Shadow, Jaffar, the mouse
+// and the hour's full twelve-level run remain later stage-4 slices.
 //
 // Rooms (stage 3 slice 2 of #7243): every court is two rooms of ROOM_W
 // columns, joined at the centre column — the doorway. The walk row stays
@@ -123,6 +123,48 @@ const RAW = [
             '..................#.....................',
             '.P.............m..#......M..........E...',
             '########################################',
+        ],
+    },
+    {
+        // stage 4 slice 1 of #7243: the fifth court — the spike walk. A pure
+        // traversal gauntlet with no guard: the lesson is footing, not steel.
+        // Two spike runs to leap, two ledges to climb, two holes punched in
+        // the floor row (under the void rule, bottomless shafts), and one red
+        // flask mid-route as the 1989 rebuild's teaching item. The doorway at
+        // column 20 stays open and floored; the exit stands in the last room.
+        name: 'THE SPIKE WALK',
+        rows: [
+            '........................................',
+            '....B.................B.................',
+            '........................................',
+            '........................................',
+            '................T.......................',
+            '..............................T.........',
+            '........................................',
+            '........................................',
+            '.P...##....^^......r....##...^^.......E.',
+            '################..###############..#####',
+        ],
+    },
+    {
+        // stage 4 slice 1 of #7243: the sixth court — the broken span. The
+        // mirror-as-bridge: a seven-tile chasm (wider than EX's ~3.9-tile
+        // held hop) splits the walk row, so the far side is unreachable on
+        // foot — the 'm'/'M' pair is the only crossing, the rebuild's mirror
+        // concept turned into a bridge. The brink columns (23 and 31) stay
+        // floored; the chasm itself is open air over the void.
+        name: 'THE BROKEN SPAN',
+        rows: [
+            '........................................',
+            '......B.................B...............',
+            '........................................',
+            '........................................',
+            '............T...........................',
+            '................................T.......',
+            '........................................',
+            '........................................',
+            '.P........##...........m.......M......E.',
+            '########################.......#########',
         ],
     },
 ]

@@ -1,5 +1,5 @@
 // popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1, 2a, 2b,
-// 3-slice-1, 3-slice-2 and 3-slice-3 of #7243).
+// 3-slice-1, 3-slice-2, 3-slice-3 and 4-slice-1 of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
@@ -17,8 +17,12 @@
 // adds the flasks: the red that teaches, the large red that rewards, the
 // poison that kills — the 1989 rebuild's pickup geometry verbatim (the grab
 // radius, the one-floor row window, no ground check), max hearts carried
-// through deaths and courts, and the brain's measured hop over the poison. The animation
-// system is pinned too: every clip samples finite, the run cycle is continuous,
+// through deaths and courts, and the brain's measured hop over the poison. Stage
+// 4 slice 1 adds the fifth and sixth courts — the spike walk (a traversal
+// gauntlet with no guard) and the broken span (the mirror as a bridge over an
+// unjumpable chasm) — and the full run now falls to the brain on one clock
+// across all six. The animation system is pinned too: every clip samples
+// finite, the run cycle is continuous,
 // the sash trails the stride. No browser, no DOM — sim/anim/levels/music/planner
 // are pure by law.
 
@@ -50,10 +54,11 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('four courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS',
-        LEVEL_COUNT === 4 && LEVELS[0].name === 'THE NIGHT COURT' &&
+    ok('six courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN',
+        LEVEL_COUNT === 6 && LEVELS[0].name === 'THE NIGHT COURT' &&
         LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST' &&
-        LEVELS[3].name === 'THE HALL OF GLASS')
+        LEVELS[3].name === 'THE HALL OF GLASS' &&
+        LEVELS[4].name === 'THE SPIKE WALK' && LEVELS[5].name === 'THE BROKEN SPAN')
     ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
         LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
     // the guard glyph obeys the same floor law as P and E — a guard with no
@@ -316,7 +321,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: all four courts on one clock, through the advances, to
+    // the whole run: all six courts on one clock, through the advances, to
     // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
@@ -332,8 +337,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         return { c, t, visited }
     }
     const r1 = runChain()
-    ok('all four courts fall to the brain on one clock',
-        r1.c.status === 'won' && r1.visited.length === 4, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
+    ok('all six courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 6, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health, the big flasks carried through the advances',
         r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
@@ -488,7 +493,10 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     // (Night's far side and the Moon Terrace, past the spike run), b kills (the
     // Guard Post approach, where the brain's own hop is measured against it).
     // Stage 3 slice 2 doubles the night's and the moon's pots: each court now
-    // walks the prince past two flasks on the way to its doorway.
+    // walks the prince past two flasks on the way to its doorway. Stage 4
+    // slice 1 adds the spike walk's red (the teaching item, mid-route) — the
+    // new courts carry no large flasks, so the full run's max hearts (the two
+    // night/moon rewards) stay exactly as pinned below.
     ok('the night court carries the red and the large red', LEVELS[0].pots.length === 2 &&
         LEVELS[0].pots[0].type === 'r' && LEVELS[0].pots[0].c === 5 && LEVELS[0].pots[0].r === 8 &&
         LEVELS[0].pots[1].type === '+' && LEVELS[0].pots[1].c === 33 && LEVELS[0].pots[1].r === 8)
@@ -893,18 +901,96 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
             `x=${g.p.x} status=${g.status}`)
     }
 
-    // the brain's own route carries it through the glass: the fourth court is
-    // the last, so the mirror ride ends the run — won, with the glass spent
+    // the brain's own route carries it through the glass: the mirror ride is
+    // the crossing — the hall clears with the glass spent, the prince standing
+    // on the far side in the second room (stage 4 slice 1: the hall is no
+    // longer the run's last court — the win pin lives in the full-chain run)
     {
-        const full = makeGame(3)
-        const d = makeDemo()
+        const b = makeGame(3)
+        const ticks = pilot(b)
+        ok('the brain rides the glass to the clear', b.status === 'clear' && b.mirrorUsed && ticks < 60 * 60,
+            `status=${b.status} ticks=${ticks}`)
+        ok('the ride lands on the far side, at full health', b.room === 1 && b.p.maxHP === CFG.startHP,
+            `room=${b.room} maxHP=${b.p.maxHP}`)
+    }
+}
+
+// ---- 8f. the spike walk: stage 4 slice 1 of #7243 -----------------------------------
+{
+    ok('the fifth court is the spike walk', LEVELS[4].name === 'THE SPIKE WALK')
+    // the gauntlet has no guard — the lesson is footing, not steel
+    ok('the spike walk stations no guard', LEVELS[4].guards.length === 0)
+    // the two spike runs stand on the walk row: solid like stone, lethal on touch
+    ok('the spike runs are laid at columns 11-12 and 29-30',
+        LEVELS[4].solid[8 * LEVELS[4].W + 11] === 2 && LEVELS[4].solid[8 * LEVELS[4].W + 12] === 2 &&
+        LEVELS[4].solid[8 * LEVELS[4].W + 29] === 2 && LEVELS[4].solid[8 * LEVELS[4].W + 30] === 2)
+    // the two holes are bottomless shafts under the void rule — and the ledges
+    // between them are real stone to climb
+    ok('the floor row is punched at 16-17 and 33-34',
+        LEVELS[4].solid[9 * LEVELS[4].W + 16] !== 1 && LEVELS[4].solid[9 * LEVELS[4].W + 17] !== 1 &&
+        LEVELS[4].solid[9 * LEVELS[4].W + 33] !== 1 && LEVELS[4].solid[9 * LEVELS[4].W + 34] !== 1)
+    // the doorway stands open and floored; the red flask is the court's one pot
+    ok('the doorway stands open and floored',
+        LEVELS[4].solid[8 * LEVELS[4].W + 20] === 0 && LEVELS[4].solid[9 * LEVELS[4].W + 20] === 1)
+    ok('the red flask is the only pot in the court', LEVELS[4].pots.length === 1 &&
+        LEVELS[4].pots[0].type === 'r' && LEVELS[4].pots[0].c === 19 && LEVELS[4].pots[0].r === 8)
+    // the brain clears the gauntlet on its own route — jumps, not deaths
+    {
+        const b = makeGame(4)
+        const ticks = pilot(b)
+        ok('the brain clears the spike walk', b.status === 'clear', `status=${b.status} ticks=${ticks}`)
+        ok('the spike walk falls inside the hour', ticks < 60 * 60, `ticks=${ticks}`)
+        ok('the brain clears it at full health, never dying',
+            b.p.hp === b.p.maxHP && b.p.maxHP === CFG.startHP && !hasEv(b, 'restart'),
+            `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
+        // the red was drunk on the way through — the teaching item, taken
+        ok('the brain drinks the red on the walk', b.pots[0].taken)
+    }
+}
+
+// ---- 8g. the broken span: stage 4 slice 1 of #7243 ----------------------------------
+{
+    ok('the sixth court is the broken span', LEVELS[5].name === 'THE BROKEN SPAN')
+    ok('the broken span stations no guard', LEVELS[5].guards.length === 0)
+    // the mirror pair: the glass at column 23, the far side at column 31 —
+    // both standing on the floor below, like P and E
+    ok('the mirror pair spans the chasm', LEVELS[5].mirrors.length === 1 &&
+        LEVELS[5].mirrors[0].c === 23 && LEVELS[5].mirrors[0].r === 8 &&
+        LEVELS[5].mirrors[0].to.c === 31 && LEVELS[5].mirrors[0].to.r === 8)
+    // the chasm: seven tiles of open floor row — wider than EX's ~3.9-tile
+    // held hop — with both brink columns floored
+    ok('the chasm is seven tiles wide, the brink columns floored',
+        [24, 25, 26, 27, 28, 29, 30].every((c) => LEVELS[5].solid[9 * LEVELS[5].W + c] !== 1) &&
+        LEVELS[5].solid[9 * LEVELS[5].W + 23] === 1 && LEVELS[5].solid[9 * LEVELS[5].W + 31] === 1)
+    // white-box: the chasm is unjumpable. The prince stands at full run on the
+    // near brink, outside the glass's reach, and jumps the widest jump EX can
+    // make — he falls short into the void. The mirror is the only crossing.
+    {
+        const g = makeGame(5)
+        g.p.x = 21 * T + T / 2 + 30   // column 21-22, clear of the glass (reach 24 from x=1128)
+        g.p.y = 9 * T                  // feet on the floor row
+        g.p.vx = CFG.RUN_MAX
+        g.p.vy = 0
+        g.p.onGround = true
+        g.p.state = 'idle'
+        clearEv(g)
         let t = 0
-        while (full.status !== 'won' && full.status !== 'lost' && t < 60 * 60 * 2) {
-            step(full, full.status === 'play' ? demoInput(d, full) : {})
-            t++
-        }
-        ok('the brain rides the glass to the win', full.status === 'won' && full.mirrorUsed && t < 60 * 60,
-            `status=${full.status} ticks=${t}`)
+        while (g.status === 'play' && t < 600) { step(g, { right: true, jump: t < 30 }); t++ }
+        ok('the chasm cannot be jumped — the prince falls short into the void',
+            g.status === 'dying' && g.p.deathReason === 'void' && !hasEv(g, 'mirror'),
+            `status=${g.status} reason=${g.p.deathReason} x=${g.p.x.toFixed(1)} ticks=${t}`)
+    }
+    // the brain knows the glass is the bridge: it walks in, rides the mirror,
+    // and clears the span on the far side — inside the hour, at full health
+    {
+        const b = makeGame(5)
+        const ticks = pilot(b)
+        ok('the brain rides the mirror across the broken span',
+            b.status === 'clear' && b.mirrorUsed && ticks < 60 * 60,
+            `status=${b.status} mirror=${b.mirrorUsed} ticks=${ticks}`)
+        ok('the span is crossed without dying, at full health',
+            b.p.hp === b.p.maxHP && b.p.maxHP === CFG.startHP && !hasEv(b, 'restart'),
+            `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     }
 }
 
@@ -989,7 +1075,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const mk = (levelIndex, status = 'play') => ({ levelIndex, status })
     // every court but the last runs under the dungeon drip; the run's last
-    // court — the glass hall, the palace's interior — answers the throne bed
+    // court — the palace's interior, the run's climax — answers the throne bed
     for (let i = 0; i < LEVEL_COUNT - 1; i++) ok(`court ${i} wants the dungeon bed`, trackFor(mk(i)) === 'pop')
     ok('the last court wants the throne bed', trackFor(mk(LEVEL_COUNT - 1)) === 'popThrone')
     // the original drops to silence when you die; the fanfare outranks the bed
