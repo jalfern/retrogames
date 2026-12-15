@@ -284,6 +284,27 @@ const forgeSrc = readFileSync(join(ROOT, 'scripts', 'forge'), 'utf8');
 const arm = (forgeSrc.match(/focus\|unfocus\)\n([\s\S]*?)\n\s*;;/) || [])[1] || '';
 ok(arm.includes('squadcli.mjs') && !/pkill|pgrep/.test(arm),
     'forge\'s focus/unfocus arm is pure delegation to squadcli — no session ops');
+// The status squads loop splits the lane list under zsh at RUNTIME — a flag
+// syntax error there is invisible to `zsh -n` and the empty dir never
+// reaches the loop (it shipped broken once, #7592 review). Two guards:
+// source pins (any OS — the CI ubuntu runners have NO zsh, the lanecheck
+// gate's first-red lesson of 2026-12-14) and the live idiom proof wherever
+// zsh exists (every factory machine is a Mac).
+ok(forgeSrc.includes('sq_split=${sq_lanes//,/ }') && forgeSrc.includes('for sq_id in ${=sq_split}'),
+    'forge status splits the lane list with the two-step idiom (substitute, then ${=var})');
+ok(!forgeSrc.includes('${(s,'),
+    'no zsh (s, split flag anywhere in forge — the runtime-flag-error class zsh -n cannot see');
+ok(!forgeSrc.includes('${=sq_lanes//'),
+    'no ${=var//,/ } combined form — it expands to nothing (the second broken shape)');
+if (spawnSync('zsh', ['-c', 'true'], { stdio: 'ignore' }).status === 0) {
+    const zshSplit = spawnSync('zsh', ['-c',
+        'sq_lanes="c,d,e,mini"; sq_split=${sq_lanes//,/ }; out=""; for sq_id in ${=sq_split}; do out="$out$sq_id "; done; print -r -- "${out% }"'],
+        { encoding: 'utf8' });
+    ok(zshSplit.status === 0 && zshSplit.stdout.trim() === 'c d e mini',
+        `the forge status lane-split idiom runs clean under zsh — got status ${zshSplit.status} "${zshSplit.stdout.trim()}"`);
+} else {
+    console.log('squadcheck: zsh absent (CI ubuntu) — the live idiom proof skips; the source pins carry the guard here');
+}
 
 // ---------- 10. the wiring pins (a rotted wire fails CI here, not in prod) ----------
 const warden = readFileSync(join(ROOT, 'scripts', 'warden.sh'), 'utf8');
