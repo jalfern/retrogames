@@ -41,6 +41,17 @@ const run = (s, pad, n) => { for (let i = 0; i < n; i++) step(s, pad) }
 //   48 + 55 + 18 - 1 = 120, the second vent's at 308 + 72 = 380. Vent x is
 //   arithmetic: jeep.x + 90 + ((ventSeq * 197) % 140) — an idle jeep at 40
 //   opens vents at 130, 187, 244.
+//   slice 4 — the fleet escalates: cap = min(6, 3+level) -> L1 4, L2 5,
+//   L3+ 6; vent period = max(140, 260 - 30*(L-1)) -> L1 260, L2 230, floor
+//   at L5; pod period = max(280, 420 - 40*(L-1)) -> L1 420, L2 380, floor
+//   at L5. An idle jeep therefore sees 4 warns in 1000 ticks on level 1
+//   (48, 308, 568, 828) and 5 on level 2 (48, 278, 508, 738, 968).
+//   The climb law: rising ground scales the crawler's step so its vertical
+//   climb is <= 1.4 px/tick (creep floor 0.3) — a 28 px wall (slope 1.75)
+//   takes exactly 20 climbing ticks, where the old uncapped snap crossed it
+//   in 28/(1.75*0.9) ~= 17.8. The vent clamp: a vent past the right edge
+//   spawns at cam + W - 6 - (seq*61 % 30) — the idle-jeep numbers above
+//   never bind (cam + 314 - band > 269 for every seq).
 const APEX_LAW = 29.48
 const CRAWLER_APEX_LAW = 21.28
 
@@ -409,6 +420,189 @@ function terrainOf(s) { return s.terrain }
         s.booms.some((b) => b.kind === 'crawler'))
 }
 
+// ---- slice 4: the fleet escalates, the climb law, the whoosh edge, the clamp ----
+{
+    // the level laws ride in the state — level 1 is the old game, exactly
+    const l1 = makeGame({ seed: 1 })
+    r.check('level 1 keeps the pre-slice-4 laws (cap 4, vent 260, pod 420)',
+        l1.cap === 4 && l1.ventPeriod === 260 && l1.podPeriod === 420,
+        `cap=${l1.cap} vent=${l1.ventPeriod} pod=${l1.podPeriod}`)
+    const l2 = makeGame({ seed: 1, level: 2 })
+    r.check('level 2 escalates: cap 5, vent 230, pod 380',
+        l2.cap === 5 && l2.ventPeriod === 230 && l2.podPeriod === 380,
+        `cap=${l2.cap} vent=${l2.ventPeriod} pod=${l2.podPeriod}`)
+    const l5 = makeGame({ seed: 1, level: 5 })
+    r.check('the ramp floors at level 5: cap 6, vent 140, pod 280',
+        l5.cap === 6 && l5.ventPeriod === 140 && l5.podPeriod === 280,
+        `cap=${l5.cap} vent=${l5.ventPeriod} pod=${l5.podPeriod}`)
+    const l9 = makeGame({ seed: 1, level: 9 })
+    r.check('the floors hold past level 5',
+        l9.cap === 6 && l9.ventPeriod === 140 && l9.podPeriod === 280,
+        `cap=${l9.cap} vent=${l9.ventPeriod} pod=${l9.podPeriod}`)
+    const grown = makeGame({ seed: 1 })
+    grown.level = 2
+    const carried = nextLevel(grown)
+    r.check('nextLevel carries the level laws into the fresh world',
+        carried.level === 2 && carried.cap === 5 && carried.ventPeriod === 230 && carried.podPeriod === 380,
+        `level=${carried.level} cap=${carried.cap}`)
+
+    // behaviour, not fields: the vent clock really runs faster — an idle jeep
+    // (invulnerable, so contact kills the crawler and the run never ends)
+    // sees 4 warns in 1000 ticks on level 1, 5 on level 2
+    const ventCount = (level) => {
+        const s = makeGame({ seed: 3, level })
+        s.jeep.invuln = 1e9
+        run(s, NEUTRAL, 1000)
+        return s.ventSeq
+    }
+    const v1 = ventCount(1)
+    const v2 = ventCount(2)
+    r.check('the vent clock really runs faster on level 2 (5 warns vs 4 in 1000 ticks)',
+        v1 === 4 && v2 === 5, `L1=${v1} L2=${v2}`)
+
+    // the cap is the level's: at level 2 a pod fire hatches a FIFTH crawler,
+    // and five alive fizzle the next hatch
+    const podFire = (level, parked) => {
+        const s = makeGame({ seed: 8, level })
+        for (let i = 0; i <= 30; i++) s.terrain[i] = 90
+        s.jeep.y = 90
+        for (let k = 0; k < parked; k++) {
+            s.crawlers.push({
+                x: 200 + k * 10, y: 90, vx: 0, vy: 0, grounded: true,
+                leapCd: 999, birth: 0, face: -1, dead: false,
+            })
+        }
+        s.pods.push({ x: 120, phase: 'aim', t: 26, hp: 1, cooldown: 90 })
+        const before = s.stats.hatched
+        step(s, NEUTRAL)
+        return { hatched: s.stats.hatched - before, crawlers: s.crawlers.length }
+    }
+    const h4 = podFire(2, 4)
+    r.check('level 2 raises the cap: the fifth crawler hatches from a pod fire',
+        h4.hatched === 1 && h4.crawlers === 5, `hatched=${h4.hatched} crawlers=${h4.crawlers}`)
+    const h5 = podFire(2, 5)
+    r.check('the level cap holds at five: the sixth does not hatch',
+        h5.hatched === 0 && h5.crawlers === 5, `hatched=${h5.hatched} crawlers=${h5.crawlers}`)
+
+    // the climb law: a 28 px wall (two 14 px rises over 8 px samples — slope
+    // 1.75) is climbed at <= 1.4 px/tick: >= 20 ticks, never a snap, never a stop
+    {
+        const s = makeGame({ seed: 8 })
+        for (let i = 0; i <= 30; i++) s.terrain[i] = 90
+        s.terrain[21] = 76 // x=168: 14 px up across the 160->168 sample
+        s.terrain[22] = 62 // x=176: another 14 px
+        for (let i = 23; i <= 30; i++) s.terrain[i] = 62
+        s.jeep.x = 230
+        s.jeep.y = groundAt(s.terrain, 230)
+        s.crawlers.push({
+            x: 150, y: 90, vx: 0, vy: 0, grounded: true,
+            leapCd: 999, birth: 0, face: 1, dead: false,
+        })
+        let maxClimb = 0
+        let climbTicks = 0
+        let crestAt = -1
+        let prevY = 90
+        for (let t = 1; t <= 300; t++) {
+            step(s, NEUTRAL)
+            const cr = s.crawlers[0]
+            if (!cr) break
+            const climb = prevY - cr.y // positive = the crawler rose
+            if (climb > maxClimb) maxClimb = climb
+            if (climb > 0.5) climbTicks++
+            prevY = cr.y
+            if (crestAt < 0 && cr.x > 176 && cr.y <= 62.001) { crestAt = t; break }
+        }
+        r.check('the climb law caps the vertical rate at 1.4 px/tick',
+            maxClimb > 0 && maxClimb <= 1.4 + 1e-6, `max climb/tick=${maxClimb.toFixed(3)}`)
+        // 28 px at the 1.4 cap = exactly 20 climbing ticks; the old uncapped
+        // snap would have crossed the same wall in 28/(1.75*0.9) ~= 17.8 -> 18
+        r.check('a 28 px wall takes exactly 20 climbing ticks (28 / 1.4), not the snap\'s 18',
+            climbTicks === 20, `climbTicks=${climbTicks}`)
+        r.check('the crawler is never trapped — it crests and keeps tracking',
+            crestAt > 0 && s.crawlers.length === 1 && !s.crawlers[0].dead)
+    }
+
+    // the whoosh edge: the sim counts every committed leap (the shell's sound
+    // rides this counter — presentation edges never touch sim state)
+    {
+        const s = makeGame({ seed: 8 })
+        for (let i = 0; i <= 30; i++) s.terrain[i] = 90
+        s.jeep.y = 90
+        s.crawlers.push({
+            x: 90, y: 90, vx: 0, vy: 0, grounded: true,
+            leapCd: 0, birth: 25, face: -1, dead: false,
+        })
+        step(s, NEUTRAL) // dx = -50 within LEAP_RANGE, birth 26 > 20, cd spent
+        r.check('the leap commits the whoosh edge (stats.leaps 0 -> 1, airborne)',
+            s.stats.leaps === 1 && s.crawlers[0] && !s.crawlers[0].grounded,
+            `leaps=${s.stats.leaps}`)
+        for (let t = 0; t < 60 && s.crawlers[0] && !s.crawlers[0].grounded; t++) step(s, NEUTRAL)
+        if (s.crawlers[0]) s.crawlers[0].leapCd = 1
+        step(s, NEUTRAL) // cd 1 -> 0
+        step(s, NEUTRAL) // cd spent, birth > 20, |dx| < 56 -> the second leap
+        r.check('the counter keeps counting — a second leap is 2',
+            s.stats.leaps === 2 && s.crawlers[0] && !s.crawlers[0].grounded,
+            `leaps=${s.stats.leaps}`)
+    }
+
+    // the bomb-on-crawler law, proved: the disc's airburst ignores the
+    // crawlers — one walks through the bomb's column unharmed, the boom still
+    // carves, and the crawler keeps tracking afterwards
+    {
+        const s = makeGame({ seed: 8 })
+        for (let i = 0; i <= 30; i++) s.terrain[i] = 90
+        s.jeep.x = 200
+        s.jeep.y = 90
+        s.crawlers.push({
+            x: 100, y: 90, vx: 0, vy: 0, grounded: true,
+            leapCd: 999, birth: 0, face: 1, dead: false,
+        })
+        s.bombs.push({ x: 112, y: 40, vy: 0 }) // falls through the crawler's column
+        const before = s.terrain.slice()
+        let crossed = false
+        for (let t = 1; t <= 60; t++) {
+            step(s, NEUTRAL)
+            const c = s.crawlers[0]
+            if (!c) break
+            if (!crossed && c.x > 112) crossed = true
+        }
+        r.check('the crawler walks through the bomb column — the airburst ignores it',
+            crossed && s.crawlers.length === 1 && !s.crawlers[0].dead &&
+            Math.abs(s.crawlers[0].y - 90) < 1e-9,
+            `crossed=${crossed} crawlers=${s.crawlers.length}`)
+        r.check('the bomb still detonates and carves (the law is about the crawler, not the boom)',
+            s.stats.craters === 1 && s.terrain.join() !== before.join(),
+            `craters=${s.stats.craters}`)
+        const xBefore = s.crawlers[0].x
+        step(s, NEUTRAL)
+        r.check('the crawler keeps tracking after the boom',
+            s.crawlers.length === 1 && s.crawlers[0].x > xBefore)
+    }
+
+    // the vent clamp: deep in the level a vent's arithmetic can land past the
+    // right edge — it spawns in the 30 px band inside it instead, and the
+    // idle-jeep arithmetic (244 for seq 2) is untouched
+    {
+        const s = makeGame({ seed: 8 })
+        s.jeep.x = 2000
+        s.jeep.y = groundAt(s.terrain, 2000)
+        step(s, NEUTRAL) // let the camera catch up: cam = 2000 - 112 = 1888
+        s.ventSeq = 2 // offset 90 + (2*197 % 140) = 204 -> ahead = 2204, past the edge
+        s.ventTimer = 1
+        step(s, NEUTRAL)
+        const v = s.vents[0]
+        // band = (2*61) % 30 = 2 -> clamp = 1888 + 320 - 6 - 2 = 2200
+        r.check('a vent past the right edge spawns clamped on-screen (2200, not 2204)',
+            v && v.x === 2200 && v.x - s.cam <= 314, `x=${v && v.x} cam=${s.cam}`)
+        const s2 = makeGame({ seed: 8 }) // idle jeep at 40: the old arithmetic holds
+        s2.ventSeq = 2
+        s2.ventTimer = 1
+        step(s2, NEUTRAL)
+        r.check('the idle-jeep placement is untouched (40 + 204 = 244, no clamp)',
+            s2.vents[0] && s2.vents[0].x === 244, `x=${s2.vents[0] && s2.vents[0].x}`)
+    }
+}
+
 // ---- winnability: the autopilot IS the proof -------------------------------
 // The sweep runs through the vent swarm as well as the pod swarms: a planner
 // clear of the level with vents opening under it IS the winnability law.
@@ -457,7 +651,7 @@ if (process.argv.includes('--mutate')) {
         ['crates build hills instead of craters', 'src/games/CraterHop/sim.js',
             'hs[i] = Math.max(GROUND_MIN, hs[i] + cut)', 'hs[i] = Math.max(GROUND_MIN, hs[i] - cut)'],
         ['the pod clock runs double-time slow', 'src/games/CraterHop/sim.js',
-            'gs.podTimer = POD_PERIOD', 'gs.podTimer = POD_PERIOD * 2'],
+            'gs.podTimer = gs.podPeriod // slice 4: the level\'s own clock', 'gs.podTimer = gs.podPeriod * 2'],
         ['invulnerability stops protecting the jeep', 'src/games/CraterHop/sim.js',
             "if (gs.jeep.invuln > 0 || gs.phase !== 'play') return", "if (gs.phase !== 'play') return"],
         ['crawler leaps stop obeying gravity', 'src/games/CraterHop/sim.js',
@@ -465,10 +659,19 @@ if (process.argv.includes('--mutate')) {
         ['crawler contact stops killing the jeep', 'src/games/CraterHop/sim.js',
             '            c.dead = true\n            killJeep(gs)', '            c.dead = true'],
         ['the ground never opens (slice 3: no vents at all)', 'src/games/CraterHop/sim.js',
-            "gs.vents.push({ x: ahead, phase: 'warn', t: 0 })", 'void 0'],
+            "gs.vents.push({ x, phase: 'warn', t: 0 })", 'void 0'],
         ['the vent cap is a suggestion (slice 3: fifth crawler spawns)', 'src/games/CraterHop/sim.js',
-            "if (gs.crawlers.length < MAX_CRAWLERS) { v.phase = 'erupt'; v.t = 0 }\n                else v.done = true // fizzled: the ground holds its cargo",
+            "if (gs.crawlers.length < gs.cap) { v.phase = 'erupt'; v.t = 0 } // slice 4: the level's cap\n                else v.done = true // fizzled: the ground holds its cargo",
             "v.phase = 'erupt'; v.t = 0"],
+        ['the fleet never escalates (slice 4: every level runs level-1 laws)', 'src/games/CraterHop/sim.js',
+            'const laws = levelLaws(level)', 'const laws = levelLaws(1)'],
+        ['the climb cap is a suggestion (slice 4: walls snap at any rate)', 'src/games/CraterHop/sim.js',
+            'const speed = rise > CRAWL_CLIMB\n                ? Math.max(CRAWL_CREEP, (CRAWL_SPEED * CRAWL_CLIMB) / rise)\n                : CRAWL_SPEED',
+            'const speed = CRAWL_SPEED'],
+        ['the vent warn spawns off-screen (slice 4: clamp removed)', 'src/games/CraterHop/sim.js',
+            'const x = Math.min(ahead, gs.cam + W - 6 - band)', 'const x = ahead'],
+        ['the leap is silent (slice 4: the whoosh counter removed)', 'src/games/CraterHop/sim.js',
+            'gs.stats.leaps++ // slice 4: the whoosh edge for the shell', 'void 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
