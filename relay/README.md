@@ -34,10 +34,15 @@ after 1 h).
 2027-01-17; `CLOUDFLARE_ACCOUNT_ID` variable). `npx wrangler@4 deploy`.
 
 ## HTTP endpoints (#737/#886)
-- `GET /status` → `{ok, rooms, feedback, jonKey}` — the button self-hide probe
-  (`feedback:true` only once GH secrets are deployed). `jonKey` is a
-  presence-only boolean: one curl proves whether the `JON_KEY` secret is
-  deployed without leaking it.
+- `GET /status` → `{ok, feedback, jonKey, writeKey, sessions}` — the button
+  self-hide probe (`feedback:true` only once GH secrets are deployed; `sessions`
+  is documented under Session store below). `jonKey` is a presence-only
+  boolean: one curl proves whether the `JON_KEY` secret is deployed without
+  leaking it. **#7491: `/status` never touches a Durable Object and carries no
+  `rooms` field** — the probe path must be DO-free (test browsers hit it on
+  every page load and were burning the free-tier Durable Object ceiling). The
+  room count lives at `GET /rooms` → `{ok, rooms}`, the ONE route that wakes
+  the Registry DO (a dead registry reports `rooms:-1`, never sinks it).
 - `POST /feedback` → files a GitHub issue via the server-side token; the
   payload gate is `validateFeedback` in `core.js`. A quarantined report's body
   says WHY (key rejected → check the JON_KEY secret; no key → device never

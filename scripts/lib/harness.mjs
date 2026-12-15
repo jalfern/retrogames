@@ -103,13 +103,20 @@ export async function openMario(browser, { url = URL_DEFAULT, viewport = { width
     return openGame(browser, { url, viewport, start, wait, hook: '__marioTest' })
 }
 
-export async function openGame(browser, { url, viewport = { width: 900, height: 760 }, start = false, wait = 400, hook = '__marioTest', touch = false, decline = false, dsf = 2 } = {}) {
+export async function openGame(browser, { url, viewport = { width: 900, height: 760 }, start = false, wait = 400, hook = '__marioTest', touch = false, decline = false, dsf = 2, relay = false } = {}) {
     // `touch: true` is the phone driver's way in: hasTouch flips the
     // page's touch capabilities and isMobile makes the primary pointer
     // coarse, so a game that withholds its pad from desktops still shows
     // it here — and a game that shows it everywhere fails the desktop page.
     const page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch })
     page.setDefaultTimeout(60000)
+    // #7491 C: belt and braces — a test browser never reaches the live relay
+    // worker. The client gate (relayStatus.probeAllowed) already skips /status
+    // probes off jalfern.com, so on a localhost page this aborts nothing; it
+    // exists so any code path that bypasses the gate still cannot bill the
+    // Worker + Durable Object. A check that needs the relay itself (a stub it
+    // controls, or a deliberate production probe) opts in with relay:true.
+    if (!relay) await page.route((u) => u.hostname === 'retrogames.jalfern.workers.dev', (r) => r.abort())
     page.on('pageerror', e => console.log('[pageerror]', e.message))
     page.on('console', m => { if (m.type() === 'error') console.log('[console.error]', m.text()) })
     // `decline: true` — the robot is not a consenting human (#1711): seed the

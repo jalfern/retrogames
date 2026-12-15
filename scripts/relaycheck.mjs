@@ -78,6 +78,14 @@ const post = async (base, body, headers = {}) => {
     const probe = await probeStore(sim.base)
     ok(probe.ok && probe.sessions === true, 'probeStore sees the real worker answering')
 
+    // #7491 A: none of the probe/store traffic above woke the Registry DO, and
+    // /status no longer carries a room count. /rooms is the one opt-in route that
+    // wakes it — the count a page-load probe used to bill for, moved off the path.
+    ok(sim.doCalls() === 0, '/status + probeStore served without waking the Registry DO (#7491)', `doCalls=${sim.doCalls()}`)
+    const roomsSt = await (await fetch(`${sim.base}/rooms`)).json()
+    ok(roomsSt.ok === true && roomsSt.rooms === 0, '/rooms is the opt-in count route — the one DO wake', JSON.stringify(roomsSt))
+    ok(sim.doCalls() === 1, '/rooms woke the Registry DO exactly once', `doCalls=${sim.doCalls()}`)
+
     const up1 = await uploadSession(mkRec(false), { player: 'jon', consent: { motion: true, voice: false, at: 1 }, base: sim.base })
     ok(up1.ok && !!up1.key, 'v1 upload via the real client hits the real route', JSON.stringify(up1))
     ok(up1.key && /^[a-z0-9][a-z0-9-]{0,40}\/[0-9-]{10}-seed\d+-[a-f0-9]{10}\.json$/.test(up1.key), `key from the worker matches the GET-route shape (${up1.key})`)
@@ -362,7 +370,10 @@ const post = async (base, body, headers = {}) => {
     const dead = await startRelaySim({ registry: 'dead' })
     const res = await fetch(`${dead.base}/status`)
     const st2 = await res.json()
-    ok(res.status === 200 && st2.ok === true && st2.rooms === -1 && st2.sessions === true, 'a dead registry cannot sink /status (rooms=-1, store capability still true)', JSON.stringify(st2))
+    ok(res.status === 200 && st2.ok === true && st2.rooms === undefined && st2.sessions === true, 'a dead registry cannot sink /status (no rooms field — /status never touches the registry; store capability still true)', JSON.stringify(st2))
+    ok(dead.doCalls() === 0, '/status made zero Durable Object calls — a dead registry is irrelevant to it (#7491)', `doCalls=${dead.doCalls()}`)
+    const deadRooms = await (await fetch(`${dead.base}/rooms`)).json()
+    ok(deadRooms.ok === true && deadRooms.rooms === -1, '/rooms reports rooms=-1 against a dead registry — honest, never sinks', JSON.stringify(deadRooms))
     dead.close()
 }
 

@@ -168,12 +168,31 @@
     return payload
   }
 
+  // #7491: the live worker bills a Worker + Durable Object request per probe,
+  // so a test browser must never send one. A demo only probes where the reply is
+  // read by someone who wants it: a jalfern.com origin (the worker's CORS
+  // allowlist — where real visitors are), or an explicit QA opt-in (?feedback=1
+  // above; ?relay= relocates to a stub). Checks inject fetchImpl and stand the
+  // gate down. Everything else reads "no" without touching the network.
+  var RELAY_ORIGINS = ['https://jalfern.com', 'https://www.jalfern.com', 'https://retrogames.jalfern.workers.dev']
+  function probeAllowed(win, fetchImpl) {
+    if (fetchImpl) return true                        // a check owns the network
+    if (!win || !win.location) return true            // no location (Node / bare fake DOM): stand down
+    var search = win.location.search || ''
+    if (/[?&](relay|store)=/.test(search)) return true
+    var origin = win.location.origin
+    if (typeof origin !== 'string') return true       // fake DOM without origin: stand down
+    for (var i = 0; i < RELAY_ORIGINS.length; i++) if (RELAY_ORIGINS[i] === origin) return true
+    return false
+  }
+
   // Does the relay currently accept feedback reports? `?feedback=1` forces true
   // (file:// and local QA); otherwise the probe must see feedback:true.
   function probe(opts) {
     opts = opts || {}
     var win = opts.win != null ? opts.win : (typeof window !== 'undefined' ? window : null)
     if (win && win.location && /[?&]feedback=1/.test(win.location.search || '')) return Promise.resolve(true)
+    if (!probeAllowed(win, opts.fetchImpl)) return Promise.resolve(false)
     var doFetch = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null)
     if (!doFetch) return Promise.resolve(false)
     return doFetch((opts.base || RELAY) + '/status')

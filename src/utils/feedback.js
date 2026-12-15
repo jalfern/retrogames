@@ -11,6 +11,7 @@
 // API is probed so the module is also importable in plain Node for the harness.
 
 import { REC_FORMAT, encodePad } from './recording.js'
+import { probeBase, probeStatus } from './relayStatus.js'
 
 export const FB_WINDOW_MS = 30_000
 export const FB_RELAY = 'https://retrogames.jalfern.workers.dev'
@@ -417,17 +418,16 @@ export function captureFeedback({ note = '', ring = null, seconds = 30, route = 
 // Does the relay currently accept feedback reports? The button hides itself until
 // this is true, so shipping the client ahead of Jon's deploy never shows a 503.
 // `?feedback=1` forces it on for local/QA testing.
+// #7491: the probe itself is gated + cached in relayStatus — a test browser
+// (localhost, CI, file://) never bills the live worker, and the feedback +
+// store probes on one page load share a single request per tab session.
 export async function probeFeedback({ base = FB_RELAY, fetchImpl = null } = {}) {
-    if (HAS_WIN && typeof location !== 'undefined' && /[?&]feedback=1/.test(location.search || '')) return true
-    const doFetch = fetchImpl || (HAS_WIN && typeof fetch === 'function' ? fetch : null)
-    if (!doFetch) return false
-    try {
-        const res = await doFetch(`${base}/status`)
-        const j = await res.json().catch(() => ({}))
-        return !!j.feedback
-    } catch {
-        return false
-    }
+    const win = HAS_WIN && typeof location !== 'undefined'
+    const search = win ? (location.search || '') : ''
+    if (win && /[?&]feedback=1/.test(search)) return true // QA force-on, no fetch (#737)
+    if (win && base === FB_RELAY) base = probeBase(search, FB_RELAY) // ?relay= relocates the probe
+    const r = await probeStatus({ base, search, origin: win ? location.origin : null, fetchImpl })
+    return r.ok && !!(r.status && r.status.feedback)
 }
 
 // File via the relay. Never throws: a failed submit must not crash the game.

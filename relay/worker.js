@@ -352,8 +352,11 @@ export default {
         if (req.method === 'GET' && url.pathname === '/sessions') return handleSessionList(req, env, origin)
         if (req.method === 'GET' && url.pathname.startsWith('/sessions/')) return handleSessionGet(req, env, origin, url.pathname)
         if (url.pathname === '/' || url.pathname === '/status') {
-            let rooms = -1
-            try { rooms = await env.REGISTRY.get(env.REGISTRY.idFromName('registry')).count() } catch { /* probe anyway */ }
+            // #7491 A: /status must NOT touch a Durable Object. The lanes' test
+            // browsers probe it on every page load, and each probe used to wake the
+            // Registry DO (a billed request) only to report a room count nobody on
+            // that path reads. The count moved to /rooms below — the one route that
+            // wakes the DO. The capability flags here cost nothing (env reads).
             // Capability flag (#737): the in-game FEEDBACK button stays hidden until
             // the relay can actually file (deploy + GH secret present), so a PR that
             // ships the client before Jon's deploy never shows a button that 503s.
@@ -361,7 +364,14 @@ export default {
             // deployed" must be checkable with one curl, without leaking the key.
             const feedback = !!(env.GITHUB_TOKEN && env.GH_REPO)
             // sessions (#1711): R2 store bound? Clients hide upload affordances until true.
-            return json({ ok: true, service: 'retrogames-relay', rooms, feedback, jonKey: !!env.JON_KEY, writeKey: !!env.SESSION_WRITE_KEY, sessions: !!(env.SESSIONS && env.SESSIONS.put) }, origin, 200)
+            return json({ ok: true, service: 'retrogames-relay', feedback, jonKey: !!env.JON_KEY, writeKey: !!env.SESSION_WRITE_KEY, sessions: !!(env.SESSIONS && env.SESSIONS.put) }, origin, 200)
+        }
+        if (url.pathname === '/rooms') {
+            // #7491 A: the opt-in room count — the ONLY route that wakes the Registry
+            // DO. A dead registry reports rooms:-1 here; it never sinks the route.
+            let rooms = -1
+            try { rooms = await env.REGISTRY.get(env.REGISTRY.idFromName('registry')).count() } catch { /* honest -1 */ }
+            return json({ ok: true, rooms }, origin, 200)
         }
         const m = url.pathname.match(/^\/room\/([A-Za-z0-9]{4})$/)
         if (!m) return new Response('use /room/CODE', { status: 400 })
