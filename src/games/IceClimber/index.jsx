@@ -877,9 +877,12 @@ const IceGame = () => {
             {/* #7714: the play WATCH pill rides the column's top-left gutter —
                 watchphonecheck forbids bottom-anchored pills there (pad band),
                 and top-right covered the summit shelf + carrot once
-                column-anchored. Horizontal anchor is set by applyColumn(). */}
+                column-anchored. applyColumn() re-anchors the horizontal edge to
+                the column at mount; the static left below is its colL=0 default
+                — the same value applyColumn() writes on phones, and the edge
+                watchpillcheck's parser reads (#7735). */}
             {play && !paused && (
-                <div ref={watchWrapRef} className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))' }}>
+                <div ref={watchWrapRef} className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
