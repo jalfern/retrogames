@@ -44,15 +44,23 @@ const COL = {
 // Each unseen tile now mixes a small share of its explored hue (COL) into the
 // cold base, capped so the shroud stays clearly darker than explored-but-dim
 // (×0.72) and the unseenMin > 0.10 floor holds with sun+shimmer headroom.
+// #7621 gap 4: the hue family survived the mix but not the SCALE — at the map
+// edge an unseen continent read as a second ocean, because the sea shroud was
+// uncapped (its blue reached 0.214, BRIGHTER than the 0.19 land cap) so the two
+// families sat at one brightness and the cold fog blend flattened what was
+// left. Now the sea sinks (mix 0.22 → 0.10, capped at 0.16) and the land keeps
+// a stronger hue share (0.42 → 0.52): unexplored water is a darker void and
+// unexplored land a raised hue-family mass above it, two cues instead of one.
 const SHROUD = (() => {
     const COLD = [0.085, 0.105, 0.145]
     const out = []
     for (const t of [T.OCEAN, T.COAST, T.GRASS, T.PLAINS, T.DESERT, T.HILLS, T.MOUNTAIN]) {
         const sea = t === T.OCEAN || t === T.COAST
-        const m = sea ? 0.22 : 0.42   // sea stays void-blue; land keeps its hue family
+        const m = sea ? 0.10 : 0.52   // sea sinks toward the void; land keeps a stronger hue family
+        const cap = sea ? 0.16 : 0.19
         const c = COL[t]
         const v = [COLD[0] + (c[0] - COLD[0]) * m, COLD[1] + (c[1] - COLD[1]) * m, COLD[2] + (c[2] - COLD[2]) * m]
-        const s = sea ? 1 : Math.min(1, 0.19 / Math.max(v[0], v[1], v[2]))
+        const s = Math.min(1, cap / Math.max(v[0], v[1], v[2]))
         out[t] = [v[0] * s, v[1] * s, v[2] * s]
     }
     return out
@@ -674,7 +682,7 @@ export function updateView(view, gs, extra = {}) {
     // fills". The hex tops were single-colour cards; a ±8% luminance wobble per
     // tile (seeded hash, precomputed once, no Math.random, no per-frame alloc)
     // gives the board a hand-painted surface in one grain language. Floor-safe:
-    // the dimmest ocean shroud reads ≈0.34 against the unseenMin > 0.10 bar.
+    // the dimmest ocean shroud reads ≈0.27 against the unseenMin > 0.10 bar.
     const grain = view._grain || (view._grain = (() => {
         const g = new Float32Array(gs.tiles.length)
         for (let i = 0; i < g.length; i++) {

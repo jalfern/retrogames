@@ -110,7 +110,11 @@ const CivilizationVGame = () => {
         const ray = new THREE.Raycaster()
         const ndc = new THREE.Vector2()
 
-        const say = (m) => { toastMsg = m; toast = 170 }
+        // #7621 gap 5: the toast sat over the mid-board for ~2.8 s (170 ticks) —
+        // "WORKER TRAINED"-class messages landed right on the capital in
+        // captures. 85 ticks (~1.4 s) still reads as a message and clears the
+        // board centre; the top-1/3 band stays (the #6205 HUD-strip clearance).
+        const say = (m) => { toastMsg = m; toast = 85 }
         const shake = { v: 0 }
         const known = (c, r) => c >= 0 && r >= 0 && c < CFG.W && r < CFG.H && gs.explored[0][r * CFG.W + c]
 
