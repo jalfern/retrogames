@@ -34,7 +34,9 @@
 // Mutant proof: drop any gh_lane_live call site -> C5/C6 red; widen
 // WINDOW_MIN -> A2/A3 red; drop the release lookahead in the lib -> A4 red;
 // drop slot_exited from gh_lane_live -> C4 red; revert slot_exited's :A
-// resolution -> E1 red (the link's own old mtime reads as an old log, #7273).
+// resolution -> E1 red (the link's own old mtime reads as an old log, #7273);
+// gh_lane_live's dead-record `return 2` back to `return 0` -> C3a + F1 red
+// (#7499 — the mislabel that turned a dead resolver into hours of "live" lanes).
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, symlinkSync } from 'node:fs';
@@ -157,8 +159,11 @@ section('C. warden wiring');
 {
     ok(warden.includes('origin/main:scripts/lib/lanelive.mjs'), 'C1 the lib is materialised from origin/main (keysync pattern)');
     ok(warden.includes('issues/comments?per_page=100&sort=created&direction=desc&since='), 'C2 the fetch is the WINDOWED comment page (since=now-90m)');
-    ok(warden.includes('[[ -n "$GH_COMMENTS" ]] || return 0'), 'C3a a failed fetch fails CLOSED');
+    ok(warden.includes('[[ -n "$GH_COMMENTS" ]] || return 2'), 'C3a a failed fetch fails CLOSED — with its own verdict code, not a dead ringer for a live lane (#7499)');
     ok(warden.includes('LIVE*|INCONCLUSIVE*|FAIL*) return 0'), 'C3b LIVE/INCONCLUSIVE/FAIL all read as alive');
+    ok((warden.match(/lane record UNREADABLE/g) || []).length === 3, 'C3c all three #1782 log sites separate "record UNREADABLE" from "posted a fresh comment" — on 2026-12-14 a dead resolver masqueraded as hours of live lanes (#7499)');
+    ok(warden.includes('local GHLRC=$?') && warden.includes('local NDRC=$?') && warden.includes('local QARC=$?'), 'C3d the three call sites read the verdict code, not just its truth (#7499)');
+    ok(/gh_comments\(\) \{[\s\S]*?for try in 1 2[\s\S]*?\n {4}\}/.test(warden), 'C3e the windowed fetch retries once per tick before fail-closing (#7499)');
     ok(warden.includes('slot_exited() {'), 'C4a the provable-death override exists');
     ok(warden.includes('slot_exited "${2:-}" && return 1'), 'C4b gh_lane_live honours it before consulting the record');
     ok(warden.includes('session exit=[0-9]'), 'C4c the override matches the launcher token');
@@ -276,6 +281,85 @@ section('E. slot_exited follows the log symlink');
         // with a fresh exit still fires; :A is the identity on it.
         writeFileSync(target, 'session exit=0\n');
         ok(run(target) === 0, 'E4 a plain (non-symlink) path with a fresh exit fires (0)');
+    }
+}
+
+// ---- F. the record-unreadable contract (#7499) -------------------------------
+section('F. gh_lane_live: dead record is rc 2, closed but named');
+{
+    // The 2026-12-14 outage: sfm5studio's system resolver died, every gh
+    // fetch answered nothing, and gh_lane_live fail-closed with the SAME
+    // verdict as a live lane — the warden log then claimed "posted a fresh
+    // namespace comment" for hours about lanes that were merely unreadable.
+    // The fix gives the dead record its own code (2 — still truthy at every
+    // call site, so nothing but the three log lines changed behaviour). This
+    // runs the REAL functions out of warden.sh with a stubbed fetch, the E
+    // section's pattern: verdict engine is lanelive.mjs's own, for real.
+    const mLive = warden.match(/gh_lane_live\(\) \{[\s\S]*?\n {4}\}/);
+    const mExit = warden.match(/slot_exited\(\) \{[\s\S]*?\n {4}\}/);
+    ok(mLive !== null && mExit !== null, 'F0 both functions extract from warden.sh verbatim');
+    if (mLive && mExit) {
+        const dir = mkdtempSync(join(tmpdir(), 'lanelivecheck-rc-'));
+        const harness = join(dir, 'probe.zsh');
+        writeFileSync(harness, [
+            '#!/bin/zsh',
+            `LANEL="${lib}"`,
+            'GH_COMMENTS="$CASE"',
+            'gh_comments() { :; }', // the fetch result rides in $CASE
+            mExit[0],
+            mLive[0],
+            'gh_lane_live "$1" "$2"',
+            'echo "rc=$?"',
+            '',
+        ].join('\n'));
+        // the log path is missing on purpose: slot_exited returns 1 (no
+        // provable death) and every case below rides the record alone
+        const missing = join(dir, 'no-such-session.log');
+        const run = (lane, cmt) => {
+            const r = spawnSync('zsh', [harness, lane, missing],
+                { encoding: 'utf8', env: { ...process.env, CASE: cmt } });
+            return `${(r.stdout || '').trim()}${r.status === 0 ? '' : ` (zsh ${r.status}: ${(r.stderr || '').slice(0, 80)}`}`;
+        };
+        const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString().replace(/\.\d{3}Z$/, 'Z');
+        const freshA = JSON.stringify([{ body: 'FORGE (a): checkpoint abc123 — PR in the merge loop', created_at: iso(5 * 60000) }]);
+        ok(run('a', '') === 'rc=2', 'F1 a dead fetch (empty record) is rc 2 — closed, and distinguishable from a live lane');
+        ok(run('a', freshA) === 'rc=0', 'F2 a fresh FORGE (a) comment is rc 0 (LIVE — do not kick)');
+        ok(run('a', '[]') === 'rc=1', 'F3 a conclusive empty window is rc 1 (quiet — kickable)');
+        ok(run('a', 'garbage') === 'rc=0', 'F4 an unparseable record fails CLOSED (FAIL reads as alive, rc 0)');
+        ok(run('b', freshA) === 'rc=1', 'F5 lane separation still holds under the new code (b sees no a-comment)');
+
+        // F6-F8 — the REAL gh_comments out of warden.sh, driven with a stubbed
+        // gh and a stubbed sleep (the retry backoff is instant under test): the
+        // fetch that died silently for hours on 2026-12-14 now retries once,
+        // a flap recovers, and an always-dead fetch stays empty (fail-closed)
+        // after exactly ONE retry. The stub counts its calls to a file — the
+        // command substitution runs gh in a subshell, so only the fs sees it.
+        const mFetch = warden.match(/gh_comments\(\) \{[\s\S]*?\n {4}\}/);
+        ok(mFetch !== null, 'F6 gh_comments extracts from warden.sh verbatim');
+        if (mFetch) {
+            const cf = join(dir, 'calls');
+            const runFetch = (behavior) => {
+                const h = join(dir, 'fetch.zsh');
+                writeFileSync(h, [
+                    '#!/bin/zsh',
+                    'GH="test/repo"',
+                    `CF="${cf}"`,
+                    'rm -f "$CF"',
+                    'sleep() { :; }', // the retry backoff is instant under test
+                    `gh() { c=$(cat "$CF" 2>/dev/null || echo 0); c=$((c+1)); echo $c > "$CF"; ${behavior}; }`,
+                    mFetch[0],
+                    'GH_COMMENTS=""; GH_COMMENTS_TRIED=0',
+                    'gh_comments',
+                    'if [[ -n "$GH_COMMENTS" ]]; then echo "got:$GH_COMMENTS calls:$(cat $CF)"; else echo "empty:tried=$GH_COMMENTS_TRIED calls:$(cat $CF)"; fi',
+                    '',
+                ].join('\n'));
+                const r = spawnSync('zsh', [h], { encoding: 'utf8', timeout: 30000 });
+                return (r.stdout || '').trim();
+            };
+            ok(runFetch('echo "[]"; return 0') === 'got:[] calls:1', 'F7a a conclusive empty window (`[]`) is kept on the first call — never retried');
+            ok(runFetch('if (( c == 1 )); then echo "gh: flap" >&2; return 1; fi; echo "[]"; return 0') === 'got:[] calls:2', 'F7b a first-attempt failure recovers on the one retry');
+            ok(runFetch('echo "gh: could not resolve host" >&2; return 1') === 'empty:tried=1 calls:2', 'F7c an always-dead fetch stays empty (fail-closed) after exactly one retry — no hang, no phantom page');
+        }
     }
 }
 

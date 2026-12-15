@@ -50,6 +50,13 @@
 // change the dedup read in warden.sh step 4c from `labels=red-main` to
 // `labels=redmain` — I2 goes red (a second red night would file a duplicate
 // issue, and the handoff would never find the first). Verified by hand.
+// For #7499 three flips, all verified by hand: revert `[$all[] | .body] as
+// $b` to `[.[] | .body]` — F11b/c go red (the $b line indexes the slurped
+// PAGE array: every holder query dies on gh's real output shape, the engine
+// lie the F7 string pin could not see); change gh_lane_live's dead-record
+// `return 2` to `return 0` — lanelivecheck C3a + F1 go red (the mislabel
+// that turned a dead resolver into hours of "live" lanes); drop the
+// never-dry `break` — F10 goes red (three sessions race one shared stage).
 
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync, appendFileSync, existsSync } from 'node:fs'
@@ -1077,7 +1084,10 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // origin/main's query answers HOLDER=- to a live-held fixture; the fixed
     // one answers the holder, and skips when gh dies.
     const hqBlock = (warden.match(/HQ=\$\(set -o pipefail;[\s\S]*?\|\| HQ=""/) || [''])[0]
-    ok(/per_page=100" \| jq -rs/.test(hqBlock)
+    // #7499: gh's stderr now rides into a captured reason file between the
+    // URL and the pipe — the pin allows the redirect, keeps the engine and
+    // the single lookahead clause.
+    ok(/per_page=100"[^|]*\| jq -rs/.test(hqBlock)
         && !/--jq/.test(hqBlock)
         && (hqBlock.match(/\(\?!/g) || []).length === 1,
         'F7 the liveness program runs under system jq — gh --jq is gojq/RE2 and dies on lookahead, silently failing the skip open (#3836)')
@@ -1086,6 +1096,79 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         && warden.indexOf('holder-query-failed') > -1
         && warden.indexOf('holder-query-failed') < warden.indexOf('kicked a session'),
         'F8 kick_lane fails CLOSED: gh-or-jq death yields no verdict and skips the kick, never defaulting to "no holder" (#3836)')
+    // #7499: the query that failed silently for hours (13×/h, three slots
+    // inside two seconds — one dying gh under every call, the box's system
+    // resolver down) now retries once in the same pulse and NAMES the reason
+    // in the log instead of "gh/jq silent".
+    ok(/for HQTRY in 1 2/.test(warden) && warden.includes('retrying once (#7499)')
+        && /tail -c \d+ "\$HQERR"/.test(warden) && warden.includes('after 2 tries'),
+        'F9 the holder query retries once in-pulse and logs the captured gh/jq reason (#7499)')
+    // #7499: never-dry kicks ONE slot per pulse — the stage is picked once
+    // per tick and shared by the whole answer, so kicking b, c AND d onto
+    // the same stage raced three sessions into one claim.
+    const i4bL = warden.indexOf('# ---- 4b.')
+    const i4cL = warden.indexOf('# ---- 4c.')
+    const sec4bL = i4bL > -1 && i4cL > i4bL ? warden.slice(i4bL, i4cL) : ''
+    ok(/act launchctl kickstart[\s\S]*\n {12}break/.test(sec4bL)
+        && sec4bL.includes('ONE never-dry kick per pulse'),
+        'F10 never-dry kicks ONE slot per pulse — a shared stage must not race every free slot into one claim (#7499)')
+    // F11 — #7499's ENGINE layer: the holder program itself, run for real.
+    // The $b bug (shipped in #2921, 2026-11-21) indexed the SLURPED PAGE
+    // array instead of the flattened comments — "Cannot index array with
+    // string body" on EVERY input shape, so every holder query died for
+    // three weeks and #3836's fail-closed turned each death into a skipped
+    // kick. F7's string pin could not see the engine lie (#3836's lesson,
+    // again). This extracts the WHOLE holder block out of warden.sh and
+    // drives it with fixture pages in gh's real output shape (one JSON
+    // array per page, slurped by -rs) through a stubbed gh/sleep/log.
+    {
+        const m = warden.match(/local KICKS HOLDER HAGE HQ HQERR HQTRY\n[\s\S]*?\n        fi\n/)
+        ok(m !== null, 'F11a the holder block extracts from warden.sh verbatim')
+        if (m) {
+            const dir = mkdtempSync(join(tmpdir(), 'lanecheck-hq-'))
+            const iso = (minAgo) => new Date(Date.now() - minAgo * 60000).toISOString().replace(/\.\d{3}Z$/, 'Z')
+            // fixture bodies carry no apostrophes — the gh stub embeds them
+            // in single-quoted zsh strings
+            const held = JSON.stringify([
+                { body: 'WARDEN: pulse line', created_at: iso(60) },
+                { body: 'FORGE (b): claimed 2026-12-14T00:00Z — plan: build it', created_at: iso(10) },
+                { body: 'FORGE (b): checkpoint abc123 — PR in the merge loop', created_at: iso(4) },
+            ])
+            const runHq = (ghStub) => {
+                const h = join(dir, 'hq.zsh')
+                writeFileSync(h, [
+                    '#!/bin/zsh',
+                    'sleep() { :; }', // the retry backoff is instant under test
+                    `GH="test/repo"; n=4321; s=d; LOG_DIR="${dir}"`,
+                    'ACTIONS=()',
+                    'log() { echo "LOG: $*"; }',
+                    'clear_target() { echo "CLEARED"; }',
+                    `gh() { ${ghStub} }`,
+                    'echo "BEFORE"',
+                    m[0],
+                    // the fail-closed branch ends in `return 0`, which at a
+                    // zsh script top level EXITS — the absent AFTER line is
+                    // the early-return proof, so both outcomes stay observable
+                    'echo "AFTER HQ=[$HQ]"',
+                    '',
+                ].join('\n'))
+                try {
+                    return execFileSync('zsh', [h], { encoding: 'utf8', timeout: 60000 }).trim()
+                } catch (e) { return `THREW: ${String(e.stderr || e.message).slice(0, 120)}` }
+            }
+            const say = (json) => `print -r -- '${json}'`
+            const out = runHq(say(held))
+            ok(/AFTER HQ=\[0 b \d{1,2}\]/.test(out), `F11b a live holder answers the verdict (kicks lane age) on gh-real page shape — got ${out.slice(0, 80)}`)
+            const q = runHq(say('[]'))
+            ok(/AFTER HQ=\[0 - 999\]/.test(q), `F11c a quiet issue answers "- 999" (no holder) — got ${q.slice(0, 80)}`)
+            const flap = runHq(`c=$(cat "$LOG_DIR/calls" 2>/dev/null || echo 0); c=$((c+1)); echo $c > "$LOG_DIR/calls"; if (( c == 1 )); then echo "gh: flap" >&2; return 1; fi; ${say(held)}`)
+            ok(/AFTER HQ=\[0 b \d{1,2}\]/.test(flap) && flap.includes('retrying once (#7499)'),
+                `F11d a first-attempt failure recovers on the one retry and says so — got ${flap.slice(0, 100)}`)
+            const dead = runHq('echo "gh: Could not resolve host: github.com" >&2; return 1')
+            ok(dead.includes('after 2 tries') && dead.includes('Could not resolve host') && dead.includes('CLEARED') && !dead.includes('AFTER HQ='),
+                `F11e a dead gh fails CLOSED after the retry — early return, named reason, cleared target — got ${dead.slice(0, 140)}`)
+        }
+    }
 }
 
 // ---- G. SLOT LIVENESS BEYOND PGREP/PORT (#3419) --------------------------

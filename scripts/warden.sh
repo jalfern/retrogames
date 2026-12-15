@@ -333,9 +333,21 @@ main() {
     gh_comments() {   # once per tick; empty on failure (fail-closed downstream)
         (( GH_COMMENTS_TRIED )) && return 0
         GH_COMMENTS_TRIED=1
-        local since
+        local since try
         since=$(date -u -v-90M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || since=""
-        GH_COMMENTS=$(gh api "repos/$GH/issues/comments?per_page=100&sort=created&direction=desc&since=$since" 2>/dev/null) || GH_COMMENTS=""
+        # #7499: ONE same-pulse retry. The windowed fetch died silently for
+        # hours on 2026-12-14 (sfm5studio's system resolver was down — gh
+        # answered "Could not resolve host" into 2>/dev/null) and every
+        # gh_lane_live fail-closed on the empty page, mislabelled as a live
+        # lane. A transient flap recovers here instead of taxing the window;
+        # a structural death is now named by gh_lane_live's rc 2, not guessed.
+        # Empty is FAILURE: gh prints `[]` for a legitimately comment-less
+        # window — a conclusive page, never retried.
+        for try in 1 2; do
+            GH_COMMENTS=$(gh api "repos/$GH/issues/comments?per_page=100&sort=created&direction=desc&since=$since" 2>/dev/null) && [[ -n "$GH_COMMENTS" ]] && return 0
+            (( try == 1 )) && sleep 5
+        done
+        GH_COMMENTS=""
     }
     slot_exited() {   # $1 = the lane's session log — provable death of its LAST
                       # session? The launcher's `session exit=N` tail line
@@ -359,12 +371,17 @@ main() {
     }
     gh_lane_live() {  # $1 = lane id (a|b|c|d|studio|mini|mini2|gpu3090|builder),
                       # $2 = its session log (provable-death override). Exit 0 =
-                      # ALIVE by the record (or the record unreadable — closed):
-                      # do not kick. Exit 1 = quiet or provably finished.
+                      # ALIVE by the record: do not kick. Exit 2 = the record
+                      # itself was UNREADABLE (the windowed fetch died) — still
+                      # closed (truthy at every call site), but distinguishable,
+                      # so the log never claims a comment that may not exist
+                      # (#7499: on 2026-12-14 a dead resolver made every lane
+                      # read as "posted a fresh namespace comment" for hours).
+                      # Exit 1 = quiet or provably finished.
         [[ -s "$LANEL" ]] || return 1
         slot_exited "${2:-}" && return 1
         gh_comments
-        [[ -n "$GH_COMMENTS" ]] || return 0
+        [[ -n "$GH_COMMENTS" ]] || return 2
         local v
         v=$(print -r -- "$GH_COMMENTS" | node "$LANEL" --lane "$1" 2>/dev/null | tail -1)
         case "$v" in
@@ -722,8 +739,17 @@ main() {
         # shape — two drivers by design). A log ending `session exit=`
         # outranks the record: a finished lane is kickable immediately, never
         # taxed (#3419's law).
-        if gh_lane_live "$s" "$slog"; then
-            log "#$n: slot $s skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+        gh_lane_live "$s" "$slog"; local GHLRC=$?
+        if (( GHLRC != 1 )); then
+            # #7499: rc 2 = the record was UNREADABLE (gh fetch died) — still
+            # a closed skip (a phantom kick burns a lane, #3836's law), but the
+            # log must not claim a comment that may not exist: the 2026-12-14
+            # mislabels made a dead resolver look like hours of live lanes.
+            if (( GHLRC == 2 )); then
+                log "#$n: slot $s skip-kick — lane record UNREADABLE (gh fetch failed), failing closed (#1782/#7499)"
+            else
+                log "#$n: slot $s skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+            fi
             ACTIONS+=("lane-gh-live:$s")
             return 0
         fi
@@ -752,12 +778,32 @@ main() {
         # would happily print "no claim" on dead stdin, re-opening the hole):
         # a failed query must fail CLOSED, a skipped kick retries next tick, a
         # phantom kick burns a lane.
-        local KICKS HOLDER HAGE HQ
-        HQ=$(set -o pipefail; gh api --paginate "repos/$GH/issues/$n/comments?per_page=100" | jq -rs '
+        local KICKS HOLDER HAGE HQ HQERR HQTRY
+        # #7499: ONE same-pulse retry, and the reason is captured instead of
+        # swallowed. The 2026-12-14 evidence (13 failures/hour, three slots
+        # inside two seconds) was one dying gh under every call — the box's
+        # system resolver was down, gh answered "Could not resolve host" and
+        # the old line could only say "gh/jq silent". A flap now recovers
+        # inside the pulse; a structural death names itself in the log.
+        HQERR="$LOG_DIR/holder-err-$s"
+        HQ=""
+        for HQTRY in 1 2; do
+            : > "$HQERR" 2>/dev/null || HQERR=/dev/null
+            HQ=$(set -o pipefail; gh api --paginate "repos/$GH/issues/$n/comments?per_page=100" 2>"$HQERR" | jq -rs '
             def lane: capture("^(QA|FORGE) \\((?<n>[a-z0-9-]+)\\)").n;
             def released: test("^(QA|FORGE) \\([a-z0-9-]+\\): (yielding|claim dead|waiting on Jon)");
             (add // []) as $all
-            | [.[] | .body] as $b
+            | [$all[] | .body] as $b
+            # #7499: the $b line indexed the SLURPED PAGE array ([.[] | .body]
+            # walked the one-array-per-page gh output and hit .body on a page —
+            # "Cannot index array with string" on EVERY input shape). Every
+            # holder query died since #2921 (2026-11-21) and the #3836
+            # fail-closed turned each death into a skipped kick — three weeks
+            # of step-4 builder kicks, silent behind "gh/jq silent". $all is
+            # the flattened comment list; F11 now runs the program for real so
+            # the engine can never drift from the pinned string again.
+            # NOTE: no apostrophes in this comment — the jq program is a
+            # single-quoted shell string; one apostrophe ends it.
             | ($b | (map(startswith("WARDEN") | not) | rindex(true)) as $last
                | $b[(($last // -1) + 1):] | map(select(startswith("WARDEN: builder '"$s"' idle"))) | length) as $kicks
             | ([$all[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\):"))]) as $ns
@@ -780,9 +826,15 @@ main() {
                              and ((.body | released) | not))][0] == null)
                end) as $freed2
             | if ($freed1 or $freed2) or $c == null or $q == null then "\($kicks) - 999"
-              else "\($kicks) \($c.body | lane) \(((now - ($q.created_at | fromdateiso8601)) / 60) | floor)" end') || HQ=""
+              else "\($kicks) \($c.body | lane) \(((now - ($q.created_at | fromdateiso8601)) / 60) | floor)" end' 2>>"$HQERR") || HQ=""
+            [[ -n "$HQ" ]] && break
+            if (( HQTRY == 1 )); then
+                log "#$n: slot $s holder query attempt 1 failed ($(tail -c 160 "$HQERR" | tr '\n' ' ')) — retrying once (#7499)"
+                sleep 5
+            fi
+        done
         if [[ -z "$HQ" ]]; then
-            log "#$n: slot $s skip-kick — holder query failed (gh/jq silent), failing closed (#3836)"
+            log "#$n: slot $s skip-kick — holder query failed after 2 tries (gh/jq: $(tail -c 200 "$HQERR" | tr '\n' ' ')), failing closed (#3836/#7499)"
             ACTIONS+=("holder-query-failed:$s")
             clear_target "$s"
             return 0
@@ -979,8 +1031,15 @@ main() {
             # #1782: same lane-level record witness as kick_lane — a slot
             # quiet only because its live session posts checkpoints from a
             # launcher no process witness can see must not be re-kicked.
-            if gh_lane_live "$nd_slot" "$LOG_DIR/$(lane_get "$nd_slot" LOG)"; then
-                log "never-dry: slot $nd_slot skip-kick — lane posted a fresh namespace comment (#1782)"
+            gh_lane_live "$nd_slot" "$LOG_DIR/$(lane_get "$nd_slot" LOG)"; local NDRC=$?
+            if (( NDRC != 1 )); then
+                # #7499: rc 2 = record UNREADABLE (gh fetch died) — closed
+                # skip, honestly labelled (see kick_lane's site).
+                if (( NDRC == 2 )); then
+                    log "never-dry: slot $nd_slot skip-kick — lane record UNREADABLE (gh fetch failed), failing closed (#1782/#7499)"
+                else
+                    log "never-dry: slot $nd_slot skip-kick — lane posted a fresh namespace comment (#1782)"
+                fi
                 ACTIONS+=("lane-gh-live:$nd_slot")
                 continue
             fi
@@ -1000,6 +1059,17 @@ main() {
                 ACTIONS+=("idle-kick:$nd_slot"); log "kicked builder $nd_slot for never-dry stage ${STAGE#KICK }"
             fi
             ALIVE=kicked
+            # #7499: ONE never-dry kick per pulse. The stage is picked once
+            # per tick and shared by every slot in the answer, so kicking
+            # b, c AND d onto "DOUBLE DRAGON 0" raced three sessions into
+            # one claim — the losers burn the ladder proving what the first
+            # claim already said, or file duplicate POLISH notes for the
+            # same gap. The next pulse re-picks (the first session's
+            # `building` label moves the picker off the claimed title), so
+            # free slots spread across pulses instead of colliding. Slots
+            # skipped by a witness above (continue) re-qualify next pulse
+            # exactly as before; only a real kick ends the loop.
+            break
         done
     fi
 
@@ -1145,8 +1215,15 @@ main() {
         # session is alive even when pgrep/port/slot_live are all dark
         # (#1955's shape). A log ending `session exit=` outranks it: a
         # finished QA lane is kickable immediately.
-        if gh_lane_live "$node" "$qa_log"; then
-            log "QA $node skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+        gh_lane_live "$node" "$qa_log"; local QARC=$?
+        if (( QARC != 1 )); then
+            # #7499: rc 2 = record UNREADABLE (gh fetch died) — closed skip,
+            # honestly labelled (see kick_lane's site).
+            if (( QARC == 2 )); then
+                log "QA $node skip-kick — lane record UNREADABLE (gh fetch failed), failing closed (#1782/#7499)"
+            else
+                log "QA $node skip-kick — lane posted a fresh namespace comment beyond pgrep/port (#1782)"
+            fi
             ACTIONS+=("lane-gh-live:qa-$node")
             continue
         fi
