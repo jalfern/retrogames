@@ -1263,17 +1263,110 @@ export function decide(gs, idx = 0) {
             let fy = p.y, fvy = Math.max(0, p.vy || 0), ft = 0
             while (fy < landY && ft < 64) { fvy = Math.min(3.6, fvy + 0.22); fy += fvy; ft++ }
             ft += 3 // contact band (|dy|<13) plus a few ticks of slack
-            const threatened = free.some((w) => {
-                if (w.state !== 'walk' || !w.span || w.span.row !== lr) return false
+            let threatened = false, hotThreat = false
+            for (const w of free) {
+                if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
                 let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                 if (w.snail) sp = 0.3
                 // Angry-for-the-whole-flight is the conservative read (#7335):
                 // a burst that cools mid-fall only makes this projection
                 // overestimate the approach, never miss it.
                 sp *= w.angry ? 1.6 : 1
-                return Math.abs(w.x + w.dir * sp * ft - targetX) < 26
-            })
-            if (!threatened) steer(gs, p, pr, pc, lr, pc, inp)
+                // Only the HUNTER gets the pin price (#7607 stage 4): a HOT
+                // monsta is not a straight-line walker (#7605's switch) — it
+                // converges on the pilot's column at 1.2, faster than any
+                // drift — so while hot it owns its span's row against ANY
+                // landing; price it AT the landing column, span-clamped (the
+                // box pins it there; an unclamped read sails past the wall
+                // and goes deaf on column boundaries). Everything else keeps
+                // the plain projection AND the plain hold: a patrol-priced
+                // landing is survivable (land, dodge, engage — L22's opening
+                // fall is threatened by a span-pinned zenchan and the straight
+                // drop clears it), while drifting off it reshuffled the whole
+                // level into a 7-death wall (#7607 census). Only the hunter's
+                // price compels a change of landing (6b).
+                const isHot = w.kind === 'monsta' && w.hot && !w.snail
+                const wlo = w.span.c0 * CELL + HALF, whi = w.span.c1 * CELL + HALF
+                const px = isHot ? clamp(targetX, wlo, whi) : w.x + w.dir * sp * ft
+                if (Math.abs(px - targetX) < 26) { threatened = true; if (isHot) hotThreat = true }
+            }
+            if (!threatened) { steer(gs, p, pr, pc, lr, pc, inp); return inp }
+            // 6b) A COMMITTED FALL PRICES ITS LANDING — THE HUNTER'S PRICE
+            // (#7607 stage 4): the hold above is a lie in the air — a falling
+            // pilot cannot stop, and "empty input" just picks the straight-down
+            // column. That is fine when a patrol owns the column (the pilot
+            // lands, dodges, engages — every non-monsta level's census line
+            // depends on that hold staying byte-identical), and fatal when a
+            // HOT monsta owns it: the hunter converges at 1.2 over any drift,
+            // it pins to the wall with the landing column inside its reach,
+            // and the spawn shield's own expiry tick collects the fall. The
+            // L23 engage wall: the spawn column has no platform below it, the
+            // drop fell PAST the empty door shelf (row 8) onto the fully-
+            // patrolled floor (two full-span monsta + two zenchan), the hot
+            // monsta tracked the column to the wall corner and went cold there
+            // at t=76 — and tick 91, the invuln expiry, took the fall. Six
+            // byte-identical retries, zero pops, sil=90: the dodge's distance
+            // roll could not see the expiry (every floor candidate dies at it
+            // — the monsta rides 1.2 over the 1.1 walk), so fleeing only chose
+            // WHICH corner. The law: when the hunter owns the landing and the
+            // pilot is airborne, scan the rows below for a standable cell that
+            // is (a) reachable with air drift (the sim's own walkSpd, derated)
+            // before the fall passes its top, and (b) clear of that row's
+            // walkers at the landing+48 projection — the engage cell's own
+            // price — and drift to the nearest. No safe cell → the old hold
+            // stands: the fall is committed and there is nothing honest left to
+            // say. Patrol-threatened landings and grounded holds are untouched
+            // (#7117's ledge law).
+            if (!p.onGround && hotThreat) {
+                let best = null
+                for (let r2 = pr + 1; r2 <= FLOOR_ROW; r2++) {
+                    const topY = platTop(r2) - 8
+                    if (p.y >= topY) continue // the fall already passed this row's line — no landing
+                    // ticks until the fall passes this row's standing line
+                    let ry = p.y, rvy = Math.max(0, p.vy || 0), rt = 0
+                    while (ry < topY && rt < 96) { rvy = Math.min(3.6, rvy + 0.22); ry += rvy; rt++ }
+                    if (rt >= 96) continue // out of the scan window — not a landing candidate
+                    // the row's standable spans, in landing-x terms (the sim's
+                    // own landSurface bounds: c0*CELL-2 .. (c1+1)*CELL+2; the
+                    // floor is one wide span). Landing needs the SPAN EDGE, not
+                    // a cell centre — the centre price made the L23 door shelf
+                    // (row 8, c3-12) look unreachable (32px to the centre) while
+                    // the edge (22px of drift in the fall window) was clear.
+                    const spans = r2 === FLOOR_ROW ? [{ c0: 0, c1: COLS - 1 }]
+                        : gs.lv.platforms.filter((pl) => pl.row === r2)
+                    for (const sp of spans) {
+                        const loX = sp.c0 * CELL - 2, hiX = (sp.c1 + 1) * CELL + 2
+                        const nearX = clamp(p.x, loX, hiX) // nearest landing point the drift can own
+                        if (Math.abs(nearX - p.x) > rt * CFG.walkSpd * 0.95) continue // no air time
+                        // clear at the landing+48 projection, walkers span-clamped
+                        let clear = Infinity
+                        for (const w of free) {
+                            if (w.state !== 'walk' || !w.span || w.span.row !== r2) continue
+                            let wsp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                            if (w.snail) wsp = 0.3
+                            wsp *= w.angry ? CFG.angryMul : 1
+                            const wlo = w.span.c0 * CELL + HALF, whi = w.span.c1 * CELL + HALF
+                            // the same hunter price as the threatened check:
+                            // a hot monsta owns the landing column itself
+                            // while hot, so a cell it can reach IS the
+                            // landing — a straight-line read calls it clear
+                            // (#7607 stage 4).
+                            const px = w.kind === 'monsta' && w.hot && !w.snail
+                                ? clamp(nearX, wlo, whi)
+                                : clamp(w.x + w.dir * wsp * (rt + 48), wlo, whi)
+                            clear = Math.min(clear, Math.abs(px - nearX))
+                        }
+                        if (clear < 20) continue // a landing cell a walker owns is a death
+                        const d = Math.abs(nearX - p.x) + rt * 2 // nearest wins; the higher shelf first
+                        if (!best || d < best.d) best = { r: r2, x: nearX, d }
+                    }
+                }
+                if (best) {
+                    if (best.x > p.x + 2) inp.right = true
+                    else if (best.x < p.x - 2) inp.left = true
+                    return inp
+                }
+            }
             return inp
         }
         if (targetRow < pr && Math.abs(pc - tc) <= 1) {
