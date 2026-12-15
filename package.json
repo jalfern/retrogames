@@ -386,6 +386,7 @@
     "relaycheck": "node scripts/relaycheck.mjs",
     "voicecheck": "node scripts/voicecheck.mjs",
     "sessions": "node scripts/sessions.mjs",
+    "depthreport": "node scripts/depth.mjs --report",
     "voicecmdcheck": "node scripts/voicecmdcheck.mjs",
     "voicecoopdrive": "node scripts/voicecoopdrive.mjs",
     "voicedrive": "node scripts/voicedrive.mjs",
