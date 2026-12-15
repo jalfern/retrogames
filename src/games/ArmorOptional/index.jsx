@@ -134,10 +134,64 @@ const ArmorOptionalGame = () => {
                     flash = 6
                     rumble(280, 1)
                     if (audible) playSfx('death')
-                } else if (e.t === 'clear') {
-                    burst(e.x, e.y - 12, '#f8d048', 14, 1.1)
-                    popups = [{ msg: `STAGE HELD  +${CFG.CLEAR_SCORE}`, ttl: 100, col: '#f8d048' }]
+                } else if (e.t === 'finale') {
+                    // the ember is spent — slice 5 moved the act's cry here:
+                    // the FINALE pays the clear bonus the gate used to pay
+                    burst(e.x, e.y - 16, '#f8d048', 16, 1.2)
+                    popups = [{ msg: `STAGE HELD  +${CFG.CLEAR_SCORE}`, ttl: 110, col: '#f8d048' }]
                     if (audible) playSfx('clear')
+                } else if (e.t === 'gate') {
+                    // the seal drops behind the knight — the yard is the whole
+                    // world now, and something in it is already awake
+                    burst(e.x, e.y - 20, '#8890a8', 12, 1.0)
+                    burst(e.x, e.y - 8, '#5a6270', 8, 0.8)
+                    shake = Math.max(shake, 6)
+                    flash = 3
+                    rumble(240, 1)
+                    popups = [{ msg: 'THE KEEPER WAKES', ttl: 110, col: '#f04040' }]
+                    if (audible) playSfx('gate')
+                } else if (e.t === 'keeperhit') {
+                    // one torch, one bite — stone chips off the shell
+                    burst(e.x, e.y, '#8890a8', 6, 0.9)
+                    burst(e.x, e.y, '#485060', 4, 0.7)
+                    shake = Math.max(shake, 2)
+                    if (audible) playSfx('keeperhit')
+                } else if (e.t === 'keeperbreak') {
+                    // THE shell breaks — shards, a ring of stone, a shake
+                    burst(e.x, e.y - 20, '#8890a8', 16, 1.3)
+                    burst(e.x, e.y - 20, '#c8d0f0', 8, 1.0)
+                    burst(e.x, e.y - 16, '#f08020', 6, 0.9)
+                    shake = Math.max(shake, 8)
+                    flash = 5
+                    rumble(300, 1)
+                    popups = [{ msg: 'THE SHELL BREAKS', ttl: 110, col: '#c8d0f0' }]
+                    if (audible) playSfx('keeperbreak')
+                } else if (e.t === 'revive') {
+                    // …and RISES AGAIN: the ember within takes the stage
+                    burst(e.x, e.y - 18, '#f08020', 14, 1.1)
+                    burst(e.x, e.y - 18, '#f8d040', 8, 0.9)
+                    shake = Math.max(shake, 4)
+                    popups = [{ msg: 'AND RISES AGAIN', ttl: 110, col: '#f08020' }]
+                    if (audible) playSfx('revive')
+                } else if (e.t === 'keeperdown') {
+                    // the ember is spent — the colossus goes down for good
+                    burst(e.x, e.y - 18, '#f08020', 12, 1.2)
+                    burst(e.x, e.y - 18, '#f8d048', 10, 1.0)
+                    shake = Math.max(shake, 8)
+                    flash = 4
+                    rumble(320, 1)
+                    if (audible) playSfx('keeperdown')
+                } else if (e.t === 'bonethrow') {
+                    burst(e.x, e.y - 12, '#e8e0d0', 5, 0.7)
+                    if (audible) playSfx('bonethrow')
+                } else if (e.t === 'boneland') {
+                    burst(e.x, e.y - 2, '#e8e0d0', 4, 0.6)
+                    if (audible) playSfx('boneland')
+                } else if (e.t === 'bonehit') {
+                    // a bone on the plates — the ledger's own rattle follows
+                    burst(e.x, e.y, '#e8e0d0', 6, 0.9)
+                    shake = Math.max(shake, 3)
+                    if (audible) playSfx('bonehit')
                 } else if (e.t === 'loop') {
                     // law 4's cry: the act starts over — harder. One line per
                     // tier, our own; the HUD's ACT readout counts below.
@@ -369,7 +423,11 @@ const ArmorOptionalGame = () => {
             }
             exposeGame({
                 id: 'armor-optional',
-                buttons: ['left', 'right', 'up', 'b'],
+                // one action button, two vocabularies: the physical A button
+                // (Space — the torch) and the sim's pad field, named 'b' since
+                // slice 1. The contract reads 'a', the nightly bot synthesizes
+                // what it sees — both names are true of this button.
+                buttons: ['left', 'right', 'up', 'a', 'b'],
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame({ seed: contractSeed })
@@ -379,7 +437,9 @@ const ArmorOptionalGame = () => {
                 },
                 tick: (pad) => {
                     if (!gs || gs.phase === 'over') return
-                    step(gs, { left: !!pad.left, right: !!pad.right, up: !!pad.up, b: !!pad.b })
+                    // the action answers to either vocabulary (see buttons above)
+                    const act = !!(pad.b || pad.a)
+                    step(gs, { left: !!pad.left, right: !!pad.right, up: !!pad.up, b: act })
                     handleEvents(gs, false)
                 },
                 state: () => publicState(gs),

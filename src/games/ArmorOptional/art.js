@@ -61,7 +61,12 @@ const pad6 = (n) => String(Math.max(0, Math.round(n))).padStart(6, '0')
 
 // ------------------------------------------------------------------ camera --
 export function camXOf(gs) {
-    return Math.max(0, Math.min(Math.round(gs.k.x) - (W >> 1), CFG.STAGE_W - W))
+    // slice 5: in the yard the camera frames the FIGHT — the midpoint of
+    // knight and colossus, so the boss is always on screen: the seal slam
+    // and the rise share one frame, and the volley reads as coming FROM
+    // somewhere. Outside the yard the camera is the knight's, as always.
+    const focus = gs.phase === 'boss' && gs.keeper ? (gs.k.x + gs.keeper.x) / 2 : gs.k.x
+    return Math.max(0, Math.min(Math.round(focus) - (W >> 1), CFG.STAGE_W - W))
 }
 
 // ------------------------------------------------------------------- world --
@@ -184,8 +189,31 @@ export function paintWorld(ctx, gs, tick, camX) {
         ctx.fillRect(sx + p.w - 6, p.y + 7, 3, 4)
     }
 
-    // the gate that ends the act
-    paintGate(ctx, CFG.EXIT_X - camX, tick)
+    // the gate that ends the act — slice 5: in the yard it is SEALED behind
+    // the knight (the portcullis is down), and the yard's far wall closes
+    // the arena beyond the colossus
+    paintGate(ctx, CFG.EXIT_X - camX, tick, gs.phase === 'boss')
+    paintGate(ctx, CFG.STAGE_W - 8 - camX, tick, true)
+
+    // the yard's dressing (slice 5): old bones stuck in the walkway — the
+    // keeper's yard remembers every fight it has ended
+    for (const bx of [792, 856, 1002]) {
+        const sx = bx - camX
+        if (sx < -12 || sx > W + 12) continue
+        ctx.save()
+        ctx.translate(sx, CFG.GROUND_Y)
+        ctx.rotate((((bx * 7) % 5) - 2) * 0.22)
+        ctx.fillStyle = '#b0a890'
+        ctx.fillRect(-1, -9, 2, 9)
+        ctx.fillStyle = '#e8e0d0'
+        ctx.fillRect(-2, -11, 4, 3)
+        ctx.restore()
+        ctx.fillStyle = '#e8e0d0'
+        ctx.fillRect(sx + 4, CFG.GROUND_Y - 2, 6, 2)
+        ctx.fillStyle = '#b0a890'
+        ctx.fillRect(sx + 3, CFG.GROUND_Y - 3, 2, 1)
+        ctx.fillRect(sx + 9, CFG.GROUND_Y - 3, 2, 1)
+    }
 
     // wall torches on the face — every ~200px, flickering on the tick clock
     for (const tx of [96, 232, 432, 656]) {
@@ -223,6 +251,9 @@ export function paintWorld(ctx, gs, tick, camX) {
             ctx.fillRect(Math.round(gs.k.x - camX + Math.cos(a) * 14), Math.round(gs.k.y - 10 + Math.sin(a) * 10), 2, 2)
         }
     }
+    // the colossus (slice 5) — it rides BEHIND the knight: the knight fights
+    // in front of it, the way every fair fight is staged
+    if (gs.phase === 'boss') paintKeeper(ctx, gs, camX, tick)
     paintKnight(ctx, gs.k, tick, camX)
     // the shield bubble rides OVER the knight — a ring that says the next hit
     // is somebody else's
@@ -234,6 +265,8 @@ export function paintWorld(ctx, gs, tick, camX) {
     if (gs.torch) paintTorch(ctx, gs.torch, camX)
     // the fan's extra torches (slice 2) — same spin, same flame
     for (const f of gs.fan) paintTorch(ctx, f, camX)
+    // the volley (slice 5) — in flight, over everything
+    for (const b of gs.bones) paintBone(ctx, b, camX)
 }
 
 // A pixel ring outline (an arc would antialias; this is a pixel title).
@@ -338,7 +371,7 @@ function wallTorch(ctx, x, y, phase) {
     ctx.fillRect(x - 1 + (f === 2 ? 1 : 0), y, 1, 1)
 }
 
-function paintGate(ctx, gx, tick) {
+function paintGate(ctx, gx, tick, sealed = false) {
     if (gx < -40 || gx > W + 40) return
     // posts
     ctx.fillStyle = '#78808f'
@@ -357,16 +390,21 @@ function paintGate(ctx, gx, tick) {
     // the doorway
     ctx.fillStyle = '#0a0a18'
     ctx.fillRect(gx - 6, 150, 12, 40)
-    // the raised portcullis
-    ctx.fillStyle = '#404858'
-    ctx.fillRect(gx - 6, 150, 12, 2)
-    for (let bx = gx - 5; bx < gx + 6; bx += 3) ctx.fillRect(bx, 152, 1, 5)
     // the banner — our crest: a gold chevron on red
     ctx.fillStyle = '#a02830'
     ctx.fillRect(gx - 4, 160, 8, 16)
     ctx.fillStyle = '#f8d048'
     ctx.fillRect(gx - 2, 164, 4, 2)
     ctx.fillRect(gx - 1, 166, 2, 4)
+    // the portcullis — raised in peace; slice 5: DOWN when the act is sealed
+    ctx.fillStyle = '#404858'
+    if (sealed) {
+        for (let by = 151; by < 190; by += 5) ctx.fillRect(gx - 6, by, 12, 2)
+        for (let bx = gx - 5; bx < gx + 6; bx += 3) ctx.fillRect(bx, 150, 1, 40)
+    } else {
+        ctx.fillRect(gx - 6, 150, 12, 2)
+        for (let bx = gx - 5; bx < gx + 6; bx += 3) ctx.fillRect(bx, 152, 1, 5)
+    }
     // post torches
     wallTorch(ctx, gx - 18, 156, tick)
     wallTorch(ctx, gx + 16, 156, tick + 37)
@@ -423,6 +461,183 @@ function paintTorch(ctx, t, camX) {
     ctx.fillRect(5, -2, 2, 4)
     ctx.fillStyle = '#f8f8b0'
     ctx.fillRect(5 + f, -1, 1, 2)
+    ctx.restore()
+}
+
+// The Gate Keeper (slice 5): the colossus that caps every act. Two forms,
+// one silhouette — the stone shell (the wall's own family, older and colder)
+// and, once it shatters, the ember within (charred stone, cracks of fire).
+// Drawn from the feet up, facing the knight; every state is an authored beat
+// the sim owns (rise / pace / windup / recover / break / revive / down).
+function paintKeeper(ctx, gs, camX, tick) {
+    const kp = gs.keeper
+    if (!kp) return
+    const sx = Math.round(kp.x - camX)
+    const sy = CFG.GROUND_Y
+    if (sx < -30 || sx > W + 30) return
+    const face = gs.k.x < kp.x ? -1 : 1
+    const ember = kp.form === 2
+    const stone = ember ? '#403848' : '#687080'
+    const stoneL = ember ? '#504858' : '#8890a0'
+    const stoneD = ember ? '#302838' : '#485060'
+    const ink = ember ? '#201828' : '#2a3040'
+    const eye = ember ? '#f8d048' : '#f04040'
+    const fire = '#f08020'
+
+    ctx.save()
+    // rise: the colossus comes UP through the stone — clipped at the walkway
+    if (kp.state === 'rise') {
+        const p = Math.min(1, kp.stateT / CFG.RISE_TICKS)
+        ctx.beginPath()
+        ctx.rect(sx - 24, sy - 48, 48, 48)
+        ctx.clip()
+        ctx.translate(0, (1 - p) * 48)
+    }
+    // revive: the ember stands up out of its own shattered shell
+    if (kp.state === 'revive') {
+        const p = Math.min(1, kp.stateT / CFG.REVIVE_TICKS)
+        ctx.translate(0, (1 - p) * 18)
+        ctx.globalAlpha = 0.25 + 0.55 * p
+        disc(ctx, sx, sy - 22, 20, fire)
+        ctx.globalAlpha = 1
+    }
+    // break: the shell rattles on its last ticks — jitter before the shatter
+    if (kp.state === 'break' && kp.stateT % 2 === 0) ctx.translate(1, 0)
+
+    const bob = kp.state === 'pace' ? ((kp.stateT >> 2) % 2) : 0
+    const step = kp.state === 'pace' ? ((kp.stateT >> 2) % 2 ? 1 : -1) : 0
+
+    if (kp.state === 'down') {
+        // the ember is spent: a low heap on the stone, the glow going out
+        ctx.globalAlpha = Math.max(0.15, 1 - kp.stateT / CFG.DOWN_TICKS)
+        ctx.fillStyle = stoneD
+        ctx.fillRect(sx - 13, sy - 9, 26, 9)
+        ctx.fillStyle = stone
+        ctx.fillRect(sx - 11, sy - 11, 22, 4)
+        ctx.fillStyle = stoneL
+        ctx.fillRect(sx - 11, sy - 11, 22, 1)
+        // the head, tipped to one side
+        ctx.fillStyle = stoneD
+        ctx.fillRect(sx + face * 12, sy - 8, 8, 8)
+        ctx.fillStyle = ink
+        ctx.fillRect(sx + face * 12, sy - 8, 8, 2)
+        ctx.fillStyle = ember ? fire : eye
+        ctx.fillRect(sx + face * 14, sy - 5, 2, 2)
+        // cracks of dying fire
+        ctx.fillStyle = fire
+        ctx.fillRect(sx - 6, sy - 7, 1, 5)
+        ctx.fillRect(sx + 2, sy - 9, 1, 7)
+        ctx.globalAlpha = 1
+        ctx.restore()
+        return
+    }
+
+    // ---- legs (sy-14 .. sy) ----
+    ctx.fillStyle = stoneD
+    ctx.fillRect(sx - 8 + step, sy - 13 + bob, 6, 13 - bob)
+    ctx.fillRect(sx + 2 - step, sy - 13 + bob, 6, 13 - bob)
+    ctx.fillStyle = ink
+    ctx.fillRect(sx - 8 + step, sy - 1, 6, 1)
+    ctx.fillRect(sx + 2 - step, sy - 1, 6, 1)
+
+    // ---- torso (sy-31 .. sy-13) — the wall's own masonry ----
+    ctx.fillStyle = stone
+    ctx.fillRect(sx - 10, sy - 31 + bob, 20, 18)
+    ctx.fillStyle = stoneL
+    ctx.fillRect(sx - 10, sy - 31 + bob, 20, 2)
+    ctx.fillStyle = ink
+    ctx.fillRect(sx - 10, sy - 23 + bob, 20, 1)
+    ctx.fillRect(sx - 2, sy - 31 + bob, 1, 8)
+    ctx.fillRect(sx + 4, sy - 22 + bob, 1, 9)
+
+    // ---- shoulders ----
+    ctx.fillStyle = stoneL
+    ctx.fillRect(sx - 14, sy - 33 + bob, 8, 6)
+    ctx.fillRect(sx + 6, sy - 33 + bob, 8, 6)
+    ctx.fillStyle = stoneD
+    ctx.fillRect(sx - 14, sy - 28 + bob, 8, 1)
+    ctx.fillRect(sx + 6, sy - 28 + bob, 8, 1)
+
+    // ---- head (sy-43 .. sy-33) ----
+    ctx.fillStyle = stone
+    ctx.fillRect(sx - 5, sy - 43 + bob, 10, 10)
+    ctx.fillStyle = stoneL
+    ctx.fillRect(sx - 5, sy - 43 + bob, 10, 2)
+    ctx.fillStyle = ink
+    ctx.fillRect(sx - 5, sy - 39 + bob, 10, 2) // the brow
+    // the eyes — two coals facing the knight
+    const ex = sx + face * 2
+    ctx.fillStyle = eye
+    ctx.fillRect(ex - 3, sy - 37 + bob, 2, 2)
+    ctx.fillRect(ex + 1, sy - 37 + bob, 2, 2)
+    ctx.globalAlpha = 0.18
+    disc(ctx, ex, sy - 36 + bob, 5, eye)
+    ctx.globalAlpha = 1
+
+    // ---- arms: hanging, raised (windup), or spent (recover) ----
+    const windup = kp.state === 'windup'
+    const recover = kp.state === 'recover'
+    ctx.fillStyle = stone
+    if (windup) {
+        // the bone arm rises over the shoulder — the volley is coming
+        ctx.fillRect(sx + face * 10 - 2, sy - 47 + bob, 4, 14)
+        ctx.fillRect(sx - face * 10 - 2, sy - 27 + bob, 4, 12)
+        // the bone in its fist
+        ctx.fillStyle = '#e8e0d0'
+        ctx.fillRect(sx + face * 10 - 3, sy - 50 + bob, 6, 2)
+        ctx.fillStyle = '#b0a890'
+        ctx.fillRect(sx + face * 10 - 4, sy - 51 + bob, 2, 1)
+        ctx.fillRect(sx + face * 10 + 2, sy - 51 + bob, 2, 1)
+    } else if (recover) {
+        // the arm follows through, toward the knight
+        ctx.fillRect(sx + (face > 0 ? 10 : -22), sy - 29 + bob, 12, 4)
+        ctx.fillRect(sx - face * 10 - 2, sy - 27 + bob, 4, 12)
+    } else {
+        ctx.fillRect(sx - 14, sy - 27 + bob, 4, 12)
+        ctx.fillRect(sx + 10, sy - 27 + bob, 4, 12)
+        ctx.fillStyle = ink
+        ctx.fillRect(sx - 14, sy - 16 + bob, 4, 1)
+        ctx.fillRect(sx + 10, sy - 16 + bob, 4, 1)
+    }
+
+    // ---- the ember's cracks (form 2 — and the shell's last ticks) ----
+    if (ember || kp.state === 'break') {
+        const heat = kp.state === 'break' ? Math.min(1, kp.stateT / CFG.BREAK_TICKS) : 1
+        ctx.globalAlpha = 0.5 + 0.5 * heat
+        ctx.fillStyle = fire
+        ctx.fillRect(sx - 6, sy - 30 + bob, 1, 6)
+        ctx.fillRect(sx - 5, sy - 25 + bob, 1, 3)
+        ctx.fillRect(sx + 3, sy - 28 + bob, 1, 7)
+        ctx.fillRect(sx + 4, sy - 22 + bob, 1, 4)
+        ctx.fillRect(sx - 3, sy - 12, 1, 8)
+        ctx.fillRect(sx + 5, sy - 11, 1, 9)
+        ctx.fillStyle = '#f8d040'
+        ctx.fillRect(sx + 3, sy - 26 + bob, 1, 2)
+        ctx.fillRect(sx - 6, sy - 28 + bob, 1, 2)
+        ctx.globalAlpha = 1
+        if (ember) {
+            ctx.globalAlpha = 0.12 + 0.05 * Math.sin(tick * 0.2)
+            disc(ctx, sx, sy - 22, 22, fire)
+            ctx.globalAlpha = 1
+        }
+    }
+    ctx.restore()
+}
+
+// The volley's bones (slice 5): white, spun, and spent on the knight's body
+// or the yard stone — the same ledger as every other hit.
+function paintBone(ctx, b, camX) {
+    ctx.save()
+    ctx.translate(Math.round(b.x - camX), Math.round(b.y))
+    ctx.rotate(b.spin)
+    ctx.fillStyle = '#e8e0d0'
+    ctx.fillRect(-4, -1, 8, 2)
+    disc(ctx, -4, -1, 2, '#f8f0e0')
+    disc(ctx, -4, 1, 2, '#f8f0e0')
+    disc(ctx, 4, -1, 2, '#f8f0e0')
+    disc(ctx, 4, 1, 2, '#f8f0e0')
+    ctx.fillStyle = '#b0a890'
+    ctx.fillRect(-4, 1, 8, 1)
     ctx.restore()
 }
 
@@ -575,6 +790,23 @@ export function paintHud(ctx, gs, top) {
     drawText(ctx, score, (W - textWidth(score, 1)) / 2, 5, 1, '#f8d048')
     drawText(ctx, hi, 226 - textWidth(hi, 1) + 1, 14, 1, '#0a0a18')
     drawText(ctx, hi, 226 - textWidth(hi, 1), 13, 1, '#8890a8')
+
+    // slice 5: the keeper's own readout — the colossus gets its bar, under
+    // the score, top center, and only while the fight is live (the
+    // corner-clearance law #2899: the HUD never covers the fight)
+    if (gs.phase === 'boss' && gs.keeper) {
+        const kp = gs.keeper
+        const name = kp.form === 1 ? 'THE GATE KEEPER' : 'THE EMBER WITHIN'
+        const nw = textWidth(name, 1)
+        drawText(ctx, name, (W - nw) / 2 + 1, 15, 1, '#0a0a18')
+        drawText(ctx, name, (W - nw) / 2, 14, 1, kp.form === 1 ? '#c8d0f0' : '#f8d048')
+        const maxHp = kp.form === 1 ? CFG.KEEPER_HP : CFG.EMBER_HP
+        const pw = maxHp * 6 - 2
+        for (let i = 0; i < maxHp; i++) {
+            ctx.fillStyle = i < kp.hp ? (kp.form === 1 ? '#c0c8d8' : '#f08020') : '#2a2a48'
+            ctx.fillRect((W - pw) / 2 + i * 6, 22, 4, 3)
+        }
+    }
 
     ctx.fillStyle = '#0a0a18'
     ctx.fillRect(0, H - 16, W, 16)
