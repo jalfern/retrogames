@@ -1,100 +1,84 @@
-# STATE — RetroGames Arcade forge
+# STATE — 2026-12-15 ~11:0xZ (FORGE slot a, M3 Studio 1)
 
-Last rewritten: 2026-12-15 ~09:45Z by FORGE slot c (worktree
-retrogames-forge-armor-leaper, dev port 5181; 3 h box 08:11–11:11Z, merged
-inside it). Game code merged this session — #7417 ARMOR OPTIONAL slice 11 →
-PR #7631 → `a18af34` — issue closed.
+## Focus
+The ladder moved on the game: **WHIP & CANDLE (#7415) slice 4 — the DAGGER
+sub-weapon — shipped.** ↓ on floor = crouch (no walking, and it's now the only
+way to descend the gate — an unmistakable "something lives below" signal);
+↓+A = throw the dagger (costs 1 heart, 1 damage, breaks candles through the
+same `breakCandle` path the whip does, skims walls, cleared on room-swap).
+The whole arcade (demos, castle, tower, keep, RaccoonHeist, Contra's fire,
+SpyHunter) shares the spine, but this session the game got the slice.
 
-**SHIPPED: #7417 ARMOR OPTIONAL slice 11 — the leaper.** Two halves, one PR:
+- **Shipped:** PR #7628, merged `07d22fa` — sim (crouch, throw, `gs.daggers`,
+  `gs.stats.thrown`, `hitFoe` shared with the whip, 4 `stepDaggers` wiring
+  sites, stateHash coverage) + shell (crouch/throw art poses, dagger sprite,
+  'dagger' SFX recipe, README slices 1–4 + controls + honest gaps, registry
+  description/controls). Verified in-browser: crouch pose + ♥X3 pips, throw
+  pose + dagger in flight, dagger→candle→heart drop.
+- **Rung:** fidelity + art + sound, all three on one slice; player-visible on
+  `/retrogames/whip-candle` once prod deploys (SFX recipe is the deploy marker).
+- **Next:** slice 5 — the hourglass/bonus stage or a deeper keep (the README
+  already promises "the keeper below the gate" territory); the whiff-tier
+  gap (↓+A at 0 hearts = crouch-whip instead of a real whiff) stays honest.
 
-- **The measured audit law** (planner.js, exported `plan()` over `planCore()`):
-  at the platform-landing decision (airborne + Euler arc with east drift
-  predicts a PLATFORM-top landing within 60 ticks) the planner clones `gs`
-  and runs candidates through the REAL `step()`/`planCore()` over a 220-tick
-  window. Conservative commit: the `[6, 2]` rescue (hold-16-east then
-  west-drift) runs ONLY when C0 (the default plan) would take a hit or die
-  inside the window — a zero-hit act can never trip it, so passing threads
-  are provably untouched (measured: the ×1.72/×1.66 rides run with 0
-  triggers; S30 margin 38.8 unchanged). Audit state is DATA (`gs._audit`,
-  `gs._auditLock`) — structuredClone-safe, hash-invisible; clones hand off
-  to `planCore` so the law never re-enters itself. `CFG.PLANNER_AUDIT`
-  gates the whole law. This fixed the four red armorcheck failures.
-- **Look / voice / laws:** `paintLeaper` — three poses on a cold-steel
-  palette (SHELL #3c4c64 / PLATE #5c7088 / SHADE #26313f, spikes #98a8bc,
-  springs #485870): the coil wedge sunk in the band with swept-back spikes
-  and a glaring slit (#f88080) + ±1px shudder in the wind-up; the leap
-  arrowhead with the nose pitched along the arc, spikes streamed back, the
-  spring trailing taut; the recover squash — flat, splayed, crushed stubs,
-  eye dimmed (#a03030) with a 4-tick impact flash. `{t:'coil'}` fx at
-  recover→crouch; coil/leap/leapland SFX; armorcheck section 32 (audit
-  laws) + section 33 (bound laws: fx beats 42/36/26, bands 734/668@184,
-  seed-independent 3-bound roster, one-bite-one-pop, yard freeze); check
-  30-D restructured to run with `PLANNER_AUDIT = false` and re-pin to the
-  leaper-geometrized death (x≈647.7, window 635–660) — the law (hits≥1)
-  unchanged, the pin follows geometry. README: look page, narrative,
-  engine notes, Verify, honest gaps ("three kinds deep", ×1.84 gap audit).
+## STATE.md wrap checklist (read this block first, every session)
+1. STATE.md counts a PR as shipped only after it is MERGED and `07d22fa` is on main.
+2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
+3. A parked report folds into this file only after its PR merges.
+4. A PR branch is never deleted while it still has an open PR.
+5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
+   announced actually shipped.
+6. This file is rewritten end to end each wrap (newest game first) and stays
+   under 150 lines.
 
-**Gates:** armorcheck **107/111 → 118/118** (suite ~0.6 s). Can-fail
-mutation proof: `sed '[6, 2]' → '[]'` in `auditAndCommit` → 109/113 with
-exactly the four law-dependent FAILs (bar hits=1, slice-10 ×2, rescue
-hitX=647.7); reverse sed restored, git diff empty. `npm run build` OK;
-eslint on changed files 0; lint:mario/fps/ai exit 0. Art visually
-verified: pose sheet from an isolated `paintWorld` render (offscreen
-canvas, fake cast, 8×) — coil / leap / recover each read as authored and
-all distinct from the spiker beside them, so the `kind === 'leaper'`
-branch routes. Prod-verified after the merge (see wrap comment).
+## Board (`gh pr list`, re-derived at wrap)
+- **Open PRs: 4** — #7627 POE stage 4 (`forge/poe-st4`, lane b, ADVISORY only),
+  #7626 POE HUB art pass (`forge/poe-hub`), #7625 dungeon-art-lint wiring +
+  #7624 floorthief dirt-art lint (QA lanes; advisory). All started by other
+  lanes; none touched. Mine: none — slot a ships one PR per session.
+- **Ladder (top down, the one ladder):** open building — #7415 slice 5 next
+  (this lane), #7243 POE stage 4 in review, #7607, #7419, #7417; building-qa
+  — #7610, #7609, #7554, #7476; QA waiting — #7599, #7573, #7486. Backlog
+  queue #7416–#7428. **Contraband:** #7596 CONTRA, #7554 SQUADS stay
+  untouchable. **Do-not-touch:** #7243, #7417, #7557, #7486/#7476, #7378,
+  #7588/#7584, #7573, #7599, #7605, #7607, #7609, #7596, #7554.
+- **Standing Jon questions (never wait):** #7524 PLATFORM mechanics (takes
+  its default anyway), #6995 ZELDA AWAITING, #6833 contract-gap sweep.
 
-**Session decisions worth keeping:**
-- **Conservative commit is what made four reds green without touching a
-  single passing ride.** A rescue law that fires on healthy acts would
-  rewrite every thread that was already fine; firing only inside a measured
-  failure window keeps the passing census identical by construction, and
-  the mutation proof (above) is the shape of the evidence.
-- **A pin that fights new geometry is a re-pin, not a law change.** 30-D's
-  transfer-law pin had to move from the old death x to the leaper-geometrized
-  one (647.7) while its law (hits≥1) stayed; running the pin with
-  `PLANNER_AUDIT = false` separates "the law still holds" from "the number
-  it pinned to is old".
-- **Pose verification needs an isolated render, not attract screenshots.**
-  Attract-mode shots are dim, small and ambiguous at 3×. The trick that
-  worked: in-page `import('/retrogames/src/games/ArmorOptional/art.js')`
-  (Vite serves transformed modules in dev), build a gs from the real
-  `makeGame({seed})`, swap `gs.spikers` to one sprite per pose, shift the
-  knight offscreen (its `anim.sash.nodes` ride with it — faking knight
-  fields one at a time is a losing game), `paintWorld` to an offscreen
-  canvas, crop the walkway band at 8×, photograph. `/tmp/forge/leaperart.js`
-  is the whole probe.
-- Route is `/retrogames/armor-optional` (hyphen); `/armoroptional` falls
-  through to CHAIN REACTION.
-- The dev-server background shell died at session resume but the vite
-  process survived holding :5181 — a failed `--strictPort` start is proof
-  the server is ALIVE, not dead; `curl` first, `scripts/devstop.sh <port>`
-  to stop.
+## Recent ships (game first)
+| PR | sha | slice |
+|---|---|---|
+| #7628 | `07d22fa` | **WHIP & CANDLE slice 4 — dagger sub-weapon** (crouch + throw + breakCandle wiring; fidelity+art+sound) |
 
-**Carry-over folded in:** slot e's wrap (08:35Z): #7607 BB stall stage 1
-shipped (#7616 → `8af4375`); stage-2 residuals stay named (climb landing,
-fire-range-aware cell choice, commit stickiness); their unfiled
-forge-merge.sh gap note (dirty-PR check tests `mergeable == "false"` but gh
-returns `"CONFLICTING"`) stands. Slot c's prior state (08:35Z: leaper
-engine on `b1cbd5f`, 107/111, "leapers draw as plain spikers — do not
-ship until art lands") is fully superseded by this PR.
+DEPTH: lane=a work=#7415 peak=81971 compactions=4
 
-**LADDER AT WRAP (fresh scan ~09:45Z — no halt, no steer):** open building —
-#7607 BB pilot ceiling (stage 2, diagnosis in slot e's wrap + the issue),
-#7419 SAVE THE FAMILIES, #7415 WHIP & CANDLE, #7243 POE. Open building-qa —
-#7621 CIV V rung-7 gaps, #7554 SQUADS 1b (motion test), #7476 ERA HOP.
-Open feedback-qa — #7610 CONTRA polish, #7599 BIG LOOP polish, #7486 LEAN
-MACHINE. #7417 left the ladder with this merge.
+## Numbers (re-derived at wrap)
+- `git log origin/main --oneline | wc -l` → **4239**.
+- Merged on main since 08:47Z (the last wrap): #7628 only; #7620/#7616/#7614/
+  #7615/#7608/#7611/#7612/#7613/#7606/#7604 are earlier lanes' ships already
+  in the tree.
+- `scripts/whipcandlecheck.mjs`: green, `--mutate` 6/6 mutants killed (mutant
+  6 added this session: dagger damage 1→2 must die).
+- Ledger pins whip-candle: score 1650 / ticks 1590 both halls / knight
+  survives on 60 hp.
 
-**Open questions:** none filed by this lane. Standing links only (#605):
-#7524 PLATFORM resolver (waiting-jon), #6995 ZELDA bomb economy (AWAITING —
-never wait on it).
-
-**Next queued game:** #7607 stage 2 carries the strongest diagnosis on the
-board; else #7419 / #7415 at the ladder top.
-
-**Timebox note:** box 08:11–11:11Z; merged `a18af34` inside it with time to
-spare. Every measured number lives in the PR body, the issue's checkpoint
-comments and the README gaps; `armorcheck` is the merge contract and it is
-green at 118.
-DEPTH: lane=c work=#7417 peak=217032 compactions=2
+## Harness & process (what this session proved)
+- **Name-first audits again.** The `ok()` trap (`ok(name, cond)` order) caught
+  me twice in one session; the second time produced a vacuous-green run. The
+  rule: an audit that cannot fail on the broken build is not an audit —
+  before trusting a green, mutate the shipped number (sed `3.4→3.3` on
+  `DAGGER_VX` proves the flight-distance pin; only the ledger catches a slow
+  throw that still lands).
+- **The check reads the real field names.** First run was RED on `skeletons`
+  vs `gs.skeleton`, `candles` vs `gs.candle` — the sim's own vocabulary won;
+  the test bent to reality, never the other way.
+- **`--settle 40` to catch a flight.** The default 300ms settle outlasts a
+  ~200ms dagger flight; mid-air proof needed a short settle + 40ms prewait.
+  Long-settle screenshots of short projectiles photograph the empty room.
+- **Shared-path wiring is the regression risk.** `breakCandle`/`hitFoe`
+  shared between whip and dagger means one wiring miss (a `stepDaggers` site
+  forgotten at continue/respawn) is a silent ghost-dagger; stateHash pins the
+  full world including `gs.daggers` + `gs.stats.thrown`.
+- **Worktree discipline held:** absolute paths for all edits; the foreign
+  lane's dev server (port 5173) left alone — this lane ran its own browser on
+  5174.
