@@ -16,6 +16,12 @@
 // warn 55 ticks ahead of the jeep, then erupt a crawler while the cap holds,
 // so the first crawler is alive at tick 121, 65 ticks before the first pod
 // fire. Vents never carve: the carve law belongs to blasts, not to openings.
+// Slice 4 ships the escalation and the climb law: levelLaws(level) ramps the
+// cap and both clocks per level (level 1 unchanged), a grounded crawler climbs
+// rising ground at a capped rate instead of snapping it magnetically, the leap
+// commits a stats.leaps counter for the shell's whoosh, a vent whose placement
+// lands past the right edge spawns clamped into a 30 px band inside it, and
+// the bomb-on-crawler law (airbursts ignore crawlers) is pinned by the check.
 
 import { seedRng } from '../../utils/gameContract.js'
 
@@ -59,7 +65,17 @@ export const CRAWLER_JUMP_V = 2.2
 export const LEAP_RANGE = 56 // horizontal distance at which a crawler leaps
 export const LEAP_CD = 54 // ticks between leaps
 export const CRAWL_BIRTH = 20 // ticks of grace after hatching before it can leap
-export const MAX_CRAWLERS = 4 // global alive cap — the screen stays readable
+export const MAX_CRAWLERS = 4 // level-1 alive cap — the screen stays readable
+
+// ---- the climb law (slice 4) ----
+// A grounded crawler snaps exactly on flat ground and downhill (the dip law).
+// On rising ground it climbs at CRAWL_CLIMB px/tick at most: the step ahead is
+// scaled so the vertical rate is capped, with a 0.3 px/tick creep floor — a
+// wall slows a chaser and reads as a scrabble, never a magnetic snap, and the
+// crawler is never trapped (progress stays > 0). The jeep's own wall law
+// (CLIMB_LIMIT) is untouched: the asymmetry is the design.
+export const CRAWL_CLIMB = 1.4
+export const CRAWL_CREEP = 0.3 // the floor: legs never stop, even on a cliff
 
 // ---- vents (slice 3: the ground spawns on a clock of its own) ----
 // Independent of the pod clock: the first vent WARNS at tick 48 (the jeep
@@ -74,6 +90,22 @@ export const MAX_CRAWLERS = 4 // global alive cap — the screen stays readable
 export const VENT_PERIOD = 260
 export const VENT_WARN = 54 // warn ends when v.t > VENT_WARN (55 warn ticks)
 export const VENT_ERUPT = 17 // crawler is out when v.t > VENT_ERUPT (18 erupt ticks)
+
+// ---- the fleet escalates (slice 4) ----
+// The original ramps pressure per level; ours reset everything the same way.
+// levelLaws(level) is the ramp, and it is arithmetic — no new rng, so the
+// schedule stays literal and seed-independent. Level 1 is byte-identical to
+// the pre-slice-4 game: cap MAX_CRAWLERS (4), vent VENT_PERIOD (260), pod
+// POD_PERIOD (420). The floors keep the endgame playable: the cap never
+// passes 6 (the screen stays readable) and the periods never pass 140/280.
+export function levelLaws(level) {
+    const L = Math.max(1, Math.floor(level) || 1)
+    return {
+        cap: Math.min(MAX_CRAWLERS + 2, MAX_CRAWLERS - 1 + L), // 4, 5, 6, 6, ...
+        ventPeriod: Math.max(140, VENT_PERIOD - 30 * (L - 1)), // 260, 230, 200, 170, 140, ...
+        podPeriod: Math.max(280, POD_PERIOD - 40 * (L - 1)), // 420, 380, 340, 300, 280, ...
+    }
+}
 
 // ---- terrain: seeded sines with integer cycles, so the map tiles the world ----
 function terrainBase(seed) {
@@ -121,19 +153,23 @@ function slopeAt(hs, x) {
 }
 
 // ---- entities ----
-export function makeGame({ seed }) {
+export function makeGame({ seed, level = 1 }) {
     const s = seed >>> 0
     const terrain = terrainBase(s)
+    const laws = levelLaws(level)
     return {
         seed: s,
         tick: 0,
         phase: 'play', // play | dying | clear
-        level: 1,
+        level,
         score: 0,
         lives: START_LIVES,
         done: false,
         terrain,
         cam: 0,
+        cap: laws.cap, // slice 4: the alive cap is a law of the level, not a constant
+        ventPeriod: laws.ventPeriod,
+        podPeriod: laws.podPeriod,
         jeep: {
             x: 40, y: groundAt(terrain, 40), vy: 0, vx: 0,
             grounded: true, suspended: 0, // suspension wobble on landing
@@ -143,7 +179,7 @@ export function makeGame({ seed }) {
         ufo: null, ufoTimer: 600,
         vents: [], ventTimer: 48, ventSeq: 0, // slice 3: the ground's own clock
         shots: [], bombs: [], booms: [], crawlers: [],
-        stats: { kills: 0, craters: 0, jumps: 0, hatched: 0 }, // hatched: pods + vents
+        stats: { kills: 0, craters: 0, jumps: 0, hatched: 0, leaps: 0 }, // hatched: pods + vents; leaps: slice 4's whoosh edge
     }
 }
 
@@ -221,7 +257,7 @@ export function step(gs, pad) {
 
     // --- pods: erupt on a deterministic schedule, shoot at the jeep ---
     if (--gs.podTimer <= 0) {
-        gs.podTimer = POD_PERIOD
+        gs.podTimer = gs.podPeriod // slice 4: the level's own clock
         const ahead = j.x + 120 + ((gs.podSeq * 137) % 160)
         if (ahead < WORLD_W - 60) spawnPod(gs, ahead)
     }
@@ -243,7 +279,7 @@ export function step(gs, pad) {
                 // slice 2: the pod's living cargo — every fire tick releases
                 // one crawler while the cap holds (deterministic: the fire
                 // tick itself is the pod schedule's own number)
-                if (gs.crawlers.length < MAX_CRAWLERS) {
+                if (gs.crawlers.length < gs.cap) { // slice 4: the level's cap
                     gs.crawlers.push({
                         x: p.x, y: groundAt(gs.terrain, p.x),
                         vx: 0, vy: 0, grounded: true,
@@ -275,10 +311,17 @@ export function step(gs, pad) {
     // born. The cap law is checked at warn-end: a full cap fizzles the vent
     // (no fifth crawler). Vents never carve — openings are not blasts.
     if (--gs.ventTimer <= 0) {
-        gs.ventTimer = VENT_PERIOD
+        gs.ventTimer = gs.ventPeriod // slice 4: the level's own clock
         const ahead = j.x + 90 + ((gs.ventSeq * 197) % 140)
         if (ahead < WORLD_W - 60) {
-            gs.vents.push({ x: ahead, phase: 'warn', t: 0 })
+            // slice 4: the warn begins on-screen — a vent whose arithmetic
+            // lands past the right edge spawns in a 30 px band inside it
+            // (spread by seq, so two clamped vents never share a spot).
+            // The idle-jeep placement (cam + 314 never binds below +229)
+            // keeps the literal 130/187/244 schedule.
+            const band = (gs.ventSeq * 61) % 30
+            const x = Math.min(ahead, gs.cam + W - 6 - band)
+            gs.vents.push({ x, phase: 'warn', t: 0 })
             gs.ventSeq++
         }
     }
@@ -286,7 +329,7 @@ export function step(gs, pad) {
         v.t++
         if (v.phase === 'warn') {
             if (v.t > VENT_WARN) {
-                if (gs.crawlers.length < MAX_CRAWLERS) { v.phase = 'erupt'; v.t = 0 }
+                if (gs.crawlers.length < gs.cap) { v.phase = 'erupt'; v.t = 0 } // slice 4: the level's cap
                 else v.done = true // fizzled: the ground holds its cargo
             }
         } else if (v.phase === 'erupt') {
@@ -310,7 +353,17 @@ export function step(gs, pad) {
         const dir = dx === 0 ? c.face : Math.sign(dx)
         c.face = dir
         if (c.grounded) {
-            c.vx = dir * CRAWL_SPEED
+            // slice 4's climb law: flat and downhill keep the exact snap;
+            // rising ground scales the step so the vertical climb rate is
+            // capped — a wall slows the chaser and reads as a scrabble, and
+            // the creep floor means progress never stops (never trapped).
+            const gHere = groundAt(gs.terrain, c.x)
+            const gNext = groundAt(gs.terrain, c.x + dir * CRAWL_SPEED)
+            const rise = gHere - gNext // positive = the ground ahead rises
+            const speed = rise > CRAWL_CLIMB
+                ? Math.max(CRAWL_CREEP, (CRAWL_SPEED * CRAWL_CLIMB) / rise)
+                : CRAWL_SPEED
+            c.vx = dir * speed
             if (c.leapCd > 0) c.leapCd--
             else if (c.birth > CRAWL_BIRTH && Math.abs(dx) < LEAP_RANGE) {
                 // commit to the arc — the jeep's own parabolic law at the
@@ -318,6 +371,7 @@ export function step(gs, pad) {
                 c.vy = -CRAWLER_JUMP_V
                 c.grounded = false
                 c.leapCd = LEAP_CD
+                gs.stats.leaps++ // slice 4: the whoosh edge for the shell
             }
         } else {
             c.vy = Math.min(MAX_FALL, c.vy + GRAV)
@@ -444,10 +498,9 @@ export function step(gs, pad) {
 export function nextLevel(gs) {
     const s = (gs.seed + gs.level * 7919) >>> 0
     const kept = { score: gs.score, lives: gs.lives, level: gs.level, kills: gs.stats.kills }
-    const g = makeGame({ seed: s })
+    const g = makeGame({ seed: s, level: kept.level }) // slice 4: the laws ride along
     g.score = kept.score
     g.lives = kept.lives
-    g.level = kept.level
     g.stats.kills = kept.kills
     return g
 }

@@ -1,13 +1,15 @@
-# CRATER HOP (#7423, slice 3 — the ground opens on its own clock)
+# CRATER HOP (#7423, slice 4 — the fleet escalates)
 
 A Moon Patrol (Irem, 1982)-style side-scroller rebuilt in code at cabinet
 scale — our jeep, our pods, our disc, our crawlers, our vents, drawn at the
 original's **320×180** with `imageSmoothingEnabled = false`. Slice 1 shipped
 the jeep, the carvable terrain, the pods and the disc. Slice 2 shipped the
-crawlers the pods hatch. Slice 3 ships the vent law — honest gap #1: **the
-ground spawns on a clock of its own**, so the first crawler is alive at tick
-120, 66 ticks before the first pod fire ever lands. Slice 4+ gaps are listed
-honestly below.
+crawlers the pods hatch. Slice 3 shipped the vent law — the ground spawns on
+a clock of its own. Slice 4 ships the escalation and the climb law: **the
+fleet ramps per level**, crawlers **scrabble up crater walls instead of
+snapping them magnetically**, the **leap finally makes a sound**, the
+bomb-on-crawler law is **proved**, and a vent warn **always begins
+on-screen**. The remaining gaps are listed honestly below.
 
 ## The shape of the game
 
@@ -18,51 +20,72 @@ honestly below.
    crater wall slammed mid-fall is death; rims launch with the slope's kick;
    landings settle on a damped suspension.
 2. **The vents open ahead of you on a clock of their own** (first warn at
-   tick 48, then every 260 — independent of both enemy clocks). A vent WARNS
-   55 ticks — a dark bulge, a pulsing crack, dust — then erupts 18 ticks and
-   a crawler climbs out. Placement is arithmetic off the vent counter
-   (90–229 px ahead), so the schedule is literal and seed-independent. The
-   cap law is honest: at warn-end, if 4 crawlers are alive the vent fizzles —
-   no fifth crawler, and the fizzle is silent. **Vents never carve:** an
-   opening is not a blast, and the carve law stays clean.
-3. **The pods erupt on a deterministic clock** (420-tick period from tick
-   120), rise, aim at your *current* position, then fire. A pod fire hatches
-   **one crawler** while the cap holds. The pod's own fire period is 158
-   ticks, so the hatch schedule is literal: first pod crawler at tick 186,
-   second at 344 — interleaved with the vents' 120 and 380.
-4. **The crawler tracks and leaps.** It walks the jeep along the heightmap at
-   0.9 px/tick (snapped exactly to the surface — never floats over dips), and
-   when it is within 56 px and its 54-tick leap cooldown is spent (and it is
-   at least 20 ticks old), it leaps with the jeep's own parabolic integration:
-   takeoff 2.2/tick under gravity 0.12/tick², apex **21.28 px**, flight ~38
-   ticks. Vent-born crawlers obey the same laws from the tick they are born.
-   Contact kills: the crawler detonates on the jeep, and the bomb's law holds
-   — invulnerability absorbs the kill, the crawler still dies.
-5. **The cannon kills everything, differently.** Pods +100, disc +200,
+   tick 48, then every level's vent period — independent of both enemy
+   clocks). A vent WARNS 55 ticks — a dark bulge, a pulsing crack, dust —
+   then erupts 18 ticks and a crawler climbs out. Placement is arithmetic off
+   the vent counter (90–229 px ahead); a vent whose arithmetic lands past the
+   right edge spawns clamped into a 30 px band **inside** it (slice 4), so the
+   warn always begins on-screen. The cap law is honest: at warn-end, if the
+   level's cap is reached the vent fizzles — silently. **Vents never carve:**
+   an opening is not a blast.
+3. **The pods erupt on a deterministic clock** (a level's pod period from
+   tick 120), rise, aim at your *current* position, then fire. A pod fire
+   hatches **one crawler** while the cap holds. The pod's own fire period is
+   158 ticks, so on level 1 the hatch schedule stays literal: first pod
+   crawler at tick 186, second at 344 — interleaved with the vents' 120
+   and 380.
+4. **The fleet escalates (slice 4).** The original ramps pressure per level;
+   `levelLaws(level)` is ours: the alive cap is `min(6, 3+level)` (4, 5, 6,
+   6…), the vent period `max(140, 260−30·(level−1))` and the pod period
+   `max(280, 420−40·(level−1))`. **Level 1 is byte-identical to the old
+   game** (cap 4, 260, 420); `nextLevel` carries the laws into the fresh
+   world. The floors keep the endgame readable — the screen never passes six
+   crawlers.
+5. **The crawler tracks, climbs and leaps.** It walks the jeep along the
+   heightmap at 0.9 px/tick. Flat ground and downhill snap exactly (never
+   floats over dips); **rising ground is a climb law (slice 4)**: the step is
+   scaled so the vertical climb rate never passes 1.4 px/tick (creep floor
+   0.3 — progress never stops, so no crater can ever trap a crawler). A 28 px
+   crater wall takes exactly 20 climbing ticks where the old snap crossed it
+   in 18 — craters slow a chaser and read as a scrabble, never a magnetic
+   slide. When it is within 56 px and its 54-tick leap cooldown is spent (and
+   it is at least 20 ticks old), it leaps with the jeep's own parabolic
+   integration: takeoff 2.2/tick under gravity 0.12/tick², apex **21.28 px**,
+   flight ~38 ticks. **Every committed leap counts** (`stats.leaps`) and the
+   shell answers with a rising whoosh (slice 4 — the leap was silent).
+   Contact kills: the crawler detonates on the jeep, and the bomb's law
+   holds — invulnerability absorbs the kill, the crawler still dies.
+6. **The cannon kills everything, differently.** Pods +100, disc +200,
    crawlers +150 — and only pods/bombs/jeep-deaths *carve*. You cannot shoot
    the moon: a vent's answers are the 55-tick warn and the crawler after it
    surfaces. A crawler's death is a mint flash (`kind: 'crawler'` boom,
-   radius 8), never a blast.
+   radius 8), never a blast. **The disc's airburst ignores crawlers (proved,
+   slice 4):** they pass through each other, a bomb detonating on a crawler's
+   column leaves it unharmed — and the boom still carves. The law is about
+   the crawler, not the boom.
 
 ## Engine notes
 
 - **`sim.js` is pure.** One fixed-timestep `step(gs, input)`; all randomness
   from the seed; the whole state is JSON-copyable. `stateHash` includes the
   vent array (x, phase, t), so two runs diverge the moment a vent is off.
+- **The level laws ride in the state:** `makeGame({seed, level = 1})` sets
+  `cap`, `ventPeriod`, `podPeriod` from `levelLaws(level)` — arithmetic, no
+  new rng, so the schedule stays literal and seed-independent. `step` reads
+  them off the state; `nextLevel` passes the level through.
 - **Vent fields:** `{x, phase: 'warn'|'erupt', t, done?}`. The phase machine
   mirrors the pods' exactly — same off-by-one shape: warn ends at `t > 54`
   (55 warn ticks), the crawler is out at `t > 17` (18 erupt ticks), first
-  crawler at 48 + 55 + 18 − 1 = **tick 120**. The cap check runs at warn-end,
-  so a fizzle is decided by state the sim already holds — no new rng, no
-  hidden clock.
+  crawler at 48 + 55 + 18 − 1 = **tick 120**. The cap check runs at
+  warn-end against `gs.cap`, so a fizzle is decided by state the sim already
+  holds. The clamp band is `(ventSeq·61) % 30`, so two clamped vents never
+  share a spot; the idle-jeep placement (130/187/244) never binds
+  (cam + 314 − band > 269 for every seq).
 - **Crawler fields:** `{x, y, vx, vy, grounded, leapCd, birth, face, dead}`.
   Leap order mirrors the jeep's exactly: on the leap tick `vy` is set and the
   position integrates one velocity up; gravity applies from the tick *after*.
-  Grounded crawlers re-snap `y = groundAt(terrain, x)` every tick, so tracking
-  is exact over dips and rims.
-- **Cull law:** crawlers share the bottom filter with shots and pods —
-  `!dead && x > cam − 40 && x < cam + W + 120` — so a shot-killed crawler
-  leaves the array in the same tick, keeping the cap honest.
+  The climb law scales the grounded step by `min(1, 1.4/rise)` over the 0.9 px
+  probe ahead, floored at 0.3 px/tick.
 - **The planner is the proof.** The attract autopilot hops grounded crawlers
   within 26 px and fires at crawlers within 180 px of level; the winnability
   proof (planners clear seeds 1–6, ending on ONE life) runs *through* vent
@@ -73,38 +96,40 @@ honestly below.
   animate off `(tick >> 3) % 2`, they tuck mid-leap, and its single red eye
   faces the direction it tracks. `vents` and `crawlers` counts ride
   `window.__craterhopTest` for the QA bots.
-- **Sound:** the ground opening is a low sweep; every crawler birth (pod or
-  vent) is a thud + a dedicated skitter — honest gap #5's skitter shipped
-  with this slice.
+- **Sound:** the ground opening is a low sweep; every crawler birth is a
+  thud + skitter; **the leap is a rising sine whoosh (480→1050 Hz) off the
+  `stats.leaps` edge (slice 4)** — presentation edges never touch sim state.
 
 ## Checks
 
-`npm run craterhopcheck` — 66/66 with `--mutate`, plain Node, no browser.
-Vent laws proved against literal numbers derived from the rules (never
-imported constants): warn at 48 (none at 47), erupt phase at 102, crawler
-alive at 120 (not 119), placement arithmetic 130/187/244 for an idle jeep,
-the interleaved hatch schedule 120/186/344/380, the cap fizzle (four alive →
-no fifth, silent, nothing carved), the vent crawler's 21.28 px leap arc, and
-determinism (same seed → same vents, same hash). Winnability: 6/6 seeds
-cleared through the vent swarm, every run asserted to have hatched. Eight
-mutants, two of them new for slice 3: the ground never opens (vent push
-removed) and the vent cap is a suggestion (cap check removed — the fifth
-crawler spawns).
+`npm run craterhopcheck` — **75/75 plain, 88/88 under `--mutate`**, plain
+Node, no browser. Slice 4's laws are proved against literal numbers derived
+from the rules (never imported constants): level 1 keeps cap 4 / vent 260 /
+pod 420 and level 2 escalates to 5 / 230 / 380 with the floors holding at
+level 5+; an idle invulnerable jeep sees **4 warns in 1000 ticks on level 1
+and 5 on level 2** (the clock really runs faster); a pod fire hatches the
+**fifth** crawler at level 2 and the sixth does not; a 28 px wall (slope
+1.75) takes **exactly 20 climbing ticks** at the 1.4 cap where the snap took
+18, the vertical rate never passes 1.4+ε, and the crawler crests — never
+trapped; the leap counter runs 0→1→2; a crawler walks through a falling
+bomb's column unharmed while the boom still carves and tracking continues;
+a vent past the right edge spawns at **2200, not 2204**, inside the band,
+while the idle-jeep 244 is untouched. Winnability: 6/6 seeds cleared through
+the vent swarm. **Twelve mutants, four new for slice 4:** the fleet never
+escalates (laws frozen at level 1), the climb cap is a suggestion (walls snap
+at any rate), the vent warn spawns off-screen (clamp removed), and the leap
+is silent (counter removed).
 
-## Honest gaps (slice 4+)
+## Honest gaps (slice 5+)
 
-- **Crawlers do not climb walls well.** They snap to the heightmap exactly,
-  so a deep crater traps them at the rim — which the planner can exploit.
-  Fair enough, but it is a gap, not a design.
-- **No crawler fleet escalation.** The cap is flat 4 and the vent period is
-  flat 260; the original ramps pressure per level. `nextLevel` currently
-  resets everything the same way.
-- **The disc ignores crawlers.** They pass through each other; a bomb landing
-  on a crawler does nothing to it. Probably right, currently unproved.
-- **Sound:** the leap itself is still silent — the birth skitter and the
-  eruption thud shipped, but a crawler in full flight makes no sound.
-  Slice-4 polish.
-- **Vents far ahead open off-screen.** A vent at +229 px spawns past the
-  right edge; the player sees its last ~30 warn ticks rather than all 55.
-  The pods share the property, but a warn that begins on-screen would read
-  fairer.
+- **Pods still rise off-screen.** The vent warn is clamped on-screen (slice
+  4), but a pod spawning at +120..279 px starts its 41-tick rise past the
+  right edge — the same fairness fix the vents got, not yet built.
+- **Every crawler is the same bug.** The escalation is in numbers and clocks
+  only; the original's worlds introduce different threats per area. A second
+  crawler kind (or a level-tinted variant with its own law) is the next
+  fleet law, not a reskin.
+- **The climb law is unproved for the jeep's own craters mid-fall.** The
+  crawler's rate is pinned; a crawler that leaps *into* a deep crater and
+  the jeep's wall-death interacting with the same bowl is only covered by
+  the winnability sweep, not by a literal pair.
