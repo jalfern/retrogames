@@ -60,9 +60,14 @@ TWO and RING THREE, so the shipped game is the whole line, win proven.
 
 SPURS (fast homing drones), HULKS (armored weavers, 3-shot fans), SPREAD ORBS
 (12 s of 3-way fire — the gift, not a target), SKYRINGS (+500 to fly through),
-pillars, THE LONG. Attract demo IS the planner's full flight, loop included.
+pillars, THE LONG — and the **zone foes** (#7593): **WISPs** (RING TWO: lights
+that hold their lane and bob on the global tick, one fast aimed shot every 120
+ticks in range) and **ANVILs** (RING THREE: anchored bombardment platforms, hp
+6, dropping slow spd-15 shells that alternate a ±2.2 pincer pair and a single
+centre shot by global-tick parity). Attract demo IS the planner's full flight,
+loop included.
 
-## The laws (all provable — `npm run bigloopcheck`, 64/64)
+## The laws (all provable — `npm run bigloopcheck`, 74/74)
 
 - **Committed fire.** Every enemy shot is a straight line committed at launch
   (`fireAimed`) — the check watches each bullet's velocity tick after tick:
@@ -84,7 +89,16 @@ pillars, THE LONG. Attract demo IS the planner's full flight, loop included.
   across. (`SPREAD_TICKS`/`SPREAD_VX`, #7474 item 3.)
 - **Winnability.** The planner (`planner.js` — glide-sim lane search, boss
   predictive aim) wins the whole game headless on seeds 0/7/9: three full
-  2π loops, three THE LONG kills, `won`.
+  2π loops, three THE LONG kills, `won` — with the zone foes in the rail
+  (#7593 re-proved it).
+- **Zone-specific cast (#7593).** RING ONE's event table is slice-1 history,
+  pinned event for event (`spur@160 spur@319 orb@418 …`); each ring past ONE
+  fields its own foe — RING TWO WISPs (bob `y0 + sin(t·0.06 + phase)·2.6`,
+  pure, one committed aimed shot every 120 ticks in range, x held at x0),
+  RING THREE ANVILs (anchored high, hp 6, slow spd-15 committed shells
+  alternating pincer / centre). Kind presence per zone is pinned across
+  seeds 0/7/9/42; both mutants (`the wisp holds still`, `the anvil's shells
+  run hot`) die.
 
 ## Files
 
@@ -105,10 +119,9 @@ Pad: d-pad + FIRE.
 
 ## Honest gaps
 
-- Slice 1 asked for RING ONE end to end; the branch ships the whole line
-  because the engine carries all three zones and the full-game win is the
-  strongest winnability proof. Zone-specific enemies (beyond the shared cast)
-  and zone-middle set pieces are later-slice work.
+- Zone-middle set pieces are later-slice work (the zone-specific-enemies half
+  of the old gap shipped as #7593: WISPs in RING TWO, ANVILs in RING THREE —
+  RING ONE's table stays byte-identical, the win re-proved).
 - The boss's Lissajous is fixed-form; variants per ring are not built.
 - The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
   bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
