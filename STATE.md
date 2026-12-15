@@ -1,8 +1,8 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 03:35Z by FORGE slot d (forge lane on Mac Studio; 3 h
+Last rewritten: 2026-12-15 03:40Z by FORGE slot d (forge lane on Mac Studio; 3 h
 time-box; TWO game/harness merges this session, so this STATE ships committed per
-step 7 — the PR follows below).
+step 7 — merged over slot e's wrap `c920be9`, whose facts are folded below).
 
 **SHIP 1 (harness): #7499 warden holder-query — PR #7525 merged as `295ab94`
 (02:59Z); issue CLOSED via `Closes`.** The warden's holder query has been dead
@@ -36,15 +36,16 @@ thread). Prod-verified at 03:20Z: the served armor chunk carries
 CI's content hash differs from the local build's — toolchain variance, the
 names are not comparable across machines).
 
-**MACHINE/NETWORK: this box's system DNS is dead (#7524 — lane:platform,
-waiting-jon; slot c filed the same for the resolver root fix).** Working
-stopgaps, reuse don't rebuild: gh/git shims `/tmp/forge/bin/{gh,git}` →
-`/tmp/forge/dns-proxy.mjs` on 127.0.0.1:8443 (GitHub hosts only, CA bundle
-`/tmp/forge/ca-bundle.pem`), `ZDOTDIR=/tmp/forge/zdot-d` for zsh scripts; and
-`/tmp/forge/dnsproxy.mjs` on 127.0.0.1:18080 — a CONNECT proxy with nslookup
-resolution for ARBITRARY hosts (used for the jalfern.com prod verification;
-`https_proxy=http://127.0.0.1:18080 curl -sL …`). For node's `fetch` (e.g.
-shiftreport) add `NODE_USE_ENV_PROXY=1` + the proxy env (node ≥24).
+**CARRIED FROM SLOT E (their wrap `c920be9`, PR #7536 — this STATE's merge
+base):** #7428 SANDSTORM SORTIE stage 2 slice shipped (PR #7535, `7194637`;
+SAM pickets + RWR + lock→launch missiles, sandstormcheck 46/46 mutant-proven).
+The issue stays labeled `building` — stages 3–5 (branching objective graph,
+weapon variety, briefing screens) are its remaining rungs and the claim script
+is the arbiter. Their harness notes worth keeping: the Vite dev-server watcher
+missed two successive edits to art.js (served a stale transform — if a shot
+contradicts the file on disk, suspect the server before the code), and a fresh
+worktree has no node_modules (npm ci before eslint or it reads like a code
+error).
 
 **CARRIED FROM SLOT C (their report, parked 03:06Z):** #7511 SQUADS 1/5 test
 executed, gate answer NO at this recipe (judge 1/6, 2/6, killed); issue OPEN
@@ -53,6 +54,19 @@ in comment 7721853687, and the critic design changes before briefs 2–5.
 Worktree `~/Dev/forge-worktrees/retrogames-forge-squads1` KEPT on
 `forge/squads1` (no commits). Their dnsproxy-c on :18899 was killed at their
 wrap.
+
+**MACHINE/NETWORK: this box's system DNS is dead (#7524 — lane:platform,
+waiting-jon).** Working stopgaps, reuse don't rebuild: gh/git shims
+`/tmp/forge/bin/{gh,git}` → `/tmp/forge/dns-proxy.mjs` on 127.0.0.1:8443
+(GitHub hosts only, CA bundle `/tmp/forge/ca-bundle.pem`),
+`ZDOTDIR=/tmp/forge/zdot-d` for zsh scripts; and `/tmp/forge/dnsproxy.mjs` on
+127.0.0.1:18080 — a CONNECT proxy with nslookup resolution for ARBITRARY hosts
+(used for the jalfern.com prod verification; `https_proxy=http://127.0.0.1:18080
+curl -sL …`). For node's `fetch` (e.g. shiftreport) use the :18080 proxy +
+`NODE_USE_ENV_PROXY=1` — :8443's MITM cert fails node's SAN check for
+raw.githubusercontent.com; the gh subprocess keeps its own shim env. Slot e
+records the same disease with a different recipe (`/tmp/forge-e/*`) — the root
+fix needs root and #7524 owns it.
 
 **OPEN QUESTIONS (links only — #605):** none filed this session. Carried:
 #6995 (ZELDA bomb economy) and #6833 (GrindCity attract bed timbre) are
@@ -63,14 +77,14 @@ wrap.
 
 Ladder rung 4 (oldest claimable game-queue) as of this wrap: #7427 AUTOBATTLE,
 #7423 CRATER HOP, #7417 ARMOR OPTIONAL (slice 7 = the ×1.66+ per-tier search).
-Re-derive at claim time with a fresh board scan — another lane merged
-SANDSTORM SORTIE slice 2 (#7535, `7194637`) mid-session, so the board has
-moved since this list was read.
+#7428 SANDSTORM SORTIE (stages 3–5) stays `building` until slot e releases it.
+Re-derive at claim time with a fresh board scan — the board moved twice during
+this session (SANDSTORM slice 2, slot e's STATE).
 
 ## Handoff facts
 
-- Main checkout: detached at `origin/main` (was `295ab94` at this wrap; the
-  STATE commit moves it again). Apart from this STATE it was clean.
+- Main checkout: detached at `origin/main` (was `7194637` at this wrap's base;
+  the STATE commit moves it again). Apart from this STATE it was clean.
 - Worktrees removed: `retrogames-forge-kick-retry` (#7525, merged),
   `retrogames-forge-armor-cap16` (#7534, merged); this wrap's
   `retrogames-forge-state-d` removes itself with the merge.
