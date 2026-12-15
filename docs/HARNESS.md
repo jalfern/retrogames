@@ -233,6 +233,7 @@ node scripts/worktreepurgecheck.mjs     # #2279: lane worktree auto-cleanup — 
                                         #   and lane-sat-in worktrees are kept, capped 6/run. Warden
                                         #   tick step 5c runs it with --run against the main checkout.
 node scripts/muteguardcheck.mjs         # #1359: killed --mutate runs restore every planted file
+                                        #   #7465: public/replays/** output is no-man's land
                                         #   (canary + guard live kill tests + wiring audit of all
                                         #   disk-mutating checks; --mutate adds a guard-disable mutant)
 node scripts/ciscope.mjs --selftest     # proof the scope table is honest
