@@ -13,6 +13,12 @@
 //                      with a reason) or imports lib/mutateguard.mjs and
 //                      plants through it. A new disk mutator added without
 //                      the guard goes red here.
+//   4. JURISDICTION  — a dirty public/replays/** stamp neither refuses the
+//                      run nor aborts it mid-run (#7465: generated output is
+//                      not source), while a dirty SOURCE file still does
+//                      both. Proven able to fail: under --mutate a guard
+//                      copy with the jurisdiction filter gutted must die on
+//                      the replays scenario.
 //
 //   npm run muteguardcheck          # gates
 //   npm run muteguardcheck -- --mutate   # + one guard-disable mutant of the
@@ -195,6 +201,49 @@ async function mutantKill() {
     rmSync(copy, { force: true })
 }
 
+// #7465: gut the jurisdiction filter in a guard COPY — the dirty-stamp
+// scenario MUST go red against it (a fix that cannot fail is decoration).
+// Same shape as mutantKill: the mutant lives in tmp, the real lib is never
+// touched. The pristine guard runs the SAME scenario first, so the red is
+// proven to be the filter's doing, not a broken fixture.
+const JUR = 'const isOutput = (file) => OUTPUT.some((re) => re.test(file))'
+async function mutantReplays() {
+    console.log('mutant (must die): a guard copy that treats replay output as source again')
+    const src = readFileSync(GUARD, 'utf8')
+    if (!src.includes(JUR)) { ok(false, 'mutant: the jurisdiction filter is where the mutation expects it', 'filter line moved — update JUR'); return }
+    const mini = join(WORK, 'jur-fixture.mjs')
+    writeFileSync(mini, [
+        "import { writeFileSync } from 'node:fs'",
+        "const [, , repo, guardPath] = process.argv.slice(2)",
+        "const { plant } = await import(guardPath + '?v=' + Date.now())",
+        "writeFileSync(repo + '/public/replays/stamped.json', 'DIRTY')",
+        "plant(repo + '/fix.txt', 'MUTANT')",
+        "console.log('NOT-REFUSED')",
+    ].join('\n'))
+    const scenario = (guardPath) => {
+        const REPO = join(WORK, `jur-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`)
+        rmSync(REPO, { recursive: true, force: true })
+        mkdirSync(join(REPO, 'public', 'replays'), { recursive: true })
+        writeFileSync(join(REPO, 'fix.txt'), SENTINEL)
+        writeFileSync(join(REPO, 'public', 'replays', 'stamped.json'), 'CLEAN')
+        const g = (args) => spawnSync('git', ['-C', REPO, ...args], { stdio: 'ignore' }).status === 0
+        const seeded = g(['init']) && g(['config', 'user.email', 'qa@muteguard.test']) && g(['config', 'user.name', 'muteguard']) && g(['add', '-A']) && g(['commit', '-m', 'init'])
+        const r = seeded ? spawnSync(process.execPath, [mini, REPO, guardPath], { encoding: 'utf8', timeout: 30000 }) : null
+        rmSync(REPO, { recursive: true, force: true })
+        return r
+    }
+    const live = scenario(GUARD)
+    ok(live && live.status === 0 && /NOT-REFUSED/.test(live.stdout || ''),
+        'replays mutant proof: the pristine guard runs the same dirty-stamp scenario clean', `exit ${live && live.status} ${(live && (live.stderr || '')).trim().slice(0, 140)}`)
+    const copy = join(WORK, 'guard-nojur.mjs')
+    writeFileSync(copy, src.replace(JUR, 'const isOutput = () => false'))
+    const dead = scenario(copy)
+    ok(dead && dead.status === 1 && /#2047/.test(dead.stderr || ''),
+        'mutant dies: without the filter the same scenario refuses again', `exit ${dead && dead.status}`)
+    ok(readFileSync(GUARD, 'utf8').includes(JUR), 'the real mutateguard.mjs was never touched')
+    rmSync(copy, { force: true })
+}
+
 // #1679 — cometcheck built its module paths as `new URL(...)` (what dynamic
 // import() wants) and handed them straight to plant/pull: path.resolve(URL)
 // threw ERR_INVALID_ARG_TYPE and killed the whole --mutate pass at the first
@@ -251,6 +300,9 @@ function freezeTree() {
     const clean = join(REPO, 'clean.txt')
     writeFileSync(clean, SENTINEL)
     writeFileSync(join(REPO, 'fix.txt'), SENTINEL)
+    // #7465: a TRACKED generated replay stamp — the jurisdiction fixture.
+    mkdirSync(join(REPO, 'public', 'replays'), { recursive: true })
+    writeFileSync(join(REPO, 'public', 'replays', 'stamped.json'), '{"ticks":0}\n')
     g(['add', '-A'])
     if (!g(['commit', '-m', 'init'])) { ok(false, 'freeze: throwaway repo seeded'); return }
     const script = join(WORK, 'freeze-fixture.mjs')
@@ -271,6 +323,27 @@ if (mode === 'refuse') {
     writeFileSync(repo + '/clean.txt', 'POLLUTED WHILE MUTANT DOWN\\n') // session edits another file
     run(() => pull(F))
     out.stampGone = !stamp() // unreachable if pull aborts — the parent asserts after exit
+} else if (mode === 'replays-refuse') {
+    // #7465: the late-writer end-state — a generated stamp is dirty at run
+    // start. Output is not source: plant() must not refuse.
+    writeFileSync(repo + '/public/replays/stamped.json', 'DIRTY STAMP\\n')
+    run(() => plant(F, 'MUTANT\\n'))
+    out.planted = existsSync(F) && readFileSync(F, 'utf8') === 'MUTANT\\n'
+    out.stampMid = stamp()
+    run(() => pull(F))
+    out.bytes = existsSync(F) ? readFileSync(F, 'utf8') : null
+    out.stampGone = !stamp()
+    out.stampLeft = readFileSync(repo + '/public/replays/stamped.json', 'utf8')
+} else if (mode === 'replays-concurrent') {
+    // #7465: the writer's late byte lands WHILE a mutant is down — the
+    // polluter scan must skip output, and must not rewind the writer's file.
+    run(() => plant(F, 'MUTANT\\n'))
+    out.stampMid = stamp()
+    writeFileSync(repo + '/public/replays/stamped.json', 'LATE WRITER\\n')
+    run(() => pull(F))
+    out.stampGone = !stamp()
+    out.bytes = existsSync(F) ? readFileSync(F, 'utf8') : null
+    out.stampLeft = readFileSync(repo + '/public/replays/stamped.json', 'utf8')
 } else {
     run(() => plant(F, 'MUTANT\\n'))
     out.stampMid = stamp()
@@ -305,6 +378,20 @@ process.exit(0)
     try { diffAfter = execFileSync('git', ['-C', REPO, 'diff', 'HEAD', '--name-only'], { encoding: 'utf8' }).trim() } catch { /* red below */ }
     ok(r.status === 1 && /#2049/.test(r.stderr || '') && diffAfter === 'clean.txt' && readFileSync(join(REPO, 'clean.txt'), 'utf8') === 'POLLUTED WHILE MUTANT DOWN\n' && !existsSync(join(REPO, '.mutant-running')),
         'abort: foreign edit named and left for its author, our mutant restored, stamp removed, exits red', `exit ${r.status} diff=${JSON.stringify(diffAfter)}`)
+    // #7465 jurisdiction: generated output is not source. A dirty replay
+    // stamp neither refuses the run nor pollutes it (the abort law above
+    // stays red on a dirty SOURCE file — the guarantee is unchanged), and
+    // the guard never rewrites the writer's bytes.
+    r = runMode('replays-refuse')
+    let ro = {}
+    try { ro = JSON.parse(r.stdout) } catch { /* red below */ }
+    ok(r.status === 0 && ro.planted === true && ro.stampMid === true && ro.bytes === SENTINEL && ro.stampGone === true && ro.stampLeft === 'DIRTY STAMP\n' && !/#2047/.test(r.stderr || ''),
+        'replays: a dirty public/replays stamp does not refuse the run — output is not source (#7465)', `exit ${r.status} ${(r.stderr || '').trim().slice(0, 140)}`)
+    r = runMode('replays-concurrent')
+    ro = {}
+    try { ro = JSON.parse(r.stdout) } catch { /* red below */ }
+    ok(r.status === 0 && ro.stampMid === true && ro.bytes === SENTINEL && ro.stampGone === true && ro.stampLeft === 'LATE WRITER\n' && !/#2049/.test(r.stderr || ''),
+        'replays: a stamp edited mid-run is not a polluter — no abort, writer bytes left untouched (#7465)', `exit ${r.status} ${(r.stderr || '').trim().slice(0, 140)}`)
     let c = spawnSync(process.execPath, [GUARD, '--check'], { cwd: ROOT, encoding: 'utf8' })
     ok(c.status === 0, '--check: quiet worktree answers safe to stage', `exit ${c.status} ${(c.stderr || '').trim()}`)
     writeFileSync(join(ROOT, '.mutant-running'), 'pid 4242\n')
@@ -327,7 +414,7 @@ async function run() {
     urlKeys()
     freezeTree()
     audit()
-    if (MUTATE) await mutantKill()
+    if (MUTATE) { await mutantKill(); await mutantReplays() }
     console.log(`\n${fails === 0 ? 'PASS' : 'FAIL'} — ${passes} passed, ${fails} failed`)
     process.exit(fails ? 1 : 0)
 }
