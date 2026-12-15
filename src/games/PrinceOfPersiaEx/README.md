@@ -34,6 +34,10 @@ the flasks as items, the room-flip chains and the magic mirror.
   tick-arithmetic wind. Pure math — the harness pins it in Node.
 - `levels.js` — the court as ASCII. Stage 1 ships one level; the room-flip
   chains landed with stage 3 slice 2, and the twelve-level run is still ahead.
+- `music.js` — the bed and the hour's tempo (#7573): `trackFor(g)` picks the
+  court's score from the sim state, `stepFor(clock, base)` tightens the step as
+  the hour runs out. Pure state→decision; index.jsx's `music()` seam is where
+  it meets AudioController.
 - `planner.js` — the reactive brain (hold right, jump at walls and gaps, climb
   over what it catches). ONE brain, three jobs: the attract demo, the
   DebugKit's PROGNOSIS ("can this still be won from here?"), and the
@@ -294,6 +298,12 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
   set.
 - **Banners are analytic cloth**, not a simulated grid; water, reflections and
   the palace interiors are ahead.
-- **No music bed yet** — SFX only; the score lands with the level set.
+- **The music bed is per-court, not the full score.** Each court now runs its
+  own bed (`music.js`: the dungeon drip for courts 0–2, the throne room for the
+  last), and the hour's tempo tightens the step as the sand runs out
+  (`stepFor`). What's still ahead: bed ducking under the sword clash (the
+  sibling's `duelHold` recipe), and Jaffar's bed (`popJaffar` exists in the
+  controller but stays dormant until the Vizier himself lands with the level
+  set).
 - The climb-over interpolates the body over the ledge corner (a few px of
   overlap at speed); a tuck-and-swing rig pass will clean it.

@@ -19,8 +19,8 @@
 // radius, the one-floor row window, no ground check), max hearts carried
 // through deaths and courts, and the brain's measured hop over the poison. The animation
 // system is pinned too: every clip samples finite, the run cycle is continuous,
-// the sash trails the stride. No browser, no DOM — sim/anim/levels/planner are
-// pure by law.
+// the sash trails the stride. No browser, no DOM — sim/anim/levels/music/planner
+// are pure by law.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -29,6 +29,8 @@ import { makeGame, step, cloneGame, stateHash, clockText, isSolid, CFG } from '.
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
+import { trackFor, stepFor, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER } from '../src/games/PrinceOfPersiaEx/music.js'
+import { MUSIC } from '../src/utils/AudioController.js'
 
 let pass = 0, fail = 0
 const ok = (name, cond) => { if (cond) { pass++; console.log(`PASS ${name}`) } else { fail++; console.log(`FAIL ${name}`) } }
@@ -974,13 +976,47 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 // ---- 10. the determinism law: no Math.random in the spine --------------------------------------
 {
     const here = dirname(fileURLToPath(import.meta.url))
-    const spine = ['sim.js', 'anim.js', 'levels.js', 'planner.js']
+    const spine = ['sim.js', 'anim.js', 'levels.js', 'planner.js', 'music.js']
     let clean = true
     for (const f of spine) {
         const src = readFileSync(join(here, '../src/games/PrinceOfPersiaEx', f), 'utf8')
         if (/Math\.random/.test(src)) { clean = false; console.log(`  Math.random found in ${f}`) }
     }
     ok('the spine never touches Math.random', clean)
+}
+
+// ---- 11. the music spine: the bed and the hour's tempo (#7573) -------------------
+{
+    const mk = (levelIndex, status = 'play') => ({ levelIndex, status })
+    // every court but the last runs under the dungeon drip; the run's last
+    // court — the glass hall, the palace's interior — answers the throne bed
+    for (let i = 0; i < LEVEL_COUNT - 1; i++) ok(`court ${i} wants the dungeon bed`, trackFor(mk(i)) === 'pop')
+    ok('the last court wants the throne bed', trackFor(mk(LEVEL_COUNT - 1)) === 'popThrone')
+    // the original drops to silence when you die; the fanfare outranks the bed
+    ok('death is silent', trackFor(mk(0, 'dying')) === null)
+    ok('the end cards are silent', trackFor(mk(2, 'won')) === null && trackFor(mk(2, 'lost')) === null)
+    ok('no game is silent', trackFor(null) === null)
+    // the clear countdown runs over the bed, not under silence — the next
+    // court's bed seats when the sim advances
+    ok('the clear countdown keeps the bed', trackFor(mk(1, 'clear')) === 'pop')
+    // the brother's #326-5 ladder on the same clock scale: base until five
+    // minutes remain, tighter under them, fastest in the last minute
+    // (boundaries inclusive)
+    const base = 0.24
+    ok('the hour opens at the bed\'s own tempo', stepFor(CFG.clock, base) === base)
+    ok('a tick past five minutes still opens at tempo', stepFor(PRESSURE_MIN + 1, base) === base)
+    ok('under five minutes the bed tightens', stepFor(PRESSURE_MIN, base) === base * PRESSURE_RISER)
+    ok('the last minute runs faster still', stepFor(FINAL_MIN, base) === base * FINAL_RISER)
+    ok('the last second is the fastest', stepFor(0, base) === base * FINAL_RISER)
+    // the map names beds the synth engine must actually hold — a renamed bed
+    // would make startMusic no-op into silence (the brother's S4, EX's cut)
+    ok('the beds the map names live in the synth engine', ['pop', 'popThrone'].every((t) => t in MUSIC))
+    ok('the throne bed runs tighter than the dungeon drip', MUSIC.popThrone.step < MUSIC.pop.step)
+    // the tempo ladder is wired for real: the shell climbs the step with the hour
+    const here = dirname(fileURLToPath(import.meta.url))
+    const idxSrc = readFileSync(join(here, '../src/games/PrinceOfPersiaEx/index.jsx'), 'utf8')
+    ok('the shell seats the bed and climbs the tempo with the hour',
+        /setMusicStep\(stepFor\(/.test(idxSrc) && /startMusic\(wanted\)/.test(idxSrc) && /trackFor\(g\)/.test(idxSrc))
 }
 
 console.log(`\npopexcheck: ${pass} pass, ${fail} fail`)

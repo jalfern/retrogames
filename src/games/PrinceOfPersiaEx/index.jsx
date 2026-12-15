@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { audioController } from '../../utils/AudioController'
+import { audioController, MUSIC } from '../../utils/AudioController'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
@@ -9,6 +9,7 @@ import { makeGame, step, cloneGame, clockText, stateHash, CFG } from './sim.js'
 import { makeAnim, stepAnim, makeGuardAnim, stepGuardAnim } from './anim.js'
 import { makeDemo, demoInput } from './planner.js'
 import { drawScene, VW, VH, fitAttractFont } from './art.js'
+import { trackFor, stepFor } from './music.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -102,7 +103,8 @@ const PrinceOfPersiaExGame = () => {
             // one tap still starts the run AND watches the proven route
             if (pendingWatchRef.current) { pendingWatchRef.current = false; watchingRef.current = true; setWatching(true); playWatchStart() }
             audioController.playTone(660, 0.08, 'square', 0.12)
-            audioController.startMusic('keep')
+            // #7573: no bed here — music() seats the first court's bed on the
+            // next tick (the run is no longer on the attract, so it wants one)
         }
 
         const restart = () => {
@@ -205,6 +207,21 @@ const PrinceOfPersiaExGame = () => {
             if (beat % 7 < 3) audioController.playNoise(0.018 + ((g.tick * 13) % 5) * 0.004, 0.026)
         }
 
+        // the bed under the hour (#7573): silence on the attract and on the
+        // death / end cards; the dungeon drip under the first three courts,
+        // the throne room under the last; the hour's anxiety is tempo
+        // (stepFor). State-keyed like the brother's — a death reload finds the
+        // bed wanting again and restarts it; an end card drops it to silence.
+        let musicTrack = null
+        const music = () => {
+            const wanted = attract ? null : trackFor(g)
+            if (wanted) audioController.setMusicStep(stepFor(g.clock, MUSIC[wanted].step))
+            if (wanted === musicTrack) return
+            musicTrack = wanted
+            if (wanted) audioController.startMusic(wanted)
+            else audioController.stopMusic()
+        }
+
         const resize = () => {
             if (!containerRef.current) return
             const { width, height } = containerRef.current.getBoundingClientRect()
@@ -236,6 +253,7 @@ const PrinceOfPersiaExGame = () => {
             for (let i = 0; i < g.guards.length; i++) stepGuardAnim(guardAnims[i], g.guards[i])
             sfx(before)
             ambience()
+            music()
             // stage 3 slice 2: arm the slam on the room event (the events
             // sliced from `before` are this tick's), tick it down; the cut
             // happens at t=6 under the slab's full cover (art.js)
@@ -334,6 +352,9 @@ const PrinceOfPersiaExGame = () => {
                     deathReason: g.p.deathReason,
                     // stage 3 slice 2: the room the camera is locked to
                     room: g.room,
+                    // #7573: the bed the moment wants (null = silence) — the
+                    // same read the brother's probe carries
+                    music: trackFor(g),
                     // stage 2b: the duel's visible state for the browser driver
                     strikeT: g.p.strikeT, block: g.p.block,
                     guards: g.guards.map((gd) => ({ state: gd.state, hp: gd.hp, dead: gd.dead, x: +gd.x.toFixed(1), windT: gd.windT })),
