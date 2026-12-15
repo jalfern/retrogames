@@ -1302,9 +1302,47 @@ export function drawBarrel(ctx, bar, camX) {
     }
 }
 
+// #7775: the hurled heavy — the colours of the prop it was, so the eye
+// learns "that drum came from over there" mid-flight. Default: the street's
+// own barrel (stage-1 props carry no kind).
+const HEAVY_COLORS = {
+    drum: ['#4e3a22', '#66502e', '#2c2012'],
+    crate: ['#5f4220', '#77562c', '#3c2812'],
+    press: ['#3a3f47', '#4a4f57', '#23262c'],
+    girder: ['#4b5058', '#6a7078', '#8a9098'],
+    barrel: ['#7a4a26', '#8f5a2e', '#3c2612'],
+}
+
 export function drawProjectile(ctx, pr, camX) {
     const sx = Math.round(pr.x - camX)
     if (sx < -20 || sx > W + 20) return
+    // #7775: the hurled heavy tumbles WHOLE — three faces like the blade's,
+    // but with weight: a full block, no lamp-flash, the prop's own colours in
+    // the air. A drum is not steel; it reads as the thing it was.
+    if (pr.heavy) {
+        const [body, lit, dark] = HEAVY_COLORS[pr.kind] || HEAVY_COLORS.barrel
+        const f = pr.spin % 16
+        const y = Math.round(pr.y) - 12
+        if (f < 6) {                                   // face-on: the whole block
+            ctx.fillStyle = body
+            ctx.fillRect(sx - 7, y - 7, 14, 14)
+            ctx.fillStyle = lit
+            ctx.fillRect(sx - 7, y - 7, 14, 3)
+            ctx.fillStyle = dark
+            ctx.fillRect(sx - 7, y + 4, 14, 3)
+        } else if (f < 11) {                           // turned: the dark edge
+            ctx.fillStyle = dark
+            ctx.fillRect(sx - 4, y - 8, 8, 16)
+            ctx.fillStyle = body
+            ctx.fillRect(sx - 4, y - 8, 3, 16)
+        } else {                                       // edge-on: a plank
+            ctx.fillStyle = dark
+            ctx.fillRect(sx - 8, y - 3, 16, 6)
+            ctx.fillStyle = lit
+            ctx.fillRect(sx - 8, y - 3, 16, 2)
+        }
+        return
+    }
     const y = Math.round(pr.y) - 14                // flat throw, blade height
     const dir = pr.vx >= 0 ? 1 : -1
     // #2819 item 1: the cabinet tumbles the blade across three faces — flat,
@@ -1387,6 +1425,15 @@ const PAL = {
     // one palette the floor's night shift hasn't worn, so the man who signs
     // the work orders reads at a glance.
     vance: { head: '#c98d5e', body: '#3a3f47', trim: '#23262c', legs: '#2b2e35', shoes: '#191b20', band: '#e8912a' },
+    // #7775 the roster — original looks per docs/ART.md, never the cabinet's:
+    // LINDA the whip woman in wine leather (the crowd's green is for the
+    // rank-and-file; the woman who cracks the yard's longest read wears a
+    // colour no goon wears), ROPER the heavy in tan canvas under a pushed-
+    // back leather cap, MIBOBO the green giant in the gang's colour gone
+    // acidic — the family resemblance is the palette, the bandana is the read.
+    linda: { head: '#c98d5e', body: '#7a2f44', trim: '#521e2e', legs: '#2c2f3c', shoes: '#1c1e26', band: null },
+    roper: { head: '#c98d5e', body: '#8a6a3a', trim: '#5f4626', legs: '#3a3529', shoes: '#20242c', band: null },
+    mibobo: { head: '#6a4a2c', body: '#3f7a38', trim: '#26521f', legs: '#1e2e1c', shoes: '#121a10', band: '#5aa04a' },
 }
 
 // #7179 QA art pass: hex tint helper — a 1px highlight/shadow strip turns the
@@ -1542,6 +1589,21 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     }
     if (pal === PAL.abobo) { R(-6 + hx, -31 + bob, 12, 2, '#14161b'); R(-5 + hx, -26 + bob, 10, 2, SKIN_D) }   // dark brow band, shadowed face
     if (pal === PAL.amon) { R(-4 + hx, -26 + bob, 8, 2, SKIN_D) }
+    if (pal === PAL.linda) {     // #7775: the whip woman — dark hair cap and
+        R(-5 + hx, -32 + bob, 10, 3, '#2a1c14')                       // a ponytail that walks behind her
+        R(-4 + hx, -30 + bob, 8, 1, '#2a1c14')
+        R(-7 + hx, -29 + bob, 3, 2, '#2a1c14')
+        R(-8 + hx, -27 + bob, 2, 4, '#2a1c14')
+    }
+    if (pal === PAL.mibobo) {    // #7775: the green giant's bandana — the face
+        R(-6 + hx, -31 + bob, 12, 3, pal.band)                        // reads under it (abobo's stays shadowed)
+        R(-5 + hx, -27 + bob, 10, 1, SKIN_D)
+    }
+    if (pal === PAL.roper) {     // #7775: the heavy-thrower's leather cap,
+        R(-5 + hx, -32 + bob, 10, 2, '#4a3423')                       // pushed back + a workman's brow
+        R(-5 + hx, -30 + bob, 10, 1, '#3a2a1c')
+        R(-4 + hx, -26 + bob, 8, 2, SKIN_D)
+    }
     if (pal === PAL.foreman) {   // #7365: hard hat (crown, band, front brim) + grey stubble
         R(-5 + hx, -33 + bob, 10, 2, pal.band)
         R(-4 + hx, -31 + bob, 8, 2, pal.band)
@@ -1843,7 +1905,10 @@ export function drawEnemy(ctx, e, camX) {
     const sx = Math.round(e.x - camX)
     if (sx < -50 || sx > W + 50) return
     const sy = Math.round(e.y)
-    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17, willy: 1.2 }[e.kind]
+    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17, willy: 1.2,
+        // #7775 the roster: the whip woman a shade above the grunt, the
+        // heavy a cut under the giant, the green giant between his two selves
+        linda: 1.02, roper: 1.3, mibobo: 1.34 }[e.kind]
     let pose = 'walk'
     if (e.state === 'idle') pose = 'idle'
     else if (e.state === 'windup') pose = 'windup'
@@ -1878,6 +1943,20 @@ export function drawEnemy(ctx, e, camX) {
     const lean = ({ windup: -2, attack: 3, spin: 2, grab: 1, hurt: -2, charge: 0 })[pose] ?? 0
     fighter(ctx, sx + jx, sy, e.face, pose === 'getup' ? 'jump' : pose, pose === 'dying' ? e.stateT : e.anim, PAL[e.kind], def, lean)
     if (sq) ctx.restore()
+    // #7775: the hoist — Roper's aim is the prop over the crown, rising with
+    // the cock and swaying on the beat. The read IS the weight: the yard's
+    // prop keeps its own colours over his head until the hurl spends it.
+    if (e.kind === 'roper' && e.state === 'aim' && e.hoistTarget) {
+        const [body, lit, dark] = HEAVY_COLORS[e.hoistTarget.kind] || HEAVY_COLORS.barrel
+        const sway = e.stateT % 4 < 2 ? 0 : 1
+        const hy = sy - Math.round((36 + Math.min(6, e.stateT >> 2)) * def)
+        ctx.fillStyle = dark
+        ctx.fillRect(sx - 6 + sway, hy, 12, 10)
+        ctx.fillStyle = body
+        ctx.fillRect(sx - 6 + sway, hy, 12, 7)
+        ctx.fillStyle = lit
+        ctx.fillRect(sx - 6 + sway, hy, 12, 2)
+    }
     // #2874: hits SHOW — every landed blow lights the man white for a flash,
     // and a wounded goon wears a thin bank over his head, so a newcomer sees
     // the hits counting long before the KO popup pays.
