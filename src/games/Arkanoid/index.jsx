@@ -142,6 +142,28 @@ const ArkanoidGame = () => {
             return out
         })()
 
+        // #7674 gap 5: the mid-field was a static void between the twinkling stars
+        // and the wall. Dust motes drift through it — two parallax depths (far:
+        // dimmer + slower), 1px, barely-there cool white. Positions/seeds are
+        // deterministic (own LCG seed); motion keys to gs.tick so pause freezes
+        // them like the twinkles. The sim never sees them.
+        const motes = (() => {
+            let s = 0x3c9f7
+            const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
+            const out = []
+            for (let i = 0; i < 16; i++) {
+                const far = rnd() < 0.5
+                out.push({
+                    x: rnd() * (W - 2 * CFG.wallX - 8),
+                    y: CFG.ceilY + 10 + Math.floor(rnd() * (178 - CFG.ceilY - 10)),
+                    sp: far ? 0.014 + rnd() * 0.016 : 0.038 + rnd() * 0.03,
+                    ph: rnd() * Math.PI * 2,
+                    far,
+                })
+            }
+            return out
+        })()
+
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
@@ -252,7 +274,7 @@ const ArkanoidGame = () => {
         }
         const brickCol = (b) => {
             if (b.kind === 'gold') return '#ffe27a'
-            if (b.kind === 'silver') return '#c9d4e8'
+            if (b.kind === 'silver') return '#a8b6cf'
             return ROWCOL[b.row % ROWCOL.length]
         }
         const drawBrick = (b) => {
@@ -274,11 +296,27 @@ const ArkanoidGame = () => {
             ctx.fillStyle = shade(main, -0.16)
             ctx.fillRect(x + 1, y + 3, w - 2, h - 4)
             if (b.kind === 'silver') {
-                // metallic sheen band + scratches that track remaining hp
-                ctx.fillStyle = shade(main, 0.65)
-                ctx.fillRect(x + 2, y + 2, w - 4, 1)
-                ctx.fillStyle = shade(main, -0.3)
-                ctx.fillRect(x + 2, y + 4, w - 4, 1)
+                // #7674 gap 4: silver read as a grey crate — flat, horizontal, and
+                // the same bright value as the capsules it must be told apart from.
+                // Now a machined plate: a dark groove rim insets the face and a
+                // diagonal brushed sheen crosses it. Capsules are bright axis-aligned
+                // bands with letters, gold is a warm horizontal streak; only silver
+                // carries diagonals, so breakable-vs-pickup reads instantly. The body
+                // drops one value step (#c9d4e8 -> #a8b6cf) to keep the ball and
+                // capsules the brightest things on screen. Render-only; sim untouched.
+                ctx.fillStyle = shade(main, -0.55)
+                ctx.fillRect(x + 1, y + 1, w - 2, 1)
+                ctx.fillRect(x + 1, y + h - 2, w - 2, 1)
+                ctx.fillRect(x + 1, y + 2, 1, h - 4)
+                ctx.fillRect(x + w - 2, y + 2, 1, h - 4)
+                // brushed diagonals — stepped 45° streaks inside the groove
+                ctx.fillStyle = shade(main, 0.5)
+                ctx.fillRect(x + 3, y + 2, 1, 1); ctx.fillRect(x + 4, y + 3, 1, 1); ctx.fillRect(x + 5, y + 4, 1, 1)
+                ctx.fillStyle = shade(main, 0.3)
+                ctx.fillRect(x + 7, y + 2, 1, 1); ctx.fillRect(x + 8, y + 3, 1, 1); ctx.fillRect(x + 9, y + 4, 1, 1)
+                ctx.fillStyle = shade(main, 0.5)
+                ctx.fillRect(x + 11, y + 2, 1, 1); ctx.fillRect(x + 12, y + 3, 1, 1)
+                // scratches that track remaining hp
                 ctx.fillStyle = '#5a6884'
                 if (b.hp <= 2) { ctx.fillRect(x + 4, y + 2, 1, 2); ctx.fillRect(x + 5, y + 3, 1, 1); ctx.fillRect(x + 6, y + 2, 1, 1) }
                 if (b.hp <= 1) { ctx.fillRect(x + 9, y + 4, 1, 1); ctx.fillRect(x + 10, y + 3, 1, 2); ctx.fillRect(x + 11, y + 4, 1, 1) }
@@ -545,6 +583,19 @@ const ArkanoidGame = () => {
             ctx.fillStyle = '#82375b'
             ctx.fillRect(CFG.wallX, FLOOR_Y + 7, 2, 2)
             ctx.fillRect(W - CFG.wallX - 2, FLOOR_Y + 7, 2, 2)
+
+            // Dust motes (#7674 gap 5) — the void breathes: a slow drift with a
+            // slight bob, wrapping at the walls. Far layer dimmer and slower so
+            // the field has depth without a single busy pixel. Frozen by pause
+            // (gs.tick stops), alive during attract (the demo sim ticks).
+            const mSpan = W - 2 * CFG.wallX - 8
+            for (let i = 0; i < motes.length; i++) {
+                const m = motes[i]
+                const mx = CFG.wallX + 4 + ((m.x + gs.tick * m.sp) % mSpan)
+                const my = m.y + Math.sin(gs.tick * 0.006 + m.ph) * 2.5
+                ctx.fillStyle = m.far ? 'rgba(157,184,216,0.10)' : 'rgba(207,224,255,0.17)'
+                ctx.fillRect(mx | 0, my | 0, 1, 1)
+            }
 
             if (gs.boss) drawBoss(gs.boss)
             for (const b of gs.bricks) if (b.alive) drawBrick(b)
