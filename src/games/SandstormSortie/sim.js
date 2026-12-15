@@ -259,7 +259,7 @@ export function step(gs, input = {}) {
                 m.life = 0 // the tank is untouched — this death is not fuel's
                 gs.phase = 'crash'
                 gs.phaseT = 0
-                gs.fx.push({ t: 'missilehit', x: m.x, y: m.y }, { t: 'chatter', key: 'hit' })
+                gs.fx.push({ t: 'missilehit', x: m.x, y: m.y }, { t: 'chatter', key: 'missilehit' })
             } else if (dm <= CFG.MSL_RWR) {
                 rwr = true // terminal warning: the missile is close, lit
             }
