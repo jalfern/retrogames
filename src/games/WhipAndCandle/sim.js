@@ -18,10 +18,13 @@
 //   · the gallery above the Vigil Hall is one-way and its underside is a
 //     head-bump: the stairs are the ONLY way up (auditable, not a vibe);
 //   · a two-hall room graph: descend right from the Gate Hall, return left;
-//     the run ends only when the Iron Knight of the Vigil Hall falls.
+//     the run ends only when the Iron Knight of the Vigil Hall falls;
+//   · the HOURGLASS slows time: a cracked sconce hides the charge, and a
+//     flip (↓+B) halves the hall's beat — foes, axes and the torch clock —
+//     while the keeper and his steel run full speed.
 //
-// Everything else the original has — the hourglass, the multi-form final
-// boss — is a later slice (see the game's README).
+// Everything else the original has — the multi-form final boss — is a later
+// slice (see the game's README).
 
 export const W = 256, H = 240
 export const FIXED_DT = 1000 / 60
@@ -123,6 +126,17 @@ export const KNIGHT_ARC_HIGH = { vx: 1.4, vy: -4.2 }
 export const DAGGER_VX = 3.4               // flat flight, px/tick
 export const THROW_TICKS = 14              // the body-locked throw pose
 
+// ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
+// The original's law: the hourglass slows time. A cracked sconce on the Gate
+// Hall ledge hides the charge; the whip or the dagger breaks it open and the
+// glass drops onto the ledge like any drop. ↓+B on the ground with a charge
+// in hand FLIPS it: no jump, and for GLASS_TICKS the hall runs at half rate —
+// foes, axes and the torch clock step every other tick. The keeper and his
+// daggers never slow: the glass is his to spend, not the world's. The niche
+// stays broken for the run (like candles); a banked charge survives death.
+export const NICHE = { x: 208, y: 132 }       // the cracked sconce, on the ledge
+export const GLASS_TICKS = 420                // one flip: ~7 world-seconds of slow
+
 // The foes, by kind. Module-level (never inside gs) so the sim state stays
 // JSON-safe for snapshot/restore. `win` marks the foe whose crumble ends the
 // run: only the Iron Knight. The bonewright's fall is a toll, not a finish.
@@ -151,6 +165,12 @@ export function tierFor(charge) {
     for (let i = 0; i < WHIP_TIERS.length; i++) if (charge >= WHIP_TIERS[i].minHold) t = i
     return t
 }
+
+// The hourglass hold: with a glass running, the hall stands still on every
+// other beat — foes, axes and the torch clock follow this flag; the keeper
+// never holds. One expression, read everywhere in the same tick, so the
+// whole hall holds on exactly the same beats.
+function hallHold(gs) { return gs.slowT > 0 && gs.tick % 2 === 0 }
 
 export function makeGame() {
     return {
@@ -183,6 +203,10 @@ export function makeGame() {
         },
         candle: { x: CANDLE.x, y: CANDLE.y, alive: true },
         ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
+        niche: { x: NICHE.x, y: NICHE.y, alive: true, room: 0 },
+        glass: 0,                        // hourglass charges banked (flips left)
+        glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
+        slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
         axes: [],                         // { x, y, vx, vy, spin }
         daggers: [],                      // { x, y, vx } — the keeper's thrown steel
@@ -190,7 +214,7 @@ export function makeGame() {
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0 },
         _hitSet: null,
     }
 }
@@ -257,8 +281,18 @@ export function step(gs, input = {}) {
     gs.tick++
     const p = gs.player
 
+    // -------------------------------------------------------- hourglass --
+    // A running glass counts down in real ticks — even while the keeper is
+    // dead or mid-descent, the sand keeps falling. At zero the hall snaps
+    // back to full rate.
+    if (gs.slowT > 0) {
+        gs.slowT--
+        if (gs.slowT === 0) gs.events.push({ t: 'glassend' })
+    }
+
     // ---------------------------------------------------------- clock ----
-    gs.timeLeft--
+    // The torch clock burns with the hall: a running glass halves it too.
+    if (!hallHold(gs)) gs.timeLeft--
     if (gs.timeLeft <= 0 && !gs.trans && p.state !== 'dead') { gs._lastSrcX = null; killPlayer(gs, 'time') }
 
     // ------------------------------------------------------ transition --
@@ -394,11 +428,21 @@ export function step(gs, input = {}) {
             if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
             else { p.state = 'charge'; p.charge = 0 }
         } else if (bEdge && p.onGround) {
-            p.vy = JUMP_V
-            p.onGround = false
-            p.vx = (input.right ? WALK : 0) - (input.left ? WALK : 0)
-            p.state = 'air'
-            gs.events.push({ t: 'jump' })
+            // ↓+B with a charge in hand is the FLIP, not a jump: the glass
+            // turns, the hall slows, the keeper stays planted. An empty hand
+            // jumps as ever — the glass never eats the jump.
+            if (gs.glass > 0) {
+                gs.glass--
+                gs.slowT = GLASS_TICKS
+                gs.stats.flips++
+                gs.events.push({ t: 'glass' })
+            } else {
+                p.vy = JUMP_V
+                p.onGround = false
+                p.vx = (input.right ? WALK : 0) - (input.left ? WALK : 0)
+                p.state = 'air'
+                gs.events.push({ t: 'jump' })
+            }
         }
         else if (p.onGround && input.down) { p.state = 'crouch'; p.vx = 0 }
 
@@ -465,14 +509,18 @@ export function step(gs, input = {}) {
     }
     p.x = Math.max(WALL_L + 7, Math.min(WALL_R - 7, p.x))
 
-    // whip hits — the candle and the foe of the room you stand in
+    // whip hits — the candle, the sconce and the foe of the room you stand in
     if (p.state === 'whip' && p.whipT >= WHIP_HIT_FROM && p.whipT < p.whipDur + WHIP_HIT_TO) {
         const r = whipRect(p)
         const c = gs.room === 0 ? gs.candle : gs.ironCandle
+        const n = gs.room === 0 ? gs.niche : null
         const foe = gs.room === 0 ? gs.skeleton : gs.knight
         const cfg = gs.room === 0 ? FOES.skel : FOES.knight
         if (c.alive && overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
             breakCandle(gs, c)
+        }
+        if (n && n.alive && overlaps(r.x0, r.x1, r.y0, r.y1, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
+            breakNiche(gs)
         }
         if (foe.hp > 0 && foe.state !== 'dead' && !gs._hitSet.has('foe')) {
             if (overlaps(r.x0, r.x1, r.y0, r.y1, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
@@ -497,6 +545,23 @@ export function step(gs, input = {}) {
             gs.stats.hearts++
             gs.score += 100
             gs.events.push({ t: 'heart' })
+        }
+    }
+
+    // the hourglass drop — the same promise as the heart: it falls where it
+    // broke, waits in its hall, and banks when the keeper stands on it
+    if (gs.glassdrop && !gs.glassdrop.taken) {
+        const d = gs.glassdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            d.taken = true
+            gs.glassdrop = null
+            gs.glass++
+            gs.events.push({ t: 'glassget' })
         }
     }
 
@@ -528,6 +593,8 @@ function startDescent(gs, to) {
 }
 
 function stepFoes(gs) {
+    // the hourglass hold: on the hall's off-beat, nothing in it moves
+    if (hallHold(gs)) return
     // only the foe of the room you are in acts; the other hall holds still
     if (gs.room === 0) stepFoe(gs, gs.skeleton, FOES.skel)
     else stepFoe(gs, gs.knight, FOES.knight)
@@ -589,6 +656,8 @@ function stepFoe(gs, foe, cfg) {
 }
 
 function stepProjectiles(gs) {
+    // the axes hang in the slowed air on the hall's off-beat
+    if (hallHold(gs)) return
     const p = gs.player
     const keep = []
     for (const ax of gs.axes) {
@@ -612,7 +681,9 @@ function stepProjectiles(gs) {
 
 // The sub-weapon: one heart in the quiver, one dagger in the air. Flat — the
 // axe is the arc. The body stays locked in 'throw' for the pose; the dagger
-// keeps its spawn-time flight whatever the keeper does next.
+// keeps its spawn-time flight whatever the keeper does next. It breaks the
+// candle and the sconce like the whip does, spends itself on the first foe it
+// touches, and dies at the walls — none sails through the scenery.
 function throwDagger(gs) {
     const p = gs.player
     gs.hearts--
@@ -629,6 +700,7 @@ function stepDaggers(gs) {
     // the candle like the whip does, spends itself on the first foe it
     // touches, and dies at the walls — none sails through the scenery.
     const c = gs.room === 0 ? gs.candle : gs.ironCandle
+    const n = gs.room === 0 ? gs.niche : null
     const foe = gs.room === 0 ? gs.skeleton : gs.knight
     const cfg = gs.room === 0 ? FOES.skel : FOES.knight
     const keep = []
@@ -637,6 +709,10 @@ function stepDaggers(gs) {
         if (d.x < WALL_L - 4 || d.x > WALL_R + 4) continue
         if (c.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
             breakCandle(gs, c)
+            continue
+        }
+        if (n && n.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
+            breakNiche(gs)
             continue
         }
         if (foe.hp > 0 && foe.state !== 'dead' &&
@@ -674,11 +750,20 @@ function breakCandle(gs, c) {
     gs.events.push({ t: 'candle' })
 }
 
+// The sconce hides the hourglass: no score for scenery — the glass is the
+// prize. It drops onto the ledge it fell from, like any drop.
+function breakNiche(gs) {
+    gs.niche.alive = false
+    gs.glassdrop = { x: gs.niche.x, y: gs.niche.y, vy: -1.2, landed: false, restY: PLAT.y - 5, room: 0 }
+    gs.events.push({ t: 'niche' })
+}
+
 // CONTINUE — the run is not over while a life remains to be spent. The hall
 // you died in stands between you and the end: its foe returns at full, the
-// clock resets, score and hearts are kept. The other hall keeps its state (a
-// kill you already banked stays banked). Returns false if not on the over
-// screen — the shell guards this, the sim refuses to lie.
+// clock resets, score, hearts and the banked glass charge are kept. The
+// other hall keeps its state (a kill you already banked stays banked).
+// Returns false if not on the over screen — the shell guards this, the sim
+// refuses to lie.
 export function continueRun(gs) {
     if (gs.phase !== 'lost') return false
     gs.phase = 'play'
@@ -700,6 +785,9 @@ export function continueRun(gs) {
     gs.axes = []
     gs.daggers = []
     gs.heart = null
+    // a glass lying where you fell is gone; the charge you banked is yours
+    gs.glassdrop = null
+    gs.slowT = 0
     gs._hitSet = null
     gs._lastSrcX = null
     gs.events.push({ t: 'continue' })
@@ -724,10 +812,14 @@ export function stateHash(gs) {
     put(gs.ironCandle.alive ? 1 : 0)
     put(gs.heart ? (gs.heart.x + (gs.heart.landed ? 1000 : 0)) : -1)
     put(gs.heart ? gs.heart.y : -1)
+    put(gs.niche.alive ? 1 : 0)
+    put(gs.glass); put(gs.slowT)
+    put(gs.glassdrop ? (gs.glassdrop.x + (gs.glassdrop.landed ? 1000 : 0)) : -1)
+    put(gs.glassdrop ? gs.glassdrop.y : -1)
     put(gs.axes.length)
     for (const ax of gs.axes) { put(ax.x); put(ax.y) }
     put(gs.daggers.length)
     for (const d of gs.daggers) { put(d.x); put(d.y) }
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown)
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips)
     return h >>> 0
 }
