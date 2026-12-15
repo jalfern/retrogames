@@ -1,11 +1,13 @@
-// THE AUTOBATTLE — the pure simulation (#7427, slice 1: ONE DUEL). Archon's
-// laws (Free Fall Associates / EA, 1983), our own cast: the LIGHT KNIGHT and
-// the DARK KNIGHT meet on a chess-like world map, snap into a battle plane
-// when adjacent, and fight with their own movement — the knight's L-jumps —
-// until one is possessed. No DOM in here and no Math.random: the only random
-// the sim spends is the seeded coin for a simultaneous double landing, so
-// seed + pad stream => identical hashes (the determinism law,
-// docs/GAME-SHELL.md). The shell paints; this file rules.
+// THE AUTOBATTLE — the pure simulation (#7427). Archon's laws (Free Fall
+// Associates / EA, 1983), our own cast. Slice 1: ONE DUEL — the light knight
+// and the dark meet on a chess-like world map, snap into a battle plane when
+// adjacent, and fight with their own movement until one is possessed. Slice 2:
+// THE BISHOP ANSWERS — the dark side fields its first non-knight form: the
+// bishop walks the world map on diagonals only and fights the arena on the
+// diagonal glide; the knight keeps the L-jump. Every piece's movement is its
+// own pinned contract (FORMS). No DOM in here and no Math.random: seed + pad
+// stream => identical hashes (the determinism law, docs/GAME-SHELL.md). The
+// shell paints; this file rules.
 // Verified with `npm run autobattlecheck` (Node, no browser).
 
 export const W = 320
@@ -56,6 +58,40 @@ export const DIR_OFFSET = {
   '1,-1': [2, -1], // NE -> ENE
 }
 
+// The bishop's four diagonals — (dc, dr), y grows south. The bishop steps one
+// square diagonally and never orthogonally: the diagonal glide is its
+// contract, the L-jump the knight's.
+export const BISHOP_OFFSETS = [
+  [1, 1], [1, -1], [-1, 1], [-1, -1],
+]
+
+// Direction hold -> bishop offset: the diagonal holds map to themselves; the
+// cardinal holds take the diagonal half a step clockwise from them (E takes
+// SE, S takes SW, W takes NW, N takes NE). Every diagonal is the image of
+// exactly two holds — a table the check pins cell by cell. (0,0) is no step.
+export const BISHOP_DIR = {
+  '1,0': [1, 1], // E -> SE
+  '1,1': [1, 1], // SE -> SE
+  '0,1': [-1, 1], // S -> SW
+  '-1,1': [-1, 1], // SW -> SW
+  '-1,0': [-1, -1], // W -> NW
+  '-1,-1': [-1, -1], // NW -> NW
+  '0,-1': [1, -1], // N -> NE
+  '1,-1': [1, -1], // NE -> NE
+}
+
+// The roster: every piece form and its movement contract. Slice 2 fields two
+// forms — the light knight and the dark bishop; later slices add the rest
+// (the honest gap in the README stays honest until they ship).
+export const FORMS = {
+  knight: { offsets: KNIGHT_OFFSETS, dir: DIR_OFFSET },
+  bishop: { offsets: BISHOP_OFFSETS, dir: BISHOP_DIR },
+}
+
+export const offsetsFor = (form) => (FORMS[form] || FORMS.knight).offsets
+export const dirFor = (form) => (FORMS[form] || FORMS.knight).dir
+const FORM_CODE = { knight: 1, bishop: 2 }
+
 // The compass, in the fixed tiebreak order the world-map AI uses.
 export const COMPASS = [
   [0, -1], [1, -1], [1, 0], [1, 1],
@@ -84,8 +120,10 @@ export function makeGame({ seed = 1 } = {}) {
     winner: null, // 'light' | 'dark'
     snapT: 0,
     world: {
-      light: { ...WORLD_START.light },
-      dark: { ...WORLD_START.dark },
+      // The cast (slice 2): the light knight walks the eight compass ways;
+      // the dark side answers with its first non-knight form — the bishop.
+      light: { ...WORLD_START.light, form: 'knight' },
+      dark: { ...WORLD_START.dark, form: 'bishop' },
       moveCd: 0,
       aiCd: AI_EVERY,
     },
@@ -104,10 +142,11 @@ export function padDir(pad = {}) {
   return { dx, dy }
 }
 
-// The knight offset a direction hold picks: the DIR_OFFSET bijection, or null
-// when the hold is neutral or the jump leaves the board.
-export function pickOffset(board, c, r, dx, dy) {
-  const o = DIR_OFFSET[`${dx},${dy}`]
+// The offset a direction hold picks for a piece form: the form's table
+// (DIR_OFFSET for the knight, BISHOP_DIR for the bishop), or null when the
+// hold is neutral or the step leaves the board.
+export function pickOffset(board, c, r, dx, dy, form = 'knight') {
+  const o = dirFor(form)[`${dx},${dy}`]
   if (!o) return null
   const tc = c + o[0], tr = r + o[1]
   if (!inBounds(board, tc, tr)) return null
@@ -130,6 +169,25 @@ export function greedyStep(board, c, r, tc, tr) {
   return best
 }
 
+// The bishop's greedy world step: the diagonal (fixed BISHOP_OFFSETS order)
+// that lands closest to the target; out-of-bounds diagonals are skipped.
+// null when already on the target or boxed in. The bishop walks diagonals
+// only — it stays on its own colour-parity forever, and the snap fires at
+// Chebyshev 1 whatever adjacency the chase lands on (orthogonal when the
+// target is off-parity, diagonal when it is on).
+export function greedyDiagStep(board, c, r, tc, tr) {
+  if (c === tc && r === tr) return null
+  let best = null
+  let bestD = Infinity
+  for (const [dc, dr] of BISHOP_OFFSETS) {
+    const nc = c + dc, nr = r + dr
+    if (!inBounds(board, nc, nr)) continue
+    const d = (nc - tc) * (nc - tc) + (nr - tr) * (nr - tr)
+    if (d < bestD) { bestD = d; best = { c: nc, r: nr } }
+  }
+  return best
+}
+
 const chebyshev = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r))
 
 // ---- the snap: adjacency on the world map pulls both pieces onto the plane ----
@@ -144,8 +202,8 @@ function trySnap(gs) {
 
 function enterArena(gs) {
   gs.arena = {
-    light: { ...ARENA_START.light, side: 'light', hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
-    dark: { ...ARENA_START.dark, side: 'dark', hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
+    light: { ...ARENA_START.light, side: 'light', form: gs.world.light.form, hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
+    dark: { ...ARENA_START.dark, side: 'dark', form: gs.world.dark.form, hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
     clash: null,
     armed: true, // a fresh landing re-arms the snap (landJump)
   }
@@ -156,7 +214,7 @@ function enterArena(gs) {
 // ---- the arena jump ----
 function startJump(gs, piece, dx, dy) {
   if (piece.jump || piece.jumpCd > 0) return false
-  const off = pickOffset(ARENA, piece.c, piece.r, dx, dy)
+  const off = pickOffset(ARENA, piece.c, piece.r, dx, dy, piece.form)
   if (!off) return false
   piece.jump = { fc: piece.c, fr: piece.r, tc: off.c, tr: off.r, t: 0, oc: off.oc, or: off.or }
   gs.stats.jumps++
@@ -258,15 +316,15 @@ function resolveDuel(gs) {
   }
 }
 
-// ---- the dark knight's arena mind: the same greedy the world map walks,
-// jumped — the offset that lands closest to the light knight (pinned order).
-// Exported because the attract bot (the win proof) reads the dark mind to
-// choose when to commit the engagement.
+// ---- the dark side's arena mind: the same greedy its world walk uses,
+// jumped — the form's offset that lands closest to the light knight (pinned
+// order). Exported because the attract bot (the win proof) reads the dark mind
+// to choose when to commit the engagement.
 export function darkArenaPlan(gs) {
   const a = gs.arena
   let best = null
   let bestD = Infinity
-  for (const [oc, or] of KNIGHT_OFFSETS) {
+  for (const [oc, or] of offsetsFor(a.dark.form)) {
     const tc = a.dark.c + oc, tr = a.dark.r + or
     if (!inBounds(ARENA, tc, tr)) continue
     const d = (tc - a.light.c) * (tc - a.light.c) + (tr - a.light.r) * (tr - a.light.r)
@@ -296,11 +354,13 @@ export function step(gs, pad = {}) {
         w.moveCd = 2 // boxed in: retry soon, do not lock the cadence
       }
     }
-    // ---- the dark knight's greedy approach ----
+    // ---- the dark side's greedy approach: its form's walk (the bishop
+    // strides diagonals, the knight the compass) ----
     w.aiCd--
     if (w.aiCd <= 0) {
       w.aiCd = AI_EVERY
-      const st = greedyStep(WORLD, w.dark.c, w.dark.r, w.light.c, w.light.r)
+      const walk = w.dark.form === 'bishop' ? greedyDiagStep : greedyStep
+      const st = walk(WORLD, w.dark.c, w.dark.r, w.light.c, w.light.r)
       if (st && (st.c !== w.dark.c || st.r !== w.dark.r)) {
         w.dark.c = st.c
         w.dark.r = st.r
@@ -362,6 +422,7 @@ export function stateHash(gs) {
   const w = gs.world
   put(w.light.c); put(w.light.r); put(w.dark.c); put(w.dark.r)
   put(w.moveCd); put(w.aiCd)
+  put(FORM_CODE[w.light.form] ?? 0); put(FORM_CODE[w.dark.form] ?? 0)
   if (gs.arena) {
     const a = gs.arena
     for (const side of ['light', 'dark']) {
