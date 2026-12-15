@@ -237,7 +237,8 @@ export function paintWorld(ctx, gs, tick, camX) {
     for (const s of gs.spikers) {
         if (!s.alive) continue
         if (s.x < x0 - 16 || s.x > x1 + 16) continue
-        paintSpiker(ctx, s, camX)
+        if (s.kind === 'leaper') paintLeaper(ctx, s, camX)
+        else paintSpiker(ctx, s, camX)
     }
     // the holy light rides BEHIND the knight (slice 2) — and it blinks out in
     // the last second, the classic tell that the gift is about to end
@@ -440,6 +441,103 @@ function paintSpiker(ctx, s, camX) {
     // the eye
     ctx.fillStyle = '#f04040'
     ctx.fillRect(sx + (s.dir > 0 ? 1 : -3), cy - 2, 2, 2)
+}
+
+// The leaper (slice 11): the third kind — a coiled bounder of cold steel.
+// Where the needle is a ball that walks, the bound is a spring that waits:
+// the coil sinks into the authored band and shivers in its last beats (the
+// telegraph — the coil is a live grenade), the bound is an arrowhead riding
+// its pure-solution arc with the spring legs trailing, and the landing beat
+// is a squash: flat, splayed, eye DIMMED — the torch's window, drawn as the
+// vulnerability it is. The shell runs bluer and darker than the needle's
+// grey (the cold-steel family); the eye keeps the cast's threat red.
+function paintLeaper(ctx, s, camX) {
+    const sx = Math.round(s.x - camX)
+    const sy = Math.round(s.y)
+    const dir = s.dir > 0 ? 1 : -1
+    const SHELL = '#3c4c64'   // cold steel — bluer, darker than the needle
+    const PLATE = '#5c7088'   // the moon's glint on the top plate
+    const SHADE = '#26313f'   // the underside, where the walkway shadows it
+    const SPIKE = '#98a8bc'   // cold bright steel
+    const SPRING = '#485870'  // the legs: coiled wire
+    if (s.st === 'leap') {
+        // the arrowhead: nose pitched along the arc, spikes streamed back
+        const noseDy = s.vy < 0 ? -1 : 1
+        ctx.fillStyle = SHELL
+        ctx.fillRect(sx - 4, sy - 1, 9, 3)
+        ctx.fillStyle = PLATE
+        ctx.fillRect(sx - 2, sy - 2, 6, 1)
+        ctx.fillStyle = SHADE
+        ctx.fillRect(sx - 3, sy + 2, 7, 1)
+        // the nose, pitched with the climb or the dive
+        ctx.fillStyle = SPIKE
+        ctx.fillRect(sx + (dir > 0 ? 5 : -8), sy + noseDy, 3, 2)
+        ctx.fillRect(sx + (dir > 0 ? 8 : -9), sy + noseDy + (dir > 0 ? 0 : 1), 1, 1)
+        // the streamed-back spikes (opposite the nose's pitch)
+        ctx.fillRect(sx - dir * 6 - (dir > 0 ? 0 : 2), sy - noseDy, 3, 2)
+        ctx.fillRect(sx - dir * 8 - (dir > 0 ? 0 : 1), sy - noseDy * 2, 2, 2)
+        // the trailing spring — stretched behind, Zigzag taut
+        ctx.fillStyle = SPRING
+        ctx.fillRect(sx - dir * 2 - (dir > 0 ? 0 : 1), sy + 2, 2, 1)
+        ctx.fillRect(sx - dir * 3 - (dir > 0 ? 0 : 1), sy + 3, 2, 1)
+        ctx.fillRect(sx - dir * 2 - (dir > 0 ? 0 : 1), sy + 4, 2, 1)
+        ctx.fillRect(sx - dir * 4 - (dir > 0 ? 0 : 1), sy + 5, 2, 1)
+        ctx.fillRect(sx - dir * 3 - (dir > 0 ? 0 : 1), sy + 6, 2, 1)
+        // the eye — the slit stays lit through the arc
+        ctx.fillStyle = '#f04040'
+        ctx.fillRect(sx + (dir > 0 ? 2 : -4), sy - 1, 2, 3)
+        return
+    }
+    if (s.st === 'recover') {
+        // the squash: flat and splayed on the authored end, eye dimmed —
+        // the landing beat is the torch's window, and it shows
+        const flash = s.stT < 4
+        ctx.fillStyle = SHADE
+        ctx.fillRect(sx - 7, sy + 5, 14, 1)
+        ctx.fillStyle = SHELL
+        ctx.fillRect(sx - 7, sy + 3, 14, 2)
+        ctx.fillStyle = flash ? '#c8d8e8' : PLATE
+        ctx.fillRect(sx - 5, sy + 2, 10, 1)
+        // the crushed spikes — stubs, not blades
+        ctx.fillStyle = SPIKE
+        ctx.fillRect(sx - 5, sy + 1, 2, 1)
+        ctx.fillRect(sx - 1, sy, 2, 2)
+        ctx.fillRect(sx + 3, sy + 1, 2, 1)
+        // the splayed spring legs, braced outward
+        ctx.fillStyle = SPRING
+        ctx.fillRect(sx - 8, sy + 5, 2, 2)
+        ctx.fillRect(sx + 6, sy + 5, 2, 2)
+        ctx.fillStyle = '#a03030'
+        ctx.fillRect(sx + (dir > 0 ? 4 : -6), sy + 3, 2, 2)
+        return
+    }
+    // the coil: sunk into the band, swept back, shivering as the launch nears
+    const wind = s.stT >= CFG.LEAP_CROUCH - 10
+    const shX = wind ? (s.stT % 2 ? 1 : -1) : 0
+    ctx.fillStyle = SHADE
+    ctx.fillRect(sx - 6 + shX, sy + 3, 12, 1)
+    ctx.fillStyle = SHELL
+    ctx.fillRect(sx - 6 + shX, sy + 1, 12, 2)
+    ctx.fillStyle = PLATE
+    ctx.fillRect(sx - 4 + shX, sy, 8, 1)
+    // the hood, forward over the eye
+    ctx.fillRect(sx + (dir > 0 ? 4 : -6) + shX, sy - 1, 2, 1)
+    // the swept-back spikes, staggered down the back
+    ctx.fillStyle = SPIKE
+    ctx.fillRect(sx - dir * 2 - 1 + shX, sy - 2, 2, 2)
+    ctx.fillRect(sx - dir * 5 - 1 + shX, sy - 1, 2, 2)
+    ctx.fillRect(sx - dir * 7 - 1 + shX, sy, 2, 2)
+    // the coiled springs — wire folded under the shell, feet on the walkway
+    ctx.fillStyle = SPRING
+    ctx.fillRect(sx - 4 + shX, sy + 4, 2, 1)
+    ctx.fillRect(sx - 3 + shX, sy + 5, 2, 1)
+    ctx.fillRect(sx - 4 + shX, sy + 6, 2, 1)
+    ctx.fillRect(sx + 2 + shX, sy + 4, 2, 1)
+    ctx.fillRect(sx + 3 + shX, sy + 5, 2, 1)
+    ctx.fillRect(sx + 2 + shX, sy + 6, 2, 1)
+    // the eye slit — it GLARES in the wind-up beats
+    ctx.fillStyle = wind ? '#f88080' : '#f04040'
+    ctx.fillRect(sx + (dir > 0 ? 3 : -5) + shX, sy + 1, 2, 3)
 }
 
 // The torch in flight: a spinning brand with a live flame at its head.

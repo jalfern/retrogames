@@ -1130,4 +1130,89 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         rescued() === rescued())
 }
 
+// ---------- 33. slice 11: the bound — authored beat, literal band, one bite, still yard ----------
+{
+    // The third kind joins one per act, west to east (law 4's shape): the
+    // leaper coils inside an authored band, solves its arc as a PURE solution
+    // to the band's far end, and lands on the landing beat — the torch's
+    // window. Four laws, all measured from the sim's own event stream:
+    // beat (coil 42 → leap 36 → recover 26 — authored, never rolled, law 3),
+    // band (the bounds stay literal: every landing is the authored end at the
+    // walkway's height, and the seed decorates nothing), economy (one bite,
+    // one pop — the same ledger as the needle), and the yard (in the boss
+    // fight the bound holds its breath — slice 5's law extends to the third
+    // kind: the colossus stills the rampart).
+    const leaper = (gs) => gs.spikers.find((s) => s.kind === 'leaper')
+
+    // the beat + the literal band, on the gauntlet's bound (act 4, x 698)
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        gs.spikers = gs.spikers.filter((s) => s.kind !== 'leaper' || s.x === 698)
+        gs.k.grace = 99999 // the idle knight is scenery for this measurement
+        const leaps = []
+        const lands = []
+        const coils = []
+        for (let t = 0; t < 520; t++) {
+            step(gs, {})
+            for (const e of gs.fx) {
+                if (e.t === 'leap') leaps.push(gs.tick)
+                else if (e.t === 'leapland') lands.push({ tick: gs.tick, x: e.x, y: e.y })
+                else if (e.t === 'coil') coils.push(gs.tick)
+            }
+            gs.fx.length = 0
+        }
+        const gy = CFG.GROUND_Y - 6
+        const beatOK = leaps.length >= 4 &&
+            lands.every((l, i) => l.tick - leaps[i] === CFG.LEAP_AIR) &&
+            coils.every((c, i) => c - lands[i].tick === CFG.LEAP_RECOVER) &&
+            leaps.every((lp, i) => i === 0 || lp - coils[i - 1] === CFG.LEAP_CROUCH)
+        // the band stays literal: every landing is the authored end (dir flips
+        // at the landing, so the ends alternate), at the walkway's height
+        const bandOK = lands.length >= 3 &&
+            lands.every((l, i) => l.y === gy && (l.x === 734 || l.x === 668)) &&
+            lands.every((l, i) => i === 0 || l.x !== lands[i - 1].x)
+        r.check('slice 11: the bound keeps its authored beat — coil 42, leap 36, recover 26',
+            beatOK, `leaps=${leaps.length} lands=${lands.length} coils=${coils.length} (air=${CFG.LEAP_AIR} recover=${CFG.LEAP_RECOVER} crouch=${CFG.LEAP_CROUCH})`)
+        r.check('slice 11: the bands stay literal — every landing is the authored end',
+            bandOK, `landings ${lands.map((l) => `${l.x}@${l.y}`).join(' ')}`)
+    }
+
+    // the roster is authored, never rolled — the seed decorates the gifts only
+    {
+        const roster = (seed) => makeGame({ seed, loop: 3 }).spikers
+            .filter((s) => s.kind === 'leaper')
+            .map((s) => `${s.x}[${s.x0}-${s.x1}]`).join(' ')
+        r.check('slice 11: the bounds are authored, never rolled — seed-independent',
+            roster(1) === roster(99) && roster(7) === roster(99) && roster(1).split(' ').length === 3,
+            roster(1))
+    }
+
+    // the economy: the torch's bite is kind-blind — one bite, one pop
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        const le = leaper(gs)
+        le.st = 'crouch'; le.stT = 0; le.y = CFG.GROUND_Y - 6 // the authored wind-up
+        gs.torch = { x: le.x - 6, y: le.y, vx: 0.9, vy: 0, spin: 0, t: 0 }
+        const before = gs.fx.length
+        step(gs, {})
+        r.check('slice 11: the bound spends like the needle — one bite, one pop',
+            !le.alive && gs.torch === null && gs.fx.slice(before).some((e) => e.t === 'pop'),
+            `alive=${le.alive} torch=${gs.torch ? 'flying' : 'spent'}`)
+    }
+
+    // the yard: cross the gate and the bound holds its breath (slice 5's law)
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        const le = leaper(gs)
+        gs.k.grace = 99999
+        gs.k.x = CFG.EXIT_X - 2
+        for (let t = 0; t < 240 && gs.phase !== 'boss'; t++) step(gs, { right: true })
+        const snap = { st: le.st, stT: le.stT, x: le.x, y: le.y }
+        for (let t = 0; t < 90; t++) step(gs, {})
+        r.check('slice 11: in the yard the bound holds its breath — the colossus stills the rampart',
+            gs.phase === 'boss' && le.st === snap.st && le.stT === snap.stT && le.x === snap.x && le.y === snap.y,
+            `phase=${gs.phase} st=${le.st} stT=${le.stT} x=${le.x} (frozen at ${snap.st}/${snap.stT})`)
+    }
+}
+
 r.exit()

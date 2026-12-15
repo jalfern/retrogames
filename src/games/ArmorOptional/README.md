@@ -17,12 +17,19 @@
   tip, trailing through run and leap, settling into a 2.5 px sway band at
   rest, and swapping blue (plates on) to red (plates gone): the health bar as
   cloth.
+- **The bound (slice 11):** cold steel — bluer and darker than the needle's
+  grey, an arrowhead in the air with the spring legs trailing, a wedge sunk
+  into its authored band on the coil. The coil shivers and the eye slit
+  GLARES in its last beats (the telegraph is the whole design); the landing
+  beat is a squash with the eye DIMMED, because the landing beat is the
+  torch's window. The eye keeps the cast's threat red — family language; the
+  silhouette and the shell carry the species.
 - **Must not look like:** CAPSULE CHAIN and CRATER HOP — the nearest shelf
   neighbours, small faceless figures adrift on a navy field. Ours is one named
   knight in profile, one saturated heraldic accent, cloth that obeys physics,
   and a torch flame as light source.
-- **Ours:** the knight, the rampart and the keeper are invented here; the bare
-  state is a tunic-clad man, not a borrowed hero.
+- **Ours:** the knight, the rampart, the keeper and the bound are invented
+  here; the bare state is a tunic-clad man, not a borrowed hero.
 
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
 scale — our own cast, our own rampart, our own lines (#7417, slices 1–10). The
@@ -55,7 +62,14 @@ and the SAME cap table threads the new march as-is for the third time: the
 zero-hit bar spans fourteen acts, and the thread is measured down to its
 eroded edge — a 0.04 px ground pass over ~51 px of air, the tightest approach
 2.1 px past the ledge watch's band — so the next rise re-probes contact-aware
-(the probe is on #7417).
+(the probe is on #7417). Slice 11 adds **the bound**: one authored leaper
+joins the cast per act, west to east, coiling inside its literal band before
+a pure-solution arc to the far end — and the landing beat is the torch's
+window. The planner learned a second look too: **the measured audit** — a
+jump that lands the knight on a platform is re-run on clones of the live
+state, and the maneuver that measurably reaches the gate clean takes over
+the one that measurably dies. The zero-hit bar holds at fourteen acts, and
+the ×1.60 transfer death is repaired, not forbidden.
 
 ## Engine
 
@@ -63,7 +77,8 @@ eroded edge — a 0.04 px ground pass over ~51 px of air, the tightest approach
   two-hit economy (strip → 96 ticks of mercy → death; a pit kills whatever it
   is wearing), the arcing one-torch law (g = 0.155/tick², the next throw waits
   for the last to land or expire), the fixed stage (three ground segments, two
-  pits, three platforms, five spikers on authored patrols, the gate at x=744),
+  pits, three platforms, the authored cast — five ground needles on patrols,
+  one ledge watch per act, one bound per act (slice 11) — the gate at x=744),
   the run clock (monotonic across the act's restart), and the fx event queue
   the shell drains for juice. `stateHash` covers sim truth only.
 - Slice 2's laws, on top: three **warning bells** authored above the three
@@ -212,7 +227,14 @@ eroded edge — a 0.04 px ground pass over ~51 px of air, the tightest approach
   arc re-solved with the sim's own integrator) sits on him, flee the body,
   keep the torch window — the colossus's tall body crosses the same 56–96 px
   band the spikers do — throw on the press edge only (law 2), and sense the
-  walls (the sealed gate and the far gate are no exits).
+  walls (the sealed gate and the far gate are no exits). Slice 11 extends the
+  level law to the bound — a leaper's coil is a live grenade (the jump holds
+  unless the landing beat opens), and a bound in the air is a landing spot
+  with a clock on it (fled with the same pure-solution solver) — and adds
+  **the measured audit**: at the platform-landing decision, candidate
+  maneuvers run on clones of the live state through the REAL step()/plan(),
+  and the first that reaches the gate clean takes over — but only when the
+  default plan would take a hit or die, so a zero-hit act can never trip it.
 - `art.js` — the look: 256×224 pixel ink (fillRect + pixel discs only), our
   own 3×5 HUD font, the knight drawn from the feet up (plated vs. the red
   tunic — the peel is legible at a glance), the signature collapse (#7505:
@@ -233,7 +255,12 @@ eroded edge — a 0.04 px ground pass over ~51 px of air, the tightest approach
   stone, the windup's raised bone arm, the rattling break, the revived ember,
   the spent heap), the spun volley bones, the sealed portcullis, the far
   gate, the old bones stuck in the walkway, and the keeper's HP bar under the
-  score (top center, and only while the fight is live).
+  score (top center, and only while the fight is live). Slice 11 paints the
+  bound: cold steel, bluer and darker than the needle's grey, in three authored
+  poses — the coil's sunk wedge that shivers and GLARES its eye slit in the
+  wind-up beats, the arrowhead in the air with the spring legs trailing and
+  the spikes streamed back along the arc, and the squash of the landing beat
+  with the eye DIMMED (the torch's window, drawn as the vulnerability it is).
 - `sounds.js` — SFX recipes walked by the shell through `AudioController`
   (synthesized at runtime, nothing before the first gesture). Slice 2 adds the
   bell's ring (a struck bronze partial pair), the grab's rise, and the
@@ -241,7 +268,9 @@ eroded edge — a 0.04 px ground pass over ~51 px of air, the tightest approach
   click — when the restart hands the rampart to the next act. Slice 5 adds
   the yard's voices: the gate's slam, the stone chip of a bite, the shell's
   shatter, the ember's rise, the colossus's fall, and the bone's throw,
-  clack and crack.
+  clack and crack. Slice 11 adds the bound's three beats: the coil's wind
+  (a low ratchet click), the bound's rise (a short heavy sweep over the
+  launch), and the landing's thud — the heaviest footfall on the rampart.
 - `attract.js` — the one-message-at-a-time cycling copy.
 
 Juice (particles, shake, flash, popups — including the strip cry "MY PLATES!"
@@ -253,7 +282,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 111 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 118 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -297,7 +326,15 @@ npm run armorcheck        # 111 laws in plain Node: the economy, the torch arc,
                           # at acts 14-15, the contact-aware thread floor
                           # (every contact-window pass clears the band),
                           # and the fourteen-act zero-hit bar spanning the
-                          # new ramp
+                          # new ramp — plus the slice-11 laws: the measured
+                          # audit (the ×1.60 transfer death REPAIRED — audit
+                          # ON clears it ledger-untouched, the OFF pin keeps
+                          # the death geometry at x≈647.7; audit
+                          # determinism), the bound's authored beat (coil 42
+                          # / leap 36 / recover 26, measured from the sim's
+                          # own event stream), the literal bands (every
+                          # landing the authored end, seed-independent), one
+                          # bite one pop, and the yard freeze
 npm run lint:armoroptional
 ```
 
@@ -311,13 +348,18 @@ npm run lint:armoroptional
   its own per-tier probe — measured contact-aware, because the x-margin alone
   no longer tells the story — and the permissive streak may well end there.
   The probe that set ×1.78 is on #7417; ×1.6/×1.66/×1.72 are on
-  #7417/#7565.
+  #7417/#7565. Slice 11's measured audit now repairs the platform-landing
+  chains (the bar spans fourteen acts with the audit ON), so the ×1.84
+  probe measures the GROUND thread — the audit's reach is a 220-tick cloned
+  future per jump, not the whole act.
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.
-- **Two enemy types** — the spiker and the keeper; no flying or leaping foes
-  between them. (The bells gave the platforms a reason to exist, and the
-  watches put them to work, but the rampart is still one flat run.)
+- **Three kinds deep** — the needle (ground and ledge), the bound and the
+  keeper; nothing flies, and the bound is the only foe that moves vertically.
+  (The bells gave the platforms a reason to exist, the watches put them to
+  work, and the bounds guard the gate approach — but the rampart is still
+  one flat run.)
 - **The bells are the only item surface** — no hidden pots, candles or
   secret walls; the original hides more than bells.
 - **The cast has no names** — beyond the attract copy, the strip cry, the

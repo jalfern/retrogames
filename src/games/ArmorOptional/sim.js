@@ -758,6 +758,7 @@ function stepLeaperBeat(gs, s) {
   if (s.stT >= CFG.LEAP_RECOVER) {
     s.st = 'crouch'
     s.stT = 0
+    gs.fx.push({ t: 'coil', x: s.x, y: s.y })
   }
 }
 

@@ -207,6 +207,22 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y, '#e8e0d0', 6, 0.9)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('bonehit')
+                } else if (e.t === 'coil') {
+                    // slice 11: the wind before the bound — dust shivers at the
+                    // feet and the coil's ratchet clicks: the telegraph is audible
+                    burst(e.x, e.y + 4, '#5c7088', 3, 0.4)
+                    if (audible) playSfx('coil')
+                } else if (e.t === 'leap') {
+                    // the launch: cold sparks and a puff under the springs
+                    burst(e.x, e.y + 4, '#98a8bc', 6, 0.8)
+                    burst(e.x, e.y + 5, '#5c7088', 4, 0.5)
+                    shake = Math.max(shake, 2)
+                    if (audible) playSfx('leap')
+                } else if (e.t === 'leapland') {
+                    // the thud: a dust ring at the authored end of the band
+                    burst(e.x, e.y + 4, '#5c7088', 8, 0.9)
+                    shake = Math.max(shake, 3)
+                    if (audible) playSfx('leapland')
                 } else if (e.t === 'loop') {
                     // law 4's cry: the act starts over — harder. One line per
                     // tier, our own; the HUD's ACT readout counts below.
@@ -475,7 +491,7 @@ const ArmorOptionalGame = () => {
                         `screen ${screenRef.current} · phase ${s.phase} · tick ${s.tick} · act ${s.loop + 1}`,
                         `x ${Math.round(s.k.x)} y ${Math.round(s.k.y)} · armor ${s.k.armor === 1 ? 'PLATES' : 'UNDERSHORTS'} · grace ${s.k.grace}`,
                         `lives ${s.lives} · score ${s.score} · hits ${s.hitsTaken} · throws ${s.throws} · kills ${s.kills}`,
-                        `spikers ${s.spikers.filter((sp) => sp.alive).length}/5 · torch ${s.torch ? 'in flight' : 'held'}${s.fan.length ? ` · fan ${s.fan.length}` : ''}`,
+                        `foes ${s.spikers.filter((sp) => sp.alive).length}/${s.spikers.length} · bounds ${s.spikers.filter((sp) => sp.alive && sp.kind === 'leaper').map((sp) => sp.st).join(',') || 'none'} · torch ${s.torch ? 'in flight' : 'held'}${s.fan.length ? ` · fan ${s.fan.length}` : ''}`,
                         `gifts: ${[s.power.spread ? 'SPREAD' : null, s.power.shield ? 'SHIELD' : null, s.power.invT > 0 ? `LIGHT ${s.power.invT}` : null].filter(Boolean).join(' ') || 'none'} · bells ${s.bells.filter((b) => b.alive).length}/3 · drops ${s.icons.length}`,
                         `hash ${(stateHash(s) >>> 0).toString(16)}`,
                     ]
