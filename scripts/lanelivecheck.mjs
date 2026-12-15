@@ -18,25 +18,28 @@
 // The fix: lanelive.mjs applies the factory's OWN liveness rule (forge-claim
 // holder(): any (QA|FORGE) <lane>: comment except the three releases, 90-min
 // window) at lane level, and warden.sh consults it before every kick path,
-// with slotlive's provable-death override (a log ending `session exit=N`,
-// written within the 45-min log cap, outranks the record — a finished lane is
-// kickable immediately, never taxed).
+// with the provable-death override (a log ending `session exit=N` at ANY age
+// outranks the record — a finished lane is kickable immediately, never taxed;
+// #7575 dropped the 45-min cap that let leftover-job comments lock an exited
+// lane for hours).
 //
 // Layer A drives the pure verdict (laneLive) against the 2026-12-11 replay
 // and the #1234/#3072 edge shapes. Layer B drives the CLI contract. Layer C
 // pins the warden wiring: materialisation, the windowed fetch, fail-closed
-// shapes, the exit override's token/cap agreement with slotlive.mjs, every
-// kick path's call site IN SECTION ORDER, and the release-regex/window
+// shapes, the exit override's token agreement with slotlive.mjs and its
+// cap-free exit law (#7575), every kick path's call site IN SECTION ORDER,
+// and the release-regex/window
 // agreement across forge-claim.sh, qa-claim.sh and the lib (#3836's lesson:
 // the readers must not drift — and the engine here is node's own regex, run
 // for real in layer A, never a pinned string alone). Layer D pins the CI
 // registration.
 // Mutant proof: drop any gh_lane_live call site -> C5/C6 red; widen
 // WINDOW_MIN -> A2/A3 red; drop the release lookahead in the lib -> A4 red;
-// drop slot_exited from gh_lane_live -> C4 red; revert slot_exited's :A
-// resolution -> E1 red (the link's own old mtime reads as an old log, #7273);
-// gh_lane_live's dead-record `return 2` back to `return 0` -> C3a + F1 red
-// (#7499 — the mislabel that turned a dead resolver into hours of "live" lanes).
+// drop slot_exited from gh_lane_live -> C4 red; re-add a 45-min age cap to
+// slot_exited -> C4e + E2 + F8 red (#7575 — the cap that locked an exited
+// lane behind leftover-job comments); gh_lane_live's dead-record `return 2`
+// back to `return 0` -> C3a + F1 red (#7499 — the mislabel that turned a
+// dead resolver into hours of "live" lanes).
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, symlinkSync } from 'node:fs';
@@ -55,6 +58,23 @@ let pass = 0;
 const fails = [];
 const ok = (c, m) => { if (c) pass++; else fails.push(m); };
 const section = (s) => console.log(`\x1b[1m${s}\x1b[0m`);
+
+// zsh-only `${f:A}` -> portable realpath, for the bash harness arms (the CI
+// ubuntu runners have no zsh). Shared by sections E and F; the fail-on-miss
+// guard keeps the shim honest if warden.sh moves the line.
+const shimA = (body, tag) => {
+    const out = body.replace(
+        'r="${f:A}"',
+        `r="$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$f")"`,
+    );
+    if (out.includes('${f:A}')) fails.push(`${tag} bash fallback found no \${f:A} line to shim — warden.sh moved; update the shim`);
+    return out;
+};
+// touch -t stamp (YYYYMMDDhhmm.ss) from a ms timestamp — BSD and GNU agree
+const stamp = (ms) => {
+    const d = new Date(ms); const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${p(d.getSeconds())}`;
+};
 
 const NOW = Date.parse('2026-12-11T11:30:49Z'); // the tick that double-launched
 const minAgo = (m) => new Date(NOW - m * 60000).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -167,11 +187,11 @@ section('C. warden wiring');
     ok(warden.includes('slot_exited() {'), 'C4a the provable-death override exists');
     ok(warden.includes('slot_exited "${2:-}" && return 1'), 'C4b gh_lane_live honours it before consulting the record');
     ok(warden.includes('session exit=[0-9]'), 'C4c the override matches the launcher token');
-    ok(slotlive.includes('session exit=') && slotlive.includes('DEFAULT_LOG_CAP_MIN = 45'), 'C4d slotlive owns the same token and a 45-min cap');
-    ok(warden.includes('age <= 2700'), 'C4e the override\'s freshness cap is slotlive\'s 45 min (2700 s) — an old exit line is history');
+    ok(slotlive.includes('session exit=') && slotlive.includes('DEFAULT_LOG_CAP_MIN = 45'), 'C4d slotlive keeps the same token and ITS OWN 45-min cap (its verdict, not the warden\'s)');
+    ok(!warden.includes('age <= 2700'), 'C4e the override carries NO age cap — an exit tail at any age is DONE (#7575: the 45-min cap let leftover-job comments lock an exited lane for 2h20m)');
     ok(warden.includes('gh_lane_live "$node" "$qa_log"'), 'C4f the QA loop passes its session log — provable death honoured there too');
     ok(warden.includes('gh_lane_live "$nd_slot" "$LOG_DIR/$(lane_get "$nd_slot" LOG)"'), 'C4g the never-dry call site passes its symlinked lane log too');
-    ok(warden.includes('r="${f:A}"') && warden.includes('stat -f %m "$r"'), "C4h the override stats the RESOLVED target — the link's own mtime is the session start, not the last write (#7273)");
+    ok(warden.includes('r="${f:A}"') && !warden.includes('stat -f %m'), "C4h the override reads the RESOLVED target, not the link — and stats nothing (#7273's stat-on-link trap is gone with the cap)");
 }
 {
     // C5 — every kick path consults the witness. The record subsumes the
@@ -220,21 +240,22 @@ section('D. registration');
     ok(read('checks.mjs').includes("'lanelivecheck'"), 'D2 checks.mjs CORE runs it (static + nightly)');
 }
 
-// ---- E. slot_exited follows the log symlink (functional, #7273) ---------------
+// ---- E. slot_exited follows the log symlink (functional, #7273/#7575) ---------
 section('E. slot_exited follows the log symlink');
 {
     // The warden is pointed at SYMLINKS: forge.sh ln -sf's last[-forge-<slot>].log
-    // and forge-qa.sh last-qa[-tag].log at session START, so the link's mtime is
-    // the start, not the last write. BSD stat does not follow links: statting the
-    // link path measures the SESSION's age, the 45-min cap never fires for a
-    // >45-min session, its `session exit=N` death stays invisible, and #1782's
-    // record holds the finished lane the full 90-min window (#7273 — 4 lanes × 3
-    // passes on 2026-12-13, the largest idle leak measured). The fix resolves
-    // ${f:A} before stat. This gate runs the REAL function out of warden.sh —
-    // the one code path all three gh_lane_live call sites ride (C5a/b/c, C4f/g).
-    // The warden is macOS-only (launchd, BSD stat); CI runs Linux. The shim
-    // translates the ONE stat invocation to its GNU spelling — the path under
-    // test (:A resolution + stat of the resolved target) is warden.sh's own.
+    // and forge-qa.sh last-qa[-tag].log at session START. Two lessons ride the
+    // same link: #7273 — BSD stat does not follow links, so the old cap had to
+    // resolve ${f:A} first or a >45-min session's provable death stayed
+    // invisible (4 lanes × 3 passes on 2026-12-13, the largest idle leak
+    // measured); #7575 — with the cap gone the link's RE-POINTING is the
+    // proof: a newer session moves the link, so an exit tail on the resolved
+    // target means "no newer launcher session" at ANY age. This gate runs the
+    // REAL function out of warden.sh — the one code path all three
+    // gh_lane_live call sites ride (C5a/b/c, C4f/g). The warden is
+    // macOS-only (launchd); CI runs Linux. The shim translates zsh-only
+    // `${f:A}` to a portable realpath for the bash arm — the path under test
+    // (resolve, then read the target) is warden.sh's own.
     const m = warden.match(/slot_exited\(\) \{[\s\S]*?\n {4}\}/);
     ok(m !== null, 'E0 the function extracts from warden.sh verbatim');
     if (m) {
@@ -242,9 +263,9 @@ section('E. slot_exited follows the log symlink');
         // Interpreter: same fallback as section F — the CI ubuntu runners have NO
         // zsh, and spawnSync('zsh') answered ENOENT there for all four E-run tests
         // (nightly 49438084324, 2026-12-15). slot_exited's `${f:A}` is zsh-only,
-        // so the bash harness rewrites that ONE line to a portable realpath
+        // so the bash harness rewrites that ONE line via the shared shimA
         // (python3 ships on both platforms); the behaviour contract under test —
-        // the cap reads the TARGET's mtime, not the link's (#7273) — is identical.
+        // resolve the link, read the TARGET (#7273) — is identical on both arms.
         // LANELIVE_FORCE_SHELL is a test hook to exercise the bash arm anywhere.
         let eshell = process.env.LANELIVE_FORCE_SHELL || '';
         if (!eshell) {
@@ -252,21 +273,10 @@ section('E. slot_exited follows the log symlink');
             try { execFileSync('zsh', ['-c', 'true'], { stdio: 'ignore' }); } catch { eshell = 'bash'; }
         }
         let body = m[0];
-        if (eshell === 'bash') {
-            body = body.replace(
-                'r="${f:A}"',
-                `r="$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$f")"`,
-            );
-            if (body.includes('${f:A}')) {
-                fails.push('E-run bash fallback found no ${f:A} line to shim — warden.sh moved; update the shim');
-            }
-        }
+        if (eshell === 'bash') body = shimA(body, 'E-run');
         const harness = join(dir, `probe.${eshell}`);
         writeFileSync(harness, [
             `#!/bin/${eshell}`,
-            'if [[ "$OSTYPE" == linux* ]]; then',
-            '    stat() { if [[ "$1" == "-f" && "$2" == "%m" ]]; then command stat -c %Y "${@:3}"; else command stat "$@"; fi; }',
-            'fi',
             body,
             'slot_exited "$1"',
             '',
@@ -276,33 +286,29 @@ section('E. slot_exited follows the log symlink');
             if (r.error) { fails.push(`E-run ${eshell} unavailable: ${r.error.message}`); return -1; }
             return r.status;
         };
-        const stamp = (ms) => {
-            const d = new Date(ms); const p = (n) => String(n).padStart(2, '0');
-            return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${p(d.getSeconds())}`;
-        };
         const now = Date.now();
         const target = join(dir, 'target.log');
         const link = join(dir, 'last-forge-zz.log');
         writeFileSync(target, '... checkpoint, PR in the merge loop\nsession exit=0\n');
         symlinkSync(target, link);
-        // E1 — the launcher's shape: a fresh exit line on the target, the link's
-        // OWN mtime aged to session start (2 h ago). Kickable. The buggy stat
-        // reads the link, sees 2 h, and calls the death history.
+        // E1 — the launcher's shape: an exit line on the target, the link's OWN
+        // mtime aged to session start (2 h ago). Kickable — the read resolves
+        // the link and tails the target, never the link's own metadata.
         execFileSync('touch', ['-h', '-t', stamp(now - 2 * 3600e3), link]);
-        ok(run(link) === 0, "E1 a fresh exit under an old link is kickable (0) — the cap reads the TARGET's mtime");
-        // E2 — the cap still bites: an old target is history even under a fresh
-        // link. Passes on the buggy code too; its job is to red when the cap
-        // itself is dropped.
+        ok(run(link) === 0, "E1 a fresh exit under an old link is kickable (0) — the read rides the TARGET");
+        // E2 — the cap's absence, proven: a 46-min-old exit is DONE at any age
+        // (#7575). This test's job is to red when a cap comes back — the
+        // source-level twin is C4e, the end-to-end twin is F8.
         writeFileSync(target, 'session exit=0\n');
         execFileSync('touch', ['-t', stamp(now - 46 * 60e3), target]);
-        ok(run(link) === 1, 'E2 a 46-min-old exit line is history (1) — the cap survives the fix');
+        ok(run(link) === 0, 'E2 a 46-min-old exit line is DONE at any age (0) — no cap (#7575)');
         // E3 — no exit token is no provable death, however fresh.
         writeFileSync(target, 'FORGE (zz): checkpoint\n');
         ok(run(link) === 1, 'E3 a log without the exit token is not provable death (1)');
         // E4 — the direct-path case (slotlive reads real paths): a plain file
-        // with a fresh exit still fires; :A is the identity on it.
+        // with an exit still fires; :A is the identity on it.
         writeFileSync(target, 'session exit=0\n');
-        ok(run(target) === 0, 'E4 a plain (non-symlink) path with a fresh exit fires (0)');
+        ok(run(target) === 0, 'E4 a plain (non-symlink) path with an exit fires (0) — :A is the identity on it');
     }
 }
 
@@ -320,35 +326,45 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
     // Interpreter: zsh where it exists (the warden's production shell); the
     // CI ubuntu runners have NO zsh (lanecheck F11's first red run proved
     // it, 2026-12-14), so the harnesses fall back to bash — both extracted
-    // functions parse and behave identically there for these cases (the
-    // missing log path returns from slot_exited before its BSD-stat call),
-    // with ONE shim: bash has no `print`, so a last-argument printf stands
-    // in for the `print -r -- "$GH_COMMENTS"` pipe inside gh_lane_live.
+    // functions parse and behave identically there, with TWO shims: bash
+    // has no `print`, so a last-argument printf stands in for the
+    // `print -r -- "$GH_COMMENTS"` pipe inside gh_lane_live; and F8's real
+    // log path reaches slot_exited's `${f:A}`, so the shared shimA resolves
+    // it (the F1–F7 cases ride a missing log path and return before that
+    // line).
     const mLive = warden.match(/gh_lane_live\(\) \{[\s\S]*?\n {4}\}/);
     const mExit = warden.match(/slot_exited\(\) \{[\s\S]*?\n {4}\}/);
     ok(mLive !== null && mExit !== null, 'F0 both functions extract from warden.sh verbatim');
     if (mLive && mExit) {
-        let fshell = 'zsh';
-        try { execFileSync('zsh', ['-c', 'true'], { stdio: 'ignore' }); } catch { fshell = 'bash'; }
+        // Same hook as section E — LANELIVE_FORCE_SHELL=bash exercises F8's
+        // shimA path on a zsh host too (CI ubuntu has no zsh and lands here
+        // naturally).
+        let fshell = process.env.LANELIVE_FORCE_SHELL || '';
+        if (!fshell) {
+            fshell = 'zsh';
+            try { execFileSync('zsh', ['-c', 'true'], { stdio: 'ignore' }); } catch { fshell = 'bash'; }
+        }
         const dir = mkdtempSync(join(tmpdir(), 'lanelivecheck-rc-'));
         const harness = join(dir, `probe.${fshell}`);
+        const exitBody = fshell === 'bash' ? shimA(mExit[0], 'F-run') : mExit[0];
         writeFileSync(harness, [
             `#!/bin/${fshell}`,
             `LANEL="${lib}"`,
             'GH_COMMENTS="$CASE"',
             'gh_comments() { :; }', // the fetch result rides in $CASE
             ...(fshell === 'bash' ? ['print() { printf "%s\\n" "${@: -1}"; }'] : []),
-            mExit[0],
+            exitBody,
             mLive[0],
             'gh_lane_live "$1" "$2"',
             'echo "rc=$?"',
             '',
         ].join('\n'));
-        // the log path is missing on purpose: slot_exited returns 1 (no
-        // provable death) and every case below rides the record alone
+        // F1–F5 ride a missing log path on purpose: slot_exited returns 1
+        // (no provable death) and the record decides alone. F8 passes a REAL
+        // aged log — the #7575 shape.
         const missing = join(dir, 'no-such-session.log');
-        const run = (lane, cmt) => {
-            const r = spawnSync(fshell, [harness, lane, missing],
+        const run = (lane, cmt, log = missing) => {
+            const r = spawnSync(fshell, [harness, lane, log],
                 { encoding: 'utf8', env: { ...process.env, CASE: cmt } });
             return `${(r.stdout || '').trim()}${r.status === 0 ? '' : ` (${fshell} ${r.status}: ${(r.stderr || '').slice(0, 80)}`}`;
         };
@@ -359,6 +375,18 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
         ok(run('a', '[]') === 'rc=1', 'F3 a conclusive empty window is rc 1 (quiet — kickable)');
         ok(run('a', 'garbage') === 'rc=0', 'F4 an unparseable record fails CLOSED (FAIL reads as alive, rc 0)');
         ok(run('b', freshA) === 'rc=1', 'F5 lane separation still holds under the new code (b sees no a-comment)');
+
+        // F8 — the #7575 shape end-to-end: an exited lane whose leftover
+        // background waiter kept posting. The log's tail carries
+        // `session exit=0` written 60 min ago; a FRESH `FORGE (d):` comment
+        // rides the record. The exit tail must win — rc 1, kickable, the
+        // record never even consulted. Under the old 45-min cap this read
+        // rc 0 and slot d sat locked for 2h20m on 2026-12-14.
+        const dlog = join(dir, 'last-forge-d.log');
+        writeFileSync(dlog, 'FORGE (d): working #7417\nsession exit=0\n');
+        execFileSync('touch', ['-t', stamp(Date.now() - 60 * 60e3), dlog]);
+        const freshD = JSON.stringify([{ body: 'FORGE (d): leftover waiter posting', created_at: iso(10 * 60000) }]);
+        ok(run('d', freshD, dlog) === 'rc=1', 'F8 an exited lane with a fresh leftover-job comment is kickable (rc 1) — the exit tail outranks the record at any age (#7575)');
 
         // F6-F8 — the REAL gh_comments out of warden.sh, driven with a stubbed
         // gh and a stubbed sleep (the retry backoff is instant under test): the
