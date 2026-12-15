@@ -962,6 +962,22 @@ export function makeTextures() {
         g.fillRect(3, 1, 2, 1)
         return c
     })()
+    // #7844 pond-life pass: the moving highlight — a wide, soft sun-glare blob
+    // the renderer glides over the pond so the water reads alive from the
+    // chase/attract distance. Pure gradient math, zero rnd() calls: the seeded
+    // sequence above must never shift.
+    T.sheen = (() => {
+        const [c, g] = mk(64, 64)
+        g.translate(32, 32)
+        g.scale(1, 0.333) // squash the disc into a flat glare band, not a ball
+        const grad = g.createRadialGradient(0, 0, 2, 0, 0, 30)
+        grad.addColorStop(0, 'rgba(232,249,255,0.95)')
+        grad.addColorStop(0.45, 'rgba(190,232,250,0.5)')
+        grad.addColorStop(1, 'rgba(190,232,250,0)')
+        g.fillStyle = grad
+        g.fillRect(-32, -96, 64, 192)
+        return c
+    })()
     return doubleTree(gradeTree(T))
 }
 

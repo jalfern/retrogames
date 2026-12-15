@@ -1689,11 +1689,19 @@ if (!SKIP_BROWSER) {
             await new Promise(r => setTimeout(r, 450))
             return window.__emberwoodTest.foliage()
         })
+        const fol2 = await page.evaluate(async () => {
+            await new Promise(r => setTimeout(r, 450))
+            return window.__emberwoodTest.foliage()
+        })
         const maxDelta = (a, b) => (Array.isArray(a) && a.length > 0 && a.length === b.length) ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : 0
-        const dTree = maxDelta(fol0.treeRot, fol1.treeRot)
+        // gust is a ~17s sine: a single adjacent pair can land inside a trough
+        // and read ~0 on a perfectly swaying vale (the 450ms pair alone sat on
+        // the floor: 0.0041 clean vs 0.0040). Max over all three pairs spans a
+        // gust swing; a frozen wind still reads 0 on every pair.
+        const dTree = Math.max(maxDelta(fol0.treeRot, fol1.treeRot), maxDelta(fol1.treeRot, fol2.treeRot), maxDelta(fol0.treeRot, fol2.treeRot))
         const dBush = maxDelta(fol0.bushRot, fol1.bushRot)
         const dGrass = maxDelta(fol0.grassOff, fol1.grassOff)
-        cok(dTree > 0.004, `trees sway between samples (peak delta ${dTree.toFixed(4)} rad over ~450ms)`)
+        cok(dTree > 0.004, `trees sway between samples (peak delta ${dTree.toFixed(4)} rad over ~900ms, max of 3 pairs)`)
         cok(dBush > 0.004, `bushes rustle between samples (peak delta ${dBush.toFixed(4)} rad)`)
         cok(dGrass > 0.002, `tall grass shivers — blade texture shifts (peak delta ${dGrass.toFixed(4)} uv)`)
         const keepFol = await page.evaluate(async () => {
@@ -1703,6 +1711,62 @@ if (!SKIP_BROWSER) {
         })
         cok(keepFol.trees === 0 && keepFol.bushes === 0 && keepFol.grass === 0,
             `the deep has no brush to blow (dungeon foliage trees=${keepFol.trees}, bushes=${keepFol.bushes}, grass=${keepFol.grass})`)
+
+        // #7844 pond life: the town pond must READ as moving water from play
+        // distance. Mechanism: every water tile wears its own crest phase (no
+        // sliding slab) and the sun sheen glides across the bbox (the moving
+        // highlight). Pixels: the pond box in frame space carries a bright
+        // highlight and its mean shifts between frames — the read survives at
+        // chase distance, which is the whole complaint.
+        // Runs AFTER the foliage gates on purpose: the wind-sway cok above reads
+        // a gust-envelope phase off the wall clock, and this block's ~3s of
+        // sampling shifts that phase into a trough. The pond gates are
+        // phase-robust (real-time clock, constant-speed sweep), so they move;
+        // the calibrated gates keep their timing.
+        {
+            await page.evaluate(() => window.__emberwoodTest.goto('ow-11'))
+            await page.waitForTimeout(450)
+            const w0 = await page.evaluate(() => window.__emberwoodTest.water())
+            const pondSample = async () => await page.evaluate(async () => {
+                const url = window.__game.frame()
+                if (!url || typeof url !== 'string' || !url.startsWith('data:image')) return null
+                const img = new Image()
+                await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url })
+                const b = window.__emberwoodTest.water().box
+                if (!b || b.w < 8 || b.h < 8) return null
+                const d = document.createElement('canvas'); d.width = img.width; d.height = img.height
+                const cc = d.getContext('2d'); cc.drawImage(img, 0, 0)
+                const data = cc.getImageData(b.x, b.y, b.w, b.h).data
+                const ix = Math.round(b.w * 0.18), iy = Math.round(b.h * 0.18)
+                let s = 0, mx = 0, cnt = 0
+                for (let y = iy; y < b.h - iy; y += 2) {
+                    for (let x = ix; x < b.w - ix; x += 2) {
+                        const i = (y * b.w + x) * 4
+                        const l = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+                        s += l; if (l > mx) mx = l; cnt++
+                    }
+                }
+                return { mean: cnt ? s / cnt : 0, max: mx }
+            })
+            // 900ms windows: the band's light contribution is constant while it
+            // sits mid-box, so a 500ms pair can land under the drift floor on a
+            // perfectly moving pond. A frozen pond reads 0 at any window.
+            const p1 = await pondSample()
+            await page.waitForTimeout(900)
+            const w1 = await page.evaluate(() => window.__emberwoodTest.water())
+            const p2 = await pondSample()
+            await page.waitForTimeout(900)
+            const p3 = await pondSample()
+            const distinctPh = new Set(w0.ph || []).size
+            cok(w0.tiles >= 6 && distinctPh >= 4,
+                `every water tile crests on its own phase (${w0.tiles} tiles, ${distinctPh} distinct phases of ${w0.ph.length})`)
+            cok(w1.sheenX !== null && Math.abs(w1.sheenX - w0.sheenX) > 0.5,
+                `the sun sheen glides over the pond (sheenX ${w0.sheenX} -> ${w1.sheenX})`)
+            const peak = Math.max(p1 && p1.max || 0, p2 && p2.max || 0, p3 && p3.max || 0)
+            const drift = p1 && p2 && p3 ? Math.max(Math.abs(p1.mean - p2.mean), Math.abs(p2.mean - p3.mean)) : 0
+            cok(peak >= 170 && drift >= 1.5,
+                `the pond interior carries a bright moving highlight at play distance (peak luma ${peak.toFixed(0)} floor 170, mean drift ${drift.toFixed(2)} floor 1.5)`)
+        }
 
         // drive to a fight and swing: use goto + step to spawn next to a monster
         const fought = await page.evaluate(() => {
