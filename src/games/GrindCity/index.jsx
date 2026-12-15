@@ -26,6 +26,14 @@ import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, de
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
+// #7554 (SQUADS 1b) — TEST-ONLY code on a throwaway branch, never merged:
+// a judging camera and animation damages selected by URL params for the
+// motion-judging test. The shipped cabinet never sees them unless the URL
+// carries ?judgecam / ?dmg.
+const JUDGE_PARAMS = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+const JUDGE_CAM = !!(JUDGE_PARAMS && JUDGE_PARAMS.has('judgecam'))
+const DMG = (JUDGE_PARAMS && JUDGE_PARAMS.get('dmg')) || ''
+
 // #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
 // identity stays stable): one glyph per TYPE_MS, one voice blip per BLIP_MS.
 // KEEPER_NOTES gives every mood a contour; blips ride the whole line, so a
@@ -3755,7 +3763,55 @@ const GrindCityGame = () => {
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign, wreckBuf.ret || 0, visNose, visCrouch, visTuck)
+            poseSkater(rig, actor, DMG === 'half' ? clock * 0.5 : clock, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign, wreckBuf.ret || 0, visNose, visCrouch, visTuck)
+            // #7554 damage injection (throwaway branch, never merged) — the same
+            // three damages as #7511: frozen = the first rendered articulation is
+            // snapshotted once the hero rig lands and re-applied every frame (the
+            // root keeps riding); half = the pose clock runs at half rate;
+            // feet = the leg bones (with the welded shoes as children) lift
+            // +0.5 local units above the deck.
+            if (DMG === 'frozen') {
+                if (!window.__judgeFreeze && rig.hero) {
+                    window.__judgeFreeze = []
+                    rig.g.traverse((n) => { if (n !== rig.g) window.__judgeFreeze.push([n, n.position.clone(), n.quaternion.clone(), n.scale.clone()]) })
+                } else if (window.__judgeFreeze) {
+                    for (const [n, p, q, sc] of window.__judgeFreeze) { n.position.copy(p); n.quaternion.copy(q); n.scale.copy(sc) }
+                }
+            }
+            if (DMG === 'feet') {
+                if (rig.hero) for (const b of rig.hero.legBones) b.position.y += 0.5
+                else for (const l of rig.legs) if (l) l.position.y += 0.5
+            }
+            // #7554 numbers leg — a probe the capture calls once per sampled
+            // frame: boot-to-deck height + total joint-angle change since the
+            // previous call, straight off the live rig.
+            if (import.meta.env.DEV && typeof window !== 'undefined') {
+                window.__judgeProbe = () => {
+                    const nodes = []
+                    rig.g.traverse((n) => { if (n !== rig.g) nodes.push(n) })
+                    let joint = 0
+                    const prev = window.__judgePrevQ
+                    if (prev && prev.length === nodes.length) {
+                        for (let i = 0; i < nodes.length; i++) {
+                            const dot = Math.min(1, Math.abs(prev[i].dot(nodes[i].quaternion)))
+                            joint += (2 * Math.acos(dot) * 180) / Math.PI
+                        }
+                    }
+                    window.__judgePrevQ = nodes.map((n) => n.quaternion.clone())
+                    let boot = null
+                    const src = (rig.hero && rig.heroShoes && rig.heroShoes.length) ? rig.heroShoes : rig.ankles
+                    if (rig.deck && src && src.length) {
+                        const wp = new THREE.Vector3()
+                        const dp = new THREE.Vector3()
+                        rig.deck.getWorldPosition(dp)
+                        let sum = 0
+                        let cnt = 0
+                        for (const b of src) { if (!b) continue; b.getWorldPosition(wp); sum += wp.y - dp.y; cnt++ }
+                        if (cnt) boot = sum / cnt
+                    }
+                    return { joint, boot }
+                }
+            }
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
@@ -4045,6 +4101,18 @@ const GrindCityGame = () => {
             // #4555 polish — clean shot: while the crane flies, the lower-half
             // attract text steps out of the way of the letters it previews.
             if (hud.tourHide.current) hud.tourHide.current.style.opacity = tour ? '0' : '1'
+            if (JUDGE_CAM) {
+                // #7554 judging camera (throwaway branch): side-on, fixed
+                // distance, a pure function of the skater's state — no shake,
+                // no bank, no solid-body solve, no speed FOV. Same route ⇒
+                // same view, frame for frame, which is what the pair-diff
+                // proof requires.
+                const jh = vst.heading || 0
+                camera.position.set(vst.x + Math.sin(jh) * 3.6, vst.y + 1.3, vst.z - Math.cos(jh) * 3.6)
+                camera.up.copy(UPV)
+                camera.lookAt(vst.x, vst.y + 0.75, vst.z)
+                if (Math.abs(camera.fov - 35) > 0.05) { camera.fov = 35; camera.updateProjectionMatrix() }
+            }
             const tr84 = PERF ? performance.now() : 0
             renderer.render(scene, camera)
             if (PERF) { const d84 = performance.now() - tr84; fRender84 += d84; fView84 = tr84 - tf84 - fSim84 }
