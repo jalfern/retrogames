@@ -10,7 +10,7 @@
 
 import { CFG } from './sim.js'
 import { ROOM_W } from './levels.js'
-import { JOINTS } from './anim.js'
+import { JOINTS, sampleClip } from './anim.js'
 
 export const VW = 960
 export const VH = 540
@@ -49,6 +49,9 @@ const PAL = {
     hud: '#e8d060', hudDim: '#8a8ab0',
     flask: '#d04050', flaskEmpty: '#3a3040',
     poison: '#5a7cf0',   // the blue flask's liquid (stage 3 slice 1 of #7243)
+    // the shadow of the lair (stage 4 slice 2 of #7243): near-black ink —
+    // the prince's own silhouette with the light taken out of it
+    shadowInk: '#0a0a14',
 }
 
 // deterministic noise for stars + grain (module-load, seeded — never Math.random)
@@ -842,6 +845,65 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.restore()
 }
 
+// ---- stage 4 slice 2 of #7243: the shadow of the lair -------------------------
+// A black silhouette wearing the prince's own gait: the skeleton rides the
+// prince's clips on the shadow's state, drawn in near-black with a wisp
+// trail behind it — the living shadow of the recent PoPs, original in code
+// (docs/ART.md: our own art, generated — never the original's). The wisp
+// ghosts ride the gait's own phase, so a standing shadow barely smokes and
+// a running one streams. The merge death folds it away: the figure thins
+// over its dieT while the wisps rise.
+function shadowClip(s) {
+    if (!s.onGround) return s.vy < 0 ? 'jumpRise' : 'fall'
+    const sp = Math.abs(s.vx)
+    if (sp > 2.2) return 'run'
+    if (sp > 0.3) return 'walk'
+    return 'idle'
+}
+
+function shadowFigure(ctx, sk, col) {
+    // the prince's own limb order, one ink: far limbs, near limbs, torso and
+    // skirt flare, neck, head
+    limbPath(ctx, sk.chest, sk.elbR, 5, col)
+    limbPath(ctx, sk.elbR, sk.handR, 4.2, col)
+    limbPath(ctx, sk.hip, sk.knR, 6.4, col)
+    limbPath(ctx, sk.knR, sk.footR, 5, col)
+    limbPath(ctx, sk.hip, sk.chest, 11, col)
+    ctx.fillStyle = col
+    ctx.beginPath()
+    ctx.moveTo(sk.hip.x - 6, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 6, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 8.5, sk.hip.y + 9)
+    ctx.lineTo(sk.hip.x - 8.5, sk.hip.y + 9)
+    ctx.closePath(); ctx.fill()
+    limbPath(ctx, sk.chest, sk.neck, 7, col)
+    ctx.beginPath()
+    ctx.arc(sk.head.x, sk.head.y, 6.5, 0, 6.283)
+    ctx.fill()
+}
+
+function drawShadowFigure(ctx, g) {
+    const s = g.shadow
+    if (!s) return
+    const fade = s.dead ? Math.max(0, 1 - s.dieT / 24) : 1
+    if (fade <= 0) return
+    const pose = sampleClip(s.dead ? 'idle' : shadowClip(s), s.animT)
+    const sk = skeleton(pose)
+    ctx.save()
+    ctx.translate(s.x, s.y)
+    ctx.scale(s.facing >= 0 ? 1 : -1, 1)
+    for (let i = 3; i >= 1; i--) {
+        ctx.save()
+        ctx.translate(-i * (4 + Math.abs(s.vx)) - Math.sin(s.animT * 0.13 + i * 2.1) * 2, -i * 1.5 - (1 - fade) * i * 6)
+        ctx.globalAlpha = 0.045 * (4 - i) * fade
+        shadowFigure(ctx, sk, PAL.shadowInk)
+        ctx.restore()
+    }
+    ctx.globalAlpha = 0.92 * fade
+    shadowFigure(ctx, sk, PAL.shadowInk)
+    ctx.restore()
+}
+
 function drawChain(ctx, chain, w0, w1, col, colDark) {
     const n = chain.nodes.length
     ctx.strokeStyle = col
@@ -988,6 +1050,9 @@ export function drawScene(ctx, g, a, opts = {}) {
     ctx.save()
     ctx.translate(-camX, GRID_Y)
     drawShadow(ctx, g)
+    // the lair's shadow rides under the actors: it is the prince's own
+    // silhouette, so it belongs beneath him in the order of the world
+    drawShadowFigure(ctx, g)
     if (opts.guardAnims) {
         // one anim controller per guard; a frame can race a court swap (the
         // controller array is rebuilt in update, draw may run first) — skip

@@ -17,12 +17,13 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'SIX COURTS — ONE HOUR, NO LIVES',
+    'SEVEN COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
     'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
     'THE GUARD WINDS UP BEFORE HE STRIKES — ↑ BLOCKS, X STRIKES BACK',
     'WALK INTO THE GLASS — THE FAR SIDE TAKES YOU, ONCE PER COURT',
+    'IN THE LAIR YOUR SHADOW RE-ENACTS YOU — STOP MOVING AND IT CATCHES UP',
     'PRESS ANY KEY TO START',
 ]
 
@@ -33,6 +34,7 @@ const DEATH_WHY = {
     spike: 'IMPALED ON THE SPIKES',
     guard: 'CUT DOWN AT THE POST',
     poison: 'THE BLUE FLASK WAS POISON',   // stage 3 slice 1 of #7243
+    shadow: 'CAUGHT BY YOUR OWN SHADOW',   // stage 4 slice 2 of #7243
 }
 
 const PrinceOfPersiaExGame = () => {
@@ -198,6 +200,12 @@ const PrinceOfPersiaExGame = () => {
                 // the mirror image (stage 3 slice 3): the glass takes him —
                 // a shimmering rise and a high silver note
                 else if (ev.type === 'mirror') { audioController.playSweep(660, 1320, 0.16, 'sine', 0.09); audioController.playTone(1980, 0.12, 'sine', 0.055) }
+                // the shadow's lair (stage 4 slice 2): the phantom glug —
+                // quieter than the prince's own drink — the shadow's fall,
+                // and the merge: a low fold that rises into one soft note
+                else if (ev.type === 'shadowDrink') audioController.playSweep(110, 150, 0.06, 'triangle', 0.035)
+                else if (ev.type === 'shadowDown') audioController.playSweep(200, 60, 0.3, 'sawtooth', 0.06)
+                else if (ev.type === 'merge') { audioController.playSweep(110, 220, 0.5, 'triangle', 0.1); audioController.playTone(660, 0.22, 'sine', 0.05) }
                 // the duel (stage 2b): the guard's growl, his wind-up's rising
                 // tension, the parry's clang, steel on steel, and the fall
                 else if (ev.type === 'guardAlert') audioController.playTone(170, 0.1, 'square', 0.09)
@@ -318,7 +326,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('ALL SIX COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('ALL SEVEN COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)

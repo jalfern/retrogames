@@ -283,10 +283,57 @@ the twelve-level run grows, two courts at a time.
 - Copy — the attract reads SIX COURTS — ONE HOUR, NO LIVES; the win reads ALL
   SIX COURTS ARE CLEARED.
 
+## Stage 4 slice 2 of #7243 — the shadow's lair
+
+The seventh court, and the Shadow's laws ported from the 1989 rebuild
+verbatim where the numbers exist.
+
+- **THE SHADOW'S LAIR** (court 7, three rooms of flat masonry): the shadow
+  seeps in at its `S` glyph — four tiles behind the prince, visible at the
+  court mouth — and re-enacts his movement inputs `SHADOW_DELAY` = 210 ticks
+  late on the same grid. It never jumps (it is a coward) and tops out at
+  `SHADOW_WALK` = 2.4. The lair's walk row is flat BY LAW: `parse` throws on
+  a spike, a ledge or a shaft on its path, because the shadow can neither
+  jump nor climb and a shaft would kill it mid-story.
+- **The gap math (the rebuild's, ported).** The spawn gap is four tiles; the
+  replay lag widens it to roughly delay × pace, so a clean run never lets it
+  catch — a stall longer than the delay does. That is the whole threat: the
+  dungeon you hear before you see, and the silhouette that closes when you
+  linger.
+- **Phantom flasks.** The shadow drinks even the flasks already taken
+  (`shadowTaken`); red heals it (hp 1, maxHp 2 — the rebuild's hearts), blue
+  would kill it ("its poison is its death, not yours" — dormant here: the
+  lair carries one red). Its own hazards — spikes, falls — are the rebuild's
+  laws, held dormant by the flat floor until the first hazard court wakes
+  them. Steel passes through it: `strikeHits` knows only guards, and no code
+  path damages the shadow but its phantom poison.
+- **The touch.** Once fully awake (`bornAt` + delay) the touch kills —
+  `die(g, 'shadow')`, the death card's "CAUGHT BY YOUR OWN SHADOW". Before
+  it wakes it is inert even standing inside the prince.
+- **The lair law.** In the lair the touch never kills: at the exit threshold
+  the shadow peels off the replay and glides to the sheathed prince
+  (`SHADOW_ASSIST` = 6 px/tick — a shadow does not obey stone), and
+  `MERGE_RANGE` = 26 is the touch that folds it back into him (`merge` event,
+  `g.merged`, `dieWhy: 'merge'`). The lair's door answers only the merged
+  prince — the exit check is gated on `g.merged`, so the story beat is the
+  mechanic. A death re-seeps the shadow and un-merges the lair (the rebuild's
+  loadLevel resets it, deaths included).
+- **The brain.** The lair law: entering the exit room it stands (the stuck
+  watchdog suspended — a standing merge is not stuck) until the merge fires,
+  then walks the door. Measured: the lair clears at t≈834 (merge at t≈618),
+  the full seven-court run wins at 4439 ticks at full health, deterministic
+  across two runs.
+- **Art & sound.** The silhouette rides the prince's own skeleton (his clips,
+  the shadow's gait state) in near-black with a wisp trail that streams with
+  its pace; the merge folds it away over a 24-tick fade. The merge is a low
+  fold rising into one soft note; the phantom glug is quieter than the
+  prince's own drink. The music spine needed no change: the lair is the run's
+  last court and answers the throne bed.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 185 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 203 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
@@ -306,10 +353,16 @@ npm run popexcheck     # 185 pins: boots, the rules, the fall tiers, the hour,
                        # broken span (the mirror pair's floor laws, the chasm
                        # white-boxed unjumpable — a held jump ends in the void
                        # with the glass still shut — the brain's mirror ride to
-                       # the clear), all six courts winnable by the brain, the
-                       # full run to won on one clock at full health,
-                       # deterministic to the hash, the animation system, the
-                       # determinism grep
+                       # the clear), the lair (the flat-path parse throws —
+                       # shaft, spike and ledge on the shadow's path — the
+                       # seep-in birth, the re-enactment gap that never closes
+                       # before the merge, never-jump, the phantom drink, the
+                       # merge at the threshold, the barred door, the awake
+                       # kill branch and its inert pre-wake, the death
+                       # re-seep, the clone's isolation), all seven courts
+                       # winnable by the brain, the full run to won on one
+                       # clock at full health, deterministic to the hash, the
+                       # animation system, the determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
 npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
@@ -317,19 +370,24 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 ```
 
 `popexcheck` is proven able to fail: breaking `FALL_HURT` (2 → 99) reddens
-"two floors cost blood"; restoring it greens the suite.
+"two floors cost blood"; restoring it greens the suite. Stage 4 slice 2 adds
+its own: barring the lair's door (the `g.merged` gate removed from the exit
+check) reddens "the lair's door is barred until the merge"; restoring it
+greens the suite.
 
-## Honest gaps (stage 4 slice 1 of #7243)
+## Honest gaps (stage 4 slice 2 of #7243)
 
-- **Six courts of the twelve-level run.** The spike walk and the broken span
-  landed with stage 4 slice 1 — the mirror turned from seal to bridge, and the
-  run is winnable end to end on one clock; the Shadow, Jaffar and the full
-  twelve-level court count are still ahead. The magic mirror landed with stage
-  3 slice 3 (THE HALL OF GLASS: walk in, the far side takes you, once per
-  court entry, the pillar barring the corridor behind); the room-flip chains
-  (two rooms per court) landed with slice 2; the sword and the first duel with
-  2b; the flasks (`r`, `+`, `b`) with slice 1. The fire and water flasks (`f`,
-  `u`) are honest cuts until the grid has water to fall into.
+- **Seven courts of the twelve-level run.** The shadow's lair landed with
+  stage 4 slice 2 — your own silhouette re-enacts you half a heartbeat late,
+  and the merge ends the court at the door; the spike walk and the broken span
+  landed with slice 1, and the run is winnable end to end on one clock.
+  Jaffar, the mouse and the full twelve-level court count are still ahead.
+  The magic mirror landed with stage 3 slice 3 (THE HALL OF GLASS: walk in,
+  the far side takes you, once per court entry, the pillar barring the
+  corridor behind); the room-flip chains (two rooms per court) landed with
+  slice 2; the sword and the first duel with 2b; the flasks (`r`, `+`, `b`)
+  with slice 1. The fire and water flasks (`f`, `u`) are honest cuts until
+  the grid has water to fall into.
 - **One guard, one post.** The 1989 rebuild's duel etiquette (closest engaged
   guard duels, the rest escort and wait their turn) has nothing to arbitrate
   while a court holds a single guard; it returns with the level set, where
@@ -340,11 +398,11 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 - **Banners are analytic cloth**, not a simulated grid; water, reflections and
   the palace interiors are ahead.
 - **The music bed is per-court, not the full score.** Each court now runs its
-  own bed (`music.js`: the dungeon drip for courts 0–4, the throne room for the
-  last), and the hour's tempo tightens the step as the sand runs out
-  (`stepFor`). What's still ahead: bed ducking under the sword clash (the
-  sibling's `duelHold` recipe), and Jaffar's bed (`popJaffar` exists in the
-  controller but stays dormant until the Vizier himself lands with the level
-  set).
+  own bed (`music.js`: the dungeon drip for the middles, the throne room for
+  the lair — whatever the last court is), and the hour's tempo tightens the
+  step as the sand runs out (`stepFor`). The bed ducks under the sword clash
+  (#7595's held layback). What's still ahead: Jaffar's bed (`popJaffar`
+  exists in the controller but stays dormant until the Vizier himself lands
+  with the level set), and a voice of its own for the lair's chase.
 - The climb-over interpolates the body over the ledge corner (a few px of
   overlap at speed); a tuck-and-swing rig pass will clean it.
