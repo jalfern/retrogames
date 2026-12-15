@@ -405,6 +405,16 @@ export function paintHud(ctx, s) {
     sg.addColorStop(1, MAGENTA)
     ctx.fillStyle = sg
     ctx.fillRect(bx, by, bw * grip, bh)
+    // notch ticks at the gear-band edges (25/50/75%) — the chime's landmarks
+    ctx.lineWidth = 1
+    ctx.strokeStyle = 'rgba(245,240,230,0.55)'
+    for (const f of [0.25, 0.5, 0.75]) {
+        const nx = Math.round(bx + bw * f)
+        ctx.beginPath()
+        ctx.moveTo(nx + 0.5, by - 3)
+        ctx.lineTo(nx + 0.5, by + bh + 3)
+        ctx.stroke()
+    }
     ctx.strokeStyle = 'rgba(245,240,230,0.5)'
     ctx.lineWidth = 1
     ctx.strokeRect(bx - 2.5, by - 2.5, bw + 5, bh + 5)

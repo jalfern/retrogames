@@ -41,8 +41,8 @@ code to that bar — our own rider, our own road, our own gates. The verb is
 - `src/games/LeanMachine/index.jsx` — the shell: fixed timestep, attract demo
   (the autopilot's proof run, seed 1), `'?'` pause, VirtualControls (dpad:
   left/right lean, up/down throttle/brake), engine chug + gear-shift blip +
-  overrun crackle + gate chime + crash sweep + wipeout recovery beep, all
-  synthesized via `audioController`.
+  overrun crackle + gate chime + speed-bar notch tick + crash sweep + wipeout
+  recovery beep, all synthesized via `audioController`.
 - **The gearbox** (the engine note's load layer): four gear bands over
   `MAX_SPEED`; the revs are the position inside the current band, and the
   chug's note rides the REVS, not the speed. Upshifts need the throttle held,
@@ -51,7 +51,13 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   Coasting above 2100 u/s is an overrun: the cylinders pop on the edge, then
   tick sparsely; throttle or brake cancels it. Gear, revs and overrun ride in
   the state hash — the box is gameplay, not juice.
-- `scripts/leanmachinecheck.mjs` — 66 laws + 7 mutants, Node-only: frame and
+- **The speed-bar notches** (#7486 gap 4): the gearbox's band edges —
+  1500/3000/4500 u/s, the 25/50/75% marks of the bar — are drawn as ticks on
+  the speed bar, and every crossing of one, in either direction, ticks a
+  counter once and sounds a crisp 1320 Hz tick. A notch is not a shift: the
+  box changes gear inside a band, the bar ticks on the edge. The counter rides
+  in the state hash like the rest of the box.
+- `scripts/leanmachinecheck.mjs` — 70 laws + 8 mutants, Node-only: frame and
   loop laws, road determinism (same seed verbatim, different seed diverges,
   curve cap, clean seam), the lean contract (early travel follows the ANGLE,
   full-lean travel, exact left/right mirror, settle), literal throttle/brake/
@@ -66,8 +72,8 @@ code to that bar — our own rider, our own road, our own gates. The verb is
 ## Verify
 
 ```bash
-npm run leanmachinecheck          # 66 laws, Node-only
-npm run leanmachinecheck -- --mutate   # the 7 mutants must die (clean tree first)
+npm run leanmachinecheck          # 70 laws, Node-only
+npm run leanmachinecheck -- --mutate   # the 8 mutants must die (clean tree first)
 npm run lint:leanmachine          # scoped lint gate
 CONTRACT_ONLY=lean-machine npm run contractcheck
 ```
@@ -81,5 +87,3 @@ CONTRACT_ONLY=lean-machine npm run contractcheck
    (cars coming AT you on the wrong side) is missing.
 3. **Hills and crests** — the road is flat: curves only. Elevation changes
    (the jump-crest read, the compression in the dips) are not in the strip.
-4. **The speed-bar notch chime** — the laws ask for a chime at each speed-bar
-   notch; the bar exists, the notch chime does not.

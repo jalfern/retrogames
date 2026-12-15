@@ -277,8 +277,8 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
         return s
     }
     const fresh = makeGame({ seed: 1 })
-    r.check('the box starts in first: gear 1, no revs, no shifts, no overrun',
-        fresh.gear === 1 && fresh.revs === 0 && fresh.shifts === 0 && fresh.overrun === false)
+    r.check('the box starts in first: gear 1, no revs, no shifts, no overrun, no notches',
+        fresh.gear === 1 && fresh.revs === 0 && fresh.shifts === 0 && fresh.overrun === false && fresh.notches === 0)
 
     // full throttle climbs all four gears: the bands are 1500 u/s wide and
     // the upshift fires past 0.94 of a band — gear 4 by tick 102, top by 240
@@ -319,6 +319,26 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     step(ov, {})
     r.check('below the crackle speed there is no overrun', ov.overrun === false)
 
+    // ---- the speed-bar notches: the chime's edge (README gap 4) --------------
+    // The notches are the gear-band edges — 1500/3000/4500 u/s — and the
+    // counter ticks on every crossing, in either direction. A notch is a band
+    // edge, NOT a shift: the box changes gear inside a band, the bar ticks on
+    // the edge.
+    r.check('the full-throttle climb ticks all three notches on the way up',
+        climb.notches === 3, `notches ${climb.notches}`)
+    const drop = bench()
+    drop.speed = 6000
+    run(drop, {}, 320) // coast 4800 u/s off: every notch ticks on the way down
+    r.check('coasting from the top ticks all three notches on the way down',
+        drop.notches === 3 && drop.speed < 1500, `notches ${drop.notches}, speed ${drop.speed}`)
+    const nb = bench()
+    nb.speed = 1450
+    nb.gear = 2
+    run(nb, { up: true }, 2) // 1450 -> 1493 -> 1537: the 1500 notch ticks once
+    r.check('a notch crossing is not a gear shift',
+        nb.notches === 1 && nb.shifts === 0 && nb.gear === 2,
+        `notches ${nb.notches}, shifts ${nb.shifts}, gear ${nb.gear}`)
+
     // the box is gameplay, not juice: it rides in the state hash
     const ha = bench()
     const hb = JSON.parse(JSON.stringify(ha))
@@ -327,6 +347,9 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     const hc = JSON.parse(JSON.stringify(ha))
     hc.overrun = true
     r.check('the overrun flag is in the state hash', stateHash(ha) !== stateHash(hc))
+    const hd = JSON.parse(JSON.stringify(ha))
+    hd.notches = 1
+    r.check('the notch counter is in the state hash', stateHash(ha) !== stateHash(hd))
 }
 
 // ---- mutants: prove the checks can fail ------------------------------------------
@@ -340,6 +363,7 @@ if (process.argv.includes('--mutate')) {
         ['the stage never ramps', 'src/games/LeanMachine/sim.js', 'if (ns > s.stage) {', 'if (false) {'],
         ['the wipeout never tumbles', 'src/games/LeanMachine/sim.js', 's.wipe = WIPE_TICKS', 's.wipe = 0'],
         ['the gearbox never upshifts', 'src/games/LeanMachine/sim.js', 'if (pad.up && s.revs > REV_UP && s.gear < GEARS) {', 'if (pad.up && s.revs > REV_UP && s.gear < 1) {'],
+        ['the notches never tick', 'src/games/LeanMachine/sim.js', 's.notches += Math.abs(notchesAbove(s.speed) - notchesAbove(sp0))', 's.notches += 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
