@@ -11,7 +11,8 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
 import { TRACK, surfaceAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
-import { selectorHit } from '../CometDrift/selector.js'
+import { selectorHit, cupBadgeGeom, cupBadgeHit } from '../CometDrift/selector.js'
+import { CUP, CUP_RACES, makeCup, tally, standings, leaderName, cupDone } from '../CometDrift/cup.js'
 import { padState, steerPedals, smoothSteer, STEER_PIPELINE, setStick } from '../../utils/padState'
 import { rumble } from '../../components/gamepadMap'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -291,6 +292,13 @@ export default function CometDriftHD() {
         screenRef.current = 'attract'
         const selGeomRef = { current: null }
         const selPress = { dir: 0, t: -1e9 }
+        // #7660: the COMET CUP x3 — HD's leg of GP's #1737 grand prix. The
+        // rules live in the twin's cup.js (pure, shared, Node-audited); this
+        // is the shell's state: armed?, the live cup, and the base seed leg 1
+        // pinned (?seed=N) so the whole cup replays from one field law.
+        let cupOn = false
+        let cup = makeCup()
+        let cupSeed0 = 0
 
         const BEST_KEY = 'arcade.cometHD.bestLap'
         const TOP_KEY = 'arcade.cometHD.topLaps'
@@ -1189,6 +1197,14 @@ export default function CometDriftHD() {
 
         // ---- HUD overlay: modern glass cluster in the sky band ------------
         const hs = () => hudScale(cssW, cssH)
+        // #7660: HD bottom-anchors the COMET CUP pill. GP's default 0.84H lane
+        // runs straight through the attract WATCH button (bottom 22% - 50px,
+        // 44px tall, centered); the shared geometry keeps the same size, HD
+        // just re-lanes cy to 6px above the bottom edge.
+        const hdBade = () => {
+            const d = cupBadgeGeom(cssW, cssH, hs())
+            return cupBadgeGeom(cssW, cssH, hs(), { hh: d.hh, hw: d.hw, cy: cssH - d.hh - 6 })
+        }
         const layoutOf = (u, W, H, top) => {
             const mw = Math.round(62 * u)
             return {
@@ -1316,6 +1332,13 @@ export default function CometDriftHD() {
                 hctx.moveTo(cx - 3.4 * u, cy - 2.6 * u); hctx.lineTo(cx, cy); hctx.lineTo(cx - 3.4 * u, cy + 2.6 * u)
                 hctx.lineTo(cx - 1.7 * u, cy); hctx.closePath(); hctx.fill()
             }
+            // #7660: the armed grand prix rides under the speed/ladder column —
+            // GP's HUD law (the cup counter under POS), in HD's panel language.
+            if (cupOn && st.screen === 'race') {
+                panel(2 * u, TOP + 70 * u, 58 * u, 15 * u)
+                hctx.fillStyle = '#ffd840'; hctx.font = fu(9)
+                hctx.fillText(`CUP ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}`, Math.round(6 * u), Math.round(TOP + 81 * u))
+            }
             // LAP centre
             panel(Math.round((W - 92 * u) / 2), TOP + 2 * u, Math.round(92 * u), Math.round(28 * u))
             hctx.textAlign = 'center'
@@ -1440,7 +1463,7 @@ export default function CometDriftHD() {
                 if (i === 0) hctx.moveTo(px1, py1); else hctx.lineTo(px1, py1)
             }
             hctx.closePath(); hctx.stroke()
-            const msgs = ['TAP ‹ › TO PICK CIRCUIT · 4 LAPS · 7 KARTS', 'X GAS · S BRAKE · ←→ STEER', 'HOLD SPACE / B THROUGH A BEND', 'BLUE VIOLET GOLD — THE LADDER PAYS', 'RE-DRIFT INSIDE A BOOST — LINK x3']
+            const msgs = ['TAP ‹ › TO PICK CIRCUIT · 4 LAPS · 7 KARTS', 'X GAS · S BRAKE · ←→ STEER', 'HOLD SPACE / B THROUGH A BEND', 'BLUE VIOLET GOLD — THE LADDER PAYS', 'RE-DRIFT INSIDE A BOOST — LINK x3', 'C UP — THREE RACES FOR THE COMET CUP']
             hctx.font = fa(A.msg.fs)
             hctx.fillStyle = '#9fc8e8'
             hctx.fillText(msgs[Math.floor(g.tick / 120) % msgs.length], W / 2, Math.round(A.msg.y))
@@ -1456,6 +1479,20 @@ export default function CometDriftHD() {
                 hctx.fillStyle = '#e8f0fa'
                 hctx.fillText('PRESS ANY KEY / TAP', W / 2, Math.round(A.blink.y))
             }
+            // #7660: the COMET CUP arming badge — GP's #1737 pill in the free
+            // band under the attract band. The shared selector.js contract
+            // (cupBadgeGeom/cupBadgeHit) keeps it thumb-sized and clear of the
+            // chevrons and the start zone; gold when the grand prix is armed.
+            const CB = hdBade()
+            round(CB.cx - CB.hw, CB.cy - CB.hh, CB.hw * 2, CB.hh * 2, CB.hh)
+            hctx.fillStyle = cupOn ? 'rgba(255,216,64,0.14)' : 'rgba(122,232,255,0.10)'
+            hctx.fill()
+            hctx.strokeStyle = cupOn ? 'rgba(255,216,64,0.55)' : 'rgba(122,232,255,0.40)'
+            hctx.lineWidth = Math.max(1, Math.round(u))
+            hctx.stroke()
+            hctx.fillStyle = cupOn ? '#ffd840' : '#9fc8e8'
+            hctx.font = fa(Math.max(8, 9 * u))
+            hctx.fillText(cupOn ? 'COMET CUP x3 — ARMED' : 'COMET CUP x3 — C / TAP', CB.cx, Math.round(CB.cy + 3.2 * u))
             // #1654: the discoverable WATCH line. Above the panel, in the sky —
             // the fitted stack inside the band shrinks-to-fit and owns every
             // pixel below b0; the road and the pad own everything above b1.
@@ -1485,6 +1522,67 @@ export default function CometDriftHD() {
                 hctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, Math.round(H * 0.52))
             }
             if ((g.tick >> 5) % 5 < 3) { hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11); hctx.fillText('TAP OR ANY KEY', W / 2, Math.round(H * 0.65)) }
+            hctx.textAlign = 'left'
+        }
+
+        // #7660: the cup panels ride the end screen's language — the night
+        // scrim, fu() type, the win/loss gold-and-red glow law. Standings:
+        // points desc (wins → best → name), the leader gold, COMET the pad's
+        // cyan, the field blue-grey — the same order cup.js derives and GP's
+        // #1737 panels show.
+        const drawStandingsTable = (yTop) => {
+            const u = hs()
+            hctx.textAlign = 'center'
+            const rows = standings(cup)
+            const lh = Math.max(9, Math.round(11 * u))
+            hctx.font = fu(9)
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i]
+                hctx.fillStyle = i === 0 ? '#ffd840' : r.name === 'COMET' ? '#28d8f8' : '#9fc8e8'
+                hctx.fillText(`${i + 1}  ${r.name}  ${r.pts}`, cssW / 2, Math.round(yTop + i * lh))
+            }
+            hctx.textAlign = 'left'
+        }
+        const drawCupBreak = () => {
+            const W = cssW; const H = cssH
+            hctx.fillStyle = 'rgba(8,10,22,0.78)'; hctx.fillRect(0, Math.round(H * 0.16), W, Math.round(H * 0.66))
+            hctx.textAlign = 'center'
+            const doneR = cup.results[cup.results.length - 1]
+            hctx.fillStyle = '#ffd840'; hctx.font = fu(11)
+            hctx.fillText(doneR ? `${doneR.course} WON BY ${doneR.board[0].name}` : '', W / 2, Math.round(H * 0.26))
+            const nxt = COURSES.find((c) => c.id === CUP.courses[Math.min(cup.raceIdx, CUP_RACES - 1)])
+            hctx.fillStyle = '#e8f0fa'; hctx.font = fu(13)
+            hctx.fillText(`RACE ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}  ${nxt ? nxt.short : ''}`, W / 2, Math.round(H * 0.34))
+            hctx.textAlign = 'left'
+            drawStandingsTable(Math.round(H * 0.42))
+            hctx.textAlign = 'center'
+            if ((g.tick >> 5) % 5 < 3) { hctx.fillStyle = '#e8f0fa'; hctx.font = fu(10); hctx.fillText('TAP OR ANY KEY', W / 2, Math.round(H * 0.76)) }
+            hctx.textAlign = 'left'
+        }
+        const drawCupFinal = () => {
+            const u = hs(); const W = cssW; const H = cssH
+            hctx.fillStyle = 'rgba(8,10,22,0.80)'; hctx.fillRect(0, Math.round(H * 0.14), W, Math.round(H * 0.72))
+            hctx.textAlign = 'center'
+            const rows = standings(cup)
+            const champ = rows[0]
+            const mine = rows.findIndex((r) => r.name === 'COMET')
+            const youWon = !!champ && champ.name === 'COMET'
+            hctx.shadowBlur = 20 * u
+            hctx.shadowColor = youWon ? '#c8a020' : '#f04020'
+            hctx.fillStyle = youWon ? '#ffd840' : '#f85838'
+            hctx.font = fu(18)
+            hctx.fillText(youWon ? 'COMET CUP CHAMPION!' : `${champ ? champ.name : ''} TAKES THE CUP`, W / 2, Math.round(H * 0.26))
+            hctx.shadowBlur = 0
+            if (mine >= 0) {
+                const ord = ['ST', 'ND', 'RD'][mine] || 'TH'
+                hctx.font = fu(9)
+                hctx.fillStyle = mine === 0 ? '#e8f0fa' : '#9fc8e8'
+                hctx.fillText(`YOU ${mine + 1}${ord}  ${mine === 0 ? 'THE CUP IS YOURS' : `${rows[mine].pts} PTS`}`, W / 2, Math.round(H * 0.33))
+            }
+            hctx.textAlign = 'left'
+            drawStandingsTable(Math.round(H * 0.40))
+            hctx.textAlign = 'center'
+            if ((g.tick >> 5) % 5 < 3) { hctx.fillStyle = '#e8f0fa'; hctx.font = fu(10); hctx.fillText('TAP OR ANY KEY', W / 2, Math.round(H * 0.80)) }
             hctx.textAlign = 'left'
         }
 
@@ -1586,7 +1684,20 @@ export default function CometDriftHD() {
             // results (TIME climbed, place/SPLITS lied, karts drove behind the
             // scrim). Dismissal rebuilds via resetTo('attract') anyway.
             if (!live && g.end && st.screen === 'attract') { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame(0)); st.endT = 0; sparks.clear(); dust.clear(); streaks.clear() } }
-            if (live && g.end) { st.screen = 'end'; screenRef.current = 'end'; st.endT = 0; st.endAt = performance.now(); setPadOn(false); if (st.plan) { st.plan = false; setWatching(false) } /* #1637: the flag releases the seat — the prover's finish ends the route */ }
+            if (live && g.end) {
+                // #7660: under the cup the flag IS the race classification —
+                // GP's #1737 law: tally the live board, route to the standings
+                // break or the champion screen. The single-race flow is untouched.
+                if (cupOn) {
+                    tally(cup, g.karts.map((k) => ({ name: k.name, place: k.place })), COURSE.short)
+                    st.screen = cupDone(cup) ? 'cupfinal' : 'cupbreak'
+                    if (st.screen === 'cupfinal' && leaderName(cup) === 'COMET') audioController.playFanfare()
+                } else {
+                    st.screen = 'end'
+                }
+                screenRef.current = st.screen; st.endT = 0; st.endAt = performance.now(); setPadOn(false)
+                if (st.plan) { st.plan = false; setWatching(false) } /* #1637: the flag releases the seat — the prover's finish ends the route */
+            }
             spawnTick()
         }
 
@@ -1721,6 +1832,8 @@ export default function CometDriftHD() {
             drawHud()
             if (st.screen === 'attract') drawAttract()
             if (st.screen === 'end') drawEnd()
+            if (st.screen === 'cupbreak') drawCupBreak()
+            if (st.screen === 'cupfinal') drawCupFinal()
         }
 
         const cycleCourse = (dir) => {
@@ -1773,6 +1886,41 @@ export default function CometDriftHD() {
             setPadOn(screen === 'race')
         }
 
+        // #7660: arm/disarm the COMET CUP from the title (C key or the badge) —
+        // GP's #1737 law: toggling resets the cup, the badge keeps its state.
+        const toggleCup = () => {
+            cupOn = !cupOn
+            cup = makeCup()
+            audioController.playTone(cupOn ? 720 : 420, 0.07, 'square', 0.08)
+        }
+        // One leg of the grand prix. Leg 1 rides resetTo's seed law so ?seed=N
+        // still pins the field; later legs extend the seed by the race index —
+        // deterministic, so the whole cup replays from the base seed. HD rides
+        // the cup's course through the full 3D rebuild (meshes, tint, horizon)
+        // the way cycleCourse does — the track is geometry here, not just data.
+        const startCupRace = () => {
+            selectCourse(CUP.courses[Math.min(cup.raceIdx, CUP_RACES - 1)])
+            buildTrackMeshes()
+            applyCourseTint()
+            buildHorizon()
+            if (cup.raceIdx === 0) {
+                cupSeed0 = (seedFromQuery() ?? 0) >>> 0
+                resetTo('race')
+                return
+            }
+            Object.assign(g, makeGame((cupSeed0 + cup.raceIdx) >>> 0))
+            st.screen = 'race'; screenRef.current = 'race'
+            st.plan = false; st.endT = 0
+            setWatching(false) // #1637: a seat is one leg — the prover resets with the field
+            setAttractUi(false)
+            prevPlace = g.karts[0].place
+            camA = g.karts[0].a
+            camLift = 0
+            sparks.clear(); dust.clear(); streaks.clear()
+            setPadOn(true)
+            audioController.playSweep(300, 700, 0.12, 'square', 0.07)
+        }
+
         tapRef.current = (e) => {
             if (pausedRef.current) return
             if (st.screen === 'attract') {
@@ -1784,13 +1932,24 @@ export default function CometDriftHD() {
                 if (G && e && rect.width > 0 && rect.height > 0) {
                     const cx = (e.clientX - rect.left) / rect.width * cssW
                     const cy = (e.clientY - rect.top) / rect.height * cssH
+                    // #7660: the cup badge is its own target (GP's #1737 law) —
+                    // checked before the chevrons, in the free band under them.
+                    if (cupBadgeHit(hdBade(), cx, cy)) { audioController.init(); toggleCup(); return }
                     const hit = selectorHit(G, cx, cy)
                     if (hit === -1) { audioController.init(); cycleCourse(-1); return }
                     if (hit === 1) { audioController.init(); cycleCourse(1); return }
                 }
-                audioController.init(); resetTo('race')
+                audioController.init()
+                if (cupOn) startCupRace(); else resetTo('race')
             }
             else if (st.screen === 'end' && performance.now() - (st.endAt || 0) > 400) resetTo('attract')
+            // #7660: the cup panels advance on the same 400 ms dismissal law as
+            // the end screen — the break walks the next leg, the final resets
+            // the cup and rides home (the badge stays armed, GP's law).
+            else if ((st.screen === 'cupbreak' || st.screen === 'cupfinal') && performance.now() - (st.endAt || 0) > 400) {
+                if (st.screen === 'cupbreak') startCupRace()
+                else { cup = makeCup(); resetTo('attract') }
+            }
         }
 
         const kd = (e) => {
@@ -1799,13 +1958,27 @@ export default function CometDriftHD() {
             if (pausedRef.current) return
             if (st.screen === 'attract') {
                 if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { cycleCourse(e.code === 'ArrowRight' ? 1 : -1); return }
+                // #7660: C arms/disarms the grand prix from the title (GP's
+                // #1737 key law) — the race's drift-C and the title never share
+                // a screen, so one key carries both without a conflict.
+                if (e.code === 'KeyC') { audioController.init(); toggleCup(); return }
                 audioController.init()
-                resetTo('race')
+                if (cupOn) startCupRace(); else resetTo('race')
                 return
             }
             if (st.screen === 'end') {
                 st.endT++
                 if (performance.now() - (st.endAt || 0) > 400) resetTo('attract')
+                return
+            }
+            // #7660: the cup panels — same 400 ms dismissal law as the end
+            // screen; the break walks the next leg, the final resets the cup.
+            if (st.screen === 'cupbreak' || st.screen === 'cupfinal') {
+                st.endT++
+                if (performance.now() - (st.endAt || 0) > 400) {
+                    if (st.screen === 'cupbreak') startCupRace()
+                    else { cup = makeCup(); resetTo('attract') }
+                }
                 return
             }
             // #1637 WATCH: Y seats the certified autopilot (the same decide that
@@ -1829,6 +2002,7 @@ export default function CometDriftHD() {
                     `pos ${P.place}/${g.karts.length}  lap ${P.lap}/${LAPS}  v ${P.v.toFixed(2)}`,
                     `drift ${P.driftT} charge ${Math.round(P.charge)}  boost ${P.boostT}/tier ${P.boostTier}  spin ${P.spinT}`,
                     `sparks ${sparks.aliveCount} dust ${dust.aliveCount} streaks ${streaks.aliveCount}  fov ${camera.fov.toFixed(1)}  tick ${g.tick}`,
+                    ...(cupOn ? [`cup ARMED  leg ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}  leader ${leaderName(cup) || '--'}`] : []),
                 ]
             },
             actions: [
@@ -1909,6 +2083,18 @@ export default function CometDriftHD() {
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
             setPlan: (v) => { st.plan = !!v },
             course: () => COURSE.id,
+            // #7660: the cup probe — the check drives real KeyC/tap events and
+            // reads the logical state (GP's cometcupplay reads t.cup() the same
+            // way: the picture must match the classification).
+            cup: () => ({
+                on: cupOn, raceIdx: cup.raceIdx, done: cupDone(cup), leader: leaderName(cup),
+                pts: { ...cup.pts },
+                standings: standings(cup),
+                results: cup.results.map((r) => ({ course: r.course, top: r.board[0].name })),
+            }),
+            // #7660: the badge geometry as DRAWN — the check samples exactly
+            // where the pill rides (the picture must match the logical state).
+            cupBadge: () => hdBade(),
             setCourse: (id) => { selectCourse(id); buildTrackMeshes(); applyCourseTint(); buildHorizon(); Object.assign(g, makeGame(0)); camA = g.karts[0].a; return COURSE.id },
             cycleCourse: (dir) => { cycleCourse(dir | 0); return COURSE.id },
             best: () => st.best,
