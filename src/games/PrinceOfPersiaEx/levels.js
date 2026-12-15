@@ -11,6 +11,12 @@
 //   B  hanging banner (cloth simulated from its top row — no collision)
 //   G  guard post (stage 2b of #7243): a guard stands on the floor below it
 //      (same convention as P and E) and patrols from there — steel only
+//   S  the shadow's seep-in (stage 4 slice 2 of #7243): the shadow stands on
+//      the floor below it (same convention as P and E) and re-enacts the
+//      prince's moves SHADOW_DELAY ticks late. A court with an S is the LAIR:
+//      its walk row is flat BY LAW (parse enforces — the shadow can neither
+//      jump nor climb, so its court must be walkable by re-enactment), and
+//      its door answers only the merge (the court carries `merge: true`)
 //   r  red flask (stage 3 slice 1 of #7243): drink to restore one heart,
 //      capped at maxHP — the 1989 rebuild's teaching item
 //   +  large red flask: +1 to maxHP AND one heart restored — the reward item
@@ -33,8 +39,9 @@
 // The flasks' other brothers are honest cuts: the EX grid is one floor thick
 // with no water, so 'f' (fire aura) and 'u' (water reverse) have no EX home
 // yet. The courts grew with the stages — the spike walk and the broken span
-// arrived in stage 4 slice 1 (six courts now); the Shadow, Jaffar, the mouse
-// and the hour's full twelve-level run remain later stage-4 slices.
+// arrived in stage 4 slice 1, and the shadow's lair in stage 4 slice 2 (seven
+// courts now); Jaffar, the mouse and the hour's full twelve-level run remain
+// later stage-4 slices.
 //
 // Rooms (stage 3 slice 2 of #7243): every court is two rooms of ROOM_W
 // columns, joined at the centre column — the doorway. The walk row stays
@@ -167,6 +174,31 @@ const RAW = [
             '########################.......#########',
         ],
     },
+    {
+        // stage 4 slice 2 of #7243: the seventh court — the shadow's lair.
+        // Three rooms of flat masonry: the shadow re-enacts the prince's
+        // moves and can neither jump nor climb, so the lair's walk row is
+        // flat BY LAW (parse enforces it: no spikes, no holes, no ledges on
+        // the path — a shaft would kill the shadow mid-story). 'S' at column
+        // 1 seeps the silhouette into the court mouth, four tiles behind the
+        // prince; the red flask mid-room-1 is the phantom drink (the shadow
+        // drinks even what you have already); the exit stands in room 2, and
+        // the lair's door answers only the merged prince (`merge: true`).
+        name: "THE SHADOW'S LAIR",
+        merge: true,
+        rows: [
+            '............................................................',
+            '......B...................B...................B.....',
+            '............................................................',
+            '............................................................',
+            '..........T...................T...................T.........',
+            '............................................................',
+            '............................................................',
+            '............................................................',
+            '.S...P........................r.........................E...',
+            '############################################################',
+        ],
+    },
 ]
 
 export const LEVEL_COUNT = RAW.length
@@ -185,6 +217,7 @@ export function parse(def) {
     const mirrorEnds = []
     let start = { c: 1, r: H - 2 }
     let exit = { c: W - 2, r: H - 2 }
+    let shadowStart = null
     for (let r = 0; r < H; r++) {
         const line = rows[r]
         for (let c = 0; c < W; c++) {
@@ -197,6 +230,7 @@ export function parse(def) {
             else if (ch === 'T') torches.push({ c, r })
             else if (ch === 'B') banners.push({ c, r })
             else if (ch === 'G') guards.push({ c, r })
+            else if (ch === 'S') shadowStart = { c, r }
             else if (ch === 'r' || ch === '+' || ch === 'b') pots.push({ c, r, type: ch })
             else if (ch === 'm') mirrors.push({ c, r, to: null })
             else if (ch === 'M') mirrorEnds.push({ c, r })
@@ -215,6 +249,10 @@ export function parse(def) {
         if (gd.r + 1 >= H || solid[(gd.r + 1) * W + gd.c] !== 1) {
             throw new Error(`level ${def.name}: guard has no floor under it`)
         }
+    }
+    // the shadow seeps in where the prince does — on the floor below (stage 4 slice 2)
+    if (shadowStart && (shadowStart.r + 1 >= H || solid[(shadowStart.r + 1) * W + shadowStart.c] !== 1)) {
+        throw new Error(`level ${def.name}: shadow has no floor under it`)
     }
     // a flask sits on the walkable row — on the floor below it, like P/E/G
     // (stage 3 slice 1: the 1989 rebuild's potions stand where the prince walks)
@@ -259,7 +297,27 @@ export function parse(def) {
             throw new Error(`level ${def.name}: doorway at column ${col} has no floor under it`)
         }
     }
-    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, nRooms }
+    // stage 4 slice 2: the shadow's lair. The shadow re-enacts the prince's
+    // moves and can neither jump nor climb — so the lair's path must be
+    // walkable by re-enactment: the walk row (H-2) carries no spikes and no
+    // stone (no ledges to catch), and the floor row (H-1) is whole (no
+    // bottomless shafts — a shaft is the shadow's death, and a shadow dead
+    // mid-story breaks the lair's ending). Fail loudly, as ever.
+    if (shadowStart) {
+        const walk = rows[H - 2] || ''
+        for (let c = 0; c < W; c++) {
+            const ch = walk[c] || '.'
+            if (ch === '^' || ch === '#') {
+                throw new Error(`level ${def.name}: the lair's walk row must be flat — '${ch}' at column ${c}`)
+            }
+        }
+        for (let c = 0; c < W; c++) {
+            if (solid[(H - 1) * W + c] !== 1) {
+                throw new Error(`level ${def.name}: the lair's floor row must be whole — hole at column ${c}`)
+            }
+        }
+    }
+    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, shadowStart, merge: !!def.merge, nRooms }
 }
 
 export const LEVELS = RAW.map(parse)
