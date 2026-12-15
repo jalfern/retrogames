@@ -225,6 +225,10 @@ jobs:
       # game is unheld; the scout record's shape is validated here. Node-only.
       - run: npm run scoutcheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #7557: forge squads — the fence invariants (planner, stage pickers,
+      # claim gate, CLI) proven against fixtures, the wiring pinned. Node-only.
+      - run: npm run squadcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run sleepwatchcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run watchsoakcheck
