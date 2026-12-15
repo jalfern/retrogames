@@ -540,6 +540,39 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#7588 heatPlaces lists one place per heat, last matches lastHeatPlace',
         g.heatPlaces.length === HEATS && g.heatPlaces.every((pl) => pl >= 1 && pl <= 6) && g.heatPlaces[HEATS - 1] === g.lastHeatPlace)
 }
+{ // #7764: the field is real — DNF riders classify by progress and bank
+    const g = autopilot(makeGame('race'))
+    ok('#7764 every rider holds points after the tournament', g.standings.every((v) => v > 0))
+    ok('#7764 the standings pay the full table every heat',
+        g.standings.reduce((a, b) => a + b, 0) === PLACE_PTS.reduce((a, b) => a + b, 0) * HEATS)
+    ok('#7764 the champion still beats the classified field', g.standings[0] === PLACE_PTS[0] * HEATS)
+}
+{ // #7764 unit: finishers keep their line books, DNFs take the next places by s
+    const g = makeGame('race'); run(g, 181); clear(g)
+    const finishS = g.course.finish * DS
+    g.riders[1].s = finishS + 1; step(g, {})
+    const p = g.riders[0]; p.s = finishS + 1; step(g, {})
+    ok('#7764 the player finished second here', g.phase === 'heatEnd' && g.standings[0] === PLACE_PTS[1])
+    g.phase = 'heatEnd'; g.heatT = 240
+    g.riders[2].s = 900; g.riders[3].s = 800; g.riders[4].s = 700; g.riders[5].s = 600
+    step(g, {})
+    ok('#7764 DNFs classify by progress, after the finishers',
+        g.standings[2] === PLACE_PTS[2] && g.standings[3] === PLACE_PTS[3] && g.standings[4] === PLACE_PTS[4] && g.standings[5] === PLACE_PTS[5]
+        && g.riders[2].place === 3 && g.riders[5].place === 6)
+    ok('#7764 finishers keep their line books', g.standings[1] === PLACE_PTS[0] && g.riders[1].place === 1)
+}
+{ // #7764: a classified rider crossing during the pause does not double-book
+    const g = makeGame('race'); run(g, 181); clear(g)
+    const finishS = g.course.finish * DS
+    const p = g.riders[0]; p.s = finishS + 1; step(g, {})
+    g.phase = 'heatEnd'; g.heatT = 240
+    step(g, {})
+    const booked = g.standings[1]
+    ok('#7764 MAC classified second at the line', booked === PLACE_PTS[1] && g.riders[1].classified === true)
+    g.riders[1].s = finishS + 1
+    step(g, {})
+    ok('#7764 a classified rider crossing late does not double-book', g.standings[1] === booked)
+}
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {
         const g = makeGame('race', seed)
