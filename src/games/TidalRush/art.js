@@ -499,7 +499,7 @@ void main(){
         group.add(mkHill(Math.cos(a) * (R + (i % 3) * 24), Math.sin(a) * (R + (i % 2) * 30), r, r * (0.35 + ((i * 53) % 40) / 90), i % 3 === 0, i))
     }
     // the shore the start line's bay turns past (#7689): a lighthouse on a rock
-    // point, a pier reaching off the beach arc and two huts behind it — the
+    // point, a pier reaching off the beach arc and two huts at its waterline — the
     // landmark a player reads against when the course turns, and the roofline
     // the empty horizon was missing. Slim and the tallest thing on the skyline,
     // so it reads as a landmark and not as one more headland.
@@ -538,30 +538,54 @@ function makeShore(a0, R) {
     add(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 8), lambert(0x2a3138, { emissive: 0xffc46b, emissiveIntensity: 0.85 })), 27.6)
     add(new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.8, 8), lambert(0xb8402f)), 29.6)
     g.add(tower)
-    // pier off the beach arc: deck + piles reaching into the water
+    // pier off the beach arc: deck + piles reaching into the water. It used to
+    // stand inside the beach dome's own footprint (#7693) — the dome is a
+    // 26-radius hill centred on this azimuth, so a deck at y=1.1 sat buried
+    // in its slope and the bay camera read nothing. It launches from the
+    // waterline now: the seaward half of the deck crosses open water in front
+    // of the slope, wide enough to carry a railing that draws a line against
+    // the distance haze. It runs ALONG the beach, not out from it: radial meant
+    // the bay camera looked straight down the deck and read a post, not a pier.
+    const pa = a0 + 0.17, pr = R - 27
     const pier = new THREE.Group()
-    pier.position.set(dirX * (R - 2), 0, dirZ * (R - 2))
-    pier.rotation.y = rotY
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 24), lambert(0x8a6a48))
+    pier.position.set(Math.cos(pa) * pr, 0, Math.sin(pa) * pr)
+    pier.rotation.y = -pa
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.4, 24), lambert(0x9a7a52))
     deck.position.y = 1.1
     pier.add(deck)
+    for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 23), lambert(0xe8e2d2))
+        rail.position.set(side * 2.0, 2.3, 0)
+        pier.add(rail)
+        for (let i = 0; i < 5; i++) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.2, 0.16), lambert(0x6b4f36))
+            post.position.set(side * 2.0, 1.7, -10 + i * 5)
+            pier.add(post)
+        }
+    }
     for (let i = 0; i < 6; i++) {
         const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.4, 6), lambert(0x6b4f36))
         pile.position.set(0, 0.1, -10 + i * 4)
         pier.add(pile)
     }
     g.add(pier)
-    // two huts behind the beach
-    for (const [da, dr, w, wall] of [[-0.05, 4, 3.6, 0xd9cdb2], [0.06, 7, 2.8, 0xc9bda2]]) {
+    // two beach huts on the waterline. Behind the dome they stood on the far
+    // side of the ridge the bay camera never sees (#7693); on the visible face
+    // at the sand band they read as rooflines against the slope — bigger,
+    // brighter-walled, darker-roofed, door facing the bay.
+    for (const [da, rad, w, wall] of [[-0.09, R - 24, 5.2, 0xe8dcc2], [0.045, R - 22.5, 4.4, 0xd9cdb2]]) {
         const hut = new THREE.Group()
         const ha = a0 + da
-        hut.position.set(Math.cos(ha) * (R + dr), 0, Math.sin(ha) * (R + dr))
+        hut.position.set(Math.cos(ha) * rad, 2.0, Math.sin(ha) * rad)
         hut.rotation.y = rotY + da
-        const body = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, w * 0.85), lambert(wall))
-        body.position.y = 1.2
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, 3.0, w * 0.85), lambert(wall))
+        body.position.y = 1.5
         hut.add(body)
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 1.5, 4), lambert(0xa8503c))
-        roof.position.y = 3.1
+        const door = new THREE.Mesh(new THREE.BoxGeometry(w * 0.3, 1.8, 0.12), lambert(0x4a3a2c))
+        door.position.set(0, 0.9, -w * 0.425 - 0.06)
+        hut.add(door)
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 2.0, 4), lambert(0x9c4632))
+        roof.position.y = 4.0
         roof.rotation.y = Math.PI / 4
         hut.add(roof)
         g.add(hut)
