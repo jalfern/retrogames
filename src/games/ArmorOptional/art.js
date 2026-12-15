@@ -498,6 +498,7 @@ export function paintWorld(ctx, gs, tick, camX) {
         if (!s.alive) continue
         if (s.x < x0 - 16 || s.x > x1 + 16) continue
         if (s.kind === 'leaper') paintLeaper(ctx, s, camX)
+        else if (s.kind === 'shrike') paintShrike(ctx, s, camX)
         else paintSpiker(ctx, s, camX)
     }
     // the holy light rides BEHIND the knight (slice 2) — and it blinks out in
@@ -831,6 +832,61 @@ function paintLeaper(ctx, s, camX) {
     // the eye slit — it GLARES in the wind-up beats
     ctx.fillStyle = wind ? '#f88080' : '#f04040'
     ctx.fillRect(sx + (dir > 0 ? 3 : -5) + shX, sy + 1, 2, 3)
+}
+
+// The shrike (slice 17): the fourth kind — a bird of prey of dark iron
+// wheeling in the crown band. Where the needle walks and the bound leaps,
+// the shrike WHEELS: the hooded wedge rides the sim's pure wheel phase, the
+// wings beat on the act's clock (animT rides the march — law 4's
+// no-ice-skating), and the wake is cloth that obeys — the sash's language
+// at bird scale. The shell runs darker than the bound's cold steel (the sky
+// is farther from the moon); the moon's glint on the leading edge is the one
+// highlight; the eye keeps the cast's threat red — family language; the
+// silhouette and the shell carry the species.
+function paintShrike(ctx, s, camX) {
+    const sx = Math.round(s.x - camX)
+    const sy = Math.round(s.y)
+    const dir = s.dir > 0 ? 1 : -1
+    const SHELL = '#2c3444'  // dark iron — the sky kind is farther from the moon
+    const PLATE = '#4c5a70'  // the moon's glint on the leading edge
+    const SHADE = '#1c2230'  // the underside against the indigo band
+    const WING = '#38445a'   // the wing membrane, between shell and glint
+    // the wing beat: two frames — upstroke (tips above, swept back) or
+    // downstroke (tips below). The beat rides animT: the act's quickened
+    // march quickens the wings too.
+    const beat = (s.animT >> 2) % 2
+    // the wake: two segments trailing, lagging on a slow sine — cloth that
+    // obeys, drawn behind the body
+    const w1 = Math.round(Math.sin(s.animT * 0.25) * 1.5)
+    ctx.fillStyle = SHADE
+    ctx.fillRect(sx - dir * 7 - (dir > 0 ? 1 : 0), sy + 2 + w1, 2, 1)
+    ctx.fillRect(sx - dir * 10 - (dir > 0 ? 1 : 0), sy + 3 - w1, 2, 1)
+    // the wings — angular ink swept back from the shoulder
+    ctx.fillStyle = WING
+    if (beat === 0) {
+        ctx.fillRect(sx + (dir > 0 ? -5 : 0), sy - 4, 5, 2)
+        ctx.fillRect(sx + (dir > 0 ? -9 : 4), sy - 6, 5, 2)
+    } else {
+        ctx.fillRect(sx + (dir > 0 ? -5 : 0), sy + 2, 5, 2)
+        ctx.fillRect(sx + (dir > 0 ? -9 : 4), sy + 4, 5, 2)
+    }
+    // the hooded wedge: shade underside, shell core, the glint on top
+    ctx.fillStyle = SHADE
+    ctx.fillRect(sx - 4, sy + 2, 8, 1)
+    ctx.fillStyle = SHELL
+    ctx.fillRect(sx - 4, sy - 1, 8, 3)
+    ctx.fillStyle = PLATE
+    ctx.fillRect(sx - 3, sy - 2, 6, 1)
+    // the hood's crest, forward over the eye
+    ctx.fillStyle = SHELL
+    ctx.fillRect(sx + (dir > 0 ? 2 : -4), sy - 3, 2, 2)
+    // the beak — a bright tip leading the wheel
+    ctx.fillStyle = '#78889c'
+    ctx.fillRect(sx + (dir > 0 ? 4 : -6), sy, 2, 1)
+    ctx.fillRect(sx + (dir > 0 ? 6 : -7), sy, 1, 1)
+    // the eye — the cast's threat red, lit through the wheel
+    ctx.fillStyle = '#f04040'
+    ctx.fillRect(sx + (dir > 0 ? 1 : -3), sy - 1, 2, 2)
 }
 
 // The torch in flight: a spinning brand with a live flame at its head.

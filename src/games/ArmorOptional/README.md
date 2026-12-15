@@ -24,12 +24,20 @@
   beat is a squash with the eye DIMMED, because the landing beat is the
   torch's window. The eye keeps the cast's threat red — family language; the
   silhouette and the shell carry the species.
+- **The shrike (slice 17):** dark iron — darker and bluer than the bound's
+  cold steel, the sky kind sits farther from the moon; a hooded wedge with a
+  bright beak leading the wheel, angular ink wings swept back from the
+  shoulder, and a two-segment wake trailing on a slow sine (cloth that
+  obeys, drawn behind the body). The wing beat is two frames riding the
+  act's quickened march — the sky keeps pace with the rampart even while its
+  altitude keeps its own clock. The eye is the cast's threat red, lit through
+  the wheel: family language, but the silhouette is the only one that hangs.
 - **Must not look like:** CAPSULE CHAIN and CRATER HOP — the nearest shelf
   neighbours, small faceless figures adrift on a navy field. Ours is one named
   knight in profile, one saturated heraldic accent, cloth that obeys physics,
   and a torch flame as light source.
-- **Ours:** the knight, the rampart, the keeper and the bound are invented
-  here; the bare state is a tunic-clad man, not a borrowed hero.
+- **Ours:** the knight, the rampart, the keeper, the bound and the shrike are
+  invented here; the bare state is a tunic-clad man, not a borrowed hero.
 
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
 scale — our own cast, our own rampart, our own lines (#7417, slices 1–10). The
@@ -123,7 +131,14 @@ committed table) and rides ×2.02/×1.96 and ×1.78-×1.84 downward as-is. The
 next honest step is ×2.14, UNPROVEN — and it carries a float tail (1 +
 0.06·19 = 2.1399999999999997, not the literal 2.14): the next rise must
 measure float-exactness first, then re-probe contact-aware and author its own
-table.
+table. Slice 17 adds **the shrike** (#7753 item 2): the fourth kind, the SKY
+kind — one authored shrike joins per act from act 2, west to east, band-locked
+in the crown band the jump arc's apex rides through, so it threatens exactly
+at jump apex and the walkway beneath stays safe ground. It wheels on a pure
+cycle — no RNG anywhere — on its own clock that never scales with the march,
+and only a jump-throw or a platform-throw can bite it: the kill is the climb.
+The bar is re-calibrated to RUN 23000 — the same sixteen acts, measured: the
+sky threads, or the bar goes red.
 
 ## Engine
 
@@ -132,7 +147,8 @@ table.
   is wearing), the arcing one-torch law (g = 0.155/tick², the next throw waits
   for the last to land or expire), the fixed stage (three ground segments, two
   pits, three platforms, the authored cast — five ground needles on patrols,
-  one ledge watch per act, one bound per act (slice 11) — the gate at x=744),
+  one ledge watch per act, one bound per act (slice 11), one shrike per act
+  from act 2 (slice 17) — the gate at x=744),
   the run clock (monotonic across the act's restart), and the fx event queue
   the shell drains for juice. `stateHash` covers sim truth only.
 - Slice 2's laws, on top: three **warning bells** authored above the three
@@ -437,6 +453,35 @@ table.
   stay byte-identical and every pin stays green. The pots consume no `nextRand`
   (the gs.rng stream is untouched), and `stateHash` mixes the pot alive flags
   but not the fx queue. Bells remain the only **item** surface.
+- Slice 17's laws, on top — **the fourth kind: THE SHRIKES** (#7753 item 2).
+  One authored shrike joins per act from act 2, west to east (law 4's shape,
+  law 3's authoring — the bands are literal, seed-independent: 180-280 over
+  the first bell, 380-500 over the second, 620-730 over the third), band-locked
+  in the **crown band**: the height band the jump arc's apex rides through
+  (Euler apex ≈ 132.7, the contact window ±14), so the shrike threatens the
+  knight exactly at jump apex — a standing or walking knight passes under it
+  safely (|y − 190| ≥ 63 ≥ 14 always; the threat is jump timing, not ground
+  presence). The wheel is a pure phase: y = 121 + 6·sin(wheel), the phase
+  seeded by the authored x and advancing 0.09 rad/tick — no RNG anywhere, the
+  sky is authored. The shrike keeps its own clock: its ground speed (0.9
+  px/tick) never scales with the march (the leaper's law), so the band stays
+  honest, learnable geometry at every act. The bite law makes the kill the
+  climb: the band sits above the ground throw's peak (y≈166 — a ground needle
+  can never reach it), so only a jump-throw (peak ≈106) or a platform throw
+  (peak ≈124) bites — 350 points, the iron-and-red burst. The bands stay west
+  of the gate and clear of the pit apex zones (the pit jumps are
+  position-triggered — apex ≈ x 314.5 / 574.5, tier-invariant — and the hold
+  law never holds them, so the sky must not cover a forced jump). The planner
+  grows `jumpCrossesShrike` — an Euler-exact forward simulation of the arc and
+  the wheel, predicted with the sim's OWN four lines (the prediction never
+  lies about the sky) — and the skyHold clause holds spiker-triggered jumps
+  whose apex rides through a live shrike's corridor; pit jumps never ask.
+  `stateHash` mixes the shrike's y and wheel; the yard phase freezes the sky
+  like every other foe. RUN rises 22500 → 23000: the hold law costs the run
+  ~100 ticks by act 16 (clear#16's transition moved to tick 22451, its clear
+  phase completing at 22601 — the window's old edge landed inside the
+  sixteenth clear), and the bar is re-calibrated: the same sixteen acts,
+  measured contact-aware, zero hits, ledger untouched.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -456,6 +501,10 @@ table.
   maneuvers run on clones of the live state through the REAL step()/plan(),
   and the first that reaches the gate clean takes over — but only when the
   default plan would take a hit or die, so a zero-hit act can never trip it.
+  Slice 17 adds **the sky hold**: a spiker-triggered jump whose apex rides
+  through a live shrike's corridor does not go — the arc is solved against the
+  shrike's own clock, Euler-exact (`jumpCrossesShrike`); pit jumps never ask,
+  being position-triggered and tier-invariant.
 - `art.js` — the look: 256×224 pixel ink (fillRect + pixel discs only), our
   own 3×5 HUD font, the knight drawn from the feet up (plated vs. the red
   tunic — the peel is legible at a glance), the signature collapse (#7505:
@@ -603,11 +652,14 @@ npm run lint:armoroptional
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.
-- **Three kinds deep** — the needle (ground and ledge), the bound and the
-  keeper; nothing flies, and the bound is the only foe that moves vertically.
-  (The bells gave the platforms a reason to exist, the watches put them to
-  work, and the bounds guard the gate approach — but the rampart is still
-  one flat run.)
+- **Four kinds deep** — the needle (ground and ledge), the bound, the shrike
+  and the keeper. The shrike (#7753 item 2) took the sky's seat — the bells
+  gave the platforms a reason to exist, the watches put them to work, the
+  bounds guard the gate approach, and the rampart's stone carries five depths
+  of its own (#7772, item 1) — but the sky is a band, not a domain: one
+  wheeling foe per act that threatens only at the jump apex. Nothing strikes
+  the knight who simply walks; the vertical dimension is a timing lesson, not
+  a pressure.
 - **The bells are the only item surface** — the polish pass added four hidden
   smashable pots, but they are a SCORE surface, not an item surface, and that
   is a law: the march path is proven geometry, so a gift pot there would be

@@ -118,6 +118,12 @@ export const SFX = {
         { k: 'tone', f: 78, d: 0.09, w: 'sine', v: 0.24 },
         { k: 'noise', d: 0.06, v: 0.14 },
     ],
+    // slice 17: the shrike's fall — a tearing screech over the wind's cut
+    // (the sky kind's voice: higher and thinner than the pop's slam)
+    shrikedie: [
+        { k: 'sweep', f0: 880, f1: 220, d: 0.16, w: 'sawtooth', v: 0.16 },
+        { k: 'fnoise', d: 0.07, v: 0.12, freq: 2400 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)
