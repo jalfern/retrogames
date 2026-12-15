@@ -10,6 +10,7 @@ export const MESSAGES = [
     'Clear a wave and the CHRONO RING opens — fly through it.',
     'The ring reborns you as TERN: faster, slicker, a rapid cannon.',
     'One hop. Era II is the Mach Years — era III is still a rumor.',
+    'A rival can fly this sky: PRESS 2 to duel the CPU, PRESS 3 for two pilots, one keyboard.',
 ]
 
 export const PRESS = 'PRESS ANY KEY · TAP TO FLY'

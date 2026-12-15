@@ -9,15 +9,18 @@ import { W, H, ERAS, wrap, wrapDelta, torusDist } from './sim.js'
 const TAU = Math.PI * 2
 
 // Where the hornet will be when the bolt arrives (simple lead, capped).
-function leadPoint(gs, h, boltSpeed) {
-  const d = torusDist(gs.player.x, gs.player.y, h.x, h.y)
+function leadPoint(gs, ship, h, boltSpeed) {
+  const d = torusDist(ship.x, ship.y, h.x, h.y)
   const t = Math.min(d / boltSpeed, 40)
   return { x: wrap(h.x + h.vx * t, W), y: wrap(h.y + h.vy * t, H) }
 }
 
-export function plan(gs) {
+// One brain, any airframe (#7476 item 8): `ship` is the craft this pad flies —
+// the player by default, the duel rival when the CPU drives it. A pure
+// function of the sim state, so a duel replays from seed + both pad streams.
+export function plan(gs, ship = gs.player) {
   const pad = { up: false, down: false, left: false, right: false, a: false }
-  const p = gs.player
+  const p = ship
   if (gs.end || !p.alive || p.respawnIn > 0) return pad
   const era = ERAS[gs.era]
 
@@ -46,7 +49,7 @@ export function plan(gs) {
     tx = gs.ring.x
     ty = gs.ring.y
   } else if (nearest) {
-    const aim = leadPoint(gs, nearest.h, era.boltSpeed)
+    const aim = leadPoint(gs, p, nearest.h, era.boltSpeed)
     tx = aim.x
     ty = aim.y
   } else {
@@ -73,7 +76,7 @@ export function plan(gs) {
 
   // Fire when the nose is on the nearest hornet's lead point.
   if (nearest && nearestD < 150) {
-    const aim = leadPoint(gs, nearest.h, era.boltSpeed)
+    const aim = leadPoint(gs, p, nearest.h, era.boltSpeed)
     const want = Math.atan2(wrapDelta(aim.y - p.y, H), wrapDelta(aim.x - p.x, W))
     let diff = want - p.heading
     while (diff > Math.PI) diff -= TAU
