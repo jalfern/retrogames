@@ -112,6 +112,11 @@ takeoff throws OVER.
     and rail exits pay on the way out; a crash forfeits silently. The cap is
     what keeps Showoff farmable-proof. The planner is cold (it never emits ↓),
     so CPU/attract/WATCH lines are byte-identical — pinned by 15 ssxcheck gates.
+14. The clock counts (#7580): `fmtTime` takes SECONDS — the HUD feeds it
+    `g.heatT / 60` — and reads `m:ss.hh`: minutes roll at 60, hundredths stay
+    0–99, negatives clamp to zero. The old body read the same input as ticks,
+    which swept whole seconds through the hundredths field and never rolled a
+    minute; a heat could not show `1:00`. Pinned by nine ssxcheck gates.
 
 ## The hero rider (#548)
 
@@ -611,6 +616,27 @@ gate-hole push-out in `cloudPlan` and exactly one gate ("the gate hole holds")
 goes red; restore → 257 green.
 
 ## Honest gaps (filed as the polish pass)
+
+### Scout #7294 (forge slot e, 2026-12-15) — played session: attract, desktop
+run legs, phone-size legs, against SSX (2000) and the docs/ART.md bar
+
+- **A heat ends in silence: no standings anywhere.** The four-second interlude
+  between heats (`heatEnd`, "the rest of the field rides out while the
+  standings breathe") renders no overlay at all, and the final screen collapses
+  the tournament to one line (`MOUNTAIN CHAMPION — 10 standings points · best
+  finish P1`); the 10/7/5/3/2/1 table rule 6 promises is shown per heat or at
+  the end nowhere. A player finishes a race never seeing where the field
+  placed. Open.
+- **The boost meter is an unlabeled grey pill.** The bottom-centre bar is the
+  only place the trick meter lives; at rest it is a bare grey pill with no
+  label anywhere near it, and the only text (`OVER!!`) appears at 100. A new
+  player cannot tell what fills or what it is for until the meter first fills.
+  Open.
+- **The race clock never timed the heat** — WRONG, not missing: `fmtTime` read
+  its input as ticks while the HUD fed seconds, so the clock swept integer
+  seconds through the hundredths field (`0:00.59 → 0:01.00`) and never rolled a
+  minute on any heat. **CLOSED by #7580**: `fmtTime` now takes seconds and
+  reads `m:ss.hh` (rule 14), nine ssxcheck gates, mutation-proved by hand.
 
 - **DISCLAIMER** (design, #3901): manuals are a player verb by choice — the
   planner predates #547's scrub and never emits ↓, so the rival field and the

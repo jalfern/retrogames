@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview } from '../src/games/SSX/sim.js'
+import { makeGame, step, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime } from '../src/games/SSX/sim.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -1593,6 +1593,29 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     const s0 = g2.riders[0].s
     step(g2, decide(g2, g2.riders[0]))
     ok('#1624 watch ticks idle through the start lights', g2.phase === 'count' && g2.riders[0].s === s0 && g2.tick === 1)
+}
+
+// ---- #7580: the race clock times the heat — fmtTime takes SECONDS ------------
+{
+    ok('#7580 fmtTime(0) reads 0:00.00', fmtTime(0) === '0:00.00')
+    ok('#7580 fmtTime(5.84) reads 0:05.84', fmtTime(5.84) === '0:05.84')
+    ok('#7580 fmtTime(60) rolls the minute', fmtTime(60) === '1:00.00')
+    ok('#7580 fmtTime(65.3) reads 1:05.30', fmtTime(65.3) === '1:05.30')
+    ok('#7580 fmtTime(90) reads 1:30.00', fmtTime(90) === '1:30.00')
+    ok('#7580 fmtTime(3599.99) reads 59:59.99', fmtTime(3599.99) === '59:59.99')
+    ok('#7580 fmtTime clamps negatives to 0:00.00', fmtTime(-3) === '0:00.00')
+    // The HUD contract: the clock element is fed SECONDS (heatT ticks / 60) —
+    // the old body read that input as ticks and swept seconds through the
+    // hundredths field, so the clock never rolled a minute.
+    const idx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#7580 the HUD feeds fmtTime seconds (g.heatT / 60)', /fmtTime\(g\.heatT \/ 60\)/.test(idx))
+    // The sim side: a minute of run ticks reads one minute on the clock.
+    // (No-input input rides ~400 m in 60 s — the heat cannot reload inside the
+    // gate, and heatT++ runs before any crash handling.)
+    const g = makeGame('race')
+    while (g.phase === 'count') step(g, {})
+    run(g, 3600)
+    ok('#7580 a minute of run ticks reads 1:00.00', g.heatT === 3600 && fmtTime(g.heatT / 60) === '1:00.00')
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
