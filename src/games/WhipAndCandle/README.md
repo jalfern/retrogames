@@ -1,4 +1,4 @@
-# WHIP & CANDLE (#7415, slices 1–4)
+# WHIP & CANDLE (#7415, slices 1–5)
 
 **Graymount Keep**, two halls deep. You are the last Vigil-keeper; the
 bonewright lit the keep's candles for itself in the Gate Hall, and the Iron
@@ -26,8 +26,9 @@ not from its siblings:
   out of the firelight and into the keep's cold heart.
 - **Accents carry meaning, nothing decorative is neon**: flame = fire and
   candle, violet = the curse, red = hearts, bone-white = the dead, iron-grey
-  = the Knight. Charge tiers keep their leather → gold → violet ramp — that
-  is gameplay, not decoration.
+  = the Knight, sand-gold + pale glass = the hourglass and spent time (never
+  the curse's violet). Charge tiers keep their leather → gold → violet ramp —
+  that is gameplay, not decoration.
 
 ## Engine notes
 
@@ -38,7 +39,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants five sim mutants the audits must kill.
+  `--mutate` plants eight sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -62,6 +63,18 @@ not from its siblings:
   on his own floor and a **high arc** (`KNIGHT_ARC_HIGH`) at one above him —
   the gallery is not safe, it is only safer. Neither throws point-blank; the
   arc needs room, and that stance is what the autopilot's charge gate reads.
+- **The hourglass slows time** (slice 5): a cracked sconce on the Gate Hall
+  ledge (`NICHE`) hides one charge per run; any whip tier or dagger breaks it
+  and the glass drops like any drop (room-locked, same pickup promise). ↓+B
+  on the ground with a charge in hand **flips** it — no jump, and
+  `hallHold(gs)` (one expression) gates the torch clock, `stepFoes` and
+  `stepProjectiles` to every other tick for `GLASS_TICKS` (420 ≈ 7 world
+  seconds). The keeper and his own daggers never slow — the glass is his to
+  spend, not the world's. `slowT` counts real ticks, so it expires through
+  death and transitions; the niche stays broken across respawn, and continue
+  clears a dropped glass but keeps the banked charge. No score for scenery —
+  the glass is the prize. The autopilot never touches it: the ledger stays
+  exactly 1650.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -71,11 +84,12 @@ not from its siblings:
   `stepProjectiles` tick for tick), gated charges, wall-aware retreat, stair
   discipline. It clears both halls in 1590 ticks with the ledger exactly
   1650 — the demo and the winnability proof are the same run.
-- **Sensitivity**: the check's mutant leg plants five sim bugs (the descent
+- **Sensitivity**: the check's mutant leg plants eight sim bugs (the descent
   never swaps, a heart banks from any hall, the crumble never ends, lives are
-  infinite, the candle never breaks) and demands the audits fail; test 6
-  arms the autopilot against a 60-hp Iron Knight and demands the run does
-  NOT clear. The check proves it can fail.
+  infinite, the candle never breaks, the dagger never spends hearts, the flip
+  never spends the glass, the hall never slows) and demands the audits fail;
+  test 6 arms the autopilot against a 60-hp Iron Knight and demands the run
+  does NOT clear. The check proves it can fail.
 - Shell: Karateka-pattern (`index.jsx`) — one RAF loop, `contractHoldsLoop`
   gate, `topHud: true` (the game owns the top band, chrome pills recede,
   #4715), `footer: 'none'`, plus the continue countdown on the over screen.
@@ -95,19 +109,21 @@ not from its siblings:
 | ↓ (on the floor) | crouch — planted, no walking; the descend gate needs you standing |
 | SPACE / A | whip — tap to lash, **hold to charge** (3 tiers) |
 | ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc); at 0 hearts this is the crouch-whip, normal charge tiers |
+| ↓ + B | **flip the hourglass** — spends a banked charge: no jump, the hall runs at half rate for ~7 world-seconds (clock included) |
 | X / B | jump (onto the ledge where the bonewright stands) |
 | ? | pause + rules |
 
-## Honest gaps (after slice 4)
+## Honest gaps (after slice 5)
 
 This is two halls, not the keep. What Castlevania has that this slice does
 **not**:
 
-- **Hourglass / bonus stage** — no timing bonus, no bonus stage; the
-  torch-clock still only counts down.
+- **Bonus stage** — the hourglass now slows the hall (slice 5), but there is
+  no timing-bonus room behind it; the torch-clock still only counts down.
 - **Sub-weapon variety** — the dagger is the only thrown steel; the axe is
   the foe's weapon, not yours. No double/triple heart shot, no boomerang
-  cross, no stopwatch.
+  cross, no stopwatch (the hourglass slows the hall; it does not freeze
+  foes).
 - **Multi-form boss** — the Iron Knight is one tougher foe with two arcs,
   not the final form. No Dracula, no hidden weak point, no throne room below
   the Vigil Hall.

@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
@@ -102,6 +102,24 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 14, '#f83600', 8)
                     say('HEART +1', '#f87858')
                     if (audible) playSfx('heart')
+                } else if (e.t === 'niche') {
+                    // the sconce cracks: stone and the glint of old glass
+                    burst(NICHE.x, NICHE.y, '#4b5364', 10)
+                    burst(NICHE.x, NICHE.y, '#cfe0ee', 6)
+                    shake = 4
+                    say('THE SCONCE CRACKS', '#f8d070')
+                    if (audible) playSfx('niche')
+                } else if (e.t === 'glassget') {
+                    burst(s.player.x, s.player.y - 14, '#cfe0ee', 8)
+                    say('THE HOURGLASS — ↓+B FLIPS IT', '#f8d070')
+                    if (audible) playSfx('glassget')
+                } else if (e.t === 'glass') {
+                    // the flip: time thinning, the hall half-paced
+                    say('TIME SLOWS', '#cfe0ee')
+                    if (audible) playSfx('glass')
+                } else if (e.t === 'glassend') {
+                    // the sand is out: the hall snaps back to its own pace
+                    if (audible) playSfx('glassend')
                 } else if (e.t === 'hurt') {
                     // the whip landed on the room's foe
                     const foe = s.room === 1 ? s.knight : s.skeleton
@@ -351,6 +369,7 @@ const WhipAndCandleGame = () => {
                         knightX: Math.round(s.knight.x), knightHp: s.knight.hp,
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
+                        niche: s.niche.alive, glass: s.glass, slowT: s.slowT,
                         hash: stateHash(s),
                     }
                 },
@@ -388,6 +407,7 @@ const WhipAndCandleGame = () => {
                     knightX: Math.round(gs.knight.x), knightHp: gs.knight.hp,
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
+                    niche: gs.niche.alive, glass: gs.glass, slowT: gs.slowT,
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,

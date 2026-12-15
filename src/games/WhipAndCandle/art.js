@@ -8,6 +8,7 @@
 import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
+    NICHE,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -46,6 +47,9 @@ const IRON = '#787888'      // the Iron Knight's plate
 const IRON_L = '#b8b8c8'    // plate highlight
 const IRON_D = '#3a3a4a'    // plate shadow / joints
 const VISOR = '#f83600'     // the slit's ember
+const SAND = '#f8d070'      // hourglass sand — the gold of spent time
+const SAND_D = '#b8863c'    // sand in shadow
+const PGLASS = '#cfe0ee'    // the hourglass's pale glass — never the curse's violet
 
 // ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
 const FONT_ROWS = {
@@ -676,6 +680,84 @@ function drawHeart(g, h, tick) {
     g.fillRect(x - 3, y - 4, 2, 2)
 }
 
+// ── the hourglass ───────────────────────────────────────────────────────────
+// Iron caps, pale glass in two bulbs, sand-gold charge in the top one and a
+// flickering thread through the neck. The same glass hangs in the niche and
+// rides the drop — one object, two homes.
+function drawHourglass(g, x, y, tick) {
+    g.fillStyle = IRON_D
+    g.fillRect(x - 5, y - 9, 10, 2)
+    g.fillRect(x - 5, y + 7, 10, 2)
+    g.fillStyle = IRON
+    g.fillRect(x - 5, y - 9, 10, 1)
+    g.fillRect(x - 5, y + 8, 10, 1)
+    // the pale bulbs — two triangles meeting at the neck
+    g.fillStyle = PGLASS
+    g.beginPath(); g.moveTo(x - 4, y - 7); g.lineTo(x + 4, y - 7); g.lineTo(x, y); g.closePath(); g.fill()
+    g.beginPath(); g.moveTo(x - 4, y + 7); g.lineTo(x + 4, y + 7); g.lineTo(x, y); g.closePath(); g.fill()
+    // the charge: sand fills the top bulb, a thread runs the neck
+    g.fillStyle = SAND
+    g.beginPath(); g.moveTo(x - 3, y - 6); g.lineTo(x + 3, y - 6); g.lineTo(x, y - 1); g.closePath(); g.fill()
+    g.fillRect(x - 2, y + 6, 4, 1)                    // the mound below
+    g.fillRect(x, y - 1 + (tick % 3), 1, 2)           // the flickering thread
+    g.fillStyle = SAND_D
+    g.fillRect(x - 3, y - 6, 1, 1)
+}
+
+// The cracked sconce: an arched niche cut into the brick above the ledge,
+// iron-framed. While it stands the hourglass waits inside; broken, the frame
+// is split and the sand lies scattered on the sill.
+function drawNiche(g, gs, tick) {
+    const x = NICHE.x, y = NICHE.y
+    // the recess — an arched dark inset, sill resting on the ledge
+    g.fillStyle = STONE_D
+    g.fillRect(x - 12, y - 10, 24, 32)
+    g.fillStyle = '#10131c'
+    g.fillRect(x - 10, y - 8, 20, 30)
+    g.beginPath(); g.arc(x, y - 8, 10, Math.PI, 0); g.fillStyle = '#10131c'; g.fill()
+    g.fillStyle = STONE
+    g.fillRect(x - 13, y + 22, 26, 3)
+    if (gs.niche.alive) {
+        // the iron jambs, whole
+        g.fillStyle = IRON_D
+        g.fillRect(x - 12, y - 8, 2, 30)
+        g.fillRect(x + 10, y - 8, 2, 30)
+        g.fillStyle = IRON
+        g.fillRect(x - 12, y - 8, 1, 30)
+        g.fillRect(x + 10, y - 8, 1, 30)
+        // the shelf the glass stands on, and the glass
+        g.fillStyle = IRON_D
+        g.fillRect(x - 6, y + 16, 12, 2)
+        drawHourglass(g, x, y + 6, tick)
+    } else {
+        // broken: jambs split, glass shards and sand on the sill
+        g.fillStyle = IRON_D
+        g.fillRect(x - 12, y - 8, 2, 11)
+        g.fillRect(x + 10, y + 9, 2, 13)
+        g.fillStyle = PGLASS
+        g.fillRect(x - 4, y + 18, 2, 2)
+        g.fillRect(x + 2, y + 20, 2, 1)
+        g.fillStyle = SAND
+        g.fillRect(x - 7, y + 21, 2, 1)
+        g.fillRect(x + 3, y + 22, 3, 1)
+        g.fillRect(x - 1, y + 23, 2, 1)
+    }
+}
+
+// The hourglass on the floor of its hall: the same bob the heart rides once
+// it lands, under a faint catch-light so the pale glass reads on stone.
+function drawGlassdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = PGLASS
+        g.fillRect(x - 7, y - 14, 14, 20)
+        g.globalAlpha = 1
+    }
+    drawHourglass(g, x, y - 4, tick)
+}
+
 function drawAxes(g, gs) {
     for (const a of gs.axes) {
         g.save()
@@ -726,13 +808,22 @@ export function paintWorld(ctx, gs, tick) {
         drawCandle(ctx, gs.ironCandle, tick, true)
         drawKnight(ctx, gs.knight, tick)
     } else {
+        drawNiche(ctx, gs, tick)
         drawCandle(ctx, gs.candle, tick)
         drawSkel(ctx, gs.skeleton, tick)
     }
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
+    if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
     drawKeeper(ctx, gs.player, tick)
+
+    // the slowed hall: a pale wash over everything while the glass runs —
+    // time thinning, the keeper still whole inside it
+    if (gs.slowT > 0) {
+        ctx.fillStyle = 'rgba(190,214,240,0.06)'
+        ctx.fillRect(0, 0, W, H)
+    }
 
     // the descent: the world holds its breath under a fade — dark in, dark
     // out, the hall swaps at the midpoint (the sim owns that moment)
@@ -756,13 +847,25 @@ function heartPip(g, x, y, on) {
     if (on) { g.fillStyle = HEART_L; g.fillRect(x, y + 1, 1, 1) }
 }
 
+function glassPip(g, x, y, on) {
+    g.fillStyle = on ? IRON : '#3a3a44'
+    g.fillRect(x, y, 5, 1); g.fillRect(x, y + 6, 5, 1)
+    g.fillStyle = on ? SAND : '#3a3428'
+    g.fillRect(x + 1, y + 1, 3, 2)
+    g.fillStyle = on ? PGLASS : '#2a2c38'
+    g.fillRect(x + 1, y + 4, 3, 2)
+    if (on) { g.fillStyle = SAND; g.fillRect(x + 2, y + 3, 1, 1) }
+}
+
 export function paintHud(ctx, gs, topScore) {
     // score strip — one row of text, pips beneath, all inside y<=17
     text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
     text5(ctx, pad6(gs.score), 38, 3, '#f8f8f8', 1)
     const secs = Math.ceil(gs.timeLeft / 60)
-    text5(ctx, 'TIME', 118, 3, secs <= 60 ? '#f85858' : '#8888a8', 1)
-    text5(ctx, String(secs).padStart(3, '0'), 146, 3, secs <= 60 ? '#f85858' : '#f8d800', 1)
+    const slow = gs.slowT > 0
+    text5(ctx, 'TIME', 118, 3, slow ? PGLASS : secs <= 60 ? '#f85858' : '#8888a8', 1)
+    const numCol = slow ? (gs.tick % 24 < 12 ? PGLASS : '#f8d800') : secs <= 60 ? '#f85858' : '#f8d800'
+    text5(ctx, String(secs).padStart(3, '0'), 146, 3, numCol, 1)
     if (topScore > 0) {
         text5(ctx, 'HI', 196, 3, '#8888a8', 1)
         text5(ctx, pad6(topScore), 210, 3, '#8888a8', 1)
@@ -772,6 +875,11 @@ export function paintHud(ctx, gs, topScore) {
     if (gs.hearts > 0) {
         heartPip(ctx, 40, 12, true)
         text5(ctx, 'X' + gs.hearts, 50, 11, HEART_L, 1)
+    }
+    // the banked hourglass charge — one flip in hand, until it is spent
+    if (gs.glass > 0) {
+        glassPip(ctx, 66, 11, true)
+        text5(ctx, 'X' + gs.glass, 74, 11, SAND, 1)
     }
     // the room's foe's stance, once it is awake
     if (gs.room === 1) {
