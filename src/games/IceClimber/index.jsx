@@ -70,6 +70,45 @@ const IceGame = () => {
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
+    // #7714: the DOM HUD rides the canvas COLUMN, not the viewport edges. The
+    // title is portrait (240x544 view), so on a desktop viewport the canvas is
+    // a narrow centered column and viewport-anchored HUD floats on the
+    // letterbox bars hundreds of px from the game it describes. applyColumn()
+    // re-anchors the HUD row and the watch pills to that column; on phones the
+    // column fills the width, so this is a no-op there.
+    const hudRowRef = useRef(null)
+    const watchWrapRef = useRef(null)
+    const attractWrapRef = useRef(null)
+    const applyColumn = useCallback(() => {
+        const wrap = stageRef.current
+        if (!wrap) return
+        const r = wrap.getBoundingClientRect()
+        if (!r.width || !r.height) return
+        const sc = Math.min(r.width / VIEW_W, r.height / VIEW_H)
+        const colW = VIEW_W * sc
+        const colL = (r.width - colW) / 2
+        const colR = r.width - colL - colW
+        const row = hudRowRef.current
+        if (row) {
+            row.style.left = `calc(${colL}px + 0.75rem + var(--sal, 0px))`
+            row.style.width = `calc(${colW}px - 1.5rem - var(--sal, 0px) - var(--sar, 0px))`
+            row.style.right = 'auto'
+        }
+        // max() so the chrome rail only pushes the pill in when the rail is
+        // WIDER than the column gutter (phone); on desktop the column edge wins
+        // and the pill stops short of the climber's floor.
+        const right = `calc(max(${colR}px, var(--rail-w, 0px)) + 0.75rem + var(--sar, 0px))`
+        if (attractWrapRef.current) { attractWrapRef.current.style.right = right; attractWrapRef.current.style.left = 'auto' }
+        // the in-play pill rides the column's TOP-left: watchphonecheck forbids
+        // bottom: offsets under 12rem there (the pad band), and top-right would
+        // cover the summit shelf + carrot once anchored to the column. Top-left
+        // clears the shelf entirely on phones (it starts right of the pill) and
+        // leaves only its empty left tip under the pill on desktop.
+        if (watchWrapRef.current) {
+            watchWrapRef.current.style.left = `calc(${colL}px + 0.75rem + var(--sal, 0px))`
+            watchWrapRef.current.style.right = 'auto'
+        }
+    }, [])
     const board = () => { try { return JSON.parse(localStorage.getItem('ice.board') || '[]') } catch { return [] } }
 
     useEffect(() => {
@@ -630,6 +669,7 @@ const IceGame = () => {
             const sc = Math.min(r.width / VIEW_W, r.height / VIEW_H)
             canvas.style.width = `${VIEW_W * sc}px`
             canvas.style.height = `${VIEW_H * sc}px`
+            applyColumn()
         }
         window.addEventListener('resize', resize)
         resize()
@@ -768,9 +808,13 @@ const IceGame = () => {
             cancelAnimationFrame(raf)
             canvas.remove()
         }
-    }, [setMode])
+    }, [setMode, applyColumn])
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
+
+    // #7714: the watch pills mount conditionally (attract vs play, paused hides
+    // the play one) — re-anchor them the moment they mount, not only on resize.
+    useEffect(() => { applyColumn() }, [screen, paused, applyColumn])
 
     const play = screen === 'play'
     return (
@@ -778,7 +822,7 @@ const IceGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div ref={hudRowRef} className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <span ref={setHud('level')} className="border border-sky-300/60 text-sky-200 px-2 py-0.5 rounded bg-black/40" />
                     <span className="text-red-300 text-sm font-bold">♥ <span ref={setHud('lives')}>3</span></span>
                     <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>00000</span></span>
@@ -826,12 +870,16 @@ const IceGame = () => {
                 is well right of the massif (measured pill-over-climber at
                 390×667). */}
             {screen === 'attract' && (
-                <div className="absolute z-[70] bottom-3 pointer-events-none" style={{ right: 'calc(0.75rem + var(--rail-w, 0px))' }}>
+                <div ref={attractWrapRef} className="absolute z-[70] bottom-3 pointer-events-none" style={{ right: 'calc(0.75rem + var(--rail-w, 0px))' }}>
                     <AttractWatchButton />
                 </div>
             )}
+            {/* #7714: the play WATCH pill rides the column's top-left gutter —
+                watchphonecheck forbids bottom-anchored pills there (pad band),
+                and top-right covered the summit shelf + carrot once
+                column-anchored. Horizontal anchor is set by applyColumn(). */}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
+                <div ref={watchWrapRef} className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
