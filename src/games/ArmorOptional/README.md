@@ -80,7 +80,17 @@ at the gate leaper's window, the audit never trips (a clean C0 thread) — and
 rides every march downward as-is (×1.60-×1.78 measured, audit OFF at ×1.60):
 the permissive streak continues, and the eroded ×1.78 thread is repairable —
 the resolver keeps the split because [11]'s marches stay pinned at their own
-authored geometry.
+authored geometry. Slice 13 raises the cap once more: **the rampart marches
+×1.90 at act 16** — act 15 runs ×1.84 uncapped (its eroded thread stays
+pinned), and the ×1.84 table does NOT thread the new march either (measured:
+S3's ground needle grazes the thread — one hit at tick 326, minDy 0.16,
+identical across all seven probe seeds), so the tier gets its OWN authoring
+again per the slice-4 law: S2's east end reaches +4 px once more (434 → 438).
+The new table threads ×1.90's exact march contact-aware — minDy 33.8 at the
+gate leaper's crouch, the audit never trips — and rides every march downward
+as-is (×1.66-×1.84 measured; at ×1.60 the audit repairs the thread). The
+streak is measured to END at ×1.96: the east ledge watch clips the knight at
+tick 459 under [13], so the next rise authors [14].
 
 ## Engine
 
@@ -253,6 +263,33 @@ authored geometry.
   **sixteen acts** (RUN 22500, sixteen clears, zero hits — the new cap inside
   it across two rides: act 16 runs the capped march as-is), and the restart
   determinism hash is equal across the new ladder.
+- Slice 13's laws, on top — **the cap rises ×1.90**: `LOOP_CAP` 1.84 → 1.90, so
+  act 15 runs ×1.84 uncapped (its march proven, its table untouched — the last
+  ×1.84 ride) and act 16+ rides the new cap through `TIER_TABLES[13]` — its OWN
+  authored table, because the ×1.84 table does NOT survive the new march. The
+  probe tests the existing table first, as the law demands, and the answer is
+  no: at ×1.90's EXACT march S3's ground needle grazes the thread — one hit at
+  tick 326 (sx 463.7 vs kx 465.5, minDy 0.16), identical across all seven
+  probe seeds (the probe is on #7653). So the tier gets its authoring per the
+  slice-4 law: S2's east end reaches +4 px again (352-434 → 352-438) — the
+  same increment, the same lever: the first (S2-triggered) jump re-phases the
+  knight's landing so the second arc's (S3-triggered) watch crossing clears the
+  corridor. The thread is MEASURED contact-aware: the tightest pass in any
+  contact window is still the gate leaper's fixed-x crouch — dy 33.8 px,
+  identical across ×1.72-×1.90, because the leaper's x is fixed and the
+  knight's arc and the planner's inputs are march-independent (the cap moves
+  the needles, never the knight) — and the audit never trips, a clean C0
+  thread by construction (the conservatism law holds). MEASURED downward: the
+  new table rides ×1.66-×1.84 as-is (audit ON, zero hits); at ×1.60 the audit
+  repairs the thread to a clean clear (clearTick 1300, minDy 44.5 — audit OFF
+  takes one hit at minDy 0.6). The resolver keeps the three-way split ([11]
+  through loop 13, [12] at loop 14, [13] at loop 15+) because each tier's
+  marches stay pinned at their own authored geometry. The cap sentry still
+  paces the gate, the ledges still hold (ground-only authoring), the economy
+  never changes, and the act cry is untouched. The zero-hit bar HOLDS at
+  **sixteen acts** (RUN 22500, sixteen clears, zero hits — the new cap inside
+  it on act 16's ride), and the restart determinism hash is equal across the
+  new ladder.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -377,19 +414,23 @@ npm run lint:armoroptional
 
 ## Honest gaps
 
-- **×1.90+ is unproven** — the permissive streak continues at ×1.84, but
-  under the tier's OWN table: the shared cap table does NOT thread ×1.84
-  (measured: the eroded S3 ground pass meets the ledge watch's corridor — one
-  hit at tick 304, x≈432-436 across the probe seeds; the probe is on #7638),
-  so `TIER_TABLES[12]` authors S2's east end +4 px and the new march threads
-  contact-aware (minDy 33.8 at the gate leaper's window, the audit never
-  trips — a clean C0 thread). The ×1.84 table also rides ×1.60-×1.78 as-is
-  (measured, audit OFF at ×1.60) — the eroded ×1.78 thread (dy 16.1, check
-  31) and the ×1.60 lip death are repairable by re-authoring; the resolver
-  keeps the split because [11]'s marches stay pinned at their own geometry.
-  The next rise (×1.90 — act 16's natural march) must re-probe contact-aware
-  at its exact march, ground thread included — and the streak may well end
-  there.
+- **×1.96+ is unproven — and measured, the current table cannot thread it** —
+  the permissive streak continues at ×1.90, but under the tier's OWN table:
+  the ×1.84 table does NOT thread ×1.90 (measured: S3's ground needle grazes
+  the thread — one hit at tick 326, minDy 0.16, identical across all seven
+  probe seeds; the probe is on #7653), so `TIER_TABLES[13]` authors S2's east
+  end +4 px (434 → 438) and the new march threads contact-aware (minDy 33.8 at
+  the gate leaper's crouch, the audit never trips — a clean C0 thread). The
+  ×1.90 table also rides ×1.66-×1.84 as-is (measured, audit ON) and at ×1.60
+  the audit repairs the thread — the eroded ×1.78 thread (dy 16.1, check 31)
+  and the ×1.60 lip death are repairable by re-authoring; the resolver keeps
+  the split because each tier's marches stay pinned at their own geometry.
+  The next rise (×1.96 — the cap's next honest step) must re-probe
+  contact-aware at its exact march, ground thread included — and measured,
+  the current table cannot do it: at ×1.96 [13] takes a hit (tick 459, knight
+  (643.7, 136.9), the east ledge watch 660@142[640-680] crosses at sx 652.6,
+  minDy 5.1 — the act still clears, but not clean), so the next rise authors
+  [14] per the slice-4 law.
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.
