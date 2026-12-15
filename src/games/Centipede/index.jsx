@@ -985,6 +985,36 @@ const CentipedeGame = () => {
             let seed = 987654321
             const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
             const groundH = Math.max(16, Math.round(h * 0.05))
+            // art(#7637): the garden's air. #5928 gave the field a floor but its
+            // mid-depth stayed pure black at play scale — spores at 1px/alpha
+            // ≤0.13 and stalks at ≤0.28 are invisible at 720p, so the caps kept
+            // reading as floating in a void. Now: a taller leaning stalk band and
+            // stemless cap echoes reach into the play field, brighter motes drift
+            // near the floor, and a soft soil-light glow lifts the horizon. All
+            // seeded and offscreen like #5928, all below sprite luminance — the
+            // real caps stay the only readable things on the field, and the sim,
+            // hitboxes and pace never see any of it.
+            for (let i = 0; i < Math.round(w / 14); i++) {
+                const x = Math.floor(rnd() * w)
+                const top = h - groundH - 6 - Math.floor(rnd() * h * 0.34)
+                const lean = rnd() < 0.5 ? -1 : 1
+                g.strokeStyle = `rgba(56, 122, 94, ${(0.10 + rnd() * 0.10).toFixed(3)})`
+                g.lineWidth = 1
+                g.beginPath()
+                g.moveTo(x, h - groundH)
+                g.quadraticCurveTo(x + lean * 3, (top + h - groundH) / 2, x + lean * 6, top)
+                g.stroke()
+            }
+            // cap echoes: dome silhouettes at mid-depth, no stems — growth, not targets
+            for (let i = 0; i < Math.round(w / 40); i++) {
+                const x = Math.floor(rnd() * w)
+                const y = h - groundH - 6 - Math.floor(rnd() * h * 0.3)
+                const rw = 4 + Math.floor(rnd() * 6)
+                g.fillStyle = `rgba(46, 108, 84, ${(0.1 + rnd() * 0.08).toFixed(3)})`
+                g.beginPath()
+                g.ellipse(x, y, rw, rw * 0.6, 0, Math.PI, 0)
+                g.fill()
+            }
             // static spore dither — sparse and dim, kept above the ground line
             const specks = Math.round((w * h) / 700)
             for (let i = 0; i < specks; i++) {
@@ -993,13 +1023,19 @@ const CentipedeGame = () => {
                 g.fillStyle = `rgba(126, 216, 192, ${(0.05 + rnd() * 0.08).toFixed(3)})`
                 g.fillRect(x, y, 1, 1)
             }
-            // a few dim stalk silhouettes for mid-depth between void and ground
-            for (let i = 0; i < Math.round(w / 22); i++) {
+            // brighter motes hugging the floor line — the garden breathes
+            for (let i = 0; i < Math.round(w / 30); i++) {
                 const x = Math.floor(rnd() * w)
-                const top = h - groundH - 6 - Math.floor(rnd() * h * 0.18)
-                g.fillStyle = `rgba(56, 122, 94, ${(0.16 + rnd() * 0.12).toFixed(3)})`
-                g.fillRect(x, top, 1, h - groundH - top)
+                const y = h - groundH - 6 - Math.floor(rnd() * h * 0.16)
+                g.fillStyle = `rgba(126, 216, 192, ${(0.14 + rnd() * 0.1).toFixed(3)})`
+                g.fillRect(x, y, 1, 1)
             }
+            // soil light: a soft lift above the horizon so the strip reads as lit soil
+            const glow = g.createLinearGradient(0, h - groundH - h * 0.1, 0, h - groundH)
+            glow.addColorStop(0, 'rgba(23, 53, 30, 0)')
+            glow.addColorStop(1, 'rgba(23, 53, 30, 0.55)')
+            g.fillStyle = glow
+            g.fillRect(0, h - groundH - h * 0.1, w, h * 0.1)
             // earth strip, grass tufts poking over the horizon, hairline edge
             g.fillStyle = '#0d1b10'
             g.fillRect(0, h - groundH, w, groundH)
