@@ -7,7 +7,9 @@
 // traffic); checkpoint gates extend the countdown; the clock at zero ends the
 // run. Stages ride the ramp — every 600 segments the traffic re-pins denser
 // and faster AND the road re-cuts with the stage's own curve personality
-// (#7486 gap 1). All content ours — our rider, our road, our gates.
+// (#7486 gap 1). The strip also carries the HILLS (#7486): an elevation
+// channel — crests hide the road beyond them, dips compress the rider — the
+// read, not a new economy. All content ours — our rider, our road, our gates.
 // Verify with `npm run leanmachinecheck` (Node, no browser).
 
 export const W = 640
@@ -154,6 +156,53 @@ export function makeRoad(seed, stage = 1) {
     return curve
 }
 
+// ---- the hills: elevation in the strip (#7486, hills and crests) -------------
+// The road was flat — curves only. The strip now carries a height channel:
+// flat runs broken by eased humps (crest up, dip down), sin²-shaped so every
+// hump lands at zero height AND zero slope — no kinks, no drift, and the seam
+// zone stays flat like the curve strip's. The physics stays flat: this is the
+// read (the jump-crest visibility, the compression in the dips), not a new
+// economy. Stage 1 rides the base rhythm; later stages cycle the character
+// knobs, salted the same way the road is (#7486 gap 1).
+export const ELEV_CAP = 900 // the tallest hump the strip may carry, world units
+const ELEV_SEAM = 16 // the wrap seam stays flat — no hump straddles it
+const HILL_CHARACTERS = [
+    { flat: [8, 18], len: [20, 34], amp: [220, 520], weave: true }, // THE WEAVE — quick crests and dips
+    { flat: [26, 60], len: [40, 70], amp: [300, 650] }, // SWEEPERS — long rollers
+    { flat: [50, 100], len: [44, 80], amp: [350, 800] }, // THE LONG DARK — rare big rollers
+    { flat: [6, 16], len: [18, 30], amp: [260, 600], weave: true }, // CHICANE — tight opposite pairs
+]
+
+export function makeHills(seed, stage = 1) {
+    const rng = stage === 1
+        ? mulberry32(seed)
+        : mulberry32((seed ^ (0x9E3779B9 + Math.imul(stage - 1, 0x85EBCA6B))) >>> 0)
+    const elev = new Array(SEGS).fill(0)
+    const ch = stage === 1
+        ? { flat: [14, 34], len: [22, 44], amp: [240, 620], weave: false }
+        : HILL_CHARACTERS[(stage - 2) % HILL_CHARACTERS.length]
+    const ri = ([lo, hi]) => lo + Math.floor(rng() * (hi - lo + 1))
+    let dir = rng() < 0.5 ? -1 : 1
+    let i = 0
+    while (i < SEGS - ELEV_SEAM) {
+        i += ri(ch.flat) // a flat run
+        if (i >= SEGS - ELEV_SEAM) break
+        if (ch.weave) dir = -dir // the weave alternates — every hump fights the last
+        else dir = rng() < 0.5 ? -1 : 1
+        const len = ri(ch.len)
+        if (i + len > SEGS - ELEV_SEAM) break // the seam zone stays flat
+        const amp = ri(ch.amp) * dir
+        for (let k = 0; k < len; k++) {
+            const u = k / (len - 1)
+            const shape = Math.sin(u * Math.PI) ** 2 // zero height AND zero slope at both ends
+            elev[i + k] = Math.round(amp * shape)
+        }
+        i += len
+    }
+    for (let k = SEGS - ELEV_SEAM; k < SEGS; k++) elev[k] = 0 // clean wrap seam, forced
+    return elev
+}
+
 // The pinned schedule, per stage: stage 1 is the slice-1 schedule verbatim
 // (the stage salt is 0 at stage 1), later stages re-pin it denser and faster.
 // The wrong-way slice is a law of the schedule, not a draw — no extra rng —
@@ -209,6 +258,7 @@ export function makeGame({ seed = 1 } = {}) {
         shake: 0,
         blip: 0,
         curve: makeRoad(seed),
+        elev: makeHills(seed), // the height channel — the read, not the economy (#7486)
         cars: makeCars(seed, 1),
         stats: { crashes: 0, overtimes: 0 },
     }
@@ -301,6 +351,7 @@ export function step(s, pad) {
         s.stage = ns
         s.cars = makeCars(s.seed, ns)
         s.curve = makeRoad(s.seed, ns) // the hop re-cuts the road: the stage's own personality (#7486 gap 1)
+        s.elev = makeHills(s.seed, ns) // and the hills ride the same character (#7486)
         s.stageFlash = 150
     }
 

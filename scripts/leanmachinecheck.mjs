@@ -11,11 +11,12 @@
 // the traversability law.
 
 import {
-    makeGame, makeRoad, step, stateHash, plan, debugPlace, relZ,
+    makeGame, makeRoad, makeHills, step, stateHash, plan, debugPlace, relZ,
     W, H, FIXED_DT, SEG_LEN, SEGS, LOOP, MAX_SPEED,
     TIME_START, GATE_BONUS, GATE_SEGS, CAR_COUNT, CRASH_SPEED, CRASH_INVULN,
     STAGE_SEGS, STAGE_LEN,
 } from '../src/games/LeanMachine/sim.js'
+import { crestScan } from '../src/games/LeanMachine/art.js'
 import { Report } from './lib/harness.mjs'
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -89,6 +90,47 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     r.check('the characters are distinct personalities: the weave flips far more than the long dark',
         flips(makeRoad(5, 2)) > flips(makeRoad(5, 4)) * 2,
         `${flips(makeRoad(5, 2))} vs ${flips(makeRoad(5, 4))}`)
+}
+
+// ---- the hills: elevation in the strip (#7486, hills and crests) -------------
+{
+    const a = makeHills(1)
+    const b = makeHills(1)
+    const c = makeHills(2)
+    r.check('the same seed builds the same hills, verbatim', JSON.stringify(a) === JSON.stringify(b))
+    r.check('a different seed builds different hills', JSON.stringify(a) !== JSON.stringify(c))
+    r.check('the hills carry real height — the strip is not flat any more',
+        Math.max(...a.map(Math.abs)) >= 200, String(Math.max(...a.map(Math.abs))))
+    r.check('no hill exceeds the 900-unit cap and no grade the 150-units-per-segment law',
+        a.length === SEGS && a.every((v) => Math.abs(v) <= 900) && a.every((v, i) => i === 0 || Math.abs(v - a[i - 1]) <= 150),
+        `max ${Math.max(...a.map(Math.abs))}, max grade ${Math.max(...a.map((v, i) => i === 0 ? 0 : Math.abs(v - a[i - 1])))}`)
+    r.check('the wrap seam is flat at both ends — no hump straddles it',
+        a[SEGS - 1] === 0 && a[0] === 0 && a.slice(SEGS - 16).every((v) => v === 0))
+    r.check('every stage re-cuts the hills and obeys the caps',
+        [1, 2, 3, 4, 5, 6, 7].every((st) => {
+            const e = makeHills(5, st)
+            return e.length === SEGS && e.every((v) => Math.abs(v) <= 900) &&
+                e.every((v, i) => i === 0 || Math.abs(v - e[i - 1]) <= 150) && e[SEGS - 1] === 0 && e[0] === 0
+        }))
+    r.check('the later stages ride different hill characters on the same seed',
+        JSON.stringify(makeHills(5, 2)) !== JSON.stringify(makeHills(5, 1)) &&
+        JSON.stringify(makeHills(5, 6)) !== JSON.stringify(makeHills(5, 2)))
+    // the jump-crest read: the scan hides what the crest hides
+    const flat = new Array(SEGS).fill(0)
+    const flatHidden = crestScan(flat, 0, 0, 1000)
+    let flatClear = true
+    for (let n = 6; n < flatHidden.length; n++) if (flatHidden[n]) flatClear = false
+    r.check('on flat ground the crest scan hides nothing on screen', flatClear)
+    // a crest at segments 8-19 (600 high, sin²), flat valley beyond: from a
+    // 1000-unit camera the crest hides the valley until the road climbs back
+    const hilly = new Array(SEGS).fill(0)
+    for (let k = 0; k < 12; k++) hilly[8 + k] = Math.round(600 * Math.sin((k / 11) * Math.PI) ** 2)
+    const hidden = crestScan(hilly, 0, 0, 1000)
+    r.check('the crest hides the valley beyond it — the jump-crest read',
+        hidden[15] === 1 && hidden[17] === 1 && hidden[19] === 1,
+        `hidden: ${Array.from(hidden, (v) => (v ? 'x' : '.')).join('')}`)
+    r.check('the near side and the crest top are visible', hidden[8] === 0 && hidden[10] === 0 && hidden[13] === 0)
+    r.check('the road beyond the valley climbs back into view', hidden[35] === 0)
 }
 
 // ---- the lean IS the steering (the contract) --------------------------------
@@ -254,6 +296,8 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     r.check('stage 2 re-pins the schedule denser: 32 cars', s.cars.length === 32, `${s.cars.length}`)
     r.check('the hop re-cuts the road: stage 2 rides the stage-2 strip, verbatim',
         JSON.stringify(s.curve) === JSON.stringify(makeRoad(s.seed, 2)), 'the curve strip survived the hop unre-cut')
+    r.check('the hop re-cuts the hills too: stage 2 rides the stage-2 elevation, verbatim',
+        JSON.stringify(s.elev) === JSON.stringify(makeHills(s.seed, 2)), 'the elevation strip survived the hop unre-cut')
     let broke = -1
     for (let i = 0; i < 600; i++) {
         step(s, plan(s))
@@ -450,6 +494,8 @@ if (process.argv.includes('--mutate')) {
         ['the hop never re-cuts the road', 'src/games/LeanMachine/sim.js', 's.curve = makeRoad(s.seed, ns)', 's.curve = makeRoad(s.seed, 1)'],
         ['the wrong-way slice is unseeded', 'src/games/LeanMachine/sim.js', 'const oncoming = i % ONCOMING_EVERY === ONCOMING_START', 'const oncoming = false'],
         ['the wrong-way lane never comes at you', 'src/games/LeanMachine/sim.js', '((car.dist - car.speed * DT) % LOOP + LOOP) % LOOP', '((car.dist + car.speed * DT) % LOOP + LOOP) % LOOP'],
+        ['the hills break the height cap', 'src/games/LeanMachine/sim.js', 'const amp = ri(ch.amp) * dir', 'const amp = ri(ch.amp) * dir * 3'],
+        ['the crest never hides the valley', 'src/games/LeanMachine/art.js', 'if (yF >= maxy || yF >= yN) hidden[n] = 1', 'if (false) hidden[n] = 1'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -58,6 +58,28 @@ function text(ctx, msg, x, y, size, col, align = 'center') {
     ctx.fillText(msg, x, y)
 }
 
+// The jump-crest read (#7486, hills and crests): a near→far scan in the same
+// projection as paintWorld's strip — a band whose far edge projects at or
+// below the strongest drawn edge so far (maxy), or below its own near edge,
+// is behind the hill and stays hidden. maxy moves only on DRAWN bands, so
+// the valley beyond a crest stays hidden until the far side climbs back above
+// the crest line — the road disappears over the top, exactly like the
+// original's crests read. Bands 0-3 on flat ground project below the canvas
+// and are "hidden" by the same rule (they were never visible anyway).
+export function crestScan(elev, base, frac, camY) {
+    const hidden = new Uint8Array(DRAW)
+    let maxy = H
+    for (let n = 0; n < DRAW; n++) {
+        const zN = Math.max(30, n * SEG_LEN - frac)
+        const zF = Math.max(30, (n + 1) * SEG_LEN - frac)
+        const yN = H / 2 + (CAM_DEPTH / zN) * (camY - elev[(base + n) % SEGS]) * (H / 2)
+        const yF = H / 2 + (CAM_DEPTH / zF) * (camY - elev[(base + n + 1) % SEGS]) * (H / 2)
+        if (yF >= maxy || yF >= yN) hidden[n] = 1
+        else maxy = yF
+    }
+    return hidden
+}
+
 export function paintWorld(ctx, s, tick) {
     // ---- sky ----------------------------------------------------------------
     const sky = ctx.createLinearGradient(0, 0, 0, H / 2)
@@ -96,6 +118,11 @@ export function paintWorld(ctx, s, tick) {
     const base = Math.floor(s.pos / SEG_LEN) % SEGS
     const frac = s.pos % SEG_LEN
     const camX = s.x * ROAD_W
+    // the camera rides the road's height (#7486 hills): camY is the elevation
+    // under the camera plus CAM_H — the same projection as crestScan below,
+    // the two must agree
+    const e0 = s.elev[base]
+    const camY = e0 + (s.elev[(base + 1) % SEGS] - e0) * (frac / SEG_LEN) + CAM_H
     const sxN = new Float64Array(DRAW + 1), syN = new Float64Array(DRAW + 1), swN = new Float64Array(DRAW + 1)
     const offN = new Float64Array(DRAW + 1), offF = new Float64Array(DRAW + 1)
     let accX = 0, accDX = -(s.curve[base] * (frac / SEG_LEN))
@@ -105,11 +132,14 @@ export function paintWorld(ctx, s, tick) {
         offN[n] = accX
         offF[n] = accX + accDX
         sxN[n] = W / 2 + scale * (accX - camX) * (W / 2)
-        syN[n] = H / 2 + scale * CAM_H * (H / 2)
+        syN[n] = H / 2 + scale * (camY - s.elev[(base + n) % SEGS]) * (H / 2)
         swN[n] = scale * ROAD_W * (W / 2)
         accX += accDX
         accDX += s.curve[(base + n) % SEGS]
     }
+    // the jump-crest read (#7486): bands the hills hide stay unpainted — and
+    // their traffic and gates stay hidden with them
+    const hidden = crestScan(s.elev, base, frac, camY)
 
     // ---- bucket the traffic by segment ----------------------------------------
     const buckets = new Map()
@@ -130,8 +160,8 @@ export function paintWorld(ctx, s, tick) {
 
     // ---- paint far → near ------------------------------------------------------
     for (let n = DRAW - 1; n >= 0; n--) {
+        if (hidden[n]) continue // behind the hill — unpainted (#7486)
         const y1 = syN[n], y2 = syN[n + 1]
-        if (y2 >= y1) continue
         const hgt = y1 - y2 + 1
         const parity = Math.floor((base + n) / 3) % 2
         // ground band
@@ -202,7 +232,10 @@ export function paintWorld(ctx, s, tick) {
                 const t = (rel + frac) / SEG_LEN - n // 0..1 across the band
                 const off = offN[n] + (offF[n] - offN[n]) * t
                 const cx = W / 2 + scale * (off + car.x * ROAD_W - camX) * (W / 2)
-                const cy = H / 2 + scale * CAM_H * (H / 2)
+                // the car rides the hill's height (#7486): its band's own grade
+                const hN = s.elev[(base + n) % SEGS]
+                const hF = s.elev[(base + n + 1) % SEGS]
+                const cy = H / 2 + scale * (camY - (hN + (hF - hN) * t)) * (H / 2)
                 const cw = scale * CAR_HW * (W / 2)
                 const ch = cw * 0.78
                 if (cw < 1.5) continue
@@ -254,10 +287,16 @@ export function paintWorld(ctx, s, tick) {
     }
 
     // ---- the rider (seen from behind, banking with the lean) ------------------
-    drawBike(ctx, s, tick)
+    // the compression in the dips (#7486): the grade a few segments ahead —
+    // the road dropping away loads the suspension, and the rider compresses
+    // with it, more at speed
+    const grip = s.speed / MAX_SPEED
+    const e3 = s.elev[(base + 3) % SEGS]
+    const squat = Math.max(0, Math.min(1, (e0 - e3) / 300)) * (0.4 + 0.6 * grip)
+    drawBike(ctx, s, tick, squat)
 }
 
-function drawBike(ctx, s, tick) {
+function drawBike(ctx, s, tick, squat = 0) {
     const grip = s.speed / MAX_SPEED
     // the wipeout (#7486 gap 2): tb = 1 is mid-tumble, it eases to 0 over the
     // last WIPE_TICKS/4 ticks — the recovery beat where the bars come back.
@@ -266,10 +305,12 @@ function drawBike(ctx, s, tick) {
     const bx = W / 2 + s.lean * 16 + Math.sin(tick * 0.34) * 13 * tb // slide
     const by = H - 54 + Math.sin(tick * 0.4) * grip * 1.5 // engine shimmer, juice only
         - Math.abs(Math.sin(tick * 0.62)) * 7 * tb // the hop out of the contact
+        + squat * 3 // the dip loads the suspension (#7486)
     const flicker = s.invuln > 0 && (s.tick % 8) < 4
     ctx.save()
     ctx.translate(bx, by)
     ctx.rotate(s.lean * 0.38 * (1 - tb) + wob)
+    ctx.scale(1, 1 - squat * 0.06) // compressed in the dip — the body loads down
     if (flicker) ctx.globalAlpha = 0.35
     // wipeout sparks — magenta scrape off the tarmac while the bike is down
     if (tb > 0.25) {
