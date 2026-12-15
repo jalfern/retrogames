@@ -259,6 +259,42 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   `emberwoodcheck` gates it in the sim (loop legality, halt+hold, personal halt,
   off-tile hail, save roundtrip, hash, determinism) and live in Chrome (travel
   distance, heading-true facing, gait above the idle band, ±9% bounds).)
+- **(scout 2026-12-15, #7294) The phone portrait vale is a stamp on dead
+  space.** At 390x844 the 16x11 diorama is a centred band about a quarter of
+  the viewport height (#959 keeps the east/west columns at viewH 280/aspect),
+  and everything above and below it is flat featureless dusk purple — no
+  ground grain, no props, no gradient — so the HUD and the thumb pad float in
+  a void around a small lit island. The margins should read as the vale's own
+  ground continuing (grain, edge silhouettes, a distance falloff), not as
+  dead space. — **CLOSED by #7727** (`buildSkirt` in `render.js`: a grain
+  ground plane in the screen's own tone — vale green, cave brown, ash for the
+  snowline — under and around the island, with per-vertex distance falloff and
+  14 dark edge silhouettes seeded by an FNV+LCG over the screen id so the
+  skyline never reshuffles; render-only, the sim/solver/bot never see it and
+  #959's camera gates are untouched. `emberwoodcheck` gates the portrait
+  margins by hue (ground green reads g>r, the dusk-plum sky r>g — the #6125
+  tilt-shift blur kills any grain-delta signal, measured 0.39), proved red
+  once by lifting the call: hue −14.0.)
+- **(scout 2026-12-15, #7294) Act two has no region: the snowline reads as
+  dungeon brown.** `ow-20` ASHFELL ASCENT — this README's "snowline region" —
+  paints its ash (`a`) and crag (`v`) tiles in the same brown-brick floor and
+  grey-slab wall language the dungeons use, with no snow, no cold palette and
+  no distinct sky/ambient: a player who carries the Ember Heart through the
+  north gate sees the same basement as `d1`, not a new country. The act needs
+  its own ground/crag texture tone and ambient (ash-white and pale blue over
+  the dungeon browns) so the ascent reads at a glance.
+- **(scout 2026-12-15, #7294) On the phone the WATCH pill sits on the HUD's
+  second item line.** At 390px the item row wraps (`EMBER x0 · KEY x5 · BOMB`
+  / `x9 · ARROW x30`) and the ▶ WATCH pill is anchored exactly on the wrapped
+  line — the bomb and arrow counts are unreadable in plain play, and in watch
+  mode the takeover pill + TAKE button pile onto the same line. The pill needs
+  its own row below the HUD on narrow viewports.
+- **(scout 2026-12-15, #7294) The town pond reads as a flat dashed slab.** The
+  water's shimmer never survives play distance: from the chase/attract
+  distance the pool is a dark blue rectangle with a few static-looking light
+  dashes and no edge foam or moving highlight, so the town's centrepiece reads
+  as painted floor rather than water.
+
 - The vale's town was not safe ground: `ow-11` carried a cinderling at the
   town's southeast that respawned on re-entry and hunted the player between
   the shop, the signposts and the keeper's counter — observed in live play
