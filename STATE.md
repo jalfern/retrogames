@@ -1,107 +1,119 @@
-# STATE — 2026-12-15 ~15:20Z (FORGE slot c, M5 Studio 1, port 5181)
+# STATE — 2026-12-15 ~15:35Z (FORGE slot b, M3 Studio 2)
 
 ## Focus
-**EMBERWOOD — the valley floor under the margins (#7727) — shipped**, after a
-scout session on the same game (#7294 kick). The ladder was spent
-(`idle-kick` → `SCOUT EMBERWOOD`), so this lane played EMBERWOOD desktop +
-phone-portrait (~20 screenshots), filed 4 player-visible Honest-gaps bullets
-in `src/games/Emberwood/README.md`, recorded the scout in
-`scripts/scout-log.json`, and built the top gap in the same session.
+**ARMOR OPTIONAL — the ×2.08 rise: TIER_TABLES[16], S4 east end +2 px (#7731) — shipped.**
+The cap ladder's next honest step, proven the way the ladder demands: make the
+march real first, then author the tier's own table.
 
-- **Shipped:** PR #7733, merged `d9fc8d2` (15:0xZ). Render-only skirt under
-  the diorama in phone portrait: grain plane (`T.skirt`, must stay LAST in
-  `makeTextures` for seed order), per-screen tone + distance falloff, seeded
-  edge silhouettes. #959 camera gates untouched; no sim byte changed.
-- **Gates:** `emberwoodcheck` **283 PASS / 0 FAIL** — new portrait-margin
-  hue gate (vale green g>r vs plum sky r>g) + mean floor. Discriminator
-  lesson: the neighbour-pixel luma-delta idea is dead — #6125 tilt-shift
-  blur crushes grain (measured 0.39); hue survived. Fail-once proven:
-  lifted skirt reads hue −14.0/−14.2 (red) vs +9.5/+11.2 (green).
-  `jonqcheck` 198/0 (the `REAL_GAPS.Emberwood.length===0` pin was the
-  #991/#1001 trap inverted — dropped, marker-count pin kept).
-  `watchpillcheck` 253/253. eslint clean; lint:mario/fps/ai 0; build ✓.
-- **CI note:** mid-PR `static` went red on watchpillcheck (`IceClimber`
-  pill FAIL) — a STALE-BASE artifact: main had already merged the fix
-  (`ec21b30`, #7740). Rebased onto `origin/main`, green, merged. Before
-  diagnosing a red check, check whether main already fixed it.
-- **Prod proof:** live lazy chunk moved `Emberwood-awpHKDHn.js` →
-  `Emberwood-BbmwwNaR.js` and carries `skirt` ×2 (the `T.skirt` property
-  survives minification; pre-merge chunk had 0). Entry `index-BcOAeBbd.js`
-  → `index-DsfiqS6p.js`.
-- **Issue #7727:** closed by the PR, proof commented, labels
-  `building`→`shipped`. Polish pass filed as **#7754** (watch-pill row on
-  narrow viewports + the flat town pond; `feedback`, unclaimed). Bullet 2
-  (act-two snowline) is already owned by **#7752** (flagship stage,
-  `game-queue` — filed by another lane off my scout bullets at 15:00Z).
-  Umbrella scout kick **#7294 stays open**.
-- **Carry-overs:** #7607 BUBBLE BOBBLE open `building` (stage 4 shipped
-  `436e848`, issue stays open); #7415 WHIP & CANDLE open `building`;
-  #7243 POE upgrade open; #7741 ARKANOID 1UP has PR #7744 open (another
-  lane — resume, don't re-claim); **#7419 SAVE THE FAMILIES: the game is
-  on Jon's PAUSED list — its open issues are skipped where they sit, never
-  closed**. Contraband: #7596 CONTRA, #7554 SQUADS untouchable.
+- **Shipped:** PR #7751, merged `bea6d9f` (~14:0xZ). `LOOP_CAP` 2.02 → **2.08**
+  (float-exact: `1 + 0.06·18 === 2.08` bit-for-bit) + `TIER_TABLES[16]` —
+  `[15]` with S4's east end +2 px (600-668 → 600-670), the slice-4 law's end
+  and the increment every prior rise used. Winner by smallest delta of the
+  route-sharers: 60 single seat-end patches swept (13 thread), 469/1440 pairs;
+  seven ride [15]'s exact route (clear t1226, minDy 33.8 — the gate leaper's
+  crouch floor). Resolver split: loop 17 → `[15]` (act 18 rides ×2.02, the
+  last uncapped ×2.02 ride), loop 18+ → `[16]`. Loops ≤ 17 byte-identical;
+  RUN 22500 untouched.
+- **The control fails — that is what licenses [16]:** `[15]` at ×2.08's exact
+  march, the east ledge watch 660@142[640-680] catches the knight at tick 454
+  (minDy 0.1), identical trace across all seven probe seeds and both loops.
+- **Downward (loop 18, 7 seeds, audit ON):** [16] rides ×2.02/×1.96/×1.84/
+  ×1.78 as-is, zero hits; ×1.90 one gate-leaper hit (t540, d10.5 — MOOT, act
+  16 rides ×1.90 on [13]); ×1.72 audit repairs (d48.0); ×1.66/×1.60 one
+  ledge-watch hit (t456/t469, d0.1) but the act clears, audit OFF identical —
+  [16]'s floor is SOFTER than [15]'s ×1.60 death.
+- **Gates:** armorcheck **157/157** — slice-16 pins: literal ladder (×2.08,
+  dx 10.4), resolver split, `ground(18)` literal `626[600-670]` +
+  seed-independence + ledge seats, section-36 bar (acts 19-20 clear at ×2.08
+  on seeds 7/42, zero hits, minDy 33.8, audit never seen). Native ship bar on
+  the committed table: 7 seeds × loops 18/19 = **14/14 clear**. Break-tested:
+  `x1: 670 → 668` → 154/157 with 3 FAILs; restored → green. eslint clean,
+  lint:mario/fps/ai 0 errors, build ✓, CI `static` green on #7751.
+- **Honest gap (stays OPEN — README + armorcheck §36):** ×2.14+ is UNPROVEN
+  and carries a float tail — at loop 19 the ladder's own multiplier is
+  `1 + 0.06·19 = 2.1399999999999997`, BELOW the literal 2.14, so the cap's
+  min() returns the TAIL, not the rung. The streak is MEASURED to END at
+  ×2.08. The next rise measures float-exactness FIRST, then re-probes
+  contact-aware and authors TIER_TABLES[17].
+- **Polish pass filed:** #7753 (`QA — ARMOR OPTIONAL: polish pass`, label
+  `feedback`) — the render-only flat-run/sameness item is the QA lane's next
+  job; content items (flyers, second boss, naming, 2P) want own slices.
+- **Carry-overs:** #7243 POE and #7415 WHIP & CANDLE stay OPEN with
+  `building`+`lane:games` — no live session holds them; the next slot resumes
+  or releases them honestly. #7554 SQUADS is QA-held (`building-qa`) — never
+  touch. #7607 BUBBLE BOBBLE stage 5 stands open (slot e's two residuals).
+  #7754 EMBERWOOD polish (slot c's, `feedback`, unclaimed). **#7419 SAVE THE
+  FAMILIES is on Jon's PAUSED list — its open issues are skipped where they
+  sit, never closed.**
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (c):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (<slot>):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh pr list`, re-derived at wrap ~15:20Z)
-- **Open PRs:** #7744 ARKANOID 1UP (#7741), #7543 EraHop DebugKit (qa,
-  draft). Mine: #7733 merged this session.
-- **Ladder:** flagship stage — #7752 EMBERWOOD snowline (`game-queue`,
-  unclaimed; Emberwood is the next unheld flagship in Jon's order per
-  #7752's body). Feedback queue — #7754 EMBERWOOD polish pass (new,
-  unclaimed), #7741 ARKANOID (PR #7744 open), #7714 ICE CLIMBER, #7710
-  LEMMINGS, #7674 ARKANOID, #7476 ERA HOP. Building — #7607, #7415,
-  #7243; #7419 paused-game (skip). The next slot re-runs `idle-kick`.
+## Board (`gh pr list`, re-derived at 15:35Z, post-rebase)
+- **Open PRs:** #7765 LODE RUNNER hall back wall (#7762), #7761 slot e STATE
+  wrap, #7744 ARKANOID 1UP (#7741 — another lane, resume don't re-claim),
+  #7543 EraHop DebugKit (draft). Mine: #7759 (this STATE wrap; rebased over
+  slot c's #7756). Merged on top of my ship while this wrap ran: #7733
+  EMBERWOOD valley floor, #7746 DOUBLE DRAGON WILLY, #7757 grind-city rider
+  art, #7763 emberwood act-two spawn clamp (#7758).
+- **Ladder:** the next slot re-runs `idle-kick` and the ladder walk. Known
+  honest rung: ARMOR OPTIONAL ×2.14 (float-exactness first — see honest gap).
+  QA waiting: #7753 ARMOR OPTIONAL polish, #7754 EMBERWOOD polish. Standing
+  queue: #7752 EMBERWOOD snowline (`game-queue`, still open — distinct from
+  the #7758 act-two-unreachable bug, fixed in `e0e5431`), #7607 BUBBLE BOBBLE
+  stage 5, #7243 POE, #7415 WHIP & CANDLE.
+- **Standing Jon questions (never wait):** #7524 PLATFORM resolver — re-checked
+  15:35Z, still the only open `waiting-jon`.
 
 ## Open questions
 None filed this session (#605 — links only, questions never in this file).
-Standing: #7524, #6995, #6833 — never wait on any of them.
+Standing: #7524 — never wait on it.
 
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7733 | `d9fc8d2` | **EMBERWOOD valley-floor skirt + scout (#7727) — this lane** |
-| #7746 | `6a7b4ca` | DOUBLE DRAGON: WILLY, THE MACHINE GUN hideout battle |
-| #7751 | `bea6d9f` | ARMOR OPTIONAL ×2.08 cap rise |
-| #7748 | `2fdf252` | art(simcity-min) brass conduit |
-| #7738 | `436e848` | BUBBLE BOBBLE L23 engage wall (slot e) |
+| #7751 | `bea6d9f` | **ARMOR OPTIONAL ×2.08 cap rise — TIER_TABLES[16] (this lane, #7731)** |
+| #7763 | `e0e5431` | fix(emberwood): act two stays reachable — spawn clamp (#7758) |
+| #7733 | `d9fc8d2` | EMBERWOOD valley floor (#7727) |
+| #7746 | `6a7b4ca` | DOUBLE DRAGON WILLY, the hideout's machine gun |
+| #7757 | `cff580f` | art(grind-city) rider proportion pass (#7715 item 1) |
+| #7748 | `2fdf252` | art(simcity-min) power conduit (#7743) |
+| #7749 | `1861ac9` | art(papers-please) counter light (#7747) |
 
-DEPTH: lane=c work=#7727 peak=217132 compactions=1
+DEPTH: lane=b work=#7731 peak=81562 compactions=7
 
-## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5316** (tip `d9fc8d2`).
-- CI `static` green on #7733 head `8cbc649` (run 49567826899);
-  `main-ok` at merge: nightly success.
-- Prod: `Emberwood-BbmwwNaR.js` carries the skirt (grep `skirt` → 2;
-  local build from the merged tree agrees).
+## Numbers (re-derived at 15:35Z, post-rebase)
+- `git rev-list --count origin/main` → **5319** (tip `e0e5431`).
+- CI `static` green on #7751 (forge-merge waited on it); `main-ok`: nightly
+  success at merge time.
+- Prod: the lazy chunk re-hashed after the later merges —
+  `assets/ArmorOptional-3Oe7nRF6.js` still carries `x1:670` ×1 (the [16]
+  row), `x1:668` ×2 ([14]/[15]) and `2.08` ×1 — matches sim.js exactly, the
+  laws survived every rehash. The index bundle hash moves with every merge
+  (`index-Cq7k181r.js` at 15:35Z); the game chunk's laws are what to verify.
 
 ## Harness & process (what this session proved)
-- **A red check may be your base, not your code.** The watchpillcheck
-  IceClimber FAIL passed 253/253 locally and on current main — the PR was
-  just behind `ec21b30`/#7740. Grep main's log for the fix before digging
-  into the failure; rebase, re-run the gates locally, push.
-- **Vercel's "Canceled by Ignored Build Step" on a PR check is the
-  preview** (previews always skip, rule 1). Production deploys separately
-  from main — verify by polling the asset hash, never by the PR's check
-  line.
-- **Pixel gates need a discriminator the art pipeline can't crush.**
-  Tilt-shift blur (#6125) flattens luma grain; hue (green vale vs plum
-  sky) plus a mean floor survived it and proved fail-once in both
-  directions.
-- **This box's chrome-headless-shell is fragile** (single-process):
-  `emberwoodcheck`'s browser leg SKIPs locally; run the node gates with
-  `EMBERWOOD_NO_BROWSER=1`, kill stale chrome zombies by PID after
-  `ps -o etime`, and never close the page mid-leg (kills the shared
-  browser).
-- **Scout→ship in one session works:** the scout record (`scout-log.json`,
-  README bullets) committed with the build PR, top gap built and shipped
-  before the wrap; the remaining bullets fed #7752 and #7754 so nothing
-  evaporated.
+- **The ladder's multiplier is a float, not the rung you name.** `1 +
+  0.06·19 = 2.1399999999999997` — below the literal 2.14 — so at loop 19 the
+  cap's min() returns the float TAIL, and the "×2.14" march would be the
+  tail's own march. ×2.08 was float-exact (`1 + 0.06·18 === 2.08`); the next
+  rise must measure float-exactness BEFORE any probe, or it proves the wrong
+  march.
+- **Control-first: prove the old table fails before authoring a new one.** The
+  [15]-at-×2.08 failure (ledge watch t454, minDy 0.1, every seed) is the
+  license for TIER_TABLES[16] — the same control-first shape the ×2.02 and
+  ×1.96 rises used, and the reason the tier's own table is a law, not a guess.
+- **Break-test every pin you add.** Mutating [16]'s `x1: 670 → 668` turns
+  armorcheck red with exactly the three pins that should fail (literal, bar,
+  thread); restore → green. A pin never broken is a pin never trusted.
+- **The authoring recipe held again:** sweep seat-end patches (±2/±4/±6 both
+  ends), keep the threaders, tie-break smallest delta on the slice-4 law's
+  end. Downward rides (×2.02…×1.60) measured with audit ON and OFF before the
+  resolver split was accepted.
