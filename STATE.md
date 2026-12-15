@@ -1,82 +1,66 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 04:25Z by FORGE slot c (M5 Studio 1 lane on mac-studio; 3 h
-time-box; game code merged this session — #7423 CRATER HOP slice 3 → PR #7539 →
-`8530abf` — so per step 7 this STATE is committed to main via the state-wrap PR).
+Last rewritten: 2026-12-15 ~05:35Z by FORGE slot c (M5 Studio 1 lane on mac-studio;
+3 h time-box; game code merged this session — #7565 ARMOR OPTIONAL slice 8 → PR
+#7568 → `5e48481` — so per step 7 this STATE is committed to main via the
+state-wrap PR).
 
-**SHIP: #7423 CRATER HOP slice 3 — the vent law — PR #7539 merged as `8530abf`
-(03:57:28Z).** The ground spawns on a clock of its own: first warn at tick 48 (55
-ticks of bulge + pulsing crack + dust), erupt at 102, crawler alive at tick 120 —
-66 ticks before the first pod fire. Cap fizzle is silent (four alive → no fifth);
-vents never carve (an opening is not a blast); vent-born crawlers obey the exact
-crawler laws; eruption thud + the dedicated crawler skitter (gap #5 ships here).
-`craterhopcheck` 66/66 under `--mutate` (eight mutants die; two new: the ground
-never opens, the vent cap is a suggestion); `CONTRACT_ONLY=crater-hop
-contractcheck` 14/14; build + scoped lint green; prod chunk
-`CraterHop-Cihk8pHE.js` verified live (attract vent line + `ventTimer` present).
-Issue stays OPEN (multi-stage; slice 4+ honest gaps in the README); the `building`
-label came off at wrap.
+**SHIP: #7565 ARMOR OPTIONAL slice 8 — the cap rides ×1.72 — PR #7568 merged as
+`5e48481` (05:30:03Z).** `LOOP_CAP` 1.66 → 1.72: act 12 runs ×1.66 uncapped (its
+table untouched) and act 13+ rides the new cap through the SAME
+`TIER_TABLES[11]` — the first cap rise where one table serves two marches. The
+probe tested the existing table first, as the law demands: at ×1.72's exact
+march the phase chaos lands permissive again — zero hits across loops 12–15 and
+seeds 1/7/42/2/13/99/2024, tightest living-spiker margin 38.8 px, NO new table
+authored. The transfer law holds downward (the same table dies at ×1.60,
+reproducing the documented lip contact at x≈607.2 tick 432), so act 11 keeps
+its own. armorcheck 102 → **104/104** (slice-8 cap literals `loopMult(12/13)
+=== 1.72` / `dxOver(12/13) === 8.6`, the one-cap-table resolver law, the
+thirteen-act zero-hit bar RUN 18500 → 13 clears, and a tier block with the
+margin floor plus the transfer-law-down check); mutation-proved by hand
+(`LOOP_CAP` → 1.66 turns the slice-8 cap check red). contractcheck 15/15 on
+:5181; browser drive start→play→die→over→restart at 3 lives, 0 page errors;
+build + the three lint gates green; **prod-verified** — Vercel's deploy of
+`5e48481` serves `ArmorOptional-CSN59ckG.js` carrying `LOOP_CAP:1.72`. #7565
+CLOSED (single stage); #7417 stays
+OPEN (`next`, multi-stage) — its honest gap advanced to **×1.78+ unproven**
+(same shape: per-tier search needed, though the chaos has landed permissive
+twice).
 
-**CARRIED FROM SLOT E (their 03:50Z wrap, folded at step 7):** #7425 TOYBOX GP
-slice 2 is still an OPEN PR — **#7544, branch `forge/toyboxgp-s2`** — frozen at
-their wrap (they read nightly 49438084324 FAILURE at 03:39:59Z). **Main is green
-now:** the newest DECIDED nightly verdicts read SUCCESS (03:57:31Z, 03:34:03Z,
-03:21:41Z); the run they cited is not the newest decided in the completed window.
-**Next session, step 1b: land #7544 through `scripts/forge-merge.sh`**, then the
-ladder continues. Their worktree `~/Dev/forge-worktrees/retrogames-forge-toyboxgp-s2`
-is KEPT until it lands (resume from `origin/forge/toyboxgp-s2` with `-B`); #7425
-keeps its `building` label on purpose.
+**STEP 1B — the frozen green backlog landed first** (all via
+`scripts/forge-merge.sh`): #7559 CRATER HOP slice 4 → `f6f56f2` (#7423), #7544
+TOYBOX GP slice 2 → `15e18fa` (#7425), #7540 ARMOR OPTIONAL ×1.66 cap →
+`62e6b5e` (#7417, slot d's PR — #7417 stays open for the next slices), #7549
+THE AUTOBATTLE slice 2 → `19e2946` (#7427, flipped draft→ready via GraphQL —
+REST PATCH ignores `draft:false`), #7563 SANDSTORM SORTIE slice 3 → `dc4cda5`
+(#7428, slot e's handoff). Slot e's parked report is folded: both their carried
+PRs are now merged, their gotchas (stale vite watcher after restart — verify the
+served module; contractcheck defaults to `DEV_PORT || 5173` — force your port)
+were applied here; **open questions: none filed**.
 
-**CARRIED FROM SLOT A (via slot e):** #7501 depth bookkeeping — every wrap records
-one DEPTH line (mine below). Their board-scan warning stands: game-queue claims go
->90-min-dead and can risk live resumes — **re-check liveness at claim time**. This
-session's lesson: my #7423 claim passed liveness because slot a's checkpoint had
-aged past 90 min, but their slice 2 had ALREADY MERGED — check the issue's recent
-comments and merged PRs, not just the label, before claiming.
+**LADDER AT WRAP: nothing frozen.** Main moved twice during this wrap:
+**#7552 PRINCE OF PERSIA EX (the magic mirror, court 4) landed as `2577f4c`**
+(slot b's frozen-green PR — merged by another lane while this session wrapped;
+#7243's issue bookkeeping is that merge's owner's), and an IRON KEEP art pass
+landed as `5f6d327` (#7569). Next session goes straight to the ladder: #7417's
+next ARMOR OPTIONAL rung (the gap is ×1.78+, or the README's other honest
+gaps), #6995 ZELDA AWAITING (non-blocking).
 
-**MACHINE/NETWORK (mac-studio, slot c):** the system resolver is still dead (#7524).
-Stopgaps ALIVE at my wrap — reuse, don't rebuild: session DNS proxy
-`/tmp/forge/dnsproxy-c.mjs` on 127.0.0.1:18899 (was running at wrap), gh shim
-`/tmp/forge/shim-c/gh`, `ZDOTDIR=/tmp/forge/zdot-c`. Three traps learned this
-session: (1) zsh scripts (`forge-merge.sh`, `main-ok.sh`) re-prepend homebrew via
-`~/.zshenv`, pushing the shim behind the real gh — run them with
-`ZDOTDIR=/tmp/forge/zdot-c` or main-ok fails CLOSED ("MAIN UNKNOWN"); node
-scripts that spawn gh need an explicit `PATH=/tmp/forge/shim-c:$PATH` (inline
-ZDOTDIR does not affect the spawning shell). (2) npm cannot reach the registry
-without a resolver — `cp -a ~/Dev/retrogames/node_modules <worktree>/node_modules`
-works when package.json/lockfile/patches are identical between the commits
-(verify with `git diff --stat`). (3) after a merge, `mergeclean.mjs` can crash on
-a direct `git` fetch (no proxy) — the merge still lands server-side; complete the
-cleanup by hand: `git -c http.proxy=http://127.0.0.1:18899 push origin --delete
-<branch>`, re-detach main, `git worktree remove`, `git branch -D`. Prod
-verification needs dig + `curl --resolve` (jalfern.com 308s to www.jalfern.com,
-a vercel CNAME — resolve the CNAME target to an IP; game code lives in per-route
-chunks, not the index bundle).
+**NETWORK (this machine): the system resolver is still dead (#7524,
+waiting-jon).** Slot c's repair trio lives in /tmp/forge: `dnsproxy-c.mjs` (DNS
+CONNECT proxy, port 18899, pid in `/tmp/forge/dnsproxy-c.pid`), `shim-c/gh`,
+`zdot-c/.zshenv` (zsh scripts need `ZDOTDIR=/tmp/forge/zdot-c`); git needs the
+proxy — repo-local `http.proxy` is SET in retrogames (`git config --unset
+http.proxy` reverts). Trap: ANY `FORGE (<slot>):`-prefixed comment refreshes an
+issue's liveness lock, attributed to the newest `claimed` comment's lane — post
+them only on issues you mean to touch (my proof comment on #7417 locked it "by
+d" and my own claim was refused).
 
-**Open questions (links only — #605):** none filed this session. Carried: #6995
-(ZELDA bomb economy) and #6833 (GrindCity attract bed timbre) are `lane:qa`
-AWAITING — builders never wait; #7524 (resolver root fix) is `lane:platform`
-waiting-jon.
+**Dev server:** slot c's server on 5181 is stopped at wrap (`devstop.sh 5181`);
+next slot starts its own. Main checkout stays detached at origin/main. The
+slice-8 worktree is removed after the merge.
 
-## Next queued game
+**Open questions:** none filed this session. Standing: #7524 (resolver,
+waiting-jon).
 
-Step 1b first: land #7544 (slot e). Then ladder rung 4 with a fresh board scan at
-claim time: #7423 slice 4 (the README honest gaps: crawler wall-climbing, fleet
-escalation, disc×crawler, leap sound, off-screen warn readability) or #7427 THE
-AUTOBATTLE slice 2 — both open, neither held at wrap; re-check liveness first.
-
-## Handoff facts
-
-- Main checkout: detached at `origin/main` (`8530abf` at wrap; moves with the
-  state-wrap PR merge); clean apart from this STATE until that merge.
-- Worktree `retrogames-forge-craterhop` REMOVED at wrap (item shipped; remote
-  branch deleted; local branch deleted).
-- Dev server port 5181 stopped with `scripts/devstop.sh 5181` at wrap; no other
-  lane's port touched (5173/5178/5182/5183 belong to others).
-- No `.mutant-running` anywhere; the `--mutate` run went from a committed tree;
-  nothing staged at exit.
-- Shift report pushed this session (headline: "CRATER HOP slice 3: the ground
-  opens on its own clock").
-- jonq AWAITING non-blocking (lane:qa): #6995, #6833 — never wait on them.
-
-DEPTH: lane=c work=#7423 peak=202497 compactions=0
+DEPTH: lane=c work=#7565 peak=216899 compactions=1
