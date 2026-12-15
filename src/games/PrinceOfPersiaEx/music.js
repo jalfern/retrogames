@@ -23,9 +23,10 @@ export function stepFor(clock, base) {
 
 // the bed for a moment: silence on the attract and on the death / end cards
 // (the original drops to silence when you die; the fanfare outranks the bed),
-// the throne room for the run's last court — the glass hall is the palace's
-// interior and the run's climax — the dungeon drip everywhere else. Status-
-// keyed like the brother's, in EX's own vocabulary ('won', not 'win'). When
+// the throne room for the run's last court — whatever the last court is, it
+// is the palace's interior and the run's climax — the dungeon drip everywhere
+// else. Status-keyed like the brother's, in EX's own vocabulary ('won', not
+// 'win'). When
 // #7243 grows the twelve-level run, the last court still answers the throne
 // bed; middle courts keep the drip until their own voices are composed.
 export function trackFor(g) {

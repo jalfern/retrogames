@@ -17,7 +17,7 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'FOUR COURTS — ONE HOUR, NO LIVES',
+    'SIX COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
     'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
@@ -225,7 +225,7 @@ const PrinceOfPersiaExGame = () => {
         }
 
         // the bed under the hour (#7573): silence on the attract and on the
-        // death / end cards; the dungeon drip under the first three courts,
+        // death / end cards; the dungeon drip under every court but the last,
         // the throne room under the last; the hour's anxiety is tempo
         // (stepFor). State-keyed like the brother's — a death reload finds the
         // bed wanting again and restarts it; an end card drops it to silence.
@@ -318,7 +318,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('ALL FOUR COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('ALL SIX COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)

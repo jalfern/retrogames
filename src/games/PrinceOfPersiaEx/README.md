@@ -6,10 +6,11 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stages 1–3·slice-3: four playable courts —
-**THE NIGHT COURT**, **THE MOON TERRACE**, **THE GUARD POST** and **THE HALL OF
-GLASS**, each two rooms joined at a centre doorway — with the first guard duel,
-the flasks as items, the room-flip chains and the magic mirror.
+`/retrogames/prince-of-persia-ex` — stages 1–4·slice-1: six playable courts —
+**THE NIGHT COURT**, **THE MOON TERRACE**, **THE GUARD POST**, **THE HALL OF
+GLASS**, **THE SPIKE WALK** and **THE BROKEN SPAN**, each two rooms joined at a
+centre doorway — with the first guard duel, the flasks as items, the room-flip
+chains and the magic mirror.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -251,14 +252,46 @@ the flasks as items, the room-flip chains and the magic mirror.
   throws, the walk-in ride (the room flip on the same tick), the spent glass,
   the row gate, the barred corridor and the brain's own route to the win.
 
+## Stage 4 slice 1 of #7243 — the spike walk and the broken span
+
+Two more courts append after THE HALL OF GLASS; the existing four keep their
+indices, names and pins. The slice's name follows the issue, not the courts:
+the twelve-level run grows, two courts at a time.
+
+- `levels.js` — **THE SPIKE WALK** (court index 4): the Moon Terrace grammar at
+  pace, a pure traversal gauntlet with no guard — the lesson is the footing,
+  not the steel. Two spike runs to leap, two step-up ledges to climb, two
+  bottomless shafts punched in the floor row (set away from the doorway column
+  so the room-flip chain stays walkable), and one red flask mid-route as the
+  court's reward. Every spike and the flask stands on solid floor — the
+  parse's floor laws hold.
+- `levels.js` — **THE BROKEN SPAN** (court index 5): the mirror turned from
+  seal to bridge. The Hall of Glass used the glass to bar a corridor; this
+  court's floor is broken by a seven-tile chasm — wider than the prince's
+  measured hop (a held jump reaches ~174 px, ~3.9 tiles; the check
+  white-boxes the fall into the void) — so the only crossing is the glass
+  itself: `m` at the near brink, `M` standing on the far side's floor. Walk in
+  and the far side takes you, once per court entry; the brink columns stay
+  floored, the chasm is open air over the void.
+- The bar that stays: the hour is still one hour — no clock tuning, and no
+  large flasks in the new courts, so the full-run pin's
+  `maxHP === startHP + 2` carries through unchanged. Both courts are guard-less
+  and direct: the brain clears the whole six-court run on one clock (the
+  runChain pin, four → six), at full health, deterministic to the hash, no
+  restarts. The music spine needed no change — `trackFor` already answers the
+  throne bed for whatever court is last, the drip for the middles.
+- Copy — the attract reads SIX COURTS — ONE HOUR, NO LIVES; the win reads ALL
+  SIX COURTS ARE CLEARED.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 140 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 185 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
-                       # guard's fall), the flasks (legend and floor law, the
+                       # guard's fall, the bed duck under the clash), the
+                       # flasks (legend and floor law, the
                        # pickup radius and row rule, all three kinds, max hearts
                        # carried through death and the advance, the brain's
                        # poison hop), the rooms (the doorway grammar's throws,
@@ -267,10 +300,16 @@ npm run popexcheck     # 140 pins: boots, the rules, the fall tiers, the hour,
                        # — and the death/advance reset), the glass (the pair's
                        # floor laws and count, the walk-in ride with the room
                        # flip on the same tick, the spent glass, the row gate,
-                       # the barred corridor), all four courts winnable by the
-                       # brain, the full run to won on one
-                       # clock at full health, deterministic to the hash, the
-                       # animation system, the determinism grep
+                       # the barred corridor), the spike walk (no guard, the
+                       # spike cells and the floor holes, the red pot, the
+                       # brain's clear at full health with no restart), the
+                       # broken span (the mirror pair's floor laws, the chasm
+                       # white-boxed unjumpable — a held jump ends in the void
+                       # with the glass still shut — the brain's mirror ride to
+                       # the clear), all six courts winnable by the brain, the
+                       # full run to won on one clock at full health,
+                       # deterministic to the hash, the animation system, the
+                       # determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
 npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
@@ -280,15 +319,17 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 `popexcheck` is proven able to fail: breaking `FALL_HURT` (2 → 99) reddens
 "two floors cost blood"; restoring it greens the suite.
 
-## Honest gaps (stage 3 of #7243)
+## Honest gaps (stage 4 slice 1 of #7243)
 
-- **Four courts of the twelve-level run.** The magic mirror landed with slice
-  3 (THE HALL OF GLASS: walk in, the far side takes you, once per court entry,
-  the pillar barring the corridor behind); the Shadow, Jaffar and the full
-  twelve-level run are still ahead. The room-flip chains (two rooms per court)
-  landed with slice 2; the sword and the first duel with 2b; the flasks (`r`,
-  `+`, `b`) with slice 1. The fire and water flasks (`f`, `u`) are honest
-  cuts until the grid has water to fall into.
+- **Six courts of the twelve-level run.** The spike walk and the broken span
+  landed with stage 4 slice 1 — the mirror turned from seal to bridge, and the
+  run is winnable end to end on one clock; the Shadow, Jaffar and the full
+  twelve-level court count are still ahead. The magic mirror landed with stage
+  3 slice 3 (THE HALL OF GLASS: walk in, the far side takes you, once per
+  court entry, the pillar barring the corridor behind); the room-flip chains
+  (two rooms per court) landed with slice 2; the sword and the first duel with
+  2b; the flasks (`r`, `+`, `b`) with slice 1. The fire and water flasks (`f`,
+  `u`) are honest cuts until the grid has water to fall into.
 - **One guard, one post.** The 1989 rebuild's duel etiquette (closest engaged
   guard duels, the rest escort and wait their turn) has nothing to arbitrate
   while a court holds a single guard; it returns with the level set, where
@@ -299,7 +340,7 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 - **Banners are analytic cloth**, not a simulated grid; water, reflections and
   the palace interiors are ahead.
 - **The music bed is per-court, not the full score.** Each court now runs its
-  own bed (`music.js`: the dungeon drip for courts 0–2, the throne room for the
+  own bed (`music.js`: the dungeon drip for courts 0–4, the throne room for the
   last), and the hour's tempo tightens the step as the sand runs out
   (`stepFor`). What's still ahead: bed ducking under the sword clash (the
   sibling's `duelHold` recipe), and Jaffar's bed (`popJaffar` exists in the
