@@ -476,46 +476,70 @@ function rebuildTiles(shade, brick) {
 
 // the vault's back wall (#4022): the hall was a flat navy fill — ART.md says
 // texture, not flat fills. Dressed as dark masonry: the shadowed stone behind
-// the gilded fixtures. Deterministic course/joint math, no Math.random. Three
-// courses of alternating face shades (lighter reads closer, darker reads
-// deeper), mortar joints on the same course rhythm and the same sum law as
-// before, grit kept dark. Two rules keep it honest with the pixel graders:
-// EVERY pixel stays ≤ the navy's luminance sum (#0a0e24 = 60), so no
-// bright-filtered read of a fixture (grey, aqua, warm) can ever pick the wall
-// up; and the hue stays blue-dominant, so a cell of pure wall still reads
-// the original navy.
+// the gilded fixtures. Deterministic course/joint math, no Math.random.
+// #7762: the first dressing's faces were 60/58/50 — two points apart, so the
+// hall still read as a void at play scale. The ladder now spans the whole ≤60
+// window: course faces run 60→39 (lighter reads closer, deeper reads further),
+// joints 24–29, and every block carries a catch-light top edge (+5), a shadow
+// bottom (−7) and right (−4) edge, so laid courses and block relief survive
+// the upscale. Two rules keep it honest with the pixel graders: EVERY pixel
+// stays ≤ the navy's luminance sum (#0a0e24 = 60), so no bright-filtered read
+// of a fixture (grey, aqua, warm) can ever pick the wall up; and the hue stays
+// blue-dominant (shifts ride the blue channel only), so a cell of pure wall
+// still reads the original navy.
 function vaultWallTile() {
     const c = document.createElement('canvas')
     c.width = CW; c.height = CH
     const x = c.getContext('2d')
-    // face shades, one per course: #0a0e24 (60, the navy) → #081022 (58) →
-    // #060c20 (50) — all blue-dominant (b > r + 15), all ≤ 60
-    const COURSES = [
-        { y: 0,  h: 7, face: '#0a0e24' },
-        { y: 8,  h: 7, face: '#081022' },
-        { y: 16, h: 6, face: '#060c20' },
+    // shade by d on the blue channel only: keeps the hue blue-dominant and
+    // the sum law clamped at the navy's 60
+    const sh = (hex, d) => {
+        const n = parseInt(hex.slice(1), 16)
+        const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
+        const nb = Math.max(0, Math.min(b + d, 60 - r - g))
+        return '#' + ((r << 16) | (g << 8) | nb).toString(16).padStart(6, '0')
+    }
+    // face ladder per course — three tones each, seeded per block below
+    const FACES = [
+        ['#0a0e24', '#090d21', '#080c1e'],   // course A: 60 / 55 / 50
+        ['#080d20', '#070c1e', '#070a1c'],   // course B: 53 / 49 / 45
+        ['#070b1e', '#070a1a', '#050919'],   // course C: 47 / 43 / 39
     ]
-    for (const course of COURSES) rect(x, 0, course.y, CW, course.h, course.face)
-    // mortar joints between courses (sum 27, darker than every face)
-    rect(x, 0, 7, CW, 1, '#05070f')
-    rect(x, 0, 15, CW, 1, '#05070f')
-    // staggered vertical joints: the seams of one course land mid-course in
-    // the next, like real laid masonry
-    rect(x, 7, 0, 1, 7, '#05070f')   // course A
-    rect(x, 3, 0, 1, 7, '#05070f')
-    rect(x, 15, 8, 1, 7, '#05070f')  // course B
-    rect(x, 10, 8, 1, 7, '#05070f')
-    rect(x, 5, 16, 1, 6, '#05070f')   // course C
-    rect(x, 15, 16, 1, 6, '#05070f')
-    rect(x, 1, 1, 1, 1, '#05070f')    // a few 1px seam stubs at the course
-    rect(x, 12, 9, 1, 1, '#05070f')   // edges — grit between, not random
-    // grit — a few faint lighter-than-mortar pixels, still ≤ the face and
-    // below the navy's sum: mid-course tone, never brighter than the face
-    rect(x, 1, 2, 1, 1, '#070a1b')    // sum 44
-    rect(x, 11, 4, 1, 1, '#070e22')   // sum 55
-    rect(x, 17, 11, 1, 1, '#070a1b')
-    rect(x, 9, 17, 1, 1, '#070a1b')
-    rect(x, 19, 19, 1, 1, '#070e22')
+    const JOINT_H = '#050711'   // 29 — bed joints between courses
+    const JOINT_V = '#04060e'   // 24 — head joints, the shadowed side seams
+    const COURSES = [
+        { y: 0,  h: 7, joints: [6, 13] },
+        { y: 8,  h: 7, joints: [3, 10, 17] },
+        { y: 16, h: 6, joints: [7, 14] },
+    ]
+    // block spans between a course's head joints, staggered course to course
+    const spans = (joints) => {
+        const out = []; let start = 0
+        for (const j of joints) { out.push([start, j - 1]); start = j + 1 }
+        out.push([start, CW - 1])
+        return out
+    }
+    // deterministic pit selector: a chisel mark on some blocks, never random
+    const pit = (px, py) => (px * 7 + py * 13 + px * py) % 5 < 2
+    COURSES.forEach((course, ci) => {
+        spans(course.joints).forEach(([x0, x1], bi) => {
+            const face = FACES[ci][(bi + ci) % 3]
+            rect(x, x0, course.y, x1 - x0 + 1, course.h, face)
+            rect(x, x0, course.y, x1 - x0 + 1, 1, sh(face, 5))          // catch-light top
+            rect(x, x0, course.y + course.h - 1, x1 - x0 + 1, 1, sh(face, -7))  // shadow bed
+            rect(x, x1, course.y, 1, course.h, sh(face, -4))            // shadow side
+            if (pit(x0, course.y)) rect(x, x0 + 2, course.y + 3, 1, 1, sh(face, -12))
+            if (pit(x1 - 3, course.y + 2)) rect(x, x1 - 3, course.y + course.h - 3, 1, 1, sh(face, -10))
+        })
+        for (const j of course.joints) rect(x, j, course.y, 1, course.h, JOINT_V)
+    })
+    rect(x, 0, 7, CW, 1, JOINT_H)
+    rect(x, 0, 15, CW, 1, JOINT_H)
+    // grit on the bed joints — faint lighter-than-mortar pixels, still ≤ the
+    // face and below the navy's sum: mid-course tone, never brighter than the face
+    rect(x, 3, 7, 1, 1, '#060812')
+    rect(x, 11, 15, 1, 1, '#060812')
+    rect(x, 16, 7, 1, 1, '#070a16')
     return c
 }
 

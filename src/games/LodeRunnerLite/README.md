@@ -10,6 +10,20 @@ out, and lift the gold you must win back. Take every gold and the **hidden
 ladder** appears at the top of the screen: climb off to clear the vault. There
 is no clock.
 
+## Look
+
+The hall is the 1983 Apple II vault in shadow. The field is the original's
+dark navy (`#0a0e24`), dressed as masonry: three courses of block faces
+running 60 → 39 luminance-sum, bed and head joints a shade darker, a
+catch-light top edge and shadowed bed/side edge per block so laid stone
+survives the upscale — while every pixel stays at-or-darker than the navy,
+so the gold, the grey ropes and ladders and the aqua runner stay the only
+bright things in the room. The floor is warm brick strata that darken with
+depth; holes are torn brick with regrown chunks. The cast is the original's:
+aqua runner, orange guards, the wing guard's kit at #1949. HUD is the vault
+plate — VAULT / GOLD / LIVES in amber on black. No scanlines, no glow, no
+gradients: flat fills with texture, pixel-crisp at the original's cell size.
+
 ## The honesty contract
 
 `sim.js` and `levels.js` import into **plain Node** with zero DOM, zero
