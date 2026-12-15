@@ -1,7 +1,8 @@
-// SANDSTORM SORTIE — sim.js · slice 1: fly, shoot, refuel (#7428).
-// Pure module: no React, no DOM, no Math.random — slice 1's mission is an
-// authored map with no sim-side randomness, so the sim is pad-deterministic
-// by construction (the shelf's law-3 shape). Juice lives in index.jsx/art.js.
+// SANDSTORM SORTIE — sim.js · slice 1: fly, shoot, refuel · slice 2: SAM
+// sites + radar warning (#7428).
+// Pure module: no React, no DOM, no Math.random — the mission is an authored
+// map with no sim-side randomness, so the sim is pad-deterministic by
+// construction (the shelf's law-3 shape). Juice lives in index.jsx/art.js.
 //
 // The laws (issue #7428, faithful to Desert Strike, EA 1992 — mechanics only,
 // the content is ours):
@@ -9,14 +10,22 @@
 //      settles (accel + drag + cap). Every shot costs from the rack.
 //   2. Fuel drains while you fly; DEPOT F1 refuels inside its radius; fuel at
 //      zero starts the crash sequence and the mission is failed.
-// Slice 1 scope: ONE mission, ONE objective (the relay mast), ONE depot, NO
-// SAMs. Honest gaps (README): the SAM sites + radar warning, the branching
-// objective graph + bonus objectives, the weapon rack's variety (rockets,
-// bombs), the mission-briefing intel screens, further missions.
+//   3. (slice 2) SAM sites: ground-to-air pickets with an engagement envelope.
+//      Inside it the RWR lights; a LOCK of SAM_LOCK ticks launches a homing
+//      missile (slower than the chopper, turn-rate limited, finite motor —
+//      break away hard and it dies). The sites are cannon targets: SAM_HP
+//      hits each, and a dead site's envelope is dead. The rack cannot kill
+//      everything (5+5+9 > 18) — the route kills one and slips the other.
+// Slice 2 scope: TWO sites (PICKET-1 on the depot→mast corridor, PICKET-2 on
+// the insertion→depot leg), RWR, lock→launch, missiles, site kills. Honest
+// gaps (README): the branching objective graph + bonus objectives, the weapon
+// rack's variety (rockets, bombs), the mission-briefing intel screens,
+// further missions.
 //
 // The proof (issue): each mission is a proven-completable objective graph
 // with a fuel budget — sandstormcheck flies the direct route into a dry
-// crash AND the planner's depot route to a kill with fuel to spare.
+// crash AND the planner's depot route to a kill with fuel to spare, now past
+// the pickets too.
 
 export const W = 320, H = 224 // the Genesis-era view; the map scrolls under it
 export const FIXED_DT = 1000 / 60
@@ -43,6 +52,22 @@ export const CFG = {
     SHELL_V: 5.4,     // shell speed, px/tick along the face
     SHELL_LIFE: 52,   // ticks in flight — the range is ~280 px
 
+    // --- the SAM pickets (law 3, slice 2) ---
+    SAM_R: 100,       // the engagement envelope — pinned by behavior in the check
+    SAM_LOCK: 60,     // ticks inside the envelope before a launch
+    SAM_REARM: 300,   // ticks between launches from one site
+    SAM_HP: 5,        // shells to drop a site
+    SAM_HIT_R: 20,    // the site's hit radius
+    SAM_SCORE: 150,   // the kill pays (on top of HIT_SCORE per shell)
+
+    // --- the missile: slower than you, but it turns and it burns ---
+    MSL_V: 2.0,       // px/tick — under the chopper's 2.15 cap: break away, live
+    MSL_TURN: 0.05,   // rad/tick — the turn-rate limit (~40 px turn radius)
+    MSL_BURN: 200,    // motor ticks; after burnout it rides straight
+    MSL_FUSE: 14,     // proximity fuse radius
+    MSL_LIFE: 340,    // total ticks in flight — then it dies
+    MSL_RWR: 300,     // the RWR stays lit for a missile this close
+
     // --- the objective: the relay mast ---
     MAST_HP: 9,
     MAST_R: 26,       // the hit radius
@@ -58,10 +83,21 @@ export const CFG = {
 // The authored map — a fixed sequence, never rolled. South insertion,
 // west-middle depot, north-east mast: the direct line is longer in FUEL than
 // the start tank holds, so DEPOT F1 is not decoration, it is the route.
+// The pickets (slice 2): PICKET-1 covers the depot→mast corridor (169 px of
+// it inside the envelope — kill it or slip it, the rack and the tank each
+// pay); PICKET-2 covers the eastern approach (the mast's firing orbit stays
+// south-west of it; an overshoot east finds the envelope). Both sit ≥150 px
+// off the x=360 insertion lane and clear of the depot pad, so the slice-1
+// proofs — the direct route is a FUEL crash, the insertion leg reaches F1 —
+// are untouched: refuelling is safe, transiting the corridor is not.
 export const MAP = {
     start: { x: 360, y: 1480 },
     depot: { x: 196, y: 860 },
     mast: { x: 470, y: 210 },
+    sams: [
+        { id: 'PICKET-1', x: 210, y: 690 },
+        { id: 'PICKET-2', x: 620, y: 450 },
+    ],
 }
 
 export function makeGame(opts = {}) {
@@ -79,6 +115,15 @@ export function makeGame(opts = {}) {
         refuelHold: 0,     // ticks inside the depot radius (chatter edge)
         lowFuelSaid: false,
         mast: { x: MAP.mast.x, y: MAP.mast.y, hp: CFG.MAST_HP, alive: true },
+        sams: MAP.sams.map((s) => ({
+            id: s.id, x: s.x, y: s.y, hp: CFG.SAM_HP,
+            alive: true, lock: 0, rearm: 0,
+        })),
+        missiles: [],      // in flight: {x, y, vx, vy, face, burn, life}
+        rwr: false,        // the radar warning is lit (lock, or a missile close)
+        samLockSaid: false, // the first-envelope-entry chatter edge
+        missileSaid: false, // the first-launch chatter edge
+        samLaunches: 0,    // launches this mission — the check's pin
         shells: [],        // in flight: {x, y, vx, vy, life}
         fx: [],            // the event queue the shell drains (SFX/particles/chatter)
         phaseT: 0,         // ticks spent in crash/clear
@@ -155,6 +200,73 @@ export function step(gs, input = {}) {
                 gs.fx.push({ t: 'dryfire' }) // the empty rack is a click
             }
         }
+        // --- the SAM pickets (law 3): envelope, lock, launch — the RWR ---
+        // Inside the envelope the lock counts; at SAM_LOCK the site launches
+        // and rearms. Lock resets the moment you are out — breaking the
+        // envelope is half the answer, the missile is the other half.
+        let rwr = false
+        for (const s of gs.sams) {
+            if (!s.alive) continue
+            if (s.rearm > 0) s.rearm--
+            const d = Math.hypot(h.x - s.x, h.y - s.y)
+            if (d <= CFG.SAM_R) {
+                s.lock++
+                if (!gs.samLockSaid) {
+                    gs.samLockSaid = true
+                    gs.fx.push({ t: 'chatter', key: 'samlock' })
+                }
+                if (s.lock >= CFG.SAM_LOCK && s.rearm <= 0 && gs.phase === 'play') {
+                    s.rearm = CFG.SAM_REARM
+                    gs.samLaunches++
+                    const a = Math.atan2(h.y - s.y, h.x - s.x)
+                    gs.missiles.push({
+                        x: s.x + Math.cos(a) * 12, y: s.y + Math.sin(a) * 12,
+                        vx: Math.cos(a) * CFG.MSL_V, vy: Math.sin(a) * CFG.MSL_V,
+                        face: a, burn: CFG.MSL_BURN, life: CFG.MSL_LIFE,
+                    })
+                    gs.fx.push({ t: 'samlaunch', x: s.x, y: s.y })
+                    if (!gs.missileSaid) {
+                        gs.missileSaid = true
+                        gs.fx.push({ t: 'chatter', key: 'missile' })
+                    }
+                }
+            } else {
+                s.lock = 0
+            }
+            if (s.lock > 0) rwr = true
+        }
+
+        // --- missiles: they turn (limited), they burn (finite), they fuse.
+        // A hit is the crash sequence — the same spin-down as a dry tank. ---
+        for (const m of gs.missiles) {
+            m.life--
+            if (m.burn > 0) {
+                m.burn--
+                const want = Math.atan2(h.y - m.y, h.x - m.x)
+                let turn = want - m.face
+                while (turn > Math.PI) turn -= 2 * Math.PI
+                while (turn < -Math.PI) turn += 2 * Math.PI
+                if (turn > CFG.MSL_TURN) turn = CFG.MSL_TURN
+                if (turn < -CFG.MSL_TURN) turn = -CFG.MSL_TURN
+                m.face += turn
+                m.vx = Math.cos(m.face) * CFG.MSL_V
+                m.vy = Math.sin(m.face) * CFG.MSL_V
+            }
+            m.x += m.vx
+            m.y += m.vy
+            const dm = Math.hypot(h.x - m.x, h.y - m.y)
+            if (gs.phase === 'play' && dm <= CFG.MSL_FUSE) {
+                m.life = 0 // the tank is untouched — this death is not fuel's
+                gs.phase = 'crash'
+                gs.phaseT = 0
+                gs.fx.push({ t: 'missilehit', x: m.x, y: m.y }, { t: 'chatter', key: 'missilehit' })
+            } else if (dm <= CFG.MSL_RWR) {
+                rwr = true // terminal warning: the missile is close, lit
+            }
+        }
+        gs.missiles = gs.missiles.filter(
+            (m) => m.life > 0 && m.x >= 0 && m.x <= CFG.WORLD_W && m.y >= 0 && m.y <= CFG.WORLD_H)
+        gs.rwr = rwr
     } else if (gs.phase === 'crash') {
         // the wobble: control gone, the helicopter settles into the dunes
         gs.phaseT++
@@ -203,9 +315,36 @@ export function step(gs, input = {}) {
                     }
                 }
             }
+            if (sh.life > 0) {
+                // the pickets are cannon targets too (law 3): SAM_HP drops one
+                for (const s of gs.sams) {
+                    if (!s.alive) continue
+                    const dx = sh.x - s.x, dy = sh.y - s.y
+                    if (dx * dx + dy * dy <= CFG.SAM_HIT_R * CFG.SAM_HIT_R) {
+                        sh.life = 0
+                        s.hp--
+                        gs.score += CFG.HIT_SCORE
+                        gs.fx.push({ t: 'hit', x: sh.x, y: sh.y })
+                        if (s.hp <= 0) {
+                            s.alive = false
+                            s.lock = 0 // a dead site's envelope is dead
+                            gs.score += CFG.SAM_SCORE
+                            gs.fx.push({ t: 'samkill', x: s.x, y: s.y }, { t: 'chatter', key: 'samkill' })
+                        }
+                        break
+                    }
+                }
+            }
             if (sh.x < 0 || sh.x > CFG.WORLD_W || sh.y < 0 || sh.y > CFG.WORLD_H) sh.life = 0
         }
         gs.shells = gs.shells.filter((sh) => sh.life > 0)
+        // missiles in flight keep flying through the curtain phases — no fuse,
+        // no guidance, just the smoke trail riding its arc
+        if (gs.phase !== 'play') {
+            for (const m of gs.missiles) { m.life--; m.x += m.vx; m.y += m.vy }
+            gs.missiles = gs.missiles.filter(
+                (m) => m.life > 0 && m.x >= 0 && m.x <= CFG.WORLD_W && m.y >= 0 && m.y <= CFG.WORLD_H)
+        }
     }
 }
 
@@ -222,6 +361,9 @@ export function stateHash(gs) {
     const hli = gs.heli
     mix(hli.x); mix(hli.y); mix(hli.vx); mix(hli.vy); mix(hli.face)
     mix(gs.mast.hp); mix(gs.mast.alive ? 1 : 0)
+    mix(gs.samLaunches); mix(gs.rwr ? 1 : 0)
+    for (const s of gs.sams) { mix(s.hp); mix(s.alive ? 1 : 0); mix(s.lock); mix(s.rearm) }
+    for (const m of gs.missiles) { mix(m.x); mix(m.y); mix(m.face); mix(m.burn); mix(m.life) }
     mix(gs.shells.length)
     for (const sh of gs.shells) { mix(sh.x); mix(sh.y); mix(sh.life) }
     return h >>> 0
@@ -241,6 +383,10 @@ export function publicState(gs) {
         vx: gs.heli.vx, vy: gs.heli.vy,
         mastHp: gs.mast.hp,
         mastAlive: gs.mast.alive,
+        sams: gs.sams.map((s) => ({ id: s.id, x: s.x, y: s.y, hp: s.hp, alive: s.alive, locked: s.lock > 0 })),
+        missiles: gs.missiles.map((m) => ({ x: m.x, y: m.y, face: m.face })),
+        rwr: gs.rwr,
+        samLaunches: gs.samLaunches,
         shells: gs.shells.length,
         seed: gs.seed,
         hash: stateHash(gs),
