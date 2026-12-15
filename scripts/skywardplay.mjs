@@ -32,7 +32,7 @@ const browser = await chromium.launchPersistentContext(
     executablePath: CHROME,
     viewport: { width: 1280, height: 800 },
     hasTouch: true, // #3310 — the pad hides behind keyboard use (device law); the pad-verb leg needs a real touch
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+    args: ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
   })
 const page = await browser.newPage()
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push(m.text()) })

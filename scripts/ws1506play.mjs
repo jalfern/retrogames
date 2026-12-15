@@ -12,7 +12,7 @@ async function launch() {
   ]
   for (const t of tries) {
     try {
-      return await chromium.launch({ ...t, headless: true, args: [...(t.args || []), '--disable-background-timer-throttling', '--no-sandbox', '--disable-dev-shm-usage'] })
+      return await chromium.launch({ ...t, headless: true, args: ['--mute-audio', ...(t.args || []), '--disable-background-timer-throttling', '--no-sandbox', '--disable-dev-shm-usage'] })
     } catch { /* next */ }
   }
   throw new Error('no browser channel could launch')

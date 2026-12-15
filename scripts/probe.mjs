@@ -2,7 +2,7 @@
 // materials whose maps are not textures, materials bound to disposed geometry, and a
 // rough draw-call count. Not a gate — scripts/heistcheck.mjs is the gate.
 import { chromium } from 'playwright-core'
-const b = await chromium.launch({ channel: 'chrome', headless: true })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 const p = await b.newPage({ viewport: { width: 600, height: 400 } })
 const errs = []
 p.on('pageerror', e => errs.push(e.message))

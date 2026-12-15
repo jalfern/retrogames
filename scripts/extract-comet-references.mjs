@@ -84,7 +84,7 @@ const srv = http.createServer((req, res) => {
 await new Promise((r) => srv.listen(PORT, r))
 
 const { chromium } = await import('playwright-core')
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } })
 await page.goto(`http://localhost:${PORT}/`)
 

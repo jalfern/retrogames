@@ -49,7 +49,7 @@ const DEVICES = [
 let webkit
 try {
   ;({ webkit } = await import('playwright-core'))
-  await webkit.launch({ headless: true })   // probe availability, then reuse below
+  quietBrowser(await webkit.launch({ headless: true }))   // probe availability, then reuse below
 } catch {
   webkit = null
 }
