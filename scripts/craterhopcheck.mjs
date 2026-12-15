@@ -3,7 +3,8 @@
 // The contract: sim.js is pure (deterministic ticks, all randomness from the
 // seed, JSON-copyable state), so the suspension/parabola laws, the carve law,
 // the pod and UFO schedules, the crawler hatch/leap/contact/kill laws, the
-// death/respawn/invuln cycle and the winnability proof are all provable
+// vent schedule and cap laws (slice 3), the death/respawn/invuln cycle and
+// the winnability proof are all provable
 // offline against the SAME code the tab runs. Expectations are LITERAL numbers
 // derived from the game's rules, not the sim's own constants — a check that
 // imports the number it audits cannot see the number change. The attract
@@ -31,10 +32,15 @@ const run = (s, pad, n) => { for (let i = 0; i < n; i++) step(s, pad) }
 //   pods erupt on a 420-tick clock starting at tick 120; UFOs pass on a
 //   2400-tick clock starting at tick 600; the world is 4096 px wide.
 //   a pod erupts at 120, rises 41 ticks, aims 26, then FIRES — so the first
-//   crawler hatches at tick 120 + 41 + 26 - 1 = 186, and the pod's fire
+//   pod crawler hatches at tick 120 + 41 + 26 - 1 = 186, and the pod's fire
 //   period is 91 (cool) + 41 (rise) + 26 (aim) = 158 ticks -> next at 344.
 //   crawler leap velocity 2.2/tick under the same integration -> apex
 //   sum(2.2 - 0.12*(k-1), k=1..19) = 21.28 px; flight 38 ticks at 0.9/tick.
+//   vents (slice 3) open on their own clock: the first WARNS at tick 48,
+//   heaves 55 ticks, erupts 18 — the first vent crawler is alive at
+//   48 + 55 + 18 - 1 = 120, the second vent's at 308 + 72 = 380. Vent x is
+//   arithmetic: jeep.x + 90 + ((ventSeq * 197) % 140) — an idle jeep at 40
+//   opens vents at 130, 187, 244.
 const APEX_LAW = 29.48
 const CRAWLER_APEX_LAW = 21.28
 
@@ -175,12 +181,14 @@ function terrainOf(s) { return s.terrain }
     r.check('a dead game stops ticking', s.tick === tickFrozen)
 }
 
-// ---- crawlers: the pods' living cargo (slice 2) ------------------------------
-// hatch schedule: the first crawler leaves the pod on its FIRST fire tick,
-// 120 + 41 + 26 - 1 = 186; the fire period is 158, so the next is 344. The
-// jeep idles (invuln topped so shells and contact cannot end the probe), the
-// crawler tracks it along the heightmap at 0.9 px/tick and stays grounded
-// until its 54-tick leap cooldown is spent.
+// ---- crawlers: the pods' living cargo (slice 2) + the vents' (slice 3) -------
+// hatch schedule, both clocks interleaved: the GROUND opens first — the first
+// vent warns at 48, heaves 55, erupts 18, crawler alive at 48 + 55 + 18 - 1 =
+// 120. The pod's own first fire is 120 + 41 + 26 - 1 = 186, period 158 ->
+// 344. The second vent (308) hatches at 380. The jeep idles (invuln topped so
+// shells and contact cannot end the probe); every crawler tracks the jeep
+// along the heightmap at 0.9 px/tick and stays grounded until its 54-tick
+// leap cooldown is spent.
 {
     const s = makeGame({ seed: 3 })
     const hatchTicks = []
@@ -190,14 +198,19 @@ function terrainOf(s) { return s.terrain }
         s.jeep.invuln = 10
         step(s, NEUTRAL)
         if (s.stats.hatched !== lastHatched) { hatchTicks.push(i); lastHatched = s.stats.hatched }
-        if (i === 200) mid = { ...s.crawlers[0] } // snapshot — the live object keeps mutating
+        if (i === 200) mid = { ...s.crawlers[s.crawlers.length - 1] } // the pod's crawler (last out at 186; the vent's first crawler is mid-leap by 200 — its own arc is proved below)
     }
-    r.check('the first crawler hatches on the pod\'s first fire tick (186)',
-        hatchTicks[0] === 186, `got ${hatchTicks[0]}`)
+    r.check('the ground opens first: the vent crawler is alive at 120',
+        hatchTicks[0] === 120, `got ${hatchTicks[0]}`)
+    r.check('the pod crawler still hatches on the pod\'s first fire tick (186)',
+        hatchTicks[1] === 186, `got ${hatchTicks[1]}`)
     r.check('the pod fires on a 158-tick clock (next hatch 344)',
-        hatchTicks[1] === 344, `got ${hatchTicks[1]}`)
-    r.check('two pods fired inside 400 ticks, both hatched',
-        s.stats.hatched === 2, `hatched=${s.stats.hatched}`)
+        hatchTicks[2] === 344, `got ${hatchTicks[2]}`)
+    r.check('the interleaved clocks: vent 120, pod 186, pod 344, vent 380',
+        JSON.stringify(hatchTicks) === JSON.stringify([120, 186, 344, 380]),
+        `got ${hatchTicks.join(',')}`)
+    r.check('four hatchers inside 400 ticks — ground and pods alike',
+        s.stats.hatched === 4, `hatched=${s.stats.hatched}`)
     r.check('the crawler tracks the jeep along the heightmap, grounded',
         mid && mid.grounded && Math.abs(mid.y - groundAt(s.terrain, mid.x)) < 1e-9 &&
         mid.x < 160 && mid.x > 40 && mid.face === -1,
@@ -248,6 +261,97 @@ function terrainOf(s) { return s.terrain }
     r.check('the crawler leap apex is the parabolic law (21.28 px)',
         Math.abs(rise - CRAWLER_APEX_LAW) < 0.6, `rise=${rise.toFixed(2)} law=${CRAWLER_APEX_LAW}`)
     r.check('the crawler comes back down', landed || !s.crawlers.length)
+}
+
+// ---- vents: the ground spawns on a clock of its own (slice 3) ----------------
+// The first vent WARNS at tick 48 — the jeep still has 138 ticks before the
+// first pod shell — heaves 55 ticks, erupts 18, and the crawler is out at
+// 48 + 55 + 18 - 1 = 120. Placement is arithmetic off ventSeq (an idle jeep
+// at 40 opens vents at 130, 187, 244 — 90 + (seq*197 % 140)), so the whole
+// schedule is literal and seed-independent. The cap law is honest: a full cap
+// fizzles the vent. Vents never carve — an opening is not a blast.
+{
+    const probe = (seed) => {
+        const s = makeGame({ seed })
+        const ventX = []
+        const seenVent = new Set()
+        let at47 = -1, at48 = -1, warn101 = false, erupt102 = false, noCrawler119 = false, crawler120 = null
+        for (let i = 1; i <= 700; i++) {
+            s.jeep.invuln = 10
+            step(s, NEUTRAL)
+            for (const v of s.vents) if (!seenVent.has(v)) { seenVent.add(v); ventX.push(Math.round(v.x)) }
+            if (i === 47) at47 = s.vents.length
+            if (i === 48) at48 = s.vents.length
+            if (i === 101) warn101 = s.vents[0]?.phase === 'warn'
+            if (i === 102) erupt102 = s.vents[0]?.phase === 'erupt'
+            if (i === 119) noCrawler119 = s.crawlers.length === 0
+            if (i === 120) crawler120 = s.crawlers[0] ? { ...s.crawlers[0] } : null
+        }
+        return { s, ventX, at47, at48, warn101, erupt102, noCrawler119, crawler120, hash: stateHash(s) }
+    }
+    const a = probe(7)
+    const b = probe(7)
+    r.check('no vent before tick 48, the first at 48', a.at47 === 0 && a.at48 === 1, `47:${a.at47} 48:${a.at48}`)
+    r.check('the warn is readable: still warning at 101, erupting at 102', a.warn101 && a.erupt102,
+        `warn101=${a.warn101} erupt102=${a.erupt102}`)
+    r.check('the vent crawler is out at 120 — 66 ticks before the pod\'s first (186)',
+        a.noCrawler119 && a.crawler120 !== null, `119 empty=${a.noCrawler119} 120=${!!a.crawler120}`)
+    r.check('the born crawler is a crawler: grounded, snapped, cooldown full',
+        a.crawler120 && a.crawler120.grounded && a.crawler120.leapCd === 53 &&
+        Math.abs(a.crawler120.y - groundAt(a.s.terrain, a.crawler120.x)) < 1e-9,
+        a.crawler120 ? `grounded=${a.crawler120.grounded} cd=${a.crawler120.leapCd}` : 'none') // 54 set, 1 spent on the birth tick
+    r.check('vent placement is the rule\'s arithmetic: 130, 187, 244 for an idle jeep',
+        JSON.stringify(a.ventX.slice(0, 3)) === JSON.stringify([130, 187, 244]),
+        `got ${a.ventX.slice(0, 3).join(',')}`)
+    r.check('the vent schedule is deterministic: same seed, same vents, same hash',
+        JSON.stringify(a.ventX) === JSON.stringify(b.ventX) && a.hash === b.hash,
+        `${a.ventX.join(',')} vs ${b.ventX.join(',')}`)
+}
+
+// the cap law for the ground: with four crawlers alive, a warn-end fizzles —
+// no fifth crawler, and the fizzle is silent (no boom, nothing carved)
+{
+    const s = makeGame({ seed: 7 })
+    for (let i = 0; i < 4; i++) {
+        s.crawlers.push({
+            x: 430, y: groundAt(s.terrain, 430), vx: 0, vy: 0, grounded: true,
+            leapCd: 54, birth: 30, face: -1, dead: false,
+        })
+    }
+    const before = s.terrain.slice()
+    let warned = false
+    for (let i = 1; i <= 110; i++) {
+        s.jeep.invuln = 10
+        step(s, NEUTRAL)
+        if (i === 101) warned = s.vents.length === 1
+    }
+    r.check('the vent cap holds: four alive, the warn-end fizzles',
+        warned && s.vents.length === 0 && s.crawlers.length === 4 && s.stats.hatched === 0,
+        `warned=${warned} vents=${s.vents.length} alive=${s.crawlers.length} hatched=${s.stats.hatched}`)
+    r.check('the fizzle is silent — no boom, nothing carved',
+        s.booms.length === 0 && s.terrain.join() === before.join())
+}
+
+// the vent crawler commits to the SAME arc: on flat ground its leap apex is
+// the crawler law's own number (21.28 px), proved through the vent's birth
+{
+    const s = makeGame({ seed: 7 })
+    for (let i = 0; i <= 30; i++) s.terrain[i] = 90
+    s.jeep.y = 90
+    s.jeep.invuln = 100000
+    let flew = false, minY = Infinity, landed = false, born = false
+    for (let i = 1; i <= 300; i++) {
+        step(s, NEUTRAL)
+        const c = s.crawlers[0]
+        if (!c) { if (born) break; continue } // wait for the vent; then: landed and detonated — flight complete
+        born = true
+        if (!c.grounded) { flew = true; minY = Math.min(minY, c.y) }
+        if (flew && c.grounded) { landed = true; break }
+    }
+    const rise = 90 - minY
+    r.check('the vent crawler leaps the crawler law\'s arc (21.28 px)',
+        flew && Math.abs(rise - CRAWLER_APEX_LAW) < 0.6, `flew=${flew} rise=${rise.toFixed(2)}`)
+    r.check('and comes back down', landed || !s.crawlers.length)
 }
 
 // contact kills: a crawler that reaches the jeep detonates on it (and the
@@ -306,19 +410,24 @@ function terrainOf(s) { return s.terrain }
 }
 
 // ---- winnability: the autopilot IS the proof -------------------------------
+// The sweep runs through the vent swarm as well as the pod swarms: a planner
+// clear of the level with vents opening under it IS the winnability law.
 {
     let cleared = 0
     let cratered = 0
+    let faced = 0
     for (const seed of [1, 2, 3, 4, 5, 6]) {
         const s = makeGame({ seed })
         for (let i = 0; i < 4000 && s.phase !== 'clear' && s.phase !== 'dead'; i++) step(s, plan(s))
         if (s.phase === 'clear' && s.jeep.x >= 4096 - 24 && s.lives > 0) cleared++
         if (s.stats.craters > 0) cratered++
+        if (s.stats.hatched > 0) faced++
         // camera law: never rewinds; jeep law: never leaves the world
         r.check(`seed ${seed}: the planner reaches the world end alive`,
             s.phase === 'clear' && s.lives > 0, `phase=${s.phase} lives=${s.lives} x=${Math.round(s.jeep.x)}`)
     }
     r.check('every seed is winnable (winnability law)', cleared === 6, `${cleared}/6 cleared`)
+    r.check('every winnable run faced the vent swarm', faced === 6, `${faced}/6 runs hatched`)
     r.check('the crater fields are traversed, not just avoided', cratered >= 4,
         `${cratered}/6 runs took blast craters en route`)
     // the jump solver: range ~92 px vs the widest crater the game digs
@@ -355,6 +464,11 @@ if (process.argv.includes('--mutate')) {
             'c.vy = Math.min(MAX_FALL, c.vy + GRAV)', 'c.vy = Math.min(MAX_FALL, c.vy)'],
         ['crawler contact stops killing the jeep', 'src/games/CraterHop/sim.js',
             '            c.dead = true\n            killJeep(gs)', '            c.dead = true'],
+        ['the ground never opens (slice 3: no vents at all)', 'src/games/CraterHop/sim.js',
+            "gs.vents.push({ x: ahead, phase: 'warn', t: 0 })", 'void 0'],
+        ['the vent cap is a suggestion (slice 3: fifth crawler spawns)', 'src/games/CraterHop/sim.js',
+            "if (gs.crawlers.length < MAX_CRAWLERS) { v.phase = 'erupt'; v.t = 0 }\n                else v.done = true // fizzled: the ground holds its cargo",
+            "v.phase = 'erupt'; v.t = 0"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
