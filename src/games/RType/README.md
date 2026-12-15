@@ -587,16 +587,25 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   `gs`), so the tuned streams and the winnability waters stay byte-identical —
   six sim laws + three browser laws + two mutants (`cont-poor`, `cont-leak`).
 
-- **OPEN** — no music under the fight (scout, SCOUT R-TYPE #7294): the cabinet ran
-  a driving synth loop under every area and the hits sat on top of it; this
-  rebuild has action voices only — between two kills the field flies in silence.
-  A player feels the run as quieter than the cabinet it is modelled on.
+- **SHIPPED (#7730) — the bed under the fight:** the cabinet drove a synth
+  loop under every area; this rebuild flew silent between kills. The `rtype`
+  bed (AudioController's MUSIC table — an original composition for this build,
+  the Andalusian Am-G-F-E descent under a fast arpeggio and an octave-pumping
+  left hand; none of the 1987 cabinet's notes ride here) now runs from the
+  first tick of a real run and stops with it: attract stays silent-safe
+  (#3018), the continue window, the over card and the curtain each own their
+  silence, `?` ducks the bed to 0.15 while the ops card reads (#3047), and the
+  mount's cleanup takes the bed down with it (#2336). Zero `gs` surface — the
+  bed is presentation, `stateHash` untouched; the harness reset stays silent.
+  The DEV probe carries `music()` (`_musicState`) so a law can watch the bed.
 
-- **OPEN** — the SEAT 2 keyboard hint rides on touch devices (scout, SCOUT R-TYPE
-  #7294): `SEAT 2 : WASD+F` sits by the dual pools for the whole CPU flight,
-  phones included — on a thumb-only device the one line that invites a drop-in
-  names verbs that do not exist there. Player-visible misdirection, not wording:
-  the hint is the co-op door's sign.
+- **SHIPPED (#7730) — the seat-two invitation goes touch-aware:** `SEAT 2 :
+  WASD+F` no longer rides by the dual pools on a thumb-only screen, and the
+  attract card's two seat-two lines say the truth there — the CPU holds seat
+  two, the wingman flies with you (#2971's idiom, Contra: the touch copy says
+  so instead of teaching verbs a thumb cannot press; `?touch=1` pins the touch
+  copy for the harness). The dual pools themselves stay — the wing's tickets
+  are keyboard-free to read.
 
 The registry entry is `private` until Jon promotes it (#379).
 

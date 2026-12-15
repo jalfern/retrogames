@@ -683,6 +683,34 @@ export const MUSIC = {
             1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 2, 0, 0,
         ],
     },
+    // R-TYPE (#7730) — the cabinet drove a synth loop under every area and
+    // this rebuild flew silent between kills. Composed for this build (the
+    // header law: no copyrighted game audio, nothing of the 1987 cabinet's
+    // notes ride here) — the same BREATH as the cabinet's drive: a fast
+    // arpeggio lead over an octave-pumping left hand and a steady kick/tek.
+    // The harmony is the Andalusian descent Am-G-F-E, which reads as forward
+    // motion; the last bar turns through B to pull the loop back to A.
+    rtype: {
+        step: 0.095,
+        lead: [
+            69, 0, 72, 76, 81, 0, 72, 76,
+            67, 0, 71, 74, 79, 0, 71, 74,
+            65, 0, 69, 72, 77, 0, 69, 72,
+            64, 71, 68, 71, 76, 71, 68, 76,
+        ],
+        bass: [
+            45, 57, 0, 57, 45, 57, 0, 57,
+            43, 55, 0, 55, 43, 55, 0, 55,
+            41, 53, 0, 53, 41, 53, 0, 53,
+            40, 52, 0, 52, 40, 52, 47, 59,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 2, 1, 2, 1, 2,
+        ],
+    },
 }
 
 class AudioController {

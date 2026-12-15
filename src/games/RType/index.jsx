@@ -48,6 +48,15 @@ export default function RType() {
         let shake = 0
         const part = []
         const rings = [] // #2831: expanding cyan rings for hunter-kills on the orbit
+        // #7730 THE BED — the cabinet drove a synth loop under every area and
+        // this rebuild flew silent between kills. The bed belongs to the run:
+        // attract is silent-safe (#3018), and the continue window, the over
+        // card and the curtain each own their silence. Presentation outside the
+        // referee: zero gs fields, stateHash untouched — every seed pin, twin
+        // law and autopilot sweep stands. The harness reset stays silent (the
+        // bed belongs to a real start, Contra #3047's law).
+        const startBed = () => { audioController.startMusic('rtype'); audioController.setMusicLevel(1) }
+        const stopBed = () => { audioController.stopMusic() }
         let attachFlash = 0 // #2823: capture ceremony countdown (frames)
         let lastStrain = -99 // #2823: throttle for the armour-grind strain tick
         let lastGrind = -99 // #2938: throttle for the duelist's scrape on steel
@@ -270,11 +279,17 @@ export default function RType() {
             launchQ2 = false
             setMode('play')
             screen = 'play'
+            startBed() // #7730 the fight has its bed from the first tick
         }
 
         const endTo = (what) => {
             screen = what
             setMode(what)
+            // #7730 the bed belongs to the run, not the screen it ends on:
+            // taking the continue window (#7717) rides back into the fight's
+            // bed; the window, the over card and the curtain each fall silent.
+            if (what === 'play') startBed()
+            else stopBed()
             if (what === 'over') {
                 overAt = performance.now()
                 if (gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
@@ -461,7 +476,7 @@ export default function RType() {
 
         const onDown = (e) => {
             const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
-            if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
+            if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); audioController.setMusicLevel(pausedRef.current ? 0.15 : 1); return } // #3047: the bed steps back while the ops card reads
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             if (screen === 'attract') { startPlay(); return }
             if (screen === 'continue') { takeContinue(); return } // #7717 the cabinet takes any key
@@ -593,6 +608,7 @@ export default function RType() {
                     wingOptsFly: gs.wing && gs.wing.opts ? gs.wing.opts.filter((o) => o.fly).length : 0, // #2925
                 }),
                 start: startPlay,
+                music: () => ({ ...audioController._musicState() }), // #7730: the bed is observable — track, playing, step
                 contWind: (ms) => { contT = ms }, // #7717: wind the window toward its expiry (law fixture)
                 hash: () => stateHash(gs),
                 setup: (opts = {}) => {
@@ -779,6 +795,7 @@ export default function RType() {
 
         return () => {
             unexposeFeedbackState()
+            audioController.stopMusic() // #2336: the bed belongs to this mount, not the tab
             if (import.meta.env.DEV) { if (window.__rTest) delete window.__rTest; unexposeGame(); unmountDbg() }
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
@@ -790,7 +807,7 @@ export default function RType() {
         }
     }, [])
 
-    const handleResume = () => { pausedRef.current = false; setPaused(false) }
+    const handleResume = () => { pausedRef.current = false; setPaused(false); audioController.setMusicLevel(1) } // #3047: the bed comes back with the fight
 
     return (
         <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>

@@ -7,6 +7,16 @@
 
 import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE } from './sim.js'
 
+// #7730 — seat two is keyboard-only by design (Jon's rule: no second
+// on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
+// hint and the attract card's seat-two copy go touch-aware the way Contra's
+// #2971 does: the touch copy says the wingman flies with the CPU instead of
+// naming verbs a thumb cannot press. `?touch=1` forces the touch copy so the
+// harness can pin it.
+const URL_TOUCH = typeof window !== 'undefined' && /[?&]touch=1/.test(window.location.search)
+const TOUCH = typeof window !== 'undefined' && (URL_TOUCH
+    || (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window))
+
 // ------------------------------------------------------------ pixel font ---
 // 5x7 arcade-cube glyphs cut for this cabinet (rows: '#' = ink).
 const G = {
@@ -1357,8 +1367,10 @@ export function drawHud(ctx, gs) {
         else if (gs.wing.dead) drawText(ctx, 'DOWN', 30, 16, (gs.tick % 30) < 20 ? '#e03030' : '#701818')
         else for (let i = 0; i < Math.min(gs.wing.lives - 1, 5); i++) ctx.drawImage(SPR.shipIconP2, 30 + i * 15, 15)
         // #2841: the drop-in keys sit by the dual pools all flight — attract
-        // says them once, but seat two is found mid-run, not from memory
-        if (!gs.wing.human && !gs.wing.out) drawText(ctx, 'SEAT 2 : WASD+F', 112, 16, '#3c5c80')
+        // says them once, but seat two is found mid-run, not from memory.
+        // #7730: on a thumb-only screen the invitation names verbs that do
+        // not exist — the pools stay, the hint does not.
+        if (!TOUCH && !gs.wing.human && !gs.wing.out) drawText(ctx, 'SEAT 2 : WASD+F', 112, 16, '#3c5c80')
     }
 }
 
@@ -1444,8 +1456,10 @@ export function drawAttract(ctx, phase, tick) {
         'DOBKERATOPS WALKS THE BRIDGEHEAD : HIS FIRE BOUNCES',
         'SHOOT THE MAW WHEN IT GAPES',
         'THE FORCE POD : B DEPLOYS, B RETRIEVES',
-        'PILOT TWO FLIES FREE : WASD + F + G',
-        'V RELIEVES SEAT TWO : WINGMAN BACK ON DUTY',
+        // #7730: the seat-two lines go touch-aware — a phone flies the wingman
+        // with the CPU; it is not taught keys it cannot press.
+        TOUCH ? 'PILOT TWO FLIES THE WING : THE CPU HOLDS SEAT TWO' : 'PILOT TWO FLIES FREE : WASD + F + G',
+        TOUCH ? 'THE WINGMAN FLOWS WITH YOU : SEAT TWO AWAITS KEYS' : 'V RELIEVES SEAT TWO : WINGMAN BACK ON DUTY',
         'THE LEFT EDGE DOES NOT FORGIVE',
     ]
     center(msgs[phase % msgs.length], 124, '#f0f0f0')
