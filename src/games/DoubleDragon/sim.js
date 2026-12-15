@@ -89,6 +89,9 @@ export const CFG = {
     clatterTicks: 14,
     // --- S3 the hideout (#2807) ---
     goonKnife: { windup: 16, speed: 3.0, keep: 34 },  // aimed cast; lethal on the line; #2825 thrower's distance
+    // --- #7745 Willy's magazine: faster than any thrown steel, three rounds a
+    // beat apart. Bullets never land as pickable steel — a casing is not a weapon.
+    willyBullet: { speed: 4.6, cock: 20 },
     // --- #2944 the carrier rotation (the later arcade waves fight back) ---
     // A carried steel extends the thug's swing; the whip's snap owns a long
     // line. The windup stays the telegraph law — and the whip's is a beat
@@ -290,6 +293,13 @@ export const ENEMY_DEF = {
     // the factory's is VANCE. His draw case (color 'machinist') lands with the
     // wiring session — data first, green and additive.
     vance: { hp: 11, speed: 1.0, score: 1350, reach: 18, tall: 37, color: 'machinist' },
+    // #7745 the hideout's true closer: WILLY, the machine gun — the Black
+    // Warriors' leader walks into the yard alone the way the arcade ended its
+    // run ("the main hall where Willy awaits"). His fight is the cabinet's own
+    // climax: a magazine emptied down the lane in three readable rounds — the
+    // run's first bullet-dodge beat — and a gun-butt for anyone who closes.
+    // Tougher than any man the yard has fielded; the ropes still wait for him.
+    willy: { hp: 16, speed: 0.9, score: 2000, reach: 18, tall: 37, color: 'willy' },
 }
 
 export const WAVES = [
@@ -323,6 +333,9 @@ export const WAVES_S3 = [
     { triggerX: 90, spawns: [{ kind: 'williams', side: 'left', stick: true }, { kind: 'williams', side: 'right' }] },
     { triggerX: 360, spawns: [{ kind: 'williams', side: 'left', knife: true }, { kind: 'williams', side: 'right', whip: true }] },
     { triggerX: 620, spawns: [{ kind: 'duel', side: 'right', knife: true }] },
+    // #7745: the arcade's ending battle — the leader himself walks in alone.
+    // The duel stops being the yard's last word; WILLY closes the run.
+    { triggerX: 760, spawns: [{ kind: 'willy', side: 'right' }] },
 ]
 export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : gs.stage === 3 ? WAVES_FACTORY : gs.stage === 4 ? WAVES_S3 : WAVES)
 
@@ -424,7 +437,7 @@ function targetOf(gs, e) {
 }
 
 // states where the thug is committed to its chosen dragon
-const COMMITTED = new Set(['windup', 'chargewind', 'charge', 'aim', 'cast', 'attack', 'grab'])
+const COMMITTED = new Set(['windup', 'chargewind', 'charge', 'aim', 'cast', 'burst', 'attack', 'grab'])
 
 // #2874: the arcade cabinet marquee told you which keys bit; our screen said
 // nothing. One strip, the cabinet's own wording, shown on the attract screen
@@ -1056,7 +1069,7 @@ function updateEnemy(gs, e) {
     // #2825 item 4: the duel intro — the lieutenant holds his pose at the
     // frame edge while the banner says his name. He marches IN (the arcade
     // entrance), but nothing else until the announce is done.
-    if ((e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman') && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
+    if ((e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' || e.kind === 'willy') && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
         e.face = Math.sign(b.x - e.x) || e.face
         return
     }
@@ -1144,6 +1157,18 @@ function updateEnemy(gs, e) {
         // windup; the depth axis is the dodge). Close men fight with fists.
         if (e.hasKnife && b.z === 0 && b.inv <= 0 && b.state !== 'dying'
             && adx >= 34 && adx <= 130 && Math.abs(dy) <= 12
+            && e.castCooldown <= 0 && attackerCount(gs) < attackerCap(gs)) {
+            e.state = 'aim'; e.stateT = 0
+            gs.events.push('aim')
+            break
+        }
+
+        // #7745: Willy's magazine. The leader holds his ground at range and
+        // cocks the gun before the volley — the same readable windup law as a
+        // cast, and the depth axis is the dodge (a lane over, the rounds walk
+        // past). Close men, the gun answers with its butt (see 'attack').
+        if (e.kind === 'willy' && b.z === 0 && b.inv <= 0 && b.state !== 'dying'
+            && adx >= 46 && adx <= 210 && Math.abs(dy) <= 12
             && e.castCooldown <= 0 && attackerCount(gs) < attackerCap(gs)) {
             e.state = 'aim'; e.stateT = 0
             gs.events.push('aim')
@@ -1295,7 +1320,22 @@ function updateEnemy(gs, e) {
             if (!blocked(gs, e.x, e.y + stepY, rad)) e.y += stepY
         }
         e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
-        if (e.stateT >= CFG.goonKnife.windup) { e.state = 'cast'; e.stateT = 0 }
+        if (e.stateT >= CFG.goonKnife.windup) { e.state = e.kind === 'willy' ? 'burst' : 'cast'; e.stateT = 0 }
+        break
+    }
+    case 'burst': {
+        // #7745: three rounds, a beat apart — the magazine walks down the lane.
+        // The cock is the read; the muzzle is juice (never hashed, like the
+        // whip's crack-flash). Feet stay planted: a gunner commits.
+        e.stateT += 1
+        e.face = Math.sign(b.x - e.x) || e.face
+        if (e.muzzle > 0) e.muzzle -= 1
+        if (e.stateT === 3 || e.stateT === 12 || e.stateT === 21) {
+            gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 12, y: e.y, vx: e.face * CFG.willyBullet.speed, spin: 0, side: 'goon', bullet: true })
+            e.muzzle = 4
+            gs.events.push('willy_shot')
+        }
+        if (e.stateT >= 34) { e.state = 'back'; e.stateT = 0; e.attackCooldown = 50 + Math.floor(rng(gs) * 30); e.castCooldown = CFG.willyBullet.cock + 40 }
         break
     }
     case 'cast': {
@@ -1328,7 +1368,12 @@ function updateEnemy(gs, e) {
                 ? b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 + CFG.enemyStick && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
                 : kind === 'whip'
                     ? b.z <= 8 && Math.abs(e.x - b.x) <= CFG.whip.reach && Math.abs(e.y - b.y) <= CFG.whip.depth && b.state !== 'grabbed'
-                    : false
+                    // #7745: the gun-butt — Willy's close answer carries the
+                    // weapon's own length past the fist (the arcade's leader
+                    // smacks you with the gun when you crowd him).
+                    : e.kind === 'willy'
+                        ? b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 8 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
+                        : false
             const hit = b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
             if ((hit || extra) && b.inv <= 0 && b.state !== 'dying' && gs.mode === 'play') {
                 if (!hit && kind === 'whip') e.lash = CFG.whipFlash   // the crack lands WITH the bite
@@ -1578,7 +1623,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             // #2825 item 4: the boss wave announces itself — WILLIAMS rides the
             // banner while he holds his pose at the frame edge, then the duel.
             // #7354: the champion announces himself the same way on the street.
-            if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman' || s.kind === 'vance') { gs.duelIntro = 90; gs.events.push('duel') }
+            if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman' || s.kind === 'vance' || s.kind === 'willy') { gs.duelIntro = 90; gs.events.push('duel') }
         })
         gs.events.push('wave')
     }
@@ -1632,8 +1677,12 @@ export function step(gs, pad = {}, pad2 = {}) {
             gs.projectiles.splice(i, 1)
             // #2819 item 1: the cabinet sticks the blade in the dirt — it
             // quivers there for a beat before it becomes grabbable steel.
-            gs.pickups.push({ x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y, kind: 'knife', bob: 0, stick: CFG.knifeStick })
-            gs.events.push('blade_stick')
+            // #7745: a round is not steel — the magazine's casing is nobody's
+            // pickup; only thrown blades land as pickable weapons.
+            if (!pr.bullet) {
+                gs.pickups.push({ x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y, kind: 'knife', bob: 0, stick: CFG.knifeStick })
+                gs.events.push('blade_stick')
+            }
         }
     }
     gs.barrels.forEach((bar) => { if (bar.shake > 0) bar.shake -= 1 })
@@ -1772,7 +1821,10 @@ export function dragonBrain(gs, b, ally = null) {
         // reaches a body-and-a-half, so the answer starts at its own range.
         || ((e.state === 'windup' || e.state === 'attack') && e.atkKind === 'whip' && Math.abs(e.x - b.x) <= CFG.whip.reach + 8 && Math.abs(e.y - b.y) <= CFG.whip.depth + 3)
         || ((e.state === 'chargewind' || e.state === 'charge') && Math.abs(e.x - b.x) < 60 && Math.abs(e.y - b.y) <= 14)
-        || (e.state === 'aim' && Math.abs(e.x - b.x) < 140 && Math.abs(e.y - b.y) <= 12)))
+        || (e.state === 'aim' && Math.abs(e.x - b.x) < 140 && Math.abs(e.y - b.y) <= 12)
+        // #7745: the gunner's cock reads from his whole magazine range, and the
+        // volley itself keeps the brain off the lane until the last round walks.
+        || ((e.state === 'aim' || e.state === 'burst') && e.kind === 'willy' && Math.abs(e.x - b.x) < 210 && Math.abs(e.y - b.y) <= 12)))
     if (threat && b.z === 0) {
         if (threat.state === 'chargewind' || threat.state === 'charge') {
             // a shouldering giant outruns boots — slip off the lane, don't flee down it
@@ -1782,7 +1834,7 @@ export function dragonBrain(gs, b, ally = null) {
             pad[dir < 0 ? 'up' : 'down'] = true
             return pad
         }
-        if (threat.state === 'aim' || threat.atkKind === 'whip') {
+        if (threat.state === 'aim' || threat.state === 'burst' || threat.atkKind === 'whip') {
             // the cast is aimed at THIS lane, and so is the snap — leave before
             // the blade or the leather answers (same depth law, thrown edition).
             // The wall lookahead is a 4px commitment, not a 14px veto: at the
