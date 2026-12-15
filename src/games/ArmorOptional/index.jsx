@@ -99,6 +99,13 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y - 6, '#f04040', 4, 0.8)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('pop')
+                } else if (e.t === 'shrikedie') {
+                    // the sky kind falls (slice 17): iron fragments over the
+                    // eye's red — the pop's slam, a register thinner
+                    burst(e.x, e.y, '#4c5a70', 10, 1.1)
+                    burst(e.x, e.y, '#f04040', 4, 0.8)
+                    shake = Math.max(shake, 3)
+                    if (audible) playSfx('shrikedie')
                 } else if (e.t === 'bellbreak') {
                     // the bell takes the bite: bronze shards, a ring, a shake
                     burst(e.x, e.y + 6, '#c89848', 10, 1.0)

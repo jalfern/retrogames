@@ -80,6 +80,41 @@ function arcCrossesLedge(gs, kx) {
   return false
 }
 
+// Slice 17: would a jump from kx ride its apex through a live shrike's
+// corridor? The arc is solved with the sim's OWN integrator (the audit's
+// mirror: vy += GRAV, then y += vy, x += WALK with the east drift) and each
+// shrike is predicted with the sim's OWN four lines (band patrol + wheel) at
+// every tick of the arc — Euler-exact, so the prediction never lies about the
+// sky. The contact windows are the sim's own (<10 px, <14 px). The hold law
+// reads this the way it reads arcCrossesLedge: a jump that would meet the
+// shrike at apex height does not go. Pit jumps never ask (they are
+// position-triggered and the hold law must not hold them) — the authored
+// bands stay clear of the pit apex zones, and the bar measures it.
+function jumpCrossesShrike(gs, kx) {
+  let vy = CFG.JUMP_V
+  let y = CFG.GROUND_Y
+  let x = kx
+  const sky = gs.spikers
+    .filter((s) => s.kind === 'shrike' && s.alive)
+    .map((s) => ({ x: s.x, x0: s.x0, x1: s.x1, dir: s.dir, wheel: s.wheel }))
+  if (sky.length === 0) return false
+  for (let t = 0; t < 50; t++) {
+    vy += CFG.GRAV
+    y += vy
+    x += CFG.WALK
+    for (const s of sky) {
+      s.x += CFG.SHRIKE_VX * s.dir
+      if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
+      if (s.x >= s.x1) { s.x = s.x1; s.dir = -1 }
+      s.wheel += CFG.SHRIKE_WSTEP
+      const sy = CFG.SHRIKE_Y + CFG.SHRIKE_WHEEL * Math.sin(s.wheel)
+      if (Math.abs(s.x - x) < 10 && Math.abs(sy - y) < 14) return true
+    }
+    if (vy > 0 && y >= CFG.GROUND_Y) break // the arc is over — it landed
+  }
+  return false
+}
+
 // The bone's landing spot, solved with the sim's OWN integrator (vy then
 // y += vy — Euler-exact, so the prediction never lies about the arc).
 function boneLanding(b) {
@@ -387,8 +422,16 @@ function planCore(gs) {
     // jump goes — airborne, the knight outruns the needle. The hold keeps
     // the hand: a scored throw (pad.b) survives the stance. A spiker-triggered
     // jump keeps the proven thread.
-    if (!pitAhead && !behindThreat && nearestKind === 'leaper' &&
-        (nearestSt !== 'recover' || arcCrossesLedge(gs, k.x))) {
+    // Slice 17 — the sky joins the hold law. A jump whose apex rides through
+    // a live shrike's corridor does not go (the arc is solved against the
+    // shrike's own clock — Euler-exact, jumpCrossesShrike). The hold keeps
+    // the hand (a scored throw survives the stance), the closing-rear law
+    // still cancels it, and pit jumps never ask — the authored bands stay
+    // clear of the pit apex zones (apex ≈ x 314.5 / 574.5, tier-invariant),
+    // and the sixteen-act bar measures the whole sky against the march.
+    const skyHold = !pitAhead && !behindThreat && jumpCrossesShrike(gs, k.x)
+    if ((!pitAhead && !behindThreat && nearestKind === 'leaper' &&
+        (nearestSt !== 'recover' || arcCrossesLedge(gs, k.x))) || skyHold) {
       pad.left = false
       pad.right = false
       pad.up = false

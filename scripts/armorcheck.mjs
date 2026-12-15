@@ -629,15 +629,17 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 // ---------- 19. the second watch: authored order, seed-independent ----------
 {
     const seat = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     r.check('watch: act 2 puts one on the first platform — under bell 1',
         JSON.stringify(seat(1)) === JSON.stringify(['222@142[200-244]']), seat(1).join(' '))
     r.check('watch: act 3 takes the middle, act 4 the last — west to east',
         seat(2).length === 2 && seat(2)[1] === '444@138[420-468]' &&
         seat(3).length === 3 && seat(3)[2] === '660@142[640-680]' &&
-        // slice 11: the roster grows — act 4 carries 5 ground + 3 ledges + 3 bounds
-        makeGame({ seed: 1, loop: 4 }).spikers.length === 11,
+        // slice 11: the roster grows — act 4 carries 5 ground + 3 ledges + 3 bounds;
+        // slice 17: the sky joins the roster — loop 4 carries 5 ground + 3 ledges +
+        // 3 bounds + 3 shrikes (one joins per act from act 2, law 4's shape)
+        makeGame({ seed: 1, loop: 4 }).spikers.length === 14,
         `act3 ${seat(2).join(' ')} act4 ${seat(3).join(' ')}`)
     r.check('watch: the order is authored, never rolled — seed-independent',
         JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 99)) &&
@@ -711,7 +713,17 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // spans SIXTEEN acts: the rise lives above the run — act 19 begins past
     // tick 22500, and loops ≤ 17 keep their marches and tables byte-identical
     // (loopMult(17) = min(2.02, 2.08) = 2.02), so RUN 22500 passes untouched.
-    const RUN = 22500
+    // Slice 17 added THE SHRIKE to the world — and the hold law (a jump whose
+    // apex rides through a live shrike's corridor does not go) makes the
+    // attract march WAIT: by act 16 the sky had cost the run ~100 ticks
+    // (measured: clear#16's transition moved from inside 22500 to tick 22451,
+    // its clear phase completing at 22601 — the window's old edge landed
+    // inside the sixteenth clear, loop still 15). The bar is re-calibrated to
+    // RUN 23000 — the same sixteen acts, measured contact-aware: zero hits,
+    // ledger untouched, loop 16 at the window's edge, act 17's clear (@23883)
+    // living above the run exactly as the cap rises always have. The proof is
+    // the proof: the sky threads, or the bar goes red.
+    const RUN = 23000
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
         const gs = makeGame({ seed: 1 })
@@ -758,6 +770,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 {
     // act 3 (loop 2): the middle-platform watch patrols over the walkway
     const gs = makeGame({ seed: 1, loop: 2 })
+    // slice 17: this block is the LEVEL law's proof — the sky comes out of the
+    // scenario world so the hold law (jumpCrossesShrike) cannot mask the
+    // control's jump. The shrike has its own checks below.
+    gs.spikers = gs.spikers.filter((s) => s.kind !== 'shrike')
     gs.k.x = 440; gs.k.y = CFG.GROUND_Y; gs.k.onGround = true
     const watch = gs.spikers.find((s) => s.y === 138)
     r.check('level law: the watch exists over the walkway',
@@ -793,7 +809,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         .filter((s) => s.y === undefined)
         .map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const ledgeSeats = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     const lit = (t) => t.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const authoredGround = STAGE.spikers.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
@@ -1843,6 +1859,154 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     smashPotAt(gh, 0)
     r.check('pots: the hash covers the pots — a smash is sim truth, not just look',
         stateHash(gh) !== hBefore)
+}
+
+// ---------- 37. slice 17: the shrike — the sky kind (#7753 item 2) ----------
+{
+    const shrikes = (loop, seed = 1) => makeGame({ seed, loop }).spikers
+        .filter((s) => s.kind === 'shrike')
+
+    // law 4's shape: one joins per act from act 2, west to east — the ledge
+    // watches' and the leapers' shape, the sky's turn
+    r.check('slice 17: the sky joins one per act from act 2 — west to east',
+        shrikes(0).length === 0 && shrikes(1).length === 1 && shrikes(2).length === 2 &&
+        shrikes(3).length === 3 && shrikes(9).length === 3,
+        `loops 0/1/2/3/9: ${[0, 1, 2, 3, 9].map((l) => shrikes(l).length).join('/')}`)
+
+    // law 3's authoring: the bands are literal, seed-independent, and the
+    // wheel's phase is a pure function of the authored x — never rolled
+    r.check('slice 17: the bands are authored, never rolled — seed-independent',
+        JSON.stringify(shrikes(3).map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)) ===
+        JSON.stringify(['230@121[180-280]', '440@121[380-500]', '675@121[620-730]']) &&
+        JSON.stringify(shrikes(3, 7).map((s) => s.wheel)) === JSON.stringify(shrikes(3, 99).map((s) => s.wheel)),
+        shrikes(3).map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`).join(' '))
+
+    // the wheel is a pure phase: identical acts tick to identical skies, the
+    // seed stream is never spent, and the wheel never leaves the crown band
+    // (y = 121 ± 6 — the band the jump arc's apex rides through)
+    {
+        const a = makeGame({ seed: 1, loop: 3 })
+        const b = makeGame({ seed: 1, loop: 3 })
+        let minY = 999, maxY = -999
+        for (let t = 0; t < 500; t++) {
+            step(a, {}); step(b, {})
+            for (const s of a.spikers) {
+                if (s.kind !== 'shrike') continue
+                minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y)
+            }
+        }
+        r.check('slice 17: the wheel is a pure phase — hash-for-hash, seed unspent, band literal',
+            stateHash(a) === stateHash(b) && a.rng === 1 &&
+            minY >= 115 && maxY <= 127,
+            `hashEq=${stateHash(a) === stateHash(b)} rng=${a.rng} y∈[${minY.toFixed(1)},${maxY.toFixed(1)}]`)
+    }
+
+    // the contact law: THE APEX IS THE THREAT — the crown band takes the
+    // knight at the arc's crown (the wheel's low point, y=127, against the
+    // apex slice k.y≈132), and strips exactly like every other kind
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        const sh = gs.spikers.find((s) => s.kind === 'shrike')
+        sh.wheel = Math.PI / 2 // the wheel's low point — y = 127, maximum reach
+        sh.x = 200
+        gs.k.x = 204; gs.k.y = 132; gs.k.vy = 0; gs.k.onGround = false // the apex slice
+        step(gs, {})
+        r.check('slice 17: the crown band takes the apex — strip, not shield',
+            gs.k.armor === 0 && gs.hitsTaken === 1 && gs.k.grace === 96,
+            `armor=${gs.k.armor} hits=${gs.hitsTaken} grace=${gs.k.grace}`)
+    }
+
+    // …and the walkway is SAFE GROUND: the same shrike wheels clean over a
+    // standing knight for five seconds — the threat is jump timing, not
+    // ground presence (|115..127 − 190| ≥ 14 always). The ground cast comes
+    // out of the scenario (the level-law block's mirror): this is the
+    // shrike's contact law, proved alone — the knight stands under the band
+    // while the sky crosses him.
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        gs.spikers.forEach((s) => { if (s.kind !== 'shrike') s.alive = false })
+        const sh = gs.spikers.find((s) => s.kind === 'shrike')
+        sh.wheel = Math.PI / 2
+        gs.k.x = 195 // under band 1's patrol — the shrike crosses him overhead
+        for (let t = 0; t < 300; t++) step(gs, {})
+        r.check('slice 17: the walkway is safe ground — the sky takes the jump, not the march',
+            gs.hitsTaken === 0 && gs.k.armor === 1 && gs.k.y === CFG.GROUND_Y,
+            `hits=${gs.hitsTaken} armor=${gs.k.armor}`)
+    }
+
+    // the torch economy: one bite, the sky's score — and the fx is the sky's
+    // own voice (the shell drains 'shrikedie', not the needle's 'pop')
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        const sh = gs.spikers.find((s) => s.kind === 'shrike')
+        gs.torch = { x: sh.x - 6, y: sh.y, vx: 0.9, vy: 0, spin: 0, t: 0 }
+        const before = gs.fx.length
+        step(gs, {})
+        r.check('slice 17: the shrike spends like the needle — one bite, the sky pays 350',
+            !sh.alive && gs.torch === null && gs.score === 350 && gs.kills === 1 &&
+            gs.fx.slice(before).some((e) => e.t === 'shrikedie'),
+            `alive=${sh.alive} score=${gs.score} torch=${gs.torch ? 'flying' : 'spent'}`)
+    }
+
+    // the climb is the kill: a walkway throw peaks at y≈166 — the crown
+    // band's floor plus the bite window is 137, and the ground throw never
+    // crosses it. Only a jump-throw or a platform throw reaches the sky.
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        gs.k.x = 200; gs.k.facing = 1
+        step(gs, { b: true })
+        let minY = 999
+        for (let t = 0; t < 120 && gs.torch; t++) {
+            minY = Math.min(minY, gs.torch.y) // sample BEFORE the step — the bite lands it
+            step(gs, {})
+        }
+        r.check('slice 17: the walkway cannot reach the sky — the ground throw peaks below the band',
+            minY > 137, `minY=${minY.toFixed(1)} (band floor 127 + window 10 = 137)`)
+    }
+
+    // the hold law: a jump whose arc rides through a live shrike's corridor
+    // does not go — and the SAME jump goes with the sky cleared (the hold is
+    // the shrike's, not the scenario's). The needle at 470 is the trigger;
+    // the arc from 440 apexes at ≈468 inside shrike band 2's live patrol.
+    {
+        const mk = () => {
+            const gs = makeGame({ seed: 1, loop: 2 })
+            gs.spikers.push({ x: 470, x0: 440, x1: 500, dir: -1, alive: true, animT: 0 })
+            gs.k.x = 440; gs.k.y = CFG.GROUND_Y; gs.k.onGround = true
+            return gs
+        }
+        const held = plan(mk()).up
+        const cleared = mk()
+        cleared.spikers.forEach((s) => { if (s.kind === 'shrike') s.alive = false })
+        const upClear = plan(cleared).up
+        r.check('slice 17: the hold law — the arc that rides the sky does not go',
+            held !== true && upClear === true, `up=${held}/${upClear}`)
+    }
+
+    // the yard: cross the gate and the sky holds its breath too (slice 5's
+    // law extends — the colossus stills the rampart, and the rampart's sky)
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        gs.k.grace = 99999
+        gs.k.x = CFG.EXIT_X - 2
+        for (let t = 0; t < 240 && gs.phase !== 'boss'; t++) step(gs, { right: true })
+        const sh = gs.spikers.find((s) => s.kind === 'shrike')
+        const snap = { x: sh.x, wheel: sh.wheel, y: sh.y }
+        for (let t = 0; t < 90; t++) step(gs, {})
+        r.check('slice 17: in the yard the sky holds its breath — the colossus stills the rampart',
+            gs.phase === 'boss' && sh.x === snap.x && sh.wheel === snap.wheel && sh.y === snap.y,
+            `phase=${gs.phase} x=${sh.x} wheel=${sh.wheel.toFixed(2)} (frozen at ${snap.x})`)
+    }
+
+    // the hash covers the sky — a kill is sim truth, not just look
+    {
+        const a = makeGame({ seed: 1, loop: 3 })
+        const b = makeGame({ seed: 1, loop: 3 })
+        const hA = stateHash(a)
+        b.spikers.find((s) => s.kind === 'shrike').alive = false
+        r.check('slice 17: the hash covers the shrike — a kill is sim truth, not just look',
+            stateHash(b) !== hA)
+    }
 }
 
 r.exit()

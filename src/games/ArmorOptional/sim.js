@@ -234,6 +234,19 @@ export const CFG = {
   LEAP_AIR: 36,      // ticks of air per bound — the arc is solved to it
   LEAP_G: 0.25,      // the leaper's gravity: heavier than a torch, lighter than a bone
   LEAP_RECOVER: 26,  // the landing beat — vulnerable, the torch's window
+  // ---- slice 17: the shrike — the fourth kind, the sky kind (#7753 item 2) ----
+  // The crown band: the jump arc's apex rides through it (Euler apex ≈ 132.7,
+  // the contact window ±14), so the shrike threatens the knight exactly at
+  // jump apex — the vertical threat dimension the cast lacked. A standing or
+  // walking knight passes under it safely (|y − 190| ≥ 14 always): the threat
+  // is jump timing, not ground presence. The band also sits above the ground
+  // throw's peak (y≈166) — only a jump-throw or a platform throw can bite it:
+  // the kill is the climb.
+  SHRIKE_SCORE: 350, // the bound is worth more than the crawl; the sky, more than both
+  SHRIKE_VX: 0.9,    // the wheel's ground speed — its own clock, never ×mult (the leaper's law)
+  SHRIKE_Y: 121,     // the crown band's base altitude
+  SHRIKE_WHEEL: 6,   // the wheel's amplitude — ±6 px around the base (y ∈ 115-127)
+  SHRIKE_WSTEP: 0.09,// the wheel's phase step (rad/tick) — pure, no RNG anywhere
 }
 
 // The fixed sequence — authored, never rolled (law 3). Ground segments with
@@ -314,6 +327,19 @@ export const STAGE = {
     { x: 230, x0: 200, x1: 280 }, // act 2 — segment one, east of the first crawl
     { x: 484, x0: 450, x1: 524 }, // act 3 — segment two, over the middle crawl
     { x: 698, x0: 668, x1: 734 }, // act 4 — the gate approach, the gauntlet
+  ],
+  // Slice 17: the fourth kind — THE SHRIKES. Band-locked in the sky, authored
+  // west to east, one joins per act from act 2 (the ledge watches' and the
+  // leapers' shape, law 4's escalation, law 3's authoring — seed-independent).
+  // Each wheels across its band around its base altitude — the crown band the
+  // jump arc's apex rides through. The bands stay west of the gate and clear
+  // of the pit apex zones (the pit jumps are position-triggered — apex ≈ x
+  // 314.5 / 574.5, tier-invariant — and the hold law never holds them, so the
+  // sky must not cover a forced jump; the sixteen-act bar measures it).
+  shrikes: [
+    { x: 230, x0: 180, x1: 280 }, // act 2 — the west sky, over the first bell
+    { x: 440, x0: 380, x1: 500 }, // act 3 — the middle sky, over the second bell
+    { x: 675, x0: 620, x1: 730 }, // act 4 — the east sky, over the third bell
   ],
 }
 
@@ -677,6 +703,14 @@ export function makeGame(opts = {}) {
         st: 'crouch', stT: 0, y: CFG.GROUND_Y - 6, vx: 0, vy: 0,
         animT: (s.x * 7) % 60,
       })),
+      // slice 17: the fourth kind joins one per act, west to east (law 4's
+      // shape; law 3's authoring — the bands are literal, seed-independent).
+      // The wheel's phase is a pure function of the authored x — never rolled.
+      ...STAGE.shrikes.slice(0, Math.min(loop, STAGE.shrikes.length)).map((s) => ({
+        kind: 'shrike', x: s.x, x0: s.x0, x1: s.x1, dir: 1, alive: true,
+        y: CFG.SHRIKE_Y, wheel: (s.x * 3) % (Math.PI * 2),
+        animT: (s.x * 7) % 60,
+      })),
     ],
     prev: { up: false, b: false },
     fx: [],                // sim-side event queue (juice drains it; trace-excluded)
@@ -803,14 +837,17 @@ function advanceShot(gs, t) {
     if (landY !== null) gs.fx.push({ t: 'torchland', x: t.x, y: landY })
     return 'spent'
   }
-  // the torch bites one spiker and is spent
+  // the torch bites one spiker and is spent — the shrike included (slice 17:
+  // the band sits above the ground throw's peak, so the bite is the climb's
+  // reward; one torch, one bite, the same law for every kind)
   for (const s of gs.spikers) {
     if (!s.alive) continue
     if (Math.abs(t.x - s.x) < 9 && Math.abs(t.y - (s.y ?? CFG.GROUND_Y - 6)) < 10) {
       s.alive = false
-      gs.score += s.kind === 'leaper' ? CFG.LEAPER_SCORE : CFG.SPIKER_SCORE
+      gs.score += s.kind === 'leaper' ? CFG.LEAPER_SCORE
+        : s.kind === 'shrike' ? CFG.SHRIKE_SCORE : CFG.SPIKER_SCORE
       gs.kills++
-      gs.fx.push({ t: 'pop', x: s.x, y: s.y ?? CFG.GROUND_Y - 6 })
+      gs.fx.push({ t: s.kind === 'shrike' ? 'shrikedie' : 'pop', x: s.x, y: s.y ?? CFG.GROUND_Y - 6 })
       return 'spent'
     }
   }
@@ -1070,6 +1107,20 @@ function stepLeaperBeat(gs, s) {
   }
 }
 
+// Slice 17: the shrike keeps its own clock — the leaper's law. The band
+// patrol is the spiker's crawl shape (the bounce at the authored ends); the
+// wheel is a pure phase around the base altitude: y = base + amp·sin(phase),
+// the phase advancing SHRIKE_WSTEP per tick. No RNG anywhere — the sky is
+// authored, and the planner predicts it Euler-exact with the same four lines
+// (the prediction never lies about the sky).
+function stepShrike(gs, s) {
+  s.x += CFG.SHRIKE_VX * s.dir
+  if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
+  if (s.x >= s.x1) { s.x = s.x1; s.dir = -1 }
+  s.wheel += CFG.SHRIKE_WSTEP
+  s.y = CFG.SHRIKE_Y + CFG.SHRIKE_WHEEL * Math.sin(s.wheel)
+}
+
 export function step(gs, input = {}) {
   gs.tick++
   const k = gs.k
@@ -1229,6 +1280,8 @@ export function step(gs, input = {}) {
     s.animT += mult // the legs keep pace with the march — no ice-skating (law 4)
     if (s.kind === 'leaper') {
       stepLeaperBeat(gs, s) // slice 11: the bound keeps its own clock
+    } else if (s.kind === 'shrike') {
+      stepShrike(gs, s) // slice 17: the sky keeps its own clock too
     } else {
       s.x += CFG.SPIKER_SPEED * mult * s.dir
       if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
@@ -1318,6 +1371,9 @@ export function stateHash(gs) {
     mix(s.x); mix(s.alive ? 1 : 0)
     // slice 11: the bound's truth rides the hash — air, state, clock
     if (s.kind === 'leaper') { mix(s.y); mix(LEAP_STATE_CODES[s.st]); mix(s.stT) }
+    // slice 17: the shrike's truth rides the hash too — the wheel's phase and
+    // the altitude (the sky is sim truth like the bound's arc)
+    if (s.kind === 'shrike') { mix(s.y); mix(s.wheel) }
   }
   // slice 2's truth: the seed state, the gifts, the bells, the drops, the fan
   mix(gs.rng)
