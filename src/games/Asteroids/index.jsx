@@ -9,6 +9,7 @@ import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { fitStage } from '../../utils/fitCanvas'
 import { SHIP_HULL, START_LIVES, makeRun, tickAsteroids, rebuildBoard, stateHash, saucerTell, SAUCER_TELL_PITCH, SAUCER_SCORE } from './sim.js'
+import { drawStrokeText, measureStrokeText } from './strokefont'
 
 // ASTEROIDS (#1473 batch 16) — the Feb port had no score, no lives and no
 // terminal: the ship could not die and the field never refilled. Restored to
@@ -484,11 +485,9 @@ const AsteroidsGame = () => {
             // like the blooms and fading. Sized by the bounty: 200 at 13px,
             // 1000 at 17px.
             for (const b of bounties) {
-                ctx.globalAlpha = Math.min(1, b.life * 1.6)
-                ctx.fillStyle = '#ffcf5e'
-                ctx.font = `bold ${b.size}px monospace`
-                ctx.textAlign = 'center'
-                ctx.fillText(b.text, b.x, b.y)
+                drawStrokeText(ctx, b.text, b.x, b.y - b.size, b.size, {
+                    alpha: Math.min(1, b.life * 1.6), color: '#ffcf5e', align: 'center',
+                })
             }
             ctx.globalAlpha = 1
 
@@ -529,12 +528,8 @@ const AsteroidsGame = () => {
                 ctx.lineWidth = 1
                 ctx.strokeRect(6.5, 4.5, gs.width - 13, hudH)
 
-                ctx.fillStyle = '#eaf6ff'
-                ctx.font = 'bold 15px monospace'
-                ctx.textAlign = 'left'
-                ctx.fillText(`SCORE ${gs.score}`, 16, 23)
-                ctx.textAlign = 'center'
-                ctx.fillText(`WAVE ${gs.wave}`, gs.width / 2, 23)
+                drawStrokeText(ctx, `SCORE ${gs.score}`, 16, 12, 15, { color: '#eaf6ff' })
+                drawStrokeText(ctx, `WAVE ${gs.wave}`, gs.width / 2, 12, 15, { color: '#eaf6ff', align: 'center' })
                 const spareSize = 0.48
                 for (let i = 0; i < Math.max(0, gs.lives - 1); i++) {
                     const bx = gs.width - 22 - i * 24
@@ -563,8 +558,7 @@ const AsteroidsGame = () => {
             if (!gs.attract && !gs.over) {
                 const auto = gs.watching
                 const label = auto ? 'ON AUTO' : 'MANUAL'
-                ctx.font = 'bold 10px monospace'
-                const textW = ctx.measureText(label).width
+                const textW = measureStrokeText(label, 10)
                 const pillW = textW + 32
                 const py = gs.height - 32
                 ctx.fillStyle = 'rgba(10,10,20,0.72)'
@@ -579,9 +573,7 @@ const AsteroidsGame = () => {
                     ctx.arc(21, py + 12, 3.5, 0, Math.PI * 2)
                     ctx.fill()
                 }
-                ctx.fillStyle = auto ? '#d6ffe0' : '#c9cfd8'
-                ctx.textAlign = 'left'
-                ctx.fillText(label, 31, py + 15.5)
+                drawStrokeText(ctx, label, 31, py + 7, 10, { color: auto ? '#d6ffe0' : '#c9cfd8' })
             }
 
             // UI
@@ -592,16 +584,7 @@ const AsteroidsGame = () => {
             // overplot as the hull — a wide faint stroke under a bright core —
             // so the letters read as phosphor. Draw-time only.
             const beamText = (text, x, y, size, alpha = 1) => {
-                ctx.font = `${size}px monospace`
-                ctx.textAlign = 'center'
-                ctx.globalAlpha = 0.28 * alpha
-                ctx.strokeStyle = INK_BRIGHT
-                ctx.lineWidth = Math.max(2.5, size * 0.18)
-                ctx.strokeText(text, x, y)
-                ctx.globalAlpha = alpha
-                ctx.fillStyle = INK_BRIGHT
-                ctx.fillText(text, x, y)
-                ctx.globalAlpha = 1
+                drawStrokeText(ctx, text, x, y - size, size, { alpha, color: INK_BRIGHT, align: 'center' })
             }
             if (gs.attract) {
                 // The start prompt breathes like the play-again prompt does;
