@@ -795,7 +795,7 @@ console.log('bounty digits + who-is-flying tell (#3730): the bounty pays visibly
         'the who-is-flying pill has its own dot')
     ok(/const label = auto \? 'ON AUTO' : 'MANUAL'/.test(srcIndex),
         'the pill tells you who is flying')
-    ok(/fillText\(b\.text, b\.x, b\.y\)/.test(srcIndex),
+    ok(/drawStrokeText\(ctx, b\.text, b\.x, b\.y/.test(srcIndex),
         'the digits actually draw')
 }
 
