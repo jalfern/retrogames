@@ -2,9 +2,10 @@
 // need lives here so `scripts/toyboxcheck.mjs` can audit it in Node.
 //
 // The laws (the spec, to the bar of the classic in the title):
-//   - top-down toy cars on a tiny track built from household things — this
-//     slice is ONE kitchen-table circuit: a tile runner's path laid across
-//     the table, walls being the provable corridor edge (the table's clutter)
+//   - top-down toy cars on a tiny track built from household things — the
+//     roster is DATA (TRACKS): the kitchen-table circuit of slice 1 and the
+//     bathroom of slice 2 (#7425); walls are the provable corridor edge on
+//     every circuit (the table's clutter / the tub and its fixtures)
 //   - turbo pickups: one bolt on the circuit; the boost is a pinned window
 //     (TURBO_TICKS) and the bolt returns on a pinned clock (TURBO_RESPAWN)
 //   - lap countdown: the clock runs only for YOU and resets only at the line;
@@ -22,14 +23,23 @@ export const W = 320
 export const H = 200
 export const FIXED_DT = 1000 / 60
 
-// ---------------------------------------------------------------- the track
-// Control points of the kitchen-table circuit (clockwise from the
-// start/finish straight). Catmull-Rom smoothed, then resampled to uniform
-// ~6px spacing so one sample index == a fixed arc length: progress, laps and
-// the AI's lookahead are all integer-index arithmetic.
-const CTRL = [
+// ---------------------------------------------------------------- the tracks
+// Control points per circuit (clockwise from the start/finish straight).
+// Catmull-Rom smoothed, then resampled to uniform ~6px spacing so one sample
+// index == a fixed arc length: progress, laps and the AI's lookahead are all
+// integer-index arithmetic. Slice 2 (#7425): the circuit is DATA — every law
+// below reads the track the race was made on, never a global.
+const KITCHEN_CTRL = [
     [58, 76], [150, 60], [238, 66], [284, 96], [268, 134],
     [206, 148], [158, 128], [110, 142], [64, 150], [40, 118], [42, 92],
+]
+// The bathroom: a tile floor around the tub — long straights, a sweeping
+// right U, a left kink over the drain line; the infield is left to the
+// bathtub (the art draws it there, clear of every corridor).
+const BATH_CTRL = [
+    [64, 168], [156, 174], [240, 166], [282, 138], [286, 104],
+    [252, 80], [196, 74], [140, 86], [88, 74], [44, 88],
+    [34, 124], [44, 154],
 ]
 
 function cr2(p0, p1, p2, p3, t) {
@@ -40,9 +50,9 @@ function cr2(p0, p1, p2, p3, t) {
     }
 }
 
-function buildTrack() {
-    const n = CTRL.length
-    const cp = CTRL.map((c) => ({ x: c[0], y: c[1] }))
+function buildTrack(ctrl) {
+    const n = ctrl.length
+    const cp = ctrl.map((c) => ({ x: c[0], y: c[1] }))
     const raw = []
     for (let i = 0; i < n; i++) {
         const p0 = cp[(i + n - 1) % n], p1 = cp[i], p2 = cp[(i + 1) % n], p3 = cp[(i + 2) % n]
@@ -75,7 +85,15 @@ function buildTrack() {
     return { pts, N, spacing, L }
 }
 
-export const TRACK = buildTrack()
+// The circuit roster: slice 2 (#7425) adds the bathroom. `id` keys the art
+// (art.js LOOKS), `name` is the select screen's copy.
+const TRACK_DEFS = [
+    { id: 'kitchen', name: 'KITCHEN TABLE', ctrl: KITCHEN_CTRL },
+    { id: 'bathroom', name: 'BATHROOM', ctrl: BATH_CTRL },
+]
+export const TRACKS = TRACK_DEFS.map((d) => ({ ...d, ...buildTrack(d.ctrl) }))
+export const TRACK = TRACKS[0]   // the kitchen circuit — the default the
+                                 // slice-1 audits know, and the trackDist fallback
 export const HALF_W = 20        // corridor half-width: the provable wall
 export const CAR_R = 5          // car radius against the wall
 
@@ -121,10 +139,12 @@ export const PLAYER_MOOD = { look: 7, brake: 0.27, driftAt: 0.38 }
 // ---------------------------------------------------------------- geometry
 // Nearest point on the centerline. `hint` is the last sample index (the cars
 // move ~1 sample per tick, so a window search is exact; a full rescan is the
-// safety net when a car is flung far from its hint). Returns distance, the
-// nearest sample index, the closest point and the outward normal.
-export function trackDist(x, y, hint = -1) {
-    const { pts, N } = TRACK
+// safety net when a car is flung far from its hint). `track` defaults to the
+// kitchen circuit so the slice-1 audits keep their 3-arg calls; every in-sim
+// caller passes the race's own track. Returns distance, the nearest sample
+// index, the closest point and the outward normal.
+export function trackDist(x, y, hint = -1, track = TRACK) {
+    const { pts, N } = track
     let best = Infinity, bi = 0
     const scan = (from, to) => {
         for (let i = from; i <= to; i++) {
@@ -160,31 +180,32 @@ export function trackDist(x, y, hint = -1) {
 }
 
 // ---------------------------------------------------------------- the cars
-function gridCar(slot) {
+function gridCar(slot, track = TRACK) {
     // slot 0 (player) starts on the pole, 4 samples behind the line;
     // slot 1 (rival) behind and to the other side
-    const idx = (TRACK.N - 4 - slot * 4 + TRACK.N) % TRACK.N
+    const idx = (track.N - 4 - slot * 4 + track.N) % track.N
     const lat = slot === 0 ? -5 : 5
-    const p = TRACK.pts[idx]
+    const p = track.pts[idx]
     const lx = Math.sin(p.hdg), ly = -Math.cos(p.hdg)
     return {
         x: p.x + lx * lat, y: p.y + ly * lat, hdg: p.hdg,
         vx: 0, vy: 0,
-        prog: idx - TRACK.N, lastIdx: idx, laps: 0,
+        prog: idx - track.N, lastIdx: idx, laps: 0,
         turboTicks: 0, slide: 0, steer: 0, drift: false,
         wallT: 0, flashT: 0, stuckT: 0, reverseT: 0,
     }
 }
 
-export function makeGame(seed = 0) {
+export function makeGame(seed = 0, trackIdx = 0) {
     const s = seed >>> 0
-    const ti = Math.floor(0.45 * TRACK.N)   // the bolt: 45% around the lap
-    const tp = TRACK.pts[ti]
+    const track = TRACKS[((trackIdx % TRACKS.length) + TRACKS.length) % TRACKS.length]
+    const ti = Math.floor(0.45 * track.N)   // the bolt: 45% around the lap
+    const tp = track.pts[ti]
     return {
-        seed: s, tick: 0, phase: 'count', count: COUNT_TICKS, clock: LAP_TIME,
+        seed: s, trackIdx: TRACKS.indexOf(track), track, tick: 0, phase: 'count', count: COUNT_TICKS, clock: LAP_TIME,
         score: 0, turbos: 0, place: 1, end: null,
         mood: MOODS[s % MOODS.length],
-        player: gridCar(0), rival: gridCar(1),
+        player: gridCar(0, track), rival: gridCar(1, track),
         turbo: { idx: ti, x: tp.x, y: tp.y, alive: true, respawn: 0 },
         events: [],
     }
@@ -203,8 +224,8 @@ function endRace(gs, reason) {
 // when the aim swings wide, drift when it swings wider. A pure function of
 // state — the racing line is deterministic, which is half the proof.
 export function pursuit(gs, car, mood) {
-    const ti = (car.lastIdx + mood.look) % TRACK.N
-    const t = TRACK.pts[ti]
+    const ti = (car.lastIdx + mood.look) % gs.track.N
+    const t = gs.track.pts[ti]
     const want = Math.atan2(t.y - car.y, t.x - car.x)
     const diff = Math.atan2(Math.sin(want - car.hdg), Math.cos(want - car.hdg))
     const speed = Math.hypot(car.vx, car.vy)
@@ -226,7 +247,7 @@ function rivalInput(gs, car, mood) {
 // velocity (a little bounce), scrub speed. A real hit (outward speed above
 // the chatter threshold) reports a scrape; sliding along counts for nothing.
 function wallResolve(gs, car, report) {
-    const q = trackDist(car.x, car.y, car.lastIdx)
+    const q = trackDist(car.x, car.y, car.lastIdx, gs.track)
     const lim = HALF_W - CAR_R
     if (q.d > lim) {
         const push = q.d - lim
@@ -250,7 +271,7 @@ function wallResolve(gs, car, report) {
 // Position-only settle after a bump shoved a car over the line (no event,
 // no scrub): the containment audit stays tight.
 function settleWalls(gs, car) {
-    const q = trackDist(car.x, car.y, car.lastIdx)
+    const q = trackDist(car.x, car.y, car.lastIdx, gs.track)
     const lim = HALF_W - CAR_R
     if (q.d > lim) {
         car.x -= q.nx * (q.d - lim)
@@ -324,7 +345,7 @@ function driveCar(gs, car, inp) {
 
     // progress: signed sample deltas, unwrapped — backing over the line
     // un-counts a lap, so the line cannot be farmed
-    const q = trackDist(car.x, car.y, car.lastIdx)
+    const q = trackDist(car.x, car.y, car.lastIdx, gs.track)
     let delta = q.idx - car.lastIdx
     if (delta > TRACK.N / 2) delta -= TRACK.N
     if (delta < -TRACK.N / 2) delta += TRACK.N
@@ -418,6 +439,7 @@ export function stateHash(gs) {
     let h = 2166136261
     const put = (v) => { h ^= Math.round((v || 0) * 100); h = Math.imul(h, 16777619) }
     put(gs.seed)
+    put(gs.trackIdx || 0)
     put(gs.tick)
     put(gs.phase === 'count' ? 1 : gs.phase === 'race' ? 2 : 3)
     put(gs.clock); put(gs.count); put(gs.score); put(gs.turbos); put(gs.place)
