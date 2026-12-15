@@ -34,6 +34,7 @@
 import { mkdirSync } from 'node:fs'
 import { launch } from './lib/harness.mjs'
 import { Report } from './lib/harness.mjs'
+import { quietBrowser } from './lib/quietbrowser.mjs'
 
 const DEV_PORT = process.env.DEV_PORT || '5173'
 const BASE = process.env.TOUCHSELECT_URL || `http://localhost:${DEV_PORT}/retrogames`
@@ -55,7 +56,7 @@ try {
 
 async function pickEngine() {
   if (webkit) {
-    try { return { browser: await webkit.launch({ headless: true }), engine: 'webkit' } } catch { /* fall through */ }
+    try { return { browser: quietBrowser(await webkit.launch({ headless: true })), engine: 'webkit' } } catch { /* fall through */ }
   }
   const chromium = (await import('playwright-core')).chromium
   return { browser: await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] }), engine: 'chromium' }

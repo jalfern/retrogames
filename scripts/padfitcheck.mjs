@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { padFitScale, padRowScale, VPAD_CLUSTER_GAP, PAD_FIT_FLOOR, VPAD_FULL_HEIGHT_BUDGET } from '../src/components/padFit.js'
 import { vpadSize } from '../src/components/vpadSize.js'
+import { quietBrowser } from './lib/quietbrowser.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(join(ROOT, 'package.json'))
@@ -80,11 +81,12 @@ const ARMS = (w, h) => [
     ['lemmings?padtype=full', null], ['tetris', null],
 ].map(([game]) => [game, w, h])
 
-// #7792: Chromium launches muted (SHOT_AUDIO=1 opts back in). WebKit has no such flag: see the issue.
+// #7792: Chromium launches muted (SHOT_AUDIO=1 opts back in). WebKit has no such flag, so every browser is also
+// wrapped in quietBrowser(), which mutes at page level.
 const launchOpts = (engine) => (engine === chromium && process.env.SHOT_AUDIO !== '1' ? { args: ['--mute-audio'] } : {})
 
 async function sweep(engine, label) {
-    const browser = await engine.launch(launchOpts(engine))
+    const browser = quietBrowser(await engine.launch(launchOpts(engine)))
     // One arm per context: fresh storage, fresh pad, injected code-catcher.
     const run = async (path, w, h, { expectStack = false, taps = false } = {}) => {
         const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
@@ -170,7 +172,7 @@ const LANDSCAPE_HEIGHTS = [[734, 283], [812, 375]]
 const VISUAL_TOLERANCE = 8
 
 async function landscapePadFit(engine, label) {
-    const browser = await engine.launch(launchOpts(engine))
+    const browser = quietBrowser(await engine.launch(launchOpts(engine)))
     for (const [w, h] of LANDSCAPE_HEIGHTS) {
         const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
         const page = await ctx.newPage()
@@ -216,7 +218,7 @@ async function landscapePadFit(engine, label) {
 // gated on padBand, not on docking: at 812x375 the chip docks in the top
 // band too, but the footer owns the BOTTOM band there and keeps its mark.
 async function footerYield(engine, label) {
-    const browser = await engine.launch(launchOpts(engine))
+    const browser = quietBrowser(await engine.launch(launchOpts(engine)))
     const probe = async ([w, h], expectsYield) => {
         const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
         const page = await ctx.newPage()
@@ -293,7 +295,7 @@ const OVERLAP_EPS = 1
 // as #3986; this section proves chrome/tricks/stick/WATCH clear the HUD and the
 // pad's leaf buttons around that stack.
 async function chromeCollisions(engine, label) {
-    const browser = await engine.launch(launchOpts(engine))
+    const browser = quietBrowser(await engine.launch(launchOpts(engine)))
     const doPad = true
     const ARMS = [[734, 283], [812, 375], [852, 393], [390, 844]]
     for (const [w, h] of ARMS) {

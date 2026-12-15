@@ -11,6 +11,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
+import { quietBrowser } from './lib/quietbrowser.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
@@ -26,7 +27,7 @@ const file = resolve(ROOT, opt('--file', 'public/demos/shore.html'))
 if (!existsSync(file)) { console.error(`missing ${file}`); process.exit(1) }
 const url = 'file://' + file + '?diag=1'
 
-const browser = await webkit.launch()
+const browser = quietBrowser(await webkit.launch())
 const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } })
 const page = await ctx.newPage()
 const errs = []
