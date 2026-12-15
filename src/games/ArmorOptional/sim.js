@@ -84,7 +84,7 @@ export const CFG = {
   POT_SCORE: 50,     // a shard pot pays this; a gift pot pays the gift
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 1.96,    // …capped at act 17. Slice 4 unlocked it (×1.5); slice 6
+  LOOP_CAP: 2.02,    // …capped at act 18. Slice 4 unlocked it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
                      // 8 raised it once more (×1.72); slice 10 raised it again:
                      // act 13 runs ×1.72 uncapped and act 14+ rides the new cap
@@ -143,7 +143,33 @@ export const CFG = {
                      // dies on the ledge watch's catch (tick 462, x≈647.7) —
                      // the transfer law's floor. Act 16 keeps ×1.90 on [13] —
                      // the resolver keeps the split because [13]'s march stays
-                     // pinned at its own authored geometry.
+                     // pinned at its own authored geometry. Slice 15 raised it
+                     // again: act 17 runs ×1.96 uncapped and act 18+ rides
+                     // ×2.02 — and TIER_TABLES[14] does NOT thread the new
+                     // march (measured: S3's ground needle 476[448-524] clips
+                     // the knight at tick 366, x≈518.1, minDy 10.5 — identical
+                     // across all seven probe seeds; the control never clears),
+                     // and NO single minimal ground jump threads ×2.02 (120
+                     // candidates swept, max minDy 10.5 — the one-jump story
+                     // the issue assumed does not exist at this cap). The
+                     // breakthrough is a TWO-jump pair (180 winning pairs
+                     // measured): S2's east end reaches +4 px (352-438 →
+                     // 352-442) AND S5's east end reaches +4 px (680-744 →
+                     // 680-748) — the slice-4 law's exact increment on both
+                     // ends; S2-dodge alone leaves the tick-485 #7 ledge-watch
+                     // clip, S5-move alone leaves the tick-366 hit. The new
+                     // table threads ×2.02's exact march contact-aware (minDy
+                     // 33.8 at the gate leaper's crouch — the shared floor of
+                     // every proven thread; clear at tick 1226; the audit never
+                     // trips) across seeds 1/7/42/2/13/99/2024 and act 19, and
+                     // rides ×1.96 and ×1.78-×1.84 downward as-is; at ×1.90 the
+                     // gate leaper takes one hit (tick 540, minDy 10.5 — MOOT
+                     // in-game: act 16 rides ×1.90 on [13]); at ×1.72/×1.66 the
+                     // audit repairs the thread, and at ×1.60 audit OFF the
+                     // table dies on the ledge watch's catch (tick 469, minDy
+                     // 0.6) — the transfer law's floor. Act 17 keeps ×1.96 on
+                     // [14] — the resolver keeps the split because [14]'s march
+                     // stays pinned at its own authored geometry.
    // ---- slice 11: the planner's measured audit (planner.js) ----
    PLANNER_AUDIT: true, // the second look: a jump that lands the knight on a
                         // platform is re-run on clones of the live state
@@ -395,6 +421,35 @@ export const TIER_TABLES = {
     { x: 626, x0: 600, x1: 668 },
     { x: 704, x0: 680, x1: 744 },
   ],
+  15: [ // act 18+ — the ×2.02 cap tier (slice 15): TIER_TABLES[14] does NOT
+        // thread ×2.02's exact march (measured: S3's ground needle
+        // 476[448-524] clips the knight at tick 366, x≈518.1, minDy 10.5 —
+        // identical across all seven probe seeds and both loops; the control
+        // never clears), and NO single minimal ground jump threads ×2.02
+        // (120 candidates swept, max minDy 10.5 — the one-jump story the
+        // issue assumed does not exist at this cap). The breakthrough is a
+        // TWO-jump pair (180 winning pairs measured): S2's east end reaches
+        // +4 px (352-438 → 352-442) AND S5's east end reaches +4 px (680-744
+        // → 680-748) — the slice-4 law's exact increment on both ends; S2-
+        // dodge alone leaves the tick-485 #7 ledge-watch clip, S5-move alone
+        // leaves the tick-366 hit. MEASURED: the table threads ×2.02's exact
+        // march contact-aware (minDy 33.8 at the gate leaper's crouch — the
+        // shared floor of every proven thread; clear at tick 1226; the audit
+        // never trips, a clean C0 across seeds 1/7/42/2/13/99/2024 and act
+        // 19) and rides ×1.96 and ×1.78-×1.84 downward as-is; at ×1.90 the
+        // gate leaper takes one hit (tick 540, minDy 10.5 — MOOT in-game:
+        // act 16 rides ×1.90 on [13]); at ×1.72/×1.66 the audit repairs the
+        // thread, and at ×1.60 with the audit OFF the table dies on the ledge
+        // watch's catch (tick 469, minDy 0.6) — the transfer law's floor, the
+        // same death [11]/[14] pinned there. The cast is identical at loops
+        // 17/18 (ledges and leapers cap at 3 each), so [15] is valid for act
+        // 19+ as-is.
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 442 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 668 },
+    { x: 704, x0: 680, x1: 748 },
+  ],
 }
 
 // The tier's ground watch set, or null when the act-1 stage threads as-is
@@ -413,7 +468,10 @@ export const TIER_TABLES = {
 // its table and act 16+ (×1.90) rides its OWN authored one. Slice 14 splits it
 // again: [13] does NOT thread ×1.96 (measured — the east ledge watch clips the
 // knight at tick 459; the probe is on #7676), so act 16 (×1.90) keeps [13] and
-// act 17+ (×1.96) rides its OWN authored one — each march on the geometry
+// act 17 (×1.96) rides its OWN authored one. Slice 15 splits it again: [14]
+// does NOT thread ×2.02 (measured — S3's ground needle clips at tick 366, and
+// no single minimal ground jump threads the cap), so act 17 (×1.96) keeps [14]
+// and act 18+ (×2.02) rides its OWN authored one — each march on the geometry
 // measured at its exact march, contact-aware.
 export function tierSpikers(loop) {
   if (loop <= 5) return null
@@ -433,11 +491,16 @@ export function tierSpikers(loop) {
                                           // own table (slice 13) — [12] does
                                           // not thread the new march
                                           // (measured)
-  return TIER_TABLES[14]                   // act 17+ rides ×1.96 through its
+  if (loop === 16) return TIER_TABLES[14] // act 17 rides ×1.96 through its
                                           // own table (slice 14) — [13] does
                                           // not thread the new march
                                           // (measured: the east ledge watch
                                           // clips at tick 459)
+  return TIER_TABLES[15]                  // act 18+ rides ×2.02 through its
+                                          // own table (slice 15) — [14] does
+                                          // not thread the new march (measured:
+                                          // S3's ground needle clips at tick
+                                          // 366; no single jump threads ×2.02)
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
