@@ -5643,8 +5643,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     {
         const ledgeRi = RAILS.findIndex((r) => r.id === 'ledge')
         const linkRi = RAILS.findIndex((r) => r.id === 'link')
-        ok('#3941 RAIL LINE: the link exists, appended LAST (every old grind.ri index rides untouched), bare kind at deck height, dead east of the spot, no spot flag',
-            linkRi === RAILS.length - 1 && linkRi > ledgeRi && RAILS[linkRi].kind === 'rail' && RAILS[linkRi].spot !== true
+        ok('#3941 RAIL LINE: the link exists at its untouched index — stair 6, ledge 7 and link 8 ride under every rail appended after them (THE LONG LINE\'s `rim` now carries the last index), bare kind at deck height, dead east of the spot, no spot flag',
+            linkRi === 8 && RAILS[linkRi].id === 'link' && RAILS[RAILS.length - 1].id === 'rim'
+            && linkRi > ledgeRi && RAILS[linkRi].kind === 'rail' && RAILS[linkRi].spot !== true
             && Math.abs(RAILS[linkRi].ay - LEDGE_Y) < 1e-9 && Math.abs(RAILS[linkRi].by - LEDGE_Y) < 1e-9
             && RAILS[linkRi].az === RAILS[linkRi].bz && RAILS[linkRi].ax >= 21 && RAILS[linkRi].bx > RAILS[linkRi].ax)
     }
@@ -5787,6 +5788,111 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         let t = 0
         while (s.phase === 'play' && t++ < 200) step(s, {})
         ok('TRIPLE LINE: a bail burns the count too', s.phase === 'tumble' && s.railLineN === 0)
+    }
+
+    // ── #3941 THE LONG LINE (Jon's steer #6841: "lines that link rails
+    // together, reasons to seek the next one") — the sentence gains its third
+    // steel and its destination: ledge → link → rim pays TRIPLE LINE, and the
+    // rim's own end pop drops the rider INTO the bowl ──────────────────────
+    {
+        // THE RIM EXISTS: appended last (index 9, after the link's 8 — every
+        // old grind.ri index rides untouched), bare standard-pipe kind, no
+        // spot/deck/lip flag, flat at 0.8 m on the apron bank at the bowl's
+        // rim, dead east of the link — and its east end hangs over the bowl:
+        // the plunge is the geometry, not a rule.
+        const rimRi = RAILS.findIndex((r) => r.id === 'rim')
+        ok('#3941 THE LONG LINE: the rim exists — appended LAST after the link, bare kind flat at 0.8 m, no spot/deck/lip flag, dead east of the link, east end over the bowl',
+            rimRi === 9 && rimRi > RAILS.findIndex((r) => r.id === 'link')
+            && RAILS[rimRi].kind === 'rail' && RAILS[rimRi].spot !== true && RAILS[rimRi].deck !== true && RAILS[rimRi].lip !== true
+            && Math.abs(RAILS[rimRi].ay - 0.8) < 1e-9 && Math.abs(RAILS[rimRi].by - 0.8) < 1e-9
+            && RAILS[rimRi].az === RAILS[rimRi].bz && RAILS[rimRi].ax >= 27.5 && RAILS[rimRi].bx > RAILS[rimRi].ax
+            && parkHeight(RAILS[rimRi].bx + 0.5, RAILS[rimRi].bz) < -0.5)
+    }
+    {
+        // THE LONG LINE RIDES: the real path at the real speed — ollie onto
+        // the ledge from the deck approach, ride east, pop: the link catches
+        // (Rail Line), the link's own end pop carries the arc east, and THE
+        // RIM catches it — the third steel pays TRIPLE LINE through the
+        // existing addTrick economy, read = commit, no new sim byte on the ride.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 15.2; s.z = -5.5; s.y = parkHeight(15.2, -5.5); s.heading = 0; s.speed = 6
+        step(s, { a: true })
+        let t = 0
+        while (!s.grind && t++ < 120) step(s, {})
+        ok('THE LONG LINE setup: the ledge catches the deck approach', !!s.grind && RAILS[s.grind.ri].id === 'ledge')
+        t = 0
+        while (s.grind && s.phase === 'play' && t++ < 400) step(s, {})
+        t = 0
+        let latched = false
+        while (t++ < 120) { step(s, {}); if (s.grind) { latched = true; break } }
+        ok('THE LONG LINE: the link catches the ledge pop — the first steel of the line',
+            latched && RAILS[s.grind.ri].id === 'link' && s.railLineN === 1)
+        t = 0
+        while (s.grind && s.phase === 'play' && t++ < 400) step(s, {})
+        const pts2 = s.chainPts   // at the link's OWN exit — the ride's trickle is the ride's; the delta below is the latch's alone
+        t = 0
+        let l3 = false
+        while (t++ < 120) { step(s, {}); if (s.grind) { l3 = true; break } }
+        ok('THE LONG LINE: the rim catches the link pop — the third steel pays TRIPLE LINE, its own unique',
+            l3 && RAILS[s.grind.ri].id === 'rim' && s.railLineN === 2
+            && s.chain.includes('Rail Line') && s.chain.includes('Triple Line')
+            && s.chainPts - pts2 === TRICK_PTS[s.grind.name] + TRIPLE_LINE_PTS)
+    }
+    {
+        // THE PLUNGE ENDS THE SENTENCE: a rider on the rim (latched from a
+        // live link stamp) rides it to the end pop — which drops them off the
+        // steel and INTO the bowl. The landing is the sentence's full stop:
+        // concrete-to-bowl, the stamp and the count retire with it.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 28.6; s.z = -5.5; s.y = 1.2; s.heading = 0; s.speed = 5
+        s.air = true; s.vy = 0; s.grindCd = 0
+        s.lastRail = RAILS.findIndex((r) => r.id === 'link'); s.lastRailT = 0.3; s.railLineN = 1
+        let t = 0
+        while (!s.grind && t++ < 60) step(s, {})
+        ok('THE PLUNGE setup: the rim catches the fall off the link — the line\'s third steel',
+            !!s.grind && RAILS[s.grind.ri].id === 'rim' && s.railLineN === 2)
+        t = 0
+        while (s.grind && s.phase === 'play' && t++ < 400) step(s, {})
+        ok('THE PLUNGE: the rim ends in air over the bowl — the end pop IS the plunge',
+            !s.grind && s.air && s.phase === 'play' && s.x > 30)
+        t = 0
+        while (s.air && s.phase === 'play' && t++ < 300) step(s, {})
+        ok('THE PLUNGE: the rider lands IN the bowl and the line dies with the landing — the sentence ends where the plunge begins',
+            !s.air && s.phase === 'play' && parkHeight(s.x, s.z) < -0.5 && s.lastRail === -1 && s.railLineN === 0)
+    }
+    {
+        // THE SKIP IS REAL: an exit past the band skips the steel — measured
+        // at the link's own end pop (x 27.0, y 1.22, vy 1.2, cooldown 0.4):
+        // 9 m/s overshoots the rim's tip and lands in the bowl, no latch. The
+        // speed-read the tell system already prices, now on the line itself:
+        // the steel is for the controlled exit, the plunge for the committed one.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 27.0; s.z = -5.5; s.y = 1.22; s.heading = 0; s.speed = 9
+        s.air = true; s.vy = 1.2; s.grindCd = 0.4
+        s.lastRail = RAILS.findIndex((r) => r.id === 'link'); s.lastRailT = 0; s.railLineN = 1
+        let t = 0
+        let latched = false
+        while (t++ < 200) {
+            step(s, {})
+            if (s.grind) { latched = true; break }
+            if (!s.air && s.phase === 'play') break
+        }
+        ok('THE LONG LINE: a fast exit skips the steel — no latch, straight into the bowl',
+            !latched && s.phase === 'play' && parkHeight(s.x, s.z) < -0.5)
+    }
+    {
+        // …and the catch band is real on the slow side too: a 5 m/s exit from
+        // the link's end pop lands on the rim (the pinned ride's own speed is
+        // the law's proof — the band spans the speeds a real approach throws).
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 27.0; s.z = -5.5; s.y = 1.22; s.heading = 0; s.speed = 5
+        s.air = true; s.vy = 1.2; s.grindCd = 0.4
+        s.lastRail = RAILS.findIndex((r) => r.id === 'link'); s.lastRailT = 0
+        let t = 0
+        let latched = false
+        while (t++ < 120) { step(s, {}); if (s.grind) { latched = true; break } }
+        ok('THE LONG LINE: the band catches the moderate exit — 5 m/s latches the rim inside the window',
+            latched && RAILS[s.grind.ri].id === 'rim' && s.lastRailT <= RAIL_LINE_WINDOW)
     }
 
     ok('#3941 slice 21 barefoot by birth: a fresh sim carries no sentence — zero flags on sim and state',
@@ -17242,10 +17348,10 @@ const WORDS62 = {
         && RUN_V === 12)
 
     // L2 — the census: the plaza the sim prices is the plaza park builds.
-    ok('#3941 slice 142 the census — the plaza is exactly three steels: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, ONE concrete lip (the spot\'s `ledge`, flagged `deck: true` on its own line in park.js) charges STEEL_DECK, and the four standard pipes (dropin, plaza, stair, and the RAIL LINE\'s `link` — the plaza\'s standard pipe, appended last) charge the shipped RAIL_TOLL byte-exact. Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+    ok('#3941 slice 142 the census — the plaza is exactly three steels: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, ONE concrete lip (the spot\'s `ledge`, flagged `deck: true` on its own line in park.js) charges STEEL_DECK, and the five standard pipes (dropin, plaza, stair, the RAIL LINE\'s `link`, and THE LONG LINE\'s `rim` — the plaza\'s standard pipe, appended last) charge the shipped RAIL_TOLL byte-exact. Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
         RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge'
         && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'deckedge,pipe-far,pipe-near,roof'
-        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'dropin,link,plaza,stair'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'dropin,link,plaza,rim,stair'
         && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
         && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
         && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
@@ -20628,11 +20734,11 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the longest rail\'s ring count is pinned (281 rings × 5 arc points — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 1425 (the RAIL LINE\'s `link` added its 60 named rings — 1365 → 1425; the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the longest rail\'s ring count is pinned (281 rings × 5 arc points — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 1453 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453, re-measured from the law module; the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 1425)
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 1453)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
