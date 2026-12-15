@@ -15,8 +15,12 @@
 // the spread shot, the shield and brief invincibility; death reverts to the
 // torch. The one-throw cadence law is untouched: the hand still waits for the
 // primary; the fan rides along with it.
-// Honest gaps (README): the loop-escalation, bosses + the two-form finale,
-// more stages, more enemy types.
+// Slice 4 (#7417 law 4, unlocked): the ramp outruns the act-1 geometry — the
+// tiers past ×1.3 ride per-tier authored ground watches (TIER_TABLES) and the
+// cap rises ×1.3 → ×1.5. Measured per tier at its exact march; the ledge
+// watches and the economy never change.
+// Honest gaps (README): bosses + the two-form finale, more stages, more enemy
+// types, ×1.6+ (unproven — no table transfers across the phase chaos).
 
 export const W = 256, H = 224
 export const FIXED_DT = 1000 / 60
@@ -56,10 +60,11 @@ export const CFG = {
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 1.3,     // …capped at act 6. MEASURED BUDGET: the stage's landing and
-                     // fall corridors are phase-fragile — ×1.4 breaks the no-hit bar
-                     // (armorcheck's act sweep proves ×1.3 clean through act 12).
-                     // A stronger ramp needs per-act authored watch patterns (gap).
+  LOOP_CAP: 1.5,     // …capped at act 10. Slice 4 unlocked it: the tiers past
+                     // ×1.3 ride per-tier authored watches (TIER_TABLES) — the
+                     // needles thread at speed. MEASURED: the zero-hit bar is
+                     // clean at ×1.5 (the probe sweep is on #7417). ×1.6+ is the
+                     // next honest gap — the phase chaos means no table transfers.
 }
 
 // The fixed sequence — authored, never rolled (law 3). Ground segments with
@@ -105,6 +110,52 @@ export const STAGE = {
     { x: 444, y: 138, x0: 420, x1: 468 }, // act 3 — the middle (bell 2)
     { x: 660, y: 142, x0: 640, x1: 680 }, // act 4 — the last (bell 3)
   ],
+}
+
+// Slice 4's law: the acts where the march outruns the act-1 geometry (×1.36+)
+// ride ground watches re-authored PER TIER — the needles thread at speed (law
+// 3 extends to the escalation itself: authored per tier, never rolled,
+// seed-independent). MEASURED, not guessed: each table is the first that
+// proves its act's zero-hit bar at its tier's EXACT march — the phase chaos
+// (loop 8 threads ×1.48 but breaks ×1.4) means no table is borrowed across
+// tiers (the probe sweep is on #7417). Loop 8's act threads the act-1 stage
+// as-is, so nothing is re-authored there. The ledge watches are untouched by
+// every tier — ground-only authoring proved it.
+export const TIER_TABLES = {
+  6: [ // act 7 — ×1.36: S2's beat shortens, S4's lengthens — the pair threads
+       // the S2 jump-landing, the P3 west-edge fall and the pit-2 landing
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 422 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 672 },
+    { x: 704, x0: 680, x1: 736 },
+  ],
+  7: [ // act 8 — ×1.42: S4's east end pulls back — the jump over it misses
+       // the last ledge watch's band (ground-only; no ledge move needed)
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 430 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 656 },
+    { x: 704, x0: 680, x1: 736 },
+  ],
+  // loop 8 (act 9, ×1.48): the act-1 stage threads as-is — no table.
+  9: [ // act 10+ — the cap tier (×1.5): the last sentry paces the gate itself
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 430 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 664 },
+    { x: 704, x0: 680, x1: 744 },
+  ],
+}
+
+// The tier's ground watch set, or null when the act-1 stage threads as-is
+// (acts 1–6, and act 9 — the geometry proves them, so nothing is re-authored).
+export function tierSpikers(loop) {
+  if (loop <= 5) return null
+  if (loop === 6) return TIER_TABLES[6]
+  if (loop === 7) return TIER_TABLES[7]
+  if (loop === 8) return null
+  return TIER_TABLES[9] // the cap tier serves every act past ten
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
@@ -186,11 +237,14 @@ export function makeGame(opts = {}) {
     icons: [],             // dropped gifts: falling, settled, or taken
     rng: seed,             // mulberry32 state — the bell's gift rides the seed
     spikers: [
-      ...STAGE.spikers.map((s) => ({
+      // slice 4: the escalated tiers (×1.36+) ride their per-tier authored
+      // ground watch; acts 1–6 and act 9 ride the act-1 stage verbatim
+      ...(tierSpikers(loop) || STAGE.spikers).map((s) => ({
         x: s.x, x0: s.x0, x1: s.x1, dir: 1, alive: true, animT: (s.x * 7) % 60,
       })),
       // the second watch joins from act 2 — one authored ledge per act, west
       // to east (law 4). Fixed per act tier, never rolled: law 3 extends.
+      // Slice 4 re-authored the GROUND watch only — the ledges hold.
       ...STAGE.ledges.slice(0, Math.min(loop, STAGE.ledges.length)).map((s) => ({
         x: s.x, x0: s.x0, x1: s.x1, y: s.y, dir: 1, alive: true, animT: (s.x * 7) % 60,
       })),
