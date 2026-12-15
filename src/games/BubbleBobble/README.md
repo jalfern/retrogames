@@ -80,7 +80,13 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   720 t once the hunt commits), so tactic 6a yields the hold guards and
   commits: BFS to the nearest walker's row, landing on the stand cell with
   the best projected clearance (the drop-guard's own linear patrol
-  projection, never the head cell, ≥ 20 px of it). Thinking is never priced
+  projection, never the head cell, ≥ 20 px of it). Stage 3 prices the
+  *flight* to that cell too: the clearance projection reads the landing, but
+  the jump that gets there crosses the row's contact band (~21 t of arc above
+  takeoff), so `climbFlightThreat` rejects any commit cell whose rising flight
+  enters a walked row's band while a walker is within contact reach — a
+  ranking (6a picks another cell or waits the patrol out), with a four-price
+  stall breaker so the filter is never a veto. Thinking is never priced
   — thinking traps.
 - **Water** (caves 31–40, 51–70): walkers crossing a water row become **snails**
   (slow, still trappable); leaving water reverts them.
@@ -167,12 +173,12 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   while Blubba lives. The pin reads the law's own clock (`gs.progressT`) and
   scopes to the roster tactic 6 owns — floaters (#7315) and bosses (#7321)
   keep their own engagement clocks. Measured: the old law holds 7174 t on
-  L21 (all walkers), the priced law 5294 t (L7's residual climb); the bound
-  sits between the two on a deterministic run, and this pin is the ONLY
-  check the old law fails;
+  L21 (all walkers); the priced law and stage 3's flight price retired the
+  clusters to a 2557 t walker-cave max — the bound sits between on a
+  deterministic run, and this pin is the ONLY check the old law fails;
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
 - a testbed win-path that chains all 100 caves through their doors;
-- 19 mutants (trapped enemies never escape, door opens while enemies live,
+- 20 mutants (trapped enemies never escape, door opens while enemies live,
   chain pay never escalates, lightning clears Blubba, the Blubba clock runs
   during chains, bubbles stick to the side walls, ceiling bubbles stop
   drifting, Blubba outruns the green power, the Blubba ramp outruns the green
@@ -181,7 +187,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   allowance, the floater hunt predicts the sweep on the wrong period, the
   rage burst never cools, the rage burst cools instantly, fruit decay never
   steps down, monsta never switches, monsta outruns the fairness band, the
-  clock never prices waiting (#7607)) that **must** turn the suite red.
+  clock never prices waiting (#7607), the climb never prices its flight
+  (#7607)) that **must** turn the suite red.
 
 ## Honest gaps / deviations (flagged for Jon)
 
@@ -326,7 +333,26 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    the freeze now that it fires. Census **21 clears / 8 deaths** (was 21/10);
    the worst walker-cave silence is now the idx 21 deep-cave cluster at
    **2214 t** (×11 tries — deep-cave dynamics, not the price), and the
-   bound stays ten prices (6000 t). The issue's second seam — the
+   bound stays ten prices (6000 t). **Stage 3 priced the climb's flight** —
+   the commit's clearance projection read the LANDING (the walker at tick+48
+   vs the cell) but never the jump that GETS there: the arc crosses the row's
+   contact band (~21 t of flight above takeoff, |dy|<13), and a walker on the
+   pilot's column at a band-crossing tick kills IN FLIGHT. The idx-21 residual
+   was exactly that (a row-10 zenchan caught the apex at dx=0.65, dy=12.2
+   while tick+48 had already called the cell safe), and the L22 six-death
+   cluster (zenchan ×4 under a max-clearance commit + a tongling head-on + the
+   2214 t apex silence) wore the same costume. `climbFlightThreat` now rejects
+   any commit cell whose rising flight enters a walked row's band while a
+   walker is within contact reach (|dx|<18, the drop-guard's own patrol
+   speeds) — a RANKING (6a picks another cell or waits the patrol out), with a
+   four-price stall breaker so the filter is never a veto: a hard hold against
+   a continuous patrol pinned the pilot 7209 t (the L22 blubba wall) until the
+   breaker yielded. The cluster collapses to **one death** and the cave
+   **CLEARS** — seed 0 pushes to **22 caves**, score **200200** (was 189450).
+   The deaths relocate, they do not vanish: the pilot now reaches **L23**,
+   where a monsta engage wall (×6, 91 t — pre-stall-clock, its own seam) is
+   the new frontier, and the worst walker-cave silence is **2557 t** (the one
+   L22 tongling attempt). The issue's second seam — the
    trapped-bubble wobble riding the cave clock — is **deferred**: the
    entry-local drift phase re-phases every trap/pop and re-phases L20's
    arrival into a boss-contact death (the old law clears the same cave at 0

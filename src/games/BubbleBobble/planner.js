@@ -273,6 +273,56 @@ function bossJumpThreat(gs, p, boss, horizon = 46) {
     return false
 }
 
+// #7607 stage 3: THE CLIMB'S FLIGHT WINDOW, priced where the commit is chosen.
+// 6a's max-clearance projection reads the LANDING — the walker at tick+48 vs the
+// landing cell — but the jump that GETS there crosses the row's contact band
+// (~21 t of arc above takeoff, |dy|<13), and a walker sitting on the pilot's
+// column at a band-crossing tick kills IN FLIGHT, long before the landing
+// projection runs. That is the attempt-6 residual to the letter: a row-10
+// zenchan caught the apex at dx=0.65, dy=12.2 while the tick+48 clearance had
+// already called the cell safe (and the same blind spot wears the deaths 1-5
+// costume — a row 12->10 commit whose mid-air drift flip met the row's zenchan).
+// So before 6a commits a cell, price the flight: project the EXACT jump arc with
+// the drift toward the cell and reject any cell whose rising flight enters a
+// walker's band while that walker is within contact reach (|dx|<18 = the 14 px
+// band plus slack; the same patrol speeds the drop-guard uses). It is a RANKING,
+// not a veto — 6a picks another cell, or waits the patrol out, instead of jumping
+// into the band. Grounded only: the airborne leg is #7395's commitment.
+function climbFlightThreat(gs, p, cx) {
+    if (!p.onGround) return false
+    // Stall breaker — the filter is a PRICE, never a veto (#7607's own law). A
+    // walker's band window is ~21 t of a continuous patrol, so on a deep cave
+    // whose every row is walked the filter can reject EVERY commit cell and the
+    // pilot holds silent (measured: the L22 blubba wall, 7209 t — past the
+    // ten-price bound). Once the cave clock says waiting has already failed
+    // (silent four prices), the filter yields and 6a commits the priced-risk
+    // cell: a held pilot at zero budget is a death row, and the jump is the
+    // arcade's answer. Four prices keeps the filter live across the 2214 t
+    // residual window it retires, and caps the hold an order below the bound.
+    if (gs.levelT - gs.progressT >= CFG.stallTicks * 4) return false
+    const arc = huntArc(p, 40)
+    const driftSpd = p.power === 'green' ? CFG.fastSpd : CFG.walkSpd
+    const drift = Math.sign(cx - p.x) * driftSpd
+    for (const w of gs.enemies) {
+        if (w.state !== 'walk') continue // floaters/boss/trap/dead own no patrol band
+        // Only rows ABOVE the takeoff are in the flight path. A same-row walker
+        // (w.y ≈ p.y) is still inside the band for the arc's first ~3 ticks, but
+        // the pilot is jumping AWAY from it and walkers are pinned to their span
+        // row — pricing it only stalls (measured: the L3 blubba wall). Below-row
+        // walkers are the falling band's (#7138), not the climb's.
+        if (w.y >= p.y - 13) continue
+        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+        if (w.snail) sp = 0.3
+        sp *= w.angry ? CFG.angryMul : 1
+        for (let k = 1; k < arc.length; k++) {
+            if (arc[k] >= p.y) break // back at/below takeoff: the flight is done
+            if (Math.abs(arc[k] - w.y) >= 13) continue // not in this walker's band
+            if (Math.abs(p.x + drift * k - (w.x + w.dir * sp * k)) < 18) return true
+        }
+    }
+    return false
+}
+
 // Plan a jump-fire trap for floater `e` from the pilot's current state.
 // Returns { jump, fireIn, dir } — jump: grounded, jump NOW (the fire lands
 // fireIn ticks later); fireIn: ticks from now to the fire input (airborne
@@ -1132,6 +1182,13 @@ export function decide(gs, idx = 0) {
                 if (Math.abs(dx) < 16) continue
                 const away = (dx > 0 && e.dir < 0) || (dx < 0 && e.dir > 0)
                 if (Math.abs(dx) < 34 && !away) continue
+                // flight-window price (#7607 stage 3): the jump that GETS to this
+                // cell crosses the row's contact band before the landing ever
+                // happens — reject a cell whose rising flight enters a walker's
+                // band. The tick+48 clearance below prices the landing, never the
+                // flight (the attempt-6 zenchan@apex blind spot). Climbs only: a
+                // drop (targetRow > pr) has no jump to price.
+                if (targetRow < pr && climbFlightThreat(gs, p, cx)) continue
                 let clear = Infinity
                 for (const w of free) {
                     if (w.state !== 'walk' || !w.span || w.span.row !== targetRow) continue
