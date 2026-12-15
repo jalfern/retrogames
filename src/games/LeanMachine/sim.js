@@ -4,8 +4,9 @@
 // the steering — lean angle drives lateral travel and the sprite banks with
 // it; throttle/brake; traffic is a pinned, deterministic schedule; checkpoint
 // gates extend the countdown; the clock at zero ends the run. Stages ride the
-// ramp — every 600 segments the traffic re-pins denser and faster. One loop
-// road. All content ours — our rider, our road, our gates.
+// ramp — every 600 segments the traffic re-pins denser and faster AND the road
+// re-cuts with the stage's own curve personality (#7486 gap 1). All content
+// ours — our rider, our road, our gates.
 // Verify with `npm run leanmachinecheck` (Node, no browser).
 
 export const W = 640
@@ -78,23 +79,60 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
 // The curve strip: straight runs broken by eased curve runs, so the road
 // never kinks. The strip is a loop — the tail is forced straight so the wrap
-// seam is clean.
-export function makeRoad(seed) {
-    const rng = mulberry32(seed)
+// seam is clean. Stage 1 is the slice-1 road VERBATIM (the pinned rng path —
+// the attract run and the winnable proof ride it); every later stage re-cuts
+// the strip with its own curve personality (#7486 gap 1, the second road):
+// the rng is salted per stage the same way `makeCars` salts it, and the
+// straight/run/mag knobs come from a character cycled by stage. Same eased
+// vocabulary, same 4-unit cap, same forced-straight seam — a new road, not a
+// new physics.
+const STAGE_CHARACTERS = [
+    { straight: [8, 20], run: [24, 40], mag: [2, 3], weave: true }, // THE WEAVE — short alternating esses
+    { straight: [30, 70], run: [44, 72], mag: [1, 2] }, // SWEEPERS — long gentle arcs
+    { straight: [70, 130], run: [30, 50], mag: [1, 2] }, // THE LONG DARK — highway straights
+    { straight: [10, 22], run: [14, 26], mag: [3, 4], weave: true }, // CHICANE — tight fast opposite pairs
+]
+
+export function makeRoad(seed, stage = 1) {
+    const rng = stage === 1
+        ? mulberry32(seed)
+        : mulberry32((seed ^ (0x9E3779B9 + Math.imul(stage - 1, 0x85EBCA6B))) >>> 0)
     const curve = new Array(SEGS).fill(0)
-    let i = 0
-    while (i < SEGS) {
-        i += 18 + Math.floor(rng() * 40) // a straight (curve stays 0)
-        if (i >= SEGS) break
-        const dir = rng() < 0.5 ? -1 : 1
-        const mag = 1 + Math.floor(rng() * CURVE_MAX)
-        const len = 24 + Math.floor(rng() * 30)
-        const ramp = Math.min(8, Math.floor(len / 3))
-        for (let k = 0; k < len && i < SEGS; k++, i++) {
-            let c = dir * mag
-            if (k < ramp) c = dir * mag * (k / ramp)
-            else if (k > len - 1 - ramp) c = dir * mag * ((len - 1 - k) / ramp)
-            curve[i] = Math.round(c * 100) / 100
+    if (stage === 1) {
+        let i = 0
+        while (i < SEGS) {
+            i += 18 + Math.floor(rng() * 40) // a straight (curve stays 0)
+            if (i >= SEGS) break
+            const dir = rng() < 0.5 ? -1 : 1
+            const mag = 1 + Math.floor(rng() * CURVE_MAX)
+            const len = 24 + Math.floor(rng() * 30)
+            const ramp = Math.min(8, Math.floor(len / 3))
+            for (let k = 0; k < len && i < SEGS; k++, i++) {
+                let c = dir * mag
+                if (k < ramp) c = dir * mag * (k / ramp)
+                else if (k > len - 1 - ramp) c = dir * mag * ((len - 1 - k) / ramp)
+                curve[i] = Math.round(c * 100) / 100
+            }
+        }
+    } else {
+        const ch = STAGE_CHARACTERS[(stage - 2) % STAGE_CHARACTERS.length]
+        const ri = ([lo, hi]) => lo + Math.floor(rng() * (hi - lo + 1))
+        let i = 0
+        let dir = rng() < 0.5 ? -1 : 1
+        while (i < SEGS) {
+            i += ri(ch.straight) // a straight (curve stays 0)
+            if (i >= SEGS) break
+            if (ch.weave) dir = -dir // the weave alternates — every run fights the last
+            else dir = rng() < 0.5 ? -1 : 1 // the others re-draw direction per run, like the original
+            const mag = ri(ch.mag)
+            const len = ri(ch.run)
+            const ramp = Math.min(8, Math.floor(len / 3))
+            for (let k = 0; k < len && i < SEGS; k++, i++) {
+                let c = dir * mag
+                if (k < ramp) c = dir * mag * (k / ramp)
+                else if (k > len - 1 - ramp) c = dir * mag * ((len - 1 - k) / ramp)
+                curve[i] = Math.round(c * 100) / 100
+            }
         }
     }
     for (let k = SEGS - 16; k < SEGS; k++) curve[k] = 0 // clean wrap seam
@@ -241,6 +279,7 @@ export function step(s, pad) {
     if (ns > s.stage) {
         s.stage = ns
         s.cars = makeCars(s.seed, ns)
+        s.curve = makeRoad(s.seed, ns) // the hop re-cuts the road: the stage's own personality (#7486 gap 1)
         s.stageFlash = 150
     }
 
