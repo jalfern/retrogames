@@ -1021,6 +1021,52 @@ function finale(gs) {
     gs.events.push('finale')
 }
 
+// #7717 the cabinet's second chance: when both pools burn the shell opens a
+// CONTINUE window before the curtain falls (#7364's shape in this engine).
+// Taking it re-opens the leg the convoy fell on — the bank refills to the full
+// three on both seats, the gear strips the way a wreck strips it, and the score
+// carries exactly as a cabinet carries it. The run never rewinds to leg 1: the
+// arcade put you back where you died. Zero rng by construction — the reset reads
+// the leg and the loop, never gs.rng, so the tuned streams stay themselves.
+export function continueRun(gs) {
+    gs.mode = 'play'
+    // the field resets to the head of the leg the run fell on
+    if (gs.leg === 3) startLeg3(gs)
+    else if (gs.leg === 2) startLeg2(gs)
+    else {
+        gs.camX = 0
+        gs.camLock = false
+        gs.enemies.length = 0
+        gs.bullets.length = 0
+        gs.missiles.length = 0
+        gs.shots.length = 0
+        gs.caps.length = 0
+        gs.pending.length = 0
+        gs.schedule = scheduleFor(1, gs.loop)
+        gs.banner = 0
+        gs.legAt = gs.tick
+        gs.events.push('leg1')
+    }
+    gs.p1 = null
+    gs.p2 = null
+    gs.dobk = null
+    // both seats return whole: the full bank, fresh mercy, stripped gear
+    gs.lives = CFG.lives
+    gs.ship = makeShip()
+    gs.ship.x = gs.camX + 34
+    gs.ship.y = 120
+    gs.pod = null
+    gs.bits.length = 0
+    if (gs.wing) {
+        const fresh = makeWing(gs)
+        fresh.human = gs.wing.human
+        Object.assign(gs.wing, fresh)
+        gs.wing.x = gs.camX + 26
+        gs.wing.y = 164
+    }
+    gs.events.push('contgo')
+}
+
 // ---- the step --------------------------------------------------------------
 
 export function step(gs, pad, pad2) {

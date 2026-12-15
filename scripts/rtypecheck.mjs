@@ -19,7 +19,7 @@
 import { writeFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -885,6 +885,26 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     gs2.dyingT = 1
     for (let i = 0; i < 90 && gs2.mode === 'play'; i++) { step(gs2, {}); gs2.events.length = 0 }
     r.check('a dark seat while the wing flies: the run lives on', gs2.mode === 'play' && gs2.ship.out && !gs2.wing.out, `mode=${gs2.mode}`)
+}
+
+{ // #7717 the cabinet asks before it ends: the continue law and the window it stands on
+    const gs = coopGame(9)
+    gs.score = 12345
+    gs.lives = 0; gs.ship.out = true; gs.ship.dead = true; gs.ship.dyingT = 0
+    gs.wing.lives = 0; gs.wing.out = true; gs.wing.dead = true; gs.wing.dyingT = 0
+    gs.wing.human = true
+    step(gs, {}); gs.events.length = 0
+    for (let i = 0; i < 90 && gs.mode === 'play'; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#7717 both pools burned: the sim falls to gameover — the shell is the one that asks', gs.mode === 'gameover', `mode=${gs.mode}`)
+    continueRun(gs)
+    r.check('#7717 taking the window: the bank refills to the full three and the score carries', gs.mode === 'play' && gs.lives === 3 && gs.score === 12345 && gs.wing.lives === 3, `mode=${gs.mode} lives=${gs.lives} score=${gs.score} wl=${gs.wing.lives}`)
+    r.check('#7717 the leg re-opens at its head with the gear stripped off both seats', gs.camX === 0 && gs.enemies.length === 0 && gs.ship.weapon === 'vulcan' && gs.ship.opts === null && gs.pod === null && gs.bits.length === 0 && gs.ship.out === false && gs.wing.out === false, `camX=${gs.camX} enemies=${gs.enemies.length} arm=${gs.ship.weapon} out=${gs.ship.out}/${gs.wing.out}`)
+    r.check('#7717 the dark seat comes back lit and its human flag kept', gs.wing.out === false && gs.wing.human === true, `out=${gs.wing.out} human=${gs.wing.human}`)
+    const lg = makeGame(3)
+    lg.loop = 2; escalate(lg)
+    lg.lives = 0; lg.ship.out = true; lg.ship.dead = true; lg.ship.dyingT = 0
+    continueRun(lg)
+    r.check('#7717 the reopened leg keeps the loop the run reached — the ramp is not rewound', lg.loop === 2 && lg.hpMul > 1 && lg.camX === 0, `loop=${lg.loop} hpMul=${lg.hpMul} camX=${lg.camX}`)
 }
 
 { // the wing outguns the convoy on its own account
@@ -3478,6 +3498,33 @@ if (MUTANT) {
                     : null
             },
         },
+        {
+            name: 'cont-poor', // #7717: the window returns a single life, not the full bank
+            anchor: "    gs.lives = CFG.lives\n    gs.ship = makeShip()",
+            plant: "    gs.lives = 1 /* MUTANT(cont-poor): the bank comes back one life */\n    gs.ship = makeShip()",
+            harm: async (mod) => {
+                const gs = mod.makeGame(1)
+                gs.lives = 0; gs.ship.out = true; gs.ship.dead = true; gs.ship.dyingT = 0
+                mod.continueRun(gs)
+                return gs.lives === 3
+                    ? null
+                    : "HARM NAMED: taking the CONTINUE returns the pilot with one life — the cabinet's second chance arrives as a half chance, and the full bank a continue always refilled never comes back"
+            },
+        },
+        {
+            name: 'cont-leak', // #7717: the fallen hearts ride back onto the reopened field
+            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    // both seats return whole",
+            plant: "    // MUTANT(cont-leak): the fallen hearts stay on the field\n    // both seats return whole",
+            harm: async (mod) => {
+                const gs = mod.makeGame(1)
+                gs.p1 = { coreHp: 3 }; gs.p2 = { cores: [{ hp: 2 }, { hp: 2 }] }; gs.dobk = { hp: 9 }
+                gs.lives = 0; gs.ship.out = true; gs.ship.dead = true; gs.ship.dyingT = 0
+                mod.continueRun(gs)
+                return gs.p1 || gs.p2 || gs.dobk
+                    ? "HARM NAMED: the reopened leg carries the dead fortress back onto the field — the pilot starts the leg against a boss the run already killed, and the camera lock rides a corpse"
+                    : null
+            },
+        },
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
@@ -3750,11 +3797,22 @@ const browser = await launch()
 
     await page.evaluate(() => window.__rTest.setup({ lives: 1, inv: 0, crushShip: true }))
     let dead = { screen: 'play' }
-    for (let i = 0; i < 30 && dead.screen !== 'over'; i++) {
+    for (let i = 0; i < 30 && dead.screen !== 'continue'; i++) {
       await page.waitForTimeout(100)
       dead = await page.evaluate(() => window.__rTest.probe())
     }
-    r.check('the game-over screen lands when the LAST pool burns (seat two already dark)', dead.screen === 'over' || dead.mode === 'gameover', `screen=${dead.screen} mode=${dead.mode}`)
+    r.check('#7717 the cabinet asks before it ends: the CONTINUE window opens when the LAST pool burns (seat two already dark)', dead.screen === 'continue' || dead.mode === 'gameover', `screen=${dead.screen} mode=${dead.mode}`)
+    await page.keyboard.press('KeyZ')
+    let took = await page.evaluate(() => window.__rTest.probe())
+    for (let i = 0; i < 10 && took.screen !== 'play'; i++) { await page.waitForTimeout(50); took = await page.evaluate(() => window.__rTest.probe()) }
+    r.check('#7717 taking the window rides the run again: play resumes with the bank refilled', took.screen === 'play' && took.lives === 3, `screen=${took.screen} lives=${took.lives}`)
+    await page.evaluate(() => window.__rTest.setup({ p1Out: true, wingOut: true }))
+    let exp = { screen: 'play' }
+    for (let i = 0; i < 30 && exp.screen !== 'continue'; i++) { await page.waitForTimeout(50); exp = await page.evaluate(() => window.__rTest.probe()) }
+    await page.evaluate(() => window.__rTest.contWind(80))
+    let gone = exp
+    for (let i = 0; i < 20 && gone.screen !== 'over'; i++) { await page.waitForTimeout(50); gone = await page.evaluate(() => window.__rTest.probe()) }
+    r.check('#7717 an untaken window falls to the game-over card', gone.screen === 'over', `screen=${gone.screen}`)
 
     // #2906 ember voice through the shell: at ignition the HUD spells HOT by
     // the score field, and it self-mutes when hotAnn runs out. The leg above
@@ -3979,7 +4037,10 @@ const browser = await launch()
     await page.evaluate(() => window.__game.release())
     await page.evaluate(() => window.__rTest.setup({ p1Out: true, wingOut: true }))
     let overS = { screen: 'play' }
-    for (let i = 0; i < 50 && overS.screen !== 'over'; i++) { await page.waitForTimeout(100); overS = await page.evaluate(() => window.__rTest.probe()) }
+    for (let i = 0; i < 50 && overS.screen !== 'continue'; i++) { await page.waitForTimeout(100); overS = await page.evaluate(() => window.__rTest.probe()) }
+    await page.evaluate(() => window.__rTest.contWind(80)) // #7717: let the window lapse into the over card
+    let deadS = overS
+    for (let i = 0; i < 20 && deadS.screen !== 'over'; i++) { await page.waitForTimeout(50); deadS = await page.evaluate(() => window.__rTest.probe()) }
     await page.waitForTimeout(1000) // past the over-screen guard; any key goes home
     await page.keyboard.press('Enter')
     let segSeed = -1, segTick0 = 0, segMax = 0, demoClean = false, msgPx = 0, segNote = ''
