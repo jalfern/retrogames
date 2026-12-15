@@ -45,8 +45,15 @@ const floorTones = (mat) => {
     let t = FLOOR_TONES.get(mat)
     if (!t) {
         // floor sits in shadow: same hue as the walls, ~half the luminance, so
-        // the masonry pops and the depth cue reads
-        t = [mixHex(mat.base, mat.dark, 0.5), mixHex(mat.base, mat.dark, 0.34), mixHex(mat.base, mat.dark, 0.66)]
+        // the masonry pops and the depth cue reads. #7702: five tones spread
+        // across base→dark (0.22–0.78) instead of three squeezed into the
+        // middle — at 224x200 the old 0.34–0.66 band read as one flat colour.
+        // Entries 5–7: the joint (mortar pushed darker so it still cuts against
+        // the wider stone spread) and the two grain speckle shades (a dark pit
+        // and a faint glint), all memoized with the tones.
+        t = [mixHex(mat.base, mat.dark, 0.22), mixHex(mat.base, mat.dark, 0.36), mixHex(mat.base, mat.dark, 0.5),
+            mixHex(mat.base, mat.dark, 0.64), mixHex(mat.base, mat.dark, 0.78),
+            mixHex(mat.mortar, '#000000', 0.3), mixHex(mat.dark, '#000000', 0.45), mixHex(mat.lite, '#ffffff', 0.18)]
         FLOOR_TONES.set(mat, t)
     }
     return t
@@ -91,7 +98,13 @@ const CEIL_TONES = new Map()
 const ceilingTones = (mat) => {
     let t = CEIL_TONES.get(mat)
     if (!t) {
-        t = [mixHex(mat.dark, '#07070d', 0.18), mixHex(mat.dark, '#07070d', 0.42), mixHex(mat.dark, '#07070d', 0.66), mixHex(mat.mortar, '#000000', 0.55)]
+        // #7702: same wider spread as the floor (five slabs across 0.1–0.74
+        // toward near-black); entries 5–7 are the grout, the dark grain pit and
+        // a dim glint (lite pulled most of the way back to dark — the vault is
+        // unlit, so its sparkle stays faint).
+        t = [mixHex(mat.dark, '#07070d', 0.1), mixHex(mat.dark, '#07070d', 0.26), mixHex(mat.dark, '#07070d', 0.42),
+            mixHex(mat.dark, '#07070d', 0.58), mixHex(mat.dark, '#07070d', 0.74),
+            mixHex(mat.mortar, '#000000', 0.62), mixHex(mat.dark, '#000000', 0.5), mixHex(mat.dark, mat.lite, 0.3)]
         CEIL_TONES.set(mat, t)
     }
     return t
@@ -304,11 +317,28 @@ const FourHallsGame = () => {
                     for (let k = 1; k < n; k++) ctx.lineTo(sp[k * 2], sp[k * 2 + 1])
                     ctx.closePath()
                     ctx.globalAlpha = fog
-                    ctx.fillStyle = v < 5 ? tones[0] : v < 8 ? tones[1] : tones[2]
+                    ctx.fillStyle = v < 1 ? tones[0] : v < 4 ? tones[1] : v < 7 ? tones[2] : v < 9 ? tones[3] : tones[4]
                     ctx.fill()
-                    ctx.strokeStyle = mat.mortar
+                    ctx.strokeStyle = tones[5]
                     ctx.lineWidth = Math.max(1, Math.min(2.5, VH / (30 * tAvg)))
                     ctx.stroke()
+                    // #7702: seeded grain — a dark pit and a faint glint per
+                    // stone, projected from cell-local coords so they land inside
+                    // the quad and stay put between frames (hash salts, no
+                    // Math.random). Only on stones big enough to show a pixel.
+                    if (bx1 - bx0 > 10 && by1 - by0 > 7) {
+                        for (let g = 0; g < 2; g++) {
+                            const ux = 0.15 + 0.7 * (((hh >>> (4 + g * 7)) & 255) / 255)
+                            const uy = 0.15 + 0.7 * (((hh >>> (12 + g * 5)) & 255) / 255)
+                            const gdx = i + ux - h.x, gdy = j + uy - h.y
+                            const gtx = finv * (fdy * gdx - fdx * gdy)
+                            const gty = finv * (-fpy * gdx + fpx * gdy)
+                            if (gty < 0.3) continue
+                            ctx.fillStyle = g === 0 ? tones[6] : tones[7]
+                            ctx.globalAlpha = g === 0 ? fog : fog * 0.55
+                            ctx.fillRect((VW / 2) * (1 + gtx / gty), VH / 2 + VH / (2 * gty), 1, 1)
+                        }
+                    }
                 }
             }
             ctx.globalAlpha = 1
@@ -374,11 +404,27 @@ const FourHallsGame = () => {
                     for (let k = 1; k < n; k++) ctx.lineTo(sp[k * 2], sp[k * 2 + 1])
                     ctx.closePath()
                     ctx.globalAlpha = fog
-                    ctx.fillStyle = v < 5 ? ctones[0] : v < 8 ? ctones[1] : ctones[2]
+                    ctx.fillStyle = v < 1 ? ctones[0] : v < 4 ? ctones[1] : v < 7 ? ctones[2] : v < 9 ? ctones[3] : ctones[4]
                     ctx.fill()
-                    ctx.strokeStyle = ctones[3]
+                    ctx.strokeStyle = ctones[5]
                     ctx.lineWidth = Math.max(1, Math.min(2.5, VH / (30 * tAvg)))
                     ctx.stroke()
+                    // #7702: the floor's grain mirrored — one dark pit and one
+                    // faint glint per slab, projected from cell-local coords into
+                    // the mirrored quad (same salts discipline, no Math.random).
+                    if (bx1 - bx0 > 10 && by1 - by0 > 7) {
+                        for (let g = 0; g < 2; g++) {
+                            const ux = 0.15 + 0.7 * (((hh >>> (4 + g * 7)) & 255) / 255)
+                            const uy = 0.15 + 0.7 * (((hh >>> (12 + g * 5)) & 255) / 255)
+                            const gdx = i + ux - h.x, gdy = j + uy - h.y
+                            const gtx = finv * (fdy * gdx - fdx * gdy)
+                            const gty = finv * (-fpy * gdx + fpx * gdy)
+                            if (gty < 0.3) continue
+                            ctx.fillStyle = g === 0 ? ctones[6] : ctones[7]
+                            ctx.globalAlpha = g === 0 ? fog : fog * 0.55
+                            ctx.fillRect((VW / 2) * (1 + gtx / gty), VH / 2 - VH / (2 * gty), 1, 1)
+                        }
+                    }
                 }
             }
             ctx.globalAlpha = 1
@@ -635,9 +681,13 @@ const FourHallsGame = () => {
             const px = VW + 12, py = 10, s = 3
             ctx.fillStyle = '#05050c'
             ctx.fillRect(px - 2, py - 2, W * s + 4, H * s + 4)
-            // unexplored cells read as a faint grid of the world, not a void
+            // unexplored cells read as a faint grid of the world, not a void —
+            // #7702: walls get a slate hint so the maze's shape is legible
+            // before the hero walks it; floor keeps the near-black. Explored
+            // cells paint over both, and the hint stays dimmer than every
+            // explored colour, so it reads as silhouette, not map knowledge.
             for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-                ctx.fillStyle = '#0d1420'
+                ctx.fillStyle = gs.levelData.grid[r][c] === '#' ? '#262f44' : '#0d1420'
                 ctx.fillRect(px + c * s, py + r * s, s - 0.6, s - 0.6)
             }
             ctx.strokeStyle = '#3d4a66'
@@ -674,17 +724,20 @@ const FourHallsGame = () => {
             drawMinimap()
             const h = gs.hero
             const hero = HEROES[gs.heroKey]
-            text(hero.name, VW + PW / 2, VH - 82, 8, '#ffd23f', 2)
+            // #7702: the stack reflowed up to close the dead band between the
+            // minimap border (bottom ≈ 84.5) and the old name baseline — even
+            // 6–11px gaps top to bottom, ~8px clear of the panel edge.
+            text(hero.name, VW + PW / 2, VH - 102, 8, '#ffd23f', 2)
             const p = SP[PORTRAITS[gs.heroKey]][0]
-            ctx.drawImage(p, VW + PW / 2 - 11, VH - 72, 22, 22)
-            text('HEALTH', VW + PW / 2, VH - 40, 6, '#8fa3d8')
-            const hy = VH - 34
+            ctx.drawImage(p, VW + PW / 2 - 11, VH - 92, 22, 22)
+            text('HEALTH', VW + PW / 2, VH - 58, 6, '#8fa3d8')
+            const hy = VH - 52
             ctx.fillStyle = '#301010'
             ctx.fillRect(VW + 10, hy, PW - 20, 5)
             ctx.fillStyle = h.hp > h.maxHp * 0.3 ? '#e83a3a' : (gs.tick >> 2) % 2 ? '#ff8a5d' : '#7d1414'
             ctx.fillRect(VW + 10, hy, (PW - 20) * Math.max(0, h.hp / h.maxHp), 5)
-            text(`KEYS ${gs.keys}`, VW + 12, VH - 19, 7, '#ffd23f', 2, 'left')
-            text(`GOLD ${gs.gold}`, VW + 12, VH - 6, 7, '#c9d4ea', 0, 'left')
+            text(`KEYS ${gs.keys}`, VW + 12, VH - 29, 7, '#ffd23f', 2, 'left')
+            text(`GOLD ${gs.gold}`, VW + 12, VH - 12, 7, '#c9d4ea', 0, 'left')
         }
 
         const draw = () => {
