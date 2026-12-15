@@ -1,5 +1,24 @@
 # TIDAL RUSH — jetski slalom on the forge ocean (#3104, rungs 1–3)
 
+## The look (ART.md Rule 1)
+
+- **What the player should remember seeing:** a jetski slalom where the water
+  is the game — a bay of live Gerstner swell ringed by ridge-lined headlands
+  with a lighthouse on the point.
+- **Technique:** full 3D at screen resolution (one of this site's two 3D
+  titles, with GRIND CITY); a GPU sea whose vertex shader unrolls the same
+  analytic swell table the hull rides; faceted low-poly land, no textures.
+- **Palette and light:** sunny bay — deep teal water, indigo-to-pale sky,
+  low sun and sun glitter; storm — bruised slate, silver cloud light, rain;
+  land is deep green with rock-grey ridges and sand at the waterline.
+- **The one thing that gets real care:** the water surface — one sea table
+  drives the rendered sea, the ridden hull and the wake, to the tick.
+- **What it must not look like:** GRIND CITY (concrete plazas and neon at
+  night) or SSX (alpine white and speed lines) — TidalRush is open water and
+  horizon under a low sun, never terrain under a night sky.
+- **Ours:** riders KAI, MAKO and TUNDRA and our own bays; every mesh, the
+  sea shader and the sound are generated in code, never borrowed artwork.
+
 Wave Race 64 (Nintendo 64, 1996) in spirit, our own IP: riders KAI vs MAKO
 and TUNDRA, one venue in two weathers — SUNNY BAY and STORM BAY. The issue's
 core demand: *the water is the game*. One analytic Gerstner table is the single
@@ -3521,7 +3540,7 @@ TIME TRIAL boot; five headless pages, zero page errors). Player-visible only.
    Pinned by tidalcheck on real races (the won race with the field still out,
    the settled book, a hero that never crosses — plus the `fieldflip` mutant,
    proven red) and a tidaldrive DOM leg.
-2. **The phone stick zone reads faint.** At 390×844 the default touch pad's
+2. **CLOSED (#7470)** — **The phone stick zone reads faint.** At 390×844 the default touch pad's
    stick area is a barely-visible outline under the "PAD · STICK" chip while
    BRAKE/BOOST/SPIN sit as solid discs — a first-time thumb hunts for where
    steering lives. The chip names it and the wire is proven (#6777), but the
@@ -3545,20 +3564,56 @@ session's ship, the rest are the work list:
   closes ON a grip (arm reach now matches); the hull carries sponson pods,
   stern fins and a raised seat instead of one slab; carve roll/lean amplified
   so a hard steer reads in the silhouette.
-- **Spray is popcorn, not roost.** The pooled droplets sit as scattered soft
+- **CLOSED (#7458)** — **Spray is popcorn, not roost.** The pooled droplets sit as scattered soft
   blobs along the wake; WR64 throws water in SHEETS — a directional roost fan
   off the sponsons in a carve, a transom roost under acceleration, a nose
   sheet on touchdown. Nothing arcs off the hull at 60 km/h.
-- **Sun glitter is a diamond lattice — SHIPPED (#7444 item 3).** At grazing
+- **CLOSED (#7463)** — **Sun glitter is a diamond lattice — SHIPPED (#7444 item 3).** At grazing
   angles the glitter used to resolve into a regular screen-door grid on the
   water (right of frame in every sunny shot). The fragment sea now domain-
   warps the ripple field (coarse wind-drift wander, wavefronts off parallel)
   and gates the tight specular lobe with a seeded two-octave noise field, so
   sparkle lands as scattered points instead of tiling. Render-only: heights,
   the ridden surface and every pin untouched.
-- **Phone-width toasts collide with the side HUD.** A long toast ("MISS —
+- **CLOSED (#7478)** — **Phone-width toasts collide with the side HUD.** A long toast ("MISS —
   THROTTLE DOWN" at 390 px) paints across the SCORE and SPEED boxes; the top
   band needs its own row or a width cap at phone widths.
 - **The horizon is empty.** The headlands are flat untextured grey domes and
   the shore band carries nothing — no shore detail, buildings, boats, crowds
-  (Jon's #6168 item 4: "surrounding models/graphics").
+  (Jon's #6168 item 4: "surrounding models/graphics"). **CLOSED by #7689** —
+  the bay got a shore this slice: ridged headlands with rock/veg/sand tint
+  and a treeline speckle, plus the lighthouse, pier and huts below.
+
+## Honest gaps
+
+Scouted 2026-12-15 by FORGE slot d (`SCOUT TIDAL RUSH`, #7294 — the picker
+answered a scouting kick; the bay was played as a player would: attract on
+desktop, a mode walk over RACE / BAY SERIES / TIME TRIAL, a bay flip, a
+squall run at rain=1, a side-aimed desktop race leg to lap 3, and the
+390×844 phone leg). Player-visible only.
+
+1. ~~**The horizon is empty.** The headlands are flat untextured grey domes
+   and the shore band carries nothing~~ **CLOSED by #7689 (slot d)** — the
+   bay got a shore: the nine ring domes carry seeded ridged relief (the rim
+   breathes in azimuth, the flanks bump) with per-vertex rock / vegetation /
+   sand tint and a treeline speckle, and the beach arc gained the shore the
+   gap named — a lighthouse on its rock point (slim, the tallest thing on
+   the skyline, so it reads as a landmark and not as one more headland), a
+   pier reaching off the beach and two huts behind it. Render-only: the sim,
+   the sea table, the gates and every pin untouched; tidalcheck 660/660.
+   Before/after: the attract frame's smooth placeholder domes are ridge
+   lines with a landmark against them.
+2. **The shore cluster reads as specks at racing distance.** The lighthouse
+   carries the slice; the pier's deck is a hairline and the huts dissolve in
+   the distance haze at 210 m — a player turning the bay sees the landmark
+   and almost nothing else on the shore. Scale or simplify the pier and huts
+   (or bring one closer to the course) in a later pass. Readability, not
+   mechanics.
+
+Housekeeping in the same PR: the four shipped-history bullets above gained
+their CLOSED markers (#7470 stick-zone, #7458 roost, #7463 glitter, #7478
+toasts) so the written list stops reading shipped work as open work (#6989
+shape), and the look page (ART.md Rule 1) is written at the top of this
+README. Note for the picker's owners: `parseGaps` stops at the first
+`## Honest gaps` heading boundary, so a README carrying more than one such
+section hides the later ones — named here, not fixed by this lane.
