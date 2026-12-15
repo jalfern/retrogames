@@ -1,0 +1,12 @@
+{
+  "game": "grind-city",
+  "lanes": [
+    "c",
+    "d",
+    "mini",
+    "b"
+  ],
+  "criticStrictness": "medium",
+  "replanHours": 4,
+  "referencePull": false
+}
