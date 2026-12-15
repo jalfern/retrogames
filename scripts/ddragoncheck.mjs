@@ -3501,11 +3501,11 @@ const defuseConsent = async (page) => {
     await page.keyboard.press('Space')
     await defuseConsent(page)
     // setup() is a no-op off the street (`screen !== 'play'` returns false):
-    // the intro movie owns the screen for its grace beat, so both legs start()
+    // the intro movie owns the screen for its grace beat, so the legs start()
     // first — the #2891 idiom, straight to the street, no movie. Without this
     // the roper leg reads three honest timeouts off a cabinet still watching
-    // marion walk, and the pair leg only works by accident (the movie lapses
-    // during the roper leg's waits).
+    // marion walk, and the giant's leg only works by accident (the movie
+    // lapses during the roper leg's waits).
     await page.evaluate(() => window.__ddTest.start())
     await page.waitForTimeout(300)
     const waitOr = async (fn, ms) => {
@@ -3538,28 +3538,55 @@ const defuseConsent = async (page) => {
     r.check('#7775 browser: the heave bites — the drum costs a life through the real key path',
         bit, bit ? 'lives paid' : 'timeout — the drum never landed')
 
-    // Leg B — the pair: the whip woman's loop and the green giant's shoulder
-    // are both short windows (14 ticks; the charge ends on contact), so one
-    // sticky sampler watches for both at once. Exact state matches — a
-    // substring test would read chargewind's telegraph as the charge itself.
-    // lives:3 — leg A's drum legitimately spent a life (and the roper's fist
-    // followed), and in solo Billy is the only body that eats the hits: a
-    // game-over mid-window freezes the crowd before Linda's loop ever winds.
-    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, linda: true, mibobo: true, lives: 3 }))
+    // Leg B1 — the green giant's shoulder, his own clean street. The charge
+    // is a short window (two telegraph beats, then the run ends on contact),
+    // so a sticky sampler watches for it; exact state match — a substring test
+    // would read chargewind's telegraph as the charge itself. The runway is
+    // the law made visible: his setup attackCooldown is 40 ticks, and the bare
+    // +80 spawn lets him walk into grab range before the cooldown expires —
+    // the charge window [40,150] closes behind him and the read never comes.
+    // Billy 32px WEST of the spawn point leaves the pair at adx 112 when the
+    // cooldown lapses: mid-window with margin to spare. lives:3 — leg A's drum
+    // legitimately spent a life (and the roper's fist followed), and in solo
+    // Billy is the only body that eats the hits: a game-over mid-window
+    // freezes the crowd before the charge ever reads.
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true, inv: 0, lives: 3 }))
+    const pb = await page.evaluate(() => window.__ddTest.probe())
+    await page.evaluate(() => window.__ddTest.setup({ mibobo: true }))
+    // scalar arg — passing [pb.x - 32] would set billy.x to an ARRAY: the sim's
+    // camera clamp heals it to a scalar on the next tick, but the probe reads
+    // .toFixed first and the page-error leg catches the TypeError (ddcheck-7).
+    await page.evaluate((x) => window.__ddTest.setup({ x }), pb.x - 32)
     await page.evaluate(() => {
-        window.__legSeen = { windup: false, charge: false }
+        clearInterval(window.__legTimer)
+        window.__legSeen = { charge: false }
         window.__legTimer = setInterval(() => {
-            const k = window.__ddTest.probe().enemyKinds.split(',')
-            if (k.includes('linda:windup')) window.__legSeen.windup = true
-            if (k.includes('mibobo:charge')) window.__legSeen.charge = true
+            if (window.__ddTest.probe().enemyKinds.split(',').includes('mibobo:charge')) window.__legSeen.charge = true
         }, 16)
     })
-    await waitOr(() => window.__legSeen.windup && window.__legSeen.charge, 12000)
-    const seen = await page.evaluate(() => { clearInterval(window.__legTimer); return window.__legSeen })
-    r.check('#7775 browser: the whip woman leads — the leather loop winds up through the real shell',
-        seen.windup, seen.windup ? 'linda:windup seen' : 'timeout — no windup')
+    await waitOr(() => window.__legSeen.charge, 12000)
+    const giant = await page.evaluate(() => { clearInterval(window.__legTimer); return window.__legSeen })
     r.check('#7775 browser: the green giant clears the lane — the charge reads like the fathers before him',
-        seen.charge, seen.charge ? 'mibobo:charge seen' : 'timeout — no charge')
+        giant.charge, giant.charge ? 'mibobo:charge seen' : 'timeout — no charge')
+
+    // Leg B2 — the whip woman's loop, her own clean street: the pair leg let
+    // the giant's knockdown bleed into her windup, and the loop is the same
+    // short read. Her bare spawn (adx 60) walks her into the whip's own range
+    // and the windup answers; the 12s window waits out any respawn beat the
+    // giant's charge left on the blue seat (inv re-arms for ~100 ticks).
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true, inv: 0, lives: 3 }))
+    await page.evaluate(() => window.__ddTest.setup({ linda: true }))
+    await page.evaluate(() => {
+        clearInterval(window.__legTimer)
+        window.__legSeen = { windup: false }
+        window.__legTimer = setInterval(() => {
+            if (window.__ddTest.probe().enemyKinds.split(',').includes('linda:windup')) window.__legSeen.windup = true
+        }, 16)
+    })
+    await waitOr(() => window.__legSeen.windup, 12000)
+    const whip = await page.evaluate(() => { clearInterval(window.__legTimer); return window.__legSeen })
+    r.check('#7775 browser: the whip woman leads — the leather loop winds up through the real shell',
+        whip.windup, whip.windup ? 'linda:windup seen' : 'timeout — no windup')
     r.check('#7775 browser: the roster legs ran with zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
     await page.close().catch(() => { /* #7776: the shell may already be gone — the verdicts are in */ })
 }
