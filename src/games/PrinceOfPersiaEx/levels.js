@@ -26,23 +26,33 @@
 //
 // The flasks' other brothers are honest cuts of this slice: the EX grid is
 // one floor thick with no water, so 'f' (fire aura) and 'u' (water reverse)
-// have no EX home yet — the mirror image, the Shadow, Jaffar, the room-flip
-// chains and the hour's full twelve-level run remain later stage-3 slices.
+// have no EX home yet — the mirror image, the Shadow, Jaffar and the hour's
+// full twelve-level run remain later stage-3 slices.
+//
+// Rooms (stage 3 slice 2 of #7243): every court is two rooms of ROOM_W
+// columns, joined at the centre column — the doorway. The walk row stays
+// open at the doorway and the floor row stays solid (parse enforces both,
+// loudly, like every other law here); crossing the doorway flips the camera
+// with a slab slam (the 1989 rebuild's room chain). Each court's holes,
+// spikes, ledges and flasks are laid out so the brain's own route carries it
+// through the doorway to the exit, which stands in the last room.
+
+export const ROOM_W = 20
 
 const RAW = [
     {
         name: 'THE NIGHT COURT',
         rows: [
-            '..............................',
-            '.....B..............B.........',
-            '..............................',
-            '..............................',
-            '.....................T........',
-            '..........T...................',
-            '..............................',
-            '................##............',
-            '.P...r..........###......E....',
-            '#############..###############',
+            '........................................',
+            '.....B..............B...................',
+            '........................................',
+            '........................................',
+            '.....................T..................',
+            '..........T.............................',
+            '........................................',
+            '................##......................',
+            '.P...r..........###.........##...+....E.',
+            '#############..########..###############',
         ],
     },
     {
@@ -54,16 +64,16 @@ const RAW = [
         // night sky the backdrop already paints.
         name: 'THE MOON TERRACE',
         rows: [
-            '..............................',
-            '....B...............B.........',
-            '..............................',
-            '..............T...............',
-            '..............................',
-            '.......................T......',
-            '..............................',
-            '..............................',
-            '.P...##.......^^.+..##...E....',
-            '##########..##################',
+            '........................................',
+            '....B...............B...................',
+            '........................................',
+            '..............T.........................',
+            '........................................',
+            '.......................T................',
+            '........................................',
+            '........................................',
+            '.P...##.......^^.+......^^....r...##..E.',
+            '##########..############################',
         ],
     },
     {
@@ -74,16 +84,16 @@ const RAW = [
         // not the footing, is the lesson here.
         name: 'THE GUARD POST',
         rows: [
-            '................................',
-            '.....B...............B..........',
-            '..........................T.....',
-            '................................',
-            '................................',
-            '..........T.....................',
-            '................................',
-            '................................',
-            '.P........##....b.......G.....E.',
-            '################################',
+            '........................................',
+            '.....B...............B..................',
+            '..........................T.............',
+            '........................................',
+            '........................................',
+            '..........T.............................',
+            '........................................',
+            '........................................',
+            '.P........##....b.............G.......E.',
+            '########################################',
         ],
     },
 ]
@@ -138,7 +148,24 @@ export function parse(def) {
             throw new Error(`level ${def.name}: flask has no floor under it`)
         }
     }
-    return { name: def.name, W, H, solid, torches, banners, guards, pots, start, exit }
+    // stage 3 slice 2: the room-flip chain. The grid is nRooms rooms of
+    // ROOM_W columns; the centre column between two rooms is the doorway —
+    // open on the walk row, floored below (the prince walks through; the
+    // camera slams). Fail loudly at module load, like every other law here.
+    if (W % ROOM_W !== 0) {
+        throw new Error(`level ${def.name}: width ${W} not a multiple of ROOM_W`)
+    }
+    const nRooms = W / ROOM_W
+    for (let b = 1; b < nRooms; b++) {
+        const col = b * ROOM_W
+        if ((rows[H - 2][col] || '.') !== '.') {
+            throw new Error(`level ${def.name}: doorway at column ${col} is blocked on the walk row`)
+        }
+        if (solid[(H - 1) * W + col] !== 1) {
+            throw new Error(`level ${def.name}: doorway at column ${col} has no floor under it`)
+        }
+    }
+    return { name: def.name, W, H, solid, torches, banners, guards, pots, start, exit, nRooms }
 }
 
 export const LEVELS = RAW.map(parse)

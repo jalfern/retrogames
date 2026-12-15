@@ -9,6 +9,7 @@
 // is tick arithmetic, no Math.random in anything that reaches state()).
 
 import { CFG } from './sim.js'
+import { ROOM_W } from './levels.js'
 import { JOINTS } from './anim.js'
 
 export const VW = 960
@@ -806,10 +807,55 @@ function clockLabel(g) {
     return `${m}:${String(sec).padStart(2, '0')}`
 }
 
+// ---- the room flip (stage 3 slice 2 of #7243) -----------------------------------
+
+// The slab slam: two stone slabs close from the screen edges over 6 ticks,
+// sit at full cover while art.js cuts the camera to the new room, then re-open
+// over 6 more (slam.t runs 0..12; index.jsx nulls it past 12). The dust is a
+// pure function of the tick — no randomness, the determinism law intact — and
+// ?lite=1 trims it (CI Chrome is software-rendered).
+function drawSlam(ctx, slam, lite) {
+    const t = slam.t
+    const c = t < 6 ? t / 6 : (12 - t) / 6
+    const w = Math.round(c * VW / 2)
+    if (w <= 0) return
+    for (const side of [0, 1]) {
+        const x = side === 0 ? 0 : VW - w
+        const inner = side === 0 ? x + w : x
+        ctx.fillStyle = PAL.stoneDark
+        ctx.fillRect(x, 0, w, VH)
+        // mortar seams — three courses, so the slab reads as masonry, not a card
+        ctx.fillStyle = PAL.mortar
+        for (let i = 1; i <= 3; i++) ctx.fillRect(x, Math.round((VH * i) / 4), w, 2)
+        // the lit inner edge: stone catching the torchlight as it closes
+        ctx.fillStyle = PAL.ledgeTop
+        ctx.fillRect(side === 0 ? inner - 3 : inner, 0, 3, VH)
+        ctx.fillStyle = 'rgba(255,176,74,0.25)'
+        ctx.fillRect(side === 0 ? inner - 6 : inner + 3, 0, 3, VH)
+    }
+    if (lite) return
+    // dust shaken loose at the inner edges — tick arithmetic only
+    ctx.fillStyle = 'rgba(205,195,165,0.35)'
+    for (let i = 0; i < 9; i++) {
+        const px = w - 5 - ((i * 37 + t * 23) % 26)
+        const py = (i * 149 + t * 31) % VH
+        const r = 1.5 + ((i * 13 + t) % 3)
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 6.283); ctx.fill()
+        ctx.beginPath(); ctx.arc(VW - px, py, r, 0, 6.283); ctx.fill()
+    }
+}
+
 // ---- the scene --------------------------------------------------------------------
 
 export function drawScene(ctx, g, a, opts = {}) {
-    const camX = clamp(g.p.x - VW * 0.45, 0, Math.max(0, g.W * T - VW))
+    // stage 3 slice 2: the camera locks to the prince's room — a room is
+    // exactly one viewport wide (ROOM_W * T === VW), so camX is the room's
+    // own origin. While a slam is in flight the camera holds the OLD room
+    // until tick 6 and cuts to the new one there, under the slabs' full
+    // cover; between flips it tracks g.room directly.
+    const slam = opts.slam || null
+    const room = slam ? (slam.t < 6 ? slam.from : slam.to) : g.room
+    const camX = clamp(room * ROOM_W * T, 0, Math.max(0, g.W * T - VW))
     ctx.save()
     drawSky(ctx, g, opts)
     drawFarCity(ctx, camX)
@@ -837,6 +883,10 @@ export function drawScene(ctx, g, a, opts = {}) {
     }
     drawPrinceAt(ctx, g, a)
     ctx.restore()
+    // the room flip's stone slabs (stage 3 slice 2): screen-space, they close
+    // from the edges over 6 ticks, the camera cuts under full cover, and they
+    // re-open — the 1989 rebuild's room turn, in one slam
+    if (slam) drawSlam(ctx, slam, opts.lite)
     // vignette — the court's darkness closes in at the edges
     if (!opts.lite) {
         const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.52, VW / 2, VH / 2, VH * 1.06)

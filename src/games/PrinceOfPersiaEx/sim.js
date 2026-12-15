@@ -9,7 +9,7 @@
 // Units: pixels and ticks. The prince's (x, y) is his FEET CENTRE; the body
 // is BODY_W × BODY_H above it. The level grid is TILE px per cell.
 
-import { LEVELS } from './levels.js'
+import { LEVELS, ROOM_W } from './levels.js'
 
 export const CFG = {
     TILE: 48,
@@ -82,6 +82,11 @@ export function makeGame(levelIndex = 0, opts = {}) {
         level,
         W: level.W,
         H: level.H,
+        // stage 3 slice 2: the room-flip chain — every court is nRooms rooms
+        // of ROOM_W columns; the prince starts in room 0 and the camera locks
+        // to it (the slab slam rides the 'room' event below)
+        room: 0,
+        nRooms: level.nRooms,
         p: {
             x: level.start.c * CFG.TILE + CFG.TILE / 2,
             y: (level.start.r + 1) * CFG.TILE,
@@ -117,6 +122,7 @@ export function makeGame(levelIndex = 0, opts = {}) {
             x: s.c * CFG.TILE + CFG.TILE / 2,
             y: (s.r + 1) * CFG.TILE,
             homeC: s.c,
+            room: Math.floor(s.c / ROOM_W),   // the room the guard owns (slice 2)
             dir: -1,
             facing: -1,
             state: 'patrol',          // patrol|alert|wind|cool|stunned|dead
@@ -276,6 +282,8 @@ function reloadLevel(g) {
     g.levelIndex = fresh.levelIndex
     g.W = fresh.W
     g.H = fresh.H
+    g.room = fresh.room          // a death restarts in room 0 (slice 2)
+    g.nRooms = fresh.nRooms
     g.events.push({ type: 'restart' })
 }
 
@@ -296,6 +304,8 @@ function advance(g) {
         g.levelIndex = next.levelIndex
         g.W = next.W
         g.H = next.H
+        g.room = next.room       // the next court starts in its own room 0
+        g.nRooms = next.nRooms
         g.status = 'play'
         g.statusT = 0
         g.events.push({ type: 'next' })
@@ -505,6 +515,9 @@ function guardWalk(g, gd, nx) {
     const col = Math.floor(edge / CFG.TILE)
     const feetRow = Math.floor((gd.y + 2) / CFG.TILE)
     const bodyRow = Math.floor((gd.y - CFG.BODY_H + 6) / CFG.TILE)
+    // stage 3 slice 2: a guard never crosses its room's doorway — the backstop
+    // under the patrol clamp and the seen clause
+    if (col < gd.room * ROOM_W || col >= (gd.room + 1) * ROOM_W) return true
     if (isSolid(g, col, bodyRow)) return true          // a wall
     if (!isSolid(g, col, feetRow)) return true         // the lip of the floor
     const p = g.p
@@ -518,14 +531,20 @@ function stepGuard(g, gd) {
     const p = g.p
     if (gd.hurtT > 0) gd.hurtT--
     const dx = p.x - gd.x
-    const seen = g.status === 'play' && p.state !== 'dying' &&
+    // stage 3 slice 2: the guard sees only inside its own room — no sight
+    // reaches across the doorway into the next room
+    const seen = g.status === 'play' && p.state !== 'dying' && gd.room === g.room &&
         Math.abs(p.y - gd.y) < CFG.TILE * 0.6 && Math.abs(dx) <= CFG.GUARD_SIGHT
     switch (gd.state) {
         case 'patrol': {
             if (seen) { gd.state = 'alert'; g.events.push({ type: 'guardAlert' }); break }
             // walk the beat around the post; turn at the bounds, walls and lips
-            const lo = (gd.homeC - CFG.GUARD_PATROL) * CFG.TILE + CFG.TILE / 2
-            const hi = (gd.homeC + CFG.GUARD_PATROL) * CFG.TILE + CFG.TILE / 2
+            // — and at the room's doorway (stage 3 slice 2: the patrol is
+            // clamped to the guard's own room, so the cut never strands him)
+            const roomLo = gd.room * ROOM_W * CFG.TILE + CFG.TILE / 2
+            const roomHi = (gd.room + 1) * ROOM_W * CFG.TILE - CFG.TILE / 2
+            const lo = Math.max((gd.homeC - CFG.GUARD_PATROL) * CFG.TILE + CFG.TILE / 2, roomLo)
+            const hi = Math.min((gd.homeC + CFG.GUARD_PATROL) * CFG.TILE + CFG.TILE / 2, roomHi)
             let nx = gd.x + gd.dir * CFG.GUARD_WALK
             if (nx < lo) { nx = lo; gd.dir = 1 }
             else if (nx > hi) { nx = hi; gd.dir = -1 }
@@ -608,11 +627,14 @@ function strikeHits(g) {
         gd.hp--
         gd.hurtT = 24
         // the knockback asks blocked() — 8 px into a wall simply does not move
+        // (stage 3 slice 2: and a guard never leaves its room — the doorway
+        // holds even against a blow)
         const dir = sign(dx) || p.facing
         const nx = gd.x + dir * 8
         const col = Math.floor((nx + dir * 10) / CFG.TILE)
         const row = Math.floor((gd.y - 2) / CFG.TILE)
-        if (!isSolid(g, col, row)) gd.x = nx
+        const inRoom = col >= gd.room * ROOM_W && col < (gd.room + 1) * ROOM_W
+        if (!isSolid(g, col, row) && inRoom) gd.x = nx
         g.events.push({ type: 'guardHit', hp: gd.hp })
         if (gd.hp <= 0) {
             gd.dead = true
@@ -684,6 +706,18 @@ export function step(g, inp = {}) {
     if (g.status === 'play' && p.state !== 'dying') {
         if (p.y > g.H * CFG.TILE) die(g, 'void')
         else if (spikeAt(g)) die(g, 'spike')
+    }
+
+    // stage 3 slice 2: the room chain. The prince's centre column crossing a
+    // room line flips the court — one event per crossing, and from this tick
+    // the sim's room is the truth; the camera is allowed to lag it by the
+    // slab slam's cover (index.jsx arms the slam, art.js cuts under it).
+    if (g.status === 'play' && p.state !== 'dying') {
+        const room = Math.min(g.nRooms - 1, Math.max(0, Math.floor(p.x / (ROOM_W * CFG.TILE))))
+        if (room !== g.room) {
+            g.events.push({ type: 'room', room, from: g.room })
+            g.room = room
+        }
     }
 
     // stage 3 slice 1: the flasks. Walking within grab range on the pot's
