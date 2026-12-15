@@ -53,6 +53,11 @@ const AMNESIA_COPY = {
     stares: 'SAVED STARES RESET — THE PARK FORGOT YOUR REWATCHES',
     both: 'SAVED HABITS + STARES RESET — THE PARK LOST ITS MEMORY',
 }
+// #7715 polish — THE LONG LINE's rim is the LAST rail in RAILS (park.js appends
+// it so every old grind.ri index rides untouched); its end pop drops the rider
+// off the pool's east lip into the bowl. This index is how the cabinet tells
+// that pop from every other one. Pure module read — sim.js untouched.
+const RIM_RI = RAILS.findIndex((r) => r.id === 'rim')
 // #3941 slice 167 — SPEED IS FELT AS SPEED (#5668): SSX's radial velocity
 // streaks. The gate opens where the ride-tell saturates (RIDE_FAST, 8.5 m/s —
 // the lens stops opening there, so the streaks are the NEXT tell, not a
@@ -1562,6 +1567,9 @@ const GrindCityGame = () => {
         let railJuiceV = 0   // #3941 slice 137 — the grind's speed juice, set by the honest railflow byte at the latch; drives the clang
         let stompV = 0       // #3941 slice 140 — set by the `stomp` byte between railflow and grind:start; damps the latch clang (legs absorb the bite)
         let steelV = 'rail'  // #3941 slice 142 — set by the `steel` byte at every latch; the clang rings the steel it bit (coping sings, concrete thuds)
+        let plungePend = 0   // #7715 polish — world-seconds of the rim plunge's arm left
+                             // (THE LONG LINE, #7703): armed when the rim end pop says
+                             // so, consumed by the landing's dress pass, self-expiring.
         // #3941 slice 159 — THE PEAK KISSES (#5556 gaps #4/#6): the sim's
         // darePeak says how much a landing banked; the cabinet also remembers
         // HOW CLOSE the peak came. A tier struck once per banked run off the
@@ -1640,7 +1648,12 @@ const GrindCityGame = () => {
             else if (e.startsWith('grind:start')) { const jr = railJuiceV, ab = stompV, ring = STEEL_RING[steelV] || 0; stompV = 0; if (ab) { AC.playTone(560 + 420 * jr + 640 * jr * (1 - ab / 100) + ring * (1 - ab / 100), 0.05, 'triangle', (0.05 + 0.04 * jr) * vs); AC.playNoise(0.1 + 0.06 * jr + (ring < 0 ? 0.04 : 0), (0.05 + 0.05 * jr) * vs) } else { AC.playTone(1200 + 600 * jr + ring, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr + (ring < 0 ? 0.05 : 0), (0.09 + 0.05 * jr) * vs) } }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz); slice 140 — a STOMPED latch lands muted instead: a lower triangle thud under short gravel, the rail's ring absorbed by bent knees; slice 141 — the muting deepens with FRESHNESS: full refund (fresh knees) is the exact slice-140 thud, a fading credit rings toward the open clang (560+1060·jr at credit 0 — where `if (ab)` is false anyway, so stale ≡ bare by construction, one channel); slice 142 — the ring rides STEEL_RING: coping adds 260 Hz of singing pipe, concrete subtracts 280 and drags a longer gravel tail (`ring < 0` is exactly the deck), and a fresh absorb damps the steel's ring the same fraction it refunds the toll — bent knees kill both, one credit, two voices
             else if (e === 'stall') AC.playTone(240, 0.05, 'square', 0.06 * vs)   // tail locks into coping (#3289)
             else if (e.startsWith('spark')) { const rp = Math.max(0, Math.min(100, parseInt(e.slice(6), 10) || 0)) / 100; AC.playNoise(0.05 + 0.03 * rp, (0.07 + 0.06 * rp) * vs) }   // #3941 slice 145 — THE SPARK SINGS THE DROP: the byte carries the premium (0..100) the sim just paid, and the spark's voice thickens and loudens with it — a deckedge spark spits longer and hotter than a plaza tickle; no byte is a plaza spark, byte-exact to the old voice by construction
-            else if (e.startsWith('grind:end')) AC.playTone(700 + 500 * railJuiceV, 0.07, 'square', (0.035 + 0.035 * railJuiceV) * vs)   // #3941 slice 137 — a faster grind pops off the end louder
+            else if (e.startsWith('grind:end')) { AC.playTone(700 + 500 * railJuiceV, 0.07, 'square', (0.035 + 0.035 * railJuiceV) * vs)   // #3941 slice 137 — a faster grind pops off the end louder
+                // #7715 polish — the rim plunge's descent sings: a sawtooth whoosh
+                // falling through most of the ~0.8 s drop, wind under it. Gated on
+                // the arm the frame's event pass just set (plungePend, read before
+                // the dress pass consumes it on the landing).
+                if (plungePend > 0) { AC.playSweep(460, 80, 0.55, 'sawtooth', 0.085 * vs, null, 0.06); AC.playNoise(0.45, 0.05 * vs) } }
             else if (e.startsWith('manual:start')) AC.playTone(420, 0.04, 'triangle', 0.06 * vs)
             else if (e === 'manual180') AC.playSweep(560, 940, 0.12, 'triangle', 0.09 * vs)   // the 180 upgrade has its own voice (#3233 tail)
             // #3941 slice 136 — THE RUNG KICKS BACK: the rung's speed pays out loud.
@@ -1676,6 +1689,11 @@ const GrindCityGame = () => {
                 AC.playNoise(0.09, Math.min(0.28, 0.05 + v * 0.03) * vs)
                 const th = landThud(v)   // more air in = heavier sound out (#3167)
                 AC.playTone(th.f, th.d, 'sine', th.g * vs)
+                // #7715 polish — the rim plunge's landing boom: deeper and longer
+                // than the bail fall's sub-thud (#3941 slice 147, 120→44) — the
+                // bowl floor answering a 5 m drop. The arm stays set: the dress
+                // pass below consumes it on the same event.
+                if (plungePend > 0) { AC.playSweep(150, 36, 0.6, 'sine', (0.12 + 0.007 * v) * vs); AC.playNoise(0.3, 0.15 * vs) }
                 slipLeft = ROLL_SLIP_T; slipV = v   // #5840 — the wheels bite: the bed gains a beat of scuff
             }
             // #5840 — THE SCRAPE LEADS THE SLAM: the crash noise and sweep are
@@ -2829,6 +2847,12 @@ const GrindCityGame = () => {
 
             // sounds (the replay runs silent — classic)
             for (const e of tickEvents) {
+                // #7715 polish — the rim end pop (THE LONG LINE, #7703) drops the
+                // rider off the pool's east lip into the bowl. The sim stamps
+                // `s.lastRail` at the pop and clears it on land, so when the event
+                // stream says `grind:end` with the rim still stamped, this descent
+                // IS the plunge: arm its voice ahead of this frame's sound pass.
+                if (e.startsWith('grind:end') && sim.lastRail === RIM_RI) plungePend = 2.5
                 sound(e)
                 // #3941 slice 11: doing the beat retires the lesson (coach)
                 if (e === 'ollie') { markBeat('ollie'); demoMark('ollie'); loopSeen.ollie = 1 }
@@ -3049,15 +3073,27 @@ const GrindCityGame = () => {
                     if (peakHold159 > 0 && peakHold159 >= kissTier160()) flashT159 = 1.2
                 }
                 if (e.startsWith('land:')) {
-                    camCut = Math.max(camCut, 0.4)   // impact yank
+                    // #7715 polish — the rim plunge (THE LONG LINE, #7703) gets its
+                    // own landing: a longer camera yank, a second dust puff thrown
+                    // along the heading, and a concrete-gray burst. The burst pool's
+                    // base hue is green (grass); the bowl is concrete, so the hue is
+                    // passed explicitly — the dust pool's own 0xbfb8ac. The arm is
+                    // consumed here: sound() already read it earlier in this pass.
+                    const plunge = plungePend > 0
+                    plungePend = 0
+                    camCut = Math.max(camCut, plunge ? 0.75 : 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
                     // crouch stamped by the landSquash law, dust off the deck.
                     const lv = parseFloat(e.split(':')[1]) || 0
                     const sq = landSquash(lv)
+                    const hx = Math.cos(vst.heading), hz = Math.sin(vst.heading)
                     if (sq > 0) {
                         visSquash = sq
-                        const hx = Math.cos(vst.heading), hz = Math.sin(vst.heading)
                         dust(fx.dust, vst.x, vst.y + 0.02, vst.z, -hx, -hz, lv)
+                    }
+                    if (plunge) {
+                        dust(fx.dust, vst.x, vst.y + 0.02, vst.z, hx, hz, lv * 1.4)
+                        burst(fx.burst, vst.x, vst.y + 0.1, vst.z, 18, 0xbfb8ac)
                     }
                 }
                 if (e === 'revert') {
@@ -3069,6 +3105,10 @@ const GrindCityGame = () => {
                     markBeat('revert')
                 }
             }
+            // #7715 — the plunge arm runs on WORLD time: a paused descent holds
+            // its arm, and a stale one (session reset mid-fall) expires on its
+            // own clock before it can dress the next landing.
+            if (plungePend > 0) plungePend = Math.max(0, plungePend - worldDt84)
             tickEvents = []
             // slice 29: the kick-push earns its own crouch click — flat, slow,
             // grounded, cap not reached — same tone family as the pump.
