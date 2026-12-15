@@ -863,8 +863,11 @@ console.log('pilot')
     // two hot monsta converge on the wall-pinned airborne pilot — the NEXT
     // law, gated out here: the slot was already locked and the hunter only
     // entered 160px once the bubble was unreachable). >= 23 locks the new
-    // ceiling in: the mutant that stubs seam 2 reverts the run to 22 and
-    // dies right here.
+    // ceiling in: the mutant that stubs seam 1 (the pop never owns the
+    // dodge) reverts the run and dies in this suite. Seam 2 is NOT priced by
+    // this bound — the stub run compensates to the same 23 clears on a
+    // different trajectory (measured: score 214350 vs 211300, hot-monsta
+    // traps 4 vs 3) — the activation pin below is seam 2's proof.
     ok(r.levelsCleared >= 23, 'the answered convergence clears the deep cave (#7607 stage 6)', `cleared=${r.levelsCleared} — the L23 family is behind the run, the wall is L24`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
@@ -898,9 +901,29 @@ console.log('pilot')
     // mutant (law 6b stubbed) reverts the run to 6 × monsta@91t zero-trap
     // zero-pop deaths and dies here.
     let wallDeaths = 0, monstaCave = false, cavePops = 0, caveTraps = 0
+    // #7607 stage 6 — seam-2 ACTIVATION count: a fire input while a hot monsta
+    // sits in the [16,130) fire band on the pilot's row, pilot grounded. The
+    // census replays it exactly (post-step state, same order as the probe that
+    // measured the split): the real planner fires twice (L22 lt=340 at hd=97.8,
+    // L22 lt=767 at hd=88.5); the seam-2 stub fires zero times — the stub run
+    // compensates to the same 23 clears on a DIFFERENT trajectory (score
+    // 214350 vs 211300), so the ceiling alone cannot price this seam and the
+    // activation pin can.
+    let seamFires = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
         step(gs, inp)
+        if (inp.fire) {
+            const fp = gs.players[0]
+            if (fp.onGround) {
+                for (const e of gs.enemies) {
+                    if (e.kind === 'monsta' && e.hot && !e.snail) {
+                        const hd0 = Math.abs(e.x - fp.x)
+                        if (hd0 >= 16 && hd0 < 130 && Math.abs(e.y - fp.y) < 14) seamFires++
+                    }
+                }
+            }
+        }
         for (const ev of gs.events) {
             if (ev.type === 'score') ledger += ev.pts
             else if (ev.type === '1up') { onesUps++; if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
@@ -948,6 +971,15 @@ console.log('pilot')
     // the wall's OWN signature — a monsta cave that dies un-engaged — and the
     // mutant (law 6b stubbed) reverts the run to 6 × monsta@91t and dies here.
     ok(wallDeaths === 0, 'the hunter fall prices its landing — no monsta cave dies un-engaged (#7607 stage 4)', `un-engaged monsta deaths=${wallDeaths} (wall: 6 × monsta@91t sil90 zero-pops; law's L23: deaths 430-455t, all pops >= 1)`)
+    // #7607 stage 6 — seam 2's OWN proof: the return fire actually fires. The
+    // census compensates without it (the stub run clears the same 23 on a
+    // different trajectory), so the ceiling cannot price this seam — the
+    // activation count can: a fire input while a hot monsta sits in the
+    // [16,130) band on the pilot's row, pilot grounded, counted inside the
+    // replay above. Measured: the real planner fires twice (L22 lt=340 at
+    // hd=97.8, L22 lt=767 at hd=88.5); the seam-2 stub fires zero times and
+    // dies here.
+    ok(seamFires >= 1, 'the answered convergence fires at the hot hunter (#7607 stage 6 seam 2)', `seam-2 fires in the census = ${seamFires} (measured 2: L22 lt=340 hd=97.8, L22 lt=767 hd=88.5; the stub fires 0)`)
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
     // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
     // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the

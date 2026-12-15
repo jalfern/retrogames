@@ -381,7 +381,11 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    wall-pinned AIRBORNE pilot — the next law is the climb the 70-tick pop
    rollout cannot express (its wait candidate survives the horizon while both
    monsta close). Stage 5's wobble deferral stands (retry determinism ⟺
-   census collapse — measured).
+   census collapse — measured). The census COMPENSATES for seam 2 — stubbing
+   it still reaches 23 clears on a different trajectory (score 214350 vs
+   211300) — so seam 2 is priced by an activation pin instead: the census
+   replay must fire at a hot hunter inside the band at least once (measured:
+   twice, L22 lt=340 and lt=767; the stub fires zero times).
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
@@ -413,7 +417,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 131 checks
+npm run bobcheck            # Node, 132 checks
 npm run bobcheck -- --mutate  # + 23 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
