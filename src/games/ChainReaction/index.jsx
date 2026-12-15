@@ -50,7 +50,7 @@ const ChainReactionGame = () => {
         let demo = null
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
-        let keys = { up: false, down: false, left: false, right: false, a: false }
+        let keys = { up: false, down: false, left: false, right: false, a: false, b: false }
         let fx = makeFx()
 
         const playSfx = (id) => {
@@ -75,7 +75,8 @@ const ChainReactionGame = () => {
                     playSfx(`pop${Math.min(e.chain, 6)}`)
                     if (e.chain >= 2) playSfx('chain')
                     if (e.chain >= 4) playSfx('bigchain')
-                } else if (e.t === 'garbage') playSfx('send')
+                } else if (e.t === 'hold') playSfx('hold')
+                else if (e.t === 'garbage') playSfx('send')
                 else if (e.t === 'rise') playSfx('stone')
                 else if (e.t === 'topout') playSfx('topout')
             }
@@ -92,7 +93,7 @@ const ChainReactionGame = () => {
         const startPlay = () => {
             gs = makeGame()
             fx = makeFx()
-            keys = { up: false, down: false, left: false, right: false, a: false }
+            keys = { up: false, down: false, left: false, right: false, a: false, b: false }
             setFinalInfo(null)
             setSc('play')
         }
@@ -154,6 +155,7 @@ const ChainReactionGame = () => {
             else if (code === 'ArrowLeft') keys.left = true
             else if (code === 'ArrowRight') keys.right = true
             else if (code === 'Space') keys.a = true
+            else if (code === 'KeyB') keys.b = true
         }
         const onUp = (e) => {
             if (e.code === 'ArrowUp') keys.up = false
@@ -161,6 +163,7 @@ const ChainReactionGame = () => {
             else if (e.code === 'ArrowLeft') keys.left = false
             else if (e.code === 'ArrowRight') keys.right = false
             else if (e.code === 'Space') keys.a = false
+            else if (e.code === 'KeyB') keys.b = false
         }
         const onPointer = () => {
             const sc = screenRef.current
@@ -212,19 +215,19 @@ const ChainReactionGame = () => {
             }
             exposeGame({
                 id: 'chain-reaction',
-                buttons: ['up', 'down', 'left', 'right', 'a'],
+                buttons: ['up', 'down', 'left', 'right', 'a', 'b'],
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame(contractSeed || undefined)
                     fx = makeFx()
-                    keys = { up: false, down: false, left: false, right: false, a: false }
+                    keys = { up: false, down: false, left: false, right: false, a: false, b: false }
                     setSc('play')
                 },
                 tick: (pad) => {
                     if (!gs || gs.end) return
                     step(gs, {
                         up: !!pad.up, down: !!pad.down, left: !!pad.left, right: !!pad.right,
-                        a: !!pad.a,
+                        a: !!pad.a, b: !!pad.b,
                     })
                     handleEvents(gs, false)
                 },
@@ -304,7 +307,7 @@ const ChainReactionGame = () => {
             )}
 
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'CHAIN REACTION')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} />
+            <VirtualControls visible={play && !paused} secondAction={{ label: 'HOLD', code: 'KeyB' }} />
         </div>
     )
 }

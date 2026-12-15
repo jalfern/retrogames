@@ -7,6 +7,7 @@ export const SFX = {
     move: [{ k: 'tone', f: 660, d: 0.025, w: 'square', v: 0.05 }],
     turn: [{ k: 'tone', f: 880, d: 0.035, w: 'square', v: 0.07 }],
     land: [{ k: 'noise', d: 0.05, v: 0.1 }, { k: 'tone', f: 150, d: 0.07, w: 'sine', v: 0.12 }],
+    hold: [{ k: 'tone', f: 587, d: 0.045, w: 'square', v: 0.09 }],
     pop1: [{ k: 'tone', f: 330, d: 0.08, w: 'square', v: 0.14 }, { k: 'noise', d: 0.05, v: 0.08 }],
     pop2: [{ k: 'tone', f: 392, d: 0.08, w: 'square', v: 0.15 }, { k: 'noise', d: 0.05, v: 0.08 }],
     pop3: [{ k: 'tone', f: 466, d: 0.09, w: 'square', v: 0.16 }, { k: 'noise', d: 0.05, v: 0.09 }],

@@ -174,6 +174,9 @@ function makeSide(rng, grid = null) {
         grid: grid || emptyGrid(),
         pair: spawn(),
         next: pairCols(),
+        next2: pairCols(), // slice 3: the classic shows two ahead
+        hold: null,        // slice 3: the one-slot hold
+        holdUsed: false,   // the hold law: once per pair
         phase: 'spawn', // spawn → fall → land → (pop → settle)* → spawn
         phaseT: SPAWN_TICKS,
         fallT: 0,
@@ -184,7 +187,7 @@ function makeSide(rng, grid = null) {
         sent: 0,        // stone this side has sent down the rails
         popCells: [],
         plan: null,     // the CPU's per-pair plan
-        prev: { left: false, right: false, up: false, down: false, a: false },
+        prev: { left: false, right: false, up: false, down: false, a: false, b: false },
         moveT: 0,
         rng, pairCols,
     }
@@ -210,6 +213,10 @@ export function makeDemo() {
         side.grid = rows.map((row) => row.split('').map((ch) => (ch === '.' ? 0 : Number(ch))))
         side.pair = { ...DEMO_PAIR, cols: [...DEMO_PAIR.cols] }
         side.next = [1, 4]
+        // slice 3: the demo pins its queue too — the waterfall ends at the
+        // first nextPair (chain ≥ 4, well drained), so this literal is never
+        // placed; it only keeps the painted HUD honest and the state total.
+        side.next2 = [4, 1]
         side.phase = 'spawn'
         side.phaseT = SPAWN_TICKS
     }
@@ -286,7 +293,7 @@ export function step(s, pad = {}) {
 }
 
 const normPad = (p) => ({
-    left: !!p.left, right: !!p.right, up: !!p.up, down: !!p.down, a: !!p.a,
+    left: !!p.left, right: !!p.right, up: !!p.up, down: !!p.down, a: !!p.a, b: !!p.b,
 })
 
 function demoPad(s) {
@@ -308,6 +315,7 @@ function stepSide(s, side, pad) {
         side.phaseT--
         slide(side, pad, prev, edge)
         if (edge('up') || edge('a')) turn(side)
+        if (edge('b')) { holdPair(side, s); return }
         if (side.phaseT <= 0) {
             // the spawn law: a blocked head of the well tops that side out
             const p = partnerCell(side.pair)
@@ -327,6 +335,7 @@ function stepSide(s, side, pad) {
     if (side.phase === 'fall') {
         slide(side, pad, prev, edge)
         if (edge('up') || edge('a')) turn(side)
+        if (edge('b')) { holdPair(side, s); return }
         const every = pad.down ? SOFT_EVERY : FALL_EVERY
         side.fallT++
         if (side.fallT >= every) {
@@ -389,6 +398,29 @@ function turn(side) {
     pair.rot = rot
     const p = partnerCell(pair)
     if (p.r < 0 || p.r >= ROWS || p.c < 0 || p.c >= COLS || occupied(side.grid, p.r, p.c)) pair.rot = old
+}
+
+// The hold law (slice 3): one slot, once per pair. The held pair — or the
+// queue head when the slot is empty — drops in at the well head; the spawn
+// phase then runs the topout law on it, as always. A held pair is committed
+// the moment it lands: the slot re-arms only with the next pair.
+function holdPair(side, s) {
+    if (side.holdUsed || !side.pair) return
+    side.holdUsed = true
+    const held = side.hold
+    side.hold = side.pair.cols
+    if (held) {
+        side.pair = { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: held }
+    } else {
+        side.pair = { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: side.next }
+        side.next = side.next2
+        side.next2 = side.pairCols()
+    }
+    side.phase = 'spawn'
+    side.phaseT = SPAWN_TICKS
+    side.plan = null
+    side.moveT = 0
+    emit(s, { t: 'hold', side: side === s.p ? 'p' : 'c' })
 }
 
 function lock(side, s) {
@@ -486,7 +518,9 @@ function afterSettle(side, s) {
 function nextPair(side, s) {
     landGarbage(side, s)
     side.pair = { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: side.next }
-    side.next = side.pairCols()
+    side.next = side.next2
+    side.next2 = side.pairCols()
+    side.holdUsed = false // the slot re-arms with the new pair
     side.phase = 'spawn'
     side.phaseT = SPAWN_TICKS
     side.plan = null
@@ -515,6 +549,9 @@ export function stateHash(s) {
         for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) put(side.grid[r][c])
         if (side.pair) { put(side.pair.r); put(side.pair.c); put(side.pair.rot); put(side.pair.cols[0]); put(side.pair.cols[1]) } else put(-1)
         put(side.next[0]); put(side.next[1])
+        put(side.next2[0]); put(side.next2[1])
+        put(side.hold ? side.hold[0] : -1); put(side.hold ? side.hold[1] : -1)
+        put(side.holdUsed ? 1 : 0)
     }
     return h >>> 0
 }

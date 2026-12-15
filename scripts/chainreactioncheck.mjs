@@ -6,10 +6,11 @@
 // table, the nuisance law (stone never pops on its own; it pops when a color
 // pop touches it), the live send-and-rise of a cleared chain, the demo board's
 // six-chain waterfall (scored by the literal ledger, garbage-free), the
-// soft-drop law, the blocked-spawn top-out — stone included — the CPU's
+// soft-drop law, the blocked-spawn top-out — stone included — the hold law
+// (one slot, once per pair) and the two-ahead queue, the CPU's
 // per-seed determinism, and a winnable match are all provable offline against
 // the SAME code the tab runs. Expectations are LITERAL numbers, not the sim's
-// own constants. The --mutate leg plants seven sim mutants and proves this
+// own constants. The --mutate leg plants eight sim mutants and proves this
 // check can fail.
 
 import { readFileSync } from 'node:fs'
@@ -219,6 +220,60 @@ check('the nuisance is stone 5, outside the jelly palette', NUISANCE === 5 && NU
     check('a blocked spawn tops that side out and ends the match', s.end === 'topout' && s.winner === 'c', `end=${s.end} winner=${s.winner}`)
 }
 
+// ---- slice 3: the hold law + the two-ahead queue ---------------------------------
+{
+    const s = makeGame(11)
+    const p = s.p
+    check('the queue is two ahead at spawn', p.next.length === 2 && p.next2.length === 2,
+        `next=${p.next} next2=${p.next2}`)
+    const first = [...p.pair.cols]
+    const q1 = [...p.next]
+    const q2 = [...p.next2]
+    for (let t = 0; t < 8 && p.phase !== 'fall'; t++) { step(s, {}); s.events.length = 0 }
+    check('the pair reaches the fall phase', p.phase === 'fall', `phase=${p.phase}`)
+    step(s, { b: true })
+    check('the hold is spoken', s.events.some((e) => e.t === 'hold' && e.side === 'p'))
+    s.events.length = 0
+    check('holding an empty slot banks the live pair', JSON.stringify(p.hold) === JSON.stringify(first), `hold=${p.hold}`)
+    check('the queue head drops in as the live pair', JSON.stringify(p.pair.cols) === JSON.stringify(q1), `pair=${p.pair.cols}`)
+    check('the queue advanced: the second became the next', JSON.stringify(p.next) === JSON.stringify(q2), `next=${p.next}`)
+    check('the held pair re-spawns at the well head', p.phase === 'spawn' && p.pair.r === 1 && p.pair.rot === 0, `phase=${p.phase} r=${p.pair.r} rot=${p.pair.rot}`)
+    // the law: once per pair — release, press again, nothing moves
+    step(s, { b: false }); s.events.length = 0
+    step(s, { b: true }); s.events.length = 0
+    check('a second hold within the same pair does nothing',
+        p.holdUsed === true && JSON.stringify(p.hold) === JSON.stringify(first) && JSON.stringify(p.pair.cols) === JSON.stringify(q1),
+        `hold=${p.hold} pair=${p.pair.cols}`)
+    // the slot re-arms with the next pair: soft-drop the live pair until it locks
+    let rearmed = false
+    for (let t = 0; t < 900 && !s.end; t++) {
+        step(s, { down: true })
+        s.events.length = 0
+        if (!s.end && p.phase === 'spawn' && p.holdUsed === false && p.pair) { rearmed = true; break }
+    }
+    check('the slot re-arms with the next pair', rearmed && JSON.stringify(p.hold) === JSON.stringify(first), `hold=${p.hold} end=${s.end}`)
+    // now stocked: the swap puts the banked pair back on the floor. The live
+    // pair at this moment is q2 (q1 already landed), so q2 rides into the slot.
+    step(s, { b: false }); s.events.length = 0
+    step(s, { b: true }); s.events.length = 0
+    check('a stocked slot swaps: the banked pair takes the floor',
+        JSON.stringify(p.pair.cols) === JSON.stringify(first) && JSON.stringify(p.hold) === JSON.stringify(q2),
+        `pair=${p.pair.cols} hold=${p.hold}`)
+    // and the law again: the swapped pair may not be re-held
+    step(s, { b: false }); s.events.length = 0
+    step(s, { b: true }); s.events.length = 0
+    check('the swapped pair cannot be re-held in the same turn',
+        JSON.stringify(p.hold) === JSON.stringify(q2), `hold=${p.hold}`)
+    // a hold while the well resolves is ignored
+    const s2 = makeGame(5)
+    s2.p.phase = 'settle'; s2.p.phaseT = 5
+    step(s2, { b: true }); s2.events.length = 0
+    check('a hold while the well resolves does nothing', s2.p.hold === null && s2.p.holdUsed === false, `hold=${s2.p.hold}`)
+    // the attract demo pins its queue — the state stays total
+    const d = makeDemo()
+    check('the demo pins its two-ahead queue', d.p.next2.length === 2 && d.c.next2.length === 2)
+}
+
 // ---- the CPU is deterministic per seed ------------------------------------------
 {
     const run = (seed) => {
@@ -304,6 +359,7 @@ if (process.argv.includes('--mutate')) {
         ['gravity never re-settles', 'src/games/ChainReaction/sim.js', 'grid[write][c] = col', 'grid[r][c] = col'],
         ['the stones pop on their own', 'src/games/ChainReaction/sim.js', 'if (!col || col === NUISANCE || seen[r][c]) continue', 'if (!col || seen[r][c]) continue'],
         ['a single clear sends nothing', 'src/games/ChainReaction/sim.js', 'export const GARBAGE_TABLE = [0, 1, 2,', 'export const GARBAGE_TABLE = [0, 0, 0,'],
+        ['the hold never locks out', 'src/games/ChainReaction/sim.js', 'if (side.holdUsed || !side.pair) return', 'if (!side.pair) return'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
