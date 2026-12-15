@@ -17,7 +17,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, W, H, FIXED_DT, SNAP_TICKS, JUMP_TICKS, ARENA } from './sim.js'
 import { plan } from './bot.js'
-import { playWorldStep, playSnap, playJump, playLand, playClash, playBlow, playPossess, playOver } from './sounds.js'
+import { playWorldStep, playSnap, playJump, playLand, playClash, playBlow, playPossess, playOver, playToggle } from './sounds.js'
 import {
   PAL, paintWorldBoard, paintArenaBoard, paintSnap, paintHud,
   worldCell, arenaCell, drawKnight, text3, textWidth,
@@ -53,7 +53,7 @@ const AutobattleGame = () => {
         let gs = null
         let demo = null
         let raf = 0, last = 0, acc = 0
-        const keys = { up: false, down: false, left: false, right: false }
+        const keys = { up: false, down: false, left: false, right: false, toggle: false }
         let shake = 0
         let flash = 0
         let popups = []
@@ -75,6 +75,9 @@ const AutobattleGame = () => {
                 const e = s.events.shift()
                 if (e.t === 'step') {
                     if (audible) playWorldStep()
+                } else if (e.t === 'toggle') {
+                    say(e.to === 'rook' ? 'THE ROOK ANSWERS' : 'THE KNIGHT RETURNS', '#fff6d8')
+                    if (audible) playToggle(e.to === 'rook')
                 } else if (e.t === 'snap') {
                     say('THE PLANES SNAP', '#fff6d8')
                     shake = 6
@@ -131,7 +134,7 @@ const AutobattleGame = () => {
             popups = []
             shake = 0
             flash = 0
-            keys.up = keys.down = keys.left = keys.right = false
+            keys.up = keys.down = keys.left = keys.right = keys.toggle = false
             setFinalInfo(null)
             setSc('play')
         }
@@ -141,11 +144,11 @@ const AutobattleGame = () => {
         const buildDemo = () => { demo = makeGame({ seed: 1 }) }
 
         // ---------------------------------------------------- paint ----
-        const drawPiece = (s, side, p) => {
+        const drawPiece = (s, side, p, alpha = 1) => {
             // world phase: the piece on its marble square; arena: with the arc
             if (s.phase === 'world' || s.phase === 'snap') {
                 const cell = worldCell(p.c, p.r)
-                drawKnight(ctx, cell.x, cell.y + 10, side, s.tick, { bob: Math.sin(s.tick * 0.08 + (side === 'dark' ? 2 : 0)), form: p.form })
+                drawKnight(ctx, cell.x, cell.y + 10, side, s.tick, { bob: Math.sin(s.tick * 0.08 + (side === 'dark' ? 2 : 0)), form: p.form, alpha })
                 return
             }
             const a = s.arena
@@ -192,6 +195,9 @@ const AutobattleGame = () => {
             }
             if (s.phase !== 'snap') {
                 const inWorld = s.phase === 'world' || s.phase === 'snap'
+                // the rook rides the world map too — dim while it sleeps,
+                // solid once deployed (slice 3)
+                if (inWorld) drawPiece(s, 'light', s.world.rook, s.world.rookDeployed ? 1 : 0.35)
                 drawPiece(s, 'light', inWorld ? s.world.light : s.arena.light)
                 drawPiece(s, 'dark', inWorld ? s.world.dark : s.arena.dark)
             }
@@ -246,6 +252,7 @@ const AutobattleGame = () => {
                         if (finished(demo)) buildDemo()
                     } else if (screenRef.current === 'play' && gs && !finished(gs)) {
                         step(gs, keys)
+                        keys.toggle = false // the toggle is a one-shot edge, never a hold
                         handleEvents(gs, true)
                         finish(gs)
                     }
@@ -277,6 +284,7 @@ const AutobattleGame = () => {
             else if (code === 'ArrowRight') keys.right = true
             else if (code === 'ArrowUp') keys.up = true
             else if (code === 'ArrowDown') keys.down = true
+            else if (code === 'Space' && !e.repeat) keys.toggle = true // the rook answers — a rising edge
         }
         const onUp = (e) => {
             if (e.code === 'ArrowLeft') keys.left = false
@@ -321,7 +329,11 @@ const AutobattleGame = () => {
                         score: s.score,
                         light: s.phase === 'world' || s.phase === 'snap'
                             ? { c: s.world.light.c, r: s.world.light.r }
-                            : { c: s.arena.light.c, r: s.arena.light.r, hp: s.arena.light.hp },
+                            : { c: s.arena.light.c, r: s.arena.light.r, hp: s.arena.light.hp, form: s.arena.light.form },
+                        engaged: s.engaged,
+                        rook: s.phase === 'world' || s.phase === 'snap'
+                            ? { c: s.world.rook.c, r: s.world.rook.r, active: s.world.rookActive, deployed: s.world.rookDeployed }
+                            : null,
                         dark: s.phase === 'world' || s.phase === 'snap'
                             ? { c: s.world.dark.c, r: s.world.dark.r }
                             : { c: s.arena.dark.c, r: s.arena.dark.r, hp: s.arena.dark.hp },
@@ -354,11 +366,11 @@ const AutobattleGame = () => {
             }
             exposeGame({
                 id: 'autobattle',
-                buttons: ['up', 'down', 'left', 'right', 'a'], // 'a' = Space/A: starts and restarts (the sim itself has no fire verb)
+                buttons: ['up', 'down', 'left', 'right', 'a'], // 'a' = Space/A: starts, restarts, and toggles the rook on the world map
                 reset: (seed) => {
                     gs = makeGame({ seed: seed >>> 0 })
                     parts = []; popups = []; shake = 0; flash = 0
-                    keys.up = keys.down = keys.left = keys.right = false
+                    keys.up = keys.down = keys.left = keys.right = keys.toggle = false
                     setSc('play')
                 },
                 tick: (pad) => {

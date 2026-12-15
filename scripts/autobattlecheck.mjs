@@ -22,6 +22,7 @@
 import {
   makeGame, step, stateHash, pickOffset, greedyStep, greedyDiagStep, darkArenaPlan,
   WORLD, ARENA, KNIGHT_OFFSETS, DIR_OFFSET, BISHOP_OFFSETS, BISHOP_DIR,
+  ROOK_OFFSETS, ROOK_DIR,
   FORMS, offsetsFor,
   MOVE_EVERY, AI_EVERY, SNAP_TICKS, JUMP_TICKS, JUMP_SETTLE,
   CLASH_TICKS, BLOW_EVERY, BLOW_WIND, HP, DMG, SCORE_BLOW, SCORE_POSSESS,
@@ -499,6 +500,175 @@ const arenaWith = (lightC, lightR, darkC, darkR, lightCd = 0) => {
   }
   const p = darkArenaPlan(gs)
   ok(p.dx === -1 && p.dy === 1, 'AI: the dark bishop plans the glide that lands closest (SW from (5,2))')
+}
+
+// --------------------------------------------- slice 3: the rook answers ----
+{
+  // boot: the rook waits on its pinned square, dormant — the cast is complete
+  const gs = makeGame({ seed: 1 })
+  ok(gs.world.rook.c === WORLD_START.rook.c && gs.world.rook.r === WORLD_START.rook.r
+    && gs.world.rook.form === 'rook',
+    'rook: the rook boots on its pinned square, dormant')
+  ok(gs.world.rookDeployed === false && gs.world.rookActive === false,
+    'rook: dormant until the player toggles to it')
+  ok(gs.world.rook.r - WORLD_START.light.r === 2 && gs.world.rook.c === WORLD_START.light.c,
+    'rook: the rook waits below the knight — strictly farther from the bishop (the chase pins survive)')
+  ok(FORMS.rook && FORMS.rook.offsets === ROOK_OFFSETS && FORMS.rook.dir === ROOK_DIR,
+    'rook: FORMS fields the rook contract')
+}
+{
+  // The ROOK_DIR table: 2-to-1 onto the four cardinals (the mirror of the
+  // bishop table) — cardinal holds map to themselves, diagonal holds take the
+  // cardinal half a step clockwise (SE->S, SW->W, NW->N, NE->E).
+  const images = Object.values(ROOK_DIR).map((v) => v.join(','))
+  const counts = {}
+  for (const v of images) counts[v] = (counts[v] || 0) + 1
+  ok(Object.keys(counts).length === 4 && Object.values(counts).every((n) => n === 2)
+    && Object.keys(counts).sort().join('|') === ROOK_OFFSETS.map((o) => o.join(',')).sort().join('|'),
+    'rook: ROOK_DIR is 2-to-1 onto the four cardinals — every cardinal, exactly two holds')
+  ok(ROOK_DIR['1,1'].join(',') === '0,2' && ROOK_DIR['-1,1'].join(',') === '-2,0'
+    && ROOK_DIR['-1,-1'].join(',') === '0,-2' && ROOK_DIR['1,-1'].join(',') === '2,0',
+    'rook: diagonal holds take the cardinal half a step clockwise')
+  ok(ROOK_DIR['1,0'].join(',') === '2,0' && ROOK_DIR['0,1'].join(',') === '0,2'
+    && ROOK_DIR['-1,0'].join(',') === '-2,0' && ROOK_DIR['0,-1'].join(',') === '0,-2',
+    'rook: cardinal holds map to themselves')
+}
+{
+  // The corrected parity law: a 2-stride PRESERVES (c+r) parity exactly like
+  // the bishop's glide — the rook/bishop mirror is grammatical (cardinal vs
+  // diagonal), never a parity flip.
+  ok(ROOK_OFFSETS.every(([dc, dr]) => (dc + dr) % 2 === 0),
+    'rook: every stride preserves parity — the earlier parity-flip claim was chess-inaccurate')
+}
+{
+  // The toggle law: a rising edge wakes the rook and deploys it forever; a
+  // second edge returns the knight — the deployment latch never unset.
+  const gs = makeGame({ seed: 1 })
+  step(gs, { toggle: true })
+  ok(gs.world.rookActive === true && gs.world.rookDeployed === true,
+    'toggle: SPACE wakes the rook — deployed, and the pad drives it')
+  ok(gs.events.some((e) => e.t === 'toggle' && e.to === 'rook'),
+    'toggle: the toggle event rides the stream')
+  step(gs, { toggle: true })
+  ok(gs.world.rookActive === false && gs.world.rookDeployed === true,
+    'toggle: the second edge returns the knight — the rook stays deployed')
+}
+{
+  // The rook's world walk: TWO squares per MOVE_EVERY on the held cardinal;
+  // the dormant knight does not move while the rook walks.
+  const gs = makeGame({ seed: 1 })
+  step(gs, { toggle: true })
+  gs.world.moveCd = 0
+  step(gs, { right: true })
+  ok(gs.world.rook.c === 3 && gs.world.rook.r === 5,
+    'rook: the world stride is TWO squares east on a held hold')
+  ok(gs.world.light.c === 1 && gs.world.light.r === 3,
+    'rook: the idle knight holds its square while the rook walks')
+  ok(gs.events.some((e) => e.t === 'step' && e.piece === 'rook'),
+    'rook: the step event names the piece')
+}
+{
+  // The dormant law: an UNDEPLOYED rook is not hunted and not snapped — the
+  // bishop walks straight past it to the knight (the slice-2 dynamics).
+  const gs = makeGame({ seed: 1 })
+  gs.world.rook.c = 6; gs.world.rook.r = 3 // Chebyshev 1 from the bishop's start
+  drive(gs, () => ({}), 400)
+  ok(gs.phase !== 'world' && gs.engaged === 'light',
+    'dormant: the bishop ignores the rook beside it and snaps the knight instead')
+  ok(gs.world.rook.c === 6 && gs.world.rook.r === 3,
+    'dormant: the rook never moved — the pad was empty and the bot never toggles')
+}
+{
+  // The deployed law: the dark side hunts the CLOSEST deployed light piece —
+  // a rook parked beside the bishop diverts the chase, and its form rides
+  // into the arena.
+  const gs = makeGame({ seed: 1 })
+  step(gs, { toggle: true }) // deploy + activate the rook
+  gs.world.rook.c = 6; gs.world.rook.r = 3
+  for (let i = 0; i < 400 && gs.phase === 'world'; i++) step(gs, {})
+  ok(gs.phase === 'snap',
+    'deployed: the bishop diverts to the closest deployed piece and snaps')
+  ok(gs.engaged === 'rook', 'deployed: the rook is the engaged piece')
+  for (let i = 0; i < SNAP_TICKS + 2; i++) step(gs, {})
+  ok(gs.arena && gs.arena.light.form === 'rook',
+    'arena: the engaged rook\u2019s form rides the duel')
+}
+{
+  // Snap range: Chebyshev <= 1 — the rook's 2-stride can land ON the dark
+  // square, and contact still fires (the old == 1 rule would miss it).
+  const gs = makeGame({ seed: 1 })
+  step(gs, { toggle: true })
+  gs.world.rook.c = 5; gs.world.rook.r = 3
+  gs.world.moveCd = 0
+  step(gs, { right: true }) // (5,3) -> (7,3): ON the bishop's square
+  ok(gs.phase === 'snap' && gs.engaged === 'rook',
+    'snap: landing ON the dark square snaps — Chebyshev <= 1, not == 1')
+}
+{
+  // Multi-adjacency: both light pieces adjacent — the knight strikes first
+  // (checked first), a learnable law, never a coin.
+  const gs = makeGame({ seed: 1 })
+  step(gs, { toggle: true })
+  step(gs, { toggle: true }) // rook deployed, knight active again
+  gs.world.light.c = 6; gs.world.light.r = 4
+  gs.world.rook.c = 7; gs.world.rook.r = 4
+  gs.world.moveCd = 0
+  step(gs, { up: true }) // knight (6,4) -> (6,3): adjacent to the bishop (7,3)
+  ok(gs.phase === 'snap' && gs.engaged === 'light',
+    'snap: multi-adjacency goes to the knight — checked first')
+}
+{
+  // The arena stride: the rook fights the duel on its 2-cardinal contract —
+  // E leaps TWO squares east, and a wall holds it (no L-jump fallback).
+  const gs = makeGame({ seed: 1 })
+  gs.phase = 'arena'
+  gs.arena = {
+    light: { c: 3, r: 2, side: 'light', form: 'rook', hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
+    dark: { ...ARENA_START.dark, side: 'dark', form: 'bishop', hp: HP, jump: null, jumpCd: 99, landedTick: -1, lastJump: null },
+    clash: null,
+    armed: true,
+  }
+  step(gs, { right: true })
+  ok(gs.arena.light.jump && gs.arena.light.jump.tc === 5 && gs.arena.light.jump.tr === 2,
+    'arena: the rook leaps TWO squares east — its contract, not the L-jump')
+  gs.arena.light.c = 7; gs.arena.light.jump = null; gs.arena.light.jumpCd = 0
+  gs.arena.dark.c = 0; gs.arena.dark.r = 5 // far corner: no clash interference
+  step(gs, { right: true })
+  ok(gs.arena.light.jump === null,
+    'arena: the wall holds the rook — an out-of-bounds stride is no move')
+}
+{
+  // The bot stays piece-blind: its pad never carries a toggle — the contract
+  // (pure d-pad) and the slice-2 dynamics survive slice 3.
+  const gs = makeGame({ seed: 3 })
+  let sawToggle = false
+  for (let i = 0; i < 600 && gs.phase !== 'won' && gs.phase !== 'over'; i++) {
+    const pad = plan(gs)
+    if (pad && pad.toggle) sawToggle = true
+    step(gs, pad)
+  }
+  ok(!sawToggle && gs.world.rookDeployed === false,
+    'bot: the attract mind never toggles — the rook stays dormant for the bot')
+}
+{
+  // Determinism extends to slice 3: identical seed + pads (toggle included)
+  // => identical hash streams, every tick.
+  const run = () => {
+    const gs = makeGame({ seed: 7 })
+    const hashes = []
+    const pads = [{}, { toggle: true }, { right: true }, { toggle: true }, { down: true }, {}]
+    for (let i = 0; i < 120; i++) { step(gs, pads[(i / 20) | 0]); hashes.push(stateHash(gs)) }
+    return hashes.join(',')
+  }
+  ok(run() === run(), 'determinism: seed + toggle pads reproduce the hash stream exactly')
+}
+{
+  // The hash rides the rook: deploying it changes the hash (the state is
+  // alive — a dormant rook is not the same state as a deployed one).
+  const a = makeGame({ seed: 1 })
+  const h0 = stateHash(a)
+  step(a, { toggle: true })
+  ok(stateHash(a) !== h0, 'hash: the toggle rides the hash — the deployed rook is a new state')
 }
 
 console.log(fail ? `autobattlecheck: ${pass} ok, ${fail} FAILURES` : `autobattlecheck: ${pass}/${pass} pins green`)

@@ -39,3 +39,11 @@ export function playPossess() {
 export function playOver() {
   audioController.playSweep(440, 110, 0.8, 'triangle', 0.2)
 }
+
+// The roster swap (slice 3): a mechanical clack plus a rising blip when the
+// rook answers, a falling one when the knight returns.
+export function playToggle(toRook) {
+  audioController.playNoise(0.05, 0.12)
+  if (toRook) audioController.playSweep(220, 660, 0.18, 'square', 0.14)
+  else audioController.playSweep(660, 220, 0.18, 'square', 0.14)
+}

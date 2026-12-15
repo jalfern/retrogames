@@ -98,7 +98,7 @@ const KNIGHT = [
   '.PPPPPPPPPPP..',
   '..PPPPPPPPP...',
 ]
-const EYE = { knight: { r: 4, c: 8 }, bishop: { r: 5, c: 6 } } // the eye pixel per form
+const EYE = { knight: { r: 4, c: 8 }, bishop: { r: 5, c: 6 }, rook: { r: 5, c: 7 } } // the eye pixel per form
 
 // The bishop sprite (slice 2, #7427): the mitre with its slit, the flaring
 // robe, the wide pedestal — a different silhouette from the knight's crest,
@@ -125,7 +125,32 @@ const BISHOP = [
   '.PPPPPPPPP....',
 ]
 
-const SPRITES = { knight: KNIGHT, bishop: BISHOP }
+// The rook sprite (slice 3, #7427): the crenellated tower — three merlons,
+// a straight wall, a flaring base, the arrow-slit eye. A different silhouette
+// from the knight's crest and the bishop's mitre, same glyph vocabulary, same
+// 14 x 18 grid. Faces RIGHT like the cast; the dark side's mirror faces left.
+const ROOK = [
+  '.BB...BB...BB.',
+  '.BB...BB...BB.',
+  '.HBBBBBBBBBBB.',
+  '.HBBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '..HBBBBBBBBBS.',
+  '.HHBBBBBBBBBS.',
+  '.HHBBBBBBBBBS.',
+  'PPPPPPPPPPPPPP',
+  '.PPPPPPPPPPPP.',
+  '..PPPPPPPPPP..',
+]
+
+const SPRITES = { knight: KNIGHT, bishop: BISHOP, rook: ROOK }
 
 const mirror = (rows) => rows.map((r) => r.split('').reverse().join(''))
 
@@ -309,6 +334,11 @@ export function paintHud(ctx, gs) {
   } else {
     text3(ctx, 'LIGHT', 4, H - 10, PAL.light.glow, 1)
     text3(ctx, 'DARK', W - 26, H - 10, PAL.dark.glow, 1)
+    // slice 3: the roster readout — which light piece the pad drives, once
+    // the rook is deployed (before that the cast is the slice-2 one)
+    if (gs.world && gs.world.rookDeployed) {
+      text3(ctx, gs.world.rookActive ? 'ROOK' : 'KNIGHT', 4 + textWidth('LIGHT') + 6, H - 10, PAL.light.glow, 1)
+    }
   }
 }
 
