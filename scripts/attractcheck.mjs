@@ -238,7 +238,9 @@ const REACT_TITLES = [
         // not the bare MESSAGES export. `copy` tells the shared checks and
         // mutants which slot expression the slot pins.
         copy: 'ATTRACT_TEXTS',
-        slot: '<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: \'15px\', lineHeight: \'1.4\' }} />',
+        // #7545: re-pinned to the #7324 line (mb-6 → mb-3, tap-scaled fontSize);
+        // the stale slot redlined attractcheck --mutate on nightly 49438084324.
+        slot: '<AttractMessage className={`mb-3 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: `${tapGeom ? Math.min(15, Math.max(11, Math.round(tapGeom.s * 8))) : 15}px`, lineHeight: \'1.4\' }} />',
         dimFrom: 'absolute inset-0 bg-black/40',
         blinkFrom: `animate-pulse text-cyan-300">{PRESS}</p>`,
         wrap: `    'SCORE 40 / 100 / 300 / 1200 × LEVEL',\n`,
@@ -283,7 +285,9 @@ const REACT_TITLES = [
         jsx: 'src/games/Polarity/index.jsx',
         mf: 'src/games/Polarity/attract.js',
         import: '../src/games/Polarity/attract.js',
-        slot: '<AttractMessage className="mb-5 text-cyan-100/80" messages={MESSAGES} />',
+        // #7545: re-pinned — an attract-art pass dropped mb-5; the stale slot
+        // redlined attractcheck --mutate on nightly 49438084324.
+        slot: '<AttractMessage className="text-cyan-100/80" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
         wrap: `    'THE CORE TAKES ONLY ITS OPPOSITE COLOR',\n`,
         leak: `    'TELEGRAPHS READ WALLS AND STORMS EARLY',\n`,

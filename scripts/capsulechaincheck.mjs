@@ -568,7 +568,12 @@ if (process.argv.includes('--mutate')) {
         ['the wayshrine fires before its tell', 'src/games/CapsuleChain/sim.js', 'export const TELL_TICKS = 30', 'export const TELL_TICKS = 1'],
         ['the speed bar ignores the notch', 'src/games/CapsuleChain/sim.js', 'export const SCROLL = [0.6, 1.2, 2.0]', 'export const SCROLL = [1.2, 1.2, 1.2]'],
         ['the gate pays nothing', 'src/games/CapsuleChain/sim.js', 'gs.score += GATE_BONUS', 'gs.score += 0'],
-        ['the pods never multiply the shot', 'src/games/CapsuleChain/sim.js', 'for (const pod of p.pods) {', 'for (const pod of []) {'],
+        // #7545: re-pinned to slice 3's muzzle spread (#7502 reworked the
+        // volley — the old `for (const pod of p.pods)` anchor no longer exists);
+        // the stale anchor redlined capsulechaincheck --mutate on nightly
+        // 49438084324. `...[]` leaves the ship one muzzle: the volley checks
+        // (3 missiles, 9 held-fire bolts, 6 beam bolts) all go red.
+        ['the pods never multiply the shot', 'src/games/CapsuleChain/sim.js', '...p.pods.map((q) => ({ x: q.x + 4, y: q.y }))', '...[]'],
         ['death leaves the pods', 'src/games/CapsuleChain/sim.js', 'gs.player.pods = []', 'gs.player.pods = gs.player.pods'],
         ['the spring never pulls', 'src/games/CapsuleChain/sim.js', '(tx - pod.x) * POD_K', '(tx - pod.x) * 0'],
     ]

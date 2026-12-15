@@ -239,19 +239,41 @@ section('E. slot_exited follows the log symlink');
     ok(m !== null, 'E0 the function extracts from warden.sh verbatim');
     if (m) {
         const dir = mkdtempSync(join(tmpdir(), 'lanelivecheck-slotexit-'));
-        const harness = join(dir, 'probe.zsh');
+        // Interpreter: same fallback as section F — the CI ubuntu runners have NO
+        // zsh, and spawnSync('zsh') answered ENOENT there for all four E-run tests
+        // (nightly 49438084324, 2026-12-15). slot_exited's `${f:A}` is zsh-only,
+        // so the bash harness rewrites that ONE line to a portable realpath
+        // (python3 ships on both platforms); the behaviour contract under test —
+        // the cap reads the TARGET's mtime, not the link's (#7273) — is identical.
+        // LANELIVE_FORCE_SHELL is a test hook to exercise the bash arm anywhere.
+        let eshell = process.env.LANELIVE_FORCE_SHELL || '';
+        if (!eshell) {
+            eshell = 'zsh';
+            try { execFileSync('zsh', ['-c', 'true'], { stdio: 'ignore' }); } catch { eshell = 'bash'; }
+        }
+        let body = m[0];
+        if (eshell === 'bash') {
+            body = body.replace(
+                'r="${f:A}"',
+                `r="$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$f")"`,
+            );
+            if (body.includes('${f:A}')) {
+                fails.push('E-run bash fallback found no ${f:A} line to shim — warden.sh moved; update the shim');
+            }
+        }
+        const harness = join(dir, `probe.${eshell}`);
         writeFileSync(harness, [
-            '#!/bin/zsh',
+            `#!/bin/${eshell}`,
             'if [[ "$OSTYPE" == linux* ]]; then',
             '    stat() { if [[ "$1" == "-f" && "$2" == "%m" ]]; then command stat -c %Y "${@:3}"; else command stat "$@"; fi; }',
             'fi',
-            m[0],
+            body,
             'slot_exited "$1"',
             '',
         ].join('\n'));
         const run = (p) => {
-            const r = spawnSync('zsh', [harness, p], { encoding: 'utf8' });
-            if (r.error) { fails.push(`E-run zsh unavailable: ${r.error.message}`); return -1; }
+            const r = spawnSync(eshell, [harness, p], { encoding: 'utf8' });
+            if (r.error) { fails.push(`E-run ${eshell} unavailable: ${r.error.message}`); return -1; }
             return r.status;
         };
         const stamp = (ms) => {
