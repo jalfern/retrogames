@@ -693,6 +693,15 @@ main() {
                 sq_lanes=$(jq -r '(.lanes // []) | join(",")' "$sq_f" 2>/dev/null)
                 sq_open=$(gh issue list -R "$GH" -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
                 log "squad: ${sq_game:-?} on ${sq_lanes:-?} — ${sq_open:-?} open squad:${sq_game} issue(s)"
+                # #7806 items 2–3: the director's own pulse line — passes,
+                # last pass, open slices, replan DUE/not-due, the hat, and
+                # the squad lanes holding no slice while a replan is not due.
+                # Fail-open: no store, no pulse, or a non-zero exit → the
+                # diagnostic above still stands alone.
+                if [[ -n "$sq_game" ]]; then
+                    sq_pulse=$(node "$REPO/scripts/director.mjs" pulse --game "$sq_game" 2>/dev/null || true)
+                    if [[ -n "$sq_pulse" ]]; then log "$sq_pulse"; fi
+                fi
             done
         fi
     fi

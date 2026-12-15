@@ -356,6 +356,22 @@ Then the rungs, in order:
      if anything tracked besides `STATE.md` is dirty there, STOP and comment
      on the newest open `building`/`building-qa` issue what you found — do not
      guess.
+1a. **Squad lanes: check the director hat before claiming anything (#7806).**
+    If your slot is named in the `lanes` of any `scripts/squads/*.json`, you
+    are a squad lane: run `node scripts/director.mjs status --game <slug>`
+    (the config's `game` value; the store lives outside the repo, so run it
+    from anywhere). `DUE` → this session may BE the director pass: run
+    `node scripts/director.mjs begin --game <slug> --lane <your slot>`. The
+    lock in the squad store is what makes one-director-at-a-time law — if
+    `begin` refuses, another lane is directing and you take a slice instead.
+    If `begin` succeeds, the WHOLE session is the pass per
+    `docs/SQUAD-DIRECTOR.md`: read `context`, rewrite the plan, file slices
+    (at most one per lane, one area each — the engine refuses violations),
+    finish with `record` (which lifts the hat). Build nothing, claim no
+    ladder item, touch no game code. `NOT-DUE` (or a refused `begin`) →
+    continue to step 2 as usual; the warden's pulse line reports squad lanes
+    holding no open slice while a replan is not due, so an idle squad lane
+    never reads as a dead factory.
 2. **Claim, then open your worktree — the main checkout is plumbing, not your
    workspace.** Claim with your lane's script — never by hand:
    - **Forge slots:** `scripts/forge-claim.sh <n> <slot> "<one-line plan>"` —
