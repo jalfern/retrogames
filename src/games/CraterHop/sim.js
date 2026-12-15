@@ -7,7 +7,11 @@
 // blasts and UFO bombs CARVE it (craters change the next jump's takeoff);
 // the jeep jumps a parabola and lands on the ground that exists under it.
 // Slice 1 ships: jeep, carvable craters, erupting pods, one patrolling UFO,
-// level-clear at the world end. Crawlers/later waves are future slices.
+// level-clear at the world end. Slice 2 ships the last law of the issue:
+// the pods HATCH CRAWLERS — every pod fire tick releases one crawler (while
+// the cap holds) that tracks the jeep over the heightmap and leaps at it on
+// a cooldown; the leap is the same parabolic law as the jeep's, at its own
+// velocity, and the check pins it with a literal number.
 
 import { seedRng } from '../../utils/gameContract.js'
 
@@ -33,11 +37,25 @@ export const JEEP_H = 10
 export const FIXED_DT = 1000 / 60
 
 // ---- scoring / schedule ----
-export const POINTS = { pod: 100, ufo: 200, clear: 500, dist: 1 }
+export const POINTS = { pod: 100, ufo: 200, crawler: 150, clear: 500, dist: 1 }
 export const START_LIVES = 3
 export const POD_PERIOD = 420 // ticks between pod eruptions (deterministic)
 export const UFO_PERIOD = 2400 // ticks between UFO passes (deterministic)
 export const BOMB_DROP_Y = 46 // UFO releases when it descends past this
+
+// ---- crawlers (slice 2: the pods' living cargo) ----
+// Every pod fire tick hatches one crawler while the cap holds. A crawler
+// tracks the jeep along the heightmap at CRAWL_SPEED and, when the jeep is
+// within LEAP_RANGE and the cooldown is spent, commits to a leap: the SAME
+// parabolic integration as the jeep's jump (vy set, then gravity each tick,
+// then y += vy) at CRAWLER_JUMP_V — so its apex is a literal number too:
+// sum(2.2 - 0.12*(k-1), k=1..19) = 21.28 px. Contact kills; the cannon kills.
+export const CRAWL_SPEED = 0.9
+export const CRAWLER_JUMP_V = 2.2
+export const LEAP_RANGE = 56 // horizontal distance at which a crawler leaps
+export const LEAP_CD = 54 // ticks between leaps
+export const CRAWL_BIRTH = 20 // ticks of grace after hatching before it can leap
+export const MAX_CRAWLERS = 4 // global alive cap — the screen stays readable
 
 // ---- terrain: seeded sines with integer cycles, so the map tiles the world ----
 function terrainBase(seed) {
@@ -105,8 +123,8 @@ export function makeGame({ seed }) {
         },
         pods: [], podTimer: 120, podSeq: 0,
         ufo: null, ufoTimer: 600,
-        shots: [], bombs: [], booms: [],
-        stats: { kills: 0, craters: 0, jumps: 0 },
+        shots: [], bombs: [], booms: [], crawlers: [],
+        stats: { kills: 0, craters: 0, jumps: 0, hatched: 0 },
     }
 }
 
@@ -203,6 +221,17 @@ export function step(gs, pad) {
                 p.vx = (px / d) * 2.2
                 p.vy = (py / d) * 2.2
                 p.shot = true
+                // slice 2: the pod's living cargo — every fire tick releases
+                // one crawler while the cap holds (deterministic: the fire
+                // tick itself is the pod schedule's own number)
+                if (gs.crawlers.length < MAX_CRAWLERS) {
+                    gs.crawlers.push({
+                        x: p.x, y: groundAt(gs.terrain, p.x),
+                        vx: 0, vy: 0, grounded: true,
+                        leapCd: LEAP_CD, birth: 0, face: -1, dead: false,
+                    })
+                    gs.stats.hatched++
+                }
                 p.phase = 'cool'
                 p.t = 0
             }
@@ -218,6 +247,40 @@ export function step(gs, pad) {
                 p.shot = false
                 boom(gs, p.bx, p.by, 10, 6, 'podmiss')
             }
+        }
+    }
+
+    // --- crawlers: track the jeep over the heightmap, leap at it (slice 2) ---
+    for (const c of gs.crawlers) {
+        c.birth++
+        const dx = j.x - c.x
+        const dir = dx === 0 ? c.face : Math.sign(dx)
+        c.face = dir
+        if (c.grounded) {
+            c.vx = dir * CRAWL_SPEED
+            if (c.leapCd > 0) c.leapCd--
+            else if (c.birth > CRAWL_BIRTH && Math.abs(dx) < LEAP_RANGE) {
+                // commit to the arc — the jeep's own parabolic law at the
+                // crawler's velocity: vy set here, gravity every tick after
+                c.vy = -CRAWLER_JUMP_V
+                c.grounded = false
+                c.leapCd = LEAP_CD
+            }
+        } else {
+            c.vy = Math.min(MAX_FALL, c.vy + GRAV)
+        }
+        c.x = Math.max(4, Math.min(WORLD_W - 4, c.x + c.vx))
+        c.y += c.vy
+        if (c.grounded) {
+            c.y = groundAt(gs.terrain, c.x) // exact heightmap tracking — never floats over dips
+        } else {
+            const cg = groundAt(gs.terrain, c.x)
+            if (c.y >= cg) { c.y = cg; c.vy = 0; c.grounded = true }
+        }
+        // contact detonates the crawler on the jeep — the bomb's own law
+        if (!c.dead && Math.abs(c.x - j.x) < 9 && Math.abs(c.y - j.y) < 8) {
+            c.dead = true
+            killJeep(gs)
         }
     }
 
@@ -261,6 +324,17 @@ export function step(gs, pad) {
                 boom(gs, p.x, groundAt(gs.terrain, p.x) - 8, 9, 6, 'pod')
             }
         }
+        for (const c of gs.crawlers) {
+            if (!c.dead && Math.abs(sh.x - c.x) < 8 && Math.abs(sh.y - (c.y - 5)) < 10) {
+                sh.done = true
+                c.dead = true
+                gs.score += POINTS.crawler
+                gs.stats.kills++
+                // a crawler's death is a flash, not a blast — it does not
+                // carve (the carve law belongs to pods, bombs and deaths)
+                gs.booms.push({ x: c.x, y: c.y - 5, t: 0, kind: 'crawler' })
+            }
+        }
         if (gs.ufo && Math.abs(sh.x - gs.ufo.x) < 12 && Math.abs(sh.y - gs.ufo.y) < 8) {
             sh.done = true
             gs.ufo = null
@@ -272,6 +346,7 @@ export function step(gs, pad) {
     }
     gs.shots = gs.shots.filter((sh) => !sh.done)
     gs.pods = gs.pods.filter((p) => !p.dead)
+    gs.crawlers = gs.crawlers.filter((c) => !c.dead && c.x > gs.cam - 40 && c.x < gs.cam + W + 120)
     gs.booms = gs.booms.filter((b) => (b.t++, b.t < 26))
 
     // --- firing (B button, per the VirtualControls secondAction codec) ---
@@ -331,6 +406,7 @@ export function stateHash(gs) {
         jvy: Math.round(gs.jeep.vy * 100), jg: gs.jeep.grounded ? 1 : 0,
         cam: Math.round(gs.cam),
         pods: gs.pods.map((p) => `${Math.round(p.x)},${p.phase},${p.t}`),
+        crawlers: gs.crawlers.map((c) => `${Math.round(c.x)},${Math.round(c.y)},${c.grounded ? 1 : 0}`),
         ufo: gs.ufo ? `${Math.round(gs.ufo.x)},${Math.round(gs.ufo.y)},${gs.ufo.dropped}` : null,
         shots: gs.shots.length, bombs: gs.bombs.length, booms: gs.booms.length,
     })

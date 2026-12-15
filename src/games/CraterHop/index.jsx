@@ -24,6 +24,7 @@ const MESSAGES = [
     'THE MOON IS BEING BOMBED. THE JEEP IS YOURS.',
     'EVERY BLAST CARVES A CRATER. EVERY CRATER CHANGES THE NEXT JUMP.',
     'PODS ERUPT ON A SCHEDULE. THE DISC BOMBS ON ANOTHER. LEARN BOTH RHYTHMS.',
+    'THE PODS HATCH CRAWLERS. THEY TRACK YOU ACROSS THE DUNES AND LEAP. SHOOT THEM (+150).',
     'SHOOT THE PODS (+100). SHOOT THE DISC (+200). REACH THE WORLD\'S END (+500).',
 ]
 const PRESS = 'PRESS ANY KEY — OR TAP — TO DRIVE'
@@ -232,6 +233,30 @@ const CraterHopGame = () => {
                     ctx.fillRect(Math.round(p.bx - cam) - 1, Math.round(p.by) - 1, 3, 3)
                 }
             }
+            // crawlers (slice 2): squat mint bugs, legs working on the ground,
+            // tucked in mid-leap; the eye faces the way it tracks
+            for (const c of g.crawlers) {
+                const x = Math.round(c.x - cam)
+                if (x < -16 || x > W + 16) continue
+                const y = Math.round(c.y)
+                const step = (g.tick >> 3) % 2 // leg animation off the tick — deterministic
+                ctx.fillStyle = '#2f6f4f'
+                if (c.grounded) {
+                    ctx.fillRect(x - 4, y - 3 + (step ? 1 : 0), 2, 3)
+                    ctx.fillRect(x + 2, y - 3 + (step ? 0 : 1), 2, 3)
+                } else {
+                    ctx.fillRect(x - 3, y - 2, 2, 2)
+                    ctx.fillRect(x + 1, y - 2, 2, 2)
+                }
+                ctx.fillStyle = '#7fd8a0'
+                ctx.fillRect(x - 5, y - 8, 10, 5) // body
+                ctx.fillStyle = '#4f9f6f'
+                ctx.fillRect(x - 5, y - 5, 10, 2) // underside
+                ctx.fillStyle = '#a8ecc4'
+                ctx.fillRect(x - 3, y - 9, 6, 1) // shell ridge
+                ctx.fillStyle = '#ff4444'
+                ctx.fillRect(x + (c.face >= 0 ? 2 : -4), y - 7, 2, 2) // eye
+            }
             // UFO
             if (g.ufo) {
                 const x = Math.round(g.ufo.x - cam)
@@ -253,11 +278,13 @@ const CraterHopGame = () => {
             for (const sh of g.shots) {
                 ctx.fillRect(Math.round(sh.x - cam), Math.round(sh.y), 4, 1)
             }
-            // booms: expanding rings, our own flash
+            // booms: expanding rings, our own flash (crawler deaths are mint)
             for (const b of g.booms) {
                 const t = b.t / 26
-                const r = 2 + t * (b.kind === 'death' ? 16 : 11)
-                ctx.strokeStyle = `rgba(255,${180 - Math.round(t * 120)},60,${1 - t})`
+                const r = 2 + t * (b.kind === 'death' ? 16 : b.kind === 'crawler' ? 8 : 11)
+                ctx.strokeStyle = b.kind === 'crawler'
+                    ? `rgba(127,216,160,${1 - t})`
+                    : `rgba(255,${180 - Math.round(t * 120)},60,${1 - t})`
                 ctx.lineWidth = t < 0.4 ? 2 : 1
                 ctx.beginPath()
                 ctx.arc(b.x - cam, b.y, r, 0, Math.PI * 2)
@@ -384,6 +411,7 @@ const CraterHopGame = () => {
                         jeepX: s ? Math.round(s.jeep.x) : 0, jeepY: s ? Math.round(s.jeep.y) : 0,
                         grounded: s ? s.jeep.grounded : false,
                         pods: s ? s.pods.length : 0, ufo: s ? !!s.ufo : false,
+                        crawlers: s ? s.crawlers.length : 0,
                         score: s ? s.score : 0, lives: s ? s.lives : 0, level: s ? s.level : 0,
                         kills: s ? s.stats.kills : 0, craters: s ? s.stats.craters : 0,
                         hash: s ? stateHash(s) : 0,
