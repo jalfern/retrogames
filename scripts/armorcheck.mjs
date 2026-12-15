@@ -1,4 +1,4 @@
-// armorcheck — ARMOR OPTIONAL (queue #7417, slices 1+2+3+4) audited in plain Node,
+// armorcheck — ARMOR OPTIONAL (queue #7417, slices 1+2+3+4+5) audited in plain Node,
 // no browser. sim.js + planner.js are pure, so the two-hit economy, the torch
 // arc and the one-torch law, the fixed stage sequence, the power-up drops
 // (bells, spread, shield, invincibility) and the autopilot's no-hit clear are
@@ -25,8 +25,16 @@
 // tables, seed-independent; the ledges hold; act 1 untouched); the speed
 // ladder runs to the new cap; and the twelve-act zero-hit bar spans the new
 // ramp (the probe sweep that set each table is on #7417).
+// Slice 5's laws (checks 24-29): the two-form finale — crossing the gate
+// SEALS the act and opens the keeper's yard (the authored fourth ground
+// segment); the colossus paces an authored beat and throws volleys that are
+// pure solutions (aimed where the knight stood, no randomness spent); the
+// armor economy EXTENDS into the yard (bone and body obey the same ledger —
+// strip, shield, holy light); five bites shatter the shell and it RISES
+// AGAIN (seven, wider, faster) until the true clear; death re-arms the fight
+// and the stage keeps its truth; and both bars now span the finale.
 
-import { makeGame, step, stateHash, publicState, loopMult, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
+import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
 import { Report } from './lib/harness.mjs'
 
@@ -55,8 +63,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         a.spikers[0].x === 150 && a.spikers[1].x === 384 && a.spikers[2].x === 476 &&
         a.spikers[3].x === 626 && a.spikers[4].x === 704 &&
         a.spikers[0].x0 === 118 && a.spikers[0].x1 === 186)
-    r.check('stage: two pits, three platforms, one gate',
-        STAGE.pits.length === 2 && STAGE.platforms.length === 3 && CFG.EXIT_X === 744 && CFG.STAGE_W === 768)
+    r.check('stage: two pits, three platforms, one gate, one yard',
+        STAGE.pits.length === 2 && STAGE.platforms.length === 3 && CFG.EXIT_X === 744 &&
+        CFG.STAGE_W === 1040 && STAGE.ground.length === 4 &&
+        STAGE.ground[3].x0 === 768 && STAGE.ground[3].x1 === 1040)
 }
 
 // ---------- 3+4+5. THE economy: one hit strips, the next kills ----------
@@ -134,8 +144,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 {
     // Both runs step the SAME number of ticks (no early exit) — determinism
     // is only provable at equal endpoints, across the clear and the restart.
-    const RUN = 800
-    const MARKS = [99, 299, 499, 799]
+    // Slice 5: the act now ends in the keeper's yard — the bar spans the
+    // finale (march ≈ 550, fight ≈ 700, seal + restart ≈ 250).
+    const RUN = 1600
+    const MARKS = [199, 599, 999, 1599]
     const run = (seed) => {
         const gs = makeGame({ seed })
         const hashes = {}
@@ -152,7 +164,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('attract bar: the autopilot clears the act with ZERO hits',
         A.clearTick > 0 && A.clearState.hitsTaken === 0 && A.clearState.lives === 3,
         `cleared at tick ${A.clearTick}, kills=${A.clearState.kills}, throws=${A.clearState.throws}`)
-    r.check('attract bar: the gate pays the clear bonus', A.clearState.score >= 1000, `score=${A.clearState.score}`)
+    r.check('attract bar: the finale pays the clear bonus', A.clearState.score >= 1000, `score=${A.clearState.score}`)
     r.check('the act starts over: loop counted, score kept',
         A.gs.loop === 1 && A.gs.score >= 1000 && A.gs.phase === 'play', `loop=${A.gs.loop}`)
 
@@ -323,7 +335,11 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     gs.power.spread = true
     gs.k.x = CFG.EXIT_X
     step(gs, {})
-    r.check('loop: the gate ends the act', gs.phase === 'clear')
+    // slice 5: the gate no longer ends the act — it SEALS it, and the keeper
+    // rises. The finale pays the clear bonus (check 27 proves the fight);
+    // this check only hears the loop's voice on the far side of it.
+    for (let t = 0; t < 1200 && gs.phase !== 'clear'; t++) step(gs, plan(gs))
+    r.check('loop: the finale ends the act', gs.phase === 'clear')
     for (let t = 0; t < 152; t++) step(gs, {})
     r.check('loop: the act starts over — bells restored, field clear, score kept',
         gs.loop === 1 && gs.bells.every((b) => b.alive) && gs.icons.length === 0 &&
@@ -437,9 +453,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // planner clears act after escalated act with the ledger never touched.
     // Slice 4 widened the ramp (cap ×1.5, per-tier authored watches) — this
     // bar now spans the NEW ladder; each tier's table was measured at its
-    // exact march first (the probe sweep is on #7417).
-    const RUN = 8600
-    const MARKS = [999, 2999, 4999, 6999, 8599]
+    // exact march first (the probe sweep is on #7417). Slice 5 lengthened
+    // every act (the keeper's yard caps it): twelve acts ≈ 1387 ticks each.
+    const RUN = 17000
+    const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
         const gs = makeGame({ seed: 1 })
         const hashes = {}
@@ -469,7 +486,12 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const gs = makeGame({ seed: 1 })
     gs.k.x = CFG.EXIT_X
     step(gs, {})
-    r.check('loop fx: the gate ends the act', gs.phase === 'clear')
+    // slice 5: the gate no longer ends the act — it SEALS it, and the keeper
+    // rises. The finale pays the clear bonus (check 27 proves the fight);
+    // this check only hears the restart's voice on the other side.
+    r.check('loop fx: the gate no longer ends the act — the keeper rises', gs.phase === 'boss')
+    for (let t = 0; t < 1200 && gs.phase !== 'clear'; t++) step(gs, plan(gs))
+    r.check('loop fx: the finale ends the act', gs.phase === 'clear', `phase=${gs.phase}`)
     for (let t = 0; t < 152; t++) step(gs, {})
     const ev = gs.fx.find((f) => f.t === 'loop')
     r.check('loop fx: the restart cries the new act',
@@ -555,6 +577,200 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         JSON.stringify(ground(8)) === JSON.stringify(authoredGround) &&
         ledgeSeats(0).length === 0,
         ground(0).join(' '))
+}
+
+// ---------- 24. the gate SEALS — the yard opens (law 3 extends) ----------
+{
+    // the harness's shortcut to the yard: seat the knight at the seal and
+    // step across it (the MARCH is the bar's proof, not this check's subject)
+    const atGate = (seed = 1) => {
+        const gs = makeGame({ seed })
+        gs.k.x = CFG.EXIT_X
+        step(gs, {})
+        return gs
+    }
+    const gs = atGate()
+    r.check('slice 5: crossing the gate SEALS the act — the keeper rises',
+        gs.phase === 'boss' && gs.keeper !== null && gs.keeper.form === 1 &&
+        gs.keeper.hp === 5 && gs.keeper.x === 960 && gs.keeper.state === 'rise',
+        `phase=${gs.phase} keeper=${gs.keeper ? `${gs.keeper.form}:${gs.keeper.hp}:${gs.keeper.state}@${gs.keeper.x}` : 'null'}`)
+    hold(gs, { left: true }, 60)
+    r.check('slice 5: the seal holds — no retreat behind the gate', gs.k.x >= 744, `kx=${gs.k.x}`)
+    const b = atGate(7)
+    const c = atGate(99)
+    r.check('slice 5: the keeper rises authored — seed-independent',
+        b.keeper.x === 960 && c.keeper.x === 960 && b.keeper.hp === c.keeper.hp && b.keeper.hp === 5,
+        `s7=${b.keeper.x} s99=${c.keeper.x}`)
+    // the watch holds its breath: the colossus stills the rampart
+    const gs2 = atGate()
+    const xs = JSON.stringify(gs2.spikers.map((s) => s.x))
+    hold(gs2, {}, 40)
+    r.check('slice 5: in the yard the watch holds its breath',
+        JSON.stringify(gs2.spikers.map((s) => s.x)) === xs, 'spikers frozen during the boss phase')
+}
+
+// ---------- 25. the volley is a pure solution — no randomness spent ----------
+{
+    // the integrator, re-implemented here on purpose: a check that imports
+    // the sim's own solve cannot see the solve change (TETRIS #)
+    const land = (b) => {
+        let x = b.x, y = b.y, vy = b.vy
+        for (let t = 0; t < 90; t++) {
+            vy += 0.19
+            x += b.vx
+            y += vy
+            if (vy > 0 && y >= 190) return x
+        }
+        return null
+    }
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    hold(gs, {}, 45) // the rise completes — it paces
+    const rng0 = gs.rng
+    let volley = null
+    for (let t = 0; t < 200 && volley === null; t++) {
+        step(gs, {})
+        if (gs.bones.length >= 2) volley = { kx: gs.k.x, n: gs.bones.length, lands: gs.bones.map(land) }
+    }
+    r.check('slice 5: the shell throws a two-bone volley', volley !== null && volley.n === 2,
+        volley ? `n=${volley.n}` : 'no volley within 200 ticks')
+    r.check('slice 5: the volley aims where the knight stood — pure solution, not a roll',
+        volley !== null && volley.lands.every((x) => x !== null && Math.abs(x - volley.kx) < 1),
+        volley ? `aim=${volley.kx.toFixed(1)} lands=${volley.lands.map((x) => (x ?? -1).toFixed(1)).join(',')}` : 'no volley')
+    r.check('slice 5: the keeper spends no randomness — the seed rides the bells alone',
+        gs.rng === rng0, `rng ${rng0} -> ${gs.rng}`)
+    // the beat is authored: the colossus never leaves it (form 1: 930-976)
+    const gs3 = makeGame({ seed: 1 })
+    gs3.k.x = CFG.EXIT_X
+    step(gs3, {})
+    hold(gs3, {}, 45)
+    grantPower(gs3, 'inv') // the beat law is about the FEET, not the ledger
+    let inBeat = true
+    for (let t = 0; t < 300; t++) {
+        if (gs3.power.invT < 60) grantPower(gs3, 'inv')
+        step(gs3, {})
+        if (gs3.keeper.x < 930 || gs3.keeper.x > 976) inBeat = false
+    }
+    r.check('slice 5: the shell paces its authored beat — never rolled, never stray',
+        inBeat, `beat [930-976], x ended at ${gs3.keeper.x.toFixed(1)}`)
+}
+
+// ---------- 26. the economy EXTENDS into the yard (law 1 holds) ----------
+{
+    // a bone on the idle knight strips — and the NEXT volley kills
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    hold(gs, {}, 45)
+    let strip = -1
+    let died = -1
+    for (let t = 0; t < 700 && died < 0; t++) {
+        step(gs, {})
+        if (strip < 0 && gs.hitsTaken === 1) strip = gs.tick
+        if (gs.k.dead) died = gs.tick
+    }
+    r.check('slice 5: a bone strips the plates — the economy extends, never changes',
+        strip > 0 && gs.hitsTaken >= 1 && gs.k.armor === 0, `stripped at tick ${strip}`)
+    r.check('slice 5: the next bone kills — death in the yard costs a life',
+        died > strip && died > 0, `died at tick ${died}`)
+}
+{
+    // the body obeys the same ledger: contact strips
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    hold(gs, {}, 45)
+    // the colossus never leaves its beat — the sim snaps it back onto the
+    // authored pace (law 3); the check meets it INSIDE the beat
+    gs.k.x = gs.keeper.x + 6
+    hold(gs, {}, 2)
+    r.check('slice 5: the colossus\'s body obeys the same ledger — contact strips',
+        gs.hitsTaken === 1 && gs.k.armor === 0 && gs.k.grace > 0, `hits=${gs.hitsTaken} armor=${gs.k.armor}`)
+}
+{
+    // the shield pops in the yard — the ledger untouched
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    grantPower(gs, 'shield')
+    hold(gs, {}, 45)
+    // the colossus never leaves its beat — the sim snaps it back onto the
+    // authored pace (law 3); the check meets it INSIDE the beat
+    gs.k.x = gs.keeper.x + 6
+    hold(gs, {}, 2)
+    r.check('slice 5: the shield pops in the yard — the ledger untouched',
+        !gs.power.shield && gs.hitsTaken === 0 && gs.k.armor === 1, `shield=${gs.power.shield} hits=${gs.hitsTaken}`)
+}
+{
+    // the holy light freezes the ledger in the yard
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    grantPower(gs, 'inv')
+    hold(gs, {}, 45)
+    // the colossus never leaves its beat — the sim snaps it back onto the
+    // authored pace (law 3); the check meets it INSIDE the beat
+    gs.k.x = gs.keeper.x + 6
+    hold(gs, {}, 2)
+    r.check('slice 5: the holy light freezes the ledger in the yard',
+        gs.hitsTaken === 0 && gs.k.armor === 1 && gs.power.invT > 0, `hits=${gs.hitsTaken} invT=${gs.power.invT}`)
+}
+
+// ---------- 27. THE two-form finale — real torch bites ----------
+{
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    let sawBreak = false
+    let sawRevive = false
+    let form1Max = -1
+    let form2Max = -1
+    for (let t = 0; t < 3000 && gs.phase !== 'clear'; t++) {
+        step(gs, plan(gs))
+        const kp = gs.keeper
+        if (!kp) continue
+        if (kp.state === 'break') sawBreak = true
+        if (kp.state === 'revive') sawRevive = true
+        if (kp.form === 1) form1Max = Math.max(form1Max, kp.hp)
+        if (kp.form === 2) form2Max = Math.max(form2Max, kp.hp)
+    }
+    r.check('slice 5: five bites shatter the shell — and it RISES AGAIN',
+        sawBreak && sawRevive && form2Max === 7 && gs.phase === 'clear',
+        `break=${sawBreak} revive=${sawRevive} f1max=${form1Max} f2max=${form2Max} phase=${gs.phase}`)
+    r.check('slice 5: the finale is winnable on real bites — zero hits, the bonus paid',
+        gs.hitsTaken === 0 && gs.score >= 4000, `hits=${gs.hitsTaken} score=${gs.score}`)
+}
+
+// ---------- 28. death in the yard re-arms the fight — the stage keeps its truth ----------
+{
+    const gs = makeGame({ seed: 1 })
+    ringBellAt(gs, 0) // the stage's truth: a broken bell stays broken
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    hold(gs, {}, 45)
+    grantPower(gs, 'spread') // a gift carried into the yard — death reverts it
+    gs.k.armor = 0 // the undershorts: one touch is lethal (law 1's own shape)
+    // the colossus never leaves its beat — the sim snaps it back onto the
+    // authored pace (law 3); the check meets it INSIDE the beat
+    gs.k.x = gs.keeper.x + 6
+    hold(gs, {}, 2) // contact — the death spin
+    hold(gs, {}, 80) // …and the curtain falls on the respawn
+    r.check('slice 5: death in the yard re-arms the fight — the stage keeps its truth',
+        gs.phase === 'play' && gs.keeper === null && gs.bones.length === 0 &&
+        gs.k.x === 24 && gs.lives === 2 && !gs.power.spread && !gs.bells[0].alive,
+        `phase=${gs.phase} keeper=${gs.keeper} kx=${gs.k.x} lives=${gs.lives} spread=${gs.power.spread} bell0=${gs.bells[0].alive}`)
+}
+
+// ---------- 29. the hash covers the keeper — sim truth, every byte ----------
+{
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = CFG.EXIT_X
+    step(gs, {})
+    const h0 = stateHash(gs)
+    gs.keeper.hp = 4
+    r.check('slice 5: the hash covers the keeper — a bite changes the run',
+        stateHash(gs) !== h0, `${h0} -> ${stateHash(gs)}`)
 }
 
 r.exit()
