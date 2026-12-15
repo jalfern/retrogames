@@ -300,6 +300,9 @@ void main(){
     // animated from waterTime in draw(), cleared per screen in disposeScreen.
     const foamStrips = []
     const glintStrips = []
+    // #7752 snowline: falling flakes on snow screens — wrapped fall + sway in
+    // draw(), spawned per screen in buildScreen, cleared in disposeScreen.
+    const snowStrips = []
     const braziers = []
     const vents = []
     const dynamic = { doors: new Map(), cracks: new Map(), chests: new Map(), switches: new Map(), npcs: new Map() }
@@ -389,18 +392,27 @@ void main(){
     // watching when you walk back into town (visual only — the sim never sees it).
     const npcFacing = new Map()
 
-    // #7727: the margin skirt's tone comes from the screen's own map data —
-    // vale green outside, ash for the snowline ascent, cave brown underground.
-    // Deterministic from world.js, never from rng state.
-    function skirtTone(s, dark) {
+    // #7752: the snowline — a dark screen whose map is mostly ashfall (ash and
+    // vine tiles outnumber cave rock) is the high-altitude ascent, not a brown
+    // dungeon. Deterministic from world.js, never from rng state. Verified over
+    // every screen: exactly ow-20 trips it (d3-e2/d3-f0 carry a few ash tiles
+    // but stay cave-dominated).
+    function isSnow(s) {
         let ash = 0, cave = 0
         for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
             const ch = tileAt(s, x, y)
             if (ch === 'a' || ch === 'v') ash++
             else if (ch === '#' || ch === 'C') cave++
         }
+        return ash > cave
+    }
+
+    // #7727: the margin skirt's tone comes from the screen's own map data —
+    // vale green outside, snow for the snowline ascent (#7752), cave brown
+    // underground. Deterministic from world.js, never from rng state.
+    function skirtTone(s, dark) {
         if (!dark) return { ground: '#4a6b3c', prop: '#263c22' }
-        if (ash > cave) return { ground: '#6b6157', prop: '#37322b' }
+        if (isSnow(s)) return { ground: '#7e8798', prop: '#39414f' }
         return { ground: '#5d4a3a', prop: '#2e261e' }
     }
 
@@ -452,14 +464,20 @@ void main(){
         lastScreenArgs = [id, flags, cut]
         const s = SCREENS[id]
         const dark = !!s.dark
+        // #7752 snowline: the ashfall screen reads cold — cool void, blue-white
+        // fill, dimmed lantern and torches so the snow itself carries the light.
+        const snow = dark && isSnow(s)
         buildSkirt(id, s, dark)
         // #5716 art pass: the daytime void behind the island was slate blue
         // (#22305a) — the "navy" half of the frame that fought the declared
         // dusk-amber vale. Warm dusk plum so the lit island reads against it.
-        scene.background = new THREE.Color(dark ? '#0d0b14' : '#352631')
-        hemi.intensity = dark ? 0.62 : 1.15
-        sun.intensity = dark ? 0.12 : 2.4
-        lantern.intensity = dark ? 4 : 0
+        scene.background = new THREE.Color(snow ? '#8b98ad' : dark ? '#0d0b14' : '#352631')
+        hemi.color.set(snow ? 0xcfd9e6 : 0xd8b49a)
+        hemi.groundColor.set(snow ? 0x59616e : 0x463422)
+        hemi.intensity = snow ? 0.95 : dark ? 0.62 : 1.15
+        sun.color.set(snow ? 0xdde6f2 : 0xffc987)
+        sun.intensity = snow ? 0.7 : dark ? 0.12 : 2.4
+        lantern.intensity = snow ? 1.6 : dark ? 4 : 0
         const spots = []
         if (dark) {
             for (const d of s.doors || []) spots.push([d.x, d.y === 0 ? 1 : d.y - 1])
@@ -468,7 +486,10 @@ void main(){
         }
         spots.slice(0, 4).forEach((p, i) => {
             torchLights[i].position.set(FX(p[0] * TS + 8), p[1] * TS + 8, 10)
-            torchLights[i].intensity = dark ? 7 : 0
+            // #7752: the flicker pass reads userData.base per light, so snow
+            // torches smoulder instead of roaring (design: 2.6 vs 6.5).
+            torchLights[i].userData.base = snow ? 2.6 : 6.5
+            torchLights[i].intensity = dark ? (snow ? 2.6 : 7) : 0
         })
 
         const floorGeo = new THREE.PlaneGeometry(TS, TS)
@@ -484,7 +505,8 @@ void main(){
             for (let x = 0; x < SW; x++) {
                 const ch = tileAt(s, x, y)
                 // #7392: dark rooms read as caves — moss-over-stone floor, not lawn.
-                const tex = T(dark && ch === '.' ? 'dungeonFloor' : tileTexKey(ch))
+                // #7752: on the snowline the ash floor drifts over in pale snow.
+                const tex = T(snow && ch === 'a' ? 'snowAsh' : dark && ch === '.' ? 'dungeonFloor' : tileTexKey(ch))
                 const z0 = ch === '~' ? -0.6 : 0
                 const m = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: tex }))
                 m.position.set(FX(x * TS + 8), y * TS + 8, z0)
@@ -570,7 +592,8 @@ void main(){
                 }
                 const h = SOLID_H[ch]
                 if (h && ch !== 'T' && ch !== 'I' && ch !== '<' && ch !== 'C') {
-                    const topKey = ch === '#' ? 'wallTop' : (ch === 'H' || ch === 'R' ? 'roof' : (ch === '=' ? 'fence' : 'rock'))
+                    // #7752: on the snowline the rock faces wear snow caps.
+                    const topKey = ch === '#' ? 'wallTop' : (ch === 'H' || ch === 'R' ? 'roof' : (ch === '=' ? 'fence' : (snow ? 'snowCrag' : 'rock')))
                     const box = new THREE.Mesh(new THREE.BoxGeometry(TS, TS, h), new THREE.MeshLambertMaterial({ map: ch === '#' ? T('wall') : (ch === '=' ? T('fence') : T(topKey)), color: ch === '#' ? '#9a95ad' : 0xffffff }))
                     box.position.set(FX(x * TS + 8), y * TS + 8, h / 2)
                     // #7392: at cabinet scale the sun is 0.12 underground — plain
@@ -598,6 +621,23 @@ void main(){
                 gm.position.set(FX(gx), gy, -0.45)
                 screenGroup.add(gm)
                 glintStrips.push({ mesh: gm, x: gx, y: gy, sp: 0.4 + rndG() * 0.7, amp: 4 + rndG() * 8, ph: rndG() * Math.PI * 2, ph2: rndG() * Math.PI * 2 })
+            }
+        }
+        // #7752 snowline: 24 flakes drift down the whole frame on snow screens.
+        // Deterministic LCG per screen id (same room, same snow, every run);
+        // z 13–17 sits above the 12-unit walls, in front of the camera. The
+        // wrapped fall and sway live in draw(); render-only, the sim never sees.
+        if (snow) {
+            const rndS = lcg(seedOf(id + ':snow'))
+            for (let i = 0; i < 24; i++) {
+                const gm = new THREE.Mesh(
+                    new THREE.PlaneGeometry(2 + rndS() * 1.8, 2 + rndS() * 1.8),
+                    new THREE.MeshBasicMaterial({ map: T('snowflake'), transparent: true, depthWrite: false, opacity: 0 }))
+                const sx = rndS() * SW * TS
+                const sy = rndS() * (SH * TS + 8)
+                gm.position.set(FX(sx), sy, 13 + rndS() * 4)
+                screenGroup.add(gm)
+                snowStrips.push({ mesh: gm, x: sx, y: sy, fall: 2.5 + rndS() * 3.5, sway: 2 + rndS() * 5, ph: rndS() * Math.PI * 2 })
             }
         }
         // #7392: the undergrounds earn the overworld's diorama bar — crag rocks,
@@ -732,6 +772,7 @@ void main(){
         grassTiles.length = 0
         foamStrips.length = 0
         glintStrips.length = 0
+        snowStrips.length = 0
         braziers.length = 0
         vents.length = 0
         dynamic.doors.clear(); dynamic.cracks.clear(); dynamic.chests.clear(); dynamic.switches.clear(); dynamic.npcs.clear()
@@ -1189,7 +1230,9 @@ void main(){
             p.m.material.opacity = Math.min(1, p.life / 14)
             p.m.quaternion.copy(camera.quaternion)
         }
-        for (const l of torchLights) if (l.intensity > 0) l.intensity = 6.5 + Math.sin(tSec * 11 + l.position.x) * 0.25 + Math.random() * 0.12
+        // #7752: per-light base — snow torches smoulder (2.6), cave torches
+        // roar (6.5); the old hard-coded 6.5 would override the snow dimming.
+        for (const l of torchLights) if (l.intensity > 0) l.intensity = (l.userData.base ?? 6.5) + Math.sin(tSec * 11 + l.position.x) * 0.25 + Math.random() * 0.12
     }
 
     function draw() {
@@ -1206,6 +1249,16 @@ void main(){
             gp.mesh.position.y = gp.y + Math.cos(waterTime * gp.sp * 0.6 + gp.ph) * 2
             const env = Math.sin(waterTime * 1.3 + gp.ph2)
             gp.mesh.material.opacity = env > 0 ? env * env * 0.85 : 0
+        }
+        // #7752 snowline: flakes fall on a wrapped column (waterTime is in
+        // seconds; the ×6 scale turns the 2.5–6.0 design fall into a calm
+        // 8–20 s traverse of the 184-unit frame) and sway on a slow sine.
+        // Runs before the lite return so the motion survives ?lite=1 too.
+        const snowSpan = SH * TS + 8
+        for (const sn of snowStrips) {
+            sn.mesh.position.y = ((sn.y - waterTime * sn.fall * 6) % snowSpan + snowSpan) % snowSpan
+            sn.mesh.position.x = FX(sn.x + Math.sin(waterTime * 0.9 + sn.ph) * sn.sway)
+            sn.mesh.material.opacity = 0.3 + Math.abs(Math.sin(waterTime * 0.7 + sn.ph)) * 0.45
         }
         if (lite) {
             renderer.setRenderTarget(null)
@@ -1270,10 +1323,14 @@ void main(){
             trees: canopies.length, bushes: bushes.length, grass: grassTiles.length,
             // #7754 pond pass: shore-foam strips and sun glints on water screens
             foam: foamStrips.length, glint: glintStrips.length,
+            // #7752 snowline: flake count on snow screens (0 elsewhere)
+            snow: snowStrips.length,
             // motion probe: sampled twice over time these prove the water
             // animates (foam opacity breathes, glints drift) — harness reads them
             foamOp: foamStrips.slice(0, 4).map(f => +f.mesh.material.opacity.toFixed(3)),
             glintX: glintStrips.slice(0, 4).map(g => +g.mesh.position.x.toFixed(2)),
+            // #7752: flake heights move between samples on snow screens
+            snowY: snowStrips.slice(0, 4).map(sn => +sn.mesh.position.y.toFixed(2)),
             shelfTrees: canopies.filter((c) => c.mats).length,
             shelfBushes: bushes.filter((b) => b.mats).length,
             shelfAttached: !!shelf,

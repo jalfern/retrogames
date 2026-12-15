@@ -350,6 +350,45 @@ export function makeTextures() {
         g.fillStyle = '#571f14'; g.fillRect(12, 12, 2, 1)
         return c
     })()
+    // #7752 the snowline: ashfell at altitude. Same 16x16 pipeline as the
+    // warm ash, but the palette flips cool — pale drifted floor, snow-capped
+    // crag, and a soft radial flake for the falling-snow strips.
+    T.snowAsh = (() => {
+        const [c, g] = mk(16, 16)
+        g.fillStyle = '#aeb6c2'; g.fillRect(0, 0, 16, 16)
+        for (let i = 0; i < 38; i++) {
+            const x = Math.floor(rnd() * 16), y = Math.floor(rnd() * 16)
+            g.fillStyle = rnd() < 0.5 ? '#bcc4cf' : '#9aa3b0'
+            g.fillRect(x, y, 1, 2)
+        }
+        g.fillStyle = '#c8cfd9'; g.fillRect(3, 6, 2, 1); g.fillRect(11, 12, 3, 1)
+        g.fillStyle = '#8b94a2'; g.fillRect(7, 2, 1, 1); g.fillRect(13, 8, 1, 1)
+        return c
+    })()
+    T.snowCrag = (() => {
+        const [c, g] = mk(16, 16)
+        g.fillStyle = '#5a6270'; g.fillRect(0, 0, 16, 16)
+        g.fillStyle = '#6b7382'
+        g.fillRect(1, 2, 6, 4); g.fillRect(9, 1, 5, 3)
+        g.fillRect(2, 8, 5, 4); g.fillRect(10, 7, 4, 5)
+        g.fillStyle = '#454c59'
+        g.fillRect(7, 0, 1, 8); g.fillRect(8, 6, 1, 9); g.fillRect(0, 6, 3, 1)
+        // snow caps riding the top edge of every crag block
+        g.fillStyle = '#cfd6df'
+        g.fillRect(1, 2, 6, 1); g.fillRect(9, 1, 5, 1)
+        g.fillRect(2, 8, 5, 1); g.fillRect(10, 7, 4, 1)
+        g.fillRect(1, 3, 1, 1); g.fillRect(13, 2, 1, 1)
+        return c
+    })()
+    T.snowflake = (() => {
+        const [c, g] = mk(16, 16)
+        const grad = g.createRadialGradient(8, 8, 0.5, 8, 8, 7.5)
+        grad.addColorStop(0, 'rgba(238,243,250,0.95)')
+        grad.addColorStop(0.55, 'rgba(224,232,242,0.55)')
+        grad.addColorStop(1, 'rgba(214,224,238,0)')
+        g.fillStyle = grad; g.fillRect(0, 0, 16, 16)
+        return c
+    })()
     // #1623 the burned cinder face: chared basalt with ember seams — reads as
     // "climbable only by the CINDERSTEP" at a glance, distinct from plain
     // stone and cool crag.

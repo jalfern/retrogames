@@ -275,14 +275,12 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   margins by hue (ground green reads g>r, the dusk-plum sky r>g — the #6125
   tilt-shift blur kills any grain-delta signal, measured 0.39), proved red
   once by lifting the call: hue −14.0.)
-- **(scout 2026-12-15, #7294) Act two has no region: the snowline reads as
-  dungeon brown.** `ow-20` ASHFELL ASCENT — this README's "snowline region" —
-  paints its ash (`a`) and crag (`v`) tiles in the same brown-brick floor and
-  grey-slab wall language the dungeons use, with no snow, no cold palette and
-  no distinct sky/ambient: a player who carries the Ember Heart through the
-  north gate sees the same basement as `d1`, not a new country. The act needs
-  its own ground/crag texture tone and ambient (ash-white and pale blue over
-  the dungeon browns) so the ascent reads at a glance.
+- ~~**(scout 2026-12-15, #7294) Act two has no region: the snowline reads as
+  dungeon brown.**~~ CLOSED by #7752: `ow-20` ASHFELL ASCENT now paints its ash
+  and crag in their own cold palette — pale ash ground, crag with snow caps,
+  pale sky and a cold ambient, plus drifting snowfall — so the ascent reads at
+  a glance as a new country, not a basement. The eight interior cave screens
+  (`d3`) keep the shared dungeon palette on purpose: one lit region, not eight.
 - **(scout 2026-12-15, #7294) On the phone the WATCH pill sits on the HUD's
   second item line.** At 390px the item row wraps (`EMBER x0 · KEY x5 · BOMB`
   / `x9 · ARROW x30`) and the ▶ WATCH pill is anchored exactly on the wrapped
