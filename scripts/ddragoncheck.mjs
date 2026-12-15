@@ -3476,25 +3476,56 @@ const defuseConsent = async (page) => {
     return 'timeout'
 }
 // --------------------- #7775 browser legs: the roster, seen on the cabinet ---
-// One page, two legs, BEFORE the main block — #7776 kills the shell target
-// between the late legs, so anything the roster owes the real cabinet is
-// spent while the context is still young. The page is closed when done (the
-// fix shape #7776 records); every wait is bounded and reports a failure
-// instead of throwing, so a bad leg cannot take the rest of the section.
+// One page — the curtain plus three legs, BEFORE the main block: #7776 kills
+// the shell target between the late legs, so anything the roster owes the real
+// cabinet is spent while the context is still young. Every wait is bounded and
+// reports a failure instead of throwing, so a bad leg cannot take the rest of
+// the section.
+//
+// ?solo=1 is the leg's quiet street. The shell seats the blue seat by DEFAULT
+// (coopOn() reads ?solo — a bare URL runs co-op), and the CPU dragon walks
+// east on his own brain: past triggerX 90 he opens wave 1 mid-leg, and a thug
+// works the NEAREST dragon — the roper punched the CPU seat 58px from Billy
+// and never fetched, while the wave beat the idle Billy down. Solo is the lab
+// the node pins run in; the legs join it. Two gates the legs must clear:
+// the spawn invincibility (billy is inv ~100 ticks after start(), and the
+// roper's fetch and the whip's loop both read b.inv <= 0 — inside the
+// i-frames the roper walks into punch range and never fetches), and the
+// giant's runway (his 40-tick setup cooldown outlasts the bare spawn's walk
+// into the charge window). The legs zero inv on the spot and give the
+// runway by hand.
 {
-    const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', wait: 600 })
+    const page = await openGame(browser, { url: `${BASE}/double-dragon?solo=1`, hook: '__ddTest', wait: 600 })
     const errs = []
     page.on('pageerror', (e) => errs.push(e.stack || e.message))
     await page.keyboard.press('Space')
     await defuseConsent(page)
+    // setup() is a no-op off the street (`screen !== 'play'` returns false):
+    // the intro movie owns the screen for its grace beat, so both legs start()
+    // first — the #2891 idiom, straight to the street, no movie. Without this
+    // the roper leg reads three honest timeouts off a cabinet still watching
+    // marion walk, and the pair leg only works by accident (the movie lapses
+    // during the roper leg's waits).
+    await page.evaluate(() => window.__ddTest.start())
     await page.waitForTimeout(300)
     const waitOr = async (fn, ms) => {
         try { await page.waitForFunction(fn, null, { timeout: ms }); return true } catch { return false }
     }
 
+    // #2891 first: the cabinet opens with the movie — billy is scripted (walk,
+    // the grab, the fall) and the crowd is FROZEN until the curtain falls. A
+    // leg that reads bodies before that reads statues: the wait is bounded and
+    // reports, so a stuck curtain fails the leg instead of hanging the suite.
+    const curtain = await waitOr(() => window.__ddTest.probe().intro === -1, 30000)
+    r.check('#7775 browser: the curtain falls — the movie ends before the roster reads',
+        curtain, curtain ? 'intro over' : 'timeout — the movie never ended')
+    await page.waitForTimeout(400) // billy rises off the movie's last beat
+
     // Leg A — the heavy's chain: clean street first (barrelAt lands BEFORE
     // clearBarrels in setup, so one call would eat the prop), then the drum.
-    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true }))
+    // inv: 0 zeroes the spawn i-frames — the fetch gate reads b.inv <= 0, so
+    // inside them the roper closes into punch range and the chain never starts.
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true, inv: 0, lives: 3 }))
     const p1 = await page.evaluate(() => window.__ddTest.probe())
     await page.evaluate(([x, y]) => window.__ddTest.setup({ barrelAt: [x + 50, y], roper: true }), [p1.x, p1.y])
     const aimed = await waitOr(() => window.__ddTest.probe().enemyKinds.includes('roper:aim'), 8000)
@@ -3511,7 +3542,10 @@ const defuseConsent = async (page) => {
     // are both short windows (14 ticks; the charge ends on contact), so one
     // sticky sampler watches for both at once. Exact state matches — a
     // substring test would read chargewind's telegraph as the charge itself.
-    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, linda: true, mibobo: true }))
+    // lives:3 — leg A's drum legitimately spent a life (and the roper's fist
+    // followed), and in solo Billy is the only body that eats the hits: a
+    // game-over mid-window freezes the crowd before Linda's loop ever winds.
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, linda: true, mibobo: true, lives: 3 }))
     await page.evaluate(() => {
         window.__legSeen = { windup: false, charge: false }
         window.__legTimer = setInterval(() => {
