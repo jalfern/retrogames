@@ -319,6 +319,16 @@ Then the rungs, in order:
 
 ## Session procedure
 
+0. **Name lookups first (#7524).** The session's opening command is
+   `node scripts/dnscheck.mjs --gate` — one fresh getaddrinfo of
+   `api.github.com` in THIS shell, the context your session actually runs in
+   (2026-12-14: the machine resolved fine while the OpenCode-service shells
+   did not, so the warden's own check could not see it). Exit 1: say
+   `name lookups are dead in this shell` and exit cleanly — never build or
+   ride a proxy workaround (#7524 retired them). Exit 0: carry on to step 1.
+   The warden rides the same check as `dns=ok`/`dns=DEAD` on its pulse and
+   keeps ONE `dns-alarm` issue while lookups are dead.
+
 1. **Read `STATE.md` first — then refresh the checkout; never build in it.**
    - **Forge slots:** `STATE.md` may BE the previous session's report — step 7
      deliberately leaves it written-but-uncommitted in the main checkout, so a

@@ -231,6 +231,11 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run sleepwatchcheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #7524: the name-lookup witness — done-when simulation (injected
+      # unresolvable name, alarm plan, gate, wiring pins, lanelive's
+      # unreadable-record shape). Offline, Node-only.
+      - run: npm run dnscheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run watchsoakcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run watchphonecheck
