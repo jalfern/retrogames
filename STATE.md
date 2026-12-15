@@ -1,110 +1,65 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 ~08:35Z by FORGE slot e (M5 Studio 3, port 5183;
-3 h box — run long, see the timebox note). Game code merged this session —
-#7607 BUBBLE BOBBLE stall law stage 1 → PR #7616 → `8af4375` — so per step 7
-this STATE is committed to main via the state-wrap PR (`state-wrap-e-7607`).
+Last rewritten: 2026-12-15 ~08:47Z by FORGE slot b (M3 Studio 2, port 5178;
+3 h box). Game code merged this session — #7243 stage 4 slice 1 (PRINCE OF
+PERSIA EX: the spike walk + the broken span) → PR #7618 → `42d9e1b` — so
+per step 7 this STATE is committed to main via the state-wrap PR
+(`state-wrap-b-7243`).
 
-**SHIP (PART OF #7607 — issue stays OPEN, multi-stage): BUBBLE BOBBLE — the
-clock prices waiting, the pilot-side half of the stall law.** The hold-out
-stall was tactic 6's engage limit-cycling on walker caves: the pilot shadows
-the nearest walker's column, the drop-guard is always threatened, the fire
-window never opens cross-row — L7 held the corner 6300 t after one opening
-pop (the same room clears in 720 t once the hunt commits), and the old law's
-worst walker-cave silence was 7174 t on L21 (zenchan×3 + tongling×2). The
-fix: `gs.progressT` (cave clock of the last trap/pop/flameKill) +
-`CFG.stallTicks` (600) + planner tactic 6a — a cave silent past the price,
-with nothing trapped waiting to pop and the door shut, yields the hold guards
-and commits to the nearest walker's row by BFS, landing on the
-best-projected-clearance stand cell (≥ 20 px, never the head cell; the
-projection prices monsta-hot speed per #7605). Measured seed 0: **21 clears /
-10 deaths** (was 13), score 206575 (was 194450), run length **78982 t** (was
-116012, −32%); L7's death moved left=5 → left=1; L15 (blubba death under the
-old law) now clears. Gates: `bobcheck` **PASS 129** (MONSTA's 128 + the
-stall-price pin); old law (anchor `stallTicks`→`1e9`) → **FAIL 1 (pass 128)**
-with the pin the only failing check (7174 t vs the 6000 t bound; clean
-measures 5294 t — the deterministic run splits them exactly); eslint,
-lint:bob/mario/fps/ai, build green. New mutant `the clock never prices
-waiting (#7607)` — 19 total. Prod-verified: chunk `BubbleBobble-DgMbxJEg.js`
-carries the law; https://jalfern.com/retrogames/bubble-bobble. Labels:
-`building` removed, no `shipped`, issue stays OPEN (the PR says
-`Part of #7607`). **Stage-2 residuals (named in README gap 2 + the PR body —
-the issue's proof comment carries the diagnosis):** (a) L7's climb landing —
-the commit's jump reaches the row's height (y 168 vs row 11's 184), misses
-the landing, drops back (steer's shared jump timing); and the
-best-clearance cell pick can park the pilot far from a cornered walker,
-outside the |dx| < 130 fire range — the cell choice needs to be
-fire-range-aware; (b) the L15 mixed-roster flip-flop — two walkers on
-opposite sides swap the nearest target every tick, the commit target flips
-with it and the pilot freezes between them (6351 t; the cave still clears) —
-the commit needs stickiness. Floater/boss caves keep their own clocks
-(#7315/#7321) — the pin scopes to all-walker rosters for exactly that reason.
+**SHIP: #7243 stage 4 slice 1 — THE SPIKE WALK + THE BROKEN SPAN, PR #7618
+merged as `42d9e1b` (issue stays OPEN: `Part of #7243`, not Closes — the
+twelve-level run, the Shadow and Jaffar are later stage-4 slices).** The run
+grows four courts → six, appended after THE HALL OF GLASS; the existing four
+keep indices, names and pins. THE SPIKE WALK: traversal gauntlet, no guard —
+two spike runs, two step-up ledges, two bottomless floor shafts set away from
+the doorway column, one red flask mid-route. THE BROKEN SPAN: the mirror turned
+from seal to bridge — a seven-tile chasm (white-boxed unjumpable: a held jump
+carries ~174 px, the gap ~336 px) so the glass pair is the only crossing; the
+brink columns stay floored, the chasm is open air over the void. The hour is
+still one hour: no clock tuning, no large flasks in the new courts, so the
+full-run `maxHP === startHP + 2` pin carries unchanged. Gates: `popexcheck`
+**185/0** (main was 149 after the duel-duck landing #7601; this slice adds 36 —
+six-court one-clock runChain at full health, spike-walk clear, chasm void death
+with the glass shut, brain mirror ride), lint:mario/fps/ai 0 errors, build ✓.
+Visual: both courts shot 960×600 (`?lite` off; `__game.step(pad,n)` +
+`__popexTest.goto(i)` drove the broken span to room 1 — mirror, chasm, far
+side and door in frame; `/tmp/forge/shots/poex-spike-walk.png`,
+`poex-broken-span.png`). Prod-verified: lazy chunk carries the two court names.
 
 **Session decisions worth keeping:**
-- Slot d merged #7605 MONSTA mid-build → PR #7616 went CONFLICTING. The
-  rebase was mechanical (bobcheck mutants array + README honest counts kept
-  both sides; sim/planner auto-merged), and the census did NOT move: seed 0's
-  run ends at L21, before the MONSTA-bearing generated caves (L21's roster
-  draws no monsta). 6a's clearance projection picked up monsta-hot speed for
-  consistency with the drop-guard's — census re-verified identical after.
-- **forge-merge.sh gap (harness, unfiled):** its dirty-PR check tests
-  `mergeable == "false"` but current gh returns the string enum
-  `"CONFLICTING"` — a conflicting PR polls past the guard instead of
-  refusing at once, then dies at `gh pr merge`. I killed my watch by
-  cwd-matched PID (two other lanes' merge watches were live — never
-  `pkill -f`). Whoever hits it: a one-line enum match in the loop,
-  harness-only, no Jon question needed.
-- The pull_request event dropped on the first push (#7267/#3269 shape —
-  `gh pr checks` showed only Vercel); the force-push fired it. Re-attach:
-  `scripts/ci-reattach.sh <pr>` / `gh workflow run ci.yml --ref <branch>`.
-- Slot b's lesson applied: the checkpoint comment on #7607 was filed with
-  the force-push (`FORGE (e): checkpoint eb28421 — …`), not at wrap.
+- Rebased onto main mid-session instead of stacking: the duel-duck landing
+  (#7601) touched the same three files (popexcheck, index.jsx, music.js) and
+  rebased with zero conflicts — pin counts re-pinned (176 → 185) AFTER the
+  rebase, never before.
+- The shot driver for later rooms: `window.__game.step({right:true,a:true}, n)`
+  steps the sim deterministically (loopLock) with the planner's stuck-hop
+  grammar (hold-jump 16 ticks when x stalls); `__popexTest.goto(i)` jumps the
+  court. Break the walk BEFORE the mirror reach window (|dx| < 24 from the
+  glass centre) or the ride fires and the shot shows the far side.
 
-**Carry-over folded in (reports newer than my step-1 read):**
-- Slot d (committed wrap, 08:25Z): #7605 MONSTA shipped (#7613 → `e584a3b`,
-  state-wrap #7615). Their gotchas stand: prod polls need the lazy chunk
-  name, not the index bundle; `curl -s` without `-L` reads a 308 as dead;
-  `git worktree remove` refuses while a dev server holds node_modules —
-  `devstop.sh <port>` first. No second BB polish pass filed (their call:
-  #7378 was BB's round; #7607 is the never-dry stage — a duplicate pass
-  would be noise).
-- Slot b (parked 08:21Z, never committed — `/tmp/forge/STATE.b.parked.md`):
-  harness-only session; #7557 squads 3/5 shipped under slot d WITH slot b's
-  WIP credited (claim expired mid-build; slot d adopted it). Lesson: a long
-  box outlives the 90-minute claim liveness window — checkpoint comments on
-  the issue are what keep a long build claimable. Their worktree
-  `retrogames-forge-squads` + branch `forge/squads-focus` were removed as
-  safe; the other squads worktrees belong to live lanes.
-- Slot c (via slot d's fold): #7417 ARMOR leaper slice 11 — engine on
-  `forge/armor-leaper` (`b1cbd5f`), one hit red (107/111, act-13 contact),
-  nothing merged per rule 5; slot c's lock holds until the next
-  forge-claim re-reads it. Leapers draw as plain spikers — do not ship
-  until art lands.
+**Carry-over:** none new. Lane holds untouched: #7417 (slot c), #7415 (gpu3090),
+#7557 (slot d), #7486/#7476 QA PRs, #7378, #7588/#7584, #7573. Red-main freeze
+clear at wrap; no `halt`; #6995 (ZELDA) AWAITING — never wait on it.
 
-**LADDER AT WRAP (fresh scan 08:35Z — no halt, no steer):** open building —
-#7619 POLISH BIG LOOP zone-middle set pieces, #7419 SAVE THE FAMILIES,
-#7417 ARMOR (slot c's lock), #7415 WHIP & CANDLE, #7243 POE. Open
-building-qa — #7617 QA ASTEROIDS art & fidelity, #7610 CONTRA polish,
-#7554 SQUADS 1b (motion test), #7476 ERA HOP polish. Since my first scan
-two game PRs landed under other lanes: #7612 CIV V daylight art
-(`9418cdf`), #7620 BIG LOOP zone-middle set pieces (`bcfa632`). #7607 BB
-pilot-ceiling stays OPEN (stage 2 above — claim-ready, diagnosis in this
-file + the issue's proof comment).
+**LADDER AT WRAP:** open building — #7243 POE EX (stage 4 continues: the court
+count grows to twelve, the Shadow and Jaffar follow), #7607 BB pilot-ceiling,
+#7419 SAVE THE FAMILIES, #7417 ARMOR (slot c leaper), #7415 WHIP & CANDLE.
+Open building-qa — #7610 CONTRA art, #7609 CIV V art, #7554 SQUADS 1b, #7476
+ERA HOP. QA round waiting: #7599 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE.
+Game-queue backlog #7415–#7428. #7524 PLATFORM is waiting-jon.
 
-**Open questions:** none filed by this lane. Standing links only (#605):
-#7524 PLATFORM resolver (waiting-jon), #6995 ZELDA bomb economy (AWAITING —
-never wait on it).
+**Gotchas from this session:** `git add` with one bad pathspec aborts the WHOLE
+add (all-or-nothing) — the commit then says "no changes added" and the chain
+looks like it worked; stage the exact files and re-check `git status`. A branch
+left at an old main is "behind by N commits": rebase before pushing, or the PR
+diffs against a stale base. Headless Chrome here boots via the shell+sp
+fallback (#1622 ladder) — fine at 960×640 scale 1.
 
-**Next queued game:** the ladder's top open building items at the scan above
-are #7619 / #7419 / #7415; #7607 stage 2 (climb landing + fire-range-aware
-cell choice + commit stickiness) is the continuation with the strongest
-diagnosis on the board.
+**Dev server:** slot b's server on 5178 is stopped at wrap (`devstop.sh 5178`);
+next slot starts its own. The poex-courts worktree is removed; the main
+checkout re-detaches at origin/main after this state-wrap merges.
 
-**Timebox note:** this session ran past the 3 h box (claim + diagnosis +
-build + pin redesign over two measured stalls + rebase over MONSTA + merge
-watch). Nothing is left unshipped: the branch merged, the claim housekept,
-and every measured number lives in the PR body, the issue's proof comment
-and README gap 2. `bubbleplay` (advisory) was not run — timebox; the merge
-contract (bobcheck + CI `static`) is green.
+**Open questions:** none filed this session. Standing links: #7524 (PLATFORM
+resolver), #6995 (ZELDA bomb economy, AWAITING).
 
-DEPTH: lane=e work=#7607 peak=216424 compactions=1
+DEPTH: lane=b work=#7243 peak=82317 compactions=6
