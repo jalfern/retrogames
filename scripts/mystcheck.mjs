@@ -464,6 +464,19 @@ console.log('MYST — attract (rule 6, #365)')
   // drawn live, so the attract shows the sphere's world (the tour's dock loop
   // can never reach the sphere behind Mechanical's door).
   ok(block.includes('data-attract-vision') && block.includes('AGE_LIST'), 'the attract carries the Spectator shot — all four lenses, live', '')
+  // #7651 — the title's Y hint used to be the column's last line: at short
+  // desktop heights the centered stack's bottom landed inside the ▶ WATCH
+  // pill's band (bottom 24% + 44px) and the pill covered the middle of it —
+  // the one key the title teaches, hidden by the button that fires it. The
+  // hint now rides the pill's own stack, absolute 8px under the button; the
+  // pill's anchor never moves (#1656's thumb line), the hint steps aside
+  // below 540px of height, and — like all attract copy — hides under the
+  // rotate card (#1748).
+  ok(!block.includes('proven route'), 'the Y hint is out of the centered column — the pill can never cover it', '')
+  const pillStack = jsx.slice(jsx.indexOf('#1656'), jsx.indexOf('<VirtualControls'))
+  ok(pillStack.includes('data-attract-hint') && pillStack.includes("bottom: '24%'"), 'the Y hint rides the WATCH pill stack and the pill keeps its 24% thumb line', '')
+  ok(pillStack.indexOf('AttractWatchButton') < pillStack.indexOf('data-attract-hint'), 'the hint sits under the button it names', '')
+  ok(pillStack.includes('max-height:540px') && pillStack.includes('data-rotate-hint'), 'the hint steps aside below 540px of height and hides under the rotate card (#1748)', '')
 }
 
 console.log('MYST — sound plan (what each event schedules)')

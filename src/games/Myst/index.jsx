@@ -1059,7 +1059,6 @@ const MystGame = () => {
           </div>
           <AttractMessage className="mb-8 text-amber-200/70 max-w-xl tracking-wide" messages={MESSAGES} />
           <p className="text-lg animate-pulse text-amber-300">{PRESS}</p>
-          <span className="block mt-3 text-xs text-amber-200/50 tracking-wide">Y — watch the proven route</span>
         </div>
       )}
 
@@ -1083,9 +1082,18 @@ const MystGame = () => {
         </div>
       )}
       {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+      {/* #7651 — the title's only controls hint rides this stack now, 8px under
+        the pill it names: as the column's last line it landed inside the pill's
+        band at short desktop heights (bottom 24% + 44px) and the pill covered
+        the middle of it. The span is absolute off the button, so the pill's own
+        bottom edge stays at exactly 24% whether the hint shows or not — #1656's
+        thumb line untouched. Below 540px of height the centered PRESS line and
+        the stack cannot both hold, so the hint steps aside (the pill stays);
+        like all attract copy it hides under the rotate card (#1748). */}
       {screen === 'attract' && (
           <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
               <AttractWatchButton />
+              <span data-attract-hint="1" className="absolute inset-x-0 top-[calc(100%_+_8px)] text-center text-xs text-amber-200/50 tracking-wide [@media(max-height:540px)]:hidden [html[data-rotate-hint]_&]:invisible">Y — watch the proven route</span>
           </div>
       )}
       {screen === 'play' && !paused && (
