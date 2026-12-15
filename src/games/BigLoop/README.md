@@ -18,6 +18,11 @@
 - **The one thing that gets real care:** THE RING — truss spokes, cable stays
   down to the ribbon, running lights chasing the inner rim, growing until it
   fills the sky as you enter the loop.
+- **The rider's pose set (#7564):** DART's body carries the state — cruise
+  grips, bank tiers reach with the inner arm, fire braces with a two-frame
+  muzzle flash, the hurt flinch throws the arms up, the loop dive tucks low,
+  and death throws DART off the cycle to tumble away. Discrete frames, stepped
+  not slid (PRINCE bar, #7548 rule 2); the cycle's fins step with the bank.
 - **What it must not look like:** LEAN MACHINE — its striped sunset over a
   neon grid is that game's backdrop; BIG LOOP has no slit sun and no floor
   grid, the ribbon is a track, not a plane. CRATER HOP — dark navy ground with
@@ -105,8 +110,9 @@ Pad: d-pad + FIRE.
   strongest winnability proof. Zone-specific enemies (beyond the shared cast)
   and zone-middle set pieces are later-slice work.
 - The boss's Lissajous is fixed-form; variants per ring are not built.
-- The hero's PRINCE bar (#7548 rule 2) is its first step — bank tiers, the
-  trailing scarf, a hurt flare. The full pose set (distinct run/stop/turn/
-  jump/land/hurt frames) and per-ring ring structures (size/shape variants,
-  not just palette) are later slices.
+- The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
+  bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
+  game has no run/stop/turn, so those are its honest states; arms and helmet
+  carry each frame. Per-ring ring structures (size/shape variants, not just
+  palette) are a later slice.
 - `bigloopcheck --mutate` needs a committed tree (mutateguard, #2047/#2049).

@@ -9,7 +9,7 @@
 // whole world layer around screen center; the rider and HUD stay fixed, like
 // the cabinet's overlay.
 
-import { VIEW_W as W, VIEW_H as H, HORIZON_Y, FOCAL, CAM_HEIGHT, ZONES, SPREAD_TICKS, bossHead, bossSegment } from './sim.js'
+import { VIEW_W as W, VIEW_H as H, HORIZON_Y, FOCAL, CAM_HEIGHT, ZONES, SPREAD_TICKS, FIRE_EVERY, bossHead, bossSegment } from './sim.js'
 
 // One palette per ring — slice 1 ships RING ONE; the engine already carries
 // the others so zone hops are data, not new code.
@@ -363,31 +363,94 @@ function drawBoss(ctx, st, cam, t) {
 
 // --- the rider: DART on the hover-cycle --------------------------------------
 
-function drawRider(ctx, st, t, bank) {
-    if (st.invuln > 0 && Math.floor(t / 4) % 2) return // blink while invulnerable
-    const rx = W / 2 + st.x * 5.2
-    const ry = H - 36 - (st.y - 3) * 4.5
-    // The PRINCE bar (#7548 rule 2): discrete bank tiers — level, half, deep —
-    // step the fins and the helmet lean, while the continuous roll between
-    // them carries the in-between frames. The SCARF is the thing that trails:
-    // it streams behind DART, sways widest mid-bank and settles to a flutter
-    // when the bank ends; it flares when hurt. Analytic — a pure function of
-    // (t, bank, st), so the sim stays provable and the art stays ours.
-    const ab = Math.abs(bank), dir = bank === 0 ? 0 : Math.sign(bank)
-    const pose = ab > 0.55 ? 1 : ab > 0.22 ? 0.55 : 0
-    const hurt = st.invuln > 0
-    ctx.save(); ctx.translate(rx, ry)
-    ctx.rotate(bank * 0.35 + (hurt ? 0.18 : 0))
-    // thruster wash
+// The cycle's parts, shared by the live rider and the empty cycle after a
+// kill (#7564 pose set). The scarf is drawn BETWEEN the two: over the wash,
+// under the hull — the tail reads.
+function drawWash(ctx, t, flare) {
     ctx.globalAlpha = 0.6
-    const fl = 3 + Math.sin(t * 0.9) * 1.5
+    const fl = 3 + Math.sin(t * 0.9) * 1.5 + flare
     ctx.fillStyle = '#39e6ff'
     ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(0, 8 + fl * 2); ctx.lineTo(4, 8); ctx.closePath(); ctx.fill()
     ctx.globalAlpha = 1
+}
+
+function drawHull(ctx, fin) {
+    // hover-cycle: wedge hull
+    ctx.fillStyle = '#d0d7ff'
+    ctx.beginPath()
+    ctx.moveTo(0, -10); ctx.lineTo(7, 4); ctx.lineTo(4, 8); ctx.lineTo(-4, 8); ctx.lineTo(-7, 4)
+    ctx.closePath(); ctx.fill()
+    // swept fins step through the bank tiers — poses, not a slide
+    ctx.fillStyle = '#5f6bd8'
+    ctx.beginPath(); ctx.moveTo(-7, 3); ctx.lineTo(-11 - fin * 2.5, 1.5 + fin * 3); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(7, 3); ctx.lineTo(11 + fin * 2.5, 1.5 - fin * 3); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#ff4d6d'
+    ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(2.5, -4); ctx.lineTo(-2.5, -4); ctx.closePath(); ctx.fill()
+}
+
+function drawRider(ctx, st, t, bank) {
+    const dead = st.phase === 'dead'
+    const flashing = st.flash > 0
+    // The hurt flinch draws SOLID for the length of the flash; the blink is
+    // the invuln after it — so the hit reads as one frame and the i-frames
+    // read as the classic blink. The death tumble never blinks.
+    if (!dead && !flashing && st.invuln > 0 && Math.floor(t / 4) % 2) return
+    const rx = W / 2 + st.x * 5.2
+    const ry = H - 36 - (st.y - 3) * 4.5
+
+    // THE POSE SET (#7564): discrete frames keyed to the sim's real states,
+    // stepped not slid — the PRINCE bar (#7548 rule 2). This game has no
+    // run, stop or turn; the honest map is: cruise, bank (half/deep), fire
+    // (recoil + muzzle flash), hurt flinch, loop-dive tuck, death tumble.
+    // Analytic — a pure function of (t, bank, st), so the sim stays provable
+    // and the art stays ours.
+    const ab = Math.abs(bank), dir = bank === 0 ? 0 : Math.sign(bank)
+    const pose = ab > 0.55 ? 1 : ab > 0.22 ? 0.55 : 0
+
+    if (dead) {
+        // DART is thrown from the cycle: the cycle keeps flying — empty,
+        // shivering — while DART tumbles away down-left, spinning, limbs
+        // splayed, scarf streaming against the fall. deadT counts 90 → 0.
+        const p = (90 - st.deadT) / 90
+        ctx.save(); ctx.translate(rx, ry + Math.sin(t * 0.8) * 1.5)
+        ctx.rotate(Math.sin(t * 0.5) * 0.12)
+        drawWash(ctx, t, 0); drawHull(ctx, 0)
+        ctx.restore()
+        ctx.save()
+        ctx.translate(rx - p * 26, ry + p * 30)
+        ctx.rotate(p * 5)
+        // scarf first, streaming away from the spin
+        ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(0, 3)
+        for (let i = 1; i <= 4; i++) ctx.lineTo(-i * 3.2, 3 + i * 2.6 + Math.sin(t * 0.3 + i) * 1.6)
+        ctx.stroke()
+        // limbs splayed
+        ctx.strokeStyle = '#22b8cf'; ctx.lineWidth = 2
+        for (const a of [0.7, 2.3, 3.8, 5.4]) {
+            ctx.beginPath(); ctx.moveTo(0, -2)
+            ctx.lineTo(Math.cos(a) * 5.5, -2 + Math.sin(a) * 5.5); ctx.stroke()
+        }
+        ctx.fillStyle = '#22b8cf'; ctx.fillRect(-2.5, -4.5, 5, 5)
+        ctx.fillStyle = '#ffe066'
+        ctx.beginPath(); ctx.arc(0, -7, 2.6, 0, Math.PI * 2); ctx.fill()
+        ctx.restore()
+        return
+    }
+
+    const firing = st.fireCd >= FIRE_EVERY - 2 // the 3 ticks right after a shot
+    const tuck = st.loopT >= 0                 // diving through a loop
+    const crouch = flashing ? 2 : tuck ? 2.5 : 0 // flinch compresses; tuck lower
+    const kick = firing ? 1 : 0                // recoil settles the body into the seat
+    const shake = st.invuln > 0 && !flashing ? Math.sin(t * 1.7) * 0.8 : 0
+
+    ctx.save()
+    ctx.translate(rx + shake + (flashing ? Math.sin(t * 2.2) * 1.2 : 0), ry)
+    ctx.rotate(bank * 0.35 + (flashing ? Math.sin(t * 2.2) * 0.06 : 0))
+    drawWash(ctx, t, firing ? 2 : 0)
     // scarf: five segments trailing into the jet wash and past the hull —
-    // sway widest mid-bank, settles to a flutter when the bank ends, flares
-    // when hurt. Drawn over the wash, under the hull: the tail reads.
-    const amp = 0.6 + ab * 1.6 + (hurt ? 1.2 : 0)
+    // sway widest mid-bank, settle to a flutter when the bank ends, flare on
+    // the hurt flinch, stream straight and long through the loop dive.
+    const amp = (0.6 + ab * 1.6 + (flashing ? 1.2 : 0)) * (tuck ? 0.45 : 1)
     ctx.strokeStyle = '#ff4d6d'
     ctx.lineWidth = 2.4
     ctx.lineCap = 'round'
@@ -395,26 +458,54 @@ function drawRider(ctx, st, t, bank) {
     for (let i = 1; i <= 5; i++) {
         const f = i / 5
         const sway = Math.sin(t * 0.22 + i * 0.9) * f * amp
-        ctx.lineTo(-bank * 4.5 * f + sway, -4 + f * (17 + (hurt ? 4 : 0)) + Math.cos(t * 0.3 + i) * f * 1.4)
+        ctx.lineTo(-bank * 4.5 * f + sway, -4 + f * (17 + (flashing ? 4 : 0) + (tuck ? 3 : 0)) + Math.cos(t * 0.3 + i) * f * 1.4)
     }
     ctx.stroke()
-    // hover-cycle: wedge hull, canopy
-    ctx.fillStyle = '#d0d7ff'
-    ctx.beginPath()
-    ctx.moveTo(0, -10); ctx.lineTo(7, 4); ctx.lineTo(4, 8); ctx.lineTo(-4, 8); ctx.lineTo(-7, 4)
-    ctx.closePath(); ctx.fill()
-    // swept fins step through the bank tiers — poses, not a slide
-    ctx.fillStyle = '#5f6bd8'
-    const fin = pose * dir
-    ctx.beginPath(); ctx.moveTo(-7, 3); ctx.lineTo(-11 - fin * 2.5, 1.5 + fin * 3); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill()
-    ctx.beginPath(); ctx.moveTo(7, 3); ctx.lineTo(11 + fin * 2.5, 1.5 - fin * 3); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill()
-    ctx.fillStyle = '#ff4d6d'
-    ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(2.5, -4); ctx.lineTo(-2.5, -4); ctx.closePath(); ctx.fill()
-    // rider: torso + helmet, leaning into the bank tier
+    // fins fold against the hull in the tuck
+    drawHull(ctx, pose * dir * (tuck ? 0.3 : 1))
+    // muzzle flash: white-hot for the first two ticks of the shot, amber for
+    // the third — a two-frame flash; the base widens while the spread orb
+    // is burning.
+    if (firing) {
+        const hot = st.fireCd >= FIRE_EVERY - 1
+        ctx.fillStyle = hot ? '#eaffff' : '#ffe066'
+        const m = hot ? 6 : 4, w = st.spread > 0 ? 4 : 2.5
+        ctx.beginPath(); ctx.moveTo(-w, -10); ctx.lineTo(0, -10 - m * 2); ctx.lineTo(w, -10); ctx.closePath(); ctx.fill()
+    }
+    // rider: torso + arms + helmet. The ARMS carry the pose — cruise grips
+    // straight, bank reaches with the inner arm while the outer folds, fire
+    // braces with elbows out, the flinch throws them up, the tuck folds them
+    // along the body.
+    const ty = -6 + crouch * 0.8 + kick * 0.6
     ctx.fillStyle = '#22b8cf'
-    ctx.fillRect(-2.5, -6, 5, 6)
+    ctx.fillRect(-2.5, ty, 5, 6 - crouch * 0.5)
+    ctx.strokeStyle = '#22b8cf'
+    ctx.lineWidth = 2
+    ctx.lineCap = 'round'
+    for (const s of [-1, 1]) {
+        const sx = s * 2.5, sy = ty + 1.5
+        let hx, hy, ex = 0, ey = 0, elbow = false
+        if (flashing) { hx = s * 5.5; hy = ty - 3 }                    // thrown up
+        else if (firing) { hx = s * 4; hy = sy + 2.5; ex = s * 5.5; ey = sy; elbow = true } // braced
+        else if (tuck) { hx = s * 3.5; hy = sy + 3 }                   // folded along the body
+        else if (pose > 0) {
+            // bank: the inner arm (on the lean side) reaches for the grip,
+            // the outer arm folds across the chest
+            const inner = s === (dir || 1)
+            if (inner) { hx = s * (5 + pose * 1.5); hy = sy + 1 - pose }
+            else { hx = s * 3.5; hy = sy + 2 }
+        } else { hx = s * 5; hy = sy + 1.5 }                           // cruise: straight grips
+        ctx.beginPath(); ctx.moveTo(sx, sy)
+        if (elbow) ctx.lineTo(ex, ey)
+        ctx.lineTo(hx, hy)
+        ctx.stroke()
+    }
+    // helmet: leans with the bank tier, snaps back against it on the flinch,
+    // sinks toward the hull in the tuck
     ctx.fillStyle = '#ffe066'
-    ctx.beginPath(); ctx.arc(dir * pose * 2, -8, 2.6, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath()
+    ctx.arc(dir * pose * 2 + (flashing ? -dir * 1.2 : 0), ty - 2 + (flashing ? 0.8 : 0) + (tuck ? 1.2 : 0), 2.6, 0, Math.PI * 2)
+    ctx.fill()
     ctx.restore()
 }
 
