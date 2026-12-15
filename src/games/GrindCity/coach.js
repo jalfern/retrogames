@@ -126,7 +126,7 @@ export function pickHint(st, flags) {
     // The gate mirrors the planner's honest press (|slope| < 0.18, speed < 5,
     // grounded, off-manual — `rolling` covers air/grind/stall/manual), so the
     // lesson shows exactly where slice 29's verb gains speed. The sim grants
-    // the push below its own cap 6.5; promising it only under 5 can never
+    // the push below its own cap 8.0; promising it only under 5 can never
     // over-promise (read = commit — the teach never exceeds the law). And
     // placed last, no beat that already had a chip loses one: the push fills
     // the silent crawls, never steals a corridor.
