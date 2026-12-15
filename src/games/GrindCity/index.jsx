@@ -1910,7 +1910,20 @@ const GrindCityGame = () => {
         // never arms on slow-box browsers — their floor is the harness, not
         // the game, and pixel legs need a canvas that stays put.
         let qDpr = Math.min(window.devicePixelRatio || 1, DPR_CAP)
-        let qStep = 0, qMiss = 0, armN = 0, armFast = 0, qArmed = false
+        let qStep = 0, qMiss = 0, qArmed = false
+        // #7799 — the arm rides a SLIDING window over the last 60 valid frames,
+        // not the first 90: the opening frames are the park build + GPU warmup
+        // (shader compile, texture upload) and are GUARANTEED slow, so a one-shot
+        // window placed there never reaches 80 % fast on a machine that warms
+        // slowly — the rescue for "play collapses" stayed dead code and the game
+        // rode GPU storms in slow motion until they passed on their own. A sliding
+        // window arms the moment real play is demonstrably 60 Hz (once warmup is
+        // behind it) and still never arms a slow box: a 10 Hz harness has zero
+        // fast frames in ANY window, so the pixel legs keep a canvas that stays
+        // put. One-way within a visit, as before (#4644).
+        const ARM_WIN = 60
+        const armRing = new Int8Array(ARM_WIN)   // 1 = fast (gap ≤ 20 ms), 0 = slow
+        let armFill = 0, armHead = 0, armFastN = 0
         const Q_ARM = import.meta.env.DEV && GLQ.get('qarm') === '1'   // grindperf forces the arm (harness floor is 10 Hz)
         const qualityStepDown = () => {
             qStep++
@@ -2777,10 +2790,14 @@ const GrindCityGame = () => {
             const gap84 = now - last   // UNCLAMPED — the truth the clamp hides (#4644)
             if (PERF && gap84 > PRES_CLAMP_MS) PERF.clamps++
             if (gap84 > 0 && gap84 < 2000) {     // multi-second gaps are tab suspensions, not play
-                if (!qArmed && armN < 90) {
-                    armN++
-                    if (gap84 <= 20) armFast++
-                    if (armN >= 60 && armFast >= armN * 0.8) qArmed = true
+                if (!qArmed) {
+                    const fast = gap84 <= 20 ? 1 : 0
+                    if (armFill === ARM_WIN) armFastN -= armRing[armHead]   // evict the oldest frame
+                    else armFill++
+                    armRing[armHead] = fast
+                    armFastN += fast
+                    armHead = (armHead + 1) % ARM_WIN
+                    if (armFill === ARM_WIN && armFastN >= ARM_WIN * 0.8) qArmed = true
                 }
                 if (Q_ARM) qArmed = true
                 qMiss = gap84 > 32 ? qMiss + 1 : 0
