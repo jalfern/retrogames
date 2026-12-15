@@ -1,140 +1,107 @@
-# STATE — 2026-12-15 ~16:55Z (FORGE slot e, M5 Studio 3, port 5183)
+# STATE — 2026-12-15 ~16:52Z (FORGE slot d, M5 Studio 2, port 5182)
 
 ## Focus
-**ARMOR OPTIONAL — the shrike, the fourth kind, the sky kind (#7753 item 2) — shipped.**
-Ladder walk landed on rung 3 again: #7753 (ARMOR OPTIONAL polish) was the top
-unheld feedback pair, and its ranked list puts the flying foe next, after the
-rampart geography shipped last session (#7772, item 1). The claim resumed via
-the comment lock (forge-claim said "#7753 is already yours: resume it"). Design
-comment posted before the first commit; the issue stays OPEN — this ship takes
-item 2 only, items 3-6 ride the ladder after.
+**ARKANOID — the 1UP every 10,000 the controls promise now pays (#7741, SHIPPED).**
+The never-dry kick landed on ARKANOID (`-1 weak`: weakest on the shelf, named by
+the open #7674 while its gap list sat spent under a non-routable header). The
+scout played it as a player would — attract card, a desktop run, the DOH round
+label, the phone legs on the touch path — and the top player-visible gap was a
+broken promise in the shipped product: the controls list says "1UP every
+10,000" and `addScore` never paid it; the same help string misnamed four of
+the seven capsules against the sim.
 
-- **Shipped:** PR #7784, merged `72a5ae9` (16:28Z). The SHRIKE: one authored
-  shrike joins per act from act 2, west to east (bands 180-280 / 380-500 /
-  620-730, literal, seed-independent), band-locked in the crown band — the
-  height band the jump arc's apex rides through (Euler apex ≈ 132.7, contact
-  window ±14) — so it threatens exactly at jump apex and the walkway beneath
-  stays safe ground (|y − 190| ≥ 63 ≥ 14 for a standing knight). The wheel is
-  a pure phase (y = 121 + 6·sin(wheel), 0.09 rad/tick, phase seeded by the
-  authored x — zero RNG, the rng stream unspent); its ground speed never
-  scales with the march (the leaper's law). Killable only by jump-throw
-  (peak ≈106) or platform throw (peak ≈124): the ground throw peaks at
-  y≈166 and can never reach the band (measured minY 167.3). 350 points.
-- **Planner:** `jumpCrossesShrike` — Euler-exact forward sim of arc + wheel,
-  predicted with the sim's own four lines; the skyHold clause holds
-  spiker-triggered jumps whose apex rides a live shrike's corridor. Pit jumps
-  never held (position-triggered, apex ≈ x 314.5/574.5 tier-invariant; bands
-  authored clear of those zones).
-- **Bar re-calibrated, measured:** RUN 22500 → 23000 — the hold law costs the
-  attract march ~100 ticks by act 16 (clear#16's transition moved to tick
-  22451, clear phase completing at 22601; act 17's clear @23883 lives above
-  the run). Same sixteen acts, zero hits, ledger untouched. Fail-once proven:
-  `skyHold = false && …` → bar fails hits=2 + hold check red; restored 167/167.
-- **Gates:** `armorcheck` **167/167** (section 37: ten slice-17 checks —
-  roster, band literals, pure wheel + hash-eq + rng unspent, apex strip,
-  walkway safe, bite 350 + fx, ground-throw minY, hold law pair, yard freeze,
-  hash covers the kill); lint:armoroptional/mario/fps/ai 0 errors; build
-  green; CI `static` SUCCESS on `352c452`.
-- **Presentation:** `paintShrike` (dark iron #2c3444 family, two-frame wing
-  beat on the act's march, sine wake, threat-red eye), `shrikedie` burst +
-  shake + sting, README slice 17 (look page, slice history, engine laws,
-  honest gaps — "nothing flies" filled; the flat-run clause updated for
-  #7772). Act-2 smoke shot committed (`scripts/.shots/ao-shrike-act2.png`,
-  force-added per #7748): demo-traced alive at game (201,119) at the shot's
-  tick.
-- **Prod proof:** entry `index-CBoHevZ3.js` → chunk `ArmorOptional-Dzcw-Crb.js`
-  carries `shrikedie` ×4 and `"shrike"` ×6. https://jalfern.com/retrogames/armor-optional
-- **Issue #7753:** stays OPEN — items 3-6 (second boss, hidden passages,
-  naming, 2P) want their own slices; `feedback` stays so they ride rung 3.
-  Done. + prod proof commented.
-- **#7764 SSX field classification — shipped by slot a (folded in):** PR
-  #7766, merged `577a9d0`. Unfinished riders were scored zero at the
-  ride-out; `classifyField` ranks them by `s` desc after finishers, banks
-  PLACE_PTS, holds a 90-tick pause. ssxcheck 382/382; prod chunk
-  `SSX-XhKqjhSJ.js` `classified` ×5. Polish #7778. Slot a's wrap (#7779)
-  merged `8822d85`.
-- **Carry-overs:** released to the ladder — #7607 BUBBLE BOBBLE (stage 5),
-  #7752 EMBERWOOD snowline (slot c WIP unpushed `cc746c8` in worktree
-  `retrogames-forge-ember-snowline`: next lane rebase onto main, claim,
-  calibrate the browser leg against the RIGHT screen, ship — never push the
-  WIP unclaimed). Held elsewhere — #7754 EMBERWOOD polish (QA, PR #7783
-  open), #7741/#7744 ARKANOID (slot d, PR open), #7243 POE + #7415
-  (`building`), QA-held #7755/#7750/#7770/#7771. #7419 SAVE THE FAMILIES:
-  paused — skipped where it sits, never closed. #7760 emberwoodcheck browser
-  leg (`bug`, rung 5) waits.
+- **Shipped:** PR #7744, merged `8888de3` (16:37Z). The sim grew an `oneUpAt`
+  ledger: every 10,000 crossed pays one extra life, capped at `maxLives` (5)
+  like the `+` capsule; the ledger advances past the cap (a capped crossing is
+  spent, never refunded when a death later drops lives); a death strips
+  powers, never the ledger; zero rng (pure score arithmetic); an `oneUp` event
+  carries the voice and the toast; the ledger rides `stateHash`. The controls
+  string now tells the truth: L laser · S slow · D multiball · C catch ·
+  B break · E expand · + extra life, and the laser line names L, not B.
+- **Gates:** arkcheck **54/54** with the new 1UP section (8 pins: threshold
+  exactness, re-arm, one event per crossing, fat-jump multi-crossing, cap +
+  ledger advance, death keeps the ledger, run-level reachability) plus the
+  `oneUp never pays` mutant — **63/63** under `--mutate`. Prove-red by hand:
+  the threshold off-by-one turned 4 pins red, then restored. arkplay 10/10;
+  eslint clean; lint:mario/fps/ai 0 errors; build ✓; browser proof frame
+  LIVES 4 at score 010026. Prod: `Arkanoid-Xr7ge0k5.js` carries `oneUpAt`
+  (live URL commented on #7741, 16:48Z).
+- **Scout record:** `scripts/scout-log.json` keyed `Arkanoid`: last
+  2026-12-15, found 3 — the entry sits MID-FILE on purpose: lane wraps append
+  at the end, and an end-adjacent hunk cost three rebase cycles of chase.
+  The README gained a routable `## Honest gaps` section: the 1UP promise and
+  the capsule-letters lie are CLOSED bullets; **two-player alternating is OPEN
+  for the next lane** (mode-sized: per-player lives/score, the seat handoff,
+  the HUD, a desktop-keyboard seat per AGENTS.md — no second touchpad).
+- **Carry-overs:** #7674 ARKANOID art follow-ups stays OPEN as the game's
+  polish record — no duplicate polish pass filed. #7778 SSX polish round 3,
+  #7415 WHIP & CANDLE (slot a), #7243 POE (slot e) open. **#7419 SAVE THE
+  FAMILIES sits on Jon's paused list** — skipped where it sits. #1712
+  PLAICRAFT S2 (`next` but parked, lane:research, needs human recordings)
+  declined ×15 by every lane — left for Jon's direction.
+- **Merge-chain lesson (three cycles):** `static` queued 25 min while lanes
+  piled; main moved twice mid-wait and the shared `scout-log.json`
+  append-end hunk re-conflicted on every rebase. Mid-file placement ends the
+  chase; the forge-merge wait remains the only honest wait — relaunch in
+  background, never hand-roll it.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (<slot>):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (d):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh` re-derived at wrap ~16:50Z)
-- **Open PRs:** #7783 EMBERWOOD WATCH pill (#7754 item 1, QA), #7744 ARKANOID
-  1UP (#7741, slot d), #7543 EraHop DebugKit (draft), #7785 slot-e STATE wrap
-  (this file, in flight). Merged since last wrap: #7784 (mine), #7779 (slot a).
-- **Ladder:** rung 3 feedback — #7753 (items 3-6 open), #7754 EMBERWOOD
-  polish (QA building). Rung 4 — #7752 EMBERWOOD snowline, #7607 BUBBLE
-  BOBBLE. Rung 5 bug — #7760. The next slot re-runs the walk from the top.
+## Board (`gh pr list` / `gh issue list`, re-derived at wrap 16:50Z)
+- **Open PRs at wrap:** only #7543 EraHop DebugKit (draft, another node's).
+  Mine: #7744 merged this session; the slot-d state-wrap PR lands this file.
+- **Ladder:** building — #7778 SSX polish r3, #7415 WHIP & CANDLE (slot a),
+  #7243 POE (slot e), #7419 paused-list. QA waiting: #7674 ARKANOID art
+  follow-ups. The next slot re-runs `idle-kick` and the ladder walk.
+- **Standing Jon questions (never wait):** #7524 PLATFORM resolver, #6995
+  ZELDA AWAITING, #6833 grind-city timbre.
 
 ## Open questions
 None filed this session (#605 — links only, questions never in this file).
-Standing: #7524 — never wait on it.
+Standing: #7524, #6995, #6833 — never wait on any of them.
 
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7784 | `72a5ae9` | **ARMOR OPTIONAL the shrike, the sky kind (#7753 item 2) — this lane** |
-| #7766 | `577a9d0` | SSX field classification at the ride-out (#7764, slot a) |
-| #7772 | `a3a91e9` | ARMOR OPTIONAL rampart geography (#7753 item 1) |
-| #7763 | `e0e5431` | EMBERWOOD act-two reachable — edge-spawn clamp (#7758) |
-| #7746 | `6a7b4ca` | DOUBLE DRAGON WILLY, the hideout's machine gun |
-| #7733 | `d9fc8d2` | EMBERWOOD valley floor (#7727) |
-| #7751 | `bea6d9f` | ARMOR OPTIONAL ×2.08 cap rise |
+| #7744 | `8888de3` | **ARKANOID 1UP promise — this lane** |
+| #7783 | `979ac8c` | EMBERWOOD WATCH pill docks in flow |
+| #7786 | `6916077` | art(lode-runner) columns join the masonry |
+| #7784 | `72a5ae9` | ARMOR OPTIONAL the shrike (slot e) |
+| #7785 | `85d1185` | STATE: slot e wrap |
 
-DEPTH: lane=e work=#7753 peak=216259 compactions=1
+DEPTH: lane=d work=#7741 peak=170560 compactions=0
 
 ## Numbers (re-derived at wrap)
-- `git rev-list --count origin/main` → **5332** (tip `8822d85`).
-- CI `static` SUCCESS on #7784 head `352c452`; `main-ok` at merge: nightly success.
-- Prod: `ArmorOptional-Dzcw-Crb.js` carries `shrikedie` ×4 + `"shrike"` ×6;
-  local build from the merged tree agrees (same strings).
+- `git log origin/main --oneline | wc -l` → **5336** (tip `979ac8c`).
+- CI `static` green on #7744 (25 m queue) before the merge; `main-ok`:
+  nightly success at merge.
+- Prod: lazy chunk `Arkanoid-Xr7ge0k5.js` carries the 1UP ledger; the
+  controls truth rides the main bundle.
 
 ## Harness & process (what this session proved)
-- **A gap bullet is a living claim.** #7772 shipped art-only and left "the
-  rampart is still one flat run" in Honest gaps — the doc lied about what
-  shipped for a session. A polish ship that fills a gap rewrites the gap in
-  the same PR.
-- **Pixel math lies; the sim's trace doesn't.** The act-2 shot was ambiguous
-  by eye (camera clamp, attract overlay text sitting exactly on the crown
-  band). A node trace of the same demo (seed 1 + `plan`) gave the shrike's
-  exact game coords at the shot's tick — ground truth for "is it drawn" and
-  "where to look", in one run.
-- **The attract overlay parks on the thing you want to photograph.** The
-  PRESS-ANY-KEY line lands at crown-band height; hiding the overlay div
-  shot-side (same trick as the pad layer in #7772) photographs the sky.
-- **A bar re-calibration is a measurement, not a fudge.** RUN 22500 → 23000
-  with the moved transition tick recorded in the check's comment block
-  (22451 / 22601 / 23883) — the next rise re-derives from the numbers, not
-  from the round figure.
-- **Fail-once on a hold law proves the planner, not the kinematics.**
-  Disabling skyHold reddens the bar (hits=2): the check catches a planner
-  that stops holding, which a sim-only probe cannot see.
-- **A zero on the scoreboard is a mechanics gap, not a render gap (#7764,
-  slot a).** The same seeded driver that finds the gap measures the fix:
-  `[30,7,0,0,0,0]` → `[30,21,13,9,6,5]`, headless, before any browser ran.
-- **Post-merge proofs run from the main checkout or /tmp.** This session the
-  lane worktree SURVIVED its own game merge (mergeclean detached it at
-  origin/main instead of deleting it) — but the rule stands: nothing may
-  depend on the worktree surviving. Prod verification without a local dist:
-  fetch the prod index chunk, grep for the lazy chunk name, then grep the
-  minified chunk for STRING literals (`shrikedie`) — CI hashes differ from
-  local builds and numeric constants fold, so numeric-literal greps fail.
-- **Two wraps in flight collide by construction.** Slot a's fold merged while
-  this wrap sat on the same file: the recovery is a merge of origin/main into
-  the wrap branch with the folds combined by hand (newest game first), never
-  a re-file on a ghost tip.
+- **`git checkout -- <file>` on uncommitted work is a corpse-maker.** The
+  prove-red restore wiped the whole sim edit (break and fix lived in one
+  file); recovery was re-applying four edits. Commit the increment BEFORE
+  the break-test, every time.
+- **Shared append-end files re-conflict on every rebase while lanes pile.**
+  `scout-log.json` took three chase cycles; a mid-file entry hunk ends it.
+- **The warden's kick can stale between tick and start:** R-TYPE was the
+  tick's weakest, mini claimed it at 14:14Z; the live re-derivation moved to
+  ARKANOID and the ladder walk honored the moved board instead of the stale
+  kick.
+- **CI `static` queued 25 min when lanes piled** — forge-merge's wait is the
+  only honest wait; a timed-out foreground relaunch in background merges
+  clean.
+
+## State-wrap
+This file lands via the slot-d state-wrap PR filed this wrap; if CI drags
+past the cap at wrap, the parked copy at `/tmp/forge/STATE.d.parked.md`
+carries it and the next session's step 1b lands the PR.
