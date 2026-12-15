@@ -78,6 +78,8 @@ export function workBudget(roster, boss) {
 // chain by construction.
 export function genLevel(level) {
     if (level === 0) return caveOne()
+    const room = AUTHORED_ROOMS[level]
+    if (room) return authoredRoom(level, room)
     const h = (salt) => lhash(level + 1, salt)
     const t = themeOf(level)
     const water = !!t.water
@@ -182,6 +184,252 @@ function caveOne() {
         door: { col: 8, row: 3 },
         roster: spawns.length,
         blubbaAt: workBudget(spawns.length, false), // the coverage law (#7288) — same formula as the generated caves
+    }
+}
+
+// Caves 2–10 (levels 1–9) — the first hand-authored slice (#7378 bullet 3):
+// nine signature rooms where the generator's hash used to re-roll the same
+// single-screen shape. Each room is an authored shape with a job: the THRONE
+// (central dais under paired ledges), the CROSS BEAM (one long beam, the door
+// at its far end), the STAGGERED CLIMB (alternating side landings), the
+// BRIDGE (a long span over an open floor), the TWIN SPINES (two stacked
+// towers and a center cap), the MESAS (two plateaus flanking a central step),
+// the HIGH ROAD (a sky highway climbed from both ends), the KEEP (a central
+// tower on corner buttresses), the STAIRCASE (two zigzags meeting on a top
+// bridge). The laws are the laws of cave 1 and the generator, not new ones:
+// rows exactly two apart, every span meeting the row below within two columns
+// (no ladders — the apex is a two-row jump), door on a stand cell, entry
+// top-left, roster 6 (the generator's roster for these levels), blubbaAt =
+// workBudget(6). scripts/bobcheck.mjs re-audits all nine with the same
+// reachability walker, the escape-promise Dijkstra (worst door walk stays at
+// the 265t law constant) and the pilot.
+const AUTHORED_ROOMS = {
+    1: {
+        // THE THRONE — a wide dais under the door step, paired ledges left
+        // and right, one broad step below.
+        platforms: [
+            { row: 7, c0: 5, c1: 10 },
+            { row: 9, c0: 2, c1: 6 }, { row: 9, c0: 9, c1: 13 },
+            { row: 11, c0: 4, c1: 11 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 6, row: 11 },
+            { kind: 'zenchan', col: 3, row: 9 },
+            { kind: 'zenchan', col: 12, row: 9 },
+            { kind: 'tongling', col: 7, row: 7 },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'pulppul', col: 4, row: 5 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 8, row: 7 },
+    },
+    2: {
+        // THE CROSS BEAM — one long beam at row 7, three stubs below, the
+        // door at the beam's far (right) end.
+        platforms: [
+            { row: 7, c0: 9, c1: 13 },
+            { row: 9, c0: 4, c1: 7 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 6, c1: 9 }, { row: 11, c0: 12, c1: 14 },
+        ],
+        // the climb stays clean: walkers on the floor and the dead-end right
+        // stub, the one tongue on the wide beam (a narrow span with a rider
+        // is a meat wall the pilot limit-cycles against — #7378 tuning)
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 6, row: FLOOR_ROW },
+            { kind: 'tongling', col: 10, row: 7 },
+            { kind: 'zenchan', col: 13, row: 11 },
+            { kind: 'zenchan', col: 9, row: FLOOR_ROW },
+            { kind: 'pulppul', col: 3, row: 4 },
+        ],
+        entry: { col: 2, row: 2 },
+        door: { col: 12, row: 7 },
+    },
+    3: {
+        // THE STAGGERED CLIMB — landings alternate side to side up the left,
+        // a long low shelf waits on the right, the door on the top landing.
+        platforms: [
+            { row: 7, c0: 4, c1: 7 },
+            { row: 9, c0: 7, c1: 10 },
+            { row: 11, c0: 2, c1: 5 }, { row: 11, c0: 12, c1: 15 },
+        ],
+        // the climb is the signature — it stays rider-free (every landing
+        // window clear); the walkers hold the floor and the dead-end shelf
+        spawns: [
+            { kind: 'zenchan', col: 4, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: 11 },
+            { kind: 'tongling', col: 8, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 14, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 0, row: FLOOR_ROW },
+            { kind: 'pulppul', col: 12, row: 5 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 7, row: 7 },
+    },
+    4: {
+        // THE BRIDGE — one long span over an open floor, a wide stub to climb
+        // it from the left, the door where the bridge meets the right stub.
+        platforms: [
+            { row: 9, c0: 6, c1: 12 },
+            { row: 11, c0: 1, c1: 5 }, { row: 11, c0: 12, c1: 14 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 6, row: 9 },
+            { kind: 'zenchan', col: 7, row: FLOOR_ROW },
+            { kind: 'tongling', col: 13, row: 11 },
+            { kind: 'zenchan', col: 10, row: FLOOR_ROW },
+            // the generator's floater band is rows 4-10 for a reason: a
+            // pulppul above row ~6 sweeps over every standable row and the
+            // hunt can reach it. Row 3 here left the band (rows 1-5) hanging
+            // over open air two rows above the bridge — the door never
+            // opened and the attempt limit-cycled into blubba (#7378 tuning).
+            { kind: 'pulppul', col: 9, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 12, row: 9 },
+    },
+    5: {
+        // THE TWIN SPINES — two stacked towers left and right, a capped
+        // center column, the door on the center cap.
+        platforms: [
+            { row: 7, c0: 5, c1: 10 },
+            { row: 9, c0: 1, c1: 3 }, { row: 9, c0: 6, c1: 9 }, { row: 9, c0: 12, c1: 14 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 6, c1: 9 }, { row: 11, c0: 12, c1: 14 },
+        ],
+        // the towers and the cap stay rider-free; the walkers hold the floor
+        // and the optional right flank
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 5, row: FLOOR_ROW },
+            { kind: 'tongling', col: 9, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: 11 },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'pulppul', col: 13, row: 4 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 8, row: 7 },
+    },
+    6: {
+        // THE MESAS — two plateaus flanking a central step, the door on the
+        // left plateau's inner corner; the floor between them is the run.
+        platforms: [
+            { row: 9, c0: 2, c1: 4 }, { row: 9, c0: 10, c1: 13 },
+            { row: 11, c0: 5, c1: 8 }, { row: 11, c0: 11, c1: 14 },
+        ],
+        // the door plateau and the central step stay clear; the walkers hold
+        // the floor and the optional right step. The floater law (#7378): its
+        // band (spawn y ±29 px) must cross the stand-fire window
+        // [p.y-48, p.y-8] of a standable row the sweep covers — a row-6
+        // pulppul over the row-9 plateau gives the 29 px BRIDGE window; the
+        // row-4 band bottoms 3 px short of it and the attempt limit-cycles
+        // into blubba (the L6 wall: 5 deaths, zero shots fired).
+        spawns: [
+            { kind: 'zenchan', col: 6, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 12, row: 11 },
+            { kind: 'tongling', col: 9, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 1, row: FLOOR_ROW },
+            { kind: 'pulppul', col: 6, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 3, row: 9 },
+    },
+    7: {
+        // THE HIGH ROAD — a sky highway across the top, climbed by stacked
+        // spines at both ends, the door at the highway's middle.
+        platforms: [
+            { row: 5, c0: 5, c1: 12 },
+            { row: 7, c0: 1, c1: 5 }, { row: 7, c0: 11, c1: 13 },
+            { row: 9, c0: 1, c1: 3 }, { row: 9, c0: 13, c1: 15 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 13, c1: 15 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 2, row: 11 },
+            // the shelf law (#7378): one walker per column band — a stacked
+            // pair (the old row-9 zenchan over this row-11 shelf) left the
+            // pilot pacing the floor under both for 3000+ ticks, never
+            // committing the climb, until blubba ended the attempt
+            { kind: 'zenchan', col: 8, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 9, row: 5 },
+            { kind: 'tongling', col: 14, row: 11 },
+            { kind: 'zenchan', col: 14, row: FLOOR_ROW },
+            // the floater law: row 6 over the left spine — the sweep (cols
+            // 2-10) covers the row-9 shelf and the row-7 step, both inside
+            // the 29 px stand-fire window (a row-3 band tops out of it)
+            { kind: 'pulppul', col: 5, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 7, row: 5 },
+    },
+    8: {
+        // THE KEEP — a central tower (three tiers, door on top) standing on
+        // corner buttresses; the buttresses are the climb, the tower the goal.
+        platforms: [
+            { row: 5, c0: 7, c1: 8 },
+            { row: 7, c0: 6, c1: 9 },
+            { row: 9, c0: 5, c1: 10 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 6, c1: 9 }, { row: 11, c0: 12, c1: 14 },
+        ],
+        // both buttresses (the climbs) and the tower tiers stay rider-free up
+        // to the cap; the walkers hold the floor and the one center step —
+        // the shelf law (#7378): the tongue moved off the row-9 tower tier
+        // because a walker stacked over the row-11 step's band left the
+        // pilot pacing the base, never committing the climb (the L7 wall)
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 7, row: 11 },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'tongling', col: 5, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 8, row: FLOOR_ROW },
+            // the floater law: row 6 — the sweep (cols 5-13) covers the row-9
+            // tower base and both row-11 buttresses inside the 29 px window
+            { kind: 'pulppul', col: 9, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 8, row: 5 },
+    },
+    9: {
+        // THE STAIRCASE — two zigzag flights (left and right) meeting on a
+        // top bridge; the door stands on the bridge, one hop from either end.
+        platforms: [
+            { row: 5, c0: 8, c1: 10 },
+            { row: 7, c0: 7, c1: 9 }, { row: 7, c0: 10, c1: 12 },
+            { row: 9, c0: 4, c1: 6 }, { row: 9, c0: 12, c1: 14 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 13, c1: 15 },
+        ],
+        // every step of both flights is a three-wide span — a rider on any of
+        // them is a meat wall — so the whole staircase rides free and the
+        // walkers hold the floor
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 6, row: FLOOR_ROW },
+            { kind: 'tongling', col: 8, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 10, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            // the floater law: row 6 — the sweep (cols 1-9) covers the row-9
+            // left landing and the row-7 stair inside the 29 px window (a
+            // row-3 band never reaches a row-9 stander's fire window)
+            { kind: 'pulppul', col: 5, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 9, row: 5 },
+    },
+}
+
+function authoredRoom(level, room) {
+    const t = themeOf(level)
+    return {
+        number: level + 1,
+        name: `${t.name} ${String(level % 10 + 1).padStart(2, '0')}`,
+        theme: t,
+        water: false,
+        platforms: room.platforms,
+        spawns: room.spawns,
+        entry: room.entry,
+        door: room.door,
+        roster: room.spawns.length,
+        blubbaAt: workBudget(room.spawns.length, false), // the coverage law (#7288) — same formula as cave 1
     }
 }
 
