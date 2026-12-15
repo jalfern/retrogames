@@ -1,4 +1,4 @@
-// armorcheck — ARMOR OPTIONAL (queue #7417, slices 1+2+3) audited in plain Node,
+// armorcheck — ARMOR OPTIONAL (queue #7417, slices 1+2+3+4) audited in plain Node,
 // no browser. sim.js + planner.js are pure, so the two-hit economy, the torch
 // arc and the one-torch law, the fixed stage sequence, the power-up drops
 // (bells, spread, shield, invincibility) and the autopilot's no-hit clear are
@@ -14,14 +14,19 @@
 // reverts to the torch; the loop restores the stage; and a powered run stays
 // hash-for-hash deterministic.
 // Slice 3's laws (checks 18-22): law 4 — "clear it once and it starts over,
-// harder" — the measured escalation ladder (×1.06/act, cap ×1.3: the stage's
-// needle geometry budgets no more), the authored watch order (one ledge per
-// act, west to east, seed-independent), the bar SPANNING the escalation
-// (twelve acts, zero hits, determinism across the restarts), the restart's
-// loop event, and the level law in both directions (the ground runner ignores
-// a watch it cannot be touched by; the climber — and the torch — do not).
+// harder" — the measured escalation ladder (×1.06/act), the authored watch
+// order (one ledge per act, west to east, seed-independent), the bar
+// SPANNING the escalation (twelve acts, zero hits, determinism across the
+// restarts), the restart's loop event, and the level law in both directions
+// (the ground runner ignores a watch it cannot be touched by; the climber —
+// and the torch — do not).
+// Slice 4's laws (check 23): the ramp unlocks — the cap rises ×1.3 → ×1.5 and
+// the tiers past the sixth ride per-tier authored ground watches (the literal
+// tables, seed-independent; the ledges hold; act 1 untouched); the speed
+// ladder runs to the new cap; and the twelve-act zero-hit bar spans the new
+// ramp (the probe sweep that set each table is on #7417).
 
-import { makeGame, step, stateHash, publicState, loopMult, CFG, STAGE } from '../src/games/ArmorOptional/sim.js'
+import { makeGame, step, stateHash, publicState, loopMult, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
 import { Report } from './lib/harness.mjs'
 
@@ -400,9 +405,13 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×1.3 from act 6 — the measured ceiling',
-        loopMult(5) === 1.3 && loopMult(9) === 1.3 && dxOver(5) === 6.5 && dxOver(9) === 6.5,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} dx=${dxOver(5)}/${dxOver(9)}`)
+    r.check('escalation: the cap holds at ×1.5 from act 10 — slice 4 unlocked it',
+        loopMult(5) === 1.3 && loopMult(9) === 1.5 && loopMult(13) === 1.5 &&
+        dxOver(5) === 6.5 && dxOver(9) === 7.5 && dxOver(13) === 7.5,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult13=${loopMult(13)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(13)}`)
+    r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
+        dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
+        `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
 }
 
 // ---------- 19. the second watch: authored order, seed-independent ----------
@@ -426,8 +435,9 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 {
     // the attract demo loops forever, so the bar must span the ramp: the
     // planner clears act after escalated act with the ledger never touched.
-    // The ×1.4 sweep broke at the stage's landing/fall corridors; ×1.3 is the
-    // measured ceiling and this run is its proof (probes: /tmp/forge slice3).
+    // Slice 4 widened the ramp (cap ×1.5, per-tier authored watches) — this
+    // bar now spans the NEW ladder; each tier's table was measured at its
+    // exact march first (the probe sweep is on #7417).
     const RUN = 8600
     const MARKS = [999, 2999, 4999, 6999, 8599]
     const run = () => {
@@ -496,6 +506,55 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('level law: the torch bites the watch on its ledge',
         gs3.spikers[6].alive === false && gs3.kills === 1 && gs3.score === 150 && gs3.torch === null,
         `alive=${gs3.spikers[6].alive} kills=${gs3.kills} score=${gs3.score}`)
+}
+
+// ---------- 23. slice 4: the per-tier authored watches — literal, seed-independent ----------
+{
+    // the ground/ledge seats of an act as literal strings — the table audit
+    const ground = (loop, seed = 1) => makeGame({ seed, loop }).spikers
+        .filter((s) => s.y === undefined)
+        .map((s) => `${s.x}[${s.x0}-${s.x1}]`)
+    const ledgeSeats = (loop, seed = 1) => makeGame({ seed, loop }).spikers
+        .filter((s) => s.y !== undefined)
+        .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
+    const lit = (t) => t.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
+    const authoredGround = STAGE.spikers.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
+
+    r.check('slice 4: the resolver — acts 1-6 and act 9 ride the authored stage',
+        tierSpikers(0) === null && tierSpikers(5) === null && tierSpikers(8) === null &&
+        tierSpikers(6) === TIER_TABLES[6] && tierSpikers(7) === TIER_TABLES[7] &&
+        tierSpikers(9) === TIER_TABLES[9] && tierSpikers(13) === TIER_TABLES[9],
+        `t8=${tierSpikers(8)} capTier=${tierSpikers(13) === TIER_TABLES[9]}`)
+    r.check("slice 4: act 7's pair is literal — S2 shortens, S4 lengthens",
+        JSON.stringify(ground(6)) === JSON.stringify(lit(TIER_TABLES[6])) &&
+        ground(6)[1] === '384[352-422]' && ground(6)[3] === '626[600-672]',
+        ground(6).join(' '))
+    r.check("slice 4: act 8's pullback is literal — S4's east end retreats",
+        ground(7)[3] === '626[600-656]' && ground(7)[1] === '384[352-430]',
+        ground(7).join(' '))
+    r.check('slice 4: the cap tier is literal — the last sentry paces the gate',
+        ground(9)[4] === '704[680-744]' && ground(13)[4] === '704[680-744]',
+        `${ground(9)[4]} / ${ground(13)[4]}`)
+    r.check('slice 4: the untouched needles stay authored',
+        ground(6)[0] === '150[118-186]' && ground(6)[2] === '476[448-524]' &&
+        ground(6)[4] === '704[680-736]' && ground(7)[0] === '150[118-186]' &&
+        ground(9)[0] === '150[118-186]',
+        ground(6).join(' '))
+    r.check('slice 4: the tables are authored, never rolled — seed-independent',
+        JSON.stringify(ground(6, 7)) === JSON.stringify(ground(6, 99)) &&
+        JSON.stringify(ground(7, 7)) === JSON.stringify(ground(7, 1)) &&
+        JSON.stringify(ground(9, 42)) === JSON.stringify(ground(9, 1)),
+        `s7=${ground(6, 7).join(' ')}`)
+    r.check('slice 4: the ledge watches hold across the tiers — ground-only authoring',
+        JSON.stringify(ledgeSeats(6)) === JSON.stringify(['222@142[200-244]', '444@138[420-468]', '660@142[640-680]']) &&
+        JSON.stringify(ledgeSeats(7)) === JSON.stringify(ledgeSeats(6)) &&
+        JSON.stringify(ledgeSeats(9)) === JSON.stringify(ledgeSeats(6)),
+        ledgeSeats(6).join(' '))
+    r.check('slice 4: act 1 is untouched by the tiers — and so is act 9',
+        JSON.stringify(ground(0)) === JSON.stringify(authoredGround) &&
+        JSON.stringify(ground(8)) === JSON.stringify(authoredGround) &&
+        ledgeSeats(0).length === 0,
+        ground(0).join(' '))
 }
 
 r.exit()
