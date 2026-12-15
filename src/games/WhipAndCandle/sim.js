@@ -175,6 +175,29 @@ export const THROW_TICKS = 14              // the body-locked throw pose
 export const NICHE = { x: 208, y: 132 }       // the cracked sconce, on the ledge
 export const GLASS_TICKS = 420                // one flip: ~7 world-seconds of slow
 
+// ── Slice 7: THE HOUR CHAPEL ────────────────────────────────────────────────
+// Behind the broken sconce a way opens into a chapel of spent time. There the
+// torch clock holds its breath and the chapel's own glass runs: BONUS_TICKS
+// until the moment is spent. Six time-candles stand in it — each one broken
+// hands BONUS_REFUND seconds back (uncapped: the sand may run over), and
+// clearing all six before the glass empties pays the seconds left at
+// BONUS_SECOND_PRICE apiece. The door is an EDGE-PRESS of right at the niche
+// arch: holding right never opens it (the planner's route holds right through
+// the band). The chapel is optional — the autopilot's route never enters it,
+// and the throne room below stays untouched.
+export const BONUS_TICKS = 40 * 60            // the chapel glass: 40 world-seconds
+export const BONUS_REFUND = 5 * 60            // one candle given back: 5 seconds
+export const BONUS_CANDLE_SCORE = 100         // the same promise as any candle
+export const BONUS_SECOND_PRICE = 25          // per second left, on the clear
+export const BONUS_SPAWN_X = 34               // arriving from the Gate Hall ledge
+export const BONUS_EXIT_X = 26                // the way back (hold left)
+export const BONUS_DOOR = { l: 211, r: 216 }  // the niche arch band, room 0
+export const BONUS_RETURN_X = 209             // where you come back to: the ledge, by the niche
+export const BONUS_CANDLES = [
+    { x: 64, y: 176 }, { x: 100, y: 176 }, { x: 136, y: 176 },
+    { x: 172, y: 176 }, { x: 208, y: 176 }, { x: 128, y: 146 },
+]
+
 // The foes, by kind. Module-level (never inside gs) so the sim state stays
 // JSON-safe for snapshot/restore. `halls` marks the foe whose crumble banks
 // the both-halls milestone (the ledger's 1650); the run's finish belongs to
@@ -252,16 +275,23 @@ export function makeGame() {
         candle: { x: CANDLE.x, y: CANDLE.y, alive: true },
         ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
         niche: { x: NICHE.x, y: NICHE.y, alive: true, room: 0 },
+        bonus: {                              // the Hour Chapel (room 3) — always
+            clock: BONUS_TICKS,               // initialized, JSON-safe, audited
+            candles: BONUS_CANDLES.map(c => ({ x: c.x, y: c.y, alive: true })),
+            done: false,                      // sealed once cleared or spent
+            result: null,                     // 'cleared' | 'spent'
+            paid: 0,                          // seconds-price banked on the clear
+        },
         glass: 0,                        // hourglass charges banked (flips left)
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
         axes: [],                         // { x, y, vx, vy, spin }
         daggers: [],                      // { x, y, vx } — the keeper's thrown steel
-        room: 0,                          // 0 = Gate Hall, 1 = Vigil Hall
+        room: 0,                          // 0 = Gate Hall, 1 = Vigil Hall, 2 = throne, 3 = Hour Chapel
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
-        prevA: false, prevB: false, prevUp: false,
+        prevA: false, prevB: false, prevUp: false, prevRight: false,
         stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0 },
         _hitSet: null,
     }
@@ -296,16 +326,17 @@ function killPlayer(gs, reason) {
 
 function respawn(gs) {
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.x = gs.room === 3 ? BONUS_SPAWN_X : gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0
     p.facing = 1; p.onGround = true
     p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
     // the hall you died in resets its foe — unless the foe is already dead
-    // (a kill stands; deadT keeps counting toward the win)
+    // (a kill stands; deadT keeps counting toward the win). The Hour Chapel
+    // keeps no foe: nothing to reset, and nothing that could slay you there.
     if (gs.room === 2) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
-    } else {
+    } else if (gs.room !== 3) {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
         if (foe.state !== 'dead') {
             const cfg = gs.room === 1 ? FOES.knight : FOES.skel
@@ -357,8 +388,26 @@ export function step(gs, input = {}) {
 
     // ---------------------------------------------------------- clock ----
     // The torch clock burns with the hall: a running glass halves it too.
-    if (!hallHold(gs)) gs.timeLeft--
-    if (gs.timeLeft <= 0 && !gs.trans && p.state !== 'dead') { gs._lastSrcX = null; killPlayer(gs, 'time') }
+    // The Hour Chapel is outside the keep's clock — while the keeper stands
+    // in the chapel the torch holds its breath.
+    if (!hallHold(gs) && gs.room !== 3) gs.timeLeft--
+    if (gs.timeLeft <= 0 && !gs.trans && p.state !== 'dead' && gs.room !== 3) { gs._lastSrcX = null; killPlayer(gs, 'time') }
+
+    // ------------------------------------------------- chapel clock ----
+    // The chapel's own glass runs while the keeper is in it — the hall-glass
+    // halves it too (the hall runs at half rate; the chapel with it). At zero
+    // the moment is spent: the traveler is returned to the ledge and the door
+    // seals behind them.
+    if (gs.room === 3 && !gs.bonus.done && !gs.trans && !hallHold(gs)) {
+        gs.bonus.clock--
+        if (gs.bonus.clock <= 0) {
+            gs.bonus.clock = 0
+            gs.bonus.done = true
+            gs.bonus.result = 'spent'
+            gs.events.push({ t: 'bonusspent' })
+            startDescent(gs, 0)
+        }
+    }
 
     // ------------------------------------------------------ transition --
     // Mid-descent: the clock runs, the world holds its breath. At the
@@ -367,9 +416,19 @@ export function step(gs, input = {}) {
     if (gs.trans) {
         gs.trans.t++
         if (gs.trans.t * 2 === DESCENT_TICKS) {
+            const from = gs.room
             gs.room = gs.trans.to
-            p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
-            p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
+            if (gs.room === 3) {
+                // into the chapel: arrive on its floor
+                p.x = BONUS_SPAWN_X; p.y = GROUND_Y
+            } else if (from === 3) {
+                // out of the chapel: back onto the Gate Hall ledge, by the niche
+                p.x = BONUS_RETURN_X; p.y = PLAT.y
+            } else {
+                p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
+                p.y = GROUND_Y
+            }
+            p.vx = 0; p.vy = 0; p.onGround = true
             p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
             gs.axes = []
             gs.daggers = []
@@ -377,7 +436,7 @@ export function step(gs, input = {}) {
             gs.events.push({ t: 'arrive', room: gs.room })
         }
         if (gs.trans.t >= DESCENT_TICKS) gs.trans = null
-        gs.prevA = !!input.a; gs.prevB = !!input.b; gs.prevUp = !!input.up
+        gs.prevA = !!input.a; gs.prevB = !!input.b; gs.prevUp = !!input.up; gs.prevRight = !!input.right
         return
     }
 
@@ -387,6 +446,7 @@ export function step(gs, input = {}) {
     const aHeld = !!input.a, bHeld = !!input.b
     const aEdge = aHeld && !gs.prevA
     const bEdge = bHeld && !gs.prevB
+    const rEdge = !!input.right && !gs.prevRight
 
     if (p.state === 'dead') {
         p.deadT++
@@ -398,7 +458,7 @@ export function step(gs, input = {}) {
             if (gs.lives <= 0) { gs.phase = 'lost'; gs.end = { reason: gs._endReason || 'slain' } }
             else respawn(gs)
         }
-        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up; gs.prevRight = !!input.right
         stepFoes(gs)
         stepProjectiles(gs)
         stepDaggers(gs)
@@ -412,7 +472,7 @@ export function step(gs, input = {}) {
         p.x += p.vx
         if (p.y >= GROUND_Y) { p.y = GROUND_Y; p.vy = 0; p.onGround = true }
         if (p.stateT >= HURT_TICKS) p.state = p.onGround ? 'idle' : 'air'
-        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up; gs.prevRight = !!input.right
         stepFoes(gs)
         stepProjectiles(gs)
         stepDaggers(gs)
@@ -440,7 +500,7 @@ export function step(gs, input = {}) {
                 gs.events.push({ t: 'stairend' })
             }
         }
-        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+        gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up; gs.prevRight = !!input.right
         stepFoes(gs)
         stepProjectiles(gs)
         stepDaggers(gs)
@@ -591,7 +651,17 @@ export function step(gs, input = {}) {
         if (n && n.alive && overlaps(r.x0, r.x1, r.y0, r.y1, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
             breakNiche(gs)
         }
-        if (gs.room === 2) {
+        if (gs.room === 3) {
+            // The chapel's law: the whip breaks time-candles and nothing else.
+            // Every candle in reach pays its second back — the glass is the
+            // prize, and the six spent candles are the toll.
+            for (let i = 0; i < gs.bonus.candles.length; i++) {
+                const tc = gs.bonus.candles[i]
+                if (tc.alive && overlaps(r.x0, r.x1, r.y0, r.y1, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
+                    breakTimeCandle(gs, i)
+                }
+            }
+        } else if (gs.room === 2) {
             // The Sovereign's law: steel rings off the robed body — the hood
             // hides the crown, and the crown is the only weak point. Bare
             // crown (exposed state) pays; anything else clangs. One answer
@@ -660,9 +730,19 @@ export function step(gs, input = {}) {
         // the hidden way down: the iron flame lights the stair below the
         // Vigil Hall's right edge. Plain wall without it — the audit knows.
         else if (gs.room === 1 && p.x >= DESCEND_R2_X && input.right && !gs.ironCandle.alive) startDescent(gs, 2)
+        // the chapel door: an EDGE-PRESS of right at the niche arch — the
+        // sconce broken, the chapel unspent, the keeper planted on the ledge.
+        // Holding right never opens it: the planner's route holds right
+        // through the band, and a held button is not an intention to enter.
+        else if (gs.room === 0 && !gs.niche.alive && !gs.bonus.done &&
+            p.x >= BONUS_DOOR.l && p.x <= BONUS_DOOR.r && Math.abs(p.y - PLAT.y) < 2 &&
+            rEdge && input.right) startDescent(gs, 3)
+        // the way back out of the chapel: hold left at the west wall. Always
+        // open — spent or cleared, the chapel keeps its door.
+        else if (gs.room === 3 && p.x <= BONUS_EXIT_X && input.left) startDescent(gs, 0)
     }
 
-    gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
+    gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up; gs.prevRight = !!input.right
     stepFoes(gs)
     stepProjectiles(gs)
     stepDaggers(gs)
@@ -687,7 +767,9 @@ function stepFoes(gs) {
     // only the foe of the room you are in acts; the other hall holds still
     if (gs.room === 0) stepFoe(gs, gs.skeleton, FOES.skel)
     else if (gs.room === 1) stepFoe(gs, gs.knight, FOES.knight)
-    else stepBoss(gs)
+    else if (gs.room === 2) stepBoss(gs)
+    // room 3 — the Hour Chapel keeps no foe: the glass is the only thing
+    // that moves there, and it moves on its own clock above.
 }
 
 function stepFoe(gs, foe, cfg) {
@@ -955,6 +1037,22 @@ function stepDaggers(gs) {
             breakNiche(gs)
             continue
         }
+        if (gs.room === 3) {
+            // the chapel: the keeper's steel breaks time-candles — the floor
+            // ones within its flat flight. No foe here to spend itself on,
+            // and the high candle out of reach stays the whip's alone.
+            let spent = false
+            for (let i = 0; i < gs.bonus.candles.length; i++) {
+                const tc = gs.bonus.candles[i]
+                if (tc.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
+                    breakTimeCandle(gs, i)
+                    spent = true
+                    break
+                }
+            }
+            if (!spent) keep.push(d)
+            continue
+        }
         if (gs.room === 2) {
             // the same law as the whip: the bare crown pays, the robed body
             // rings. A dagger spent on steel is a dagger gone.
@@ -1017,6 +1115,26 @@ function breakNiche(gs) {
     gs.events.push({ t: 'niche' })
 }
 
+// The chapel's promise: a time-candle hands its second back — BONUS_REFUND
+// seconds, uncapped (the sand may run over the original measure; the art
+// clamps the view). Six spent and the moment is paid: the seconds left on
+// the glass at BONUS_SECOND_PRICE apiece, banked once — the chapel keeps
+// its state, so the payment can never be farmed.
+function breakTimeCandle(gs, i) {
+    const tc = gs.bonus.candles[i]
+    tc.alive = false
+    gs.score += BONUS_CANDLE_SCORE
+    gs.bonus.clock += BONUS_REFUND
+    gs.events.push({ t: 'sandrefund', i })
+    if (gs.bonus.candles.every(c => !c.alive)) {
+        gs.bonus.done = true
+        gs.bonus.result = 'cleared'
+        gs.bonus.paid = Math.ceil(gs.bonus.clock / 60) * BONUS_SECOND_PRICE
+        gs.score += gs.bonus.paid
+        gs.events.push({ t: 'bonusclear', paid: gs.bonus.paid })
+    }
+}
+
 // CONTINUE — the run is not over while a life remains to be spent. The hall
 // you died in stands between you and the end: its foe returns at full, the
 // clock resets, score, hearts and the banked glass charge are kept. The
@@ -1030,13 +1148,14 @@ export function continueRun(gs) {
     gs.lives = LIVES
     gs.timeLeft = TIME_LIMIT
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.x = gs.room === 3 ? BONUS_SPAWN_X : gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
+    // the chapel keeps no foe — the same law as respawn above
     if (gs.room === 2) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
-    } else {
+    } else if (gs.room !== 3) {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
         if (foe.state !== 'dead') {
             const cfg = gs.room === 1 ? FOES.knight : FOES.skel
@@ -1080,6 +1199,10 @@ export function stateHash(gs) {
     put(gs.heart ? (gs.heart.x + (gs.heart.landed ? 1000 : 0)) : -1)
     put(gs.heart ? gs.heart.y : -1)
     put(gs.niche.alive ? 1 : 0)
+    put(gs.bonus.clock)
+    put(gs.bonus.done ? 1 : 0)
+    put(gs.bonus.candles.filter(c => c.alive).length)
+    put(gs.bonus.paid)
     put(gs.glass); put(gs.slowT)
     put(gs.glassdrop ? (gs.glassdrop.x + (gs.glassdrop.landed ? 1000 : 0)) : -1)
     put(gs.glassdrop ? gs.glassdrop.y : -1)
