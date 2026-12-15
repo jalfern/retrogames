@@ -286,38 +286,74 @@ const PaperboyGame = () => {
             // Flat by design (#186); the gate samples these columns.
             ctx.fillStyle = P.grass
             ctx.fillRect(-8, Y0, W + 16, H - Y0 + 16)
-            // hashed grass texture: tufts, daisies and shrubs scattered over
-            // the field so it stops reading as a void. Deterministic per world
-            // bucket (no flicker), painted under the road quads and props.
-            // Every colour is >24 RGB from P.grass — the paperplay gate skips
-            // them by design, so this can never move a band edge.
-            const B = 9
-            for (let b = Math.floor((gs.s - 24) / B); b * B < gs.s + LOOK; b++) {
-                for (let j = 0; j < 2; j++) {
-                    const h = Math.imul(b * 3 + j, 2654435761) >>> 0
-                    const side = h & 1 ? 1 : -1
-                    const x = side * (70 + (h >>> 1) % 46)
-                    const ds = b * B + ((h >>> 7) % B) - gs.s
-                    if (ds < -24 || ds > LOOK) continue
-                    const [ux, uy, uk] = proj(x, ds)
-                    const u = Math.max(1, Math.round(uk * 1.5))
-                    const kind = h % 3
-                    if (kind === 0) {
-                        ctx.fillStyle = P.grassLo
-                        ctx.fillRect(Math.round(ux - u), Math.round(uy - u), u * 2 + 1, u)
-                        ctx.fillRect(Math.round(ux), Math.round(uy - u * 2), u, u * 2)
-                    } else if (kind === 1) {
-                        ctx.fillStyle = P.grassHi
-                        ctx.fillRect(Math.round(ux), Math.round(uy - u * 2), 1, u * 2)
-                        ctx.fillStyle = P.flower
-                        ctx.fillRect(Math.round(ux - u), Math.round(uy - u * 3), u * 2 + 1, u * 2)
-                    } else {
-                        ctx.fillStyle = P.grassLo
-                        ctx.fillRect(Math.round(ux - u * 2), Math.round(uy - u * 2), u * 4 + 1, u * 2 + 1)
-                        ctx.fillStyle = P.grassHi
-                        ctx.fillRect(Math.round(ux - u * 2), Math.round(uy - u * 2), u * 4 + 1, u)
-                    }
+            // Designed roadside verge (#7654 art pass). The old hashed
+            // scatter read as noise: random white and grey flecks over a flat
+            // void, every one of them stacked on the boy's own row behind him.
+            // Three planted layers instead, each anchored to a world slot
+            // (deterministic per slot — no flicker, no Math.random) and each a
+            // little deeper into the field, so the roadside recedes in
+            // designed depth instead of static:
+            //   verge tufts every 14u at the kerb edge — a three-blade fan,
+            //   the light tip on the middle blade;
+            //   daisy clusters every 45u — staggered stems, square heads,
+            //   a gold centre on the tallest;
+            //   shrub mounds every 63u at the outer edge — a stepped pyramid,
+            //   the field's treeline in miniature.
+            // They ride the road's own extrapolating projection (vproj), so
+            // detail runs past the boy to the canvas foot exactly where the
+            // asphalt does. Rects only — no arcs, no AA: every painted pixel
+            // is a flat palette key. All four keys (grassLo, grassHi, flower,
+            // stripe) sit >24 RGB from P.grass in every theme, so the paperplay
+            // gate skips them by design and the field underneath stays flat
+            // (#186). Painted under the road quads and props.
+            const vproj = (x, ds) => { const t = Math.min(1, ds / LOOK); const k = kAt(t) * Z; return [128 + x * k, yAt(t), k] }
+            for (let i = Math.floor((gs.s - 36) / 14); i * 14 < gs.s + LOOK; i++) {
+                const ds = i * 14 - gs.s
+                if (ds < -36 || ds > LOOK) continue
+                const [ux, uy, uk] = vproj((i % 2 ? 1 : -1) * (71 + (i % 3) * 4), ds)
+                const bw = Math.max(1, Math.round(uk))
+                const bx = Math.round(ux), by = Math.round(uy)
+                const bh = (f) => Math.max(1, Math.round(f * uk))
+                ctx.fillStyle = P.grassLo
+                ctx.fillRect(bx - Math.round(2 * uk), by - bh(2.5), bw, bh(2.5))
+                ctx.fillRect(bx + Math.round(2 * uk) - bw + 1, by - bh(3.5), bw, bh(3.5))
+                ctx.fillRect(bx - ((bw / 2) | 0), by - bh(4.5), bw, bh(4.5))
+                ctx.fillStyle = P.grassHi
+                ctx.fillRect(bx - ((bw / 2) | 0), by - bh(4.5), bw, 1)
+            }
+            for (let ci = Math.floor((gs.s - 36) / 45); ci * 45 < gs.s + LOOK; ci++) {
+                const ds = ci * 45 + 12 - gs.s
+                if (ds < -36 || ds > LOOK) continue
+                const [ux, uy, uk] = vproj((ci % 2 ? -1 : 1) * (86 + (ci % 3) * 7), ds)
+                const bx = Math.round(ux), by = Math.round(uy)
+                const sw = Math.max(1, Math.round(0.8 * uk))
+                const hs = Math.max(1, Math.round(2 * uk))
+                const off = Math.round(4 * uk)
+                const daisy = (dx, f) => {
+                    const h = Math.max(1, Math.round(f * uk))
+                    ctx.fillStyle = P.grassLo
+                    ctx.fillRect(bx + dx - ((sw / 2) | 0), by - h, sw, h)
+                    const hx = bx + dx - ((hs / 2) | 0), hy = by - h - hs + 1
+                    ctx.fillStyle = P.flower
+                    ctx.fillRect(hx, hy, hs, hs)
+                    return [hx, hy]
                 }
+                daisy(-off, 3)
+                daisy(off, 3.5)
+                const [mx, my] = daisy(0, 5)
+                if (hs >= 2) { ctx.fillStyle = P.stripe; ctx.fillRect(mx + ((hs / 2) | 0), my + ((hs / 2) | 0), 1, 1) }
+            }
+            for (let si = Math.floor((gs.s - 36) / 63); si * 63 < gs.s + LOOK; si++) {
+                const ds = si * 63 + 30 - gs.s
+                if (ds < -36 || ds > LOOK) continue
+                const [ux, uy, uk] = vproj((si % 2 ? 1 : -1) * (102 + (si % 4) * 9), ds)
+                const bx = Math.round(ux), by = Math.round(uy)
+                const u = Math.max(1, Math.round(2 * uk))
+                ctx.fillStyle = P.grassLo
+                ctx.fillRect(bx - 3 * u, by - 2 * u, 6 * u, 2 * u)
+                ctx.fillRect(bx - 2 * u, by - 4 * u, 4 * u, 2 * u)
+                ctx.fillStyle = P.grassHi
+                ctx.fillRect(bx - u, by - 5 * u, 2 * u, u)
             }
             // haze wash over the treeline band — atmosphere, not paint
             const wash = ctx.createLinearGradient(0, Y0 - 16, 0, Y0 + 8)
