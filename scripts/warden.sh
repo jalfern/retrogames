@@ -225,6 +225,10 @@ main() {
     # same closure rule, same fail-open shape.
     git -C "$REPO" show origin/main:scripts/lib/laneNames.mjs > "$LOG_DIR/lib/laneNames.mjs" 2>/dev/null \
         || cp "$REPO/scripts/lib/laneNames.mjs" "$LOG_DIR/lib/laneNames.mjs" 2>/dev/null || true
+    # #7557: lanes.mjs imports lib/squads.mjs — same closure rule, same
+    # fail-open shape. Missing on old mains = harmless (no import there).
+    git -C "$REPO" show origin/main:scripts/lib/squads.mjs > "$LOG_DIR/lib/squads.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lib/squads.mjs" "$LOG_DIR/lib/squads.mjs" 2>/dev/null || true
     LANE_TABLE=""
     if [[ -s "$LOG_DIR/lanes-bin.mjs" && -s "$LOG_DIR/lib/lanes.mjs" ]]; then
         # </dev/null: a pre-step-2 bin ignores --lane-table and reads stdin —
@@ -673,6 +677,24 @@ main() {
         fi
         TARGET=${A_TARGET:-}
         log "lane plan: ladder=${LADDER:-?} a=${A_TARGET:-none} b=${B_TARGET:-none} c=${C_TARGET:-none} d=${D_TARGET:-none} e=${E_TARGET:-none} qb=$B_LOADED qsq=$QA_STUDIO_QUEUE qmq=$QA_MINI_QUEUE qmf=$QA_MINI_FLAGSHIP qm2q=$QA_MINI2_QUEUE qm2f=$QA_MINI2_FLAGSHIP sup=$STUDIO_UP mup=$MINI_UP"
+        # #7557 item 6: squad lanes whose squad shelf was empty fell back to
+        # the default queue — the pulse says so, so a dry squad never reads
+        # as a dead factory (the director's slices end the fallback).
+        if [[ -n "${SQUAD_FALLBACK:-}" ]]; then
+            log "squad-dry: ${SQUAD_FALLBACK} — squad shelf empty, fell back to the default queue until the director files slices"
+        fi
+        # #7557 item 5: every squad that exists in this checkout, its lanes
+        # and its open squad:<game> count. A diagnostic line: fail-open, it
+        # never stops the tick.
+        if [[ -d "$REPO/scripts/squads" ]]; then
+            for sq_f in "$REPO/scripts/squads"/*.json; do
+                [[ -e "$sq_f" ]] || continue
+                sq_game=$(jq -r '.game // empty' "$sq_f" 2>/dev/null)
+                sq_lanes=$(jq -r '(.lanes // []) | join(",")' "$sq_f" 2>/dev/null)
+                sq_open=$(gh issue list -R "$GH" -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
+                log "squad: ${sq_game:-?} on ${sq_lanes:-?} — ${sq_open:-?} open squad:${sq_game} issue(s)"
+            done
+        fi
     fi
 
     key_dead() {   # $1 = lane id — does that lane's newest session log carry a

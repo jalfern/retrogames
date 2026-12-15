@@ -59,6 +59,7 @@
 // plan only avoids the wasted race.
 
 import { namesSettled } from './settled.mjs'
+import { squadOfIssue, titleSquadSlug } from './squads.mjs'
 
 export const OWNER = 'jalfern'
 
@@ -150,8 +151,26 @@ const byAge = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.cre
 // listed game are held (see settledHold): paused holds everything but a
 // jalfern `steer`; settled holds everything but a real player `feedback` bug
 // and a `steer`. Held issues stay open, skipped where they sit.
-export function builderLadder(issues, { owner = OWNER, settled = [] } = {}) {
-    const ok = (issues || []).filter((i) => isOpenIssue(i) && !parked(i) && !qaHeld(i) && !manualHeld(i) && !settledHold(i, settled, owner))
+// squads + lane (#7557): the fence. A lane in a squad gets ONLY that squad's
+// `squad:<game>` issues — the same tier order, the same hold rules, the squad
+// filter applied first (a `squad:<game>` player `feedback` bug is squad work,
+// item 2). A lane outside every squad never sees squad-labeled issues: the
+// squad's game is the squad's to plan, scout and polish. lane omitted (or
+// squads empty) = the unfenced whole-queue ladder, pre-#7557 exactly.
+export function builderLadder(issues, { owner = OWNER, settled = [], squads = [], lane = null } = {}) {
+    let pool = issues || []
+    if (lane != null && squads.length) {
+        const sq = squads.find((s) => s.lanes.includes(lane))
+        // Two carriers (#7557 item 2): the `squad:<game>` label (warden
+        // triage labels what it can at arrival) and the game the TITLE
+        // names — an unlabeled player report titled "Grind City: flicker"
+        // is squad work the moment the squad exists.
+        const isSquadWork = (i, list) => squadOfIssue(i, list) != null || titleSquadSlug(i.title, list) != null
+        pool = sq
+            ? pool.filter((i) => isSquadWork(i, [sq]))
+            : pool.filter((i) => !isSquadWork(i, squads))
+    }
+    const ok = pool.filter((i) => isOpenIssue(i) && !parked(i) && !qaHeld(i) && !manualHeld(i) && !settledHold(i, settled, owner))
     const isB = (i) => has(i, 'building')
     const steer = (i) => has(i, 'steer') && i.user && i.user.login === owner
     const tier = [...ok.filter(isB),
@@ -186,18 +205,52 @@ export function builderLadder(issues, { owner = OWNER, settled = [] } = {}) {
 // still fixed — #6178's builder feedback rung and QA's feedback-first both
 // reach it).
 // freeE (#7255) = the same fact for the third M5 slot, on trial.
-export function lanePlan({ issues = [], owner = OWNER, settled = [], freeA = false, freeB = false, bLoaded = true, freeC = false, freeD = false, freeE = false, studioUp = true, miniUp = true } = {}) {
-    const ladder = builderLadder(issues, { owner, settled })
-    const rest = ladder.slice()
+// squads (#7557): parsed scripts/squads/*.json entries. A lane in a squad
+// plans ONLY that squad's `squad:<game>` issues (player `feedback` bugs on
+// the game included — item 2 routes them to the squad); a lane outside every
+// squad never plans them. Squad issues leave the QA lanes' feedback/queue
+// counts too, so no QA lane is kicked at a squad game. A squad lane whose
+// squad shelf is empty falls back to the default queue until brief 4's
+// director exists (#7557 item 6) — the fallback lanes come back as
+// squadFallback for the warden's pulse to name. squads=[] = today's ladder
+// exactly (the default forge is the default squad).
+export function lanePlan({ issues = [], owner = OWNER, settled = [], squads = [], freeA = false, freeB = false, bLoaded = true, freeC = false, freeD = false, freeE = false, studioUp = true, miniUp = true } = {}) {
+    const ladder = builderLadder(issues, { owner, settled, squads })
+    // #7557: per-lane ladders. #878 (never two lanes on one issue) holds
+    // across ladders: each free slot takes the first item of its OWN ladder
+    // that no earlier slot has taken. With no squads every ladder equals
+    // `ladder`, so this is the old shared-shift in a new shape.
+    const ladderFor = (lane) => builderLadder(issues, { owner, settled, squads, lane })
     const targets = { a: null, b: null, c: null, d: null, e: null }
-    if (freeA && rest.length) targets.a = rest.shift().number
-    if (freeB && bLoaded && rest.length) targets.b = rest.shift().number
-    if (freeC && rest.length) targets.c = rest.shift().number
-    if (freeD && rest.length) targets.d = rest.shift().number
-    if (freeE && rest.length) targets.e = rest.shift().number
+    const used = new Set()
+    const squadFallback = []
+    const take = (lane, free) => {
+        if (!free) return
+        const pick = ladderFor(lane).find((i) => !used.has(i.number))
+        if (pick) { used.add(pick.number); targets[lane] = pick.number; return }
+        // #7557 item 6: a squad lane with no squad issue waits for the director
+        // (brief 4) — until then it falls back to the default queue, and the
+        // pulse says so. A non-squad lane whose ladder is empty simply takes
+        // nothing (the warden's never-dry covers it).
+        const sq = squads.find((s) => s.lanes.includes(lane))
+        if (sq) {
+            const def = ladder.find((i) => !used.has(i.number))
+            if (def) { used.add(def.number); targets[lane] = def.number; squadFallback.push(lane) }
+        }
+    }
+    take('a', freeA)
+    take('b', freeB && bLoaded)
+    take('c', freeC)
+    take('d', freeD)
+    take('e', freeE)
     const kick = { a: targets.a != null, b: targets.b != null, c: targets.c != null, d: targets.d != null, e: targets.e != null }
 
-    const ok = issues.filter((i) => isOpenIssue(i) && !parked(i) && !manualHeld(i) && !settledHold(i, settled, owner))
+    // Squad issues are invisible to the QA lanes' shares (#7557 item 2): a
+    // squad game's feedback routes to the squad, so it must not kick a QA lane
+    // — by label OR by the game the title names (same two carriers as the
+    // builder fence above).
+    const ok = issues.filter((i) => isOpenIssue(i) && !parked(i) && !manualHeld(i) && !settledHold(i, settled, owner)
+        && squadOfIssue(i, squads) == null && titleSquadSlug(i.title, squads) == null)
     const feedbackFree = ok.filter((i) => has(i, 'feedback') && !qaHeld(i) && !has(i, 'building')).length
     const queueFree = ok.filter((i) => (has(i, 'game-queue') || has(i, 'next') || has(i, 'steer'))
         && !has(i, 'building') && !qaHeld(i)).length
@@ -223,6 +276,7 @@ export function lanePlan({ issues = [], owner = OWNER, settled = [], freeA = fal
     return {
         targets,
         kick,
+        squadFallback,
         qaStudioQueue,
         qaMiniQueue,
         qaMiniFlagship,

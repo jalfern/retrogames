@@ -19,6 +19,16 @@ n=${1:-}; slot=${2:-}; plan=${3:-}
 repo=jalfern/retrogames
 [ -n "$n" ] && [ -n "$slot" ] || { echo "usage: forge-claim.sh <issue> <slot a|b> \"<plan>\""; exit 2; }
 
+# #7557: the claim-time squad fence. A lane inside a squad claims only that
+# squad's issues (the item-6 fallback excepted — the gate checks the shelf),
+# and a `squad:<game>` issue is claimed only by the squad's lanes. The gate
+# fails open internally (a broken gate must not brick claims); REFUSE exits 1
+# here — the lane picks another item, same as a lost claim race.
+SG=$(node "$(dirname "$0")/squadgate.mjs" "$n" "$slot" 2>/dev/null) || SG=""
+case "$SG" in
+  REFUSE*) echo "$SG"; echo "Pick another item."; exit 1 ;;
+esac
+
 # newest live claim on the issue, either namespace, as "<lane-id> <minutes since
 # the newest liveness comment>" — same liveness rule as qa-claim.sh (#1234,
 # widened by #3072): ANY comment in the lane namespace extends the lock; only
