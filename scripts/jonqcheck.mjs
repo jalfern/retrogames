@@ -269,6 +269,13 @@ ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped ghost trail 
     '#3813: parseGaps drops the by-less CLOSED (#<n>) marker')
 ok(parseGaps('## Honest gaps\n- open one\n- shipped **CLOSED (no hash)** names nothing\n').length === 2,
     '#3813: CLOSED ( without a hash must not decline')
+// #7870: the SHIPPED twin — `**SHIPPED (#<n>)` — R-Type's evidence bullets ship
+// with it, and declining CLOSED (#N but not SHIPPED (#N phantom-kicked idle-kick
+// `KICK R-TYPE 0` onto shipped, README-documented work (duplicate report #7872).
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped evidence — **SHIPPED (#7730):** it shipped.\n').length === 1,
+    '#7870: parseGaps drops a SHIPPED (#<n>) marker')
+ok(parseGaps('## Honest gaps\n- open one\n- shipped **SHIPPED (no hash)** names nothing\n').length === 2,
+    '#7870: SHIPPED ( without a hash must not decline (#961 law intact)')
 // #6989: a named-unit closure — `CLOSED by slice 2`, `CLOSED by rung 46` —
 // names the unit that closed it even without a `#hash`. TIDAL RUSH's BAY
 // SERIES bullet (every clause struck or CLOSED by slice/rung N) phantom-
