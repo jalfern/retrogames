@@ -1,0 +1,271 @@
+#!/usr/bin/env node
+// DIRECTORCHECK — #7558's done-whens, one by one (#7558, brief 4/5):
+//
+//   "A check proves: a planning pass files no more than one slice per lane,
+//    no two open slices name the same code area, and the pass makes no
+//    game-code change."
+//
+//   1. the filing engine REFUSES a second open slice for one lane (fixture);
+//   2. the filing engine REFUSES a second open slice on one code area
+//      (fixture);
+//   3. the pass makes no game-code change, two ways:
+//      a. structural — scripts/director.mjs contains NO filesystem-write
+//         call at all; every write in the engine lives in lib/squadplan.mjs's
+//         store helpers, each rooted at the squad store directory;
+//      b. behavioral — a full pass (init → plan → slices → record) runs
+//         against a sandbox "repo" tree and a sandbox store; the repo tree
+//         must come back byte-identical and the store must hold only
+//         squad.json / PLAN.md / issues.json;
+//   4. the plan-file shape law holds both ways (a well-formed plan passes;
+//      a missing section, an unordered gap list, a lane without its slice or
+//      a non-rubric quality all fail);
+//   5. quality spellings fold to the rubric's canonical slugs;
+//   6. LIVE re-proof where a squad store exists (~/Dev/forge-squads or
+//      $FORGE_SQUADS, or --live to force): across every squad's open slices,
+//      no lane holds two and no area is named twice — the invariants against
+//      reality, not just the fixture;
+//   7. the GRIND CITY dry-run artifact (#7558's dry-run done-when): when the
+//      store carries it, its plan is valid and its first two gaps are rails
+//      and grinding, then a second level — Jon's order.
+//
+// The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
+// live proofs skip themselves when no store exists. Proven able to fail:
+// breaking `checkSliceInvariants`'s lane law turns 1 red — the session that
+// ships this check runs that mutation by hand and restores (LANES build
+// track, "prove it can fail once").
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+    QUALITIES, checkSliceInvariants, normalizeQuality, parsePlan, parseSliceMeta,
+    readFixtureIssues, renderSliceMeta, sliceMetaErrors,
+} from './lib/squadplan.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DIRECTOR = join(ROOT, 'scripts', 'director.mjs');
+const fails = [];
+const notes = [];
+const ok = (cond, what) => { if (!cond) fails.push(what); };
+
+// ---------- helpers ----------
+const run = (args, { cwd, env } = {}) => spawnSync(process.execPath, [DIRECTOR, ...args], {
+    encoding: 'utf8', cwd: cwd || ROOT, env: { ...process.env, ...(env || {}) }, timeout: 60000,
+});
+
+const VALID_PLAN = `# SQUAD PLAN — TEST CITY
+## Goal
+> The bar is the genre's best, judged on qualities, never likeness.
+— source: Jon, fixture
+## Gap list (ordered — index 0 is the next slice)
+1. rails read as decoration — make grinding a real part of the line (quality: tricks-and-combos, area: rails-and-grinding)
+2. one park only — a second level with its own lines (quality: park, area: level-geometry)
+## Lanes
+- no squad formed — lanes unassigned (dry-run)
+## Breadth (counted, not scored)
+levels: 1 · boards: 2 · riders: 1
+`;
+
+// A repo tree as one hash: every path + every file's bytes. A pass that
+// writes anything under the tree changes it.
+function treeHash(dir) {
+    const h = createHash('sha1');
+    const walk = (d) => {
+        for (const name of readdirSync(d).sort()) {
+            const p = join(d, name);
+            h.update(`${name}:`);
+            let isDir = true;
+            try { readdirSync(p); } catch { isDir = false; }
+            if (isDir) walk(p);
+            else h.update(readFileSync(p));
+        }
+    };
+    walk(dir);
+    return h.digest('hex');
+}
+
+// ---------- 4/5. pure shape laws (fixtures only — always run) ----------
+{
+    const good = parsePlan(VALID_PLAN);
+    ok(good.ok, `well-formed plan must pass, got: ${good.errors.join('; ')}`);
+    ok(good.gaps.length === 2 && good.gaps[0].quality === 'tricks-and-combos', 'gap tags must parse');
+    ok(good.breadth.levels === 1 && good.breadth.boards === 2 && good.breadth.riders === 1, 'breadth counts must parse');
+
+    ok(!parsePlan(VALID_PLAN.replace('## Breadth (counted, not scored)\nlevels: 1 · boards: 2 · riders: 1', '')).ok,
+        'a plan missing the Breadth section must fail');
+    const unordered = VALID_PLAN.replace(/^2\. one park/m, '3. one park');
+    ok(!parsePlan(unordered).ok, 'a gap list numbered 1,3 must fail (ordered)');
+    const laneNoSlice = VALID_PLAN.replace('(quality: park, area: level-geometry)', '(quality: park, area: level-geometry, lane: e)');
+    ok(!parsePlan(laneNoSlice).ok, 'a gap naming a lane with no slice must fail');
+    const sliceNoLane = VALID_PLAN.replace('(quality: park, area: level-geometry)', '(quality: park, area: level-geometry, slice: #1)');
+    ok(!parsePlan(sliceNoLane).ok, 'a gap naming a slice with no lane must fail');
+    const badQuality = VALID_PLAN.replace('quality: park', 'quality: vibes');
+    ok(!parsePlan(badQuality).ok, 'a non-rubric quality tag must fail');
+    const noQuote = VALID_PLAN.replace('> The bar is the genre\'s best, judged on qualities, never likeness.', 'The bar is good.');
+    ok(!parsePlan(noQuote).ok, 'a Goal without a quoted line must fail');
+    const noSource = VALID_PLAN.replace('— source: Jon, fixture', '');
+    ok(!parsePlan(noSource).ok, 'a Goal without a source line must fail');
+
+    ok(normalizeQuality('Tricks & Combos') === 'tricks-and-combos', '"Tricks & Combos" must fold');
+    ok(normalizeQuality('Speed and momentum') === 'momentum', '"Speed and momentum" must fold');
+    ok(normalizeQuality('feedback effects') === 'feedback-effects', '"feedback effects" must fold');
+    ok(normalizeQuality('breadth') === 'breadth', 'breadth must be a legal (counted) target');
+    ok(normalizeQuality('vibes') === null, 'a made-up quality must not fold');
+
+    const meta = parseSliceMeta(`body text\n\n${renderSliceMeta({ lane: 'e', quality: 'camera', area: 'camera rig' })}`);
+    ok(meta && meta.lane === 'e' && meta.quality === 'camera' && meta.area === 'camera rig', 'slice meta must round-trip');
+    ok(sliceMetaErrors({ lane: 'e' }).length === 2, 'meta missing quality+area must report both');
+    ok(sliceMetaErrors(null).length === 1, 'missing meta block must be reported');
+
+    const inv = checkSliceInvariants([
+        { number: 1, lane: 'e', area: 'rails' },
+        { number: 2, lane: 'e', area: 'camera' },
+    ]);
+    ok(inv.length === 1 && /two open slices/.test(inv[0]), 'the lane invariant must fire on a duplicate lane');
+    const inv2 = checkSliceInvariants([
+        { number: 1, lane: 'e', area: 'rails' },
+        { number: 2, lane: 'f', area: 'RAILS ' },
+    ]);
+    ok(inv2.length === 1 && /area/.test(inv2[0]), 'the area invariant must fire on a normalized duplicate area');
+    ok(checkSliceInvariants([{ number: 1, lane: 'e', area: 'rails' }, { number: 2, lane: 'f', area: 'camera' }]).length === 0,
+        'distinct lanes+areas must pass clean');
+}
+
+// ---------- 1/2/3. the engine, against a fixture store ----------
+const store = mkdtempSync(join(tmpdir(), 'directorcheck-store-'));
+const sandbox = mkdtempSync(join(tmpdir(), 'directorcheck-sandbox-'));
+const inputs = mkdtempSync(join(tmpdir(), 'directorcheck-inputs-'));
+try {
+    // a fake "repo" tree the pass must NEVER touch
+    mkdirSync(join(sandbox, 'src', 'games', 'FakeGame'), { recursive: true });
+    writeFileSync(join(sandbox, 'src', 'games', 'FakeGame', 'index.js'), '// fake game code\nexport const SHIP = 1;\n');
+    writeFileSync(join(sandbox, 'package.json'), '{"name":"fake-sandbox"}\n');
+    const before = treeHash(sandbox);
+
+    // 3a. structural: director.mjs carries no fs-write call; every write in
+    // the engine lives in squadplan.mjs's store helpers.
+    const directorSrc = readFileSync(DIRECTOR, 'utf8');
+    const WRITE_APIS = ['writeFileSync(', 'mkdirSync(', 'appendFileSync(', 'createWriteStream(', 'rmSync(', 'unlinkSync(', 'renameSync(', 'cpSync(', 'rmdirSync('];
+    for (const api of WRITE_APIS) {
+        ok(!directorSrc.includes(api), `director.mjs must contain no ${api.slice(0, -1)} call — writes belong to lib/squadplan.mjs's store helpers`);
+    }
+    const planSrc = readFileSync(join(ROOT, 'scripts', 'lib', 'squadplan.mjs'), 'utf8');
+    const segments = planSrc.split(/export function (\w+)/);
+    // segments: [pre, name1, body1, name2, body2, ...] — ANY function body
+    // carrying a write call must be one of the store helpers, no skips: a
+    // "pure" function that writes is exactly the violation to catch.
+    const STORE_WRITERS = new Set(['ensureStore', 'writeSquadJson', 'writePlan', 'writeFixtureIssues']);
+    for (let i = 1; i < segments.length; i += 2) {
+        const name = segments[i];
+        const body = segments[i + 1] || '';
+        for (const api of WRITE_APIS) {
+            if (body.includes(api)) ok(STORE_WRITERS.has(name), `squadplan.mjs write (${api.slice(0, -1)}) outside the store helpers — found in "${name}"`);
+        }
+    }
+
+    // 1. a slice for lane e files; a SECOND slice for lane e is refused.
+    const planFile = join(inputs, 'plan-input.md');
+    writeFileSync(planFile, VALID_PLAN);
+    const initR = run(['init', '--game', 'test-city', '--replan-hours', '4', '--store', store], { cwd: sandbox });
+    ok(initR.status === 0, `init must succeed: ${initR.stderr}`);
+    const planR = run(['plan', '--game', 'test-city', '--body-file', planFile, '--store', store], { cwd: sandbox });
+    ok(planR.status === 0, `plan must succeed: ${planR.stderr}`);
+    const s1 = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--title', 'SLICE TEST CITY: rails read as decoration', '--store', store, '--issues'], { cwd: sandbox });
+    ok(s1.status === 0 && /SLICE #\d+ filed/.test(s1.stdout), `first slice must file: ${s1.stdout}${s1.stderr}`);
+    const s2 = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'camera', '--area', 'camera-rig', '--title', 'SLICE TEST CITY: second for lane e', '--store', store, '--issues'], { cwd: sandbox });
+    ok(s2.status !== 0 && /refused/.test(s2.stderr), `a second open slice for lane e must be REFUSED, got status ${s2.status}: ${s2.stdout}${s2.stderr}`);
+
+    // 2. lane f files on a fresh area; the SAME area on lane g is refused.
+    const s3 = run(['slice', '--game', 'test-city', '--lane', 'f', '--quality', 'park', '--area', 'level-geometry', '--title', 'SLICE TEST CITY: a second level', '--store', store, '--issues'], { cwd: sandbox });
+    ok(s3.status === 0, `slice on a fresh area must file: ${s3.stdout}${s3.stderr}`);
+    const s4 = run(['slice', '--game', 'test-city', '--lane', 'g', '--quality', 'park', '--area', 'LEVEL geometry', '--title', 'SLICE TEST CITY: same area again', '--store', store, '--issues'], { cwd: sandbox });
+    ok(s4.status !== 0 && /refused/.test(s4.stderr), `a second open slice on one area must be REFUSED (normalized), got status ${s4.status}: ${s4.stdout}${s4.stderr}`);
+
+    // 3b. behavioral: the pass completes, the sandbox tree is byte-identical,
+    // and the store holds only its own files.
+    const recR = run(['record', '--game', 'test-city', '--store', store], { cwd: sandbox });
+    ok(recR.status === 0, `record must succeed: ${recR.stderr}`);
+    const after = treeHash(sandbox);
+    ok(before === after, 'a full planning pass must leave the repo tree byte-identical — the pass makes no game-code change');
+    const gameStore = join(store, 'test-city');
+    const storeFiles = readdirSync(gameStore).sort();
+    ok(JSON.stringify(storeFiles) === JSON.stringify(['PLAN.md', 'issues.json', 'squad.json']),
+        `the store must hold only its own files, got: ${storeFiles.join(', ')}`);
+    const fx = readFixtureIssues(gameStore);
+    ok(fx.issues.length === 2, `the fixture store must carry exactly the two filed slices, got ${fx.issues.length}`);
+    ok(fx.issues.every((i) => (i.labels || []).includes('squad:test-city')), 'every slice carries its squad label');
+
+    // status/context read the fixture store without gh.
+    const stR = run(['status', '--game', 'test-city', '--store', store, '--issues'], { cwd: sandbox });
+    ok(stR.status === 0 && /NOT-DUE/.test(stR.stdout), `status after record must read NOT-DUE: ${stR.stdout}${stR.stderr}`);
+    const ctxR = run(['context', '--game', 'test-city', '--store', store, '--issues'], { cwd: sandbox });
+    ok(ctxR.status === 0 && /OPEN SLICES/.test(ctxR.stdout) && /#9001/.test(ctxR.stdout), `context must digest the fixture slices: ${ctxR.stdout}${ctxR.stderr}`);
+    ok(/no critic yet/.test(ctxR.stdout), 'context must say so when no critic exists');
+
+    // an invalid plan never lands
+    const badPlanFile = join(inputs, 'bad-plan.md');
+    writeFileSync(badPlanFile, '# SQUAD PLAN — BAD\n## Goal\nno quote here\n');
+    const badR = run(['plan', '--game', 'test-city', '--body-file', badPlanFile, '--store', store], { cwd: sandbox });
+    ok(badR.status !== 0 && /invalid/.test(badR.stderr), `an invalid plan must be refused, got status ${badR.status}`);
+} finally {
+    rmSync(store, { recursive: true, force: true });
+    rmSync(sandbox, { recursive: true, force: true });
+    rmSync(inputs, { recursive: true, force: true });
+}
+
+// ---------- 6/7. live proofs where a store exists ----------
+const liveFlag = process.argv.includes('--live');
+const storeRoot = process.env.FORGE_SQUADS || join(process.env.HOME || '~', 'Dev', 'forge-squads');
+const gh = (args) => {
+    try {
+        return execFileSync('gh', ['api', ...args], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    } catch { return null; }
+};
+let liveGames = [];
+if (existsSync(storeRoot)) {
+    liveGames = readdirSync(storeRoot).filter((d) => existsSync(join(storeRoot, d, 'squad.json')));
+}
+if (liveFlag) ok(liveGames.length > 0, '--live asked for but no squad store exists');
+if (liveGames.length) {
+    for (const game of liveGames) {
+        const squad = JSON.parse(readFileSync(join(storeRoot, game, 'squad.json'), 'utf8'));
+        const label = `squad:${game}`;
+        const out = gh([`repos/jalfern/retrogames/issues?state=open&labels=${encodeURIComponent(label)}&per_page=100`]);
+        if (out === null) { notes.push(`live: gh unavailable for ${game} — live re-proof skipped for it`); continue; }
+        const slices = JSON.parse(out || '[]').map((i) => {
+            const m = parseSliceMeta(i.body) || {};
+            return { number: i.number, lane: m.lane || '?', area: m.area || '?' };
+        });
+        const violations = checkSliceInvariants(slices);
+        ok(violations.length === 0, `LIVE ${game}: ${violations.join('; ')}`);
+        notes.push(`live ${game}: ${slices.length} open slice(s), invariants hold`);
+        // 7. the GRIND CITY dry-run artifact (Jon's order, #7558 done-when)
+        if (game === 'grind-city') {
+            const planPath = join(storeRoot, game, 'PLAN.md');
+            if (!existsSync(planPath)) { fails.push('LIVE grind-city: the dry-run store has no PLAN.md'); continue; }
+            const planText = readFileSync(planPath, 'utf8');
+            const p = parsePlan(planText);
+            ok(p.ok, `LIVE grind-city: dry-run plan must be valid — ${p.errors.join('; ')}`);
+            if (p.gaps.length >= 2) {
+                const g0 = p.gaps[0].text.toLowerCase();
+                const g1 = p.gaps[1].text.toLowerCase();
+                ok(/rail|grind/.test(g0), `LIVE grind-city: the first gap must be rails and grinding (Jon's order), got "${p.gaps[0].text}"`);
+                ok(/level/.test(g1), `LIVE grind-city: the second gap must be a second level (Jon's order), got "${p.gaps[1].text}"`);
+            } else fails.push('LIVE grind-city: the dry-run plan needs at least two gaps (rails/grinding, then a second level)');
+        }
+    }
+} else if (!liveFlag) {
+    notes.push('live proofs skipped — no squad store at ' + storeRoot);
+}
+
+// ---------- verdict ----------
+for (const n of notes) console.log(`  · ${n}`);
+if (fails.length) {
+    console.error(`directorcheck: ${fails.length} failure(s):`);
+    for (const f of fails) console.error(`  ✗ ${f}`);
+    process.exit(1);
+}
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change)');

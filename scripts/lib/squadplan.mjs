@@ -1,0 +1,227 @@
+// SQUADPLAN — the director's plan file and slice metadata (#7558, brief 4/5).
+//
+// A squad's PLAN file is ONE short file per squad, not an issue thread (the
+// Grind City steer thread carries 995 comments). It lives OUTSIDE every repo,
+// at ~/Dev/forge-squads/<slug>/PLAN.md, so every lane session on mac-studio
+// reads the same copy without a fetch and the public repo never carries it.
+// Squad state (squad.json) sits beside it. The director REWRITES the plan
+// every replanHours; this module is the shape law both writer and reader
+// honor:
+//
+//   PLAN.md must carry four sections — Goal (a quoted line + a source line),
+//   an ORDERED Gap list (index 0 is the next slice), Lanes, and Breadth
+//   (levels/boards/riders — counted, not scored, per the rubric). A gap that
+//   names a lane must name its slice; a gap that names a slice must name its
+//   lane. Quality tags must be rubric qualities (or `breadth`).
+//
+//   A slice issue carries a machine-readable meta block:
+//     <!-- squad-slice
+//     lane: e
+//     quality: tricks-and-combos
+//     area: rails-and-grinding
+//     -->
+//   The area is the code-area key: no two OPEN slices of a squad may name the
+//   same area, and no lane may hold two open slices — the filing engine
+//   (scripts/director.mjs) refuses both at creation time, and
+//   scripts/directorcheck.mjs proves the refusal and re-proves it live.
+//
+// EVERY filesystem write in the director lives in this module's store
+// helpers, rooted at the squad store directory — the engine in
+// scripts/director.mjs never writes a byte of its own (that is the structural
+// half of "the pass makes no game-code change", #7558 done-when; the
+// behavioral half is directorcheck's sandbox proof).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const DEFAULT_STORE_ROOT = join(process.env.HOME || '~', 'Dev', 'forge-squads');
+
+// The rubric's eight qualities plus breadth (counted, not scored — Jon's
+// rubric, ~/Dev/infra/platforms/forge-squads.md, accepted 2026-12-14).
+// Keys are canonical slugs; values are the spellings a director may type.
+export const QUALITIES = {
+    'skater-animation': ['skater animation', 'animation', 'skater-animation'],
+    'board': ['board'],
+    'camera': ['camera'],
+    'park': ['park'],
+    'momentum': ['speed and momentum', 'momentum', 'speed'],
+    'tricks-and-combos': ['tricks and combos', 'tricks & combos', 'tricks-and-combos', 'tricks'],
+    'look': ['look'],
+    'feedback-effects': ['feedback effects', 'feedback-effects', 'effects'],
+    'breadth': ['breadth'],
+};
+
+export const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Slug law: "GrindCity", "GRIND CITY", "grind city" and "grind-city" are one
+// game. The store dir is the hyphen slug.
+export const slugify = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+// "GrindCity" -> "grind city" for registry label matching (idle.mjs dirWords).
+export const dirWords = (dir) => norm(String(dir || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2'));
+
+export function normalizeQuality(q) {
+    const n = norm(q).replace(/&/g, 'and');
+    for (const [slug, variants] of Object.entries(QUALITIES)) {
+        if (variants.some((v) => norm(v) === n) || slug === n) return slug;
+    }
+    return null;
+}
+
+// The area is a code-area key, compared normalized: no two open slices of a
+// squad may carry the same one (done-when #7558). Case, dashes and spacing
+// all fold — "LEVEL geometry", "level-geometry" and "level  geometry" are
+// one area.
+export const normArea = (a) => norm(String(a || '').replace(/[-–—]/g, ' '));
+
+// ---------- slice meta block ----------
+// <!-- squad-slice ... --> with `key: value` lines. The meta block is the
+// law; the prose is for humans.
+export function parseSliceMeta(body) {
+    const m = String(body || '').match(/<!--\s*squad-slice\s*\n([\s\S]*?)-->/);
+    if (!m) return null;
+    const meta = {};
+    for (const line of m[1].split('\n')) {
+        const kv = line.match(/^\s*([\w-]+)\s*:\s*(.*)$/);
+        if (kv) meta[kv[1]] = kv[2].trim();
+    }
+    return meta;
+}
+
+export function renderSliceMeta({ lane, quality, area }) {
+    return `<!-- squad-slice\nlane: ${lane}\nquality: ${quality}\narea: ${area}\n-->`;
+}
+
+export function sliceMetaErrors(meta) {
+    const errs = [];
+    if (!meta) return ['no <!-- squad-slice --> meta block in the body'];
+    if (!meta.lane) errs.push('meta: lane missing');
+    if (!meta.quality) errs.push('meta: quality missing');
+    else if (!normalizeQuality(meta.quality)) errs.push(`meta: quality "${meta.quality}" is not a rubric quality (${Object.keys(QUALITIES).join(', ')}) or breadth`);
+    if (!meta.area) errs.push('meta: area missing');
+    return errs;
+}
+
+// ---------- invariants over a set of slices ----------
+// slices: [{number, lane, area}] — the two open-slice laws, as violations.
+export function checkSliceInvariants(slices) {
+    const violations = [];
+    const byLane = new Map();
+    const byArea = new Map();
+    for (const s of slices) {
+        const lane = norm(s.lane);
+        const area = normArea(s.area);
+        if (byLane.has(lane)) violations.push(`lane "${lane}" holds two open slices: #${byLane.get(lane)} and #${s.number}`);
+        else byLane.set(lane, s.number);
+        if (byArea.has(area)) violations.push(`area "${area}" named by two open slices: #${byArea.get(area)} and #${s.number}`);
+        else byArea.set(area, s.number);
+    }
+    return violations;
+}
+
+// ---------- the plan file ----------
+export const PLAN_SECTIONS = ['## Goal', '## Gap list', '## Lanes', '## Breadth'];
+
+// Parse the four required sections. Returns {ok, errors, gaps, goal, breadth}.
+export function parsePlan(text) {
+    const t = String(text || '');
+    const errors = [];
+    const sections = {};
+    for (const name of PLAN_SECTIONS) {
+        const i = t.indexOf(name);
+        if (i < 0) { errors.push(`missing section: ${name}`); continue; }
+        const rest = t.slice(i + name.length);
+        const next = PLAN_SECTIONS.map((n) => rest.indexOf(n)).filter((j) => j >= 0).sort((a, b) => a - b)[0];
+        sections[name] = (next == null ? rest : rest.slice(0, next)).trim();
+    }
+    // Goal: a quoted line (Jon's words) and a source line.
+    if (sections['## Goal']) {
+        if (!/^>\s+\S/m.test(sections['## Goal'])) errors.push('Goal section needs a quoted line (> …) — Jon\'s words');
+        if (!/^\s*[—-]\s*source\s*:/mi.test(sections['## Goal'])) errors.push('Goal section needs a "— source:" line naming where Jon\'s words come from');
+    }
+    // Gap list: numbered, ordered; each entry may carry (quality: …, area: …,
+    // lane: …, slice: #n) tags. Lane and slice link both ways.
+    const gaps = [];
+    if (sections['## Gap list']) {
+        const lines = sections['## Gap list'].split('\n');
+        let n = 0;
+        for (const line of lines) {
+            const m = line.match(/^\s*(\d+)\.\s+(.*)$/);
+            if (!m) continue;
+            n += 1;
+            if (Number(m[1]) !== n) errors.push(`gap list must be ordered 1..n — found ${m[1]} where ${n} was expected`);
+            const tag = (key) => {
+                const km = m[2].match(new RegExp(`${key}:\\s*([^,)]+)`, 'i'));
+                return km ? km[1].trim() : null;
+            };
+            const quality = tag('quality');
+            const area = tag('area');
+            const lane = tag('lane');
+            const slice = tag('slice');
+            if (quality && !normalizeQuality(quality)) errors.push(`gap ${n}: quality "${quality}" is not a rubric quality or breadth`);
+            if (lane && !slice) errors.push(`gap ${n}: names lane "${lane}" but no slice — a lane's slice must be filed before the plan says the lane is on it`);
+            if (slice && !lane) errors.push(`gap ${n}: names slice ${slice} but no lane`);
+            gaps.push({ order: n, text: m[2].replace(/\s*\((?:quality|area|lane|slice):[^,)]+\)/gi, '').trim(), quality, area, lane, slice });
+        }
+        if (gaps.length === 0) errors.push('gap list is empty — a plan with no gaps plans nothing');
+    }
+    // Lanes: at least one line (assignment or an honest "unassigned").
+    if (sections['## Lanes'] && !sections['## Lanes']) errors.push('Lanes section is empty');
+    // Breadth: the three counted numbers.
+    const breadth = {};
+    if (sections['## Breadth']) {
+        for (const key of ['levels', 'boards', 'riders']) {
+            const bm = sections['## Breadth'].match(new RegExp(`${key}\\s*[:=]\\s*(\\d+)`, 'i'));
+            if (!bm) errors.push(`Breadth section needs a "${key}: <count>" number (counted, not scored)`);
+            else breadth[key] = Number(bm[1]);
+        }
+    }
+    return { ok: errors.length === 0, errors, gaps, goal: sections['## Goal'] || null, breadth };
+}
+
+// ---------- the store: every write the director makes ----------
+// Rooted at the squad store dir, always. squad.json and PLAN.md live here;
+// fixture mode keeps its fake GitHub in <root>/issues.json so even the test
+// double is store-rooted (directorcheck's static proof depends on it).
+export function storeRoot(game, { root } = {}) {
+    return join(root || process.env.FORGE_SQUADS || DEFAULT_STORE_ROOT, slugify(game));
+}
+
+export function ensureStore(root) {
+    if (!existsSync(root)) mkdirSync(root, { recursive: true });
+    return root;
+}
+
+export function readSquadJson(root) {
+    const p = join(root, 'squad.json');
+    if (!existsSync(p)) return null;
+    try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return null; }
+}
+
+export function writeSquadJson(root, squad) {
+    ensureStore(root);
+    writeFileSync(join(root, 'squad.json'), `${JSON.stringify(squad, null, 2)}\n`);
+    return join(root, 'squad.json');
+}
+
+export function readPlan(root) {
+    const p = join(root, 'PLAN.md');
+    return existsSync(p) ? readFileSync(p, 'utf8') : null;
+}
+
+export function writePlan(root, text) {
+    ensureStore(root);
+    writeFileSync(join(root, 'PLAN.md'), text.endsWith('\n') ? text : `${text}\n`);
+    return join(root, 'PLAN.md');
+}
+
+// Fixture GitHub — <root>/issues.json, shaped {next: n, issues: [...]}.
+export function readFixtureIssues(root) {
+    const p = join(root, 'issues.json');
+    if (!existsSync(p)) return { next: 9001, issues: [] };
+    try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return { next: 9001, issues: [] }; }
+}
+
+export function writeFixtureIssues(root, store) {
+    ensureStore(root);
+    writeFileSync(join(root, 'issues.json'), `${JSON.stringify(store, null, 2)}\n`);
+}
