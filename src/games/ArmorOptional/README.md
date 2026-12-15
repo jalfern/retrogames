@@ -332,6 +332,21 @@ under [14], so the next rise authors [15].
   under [14] at the pinned ×2.02 march S3's ground needle clips the knight
   (tick 366, x≈518.1, minDy 10.5, identical across seeds) — the next rise
   authors [15] per the slice-4 law.
+- The pot laws, on top — **pots are a score surface, nothing else**. Four
+  smashable pots (x=90, 270, 540, 670) sit on the ground west of the gate
+  (the keeper's yard at x≥744 is unreachable — the boss phase clamps `k.x`).
+  A pot breaks on **player contact** (the knight walks or jumps into it), not
+  on the torch: engine law 1 holds — bells, spikers, the golem and both fiends
+  are the only targets in flight, and nothing else in the world is touched by
+  the torch. So the torch economy, the planner and the attract timeline stay
+  byte-identical. The pots drop **shards only** (`gift: null`): a protective
+  gift (spread/shield/invincible) would absorb the exact hits the proven-
+  geometry pins measure, and re-authoring those pins to fit pots would violate
+  fidelity-beats-provability. Shard-only keeps the knight's physics
+  power-independent (`k.vx`/`JUMP_V` never read `gs.power`), so the marches
+  stay byte-identical and every pin stays green. The pots consume no `nextRand`
+  (the gs.rng stream is untouched), and `stateHash` mixes the pot alive flags
+  but not the fx queue. Bells remain the only **item** surface.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -398,7 +413,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 136 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 143 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -494,8 +509,15 @@ npm run lint:armoroptional
   (The bells gave the platforms a reason to exist, the watches put them to
   work, and the bounds guard the gate approach — but the rampart is still
   one flat run.)
-- **The bells are the only item surface** — no hidden pots, candles or
-  secret walls; the original hides more than bells.
+- **The bells are the only item surface** — the polish pass added four hidden
+  smashable pots, but they are a SCORE surface, not an item surface, and that
+  is a law: the march path is proven geometry, so a gift pot there would be
+  smashed by the very runs whose hits it would absorb (the ×1.60 transfer law,
+  the ×1.78 thread), and 'spread' would rewrite the torch physics the planner
+  threads. The pots are authored shards-only — the knight's body breaks them,
+  the torch never does (law 1), no RNG is spent, and the bells stay the only
+  source of gifts. No candles or secret walls; the original hides more than
+  bells.
 - **The cast has no names** — beyond the attract copy, the strip cry, the
   gift lines and the act banners, the knight and the spikers are silent; the
   dialogue the issue asks for is unwritten.

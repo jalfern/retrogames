@@ -291,6 +291,14 @@ export function paintWorld(ctx, gs, tick, camX) {
         paintBell(ctx, b, camX, tick)
     }
 
+    // the clay pots (polish pass): the walkway's second item surface — the
+    // knight's body breaks them; cool clay under the moon, never a warm light
+    for (const p of gs.pots) {
+        if (!p.alive) continue
+        if (p.x < x0 - 16 || p.x > x1 + 16) continue
+        paintPot(ctx, p, camX, tick)
+    }
+
     // the dropped gifts — falling or settled, they glow until taken
     for (const ic of gs.icons) paintIcon(ctx, ic, camX, tick)
 
@@ -370,6 +378,39 @@ function paintBell(ctx, b, camX, tick) {
     if ((tick + b.x * 3) % 90 < 16) {
         ctx.fillStyle = '#f8f8b0'
         ctx.fillRect(bx + 2, topY + 6, 2, 2)
+    }
+}
+
+// The clay pot (polish pass): the walkway's second item surface, broken by
+// the knight's body — never by the torch (law 1). Muted moonlit clay: the
+// look page makes the torch flame the ONLY warm light on this rampart, so
+// the pot stays cool greyed terracotta and never competes with it. The
+// glint is the bell's own "break me" language, one step quieter.
+function paintPot(ctx, p, camX, tick) {
+    const sx = Math.round(p.x - camX)
+    const baseY = Math.round(p.y)        // the walkway line — the pot stands on it
+    const topY = baseY - CFG.POT_H       // 14 px up: rim, neck, belly, foot
+    // the silhouette — rim lip, neck, belly, lower body, foot
+    ctx.fillStyle = '#6e5f56'
+    ctx.fillRect(sx - 4, topY, 8, 2)
+    ctx.fillRect(sx - 2, topY + 2, 4, 2)
+    ctx.fillRect(sx - 4, topY + 4, 8, 6)
+    ctx.fillRect(sx - 3, topY + 10, 6, 3)
+    ctx.fillRect(sx - 2, topY + 13, 4, 1)
+    // moonlight from the west: one cool highlight column, one shadow column
+    ctx.fillStyle = '#8d7f74'
+    ctx.fillRect(sx - 4, topY + 4, 2, 6)
+    ctx.fillRect(sx - 3, topY + 10, 1, 3)
+    ctx.fillStyle = '#4a4038'
+    ctx.fillRect(sx + 3, topY + 4, 1, 6)
+    ctx.fillRect(sx + 2, topY + 10, 1, 3)
+    // the potter's band — a cool ring across the belly, the one non-clay note
+    ctx.fillStyle = '#576070'
+    ctx.fillRect(sx - 4, topY + 6, 8, 1)
+    // the glint — every 110 ticks a pale spark says "break me"
+    if ((tick + p.x * 5) % 110 < 14) {
+        ctx.fillStyle = '#c8d0e0'
+        ctx.fillRect(sx - 2, topY + 3, 1, 1)
     }
 }
 

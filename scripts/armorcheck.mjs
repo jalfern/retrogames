@@ -124,7 +124,7 @@
 // minDy 10.5 — identical across seeds; the next rise authors its own table
 // per the slice-4 law.
 
-import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
+import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
 import { Report } from './lib/harness.mjs'
 
@@ -1483,6 +1483,86 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('slice 14: the audit never trips — the ×1.96 thread is a clean C0 by construction',
         !A.auditSeen && !B.auditSeen,
         `auditSeen A=${A.auditSeen} B=${B.auditSeen}`)
+}
+
+// ---------- 34. the polish pass: the pots — a hidden SCORE surface, contact-broken ----------
+// The pots are the walkway's second surface, and they are SHARDS-ONLY by law:
+// the march path is proven geometry (the RUN bars, the ×1.60 transfer law, the
+// ×1.78 thread), and a gift pot there would be smashed by those very runs — a
+// protective gift absorbs the exact hit a pin measures, 'spread' rewrites the
+// torch physics the planner threads. So the contents are authored null, the
+// seed stream is never spent, and the march stays byte-identical. These checks
+// pin that law from both sides: the smash works through the sim's own step(),
+// and nothing about it can touch the torch economy, the planner, or the ledger.
+{
+    // the authored set: four pots, every one a shard (gift null), every one west
+    // of the gate (the boss phase clamps k.x ≥ EXIT_X, so the yard gets none) —
+    // a literal, seed-independent table, never rolled.
+    const lit = STAGE.pots.map((p) => `${p.x}:${p.gift}`).join(' ')
+    r.check('pots: the placement is authored — four shard pots, all west of the gate',
+        STAGE.pots.length === 4 && STAGE.pots.every((p) => p.gift === null && p.x < CFG.EXIT_X),
+        lit)
+    r.check('pots: the set is seed-independent — the same literal on every seed',
+        makeGame({ seed: 7 }).pots.map((p) => p.x).join(',') ===
+        makeGame({ seed: 42 }).pots.map((p) => p.x).join(',') &&
+        makeGame({ seed: 2024 }).pots.every((p) => p.gift === null))
+
+    // contact-break: the knight's body is the hammer. A REAL walk-in from the
+    // rampart head smashes the first pot (x=90, clear of every spiker band) and
+    // pays the shard bonus — the smash rides step(), never a shortcut.
+    const gs = makeGame({ seed: 1 })
+    const score0 = gs.score
+    let i = 0
+    for (; i < 300 && gs.pots[0].alive; i++) step(gs, { right: true })
+    r.check('pots: a walk-in smashes the first pot and pays the shards',
+        !gs.pots[0].alive && gs.score === score0 + CFG.POT_SCORE &&
+        gs.fx.some((f) => f.t === 'potbreak'),
+        `alive=${gs.pots[0].alive} +${gs.score - score0} ticks=${i}`)
+
+    // the vertical band is the feet: a jump arcs CLEAN over a pot, so the
+    // walkway keeps its rhythm — the pot is never a blocker or a catch.
+    const gj = makeGame({ seed: 1 })
+    gj.k.x = gj.pots[0].x
+    gj.k.y = CFG.GROUND_Y - 40          // airborne, well clear of the 14px band
+    gj.k.onGround = false
+    gj.k.vy = -2
+    step(gj, {})
+    r.check('pots: a jump arcs clean over — the band reads the feet, not the rim',
+        gj.pots[0].alive && Math.abs(gj.pots[0].y - gj.k.y) >= CFG.POT_HIT_H,
+        `dy=${Math.abs(gj.pots[0].y - gj.k.y).toFixed(1)} alive=${gj.pots[0].alive}`)
+
+    // law 1: the torch's bite reads spikers only — a thrown torch flies clean
+    // through a pot and it stands. The knight is cast west of the 9px band so
+    // the break, if any, could only have come from the torch itself.
+    const gt = makeGame({ seed: 1 })
+    gt.k.x = 75; gt.k.y = 190; gt.k.onGround = true; gt.k.facing = 1
+    step(gt, { b: true })
+    let t = 0
+    for (; t < 200 && gt.torch !== null; t++) step(gt, {})
+    r.check('pots: law 1 — the torch flies clean through; only the body breaks one',
+        gt.pots[0].alive, `torchSpent=${gt.torch === null} ticks=${t} potAlive=${gt.pots[0].alive}`)
+
+    // the harness/DEV shortcut obeys the same law: break a live pot once, then
+    // refuse a dead one and an out-of-range index — and spend no randomness
+    // (law 3: the smash never touches the seed stream, so every pin holds).
+    const gd = makeGame({ seed: 1 })
+    const rngBefore = gd.rng
+    const first = smashPotAt(gd, 0)
+    const again = smashPotAt(gd, 0)
+    const bad = smashPotAt(gd, 99)
+    r.check('pots: smashPotAt — a live pot breaks once, then the call refuses, no rng spent',
+        first === true && again === false && bad === false &&
+        !gd.pots[0].alive && gd.score === CFG.POT_SCORE && gd.rng === rngBefore,
+        `first=${first} again=${again} bad=${bad} score=${gd.score} rng ${rngBefore}->${gd.rng}`)
+
+    // the ledger is untouched: the pots ride the state hash (their alive flags
+    // are sim truth), so a smash changes the hash — the look is not the ledger.
+    const gh = makeGame({ seed: 1 })
+    for (let t = 0; t < 60; t++) step(gh, { r: 1 })
+    const hBefore = stateHash(gh)
+    smashPotAt(gh, 0)
+    r.check('pots: the hash covers the pots — a smash is sim truth, not just look',
+        stateHash(gh) !== hBefore)
 }
 
 r.exit()
