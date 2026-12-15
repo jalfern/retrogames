@@ -34,6 +34,11 @@ const TX = {
   grey: texNoise(256, 4, 101, PAL.grey, { freq: 2, mortar: 0.05 }),
   mech: texNoise(128, 4, 113, PAL.mech, { freq: 3, streak: 0.3 }),
   chand: texNoise(256, 4, 127, PAL.chand, { freq: 2 }),
+  // #7885 — the four grounds, each leaving its sky's hue family
+  selenG: texNoise(256, 4, 149, PAL.selenG, { freq: 2 }),
+  mechG: texNoise(128, 4, 151, PAL.mechG, { freq: 3, streak: 0.3 }),
+  chandG: texNoise(256, 4, 157, PAL.chandG, { freq: 2 }),
+  stoneG: texNoise(256, 4, 163, PAL.stoneG, { freq: 2, mortar: 0.05 }),
   shelf: texNoise(128, 3, 131, PAL.shelf, { freq: 2, streak: 0.4 }),
   strata: texNoise(256, 4, 137, PAL.grey, { freq: 2, strata: 0.55 }),
   pageR: texPages('red'),
@@ -825,7 +830,7 @@ const BUILDERS = {
     cflame.userData.flicker = true; cflame.userData.noPick = true
   },
   selenitic(g) {
-    terrainField(g, TX.selen, 'selenitic')
+    terrainField(g, TX.selenG, 'selenitic')
     seaPlane(g, 0.02, SEA_EXTENT, 0.25)
     moon(g, 26, 22, 30, 8, null, null)
     const glow0 = new THREE.PointLight(0x9fd8b0, 12, 70); glow0.position.set(0, 10, 0); g.add(glow0)
@@ -854,7 +859,7 @@ const BUILDERS = {
   selSound(g) {
     // camera at [0,1.7,-46], facing +z: the stone field recedes toward a
     // sealed gate in the cliff, the moon low on the right shoulder
-    terrainField(g, TX.selen, 'selSound')
+    terrainField(g, TX.selenG, 'selSound')
     seaPlane(g, 0.02, SEA_EXTENT, 0.2)
     moon(g, 5, 24, 8, 5.5, null, 'lookMoon')
     // the corridor walls: two green-black rock shoulders, striated like the
@@ -977,7 +982,7 @@ const BUILDERS = {
     tuft(g, -4.6, 9.38, -8, 1.2, 0x2f6a44); tuft(g, 3.6, 9.38, -9.5, 1, 0x2f6a44)
   },
   stoneship(g) {
-    terrainField(g, TX.grey, 'stoneship')
+    terrainField(g, TX.stoneG, 'stoneship')
     seaPlane(g, -0.3, SEA_EXTENT, 0.9)
     // a low grey ridge: the observatory sits on top and is the island's clear landmark
     rocks(g, TX.grey, [[0, 2, -14, 14, 4, 8, 0], [-10, 2, -8, 6, 4, 4, 0.4], [11, 2.4, -9, 5, 5, 4, -0.5]])
@@ -995,7 +1000,7 @@ const BUILDERS = {
   },
   stoneDeck(g) {
     // the moored ship on its swell, seen from the quarterdeck: the mast is the landmark
-    terrainField(g, TX.grey, 'stoneDeck')
+    terrainField(g, TX.stoneG, 'stoneDeck')
     seaPlane(g, -0.3, SEA_EXTENT, 0.9)
     rocks(g, TX.grey, [[0, 1.4, -16, 18, 3, 5, 0], [-11, 1.2, -4, 6, 3, 4, 0.3], [12, 1.5, -5, 5, 3.5, 4, -0.4]])
     const ship = new THREE.Group()
@@ -1025,7 +1030,7 @@ const BUILDERS = {
   },
   stoneObservatory(g) {
     // the dome on the ridge, reached by the rock stair off the ship's stern
-    terrainField(g, TX.grey, 'stoneObservatory')
+    terrainField(g, TX.stoneG, 'stoneObservatory')
     seaPlane(g, -1.5, SEA_EXTENT, 0.9)
     rocks(g, TX.grey, [[0, 3, -16, 20, 5, 6, 0], [-12, 4, -6, 7, 4, 5, 0.4], [12, 3.4, -7, 6, 5, 5, -0.5]])
     const drum = mesh(new THREE.CylinderGeometry(2.2, 2.6, 3.8, 14), mat(TX.grey), 0, 7.2, 3, g)
@@ -1098,7 +1103,7 @@ const BUILDERS = {
     lantern(g, 4.8, 0, -1.6)
   },
   mechanical(g) {
-    terrainField(g, TX.mech, 'mechanical', { metalness: 0.3, roughness: 0.6 })
+    terrainField(g, TX.mechG, 'mechanical', { metalness: 0.3, roughness: 0.6 })
     for (const [r, x, z, sp] of [[3, -9, -9, 0.5], [2, 11, -12, -0.8], [1.4, 14, -4, 1.2], [2.2, -12, 2, -0.4]]) gear(g, TX.mech, r, x, 1.5, z, sp)
     // the tower itself: a bronze drum with a waterfall running its west face
     const tower = mesh(new THREE.CylinderGeometry(7.5, 9, 34, 18), mat(TX.mech, { metalness: 0.45, roughness: 0.5 }), 2, 17, 34, g)
@@ -1128,7 +1133,7 @@ const BUILDERS = {
     crate(g, -6.5, 0.35, -2, 1.1, 0.5); barrel(g, 7.4, 0.45, 4.4, 0.9)
   },
   mechWalk(g) {
-    terrainField(g, TX.mech, 'mechWalk', { metalness: 0.3, roughness: 0.6 })
+    terrainField(g, TX.mechG, 'mechWalk', { metalness: 0.3, roughness: 0.6 })
     // the tower face close at hand: angled bronze slabs rather than a full drum,
     // so the view keeps sky over the shoulder of the machine
     const wL = mesh(new THREE.BoxGeometry(9, 15, 2.4), mat(TX.mech, { metalness: 0.45, roughness: 0.5 }), -5.6, 7.5, 11.5, g)
@@ -1266,7 +1271,7 @@ const BUILDERS = {
     crate(g, -3.9, 0.3, -2.6, 0.7, 0.9); barrel(g, 3.2, 0.38, 1.6, 0.5)
   },
   channelwood(g) {
-    cloudDeck(terrainField(g, TX.chand, 'channelwood'), 'channelwood')
+    cloudDeck(terrainField(g, TX.chandG, 'channelwood'), 'channelwood')
     seaPlane(g, -0.3, SEA_EXTENT, 0.7)
     cloudLamp(g, 'channelwood') // the cloud floor breathing under the landing
     const fall = mesh(new THREE.PlaneGeometry(14, 5, 1, 12), new THREE.MeshStandardMaterial({ map: TX.sea, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), 0, 2.5, -13, g)
@@ -1296,7 +1301,7 @@ const BUILDERS = {
     boulder(g, TX.chand, -10, groundHeight(-10, -8, 'channelwood') + 0.84, -8, 1.4, 0.6); boulder(g, TX.chand, 11, groundHeight(11, 8, 'channelwood') + 0.72, 8, 1.2, 1.3)
   },
   chanChannels(g) {
-    cloudDeck(terrainField(g, TX.chand, 'chanChannels'), 'chanChannels')
+    cloudDeck(terrainField(g, TX.chandG, 'chanChannels'), 'chanChannels')
     seaPlane(g, -0.3, SEA_EXTENT, 0.7)
     cloudLamp(g, 'chanChannels')
     // three cut channels running toward the sluice; water rides them when flooded
@@ -1335,7 +1340,7 @@ const BUILDERS = {
     boulder(g, TX.chand, -9.5, 0.7, -27, 1.3, 0.4); boulder(g, TX.chand, 9.8, 0.9, -26, 1.5, 1.1)
   },
   chanWheel(g) {
-    cloudDeck(terrainField(g, TX.chand, 'chanWheel'), 'chanWheel')
+    cloudDeck(terrainField(g, TX.chandG, 'chanWheel'), 'chanWheel')
     seaPlane(g, -0.5, SEA_EXTENT, 0.7)
     cloudLamp(g, 'chanWheel')
     // parapet along the terrace lip over the falls
@@ -1390,7 +1395,7 @@ const BUILDERS = {
     // camera at [0,5.2,-66] on the observatory ledge facing +z: the bronze
     // drum close ahead, its face wearing this save's three clue-stars; the
     // channelwood fog and sea sit below the lip behind and beside
-    cloudDeck(terrainField(g, TX.chand, 'chanObs'), 'chanObs')
+    cloudDeck(terrainField(g, TX.chandG, 'chanObs'), 'chanObs')
     seaPlane(g, -0.5, SEA_EXTENT, 0.7)
     cloudLamp(g, 'chanObs')
     rocks(g, TX.chand, [[-6.2, 5.6, -62, 4, 4, 4, 0.4], [6.4, 5.2, -63, 4, 3.6, 4, -0.3], [-8.2, 4.2, -72, 5, 5, 5, 0.2], [8.4, 4.6, -74, 5, 4.4, 5, -0.2]])

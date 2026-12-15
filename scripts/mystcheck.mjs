@@ -14,6 +14,7 @@ import { domeHeight, SEL_CRESTS, DOME, AGE_GROUND, ISLAND_GROUND, ageHeight, gro
 import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS } from '../src/games/Myst/sea.js'
 import { STORM, STORM_VIEWS, stormView, stormFlash, skyGain, seaGain } from '../src/games/Myst/storm.js'
 import { GEARS, GEAR_KEYS, GEAR_SLOTS, SEAT_TONES, seatWeight, gearHeld, gearSeated, seatedCount, galleryOpen, gearRows } from '../src/games/Myst/gears.js'
+import { PAL, SKIES } from '../src/games/Myst/textures.js'
 import { FORGE, FORGE_VIEWS, FORGE_SEATS, forgeBreath, forgeLight, ventPuff, VENT, forgeSparks, SPARK } from '../src/games/Myst/forge.js'
 import { CLOUD, CLOUD_VIEWS, CLOUD_SEATS, BOUNCE_TINT, cloudBounce, cloudShade, deckLight } from '../src/games/Myst/cloudlight.js'
 import { STONE_VIEWS, GULLS, GULLCRY, WASH, gullsAt, gullCry, hullWash } from '../src/games/Myst/stone.js'
@@ -2938,6 +2939,29 @@ console.log('MYST — mutants (each MUST die)')
   ok(isWin(t), '#1624 replaying the suffix from the junction still brings Atrus home')
   const dev = dispatch(freshState(seed), { t: 'dial', pad: 'safe', i: 0, v: 5 }).state
   ok(watchResume(dev) === null, '#1624 a state off the proven line gets no guide — no fake demos')
+}
+
+console.log('MYST — the palette keeps its families apart (#7885: ground leaves its sky, four grounds apart)')
+{
+  const GROUND = { selenitic: PAL.selenG, mechanical: PAL.mechG, channelwood: PAL.chandG, stoneship: PAL.stoneG }
+  const mid = (f) => f(0.5)
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  for (const [age, f] of Object.entries(GROUND)) {
+    const d = dist(mid(f), SKIES[age][1])
+    ok(d >= 60, `#7885 ${age}'s ground leaves its sky's hue family (d ${d.toFixed(0)})`)
+  }
+  const keys = Object.keys(GROUND)
+  let minPair = Infinity
+  let pair = ''
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = i + 1; j < keys.length; j++) {
+      const d = dist(mid(GROUND[keys[i]]), mid(GROUND[keys[j]]))
+      if (d < minPair) { minPair = d; pair = `${keys[i]}/${keys[j]}` }
+    }
+  }
+  ok(minPair >= 30, `#7885 the four grounds stay apart from each other (closest ${pair}, d ${minPair.toFixed(0)})`)
+  ok(dist(mid(PAL.selenG), mid(PAL.selen)) > 10, '#7885 Selenitic\'s ground is no longer its sky\'s own green')
+  ok(dist(mid(PAL.mechG), mid(PAL.mech)) > 10, '#7885 Mechanical\'s ground is no longer its sky\'s own amber')
 }
 
 console.log(`\n${pass} pass, ${fail} fail`)
