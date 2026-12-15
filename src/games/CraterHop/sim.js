@@ -11,7 +11,11 @@
 // the pods HATCH CRAWLERS — every pod fire tick releases one crawler (while
 // the cap holds) that tracks the jeep over the heightmap and leaps at it on
 // a cooldown; the leap is the same parabolic law as the jeep's, at its own
-// velocity, and the check pins it with a literal number.
+// velocity, and the check pins it with a literal number. Slice 3 ships the
+// vent law (honest gap #1): the ground spawns on a clock of its own — vents
+// warn 55 ticks ahead of the jeep, then erupt a crawler while the cap holds,
+// so the first crawler is alive at tick 121, 65 ticks before the first pod
+// fire. Vents never carve: the carve law belongs to blasts, not to openings.
 
 import { seedRng } from '../../utils/gameContract.js'
 
@@ -56,6 +60,20 @@ export const LEAP_RANGE = 56 // horizontal distance at which a crawler leaps
 export const LEAP_CD = 54 // ticks between leaps
 export const CRAWL_BIRTH = 20 // ticks of grace after hatching before it can leap
 export const MAX_CRAWLERS = 4 // global alive cap — the screen stays readable
+
+// ---- vents (slice 3: the ground spawns on a clock of its own) ----
+// Independent of the pod clock: the first vent WARNS at tick 48 (the jeep
+// still has 138 ticks before the first pod shell), then every VENT_PERIOD.
+// A vent warns for 55 ticks — bulge, crack, dust, readable — then erupts for
+// 18 ticks and the crawler climbs out. Same off-by-one shape as the pod's
+// hatch story (120 + 41 + 26 - 1 = 186): the first vent crawler is alive at
+// 48 + 55 + 18 - 1 = tick 120. The cap law is honest: at warn-end, if
+// MAX_CRAWLERS are alive the vent fizzles (no fifth crawler). Placement is
+// arithmetic off ventSeq — 90..229 px ahead — so the schedule is deterministic
+// without a new rng stream. Vents never carve.
+export const VENT_PERIOD = 260
+export const VENT_WARN = 54 // warn ends when v.t > VENT_WARN (55 warn ticks)
+export const VENT_ERUPT = 17 // crawler is out when v.t > VENT_ERUPT (18 erupt ticks)
 
 // ---- terrain: seeded sines with integer cycles, so the map tiles the world ----
 function terrainBase(seed) {
@@ -123,8 +141,9 @@ export function makeGame({ seed }) {
         },
         pods: [], podTimer: 120, podSeq: 0,
         ufo: null, ufoTimer: 600,
+        vents: [], ventTimer: 48, ventSeq: 0, // slice 3: the ground's own clock
         shots: [], bombs: [], booms: [], crawlers: [],
-        stats: { kills: 0, craters: 0, jumps: 0, hatched: 0 },
+        stats: { kills: 0, craters: 0, jumps: 0, hatched: 0 }, // hatched: pods + vents
     }
 }
 
@@ -249,6 +268,40 @@ export function step(gs, pad) {
             }
         }
     }
+
+    // --- vents: the ground spawns on a clock of its own (slice 3) ---
+    // Warn 55 ticks (readable: bulge, crack, dust), then erupt 18 and the
+    // crawler climbs out — the same crawler laws from the same tick it is
+    // born. The cap law is checked at warn-end: a full cap fizzles the vent
+    // (no fifth crawler). Vents never carve — openings are not blasts.
+    if (--gs.ventTimer <= 0) {
+        gs.ventTimer = VENT_PERIOD
+        const ahead = j.x + 90 + ((gs.ventSeq * 197) % 140)
+        if (ahead < WORLD_W - 60) {
+            gs.vents.push({ x: ahead, phase: 'warn', t: 0 })
+            gs.ventSeq++
+        }
+    }
+    for (const v of gs.vents) {
+        v.t++
+        if (v.phase === 'warn') {
+            if (v.t > VENT_WARN) {
+                if (gs.crawlers.length < MAX_CRAWLERS) { v.phase = 'erupt'; v.t = 0 }
+                else v.done = true // fizzled: the ground holds its cargo
+            }
+        } else if (v.phase === 'erupt') {
+            if (v.t > VENT_ERUPT) {
+                gs.crawlers.push({
+                    x: v.x, y: groundAt(gs.terrain, v.x),
+                    vx: 0, vy: 0, grounded: true,
+                    leapCd: LEAP_CD, birth: 0, face: -1, dead: false,
+                })
+                gs.stats.hatched++
+                v.done = true
+            }
+        }
+    }
+    gs.vents = gs.vents.filter((v) => !v.done)
 
     // --- crawlers: track the jeep over the heightmap, leap at it (slice 2) ---
     for (const c of gs.crawlers) {
@@ -406,6 +459,7 @@ export function stateHash(gs) {
         jvy: Math.round(gs.jeep.vy * 100), jg: gs.jeep.grounded ? 1 : 0,
         cam: Math.round(gs.cam),
         pods: gs.pods.map((p) => `${Math.round(p.x)},${p.phase},${p.t}`),
+        vents: gs.vents.map((v) => `${Math.round(v.x)},${v.phase},${v.t}`),
         crawlers: gs.crawlers.map((c) => `${Math.round(c.x)},${Math.round(c.y)},${c.grounded ? 1 : 0}`),
         ufo: gs.ufo ? `${Math.round(gs.ufo.x)},${Math.round(gs.ufo.y)},${gs.ufo.dropped}` : null,
         shots: gs.shots.length, bombs: gs.bombs.length, booms: gs.booms.length,

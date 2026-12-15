@@ -13,7 +13,7 @@ import AttractMessage from '../../components/AttractMessage'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, nextLevel, stateHash, groundAt, W, H, WORLD_W, FIXED_DT } from './sim.js'
+import { makeGame, step, nextLevel, stateHash, groundAt, W, H, WORLD_W, FIXED_DT, VENT_WARN, VENT_ERUPT } from './sim.js'
 import { plan } from './planner.js'
 
 const SIM_MS = FIXED_DT
@@ -25,6 +25,7 @@ const MESSAGES = [
     'EVERY BLAST CARVES A CRATER. EVERY CRATER CHANGES THE NEXT JUMP.',
     'PODS ERUPT ON A SCHEDULE. THE DISC BOMBS ON ANOTHER. LEARN BOTH RHYTHMS.',
     'THE PODS HATCH CRAWLERS. THEY TRACK YOU ACROSS THE DUNES AND LEAP. SHOOT THEM (+150).',
+    'A BULGING CRACK IS A VENT. THE GROUND WILL OPEN — KEEP MOVING.',
     'SHOOT THE PODS (+100). SHOOT THE DISC (+200). REACH THE WORLD\'S END (+500).',
 ]
 const PRESS = 'PRESS ANY KEY — OR TAP — TO DRIVE'
@@ -63,7 +64,7 @@ const CraterHopGame = () => {
         let clearT = 0
         let stars = []
         // edge-detection for sound (presentation only — never touches state)
-        let prev = { grounded: true, shots: 0, booms: 0, kills: 0 }
+        let prev = { grounded: true, shots: 0, booms: 0, kills: 0, vents: 0, crawlers: 0 }
 
         const buildStars = (seed) => {
             // deterministic starfield so same seed => same sky
@@ -88,7 +89,7 @@ const CraterHopGame = () => {
             buildStars(humanSeed)
             keys = { l: false, r: false, a: false, b: false }
             clearT = 0
-            prev = { grounded: true, shots: 0, booms: 0, kills: 0 }
+            prev = { grounded: true, shots: 0, booms: 0, kills: 0, vents: 0, crawlers: 0 }
             setSc('play')
         }
 
@@ -106,7 +107,13 @@ const CraterHopGame = () => {
             if (g.shots.length > prev.shots) audioController.playTone(880, 0.05, 'square', 0.04)
             if (g.booms.length > prev.booms) audioController.playNoise(0.18, 0.12)
             if (g.stats.kills > prev.kills) audioController.playSweep(200, 900, 0.15, 'square', 0.05)
-            prev = { grounded: g.jeep.grounded, shots: g.shots.length, booms: g.booms.length, kills: g.stats.kills }
+            if (g.vents.length > prev.vents) audioController.playSweep(110, 55, 0.25, 'sine', 0.05) // the ground opening
+            if (g.crawlers.length > prev.crawlers) {
+                // a crawler is born — pod hatch or vent eruption alike: thud + skitter
+                audioController.playNoise(0.14, 0.09)
+                audioController.playTone(1500, 0.03, 'square', 0.03)
+            }
+            prev = { grounded: g.jeep.grounded, shots: g.shots.length, booms: g.booms.length, kills: g.stats.kills, vents: g.vents.length, crawlers: g.crawlers.length }
         }
 
         // ---------------------------------------------------- paint ----
@@ -231,6 +238,43 @@ const CraterHopGame = () => {
                 if (p.shot) {
                     ctx.fillStyle = '#ff6666'
                     ctx.fillRect(Math.round(p.bx - cam) - 1, Math.round(p.by) - 1, 3, 3)
+                }
+            }
+            // vents (slice 3): warn = a dark bulge with a pulsing hot crack and
+            // dust; erupt = the crawler climbing out through the opened mouth.
+            // Vents never carve the terrain — an opening, not a blast.
+            for (const v of g.vents) {
+                const x = Math.round(v.x - cam)
+                if (x < -16 || x > W + 16) continue
+                const gy = Math.round(groundAt(g.terrain, v.x))
+                const pulse = (g.tick >> 3) % 2 === 0
+                if (v.phase === 'warn') {
+                    const p = Math.min(1, v.t / (VENT_WARN + 1))
+                    ctx.fillStyle = '#2a1c12' // the swelling mound
+                    const bh = 1 + Math.round(3 * p)
+                    ctx.fillRect(x - 5, gy - bh, 10, bh)
+                    ctx.fillStyle = pulse ? '#ffaa33' : '#ff6633' // the crack
+                    ctx.fillRect(x - 1, gy - bh, 2, bh)
+                    if (v.t > 20) {
+                        // dust off the rim, deterministic off v.t
+                        ctx.fillStyle = 'rgba(201,168,106,0.7)'
+                        ctx.fillRect(x - 6, gy - 2 - ((v.t >> 2) % 5), 1, 1)
+                        ctx.fillRect(x + 5, gy - 3 - ((v.t >> 3) % 4), 1, 1)
+                    }
+                } else {
+                    const p = Math.min(1, v.t / (VENT_ERUPT + 1))
+                    const cy = gy + Math.round(6 * (1 - p)) // climbs from below the rim
+                    ctx.fillStyle = '#2a1c12' // the opened mouth
+                    ctx.fillRect(x - 6, gy - 2, 12, 3)
+                    ctx.fillStyle = '#7fd8a0' // the rising body — the crawler's own mint
+                    ctx.fillRect(x - 4, cy - 7, 8, 5)
+                    if (p > 0.5) {
+                        ctx.fillStyle = '#ff4444'
+                        ctx.fillRect(x + 1, cy - 6, 2, 2)
+                    }
+                    ctx.fillStyle = 'rgba(201,168,106,0.8)' // dust ring at the rim
+                    ctx.fillRect(x - 7 - (v.t >> 2), gy - 2, 2, 1)
+                    ctx.fillRect(x + 5 + (v.t >> 2), gy - 2, 2, 1)
                 }
             }
             // crawlers (slice 2): squat mint bugs, legs working on the ground,
@@ -412,6 +456,7 @@ const CraterHopGame = () => {
                         grounded: s ? s.jeep.grounded : false,
                         pods: s ? s.pods.length : 0, ufo: s ? !!s.ufo : false,
                         crawlers: s ? s.crawlers.length : 0,
+                        vents: s ? s.vents.length : 0,
                         score: s ? s.score : 0, lives: s ? s.lives : 0, level: s ? s.level : 0,
                         kills: s ? s.stats.kills : 0, craters: s ? s.stats.craters : 0,
                         hash: s ? stateHash(s) : 0,
