@@ -866,6 +866,10 @@ console.log('pilot')
     // mutant must cross the bound.
     let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
     let gapMax = 0, blubbaLive = false, inAttempt = false
+    // #7607 stage 4: the engage wall's OWN signature — a monsta-roster cave
+    // that dies with ZERO pops (the pilot never engaged; the hunter collected
+    // the spawn fall at the shield's expiry tick, six byte-identical retries).
+    let wallDeaths = 0, monstaCave = false, cavePops = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
         step(gs, inp)
@@ -876,10 +880,11 @@ console.log('pilot')
             // (#7335: the seed-0 run completed the letters once — a pin that
             // only tracked '1up' under-counted the lives played)
             else if (ev.type === 'extend') { if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
-            else if (ev.type === 'death') { deaths++; lives--; inAttempt = false }
+            else if (ev.type === 'death') { deaths++; lives--; inAttempt = false; if (monstaCave && cavePops === 0) wallDeaths++ }
             else if (ev.type === 'trap' && ev.kind === 'pulppul' && gs.level >= 4) deepPulp++
+            else if (ev.type === 'pop') cavePops++
             else if (ev.type === 'blubba') blubbaLive = true // the chase owns the rest — the escape promise covers it
-            else if (ev.type === 'level' || ev.type === 'screenReset') { inAttempt = true; blubbaLive = false }
+            else if (ev.type === 'level' || ev.type === 'screenReset') { inAttempt = true; blubbaLive = false; monstaCave = gs.enemies.some((e) => e.kind === 'monsta'); cavePops = 0 }
             else if (ev.type === 'levelClear') inAttempt = false
         }
         const rosterWalkers = gs.enemies.length > 0 && gs.enemies.every((e) => e.state === 'walk')
@@ -899,6 +904,22 @@ console.log('pilot')
     // between the measured clean max (2557t) and the old law's 7174t (L21),
     // and the run is seed-0 deterministic, so the split is exact, not sampled.
     ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t ten prices; clean max 2557 L22, old-law 7174 L21)`)
+    // #7607 stage 4 — THE HUNTER'S FALL PRICES ITS LANDING. The L23 engage
+    // wall: the spawn column has no platform below it, the straight drop fell
+    // past the empty door shelf onto the fully-patrolled floor, and the hot
+    // monsta — pinned to the wall with the landing column inside its reach —
+    // collected the fall at the shield's own expiry tick. Six byte-identical
+    // retries, zero pops, sil=90: the pilot never engaged. Law 6b prices the
+    // hunter's landing — and ONLY the hunter's: a patrol-priced landing is
+    // survivable (land, dodge, engage) and its hold stays byte-identical,
+    // which every other cave's census line depends on. An airborne fall a HOT
+    // monsta owns now drifts to the nearest standable cell clear at the
+    // landing+48 projection. Measured: the L23 deaths move 91t → 430-455t and
+    // every one carries pops >= 1 (the pilot traps the hunter first); all
+    // other levels are byte-identical to the baseline census. The pin reads
+    // the wall's OWN signature — a monsta cave that dies un-engaged — and the
+    // mutant (law 6b stubbed) reverts the run to 6 × monsta@91t and dies here.
+    ok(wallDeaths === 0, 'the hunter fall prices its landing — no monsta cave dies un-engaged (#7607 stage 4)', `un-engaged monsta deaths=${wallDeaths} (wall: 6 × monsta@91t sil90 zero-pops; law's L23: deaths 430-455t, all pops >= 1)`)
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
     // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
     // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the
@@ -1260,6 +1281,7 @@ if (process.argv.includes('--mutate')) {
         ['monsta outruns the fairness band (#7605)', SIM, 'monstaSpd: 1.2,', 'monstaSpd: 2.05,'],
         ['the clock never prices waiting (#7607)', PLANNER, '&& gs.levelT - gs.progressT >= CFG.stallTicks) {', '&& gs.levelT - gs.progressT >= 1e9) {'],
         ['the climb never prices its flight (#7607)', PLANNER, 'function climbFlightThreat(gs, p, cx) {', 'function climbFlightThreat(gs, p, cx) { return false'],
+        ['the fall never prices its landing (#7607)', PLANNER, 'if (!p.onGround && hotThreat) {', 'if (!p.onGround && hotThreat && false) {'],
     ]
     const files = {}
     let died = 0
