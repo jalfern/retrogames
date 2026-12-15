@@ -885,9 +885,12 @@ const PapersPleaseMinGame = () => {
                 // trim rail + wainscot shadow: the back wall gets a waist
                 ctx.fillStyle = 'rgba(0,0,0,0.14)'
                 ctx.fillRect(252, 250, CW - 252, 142)
-                ctx.fillStyle = '#141824'
+                // #7747 the trim rail was at or below the void's own value and
+                // vanished at a glance — the room's waist line now catches a
+                // stop of light, the wall's lit-edge language turned horizontal.
+                ctx.fillStyle = '#1d2331'
                 ctx.fillRect(252, 244, CW - 252, 6)
-                ctx.strokeStyle = 'rgba(122,136,172,0.18)'
+                ctx.strokeStyle = 'rgba(122,136,172,0.30)'
                 ctx.beginPath(); ctx.moveTo(252, 244.5); ctx.lineTo(CW, 244.5); ctx.stroke()
                 ctx.strokeStyle = 'rgba(0,0,0,0.30)'
                 ctx.beginPath(); ctx.moveTo(252, 250.5); ctx.lineTo(CW, 250.5); ctx.stroke()
@@ -907,7 +910,7 @@ const PapersPleaseMinGame = () => {
                 // form rack: the booth files its own paper — pigeonholes
                 ctx.fillStyle = 'rgba(0,0,0,0.30)'
                 ctx.fillRect(260, 294, 84, 4)
-                box(256, 218, 92, 74, '#141824', '#000')
+                box(256, 218, 92, 74, '#1d2331', '#000')
                 ctx.strokeStyle = 'rgba(0,0,0,0.40)'
                 for (let c = 1; c < 3; c++) { const x = 256 + c * (92 / 3); ctx.beginPath(); ctx.moveTo(x, 219); ctx.lineTo(x, 291); ctx.stroke() }
                 ctx.beginPath(); ctx.moveTo(257, 255.5); ctx.lineTo(347, 255.5); ctx.stroke()
@@ -920,7 +923,7 @@ const PapersPleaseMinGame = () => {
                 // carbon stack: yesterday's forms, squared off
                 ctx.fillStyle = 'rgba(0,0,0,0.30)'
                 ctx.fillRect(474, 394, 88, 4)
-                ctx.fillStyle = '#1a1e2a'
+                ctx.fillStyle = '#262c3a'
                 ctx.fillRect(470, 356, 92, 38)
                 ctx.strokeStyle = 'rgba(0,0,0,0.35)'
                 for (let i = 0; i < 4; i++) { const y = 364 + i * 8; ctx.beginPath(); ctx.moveTo(471, y + 0.5); ctx.lineTo(561, y + 0.5); ctx.stroke() }
@@ -931,7 +934,7 @@ const PapersPleaseMinGame = () => {
                 // waste basket: the booth's own paper, crumpled
                 ctx.fillStyle = 'rgba(0,0,0,0.30)'
                 ctx.fillRect(584, 394, 56, 4)
-                ctx.fillStyle = '#161a26'
+                ctx.fillStyle = '#232937'
                 ctx.beginPath()
                 ctx.moveTo(580, 340); ctx.lineTo(640, 340); ctx.lineTo(632, 394); ctx.lineTo(588, 394)
                 ctx.closePath(); ctx.fill()
@@ -963,18 +966,25 @@ const PapersPleaseMinGame = () => {
                 const breath = 0.5 + 0.5 * Math.sin(gs.clock * drift)
                 ctx.fillStyle = 'rgba(0,0,0,0.25)'
                 ctx.fillRect(352, 252, CW - 352, 8)
-                ctx.fillStyle = '#171b28'
+                // #7747 the counter was the room's brightest horizontal in
+                // name only — #171b28/#1e2434 sat at or below the void and
+                // the work surface read as more dead black. One stop of light
+                // on front and top, the lip highlight raised to own the room's
+                // value ladder, rivets up to the wall's lit-edge strength.
+                // Same breath key, same static geometry — every graded band
+                // (360,64 / 360,182 / 430,284 / 268,404) stays untouched.
+                ctx.fillStyle = '#232a3c'
                 ctx.fillRect(352, 206, CW - 352, 46)
-                ctx.fillStyle = '#1e2434'
+                ctx.fillStyle = '#2a3348'
                 ctx.fillRect(352, 196, CW - 352, 10)
-                ctx.fillStyle = `rgba(90,106,148,${(0.5 + 0.22 * breath).toFixed(3)})`
+                ctx.fillStyle = `rgba(90,106,148,${(0.72 + 0.2 * breath).toFixed(3)})`
                 ctx.fillRect(352, 196, CW - 352, 2)
-                ctx.fillStyle = 'rgba(122,136,172,0.16)'
+                ctx.fillStyle = 'rgba(122,136,172,0.26)'
                 ctx.fillRect(352, 198, CW - 352, 1)
                 ctx.strokeStyle = 'rgba(0,0,0,0.30)'
                 ctx.lineWidth = 1
                 for (let x = 386; x < CW; x += 68) { ctx.beginPath(); ctx.moveTo(x + 0.5, 207); ctx.lineTo(x + 0.5, 251); ctx.stroke() }
-                ctx.fillStyle = 'rgba(122,136,172,0.18)'
+                ctx.fillStyle = 'rgba(122,136,172,0.32)'
                 for (let x = 386; x < CW; x += 68) { ctx.fillRect(x - 4, 212, 2, 2); ctx.fillRect(x - 4, 244, 2, 2) }
                 // the return: the counter ends beside the form rack, edge lit
                 ctx.fillStyle = '#10141f'
