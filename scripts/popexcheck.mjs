@@ -29,7 +29,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, cloneGame, stateHash, clockText, isSolid, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
+import { makeGame, step, cloneGame, stateHash, clockText, isSolid, chompDown, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
@@ -54,12 +54,13 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('seven courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR',
-        LEVEL_COUNT === 7 && LEVELS[0].name === 'THE NIGHT COURT' &&
+    ok('nine courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR, PRINCESS\'S MOUSE, CHOMPER\'S WALK',
+        LEVEL_COUNT === 9 && LEVELS[0].name === 'THE NIGHT COURT' &&
         LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST' &&
         LEVELS[3].name === 'THE HALL OF GLASS' &&
         LEVELS[4].name === 'THE SPIKE WALK' && LEVELS[5].name === 'THE BROKEN SPAN' &&
-        LEVELS[6].name === "THE SHADOW'S LAIR")
+        LEVELS[6].name === "THE SHADOW'S LAIR" &&
+        LEVELS[7].name === "THE PRINCESS'S MOUSE" && LEVELS[8].name === "THE CHOMPER'S WALK")
     ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
         LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
     // the guard glyph obeys the same floor law as P and E — a guard with no
@@ -322,7 +323,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: all seven courts on one clock, through the advances, to
+    // the whole run: all nine courts on one clock, through the advances, to
     // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
@@ -338,8 +339,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         return { c, t, visited }
     }
     const r1 = runChain()
-    ok('all seven courts fall to the brain on one clock',
-        r1.c.status === 'won' && r1.visited.length === 7, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
+    ok('all nine courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 9, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health, the big flasks carried through the advances',
         r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
@@ -1007,7 +1008,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     // knows only guards, and no code path damages the shadow but its phantom
     // poison — the law is structural.
     ok("the lair is the seventh court, flagged for the merge",
-        LEVEL_COUNT === 7 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
+        LEVEL_COUNT === 9 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
         LEVELS[6].merge === true && LEVELS[6].shadowStart !== null)
     let shaftThrew = false
     try { parse({ name: 'BAD', merge: true, rows: ['.', '.S...................', '##########.#########'] }) } catch { shaftThrew = true }
@@ -1292,6 +1293,188 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         // the quiet after the kill: the bed glides back within the hold's window
         for (let i = 0; i < DUEL_HELD + 2; i++) { step(g, {}); duelUntil = duelHold(duelUntil, g.tick, null); g.events.length = 0 }
         ok('the bed glides back over the quiet after the last clash', duelUntil === 0)
+    }
+}
+
+// ---- 9. the mouse, the raise button and the chomper: stage 4 slice 3 of #7243 ----
+{
+    // the rebuild's numbers, verbatim — the constants ARE the law
+    ok('the slice-3 constants are the rebuild\'s, verbatim',
+        CFG.MOUSE_SPEED === 1.1 && CFG.GATE_RISE === 0.12 && CFG.GATE_FALL === 0.004 && CFG.GATE_OPEN === 0.7 &&
+        CFG.CHOMP_PERIOD === 150 && CFG.CHOMP_WAIT === 96 && CFG.CHOMP_DROP === 30 &&
+        CFG.CHOMP_REST === 8 && CFG.CHOMP_WARN_LEAD === 20)
+
+    // the courts' shapes: the mouse court carries its button and mouse and
+    // starts shut; the chomper court carries three jaws on the rebuild's
+    // phase law, (c % 3) * 22, staggered across two rooms
+    ok("the princess's mouse court: button at its glyph, mouse at its glyph, gate shut",
+        LEVELS[7].button !== null && LEVELS[7].button.c === 7 && LEVELS[7].button.r === 8 &&
+        LEVELS[7].mouseStart !== null && LEVELS[7].mouseStart.c === 4 &&
+        LEVELS[7].chomps.length === 0 && makeGame(7).gateOpen === 0 &&
+        makeGame(7).mouse.onButton === false)
+    ok("the chomper's walk: three jaws, phase (c % 3) * 22, no button and no mouse",
+        LEVELS[8].chomps.length === 3 && LEVELS[8].button === null && LEVELS[8].mouseStart === null &&
+        LEVELS[8].chomps[0].c === 9 && LEVELS[8].chomps[0].phase === 0 && LEVELS[8].chomps[0].room === 0 &&
+        LEVELS[8].chomps[1].c === 13 && LEVELS[8].chomps[1].phase === 22 && LEVELS[8].chomps[1].room === 0 &&
+        LEVELS[8].chomps[2].c === 26 && LEVELS[8].chomps[2].phase === 44 && LEVELS[8].chomps[2].room === 1)
+
+    // the parse laws fail loudly: a mouse with no button holds nothing; a
+    // button in another room is a court the mouse can never open; the mouse's
+    // room walk row is flat BY LAW (the lair's law, per-room — the mouse can
+    // neither jump nor climb); a chomper stands on the floor below it
+    const flat = '........................................'
+    const floor40 = '########################################'
+    let threw = 0
+    try { parse({ name: 'BAD', rows: [flat, flat, flat, flat, flat, flat, flat, flat, '.P.h................................E.', floor40] }) } catch { threw++ }
+    try { parse({ name: 'BAD', rows: [flat, flat, flat, flat, flat, flat, flat, flat, '.P.h....................k...........E.', floor40] }) } catch { threw++ }
+    try { parse({ name: 'BAD', rows: [flat, flat, flat, flat, flat, flat, flat, flat, '.P.h.k.........#....................E.', floor40] }) } catch { threw++ }
+    try { parse({ name: 'BAD', rows: [flat, flat, flat, flat, flat, flat, flat, flat, '.P.......x...........................E.', '#########..###############################'.slice(0, 40)] }) } catch { threw++ }
+    ok('the mouse/button/chomper parse laws throw — no button, foreign room, unflat room, floorless jaw', threw === 4)
+
+    // the mouse runs and holds: it reaches the button on its own, squeaks once
+    // (the event), and holds for the rest of the court — the rebuild's law
+    {
+        const g = makeGame(7)
+        clearEv(g)
+        run(g, 150)
+        ok('the mouse runs ahead and holds the button, squeaking once',
+            g.mouse.onButton && g.events.filter((e) => e.type === 'mouse').length === 1)
+    }
+    // the mouse reverses at its room's edges (the rebuild's stepMouse law)
+    {
+        const g = makeGame(7)
+        g.mouse.x = 19 * T + 10          // one column short of the room's end
+        step(g, {})
+        const flipped = g.mouse.dir === -1
+        g.mouse.x = 0
+        g.mouse.dir = -1
+        step(g, {})
+        ok('the mouse reverses at its room\'s edges — it never crosses a doorway',
+            flipped && g.mouse.dir === 1)
+    }
+    // the gate: climbs GATE_RISE a tick while held, falls GATE_FALL once
+    // released — the rebuild's slow retreat, the law that makes the race real
+    {
+        const g = makeGame(7)
+        g.mouse.onButton = true          // white-box the hold
+        run(g, 12)                       // 12 × 0.12 caps the gate at 1.0
+        const up = g.gateOpen >= CFG.GATE_OPEN
+        g.mouse.onButton = false
+        run(g, 10)
+        ok('the gate climbs while held and falls once released — 0.12 up, 0.004 down',
+            up && Math.abs(g.gateOpen - (1 - 10 * CFG.GATE_FALL)) < 0.01, `gate=${g.gateOpen.toFixed(3)}`)
+    }
+    // the prince holds it too — standing on the button is the same holding
+    {
+        const g = makeGame(7)
+        g.p.x = 7.5 * T
+        g.p.y = 9 * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        run(g, 6)
+        ok('the prince standing on the button raises the gate', g.gateOpen >= CFG.GATE_OPEN)
+    }
+    // the door answers the holding, not the step: barred below GATE_OPEN,
+    // open at or above — the lair's barred-door law with a holder instead of
+    // a merge. White-boxed at the door, both directions.
+    {
+        const g = makeGame(7)
+        g.p.x = 38.5 * T
+        g.p.y = 9 * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        run(g, 5)
+        const barred = g.status === 'play'
+        g.mouse.onButton = true
+        run(g, 10)
+        ok("the mouse court's door is barred until the gate is up, and answers the hold",
+            barred && g.status === 'clear' && g.gateOpen >= CFG.GATE_OPEN)
+    }
+    // a death gives the gate back to its sill and the mouse back to its glyph
+    {
+        const g = makeGame(7)
+        g.mouse.onButton = true
+        run(g, 10)
+        g.p.y = g.H * T + 10             // the void takes him (white-boxed)
+        run(g, CFG.DYING_TICKS + 2)
+        ok('a death re-shuts the gate and re-seeps the mouse to its glyph',
+            g.status === 'play' && g.gateOpen === 0 && !g.mouse.onButton &&
+            Math.abs(g.mouse.x - 4.5 * T) < 0.01)
+    }
+
+    // the chomper's cycle: down from CHOMP_WAIT through the snap and the rest,
+    // open on the up window and the rise after — chompDown, verbatim
+    {
+        const g = makeGame(8)
+        const ch = { c: 9, r: 8, phase: 0 }
+        g.tick = 95; const a = chompDown(g, ch)
+        g.tick = 96; const b = chompDown(g, ch)
+        g.tick = 133; const c = chompDown(g, ch)
+        g.tick = 134; const d = chompDown(g, ch)
+        g.tick = 150; const e = chompDown(g, ch)
+        const phased = { c: 26, r: 8, phase: 44 }
+        g.tick = 52; const f = chompDown(g, phased)
+        ok('the jaws are down on [96, 134) of the 150-tick cycle and open elsewhere',
+            !a && b && c && !d && !e && f)
+    }
+    // the kill: the prince's foot cell on the jaw cell while the jaws are down
+    // slices; on the up window the same cell is clean air; a jump over it
+    // reads a different foot row and is clean even mid-snap
+    {
+        const g = makeGame(8)
+        g.tick = 95                       // step() ticks first: the snap lands on 96
+        g.p.x = 9.5 * T
+        g.p.y = 9 * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        step(g, {})
+        const sliced = g.status === 'dying' && g.p.deathReason === 'chomper'
+        const g2 = makeGame(8)
+        g2.p.x = 9.5 * T
+        g2.p.y = 9 * T
+        g2.p.onGround = true
+        g2.p.state = 'idle'
+        step(g2, {})
+        const clean = g2.status === 'play'
+        const g3 = makeGame(8)
+        g3.tick = 95
+        g3.p.x = 9.5 * T
+        g3.p.y = 8 * T - 4               // airborne over the cell — foot row 7
+        g3.p.onGround = false
+        g3.p.state = 'jump'
+        step(g3, {})
+        ok('the cell slices on the snap, is clean air on the up window, and a jump reads a different foot row',
+            sliced && clean && g3.status === 'play')
+    }
+    // the schedule is heard: the warn whine leads the snap by CHOMP_WARN_LEAD,
+    // in the chomper's own room only (the rebuild's chompWarn gating)
+    {
+        const g = makeGame(8)
+        g.tick = 75                       // step() ticks first: 76 = 96 - 20
+        clearEv(g)
+        step(g, {})
+        const warned = hasEv(g, 'chompWarn', (e) => e.c === 9)
+        const foreign = hasEv(g, 'chompWarn', (e) => e.c === 26)   // room 1 — suppressed
+        const g2 = makeGame(8)
+        g2.tick = 95                      // step() ticks first: 96 = the snap
+        clearEv(g2)
+        step(g2, {})
+        ok('the whine leads the snap by 20 ticks, in the chomper\'s room only',
+            warned && !foreign && hasEv(g2, 'chomp', (e) => e.c === 9))
+    }
+    // the brain clears both courts — the hold-the-button-then-race law and the
+    // wait-for-the-jaws-then-cross law, measured, at full health, no restarts
+    {
+        const g = makeGame(7)
+        const t8 = pilot(g)
+        ok("the brain clears the mouse court on the hold — the door answered, the mouse still holding",
+            g.status === 'clear' && t8 < 60 * 60 && !hasEv(g, 'restart') &&
+            g.p.hp === g.p.maxHP && g.mouse.onButton && g.gateOpen >= CFG.GATE_OPEN, `ticks=${t8}`)
+        const g2 = makeGame(8)
+        const t9 = pilot(g2)
+        ok("the brain clears the chomper's walk on the schedule — waiting behind the jaws, crossing on the up window",
+            g2.status === 'clear' && t9 < 60 * 60 && !hasEv(g2, 'restart') &&
+            g2.p.hp === g2.p.maxHP, `ticks=${t9}`)
     }
 }
 

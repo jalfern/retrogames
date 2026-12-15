@@ -29,6 +29,23 @@
 //      prince walks THROUGH it); the glass fires once per court
 //   M  the mirror's far side: the pair's destination, standing on the floor
 //      below it (same convention as P and E)
+//   h  the princess's mouse (stage 4 slice 3 of #7243): the rebuild's mouse —
+//      it runs its room's walk row at MOUSE_SPEED, never jumps, reverses at
+//      the room's edges, and holds the raise button when it reaches it. Its
+//      room's walk row is flat BY LAW (the lair's law, per-room: the mouse can
+//      neither jump nor climb), and the button it holds must sit in its own
+//      room — a button elsewhere is a court the mouse can never open
+//   k  the raise button (stage 4 slice 3): the rebuild's RAISE — while the
+//      prince stands on it or the mouse holds it, the court's gate climbs
+//      GATE_RISE a tick toward 1; released, it falls GATE_FALL a tick (the
+//      rebuild's slow retreat — the door stays up long enough to race). The
+//      court's door answers only a gate at GATE_OPEN or more (the lair's
+//      barred-door law, ported)
+//   x  chomper jaws (stage 4 slice 3): the rebuild's scheduled blade — the
+//      jaws snap shut on the (CHOMP_PERIOD, CHOMP_WAIT, CHOMP_DROP,
+//      CHOMP_REST) cycle, phase (c % 3) * 22 (the rebuild's, verbatim), and
+//      standing on the cell while the jaws are down (chompDown) is death.
+//      Cross on the up window; the warn whine leads the snap by CHOMP_WARN_LEAD
 //
 // Depth (stage 2a of #7243): below the bottom row is the VOID, not bedrock —
 // a hole punched in the floor row is a bottomless shaft (the 1989 rebuild
@@ -39,9 +56,10 @@
 // The flasks' other brothers are honest cuts: the EX grid is one floor thick
 // with no water, so 'f' (fire aura) and 'u' (water reverse) have no EX home
 // yet. The courts grew with the stages — the spike walk and the broken span
-// arrived in stage 4 slice 1, and the shadow's lair in stage 4 slice 2 (seven
-// courts now); Jaffar, the mouse and the hour's full twelve-level run remain
-// later stage-4 slices.
+// arrived in stage 4 slice 1, the shadow's lair in stage 4 slice 2, and the
+// princess's mouse and the chomper's walk in stage 4 slice 3 (nine courts
+// now); Jaffar and the hour's full twelve-level run remain later stage-4
+// slices.
 //
 // Rooms (stage 3 slice 2 of #7243): every court is two rooms of ROOM_W
 // columns, joined at the centre column — the doorway. The walk row stays
@@ -199,6 +217,55 @@ const RAW = [
             '############################################################',
         ],
     },
+    {
+        // stage 4 slice 3 of #7243: the eighth court — the princess's mouse.
+        // The rebuild's L8 concept in EX's masonry: the mouse runs ahead of the
+        // prince and holds the raise button, and the court's door answers only
+        // a gate at GATE_OPEN — the lair's barred-door law with a holder
+        // instead of a merge. The mouse's room (room 0) is flat BY LAW: the
+        // mouse can neither jump nor climb, so no spike, ledge or shaft may
+        // sit on its walk row; the button stands in the mouse's own room (the
+        // mouse reverses at its room's edges — a button elsewhere is a court
+        // it can never open). Room 1 carries the court's footing lesson — a
+        // ledge to climb, a spike run to leap, a red flask as the reward.
+        name: "THE PRINCESS'S MOUSE",
+        rows: [
+            '........................................',
+            '....B.................B.................',
+            '........................................',
+            '........................................',
+            '................T.......................',
+            '..............................T.........',
+            '........................................',
+            '........................................',
+            '.P..h..k..............##....^^....r...E.',
+            '########################################',
+        ],
+    },
+    {
+        // stage 4 slice 3 of #7243: the ninth court — the chomper's walk. The
+        // rebuild's scheduled blade: three jaw cells on the walk row, each on
+        // the (CHOMP_PERIOD, CHOMP_WAIT, CHOMP_DROP, CHOMP_REST) cycle with the
+        // rebuild's phase (c % 3) * 22 — staggered, so the court has a rhythm
+        // of its own. The jaws are not solid (the prince walks the cell; the
+        // timing is the whole lesson): stand on it while the jaws are down
+        // (chompDown) and the court slices you; cross on the up window. The
+        // floor row stays whole — this court's lesson is the timing, not the
+        // fall — and the red flask past the last jaw is the reward.
+        name: "THE CHOMPER'S WALK",
+        rows: [
+            '........................................',
+            '....B.................B.................',
+            '........................................',
+            '........................................',
+            '................T.......................',
+            '..............................T.........',
+            '........................................',
+            '........................................',
+            '.P.......x...x............x.......r...E.',
+            '########################################',
+        ],
+    },
 ]
 
 export const LEVEL_COUNT = RAW.length
@@ -215,9 +282,12 @@ export function parse(def) {
     const pots = []
     const mirrors = []
     const mirrorEnds = []
+    const chomps = []
     let start = { c: 1, r: H - 2 }
     let exit = { c: W - 2, r: H - 2 }
     let shadowStart = null
+    let mouseStart = null
+    let button = null
     for (let r = 0; r < H; r++) {
         const line = rows[r]
         for (let c = 0; c < W; c++) {
@@ -231,6 +301,9 @@ export function parse(def) {
             else if (ch === 'B') banners.push({ c, r })
             else if (ch === 'G') guards.push({ c, r })
             else if (ch === 'S') shadowStart = { c, r }
+            else if (ch === 'h') mouseStart = { c, r }
+            else if (ch === 'k') button = { c, r }
+            else if (ch === 'x') chomps.push({ c, r, phase: (c % 3) * 22, room: Math.floor(c / ROOM_W) })
             else if (ch === 'r' || ch === '+' || ch === 'b') pots.push({ c, r, type: ch })
             else if (ch === 'm') mirrors.push({ c, r, to: null })
             else if (ch === 'M') mirrorEnds.push({ c, r })
@@ -317,7 +390,40 @@ export function parse(def) {
             }
         }
     }
-    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, shadowStart, merge: !!def.merge, nRooms }
+    // stage 4 slice 3: the raise button, the princess's mouse and the chomper
+    // jaws. The button stands on the floor below it, like P/E/G. The mouse
+    // exists to hold a button — one without a button holds nothing (throw);
+    // the button it holds must sit in the mouse's OWN room (the mouse reverses
+    // at its room's edges — a button elsewhere is a court it can never open);
+    // and the mouse's room walk row is flat BY LAW (the lair's law, per-room:
+    // the mouse can neither jump nor climb, so no spike or stone may sit on
+    // its path). A chomper cell is not solid — the prince walks it — but it
+    // stands on the floor below it, like every feature glyph here. Fail loudly.
+    if (button && (button.r + 1 >= H || solid[(button.r + 1) * W + button.c] !== 1)) {
+        throw new Error(`level ${def.name}: raise button has no floor under it`)
+    }
+    if (mouseStart) {
+        if (!button) {
+            throw new Error(`level ${def.name}: the mouse has no raise button to hold`)
+        }
+        if (Math.floor(button.c / ROOM_W) !== Math.floor(mouseStart.c / ROOM_W)) {
+            throw new Error(`level ${def.name}: the mouse's button is in another room — the mouse reverses at its room's edges`)
+        }
+        const mr = Math.floor(mouseStart.c / ROOM_W)
+        const walk = rows[H - 2] || ''
+        for (let c = mr * ROOM_W; c < (mr + 1) * ROOM_W; c++) {
+            const ch = walk[c] || '.'
+            if (ch === '^' || ch === '#') {
+                throw new Error(`level ${def.name}: the mouse's room walk row must be flat — '${ch}' at column ${c}`)
+            }
+        }
+    }
+    for (const ch of chomps) {
+        if (ch.r + 1 >= H || solid[(ch.r + 1) * W + ch.c] !== 1) {
+            throw new Error(`level ${def.name}: chomper has no floor under it`)
+        }
+    }
+    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, shadowStart, merge: !!def.merge, nRooms, button, mouseStart, chomps }
 }
 
 export const LEVELS = RAW.map(parse)

@@ -84,6 +84,22 @@ export const CFG = {
     MERGE_RANGE: 26,       // the merge's touch range (the rebuild's mergeRange, verbatim)
     SHADOW_HP: 1,          // the rebuild's shadow hearts
     SHADOW_MAX_HP: 2,
+    // ---- stage 4 slice 3 of #7243: the mouse, the raise button, the chomper ----
+    // The rebuild's numbers, verbatim. The princess's mouse runs its room's
+    // walk row and holds the raise button; the gate climbs while held and
+    // falls — slowly — once released (the rebuild's retreat, which is what
+    // makes "the door is up — race the close" a real law); the chomper's jaws
+    // snap shut on a scheduled cycle, phase (c % 3) * 22, and the cell is
+    // death while they are down. The warn whine leads the snap by 20 ticks.
+    MOUSE_SPEED: 1.1,      // the rebuild's mouseSpeed
+    GATE_RISE: 0.12,       // the rebuild's gateRise — per tick while held
+    GATE_FALL: 0.004,      // the rebuild's gateFall — the slow retreat
+    GATE_OPEN: 0.7,        // the rebuild's gateOpen threshold — "the door is up"
+    CHOMP_PERIOD: 150,     // the rebuild's chompPeriod
+    CHOMP_WAIT: 96,        // the rebuild's chompWait — the up window, ticks
+    CHOMP_DROP: 30,        // the rebuild's chompDrop — the snap, ticks
+    CHOMP_REST: 8,         // the rebuild's chompRest — the jaws stay shut, ticks
+    CHOMP_WARN_LEAD: 20,   // the rebuild's chompWarnLead — the whine's lead-in
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -168,6 +184,19 @@ export function makeGame(levelIndex = 0, opts = {}) {
         // stage 3 slice 3: the magic mirror fires once per court entry; the
         // rebuild's mirrorUsed — reset on every load (death and advance alike)
         mirrorUsed: false,
+        // stage 4 slice 3: the princess's mouse, the raise button's gate and
+        // the chomper jaws. The mouse starts at its glyph on the walk row and
+        // runs its room; the gate starts shut; the chomps are the level's
+        // scheduled cells (phase is law — (c % 3) * 22, the rebuild's)
+        mouse: level.mouseStart ? {
+            x: (level.mouseStart.c + 0.5) * CFG.TILE,
+            y: (level.mouseStart.r + 1) * CFG.TILE,
+            dir: 1,
+            onButton: false,
+            room: Math.floor(level.mouseStart.c / ROOM_W),
+        } : null,
+        gateOpen: 0,
+        chomps: level.chomps.map((ch) => ({ ...ch })),
         status: 'play',               // play|dying|clear|won|lost
         statusT: 0,
         clock: opts.clock ?? CFG.clock,
@@ -273,6 +302,48 @@ function spikeAt(g) {
     return false
 }
 
+// ---- stage 4 slice 3: the chomper and the mouse --------------------------------
+
+// The rebuild's chompDown, verbatim: the jaws are down from CHOMP_WAIT through
+// the snap (CHOMP_DROP) and the rest (CHOMP_REST) — the cell is death on that
+// window and open air on the up window and the rise after it.
+export function chompDown(g, ch) {
+    const ph = (g.tick + ch.phase) % CFG.CHOMP_PERIOD
+    return ph >= CFG.CHOMP_WAIT && ph < CFG.CHOMP_WAIT + CFG.CHOMP_DROP + CFG.CHOMP_REST
+}
+
+// The rebuild's kill check, verbatim: the prince's foot cell on the jaw cell
+// while the jaws are down. The jaws are not solid — he walks the cell — so
+// the timing IS the hazard (a jump over it reads a different foot row: clean).
+function chompAt(g) {
+    const p = g.p
+    const fc = Math.floor(p.x / CFG.TILE)
+    const fr = Math.floor((p.y - 1) / CFG.TILE)
+    return g.chomps.some((ch) => ch.c === fc && ch.r === fr && chompDown(g, ch))
+}
+
+// ---- the princess's mouse: runs ahead and holds the raise button ------------
+// The rebuild's stepMouse, verbatim where the numbers exist: it runs its room's
+// walk row at MOUSE_SPEED, reverses at the room's edges (the room it was born
+// in — a mouse does not cross a doorway), and the first time it reaches the
+// button's cell it stops there and holds it for the rest of the court. It
+// never jumps and it never lets go — that is the whole law.
+function stepMouse(g) {
+    const m = g.mouse
+    if (!m || !g.level.button) return
+    if (!m.onButton) {
+        m.x += m.dir * CFG.MOUSE_SPEED
+        const mc = Math.floor(m.x / CFG.TILE)
+        const k = g.level.button
+        if (mc === k.c && Math.floor((m.y - 1) / CFG.TILE) === k.r) {
+            m.onButton = true
+            g.events.push({ type: 'mouse' })
+        }
+        if (mc >= (m.room + 1) * ROOM_W - 1) m.dir = -1
+        if (m.x <= m.room * ROOM_W * CFG.TILE) m.dir = 1
+    }
+}
+
 // ---- outcomes --------------------------------------------------------------
 
 function die(g, why) {
@@ -321,6 +392,11 @@ function reloadLevel(g) {
     g.shadow = fresh.shadow
     g.hist = fresh.hist
     g.merged = fresh.merged
+    // stage 4 slice 3: a death gives the mouse back to its glyph and the gate
+    // back to its sill — the button court starts shut, as every court does
+    g.mouse = fresh.mouse
+    g.gateOpen = fresh.gateOpen
+    g.chomps = fresh.chomps
     g.status = 'play'
     g.statusT = 0
     g.level = fresh.level
@@ -350,6 +426,11 @@ function advance(g) {
         g.shadow = next.shadow
         g.hist = next.hist
         g.merged = next.merged
+        // the next court brings its own mouse, gate and jaws — or none at all
+        // (stage 4 slice 3): the old court's held gate must not ride along
+        g.mouse = next.mouse
+        g.gateOpen = next.gateOpen
+        g.chomps = next.chomps
         g.level = next.level
         g.levelIndex = next.levelIndex
         g.W = next.W
@@ -878,9 +959,12 @@ export function step(g, inp = {}) {
     // stage 2a's two teeth: below the grid is the void (a hole in the floor
     // row is a bottomless shaft), and a spike is solid but lethal on touch.
     // Both are checked here so every state — run, fall, hang, climb — obeys.
+    // Stage 4 slice 3 adds the third tooth: the chomper's cell is open air,
+    // but standing on it while the jaws are down slices (the rebuild's rule).
     if (g.status === 'play' && p.state !== 'dying') {
         if (p.y > g.H * CFG.TILE) die(g, 'void')
         else if (spikeAt(g)) die(g, 'spike')
+        else if (chompAt(g)) die(g, 'chomper')
     }
 
     // stage 3 slice 3: the magic mirror. The glass is not solid — the prince
@@ -946,6 +1030,31 @@ export function step(g, inp = {}) {
         }
     }
 
+    // stage 4 slice 3: the princess's mouse, the raise button's gate and the
+    // chomper's schedule. The mouse thinks with the guards (it is a body on
+    // the walk row); the gate climbs while the prince stands on the button or
+    // the mouse holds it, and falls — slowly — once released (the rebuild's
+    // retreat, the law that makes "the door is up — race the close" real).
+    // The chomper's warn whine leads its snap by CHOMP_WARN_LEAD; both fire in
+    // the chomper's own room, as the rebuild's chompWarn does.
+    stepMouse(g)
+    if (g.level.button) {
+        const k = g.level.button
+        const held = (g.mouse && g.mouse.onButton) ||
+            (Math.floor(g.p.x / CFG.TILE) === k.c && Math.floor((g.p.y - 1) / CFG.TILE) === k.r &&
+                g.p.state !== 'dying')
+        const was = g.gateOpen
+        g.gateOpen = held ? Math.min(1, was + CFG.GATE_RISE) : Math.max(0, was - CFG.GATE_FALL)
+        if (was < CFG.GATE_OPEN && g.gateOpen >= CFG.GATE_OPEN) g.events.push({ type: 'gate' })
+        if (was >= CFG.GATE_OPEN && g.gateOpen < CFG.GATE_OPEN) g.events.push({ type: 'gateShut' })
+    }
+    for (const ch of g.chomps) {
+        if (ch.room !== g.room) continue
+        const ph = (g.tick + ch.phase) % CFG.CHOMP_PERIOD
+        if (ph === CFG.CHOMP_WAIT - CFG.CHOMP_WARN_LEAD) g.events.push({ type: 'chompWarn', c: ch.c, r: ch.r })
+        else if (ph === CFG.CHOMP_WAIT) g.events.push({ type: 'chomp', c: ch.c, r: ch.r })
+    }
+
     // stage 2b: the duel. Guards think after the prince moves, and a live
     // guard is the corridor wall — bodies do not pass bodies (the 1989
     // corridor; EX's own bodies answer to it). A hang or climb is over the
@@ -973,9 +1082,11 @@ export function step(g, inp = {}) {
     stepShadow(g, inp)
 
     // the exit door: reach it on foot and the court is cleared — in the lair
-    // the door answers only the merged prince (stage 4 slice 2): the story
-    // beat is the mechanic, not decoration
-    if (g.status === 'play' && p.state !== 'dying' && !(g.level.merge && !g.merged)) {
+    // the door answers only the merged prince (stage 4 slice 2), and in a
+    // button court it answers only a gate at GATE_OPEN or more (stage 4 slice
+    // 3): the story beat is the mechanic, not decoration, in both courts
+    if (g.status === 'play' && p.state !== 'dying' && !(g.level.merge && !g.merged) &&
+        (!g.level.button || g.gateOpen >= CFG.GATE_OPEN)) {
         const ec = g.level.exit.c
         const er = g.level.exit.r
         const l = p.x - CFG.BODY_W / 2
@@ -1002,7 +1113,7 @@ export function clockText(g) {
 
 export function stateHash(g) {
     const p = g.p
-    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}`
+    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}|${g.gateOpen.toFixed(3)}|${g.mouse ? `${g.mouse.onButton ? 1 : 0}${g.mouse.x.toFixed(2)}${g.mouse.dir}` : ''}`
     let h = 5381
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
     return h >>> 0
@@ -1014,7 +1125,7 @@ export function stateHash(g) {
 // not drink them — and the shadow's replay buffer is sliced, not shared (the
 // prognosis pushes every tick; the live game's timeline must not move).
 export function cloneGame(g) {
-    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), pots: g.pots.map((pot) => ({ ...pot })), shadow: g.shadow ? { ...g.shadow } : null, hist: g.hist.slice(), events: [] }
+    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), pots: g.pots.map((pot) => ({ ...pot })), shadow: g.shadow ? { ...g.shadow } : null, hist: g.hist.slice(), mouse: g.mouse ? { ...g.mouse } : null, chomps: g.chomps.map((ch) => ({ ...ch })), events: [] }
 }
 
 export { LEVELS }

@@ -4,7 +4,7 @@
 // still be won from here?"), and re-proves the courts winnable in popexcheck
 // — one brain, three jobs (the PoP planner's pattern, #7243).
 
-import { CFG } from './sim.js'
+import { CFG, chompDown } from './sim.js'
 import { ROOM_W } from './levels.js'
 
 const T = CFG.TILE
@@ -45,6 +45,62 @@ export function demoInput(d, g) {
         d.stuckT = 0
         d.jumpT = 0
         return inp
+    }
+
+    // stage 4 slice 3: the button court — the rebuild's planner law: stand on
+    // the raise button until the gate is fully up, then race the close. The
+    // mouse holds it too (it runs ahead and never lets go); if the door is
+    // barred when the brain reaches it, the brain waits for the hold — a wait
+    // is not stuck, and the watchdog is suspended for both. The race itself
+    // falls through to the walk below, so the court's own hazards still get
+    // their probes.
+    if (g.level.button) {
+        const k = g.level.button
+        const fc = Math.floor(p.x / T)
+        if (k.c === fc && p.onGround && g.gateOpen < 0.99) {
+            d.stuckT = 0
+            d.jumpT = 0
+            return inp                                              // hold it fully up
+        }
+        if (g.gateOpen < CFG.GATE_OPEN && g.room === Math.floor(g.level.exit.c / ROOM_W)) {
+            d.stuckT = 0
+            d.jumpT = 0
+            return inp                                              // the door is barred — wait for the hold
+        }
+    }
+
+    // stage 4 slice 3: the chomper — wait for the jaws, then cross (the
+    // rebuild's planner law, verbatim: the up-window must hold long enough to
+    // clear the whole cell at a run, or the brain waits behind the jaws; once
+    // committed — past the skid distance — it gets clear). A wait is not
+    // stuck: the watchdog is suspended while the brain stands for the cycle.
+    if (p.onGround) {
+        const fc = Math.floor(p.x / T)
+        for (const ch of g.chomps) {
+            if (ch.room !== g.room) continue
+            const ahead = ch.c - fc
+            if (ahead > 0 && ahead <= 3) {
+                if (chompDown(g, ch)) {
+                    d.stuckT = 0
+                    if (p.x > ch.c * T) { inp.right = true; return inp }   // committed — get clear
+                    return inp                                              // wait behind the jaws
+                }
+                const ph = (g.tick + ch.phase) % CFG.CHOMP_PERIOD
+                const upLeft = ph < CFG.CHOMP_WAIT ? CFG.CHOMP_WAIT - ph : 0
+                const edge = ch.c * T
+                const far = (ch.c + 1) * T + CFG.BODY_W / 2
+                const stopDist = Math.abs(p.vx) > 1.65 ? Math.abs(p.vx) * 5 : 0
+                const crossTime = (far - p.x) / CFG.RUN_MAX + 8
+                if (p.x + stopDist < edge) {
+                    d.stuckT = 0
+                    if (upLeft < crossTime) return inp                      // not up long enough — wait
+                    inp.right = true
+                    return inp
+                }
+                inp.right = true
+                return inp
+            }
+        }
     }
 
     inp.right = true
