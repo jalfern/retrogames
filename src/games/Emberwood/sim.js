@@ -186,6 +186,16 @@ export function spawnRoom(sim, id, entry) {
     const sp = entry || s.spawn || [5, 6]
     sim.hero.x = sp[0] * TS + TS / 2
     sim.hero.y = sp[1] * TS + TS / 2 + 4
+    // #7758 edge-spawn clamp: a spawn/entry on a border row or col used to land
+    // the hero center ON the exit threshold (ow-20 spawn [8,10] → y=172 >=
+    // SH*TS-8=168), so checkTransitions bounced the player straight back on
+    // tick 0 — the heart door and the north climb both read as a wall and act
+    // two was unreachable. Nudge only the spawns that actually sit on a
+    // threshold (row SH-1, col 0, col SW-1; a row-0 entry lands at y=12, above
+    // the <=8 north bound), just inside, mirroring the edge-exit handler.
+    if (sp[1] === SH - 1 && sim.hero.y >= SH * TS - 8) sim.hero.y = (SH - 1) * TS - 4
+    if (sp[0] === 0 && sim.hero.x <= 8) sim.hero.x = TS + 4
+    if (sp[0] === SW - 1 && sim.hero.x >= SW * TS - 8) sim.hero.x = (SW - 1) * TS - 4
     sim.roomName = s.name
     sim.nameT = 140
     sim.swing = 0; sim.drawing = false; sim.holdT = 0
