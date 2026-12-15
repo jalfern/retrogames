@@ -123,6 +123,27 @@
 // S3's ground needle (476[448-524]) clips the knight at tick 366, x≈518.1,
 // minDy 10.5 — identical across seeds; the next rise authors its own table
 // per the slice-4 law.
+// Slice 15's laws (checks 18, 20, 23, 34, 35): the cap rises ×1.96 → ×2.02 —
+// act 17 runs ×1.96 uncapped and act 18+ rides the new cap through its OWN
+// authored table: TIER_TABLES[14] does NOT thread ×2.02 (measured: S3's
+// ground needle 476[448-524] clips the knight at tick 366, x≈518.1, minDy
+// 10.5 — identical trace across all seven probe seeds and both loops; and NO
+// single minimal ground jump threads ×2.02 — 120 candidates swept, max minDy
+// 10.5), so the breakthrough is a TWO-jump pair: S2's AND S5's east ends each
+// reach +4 px per the slice-4 law (352-438 → 352-442, 680-744 → 680-748 —
+// 180 winning pairs measured; S2-dodge alone leaves the tick-485 #7
+// ledge-watch clip, S5-move alone leaves the tick-366 hit). The new table
+// threads the cap's exact march contact-aware (minDy 33.8 at the gate
+// leaper's crouch — the floor shared by every proven thread; the audit never
+// trips) and rides ×1.96 and ×1.78-×1.84 downward as-is; at ×1.90 the gate
+// leaper takes one hit (tick 540, minDy 10.5 — MOOT in-game, act 16 rides
+// ×1.90 on [13]); ×1.72/×1.66 the audit repairs to a clean clear; ×1.60 with
+// the audit OFF dies on the ledge watch's catch (tick 469, minDy 0.6) — the
+// transfer law's floor. The literal ladder (×2.02, dx 10.1), the resolver
+// split (act 17 ×1.96 on [14] / act 18+ ×2.02 on [15]), the table literals
+// and the SIXTEEN-act zero-hit bar follow the new cap. The streak's next
+// step (×2.08) is UNPROVEN — the next rise must re-probe contact-aware and
+// author its own table per the slice-4 law.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -554,20 +575,22 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×1.96 from act 17 — slice 14 raised it',
+    r.check('escalation: the cap holds at ×2.02 from act 18 — slice 15 raised it',
         loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 &&
         loopMult(11) === 1.66 && loopMult(12) === 1.72 && loopMult(13) === 1.78 &&
         // 1 + 0.06·14 carries a float tail (1.8399999999999999) — the march
         // pins at two decimals; loop 15's min() takes the old cap literal
-        // exactly (1.9), and 1 + 0.06·16 has NO tail — it lands on 1.96
-        // exactly, so loop 16+ rides the new cap literal with no rounding
+        // exactly (1.9); 1 + 0.06·16 has NO tail — it lands on 1.96 exactly;
+        // 1 + 0.06·17 also has NO tail — it lands on 2.02 exactly (and loop
+        // 18's min() takes the cap literal exactly), so loop 17+ rides the
+        // new cap literal with no rounding
         +loopMult(14).toFixed(2) === 1.84 && loopMult(15) === 1.9 &&
-        loopMult(16) === 1.96 && loopMult(17) === 1.96 &&
+        loopMult(16) === 1.96 && loopMult(17) === 2.02 && loopMult(18) === 2.02 &&
         dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 &&
         dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.9 &&
         dxOver(14) === 9.2 && dxOver(15) === 9.5 && dxOver(16) === 9.8 &&
-        dxOver(17) === 9.8,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} mult15=${loopMult(15)} mult16=${loopMult(16)} mult17=${loopMult(17)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}/${dxOver(15)}/${dxOver(16)}/${dxOver(17)}`)
+        dxOver(17) === 10.1 && dxOver(18) === 10.1,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} mult15=${loopMult(15)} mult16=${loopMult(16)} mult17=${loopMult(17)} mult18=${loopMult(18)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}/${dxOver(15)}/${dxOver(16)}/${dxOver(17)}/${dxOver(18)}`)
     r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
         dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
         `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
@@ -635,7 +658,18 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // jump that re-phases no other watch — and the bar STILL spans SIXTEEN
     // acts: act 16 runs ×1.90 on [13], act 17 runs ×1.96 on [14], both
     // inside the bar (re-measured: sixteen clears, zero hits, ledger
-    // untouched at tick 22500, the run ends on loop 16).
+    // untouched at tick 22500, the run ends on loop 16). Slice 15 raised it
+    // again (×2.02): act 17 (×1.96) keeps its table and act 18+ (×2.02)
+    // rides its OWN authored one — [14] does NOT thread the new march
+    // (measured: S3's ground needle 476[448-524] clips the knight at tick
+    // 366, minDy 10.5, identical across all seven probe seeds; and no single
+    // minimal ground jump threads ×2.02 — 120 candidates swept, max minDy
+    // 10.5), so S2's AND S5's east ends each reach +4 px (352-438 →
+    // 352-442, 680-744 → 680-748 — the two-jump breakthrough, 180 winning
+    // pairs measured) and the bar STILL spans SIXTEEN acts: the rise lives
+    // above the run — act 18 begins past tick 22500, and loops ≤ 16 keep
+    // their marches and tables byte-identical, so RUN 22500 passes untouched
+    // (re-measured: sixteen clears, zero hits, ledger untouched).
     const RUN = 22500
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
@@ -885,10 +919,11 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // audit OFF dies exactly where [11] pinned its death (tick 462, x≈647.7,
     // minDy 0.6). At the new cap the audit never trips: minDy 33.8 at the
     // gate leaper's crouch — the floor shared by every proven thread.
-    r.check('slice 14: the resolver splits the cap tier again — act 16 ×1.90, act 17+ ×1.96',
-        tierSpikers(16) === TIER_TABLES[14] && tierSpikers(42) === TIER_TABLES[14] &&
-        TIER_TABLES[13] !== TIER_TABLES[14],
-        `t16=${tierSpikers(16) === TIER_TABLES[14]} t42=${tierSpikers(42) === TIER_TABLES[14]}`)
+    // (Slice 15 moved act 18+ off [14] — the ×1.96 tier's proof below pins
+    // the resolver at loop 16 only; the act-18 ride lives in section 35.)
+    r.check('slice 14: the resolver splits the cap tier again — act 16 ×1.90, act 17 ×1.96',
+        tierSpikers(16) === TIER_TABLES[14] && TIER_TABLES[13] !== TIER_TABLES[14],
+        `t16=${tierSpikers(16) === TIER_TABLES[14]}`)
     r.check("slice 14: the ×1.96 tier is literal — S4's east end reaches +4 px",
         ground(16)[0] === '150[118-186]' && ground(16)[1] === '384[352-438]' &&
         ground(16)[2] === '476[448-524]' && ground(16)[3] === '626[600-668]' &&
@@ -902,6 +937,43 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         JSON.stringify(ledgeSeats(16)) === JSON.stringify(ledgeSeats(6)) &&
         JSON.stringify(ledgeSeats(17)) === JSON.stringify(ledgeSeats(6)),
         ledgeSeats(16).join(' '))
+    // slice 15: the cap rose ×1.96 → ×2.02 — act 17 (×1.96) keeps the proven
+    // table and act 18+ (×2.02) rides its OWN authored one: [14] does NOT
+    // thread the new march (measured: S3's ground needle 476[448-524] clips
+    // the knight at tick 366, x≈518.1, minDy 10.5 — identical trace across
+    // all seven probe seeds and both loops; the control never clears), and NO
+    // single minimal ground jump threads ×2.02 (120 candidates swept, max
+    // minDy 10.5 — the one-jump story the issue assumed does not exist at
+    // this cap). The breakthrough is a TWO-jump pair (180 winning pairs
+    // measured): S2's east end reaches +4 px (352-438 → 352-442) AND S5's
+    // east end reaches +4 px (680-744 → 680-748) — the slice-4 law's exact
+    // increment on both ends; S2-dodge alone leaves the tick-485 #7
+    // ledge-watch clip, S5-move alone leaves the tick-366 hit. MEASURED
+    // downward: the table rides ×1.96 and ×1.78-×1.84 as-is; at ×1.90 the
+    // gate leaper takes one hit (tick 540, minDy 10.5 — MOOT in-game, act 16
+    // rides ×1.90 on [13]); ×1.72/×1.66 the audit repairs to a clean clear;
+    // ×1.60 with the audit OFF dies on the ledge watch's catch (tick 469,
+    // minDy 0.6) — the transfer law's floor. At the new cap the audit never
+    // trips: minDy 33.8 at the gate leaper's crouch — the floor shared by
+    // every proven thread.
+    r.check('slice 15: the resolver splits the cap tier again — act 17 ×1.96, act 18+ ×2.02',
+        tierSpikers(16) === TIER_TABLES[14] && tierSpikers(17) === TIER_TABLES[15] &&
+        tierSpikers(42) === TIER_TABLES[15] &&
+        TIER_TABLES[14] !== TIER_TABLES[15],
+        `t16=${tierSpikers(16) === TIER_TABLES[14]} t17=${tierSpikers(17) === TIER_TABLES[15]} t42=${tierSpikers(42) === TIER_TABLES[15]}`)
+    r.check("slice 15: the ×2.02 tier is literal — S2's AND S5's east ends reach +4 px",
+        ground(17)[0] === '150[118-186]' && ground(17)[1] === '384[352-442]' &&
+        ground(17)[2] === '476[448-524]' && ground(17)[3] === '626[600-668]' &&
+        ground(17)[4] === '704[680-748]',
+        ground(17).join(' '))
+    r.check('slice 15: the cap tables are authored, never rolled — seed-independent',
+        JSON.stringify(ground(17, 42)) === JSON.stringify(ground(17, 1)) &&
+        JSON.stringify(ground(17, 7)) === JSON.stringify(ground(17, 99)),
+        ground(17).join(' '))
+    r.check('slice 15: the ledge watches hold past the new cap — ground-only authoring',
+        JSON.stringify(ledgeSeats(17)) === JSON.stringify(ledgeSeats(6)) &&
+        JSON.stringify(ledgeSeats(18)) === JSON.stringify(ledgeSeats(6)),
+        ledgeSeats(17).join(' '))
 }
 
 // ---------- 24. the gate SEALS — the yard opens (law 3 extends) ----------
@@ -1228,7 +1300,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // rose through its OWN authored table (TIER_TABLES[12]) and act 14 is
     // now the last uncapped ×1.78 ride. The live ×1.84 proof is check 33's
     // act-15 ride; slice 13 raised the cap again (×1.90, table [13]) and
-    // slice 14 again (×1.96, table [14] — section 34's bar).
+    // slice 14 again (×1.96, table [14] — section 34's bar); slice 15 again
+    // (×2.02, table [15] — section 35's bar).
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
@@ -1434,9 +1507,11 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 
 // ---------- 34. slice 14: the cap tier's own bar — ×1.96 zero hits, the thread measured ----------
 {
-    // The shape check 33 set, at the NEW cap's exact march: the planner clears
-    // act 17 (×1.96 on [14] — the new cap's exact march) and act 18 (the cap
-    // persists) with the ledger untouched, both at tick 1226. [13] does NOT
+    // The shape check 33 set, at the ×1.96 march: the planner clears act 17
+    // (×1.96 on [14]) with the ledger untouched at tick 1226. (Slice 15
+    // raised the cap to ×2.02 and moved act 18's persistence row to section
+    // 35, where the ×2.02 bar is measured on [15] — act 17's march and table
+    // are unchanged.) [13] does NOT
     // thread ×1.96 (measured: the east ledge watch 652.6@142[640-680] clips
     // the knight at tick 459, minDy 5.1 — identical trace across all seven
     // probe seeds; the probe is on #7676), so the cap tier got its own
@@ -1454,7 +1529,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // minDy 0.6 — the ledge watch catch). The streak is measured to END at
     // ×2.02: S3's ground needle (476[448-524]) clips the knight at tick 366,
     // x≈518.1, minDy 10.5 — identical across seeds; the next rise authors its
-    // own table per the slice-4 law.
+    // own table per the slice-4 law — slice 15 landed exactly that (section
+    // 35 measures the ×2.02 bar on [15]).
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
@@ -1471,16 +1547,72 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         }
         return { gs, minDy, auditSeen }
     }
-    const A = tierRun(16, 7)   // act 17 — the new cap's exact march on [14]
-    const B = tierRun(17, 42)  // act 18 — the cap persists past the first ×1.96 ride
-    r.check('slice 14: the zero-hit bar rides ×1.96 — acts 17-18 clear, ledger untouched',
+    const A = tierRun(16, 7)   // act 17 — the ×1.96 march on [14], untouched
+                               // by slice 15's cap rise
+    r.check('slice 14: the zero-hit bar rides ×1.96 — act 17 clears, ledger untouched',
+        A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3,
+        `A=${A.gs.phase}/hits=${A.gs.hitsTaken}`)
+    r.check('slice 14: the thread is measured — every contact-window pass clears the band',
+        A.minDy >= 15,
+        `minDy A=${A.minDy.toFixed(1)} (contact window <14; measured 33.8 at the gate leaper's crouch)`)
+    r.check('slice 14: the audit never trips — the ×1.96 thread is a clean C0 by construction',
+        !A.auditSeen,
+        `auditSeen A=${A.auditSeen}`)
+}
+
+// ---------- 35. slice 15: the cap tier's own bar — ×2.02 zero hits, the thread measured ----------
+{
+    // The shape check 34 set, at the NEW cap's exact march: the planner clears
+    // act 18 (×2.02 on [15] — the new cap's exact march) and act 19 (the cap
+    // persists) with the ledger untouched, both at tick 1226. [14] does NOT
+    // thread ×2.02 (measured: S3's ground needle 476[448-524] clips the
+    // knight at tick 366, x≈518.1, minDy 10.5 — identical trace across all
+    // seven probe seeds and both loops; the control never clears), and NO
+    // single minimal ground jump threads ×2.02 (120 candidates swept, max
+    // minDy 10.5 — the one-jump story the issue assumed does not exist at
+    // this cap). So the cap tier got its OWN authoring: a TWO-jump pair —
+    // S2's AND S5's east ends each reach +4 px (352-438 → 352-442, 680-744 →
+    // 680-748, the slice-4 law's exact increment on both ends; 180 winning
+    // pairs measured — S2-dodge alone leaves the tick-485 #7 ledge-watch
+    // clip, S5-move alone leaves the tick-366 hit). The thread is MEASURED
+    // contact-aware: the tightest pass in any contact window is the gate
+    // leaper's crouch — dy 33.8 px, ~20 px outside the <14 window; 33.8 is
+    // the floor shared by every proven thread ×1.72-×2.02. The audit never
+    // trips: a clean C0 thread by construction — the ×2.02 clip is a RIDE
+    // problem, not a repair one. MEASURED downward: [15] rides ×1.96 and
+    // ×1.78-×1.84 as-is (audit never trips); at ×1.90 the gate leaper takes
+    // one hit (tick 540, minDy 10.5 — MOOT in-game: act 16 rides ×1.90 on
+    // [13]); ×1.72/×1.66 the audit repairs the thread to a clean clear; ×1.60
+    // with the audit OFF dies on the ledge watch's catch (tick 469, minDy 0.6)
+    // — the transfer law's floor, the same death [11]/[14] pinned. The streak's
+    // next step (×2.08) is UNPROVEN: the next rise must re-probe contact-aware
+    // and author its own table per the slice-4 law.
+    const tierRun = (loop, seed = 1) => {
+        const gs = makeGame({ seed, loop })
+        let minDy = Infinity
+        let auditSeen = false
+        for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+            if (gs._audit) auditSeen = true
+            step(gs, plan(gs))
+            for (const s of gs.spikers) {
+                if (!s.alive) continue
+                if (Math.abs(s.x - gs.k.x) < 10) {
+                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                }
+            }
+        }
+        return { gs, minDy, auditSeen }
+    }
+    const A = tierRun(17, 7)   // act 18 — the new cap's exact march on [15]
+    const B = tierRun(18, 42)  // act 19 — the cap persists past the first ×2.02 ride
+    r.check('slice 15: the zero-hit bar rides ×2.02 — acts 18-19 clear, ledger untouched',
         A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3 &&
         B.gs.phase === 'clear' && B.gs.hitsTaken === 0 && B.gs.lives === 3,
         `A=${A.gs.phase}/hits=${A.gs.hitsTaken} B=${B.gs.phase}/hits=${B.gs.hitsTaken}`)
-    r.check('slice 14: the thread is measured — every contact-window pass clears the band',
+    r.check('slice 15: the thread is measured — every contact-window pass clears the band',
         A.minDy >= 15 && B.minDy >= 15,
         `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 33.8 at the gate leaper's crouch)`)
-    r.check('slice 14: the audit never trips — the ×1.96 thread is a clean C0 by construction',
+    r.check('slice 15: the audit never trips — the ×2.02 thread is a clean C0 by construction',
         !A.auditSeen && !B.auditSeen,
         `auditSeen A=${A.auditSeen} B=${B.auditSeen}`)
 }
