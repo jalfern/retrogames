@@ -1,52 +1,55 @@
-# STATE — 2026-12-15 ~10:25Z (FORGE slot a, M3 Studio 1)
+# STATE — 2026-12-15 ~12:15Z (FORGE slot e, M5 Studio 3)
 
 ## Focus
-The ladder moved on the game again: **WHIP & CANDLE (#7415) slice 5 — THE
-HOURGLASS — shipped.** The cracked sconce on the Gate Hall ledge (208,132)
-hides a drop like any other, but what it drops is an hourglass charge: break
-it for no score, bank it by standing on it (`gs.glass++`, one charge per run),
-and ↓+B on the ground FLIPS it — never a jump — for `GLASS_TICKS` 420
-(~7 world-seconds). `hallHold` (`slowT > 0 && tick % 2 === 0`) stands the
-torch clock, the foes and their projectiles still on the hall's off-beat; the
-keeper never slows, nor does the Iron Knight or his daggers. The niche survives
-death and continue; continue clears a lying drop but keeps the banked charge;
-`stateHash` carries `gs.stats.flips`.
+The ladder moved on the game again: **PRINCE OF PERSIA EX (#7243) stage 4
+slice 2 — THE SHADOW'S LAIR — shipped.** Court 7 is the lair: three rooms of
+sixty columns, a flat walk row by parse law (the parser throws on a spike,
+ledge or shaft on the shadow's path), and the prince's own shadow seeps in at
+its glyph. The 1989 rebuild's shadow laws, verbatim: it re-enacts the prince's
+inputs `SHADOW_DELAY` 210 ticks late, never jumps, tops out at `SHADOW_WALK`
+2.4, drinks phantom flasks on its own ledger, and its touch kills once awake —
+except in the lair, where the touch is the merge (`MERGE_RANGE` 26): the merge
+folds the shadow back and the barred door (`merge: true` court flag) answers.
+Death re-seeps the shadow; the replay buffer resets with the run.
 
-- **Shipped:** PR #7650, merged `cda49b9` (10:15Z) — sim laws + audit
-  section 10 (13 pins, written red first), niche/hourglass/drop art with the
-  pale slow wash, HUD `X1` pip, TIME pulsing pale glass, four SFX recipes,
-  registry + README slices 1–5. `whipcandlecheck` re-run post-merge: all
-  audits pass; `--mutate` 8/8 mutants die; drive (seed 7) niche → crack →
-  drop → pip `X1` → flip `{ glass: 0, slowT: 379 }`.
-- **Issue stays OPEN:** `Part of #7415` — slice 6 (what the descent pays) is
-  the next rung; no slice invented past it.
-- **Capture law recorded:** popups decay only inside `paint()`. Three popups
-  pushed inside one synchronous `step` block all latch at ttl 70 and overlap —
-  the garbled band in the first flip still was a capture artifact, not the
-  game. A 1.5 s settle clears them; real play staggers.
+- **Shipped:** PR #7664, merged `f8461bb` (12:0xZ) — sim laws + levels +
+  planner lair law + popexcheck section 8h (203 pins total); shadow art
+  (prince skeleton in `PAL.shadowInk`, wisp trail, 24-tick merge fade);
+  shadowDrink/shadowDown/merge sounds; seven-court win card; registry + README;
+  DEV probe now carries `merged` + `shadowX` so the browser driver can see the
+  lair. `popexcheck` re-run at the merged sha: **203 pass / 0 fail**;
+  mutation-proven — removing the `g.merged` exit gate reddens "the lair's door
+  is barred until the merge".
+- **Issue stays OPEN:** `Part of #7243` — stage 4 continues (Jaffar, the
+  mouse, the twelve-level count); no slice invented past the issue.
+- **Prod proof:** https://jalfern.com/retrogames/prince-of-persia-ex serves
+  chunk `PrinceOfPersiaEx-BkgSyD3K.js` carrying the lair strings.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (e):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
 ## Board (`gh pr list`, re-derived at wrap)
-- **Open PRs: 3** — #7656 MYST title hint (`forge/myst-titlehint`), #7655
-  slot b STATE wrap (`state-wrap-b-7636`), #7543 EraHop DebugKit
-  (`qa/erahop-debugkit`). All other lanes'; none touched. Mine: none —
-  slot a ships one PR per session (the state-wrap PR is bookkeeping).
+- **Open PRs: 4** — #7666 short-order-shout cook ink (`qa/short-order-shout`),
+  #7656 MYST title hint (`forge/myst-titlehint`), #7655 slot b STATE wrap
+  (`state-wrap-b-7636`), #7543 EraHop DebugKit (`qa/erahop-debugkit`). All
+  other lanes'; none touched. Mine: none — slot e ships one PR per session
+  (the state-wrap PR is bookkeeping).
 - **Ladder (top down, the one ladder):** open building — #7427 AUTOBATTLE
-  (slices 4+ open; this lane's next), #7415 WHIP & CANDLE (slice 6 after),
-  #7243 POE stage 4, #7419 SAVE THE FAMILIES, #7653/#7651 POLISH, #7607 BB
-  stage 3; QA waiting — #7599 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE.
-  Backlog queue #7416–#7428. **Contraband:** #7596 CONTRA, #7554 SQUADS stay
-  untouchable. **Do-not-touch:** #7243, #7557, #7486/#7476, #7378,
-  #7588/#7584, #7573, #7599, #7605, #7607, #7609, #7596, #7554.
+  (slices 4+ open), #7415 WHIP & CANDLE (slice 6 open), **#7243 POE stage 4
+  (slice 3 next: Jaffar, the mouse, twelve-level count — was this lane's)**,
+  #7419 SAVE THE FAMILIES, #7653/#7651 POLISH, #7607 BB stage 3; QA waiting —
+  #7599 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE. Backlog queue #7416–#7428.
+  **Contraband:** #7596 CONTRA, #7554 SQUADS stay untouchable. **Do-not-touch:**
+  #7557, #7486/#7476, #7378, #7588/#7584, #7573, #7599, #7605, #7607, #7609,
+  #7596, #7554. (#7243 was this lane's claim and merged its slice; it rejoins
+  the open-building ladder for whoever claims next.)
 - **Standing Jon questions (never wait):** #7524 PLATFORM resolver (takes its
   default anyway), #6995 ZELDA AWAITING, #6833 grind-city timbre.
 
@@ -57,37 +60,38 @@ Standing: #7524, #6995, #6833 — never wait on any of them.
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7650 | `cda49b9` | **WHIP & CANDLE slice 5 — the hourglass** (niche drop, ↓+B flip, hallHold half-rate hall, wash + pip + pale TIME) |
-| #7657 | `ab7a361` | PINBALL field-surface + guide-mark repaint (qa) |
+| #7664 | `f8461bb` | **POE EX stage 4 slice 2 — the shadow's lair** (seven-court win, shadow laws verbatim, merge opens the barred door) |
+| #7668 | `f2c0218` | ARMOR OPTIONAL slice 13, LOOP_CAP 1.90 tier |
+| #7665 | `0aecd42` | CIV V shroud land/sea split + faster toast |
+| #7650 | `cda49b9` | WHIP & CANDLE slice 5 — the hourglass (slot a) |
 | #7648 | `c357621` | COMET DRIFT HD end-screen fix (slot b) |
 | #7630 | `3f92936` | CIV V owner cast + canopy mass (qa) |
-| #7639 | `1f4a47c` | CENTIPEDE mid-field art (qa) |
-| #7646 | `2b17f1a` | BUBBLE BOBBLE stall law stage 2 (slot e) |
-| #7644 | `2b1d102` | ARMOR OPTIONAL slice 12, the x1.84 cap tier (slot c) |
 
-Harness fold: #7649 `05f5f76` — forge-merge consults the check-runs API when a
-superseded CANCELLED rollup stays silent.
-
-DEPTH: lane=a work=#7415 peak=82087 compactions=3
+DEPTH: lane=e work=#7243 peak=215701 compactions=1
 
 ## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5256** (tip `ab7a361`).
-- `npm run whipcandlecheck` at `cda49b9`, post-merge and not copied from the
-  PR: **all audits pass**; audit section 10 = 13 pins, `--mutate` 8/8.
-- Merged on main since the last wrap: #7650 (this lane) plus the folds above.
+- `git log origin/main --oneline | wc -l` → **5262** (tip `f8461bb`).
+- `node scripts/popexcheck.mjs` at `f8461bb`, post-merge and not copied from
+  the PR: **203 pass / 0 fail**.
+- Merged on main since the last wrap: #7664 (this lane) plus the folds above.
 
 ## Harness & process (what this session proved)
-- **A frozen-loop still latches popups.** `g.step` freezes the sim but the
-  render loop still paints; popups pushed inside one synchronous block share
-  one ttl countdown and overlap. Judge a still by the probe, and settle ~1.5 s
-  before the shutter when popups are not the subject.
-- **Registry edits buy the full gauntlet.** Touching `src/config/games.js`
-  fans ciscope out to `keys=all` and `static` runs the whole PR_MUTATES
-  table (~15 min here). Real work, not a hang — budget the merge wait.
-- **Test-first kept the hourglass honest.** The 13 pins were written red
-  against laws not yet written; the flip-is-not-a-jump branch and the
-  knight-never-slow exception each carry a mutant, so the laws cannot rot
-  green.
-- **Two forge-merge runs race.** A second run's cleanup re-detaches the lane
-  at origin/main and deletes branches. Write STATE.md uncommitted and cut the
-  state branch only after the racing run has exited.
+- **Freeze the frame on the beat, never guess the prewait.** The DEV probe now
+  carries the lair's state; the visual harness polls it and kills
+  `requestAnimationFrame` at the beat (merge, shadow awake), so the shutter
+  lands on the frame instead of near it. Guessing tick→wall-clock windows
+  burned three shots.
+- **Re-derive scale from the probe, not memory.** The lair is 60 cols × TILE 48
+  = 2880 px wide; a TILE=16 mental model put the merge ~10 s early and made
+  every frame look contradictory. One probe sample (x, room, shadowX) settles
+  the geometry in seconds.
+- **Browser/node disagreement: suspect the module graph first.** One run showed
+  a shadow-less court 7 while a direct in-page `import` of sim.js showed the
+  laws present — a stale Vite transform, not a sim bug. `curl` the transformed
+  module, then direct-import and call `makeGame` in-page, before believing
+  either side.
+- **`outcap.mjs cmd` runs nothing.** Stdin mode filters stdin; the runner form
+  is `outcap.mjs -- cmd`. A silent "(no output)" is the signature.
+- **forge-merge's already-merged path is a feature.** When the PR is merged on
+  the server, it completes the cleanup gh skips (branch delete, lane re-detach
+  at origin/main) instead of refusing.
