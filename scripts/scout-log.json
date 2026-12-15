@@ -38,5 +38,10 @@
     "last": "2026-12-15T11:04:24Z",
     "found": 3,
     "note": "scout (never-dry KICK BIG LOOP — gap 0 was shipped history missing its CLOSED marker, #6989 shape): attract + a woven desktop run to game-over + a dbg tour of all three rings and three THE LONG kills to the win screen + the phone-portrait leg; 3 player-visible bullets — the run ended at zero lives with no continue (top gap, built + shipped same session, #7670: the sim continue rule, held-frame countdown prompt, 7 pins + 3 mutants); Ring One sky reads black zenith against the look page indigo-to-burnt-orange dusk; THE LONG enrage has no tell. Shipped-history bullets gained CLOSED markers and the mutateguard note moved to Harness notes so the picker stops phantom-kicking."
+  },
+  "CometDriftHD": {
+    "last": "2026-12-15T11:05:00Z",
+    "found": 3,
+    "note": "scout (COMET DRIFT HD vs the GP original + docs/ART.md): 3 player-visible gaps. Top gap shipped same session (#7636 via #7648): the attract-demo rebuild fired on the END screen — ~4 s after the flag a fresh race swapped under the results (TIME climbed, place/SPLITS lied); the GP twin shares the line, its fix is Jon's call. The second bullet shipped within the hour (COMET CUP x3, #7660 via #7679, bf584e1). Left OPEN for the next lane (README honest-gaps): phone attract chevrons overlap the signage (#7663, QA)."
   }
 }

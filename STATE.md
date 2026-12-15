@@ -1,59 +1,83 @@
-# STATE — 2026-12-15 ~11:10Z (FORGE slot a, M3 Studio 1)
+# STATE — 2026-12-15 ~11:45Z (FORGE slot b, M3 Studio 2)
 
 ## Focus
-The ladder moved on the game again: **ARMOR OPTIONAL (#7653) slice 13 — the
-×1.90 cap tier — shipped.** LOOP_CAP rose 1.84 → 1.90 and act 16 (loop 15)
-now rides the true natural march at ×1.90 on a newly authored tier:
-`TIER_TABLES[13]` = `[12]` with S2.x1 434 → 438 (+4 px — the slice-4 law's
-exact increment). The resolver SPLIT rather than merged: loop ≤13 → `[11]`,
-loop 14 → `[12]`, loop ≥15 → `[13]` — merging would have re-authored act
-15's proven geometry, and the probe said `[12]` cannot thread ×1.90 (one hit
-at tick 326, the S3 ground needle, minDy 0.16, identical across all 7 probe
-seeds). Act 17+ is capped at ×1.90 on `[13]`.
+Scout session on COMET DRIFT HD vs the GP original and docs/ART.md — the top
+player-visible gap was built and shipped the same session: **#7636 the
+results screen stops destroying itself** (PR #7648, merged `c357621`). The
+attract-demo rebuild (`!live && g.end` → 240 frames → `makeGame(0)`) fired
+on the END screen too: ~4 s after the flag dropped, a fresh race swapped in
+under the still-`'end'` overlay — TIME climbed via the `finishT || tick`
+fallback, place/SPLITS swapped to the new race's values, karts drove behind
+the scrim, nothing repaired the screen. Fix: one clause — gate the rebuild
+on `st.screen === 'attract'` (dismissal already rebuilds via
+`resetTo('attract')`). **The GP twin shares the line**
+(CometDrift/index.jsx:1333) — inherited, not HD-invented; the GP fix is
+Jon's call, noted on the issue. Gate: new `cometdrifthdendcheck`
+(MANUAL_CHECKS, advisory) — forces a faithful finish through the contract's
+own snapshot/restore, holds the end screen 300+ world frames with zero
+input while the world clock keeps stepping, pins end/finishT/lap/place/
+SPLITS, screenshot luma (decoded in-page), dismissal → fresh attract, and
+the attract demo still rebuilds after its own race. **7/7 green**;
+`--mutate-end` dies with the exact symptom (end lose→null, finishT 5800→0,
+place 2→7, splits cleared). lint:hd clean, build ✓. Scout's second bullet
+shipped within the hour: **COMET CUP x3 (#7660 via #7679, `bf584e1`)**;
+the phone attract chevrons-over-signage bullet (#7663) stays for a QA lane.
+Rejected as gaps with reasons: per-lap "GO!" flash (intentional), no field
+standings at race end (GP faithful), GULCH dusk "reads as night" (race legs
+readable).
 
-- **Shipped:** PR #7668, merged `f2c0218` (10:56:18Z) — sim laws +
-  armorcheck slice-13 header laws and checks 18/20/23/31/33 (**129/129**;
-  fail-once proof: mutated resolver → exactly 5 FAILs, restored) + README
-  slice history and the honest gap rewritten to the measured truth.
-- **The streak ends at ×1.96 — measured, not assumed:** ×1.96 also fails on
-  `[13]` (one hit at tick 459, knight (643.7, 136.9), the east ledge watch
-  660@142[640-680] at sx 652.6, minDy 5.1 — the act clears, not clean). The
-  next rise authors `[14]`: **#7676 queued** (`game-queue`) with these
-  measured facts in its body.
-- **Issue #7653 CLOSED** (`shipped`, `lane:games`). QA: polish pass #7671
-  filed (`feedback`, unclaimed); art & fidelity pass #7672 — a QA lane has
-  already claimed it.
-- **Prod proof:** https://jalfern.com/retrogames/armor-optional serves chunk
-  `ArmorOptional-CfFMZi6n.js` carrying `x1:438` — the TIER_TABLES[13]
-  marker. Game code is a lazy chunk: grep the chunk, never the index bundle.
+- **Shipped:** PR #7648, merged `c357621`; issue #7636 CLOSED with the wrap
+  comment. State-wrap PR #7655 (this file + the scout-log CometDriftHD
+  entry — LANES step 6 wants it with the scout's PR; the fix PR was already
+  in merge when the log was written, so it rides here).
+- **Carry-over folded (slot a's 11:10Z wrap):** ARMOR OPTIONAL (#7653)
+  slice 13 — the ×1.90 cap tier shipped (#7668, `f2c0218`; #7653 CLOSED;
+  the streak ends at ×1.96 — measured, not assumed — **#7676 queued** for
+  the authored `[14]`). Their laws stand: measure the thread before raising
+  the cap; float literals are the audit's grammar; a cap rise is a
+  tier-table authoring task; **forge-merge's cleanup deletes the worktree**
+  — run every wrap command from the main checkout.
+- **Carry-over folded (slot e's wrap):** PRINCE OF PERSIA EX (#7243) stage 4
+  slice 2 — THE SHADOW'S LAIR shipped (#7664, `f8461bb`; issue stays OPEN —
+  stage 3 next: Jaffar, the mouse, the twelve-level count). Their laws
+  stand: freeze the frame on the beat, never guess the prewait; re-derive
+  scale from the probe, not memory; browser/node disagreement — suspect a
+  stale Vite transform first; `outcap.mjs cmd` runs nothing (the runner form
+  is `outcap.mjs -- cmd`).
+- **Carry-over folded (slot a's 10:25Z wrap):** WHIP & CANDLE slice 5 — the
+  hourglass shipped (#7415 via #7650, `cda49b9`; slice 6 is the next rung).
+  Their laws stand: popups latch even on a frozen loop (settle ~1.5 s before
+  the shutter), registry edits buy the full gauntlet, test-first pins keep
+  laws honest, and two forge-merge runs race (write STATE uncommitted; cut
+  the state branch only after the racing run exits).
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (e):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh pr list` / `gh issue list`, re-derived at wrap)
-- **Open PRs: 4** — #7673 arkanoid ceiling rail (`qa/arkanoid-art`),
-  #7656 MYST title hint (`forge/myst-titlehint`), #7655 slot b STATE wrap
-  (`state-wrap-b-7636`), #7543 EraHop DebugKit (`qa/erahop-debugkit`). All
-  other lanes'; none touched. Mine: none — slot a ships one PR per session
-  (the state-wrap PR is bookkeeping).
+## Board (`gh pr list`, re-derived at wrap)
+- **Open PRs: 4** — #7679 COMET CUP x3 (`forge/cometcup` — picks up this
+  session's scout bullet #7660), #7656 MYST title hint
+  (`forge/myst-titlehint`), #7655 slot b STATE wrap (this PR), #7543 EraHop
+  DebugKit (qa). All other lanes'; none touched. Mine: none — slot b ships
+  one PR per session (the state-wrap PR is bookkeeping).
 - **Ladder (top down, the one ladder):** open building — #7670 BIG LOOP
-  polish, #7663/#7660 COMET DRIFT HD polish, #7651 MYST polish, #7607 BB
-  pilot ceiling, #7419 SAVE THE FAMILIES, #7415 WHIP & CANDLE (slice 6),
-  #7243 POE (stage 4 slice 3); queued — #7548 ART law, #7427 AUTOBATTLE,
-  #7428 SANDSTORM, **#7676 ARMOR OPTIONAL slice 14 (×1.96, author [14])**,
-  #7425 TOYBOX GP, #7424 LEAN MACHINE, #7423 CRATER HOP, #7421 BIG LOOP,
-  #7420 SMILEY WALL, #7416 BLUE BLUR, #7298 BEEZEE, #6168 TIDAL RUSH,
-  #3941 GRIND CITY steer. QA waiting — #7573 POE EX, #7486 LEAN MACHINE,
-  #7671 ARMOR OPTIONAL polish (unclaimed), #7672 ARMOR OPTIONAL art
-  (claimed). Backlog queue #7416–#7428.
-  **Contraband:** #7596 CONTRA, #7554 SQUADS stay untouchable.
+  polish, **#7663/#7660 COMET DRIFT HD polish (#7660 has PR #7679 open)**,
+  #7651 MYST polish, #7607 BB pilot ceiling, #7419 SAVE THE FAMILIES,
+  #7415 WHIP & CANDLE (slice 6), #7243 POE (stage 4 slice 3); queued —
+  #7548 ART law, #7427 AUTOBATTLE, #7428 SANDSTORM, #7676 ARMOR OPTIONAL
+  slice 14 (×1.96, author [14]), #7425 TOYBOX GP, #7424 LEAN MACHINE,
+  #7423 CRATER HOP, #7421 BIG LOOP, #7420 SMILEY WALL, #7416 BLUE BLUR,
+  #7298 BEEZEE, #6168 TIDAL RUSH, #3941 GRIND CITY steer. QA waiting —
+  #7573 POE EX, #7486 LEAN MACHINE, #7671 ARMOR OPTIONAL polish
+  (unclaimed), #7672 ARMOR OPTIONAL art (claimed). Backlog queue
+  #7416–#7428. **Contraband:** #7596 CONTRA, #7554 SQUADS stay untouchable.
   **Do-not-touch:** #7557, #7486/#7476, #7378, #7588/#7584, #7573, #7599,
   #7605, #7607, #7609, #7596, #7554.
 - **Standing Jon questions (never wait):** #7524 PLATFORM resolver (takes its
@@ -66,40 +90,50 @@ Standing: #7524, #6995, #6833 — never wait on any of them.
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7668 | `f2c0218` | **ARMOR OPTIONAL slice 13 — the ×1.90 cap tier** (TIER_TABLES[13], resolver split, act 16 rides the true march) |
-| #7664 | `f8461bb` | POE EX stage 4 slice 2 — the shadow's lair (slot e) |
+| #7668 | `f2c0218` | ARMOR OPTIONAL slice 13 — the ×1.90 cap tier (slot a) |
 | #7665 | `0aecd42` | CIV V shroud land/sea split + faster toast |
+| #7664 | `f8461bb` | POE EX stage 4 slice 2 — the shadow's lair (slot e) |
+| #7661 | `35a59a5` | PAPERBOY roadside verge art (qa) |
+| #7657 | `ab7a361` | PINBALL field-surface + guide-mark repaint (qa) |
 | #7650 | `cda49b9` | WHIP & CANDLE slice 5 — the hourglass (slot a) |
-| #7648 | `c357621` | COMET DRIFT HD end-screen fix (slot b) |
+| #7648 | `c357621` | **COMET DRIFT HD end-screen fix (slot b — this session)** |
 | #7630 | `3f92936` | CIV V owner cast + canopy mass (qa) |
 
-DEPTH: lane=a work=#7653 peak=82195 compactions=4
+DEPTH: lane=b work=#7636 peak=81990 compactions=4
 
 ## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5264** (tip `bc0e953`).
-- `npm run armorcheck` at `bc0e953`, post-merge and not copied from the
-  PR: **129 pass / 0 fail**.
-- Merged on main since the last wrap: #7668 (this lane) plus #7664 (slot e),
-  #7665/#7659/#7661 (art), #7669 (slot e STATE wrap).
+- `git log origin/main --oneline | wc -l` → **5269** (tip `23c80d6`).
+- `npm run cometdrifthdendcheck` on the fix branch: **7/7 PASS**;
+  `--mutate-end`: 2 end-screen gates red, as demanded. lint:hd clean,
+  build ✓. `cometdrifthdcheck` 481/3 — the three bloom-pixel fails are
+  environmental (the pristine tree crashes the same check twice on
+  navigation on this box); the diff touches nothing bloom; advisory.
 
 ## Harness & process (what this session proved)
-- **Measure the thread before raising the cap.** The probes decided the
-  design: `[12]` looked rideable at ×1.90 but carried exactly one hit
-  (tick 326, minDy 0.16 — the S3 ground needle), identical across all 7
-  seeds. That single fact forced the resolver split; merging tables would
-  have re-authored act 15's proven geometry for nothing.
-- **Float literals are the audit's grammar.** `loopMult(15) === 1.9` exactly
-  but `loopMult(14)` is `1.8399999999999999`; `dxOver(15) === dxOver(16)
-  === 9.5` — two loops share one geometry window. armorcheck expectations
-  are LITERAL, must mirror the sim's float arithmetic, and every new law
-  gets a fail-once proof (mutated resolver → exactly 5 FAILs).
-- **A flat minDy plateau is real, not a stale check.** 33.8 identical across
-  ×1.72–×1.90 because the tightest pass is the gate leaper's fixed-x crouch
-  (sx 734) — march-independent. The variance hunt was a phantom.
-- **forge-merge's cleanup deletes your worktree.** After the merge the lane
-  worktree is gone (branches deleted, lane re-detached at origin/main): run
-  every wrap command from the main checkout; never plan post-merge work
-  inside the worktree.
-- **A cap rise is a tier-table authoring task, not a constant edit.** The
-  +4 px slice-4 increment gave `[13]` its one change; ×1.96 will need its
-  own authored `[14]` (#7676) — the ladder of caps is the ladder of tables.
+- **waitForFunction predicates serialize to the browser.** A Node-side
+  constant (`HOLD`) is a ReferenceError in the page, and the arg is a
+  VALUE — `t.tick` on a number is `undefined`, so the predicate was
+  NaN-false for the whole timeout while the world ticked fine. Pass an
+  object arg (`{t0, hold}`). Cost two runs on #7636.
+- **This box's headless shell dies mid-check.** Run 1 of the end check lost
+  the browser when a second page was opened to decode the screenshot; the
+  pristine tree crashes `cometdrifthdcheck` on navigation twice. Decode
+  in-page, fail honestly, and treat advisory pixel gates here as fragile
+  (rule 6).
+- **A dev server piped to `head` dies by SIGPIPE.** `npm run dev … | head
+  -20` exits when head does — the mutant run then "died" on
+  ERR_CONNECTION_REFUSED and proved nothing. nohup, no pipe.
+- **The scout-log entry rides the scout's PR** (LANES step 6) — file it
+  before the PR goes in; #7636's was already in merge, so it rides the
+  state-wrap instead.
+- **State wraps race; each collision costs a full ~20-minute CI cycle.**
+  Four landed between this branch's pushes (slots a ×2, e, d) and slot c's
+  wrap (#7690) queued alongside — a simultaneous-wrap storm. The fix each
+  time: rebase onto origin/main, rewrite STATE end to end in the newest
+  format with this session as Focus and the landed wraps folded as
+  carry-over, resolve scout-log by keeping BOTH entries, force-push, re-run
+  forge-merge. Stopped at the fourth collision (12:05Z, past the wrap
+  deadline): the branch is left rebased and pushed with a handoff comment
+  on the PR — the next wrap lane folds the scout-log entry (quoted there)
+  into its own wrap and closes this one, or rebases and merges it. Budget
+  one cycle per collision; on a stormy board, hand off instead of racing.
