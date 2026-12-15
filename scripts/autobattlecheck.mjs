@@ -1,23 +1,28 @@
 #!/usr/bin/env node
-// THE AUTOBATTLE rules gate (#7427, slice 1) — Node, no browser: the sim is
-// pure. One duel: the world-map walk, the adjacency snap, the knight-jump
-// dogfight, the auto-resolved clash and the possession.
+// THE AUTOBATTLE rules gate (#7427, slices 1-2) — Node, no browser: the sim
+// is pure. One duel: the world-map walk, the adjacency snap, the arena
+// dogfight, the auto-resolved clash and the possession. Slice 2 fields the
+// dark BISHOP: the diagonal world walk, the diagonal arena glide and the
+// per-form move contracts (the knight keeps the L-jump).
 //
-// Proves: boot · the DIR_OFFSET bijection cell by cell (all eight knight
-// jumps reachable, none lost) · the world-map step law and the pinned AI
-// trajectory · the snap · the momentum law (the side that landed most
-// recently strikes first; the dead tie goes to the lower square index — no
-// coin, no randomness) · the blow cadence, knockback and the re-arm law ·
-// possession and defeat · determinism (seed + pads => identical hashes,
-// every tick) · hash sensitivity · the win across seeds 0-4 (the bot IS the
-// witness).
+// Proves: boot · the move contracts cell by cell (the knight's DIR_OFFSET
+// bijection over all eight L-jumps; the bishop's BISHOP_DIR table — every
+// diagonal the image of exactly two holds) · the world-map step law, the
+// bishop's colour-parity law and the pinned AI trajectory · the snap (forms
+// ride into the arena) · the momentum law (the side that landed most recently
+// strikes first; a dead tie goes to the lower square index — no coin) · the
+// blow cadence, knockback and the re-arm law · possession and defeat ·
+// determinism (seed + pads => identical hashes, every tick) · hash
+// sensitivity (the form rides it) · the win across seeds 0-4 (the bot IS the
+// witness — the light knight possesses the dark bishop).
 //
 // No mutant suite (the new-game rule): can-fail is proven by hand-mutation —
 // the README "Checks" section names the mutations tried and the pin they red.
 
 import {
-  makeGame, step, stateHash, pickOffset, greedyStep, darkArenaPlan,
-  WORLD, ARENA, KNIGHT_OFFSETS, DIR_OFFSET,
+  makeGame, step, stateHash, pickOffset, greedyStep, greedyDiagStep, darkArenaPlan,
+  WORLD, ARENA, KNIGHT_OFFSETS, DIR_OFFSET, BISHOP_OFFSETS, BISHOP_DIR,
+  FORMS, offsetsFor,
   MOVE_EVERY, AI_EVERY, SNAP_TICKS, JUMP_TICKS, JUMP_SETTLE,
   CLASH_TICKS, BLOW_EVERY, BLOW_WIND, HP, DMG, SCORE_BLOW, SCORE_POSSESS,
   ARENA_START, WORLD_START,
@@ -51,7 +56,9 @@ const drive = (gs, padFn, maxTicks = 4000) => {
     'boot: world phase, tick 0, score 0, no winner')
   ok(gs.world.light.c === WORLD_START.light.c && gs.world.light.r === WORLD_START.light.r
     && gs.world.dark.c === WORLD_START.dark.c && gs.world.dark.r === WORLD_START.dark.r,
-    'boot: both knights on their pinned world squares')
+    'boot: both pieces on their pinned world squares')
+  ok(gs.world.light.form === 'knight' && gs.world.dark.form === 'bishop',
+    'boot: the cast — the light knight, the dark bishop (slice 2)')
   ok(gs.arena === null, 'boot: no arena until the snap')
 }
 
@@ -83,6 +90,41 @@ const drive = (gs, padFn, maxTicks = 4000) => {
     'offsets: off-board jumps are refused (corner (0,0) cannot leap W)')
 }
 
+// ---------------------------------------- the bishop's move contract ----
+{
+  // BISHOP_DIR: every diagonal is the image of exactly two holds — the four
+  // diagonals tile the eight holds two-to-one, never a knight's L among them.
+  const images = Object.values(BISHOP_DIR).map((v) => v.join(','))
+  const all = BISHOP_OFFSETS.map((o) => o.join(','))
+  const counts = all.map((a) => images.filter((b) => b === a).length)
+  ok(images.length === 8 && counts.every((n) => n === 2),
+    'bishop: BISHOP_DIR maps the eight holds onto the four diagonals two-to-one')
+  ok(BISHOP_OFFSETS.every(([dc, dr]) => dc !== 0 && dr !== 0 && Math.abs(dc) === Math.abs(dr)),
+    'bishop: the offsets are pure diagonals — the bishop never steps orthogonally')
+  // pickOffset, cell by cell, for the bishop form.
+  let mismatches = 0
+  for (let c = 0; c < ARENA.cols; c++) {
+    for (let r = 0; r < ARENA.rows; r++) {
+      for (const key of Object.keys(BISHOP_DIR)) {
+        const [dx, dy] = key.split(',').map(Number)
+        const got = pickOffset(ARENA, c, r, dx, dy, 'bishop')
+        const [oc, or] = BISHOP_DIR[key]
+        const tc = c + oc, tr = r + or
+        const want = tc >= 0 && tc < ARENA.cols && tr >= 0 && tr < ARENA.rows ? { c: tc, r: tr } : null
+        if ((want === null) !== (got === null)
+          || (want && (got.c !== want.c || got.r !== want.r))) mismatches++
+      }
+    }
+  }
+  ok(mismatches === 0, `bishop: pickOffset(form) matches the table on all ${ARENA.cols * ARENA.rows * 8} cell/hold cases`)
+  ok(pickOffset(ARENA, 0, 0, 1, 0, 'bishop') !== null && pickOffset(ARENA, 0, 0, -1, 0, 'bishop') === null,
+    'bishop: off-board glides are refused (corner (0,0) holds W = NW, off the board)')
+  // The roster: the form table answers, and an unknown form rides the knight.
+  ok(FORMS.knight.offsets === KNIGHT_OFFSETS && FORMS.bishop.offsets === BISHOP_OFFSETS
+    && offsetsFor('bishop') === BISHOP_OFFSETS && offsetsFor(undefined) === KNIGHT_OFFSETS,
+    'forms: the roster answers offsetsFor — an unknown form defaults to the knight contract')
+}
+
 // --------------------------------------------- world-map step law ----
 {
   const gs = makeGame({ seed: 1 })
@@ -110,21 +152,34 @@ const drive = (gs, padFn, maxTicks = 4000) => {
     'greedy: the corner step stays on the board')
   ok(greedyStep(WORLD, 4, 3, 4, 3) === null, 'greedy: already on the target — no step')
 }
+{
+  // The bishop's greedy diagonal walk: the pinned BISHOP_OFFSETS order breaks
+  // ties; on-target is no step; every step stays on the board.
+  const st = greedyDiagStep(WORLD, 4, 3, 1, 3)
+  ok(st && st.c === 3 && st.r === 4, 'bishop walk: SW wins the (3,4)/(3,2) tie by BISHOP_OFFSETS order')
+  ok(greedyDiagStep(WORLD, 4, 3, 4, 3) === null, 'bishop walk: already on the target — no step')
+  const st2 = greedyDiagStep(WORLD, 0, 0, 8, 6)
+  ok(st2 && st2.c === 1 && st2.r === 1, 'bishop walk: the corner step is the one diagonal on the board')
+}
 
 // ------------------------------------------- the pinned AI walk ----
 {
-  // Seed 1, no input: the dark knight walks the greedy compass toward the
-  // light one every AI_EVERY ticks. Pin the trajectory's shape and its hash.
+  // Seed 1, no input: the dark bishop strides the greedy diagonals toward the
+  // light one every AI_EVERY ticks. Pin the trajectory ITSELF — the exact
+  // square sequence and the snap tick — so any other walk law goes red.
   const gs = makeGame({ seed: 1 })
-  const seen = []
+  const path = [`${gs.world.dark.c},${gs.world.dark.r}`]
   for (let i = 0; i < 120 && gs.phase === 'world'; i++) {
     step(gs, {})
-    seen.push(`${gs.world.dark.c},${gs.world.dark.r}`)
+    const k = `${gs.world.dark.c},${gs.world.dark.r}`
+    if (k !== path[path.length - 1]) path.push(k)
   }
-  const d0 = gs.world.dark
   ok(gs.phase === 'snap' || gs.phase === 'arena',
-    'AI: the dark knight closes to adjacency and snaps on its own')
-  ok(d0.c < WORLD_START.dark.c, 'AI: the dark knight walked west toward the light knight')
+    'AI: the dark bishop closes to adjacency and snaps on its own')
+  ok(path.join(' -> ') === '7,3 -> 6,4 -> 5,3 -> 4,4 -> 3,3 -> 2,4',
+    `AI: the bishop's pinned trajectory is the diagonal walk (${path.join(' -> ')})`)
+  ok(gs.phase === 'snap' && gs.tick === 100 && gs.snapT === SNAP_TICKS,
+    `AI: the snap fires at tick 100 — five ${AI_EVERY}-tick diagonal strides`)
   // The cadence: the dark square changes only every AI_EVERY ticks.
   const gs2 = makeGame({ seed: 1 })
   let changes = 0, lastKey = `${gs2.world.dark.c},${gs2.world.dark.r}`
@@ -133,7 +188,20 @@ const drive = (gs, padFn, maxTicks = 4000) => {
     const key = `${gs2.world.dark.c},${gs2.world.dark.r}`
     if (key !== lastKey) { changes++; lastKey = key }
   }
-  ok(changes >= 2 && changes <= 4, `AI: the dark knight steps on the ${AI_EVERY}-tick cadence (${changes} steps in 60 ticks)`)
+  ok(changes === 3, `AI: the dark bishop steps on the ${AI_EVERY}-tick cadence (${changes} steps in 60 ticks)`)
+}
+{
+  // The bishop's colour-parity law: diagonal steps never change (c+r) % 2 —
+  // it stays on its own colour forever, whatever the chase throws at it.
+  const gs = makeGame({ seed: 1 })
+  const parity0 = (gs.world.dark.c + gs.world.dark.r) % 2
+  let drifted = false
+  for (let i = 0; i < 300 && gs.phase === 'world'; i++) {
+    // a wanderPad light knight so the chase target keeps moving
+    step(gs, { right: i % 47 < 20, left: i % 47 >= 23 && i % 47 < 30, down: i % 61 < 15 })
+    if ((gs.world.dark.c + gs.world.dark.r) % 2 !== parity0) drifted = true
+  }
+  ok(!drifted, 'bishop walk: the dark bishop never leaves its colour parity')
 }
 
 // ------------------------------------------------------- the snap ----
@@ -150,7 +218,9 @@ const drive = (gs, padFn, maxTicks = 4000) => {
   ok(gs.phase === 'arena' && gs.arena !== null, 'snap: the transition builds the arena')
   ok(gs.arena.light.c === ARENA_START.light.c && gs.arena.light.r === ARENA_START.light.r
     && gs.arena.dark.c === ARENA_START.dark.c && gs.arena.dark.r === ARENA_START.dark.r,
-    'snap: both knights land on their pinned arena squares')
+    'snap: both pieces land on their pinned arena squares')
+  ok(gs.arena.light.form === 'knight' && gs.arena.dark.form === 'bishop',
+    'snap: the forms ride into the arena — the knight keeps the L-jump, the bishop the glide')
   ok(gs.arena.light.hp === HP && gs.arena.dark.hp === HP, 'snap: three hearts each')
 }
 {
@@ -186,6 +256,39 @@ const drive = (gs, padFn, maxTicks = 4000) => {
   ok(L.jump === null && L.c === cAfter, 'jump: the settle holds the knight grounded')
   for (let i = 0; i < JUMP_SETTLE; i++) step(gs, { right: true })
   ok(L.jump !== null, 'jump: after the settle the next arc launches (held = repeat)')
+}
+{
+  // The bishop's arena contract: the diagonal glide, not the L-jump. The form
+  // rides the piece — the light side fields a bishop here and the shared
+  // actuator answers with BISHOP_DIR.
+  const gs = makeGame({ seed: 1 })
+  gs.phase = 'arena'
+  gs.arena = {
+    light: { ...ARENA_START.light, side: 'light', form: 'bishop', hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
+    dark: { ...ARENA_START.dark, side: 'dark', form: 'knight', hp: HP, jump: null, jumpCd: 99, landedTick: -1, lastJump: null },
+    clash: null,
+    armed: false, // the lab bench: the frozen dark knight cannot engage
+  }
+  const L = gs.arena.light
+  step(gs, { right: true })
+  ok(L.jump !== null && L.jump.t === 0, 'bishop jump: the held direction launches the glide arc')
+  for (let i = 0; i < JUMP_TICKS; i++) step(gs, { right: true })
+  ok(L.jump === null && L.c === ARENA_START.light.c + 1 && L.r === ARENA_START.light.r + 1,
+    'bishop jump: the landing is the SE offset (1,+1) — E takes SE, the bishop table answer')
+  ok(L.jumpCd === JUMP_SETTLE, 'bishop jump: the settle is the same grounded ticks')
+}
+{
+  // Off-board glides are refused: the SE corner cannot glide E (SE is off).
+  const gs = makeGame({ seed: 1 })
+  gs.phase = 'arena'
+  gs.arena = {
+    light: { c: ARENA.cols - 1, r: ARENA.rows - 1, side: 'light', form: 'bishop', hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
+    dark: { ...ARENA_START.dark, side: 'dark', form: 'knight', hp: HP, jump: null, jumpCd: 99, landedTick: -1, lastJump: null },
+    clash: null,
+    armed: false,
+  }
+  step(gs, { right: true })
+  ok(gs.arena.light.jump === null, 'bishop jump: off-board glides are refused (the SE corner cannot glide E)')
 }
 
 // ------------------------------------------- the clash contract ----
@@ -225,6 +328,32 @@ const arenaWith = (lightC, lightR, darkC, darkR, lightCd = 0) => {
   // Knockback moved the dark knight along the approach (2,+1) => (+1,+1) twice.
   ok(gs.arena.dark.c === 5 && gs.arena.dark.r === 4,
     'clash: the knockback pushes one square along the approach, blow by blow')
+}
+{
+  // The bishop can engage: its glide lands in contact range and the
+  // momentum law is form-blind — the piece that landed most recently strikes.
+  // Geometry: light knight frozen at (3,3), dark bishop at (5,5) — the NW
+  // glide (-1,-1) lands it at (4,4), Chebyshev 1 away.
+  const gs = makeGame({ seed: 1 })
+  gs.phase = 'arena'
+  gs.arena = {
+    light: { c: 3, r: 3, side: 'light', form: 'knight', hp: HP, jump: null, jumpCd: 99, landedTick: -1, lastJump: null },
+    dark: { c: 5, r: 5, side: 'dark', form: 'bishop', hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
+    clash: null,
+    armed: true,
+  }
+  step(gs, { left: true }) // the frozen light knight cannot answer; the bishop glides
+  for (let i = 0; i < JUMP_TICKS; i++) step(gs, { left: true })
+  const cl = gs.arena.clash
+  ok(cl !== null && cl.first === 'dark' && cl.striker === 'dark',
+    'clash: the bishop engages on its glide — the recent lander strikes, form be damned')
+  for (let i = 0; i < CLASH_TICKS + 1; i++) step(gs, {})
+  ok(gs.arena.light.hp === HP - 2 * DMG && gs.arena.dark.hp === HP - DMG,
+    'clash: the bishop\'s lock alternates the same way — 2 hearts off the struck, 1 off the striker')
+  // Knockback along the glide vector (-1,-1): the light knight slid (3,3)->(1,1),
+  // the dark bishop (4,4)->(3,3) on the swapped blow.
+  ok(gs.arena.light.c === 1 && gs.arena.light.r === 1 && gs.arena.dark.c === 3 && gs.arena.dark.r === 3,
+    'clash: the knockback is form-blind — both pieces slide along the glide vector')
 }
 {
   // The dead tie: simultaneous landings (or neither landed) go to the lower
@@ -327,11 +456,14 @@ const arenaWith = (lightC, lightR, darkC, darkR, lightCd = 0) => {
   const gs2 = makeGame({ seed: 1 })
   step(gs2, { right: true })
   ok(stateHash(gs2) !== stateHash(makeGame({ seed: 1 })), 'hash: one step flips the hash')
+  const gs3 = makeGame({ seed: 1 })
+  gs3.world.dark.form = 'knight' // the cast itself is a byte of the state
+  ok(stateHash(gs3) !== stateHash(makeGame({ seed: 1 })), 'hash: the form rides the hash')
 }
 
 // ------------------------------------------------------- the win ----
 {
-  // The bot IS the witness: it must possess the dark knight on seeds 0-4.
+  // The bot IS the witness: it must possess the dark bishop on seeds 0-4.
   let wins = 0
   const ticks = []
   for (let seed = 0; seed <= 4; seed++) {
@@ -339,21 +471,34 @@ const arenaWith = (lightC, lightR, darkC, darkR, lightCd = 0) => {
     drive(gs, (g) => plan(g))
     if (gs.phase === 'won' && gs.winner === 'light') { wins++; ticks.push(gs.tick) }
   }
-  ok(wins === 5, `win: the bot possesses the dark knight on all five seeds (${wins}/5, ticks ${ticks.join(',')})`)
+  ok(wins === 5, `win: the bot possesses the dark bishop on all five seeds (${wins}/5, ticks ${ticks.join(',')})`)
 }
 {
   // The arena mind is pinned too: from the same square it always plans the
-  // same jump (no hidden randomness in the dark knight's head).
+  // same jump (no hidden randomness in the dark side's head).
   const gs = makeGame({ seed: 1 })
   gs.phase = 'arena'
   gs.arena = {
-    light: { c: 2, r: 4, side: 'light', hp: HP, jump: null, jumpCd: 0, landedTick: -1 },
-    dark: { c: 5, r: 2, side: 'dark', hp: HP, jump: null, jumpCd: 0, landedTick: -1 },
+    light: { c: 2, r: 4, side: 'light', form: 'knight', hp: HP, jump: null, jumpCd: 0, landedTick: -1 },
+    dark: { c: 5, r: 2, side: 'dark', form: 'knight', hp: HP, jump: null, jumpCd: 0, landedTick: -1 },
     clash: null,
   }
   const p1 = darkArenaPlan(gs)
   const p2 = darkArenaPlan(gs)
   ok(p1.dx === p2.dx && p1.dy === p2.dy, 'AI: the dark arena mind is a pure function of the state')
+}
+{
+  // The mind is form-aware: the bishop plans its closest DIAGONAL — from
+  // (5,2) to the light knight at (2,4), SW (4,3) is the nearest glide.
+  const gs = makeGame({ seed: 1 })
+  gs.phase = 'arena'
+  gs.arena = {
+    light: { c: 2, r: 4, side: 'light', form: 'knight', hp: HP, jump: null, jumpCd: 0, landedTick: -1 },
+    dark: { c: 5, r: 2, side: 'dark', form: 'bishop', hp: HP, jump: null, jumpCd: 0, landedTick: -1 },
+    clash: null,
+  }
+  const p = darkArenaPlan(gs)
+  ok(p.dx === -1 && p.dy === 1, 'AI: the dark bishop plans the glide that lands closest (SW from (5,2))')
 }
 
 console.log(fail ? `autobattlecheck: ${pass} ok, ${fail} FAILURES` : `autobattlecheck: ${pass}/${pass} pins green`)

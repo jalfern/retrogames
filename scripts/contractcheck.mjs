@@ -113,7 +113,18 @@ for (const p of RUN) {
     const r3 = await page.evaluate(DRIVE, { seed: 9, script: scripts[p.id] })
 
     r.check(`${p.id}: reset(7) starts at tick 0`, r1.zeroTick === 0 && r1.zeroDone === false, `tick=${r1.zeroTick}`)
-    r.check(`${p.id}: run survives all ${TICKS} ticks`, r1.heldTick === TICKS, `tick=${r1.heldTick}`)
+    // #7427: autobattle is the one game DESIGNED to finish — the duel ends on
+    // possession (or annihilation) and the shell's tick freezes there by law.
+    // For `ends` games the pin is "survives the window OR resolves to a named
+    // winner"; every other game must survive all TICKS ticks.
+    if (p.ends) {
+        const fin = JSON.parse(r1.final)
+        r.check(`${p.id}: run survives ${TICKS} ticks or the duel resolves`,
+            r1.heldTick === TICKS || (fin.done === true && (fin.winner === 'light' || fin.winner === 'dark')),
+            `tick=${r1.heldTick} done=${fin.done} winner=${fin.winner}`)
+    } else {
+        r.check(`${p.id}: run survives all ${TICKS} ticks`, r1.heldTick === TICKS, `tick=${r1.heldTick}`)
+    }
     r.check(`${p.id}: state has tick/score/done/hash`, (() => {
         const s = JSON.parse(r1.final)
         return ['tick', 'score', 'done', 'hash'].every((k) => s[k] !== undefined)
