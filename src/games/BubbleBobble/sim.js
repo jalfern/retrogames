@@ -78,6 +78,15 @@ export const CFG = {
     // caught at 251t — the ramp peaks where the flat law used to catch.
     blubbaRampCap: 1.45,
     blubbaRampTicks: 240,
+    // Monsta (#7605): the original's colour-switcher. Cold (green) wanders
+    // at walker speed; hot (red) closes on the player at 1.2 — strictly
+    // between walkSpd (1.1) and blubbaSpd (1.3), the fairness band's
+    // spirit (#7275): the hunt is pressure a thinking player answers,
+    // never a death sentence. The toggle rides the CAVE clock (#7395's
+    // law — same entry, same sweep), so a retried cave presents the same
+    // flips, and it pauses for nothing: a trapped monsta is not hunting.
+    monstaSpd: 1.2,
+    monstaSwitch: 240,
     // The escape promise (#7288): the warn leads Blubba by hurryTicks, and
     // hurryTicks >= worst door walk (265t, the cave 45/51/78 floor corners)
     // + 30t reaction slack — run at HURRY UP! and the door is always beaten,
@@ -191,7 +200,8 @@ function spawnEnemy(gs, s, i) {
         dir: (gs.seed + i) % 2 === 0 ? 1 : -1,
         state: s.kind === 'pulppul' ? 'float' : s.kind === 'boss' ? 'boss' : 'walk',
         trapT: 0, angry: false, angryUntil: 0, snail: false, hp: s.kind === 'boss' ? CFG.bossHp : 1,
-        span: null, phase: i * 41, diveT: 0, home: { x: (col * CELL + half), y: platTop(s.row) - 8 },
+        span: null, phase: i * 41, diveT: 0, hot: false, hotSince: 0,
+        home: { x: (col * CELL + half), y: platTop(s.row) - 8 },
     }
     if (e.state === 'walk') {
         e.span = gs.lv.platforms.find((p) => p.row === s.row && s.col >= p.c0 && s.col <= p.c1) ||
@@ -483,12 +493,29 @@ function updateEnemies(gs) {
             const wasSnail = e.snail
             e.snail = e.kind !== 'pulppul' && e.y + 8 > waterTop
             if (!wasSnail && e.snail) gs.events.push({ type: 'snail', id: e.id })
-            let sp = e.kind === 'tongling' ? 1.0 : 0.55
+            // Monsta's switch (#7605): cold patrols, hot closes on the
+            // player's column — still span-bound (walkers are pinned to
+            // their row), so the hunt happens along its own floor. The
+            // snail does not hunt: water slows it like everything else.
+            let hunting = false
+            if (e.kind === 'monsta' && !e.snail) {
+                hunting = ((gs.levelT + e.phase) % (2 * CFG.monstaSwitch)) < CFG.monstaSwitch
+                if (hunting !== e.hot) {
+                    e.hot = hunting
+                    e.hotSince = gs.levelT
+                    gs.events.push({ type: 'monstaToggle', id: e.id, hot: hunting, x: e.x, y: e.y })
+                }
+            }
+            let sp = e.kind === 'tongling' ? 1.0 : hunting ? CFG.monstaSpd : 0.55
             if (e.snail) sp = 0.3
             sp *= speedMul
             if (e.kind === 'tongling' && !e.snail) {
                 const p = nearestPlayer(gs, e)
                 if (p && Math.abs(p.y - e.y) < 10 && Math.sign(p.x - e.x) === e.dir) sp = Math.max(sp, 1.7 * speedMul)
+            }
+            if (hunting) {
+                const p = nearestPlayer(gs, e)
+                if (p) e.dir = Math.sign(p.x - e.x) || e.dir
             }
             e.x += e.dir * sp
             const lo = e.span.c0 * CELL + half, hi = e.span.c1 * CELL + half
