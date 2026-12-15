@@ -57,6 +57,9 @@ const EraHopGame = () => {
         let shake = 0
         let flash = 0
         let hopFx = null
+        // #7476 item 6 — the bank angle: how far the nose lags the velocity
+        // while turning. Purely presentational; the sim never sees it.
+        let bank = 0
         let popups = []
         let parts = []
         let booms = []
@@ -194,7 +197,7 @@ const EraHopGame = () => {
             if (s.ring) drawRing(ctx, s.ring.x, s.ring.y, s.ring.t)
             for (const h of s.hornets) {
                 const hd = Math.hypot(h.vx, h.vy) > 0.1 ? Math.atan2(h.vy, h.vx) : 0
-                drawScout(ctx, h.x, h.y, hd, s.tick, h.state, h.kind)
+                drawScout(ctx, h.x, h.y, hd, s.tick, h.state, h.kind, s.era)
             }
             // bolts — tracers that change color with the era
             for (const b of s.bolts) {
@@ -210,7 +213,23 @@ const EraHopGame = () => {
             }
             if (s.player.alive || s.player.respawnIn === 0) {
                 const draw = s.era === 3 ? drawPhoenix : s.era === 2 ? drawTern : drawCanary
-                draw(ctx, s.player.x, s.player.y, s.player.heading, s.tick, s.player.invuln > 0)
+                // bank (#7476 item 6): the sim's heading law chases the
+                // velocity, so while the craft turns the nose lags behind it —
+                // that lag IS the bank angle. Ease it so a stick flick settles
+                // instead of snapping.
+                const pl = s.player
+                const psp = Math.hypot(pl.vx, pl.vy)
+                let bankTarget = 0
+                if (pl.alive && psp > 0.12) {
+                    const want = Math.atan2(pl.vy, pl.vx)
+                    let d = want - pl.heading
+                    while (d > Math.PI) d -= Math.PI * 2
+                    while (d < -Math.PI) d += Math.PI * 2
+                    bankTarget = Math.max(-1, Math.min(1, d * 1.6))
+                }
+                bank += (bankTarget - bank) * 0.2
+                const speedN = Math.min(1, psp / ERAS[s.era].top)
+                draw(ctx, pl.x, pl.y, pl.heading, s.tick, pl.invuln > 0, bank, speedN)
             }
             // booms (the comic bursts) + particles + popups
             booms = booms.filter((b) => b.age < 12)

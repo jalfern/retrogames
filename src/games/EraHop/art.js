@@ -345,11 +345,18 @@ export function paintWorld(ctx, s, tick, hop) {
 // -------------------------------------------------------------- craft ----
 // Both craft draw nose-+x; the shell rotates by the heading.
 
-export function drawCanary(ctx, x, y, heading, tick, invuln) {
+export function drawCanary(ctx, x, y, heading, tick, invuln, bank = 0, speed = 0) {
   if (invuln && tick % 8 < 4) return // the invulnerability blink
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
   ctx.rotate(heading)
+  // bank (#7476 item 6): into a turn the wings fold toward the turn side —
+  // the span foreshortens and the airframe slides a pixel that way. Straight
+  // and level, bank is 0 and the pose is the level pose.
+  const b = Math.max(-1, Math.min(1, bank))
+  ctx.translate(0, b * 1.5)
+  ctx.save()
+  ctx.scale(1, 1 - 0.42 * Math.abs(b))
   // lower wing — the wide canvas span, cream with rib lines
   ctx.fillStyle = '#e8d8a8'
   ctx.fillRect(-2, -11, 5, 22)
@@ -359,6 +366,10 @@ export function drawCanary(ctx, x, y, heading, tick, invuln) {
   // upper wing — narrower, a shade lighter: the biplane reads from above
   ctx.fillStyle = '#f4e8c0'
   ctx.fillRect(-1, -8, 4, 16)
+  // struts
+  ctx.fillStyle = '#2a2f18'
+  ctx.fillRect(-1, -9, 1, 18)
+  ctx.restore()
   // fuselage — wood olive, nose to tail
   ctx.fillStyle = '#5a4a28'
   ctx.fillRect(-9, -2, 18, 4)
@@ -366,20 +377,23 @@ export function drawCanary(ctx, x, y, heading, tick, invuln) {
   ctx.fillStyle = '#6a5a34'
   ctx.fillRect(-11, -5, 3, 10)
   ctx.fillRect(-11, -1, 4, 2)
-  // struts
-  ctx.fillStyle = '#2a2f18'
-  ctx.fillRect(-1, -9, 1, 18)
   // pilot + the fluttering scarf (juice: a pure function of tick)
   ctx.fillStyle = '#d8b080'
   ctx.fillRect(-1, -1, 3, 3)
   ctx.fillStyle = '#c04030'
   const fl = Math.sin(tick * 0.3) * 2
   ctx.fillRect(-5, -1 + fl * 0.4, 4, 1)
-  // propeller: a faint disc + a blade that flickers between two frames
+  // propeller: a faint disc + a blade that flickers between two frames.
+  // At speed the disc pitch-stretches along the direction of travel — the
+  // blur of a prop working against the airstream (#7476 item 6).
+  ctx.save()
+  ctx.translate(9, 0)
+  ctx.scale(1 + 0.6 * Math.max(0, Math.min(1, speed)), 1)
   ctx.fillStyle = 'rgba(240,240,255,0.12)'
   ctx.beginPath()
-  ctx.arc(9, 0, 6.5, 0, Math.PI * 2)
+  ctx.arc(0, 0, 6.5, 0, Math.PI * 2)
   ctx.fill()
+  ctx.restore()
   ctx.fillStyle = tick % 4 < 2 ? 'rgba(220,220,235,0.75)' : 'rgba(220,220,235,0.3)'
   ctx.fillRect(9, -6, 1, 12)
   ctx.fillStyle = '#2a2f18'
@@ -387,11 +401,16 @@ export function drawCanary(ctx, x, y, heading, tick, invuln) {
   ctx.restore()
 }
 
-export function drawTern(ctx, x, y, heading, tick, invuln) {
+export function drawTern(ctx, x, y, heading, tick, invuln, bank = 0) {
   if (invuln && tick % 8 < 4) return
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
   ctx.rotate(heading)
+  // bank (#7476 item 6): the delta folds toward the turn side
+  const b = Math.max(-1, Math.min(1, bank))
+  ctx.translate(0, b * 1.5)
+  ctx.save()
+  ctx.scale(1, 1 - 0.35 * Math.abs(b))
   // delta wing — silver with a cyan leading edge
   ctx.fillStyle = '#b8c8d8'
   ctx.beginPath()
@@ -409,12 +428,18 @@ export function drawTern(ctx, x, y, heading, tick, invuln) {
   ctx.moveTo(8, 0)
   ctx.lineTo(-6, 9)
   ctx.stroke()
+  ctx.restore()
   // spine + canopy
   ctx.fillStyle = '#d8e4f0'
   ctx.fillRect(-8, -1, 16, 2)
   ctx.fillStyle = '#58f0f8'
   ctx.fillRect(1, -1, 3, 2)
-  // engine: a flickering throat + afterburner stubs
+  // engine: a flickering throat + afterburner stubs — the burn trails away
+  // from the turn, the thrust vector leaning against the bank
+  ctx.save()
+  ctx.translate(-11, 0)
+  ctx.rotate(-b * 0.22)
+  ctx.translate(11, 0)
   const f = 0.7 + 0.3 * Math.sin(tick * 0.55)
   ctx.fillStyle = `rgba(248,160,64,${f.toFixed(3)})`
   ctx.fillRect(-11, -2, 3, 4)
@@ -424,16 +449,22 @@ export function drawTern(ctx, x, y, heading, tick, invuln) {
   ctx.fillRect(-15, -1, 4, 1)
   ctx.fillRect(-15, 0, 4, 1)
   ctx.restore()
+  ctx.restore()
 }
 
 // PHOENIX, era 3 (#7476 #1): the fastest craft, and it looks it — gold airframe
 // over a crimson edge, a burning throat and a long ember wake. The jet was
 // silver and clean; the phoenix is fire given wings.
-export function drawPhoenix(ctx, x, y, heading, tick, invuln) {
+export function drawPhoenix(ctx, x, y, heading, tick, invuln, bank = 0) {
   if (invuln && tick % 8 < 4) return
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
   ctx.rotate(heading)
+  // bank (#7476 item 6): the gold wings fold toward the turn side
+  const b = Math.max(-1, Math.min(1, bank))
+  ctx.translate(0, b * 1.5)
+  ctx.save()
+  ctx.scale(1, 1 - 0.35 * Math.abs(b))
   // swept wings — gold with a crimson leading edge
   ctx.fillStyle = '#f8c840'
   ctx.beginPath()
@@ -451,13 +482,18 @@ export function drawPhoenix(ctx, x, y, heading, tick, invuln) {
   ctx.moveTo(9, 0)
   ctx.lineTo(-7, 10)
   ctx.stroke()
+  ctx.restore()
   // spine + canopy
   ctx.fillStyle = '#f8e070'
   ctx.fillRect(-9, -1, 17, 2)
   ctx.fillStyle = '#fff8d8'
   ctx.fillRect(2, -1, 3, 2)
   // engine: a burning throat and an ember wake — the phoenix does not so
-  // much fly as burn
+  // much fly as burn. The wake leans against the bank, trailing the turn.
+  ctx.save()
+  ctx.translate(-12, 0)
+  ctx.rotate(-b * 0.25)
+  ctx.translate(12, 0)
   const f = 0.7 + 0.3 * Math.sin(tick * 0.62)
   ctx.fillStyle = `rgba(248,96,32,${f.toFixed(3)})`
   ctx.fillRect(-13, -3, 4, 6)
@@ -469,60 +505,123 @@ export function drawPhoenix(ctx, x, y, heading, tick, invuln) {
   ctx.fillStyle = 'rgba(200,48,24,0.3)'
   ctx.fillRect(-23, 0, 4, 1)
   ctx.restore()
+  ctx.restore()
 }
 
 // ------------------------------------------------------------- scouts ----
-export function drawHornet(ctx, x, y, heading, tick, state) {
+// One species, three eras of bodywork (#7476 item 6): era I is the round
+// canopy beetle, era II the angular delta, era III a narrow wasp with a
+// stinger. The flight laws never change — only the silhouette the player
+// learns to read. The burning red eye is the tell in every era.
+export function drawHornet(ctx, x, y, heading, tick, state, era = 2) {
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
   ctx.rotate(heading)
-  // swept wings — dark grey, yellow tips
-  ctx.fillStyle = '#40464e'
-  ctx.beginPath()
-  ctx.moveTo(1, -2)
-  ctx.lineTo(-4, -8)
-  ctx.lineTo(-6, -7)
-  ctx.lineTo(-2, -2)
-  ctx.closePath()
-  ctx.moveTo(1, 2)
-  ctx.lineTo(-4, 8)
-  ctx.lineTo(-6, 7)
-  ctx.lineTo(-2, 2)
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = '#f8d030'
-  ctx.fillRect(-6, -8, 2, 2)
-  ctx.fillRect(-6, 6, 2, 2)
-  // angular body with the warning bands
-  ctx.fillStyle = '#2e3238'
-  ctx.beginPath()
-  ctx.moveTo(7, 0)
-  ctx.lineTo(2, -3)
-  ctx.lineTo(-5, -2)
-  ctx.lineTo(-6, 0)
-  ctx.lineTo(-5, 2)
-  ctx.lineTo(2, 3)
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = '#f8d030'
-  ctx.fillRect(-1, -3, 2, 6)
-  ctx.fillRect(-4, -2, 1, 4)
+  const TAU = Math.PI * 2
+  if (era === 1) {
+    // era I — round beetle: stub rounded wings, domed body, blunt nose
+    ctx.fillStyle = '#40464e'
+    ctx.beginPath()
+    ctx.ellipse(-2, -5, 4, 2.6, -0.45, 0, TAU)
+    ctx.ellipse(-2, 5, 4, 2.6, 0.45, 0, TAU)
+    ctx.fill()
+    ctx.fillStyle = '#2e3238'
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 5.5, 4, 0, 0, TAU)
+    ctx.fill()
+    ctx.fillRect(4, -2, 3, 4) // the blunt snout
+    // warning bands
+    ctx.fillStyle = '#f8d030'
+    ctx.fillRect(-2, -3, 2, 6)
+    ctx.fillRect(-4, -2, 1, 4)
+  } else if (era === 3) {
+    // era III — narrow wasp: long thin body, needle nose, a stinger trailing
+    ctx.fillStyle = '#40464e'
+    ctx.beginPath()
+    ctx.moveTo(2, -2)
+    ctx.lineTo(-3, -7)
+    ctx.lineTo(-5, -6)
+    ctx.lineTo(-1, -1.5)
+    ctx.closePath()
+    ctx.moveTo(2, 2)
+    ctx.lineTo(-3, 7)
+    ctx.lineTo(-5, 6)
+    ctx.lineTo(-1, 1.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = '#2e3238'
+    ctx.beginPath()
+    ctx.moveTo(9, 0)
+    ctx.lineTo(3, -2)
+    ctx.lineTo(-5, -1.5)
+    ctx.lineTo(-6, 0)
+    ctx.lineTo(-5, 1.5)
+    ctx.lineTo(3, 2)
+    ctx.closePath()
+    ctx.fill()
+    // the stinger — a needle trailing behind
+    ctx.beginPath()
+    ctx.moveTo(-6, -1)
+    ctx.lineTo(-11, 0)
+    ctx.lineTo(-6, 1)
+    ctx.closePath()
+    ctx.fill()
+    // warning bands
+    ctx.fillStyle = '#f8d030'
+    ctx.fillRect(-1, -2, 2, 4)
+    ctx.fillRect(-3, -1, 1, 2)
+  } else {
+    // era II — the angular delta, swept wings with yellow tips
+    ctx.fillStyle = '#40464e'
+    ctx.beginPath()
+    ctx.moveTo(1, -2)
+    ctx.lineTo(-4, -8)
+    ctx.lineTo(-6, -7)
+    ctx.lineTo(-2, -2)
+    ctx.closePath()
+    ctx.moveTo(1, 2)
+    ctx.lineTo(-4, 8)
+    ctx.lineTo(-6, 7)
+    ctx.lineTo(-2, 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = '#f8d030'
+    ctx.fillRect(-6, -8, 2, 2)
+    ctx.fillRect(-6, 6, 2, 2)
+    // angular body with the warning bands
+    ctx.fillStyle = '#2e3238'
+    ctx.beginPath()
+    ctx.moveTo(7, 0)
+    ctx.lineTo(2, -3)
+    ctx.lineTo(-5, -2)
+    ctx.lineTo(-6, 0)
+    ctx.lineTo(-5, 2)
+    ctx.lineTo(2, 3)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = '#f8d030'
+    ctx.fillRect(-1, -3, 2, 6)
+    ctx.fillRect(-4, -2, 1, 4)
+  }
   // the eye — a red dot that BURNS when the stinger dives (the tell)
+  const ex = era === 3 ? 5 : 3
   if (state === 'dive') {
     ctx.fillStyle = 'rgba(240,64,48,0.35)'
     ctx.beginPath()
-    ctx.arc(4, 0, 3.4, 0, Math.PI * 2)
+    ctx.arc(ex + 1, 0, 3.4, 0, TAU)
     ctx.fill()
   }
   ctx.fillStyle = state === 'dive' ? '#ff5848' : '#f04030'
-  ctx.fillRect(3, -1, 2, 2)
-  // prop flicker
+  ctx.fillRect(ex, -1, 2, 2)
+  // prop flicker — ahead of the nose, set closer in on the wasp
+  const px = era === 3 ? 10.5 : 7.5
   ctx.fillStyle = 'rgba(220,220,235,0.14)'
   ctx.beginPath()
-  ctx.arc(7.5, 0, 4, 0, Math.PI * 2)
+  ctx.arc(px, 0, era === 3 ? 3.5 : 4, 0, TAU)
   ctx.fill()
   ctx.fillStyle = tick % 4 < 2 ? 'rgba(220,220,235,0.6)' : 'rgba(220,220,235,0.22)'
-  ctx.fillRect(7, -4, 1, 8)
+  if (era === 3) ctx.fillRect(10, -3, 1, 6)
+  else ctx.fillRect(7, -4, 1, 8)
   ctx.restore()
 }
 
@@ -601,10 +700,10 @@ export function drawSaucer(ctx, x, y, heading, tick) {
 }
 
 // One dispatch for the field: the kind rides the scout, the art follows.
-export function drawScout(ctx, x, y, heading, tick, state, kind) {
+export function drawScout(ctx, x, y, heading, tick, state, kind, era = 2) {
   if (kind === 'charger') drawCharger(ctx, x, y, heading, tick)
   else if (kind === 'saucer') drawSaucer(ctx, x, y, heading, tick)
-  else drawHornet(ctx, x, y, heading, tick, state)
+  else drawHornet(ctx, x, y, heading, tick, state, era)
 }
 
 // ---------------------------------------------------------- ring + boom ----
