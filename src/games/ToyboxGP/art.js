@@ -1,9 +1,20 @@
-// TOYBOX GP — the paint. 320x200, the kitchen-table palette: warm wood, a
-// green tile runner, the clutter that walls the circuit in. Everything drawn
-// in code, everything animated (the light sweeps the table, the coffee
-// steams, the bolt pulses, the countdown pops). The font is our own 3x5 —
-// drawn pixel by pixel, never copied from another cabinet.
+// TOYBOX GP — the paint. 320x200, two rooms: the kitchen-table palette (warm
+// wood, a green tile runner, the clutter that walls the circuit in) and the
+// bathroom of slice 2 (#7425 — cool porcelain tile, a bath-mat runner, the
+// tub in the infield). Everything drawn in code, everything animated (the
+// light sweeps each room, the coffee steams, the tub ripples, the duck bobs,
+// the bolt pulses, the countdown pops). The font is our own 3x5 — drawn pixel
+// by pixel, never copied from another cabinet.
 import { TRACK, HALF_W, LAP_TIME, COUNT_TICKS, TURBO_RESPAWN, LAPS } from './sim.js'
+
+// ---------------------------------------------------------------- the looks
+// Per-circuit paint: the binding stroke, the bolt socket, the skid tint and
+// the car shadow, keyed by the sim's track id. The geometry lives in sim.js;
+// the mood lives here.
+const LOOKS = {
+    kitchen: { bind: '#14301c', socket: 'rgba(16,42,24,0.85)', socketRing: '#0e2416', skid: '22,14,6', carShadow: 'rgba(10,20,10,0.25)', clutterShadow: 'rgba(20,10,2,0.25)' },
+    bathroom: { bind: '#0e2a30', socket: 'rgba(14,36,42,0.85)', socketRing: '#0c2228', skid: '14,20,24', carShadow: 'rgba(10,18,24,0.25)', clutterShadow: 'rgba(16,30,36,0.22)' },
+}
 
 // ---------------------------------------------------------------- the font
 // 3x5 pixel glyphs, rows top to bottom, '1' = ink. Our own set.
@@ -107,8 +118,8 @@ function drawTable(ctx, tick) {
 // ---------------------------------------------------------------- clutter
 // The things that wall the circuit in — drawn just outside the corridor so
 // the provable wall reads as household objects, not an invisible fence.
-function shadowEllipse(ctx, x, y, rx, ry) {
-    ctx.fillStyle = 'rgba(20,10,2,0.25)'
+function shadowEllipse(ctx, x, y, rx, ry, col = 'rgba(20,10,2,0.25)') {
+    ctx.fillStyle = col
     ctx.beginPath()
     ctx.ellipse(x + 1.5, y + 2, rx, ry, 0, 0, Math.PI * 2)
     ctx.fill()
@@ -185,47 +196,255 @@ function drawDie(ctx) {
     ctx.restore()
 }
 
-// ---------------------------------------------------------------- the track
-let patCanvas = null
+// ---------------------------------------------------------------- the bathroom
+// Slice 2 (#7425): the same laws on a tile floor — cool porcelain, a bath-mat
+// runner, and the tub in the infield with the duck that never races. The tub
+// is scenery (obstacle collisions are a queued gap); the provable wall is
+// still the corridor edge.
+const COOL = 'rgba(16,30,36,0.22)'
 
-function trackPattern(ctx) {
-    if (!patCanvas) {
-        patCanvas = document.createElement('canvas')
-        patCanvas.width = 8; patCanvas.height = 8
-        const p = patCanvas.getContext('2d')
-        p.fillStyle = '#1f6f45'; p.fillRect(0, 0, 8, 8)
-        p.fillStyle = '#2e8f58'
-        for (let y = 0; y < 8; y++) {
-            for (let x = 0; x < 8; x++) {
-                if (Math.abs(x - 3.5) + Math.abs(y - 3.5) < 3.6) p.fillRect(x, y, 1, 1)
-            }
+function drawBathFloor(ctx, tick) {
+    ctx.fillStyle = '#c9dbe0'
+    ctx.fillRect(0, 0, 320, 200)
+    // per-tile sheen — deterministic from the tile coords, so the floor never
+    // shimmers between frames, only the light on it does
+    for (let ty = 0; ty < 10; ty++) {
+        for (let tx = 0; tx < 16; tx++) {
+            const h = ((tx * 73856093) ^ (ty * 19349663)) >>> 0
+            const r = (h % 97) / 97
+            if (r > 0.72) { ctx.fillStyle = `rgba(255,255,255,${0.05 + r * 0.05})`; ctx.fillRect(tx * 20 + 1, ty * 20 + 1, 18, 18) }
+            else if (r < 0.18) { ctx.fillStyle = `rgba(110,142,152,${0.05 + (0.18 - r) * 0.35})`; ctx.fillRect(tx * 20 + 1, ty * 20 + 1, 18, 18) }
         }
-        p.fillStyle = '#175233'
-        p.fillRect(0, 0, 1, 1); p.fillRect(7, 0, 1, 1); p.fillRect(0, 7, 1, 1); p.fillRect(7, 7, 1, 1)
     }
-    return ctx.createPattern(patCanvas, 'repeat')
+    // grout
+    ctx.strokeStyle = 'rgba(122,150,158,0.55)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    for (let x = 0; x <= 320; x += 20) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, 200) }
+    for (let y = 0; y <= 200; y += 20) { ctx.moveTo(0, y + 0.5); ctx.lineTo(320, y + 0.5) }
+    ctx.stroke()
+    // the cool light sweep — a bathroom window, not the kitchen lamp
+    const sx = ((tick * 0.45) % 560) - 120
+    const grad = ctx.createLinearGradient(sx, 0, sx + 80, 200)
+    grad.addColorStop(0, 'rgba(220,240,255,0)')
+    grad.addColorStop(0.5, 'rgba(220,240,255,0.07)')
+    grad.addColorStop(1, 'rgba(220,240,255,0)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 320, 200)
+    // the room falls into cool shadow at its edges
+    const edges = [
+        [ctx.createLinearGradient(0, 0, 0, 16), 0, 0, 320, 16],
+        [ctx.createLinearGradient(0, 200, 0, 184), 0, 184, 320, 16],
+        [ctx.createLinearGradient(0, 0, 16, 0), 0, 0, 16, 200],
+        [ctx.createLinearGradient(320, 0, 304, 0), 304, 0, 16, 200],
+    ]
+    for (const [g, x, y, w, h] of edges) {
+        g.addColorStop(0, 'rgba(16,28,36,0.32)')
+        g.addColorStop(1, 'rgba(16,28,36,0)')
+        ctx.fillStyle = g
+        ctx.fillRect(x, y, w, h)
+    }
 }
 
-function traceTrack(ctx) {
-    const pts = TRACK.pts
+function drawTub(ctx, tick) {
+    const x = 160, y = 127, w = 100, h = 34
+    // shadow on the tile
+    ctx.fillStyle = COOL
+    ctx.beginPath(); ctx.ellipse(x + 2, y + h / 2 + 3, w / 2 + 2, h / 2 + 1, 0, 0, Math.PI * 2); ctx.fill()
+    // the porcelain body
+    ctx.fillStyle = '#f2efe6'
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 12); ctx.fill()
+    ctx.strokeStyle = '#c8c4b4'; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 12); ctx.stroke()
+    ctx.strokeStyle = 'rgba(160,156,140,0.5)'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.roundRect(x - w / 2 + 3, y - h / 2 + 3, w - 6, h - 6, 9); ctx.stroke()
+    // the water, clipped to the basin
+    ctx.save()
+    ctx.beginPath(); ctx.roundRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 8); ctx.clip()
+    ctx.fillStyle = '#7ec4d4'
+    ctx.fillRect(x - w / 2, y - h / 2, w, h)
+    // ripple rings, expanding and fading
+    for (let j = 0; j < 3; j++) {
+        const ph = ((tick * 0.012) + j / 3) % 1
+        ctx.strokeStyle = `rgba(200,236,244,${0.5 * (1 - ph)})`
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.ellipse(x - 18, y + 2, 4 + ph * 22, 2 + ph * 9, 0, 0, Math.PI * 2); ctx.stroke()
+    }
+    // surface shimmer
+    ctx.fillStyle = 'rgba(220,244,250,0.35)'
+    for (let j = 0; j < 4; j++) {
+        const px = x - 34 + j * 20 + Math.sin(tick * 0.03 + j * 2.1) * 3
+        ctx.fillRect(px, y - 6 + (j % 2) * 10, 5, 1)
+    }
+    // bubbles along the far edge
+    ctx.fillStyle = 'rgba(240,250,252,0.7)'
+    for (let j = 0; j < 6; j++) {
+        const bx = x - 38 + j * 15 + Math.sin(tick * 0.02 + j) * 1.5
+        const by = y - h / 2 + 8 + Math.cos(tick * 0.025 + j * 1.7) * 1.2
+        ctx.beginPath(); ctx.arc(bx, by, 1.4 + (j % 3) * 0.5, 0, Math.PI * 2); ctx.fill()
+    }
+    // the duck — bobs on the water, ripples its own wake
+    const bob = Math.sin(tick * 0.05) * 1.4
+    const dx = x + 22, dy = y - 2 + bob
+    ctx.strokeStyle = 'rgba(200,236,244,0.4)'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.ellipse(dx, dy + 3.4, 7 + Math.sin(tick * 0.05) * 1.2, 2.4, 0, 0, Math.PI * 2); ctx.stroke()
+    ctx.fillStyle = '#f8d020'
+    ctx.beginPath(); ctx.ellipse(dx, dy, 5.5, 4, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc(dx + 3.4, dy - 3.6, 3, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = 'rgba(216,176,16,0.9)'
+    ctx.beginPath(); ctx.ellipse(dx - 1.4, dy - 0.6, 2.6, 1.8, -0.4, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#f87820'
+    ctx.beginPath(); ctx.moveTo(dx + 6, dy - 4.4); ctx.lineTo(dx + 9.4, dy - 3.4); ctx.lineTo(dx + 6, dy - 2.6); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#1c1c14'
+    ctx.fillRect(dx + 3.6, dy - 4.6, 1, 1)
+    ctx.restore()
+    // the faucet — chrome at the head end, with a drip on the tick
+    ctx.fillStyle = '#c4ccd4'
+    ctx.fillRect(x + w / 2 - 12, y - h / 2 - 5, 4, 7)
+    ctx.fillRect(x + w / 2 - 16, y - h / 2 - 7, 8, 3)
+    ctx.fillStyle = '#e4ecf2'
+    ctx.fillRect(x + w / 2 - 16, y - h / 2 - 7, 8, 1)
+    if (tick % 90 < 30) {
+        const dt = (tick % 90) / 30
+        ctx.fillStyle = 'rgba(160,220,236,0.8)'
+        ctx.fillRect(x + w / 2 - 13, y - h / 2 - 4 + dt * 8, 1.5, 2.5)
+    }
+}
+
+function drawToothbrushes(ctx) {
+    ctx.save()
+    ctx.translate(40, 26)
+    shadowEllipse(ctx, 0, 7, 7, 3, COOL)
+    // two brushes leaning in the cup
+    ctx.strokeStyle = '#e03828'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(-2, 4); ctx.lineTo(-5, -10); ctx.stroke()
+    ctx.fillStyle = '#f0e8d0'; ctx.fillRect(-7, -14, 4, 5)
+    ctx.strokeStyle = '#3058e0'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(2, 4); ctx.lineTo(4, -10); ctx.stroke()
+    ctx.fillStyle = '#f0e8d0'; ctx.fillRect(2.5, -14, 4, 5)
+    // the cup
+    ctx.fillStyle = '#e8e4d8'
+    ctx.beginPath(); ctx.roundRect(-6, -2, 12, 10, 2); ctx.fill()
+    ctx.strokeStyle = '#b8b4a4'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.roundRect(-6, -2, 12, 10, 2); ctx.stroke()
+    ctx.fillStyle = 'rgba(120,150,160,0.35)'; ctx.fillRect(-6, -2, 12, 2)
+    ctx.restore()
+}
+
+function drawSoap(ctx) {
+    ctx.save()
+    ctx.translate(152, 24)
+    shadowEllipse(ctx, 0, 4, 13, 6, COOL)
+    // the dish
+    ctx.fillStyle = '#ece8dc'
+    ctx.beginPath(); ctx.ellipse(0, 2, 13, 6, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#c4c0b0'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.ellipse(0, 2, 13, 6, 0, 0, Math.PI * 2); ctx.stroke()
+    // the bar, still round from use
+    ctx.fillStyle = '#a8d8b0'
+    ctx.beginPath(); ctx.ellipse(0, 0, 8, 4.4, 0.1, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'
+    ctx.beginPath(); ctx.ellipse(-2, -1.2, 3.4, 1.6, 0.1, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+}
+
+function drawTowel(ctx) {
+    ctx.save()
+    ctx.translate(272, 28)
+    ctx.rotate(-0.06)
+    shadowEllipse(ctx, 0, 7, 16, 5, COOL)
+    // folded towel — stripes and the fold's shadow
+    ctx.fillStyle = '#f0e8d0'
+    ctx.beginPath(); ctx.roundRect(-16, -8, 32, 16, 3); ctx.fill()
+    ctx.fillStyle = '#e07080'
+    ctx.fillRect(-16, -5, 32, 3); ctx.fillRect(-16, 1, 32, 3)
+    ctx.fillStyle = 'rgba(160,150,120,0.35)'; ctx.fillRect(-16, -8, 32, 2)
+    ctx.strokeStyle = '#c8c0a8'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.roundRect(-16, -8, 32, 16, 3); ctx.stroke()
+    ctx.restore()
+}
+
+function drawDrain(ctx) {
+    ctx.save()
+    ctx.translate(26, 180)
+    // the drain set into the tile, with a wet glint
+    ctx.fillStyle = '#8fa8b0'
+    ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#5c747c'
+    ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#8fa8b0'; ctx.lineWidth = 1.2
+    for (const a of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
+        ctx.beginPath(); ctx.moveTo(-5 * Math.cos(a), -5 * Math.sin(a)); ctx.lineTo(5 * Math.cos(a), 5 * Math.sin(a)); ctx.stroke()
+    }
+    ctx.strokeStyle = 'rgba(220,236,240,0.5)'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.arc(0, 0, 8, -2.4, -0.8); ctx.stroke()
+    ctx.restore()
+}
+
+// ---------------------------------------------------------------- the track
+let patKitchen = null
+let patBath = null
+
+function kitchenPattern() {
+    const c = document.createElement('canvas')
+    c.width = 8; c.height = 8
+    const p = c.getContext('2d')
+    p.fillStyle = '#1f6f45'; p.fillRect(0, 0, 8, 8)
+    p.fillStyle = '#2e8f58'
+    for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+            if (Math.abs(x - 3.5) + Math.abs(y - 3.5) < 3.6) p.fillRect(x, y, 1, 1)
+        }
+    }
+    p.fillStyle = '#175233'
+    p.fillRect(0, 0, 1, 1); p.fillRect(7, 0, 1, 1); p.fillRect(0, 7, 1, 1); p.fillRect(7, 7, 1, 1)
+    return c
+}
+
+function bathPattern() {
+    // the bath mat: woven teal stripes, worn at the corners
+    const c = document.createElement('canvas')
+    c.width = 8; c.height = 8
+    const p = c.getContext('2d')
+    p.fillStyle = '#1a6470'; p.fillRect(0, 0, 8, 8)
+    p.fillStyle = '#2e93a2'
+    p.fillRect(0, 1, 8, 2); p.fillRect(0, 5, 8, 2)
+    p.fillStyle = 'rgba(255,255,255,0.09)'
+    p.fillRect(0, 3, 8, 1)
+    p.fillStyle = '#124a54'
+    p.fillRect(0, 0, 1, 1); p.fillRect(7, 0, 1, 1); p.fillRect(0, 7, 1, 1); p.fillRect(7, 7, 1, 1)
+    return c
+}
+
+function trackPattern(ctx, trackId) {
+    if (trackId === 'bathroom') {
+        if (!patBath) patBath = bathPattern()
+        return ctx.createPattern(patBath, 'repeat')
+    }
+    if (!patKitchen) patKitchen = kitchenPattern()
+    return ctx.createPattern(patKitchen, 'repeat')
+}
+
+function traceTrack(ctx, track) {
+    const pts = track.pts
     ctx.beginPath()
     ctx.moveTo(pts[0].x, pts[0].y)
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
     ctx.closePath()
 }
 
-function drawTrack(ctx) {
+function drawTrack(ctx, track, look) {
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'
-    traceTrack(ctx)                                                     // the binding — the wall you see
-    ctx.strokeStyle = '#14301c'
+    traceTrack(ctx, track)                                                    // the binding — the wall you see
+    ctx.strokeStyle = look.bind
     ctx.lineWidth = HALF_W * 2 + 7
     ctx.stroke()
-    traceTrack(ctx)                                                     // the tile runner
-    ctx.strokeStyle = trackPattern(ctx)
+    traceTrack(ctx, track)                                                    // the runner
+    ctx.strokeStyle = trackPattern(ctx, track.id)
     ctx.lineWidth = HALF_W * 2
     ctx.stroke()
     // the start/finish: a checker band across the corridor at sample 0
-    const p = TRACK.pts[0]
+    const p = track.pts[0]
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.rotate(p.hdg)
@@ -238,10 +457,10 @@ function drawTrack(ctx) {
     ctx.restore()
 }
 
-function drawSkids(ctx, fx) {
+function drawSkids(ctx, fx, look) {
     if (!fx || !fx.skids) return
     for (const s of fx.skids) {
-        ctx.fillStyle = `rgba(22,14,6,${(s.ttl / 100) * 0.32})`
+        ctx.fillStyle = `rgba(${look.skid},${(s.ttl / 100) * 0.32})`
         ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 2, 2)
     }
 }
@@ -249,7 +468,7 @@ function drawSkids(ctx, fx) {
 // ---------------------------------------------------------------- the bolt
 const BOLT = [[1.5, -6], [-2.5, 0.5], [-0.5, 0.5], [-1.5, 6], [3, -1], [0.8, -1]]
 
-function drawTurbo(ctx, t, tick) {
+function drawTurbo(ctx, t, tick, look) {
     if (t.alive) {
         const pulse = 1 + 0.16 * Math.sin(tick / 7)
         const bob = Math.sin(tick / 9) * 1.2
@@ -271,9 +490,9 @@ function drawTurbo(ctx, t, tick) {
         ctx.fillRect(Math.round(t.x + 8 * Math.cos(sa)) - 1, Math.round(t.y + bob + 8 * Math.sin(sa)) - 1, 2, 2)
     } else {
         // the socket, and the pinned return clock drawn as a closing arc
-        ctx.fillStyle = 'rgba(16,42,24,0.85)'
+        ctx.fillStyle = look.socket
         ctx.beginPath(); ctx.arc(t.x, t.y, 6.5, 0, Math.PI * 2); ctx.fill()
-        ctx.strokeStyle = '#0e2416'; ctx.lineWidth = 1
+        ctx.strokeStyle = look.socketRing; ctx.lineWidth = 1
         ctx.beginPath(); ctx.arc(t.x, t.y, 6.5, 0, Math.PI * 2); ctx.stroke()
         const frac = 1 - t.respawn / TURBO_RESPAWN
         ctx.strokeStyle = 'rgba(248,216,0,0.6)'
@@ -301,12 +520,12 @@ const SCHEMES = [
     { body: '#3058e0', dark: '#182c8c', stripe: '#e8ecf8', helmet: '#dcdce4', glass: '#26364e' },
 ]
 
-function drawCar(ctx, car, scheme, tick) {
+function drawCar(ctx, car, scheme, tick, look) {
     ctx.save()
     ctx.translate(car.x, car.y)
     ctx.rotate(car.hdg)
-    // shadow on the tile
-    ctx.fillStyle = 'rgba(10,20,10,0.25)'
+    // shadow on the floor
+    ctx.fillStyle = look.carShadow
     ctx.beginPath(); ctx.ellipse(1, 2.4, 7.5, 5, 0, 0, Math.PI * 2); ctx.fill()
     // turbo flame — behind, flickering on the tick
     if (car.turboTicks > 0) {
@@ -367,16 +586,27 @@ function drawCountdown(ctx, gs) {
 
 // ---------------------------------------------------------------- the world
 export function paintWorld(ctx, gs, tick, fx = {}) {
-    drawTable(ctx, tick)
-    drawPencil(ctx)
-    drawMug(ctx, tick)
-    drawBooks(ctx)
-    drawDie(ctx)
-    drawTrack(ctx)
-    drawSkids(ctx, fx)
-    drawTurbo(ctx, gs.turbo, tick)
-    drawCar(ctx, gs.rival, SCHEMES[1], tick)
-    drawCar(ctx, gs.player, SCHEMES[0], tick)
+    const track = gs.track || TRACK
+    const look = LOOKS[track.id] || LOOKS.kitchen
+    if (track.id === 'bathroom') {
+        drawBathFloor(ctx, tick)
+        drawTub(ctx, tick)
+        drawToothbrushes(ctx)
+        drawSoap(ctx)
+        drawTowel(ctx)
+        drawDrain(ctx)
+    } else {
+        drawTable(ctx, tick)
+        drawPencil(ctx)
+        drawMug(ctx, tick)
+        drawBooks(ctx)
+        drawDie(ctx)
+    }
+    drawTrack(ctx, track, look)
+    drawSkids(ctx, fx, look)
+    drawTurbo(ctx, gs.turbo, tick, look)
+    drawCar(ctx, gs.rival, SCHEMES[1], tick, look)
+    drawCar(ctx, gs.player, SCHEMES[0], tick, look)
     drawCountdown(ctx, gs)
 }
 
