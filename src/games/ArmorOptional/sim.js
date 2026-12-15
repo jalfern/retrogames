@@ -54,6 +54,9 @@ export const CFG = {
   DEATH_LAND: 24,    // the backward stagger lands (the thud) by this tick
   DEATH_STRIP: 30,   // the plates leave HERE — the signature peel mid-collapse
   DEATH_FADE: 52,    // the fade begins; the beat in the undershorts runs to here
+  LAND_TICKS: 8,     // look slice (#7572): the landing beat — knees take the fall
+  TURN_TICKS: 7,     // look slice (#7572): the turn beat — a grounded pivot, not a snap
+  HURT_TICKS: 12,    // look slice (#7572): the recoil beat when the plates strip
   CLEAR_TICKS: 150,  // the STAGE HELD banner before the loop restarts
   SPIKER_SPEED: 0.5, // the spiker's patrol crawl
   SPIKER_SCORE: 150,
@@ -290,6 +293,8 @@ export function groundTopAt(gs, x) {
   return tops.length ? Math.min(...tops) : null
 }
 
+import { makeKnightAnim, resetKnightAnim, stepKnightAnim } from './anim.js'
+
 export function makeGame(opts = {}) {
   const seed = opts.seed >>> 0 || 1
   const loop = opts.loop >>> 0 || 0
@@ -309,9 +314,13 @@ export function makeGame(opts = {}) {
       facing: 1, onGround: true,
       armor: 1,            // 1 = the plates, 0 = the undershorts
       grace: 0,            // mercy ticks after a strip
-      pose: 'run',         // run | idle | jump | fall | throw | dead
+      pose: 'run',         // run | idle | jump | fall | land | turn | hurt | throw | dead
       animT: 0,
       throwT: 0,
+      landT: 0,            // look slice: the beat timers — feel, never rules
+      turnT: 0,
+      hurtT: 0,
+      anim: makeKnightAnim(), // the rig + the sash ribbon (anim.js) — plain data
       dead: false,
       deadT: 0,
       deadArmor: false,   // died WITH the plates on — the collapse strips him
@@ -388,6 +397,7 @@ function hurt(gs) {
   if (k.armor === 1) {
     k.armor = 0
     k.grace = CFG.GRACE
+    k.hurtT = CFG.HURT_TICKS
     gs.fx.push({ t: 'strip', x: k.x, y: k.y })
   } else {
     die(gs, 'hit')
@@ -414,6 +424,10 @@ function respawn(gs) {
   k.dead = false
   k.deadT = 0
   k.deadArmor = false
+  k.landT = 0
+  k.turnT = 0
+  k.hurtT = 0
+  resetKnightAnim(k) // the ribbon re-seeds at the spawn waist — never a snap across the map
   gs.torch = null
   gs.fan = []
   // death reverts to the torch (the cabinet's law): every gift is lost with
@@ -698,7 +712,12 @@ export function step(gs, input = {}) {
   const throwB = edge(gs, 'b', input)
 
   k.vx = (right ? CFG.WALK : 0) - (left ? CFG.WALK : 0)
-  if (k.vx !== 0) k.facing = k.vx > 0 ? 1 : -1
+  if (k.vx !== 0) {
+    const nf = k.vx > 0 ? 1 : -1
+    // the turn beat: a grounded pivot reads as a decision, a snap reads as a bug
+    if (nf !== k.facing && k.onGround) k.turnT = CFG.TURN_TICKS
+    k.facing = nf
+  }
 
   if (jump && k.onGround) {
     k.vy = CFG.JUMP_V
@@ -747,6 +766,7 @@ export function step(gs, input = {}) {
     }
   }
   if (landedOn !== null) {
+    if (!k.onGround) k.landT = CFG.LAND_TICKS
     k.y = landedOn
     k.vy = 0
     k.onGround = true
@@ -764,10 +784,21 @@ export function step(gs, input = {}) {
     if (k.pose !== 'throw' && k.pose !== 'dead') {
       k.pose = !k.onGround ? (k.vy < 0 ? 'jump' : 'fall') : k.vx !== 0 ? 'run' : 'idle'
     }
+    // the look beats ride on top of the state pose (the reference's precedence):
+    // a recoil outranks the gait, the landing beat outranks the turn beat.
+    if (k.landT > 0) k.landT--
+    if (k.turnT > 0) k.turnT--
+    if (k.hurtT > 0) k.hurtT--
+    if (k.pose !== 'throw' && k.pose !== 'dead') {
+      if (k.hurtT > 0) k.pose = 'hurt'
+      else if (k.landT > 0 && k.onGround) k.pose = 'land'
+      else if (k.turnT > 0 && k.onGround) k.pose = 'turn'
+    }
     k.animT++
     if (k.grace > 0) k.grace--
     if (gs.power.invT > 0) gs.power.invT--
   }
+  stepKnightAnim(k, gs.tick) // the rig crossfades and the ribbon settles — even mid-collapse
 
   // ---- the torch ----
   const t = gs.torch

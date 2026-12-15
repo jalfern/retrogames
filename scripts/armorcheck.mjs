@@ -56,6 +56,13 @@
 // at ×1.60 on S4's lip, x≈607, tick 432); the literal ladder (×1.72, dx 8.6),
 // the resolver (one cap table, both marches) and the THIRTEEN-act zero-hit bar
 // follow the new cap.
+// Slice 9's laws (the look, #7572): the eight beat clips fire under plain play
+// (run, idle, jump, fall, land, turn, throw, hurt); the ribbon trails a runner
+// by ≥ 4 px behind the waist; at rest it settles into a < 3 px sway band over a
+// full wind cycle; the resting tail leans ≥ 1 px out behind the legs (it is
+// drawn under the torso — a straight hang would hide) and stays ≥ 0.5 px above
+// the rampart (no pooling at the feet); and the ledger ignores the ribbon —
+// perturbing its nodes leaves the state hash untouched.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -952,6 +959,59 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('slice 8: the transfer law holds downward — the cap table dies at ×1.60',
         D.gs.hitsTaken >= 1 && D.hitX !== null && D.hitX > 595 && D.hitX < 620,
         `hits=${D.gs.hitsTaken} hitX=${D.hitX === null ? 'none' : D.hitX.toFixed(1)}`)
+}
+
+// ---------- slice 9: the look — beats fire and the ribbon obeys ----------
+{
+    const pad = (o = {}) => ({ left: !!o.l, right: !!o.r, up: !!o.u, a: !!o.a, b: !!o.b })
+    const gs = makeGame({ seed: 1 })
+    const seen = new Set()
+    for (let i = 0; i < 80; i++) { step(gs, pad({ r: 1 })); seen.add(gs.k.pose) }
+    // the leap: one-tick up edge, ride the arc down onto the rampart
+    step(gs, pad({ r: 1, u: 1 })); seen.add(gs.k.pose)
+    for (let i = 0; i < 58; i++) { step(gs, pad({ r: 1 })); seen.add(gs.k.pose) }
+    const nodes = gs.k.anim.sash.nodes
+    const trail = nodes[0].x - nodes[nodes.length - 1].x
+    r.check('slice 9: the ribbon trails behind a running knight', trail >= 4,
+        `tail ${trail.toFixed(2)}px behind the waist mid-run`)
+    // turn on the ground, then the torch
+    for (let i = 0; i < 20; i++) { step(gs, pad({ l: 1 })); seen.add(gs.k.pose) }
+    for (let i = 0; i < 20; i++) { step(gs, pad({ l: 1, b: 1 })); seen.add(gs.k.pose) }
+    // hurt: stand the knight on a LIVE spiker and let the economy take its toll
+    gs.k.grace = 0
+    const sp = gs.spikers.find((s) => s.alive)
+    gs.k.x = sp.x
+    gs.k.y = 190
+    for (let i = 0; i < 40 && gs.hitsTaken === 0; i++) { step(gs, pad({})); seen.add(gs.k.pose) }
+    for (let i = 0; i < 20; i++) { step(gs, pad({})); seen.add(gs.k.pose) }
+    const want = ['run', 'idle', 'jump', 'fall', 'land', 'turn', 'throw', 'hurt']
+    const missing = want.filter((p) => !seen.has(p))
+    r.check('slice 9: every beat clip fires under plain play', missing.length === 0,
+        missing.length ? `missing ${missing.join(',')}` : `seen ${[...seen].sort().join(',')}`)
+
+    // settle at the rampart head, far from any spiker: a fresh game, the chain
+    // seeded at the waist, then a full wind cycle of standing still
+    const rest = makeGame({ seed: 1 })
+    for (let i = 0; i < 40; i++) step(rest, pad({}))
+    const xs = []
+    for (let i = 0; i < 300; i++) { step(rest, pad({})); xs.push(rest.k.anim.sash.nodes.at(-1).x) }
+    const band = Math.max(...xs) - Math.min(...xs)
+    const rn = rest.k.anim.sash.nodes
+    const lean = rn[0].x - rn[rn.length - 1].x
+    const above = rest.k.y - rn[rn.length - 1].y
+    r.check('slice 9: at rest the ribbon settles into a sway band, no swimming', band < 3,
+        `band ${band.toFixed(2)}px over a full wind cycle`)
+    r.check('slice 9: the resting tail leans out behind the legs and clears the rampart',
+        lean >= 1 && above >= 0.5,
+        `lean ${lean.toFixed(2)}px, tip ${above.toFixed(2)}px above the feet`)
+
+    // the ledger ignores the ribbon: teleport its nodes and the hash must not care
+    const hashGame = makeGame({ seed: 3 })
+    for (let i = 0; i < 30; i++) step(hashGame, pad({ r: 1 }))
+    const before = stateHash(hashGame)
+    for (const nd of hashGame.k.anim.sash.nodes) nd.x += 50
+    r.check('slice 9: the state hash ignores the ribbon — the look is visual only',
+        stateHash(hashGame) === before)
 }
 
 r.exit()

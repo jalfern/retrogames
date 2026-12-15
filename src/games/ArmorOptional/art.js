@@ -646,115 +646,251 @@ function paintBone(ctx, b, camX) {
 // and runs the death spin. The armor IS the health bar, so the sprite says
 // it: plates on = steel helm, breastplate, greaves; plates off = bare head,
 // red tunic, bare arms — the peel is legible at a glance.
-function knightBody(ctx, k, tick, ox, oy) {
+// ---- the knight, drawn (#7572: the PRINCE bar, Jon's fidelity push) -----------
+// The rig (anim.js) owns the motion; this block owns the ink. Limbs are ink-
+// outlined capsules, the torso a shaped plate or tunic, the helm a domed crest
+// with a plume that sways on the tick clock — and the sash is a world-space
+// ribbon through the verlet chain: tapered, forked, trailing behind every step
+// and settling in a gentle sway band after the last motion (#7548 rule 2).
+
+const INK = '#182030'
+const SKIN = '#e0b088'
+const STEEL = '#c0c8d8'
+const STEEL_L = '#d8e0ec'
+const STEEL_M = '#8890a8'
+const STEEL_D = '#586078'
+const TUNIC = '#c83838'
+const TUNIC_L = '#e86868'
+const TRIM = '#e8e0d0'
+const BOOT = '#684828'
+const TABARD = '#3858a8'
+const TABARD_L = '#6a8ad0'
+const CREST = '#d84048'
+const HAIR = '#6a4420'
+const SHORTS = '#e8e4dc'
+
+const SASH_W = [2.9, 2.5, 2.1, 1.6]
+
+// a limb as two strokes: the ink under-line reads as the outline at cabinet
+// scale, the material over-line carries the shading
+function limb(ctx, x1, y1, x2, y2, w, col) {
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = INK
+    ctx.lineWidth = w + 1.4
+    ctx.beginPath()
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
+    ctx.stroke()
+    ctx.strokeStyle = col
+    ctx.lineWidth = w
+    ctx.beginPath()
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
+    ctx.stroke()
+}
+
+// angle from straight-down, length out: the rig's convention, in pixels
+function jointAt(ox, oy, ang, len) {
+    return [ox + Math.sin(ang) * len, oy + Math.cos(ang) * len]
+}
+
+function drawKnightBody(ctx, k, tick) {
+    const p = k.anim.pose
     const armored = k.armor === 1
-    const skin = '#e0b088'
-    const steel = '#c0c8d8'
-    const steelM = '#8890a8'
-    const steelD = '#586078'
-    const ink = '#182030'
-    const tunic = '#c83838'
-    const trim = '#e8e0d0'
-    const boot = '#684828'
-    const pose = k.dead ? 'idle' : k.pose
-    const runF = Math.floor(k.animT / 6) % 4
-    // the collapse never bobs: the dead stand still until the fall says otherwise
-    const bob = k.dead ? 0 : pose === 'run' ? (runF === 1 ? 1 : 0) : pose === 'idle' ? ((tick >> 4) % 2) : 0
-    const x = ox
-    const y = oy - bob
+    const dead = k.dead
+    const unders = dead && !k.deadArmor // the #7505 beat: the collapse ends in the plain
+    const limbCol = armored ? STEEL_M : SKIN
+    const bootCol = armored ? STEEL_D : BOOT
 
-    // ---- legs (y-7 .. y) ----
-    if (pose === 'jump') {
-        ctx.fillStyle = armored ? steelM : skin
-        ctx.fillRect(x - 4, y - 6, 3, 4)
-        ctx.fillRect(x + 1, y - 5, 3, 3)
-        ctx.fillStyle = armored ? steelD : boot
-        ctx.fillRect(x - 4, y - 3, 3, 2)
-        ctx.fillRect(x + 1, y - 3, 3, 2)
-    } else if (pose === 'fall') {
-        ctx.fillStyle = armored ? steelM : skin
-        ctx.fillRect(x - 5, y - 6, 3, 5)
-        ctx.fillRect(x + 2, y - 6, 3, 5)
-        ctx.fillStyle = armored ? steelD : boot
-        ctx.fillRect(x - 5, y - 2, 3, 2)
-        ctx.fillRect(x + 2, y - 2, 3, 2)
+    const hipX = p.lean * 1.2
+    const hipY = -8 - p.hipY
+    const neckX = hipX + Math.sin(p.lean) * 7
+    const neckY = hipY - Math.cos(p.lean) * 7
+    const headX = neckX + Math.sin(p.lean + p.head) * 3.4
+    const headY = neckY - Math.cos(p.lean + p.head) * 3.4
+
+    const drawLeg = (hipA, knA) => {
+        const [kx, ky] = jointAt(hipX, hipY, hipA, 4.4)
+        const [fx, fy] = jointAt(kx, ky, hipA + knA, 4.2)
+        limb(ctx, hipX, hipY, kx, ky, 3.4, limbCol)
+        limb(ctx, kx, ky, fx, fy, 2.8, limbCol)
+        ctx.fillStyle = bootCol
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.roundRect(fx - 1.7, fy - 1.3, 3.8, 2.6, 1.1)
+        ctx.fill()
+        ctx.stroke()
+    }
+    const drawArm = (sox, shA, elA) => {
+        const sx = neckX + sox
+        const sy = neckY + 1.0
+        const [ex, ey] = jointAt(sx, sy, shA, 3.4)
+        const [hx, hy] = jointAt(ex, ey, shA + elA, 3.2)
+        limb(ctx, sx, sy, ex, ey, 2.8, limbCol)
+        limb(ctx, ex, ey, hx, hy, 2.3, limbCol)
+        ctx.fillStyle = limbCol
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(hx, hy, 1.3, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+    }
+
+    // back leg and back arm first: the torso covers their roots
+    drawLeg(p.hipB, p.knB)
+    drawArm(-0.9, p.shB, p.elB)
+
+    // ---- the torso: a shaped plate or tunic, ink-outlined ----
+    ctx.save()
+    ctx.translate(hipX, hipY)
+    ctx.rotate(p.lean)
+    ctx.beginPath()
+    ctx.moveTo(-3.1, 0.7)
+    ctx.quadraticCurveTo(-4.0, -3.5, -2.9, -6.6)
+    ctx.quadraticCurveTo(0, -8.2, 2.9, -6.6)
+    ctx.quadraticCurveTo(4.0, -3.5, 3.1, 0.7)
+    ctx.quadraticCurveTo(0, 1.8, -3.1, 0.7)
+    ctx.closePath()
+    if (armored) {
+        ctx.fillStyle = STEEL
+        ctx.fill()
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1.1
+        ctx.stroke()
+        ctx.fillStyle = STEEL_L // the lit edge of the breastplate
+        ctx.beginPath()
+        ctx.ellipse(-0.7, -5.2, 2.1, 1.0, -0.25, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = STEEL_D
+        ctx.fillRect(-3.0, -1.7, 6.0, 1.4) // the belt
+        ctx.fillStyle = TABARD
+        ctx.fillRect(-1.6, -1.7, 3.2, 2.7) // the blue tabard under it
+    } else if (unders) {
+        ctx.fillStyle = SKIN
+        ctx.fill()
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1.1
+        ctx.stroke()
+        ctx.fillStyle = SHORTS
+        ctx.fillRect(-3.0, -1.9, 6.0, 3.5)
+        ctx.fillStyle = TUNIC
+        ctx.fillRect(-3.0, -1.9, 6.0, 1.0)
     } else {
-        // run: contact / pass / reach / pass — the legs alternate, the body bobs
-        let backX = x - 4
-        let frontX = x + 1
-        let frontLift = 0
-        if (pose === 'run') {
-            if (runF === 0) { backX = x - 5; frontX = x + 2 }
-            else if (runF === 2) { frontX = x + 3; frontLift = 1 }
+        ctx.fillStyle = TUNIC
+        ctx.fill()
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1.1
+        ctx.stroke()
+        ctx.fillStyle = TUNIC_L // the lit fold of the tunic
+        ctx.fillRect(-2.2, -6.0, 1.3, 4.2)
+        ctx.fillStyle = TRIM
+        ctx.fillRect(-3.0, -1.9, 6.0, 1.0)
+    }
+    ctx.restore()
+
+    // front leg and front arm over the torso
+    drawLeg(p.hipF, p.knF)
+    drawArm(0.9, p.shF, p.elF)
+
+    // ---- the head ----
+    if (armored) {
+        ctx.fillStyle = STEEL
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1.1
+        ctx.beginPath()
+        ctx.arc(headX, headY - 0.6, 3.9, Math.PI, 0)
+        ctx.lineTo(headX + 3.4, headY + 2.7)
+        ctx.quadraticCurveTo(headX, headY + 3.9, headX - 3.4, headY + 2.7)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = INK
+        ctx.fillRect(headX + 0.7, headY - 1.5, 2.8, 1.5) // the visor slit, facing forward
+        ctx.fillStyle = STEEL_L
+        ctx.beginPath()
+        ctx.ellipse(headX - 1.2, headY - 2.2, 1.6, 0.9, -0.3, 0, Math.PI * 2)
+        ctx.fill()
+        // the crest: a plume on the tick clock — secondary motion at the helm
+        const sway = Math.sin(tick / 9) * 0.22
+        ctx.lineCap = 'round'
+        ctx.strokeStyle = CREST
+        ctx.lineWidth = 2.2
+        ctx.beginPath()
+        ctx.moveTo(headX - 0.4, headY - 3.8)
+        ctx.quadraticCurveTo(headX - 2.2 + sway * 3, headY - 6.6, headX - 3.8 + sway * 5, headY - 5.4)
+        ctx.stroke()
+        ctx.strokeStyle = '#f08890'
+        ctx.lineWidth = 1.0
+        ctx.beginPath()
+        ctx.moveTo(headX - 0.9, headY - 4.2)
+        ctx.quadraticCurveTo(headX - 2.2 + sway * 3, headY - 6.3, headX - 3.4 + sway * 5, headY - 5.6)
+        ctx.stroke()
+    } else {
+        ctx.fillStyle = SKIN
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1.1
+        ctx.beginPath()
+        ctx.arc(headX, headY, 3.4, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = HAIR
+        ctx.beginPath()
+        ctx.arc(headX, headY - 0.5, 3.4, Math.PI * 1.05, Math.PI * 1.95)
+        ctx.fill()
+        ctx.fillStyle = INK
+        if (dead || k.pose === 'hurt') ctx.fillRect(headX + 0.8, headY - 0.4, 1.8, 0.8) // the eye, closed
+        else ctx.fillRect(headX + 1.2, headY - 0.8, 1.0, 1.0)
+    }
+}
+
+// The sash: a world-space ribbon through the chain — ink under, colour over,
+// a lit core — and the heraldic fork at the tip (the reference's sash is plain;
+// ours splits, and it carries the rampart palette: tabard blue plated, tunic
+// red stripped). Drawn before the body so its root hides under the torso.
+function drawSash(ctx, k, camX) {
+    const nodes = k.anim.sash.nodes
+    const armored = k.armor === 1 || (k.dead && k.deadArmor)
+    const base = armored ? TABARD : TUNIC
+    const sheen = armored ? TABARD_L : TUNIC_L
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < nodes.length - 1; i++) {
+            const p0 = nodes[i]
+            const p1 = nodes[i + 1]
+            const w = SASH_W[i]
+            ctx.strokeStyle = pass === 0 ? INK : pass === 1 ? base : sheen
+            ctx.lineWidth = pass === 0 ? w + 1.3 : pass === 1 ? w : w * 0.38
+            ctx.beginPath()
+            ctx.moveTo(p0.x - camX, p0.y)
+            ctx.lineTo(p1.x - camX, p1.y)
+            ctx.stroke()
         }
-        ctx.fillStyle = armored ? steelM : skin
-        ctx.fillRect(backX, y - 7, 3, 6)
-        ctx.fillRect(frontX, y - 7 + frontLift, 3, 6 - frontLift)
-        ctx.fillStyle = armored ? steelD : boot
-        ctx.fillRect(backX, y - 2, 3, 2)
-        ctx.fillRect(frontX, y - 2, 3, 2)
     }
-
-    // ---- torso (y-14 .. y-7) ----
-    if (armored) {
-        ctx.fillStyle = steel
-        ctx.fillRect(x - 5, y - 14, 10, 5)
-        ctx.fillStyle = '#d8e0ec'
-        ctx.fillRect(x - 5, y - 14, 10, 1)
-        ctx.fillStyle = steelD
-        ctx.fillRect(x - 5, y - 9, 10, 2)
-        ctx.fillStyle = '#3858a8' // the blue tabard under the belt
-        ctx.fillRect(x - 2, y - 9, 4, 4)
-    } else if (k.dead) {
-        // the undershorts: the signature look the collapse ends in (#7505) —
-        // bare chest, white shorts, one red waistband
-        ctx.fillStyle = skin
-        ctx.fillRect(x - 5, y - 14, 10, 3)
-        ctx.fillStyle = '#e8e4dc'
-        ctx.fillRect(x - 5, y - 11, 10, 4)
-        ctx.fillStyle = tunic
-        ctx.fillRect(x - 5, y - 11, 10, 1)
-    } else {
-        ctx.fillStyle = tunic
-        ctx.fillRect(x - 5, y - 14, 10, 6)
-        ctx.fillStyle = trim
-        ctx.fillRect(x - 5, y - 9, 10, 1)
-    }
-
-    // ---- arms ----
-    const throwing = pose === 'throw' || k.throwT > 0
-    ctx.fillStyle = armored ? steelM : skin
-    if (throwing) {
-        ctx.fillRect(x - 6, y - 13, 3, 4)          // back arm tucked
-        ctx.fillStyle = armored ? steel : skin
-        ctx.fillRect(x + 4, y - 13, 5, 2)          // the throw, extended
-        ctx.fillRect(x + 8, y - 14, 2, 3)          // the hand
-    } else if (pose === 'jump' || pose === 'fall') {
-        ctx.fillRect(x - 6, y - 15, 3, 4)
-        ctx.fillRect(x + 3, y - 15, 3, 4)
-    } else {
-        const swing = pose === 'run' && runF % 2 === 0 ? 1 : 0
-        ctx.fillRect(x - 6, y - 13 + swing, 3, 4)
-        ctx.fillRect(x + 3, y - 13 + (1 - swing), 3, 4)
-    }
-
-    // ---- head (y-20 .. y-14) ----
-    if (armored) {
-        ctx.fillStyle = steel
-        ctx.fillRect(x - 4, y - 20, 8, 6)
-        ctx.fillStyle = ink
-        ctx.fillRect(x + 1, y - 18, 3, 2) // the visor slit, facing forward
-        ctx.fillStyle = '#d84048'         // our crest
-        ctx.fillRect(x - 2, y - 22, 4, 2)
-        ctx.fillRect(x - 1, y - 23, 2, 1)
-    } else {
-        ctx.fillStyle = '#6a4420'
-        ctx.fillRect(x - 4, y - 20, 8, 2) // hair
-        ctx.fillStyle = skin
-        ctx.fillRect(x - 4, y - 18, 8, 4)
-        ctx.fillStyle = ink
-        if (k.dead) ctx.fillRect(x + 1, y - 17, 2, 1) // the eye, closed
-        else ctx.fillRect(x + 1, y - 17, 1, 1) // the eye
+    const t = nodes[nodes.length - 1]
+    const q = nodes[nodes.length - 2]
+    const dx = t.x - q.x
+    const dy = t.y - q.y
+    const d = Math.hypot(dx, dy) || 0.0001
+    const ux = dx / d
+    const uy = dy / d
+    for (const s of [-1, 1]) {
+        const px = -uy * s
+        const py = ux * s
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 2.2
+        ctx.beginPath()
+        ctx.moveTo(t.x - camX, t.y)
+        ctx.lineTo(t.x - camX + ux * 2.0 + px * 1.4, t.y + uy * 2.4 + py * 1.7)
+        ctx.stroke()
+        ctx.strokeStyle = base
+        ctx.lineWidth = 1.1
+        ctx.beginPath()
+        ctx.moveTo(t.x - camX, t.y)
+        ctx.lineTo(t.x - camX + ux * 2.0 + px * 1.4, t.y + uy * 2.4 + py * 1.7)
+        ctx.stroke()
     }
 }
 
@@ -763,6 +899,7 @@ export function paintKnight(ctx, k, tick, camX) {
     const sy = Math.round(k.y)
     // the mercy flash: he blinks while the grace burns off
     if (k.grace > 0 && !k.dead && (k.grace >> 2) % 2 === 1) return
+    drawSash(ctx, k, camX)
     ctx.save()
     if (k.dead) {
         // THE signature collapse (#7505): a rigid hitstop tremor, the stagger
@@ -786,13 +923,13 @@ export function paintKnight(ctx, k, tick, camX) {
         if (t >= CFG.DEATH_FADE) {
             ctx.globalAlpha = Math.max(0, 1 - (t - CFG.DEATH_FADE) / (CFG.DEATH_TICKS - CFG.DEATH_FADE))
         }
-        knightBody(ctx, k, tick, 0, 0)
+        drawKnightBody(ctx, k, tick)
         ctx.restore()
         return
     }
     ctx.translate(sx, sy)
     if (k.facing < 0) ctx.scale(-1, 1)
-    knightBody(ctx, k, tick, 0, 0)
+    drawKnightBody(ctx, k, tick)
     ctx.restore()
 }
 
