@@ -57,7 +57,7 @@ function q(sql) {
     });
   } catch (e) {
     const msg = String(e.message || e).split('\n')[0];
-    if (/no such file|not found/i.test(msg) && /sqlite3/i.test(msg)) die('sqlite3 CLI not found — install it (brew/apt) or set OPENCODE_DB');
+    if (/ENOENT|no such file|not found/i.test(msg) && /sqlite3/i.test(msg)) die('sqlite3 CLI not found — install it (brew/apt) or set OPENCODE_DB');
     if (/unable to open|not authorized/i.test(msg)) {
       // mode=ro can refuse a WAL store whose -shm this user cannot touch; the
       // plain path still reads (SELECTs only).
