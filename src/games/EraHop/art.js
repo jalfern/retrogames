@@ -508,6 +508,40 @@ export function drawPhoenix(ctx, x, y, heading, tick, invuln, bank = 0) {
   ctx.restore()
 }
 
+// The rival's craft (duel, #7476 item 8): a crimson delta rocket — hard
+// angles, no canvas wings, no propeller. The player's biplane is cream and
+// round; this reads as the opponent at a glance. Nose is +x, same law.
+export function drawRival(ctx, x, y, heading, tick, invuln) {
+  if (invuln && tick % 8 < 4) return // the same invulnerability blink
+  ctx.save()
+  ctx.translate(Math.round(x), Math.round(y))
+  ctx.rotate(heading)
+  // delta wings — dark crimson, sharp sweep back from the cockpit
+  ctx.fillStyle = '#8a1828'
+  ctx.beginPath()
+  ctx.moveTo(6, 0)
+  ctx.lineTo(-8, -8)
+  ctx.lineTo(-5, 0)
+  ctx.lineTo(-8, 8)
+  ctx.closePath()
+  ctx.fill()
+  // fuselage — bright crimson spine, nose to tail
+  ctx.fillStyle = '#d02838'
+  ctx.fillRect(-9, -2, 17, 4)
+  ctx.fillStyle = '#f04858'
+  ctx.fillRect(4, -1, 4, 2) // the nose probe
+  // cockpit — a cold glass eye, the only cool colour on the airframe
+  ctx.fillStyle = '#48d8e0'
+  ctx.fillRect(0, -1, 3, 2)
+  // tail fins
+  ctx.fillStyle = '#8a1828'
+  ctx.fillRect(-10, -4, 2, 8)
+  // engine flame — a pure function of tick: two-frame flicker, no rng
+  ctx.fillStyle = tick % 4 < 2 ? 'rgba(255,170,60,0.85)' : 'rgba(255,120,40,0.5)'
+  ctx.fillRect(-12, -1, 3, 2)
+  ctx.restore()
+}
+
 // ------------------------------------------------------------- scouts ----
 // One species, three eras of bodywork (#7476 item 6): era I is the round
 // canopy beetle, era II the angular delta, era III a narrow wasp with a
@@ -784,4 +818,14 @@ export function paintHud(ctx, s, hop) {
   text5(ctx, eraTxt, 190, 5, eraCol, 1)
   const waveTxt = `WAVE ${s.wave}`
   text5(ctx, waveTxt, 290 - textWidth(waveTxt, 1), 5, '#a8b0b8', 1)
+  // Duel row (#7476 item 8): the rival's score and lives, second line, same
+  // 78..294 strip law. Neutral label — it is the CPU in duel and player two
+  // in the keyboard option, and the row reads the same either way.
+  if (s.rival) {
+    const r = s.rival
+    text5(ctx, `RIVAL ${String(r.score).padStart(6, '0')}`, 84, 13, '#f04858', 1)
+    for (let i = 0; i < r.lives; i++) {
+      text5(ctx, 'x', 84 + 72 + i * 8, 13, '#f04858', 1)
+    }
+  }
 }

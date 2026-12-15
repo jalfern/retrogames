@@ -20,7 +20,7 @@ import { makeGame, step, stateHash, ERAS, W, H, FIXED_DT } from './sim.js'
 import { plan } from './bot.js'
 import { SFX } from './sounds.js'
 import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, speedRatio, engineVoice } from './engineVoice.js'
-import { paintWorld, paintHud, drawCanary, drawTern, drawPhoenix, drawScout, drawRing, drawBoom, text5, textWidth } from './art.js'
+import { paintWorld, paintHud, drawCanary, drawTern, drawPhoenix, drawRival, drawScout, drawRing, drawBoom, text5, textWidth } from './art.js'
 
 const SIM_MS = FIXED_DT
 
@@ -54,6 +54,12 @@ const EraHopGame = () => {
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
         const keys = { up: false, down: false, left: false, right: false, a: false }
+        // #7476 item 8 — player two's keys (WASD + F, the BlobBattle precedent)
+        // and the mode of the current run: 'solo' | 'cpu' (duel vs the bot) |
+        // '2p' (two players, one keyboard). The rival exists in the sim only
+        // when the mode says so; solo is byte-identical to before.
+        const keys2 = { up: false, down: false, left: false, right: false, a: false }
+        let duelMode = 'solo'
         let shake = 0
         let flash = 0
         let hopFx = null
@@ -101,18 +107,37 @@ const EraHopGame = () => {
                     if (audible) playSfx(e.era === 3 ? 'shot3' : e.era === 2 ? 'shot2' : 'shot1')
                 } else if (e.t === 'kill') {
                     booms.push({ x: e.x, y: e.y, age: 0, era: e.era })
-                    burst(e.x, e.y, e.era === 3 ? '#f87040' : e.era === 2 ? '#58d8f0' : '#f8d030', 9)
-                    // #7476 item 5 — the payout reads off the kill: what it
-                    // paid, and the chain link if the streak is live.
-                    popups.push({
-                        x: Math.min(W - 30, Math.max(30, e.x)),
-                        y: Math.max(14, e.y - 14),
-                        msg: e.chain >= 2 ? `+${e.pay} x${e.chain}` : `+${e.pay}`,
-                        ttl: 40,
-                        col: e.chain >= 2 ? '#f89030' : '#f8d030',
-                    })
-                    shake = Math.max(shake, 3 + Math.min(e.chain - 1, 4))
+                    burst(e.x, e.y, e.rival ? '#f04858' : e.era === 3 ? '#f87040' : e.era === 2 ? '#58d8f0' : '#f8d030', 9)
+                    // #7476 item 8 — the rival's kills pay the rival: crimson
+                    // burst, no popup, no chain shake. The streak is the
+                    // player's law.
+                    if (!e.rival) {
+                        // #7476 item 5 — the payout reads off the kill: what it
+                        // paid, and the chain link if the streak is live.
+                        popups.push({
+                            x: Math.min(W - 30, Math.max(30, e.x)),
+                            y: Math.max(14, e.y - 14),
+                            msg: e.chain >= 2 ? `+${e.pay} x${e.chain}` : `+${e.pay}`,
+                            ttl: 40,
+                            col: e.chain >= 2 ? '#f89030' : '#f8d030',
+                        })
+                        shake = Math.max(shake, 3 + Math.min(e.chain - 1, 4))
+                    }
                     if (audible) playSfx('kill')
+                } else if (e.t === 'rivalDeath') {
+                    // the rival went down (#7476 item 8) — same comic burst,
+                    // crimson, no flash: the player's screen is not the funeral.
+                    booms.push({ x: e.x, y: e.y, age: 0, era: s.era })
+                    burst(e.x, e.y, '#f04858', 14, 1.3)
+                    shake = 12
+                    if (audible) playSfx('death')
+                } else if (e.t === 'rivalHop') {
+                    // the rival touched the ring — it pays its bonus and the
+                    // ring STAYS OPEN for the player's ladder.
+                    say('RIVAL TOOK THE RING — IT STAYS OPEN', '#f04858')
+                    if (audible) playSfx('ring')
+                } else if (e.t === 'duelwon') {
+                    if (audible) playSfx('gameover')
                 } else if (e.t === 'extralife') {
                     // #7476 item 5 — the arcade's silent gift, said out loud.
                     say('EXTRA LIFE!', '#58f878')
@@ -161,14 +186,17 @@ const EraHopGame = () => {
                 try { localStorage.setItem('arcade.erahop.top', String(topScore)) } catch { /* private mode */ }
             }
             overAtRef.current = performance.now()
-            setFinalInfo({ score: s.score, won: s.won, era: s.era, kills: s.stats.kills, top: topScore })
+            setFinalInfo({ score: s.score, won: s.won, era: s.era, kills: s.stats.kills, top: topScore, duelwon: s.end.reason === 'duelwon' })
             setSc('over')
         }
 
-        const startPlay = () => {
+        const startPlay = (mode) => {
+            // #7476 item 8 — the mode comes from the attract keys (2/3); no
+            // argument (the over screen's "fly it again") keeps the last mode.
+            duelMode = mode || duelMode || 'solo'
             // human runs get a fresh seed — the ring and the swarm differ per
             // run; contract runs get the exact seed the harness hands us
-            gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
+            gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0, duel: duelMode !== 'solo' })
             parts = []
             popups = []
             booms = []
@@ -176,6 +204,7 @@ const EraHopGame = () => {
             flash = 0
             hopFx = null
             keys.up = keys.down = keys.left = keys.right = keys.a = false
+            keys2.up = keys2.down = keys2.left = keys2.right = keys2.a = false
             setFinalInfo(null)
             setSc('play')
         }
@@ -231,6 +260,12 @@ const EraHopGame = () => {
                 const speedN = Math.min(1, psp / ERAS[s.era].top)
                 draw(ctx, pl.x, pl.y, pl.heading, s.tick, pl.invuln > 0, bank, speedN)
             }
+            // the rival's airframe (duel only, #7476 item 8) — same spawn/
+            // respawn blink law, its own crimson delta. In solo s.rival is
+            // null and this never draws.
+            if (s.rival && (s.rival.alive || s.rival.respawnIn === 0)) {
+                drawRival(ctx, s.rival.x, s.rival.y, s.rival.heading, s.tick, s.rival.invuln > 0)
+            }
             // booms (the comic bursts) + particles + popups
             booms = booms.filter((b) => b.age < 12)
             for (const b of booms) { b.age++; drawBoom(ctx, b.x, b.y, b.age, b.era) }
@@ -277,7 +312,13 @@ const EraHopGame = () => {
                         handleEvents(demo, false)
                         if (demo.end) buildDemo()
                     } else if (screenRef.current === 'play' && gs && !gs.end) {
-                        step(gs, keys)
+                        // #7476 item 8 — the rival's pad: the graduated bot
+                        // flies the duel (CPU is the default opponent), or
+                        // player two's WASD+F. Solo passes nothing: step's
+                        // rivalPad defaults to null and gs.rival is null.
+                        let rivalPad = null
+                        if (gs.rival) rivalPad = duelMode === 'cpu' ? plan(gs, gs.rival) : keys2
+                        step(gs, keys, rivalPad)
                         handleEvents(gs, true)
                         finish(gs)
                     }
@@ -314,7 +355,12 @@ const EraHopGame = () => {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
-                startPlay()
+                // #7476 item 8 — mode select lives on the attract screen:
+                // 2 = duel vs the CPU (the default opponent), 3 = two players
+                // on one keyboard. Any other key — and any tap — flies solo.
+                if (code === 'Digit2' || code === 'Numpad2') startPlay('cpu')
+                else if (code === 'Digit3' || code === 'Numpad3') startPlay('2p')
+                else startPlay('solo')
                 return
             }
             if (sc === 'over') {
@@ -328,6 +374,12 @@ const EraHopGame = () => {
             else if (code === 'ArrowUp') keys.up = true
             else if (code === 'ArrowDown') keys.down = true
             else if (code === 'Space') keys.a = true
+            // player two (duel '2p' only reads these; harmless in solo)
+            else if (code === 'KeyW') keys2.up = true
+            else if (code === 'KeyS') keys2.down = true
+            else if (code === 'KeyA') keys2.left = true
+            else if (code === 'KeyD') keys2.right = true
+            else if (code === 'KeyF') keys2.a = true
         }
         const onUp = (e) => {
             if (e.code === 'ArrowLeft') keys.left = false
@@ -335,12 +387,20 @@ const EraHopGame = () => {
             else if (e.code === 'ArrowUp') keys.up = false
             else if (e.code === 'ArrowDown') keys.down = false
             else if (e.code === 'Space') keys.a = false
+            else if (e.code === 'KeyW') keys2.up = false
+            else if (e.code === 'KeyS') keys2.down = false
+            else if (e.code === 'KeyA') keys2.left = false
+            else if (e.code === 'KeyD') keys2.right = false
+            else if (e.code === 'KeyF') keys2.a = false
         }
         const onPointer = () => {
             const sc = screenRef.current
-            if (sc === 'attract') { startPlay(); return }
+            // a tap never picks the duel — the keyboard owns mode select, so
+            // tapping the attract screen always flies solo (#7476 item 8)
+            if (sc === 'attract') { startPlay('solo'); return }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
+                // replay keeps the last mode — the opponent flies again
                 startPlay()
             }
         }
@@ -416,9 +476,13 @@ const EraHopGame = () => {
                 buttons: ['up', 'down', 'left', 'right', 'a'],
                 reset: (seed) => {
                     contractSeed = seed >>> 0
+                    // contract runs are always solo — the win proof reads the
+                    // pure ladder, never the duel (#7476 item 8)
+                    duelMode = 'solo'
                     gs = makeGame({ seed: contractSeed })
                     parts = []; popups = []; booms = []; shake = 0; flash = 0
                     keys.up = keys.down = keys.left = keys.right = keys.a = false
+                    keys2.up = keys2.down = keys2.left = keys2.right = keys2.a = false
                     setSc('play')
                 },
                 tick: (pad) => {
@@ -466,12 +530,14 @@ const EraHopGame = () => {
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
+                    {/* #7476 item 8 — the mode select, stated where the game is entered */}
+                    <p className="text-xs font-mono text-amber-100/60 mt-3">PRESS 2 — DUEL THE CPU &middot; PRESS 3 — TWO PLAYERS (P2: WASD + F)</p>
                 </div>
             )}
 
             {screen === 'over' && finalInfo && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.won ? (finalInfo.era === 3 ? 'text-orange-400' : 'text-cyan-300') : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.won ? 'THE HOP HOLDS' : 'GAME OVER'}</h2>
+                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.won ? (finalInfo.era === 3 ? 'text-orange-400' : 'text-cyan-300') : finalInfo.duelwon ? 'text-amber-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.won ? 'THE HOP HOLDS' : finalInfo.duelwon ? 'RIVAL DOWN — DUEL WON' : 'GAME OVER'}</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
                     <p className="text-sm text-amber-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; ERA {finalInfo.era === 3 ? 'III — THE PHOENIX YEARS' : finalInfo.era === 2 ? 'II — THE MACH YEARS' : 'I'} &middot; {finalInfo.kills} HORNETS DOWN</p>
                     <p className="text-sm text-amber-100/80 mb-2">ENTER / R flies it again</p>

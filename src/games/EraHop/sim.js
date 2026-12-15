@@ -85,7 +85,7 @@ export const scoutKind = (wave, roll) =>
     : wave < 5 ? (roll < 0.5 ? 'hornet' : 'charger')
       : roll < 0.4 ? 'hornet' : roll < 0.75 ? 'charger' : 'saucer'
 
-export function makeGame({ seed = 1 } = {}) {
+export function makeGame({ seed = 1, duel = false } = {}) {
   return {
     seed: seed >>> 0,
     rng: makeRng(seed),
@@ -99,6 +99,21 @@ export function makeGame({ seed = 1 } = {}) {
     won: false, // the ladder is complete: era III reached (the second hop)
     ringSpent: false,
     ring2Spent: false, // the second ring reopens after era II (#7476 item 1)
+    // Duel mode (#7476 item 8): a rival airframe shares the torus. PURELY
+    // ADDITIVE — `rival` is null in solo and every rival branch in step() is
+    // dead code, so the solo stream (win proof, attract demo, nightly soak)
+    // is byte-identical with duel absent. Jon's law: a CPU opponent is the
+    // default; two humans is a desktop keyboard option driving the same pads.
+    // The rival never era-hops: the ring is a race for the PLAYER's transform;
+    // a rival touch only pays the rival its hop bonus.
+    rival: duel ? {
+      x: W / 2, y: wrap(H / 2 + 70, H), vx: 0, vy: 0,
+      heading: -Math.PI / 2,
+      alive: true, invuln: 90, respawnIn: 0, fireCd: 0,
+      lives: LIVES,
+      score: 0,
+      hopTaken: false, // the ring bonus is once per ring, for the rival too
+    } : null,
     player: {
       x: W / 2, y: H / 2, vx: 0, vy: 0,
       heading: -Math.PI / 2, // nose up at the start
@@ -117,6 +132,20 @@ export function makeGame({ seed = 1 } = {}) {
     events: [],
     stats: { kills: 0, deaths: 0, transforms: 0, ticksEra2: 0, ticksEra3: 0 },
   }
+}
+
+// Prey law (#7476 item 8): scouts hunt the nearest ALIVE ship. In solo
+// `gs.rival` is null and this returns the player unconditionally — the scout
+// stream stays byte-identical. In duel a dead ship is not prey; if both are
+// down the field falls back to the player's last position.
+function nearestShip(gs, x, y) {
+  const p = gs.player
+  const r = gs.rival
+  if (!r) return p
+  const rAlive = r.alive && r.respawnIn === 0
+  const pAlive = p.alive && p.respawnIn === 0
+  if (rAlive && (!pAlive || torusDist(r.x, r.y, x, y) < torusDist(p.x, p.y, x, y))) return r
+  return p
 }
 
 // One scout enters the field. `edge` >= 0 places it as member `idx` of a
@@ -157,8 +186,11 @@ function spawnScout(gs, idx, count, edge) {
     // The charger's law: one straight line at the spot the player held when
     // it was launched. It never turns and never dives — dodgeable by reading
     // the launch, unavoidable only by being elsewhere.
-    const dx = wrapDelta(gs.player.x - x, W)
-    const dy = wrapDelta(gs.player.y - y, H)
+    // The lock aims at the nearest ALIVE ship (#7476 item 8) — in solo that
+    // is always the player, so the charge stream is byte-identical.
+    const t = nearestShip(gs, x, y)
+    const dx = wrapDelta(t.x - x, W)
+    const dy = wrapDelta(t.y - y, H)
     const d = Math.hypot(dx, dy) || 0.0001
     h.vx = (dx / d) * h.speed
     h.vy = (dy / d) * h.speed
@@ -188,6 +220,7 @@ function openRing(gs) {
     if (d > 70) break
   }
   gs.ring = { x, y, t: 0 }
+  if (gs.rival) gs.rival.hopTaken = false // a fresh ring is raceable again
   gs.events.push({ t: 'ringSpawn', x, y })
 }
 
@@ -224,6 +257,32 @@ function transform(gs) {
   gs.events.push({ t: 'transform', era: toEra })
 }
 
+// The rival touches the CHRONO RING (duel only, #7476 item 8): it pays the
+// hop bonus once per ring and nothing else — no ring close, no era change,
+// no player transform. The ring stays a flight the player can still take.
+function rivalHop(gs) {
+  const r = gs.rival
+  r.hopTaken = true
+  r.score += HOP_BONUS
+  gs.events.push({ t: 'rivalHop', era: gs.era })
+}
+
+// Scatter: every hornet is pushed back to an edge for a fair re-entry. One
+// law, one rng stream, shared by both ships' deaths (#7476 item 8).
+function scatterField(gs) {
+  for (const h of gs.hornets) {
+    const e = Math.floor(gs.rng() * 4)
+    if (e === 0) { h.x = gs.rng() * W; h.y = 4 }
+    else if (e === 1) { h.x = W - 4; h.y = gs.rng() * H }
+    else if (e === 2) { h.x = gs.rng() * W; h.y = H - 4 }
+    else { h.x = 4; h.y = gs.rng() * H }
+    h.state = 'enter'
+    h.t = 0
+    h.vx = 0
+    h.vy = 0
+  }
+}
+
 function killPlayer(gs) {
   const p = gs.player
   p.alive = false
@@ -237,17 +296,7 @@ function killPlayer(gs) {
   gs.chainT = 0
   gs.events.push({ t: 'death', x: p.x, y: p.y })
   // Scatter: every hornet is pushed back to an edge for a fair re-entry.
-  for (const h of gs.hornets) {
-    const e = Math.floor(gs.rng() * 4)
-    if (e === 0) { h.x = gs.rng() * W; h.y = 4 }
-    else if (e === 1) { h.x = W - 4; h.y = gs.rng() * H }
-    else if (e === 2) { h.x = gs.rng() * W; h.y = H - 4 }
-    else { h.x = 4; h.y = gs.rng() * H }
-    h.state = 'enter'
-    h.t = 0
-    h.vx = 0
-    h.vy = 0
-  }
+  scatterField(gs)
   if (gs.lives <= 0) {
     gs.phase = 'over'
     gs.end = { reason: 'gameover', tick: gs.tick }
@@ -255,11 +304,32 @@ function killPlayer(gs) {
   }
 }
 
-export function step(gs, pad = {}) {
+// The rival's death (duel only, #7476 item 8): the same scatter law, its own
+// lives count. Rival lives at zero ends the duel — the player wins. The rival
+// never touches the chain, the extra-life or the stats laws: those are the
+// player's, and the win proof reads them.
+function killRival(gs) {
+  const r = gs.rival
+  r.alive = false
+  r.respawnIn = RESPAWN_TICKS
+  r.vx = 0
+  r.vy = 0
+  r.lives--
+  gs.events.push({ t: 'rivalDeath', x: r.x, y: r.y })
+  scatterField(gs)
+  if (r.lives <= 0) {
+    gs.phase = 'over'
+    gs.end = { reason: 'duelwon', tick: gs.tick }
+    gs.events.push({ t: 'duelwon', score: gs.score })
+  }
+}
+
+export function step(gs, pad = {}, rivalPad = null) {
   if (gs.end) return gs
   gs.tick++
   const era = ERAS[gs.era]
   const p = gs.player
+  const r = gs.rival // duel-only (#7476 item 8); null in solo — dead code below
   // The chain window steps down even with no kills in flight (#7476 #5).
   if (gs.chainT > 0 && --gs.chainT === 0) gs.chain = 0
 
@@ -298,12 +368,62 @@ export function step(gs, pad = {}) {
       gs.bolts.push({
         x: wrap(p.x + nx * 9, W), y: wrap(p.y + ny * 9, H),
         vx: nx * era.boltSpeed, vy: ny * era.boltSpeed,
-        life: era.boltLife, era: gs.era,
+        life: era.boltLife, era: gs.era, owner: 'player',
       })
       p.fireCd = era.fireEvery
       gs.events.push({ t: 'shot', era: gs.era })
     }
     if (p.invuln > 0) p.invuln--
+  }
+
+  // ---- the rival's flight law (duel only, #7476 item 8) ----
+  // The same era contract as the player — thrust, drag, cap, wrap, heading —
+  // on its own airframe, with its own lives, score and gun. No rng draws of
+  // its own: the rival is deterministic given its pad, so a duel replays from
+  // seed + the two pad streams. In solo `r` is null and this never runs.
+  if (r) {
+    const rp = rivalPad || {}
+    if (r.respawnIn > 0) {
+      r.respawnIn--
+      if (r.respawnIn === 0) {
+        r.alive = true
+        r.x = W / 2; r.y = wrap(H / 2 + 70, H); r.vx = 0; r.vy = 0
+        r.heading = -Math.PI / 2
+        r.invuln = INVULN_TICKS
+        r.fireCd = 0
+      }
+    } else if (r.alive) {
+      const dx = (rp.right ? 1 : 0) - (rp.left ? 1 : 0)
+      const dy = (rp.down ? 1 : 0) - (rp.up ? 1 : 0)
+      let ax = dx, ay = dy
+      if (dx !== 0 && dy !== 0) { ax *= 0.70710678; ay *= 0.70710678 }
+      r.vx = (r.vx + ax * era.thrust) * era.drag
+      r.vy = (r.vy + ay * era.thrust) * era.drag
+      const sp = Math.hypot(r.vx, r.vy)
+      if (sp > era.top) { r.vx = (r.vx / sp) * era.top; r.vy = (r.vy / sp) * era.top }
+      r.x = wrap(r.x + r.vx, W)
+      r.y = wrap(r.y + r.vy, H)
+      if (sp > 0.12) {
+        const target = Math.atan2(r.vy, r.vx)
+        let d = target - r.heading
+        while (d > Math.PI) d -= TAU
+        while (d < -Math.PI) d += TAU
+        r.heading += d * 0.25
+      }
+      r.fireCd--
+      if (rp.a && r.fireCd <= 0) {
+        const nx = Math.cos(r.heading), ny = Math.sin(r.heading)
+        gs.bolts.push({
+          x: wrap(r.x + nx * 9, W), y: wrap(r.y + ny * 9, H),
+          vx: nx * era.boltSpeed, vy: ny * era.boltSpeed,
+          life: era.boltLife, era: gs.era, owner: 'rival',
+        })
+        r.fireCd = era.fireEvery
+        // no 'shot' event: the duck/SFX law is the player's voice, not the
+        // rival's — a duel must not stutter the player's engine bed.
+      }
+      if (r.invuln > 0) r.invuln--
+    }
   }
 
   // ---- bolts: the field law applies to them too — they wrap ----
@@ -342,8 +462,10 @@ export function step(gs, pad = {}) {
     // the break-off: a scout whose life ran out leaves the field (#7476 #1)
     if (h.life !== undefined && --h.life <= 0) { leaving.push(h); continue }
     h.t++
-    const dx = wrapDelta(p.x - h.x, W)
-    const dy = wrapDelta(p.y - h.y, H)
+    // Prey law (#7476 item 8): the nearest alive ship — the player in solo.
+    const prey = nearestShip(gs, h.x, h.y)
+    const dx = wrapDelta(prey.x - h.x, W)
+    const dy = wrapDelta(prey.y - h.y, H)
     const dist = Math.hypot(dx, dy) || 0.0001
     if (h.kind === 'charger') {
       // straight-line law: heading was locked at spawn; it never turns
@@ -396,14 +518,23 @@ export function step(gs, pad = {}) {
       if (dx * dx + dy * dy < 49) {
         dead.add(h.id)
         b.life = 0
-        // The chain: a kill inside the window stacks; the first link pays
-        // base, each extra link pays CHAIN_BONUS x era on top (#7476 #5).
-        gs.chain = gs.chainT > 0 ? gs.chain + 1 : 1
-        gs.chainT = CHAIN_WINDOW
-        const pay = KILL_SCORE * gs.era + (gs.chain - 1) * CHAIN_BONUS * gs.era
-        gs.score += pay
-        gs.stats.kills++
-        gs.events.push({ t: 'kill', x: h.x, y: h.y, era: gs.era, chain: gs.chain, pay })
+        if (b.owner === 'rival') {
+          // The rival's kill pays its own flat price (#7476 item 8). The
+          // chain is the PLAYER's streak law (#7476 #5) — a rival kill never
+          // extends it, and neither ship's kills touch the other's score.
+          const pay = KILL_SCORE * gs.era
+          gs.rival.score += pay
+          gs.events.push({ t: 'kill', x: h.x, y: h.y, era: gs.era, chain: 0, pay, rival: true })
+        } else {
+          // The chain: a kill inside the window stacks; the first link pays
+          // base, each extra link pays CHAIN_BONUS x era on top (#7476 #5).
+          gs.chain = gs.chainT > 0 ? gs.chain + 1 : 1
+          gs.chainT = CHAIN_WINDOW
+          const pay = KILL_SCORE * gs.era + (gs.chain - 1) * CHAIN_BONUS * gs.era
+          gs.score += pay
+          gs.stats.kills++
+          gs.events.push({ t: 'kill', x: h.x, y: h.y, era: gs.era, chain: gs.chain, pay })
+        }
         break
       }
     }
@@ -424,6 +555,15 @@ export function step(gs, pad = {}) {
     }
   }
 
+  // ---- hornets vs the rival (duel only) — the same 9px law (#7476 item 8) ----
+  if (r && r.alive && r.respawnIn === 0 && r.invuln <= 0) {
+    for (const h of gs.hornets) {
+      const dx = wrapDelta(h.x - r.x, W)
+      const dy = wrapDelta(h.y - r.y, H)
+      if (dx * dx + dy * dy < 81) { killRival(gs); break }
+    }
+  }
+
   // ---- the CHRONO RING: the one hop of slice 1, and the second ring (#7476) ----
   if (gs.ring) {
     gs.ring.t++
@@ -432,6 +572,15 @@ export function step(gs, pad = {}) {
       const dx = wrapDelta(gs.ring.x - p.x, W)
       const dy = wrapDelta(gs.ring.y - p.y, H)
       if (dx * dx + dy * dy < 169) transform(gs)
+    }
+    // The race (#7476 item 8): the rival can reach the ring too. Its touch
+    // pays the rival the hop bonus ONCE per ring (hopTaken) and leaves the
+    // ring open for the player's ladder — the rival never transforms; the
+    // ladder is the player's. In solo `r` is null and this never runs.
+    if (gs.ring && r && !r.hopTaken && r.alive && r.respawnIn === 0 && hopReady) {
+      const dx = wrapDelta(gs.ring.x - r.x, W)
+      const dy = wrapDelta(gs.ring.y - r.y, H)
+      if (dx * dx + dy * dy < 169) rivalHop(gs)
     }
   }
 
@@ -479,5 +628,13 @@ export function stateHash(gs) {
   put(gs.stats.kills); put(gs.stats.deaths); put(gs.stats.transforms); put(gs.stats.ticksEra2); put(gs.stats.ticksEra3)
   put(gs.chain); put(gs.chainT); put(gs.nextExtra)
   put(gs.won ? 1 : 0); put(gs.ringSpent ? 1 : 0); put(gs.ring2Spent ? 1 : 0)
+  // Duel-only (#7476 item 8): the rival rides the hash only when it exists,
+  // so the solo hash — and every trace pinned to it — is unchanged.
+  if (gs.rival) {
+    const r = gs.rival
+    put(r.x); put(r.y); put(r.vx); put(r.vy); put(r.heading)
+    put(r.invuln); put(r.respawnIn); put(r.fireCd); put(r.alive ? 1 : 0)
+    put(r.lives); put(r.score); put(r.hopTaken ? 1 : 0)
+  }
   return h >>> 0
 }

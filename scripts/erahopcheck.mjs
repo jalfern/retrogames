@@ -802,6 +802,117 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
     'engine: era III steps the pitch up again')
 }
 
+// ------------------------------------------- the duel (#7476 item 8) ----
+// The rival is purely additive: solo keeps its byte-identical stream, and a
+// duel replays from the seed + the two pad streams. Every pin below is
+// behavioral — the rival's flight, gun, kills, ring race and death laws —
+// never a table order.
+{
+  // solo: no rival, and a stray rivalPad changes nothing
+  const solo = makeGame({ seed: 12 })
+  ok(solo.rival === null, 'duel: solo has no rival — one ship flies alone')
+  const s1 = makeGame({ seed: 12 })
+  const s2 = makeGame({ seed: 12 })
+  for (let i = 0; i < 120; i++) { step(s1, padAt(i)); step(s2, padAt(i), { right: true, a: true }) }
+  ok(stateHash(s1) === stateHash(s2),
+    'duel: solo ignores a stray rivalPad — the solo stream is byte-identical (win proof, attract demo, soak)')
+
+  // duel boots with a rival airframe of its own
+  const d = makeGame({ seed: 12, duel: true })
+  ok(d.rival && d.rival.alive && d.rival.lives === LIVES && d.rival.score === 0 && d.rival.hopTaken === false,
+    'duel: the rival boots alive with its own lives, score and ring toll')
+
+  // determinism: seed + BOTH pad streams replay exactly (the rival draws no
+  // rng of its own — the duel is a function of seed, player pad, rival pad)
+  const duelRun = (seed) => {
+    const g = makeGame({ seed, duel: true })
+    const hashes = []
+    for (let i = 0; i < 600; i++) { step(g, padAt(i), plan(g, g.rival)); if (i % 60 === 59) hashes.push(stateHash(g)) }
+    return hashes
+  }
+  const ha = duelRun(31)
+  const hb = duelRun(31)
+  ok(ha.every((h, i) => h === hb[i]),
+    'duel: seed + the two pad streams => identical hashes at every checkpoint')
+
+  // the rival's gun: owner 'rival' bolts, and never a 'shot' event — the duck
+  // and SFX law is the player's voice, not the rival's
+  {
+    const g = makeGame({ seed: 5, duel: true })
+    quiet(g)
+    for (let i = 0; i < 30; i++) step(g, {}, { a: true })
+    const rivalBolt = g.bolts.some((b) => b.owner === 'rival')
+    const shotEvent = g.events.some((e) => e.t === 'shot')
+    ok(rivalBolt && !shotEvent,
+      'duel: the rival fires owner:"rival" bolts and never stutters the player\'s shot event')
+  }
+
+  // the rival's kill pays the rival — the player's score and chain untouched
+  {
+    const g = makeGame({ seed: 6, duel: true })
+    quiet(g)
+    g.hornets.push({ id: 900, kind: 'hornet', x: 100, y: 100, vx: 0, vy: 0, state: 'enter', t: 0, dir: 1, speed: 0.9 })
+    // a second hornet stays alive far off — a killed last hornet would clear
+    // the wave and pay the PLAYER the WAVE_BONUS, poisoning this very pin
+    g.hornets.push({ id: 901, kind: 'hornet', x: 300, y: 20, vx: 0, vy: 0, state: 'enter', t: 0, dir: 1, speed: 0.9 })
+    g.bolts.push({ x: 96, y: 100, vx: 4, vy: 0, life: 60, era: 1, owner: 'rival' })
+    const scoreBefore = g.score
+    const chainBefore = g.chain
+    step(g, {})
+    ok(g.rival.score === KILL_SCORE && g.score === scoreBefore && g.chain === chainBefore,
+      'duel: a rival kill pays the rival\'s own price — the player\'s score and chain never move')
+    ok(g.events.some((e) => e.t === 'kill' && e.rival === true),
+      'duel: the rival\'s kill is tagged rival:true — the chain event stays the player\'s')
+  }
+
+  // the ring race: the rival's touch pays once, the ring stays the player's
+  {
+    const g = makeGame({ seed: 7, duel: true })
+    quiet(g)
+    g.ring = { x: 200, y: 100, t: 0 }
+    g.rival.x = 200; g.rival.y = 100; g.rival.invuln = 0
+    g.player.x = 20; g.player.y = 20
+    step(g, {})
+    ok(g.rival.hopTaken && g.rival.score === HOP_BONUS && g.ring && g.era === 1 && g.stats.transforms === 0,
+      'duel: the rival\'s ring touch pays HOP_BONUS once — no era change, no transform, the ring stays open')
+    step(g, {})
+    ok(g.rival.score === HOP_BONUS && g.ring,
+      'duel: the ring toll is once per ring — a second touch pays nothing')
+    g.player.x = 200; g.player.y = 100
+    step(g, {})
+    ok(g.era === 2 && g.stats.transforms === 1,
+      'duel: after the rival\'s toll the ring still carries the player\'s hop — the ladder is untouched')
+  }
+
+  // the rival at zero lives ends the duel — duelwon, on its own law
+  {
+    const g = makeGame({ seed: 8, duel: true })
+    quiet(g)
+    g.rival.invuln = 0
+    g.rival.lives = 1
+    g.hornets.push({ id: 901, kind: 'hornet', x: g.rival.x, y: g.rival.y, vx: 0, vy: 0, state: 'enter', t: 0, dir: 1, speed: 0.9 })
+    step(g, {})
+    ok(!g.rival.alive && g.rival.lives === 0 && g.end && g.end.reason === 'duelwon' && g.phase === 'over',
+      'duel: the rival at zero lives ends the duel — duelwon, not gameover')
+    ok(g.events.some((e) => e.t === 'duelwon') && g.events.some((e) => e.t === 'rivalDeath'),
+      'duel: the rivalDeath and duelwon events carry the end')
+    ok(g.lives === LIVES && g.end.reason !== 'gameover',
+      'duel: the rival\'s death never spends the player\'s lives')
+  }
+
+  // the player still dies by the old law in a duel — the rival shares nothing
+  {
+    const g = makeGame({ seed: 9, duel: true })
+    quiet(g)
+    g.player.invuln = 0
+    g.lives = 1
+    g.hornets.push({ id: 902, kind: 'hornet', x: g.player.x, y: g.player.y, vx: 0, vy: 0, state: 'enter', t: 0, dir: 1, speed: 0.9 })
+    step(g, {})
+    ok(g.end && g.end.reason === 'gameover' && g.lives === 0 && g.rival.alive,
+      'duel: the player at zero lives still follows the gameover law — the duel steals no death')
+  }
+}
+
 // shell wiring pin — the numbers above are only a recipe if the shell plays them
 {
   const shell = readFileSync(new URL('../src/games/EraHop/index.jsx', import.meta.url), 'utf8')
@@ -818,6 +929,13 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
     'shell: the craft banks from the velocity lag and the disc gets the speed (#7476 item 6)')
   ok(/drawScout\(ctx, h\.x, h\.y, hd, s\.tick, h\.state, h\.kind, s\.era\)/.test(shell),
     'shell: hornets are drawn with the current era — three silhouettes, one species (#7476 item 6)')
+  // #7476 item 8 — the duel wiring: the rival's pad rides every fixed step,
+  // the rival's airframe is painted, and the attract keys pick the mode
+  ok(/step\(gs, keys, rivalPad\)/.test(shell)
+    && /drawRival\(ctx, s\.rival\.x, s\.rival\.y, s\.rival\.heading/.test(shell)
+    && /Digit2/.test(shell) && /Digit3/.test(shell)
+    && /startPlay\('solo'\)/.test(shell),
+    'shell: the duel is wired — rival pad per tick, rival drawn, mode keys on attract, tap stays solo (#7476 item 8)')
 }
 
 console.log(fail ? `erahopcheck: ${pass} ok, ${fail} FAILURES` : `erahopcheck: ${pass}/${pass} pins green`)
