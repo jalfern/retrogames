@@ -298,31 +298,35 @@ const ArkanoidGame = () => {
             const x0 = P.x - P.w / 2
             const y0 = CFG.paddleY
             const h = CFG.paddleH
-            // plated hull: lit deck plate over a darker waterline
-            ctx.fillStyle = '#0e2c4a'
+            // plated hull: lit deck plate over a darker waterline. The deck rides
+            // two steps brighter than the old #16405f (#7674 gap 3): the Vaus is
+            // the one object you steer, so it must read as a hero craft against
+            // the plank band, not furniture — molded grammar kept (dark rim,
+            // lit crown, dim face) and the ball > bricks > Vaus value order kept.
+            ctx.fillStyle = '#12395c'
             ctx.fillRect(x0, y0, P.w, h)
-            ctx.fillStyle = '#16405f'
+            ctx.fillStyle = '#2f6e9e'
             ctx.fillRect(x0, y0, P.w, h - 2)
-            ctx.fillStyle = '#2a5a7a'
+            ctx.fillStyle = '#245a83'
             ctx.fillRect(x0 + 2, y0 + h - 3, P.w - 4, 2)
             // lit rail along the top edge, brighter toward midship
-            ctx.fillStyle = '#5dc8ff'
-            ctx.fillRect(x0, y0, P.w, 2)
             ctx.fillStyle = '#9fe0ff'
+            ctx.fillRect(x0, y0, P.w, 2)
+            ctx.fillStyle = '#e9f7ff'
             ctx.fillRect(x0 + 4, y0, P.w - 8, 1)
             // pink flare caps with lit tips — the Vaus side identity
             ctx.fillStyle = '#ff5db0'
             ctx.fillRect(x0, y0, 3, h)
             ctx.fillRect(x0 + P.w - 3, y0, 3, h)
-            ctx.fillStyle = '#e9f7ff'
+            ctx.fillStyle = '#ffffff'
             ctx.fillRect(x0, y0, 3, 1)
             ctx.fillRect(x0 + P.w - 3, y0, 3, 1)
             // cockpit pod: canopy pulses on a two-frame cycle keyed to the sim tick
-            ctx.fillStyle = '#0e2c4a'
+            ctx.fillStyle = '#12395c'
             ctx.fillRect(P.x - 5, y0 + 1, 10, h - 2)
             ctx.fillStyle = Math.floor(gs.tick / 20) % 2 === 0 ? '#e9f7ff' : '#ffffff'
             ctx.fillRect(P.x - 4, y0 + 2, 8, 2)
-            ctx.fillStyle = 'rgba(93,200,255,0.5)'
+            ctx.fillStyle = 'rgba(93,200,255,0.7)'
             ctx.fillRect(P.x - 3, y0 + 4, 6, 1)
             // directional thruster flicker: plume trails the side the hull moves away from
             const dx = lastPaddleX === null ? 0 : P.x - lastPaddleX
@@ -344,7 +348,7 @@ const ArkanoidGame = () => {
             // contact shadow with a cyan floor sheen — the Vaus hovers above the floor
             ctx.fillStyle = 'rgba(0,0,0,0.5)'
             ctx.fillRect(x0, y0 + h + 1, P.w, 2)
-            ctx.fillStyle = 'rgba(93,200,255,0.18)'
+            ctx.fillStyle = 'rgba(93,200,255,0.3)'
             ctx.fillRect(x0 + 2, y0 + h + 1, P.w - 4, 1)
         }
         const drawCapsule = (c) => {
@@ -577,7 +581,7 @@ const ArkanoidGame = () => {
             const P = gs.paddle
             drawPaddle(P)
             // soft cyan reflection where the paddle meets the plank
-            ctx.fillStyle = 'rgba(93,200,255,0.07)'
+            ctx.fillStyle = 'rgba(93,200,255,0.12)'
             ctx.fillRect(P.x - P.w / 2, CFG.paddleY + CFG.paddleH + 3, P.w, 5)
 
             for (const p of parts) {
