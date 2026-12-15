@@ -1289,6 +1289,29 @@ const PapersPleaseMinGame = () => {
                 ctx.strokeStyle = 'rgba(120,134,170,0.28)'
                 ctx.lineWidth = 1
                 ctx.strokeRect(PAPERS.x + 3.5, 60 + dy + 2.5, PAPERS.w - 7, 115)
+                // #7750 SPEAKER ANCHOR — the plate read as a desk placard: the
+                // quote printed on a slab with no line back to the mouth that
+                // speaks it, while the original anchors speech to the person at
+                // the window. The card now grows a tail at mouth height — a
+                // solid ink wedge in the plate's own line-work (the #000 rim),
+                // jutting from its left rim into the void column and pointing at
+                // the entrant's jaw at the glass, the way the arc bubble's tail
+                // (#1983) points at its speaker. Ink, not panel material: the
+                // void column behind the tail measures #232735, within a shade
+                // of the #232c40 plate, so a material tail vanishes and only
+                // line-work reads on both desktop and phone scales. Paint only:
+                // the tail lives in the column between face and plate (never
+                // over the face, which stays byte-identical, never over the
+                // shoulder row, and never inside a probe field — the fill/drop
+                // rects start at x=360, and the rim stays black-on-black so the
+                // frame line never cracks).
+                ctx.fillStyle = '#000'
+                ctx.beginPath()
+                ctx.moveTo(PAPERS.x, 78 + dy)
+                ctx.lineTo(PAPERS.x, 98 + dy)
+                ctx.lineTo(PAPERS.x - 6, 88 + dy)
+                ctx.closePath()
+                ctx.fill()
                 text('"I HAVE NO PAPERS."', STAMP.x, 125 + dy, 14, '#cfd9f0', 'center')
             }
             // #1983 THE ARC — the neighborhood remembers. A returning entrant
