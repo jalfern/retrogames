@@ -974,6 +974,27 @@ function arcScript(seed) {
     ok(deep.motes === 0, `the act-one deep stays mote-free too (${deep.motes})`)
 }
 
+// ---- #7752 snowline: the snow condition (ash > cave) trips on ow-20 alone ----
+{
+    const counts = (s) => {
+        let ash = 0, cave = 0
+        for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+            const ch = tileAt(s, x, y)
+            if (ch === 'a' || ch === 'v') ash++
+            else if (ch === '#' || ch === 'C') cave++
+        }
+        return { ash, cave }
+    }
+    const snowScreens = Object.keys(SCREENS).filter(id => { const c = counts(SCREENS[id]); return c.ash > c.cave })
+    ok(snowScreens.length === 1 && snowScreens[0] === 'ow-20',
+        `exactly one screen is the snowline — ow-20 (${snowScreens.join(', ') || 'none'})`)
+    // Near-misses stay cave-dominated: a few ash tiles must not flip the region.
+    const near = ['d3-e2', 'd3-f0'].map(id => ({ id, ...counts(SCREENS[id]) }))
+    ok(near.every(n => n.ash > 0 && n.ash < n.cave),
+        `ashfell screens with stray ash stay cave (${near.map(n => `${n.id} ${n.ash}/${n.cave}`).join(', ')})`)
+    ok(SCREENS['ow-20'].dark === true, 'the snowline screen is a dark screen (the ascent is an interior climb)')
+}
+
 // ---- 6f. #1623 the burned face + the Cinderhawk: sim-level rules ----
 {
     const tap = (n) => n === 0 ? inp({ ap: true }) : n === 1 ? inp({ a: true }) : n === 2 ? inp({ ar: true }) : inp({})
@@ -1402,6 +1423,72 @@ if (!SKIP_BROWSER) {
             return lit > 40
         })
         cok(notBlank, 'the canvas drew a lit diorama (frame() shows light, not black)')
+
+        // #7752 snowline: ow-20 ASHFELL ASCENT must read as the cold region —
+        // the far-bottom margin band (0.86-0.96, pure skirt over the #8b98ad
+        // background) skews cold blue (r < b), while the cave dungeon (d1-e0)
+        // skews warm brown and dim. Pre-fix the ascent painted the same dungeon
+        // brown as the mine, so act two had no region of its own. Measured:
+        // the 0.10-0.22 / 0.72-0.84 margin bands read slightly WARM on ow-20
+        // (diorama-adjacent content dominates them), so the cold tone only
+        // proves in the far band — dr < -10 && mean > 60 separates ow-20
+        // (-19.9 / 99) from d1-e0 (+0.4 / 11) and ow-11 (+4.8 / 30.7). The
+        // motion probe pins the fall itself: two wall-clock samples of the
+        // strip Y must differ (the wrapped fall runs on the render clock, and
+        // survives ?lite=1 because it updates before the lite return in
+        // draw()). Runs on the EXISTING page with a portrait viewport, before
+        // the #7727 leg opens its phone page — a second browser.newPage kills
+        // the single-process shell on nodes with no Chrome (#1622), which would
+        // skip this leg and everything after it.
+        {
+            await page.setViewportSize({ width: 390, height: 844 })
+            await page.waitForTimeout(600)
+            const sample = async (sid) => await page.evaluate(async (id) => {
+                window.__emberwoodTest.goto(id)
+                await new Promise(r => setTimeout(r, 450))
+                const url = window.__game && window.__game.frame && window.__game.frame()
+                if (!url || typeof url !== 'string' || !url.startsWith('data:image')) return null
+                const img = new Image()
+                await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url })
+                const d = document.createElement('canvas'); d.width = img.width; d.height = img.height
+                const cc = d.getContext('2d'); cc.drawImage(img, 0, 0)
+                const data = cc.getImageData(0, 0, d.width, d.height).data
+                const stats = (y0, y1) => {
+                    let r = 0, b = 0, m = 0, cnt = 0
+                    for (let y = y0; y < y1; y += 7) {
+                        for (let x = 4; x < d.width - 4; x += 3) {
+                            const i = (y * d.width + x) * 4
+                            r += data[i]; b += data[i + 2]
+                            m += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
+                            cnt++
+                        }
+                    }
+                    return { dr: cnt ? (r - b) / cnt : 0, mean: cnt ? m / cnt : 0 }
+                }
+                const h = d.height
+                return {
+                    top: stats(Math.round(h * 0.10), Math.round(h * 0.22)),
+                    bottom: stats(Math.round(h * 0.72), Math.round(h * 0.84)),
+                    far: stats(Math.round(h * 0.86), Math.round(h * 0.96)),
+                }
+            }, sid)
+            const snowBand = await sample('ow-20')
+            // Motion probe: right after the ow-20 sample and BEFORE any goto
+            // away — disposeScreen clears the strips. Wall-clock waits, the
+            // #789 foliage convention (the render clock is not the sim's).
+            const y0 = await page.evaluate(() => window.__emberwoodTest.foliage().snowY)
+            await page.waitForTimeout(450)
+            const y1 = await page.evaluate(() => window.__emberwoodTest.foliage().snowY)
+            const moved = y0.length > 0 && y0.some((v, i) => y1[i] !== undefined && Math.abs(y1[i] - v) > 0.5)
+            const caveBand = await sample('d1-e0')
+            await page.setViewportSize({ width: 900, height: 760 })
+            await page.waitForTimeout(300)
+            cok(snowBand && snowBand.far.dr < -10 && snowBand.far.mean > 60,
+                `the snowline far-bottom reads cold blue, not dungeon brown (r-b=${snowBand ? snowBand.far.dr.toFixed(1) : 'n/a'} mean=${snowBand ? snowBand.far.mean.toFixed(1) : 'n/a'}; margins top r-b=${snowBand ? snowBand.top.dr.toFixed(1) : 'n/a'}, bottom r-b=${snowBand ? snowBand.bottom.dr.toFixed(1) : 'n/a'})`)
+            cok(moved, `the snowfall is actually falling (snowY [${y0.join(', ')}] -> [${y1.join(', ')}])`)
+            cok(caveBand && caveBand.top.dr > 6 && caveBand.bottom.dr > 6,
+                `the cave dungeon still reads warm brown (top r-b=${caveBand ? caveBand.top.dr.toFixed(1) : 'n/a'}, bottom r-b=${caveBand ? caveBand.bottom.dr.toFixed(1) : 'n/a'})`)
+        }
 
         // #7727 scout gate: the phone margins carry the vale's ground, not flat
         // sky. On a portrait viewport the diorama is a centred band (#959 keeps
