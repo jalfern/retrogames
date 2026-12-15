@@ -599,6 +599,22 @@ export function step(gs, pad = {}, rivalPad = null) {
   return gs
 }
 
+// Where the next CHRONO RING will open (the DebugKit PROGNOSIS probe, #7476
+// item 7). Mirrors clearWave's gates exactly, read-only — the check script
+// pins this against the ringSpawn event itself, so the probe can never drift
+// from the schedule it predicts.
+export function ringSchedule(gs) {
+  if (gs.ring) return { open: true, x: gs.ring.x, y: gs.ring.y }
+  if (gs.era >= 3) return { open: false, era3: true } // ladder complete — the ring never returns
+  if (gs.end || gs.won) return { open: false }
+  if (gs.era === 1) return gs.ringSpent ? { open: false } : { open: false, pending: true }
+  if (gs.era === 2) {
+    if (gs.ring2Spent) return { open: false }
+    return { open: false, wavesAway: Math.max(0, 4 - gs.wave) }
+  }
+  return { open: false } // defensive: eras beyond the ladder never promise a ring
+}
+
 // FNV-1a over the quantized state — floats never enter the hash raw (the
 // trace law: 1/1000 integers). The rng is a function and rides excluded, like
 // every other game's: seed + pads reproduce it exactly.
