@@ -115,8 +115,8 @@ S3 (the hideout, #2807):
   duelist lives (pinned). Two punches after the win free her: +1000, the
   cheer, then the run loops to Walnuts Street with `cleared` earned.
   `rescue-blind` (a run that can never end) is a named mutant.
-- **Stage readout** — the HUD wears `1-1` / `2-1` beside the wave ticks;
-  the rescue pays the cabinet's THANKS, BILLY.
+- **Stage readout** — the HUD wears the chapter's pill (`1-1` through `4-1`,
+  #7755) beside the wave ticks; the rescue pays the cabinet's THANKS, BILLY.
 - **The cast law** (#2877) — the swaying chain-lamps are the yard's key
   light: the warm pools ride their lamp's sway, and every grounded shadow
   (dragons, goons, Marian, crates, drums, spilled steel) leans AGAINST the
@@ -540,8 +540,8 @@ to survive the phone:
 
 ```bash
 npm run dev -- --port 5173 --strictPort   # one terminal
-npm run ddragoncheck                    # 335 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), winnable, browser legs
-npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf must go RED (named)
+npm run ddragoncheck                    # 342 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), winnable, browser legs
+npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind must go RED (named)
 CONTRACT_ONLY=double-dragon npm run contractcheck   # window.__game contract leg
 ```
 
@@ -565,10 +565,17 @@ of nightly 44762398189).
   the weapon's length at close quarters, his sixteen points count on the BOSS row,
   and the ropes wait for his fall exactly as the duel's fall used to. Original
   look per docs/ART.md — dark coat, red band, never the cabinet's sprites.
-- **OPEN — the stage pill reads 1-1 in the hideout**: `art.js` maps the HUD stage
-  tag for stages 2 and 3 only; the yard — the run's last place — reports the first
-  stage, on the play HUD and on the rescue card alike. A player who reaches the
-  hideout is told they are back on Walnuts Street.
+- **CLOSED by #7755 — the stage pill reads 1-1 in the hideout**: `art.js` mapped
+  the HUD stage tag for stages 2 and 3 only; the yard — the run's last place —
+  reported the first stage, on the play HUD and on the rescue card alike. A player
+  who reached the hideout was told they were back on Walnuts Street.
+  **STRUCK — shipped this session (#7755)**: the tag is one table (STAGE_TAG /
+  stageTag) — the hideout wears its own gold `4-1` pill, every chapter a distinct
+  color, an unknown stage falls back to the street rather than an empty pill —
+  and ddragoncheck pins all four chapters twice: the table (tags, colors,
+  fallback) and the pixels (drawHud rendered per stage, the pill zone decoded
+  back against FONT glyph for glyph). `pill-blind` puts the fourth chapter back
+  on the first chapter's tag and the pin names it.
 - **OPEN — the roster is thin against the arcade's six Black Warriors**: Williams,
   Roper (the heavy-thrower: drums, rocks, boxes), Linda (the whip woman), Zack and
   Jack Abobo, Jeff (the rival martial artist who copies the dragons' moves and
