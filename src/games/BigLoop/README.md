@@ -132,8 +132,14 @@ Pad: d-pad + FIRE.
   kinds, no new physics — with the shared cast suppressed near each scene so
   it reads clean; RING ONE's slice-1 table stays byte-identical and the
   three-seed win re-proved (the planner now pays a life on seed 0's gate).
-  Per-ring ring structures (size/shape variants, not just palette) are a
-  later slice, as is the attract never mentioning the zone foes.
+  Per-ring ring structures shipped (#7599 gap 3): `RING_SHAPES` in art.js
+  builds THE RING three ways — RING ONE keeps the slice-1 truss circle
+  byte-identical (plain circle, scale 1), RING TWO is a wide, shallow ellipse
+  of light (sixteen lamp-nodes, a {16/6} chord web, light beams instead of
+  cable stays), RING THREE a heavy hexagon of riveted plate (I-beam spokes,
+  pale-gold inner rim, vertex lamps, four stays). Shape is pure art data, so
+  bigloopcheck pins the three ways apart. The attract never mentioning the
+  zone foes is the last gap.
 - The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
   bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
   game has no run/stop/turn, so those are its honest states; arms and helmet
