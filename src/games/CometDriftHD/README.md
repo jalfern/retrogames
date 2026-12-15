@@ -263,6 +263,33 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#7636):** the results screen used to destroy itself ~4 s after the
+  flag dropped — the attract-demo rebuild (`!live && g.end`, 240 frames) fired
+  on the `'end'` screen too, so a FRESH race replaced the finished one under
+  the still-rendering results: TIME climbed via the `P.finishT || g.tick`
+  fallback, place/SPLITS swapped to the new race's values, karts drove behind
+  the scrim. The rebuild is now gated on `st.screen === 'attract'` (the
+  dismiss path rebuilds via `resetTo('attract')` anyway). Gate:
+  `cometdrifthdendcheck` forces a finish through the contract's own
+  snapshot/restore, holds the end screen 300 world frames with no input, and
+  pins done/lap/place/finishT/SPLITS while the world clock keeps stepping;
+  it also proves the gated rebuild still loops the attract demo and that
+  dismissal still works. `--mutate-end` (gate removed) must die. The 2D twin
+  carries the same line — GP is a separate call for Jon.
+
+- **OPEN — the COMET CUP x3 mode is missing from HD.** GP has the cup: a
+  badge on the title, three legs (GULCH → SANDBANK → CORKSCOMB), a points
+  tally after each leg, a standings table and a cup-champion screen
+  (`CometDrift/cup.js` — pure and shared, so this is a wiring job, not a sim
+  job). HD is single-race-only and the omission was not listed here until the
+  2026-12-15 scout found it. Files to lift from the twin: `cup.js`, the GP
+  title badge/selector wiring and the per-leg standings render.
+
+- **OPEN (minor, cosmetic):** on phone the attract course-selector chevron
+  boxes float over the track and overlap roadside signage — re-seat them
+  inside the selector's own band (the 2D twin keeps its chevrons clear of
+  the scenery line).
+
 - **CLOSED by #1867:** per-course start structures completed. HD answered every
   landmark but Sandbank's gantry with the Gulch's sandstone arch — Corkscomb and
   Dry Lake starts wore someone else's face. Now `buildArch` dispatches all four:

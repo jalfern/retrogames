@@ -1,0 +1,176 @@
+// COMET DRIFT HD end-screen check (#7636) — the results screen must not
+// destroy itself.
+//
+// Scout finding: the attract-demo rebuild (`if (!live && g.end) { ... > 240 ->
+// Object.assign(g, makeGame(0)) }`) fired on the END screen too, so ~4 s
+// (240 frames) after the flag dropped a FRESH race replaced the finished one
+// under the still-'end' overlay: TIME climbed via the `P.finishT || g.tick`
+// fallback, place/SPLITS swapped to the new race's values, karts drove behind
+// the scrim, and nothing repaired the screen. The fix gates the rebuild on
+// `st.screen === 'attract'` (the dismiss path rebuilds via resetTo anyway).
+//
+// This check forces a faithful finish through the contract's own snapshot/
+// restore (#391-safe: Maps ride as entry pairs), then HOLDS the end screen
+// with zero input past the 240-frame window and pins the finished race:
+// done/lap/place/finishT/SPLITS frozen while the world clock keeps stepping
+// (proof the hold is real, not a stalled page). It also proves the gated
+// rebuild still loops the ATTRACT demo, and that dismissal still returns to
+// the title. `--mutate-end` removes the gate — the end-screen gates MUST
+// go red under that run.
+//
+//   npm run cometdrifthdendcheck                       # gates (dev server)
+//   npm run cometdrifthdendcheck -- --mutate-end       # the mutant MUST die
+import { readFileSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { plant, pull } from './lib/mutateguard.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
+const args = process.argv.slice(2)
+
+const { launch, requireDevServer, Report } = await import('./lib/harness.mjs')
+const BASE = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
+requireDevServer(BASE)
+
+const R = new Report('cometdrifthdendcheck')
+
+// the fixed line vs. the pre-fix line (#7636): the mutant removes the
+// screen gate, restoring the self-destruct.
+const GATED = "if (!live && g.end && st.screen === 'attract') { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame(0)); st.endT = 0; sparks.clear(); dust.clear(); streaks.clear() } }"
+const UNGATED = "if (!live && g.end) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame(0)); st.endT = 0; sparks.clear(); dust.clear(); streaks.clear() } }"
+let endmut = false
+if (args.includes('--mutate-end')) {
+    const src = readFileSync(SHARD, 'utf8')
+    if (!src.includes(GATED)) { console.error('MUTATE_END: gated line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, src.replace(GATED, UNGATED))
+    endmut = true
+    console.log('  ..    mutated: attract gate removed — the end-screen gates MUST report FAILs')
+    process.on('exit', () => {
+        if (endmut) {
+            pull(SHARD)
+            console.log('  ..    end mutation restored')
+        }
+    })
+}
+
+// luma spread of a screenshot, decoded IN the game page — run 1 of this
+// check opened a second page to decode and the shell+sp browser died with
+// it (#7636); one page, no extra target, honest failure instead.
+async function pngStats(page, b64) {
+    return page.evaluate(async (u) => {
+        const img = new Image()
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u })
+        const c = document.createElement('canvas')
+        c.width = img.width; c.height = img.height
+        const x = c.getContext('2d')
+        x.drawImage(img, 0, 0)
+        const d = x.getImageData(0, 0, c.width, c.height).data
+        let min = 255, max = 0, sum = 0, n = 0
+        const uniq = new Set()
+        for (let i = 0; i < d.length; i += 16) {
+            const l = (d[i] + d[i + 1] + d[i + 2]) / 3
+            if (l < min) min = l
+            if (l > max) max = l
+            sum += l; n++
+            uniq.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`)
+        }
+        return { min, max, avg: sum / n, uniq: uniq.size }
+    }, 'data:image/png;base64,' + b64)
+}
+
+const HOLD = 300 // world frames past the end transition (> the 240-frame rebuild window)
+
+const browser = await launch()
+
+try {
+    const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 })
+    const pageErrors = []
+    page.on('pageerror', (e) => pageErrors.push(e.message))
+    await page.goto(BASE + '?lite=1', { waitUntil: 'load' })
+    await page.waitForFunction(() => window.__cometHDTest && window.__cometHDTest.ready(), null, { timeout: 25000 })
+
+    // ---- 1. force a faithful finish through snapshot/restore ----------------
+    await page.evaluate(() => window.__cometHDTest.setCourse('gulch'))
+    await page.evaluate(() => window.__game.reset(0))
+    await page.evaluate(() => window.__game.step({ up: true }, 240)) // past the 180-tick count, kart rolling
+    const fin = await page.evaluate(() => {
+        const s = window.__game.snapshot()
+        const P = s.karts[0]
+        // what the sim writes at the flag (sim.js: finished/finishT at LAPS,
+        // one lapTimes entry per lap crossed) — set here, not raced here.
+        P.finished = true
+        P.finishT = 5800
+        P.lap = 4
+        P.place = 2
+        P.lapTimes = [1566, 1404, 1356, 1320]
+        s.end = 'lose'
+        window.__game.restore(s)
+        window.__game.release() // the rAF loop owns the world from here
+        return window.__game.state()
+    })
+    R.check('the forced finish reports done with the seated numbers', fin.done === true && fin.place === 2 && fin.lap === 4,
+        `done ${fin.done}, place ${fin.place}, lap ${fin.lap}`)
+
+    // ---- 2. hold the end screen past the rebuild window, no input -----------
+    await page.waitForFunction(() => window.__cometHDTest.screen() === 'end', null, { timeout: 10000 })
+    const s1 = await page.evaluate(() => {
+        const s = window.__game.snapshot()
+        return { tick: s.tick, end: s.end, finished: s.karts[0].finished, finishT: s.karts[0].finishT, lap: s.karts[0].lap, place: s.karts[0].place, lapTimes: [...s.karts[0].lapTimes] }
+    })
+    const held = await page.waitForFunction((a) => window.__cometHDTest.probe().tick - a.t0 >= a.hold, { t0: s1.tick, hold: HOLD }, { timeout: 120000 })
+        .then(() => true).catch(() => false)
+    const s2 = await page.evaluate(() => {
+        const s = window.__game.snapshot()
+        return { tick: s.tick, done: !!s.end, end: s.end, finished: s.karts[0].finished, finishT: s.karts[0].finishT, lap: s.karts[0].lap, place: s.karts[0].place, lapTimes: [...s.karts[0].lapTimes] }
+    })
+    R.check(`the end screen holds ${HOLD}+ world frames with no input (world clock kept stepping, done survived)`,
+        held && s2.done === true && s2.tick >= s1.tick + HOLD, `tick ${s1.tick} -> ${s2.tick}, done ${s2.done}`)
+    R.check('the finished race is still the race on display (end/finishT/SPLITS/place frozen)',
+        s2.end === 'lose' && s2.finished === true && s2.finishT === s1.finishT && s2.lap === s1.lap && s2.place === s1.place && s2.lapTimes.join() === s1.lapTimes.join(),
+        `end ${s1.end}->${s2.end}, finishT ${s1.finishT}->${s2.finishT}, lap ${s1.lap}->${s2.lap}, place ${s1.place}->${s2.place}, splits ${s1.lapTimes.join()}>${s2.lapTimes.join()}`)
+
+    // ---- 3. the results screen is still VISIBLE after the hold --------------
+    let px = null, pxErr = null
+    try {
+        const shot = (await page.screenshot({ type: 'png' })).toString('base64')
+        px = await pngStats(page, shot)
+    } catch (e) {
+        pxErr = String((e && e.message) || e).split('\n')[0].slice(0, 100)
+    }
+    R.check('the end screen still renders content after the hold (scrim + numbers + frozen world)',
+        !!px && px.max - px.min > 40 && px.uniq >= 8 && px.avg > 3,
+        px ? `luma ${px.min.toFixed(0)}..${px.max.toFixed(0)}, avg ${px.avg.toFixed(1)}, ${px.uniq} colors` : `screenshot/decode failed: ${pxErr}`)
+
+    // ---- 4. dismissal still returns to the title ----------------------------
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__cometHDTest.screen() === 'attract', null, { timeout: 5000 }).catch(() => {})
+    const back = await page.evaluate(() => ({ p: window.__cometHDTest.probe(), screen: window.__cometHDTest.screen() }))
+    R.check('a key on the end screen dismisses to a fresh attract demo', back.screen === 'attract' && back.p.done === false && back.p.tick < 120,
+        `screen ${back.screen}, done ${back.p.done}, tick ${back.p.tick}`)
+
+    // ---- 5. the gated rebuild still loops the ATTRACT demo ------------------
+    await page.evaluate(() => {
+        const s = window.__game.snapshot()
+        s.end = 'win' // the demo "wins"; the attract rebuild must still fire
+        window.__game.restore(s)
+    })
+    const rebuilt = await page.waitForFunction(() => { const p = window.__cometHDTest.probe(); return p.done === false && p.tick < 120 }, null, { timeout: 120000 })
+        .then(() => true).catch(() => false)
+    const demo = await page.evaluate(() => ({ p: window.__cometHDTest.probe(), screen: window.__cometHDTest.screen() }))
+    R.check('the attract demo still rebuilds after its own race ends (the gate scoped the fix, it did not kill the loop)',
+        rebuilt && demo.p.done === false && demo.screen === 'attract', `screen ${demo.screen}, done ${demo.p.done}, tick ${demo.p.tick}`)
+
+    R.check('zero page errors across the end-screen session', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '))
+    await page.close()
+} catch (e) {
+    R.check('end-screen session completed', false, e.message)
+}
+
+if (endmut) {
+    await browser.close()
+    console.log(`mutant run: ${R.failed} end-screen gate(s) went red — ${R.failed > 0 ? 'as demanded' : 'WRONG: the mutant survived'}`)
+    process.exit(R.failed > 0 ? 0 : 1)
+}
+
+R.exit(browser)
