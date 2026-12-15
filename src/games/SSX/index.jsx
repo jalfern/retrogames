@@ -199,7 +199,7 @@ const SSXGame = () => {
         let shake = 0, camPos = new THREE.Vector3()
         let camFresh = true
         let musicTrack = null, musicStepT = 0
-        let swishT = 0, windT = 0, boostT = 0
+        let swishT = 0, windT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0
         let gapFlash = 0, wasChute = false
         let poseOverride = null
@@ -321,6 +321,22 @@ const SSXGame = () => {
             sprayLife[i] = 1
         }
 
+        // #7825: the stands answer back. A roar swells with how close the rider
+        // is to the grandstands — the same crowdHype curve that drives the hops
+        // (art.js) — layered as a warm low body plus a brighter "voices"
+        // partial, so a cheer reads as a crowd and not a gust of wind. Gated
+        // out entirely when the shelf never attached (standS undefined).
+        const crowdRoar = (who, dur, vol, delay = 0) => {
+            const standS = world?.userData.standS
+            if (standS === undefined) return
+            const rr = g.riders[who ?? 0] || g.riders[0]
+            const hype = crowdHype(rr.s, standS)
+            if (hype <= 0.05) return
+            const v = vol * (0.3 + hype * 0.7)
+            audioController.playFilteredNoise(dur, v, 340 + hype * 300, delay)
+            audioController.playFilteredNoise(dur * 0.65, v * 0.45, 1050 + hype * 650, delay + 0.05)
+        }
+
         const sfx = (evs) => {
             for (const e of evs) {
                 const mine = e.who === 0 || e.who === undefined
@@ -343,7 +359,7 @@ const SSXGame = () => {
                     const f = 520 + Math.min(900, e.pts * 0.4)
                     audioController.playTone(f, 0.09, 'square', 0.08)
                     if (e.mult > 1) audioController.playTone(f * 1.25, 0.09, 'square', 0.06)
-                    if (e.bigAir) { shake = Math.max(shake, 0.35); audioController.playTone(58, 0.22, 'sine', 0.14); audioController.duckMusic(0.4, 0.4) }
+                    if (e.bigAir) { shake = Math.max(shake, 0.35); audioController.playTone(58, 0.22, 'sine', 0.14); audioController.duckMusic(0.4, 0.4); crowdRoar(e.who, 0.8, 0.035 + Math.min(0.045, e.pts * 0.00003)) }
                     else if (e.impact > 0.25) audioController.playTone(74, 0.16, 'sine', Math.min(0.12, 0.04 + e.impact * 0.1))
                     // #791: the landing throws a powder burst sized by impact —
                     // a soft roller sets off a puff, a hard drop a full cloud.
@@ -360,13 +376,15 @@ const SSXGame = () => {
                             )
                         }
                     }
-                    if (e.over) audioController.playSweep(600, 1400, 0.3, 'sawtooth', 0.09)
+                    if (e.over) { audioController.playSweep(600, 1400, 0.3, 'sawtooth', 0.09); crowdRoar(e.who, 1.1, 0.07) }
                     if (e.revert) audioController.playSweep(500, 1050, 0.14, 'square', 0.055)
                 }
                 if (e.type === 'crash' && mine) {
                     audioController.playNoise(0.3, 0.14)
                     audioController.playFilteredNoise(0.55, 0.16, 260)
                     audioController.duckMusic(0.2, 0.7)
+                    // #7825: a soft "ooh" from the stands under your own bail.
+                    crowdRoar(e.who, 0.45, 0.024)
                     shake = 0.7
                     if (e.what === 'gap') {
                         // #911: the crevasse callout — a distinct low rumble
@@ -394,6 +412,9 @@ const SSXGame = () => {
                     }
                     spawnDebris(rr)
                 }
+                // #7825: the field sees a rival's wipeout too — a faint swell of
+                // sympathy, gated by how close that rider fell to the stands.
+                if (e.type === 'crash' && !mine) crowdRoar(e.who, 0.5, 0.024)
                 // #791 line-bobble: a rival clipping a line it should have dodged
                 // throws a rock-dust burst and a low thunk — the field is messy now,
                 // not a procession. The player never bobbles, so this reads CPU-only.
@@ -425,8 +446,8 @@ const SSXGame = () => {
                     audioController.playSweep(300, 150, 0.14, 'triangle', 0.07)
                     if (e.pts > 0) { pop = `MANUAL ${e.secs.toFixed(1)}s +${e.pts}`; popT = 110 }
                 }
-                if (e.type === 'finish' && mine) { e.place === 1 ? audioController.playFanfare() : audioController.playTone(300, 0.2, 'square', 0.08) }
-                if (e.type === 'win') audioController.playFanfare()
+                if (e.type === 'finish' && mine) { e.place === 1 ? audioController.playFanfare() : audioController.playTone(300, 0.2, 'square', 0.08); crowdRoar(0, 1.5, e.place === 1 ? 0.1 : 0.07); if (e.place === 1) crowdRoar(0, 1.8, 0.08, 0.45) }
+                if (e.type === 'win') { audioController.playFanfare(); crowdRoar(0, 2.2, 0.1) }
                 if (e.type === 'lose' || e.type === 'time') audioController.playDeath()
                 if (e.type === 'land' && mine && e.pts > 800) { pop = `${e.name} +${e.pts}`; popT = 140 }
                 else if (e.type === 'land' && mine && e.pts > 0) { pop = `${e.name} +${e.pts}`; popT = 110 }
@@ -816,6 +837,22 @@ const SSXGame = () => {
                     }
                 } else if ((windT = (windT + 1) % 12) === 0) {
                     audioController.playFilteredNoise(0.3, Math.min(0.055, 0.02 + p.v * 0.0015), 900)
+                }
+            }
+
+            // #7825 crowd murmur: the grandstands are audible as the line comes
+            // into view — crowdHype (the curve that drives the hops) sets the
+            // swell, and a brighter voice partial joins past half hype. Short
+            // lowpass bursts re-triggered on a throttle read as one bed (#780
+            // idiom). Render-only: the sim never sees this.
+            if (screenRef.current === 'play' && !pausedRef.current && g.phase === 'run') {
+                const standS = world?.userData.standS
+                if (standS !== undefined) {
+                    const hype = crowdHype(p.s, standS)
+                    if (hype > 0.06 && (crowdT = (crowdT + 1) % 10) === 0) {
+                        audioController.playFilteredNoise(0.34, 0.012 + hype * 0.034, 250 + hype * 240)
+                        if (hype > 0.5) audioController.playFilteredNoise(0.22, 0.005 + hype * 0.016, 950 + hype * 500, 0.05)
+                    }
                 }
             }
 
