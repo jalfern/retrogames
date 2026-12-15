@@ -131,9 +131,12 @@ export function plan(st) {
         preferY = clampY(4 + Math.sin(tt * 0.033 + 1.3) * 2.5 - 0.6)
     } else {
         // rammers that get very close break the alignment — escape first
+        // (#7593: the zone foes ram too — wisps sweep their bob band, anvils
+        // hold the high line)
         let rammer = null, ramD = Infinity
         for (const e of st.enemies) {
-            if (e.dead || (e.kind !== 'spur' && e.kind !== 'hulk')) continue
+            if (e.dead || (e.kind !== 'spur' && e.kind !== 'hulk' &&
+                e.kind !== 'wisp' && e.kind !== 'anvil')) continue
             const rel = e.d - st.d
             if (rel > 2 && rel < 16 && rel < ramD) { ramD = rel; rammer = e }
         }

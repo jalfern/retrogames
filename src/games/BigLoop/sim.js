@@ -62,17 +62,56 @@ export function zoneEvents(zoneIdx, seed = 0) {
     let i = 0
     for (let d = 160; d < z.len - 140; d += 95 + Math.floor(h(zoneIdx * 97 + i) * 70)) {
         const r = h(zoneIdx * 311 + i * 7)
-        if (r < 0.42) {
-            ev.push({ d, kind: 'spur', x0: (h(i * 13 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.8 })
-        } else if (r < 0.66) {
-            ev.push({ d, kind: 'hulk', x0: (h(i * 29 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, phase: h(i * 41) * 6.28 })
-        } else if (r < 0.77) {
-            ev.push({ d, kind: 'pillar', x0: (h(i * 53 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.85 })
-        } else if (r < 0.85) {
-            // the spread orb rides the rail like a ring — fly through for the gift
-            ev.push({ d, kind: 'orb', x0: (h(i * 59 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, y0: 2 + h(i * 73) * 4, phase: h(i * 79) * 6.28 })
+        // Zone-specific cast (#7593): RING ONE keeps its slice-1 table BYTE
+        // FOR BYTE — the replay pins (the damage law's spur at d=160, the orb
+        // economy's d=418) read it, and it never moves when the later rings
+        // change. Each ring past ONE fields its own foe in place of part of
+        // the shared tail (Space Harrier's area-diverse cast, not a palette
+        // swap): RING TWO trades its hulk/orb tail for WISPs, RING THREE for
+        // ANVILs. The bands are pure functions of zone + seed, like the rest.
+        if (zoneIdx === 0) {
+            if (r < 0.42) {
+                ev.push({ d, kind: 'spur', x0: (h(i * 13 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.8 })
+            } else if (r < 0.66) {
+                ev.push({ d, kind: 'hulk', x0: (h(i * 29 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, phase: h(i * 41) * 6.28 })
+            } else if (r < 0.77) {
+                ev.push({ d, kind: 'pillar', x0: (h(i * 53 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.85 })
+            } else if (r < 0.85) {
+                // the spread orb rides the rail like a ring — fly through for the gift
+                ev.push({ d, kind: 'orb', x0: (h(i * 59 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, y0: 2 + h(i * 73) * 4, phase: h(i * 79) * 6.28 })
+            } else {
+                ev.push({ d, kind: 'ring', x0: (h(i * 67 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.6, y0: 2 + h(i * 71) * 4 })
+            }
+        } else if (zoneIdx === 1) {
+            // spur 36 / hulk 22 / pillar 10 / wisp 13 / orb 7 / ring 12
+            if (r < 0.36) {
+                ev.push({ d, kind: 'spur', x0: (h(i * 13 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.8 })
+            } else if (r < 0.58) {
+                ev.push({ d, kind: 'hulk', x0: (h(i * 29 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, phase: h(i * 41) * 6.28 })
+            } else if (r < 0.68) {
+                ev.push({ d, kind: 'pillar', x0: (h(i * 53 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.85 })
+            } else if (r < 0.81) {
+                ev.push({ d, kind: 'wisp', x0: (h(i * 83 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, y0: 4.2 + h(i * 89) * 2.6, phase: h(i * 101) * 6.28 })
+            } else if (r < 0.88) {
+                ev.push({ d, kind: 'orb', x0: (h(i * 59 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, y0: 2 + h(i * 73) * 4, phase: h(i * 79) * 6.28 })
+            } else {
+                ev.push({ d, kind: 'ring', x0: (h(i * 67 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.6, y0: 2 + h(i * 71) * 4 })
+            }
         } else {
-            ev.push({ d, kind: 'ring', x0: (h(i * 67 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.6, y0: 2 + h(i * 71) * 4 })
+            // spur 34 / hulk 22 / pillar 10 / anvil 12 / orb 8 / ring 14
+            if (r < 0.34) {
+                ev.push({ d, kind: 'spur', x0: (h(i * 13 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.8 })
+            } else if (r < 0.56) {
+                ev.push({ d, kind: 'hulk', x0: (h(i * 29 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, phase: h(i * 41) * 6.28 })
+            } else if (r < 0.66) {
+                ev.push({ d, kind: 'pillar', x0: (h(i * 53 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.85 })
+            } else if (r < 0.78) {
+                ev.push({ d, kind: 'anvil', x0: (h(i * 103 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.6, y0: 6.5 + h(i * 107) * 1.5 })
+            } else if (r < 0.86) {
+                ev.push({ d, kind: 'orb', x0: (h(i * 59 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.7, y0: 2 + h(i * 73) * 4, phase: h(i * 79) * 6.28 })
+            } else {
+                ev.push({ d, kind: 'ring', x0: (h(i * 67 + zoneIdx) - 0.5) * 2 * X_LIMIT * 0.6, y0: 2 + h(i * 71) * 4 })
+            }
         }
         i++
     }
@@ -128,7 +167,7 @@ function spawnAhead(st) {
         const e = st.events[st.evCursor]
         st.enemies.push({
             kind: e.kind, d: e.d, x0: e.x0, y0: e.y0 ?? 2.2, phase: e.phase ?? 0,
-            x: e.x0, y: e.y0 ?? 2.2, hp: e.kind === 'pillar' ? 3 : (e.kind === 'hulk' ? 4 : 2),
+            x: e.x0, y: e.y0 ?? 2.2, hp: e.kind === 'anvil' ? 6 : e.kind === 'pillar' ? 3 : e.kind === 'hulk' ? 4 : 2,
             fire: 40 + Math.floor(hash01(st.evCursor * 3 + st.seed * SEED_SALT) * 40),
             dead: false,
         })
@@ -275,11 +314,36 @@ export function tickBigLoop(st, input) {
                 e.fire = 160
                 for (const off of [-6, 0, 6]) fireAimed(st, e, st.x, playerY(st), 22, off)
             }
+        } else if (e.kind === 'wisp') {
+            // RING TWO's light (#7593): holds its lane, bobs vertically on
+            // the global tick — pure, and the bob IS the dodge: the rider
+            // tracks y and shoots where it faces. One fast aimed shot.
+            e.y = e.y0 + Math.sin(st.t * 0.06 + e.phase) * 2.6
+            if (--e.fire <= 0 && rel < 85 && rel > 10) {
+                e.fire = 120
+                fireAimed(st, e, st.x, playerY(st), 25)
+            }
+        } else if (e.kind === 'anvil') {
+            // RING THREE's bombardment platform (#7593): anchored high, drops
+            // heavy shells SLOW (spd 15 — a readable flight, a weave puzzle
+            // against the twitch-dodge the faster cast demands), alternating
+            // a ±2.2 pincer pair and a single centre shot by global-tick
+            // parity. Every shell is committed at launch like any other.
+            if (--e.fire <= 0 && rel < 100 && rel > 12) {
+                e.fire = 90
+                if (Math.floor(st.t / 90) % 2 === 0) {
+                    fireAimed(st, e, st.x - 2.2, playerY(st), 15)
+                    fireAimed(st, e, st.x + 2.2, playerY(st), 15)
+                } else {
+                    fireAimed(st, e, st.x, playerY(st), 15)
+                }
+            }
         }
         // enemy body ram: close range, near lateral
         if (rel < 3 && rel > -2 && st.invuln <= 0 &&
             Math.abs(e.x - st.x) < 1.6 && Math.abs(e.y - playerY(st)) < 2 &&
-            (e.kind === 'spur' || e.kind === 'hulk' || e.kind === 'pillar')) {
+            (e.kind === 'spur' || e.kind === 'hulk' || e.kind === 'pillar' ||
+             e.kind === 'wisp' || e.kind === 'anvil')) {
             hurt(st)
         }
         // skyring: fly through for bonus
@@ -308,7 +372,7 @@ export function tickBigLoop(st, input) {
                 e.hp--
                 if (e.hp <= 0) {
                     e.dead = true
-                    st.score += e.kind === 'hulk' ? 250 : 100
+                    st.score += e.kind === 'anvil' ? 400 : e.kind === 'hulk' ? 250 : e.kind === 'wisp' ? 150 : 100
                     st.killSfx = 8
                 }
                 break
