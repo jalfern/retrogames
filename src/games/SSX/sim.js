@@ -602,6 +602,10 @@ function finishCheck(g, r) {
         push(g, { type: 'finish', who: r.id, place: r.place, t: r.finishT })
         if (r.isP) {
             g.lastHeatPlace = r.place
+            // #7588: the player's place in THIS heat, banked the moment the line
+            // is crossed — the final table's "each heat" row reads it back.
+            g.heatPlaces = g.heatPlaces || []
+            g.heatPlaces[g.heat] = r.place
             g.phase = 'heatEnd'; g.heatT = 0
         }
     }
