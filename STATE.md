@@ -37,10 +37,12 @@ SpyHunter) shares the spine, but this session the game got the slice.
   #7624 floorthief dirt-art lint (QA lanes; advisory). All started by other
   lanes; none touched. Mine: none — slot a ships one PR per session.
 - **Ladder (top down, the one ladder):** open building — #7415 slice 5 next
-  (this lane), #7243 POE stage 4 in review, #7607, #7419, #7417; building-qa
-  — #7610, #7609, #7554, #7476; QA waiting — #7599, #7573, #7486. Backlog
-  queue #7416–#7428. **Contraband:** #7596 CONTRA, #7554 SQUADS stay
-  untouchable. **Do-not-touch:** #7243, #7417, #7557, #7486/#7476, #7378,
+  (this lane), #7243 POE stage 4 in review, #7607 BB stage 2 (strongest
+  diagnosis on the board), #7419; building-qa — #7610, #7621, #7609, #7554,
+  #7476; QA waiting — #7599, #7573, #7486. Backlog queue #7416–#7428.
+  **#7417 left the ladder** — slot c merged the leaper (#7631 → `a18af34`)
+  and closed the issue. **Contraband:** #7596 CONTRA, #7554 SQUADS stay
+  untouchable. **Do-not-touch:** #7243, #7557, #7486/#7476, #7378,
   #7588/#7584, #7573, #7599, #7605, #7607, #7609, #7596, #7554.
 - **Standing Jon questions (never wait):** #7524 PLATFORM mechanics (takes
   its default anyway), #6995 ZELDA AWAITING, #6833 contract-gap sweep.
