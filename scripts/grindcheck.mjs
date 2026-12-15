@@ -110,6 +110,7 @@ if (MUTI > -1 && !MUT) {
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
+        'gearink',
         'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff',
         'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet', 'railquiet',
         'bigairlate', 'bigairob',
@@ -982,7 +983,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const WELDMOD = MUT === 'weldboots' ? await dataRider(rdRaw.replace('tmpE2.set(D[0], 0, D[1])', 'tmpE2.set(0, 0, 0)')) : RD
     const SQMOD = MUT === 'ridersquash' ? await dataRider(rdRaw.replace('sqKnee: -0.45,', 'sqKnee: 0,')) : RD
     const PUSHMOD = MUT === 'pushkick' ? await dataRider(rdRaw.replace('kickHip: 0.85,', 'kickHip: 0,')) : RD
-    const HELMMOD = MUT === 'helmdeep' ? await dataRider(rdRaw.replace('Math.PI * 0.72', 'Math.PI * 0.5')) : RD
+    const HELMMOD = MUT === 'helmdeep' ? await dataRider(rdRaw.replace('Math.PI * 0.72', 'Math.PI * 0.5'))
+        : MUT === 'gearink' ? await dataRider(rdRaw.replace('if (ink) {', 'if (false) {')) : RD
     const GRABMOD = MUT === 'grabflip' ? await dataRider(rdRaw.replace('new THREE.Euler(D[0], flipRad || 0, D[1])', 'new THREE.Euler(D[0], 0, D[1])')) : RD
     // clip grammar: every sim state has a word, and the pack on the shelf
     // actually carries every word the grammar can speak.
@@ -1097,6 +1099,29 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         domeP.thetaLength >= Math.PI * 0.7 && domeP.radius >= 0.09
         && hg1.heroHelm.children[0].position.y + domeP.radius * Math.cos(domeP.thetaLength) < 0
         && hg1.heroShoes.length === 2 && hg1.knees.length === 2 && hg1.elbows.length === 2)
+    // ── #7770 — the gear ink: the bone-mounted fitout wears the body's edge ──
+    const hgInk = hrig()
+    const hhgInk = { bones: { head: new T.Group() }, legBones: [new T.Group(), new T.Group()], armBones: [new T.Group(), new T.Group()] }
+    HELMMOD.buildGear(hgInk, hhgInk, true)
+    const walkAll = (o, acc) => { for (const c of o.children) { if (c.isMesh) acc.push(c); walkAll(c, acc) } }
+    const inkMeshes = []
+    walkAll(hhgInk.bones.head, inkMeshes)
+    for (const b of hhgInk.legBones.concat(hhgInk.armBones)) walkAll(b, inkMeshes)
+    const shells = inkMeshes.filter((m) => m.material.side === T.BackSide)
+    const pieces = inkMeshes.filter((m) => m.material.side !== T.BackSide)
+    const hgDef = hrig()
+    const hhgDef = { bones: { head: new T.Group() }, legBones: [new T.Group(), new T.Group()], armBones: [new T.Group(), new T.Group()] }
+    HELMMOD.buildGear(hgDef, hhgDef)
+    const defMeshes = []
+    walkAll(hhgDef.bones.head, defMeshes)
+    for (const b of hhgDef.legBones.concat(hhgDef.armBones)) walkAll(b, defMeshes)
+    ok('#7770 the gear carries the body\'s ink — all eleven bone-mounted fitout pieces (helm dome, visor, cap band, two knees, two shoes, two socks, two elbows) each wear EXACTLY ONE BackSide hull sharing the piece\'s own geometry, zero-shadow, unculled, as a CHILD of the piece it outlines — so applyWear\'s visibility flips and the weldBoots shoe quaternion carry the rim for free and the ink can never outlive the gear it shapes — while the un-inked default (the ghost\'s door, and every pre-#7770 caller) adds zero shells',
+        pieces.length === 11 && shells.length === 11
+        && shells.every((s) => s.parent && s.parent.isMesh && s.parent.material.side !== T.BackSide
+            && s.geometry === s.parent.geometry && s.castShadow === false && s.frustumCulled === false)
+        && defMeshes.length === 11 && defMeshes.every((m) => m.material.side !== T.BackSide))
+    ok('#7770 the ghost stays uninked — attachRider inks the player\'s fitout only, #7768\'s law ("its cyan glass is the rival\'s read, not the player\'s") extended to the gear',
+        /buildGear\(rig, hero, !ghost\)/.test(rdRaw))
     // squash depth beyond the crouch grammar (item 6): same channel, extra fold.
     const q0 = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
     const q1 = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined, 0.3, 0)

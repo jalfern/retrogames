@@ -14344,3 +14344,32 @@ ride. This slice gives the sentence its third steel and its destination.
   from the law module). Fail-once proof: the rim lifted to 1.6 m (outside the
   latch window) turns exactly three FAILs — the height pin, the ride, the
   band — restored byte-identical, ALL GREEN at 1397.
+
+## Gear ink (#7770): the fitout wears the body's edge language
+
+#7715 item 1 slice 2 (#7768) inked the skinned BODY with an inverted hull — one
+BackSide shell per mesh, extruded along the skinned normal, width linear in
+view depth (~2 px rim chase-to-replay). The bone-mounted fitout
+(`buildGear`: helm dome + visor, cap band, knee/elbow pads, shoes, socks)
+still rode the bones as plain meshes, so at chase distance the head read on
+the cap's own contrast and the gear read on colour alone — the residual this
+slice closes.
+
+- **The law (`rider.js` `gearInkMat`)** — same constants, same colour
+  (0x171310), same depth law; a rigid meshbasic never declares
+  `objectNormal` (three guards `beginnormal_vertex` behind
+  `USE_ENVMAP`/`USE_SKINNING`), so the hull anchors on `begin_vertex` and
+  extrudes along the raw `normal` attribute — the bone chain in
+  `modelMatrix` carries the rim with the piece.
+- **The shells are CHILDREN at identity** sharing each piece's geometry, so
+  `applyWear`'s visibility flips and the `weldBoots` shoe quaternion carry
+  the rim for free: the ink can never outlive the gear it outlines, and the
+  hidden helm/knees/elbows stay hidden with their shells. Render-only — the
+  sim, the poses and the paint contract never see them; `RUN_V` frozen.
+- **The ghost stays uninked** (#7768's law extended): `attachRider` passes
+  `!ghost`; its cyan glass is the rival's read, not the player's.
+- **Harness**: two grindcheck laws (eleven pieces × one hull each, child +
+  shared geometry + unculled + zero-shadow; the un-inked default adds zero
+  shells; the ghost wiring pin) + mutant `gearink` (`if (ink) {` →
+  `if (false) {`) — caught, 1 red. Gates: grindcheck ALL GREEN, eslint,
+  lint:mario/fps/ai 0 errors, build green.
