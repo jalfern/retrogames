@@ -658,7 +658,8 @@ function knightBody(ctx, k, tick, ox, oy) {
     const boot = '#684828'
     const pose = k.dead ? 'idle' : k.pose
     const runF = Math.floor(k.animT / 6) % 4
-    const bob = pose === 'run' ? (runF === 1 ? 1 : 0) : pose === 'idle' ? ((tick >> 4) % 2) : 0
+    // the collapse never bobs: the dead stand still until the fall says otherwise
+    const bob = k.dead ? 0 : pose === 'run' ? (runF === 1 ? 1 : 0) : pose === 'idle' ? ((tick >> 4) % 2) : 0
     const x = ox
     const y = oy - bob
 
@@ -704,6 +705,15 @@ function knightBody(ctx, k, tick, ox, oy) {
         ctx.fillRect(x - 5, y - 9, 10, 2)
         ctx.fillStyle = '#3858a8' // the blue tabard under the belt
         ctx.fillRect(x - 2, y - 9, 4, 4)
+    } else if (k.dead) {
+        // the undershorts: the signature look the collapse ends in (#7505) —
+        // bare chest, white shorts, one red waistband
+        ctx.fillStyle = skin
+        ctx.fillRect(x - 5, y - 14, 10, 3)
+        ctx.fillStyle = '#e8e4dc'
+        ctx.fillRect(x - 5, y - 11, 10, 4)
+        ctx.fillStyle = tunic
+        ctx.fillRect(x - 5, y - 11, 10, 1)
     } else {
         ctx.fillStyle = tunic
         ctx.fillRect(x - 5, y - 14, 10, 6)
@@ -743,7 +753,8 @@ function knightBody(ctx, k, tick, ox, oy) {
         ctx.fillStyle = skin
         ctx.fillRect(x - 4, y - 18, 8, 4)
         ctx.fillStyle = ink
-        ctx.fillRect(x + 1, y - 17, 1, 1) // the eye
+        if (k.dead) ctx.fillRect(x + 1, y - 17, 2, 1) // the eye, closed
+        else ctx.fillRect(x + 1, y - 17, 1, 1) // the eye
     }
 }
 
@@ -754,13 +765,28 @@ export function paintKnight(ctx, k, tick, camX) {
     if (k.grace > 0 && !k.dead && (k.grace >> 2) % 2 === 1) return
     ctx.save()
     if (k.dead) {
-        // the death spin: rise, turn, fade — the cabinet's curtain call
+        // THE signature collapse (#7505): a rigid hitstop tremor, the stagger
+        // backward (easing into the drop), the plates leaving at the sim's
+        // STRIP mark, the beat in the undershorts — then the fade. All of it
+        // inside DEATH_TICKS: the curtain never moves.
         const t = k.deadT
-        const rise = t < 20 ? t * 1.1 : Math.max(0, 22 - (t - 20) * 0.8)
-        ctx.translate(sx, sy - 10 - rise)
-        ctx.rotate(t * 0.24)
-        ctx.globalAlpha = t > 48 ? Math.max(0, 1 - (t - 48) / 24) : 1
-        knightBody(ctx, k, tick, 0, 10)
+        let rot = 0
+        let jx = 0
+        if (t < CFG.DEATH_HITSTOP) {
+            jx = t & 1 ? 1 : -1 // the rigid tremor: the impact holds
+        } else if (t < CFG.DEATH_LAND) {
+            const p = (t - CFG.DEATH_HITSTOP) / (CFG.DEATH_LAND - CFG.DEATH_HITSTOP)
+            rot = -k.facing * (Math.PI / 2) * p * p // backward, easing into the drop
+        } else {
+            rot = -k.facing * (Math.PI / 2) // down: the beat, the peel, the fade
+        }
+        ctx.save()
+        ctx.translate(sx + jx, sy)
+        ctx.rotate(rot)
+        if (t >= CFG.DEATH_FADE) {
+            ctx.globalAlpha = Math.max(0, 1 - (t - CFG.DEATH_FADE) / (CFG.DEATH_TICKS - CFG.DEATH_FADE))
+        }
+        knightBody(ctx, k, tick, 0, 0)
         ctx.restore()
         return
     }

@@ -111,7 +111,10 @@ again** as the ember within (seven bites, wider, faster) until the true clear.
   walls (the sealed gate and the far gate are no exits).
 - `art.js` — the look: 256×224 pixel ink (fillRect + pixel discs only), our
   own 3×5 HUD font, the knight drawn from the feet up (plated vs. the red
-  tunic — the peel is legible at a glance), the death spin, the parallax night
+  tunic — the peel is legible at a glance), the signature collapse (#7505:
+  hitstop tremor → backward stagger → the plates strip mid-fall → the beat
+  in the undershorts → fade, all inside the old 72-tick curtain), the
+  parallax night
   castle, the camera (`camXOf`) and the HUD (corner-clearance law #2899: the
   top corners stay empty). Slice 2 adds the bells (swaying bronze on stone
   brackets, a glint every 90 ticks), the gifts (fanned torches / shield /
@@ -146,7 +149,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 86 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 91 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -170,7 +173,10 @@ npm run armorcheck        # 86 laws in plain Node: the economy, the torch arc,
                           # the economy extended into the yard (bone, body,
                           # shield, holy light), the two-form finale on real
                           # bites, death-in-yard re-arming, the hash covering
-                          # the keeper, and the twelve-fight zero-hit bar
+                          # the keeper, and the twelve-fight zero-hit bar —
+                          # plus the death theater: the collapse authored in
+                          # order (literal tick marks), the plated pit death
+                          # stripping mid-fall, the curtain still at 72
 npm run lint:armoroptional
 ```
 

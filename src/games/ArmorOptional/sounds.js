@@ -15,6 +15,18 @@ export const SFX = {
         { k: 'tone', f: 147, d: 0.09, w: 'square', v: 0.18, delay: 0.06 },
     ],
     death: [{ k: 'noise', d: 0.4, v: 0.4 }, { k: 'sweep', f0: 420, f1: 30, d: 0.5, w: 'sawtooth', v: 0.3 }],
+    // the collapse's own voices (#7505): the thud when the stagger lands, and
+    // the peel — the strip rattle dropped a register darker, the plates leaving
+    // mid-fall rather than mid-run
+    deathland: [
+        { k: 'tone', f: 66, d: 0.09, w: 'sine', v: 0.26 },
+        { k: 'noise', d: 0.05, v: 0.1 },
+    ],
+    deathstrip: [
+        { k: 'noise', d: 0.15, v: 0.24 },
+        { k: 'tone', f: 165, d: 0.07, w: 'square', v: 0.2 },
+        { k: 'tone', f: 110, d: 0.12, w: 'square', v: 0.18, delay: 0.07 },
+    ],
     clear: [{ k: 'fanfare' }],
     // slice 3: the act's cry — a war horn rising over a drum click (law 4:
     // the rampart quickens and the watches take the ledges)
