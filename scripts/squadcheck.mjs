@@ -284,6 +284,15 @@ const forgeSrc = readFileSync(join(ROOT, 'scripts', 'forge'), 'utf8');
 const arm = (forgeSrc.match(/focus\|unfocus\)\n([\s\S]*?)\n\s*;;/) || [])[1] || '';
 ok(arm.includes('squadcli.mjs') && !/pkill|pgrep/.test(arm),
     'forge\'s focus/unfocus arm is pure delegation to squadcli — no session ops');
+// The status squads loop splits the lane list under zsh at RUNTIME — a flag
+// syntax error there is invisible to `zsh -n` and the empty dir never
+// reaches the loop (it shipped broken once, #7592 review). Smoke-prove the
+// exact idiom the script uses.
+const zshSplit = spawnSync('zsh', ['-c',
+    'sq_lanes="c,d,e,mini"; sq_split=${sq_lanes//,/ }; out=""; for sq_id in ${=sq_split}; do out="$out$sq_id "; done; print -r -- "${out% }"'],
+    { encoding: 'utf8' });
+ok(zshSplit.status === 0 && zshSplit.stdout.trim() === 'c d e mini',
+    `the forge status lane-split idiom runs clean under zsh — got status ${zshSplit.status} "${zshSplit.stdout.trim()}"`);
 
 // ---------- 10. the wiring pins (a rotted wire fails CI here, not in prod) ----------
 const warden = readFileSync(join(ROOT, 'scripts', 'warden.sh'), 'utf8');

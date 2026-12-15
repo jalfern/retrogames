@@ -126,9 +126,15 @@ show() {
             sq_game=$(jq -r '.game // empty' "$sq_f" 2>/dev/null)
             sq_lanes=$(jq -r '(.lanes // []) | join(",")' "$sq_f" 2>/dev/null)
             sq_named=""
-            for sq_id in ${(s,.)sq_lanes}; do
+            # Two-step split: substitute, then force word-split. NOT a (s,.)
+            # split flag (a RUNTIME error zsh -n cannot see — the empty dir
+            # never reaches the loop) and NOT ${=x//,/ } (expands to nothing).
+            # squadcheck smoke-proves this exact idiom under zsh.
+            sq_split=${sq_lanes//,/ }
+            for sq_id in ${=sq_split}; do
                 sq_named="$sq_named$(lane_label "$sq_id"), "
             done
+            sq_named=${sq_named%, }
             sq_open=$(gh issue list -R $R -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
             sq_line="$sq_line
   ${sq_game:-?}: lanes ${sq_named:-(unparsed)}— ${sq_open:-?} open squad:${sq_game} issue(s)"
