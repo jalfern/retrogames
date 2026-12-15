@@ -1,14 +1,16 @@
-// sandstormcheck — SANDSTORM SORTIE (queue #7428, slice 1) audited in plain
+// sandstormcheck — SANDSTORM SORTIE (queue #7428, slices 1–3) audited in plain
 // Node, no browser. sim.js + planner.js are pure, so the flight inertia, the
-// fuel economy, the rack, the mast and the solver's fuel-budget proof are
-// provable offline against the SAME code the tab runs.
+// fuel economy, the rack, the objective graph and the solver's fuel-budget
+// proof are provable offline against the SAME code the tab runs.
 // Expectations are LITERAL numbers, not the sim's own constants — a check
 // that imports the number it audits cannot see the number change (TETRIS #).
 //
 // The issue's proof (#7428): "each mission is a proven-completable objective
 // graph with a fuel budget (solver plans a route that finishes with fuel to
-// spare)". That is check 8: the direct route CRASHES DRY and the planner's
-// depot route FINISHES WITH FUEL TO SPARE — both against the same tank.
+// spare)". Slice 3 adds the graph's own law to the proof: the mission clears
+// when EVERY primary is down (check 7 — one primary is a tickler, not a win),
+// and check 8 flies the planner's four canonical routes — both primary
+// orders, the slip, and the bonus — each finishing with fuel to spare.
 
 import { makeGame, step, stateHash, publicState, MAP } from '../src/games/SandstormSortie/sim.js'
 import { plan } from '../src/games/SandstormSortie/planner.js'
@@ -22,8 +24,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 {
     const gs = makeGame({ seed: 1 })
     const s = publicState(gs)
-    r.check('boots: fresh sortie, tank at 54, rack at 18, mast at 9',
-        s.tick === 0 && s.fuel === 54 && s.rack === 18 && s.mastHp === 9 && s.phase === 'play',
+    r.check('boots: fresh sortie, tank at 54, rack at 22, mast at 9',
+        s.tick === 0 && s.fuel === 54 && s.rack === 22 && s.mastHp === 9 && s.phase === 'play',
         `fuel=${s.fuel} rack=${s.rack} hp=${s.mastHp}`)
     r.check('boots: inserted at the south edge of the Zeref Basin',
         Math.abs(gs.heli.x - 360) < 0.001 && Math.abs(gs.heli.y - 1480) < 0.001 &&
@@ -32,6 +34,15 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         s.sams.length === 2 && s.sams.every((x) => x.alive && x.hp === 5) && !s.rwr &&
         s.sams[0].x === 210 && s.sams[0].y === 690 && s.sams[1].x === 620 && s.sams[1].y === 450,
         `sams=${JSON.stringify(s.sams.map((x) => [x.id, x.x, x.y, x.hp]))}`)
+    // slice 3: the graph is on the map at boot — the bunker is the mast's
+    // northern pair (primary, 3 hp), the dump the optional prize (bonus, 2 hp)
+    r.check('boots: the graph — BUNKER (primary, 3 hp) and DUMP (bonus, 2 hp)',
+        s.objectives.length === 2 &&
+        s.objectives[0].id === 'BUNKER' && s.objectives[0].kind === 'primary' &&
+        s.objectives[0].x === 320 && s.objectives[0].y === 130 && s.objectives[0].hp === 3 && s.objectives[0].alive &&
+        s.objectives[1].id === 'DUMP' && s.objectives[1].kind === 'bonus' &&
+        s.objectives[1].x === 280 && s.objectives[1].y === 380 && s.objectives[1].hp === 2 && s.objectives[1].alive,
+        `objectives=${JSON.stringify(s.objectives.map((o) => [o.id, o.kind, o.hp]))}`)
 }
 
 // ---------- 2. inertia and hover (law 1: it drifts and settles) ----------
@@ -86,10 +97,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const gs = makeGame({ seed: 1 })
     hold(gs, { a: true }, 1)
     r.check('rack: one shell out, one shell fewer in the rack',
-        gs.rack === 17 && gs.shells.length === 1, `rack=${gs.rack} shells=${gs.shells.length}`)
+        gs.rack === 21 && gs.shells.length === 1, `rack=${gs.rack} shells=${gs.shells.length}`)
     hold(gs, { a: true }, 89) // held fire: the 9-tick cadence
     r.check('rack: 90 ticks of held fire spend exactly 10 shells',
-        gs.rack === 8, `rack=${gs.rack}`)
+        gs.rack === 12, `rack=${gs.rack}`)
     gs.rack = 0
     const shellsBefore = gs.shells.length
     gs.fx.length = 0
@@ -99,36 +110,98 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('rack: the click adds nothing to the sky', gs.shells.length <= shellsBefore)
 }
 
-// ---------- 7. the mast dies in exactly nine hits ----------
+// ---------- 7. the graph's kill laws (slice 3) ----------
+// The mast dies in nine hits — but the mast ALONE is a tickler, not a win:
+// the mission clears only when EVERY primary is down. The bunker is the
+// second primary; the dump is the bonus and answers to no law.
 {
+    // fire one shell and step to the exact tick it lands (the fuel bonus is
+    // paid on the kill tick — a held-fire loop would blur it by 5 fuel)
+    const shoot = (gs, getHp) => {
+        gs.fireCd = 0
+        hold(gs, { a: true }, 1)
+        const hp0 = getHp()
+        let g2 = 0
+        while (getHp() === hp0 && g2++ < 60) hold(gs, {}, 1)
+    }
     const gs = makeGame({ seed: 1 })
-    gs.fuel = 100 // the fixture tests the mast law, not the tank
+    gs.fuel = 100 // the fixture tests the graph law, not the tank
     gs.heli.x = 470
     gs.heli.y = 360 // 150 px south of the mast, facing north
     gs.heli.face = -Math.PI / 2
-    hold(gs, { a: true }, 1)
-    hold(gs, {}, 30) // let the shell walk downrange
+    shoot(gs, () => gs.mast.hp)
     r.check('mast: one shell, one hit — 9 down to 8, +25',
         gs.mast.hp === 8 && gs.score === 25, `hp=${gs.mast.hp} score=${gs.score}`)
     let guard = 0
-    while (gs.mast.alive && guard++ < 400) {
-        hold(gs, { a: true }, 1)
-        hold(gs, {}, 34) // the cadence: fire, let it land
-    }
-    r.check('mast: the ninth hit drops it — the phase turns to clear',
-        !gs.mast.alive && gs.mast.hp === 0 && gs.phase === 'clear', `hp=${gs.mast.hp} phase=${gs.phase}`)
+    let fuelAtKill = 0
+    while (gs.mast.alive && guard++ < 12) shoot(gs, () => (gs.mast.alive ? gs.mast.hp : -1))
+    fuelAtKill = Math.round(gs.fuel)
+    r.check('mast: the ninth hit drops it — but ONE primary is a tickler, not a win',
+        !gs.mast.alive && gs.mast.hp === 0 && gs.phase === 'play',
+        `hp=${gs.mast.hp} phase=${gs.phase}`)
+    r.check('graph: the tickler says so out loud (onemore)',
+        gs.fx.some((e) => e.t === 'chatter' && e.key === 'onemore') &&
+        gs.fx.some((e) => e.t === 'kill' && e.id === 'MAST'))
     r.check('mast: the kill pays 500 + the conservation bonus (2 per fuel unit)',
-        gs.score === 9 * 25 + 500 + Math.round(gs.fuel) * 2,
-        `score=${gs.score} fuel=${gs.fuel.toFixed(2)}`)
+        gs.score === 9 * 25 + 500 + fuelAtKill * 2,
+        `score=${gs.score} fuelAtKill=${fuelAtKill}`)
+    // now the bunker: 150 px north of the pad, three hits, and the LAST
+    // primary down turns the phase — MISSION COMPLETE for real
+    const bunker = gs.objectives[0]
+    gs.heli.x = 320; gs.heli.y = 280; gs.heli.vx = 0; gs.heli.vy = 0
+    gs.heli.face = -Math.PI / 2
+    const scoreAfterMast = gs.score
+    guard = 0
+    while (bunker.alive && guard++ < 12) shoot(gs, () => bunker.hp)
+    r.check('bunker: the third hit drops it — BOTH primaries down clears the mission',
+        !bunker.alive && bunker.hp === 0 && gs.phase === 'clear',
+        `hp=${bunker.hp} phase=${gs.phase}`)
+    r.check('bunker: the kill pays 400 on top of the mast\'s score',
+        gs.score === scoreAfterMast + 3 * 25 + 400, `score=${gs.score}`)
+    r.check('graph: the last kill says KILL (chatter edge)',
+        gs.fx.some((e) => e.t === 'chatter' && e.key === 'kill') &&
+        gs.fx.some((e) => e.t === 'kill' && e.id === 'BUNKER'))
     hold(gs, {}, 150)
-    r.check('mast: the banner runs, then MISSION COMPLETE',
+    r.check('graph: the banner runs, then MISSION COMPLETE',
         gs.phase === 'over' && gs.result === 'complete', `result=${gs.result}`)
+
+    // the mirror: the bunker ALONE is also a tickler — the mast still standing
+    {
+        const g2 = makeGame({ seed: 1 })
+        g2.fuel = 100
+        g2.heli.x = 320; g2.heli.y = 280; g2.heli.face = -Math.PI / 2
+        let gd = 0
+        while (g2.objectives[0].alive && gd++ < 12) shoot(g2, () => g2.objectives[0].hp)
+        r.check('graph: bunker-first is no shortcut — the mast still stands, phase stays play',
+            !g2.objectives[0].alive && g2.mast.alive && g2.mast.hp === 9 && g2.phase === 'play',
+            `bunker=${g2.objectives[0].hp} mastHp=${g2.mast.hp} phase=${g2.phase}`)
+        r.check('graph: and the tickler chatters there too (onemore)',
+            g2.fx.some((e) => e.t === 'chatter' && e.key === 'onemore'))
+    }
+    // the bonus answers to no law: the dump dies in two hits, pays 250, and
+    // the mission does not even notice (no tickler, no clear)
+    {
+        const g3 = makeGame({ seed: 1 })
+        g3.fuel = 100
+        g3.heli.x = 280; g3.heli.y = 530; g3.heli.face = -Math.PI / 2
+        let gd = 0
+        while (g3.objectives[1].alive && gd++ < 12) shoot(g3, () => g3.objectives[1].hp)
+        r.check('dump: two hits drop it — 250 paid, phase untouched',
+            !g3.objectives[1].alive && g3.objectives[1].hp === 0 && g3.phase === 'play' &&
+            g3.score === 2 * 25 + 250,
+            `hp=${g3.objectives[1].hp} phase=${g3.phase} score=${g3.score}`)
+        r.check('dump: the explosion has its own voice (dumpkill fx + chatter)',
+            g3.fx.some((e) => e.t === 'dumpkill') &&
+            g3.fx.some((e) => e.t === 'chatter' && e.key === 'dumpkill'))
+        r.check('dump: a bonus kill tickles nobody — mast and bunker still stand',
+            g3.mast.alive && g3.mast.hp === 9 && g3.objectives[0].alive && g3.objectives[0].hp === 3)
+    }
 }
 
 // ---------- 8. THE fuel budget (the issue's proof, both directions) ----------
 {
     // 8a. the direct route: nose north from the insertion point on the start
-    // tank — the mast is never reached and the crash comes for you. The
+    // tank — no primary is ever reached and the crash comes for you. The
     // pickets sit ≥150 px off this lane: the RWR must stay dark and no site
     // may launch — the direct route is a FUEL crash, nothing else touches it.
     const gs = makeGame({ seed: 1 })
@@ -141,30 +214,77 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('budget: the DIRECT route crashes dry — tank empty, mast untouched',
         gs.result === 'crash' && gs.fuel === 0 && gs.mast.hp === 9 && gs.mast.alive,
         `result=${gs.result} tick=${gs.tick} mastHp=${gs.mast.hp}`)
+    r.check('budget: and the direct route never touches the graph — bunker and dump stand',
+        gs.objectives.every((o) => o.alive) && gs.objectives[0].hp === 3 && gs.objectives[1].hp === 2,
+        `objectives=${JSON.stringify(gs.objectives.map((o) => [o.id, o.hp, o.alive]))}`)
     r.check('budget: and the pickets never even light the RWR on that lane',
         !rwrEver && gs.samLaunches === 0,
         `rwrEver=${rwrEver} launches=${gs.samLaunches}`)
 
-    // 8b. the planner's depot route: refuel at F1, kill the mast, FINISH WITH
-    // FUEL TO SPARE. The margin is pinned as a literal — the tank may not
-    // silently grow. Slice 2: the route now negotiates PICKET-1 — killed it
-    // from outside its envelope (zero launches: the discipline held) and left
-    // PICKET-2, the eastern picket, alone.
-    const demo = makeGame({ seed: 1 })
-    guard = 0
-    while (demo.phase !== 'over' && guard++ < 8000) step(demo, plan(demo))
-    const margin = demo.fuel
-    r.check('budget: the PLANNER clears the mission (depot route, seed 1)',
-        demo.result === 'complete' && !demo.mast.alive,
+    // 8b. the planner's canonical routes — every one FINISHES WITH FUEL TO
+    // SPARE, and the margins are pinned as literals: the tank may not
+    // silently grow, and neither may the rack. The graph's four proofs:
+    //   default   — negotiate PICKET-1, mast first, bunker second (the order
+    //               the nearest-primary rule picks)
+    //   bunker1st — the SECOND primary order: bunker first, mast second
+    //   slip      — evade: PICKET-1 slipped whole (alive at the end, zero
+    //               launches — the envelope was never entered)
+    //   bonus     — opts.bonus takes the DUMP: 5+2+9+3 = 19 of 22 shells
+    // The {bonus, evade} combination is NOT flown: the dump corridor IS
+    // PICKET-1's corridor, and a slip there is a committed wide arc the
+    // stateless planner cannot express (README: honest gaps).
+    const fly = (opts) => {
+        const g = makeGame({ seed: 1 })
+        let gd = 0
+        while (g.phase !== 'over' && gd++ < 8000) step(g, plan(g, opts))
+        return g
+    }
+    const bunk = (g) => g.objectives[0]
+    const dump = (g) => g.objectives[1]
+
+    const demo = fly()
+    r.check('budget: the PLANNER clears the mission (mast-first, seed 1)',
+        demo.result === 'complete' && !demo.mast.alive && !bunk(demo).alive,
         `result=${demo.result} tick=${demo.tick} score=${demo.score}`)
-    r.check('budget: and finishes with fuel to spare — margin pinned at 22..55',
-        margin >= 22 && margin <= 55, `margin=${margin.toFixed(2)} fuel left of 100`)
+    r.check('budget: mast-first finishes with fuel to spare — margin pinned at 6..12',
+        demo.fuel >= 6 && demo.fuel <= 12, `margin=${demo.fuel.toFixed(2)}`)
     r.check('budget: the depot was actually used (the sip happened)',
         demo.fx.some((e) => e.t === 'chatter' && e.key === 'refuel'))
-    r.check('budget: PICKET-1 is dust and the route never earned a launch',
-        !demo.sams[0].alive && demo.sams[0].hp === 0 && demo.samLaunches === 0 &&
-        demo.sams[1].alive,
+    r.check('budget: PICKET-1 negotiated from outside its envelope — zero launches',
+        !demo.sams[0].alive && demo.sams[0].hp === 0 && demo.samLaunches === 0 && demo.sams[1].alive,
         `p1=${demo.sams[0].hp} launches=${demo.samLaunches} p2alive=${demo.sams[1].alive}`)
+    r.check('budget: the rack paid exactly 5+9+3 = 17 (the dump was left alone)',
+        demo.rack === 5 && dump(demo).alive && dump(demo).hp === 2,
+        `rack=${demo.rack} dump=${dump(demo).hp}`)
+
+    const second = fly({ first: 'BUNKER' })
+    r.check('budget: the SECOND primary order clears too (bunker-first)',
+        second.result === 'complete' && !bunk(second).alive && !second.mast.alive,
+        `result=${second.result} tick=${second.tick} score=${second.score}`)
+    r.check('budget: bunker-first finishes with fuel to spare — margin pinned at 13..19',
+        second.fuel >= 13 && second.fuel <= 19, `margin=${second.fuel.toFixed(2)}`)
+    r.check('budget: the order is the player\'s — same rack spend, same quiet envelope',
+        second.rack === 5 && second.samLaunches === 0 && second.sams[1].alive,
+        `rack=${second.rack} launches=${second.samLaunches}`)
+
+    const slip = fly({ evade: true })
+    r.check('budget: the slip route clears — both primaries down, PICKET-1 WHOLE',
+        slip.result === 'complete' && slip.sams[0].alive && slip.sams[0].hp === 5,
+        `result=${slip.result} p1=${slip.sams[0].hp}/${slip.sams[0].alive}`)
+    r.check('budget: the slip never earned a launch — the envelope was never entered',
+        slip.samLaunches === 0 && !slip.rwr, `launches=${slip.samLaunches} rwr=${slip.rwr}`)
+    r.check('budget: slipping pays — 12 shells (9+3), margin pinned at 30..37',
+        slip.rack === 10 && slip.fuel >= 30 && slip.fuel <= 37,
+        `rack=${slip.rack} margin=${slip.fuel.toFixed(2)}`)
+
+    const greedy = fly({ bonus: true })
+    r.check('budget: the bonus route clears the WHOLE graph — dump + both primaries',
+        greedy.result === 'complete' && !dump(greedy).alive && !bunk(greedy).alive && !greedy.mast.alive,
+        `result=${greedy.result} tick=${greedy.tick} score=${greedy.score}`)
+    r.check('budget: the bonus fits — 5+2+9+3 = 19 shells, rack lands on 3',
+        greedy.rack === 3 && greedy.samLaunches === 0, `rack=${greedy.rack} launches=${greedy.samLaunches}`)
+    r.check('budget: and still finishes with fuel to spare — margin pinned at 7..13',
+        greedy.fuel >= 7 && greedy.fuel <= 13, `margin=${greedy.fuel.toFixed(2)}`)
 }
 
 // ---------- 9. determinism: seed + pads => identical hashes ----------

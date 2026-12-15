@@ -46,7 +46,7 @@ const GLYPH_SRC = {
     9: '###/#.#/###/..#/###',
     ' ': '.../.../.../.../...', '.': '.../.../.../.../.#.', ',': '.../.../.../##./#..',
     ':': '.../.#./.../.#./...', '!': '.#./.#./.#./.../.#.', '?': '###/..#/.#./.../.#.',
-    "'": '.#./.#./.../.../...', '-': '.../.../###/.../...', '+': '.../.#./###/.#./...',
+    "'": '.#./.#./.../.../...', '-': '.../.../###/.../...', '—': '.../.../###/.../...', '+': '.../.#./###/.#./...',
     '/': '..#/..#/.#./#../#..', '%': '#.#/..#/.#./#../#.#',
 }
 const GLYPHS = {}
@@ -317,6 +317,7 @@ export function paintWorld(ctx, s, tick, cam, terrain) {
     ctx.drawImage(terrain, cam.x, cam.y, W, H, 0, 0, W, H)
     drawDepotGlow(ctx, s, tick, cam)
     drawMast(ctx, s, tick, cam)
+    drawObjectives(ctx, s, tick, cam)
     drawSams(ctx, s, tick, cam)
     drawShells(ctx, s, cam)
     drawMissiles(ctx, s, cam)
@@ -555,6 +556,163 @@ function drawMast(ctx, s, tick, cam) {
     }
 }
 
+// ------------------------------------------------------- the graph (s3) ----
+// The objective graph's two ground sites, drawn to the same law as the mast
+// and the pickets: the sun is south-west, the shadow sits north-east, and
+// damage writes itself on the compound (scorch → flame → ruin). The BUNKER
+// is a dugout command post — concrete, sandbagged on the basin side, a comms
+// whip that blinks because command posts talk. The DUMP is an ammo depot —
+// drums under a sandbag revetment, and when it dies it cooks off: that is
+// what ammo dumps do, and the bonus is allowed to be loud.
+function drawObjectives(ctx, s, tick, cam) {
+    for (const o of s.objectives) {
+        const sx = o.x - cam.x, sy = o.y - cam.y
+        if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) continue
+        if (o.id === 'BUNKER') drawBunker(ctx, o, sx, sy, tick)
+        else drawDump(ctx, o, sx, sy, tick)
+    }
+}
+
+function drawBunker(ctx, o, sx, sy, tick) {
+    if (!o.alive) {
+        // the ruin: a collapsed slab, bent rebar, a hot center still breathing
+        ctx.fillStyle = 'rgba(30,18,4,0.22)'
+        ctx.beginPath()
+        ctx.ellipse(sx + 7, sy - 5, 17, 10, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = P.concreteShade
+        ctx.fillRect(sx - 12, sy - 6, 9, 7)
+        ctx.fillRect(sx + 2, sy - 2, 8, 6)
+        ctx.fillStyle = P.rockDark
+        ctx.fillRect(sx - 4, sy + 3, 6, 4)
+        ctx.fillRect(sx + 6, sy - 8, 4, 3)
+        ctx.strokeStyle = P.steelDark
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(sx - 2, sy - 4)
+        ctx.lineTo(sx + 5, sy - 12)
+        ctx.moveTo(sx + 3, sy + 2)
+        ctx.lineTo(sx + 9, sy - 5)
+        ctx.stroke()
+        ctx.fillStyle = (tick % 16) < 8 ? P.fire2 : P.fire3
+        ctx.fillRect(sx - 1, sy - 2, 3, 2)
+        return
+    }
+    // the shadow (the sun is south-west: it sits north-east, the law)
+    ctx.fillStyle = 'rgba(30,18,4,0.22)'
+    ctx.beginPath()
+    ctx.ellipse(sx + 8, sy - 6, 18, 10, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // the dugout: a concrete slab, sandbagged on the south face — the side
+    // the basin opens, the side the ship comes in on
+    ctx.fillStyle = P.concreteShade
+    ctx.beginPath()
+    ctx.arc(sx, sy, 16, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = P.concrete
+    ctx.fillRect(sx - 11, sy - 9, 22, 16)
+    ctx.fillStyle = P.paint
+    ctx.fillRect(sx - 11, sy - 9, 22, 2)
+    for (let i = 0; i < 5; i++) {
+        const a = Math.PI * (0.15 + (i / 4) * 0.7)
+        ctx.fillStyle = i % 2 ? P.sandShade : P.sandDeep
+        ctx.beginPath()
+        ctx.arc(sx + Math.cos(a) * 15, sy + Math.sin(a) * 15, 3, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    // the firing slit: dark, facing the basin
+    ctx.fillStyle = '#1a1408'
+    ctx.fillRect(sx - 6, sy + 4, 12, 3)
+    // the comms whip: it blinks, because everything that commands animates
+    ctx.strokeStyle = P.steelDark
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(sx + 6, sy - 8)
+    ctx.lineTo(sx + 9, sy - 20)
+    ctx.stroke()
+    const on = (tick % 36) < 18
+    ctx.fillStyle = on ? P.beacon : '#701818'
+    ctx.fillRect(sx + 8, sy - 22, 2, 2)
+    if (on) {
+        ctx.fillStyle = 'rgba(240,48,48,0.22)'
+        ctx.fillRect(sx + 6, sy - 24, 6, 6)
+    }
+    // damage writes itself on the compound
+    if (o.hp <= 2) {
+        ctx.fillStyle = 'rgba(40,26,10,0.4)'
+        ctx.fillRect(sx - 8, sy - 6, 6, 4)
+        ctx.fillRect(sx + 3, sy - 2, 5, 4)
+    }
+    if (o.hp <= 1 && (tick % 12) < 6) {
+        ctx.fillStyle = P.fire2
+        ctx.fillRect(sx - 3, sy - 4, 3, 3)
+        ctx.fillRect(sx + 5, sy + 1, 2, 2)
+    }
+}
+
+function drawDump(ctx, o, sx, sy, tick) {
+    if (!o.alive) {
+        // cooked off: blackened drums, twisteds, embers still walking
+        ctx.fillStyle = 'rgba(30,18,4,0.25)'
+        ctx.beginPath()
+        ctx.ellipse(sx + 6, sy - 5, 15, 9, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = P.drumDark
+        ctx.fillRect(sx - 10, sy - 2, 6, 7)
+        ctx.fillStyle = P.rockDark
+        ctx.fillRect(sx + 1, sy + 2, 7, 4)
+        ctx.fillRect(sx - 3, sy - 7, 5, 4)
+        ctx.strokeStyle = P.steelDark
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(sx - 6, sy + 4)
+        ctx.lineTo(sx + 4, sy - 6)
+        ctx.stroke()
+        for (let i = 0; i < 3; i++) {
+            if ((tick + i * 5) % 14 < 7) {
+                ctx.fillStyle = i % 2 ? P.fire2 : P.fire3
+                ctx.fillRect(sx - 5 + i * 5, sy - 1 - (i % 2), 2, 2)
+            }
+        }
+        return
+    }
+    // the shadow (north-east, the law)
+    ctx.fillStyle = 'rgba(30,18,4,0.22)'
+    ctx.beginPath()
+    ctx.ellipse(sx + 6, sy - 5, 15, 9, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // the revetment: sandbags on the north arc, the open side to the south —
+    // where the drums throw when they cook
+    for (let i = 0; i < 6; i++) {
+        const a = Math.PI * (1.05 + (i / 5) * 0.9)
+        ctx.fillStyle = i % 2 ? P.sandShade : P.sandDeep
+        ctx.beginPath()
+        ctx.arc(sx + Math.cos(a) * 14, sy + Math.sin(a) * 14, 3, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    // the cargo: red drums and a crated stack
+    ctx.fillStyle = P.drum
+    ctx.fillRect(sx - 9, sy - 6, 7, 9)
+    ctx.fillStyle = P.drumDark
+    ctx.fillRect(sx - 9, sy - 6, 7, 2)
+    ctx.fillStyle = P.drum
+    ctx.fillRect(sx - 1, sy - 2, 7, 9)
+    ctx.fillStyle = P.drumDark
+    ctx.fillRect(sx - 1, sy - 2, 7, 2)
+    ctx.fillStyle = P.sandDeep
+    ctx.fillRect(sx - 4, sy + 4, 8, 5)
+    ctx.strokeStyle = P.rockDark
+    ctx.lineWidth = 1
+    ctx.strokeRect(sx - 4, sy + 4, 8, 5)
+    // damage: one drum scorched, a flame walks it
+    if (o.hp <= 1 && (tick % 12) < 6) {
+        ctx.fillStyle = 'rgba(40,26,10,0.45)'
+        ctx.fillRect(sx - 9, sy - 6, 7, 4)
+        ctx.fillStyle = P.fire2
+        ctx.fillRect(sx - 6, sy - 8, 3, 3)
+    }
+}
+
 function drawShells(ctx, s, cam) {
     for (const sh of s.shells) {
         const sx = sh.x - cam.x, sy = sh.y - cam.y
@@ -683,12 +841,31 @@ export function paintHud(ctx, s, ticker) {
         drawTextSh(ctx, ticker.msg, 6, 214, 1, P.amber)
         ctx.globalAlpha = 1
     } else {
-        const obj = s.mast.alive ? 'OBJECTIVE: DESTROY THE RELAY MAST' : 'MAST DOWN'
+        // the graph's standing order (slice 3): BOTH primaries, in whatever
+        // order the player owns. The longest line ends at x≈143 — clear of
+        // the RWR at 254 and the plate strip at 287.
+        const bunk = s.objectives.find((o) => o.id === 'BUNKER')
+        const obj = !s.mast.alive && !bunk.alive ? 'BASIN CLEAR — BOTH PRIMARIES DOWN'
+            : s.mast.alive && bunk.alive ? 'OBJECTIVE: MAST + BUNKER — BOTH'
+            : s.mast.alive ? 'OBJECTIVE: KNOCK THE MAST DOWN' : 'OBJECTIVE: KNOCK THE BUNKER DOWN'
         drawText(ctx, obj, 6, 214, 1, P.textDim)
     }
-    // the mast's remaining plate, right of the ticker
-    const plate = s.mast.alive ? `MAST ${s.mast.hp}` : 'DOWN'
-    drawText(ctx, plate, W - 6 - textWidth(plate, 1), 214, 1, s.mast.alive ? P.textDim : P.fire2)
+    // the graph plate (slice 3): live hp of all three ground sites, right of
+    // the ticker — M mast, B bunker, D dump. An X burns in fire color: that
+    // one is dust. The strip is 27 px wide (287..313); the RWR lamp ends at
+    // 276 — this is the only slot that cannot collide.
+    const segs = [
+        ['M', s.mast],
+        ['B', s.objectives.find((o) => o.id === 'BUNKER')],
+        ['D', s.objectives.find((o) => o.id === 'DUMP')],
+    ]
+    let px = W - 6
+    for (let i = segs.length - 1; i >= 0; i--) {
+        const str = `${segs[i][0]}${segs[i][1].alive ? segs[i][1].hp : 'X'}`
+        px -= textWidth(str, 1)
+        drawText(ctx, str, px, 214, 1, segs[i][1].alive ? P.textDim : P.fire2)
+        px -= 3
+    }
 
     // RWR — the warning receiver, left of the plate: the lamp blinks while
     // any picket has the ship on radar (a lock lit, or a missile in the air).
@@ -702,10 +879,26 @@ export function paintHud(ctx, s, ticker) {
 
 // the edge arrow — the basin is bigger than the screen, and the objective
 // is marked the way base marks it: an amber chevron at the screen's edge.
+// The graph (slice 3): base marks the nearest ALIVE primary — the mast or
+// the bunker — and the depot only when the tank says so. All primaries down:
+// there is nothing left to mark.
 export function paintObjectiveArrow(ctx, s, cam) {
     const h = s.heli
-    const target = s.fuel < 65 && Math.hypot(h.x - MAP.depot.x, h.y - MAP.depot.y) > CFG.DEPOT_R
-        ? MAP.depot : MAP.mast
+    let target = null
+    if (s.fuel < 65 && Math.hypot(h.x - MAP.depot.x, h.y - MAP.depot.y) > CFG.DEPOT_R) {
+        target = MAP.depot
+    } else {
+        const cands = []
+        if (s.mast.alive) cands.push(MAP.mast)
+        for (const o of s.objectives) {
+            if (o.kind === 'primary' && o.alive) cands.push(o)
+        }
+        if (cands.length) {
+            target = cands.reduce((best, c) =>
+                Math.hypot(c.x - h.x, c.y - h.y) < Math.hypot(best.x - h.x, best.y - h.y) ? c : best)
+        }
+    }
+    if (!target) return
     const tx = target.x - cam.x, ty = target.y - cam.y
     if (tx > 8 && tx < W - 8 && ty > 8 && ty < H - 8) return // on screen: no arrow
     const hx = h.x - cam.x, hy = h.y - cam.y
