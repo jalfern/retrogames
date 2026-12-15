@@ -1329,6 +1329,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             const p = AMB.walkerPose(i, t), q = AMB.walkerPose(i, t)
             if (!(Math.abs(p.x) <= 48 && Math.abs(p.z) <= 48)) inB = false
             if (p.y !== parkHeight(p.x, p.z)) seated = false
+            if (!Number.isFinite(p.phase)) det = false
             if (JSON.stringify(p) !== JSON.stringify(q)) det = false
         }
         ok('walkers exist, stay inside the walls and sit exactly on the ridden surface (#3964 finding 7)',
@@ -1344,6 +1345,20 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         })
         ok('people do their rounds, they do not drift: every circuit doubles back (heading reverses by pi each leg)',
             reversals === AMB.WALKERS.length, `${reversals}/${AMB.WALKERS.length}`)
+    }
+    {
+        // #7800 item 2 — the wardrobes are data, so the zero-randomness law
+        // covers them: every field in-palette, hats from the declared kinds,
+        // builds inside human range, one wardrobe per circuit.
+        const LK = AMB.WALKER_LOOKS
+        const inPal = LK.length === AMB.WALKERS.length && LK.every(l =>
+            AMB.SKIN_TONES.includes(l.skin) && AMB.PANT_HUES.includes(l.pants) &&
+            AMB.SHOE_HUES.includes(l.shoe) && AMB.HAIR_HUES.includes(l.hair) &&
+            AMB.HAT_HUES.includes(l.hatHue) && AMB.HAT_KINDS.includes(l.hat) &&
+            (l.jacket === null || AMB.JACKET_HUES.includes(l.jacket)) &&
+            l.height >= 0.95 && l.height <= 1.08 && l.build >= 0.92 && l.build <= 1.08)
+        ok('the plaza people wear clothes, not placeholders: every wardrobe in-palette, deterministic from the index hash, human build range (#7800 item 2)',
+            inPal, `${LK.length} wardrobes`)
     }
     {
         const laneAvg = { f: [], r: [] }
