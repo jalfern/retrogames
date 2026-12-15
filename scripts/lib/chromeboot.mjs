@@ -63,6 +63,8 @@ function writeMode(mode, nowS = Math.floor(Date.now() / 1000)) {
 
 // Launch with the ladder. Throws the LAST attempt's error when every mode
 // fails. Never process.exit here — callers own the failure UX.
+export const MUTE_ARGS = process.env.SHOT_AUDIO === '1' ? [] : ['--mute-audio']
+
 export async function launchChrome({ channel, headless = true, extraArgs = [], quiet = false } = {}) {
     const ch = channel ?? (process.env.SHOT_CHANNEL || 'chrome')
     const ciArgs = process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : []
@@ -70,6 +72,9 @@ export async function launchChrome({ channel, headless = true, extraArgs = [], q
     const frameArgs = [
         '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
         '--disable-renderer-backgrounding',
+        // #7792: test browsers must not play game audio through the machine's speakers. --mute-audio only
+        // silences the output device (the Web Audio graph still runs); SHOT_AUDIO=1 opts a run back in.
+        ...MUTE_ARGS,
     ]
     const { chromium } = await import('playwright-core')
     let lastErr = null
@@ -106,6 +111,9 @@ export async function launchPersistentChrome({ userDataDir, channel, headless = 
     const frameArgs = [
         '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
         '--disable-renderer-backgrounding',
+        // #7792: test browsers must not play game audio through the machine's speakers. --mute-audio only
+        // silences the output device (the Web Audio graph still runs); SHOT_AUDIO=1 opts a run back in.
+        ...MUTE_ARGS,
     ]
     const { chromium } = await import('playwright-core')
     let lastErr = null
