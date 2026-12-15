@@ -17,13 +17,15 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'SEVEN COURTS — ONE HOUR, NO LIVES',
+    'NINE COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
     'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
     'THE GUARD WINDS UP BEFORE HE STRIKES — ↑ BLOCKS, X STRIKES BACK',
     'WALK INTO THE GLASS — THE FAR SIDE TAKES YOU, ONCE PER COURT',
     'IN THE LAIR YOUR SHADOW RE-ENACTS YOU — STOP MOVING AND IT CATCHES UP',
+    'THE MOUSE HOLDS THE BUTTON — THE DOOR ANSWERS THE HOLDING, NOT THE STEP',
+    "THE CHOMPER'S JAWS SNAP ON A SCHEDULE — CROSS ON THE UP WINDOW",
     'PRESS ANY KEY TO START',
 ]
 
@@ -35,6 +37,7 @@ const DEATH_WHY = {
     guard: 'CUT DOWN AT THE POST',
     poison: 'THE BLUE FLASK WAS POISON',   // stage 3 slice 1 of #7243
     shadow: 'CAUGHT BY YOUR OWN SHADOW',   // stage 4 slice 2 of #7243
+    chomper: 'THE JAWS CAME DOWN',   // stage 4 slice 3 of #7243
 }
 
 const PrinceOfPersiaExGame = () => {
@@ -206,6 +209,14 @@ const PrinceOfPersiaExGame = () => {
                 else if (ev.type === 'shadowDrink') audioController.playSweep(110, 150, 0.06, 'triangle', 0.035)
                 else if (ev.type === 'shadowDown') audioController.playSweep(200, 60, 0.3, 'sawtooth', 0.06)
                 else if (ev.type === 'merge') { audioController.playSweep(110, 220, 0.5, 'triangle', 0.1); audioController.playTone(660, 0.22, 'sine', 0.05) }
+                // stage 4 slice 3: the mouse's squeak (the rebuild's, kept
+                // small), the chomper's warn whine up and its snap — the
+                // rebuild's three voices — and the gate answering / falling back
+                else if (ev.type === 'mouse') { audioController.playTone(980, 0.05, 'square', 0.08); audioController.playNoise(0.025, 0.05) }
+                else if (ev.type === 'chompWarn') audioController.playSweep(220, 880, 0.34, 'sawtooth', 0.045)
+                else if (ev.type === 'chomp') { audioController.playNoise(0.06, 0.26); audioController.playTone(170, 0.07, 'square', 0.2); audioController.playSweep(240, 60, 0.42, 'sawtooth', 0.15) }
+                else if (ev.type === 'gate') { audioController.playNoise(0.18, 0.09); audioController.playSweep(90, 180, 0.4, 'triangle', 0.09) }
+                else if (ev.type === 'gateShut') { audioController.playSweep(180, 70, 0.3, 'triangle', 0.06); audioController.playNoise(0.1, 0.07) }
                 // the duel (stage 2b): the guard's growl, his wind-up's rising
                 // tension, the parry's clang, steel on steel, and the fall
                 else if (ev.type === 'guardAlert') audioController.playTone(170, 0.1, 'square', 0.09)
@@ -326,7 +337,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('ALL SEVEN COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('ALL NINE COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)
@@ -383,6 +394,10 @@ const PrinceOfPersiaExGame = () => {
                     // (the visual harness freezes the frame on the merge beat)
                     merged: g.merged,
                     shadowX: g.shadow ? +g.shadow.x.toFixed(1) : null,
+                    // stage 4 slice 3: the button court's gate and the mouse for
+                    // the browser driver (the door answers the holding)
+                    gate: +g.gateOpen.toFixed(2),
+                    mouse: g.mouse ? { held: g.mouse.onButton, x: +g.mouse.x.toFixed(1) } : null,
                     // stage 3 slice 2: the room the camera is locked to
                     room: g.room,
                     // #7573: the bed the moment wants (null = silence) — the

@@ -8,7 +8,7 @@
 // Nothing here feeds the sim; the determinism law is untouched (every wobble
 // is tick arithmetic, no Math.random in anything that reaches state()).
 
-import { CFG } from './sim.js'
+import { CFG, chompDown } from './sim.js'
 import { ROOM_W } from './levels.js'
 import { JOINTS, sampleClip } from './anim.js'
 
@@ -592,6 +592,151 @@ function drawBanners(ctx, g, camX) {
     ctx.restore()
 }
 
+// ---- the princess's mouse, the raise button and the chomper (stage 4 slice 3
+// of #7243): the court's smallest citizen, the plate that answers the holding,
+// and the scheduled blade. All three read at a glance: the mouse runs (gait is
+// tick arithmetic), the plate sinks under a holder, the teeth are open on the
+// up window and snapped shut on chompDown — with the warn's tremor leading the
+// snap by CHOMP_WARN_LEAD, so the schedule is heard before it is seen.
+
+function drawMouse(ctx, g) {
+    const m = g.mouse
+    if (!m) return
+    const x = m.x
+    const y = m.y                       // feet: the bottom of the walk-row cell
+    const run = !m.onButton
+    const ph = g.tick * 0.45            // the gait — tick arithmetic, never random
+    ctx.save()
+    // the tail — a thin curve trailing the body, lifted while running
+    ctx.strokeStyle = '#8a7a68'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.moveTo(x - m.dir * 6, y - 4)
+    ctx.quadraticCurveTo(x - m.dir * 11, y - 6 - (run ? 3 : 0), x - m.dir * 13, y - 3 - (run ? 5 : 2))
+    ctx.stroke()
+    // the legs — two strokes alternating while running, still on the button
+    ctx.strokeStyle = '#6a5a4c'
+    ctx.lineWidth = 1.6
+    const l1 = run ? Math.sin(ph) * 2.4 : 0
+    const l2 = run ? Math.sin(ph + Math.PI) * 2.4 : 0
+    ctx.beginPath()
+    ctx.moveTo(x - 3, y - 3); ctx.lineTo(x - 3 + l1, y)
+    ctx.moveTo(x + 3, y - 3); ctx.lineTo(x + 3 + l2, y)
+    ctx.stroke()
+    // the body — a low rounded blob with a cream belly, the head carried low
+    ctx.fillStyle = '#9a8a76'
+    ctx.beginPath()
+    ctx.ellipse(x, y - 5, 7, 4.4, m.dir > 0 ? -0.12 : 0.12, 0, 6.283)
+    ctx.fill()
+    ctx.fillStyle = '#c9bba6'
+    ctx.beginPath()
+    ctx.ellipse(x + m.dir * 1.5, y - 3.6, 4.2, 2.2, 0, 0, 6.283)
+    ctx.fill()
+    // the head, the ear and the eye — a princess's mouse: small and clean
+    ctx.fillStyle = '#9a8a76'
+    ctx.beginPath()
+    ctx.arc(x + m.dir * 6.4, y - 6.4, 3, 0, 6.283)
+    ctx.fill()
+    ctx.fillStyle = '#7a6a58'
+    ctx.beginPath()
+    ctx.arc(x + m.dir * 5.2, y - 9, 1.7, 0, 6.283)
+    ctx.fill()
+    ctx.fillStyle = '#1a1410'
+    ctx.beginPath()
+    ctx.arc(x + m.dir * 7.6, y - 6.8, 0.8, 0, 6.283)
+    ctx.fill()
+    ctx.restore()
+}
+
+function drawButton(ctx, g) {
+    const k = g.level.button
+    if (!k) return
+    const x = (k.c + 0.5) * T
+    const y = (k.r + 1) * T             // the floor line under the cell
+    const p = g.p
+    const held = (g.mouse && g.mouse.onButton) ||
+        (Math.floor(p.x / T) === k.c && Math.floor((p.y - 1) / T) === k.r && p.state !== 'dying')
+    const sink = held ? 2 : 0
+    ctx.save()
+    // the gate answers the holding — a faint warm breath while it climbs
+    if (g.gateOpen > 0) {
+        const glow = ctx.createRadialGradient(x, y - 4, 2, x, y - 4, 34)
+        glow.addColorStop(0, `rgba(255,200,106,${0.10 * g.gateOpen})`)
+        glow.addColorStop(1, 'rgba(255,200,106,0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(x - 34, y - 38, 68, 68)
+    }
+    // the socket — a dark ring in the floor the plate lives in
+    ctx.fillStyle = PAL.mortar
+    ctx.beginPath()
+    ctx.ellipse(x, y - 1.5, 16, 5, 0, 0, 6.283)
+    ctx.fill()
+    // the plate — warm stone, sunk while a holder stands on it
+    ctx.fillStyle = held ? '#6a6480' : '#8d87a8'
+    ctx.beginPath()
+    ctx.ellipse(x, y - 3.5 + sink, 13, 4, 0, 0, 6.283)
+    ctx.fill()
+    ctx.fillStyle = held ? '#575170' : '#a49ec0'
+    ctx.beginPath()
+    ctx.ellipse(x, y - 4.5 + sink, 9, 2.6, 0, 0, 6.283)
+    ctx.fill()
+    ctx.restore()
+}
+
+function drawChomps(ctx, g) {
+    for (const ch of g.chomps) {
+        const x = ch.c * T
+        const yTop = ch.r * T           // the cell's top — the lintel line
+        const yBot = (ch.r + 1) * T     // the floor line
+        const ph = (g.tick + ch.phase) % CFG.CHOMP_PERIOD
+        const down = chompDown(g, ch)
+        const warn = !down && ph >= CFG.CHOMP_WAIT - CFG.CHOMP_WARN_LEAD && ph < CFG.CHOMP_WAIT
+        // tooth length by state: open 5, the warn's tremor 12, snapped 24 —
+        // snapped teeth interlock (the upper row offset from the lower), so
+        // the closed cell reads as one snapped jaw, not two rows of cones
+        const len = down ? 24 : warn ? 12 + Math.sin(g.tick * 1.7) * 1.5 : 5
+        const shake = warn ? Math.sin(g.tick * 2.3 + ch.c) * 0.8 : 0
+        ctx.save()
+        ctx.translate(shake, 0)
+        // the lintel — the stone frame the upper teeth hang from (decoration;
+        // the timing is the law)
+        ctx.fillStyle = PAL.stoneDark
+        ctx.fillRect(x + 2, yTop - 4, T - 4, 6)
+        ctx.fillStyle = PAL.mortar
+        ctx.fillRect(x + 2, yTop + 1, T - 4, 1.5)
+        // the upper teeth — hang from the lintel, bone-white on the snap
+        ctx.fillStyle = down ? '#c9c2d8' : '#8d87a8'
+        for (let i = 0; i < 4; i++) {
+            const tx = x + 8 + i * 10
+            ctx.beginPath()
+            ctx.moveTo(tx, yTop + 2)
+            ctx.lineTo(tx + 4.5, yTop + 2 + len)
+            ctx.lineTo(tx + 9, yTop + 2)
+            ctx.closePath()
+            ctx.fill()
+        }
+        // the lower teeth — rise from the floor, offset so they interlock
+        ctx.fillStyle = down ? '#b8b0cc' : '#7d7798'
+        for (let i = 0; i < 4; i++) {
+            const tx = x + 13 + i * 10
+            ctx.beginPath()
+            ctx.moveTo(tx, yBot)
+            ctx.lineTo(tx + 4.5, yBot - len)
+            ctx.lineTo(tx + 9, yBot)
+            ctx.closePath()
+            ctx.fill()
+        }
+        // the sockets — where the teeth live at rest, so the trap reads even
+        // on the open window (two dark notches in the floor)
+        if (!down) {
+            ctx.fillStyle = PAL.mortar
+            ctx.fillRect(x + 6, yBot - 2, 6, 2)
+            ctx.fillRect(x + T - 12, yBot - 2, 6, 2)
+        }
+        ctx.restore()
+    }
+}
+
 function drawDoor(ctx, g, camX) {
     const e = g.level.exit
     ctx.save()
@@ -599,9 +744,13 @@ function drawDoor(ctx, g, camX) {
     const x = e.c * T
     const y = e.r * T
     const pulse = 0.8 + 0.2 * Math.sin(g.tick * 0.04)
+    // stage 4 slice 3: the button court's door is barred until the gate is up —
+    // the glow stays dim and iron bars ride the gate's climb down into the floor
+    const barred = !!g.level.button && g.gateOpen < CFG.GATE_OPEN
+    const dim = barred ? 0.25 : 1
     // the way out: a warm arch of light in the dark stone
     const glow = ctx.createRadialGradient(x + T / 2, y + T * 0.4, 6, x + T / 2, y + T * 0.4, 90)
-    glow.addColorStop(0, `rgba(255,200,106,${0.22 * pulse})`)
+    glow.addColorStop(0, `rgba(255,200,106,${0.22 * pulse * dim})`)
     glow.addColorStop(1, 'rgba(255,200,106,0)')
     ctx.fillStyle = glow
     ctx.fillRect(x + T / 2 - 90, y + T * 0.4 - 90, 180, 180)
@@ -613,7 +762,7 @@ function drawDoor(ctx, g, camX) {
     ctx.lineTo(x + T - 6, y + T)
     ctx.closePath()
     ctx.fill()
-    ctx.fillStyle = `rgba(255,200,106,${0.5 * pulse})`
+    ctx.fillStyle = `rgba(255,200,106,${0.5 * pulse * (barred ? 0.3 : 1)})`
     ctx.beginPath()
     ctx.moveTo(x + 12, y + T)
     ctx.lineTo(x + 12, y + 18)
@@ -621,6 +770,19 @@ function drawDoor(ctx, g, camX) {
     ctx.lineTo(x + T - 12, y + T)
     ctx.closePath()
     ctx.fill()
+    // the bars — they sink into the sill as the gate answers (rise 0..1)
+    if (barred) {
+        const rise = g.gateOpen / CFG.GATE_OPEN
+        const bh = (T - 12) * (1 - rise)
+        ctx.fillStyle = PAL.armor
+        for (let i = 0; i < 3; i++) {
+            ctx.fillRect(x + 13 + i * 11, y + T - bh, 4, bh)
+        }
+        if (bh > 6) {
+            ctx.fillStyle = PAL.armorShade
+            ctx.fillRect(x + 11, y + T - bh, T - 22, 2.5)
+        }
+    }
     ctx.restore()
 }
 
@@ -1053,6 +1215,11 @@ export function drawScene(ctx, g, a, opts = {}) {
     // the lair's shadow rides under the actors: it is the prince's own
     // silhouette, so it belongs beneath him in the order of the world
     drawShadowFigure(ctx, g)
+    // stage 4 slice 3: the button plate is floor furniture (under the actors);
+    // the mouse is the court's smallest citizen; the chomper's jaws ride over
+    // everything — when they snap, they snap over the prince too
+    drawButton(ctx, g)
+    drawMouse(ctx, g)
     if (opts.guardAnims) {
         // one anim controller per guard; a frame can race a court swap (the
         // controller array is rebuilt in update, draw may run first) — skip
@@ -1062,6 +1229,7 @@ export function drawScene(ctx, g, a, opts = {}) {
         }
     }
     drawPrinceAt(ctx, g, a)
+    drawChomps(ctx, g)
     ctx.restore()
     // the room flip's stone slabs (stage 3 slice 2): screen-space, they close
     // from the edges over 6 ticks, the camera cuts under full cover, and they
