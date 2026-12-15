@@ -22,6 +22,9 @@ import {
     CHAIN, WEAPON, NOTCHES, SCROLL,
     POD_COUNT, POD_TRAIL, POD_K, POD_D,
     CAPSULE_X, CAPSULE_Y, CAPSULE2_X, CAPSULE2_Y,
+    CAPSULE3_X, CAPSULE3_Y, CAPSULE4_X, CAPSULE4_Y,
+    BEAM_SPEED, BEAM_W, BEAM_H,
+    BOMB_START, BOMB_INVULN, BOMB_FLASH, SHIELD_INVULN,
     CAPSULE_SCORE, SHRINE_X, SHRINE_HP, SHRINE_SCORE,
     TRIGGER_DX, TELL_TICKS, OPEN_TICKS, CLOSE_TICKS, SHOT_AT,
     MISSILE_HOME, GATE_BONUS, RESPAWN_INVULN, DEATH_TICKS,
@@ -54,20 +57,26 @@ r.check('the guns fire every 8 ticks', FIRE_CD === 8, `cd=${FIRE_CD}`)
 // ---- the laws, as data (literal) -----------------------------------------
 r.check('the speed bar carries three notches, SLOW/CRUISE/FAST', NOTCHES.length === 3 && NOTCHES[0] === 'SLOW' && NOTCHES[1] === 'CRUISE' && NOTCHES[2] === 'FAST', NOTCHES.join('/'))
 r.check('the notches scroll the world at 0.6 / 1.2 / 2.0 px per tick', SCROLL[0] === 0.6 && SCROLL[1] === 1.2 && SCROLL[2] === 2.0, SCROLL.join('/'))
-r.check('the chain is gun → missile → pods, and the pods rung still flies the missile',
-    CHAIN.length === 3 && CHAIN[0] === 'gun' && CHAIN[1] === 'missile' && CHAIN[2] === 'pods' &&
-    WEAPON[0] === 'gun' && WEAPON[1] === 'missile' && WEAPON[2] === 'missile',
+r.check('the chain is gun → missile → pods → shield → beam, and the pods rung still flies the missile',
+    CHAIN.length === 5 && CHAIN[0] === 'gun' && CHAIN[1] === 'missile' && CHAIN[2] === 'pods' && CHAIN[3] === 'shield' && CHAIN[4] === 'beam' &&
+    WEAPON[0] === 'gun' && WEAPON[1] === 'missile' && WEAPON[2] === 'missile' && WEAPON[3] === 'missile' && WEAPON[4] === 'beam',
     CHAIN.join(' → '))
 r.check('the pod spring: two pods, 14px links, K=0.12, critically damped D=2√K',
     POD_COUNT === 2 && POD_TRAIL === 14 && POD_K === 0.12 && Math.abs(POD_D - 2 * Math.sqrt(0.12)) < 1e-12,
     `n=${POD_COUNT} trail=${POD_TRAIL} K=${POD_K} D=${POD_D.toFixed(6)}`)
-r.check('the second capsule rides at x2304 y150, past the wayshrine',
-    CAPSULE_X === 896 && CAPSULE_Y === 120 && CAPSULE2_X === 2304 && CAPSULE2_Y === 150 && CAPSULE2_X > SHRINE_X,
-    `cap1=${CAPSULE_X},${CAPSULE_Y} cap2=${CAPSULE2_X},${CAPSULE2_Y} shrine=${SHRINE_X}`)
+r.check('the capsules ride the reach at x896/2304/2560/2816, all past the wayshrine from cap 2 on',
+    CAPSULE_X === 896 && CAPSULE_Y === 120 && CAPSULE2_X === 2304 && CAPSULE2_Y === 150 &&
+    CAPSULE3_X === 2560 && CAPSULE3_Y === 120 && CAPSULE4_X === 2816 && CAPSULE4_Y === 150 &&
+    CAPSULE2_X > SHRINE_X && CAPSULE4_X < GOAL_X,
+    `cap=${CAPSULE_X}/${CAPSULE2_X}/${CAPSULE3_X}/${CAPSULE4_X} shrine=${SHRINE_X}`)
 r.check('the wayshrine takes exactly three hits and pays 300', SHRINE_HP === 3 && SHRINE_SCORE === 300, `hp=${SHRINE_HP} pay=${SHRINE_SCORE}`)
 r.check('the capsule pays 500, the gate pays 1000', CAPSULE_SCORE === 500 && GATE_BONUS === 1000, `${CAPSULE_SCORE}/${GATE_BONUS}`)
 r.check('the wake clock: trigger 170px, tell 30, open 96, close 90, shots at elapsed 56/16', TRIGGER_DX === 170 && TELL_TICKS === 30 && OPEN_TICKS === 96 && CLOSE_TICKS === 90 && SHOT_AT[0] === 56 && SHOT_AT[1] === 16, `${TRIGGER_DX}/${TELL_TICKS}/${OPEN_TICKS}/${CLOSE_TICKS}/${SHOT_AT.join(',')}`)
 r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 ticks of mercy', MISSILE_HOME === 300 && DEATH_TICKS === 55 && RESPAWN_INVULN === 90, `${MISSILE_HOME}/${DEATH_TICKS}/${RESPAWN_INVULN}`)
+r.check('the beam flies at 9px/tick as 10x2 twin bolts', BEAM_SPEED === 9.0 && BEAM_W === 10 && BEAM_H === 2, `${BEAM_SPEED} ${BEAM_W}x${BEAM_H}`)
+r.check('the bomb is a fixed loadout of two — 120 ticks of mercy, 20 ticks of flash, 60 if the shield pops',
+    BOMB_START === 2 && BOMB_INVULN === 120 && BOMB_FLASH === 20 && SHIELD_INVULN === 60,
+    `bombs=${BOMB_START} inv=${BOMB_INVULN} flash=${BOMB_FLASH} shieldInv=${SHIELD_INVULN}`)
 
 // ---- spawn ----------------------------------------------------------------
 {
@@ -77,9 +86,10 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
         gs.tick === 0 && gs.phase === 'play' && p.x === 40 && p.y === 140 &&
         p.chain === 0 && p.pods.length === 0 && p.invuln === RESPAWN_INVULN && gs.speedNotch === 1 && gs.camX === 0,
         `x=${p.x} y=${p.y} chain=${CHAIN[p.chain]} notch=${gs.speedNotch}`)
-    r.check('both capsules are whole and the wayshrine sleeps at full health',
-        !gs.capsule.taken && !gs.capsule2.taken && gs.shrine.alive && gs.shrine.hp === 3 && gs.shrine.state === 'closed',
-        `cap=${gs.capsule.taken}/${gs.capsule2.taken} shrine=${gs.shrine.state}:${gs.shrine.hp}`)
+    r.check('all four capsules are whole and the wayshrine sleeps at full health',
+        !gs.capsule.taken && !gs.capsule2.taken && !gs.capsule3.taken && !gs.capsule4.taken &&
+        gs.shrine.alive && gs.shrine.hp === 3 && gs.shrine.state === 'closed' && gs.shield === false && gs.bombs === BOMB_START,
+        `cap=${gs.capsule.taken}/${gs.capsule2.taken}/${gs.capsule3.taken}/${gs.capsule4.taken} shrine=${gs.shrine.state}:${gs.shrine.hp} bombs=${gs.bombs}`)
 }
 
 // ---- the speed bar: taps walk the notches, the scroll follows --------------
@@ -122,13 +132,24 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
     step(gs, {})
     const ev2 = drain(gs)
     r.check('the second capsule deploys the ESCORT PODS', gs.player.chain === 2 && gs.capsule2.taken && gs.player.pods.length === 2 && ev2.includes('upgrade'), `chain=${gs.player.chain} pods=${gs.player.pods.length} ev=${ev2.join(',')}`)
+    // the third capsule raises the shield bubble; the fourth trades it for the beam
+    gs.camX = 2460
+    gs.player.x = CAPSULE3_X; gs.player.y = CAPSULE3_Y
+    step(gs, {})
+    const ev3 = drain(gs)
+    r.check('the third capsule raises the SHIELD bubble', gs.player.chain === 3 && gs.capsule3.taken && gs.shield === true && ev3.includes('upgrade'), `chain=${gs.player.chain} shield=${gs.shield} ev=${ev3.join(',')}`)
+    gs.camX = 2716
+    gs.player.x = CAPSULE4_X; gs.player.y = CAPSULE4_Y
+    step(gs, {})
+    const ev4 = drain(gs)
+    r.check('the fourth capsule trades the bubble for the BEAM', gs.player.chain === 4 && gs.capsule4.taken && gs.shield === false && ev4.includes('upgrade'), `chain=${gs.player.chain} shield=${gs.shield} ev=${ev4.join(',')}`)
     // the dud — a capsule at max chain pays, but the chain holds
     gs.capsule.taken = false
     gs.camX = 760
     gs.player.x = CAPSULE_X; gs.player.y = CAPSULE_Y
     step(gs, {})
-    const ev3 = drain(gs)
-    r.check('a capsule at max chain is a dud — the chain never jumps a rung, the train never doubles', gs.player.chain === 2 && ev3.includes('dud') && !ev3.includes('upgrade') && gs.player.pods.length === 2, `chain=${gs.player.chain} pods=${gs.player.pods.length} ev=${ev3.join(',')}`)
+    const ev5 = drain(gs)
+    r.check('a capsule at max chain is a dud — the chain never jumps a rung, the train never doubles', gs.player.chain === 4 && ev5.includes('dud') && !ev5.includes('upgrade') && gs.player.pods.length === 2, `chain=${gs.player.chain} pods=${gs.player.pods.length} ev=${ev5.join(',')}`)
 }
 
 // ---- the spring chain: the pods' provable laws --------------------------------
@@ -321,6 +342,96 @@ r.check('the missile seeks within 300px, death runs 55 ticks, respawn is 90 tick
     g2.shots.push({ x: g2.player.x - 4, y: g2.player.y, vx: 2.2, vy: 0, life: 0 })
     step(g2, {})
     r.check('an aimed shot is death too', g2.phase === 'dying' && g2.deaths === 1, `phase=${g2.phase}`)
+}
+
+// ---- the shield law: one hit, the chain steps back, the ship lives ----------
+{
+    const gs = makeGame()
+    gs.player.chain = 3
+    gs.shield = true
+    gs.player.invuln = 0
+    gs.shots.push({ x: gs.player.x - 4, y: gs.player.y, vx: 2.2, vy: 0, life: 0 })
+    step(gs, {})
+    const evS = drain(gs)
+    r.check('the shield takes the shot — no death, the chain steps back to the train',
+        gs.phase === 'play' && gs.deaths === 0 && gs.shield === false && gs.player.chain === 2 && evS.includes('shieldPop'),
+        `phase=${gs.phase} chain=${gs.player.chain} ev=${evS.join(',')}`)
+    r.check('the pop buys exactly 60 ticks of mercy', gs.player.invuln === SHIELD_INVULN, `invuln=${gs.player.invuln}`)
+    // the idol is solid too — the shield pops in its place
+    const g2 = makeGame()
+    g2.player.chain = 3
+    g2.shield = true
+    g2.camX = 1600
+    g2.player.x = 1800; g2.player.y = 96; g2.player.invuln = 0
+    step(g2, {})
+    const ev2 = drain(g2)
+    r.check('flying into the idol pops the shield instead of killing',
+        g2.phase === 'play' && g2.deaths === 0 && g2.shield === false && g2.player.chain === 2 && ev2.includes('shieldPop'),
+        `phase=${g2.phase} chain=${g2.player.chain} ev=${ev2.join(',')}`)
+}
+
+// ---- the beam law: two parallel bolts, faster, piercing ----------------------
+{
+    const gs = makeGame()
+    gs.player.chain = 4
+    pin(gs, 1600, 1600, 100)          // bolts at y 97/103 line up with the idol (73..119)
+    step(gs, { a: true })
+    drain(gs)
+    r.check('the beam fires two parallel bolts, one above and one below the flight line',
+        gs.bolts.length === 2 && gs.bolts[0].kind === 'beam' && gs.bolts[1].kind === 'beam' &&
+        gs.bolts[0].y === 97 && gs.bolts[1].y === 103 && gs.bolts[0].vx === BEAM_SPEED && gs.bolts[1].vx === BEAM_SPEED,
+        `n=${gs.bolts.length} ys=${gs.bolts.map((b) => b.y).join('/')} vx=${gs.bolts[0] && gs.bolts[0].vx}`)
+    let hit = false
+    for (let i = 0; i < 40 && !hit; i++) {
+        step(gs, {})
+        pin(gs, 1600, 1600, 100)
+        drain(gs)
+        if (gs.shrine.hp < 3) hit = true
+    }
+    r.check('the beam pierces: both bolts land, the idol takes exactly two hits, both keep flying',
+        hit && gs.shrine.hp === 1 && gs.bolts.length === 2 && gs.bolts.every((b) => b.pierced),
+        `hp=${gs.shrine.hp} bolts=${gs.bolts.length} pierced=${gs.bolts.map((b) => b.pierced).join(',')}`)
+    // the pods multiply the beam too — three muzzles, six bolts
+    const g2 = makeGame()
+    g2.player.chain = 4
+    g2.player.pods = [{ x: 30, y: 140, vx: 0, vy: 0 }, { x: 16, y: 140, vx: 0, vy: 0 }]
+    g2.camX = 0
+    g2.player.x = 40; g2.player.y = 140; g2.player.invuln = 0
+    step(g2, { a: true })
+    drain(g2)
+    r.check('the beam rides the pods — three muzzles, six parallel bolts',
+        g2.bolts.length === 6 && g2.bolts.every((b) => b.kind === 'beam'),
+        `n=${g2.bolts.length}`)
+}
+
+// ---- the bomb law: two, fixed, no restock ------------------------------------
+{
+    const gs = makeGame()
+    gs.shots.push({ x: 100, y: 60, vx: 2.2, vy: 0, life: 0 }, { x: 120, y: 80, vx: 2.2, vy: 0, life: 0 })
+    step(gs, { c: true })
+    const ev1 = drain(gs)
+    r.check('a C-tap wipes every shot, spends a bomb, and announces itself',
+        gs.bombs === 1 && gs.shots.length === 0 && ev1.includes('bomb'),
+        `bombs=${gs.bombs} shots=${gs.shots.length} ev=${ev1.join(',')}`)
+    r.check('the bomb buys 120 ticks of mercy and 20 of flash (the firing tick is the first)',
+        gs.player.invuln === BOMB_INVULN - 1 && gs.bombFlash === BOMB_FLASH,
+        `invuln=${gs.player.invuln} flash=${gs.bombFlash}`)
+    step(gs, { c: true })               // held — the latch refuses a second spend
+    r.check('holding C does not double-spend', gs.bombs === 1, `bombs=${gs.bombs}`)
+    step(gs, {})
+    step(gs, { c: true })
+    drain(gs)
+    r.check('release and tap again spends the last bomb', gs.bombs === 0, `bombs=${gs.bombs}`)
+    step(gs, {})
+    step(gs, { c: true })
+    const ev2 = drain(gs)
+    r.check('an empty magazine is silent — no bomb event on an empty tap', gs.bombs === 0 && !ev2.includes('bomb'), `ev=${ev2.join(',')}`)
+    // death never restocks the loadout
+    gs.player.invuln = 0
+    gs.shots.push({ x: gs.player.x - 4, y: gs.player.y, vx: 2.2, vy: 0, life: 0 })
+    step(gs, {})
+    run(gs, {}, DEATH_TICKS)
+    r.check('death never restocks the bombs', gs.bombs === 0 && gs.phase === 'play', `bombs=${gs.bombs} phase=${gs.phase}`)
 }
 
 // ---- the death law: the chain strips, the reach goes on ---------------------------
