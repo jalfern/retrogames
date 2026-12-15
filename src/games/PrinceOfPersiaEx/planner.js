@@ -28,9 +28,19 @@ export function demoInput(d, g) {
     // is nearly upon us) is the wall — the brain answers with steel: close
     // and face it, hold Block through the wind-up telegraph, riposte the
     // stun. The stuck watchdog is suspended here; a standoff is not stuck.
-    const gd = g.guards.find((o) =>
-        !o.dead && Math.abs(o.y - p.y) < T * 0.6 && Math.abs(o.x - p.x) <= CFG.GUARD_SIGHT + 60)
-    if (gd && (gd.state !== 'patrol' || Math.abs(gd.x - p.x) <= 100)) {
+    // stage 4 slice 4: the NEAREST such guard — the gallery's etiquette means
+    // the closest engaged guard is the duelist and the escorts wait their turn
+    // at the standoff, so the brain fights the one that fights it (and when
+    // the duelist falls, the promoted escort is already the nearest).
+    let gd = null
+    let gdDx = Infinity
+    for (const o of g.guards) {
+        if (o.dead || Math.abs(o.y - p.y) >= T * 0.6) continue
+        const oDx = Math.abs(o.x - p.x)
+        if (oDx > CFG.GUARD_SIGHT + 60) continue
+        if (oDx < gdDx) { gdDx = oDx; gd = o }
+    }
+    if (gd && (gd.state !== 'patrol' || gdDx <= 100)) {
         d.stuckT = 0
         return duelInput(d, g, gd, inp)
     }
@@ -66,6 +76,38 @@ export function demoInput(d, g) {
             d.stuckT = 0
             d.jumpT = 0
             return inp                                              // the door is barred — wait for the hold
+        }
+    }
+    // stage 4 slice 4: the drop-button court — the brain never holds 'd'
+    // itself (the slam makes a temporary hold futile: step off and the gate
+    // is back at its sill); it waits at the door for the mouse's permanent
+    // hold, as it waits for any barred gate. A wait is not stuck.
+    if (g.level.dropButton && g.gateOpen < CFG.GATE_OPEN && g.room === Math.floor(g.level.exit.c / ROOM_W)) {
+        d.stuckT = 0
+        d.jumpT = 0
+        return inp
+    }
+
+    // stage 4 slice 4: the trapdoor field — walk it, never stand on it. The
+    // prince's weight starts the warn; the walk resets it; a stall on a plank
+    // is a death and a hop is a risk, so the field gets its own probe: keep
+    // walking right, watchdog and hop suspended. It runs BEFORE the chomper
+    // probe — the field is crossed on foot, and the jaws' wait must never
+    // freeze the brain on a plank.
+    if (g.traps.length && p.onGround) {
+        const fc = Math.floor(p.x / T)
+        const fr = Math.floor((p.y + 1) / T)
+        let onField = false
+        for (const t of g.traps) {
+            if (t.open) continue
+            if (t.r === fr && t.c > fc && t.c <= fc + 2) { onField = true; break }
+            if (t.r === fr && t.c === fc) { onField = true; break }
+        }
+        if (onField) {
+            d.stuckT = 0
+            d.jumpT = 0
+            inp.right = true
+            return inp
         }
     }
 
