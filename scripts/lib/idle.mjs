@@ -135,7 +135,15 @@ export function parseGaps(md) {
     // still names nothing and must not decline. Whole-bullet like every
     // other CLOSED-by law here: a bullet carrying a named-unit closure is
     // shipped history, the prose remains in the README.
+    // #7870: the SHIPPED twin of #3813 — `**SHIPPED (#<n>)` — names shipped,
+    // README-documented work the way CLOSED (#<n>) does. Evidence (2026-12-15):
+    // R-Type's Honest-gaps section carries `**SHIPPED (#7730) — …**` evidence
+    // bullets, and idle-kick declined CLOSED (#N but not SHIPPED (#N, so the
+    // fully-owned shelf phantom-kicked `KICK R-TYPE 0`. Same #961 law as every
+    // clause above: the hash stays required — a bare `SHIPPED (` names nothing
+    // and must not decline.
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
+        && !/SHIPPED \(#\d+/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
