@@ -465,6 +465,23 @@ const ArkanoidGame = () => {
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake -= 0.5 }
 
+            // Top rail — the ceiling bounce is as real as the side-wall bounces, so
+            // the frame says so (art pass #7667, gap 1): same gradient family as the
+            // pillars, lit cap on the inner edge, notched ridges, soft drop shadow
+            // into the field. Drawn BEFORE the pillars so their caps run through the
+            // corners and the four rails join into one enclosure; the in-canvas score
+            // and round tag seat on it like a machine's status bar below.
+            const cg = ctx.createLinearGradient(0, 0, 0, CFG.ceilY)
+            cg.addColorStop(0, '#7a1f4f'); cg.addColorStop(1, '#241236')
+            ctx.fillStyle = cg
+            ctx.fillRect(0, 0, W, CFG.ceilY)
+            ctx.fillStyle = '#b34a7d'
+            ctx.fillRect(0, CFG.ceilY - 2, W, 2)
+            ctx.fillStyle = 'rgba(0,0,0,0.5)'
+            for (let x = 2; x < W - 4; x += 7) ctx.fillRect(x, 2, 1, 4)
+            ctx.fillStyle = 'rgba(0,0,0,0.45)'
+            ctx.fillRect(0, CFG.ceilY, W, 2)
+
             const wg = ctx.createLinearGradient(0, 0, CFG.wallX, 0)
             wg.addColorStop(0, '#7a1f4f'); wg.addColorStop(1, '#241236')
             ctx.fillStyle = wg
@@ -482,12 +499,6 @@ const ArkanoidGame = () => {
             ctx.fillRect(W - CFG.wallX, 0, 2, H)
             ctx.fillStyle = 'rgba(0,0,0,0.5)'
             for (let y = 2; y < H; y += 7) ctx.fillRect(W - 6, y, 4, 1)
-            ctx.fillStyle = '#12081f'
-            ctx.fillRect(0, 0, W, CFG.ceilY)
-            ctx.fillStyle = 'rgba(255,255,255,0.05)'
-            ctx.fillRect(0, CFG.ceilY - 1, W, 1)
-            ctx.fillStyle = 'rgba(0,0,0,0.5)'
-            ctx.fillRect(0, CFG.ceilY, W, 3)
 
             // floor — a lit teal plank under the field, echoing the ceiling's cap +
             // shadow so the bottom reads as a lit floor/void stop, not empty space
@@ -586,7 +597,7 @@ const ArkanoidGame = () => {
                 ctx.fillStyle = '#5dc8ff'; ctx.fillRect(x + 1, y + 1, 5, 1)
                 ctx.fillStyle = '#2a5a7a'; ctx.fillRect(x + 1, y + 2, 5, 2)
             }
-            if (!ROUNDS[gs.round].boss) text(`${gs.round + 1}-${ROUNDS[gs.round].name.replace('ROUND ', '')}`, W / 2, 10, 8, '#8fa3d8', 0)
+            if (!ROUNDS[gs.round].boss) text(`${gs.round + 1}-${ROUNDS[gs.round].name.replace('ROUND ', '')}`, W / 2, 10, 8, '#dfe9ff', 3)
             else text('DOH', W / 2, 10, 9, '#ff5d5d', 5)
             if (gs.power.laser === 1) text('LASER', W - 30, 10, 7, '#ff5db0', 3)
             if (gs.power.sticky === 1) text('CATCH', W - 30, 10, 7, '#5dff8f', 3)
