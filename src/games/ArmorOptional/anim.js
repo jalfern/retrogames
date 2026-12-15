@@ -131,7 +131,7 @@ function stepChain(chain, ax, ay, pvx, pvy, wind, gravity) {
         const vy = (nd.y - nd.py) * 0.86
         nd.px = nd.x
         nd.py = nd.y
-        nd.x += vx - pvx * 0.05 * i + wind * (0.35 + i * 0.16)
+        nd.x += vx - pvx * 0.05 * i + wind * (0.35 + i * 0.14)
         nd.y += vy - pvy * 0.05 * i + gravity
     }
     for (let iter = 0; iter < 3; iter++) {
@@ -160,7 +160,7 @@ export function makeKnightAnim() {
         clip: 'run', t: 0,
         prevClip: null, prevFrame: 0, mix: 1,
         pose: P({}),
-        sash: makeChain(6, 4.2),
+        sash: makeChain(5, 2.0),
     }
 }
 
@@ -195,6 +195,13 @@ export function stepKnightAnim(k, tick) {
     const cur = CLIPS[a.clip].frames[frameOf(a.clip, a.t)]
     a.pose = a.mix >= 1 || !a.prevClip ? cur : blendPoses(CLIPS[a.prevClip].frames[a.prevFrame], cur, a.mix)
     const w = waistOf(k, a.pose)
-    const wind = 0.007 + 0.013 * Math.sin(tick / 41) + 0.007 * Math.sin(tick / 17)
-    stepChain(a.sash, w.x, w.y, k.vx, k.vy, wind, 0.22)
+    // Gusts in world space plus a standing bias behind the facing: at rest the
+    // ribbon would hang straight down and hide under the torso (it is drawn
+    // under the body), so while the anchor is nearly still a light "breeze
+    // from the front" leans it out behind the legs where the eye can follow
+    // it. The bias fades out as soon as the knight walks (|vx| >= ~0.8), where
+    // the anchor-inertia term inside stepChain owns the ribbon outright.
+    const rest = Math.max(0, 1 - Math.abs(k.vx) * 1.2)
+    const wind = 0.007 + 0.013 * Math.sin(tick / 41) + 0.007 * Math.sin(tick / 17) - k.facing * 0.05 * rest
+    stepChain(a.sash, w.x, w.y, k.vx, k.vy, wind, 0.1)
 }

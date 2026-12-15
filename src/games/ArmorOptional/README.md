@@ -1,5 +1,29 @@
 # ARMOR OPTIONAL
 
+## Look page (ART.md Rule 1, #7548 — codified with the look slice, #7572)
+
+- **What the player should remember seeing:** a lone steel knight on a
+  moonlit rampart, a blue sash streaming off his waist, and the plates coming
+  off him hit by hit — until the sash turns the red of his tunic.
+- **Technique:** cabinet-scale pixel canvas, but the hero is not a sprite
+  sheet: ink-outlined capsule limbs and shaped plate over a joint rig, nine
+  clips crossfaded — every stride is drawn, not copied.
+- **Palette and light:** night, with a job. The moon is the cold source and
+  sets the ground: moon-grey rampart stone under an indigo sky band (navy is
+  sky, never ground). The warm source is the torch — the only weapon — so its
+  gold flame reads as "the thing that hurts", and the armour economy (pale
+  steel vs bare skin) stays legible against the cold ground.
+- **The one thing with real care:** the sash. A verlet ribbon, forked at the
+  tip, trailing through run and leap, settling into a 2.5 px sway band at
+  rest, and swapping blue (plates on) to red (plates gone): the health bar as
+  cloth.
+- **Must not look like:** CAPSULE CHAIN and CRATER HOP — the nearest shelf
+  neighbours, small faceless figures adrift on a navy field. Ours is one named
+  knight in profile, one saturated heraldic accent, cloth that obeys physics,
+  and a torch flame as light source.
+- **Ours:** the knight, the rampart and the keeper are invented here; the bare
+  state is a tunic-clad man, not a borrowed hero.
+
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
 scale — our own cast, our own rampart, our own lines (#7417, slices 1–7). The
 signature cruelty is the whole design: **the armor IS the health bar.** One hit
