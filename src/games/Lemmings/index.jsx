@@ -96,6 +96,36 @@ const DIRT_BANDS = (() => {
     return out
 })()
 
+// #7710 art pass (gap 2): the bedrock's strata walk — the same seeded,
+// deterministic language the soil earned (DIRT_BANDS), in the cool grays:
+// dark slate, cool shale, a weathered pale rind, or a gravel lens in the
+// rock. Run-length bands tint whole tiles and seam their head row, so the
+// mass under the soil line layers like geology instead of reading as one
+// poured slab. Pure geology: a function of the row only, fixed seed.
+const STEEL_BANDS = (() => {
+    let seed = 0x51ee5483 >>> 0
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+    const out = new Array(H).fill(null)
+    let y = 0
+    while (y < H) {
+        const thick = 2 + ((rnd() * 4) | 0)
+        const roll = rnd()
+        let band = null
+        if (roll < 0.26) band = { tint: 'rgba(24,32,42,0.22)', seam: '#333d46' }
+        else if (roll < 0.46) band = { tint: 'rgba(58,68,78,0.20)', seam: '#3a444e' }
+        else if (roll < 0.58) band = { tint: 'rgba(139,152,162,0.13)', seam: '#6a7983' }
+        else if (roll < 0.70) band = { tint: 'rgba(106,121,131,0.12)', seam: '#454f59', gravel: true }
+        if (band) {
+            band.head = true
+            for (let k = y; k < Math.min(H, y + thick); k++) {
+                out[k] = k === y ? band : { ...band, head: false }
+            }
+        }
+        y += thick
+    }
+    return out
+})()
+
 const LEM_COLORS = {
     body: '#3fae4a', head: '#ffd9a0', hair: '#8a3b12', pants: '#2a5f9e',
 }
@@ -824,30 +854,73 @@ const LemGame = () => {
                         // tile from two independent hashes — column, row, size and
                         // shade all vary. Pure function of (x, y, grid): replays
                         // and lite captures paint identically.
-                        ctx.fillStyle = '#5d6b78'; ctx.fillRect(px, py, TS, TS)
+                        // #7710 gap 2: the band under the soil line read as poured
+                        // concrete — one pale poured lip, uniform aggregate
+                        // speckle, a single flat mass. It is geology now, in the
+                        // language the soil earned: run-length strata bands with
+                        // seam heads (STEEL_BANDS), a weathered contact where the
+                        // soil sits (compacted-earth tint over the top two rows),
+                        // a BROKEN head under open sky instead of the poured lip
+                        // (1px highlight only where the hash keeps it, fracture
+                        // notches in the gaps), sparse angular chips and pits
+                        // instead of uniform speckle, and a wet dark seam where
+                        // the water covers the rock. Same cool grays, same
+                        // purity: pure function of (x, y, grid): replays and lite
+                        // captures paint identically.
                         const q = (v, n) => ((v % n) + n) % n
                         const r = x * 5407 + y * 9227
                         const s = x * 11719 + y * 7393
-                        if (q(y * 29 + 7, 11) < 2) { ctx.fillStyle = '#454f59'; ctx.fillRect(px, py + 5, TS, 2) }
-                        if (q(y * 13 + 3, 9) < 2) { ctx.fillStyle = '#6a7983'; ctx.fillRect(px, py + 1, TS, 1) }
+                        const t = x * 3343 + y * 6113
+                        ctx.fillStyle = '#5d6b78'; ctx.fillRect(px, py, TS, TS)
+                        const band = STEEL_BANDS[y]
+                        if (band) {
+                            ctx.fillStyle = band.tint; ctx.fillRect(px, py, TS, TS)
+                            if (band.head) { ctx.fillStyle = band.seam; ctx.fillRect(px, py, TS, 1) }
+                            if (band.gravel) {
+                                ctx.fillStyle = '#6a7983'; ctx.fillRect(px + 1 + q(r, 5), py + 2 + q(r >> 4, 3), 2, 1)
+                                ctx.fillStyle = '#454f59'; ctx.fillRect(px + 2 + q(s, 4), py + 4 + q(s >> 3, 2), 1, 1)
+                            }
+                        }
                         const dep = y - surfY[x]
                         if (dep > 1) {
                             ctx.fillStyle = `rgba(8,14,22,${Math.min(0.3, (dep - 1) * 0.04).toFixed(2)})`
                             ctx.fillRect(px, py, TS, TS)
                         }
+                        // #7710 weathered contact: bedrock under the soil takes a
+                        // pressed-earth tint that fades with depth — the soil sits
+                        // ON the rock and the two meet as a contact, not a curb.
+                        const above1 = y > 0 ? gs.grid[(y - 1) * W + x] : 0
+                        const above2 = y > 1 ? gs.grid[(y - 2) * W + x] : 0
+                        if (above1 === DIRT) { ctx.fillStyle = 'rgba(96,66,34,0.34)'; ctx.fillRect(px, py, TS, TS) }
+                        else if (above2 === DIRT) { ctx.fillStyle = 'rgba(96,66,34,0.16)'; ctx.fillRect(px, py, TS, TS) }
                         const airAt = (gx, gy) => gx >= 0 && gx < W && gy >= 0 && gy < H && gs.grid[gy * W + gx] === 0
                         if (airAt(x - 1, y)) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px, py, 2, TS) }
                         if (airAt(x + 1, y)) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px + TS - 2, py, 2, TS) }
                         if (airAt(x, y + 1)) { ctx.fillStyle = '#333d46'; ctx.fillRect(px, py + TS - 2, TS, 2) }
-                        ctx.fillStyle = q(r, 2) ? '#6a7983' : '#454f59'
-                        ctx.fillRect(px + 1 + q(r, 6), py + 2 + q(r >> 3, 5), 2, 2)
-                        ctx.fillStyle = q(s, 2) ? '#454f59' : '#6a7983'
-                        ctx.fillRect(px + 1 + q(s, 6), py + 1 + q(s >> 3, 6), 2, 1)
-                        if (q(r ^ s, 4) === 0) {
-                            ctx.fillStyle = '#8b98a2'
-                            ctx.fillRect(px + q(s >> 2, TS), py + q(r >> 2, TS), 1, 1)
+                        // #7710 heads: interior steel stays bare; open sky gets the
+                        // broken head; water a wet seam; placed wood a quiet lip.
+                        if (above1 !== STEEL) {
+                            if (above1 === 0) {
+                                if (q(r, 5) !== 0) { ctx.fillStyle = '#6a7983'; ctx.fillRect(px, py, TS, 1) }
+                                if (q(s, 4) === 0) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px + q(t, 3), py + 1, 2, 1) }
+                            } else if (above1 === WATER) {
+                                ctx.fillStyle = '#333d46'; ctx.fillRect(px, py, TS, 1)
+                            } else if (above1 === PLANK) {
+                                ctx.fillStyle = '#6a7983'; ctx.fillRect(px, py, TS, 1)
+                            }
                         }
-                        if (y > 0 && gs.grid[(y - 1) * W + x] !== STEEL) { ctx.fillStyle = '#8b98a2'; ctx.fillRect(px, py, TS, 2) }
+                        // #7710 chips, pits and fractures: the aggregate speckle is
+                        // gone — sparse angular chips (lit top, shadowed foot), 1px
+                        // pits, one bright mineral fleck, and an occasional dark
+                        // fracture seam running down the mass.
+                        if (q(r ^ s, 7) === 0) {
+                            const cx = px + 1 + q(s >> 2, TS - 4), cy = py + 2 + q(r >> 3, TS - 5)
+                            ctx.fillStyle = '#6a7983'; ctx.fillRect(cx, cy, 3, 1)
+                            ctx.fillStyle = '#454f59'; ctx.fillRect(cx, cy + 1, 3, 1)
+                        }
+                        if (q(t, 6) === 0) { ctx.fillStyle = '#333d46'; ctx.fillRect(px + 1 + q(t >> 3, TS - 2), py + 2 + q(r >> 4, TS - 4), 1, 1) }
+                        if (q(r ^ t, 9) === 0) { ctx.fillStyle = '#8b98a2'; ctx.fillRect(px + q(s >> 3, TS), py + q(t >> 2, TS), 1, 1) }
+                        if (q(t, 11) === 0) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px + 1 + q(r >> 4, TS - 2), py + q(s >> 4, 3), 1, 3 + q(t >> 5, 3)) }
                     }
                 }
             }
