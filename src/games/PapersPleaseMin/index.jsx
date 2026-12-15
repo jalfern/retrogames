@@ -532,6 +532,43 @@ const PapersPleaseMinGame = () => {
             // every render; decor, never compared.
             c.fillStyle = SHIRT_DARK
             for (let i = 0; i < GRAIN.length; i += 2) c.fillRect(x + P(GRAIN[i]), y + P(GRAIN[i + 1]), 1, 1)
+            // #7750 ENTRANT ARMS — the torso read as a flat speckled slab at
+            // phone scale: #6787's lapels/placket don't survive the bust crop
+            // at 0.6, and the figure had no arm language at all. The sleeves now
+            // hang from the shoulder tiers and the hands land on the bust's
+            // bottom edge — the frame's counter line — so the entrant reads as
+            // a figure resting at the booth, not a head on a crate. Light falls
+            // from above as it does on the head (#6024): the left arm carries a
+            // SHIRT_LIGHT lit rim on its outer edge, the right stays unlit with
+            // the SHIRT_DARK seam and the shade column as its outer shadow. The
+            // sleeves start at row 92 (the shirt band's own top) so the pinned
+            // rows 80-91 shoulder gate (crowdPix `out.shoulders`) stays
+            // byte-untouched, and the paint is a pure function of f.shirtC /
+            // f.skin inside the old x..x+110 column: the photo inherits the
+            // same arms, portraitPix's honest-paper total stays 0, and the
+            // mugshot (s < 0.6) stays head-only behind showBody. Painted after
+            // the weave so sleeves and hands read clean — the speckle is what
+            // made the old slab read as noise, not cloth.
+            if (showBody) {
+                c.fillStyle = SHIRT_LIGHT[f.shirtC]
+                c.fillRect(x + P(1), y + P(92), P(3), P(16))
+                c.fillStyle = SHIRTS[f.shirtC]
+                c.fillRect(x + P(4), y + P(92), P(16), P(16))
+                c.fillRect(x + P(90), y + P(92), P(14), P(16))
+                c.fillStyle = SHIRT_DARK
+                c.fillRect(x + P(20), y + P(92), P(4), P(16))
+                c.fillRect(x + P(86), y + P(92), P(4), P(16))
+                c.fillRect(x + P(1), y + P(108), P(23), P(3))
+                c.fillRect(x + P(86), y + P(108), P(23), P(3))
+                c.fillStyle = SKINS[f.skin]
+                c.fillRect(x + P(1), y + P(111), P(23), P(11))
+                c.fillRect(x + P(86), y + P(111), P(23), P(11))
+                c.fillStyle = SKIN_SHADE[f.skin]
+                c.fillRect(x + P(8), y + P(115), so, P(7))
+                c.fillRect(x + P(15), y + P(115), so, P(7))
+                c.fillRect(x + P(95), y + P(115), so, P(7))
+                c.fillRect(x + P(102), y + P(115), so, P(7))
+            }
             // #1972 ears, painted BEFORE the hair so a sideburn cut buries
             // them the way the original's sprite does. Decor — never compared.
             // #1979: a regular with the `ear` mark grows them taller — one of
