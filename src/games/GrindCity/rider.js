@@ -39,6 +39,31 @@ const RIDER_SLIM = 0.94
 // uniform (#7715 item 1); a uniform divideScalar would skew the grab aim.
 const RIDER_INV = [1 / (RIDER_SCALE * RIDER_SLIM), 1 / (RIDER_SCALE * RIDER_TALL), 1 / (RIDER_SCALE * RIDER_SLIM)]
 const RIDER_Y = 0.02                      // soles sit on the grip tape
+// #7715 item 1 slice 2 — the EDGE pass at chase distance. Slice 1 stretched the
+// figure but the read at ~35 px is size PLUS edge: a mid-red body on mid-grey
+// concrete lost its silhouette to the background tone. The fix is an inverted
+// hull — one BackSide ink shell per skinned body mesh, extruded along the
+// SKINNED normal, its width linear in view depth so the rim holds ~2 px from
+// the chase cam to the replay cam instead of vanishing with distance. Ink on
+// every park tone; render-only (the sim, the poses and the paint contract
+// never see the shells). The ghost stays uninked — its cyan glass is the
+// rival's read, not the player's.
+const EDGE_K = 0.0032                     // object-space rim metres per metre of view depth
+const EDGE_MIN = 0.5                      // m — never collapse the rim inside the lens
+function edgeInkMat() {
+    const m = new THREE.MeshBasicMaterial({ color: 0x171310, side: THREE.BackSide })
+    m.onBeforeCompile = (sh) => {
+        sh.uniforms.uEdgeK = { value: EDGE_K }
+        sh.vertexShader = sh.vertexShader
+            .replace('void main() {', 'uniform float uEdgeK;\nvoid main() {')
+            .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+	{
+		vec4 gcEye = modelViewMatrix * vec4( transformed, 1.0 );
+		transformed += normalize( objectNormal ) * ( uEdgeK * max( -gcEye.z, ${EDGE_MIN.toFixed(1)} ) );
+	}`)
+    }
+    return m
+}
 // #4643 — the pack authors its skaters FACING +Z, pinned from the GLBs
 // themselves (grindcheck's asset law): the boy's cap brim protrudes to
 // z +0.274 — beyond the head's own ±0.227 width — and the girl's ponytail
@@ -517,6 +542,22 @@ export function attachRider(rig, { ghost = false } = {}) {
         rig.helmG.visible = false
         rig.capTop.visible = false
         rig.brim.visible = false
+        // #7715 item 1 slice 2 — the ink shells (see edgeInkMat above): one
+        // BackSide hull per skinned body mesh, sharing the original's skeleton
+        // so it deforms bone-for-bone. Collected before any add so the traverse
+        // never walks the shells it creates.
+        if (!ghost) {
+            const skinned = []
+            gltf.scene.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o) })
+            for (const src of skinned) {
+                const shell = src.clone()
+                shell.material = edgeInkMat()
+                shell.castShadow = false
+                shell.receiveShadow = false
+                shell.frustumCulled = false
+                if (src.parent) src.parent.add(shell)
+            }
+        }
         const hero = {
             model,
             bones,

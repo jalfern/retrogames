@@ -14273,10 +14273,20 @@ Honest gaps left (same scout, player-visible, not built this session):
   (the PAD·STICK chip docks out of the bottom cluster). The reproduce at
   390×844 with the pad up found the one collision still live — the lease card
   over the checklist column — shipped as the slice below.
-- The skater reads as a blocky toy at chase distance (a red box with a cap):
+- ~~The skater reads as a blocky toy at chase distance (a red box with a cap):
   the pose library is deep, but the silhouette at the seat is what the player
-  stares at for two minutes — an art pass on the rig's proportions is a
-  multi-session job, the poses are pinned.
+  stares at for two minutes~~ — CLOSED in two slices (#7715 item 1). Slice 1
+  (`cff580f`) stretched the pack's chunky authoring: RIDER_TALL 1.08 ×
+  RIDER_SLIM 0.94 about the sole-rooted origin, the per-axis inverse riding the
+  grab aim. Slice 2 inks the silhouette: an inverted hull — one BackSide shell
+  per skinned body mesh, sharing the original skeleton, extruded along the
+  SKINNED normal at a width linear in view depth (EDGE_K), so the rim holds
+  ~2 px from the chase cam to the replay cam and the figure separates from any
+  park tone at the seat. The poses stayed pinned through both; the ghost stays
+  un-inked (its cyan glass is the rival's read, not the player's). Honest
+  residual: the gear meshes (helm, pads, skates) ride the bones as plain
+  meshes and carry no ink of their own — the head reads on the cap's own
+  contrast, not on the shell.
 
 ## The lease card yields the column (#3941, phone HUD)
 
