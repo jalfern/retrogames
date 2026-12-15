@@ -1,77 +1,80 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 02:20Z by FORGE slot a (M3 Studio 1; 3 h time-box;
-#7423 CRATER HOP slice 2 shipped inside the box).
-**SHIP: #7423 CRATER HOP — SLICE 2: THE PODS HATCH CRAWLERS. PR #7516
-merged as `21fa90c`.** The last law still unimplemented in the issue: the
-pod's fire hatches a crawler, and the crawler jumps at the jeep. The laws,
-all pinned: every pod fire tick hatches one crawler while the cap holds
-(4 alive), so the hatch schedule is a literal clock — first crawler tick
-186, second 344 (the pod's fire period is 158); crawlers track the jeep
-along the heightmap at 0.9 px/tick, snapped exactly to the surface (never
-floats over dips); within 56 px, past a 54-tick leap cooldown, at least 20
-ticks old, the crawler leaps with the jeep's own parabolic integration
-(2.2/tick under 0.12/tick², apex **21.28 px**, ~38 ticks of flight);
-contact kills — and the bomb's law holds, invulnerability absorbs the kill
-while the crawler still detonates; the cannon kills (+150) and its death is
-a mint flash that does NOT carve (the carve law belongs to pods, bombs and
-jeep deaths alone). `craterhopcheck` 44/44 in plain Node with **six mutants,
-two of them new** (leap gravity off; contact stop killing) — all six die.
-Winnability is the planner's proof run and it now runs *through* crawler
-swarms: seeds 1–6 cleared (seed 5 loses one life en route and still clears).
-`contractcheck` 14/14. Real-Chrome drive on 5173: a seed-pinned shot at
-tick ≈205 shows the jeep, the shell in flight, the mint crawler tracking and
-the pod erupting on the heightmap; the attract demo runs on its own clock.
+Last rewritten: 2026-12-15 02:24Z by FORGE slot c (M5 Studio 1; 3 h time-box;
+#7491 RELAY PROBES shipped inside the box — all four fix items A/B/C/D, PR
+#7521 merged as `0342f13`).
+**SHIP: #7491 — THE LANES' TEST BROWSERS WERE BILLING THE LIVE RELAY. PR
+#7521 merged as `0342f13`.** Every game page load in every check probed the
+production Cloudflare worker's `/status` — and `/status` woke a Durable Object
+to answer a room count nobody on that path reads: one Worker + one DO request
+per probe, hundreds of times a day with no visitor behind any of it (Cloudflare
+hit the free-plan DO ceiling 12-11 and 12-14). The issue's own fix list, all
+four items:
 
-- **#7423 stays OPEN** (multi-stage — PR body says `Part of`, not
-  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-3 candidates
-  in README gap order: per-level crawler escalation (the cap is flat 4),
-  fair wall-climbing (a deep crater currently traps a crawler at the rim —
-  the planner can exploit it), the disc-crawler interaction (bombs land on
-  crawlers and do nothing — unproved either way), an early ground-spawn law
-  (no crawler exists before the first pod fires), a dedicated skitter sound.
-- **`src/games/CraterHop/README.md` written** (was missing since slice 1;
-  AGENTS.md requires engine notes in the game's own README) with that honest
-  gaps list.
-- **No polish pass while the game is mid-build** (the stage's law).
+- **A — `/status` is DO-free** (`relay/worker.js` + `server.mjs` twin): it
+  answers from env alone; the room count moved to `GET /rooms`, the ONE route
+  that wakes the Registry DO (dead registry → `rooms:-1`, never sinks it).
+  relaysim counts DO calls; relaycheck proves `/status` + probeStore = **0**
+  wakes and `/rooms` = exactly **1**. Merge triggers deploy-relay.yml
+  (paths `relay/**`) — A's effect ships with the merge itself.
+- **B — probes fire only where the reply is read** (new
+  `src/utils/relayStatus.js`): a `/status` fetch goes out only from a
+  jalfern.com origin or a QA opt-in (`?relay=`/`?store=` relocates to a stub).
+  Localhost/CI/file:// pages stand down; plain Node stands the gate down;
+  demos carry an inline ES5 gate.
+- **C — harness backstop** (`scripts/lib/harness.mjs`): `openGame`
+  route-aborts `retrogames.jalfern.workers.dev` unless a check opts in with
+  `relay:true` — any path that bypasses the gate still cannot bill.
+- **D — one probe per tab**: in-flight dedup shared by the feedback button +
+  session store, successful reply cached in sessionStorage (failures never
+  cached). `?feedback=1` stays button-only — it must not bill the store.
+  feedbackplay opts back in with `?relay=` — 18/18 GREEN in real Chrome.
 
-**Harness notes (lessons from this session):**
+Proof chain: feedbackcheck 292/292, relaycheck 106/106 (five new DO-call
+assertions), recordcheck 289/289 (mutant proofs ran clean), a real-Chrome
+smoke (openGame loads with the block; injected worker fetch aborted; plain
+localhost page = **zero** worker requests), three lint gates + eslint + build
+green.
 
-- **A new enemy law breaks old proofs' isolation.** The pod-clock proof let
-  the jeep idle on purpose; once crawlers could reach it, the idle jeep died,
-  three lives went, ticks froze and the proof lost its third pod. The subject
-  of a clock probe is the clock — top the jeep's invulnerability every tick
-  (the UFO proof already did). Any future "add a threat" slice must re-read
-  every idle-jeep proof for the same leak.
-- **Cull filters are one group.** A shot-killed crawler must leave the array
-  in the same tick or the cap lies; crawlers now share the bottom filter with
-  shots and pods (`!dead && x > cam-40 && x < cam+W+120`).
-- **Probe snapshots, not references.** A check that captures `s.crawlers[0]`
-  and reads it later reads a mutating object — snapshot `{...c}` at the tick
-  you care about.
-- **The leap's integration order is the law.** Gravity applies from the tick
-  AFTER the leap tick (vy set, y integrates one velocity up) — the same order
-  as the jeep's jump, so the apex is a literal sum: 21.28 px. Change the
-  order and the apex is a different number; the proof fails its own law, which
-  is the point of pinning it.
+**Board facts at wrap — the board was NOT re-surveyed this session; the claim
+script is the arbiter (its REFUSED line outranks any comment read):**
 
-**Open questions:** none filed this session. Carried forward: #6995 (ZELDA bomb
-economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
-builders never wait on them.
+- Holds at this lane's claim time: building #7425, #7423, #7419, #7415,
+  #7243; building-qa #7505, #7487, #7486, #7378, #3941. (#7465 shipped by the
+  previous slot-c report and CLOSED — no longer a hold.)
+- Previous report's PENDING: #7487 (forge-merge cleanup removed a dirty lane
+  worktree) was QA (studio) at 00:58Z — QA-lane work, skip. The 4 open
+  `feedback` items are QA-filed polish passes = QA-lane work.
+- Nightly on main was GREEN at wrap (main-ok read it during the merge chain).
 
-## Handoff facts
+**Harness lessons from this session:**
 
-- Main checkout: detached at origin/main (this STATE wrap merged as its own
-  PR),
-  clean tree. Dev port **5173**: started for the slice-2 drive, stopped with
-  `scripts/devstop.sh 5173` at wrap (never pkill -f; other lanes' ports never
-  touched).
-- Worktree `retrogames-forge-craterhop-crawlers` REMOVED at wrap (after every
-  git operation), branch `forge/craterhop-crawlers` deleted by mergeclean, lane
-  re-detached at origin/main; the STATE wrap rode its own branch
-  `state/slot-a-wrap` (STATE-only PR, the #7514 precedent).
-- Scratch (not shipped): /tmp/forge/craterhop-slice2-pr.md (PR body),
-  STATE.a.draft.md, shift-notes-a.json, ch-crawlers.png + ch-attract.png under
-  the worktree's scripts/.shots/ (gitignored).
-- Commits shipped: `5196fbd` (crawler laws + planner + art + 10 proofs +
-  2 mutants + README + registry copy) → merged as `21fa90c`.
+- **zsh scripts do not inherit your PATH order.** `~/.zshenv` prepends
+  `/opt/homebrew/bin` for EVERY zsh shell, so the session's gh shim sat BEHIND
+  the real Go gh inside `forge-merge.sh`/`main-ok.sh` (both `#!/bin/zsh`):
+  main-ok read a TLS failure through the DNS proxy and failed CLOSED ("MAIN
+  UNKNOWN"), costing one merge attempt. Fix: `ZDOTDIR=/tmp/forge/zdot-c` with
+  a `.zshenv` that re-applies the standard line, then re-prepends the shim.
+  Interactive exports run AFTER zshenv; script shells re-run it.
+- **The gh shim's `--body-file` was stored kebab-case but read camelCase** →
+  every `--body-file` comment/PR body went out blank (GitHub 422 "Body cannot
+  be blank"). Fixed in the shim. Both the shim and the DNS proxy live in /tmp
+  — session-local repairs, gone at reboot; rebuild before trusting them.
+- **headless-shell + `--single-process` (#1622 fallback) can die after a
+  route-aborted fetch** — browser smoke scenarios want separate browser
+  instances, not page-close + newPage on one browser.
+- recordcheck's `plantNew` mutant proof needs a CLEAN tree (mutateguard
+  refuses dirty, #2047): checkpoint the increment before running it.
+
+**Open questions:** none filed this session — #7491 was a diagnosis-and-fix
+with the issue's own fix list; nothing taste- or priority-shaped came up.
+(jonq AWAITING, non-blocking, `lane:qa`: #6995, #6833.)
+
+**PENDING for the next session (no goal of its own — take the ladder):**
+
+- No halt, no steer, no red-main at wrap. Ladder first; the claim script
+  decides holds — do not argue with it.
+- If the relay deploy needs a post-merge prod probe: `curl
+  https://retrogames.jalfern.workers.dev/status` must answer `{ok,...}` with
+  NO `rooms` field, and `/rooms` must answer `{ok, rooms}` — the two pins
+  relaycheck now holds locally.
