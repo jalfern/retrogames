@@ -16,6 +16,12 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   lateral travel is `lean × TURN × grip` — a bike that is not moving does not
   turn, and the road's curve shoves you outward (`curve × CENTRIFUGAL × grip²`).
   The sprite banks with the lean (rotate + shoulder/helmet/bar offset).
+- **Rider pose frames** (#7486 gap 4, ART.md bar 2): `drawBike` quantizes
+  speed into three tuck frames — upright, half-tuck, full-tuck — plus an
+  asymmetric load frame under hard lean: inside shoulder drops, inside arm
+  loads the grip, inside knee pins out. Legs flank the exhausts and cyan
+  knee/elbow marks are the landmarks the frames turn on. Art-only; the sim
+  laws are untouched.
 - **The clock**: 30s at the start; the three checkpoint gates (segments
   300/650/1000) each buy +12s; crossing is detected on total distance, so it
   is lap-exact. The clock at zero ends the run. Contact with traffic costs
@@ -75,7 +81,5 @@ CONTRACT_ONLY=lean-machine npm run contractcheck
    (cars coming AT you on the wrong side) is missing.
 3. **Hills and crests** — the road is flat: curves only. Elevation changes
    (the jump-crest read, the compression in the dips) are not in the strip.
-4. **Rider pose frames** — the bike banks, but the rider's body is one pose:
-   no knee/elbow shift, no tuck at speed, no arm-load frames (ART.md bar 2).
-5. **The speed-bar notch chime** — the laws ask for a chime at each speed-bar
+4. **The speed-bar notch chime** — the laws ask for a chime at each speed-bar
    notch; the bar exists, the notch chime does not.
