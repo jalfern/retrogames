@@ -9,7 +9,7 @@ import { makeGame, step, cloneGame, clockText, stateHash, CFG } from './sim.js'
 import { makeAnim, stepAnim, makeGuardAnim, stepGuardAnim } from './anim.js'
 import { makeDemo, demoInput } from './planner.js'
 import { drawScene, VW, VH, fitAttractFont } from './art.js'
-import { trackFor, stepFor } from './music.js'
+import { trackFor, stepFor, duelHold, DUEL_DUCK } from './music.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -160,6 +160,19 @@ const PrinceOfPersiaExGame = () => {
             if (e.code === 'KeyX') keys.strike = false
         }
 
+        // #7595 held duel duck: the bus lays back while a sword exchange runs
+        // and glides back once the steel is quiet. setMusicLevel holds the
+        // fraction; the layback is ONE per exchange, not a per-clash pump (the
+        // law is duelHold, pinned by popexcheck; never armed on the attract).
+        let duelUntil = 0
+        let duelDucked = false
+        const applyDuel = () => {
+            const duck = duelUntil > 0
+            if (duck === duelDucked) return
+            duelDucked = duck
+            audioController.setMusicLevel(duck ? DUEL_DUCK : 1)
+        }
+
         // ---- audio off sim events (ART.md: a sound on every action) --------
         const sfx = (before) => {
             const events = g.events.slice(before)
@@ -196,6 +209,10 @@ const PrinceOfPersiaExGame = () => {
                 else if (ev.type === 'die') audioController.playDeath()
                 else if (ev.type === 'win') audioController.playFanfare()
                 else if (ev.type === 'clear') audioController.playTone(880, 0.12, 'square', 0.1)
+                // #7595: a clash cue engages/extends the held layback — the bed
+                // ducks once for the exchange, not per clash (the law is
+                // duelHold, pinned by popexcheck; never on the attract)
+                if (!attract) duelUntil = duelHold(duelUntil, g.tick, ev.type)
             }
         }
 
@@ -252,6 +269,10 @@ const PrinceOfPersiaExGame = () => {
             syncGuardAnims()
             for (let i = 0; i < g.guards.length; i++) stepGuardAnim(guardAnims[i], g.guards[i])
             sfx(before)
+            // #7595: the held layback expires on the world clock even with no
+            // new cues (and never arms on the attract screen; a reset clock
+            // releases any stale hold — a fresh hour starts unducked)
+            if (!attract) { duelUntil = duelHold(duelUntil, g.tick, null); applyDuel() }
             ambience()
             music()
             // stage 3 slice 2: arm the slam on the room event (the events
