@@ -120,6 +120,29 @@ const WhipAndCandleGame = () => {
                 } else if (e.t === 'glassend') {
                     // the sand is out: the hall snaps back to its own pace
                     if (audible) playSfx('glassend')
+                } else if (e.t === 'sandrefund') {
+                    // a time-candle breaks: its second given back — sand-gold,
+                    // never curse
+                    const tc = s.bonus.candles[e.i]
+                    burst(tc.x, tc.y - 8, '#f8d070', 8)
+                    burst(tc.x, tc.y - 8, '#b8863c', 4)
+                    say('SAND GIVEN BACK', '#f8d070')
+                    if (audible) playSfx('sandrefund')
+                } else if (e.t === 'bonusclear') {
+                    // the moment is paid: the great glass answers with gold
+                    burst(128, 62, '#f8d070', 14)
+                    burst(128, 62, '#fff0c0', 8)
+                    shake = 8
+                    flash = 4
+                    say('THE SAND IS PAID', '#f8d070')
+                    if (audible) playSfx('bonusclear')
+                } else if (e.t === 'bonusspent') {
+                    // the glass runs out under the keeper: the moment is
+                    // spent, the door seals behind the return
+                    burst(128, 62, '#b8863c', 10)
+                    shake = 6
+                    say('THE MOMENT IS SPENT', '#b8863c')
+                    if (audible) playSfx('bonusspent')
                 } else if (e.t === 'hurt') {
                     // the whip landed — on the room's foe, or on the Sovereign's crown
                     if (s.room === 2) {
@@ -196,7 +219,7 @@ const WhipAndCandleGame = () => {
                     say('THE DESCENT', '#58d8f8')
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
-                    say(e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
+                    say(e.room === 3 ? 'THE HOUR CHAPEL' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', e.room === 3 ? '#f8d070' : '#58d8f8')
                     if (audible) playSfx('banner')
                 } else if (e.t === 'continue') {
                     say('THE VIGIL RESUMES', '#f8d800')

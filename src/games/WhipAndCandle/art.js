@@ -8,7 +8,7 @@
 import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
-    NICHE, BOSS_EXPOSED,
+    NICHE, BOSS_EXPOSED, BONUS_TICKS,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -119,6 +119,7 @@ export function textCenter(ctx, str, y, color, scale = 1) {
 let bg = null    // the Gate Hall (room 0)
 let bg1 = null   // the Vigil Hall (room 1)
 let bg2 = null   // the throne room (room 2)
+let bg3 = null   // the Hour Chapel (room 3) — spent time keeps its own light
 
 function brickHash(r, c) {
     let h = (r * 73856093) ^ (c * 19349663)
@@ -421,6 +422,66 @@ function buildBackground2() {
     }
 
     paintFloor(g)
+    paintWallShadow(g)
+    return cv
+}
+
+// ── the Hour Chapel (room 3): behind the broken sconce, a hall of spent time
+//    (look page, slice-7 addendum). Same brick grammar, cooler and emptier —
+//    no windows, no torches; the great glass in its alcove and the time-
+//    candles are the only lights. The exit arch stands on the left wall,
+//    where the traveler leaves by (hold left at the wall).
+function buildBackground3() {
+    const cv = newCanvas()
+    const g = cv.getContext('2d')
+
+    paintBricks(g)
+    g.fillStyle = 'rgba(70,90,140,0.10)'   // cool wash — colder than the cold hall
+    g.fillRect(0, 0, W, GROUND_Y)
+    g.fillStyle = 'rgba(248,208,112,0.05)' // the sand breath — spent time's own light
+    g.fillRect(0, 0, W, GROUND_Y)
+
+    // the exit arch (left wall) — dark, with the Gate Hall's warmth beyond it
+    g.fillStyle = STONE_D
+    g.fillRect(14, GROUND_Y - 62, 40, 62)
+    g.fillStyle = '#10131c'
+    g.fillRect(18, GROUND_Y - 56, 32, 56)
+    g.beginPath()
+    g.arc(34, GROUND_Y - 56, 16, Math.PI, 0)
+    g.fillStyle = '#10131c'
+    g.fill()
+    g.fillStyle = SAND_D                     // a thread of warmth along the jamb
+    g.fillRect(18, GROUND_Y - 56, 1, 56)
+
+    // the alcove of the great glass: a round-arched recess at the chapel's
+    // heart — the glass itself is drawn live (it runs the chapel's clock)
+    const gx = 128
+    g.fillStyle = STONE_D
+    g.fillRect(gx - 26, 34, 52, 66)          // the arch's mass
+    g.fillStyle = '#141824'
+    g.fillRect(gx - 20, 42, 40, 58)          // the dark inside
+    g.beginPath()
+    g.arc(gx, 42, 20, Math.PI, 0)
+    g.fillStyle = '#141824'
+    g.fill()
+    g.strokeStyle = STONE_L
+    g.lineWidth = 2
+    g.beginPath()
+    g.moveTo(gx - 25, 100)
+    g.lineTo(gx - 25, 42)
+    g.arc(gx, 42, 25, Math.PI, 0)
+    g.lineTo(gx + 25, 100)
+    g.stroke()
+
+    paintFloor(g)
+
+    // the sand aisle: a faint spill under the alcove, where the glass has
+    // been giving its seconds back for longer than the keep has stood
+    g.globalAlpha = 0.07
+    g.fillStyle = SAND
+    g.fillRect(gx - 24, GROUND_Y, 48, 6)
+    g.globalAlpha = 1
+
     paintWallShadow(g)
     return cv
 }
@@ -1071,6 +1132,95 @@ function drawHourglass(g, x, y, tick) {
     g.fillRect(x - 3, y - 6, 1, 1)
 }
 
+// The great glass of the Hour Chapel: the niche glass's grammar grown to the
+// wall's scale, hanging in the alcove and running the chapel's own clock.
+// The top bulb drains as the moment spends; each spent candle piles the sand
+// back (the view clamps at full — the sim's refund is uncapped). Sealed, the
+// thread stops and the glow goes out.
+function drawWallHourglass(g, gs, tick) {
+    const x = 128, y = 62
+    const ratio = Math.min(1, gs.bonus.clock / BONUS_TICKS)
+    if (!gs.bonus.done) {
+        // the glow spent time gives off — gone once the moment is sealed
+        g.globalAlpha = 0.07 + 0.03 * Math.sin(tick * 0.05)
+        g.fillStyle = SAND
+        g.fillRect(x - 13, y - 21, 26, 42)
+        g.globalAlpha = 1
+    }
+    // the iron caps and the posts that hang it in the alcove
+    g.fillStyle = IRON_D
+    g.fillRect(x - 8, y - 30, 2, 8)
+    g.fillRect(x + 6, y - 30, 2, 8)
+    g.fillRect(x - 9, y - 22, 18, 3)
+    g.fillRect(x - 9, y + 19, 18, 3)
+    g.fillStyle = IRON
+    g.fillRect(x - 9, y - 22, 18, 1)
+    g.fillRect(x - 9, y + 21, 18, 1)
+    // the pale bulbs — two triangles meeting at the neck
+    g.fillStyle = PGLASS
+    g.beginPath(); g.moveTo(x - 8, y - 19); g.lineTo(x + 8, y - 19); g.lineTo(x, y); g.closePath(); g.fill()
+    g.beginPath(); g.moveTo(x - 8, y + 19); g.lineTo(x + 8, y + 19); g.lineTo(x, y); g.closePath(); g.fill()
+    // the sand above: the level drops as the clock spends, hugging the bulb
+    const hgt = 16 * ratio
+    if (hgt > 0.5) {
+        const hw = (8 * hgt) / 19
+        g.fillStyle = SAND
+        g.beginPath()
+        g.moveTo(x - hw, y - hgt)
+        g.lineTo(x + hw, y - hgt)
+        g.lineTo(x, y)
+        g.closePath()
+        g.fill()
+        g.fillStyle = SAND_D
+        g.fillRect(x - Math.round(hw), y - Math.round(hgt), 2, 1)  // the surface's edge
+    }
+    // the mound below: rows piled from the bulb's floor, widest at the base
+    const M = Math.round(16 * (1 - ratio))
+    for (let r = 0; r < M; r++) {
+        const hw = Math.min(8, (10 - r * 0.5) * 0.9)
+        g.fillStyle = r % 4 === 0 ? SAND_D : SAND
+        g.fillRect(x - Math.round(hw), y + 18 - r, Math.round(hw) * 2, 1)
+    }
+    // the thread through the neck — only while the moment still runs
+    if (!gs.bonus.done && ratio > 0) {
+        g.fillStyle = SAND
+        g.fillRect(x, y + 1 + (tick % 3), 1, 3)
+    }
+}
+
+// A time-candle: the keep's candle grammar, but its flame is spent-time gold
+// and its breath is sand, not curse. Broken, it has given its second back —
+// what's left is the stain where its sand fell.
+function drawTimeCandle(g, c, tick, seed) {
+    const x = Math.round(c.x), y = Math.round(c.y)
+    if (!c.alive) {
+        // spent: a stain of sand on the floor below, where the glass fell
+        const fy = GROUND_Y + 1
+        g.fillStyle = SAND_D
+        g.fillRect(x - 4, fy, 8, 1)
+        g.fillRect(x - 2, fy + 1, 5, 1)
+        g.fillStyle = SAND
+        g.fillRect(x - 3, fy, 2, 1)
+        g.fillRect(x + 1, fy + 1, 2, 1)
+        return
+    }
+    const pulse = Math.sin(tick * 0.08 + seed)
+    // the sand breath — faint, gold, no curse in it
+    g.globalAlpha = 0.18 + 0.08 * pulse
+    g.fillStyle = SAND_D
+    g.fillRect(x - 8, y - 20, 16, 24)
+    g.globalAlpha = 1
+    // the candle itself — wax, drips, wick
+    g.fillStyle = WAX
+    g.fillRect(x - 3, y - 14, 6, 14)
+    g.fillRect(x - 4, y - 2, 8, 3)            // pooled base
+    g.fillStyle = '#d8ccb0'
+    g.fillRect(x - 3, y - 10, 2, 5)           // drip shadow
+    g.fillStyle = '#1a1424'
+    g.fillRect(x, y - 17, 1, 3)               // wick
+    flame(g, x, y - 16, tick, seed, 1, [SAND_D, SAND, '#fff0c0'])
+}
+
 // The cracked sconce: an arched niche cut into the brick above the ledge,
 // iron-framed. While it stands the hourglass waits inside; broken, the frame
 // is split and the sand lies scattered on the sill.
@@ -1108,6 +1258,20 @@ function drawNiche(g, gs, tick) {
         g.fillRect(x - 7, y + 21, 2, 1)
         g.fillRect(x + 3, y + 22, 3, 1)
         g.fillRect(x - 1, y + 23, 2, 1)
+        // the way opens: while the Hour Chapel waits behind it, a sand-gold
+        // seam breathes along the split frame — the door stands ajar in spent
+        // time. Sealed (cleared or spent), the seam goes out.
+        if (!gs.bonus.done) {
+            g.globalAlpha = 0.30 + 0.12 * Math.sin(tick * 0.06)
+            g.fillStyle = SAND
+            g.fillRect(x - 10, y - 8, 1, 28)
+            g.fillRect(x + 9, y - 8, 1, 28)
+            for (let a = 0; a <= 8; a++) {
+                const ang = Math.PI + (a / 8) * Math.PI
+                g.fillRect(x + Math.round(Math.cos(ang) * 10), y - 8 + Math.round(Math.sin(ang) * 10), 1, 1)
+            }
+            g.globalAlpha = 1
+        }
     }
 }
 
@@ -1167,11 +1331,20 @@ function drawDaggers(g, gs) {
 export function paintWorld(ctx, gs, tick) {
     const room2 = gs.room === 2
     const room1 = gs.room === 1
-    if (room2) { if (!bg2) bg2 = buildBackground2() }
+    const room3 = gs.room === 3
+    if (room3) { if (!bg3) bg3 = buildBackground3() }
+    else if (room2) { if (!bg2) bg2 = buildBackground2() }
     else if (room1) { if (!bg1) bg1 = buildBackground1() } else if (!bg) bg = buildBackground()
-    ctx.drawImage(room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
+    ctx.drawImage(room3 ? bg3 : room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
 
-    if (room2) {
+    if (room3) {
+        // the Hour Chapel: no torches — the great glass and the time-candles
+        // are the only lights down here, and the Sovereign does not come
+        drawWallHourglass(ctx, gs, tick)
+        for (let i = 0; i < gs.bonus.candles.length; i++) {
+            drawTimeCandle(ctx, gs.bonus.candles[i], tick, i * 2.7 + 1.3)
+        }
+    } else if (room2) {
         // the throne room: no torches — the two violet sconces on the pillars
         // and the Sovereign's own column are the only lights down here
         sconce(ctx, 132, 126, tick, 2.9)
@@ -1201,6 +1374,21 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.slowT > 0) {
         ctx.fillStyle = 'rgba(190,214,240,0.06)'
         ctx.fillRect(0, 0, W, H)
+    }
+
+    // the chapel sealed: a spent moment lies dark over the hall; a cleared
+    // one lies under sand-gold — the chapel's two endings, never the crown's
+    // pale gold, never the curse's violet
+    if (room3 && gs.bonus.done) {
+        if (gs.bonus.result === 'spent') {
+            ctx.fillStyle = 'rgba(8,6,16,0.42)'
+            ctx.fillRect(0, 0, W, H)
+        } else {
+            ctx.globalAlpha = 0.10 + 0.04 * Math.sin(tick * 0.04)
+            ctx.fillStyle = SAND
+            ctx.fillRect(0, 0, W, H)
+            ctx.globalAlpha = 1
+        }
     }
 
     // the throne room's end: as the king crumbles the room fills with gold —
@@ -1248,10 +1436,13 @@ export function paintHud(ctx, gs, topScore) {
     // score strip — one row of text, pips beneath, all inside y<=17
     text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
     text5(ctx, pad6(gs.score), 38, 3, '#f8f8f8', 1)
-    const secs = Math.ceil(gs.timeLeft / 60)
+    // in the chapel the TIME field reads the chapel's own glass
+    const inChapel = gs.room === 3
+    const spent = inChapel && gs.bonus.result === 'spent'
+    const secs = inChapel ? Math.ceil(gs.bonus.clock / 60) : Math.ceil(gs.timeLeft / 60)
     const slow = gs.slowT > 0
-    text5(ctx, 'TIME', 118, 3, slow ? PGLASS : secs <= 60 ? '#f85858' : '#8888a8', 1)
-    const numCol = slow ? (gs.tick % 24 < 12 ? PGLASS : '#f8d800') : secs <= 60 ? '#f85858' : '#f8d800'
+    text5(ctx, 'TIME', 118, 3, inChapel ? (spent ? SAND_D : SAND) : slow ? PGLASS : secs <= 60 ? '#f85858' : '#8888a8', 1)
+    const numCol = inChapel ? (spent ? SAND_D : SAND) : slow ? (gs.tick % 24 < 12 ? PGLASS : '#f8d800') : secs <= 60 ? '#f85858' : '#f8d800'
     text5(ctx, String(secs).padStart(3, '0'), 146, 3, numCol, 1)
     if (topScore > 0) {
         text5(ctx, 'HI', 196, 3, '#8888a8', 1)
@@ -1290,6 +1481,14 @@ export function paintHud(ctx, gs, topScore) {
                 ctx.fillStyle = i < k.hp ? IRON_L : '#3a3448'
                 ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
             }
+        }
+    } else if (gs.room === 3) {
+        // the chapel's own row: six time-candles, six pips — sand-gold while
+        // they stand, spent-dark once broken (name left of the pips, as ever)
+        text5(ctx, 'TIME CANDLES', 120, 11, '#8888a8', 1)
+        for (let i = 0; i < gs.bonus.candles.length; i++) {
+            ctx.fillStyle = gs.bonus.candles[i].alive ? SAND : '#3a3428'
+            ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
         }
     } else {
         const s = gs.skeleton

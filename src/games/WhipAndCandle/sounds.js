@@ -187,6 +187,27 @@ export const SFX = {
         { k: 'tone', f: 660, d: 0.08, w: 'triangle', v: 0.05 },
         { k: 'tone', f: 990, d: 0.14, w: 'triangle', v: 0.05 },
     ],
+    // ── the Hour Chapel (slice 7) ──
+    // a time-candle breaks: its second given back — a bright rising two-tone
+    // chime over a glass tick, higher and thinner than the heart's
+    sandrefund: [
+        { k: 'noise', d: 0.03, v: 0.05 },
+        { k: 'tone', f: 1318, d: 0.05, w: 'square', v: 0.06 },
+        { k: 'tone', f: 1760, d: 0.09, w: 'square', v: 0.06 },
+    ],
+    // the moment is paid: a four-note climb, the chapel's own — never the win's
+    bonusclear: [
+        { k: 'tone', f: 880, d: 0.09, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1175, d: 0.09, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1568, d: 0.09, w: 'square', v: 0.07 },
+        { k: 'tone', f: 2093, d: 0.22, w: 'triangle', v: 0.08 },
+    ],
+    // the moment is spent: the glass runs out under the keeper — a low fall
+    bonusspent: [
+        { k: 'sweep', f0: 400, f1: 80, d: 0.35, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 90, d: 0.2, w: 'square', v: 0.07 },
+        { k: 'noise', d: 0.12, v: 0.05 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

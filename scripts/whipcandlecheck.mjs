@@ -693,6 +693,199 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 12. the Hour Chapel — slice 7 (#7871)
+{
+    // Behind the broken sconce, a chapel of spent time. The door is an
+    // EDGE-PRESS of right at the niche arch — a held button is not an
+    // intention to enter (the planner's route holds right through the band,
+    // and test 3's 4154 pin is the proof the throne room stays untouched).
+    // The keep's torch clock holds its breath there while the chapel's own
+    // glass runs; each spent time-candle hands its second back, and clearing
+    // all six pays the seconds left at 25 apiece. Expectations are LITERAL
+    // numbers, like every audit above.
+
+    // ── the door: sealed until the sconce breaks, then an edge-press ──
+    {
+        const g = makeGame()
+        g.player.x = 213; g.player.y = 158; g.player.onGround = true; g.player.state = 'idle'
+        step(g, { right: true })   // edge-press at the arch — the sconce still burns
+        ok('the niche door stays sealed while the sconce burns', g.trans === null,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+        g.niche.alive = false
+        step(g, {})                // release the button
+        g.player.x = 213; g.player.y = 158; g.player.onGround = true; g.player.state = 'idle'
+        step(g, { right: true })   // a fresh press — the intention to enter
+        ok('the sconce broken, a fresh press opens the chapel door',
+            g.trans !== null && g.trans.to === 3,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+        for (let i = 0; i < 30 && g.trans; i++) step(g, {})
+        ok('the chapel swallows the traveler at its west door',
+            g.room === 3 && g.player.x === 34 && g.player.y === 208,
+            `room ${g.room}, x ${g.player.x}, y ${g.player.y}`)
+    }
+
+    // ── a held right never opens it; only the edge does ──
+    {
+        const g = makeGame()
+        g.niche.alive = false
+        g.player.x = 213; g.player.y = 158; g.player.onGround = true; g.player.state = 'idle'
+        g.prevRight = true         // right was already held a tick ago
+        step(g, { right: true })   // the same held button — no edge, no door
+        ok('a held right never opens the niche door', g.trans === null,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+        step(g, {})                // release — the edge resets
+        g.player.x = 213; g.player.y = 158; g.player.onGround = true; g.player.state = 'idle'
+        step(g, { right: true })   // a fresh press — the door opens
+        ok('and a fresh press at the arch opens it',
+            g.trans !== null && g.trans.to === 3,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+    }
+
+    // ── the press left of the band walks the ledge, never descends ──
+    {
+        const g = makeGame()
+        g.niche.alive = false
+        g.player.x = 205; g.player.y = 158; g.player.onGround = true; g.player.state = 'idle'
+        step(g, { right: true })
+        ok('the press left of the arch walks the ledge', g.trans === null,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+    }
+
+    // ── the chapel holds the keep's clock and runs its own ──
+    {
+        const g = makeGame()
+        g.room = 3
+        const tl = g.timeLeft, bc = g.bonus.clock
+        run(g, () => ({}), 60)
+        ok('the chapel holds the keep\'s torch clock', g.timeLeft === tl,
+            `timeLeft ${tl} -> ${g.timeLeft}`)
+        ok('and runs its own glass', g.bonus.clock === bc - 60,
+            `clock ${bc} -> ${g.bonus.clock} over 60 ticks`)
+    }
+
+    // ── the way back: hold left at the west wall — always open ──
+    {
+        const g = makeGame()
+        g.room = 3
+        g.player.x = 26; g.player.y = 208; g.player.onGround = true; g.player.state = 'idle'
+        step(g, { left: true })
+        ok('hold left at the west wall — the chapel lets the traveler go',
+            g.trans !== null && g.trans.to === 0,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+        const h = makeGame()
+        h.room = 3
+        h.bonus.done = true; h.bonus.result = 'spent'
+        h.player.x = 26; h.player.y = 208; h.player.onGround = true; h.player.state = 'idle'
+        step(h, { left: true })
+        ok('the way back stays open once the moment is spent',
+            h.trans !== null && h.trans.to === 0,
+            `trans ${h.trans === null ? 'null' : JSON.stringify(h.trans)}`)
+    }
+
+    // ── the refund lands exactly, and the clear pays the seconds left ──
+    {
+        const g = makeGame()
+        g.room = 3
+        g.player.x = 56; g.player.y = 208; g.player.onGround = true
+        g.player.state = 'idle'; g.player.facing = 1
+        // five candles spent by hand — the audit reads the sim; the hand sets
+        // the table. The sixth stands at x=64, one tap-reach from the keeper.
+        for (let i = 1; i < 6; i++) g.bonus.candles[i].alive = false
+        g.bonus.clock = 1141
+        const scoreBefore = g.score
+        step(g, { a: true })     // the edge tick opens the charge
+        step(g, { a: false })    // release fires the tap slash
+        let broke = false, refundOk = false, before = 0
+        for (let i = 0; i < 30 && !broke; i++) {
+            before = g.bonus.clock
+            step(g, {})
+            if (g.events.some(e => e.t === 'sandrefund')) {
+                broke = true
+                refundOk = g.bonus.clock === before - 1 + 300
+            }
+            g.events.length = 0
+        }
+        ok('the whip breaks a time-candle — its second is given back',
+            broke && refundOk, `clock ${before} -> ${g.bonus.clock} (expected +299: +300 refund, -1 beat)`)
+        ok('five spent and the sixth — the moment is cleared',
+            g.bonus.done && g.bonus.result === 'cleared',
+            `done ${g.bonus.done}, result ${g.bonus.result}`)
+        ok('the clear pays the seconds left on the glass, 25 apiece',
+            g.bonus.paid === Math.ceil(g.bonus.clock / 60) * 25 &&
+            g.score === scoreBefore + 100 + g.bonus.paid,
+            `paid ${g.bonus.paid}, clock ${g.bonus.clock}, score ${g.score}`)
+    }
+
+    // ── the glass empties: spent, returned, and the door seals behind ──
+    {
+        const g = makeGame()
+        g.room = 3
+        g.bonus.clock = 2
+        let spent = false
+        for (let i = 0; i < 10 && !spent; i++) {
+            step(g, {})
+            for (const e of g.events) if (e.t === 'bonusspent') spent = true
+            g.events.length = 0
+        }
+        ok('the glass empties — the moment is spent',
+            spent && g.bonus.done && g.bonus.result === 'spent',
+            `done ${g.bonus.done}, result ${g.bonus.result}`)
+        ok('the spent traveler is returned to the ledge',
+            g.trans !== null && g.trans.to === 0,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+        for (let i = 0; i < 30 && g.trans; i++) step(g, {})
+        ok('the return lands on the ledge, by the niche',
+            g.room === 0 && g.player.x === 209 && g.player.y === 158,
+            `room ${g.room}, x ${g.player.x}, y ${g.player.y}`)
+        // the door seals behind them — done is done
+        g.niche.alive = false
+        g.player.x = 213; g.player.y = 158; g.player.onGround = true; g.player.state = 'idle'
+        g.prevRight = false
+        step(g, { right: true })
+        ok('the door seals behind the spent traveler', g.trans === null,
+            `trans ${g.trans === null ? 'null' : JSON.stringify(g.trans)}`)
+        // and the keep's clock burns again on the ledge
+        const tl = g.timeLeft
+        for (let i = 0; i < 10; i++) { step(g, {}); g.events.length = 0 }
+        ok('and the keep\'s clock burns again on the ledge', g.timeLeft === tl - 10,
+            `timeLeft ${tl} -> ${g.timeLeft}`)
+    }
+
+    // ── a spent chapel keeps no clock at all ──
+    {
+        const g = makeGame()
+        g.room = 3
+        g.bonus.done = true
+        g.bonus.result = 'spent'
+        const tl = g.timeLeft, bc = g.bonus.clock
+        run(g, () => ({}), 60)
+        ok('a spent chapel keeps no clock at all',
+            g.timeLeft === tl && g.bonus.clock === bc,
+            `timeLeft ${tl} -> ${g.timeLeft}, clock ${bc} -> ${g.bonus.clock}`)
+    }
+
+    // ── the throne holds its breath in the chapel ──
+    {
+        const g = makeGame()
+        g.room = 3
+        const b = g.boss
+        b.x = 176; b.y = 208; b.state = 'stalk'; b.stateT = 0; b.teleportT = 9999
+        const x0 = b.x, st = b.stateT
+        run(g, () => ({}), 30)
+        ok('the Sovereign holds still in the chapel — no foe, no bolt',
+            b.x === x0 && b.stateT === st && g.bolts.length === 0,
+            `x ${x0} -> ${b.x}, stateT ${st} -> ${b.stateT}, bolts ${g.bolts.length}`)
+    }
+
+    // ── the hash sees the chapel ──
+    {
+        const a = makeGame(), b = makeGame()
+        b.room = 3; b.bonus.candles[0].alive = false; b.bonus.clock = 1200
+        ok('the state hash sees the chapel', stateHash(a) !== stateHash(b),
+            `${stateHash(a)} vs ${stateHash(b)}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -725,6 +918,19 @@ if (process.argv.includes('--mutate')) {
             'b.deadT >= BOSS_DEAD + WIN_HOLD', 'b.deadT >= 999999'],
         ['the dash never locks its lean', 'src/games/WhipAndCandle/sim.js',
             'b.dashDir = b.facing', 'b.dashDir = -b.facing'],
+        // the chapel's own laws (slice 7)
+        ['the Sovereign steps even in the chapel', 'src/games/WhipAndCandle/sim.js',
+            'else if (gs.room === 2) stepBoss(gs)', 'else stepBoss(gs)'],
+        ['the chapel burns the keep clock', 'src/games/WhipAndCandle/sim.js',
+            'gs.room !== 3) gs.timeLeft--', 'true) gs.timeLeft--'],
+        ['the time-candle gives no second back', 'src/games/WhipAndCandle/sim.js',
+            'gs.bonus.clock += BONUS_REFUND', 'gs.bonus.clock += 0'],
+        ['the clear never pays the ledger', 'src/games/WhipAndCandle/sim.js',
+            'gs.score += gs.bonus.paid', 'gs.score += 0'],
+        ['the spent door never seals', 'src/games/WhipAndCandle/sim.js',
+            '!gs.niche.alive && !gs.bonus.done &&', '!gs.niche.alive && true &&'],
+        ['a held right opens the chapel door', 'src/games/WhipAndCandle/sim.js',
+            'rEdge && input.right) startDescent(gs, 3)', 'input.right) startDescent(gs, 3)'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
