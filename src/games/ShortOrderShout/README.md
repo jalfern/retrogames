@@ -1,5 +1,26 @@
 # SHORT ORDER SHOUT — engine notes (#1248)
 
+## Look — SHORT ORDER SHOUT
+
+Remember seeing: an all-night diner from above — cream-and-brick vinyl checker
+floor, one steel line of stations along the top wall, a long wood pass counter
+splitting the kitchen, four little cooks in coloured aprons bobbing over the
+checks while dot-matrix tickets hang on the rail.
+
+Technique: code-drawn sprite sheets only (`art.js`), 24 px tiles over a 12 px
+checker with top-left bevel and family-tinted flecks; 16x22 cooks, four walk
+frames, ink-outlined with a shadow that stays on the floor under the step.
+
+Palette/light: brick red `#bf4130` / cream `#ecdcae` floor under flat tungsten;
+steel blue-grey equipment row; maroon HUD band; accents only in fire yellow,
+water blue and ticket paper. One bevel direction everywhere: lit top-left.
+
+Real care: the cooks — silhouette, apron seat colour, walk bob, grounded shadow.
+
+Must not look like: IRONKEEP (no stone-and-hero fantasy palette) or SUPER MARIO
+BROS (no sky-and-hill cartoon). No gradients, no anti-aliased curves — every
+pixel on the 24 px grid.
+
 Original co-op cook-up: an all-night diner cut in two by a pass counter.
 1–4 seats via the player-slot rules (#494): seat 1 is you, seat 2 can share
 the keyboard (WASD + F/G), CPU cooks play by the same pads a human emits,

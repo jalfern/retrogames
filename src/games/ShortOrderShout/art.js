@@ -316,35 +316,61 @@ function build() {
     S.item.meltG = item((g) => { g.drawImage(S.item.melt, 0, 0); g.fillStyle = PAL.tomato; g.fillRect(2, 2, 8, 2) })
 
     // --- cooks: 4 seats x 4 walk frames, 16x22, drawn per direction ------
+    // The frame canvas is 18x24 with the body at (1,1): a 1px ink outline
+    // grows around the whole silhouette (#7662 gap #1 — seat 0's apron sat on
+    // the floor's own red and the cook sank into the checker). The outline is
+    // the 8-offset union of the body tinted source-in, so it hugs legs, arms
+    // and hat brim exactly instead of boxing the sprite.
     S.cook = []
     for (let seat = 0; seat < 4; seat++) {
         const frames = []
         for (let f = 0; f < 4; f++) {
-            const [c, g] = mk(16, 22)
+            const [c, g] = mk(18, 24)
+            const [bc, b] = mk(16, 22)
             const ap = PAL.apron[seat]
             // legs (walk cycle)
-            g.fillStyle = '#2a2430'
+            b.fillStyle = '#2a2430'
             const lo = [0, 1, 0, -1][f]
-            g.fillRect(4 + lo, 18, 3, 4); g.fillRect(9 - lo, 18, 3, 4)
+            b.fillRect(4 + lo, 18, 3, 4); b.fillRect(9 - lo, 18, 3, 4)
             // shoes
-            g.fillStyle = '#141014'
-            g.fillRect(3 + lo, 21, 4, 1); g.fillRect(9 - lo, 21, 4, 1)
+            b.fillStyle = '#141014'
+            b.fillRect(3 + lo, 21, 4, 1); b.fillRect(9 - lo, 21, 4, 1)
             // apron body
-            g.fillStyle = ap; g.fillRect(3, 10, 10, 8)
-            g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(3, 10, 10, 1)
-            g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(3, 17, 10, 1)
+            b.fillStyle = ap; b.fillRect(3, 10, 10, 8)
+            b.fillStyle = 'rgba(255,255,255,0.25)'; b.fillRect(3, 10, 10, 1)
+            b.fillStyle = 'rgba(0,0,0,0.2)'; b.fillRect(3, 17, 10, 1)
             // arms
-            g.fillStyle = ap; g.fillRect(1, 11 + (f % 2), 2, 5); g.fillRect(13, 11 + ((f + 1) % 2), 2, 5)
+            b.fillStyle = ap; b.fillRect(1, 11 + (f % 2), 2, 5); b.fillRect(13, 11 + ((f + 1) % 2), 2, 5)
             // head + hat
-            g.fillStyle = PAL.skin; g.fillRect(4, 5, 8, 6)
-            g.fillStyle = PAL.skinLo; g.fillRect(4, 10, 8, 1)
-            g.fillStyle = PAL.hat; g.fillRect(3, 1, 10, 5); g.fillRect(2, 4, 12, 2)
-            g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(2, 5, 12, 1)
+            b.fillStyle = PAL.skin; b.fillRect(4, 5, 8, 6)
+            b.fillStyle = PAL.skinLo; b.fillRect(4, 10, 8, 1)
+            b.fillStyle = PAL.hat; b.fillRect(3, 1, 10, 5); b.fillRect(2, 4, 12, 2)
+            b.fillStyle = 'rgba(0,0,0,0.12)'; b.fillRect(2, 5, 12, 1)
             // seat number pip
-            g.fillStyle = '#fff'; g.fillRect(7, 12, 2, 2)
+            b.fillStyle = '#fff'; b.fillRect(7, 12, 2, 2)
+            // 8-offset union tinted source-in: ink hugs the silhouette exactly
+            for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]])
+                g.drawImage(bc, ox, oy)
+            g.globalCompositeOperation = 'source-in'
+            g.fillStyle = PAL.ink
+            g.fillRect(0, 0, 18, 24)
+            g.globalCompositeOperation = 'source-over'
+            g.drawImage(bc, 1, 1)
             frames.push(c)
         }
         S.cook.push(frames)
+    }
+
+    // grounded shadow: two ink rows the cook stands ON, drawn on the tile
+    // ground under the walk bob so the figure reads as resting on the floor
+    // instead of hovering (#7662 gap #1).
+    {
+        const [sc, s] = mk(16, 2)
+        s.fillStyle = 'rgba(24,16,24,0.30)'
+        s.fillRect(4, 0, 8, 1)
+        s.fillStyle = 'rgba(24,16,24,0.18)'
+        s.fillRect(2, 1, 12, 1)
+        S.cookShadow = sc
     }
 
     // --- #2084 keying pose: a mic raised to the mouth, 2 frames ------------
