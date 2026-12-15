@@ -89,7 +89,7 @@ const CraterHopGame = () => {
             buildStars(humanSeed)
             keys = { l: false, r: false, a: false, b: false }
             clearT = 0
-            prev = { grounded: true, shots: 0, booms: 0, kills: 0, vents: 0, crawlers: 0 }
+            prev = { grounded: true, shots: 0, booms: 0, kills: 0, vents: 0, crawlers: 0, leaps: 0 }
             setSc('play')
         }
 
@@ -113,7 +113,12 @@ const CraterHopGame = () => {
                 audioController.playNoise(0.14, 0.09)
                 audioController.playTone(1500, 0.03, 'square', 0.03)
             }
-            prev = { grounded: g.jeep.grounded, shots: g.shots.length, booms: g.booms.length, kills: g.stats.kills, vents: g.vents.length, crawlers: g.crawlers.length }
+            if (g.stats.leaps > prev.leaps) {
+                // slice 4: the leap was silent — a rising whoosh off the sim's
+                // own counter, the same presentation-edge pattern as the rest
+                audioController.playSweep(480, 1050, 0.1, 'sine', 0.035)
+            }
+            prev = { grounded: g.jeep.grounded, shots: g.shots.length, booms: g.booms.length, kills: g.stats.kills, vents: g.vents.length, crawlers: g.crawlers.length, leaps: g.stats.leaps }
         }
 
         // ---------------------------------------------------- paint ----
