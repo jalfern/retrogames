@@ -1,4 +1,4 @@
-# CHAIN REACTION — the classic's teeth (#7426, slice 2)
+# CHAIN REACTION — the classic's teeth (#7426, slice 3)
 
 A versus chain-builder in the spirit of Puyo Puyo (Sega, 1992) — the mechanics
 are the classic's, the body is ours: the JELLY SPRINGS, four invented blob
@@ -11,6 +11,11 @@ at runtime; no assets.
 - **Falling pairs** — two blobs, one pivot: slide (hold to repeat, DAS 6),
   turn about the pivot (UP or SPACE, blocked turns are refused), soft-drop
   (DOWN — one cell per 3 ticks vs the 26-tick fall).
+- **The hold pocket + the two-ahead queue** (slice 3) — the classic shows two
+  pairs ahead and lets you hold one: B banks the live pair (the queue head
+  drops in at the well head) or swaps a stocked slot; the swapped pair may not
+  be re-held until it lands, and a hold while the well resolves is refused.
+  The HUD carries the hold pocket (dimmed once spent) and both next pairs.
 - **The four-pop** — a 4-directionally connected group of 4+ same color pops;
   3 never do.
 - **Gravity re-settle** — after a pop the columns collapse, and whatever the
@@ -38,7 +43,7 @@ at runtime; no assets.
   `contractHoldsLoop` for the harness clock.
 - Phase machine per side: `spawn → fall → land → (pop → settle)* → spawn`.
   The sim emits events (`land`, `pop` with cells+chain+stones, `settle` with
-  fall distances, `garbage`, `rise`, `topout`); `art.js` turns them into
+  fall distances, `hold`, `garbage`, `rise`, `topout`); `art.js` turns them into
   squash-and-stretch, the gravity slide, the pop swell + particles, the chain
   callout, the stone's matte cracked skin (no gloss, no crest, heavy lids) and
   the rise heave + incoming-tide dots under the floor — juice never reaches
@@ -52,25 +57,23 @@ at runtime; no assets.
 - The contract (`exposeGame`) seeds `makeGame(seed)`; the same seed hashes the
   same match, tick for tick (the check proves it, and proves a different seed
   diverges).
-- `?lite`/phone: `VirtualControls` (dpad + TURN); tap-to-start via the shell's
-  pointer handler.
+- `?lite`/phone: `VirtualControls` (dpad + TURN + HOLD as the B face, `KeyB`
+  on the keyboard); tap-to-start via the shell's pointer handler.
 
 ## Verify
 
 ```bash
-npm run chainreactioncheck          # 35 Node audits: laws, tables, stone law, waterfall, ledger, determinism, winnability
-npm run chainreactioncheck -- --mutate   # seven sim mutants — all must die
+npm run chainreactioncheck          # 48 Node audits: laws, tables, stone law, hold law, two-ahead queue, waterfall, ledger, determinism, winnability
+npm run chainreactioncheck -- --mutate   # eight sim mutants — all must die
 CONTRACT_ONLY=chain-reaction npm run contractcheck   # the contract drive (browser suite)
 ```
 
 ## Honest gaps (the slice ladder — one playable slice each)
 
-1. **Next-next preview + hold** — the classic shows two ahead and lets you
-   hold a pair; the game shows one.
-2. **Level gravity ramp** — the fall speeds up as the well clears; one fixed
+1. **Level gravity ramp** — the fall speeds up as the well clears; one fixed
    pace (26 ticks) today.
-3. **More colors (5–6) and the color-toggle rule** — the classic's late wells.
-4. **CPU difficulty tiers** — one simple brain today; the classic scales from
+2. **More colors (5–6) and the color-toggle rule** — the classic's late wells.
+3. **CPU difficulty tiers** — one simple brain today; the classic scales from
    trivial to cruel.
-5. **All-clear bonus + the score table's deep end** — big clears pay bonuses
+4. **All-clear bonus + the score table's deep end** — big clears pay bonuses
    the ledger doesn't yet have.

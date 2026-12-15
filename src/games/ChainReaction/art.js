@@ -251,11 +251,33 @@ export function paintWorld(ctx, s, fx) {
     ctx.textAlign = 'right'
     ctx.fillText(String(s.c.score).padStart(7, '0'), C_X + BOARD_W, 38)
     ctx.textAlign = 'left'
-    // next pair — two mini blobs by each score
-    if (s.p.next) { miniPair(ctx, P_X + 62, 30, s.p.next) }
-    if (s.c.next) { miniPair(ctx, C_X + BOARD_W - 74, 30, s.c.next) }
+    // slice 3: the hold pocket + the two-ahead queue — the classic's HUD.
+    // The queue stacks down the right of each score; the hold sits in the
+    // outer margin under a small H, and dims once the pair is spent.
+    if (s.p.next) {
+        miniPair(ctx, P_X + 62, 26, s.p.next)
+        if (s.p.next2) miniPair(ctx, P_X + 62, 37, s.p.next2)
+    }
+    if (s.c.next) {
+        miniPair(ctx, C_X + BOARD_W - 74, 26, s.c.next)
+        if (s.c.next2) miniPair(ctx, C_X + BOARD_W - 74, 37, s.c.next2)
+    }
+    paintHold(ctx, s.p, 14, 32)
+    paintHold(ctx, s.c, 292, 32)
 
     ctx.restore()
+}
+
+function paintHold(ctx, side, x, y) {
+    ctx.font = 'bold 7px "Courier New", monospace'
+    ctx.fillStyle = '#6f6a99'
+    ctx.fillText('H', x + 4, y - 9)
+    if (side.hold) miniPair(ctx, x, y, side.hold)
+    if (side.holdUsed && side.hold) {
+        // the spent pair sits dim under the glass until the next pair re-arms
+        ctx.fillStyle = 'rgba(12, 10, 24, 0.55)'
+        ctx.fillRect(x - 5, y - 6, 19, 12)
+    }
 }
 
 function miniPair(ctx, x, y, cols) {
