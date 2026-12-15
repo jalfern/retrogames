@@ -307,6 +307,9 @@ export const MANUAL_CHECKS = [
   "scripts/citywalkinlingcheck.mjs",
   "scripts/civcheck.mjs",
   "scripts/cometdrifthdcheck.mjs",
+  // #7660: COMET DRIFT HD cup-mode gate (browser-driven; needs the dev
+  // server); advisory from the lane: npm run cometdrifthdcupcheck.
+  "scripts/cometdrifthdcupcheck.mjs",
   // #7636: COMET DRIFT HD end-screen gate (browser-driven; needs the dev
   // server); advisory from the lane: npm run cometdrifthdendcheck.
   "scripts/cometdrifthdendcheck.mjs",

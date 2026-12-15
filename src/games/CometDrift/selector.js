@@ -64,13 +64,23 @@ export function previewBox(W, H, hs) {
 // and H*0.74 as start-anywhere — the pill sits clear of all of them) so a
 // phone thumbs the grand prix. The #534 chevron contract stays byte-identical;
 // this is its own, separate target.
-export function cupBadgeGeom(W, H, hs) {
+//
+// #7660: `opts` lets the HD twin re-lane the pill on its own attract stack —
+// HD's attract WATCH button rides at bottom 22%-50px, straight through the
+// default 0.84H lane, so HD bottom-anchors the pill instead (the label and
+// most of the tap area stay clear of the button at every aspect). Defaults
+// reproduce the 2D geometry byte for byte; selectorHit/cupBadgeHit stay
+// shape-agnostic, so both twins share one hit test.
+export function cupBadgeGeom(W, H, hs, opts = {}) {
+    const hh = opts.hh !== undefined ? Math.max(1, Math.round(opts.hh)) : Math.max(1, Math.round(14 * hs))
+    const hw = opts.hw !== undefined ? Math.max(1, Math.round(opts.hw)) : Math.max(1, Math.round(78 * hs))
+    const cy = opts.cy !== undefined ? Math.round(opts.cy) : Math.round(H * 0.84)
     return {
         w: W, h: H, hs,
         cx: Math.round(W / 2),
-        cy: Math.round(H * 0.84),
-        hw: Math.max(1, Math.round(78 * hs)),
-        hh: Math.max(1, Math.round(14 * hs)),
+        cy,
+        hw,
+        hh,
     }
 }
 

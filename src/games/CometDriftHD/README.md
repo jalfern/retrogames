@@ -228,6 +228,11 @@ npm run cometdrifthdphonecheck    # #987 phone audit: navigator.gpu killed BEFOR
                                   # the AUTO path; where the box runs WebGPU for real the
                                   # frame is proven by compositor PNG stats + motion
 npm run cometdrifthdphonecheck -- --mutate-classify  # backend claims webgpu always, RED
+npm run cometdrifthdcupcheck      # #7660 COMET CUP x3 wiring: real KeyC arms the
+                                  # badge (drawn pixels + state), tap starts leg 1,
+                                  # the certified autopilot completes all three
+                                  # legs, tally/ledger/standings/champion/home/
+                                  # disarm gated — zero page errors (needs npm run dev)
 npm run lint:hd                     # eslint gate for the game + harness
 CONTRACT_ONLY=comet-drift-hd npm run contractcheck   # window.__game (needs npm run dev)
 node scripts/shot.mjs --url http://localhost:5173/retrogames/comet-drift-hd \
@@ -277,13 +282,34 @@ brain gate). See the GP README for the full seat design and mutant history.
   dismissal still works. `--mutate-end` (gate removed) must die. The 2D twin
   carries the same line — GP is a separate call for Jon.
 
-- **OPEN — the COMET CUP x3 mode is missing from HD.** GP has the cup: a
-  badge on the title, three legs (GULCH → SANDBANK → CORKSCOMB), a points
-  tally after each leg, a standings table and a cup-champion screen
-  (`CometDrift/cup.js` — pure and shared, so this is a wiring job, not a sim
-  job). HD is single-race-only and the omission was not listed here until the
-  2026-12-15 scout found it. Files to lift from the twin: `cup.js`, the GP
-  title badge/selector wiring and the per-leg standings render.
+- **CLOSED (#7660):** the COMET CUP x3 mode was missing from HD — GP has the
+  cup (a badge on the title, three legs GULCH → SANDBANK → CORKSCOMB, a
+  points tally after each leg, a standings table and a cup-champion screen),
+  HD was single-race-only. The rules were already pure and shared
+  (`CometDrift/cup.js` — 10/8/6/4/3/2/1 per finishing place, standings
+  points desc → wins → best → name), so this shipped as the wiring job the
+  scout named: HD imports the twin's `cup.js` (the same shared-data law as
+  its `sim.js`/`track.js`/`selector.js` imports); the title rides the shared
+  `cupBadgeGeom`/`cupBadgeHit` contract (C key or a tap on the pill in the
+  free band under the attract band, gold when ARMED); `startCupRace()` runs
+  each leg's course through the full 3D rebuild (meshes, tint, horizon) with
+  GP's seed law — leg 1 honors `?seed=N` through the normal start path,
+  later legs ride `cupSeed0 + raceIdx` so the whole cup replays from one base
+  seed; the flag under the cup IS the classification (tally → `cupbreak`
+  standings panel → `cupfinal` champion screen with the fanfare when COMET
+  takes it), dismissed on the end screen's own 400 ms law, the final panel
+  resetting the cup but keeping the badge armed; the race HUD gains a
+  `CUP n/3` panel under the speed/ladder column and the attract a
+  `C UP — THREE RACES FOR THE COMET CUP` rotation line. The cup panels ride
+  HD's end-screen language (night scrim, `fu()` type, win/loss gold-and-red
+  glow, leader gold / COMET pad-cyan / field blue-grey). Gate:
+  `cometdrifthdcupcheck` arms the badge with a real KeyC and samples the
+  drawn pill's gold pixels at the geometry the game reports as drawn,
+  tap-starts leg 1, completes all three legs with the game's own certified
+  autopilot, pins the tally against the live classification, the three-leg
+  ledger, the ordered standings (sum 102), the champion, the armed-reset
+  home path and the disarmed classic flow — zero page errors. The rules
+  themselves stay audited by GP's `cometcheck` (pure `cup.js`, Node).
 
 - **OPEN (minor, cosmetic):** on phone the attract course-selector chevron
   boxes float over the track and overlap roadside signage — re-seat them
