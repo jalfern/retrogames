@@ -14261,34 +14261,13 @@ its street; this one now frames itself.
 
 Honest gaps left (same scout, player-visible, not built this session):
 
-- ~~At phone size (390×844) the GOAL chip truncates mid-word ("GAP BIG A…") and
+- At phone size (390×844) the GOAL chip truncates mid-word ("GAP BIG A…") and
   the top watermark (JALFERN.COM / GRIND CITY) sits behind the ARCADE/FEEDBACK
   buttons — the phone HUD needs its own type scale, not the desktop chips.
   Slot d's scout at the same size added the collisions (coach pill under PUMP,
   PAD·STICK into SPECIAL): one bullet for the next lane — the phone HUD is
-  unsolved, truncation and collisions together.~~ CLOSED by the phone-HUD
-  passes that landed the same day: #7429/#7443 (coach pill off the pad band,
-  tells stack in the right column, goal chip un-ellipsized), #885/#7040 (the
-  watermark moves to the top band and yields to the docked type chip), #7019
-  (the PAD·STICK chip docks out of the bottom cluster). The reproduce at
-  390×844 with the pad up found the one collision still live — the lease card
-  over the checklist column — shipped as the slice below.
+  unsolved, truncation and collisions together.
 - The skater reads as a blocky toy at chase distance (a red box with a cap):
   the pose library is deep, but the silhouette at the seat is what the player
   stares at for two minutes — an art pass on the rig's proportions is a
   multi-session job, the poses are pinned.
-
-## The lease card yields the column (#3941, phone HUD)
-
-The scout's phone-HUD bullet closed everywhere but one place. The reproduce
-(390×844, pad up, real touches — #290 hides the pad on a keyboard start, so a
-key-only driver never sees the phone band) found the one-shot lease card's
-`top-[16%]` sitting ON the checklist column: the column tops at 8.25rem
-(132px) and the card's band measured 135–197, so the S-K-A-T-E letters and the
-WORD/MOVED rows read through `black/55` + blur at the exact moment the run's
-contract was up — the one moment both matter. The card's phone home is now the
-slot between the column's measured bottom (~273, slice 195's number) and the
-callout band (46% of H = 388 at 844): `17.5rem + safe-area`, ~7px of air over
-the column and 5–50px under the callout at every inset. Desktop keeps `16%`
-byte-for-byte (the `phoneHud` gate); presentation only — no sim byte reads it,
-RUN_V unmoved, `grindcheck` ALL GREEN.

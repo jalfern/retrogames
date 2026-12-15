@@ -77,7 +77,7 @@ export const CFG = {
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 1.96,    // …capped at act 17. Slice 4 unlocked it (×1.5); slice 6
+  LOOP_CAP: 1.90,    // …capped at act 16. Slice 4 unlocked it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
                      // 8 raised it once more (×1.72); slice 10 raised it again:
                      // act 13 runs ×1.72 uncapped and act 14+ rides the new cap
@@ -118,25 +118,7 @@ export const CFG = {
                      // exact march contact-aware (minDy measured below; the
                      // audit never trips) and rides ×1.66-×1.84 downward as-is;
                      // the resolver keeps the split because [12]'s marches stay
-                     // pinned at their own authored geometry. Slice 14 raised it
-                     // again: act 16 runs ×1.90 uncapped and act 17+ rides ×1.96
-                     // — and TIER_TABLES[13] does NOT thread the new march
-                     // (measured: the east ledge watch 660@142[640-680] clips
-                     // the knight at tick 459, x≈652.6 against his (643.7,
-                     // 136.9) arc — minDy 5.1 inside the <14 window; the probe
-                     // is on #7676), so the cap rose through its OWN authored
-                     // table (TIER_TABLES[14]: S4's east end reaches +4 px —
-                     // 600-664 → 600-668, the slice-4 law's exact increment;
-                     // the S2-east increments that carried slices 12-13 do NOT
-                     // re-phase this clip — measured). The new table threads
-                     // ×1.96's exact march contact-aware (minDy 33.8 at the
-                     // gate leaper's crouch, the audit never trips) and rides
-                     // ×1.78-×1.90 downward as-is; at ×1.72/×1.66 the audit
-                     // repairs the thread, and at ×1.60 audit OFF the table
-                     // dies on the ledge watch's catch (tick 462, x≈647.7) —
-                     // the transfer law's floor. Act 16 keeps ×1.90 on [13] —
-                     // the resolver keeps the split because [13]'s march stays
-                     // pinned at its own authored geometry.
+                     // pinned at their own authored geometry.
    // ---- slice 11: the planner's measured audit (planner.js) ----
    PLANNER_AUDIT: true, // the second look: a jump that lands the knight on a
                         // platform is re-run on clones of the live state
@@ -342,30 +324,6 @@ export const TIER_TABLES = {
     { x: 626, x0: 600, x1: 664 },
     { x: 704, x0: 680, x1: 744 },
   ],
-  14: [ // act 17+ — the ×1.96 cap tier (slice 14): TIER_TABLES[13] does NOT
-        // thread ×1.96's exact march (measured: the east ledge watch
-        // 660@142[640-680] clips the knight's platform arc at tick 459,
-        // x≈652.6 against his (643.7, 136.9) — minDy 5.1 inside the <14
-        // window, identical across all seven probe seeds; the probe is on
-        // #7676), so the tier got its OWN authoring per the slice-4 law:
-        // S4's east end reaches +4 px (600-664 → 600-668) — the ground needle
-        // the knight leaps before the east platform re-phases the platform
-        // arc clear of the watch's band (the S2-east increments that carried
-        // slices 12-13 do NOT re-phase this clip — measured: they leave the
-        // tick-459 hit standing). MEASURED: the table threads ×1.96's exact
-        // march contact-aware (minDy 33.8 at the gate leaper's crouch — the
-        // same floor as every proven thread; the audit never trips, a clean
-        // C0 across seeds 1/7/42/2/13/99/2024 and act 18) and rides
-        // ×1.78-×1.90 downward as-is; at ×1.72/×1.66 the audit repairs the
-        // thread to a clean clear, and at ×1.60 with the audit OFF the table
-        // dies on the ledge watch's catch (tick 462, x≈647.7, minDy 0.6) —
-        // the transfer law's floor, the same death [11] pinned there.
-    { x: 150, x0: 118, x1: 186 },
-    { x: 384, x0: 352, x1: 438 },
-    { x: 476, x0: 448, x1: 524 },
-    { x: 626, x0: 600, x1: 668 },
-    { x: 704, x0: 680, x1: 744 },
-  ],
 }
 
 // The tier's ground watch set, or null when the act-1 stage threads as-is
@@ -381,11 +339,8 @@ export const TIER_TABLES = {
 // probe is on #7638), so act 14 (×1.78) keeps the proven table and act 15+
 // (×1.84) rides its OWN authored one. Slice 13 splits it again: [12] does NOT
 // thread ×1.90 (measured — the probe is on #7653), so act 15 (×1.84) keeps
-// its table and act 16+ (×1.90) rides its OWN authored one. Slice 14 splits it
-// again: [13] does NOT thread ×1.96 (measured — the east ledge watch clips the
-// knight at tick 459; the probe is on #7676), so act 16 (×1.90) keeps [13] and
-// act 17+ (×1.96) rides its OWN authored one — each march on the geometry
-// measured at its exact march, contact-aware.
+// its table and act 16+ (×1.90) rides its OWN authored one — each march on
+// the geometry measured at its exact march, contact-aware.
 export function tierSpikers(loop) {
   if (loop <= 5) return null
   if (loop === 6) return TIER_TABLES[6]
@@ -400,15 +355,11 @@ export function tierSpikers(loop) {
                                           // own table (slice 12) — authored
                                           // at its exact march, measured
                                           // contact-aware
-  if (loop === 15) return TIER_TABLES[13] // act 16 rides ×1.90 through its
+  return TIER_TABLES[13]                   // act 16+ rides ×1.90 through its
                                           // own table (slice 13) — [12] does
                                           // not thread the new march
-                                          // (measured)
-  return TIER_TABLES[14]                   // act 17+ rides ×1.96 through its
-                                          // own table (slice 14) — [13] does
-                                          // not thread the new march
-                                          // (measured: the east ledge watch
-                                          // clips at tick 459)
+                                          // (measured), so [13] is authored
+                                          // at the cap's exact march
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)

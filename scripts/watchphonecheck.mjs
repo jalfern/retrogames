@@ -112,13 +112,9 @@ for (const { path, dir } of entries) {
     const wi = src.indexOf('<WatchButton')
     ok(wi >= 0, `${short}: in-play pill mounted`)
     if (wi >= 0) {
-        // window around the pill's wrapper, minus any attract block inserted above it (#1656).
-        // Strip from the whole source first: once comments grow between the block's
-        // marker and the pill, the marker can fall outside the 600-char window and the
-        // block's `bottom:` anchors leak into the measurement (#7656).
-        const bare = src.replace(/\{\/\* #1656[\s\S]*?<\/div>\s*\)\}/g, '')
-        const bi = bare.indexOf('<WatchButton')
-        const around = bare.slice(Math.max(0, bi - 600), bi)
+        // window around the pill's wrapper, minus any attract block inserted above it (#1656)
+        const around = src.slice(Math.max(0, wi - 600), wi)
+            .replace(/\{\/\* #1656[\s\S]*?<\/div>\s*\)\}/g, '')
         ok(/!paused|padOn|attractUi/.test(around), `${short}: pill hides behind pause/attract screens`)
         // clear of the pad: top-anchored, or bottom lifted past the stick's
         // reach (vpadSize: stick ≈ 2.14·btn ≤ 180 px ≈ 11.5rem + margin).
