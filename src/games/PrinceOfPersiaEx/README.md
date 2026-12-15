@@ -6,9 +6,10 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stages 1–3·slice-1: three playable courts,
-**THE NIGHT COURT**, **THE MOON TERRACE** and **THE GUARD POST**, with the
-first guard duel and the flasks as items.
+`/retrogames/prince-of-persia-ex` — stages 1–3·slice-2: three playable courts —
+**THE NIGHT COURT**, **THE MOON TERRACE** and **THE GUARD POST**, each two rooms
+joined at a centre doorway — with the first guard duel, the flasks as items and
+the room-flip chains.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -32,7 +33,7 @@ first guard duel and the flasks as items.
   chains anchored to the body, trailed by its velocity and a deterministic
   tick-arithmetic wind. Pure math — the harness pins it in Node.
 - `levels.js` — the court as ASCII. Stage 1 ships one level; the room-flip
-  chains and the twelve-level run are stage 2.
+  chains landed with stage 3 slice 2, and the twelve-level run is still ahead.
 - `planner.js` — the reactive brain (hold right, jump at walls and gaps, climb
   over what it catches). ONE brain, three jobs: the attract demo, the
   DebugKit's PROGNOSIS ("can this still be won from here?"), and the
@@ -167,20 +168,65 @@ first guard duel and the flasks as items.
   sickly fall for the blue one. Death names the cause (THE BLUE FLASK WAS
   POISON).
 
+## Stage 3 slice 2 of #7243 — the room-flip chains
+
+- `levels.js` — every court is now **two rooms** of `ROOM_W` (20) columns,
+  joined at the centre column — the doorway. Each court's first twenty
+  columns are the old court's own, byte for byte (the start, the first ledge,
+  the first hazard and flask all stand where they stood), so every existing
+  route and pin survives; the far half is new: the night court gains a shaft
+  pair just past the doorway, a second ledge and the large red flask, the
+  moon terrace a second spike run and a red flask (its old lip at the room
+  line opened into the doorway), the guard post an unbroken floor with the
+  guard holding the far room beside the exit. `parse` enforces the doorway grammar — the walk row
+  stays open and the floor row stays solid at every room boundary — and the
+  width law (`W % ROOM_W === 0`), throwing at module load like every other
+  law here; every level reports `nRooms`.
+- `sim.js` — the room is a column window, nothing more: the prince's room is
+  the column of his centre, and crossing a room line fires `{type:'room',
+  room, from}` — one event per crossing, in both directions, clamped to
+  `0..nRooms-1`. Death and the advance hand a court over in its own room 0,
+  so the chain never strands him mid-court. The guard owns his room three
+  ways: the patrol clamp turns him at the doorway, `seen` demands the same
+  room (the doorway is no man's sight), and the walk and knockback backstops
+  refuse the step across the line — a blow cannot punch a reeling guard
+  through the doorway.
+- `art.js` — the camera is room-locked: a room is exactly one viewport wide
+  (`ROOM_W * T === VW`), so the view is always the prince's room and the flip
+  is a hard cut, not a scroll — the 1989 rebuild's room turn. `drawSlam` is
+  the cut's curtain: two stone slabs close from the screen edges over 6
+  ticks, the camera switches at tick 6 under the slabs' full cover, and they
+  re-open over 6 more — mortar seams, a lit inner edge, and dust that is a
+  pure function of the slam tick (`?lite=1` trims it; no randomness, the
+  determinism law intact).
+- `index.jsx` — the slam rides the shell: the room event arms it
+  (`{t, from, to}`), it ticks with the frame and nulls past 12. The room has
+  its own voice — stone grinding shut, a falling saw behind the slab. The
+  probe and the contract state gain `room` (additive; the determinism pins
+  are untouched — the room is derived from `p.x`, which they already hash).
+- `planner.js` — unchanged, deliberately: the brain is sensor-driven (it
+  jumps at walls, gaps and spikes), so the new shafts and the second spike
+  run read themselves. The demo route carries the prince through the doorway
+  exactly once, and the flasks on both sides ride through the flip — the
+  check pins all of it, staged and driven.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 103 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 127 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
                        # guard's fall), the flasks (legend and floor law, the
                        # pickup radius and row rule, all three kinds, max hearts
                        # carried through death and the advance, the brain's
-                       # poison hop), all three courts winnable by the brain,
-                       # the full run to won on one clock at full health,
-                       # deterministic to the hash, the animation system, the
-                       # determinism grep
+                       # poison hop), the rooms (the doorway grammar's throws,
+                       # one event per crossing both ways, the flasks riding
+                       # the flip, the guard's room — patrol, sight, knockback
+                       # — and the death/advance reset), all three courts
+                       # winnable by the brain, the full run to won on one
+                       # clock at full health, deterministic to the hash, the
+                       # animation system, the determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
 npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
@@ -192,10 +238,11 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 
 ## Honest gaps (stage 3 of #7243)
 
-- **Two courts of the twelve-level run.** The room-flip chains, the mirror
-  image, the Shadow, Jaffar — stage 3. The sword and the first duel landed
-  with 2b; the flasks (`r`, `+`, `b`) landed with slice 1. The fire and water
-  flasks (`f`, `u`) are honest cuts until the grid has water to fall into.
+- **Three courts of the twelve-level run.** The room-flip chains (two rooms
+  per court) landed with slice 2; the mirror image, the Shadow, Jaffar and
+  the full run — stage 3 still. The sword and the first duel landed with 2b;
+  the flasks (`r`, `+`, `b`) with slice 1. The fire and water flasks (`f`,
+  `u`) are honest cuts until the grid has water to fall into.
 - **One guard, one post.** The 1989 rebuild's duel etiquette (closest engaged
   guard duels, the rest escort and wait their turn) has nothing to arbitrate
   while a court holds a single guard; it returns with the level set, where

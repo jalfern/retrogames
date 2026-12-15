@@ -1,5 +1,5 @@
-// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1, 2a, 2b and
-// 3-slice-1 of #7243).
+// popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1, 2a, 2b,
+// 3-slice-1 and 3-slice-2 of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path'
 import { makeGame, step, cloneGame, stateHash, clockText, isSolid, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
-import { LEVELS, LEVEL_COUNT, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
+import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
 
 let pass = 0, fail = 0
 const ok = (name, cond) => { if (cond) { pass++; console.log(`PASS ${name}`) } else { fail++; console.log(`FAIL ${name}`) } }
@@ -224,7 +224,11 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     const a = makeGame(0)
     const ticks = pilot(a)
     ok('the brain clears the court', a.status === 'won' || (a.status === 'clear'), `status=${a.status} ticks=${ticks}`)
-    ok('the brain clears it unhurt', a.p.hp === CFG.startHP, `hp=${a.p.hp}`)
+    // the brain clears it with the flasks fed to it: the red at col 5 is
+    // capped by maxHP, the big flask at col 33 lifts both to startHP + 1 —
+    // it never took a hit to get there (stage 3 slice 2 doubles the night's
+    // pots, so "unhurt" now reads as "hp at or above the start, never below")
+    ok('the brain clears it unhurt', a.p.hp === CFG.startHP + 1, `hp=${a.p.hp}`)
     ok('the clear happens inside the hour', ticks < 60 * 60)
 
     const b = makeGame(0)
@@ -256,10 +260,11 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('a hole is not solid', isSolid(g, 10, g.H - 1) === false && isSolid(g, 11, g.H - 1) === false)
     ok('below the grid is nothing (the void, not bedrock)', isSolid(g, 5, g.H) === false)
 
-    // spikes: solid like stone (they block a move the same way) but lethal
+    // spikes: solid like stone (they block a move the same way) but lethal —
+    // the new 40-column terrace carries two runs (stage 3 slice 2)
     let spikeCells = 0
     for (let i = 0; i < g.level.solid.length; i++) if (g.level.solid[i] === 2) spikeCells++
-    ok('the spike run parses to two solid cells', spikeCells === 2 && isSolid(g, 14, 8) === true && isSolid(g, 15, 8) === true)
+    ok('the spike runs parse to four solid cells', spikeCells === 4 && isSolid(g, 14, 8) === true && isSolid(g, 15, 8) === true)
 
     // walk into the shaft: the fall is not caught — the bottom row has no
     // course below it, so the ledge grab refuses — and the void kills
@@ -327,8 +332,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('all three courts fall to the brain on one clock',
         r1.c.status === 'won' && r1.visited.length === 3, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
-    ok('the full run ends at full health, the big flask carried through the advance',
-        r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 1 && !hasEv(r1.c, 'restart'))
+    ok('the full run ends at full health, the big flasks carried through the advances',
+        r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
     const r2 = runChain()
     ok('the full run is deterministic', stateHash(r1.c) === stateHash(r2.c))
 }
@@ -476,13 +481,17 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 
 // ---- 8c. the flasks: stage 3 slice 1 of #7243 ---------------------------------------
 {
-    // the legend: three courts, three flasks — r teaches (Night Court), + rewards
-    // (Moon Terrace, past the spike run), b kills (the Guard Post approach,
-    // where the brain's own hop is measured against it)
-    ok('the night court carries the red flask', LEVELS[0].pots.length === 1 &&
-        LEVELS[0].pots[0].type === 'r' && LEVELS[0].pots[0].c === 5 && LEVELS[0].pots[0].r === 8)
-    ok('the moon terrace carries the large red flask', LEVELS[1].pots.length === 1 &&
-        LEVELS[1].pots[0].type === '+' && LEVELS[1].pots[0].c === 17 && LEVELS[1].pots[0].r === 8)
+    // the legend: three courts, four flasks — r teaches (Night Court), + rewards
+    // (Night's far side and the Moon Terrace, past the spike run), b kills (the
+    // Guard Post approach, where the brain's own hop is measured against it).
+    // Stage 3 slice 2 doubles the night's and the moon's pots: each court now
+    // walks the prince past two flasks on the way to its doorway.
+    ok('the night court carries the red and the large red', LEVELS[0].pots.length === 2 &&
+        LEVELS[0].pots[0].type === 'r' && LEVELS[0].pots[0].c === 5 && LEVELS[0].pots[0].r === 8 &&
+        LEVELS[0].pots[1].type === '+' && LEVELS[0].pots[1].c === 33 && LEVELS[0].pots[1].r === 8)
+    ok('the moon terrace carries the large red and the red', LEVELS[1].pots.length === 2 &&
+        LEVELS[1].pots[0].type === '+' && LEVELS[1].pots[0].c === 17 && LEVELS[1].pots[0].r === 8 &&
+        LEVELS[1].pots[1].type === 'r' && LEVELS[1].pots[1].c === 30 && LEVELS[1].pots[1].r === 8)
     ok('the guard post carries the poison flask', LEVELS[2].pots.length === 1 &&
         LEVELS[2].pots[0].type === 'b' && LEVELS[2].pots[0].c === 16 && LEVELS[2].pots[0].r === 8)
     // every flask stands where the prince walks: solid floor under it, or the
@@ -630,6 +639,165 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         }
         stepAnim(anim, drinkG)
         ok('the drink pose outranks the gait', anim.clip === 'drink', `clip=${anim.clip}`)
+    }
+}
+
+// ---- 8d. the room-flip chains: stage 3 slice 2 of #7243 ------------------------------
+{
+    // the geometry: every court is two rooms of ROOM_W columns, joined at the
+    // centre doorway — the start in room 0, the exit in the last room
+    ok('ROOM_W is twenty columns', ROOM_W === 20)
+    ok('every court is two rooms wide', LEVELS.every((l) => l.W === 2 * ROOM_W && l.nRooms === 2))
+    ok('the start stands in room 0 and the exit in the last room',
+        LEVELS.every((l) => l.start.c < ROOM_W && l.exit.c >= ROOM_W))
+
+    // the doorway grammar, enforced at parse: the walk row stays open and the
+    // floor row stays solid at every room boundary — and a definition that
+    // breaks the chain (or the width law) fails loudly, like every law here
+    const bad = (rows) => { try { parse({ name: 'BAD', rows }); return false } catch { return true } }
+    ok('a width that is not a multiple of ROOM_W throws',
+        bad(['.'.repeat(30), '.P' + '.'.repeat(27) + 'E', '#'.repeat(30)]))
+    ok('a doorway blocked on the walk row throws',
+        bad(['.'.repeat(40), '.P' + '.'.repeat(18) + '#' + '.'.repeat(18) + 'E', '#'.repeat(40)]))
+    ok('a doorway with no floor under it throws',
+        bad(['.'.repeat(40), '.P' + '.'.repeat(37) + 'E', '#'.repeat(20) + '.' + '#'.repeat(19)]))
+    {
+        const l = parse({ name: 'TWO', rows: ['.'.repeat(40), '.P' + '.'.repeat(37) + 'E', '#'.repeat(40)] })
+        ok('a clean two-room definition parses to nRooms 2', l.W === 40 && l.nRooms === 2)
+    }
+
+    // the crossing, staged: the prince's centre column over the room line is
+    // the flip — one event per crossing, in both directions, counted on the
+    // accumulating event list
+    {
+        const g = makeGame(0)
+        const gate = ROOM_W * T // 960 — the doorway column's origin
+        g.p.x = gate - 12       // col 19.75: room 0, a stride from the line
+        g.p.y = (g.H - 1) * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        clearEv(g)
+        const rooms = () => g.events.filter((e) => e.type === 'room')
+        // 40/60/60 ticks: measured against RUN_ACCEL 0.16 / RUN_MAX 3.6 and
+        // the SKID reversal, the prince ends each run between the doorway and
+        // the shaft at cols 23-24 (x 1104) — the crossings, not the footing,
+        // are what this pin is about
+        run(g, 40, { right: true })
+        ok('crossing right flips the room once',
+            rooms().length === 1 && rooms()[0].room === 1 && rooms()[0].from === 0 && g.room === 1,
+            `n=${rooms().length} x=${g.p.x}`)
+        run(g, 60, { left: true })
+        ok('crossing back flips it once more',
+            rooms().length === 2 && rooms()[1].room === 0 && rooms()[1].from === 1 && g.room === 0,
+            `n=${rooms().length} x=${g.p.x}`)
+        run(g, 60, { right: true })
+        ok('a third crossing counts again', rooms().length === 3 && g.room === 1, `n=${rooms().length} x=${g.p.x}`)
+    }
+
+    // the brain's own crossing: the demo route carries the prince through the
+    // doorway exactly once, flasks on both sides ride through the flip, and
+    // the court is cleared in the last room
+    {
+        const g = makeGame(0)
+        pilot(g)
+        const rooms = g.events.filter((e) => e.type === 'room')
+        ok('the brain crosses the doorway exactly once',
+            rooms.length === 1 && rooms[0].room === 1 && rooms[0].from === 0, `n=${rooms.length}`)
+        ok('the flasks ride through the flip', g.pots[0].taken && g.pots[1].taken &&
+            g.pots[0].type === 'r' && g.pots[1].type === '+')
+        ok('the clear happens in the last room', g.room === 1)
+    }
+
+    // death restarts in room 0, and the advance hands the next court over in
+    // its own room 0 — the chain never strands the prince mid-court
+    {
+        const g = makeGame(0)
+        g.p.x = 21 * T + T / 2 // col 21.5: room 1, clear of the shaft at 23-24
+        g.p.y = (g.H - 1) * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        let t = 0
+        while (g.status === 'play' && t++ < 120) step(g, { right: true })
+        ok('the room-1 shaft kills', g.status === 'dying' && g.p.deathReason === 'void')
+        while (g.status !== 'play' && t++ < CFG.DYING_TICKS + 60) step(g, {})
+        ok('death returns the prince to room 0', g.room === 0 && g.p.x < ROOM_W * T,
+            `room=${g.room} x=${g.p.x}`)
+    }
+    {
+        const g = makeGame(0)
+        pilot(g)
+        let t = 0
+        while (g.status !== 'play' && t++ < 300) step(g, {})
+        ok('the advance starts the next court in its own room 0',
+            g.levelIndex === 1 && g.room === 0 && g.nRooms === 2, `room=${g.room}`)
+    }
+
+    // the guard owns his room: the patrol clamp keeps him inside it, the
+    // doorway is no man's sight, and the chase backstop holds the room line
+    // even when the prince flees through it
+    {
+        const g = makeGame(2)
+        ok('the post guard owns room 1', g.guards.length === 1 && g.guards[0].room === 1)
+        const g2 = makeGame(2)
+        g2.p.x = 4 * T // the prince waits far away in room 0
+        g2.p.y = (g2.H - 1) * T
+        g2.p.onGround = true
+        g2.p.state = 'idle'
+        clearEv(g2)
+        let minX = Infinity, maxX = -Infinity
+        for (let i = 0; i < 900; i++) {
+            step(g2, {})
+            minX = Math.min(minX, g2.guards[0].x)
+            maxX = Math.max(maxX, g2.guards[0].x)
+        }
+        ok('the patrol never leaves the room',
+            minX >= ROOM_W * T && maxX < 2 * ROOM_W * T, `min=${minX} max=${maxX}`)
+        ok("the doorway is no man's sight", !hasEv(g2, 'guardAlert'))
+    }
+    {
+        const g = makeGame(2)
+        // the prince stands just inside room 1, near the doorway — within the
+        // guard's sight once the patrol walks him close (the guard starts
+        // facing the doorway, dir -1)
+        g.p.x = ROOM_W * T + 80 // 1040: col 21.7
+        g.p.y = (g.H - 1) * T
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        clearEv(g)
+        let alerted = -1
+        for (let i = 0; i < 400 && alerted < 0; i++) { step(g, {}); if (hasEv(g, 'guardAlert')) alerted = i }
+        ok('sight works inside the room', alerted >= 0, `alerted=${alerted}`)
+        // now he flees through the doorway: the reverse flip fires, and the
+        // chase must stop at the room line — the backstop under the clamp
+        let t = 0
+        while (t++ < 400) { step(g, { left: true }); if (g.room === 0) break }
+        ok('the prince can flee through the doorway', g.room === 0 &&
+            hasEv(g, 'room', (e) => e.room === 0 && e.from === 1))
+        for (let i = 0; i < 300; i++) step(g, {})
+        ok('the chase stops at the room line', g.guards[0].x >= ROOM_W * T, `x=${g.guards[0].x}`)
+    }
+
+    // the knockback asks the room too: a reeling guard at the room's edge,
+    // struck from the open side, does not move through the doorway
+    {
+        const g = makeGame(2)
+        const gd = g.guards[0]
+        gd.x = ROOM_W * T + 10 // hard against the doorway-side edge
+        gd.state = 'stunned'   // a reeling guard neither walks nor swings
+        gd.stunT = 60
+        gd.facing = 1          // faces the prince, so the reel backs him
+                               // toward the doorway — where the room holds
+        g.p.x = gd.x + 26      // within STRIKE_REACH, on the open side
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = -1
+        clearEv(g)
+        let hit = false
+        for (let i = 0; i < 60 && !hit; i++) { step(g, { strike: true }); if (hasEv(g, 'guardHit')) hit = true }
+        ok('the swing lands on the reeling guard', hit)
+        ok('the knockback stops at the doorway', hit && gd.x === ROOM_W * T + 10, `x=${gd.x}`)
     }
 }
 

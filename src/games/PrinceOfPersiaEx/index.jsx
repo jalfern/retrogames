@@ -59,6 +59,10 @@ const PrinceOfPersiaExGame = () => {
 
         let g = makeGame(0)
         let anim = makeAnim()
+        // stage 3 slice 2: the room-flip slam — {t, from, to} while the slab
+        // pair closes and re-opens over the camera cut (12 ticks, cut at 6
+        // under full cover); null between flips
+        let slam = null
         // stage 2b: one animation controller per guard, indexed like g.guards —
         // rebuilt only when the guard count changes (a restart within a court
         // keeps the controller; the pose blends from whatever it was doing)
@@ -104,6 +108,7 @@ const PrinceOfPersiaExGame = () => {
             g = makeGame(0)
             anim = makeAnim()
             Object.assign(demo, makeDemo())
+            slam = null
             endSeen = false
             endKey = false
         }
@@ -171,6 +176,9 @@ const PrinceOfPersiaExGame = () => {
                     else audioController.playTone(784, 0.11, 'square', 0.09)
                 }
                 else if (ev.type === 'hurt') audioController.playSweep(300, 120, 0.22, 'sawtooth', 0.12)
+                // the room flip (stage 3 slice 2): stone grinding shut, the
+                // court turning over behind the slab
+                else if (ev.type === 'room') { audioController.playNoise(0.28, 0.12); audioController.playSweep(300, 70, 0.3, 'sawtooth', 0.08) }
                 // the duel (stage 2b): the guard's growl, his wind-up's rising
                 // tension, the parry's clang, steel on steel, and the fall
                 else if (ev.type === 'guardAlert') audioController.playTone(170, 0.1, 'square', 0.09)
@@ -211,7 +219,7 @@ const PrinceOfPersiaExGame = () => {
                 step(g, demoInput(demo, g))
                 if (g.status === 'won' || g.status === 'lost') {
                     endAttract++
-                    if (endAttract > 130 || attractT > 60 * 60 * 3) { g = makeGame(0); anim = makeAnim(); Object.assign(demo, makeDemo()); attractT = 0; endAttract = 0 }
+                    if (endAttract > 130 || attractT > 60 * 60 * 3) { g = makeGame(0); anim = makeAnim(); Object.assign(demo, makeDemo()); attractT = 0; endAttract = 0; slam = null }
                 } else endAttract = 0
             } else {
                 if ((g.status === 'won' || g.status === 'lost') && !endSeen) endSeen = true
@@ -224,11 +232,18 @@ const PrinceOfPersiaExGame = () => {
             for (let i = 0; i < g.guards.length; i++) stepGuardAnim(guardAnims[i], g.guards[i])
             sfx(before)
             ambience()
+            // stage 3 slice 2: arm the slam on the room event (the events
+            // sliced from `before` are this tick's), tick it down; the cut
+            // happens at t=6 under the slab's full cover (art.js)
+            const evs = g.events.slice(before)
+            const roomEv = evs.find((ev) => ev.type === 'room')
+            if (roomEv) slam = { t: 0, from: roomEv.from, to: roomEv.room }
+            else if (slam && ++slam.t > 12) slam = null
         }
 
         const draw = () => {
             ctx.clearRect(0, 0, VW, VH)
-            drawScene(ctx, g, anim, { attract, lite: LITE, guardAnims })
+            drawScene(ctx, g, anim, { attract, lite: LITE, guardAnims, slam })
             ctx.textAlign = 'center'
             if (attract) {
                 const msg = ATTRACT_MSGS[Math.floor(attractT / 150) % ATTRACT_MSGS.length]
@@ -313,6 +328,8 @@ const PrinceOfPersiaExGame = () => {
                     hang: g.p.state === 'hang', clock: g.clock,
                     events: g.events.length, clip: anim.clip,
                     deathReason: g.p.deathReason,
+                    // stage 3 slice 2: the room the camera is locked to
+                    room: g.room,
                     // stage 2b: the duel's visible state for the browser driver
                     strikeT: g.p.strikeT, block: g.p.block,
                     guards: g.guards.map((gd) => ({ state: gd.state, hp: gd.hp, dead: gd.dead, x: +gd.x.toFixed(1), windT: gd.windT })),
@@ -381,6 +398,9 @@ const PrinceOfPersiaExGame = () => {
                 vy: +g.p.vy.toFixed(2),
                 state: g.p.state,
                 onGround: g.p.onGround,
+                // stage 3 slice 2: the room the sim says the prince is in —
+                // derived from p.x, so the determinism pins stay untouched
+                room: g.room,
             }
         }
 
