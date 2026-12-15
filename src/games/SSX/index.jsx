@@ -16,7 +16,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS } from './sim.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push } from './sim.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -151,6 +151,42 @@ const SSXGame = () => {
             return { mesh, geo, pos, col }
         }
         const grooves = [mkGroove(), mkGroove()]
+
+        // #7846: the air trick trail — while the player pulls a trick mid-air a
+        // ribbon traces the board's line, because the hang used to read as free
+        // space with nothing on it but the rider. Sampling is render-side only
+        // (the sim never sees this): points age out in ~1.8 s, the ribbon tapers
+        // and fades toward the tail, and the tint warms with the chain being
+        // built — icy cyan at x1, amber at x3, hot gold at the cap, and a full
+        // meter (OVER) burns white-gold.
+        const TRAIL_MAX = 64
+        const TRAIL_LIFE = 110
+        const TRAIL_TINT = [0x8fdcff, 0x6fd4ff, 0xffd76a, 0xffae32, 0xffc95e]
+        const mkTrail = () => {
+            const geo = new THREE.BufferGeometry()
+            const pos = new Float32Array(TRAIL_MAX * 2 * 3)
+            const col = new Float32Array(TRAIL_MAX * 2 * 4)
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
+            geo.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage))
+            const idx = new Uint16Array((TRAIL_MAX - 1) * 6)
+            for (let i = 0; i < TRAIL_MAX - 1; i++) {
+                const a = i * 2
+                idx[i * 6] = a; idx[i * 6 + 1] = a + 1; idx[i * 6 + 2] = a + 2
+                idx[i * 6 + 3] = a + 1; idx[i * 6 + 4] = a + 3; idx[i * 6 + 5] = a + 2
+            }
+            geo.setIndex(new THREE.BufferAttribute(idx, 1))
+            geo.setDrawRange(0, 0)
+            const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+                vertexColors: true, transparent: true, depthWrite: false,
+                side: THREE.DoubleSide, fog: false,
+            }))
+            mesh.frustumCulled = false
+            scene.add(mesh)
+            return { mesh, geo, pos, col, pts: [], head: null }
+        }
+        const trail = mkTrail()
+        let trailFade = 0
+        let prevSpin = 0, prevFlip = 0, prevInvert = 0
 
         // speed streaks: additive points streaming past the camera over ~90 km/h
         const STREAKS = LITE ? 0 : 56
@@ -349,6 +385,20 @@ const SSXGame = () => {
                     else {
                         audioController.playSweep(140, 420 + Math.min(260, e.power * 24), 0.24, 'triangle', 0.07 + Math.min(0.05, e.power * 0.004))
                         audioController.playSweep(950, 300, 0.4, 'sine', 0.045)
+                    }
+                    // #7846: an OVER launch ignites — a gold sweep over the pop
+                    // and a powder ring blown off the lip, so a full meter reads
+                    // as "this air is paid for" before the first trick lands.
+                    const jr = g.riders[e.who ?? 0] || g.riders[0]
+                    if (jr.over) {
+                        audioController.playSweep(220, 990, 0.32, 'sawtooth', 0.07)
+                        audioController.playTone(1320, 0.12, 'square', 0.045, 0.06)
+                        const rp = slopePos(g.course, jr.s, jr.x)
+                        for (let k = 0; k < 16; k++) {
+                            const a = (k / 16) * Math.PI * 2
+                            putSpray(rp.x + Math.cos(a) * 0.9, rp.y + 0.25, rp.z + Math.sin(a) * 0.9,
+                                Math.cos(a) * 3.4, 1.1 + Math.random() * 1.2, Math.sin(a) * 3.4)
+                        }
                     }
                 }
                 if (e.type === 'land' && mine) {
@@ -732,6 +782,80 @@ const SSXGame = () => {
             sun.target.position.set(pp.x, pp.y, pp.z)
             sun.target.updateMatrixWorld()
             sun.position.set(pp.x - 80, pp.y + 160, pp.z + 60)
+
+            // #7846: the trail samples here — airborne AND actively turning,
+            // flipping or grabbing writes one ribbon point behind the board per
+            // sim tick; stop tricking and the ribbon ages out in ~1.8 s.
+            {
+                const dSpin = Math.abs(p.spin - prevSpin)
+                const dFlip = Math.abs(p.flip - prevFlip)
+                const dInv = Math.abs(p.invert - prevInvert)
+                prevSpin = p.spin; prevFlip = p.flip; prevInvert = p.invert
+                const tricking = p.air && (dSpin > 0.4 || dFlip > 0.4 || dInv > 0.4 || p.grab > 0)
+                if (tricking) {
+                    // one point per sim tick, interpolated between the last
+                    // sample and the board: at 60 fps that is one push per
+                    // frame, but a software-rendered box running 10 fps would
+                    // otherwise draw a stub instead of the full flight line.
+                    const hx = pp.x, hy = (p.air ? p.y : pp.y) - 0.22, hz = pp.z
+                    const lt = trail.head && g.tick - trail.head.t <= 3 ? trail.head : null
+                    const elapsed = lt ? Math.max(1, g.tick - lt.t) : 1
+                    const c = p.over ? 4 : Math.min(3, p.chain)
+                    for (let j = 1; j <= elapsed; j++) {
+                        const f = j / elapsed
+                        trail.pts.push({
+                            x: lt ? lt.x + (hx - lt.x) * f : hx,
+                            y: lt ? lt.y + (hy - lt.y) * f : hy,
+                            z: lt ? lt.z + (hz - lt.z) * f : hz,
+                            t: lt ? lt.t + j : g.tick, c,
+                        })
+                    }
+                    trail.head = { x: hx, y: hy, z: hz, t: g.tick }
+                    trailFade = 1
+                    if (trail.pts.length > TRAIL_MAX) trail.pts.shift()
+                } else {
+                    trail.head = null
+                    if (trailFade > 0) trailFade = Math.max(0, trailFade - 0.045)
+                }
+                while (trail.pts.length && g.tick - trail.pts[0].t > TRAIL_LIFE) trail.pts.shift()
+                const n = trail.pts.length
+                if (n >= 2 && trailFade > 0.02) {
+                    const e = camera.matrixWorld.elements
+                    const rx = e[0], ry = e[1], rz = e[2]
+                    // the chase cam trails the rider by ~20 units and a flight
+                    // is ~22 long, so the ribbon's tail sits at or behind the
+                    // camera plane — near quads explode into huge clipped shapes
+                    // across the frame, and a point 5 units from the lens
+                    // magnifies into a foreground smear. cull only what is at or
+                    // behind the lens, and fade the rest in by depth so the
+                    // ribbon emerges from the camera plane instead of popping.
+                    const fx = -e[8], fy = -e[9], fz = -e[10]
+                    const cx = e[12], cy = e[13], cz = e[14]
+                    let i0 = 0
+                    while (i0 < n - 1 &&
+                        (trail.pts[i0].x - cx) * fx + (trail.pts[i0].y - cy) * fy + (trail.pts[i0].z - cz) * fz < 4) i0++
+                    const span = n - 1 - i0
+                    for (let i = i0; i < n; i++) {
+                        const pt = trail.pts[i]
+                        const k = span ? (i - i0) / span : 1   // 0 tail → 1 head
+                        const w = 0.14 + 0.5 * k
+                        const vz = (pt.x - cx) * fx + (pt.y - cy) * fy + (pt.z - cz) * fz
+                        const vis = Math.min(1, Math.max(0, (vz - 4) / 10))
+                        const al = (0.35 + 0.65 * k) * (1 - (g.tick - pt.t) / TRAIL_LIFE) * trailFade * vis * vis
+                        const tint = TRAIL_TINT[pt.c] || TRAIL_TINT[0]
+                        const cr = ((tint >> 16) & 255) / 255, cg = ((tint >> 8) & 255) / 255, cb = (tint & 255) / 255
+                        for (let v = 0; v < 2; v++) {
+                            const o = (i * 2 + v) * 3, oc = (i * 2 + v) * 4
+                            const s = v ? w : -w
+                            trail.pos[o] = pt.x + rx * s; trail.pos[o + 1] = pt.y + ry * s; trail.pos[o + 2] = pt.z + rz * s
+                            trail.col[oc] = cr; trail.col[oc + 1] = cg; trail.col[oc + 2] = cb; trail.col[oc + 3] = al
+                        }
+                    }
+                    trail.geo.setDrawRange(0, span * 6)
+                    trail.geo.attributes.position.needsUpdate = true
+                    trail.geo.attributes.color.needsUpdate = true
+                } else trail.geo.setDrawRange(0, 0)
+            }
 
             // snow spray: carving, landings, boost — powder density scales with speed
             // #791: the board's analog edge pressure drives spray and swish, not
@@ -1332,6 +1456,28 @@ const SSXGame = () => {
                 },
                 start: (m) => startPlay(m === 'showoff' ? 'showoff' : 'race'),
                 boostMeter: () => { g.riders[0].meter = 100; return g.riders[0].meter },
+                // #7846: the trick-trail ribbon — live point count + fade, so a
+                // QA bot can prove the air writes on screen; `launch` fires a
+                // deterministic takeoff (the same state fields the sim's own
+                // ollie/lip paths set) for visual captures.
+                trail: () => ({
+                    pts: trail.pts.length, fade: +trailFade.toFixed(2), draw: trail.geo.drawRange.count,
+                    head: trail.pts.length ? (() => {
+                        const v = (trail.pts.length - 1) * 2
+                        return { x: +trail.pos[v * 3].toFixed(2), y: +trail.pos[v * 3 + 1].toFixed(2), z: +trail.pos[v * 3 + 2].toFixed(2), a: +trail.col[v * 4 + 3].toFixed(2) }
+                    })() : null,
+                }),
+                launch: (pw = 5.4) => {
+                    const r = g.riders[0]
+                    // run phase only: firing mid-countdown fought the intro cam
+                    // and gave a bogus oscillating frame — QA captures ollie
+                    // naturally (hold Space, release) instead.
+                    if (r.air || g.phase !== 'run') return false
+                    r.vy = pw; r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
+                    r.over = r.meter >= 100
+                    push(g, { type: 'jump', who: r.id, power: pw })
+                    return true
+                },
                 // #1621: the live cloud-sea mount — count, layer altitude and
                 // whether the board has broken through this heat yet.
                 clouds: () => clouds ? {
@@ -1407,6 +1553,7 @@ const SSXGame = () => {
             disposables.forEach((d) => { if (d.dispose) d.dispose() })
             spray.geo.dispose(); spray.pts.material.map?.dispose(); spray.pts.material.dispose()
             for (const gr of grooves) { gr.geo.dispose(); gr.mesh.material.dispose(); scene.remove(gr.mesh) }
+            trail.geo.dispose(); trail.mesh.material.dispose(); scene.remove(trail.mesh)
             if (streaks) { streaks.geo.dispose(); streaks.pts.material.map?.dispose(); streaks.pts.material.dispose(); camera.remove(streaks.pts) }
             renderer.forceContextLoss()
             renderer.dispose()
