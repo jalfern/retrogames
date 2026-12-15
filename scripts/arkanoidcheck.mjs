@@ -8,7 +8,7 @@
 //   pilot    : planner clears every seed to `win` with zero deaths, and wins
 //              again with one forced death injected (lives-1 slack)
 //   determinism : same seed twice -> identical final state hash
-// `-- --mutate` re-plants five fixed bugs; each MUST be caught.
+// `-- --mutate` re-plants six fixed bugs; each MUST be caught.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -186,6 +186,64 @@ console.log('1UP promise (#7741)')
         'a real winning run mints the promised lives, cap holds', `end=${rs.end} oneUps=${minted} lives=${rs.lives} score=${rs.score}`)
 }
 
+// ---------------------------------------- two-player alternating (#7877) ----
+// The cabinet seated two pilots: per-player lives and score, the handoff on
+// the first pilot's last life (P2 inherits the board as P1 left it), and the
+// reckoning after. The 1P path must stay byte-identical — mode 1 never reads
+// the new fields, and the mode-1 hash never grows them.
+console.log('two-player alternating (#7877)')
+{
+    const { makeGame, step, addScore, stateHash, CFG, H } = await freshSim()
+    const solo = makeGame(0)
+    ok(solo.mode === 1 && solo.seat === 0 && solo.bench === null,
+        'mode 1 opens seated with the pre-#7877 shape', JSON.stringify({ mode: solo.mode, seat: solo.seat, bench: solo.bench }))
+    ok(solo.lives === 3 && CFG.startLives === 3, 'the opening life count is unchanged')
+    const gs = makeGame(0, 2)
+    ok(gs.mode === 2 && gs.seat === 0 && gs.lives === 3 && gs.score === 0 && gs.bench === null,
+        'mode 2 opens with P1 seated, three lives, an empty bench')
+    // the handoff never fires in mode 1 — the last life still ends the game
+    const g1 = makeGame(0)
+    g1.lives = 1
+    g1.balls = [{ x: 20, y: H + 20, vx: 0, vy: 2, stuck: false, held: 0 }]
+    step(g1, { l: false, r: false, fire: false })
+    ok(g1.end === 'over' && g1.seat === 0 && g1.bench === null,
+        'mode 1: the last life still ends the game (no handoff)', `end=${g1.end} seat=${g1.seat}`)
+    // the handoff: P1's last life passes the Vaus, the board survives
+    const bricksBefore = gs.bricks.filter((b) => b.alive).length
+    gs.score = 4321
+    gs.lives = 1
+    gs.balls = [{ x: 20, y: H + 20, vx: 0, vy: 2, stuck: false, held: 0 }]
+    step(gs, { l: false, r: false, fire: false })
+    const hand = gs.events.filter((e) => e.type === 'handoff')
+    ok(hand.length === 1 && hand[0].to === 1, "P1's last life emits exactly one handoff to seat 1", JSON.stringify(hand))
+    ok(gs.seat === 1 && gs.end === null, 'the seat passes and the game goes on')
+    ok(gs.lives === CFG.startLives && gs.score === 0 && gs.oneUpAt === CFG.oneUpStep,
+        'P2 takes fresh lives, a fresh 1UP ledger and score from zero', `lives=${gs.lives} score=${gs.score} oneUpAt=${gs.oneUpAt}`)
+    ok(gs.bench && gs.bench.score === 4321 && gs.bench.lives === 0,
+        "P1's final ledger is banked whole", JSON.stringify(gs.bench))
+    ok(gs.bricks.filter((b) => b.alive).length === bricksBefore && gs.round === 0,
+        'P2 inherits the board as P1 left it — same round, wall as carved')
+    ok(gs.balls.length === 1 && gs.balls[0].stuck, 'P2 opens with a stuck ball on the Vaus')
+    ok(gs.events.some((e) => e.type === 'death' && e.lives === 0), 'the handoff still reads as a death first')
+    // the ledgers never mix: the seated score moves, the bench does not
+    addScore(gs, { type: 'test', value: 500 })
+    ok(gs.score === 500 && gs.bench.score === 4321, 'the seated ledger and the bench never mix')
+    // P2's last life IS game over
+    gs.lives = 1
+    gs.balls = [{ x: 20, y: H + 20, vx: 0, vy: 2, stuck: false, held: 0 }]
+    step(gs, { l: false, r: false, fire: false })
+    ok(gs.end === 'over' && gs.seat === 1, 'P2 losing the last life ends the game', `end=${gs.end}`)
+    // the hash carries the 2P ledgers — and only in mode 2
+    const hA = stateHash(makeGame(0, 2))
+    const gB = makeGame(0, 2)
+    gB.bench = { score: 777, lives: 0 }
+    ok(stateHash(gB) !== hA, 'the mode-2 hash covers the bench ledger')
+    const h1 = stateHash(makeGame(0))
+    const g2 = makeGame(0)
+    g2.seat = 1; g2.bench = { score: 777, lives: 0 } // pretend — mode 1 must not read it
+    ok(stateHash(g2) === h1, 'the mode-1 hash is byte-for-byte the pre-#7877 one')
+}
+
 {
     const { makeGame, step, plan, decide } = await freshSim()
     void plan
@@ -323,6 +381,7 @@ if (process.argv.includes('--mutate')) {
         ['DOH never leaves phase 1', [{ from: 'bo.phase++', to: 'bo.phase += 0' }]],
         ['capsules never drop', [{ from: 'gs.capsules.push({', to: 'if (false) gs.capsules.push({' }]],
         ['oneUp never pays', [{ from: 'if (gs.lives < CFG.maxLives) gs.lives++', to: 'if (false && gs.lives < CFG.maxLives) gs.lives++' }]],
+        ['the handoff ends the game instead of seating P2 (#7877)', [{ from: 'if (gs.mode === 2 && gs.seat === 0) {', to: 'if (false) {' }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original
