@@ -68,6 +68,16 @@ export const waveCount = (wave) => Math.min(2 + (wave - 1), 6)
 export const hornetSpeed = (wave, era) =>
   Math.min(ERAS[era].hornetSpeed + (wave - 1) * 0.06, 1.7)
 
+// The roster (#7476 #2): waves 1-2 are pure HORNET — the win-proof arc is
+// untouched. From wave 3 the CHARGER joins (straight-line, locks its heading
+// at spawn, never turns); from wave 5 the SAUCER joins (slow arc-cruiser,
+// constant turn rate). `roll` is one rng draw per scout, so the roster is a
+// pure function of seed + wave.
+export const scoutKind = (wave, roll) =>
+  wave < 3 ? 'hornet'
+    : wave < 5 ? (roll < 0.5 ? 'hornet' : 'charger')
+      : roll < 0.4 ? 'hornet' : roll < 0.75 ? 'charger' : 'saucer'
+
 export function makeGame({ seed = 1 } = {}) {
   return {
     seed: seed >>> 0,
@@ -91,6 +101,7 @@ export function makeGame({ seed = 1 } = {}) {
     hornetId: 0,
     spawnQueue: waveCount(1),
     spawnCd: 30,
+    entryLeft: 0, // scouts still owed to the current formation volley (#7476 #2)
     chain: 0,
     chainT: 0,
     nextExtra: EXTRA_LIFE_EVERY,
@@ -100,18 +111,53 @@ export function makeGame({ seed = 1 } = {}) {
   }
 }
 
-function spawnHornet(gs) {
-  const e = Math.floor(gs.rng() * 4)
+// One scout enters the field. `edge` >= 0 places it as member `idx` of a
+// `count`-strong formation volley along that edge (centre member leads — a
+// shallow V); edge -1 is the slice-1 solo entry: one rng draw for the edge,
+// one for the spot. Waves 1-2 never reach the volley path, so their rng
+// stream — and the win-proof arc — is byte-identical to slice 1.
+function spawnScout(gs, idx, count, edge) {
+  const kind = gs.wave >= 3 ? scoutKind(gs.wave, gs.rng()) : 'hornet'
   let x, y
-  if (e === 0) { x = gs.rng() * W; y = 2 }
-  else if (e === 1) { x = W - 2; y = gs.rng() * H }
-  else if (e === 2) { x = gs.rng() * W; y = H - 2 }
-  else { x = 2; y = gs.rng() * H }
-  return {
-    id: gs.hornetId++, x, y, vx: 0, vy: 0,
-    state: 'enter', t: 0, dir: gs.rng() < 0.5 ? 1 : -1,
-    speed: hornetSpeed(gs.wave, gs.era),
+  if (edge >= 0) {
+    const o = (idx - (count - 1) / 2) * 16
+    const lead = o === 0 ? 12 : 2
+    if (edge === 0) { x = wrap(W / 2 + o, W); y = lead }
+    else if (edge === 1) { x = W - lead; y = wrap(H / 2 + o, H) }
+    else if (edge === 2) { x = wrap(W / 2 + o, W); y = H - lead }
+    else { x = lead; y = wrap(H / 2 + o, H) }
+  } else {
+    const e = Math.floor(gs.rng() * 4)
+    if (e === 0) { x = gs.rng() * W; y = 2 }
+    else if (e === 1) { x = W - 2; y = gs.rng() * H }
+    else if (e === 2) { x = gs.rng() * W; y = H - 2 }
+    else { x = 2; y = gs.rng() * H }
   }
+  const speed = hornetSpeed(gs.wave, gs.era)
+  const h = {
+    id: gs.hornetId++, kind, x, y, vx: 0, vy: 0,
+    state: 'enter', t: 0, dir: gs.rng() < 0.5 ? 1 : -1,
+    speed: kind === 'saucer' ? speed * 0.85 : speed,
+  }
+  if (kind === 'charger') {
+    // The charger's law: one straight line at the spot the player held when
+    // it was launched. It never turns and never dives — dodgeable by reading
+    // the launch, unavoidable only by being elsewhere.
+    const dx = wrapDelta(gs.player.x - x, W)
+    const dy = wrapDelta(gs.player.y - y, H)
+    const d = Math.hypot(dx, dy) || 0.0001
+    h.vx = (dx / d) * h.speed
+    h.vy = (dy / d) * h.speed
+    h.state = 'charge'
+  } else if (kind === 'saucer') {
+    // The saucer's law: a slow constant-turn arc across the torus. It never
+    // homes, never dives — but the arc sweeps ground a straight line misses.
+    const a = gs.rng() * Math.PI * 2
+    h.vx = Math.cos(a) * h.speed
+    h.vy = Math.sin(a) * h.speed
+    h.state = 'cruise'
+  }
+  return h
 }
 
 function clearWave(gs) {
@@ -120,6 +166,9 @@ function clearWave(gs) {
   gs.wave++
   gs.spawnQueue = waveCount(gs.wave)
   gs.spawnCd = 50
+  // Formation entry (#7476 #2): from wave 3 the first min(3, count) scouts
+  // fly in together as a shallow V; the rest trickle in staggered as before.
+  gs.entryLeft = gs.wave >= 3 ? Math.min(gs.spawnQueue, 3) : 0
   // Era 1, and the ring has not opened yet => the CHRONO RING opens. It stays
   // open until flown through (ringSpent locks the one hop of slice 1).
   if (gs.era === 1 && !gs.ringSpent && !gs.ring) {
@@ -242,19 +291,38 @@ export function step(gs, pad = {}) {
   if (gs.spawnQueue > 0) {
     gs.spawnCd--
     if (gs.spawnCd <= 0) {
-      gs.spawnQueue--
-      gs.spawnCd = 40
-      gs.hornets.push(spawnHornet(gs))
+      if (gs.entryLeft > 0) {
+        // the formation volley: the wave's first batch, all at once (#7476 #2)
+        const n = Math.min(gs.entryLeft, gs.spawnQueue)
+        const edge = Math.floor(gs.rng() * 4)
+        for (let i = 0; i < n; i++) gs.hornets.push(spawnScout(gs, i, n, edge))
+        gs.entryLeft -= n
+        gs.spawnQueue -= n
+        gs.spawnCd = 40
+      } else {
+        gs.spawnQueue--
+        gs.spawnCd = 40
+        gs.hornets.push(spawnScout(gs, 0, 1, -1))
+      }
     }
   }
 
-  // ---- hornets: enter, orbit, dive (one scout type in slice 1) ----
+  // ---- scouts: each kind flies its own law (#7476 #2) ----
+  // hornet: enter, orbit, dive · charger: one locked straight line ·
+  // saucer: a slow constant-turn arc. The era cap binds every law below.
   for (const h of gs.hornets) {
     h.t++
     const dx = wrapDelta(p.x - h.x, W)
     const dy = wrapDelta(p.y - h.y, H)
     const dist = Math.hypot(dx, dy) || 0.0001
-    if (h.state === 'enter') {
+    if (h.kind === 'charger') {
+      // straight-line law: heading was locked at spawn; it never turns
+    } else if (h.kind === 'saucer') {
+      const a = Math.atan2(h.vy, h.vx) + h.dir * 0.022
+      const sp = Math.hypot(h.vx, h.vy) || h.speed
+      h.vx = Math.cos(a) * sp
+      h.vy = Math.sin(a) * sp
+    } else if (h.state === 'enter') {
       h.vx = (dx / dist) * h.speed
       h.vy = (dy / dist) * h.speed
       if (dist < 95) { h.state = 'orbit'; h.t = 0; h.dir = gs.rng() < 0.5 ? 1 : -1 }
@@ -359,12 +427,13 @@ export function stateHash(gs) {
   const p = gs.player
   put(p.x); put(p.y); put(p.vx); put(p.vy); put(p.heading)
   put(p.invuln); put(p.respawnIn); put(p.fireCd); put(p.alive ? 1 : 0)
-  put(gs.spawnQueue); put(gs.spawnCd); put(gs.hornetId)
+  put(gs.spawnQueue); put(gs.spawnCd); put(gs.entryLeft); put(gs.hornetId)
   put(gs.ring ? gs.ring.x : -1); put(gs.ring ? gs.ring.y : -2); put(gs.ring ? gs.ring.t : -3)
   for (const b of gs.bolts) { put(b.x); put(b.y); put(b.vx); put(b.vy); put(b.life); put(b.era) }
   for (const h of gs.hornets) {
     put(h.x); put(h.y); put(h.vx); put(h.vy); put(h.t); put(h.speed)
-    put(h.state === 'enter' ? 0 : h.state === 'orbit' ? 1 : 2)
+    put(h.state === 'enter' ? 0 : h.state === 'orbit' ? 1 : h.state === 'charge' ? 3 : h.state === 'cruise' ? 4 : 2)
+    put(h.kind === 'charger' ? 1 : h.kind === 'saucer' ? 2 : 0)
     put(h.dir)
   }
   put(gs.stats.kills); put(gs.stats.deaths); put(gs.stats.transforms); put(gs.stats.ticksEra2)

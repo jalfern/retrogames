@@ -7,8 +7,8 @@ scroll, no walls but the seam: the field is a **torus** — player, scouts and
 bolts all wrap on both axes. Each era has its own flight law and weapon, and
 the laws are contracts, not vibes.
 
-Slice 1 = *one era, one hop*: the torus, the biplane's sluggish handling, one
-scout type, and the time machine that transforms you into the next era.
+Slice 1 = *one era, one hop*: the torus, the biplane's sluggish handling, the
+scout roster, and the time machine that transforms you into the next era.
 
 ## Engine
 
@@ -115,9 +115,11 @@ stacking pins (verified: the link-2 payout and the event payload, 2 FAIL).
 - **Era III — the CHROME YEARS**: PHOENIX, the swept-wing future craft with
   its own alien flight law and weapon, and a second ring. The issue's ladder
   is biplane → jet → swept-wing future; slice 1 ships two of the three eras.
-- **More scout kinds**: slice 1 has one HORNET type (orbit-then-dive). The
-  original's roster escalates — a straight-line charger, a bomber that
-  shadows, a saucer that crosses the seam in arcs.
+- **More scout kinds**: the roster now flies HORNET (orbit-then-dive),
+  CHARGER (one locked straight line at your launch spot, never turns) from
+  wave 3 and SAUCER (a slow constant-turn arc that sweeps ground a straight
+  line misses) from wave 5, with formation volleys from wave 3. Still open:
+  the bomber that shadows.
 - **Real stage backdrops per era**: the canopy rows and jet-lane lights were
   stubs of the original's painted stages (sea, city, mountain, space).
   **STRUCK — shipped this session (#7476 item 3)**: each era now owns a

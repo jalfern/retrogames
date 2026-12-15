@@ -20,7 +20,7 @@ import { makeGame, step, stateHash, ERAS, W, H, FIXED_DT } from './sim.js'
 import { plan } from './bot.js'
 import { SFX } from './sounds.js'
 import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, speedRatio, engineVoice } from './engineVoice.js'
-import { paintWorld, paintHud, drawCanary, drawTern, drawHornet, drawRing, drawBoom, text5, textWidth } from './art.js'
+import { paintWorld, paintHud, drawCanary, drawTern, drawScout, drawRing, drawBoom, text5, textWidth } from './art.js'
 
 const SIM_MS = FIXED_DT
 
@@ -189,7 +189,7 @@ const EraHopGame = () => {
             if (s.ring) drawRing(ctx, s.ring.x, s.ring.y, s.ring.t)
             for (const h of s.hornets) {
                 const hd = Math.hypot(h.vx, h.vy) > 0.1 ? Math.atan2(h.vy, h.vx) : 0
-                drawHornet(ctx, h.x, h.y, hd, s.tick, h.state)
+                drawScout(ctx, h.x, h.y, hd, s.tick, h.state, h.kind)
             }
             // bolts — tracers that change color with the era
             for (const b of s.bolts) {
@@ -367,6 +367,18 @@ const EraHopGame = () => {
                     const from = gs.era
                     gs.era = era
                     hopFx = { t: 0, total: 50, from, to: era }
+                },
+                spawnScoutTest: (kind) => {
+                    // DEV-only visual proof hook: one scout of a chosen kind,
+                    // launched mid-field, for the roster art (#7476 item 2).
+                    if (!gs || gs.end) return
+                    const sp = kind === 'saucer' ? 0.765 : 0.9
+                    gs.hornets.push({
+                        id: gs.hornetId++, kind, x: W * 0.3, y: H * 0.35,
+                        vx: kind === 'hornet' ? 0 : sp, vy: 0,
+                        state: kind === 'charger' ? 'charge' : kind === 'saucer' ? 'cruise' : 'enter',
+                        t: 0, dir: 1, speed: sp,
+                    })
                 },
                 simSleep: (secs) => new Promise((res) => {
                     const target = gs ? gs.tick + Math.round(secs * 60) : 0
