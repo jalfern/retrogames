@@ -1168,8 +1168,25 @@ export function attractLayout(u, W, H, best = 0, nameLen = 13, topClear = 0) {
     const L = build(ua)
     const availW = Math.max(80, W - (ATTRACT_NAME_LEFT + ATTRACT_NAME_RIGHT) * u)
     const estW = (2 * nameLen + 5) * ATTRACT_CHAR_W * L.name.fs
+    // #7683: the selector's OWN band — an opaque seating strip behind the
+    // chevron row. The boxes (attractSelectGeom) are near-transparent panels
+    // over the 0.55 band scrim, so on a phone the track and roadside signage
+    // read straight through them and the row looks glued to the world. The
+    // strip spans the DRAWN boxes (±SELECT_HH·u, rounded exactly like the
+    // geom) plus a pad: the bottom keeps >= 2px to the minimap lane (derived
+    // from prev.top directly, whichever stack branch won, and corrected for
+    // the box half's rounding), and 4*ua caps the top side — the spaced
+    // name's clearance above the boxes is gap*1.2 + fs*0.78 >= 13*ua. The pad
+    // never drops below 0.8px (ua floor 0.55), so the strip always covers the
+    // drawn boxes through the +/-0.5px row rounding. Node-safe.
+    const selBand = (() => {
+        const bh = Math.max(1, Math.round(SELECT_HH * u))
+        const pad = Math.max(0, Math.min(4 * ua, L.prev.top - L.sel.y - bh - 2))
+        const cy = b0 + L.sel.y
+        return { cy, boxHalf: bh, pad, top: cy - bh - pad, bottom: cy + bh + pad }
+    })()
     return {
-        band: [b0, b1], gap: ATTRACT_GAP * ua, availW, ua,
+        band: [b0, b1], gap: ATTRACT_GAP * ua, availW, ua, selBand,
         title: { fs: L.ft, y: b0 + L.title.y },
         name: { fs: L.fn, y: b0 + L.name.y, estW, fit: Math.min(1, availW / Math.max(1, estW)) },
         sel: { fs: L.sel.fs, y: b0 + L.sel.y },

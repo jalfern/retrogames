@@ -311,10 +311,18 @@ brain gate). See the GP README for the full seat design and mutant history.
   home path and the disarmed classic flow — zero page errors. The rules
   themselves stay audited by GP's `cometcheck` (pure `cup.js`, Node).
 
-- **OPEN (minor, cosmetic):** on phone the attract course-selector chevron
-  boxes float over the track and overlap roadside signage — re-seat them
-  inside the selector's own band (the 2D twin keeps its chevrons clear of
-  the scenery line).
+- **CLOSED by #7683:** on phone the attract course-selector chevron boxes
+  floated over the track and roadside signage — they were near-transparent
+  panels (`rgba(122,232,255,0.13)`) over the 0.55 band scrim, so the 3D
+  world read straight through them. The attract layout now returns the
+  selector's own band (`selBand` in `attractLayout`, `scene.js`): an opaque
+  full-width seating strip (`rgba(8,10,22,0.85)`) spanning the drawn
+  ±SELECT_HH·u boxes plus a pad capped by the reserved clearances (≥2px to
+  the minimap lane below, clear of the spaced name above). The #794 chevron
+  contract is untouched — the strip draws UNDER the boxes, `selectorGeom` /
+  `selectorHit` stay byte-identical. Gates: `cometdrifthdcheck` proves the
+  band covers the drawn boxes on 8 viewports × 3 course names and samples
+  the painted strip + the cyan box tint off the live HUD canvas.
 
 - **CLOSED by #1867:** per-course start structures completed. HD answered every
   landmark but Sandbank's gantry with the Gulch's sandstone arch — Corkscomb and

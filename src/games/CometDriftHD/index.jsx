@@ -1422,6 +1422,19 @@ export default function CometDriftHD() {
             } else {
                 hctx.fillText(spaced, W / 2, Math.round(A.name.y))
             }
+            // #7683: the selector's own band — an opaque seating strip at full
+            // width behind the chevron row. The boxes are near-transparent
+            // panels, so over the 3D scenery the track and roadside signage
+            // read straight through them and the row looked glued to the
+            // world. The strip spans exactly attractLayout's selBand (the
+            // drawn ±SELECT_HH·u boxes plus a pad capped by the name/minimap
+            // clearances), under the chevrons and the sel-row name.
+            {
+                const SB = A.selBand
+                const sy = Math.round(SB.top); const sh = Math.round(SB.bottom) - sy
+                hctx.fillStyle = 'rgba(8,10,22,0.85)'
+                hctx.fillRect(0, sy, W, sh)
+            }
             // #794: the chevrons are REAL buttons, not typography. The 2D twin
             // (#534) made the title's ‹ › the only course control a phone has;
             // HD shipped them as text inside a line that any tap launched. Same
@@ -2077,6 +2090,14 @@ export default function CometDriftHD() {
                 const r = glCanvas.getBoundingClientRect()
                 return { ...G, ox: r.left, oy: r.top, vw: r.width, vh: r.height,
                     pressDir: selPress.dir, pressFresh: performance.now() - selPress.t < 200 }
+            },
+            // #7683: the HUD overlay's pixels AS DRAWN (a 2D canvas — readable
+            // any time, unlike the GL canvas). The seat gates sample exactly
+            // where the selector band and the chevron boxes ride; css-px in,
+            // rgba out.
+            hudPixel: (x, y) => {
+                const d = hctx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data
+                return { r: d[0], g: d[1], b: d[2], a: d[3] }
             },
             setStick: (v) => { setStick(Number(v) || 0, 0); return padState.x },
             courseIds: () => COURSES.map((c) => c.id),

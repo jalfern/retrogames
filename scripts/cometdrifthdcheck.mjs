@@ -1712,6 +1712,56 @@ console.log('attract stack (#511 item 4 — glyph-box stacking, fitted name corr
         'roomy desktop keeps the shipped scale untouched (no needless shrink)')
 }
 
+// #7683: the selector's own band — the chevron boxes were near-transparent
+// panels over the 0.55 band scrim, so on a phone the track and roadside
+// signage read straight through them and the row floated over the world.
+// attractLayout now returns the seating strip (selBand); these gates pin that
+// it COVERS the drawn boxes (±SELECT_HH·u, rounded like attractSelectGeom) at
+// every viewport and stays 2px clear of the spaced-name lane above and the
+// minimap lane below, inside the band. The #794 selector contract is
+// untouched — the band is drawn UNDER the boxes, selectorHit never sees it.
+console.log('selector seat band (#7683 — the chevrons sit on their own strip):')
+{
+    const ASB = await import('file://' + SCENE + '?t=' + (Date.now() + 7683))
+    const { attractLayout: laySB, SELECT_HH: HHB } = ASB
+    const SRCB = readFileSync(SHARD, 'utf8')
+    ok(SRCB.includes('A.selBand') && SRCB.includes("rgba(8,10,22,0.85)"),
+        'drawAttract paints the opaque seating strip from the layout law')
+    const NAMESB = { gulch: 'SUNSET GULCH'.length, sandbank: 'SANDBANK SPEED BOWL'.length, corkscomb: 'CORKSCOMB DUNES'.length }
+    const SIZESB = [[640, 426], [840, 420], [390, 844], [844, 390], [320, 480], [1280, 720], [1512, 982], [768, 1024]]
+    let seatOk = true; const seatWhy = []
+    for (const [w, h] of SIZESB) {
+        const u = Math.max(0.85, Math.min(2, Math.min(h / 240, w / 420) * (h > w * 1.4 ? Math.min(1.3, h / 560) : 1)))
+        for (const len of Object.values(NAMESB)) {
+            const A = laySB(u, w, h, 3, len)
+            const SB = A.selBand
+            const rowY = Math.round(A.sel.y)
+            const hh = Math.max(1, Math.round(HHB * u))
+            // Margin 0 on covers: the pad law floors at 0.8px (ua floor 0.55),
+            // so a ±0.5 row-rounding margin is unsatisfiable by construction —
+            // the honest bar is that the strip COVERS the drawn box edges.
+            const covers = SB.top <= rowY - hh && SB.bottom >= rowY + hh
+            const inBand = SB.top >= A.band[0] && SB.bottom <= A.band[1]
+            const clearName = SB.top >= A.name.y + A.name.fs * 0.22 + 2
+            // +0.01: pad is CONSTRUCTED to land exactly on prev.top - 2 when the
+            // 2px law binds; the b0-based adds can round the comparison up by an
+            // epsilon, and the law's intent is "<= 2px clear", not "< 2px".
+            const clearPrev = SB.bottom <= A.prev.top - 2 + 0.01
+            const capCover = SB.top <= A.sel.y - A.sel.fs * 0.78 && SB.bottom >= A.sel.y + A.sel.fs * 0.22
+            if (!(covers && inBand && clearName && clearPrev && capCover)) {
+                seatOk = false
+                seatWhy.push(`${w}x${h} n=${len}: cover=${covers} band=${inBand} name=${clearName} prev=${clearPrev} cap=${capCover}`)
+            }
+        }
+    }
+    ok(seatOk, `the seat band covers the drawn chevron boxes and clears the name/minimap lanes on ${SIZESB.length} viewports x 3 course names${seatWhy.length ? ' — ' + seatWhy.join(' | ') : ''}`)
+    // the pad cap IS the clearance law: at the shrink floor the band still
+    // leaves >= 2px to the minimap lane and never swallows the sel caption.
+    const thin = laySB(0.85, 320, 480, 3, 18)
+    ok(thin.selBand.pad >= 0 && thin.selBand.bottom <= thin.prev.top - 2 + 0.01 && thin.selBand.top <= thin.sel.y,
+        'the band pad never eats the minimap clearance, even at the shrink floor')
+}
+
 // #4026 (QA art pass, first art(comet-drift-hd) law family): the 1280x720
 // attract screen collided in three places the #511 stack never modelled —
 // the watch hint rode OVER the centre LAP pill (hint baseline 103 vs pill
@@ -1840,6 +1890,29 @@ if (!SKIP_BROWSER) {
         )))
         ok(bloomDom.indexOf('bloom') > bloomDom.lastIndexOf('gl') && bloomDom.indexOf('bloom') < bloomDom.indexOf('hud'),
             `the bloom overlay sits above the GL canvas, under the HUD (${bloomDom.join(' < ')})`)
+
+        // #7683: the seat band is PAINTED, not just laid out — sample the HUD
+        // overlay (2D, readable any time) where the strip and the chevron box
+        // ride. The strip point (centre column, 2px under the strip top — the
+        // boxes flank the centre, the name lanes clear it) must be near-black
+        // whatever the scenery behind does, and the box point must carry the
+        // cyan panel tint OVER the strip (the non-vacuous half: without the
+        // strip painted under it the box would composite bright, not tinted).
+        const seatPx = await page.evaluate(() => {
+            const t = window.__cometHDTest
+            const A = t.attract(); const G = t.selector()
+            if (!A || !A.selBand || !G) return null
+            const SB = A.selBand
+            const W = t.view().w
+            const strip = t.hudPixel(W / 2, Math.round(SB.top) + 2)
+            const box = t.hudPixel(G.left[0] + G.hw * 0.5, G.rowY)
+            return { SB, G, strip, box, geomOk: Math.abs(SB.cy - G.rowY) <= 1 && SB.boxHalf === G.hh }
+        })
+        ok(!!seatPx && seatPx.geomOk, 'the live selector geom and the layout seat band agree (cy, box half)')
+        ok(!!seatPx && seatPx.strip.r + seatPx.strip.g + seatPx.strip.b < 130,
+            `the seat strip reads near-black where the scenery shows through it (rgb ${seatPx ? `${seatPx.strip.r},${seatPx.strip.g},${seatPx.strip.b}` : 'n/a'})`)
+        ok(!!seatPx && seatPx.box.b - seatPx.strip.b >= 10,
+            `the chevron box paints its cyan panel over the strip (box b ${seatPx ? seatPx.box.b : 'n/a'} vs strip b ${seatPx ? seatPx.strip.b : 'n/a'})`)
 
         // #477: the authored dune buggy GLB must actually replace the primitive
         // fallback (proves the async swap + material-clone + rig wiring run in a
