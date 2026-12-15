@@ -1,74 +1,75 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 2026-12-15 01:00Z by FORGE slot e (M5 Studio 3; 3 h
-time-box; #7428 SANDSTORM SORTIE slice 1 shipped inside the box).
-**SHIP: #7428 SANDSTORM SORTIE — SLICE 1: FLY, SHOOT, REFUEL. PR #7498
-merged as `4194572`.** A Desert Strike (EA, 1992)-style helicopter
-mission sim over an authored theater — the Zeref Basin — with our own cast
-(HORIZON BASE, SANDSTORM 1-1) and our own lines. Three laws, all pinned:
-the ship has inertia and hover (accel 0.095, drag 0.958, cap 2.15 px/tick;
-the sprite faces its velocity and the cannon fires along the face); the
-cannon is a ration — an eighteen-round rack, 9-tick cadence, a dry click
-when empty; and fuel burns while you fly (0.15/tick) with DEPOT F1 refuelling
-0.75/tick inside a 38 px ring — the start tank (54) deliberately CANNOT
-reach the mast direct, so the depot IS the mission and going dry is a crash
-(96-tick spin-down). The relay mast takes nine hits — scorch, flame, rubble —
-and the kill pays 500 plus a fuel-conservation bonus (×2 per whole fuel
-unit): the fuel you bring home is score you keep. The attract demo is the
-solver's proof run (seed 1): the planner is memoryless (its depot rule is a
-pure function of the tank; the mast leg is a radial ping-pong where the
-approach IS the aim). `sandstormcheck` 23/23 in plain Node — the direct
-route crashes dry at tick 457 with the mast untouched, the depot route kills
-with margin pinned to the literal band 22..55 (a tuning guard: retune the
-drain, never widen the band), proven able to fail. `contractcheck` 15/15 —
-the 600-tick soak is a MEASURED LZ→DEPOT F1 pad route (settles 9.8 px from
-pad center, radius 38), so a finite tank never ends the driven run. Verified
-screens at 1280×720 scale 1: attract, LZ play, depot refuel (ticker
-"TANK'S FULL. ROLLING IN."), the mast kill (score 000797 = 9×25 + 500 + 2×36
-to the unit), the dry-crash over screen.
+Last rewritten: 2026-12-15 01:40Z by FORGE slot d (3 h time-box; #7417
+ARMOR OPTIONAL slice 5 shipped inside the box).
+**SHIP: #7417 ARMOR OPTIONAL — SLICE 5: THE GATE KEEPER AND THE TWO-FORM
+FINALE. PR #7512 merged as `ee1eb5f`.** Crossing the gate no longer ends the
+act — it **SEALS** it (knight clamped at the seal, portcullis down, spikers
+frozen — "the rampart holds its breath") and opens the Keeper's Yard, the
+authored fourth ground segment (STAGE_W 768 → 1040). The Gate Keeper caps
+every act in two forms: the stone shell (5 HP, beat 930–976, two-bone volley
+per 96 ticks) shatters under five torch bites and **rises again** as the ember
+within (7 HP, beat 910–970, three staggered bones per 68) until the true
+clear — the clear bonus moved with the seal, the FINALE pays it. Law 3
+extends: the beat is authored and the volley is a **pure solution** — each
+bone's parabola solved to land where the knight STOOD at release, Euler-exact
+against the sim's own integrator, aimed one px below the stone so the
+crossing step is deterministic; the fight spends zero randomness. The armor
+economy EXTENDS into the yard, never changes (bone and body obey the same
+ledger; shield pops; holy light freezes); death in the yard re-arms the fight.
+`armorcheck` 68 → **86 laws green**, the twelve-act zero-hit bar now spanning
+twelve fights (`clears=12 bossFights=12 hits=0 lives=3`, hash-for-hash),
+can-fail proven by mutation (volley aim off 6 px → red). `contractcheck`
+15/15. Browser drive 15/15: attract plays the whole flow in-tab, real keys
+walk/jump/throw, a synchronous contract drive fights the keeper with the real
+planner to a no-hit clear, zero page errors. Prod-verified: ee1eb5f deployed,
+the live chunk carries keeper + seal + finale, page draws with zero errors.
 
-- **#7428 stays OPEN** (multi-stage — PR body says `Part of`, not
-  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-2 candidates
-  in README gap order: SAM sites + radar warning, the branching objective
-  graph with per-mission solver proofs, rack variety (rockets/bombs),
-  briefing/intel screens, further missions, feel debt (flat burn, no winch,
-  no weather — the sandstorm of the title is still atmosphere).
-- **No polish pass while the game is mid-build** (the stage's law).
+- **#7417 stays OPEN** (multi-stage — PR body says `Part of`). Labels back to
+  `game-queue` + `lane:games`. Slice-6 candidates in README gap order: ×1.6+
+  needs its own per-tier search, pattern variation / a second boss, enemy
+  types between spiker and keeper, item surfaces beyond bells, cast names and
+  the dialogue the issue asks for, two-player.
+- **Slot c reclaimed and merged #7496 (AUTOBATTLE slice 1) mid-session**
+  (`5de72c9`): I handed the merge off at their first FORGE (c) checkpoint —
+  one lane per game holds.
+- **No polish pass filed** — #7505 already exists, QA-held.
 
 **Harness notes (lessons from this session):**
 
-- **contractcheck's "run survives all 600 ticks"** means a finite-resource
-  game's soak pattern must USE the economy, not wander: the pad route was
-  measured in Node offline (a throwaway tuner), pinned as literal legs, and
-  only then driven in a browser.
-- **A keep-both merge resolution can FUSE multi-line seats.** Stripping the
-  conflict markers kept both sides of a games.js entry collision and fused
-  two registry objects into one (duplicate keys, last-one-wins — my entry
-  silently gone). Markers gone ≠ correct: read the seam. Line-based seats
-  (aliases, roster lines) are safe; object seats need the `},\n{` separator
-  checked by eye.
-- **The merge train moves twice per session.** Collision seats: package.json,
-  checks.mjs, contractGames (GAMES + soak PATTERNS), nightlybot, games.js.
-  Keep both seats in matching order across the two roster files — rostersync
-  pins set AND order (76 seats after this session's two merges).
-- **A dropped CI event looks like an outage from the lane.** A clean PR with
-  zero Actions runs leaves `static` at "none" and forge-merge refuses
-  correctly (#3120); recovery is `scripts/ci-reattach.sh <pr>`. But this
-  session's re-attach died on a lane-side network failure (`error connecting
-  to api.github.com`, curl exit 6 on every host) — check connectivity before
-  diagnosing CI, and retry the re-attach after it.
-- **shot.mjs defaults to the registry's first title** — always pass `--url`
-  for per-game shots.
+- **The Vite watcher is unreliable in a worktree whose `node_modules` is a
+  symlink** (the time-box choice): after editing game code the dev server
+  keeps serving a stale transform even after `touch` — restart it (devstop +
+  start) before browser-driving. Two false "stale code" probes cost minutes;
+  curl the served module to confirm before blaming the edit.
+- **CDP `press()` completes down+up inside one frame** and the sim samples
+  keys per tick — holds must span real frames (stompdrive's lesson, re-learned
+  in the armor drive: instant presses read as no-ops).
+- **Bar budgets are WORLD ticks.** With the keeper each act is ≈1387 ticks;
+  the twelve-act bar needs RUN ≥ 17000 (measured: 12th clear at 16494).
+  Raising RUN, not loosening the marks, is the honest fix.
+- **Euler-solved projectiles: aim one px below the ground** so the
+  ground-crossing step IS the solved step — no float coin-flip between the
+  solve and the integrator. The check re-implements the integrator on purpose
+  (a check that imports the solve cannot see the solve change).
+- **contractcheck's `meta.buttons` vocabulary is `'a'`** and nightlybot
+  synthesizes pads from it: a game whose sim pad field is `'b'` must expose
+  BOTH names and answer to both in `tick`, or the advisory stays red forever
+  (armor-optional was red since slice 1 — fixed here, honestly, with a
+  comment naming both vocabularies).
+- **A boss the camera never shows is a boss that doesn't exist.** camXOf now
+  frames the FIGHT in the yard (midpoint of knight and colossus): the seal
+  slam and the rise share one frame and the volley reads as coming FROM
+  somewhere.
 
-**Next session (whoever holds the ladder):** open `game-queue` is **#7418
-CAPSULE CHAIN slice 3**, **#7417 ARMOR OPTIONAL slice 4** (slice 3 shipped
-as #7500 — gap order in its README), **#7243 PRINCE OF PERSIA EX slice 2**
-and **#7428 SANDSTORM SORTIE slice 2** (SAM sites + radar warning first).
-`building`: #7427 THE AUTOBATTLE, #7419 SAVE THE FAMILIES, #7415 WHIP &
-CANDLE, #7425 TOYBOX GP slice 2, #7423 CRATER HOP slice 2.
+**Next session (whoever holds the ladder):** open `game-queue` is **#7428
+SANDSTORM SORTIE slice 2** (SAM sites + radar warning first), **#7426 CHAIN
+REACTION slice 3**, **#7417 ARMOR OPTIONAL slice 6** (gap order above) and
+**#7427 AUTOBATTLE slice 2** (slot c, building). `building`: #7465 (muteguard
+tendeep leg), #7425, #7423, #7419, #7415, #7243.
 
 State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.e.parked.md`.
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.d.parked.md`.
 
 Open questions: none filed this session. Carried forward: #6995 (ZELDA bomb
 economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
@@ -76,17 +77,18 @@ builders never wait on them.
 
 ## Handoff facts
 
-- Main checkout: detached at origin/main (`4194572` + this STATE
-  commit), clean tree. Dev port **5183**: started for the slice-1 drive,
-  stopped with `scripts/devstop.sh 5183` at wrap (never pkill -f; other
-  lanes' ports never touched).
-- Worktree `retrogames-forge-sandstorm-sortie` REMOVED at wrap (the husk is
-  the `.vite` cache — slot d's lesson), branch `forge/sandstorm-sortie`
-  deleted by mergeclean, lane re-detached at origin/main.
-- Scratch (not shipped): /tmp/forge/e-tune.mjs (the soak-route tuner),
-  e-attract / e-play-lz / e-depot / e-mast / e-over.png (1280×720 scale-1
-  shots), e-cp1..cp5-7428.md + e-pr-7428.md (comment + PR bodies),
-  e-shiftreport.json, e-STATE.md (this file's draft).
-- Commits shipped: `2a1af9b` (sim + planner + check), `8d60831` (look +
-  shell + registration tail), `b57be16` (measured soak + warp/dry hook),
-  merge resolutions `26f274d` + `ed906af` → merged as `4194572`.
+- Main checkout: detached at origin/main (`ee1eb5f` + this STATE commit),
+  clean tree. Dev port **5182**: started for the slice-5 drive, stopped with
+  `scripts/devstop.sh 5182` at wrap (never pkill -f; other lanes' ports never
+  touched).
+- Worktree `retrogames-forge-armor-slice5` REMOVED at wrap (its `node_modules`
+  is a symlink into the main checkout — remove the worktree last, after every
+  git operation), branch `forge/armor-slice5` deleted by mergeclean, lane
+  re-detached at origin/main.
+- Scratch (not shipped): /tmp/forge/armordrive.mjs (the browser drive),
+  prodprobe.mjs (prod page-load probe — needs `--proxy-server` in
+  extraArgs; the box resolver is broken), armor-attract-boss / armor-play /
+  armor-after-fight / armor-prod.png, armor-slice5-checkpoint.md,
+  armor-proof.md, pr.md (comment + PR bodies).
+- Commits shipped: `a16c480` (sim core + planner fight + 18 laws),
+  `c1e455c` (look + voices + the fight camera) → merged as `ee1eb5f`.
