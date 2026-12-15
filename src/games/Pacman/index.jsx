@@ -14,6 +14,15 @@ import { fitStage } from '../../utils/fitCanvas'
 const TOUCH = typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 
+// #7832 (art pass): the capture beat. On a catch the world stops for
+// DEATH_TICKS while the wedge spin-collapses on the capture tile, then
+// READY_TICKS of READY! before the respawn. Presentation only — no dice
+// drawn, move.js never sees it, and the freeze rides the same phase precedent
+// as the round lift (#3667), so the seed stream and the round-1 identity
+// floor pass through untouched.
+const DEATH_TICKS = 66 // spin-collapse (~1.1 s)
+const READY_TICKS = 48 // READY! flash before respawn (~0.8 s)
+
 const PacmanGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -72,6 +81,9 @@ const PacmanGame = () => {
         // rounds 1 and 2, 'brief' (the chase short) before the ladder climbs.
         let phase = ''
         let phaseT = 0
+        // #7832: the capture beat — set on a catch, played out in update()
+        // before the world steps again (see DEATH_TICKS above).
+        let deathTr = null
         // #3667 item 3: stage-lift tell — a sweep + HUD pulse when the score
         // ladder climbs, so the speed-up is legible mid-play
         let lastStage = 0
@@ -130,6 +142,7 @@ const PacmanGame = () => {
             resetPositions()
             gameOver = false
             phase = ''; phaseT = 0
+            deathTr = null // #7832: a fresh run never resumes mid-collapse
         }
 
         let viewWidth = 0, viewHeight = 0
@@ -178,6 +191,22 @@ const PacmanGame = () => {
                     round++ // the short ends — the ladder climbs
                     resetLevel()
                     phase = ''; phaseT = 0
+                } else if (phase === 'ready' && phaseT >= READY_TICKS) {
+                    phase = ''; phaseT = 0 // #7832: the flash ends — the ride begins
+                }
+                return
+            }
+            // #7832: the capture beat runs BEFORE the game-over gate — the
+            // collapse plays even on the last life, and GAME OVER waits for it.
+            if (deathTr) {
+                deathTr.t++
+                if (deathTr.t >= DEATH_TICKS) {
+                    deathTr = null
+                    if (!gameOver) {
+                        resetPositions()
+                        phase = 'ready'
+                        phaseT = 0
+                    }
                 }
                 return
             }
@@ -283,7 +312,14 @@ const PacmanGame = () => {
                             lives = 3
                         }
                         audioController.playSweep(400, 100, 0.5, 'sawtooth', 0.2)
-                        resetPositions()
+                        // #7832: the capture beat — freeze here and play the
+                        // spin-collapse on the capture tile; the respawn and
+                        // the READY! flash wait for it to end (update()).
+                        deathTr = {
+                            t: 0,
+                            x: (pacman.x + pacman.dir.x * pacman.progress) * CELL_SIZE + CELL_SIZE / 2,
+                            y: (pacman.y + pacman.dir.y * pacman.progress) * CELL_SIZE + CELL_SIZE / 2
+                        }
                     }
                 })
             })
@@ -843,31 +879,64 @@ const PacmanGame = () => {
                 drawFruit(ctx, fx, fy, fruitTr.fruit.kind || 'cherry')
             }
 
-            // Draw Entities
-            const px = (pacman.x + pacman.dir.x * pacman.progress) * CELL_SIZE + CELL_SIZE / 2
-            const py = (pacman.y + pacman.dir.y * pacman.progress) * CELL_SIZE + CELL_SIZE / 2
-            ctx.fillStyle = '#ffff00'
-            ctx.beginPath()
-            // #5678 (art pass): the chomp rides the world clock too — tickN/3
-            // keeps the old ≈50ms period (a ≈315ms cycle), and with the blink
-            // above this leaves no wall-clock animation in the draw pass.
-            const mouthOpen = 0.2 * Math.sin(tickN / 3) + 0.2
-            let angle = 0
-            if (pacman.dir.x === 1) angle = 0
-            if (pacman.dir.x === -1) angle = Math.PI
-            if (pacman.dir.y === 1) angle = Math.PI / 2
-            if (pacman.dir.y === -1) angle = -Math.PI / 2
-            const pacRadius = CELL_SIZE / 2 + 1
-            ctx.arc(px, py, pacRadius, angle + mouthOpen, angle + 2 * Math.PI - mouthOpen)
-            ctx.lineTo(px, py)
-            ctx.fill()
-            drawPacEye(ctx, px, py, angle, pacRadius)
+            // Draw Entities — #7832: during the capture beat the hero IS the
+            // collapse on the capture tile and the ghosts are clear, the way
+            // the cabinet empties the maze for the death spin.
+            if (!deathTr) {
+                const px = (pacman.x + pacman.dir.x * pacman.progress) * CELL_SIZE + CELL_SIZE / 2
+                const py = (pacman.y + pacman.dir.y * pacman.progress) * CELL_SIZE + CELL_SIZE / 2
+                ctx.fillStyle = '#ffff00'
+                ctx.beginPath()
+                // #5678 (art pass): the chomp rides the world clock too — tickN/3
+                // keeps the old ≈50ms period (a ≈315ms cycle), and with the blink
+                // above this leaves no wall-clock animation in the draw pass.
+                const mouthOpen = 0.2 * Math.sin(tickN / 3) + 0.2
+                let angle = 0
+                if (pacman.dir.x === 1) angle = 0
+                if (pacman.dir.x === -1) angle = Math.PI
+                if (pacman.dir.y === 1) angle = Math.PI / 2
+                if (pacman.dir.y === -1) angle = -Math.PI / 2
+                const pacRadius = CELL_SIZE / 2 + 1
+                ctx.arc(px, py, pacRadius, angle + mouthOpen, angle + 2 * Math.PI - mouthOpen)
+                ctx.lineTo(px, py)
+                ctx.fill()
+                drawPacEye(ctx, px, py, angle, pacRadius)
 
-            ghosts.forEach(g => {
-                const gx = (g.x + (g.nextDir?.x || 0) * g.progress) * CELL_SIZE
-                const gy = (g.y + (g.nextDir?.y || 0) * g.progress) * CELL_SIZE
-                drawGhost(ctx, gx, gy, g.color, g.state, g.nextDir || g.dir, pacman.powerTimer)
-            })
+                ghosts.forEach(g => {
+                    const gx = (g.x + (g.nextDir?.x || 0) * g.progress) * CELL_SIZE
+                    const gy = (g.y + (g.nextDir?.y || 0) * g.progress) * CELL_SIZE
+                    drawGhost(ctx, gx, gy, g.color, g.state, g.nextDir || g.dir, pacman.powerTimer)
+                })
+            } else {
+                // #7832: the spin-collapse — the mouth keeps opening (the wedge
+                // narrows to a sliver) while the sliver spins, shrinks and fades
+                // on the capture tile. Code-drawn arcs, our own tell: no traced
+                // sprite, and the whole beat is a world-clock function of t.
+                const t = deathTr.t
+                const open = Math.min(0.2 + (t / 40) * 2.0, 2.2)
+                const spin = t > 40 ? (t - 40) * 0.3 : 0
+                const shrink = t > 40 ? Math.max(0.05, 1 - (t - 40) / 24) : 1
+                ctx.save()
+                ctx.globalAlpha = t > 50 ? Math.max(0, (DEATH_TICKS - t) / 12) : 1
+                ctx.translate(deathTr.x, deathTr.y)
+                ctx.rotate(spin)
+                ctx.scale(shrink, shrink)
+                ctx.fillStyle = '#ffff00'
+                ctx.beginPath()
+                ctx.arc(0, 0, CELL_SIZE / 2 + 1, open, 2 * Math.PI - open)
+                ctx.lineTo(0, 0)
+                ctx.fill()
+                ctx.restore()
+            }
+
+            // #7832: READY! — the cabinet's restart cue, under the house on the
+            // world clock like every other phase text, never over the HUD.
+            if (phase === 'ready') {
+                ctx.fillStyle = '#ffff00'
+                ctx.font = '20px monospace'
+                ctx.textAlign = 'center'
+                ctx.fillText('READY!', COLS * CELL_SIZE / 2, ROWS * CELL_SIZE * 0.62)
+            }
             } // end !brief
 
             if (gameOver) {
@@ -982,6 +1051,7 @@ const PacmanGame = () => {
                 rand = seedRng(seed)
                 round = 1 // #3661: a human start begins the ladder at round 1
                 phase = ''; phaseT = 0 // #3667: never start mid-brief
+                deathTr = null // #7832: nor mid-collapse
                 lastStage = 0; stageFlash = 0
                 resetLevel()
                 gs.score = 0
