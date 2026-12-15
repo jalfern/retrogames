@@ -239,6 +239,71 @@ function drawHulk(ctx, p, t, firing) {
     ctx.restore()
 }
 
+// --- the zone foes (#7593): each ring past ONE fields its own -----------------
+
+function drawWisp(ctx, p, t, firing) {
+    // RING TWO's light: a pale core (#dfe8ff — the night ring's own sun) over
+    // a green halo (#54ff9f — its grid), tail streaming downward as it bobs.
+    // The core whitens and swells as a shot winds up — the telegraph is the
+    // light itself, never a UI marker.
+    const s = p.s * 1.15
+    ctx.save(); ctx.translate(p.x, p.y)
+    // halo
+    ctx.globalAlpha = 0.3 + (firing ? 0.2 : 0)
+    ctx.fillStyle = '#54ff9f'
+    ctx.beginPath(); ctx.arc(0, 0, s * (firing ? 1.9 : 1.6), 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = 1
+    // tail: three segments streaming down, swaying against the bob
+    ctx.strokeStyle = '#54ff9f'
+    ctx.lineWidth = Math.max(1.5, s * 0.3)
+    ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(0, s * 0.4)
+    for (let i = 1; i <= 3; i++) {
+        ctx.lineTo(Math.sin(t * 0.15 + i * 1.2) * s * 0.35, s * 0.4 + i * s * 0.55)
+    }
+    ctx.stroke()
+    // core
+    ctx.fillStyle = firing ? '#ffffff' : '#dfe8ff'
+    ctx.beginPath(); ctx.arc(0, 0, s * (firing ? 0.62 : 0.5), 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+}
+
+function drawAnvil(ctx, p, t, firing) {
+    // RING THREE's bombardment platform: an anchored iron hull — the pillar's
+    // strata language, forged not cut — with a belly furnace (#ffd166, the
+    // fire dawn's grid) that brightens as the drop winds up, and two shell
+    // ports under it. Heavy and slow, like its shells.
+    const s = p.s * 1.7
+    ctx.save(); ctx.translate(p.x, p.y)
+    // hull: trapezoid, wider at the belly
+    ctx.fillStyle = '#3d2317'
+    ctx.beginPath()
+    ctx.moveTo(-s * 0.7, -s * 0.55); ctx.lineTo(s * 0.7, -s * 0.55)
+    ctx.lineTo(s * 1.0, s * 0.35); ctx.lineTo(-s * 1.0, s * 0.35)
+    ctx.closePath(); ctx.fill()
+    // top plate catches the dawn
+    ctx.fillStyle = '#5a3421'
+    ctx.fillRect(-s * 0.7, -s * 0.55, s * 1.4, s * 0.18)
+    // strata — forged bands, thicker toward the belly
+    ctx.strokeStyle = '#210a04'
+    ctx.lineWidth = Math.max(1, s * 0.12)
+    for (let i = 0; i < 3; i++) {
+        const yy = -s * 0.22 + i * s * 0.24
+        const hw = s * (0.78 + i * 0.09)
+        ctx.beginPath(); ctx.moveTo(-hw, yy); ctx.lineTo(hw, yy); ctx.stroke()
+    }
+    // furnace: the belly glow, brighter and steadier as the drop winds up
+    ctx.globalAlpha = firing ? 1 : 0.5 + Math.sin(t * 0.08) * 0.12
+    ctx.fillStyle = firing ? '#fff3b0' : '#ffd166'
+    ctx.fillRect(-s * 0.5, s * 0.35, s, s * 0.26)
+    ctx.globalAlpha = 1
+    // shell ports: two dark mouths under the furnace
+    ctx.fillStyle = '#0d0402'
+    ctx.fillRect(-s * 0.42, s * 0.61, s * 0.3, s * 0.2)
+    ctx.fillRect(s * 0.12, s * 0.61, s * 0.3, s * 0.2)
+    ctx.restore()
+}
+
 function drawPillar(ctx, pBot, pTop, s) {
     // rock column with strata — textured, not a flat fill
     const wBot = s * 1.6, wTop = s * 1.1
@@ -556,6 +621,8 @@ export function drawWorld(ctx, st, t, bank) {
         if (p.x < -60 || p.x > W + 60) continue
         if (e.kind === 'spur') drawSpur(ctx, p, t + e.phase * 10, false)
         else if (e.kind === 'hulk') drawHulk(ctx, p, t, e.fire < 14)
+        else if (e.kind === 'wisp') drawWisp(ctx, p, t + e.phase * 10, e.fire < 14)
+        else if (e.kind === 'anvil') drawAnvil(ctx, p, t, e.fire < 14)
         else if (e.kind === 'pillar') {
             const pb = proj(e.x, 0, rel, cam), pt = proj(e.x, 6.5, rel, cam)
             drawPillar(ctx, pb, pt, p.s)
