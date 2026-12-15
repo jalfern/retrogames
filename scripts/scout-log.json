@@ -23,5 +23,10 @@
     "last": "2026-12-14T17:12:00Z",
     "found": 3,
     "note": "scout (SCOUT GRIND CITY, #7294): attract + a full desktop run + a phone run against THPS (PS1999) and docs/ART.md; 3 player-visible gaps written — the park's edge was unframed (the ±48 clamp invisible, dead margin to the ring road; top gap built + shipped same session, #7407: curb ring + sidewalk + paint line, grindcheck byte-identical), the phone HUD truncates and the watermark sits behind the buttons, the skater reads blocky at chase distance. Slot d scouted earlier the same day and shipped the cold-attract black (#7402); their phone-HUD collisions (coach pill under PUMP, PAD·STICK into SPECIAL) stand with mine in the README."
+  },
+  "SSX": {
+    "last": "2026-12-15T06:13:51Z",
+    "found": 3,
+    "note": "scout (SCOUT SSX, #7294): attract + desktop run legs + phone-size legs against SSX (2000) and ART.md; 3 player-visible bullets — the race clock never timed the heat (fmtTime read ticks, HUD fed seconds; top gap, built + shipped same session, #7580), a heat ends with no standings anywhere (silent heatEnd + one-line results), the boost-meter pill is unlabeled. Phone stick/trick-row absence was a harness artifact (start key hides VirtualControls; padType 'full' gates the row) — not filed."
   }
 }

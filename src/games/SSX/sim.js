@@ -122,9 +122,14 @@ const SPINS = ['', '180', '360', '540', '720', '900', '1080']
 const NAMES = ['JEFF', 'MAC', 'RIFF', 'SIG', 'TYRONE', 'KAELI']
 export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e]
 
+// #7580: the argument is SECONDS (the HUD passes g.heatT / 60), not ticks —
+// the old body read it as ticks, so the race clock swept integer seconds
+// through the hundredths field and never rolled a minute.
 export const fmtTime = (t) => {
-    const s = Math.floor(t / 60), m = Math.floor(s / 60)
-    return `${m}:${String(s % 60).padStart(2, '0')}.${String(Math.floor((t % 60) * 100 / 100)).padStart(2, '0')}`
+    const total = Math.max(0, t)
+    const m = Math.floor(total / 60), s = Math.floor(total % 60)
+    const hh = Math.floor((total * 100 + 1e-6) % 100)
+    return `${m}:${String(s).padStart(2, '0')}.${String(hh).padStart(2, '0')}`
 }
 
 function newRider(i, isP, gridBack) {
