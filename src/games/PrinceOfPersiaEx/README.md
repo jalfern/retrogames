@@ -6,13 +6,15 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stages 1–4·slice-3: nine playable courts —
-**THE NIGHT COURT**, **THE MOON TERRACE**, **THE GUARD POST**, **THE HALL OF
-GLASS**, **THE SPIKE WALK**, **THE BROKEN SPAN**, **THE SHADOW'S LAIR**, **THE
-PRINCESS'S MOUSE** and **THE CHOMPER'S WALK**, each two rooms joined at a
-centre doorway (the lair of three) — with the first guard duel, the flasks as
-items, the room-flip chains, the magic mirror, the shadow's merge, the
-raise button's gate and the chomper's scheduled jaws.
+`/retrogames/prince-of-persia-ex` — stages 1–4·slice-4: eleven playable
+courts — **THE NIGHT COURT**, **THE MOON TERRACE**, **THE GUARD POST**, **THE
+HALL OF GLASS**, **THE SPIKE WALK**, **THE BROKEN SPAN**, **THE SHADOW'S
+LAIR**, **THE PRINCESS'S MOUSE**, **THE CHOMPER'S WALK**, **THE GUARDS'
+GALLERY** and **THE NO-ESCAPE COURT**, each two rooms joined at a centre
+doorway (the lair of three) — with the first guard duel, the flasks as items,
+the room-flip chains, the magic mirror, the shadow's merge, the raise button's
+gate, the chomper's scheduled jaws, the trapdoor field, the drop-button's
+slam and the duel's etiquette.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -390,10 +392,70 @@ scheduled jaws.
   COURTS ARE CLEARED; the death card gains "THE JAWS CAME DOWN". The DEV
   probe now carries the gate and the mouse, as it carries the lair's merge.
 
+## Stage 4 slice 4 of #7243 — the gallery, the trapdoor field and the drop-button's slam
+
+- **The courts.** Court 9, **THE GUARDS' GALLERY**: two guards and one field —
+  the first court where the duel's etiquette has something to arbitrate. Court
+  10, **THE NO-ESCAPE COURT**: the mouse seeps to the drop-button at column 7
+  and never leaves it; beyond it the trapdoor field — six planks in three
+  pairs over the shaft, stone refuges between — then two chompers on staggered
+  phases, a red flask and the barred door.
+- **The trapdoor field.** `=` is a loose floor cell — grid value 3, neither
+  stone nor spike — and the floor row is its only home (parse throws; the
+  doorway, lair and feature floor laws reject it untouched). The prince's
+  weight on an unopened plank starts the warn: one `trapWarn`, `TRAP_WARN` 36
+  ticks of wobble. The warn is per-plank and bears the prince's weight ONLY:
+  step off and the wobble resets — the plank holds. Complete it and the plank
+  gives way (`trapDrop`): the cell becomes a hole like any other, and under it
+  the void — a prince who stands still on a warning plank falls when it opens.
+  A prince who keeps walking crosses the field with nothing opening; the
+  give-way is the price of lingering. (The design comment's flavor line — "the
+  planks give way behind him" — contradicted its own explicit laws; the
+  literal laws won, and the legend text was written to match the engine.)
+- **The drop-button's slam.** `d` is the raise button's darker cousin: the
+  gate climbs while the hold lives (the prince on the cell, or the mouse that
+  parked on it — `mouse.holds` is the kind it parked on, null-tolerant for the
+  old white-boxed pins), but on release it does NOT retreat at GATE_FALL — it
+  **slams** shut (`gateOpen` → 0, one `gateSlam`). The slam is the law that
+  makes a holder that never leaves necessary: the no-escape court's mouse
+  parks on the drop-button and holds for the rest of the court. The barred-door
+  law extends to the drop-button court unchanged.
+- **The etiquette.** `duelistOf` — the closest live guard in the same room,
+  within GUARD_SIGHT — takes the field; every other guard that sees the prince
+  enters `escort`: it walks to the standoff `GUARD_REACH + GUARD_ESCORT`
+  (52 + 24 px) and waits, never winding. Promotion is automatic (the
+  per-tick recompute: the duelist falls and the closest escort becomes the
+  alert); a wind in the air is committed — the etiquette arbitrates approaches,
+  never the blade already flying. The cool and stunned wakes answer the
+  etiquette too. One `guardEscort` per escort entry.
+- **The brain.** Three planner laws: walk the field, never stand on it (the
+  probe runs before the chomper's — the jaws' wait must never freeze the brain
+  on a plank; watchdog and hop suspended); wait at a drop-button door for the
+  mouse's permanent hold (the brain never holds 'd' itself — the slam makes a
+  temporary hold futile, and a wait is not stuck); duel the nearest guard (the
+  scan replaces the first-match `find`).
+- **Art & sound.** The planks are warm wood with the ledge's lit top edge —
+  they read as floor because they ARE floor; the warn wobbles them
+  (`sin(tick·2.3 + col) · warn · 2.4 px`) and heats them from below; an open
+  plank is drawn as the pit mouth — the same dark shaft as any hole, so the
+  drop reads bottomless. The drop-button is an iron plate with rivets and a
+  red eye: it burns while the hold lives and dies to an ember the instant the
+  hold leaves (the slam takes the gate the same tick — the eye must not
+  promise a retreat). The barred door rides `gateOpen` for both kinds. The
+  voices: the escort's low call, the plank's wobble and its break, and the
+  slam's end (noise + a falling saw that stops where the gate stops).
+- **Copy.** The attract reads ELEVEN COURTS — ONE HOUR, NO LIVES, with two new
+  lines (a plank that wobbles under you will open — keep walking; the mouse
+  never leaves the drop-button — the door waits on it); the win reads ALL
+  ELEVEN COURTS ARE CLEARED. Measured: the gallery falls at t=892 and the
+  no-escape court at t=608, both at full health with the walked field intact
+  (no plank opened under the brain); the full eleven-court run wins at 7429
+  ticks at 5/5 health, deterministic to the hash.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 220 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 243 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
@@ -426,10 +488,16 @@ npm run popexcheck     # 220 pins: boots, the rules, the fall tiers, the hour,
                        # the barred door both ways, the hold that carries a
                        # corpse, the chomp window and the kill/clean/jump-
                        # over, the warn/snap events with their room gating,
-                       # the brain clearing both courts), all nine courts
-                       # winnable by the brain, the full run to won on one
-                       # clock at full health, deterministic to the hash, the
-                       # animation system, the determinism grep
+                        # the brain clearing both courts), the slice-4 pins
+                        # (the two constants, the two court shapes, the five
+                        # parse throws, the etiquette's duel/escort/promotion/
+                        # committed blade, the plank's warn/drop/reset and the
+                        # shaft's read, the slam both ways and the barred door,
+                        # the death's re-close, the brain clearing both
+                        # courts), all eleven courts winnable by the brain, the
+                        # full run to won on one clock at full health,
+                        # deterministic to the hash, the animation system, the
+                        # determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
 npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
@@ -443,30 +511,32 @@ check) reddens "the lair's door is barred until the merge"; restoring it
 greens the suite. Stage 4 slice 3 adds its own: un barring the mouse court's
 door (the `g.gateOpen >= CFG.GATE_OPEN` clause removed from the exit check)
 reddens "the mouse court's door is barred until the gate is up, and answers
-the hold"; restoring it greens the suite.
+the hold"; restoring it greens the suite. Stage 4 slice 4 adds its own: making
+the drop-button court's gate retreat at GATE_FALL instead of slamming (the
+`else if (dBtn)` branch neutralised) reddens "the drop-button gate SLAMS on
+release — no retreat" and "the prince's hold is futile — the slam resets the
+gate"; restoring it greens the suite.
 
-## Honest gaps (stage 4 slice 3 of #7243)
+## Honest gaps (stage 4 slice 4 of #7243)
 
-- **Nine courts of the twelve-level run.** The mouse and the chomper landed
-  with stage 4 slice 3 — court 8 (THE PRINCESS'S MOUSE: the mouse stands on
-  the button, the gate climbs only while it does, and the barred door reads
-  its bars sinking as the gate rises) and court 9 (THE CHOMPER'S WALK: three
-  jaw-pairs on staggered phases, teeth-up reading as CLOSED in EX's own
-  visual language, the warn tremor leading every snap) — and the run is
-  winnable end to end on one clock, nine courts visited, full health. Jaffar
-  and the full twelve-level court count are still ahead; the mouse and the
-  button land their last laws (the drop-button slam, the trapdoor warn role)
-  with the level set.
+- **Eleven courts of the twelve-level run.** The gallery and the no-escape
+  court landed with stage 4 slice 4 — court 9 (THE GUARDS' GALLERY: two
+  guards, the etiquette's first field) and court 10 (THE NO-ESCAPE COURT: the
+  mouse that never leaves the drop-button, the trapdoor field the walk
+  crosses, the slam that makes the hold permanent) — and the run is winnable
+  end to end on one clock, eleven courts visited, full health. Jaffar and the
+  twelfth court are still ahead.
   The magic mirror landed with stage 3 slice 3 (THE HALL OF GLASS: walk in,
   the far side takes you, once per court entry, the pillar barring the
   corridor behind); the room-flip chains (two rooms per court) landed with
   slice 2; the sword and the first duel with 2b; the flasks (`r`, `+`, `b`)
   with slice 1. The fire and water flasks (`f`, `u`) are honest cuts until
   the grid has water to fall into.
-- **One guard, one post.** The 1989 rebuild's duel etiquette (closest engaged
-  guard duels, the rest escort and wait their turn) has nothing to arbitrate
-  while a court holds a single guard; it returns with the level set, where
-  posts hold escorts.
+- **Two guards, one field.** The duel etiquette landed with stage 4 slice 4 —
+  the gallery is its first field (the closest guard duels, the other escorts
+  at the standoff, promotion on the fall, the wind committed). The full level
+  set's posts — three guards and more per room, escorts cycling through the
+  cool and stun wakes — are still ahead.
 - **Thin platform edges are not grabbable** — the grab needs a wall face (a
   course below the ledge). One-way tiles and edge-catches come with the level
   set.
