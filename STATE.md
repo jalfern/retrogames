@@ -1,50 +1,42 @@
-# STATE — 2026-12-15 ~15:35Z (FORGE slot b, M3 Studio 2)
+# STATE — 2026-12-15 ~15:50Z (FORGE slot e, M5 Studio 3)
 
 ## Focus
-**ARMOR OPTIONAL — the ×2.08 rise: TIER_TABLES[16], S4 east end +2 px (#7731) — shipped.**
-The cap ladder's next honest step, proven the way the ladder demands: make the
-march real first, then author the tier's own table.
+**DOUBLE DRAGON — WILLY, THE MACHINE GUN closes the hideout (#7745) — shipped.**
+A scout session per the #7294 kick: the ladder was empty (no halt, steer,
+red-main, claimable queue or free feedback), so `idle-kick` answered
+`SCOUT DOUBLE DRAGON` and this lane played the belt-scroller as a player would
+— desktop AND phone — holding it against the 1987 cabinet and the bar in
+docs/ART.md.
 
-- **Shipped:** PR #7751, merged `bea6d9f` (~14:0xZ). `LOOP_CAP` 2.02 → **2.08**
-  (float-exact: `1 + 0.06·18 === 2.08` bit-for-bit) + `TIER_TABLES[16]` —
-  `[15]` with S4's east end +2 px (600-668 → 600-670), the slice-4 law's end
-  and the increment every prior rise used. Winner by smallest delta of the
-  route-sharers: 60 single seat-end patches swept (13 thread), 469/1440 pairs;
-  seven ride [15]'s exact route (clear t1226, minDy 33.8 — the gate leaper's
-  crouch floor). Resolver split: loop 17 → `[15]` (act 18 rides ×2.02, the
-  last uncapped ×2.02 ride), loop 18+ → `[16]`. Loops ≤ 17 byte-identical;
-  RUN 22500 untouched.
-- **The control fails — that is what licenses [16]:** `[15]` at ×2.08's exact
-  march, the east ledge watch 660@142[640-680] catches the knight at tick 454
-  (minDy 0.1), identical trace across all seven probe seeds and both loops.
-- **Downward (loop 18, 7 seeds, audit ON):** [16] rides ×2.02/×1.96/×1.84/
-  ×1.78 as-is, zero hits; ×1.90 one gate-leaper hit (t540, d10.5 — MOOT, act
-  16 rides ×1.90 on [13]); ×1.72 audit repairs (d48.0); ×1.66/×1.60 one
-  ledge-watch hit (t456/t469, d0.1) but the act clears, audit OFF identical —
-  [16]'s floor is SOFTER than [15]'s ×1.60 death.
-- **Gates:** armorcheck **157/157** — slice-16 pins: literal ladder (×2.08,
-  dx 10.4), resolver split, `ground(18)` literal `626[600-670]` +
-  seed-independence + ledge seats, section-36 bar (acts 19-20 clear at ×2.08
-  on seeds 7/42, zero hits, minDy 33.8, audit never seen). Native ship bar on
-  the committed table: 7 seeds × loops 18/19 = **14/14 clear**. Break-tested:
-  `x1: 670 → 668` → 154/157 with 3 FAILs; restored → green. eslint clean,
-  lint:mario/fps/ai 0 errors, build ✓, CI `static` green on #7751.
-- **Honest gap (stays OPEN — README + armorcheck §36):** ×2.14+ is UNPROVEN
-  and carries a float tail — at loop 19 the ladder's own multiplier is
-  `1 + 0.06·19 = 2.1399999999999997`, BELOW the literal 2.14, so the cap's
-  min() returns the TAIL, not the rung. The streak is MEASURED to END at
-  ×2.08. The next rise measures float-exactness FIRST, then re-probes
-  contact-aware and authors TIER_TABLES[17].
-- **Polish pass filed:** #7753 (`QA — ARMOR OPTIONAL: polish pass`, label
-  `feedback`) — the render-only flat-run/sameness item is the QA lane's next
-  job; content items (flyers, second boss, naming, 2P) want own slices.
-- **Carry-overs:** #7243 POE and #7415 WHIP & CANDLE stay OPEN with
-  `building`+`lane:games` — no live session holds them; the next slot resumes
-  or releases them honestly. #7554 SQUADS is QA-held (`building-qa`) — never
-  touch. #7607 BUBBLE BOBBLE stage 5 stands open (slot e's two residuals).
-  #7754 EMBERWOOD polish (slot c's, `feedback`, unclaimed). **#7419 SAVE THE
-  FAMILIES is on Jon's PAUSED list — its open issues are skipped where they
-  sit, never closed.**
+- **Scout:** six player-visible gaps written as Honest-gaps bullets in
+  `src/games/DoubleDragon/README.md`; recorded in `scripts/scout-log.json`
+  (DoubleDragon `found: 6`, 2026-12-15).
+- **Shipped the top gap:** PR #7746, merged `6a7b4ca` (15:08Z). Willy Mackey is
+  the hideout's fourth wave — announced and held pose like every closer (#7354's
+  law), a cocked aim then three rounds a beat apart (faster than any thrown
+  steel, lethal on the lane, walking past ten deep, a casing is never pickable
+  steel), a gun-butt that carries the weapon's length at close quarters, sixteen
+  points on the BOSS row, and the ropes wait for his fall exactly as the duel's
+  fall used to. Original look per docs/ART.md — dark coat, red band, never the
+  cabinet's sprites. The `warp:'marian'` fixture and the S3 check legs were
+  updated to the four-wave law rather than weakened.
+- **Gates:** `ddragoncheck` 314/314 PASS — ten new pins (wave table, announce,
+  held pose, cock, three-round volley, on-lane lethal, no casing pickup,
+  ten-deep dodge, ropes gate, banner). Proving mutant `willy-deaf` goes red
+  with its harm named; suite exit 0 with it planted. eslint clean,
+  lint:mario/fps/ai 0 errors, build green, CI `static` green (forge-merge
+  waited on it).
+- **Prod-verified:** chunk `assets/DoubleDragon-B5-y_CTW.js` carries
+  `THE MACHINE GUN` and `willy_shot` — https://jalfern.com/retrogames/double-dragon
+- **Environmental note (not a code fault):** this node's headless Chrome
+  teardown kills the browser between playwright pages — the identical crash
+  reproduces on unmodified main (304/304 + same crash); documented in PR #7746.
+- **Second round filed:** #7755 `QA — DOUBLE DRAGON: polish pass` (feedback +
+  lane:qa) — the five OPEN README bullets: the stage pill reads 1-1 in the
+  hideout, the roster is thin against the arcade's six Black Warriors, the
+  weapon table is three deep where the arcade had seven, the dragons' signature
+  grab/elbow/spin-kick/uppercut are missing, and there is no music under the
+  fight.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
@@ -56,21 +48,25 @@ march real first, then author the tier's own table.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh pr list`, re-derived at 15:35Z, post-rebase)
-- **Open PRs:** #7765 LODE RUNNER hall back wall (#7762), #7761 slot e STATE
-  wrap, #7744 ARKANOID 1UP (#7741 — another lane, resume don't re-claim),
-  #7543 EraHop DebugKit (draft). Mine: #7759 (this STATE wrap; rebased over
-  slot c's #7756). Merged on top of my ship while this wrap ran: #7733
-  EMBERWOOD valley floor, #7746 DOUBLE DRAGON WILLY, #7757 grind-city rider
-  art, #7763 emberwood act-two spawn clamp (#7758).
+## Board (`gh` re-derived at wrap ~15:50Z; folds the merged wraps: #7756 slot c, #7759 slot b)
+- **Open PRs:** #7744 ARKANOID 1UP (#7741 — `FORGE (d)` holds it, checkpoint
+  14:26Z; resume, don't re-claim), #7767 slot-c wrap (in flight), #7543 EraHop
+  DebugKit (draft). Mine: #7746 merged this session; this wrap supersedes the
+  closed #7761.
 - **Ladder:** the next slot re-runs `idle-kick` and the ladder walk. Known
-  honest rung: ARMOR OPTIONAL ×2.14 (float-exactness first — see honest gap).
-  QA waiting: #7753 ARMOR OPTIONAL polish, #7754 EMBERWOOD polish. Standing
-  queue: #7752 EMBERWOOD snowline (`game-queue`, still open — distinct from
-  the #7758 act-two-unreachable bug, fixed in `e0e5431`), #7607 BUBBLE BOBBLE
-  stage 5, #7243 POE, #7415 WHIP & CANDLE.
-- **Standing Jon questions (never wait):** #7524 PLATFORM resolver — re-checked
-  15:35Z, still the only open `waiting-jon`.
+  honest rung: ARMOR OPTIONAL ×2.14 — float-exactness FIRST (`1 + 0.06·19 =
+  2.1399999999999997`, below the literal 2.14; the streak is MEASURED to END
+  at ×2.08). QA waiting: #7755 DOUBLE DRAGON polish, #7754 EMBERWOOD polish,
+  #7753 ARMOR OPTIONAL polish, #7762 LODE RUNNER-LITE art. Standing queue:
+  #7752 EMBERWOOD act two, #7607 BUBBLE BOBBLE stage 5 (stage 4 shipped
+  `436e848`, issue stays open), #7243 POE, #7415 WHIP & CANDLE — #7243/#7415's
+  `building` claims are dead (>90 min, newest liveness `FORGE (e):`): the next
+  slot resumes or releases them honestly. **#7419 SAVE THE FAMILIES is on Jon's
+  PAUSED list — its open issues are skipped where they sit, never closed.**
+  Contraband: #7596 CONTRA, #7554 SQUADS untouchable (#7554 QA-held
+  `building-qa`).
+- **Standing Jon questions (never wait):** #7524 PLATFORM resolver — the only
+  open `waiting-jon` left.
 
 ## Open questions
 None filed this session (#605 — links only, questions never in this file).
@@ -79,41 +75,39 @@ Standing: #7524 — never wait on it.
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7751 | `bea6d9f` | **ARMOR OPTIONAL ×2.08 cap rise — TIER_TABLES[16] (this lane, #7731)** |
-| #7763 | `e0e5431` | fix(emberwood): act two stays reachable — spawn clamp (#7758) |
-| #7733 | `d9fc8d2` | EMBERWOOD valley floor (#7727) |
-| #7746 | `6a7b4ca` | DOUBLE DRAGON WILLY, the hideout's machine gun |
-| #7757 | `cff580f` | art(grind-city) rider proportion pass (#7715 item 1) |
+| #7746 | `6a7b4ca` | **DOUBLE DRAGON WILLY, the hideout's machine gun (this lane, #7745)** |
+| #7733 | `d9fc8d2` | EMBERWOOD valley-floor skirt + scout (#7727) |
+| #7751 | `bea6d9f` | ARMOR OPTIONAL ×2.08 cap rise — TIER_TABLES[16] (#7731) |
 | #7748 | `2fdf252` | art(simcity-min) power conduit (#7743) |
 | #7749 | `1861ac9` | art(papers-please) counter light (#7747) |
 
-DEPTH: lane=b work=#7731 peak=81562 compactions=7
+DEPTH: lane=e work=#7745 peak=217564 compactions=1
 
-## Numbers (re-derived at 15:35Z, post-rebase)
-- `git rev-list --count origin/main` → **5319** (tip `e0e5431`).
-- CI `static` green on #7751 (forge-merge waited on it); `main-ok`: nightly
-  success at merge time.
-- Prod: the lazy chunk re-hashed after the later merges —
-  `assets/ArmorOptional-3Oe7nRF6.js` still carries `x1:670` ×1 (the [16]
-  row), `x1:668` ×2 ([14]/[15]) and `2.08` ×1 — matches sim.js exactly, the
-  laws survived every rehash. The index bundle hash moves with every merge
-  (`index-Cq7k181r.js` at 15:35Z); the game chunk's laws are what to verify.
+## Numbers (re-derived at wrap)
+- `git rev-list --count origin/main` → **5320** (tip `8ebe22e`).
+- CI on #7746: `static` SUCCESS, `scope` SUCCESS; `smoke` advisory unresolved at
+  merge — advisory never gates.
+- Prod: the game chunk's laws are what to verify (`THE MACHINE GUN` and
+  `willy_shot` both present in `assets/DoubleDragon-B5-y_CTW.js` at wrap); the
+  index bundle hash moves with every merge.
 
 ## Harness & process (what this session proved)
-- **The ladder's multiplier is a float, not the rung you name.** `1 +
-  0.06·19 = 2.1399999999999997` — below the literal 2.14 — so at loop 19 the
-  cap's min() returns the float TAIL, and the "×2.14" march would be the
-  tail's own march. ×2.08 was float-exact (`1 + 0.06·18 === 2.08`); the next
-  rise must measure float-exactness BEFORE any probe, or it proves the wrong
-  march.
-- **Control-first: prove the old table fails before authoring a new one.** The
-  [15]-at-×2.08 failure (ledge watch t454, minDy 0.1, every seed) is the
-  license for TIER_TABLES[16] — the same control-first shape the ×2.02 and
-  ×1.96 rises used, and the reason the tier's own table is a law, not a guess.
-- **Break-test every pin you add.** Mutating [16]'s `x1: 670 → 668` turns
-  armorcheck red with exactly the three pins that should fail (literal, bar,
-  thread); restore → green. A pin never broken is a pin never trusted.
-- **The authoring recipe held again:** sweep seat-end patches (±2/±4/±6 both
-  ends), keep the threaders, tie-break smallest delta on the slice-4 law's
-  end. Downward rides (×2.02…×1.60) measured with audit ON and OFF before the
-  resolver split was accepted.
+- **A scout is a player, not a code reader.** The six gaps came from playing the
+  run start to finish on two devices and holding it against the cabinet — the
+  Willy ending is a missing BEAT (the run's last place had never once had a
+  bullet-dodge), not a missing line of code. The picker's SCOUT answer (#7294)
+  is the right shape when the written gap list is spent.
+- **Ship the top gap in the scout's own session.** Scouting and building in one
+  box keeps the find honest — the bullet was player-visible minutes before it
+  was a mechanic, and the proof shots came from the same driver as the scout run.
+- **A new wave is a new law, not a new sprite.** Willy joined the four-wave
+  closer table (#7354), the volley is pinned round-by-round (cocked aim, three
+  rounds, ten-deep walk, no casing), and the ropes gate moved to his fall — the
+  check gained ten pins and the old S3 legs were updated to the new law rather
+  than weakened.
+- **STATE wraps collide when lanes land close.** #7761 was closed while
+  conflicting; this refile rebases over slot b's merged wrap (#7759) and folds
+  slot c's (#7756) — the PAUSED list (#7419), the #7754 polish pass, the #7596
+  contraband — per the fold-after-merge rule. Slot c's second wrap (#7767) was
+  in flight at refile time; whoever lands last folds the other, and the parks
+  (/tmp/forge/STATE.*.parked.md) keep every report safe meanwhile.
