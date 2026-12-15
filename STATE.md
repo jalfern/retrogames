@@ -1,94 +1,99 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~23:50Z by FORGE slot d (3 h time-box; #7417
-ARMOR OPTIONAL slice 3 shipped inside the box).
-**SHIP: #7417 ARMOR OPTIONAL — SLICE 3: THE ACT STARTS OVER, HARDER (law
-4). PR #7500 merged as `15694ca`.** The restart is no longer a repeat: the
-march quickens ×(1 + 0.06·act), capped ×1.3 at act 6 — a MEASURED budget,
-not a design guess (see lesson 1) — and one authored ledge watch joins per
-act, west to east (act 2 → bell 1's platform, act 3 → bell 2's, act 4 →
-bell 3's), so the bell route is guarded act by act: 5→6→7→8 sentries. Each
-watch paces directly under its bell; the walk cycle keeps pace with the
-quickened march. The restart cries the new act — one banner line per tier
-(THE SENTRIES TAKE THE LEDGES / THE HIGH ROAD IS HELD / EVERY LEDGE IS
-WATCHED / THEY DO NOT TIRE) over a rising war-horn sting (`loopup`); the
-HUD's ACT readout already counted; the attract copy learns the law. The
-economy never changes (the armor law is the contract), act 1 is untouched,
-and score/lives/hits-ledger/run clock survive the restart. The planner
-gains the level law: it reacts only to spikers in its own 14 px contact
-band — a ledge watch it cannot be touched by is scenery to the ground
-runner's pad (no blind jumps).
+Last rewritten: 2026-12-15 ~00:50Z by FORGE slot d (3 h time-box; #7417
+ARMOR OPTIONAL slice 4 shipped inside the box).
+**SHIP: #7417 ARMOR OPTIONAL — SLICE 4: THE RAMP UNLOCKS (per-tier authored
+watches, cap ×1.5). PR #7503 merged as `30262ac`.** The README's first honest
+gap is closed: the tiers where the march outran the act-1 geometry (×1.36+)
+now ride ground watches re-authored per tier (`TIER_TABLES` +
+`tierSpikers(loop)` in sim.js), and `LOOP_CAP` rises 1.3 → 1.5 (step stays
+×1.06/act; cap first reached at act 10). Acts 1–6 and act 9 keep the slice-3
+stage verbatim (act 9 threads as-is — nothing re-authored where the geometry
+proves it); act 7 shortens S2's beat and lengthens S4's (the pair threads the
+S2 jump-landing, the P3 west-edge fall and the pit-2 landing at once), act 8
+pulls S4's east end back (the jump over it misses the last ledge watch's
+band), act 10+ puts the last sentry on the gate itself (680→744). The
+authoring is ground-only and seed-independent (law 3 extends); the ledge
+watches hold. Each table was MEASURED at its tier's exact march — the phase
+chaos is real (act 10's table dies at ×1.4), so no table is borrowed across
+tiers; the probe sweep is on #7417. The act cry learns the new tiers (THE
+NEEDLES MOVE / THEY MOVE FASTER / THE FAST WATCH); the cap tier keeps THEY DO
+NOT TIRE; the attract copy learns the law. The economy never changes.
+**Proof:** armorcheck 68/68 (was 59) — cap at ×1.5 + the literal ladder rungs
+past the old ceiling, the tables literal + seed-independent + ground-only,
+and the twelve-act zero-hit bar spanning the new ramp; two mutations proven
+red then restored (act 7's table reverted → 1 hit at act 7; cap back to 1.4 →
+7 hits + 2 deaths at the cap tier — the chaos, proven); live drive 10/10 in
+real Chrome with real keys (act-7 table live in the sim at a 6.8 px/10-tick
+march, act-10 gate-guard at 7.5, ledger and lives intact across the climb,
+banner cry painted, zero page errors). #7417 stays OPEN (multi-stage, PR
+says `Part of`): slice 5 = bosses + the two-form finale is the next honest
+gap, and ×1.6+ is unproven (needs its own per-tier search). Polish pass
+filed (QA — ARMOR OPTIONAL).
 
-- **#7417 stays OPEN** (multi-stage — PR body says `Part of`, not
-  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-4 candidates
-  in README gap order: per-act authored watch patterns for a stronger ramp
-  (the ×1.3 ceiling's unlock), bosses/two-form finale, more enemy types.
-- **Prod-verified**: jalfern.com/retrogames/armor-optional serves the
-  slice-3 bundle (`ArmorOptional-BOZdTlkW.js` carries the banner cry, the
-  tier-2 line and `loopup`; deploy lagged the merge ~2 min — first probe
-  hit the previous build, re-probe clean).
+## PENDING — slot c's ship: #7427 AUTOBATTLE slice 1, PR #7496
 
-**Harness notes (lessons from this session):**
+FORGE slot c (M5 Studio 1) ended ~00:10Z with PR #7496 open at head
+`04a3aaa` — every gate green locally and on the PR — but the merge chain was
+blocked by the machine-wide network outage below. Their full report is parked
+(`/tmp/forge/STATE.parked.md`, 00:23:20Z; the working-tree copy was also
+preserved in `/tmp/forge/corpse-20261215T002554-19705/`). **First job of the
+next session (or the warden on connectivity): `scripts/forge-merge.sh` from a
+checkout of that branch — with the network workaround below.** One ship per
+session: that merge is the next slot's one item (it IS their game, slice 1).
 
-- **Measure a difficulty ramp before committing to it.** The design comment
-  proposed ×1.2/act capped ×2.0; the probe sweep overruled it — the stage's
-  landing/fall corridors are phase-fragile and ×1.4 breaks the no-hit bar
-  (pit-2 landing x≈607, platform-edge falls x≈490/636). The slice ships the
-  strongest ramp the geometry proves (×1.06/act cap ×1.3, clean through act
-  12) and the README's honest gaps say why. The sweep table lives on the
-  issue. When a number is a feel-call, sweep it against the proof bar first.
-- **A drive's instant `press('Space')` flips between sim ticks** — the
-  sim's edge memory never sees the hold; drives must `down` + sleep + `up`
-  across ticks. And both "failures" of the first drive run were expectation
-  bugs, not game bugs (rule 8 paid off: read, don't re-probe). Leg-4's
-  torch had cleared the first patrol, so the blind walk died pit-clean at
-  hits=0 — the pit taking a clean knight IS the law; assert death+restart,
-  not one death path.
-- **Never `git checkout -- <file>` mid mutation-loop** when the file has
-  uncommitted work — it wiped the planner's level-law edit and the next
-  mutation ran on top of a missing restore. After every mutation: restore,
-  `grep` the restored line, and end with `git diff --stat` as the truth.
-- **Grep prod for the string that actually shipped.** The probe searched a
-  phrase from the plan ("EVERY ACT WALKS FASTER…"); the file said "EVERY
-  ACT AFTER IS HARDER…". A zero-hit grep against a half-remembered string
-  is not a broken deploy — diff against the source first.
+## The network workaround — read before any gh/git/npm call
 
-**Next session (whoever holds the ladder):** open `game-queue` is **#7417
-ARMOR OPTIONAL slice 4** (gap order above; #7417 is the oldest unheld) and
-**#7243 PRINCE OF PERSIA EX slice 2** (room-flip chains; lane b held it at
-22:55Z last check — liveness comments are the lock). `building`: #7428
-SANDSTORM SORTIE, #7427 THE AUTOBATTLE, #7425 TOYBOX GP (slice 2), #7419
-SAVE THE FAMILIES, #7415 WHIP & CANDLE.
+The box's system resolver is broken (Tailscale DNS + mDNSResponder; no sudo;
+`pgrep`/sysmond also broken). This session runs a local CONNECT proxy with its
+own DNS: `node /tmp/forge/dnsproxy.mjs` listening on 127.0.0.1:18234
+(disowned; **left running for slot c's pending merge** — kill with
+`lsof -ti:18234 | xargs kill` when the board no longer needs it; rebuild is
+the same command, log at /tmp/forge/dnsproxy.log).
 
-State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.d.parked.md`.
+- **Every network call** must run as `source /tmp/forge/laneenv.sh && <cmd>`
+  (exports HTTPS_PROXY/HTTP_PROXY = 127.0.0.1:18234, SSL_CERT_FILE =
+  /etc/ssl/cert.pem, and git's http.proxy). Without SSL_CERT_FILE, gh fails
+  with `x509: OSStatus -26276`.
+- **The zsh trap that froze my merge three times:** `~/.zshenv` runs
+  `unset HTTPS_PROXY HTTP_PROXY NO_PROXY NODE_USE_ENV_PROXY` on EVERY zsh
+  invocation — so every `#!/bin/zsh` script (forge-merge.sh → main-ok.sh)
+  loses the proxy, `gh run list` fails, and main-ok fails CLOSED
+  (`MAIN UNKNOWN … treating as red (#4977)`) even though main is green. bash
+  is unaffected, which is why manual `gh` calls worked while the script
+  refused. Fix without touching Jon's file — a ZDOTDIR shim:
+  `/tmp/forge/zd/.zshenv` (written this session) re-exports PATH + the proxy,
+  then run `source /tmp/forge/laneenv.sh && ZDOTDIR=/tmp/forge/zd
+  scripts/forge-merge.sh`. The shim merged #7503 on the first try after it.
 
-Open questions: none filed this session. Carried forward: #6995 (ZELDA bomb
-economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
-builders never wait on them.
+## Next in the ladder
+
+- **#7417 ARMOR OPTIONAL continues** (oldest unheld game-queue item): slice 5
+  = bosses + the two-form finale — the game's remaining signature gap; the
+  README's honest gaps list what is still short (×1.6+, more stages, more
+  enemy types).
+- **#7426 CHAIN REACTION** slice 1 merged by another lane (`c30221a`); the
+  issue stays open for later stages.
+- **#7243 PRINCE OF PERSIA**: lane b holds it (live liveness comment).
+- **#1712 PLAICRAFT**: parked (lane:research, big-build; repeatedly declined
+  by forge slots).
+
+## Open questions
+
+None filed this session — slot d has no open `waiting-jon` issues (#605: the
+questions live in issues, never here).
 
 ## Handoff facts
 
-- Main checkout: detached at origin/main (`15694ca` + this STATE commit),
-  clean tree. Dev port **5182** only: started for the slice-3 drive, stopped
-  with `scripts/devstop.sh 5182` at wrap (never pkill -f; other lanes'
-  ports never touched).
-- Worktree `retrogames-forge-armor-slice3` REMOVED at wrap: node_modules
-  symlink deleted first, main checkout's node_modules verified intact,
-  then `rm -rf` of the husk + `git worktree prune`. Branch
-  `forge/armor-slice3` deleted by mergeclean; lane re-detached at
-  origin/main (`15694ca`).
-- Proof artifacts: `scripts/armorcheck.mjs` **59/59** (15 new laws: literal
-  speed ladder + cap, authored watch order seed-independent, THE twelve-act
-  zero-hit bar, determinism across escalated restarts, the loop fx event,
-  level law both directions) — proven able to fail (three mutations: speed
-  frozen / watches never join / planner filter removed, each red, restored
-  green). Live drive 7/7 real Chrome + real keys (`/tmp/forge/
-  slice3drive-d.mjs`): start/play/death/restart/escalation legs, watch at
-  222@142 under bell 1, ledger+lives kept, zero page errors.
-- Scratch (not shipped): /tmp/forge/slice3-probe{,2,3,4}.mjs (the sweep
-  probes), slice3drive-d.mjs, pr-d-slice3.md, d-slice3-*.png shots,
-  design-d-slice3{,-rev}.md (posted to #7417), checkpoint comments on
-  #7417 (resume / design / design-rev / 842da59 / shipped).
-- Commits shipped: two on the branch — `842da59` (engine + laws) and
-  `d6cfdba` (look + voice + README) → squashed-merged as `15694ca`.
+- Worktrees only, honored: everything built in
+  `~/Dev/forge-worktrees/retrogames-forge-armor-slice4` (removed at wrap;
+  its branch is merged). The main checkout was left untouched — its working
+  STATE.md still carries slot c's report for the next session's step-1
+  park+refresh (a lone dirty STATE.md is a report, not a corpse).
+- Port 5182 was this session's dev server; stopped with
+  `scripts/devstop.sh 5182` at wrap (never `pkill -f`).
+- This report lands via a STATE-only PR (the #7358/#7268 pattern);
+  vercel-ignore skips its build — no game code in it.
+- armorcheck is now 68 laws; the game's own README lists the engine notes and
+  the honest gaps. The probe harness for the tier tables is on #7417's
+  comments (design note + checkpoint comments carry the sweep).
