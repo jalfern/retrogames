@@ -971,16 +971,25 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         A.margin >= 30 && B.margin >= 30,
         `A=${A.gs.phase}/hits=${A.gs.hitsTaken}/m=${A.margin.toFixed(1)} B=${B.gs.phase}/hits=${B.gs.hitsTaken}/m=${B.margin.toFixed(1)}`)
     // the transfer law holds DOWNWARD: the ×1.66 cap table placed at ×1.60's
-    // march dies on S4's lip (measured x≈607, tick 432) — the cap table is not
-    // a doormat, and the permissive ×1.72 thread is measured chaos, not a
-    // free pass (upward the ×1.60 table also threads ×1.72 — the probe is on
-    // #7565 — so the cap table stays because it is PROVEN, not forbidden)
+    // march dies — the cap table is not a doormat, and the permissive ×1.72
+    // thread is measured chaos, not a free pass (upward the ×1.60 table also
+    // threads ×1.72 — the probe is on #7565 — so the cap table stays because
+    // it is PROVEN, not forbidden). The pin is geometry, and slice 11 moved
+    // it: the lip death (x≈607, tick 432) was repaired by the bound's landing
+    // geometry, and the table now dies on the ledge watch's catch at x≈647.7
+    // (tick 462). The law is hits>=1; the pin follows the measured death.
+    // This pin runs with the planner's measured audit OFF (slice 11): the
+    // audit rescues exactly this run to a clean clear — that rescue is proven
+    // in slice 11's section, and the two pins together bracket the law.
     const saved = CFG.LOOP_CAP
+    const auditSaved = CFG.PLANNER_AUDIT
     CFG.LOOP_CAP = 1.6
+    CFG.PLANNER_AUDIT = false
     const D = tierRun(12, 1)
     CFG.LOOP_CAP = saved
+    CFG.PLANNER_AUDIT = auditSaved
     r.check('slice 8: the transfer law holds downward — the cap table dies at ×1.60',
-        D.gs.hitsTaken >= 1 && D.hitX !== null && D.hitX > 595 && D.hitX < 620,
+        D.gs.hitsTaken >= 1 && D.hitX !== null && D.hitX > 635 && D.hitX < 660,
         `hits=${D.gs.hitsTaken} hitX=${D.hitX === null ? 'none' : D.hitX.toFixed(1)}`)
 }
 
@@ -1074,6 +1083,51 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('slice 10: the thread is measured — every contact-window pass clears the band',
         A.minDy >= 15 && B.minDy >= 15,
         `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 16.1 at the ledge clip)`)
+}
+
+// ---------- 32. slice 11: the measured audit — deaths repaired, survivors untouched ----------
+{
+    // the two-step planner law (planner.js): a jump whose arc lands the knight
+    // ON A PLATFORM is re-run on clones of the live state through the REAL
+    // step()/plan(); the first measured escape that reaches the gate clean
+    // takes over the default plan — but only when the default plan would take
+    // a HIT or die inside the window, so a zero-hit act can never trip it and
+    // every passing thread is untouched by construction (measured: the ×1.72
+    // and ×1.66 rides run with zero audit triggers; the probe is on #7417 —
+    // four failing decision points, two committed programs, every survivor
+    // measured at the failing geometry before it was ported).
+    //
+    // the rescue: the ×1.60 transfer death that check 30 pins with the audit
+    // OFF clears with the audit ON, ledger untouched (measured: the commit
+    // lands at tick 430 with C2, the west drift; the clear at 1301 against
+    // the law-off death at 647.7 — the audit repairs the chain the leaper
+    // re-geometrized).
+    const saved = CFG.LOOP_CAP
+    CFG.LOOP_CAP = 1.6
+    const gs = makeGame({ seed: 1, loop: 12 })
+    let hitX = null
+    for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+        step(gs, plan(gs))
+        if (gs.hitsTaken > 0 && hitX === null) hitX = gs.k.x
+    }
+    CFG.LOOP_CAP = saved
+    r.check('slice 11: the audit repairs the transfer death — ×1.60 clears, ledger untouched',
+        gs.phase === 'clear' && gs.hitsTaken === 0 && hitX === null,
+        `phase=${gs.phase} hits=${gs.hitsTaken}${hitX === null ? '' : ` hitX=${hitX.toFixed(1)}`}`)
+    // determinism: the audit clones and commits mid-run — the run must still
+    // be hash-for-hash identical across restarts (the audit state is plain
+    // data, invisible to the hash by construction — #391's lesson, learned)
+    const rescued = () => {
+        const g = makeGame({ seed: 1, loop: 12 })
+        const cap = CFG.LOOP_CAP
+        CFG.LOOP_CAP = 1.6
+        try {
+            for (let t = 0; t < 2200 && g.phase !== 'clear' && !g.k.dead; t++) step(g, plan(g))
+        } finally { CFG.LOOP_CAP = cap }
+        return stateHash(g)
+    }
+    r.check('slice 11: the audit is deterministic — hash-for-hash across restarts',
+        rescued() === rescued())
 }
 
 r.exit()

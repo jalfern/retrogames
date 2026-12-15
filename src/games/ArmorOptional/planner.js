@@ -18,8 +18,13 @@
 // it: flee it with the same pure-solution solver (the leaper's own gravity,
 // Euler-exact against the sim), pit-sensed like the keeper's bones. The
 // grounded coil is already the jump window's business through the level law.
+// Slice 11 also gave the planner a SECOND LOOK — the measured audit: a jump
+// that lands the knight on a platform is re-run on clones of the live state
+// before it commits, and a maneuver that measurably reaches the gate takes
+// over the one that measurably dies. Deaths are repaired; survivors are never
+// re-choreographed (the probe is on #7417).
 
-import { surfacesAt, CFG, STAGE } from './sim.js'
+import { surfacesAt, step, CFG, STAGE } from './sim.js'
 
 export const JUMP_DX = 34      // spiker jump trigger
 export const PIT_PROBE = 14    // px ahead the pit probe looks
@@ -108,6 +113,144 @@ function leaperLanding(s) {
   return null
 }
 
+// ---- slice 11: the measured audit — the two-step planner law ----
+// A jump whose arc lands the knight ON A PLATFORM hands him to the platform's
+// residents (the ledge watch, the ground needle below) with no second look:
+// the measured act-13/act-14 chain — pit-2 jump, forced S4 jump, platform-3
+// landing, watch3's forced jump, the contact band. The audit is the second
+// look, and it is MEASURED, not authored: at the landing decision the planner
+// clones the live state (gs is plain data — structuredClone-safe, and the
+// state hash mixes only named fields, so the audit's own bookkeeping is
+// hash-invisible) and runs candidate maneuver programs through the REAL step()
+// and the REAL planCore(). Audit-survives ⇒ real-run-survives, exact by
+// construction — the clone IS the future, tick for tick.
+// The law is conservative BY DESIGN: the default plan (C0) runs first, and a
+// rescue is committed only when C0 would take a HIT or die inside the window.
+// A zero-hit act can never trip it (the clone of a clean thread is clean), so
+// every passing thread — the ×1.72/×1.78 rides, the walks under the platforms
+// — is untouched by construction. C0 reaching the gate, or merely surviving
+// the window, commits nothing either: the audit repairs deaths, it never
+// re-choreographs survivors.
+export const AUDIT_WINDOW = 220   // ticks of cloned future the audit measures
+export const AUDIT_AHEAD = 60     // ticks of arc the trigger looks ahead
+
+// The trigger: airborne, the Euler arc with the east drift (the air pad is
+// always {right:true} — every defense rule reads the ground) crosses a
+// PLATFORM top from above within AUDIT_AHEAD ticks. Mirrors the sim's own
+// integrator (vy += GRAV, then y += vy) and its one-way landing rule (feet
+// CROSS a top from above), so the trigger never lies about the arc.
+function platformLandingAhead(gs) {
+  const k = gs.k
+  let vy = k.vy
+  let y = k.y
+  let x = k.x
+  for (let t = 0; t < AUDIT_AHEAD; t++) {
+    vy += CFG.GRAV
+    x += CFG.WALK
+    y += vy
+    if (vy < 0) continue
+    for (const top of surfacesAt(gs, x)) {
+      if (top >= CFG.GROUND_Y) continue
+      if (y - vy <= top + 0.001 && y >= top) return true
+    }
+    if (y >= CFG.GROUND_Y) return false     // the walkway: not the audit's business
+    if (y > CFG.GROUND_Y + 24) return false // the pit: death, not a landing
+  }
+  return false
+}
+
+// The committed programs as DATA — the audit state must survive structuredClone
+// and stay hash-invisible: plain fields, no closures. Both were measured at
+// the four failing decision points before they were ported (the probe is on
+// #7417): C6 waits the watch's crossing on the platform, then leaps east over
+// the needle's band; C2 drifts west off the contact band and lets the plan
+// re-thread from the walkway. Each hands the pad back to planCore the moment
+// it is done — on the ground, where the plan owns the walk.
+const AUDIT_HOLD = 16            // C6: ticks the knight waits on the platform
+function auditPad(a, gs) {
+  const k = gs.k
+  if (a.st === 'done') return null
+  if (a.c === 2) {
+    if (k.onGround) { a.st = 'done'; return null }
+    return { left: true }
+  }
+  if (a.st === 'air') {
+    if (k.onGround) {
+      if (k.y < CFG.GROUND_Y) { a.st = 'hold'; a.n = 0; return {} }
+      a.st = 'done'; return null
+    }
+    return { right: true }
+  }
+  if (a.st === 'hold') {
+    a.n++
+    if (!k.onGround) { a.st = 'done'; return null } // fell off? shouldn't
+    if (a.n > AUDIT_HOLD) { a.st = 'jump'; return { right: true, up: true } }
+    return {}
+  }
+  if (a.st === 'jump') {
+    if (k.onGround) { a.st = 'air2'; return { right: true } }
+    return { right: true }
+  }
+  // air2 — descending after the watch jump
+  if (k.onGround) { a.st = 'done'; return null }
+  return { right: true }
+}
+
+// One candidate's cloned future: the program drives, planCore owns the
+// handoff, the real step() decides. 'ok' = the gate (phase leaves play) with
+// the ledger untouched; 'hit'/'dead' = the future the audit exists to avoid;
+// 'window' = neither inside AUDIT_WINDOW — a rejection, never a commit.
+function runCandidate(gs0, c) {
+  const gs = structuredClone(gs0)
+  const a = c === null ? null : { c, st: 'air', n: 0 }
+  for (let t = 0; t < AUDIT_WINDOW; t++) {
+    if (gs.phase === 'over') return 'dead'
+    if (gs.phase !== 'play') return 'ok'
+    const pad = (a === null ? null : auditPad(a, gs)) ?? planCore(gs)
+    const before = gs.hitsTaken
+    step(gs, pad)
+    if (gs.hitsTaken > before) return 'hit'
+    if (gs.k.dead) return 'dead'
+  }
+  return 'window'
+}
+
+// The audit itself: C0 (the default plan, cloned) first — ok or window means
+// the knight is FINE and the law keeps its hands off. Only a hit or a death
+// earns the escape programs, in measured order; the first survivor commits.
+function auditAndCommit(gs) {
+  const c0 = runCandidate(gs, null)
+  if (c0 !== 'hit' && c0 !== 'dead') return
+  for (const c of [6, 2]) {
+    if (runCandidate(gs, c) === 'ok') {
+      gs._audit = { c, st: 'air', n: 0 }
+      return
+    }
+  }
+  // every escape died too — the default plan runs on and meets its future;
+  // the lock keeps this jump from re-auditing
+}
+
+export function plan(gs) {
+  // Slice 11: the measured audit's layer. A committed program owns the pad
+  // while it runs; it ends on the ground, where planCore takes the walk back.
+  const k = gs.k
+  if (gs.phase === 'play' && !k.dead && CFG.PLANNER_AUDIT !== false) {
+    if (gs._audit) {
+      const pad = auditPad(gs._audit, gs)
+      if (pad === null) gs._audit = null
+      else return pad
+    } else if (k.onGround) {
+      gs._auditLock = false       // the lock is per jump: landing releases it
+    } else if (!gs._auditLock && platformLandingAhead(gs)) {
+      gs._auditLock = true        // fire once per jump — any outcome locks
+      auditAndCommit(gs)
+      if (gs._audit) return auditPad(gs._audit, gs)
+    }
+  }
+  return planCore(gs)
+}
+
 function planKeeper(gs) {
   const k = gs.k
   const kp = gs.keeper
@@ -173,7 +316,7 @@ function landingAhead(gs, x, reach) {
   return false
 }
 
-export function plan(gs) {
+function planCore(gs) {
   const k = gs.k
   if (k.dead) return {}
   if (gs.phase === 'boss') return planKeeper(gs)

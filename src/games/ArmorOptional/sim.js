@@ -90,8 +90,21 @@ export const CFG = {
                      // the ledge watch's band (dy 16.1 against the <14 window) —
                      // so ×1.84+ must re-probe contact-aware; the permissive
                      // streak may well end there. The transfer law holds
-                     // downward: the cap table dies at ×1.60 on S4's lip at
-                     // x≈607.
+                     // downward: the cap table dies at ×1.60 (measured
+                     // x≈647.7 — slice 11's bound moved the lip death to the
+                     // ledge watch's catch; the pin is check 30, audit law OFF).
+   // ---- slice 11: the planner's measured audit (planner.js) ----
+   PLANNER_AUDIT: true, // the second look: a jump that lands the knight on a
+                        // platform is re-run on clones of the live state
+                        // through the REAL step()/plan(), and a maneuver that
+                        // measurably reaches the gate takes over the one that
+                        // measurably dies. Conservative by construction: a
+                        // rescue is committed only when the default plan would
+                        // take a HIT or die inside the window — a zero-hit act
+                        // can never trip it, so every passing thread is
+                        // untouched. Checks pin it both ways: OFF re-pins the
+                        // transfer law's death geometry (check 30), ON proves
+                        // the rescue (slice 11's section).
   // ---- slice 5: the gate keeper and the two-form finale ----
   KEEPER_X: 960,     // where the colossus rises — authored, never rolled
   KEEPER_HP: 5,      // the stone shell: five torch bites
