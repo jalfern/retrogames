@@ -1,7 +1,7 @@
 # ARMOR OPTIONAL
 
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
-scale — our own cast, our own rampart, our own lines (#7417, slices 1–6). The
+scale — our own cast, our own rampart, our own lines (#7417, slices 1–7). The
 signature cruelty is the whole design: **the armor IS the health bar.** One hit
 strips the plates; the next hit kills. The torch arcs on a real parabola and
 only ONE flies at a time. The stage is a fixed, authored sequence — never
@@ -19,7 +19,10 @@ its own yard — five torch bites shatter the stone shell, **and it rises
 again** as the ember within (seven bites, wider, faster) until the true clear.
 Slice 6 raises the cap: **the rampart marches ×1.6 at act 11** — act 10 runs
 ×1.54 uncapped, and each new tier's ground watch is re-authored and re-proven
-at its exact march, because no table survives a borrowed multiplier.
+at its exact march, because no table survives a borrowed multiplier. Slice 7
+raises it again: **the rampart marches ×1.66 at act 12** — and at that march
+the phase chaos lands permissive: the authored needles thread as-is, proven at
+the tier's exact march with the tightest living-spiker margin at 46 px.
 
 ## Engine
 
@@ -116,6 +119,19 @@ at its exact march, because no table survives a borrowed multiplier.
   marches faster around it. The twelve-act zero-hit bar spans the new ladder
   unchanged, and the act cry is untouched — the cap tier's voice (THEY DO NOT
   TIRE) is the law's, not the multiplier's.
+- Slice 7's laws, on top — **the cap rises ×1.66**: `LOOP_CAP` 1.6 → 1.66, so
+  act 11 runs ×1.60 uncapped (its table untouched) and act 12+ rides the new
+  cap through `TIER_TABLES[11]`. The probe's finding is the slice's whole
+  shape: at ×1.66's EXACT march the phase chaos lands permissive — the
+  authored needles (S4's west lip back at its authored 600) thread the
+  landing corridor that killed the ×1.60 run at x≈607, with the tightest
+  margin to a living spiker at 46 px, and the trace repeats across loops
+  12/13 and seeds 7/42. The first table that proves the bar at the tier's
+  march is the first thing tested — no sweep needed; the cap sentry still
+  paces the gate, the ledges still hold (ground-only authoring), and the
+  chaos law still holds downward: the ×1.66 table dies at ×1.60 (the probe
+  reproduces the known lip contact), so act 11 keeps its own. The twelve-act
+  zero-hit bar spans the new ladder unchanged; the act cry is untouched.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -168,7 +184,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 91 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 98 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -195,15 +211,23 @@ npm run armorcheck        # 91 laws in plain Node: the economy, the torch arc,
                           # the keeper, and the twelve-fight zero-hit bar —
                           # plus the death theater: the collapse authored in
                           # order (literal tick marks), the plated pit death
-                          # stripping mid-fall, the curtain still at 72
+                          # stripping mid-fall, the curtain still at 72 —
+                          # plus the slice-6/7 laws: the cap ladder at ×1.66
+                          # (literal rungs, dx 8.3), the resolver split (act
+                          # 11 ×1.60 / act 12+ ×1.66), the cap tables literal
+                          # and seed-independent, the ×1.66 tier threading the
+                          # authored geometry, and the twelve-act zero-hit bar
+                          # spanning the new ramp
 npm run lint:armoroptional
 ```
 
 ## Honest gaps
 
-- **×1.66+ is unproven** — the phase chaos means no table transfers across
-  multipliers (the ×1.60 cap table dies at ×1.54), so a stronger cap needs
-  its own per-tier search. The probes that set ×1.6 are on #7417.
+- **×1.72+ is unproven** — the phase chaos means no table transfers across
+  multipliers (the ×1.66 cap table dies at ×1.60), so a stronger cap needs
+  its own per-tier search — though ×1.66 taught that the chaos can also land
+  permissive (the authored needles thread it as-is). The probes that set
+  ×1.6 and ×1.66 are on #7417.
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.

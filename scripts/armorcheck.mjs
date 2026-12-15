@@ -39,6 +39,14 @@
 // table pulls the lip +2 px — each measured at its tier's EXACT march, the
 // probe sweep is on #7417); the literal ladder, the resolver and the
 // twelve-act zero-hit bar follow the new cap.
+// Slice 7's laws (checks 18, 20, 23): the cap rises ×1.6 → ×1.66 — act 11
+// runs ×1.60 uncapped (its table untouched) and act 12+ rides the new cap
+// through a new ×1.66 table: at that march the phase chaos lands permissive,
+// the AUTHORED needles thread the ×1.60 lip-corridor death (the probe
+// reproduces the contact at x≈607 at ×1.60 and the zero-hit clear at
+// ×1.66, tightest living-spiker margin 46 px, loops 12/13 and seeds 7/42
+// identical); the literal ladder (×1.66, dx 8.3), the resolver split (act
+// 11 / act 12+) and the twelve-act zero-hit bar follow the new cap.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -470,10 +478,12 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×1.6 from act 11 — slice 6 raised it',
-        loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 && loopMult(13) === 1.6 &&
-        dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 && dxOver(13) === 8,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult13=${loopMult(13)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(13)}`)
+    r.check('escalation: the cap holds at ×1.66 from act 12 — slice 7 raised it',
+        loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 &&
+        loopMult(11) === 1.66 && loopMult(13) === 1.66 &&
+        dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 &&
+        dxOver(11) === 8.3 && dxOver(13) === 8.3,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult13=${loopMult(13)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(13)}`)
     r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
         dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
         `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
@@ -506,6 +516,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // every act (the keeper's yard caps it): twelve acts ≈ 1387 ticks each.
     // Slice 6 raised the cap again (×1.6): act 10 (×1.54) and act 11+ (×1.60)
     // each ride their own re-authored table — the bar spans the ladder as-is.
+    // Slice 7 raised it once more (×1.66): act 11 (×1.60) keeps its table and
+    // act 12+ (×1.66) rides a new one — at that march the authored needles
+    // thread as-is, so the cap tier's table is the authored geometry plus the
+    // gate sentry's band; the bar spans the ladder as-is again.
     const RUN = 17000
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
@@ -598,10 +612,11 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         tierSpikers(6) === TIER_TABLES[6] && tierSpikers(7) === TIER_TABLES[7] &&
         tierSpikers(9) === TIER_TABLES[9],
         `t8=${tierSpikers(8)}`)
-    r.check('slice 6: the resolver splits the cap tier — act 10 ×1.54, act 11+ ×1.60',
+    r.check('slice 7: the resolver splits the cap tier again — act 11 ×1.60, act 12+ ×1.66',
         tierSpikers(9) === TIER_TABLES[9] && tierSpikers(10) === TIER_TABLES[10] &&
-        tierSpikers(13) === TIER_TABLES[10] && TIER_TABLES[9] !== TIER_TABLES[10],
-        `t9=${tierSpikers(9) === TIER_TABLES[9]} t10=${tierSpikers(10) === TIER_TABLES[10]} t13=${tierSpikers(13) === TIER_TABLES[10]}`)
+        tierSpikers(11) === TIER_TABLES[11] && tierSpikers(13) === TIER_TABLES[11] &&
+        TIER_TABLES[9] !== TIER_TABLES[10] && TIER_TABLES[10] !== TIER_TABLES[11],
+        `t9=${tierSpikers(9) === TIER_TABLES[9]} t10=${tierSpikers(10) === TIER_TABLES[10]} t11=${tierSpikers(11) === TIER_TABLES[11]} t13=${tierSpikers(13) === TIER_TABLES[11]}`)
     r.check("slice 4: act 7's pair is literal — S2 shortens, S4 lengthens",
         JSON.stringify(ground(6)) === JSON.stringify(lit(TIER_TABLES[6])) &&
         ground(6)[1] === '384[352-422]' && ground(6)[3] === '626[600-672]',
@@ -639,17 +654,33 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         ground(9)[0] === '150[118-186]' && ground(9)[2] === '476[448-524]',
         ground(9).join(' '))
     r.check('slice 6: the ×1.60 cap tier is literal — S4 lip +2, the gate still paced',
-        ground(10)[3] === '626[602-664]' && ground(13)[3] === '626[602-664]' &&
-        ground(10)[4] === '704[680-744]' && ground(13)[4] === '704[680-744]' &&
+        ground(10)[3] === '626[602-664]' &&
+        ground(10)[4] === '704[680-744]' &&
         ground(10)[0] === '150[118-186]' && ground(10)[2] === '476[448-524]',
-        `${ground(10).join(' ')} / ${ground(13)[3]}`)
+        ground(10).join(' '))
+    // slice 7: the cap rose ×1.6 → ×1.66 — the new cap tier is literal too,
+    // and it is the AUTHORED geometry plus the gate sentry's band: at ×1.66's
+    // march the needles thread as-is (the probe reproduced the ×1.60 lip
+    // contact at x≈607 and the zero-hit ×1.66 clear, margin 46 px)
+    r.check('slice 7: the ×1.66 cap tier is literal — the authored lip threads, no pullback',
+        ground(11)[3] === '626[600-664]' && ground(13)[3] === '626[600-664]' &&
+        ground(11)[4] === '704[680-744]' && ground(13)[4] === '704[680-744]' &&
+        ground(11)[0] === '150[118-186]' && ground(11)[1] === '384[352-430]' &&
+        ground(11)[2] === '476[448-524]',
+        `${ground(11).join(' ')} / ${ground(13)[3]}`)
+    r.check('slice 7: act 11 keeps the ×1.60 table — the cap rise left it untouched',
+        ground(10)[3] === '626[602-664]' && ground(10)[3] !== ground(11)[3],
+        `${ground(10)[3]} vs ${ground(11)[3]}`)
     r.check('slice 6: the cap tables are authored, never rolled — seed-independent',
         JSON.stringify(ground(9, 42)) === JSON.stringify(ground(9, 1)) &&
-        JSON.stringify(ground(10, 7)) === JSON.stringify(ground(10, 1)),
-        ground(10).join(' '))
+        JSON.stringify(ground(10, 7)) === JSON.stringify(ground(10, 1)) &&
+        JSON.stringify(ground(11, 42)) === JSON.stringify(ground(11, 1)),
+        ground(11).join(' '))
     r.check('slice 6: the ledge watches hold past the old cap — ground-only authoring',
-        JSON.stringify(ledgeSeats(10)) === JSON.stringify(ledgeSeats(6)),
-        ledgeSeats(10).join(' '))
+        JSON.stringify(ledgeSeats(10)) === JSON.stringify(ledgeSeats(6)) &&
+        JSON.stringify(ledgeSeats(11)) === JSON.stringify(ledgeSeats(6)) &&
+        JSON.stringify(ledgeSeats(13)) === JSON.stringify(ledgeSeats(6)),
+        ledgeSeats(11).join(' '))
 }
 
 // ---------- 24. the gate SEALS — the yard opens (law 3 extends) ----------

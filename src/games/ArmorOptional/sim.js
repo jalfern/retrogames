@@ -74,12 +74,13 @@ export const CFG = {
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 1.6,     // …capped at act 11. Slice 4 unlocked it (×1.5); slice 6
-                     // raised it again: act 10 now runs ×1.54 uncapped and act
-                     // 11+ rides the new cap. MEASURED: the zero-hit bar is clean
-                     // at ×1.54 and ×1.60 (the probe sweep is on #7417) — the
-                     // phase chaos means no table transfers, so each tier owns
-                     // its march. ×1.66+ is the next honest gap.
+  LOOP_CAP: 1.66,    // …capped at act 12. Slice 4 unlocked it (×1.5); slice 6
+                     // raised it (×1.6); slice 7 raised it again: act 11 runs
+                     // ×1.60 uncapped and act 12+ rides the new cap. MEASURED:
+                     // the zero-hit bar is clean at ×1.54, ×1.60 and ×1.66 (the
+                     // probe sweep is on #7417) — the phase chaos means no table
+                     // transfers, so each tier owns its march. ×1.72+ is the
+                     // next honest gap.
   // ---- slice 5: the gate keeper and the two-form finale ----
   KEEPER_X: 960,     // where the colossus rises — authored, never rolled
   KEEPER_HP: 5,      // the stone shell: five torch bites
@@ -190,28 +191,41 @@ export const TIER_TABLES = {
     { x: 626, x0: 606, x1: 664 },
     { x: 704, x0: 680, x1: 744 },
   ],
-  10: [ // act 11+ — the cap tier (×1.6, slice 6): S4's lip pulls back 2 px
-        // (the old table dies on S4's west lip at x≈607); the last sentry
-        // still paces the gate itself
+  10: [ // act 11 — ×1.60 (slice 6): S4's lip pulls back 2 px (the old table
+        // dies on S4's west lip at x≈607); the last sentry still paces the gate
     { x: 150, x0: 118, x1: 186 },
     { x: 384, x0: 352, x1: 430 },
     { x: 476, x0: 448, x1: 524 },
     { x: 626, x0: 602, x1: 664 },
     { x: 704, x0: 680, x1: 744 },
   ],
+  11: [ // act 12+ — the cap tier (×1.66, slice 7): MEASURED, not guessed —
+        // at ×1.66's exact march the AUTHORED needles thread as-is (the
+        // ×1.60 lip contact at x≈607 re-phases out of the landing corridor;
+        // the trace's tightest margin to a living spiker is 46 px). The only
+        // authoring is the cap sentry's gate band — every cap tier's shape.
+        // The ×1.60 table does NOT transfer down (it dies here at ×1.60);
+        // the ×1.66 table rides its own march (the probe sweep is on #7417).
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 430 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 664 },
+    { x: 704, x0: 680, x1: 744 },
+  ],
 }
 
 // The tier's ground watch set, or null when the act-1 stage threads as-is
 // (acts 1–6, and act 9 — the geometry proves them, so nothing is re-authored).
-// Slice 6 splits the cap tier: act 10 (×1.54) and act 11+ (×1.60) each own
-// their march — no table is borrowed across the two (the probe proved it).
+// Slice 7 splits the cap tier again: act 11 (×1.60) and act 12+ (×1.66) each
+// own their march — no table is borrowed across the two (the probe proved it).
 export function tierSpikers(loop) {
   if (loop <= 5) return null
   if (loop === 6) return TIER_TABLES[6]
   if (loop === 7) return TIER_TABLES[7]
   if (loop === 8) return null
   if (loop === 9) return TIER_TABLES[9]
-  return TIER_TABLES[10] // the cap tier serves every act past ten
+  if (loop === 10) return TIER_TABLES[10]
+  return TIER_TABLES[11] // the cap tier serves every act past eleven
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
