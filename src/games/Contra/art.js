@@ -554,50 +554,138 @@ export function drawGround (ctx, cam, tick) {
     for (let tx = Math.floor(x0 / 180) * 180; tx < x1; tx += 180) {
         const s = (tx * 7919) >>> 1
         if (s % 2) continue
+        // #7610 art pass: the pillar was a flat plank — one lit edge and a few
+        // sparse dashes under two shelf-flat crown blobs. Now it is bark: a
+        // lit left face, a dark right edge, three grain streaks with hashed
+        // breaks, two knots, and stepped buttress roots flaring into the sand.
         ctx.fillStyle = C.trunk
         ctx.fillRect(tx + 60, 60, 14, 136)
         ctx.fillStyle = C.trunkLit
-        ctx.fillRect(tx + 60, 60, 4, 136)
-        // #6100: bark grain — hashed dark dashes down both halves so the column
-        // reads as bark, not a plank; root flare at the floor line and a contact
-        // shadow on the sand so the pillar stands ON the beach, not over it.
+        ctx.fillRect(tx + 60, 60, 3, 136)
         ctx.fillStyle = C.trunkDark
-        for (let by = 64; by < 186; by += 6) {
-            const h = ((((by + tx) * 48271) >>> 6) % 5)
-            if (h < 2) ctx.fillRect(tx + 61 + h * 2, by, 2, 3)
-            if (h > 2) ctx.fillRect(tx + 69, by + 2, 3, 2)
+        ctx.fillRect(tx + 72, 60, 2, 136)
+        // grain streaks: 1px dark runs with hashed gaps down the inner faces,
+        // so the column reads as bark at native scale, not a plank
+        ctx.fillStyle = C.trunkDark
+        for (let g = 0; g < 3; g++) {
+            const bx = tx + 64 + g * 3
+            for (let by = 64; by < 190; by += 4) {
+                const h = (((by + tx + g * 37) * 48271) >>> 6) % 4
+                if (h !== 0) ctx.fillRect(bx, by, 1, 3)
+            }
         }
+        // knots: a dark stub with a lit top rim, hashed down the column
+        for (let k = 0; k < 2; k++) {
+            const ky = 78 + ((((tx >> 3) + k * 53) * 7919) >>> 4) % 88
+            const kx = tx + 63 + (((tx >> 2) + k * 29) >>> 3) % 6
+            ctx.fillStyle = C.trunkDark
+            ctx.fillRect(kx, ky, 3, 4)
+            ctx.fillStyle = C.trunkLit
+            ctx.fillRect(kx, ky, 3, 1)
+        }
+        // buttress roots: stepped wedges flaring left and right into the sand,
+        // lit on their left faces so the flare catches the same moonlight as
+        // the column edge — the pillar stands ON the beach, not over it
         ctx.fillStyle = C.trunk
-        ctx.fillRect(tx + 56, 186, 22, 10)
-        ctx.fillRect(tx + 52, 192, 30, 4)
+        ctx.fillRect(tx + 54, 186, 26, 6)
+        ctx.fillRect(tx + 50, 190, 8, 4)
+        ctx.fillRect(tx + 46, 193, 6, 3)
+        ctx.fillRect(tx + 76, 190, 8, 4)
+        ctx.fillRect(tx + 82, 193, 6, 3)
         ctx.fillStyle = C.trunkLit
-        ctx.fillRect(tx + 56, 186, 4, 10)
+        ctx.fillRect(tx + 54, 186, 3, 6)
+        ctx.fillRect(tx + 50, 190, 2, 4)
+        ctx.fillRect(tx + 46, 193, 2, 3)
         ctx.fillStyle = C.sandDark
-        ctx.fillRect(tx + 50, 197, 34, 2)
+        ctx.fillRect(tx + 44, 196, 46, 2)
+        // crown: a scalloped foliage cluster on a trunk stub — canopy blobs
+        // with lit top arcs, leaf notches under the rim and dapple speckle,
+        // the #7596 crown-wall idiom at pillar scale
         ctx.fillStyle = C.trunk
-        ctx.fillRect(tx + 48, 52, 22, 10)
-        ctx.fillRect(tx + 70, 44, 24, 10)
+        ctx.fillRect(tx + 62, 50, 10, 12)
+        ctx.fillStyle = C.canopy
+        ctx.fillRect(tx + 46, 44, 26, 10)
+        ctx.fillRect(tx + 66, 36, 28, 10)
         ctx.fillStyle = C.canopyLit
-        ctx.fillRect(tx + 52, 46, 10, 6)
-        ctx.fillRect(tx + 76, 38, 12, 6)
+        ctx.fillRect(tx + 48, 44, 20, 2)
+        ctx.fillRect(tx + 68, 36, 22, 2)
+        ctx.fillStyle = C.canopyDeep
+        for (let nx = 46; nx < 72; nx += 3) ctx.fillRect(tx + nx, 53, 1, 2)
+        for (let nx = 66; nx < 94; nx += 3) ctx.fillRect(tx + nx, 45, 1, 2)
+        ctx.fillStyle = C.dapLit
+        ctx.fillRect(tx + 52, 47, 2, 1)
+        ctx.fillRect(tx + 74, 39, 2, 1)
+        ctx.fillRect(tx + 86, 41, 2, 1)
+        // hanging vines from the crown rim, leaning a pixel on the tick; the
+        // leaf notches alternate sides so the strand reads as a vine, not a line
+        ctx.fillStyle = C.leafDark
+        const sway = [0, 1, 0, -1][(((tick >> 4) + (tx >> 7)) % 4 + 4) % 4]
+        for (let v = 0; v < 3; v++) {
+            const vx = tx + [50, 68, 84][v] + (((tx >> 1) + v * 41) >>> 3) % 5
+            const vy = v === 0 ? 54 : 46
+            const vl = 12 + ((((tx >> 2) + v * 67) * 7919) >>> 5) % 18
+            for (let vv = 0; vv < vl; vv++) {
+                const lean = vv > vl - 4 ? sway : 0
+                ctx.fillRect(vx + lean, vy + vv, 1, 1)
+                if (vv % 5 === 2) {
+                    ctx.fillStyle = C.leaf
+                    ctx.fillRect(vx + lean + (vv % 10 === 2 ? -2 : 1), vy + vv, 2, 1)
+                    ctx.fillStyle = C.leafDark
+                }
+            }
+        }
     }
 }
 
 export function drawPlatform (ctx, pl) {
+    // #7610 art pass: the walkway was a flat slab — grass lip over two dirt
+    // bands over two bare ropes. Now the deck is planked (lit top line, dark
+    // seams, grain flecks, dark under-edge), the struts get foot plates and a
+    // mid brace, and a vine creeps off each underside corner.
     ctx.fillStyle = C.dirtDark
     ctx.fillRect(pl.x, pl.y + 2, pl.w, 8)
     ctx.fillStyle = C.dirt
     ctx.fillRect(pl.x, pl.y + 1, pl.w, 4)
+    ctx.fillStyle = C.dirtLit
+    ctx.fillRect(pl.x, pl.y + 1, pl.w, 1)
+    ctx.fillStyle = C.dirtDark
+    for (let sx = pl.x + 6; sx < pl.x + pl.w - 2; sx += 10) ctx.fillRect(sx, pl.y + 2, 1, 7)
+    for (let sx = pl.x + 3; sx < pl.x + pl.w - 3; sx += 7) {
+        if (((sx * 31) >>> 3) % 3 === 0) ctx.fillRect(sx, pl.y + 5 + ((sx >> 2) % 3), 2, 1)
+    }
+    ctx.fillStyle = C.trunkDark
+    ctx.fillRect(pl.x, pl.y + 10, pl.w, 1)
     ctx.fillStyle = C.grass
     ctx.fillRect(pl.x, pl.y - 1, pl.w, 3)
     ctx.fillStyle = C.grassLit
     for (let gx = pl.x + 2; gx < pl.x + pl.w - 2; gx += 7) {
         if (((gx * 31) >>> 2) % 2 === 0) ctx.fillRect(gx, pl.y - 2, 2, 1)
     }
-    // rope struts anchoring the walkway
+    // rope struts anchoring the walkway: grain dash, foot plate, mid brace
     ctx.fillStyle = '#5a4a2e'
     ctx.fillRect(pl.x + 4, pl.y + 9, 2, 196 - pl.y - 8)
     ctx.fillRect(pl.x + pl.w - 6, pl.y + 9, 2, 196 - pl.y - 8)
+    ctx.fillStyle = C.dirtDark
+    ctx.fillRect(pl.x + 3, 194, 4, 2)
+    ctx.fillRect(pl.x + pl.w - 7, 194, 4, 2)
+    if (pl.w >= 40) {
+        ctx.fillStyle = '#5a4a2e'
+        ctx.fillRect(pl.x + 6, pl.y + 14, pl.w - 12, 1)
+    }
+    // vines creeping off the underside corners
+    ctx.fillStyle = C.leafDark
+    for (let v = 0; v < 2; v++) {
+        const vx = v ? pl.x + pl.w - 4 : pl.x + 3
+        const vl = 8 + (((pl.x >> 1) + v * 31) >>> 3) % 10
+        for (let vv = 0; vv < vl; vv++) {
+            ctx.fillRect(vx, pl.y + 11 + vv, 1, 1)
+            if (vv % 4 === 2) {
+                ctx.fillStyle = C.leaf
+                ctx.fillRect(vx + (v ? -2 : 1), pl.y + 11 + vv, 2, 1)
+                ctx.fillStyle = C.leafDark
+            }
+        }
+    }
 }
 
 // --- hero: white tank, blue pants, red bandana; run/jump frames, 8-way arm.
