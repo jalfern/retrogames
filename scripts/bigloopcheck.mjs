@@ -16,11 +16,11 @@ import {
     makeRun, tickBigLoop, stateHash, zoneEvents, rollAt, loopYAt,
     bossHead, bossSegment, bossPath, ZONES, STEER,
     VIEW_W, VIEW_H, X_LIMIT, Y_MIN, Y_MAX, FLY_SPEED, FIRE_EVERY, MAX_BULLETS, INVULN_TICKS,
-    SPREAD_TICKS, SPREAD_VX, CONTINUES, CONT_WINDOW,
+    SPREAD_TICKS, SPREAD_VX, CONTINUES, CONT_WINDOW, HORIZON_Y,
 } from '../src/games/BigLoop/sim.js'
 import { plan } from '../src/games/BigLoop/planner.js'
 import { MESSAGES, PRESS } from '../src/games/BigLoop/attract.js'
-import { RING_SHAPES } from '../src/games/BigLoop/art.js'
+import { RING_SHAPES, drawSky, PALETTES } from '../src/games/BigLoop/art.js'
 import * as SFX from '../src/games/BigLoop/sounds.js'
 import { Report } from './lib/harness.mjs'
 import { readFileSync } from 'node:fs'
@@ -643,6 +643,34 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     r.check('RING ONE is a plain circle at scale 1 (slice-1 pixels stay byte-identical)', truss.r === 1 && truss.rx === undefined && truss.ry === undefined && truss.sides === undefined, JSON.stringify(truss))
     r.check('RING TWO is a wide, shallow ellipse', lumen.rx > 1 && lumen.ry < 1 && lumen.rx !== lumen.ry, JSON.stringify(lumen))
     r.check('RING THREE is a hexagon wider than RING ONE', iron.sides === 6 && iron.r > truss.r, JSON.stringify(iron))
+}
+
+// ---- the sky's bands tile the visible sky (#7682 gap 1) ---------------------
+// drawSky used to size bands by (HORIZON_Y + 40)/6 but place them at
+// y = -H + i*bh - 20: with H=224 every band landed at y ≈ -244…-112, entirely
+// above the visible 0..224 frame, so Ring One's sky rendered as bare black
+// canvas with stray haze streaks. The contract: the darkest band covers the
+// top edge — and past it, the loop roll rotates the frame — the brightest
+// lands on HORIZON_Y, and no dead zone is left between them. Stub ctx records
+// fillRects; sky bands are the full-width ones (haze streaks ≤150px, stars 1-2px).
+{
+    const rects = []
+    const ctx = {
+        fillStyle: '', globalAlpha: 1,
+        fillRect(x, y, w, h) { rects.push({ top: y, bot: y + h, color: this.fillStyle, w }) },
+    }
+    drawSky(ctx, PALETTES[0], { zoneIdx: 0, x: 0 }, 0)
+    const sky = PALETTES[0].sky
+    const bands = rects.filter((b) => b.w >= VIEW_W * 2)
+    const top = bands.length ? Math.min(...bands.map((b) => b.top)) : Infinity
+    const bottom = bands.length ? Math.max(...bands.map((b) => b.bot)) : -Infinity
+    r.check('sky bands tile the visible sky — zenith past the top edge, horizon band on HORIZON_Y (#7682 gap 1)',
+        bands.length >= sky.length && top <= 0 && bottom >= HORIZON_Y - 2,
+        `${bands.length} bands, y ${top.toFixed(0)}..${bottom.toFixed(0)}, horizon ${HORIZON_Y}`)
+    const at = (y) => { let c = null; for (const b of bands) if (y >= b.top && y < b.bot) c = b.color; return c }
+    r.check('the zenith color is at the top of the screen, the horizon color at the horizon (#7682 gap 1)',
+        at(1) === sky[0] && at(HORIZON_Y - 3) === sky[sky.length - 1],
+        `y=1 is ${at(1)}, y=${HORIZON_Y - 3} is ${at(HORIZON_Y - 3)}; want ${sky[0]} / ${sky[sky.length - 1]}`)
 }
 
 // ---- mutants: prove the checks can fail --------------------------------------

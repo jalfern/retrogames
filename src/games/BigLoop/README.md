@@ -159,11 +159,17 @@ Pad: d-pad + FIRE.
   for the window to close and the held frame asks with a countdown. Pinned by
   seven `bigloopcheck` pins and three mutants (score forgotten / window never
   expires / continues unbounded).
-- Ring One's sky reads as a black zenith — the look page promises "indigo
-  zenith to burnt-orange horizon" over a banded high haze, and every capture
-  shows black with thin brown bands and no horizon gradient (RING TWO/THREE
-  read as star fields over the same black). The palette data and the render
-  disagree; the look page is the contract (#7548 rule 1).
+- **CLOSED (#7682)** Ring One's sky read as a black zenith — the look page
+  promises "indigo zenith to burnt-orange horizon" over a banded high haze,
+  but `drawSky` sized its bands by `(HORIZON_Y + 40)/6` while placing them at
+  `y = -H + i*bh - 20`, so with H=224 every band landed at y ≈ -244…-112,
+  entirely above the visible frame: bare black canvas with stray haze streaks
+  (RING TWO/THREE read as star fields over the same black). The bands now tile
+  the visible sky — darkest at the top edge down to the brightest landing on
+  HORIZON_Y — and the zenith band alone extends past the top edge so the loop
+  roll never exposes void. Pinned by two `bigloopcheck` pins (band geometry +
+  zenith/horizon colors via a stub ctx). The look page is the contract (#7548
+  rule 1).
 - THE LONG's enrage has no tell — below 40% hp the cadence tightens ×0.62 but
   nothing on the frame or in the voices announces it; the player learns the
   serpent changed only by dying differently.
