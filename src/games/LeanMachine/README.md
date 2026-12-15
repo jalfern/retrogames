@@ -53,12 +53,25 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   wrap always coincides with a hop (`pos ≡ dist mod LOOP`), so the seam is
   never ridden across mid-stage. The eight-seed winnable proof is the
   traversability arbiter for every character.
+- **The hills** (#7486, hills and crests): the strip carries an elevation
+  channel — `makeHills(seed, stage)`, flat runs broken by eased sin² humps
+  (zero height AND zero slope at every end: no kinks, no drift), capped at
+  900 units and a 150-units-per-segment grade, the seam zone forced flat, and
+  the stage hop re-cuts it with the same character cycle as the road. The
+  physics stays flat — this is the read, not a new economy: `crestScan` hides
+  the bands a crest hides (the jump-crest read — the valley beyond a crest is
+  unpainted, and its traffic and gates stay hidden until the far side climbs
+  back above the crest line), cars ride their band's own grade, and a dip
+  ahead compresses the rider (the suspension loads, more at speed).
 - `src/games/LeanMachine/art.js` — the look: a dusk-violet pseudo-3D ribbon
   (segment projection, painter's far→near), banded low sun, magenta rumble
   strips, dashed cyan lane light, boxy tourer traffic — tail-light glow going
   with the flow, head-light glow for the wrong-way slice coming AT you —
   gate pylons, and the banked rider silhouette seen from behind — including
-  the wipeout tumble (sparks, flail, hop) and its recovery ease-back. All
+  the wipeout tumble (sparks, flail, hop) and its recovery ease-back. The
+  strip rides its own height (#7486): crests paint over the sky and hide the
+  road beyond them, cars sit on their band's grade, and a dip compresses the
+  rider. All
   generated in code; RETRO bar (docs/ART.md).
 - `src/games/LeanMachine/index.jsx` — the shell: fixed timestep, attract demo
   (the autopilot's proof run, seed 1), `'?'` pause, VirtualControls (dpad:
@@ -79,10 +92,14 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   counter once and sounds a crisp 1320 Hz tick. A notch is not a shift: the
   box changes gear inside a band, the bar ticks on the edge. The counter rides
   in the state hash like the rest of the box.
-- `scripts/leanmachinecheck.mjs` — 80 laws + 11 mutants, Node-only: frame and
+- `scripts/leanmachinecheck.mjs` — 93 laws + 13 mutants, Node-only: frame and
   loop laws, road determinism (same seed verbatim, different seed diverges,
   curve cap, clean seam), the per-stage re-cut (stage-1 pin, cap + seam on
-  every stage, hop identity, distinct characters), the lean contract (early travel follows the ANGLE,
+  every stage, hop identity, distinct characters), the hills (elevation
+  determinism, the 900-unit cap and the 150-unit grade, the forced-flat seam,
+  the per-stage re-cut, and the crest scan: flat ground hides nothing, a
+  crest hides the valley beyond it, the far side climbs back into view), the
+  lean contract (early travel follows the ANGLE,
   full-lean travel, exact left/right mirror, settle), literal throttle/brake/
   coast rates, off-road drag, the pinned traffic schedule, the wrong-way lane
   (pinned slice, both directions, symmetric head-on crash, stage-2 re-pin),
@@ -97,13 +114,14 @@ code to that bar — our own rider, our own road, our own gates. The verb is
 ## Verify
 
 ```bash
-npm run leanmachinecheck          # 80 laws, Node-only
-npm run leanmachinecheck -- --mutate   # the 11 mutants must die (clean tree first)
+npm run leanmachinecheck          # 93 laws, Node-only
+npm run leanmachinecheck -- --mutate   # the 13 mutants must die (clean tree first)
 npm run lint:leanmachine          # scoped lint gate
 CONTRACT_ONLY=lean-machine npm run contractcheck
 ```
 
 ## Honest gaps (the remaining laws — one playable slice each)
 
-1. **Hills and crests** — the road is flat: curves only. Elevation changes
-   (the jump-crest read, the compression in the dips) are not in the strip.
+None open — the last one (hills and crests, #7486) shipped with the elevation
+channel: crests hide the road beyond them, dips compress the rider. The
+picker files the next round.
