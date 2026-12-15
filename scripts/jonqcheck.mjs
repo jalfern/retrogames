@@ -222,8 +222,15 @@ for (const g of FLAGSHIPS) {
         `${g}: README honest-gaps parses nothing AND shows no CLOSED-by marker (parseGaps broken?)`)
     ok(REAL_GAPS[g].every((s) => s.length > 10), `${g}: parseGaps produced an empty/junk gap`)
 }
-ok(REAL_GAPS.Emberwood.length === 0 && closedMarks(README('Emberwood')) >= 4,
-    'Emberwood ships out of its honest list — #994 closed the walk note, the CLOSED markers stay visible (filtered, not forgotten)')
+// #7727: the `REAL_GAPS.Emberwood.length === 0` clause this line used to carry
+// pinned the flagship's honest list EMPTY forever — the #991/#1001 trap in the
+// inverse direction: the 2026-12-15 scout (#7294) wrote four honest bullets and
+// closing the top one in-session left three open, reddening main against work
+// the ladder exists to do. The pin's actual intent (#961: shipped work keeps
+// its CLOSED marker, filtered not forgotten) is the marker count; open bullets
+// are legitimate, and the parse-quality guards below stay on synthetic gaps.
+ok(closedMarks(README('Emberwood')) >= 4,
+    "Emberwood's CLOSED markers stay visible (filtered, not forgotten) — #961/#994")
 ok(!REAL_GAPS.Emberwood.some((s) => /continue is keyboard-only/i.test(s)),
     '#965: Emberwood honest-gaps re-grew the shipped attract CONTINUE affordance — that work is gated, not open')
 // #1001: this used to pin the sub-bullet-attachment guard on CometDriftHD's *real*
