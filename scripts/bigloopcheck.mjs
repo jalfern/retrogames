@@ -324,6 +324,75 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     r.check('stateHash is sensitive to the spread counter', stateHash(a) !== stateHash(b))
 }
 
+// ---- zone-specific foes (#7593): each ring past ONE fields its own -----------
+{
+    // RING ONE's table is slice-1 history: its opening six events are pinned
+    // literally (the damage law's spur at d=160 and the orb economy's d=418
+    // read this table) and must not move when the later rings change.
+    const open0 = zoneEvents(0, 0).slice(0, 6).map((e) => `${e.kind}@${e.d}`).join(' ')
+    r.check('RING ONE keeps its slice-1 opening, event for event',
+        open0 === 'spur@160 spur@319 orb@418 hulk@552 spur@673 hulk@799', open0)
+}
+{
+    // Kind presence per zone across seeds: RING ONE fields neither new foe,
+    // RING TWO fields WISPs and no ANVILs, RING THREE the reverse — the
+    // later rings are no longer a palette swap of the first.
+    let z0clean = true, wispOK = true, anvilOK = true
+    for (const seed of [0, 7, 9, 42]) {
+        const e0 = zoneEvents(0, seed), e1 = zoneEvents(1, seed), e2 = zoneEvents(2, seed)
+        if (e0.some((e) => e.kind === 'wisp' || e.kind === 'anvil')) z0clean = false
+        if (!e1.some((e) => e.kind === 'wisp') || e1.some((e) => e.kind === 'anvil')) wispOK = false
+        if (!e2.some((e) => e.kind === 'anvil') || e2.some((e) => e.kind === 'wisp')) anvilOK = false
+    }
+    r.check('RING ONE fields neither zone foe', z0clean)
+    r.check('RING TWO fields WISPs and no ANVILs (seeds 0/7/9/42)', wispOK)
+    r.check('RING THREE fields ANVILs and no WISPs (seeds 0/7/9/42)', anvilOK)
+}
+{
+    // The wisp's bob is a pure function of the global tick, bounded ±2.6 —
+    // the literal formula, sampled off a live wisp; and it holds its lane.
+    const w = zoneEvents(1, 0).find((e) => e.kind === 'wisp')
+    const st = makeRun(1, 0)
+    st.phase = 'rail'; st.invuln = 99999
+    st.d = w.d - 60
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    const we = st.enemies.find((e) => e.kind === 'wisp')
+    st.enemies = [we] // isolate: only the wisp is on the rail for these pins
+    const expect = we.y0 + Math.sin(st.t * 0.06 + we.phase) * 2.6
+    r.check('the wisp bobs on the global tick — y = y0 + sin(t·0.06 + phase)·2.6',
+        !!we && Math.abs(we.y - expect) < 1e-12 && Math.abs(we.y - we.y0) <= 2.6 + 1e-9,
+        we ? `y=${we.y.toFixed(3)} expect=${expect.toFixed(3)}` : 'no wisp')
+    const x0 = we.x0
+    for (let i = 0; i < 30; i++) tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    r.check('the wisp holds its lane — x stays at x0 while y bobs', we.x === x0, `x=${we.x} x0=${x0}`)
+}
+{
+    // The anvil is anchored and armored; its shells are SLOW (spd 15 — the
+    // weave puzzle), committed straight lines, and the volley alternates a
+    // pincer pair and a single centre shot.
+    const a = zoneEvents(2, 0).find((e) => e.kind === 'anvil')
+    const st = makeRun(2, 0)
+    st.phase = 'rail'; st.invuln = 99999
+    st.d = a.d - 40
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    const ae = st.enemies.find((e) => e.kind === 'anvil')
+    st.enemies = [ae] // isolate: only the anvil fires through these pins
+    r.check('the anvil is anchored high and armored — hp 6, y0 above 6',
+        !!ae && ae.hp === 6 && ae.y0 > 6, ae ? `hp=${ae.hp} y0=${ae.y0.toFixed(2)}` : 'no anvil')
+    ae.fire = 1
+    const before = st.ebullets.length
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    const dropped = st.ebullets.slice(before)
+    r.check('the anvil drops slow shells at spd 15',
+        dropped.length >= 1 && dropped.every((b) => b.spd === 15),
+        `n=${dropped.length} spd=[${dropped.map((b) => b.spd).join(',')}]`)
+    r.check('the volley is a pincer pair or a single centre shot', dropped.length === 1 || dropped.length === 2, `n=${dropped.length}`)
+    const v0 = dropped.map((b) => [b.vx, b.vy])
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    r.check("the anvil's shells are committed straight lines",
+        dropped.every((b, i) => b.vx === v0[i][0] && b.vy === v0[i][1]))
+}
+
 // ---- the registered contract pattern survives 600 ticks ----------------------
 {
     // Mirrors PATTERNS['big-loop'] in scripts/lib/contractGames.mjs and the
@@ -374,6 +443,8 @@ if (process.argv.includes('--mutate')) {
         ['the seed salt is ignored', 'src/games/BigLoop/sim.js', 'const SEED_SALT = 7919', 'const SEED_SALT = 0'],
         ['respawn skips invulnerability', 'src/games/BigLoop/sim.js', 'st.x = 0; st.y = 3; st.invuln = INVULN_TICKS', 'st.x = 0; st.y = 3; st.invuln = 0'],
         ['the orb\'s gift never lands', 'src/games/BigLoop/sim.js', 'st.spread = SPREAD_TICKS', 'st.spread = 0'],
+        ['the wisp holds still', 'src/games/BigLoop/sim.js', 'e.y = e.y0 + Math.sin(st.t * 0.06 + e.phase) * 2.6', 'e.y = e.y0'],
+        ["the anvil's shells run hot", 'src/games/BigLoop/sim.js', 'st.x - 2.2, playerY(st), 15', 'st.x - 2.2, playerY(st), 40'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
