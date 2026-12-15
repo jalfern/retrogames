@@ -20,6 +20,7 @@ import {
 } from '../src/games/BigLoop/sim.js'
 import { plan } from '../src/games/BigLoop/planner.js'
 import { MESSAGES, PRESS } from '../src/games/BigLoop/attract.js'
+import { RING_SHAPES } from '../src/games/BigLoop/art.js'
 import * as SFX from '../src/games/BigLoop/sounds.js'
 import { Report } from './lib/harness.mjs'
 import { readFileSync } from 'node:fs'
@@ -584,6 +585,19 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     r.check('all eleven sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
 }
 
+// ---- the ring shapes: three rings build THE RING three ways (#7599 gap 3) ----
+// Shape is pure art data — the loop's mouth is backdrop — so the three ways
+// are pinned here, away from the pixels. RING ONE must stay a plain circle at
+// scale 1: that is what keeps the slice-1 truss ring's pixels byte-identical.
+{
+    const ids = RING_SHAPES.map((s) => s.id)
+    r.check('three ring shapes — truss, lumen, iron, all distinct', RING_SHAPES.length === 3 && ids.join(',') === 'truss,lumen,iron' && new Set(ids).size === 3, ids.join(','))
+    const [truss, lumen, iron] = RING_SHAPES
+    r.check('RING ONE is a plain circle at scale 1 (slice-1 pixels stay byte-identical)', truss.r === 1 && truss.rx === undefined && truss.ry === undefined && truss.sides === undefined, JSON.stringify(truss))
+    r.check('RING TWO is a wide, shallow ellipse', lumen.rx > 1 && lumen.ry < 1 && lumen.rx !== lumen.ry, JSON.stringify(lumen))
+    r.check('RING THREE is a hexagon wider than RING ONE', iron.sides === 6 && iron.r > truss.r, JSON.stringify(iron))
+}
+
 // ---- mutants: prove the checks can fail --------------------------------------
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -603,6 +617,10 @@ if (process.argv.includes('--mutate')) {
         ['the chevron forgets its V', 'src/games/BigLoop/sim.js', 'y0: 3.2 + Math.abs(j) * 1.8', 'y0: 6.8'],
         ["the wall's gap is fixed", 'src/games/BigLoop/sim.js', 'const gapAt = Math.floor(h(s.salt) * (SLOTS.length - 1))', 'const gapAt = 2'],
         ['suppression forgets the scene', 'src/games/BigLoop/sim.js', 'if (Math.abs(ev[k].d - s.d) <= 25) ev.splice(k, 1)', 'if (false) ev.splice(k, 1)'],
+        ['RING TWO masquerades as the truss', 'src/games/BigLoop/art.js', "{ id: 'lumen', r: 1.06", "{ id: 'truss', r: 1.06"],
+        ['RING TWO forgets its ellipse', 'src/games/BigLoop/art.js', 'rx: 1.22, ry: 0.88', 'rx: 1, ry: 0.88'],
+        ['RING THREE forgets its hexagon', 'src/games/BigLoop/art.js', 'sides: 6', 'sides: 4'],
+        ['RING ONE rescales the namesake', 'src/games/BigLoop/art.js', "{ id: 'truss', r: 1.00 }", "{ id: 'truss', r: 1.10 }"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

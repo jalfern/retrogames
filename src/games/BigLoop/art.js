@@ -142,14 +142,26 @@ function drawGround(ctx, pal, st, cam) {
 
 const RING_R = 8 // world radius of the loop's mouth
 
+// #7599 gap 3 — three rings build THE RING three ways. The look page wants the
+// ring to be *the* thing the player remembers seeing; only RING ONE keeps the
+// slice-1 truss circle, and its pixels stay byte-identical. Shape is pure art:
+// the loop's mouth is backdrop — events, physics and the win proof never read
+// a pixel of it. Data, so bigloopcheck can pin the three ways apart.
+export const RING_SHAPES = [
+    { id: 'truss', r: 1.00 },                     // RING ONE — the namesake truss circle
+    { id: 'lumen', r: 1.06, rx: 1.22, ry: 0.88 }, // RING TWO — a wide, shallow ellipse of light
+    { id: 'iron', r: 1.18, sides: 6 },            // RING THREE — a heavy hexagon of plate
+]
+
 function drawRingStructure(ctx, st, pal, cam, t) {
     const loops = ZONES[st.zoneIdx].loops || []
     let dist = Infinity
     for (const [s0] of loops) { const dd = s0 - st.d; if (dd > 0 && dd < dist) dist = dd }
     if (!isFinite(dist) || dist > 340 || dist < 5) return
     const fade = Math.min(1, (340 - dist) / 90) * Math.min(1, (dist - 5) / 12)
+    const shape = RING_SHAPES[st.zoneIdx % RING_SHAPES.length]
     const p = proj(0, RING_R, dist, cam)
-    const r = RING_R * p.s
+    const r = RING_R * shape.r * p.s
     if (r < 1.5) return
     ctx.save()
     // glow behind the structure — the ring is this world's light source
@@ -159,6 +171,16 @@ function drawRingStructure(ctx, st, pal, cam, t) {
     ctx.fillStyle = g
     ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.5, 0, Math.PI * 2); ctx.fill()
     ctx.globalAlpha = fade
+    if (shape.id === 'lumen') drawLumenRing(ctx, p, r, pal, t, fade)
+    else if (shape.id === 'iron') drawIronRing(ctx, p, r, pal, t, fade)
+    else drawTrussRing(ctx, p, r, pal, t, fade)
+    ctx.restore()
+}
+
+// RING ONE — the slice-1 namesake, verbatim: truss spokes between the rims,
+// a chunky outer band, a white-hot inner band, ten running lights chasing the
+// inner rim, cable stays down to the ribbon.
+function drawTrussRing(ctx, p, r, pal, t, fade) {
     // truss spokes between the rims
     ctx.strokeStyle = pal.gridGlow
     ctx.lineWidth = Math.max(1, r * 0.03)
@@ -196,7 +218,120 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         ctx.lineTo(p.x + sx * r * 2.4, HORIZON_Y + 30)
         ctx.stroke()
     }
-    ctx.restore()
+}
+
+// RING TWO — the night ring builds THE RING out of light, not iron: a wide,
+// shallow ellipse strung with sixteen lamp-nodes in the wisp's own colours
+// (pale core over a green halo), a slow-turning chord web across the mouth,
+// and two light beams instead of cable stays. The nodes ARE the structure;
+// the chase running around the string is the ring's motion.
+function drawLumenRing(ctx, p, r, pal, t, fade) {
+    const rx = r * 1.22, ry = r * 0.88
+    const spin = t * 0.003
+    const nodeAt = (i) => {
+        const a = (i / 16) * Math.PI * 2 + spin
+        return { x: p.x + Math.cos(a) * rx, y: p.y + Math.sin(a) * ry, a }
+    }
+    // the string: a faint ellipse the nodes hang on
+    ctx.strokeStyle = pal.gridGlow
+    ctx.lineWidth = Math.max(1, r * 0.02)
+    ctx.globalAlpha = fade * 0.7
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke()
+    // chord web across the mouth — node i to node i+6, a {16/6} star
+    ctx.strokeStyle = pal.grid
+    ctx.lineWidth = Math.max(1, r * 0.014)
+    ctx.globalAlpha = fade * 0.22
+    for (let i = 0; i < 16; i++) {
+        const a = nodeAt(i), b = nodeAt((i + 6) % 16)
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
+    }
+    // the nodes: pale core over a green halo, brightening as the chase passes
+    for (let i = 0; i < 16; i++) {
+        const n = nodeAt(i)
+        const b = 0.25 + 0.75 * Math.max(0, Math.cos(n.a - t * 0.05))
+        ctx.globalAlpha = fade * b * 0.5
+        ctx.fillStyle = pal.grid
+        ctx.beginPath(); ctx.arc(n.x, n.y, Math.max(1.5, r * 0.11), 0, Math.PI * 2); ctx.fill()
+        ctx.globalAlpha = fade * b
+        ctx.fillStyle = pal.sun
+        ctx.beginPath(); ctx.arc(n.x, n.y, Math.max(1, r * 0.05), 0, Math.PI * 2); ctx.fill()
+    }
+    // light beams down to the ribbon — the night ring is held by light
+    ctx.globalAlpha = fade * 0.4
+    ctx.strokeStyle = pal.accent
+    ctx.lineWidth = Math.max(1, r * 0.022)
+    for (const sx of [-0.5, 0.5]) {
+        ctx.beginPath()
+        ctx.moveTo(p.x + sx * rx, p.y + ry * 0.84)
+        ctx.lineTo(p.x + sx * rx * 2.2, HORIZON_Y + 30)
+        ctx.stroke()
+    }
+}
+
+// RING THREE — the fire dawn builds heavy: a hexagon of six chunky plate
+// segments with riveted seams, I-beam spokes turning slowly inside, a
+// pale-gold inner rim, vertex lamps chasing the corners and four stays —
+// twice the truss ring's weight across a wider span.
+function drawIronRing(ctx, p, r, pal, t, fade) {
+    const at = (a, k) => ({ x: p.x + Math.cos(a) * r * k, y: p.y + Math.sin(a) * r * k })
+    // I-beam spokes between the rims, turning slowly like the truss ring's
+    ctx.strokeStyle = pal.gridGlow
+    ctx.lineWidth = Math.max(1, r * 0.028)
+    for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + t * 0.004
+        const nx = -Math.sin(a), ny = Math.cos(a) // perpendicular — the flange offset
+        for (const o of [-0.035, 0.035]) {
+            ctx.beginPath()
+            ctx.moveTo(p.x + Math.cos(a) * r * 0.84 + nx * r * o, p.y + Math.sin(a) * r * 0.84 + ny * r * o)
+            ctx.lineTo(p.x + Math.cos(a) * r * 1.0 + nx * r * o, p.y + Math.sin(a) * r * 1.0 + ny * r * o)
+            ctx.stroke()
+        }
+    }
+    // six plate segments: chunky bands inset from the corners so the seams read
+    ctx.strokeStyle = pal.grid
+    ctx.lineWidth = Math.max(3, r * 0.16)
+    for (let i = 0; i < 6; i++) {
+        const a0 = (i / 6) * Math.PI * 2 + 0.10, a1 = ((i + 1) / 6) * Math.PI * 2 - 0.10
+        const q0 = at(a0, 1.0), q1 = at(a1, 1.0)
+        ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); ctx.stroke()
+        // rivets at 30% and 70% along the plate
+        ctx.fillStyle = pal.accent
+        for (const f of [0.3, 0.7]) {
+            ctx.globalAlpha = fade
+            ctx.beginPath()
+            ctx.arc(q0.x + (q1.x - q0.x) * f, q0.y + (q1.y - q0.y) * f, Math.max(1, r * 0.028), 0, Math.PI * 2)
+            ctx.fill()
+        }
+    }
+    // inner rim: the forge's pale-gold core ring
+    ctx.strokeStyle = pal.sun
+    ctx.lineWidth = Math.max(2, r * 0.05)
+    ctx.beginPath()
+    for (let i = 0; i <= 6; i++) {
+        const v = at((i / 6) * Math.PI * 2, 0.82)
+        if (i) ctx.lineTo(v.x, v.y); else ctx.moveTo(v.x, v.y)
+    }
+    ctx.closePath(); ctx.stroke()
+    // vertex lamps chase the corners
+    ctx.fillStyle = pal.accent
+    for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        const v = at(a, 1.0)
+        const b = 0.2 + 0.8 * Math.max(0, Math.cos(a - t * 0.06))
+        ctx.globalAlpha = fade * b
+        ctx.beginPath(); ctx.arc(v.x, v.y, Math.max(1.5, r * 0.06), 0, Math.PI * 2); ctx.fill()
+    }
+    // four stays down to the ribbon — heavier than the truss ring's two
+    ctx.globalAlpha = fade * 0.6
+    ctx.strokeStyle = pal.gridGlow
+    ctx.lineWidth = Math.max(1, r * 0.03)
+    for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3, Math.PI]) {
+        const v = at(a, 1.0)
+        ctx.beginPath()
+        ctx.moveTo(v.x, v.y)
+        ctx.lineTo(p.x + (v.x - p.x) * 2.0, HORIZON_Y + 30)
+        ctx.stroke()
+    }
 }
 
 // --- sprites ----------------------------------------------------------------
