@@ -104,12 +104,14 @@ function makeConcreteTexture() {
     const g = cv.getContext('2d')
     g.fillStyle = '#f4f2ec'
     g.fillRect(0, 0, S, S)
-    // large soft mottled patches
-    for (let i = 0; i < 60; i++) {
+    // large soft mottled patches — QA art pass #7561: bigger and deeper so the
+    // patches survive mipmap averaging at ride distance (the 1 px speckle does
+    // not); the plaza reads as poured slabs, not one flat fill
+    for (let i = 0; i < 90; i++) {
         const bx = rnd01(i * 3 + 1) * S, by = rnd01(i * 3 + 2) * S
-        const br = 30 + rnd01(i * 3 + 3) * 100
+        const br = 55 + rnd01(i * 3 + 3) * 150
         const dark = rnd01(i * 7) < 0.5
-        const alpha = 0.04 + rnd01(i * 11) * 0.045
+        const alpha = 0.07 + rnd01(i * 11) * 0.075
         const grad = g.createRadialGradient(bx, by, 0, bx, by, br)
         grad.addColorStop(0, dark ? `rgba(118,110,96,${alpha})` : `rgba(255,255,255,${alpha})`)
         grad.addColorStop(1, 'rgba(0,0,0,0)')
@@ -123,7 +125,7 @@ function makeConcreteTexture() {
         const dark = rnd01(i * 3 + 3) < 0.6
         const w = rnd01(i * 5) < 0.85 ? 1 : 2
         g.fillStyle = dark
-            ? `rgba(88,82,72,${0.10 + rnd01(i) * 0.20})`
+            ? `rgba(88,82,72,${0.14 + rnd01(i) * 0.26})`
             : `rgba(255,255,255,${0.12 + rnd01(i) * 0.22})`
         g.fillRect(x, y, w, w)
     }
@@ -139,7 +141,7 @@ function makeConcreteTexture() {
         g.beginPath(); g.arc(cx, cy, br, a0, a0 + sweep); g.stroke()
     }
     // hairline cracks
-    g.strokeStyle = 'rgba(82,77,70,0.30)'
+    g.strokeStyle = 'rgba(82,77,70,0.42)'
     g.lineWidth = 1
     for (let i = 0; i < 5; i++) {
         let cx = rnd01(i * 13 + 1) * S, cy = rnd01(i * 13 + 2) * S * 0.4
@@ -163,10 +165,12 @@ function makeConcreteTexture() {
         g.strokeStyle = `rgba(96,90,80,${0.03 + rnd01(i * 71) * 0.04})`
         g.beginPath(); g.moveTo(x0, y0 + 3); g.lineTo(x0 + len, y0 + 3 + (rnd01(i * 73) - 0.5) * 14); g.stroke()
     }
-    // expansion joints at the tile border (thin — no wireframe look)
-    g.fillStyle = 'rgba(72,68,62,0.5)'
-    g.fillRect(0, 0, S, 2); g.fillRect(0, S - 2, S, 2)
-    g.fillRect(0, 0, 2, S); g.fillRect(S - 2, 0, 2, S)
+    // expansion joints at the tile border — QA art pass #7561: a touch wider
+    // and darker than the old 2 px/0.5 line, which mip-collapsed to nothing
+    // beyond a few metres; the slab grid is the plaza's read-at-distance cue
+    g.fillStyle = 'rgba(66,62,56,0.68)'
+    g.fillRect(0, 0, S, 3); g.fillRect(0, S - 3, S, 3)
+    g.fillRect(0, 0, 3, S); g.fillRect(S - 3, 0, 3, S)
     const tex = new THREE.CanvasTexture(cv)
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
     tex.anisotropy = 16
