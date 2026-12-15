@@ -843,8 +843,11 @@ console.log('pilot')
     // (#7315's jump-fire hunt) and bosses (#7321) keep their own engagement
     // clocks — a mixed cave's floater time is not a hold-out stall. Measured:
     // the old law holds 7174t silent on L21 (zenchan×3 + tongling×2, all
-    // walkers); the priced law's walker-cave max is 5294t (L7's residual —
-    // see the bound comment below). The mutant must cross the bound.
+    // walkers); the priced law's stage 1 left L7 at 5294t, and stage 2's
+    // commit fixes (#7607: fire-range gate + directional head guard) took L7
+    // to 640t — the price fires once and the hunt clears the room. The
+    // walker-cave max is now 2214t (the idx 21 deep-cave cluster). The mutant
+    // must cross the bound.
     let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
     let gapMax = 0, blubbaLive = false, inAttempt = false
     const gs = makeGame(0)
@@ -867,15 +870,18 @@ console.log('pilot')
         if (inAttempt && !blubbaLive && rosterWalkers) gapMax = Math.max(gapMax, gs.levelT - gs.progressT)
         gs.events.length = 0
     }
-    // the law fires and commits, but two residual geometries keep the worst
-    // walker-cave silence above 3x the price: L7's climb (the pilot jumps at
-    // the row-11 platform, reaches its height, misses the landing and drops
-    // back — steer's shared jump timing, not the price) and the far-cell pick
-    // leaving a cornered walker out of fire range. The bound sits between the
-    // measured clean max (5294t, L7) and the old law's 7174t (L21) — the run
-    // is seed-0 deterministic, so the split is exact, not sampled (the
-    // residuals are named in the README as the next stage).
-    ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t between clean 5294 and old-law 7174)`)
+    // the law fires and commits. Stage 1's two named residuals are gone: the
+    // far-cell pick (L7 parked the pilot at d≈190, outside the 130px fire
+    // range) is now gated — a commit cell must be within fire range of the
+    // walker's patrol span — and the flat 34px head veto that killed every
+    // cell of a cornered walker's span is now directional (contact floor
+    // 16px; inside 34 only when the walker's heading moves away). L7's
+    // silence fell 5294t → 640t; the worst walker-cave attempt is now the
+    // idx 21 deep-cave cluster at 2214t (×11 tries, zenchan deaths — deep-cave
+    // dynamics, not the price). The bound stays ten prices (6000t): it sits
+    // between the measured clean max (2214t) and the old law's 7174t (L21),
+    // and the run is seed-0 deterministic, so the split is exact, not sampled.
+    ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t ten prices; clean max 2214 idx21, old-law 7174 L21)`)
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
     // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
     // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the

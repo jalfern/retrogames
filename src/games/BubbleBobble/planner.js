@@ -1091,20 +1091,47 @@ export function decide(gs, idx = 0) {
         // budget ran out — the same room clears in 720t once the hunt
         // commits). When the price bites — nothing trapped waiting to pop
         // (tactic 3 owns those), the door shut (tactic 5 returned earlier) —
-        // the hold guards yield: commit to the nearest walker's row by BFS,
-        // landing on the stand cell with the best projected clearance (the
-        // drop guard's own linear patrol projection, never its head cell).
+        // the hold guards yield: commit to the nearest walker's row by BFS.
+        // Stage 2 (#7607) fixed the commit's guards, not its pick: the old
+        // best-clearance pick could land the pilot FAR from a cornered walker
+        // — L7 parked at d≈190, outside the 130px fire range, for the whole
+        // 5294-tick cycle — and the flat 34px head veto killed every cell of
+        // a cornered walker's own span (r11 c1-3 on L7), so no landing existed.
+        // The pick stays max-clearance (a "closest" pick limit-cycled the
+        // deep-cave cluster); what changed: a HARD fire-range gate (the cell
+        // must be within 130px of some point of the walker's patrol span, or
+        // the commit can never shoot it), a DIRECTIONAL head guard (16px
+        // contact floor always; inside 34 only when the walker's heading moves
+        // away), ground-only (the airborne leg is #7395's commitment), and a
+        // BOSS guard — 6a stands down while a boss lives, because the priced
+        // commit mid-boss-hunt walked the pilot into the dive (L20: boss
+        // contact at levelT=2644 on every retry without it, a clean 0-death
+        // clear with it).
         // The dodge rollout owns anything closing after the landing; a held
         // row at zero budget is a death row, and the priced risk is the
         // arcade's own answer. Thinking is never priced — thinking traps.
-        if (e.state === 'walk' && targetRow !== pr
+        if (p.onGround && e.state === 'walk' && targetRow !== pr
             && !gs.bubbles.some((b) => b.trapped)
+            && !gs.enemies.some((x) => x.kind === 'boss')
             && gs.levelT - gs.progressT >= CFG.stallTicks) {
+            const sx0 = e.span ? e.span.c0 * CELL : e.x - 8
+            const sx1 = e.span ? (e.span.c1 + 1) * CELL : e.x + 8
             let bestC = -1, bestClear = -1
             for (let c = 0; c < COLS; c++) {
                 if (!stand(gs.lv, targetRow, c)) continue
                 const cx = c * CELL + 8
-                if (Math.abs(cx - e.x) < 34) continue // never the head cell (the shuffle lesson)
+                const dx = cx - e.x
+                // fire-range gate: gap from the cell to the patrol span. The
+                // walker turns at the span edges, so gap < 130 means the
+                // walker WILL pass within firing distance of this cell.
+                if (Math.max(sx0 - cx, cx - sx1, 0) >= 130) continue
+                // directional head guard: contact kills at |dx|<14 (16 is the
+                // band plus slack) — always. Inside 34 the cell is only safe
+                // when the walker's own heading moves AWAY from it; a walker
+                // walking toward the cell owns it.
+                if (Math.abs(dx) < 16) continue
+                const away = (dx > 0 && e.dir < 0) || (dx < 0 && e.dir > 0)
+                if (Math.abs(dx) < 34 && !away) continue
                 let clear = Infinity
                 for (const w of free) {
                     if (w.state !== 'walk' || !w.span || w.span.row !== targetRow) continue
@@ -1115,6 +1142,12 @@ export function decide(gs, idx = 0) {
                     sp *= w.angry ? CFG.angryMul : 1
                     clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - cx))
                 }
+                // safest valid cell wins (best projected clearance) — the
+                // fire-range gate above already guarantees it is shootable, so
+                // the pick stays the OLD max-clearance rule, never "closest":
+                // closing on the walker is what limit-cycled the deep-cave
+                // cluster (idx 21 held 7174t and died zenchan under a closest
+                // pick; max-clearance holds it at the shallow baseline).
                 if (clear > bestClear) { bestClear = clear; bestC = c }
             }
             // the landing must actually be clear: a cell a walker owns at the

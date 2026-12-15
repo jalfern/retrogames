@@ -311,17 +311,27 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    (rules above). Measured on seed 0: **21 clears / 10 deaths** (was 13),
    score 206575 (was 194450), run length **78982 t** (was 116012); the old
    law's worst walker-cave silence was **7174 t on L21** (zenchan×3 +
-   tongling×2), the priced law's is 5294 t. Two residuals keep the pin's
-   bound at 6000 t instead of 3× the price, and they name the next stage:
-   L7's climb (the commit's jump reaches the row's height — y 168 against
-   row 11's 184 — misses the landing and drops back to the floor; steer's
-   shared jump timing, plus the best-clearance cell pick can land the pilot
-   far from a cornered walker, outside the |dx| < 130 fire range) and the
-   mixed-roster flip-flop (L15: two walkers on opposite sides swap the
-   nearest target every tick, the commit target flips with it and the pilot
-   freezes between them — 6351 t, though the cave still clears). Floater and
-   boss caves keep their own clocks (#7315/#7321) — the pin scopes to
-   all-walker rosters for exactly that reason.
+   tongling×2), the priced law's is 5294 t. **Stage 2 fixed the commit's
+   guards** (the pick stays max-clearance): a HARD fire-range gate (the
+   commit cell must be within 130px of some point of the walker's patrol
+   span — L7's best-clearance pick had parked the pilot at d≈190, out of
+   range, for the whole cycle), a DIRECTIONAL head guard replacing the flat
+   34px veto (which killed every cell of a cornered walker's span),
+   ground-only, and a BOSS guard (6a stands down while a boss lives — the
+   priced commit mid-hunt had walked the pilot into the dive: L20
+   boss-contact at levelT=2644 on every retry without it, a clean 0-death
+   clear with it). L7's silence fell **5294 t → 640 t**; the mixed-roster
+   flip-flop (L15: two walkers swap the nearest target every tick and the
+   pilot freezes between them) fell to **403 t** — the priced commit breaks
+   the freeze now that it fires. Census **21 clears / 8 deaths** (was 21/10);
+   the worst walker-cave silence is now the idx 21 deep-cave cluster at
+   **2214 t** (×11 tries — deep-cave dynamics, not the price), and the
+   bound stays ten prices (6000 t). The issue's second seam — the
+   trapped-bubble wobble riding the cave clock — is **deferred**: the
+   entry-local drift phase re-phases every trap/pop and re-phases L20's
+   arrival into a boss-contact death (the old law clears the same cave at 0
+   deaths). Floater and boss caves keep their own clocks (#7315/#7321) —
+   the pin scopes to all-walker rosters for exactly that reason.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
