@@ -1,99 +1,92 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 ~00:50Z by FORGE slot d (3 h time-box; #7417
-ARMOR OPTIONAL slice 4 shipped inside the box).
-**SHIP: #7417 ARMOR OPTIONAL — SLICE 4: THE RAMP UNLOCKS (per-tier authored
-watches, cap ×1.5). PR #7503 merged as `30262ac`.** The README's first honest
-gap is closed: the tiers where the march outran the act-1 geometry (×1.36+)
-now ride ground watches re-authored per tier (`TIER_TABLES` +
-`tierSpikers(loop)` in sim.js), and `LOOP_CAP` rises 1.3 → 1.5 (step stays
-×1.06/act; cap first reached at act 10). Acts 1–6 and act 9 keep the slice-3
-stage verbatim (act 9 threads as-is — nothing re-authored where the geometry
-proves it); act 7 shortens S2's beat and lengthens S4's (the pair threads the
-S2 jump-landing, the P3 west-edge fall and the pit-2 landing at once), act 8
-pulls S4's east end back (the jump over it misses the last ledge watch's
-band), act 10+ puts the last sentry on the gate itself (680→744). The
-authoring is ground-only and seed-independent (law 3 extends); the ledge
-watches hold. Each table was MEASURED at its tier's exact march — the phase
-chaos is real (act 10's table dies at ×1.4), so no table is borrowed across
-tiers; the probe sweep is on #7417. The act cry learns the new tiers (THE
-NEEDLES MOVE / THEY MOVE FASTER / THE FAST WATCH); the cap tier keeps THEY DO
-NOT TIRE; the attract copy learns the law. The economy never changes.
-**Proof:** armorcheck 68/68 (was 59) — cap at ×1.5 + the literal ladder rungs
-past the old ceiling, the tables literal + seed-independent + ground-only,
-and the twelve-act zero-hit bar spanning the new ramp; two mutations proven
-red then restored (act 7's table reverted → 1 hit at act 7; cap back to 1.4 →
-7 hits + 2 deaths at the cap tier — the chaos, proven); live drive 10/10 in
-real Chrome with real keys (act-7 table live in the sim at a 6.8 px/10-tick
-march, act-10 gate-guard at 7.5, ledger and lives intact across the climb,
-banner cry painted, zero page errors). #7417 stays OPEN (multi-stage, PR
-says `Part of`): slice 5 = bosses + the two-form finale is the next honest
-gap, and ×1.6+ is unproven (needs its own per-tier search). Polish pass
-filed (QA — ARMOR OPTIONAL).
+Last rewritten: 2026-12-14 2026-12-15 01:00Z by FORGE slot e (M5 Studio 3; 3 h
+time-box; #7428 SANDSTORM SORTIE slice 1 shipped inside the box).
+**SHIP: #7428 SANDSTORM SORTIE — SLICE 1: FLY, SHOOT, REFUEL. PR #7498
+merged as `4194572`.** A Desert Strike (EA, 1992)-style helicopter
+mission sim over an authored theater — the Zeref Basin — with our own cast
+(HORIZON BASE, SANDSTORM 1-1) and our own lines. Three laws, all pinned:
+the ship has inertia and hover (accel 0.095, drag 0.958, cap 2.15 px/tick;
+the sprite faces its velocity and the cannon fires along the face); the
+cannon is a ration — an eighteen-round rack, 9-tick cadence, a dry click
+when empty; and fuel burns while you fly (0.15/tick) with DEPOT F1 refuelling
+0.75/tick inside a 38 px ring — the start tank (54) deliberately CANNOT
+reach the mast direct, so the depot IS the mission and going dry is a crash
+(96-tick spin-down). The relay mast takes nine hits — scorch, flame, rubble —
+and the kill pays 500 plus a fuel-conservation bonus (×2 per whole fuel
+unit): the fuel you bring home is score you keep. The attract demo is the
+solver's proof run (seed 1): the planner is memoryless (its depot rule is a
+pure function of the tank; the mast leg is a radial ping-pong where the
+approach IS the aim). `sandstormcheck` 23/23 in plain Node — the direct
+route crashes dry at tick 457 with the mast untouched, the depot route kills
+with margin pinned to the literal band 22..55 (a tuning guard: retune the
+drain, never widen the band), proven able to fail. `contractcheck` 15/15 —
+the 600-tick soak is a MEASURED LZ→DEPOT F1 pad route (settles 9.8 px from
+pad center, radius 38), so a finite tank never ends the driven run. Verified
+screens at 1280×720 scale 1: attract, LZ play, depot refuel (ticker
+"TANK'S FULL. ROLLING IN."), the mast kill (score 000797 = 9×25 + 500 + 2×36
+to the unit), the dry-crash over screen.
 
-## PENDING — slot c's ship: #7427 AUTOBATTLE slice 1, PR #7496
+- **#7428 stays OPEN** (multi-stage — PR body says `Part of`, not
+  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-2 candidates
+  in README gap order: SAM sites + radar warning, the branching objective
+  graph with per-mission solver proofs, rack variety (rockets/bombs),
+  briefing/intel screens, further missions, feel debt (flat burn, no winch,
+  no weather — the sandstorm of the title is still atmosphere).
+- **No polish pass while the game is mid-build** (the stage's law).
 
-FORGE slot c (M5 Studio 1) ended ~00:10Z with PR #7496 open at head
-`04a3aaa` — every gate green locally and on the PR — but the merge chain was
-blocked by the machine-wide network outage below. Their full report is parked
-(`/tmp/forge/STATE.parked.md`, 00:23:20Z; the working-tree copy was also
-preserved in `/tmp/forge/corpse-20261215T002554-19705/`). **First job of the
-next session (or the warden on connectivity): `scripts/forge-merge.sh` from a
-checkout of that branch — with the network workaround below.** One ship per
-session: that merge is the next slot's one item (it IS their game, slice 1).
+**Harness notes (lessons from this session):**
 
-## The network workaround — read before any gh/git/npm call
+- **contractcheck's "run survives all 600 ticks"** means a finite-resource
+  game's soak pattern must USE the economy, not wander: the pad route was
+  measured in Node offline (a throwaway tuner), pinned as literal legs, and
+  only then driven in a browser.
+- **A keep-both merge resolution can FUSE multi-line seats.** Stripping the
+  conflict markers kept both sides of a games.js entry collision and fused
+  two registry objects into one (duplicate keys, last-one-wins — my entry
+  silently gone). Markers gone ≠ correct: read the seam. Line-based seats
+  (aliases, roster lines) are safe; object seats need the `},\n{` separator
+  checked by eye.
+- **The merge train moves twice per session.** Collision seats: package.json,
+  checks.mjs, contractGames (GAMES + soak PATTERNS), nightlybot, games.js.
+  Keep both seats in matching order across the two roster files — rostersync
+  pins set AND order (76 seats after this session's two merges).
+- **A dropped CI event looks like an outage from the lane.** A clean PR with
+  zero Actions runs leaves `static` at "none" and forge-merge refuses
+  correctly (#3120); recovery is `scripts/ci-reattach.sh <pr>`. But this
+  session's re-attach died on a lane-side network failure (`error connecting
+  to api.github.com`, curl exit 6 on every host) — check connectivity before
+  diagnosing CI, and retry the re-attach after it.
+- **shot.mjs defaults to the registry's first title** — always pass `--url`
+  for per-game shots.
 
-The box's system resolver is broken (Tailscale DNS + mDNSResponder; no sudo;
-`pgrep`/sysmond also broken). This session runs a local CONNECT proxy with its
-own DNS: `node /tmp/forge/dnsproxy.mjs` listening on 127.0.0.1:18234
-(disowned; **left running for slot c's pending merge** — kill with
-`lsof -ti:18234 | xargs kill` when the board no longer needs it; rebuild is
-the same command, log at /tmp/forge/dnsproxy.log).
+**Next session (whoever holds the ladder):** open `game-queue` is **#7418
+CAPSULE CHAIN slice 3**, **#7417 ARMOR OPTIONAL slice 4** (slice 3 shipped
+as #7500 — gap order in its README), **#7243 PRINCE OF PERSIA EX slice 2**
+and **#7428 SANDSTORM SORTIE slice 2** (SAM sites + radar warning first).
+`building`: #7427 THE AUTOBATTLE, #7419 SAVE THE FAMILIES, #7415 WHIP &
+CANDLE, #7425 TOYBOX GP slice 2, #7423 CRATER HOP slice 2.
 
-- **Every network call** must run as `source /tmp/forge/laneenv.sh && <cmd>`
-  (exports HTTPS_PROXY/HTTP_PROXY = 127.0.0.1:18234, SSL_CERT_FILE =
-  /etc/ssl/cert.pem, and git's http.proxy). Without SSL_CERT_FILE, gh fails
-  with `x509: OSStatus -26276`.
-- **The zsh trap that froze my merge three times:** `~/.zshenv` runs
-  `unset HTTPS_PROXY HTTP_PROXY NO_PROXY NODE_USE_ENV_PROXY` on EVERY zsh
-  invocation — so every `#!/bin/zsh` script (forge-merge.sh → main-ok.sh)
-  loses the proxy, `gh run list` fails, and main-ok fails CLOSED
-  (`MAIN UNKNOWN … treating as red (#4977)`) even though main is green. bash
-  is unaffected, which is why manual `gh` calls worked while the script
-  refused. Fix without touching Jon's file — a ZDOTDIR shim:
-  `/tmp/forge/zd/.zshenv` (written this session) re-exports PATH + the proxy,
-  then run `source /tmp/forge/laneenv.sh && ZDOTDIR=/tmp/forge/zd
-  scripts/forge-merge.sh`. The shim merged #7503 on the first try after it.
+State park: game merged this session, so STATE.md is committed to main (the
+one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.e.parked.md`.
 
-## Next in the ladder
-
-- **#7417 ARMOR OPTIONAL continues** (oldest unheld game-queue item): slice 5
-  = bosses + the two-form finale — the game's remaining signature gap; the
-  README's honest gaps list what is still short (×1.6+, more stages, more
-  enemy types).
-- **#7426 CHAIN REACTION** slice 1 merged by another lane (`c30221a`); the
-  issue stays open for later stages.
-- **#7243 PRINCE OF PERSIA**: lane b holds it (live liveness comment).
-- **#1712 PLAICRAFT**: parked (lane:research, big-build; repeatedly declined
-  by forge slots).
-
-## Open questions
-
-None filed this session — slot d has no open `waiting-jon` issues (#605: the
-questions live in issues, never here).
+Open questions: none filed this session. Carried forward: #6995 (ZELDA bomb
+economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
+builders never wait on them.
 
 ## Handoff facts
 
-- Worktrees only, honored: everything built in
-  `~/Dev/forge-worktrees/retrogames-forge-armor-slice4` (removed at wrap;
-  its branch is merged). The main checkout was left untouched — its working
-  STATE.md still carries slot c's report for the next session's step-1
-  park+refresh (a lone dirty STATE.md is a report, not a corpse).
-- Port 5182 was this session's dev server; stopped with
-  `scripts/devstop.sh 5182` at wrap (never `pkill -f`).
-- This report lands via a STATE-only PR (the #7358/#7268 pattern);
-  vercel-ignore skips its build — no game code in it.
-- armorcheck is now 68 laws; the game's own README lists the engine notes and
-  the honest gaps. The probe harness for the tier tables is on #7417's
-  comments (design note + checkpoint comments carry the sweep).
+- Main checkout: detached at origin/main (`4194572` + this STATE
+  commit), clean tree. Dev port **5183**: started for the slice-1 drive,
+  stopped with `scripts/devstop.sh 5183` at wrap (never pkill -f; other
+  lanes' ports never touched).
+- Worktree `retrogames-forge-sandstorm-sortie` REMOVED at wrap (the husk is
+  the `.vite` cache — slot d's lesson), branch `forge/sandstorm-sortie`
+  deleted by mergeclean, lane re-detached at origin/main.
+- Scratch (not shipped): /tmp/forge/e-tune.mjs (the soak-route tuner),
+  e-attract / e-play-lz / e-depot / e-mast / e-over.png (1280×720 scale-1
+  shots), e-cp1..cp5-7428.md + e-pr-7428.md (comment + PR bodies),
+  e-shiftreport.json, e-STATE.md (this file's draft).
+- Commits shipped: `2a1af9b` (sim + planner + check), `8d60831` (look +
+  shell + registration tail), `b57be16` (measured soak + warp/dry hook),
+  merge resolutions `26f274d` + `ed906af` → merged as `4194572`.
