@@ -59,6 +59,45 @@ function disc(ctx, cx, cy, r, col) {
 
 const pad6 = (n) => String(Math.max(0, Math.round(n))).padStart(6, '0')
 
+// Deterministic position hash — the same integer-ink law as the stars and the
+// grain: the same world position hashes to the same pixel on every act, every
+// frame, every machine. No Math.random anywhere in this file (#7753 item 1).
+const h1 = (n) => {
+    let x = (n | 0) + 0x6d2b79f5
+    x = Math.imul(x ^ (x >>> 15), x | 1)
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+}
+
+// The rampart's shape language (#7753 item 1): eight sections west→east, the
+// west maintained and the east crumbling toward the gate. Authored once at
+// module load from the position hash, so every section keeps its stone on
+// every act — the run gains a geography instead of one flat texture repeated
+// from act 1 to act 17+. Wear runs 0 (west) → 1 (east).
+const SEC_W = 130
+const SEC_N = Math.ceil(CFG.STAGE_W / SEC_W)
+const SECTIONS = Array.from({ length: SEC_N }, (_, s) => {
+    const wear = s / (SEC_N - 1)
+    const r = (k) => h1(s * 7919 + k * 104729 + 17)
+    return {
+        seam: [12, 10, 14, 12, 10, 16, 12, 8][s] ?? 12,      // face block seams
+        capSeam: [16, 12, 20, 16, 24, 12, 16, 20][s] ?? 16,  // walkway slab seams
+        phase: Math.floor(r(0) * 2),                         // mortar row stagger
+        patch: r(1) < (wear < 0.5 ? 0.55 : 0.25),            // newer stone, west keeps it up
+        patchX: 8 + Math.floor(r(2) * 88),
+        cracks: wear < 0.35 ? (r(3) < 0.5 ? 1 : 0) : 1 + Math.round(r(3) * (1 + wear * 2)),
+        crackX: 10 + Math.floor(r(4) * 96),
+        damp: wear >= 0.45 && r(5) < 0.75,
+        slit: wear >= 0.3 && r(6) < 0.5,
+        slitX: 20 + Math.floor(r(7) * 80),
+        buttress: s % 2 === 0,
+        buttressX: 30 + Math.floor(r(8) * 60),
+        spolia: Math.round(wear * 7 + r(9) * 4),
+        chips: Math.round(wear * 5 + r(10) * 3),
+    }
+})
+const secAt = (wx) => SECTIONS[Math.max(0, Math.min(SEC_N - 1, Math.floor(wx / SEC_W)))]
+
 // ------------------------------------------------------------------ camera --
 export function camXOf(gs) {
     // slice 5: in the yard the camera frames the FIGHT — the midpoint of
@@ -122,6 +161,23 @@ export function paintWorld(ctx, gs, tick, camX) {
     ctx.fillRect(192, 26, 3, 3)
     ctx.fillRect(198, 33, 2, 2)
 
+    // the far mountains — parallax 0.06, the depth past the indigo band
+    // (#7753 item 1): pixel peaks one step darker and bluer than the ridge,
+    // with a moon-side rim, so the horizon reads sky → mountains → ridge →
+    // castle → rampart in five depths and the skyline changes as the camera
+    // travels instead of holding one flat band.
+    const mtnX = (wx) => Math.round(wx - camX * 0.06)
+    for (let i = 0; i < 48; i++) {
+        const mx = mtnX(i * 19 - 24)
+        if (mx < -32 || mx > W + 32) continue
+        const mh = 12 + Math.round(h1(i * 977 + 13) * 22) + (h1(i * 331 + 71) < 0.35 ? 7 : 0)
+        ctx.fillStyle = '#121029'
+        ctx.fillRect(mx, 172 - mh, 24, mh)
+        ctx.fillStyle = '#1d1a3e'
+        ctx.fillRect(mx, 172 - mh, 24, 1)
+        ctx.fillRect(mx + 23, 172 - mh, 1, Math.min(mh, 7))
+    }
+
     // the far ridge — parallax 0.12 (#7672): pixel hills one step darker than
     // the castle, with a 1px moon-side rim. The horizon the empty sky ends at,
     // so the frame reads sky → ridge → castle → rampart in four depths.
@@ -145,26 +201,63 @@ export function paintWorld(ctx, gs, tick, camX) {
     for (let i = 0; i < 6; i++) {
         const tx = halfX(i * 150 + 30)
         if (tx < -80 || tx > W + 40) continue
+        // #7753 item 1 — the castle's silhouette jobs: some towers are dead
+        // stumps (jagged top, no lit window — a dead tower stays dark), and
+        // every base wears a rubble apron of its own fallen motto.
+        const broken = h1(i * 613 + 7) < 0.34
         ctx.fillStyle = '#141432'
-        ctx.fillRect(tx, 148, 26, 42)
-        for (let c = 0; c < 4; c++) ctx.fillRect(tx + c * 7, 144, 4, 4)
-        ctx.fillRect(tx + 11, 136, 4, 8)
-        ctx.fillStyle = '#26264e'
-        ctx.fillRect(tx, 148, 26, 1)
-        ctx.fillRect(tx + 25, 148, 1, 42)
-        ctx.fillRect(tx + 14, 136, 1, 8)
-        if (((tick >> 4) + i) % 7 !== 0) {
-            ctx.globalAlpha = 0.85
-            ctx.fillStyle = '#f8d048'
-            ctx.fillRect(tx + 11, 158, 3, 4)
-            ctx.globalAlpha = 1
+        if (broken) {
+            const cut = 4 + Math.floor(h1(i * 389 + 3) * 8)
+            ctx.fillRect(tx, 148 + cut, 26, 42 - cut)
+            ctx.fillRect(tx, 148 + cut - 3, 6, 3)
+            ctx.fillRect(tx + 18, 148 + cut - 5, 8, 5)
+            ctx.fillStyle = '#26264e'
+            ctx.fillRect(tx, 148 + cut, 26, 1)
+            ctx.fillRect(tx + 25, 148 + cut, 1, 42 - cut)
+        } else {
+            ctx.fillRect(tx, 148, 26, 42)
+            for (let c = 0; c < 4; c++) ctx.fillRect(tx + c * 7, 144, 4, 4)
+            ctx.fillRect(tx + 11, 136, 4, 8)
+            ctx.fillStyle = '#26264e'
+            ctx.fillRect(tx, 148, 26, 1)
+            ctx.fillRect(tx + 25, 148, 1, 42)
+            ctx.fillRect(tx + 14, 136, 1, 8)
+            if (((tick >> 4) + i) % 7 !== 0) {
+                ctx.globalAlpha = 0.85
+                ctx.fillStyle = '#f8d048'
+                ctx.fillRect(tx + 11, 158, 3, 4)
+                ctx.globalAlpha = 1
+            }
         }
+        ctx.fillStyle = '#1a1a3a'
+        for (let r2 = 0; r2 < 5; r2++) {
+            const rx = tx - 6 + Math.floor(h1(i * 151 + r2 * 41) * 40)
+            ctx.fillRect(rx, 189 - (r2 % 2), 2 + (r2 % 2), 2)
+        }
+    }
+    // a collapsed arch span between two towers — silhouette rubble on the
+    // horizon, one step darker than the towers it links
+    for (let i = 0; i < 5; i++) {
+        if (h1(i * 771 + 29) >= 0.3) continue
+        const ax = halfX(i * 150 + 96)
+        if (ax < -60 || ax > W + 60) continue
+        ctx.fillStyle = '#12122c'
+        ctx.fillRect(ax, 160, 4, 12)
+        ctx.fillRect(ax + 32, 164, 4, 8)
+        ctx.fillRect(ax + 4, 158, 8, 3)
+        ctx.fillRect(ax + 14, 160, 6, 3)
+        ctx.fillRect(ax + 22, 163, 8, 3)
     }
 
     const x0 = camX - 8
     const x1 = camX + W + 8
 
-    // the wall face below the walkway — staggered blocks, mortar lines
+    // the wall face below the walkway — staggered blocks, mortar lines, and
+    // the rampart's shape language (#7753 item 1): each section's courses
+    // carry their own history — seams on their own grid, repair patches of
+    // newer stone in the maintained west, cracks, damp streaks, arrow slits,
+    // buttress pilasters and rubble spolia in the crumbling east — so the
+    // yard changes shape as the march travels.
     ctx.fillStyle = '#3a4252'
     ctx.fillRect(x0 - camX, CFG.GROUND_Y + 2, x1 - x0, H - CFG.GROUND_Y - 2)
     let rowI = 0
@@ -172,12 +265,96 @@ export function paintWorld(ctx, gs, tick, camX) {
         ctx.fillStyle = '#2a3040'
         ctx.fillRect(x0 - camX, wy, x1 - x0, 1)
         ctx.fillStyle = '#333b4c'
-        for (let wx = Math.floor(x0 / 12) * 12 + (rowI % 2) * 6; wx < x1; wx += 12) {
-            ctx.fillRect(wx - camX, wy, 1, 6)
+        for (let sx = Math.floor(x0 / SEC_W) * SEC_W; sx < x1; sx += SEC_W) {
+            const sec = secAt(sx)
+            const off = (rowI + sec.phase) % 2 ? sec.seam >> 1 : 0
+            for (let wx = Math.floor(Math.max(sx, x0) / sec.seam) * sec.seam + off; wx < Math.min(sx + SEC_W, x1); wx += sec.seam) {
+                ctx.fillRect(wx - camX, wy, 1, 6)
+            }
         }
     }
 
-    // the walkway cap, per ground segment — slabs with grain
+    // the section's history on the face: a structural joint between wall
+    // segments, a buttress pilaster, the repair patch, hairline cracks from
+    // the cap, damp streaks, an arrow slit, and the spolia of the outer
+    // works built into the courses — east-weighted, all deterministic ink.
+    for (let sx = Math.floor(x0 / SEC_W) * SEC_W; sx < x1; sx += SEC_W) {
+        const sec = secAt(sx)
+        const jx = sx - camX
+        if (jx > -4 && jx < W + 4) {
+            ctx.fillStyle = '#2a3040'
+            ctx.fillRect(jx, CFG.GROUND_Y + 2, 1, H - CFG.GROUND_Y - 2)
+        }
+        if (sx + SEC_W < x0 || sx > x1) continue
+        if (sec.buttress) {
+            const bx = sx + sec.buttressX - camX
+            if (bx > -8 && bx < W + 8) {
+                ctx.fillStyle = '#424b5d'
+                ctx.fillRect(bx, CFG.GROUND_Y + 2, 5, H - CFG.GROUND_Y - 2)
+                ctx.fillStyle = '#4e5769'
+                ctx.fillRect(bx, CFG.GROUND_Y + 2, 1, H - CFG.GROUND_Y - 2)
+                ctx.fillStyle = '#353d4f'
+                ctx.fillRect(bx + 4, CFG.GROUND_Y + 2, 1, H - CFG.GROUND_Y - 2)
+            }
+        }
+        if (sec.patch) {
+            const px = sx + sec.patchX - camX
+            const pw = 16 + Math.floor(h1(sx * 3 + 1) * 12)
+            if (px > -pw && px < W + pw) {
+                // masonry repair, not a slab: one step off the face stone,
+                // its own seam inside, mortar above and below
+                ctx.fillStyle = '#414a5b'
+                ctx.fillRect(px, CFG.GROUND_Y + 4, pw, 8)
+                ctx.fillStyle = '#4d5668'
+                ctx.fillRect(px, CFG.GROUND_Y + 4, pw, 1)
+                ctx.fillStyle = '#333b4c'
+                ctx.fillRect(px + (pw >> 1), CFG.GROUND_Y + 5, 1, 7)
+                ctx.fillStyle = '#2a3040'
+                ctx.fillRect(px, CFG.GROUND_Y + 11, pw, 1)
+            }
+        }
+        for (let c = 0; c < sec.cracks; c++) {
+            const cx = sx + ((sec.crackX + c * 37) % 112) - camX
+            if (cx < -4 || cx > W + 4) continue
+            ctx.fillStyle = '#232938'
+            let cy = CFG.GROUND_Y + 3
+            let j = 0
+            for (let d = 0; d < 4 + (c % 3); d++) {
+                ctx.fillRect(cx + j, cy, 1, 1)
+                cy++
+                if (h1(sx * 7 + c * 13 + d) < 0.5) j++
+            }
+        }
+        if (sec.damp) {
+            for (let d = 0; d < 3; d++) {
+                const dx = sx + Math.floor(h1(sx * 11 + d * 53) * 118) - camX
+                if (dx < -2 || dx > W + 2) continue
+                ctx.fillStyle = '#313949'
+                ctx.fillRect(dx, CFG.GROUND_Y + 3, 1, 6 + Math.floor(h1(sx * 17 + d) * 8))
+            }
+        }
+        if (sec.slit) {
+            const lx = sx + sec.slitX - camX
+            if (lx > -2 && lx < W + 2) {
+                ctx.fillStyle = '#141a26'
+                ctx.fillRect(lx, CFG.GROUND_Y + 8, 1, 5)
+                ctx.fillStyle = '#4e5769'
+                ctx.fillRect(lx - 1, CFG.GROUND_Y + 7, 3, 1)
+            }
+        }
+        for (let i = 0; i < sec.spolia; i++) {
+            const rx = sx + Math.floor(h1(sx * 31 + i * 7) * 122) - camX
+            const ry = CFG.GROUND_Y + 4 + Math.floor(h1(sx * 19 + i * 23) * 16)
+            if (rx < -4 || rx > W + 4) continue
+            ctx.fillStyle = ['#4c5164', '#565b6e', '#3f4557'][i % 3]
+            ctx.fillRect(rx, ry, 2 + (i % 2), 2)
+        }
+    }
+
+    // the walkway cap, per ground segment — slabs with grain, and the cap's
+    // own wear (#7753 item 1): slab seams follow the section's grid, and the
+    // east end's cap is chipped where the march has worn it — 1 px of worn
+    // stone at the top highlight, never a gap in the silhouette.
     for (const g of STAGE.ground) {
         const gx0 = Math.max(g.x0, x0)
         const gx1 = Math.min(g.x1, x1)
@@ -186,12 +363,26 @@ export function paintWorld(ctx, gs, tick, camX) {
         ctx.fillStyle = '#a8b0c0'
         ctx.fillRect(sx0, CFG.GROUND_Y, gx1 - gx0, 2)
         ctx.fillStyle = '#687080'
-        for (let wx = Math.ceil(gx0 / 16) * 16; wx < gx1; wx += 16) ctx.fillRect(wx - camX, CFG.GROUND_Y, 1, 2)
+        for (let sx = Math.floor(gx0 / SEC_W) * SEC_W; sx < gx1; sx += SEC_W) {
+            const seam = secAt(sx).capSeam
+            for (let wx = Math.floor(Math.max(sx, gx0) / seam) * seam; wx < Math.min(sx + SEC_W, gx1); wx += seam) {
+                ctx.fillRect(wx - camX, CFG.GROUND_Y, 1, 2)
+            }
+        }
         ctx.fillStyle = '#485060'
         ctx.fillRect(sx0, CFG.GROUND_Y + 2, gx1 - gx0, 1)
         ctx.fillStyle = '#8890a0'
         for (let wx = Math.ceil(gx0 / 7) * 7; wx < gx1; wx += 7) {
             if ((wx * 31) % 13 < 2) ctx.fillRect(wx - camX, CFG.GROUND_Y + 1, 1, 1)
+        }
+        for (let sx = Math.floor(gx0 / SEC_W) * SEC_W; sx < gx1; sx += SEC_W) {
+            const sec = secAt(sx)
+            for (let c = 0; c < sec.chips; c++) {
+                const cx = sx + Math.floor(h1(sx * 13 + c * 29) * 122)
+                if (cx < gx0 || cx >= gx1) continue
+                ctx.fillStyle = '#788090'
+                ctx.fillRect(cx - camX, CFG.GROUND_Y, 2, 1)
+            }
         }
     }
 
