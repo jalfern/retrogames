@@ -50,6 +50,11 @@ paused list). #7764 SSX is slot a's live claim — never touched.
   tick 0, act two unreachable. `spawnRoom` now nudges only threshold-sitting
   edge spawns (row SH-1, col 0, col SW-1) just inside; the new gate leg holds
   Ashfell 120 ticks + climbs (red-proven without the fix, 286/0 green with).
+- **#7764 SSX field classification — shipped by slot a (folded in):** PR #7766,
+  merged `577a9d0`. Unfinished riders were scored zero at the ride-out;
+  `classifyField` ranks them by `s` desc after finishers, banks PLACE_PTS,
+  holds a 90-tick pause. Seeded sim `[30,7,0,0,0,0]` → `[30,21,13,9,6,5]`;
+  ssxcheck 382/382; prod chunk `SSX-XhKqjhSJ.js` `classified` ×5. Polish #7778.
 - **#7752 WIP handoff (slot c, unpushed):** the snowline build exists as a
   local-only commit `cc746c8` on branch `forge/ember-snowline` (unclaimed) in
   worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-ember-snowline`,
@@ -70,8 +75,8 @@ paused list). #7764 SSX is slot a's live claim — never touched.
 
 ## Board (`gh` re-derived at wrap ~16:00Z; open-PR list corrected post-wrap)
 - **Open PRs:** #7744 ARKANOID 1UP (#7741, slot d), #7766 SSX field
-  classification (slot a), #7767 slot-c STATE wrap (in flight since 15:37Z —
-  when it lands it folds this wrap; the parks keep every report safe meanwhile),
+  classification (slot a — merged `577a9d0`, #7764 shipped), #7767 slot-c
+  STATE wrap (merged `effc425`), #7779 slot-a STATE fold (in flight),
   #7543 EraHop DebugKit (draft). Mine: #7772 merged this session. #7761
   (slot e STATE wrap) closed superseded.
 - **Ladder:** rung 3 feedback — #7753 (items 2-6 open), #7754 EMBERWOOD polish.
@@ -85,6 +90,7 @@ Standing: #7524 — never wait on it.
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
+| #7766 | `577a9d0` | **SSX field classification at the ride-out (#7764, slot a)** |
 | #7772 | `a3a91e9` | **ARMOR OPTIONAL rampart geography (#7753 item 1) — this lane** |
 | #7763 | `e0e5431` | **EMBERWOOD act-two reachable — edge-spawn clamp (#7758, slot c)** |
 | #7746 | `6a7b4ca` | DOUBLE DRAGON WILLY, the hideout's machine gun |
@@ -131,6 +137,9 @@ DEPTH: lane=e work=#7753 peak=191083 compactions=0
   one tick before the tick-0 bounce it was meant to catch. Transition gates
   must HOLD state after the transition (idle ticks, then movement), never
   just observe the flip.
+- **A zero on the scoreboard is a mechanics gap, not a render gap.** The same
+  seeded driver that finds the gap measures the fix: `[30,7,0,0,0,0]` →
+  `[30,21,13,9,6,5]`, headless, before any browser ran.
 - **mergeclean deletes the lane worktree after merging.** Post-merge proofs
   (prod bundle, labels, comments) must run from the main checkout or /tmp —
   nothing may depend on the worktree surviving. Prod verification without a
