@@ -20,7 +20,7 @@ import { makeGame, step, stateHash, ERAS, W, H, FIXED_DT } from './sim.js'
 import { plan } from './bot.js'
 import { SFX } from './sounds.js'
 import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, speedRatio, engineVoice } from './engineVoice.js'
-import { paintWorld, paintHud, drawCanary, drawTern, drawScout, drawRing, drawBoom, text5, textWidth } from './art.js'
+import { paintWorld, paintHud, drawCanary, drawTern, drawPhoenix, drawScout, drawRing, drawBoom, text5, textWidth } from './art.js'
 
 const SIM_MS = FIXED_DT
 
@@ -95,10 +95,10 @@ const EraHopGame = () => {
                     // #7476 item 4 — the guns sit on top of the engine bed:
                     // every shot ducks the sustained voice for a few ticks.
                     duckTicks = DUCK_TICKS
-                    if (audible) playSfx(e.era === 2 ? 'shot2' : 'shot1')
+                    if (audible) playSfx(e.era === 3 ? 'shot3' : e.era === 2 ? 'shot2' : 'shot1')
                 } else if (e.t === 'kill') {
                     booms.push({ x: e.x, y: e.y, age: 0, era: e.era })
-                    burst(e.x, e.y, e.era === 2 ? '#58d8f0' : '#f8d030', 9)
+                    burst(e.x, e.y, e.era === 3 ? '#f87040' : e.era === 2 ? '#58d8f0' : '#f8d030', 9)
                     // #7476 item 5 — the payout reads off the kill: what it
                     // paid, and the chain link if the streak is live.
                     popups.push({
@@ -122,6 +122,10 @@ const EraHopGame = () => {
                     say('THE CHRONO RING OPENS', '#f8d030')
                     burst(e.x, e.y, '#f8d030', 12, 0.7)
                     if (audible) playSfx('ring')
+                } else if (e.t === 'scoutLeave') {
+                    // the break-off (#7476 #1): a scout whose life ran out —
+                    // a small ember puff where it peeled away, no fanfare.
+                    burst(e.x, e.y, '#a8b0b8', 4, 0.5)
                 } else if (e.t === 'transform') {
                     flash = 16
                     shake = 10
@@ -131,7 +135,8 @@ const EraHopGame = () => {
                     hopFx = { t: 0, total: 50, from: s.era === 2 ? 1 : 2, to: s.era }
                     rumble(250, 1)
                     burst(s.player.x, s.player.y, '#fff8d8', 18, 1.6)
-                    say('ERA II — THE MACH YEARS', '#58d8f0')
+                    if (s.era === 3) say('ERA III — THE PHOENIX YEARS', '#f87040')
+                    else say('ERA II — THE MACH YEARS', '#58d8f0')
                     if (audible) playSfx('transform')
                 } else if (e.t === 'death') {
                     booms.push({ x: e.x, y: e.y, age: 0, era: s.era })
@@ -193,18 +198,18 @@ const EraHopGame = () => {
             }
             // bolts — tracers that change color with the era
             for (const b of s.bolts) {
-                ctx.fillStyle = b.era === 2 ? '#58d8f0' : '#f8b040'
+                ctx.fillStyle = b.era === 3 ? '#f87040' : b.era === 2 ? '#58d8f0' : '#f8b040'
                 const tx = b.x - b.vx * 1.4
                 const ty = b.y - b.vy * 1.4
                 ctx.strokeStyle = ctx.fillStyle
-                ctx.lineWidth = b.era === 2 ? 2 : 1.5
+                ctx.lineWidth = b.era >= 2 ? 2 : 1.5
                 ctx.beginPath()
                 ctx.moveTo(tx, ty)
                 ctx.lineTo(b.x, b.y)
                 ctx.stroke()
             }
             if (s.player.alive || s.player.respawnIn === 0) {
-                const draw = s.era === 2 ? drawTern : drawCanary
+                const draw = s.era === 3 ? drawPhoenix : s.era === 2 ? drawTern : drawCanary
                 draw(ctx, s.player.x, s.player.y, s.player.heading, s.tick, s.player.invuln > 0)
             }
             // booms (the comic bursts) + particles + popups
@@ -447,9 +452,9 @@ const EraHopGame = () => {
 
             {screen === 'over' && finalInfo && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.won ? 'text-cyan-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.won ? 'THE HOP HOLDS' : 'GAME OVER'}</h2>
+                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.won ? (finalInfo.era === 3 ? 'text-orange-400' : 'text-cyan-300') : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.won ? 'THE HOP HOLDS' : 'GAME OVER'}</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
-                    <p className="text-sm text-amber-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; ERA {finalInfo.era === 2 ? 'II — THE MACH YEARS' : 'I'} &middot; {finalInfo.kills} HORNETS DOWN</p>
+                    <p className="text-sm text-amber-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; ERA {finalInfo.era === 3 ? 'III — THE PHOENIX YEARS' : finalInfo.era === 2 ? 'II — THE MACH YEARS' : 'I'} &middot; {finalInfo.kills} HORNETS DOWN</p>
                     <p className="text-sm text-amber-100/80 mb-2">ENTER / R flies it again</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>

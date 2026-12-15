@@ -28,19 +28,21 @@ export function plan(gs) {
     const d = torusDist(p.x, p.y, h.x, h.y)
     // A diver inside 40px — or an orbiter whose cadence (t counts to
     // 100 + (id % 7) * 14, readable right off the state) says it is about to
-    // dive close enough to matter: break away before the stinger lands.
+    // dive close enough to matter: break away before the stinger lands. A
+    // charger inside 55px is the same story (#7476 item 1): its straight line
+    // is locked, so the only dodge is to not be on it.
     const diveAt = 100 + (h.id % 7) * 14
     const imminent = h.state === 'orbit' && h.t > diveAt - 10 && d < 55
-    if ((h.state === 'dive' && d < 40) || imminent) {
+    if ((h.state === 'dive' && d < 40) || (h.state === 'charge' && d < 55) || imminent) {
       if (!threat || d < threat.d) threat = { h, d }
     }
     if (d < nearestD) { nearestD = d; nearest = { h, d } }
   }
 
-  // Pick a target: the ring when it is open (era 1), else the lead point of
-  // the nearest hornet, else patrol the middle of the field.
+  // Pick a target: the ring when it is open (either hop of the ladder), else
+  // the lead point of the nearest hornet, else patrol the middle of the field.
   let tx, ty
-  if (gs.ring && gs.era === 1) {
+  if (gs.ring) {
     tx = gs.ring.x
     ty = gs.ring.y
   } else if (nearest) {

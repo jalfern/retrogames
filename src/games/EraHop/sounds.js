@@ -12,6 +12,12 @@ export const SFX = {
     { k: 'sweep', f0: 480, f1: 300, d: 0.05, w: 'square', v: 0.08 },
     { k: 'noise', d: 0.04, v: 0.07 },
   ],
+  // PHOENIX YEARS (#7476 #1): the guns spit flame — higher than the jet's
+  // bark, with a longer crack.
+  shot3: [
+    { k: 'sweep', f0: 640, f1: 380, d: 0.06, w: 'square', v: 0.08 },
+    { k: 'noise', d: 0.06, v: 0.08 },
+  ],
   kill: [
     { k: 'noise', d: 0.14, v: 0.16 },
     { k: 'sweep', f0: 320, f1: 70, d: 0.2, w: 'sawtooth', v: 0.10 },

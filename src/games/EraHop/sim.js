@@ -1,6 +1,7 @@
 // ERA HOP — the pure simulation (#7422). Time Pilot's laws (Konami, arcade,
 // 1982), our own cast: CANARY the biplane of the CANOPY YEARS, TERN the jet
-// of the MACH YEARS, the HORNET scouts, and the CHRONO RING's one hop.
+// of the MACH YEARS, PHOENIX the alien craft of the PHOENIX YEARS, the HORNET
+// scouts, and the CHRONO RING's two hops.
 //
 // No DOM in here and no Math.random — every random the sim consumes comes
 // from the seed (mulberry32), so seed + pad stream => identical hashes (the
@@ -23,6 +24,12 @@ export const ERAS = [
   null,
   { n: 1, name: 'THE CANOPY YEARS', craft: 'CANARY', thrust: 0.075, drag: 0.955, top: 1.9, fireEvery: 16, boltSpeed: 3.2, boltLife: 90, hornetSpeed: 0.9, hornetDive: 0.085 },
   { n: 2, name: 'THE MACH YEARS', craft: 'TERN', thrust: 0.16, drag: 0.985, top: 3.6, fireEvery: 7, boltSpeed: 4.6, boltLife: 110, hornetSpeed: 1.25, hornetDive: 0.12 },
+  // Era III — PHOENIX (#7476 item 1, the missing rung): the fastest craft and
+  // the hottest gun, but NOT the slicker — the alien drive carries more inertia
+  // than the jet's (drag drops back), so era III is a different feel, not just
+  // era II with bigger numbers. The table's ordering pins in erahopcheck hold
+  // every axis, drag included.
+  { n: 3, name: 'THE PHOENIX YEARS', craft: 'PHOENIX', thrust: 0.26, drag: 0.978, top: 5.4, fireEvery: 5, boltSpeed: 6.4, boltLife: 130, hornetSpeed: 1.6, hornetDive: 0.16 },
 ]
 
 export const LIVES = 3
@@ -89,8 +96,9 @@ export function makeGame({ seed = 1 } = {}) {
     lives: LIVES,
     phase: 'play',
     end: null,
-    won: false, // the hop is done: era II reached — the slice-1 win proof
+    won: false, // the ladder is complete: era III reached (the second hop)
     ringSpent: false,
+    ring2Spent: false, // the second ring reopens after era II (#7476 item 1)
     player: {
       x: W / 2, y: H / 2, vx: 0, vy: 0,
       heading: -Math.PI / 2, // nose up at the start
@@ -107,7 +115,7 @@ export function makeGame({ seed = 1 } = {}) {
     nextExtra: EXTRA_LIFE_EVERY,
     ring: null,
     events: [],
-    stats: { kills: 0, deaths: 0, transforms: 0, ticksEra2: 0 },
+    stats: { kills: 0, deaths: 0, transforms: 0, ticksEra2: 0, ticksEra3: 0 },
   }
 }
 
@@ -134,10 +142,16 @@ function spawnScout(gs, idx, count, edge) {
     else { x = 2; y = gs.rng() * H }
   }
   const speed = hornetSpeed(gs.wave, gs.era)
+  const id = gs.hornetId++
   const h = {
-    id: gs.hornetId++, kind, x, y, vx: 0, vy: 0,
+    id, kind, x, y, vx: 0, vy: 0,
     state: 'enter', t: 0, dir: gs.rng() < 0.5 ? 1 : -1,
     speed: kind === 'saucer' ? speed * 0.85 : speed,
+    // Every scout eventually breaks off (#7476 item 1): the torus has no
+    // edges, so without an expiry a surviving charger or saucer could hold a
+    // wave open forever — a stalled field. The life is derived from the id,
+    // NOT the rng stream: waves 1-2 stay byte-identical to slice 1.
+    life: 1200 + ((id * 137) % 900),
   }
   if (kind === 'charger') {
     // The charger's law: one straight line at the spot the player held when
@@ -160,6 +174,23 @@ function spawnScout(gs, idx, count, edge) {
   return h
 }
 
+// Where the CHRONO RING opens: as far from the player as the field allows
+// (24 tries, break at 70px) — the hop is always a flight, never a formality.
+// One rng stream, one placement law, for both rings (#7476 item 1).
+function openRing(gs) {
+  const p = gs.player
+  let x = W / 2, y = H / 2, best = -1
+  for (let tries = 0; tries < 24; tries++) {
+    const cx = 24 + gs.rng() * (W - 48)
+    const cy = 24 + gs.rng() * (H - 48)
+    const d = torusDist(cx, cy, p.x, p.y)
+    if (d > best) { best = d; x = cx; y = cy }
+    if (d > 70) break
+  }
+  gs.ring = { x, y, t: 0 }
+  gs.events.push({ t: 'ringSpawn', x, y })
+}
+
 function clearWave(gs) {
   gs.score += WAVE_BONUS
   gs.events.push({ t: 'waveClear', wave: gs.wave })
@@ -172,29 +203,25 @@ function clearWave(gs) {
   // Era 1, and the ring has not opened yet => the CHRONO RING opens. It stays
   // open until flown through (ringSpent locks the one hop of slice 1).
   if (gs.era === 1 && !gs.ringSpent && !gs.ring) {
-    const p = gs.player
-    let x = W / 2, y = H / 2, best = -1
-    for (let tries = 0; tries < 24; tries++) {
-      const cx = 24 + gs.rng() * (W - 48)
-      const cy = 24 + gs.rng() * (H - 48)
-      const d = torusDist(cx, cy, p.x, p.y)
-      if (d > best) { best = d; x = cx; y = cy }
-      if (d > 70) break
-    }
-    gs.ring = { x, y, t: 0 }
-    gs.events.push({ t: 'ringSpawn', x, y })
+    openRing(gs)
+  } else if (gs.era === 2 && gs.wave >= 4 && !gs.ring2Spent && !gs.ring) {
+    // The second ring (#7476 item 1): once era II is held and wave 4 has been
+    // cleared, the CHRONO RING reopens — the ladder's last rung is a flight
+    // away, and the transform sequence reads as a real time-machine event.
+    openRing(gs)
   }
 }
 
 function transform(gs) {
   gs.ring = null
-  gs.ringSpent = true
-  gs.era = 2
+  const toEra = gs.era === 1 ? 2 : 3
+  if (toEra === 2) gs.ringSpent = true
+  else { gs.ring2Spent = true; gs.won = true } // era III: the ladder is complete
+  gs.era = toEra
   gs.score += HOP_BONUS
-  gs.won = true
   gs.stats.transforms++
   gs.player.fireCd = 0
-  gs.events.push({ t: 'transform', era: 2 })
+  gs.events.push({ t: 'transform', era: toEra })
 }
 
 function killPlayer(gs) {
@@ -310,7 +337,10 @@ export function step(gs, pad = {}) {
   // ---- scouts: each kind flies its own law (#7476 #2) ----
   // hornet: enter, orbit, dive · charger: one locked straight line ·
   // saucer: a slow constant-turn arc. The era cap binds every law below.
+  const leaving = []
   for (const h of gs.hornets) {
+    // the break-off: a scout whose life ran out leaves the field (#7476 #1)
+    if (h.life !== undefined && --h.life <= 0) { leaving.push(h); continue }
     h.t++
     const dx = wrapDelta(p.x - h.x, W)
     const dy = wrapDelta(p.y - h.y, H)
@@ -346,6 +376,13 @@ export function step(gs, pad = {}) {
     if (sp > cap) { h.vx = (h.vx / sp) * cap; h.vy = (h.vy / sp) * cap }
     h.x = wrap(h.x + h.vx, W)
     h.y = wrap(h.y + h.vy, H)
+  }
+  if (leaving.length) {
+    for (const h of leaving) gs.events.push({ t: 'scoutLeave', x: h.x, y: h.y })
+    gs.hornets = gs.hornets.filter((h) => !leaving.includes(h))
+    // a break-off can empty the field just like a kill does — the wave law
+    // is the same: no scouts and no queue means the next wave forms
+    if (gs.hornets.length === 0 && gs.spawnQueue === 0) clearWave(gs)
   }
 
   // ---- bolts vs hornets ----
@@ -387,10 +424,11 @@ export function step(gs, pad = {}) {
     }
   }
 
-  // ---- the CHRONO RING: the one hop of slice 1 ----
+  // ---- the CHRONO RING: the one hop of slice 1, and the second ring (#7476) ----
   if (gs.ring) {
     gs.ring.t++
-    if (pAlive && gs.era === 1 && !gs.ringSpent) {
+    const hopReady = (gs.era === 1 && !gs.ringSpent) || (gs.era === 2 && !gs.ring2Spent)
+    if (pAlive && hopReady) {
       const dx = wrapDelta(gs.ring.x - p.x, W)
       const dy = wrapDelta(gs.ring.y - p.y, H)
       if (dx * dx + dy * dy < 169) transform(gs)
@@ -408,6 +446,7 @@ export function step(gs, pad = {}) {
   }
 
   if (gs.era >= 2 && !gs.end) gs.stats.ticksEra2++
+  if (gs.era >= 3 && !gs.end) gs.stats.ticksEra3++
   return gs
 }
 
@@ -435,9 +474,10 @@ export function stateHash(gs) {
     put(h.state === 'enter' ? 0 : h.state === 'orbit' ? 1 : h.state === 'charge' ? 3 : h.state === 'cruise' ? 4 : 2)
     put(h.kind === 'charger' ? 1 : h.kind === 'saucer' ? 2 : 0)
     put(h.dir)
+    put(h.life === undefined ? -1 : h.life)
   }
-  put(gs.stats.kills); put(gs.stats.deaths); put(gs.stats.transforms); put(gs.stats.ticksEra2)
+  put(gs.stats.kills); put(gs.stats.deaths); put(gs.stats.transforms); put(gs.stats.ticksEra2); put(gs.stats.ticksEra3)
   put(gs.chain); put(gs.chainT); put(gs.nextExtra)
-  put(gs.won ? 1 : 0); put(gs.ringSpent ? 1 : 0)
+  put(gs.won ? 1 : 0); put(gs.ringSpent ? 1 : 0); put(gs.ring2Spent ? 1 : 0)
   return h >>> 0
 }
