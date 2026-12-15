@@ -292,6 +292,11 @@ const AdventureGame = () => {
                 // line reads the course as a coursed surface.
                 ctx.fillStyle = grout
                 ctx.fillRect(0, gy + 11, GW, 1)
+                // Vertical joints staggered half a flag per course (running
+                // bond, 16px pitch) — without them the courses read as ruled
+                // scanlines instead of flagstones (#7584 gap 1).
+                const jOff = ((gy / 12) % 2) * 8
+                for (let jx = jOff; jx < GW; jx += 16) ctx.fillRect(jx, gy, 1, 11)
             }
             for (let gy = 0; gy < GH; gy += 6) {
                 for (let gx = 0; gx < GW; gx += 6) {
@@ -343,6 +348,35 @@ const AdventureGame = () => {
                 }
                 ctx.fillStyle = wallBase
                 ctx.fillRect(wall.x, wall.y, wall.w, wall.h)
+                // Grain — the floor's speckle language on the stone (#7584
+                // gap 2): sparse 1px lit/dark pins seeded by room + wall
+                // geometry so every frame and screenshot agrees. Drawn before
+                // the inner light strip and the mortar ticks so both stay
+                // crisp on top of the grain.
+                const gSeed = room.id * 31 + 7
+                if (wall.w >= wall.h) {
+                    for (let gx = wall.x + 2; gx < wall.x + wall.w - 2; gx += 4) {
+                        const h = speckleHash(gSeed, gx, wall.y)
+                        if (h < 0.16) {
+                            ctx.fillStyle = wallLight
+                            ctx.fillRect(gx, wall.y + (((h * 97) % 3) | 0), 1, 1)
+                        } else if (h > 0.84) {
+                            ctx.fillStyle = tones.mortar
+                            ctx.fillRect(gx, wall.y + (((h * 53) % 3) | 0), 1, 1)
+                        }
+                    }
+                } else {
+                    for (let gy = wall.y + 2; gy < wall.y + wall.h - 2; gy += 4) {
+                        const h = speckleHash(gSeed, wall.x, gy)
+                        if (h < 0.16) {
+                            ctx.fillStyle = wallLight
+                            ctx.fillRect(wall.x + (((h * 97) % 3) | 0), gy, 1, 1)
+                        } else if (h > 0.84) {
+                            ctx.fillStyle = tones.mortar
+                            ctx.fillRect(wall.x + (((h * 53) % 3) | 0), gy, 1, 1)
+                        }
+                    }
+                }
                 ctx.fillStyle = wallLight
                 if (wall.w >= wall.h) {
                     // Horizontal wall — light along the side that faces the room
