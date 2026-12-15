@@ -12,9 +12,13 @@
 //                        re-formed groups pop in sequence: CHAINS
 //   the chain table    — chain n pays 10 × popped × CHAIN_TABLE[n]; the table
 //                        is pure pinned data (the check holds it literal)
-//   versus             — you and the CPU race two boards; no garbage is sent
-//                        yet (that is slice 2 — the README's honest gaps); a
-//                        blocked spawn tops that side out and ends the match
+//   the stone law      — slice 2, "the classic's teeth": a cleared chain sends
+//                        nuisance stone up through the floor of the opponent's
+//                        well; stone never pops on its own — it only moves when
+//                        a color pop touches it (README's honest gaps, item 1)
+//   versus             — you and the CPU race two boards; a blocked spawn tops
+//                        that side out and ends the match — and since slice 2
+//                        the stones can be the reason the spawn is blocked
 //   the demo board     — a scripted six-chain waterfall; the harness replays
 //                        DEMO_PLAN and proves the chain and the score ledger
 
@@ -28,6 +32,14 @@ export const PALETTE = 4 // slice 1: four jelly colors (the classic runs 4–6; 
 // classic's: ×1 base, doubling to ×64, then +32 a chain. The check holds
 // this array literal; a sim that computes it instead cannot pass.
 export const CHAIN_TABLE = [0, 1, 2, 4, 8, 16, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512]
+
+// ---- the nuisance law — PURE DATA, pinned literal ----------------------------
+// Slice 2: chain n sends GARBAGE_TABLE[n] stone to the opponent. Our table in
+// the classic's shape: ONE stone for a single clear (a careful seat can no
+// longer outlive the pressure), doubling to 32, +16 steps to the cap — a
+// 6-wide well swallows no more. The check holds this array literal.
+export const NUISANCE = 5
+export const GARBAGE_TABLE = [0, 1, 2, 4, 8, 16, 32, 48, 64]
 
 // ---- pacing (ticks @ 60 fps) ----------------------------------------------
 export const POP_AT = 4          // the law: 4+ of a kind pops
@@ -104,13 +116,15 @@ export function canFall(grid, pair) {
         && pair.r + 1 < ROWS && p.r + 1 < ROWS
 }
 
-// connected same-color groups of POP_AT+ (4-directional)
+// connected same-color groups of POP_AT+ (4-directional). Stone never seeds a
+// group and never joins one — the nuisance law: it pops only when a color pop
+// touches it (startPop), never on its own mass.
 export function findGroups(grid) {
     const seen = Array.from({ length: ROWS }, () => Array(COLS).fill(false))
     const groups = []
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
         const col = grid[r][c]
-        if (!col || seen[r][c]) continue
+        if (!col || col === NUISANCE || seen[r][c]) continue
         const stack = [[r, c]], group = []
         seen[r][c] = true
         while (stack.length) {
@@ -166,6 +180,8 @@ function makeSide(rng, grid = null) {
         score: 0,
         chain: 0,       // the chain in progress
         bestChain: 0,
+        incoming: 0,    // banked stone waiting to rise through this floor
+        sent: 0,        // stone this side has sent down the rails
         popCells: [],
         plan: null,     // the CPU's per-pair plan
         prev: { left: false, right: false, up: false, down: false, a: false },
@@ -396,25 +412,79 @@ function startPop(side, s, groups) {
     side.chain++
     side.popCells = []
     let popped = 0
+    const stones = []
+    const seenStone = new Set()
     for (const gr of groups) {
         popped += gr.cells.length
-        for (const [r, c] of gr.cells) side.popCells.push([r, c])
+        for (const [r, c] of gr.cells) {
+            side.popCells.push([r, c])
+            // the stone law: a nuisance orthogonally adjacent to a popping
+            // color pops with it — one touch, no stone-to-stone spread
+            for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const nr = r + dr, nc = c + dc
+                if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue
+                if (side.grid[nr][nc] !== NUISANCE) continue
+                const key = nr * COLS + nc
+                if (seenStone.has(key)) continue
+                seenStone.add(key)
+                stones.push([nr, nc])
+                side.popCells.push([nr, nc])
+            }
+        }
         side.score += 10 * gr.cells.length * CHAIN_TABLE[side.chain]
     }
     side.bestChain = Math.max(side.bestChain, side.chain)
-    emit(s, { t: 'pop', side: side === s.p ? 'p' : 'c', cells: side.popCells.map(([r, c]) => [r, c, side.grid[r][c]]), chain: side.chain, popped })
+    emit(s, { t: 'pop', side: side === s.p ? 'p' : 'c', cells: side.popCells.map(([r, c]) => [r, c, side.grid[r][c]]).filter(([, , col]) => col !== NUISANCE), chain: side.chain, popped, stones })
     if (side.chain >= 2) emit(s, { t: 'chain', side: side === s.p ? 'p' : 'c', chain: side.chain })
     side.phase = 'pop'
     side.phaseT = POP_TICKS
 }
 
+// the teeth: when a chain ends, send GARBAGE_TABLE[chain] stone to the other
+// side. The attract demo is a proof of chains, not of versus — it sends
+// nothing, so the scripted ledger and the draining well stay exactly as pinned.
+function sendGarbage(side, s) {
+    if (s.demo || side.chain < 1) return
+    const n = GARBAGE_TABLE[Math.min(side.chain, GARBAGE_TABLE.length - 1)]
+    const opp = side === s.p ? s.c : s.p
+    opp.incoming += n
+    side.sent += n
+    emit(s, { t: 'garbage', side: side === s.p ? 'p' : 'c', to: side === s.p ? 'c' : 'p', count: n, chain: side.chain })
+}
+
+// the rise: banked garbage lands between pairs — the lowest column takes each
+// stone, that column's stack is pushed one cell up, and the stone enters at
+// the floor. A full column refuses its share; when every column is full the
+// rest is spent — and the spawn law tops that side out a moment later.
+function landGarbage(side, s) {
+    if (side.incoming <= 0) return
+    const cells = []
+    let left = side.incoming
+    side.incoming = 0
+    while (left > 0) {
+        let bestC = -1, bestH = Infinity
+        for (let c = 0; c < COLS; c++) {
+            let h = 0
+            for (let r = ROWS - 1; r >= 0; r--) { if (side.grid[r][c]) h++; else break }
+            if (h < bestH) { bestH = h; bestC = c }
+        }
+        if (bestH >= ROWS) break // nowhere to rise — the rest is spent
+        for (let r = 0; r < ROWS - 1; r++) side.grid[r][bestC] = side.grid[r + 1][bestC]
+        side.grid[ROWS - 1][bestC] = NUISANCE
+        cells.push([ROWS - 1, bestC])
+        left--
+    }
+    if (cells.length) emit(s, { t: 'rise', side: side === s.p ? 'p' : 'c', cells, count: cells.length })
+}
+
 function afterSettle(side, s) {
     const groups = findGroups(side.grid)
-    if (!groups.length) { nextPair(side, s); return }
+    if (!groups.length) { sendGarbage(side, s); nextPair(side, s); return }
     startPop(side, s, groups)
 }
 
 function nextPair(side, s) {
+    landGarbage(side, s)
     side.pair = { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: side.next }
     side.next = side.pairCols()
     side.phase = 'spawn'
@@ -439,6 +509,7 @@ export function stateHash(s) {
     put(s.winner === 'p' ? 1 : s.winner === 'c' ? 2 : 0)
     for (const side of [s.p, s.c]) {
         put(side.score); put(side.chain); put(side.bestChain)
+        put(side.incoming); put(side.sent)
         put(side.phase === 'spawn' ? 1 : side.phase === 'fall' ? 2 : side.phase === 'land' ? 3 : side.phase === 'pop' ? 4 : side.phase === 'settle' ? 5 : 6)
         put(side.phaseT)
         for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) put(side.grid[r][c])

@@ -75,7 +75,9 @@ const ChainReactionGame = () => {
                     playSfx(`pop${Math.min(e.chain, 6)}`)
                     if (e.chain >= 2) playSfx('chain')
                     if (e.chain >= 4) playSfx('bigchain')
-                } else if (e.t === 'topout') playSfx('topout')
+                } else if (e.t === 'garbage') playSfx('send')
+                else if (e.t === 'rise') playSfx('stone')
+                else if (e.t === 'topout') playSfx('topout')
             }
         }
 
@@ -195,6 +197,7 @@ const ChainReactionGame = () => {
                         screen: screenRef.current, tick: s.tick, end: s.end || null, winner: s.winner,
                         pScore: s.p.score, cScore: s.c.score, phase: s.p.phase,
                         bestChain: s.p.bestChain, hash: stateHash(s),
+                        pIncoming: s.p.incoming, cIncoming: s.c.incoming, pSent: s.p.sent, cSent: s.c.sent,
                     } : { screen: screenRef.current }
                 },
                 start: () => startPlay(),
@@ -247,6 +250,7 @@ const ChainReactionGame = () => {
                 },
                 actions: [
                     { label: 'LOAD: DEMO WELL', run: () => { if (!gs) return 'no run'; for (const side of [gs.p, gs.c]) { side.grid = DEMO_ROWS.map((row) => row.split('').map((ch) => (ch === '.' ? 0 : Number(ch)))) } return 'demo well loaded' } },
+                    { label: 'SEND: 6 STONES TO CPU', run: () => { if (!gs) return 'no run'; gs.c.incoming += 6; return '6 stones banked under the CPU floor' } },
                     { label: 'WIN: TOP THE CPU', run: () => { if (!gs) return 'no run'; gs.end = 'topout'; gs.winner = 'p'; return 'p wins' } },
                 ],
             })
@@ -293,8 +297,8 @@ const ChainReactionGame = () => {
                         {finalInfo.winner === 'p' ? 'YOU OUTLAST THE CPU' : 'THE CPU OUTLASTS YOU'}
                     </h2>
                     <p className="text-lg">{String(finalInfo.pScore).padStart(7, '0')} — {String(finalInfo.cScore).padStart(7, '0')}</p>
-                    <p className="text-sm text-cyan-300/80 mb-4">best chain ×{finalInfo.bestChain}</p>
-                    <p className="text-sm text-indigo-100/80 mb-2">the nuisance comes in slice two — today, pure chains</p>
+                    <p className="text-sm text-cyan-30/80 mb-4">best chain ×{finalInfo.bestChain}</p>
+                    <p className="text-sm text-indigo-100/80 mb-2">the stone rose where the chains landed</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}

@@ -4,7 +4,7 @@
 // face that blinks and goes "o" when it pops, squash-and-stretch on landing,
 // a gravity slide, and a chain callout that scales up over the well.
 
-import { COLS, ROWS, POP_TICKS, SETTLE_TICKS } from './sim.js'
+import { COLS, ROWS, POP_TICKS, SETTLE_TICKS, NUISANCE } from './sim.js'
 
 export const CELL = 16
 export const BOARD_W = COLS * CELL   // 96
@@ -19,6 +19,7 @@ export const RAMPS = [
     ['#a4ffb0', '#34c848', '#177a2e'], // 2 G — the ears
     ['#9adcff', '#2e8ce8', '#174e96'], // 3 B — the drop tip
     ['#ffec9e', '#f8c820', '#a8820e'], // 4 Y — the crown
+    ['#efeaf8', '#b0a8cc', '#6e6690'], // 5 STONE — the nuisance: no crest, no gloss
 ]
 
 export function makeFx() {
@@ -33,6 +34,7 @@ export function makeFx() {
         squash: { p: 0, c: 0 },
         popFlash: { p: 0, c: 0 },
         falls: { p: [], c: [] },
+        rise: { p: [], c: [] },   // stone sliding up through the floor
         shake: 0,
         ko: { p: false, c: false },
         blink: 0,
@@ -54,11 +56,23 @@ export function fxEvent(fx, e) {
                 fx.parts.push({ x, y, vx: Math.cos(a) * (0.8 + Math.random()), vy: Math.sin(a) * (0.8 + Math.random()) - 0.6, ttl: 14 + Math.floor(Math.random() * 10), col, g: 0.07 })
             }
         }
+        for (const [r, c] of e.stones || []) {
+            const x = (e.side === 'p' ? P_X : C_X) + c * CELL + CELL / 2
+            const y = BOARD_Y + r * CELL + CELL / 2
+            for (let i = 0; i < 5; i++) {
+                const a = (i / 5) * Math.PI * 2 + Math.random()
+                fx.parts.push({ x, y, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6 - 0.3, ttl: 12 + Math.floor(Math.random() * 8), col: NUISANCE, g: 0.09 })
+            }
+        }
         if (e.chain >= 2) {
             fx.callout = { text: `CHAIN ×${e.chain}!`, t: 64, col: e.chain >= 4 ? '#ffd83c' : '#7ce8ff' }
         }
     } else if (e.t === 'settle') {
         fx.falls[e.side] = e.falls.map((f) => ({ ...f, t: SETTLE_TICKS }))
+    } else if (e.t === 'rise') {
+        // the well heaves: stone slides up through the floor, and the frame rings
+        fx.rise[e.side] = e.cells.map(([r, c]) => ({ r, c, t: SETTLE_TICKS }))
+        fx.shake = Math.max(fx.shake, 2 + Math.min(e.count, 6))
     } else if (e.t === 'topout') {
         fx.ko[e.side] = true
         fx.shake = Math.max(fx.shake, 10)
@@ -75,7 +89,10 @@ export function tickFx(fx) {
     if (fx.popFlash.c > 0) fx.popFlash.c--
     if (fx.shake > 0) fx.shake--
     if (fx.callout) { fx.callout.t--; if (fx.callout.t <= 0) fx.callout = null }
-    for (const side of ['p', 'c']) fx.falls[side] = fx.falls[side].filter((f) => --f.t > 0)
+    for (const side of ['p', 'c']) {
+        fx.falls[side] = fx.falls[side].filter((f) => --f.t > 0)
+        fx.rise[side] = fx.rise[side].filter((f) => --f.t > 0)
+    }
     fx.parts = fx.parts.filter((q) => q.ttl > 0)
     for (const q of fx.parts) { q.x += q.vx; q.y += q.vy; q.vy += q.g; q.ttl-- }
     for (const st of fx.stars) { st.y -= st.s; if (st.y < 0) { st.y = 256; st.x = Math.random() * 320 } }
@@ -100,14 +117,25 @@ function drawBlob(ctx, x, y, col, opts = {}) {
     roundBlob(ctx, -s / 2, -s / 2 + 1, s, s, 5)
     ctx.fillStyle = base
     roundBlob(ctx, -s / 2, -s / 2, s, s - 1, 5)
-    // gloss
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'
-    ctx.beginPath()
-    ctx.ellipse(-s / 5, -s / 3.4, s / 5, s / 8, -0.5, 0, Math.PI * 2)
-    ctx.fill()
-    // the crest — each color's own silhouette (our cast, not the original's)
+    if (col === NUISANCE) {
+        // the stone: matte, cracked, no gloss — it came up from the deep
+        ctx.strokeStyle = dark
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(-s / 4, -s / 6); ctx.lineTo(-s / 8, s / 12); ctx.lineTo(-s / 4, s / 4)
+        ctx.stroke()
+    } else {
+        // gloss
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'
+        ctx.beginPath()
+        ctx.ellipse(-s / 5, -s / 3.4, s / 5, s / 8, -0.5, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    // the crest — each color's own silhouette (our cast, not the original's);
+    // the stone wears no crest at all
     ctx.fillStyle = base
-    if (col === 1) { tri(ctx, 0, -s / 2 - 4, 3.4, 5) }            // R: one fin
+    if (col === NUISANCE) { /* none */ }
+    else if (col === 1) { tri(ctx, 0, -s / 2 - 4, 3.4, 5) }            // R: one fin
     else if (col === 2) { dot(ctx, -3.4, -s / 2 - 1.6, 2.4); dot(ctx, 3.4, -s / 2 - 1.6, 2.4) } // G: two ears
     else if (col === 3) { tri(ctx, 0, -s / 2 - 4.6, 2.6, 5.6); dot(ctx, 0, -s / 2 - 5.6, 1.7) } // B: drop tip
     else { for (let i = -1; i <= 1; i++) tri(ctx, i * 4, -s / 2 - 3, 2.2, 4) } // Y: three-spike crown
@@ -131,6 +159,16 @@ function drawBlob(ctx, x, y, col, opts = {}) {
         ctx.strokeStyle = '#20142a'; ctx.lineWidth = 1.2
         ctx.beginPath(); ctx.moveTo(-ex - 1.6, ey); ctx.lineTo(-ex + 1.6, ey)
         ctx.moveTo(ex - 1.6, ey); ctx.lineTo(ex + 1.6, ey); ctx.stroke()
+    } else if (col === NUISANCE) {
+        // the stone: heavy lids and a flat mouth — it has nowhere to go
+        ctx.strokeStyle = '#3a3452'; ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(-ex - 1.8, ey - 1); ctx.lineTo(-ex + 1.8, ey - 1)
+        ctx.moveTo(ex - 1.8, ey - 1); ctx.lineTo(ex + 1.8, ey - 1)
+        ctx.moveTo(-2.2, 3.4); ctx.lineTo(2.2, 3.4)
+        ctx.stroke()
+        ctx.fillStyle = '#3a3452'
+        dot(ctx, -ex, ey + 0.9, 0.9); dot(ctx, ex, ey + 0.9, 0.9)
     } else {
         ctx.fillStyle = '#fff'
         dot(ctx, -ex, ey, 2.2); dot(ctx, ex, ey, 2.2)
@@ -249,15 +287,18 @@ function paintWell(ctx, s, fx, side, x0) {
     ctx.fillStyle = glow
     ctx.fillRect(x0, BOARD_Y + BOARD_H - 26, BOARD_W, 26)
 
-    // settled blobs (+ the gravity slide)
+    // settled blobs (+ the gravity slide, + the stone rising through the floor)
     const falls = fx.falls[side]
+    const rises = fx.rise[side]
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
         const col = board.grid[r][c]
         if (!col) continue
         const popping = board.phase === 'pop' && board.popCells.some(([pr, pc]) => pr === r && pc === c)
         if (popping) continue // drawn in the pop pass (swell + flash)
         const f = falls.find((q) => q.r === r && q.c === c)
-        const slideY = f ? (f.from - f.r) * CELL * (f.t / SETTLE_TICKS) : 0
+        const rf = rises.find((q) => q.r === r && q.c === c)
+        const slideY = rf ? CELL * (rf.t / SETTLE_TICKS)
+            : f ? (f.from - f.r) * CELL * (f.t / SETTLE_TICKS) : 0
         drawBlob(ctx, x0 + c * CELL + 1, BOARD_Y + r * CELL + 1, col, {
             squash: fx.squash[side] && r >= ROWS - 2 ? fx.squash[side] : 0,
             ko, blink: fx.blink > 0 && !ko, slideY,
@@ -297,5 +338,18 @@ function paintWell(ctx, s, fx, side, x0) {
         ctx.fillStyle = '#ff5a6e'
         ctx.fillText('KO!', x0 + BOARD_W / 2, BOARD_Y + BOARD_H / 2)
         ctx.textAlign = 'left'
+    }
+    // the incoming tide — banked stone waiting under the floor, pulsing
+    if (board.incoming > 0 && !ko) {
+        const pulse = 0.55 + 0.45 * Math.sin(fx.t * 0.15)
+        ctx.globalAlpha = pulse
+        const [, sbase] = RAMPS[NUISANCE]
+        ctx.fillStyle = sbase
+        const n = Math.min(board.incoming, 5)
+        for (let i = 0; i < n; i++) dot(ctx, x0 + 8 + i * 8, BOARD_Y + BOARD_H + 11, 2.6)
+        ctx.font = 'bold 9px "Courier New", monospace'
+        ctx.fillStyle = '#cfc8e8'
+        ctx.fillText(`×${board.incoming}`, x0 + 12 + n * 8, BOARD_Y + BOARD_H + 14)
+        ctx.globalAlpha = 1
     }
 }
