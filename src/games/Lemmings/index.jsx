@@ -530,6 +530,8 @@ const LemGame = () => {
         }
 
         // ---------- painter ----------
+        // #7704: the sky band is built once per mount and blitted each frame
+        let skyLayer = null
         const paint = () => {
             // #5386 screen shake: translate the whole frame keyed on the WORLD
             // tick, so replays and lite captures shake identically. Cosmetic only.
@@ -539,50 +541,76 @@ const LemGame = () => {
                 const a = shake.amp * (shake.t / 22)
                 ctx.translate(Math.round(Math.sin(gs.tick * 1.9) * a), Math.round(Math.cos(gs.tick * 2.3) * a))
             }
-            // sky: full-canvas gradient, a sun, parallax ridges and fluffy
-            // clouds — all drawn behind the rock. The Amiga original sells
-            // depth with layered hills and a bright sky; a flat fill reads as
-            // a test fixture.
-            const sky = ctx.createLinearGradient(0, 0, 0, CH)
-            sky.addColorStop(0, '#3f8fca')
-            sky.addColorStop(0.5, '#7ec8e3')
-            sky.addColorStop(1, '#cdeaf4')
-            ctx.fillStyle = sky
-            ctx.fillRect(0, 0, CW, CH)
-            ctx.fillStyle = 'rgba(255,252,235,0.30)'
-            ctx.beginPath(); ctx.arc(322, 44, 30, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = 'rgba(255,252,235,0.9)'
-            ctx.beginPath(); ctx.arc(322, 44, 15, 0, Math.PI * 2); ctx.fill()
-            const ridge = (base, amp, col) => {
-                ctx.fillStyle = col
-                ctx.beginPath()
-                ctx.moveTo(0, CH)
-                for (let x = 0; x <= CW; x += 12) {
-                    const y = base + Math.sin(x * 0.045 + base) * amp + Math.sin(x * 0.017) * amp * 0.6
-                    ctx.lineTo(x, y)
+            // #7704 the sky speaks pixel — the sameness test's answer (#7548):
+            // a banded gradient with chunky 2x2 ordered dither between the
+            // stops, a stepped pixel sun inside a dithered halo, quantised 2px
+            // ridge columns and rect-row cloud puffs. The Amiga's own language,
+            // and a sky no other title on the shelf wears; built once into an
+            // offscreen layer — a pure function of position, so replays and
+            // lite captures paint identically, and the frame pays one
+            // drawImage for the whole band.
+            const buildSky = () => {
+                const c = document.createElement('canvas')
+                c.width = CW; c.height = CH
+                const g = c.getContext('2d')
+                const BANDS = ['#3f8fca', '#5ba6d6', '#7ec8e3', '#a6dced', '#cdeaf4']
+                const BAYER = [[0, 2], [3, 1]]
+                const img = g.createImageData(CW, CH)
+                const rgb = BANDS.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)])
+                for (let y = 0; y < CH; y++) {
+                    const t = (y / (CH - 1)) * (BANDS.length - 1)
+                    const i = Math.min(BANDS.length - 2, Math.floor(t))
+                    const frac = t - i
+                    for (let x = 0; x < CW; x++) {
+                        const k = Math.min(BANDS.length - 1, i + (frac > BAYER[x & 1][y & 1] / 4 ? 1 : 0))
+                        const [r, gg, b] = rgb[k]
+                        const o = (y * CW + x) * 4
+                        img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = b; img.data[o + 3] = 255
+                    }
                 }
-                ctx.lineTo(CW, CH); ctx.closePath(); ctx.fill()
+                g.putImageData(img, 0, 0)
+                // sun: a stepped pixel disc; halo: the same walk at r=30 as a
+                // checker dither, so the light reads as pixels, not a glow
+                const disc = (r, col, dither) => {
+                    g.fillStyle = col
+                    for (let dy = -r; dy <= r; dy++) {
+                        const dx = Math.floor(Math.sqrt(r * r - dy * dy))
+                        if (dither) {
+                            for (let x = 322 - dx; x <= 322 + dx; x++) if ((x + dy) & 1) g.fillRect(x, 44 + dy, 1, 1)
+                        } else g.fillRect(322 - dx, 44 + dy, dx * 2 + 1, 1)
+                    }
+                }
+                disc(30, 'rgba(255,252,235,0.30)', true)
+                disc(15, '#fffce8', false)
+                // ridges: 2px stepped columns — a silhouette, not a curve
+                const ridge = (base, amp, col) => {
+                    g.fillStyle = col
+                    for (let x = 0; x < CW; x += 2) {
+                        const y = Math.round(base + Math.sin(x * 0.045 + base) * amp + Math.sin(x * 0.017) * amp * 0.6)
+                        g.fillRect(x, y, 2, CH - y)
+                    }
+                }
+                ridge(150, 11, 'rgba(120,160,168,0.5)')
+                ridge(168, 13, 'rgba(84,126,136,0.65)')
+                // clouds: rect-row puffs — quantised row stacks (a pixel
+                // ellipse), two-tone with one bright highlight on the lobe
+                const puff = (cx, cy, s) => {
+                    const lobe = (ox, oy, w, h, col) => {
+                        g.fillStyle = col
+                        for (let dy = -h; dy <= h; dy++) {
+                            const ww = Math.max(1, Math.round(w * Math.sqrt(Math.max(0, 1 - (dy * dy) / (h * h)))))
+                            g.fillRect(Math.round(cx + ox - ww), Math.round(cy + oy + dy), ww * 2, 1)
+                        }
+                    }
+                    for (const [dx, dy, w, h] of [[-13, 2.6, 25, 8], [3, -2.2, 21, 9], [-1, 4.6, 29, 7]]) lobe(dx * s, dy * s + 1, w * s, h * s, 'rgba(183,200,212,0.80)')
+                    for (const [dx, dy, w, h] of [[-13, 2, 24, 8], [3, -3, 20, 9], [-1, 4, 28, 7]]) lobe(dx * s, dy * s, w * s, h * s, 'rgba(255,255,255,0.92)')
+                    lobe(2 * s, -3.5 * s, 8 * s, 3 * s, '#ffffff')
+                }
+                puff(86, 54, 1); puff(214, 84, 1.25); puff(300, 96, 0.9)
+                return c
             }
-            ridge(150, 11, 'rgba(120,160,168,0.5)')
-            ridge(168, 13, 'rgba(84,126,136,0.65)')
-            const cloud = (cx, cy, s) => {
-                // two-tone lit puff — crisp RETRO flat edges, still a pure
-                // function of (cx, cy, s): a pale blue-grey base drawn a touch
-                // lower, then the white top, then one small bright highlight
-                // on the main lobe. No gradients — the era's language is
-                // crisp shapes, and everything else in the painter does the same.
-                ctx.fillStyle = 'rgba(183,200,212,0.80)'
-                for (const [dx, dy, w, h] of [[-13, 2.6, 25, 8], [3, -2.2, 21, 9], [-1, 4.6, 29, 7]]) {
-                    ctx.beginPath(); ctx.ellipse(cx + dx * s, cy + dy * s, w * s, h * s, 0, 0, Math.PI * 2); ctx.fill()
-                }
-                ctx.fillStyle = 'rgba(255,255,255,0.92)'
-                for (const [dx, dy, w, h] of [[-13, 2, 24, 8], [3, -3, 20, 9], [-1, 4, 28, 7]]) {
-                    ctx.beginPath(); ctx.ellipse(cx + dx * s, cy + dy * s, w * s, h * s, 0, 0, Math.PI * 2); ctx.fill()
-                }
-                ctx.fillStyle = 'rgba(255,255,255,1)'
-                ctx.beginPath(); ctx.ellipse(cx + 2 * s, cy - 3.5 * s, 8 * s, 3.2 * s, 0, 0, Math.PI * 2); ctx.fill()
-            }
-            cloud(86, 54, 1); cloud(214, 84, 1.25); cloud(300, 96, 0.9)
+            if (!skyLayer) skyLayer = buildSky()
+            ctx.drawImage(skyLayer, 0, 0)
 
             // #5077 VOLUME: per-column surface row, so a dirt tile knows how
             // deep it sits. The interior darkens with depth (light dies in
