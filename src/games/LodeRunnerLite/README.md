@@ -18,7 +18,11 @@ running 60 → 39 luminance-sum, bed and head joints a shade darker, a
 catch-light top edge and shadowed bed/side edge per block so laid stone
 survives the upscale — while every pixel stays at-or-darker than the navy,
 so the gold, the grey ropes and ladders and the aqua runner stay the only
-bright things in the room. The floor is warm brick strata that darken with
+bright things in the room. The edge columns and head wall carry the **same
+laid-course grammar** as the hall wall — staggered courses, bed and head
+joints, catch-light tops, chisel pits — in lit cool stone (#7771), so one
+room reads as one masonry at two depths: shadowed navy behind, dressed
+stone in front. The floor is warm brick strata that darken with
 depth; holes are torn brick with regrown chunks. The cast is the original's:
 aqua runner, orange guards, the wing guard's kit at #1949. HUD is the vault
 plate — VAULT / GOLD / LIVES in amber on black. No scanlines, no glow, no

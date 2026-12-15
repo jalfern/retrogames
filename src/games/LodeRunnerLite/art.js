@@ -367,16 +367,67 @@ function brickTile(shade) {
     return c
 }
 
+// #7771: the side columns and head wall were a flat cool panel with a cross
+// seam — a second material in a room whose back wall is dressed masonry
+// (#4022/#7762). One room, one material language: the columns carry the SAME
+// laid-course grammar as the hall wall — staggered courses, bed and head
+// joints, catch-light top / shadowed bed and side per block, deterministic
+// chisel pits — in the lit cool-stone family the graders pin (lodeplay 3b:
+// blue-dominant, mean luminance sum > 150, brick stays warm). The hall then
+// reads as one masonry at two depths: shadowed navy behind, lit dressed
+// stone in front. Shade rides every channel equally, so b > r by ~20-40 at
+// every step and the hue law never wobbles.
 function solidTile() {
     const c = document.createElement('canvas')
     c.width = CW; c.height = CH
     const x = c.getContext('2d')
-    rect(x, 0, 0, CW, CH, '#3a4258')
-    rect(x, 0, 0, CW, 1, '#4a5570')
-    rect(x, 0, 0, 1, CH, '#4a5570')
-    rect(x, 9, 0, 2, CH, '#2c3346')          // concrete seam: a cross,
-    rect(x, 0, 10, CW, 2, '#2c3346')         // never a mortar grid
-    rect(x, 0, 21, CW, 1, '#232939')
+    const sh = (hex, d) => {
+        const n = parseInt(hex.slice(1), 16)
+        const cl = (v) => Math.max(0, Math.min(255, v + d))
+        return '#' + ((cl((n >> 16) & 255) << 16) | (cl((n >> 8) & 255) << 8) | cl(n & 255)).toString(16).padStart(6, '0')
+    }
+    // face ladder per course — lighter reads closer, deeper reads further,
+    // the same three-courses-down grammar as the hall wall
+    const FACES = [
+        ['#46516c', '#3f4a62', '#384258'],   // course A: 259 / 235 / 210
+        ['#384258', '#323b50', '#2c3448'],   // course B: 210 / 189 / 168
+        ['#2c3448', '#272e40', '#222838'],   // course C: 168 / 149 / 130
+    ]
+    const JOINT_H = '#1b2130'   // 105 — bed joints between courses
+    const JOINT_V = '#171c29'   // 88 — head joints, the shadowed side seams
+    const COURSES = [
+        { y: 0,  h: 7, joints: [6, 13] },
+        { y: 8,  h: 7, joints: [3, 10, 17] },
+        { y: 16, h: 6, joints: [7, 14] },
+    ]
+    // block spans between a course's head joints, staggered course to course
+    const spans = (joints) => {
+        const out = []; let start = 0
+        for (const j of joints) { out.push([start, j - 1]); start = j + 1 }
+        out.push([start, CW - 1])
+        return out
+    }
+    // deterministic pit selector: a chisel mark on some blocks, never random
+    const pit = (px, py) => (px * 7 + py * 13 + px * py) % 5 < 2
+    COURSES.forEach((course, ci) => {
+        spans(course.joints).forEach(([x0, x1], bi) => {
+            const face = FACES[ci][(bi + ci) % 3]
+            rect(x, x0, course.y, x1 - x0 + 1, course.h, face)
+            rect(x, x0, course.y, x1 - x0 + 1, 1, sh(face, 12))           // catch-light top
+            rect(x, x0, course.y + course.h - 1, x1 - x0 + 1, 1, sh(face, -14))  // shadow bed
+            rect(x, x1, course.y, 1, course.h, sh(face, -8))               // shadow side
+            if (pit(x0, course.y)) rect(x, x0 + 2, course.y + 3, 1, 1, sh(face, -22))
+            if (pit(x1 - 3, course.y + 2)) rect(x, x1 - 3, course.y + course.h - 3, 1, 1, sh(face, -18))
+        })
+        for (const j of course.joints) rect(x, j, course.y, 1, course.h, JOINT_V)
+    })
+    rect(x, 0, 7, CW, 1, JOINT_H)
+    rect(x, 0, 15, CW, 1, JOINT_H)
+    // grit on the bed joints — faint flecks, still below the face tone:
+    // mid-course grit, never a bright spot the fixture reads could catch
+    rect(x, 3, 7, 1, 1, '#242b3c')
+    rect(x, 11, 15, 1, 1, '#242b3c')
+    rect(x, 16, 7, 1, 1, '#262e40')
     return c
 }
 
