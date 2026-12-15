@@ -71,6 +71,17 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   chain). The frame reads the sim's own `b.spd` — speed lines against the
   heading, the core heating toward the game's flame tone, wings at double
   time past half.
+- **The clock prices waiting (#7607).** The stall law has two clocks:
+  Blubba's budget taxes the cave, and the pilot's own holds carry the same
+  price. `gs.progressT` is the cave clock of the last trap, pop or flame
+  kill; a cave silent for `CFG.stallTicks` (600) with nothing trapped
+  waiting to pop has its engage guards limit-cycled into holding (measured:
+  L7 held the corner 6300 t after one opening pop — the same room clears in
+  720 t once the hunt commits), so tactic 6a yields the hold guards and
+  commits: BFS to the nearest walker's row, landing on the stand cell with
+  the best projected clearance (the drop-guard's own linear patrol
+  projection, never the head cell, ≥ 20 px of it). Thinking is never priced
+  — thinking traps.
 - **Water** (caves 31–40, 51–70): walkers crossing a water row become **snails**
   (slow, still trappable); leaving water reverts them.
 - **Monsta — the switcher** (#7605). The original's most recognizable ground
@@ -104,7 +115,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (128 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (129 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -151,9 +162,17 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   (the 169k run earns 8 onesUps and the cap eats 3: 3 + 5 = 8 deaths, ending at
   0 — the cap tracking replays the sim's own `min(maxLives, lives+1)` rule),
   surviving the lives-1 slack;
+- the **stall price** (#7607): on seed 0, no attempt in a cave whose LIVE
+  roster is all walkers holds silent past 6000 t (no trap, pop or flameKill)
+  while Blubba lives. The pin reads the law's own clock (`gs.progressT`) and
+  scopes to the roster tactic 6 owns — floaters (#7315) and bosses (#7321)
+  keep their own engagement clocks. Measured: the old law holds 7174 t on
+  L21 (all walkers), the priced law 5294 t (L7's residual climb); the bound
+  sits between the two on a deterministic run, and this pin is the ONLY
+  check the old law fails;
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
 - a testbed win-path that chains all 100 caves through their doors;
-- 18 mutants (trapped enemies never escape, door opens while enemies live,
+- 19 mutants (trapped enemies never escape, door opens while enemies live,
   chain pay never escalates, lightning clears Blubba, the Blubba clock runs
   during chains, bubbles stick to the side walls, ceiling bubbles stop
   drifting, Blubba outruns the green power, the Blubba ramp outruns the green
@@ -161,8 +180,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   reverts to the anti-proportional ramp, the boss gets no trap-cycle
   allowance, the floater hunt predicts the sweep on the wrong period, the
   rage burst never cools, the rage burst cools instantly, fruit decay never
-  steps down, monsta never switches, monsta outruns the fairness band) that
-  **must** turn the suite red.
+  steps down, monsta never switches, monsta outruns the fairness band, the
+  clock never prices waiting (#7607)) that **must** turn the suite red.
 
 ## Honest gaps / deviations (flagged for Jon)
 
@@ -281,6 +300,28 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    ballistic window), and the pop survival tail (a rollout that stopped AT
    the pop event priced a pop-then-die jump a clean win — the L4 tArr-2475
    death). The tactic itself is proven and pinned.
+   **#7607 priced the hold-out stall** — the ceiling's third wall, and the
+   one Blubba's clock could not see: tactic 6's engage limit-cycled on
+   walker caves (the pilot shadows the walker's column, the drop-guard
+   always threatened, the fire window never opens cross-row — L7 held the
+   corner 6300 t after one opening pop while the budget ran out; the same
+   room clears in 720 t once the hunt commits). The fix is the pilot-side
+   half of the stall law: `gs.progressT` (the cave clock of the last
+   trap/pop/flameKill) + `CFG.stallTicks` (600) + tactic 6a's priced commit
+   (rules above). Measured on seed 0: **21 clears / 10 deaths** (was 13),
+   score 206575 (was 194450), run length **78982 t** (was 116012); the old
+   law's worst walker-cave silence was **7174 t on L21** (zenchan×3 +
+   tongling×2), the priced law's is 5294 t. Two residuals keep the pin's
+   bound at 6000 t instead of 3× the price, and they name the next stage:
+   L7's climb (the commit's jump reaches the row's height — y 168 against
+   row 11's 184 — misses the landing and drops back to the floor; steer's
+   shared jump timing, plus the best-clearance cell pick can land the pilot
+   far from a cornered walker, outside the |dx| < 130 fire range) and the
+   mixed-roster flip-flop (L15: two walkers on opposite sides swap the
+   nearest target every tick, the commit target flips with it and the pilot
+   freezes between them — 6351 t, though the cave still clears). Floater and
+   boss caves keep their own clocks (#7315/#7321) — the pin scopes to
+   all-walker rosters for exactly that reason.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
@@ -312,8 +353,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 95 checks
-npm run bobcheck -- --mutate  # + 18 mutants that must die
+npm run bobcheck            # Node, 129 checks
+npm run bobcheck -- --mutate  # + 19 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob

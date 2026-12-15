@@ -1083,6 +1083,46 @@ export function decide(gs, idx = 0) {
             else { inp.left = true; inp.fire = true }
             return inp
         }
+        // 6a) THE CLOCK PRICES WAITING (#7607): the linger clock punishes
+        // stalling — the pilot's own holds carry the same price. progressT is
+        // the cave clock of the last trap/pop; a cave silent for stallTicks
+        // has its engage guards limit-cycled into holding (the measured wall:
+        // L7 held the left corner 6300t after one opening pop while the
+        // budget ran out — the same room clears in 720t once the hunt
+        // commits). When the price bites — nothing trapped waiting to pop
+        // (tactic 3 owns those), the door shut (tactic 5 returned earlier) —
+        // the hold guards yield: commit to the nearest walker's row by BFS,
+        // landing on the stand cell with the best projected clearance (the
+        // drop guard's own linear patrol projection, never its head cell).
+        // The dodge rollout owns anything closing after the landing; a held
+        // row at zero budget is a death row, and the priced risk is the
+        // arcade's own answer. Thinking is never priced — thinking traps.
+        if (e.state === 'walk' && targetRow !== pr
+            && !gs.bubbles.some((b) => b.trapped)
+            && gs.levelT - gs.progressT >= CFG.stallTicks) {
+            let bestC = -1, bestClear = -1
+            for (let c = 0; c < COLS; c++) {
+                if (!stand(gs.lv, targetRow, c)) continue
+                const cx = c * CELL + 8
+                if (Math.abs(cx - e.x) < 34) continue // never the head cell (the shuffle lesson)
+                let clear = Infinity
+                for (const w of free) {
+                    if (w.state !== 'walk' || !w.span || w.span.row !== targetRow) continue
+                    // the same patrol speeds the drop-guard projects (#7605's
+                    // monsta rides monstaSpd while hot — the price sees them too)
+                    let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                    if (w.snail) sp = 0.3
+                    sp *= w.angry ? CFG.angryMul : 1
+                    clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - cx))
+                }
+                if (clear > bestClear) { bestClear = clear; bestC = c }
+            }
+            // the landing must actually be clear: a cell a walker owns at the
+            // projection tick is a death, not a commit (#7607's first cut
+            // measured the band — contact kills at |dx|<14, so 20 is the
+            // band plus slack). No clear cell → the old guards stand.
+            if (bestC >= 0 && bestClear >= 20) { steer(gs, p, pr, pc, targetRow, bestC, inp); return inp }
+        }
         const tc = clamp(Math.floor(e.x / CELL), 0, COLS - 1)
         if (targetRow > pr) {
             // enemy UNDER: contact kills at |dx|<14, and BFS re-picks the

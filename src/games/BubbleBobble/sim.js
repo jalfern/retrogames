@@ -94,6 +94,14 @@ export const CFG = {
     hurryTicks: 300,
     extraLife: 20000, maxLives: 6,
     bossHp: 3, bossHitPts: 500, bossDiveSpd: 1.8,
+    // The clock prices waiting (#7607): the linger clock punishes stalling —
+    // and the pilot's own holds must carry the same price. progressT is the
+    // cave clock of the last trap or pop; a cave silent for stallTicks is a
+    // cave whose engage guards have limit-cycled into holding (the measured
+    // wall: L7 held the corner 6300t after its opening pop — the same room
+    // clears in 720t once the hunt commits). The planner's priced commit
+    // reads this; thinking is never priced, because thinking traps.
+    stallTicks: 600,
 }
 
 // The shop catalog (#7378 bullet 1). Costs are tuned against the door grant
@@ -133,7 +141,7 @@ export function makeGame(seed = 0, { players = 1 } = {}) {
         seed, playersN: Math.max(1, Math.min(2, players)),
         tick: 0, score: 0, lives: 3, level: 0, chain: 0, letterProg: 0,
         kills: 0, end: null, events: [], _nextId: 1, upTo: CFG.extraLife,
-        levelPhase: 'play', phaseT: 0, levelT: 0, lingerT: 0, blubbaWarned: false, blubbaHeated: false, bubbleSeq: 0,
+        levelPhase: 'play', phaseT: 0, levelT: 0, lingerT: 0, progressT: 0, blubbaWarned: false, blubbaHeated: false, bubbleSeq: 0,
         // The shop wallet (#7378 bullet 1): a SEPARATE currency from score,
         // paid on the door as a non-'score' event, so the run ledger's pins
         // never see it. The pending flags are the shop's order slip —
@@ -165,6 +173,7 @@ export function startLevel(gs, level) {
     // depends on the global tick: the cave a player (or the census pilot)
     // walks into is the cave its tactics were proven against, every time.
     gs.levelT = 0
+    gs.progressT = 0 // the clock prices waiting (#7607): every entry starts silent
     gs.lingerT = 0
     gs.bubbles = []
     gs.items = []
@@ -296,6 +305,7 @@ function popTrapped(gs, b, byFlame) {
     if (!e || e.state !== 'trap') return
     gs.enemies = gs.enemies.filter((x) => x.id !== e.id)
     gs.kills++
+    gs.progressT = gs.levelT // a pop is progress — the stall price resets (#7607)
     if (byFlame) {
         addScore(gs, CFG.flamePts, { kind: 'flameKill' })
         gs.events.push({ type: 'flameKill', x: e.x, y: e.y, pts: CFG.flamePts })
@@ -416,6 +426,7 @@ function updateBubbles(gs) {
                         e.state = 'trap'
                         e.trapT = 0
                         e.angryPrev = e.angry
+                        gs.progressT = gs.levelT // a trap is progress too (#7607)
                         gs.events.push({ type: 'trap', id: e.id, kind: e.kind, x: e.x, y: e.y })
                     }
                     break
