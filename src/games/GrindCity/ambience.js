@@ -133,3 +133,39 @@ export const ROAD_OUT = 63.5
 // palette for the little people + cars — sun-faded street colors, original
 export const LIFE_HUES = [0xd76a3c, 0x3c86d7, 0x58b368, 0xb04f9e, 0xe0c04a, 0x7d6be0]
 export const CAR_HUES = [0xc94f4f, 0x4f7fc9, 0xe0ddcf, 0x40a08c, 0xd78a2e, 0x6a6f7e]
+
+// #7817 slice 4 — THE EAST DISTRICT wears harbour haze: the port the plaza
+// grew away from. Pure data (Node-safe, like the rest of this file): the look
+// layer in art.js reads it to grade sky/fog/sun/IBL and to tint the district's
+// poured concrete. The plaza's own numbers live in index.jsx/art.js defaults —
+// this block only ever describes the SECOND park, so a missing stage simply
+// never reads it.
+//   sky rows are [t, css] top→bottom, same shape as art.SKY_GRAD;
+//   the footprint MIRRORS PARK2 — slice 2 (#7815) owns the authoritative
+//   geometry, and if the shape moves, this one constant follows it.
+export const EAST_LOOK = {
+    key: 'east',
+    parkKey: 'east-district',          // the stage field slice 1 sets to bind
+    // steel zenith → sea-smoke → grey-green haze band → sodium-dust horizon:
+    // the plaza's clean blue-and-sand ladder, curdled by marine layer
+    sky: [
+        [0, '#3a5a78'],
+        [0.45, '#7d95a8'],
+        [0.75, '#b8c2c4'],
+        [1, '#d8c9a8'],
+    ],
+    sunSkyCol: '#e9d8a8',              // the disc, dimmed through the haze
+    glowTint: 0xc9b78c,                // the glow plane's material tint (plaza: white)
+    fog: { color: 0xbcc8ca, near: 42, far: 165 },   // pulled in, colder
+    envIntensity: 0.34,                // overcast: a flatter IBL than the plaza's 0.5
+    sunTint: 0xd9c69a, sunIntensity: 2.3,           // sodium through marine haze
+    hemiSky: 0xa8bcc8, hemiGround: 0x6f6a5c, hemiIntensity: 1.1,
+    // the district footprint (x 56–104, z −48..48 — east of the ring road)
+    footprint: { x0: 56, x1: 104, z0: -48, z1: 48 },
+    // poured-marine concrete: cool grey-green where the plaza is sun-baked warm
+    concrete: { r: 0.80, g: 0.81, b: 0.79 },
+    // the drained canal trench reads damp and dark
+    canal: { z0: -3.5, z1: -0.5, darken: 0.72 },
+    // the loading-dock aprons read oil-stained
+    docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.86 },
+}

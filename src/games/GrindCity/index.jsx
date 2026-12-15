@@ -21,7 +21,7 @@ import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -636,7 +636,18 @@ const GrindCityGame = () => {
         sun.shadow.camera.left = -60; sun.shadow.camera.right = 60
         sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60
         scene.add(sun)
-        scene.add(new THREE.HemisphereLight(0xcfe2f5, 0x9a8f7a, 1.35))
+        const hemi = new THREE.HemisphereLight(0xcfe2f5, 0x9a8f7a, 1.35)
+        scene.add(hemi)
+        // #7817 slice 4 — the park wears its district: ONE grade layer re-paints
+        // sky dome, fog, sun, hemisphere and IBL per park identity (art.js).
+        // `?look=east|plaza` forces the grade anywhere — the East District's
+        // harbour haze is cold-judgeable before the stage exists; the stage
+        // binding rides slice 1's `park` field through lookKeyForStage (inert
+        // until a stage declares one). Presentation only — zero sim bytes.
+        const forcedLook = GLQ.get('look')
+        applyLookGrade(scene, renderer,
+            forcedLook === 'east' || forcedLook === 'plaza' ? forcedLook : lookKeyForStage(STAGES[0]),
+            { sun, hemi })
 
         // #3381 saved/shared runs — read the store and a ?line= deep link
         // before the first attract sim exists, so yesterday's record or a

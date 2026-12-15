@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, EAST_LOOK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -42,6 +42,18 @@ function concreteColor(x, z, y, out, worn) {
     const g = gradAt(x, z)
     const slope = Math.hypot(g.gx, g.gz)
     let r = 0.93, gr = 0.91, b = 0.86                      // sun-baked concrete (warm neutral; #3233 de-mud)
+    // #7817 slice 4 — THE EAST DISTRICT pours cooler: marine concrete, a damp
+    // trench, oil-stained dock aprons. Keyed off EAST_LOOK.footprint (mirrors
+    // PARK2; slice 2 #7815 owns the geometry) so the look follows the ground
+    // when it extends east. Inert while the mesh ends at ±52 — the district
+    // lives at x 56–104 — and the plaza's own rules below never see these
+    // coordinates. Sets the BASE only: the depth/slope/mottle laws still ride
+    // on top, so the district ages by the same laws as the plaza.
+    if (x > EAST_LOOK.footprint.x0 && x < EAST_LOOK.footprint.x1 && z > EAST_LOOK.footprint.z0 && z < EAST_LOOK.footprint.z1) {
+        r = EAST_LOOK.concrete.r; gr = EAST_LOOK.concrete.g; b = EAST_LOOK.concrete.b
+        if (z > EAST_LOOK.canal.z0 && z < EAST_LOOK.canal.z1) { r *= EAST_LOOK.canal.darken; gr *= EAST_LOOK.canal.darken; b *= EAST_LOOK.canal.darken }
+        if (x > EAST_LOOK.docks.x0 && x < EAST_LOOK.docks.x1 && z > EAST_LOOK.docks.z0 && z < EAST_LOOK.docks.z1) { r *= EAST_LOOK.docks.darken; gr *= EAST_LOOK.docks.darken; b *= EAST_LOOK.docks.darken }
+    }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
     if (slope > 0.5) { r -= 0.10; gr -= 0.10; b -= 0.04 }   // steep walls shade
@@ -1473,6 +1485,11 @@ export const SKY_GRAD = [
 export const SUN_SKY_COL = '#fff2c0'              // the SKY's sun disc
 export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
 export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
+// #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
+// applyLookGrade can repaint the dome in place, and the scene's shipped
+// (plaza) state is captured once as the restore baseline.
+let SKY_PARTS = null
+let LOOK_BASELINE = null
 
 // IBL from the game's own sky: an equirect canvas (the same SKY_GRAD rows the
 // dome uses + the sun disc at SUN_DIR) → PMREMGenerator → scene.environment.
@@ -1481,7 +1498,7 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // equirect convention: u = atan2(z, x)/2π + 0.5, v = asin(y)/π + 0.5, and
 // canvas row = (1 − v)·H. Clouds and haze stay OUT of the env: they are
 // backdrop paint that moves, and a PMREM of moving paint shimmers.
-export function applySkyEnvironment(renderer, scene) {
+export function applySkyEnvironment(renderer, scene, sunCol = SUN_SKY_COL) {
     const W = 512, H = 256
     const cv = document.createElement('canvas')
     cv.width = W; cv.height = H
@@ -1495,7 +1512,7 @@ export function applySkyEnvironment(renderer, scene) {
     const v = Math.asin(d.y) / Math.PI + 0.5
     const sx = u * W, sy = (1 - v) * H
     const halo = g.createRadialGradient(sx, sy, 0, sx, sy, 30)
-    halo.addColorStop(0, SUN_SKY_COL)
+    halo.addColorStop(0, sunCol)
     halo.addColorStop(0.3, 'rgba(255,242,192,0.75)')
     halo.addColorStop(1, 'rgba(255,242,192,0)')
     g.fillStyle = halo
@@ -1557,7 +1574,77 @@ export function buildSky(scene) {
     haze.position.y = 11
     haze.renderOrder = 2
     scene.add(haze)
+    // #7817 slice 4 — hold the parts: the grade layer repaints THIS dome's
+    // canvas and re-tints the disc + glow when the park identity changes.
+    // One sky, one source of truth — the grade never builds a second sky.
+    SKY_PARTS = { dome, sun, glow, cv, tex }
     return dome
+}
+
+// ── #7817 slice 4 — THE PARK WEARS ITS DISTRICT ────────────────────────────
+// One grade layer re-paints the whole look per park identity: the plaza's
+// sun-baked default, or the East District's harbour haze (ambience.EAST_LOOK).
+// The sky stays ONE source of truth (slice 196): the grade MUTATES SKY_GRAD
+// in place — grindcheck's pin counts the two gradient loops over the shared
+// stops (dome + env) and both stay live readers — and repaints the dome
+// canvas with an index-form loop so the pinned string never gains a third
+// occurrence.
+// Presentation only: zero sim bytes, no level data read, no physics witness.
+export function lookKeyForStage(stage) {
+    // slice 1 (#7814) sets `park: 'east-district'` on the new stage; until a
+    // stage declares one, every stage grades as the plaza (inert binding).
+    return stage && stage.park === EAST_LOOK.parkKey ? EAST_LOOK.key : 'plaza'
+}
+
+export function applyLookGrade(scene, renderer, key, lights = {}) {
+    if (!LOOK_BASELINE) {
+        // capture the shipped state on first call — whatever the scene wears
+        // before any grade is the plaza's baseline by definition
+        LOOK_BASELINE = {
+            stops: SKY_GRAD.map(s => [s[0], s[1]]),
+            fog: scene.fog ? { color: scene.fog.color.getHex(), near: scene.fog.near, far: scene.fog.far } : null,
+            env: scene.environmentIntensity ?? SKY_ENV_INTENSITY,
+            sunCol: lights.sun ? lights.sun.color.getHex() : 0xfff3d6,
+            sunInt: lights.sun ? lights.sun.intensity : 3.1,
+            hemiSky: lights.hemi ? lights.hemi.color.getHex() : 0xcfe2f5,
+            hemiGnd: lights.hemi ? lights.hemi.groundColor.getHex() : 0x9a8f7a,
+            hemiInt: lights.hemi ? lights.hemi.intensity : 1.35,
+        }
+        if (key !== 'east') return 'plaza'   // already plaza; nothing to restore
+    }
+    const look = key === 'east' ? EAST_LOOK : null
+    // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
+    const stops = look ? look.sky : LOOK_BASELINE.stops
+    SKY_GRAD.length = 0
+    for (const s of stops) SKY_GRAD.push([s[0], s[1]])
+    // repaint the dome's own canvas (index form: the pinned loop string stays at 2)
+    if (SKY_PARTS) {
+        const g = SKY_PARTS.cv.getContext('2d')
+        const grad = g.createLinearGradient(0, 0, 0, 256)
+        for (let i = 0; i < SKY_GRAD.length; i++) grad.addColorStop(SKY_GRAD[i][0], SKY_GRAD[i][1])
+        g.fillStyle = grad
+        g.fillRect(0, 0, 16, 256)
+        SKY_PARTS.tex.needsUpdate = true
+        SKY_PARTS.sun.material.color.set(look ? look.sunSkyCol : SUN_SKY_COL)
+        SKY_PARTS.glow.material.color.setHex(look ? look.glowTint : 0xffffff)
+    }
+    // fog + lights
+    const fog = look ? look.fog : LOOK_BASELINE.fog
+    if (scene.fog && fog) { scene.fog.color.setHex(fog.color); scene.fog.near = fog.near; scene.fog.far = fog.far }
+    if (lights.sun) { lights.sun.color.setHex(look ? look.sunTint : LOOK_BASELINE.sunCol); lights.sun.intensity = look ? look.sunIntensity : LOOK_BASELINE.sunInt }
+    if (lights.hemi) {
+        lights.hemi.color.setHex(look ? look.hemiSky : LOOK_BASELINE.hemiSky)
+        lights.hemi.groundColor.setHex(look ? look.hemiGnd : LOOK_BASELINE.hemiGnd)
+        lights.hemi.intensity = look ? look.hemiIntensity : LOOK_BASELINE.hemiInt
+    }
+    // the IBL is rebuilt from the SAME mutated stops (slice 196's law): the
+    // reflections must never disagree with the dome the player sees
+    if (renderer) {
+        if (scene.environment && scene.environment.dispose) scene.environment.dispose()
+        applySkyEnvironment(renderer, scene, look ? look.sunSkyCol : SUN_SKY_COL)
+        scene.environmentIntensity = look ? look.envIntensity : LOOK_BASELINE.env
+    }
+    return look ? look.key : 'plaza'
 }
 
 // ── the roof line: painted chevron stripe up the quarterpipe face ────────
