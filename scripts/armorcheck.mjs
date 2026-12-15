@@ -518,14 +518,15 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 // ---------- 19. the second watch: authored order, seed-independent ----------
 {
     const seat = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined)
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     r.check('watch: act 2 puts one on the first platform — under bell 1',
         JSON.stringify(seat(1)) === JSON.stringify(['222@142[200-244]']), seat(1).join(' '))
     r.check('watch: act 3 takes the middle, act 4 the last — west to east',
         seat(2).length === 2 && seat(2)[1] === '444@138[420-468]' &&
         seat(3).length === 3 && seat(3)[2] === '660@142[640-680]' &&
-        makeGame({ seed: 1, loop: 4 }).spikers.length === 8,
+        // slice 11: the roster grows — act 4 carries 5 ground + 3 ledges + 3 bounds
+        makeGame({ seed: 1, loop: 4 }).spikers.length === 11,
         `act3 ${seat(2).join(' ')} act4 ${seat(3).join(' ')}`)
     r.check('watch: the order is authored, never rolled — seed-independent',
         JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 99)) &&
@@ -636,7 +637,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         .filter((s) => s.y === undefined)
         .map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const ledgeSeats = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined)
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     const lit = (t) => t.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const authoredGround = STAGE.spikers.map((s) => `${s.x}[${s.x0}-${s.x1}]`)

@@ -112,6 +112,12 @@ export const CFG = {
   RECOVER_TICKS: 20,
   BONE_G: 0.19,      // bones fall heavier than torches…
   BONE_VX: 1.7,      // …the volley's base lob speed (arcs solve per bone)
+  // ---- slice 11: the leaper — a third kind of foe (the depth gap) ----
+  LEAPER_SCORE: 250, // the bound is worth more than the crawl
+  LEAP_CROUCH: 42,   // the coil — the telegraph before every bound
+  LEAP_AIR: 36,      // ticks of air per bound — the arc is solved to it
+  LEAP_G: 0.25,      // the leaper's gravity: heavier than a torch, lighter than a bone
+  LEAP_RECOVER: 26,  // the landing beat — vulnerable, the torch's window
 }
 
 // The fixed sequence — authored, never rolled (law 3). Ground segments with
@@ -160,6 +166,16 @@ export const STAGE = {
     { x: 222, y: 142, x0: 200, x1: 244 }, // act 2 — the first platform (bell 1)
     { x: 444, y: 138, x0: 420, x1: 468 }, // act 3 — the middle (bell 2)
     { x: 660, y: 142, x0: 640, x1: 680 }, // act 4 — the last (bell 3)
+  ],
+  // Slice 11: the third kind of foe — the LEAPERS. Band-locked, authored west
+  // to east, one joins per act from act 2 (the ledge watches' shape, law 4's
+  // escalation, law 3's authoring — seed-independent). Each owns a band and
+  // bounds end to end across it: the coil, a pure-solution arc to the far end,
+  // the landing beat. The bands stay off the pit lips and clear of the gate.
+  leapers: [
+    { x: 230, x0: 200, x1: 280 }, // act 2 — segment one, east of the first crawl
+    { x: 484, x0: 450, x1: 524 }, // act 3 — segment two, over the middle crawl
+    { x: 698, x0: 668, x1: 734 }, // act 4 — the gate approach, the gauntlet
   ],
 }
 
@@ -357,6 +373,13 @@ export function makeGame(opts = {}) {
       ...STAGE.ledges.slice(0, Math.min(loop, STAGE.ledges.length)).map((s) => ({
         x: s.x, x0: s.x0, x1: s.x1, y: s.y, dir: 1, alive: true, animT: (s.x * 7) % 60,
       })),
+      // slice 11: the third kind joins one per act, west to east (law 4's
+      // shape; law 3's authoring — the bands are literal, seed-independent).
+      ...STAGE.leapers.slice(0, Math.min(loop, STAGE.leapers.length)).map((s) => ({
+        kind: 'leaper', x: s.x, x0: s.x0, x1: s.x1, dir: 1, alive: true,
+        st: 'crouch', stT: 0, y: CFG.GROUND_Y - 6, vx: 0, vy: 0,
+        animT: (s.x * 7) % 60,
+      })),
     ],
     prev: { up: false, b: false },
     fx: [],                // sim-side event queue (juice drains it; trace-excluded)
@@ -488,7 +511,7 @@ function advanceShot(gs, t) {
     if (!s.alive) continue
     if (Math.abs(t.x - s.x) < 9 && Math.abs(t.y - (s.y ?? CFG.GROUND_Y - 6)) < 10) {
       s.alive = false
-      gs.score += CFG.SPIKER_SCORE
+      gs.score += s.kind === 'leaper' ? CFG.LEAPER_SCORE : CFG.SPIKER_SCORE
       gs.kills++
       gs.fx.push({ t: 'pop', x: s.x, y: s.y ?? CFG.GROUND_Y - 6 })
       return 'spent'
@@ -590,6 +613,7 @@ function throwVolley(gs) {
 
 // The keeper's state as a number — stateHash mixes sim truth only.
 const KEEPER_STATE_CODES = { rise: 0, pace: 1, windup: 2, recover: 3, break: 4, revive: 5, down: 6 }
+const LEAP_STATE_CODES = { crouch: 0, leap: 1, recover: 2 } // slice 11: the bound's states
 
 function stepKeeper(gs) {
   const kp = gs.keeper
@@ -673,6 +697,55 @@ function stepBones(gs) {
     if (b.t >= 240 || b.x < -8 || b.x > CFG.STAGE_W + 8) b.dead = true
   }
   gs.bones = gs.bones.filter((b) => !b.dead)
+}
+
+// Slice 11: the leaper's beat — authored, never rolled (law 3). The coil
+// (LEAP_CROUCH) is the telegraph; the bound is a PURE SOLUTION (the keeper's
+// volley's shape): the arc is solved to land exactly on the far end of the
+// band, Euler-exact against this file's own integrator (vy += G, then the
+// positions move), zero randomness spent. The landing beat (LEAP_RECOVER) is
+// the vulnerable window — the torch's. The march does not quicken the bound:
+// the leaper keeps its own clock (law 4's shape — the rampart hurries around
+// it; the foe itself is authored).
+function stepLeaperBeat(gs, s) {
+  s.stT++
+  const gy = CFG.GROUND_Y - 6
+  if (s.st === 'crouch') {
+    s.y = gy
+    if (s.stT >= CFG.LEAP_CROUCH) {
+      // launch: the far end of the band is the target — pure solution
+      const target = s.dir > 0 ? s.x1 : s.x0
+      s.st = 'leap'
+      s.stT = 0
+      s.vx = (target - s.x) / CFG.LEAP_AIR
+      s.vy = -CFG.LEAP_G * (CFG.LEAP_AIR + 1) / 2 // Euler-exact return to gy
+      gs.fx.push({ t: 'leap', x: s.x, y: s.y })
+    }
+    return
+  }
+  if (s.st === 'leap') {
+    s.vy += CFG.LEAP_G
+    s.x += s.vx
+    s.y += s.vy
+    if (s.vy > 0 && s.y >= gy) {
+      // landed on the authored end — the bands stay literal
+      s.x = s.dir > 0 ? s.x1 : s.x0
+      s.y = gy
+      s.st = 'recover'
+      s.stT = 0
+      s.vx = 0
+      s.vy = 0
+      s.dir = -s.dir
+      gs.fx.push({ t: 'leapland', x: s.x, y: s.y })
+    }
+    return
+  }
+  // recover — the landing beat; then the coil again
+  s.y = gy
+  if (s.stT >= CFG.LEAP_RECOVER) {
+    s.st = 'crouch'
+    s.stT = 0
+  }
 }
 
 export function step(gs, input = {}) {
@@ -832,9 +905,13 @@ export function step(gs, input = {}) {
     if (gs.phase !== 'play') continue
     if (!s.alive) continue
     s.animT += mult // the legs keep pace with the march — no ice-skating (law 4)
-    s.x += CFG.SPIKER_SPEED * mult * s.dir
-    if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
-    if (s.x >= s.x1) { s.x = s.x1; s.dir = -1 }
+    if (s.kind === 'leaper') {
+      stepLeaperBeat(gs, s) // slice 11: the bound keeps its own clock
+    } else {
+      s.x += CFG.SPIKER_SPEED * mult * s.dir
+      if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
+      if (s.x >= s.x1) { s.x = s.x1; s.dir = -1 }
+    }
     // contact: the walkway's width — one overlap window per approach
     if (!k.dead && Math.abs(s.x - k.x) < 10 && Math.abs((s.y ?? CFG.GROUND_Y - 6) - k.y) < 14) {
       hurt(gs)
@@ -903,7 +980,11 @@ export function stateHash(gs) {
   mix(k.x); mix(k.y); mix(k.vx); mix(k.vy); mix(k.armor); mix(k.grace); mix(k.dead ? 1 : 0)
   const t = gs.torch
   mix(t ? t.x : -999); mix(t ? t.y : -999); mix(t ? t.vx : 0); mix(t ? t.vy : 0)
-  for (const s of gs.spikers) { mix(s.x); mix(s.alive ? 1 : 0) }
+  for (const s of gs.spikers) {
+    mix(s.x); mix(s.alive ? 1 : 0)
+    // slice 11: the bound's truth rides the hash — air, state, clock
+    if (s.kind === 'leaper') { mix(s.y); mix(LEAP_STATE_CODES[s.st]); mix(s.stT) }
+  }
   // slice 2's truth: the seed state, the gifts, the bells, the drops, the fan
   mix(gs.rng)
   mix(gs.power.spread ? 1 : 0); mix(gs.power.shield ? 1 : 0); mix(gs.power.invT)

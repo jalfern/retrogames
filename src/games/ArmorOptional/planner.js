@@ -14,8 +14,12 @@
 // (the keeper's tall body is crossed inside the same 56–96 px band), throw
 // on the press edge. The bar now spans the finale: twelve acts, zero hits,
 // keeper included — the winnability proof grew a boss.
+// Slice 11: the bound — a leaper in the air is a landing spot with a clock on
+// it: flee it with the same pure-solution solver (the leaper's own gravity,
+// Euler-exact against the sim), pit-sensed like the keeper's bones. The
+// grounded coil is already the jump window's business through the level law.
 
-import { surfacesAt, CFG } from './sim.js'
+import { surfacesAt, CFG, STAGE } from './sim.js'
 
 export const JUMP_DX = 34      // spiker jump trigger
 export const PIT_PROBE = 14    // px ahead the pit probe looks
@@ -23,6 +27,53 @@ export const TORCH_LO = 56     // the arc's descent window …
 export const TORCH_HI = 96     // … where the torch crosses spiker height
 export const BONE_DODGE = 40   // slice 5: a predicted landing this close is on me
 export const BODY_FLEE = 26    // slice 5: the colossus's body window
+export const LEAP_DODGE = 20   // slice 11: a bound's landing this close is on me
+
+// Slice 11: the jump arc's windows where the knight rides inside a ledge
+// watch's contact band. Precomputed once (the arc is fixed: JUMP_V, GRAV,
+// WALK never change). Each window is an [lo, hi] x-offset pair; the hold
+// law reads these to decide whether a leaper-triggered jump would cross a
+// live watch's corridor.
+const ARC_WATCH_X = (() => {
+  const windows = []
+  let vy = CFG.JUMP_V
+  let y = CFG.GROUND_Y
+  let lo = null
+  for (let n = 1; n <= 50; n++) {
+    vy += CFG.GRAV
+    y += vy
+    const xOff = n * CFG.WALK
+    const inBand = STAGE.ledges.some((l) => Math.abs(l.y - y) < 14)
+    if (inBand && lo === null) lo = xOff
+    if (!inBand && lo !== null) {
+      windows.push([lo, xOff])
+      lo = null
+    }
+    // stop after landing (the arc is over)
+    if (vy > 0 && y >= CFG.GROUND_Y) {
+      if (lo !== null) windows.push([lo, xOff])
+      break
+    }
+  }
+  return windows
+})()
+
+// Does a jump from kx cross any live ledge watch's corridor? The arc's
+// watch windows (precomputed above) give the x-offsets where the knight is
+// at ledge height; we check if those absolute x-ranges overlap any watch's
+// patrol band (extended by 10 px — the contact rule's own reach).
+function arcCrossesLedge(gs, kx) {
+  for (const [lo, hi] of ARC_WATCH_X) {
+    const a = kx + lo
+    const b = kx + hi
+    for (const s of gs.spikers) {
+      // live non-leaper watch (ledge watches have y; ground spikers don't)
+      if (s.kind === 'leaper' || !s.alive || s.y === undefined) continue
+      if (b > s.x0 - 10 && a < s.x1 + 10) return true
+    }
+  }
+  return false
+}
 
 // The bone's landing spot, solved with the sim's OWN integrator (vy then
 // y += vy — Euler-exact, so the prediction never lies about the arc).
@@ -35,6 +86,24 @@ function boneLanding(b) {
     x += b.vx
     y += vy
     if (vy > 0 && y >= CFG.GROUND_Y) return x
+  }
+  return null
+}
+
+// Slice 11: the leaper's landing spot, solved with the sim's OWN integrator
+// (the bone solver's shape, the leaper's gravity — Euler-exact, so the
+// prediction never lies about the bound). The bound lands on an authored band
+// end; this is where the arc says it will.
+function leaperLanding(s) {
+  let x = s.x
+  let y = s.y
+  let vy = s.vy
+  const gy = CFG.GROUND_Y - 6
+  for (let t = 0; t < 60; t++) {
+    vy += CFG.LEAP_G
+    x += s.vx
+    y += vy
+    if (vy > 0 && y >= gy) return x
   }
   return null
 }
@@ -112,16 +181,46 @@ export function plan(gs) {
   const pad = { left: false, right: true, up: false, b: false }
 
   let nearest = null
+  let nearestKind = null
+  let nearestSt = null
   let inWindow = false
+  let behindThreat = false
   for (const s of gs.spikers) {
     if (!s.alive) continue
     // the level law: only what can touch you is a threat (the contact rule's
     // own 14 px window) — a ledge watch above the walkway is scenery to this pad
     if (Math.abs((s.y ?? CFG.GROUND_Y - 6) - k.y) >= 14) continue
     const dx = s.x - k.x
+    // Slice 11: a ground needle closing from behind punishes a hold. The
+    // knight stands still for the coil and the needle walks into it — the
+    // measured act-13 contact. A hold is only safe with a clear rear.
+    if (dx < 0 && dx > -24 && s.kind !== 'leaper' && (s.dir ?? 1) > 0) behindThreat = true
     if (dx <= -6 || dx >= 120) continue
-    if (nearest === null || dx < nearest) nearest = dx
+    if (nearest === null || dx < nearest) {
+      nearest = dx
+      nearestKind = s.kind ?? 'spiker'
+      nearestSt = s.st ?? null
+    }
     if (dx >= TORCH_LO && dx <= TORCH_HI) inWindow = true
+  }
+
+  // Slice 11: the bound — a leaper in the air is a landing spot with a clock
+  // on it. Flee it: away from the landing, pit-sensed like the keeper's bones
+  // (never flee a bound into the drop — when the only exit is the pit, the
+  // jump defense and the level law own the repositioning). The grounded coil
+  // is already the jump window's business through the scan above.
+  if (k.onGround) {
+    for (const s of gs.spikers) {
+      if (s.kind !== 'leaper' || !s.alive) continue
+      if (s.st !== 'leap' || s.vy <= 0) continue
+      const land = leaperLanding(s)
+      if (land === null || Math.abs(land - k.x) >= LEAP_DODGE) continue
+      const d = land > k.x ? -1 : 1 // away from the landing spot
+      if (surfacesAt(gs, k.x + d * PIT_PROBE).length === 0) continue
+      pad.left = d < 0
+      pad.right = d > 0
+      return pad
+    }
   }
 
   // Score: throw on the press edge only (gs.prev.b is the sim's own edge
@@ -131,6 +230,27 @@ export function plan(gs) {
   // Defend: a spiker inside the jump window, or open walkway ahead.
   const pitAhead = k.onGround && surfacesAt(gs, k.x + PIT_PROBE).length === 0
   if (k.onGround && ((nearest !== null && nearest <= JUMP_DX) || pitAhead)) {
+    // Slice 11 — the level law extends to the bound's jump. A leaper's coil
+    // (crouch) is a live grenade: it launches on its own clock mid-arc, so a
+    // jump over a COILING bound meets the takeoff in the air (the measured
+    // act-7 collision). The landing beat (recover) is the safe window — the
+    // bound cannot launch for 68 ticks (recover + coil), longer than the
+    // knight's whole 42-tick arc, so the jump always lands first. Hold for
+    // anything else a bound does, and for any bound jump whose arc rides
+    // through a live ledge watch's corridor (the watch is scenery to the
+    // scan — the pad must not leap into it). BUT a hold is a fixed stance:
+    // with a ground needle closing from behind it is a death stance (the
+    // measured act-13 contact), so a closing rear cancels the hold and the
+    // jump goes — airborne, the knight outruns the needle. The hold keeps
+    // the hand: a scored throw (pad.b) survives the stance. A spiker-triggered
+    // jump keeps the proven thread.
+    if (!pitAhead && !behindThreat && nearestKind === 'leaper' &&
+        (nearestSt !== 'recover' || arcCrossesLedge(gs, k.x))) {
+      pad.left = false
+      pad.right = false
+      pad.up = false
+      return pad
+    }
     pad.up = true
   }
   return pad
