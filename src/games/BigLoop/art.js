@@ -1,9 +1,13 @@
-// BIG LOOP art — everything drawn in code at 320x224, the RETRO bar (ART.md):
-// banded skies, a slitted retro sun, a glowing perspective grid, chunky
-// scaled sprites with 2–4 frame animation, and THE LONG drawn as a serpent
-// whose body is literally a train of loops. The camera roll of the big loop
-// rotates the whole world layer around screen center; the rider and HUD stay
-// fixed, like the cabinet's overlay.
+// BIG LOOP art — everything drawn in code at 320x224, the RETRO bar (ART.md).
+// The look page (README, #7548 rule 1) owns this file: NO poster sun, NO
+// floor grid — those belong to LEAN MACHINE's backdrop. BIG LOOP is a
+// megastructure: banded skies with high haze, THE RING (the loop's mouth,
+// trussed and lit, growing as you ride toward it), the track RIBBON suspended
+// over the void with ties rushing at the camera, chunky scaled sprites with
+// 2–4 frame animation, and THE LONG drawn as a serpent whose body is
+// literally a train of loops. The camera roll of the big loop rotates the
+// whole world layer around screen center; the rider and HUD stay fixed, like
+// the cabinet's overlay.
 
 import { VIEW_W as W, VIEW_H as H, HORIZON_Y, FOCAL, CAM_HEIGHT, ZONES, SPREAD_TICKS, bossHead, bossSegment } from './sim.js'
 
@@ -66,23 +70,17 @@ function drawSky(ctx, pal, st, t) {
         }
         ctx.globalAlpha = 1
     }
-    // the slitted retro sun, half-dropped at the horizon
-    const sunX = W / 2 - cam0x(st) * 2
-    const sunY = HORIZON_Y - 6
-    const r = 46
-    ctx.save()
-    ctx.beginPath(); ctx.rect(-W, -H, W * 3, HORIZON_Y + 34 + H); ctx.clip()
-    const g = ctx.createLinearGradient(0, sunY - r, 0, sunY + r)
-    g.addColorStop(0, pal.sun); g.addColorStop(1, pal.sunSlit)
-    ctx.fillStyle = g
-    ctx.beginPath(); ctx.arc(sunX, sunY, r, 0, Math.PI * 2); ctx.fill()
-    // slits eat the lower half — the era's signature
-    ctx.fillStyle = bands[bands.length - 2]
-    for (let i = 0; i < 6; i++) {
-        const yy = sunY + 4 + i * 7
-        ctx.fillRect(sunX - r, yy, r * 2, 1.5 + i * 0.7)
+    // high haze streaks — the sky's focal point is THE RING ahead (#7548:
+    // no poster sun; the slit sun + neon grid is LEAN MACHINE's backdrop)
+    ctx.fillStyle = bands[bands.length - 1]
+    for (let i = 0; i < 4; i++) {
+        const yy = 16 + i * 16 + Math.sin(t * 0.01 + i * 2.1) * 2
+        const hw = 80 + ((i * 53) % 70)
+        const xx = ((i * 97 + t * 0.05 * (1 + i * 0.35)) % (W + 140)) - 70 - cam0x(st) * 0.6
+        ctx.globalAlpha = 0.14 + (i % 2) * 0.05
+        ctx.fillRect(xx, yy, hw, 2 + (i % 2))
     }
-    ctx.restore()
+    ctx.globalAlpha = 1
 }
 
 function cam0x(st) { return st.x * 0.6 }
@@ -99,26 +97,106 @@ function drawGround(ctx, pal, st, cam) {
     ctx.fillRect(-W, HORIZON_Y - 1, W * 3, 1.5)
     ctx.globalAlpha = 1
 
-    // horizontal grid lines scroll with d — the rush made visible
-    ctx.strokeStyle = pal.grid
-    ctx.lineWidth = 1
-    const scroll = st.d % 10
-    for (let k = 1; k <= 26; k++) {
-        const depth = k * 10 - scroll
-        if (depth < 2) continue
-        const p = proj(0, 0, depth, cam)
-        if (p.y > H + 4) continue
-        ctx.globalAlpha = Math.max(0.12, 1 - depth / 260)
-        ctx.beginPath(); ctx.moveTo(-W, p.y); ctx.lineTo(W * 2, p.y); ctx.stroke()
-    }
-    // radial lines converging on the vanishing point
-    for (let xg = -28; xg <= 28; xg += 4) {
-        const p1 = proj(xg, 0, 3, cam)
-        const p2 = proj(xg, 0, 260, cam)
-        ctx.globalAlpha = 0.35
-        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke()
-    }
+    // THE RIBBON — the rail itself: a track suspended over the void, ties
+    // rushing at the camera. No floor grid: this game rides a line, not a
+    // plane (#7548 rule 3 — the grid belonged to the shared synthwave look).
+    const HW = 2.4 // ribbon half-width, world units
+    const dNear = 2.2, dFar = 240
+    const nL = proj(-HW, 0, dNear, cam), fL = proj(-HW, 0, dFar, cam)
+    const fR = proj(HW, 0, dFar, cam), nR = proj(HW, 0, dNear, cam)
+    ctx.beginPath()
+    ctx.moveTo(nL.x, nL.y); ctx.lineTo(fL.x, fL.y); ctx.lineTo(fR.x, fR.y); ctx.lineTo(nR.x, nR.y)
+    ctx.closePath()
+    const rg = ctx.createLinearGradient(0, fL.y, 0, Math.min(nL.y, H + 40))
+    rg.addColorStop(0, pal.gridGlow); rg.addColorStop(1, '#040208')
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = rg
+    ctx.fill()
     ctx.globalAlpha = 1
+    // ties rushing past — the rush made visible, one every 6 units of rail
+    const tieGap = 6
+    const scroll = st.d % tieGap
+    ctx.strokeStyle = pal.accent
+    for (let k = 0; k < 42; k++) {
+        const depth = k * tieGap - scroll + 1.5
+        if (depth < dNear) continue
+        const a = proj(-HW * 0.92, 0, depth, cam), b = proj(HW * 0.92, 0, depth, cam)
+        if (a.y > H + 4) continue
+        ctx.globalAlpha = Math.max(0.1, 0.85 - depth / 240)
+        ctx.lineWidth = Math.min(12, Math.max(1, 0.38 * FOCAL / depth))
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
+    }
+    // edge lights — two glowing rails carrying the ring's colour home
+    ctx.strokeStyle = pal.grid
+    ctx.lineWidth = 1.5
+    ctx.globalAlpha = 0.9
+    ctx.beginPath(); ctx.moveTo(nL.x, nL.y); ctx.lineTo(fL.x, fL.y); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(nR.x, nR.y); ctx.lineTo(fR.x, fR.y); ctx.stroke()
+    ctx.globalAlpha = 1
+}
+
+// --- THE BIG LOOP: the ring structure ahead on the rail ----------------------
+// The game's namesake and its one thing of real care (#7548 rule 1): a giant
+// trussed ring hanging over the ribbon, growing as you ride toward it, with
+// running lights chasing its inner rim and cable stays down to the rail.
+
+const RING_R = 8 // world radius of the loop's mouth
+
+function drawRingStructure(ctx, st, pal, cam, t) {
+    const loops = ZONES[st.zoneIdx].loops || []
+    let dist = Infinity
+    for (const [s0] of loops) { const dd = s0 - st.d; if (dd > 0 && dd < dist) dist = dd }
+    if (!isFinite(dist) || dist > 340 || dist < 5) return
+    const fade = Math.min(1, (340 - dist) / 90) * Math.min(1, (dist - 5) / 12)
+    const p = proj(0, RING_R, dist, cam)
+    const r = RING_R * p.s
+    if (r < 1.5) return
+    ctx.save()
+    // glow behind the structure — the ring is this world's light source
+    const g = ctx.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r * 1.5)
+    g.addColorStop(0, pal.gridGlow); g.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.globalAlpha = fade * 0.5
+    ctx.fillStyle = g
+    ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.5, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = fade
+    // truss spokes between the rims
+    ctx.strokeStyle = pal.gridGlow
+    ctx.lineWidth = Math.max(1, r * 0.03)
+    for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + t * 0.004
+        ctx.beginPath()
+        ctx.moveTo(p.x + Math.cos(a) * r * 0.86, p.y + Math.sin(a) * r * 0.86)
+        ctx.lineTo(p.x + Math.cos(a) * r * 1.14, p.y + Math.sin(a) * r * 1.14)
+        ctx.stroke()
+    }
+    // rims: chunky outer band, white-hot inner band
+    ctx.strokeStyle = pal.grid
+    ctx.lineWidth = Math.max(2, r * 0.09)
+    ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.14, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = '#eaffff'
+    ctx.lineWidth = Math.max(1, r * 0.045)
+    ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.86, 0, Math.PI * 2); ctx.stroke()
+    // running lights chase around the inner rim
+    ctx.fillStyle = pal.accent
+    for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2
+        const b = 0.2 + 0.8 * Math.max(0, Math.cos(a - t * 0.07))
+        ctx.globalAlpha = fade * b
+        ctx.beginPath()
+        ctx.arc(p.x + Math.cos(a) * r * 0.99, p.y + Math.sin(a) * r * 0.99, Math.max(1, r * 0.05), 0, Math.PI * 2)
+        ctx.fill()
+    }
+    // cable stays down to the ribbon
+    ctx.globalAlpha = fade * 0.6
+    ctx.strokeStyle = pal.gridGlow
+    ctx.lineWidth = 1
+    for (const sx of [-0.9, 0.9]) {
+        ctx.beginPath()
+        ctx.moveTo(p.x + sx * r * 1.14, p.y + r * 0.55)
+        ctx.lineTo(p.x + sx * r * 2.4, HORIZON_Y + 30)
+        ctx.stroke()
+    }
+    ctx.restore()
 }
 
 // --- sprites ----------------------------------------------------------------
@@ -289,27 +367,52 @@ function drawRider(ctx, st, t, bank) {
     if (st.invuln > 0 && Math.floor(t / 4) % 2) return // blink while invulnerable
     const rx = W / 2 + st.x * 5.2
     const ry = H - 36 - (st.y - 3) * 4.5
-    ctx.save(); ctx.translate(rx, ry); ctx.rotate(bank * 0.35)
+    // The PRINCE bar (#7548 rule 2): discrete bank tiers — level, half, deep —
+    // step the fins and the helmet lean, while the continuous roll between
+    // them carries the in-between frames. The SCARF is the thing that trails:
+    // it streams behind DART, sways widest mid-bank and settles to a flutter
+    // when the bank ends; it flares when hurt. Analytic — a pure function of
+    // (t, bank, st), so the sim stays provable and the art stays ours.
+    const ab = Math.abs(bank), dir = bank === 0 ? 0 : Math.sign(bank)
+    const pose = ab > 0.55 ? 1 : ab > 0.22 ? 0.55 : 0
+    const hurt = st.invuln > 0
+    ctx.save(); ctx.translate(rx, ry)
+    ctx.rotate(bank * 0.35 + (hurt ? 0.18 : 0))
+    // scarf: five segments trailing down-screen, sway damped by calm air
+    const amp = 0.6 + ab * 1.6 + (hurt ? 1.2 : 0)
+    ctx.strokeStyle = '#ff4d6d'
+    ctx.lineWidth = 2.2
+    ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(0, -5)
+    for (let i = 1; i <= 5; i++) {
+        const f = i / 5
+        const sway = Math.sin(t * 0.22 + i * 0.9) * f * amp
+        ctx.lineTo(-bank * 3.5 * f + sway, -5 + f * (9 + (hurt ? 3 : 0)) + Math.cos(t * 0.3 + i) * f * 1.1)
+    }
+    ctx.stroke()
     // thruster wash
     ctx.globalAlpha = 0.6
     const fl = 3 + Math.sin(t * 0.9) * 1.5
     ctx.fillStyle = '#39e6ff'
     ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(0, 8 + fl * 2); ctx.lineTo(4, 8); ctx.closePath(); ctx.fill()
     ctx.globalAlpha = 1
-    // hover-cycle: wedge hull, canopy, swept fins
+    // hover-cycle: wedge hull, canopy
     ctx.fillStyle = '#d0d7ff'
     ctx.beginPath()
     ctx.moveTo(0, -10); ctx.lineTo(7, 4); ctx.lineTo(4, 8); ctx.lineTo(-4, 8); ctx.lineTo(-7, 4)
     ctx.closePath(); ctx.fill()
+    // swept fins step through the bank tiers — poses, not a slide
     ctx.fillStyle = '#5f6bd8'
-    ctx.fillRect(-9, 2, 18, 3)
+    const fin = pose * dir
+    ctx.beginPath(); ctx.moveTo(-7, 3); ctx.lineTo(-11 - fin * 2.5, 1.5 + fin * 3); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(7, 3); ctx.lineTo(11 + fin * 2.5, 1.5 - fin * 3); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill()
     ctx.fillStyle = '#ff4d6d'
     ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(2.5, -4); ctx.lineTo(-2.5, -4); ctx.closePath(); ctx.fill()
-    // rider: torso + helmet, leaning into the bank
+    // rider: torso + helmet, leaning into the bank tier
     ctx.fillStyle = '#22b8cf'
     ctx.fillRect(-2.5, -6, 5, 6)
     ctx.fillStyle = '#ffe066'
-    ctx.beginPath(); ctx.arc(0 + bank * 1.5, -8, 2.6, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc(dir * pose * 2, -8, 2.6, 0, Math.PI * 2); ctx.fill()
     ctx.restore()
 }
 
@@ -345,6 +448,7 @@ export function drawWorld(ctx, st, t, bank) {
     }
     drawSky(ctx, pal, st, t)
     drawGround(ctx, pal, st, cam)
+    drawRingStructure(ctx, st, pal, cam, t)
 
     // entities, far to near
     const visible = []

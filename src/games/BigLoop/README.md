@@ -1,5 +1,32 @@
 # BIG LOOP — #7421, slice 1 "the rush and the loop"
 
+## Look page (#7548 Rule 1 — written before the art code, followed by it)
+
+- **What the player should remember seeing:** a giant trussed ring — the Big
+  Loop — hanging over a ribbon of track that rushes at you, and the moment it
+  fills the sky, the world rolls over your head.
+- **Technique:** 320×224 pixel canvas, RETRO bar. Megastructure, not poster:
+  chunky strokes (≥2 px) for the ring, banded sky with high haze. The ring is
+  drawn as structure — rims, truss spokes, cable stays, running lights — never
+  a gradient blob.
+- **Palette and light:** Ring One is high dusk — indigo zenith to burnt-orange
+  horizon over an umber-violet void. The light source is the RING itself: its
+  cyan-white inner rim and chasing lights are the only neon in the frame.
+  Carriers: tie amber (`accent`), hull silver, scarf crimson. Not "night,
+  navy, stars" — seven games already have that; this game's light comes from
+  its structure, not its sky.
+- **The one thing that gets real care:** THE RING — truss spokes, cable stays
+  down to the ribbon, running lights chasing the inner rim, growing until it
+  fills the sky as you enter the loop.
+- **What it must not look like:** LEAN MACHINE — its striped sunset over a
+  neon grid is that game's backdrop; BIG LOOP has no slit sun and no floor
+  grid, the ribbon is a track, not a plane. CRATER HOP — dark navy ground with
+  small pixel figures; BIG LOOP's frame is dominated by one giant structure,
+  not open ground.
+- **Ours:** DART, the Big Loop line, RING ONE "THE RUSH", THE LONG — invented
+  here. Space Harrier (Sega, 1985) is the feel-and-depth bar, never a model
+  sheet.
+
 Space Harrier (Sega, 1985) rebuilt to the RETRO bar: a pseudo-3D rail rush at
 320×224, everything drawn and voiced in code. Rider **DART** rides the Big Loop
 line through **RING ONE "THE RUSH"** — and the engine already carries RING
@@ -20,8 +47,9 @@ TWO and RING THREE, so the shipped game is the whole line, win proven.
    train of loops, each segment the head's position at an earlier tick (a pure
    function — no history, no RNG). Fans every 150 ticks, a 12-shot radial
    burst every 260, enrage at <40% hp. Head hp 60/90/120 by ring.
-5. **The look** — three zone palettes (dusk / night / fire dawn), banded
-   horizon sky, chunky scaled sprites over a glowing perspective grid.
+5. **The look** — the look page above: three zone palettes (dusk / night /
+   fire dawn), banded sky with haze, THE RING ahead on the rail, the track
+   ribbon over the void, chunky scaled sprites.
 
 ## Our own, not a copy
 
@@ -77,4 +105,8 @@ Pad: d-pad + FIRE.
   strongest winnability proof. Zone-specific enemies (beyond the shared cast)
   and zone-middle set pieces are later-slice work.
 - The boss's Lissajous is fixed-form; variants per ring are not built.
+- The hero's PRINCE bar (#7548 rule 2) is its first step — bank tiers, the
+  trailing scarf, a hurt flare. The full pose set (distinct run/stop/turn/
+  jump/land/hurt frames) and per-ring ring structures (size/shape variants,
+  not just palette) are later slices.
 - `bigloopcheck --mutate` needs a committed tree (mutateguard, #2047/#2049).
