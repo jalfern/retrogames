@@ -23,6 +23,13 @@
 //   812x375 in BOTH engines asserting zero off-viewport leaves, zero page
 //   errors and a footprint within the budget (ring/origin tolerance).
 //
+//   plus (#7778): the portrait stack gets the same height leg at its own
+//   smaller budget (VPAD_STACK_HEIGHT_BUDGET — the stack is tall, not wide,
+//   and its width leg cannot cap it), and SSX's trick meter leaves the
+//   bottom band for below the WATCH pill on touch portrait. Live sweep at
+//   390x844 and 375x667 in BOTH engines: stack active, leaves on-screen,
+//   footprint within budget, meter fully above the pad band.
+//
 // Proof it can fail: forcing padFitScale to `return 1` (the pre-fix law) turns
 // the live portrait arms red — before the fix the probe already showed 6 of 10
 // controls off-screen in both engines at every phone width.
@@ -30,7 +37,7 @@
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { padFitScale, padRowScale, VPAD_CLUSTER_GAP, PAD_FIT_FLOOR, VPAD_FULL_HEIGHT_BUDGET } from '../src/components/padFit.js'
+import { padFitScale, padRowScale, VPAD_CLUSTER_GAP, PAD_FIT_FLOOR, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET } from '../src/components/padFit.js'
 import { vpadSize } from '../src/components/vpadSize.js'
 import { quietBrowser } from './lib/quietbrowser.mjs'
 
@@ -62,6 +69,18 @@ ok(padRowScale(366, [332, 186]) === padFitScale(366, 332 + 186 + VPAD_CLUSTER_GA
     ok(kHeight > PAD_FIT_FLOOR && kHeight < 1,
         `the #3986 landscape height leg squeezes a 199px row to k=${kHeight.toFixed(3)} at 734x283 (budget ${budget.toFixed(0)}px)`)
     ok(padFitScale(0, 199) === 1 && padFitScale(budget, 0) === 1, '#3986 height leg stays degeneracy-honest (k=1, never NaN)')
+}
+{
+    // #7778 portrait stack height leg: the Sony stack measured 379px tall on
+    // the 390x844 phone the issue was shot on — 45% of the viewport, covering
+    // the rider and half the trick meter — and its width leg can never cap a
+    // tall stack (the stretched shoulders row masks the overflow). The same
+    // law shape fits it to a third of the viewport: budget 278.5px, k≈0.735.
+    const budget = VPAD_STACK_HEIGHT_BUDGET * 844
+    const kStack = padFitScale(budget, 379)
+    ok(kStack > PAD_FIT_FLOOR && kStack < 1,
+        `the #7778 stack height leg squeezes the measured 379px stack to k=${kStack.toFixed(3)} at 390x844 (budget ${budget.toFixed(0)}px)`)
+    ok(padFitScale(0, 379) === 1 && padFitScale(budget, 0) === 1, '#7778 stack leg stays degeneracy-honest (k=1, never NaN)')
 }
 {
     // The portrait stack's design law: the widest row (d-pad + gap + face
@@ -209,6 +228,64 @@ async function landscapePadFit(engine, label) {
     await browser.close()
 }
 
+// ---- 2a'. #7778 portrait stack height-budget arm --------------------------
+// The portrait stack is TALL, not wide — the width leg cannot cap it, and
+// un-capped it measured 45% of a 390x844 viewport: the d-pad circle ON the
+// rider, the stick ring over the trick meter's left half. The #7778 fix gives
+// the stack the #3986 law shape at its own smaller budget
+// (VPAD_STACK_HEIGHT_BUDGET) and moves the trick meter out of the bottom band
+// (the pad owns it there) to below the WATCH pill. This arm probes the two
+// phones the issue names — 390x844 (shot size) and 375x667 (small-phone leg)
+// — in BOTH engines: stack active, every leaf on-screen, footprint within the
+// budget (+ ring/origin tolerance), and the trick meter's rect FULLY ABOVE
+// the pad band — a meter under the stick ring is exactly the regression.
+const PORTRAIT_HEIGHTS = [[390, 844], [375, 667]]
+
+async function portraitStackFit(engine, label) {
+    const browser = quietBrowser(await engine.launch(launchOpts(engine)))
+    for (const [w, h] of PORTRAIT_HEIGHTS) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
+        const page = await ctx.newPage()
+        const errs = []
+        page.on('pageerror', (e) => errs.push(String(e)))
+        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.waitForTimeout(1100)
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+        await page.waitForTimeout(800)
+        const tag = `${label} ssx ${w}x${h} (#7778)`
+        const rep = await page.evaluate(({ budget }) => {
+            const root = document.querySelector('[data-vc="1"]')
+            const vw = window.innerWidth, vh = window.innerHeight
+            const leaves = [...document.querySelectorAll('[data-vc]')]
+                .filter((el) => el.getAttribute('data-vc') !== '1') // the root is not a leaf
+                .map((el) => ({ id: el.getAttribute('data-vc') + (el.getAttribute('data-key') ? ':' + el.getAttribute('data-key') : ''), r: el.getBoundingClientRect() }))
+                .filter((l) => l.r.width > 0 && l.r.height > 0)
+            const bad = leaves.filter(({ r }) => r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
+            const pad = leaves.filter((l) => l.id !== 'typecycle') // #7019: chrome is not pad footprint
+            const meter = document.querySelector('[data-hud="meter"]')
+            const mr = meter && meter.getBoundingClientRect()
+            return {
+                stack: !!(root && root.dataset.portrait === 'stack'),
+                n: leaves.length, bad,
+                span: pad.length ? Math.max(...pad.map((l) => l.r.bottom)) - Math.min(...pad.map((l) => l.r.top)) : 0,
+                padTop: pad.length ? Math.min(...pad.map((l) => l.r.top)) : vh,
+                budget: vh * budget,
+                meter: mr && mr.width > 0 ? { t: mr.top, b: mr.bottom } : null,
+            }
+        }, { budget: VPAD_STACK_HEIGHT_BUDGET })
+        ok(rep.stack, `${tag}: the portrait full pad uses the height-budgeted stack`)
+        ok(rep.n > 0, `${tag}: the pad renders (${rep.n} leaves)`)
+        ok(rep.bad.length === 0, `${tag}: 0/${rep.n} leaves outside the viewport${rep.bad.length ? ' — off: ' + rep.bad.map((b) => b.id).join(', ') : ''}`)
+        ok(rep.span <= rep.budget + VISUAL_TOLERANCE,
+            `${tag}: stack footprint ${rep.span.toFixed(0)}px fits the ${Math.round(VPAD_STACK_HEIGHT_BUDGET * 100)}% height budget (${rep.budget.toFixed(0)}px) + ${VISUAL_TOLERANCE}px tolerance${rep.span > rep.budget + VISUAL_TOLERANCE ? ' — over' : ''}`)
+        ok(rep.meter && rep.meter.b <= rep.padTop,
+            `${tag}: trick meter${rep.meter ? ` (${rep.meter.t.toFixed(0)}–${rep.meter.b.toFixed(0)}px)` : ' MISSING'} sits fully above the pad band (top ${rep.padTop.toFixed(0)}px)${rep.meter && rep.meter.b > rep.padTop ? ' — the meter is under the stick ring' : ''}`)
+        ok(errs.length === 0, `${tag}: zero page errors${errs.length ? ' — ' + errs[0].slice(0, 120) : ''}`)
+        await ctx.close()
+    }
+    await browser.close()
+}
+
 // ---- 2b. #7040 footer-yield arm ---------------------------------------
 // At 480x320-class landscape (width 480 matches padBand's max-width, coarse
 // pointer) the #7019 dock law parks the type chip in the TOP chrome band —
@@ -275,6 +352,10 @@ if (haveChromium) await landscapePadFit(chromium, 'chrome')
 else skip('chromium will not launch on this box')
 if (haveWebkit) await landscapePadFit(webkit, 'webkit')
 else skip('webkit is not installed here — the #3986 height budget needs it')
+if (haveChromium) await portraitStackFit(chromium, 'chrome')
+else skip('chromium will not launch on this box')
+if (haveWebkit) await portraitStackFit(webkit, 'webkit')
+else skip('webkit is not installed here — the #7778 stack height budget needs it')
 if (haveChromium) await footerYield(chromium, 'chrome')
 else skip('chromium will not launch on this box')
 if (haveWebkit) await footerYield(webkit, 'webkit')

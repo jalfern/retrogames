@@ -1401,6 +1401,18 @@ const SSXGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
+    // #7778 — touch portrait: the bottom band belongs to the pad, so the trick
+    // meter rides below the WATCH pill instead of under the stick ring at
+    // bottom-24 (it measured half-covered there). The min-height leg keeps
+    // degenerate short portrait windows — where neither anchor fits — on the
+    // bottom anchor. Landscape and desktop keep the bottom anchor untouched.
+    const [tallPhone, setTallPhone] = useState(() => window.matchMedia('(orientation: portrait) and (min-height: 480px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(orientation: portrait) and (min-height: 480px)')
+        const on = (e) => setTallPhone(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
@@ -1452,7 +1464,10 @@ const SSXGame = () => {
                         </>
                     )}
                 </div>
-                <div data-hud="meter" className={`absolute left-1/2 -translate-x-1/2 w-64 ${compact ? 'bottom-20' : 'bottom-24'}`}>
+                {/* #7778 touch portrait: the bottom anchor sat under the stick
+                    ring and measured half-covered; the pad owns the bottom band
+                    there, so the meter rides below the WATCH pill instead. */}
+                <div data-hud="meter" className={`absolute left-1/2 -translate-x-1/2 w-64 ${TOUCH && tallPhone ? '' : compact ? 'bottom-20' : 'bottom-24'}`} style={TOUCH && tallPhone ? { top: 'calc(16rem + var(--sat, 0px))' } : undefined}>
                     {/* #7588: the pill was unlabeled — the caption says what fills
                         it and what it is for. Compact drops the meter a step so
                         the caption never collides with the centered trick row. */}
