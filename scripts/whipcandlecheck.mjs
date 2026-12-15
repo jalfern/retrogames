@@ -14,7 +14,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { makeGame, step, stateHash, continueRun, SPAWN_X, SKEL_HP } from '../src/games/WhipAndCandle/sim.js'
+import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -69,13 +69,17 @@ const run = (gs, inputFn, ticks) => {
         `${tapReach} < ${holdReach} < ${full.player.whipReach}`)
 }
 
-// ---------------------------------------------------------------- 3. the autopilot clears BOTH halls
+// ---------------------------------------------------------------- 3. the autopilot clears the whole tower
 {
+    // One sitting, three rooms: both halls, then the throne below. The budget
+    // is the proof's, not the game's — the clock allows 18000 ticks; the run
+    // wins in ~4200. (The old 3600 predates the throne: it could only ever
+    // see the halls.)
     const gs = makeGame()
     let ticks = 0
     const rooms = new Set([0])
     let descended = 0
-    while (!gs.end && ticks < 3600) {
+    while (!gs.end && ticks < 6000) {
         step(gs, plan(gs))
         for (const e of gs.events) {
             if (e.t === 'arrive') rooms.add(e.room)
@@ -84,18 +88,21 @@ const run = (gs, inputFn, ticks) => {
         gs.events.length = 0
         ticks++
     }
-    ok('both halls clear', gs.phase === 'won' && !!gs.end && gs.end.reason === 'cleared', `${ticks} ticks`)
-    ok('the descent was actually walked', descended >= 1 && rooms.has(1), `descents ${descended}, rooms {${[...rooms]}}`)
-    ok('both candles were actually broken', !gs.candle.alive && !gs.ironCandle.alive)
+    ok('the Sovereign falls — the run is won', gs.phase === 'won' && !!gs.end && gs.end.reason === 'sovereign',
+        `${ticks} ticks`)
+    ok('the descent was actually walked — halls and throne', descended >= 2 && rooms.has(1) && rooms.has(2),
+        `descents ${descended}, rooms {${[...rooms]}}`)
+    ok('all three flames were broken', !gs.candle.alive && !gs.ironCandle.alive && !gs.niche.alive)
     ok('both drops were actually banked', gs.stats.hearts === 2 && gs.hearts === 2 && gs.heart === null,
         `hearts ${gs.hearts}`)
-    ok('both foes are down', gs.stats.kills === 2 && gs.skeleton.hp <= 0 && gs.knight.hp <= 0,
-        `skel ${gs.skeleton.hp}, knight ${gs.knight.hp}`)
+    ok('all three foes are down', gs.stats.kills === 3 && gs.skeleton.hp <= 0 && gs.knight.hp <= 0 && gs.boss.hp <= 0,
+        `skel ${gs.skeleton.hp}, knight ${gs.knight.hp}, boss ${gs.boss.hp}`)
     // the ledger, recomputed by hand — room 0: candle 100 + heart 100 +
     // bonewright 500; room 1: iron candle 100 + iron heart 100 + Iron
-    // Knight 750 = 1650
-    ok('score ledger is exactly 1650', gs.score === 1650, `score ${gs.score}`)
+    // Knight 750; the throne: the Sovereign 2000 = 3650
+    ok('score ledger is exactly 3650', gs.score === 3650, `score ${gs.score}`)
     ok('the demo used the FULL charge', gs.stats.t3 >= 1, `t3 ×${gs.stats.t3}`)
+    ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
     ok('no lives were lost', gs.lives === 3, `lives ${gs.lives}`)
     ok('the clock never ran out', gs.timeLeft > 0, `${Math.floor(gs.timeLeft / 60)}s left`)
 }
@@ -477,6 +484,215 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 11. the Sovereign's laws — slice 6 (#7415)
+{
+    // The throne room's whole contract, audited beat by beat: the crown is
+    // the only weak point and it is bare only in the exposed states; the
+    // fold-aways land on the fixed table, never a coin-flip; the hidden
+    // stair needs the iron flame out; the pale light hardens on a beat
+    // count; the bolts fly flat where the keeper stood; the lean locks the
+    // dash; the veil becomes the king; the crumble ends the run.
+
+    // ── the crown is the only weak point ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.x = 176; b.y = 208; b.state = 'stalk'; b.stateT = 0; b.teleportT = 9999
+        p.x = 150; p.y = 208; p.onGround = true; p.facing = 1
+        // the robed body: steel rings — the hood hides the crown
+        step(gs, { a: true })
+        step(gs, { a: false })
+        let clang = false
+        for (let i = 0; i < 14; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'clang') clang = true
+            gs.events.length = 0
+        }
+        ok('steel rings off the robed body — the hood hides the crown',
+            clang && b.hp === 3, `clang ${clang}, hp ${b.hp}`)
+        // the bare crown pays: the same swing on an emerging king
+        b.state = 'emerge'; b.stateT = 0
+        const hpBefore = b.hp
+        step(gs, { a: true })
+        step(gs, { a: false })
+        for (let i = 0; i < 14; i++) step(gs, {})
+        gs.events.length = 0
+        ok('the bare crown pays — emerge is bare', b.hp === hpBefore - 1, `hp ${b.hp}`)
+        // and the stalk is bare of crown again: the hood is down, the ring returns
+        b.state = 'stalk'; b.stateT = 0
+        step(gs, { a: true })
+        step(gs, { a: false })
+        let clang2 = false
+        for (let i = 0; i < 14; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'clang') clang2 = true
+            gs.events.length = 0
+        }
+        ok('and the hood falls again — the stalk rings, the crown hides',
+            clang2 && b.hp === hpBefore - 1, `clang ${clang2}, hp ${b.hp}`)
+    }
+
+    // ── the fold-aways land on the fixed table, in order ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        p.x = 28   // far from every table place — the measure reads the fold, not the bite
+        b.state = 'stalk'; b.stateT = 0; b.teleportT = 1; b.tpIndex = 0
+        step(gs, {})
+        ok('the fold announces itself — the next knee is the next table place',
+            b.state === 'vanish' && b.tpIndex === 1, `state ${b.state}, tpIndex ${b.tpIndex}`)
+        for (let i = 0; i < 18; i++) step(gs, {})
+        ok('the fold lands on the table — 210, the second place',
+            b.state === 'emerge' && b.x === 210, `state ${b.state}, x ${b.x}`)
+        // and the next fold keeps the order: 120, the third place
+        b.state = 'stalk'; b.stateT = 0; b.teleportT = 1
+        step(gs, {})
+        for (let i = 0; i < 18; i++) step(gs, {})
+        ok('and the next fold keeps the order — 120, the third place',
+            b.state === 'emerge' && b.x === 120, `state ${b.state}, x ${b.x}`)
+    }
+
+    // ── the hidden stair needs the iron flame out ──
+    {
+        const gs = makeGame()
+        gs.room = 1
+        gs.knight.x = 60; gs.knight.cooldown = 9999   // keep the hall quiet
+        gs.player.x = 232; gs.player.y = 208; gs.player.onGround = true
+        step(gs, { right: true })
+        ok('the hidden stair stays hidden while the iron flame burns', gs.trans === null,
+            `trans ${gs.trans === null ? 'null' : JSON.stringify(gs.trans)}`)
+        gs.ironCandle.alive = false
+        step(gs, { right: true })
+        ok('the iron flame out — the hidden stair opens to the throne',
+            gs.trans !== null && gs.trans.to === 2, `trans ${gs.trans === null ? 'null' : JSON.stringify(gs.trans)}`)
+    }
+
+    // ── the pale light hardens on a beat count: no bite in the emerge's first
+    //    seven beats, the bite arrives on the eighth ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.x = 176; b.y = 208; b.state = 'emerge'; b.stateT = 0
+        p.x = 168; p.y = 208; p.onGround = true   // adx 8 — inside the bite band
+        let hits = 0
+        for (let i = 0; i < 7; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'hit') hits++
+            gs.events.length = 0
+        }
+        ok('the light hardens — no bite in the emerge\'s first beats',
+            hits === 0 && b.state === 'emerge' && b.stateT === 7, `hits ${hits}, state ${b.state}/${b.stateT}`)
+        step(gs, {})   // the eighth beat — the grace is spent
+        for (const e of gs.events) if (e.t === 'hit') hits++
+        gs.events.length = 0
+        ok('and the bite arrives the beat the light hardens', hits === 1, `hits ${hits}`)
+        // the bite is not a bug of the grace: the same proximity in the stalk bites at once
+        const g2 = makeGame()
+        g2.room = 2
+        const b2 = g2.boss, p2 = g2.player
+        b2.x = 176; b2.y = 208; b2.state = 'stalk'; b2.stateT = 0; b2.teleportT = 9999
+        p2.x = 170; p2.y = 208; p2.onGround = true
+        let hits2 = 0
+        step(g2, {})
+        for (const e of g2.events) if (e.t === 'hit') hits2++
+        g2.events.length = 0
+        ok('and the stalk bites at once — the grace is the emerge\'s alone', hits2 === 1, `hits ${hits2}`)
+    }
+
+    // ── the bolts fly flat, where the keeper stood ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.x = 176; b.y = 208; b.state = 'windup'; b.stateT = 15
+        p.x = 100; p.y = 208; p.onGround = true
+        step(gs, {})   // the sixteenth beat — the first curse leaves
+        ok('the hood falls back — the first curse leaves at the keeper\'s height',
+            gs.bolts.length === 1 && gs.bolts[0].y === 200, `bolts ${gs.bolts.length}, y ${gs.bolts[0] ? gs.bolts[0].y : '-'}`)
+        const bo = gs.bolts[0]
+        const x0 = bo.x, dir0 = Math.sign(bo.vx)
+        for (let i = 0; i < 5; i++) step(gs, {})
+        ok('the bolt flies where the keeper stood — flat, never where he lands',
+            gs.bolts.length === 1 && gs.bolts[0].y === 200 && Math.abs(gs.bolts[0].x - (x0 + dir0 * 2.6 * 5)) < 0.001,
+            `x ${x0} -> ${gs.bolts[0].x}, y ${gs.bolts[0].y}`)
+    }
+
+    // ── the lean locks the dash: dodge by reading the lean, not the dash ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.x = 176; b.y = 208; b.state = 'windup2'; b.stateT = 21; b.facing = -1
+        p.x = 100; p.y = 208; p.onGround = true   // the keeper stands LEFT — the lean locks left
+        step(gs, {})   // the lean completes
+        ok('the king\'s lean locks the dash — direction is fate',
+            b.state === 'dash' && b.dashDir === -1, `state ${b.state}, dashDir ${b.dashDir}`)
+        const x0 = b.x
+        step(gs, {})
+        ok('and the charge runs the locked line', b.x < x0, `x ${x0} -> ${b.x}`)
+    }
+
+    // ── the veil becomes the king ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss
+        b.hp = 1; b.phase = 1; b.state = 'stalk'; b.stateT = 0; b.teleportT = 9999
+        hitBoss(gs)
+        ok('the last veil crown burns — the king rises', b.state === 'unveil' && b.hp === 0,
+            `state ${b.state}, hp ${b.hp}`)
+        for (let i = 0; i < 36; i++) step(gs, {})
+        ok('the king stands unveiled — five crowns to break',
+            b.phase === 2 && b.hp === 5 && b.state === 'stalk',
+            `phase ${b.phase}, hp ${b.hp}, state ${b.state}`)
+    }
+
+    // ── the crumble ends the run ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss
+        b.phase = 2; b.hp = 1; b.state = 'stalk'; b.stateT = 0; b.teleportT = 9999
+        hitBoss(gs)
+        ok('the king crumbles', b.state === 'dead' && b.hp === 0, `state ${b.state}, hp ${b.hp}`)
+        const scoreBefore = gs.score
+        for (let i = 0; i < 120 && gs.phase !== 'won'; i++) step(gs, {})
+        ok('the crumble ends the run — the throne is won, 2000 to the ledger',
+            gs.phase === 'won' && !!gs.end && gs.end.reason === 'sovereign' && gs.score === scoreBefore + 2000,
+            `phase ${gs.phase}, reason ${gs.end && gs.end.reason}, score ${gs.score}`)
+    }
+
+    // ── the folded forms cannot bite — and the unfolded ones do ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.x = 176; b.y = 208
+        p.x = 170; p.y = 208; p.onGround = true   // adx 6 — inside the bite band
+        b.state = 'vanish'; b.stateT = 5; b.teleportT = 9999
+        let hits = 0
+        for (let i = 0; i < 10; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'hit') hits++
+            gs.events.length = 0
+        }
+        ok('the folded-away cannot bite — the veil is between', hits === 0 && b.state === 'vanish',
+            `hits ${hits}, state ${b.state}`)
+        b.state = 'unveil'; b.stateT = 5
+        p.inv = 0
+        for (let i = 0; i < 10; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'hit') hits++
+            gs.events.length = 0
+        }
+        ok('nor can the holding-breath — the room waits between forms', hits === 0 && b.state === 'unveil',
+            `hits ${hits}, state ${b.state}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -493,6 +709,22 @@ if (process.argv.includes('--mutate')) {
         ['the hall never slows', 'src/games/WhipAndCandle/sim.js',
             'function hallHold(gs) { return gs.slowT > 0 && gs.tick % 2 === 0 }',
             'function hallHold(gs) { return false }'],
+        // the throne's own laws (slice 6)
+        ['the crown is not the only weak point', 'src/games/WhipAndCandle/sim.js',
+            "new Set(['emerge', 'windup', 'windup2', 'recover2'])",
+            "new Set(['emerge', 'windup', 'windup2', 'recover2', 'stalk'])"],
+        ['the fold-away is no longer the fixed table', 'src/games/WhipAndCandle/sim.js',
+            'BOSS_TP = [70, 210, 120, 190, 90, 160]', 'BOSS_TP = [70, 211, 120, 190, 90, 160]'],
+        ['the hidden stair ignores the iron flame', 'src/games/WhipAndCandle/sim.js',
+            'input.right && !gs.ironCandle.alive', 'input.right && true'],
+        ['the emerge grace never protects', 'src/games/WhipAndCandle/sim.js',
+            'BOSS_EMERGE_GRACE = 8', 'BOSS_EMERGE_GRACE = 0'],
+        ['the king never unveils', 'src/games/WhipAndCandle/sim.js',
+            "b.state = 'unveil'; b.stateT = 0", "b.state = 'stalk'; b.stateT = 0"],
+        ['the crumble never ends the throne', 'src/games/WhipAndCandle/sim.js',
+            'b.deadT >= BOSS_DEAD + WIN_HOLD', 'b.deadT >= 999999'],
+        ['the dash never locks its lean', 'src/games/WhipAndCandle/sim.js',
+            'b.dashDir = b.facing', 'b.dashDir = -b.facing'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

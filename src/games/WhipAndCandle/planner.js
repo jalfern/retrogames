@@ -6,7 +6,13 @@
 // Two halls, one plan. In the Gate Hall: break the candle, bank the heart,
 // put the bonewright down, then DESCEND. In the Vigil Hall: climb the strip,
 // break the iron candle on the gallery, bank its heart, drop back to the
-// floor, and put the Iron Knight down — the run ends only when he falls.
+// floor, and put the Iron Knight down — his crumble banks the both-halls
+// milestone, and the broken iron flame lights the hidden stair below the
+// hall's east edge. Below waits the throne room: the Ashen Sovereign, two
+// forms, one law. The crown is the only weak point, and it is bare only when
+// the hood falls back — BOSS_EXPOSED is read from the sim, never re-typed.
+// The planner hovers the tap band, strikes the still exposed states, jumps
+// the curse bolts (rule 0, flat flight) and the king's dash (on the lean).
 //
 // Rules, in strict order, never Math.random:
 //   0. AN AXE IS COMING — read its whole flight, not just its current vy.
@@ -32,7 +38,7 @@
 
 // The foe laws are read from the sim, never re-typed: a planner that guesses
 // throwMin/range drifts from the tab and the autopilot dies on a technicality.
-import { FOES } from './sim.js'
+import { FOES, BOSS_TP, BOSS_EXPOSED, BOSS_VANISH, BOSS_DASH_VX, BOSS_DASH_TICKS, GROUND_Y } from './sim.js'
 
 const GALLERY_Y = 160          // local copies so the planner stays dependency-light
 const STAIR_BASE_X = 40
@@ -46,6 +52,7 @@ export function plan(gs) {
     if (!gs || gs.phase !== 'play' || gs.end || gs.trans) return inp
     const p = gs.player
     if (p.state === 'dead' || p.state === 'hurt' || p.state === 'descend') return inp
+    if (gs.room === 2) return planThrone(gs, inp)
     return gs.room === 0 ? planGate(gs, inp) : planVigil(gs, inp)
 }
 
@@ -170,6 +177,40 @@ function planGate(gs, inp) {
         }
     }
 
+    // the niche detour — the sconce hides the hourglass, and the proof runs
+    // on the drops it ACTUALLY finds: with the bonewright down, hop the
+    // ledge, tap the sconce, stand on the falling glass. Straight-up jump
+    // (no air control — the landing is the takeoff column), tap facing the
+    // niche, then walk the drop home. The descent waits below.
+    if ((gs.niche.alive || gs.glassdrop) && (s.hp <= 0 || s.state === 'dead')) {
+        if (gs.glassdrop) {
+            // the glass waits on the ledge — stand on it
+            const dxg = gs.glassdrop.x - p.x
+            if (Math.abs(dxg) > 3) { inp.right = dxg > 0; inp.left = dxg < 0 }
+            return inp
+        }
+        if (gs.glass > 0) { inp.right = true; return inp }   // banked — off the ledge, to the stair
+        if (p.onGround && p.y < GROUND_Y) {
+            // on the ledge: face the sconce and tap (reach 26 covers 208).
+            // The press is one tick — a held A is a charging keeper, and a
+            // charging keeper never releases: mid-swing, stand and let it land.
+            const f = Math.sign(gs.niche.x - p.x) || 1
+            if (p.facing !== f) { inp.left = f < 0; inp.right = f > 0; return inp }
+            if (p.state === 'idle' || p.state === 'walk') inp.a = true
+            return inp
+        }
+        // on the floor: walk the jump column (x 188), then straight up.
+        // The press is grounded-only: airborne, B is released, so a missed
+        // ledge is a retry, not a held button that never re-fires.
+        if (Math.abs(p.x - 188) > 3) {
+            inp.right = p.x < 188
+            inp.left = p.x > 188
+            return inp
+        }
+        if (p.onGround) inp.b = true
+        return inp
+    }
+
     // the bonewright is down — hold right; the descent fires at the hall's edge
     if (s.hp <= 0 || s.state === 'dead') {
         inp.right = true
@@ -234,8 +275,15 @@ function planVigil(gs, inp) {
         if (Math.abs(dxh) > 2) { inp.right = dxh > 0; inp.left = dxh < 0; return inp }
     }
 
-    // the knight is down — the run ends on his crumble; stand and wait
-    if (k.hp <= 0 || k.state === 'dead') return inp
+    // the knight is down — his crumble banks the both-halls milestone (the
+    // ledger's 1650). Wait it out on the floor, then take the hidden stair:
+    // the iron flame is lit, and the Vigil Hall's east edge is no longer a
+    // wall. The run ends only when the Sovereign falls, below.
+    if (k.hp <= 0 || k.state === 'dead') {
+        if (onGallery) { inp.left = true; return inp }    // drop to the floor first
+        if (gs.halls) { inp.right = true; return inp }    // hold right at the east edge
+        return inp                                        // wait out the crumble
+    }
 
     // looted: drop to the floor. The whip cannot reach him from up here.
     if (onGallery) { inp.left = true; return inp }   // walk off the west edge
@@ -285,4 +333,156 @@ function fightFoe(gs, inp, foe, cfg, clampLeft) {
         return inp
     }
     return chargeAndRelease(p, inp)
+}
+
+// ── the throne room (room 2): the Ashen Sovereign, two forms, one law ───────
+//
+// The crown is the only weak point and it is bare only in the STILL exposed
+// states — the emerge and the king's recoil (recover2). The volley windup is
+// exposed too, but it owns the bolt lane, and the king's lean (windup2) owns
+// the jump: the pilot never stands in either swinging. The plan, in priority
+// order: jump the bolts (they are flat and fast — the whole pair is one
+// jump), jump the king's lean straight up (the 49-tick arc carries the dash
+// under the keeper, and a straight-up jump keeps the facing — the recoil
+// window then needs no turn), tap the crown only when the facing is already
+// true (never walk into contact range to turn — a missed window recurs, a
+// touch at one hp does not), and hold the hover band adx ∈ [20, 34] on the
+// OPEN side of the room: while the veil is folded, drift to the table's next
+// place and stand 27 px off it on the side with wall room behind, so the
+// stalk's slow close can never pin the keeper against a wall.
+function planThrone(gs, inp) {
+    const b = gs.boss
+    const p = gs.player
+    if (b.deadT > 0) return inp     // the crumble — stand and watch the room go gold
+
+    const adx = Math.abs(b.x - p.x)
+    const free = p.onGround && (p.state === 'idle' || p.state === 'walk')
+    const impact = free ? boltImpact(gs) : null
+
+    // 1. the curse bolts — first, always: flat, fast, fired at the height the
+    // keeper stood when they left. The pair is two beats on one line, so one
+    // jump taken at the earliest sighted impact (30 ticks out) carries both:
+    // straight up, no drift — the bolts fly the keeper's column, not a future
+    // one. Sooner than 3 ticks and the keeper is still on the ground.
+    if (impact !== null && impact >= 3 && impact <= 30) { inp.b = true; return inp }
+
+    // 2. the king's charge — the lean is the whole tell, visible from its
+    // first tick. The charge covers 55 px from where the king stood: CLOSE
+    // (adx ≤ 41) it passes through the keeper and ends 13–36 past, so jump
+    // it STRAIGHT UP at the lean's start — the 49-tick arc (clearing the
+    // 20 px contact band from tick 4) carries the dash under the keeper, the
+    // landing meets the recoil window, and with no walk held the facing
+    // survives the jump. FAR (adx ≥ 42) the charge falls short of a keeper
+    // who walks away — it dies 10+ px wide and the lean is spent: back off
+    // the line instead of jumping onto it. (The 42–44 seam clips something
+    // either way; the walk-away is the cheaper miss.) A dash already coming
+    // and close is jumped the same way.
+    if (free && (b.state === 'windup2' || b.state === 'dash') && adx >= 42) {
+        const away = -Math.sign(b.x - p.x) || 1
+        if (away < 0 && p.x > WALL_L + 16) inp.left = true
+        else if (away > 0 && p.x < WALL_R - 16) inp.right = true
+        return inp
+    }
+    if (free && b.state === 'windup2' && b.stateT >= 3 && adx <= 41) {
+        // one exception to straight-up: when the charge dies on the wall
+        // beside the keeper (the dash clamps within a touch of him), the
+        // landing would meet the column. Take off the OTHER way — toward
+        // the king's side, away from the wall — and the 49-tick drift (44 px)
+        // carries the keeper clear of the clamp before he falls.
+        const dir = Math.sign(p.x - b.x) || 1
+        const raw = b.x + dir * BOSS_DASH_VX * BOSS_DASH_TICKS
+        const clamp = dir > 0 ? Math.min(raw, WALL_R - 14) : Math.max(raw, WALL_L + 14)
+        inp.b = true
+        if (Math.abs(clamp - p.x) < 14) {
+            if (dir > 0) inp.left = true
+            else inp.right = true
+        }
+        return inp
+    }
+    if (free && b.state === 'dash' && b.dashDir !== 0 &&
+        Math.sign(b.dashDir) === Math.sign(p.x - b.x) && adx < 42) { inp.b = true; return inp }
+
+    // 3. the hourglass — the drop the run actually found, spent where it
+    // matters: one flip at the fight's first free tick, before any bolt
+    // exists (while the glass is in hand, B is the FLIP, not the jump — the
+    // dodge would become a curse). 420 ticks of half-rate hall: the folds
+    // take twice the real time to reposition, the bolts fly twice as slow,
+    // and the approach reads at half pace.
+    if (free && impact === null && gs.glass > 0 && gs.slowT === 0 &&
+        b.state !== 'windup2' && b.state !== 'dash') {
+        inp.b = true
+        return inp
+    }
+
+    // 4. the crown — tap the STILL windows from inside the band. A tap is
+    // one press and a release (tier 0, reach 26); the swing locks the body
+    // 12 ticks, so the window must have room for the slash to fire and
+    // connect: emerge at stateT <= 14, recover2 at <= 8. The volley windup
+    // owns the bolt lane and the lean owns the jump — the pilot never swings
+    // in either. Wrong facing: turn — but only from adx >= 17, where the one
+    // walking tick that flips the facing still lands outside the contact
+    // law's 13; closer than that, the window is not worth a touch.
+    if (free && impact === null && (b.state === 'emerge' || b.state === 'recover2')) {
+        const room = b.state === 'emerge' ? 14 : 8
+        if (b.stateT <= room && adx >= 15 && adx <= 34) {
+            const f = Math.sign(b.x - p.x) || 1
+            if (p.facing === f) tapWhip(p, inp)
+            else if (adx >= 17) { inp.left = f < 0; inp.right = f > 0 }
+        }
+    }
+
+    // 5. hold the band — on the open side. While the veil is folded, walk to
+    // the next table place's standing mark (27 px off it, the side that has
+    // wall room BEHIND the mark) — but never through the place itself: a
+    // path that crosses the spot ends in the column at the fold-away's end,
+    // and a mark out of reach in the vanish's ticks is no mark at all. When
+    // the crossing or the clock says no, back away from the spot instead —
+    // survive the materialise, miss the window, live for the next one. Once
+    // he is up, hold adx ∈ [20, 34]: closer and the contact law bites,
+    // farther and the volley owns the lane.
+    let move = 0
+    if (b.state === 'vanish') {
+        const spot = BOSS_TP[b.tpIndex % BOSS_TP.length]
+        const mid = (WALL_L + WALL_R) / 2
+        const want = spot > mid ? spot - 27 : spot + 27
+        const dw = want - p.x
+        const crosses = (p.x - spot) * (want - spot) < 0
+        const reachable = (BOSS_VANISH - b.stateT) * 0.9 >= Math.abs(dw) + 6
+        if (!crosses && reachable) move = Math.sign(dw)
+        else move = Math.sign(p.x - spot) || 1
+    } else if (adx > 34) {
+        move = Math.sign(b.x - p.x) || 1
+    } else if (adx < 20) {
+        move = -Math.sign(b.x - p.x) || -1
+    }
+    if (move < 0 && p.x > WALL_L + 16) inp.left = true
+    else if (move > 0 && p.x < WALL_R - 16) inp.right = true
+    return inp
+}
+
+// One tap: press for exactly one tick (charge 0-1 → tier 0), then let go —
+// the release fires it. Mid-charge or mid-swing, hold still: the tap is
+// already in motion and a second press would only corrupt it.
+function tapWhip(p, inp) {
+    if (p.state === 'idle' || p.state === 'walk') inp.a = true
+    return inp
+}
+
+// The earliest tick (1..40) an incoming bolt would overlap the player where
+// he STANDS, or null. Mirrors the sim's bolt law exactly (stepProjectiles:
+// bo.x±4 vs p.x±7, bo.y±3 vs p.y-26..p.y, flat flight, wall cull) — the
+// dodge is only honest if it senses the box the sim hits with. In the slowed
+// hall the bolts hang on the off-beat: the real arrival is twice the
+// estimate, so the correction is doubled too.
+function boltImpact(gs) {
+    const p = gs.player
+    const slow = gs.slowT > 0 ? 2 : 1
+    let best = null
+    for (const bo of gs.bolts) {
+        if (Math.sign(bo.vx) !== Math.sign(p.x - bo.x)) continue   // flying away
+        if (!(bo.y > p.y - 29 && bo.y < p.y + 3)) continue         // above/below the body
+        const ticks = Math.ceil(Math.abs(p.x - bo.x) / Math.abs(bo.vx)) * slow
+        if (ticks >= 1 && ticks <= 40 && (best === null || ticks < best)) best = ticks
+    }
+    return best
 }

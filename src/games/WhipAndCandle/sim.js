@@ -17,14 +17,18 @@
 //     no air control while mounted — the climb is a commitment;
 //   · the gallery above the Vigil Hall is one-way and its underside is a
 //     head-bump: the stairs are the ONLY way up (auditable, not a vibe);
-//   · a two-hall room graph: descend right from the Gate Hall, return left;
-//     the run ends only when the Iron Knight of the Vigil Hall falls;
+//   · a room graph: the Gate Hall, the Vigil Hall, and the throne room
+//     below it — hidden behind the broken iron candle, one-way; the run
+//     ends only when the Ashen Sovereign falls;
 //   · the HOURGLASS slows time: a cracked sconce hides the charge, and a
-//     flip (↓+B) halves the hall's beat — foes, axes and the torch clock —
-//     while the keeper and his steel run full speed.
-//
-// Everything else the original has — the multi-form final boss — is a later
-// slice (see the game's README).
+//     flip (B on the ground, charge in hand) halves the hall's beat — foes,
+//     axes and the torch clock — while the keeper and his steel run full
+//     speed;
+//   · THE SOVEREIGN: two forms, one law — the crown is the only weak point,
+//     bare only while he is emerging, winding up or recovering
+//     (BOSS_EXPOSED); steel on the robe rings. His charge is a fixed
+//     54.6 px: it passes through the keeper and ends inside the crown-tap
+//     band — the geometry the whole fight is built on.
 
 export const W = 256, H = 240
 export const FIXED_DT = 1000 / 60
@@ -114,6 +118,40 @@ export const KNIGHT_SCORE = 750
 export const KNIGHT_ARC_LOW = { vx: 2.0, vy: -1.0 }
 export const KNIGHT_ARC_HIGH = { vx: 1.4, vy: -4.2 }
 
+// ----------------------------------------------------------- the throne --
+// Below the Vigil Hall: the throne room, and the Ashen Sovereign that keeps
+// it. The way down is hidden — the iron flame (the gallery candle, broken)
+// is the key; without it the right edge of the Vigil Hall is plain wall.
+// The Sovereign is multi-form and ends on a hidden weak point: the crown.
+// The hood hides it — whip steel on the robed body rings (clang, no toll).
+// The crown is bare only when the hood falls back: as it materialises
+// (emerge) and as it winds up (volley / the king's dash). Strike then.
+export const ROOM2_SPAWN_X = 34                   // arriving from the Vigil Hall
+export const DESCEND_R2_X = 232                   // room 1: the hidden way down (iron flame lit)
+export const BOSS_X = 176                         // where the Sovereign stands vigil
+export const BOSS_HP_VEIL = 3                     // the veiled form
+export const BOSS_HP_KING = 5                     // the unveiled king
+export const BOSS_SCORE = 2000
+export const BOSS_STALK = 0.5                     // the veiled pace
+export const BOSS_KING_STALK = 0.7                // the unveiled pace
+export const BOSS_TELEPORT = 110                  // the veil folds away this often
+export const BOSS_VOLLEY_CD = 110
+export const BOSS_DASH_CD = 64
+export const BOSS_WINDUP = 26                     // volley windup — hood falls back
+export const BOSS_DASH_WINDUP = 22                // the king leans back — crown bare
+export const BOSS_VANISH = 18
+export const BOSS_EMERGE = 32                     // materialised, hood settling
+export const BOSS_EMERGE_GRACE = 8                // the light hardens: no bite in these beats
+export const BOSS_UNVEIL = 36                     // the hood burns away; the king rises
+export const BOSS_RECOVER = 20
+export const BOSS_DASH_TICKS = 26
+export const BOSS_DASH_VX = 2.1                    // the charge: 55 px — it passes through the keeper and ends 20–34 past, in tap reach
+export const BOSS_DEAD = 60                       // the crumble before the win
+export const BOSS_TP = [70, 210, 120, 190, 90, 160]  // the fold-away places, in order
+export const BOLT_VX = 2.6                        // curse bolts: flat and fast
+// The crown is bare in exactly these states — one set, read everywhere.
+export const BOSS_EXPOSED = new Set(['emerge', 'windup', 'windup2', 'recover2'])
+
 // ── Slice 4: THE DAGGER (sub-weapon) ────────────────────────────────────────
 // Hearts are the whip's bank, and the bank is spendable. Hold ↓ on the floor
 // to CROUCH (planted — no walking, and the descent gate wants idle/walk), then
@@ -129,7 +167,7 @@ export const THROW_TICKS = 14              // the body-locked throw pose
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
-// glass drops onto the ledge like any drop. ↓+B on the ground with a charge
+// glass drops onto the ledge like any drop. B on the ground with a charge
 // in hand FLIPS it: no jump, and for GLASS_TICKS the hall runs at half rate —
 // foes, axes and the torch clock step every other tick. The keeper and his
 // daggers never slow: the glass is his to spend, not the world's. The niche
@@ -138,22 +176,23 @@ export const NICHE = { x: 208, y: 132 }       // the cracked sconce, on the ledg
 export const GLASS_TICKS = 420                // one flip: ~7 world-seconds of slow
 
 // The foes, by kind. Module-level (never inside gs) so the sim state stays
-// JSON-safe for snapshot/restore. `win` marks the foe whose crumble ends the
-// run: only the Iron Knight. The bonewright's fall is a toll, not a finish.
+// JSON-safe for snapshot/restore. `halls` marks the foe whose crumble banks
+// the both-halls milestone (the ledger's 1650); the run's finish belongs to
+// the Sovereign alone, in the throne room below.
 export const FOES = {
     skel: {
         hp: SKEL_HP, walk: SKEL_WALK, range: SKEL_RANGE, throwMin: SKEL_THROW_MIN,
         windup: SKEL_WINDUP, throw: SKEL_THROW, cooldown: SKEL_COOLDOWN,
         hurt: SKEL_HURT, dead: SKEL_DEAD, score: 500,
         arc: { vx: AXE_VX, vy: AXE_VY },
-        deadEvent: 'skeldead', win: false,
+        deadEvent: 'skeldead', halls: false,
     },
     knight: {
         hp: KNIGHT_HP, walk: KNIGHT_WALK, range: KNIGHT_RANGE, throwMin: KNIGHT_THROW_MIN,
         windup: KNIGHT_WINDUP, throw: KNIGHT_THROW, cooldown: KNIGHT_COOLDOWN,
         hurt: KNIGHT_HURT, dead: KNIGHT_DEAD, score: KNIGHT_SCORE,
         arcLow: KNIGHT_ARC_LOW, arcHigh: KNIGHT_ARC_HIGH,
-        deadEvent: 'knightdead', win: true,
+        deadEvent: 'knightdead', halls: true,
     },
 }
 
@@ -201,6 +240,15 @@ export function makeGame() {
             hp: KNIGHT_HP, state: 'walk', stateT: 0, cooldown: 60,
             deadT: 0, anim: 0,
         },
+        boss: {
+            x: BOSS_X, y: GROUND_Y, facing: -1,
+            hp: BOSS_HP_VEIL, phase: 1,
+            state: 'stalk', stateT: 0, anim: 0,
+            teleportT: BOSS_TELEPORT, volleyCd: 50, dashCd: 60,
+            tpIndex: 0, deadT: 0, flash: 0, dashDir: -1,
+        },
+        bolts: [],                         // { x, y, vx } — the Sovereign's curse bolts
+        halls: null,                       // { tick, score } — the both-halls milestone
         candle: { x: CANDLE.x, y: CANDLE.y, alive: true },
         ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
         niche: { x: NICHE.x, y: NICHE.y, alive: true, room: 0 },
@@ -248,23 +296,40 @@ function killPlayer(gs, reason) {
 
 function respawn(gs) {
     const p = gs.player
-    p.x = gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0
     p.facing = 1; p.onGround = true
     p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
     // the hall you died in resets its foe — unless the foe is already dead
     // (a kill stands; deadT keeps counting toward the win)
-    const foe = gs.room === 1 ? gs.knight : gs.skeleton
-    if (foe.state !== 'dead') {
-        const cfg = gs.room === 1 ? FOES.knight : FOES.skel
-        foe.x = gs.room === 1 ? KNIGHT_SPAWN_X : SKEL_X
-        foe.y = GROUND_Y; foe.facing = -1
-        foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+    if (gs.room === 2) {
+        if (gs.boss.state !== 'dead') resetBoss(gs)
+    } else {
+        const foe = gs.room === 1 ? gs.knight : gs.skeleton
+        if (foe.state !== 'dead') {
+            const cfg = gs.room === 1 ? FOES.knight : FOES.skel
+            foe.x = gs.room === 1 ? KNIGHT_SPAWN_X : SKEL_X
+            foe.y = GROUND_Y; foe.facing = -1
+            foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+        }
     }
     gs.axes = []
     gs.daggers = []
+    gs.bolts = []
     gs.events.push({ t: 'respawn' })
+}
+
+// The Sovereign waits below: a death in the throne room brings it back at
+// full, veiled again. A crumble already begun stands (the win keeps coming).
+function resetBoss(gs) {
+    const b = gs.boss
+    b.x = BOSS_X; b.y = GROUND_Y; b.facing = -1
+    b.hp = BOSS_HP_VEIL; b.phase = 1
+    b.state = 'stalk'; b.stateT = 0
+    b.teleportT = BOSS_TELEPORT; b.volleyCd = 50; b.dashCd = 60
+    b.tpIndex = 0; b.deadT = 0; b.flash = 0; b.dashDir = -1
+    gs.bolts = []
 }
 
 function whipRect(p) {
@@ -303,11 +368,12 @@ export function step(gs, input = {}) {
         gs.trans.t++
         if (gs.trans.t * 2 === DESCENT_TICKS) {
             gs.room = gs.trans.to
-            p.x = gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
+            p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
             p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
             p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
             gs.axes = []
             gs.daggers = []
+            gs.bolts = []
             gs.events.push({ t: 'arrive', room: gs.room })
         }
         if (gs.trans.t >= DESCENT_TICKS) gs.trans = null
@@ -391,6 +457,7 @@ export function step(gs, input = {}) {
             p.whipDur = WHIP_TIERS[tier].dur
             p.whipReach = WHIP_TIERS[tier].reach
             p.whipT = 0
+            p.vx = 0                    // stand and swing — the feet stay planted
             p.state = 'whip'
             p.charge = 0
             gs._hitSet = new Set()
@@ -426,11 +493,11 @@ export function step(gs, input = {}) {
             // crouch-whip fires on release with normal tiers: the whip is
             // never taken away.
             if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
-            else { p.state = 'charge'; p.charge = 0 }
+            else { p.state = 'charge'; p.charge = 0; p.vx = 0 }   // the keeper plants: no slide into the swing
         } else if (bEdge && p.onGround) {
-            // ↓+B with a charge in hand is the FLIP, not a jump: the glass
-            // turns, the hall slows, the keeper stays planted. An empty hand
-            // jumps as ever — the glass never eats the jump.
+            // B on the ground with a charge in hand is the FLIP, not a jump:
+            // the glass turns, the hall slows, the keeper stays planted. An
+            // empty hand jumps as ever — the glass never eats the jump.
             if (gs.glass > 0) {
                 gs.glass--
                 gs.slowT = GLASS_TICKS
@@ -472,7 +539,7 @@ export function step(gs, input = {}) {
                 p.y = PLAT.y; p.vy = 0; p.onGround = true
                 if (p.state === 'air') p.state = 'idle'
             }
-        } else {
+        } else if (gs.room === 1) {
             // the gallery: one-way, land only from above, falling
             if (p.vy > 0 && p.y >= GALLERY.y && p.y - p.vy <= GALLERY.y + 1 && p.x >= GALLERY.l - 2 && p.x <= GALLERY.r + 2) {
                 p.y = GALLERY.y; p.vy = 0; p.onGround = true
@@ -501,7 +568,9 @@ export function step(gs, input = {}) {
         p.x += p.vx
         const onLedge = gs.room === 0
             ? (p.x >= PLAT.l - 2 && p.x <= PLAT.r + 2 && Math.abs(p.y - PLAT.y) < 2)
-            : (p.x >= GALLERY.l - 2 && p.x <= GALLERY.r + 2 && Math.abs(p.y - GALLERY.y) < 2)
+            : gs.room === 1
+                ? (p.x >= GALLERY.l - 2 && p.x <= GALLERY.r + 2 && Math.abs(p.y - GALLERY.y) < 2)
+                : false
         if (p.y < GROUND_Y && !onLedge) {
             // walked off the ledge edge into the air
             p.onGround = false; p.vy = 0
@@ -512,17 +581,34 @@ export function step(gs, input = {}) {
     // whip hits — the candle, the sconce and the foe of the room you stand in
     if (p.state === 'whip' && p.whipT >= WHIP_HIT_FROM && p.whipT < p.whipDur + WHIP_HIT_TO) {
         const r = whipRect(p)
-        const c = gs.room === 0 ? gs.candle : gs.ironCandle
+        const c = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
         const n = gs.room === 0 ? gs.niche : null
-        const foe = gs.room === 0 ? gs.skeleton : gs.knight
-        const cfg = gs.room === 0 ? FOES.skel : FOES.knight
-        if (c.alive && overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
+        const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : gs.boss
+        const cfg = gs.room === 0 ? FOES.skel : gs.room === 1 ? FOES.knight : null
+        if (c && c.alive && overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
             breakCandle(gs, c)
         }
         if (n && n.alive && overlaps(r.x0, r.x1, r.y0, r.y1, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
             breakNiche(gs)
         }
-        if (foe.hp > 0 && foe.state !== 'dead' && !gs._hitSet.has('foe')) {
+        if (gs.room === 2) {
+            // The Sovereign's law: steel rings off the robed body — the hood
+            // hides the crown, and the crown is the only weak point. Bare
+            // crown (exposed state) pays; anything else clangs. One answer
+            // per swing, like any other foe.
+            const b = gs.boss
+            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil' && !gs._hitSet.has('boss')) {
+                const crown = overlaps(r.x0, r.x1, r.y0, r.y1, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
+                const body = overlaps(r.x0, r.x1, r.y0, r.y1, b.x - 8, b.x + 8, b.y - 28, b.y)
+                if (crown && BOSS_EXPOSED.has(b.state)) {
+                    gs._hitSet.add('boss')
+                    hitBoss(gs)
+                } else if (body) {
+                    gs._hitSet.add('boss')
+                    gs.events.push({ t: 'clang' })
+                }
+            }
+        } else if (foe.hp > 0 && foe.state !== 'dead' && !gs._hitSet.has('foe')) {
             if (overlaps(r.x0, r.x1, r.y0, r.y1, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
                 gs._hitSet.add('foe')
                 hitFoe(gs, foe, cfg, p.facing)
@@ -571,6 +657,9 @@ export function step(gs, input = {}) {
     if (p.onGround && (p.state === 'idle' || p.state === 'walk')) {
         if (gs.room === 0 && p.x >= DESCEND_R0_X && input.right) startDescent(gs, 1)
         else if (gs.room === 1 && p.x <= DESCEND_R1_X && input.left) startDescent(gs, 0)
+        // the hidden way down: the iron flame lights the stair below the
+        // Vigil Hall's right edge. Plain wall without it — the audit knows.
+        else if (gs.room === 1 && p.x >= DESCEND_R2_X && input.right && !gs.ironCandle.alive) startDescent(gs, 2)
     }
 
     gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
@@ -597,7 +686,8 @@ function stepFoes(gs) {
     if (hallHold(gs)) return
     // only the foe of the room you are in acts; the other hall holds still
     if (gs.room === 0) stepFoe(gs, gs.skeleton, FOES.skel)
-    else stepFoe(gs, gs.knight, FOES.knight)
+    else if (gs.room === 1) stepFoe(gs, gs.knight, FOES.knight)
+    else stepBoss(gs)
 }
 
 function stepFoe(gs, foe, cfg) {
@@ -605,12 +695,12 @@ function stepFoe(gs, foe, cfg) {
     foe.anim++
     if (foe.state === 'dead') {
         foe.deadT++
-        // only the Iron Knight's crumble ends the run (cfg.win): the
-        // bonewright's fall is a toll, not a finish
-        if (cfg.win && foe.deadT >= cfg.dead + WIN_HOLD && !gs.end) {
-            gs.phase = 'won'
-            gs.end = { reason: 'cleared' }
-            gs.events.push({ t: 'win' })
+        // the Iron Knight's crumble banks the both-halls milestone — the
+        // ledger's 1650 — but it does not end the run. The finish belongs
+        // to the Sovereign, below (cfg.halls).
+        if (cfg.halls && foe.deadT >= cfg.dead + WIN_HOLD && !gs.halls) {
+            gs.halls = { tick: gs.tick, score: gs.score }
+            gs.events.push({ t: 'hallscleared' })
         }
         return
     }
@@ -655,6 +745,139 @@ function stepFoe(gs, foe, cfg) {
     }
 }
 
+// ------------------------------------------------------- the Sovereign ----
+// The Ashen Sovereign keeps the throne below the Vigil Hall. Two forms, one
+// law: the CROWN is the only weak point, and the hood hides it — whip steel
+// on the robed body rings (clang, no toll). The crown is bare only while he
+// is EMERGING, WINDING UP or RECOVERING (BOSS_EXPOSED, one set read by whip,
+// dagger and audit alike). Every fold-away lands on the fixed BOSS_TP table,
+// never on a coin-flip: the throne is deterministic, so the proof is too.
+export function hitBoss(gs) {
+    const b = gs.boss
+    b.hp--
+    b.flash = 8
+    gs.events.push({ t: 'hurt' })
+    if (b.hp <= 0) {
+        if (b.phase === 1) {
+            // the veil burns away; the king rises bare above the throne
+            b.state = 'unveil'; b.stateT = 0
+            gs.events.push({ t: 'unveil' })
+        } else {
+            b.state = 'dead'; b.stateT = 0; b.deadT = 0
+            gs.events.push({ t: 'bosscrumble' })
+        }
+    }
+}
+
+// One flat curse-bolt at the keeper's height when it was fired — it flies
+// where he stood, never where he lands. The pair is two beats, same line.
+function fireBolts(gs, count) {
+    const b = gs.boss
+    const p = gs.player
+    const dir = p.x < b.x ? -1 : 1
+    for (let i = 0; i < count; i++) {
+        gs.bolts.push({ x: b.x + dir * 10, y: p.y - 8, vx: dir * BOLT_VX })
+    }
+    gs.events.push({ t: 'bolt' })
+}
+
+export function stepBoss(gs) {
+    const p = gs.player
+    const b = gs.boss
+    b.stateT++
+    b.anim++
+    if (b.flash > 0) b.flash--
+    if (b.state === 'dead') {
+        // the crumble before the win — the same pause the halls keep
+        b.deadT++
+        if (b.deadT >= BOSS_DEAD + WIN_HOLD) {
+            gs.phase = 'won'
+            gs.end = { reason: 'sovereign' }
+            gs.score += BOSS_SCORE
+            gs.stats.kills++
+            gs.events.push({ t: 'win' })
+        }
+        return
+    }
+    const dx = p.x - b.x
+    const adx = Math.abs(dx)
+    if (b.state !== 'vanish' && b.state !== 'unveil') b.facing = dx >= 0 ? 1 : -1
+    // contact bites like every foe's — except while he is folded away or
+    // holding the room's breath between forms, and except in the FIRST beats
+    // of the emerge: the pale light needs a moment to harden, and a keeper
+    // caught in the column at the fold-away's end is pushed by the grace,
+    // not by the crown (the audit knows the beat count).
+    if (b.state !== 'vanish' && b.state !== 'unveil' &&
+        !(b.state === 'emerge' && b.stateT < BOSS_EMERGE_GRACE) &&
+        adx < 13 && Math.abs(p.y - b.y) < 20 && p.state !== 'dead') {
+        gs._lastSrcX = b.x
+        hurtPlayer(gs, 'touch')
+    }
+
+    if (b.state === 'stalk') {
+        const pace = b.phase === 1 ? BOSS_STALK : BOSS_KING_STALK
+        b.teleportT--
+        b.volleyCd--
+        if (b.phase === 2) b.dashCd--
+        if (adx > 16) b.x += Math.sign(dx) * pace
+        b.x = Math.max(WALL_L + 14, Math.min(WALL_R - 14, b.x))
+        if (b.teleportT <= 0) {
+            // the veil folds away; the next knee is the next table place
+            b.state = 'vanish'; b.stateT = 0
+            b.tpIndex = (b.tpIndex + 1) % BOSS_TP.length
+        } else if (b.phase === 1 && b.volleyCd <= 0 && adx >= 56) {
+            // he only hurls curses at those who keep away — the close window
+            // is the crown's, and the keeper who stands near reads the hood
+            b.state = 'windup'; b.stateT = 0
+        } else if (b.phase === 2 && b.dashCd <= 0) {
+            b.state = 'windup2'; b.stateT = 0
+        }
+    } else if (b.state === 'vanish') {
+        if (b.stateT >= BOSS_VANISH) {
+            b.x = BOSS_TP[b.tpIndex]
+            b.state = 'emerge'; b.stateT = 0
+            gs.events.push({ t: 'bossetel' })
+        }
+    } else if (b.state === 'emerge') {
+        // rising in the pale light — the first bare window of the cycle
+        if (b.stateT >= BOSS_EMERGE) { b.state = 'stalk'; b.stateT = 0; b.teleportT = BOSS_TELEPORT }
+    } else if (b.state === 'windup') {
+        // the hood falls back: two beats of curse at the keeper's height
+        if (b.stateT === 16) fireBolts(gs, 1)
+        if (b.stateT === 22) fireBolts(gs, 1)
+        if (b.stateT >= BOSS_WINDUP) { b.state = 'recover'; b.stateT = 0; b.volleyCd = BOSS_VOLLEY_CD }
+    } else if (b.state === 'recover') {
+        if (b.stateT >= BOSS_RECOVER) { b.state = 'stalk'; b.stateT = 0 }
+    } else if (b.state === 'windup2') {
+        // the king leans back — the dash direction LOCKS at the end of the
+        // windup: dodge by reading the lean, not the dash
+        if (b.stateT >= BOSS_DASH_WINDUP) {
+            b.dashDir = b.facing
+            b.state = 'dash'; b.stateT = 0
+            gs.events.push({ t: 'bossetel' })
+        }
+    } else if (b.state === 'dash') {
+        b.x += b.dashDir * BOSS_DASH_VX
+        b.x = Math.max(WALL_L + 14, Math.min(WALL_R - 14, b.x))
+        if (b.stateT >= BOSS_DASH_TICKS || b.x <= WALL_L + 14 || b.x >= WALL_R - 14) {
+            b.state = 'recover2'; b.stateT = 0
+        }
+    } else if (b.state === 'recover2') {
+        // the king's recoil — crown still bare, the second window
+        if (b.stateT >= BOSS_RECOVER) { b.state = 'stalk'; b.stateT = 0; b.dashCd = BOSS_DASH_CD }
+    } else if (b.state === 'unveil') {
+        // the curse sheds the robe; the room holds its breath, no attacks —
+        // the keeper gets the read
+        if (b.stateT >= BOSS_UNVEIL) {
+            b.phase = 2
+            b.hp = BOSS_HP_KING
+            b.state = 'stalk'; b.stateT = 0
+            b.teleportT = BOSS_TELEPORT; b.volleyCd = 50; b.dashCd = 60
+            gs.events.push({ t: 'bossetel' })
+        }
+    }
+}
+
 function stepProjectiles(gs) {
     // the axes hang in the slowed air on the hall's off-beat
     if (hallHold(gs)) return
@@ -677,6 +900,23 @@ function stepProjectiles(gs) {
         keep.push(ax)
     }
     gs.axes = keep
+    // the Sovereign's curse bolts: flat and fast, the throne room only. They
+    // hang in the slowed air on the off-beat like every other projectile, and
+    // a jump clears them — the bolt flies where the keeper stood when it was
+    // fired, never where he lands.
+    const keepB = []
+    for (const bo of gs.bolts) {
+        bo.x += bo.vx
+        if (bo.x < WALL_L - 6 || bo.x > WALL_R + 6) continue
+        if (p.inv <= 0 && p.state !== 'dead' &&
+            overlaps(bo.x - 4, bo.x + 4, bo.y - 3, bo.y + 3, p.x - 7, p.x + 7, p.y - 26, p.y)) {
+            gs._lastSrcX = bo.x
+            hurtPlayer(gs, 'bolt')
+            continue
+        }
+        keepB.push(bo)
+    }
+    gs.bolts = keepB
 }
 
 // The sub-weapon: one heart in the quiver, one dagger in the air. Flat — the
@@ -699,20 +939,39 @@ function stepDaggers(gs) {
     // the keeper's steel: flat flight, the room you stand in only. It breaks
     // the candle like the whip does, spends itself on the first foe it
     // touches, and dies at the walls — none sails through the scenery.
-    const c = gs.room === 0 ? gs.candle : gs.ironCandle
+    const c = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
     const n = gs.room === 0 ? gs.niche : null
-    const foe = gs.room === 0 ? gs.skeleton : gs.knight
+    const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : null
     const cfg = gs.room === 0 ? FOES.skel : FOES.knight
     const keep = []
     for (const d of gs.daggers) {
         d.x += d.vx
         if (d.x < WALL_L - 4 || d.x > WALL_R + 4) continue
-        if (c.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
+        if (c && c.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
             breakCandle(gs, c)
             continue
         }
         if (n && n.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
             breakNiche(gs)
+            continue
+        }
+        if (gs.room === 2) {
+            // the same law as the whip: the bare crown pays, the robed body
+            // rings. A dagger spent on steel is a dagger gone.
+            const b = gs.boss
+            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil') {
+                const crown = overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
+                const body = overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, b.x - 8, b.x + 8, b.y - 28, b.y)
+                if (crown && BOSS_EXPOSED.has(b.state)) {
+                    hitBoss(gs)
+                    continue
+                }
+                if (body) {
+                    gs.events.push({ t: 'clang' })
+                    continue
+                }
+            }
+            keep.push(d)
             continue
         }
         if (foe.hp > 0 && foe.state !== 'dead' &&
@@ -771,19 +1030,24 @@ export function continueRun(gs) {
     gs.lives = LIVES
     gs.timeLeft = TIME_LIMIT
     const p = gs.player
-    p.x = gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
-    const foe = gs.room === 1 ? gs.knight : gs.skeleton
-    if (foe.state !== 'dead') {
-        const cfg = gs.room === 1 ? FOES.knight : FOES.skel
-        foe.x = gs.room === 1 ? KNIGHT_SPAWN_X : SKEL_X
-        foe.y = GROUND_Y; foe.facing = -1
-        foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+    if (gs.room === 2) {
+        if (gs.boss.state !== 'dead') resetBoss(gs)
+    } else {
+        const foe = gs.room === 1 ? gs.knight : gs.skeleton
+        if (foe.state !== 'dead') {
+            const cfg = gs.room === 1 ? FOES.knight : FOES.skel
+            foe.x = gs.room === 1 ? KNIGHT_SPAWN_X : SKEL_X
+            foe.y = GROUND_Y; foe.facing = -1
+            foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+        }
     }
     gs.axes = []
     gs.daggers = []
+    gs.bolts = []
     gs.heart = null
     // a glass lying where you fell is gone; the charge you banked is yours
     gs.glassdrop = null
@@ -806,6 +1070,9 @@ export function stateHash(gs) {
     put(s.x); put(s.facing); put(s.hp); put(s.state.length); put(s.stateT); put(s.cooldown); put(s.deadT)
     const k = gs.knight
     put(k.x); put(k.facing); put(k.hp); put(k.state.length); put(k.stateT); put(k.cooldown); put(k.deadT)
+    const bs = gs.boss
+    put(bs.x); put(bs.facing); put(bs.hp); put(bs.phase); put(bs.state.length); put(bs.stateT)
+    put(bs.teleportT); put(bs.volleyCd); put(bs.dashCd); put(bs.tpIndex); put(bs.deadT)
     put(gs.room)
     put(gs.trans ? gs.trans.t : -1)
     put(gs.candle.alive ? 1 : 0)
@@ -820,6 +1087,9 @@ export function stateHash(gs) {
     for (const ax of gs.axes) { put(ax.x); put(ax.y) }
     put(gs.daggers.length)
     for (const d of gs.daggers) { put(d.x); put(d.y) }
+    put(gs.bolts.length)
+    for (const bo of gs.bolts) { put(bo.x); put(bo.y) }
+    put(gs.halls ? gs.halls.tick : -1)
     put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips)
     return h >>> 0
 }
