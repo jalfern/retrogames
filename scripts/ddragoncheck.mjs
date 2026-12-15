@@ -2822,6 +2822,50 @@ if (MUTANT) {
                     : null
             },
         },
+        {
+            // #7775: the heavy-thrower's whole identity is the fetch — dead,
+            // he is just a slow puncher and the props stay cover.
+            name: 'roper-dead',
+            anchor: "if (e.kind === 'roper' && b.z === 0 && b.inv <= 0 && b.state !== 'dying'",
+            plant: "if (false && e.kind === 'roper' && b.z === 0 && b.inv <= 0 && b.state !== 'dying' /* MUTANT(roper-dead): the heavy forgets his ammunition */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(31)
+                gs.billy.inv = 0
+                gs.barrels.push({ id: 951, x: gs.billy.x + 50, y: gs.billy.y, hp: 3, shake: 0 })
+                gs.enemies.push({ id: 952, kind: 'roper', x: gs.billy.x + 90, y: gs.billy.y, face: -1, hp: 9, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                let aimed = false
+                for (let i = 0; i < 400 && gs.mode === 'play'; i++) {
+                    mod.step(gs, {})
+                    if (gs.enemies.some((e) => e.kind === 'roper' && e.state === 'aim')) aimed = true
+                    gs.events.length = 0
+                }
+                return !aimed
+                    ? 'HARM NAMED: the heavy walks past his own ammunition — with the fetch dead Roper never hoists and never heaves, the factory floor loses the drum economy its wave was built around, and the yard\'s only heavy-thrower becomes just another slow puncher'
+                    : null
+            },
+        },
+        {
+            // #7775: the whip woman's leather is her spawn-day identity —
+            // dead, the loop never winds up and #2944's rotation loses its
+            // third weapon at the same time.
+            name: 'whip-dead',
+            anchor: "if (e.hasWhip && b.z === 0 && b.inv <= 0 && b.state !== 'dying' && b.state !== 'grabbed'",
+            plant: "if (false && e.hasWhip && b.z === 0 && b.inv <= 0 && b.state !== 'dying' && b.state !== 'grabbed' /* MUTANT(whip-dead): the leather never winds up */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(83)
+                gs.billy.inv = 0
+                gs.enemies.push({ id: 981, kind: 'linda', x: gs.billy.x + 28, y: gs.billy.y, face: -1, hp: 5, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: true, castCooldown: 0, attackCooldown: 0, inv: 0, spinHit: false })
+                let wound = false
+                for (let i = 0; i < 200 && gs.mode === 'play'; i++) {
+                    mod.step(gs, {})
+                    if (gs.enemies.some((e) => e.state === 'windup' && e.atkKind === 'whip')) wound = true
+                    gs.events.length = 0
+                }
+                return !wound
+                    ? 'HARM NAMED: the whip woman\'s leather goes dead — the loop never winds up, the snap never punishes the lazy lane-share, and a depth law with no long weapon left to test it stops being a law at all'
+                    : null
+            },
+        },
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
@@ -3483,7 +3527,7 @@ const defuseConsent = async (page) => {
     r.check('#7775 browser: the green giant clears the lane — the charge reads like the fathers before him',
         seen.charge, seen.charge ? 'mibobo:charge seen' : 'timeout — no charge')
     r.check('#7775 browser: the roster legs ran with zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
-    await page.close()
+    await page.close().catch(() => { /* #7776: the shell may already be gone — the verdicts are in */ })
 }
 {
     const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', wait: 600 })

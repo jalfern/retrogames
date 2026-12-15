@@ -573,7 +573,13 @@ to survive the phone:
   far edge, right inside Abobo's shoulder (seed 6); **the face law** — the
   attack block runs ahead of the walk block, so a same-tick turn+swing
   threw with yesterday's face; aimed swings now wait the beat the press
-  toward the mark is already turning (seed 6).
+  toward the mark is already turning (seed 6). Winnability re-measured on
+  the roster shelf: street seeds 1..12 12/12, full run 1..12 12/12, an
+  unpinned sweep 13..24 12/12, co-op seeds 1..6 6/6.
+- The `roper-dead` and `whip-dead` mutants name the two ways the roster
+  rots: the heavy forgetting his ammunition, and the leather that never
+  winds up. Browser legs watch the hoist, the heave and the pair on a live
+  cabinet — the drum's bite costs a life through the real key path.
 
 ## Verify
 
@@ -615,12 +621,15 @@ of nightly 44762398189).
   fallback) and the pixels (drawHud rendered per stage, the pill zone decoded
   back against FONT glyph for glyph). `pill-blind` puts the fourth chapter back
   on the first chapter's tag and the pin names it.
-- **OPEN — the roster is thin against the arcade's six Black Warriors**: Williams,
-  Roper (the heavy-thrower: drums, rocks, boxes), Linda (the whip woman), Zack and
-  Jack Abobo, Jeff (the rival martial artist who copies the dragons' moves and
-  breaks your grabs), Mibobo (the fast green Abobo). Ours fields williams, amon,
-  abobo and the four in-house closers — no whip woman, no heavy-thrower, no rival,
-  no green variant; the cabinet's variety of thugs is the genre's texture.
+- **OPEN — two of the arcade's Black Warriors never walked**: Jeff (the rival
+  martial artist who copies the dragons' moves and breaks your grabs) and the
+  Zack/Jack Abobo twins. **STRUCK — shipped this session (#7775)**: Linda (the
+  whip woman — her leather is hers from spawn day), Roper (the heavy-thrower —
+  drums, rocks and crates hauled overhead and heaved down the lane) and
+  Mibobo (the fast green Abobo — the family's charge and grab) join the board;
+  the hideout's mid-waves answer with the roster's named hands instead of
+  generic Williams pairs, and Walnuts Street stays the learning stage. Jeff —
+  the biggest AI item on the shelf — is the next session's.
 - **OPEN — the weapon table is three deep where the arcade had seven**: knife,
   dynamite, bat, whip, carton, drum, rock — heavy objects picked up and thrown
   (barrels and rocks roll, crates bounce), and a barrel kicked instead of punched
