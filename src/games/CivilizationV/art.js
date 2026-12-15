@@ -515,7 +515,10 @@ export function createView(gs) {
     // ---- forest: instanced cones (2 per forested tile) ----
     const fCells = gs.tiles.filter((tl) => tl.forest && tl.terr >= T.GRASS && tl.terr <= T.PLAINS)
     const fcount = fCells.length * 2
-    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0x1f4d22, flatShading: true, roughness: 1 }), fcount)
+    // #7621 gap 3: white material — the per-instance colour IS the albedo. The old dark
+    // 0x1f4d22 material multiplied the instance forest-green down to ~0.02 and the canopy
+    // rendered as near-black dirt specks instead of a biome mass.
+    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1 }), fcount)
     cones.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(fcount * 3), 3)
     cones.frustumCulled = false
     {
@@ -524,7 +527,11 @@ export function createView(gs) {
             const { x, z } = hexToWorld(tl.c, tl.r)
             for (let n = 0; n < 2; n++) {
                 const ox = n ? 0.28 : -0.22, oz = n ? -0.2 : 0.24
-                const m4 = new THREE.Matrix4().compose(new THREE.Vector3(x + ox, tl._h + 0.35, z + oz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash2(tl.c, tl.r, k) * 6.28, 0)), new THREE.Vector3(1, 1, 1))
+                // #7621 gap 3: crown size varies per cone (seeded, build-time) so a forest
+                // tile clusters into a canopy mass instead of two equal specks; the base
+                // stays on the tile top because the cone half-height scales with it.
+                const s = 0.85 + hash2(tl.c, tl.r, k + 91) * 0.55
+                const m4 = new THREE.Matrix4().compose(new THREE.Vector3(x + ox, tl._h + 0.35 * s, z + oz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash2(tl.c, tl.r, k) * 6.28, 0)), new THREE.Vector3(s, s, s))
                 cones.setMatrixAt(k++, m4)
             }
         }
@@ -649,7 +656,11 @@ export function spawnArrow(view, gs, from, to) {
 // The tile loop runs W*H times every frame, so nothing in it may allocate:
 // the lerp targets and the "never seen" colour are module constants, and the
 // rebuild signatures below are rolling integers instead of strings.
-const CIVCOL = CIVS.map((c) => new THREE.Color(c.hex))
+// #7621 gap 2: the owner cast is hue/saturation only (see the tile loop below) —
+// precompute each civ's HSL once, plus a module-scoped scratch so the per-frame
+// loop still allocates nothing.
+const CIVHSL = CIVS.map((c) => new THREE.Color(c.hex).getHSL({ h: 0, s: 0, l: 0 }))
+const TINT_HSL = { h: 0, s: 0, l: 0 }
 const REACHCOL = new THREE.Color(0x6fe3ff)
 const HORIZONCOL = new THREE.Color(0x35b5e0)   // #2075: the port's sea-reach, faint cyan on water
 const WHITE = new THREE.Color(0xffffff)
@@ -693,7 +704,24 @@ export function updateView(view, gs, extra = {}) {
             const g0 = grain[i]
             col.setRGB(base[0] * k * g0, base[1] * k * g0, base[2] * k * g0)
             const owner = tl.owner
-            if (owner >= 0) col.lerp(CIVCOL[owner], gs.visible[0][i] ? 0.22 : 0.12)
+            if (owner >= 0) {
+                // #7621 gap 2: the hue-preserving owner cast. The old flat RGB lerp
+                // (0.22 in sight / 0.12 explored) dragged every owned tile toward the
+                // civ's flat colour — the capital's grass, forest and sand converged
+                // into one pale monochrome patch exactly where the player looks. Now the
+                // tile slides its hue a short arc toward the owner's, saturation nudges
+                // a third of the way, and lightness is never touched: the land stays
+                // land, ownership reads as a cast on it.
+                const k = gs.visible[0][i] ? 1 : 0.5
+                col.getHSL(TINT_HSL)
+                const ch = CIVHSL[owner]
+                let dh = ch.h - TINT_HSL.h
+                if (dh > 0.5) dh -= 1
+                else if (dh < -0.5) dh += 1
+                let h2 = TINT_HSL.h + dh * 0.3 * k
+                h2 -= Math.floor(h2)
+                col.setHSL(h2, TINT_HSL.s + (ch.s - TINT_HSL.s) * 0.3 * k, TINT_HSL.l)
+            }
             col.multiplyScalar(fogv >= 1 ? 1 : 0.86)   // #5991: explored-but-dim lifted 0.72 → 0.86; the dim-vs-in-sight step stays
         }
         // selection reach highlight
@@ -714,7 +742,16 @@ export function updateView(view, gs, extra = {}) {
         const explored = gs.explored[0][i]
         const g0 = grain[i]   // #6679: one grain language — cones carry the same seeded wobble as their tile
         if (!explored) col.setRGB(0.04 * g0, 0.115 * g0, 0.07 * g0)   // #5549 dim forest green, darker than every land shroud — silhouette survives, never pure black
-        else col.setRGB(0.13 * g0, 0.34 * g0, 0.16 * g0).multiplyScalar(gs.visible[0][i] ? 1 : 0.86)
+        else {
+            // #7621 gap 3: the instance colour is the albedo now (white material), and each
+            // cone sits on a seeded two-tone ramp between deep forest and sunlit canopy —
+            // a forest tile reads as a mass of crowns, never as dirt dots. Grass is
+            // (0.27, 0.74, 0.22): the ramp stays clearly below it, so forest still reads
+            // as forest; the unseenMin floor lives in the hex buffer and is untouched.
+            const t = fr[n].t
+            col.setRGB((0.1 + 0.075 * t) * g0, (0.3 + 0.16 * t) * g0, (0.13 + 0.06 * t) * g0)
+                .multiplyScalar(gs.visible[0][i] ? 1 : 0.86)
+        }
         cones.setColorAt(n, col)
     }
     if (cones.instanceColor) cones.instanceColor.needsUpdate = true
@@ -904,7 +941,9 @@ export function updateView(view, gs, extra = {}) {
 }
 function collectForest(view, gs) {
     const refs = []
-    gs.tiles.forEach((tl, i) => { if (tl.forest && tl.terr >= T.GRASS && tl.terr <= T.PLAINS) { for (let n = 0; n < 2; n++) refs.push({ tl, i }) } })
+    // #7621 gap 3: each cone carries a seeded tone mix (deep forest ↔ sunlit canopy) so the
+    // two cones on a tile never read as clones; computed once at build, no per-frame cost.
+    gs.tiles.forEach((tl, i) => { if (tl.forest && tl.terr >= T.GRASS && tl.terr <= T.PLAINS) { for (let n = 0; n < 2; n++) refs.push({ tl, i, t: hash2(tl.c, tl.r, i * 2 + n + 57) }) } })
     return refs
 }
 function a0(view, u) { return view.unitAnim.get(u.id) || hexToWorld(u.c, u.r) }
