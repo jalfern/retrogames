@@ -1,12 +1,14 @@
-# THE AUTOBATTLE (#7427, slices 1–2 — ONE DUEL, THE BISHOP ANSWERS)
+# THE AUTOBATTLE (#7427, slices 1–3 — ONE DUEL, THE ROOK ANSWERS)
 
 An Archon (Free Fall Associates / Electronic Arts, 1983)-style duel rebuilt in
 code at cabinet scale — our own cast, our own planes, our own font. Slice 1 is
 **one duel**: the world-map walk, the adjacency snap, the dogfight and the
 possession flip. Slice 2 is **the bishop answers**: the dark side fields its
 first non-knight form — it strides the world map on diagonals only and fights
-the arena on the diagonal glide. No armies, no campaign — an honest gap,
-listed below.
+the arena on the diagonal glide. Slice 3 is **the rook answers**: the light
+side fields its first non-knight form — the rook, two-square cardinal strides,
+DORMANT until the player toggles to it with SPACE. No armies, no campaign — an
+honest gap, listed below.
 
 RETRO bar: **320×224**, pixel sprites at 1:1, `imageSmoothingEnabled = false`.
 
@@ -14,13 +16,21 @@ RETRO bar: **320×224**, pixel sprites at 1:1, `imageSmoothingEnabled = false`.
 
 1. **The world map** — a 9×7 marble chessboard under lamplight. Your knight
    (light, ivory and gold) walks one square per `MOVE_EVERY`=14 ticks in the
-   eight compass directions. The dark **bishop** strides the greedy diagonals
-   toward you on its own `AI_EVERY`=20-tick cadence — diagonals only, so it
-   never leaves its colour parity (a law the check pins).
-2. **The snap** — reach an adjacent square (Chebyshev 1, diagonals count) and
+   eight compass directions. **SPACE toggles the cast** (world phase only, a
+   rising edge): the light side's second form — the **rook** — wakes on its
+   own square two cardinals at a time, and the pad drives IT until you toggle
+   back. The rook is **dormant** until first deployed: only deployed light
+   pieces are hunted and snapped, so the slice-2 dynamics are bit-for-bit
+   preserved until the player chooses the rook. The dark **bishop** strides
+   the greedy diagonals toward the **closest deployed** light piece on its own
+   `AI_EVERY`=20-tick cadence — diagonals only, so it never leaves its colour
+   parity (a law the check pins; a dead tie goes to the knight).
+2. **The snap** — contact is **Chebyshev ≤ 1** (the rook's 2-stride can land
+   ON the dark square, and contact is the same range the arena clash uses) and
    the planes SNAP: a 30-tick transition tears the world board away and slides
-   the cold void arena in. The signature move of the original. The forms ride
-   into the arena with the pieces.
+   the cold void arena in. Multi-adjacency goes to the knight (checked first)
+   — a learnable law, never a coin. The **engaged** piece's form rides into
+   the arena: the rook duels on its 2-strides, the knight on its L-jump.
 3. **The duel** — a cold 8×6 grid. You fight as your piece moves, and **every
    form has its own pinned move contract** (`FORMS`):
    - the **knight**: every held direction is a **knight jump** through the
@@ -33,6 +43,13 @@ RETRO bar: **320×224**, pixel sprites at 1:1, `imageSmoothingEnabled = false`.
      cardinal holds take the diagonal half a step clockwise (E→SE, S→SW, …),
      so each diagonal is the image of exactly two holds. The bishop never
      steps orthogonally — its whole game is the colour it stands on.
+    - the **rook**: every held direction is a **two-square cardinal stride**
+     (`ROOK_DIR` → `ROOK_OFFSETS`): the cardinal holds map to themselves, the
+     diagonal holds take the cardinal half a step clockwise (SE→S, SW→W, …),
+     so each cardinal is the image of exactly two holds. A 2-stride
+     **preserves** (c+r) parity exactly like the bishop's glide — the
+     rook/bishop mirror is grammatical (cardinal vs diagonal), never a
+     parity flip; out of bounds the stride is no move.
 
    Jumps/glides arc over `JUMP_TICKS`=16 ticks and settle for
    `JUMP_SETTLE`=3 grounded ticks (held = repeat).
@@ -59,27 +76,33 @@ same inputs, same duel. Mastery is the content.
 ## Files
 
 - `sim.js` — the pure simulation (Node-importable, no DOM). All the laws above
-  live here, pinned by name; `FORMS` is the roster (slice 2 fields two forms —
-  the rest are future slices).
+  live here, pinned by name; `FORMS` is the roster (slice 3 fields three —
+  the rest are future slices). The world state carries `rook`, `rookActive`
+  (the pad's current driver) and `rookDeployed` (latched on first toggle,
+  never unset); `gs.engaged` names which light piece entered the arena.
 - `bot.js` — the attract autopilot for the light knight. It IS the win proof:
   `autobattlecheck` plays seeds 0–4 from tick 0 and the bot must possess the
   dark bishop (it does, 5/5, tick 168 each — identical because the sim has no
   randomness; the pin is that the *policy* wins, on any seed). The policy is
   piece-blind on purpose: the light knight's own movement is the L-jump
-  whatever the dark side fields.
+  whatever the dark side fields. It never toggles — the rook stays dormant
+  for the bot, and the slice-2 win pins survive slice 3 untouched.
 - `art.js` — the look: pixel-map pieces (14×18, drawn 1:1 — the knight's
-  crested helm, the bishop's mitre and flaring robe), the deterministic marble
-  grain (integer hash, never `Math.random`), a hand-set 3×5 font, the
-  warm-world/cold-arena duality, the snap transition.
+  crested helm, the bishop's mitre and flaring robe, the rook's crenellated
+  tower), the deterministic marble grain (integer hash, never `Math.random`),
+  a hand-set 3×5 font, the warm-world/cold-arena duality, the snap transition.
+  The dormant rook draws dim on the world map until deployed; the HUD names
+  the pad's driver (ROOK/KNIGHT) once the rook is out.
 - `sounds.js` — the synthesized cabinet (board clack, jump whoosh, clash ring,
-  blow thud, possession flip, snap tear) via `audioController`. No assets.
+  blow thud, possession flip, snap tear, the roster-swap clack) via
+  `audioController`. No assets.
 - `attract.js` — the attract copy.
 - `index.jsx` — the shell: one rAF loop, fixed timestep, attract-first,
   `'?'` pause, VirtualControls, `exposeGame`/DEV hooks.
 
 ## Checks
 
-`npm run autobattlecheck` — 71 pins, Node, no browser:
+`npm run autobattlecheck` — 97 pins, Node, no browser:
 
 - boot (the cast: light knight, dark bishop), the `DIR_OFFSET` bijection
   **cell by cell** (all 384 cell/hold cases against the table), off-board
@@ -107,7 +130,20 @@ same inputs, same duel. Mastery is the content.
   stream diverges; the hash is alive), hash sensitivity (**the form rides the
   hash**);
 - **the win across seeds 0–4** — the bot is the witness; the dark arena mind
-  pinned for both forms (the bishop plans its closest diagonal).
+  pinned for both forms (the bishop plans its closest diagonal);
+- slice 3 — **the rook answers**: the boot cast (rook pinned, dormant, below
+  the knight), the `ROOK_DIR` 2-to-1 cardinal tiling (diagonal holds half a
+  step clockwise, cardinals to themselves), the **parity-preserve law** (every
+  stride keeps (c+r) parity — the rook/bishop mirror is grammatical, not a
+  flip), the toggle law (wake + deploy latch; return keeps the latch), the
+  world stride (TWO squares on a held hold; the idle knight holds its square),
+  the **dormant law** (an undeployed rook is neither hunted nor snapped — the
+  slice-2 chase survives bit-for-bit), the deployed law (the bishop diverts to
+  the closest deployed piece, and its form rides into the arena), the snap
+  widening (landing ON the dark square snaps — Chebyshev ≤ 1) and
+  multi-adjacency (the knight, checked first), the arena 2-stride contract (a
+  wall holds an out-of-bounds stride), **the bot never toggles**, determinism
+  with toggle pads, and the hash riding the toggle.
 
 Can-fail is proven by hand-mutation (the new-game rule — no mutant suite):
 
@@ -118,6 +154,11 @@ Can-fail is proven by hand-mutation (the new-game rule — no mutant suite):
 | `BISHOP_DIR['1,0']` → the knight's ESE (a bishop that lies about its table) | `bishop: BISHOP_DIR …two-to-one`, `bishop jump: the landing is the SE offset` |
 | the bishop's world walk using the knight's compass (`greedyStep`) | the pinned trajectory (`7,3 -> 6,3 -> …` due-west march, not the diagonals), the parity law |
 | `darkArenaPlan` ignoring the form (always the knight's offsets) | `AI: the dark bishop plans the glide`, the bishop-engager clash pins (the glide lands elsewhere, so the lock geometry moves) |
+| `ROOK_DIR['1,1']` → N (the rook lies about its table — SE takes N, not S) | `rook: ROOK_DIR is 2-to-1 onto the four cardinals`, `rook: diagonal holds take the cardinal half a step clockwise` |
+| the rook's snap branch ignoring the deploy latch (a dormant rook hunted anyway) | `dormant: the bishop ignores the rook beside it and snaps the knight instead` |
+| snap range back to `=== 1` on both branches | `snap: landing ON the dark square snaps — Chebyshev <= 1, not == 1` |
+| multi-adjacency checked rook-first | `snap: multi-adjacency goes to the knight — checked first` |
+| the arena's `pickOffset` ignoring the engaged piece's form (the rook duels on the knight's L-jump) | `arena: the rook leaps TWO squares east — its contract, not the L-jump`, the bishop/clash geometry pins |
 | (earlier, during the build) drop the on-target guard in `greedyStep` | `greedy: already on the target` |
 | (earlier) dot-product offset picker instead of the bijection | the 384-cell pin (offsets unreachable from corners) |
 
@@ -128,16 +169,18 @@ range model (Chebyshev ≤ 1) is what makes the duel happen; the win pin guards
 it.
 
 Browser side: `CONTRACT_ONLY=autobattle npm run contractcheck` (the d-pad is
-the whole game — the pattern walks the compass cycle), plus the dev-server
-drive (start → snap → clash → possession → restart, zero page errors).
+the whole game — the pattern walks the compass cycle; the toggle rides the
+optional `a` edge), plus the dev-server drive (start → SPACE deploys the rook
+→ real-arrow stride → the bishop diverts and the rook engages → clash →
+possession → restart, zero page errors).
 
-## Honest gaps (slice 2)
+## Honest gaps (slice 3)
 
 - **One duel, no campaign.** The original's army map, spellbooks, and
   multi-duel campaign are not here.
-- **Piece variety has begun, not landed.** The dark side fields a bishop; the
-  light side is still knights only, and the original's pawn/rook/queen forms
-  and the 2v2 roster are future slices.
+- **Piece variety has begun, not landed.** The light side fields the knight
+  and the rook, the dark side a bishop; the original's pawn/queen forms and
+  the 2v2 roster are future slices.
 - **No magic.** The original's spell layer is absent.
 - The world map is a walk, not a strategy layer — the dark bishop is a greedy
-  chaser, not an army commander.
+  chaser (closest deployed piece), not an army commander.

@@ -5,7 +5,11 @@
 // THE BISHOP ANSWERS — the dark side fields its first non-knight form: the
 // bishop walks the world map on diagonals only and fights the arena on the
 // diagonal glide; the knight keeps the L-jump. Every piece's movement is its
-// own pinned contract (FORMS). No DOM in here and no Math.random: seed + pad
+// own pinned contract (FORMS). Slice 3: THE ROOK ANSWERS — the light side
+// fields its second form: SPACE toggles to the rook, which strides TWO
+// cardinals per step and waits DORMANT until deployed (only deployed pieces
+// are hunted and snapped; the bot never toggles, so the slice-2 dynamics are
+// bit-for-bit preserved). No DOM in here and no Math.random: seed + pad
 // stream => identical hashes (the determinism law, docs/GAME-SHELL.md). The
 // shell paints; this file rules.
 // Verified with `npm run autobattlecheck` (Node, no browser).
@@ -34,8 +38,10 @@ export const SCORE_POSSESS = 1000
 
 // Arena start squares (pinned): light west, dark east, diagonally apart.
 export const ARENA_START = { light: { c: 1, r: 2 }, dark: { c: 6, r: 3 } }
-// World-map start squares (pinned).
-export const WORLD_START = { light: { c: 1, r: 3 }, dark: { c: 7, r: 3 } }
+// World-map start squares (pinned). The rook waits one row below the knight
+// (slice 3) — strictly farther from the dark bishop than the knight is, so
+// the slice-2 chase pins survive untouched.
+export const WORLD_START = { light: { c: 1, r: 3 }, rook: { c: 1, r: 5 }, dark: { c: 7, r: 3 } }
 
 // The eight knight jumps — (dc, dr), y grows south.
 export const KNIGHT_OFFSETS = [
@@ -80,17 +86,43 @@ export const BISHOP_DIR = {
   '1,-1': [1, -1], // NE -> NE
 }
 
+// The rook's four cardinal strides — (dc, dr), y grows south. The rook steps
+// TWO squares in a straight line. A 2-stride PRESERVES (c+r) parity exactly
+// like the bishop's glide: the rook/bishop mirror is grammatical (cardinal
+// strides vs diagonal glides), never a parity flip — the earlier "every rook
+// step flips parity" claim was chess-inaccurate and is corrected here.
+export const ROOK_OFFSETS = [
+  [2, 0], [0, 2], [-2, 0], [0, -2],
+]
+
+// Direction hold -> rook offset: the cardinal holds map to themselves; the
+// diagonal holds take the cardinal half a step clockwise from them (SE takes
+// S, SW takes W, NW takes N, NE takes E). Every cardinal is the image of
+// exactly two holds — a table the check pins cell by cell. (0,0) is no stride.
+export const ROOK_DIR = {
+  '1,0': [2, 0], // E -> E
+  '1,1': [0, 2], // SE -> S
+  '0,1': [0, 2], // S -> S
+  '-1,1': [-2, 0], // SW -> W
+  '-1,0': [-2, 0], // W -> W
+  '-1,-1': [0, -2], // NW -> N
+  '0,-1': [0, -2], // N -> N
+  '1,-1': [2, 0], // NE -> E
+}
+
 // The roster: every piece form and its movement contract. Slice 2 fields two
-// forms — the light knight and the dark bishop; later slices add the rest
-// (the honest gap in the README stays honest until they ship).
+// forms — the light knight and the dark bishop; slice 3 fields the light
+// side's second form, the rook (two-square cardinal strides). Later slices
+// add the rest (the honest gap in the README stays honest until they ship).
 export const FORMS = {
   knight: { offsets: KNIGHT_OFFSETS, dir: DIR_OFFSET },
   bishop: { offsets: BISHOP_OFFSETS, dir: BISHOP_DIR },
+  rook: { offsets: ROOK_OFFSETS, dir: ROOK_DIR },
 }
 
 export const offsetsFor = (form) => (FORMS[form] || FORMS.knight).offsets
 export const dirFor = (form) => (FORMS[form] || FORMS.knight).dir
-const FORM_CODE = { knight: 1, bishop: 2 }
+const FORM_CODE = { knight: 1, bishop: 2, rook: 3 }
 
 // The compass, in the fixed tiebreak order the world-map AI uses.
 export const COMPASS = [
@@ -120,14 +152,22 @@ export function makeGame({ seed = 1 } = {}) {
     winner: null, // 'light' | 'dark'
     snapT: 0,
     world: {
-      // The cast (slice 2): the light knight walks the eight compass ways;
-      // the dark side answers with its first non-knight form — the bishop.
+      // The cast: the light knight walks the eight compass ways; the dark
+      // side answers with its first non-knight form — the bishop. Slice 3
+      // fields the light side's second form: the rook, DORMANT until the
+      // player toggles to it — only deployed light pieces are hunted and
+      // snapped, and the bot never toggles (the slice-2 dynamics are
+      // bit-for-bit preserved).
       light: { ...WORLD_START.light, form: 'knight' },
+      rook: { ...WORLD_START.rook, form: 'rook' },
       dark: { ...WORLD_START.dark, form: 'bishop' },
+      rookActive: false, // the pad drives the knight until toggled to the rook
+      rookDeployed: false, // latched on the first toggle to the rook — never unset
       moveCd: 0,
       aiCd: AI_EVERY,
     },
     arena: null, // built on the snap: { light, dark, clash }
+    engaged: null, // which light piece entered the arena ('light' | 'rook')
     events: [],
     stats: { blows: 0, clashes: 0, jumps: 0 },
   }
@@ -191,18 +231,33 @@ export function greedyDiagStep(board, c, r, tc, tr) {
 const chebyshev = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r))
 
 // ---- the snap: adjacency on the world map pulls both pieces onto the plane ----
+// Contact is Chebyshev <= 1 (slice 3 widens the old == 1): the rook's 2-stride
+// can land ON the dark square, and contact is the same range the arena clash
+// uses. Only DEPLOYED light pieces are hunted and snapped — the dormant rook
+// is not on the board as far as the dark side is concerned. Multi-adjacency
+// goes to the knight (checked first): a law the player can learn, never a
+// coin. The engaged piece's form rides into the arena (gs.engaged).
 function trySnap(gs) {
-  const { light, dark } = gs.world
-  if (chebyshev(light, dark) !== 1) return false
+  const { light, rook, rookDeployed, dark } = gs.world
+  if (chebyshev(light, dark) <= 1) return engageSnap(gs, 'light')
+  if (rookDeployed && chebyshev(rook, dark) <= 1) return engageSnap(gs, 'rook')
+  return false
+}
+
+function engageSnap(gs, piece) {
+  gs.engaged = piece
   gs.phase = 'snap'
   gs.snapT = SNAP_TICKS
-  gs.events.push({ t: 'snap' })
+  gs.events.push({ t: 'snap', piece })
   return true
 }
 
 function enterArena(gs) {
+  // the engaged light piece's form rides into the arena (slice 3): the rook
+  // fights the duel on its 2-strides, the knight on its L-jump.
+  const lp = gs.engaged === 'rook' ? gs.world.rook : gs.world.light
   gs.arena = {
-    light: { ...ARENA_START.light, side: 'light', form: gs.world.light.form, hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
+    light: { ...ARENA_START.light, side: 'light', form: lp.form, hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
     dark: { ...ARENA_START.dark, side: 'dark', form: gs.world.dark.form, hp: HP, jump: null, jumpCd: 0, landedTick: -1, lastJump: null },
     clash: null,
     armed: true, // a fresh landing re-arms the snap (landJump)
@@ -339,28 +394,51 @@ export function step(gs, pad = {}) {
 
   if (gs.phase === 'world') {
     const w = gs.world
-    // ---- the light knight's walk: one square per MOVE_EVERY, held repeats ----
+    // ---- the toggle (slice 3): SPACE wakes the rook / returns the knight —
+    // a rising edge the shell fires once per press, world phase only. The
+    // first toggle to the rook deploys it forever (rookDeployed latches). ----
+    if (pad.toggle) {
+      w.rookActive = !w.rookActive
+      if (w.rookActive) w.rookDeployed = true
+      gs.events.push({ t: 'toggle', to: w.rookActive ? 'rook' : 'knight' })
+    }
+    // ---- the light side's walk: the ACTIVE piece steps per MOVE_EVERY, held
+    // repeats — the knight one square on the compass, the rook two squares on
+    // its cardinal stride (ROOK_DIR). Out of bounds: no move, retry soon. ----
     w.moveCd--
     const { dx, dy } = padDir(pad)
     if (w.moveCd <= 0 && (dx !== 0 || dy !== 0)) {
-      const nc = w.light.c + dx, nr = w.light.r + dy
+      const p = w.rookActive ? w.rook : w.light
+      let nc, nr
+      if (w.rookActive) {
+        const o = ROOK_DIR[`${dx},${dy}`] || [dx, dy]
+        nc = p.c + o[0], nr = p.r + o[1]
+      } else {
+        nc = p.c + dx, nr = p.r + dy
+      }
       if (inBounds(WORLD, nc, nr)) {
-        w.light.c = nc
-        w.light.r = nr
+        p.c = nc
+        p.r = nr
         w.moveCd = MOVE_EVERY
-        gs.events.push({ t: 'step', side: 'light' })
+        gs.events.push({ t: 'step', side: 'light', piece: w.rookActive ? 'rook' : 'knight' })
         if (trySnap(gs)) return gs
       } else {
         w.moveCd = 2 // boxed in: retry soon, do not lock the cadence
       }
     }
-    // ---- the dark side's greedy approach: its form's walk (the bishop
-    // strides diagonals, the knight the compass) ----
+    // ---- the dark side's greedy approach: it hunts the CLOSEST deployed
+    // light piece (the dormant rook is not on the board); a dead tie goes to
+    // the knight. The walk is its form's (the bishop strides diagonals). ----
     w.aiCd--
     if (w.aiCd <= 0) {
       w.aiCd = AI_EVERY
+      let target = w.light, bestD = Infinity
+      for (const t of w.rookDeployed ? [w.light, w.rook] : [w.light]) {
+        const d = (t.c - w.dark.c) ** 2 + (t.r - w.dark.r) ** 2
+        if (d < bestD) { bestD = d; target = t }
+      }
       const walk = w.dark.form === 'bishop' ? greedyDiagStep : greedyStep
-      const st = walk(WORLD, w.dark.c, w.dark.r, w.light.c, w.light.r)
+      const st = walk(WORLD, w.dark.c, w.dark.r, target.c, target.r)
       if (st && (st.c !== w.dark.c || st.r !== w.dark.r)) {
         w.dark.c = st.c
         w.dark.r = st.r
@@ -421,6 +499,9 @@ export function stateHash(gs) {
   put(gs.snapT)
   const w = gs.world
   put(w.light.c); put(w.light.r); put(w.dark.c); put(w.dark.r)
+  put(w.rook.c); put(w.rook.r)
+  put(w.rookActive ? 1 : 0); put(w.rookDeployed ? 1 : 0)
+  put(gs.engaged === 'rook' ? 1 : 0)
   put(w.moveCd); put(w.aiCd)
   put(FORM_CODE[w.light.form] ?? 0); put(FORM_CODE[w.dark.form] ?? 0)
   if (gs.arena) {
@@ -428,6 +509,7 @@ export function stateHash(gs) {
     for (const side of ['light', 'dark']) {
       const p = a[side]
       put(p.c); put(p.r); put(p.hp); put(p.jumpCd); put(p.landedTick)
+      put(FORM_CODE[p.form] ?? 0)
       put(p.jump ? p.jump.t : -1); put(p.jump ? p.jump.tc : -2); put(p.jump ? p.jump.tr : -3)
     }
     put(a.armed ? 1 : 0)

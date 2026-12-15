@@ -10,6 +10,8 @@ export const MESSAGES = [
     'The knight that landed most recently moved in — and strikes first.',
     'Three hearts. Land in contact and the lock takes you both.',
     'Break the dark knight and take possession. It fights for its side no more.',
+    'Slice three: SPACE toggles the cast — the ROOK strides TWO cardinals,',
+    'two squares at a time. It stays DORMANT until you deploy it.',
 ]
 
 export const PRESS = 'PRESS ANY KEY · TAP TO DUEL'
