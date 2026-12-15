@@ -629,15 +629,17 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 // ---------- 19. the second watch: authored order, seed-independent ----------
 {
     const seat = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     r.check('watch: act 2 puts one on the first platform — under bell 1',
         JSON.stringify(seat(1)) === JSON.stringify(['222@142[200-244]']), seat(1).join(' '))
     r.check('watch: act 3 takes the middle, act 4 the last — west to east',
         seat(2).length === 2 && seat(2)[1] === '444@138[420-468]' &&
         seat(3).length === 3 && seat(3)[2] === '660@142[640-680]' &&
-        // slice 11: the roster grows — act 4 carries 5 ground + 3 ledges + 3 bounds
-        makeGame({ seed: 1, loop: 4 }).spikers.length === 11,
+        // slice 11: the roster grows — act 4 carries 5 ground + 3 ledges + 3 bounds;
+        // slice 17: the sky joins the roster — loop 4 carries 5 ground + 3 ledges +
+        // 3 bounds + 3 shrikes (one joins per act from act 2, law 4's shape)
+        makeGame({ seed: 1, loop: 4 }).spikers.length === 14,
         `act3 ${seat(2).join(' ')} act4 ${seat(3).join(' ')}`)
     r.check('watch: the order is authored, never rolled — seed-independent',
         JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 99)) &&
@@ -711,7 +713,17 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // spans SIXTEEN acts: the rise lives above the run — act 19 begins past
     // tick 22500, and loops ≤ 17 keep their marches and tables byte-identical
     // (loopMult(17) = min(2.02, 2.08) = 2.02), so RUN 22500 passes untouched.
-    const RUN = 22500
+    // Slice 17 added THE SHRIKE to the world — and the hold law (a jump whose
+    // apex rides through a live shrike's corridor does not go) makes the
+    // attract march WAIT: by act 16 the sky had cost the run ~100 ticks
+    // (measured: clear#16's transition moved from inside 22500 to tick 22451,
+    // its clear phase completing at 22601 — the window's old edge landed
+    // inside the sixteenth clear, loop still 15). The bar is re-calibrated to
+    // RUN 23000 — the same sixteen acts, measured contact-aware: zero hits,
+    // ledger untouched, loop 16 at the window's edge, act 17's clear (@23883)
+    // living above the run exactly as the cap rises always have. The proof is
+    // the proof: the sky threads, or the bar goes red.
+    const RUN = 23000
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
         const gs = makeGame({ seed: 1 })
@@ -758,6 +770,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 {
     // act 3 (loop 2): the middle-platform watch patrols over the walkway
     const gs = makeGame({ seed: 1, loop: 2 })
+    // slice 17: this block is the LEVEL law's proof — the sky comes out of the
+    // scenario world so the hold law (jumpCrossesShrike) cannot mask the
+    // control's jump. The shrike has its own checks below.
+    gs.spikers = gs.spikers.filter((s) => s.kind !== 'shrike')
     gs.k.x = 440; gs.k.y = CFG.GROUND_Y; gs.k.onGround = true
     const watch = gs.spikers.find((s) => s.y === 138)
     r.check('level law: the watch exists over the walkway',
@@ -793,7 +809,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         .filter((s) => s.y === undefined)
         .map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const ledgeSeats = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     const lit = (t) => t.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const authoredGround = STAGE.spikers.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
