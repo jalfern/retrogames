@@ -33,7 +33,7 @@ const st = (pg) => pg.evaluate(() => window.__rallyTest.state())
 const scr = (pg) => pg.evaluate(() => window.__rallyTest.screen())
 const hash = (pg) => pg.evaluate(() => window.__rallyTest.hash())
 
-const browser = await chromium.launch({ channel: process.env.SHOT_CHANNEL || 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] })
+const browser = await chromium.launch({ channel: process.env.SHOT_CHANNEL || 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] })
 const page = await browser.newPage({ viewport: { width: 900, height: 760 } })
 const errs = []
 page.on('pageerror', (e) => errs.push(String(e)))

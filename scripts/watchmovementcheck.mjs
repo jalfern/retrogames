@@ -95,7 +95,7 @@ if (mutArg >= 0 && process.argv[mutArg + 1] === 'outofplane') {
   writeFileSync(resolve(ROOT, TMP), html.replace(needle, 'z: 2.45, rRoot: 1.0925'))
   let caught = false, detail = ''
   try {
-    const mb = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
+    const mb = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--mute-audio'] })
     try {
       const mp = await mb.newPage()
       await mp.goto('file://' + resolve(ROOT, TMP))
@@ -135,7 +135,7 @@ if (mutArg >= 0 && process.argv[mutArg + 1] === 'outofplane') {
 }
 
 // --- KINEMATICS (analytic laws from the page's own sample(t))
-const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--mute-audio'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const errors = []

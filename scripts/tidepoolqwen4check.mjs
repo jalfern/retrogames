@@ -53,7 +53,7 @@ const idx = readFileSync(resolve(ROOT, 'public/demos/index.html'), 'utf8')
   ok('law: credits card', /window\.DEMO_CREDITS\s*=/.test(html) && /src="credits\.js"/.test(html))
 }
 
-const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--mute-audio'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const errors = []

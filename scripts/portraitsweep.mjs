@@ -24,7 +24,7 @@ const { chromium } = await import('playwright-core')
 const browser = await chromium.launch({
     channel: process.env.SHOT_CHANNEL || 'chrome',
     headless: true,
-    args: ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
+    args: ['--mute-audio', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
         '--disable-renderer-backgrounding', ...(process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [])],
 })
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })

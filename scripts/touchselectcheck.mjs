@@ -58,7 +58,7 @@ async function pickEngine() {
     try { return { browser: await webkit.launch({ headless: true }), engine: 'webkit' } } catch { /* fall through */ }
   }
   const chromium = (await import('playwright-core')).chromium
-  return { browser: await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] }), engine: 'chromium' }
+  return { browser: await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] }), engine: 'chromium' }
 }
 
 // One device: open the game, assert the CSS + behaviour, capture a screenshot.
