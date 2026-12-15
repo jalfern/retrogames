@@ -8,6 +8,13 @@
 // in docs/SQUAD-DIRECTOR.md; this file is the machinery:
 //
 //   status   — is a replan due? (reads squad.json's lastPass vs replanHours)
+//   begin    — take the director hat (#7806): refuses when no pass is due or
+//              another lane holds a fresh `directing` lock — one director at
+//              a time is law, and the lock is squad.json's, not a lane's.
+//   end      — lift the hat without recording (a pass abandoned mid-way).
+//   pulse    — ONE line for the warden's squad loop (#7806): passes, last
+//              pass, open slices, replan DUE/not-due, the director, and the
+//              squad lanes holding no slice while a replan is NOT due.
 //   context  — the pass's inputs as one digest: squad state, plan validity,
 //              the goal issue (Jon's words), what merged since the last pass,
 //              open slices, the critic's latest gaps when a critic exists,
@@ -162,6 +169,33 @@ function ghRawRef(ref) {
     } catch { return null; }
 }
 
+// ---------- pass timing + the hat (#7806) ----------
+// One director at a time: `begin` writes squad.json's `directing` lock. A
+// lock older than this is a dead session's hat and may be taken over — the
+// same shape as the liveness namespace's timeouts, sized to a replan scale.
+const DIRECT_LOCK_MS = 2 * 3600 * 1000;
+
+// When is the next replan due? Shared by status/begin/pulse so the three can
+// never disagree about the same squad.json (#7806 done-when).
+function passState(squad, now = Date.now()) {
+    let due = true;
+    let next = null;
+    if (squad.lastPass) {
+        next = new Date(new Date(squad.lastPass).getTime() + (squad.replanHours || 4) * 3600 * 1000);
+        due = now >= next.getTime();
+    }
+    return { due, next };
+}
+
+// The lane holding the hat right now, or null (a stale lock is no one's).
+function directorOf(squad, now = Date.now()) {
+    const d = squad && squad.directing;
+    if (!d || !d.lane) return null;
+    const at = new Date(d.at).getTime();
+    if (!Number.isFinite(at) || now - at >= DIRECT_LOCK_MS) return null;
+    return d.lane;
+}
+
 // ---------- commands ----------
 function resolveStore(flags) {
     const game = need(flags, 'game');
@@ -191,9 +225,12 @@ function cmdInit(flags) {
         lanes: flags.lanes ? String(flags.lanes).split(',').map((s) => s.trim()).filter(Boolean) : (prev.lanes || []),
         criticIssue: flags['critic-issue'] ? Number(flags['critic-issue']) : (prev.criticIssue ?? null),
         formed: flags.formed ? true : (prev.formed ?? false),
-        dryRun: prev.dryRun ?? false,
+        // #7806 item 4: formation ENDS the rehearsal — `init --formed` clears
+        // a dry-run's flag instead of carrying it onto a formed squad.
+        dryRun: flags.formed ? false : (prev.dryRun ?? false),
         lastPass: prev.lastPass ?? null,
         passCount: prev.passCount ?? 0,
+        directing: prev.directing ?? null,
     };
     writeSquadJson(root, squad);
     console.log(`squad store: ${root}`);
@@ -277,8 +314,71 @@ function cmdRecord(flags) {
     if (!squad) die('no squad.json — run `init` first');
     squad.lastPass = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     squad.passCount = (squad.passCount || 0) + 1;
+    // A completed pass ends the hat (#7806): record lifts the lock, so the
+    // squad is never left "directing" by a pass that finished.
+    if (squad.directing) {
+        console.log(`hat lifted (was lane ${squad.directing.lane} since ${squad.directing.at})`);
+        squad.directing = null;
+    }
     writeSquadJson(root, squad);
     console.log(`pass #${squad.passCount} recorded at ${squad.lastPass}`);
+    return 0;
+}
+
+function cmdBegin(flags) {
+    const { game, root } = resolveStore(flags);
+    const lane = need(flags, 'lane');
+    const squad = readSquadJson(root);
+    if (!squad) die('no squad.json — run `init` first');
+    const { due } = passState(squad);
+    if (!due) die('NOT-DUE — no replan due; squad lanes take their slices');
+    const holder = directorOf(squad);
+    if (holder && norm(holder) !== norm(lane)) {
+        die(`lane ${holder} holds the hat (since ${squad.directing.at}) — one director at a time; take a slice instead`);
+    }
+    squad.directing = { lane, at: new Date().toISOString().replace(/\.\d+Z$/, 'Z') };
+    writeSquadJson(root, squad);
+    console.log(`DIRECTOR: lane ${lane} holds the hat for ${game} — a lock stale after ${DIRECT_LOCK_MS / 3600000}h may be taken; \`record\` or \`end\` lifts it`);
+    return 0;
+}
+
+function cmdEnd(flags) {
+    const { root } = resolveStore(flags);
+    const squad = readSquadJson(root);
+    if (!squad) die('no squad.json — run `init` first');
+    const d = squad.directing;
+    squad.directing = null;
+    writeSquadJson(root, squad);
+    console.log(d ? `hat lifted (was lane ${d.lane} since ${d.at})` : 'no hat was held');
+    return 0;
+}
+
+// One line for the warden's squad loop (#7806 items 2–3): passes, last pass,
+// open slices, replan DUE/not-due, the director — and while a replan is NOT
+// due, the squad lanes holding no open slice, so an idle squad lane reads in
+// the pulse instead of drifting silently to the default queue. Fail-open by
+// design: no squad.json → no line at all (empty stdout, exit 0), and a dead
+// gh degrades the slice list through listSlices' own guard.
+function cmdPulse(flags) {
+    const { game, root } = resolveStore(flags);
+    const squad = readSquadJson(root);
+    if (!squad) return 0;
+    const fixture = flags.issues != null && flags.issues !== 'false';
+    const { due, next } = passState(squad);
+    const open = listSlices(game, { fixture, root });
+    const held = new Set(open.map((s) => norm(s.lane)));
+    const laneless = due ? [] : (squad.lanes || []).map(norm).filter((l) => l && !held.has(l));
+    const director = directorOf(squad);
+    const parts = [
+        `squad ${game}`,
+        `passes=${squad.passCount || 0}`,
+        `lastPass=${squad.lastPass ?? 'never'}`,
+        due ? 'replan DUE' : `replan not-due (next ${next ? next.toISOString().replace(/\.\d+Z$/, 'Z') : '?'})`,
+        `openSlices=${open.length}${open.length ? ` (${open.map((s) => `#${s.number}/lane ${s.lane}`).join(', ')})` : ''}`,
+        `director=${director ?? 'none'}`,
+    ];
+    if (laneless.length) parts.push(`laneless=${laneless.join(',')}`);
+    console.log(parts.join(' — '));
     return 0;
 }
 
@@ -290,16 +390,11 @@ function cmdStatus(flags) {
     const planText = readPlan(root);
     const plan = planText ? parsePlan(planText) : null;
     const open = listSlices(game, { fixture, root });
-    const now = Date.now();
-    let due = true;
-    let next = null;
-    if (squad.lastPass) {
-        next = new Date(new Date(squad.lastPass).getTime() + (squad.replanHours || 4) * 3600 * 1000);
-        due = now >= next.getTime();
-    }
+    const { due, next } = passState(squad);
     console.log(`SQUAD ${game} — ${root}`);
     console.log(`formed=${squad.formed} dryRun=${squad.dryRun} replanHours=${squad.replanHours} passes=${squad.passCount}`);
     console.log(`lastPass=${squad.lastPass ?? 'never'} nextDue=${next ? next.toISOString() : 'NOW'}`);
+    console.log(`director=${directorOf(squad) ?? 'none'}`);
     console.log(`plan: ${planText ? (plan.ok ? 'valid' : `INVALID (${plan.errors.length}): ${plan.errors[0]}`) : 'MISSING'}`);
     console.log(`openSlices=${open.length}${open.length ? ` (${open.map((s) => `#${s.number}/lane ${s.lane}`).join(', ')})` : ''}`);
     console.log(due ? 'DUE' : 'NOT-DUE');
@@ -405,15 +500,21 @@ switch (cmd) {
     case 'plan': process.exit(cmdPlan(flags));
     case 'slice': process.exit(cmdSlice(flags));
     case 'record': process.exit(cmdRecord(flags));
+    case 'begin': process.exit(cmdBegin(flags));
+    case 'end': process.exit(cmdEnd(flags));
+    case 'pulse': process.exit(cmdPulse(flags));
     case 'status': process.exit(cmdStatus(flags));
     case 'context': process.exit(cmdContext(flags));
     case 'dry-run': process.exit(cmdDryRun(flags));
     default:
-        console.error('usage: director.mjs <init|plan|slice|record|status|context|dry-run> --game <slug> [flags]');
+        console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|dry-run> --game <slug> [flags]');
         console.error('  init       [--replan-hours N] [--goal-issue N] [--lanes a,b] [--critic-issue N] [--formed]');
         console.error('  plan       --body-file <f|->');
         console.error('  slice      --lane <l> --quality <q> --area <a> --title <t> [--body-file <f>] [--issues]');
         console.error('  record');
+        console.error('  begin      --lane <l>          (take the hat; refuses NOT-DUE or a held lock)');
+        console.error('  end                                    (lift the hat without recording)');
+        console.error('  pulse      [--issues]           (one warden line: passes, slices, DUE, laneless)');
         console.error('  status     [--issues]');
         console.error('  context    [--issues]');
         console.error('  dry-run    --replan-hours N --body-file <f|->');

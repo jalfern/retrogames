@@ -28,12 +28,25 @@ the root; `--issues` serves a fake GitHub from `<store>/<slug>/issues.json`.
 
 ```
 node scripts/director.mjs status  --game <slug>     # DUE / NOT-DUE — is it time?
+node scripts/director.mjs begin   --game <slug> --lane <l>  # take the hat (one director at a time)
 node scripts/director.mjs context --game <slug>     # the inputs as one digest
 # … the director judges (below) …
 node scripts/director.mjs plan    --game <slug> --body-file plan.md
 node scripts/director.mjs slice   --game <slug> --lane <l> --quality <q> --area <a> --title "…" [--body-file slice.md]
-node scripts/director.mjs record  --game <slug>     # stamp the pass when it completes
+node scripts/director.mjs record  --game <slug>     # stamp the pass when it completes (lifts the hat)
+node scripts/director.mjs end     --game <slug>     # lift the hat without recording (pass abandoned)
 ```
+
+**The hat (#7806).** A squad lane runs the pass only when `status` says
+`DUE`, and `begin` is the lock that makes one-director-at-a-time law: it
+refuses when no pass is due or another lane holds a fresh `directing` lock
+in the squad store (stale after 2h — a dead session's hat may be taken).
+`record` lifts the hat; so does `end`. The session procedure that tells a
+squad lane to check is `scripts/LANES.md` step 1a. `pulse --game <slug>`
+prints one line for the warden's squad loop — passes, last pass, open
+slices, `replan DUE`/`not-due`, the director, and the squad lanes holding no
+slice while a replan is not due — and prints nothing at all when the squad
+store does not exist (fail-open).
 
 `context` prints exactly the four inputs the pass reads, nothing else: the
 goal issue (Jon's words), what merged since the last pass (the squad game's

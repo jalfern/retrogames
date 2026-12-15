@@ -26,7 +26,17 @@
 //      reality, not just the fixture;
 //   7. the GRIND CITY dry-run artifact (#7558's dry-run done-when): when the
 //      store carries it, its plan is valid and its first two gaps are rails
-//      and grinding, then a second level — Jon's order.
+//      and grinding, then a second level — Jon's order. The ORDER binds only
+//      while the store still is the rehearsal (`dryRun`); a formed squad's
+//      gap order is the director's judgment (#7806).
+//   8. #7806's done-when: with a pass due, exactly one squad lane directs
+//      (the `directing` lock refuses a second lane, a stale hat is
+//      takeable) and files at most one slice per lane; with no pass due,
+//      `begin` refuses and squad lanes take their slices; the pulse line
+//      reports both states — DUE, not-due with the next due time, and the
+//      squad lane(s) holding no open slice while a replan is not due;
+//      `init --formed` clears a dry-run's flag; pulse is fail-open (no
+//      store → silence, not an error).
 //
 // The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
 // live proofs skip themselves when no store exists. Proven able to fail:
@@ -216,6 +226,92 @@ try {
     rmSync(inputs, { recursive: true, force: true });
 }
 
+// ---------- 8. #7806: the hat, the lock and the pulse ----------
+// The done-when, one clause at a time, on a second fixture store:
+// "with a pass due, exactly one squad lane directs and files at most one
+// slice per lane; with no pass due, squad lanes take their slices; the pulse
+// line reports both states."
+{
+    const hatStore = mkdtempSync(join(tmpdir(), 'directorcheck-hat-'));
+    const hatInputs = mkdtempSync(join(tmpdir(), 'directorcheck-hatinputs-'));
+    try {
+        const hatPlan = join(hatInputs, 'plan.md');
+        writeFileSync(hatPlan, VALID_PLAN);
+
+        // item 4: formation ends the rehearsal — `init --formed` clears a
+        // dry-run's dryRun flag instead of carrying it onto the formed squad.
+        const dryR = run(['dry-run', '--game', 'hat-city', '--replan-hours', '4', '--body-file', hatPlan, '--store', hatStore]);
+        ok(dryR.status === 0, `dry-run must succeed: ${dryR.stderr}`);
+        const initR = run(['init', '--game', 'hat-city', '--replan-hours', '4', '--lanes', 'c,d,b', '--formed', '--store', hatStore]);
+        ok(initR.status === 0, `init --formed must succeed: ${initR.stderr}`);
+        const squadPath = join(hatStore, 'hat-city', 'squad.json');
+        let sq = JSON.parse(readFileSync(squadPath, 'utf8'));
+        ok(sq.formed === true && sq.dryRun === false, `init --formed must clear dryRun, got formed=${sq.formed} dryRun=${sq.dryRun}`);
+        const setSquad = (over) => { sq = { ...sq, ...over }; writeFileSync(squadPath, `${JSON.stringify(sq, null, 2)}\n`); };
+
+        // --- a pass DUE: exactly one lane directs ---
+        setSquad({ lastPass: new Date(Date.now() - 5 * 3600 * 1000).toISOString(), passCount: 1 });
+        const dueR = run(['status', '--game', 'hat-city', '--store', hatStore, '--issues']);
+        ok(dueR.status === 0 && /(^|\n)DUE(\n|$)/.test(dueR.stdout), `an old lastPass must read DUE: ${dueR.stdout}`);
+        const pulseDue = run(['pulse', '--game', 'hat-city', '--store', hatStore, '--issues']);
+        ok(pulseDue.status === 0 && /replan DUE/.test(pulseDue.stdout), `pulse must report the DUE state: ${pulseDue.stdout}${pulseDue.stderr}`);
+
+        const b1 = run(['begin', '--game', 'hat-city', '--lane', 'c', '--store', hatStore]);
+        ok(b1.status === 0 && /DIRECTOR/.test(b1.stdout), `begin must take the hat when due: ${b1.stdout}${b1.stderr}`);
+        const b2 = run(['begin', '--game', 'hat-city', '--lane', 'd', '--store', hatStore]);
+        ok(b2.status !== 0 && /one director at a time/.test(b2.stderr), `a second lane must be refused while lane c directs, got ${b2.status}: ${b2.stderr}`);
+        const b3 = run(['begin', '--game', 'hat-city', '--lane', 'c', '--store', hatStore]);
+        ok(b3.status === 0, `the holder must be able to refresh its own hat: ${b3.stderr}`);
+
+        // ... and files at most one slice per lane while directing.
+        const h1 = run(['slice', '--game', 'hat-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--title', 'SLICE HAT CITY: rails', '--store', hatStore, '--issues']);
+        ok(h1.status === 0, `the directing pass must file lane c's slice: ${h1.stdout}${h1.stderr}`);
+        const h2 = run(['slice', '--game', 'hat-city', '--lane', 'c', '--quality', 'camera', '--area', 'camera-rig', '--title', 'SLICE HAT CITY: second for c', '--store', hatStore, '--issues']);
+        ok(h2.status !== 0 && /refused/.test(h2.stderr), `at most one slice per lane, got ${h2.status}: ${h2.stdout}${h2.stderr}`);
+        const h3 = run(['slice', '--game', 'hat-city', '--lane', 'd', '--quality', 'park', '--area', 'level-geometry', '--title', 'SLICE HAT CITY: level', '--store', hatStore, '--issues']);
+        ok(h3.status === 0, `a second lane files its own slice: ${h3.stdout}${h3.stderr}`);
+
+        // a stale lock is a dead session's hat — another lane may take it.
+        setSquad({ directing: { lane: 'c', at: new Date(Date.now() - 3 * 3600 * 1000).toISOString() } });
+        const b4 = run(['begin', '--game', 'hat-city', '--lane', 'e', '--store', hatStore]);
+        ok(b4.status === 0, `a stale hat must be takeable, got ${b4.status}: ${b4.stderr}`);
+
+        // record completes the pass AND lifts the hat.
+        const rec = run(['record', '--game', 'hat-city', '--store', hatStore]);
+        ok(rec.status === 0 && /hat lifted/.test(rec.stdout), `record must lift the hat: ${rec.stdout}${rec.stderr}`);
+        sq = JSON.parse(readFileSync(squadPath, 'utf8'));
+        ok(sq.directing === null && sq.passCount === 2, `record must stamp the pass and clear the hat, got directing=${JSON.stringify(sq.directing)} passCount=${sq.passCount}`);
+
+        // --- no pass due: squad lanes take their slices ---
+        const nd = run(['status', '--game', 'hat-city', '--store', hatStore, '--issues']);
+        ok(/NOT-DUE/.test(nd.stdout), `status after record must read NOT-DUE: ${nd.stdout}`);
+        const b5 = run(['begin', '--game', 'hat-city', '--lane', 'e', '--store', hatStore]);
+        ok(b5.status !== 0 && /NOT-DUE/.test(b5.stderr), `begin must refuse when no pass is due, got ${b5.status}: ${b5.stderr}`);
+
+        // pulse reports the not-due state AND names the sliceless squad
+        // lane: c and d hold slices, b holds none → laneless=b, never c.
+        const pulseNd = run(['pulse', '--game', 'hat-city', '--store', hatStore, '--issues']);
+        ok(pulseNd.status === 0 && /replan not-due/.test(pulseNd.stdout), `pulse must report the not-due state: ${pulseNd.stdout}${pulseNd.stderr}`);
+        ok(/laneless=b(\s|$)/.test(pulseNd.stdout), `pulse must name the sliceless squad lane (b), got: ${pulseNd.stdout}`);
+        ok(!/laneless=[^—]*\bc\b/.test(pulseNd.stdout), `a lane holding a slice must not read as laneless, got: ${pulseNd.stdout}`);
+
+        // fail-open: no squad.json → no line at all, exit 0 (the warden's
+        // own diagnostic still stands when the store is absent).
+        const pulseNone = run(['pulse', '--game', 'nowhere-city', '--store', hatStore, '--issues']);
+        ok(pulseNone.status === 0 && pulseNone.stdout.trim() === '', `pulse with no store must stay silent, got: ${pulseNone.stdout}${pulseNone.stderr}`);
+
+        // end lifts a fresh hat without recording.
+        setSquad({ lastPass: new Date(Date.now() - 5 * 3600 * 1000).toISOString() });
+        const b6 = run(['begin', '--game', 'hat-city', '--lane', 'c', '--store', hatStore]);
+        ok(b6.status === 0, `begin must work again once due: ${b6.stderr}`);
+        const endR = run(['end', '--game', 'hat-city', '--store', hatStore]);
+        ok(endR.status === 0 && /hat lifted/.test(endR.stdout), `end must lift the hat: ${endR.stdout}${endR.stderr}`);
+    } finally {
+        rmSync(hatStore, { recursive: true, force: true });
+        rmSync(hatInputs, { recursive: true, force: true });
+    }
+}
+
 // ---------- 6/7. live proofs where a store exists ----------
 const liveFlag = process.argv.includes('--live');
 const storeRoot = process.env.FORGE_SQUADS || join(process.env.HOME || '~', 'Dev', 'forge-squads');
@@ -249,12 +345,18 @@ if (liveGames.length) {
             const planText = readFileSync(planPath, 'utf8');
             const p = parsePlan(planText);
             ok(p.ok, `LIVE grind-city: dry-run plan must be valid — ${p.errors.join('; ')}`);
-            if (p.gaps.length >= 2) {
+            // Jon's rails-then-level order governed the DRY-RUN artifact. A
+            // formed squad's gap order is the director's judgment (#7806 —
+            // the plan is rewritten every pass), so the order proof only
+            // binds while the store still is the rehearsal.
+            if (squad.dryRun && p.gaps.length >= 2) {
                 const g0 = p.gaps[0].text.toLowerCase();
                 const g1 = p.gaps[1].text.toLowerCase();
                 ok(/rail|grind/.test(g0), `LIVE grind-city: the first gap must be rails and grinding (Jon's order), got "${p.gaps[0].text}"`);
                 ok(/level/.test(g1), `LIVE grind-city: the second gap must be a second level (Jon's order), got "${p.gaps[1].text}"`);
-            } else fails.push('LIVE grind-city: the dry-run plan needs at least two gaps (rails/grinding, then a second level)');
+            } else if (squad.dryRun) {
+                fails.push('LIVE grind-city: the dry-run plan needs at least two gaps (rails/grinding, then a second level)');
+            }
         }
     }
 } else if (!liveFlag) {
@@ -310,4 +412,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change)');
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states)');
