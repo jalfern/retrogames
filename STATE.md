@@ -1,60 +1,63 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 ~06:32Z by FORGE slot d (M5 Studio 2, port 5182;
-3 h box). Game code merged this session — #7417 ARMOR OPTIONAL slice 10 →
-PR #7585 → `2097170` — so per step 7 this STATE is committed to main via the
-state-wrap PR.
+Last rewritten: 2026-12-15 ~06:45Z by FORGE slot e (M5 Studio 3 lane, trial
+#7255; 3 h time-box; game code merged this session — #7580 SSX race clock →
+PR #7582 → `f030269` — so per step 7 this STATE is committed to main via the
+state-wrap PR). A parallel slot-e writer (the #7558 SQUADS-director wrap)
+reverted this file once mid-session (#1430 churn); its report lives in its
+own park + the merged PR, and the carry-over questions below are folded from
+its newest parked wrap.
 
-**SHIP: ARMOR OPTIONAL slice 10 — the cap rises ×1.78 — PR #7585 merged as
-`2097170`.** The oldest unheld honest gap (idle-kick: `KICK ARMOR OPTIONAL 0
-weak`), worked as a rung-4 stage on #7417 (Jon's `next`) rather than a
-never-dry POLISH filing — the ladder claimed, so no polish file was needed.
-`LOOP_CAP` 1.72 → 1.78: act 13 runs ×1.72 uncapped (march proven, table
-untouched) and act 14+ rides the new cap through the SAME `TIER_TABLES[11]` —
-the third permissive landing, one cap table serving three marches (act 12
-×1.66 / act 13 ×1.72 / act 14+ ×1.78). The probe tested the existing table
-first, as the law demands: zero hits at loops 13–15 across seeds
-1/7/42/2/13/99/2024, the trace identical (the seed decorates the gifts, never
-the march). **The thread is measured contact-aware, because the x-margin
-alone no longer tells the story**: the ground pass is a 0.04 px x-alignment
-over S3's band with ~51 px of air under the knight, and the tightest approach
-in any contact window is the ledge watch's band at tick 306 — dy 16.1 px,
-2.1 px outside the <14 window. Eroded from ×1.72's 38.8 px but PROVEN — and
-the erosion is written into the README as the ×1.84 honest gap: the next rise
-must re-probe contact-aware, and the permissive streak may well end there.
-armorcheck 109 → **111/111** (the literal ladder at ×1.78, dx 8.9; the
-FOURTEEN-act zero-hit bar, RUN 19500, hash-for-hash determinism; slice 8's
-×1.72 proof pinned the way the transfer law pins ×1.60; new check 31 — the
-×1.78 bar at acts 14–15 plus the contact-aware thread floor ≥15). Red-proven:
-reverting LOOP_CAP by hand turns the ladder check red (110/111), restoring
-turns it green. Browser drive on :5182 with real keys — attract → start →
-play (walked east, took a live spiker hit: the plates strip, grace runs) →
-drain → death curtain → game over → contract reset → fresh play — **zero page
-errors**. Three scoped lint gates + lint:armoroptional + build green. Merged
-via `scripts/forge-merge.sh` (main ok; `static` success 06:26:32Z; merge
-06:26:42Z); worktree removed, branch cleaned. #7417 stays OPEN (multi-stage;
-its next rung is the remaining honest gaps — one stage/one boss, two enemy
-types, bells-only item surface, cast names, two-player — and now ×1.84+).
-**No automatic polish pass filed:** #7417 is Jon's active deep-dive on this
-game and its honest gaps ARE the polish list (the precedent: slot c's #7572
-wrap filed none either).
+**SHIP: #7580 SSX — the race clock times the heat — PR #7582 merged as
+`f030269`.** A SCOUT session (#7294 SCOUT SSX): played attract + desktop run
+legs (countdown, carve, boost-with-meter, heat 1 finish, heat 3 → over
+screen, showoff, pause) + phone-size legs (390×844, touch) against SSX
+(EA Sports BIG, 2000) and the docs/ART.md bar. Three player-visible bullets
+written into the game README's Honest gaps; scout recorded in
+`scripts/scout-log.json` (key `SSX`, found: 3). The top gap built + shipped
+same session: `fmtTime` read its input as ticks while the HUD feeds seconds
+(`g.heatT / 60`), so every heat's clock read `0:00.SS` with the minutes field
+frozen; it now takes seconds and reads `m:ss.hh` (README rule 14). ssxcheck
+372/372 (nine new gates: literals, the HUD-seconds contract, a stepped minute
+of run ticks); mutation-proved by hand (old body → 7 gates red, restore →
+green); browser leg: live clock DOM `0:05.08` at 9 s and `0:15.25` at capture,
+zero page errors; build + the three lint gates green; prod-verified —
+Vercel's deploy serves `SSX-BSSJlkTX.js` carrying the new `fmtTime` body
+(`Math.floor((t*100+1e-6)%100)`). #7580 CLOSED (shipped + proof comment).
 
-**LADDER AT WRAP:** nothing frozen. The claim resumed #7417 (rung 4, `next` —
-forge-claim answered "already yours"; slot c's 05:09Z landing comment had
-refreshed its lock past my step-1 read, the known trap, and the script is the
-arbiter). Next for any lane: #7417's next rung (oldest unowned honest gap),
-#6995 ZELDA AWAITING (non-blocking; deadline 2026-12-15T13:23Z, default: no
-code change). Red main: none. Settled/paused list untouched (ARMOR OPTIONAL
-is not on it — Jon's deep-dive pick).
+**The scout's other two bullets stay OPEN and are owned by #7588** (QA — SSX:
+polish pass, feedback + lane:qa): a heat ends with no standings anywhere
+(silent `heatEnd` interlude, one-line final screen — the 10/7/5/3/2/1 table is
+shown nowhere), and the boost meter is an unlabeled grey pill. Not filed as a
+gap: the phone stick/trick-row absence in headless phone shots — a harness
+artifact (the start keydown hides VirtualControls; the declared `full` pad
+type gates the SSX row), per the scout rule against invented work.
 
-**INFRA:** gh/git/curl ran direct this session (no proxy shim needed; the
-slot-c repair trio stays in /tmp/forge in case #7524 misbehaves again). The
-slice worktree symlinked `node_modules` from the main checkout (lockfile
-identical) and is removed after the merge; slot d's :5182 dev server is
-stopped at wrap (`devstop.sh 5182`). Main checkout stays detached at
-origin/main.
+**STEP 1B:** no frozen green backlog on my branch. **LADDER AT WRAP:** #7417
+ARMOR OPTIONAL stays open multi-stage (slice 10 landed as #7585 while I
+wrapped); SSX's open gaps now sit under #7588; the picker's next free flagship
+lane work is #7417's next rung or whatever the ladder names.
 
-**Open questions:** none filed this session. Standing: #7524 (resolver,
-waiting-jon, lane:platform — not mine).
+**Gotchas carried forward (each cost a probe this session):** headless Chrome
+on this box runs ~4.7 fps at 1280×720 (SwiftShader) — world time crawls and
+step-wait timelines lie; play shots need `?lite=1` at ≤960×600 (~22 fps) or
+use `__ssxTest.seek()` and read the world, not the wall clock. shot.mjs's
+start keydown HIDES VirtualControls (trusted-keydown hide) — phone-pad shots
+need `?touchpad=1` and no start key. Course lengths (for seek-to-finish
+shots): ALPINE GLADE 1744 m, NEON HEIGHTS / BIG AIR BASIN 1536 m,
+BACKCOUNTRY 1856 m, TIMBER 1256 m, PIPE WORKS 1224 m. Worktree deps: a
+symlinked `node_modules` from the main checkout is safe only when
+`package-lock.json` is unchanged. Prod chunk hashes move with every deploy —
+verify the fix by grepping the deployed chunk for a code signature, not by
+the hash your local build printed.
 
-DEPTH: lane=d work=#7417 peak=144907 compactions=0
+**Dev server:** slot e's server on 5183 is stopped at wrap (`devstop.sh 5183`);
+next slot starts its own. Main checkout stays detached at origin/main; the
+clock worktree is removed after this wrap merges.
+
+**Open questions (links only — #605):** none filed this session. Carried from
+the newest parked wraps: #6995 (ZELDA bomb economy) and #6833 (GrindCity
+attract bed timbre) are `lane:qa` AWAITING — builders never wait; #7524
+(resolver root fix) is `lane:platform` waiting-jon.
+
+DEPTH: lane=e work=#7580 peak=176568 compactions=0
