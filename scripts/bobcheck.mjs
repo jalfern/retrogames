@@ -559,6 +559,108 @@ function walkIntoAndPop(gs) {
     ok(Math.abs(p.y - (FIELD_Y0 + 8 * CELL - 8)) < 2, 'DOWN drops THROUGH the platform onto the one below', `y=${p.y.toFixed(0)}`)
 }
 
+// ------------------------------------------------------- monsta (#7605) ----
+console.log('monsta (#7605)')
+{
+    // The switch law: the toggle rides the CAVE clock (#7395's law — same
+    // entry, same flips), alternating hot/cold every monstaSwitch ticks.
+    // phase 0 → hot at entry: exactly three flips (hot, cold, hot) over
+    // 2·switch+10 ticks — a never-flip mutant flips zero, an every-tick
+    // mutant flips all.
+    const gs = makeGame(0)
+    const P = platformOf(gs)
+    rig(gs, P.row, 2, 8, 'monsta')
+    const m = gs.enemies[0]
+    m.phase = 0; m.hot = false; m.hotSince = 0
+    gs.levelT = 0
+    let flips = 0
+    const states = []
+    for (let t = 0; t < 2 * CFG.monstaSwitch + 10; t++) {
+        step(gs, {})
+        for (const ev of gs.events) if (ev.type === 'monstaToggle') { flips++; states.push(ev.hot) }
+        gs.events.length = 0
+    }
+    ok(flips === 3 && states.join(',') === 'true,false,true',
+        `the cave-clock toggle flips exactly on schedule (hot at entry, cold at ${CFG.monstaSwitch}t, hot at ${2 * CFG.monstaSwitch}t)`,
+        `flips=${flips} states=${states.join(',')}`)
+}
+{
+    // The hunt is measured, not promised — through the real step(): hot
+    // closes at monstaSpd (1.2/tick), cold patrols at the walker's 0.55,
+    // and monstaSpd sits strictly inside the fairness band (#7275's
+    // spirit: faster than a walk, slower than Blubba — answerable pressure).
+    ok(CFG.walkSpd < CFG.monstaSpd && CFG.monstaSpd < CFG.blubbaSpd,
+        `monstaSpd ${CFG.monstaSpd} sits strictly inside the fairness band (walkSpd ${CFG.walkSpd} < monsta < blubbaSpd ${CFG.blubbaSpd})`)
+    const gs = makeGame(0)
+    const P = platformOf(gs)
+    rig(gs, P.row, 2, 8, 'monsta')
+    const m = gs.enemies[0]
+    m.phase = 0; m.hot = true; m.hotSince = -1e9 // schedule-hot from entry (levelT 0..239)
+    const x0 = m.x
+    for (let t = 0; t < 10; t++) { step(gs, {}); gs.events.length = 0 }
+    const closed = Math.abs(x0 - m.x)
+    ok(m.dir === -1 && Math.abs(closed - 10 * CFG.monstaSpd) < 0.5,
+        `a hot monsta closes on the player at exactly ${CFG.monstaSpd}/tick, dir turned to the hunt (measured ${closed.toFixed(2)}px over 10t)`,
+        `closed=${closed.toFixed(2)} dir=${m.dir}`)
+    rig(gs, P.row, 2, 8, 'monsta')
+    const c = gs.enemies[0]
+    c.phase = 240; c.hot = false; c.hotSince = -1e9 // cold window (levelT 0..239)
+    const x1 = c.x
+    for (let t = 0; t < 10; t++) { step(gs, {}); gs.events.length = 0 }
+    const crept = Math.abs(x1 - c.x)
+    ok(Math.abs(crept - 5.5) < 0.5,
+        `a cold monsta patrols at the walker's 0.55/tick (measured ${crept.toFixed(2)}px over 10t)`,
+        `crept=${crept.toFixed(2)}`)
+}
+{
+    // The ledger: a monsta pays its own base — 250, between the zenchan's
+    // 100 and the tongling's 300 (the value is ours; the ROM's per-enemy
+    // table is undocumented, README honest gap #1) — × the chain ladder.
+    const gs = makeGame(0)
+    const P = platformOf(gs)
+    rig(gs, P.row, 2, 8, 'monsta')
+    gs.chain = 0
+    const m = gs.enemies[0]
+    m.phase = 0; m.hot = true // hot closes — it walks into the bubble
+    ok(trapOnce(gs), 'a monsta gets TRAPPED')
+    const before = gs.score
+    ok(walkIntoAndPop(gs), 'the player pops the trapped monsta')
+    ok(gs.score - before === BASE_PAY.monsta * CHAIN_LADDER[0],
+        `monsta pop pays ${BASE_PAY.monsta} (base × ladder)`, `got ${gs.score - before}`)
+}
+{
+    // Water outranks the switch: a monsta in the shallows is a snail first —
+    // 0.3/tick and NEVER the hunt (dir holds away from the player; the
+    // turn-toward-the-player flip is the dry hunt's alone).
+    const gs = makeGame(0)
+    let wet = null
+    for (let lv = 30; lv < 40 && !wet; lv++) { const l = L.genLevel(lv); if (l.water) wet = l }
+    ok(!!wet, 'a wet cave exists in the 31–40 band (the snail rule has teeth)')
+    gs.lv = wet
+    gs.lv._g = null
+    gs.enemies = [{ id: 900, kind: 'monsta', x: 8 * CELL, y: H - 8, dir: 1, state: 'walk', trapT: 0, angry: false, snail: false, hp: 1, span: { row: FLOOR_ROW, c0: 0, c1: COLS - 1 }, phase: 0, diveT: 0, hot: false, hotSince: 0, home: { x: 8 * CELL, y: H - 8 } }]
+    gs.bubbles = []
+    gs.items = []
+    gs.blubbas = []
+    gs.players[0].invuln = 9999
+    gs.players[0].x = 2.5 * CELL // the player sits LEFT: a hunting monsta would turn dir to -1
+    const m = gs.enemies[0]
+    for (let t = 0; t < 10; t++) { step(gs, {}); gs.events.length = 0 }
+    ok(m.snail && !m.hot && m.dir === 1 && m.x > 8 * CELL + 2 && m.x < 8 * CELL + 4,
+        `a wet monsta is a snail: 0.3/tick AWAY from the player, dir held (moved ${(m.x - 8 * CELL).toFixed(1)}px, dir=${m.dir})`,
+        `snail=${m.snail} hot=${m.hot} dir=${m.dir}`)
+}
+{
+    // The depth story, measured: the authored caves keep their fixed spawns
+    // (no monsta among them); the generated deep game carries the switcher.
+    let authored = 0
+    for (let lv = 0; lv < 20; lv++) authored += L.genLevel(lv).spawns.filter((s) => s.kind === 'monsta').length
+    ok(authored === 0, 'no monsta in the authored caves 1–20 (their spawns are fixed rooms)', `found ${authored}`)
+    let withM = 0
+    for (let lv = 20; lv < 100; lv++) if (L.genLevel(lv).spawns.some((s) => s.kind === 'monsta')) withM++
+    ok(withM >= 60, `the generated deep game carries monsta — ${withM}/80 rosters hold at least one`, `withM=${withM}`)
+}
+
 // ------------------------------------------------------------- chase law ----
 console.log('chase law (#7275, pressure curve #7382)')
 {
@@ -1103,6 +1205,8 @@ if (process.argv.includes('--mutate')) {
         ['the rage burst never cools', SIM, 'angryTicks: 180,', 'angryTicks: 9999999,'],
         ['the rage burst cools instantly', SIM, 'angryTicks: 180,', 'angryTicks: 1,'],
         ['fruit decay never steps down (#7378)', SIM, 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length] / (2 ** stage)', 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length]'],
+        ['monsta never switches (#7605)', SIM, 'hunting = ((gs.levelT + e.phase) % (2 * CFG.monstaSwitch)) < CFG.monstaSwitch', 'hunting = false'],
+        ['monsta outruns the fairness band (#7605)', SIM, 'monstaSpd: 1.2,', 'monstaSpd: 2.05,'],
     ]
     const files = {}
     let died = 0

@@ -112,6 +112,7 @@ const Bob = () => {
                 else if (e.type === 'flame') audioController.playNoise(0.08, 0.05)
                 else if (e.type === 'flameKill') { say(`+${e.pts}`); burst(e.x, e.y, 8, '#ff9f3f') }
                 else if (e.type === 'snail') say('SPLASH! SNAIL')
+                else if (e.type === 'monstaToggle') { if (e.hot) audioController.playSweep(300, 540, 0.09, 'square', 0.045); else audioController.playSweep(540, 300, 0.09, 'square', 0.04) }
                 else if (e.type === 'blubbaWarn') { say('HURRY UP!'); audioController.playTone(990, 0.08, 'square', 0.08); audioController.playTone(990, 0.08, 'square', 0.06, 0.1) }
                 else if (e.type === 'blubba') { say('BARON VON BLUBBA!'); audioController.playSweep(160, 90, 0.5, 'sawtooth', 0.09); shake = 6 }
                 else if (e.type === 'blubbaHeat') audioController.playSweep(240, 660, 0.35, 'sawtooth', 0.045)
@@ -561,6 +562,57 @@ const Bob = () => {
                 ctx.fillStyle = '#e8c85f'
                 ctx.fillRect(kx - 0.6, ky - 1.3, 1.2, 2.6)
                 ctx.fillRect(kx - tw, ky - 0.6, tw * 2, 1.2)
+                return
+            }
+            if (e.kind === 'monsta') {
+                // the switcher (#7605): green wanders its floor, red closes on
+                // the player. The flip reads at a glance — body colour, wide
+                // locked eyes and brows when hot, half-lidded when cold — and
+                // the toggle tick flashes a fading ring so the change of mind
+                // is never silent on screen.
+                const hot = e.hot
+                const stepF = Math.floor(gs.tick / 6 + e.id) % 2
+                const bobY = Math.sin(gs.tick / 6 + e.id) * 0.6
+                const dark = hot ? '#6e1f1f' : '#1d5c32'
+                const body = blinkA ? (hot ? '#ff8f7f' : '#a8f0b0') : (hot ? '#d04545' : '#3faf5f')
+                const belly = blinkA ? '#ffd0c8' : (hot ? '#ff9f8f' : '#8fe07f')
+                ctx.fillStyle = dark
+                ctx.beginPath()
+                ctx.moveTo(e.x - e.dir * 6, e.y + 2 + bobY * 0.4)
+                ctx.lineTo(e.x - e.dir * 11, e.y - 2 + bobY * 0.4)
+                ctx.lineTo(e.x - e.dir * 6, e.y - 3.4 + bobY * 0.4)
+                ctx.closePath(); ctx.fill()
+                ctx.fillStyle = dark
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + bobY * 0.4, 7.4, 6.6, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = body
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + bobY * 0.4, 6.4, 5.6, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = belly
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.2 + bobY * 0.4, 4.2, 3, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = dark
+                ctx.fillRect(e.x - 4, e.y - 7.6 + bobY, 1.8, 3.2)
+                ctx.fillRect(e.x + 2.2, e.y - 7.6 + bobY, 1.8, 3.2)
+                ctx.fillRect(e.x - 4 + (stepF ? 0.9 : 0), e.y + 5.6 - (stepF ? 0.9 : 0), 2.4, 1.8)
+                ctx.fillRect(e.x + 1.6 - (stepF ? 0.9 : 0), e.y + 5.6 - (stepF ? 0 : 0.9), 2.4, 1.8)
+                ctx.fillStyle = '#fff'
+                ctx.beginPath(); ctx.arc(e.x - 2.2, e.y - 2 + bobY, 2.2, 0, Math.PI * 2); ctx.arc(e.x + 2.2, e.y - 2 + bobY, 2.2, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#0b0b1c'
+                const look = hot ? e.dir * 0.9 : 0
+                ctx.fillRect(e.x - 2.6 + look, e.y - 2.6 + bobY, 1.4, hot ? 1.8 : 1.2)
+                ctx.fillRect(e.x + 1.8 + look, e.y - 2.6 + bobY, 1.4, hot ? 1.8 : 1.2)
+                if (hot) {
+                    ctx.strokeStyle = '#0b0b1c'; ctx.beginPath()
+                    ctx.moveTo(e.x - 4.2, e.y - 5.6 + bobY); ctx.lineTo(e.x - 0.8, e.y - 4.2 + bobY)
+                    ctx.moveTo(e.x + 4.2, e.y - 5.6 + bobY); ctx.lineTo(e.x + 0.8, e.y - 4.2 + bobY)
+                    ctx.stroke()
+                } else {
+                    ctx.fillStyle = body
+                    ctx.fillRect(e.x - 4.6, e.y - 4.6 + bobY, 9.2, 1.8)
+                }
+                const flashT = gs.levelT - e.hotSince
+                if (flashT >= 0 && flashT < 18) {
+                    ctx.strokeStyle = `rgba(255,255,255,${(18 - flashT) / 18})`
+                    ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, Math.PI * 2); ctx.stroke()
+                }
                 return
             }
             ctx.fillStyle = '#165c32'

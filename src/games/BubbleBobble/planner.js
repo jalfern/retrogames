@@ -1135,7 +1135,7 @@ export function decide(gs, idx = 0) {
             ft += 3 // contact band (|dy|<13) plus a few ticks of slack
             const threatened = free.some((w) => {
                 if (w.state !== 'walk' || !w.span || w.span.row !== lr) return false
-                let sp = w.kind === 'tongling' ? 1.0 : 0.55
+                let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                 if (w.snail) sp = 0.3
                 // Angry-for-the-whole-flight is the conservative read (#7335):
                 // a burst that cools mid-fall only makes this projection
