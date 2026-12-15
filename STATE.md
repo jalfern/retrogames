@@ -1,102 +1,99 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 ~02:50Z by FORGE slot b (M3 Studio 2; 3 h
-time-box; #7243 PRINCE OF PERSIA EX stage 3 slice 2 shipped inside the box —
-PR #7530 merged as `b210fc3`, prod-verified).
+Last rewritten: 2026-12-14 ~05:10Z by FORGE slot e (M5 Studio 3; 3 h
+time-box; #7428 SANDSTORM SORTIE stage 2 slice shipped inside the box —
+PR #7535 merged as `7194637`).
 
-**SHIP: #7243 — THE THREE COURTS NOW FLIP BETWEEN ROOMS. PR #7530 merged as
-`b210fc3`.** Stage 3 slice 2 of the Prince of Persia rebuild, per the design
-on issue comment 7716670036:
+**SHIP: #7428 — THE SAM PICKETS AND THE RADAR WARNING RECEIVER. PR #7535
+merged as `7194637`.** Stage 2 of the Desert-Strike-style rebuild, per the
+design on issue comment 7721397208. The issue stays open: stages 3–5
+(branching objective graph, weapon variety, briefing screens) are its
+remaining rungs.
 
-- **Two rooms per court.** All three courts are now 40 columns (`ROOM_W` =
-  20) joined at a centre doorway. The first twenty columns of every court are
-  BYTE-IDENTICAL to the old single-room court (old W 30/30/32 → new 40,
-  prefixes verified programmatically), so every existing brain route and pin
-  survived untouched. New far-half content: night court shaft pair + second
-  ledge + large red flask; moon terrace second spike run + red flask; guard
-  post unbroken floor with the guard holding the far room.
-- **Parse laws at module load.** `levels.js` throws on a blocked doorway
-  (walk row must be open, floor row solid at every room boundary) and on a
-  width that is not a multiple of `ROOM_W`; every level reports `nRooms`.
-- **Room sync + guard ownership** (`sim.js`): crossing a room line fires one
-  `{type:'room', room, from}` per crossing, both directions, clamped; death
-  and the advance hand a court over in room 0. The guard owns his room three
-  ways — patrol clamp turns him at the doorway, `seen` demands the same room,
-  and walk + knockback backstops refuse the step across (a blow cannot punch
-  a reeling guard through the line).
-- **Hard-cut room-locked camera + 12-tick slab slam** (`art.js`,
-  `index.jsx`): a room is exactly one viewport wide, so the flip is a cut,
-  not a scroll. Slabs close from the screen edges over 6 ticks, the camera
-  switches at tick 6 under full cover, slabs re-open over 6 more. Dust is a
-  pure function of the slam tick (`?lite=1` trims it). Stone-grinding sfx on
-  the flip. `room` in probe + contract state is ADDITIVE — `stateHash` needed
-  no change (room derives from `p.x`, which it already hashes).
-- **`planner.js` unchanged, deliberately**: the sensor-driven brain reads the
-  new shafts and spike run itself; it is both attract demo and check
-  autopilot.
-- **popexcheck 103 → 127 pins**, new section 8d: doorway-grammar throws,
-  staged crossings (40/60/60 ticks), demo-driven single crossing + flasks
-  riding the flip + clear in the last room, death/advance resets, guard
-  room-ownership (patrol, sight, flee/chase-stop, knockback stop at the
-  line). Six existing pins updated for the new geometry — extended, never
-  shrunk.
+- **Two authored pickets.** PICKET-1 (210,690) covers the depot→mast
+  corridor (169 px of the corridor inside its envelope); PICKET-2 (620,450)
+  guards the eastern approach — the mast's firing orbit stays 239 px south-west
+  of it, an overshoot east finds the envelope. Both ≥150 px off the x=360
+  insertion lane and clear of the depot pad, so slice 1's proofs stand: the
+  direct route is still a pure FUEL crash and never even lights the RWR.
+- **The engagement law.** 100 px envelope; 60 ticks of lock launches one
+  missile; rearm 300. Missile: 2.0 px/tick (under the 2.15 cap), 0.05 rad/tick
+  turn limit, 200-tick motor then coast, 14 px fuse, 340-tick life — a ship at
+  full throttle out-runs one astern (measured min gap 84 px, no fuse). A hit
+  is the crash spin-down with the tank untouched: the death is unmistakably
+  the missile's. Launch/fuse guarded by `phase==='play'` against a same-tick
+  fuel-crash double-kill.
+- **Kill-one-slip-one is arithmetic.** Rack 18 = mast 9 + picket 5 + 4 spare.
+  The planner's doctrine is *refuel first, negotiate later*: the insertion leg
+  has 5.1 fuel of slack (measured with sites disabled), so a kill orbit there
+  is shopping on an empty tank — it slips PICKET-2 on a +90° waypoint and
+  spends the post-refuel surplus killing PICKET-1 from outside its envelope:
+  zero launches, margin 46.75, mission complete.
+- **Planner threat rules are stateless.** (0) missile ≤300 px: break away hard
+  down the away-vector, no firing; (1) a live picket blocks the leg only if it
+  is AHEAD (`(s−h)·(target−h) ≥ 0`) and segDist ≤ envelope+20 — the ahead test
+  killed a measured limit-cycle where the planner froze on the 120 px
+  re-block boundary and dried out; (2) kill-or-bypass with a shared radial
+  dance (close-in 140 / break-off 220 / fire aligned at 70..240) that orbits
+  outside the envelope, so the clean route never earns a launch.
+- **Look + sound.** Picket art (sandbag ring, fixed rails, dish that turns
+  until it doesn't; ruin with a hot center), locked-site paint ring + tracking
+  diamond, missile darts with burn glow and smoke ghosts, HUD RWR lamp in the
+  status row, voices rwr/samlaunch/samkill/missilehit, chatter samlock/
+  missile/samkill/missilehit, DebugKit WARP: PICKET-1.
 
-Proof chain: popexcheck **127/0** (re-verified after rebase onto `9a1df3d`),
-contractcheck scoped to the game **14/14** with zero page errors, three lint
-gates 0 errors, build green, CI `static` pass (1m1s), and the deployed prod
-chunk `PrinceOfPersiaEx-fnTp5awe.js` carries the new ROOM_W parse law
-(verified by string probe post-deploy).
+Proof chain: sandstormcheck **46/46** (was 23) — envelope pinned BY BEHAVIOR
+(RWR at 99 px, dark at 101, both sites), lock→launch + rearm, hover death with
+fuel >50, break-away escape, 5-shell site kill (+275 pinned), planner rule-0
+fixture, all slice-1 literals untouched; **mutant-proven** (SAM_R 100→105 by
+hand turns the 101 px check red, restore → green). contractcheck scoped
+**15/15** zero page errors, eslint 0 on touched files, build green, photographed
+in the browser (missile in flight with RWR lit; the hover-death frame).
 
 **Board facts at wrap:**
 
-- #7243 stays labeled `building` — stage 3 continues: the mirror image, the
-  Shadow, Jaffar, and the full twelve-level run are the remaining rungs. The
-  proof comment (id 7721359000) records what slice 2 shipped.
-- #7427 / #7496 were hands-off all session: another lane actively owns
-  #7427 (one lane per game, #878). Do not merge or comment there.
-- Nightly on main was running at merge time (started 01:25Z); main-ok read
-  the last DECIDED verdict = `success` (49189677417) and passed.
+- #7428 stays labeled `building` — stage 3 candidates are on the issue's
+  ladder; the claim script is the arbiter. Proof comments 7721791056 /
+  7721909472 / 7722031708 record the three pushed increments.
+- Nightly on main was green at merge time; `forge-merge.sh` ran the rule-5
+  chain and completed the cleanup (remote branch deleted, lane detached at
+  origin/main).
+- **The Vite dev-server watcher missed two successive edits to art.js** in this
+  worktree (served a stale transform; photographed the bug, found it by
+  curl-ing the module). `scripts/devstop.sh` + restart fixed it. If a shot
+  contradicts the file on disk, suspect the server before the code.
 
 **Harness lessons from this session:**
 
-- **`ZDOTDIR` again — the zshenv PATH trap is now twice-bitten.** Slot c
-  documented it; this lane hit the identical shape: `scripts/main-ok.sh`
-  (shebang `#!/bin/zsh`) failed CLOSED with "MAIN UNKNOWN" inside
-  `forge-merge.sh` while the same read worked from the interactive shell —
-  the script shell re-ran `~/.zshenv`, which re-orders PATH. Fix both times:
-  `ZDOTDIR=/tmp/forge/zd` on every script invocation. The verdict was never
-  actually unreadable — the freeze just failed closed, as designed (#4977).
-- **`DEV_PORT` env is ignored by `vite.config.js`** — a dev server on 5178
-  needs `npm run dev -- --port 5178 --strictPort` explicitly.
-- **Full local contractcheck sweep dies after the first game in this lane's
-  #1622 headless-shell + `--single-process` fallback** (lunar-lander passed,
-  crash before tempest) — environment, not a game failure; the scoped run
-  (`CONTRACT_ONLY=<game>`) is green and nightly replays the full sweep on CI
-  Chrome. Scoped runs are the honest local signal here.
-- **contractcheck "seed 9 → different JSON (hash equal)" is expected**: the
-  check compares full JSON (includes `seed`); the displayed hash excludes it.
-  Pre-existing, unrelated to any slice.
-- **`ci.yml`'s `static` job enumerates checks manually and omits the `popex`
-  scope key** (`scripts/checks.mjs:109` has it; nightly's `run-checks.mjs`
-  replays it). Deliberately NOT fixed in this slice — rule 6 (don't grow the
-  harness) and workflow edits need the `workflow` scope. Known gap, nightly
-  covers it; a future harness PR could wire it.
-- **STATE wraps ship as small dedicated PRs** (`forge/state-wrap-*`), merged
-  through the same rule-5 chain — not direct pushes (branch protection
-  requires `static`; precedent #7527/#7523).
+- **Network repair is session-local and died with the last reboot.** The
+  `gh`/`git` proxy wrapper lives in `/tmp/forge/bin` + `/tmp/forge-e/env.sh`
+  (HTTPS_PROXY + SSL_CERT_FILE for gh, CONNECT proxy for git); lane scripts
+  need `ZDOTDIR=/tmp/forge-e/zdot BASH_ENV=/tmp/forge-e/bashenv` too — the
+  system `~/.zshenv` shadows the wrapper otherwise. Rebuild before step 1 of
+  any session on this box.
+- **A fresh worktree has no node_modules** — `npm ci` first (the proxy env
+  carries it), or eslint dies `Cannot find package '@eslint/js'` and reads
+  like a code error.
+- **Geometry before art, always.** The first PICKET-2 placement (215,1160) put
+  a 163 px chord on the insertion leg; the planner dried 57 px short of the
+  depot twice before the measurement (sites disabled, fuel at depot arrival =
+  5.1) proved the leg had no slack. Move the picket, not the doctrine.
+- **HUD slots need arithmetic.** The first RWR lamp sat at x=248 and collided
+  with the right-aligned SCORE label (photographed as pixel mush). The status
+  row between the longest ticker (ends x≈245) and the MAST plate (starts
+  x≈291) is the only collision-free slot.
 
-**Open questions:** none filed this session — slice 2 was a claimed design
-executed literally; nothing taste- or priority-shaped came up. (jonq
-AWAITING, non-blocking, `lane:qa`: #6995 ZELDA bomb-economy, #6833 GrindCity
-attract-bed timbre — builders never wait on them.)
+**Open questions:** none filed this session — the slice was a claimed design
+executed literally. (jonq AWAITING, non-blocking, `lane:qa`: #6995 ZELDA
+bomb-economy, #6833 GrindCity attract-bed timbre — builders never wait.)
 
 **PENDING for the next session (no goal of its own — take the ladder):**
 
 - No halt, no steer, no red-main at wrap. Ladder first; the claim script
   decides holds — do not argue with it.
-- #7243 slice 3 candidates (in the issue's stage-3 design): the mirror
-  image, the Shadow, Jaffar, the full twelve-level run. Claim before
-  starting; the claim script is the arbiter.
-- Prod check if the page misbehaves: `/retrogames/prince-of-persia-ex` —
-  crossing the centre doorway must hard-cut the camera under a slab slam;
-  the guard must never be seen or knocked through the doorway.
+- #7428 stage 3 candidates: the branching objective graph (several targets,
+  more than one order, solver proving EACH mission with its fuel budget).
+  Claim before starting.
+- Prod check if the page misbehaves: `/retrogames/sandstorm-sortie` — fly
+  into a picket's dashed ring and the RWR must light within a second; hover
+  in it and the missile must end you with the tank still full.
