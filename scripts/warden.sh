@@ -320,12 +320,18 @@ main() {
     # MISSING lib fails OPEN like lanebusy/slotlive (a broken probe never
     # blocks the factory). Provable death outranks the record: a session log
     # whose tail carries the launcher's `session exit=N` line (#3419's own
-    # discriminator, written by forge.sh and forge-qa.sh) AND was written
-    # within slotlive's 45-min log cap means the lane's last session is DONE —
-    # a finished lane is kickable immediately, never taxed. An OLD exit line
-    # is history, not the current session's death: today's session (possibly
-    # harness-hosted, writing nowhere) is not the one that exited, so the
-    # record decides.
+    # discriminator, written by forge.sh and forge-qa.sh) means the lane's
+    # last session is DONE at ANY age — a finished lane is kickable
+    # immediately, never taxed. The 45-min age cap that once stood here
+    # (#1782's "an old exit line is history") locked slot d out for 2h20m on
+    # 2026-12-14 (#7575): its session exited, a leftover background waiter
+    # kept posting `FORGE (d):` comments, and every fresh comment out-aged
+    # the cap, so the record — not the exit — decided the lane was alive.
+    # An exit tail on the RESOLVED target already proves "no newer launcher
+    # session": forge.sh/forge-qa.sh ln -sf the log symlink at every session
+    # start, so a new session moves the link away from the old log. Comments
+    # alone cannot tell a leftover job's posts from a live session's, so the
+    # exit tail wins (#7575's done-when).
     LANEL="$LOG_DIR/lanelive.mjs"
     git -C "$REPO" show origin/main:scripts/lib/lanelive.mjs > "$LANEL" 2>/dev/null \
         || cp "$REPO/scripts/lib/lanelive.mjs" "$LANEL" 2>/dev/null || true
@@ -352,22 +358,18 @@ main() {
     slot_exited() {   # $1 = the lane's session log — provable death of its LAST
                       # session? The launcher's `session exit=N` tail line
                       # (slotlive.mjs matches it in the last 200 chars — same
-                      # window here) AND a write within slotlive's 45-min log
-                      # cap (DEFAULT_LOG_CAP_MIN; an older tail is history).
-                      # $1 is the launcher's SYMLINK (forge.sh/forge-qa.sh
-                      # ln -sf at session start — the link's mtime is the
-                      # START, not the last write) and BSD stat does not
-                      # follow links: stat the link and the cap measures the
-                      # session's AGE, so a >45-min session's provable death
-                      # never fires and the record holds the finished lane the
-                      # full 90 min (#7273). Resolve with :A first; slotlive's
-                      # statSync follows the link for free.
-        local f="${1:-}" r age
+                      # window here) decides at ANY age: forge.sh/forge-qa.sh
+                      # ln -sf this SYMLINK at every session start, so a newer
+                      # session would have moved the link — an exit tail on
+                      # the resolved target therefore proves no newer launcher
+                      # session ran (#7575; the 45-min age cap that once stood
+                      # here let leftover-job comments lock an exited lane).
+                      # Resolve with :A first: BSD stat/tail see the link's own
+                      # mtime (#7273); slotlive's statSync follows for free.
+        local f="${1:-}" r
         [[ -n "$f" && -s "$f" ]] || return 1
         r="${f:A}"
-        tail -c 200 "$r" | grep -qE 'session exit=[0-9]' || return 1
-        age=$(( $(date +%s) - $(stat -f %m "$r") ))
-        (( age <= 2700 ))
+        tail -c 200 "$r" | grep -qE 'session exit=[0-9]'
     }
     gh_lane_live() {  # $1 = lane id (a|b|c|d|studio|mini|mini2|gpu3090|builder),
                       # $2 = its session log (provable-death override). Exit 0 =
