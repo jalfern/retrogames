@@ -13,6 +13,10 @@
 # One tick, in order:
 #   0. SLEEP — gap since my last tick ≫ 10 min? The Studio was down (asleep);
 #              record the window (#1354) and echo it on the pulse line.
+#   0b. DNS    — resolve api.github.com from MY OWN process (getaddrinfo)
+#              before the first gh call; dns=ok/dns=DEAD rides every pulse
+#              line, one unmistakable log line, and ONE dns-alarm issue
+#              opened-or-bumped while dead, closed on recovery (#7524).
 #   1. COUNT   — gather the numbers the pulse line needs
 #   2. PULSE   — post the pulse line first (the /forge board reads it)
 #   3. TRIAGE  — trust gate, then label new issues by their title
@@ -126,6 +130,82 @@ main() {
         # actually reaches (logspan=N min; logshort=1 = it cannot cover the 48 h
         # horizon, so validated-hold's ceiling is on the record, not invisible).
         [[ "$SREC" == *logspan=* ]] && log "sleepwatch v4: $SREC"
+    fi
+
+    # ---- 0b. DNS WITNESS (#7524) ------------------------------------------
+    # Resolve api.github.com from the warden's OWN process — getaddrinfo, not
+    # a proxy, not a cached address — BEFORE the first gh call: on 2026-12-14
+    # a dead system resolver killed the warden's gh path for hours and every
+    # fail-closed skip read as a healthy record (#7499). The verdict rides
+    # every pulse line as dns=ok / dns=DEAD; a dead verdict logs one
+    # unmistakable line HERE (the local witness that survives gh being
+    # unreachable) and opens-or-bumps ONE dns-alarm issue — never one per
+    # pass — closed when lookups heal. A dead gh files nothing and the log
+    # says so: the pulse field and this line are the witnesses. Materialised
+    # from origin/main (the sleepwatch pattern). FAIL-OPEN: a missing lib
+    # never blocks a tick — the field is simply omitted, like shots=.
+    DNSC="$LOG_DIR/dnscheck.mjs"
+    git -C "$REPO" show origin/main:scripts/dnscheck.mjs > "$DNSC" 2>/dev/null \
+        || cp "$REPO/scripts/dnscheck.mjs" "$DNSC" 2>/dev/null || true
+    DNSFIELD=""; DNSDEAD=0; DNSREASON=""
+    if [[ -s "$DNSC" ]]; then
+        DNSOUT=$(node "$DNSC" 2>>"$LOG" | tail -1)
+        if [[ "$DNSOUT" == "DNSCHECK ok"* ]]; then
+            DNSFIELD="dns=ok"
+        elif [[ "$DNSOUT" == "DNSCHECK fail"* ]]; then
+            DNSFIELD="dns=DEAD"; DNSDEAD=1
+            DNSREASON="${DNSOUT#*reason=}"; DNSREASON="${DNSREASON%% *}"
+        fi
+        DA_STAMP=""; [[ -f "$LOG_DIR/dns-alarm.num" ]] && DA_STAMP=$(head -1 "$LOG_DIR/dns-alarm.num" 2>/dev/null | tr -dc '0-9')
+        if (( DNSDEAD )); then
+            log "DNS DEAD — name lookups fail in the warden's own process (reason=${DNSREASON:-?}); every gh call dies with it, and no lane may be read alive off a record the warden could not fetch (#7524/#7499)"
+            DA_OPEN=$(gh api "repos/$GH/issues?state=open&labels=dns-alarm&sort=created&direction=desc&per_page=5" --jq '.[0].number // empty' 2>/dev/null) || DA_OPEN=""
+            DA_PLAN=$(node "$DNSC" --plan --verdict dead --open "$DA_OPEN" --stamp "$DA_STAMP" 2>/dev/null | tail -1)
+            case "$DA_PLAN" in
+                "bump "*)
+                    DA_N=${DA_PLAN#bump }
+                    if act gh api "repos/$GH/issues/$DA_N/comments" \
+                        -f body="WARDEN: name lookups still DEAD at $(date -u +%Y-%m-%dT%H:%M:%SZ) (reason: ${DNSREASON:-?}) — bumping the one open alarm, not filing another (#7524)." --silent; then
+                        [[ "$DRY" == 1 ]] || print -r -- "$DA_N" > "$LOG_DIR/dns-alarm.num"
+                        log "dns alarm bumped #$DA_N (#7524)"
+                    else
+                        log "dns alarm bump #$DA_N FAILED — gh unreachable while lookups are dead (#7524)"
+                    fi ;;
+                file)
+                    DA_HOSTN=$(hostname -s 2>/dev/null || echo this-box)
+                    DA_NUM=$(act gh api -X POST "repos/$GH/issues" \
+                        -f title="DNS ALARM: name lookups are dead on $DA_HOSTN" \
+                        -f body="Name lookups are DEAD in the warden's own process: getaddrinfo(api.github.com) fails (reason: ${DNSREASON:-?}), so every gh call dies with it — claims, checkpoints, pushes, the pulse itself. ONE alarm per outage: bumped while dead, closed when lookups heal (#7524).
+
+What it cost last time (2026-12-14, #7499): the warden's windowed comment fetches died silently and every fail-closed skip read as a healthy record — builder lanes idled for hours while the board looked fine. Lanes must NOT be labelled alive or held by guards on the strength of a record the warden could not read.
+
+Who fixes it: Jon or studio-infra — machine infra, not lane work (no lane can fix a resolver from userland). See #7524: restarting the OpenCode service cleared the 2026-12-14 outage; a resolver fix needs root. Infra notes: machines/mac-studio.md in ~/Dev/infra.
+
+While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEAD; lane session-start gates exit cleanly with the message name lookups are dead in this shell instead of building a proxy workaround (retired — #7524)." \
+                        -f 'labels[]=dns-alarm' --jq .number 2>/dev/null) || DA_NUM=""
+                    if [[ "$DRY" == 1 ]]; then
+                        log "DRY: dns alarm would be filed (#7524)"
+                    elif [[ -n "$DA_NUM" ]]; then
+                        print -r -- "$DA_NUM" > "$LOG_DIR/dns-alarm.num"
+                        log "filed dns alarm #$DA_NUM (#7524)"
+                    else
+                        log "dns alarm NOT filed — gh unreachable while lookups are dead; this log line and the pulse field are the witnesses (#7524)"
+                    fi ;;
+                *)
+                    log "dns alarm plan unclear ($DA_PLAN) — not filed this pass (#7524)" ;;
+            esac
+        else
+            # Healthy: the plan closes the alarm this box owns, once — the
+            # decision lives in the engine (alarmPlan), the shell only acts.
+            DA_PLAN_OK=$(node "$DNSC" --plan --verdict ok --stamp "$DA_STAMP" 2>/dev/null | tail -1)
+            if [[ "$DA_PLAN_OK" == "close "* ]]; then
+                act gh api "repos/$GH/issues/$DA_STAMP/comments" \
+                    -f body="WARDEN: name lookups are healthy again (dns=ok) — closing the alarm (#7524)." --silent || true
+                act gh api -X PATCH "repos/$GH/issues/$DA_STAMP" -f state=closed -f state_reason=completed --silent || true
+                [[ "$DRY" == 1 ]] || rm -f "$LOG_DIR/dns-alarm.num"
+                log "dns alarm #$DA_STAMP closed — lookups healthy (#7524)"
+            fi
+        fi
     fi
 
     # ---- 1. COUNT -----------------------------------------------------
@@ -439,6 +519,12 @@ main() {
             suf="$suf m5=$nm/3"
         fi
         [[ -n "$SHOTS" ]] && suf="$suf $SHOTS"
+        # #7524: dns=ok / dns=DEAD — the warden's own getaddrinfo verdict on
+        # api.github.com, captured in step 0b before the first gh call. A dead
+        # resolver is the one failure the board must see even while gh itself
+        # is down: the field rides every pulse line, and dns:dead joins the
+        # follow-up actions below.
+        [[ -n "$DNSFIELD" ]] && suf="$suf $DNSFIELD"
         echo "$(date +%H:%M) alive=$1 queue=$QUEUE building=$BUILDING shipped=$SHIPPED main=$MAIN qa=$QA_OPEN mini=$MINI gate=$GATE halted=$HALTED questions=$QWAIT manual=$MANUAL builders=$nb/2$suf actions=$2"
     }
     comment() {      # $1 = issue number, $2 = text
@@ -453,6 +539,9 @@ main() {
     log "pulse: $(pulse_line "$ALIVE" none)"
 
     ACTIONS=()
+    # #7524: a dead-resolver verdict is an action — the follow-up pulse
+    # repeats it even when no other step did anything.
+    if (( DNSDEAD )); then ACTIONS+=("dns:dead"); fi
     # #1354: a freshly-recorded outage is an action — the follow-up pulse
     # repeats it, and one `slept:1` in the log names the hours that went dark.
     [[ "${SREC:-}" == recorded=[1-9]* ]] && ACTIONS+=("slept:1")
