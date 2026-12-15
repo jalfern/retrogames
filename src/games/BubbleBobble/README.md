@@ -10,8 +10,8 @@ font and note is drawn/synthesized at runtime (`index.jsx` painters +
 
 | File | Job | Purity |
 |------|-----|--------|
-| `levels.js` | 100 caves: platform/water layout (no ladders — jump-reachable by construction), enemy roster, spawn spread; caves 1–10 hand-authored rooms (#7378 bullet 3), 11–100 generated | pure data + deterministic generator |
-| `sim.js` | the whole game as `step(state, inputs)` — physics, traps, chains, letters, water, lightning, Blubba, boss, door | **pure, zero `Math.random()` after seeding; no DOM, no canvas** |
+| `levels.js` | 100 caves: platform/water layout (no ladders — jump-reachable by construction), enemy roster, spawn spread; caves 1–20 hand-authored rooms (#7378 bullet 3 + slice 2, #7594), 21–100 generated — monsta joins the generated pool (#7605) | pure data + deterministic generator |
+| `sim.js` | the whole game as `step(state, inputs)` — physics, traps, chains, letters, water, lightning, Blubba, boss, monsta, door | **pure, zero `Math.random()` after seeding; no DOM, no canvas** |
 | `planner.js` | the autopilot: rollout-based dodge + graph BFS movement + pop/engage/loot priorities | pure; `plan(seed)` returns a proven script |
 | `index.jsx` | React shell: fixed-timestep loop, painters, HUD, attract replay, VirtualControls, DEV hook | the only file that touches the browser |
 | `scripts/bobcheck.mjs` | the Node gate: geometry audit of all 100 caves + rule pins + pilot + determinism + mutants | runs with no browser |
@@ -73,6 +73,19 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   time past half.
 - **Water** (caves 31–40, 51–70): walkers crossing a water row become **snails**
   (slow, still trappable); leaving water reverts them.
+- **Monsta — the switcher** (#7605). The original's most recognizable ground
+  enemy flips between **green** (cold — patrols its floor at walker speed) and
+  **red** (hot — closes on the player's column), still bound to its own
+  platform row. The toggle rides the **cave clock** (`monstaSwitch` 240t —
+  #7395's law: same entry, same flips) and a `monstaToggle` event marks every
+  flip (the shell flashes a ring and blips). Hot closes at **1.2** — strictly
+  between `walkSpd` (1.1) and `blubbaSpd` (1.3): the hunt is pressure a
+  thinking player answers (#7275's spirit), never a death sentence. Water
+  outranks the switch — a wet monsta is a snail and never hunts. Pops pay
+  `BASE_PAY.monsta` **250** (the value is ours — the ROM's per-enemy table is
+  undocumented, gap #1). It lives in the **generated** pool (caves 21–100;
+  the authored rooms keep their fixed spawns), the original's gradual-variety
+  shape: 66/80 generated rosters carry at least one.
 - **Door discipline.** The exit door stays welded shut until the enemy
   roster is dead (`gs.enemies.length === 0`) — Blubba is not part of the
   roster and cannot hold the door shut, though he is chasing. `end` requires
@@ -91,7 +104,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (95 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (128 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -104,6 +117,13 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   pay, escape-angry, letter sequence, water→snail revert, fire kill, transform
   table, lightning clears screen, Blubba spawn/clock-law/untouchable, boss 3-hit,
   door shut while the roster lives, one-way and drop-through, max-bubble block);
+- the **monsta switch law** (#7605): the cave-clock toggle flips exactly on
+  schedule (hot at entry, cold, hot over 2·`monstaSwitch`+10 ticks), hot closes
+  at the pinned 1.2 and cold patrols at 0.55 — both measured through the real
+  `step()`, `monstaSpd` strictly inside the fairness band, the pop ledger pays
+  250 × ladder, the snail outranks the hunt in water, and the roster coverage
+  is measured (0 monsta in the authored caves, ≥60/80 generated rosters carry
+  one); two mutants (never-switch, outruns-the-band) must die;
 - the **chase law** (#7275) and its **pressure curve** (#7382): the
   `walkSpd < blubbaSpd < fastSpd` inequality on CFG, the ramp cap pinned
   strictly inside the band, plus two deterministic `step()` replays of the
@@ -133,13 +153,16 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   surviving the lives-1 slack;
 - determinism: same seed + same inputs ⇒ identical `stateHash`;
 - a testbed win-path that chains all 100 caves through their doors;
-- 12 mutants (traps never escape, door opens while enemies live, chain pay
-  never escalates, lightning clears Blubba, the Blubba clock runs during chains,
-  bubbles stick to the side walls, ceiling bubbles stop drifting, Blubba
-  outruns the green power, the escape promise breaks again (90t warn), the
-  Blubba budget reverts to the anti-proportional ramp, the boss gets no
-  trap-cycle allowance, the floater hunt predicts the sweep on the wrong
-  period) that **must** turn the suite red.
+- 18 mutants (trapped enemies never escape, door opens while enemies live,
+  chain pay never escalates, lightning clears Blubba, the Blubba clock runs
+  during chains, bubbles stick to the side walls, ceiling bubbles stop
+  drifting, Blubba outruns the green power, the Blubba ramp outruns the green
+  power, the escape promise breaks again (90t warn), the Blubba budget
+  reverts to the anti-proportional ramp, the boss gets no trap-cycle
+  allowance, the floater hunt predicts the sweep on the wrong period, the
+  rage burst never cools, the rage burst cools instantly, fruit decay never
+  steps down, monsta never switches, monsta outruns the fairness band) that
+  **must** turn the suite red.
 
 ## Honest gaps / deviations (flagged for Jon)
 
@@ -258,13 +281,17 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    ballistic window), and the pop survival tail (a rollout that stopped AT
    the pop event priced a pop-then-die jump a clean win — the L4 tArr-2475
    death). The tactic itself is proven and pinned.
-3. Caves 1–10 are hand-authored rooms (cave 1 the arcade's round-1 cave;
+3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
-   spines, the mesas, the high road, the keep, the staircase); caves 11–100
-   are still single-screen generated layouts. Enemy *kinds* are homages
-   (Zen-Chan/Pulpul/Gouyu analogues: walker/hopper/swimmer + Batoya +
-   Pengu), not sprite reproductions.
+   spines, the mesas, the high road, the keep, the staircase; caves 11–20 the
+   second slice, #7594); caves 21–100 are single-screen generated layouts.
+   Enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues: walker/hopper/
+   swimmer, plus MONSTA the green/red switcher in the generated pool, #7605),
+   not sprite reproductions — the earlier claim of Batoya/Pengu kinds was
+   never true of the code and is corrected here; the ROM's wider roster was
+   never transcribed (lane law: no network beyond GitHub/npm), flagged like
+   the rest of this section.
  4. Item shop: BETWEEN caves the run stops at a shop (#7378 bullet 1) — the
     door pays LEVEL_BONUS/100 coins on a `coinsEarn` event (a separate wallet,
     the run score's ledger stays exact), and SPEED (green power) / FLAME (red
@@ -286,7 +313,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ```bash
 npm run bobcheck            # Node, 95 checks
-npm run bobcheck -- --mutate  # + 16 mutants that must die
+npm run bobcheck -- --mutate  # + 18 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
