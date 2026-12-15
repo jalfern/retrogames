@@ -2130,14 +2130,15 @@ export const GRAB_POSES = {
 // gap). Now the style channels blend from what the eye last saw to the new
 // pose over POSE_WIND seconds. The cache lives ON THE RIG (rig.pw): the first
 // call on a fresh rig renders the full pose (harness laws see slice-10 exact),
-// the cabinet's real-time clock advances the ease, and harness calls that don't
-// move the clock advance by a fixed step. Cruise states — grounded or airborne
+// and the ease advances on WORLD time only (#7780): a call that does not move
+// the clock contributes nothing, so the settled pose is a pure function of the
+// tick sequence and not of how many frames the machine drew in between. Cruise
+// states — grounded or airborne
 // — are in SNAP_KEYS: leaving a trick always renders exact (slice-10 hygiene
 // survives; the landing squash owns the exit), and trick poses wind in.
 export const POSE_WIND = 0.14
 export const BASE_KEY = 'base'
 const SNAP_KEYS = new Set([BASE_KEY, 'air'])
-const WIND_STEP = 0.5                       // dt-less calls settle in two calls
 
 // #4080 item 6 — DEV capture scale: ?windx=n slows ONLY the presentation ease
 // (never the sim, never the clocks) so a 0.14 s wind-in spans enough rAF
@@ -2240,8 +2241,8 @@ export function carveLean(cv, s, t, on) {
     while (dh > Math.PI) dh -= 2 * Math.PI
     while (dh < -Math.PI) dh += 2 * Math.PI
     v.t = t; v.h = s.heading
-    // dt-less calls (harness/contract steps) settle in two steps — WIND_STEP's
-    // precedent; a zero-dh idle call just relaxes the channel.
+    // dt-less calls (harness/contract steps) settle in two steps via the
+    // half-step k below; a zero-dh idle call just relaxes the channel.
     const rate = dt > 0 ? dh / dt : dh * 2
     const want = on ? Math.max(-CARVE_LEAN, Math.min(CARVE_LEAN, (rate / CARVE_FULL) * CARVE_LEAN)) : 0
     const k = dt > 0 ? Math.min(1, dt / CARVE_EASE) : 0.5
@@ -2630,7 +2631,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     } else {
         if (key !== pw.key) { pw.key = key; pw.w = 0; pw.from = pw.cur.slice() }
         const dtw = t - pw.t; pw.t = t
-        if (pw.w < 1) pw.w = Math.min(1, pw.w + (dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP))
+        if (pw.w < 1 && dtw > 0) pw.w = Math.min(1, pw.w + dtw / (POSE_WIND * WSCALE))
         if (pw.w >= 1) pw.cur = T.slice()     // settle lands exactly on target
         else { const e = POP ? 1 : pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
     }

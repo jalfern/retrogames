@@ -59,7 +59,7 @@ if (MUTI > -1 && !MUT) {
     writeFileSync(stamp, `pid ${process.pid} bare-sweep #6224\n`)
     const finish = (code) => { try { rmSync(stamp, { force: true }) } catch { /* stamp already gone */ } process.exit(code) }
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
@@ -1406,15 +1406,15 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 // The slice-10 library snapped pose on one frame (README honest gap). Now the
 // style channels blend over POSE_WIND seconds from what the eye last saw, with
 // the ease cache ON the rig: fresh rigs render full pose (every slice-10 law
-// stays exact), the cabinet's clock advances the ease, clock-less calls settle
-// in two steps, and returning to base snaps — landing squash owns the exit.
+// stays exact), the world clock advances the ease and clock-less calls hold it
+// (#7780: the recorded pose is a pure function of the tick sequence), and
+// returning to base snaps — landing squash owns the exit.
 // Presentation by construction again: sim.js never hears about it (pins frozen).
-// MUT=wind pops the pose (ease→1), MUT=step strands clock-less entries,
+// MUT=wind pops the pose (ease→1),
 // MUT=snapout smears the landing exit, MUT=windpopdead deafens the #4327 pop knob.
 {
     const artRaw = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const artMut = MUT === 'wind' ? artRaw.replace('pw.w * pw.w * (3 - 2 * pw.w)', '1')
-        : MUT === 'step' ? artRaw.replace('dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP', 'dtw > 0 ? dtw / (POSE_WIND * WSCALE) : 0')
         : MUT === 'snapout' ? artRaw.replace('SNAP_KEYS.has(key)', 'false')
         : MUT === 'windx' ? artRaw.replace('Number.isFinite(v) ? Math.max(1, Math.min(10, v)) : 1', '1')
         : MUT === 'windpopdead' ? artRaw.replace("POP = v === true || v === 'true'", 'POP = false')
@@ -1443,7 +1443,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const poseOf = st => { const r = fakeRig(); AM.poseSkater(r, st, 0.5); return { r, sig: poseSig(r) } }
     ok('wind has teeth: cache, ease curve, clock-step, pop-gate and base-snap exist verbatim (slice 12, #4327 pop arm)',
         /export const POSE_WIND = 0\.14/.test(artRaw) && /pw\.w \* pw\.w \* \(3 - 2 \* pw\.w\)/.test(artRaw)
-        && /dtw > 0 \? dtw \/ \(POSE_WIND \* WSCALE\) : WIND_STEP/.test(artRaw) && /SNAP_KEYS\.has\(key\)/.test(artRaw)
+        && /pw\.w < 1 && dtw > 0/.test(artRaw) && /SNAP_KEYS\.has\(key\)/.test(artRaw)
         && /POP \? 1 : pw\.w \* pw\.w/.test(artRaw))
     {
         const r = fakeRig()
@@ -1470,9 +1470,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         const grabSt = airState({ airTrick: fakeTrick({ grab: 'Method' }) })
         AM.poseSkater(r, airState(), 0.5)
         AM.poseSkater(r, grabSt, 0.5)
-        AM.poseSkater(r, grabSt, 0.5)
-        ok('clock-less calls settle: two same-t calls reach the full pose — replays and harness rigs read true (slice 12)',
-            poseSig(r) === poseOf(grabSt).sig)
+        const held = poseSig(r)
+        AM.poseSkater(r, grabSt, 0.5 + AM.POSE_WIND)
+        ok('#7780 clock-less calls hold the blend, clocked calls land exact — a held draw no longer winds the pose by machine timing, and one POSE_WIND step lands the library pose bit-exact (slice 12, world-clock edition)',
+            held !== poseOf(grabSt).sig && poseSig(r) === poseOf(grabSt).sig)
     }
     {
         const r = fakeRig()

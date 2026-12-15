@@ -1225,6 +1225,11 @@ const GrindCityGame = () => {
         // camera: chase · fisheye action cam · replay cam — hard cuts between (#3225)
         let camMode = 'chase'
         let camCut = 0
+        // #7780 — the tick the chase ease last consumed: the lerp's k scales by
+        // the ticks since the last draw, so the lens is a pure function of the
+        // tick sequence (a harness recording in ticks-bursts stays reproducible;
+        // 60 fps play sees the exact old per-frame k).
+        let camTick = 0
         // #3941 slice 8 — landing squash depth for the rig (landSquash law
         // stamps it at touchdown, the frame loop eases it back to 0). Purely
         // visual: the sim never carries it, pins and save schema untouched.
@@ -1955,6 +1960,11 @@ const GrindCityGame = () => {
             }
         }
         let clock = 0
+        // #7780 — the draw pass repaints ONLY when the world moved: state hash,
+        // ghost tick, fresh events, or a real dt. A held draw over an unchanged
+        // state returns before touching the canvas, so however many rAF frames
+        // the machine spends between contract marks cannot leak into a frame.
+        let lastKey84 = ''
         let prevGemBits = 0   // gem-sparkle burst edge detector (#3233)
         let prevRoofGrind = false   // roof-grind callout edge detector (#3233 tail)
         let roofCalloutT = 0
@@ -2362,6 +2372,23 @@ const GrindCityGame = () => {
             // post-step airTrick (read = commit), so it rides attract, replays
             // and contract re-runs byte-exactly with the same log.
             visNose = nollieNose(sim)
+            // #7780 — the push-kick, landing-squash and long-crouch channels
+            // ride the WORLD clock (the same discipline as carve/tuck/wreck/nose
+            // above): pure functions of the tick sequence, so a harness
+            // recording is a pure function of (seed, pads) and the draw pass
+            // only reads them. Same gates as the cabinet's push sfx and the ↓
+            // rules — read = commit.
+            const pushGate7780 = screenRef.current === 'play' && input.b && !sim.air && !sim.grind
+                && !sim.manual && Math.abs(sim.lastSlope) < 0.18 && sim.speed < PUSH_CAP
+            visPush = pushGate7780 ? Math.min(1, visPush + DT * 11) : Math.max(0, visPush - DT * 4)
+            if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
+            const crouchGateT = screenRef.current === 'play' && input.down && !sim.air && !sim.grind
+                && !sim.manual && !sim.stall && Math.abs(sim.lastSlope) < 0.18 && sim.speed >= CROUCH_MIN
+            // #3941 slice 140 — RAIL ABSORB: the sim's grind stomp flag (↓ held,
+            // off-manual, off-nollie — the same gate the toll trusts) keeps the
+            // tuck channel charged ON the rail. Read = commit — the flag is the sim's own.
+            const stompGateT = screenRef.current === 'play' && input.down && !!sim.grind && sim.grind.stomp === 1
+            visCrouch = (crouchGateT || stompGateT) ? Math.min(1, visCrouch + DT * 9) : Math.max(0, visCrouch - DT * 5)
             // clack: the deck knocks concrete on each of its two hops — a wood
             // bark (short noise) over a low knock. Attract ducks like every
             // other street voice; the replay path never reaches this line.
@@ -2880,6 +2907,18 @@ const GrindCityGame = () => {
             const vst = rst || st                 // what the eye follows this frame
             const actor = replayMode && replaySim ? replaySim : sim
 
+            // #7780 — THE FROZEN-FRAME DOOR: while the contract holds the loop,
+            // a draw whose world did not move repaints NOTHING — the canvas keeps
+            // the last frame the state earned. The sim hash + ghost tick + event
+            // queue are the whole truth of what the eye can see; anything a
+            // per-draw counter or a presentation ease would otherwise smuggle
+            // into the picture dies here, so however many rAF frames the machine
+            // spends between contract marks cannot leak into a recording.
+            const keySim84 = replayMode && replaySim ? replaySim : sim
+            const key84 = `${keySim84.tick}:${ghostSim ? ghostSim.tick : -1}:${hashState(keySim84)}`
+            if (hold84 && ticks84 === 0 && pdt84 === 0 && tickEvents.length === 0 && key84 === lastKey84) return
+            lastKey84 = key84
+
             // sounds (the replay runs silent — classic)
             for (const e of tickEvents) {
                 // #7715 polish — the rim end pop (THE LONG LINE, #7703) drops the
@@ -3310,7 +3349,9 @@ const GrindCityGame = () => {
             // (play, attract demo, replay — whoever the eye follows) trips the
             // plaza walkers' hop-and-turn. Idle or parked riders react to
             // nothing; the statues start watching.
-            stepLife(life, clock, vst.speed > 3.5 ? vst : null)
+            // #7780 — stepLife's t is WORLD seconds (tick × DT): a wall-time t
+            // scatters the crowd differently in every recording of the same route.
+            stepLife(life, vst.tick * DT, vst.speed > 3.5 ? vst : null)
             if (PERF) fAmb84 += performance.now() - ta84
             // #3941 slice 11 (#3964 finding 4): the coach chip — one beat at a
             // time, live play only (never attract, never replay). Doing the beat
@@ -3537,13 +3578,10 @@ const GrindCityGame = () => {
             // spell (teach WHILE the colours are on screen), then decays once the
             // card is gone — 0.7 s fade out of the last of its 4 s.
             if (leaseCallT <= 0 && moversTeachT > 0) moversTeachT = Math.max(0, moversTeachT - pdt84)
-            // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
-            if (visSquash > 0) visSquash = Math.max(0, visSquash - pdt84)
-            // #4359: the push-kick channel — same gate as the push sfx above,
-            // every tick: ramps ~100 ms in, eases out ~250 ms after release.
-            visPush = (screenRef.current === 'play' && pad().b && !st.air && !st.grinding && !st.manual
-                && Math.abs(st.slope) < 0.18 && st.speed < PUSH_CAP)
-                ? Math.min(1, visPush + pdt84 * 11) : Math.max(0, visPush - pdt84 * 4)
+            // #7780 — visSquash's ease-back and the #4359 push-kick channel now
+            // ride the WORLD clock inside simTick (pure functions of the tick
+            // sequence — a recording must not carry the draw count); the draw
+            // pass only reads them. The push sfx above keeps its own gate.
 
             // #3941 slice 139 — THE LONG CROUCH: the cabinet's twin of the sim's
             // ↓ gate (grounded, flat, above CROUCH_MIN, never mid-manual). One
@@ -3551,13 +3589,10 @@ const GrindCityGame = () => {
             // tell is the SAME quantity the physics commits to — read = commit.
             const crouchGate = screenRef.current === 'play' && pad().down && !st.air && !st.grinding
                 && !st.manual && !st.stall && Math.abs(st.slope) < 0.18 && st.speed >= CROUCH_MIN
-            // #3941 slice 140 — RAIL ABSORB: while the sim's grind carries the
-            // stomp flag (↓ held, off-manual, off-nollie — the same gate the toll
-            // trusts), the tuck channel stays charged ON the rail: the silhouette
-            // holds the absorbed posture exactly while the physics holds the
-            // absorbed share. Read = commit — the flag is the sim's own.
-            const stompGate = screenRef.current === 'play' && pad().down && !!sim.grind && sim.grind.stomp === 1
-            visCrouch = (crouchGate || stompGate) ? Math.min(1, visCrouch + pdt84 * 9) : Math.max(0, visCrouch - pdt84 * 5)
+            // #7780 — visCrouch's charge/ease moved to the world clock inside
+            // simTick (same gates, rail-absorb stomp included); crouchGate stays
+            // here because the crouch tell (wind sound, trail sparks) reads it
+            // per frame.
             // How far into the playable band the posture is holding (the ride's
             // own units, the same reading style slice 137 used at the rail): the
             // faster the commit, the longer and louder the wind, the harder the
@@ -3603,7 +3638,9 @@ const GrindCityGame = () => {
             // harder) — the park's own letters answer the park's own crown.
             // Banked letters stay dark (they are paid; the beat is for the
             // living word), so the pulse rides the un-got glow only.
-            const crownPulse = crownT > 0 ? (0.55 + 0.45 * Math.sin(clock * 9)) * (crownTop ? 1.3 : 0.9) : 0
+            // #7780 — the pulse rides the WORLD clock: a recording must not
+            // carry a real-time phase (the hunt pulse is live in every run).
+            const crownPulse = crownT > 0 ? (0.55 + 0.45 * Math.sin(vst.tick * DT * 9)) * (crownTop ? 1.3 : 0.9) : 0
             letterObjs.forEach((l, i) => {
                 l.sp.rotation.y += 0.03
                 const L = lay61[i]
@@ -3619,12 +3656,12 @@ const GrindCityGame = () => {
                 // painted INTO the card — a gold flare above white that settles
                 // back to 1,1,1 the tick the ceremony ends. Banked letters stay
                 // paid-white; the beat is for the living word.
-                const crownLit = !got && crownT > 0 ? 0.3 + 0.26 * Math.sin(clock * 9) : 0
+                const crownLit = !got && crownT > 0 ? 0.3 + 0.26 * Math.sin(vst.tick * DT * 9) : 0   // #7780 world clock
                 l.sp.material.color.setRGB(1 + crownLit, 1 + crownLit * 0.85, 1 + crownLit * 0.4)
                 l.glow.intensity = got ? 0 : (feat73
-                    ? 1.15 + 0.55 * Math.sin(clock * 6)
+                    ? 1.15 + 0.55 * Math.sin(vst.tick * DT * 6)
                     : (nxT && nxT.kind === 'letter' && nxT.k === lay61[i].k && tourFeatK === null)
-                        ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6) + crownPulse
+                        ? 0.85 + 0.35 * Math.sin(vst.tick * DT * 5) : 0.6) + crownPulse   // #7780 world clock
             })
 
             // #3941 slice 64 — TEACH BY RIDING: the lease's five words ride
@@ -3727,12 +3764,13 @@ const GrindCityGame = () => {
                 // the letter-glow heartbeat, neutral white elsewhere; hidden or
                 // banked plates are always white — see nxK71 above the loop).
                 const pulse71 = d.mesh.visible && nxK71 === 'SKATE'[j] && !got
-                    ? 0.5 + 0.5 * Math.sin(clock * 5) : 0
+                    ? 0.5 + 0.5 * Math.sin(vst.tick * DT * 5) : 0   // #7780 world clock
                 d.mesh.material.color.setRGB(1, 1 - 0.30 * pulse71, 1 - 0.58 * pulse71)
             })
 
             // roof line (#3246 pass): UP marker bobs gently over the crest
-            if (roofLine?.marker) roofLine.marker.position.y = roofLine.marker.userData.baseY + Math.sin(clock * 2.2) * 0.16
+            // (#7780 — the bob rides the world clock: pure tick phase)
+            if (roofLine?.marker) roofLine.marker.position.y = roofLine.marker.userData.baseY + Math.sin(vst.tick * DT * 2.2) * 0.16
 
             // ── roof-grind callout (#3233 tail) ─────────────────────────────
             // The roof coping grind fires the same generic trick HUD text as
@@ -3794,12 +3832,15 @@ const GrindCityGame = () => {
             // reads interesting. Fades out once the find is banked.
             if (secretHint) {
                 const found = st.secret
-                const breathe = Math.max(0, Math.sin(clock * 0.7 - 1.4))
+                // #7780 — the hint breathes on the WORLD clock (pure tick
+                // phase); the opacity snap rides the smooth breathe (the old
+                // per-draw ease was a draw count, not a time).
+                const breathe = Math.max(0, Math.sin(vst.tick * DT * 0.7 - 1.4))
                 const targetO = found ? 0 : 0.12 + breathe * 0.36
                 const m = secretHint.sprite.material
-                m.opacity = m.opacity + (targetO - m.opacity) * 0.18
+                m.opacity = targetO
                 secretHint.sprite.scale.setScalar(0.85 + breathe * 0.65)
-                secretHint.sprite.position.y = secretHint.sprite.userData.baseY + Math.sin(clock * 1.3) * 0.07
+                secretHint.sprite.position.y = secretHint.sprite.userData.baseY + Math.sin(vst.tick * DT * 1.3) * 0.07
             }
 
             // gems (#3246): spin + bob, shrink-pop when taken
@@ -3813,31 +3854,44 @@ const GrindCityGame = () => {
             }
             prevGemBits = newBits
             gemObjs.forEach((o, i) => {
-                o.mesh.rotation.y += 0.06
-                o.mesh.rotation.x += 0.02
-                o.mesh.position.y = o.y + Math.sin(clock * 2.2 + o.phase) * 0.12
+                // #7780 — the gems ride the WORLD clock: spin/bob/breathe are
+                // pure functions of the tick (rate-invariant across displays,
+                // frozen between harness ticks), and the take-pop/glint eases
+                // step per tick delta — 60 fps play (one tick per draw) pays the
+                // exact old factors; a recording is a pure function of (seed, pads).
+                if (o.easeTick === undefined) o.easeTick = vst.tick
+                const dT = Math.max(0, vst.tick - o.easeTick)
+                o.easeTick = vst.tick
+                const fPop = 1 - Math.pow(0.75, dT)
+                const fGlint = 1 - Math.pow(0.78, dT)
+                o.mesh.rotation.y = 0.06 * vst.tick
+                o.mesh.rotation.x = 0.02 * vst.tick
+                o.mesh.position.y = o.y + Math.sin(vst.tick * DT * 2.2 + o.phase) * 0.12
                 o.glint.position.copy(o.mesh.position)
                 const got = (actor.gemBits >> i) & 1
                 const target = got ? 0.001 : 1
-                const s0 = o.mesh.scale.x + (target - o.mesh.scale.x) * 0.25
+                const s0 = o.mesh.scale.x + (target - o.mesh.scale.x) * fPop
                 o.mesh.scale.setScalar(s0)
                 // the glint: a 4-point star that breathes on its own cycle —
                 // bright for a moment, fades back. No light, no per-gem cost.
-                const breathe = Math.max(0, Math.sin(clock * 2.6 + o.phase * 1.7))
+                const breathe = Math.max(0, Math.sin(vst.tick * DT * 2.6 + o.phase * 1.7))
                 const targetO = got ? 0 : 0.18 + breathe * 0.72
                 const curO = o.glint.material.opacity
-                o.glint.material.opacity = curO + (targetO - curO) * 0.22
+                o.glint.material.opacity = curO + (targetO - curO) * fGlint
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign, wreckBuf.ret || 0, visNose, visCrouch, visTuck)
+            // #7780 — pose time is the actor's own WORLD clock (tick × DT): the
+            // wind-blend settles onto the same target at every recorded mark,
+            // whatever wall time the machine spent between draws.
+            poseSkater(rig, actor, actor.tick * DT, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign, wreckBuf.ret || 0, visNose, visCrouch, visTuck)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
             // and once the rival's own line finishes, the ghost steps aside.
             const ghostOn = !!ghostSim && !attractMode && !replayMode && screenRef.current === 'play' && !ghostSim.done
             ghostRig.g.visible = ghostOn
-            if (ghostOn) poseSkater(ghostRig, ghostSim, clock)
+            if (ghostOn) poseSkater(ghostRig, ghostSim, ghostSim.tick * DT)   // #7780 world clock
 
             // #3325: the replay free cam — hold arrows to swing the orbit,
             // C toggles. Presentation only: the sim is untouched either way.
@@ -3973,18 +4027,26 @@ const GrindCityGame = () => {
             tourKickT = Math.max(0, tourKickT - pdt84 * 3.5)
             flightKickT = Math.max(0, flightKickT - pdt84 * 3.5)
             const grabAir = actor.air && actor.airTrick && actor.airTrick.grab
-            revertCam = Math.max(0, revertCam - pdt84)
+            // #7780 — camera answers decay on the WORLD clock: burst draws see
+            // worldDt84 = 0, so an answer frozen at the value its event left is
+            // the same in every recording of a route (60 fps play decays as before).
+            revertCam = Math.max(0, revertCam - worldDt84)
             // big airs earn the fisheye too (#3941): when amplitude pays, sell the air in the wide lens
             const wantAction = screenRef.current === 'play' && (vst.grinding || vst.manual || grabAir || vst.stall || !!vst.railGrab || vst.airBig || revertCam > 0)
             const wantMode = tour ? 'tour' : replayMode ? 'replay' : wantAction ? 'action' : 'chase'
             if (wantMode !== camMode) { camMode = wantMode; camCut = 1 }
-            camCut = Math.max(0, camCut - pdt84 * 5)
+            camCut = Math.max(0, camCut - worldDt84 * 5)
+            // #7780 — the tick span since the last draw: the chase ease spends
+            // k^span, so a burst-driven recording lands the lens its tick sequence
+            // implies (60 fps play: span 1 → kE === the old per-frame k).
+            const camKdT = Math.max(0, vst.tick - camTick)
+            camTick = vst.tick
             // #5697 slice 170 — the light answer: the sun flares with the
             // ceremony and settles back to its base. Render-time decay (it is
             // a camera answer, not a world rule — the sim's clock never sees
             // it). The base 3.1 is the sun's own constructor number.
             if (sunFlare > 0) {
-                sunFlare = Math.max(0, sunFlare - pdt84 * 0.55)
+                sunFlare = Math.max(0, sunFlare - worldDt84 * 0.55)   // #7780 world clock
                 sun.intensity = 3.1 + sunFlare * 1.7
             } else if (sun.intensity !== 3.1) {
                 sun.intensity = 3.1
@@ -3995,9 +4057,12 @@ const GrindCityGame = () => {
             // column of light down to the deck. "This is the top", read from
             // the attract orbit. View-side only: the geometry and the sim
             // never see it (park.js stays one height field).
-            monIgn += ((ladderDoneRef.current ? 1 : 0) - monIgn) * Math.min(1, pdt84 * 1.6)
-            crownMon.g.rotation.y += pdt84 * (0.25 + monIgn * 0.85)
-            const monPulse = 0.75 + 0.25 * Math.sin(clock * 2.2)
+            // #7780 — the monument's answers ride the WORLD clock too: the pulse
+            // is a pure tick phase, and a wall-time sine scatters its pixels
+            // differently in every recording of the same route.
+            monIgn += ((ladderDoneRef.current ? 1 : 0) - monIgn) * Math.min(1, worldDt84 * 1.6)
+            crownMon.g.rotation.y += worldDt84 * (0.25 + monIgn * 0.85)
+            const monPulse = 0.75 + 0.25 * Math.sin(vst.tick * DT * 2.2)
             crownMon.gold.emissive.setRGB(0.62 * monIgn * monPulse, 0.48 * monIgn * monPulse, 0.1 * monIgn * monPulse)
             crownMon.light.intensity = monIgn * (2.2 + 1.1 * monPulse)
             crownMon.beam.material.opacity = monIgn * 0.14 * monPulse
@@ -4059,8 +4124,12 @@ const GrindCityGame = () => {
                 camPos.lerp(new THREE.Vector3(mp.x + (bx / bl) * stand, mp.y + 1.1, mp.z + (bz / bl) * stand), 0.08)
                 camLook.lerp(new THREE.Vector3(mp.x, mp.y, mp.z), 0.1)
             } else {
-                camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), k)
-                camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), k * 1.5 > 1 ? 1 : k * 1.5)
+                // #7780 — tick-delta ease: kE(Δ=1) is the old per-frame k, so
+                // play never feels it; a recording's tick bursts get the exact
+                // lerp their tick sequence implies instead of a draw count.
+                const kE = k >= 1 ? 1 : camKdT > 0 ? 1 - Math.pow(1 - k, camKdT) : 0
+                camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), kE)
+                camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), kE * 1.5 > 1 ? 1 : kE * 1.5)
             }
             let pinch = 0
             if (CAM_SOLID) {
@@ -5470,7 +5539,7 @@ const GrindCityGame = () => {
                     setDemoV({ seen: {}, done: false, sealed: 0 })
                     setCoachCard(false)   // the harness drops in on the deck, not the card
                     lastRace = null
-                    visSquash = 0; attractV = style0; attractLoop = 1
+                    visSquash = 0; visPush = 0; attractV = style0; attractLoop = 1   // #7780 — visPush rides the sim tick: a fresh drop-in starts uncharged
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     // #6854 — total forgetting reaches the camera siblings too.
                     // visCarve/visBank/visTuck/visStreak/visCrouch only advance
@@ -5480,6 +5549,15 @@ const GrindCityGame = () => {
                     // camera timing, not the sim. Zero them all here (the draw
                     // pass re-smooths from zero on the first frame).
                     delete carveBuf.carv; visCarve = 0; visBank = 0; visTuck = 0; visStreak = 0; visCrouch = 0
+                    // #7780 — and the camera answers, same residue law: a hard cut
+                    // so the first drawn frame is the chase ideal (the recorded
+                    // lens becomes a pure function of the route), a fresh tick
+                    // reference, and a rig that has never posed — attract's
+                    // wind-blend residue would otherwise bleed into the drop-in's
+                    // first frames. The crown/sun/revert answers forget too.
+                    camCut = 1; camTick = 0; rig.pw = null; ghostRig.pw = null
+                    camRig.reset()
+                    sunFlare = 0; monIgn = 0; revertCam = 0
                     sim = makeGame(seed >>> 0, modeRef.current)
                     wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings; #7780: and on a fresh particle RNG — two drives of one page throw the same sparks
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
