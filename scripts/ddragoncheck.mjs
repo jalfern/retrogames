@@ -33,6 +33,10 @@
 // that gates the street, is skip-courteous, and lifts the curtain on a stage
 // bit-identical to a no-movie run (hash parity); movie-frozen/skip-deaf/
 // crime-unnamed/curtain-stuck name its collapses.
+// #7755 names the hideout's pill — the stage tag is a table (stageTag/
+// STAGE_TAG) and all four chapters are pinned pixel-exact by decoding the
+// pill zone against FONT; pill-blind puts the fourth chapter back on the
+// first chapter's tag and the pin must name it.
 // --mutant replants them and demands the harm is NAMED (#2142 direction).
 // The browser leg drives real key events through the shell: attract -> seat ->
 // walk/kick -> die -> restart, zero page errors; S4 adds the default blue
@@ -43,7 +47,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T } from '../src/games/DoubleDragon/art.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -2836,6 +2840,29 @@ if (MUTANT) {
                         : null
                 },
             },
+            {
+                // #7755 — the hideout's pill back to the first chapter's tag: the
+                // map silently regresses to the old fall-through. The pin must
+                // see the fourth chapter wear the street's tag and color.
+                name: 'pill-blind',
+                anchor: "4: { tag: '4-1', color: '#ffd98a' },",
+                plant: "4: { tag: '1-1', color: '#8fd0ff' }, /* MUTANT(pill-blind): the hideout reads 1-1 again */",
+                harm: async () => {
+                    const m = await import(`../src/games/DoubleDragon/art.js?mutant=pill-blind${Date.now()}`)
+                    const gs = makeGame(5)
+                    gs.stage = 4
+                    const ink = []
+                    const ctx = { fillStyle: '', fillRect: (x, y) => { if (x >= 124 && x < 141 && y >= 19 && y < 26) ink.push(ctx.fillStyle) } }
+                    m.drawHud(ctx, gs)
+                    // '#000' is the pill's drop shadow (it rides into the zone at
+                    // +1,+1); the foreground must be one color, 25 px — the '1-1'
+                    // ink count. A '4-1' tag (29 px) or any other color fails here.
+                    const fg = ink.filter((c) => c !== '#000')
+                    return fg.length === 25 && fg.every((c) => c === '#8fd0ff')
+                        ? 'HARM NAMED: the hideout\'s pill reads 1-1 in street blue again — the fourth chapter wears the first chapter\'s tag, and a player who just punched through the factory cannot see where they are: the stage pill lies about the run'
+                        : null
+                },
+            },
         ]
         for (const p of artPlants) {
             const asrc = readFileSync(ART, 'utf8')
@@ -3085,6 +3112,47 @@ if (MUTANT) {
     const outLeg = inkOf(gsC)
     r.check('#2899 corner law — the out-seat slot and the READY blink stay clear of the chrome box',
         outLeg.length === 0, outLeg.map((a) => a.join(',')).join(' ') || 'clean')
+}
+
+// ------------------------------------------------------- #7755 stage pill ---
+// The cabinet numbers its chapters; the hideout's pill used to fall through
+// to '1-1' (the inline map stopped at stage 3). The tag is a table now
+// (STAGE_TAG/stageTag) and every chapter is pinned twice: the table itself
+// (four tags, four colors, an unknown stage falls back to the street), and
+// the pixels — drawHud is rendered per stage on a recording ctx and the pill
+// zone (x 124..140, rows 19..25) is decoded back into a 7x17 grid that must
+// match FONT glyph for glyph. The zone carries nothing else: wave ticks end
+// at x 118 (#7354 shifted them a pitch), the shadow rides '#000', the boss
+// bar sits on row 34, the score/lives flashes start at row 26.
+{
+    const tags = [1, 2, 3, 4].map((s) => stageTag(s).tag)
+    r.check('#7755 stage pill — the table names all four chapters (1-1..4-1)',
+        tags.join(',') === '1-1,2-1,3-1,4-1', tags.join(' '))
+    const colors = [1, 2, 3, 4].map((s) => stageTag(s).color)
+    r.check('#7755 stage pill — every chapter wears its own color',
+        new Set(colors).size === 4, colors.join(' '))
+    r.check('#7755 stage pill — an unknown stage falls back to the street tag, never an empty pill',
+        stageTag(0).tag === '1-1' && stageTag(99).tag === '1-1', `0->${stageTag(0).tag} 99->${stageTag(99).tag}`)
+    // pixel pins: decode the zone and compare against FONT digit by digit
+    const INK = { '1': 10, '2': 14, '3': 15, '4': 14, '-': 5 }
+    for (const s of [1, 2, 3, 4]) {
+        const st = stageTag(s)
+        const gs = makeGame(5)
+        gs.stage = s
+        const ink = []
+        const ctx = { fillStyle: '', fillRect: (x, y) => { if (ctx.fillStyle === st.color && x >= 124 && x < 141 && y >= 19 && y < 26) ink.push([x - 124, y - 19]) } }
+        drawHud(ctx, gs)
+        const grid = Array.from({ length: 7 }, () => Array(17).fill('.'))
+        for (const [gx, gy] of ink) grid[gy][gx] = '#'
+        const want = []
+        for (let row = 0; row < 7; row++) want.push(FONT[st.tag[0]][row] + '.' + FONT[st.tag[1]][row] + '.' + FONT[st.tag[2]][row])
+        const got = grid.map((row) => row.join(''))
+        const wantCount = [...st.tag].reduce((n, ch) => n + INK[ch], 0)
+        const bad = got.map((row, i) => (row === want[i] ? null : `row${i}: ${row} != ${want[i]}`)).filter(Boolean)
+        r.check(`#7755 stage pill — stage ${s} draws '${st.tag}' pixel-exact in ${st.color} (zone x 124..140, rows 19..25)`,
+            got.join('|') === want.join('|') && ink.length === wantCount,
+            `ink ${ink.length}/${wantCount}${bad.length ? '; ' + bad.join('; ') : ''}`)
+    }
 }
 
 // ------------------------------------------------ #2863 greet + join juice ---

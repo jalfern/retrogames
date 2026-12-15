@@ -9,7 +9,7 @@ import { W, H, DEEP_TOP, DEEP_BOT, rescueReady, ENEMY_DEF, TIP, INTRO, wavesFor,
 // ------------------------------------------------------------- pixel font ---
 // 5x7, one string per glyph, '#' = ink. Original to this repo (arcade-cabinet
 // proportions, cut for 320x224).
-const FONT = {
+export const FONT = {
     "0": ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'],
     "1": ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '.###.'],
     "2": ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'],
@@ -1999,6 +1999,18 @@ export function drawPickup(ctx, p, camX) {
 }
 
 // ------------------------------------------------------------------- HUD ---
+// #7755: the stage pill per chapter — one table, one color each, so the HUD
+// read and the pin read the same source. The old inline map stopped at stage 3
+// and the hideout fell through to '1-1'; every stage now names itself (the
+// fallback keeps an unknown chapter from drawing nothing).
+export const STAGE_TAG = {
+    1: { tag: '1-1', color: '#8fd0ff' },
+    2: { tag: '2-1', color: '#cfe0f0' },
+    3: { tag: '3-1', color: '#ff9a7a' },
+    4: { tag: '4-1', color: '#ffd98a' },
+}
+export const stageTag = (stage) => STAGE_TAG[stage] || STAGE_TAG[1]
+
 export function drawHud(ctx, gs, playing = true, p2wake = false) {
     ctx.fillStyle = 'rgba(4,6,14,0.72)'
     ctx.fillRect(0, 0, W, 17)
@@ -2077,10 +2089,11 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
         ctx.fillStyle = live ? '#ffd98a' : (i === gs.waveIdx && gs.tick % 30 < 18 ? '#8a7333' : '#3a3f52')
         ctx.fillRect(tx0 + i * 6, 19, 4, 3)
     }
-    // S3: the cabinet numbers its chapters — Walnuts Street, the building
-    // site (#7365), the hideout
-    label(ctx, gs.stage === 3 ? '3-1' : gs.stage === 2 ? '2-1' : '1-1', 124, 19,
-        gs.stage === 3 ? '#ff9a7a' : gs.stage === 2 ? '#cfe0f0' : '#8fd0ff', 1)
+    // the cabinet numbers its chapters — Walnuts Street, the building site
+    // (#7365), the factory (#7526), the hideout (#7755: the pill used to fall
+    // through to '1-1' past stage 3)
+    const st = stageTag(gs.stage)
+    label(ctx, st.tag, 124, 19, st.color, 1)
     // #7354 the boss tell: while a boss lives, a segmented bar counts his
     // points down on the HUD's third row (the score popup owns row two, the
     // left flank owns the life flash). The lieutenant's ten hit-points used to
