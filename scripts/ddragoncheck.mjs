@@ -2742,6 +2742,59 @@ if (MUTANT) {
             },
         },
         {
+            name: 'linda-plain',
+            anchor: "hasWhip: kind === 'linda', atkKind: null,",
+            plant: 'hasWhip: false, atkKind: null, /* MUTANT(linda-plain): the whip woman walks in bare-handed */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(81)
+                mod.enterStage2(gs)
+                gs.waveIdx = 1; gs.waveActive = false; gs.billy.x = 350; gs.billy.inv = mod.CFG.respawnIFrames
+                gs.events.length = 0
+                mod.step(gs, {})
+                const linda = gs.enemies.find((e) => e.kind === 'linda')
+                return linda && !linda.hasWhip
+                    ? 'HARM NAMED: the whip woman walked into the site empty-handed — the wave table never arms her twice because the SPAWN is her own law; strip it and the hideout\'s first named woman is a faster grunt in a ponytail, and the leather stand-off she teaches never happens'
+                    : null
+            },
+        },
+        {
+            name: 'roper-coward',
+            anchor: 'const bar = nearestProp(gs, e, CFG.roperFetch)',
+            plant: 'const bar = null /* MUTANT(roper-coward): the heavy never leans for a prop */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(85)
+                gs.billy.inv = 0
+                gs.barrels = [{ id: 96, x: gs.billy.x + 55, y: gs.billy.y, hp: 3, shake: 0, kind: 'crate' }]
+                gs.enemies.push(mk('roper', gs.billy.x + 95, gs.billy.y, { attackCooldown: 99999 }))
+                let sawAim = false, threw = false
+                for (let i = 0; i < 400 && gs.billy.lives === 3; i++) {
+                    mod.step(gs, {})
+                    const e = gs.enemies[0]
+                    if (e && e.state === 'aim' && e.hoistTarget) sawAim = true
+                    if (gs.projectiles.some((p) => p.heavy && p.side === 'goon')) threw = true
+                    gs.events.length = 0
+                }
+                return !sawAim && !threw
+                    ? 'HARM NAMED: a drum sat ten steps from the heavy-thrower and he threw nothing but fists — the factory\'s signature is the WHOLE chain (fetch, hoist, hurl); a thrower who never leans for ammunition deletes the arcade\'s prop war, and the drum\'s cock stops being a threat the brain must read'
+                    : null
+            },
+        },
+        {
+            name: 'mibobo-flat',
+            anchor: "if ((e.kind === 'abobo' || e.kind === 'mibobo') && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14",
+            plant: "if ((e.kind === 'abobo') && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14 /* MUTANT(mibobo-flat): the green giant forgets the family charge */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(83)
+                gs.billy.inv = 0
+                gs.enemies.push(mk('mibobo', gs.billy.x + 90, gs.billy.y, { attackCooldown: 0 }))
+                let charged = false
+                for (let i = 0; i < 30 && !charged; i++) { mod.step(gs, {}); const e = gs.enemies[0]; if (e && (e.state === 'chargewind' || e.state === 'charge')) charged = true; gs.events.length = 0 }
+                return !charged
+                    ? 'HARM NAMED: the fast green giant stood at mid-distance and never ran his family\'s shoulder charge — Mibobo\'s whole read is ABobo\'s run-up at a faster heartbeat; take the charge and he is a quicker grunt, the giant family\'s signature belongs to the father alone, and the lane\'s fastest body-check never arrives'
+                    : null
+            },
+        },
+        {
             name: 'idle-deaf',
             anchor: 'if (gs.jimmy.idle >= CFG.seatIdle) { gs.jimmy.human = false; gs.jimmy.idle = 0 }',
             plant: 'if (false && gs.jimmy.idle >= CFG.seatIdle) { gs.jimmy.human = false; gs.jimmy.idle = 0 } /* MUTANT(idle-deaf): an abandoned seat is never handed back */',
@@ -3377,6 +3430,60 @@ const defuseConsent = async (page) => {
         await page.waitForTimeout(50)
     }
     return 'timeout'
+}
+// --------------------- #7775 browser legs: the roster, seen on the cabinet ---
+// One page, two legs, BEFORE the main block — #7776 kills the shell target
+// between the late legs, so anything the roster owes the real cabinet is
+// spent while the context is still young. The page is closed when done (the
+// fix shape #7776 records); every wait is bounded and reports a failure
+// instead of throwing, so a bad leg cannot take the rest of the section.
+{
+    const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', wait: 600 })
+    const errs = []
+    page.on('pageerror', (e) => errs.push(e.stack || e.message))
+    await page.keyboard.press('Space')
+    await defuseConsent(page)
+    await page.waitForTimeout(300)
+    const waitOr = async (fn, ms) => {
+        try { await page.waitForFunction(fn, null, { timeout: ms }); return true } catch { return false }
+    }
+
+    // Leg A — the heavy's chain: clean street first (barrelAt lands BEFORE
+    // clearBarrels in setup, so one call would eat the prop), then the drum.
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true }))
+    const p1 = await page.evaluate(() => window.__ddTest.probe())
+    await page.evaluate(([x, y]) => window.__ddTest.setup({ barrelAt: [x + 50, y], roper: true }), [p1.x, p1.y])
+    const aimed = await waitOr(() => window.__ddTest.probe().enemyKinds.includes('roper:aim'), 8000)
+    r.check('#7775 browser: the heavy hoists — Roper cocks the prop overhead through the real shell',
+        aimed, aimed ? 'roper:aim seen' : 'timeout — the hoist never read')
+    const flew = aimed && await waitOr(() => window.__ddTest.probe().projectiles >= 1, 5000)
+    r.check('#7775 browser: the drum flies — a heavy projectile leaves his hand',
+        flew, flew ? 'projectile live' : 'timeout — no heave')
+    const bit = flew && await waitOr(() => window.__ddTest.probe().lives <= 2, 8000)
+    r.check('#7775 browser: the heave bites — the drum costs a life through the real key path',
+        bit, bit ? 'lives paid' : 'timeout — the drum never landed')
+
+    // Leg B — the pair: the whip woman's loop and the green giant's shoulder
+    // are both short windows (14 ticks; the charge ends on contact), so one
+    // sticky sampler watches for both at once. Exact state matches — a
+    // substring test would read chargewind's telegraph as the charge itself.
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, linda: true, mibobo: true }))
+    await page.evaluate(() => {
+        window.__legSeen = { windup: false, charge: false }
+        window.__legTimer = setInterval(() => {
+            const k = window.__ddTest.probe().enemyKinds.split(',')
+            if (k.includes('linda:windup')) window.__legSeen.windup = true
+            if (k.includes('mibobo:charge')) window.__legSeen.charge = true
+        }, 16)
+    })
+    await waitOr(() => window.__legSeen.windup && window.__legSeen.charge, 12000)
+    const seen = await page.evaluate(() => { clearInterval(window.__legTimer); return window.__legSeen })
+    r.check('#7775 browser: the whip woman leads — the leather loop winds up through the real shell',
+        seen.windup, seen.windup ? 'linda:windup seen' : 'timeout — no windup')
+    r.check('#7775 browser: the green giant clears the lane — the charge reads like the fathers before him',
+        seen.charge, seen.charge ? 'mibobo:charge seen' : 'timeout — no charge')
+    r.check('#7775 browser: the roster legs ran with zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
+    await page.close()
 }
 {
     const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', wait: 600 })
