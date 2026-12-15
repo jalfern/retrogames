@@ -27,10 +27,16 @@ const H = { [T.OCEAN]: 0.02, [T.COAST]: 0.05, [T.GRASS]: 0.14, [T.PLAINS]: 0.13,
 // few percent of value and the board read as night at turn 7. Lifted toward the
 // era's hues with more separation between terrains; SHROUD derives from COL and
 // keeps its 0.19 max-channel cap, so the unseenMin > 0.10 floor still holds.
+// #7609 art pass: that grade still rendered as dusk — the light budget (sun 1.3 /
+// hemi 0.68) ate the saturation before the screen ever saw it, so grass, plains
+// and hills converged to one olive. Sun+hemi lifted to day energy and every hue
+// pushed further from its neighbours: grass pure green, plains golden wheat,
+// hills warm brown-olive, coast turquoise against a deeper blue sea. SHROUD and
+// the unseenMin > 0.10 floor still derive from COL and hold.
 const COL = {
-    [T.OCEAN]: [0.07, 0.2, 0.42], [T.COAST]: [0.13, 0.42, 0.6], [T.GRASS]: [0.3, 0.66, 0.28],
-    [T.PLAINS]: [0.66, 0.64, 0.3], [T.DESERT]: [0.85, 0.74, 0.42], [T.HILLS]: [0.44, 0.52, 0.28],
-    [T.MOUNTAIN]: [0.55, 0.55, 0.62],
+    [T.OCEAN]: [0.05, 0.19, 0.46], [T.COAST]: [0.14, 0.5, 0.68], [T.GRASS]: [0.27, 0.74, 0.22],
+    [T.PLAINS]: [0.78, 0.7, 0.28], [T.DESERT]: [0.9, 0.78, 0.42], [T.HILLS]: [0.52, 0.46, 0.22],
+    [T.MOUNTAIN]: [0.62, 0.62, 0.7],
 }
 // #5549 art pass: the fog shroud keeps each terrain's hue family. The old shroud
 // painted every unseen land tile the same cold slate, so a turn-2 board read as
@@ -482,8 +488,10 @@ export function createView(gs) {
         scene.background = skyTex
     }
 
-    const sun = new THREE.DirectionalLight(0xfff2d8, 1.3); sun.position.set(-40, 70, 30); scene.add(sun)
-    scene.add(new THREE.HemisphereLight(0x9ec3ff, 0x20160a, 0.68))
+    // #7609: day energy. The #5991 grade lifted the palette but the light budget
+    // kept the render at dusk; sun+hemi now land the day hue on screen.
+    const sun = new THREE.DirectionalLight(0xfff2d8, 2.1); sun.position.set(-40, 70, 30); scene.add(sun)
+    scene.add(new THREE.HemisphereLight(0x9ec3ff, 0x20160a, 0.95))
 
     // ---- terrain: instanced hex prism, per-instance colour ----
     const count = W * RH
