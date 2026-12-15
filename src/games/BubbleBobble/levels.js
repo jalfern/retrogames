@@ -419,8 +419,10 @@ const AUTHORED_ROOMS = {
     // bullet 3): ten CAVE-theme rooms, the generator's hash no longer rolls
     // them. Same laws as the first slice (rows two apart, spans meeting the
     // row below within two columns, door on a stand cell, entry top-left,
-    // floater law — a row-6 pulppul whose sweep covers the row-7/row-9
-    // standables inside the 29 px window — shelf law — one walker per column
+    // floater law — a pulppul whose sweep covers the row-7/row-9 standables
+    // inside the 29 px window; row 6 is the proven centre band, with the
+    // census-measured spreads of levels 10 and 13 (rows 5/10 and 6/8) —
+    // shelf law — one walker per column
     // band, platform walkers two rows apart at least three columns apart).
     // Rosters follow the generator's per-level census: 6 for levels 10–11,
     // 7 for levels 12–18, and the cave-20 LAIR carries the boss plus six
@@ -434,16 +436,18 @@ const AUTHORED_ROOMS = {
             { row: 9, c0: 2, c1: 4 }, { row: 9, c0: 11, c1: 13 },
             { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 12, c1: 14 },
         ],
-        // the colonnade rides free: the walkers hold the floor and the two
-        // bases, and the two floaters (row 6) sweep the steps and the caps —
-        // the floater law's proven band, the row-9 standables inside it
+        // the colonnade rides free: the walkers hold the floor, the two bases
+        // and the right cap. The floaters spread off the row-6 band onto the
+        // census's measured trap rows — one high over the steps (row 5), one
+        // low by the right cap (row 10); each sweep still crosses a standable's
+        // fire window, and the spread lifts the run's deepPulp past the pin
         spawns: [
             { kind: 'zenchan', col: 2, row: FLOOR_ROW },
             { kind: 'zenchan', col: 13, row: FLOOR_ROW },
             { kind: 'tongling', col: 2, row: 11 },
             { kind: 'zenchan', col: 12, row: 9 },
-            { kind: 'pulppul', col: 5, row: 6 },
-            { kind: 'pulppul', col: 10, row: 6 },
+            { kind: 'pulppul', col: 8, row: 10 },
+            { kind: 'pulppul', col: 7, row: 5 },
         ],
         entry: { col: 1, row: 2 },
         door: { col: 8, row: 5 },
@@ -509,10 +513,13 @@ const AUTHORED_ROOMS = {
             { kind: 'zenchan', col: 13, row: FLOOR_ROW },
             { kind: 'tongling', col: 3, row: 11 },
             { kind: 'zenchan', col: 3, row: 5 },
-            // the floaters' sweeps cover both the row-9 shelves and the
-            // row-7 bridge (the floater law's proven band)
+            // the left floater holds the row-6 band (its sweep covers both the
+            // row-9 shelves and the row-7 bridge); the right floater rides the
+            // census's (12,8) spot between the right shelf and the cap — the
+            // spot the generator measured trap-rich on, and the move that
+            // lifts the run's deepPulp past the pin
             { kind: 'pulppul', col: 5, row: 6 },
-            { kind: 'pulppul', col: 10, row: 6 },
+            { kind: 'pulppul', col: 12, row: 8 },
         ],
         entry: { col: 1, row: 2 },
         door: { col: 7, row: 7 },
