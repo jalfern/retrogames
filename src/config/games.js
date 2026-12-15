@@ -274,6 +274,9 @@ const ToyboxGPGame = lazy(() => import('../games/ToyboxGP'))
 // CHAIN REACTION: the falling-pair puzzler, slice 1 — pure sim + jelly art (#7426).
 const ChainReactionGame = lazy(() => import('../games/ChainReaction'))
 
+// SANDSTORM SORTIE: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (#7428).
+const SandstormSortieGame = lazy(() => import('../games/SandstormSortie'))
+
 // Game Registry
 // Theme 'dark' = white text (background is black)
 // Theme 'light' = black text (background is white)
@@ -2121,6 +2124,20 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first slice of the crater hop — a Moon Patrol (Atari, 1980)-style side-scroller rebuilt in code at cabinet scale, wholly our own: our jeep, our purple pods, our pale disc, drawn at the original\'s 320×180 with smoothing off. The law of the original is the law here: the ground is the game. Every pod blast and every disc bomb CARVES a crater into a seeded heightmap, so the terrain you jump from is the terrain the last explosion left — craters change the next jump. The jeep runs on the surface with a climb-rate limit (a crater wall slammed mid-fall is death), launches off rims with the slope\'s kick, and lands on a damped suspension. Pods erupt on a deterministic schedule and fire at your current position; the disc crosses on another schedule and drops bombs that carve. Shoot the pods (+100), shoot the disc (+200), reach the world\'s end (+500) and the next level regenerates the map. Three lives; the sim is pure and deterministic — the same pads hash-for-hash the same run — and the attract demo is the same autopilot craterhopcheck graduates on: a planner clear of the world is the winnability proof.',
         controls: ['Arrows / d-pad: drive — left brakes, right runs', 'SPACE / A: JUMP — the parabola is physics, not a toggle', 'X / FIRE: the cannon — pods and the disc both die to it', 'Craters are permanent: every blast changes the next jump', 'A crater wall slammed mid-fall kills — jump the rims', 'Reach the world\'s end to clear the level (+500)', '?: pause and read the rules'],
+    },
+    {
+        path: '/sandstorm-sortie',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'FIRE', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a one-button heli sim: the d-pad flies with inertia and SPACE is the cannon — every shell costs from the rack, and the tank is the mission' },
+        builtBy: 'forge',
+        genre: 'action',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: SandstormSortieGame,
+        label: 'SANDSTORM SORTIE',
+        theme: 'dark',
+        description: 'A Desert Strike (EA, 1992)-style helicopter mission sim rebuilt in code over the Zeref Basin — our own theater, our own cast, our own lines (#7428). The ship has inertia and hover: it drifts and settles, and every shell costs from an eighteen-round rack. Fuel burns while you fly — the start tank cannot reach the objective, so DEPOT F1 is the mission: hover on the pad and top off, or crash dry. Mission 1 is one objective, the relay mast, nine hits deep, and the kill pays a fuel-conservation bonus — the fuel you bring home is score you keep. The solver\'s proof run is the attract demo: the direct route crashes, the depot route kills with fuel to spare, and sandstormcheck pins every law in plain Node.',
+        controls: ['Arrows / d-pad: fly — the ship drifts and settles, lead every turn', 'SPACE / A: FIRE the cannon — every shell costs from the rack', 'Fuel burns while you fly; hover on DEPOT F1 to refuel', 'Run dry and you crash — the direct route is a crash', 'The mast takes nine hits; the kill pays a fuel bonus', 'Follow the amber chevron when the objective is off-screen', '?: pause and read the rules'],
     },
     {
         path: '/toybox-gp',

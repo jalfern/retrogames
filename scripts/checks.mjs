@@ -85,6 +85,9 @@ export const SCOPES = {
   // carvable craters, pod + disc schedules. craterhopcheck is Node-only
   // (laws + traversability solver + mutants in one script).
   craterhop: { dirs: ['src/games/CraterHop'], lint: ['lint:craterhop'], checks: [['craterhopcheck', true]], smoke: [] },
+  // SANDSTORM SORTIE (#7428): the fuel-economy heli sim — pure sim + planner,
+  // so sandstormcheck is Node-only and static carries no browser leg.
+  sandstormsortie: { dirs: ['src/games/SandstormSortie'], lint: ['lint:sandstormsortie'], checks: [['sandstormcheck', true]], smoke: [] },
   // TOYBOX GP (#7425): the kitchen-table circuit — pure sim + planner, so
   // toyboxcheck is Node-only and static carries no browser leg.
   toyboxgp: { dirs: ['src/games/ToyboxGP'], lint: ['lint:toybox'], checks: [['toyboxcheck', true]], smoke: [] },

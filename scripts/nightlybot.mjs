@@ -132,6 +132,7 @@ export const GAMES = [
     { id: 'lean-machine', path: '/lean-machine' }, // #7424: same seat as contractGames (#1568)
     { id: 'armor-optional', path: '/armor-optional' }, // #7417: slice 1 joins the soak at the same seat (#1568, #2806)
     { id: 'crater-hop', path: '/crater-hop' }, // #7423: same seat as contractGames (#1568)
+    { id: 'sandstorm-sortie', path: '/sandstorm-sortie' }, // #7428: slice 1 joins the soak at the same seat (#1568, #2806)
     { id: 'toybox-gp', path: '/toybox-gp' }, // #7425: slice 1 joins the soak at the same seat (#1568)
     { id: 'chain-reaction', path: '/chain-reaction' }, // #7426: same seat as contractGames (#1568)
 ]
