@@ -1362,9 +1362,13 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('the flow card speaks only to visitors who have never dropped in',
         CO.wantsCard({}) === true && CO.wantsCard({ pump: 1 }) === true && CO.wantsCard({ started: 1 }) === false)
     const cab11 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    const cabMut11 = MUT === 'lifewire' ? cab11.replace('stepLife(life, clock)', ';') : cab11
+    // #7519: #7452 grew the call to stepLife(life, clock, <speed-reactive vst>) — the law
+    // pins the world-clock pair (life, clock) and tolerates the grown arg list via [,)].
+    // The mutant deletes the WHOLE call by regex: the old 2-arg string replace was a silent
+    // no-op (target string gone), a false catch while the baseline itself was red.
+    const cabMut11 = MUT === 'lifewire' ? cab11.replace(/stepLife\(life, clock[^)]*\)/g, ';') : cab11
     ok('the cabinet wears it: city + life are built and stepped on the world clock, beats retire on the real events, the chip + card exist, state() tells the harness (#3964 findings 4+7)',
-        /buildCity\(scene\)/.test(cabMut11) && /buildLife\(scene\)/.test(cabMut11) && /stepLife\(life, clock\)/.test(cabMut11)
+        /buildCity\(scene\)/.test(cabMut11) && /buildLife\(scene\)/.test(cabMut11) && /stepLife\(life, clock[,)]/.test(cabMut11)
         && /markBeat\('pump'\)/.test(cabMut11) && /markBeat\('ollie'\)/.test(cabMut11) && /markBeat\('grab'\)/.test(cabMut11)
         && /grindcity\.hints\.v1/.test(cabMut11) && /data-q="coach"[\s\S]*?data-q="coach-card"|data-q="coach-card"[\s\S]*?data-q="coach"/.test(cabMut11)
         && (cabMut11.match(/coach: \{ hint: coachId/g) || []).length === 2)
