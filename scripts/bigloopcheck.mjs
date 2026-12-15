@@ -581,6 +581,13 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
 // ---- the attract surface ------------------------------------------------------
 {
     r.check('the attract has messages and a press prompt', Array.isArray(MESSAGES) && MESSAGES.length > 0 && MESSAGES.every((m) => typeof m === 'string') && typeof PRESS === 'string' && PRESS.includes('PRESS'), `${MESSAGES.length} messages`)
+    // #7599 gap 5: the attract copy predates the zone foes — the demo's RING
+    // TWO/THREE cast (WISPs, ANVILS) must be spoken before the player starts,
+    // so the announcer lines name both, with their ring.
+    const speaks = (re) => MESSAGES.some((m) => re.test(m))
+    r.check('the attract names the zone foes — WISPs of RING TWO, ANVILS of RING THREE (#7599 gap 5)',
+        speaks(/WISP/i) && speaks(/ANVIL/i) && speaks(/RING TWO/i) && speaks(/RING THREE/i),
+        MESSAGES.filter((m) => /wisp|anvil/i.test(m)).length + ' foe lines')
     const fns = ['sfxShoot', 'sfxKill', 'sfxHurt', 'sfxRing', 'sfxPower', 'sfxLoop', 'sfxBoss', 'sfxClear', 'sfxGameover', 'sfxWisp', 'sfxAnvil']
     r.check('all eleven sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
 }
