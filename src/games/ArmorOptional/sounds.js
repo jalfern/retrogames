@@ -94,6 +94,22 @@ export const SFX = {
         { k: 'noise', d: 0.06, v: 0.2 },
         { k: 'tone', f: 311, d: 0.05, w: 'square', v: 0.14 },
     ],
+    // slice 11: the bound's three beats — the coil's wind (a low ratchet
+    // click under a held note), the bound's rise (a short heavy sweep over
+    // the launch), and the landing's thud (the heaviest footfall on the
+    // rampart: the bound falls back under its own pure-solution arc)
+    coil: [
+        { k: 'sweep', f0: 88, f1: 132, d: 0.06, w: 'square', v: 0.09 },
+        { k: 'noise', d: 0.03, v: 0.06 },
+    ],
+    leap: [
+        { k: 'sweep', f0: 150, f1: 420, d: 0.13, w: 'triangle', v: 0.13 },
+        { k: 'noise', d: 0.05, v: 0.08 },
+    ],
+    leapland: [
+        { k: 'tone', f: 78, d: 0.09, w: 'sine', v: 0.24 },
+        { k: 'noise', d: 0.06, v: 0.14 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

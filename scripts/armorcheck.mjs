@@ -518,14 +518,15 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 // ---------- 19. the second watch: authored order, seed-independent ----------
 {
     const seat = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined)
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     r.check('watch: act 2 puts one on the first platform — under bell 1',
         JSON.stringify(seat(1)) === JSON.stringify(['222@142[200-244]']), seat(1).join(' '))
     r.check('watch: act 3 takes the middle, act 4 the last — west to east',
         seat(2).length === 2 && seat(2)[1] === '444@138[420-468]' &&
         seat(3).length === 3 && seat(3)[2] === '660@142[640-680]' &&
-        makeGame({ seed: 1, loop: 4 }).spikers.length === 8,
+        // slice 11: the roster grows — act 4 carries 5 ground + 3 ledges + 3 bounds
+        makeGame({ seed: 1, loop: 4 }).spikers.length === 11,
         `act3 ${seat(2).join(' ')} act4 ${seat(3).join(' ')}`)
     r.check('watch: the order is authored, never rolled — seed-independent',
         JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 99)) &&
@@ -636,7 +637,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         .filter((s) => s.y === undefined)
         .map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const ledgeSeats = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined)
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     const lit = (t) => t.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const authoredGround = STAGE.spikers.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
@@ -970,16 +971,25 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         A.margin >= 30 && B.margin >= 30,
         `A=${A.gs.phase}/hits=${A.gs.hitsTaken}/m=${A.margin.toFixed(1)} B=${B.gs.phase}/hits=${B.gs.hitsTaken}/m=${B.margin.toFixed(1)}`)
     // the transfer law holds DOWNWARD: the ×1.66 cap table placed at ×1.60's
-    // march dies on S4's lip (measured x≈607, tick 432) — the cap table is not
-    // a doormat, and the permissive ×1.72 thread is measured chaos, not a
-    // free pass (upward the ×1.60 table also threads ×1.72 — the probe is on
-    // #7565 — so the cap table stays because it is PROVEN, not forbidden)
+    // march dies — the cap table is not a doormat, and the permissive ×1.72
+    // thread is measured chaos, not a free pass (upward the ×1.60 table also
+    // threads ×1.72 — the probe is on #7565 — so the cap table stays because
+    // it is PROVEN, not forbidden). The pin is geometry, and slice 11 moved
+    // it: the lip death (x≈607, tick 432) was repaired by the bound's landing
+    // geometry, and the table now dies on the ledge watch's catch at x≈647.7
+    // (tick 462). The law is hits>=1; the pin follows the measured death.
+    // This pin runs with the planner's measured audit OFF (slice 11): the
+    // audit rescues exactly this run to a clean clear — that rescue is proven
+    // in slice 11's section, and the two pins together bracket the law.
     const saved = CFG.LOOP_CAP
+    const auditSaved = CFG.PLANNER_AUDIT
     CFG.LOOP_CAP = 1.6
+    CFG.PLANNER_AUDIT = false
     const D = tierRun(12, 1)
     CFG.LOOP_CAP = saved
+    CFG.PLANNER_AUDIT = auditSaved
     r.check('slice 8: the transfer law holds downward — the cap table dies at ×1.60',
-        D.gs.hitsTaken >= 1 && D.hitX !== null && D.hitX > 595 && D.hitX < 620,
+        D.gs.hitsTaken >= 1 && D.hitX !== null && D.hitX > 635 && D.hitX < 660,
         `hits=${D.gs.hitsTaken} hitX=${D.hitX === null ? 'none' : D.hitX.toFixed(1)}`)
 }
 
@@ -1073,6 +1083,136 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('slice 10: the thread is measured — every contact-window pass clears the band',
         A.minDy >= 15 && B.minDy >= 15,
         `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 16.1 at the ledge clip)`)
+}
+
+// ---------- 32. slice 11: the measured audit — deaths repaired, survivors untouched ----------
+{
+    // the two-step planner law (planner.js): a jump whose arc lands the knight
+    // ON A PLATFORM is re-run on clones of the live state through the REAL
+    // step()/plan(); the first measured escape that reaches the gate clean
+    // takes over the default plan — but only when the default plan would take
+    // a HIT or die inside the window, so a zero-hit act can never trip it and
+    // every passing thread is untouched by construction (measured: the ×1.72
+    // and ×1.66 rides run with zero audit triggers; the probe is on #7417 —
+    // four failing decision points, two committed programs, every survivor
+    // measured at the failing geometry before it was ported).
+    //
+    // the rescue: the ×1.60 transfer death that check 30 pins with the audit
+    // OFF clears with the audit ON, ledger untouched (measured: the commit
+    // lands at tick 430 with C2, the west drift; the clear at 1301 against
+    // the law-off death at 647.7 — the audit repairs the chain the leaper
+    // re-geometrized).
+    const saved = CFG.LOOP_CAP
+    CFG.LOOP_CAP = 1.6
+    const gs = makeGame({ seed: 1, loop: 12 })
+    let hitX = null
+    for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+        step(gs, plan(gs))
+        if (gs.hitsTaken > 0 && hitX === null) hitX = gs.k.x
+    }
+    CFG.LOOP_CAP = saved
+    r.check('slice 11: the audit repairs the transfer death — ×1.60 clears, ledger untouched',
+        gs.phase === 'clear' && gs.hitsTaken === 0 && hitX === null,
+        `phase=${gs.phase} hits=${gs.hitsTaken}${hitX === null ? '' : ` hitX=${hitX.toFixed(1)}`}`)
+    // determinism: the audit clones and commits mid-run — the run must still
+    // be hash-for-hash identical across restarts (the audit state is plain
+    // data, invisible to the hash by construction — #391's lesson, learned)
+    const rescued = () => {
+        const g = makeGame({ seed: 1, loop: 12 })
+        const cap = CFG.LOOP_CAP
+        CFG.LOOP_CAP = 1.6
+        try {
+            for (let t = 0; t < 2200 && g.phase !== 'clear' && !g.k.dead; t++) step(g, plan(g))
+        } finally { CFG.LOOP_CAP = cap }
+        return stateHash(g)
+    }
+    r.check('slice 11: the audit is deterministic — hash-for-hash across restarts',
+        rescued() === rescued())
+}
+
+// ---------- 33. slice 11: the bound — authored beat, literal band, one bite, still yard ----------
+{
+    // The third kind joins one per act, west to east (law 4's shape): the
+    // leaper coils inside an authored band, solves its arc as a PURE solution
+    // to the band's far end, and lands on the landing beat — the torch's
+    // window. Four laws, all measured from the sim's own event stream:
+    // beat (coil 42 → leap 36 → recover 26 — authored, never rolled, law 3),
+    // band (the bounds stay literal: every landing is the authored end at the
+    // walkway's height, and the seed decorates nothing), economy (one bite,
+    // one pop — the same ledger as the needle), and the yard (in the boss
+    // fight the bound holds its breath — slice 5's law extends to the third
+    // kind: the colossus stills the rampart).
+    const leaper = (gs) => gs.spikers.find((s) => s.kind === 'leaper')
+
+    // the beat + the literal band, on the gauntlet's bound (act 4, x 698)
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        gs.spikers = gs.spikers.filter((s) => s.kind !== 'leaper' || s.x === 698)
+        gs.k.grace = 99999 // the idle knight is scenery for this measurement
+        const leaps = []
+        const lands = []
+        const coils = []
+        for (let t = 0; t < 520; t++) {
+            step(gs, {})
+            for (const e of gs.fx) {
+                if (e.t === 'leap') leaps.push(gs.tick)
+                else if (e.t === 'leapland') lands.push({ tick: gs.tick, x: e.x, y: e.y })
+                else if (e.t === 'coil') coils.push(gs.tick)
+            }
+            gs.fx.length = 0
+        }
+        const gy = CFG.GROUND_Y - 6
+        const beatOK = leaps.length >= 4 &&
+            lands.every((l, i) => l.tick - leaps[i] === CFG.LEAP_AIR) &&
+            coils.every((c, i) => c - lands[i].tick === CFG.LEAP_RECOVER) &&
+            leaps.every((lp, i) => i === 0 || lp - coils[i - 1] === CFG.LEAP_CROUCH)
+        // the band stays literal: every landing is the authored end (dir flips
+        // at the landing, so the ends alternate), at the walkway's height
+        const bandOK = lands.length >= 3 &&
+            lands.every((l, i) => l.y === gy && (l.x === 734 || l.x === 668)) &&
+            lands.every((l, i) => i === 0 || l.x !== lands[i - 1].x)
+        r.check('slice 11: the bound keeps its authored beat — coil 42, leap 36, recover 26',
+            beatOK, `leaps=${leaps.length} lands=${lands.length} coils=${coils.length} (air=${CFG.LEAP_AIR} recover=${CFG.LEAP_RECOVER} crouch=${CFG.LEAP_CROUCH})`)
+        r.check('slice 11: the bands stay literal — every landing is the authored end',
+            bandOK, `landings ${lands.map((l) => `${l.x}@${l.y}`).join(' ')}`)
+    }
+
+    // the roster is authored, never rolled — the seed decorates the gifts only
+    {
+        const roster = (seed) => makeGame({ seed, loop: 3 }).spikers
+            .filter((s) => s.kind === 'leaper')
+            .map((s) => `${s.x}[${s.x0}-${s.x1}]`).join(' ')
+        r.check('slice 11: the bounds are authored, never rolled — seed-independent',
+            roster(1) === roster(99) && roster(7) === roster(99) && roster(1).split(' ').length === 3,
+            roster(1))
+    }
+
+    // the economy: the torch's bite is kind-blind — one bite, one pop
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        const le = leaper(gs)
+        le.st = 'crouch'; le.stT = 0; le.y = CFG.GROUND_Y - 6 // the authored wind-up
+        gs.torch = { x: le.x - 6, y: le.y, vx: 0.9, vy: 0, spin: 0, t: 0 }
+        const before = gs.fx.length
+        step(gs, {})
+        r.check('slice 11: the bound spends like the needle — one bite, one pop',
+            !le.alive && gs.torch === null && gs.fx.slice(before).some((e) => e.t === 'pop'),
+            `alive=${le.alive} torch=${gs.torch ? 'flying' : 'spent'}`)
+    }
+
+    // the yard: cross the gate and the bound holds its breath (slice 5's law)
+    {
+        const gs = makeGame({ seed: 1, loop: 3 })
+        const le = leaper(gs)
+        gs.k.grace = 99999
+        gs.k.x = CFG.EXIT_X - 2
+        for (let t = 0; t < 240 && gs.phase !== 'boss'; t++) step(gs, { right: true })
+        const snap = { st: le.st, stT: le.stT, x: le.x, y: le.y }
+        for (let t = 0; t < 90; t++) step(gs, {})
+        r.check('slice 11: in the yard the bound holds its breath — the colossus stills the rampart',
+            gs.phase === 'boss' && le.st === snap.st && le.stT === snap.stT && le.x === snap.x && le.y === snap.y,
+            `phase=${gs.phase} st=${le.st} stT=${le.stT} x=${le.x} (frozen at ${snap.st}/${snap.stT})`)
+    }
 }
 
 r.exit()
