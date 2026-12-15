@@ -551,7 +551,8 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
-- **OPEN — the street closed without the arcade's boss** (scout #7294, 2026-12-14):
+- **CLOSED by #7354 — the street closed without the arcade's boss** (scout #7294,
+  2026-12-14):
   the cabinet ended EVERY stage with a named man walking in alone; Walnuts Street
   ended with a crowd wave and a banner — no boss walks in, no held pose, no boss to
   answer. **STRUCK — shipped this session (#7354)**: wave four is the champion
@@ -570,7 +571,7 @@ of nightly 44762398189).
   MACK, THE FOREMAN, walks in alone, announced, bare-handed (#7354's law now holds
   on every stage). The hideout keeps the duel and Marian; the loop home is
   unchanged. The factory floor is the one place still short of the arcade's four.
-- **OPEN — the hideout reads near-black above the waist line** (scout #7294): the
+- **CLOSED by #7365 item 2 — the hideout reads near-black above the waist line** (scout #7294): the
   yard's corrugated wall, pipes and valve wheels only surface under the two chain
   lamps; a caster cocks his blade out of the dark and is unreadable until he is
   already on you. The cast law is right; the ambient floor under it is too low.
