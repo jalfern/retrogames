@@ -832,7 +832,21 @@ console.log('pilot')
     // >= 15 keeps the clearing gate a slack bound on the measured run;
     // deaths <= 20 is the new shape's slack bound (an explosion trips it).
     ok(r.levelsCleared >= 15 && r.deaths <= 20, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
+    // The clock prices waiting (#7607): the hold-out stall is tactic-6's
+    // mechanism — the pilot shadows a walker's column while the fire window
+    // never opens and the cave falls silent (the measured wall: L7 held the
+    // corner 6300t after one opening pop; the same room clears in 720t once
+    // the hunt commits). The price (CFG.stallTicks) turns a silent cave into
+    // a committed hunt, so the pin reads the law's OWN clock (gs.progressT —
+    // every trap, pop and flameKill is progress) and scopes it to the roster
+    // the law owns: attempts whose LIVE enemies are all walkers. Floaters
+    // (#7315's jump-fire hunt) and bosses (#7321) keep their own engagement
+    // clocks — a mixed cave's floater time is not a hold-out stall. Measured:
+    // the old law holds 7174t silent on L21 (zenchan×3 + tongling×2, all
+    // walkers); the priced law's walker-cave max is 5294t (L7's residual —
+    // see the bound comment below). The mutant must cross the bound.
     let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
+    let gapMax = 0, blubbaLive = false, inAttempt = false
     const gs = makeGame(0)
     for (const inp of r.script) {
         step(gs, inp)
@@ -843,11 +857,25 @@ console.log('pilot')
             // (#7335: the seed-0 run completed the letters once — a pin that
             // only tracked '1up' under-counted the lives played)
             else if (ev.type === 'extend') { if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
-            else if (ev.type === 'death') { deaths++; lives-- }
+            else if (ev.type === 'death') { deaths++; lives--; inAttempt = false }
             else if (ev.type === 'trap' && ev.kind === 'pulppul' && gs.level >= 4) deepPulp++
+            else if (ev.type === 'blubba') blubbaLive = true // the chase owns the rest — the escape promise covers it
+            else if (ev.type === 'level' || ev.type === 'screenReset') { inAttempt = true; blubbaLive = false }
+            else if (ev.type === 'levelClear') inAttempt = false
         }
+        const rosterWalkers = gs.enemies.length > 0 && gs.enemies.every((e) => e.state === 'walk')
+        if (inAttempt && !blubbaLive && rosterWalkers) gapMax = Math.max(gapMax, gs.levelT - gs.progressT)
         gs.events.length = 0
     }
+    // the law fires and commits, but two residual geometries keep the worst
+    // walker-cave silence above 3x the price: L7's climb (the pilot jumps at
+    // the row-11 platform, reaches its height, misses the landing and drops
+    // back — steer's shared jump timing, not the price) and the far-cell pick
+    // leaving a cornered walker out of fire range. The bound sits between the
+    // measured clean max (5294t, L7) and the old law's 7174t (L21) — the run
+    // is seed-0 deterministic, so the split is exact, not sampled (the
+    // residuals are named in the README as the next stage).
+    ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t between clean 5294 and old-law 7174)`)
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
     // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
     // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the
@@ -1207,6 +1235,7 @@ if (process.argv.includes('--mutate')) {
         ['fruit decay never steps down (#7378)', SIM, 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length] / (2 ** stage)', 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length]'],
         ['monsta never switches (#7605)', SIM, 'hunting = ((gs.levelT + e.phase) % (2 * CFG.monstaSwitch)) < CFG.monstaSwitch', 'hunting = false'],
         ['monsta outruns the fairness band (#7605)', SIM, 'monstaSpd: 1.2,', 'monstaSpd: 2.05,'],
+        ['the clock never prices waiting (#7607)', PLANNER, '&& gs.levelT - gs.progressT >= CFG.stallTicks) {', '&& gs.levelT - gs.progressT >= 1e9) {'],
     ]
     const files = {}
     let died = 0
