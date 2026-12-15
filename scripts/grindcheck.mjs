@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
@@ -5706,6 +5706,83 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         let t = 0
         while (s.phase === 'play' && t++ < 200) step(s, {})
         ok('RAIL LINE: a bail burns the link', s.phase === 'tumble' && s.lastRail === -1)
+    }
+
+    // ── #3941 TRIPLE LINE (Jon's #6841 DEPTH: "reasons to seek the next one")
+    // — the line escalates: the second steel pays RAIL_LINE, every steel after
+    // it pays TRIPLE_LINE (double), and any latch without a live link restarts
+    // the count ─────────────────────────────────────────────────────────────
+    {
+        // THE REAL RIDE COUNTS: the RAIL LINE path itself leaves the count at
+        // one paid link — one steel short of the escalation.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 15.2; s.z = -5.5; s.y = parkHeight(15.2, -5.5); s.heading = 0; s.speed = 6
+        step(s, { a: true })
+        let t = 0
+        while (!s.grind && t++ < 120) step(s, {})
+        t = 0
+        while (s.grind && s.phase === 'play' && t++ < 400) step(s, {})
+        t = 0
+        let latched = false
+        while (t++ < 120) { step(s, {}); if (s.grind) { latched = true; break } }
+        ok('TRIPLE LINE: the real ride counts — ledge→link leaves one paid link, no escalation yet',
+            latched && RAILS[s.grind.ri].id === 'link' && s.railLineN === 1
+            && s.chain.includes('Rail Line') && !s.chain.includes('Triple Line'))
+    }
+    {
+        // THE THIRD STEEL PAYS DOUBLE: a link already paid once (railLineN=1),
+        // the stamp is the link — and the rider pops back west onto the LEDGE,
+        // a different steel inside the window: TRIPLE LINE, its own unique.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 19.0; s.z = -5.5; s.y = 1.6; s.heading = 0; s.speed = 5
+        s.air = true; s.vy = 0
+        s.lastRail = RAILS.findIndex((r) => r.id === 'link'); s.lastRailT = 0.3
+        s.railLineN = 1
+        const ptsBefore = s.chainPts
+        let t = 0
+        let latched = false
+        while (t++ < 60) { step(s, {}); if (s.grind) { latched = true; break } }
+        ok('TRIPLE LINE: the third steel pays as its own unique — the line escalates, read = commit',
+            latched && RAILS[s.grind.ri].id === 'ledge' && s.railLineN === 2
+            && s.chain.includes('Triple Line') && !s.chain.includes('Rail Line')
+            && s.chainPts - ptsBefore === TRICK_PTS[s.grind.name] + TRIPLE_LINE_PTS)
+    }
+    {
+        // THE WINDOW KILLS THE COUNT TOO: a stale stamp pays nothing and
+        // restarts the count — the next live link is a first steel of a fresh
+        // line, never a mis-priced escalation.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 21.0; s.z = -5.5; s.y = 1.6; s.heading = 0; s.speed = 5
+        s.air = true; s.vy = 0
+        s.lastRail = RAILS.findIndex((r) => r.id === 'ledge'); s.lastRailT = RAIL_LINE_WINDOW + 0.5
+        s.railLineN = 1
+        let t = 0
+        while (!s.grind && t++ < 60) step(s, {})
+        ok('TRIPLE LINE: a stale stamp kills the count — the next link is a first steel again',
+            !!s.grind && RAILS[s.grind.ri].id === 'link' && s.railLineN === 0
+            && !s.chain.includes('Triple Line') && !s.chain.includes('Rail Line'))
+    }
+    {
+        // A clean landing burns the count with the stamp: concrete carries no line.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 0; s.z = 8; s.y = parkHeight(0, 8) + 1.2; s.air = true; s.vy = -1
+        s.lastRail = 3; s.lastRailT = 0.2; s.railLineN = 2
+        let t = 0
+        while (s.air && t++ < 120) step(s, {})
+        ok('TRIPLE LINE: a clean landing burns the count — steel to steel, nothing between',
+            !s.air && s.lastRail === -1 && s.railLineN === 0)
+    }
+    {
+        // …and so does a bail: the slam kills the escalation with the line.
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = 0; s.z = 0; s.y = 0; s.heading = 0; s.speed = 3
+        s.lastRail = 3; s.lastRailT = 0.2; s.railLineN = 2
+        step(s, { a: true })
+        s.airTrick.flip = 1; s.airTrick.flipDir = 1; s.airTrick.flipRot = 100
+        s.vy = -20
+        let t = 0
+        while (s.phase === 'play' && t++ < 200) step(s, {})
+        ok('TRIPLE LINE: a bail burns the count too', s.phase === 'tumble' && s.railLineN === 0)
     }
 
     ok('#3941 slice 21 barefoot by birth: a fresh sim carries no sentence — zero flags on sim and state',

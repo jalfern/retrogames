@@ -310,6 +310,15 @@ export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
 // paces the shortest pop (~0.4 s), so 1.5 s is reach, not slack.
 export const RAIL_LINE_PTS = 250
 export const RAIL_LINE_WINDOW = 1.5
+// #3941 TRIPLE LINE (Jon's #6841 DEPTH: "reasons to seek the next one") — the
+// line ESCALATES: the second steel pays RAIL_LINE as before; every steel after
+// it (a third, a fourth — the line keeps growing, ledge→link→ledge is a real
+// chain) pays TRIPLE_LINE, double the base, through the same ONE addTrick
+// economy. The count rides `railLineN`, an additive state byte: it advances on
+// each PAID link and any latch without a live link restarts it at 0 — a stale
+// window never mis-prices a fresh line, and land()/bail() kill the count with
+// the stamp. Presentation stays read = commit: the banner names the tier.
+export const TRIPLE_LINE_PTS = 500
 
 // #3941 slice 140 — STOMP THE LATCH: THE RAIL TAKES ITS TOLL, AND THE BOARD CAN
 // REFUSE MOST OF IT. Slice 137 gauged the rail's speed but never said the rail
@@ -662,6 +671,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         grindCd: 0,
         lastRail: -1,          // RAIL LINE: ri of the rail the line last LEFT (-1 = none) — additive; old packs resume at the -1 default
         lastRailT: 0,          // RAIL LINE: seconds since that exit — the link window counts off it
+        railLineN: 0,          // TRIPLE LINE: paid links in the current line (0 = none) — additive; old packs resume at 0
         airVXZ: 0,             // scratch: speed at the last launch (read falsy-safe; declared so the #3470 snapshot schema sees every field step() can carry)
         launchY: 0,            // y at the moment of launch — #3941 amplitude base
         airTop: 0,             // apex y so far this air — #3941 amplitude peak
@@ -1023,7 +1033,7 @@ function bail(s, why) {
     s.dareSizzle = 0                         // #3941 slice 151 — …and burns the simmer with it: a stale dwell can never leak into the next dare
     s.dareRailDwell = 0; s.dareStallDwell = 0 // #3941 slice 153 — …and burns the kitchen names with it: a stale attribution can never leak into the next dare
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
-    s.lastRail = -1; s.lastRailT = 0         // RAIL LINE — the line dies with the bail: a slam never links steel
+    s.lastRail = -1; s.lastRailT = 0; s.railLineN = 0         // RAIL LINE — the line dies with the bail: a slam never links steel
     s.chain = []; s.chainPts = 0; s.chainClean = 0
     s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
     s.speed = 0; s.vy = 0
@@ -1069,7 +1079,7 @@ function commitGrindGrab(s) {
 function land(s) {
     const at = s.airTrick
     s.air = false
-    s.lastRail = -1; s.lastRailT = 0         // RAIL LINE — concrete breaks the link: the law is steel to steel
+    s.lastRail = -1; s.lastRailT = 0; s.railLineN = 0         // RAIL LINE — concrete breaks the link: the law is steel to steel
     let bailedAir = false
     if (at) {
         // rig wink (#3941 slice 20): paid pads widen both bail margins — a
@@ -1329,9 +1339,23 @@ function tryLatch(s, down) {
         // what addTrick returned — stance ×1.25 and spell ×2 ride it, and the
         // banner can't over-promise (read = commit, #3233).
         if (s.lastRail >= 0 && s.lastRail !== ri && s.lastRailT <= RAIL_LINE_WINDOW) {
-            const rlPaid = addTrick(s, 'Rail Line', RAIL_LINE_PTS)
-            say(s, `RAIL LINE +${rlPaid}`)
+            // #3941 TRIPLE LINE — the count advances on the PAID link: the
+            // second steel pays RAIL_LINE exactly as before; every steel after
+            // it pays TRIPLE_LINE (double), the line's own escalation.
+            s.railLineN++
+            if (s.railLineN >= 2) {
+                const tlPaid = addTrick(s, 'Triple Line', TRIPLE_LINE_PTS)
+                say(s, `TRIPLE LINE +${tlPaid}`)
+            } else {
+                const rlPaid = addTrick(s, 'Rail Line', RAIL_LINE_PTS)
+                say(s, `RAIL LINE +${rlPaid}`)
+            }
             ev(s, 'railline')
+        } else {
+            // TRIPLE LINE — a latch WITHOUT a live link restarts the count: a
+            // stale window kills the old line, so the next link is a first
+            // steel again and can never be mis-priced as an escalation.
+            s.railLineN = 0
         }
         // #3941 slice 137 — THE RAIL SINGS ITS SPEED: report the board's real speed
         // at the latch on ONE additive byte (grants nothing — see RAIL_FAST doctrine).
