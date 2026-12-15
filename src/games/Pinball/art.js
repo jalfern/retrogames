@@ -340,19 +340,19 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     }
     const sheen = ctx.createLinearGradient(0, 0, W, H * 0.7);
     sheen.addColorStop(0, 'rgba(255,255,255,0)');
-    sheen.addColorStop(0.3, `rgba(${pal.spark},0.045)`);
+    sheen.addColorStop(0.3, `rgba(${pal.spark},0.1)`);
     sheen.addColorStop(0.52, 'rgba(255,255,255,0)');
     ctx.fillStyle = sheen; ctx.fillRect(0, 0, W, H);
     // #6694: glass reflects cabinet light from TWO sides — one band read as a
     // smear, so a narrower specular crosses the other diagonal.
     const sheen2 = ctx.createLinearGradient(W, 0, W * 0.2, H * 0.8);
     sheen2.addColorStop(0, 'rgba(255,255,255,0)');
-    sheen2.addColorStop(0.42, `rgba(${pal.spark},0.06)`);
+    sheen2.addColorStop(0.42, `rgba(${pal.spark},0.115)`);
     sheen2.addColorStop(0.6, 'rgba(255,255,255,0)');
     ctx.fillStyle = sheen2; ctx.fillRect(0, 0, W, H);
     // dome glass: cabinet light pooling on the curved top of the playfield
     const glass = ctx.createLinearGradient(0, 0, 0, H * 0.24);
-    glass.addColorStop(0, `rgba(${pal.spark},0.07)`);
+    glass.addColorStop(0, `rgba(${pal.spark},0.12)`);
     glass.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = glass; ctx.fillRect(0, 0, W, H * 0.24);
     // vignette: deck edges fall into shadow so the lit centre lifts — cabinet
@@ -360,7 +360,7 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     // punch through it.
     const vig = ctx.createRadialGradient(W / 2, H * 0.42, H * 0.24, W / 2, H * 0.42, H * 0.78);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.34)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.38)');
     ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
     // light pool — a radial falloff of one palette glow laid onto the field
     const pool = (x, y, r, rgb, a) => {
@@ -374,16 +374,32 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     // big stylised chevrons — original art: power lanes, centred on the bank
     const bcx = tb ? tb.view.bankCx : 187;
     ctx.save();
-    ctx.globalAlpha = 0.18;
-    ctx.strokeStyle = pal.lane; ctx.lineWidth = 3;
+    ctx.strokeStyle = pal.lane;
+    // guide marks are struck in two passes: a wide soft halo under a bright
+    // thin core, so they read as lit paint on the field, not low-alpha smudges
+    ctx.globalAlpha = 0.09; ctx.lineWidth = 8;
+    for (let i = 0; i < 3; i++) {
+        const y = 340 + i * 26;
+        ctx.beginPath(); ctx.moveTo(bcx - 67, y); ctx.lineTo(bcx, y - 26); ctx.lineTo(bcx + 67, y); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.5; ctx.lineWidth = 2.5;
     for (let i = 0; i < 3; i++) {
         const y = 340 + i * 26;
         ctx.beginPath(); ctx.moveTo(bcx - 67, y); ctx.lineTo(bcx, y - 26); ctx.lineTo(bcx + 67, y); ctx.stroke();
     }
     ctx.restore();
-    // faint hex-plate ring under the bumper cluster
+    // faint hex-plate ring under the bumper cluster — same halo+core language
     ctx.save();
-    ctx.globalAlpha = 0.18; ctx.strokeStyle = pal.glow; ctx.lineWidth = 2;
+    ctx.strokeStyle = pal.glow;
+    ctx.globalAlpha = 0.08; ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 6;
+        const x = 180 + Math.cos(a) * 74, y = 178 + Math.sin(a) * 52;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 0.42; ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let i = 0; i <= 6; i++) {
         const a = (Math.PI / 3) * i - Math.PI / 6;
@@ -403,7 +419,7 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     ctx.save();
     ctx.globalAlpha = 0.10; ctx.fillStyle = pal.lane;
     ctx.fillRect(v.laneBedX, 192, v.laneBedW, 280);
-    ctx.globalAlpha = 0.38; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2;
     for (let i = 0; i < 5; i++) {
         const y = 220 + i * 44;
         ctx.beginPath(); ctx.moveTo(v.laneCx - 8, y); ctx.lineTo(v.laneCx, y + 12); ctx.lineTo(v.laneCx + 8, y); ctx.stroke();
@@ -420,10 +436,10 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     ctx.save();
     ctx.globalAlpha = 0.09; ctx.fillStyle = pal.lane;
     ctx.fillRect(v.railBedX, v.chTop, v.railBedW, v.chBot - v.chTop + 15);
-    ctx.globalAlpha = 0.5; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.62; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(v.railX1, v.chTop); ctx.lineTo(v.railX1, v.chBot - 3); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(v.railX2, v.chTop); ctx.lineTo(v.railX2, v.chBot - 3); ctx.stroke();
-    ctx.globalAlpha = 0.44; ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.62; ctx.lineWidth = 2.5;
     for (const yy of [156, 192, 318, 352, 386]) {
         ctx.beginPath(); ctx.moveTo(v.railCx - 9, yy); ctx.lineTo(v.railCx, yy - 11); ctx.lineTo(v.railCx + 9, yy); ctx.stroke();
     }
@@ -457,7 +473,7 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
                 ctx.beginPath(); ctx.moveTo(mx + inward * 3.2, 282); ctx.lineTo(mx + inward * 3.2, 430); ctx.stroke();
             }
         }
-        ctx.globalAlpha = hotKit ? 0.30 : 0.22; ctx.strokeStyle = hotKit ? pal.hot : pal.lane; ctx.lineWidth = 2.5;
+        ctx.globalAlpha = hotKit ? 0.42 : 0.34; ctx.strokeStyle = hotKit ? pal.hot : pal.lane; ctx.lineWidth = 2.5;
         for (const yy of [386, 404]) {
             ctx.beginPath(); ctx.moveTo(rcx - 9, yy); ctx.lineTo(rcx, yy - 11); ctx.lineTo(rcx + 9, yy); ctx.stroke();
         }

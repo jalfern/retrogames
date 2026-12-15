@@ -2545,12 +2545,15 @@ const wrap = (gs) => {
 {
     const artSrc = readFileSync(new URL('../src/games/Pinball/art.js', import.meta.url), 'utf8')
     const idxSrc = readFileSync(new URL('../src/games/Pinball/index.jsx', import.meta.url), 'utf8')
-    r.check('#4342 lane guides clear the ghost floor at phone scale — rails 0.5, chevrons 0.44, nameplate 0.58, power chevrons 0.18 (art.js)',
-        /ctx\.globalAlpha = 0\.5; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
-        /ctx\.globalAlpha = 0\.44; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
+    // #7652 (art pass): guide marks struck as halo + bright core — the alphas
+    // below are the core pass; every value stays above the #4342 ghost floor.
+    r.check('#4342 lane guides clear the ghost floor at phone scale — halo+core marks, rails 0.62, chevrons 0.62, nameplate 0.58, power-chevron core 0.5 (art.js)',
+        /ctx\.globalAlpha = 0\.62; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.62; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
         /ctx\.globalAlpha = 0\.58; ctx\.fillStyle = pal\.lane;/.test(artSrc) &&
-        /ctx\.globalAlpha = 0\.18;/.test(artSrc) &&
-        /ctx\.globalAlpha = 0\.38; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2;/.test(artSrc))
+        /ctx\.globalAlpha = 0\.09; ctx\.lineWidth = 8;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.5; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.6; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2;/.test(artSrc))
     r.check('#4342 shell guides stay field-art class — launch core 0.5 + lw5.5 under-glow, rope 0.36 core lw2.5, no white guide',
         /globalAlpha = 0\.5 \+ 0\.18 \* Math\.sin\(gs\.tick \/ 8\)/.test(idxSrc) &&
         /ctx\.lineWidth = 5\.5; ctx\.globalAlpha \*= 0\.32/.test(idxSrc) &&
