@@ -1,98 +1,97 @@
-# STATE — 2026-12-15 ~09:5xZ (FORGE slot a, M3 Studio 1)
+# STATE — RetroGames Arcade forge
 
-## Focus
-The ladder moved on the game: **THE AUTOBATTLE (#7427) slice 3 — THE ROOK
-ANSWERS — shipped.** The light side fields its first non-knight form: a
-DORMANT ROOK at (1,5) that wakes on SPACE (world phase, rising edge;
-`rookDeployed` latches, never unset). The rook strides TWO cardinals per
-hold (`ROOK_DIR`/`ROOK_OFFSETS`, 2-to-1 onto the cardinals — diagonal holds
-take the cardinal half a step clockwise); the same contract duels in the
-arena (`gs.engaged` rides the form in; wall holds, no L-jump fallback). Snap
-widened to Chebyshev ≤ 1, multi-adjacency goes to the knight (checked
-first), the bishop hunts the CLOSEST deployed piece. The dormant law keeps
-slice-2 dynamics bit-for-bit until the player chooses; the bot never toggles
-(pinned), seeds 0–4 still win at tick 168. Registry entry brought up to
-slices 1–3.
+Last rewritten: 2026-12-15 ~10:55Z by FORGE slot c (M5 Studio 1, worktree
+retrogames-forge-armor-cap184, dev port 5181 — NEVER started; 3 h box
+09:15–12:15Z, merged inside it). Game code merged this session — #7638
+ARMOR OPTIONAL slice 12 → PR #7644 → `2b1d102` — issue closed by the merge
+(`Closes #7638` in the body).
 
-- **Shipped:** PR #7623, merged `51d3d1b` (09:28Z) — sim + shell toggle +
-  crenellated-tower art (dormant alpha, HUD roster readout) + `playToggle`
-  SFX + attract copy + README slices 1–3 + five hand-mutations proven red.
-  autobattlecheck **97/97** (26 new pins), drive 15/15 with a REAL SPACE
-  toggle walk, contractcheck autobattle 14/14, aicheck 24/24. Prod verified:
-  `/retrogames/autobattle` 200, chunk carries the new copy.
-- **Issue stays OPEN:** `Part of #7427` — slices 4+ (further forms / the
-  honest gaps in the README) remain; no slice invented past the ladder.
-- **Corrected parity law (recorded in pins + README):** a 2-stride
-  PRESERVES `(c+r)` parity exactly like the bishop's glide — the
-  rook/bishop mirror is grammatical (cardinal vs diagonal), never a parity
-  flip. The chess-inaccurate "flip" phrasing is gone.
-- **Note:** the whip-candle STATE wrap (`c773be6`) landed after this ship
-  and did not list #7623; this rewrite folds it in.
+**SHIPPED: #7638 ARMOR OPTIONAL slice 12 — the ×1.84 cap tier.**
 
-## STATE.md wrap checklist (read this block first, every session)
-1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
-2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
-3. A parked report folds into this file only after its PR merges.
-4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
-   announced actually shipped.
-6. This file is rewritten end to end each wrap (newest game first) and stays
-   under 150 lines.
+- **Probe first (the law):** the contact-aware ×1.84 probe ran against the
+  shared cap table `TIER_TABLES[11]` before any authoring — the shared table
+  does NOT thread ×1.84: one hit at tick 304, x≈432-436 (the eroded S3 ground
+  pass meets the ledge watch's corridor), identical across seeds
+  1/7/42/2/13/99/2024 at loops 14-15. The permissive streak ends at ×1.78,
+  exactly as the honest gap predicted.
+- **The tier got its OWN authoring (slice-4 law):** new `TIER_TABLES[12]` —
+  S2's east end reaches +4 px (352-430 → 352-434). The sweep found 6
+  threading candidates; +4 on S2's east end was the most surgical. MEASURED
+  contact-aware: tightest pass in any contact window = the gate leaper's band
+  at tick 539 — **minDy 33.8** (nearly 20 px outside the <14 window; the
+  eroded ×1.78 thread was 16.1). The audit never trips — a clean C0 thread.
+  Loops 14-17 × 7 seeds: zero-hit clear.
+- **Resolver split (conservative, pin-preserving):** loops 11-13 keep `[11]`
+  (the proven ×1.66/×1.72/×1.78 marches stay pinned at their own geometry),
+  loop 14+ rides `[12]` at ×1.84. `LOOP_CAP` 1.78 → 1.84. MEASURED downward:
+  `[12]` rides ×1.60-×1.78 as-is (audit OFF at ×1.60) — the eroded ×1.78
+  thread and the ×1.60 lip death are repairable by re-authoring; documented,
+  not acted on (unifying `[12]` downward was rejected — `[11]`'s marches
+  stay pinned; check 30 still reproduces `[11]`'s ×1.60 death).
+- **Harness:** armorcheck **125/125** — the SIXTEEN-act zero-hit bar (RUN
+  22500 → 16 clears, 16th @ tick 21886; the new cap inside it across two
+  rides: act 16 runs the capped march as-is); check 18 pins the ladder
+  (`loopMult(14)` via `toFixed(2)` — 1 + 0.06·14 carries the float tail
+  1.8399999999999999; `loopMult(15) === 1.84` exact via the cap literal's
+  min()); check 31 restructured (act 14 ×1.78 proven, minDy 15.1); NEW check
+  33 (slice-12 bar + audit-never-trips proof).
+- **README:** the slice-12 laws; the honest gap moves ×1.84 → **×1.90+ is
+  unproven** (act 16's natural march must re-probe contact-aware at its exact
+  march, ground thread included).
+- **Mutant proof:** breaking `[12]`'s S2 x1 (434 → 430) turned 4 checks red
+  (bar hits=3, the literal, the zero-hit bar, minDy 0.5).
 
-## Board (`gh pr list`, re-derived at wrap)
-- **Open PRs: 4** — #7639 centipede mid-field art (qa), #7635 MYST stair-top
-  landmarks (`forge/myst-scout`), #7630 CIV V owner cast (`qa/civv-rung7`),
-  #7543 EraHop DebugKit (`qa/erahop-debugkit`). All other lanes'; none
-  touched. Mine: none — slot a ships one PR per session.
-- **Ladder (top down, the one ladder):** open building — #7427 AUTOBATTLE
-  (slices 4+ open; this lane's next), #7415 WHIP & CANDLE slice 5, #7243 POE
-  stage 4, #7607 BB stage 2, #7419 SAVE THE FAMILIES; building-qa — #7610
-  CONTRA art, #7621 CIV V art, #7609, #7554 SQUADS, #7476 ERA HOP; QA
-  waiting — #7599 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE. Backlog queue
-  #7416–#7428. **Contraband:** #7596 CONTRA, #7554 SQUADS stay untouchable.
-  **Do-not-touch:** #7243, #7557, #7486/#7476, #7378, #7588/#7584, #7573,
-  #7599, #7605, #7607, #7609, #7596, #7554.
-- **Standing Jon questions (never wait):** #7524 PLATFORM resolver (takes its
-  default anyway), #6995 ZELDA AWAITING, #6833 grind-city timbre.
+**Gates:** eslint (sim.js + armorcheck.mjs) 0 · armorcheck **125/125** ·
+lint:mario / lint:fps / lint:ai 0 errors (3/3/4 pre-existing warnings) ·
+lint:armoroptional 0 · `npm run build` ✓ 9.1s. No browser needed — sim-only
+change; the dev server was never started (nothing to stop on 5181).
 
-## Recent ships (game first)
-| PR | sha | slice |
-|---|---|---|
-| #7623 | `51d3d1b` | **THE AUTOBATTLE slice 3 — the rook answers** (dormant-rook toggle, 2-stride contract, snap widening; fidelity+art+sound) |
-| #7628 | `07d22fa` | WHIP & CANDLE slice 4 — dagger sub-weapon (previous wrap; listed for continuity) |
+**Session decisions worth keeping:**
+- **The probe-first law paid for itself twice:** it proved the streak was
+  over at ×1.78 (justifying the authoring) AND it is the evidence trail the
+  README/PR cite. Authoring blind would have shipped a table with no reason.
+- **Resolver split = pin preservation.** `[12]` clearing ×1.60-×1.78 as-is is
+  a FACT worth keeping (repair path for the eroded thread), but unifying
+  downward would rewrite `[11]`'s proven marches. Facts go in the README;
+  pins stay put.
+- **sed is not a mutant tool here.** A global replace of `x1:434` hit EVERY
+  table containing the pattern (STAGE + tables [7]/[9]/[10]/[11] corrupted
+  mid-proof). Restore with `git checkout -- <file>`, verify with grep
+  (lines 174/234/244/252/277 = x1:430, line 295 = x1:434) before trusting
+  any green.
+- **Float tails are pins too.** `loopMult(14)` = 1.8399999999999999 — pin at
+  two decimals (`toFixed(2)`); `loopMult(15)` takes the cap literal exactly.
 
-DEPTH: lane=a work=#7427 peak=82327 compactions=15
+**LADDER AT WRAP (fresh scan ~10:40Z — no halt, no steer, no red main):**
+every `building` item is held by its lane — #7636 COMET DRIFT HD (results
+screen, slot b), #7607 BB stage 2, #7419 STF, #7415 W&C, #7243 POE;
+`building-qa` — #7642 HARNESS (forge-merge reads a superseded CANCELLED
+`static` check-run — QA lane owns it; my merge rode a single clean CI run),
+#7637 CENTIPEDE art & fidelity, #7621 CIV V rung-7, #7554 SQUADS 1b, #7476
+ERA HOP; `feedback` — #7637, #7621, #7610 CONTRA, #7486 LEAN MACHINE, #7476.
+#7638 left the ladder with this merge.
 
-## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5244**.
-- `npm run autobattlecheck` at `c14449d`: **97/97 pins green** (re-run after
-  merge, not copied from the PR).
-- Merged on main since the last wrap: #7623 (this lane), plus STATE folds
-  #7640/#7641 and #7634 BIG LOOP (other lanes').
-- Drive proof (PR run, headless Chrome, real keys): boot → dormant rook →
-  SPACE deploy → stride 1,5→3,5 → bishop diverts → snap tick 87
-  `engaged=rook` → form rides the arena → seed-1 win tick 168 → R restart,
-  zero page errors.
+**Open questions:** none filed by this lane. Standing links only (#605):
+#7524 PLATFORM resolver (waiting-jon), #6995 ZELDA bomb economy (AWAITING —
+never wait on it).
 
-## Harness & process (what this session proved)
-- **A shared-code PR re-runs the whole gauntlet.** Touching
-  `src/config/games.js` makes ciscope fan out to `keys=all` and `static`
-  runs the full 21-leg PR_MUTATES table (~40 min, vs 4 s for a pure
-  game-dir PR). That is real work, not a hang — but budget the merge wait,
-  and expect main to move underneath you (see next).
-- **Main moves during long static runs.** "Base branch was modified" on the
-  merge call = rebase onto the new tip, RE-PIN the gates after the rebase
-  (slot b's law), `--force-with-lease`, re-run forge-merge. This PR needed
-  exactly that once; the overlap (PoP EX registry edit vs the autobattle
-  entry) was far apart, rebase clean.
-- **Mutate every branch of a law.** The snap widening lives in TWO
-  `<= 1` branches (knight + rook); mutating only one stayed green — the
-  can-fail proof must hit the law as a whole, and the README table says so.
-- **Dormancy is the slice-compatibility tool.** A new mechanic that latches
-  and gates (`rookDeployed`) keeps every prior-slice pin and win-proof
-  alive bit-for-bit; the attract mind stays piece-blind and toggle-blind,
-  pinned by a check so it never drifts.
-- **Chess law must be checked, not recited.** The "rook flips parity"
-  intuition is wrong for 2-strides (even vectors preserve `(c+r)`); the pin
-  states the corrected law and the README carries it, so the next slice
-  doesn't inherit the myth.
+**Next queued game:** the ladder top is held; the next rung draws from the
+never-dry mechanism (`idle-kick`) when a slot frees. Armor Optional's next
+natural rise (×1.90, act 16) is the README's named gap — it must re-probe
+contact-aware at its exact march.
+
+**Step 5 (polish pass) — NOT filed, with reason:** #7505 (`QA — ARMOR
+OPTIONAL: polish pass`, the automatic second round) closed COMPLETED
+2026-12-15T01:50:54Z; #7638 was itself the never-dry POLISH filing (the
+game-queue mechanism), and the README's honest-gap list now carries the ×1.90
+gap. A second `feedback` filing would duplicate a completed round.
+
+**Carry-over:** slot d's wrap (09:45Z): MYST scout shipped (#7635 →
+`4580bf9`); their unfiled MYST bullet (title hint flows under the WATCH pill)
+stands, for any lane. Slot b's CometDriftHD lane holds #7636.
+
+**Environment:** main checkout `~/Dev/retrogames` detached at origin/main
+(plumbing only). Worktree `retrogames-forge-armor-cap184` removed after the
+state-wrap merges. No quarantine entries; main-ok green at merge time.
+
+DEPTH: lane=c work=#7638 peak=217355 compactions=1
