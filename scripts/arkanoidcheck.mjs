@@ -140,6 +140,52 @@ ok(allZeroDeaths, 'pilot wins with ZERO deaths on every seed')
 ok(ledgerOk, 'boss ledger is exactly 15 eyes across 3 phases')
 ok(allDeterministic, 'same seed twice -> identical hash + receipts')
 
+// --------------------------------------------------------------- 1UP promise ----
+console.log('1UP promise (#7741)')
+{
+    const { makeGame, addScore, stateHash, step, CFG, H } = await freshSim()
+    const gs = makeGame(0)
+    ok(gs.oneUpAt === CFG.oneUpStep && gs.lives === 3,
+        'the run opens at 3 lives with the 10,000 ledger armed', `oneUpAt=${gs.oneUpAt}`)
+    addScore(gs, { type: 'test', value: CFG.oneUpStep - 1 })
+    ok(gs.lives === 3 && gs.oneUpAt === CFG.oneUpStep,
+        'one point under the threshold pays nothing', `lives=${gs.lives}`)
+    addScore(gs, { type: 'test', value: 1 })
+    ok(gs.lives === 4 && gs.oneUpAt === 2 * CFG.oneUpStep,
+        'crossing 10,000 pays exactly one life and re-arms at 20,000', `lives=${gs.lives} oneUpAt=${gs.oneUpAt}`)
+    ok(gs.events.filter((e) => e.type === 'oneUp').length === 1 && gs.events.some((e) => e.type === 'oneUp' && e.lives === 4),
+        'the crossing emits one oneUp event carrying the new life count')
+    addScore(gs, { type: 'test', value: 2 * CFG.oneUpStep })
+    ok(gs.lives === 5 && gs.oneUpAt === 4 * CFG.oneUpStep,
+        'a fat jump crosses two ledgers: one pays, the cap holds at 5', `lives=${gs.lives} oneUpAt=${gs.oneUpAt}`)
+    addScore(gs, { type: 'test', value: CFG.oneUpStep })
+    ok(gs.lives === 5 && gs.oneUpAt === 5 * CFG.oneUpStep,
+        'past the cap the ledger advances but no life is minted (a capped crossing is spent)', `lives=${gs.lives} oneUpAt=${gs.oneUpAt}`)
+    void stateHash
+    // a death strips powers but never the ledger
+    const g2 = makeGame(0)
+    g2.lives = 4
+    g2.oneUpAt = 2 * CFG.oneUpStep
+    g2.score = CFG.oneUpStep + 5000
+    g2.power.laser = 1
+    g2.balls = [{ x: 20, y: H + 20, vx: 0, vy: 2, stuck: false, held: 0 }]
+    step(g2, { l: false, r: false, fire: false })
+    ok(g2.lives === 3 && g2.oneUpAt === 2 * CFG.oneUpStep && g2.power.laser === 0,
+        'a death strips powers but never the 1UP ledger', `lives=${g2.lives} oneUpAt=${g2.oneUpAt} laser=${g2.power.laser}`)
+    // run-level: the promise is reachable in a real winning run
+    const { plan: pl, decide: dc } = await freshSim()
+    void pl
+    let minted = 0
+    const rs = makeGame(0)
+    for (let i = 0; i < 120000 && !rs.end; i++) {
+        step(rs, dc(rs))
+        minted += rs.events.filter((e) => e.type === 'oneUp').length
+        rs.events.length = 0
+    }
+    ok(rs.end === 'win' && minted >= 1 && rs.lives <= CFG.maxLives,
+        'a real winning run mints the promised lives, cap holds', `end=${rs.end} oneUps=${minted} lives=${rs.lives} score=${rs.score}`)
+}
+
 {
     const { makeGame, step, plan, decide } = await freshSim()
     void plan
@@ -276,6 +322,7 @@ if (process.argv.includes('--mutate')) {
         ['paddle always bounces vertical', [{ from: 'const rel = clamp((b.x - gs.paddle.x) / (gs.paddle.w / 2), -1, 1)', to: 'const rel = 0 * clamp((b.x - gs.paddle.x) / (gs.paddle.w / 2), -1, 1)' }]],
         ['DOH never leaves phase 1', [{ from: 'bo.phase++', to: 'bo.phase += 0' }]],
         ['capsules never drop', [{ from: 'gs.capsules.push({', to: 'if (false) gs.capsules.push({' }]],
+        ['oneUp never pays', [{ from: 'if (gs.lives < CFG.maxLives) gs.lives++', to: 'if (false && gs.lives < CFG.maxLives) gs.lives++' }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original

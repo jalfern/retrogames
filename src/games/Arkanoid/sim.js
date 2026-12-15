@@ -51,6 +51,7 @@ export const CFG = {
     bossPhases: [[-24, 0, 24], [-32, -16, 0, 16, 32], [-36, -24, -12, 0, 12, 24, 36]],
     clearGrace: 90,
     maxLives: 5,
+    oneUpStep: 10000, // #7741: the shipped controls promise "1UP every 10,000"
 }
 
 const CAPS = 'LSDCB+E'
@@ -63,6 +64,7 @@ export function makeGame(seed = 0) {
         round: 0,
         lives: 3,
         score: 0,
+        oneUpAt: CFG.oneUpStep, // #7741: the controls promise — 1UP every 10,000
         paddle: { x: W / 2, w: CFG.paddleW },
         pvel: 0,
         balls: [],
@@ -150,9 +152,18 @@ function launchBall(gs, b) {
     gs.events.push({ type: 'launch', x: Math.round(b.x), y: Math.round(b.y) })
 }
 
-function addScore(gs, ev) {
+export function addScore(gs, ev) {
     gs.events.push(ev)
     gs.score += ev.value
+    // #7741: the promise the controls list makes — every 10,000 crossed pays
+    // one extra life, capped at maxLives like the + capsule. The ledger
+    // advances past the cap (a capped crossing is spent, never refunded when
+    // a death later drops lives), and a death strips powers, never this.
+    while (gs.score >= gs.oneUpAt) {
+        if (gs.lives < CFG.maxLives) gs.lives++
+        gs.oneUpAt += CFG.oneUpStep
+        gs.events.push({ type: 'oneUp', lives: gs.lives })
+    }
 }
 
 function killBall(gs) {
@@ -532,7 +543,7 @@ function fnv(str) {
 
 export function stateHash(gs) {
     const parts = [
-        gs.tick, gs.round, gs.lives, gs.score,
+        gs.tick, gs.round, gs.lives, gs.score, gs.oneUpAt,
         Math.round(gs.paddle.x * 100), gs.paddle.w,
         gs.balls.length,
         ...gs.balls.map((b) => `${b.x.toFixed(2)},${b.y.toFixed(2)},${b.vx.toFixed(4)},${b.vy.toFixed(4)},${b.stuck ? 1 : 0}`),

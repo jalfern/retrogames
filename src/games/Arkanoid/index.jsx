@@ -181,6 +181,7 @@ const ArkanoidGame = () => {
                 else if (e.type === 'clear') { audioController.playSweep(520, 1040, 0.28, 'square', 0.07) }
                 else if (e.type === 'win') { audioController.playFanfare() }
                 else if (e.type === 'capsule') { say(`CAPSULE ${e.kind === '+' ? 'EXTRA LIFE' : e.kind}`); audioController.playSweep(440, 880, 0.25, 'square', 0.07) }
+                else if (e.type === 'oneUp') { say('1UP'); audioController.playSweep(660, 1320, 0.22, 'square', 0.06) }
                 else if (e.type === 'enemy') { audioController.playNoise(0.05, 0.05); burst(e.x, e.y, 6, '#ff5d5d') }
                 else if (e.type === 'laser') audioController.playTone(960, 0.03, 'square', 0.03)
                 else if (e.type === 'death') { say('LOST!'); audioController.playDeath(); shake = 8 }
