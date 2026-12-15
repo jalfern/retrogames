@@ -16,11 +16,12 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'THREE COURTS — ONE HOUR, NO LIVES',
+    'FOUR COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
     'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
     'THE GUARD WINDS UP BEFORE HE STRIKES — ↑ BLOCKS, X STRIKES BACK',
+    'WALK INTO THE GLASS — THE FAR SIDE TAKES YOU, ONCE PER COURT',
     'PRESS ANY KEY TO START',
 ]
 
@@ -179,6 +180,9 @@ const PrinceOfPersiaExGame = () => {
                 // the room flip (stage 3 slice 2): stone grinding shut, the
                 // court turning over behind the slab
                 else if (ev.type === 'room') { audioController.playNoise(0.28, 0.12); audioController.playSweep(300, 70, 0.3, 'sawtooth', 0.08) }
+                // the mirror image (stage 3 slice 3): the glass takes him —
+                // a shimmering rise and a high silver note
+                else if (ev.type === 'mirror') { audioController.playSweep(660, 1320, 0.16, 'sine', 0.09); audioController.playTone(1980, 0.12, 'sine', 0.055) }
                 // the duel (stage 2b): the guard's growl, his wind-up's rising
                 // tension, the parry's clang, steel on steel, and the fall
                 else if (ev.type === 'guardAlert') audioController.playTone(170, 0.1, 'square', 0.09)
@@ -275,7 +279,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('ALL THREE COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('ALL FOUR COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)

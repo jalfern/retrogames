@@ -391,6 +391,120 @@ function drawFlasks(ctx, g, camX, opts) {
     ctx.restore()
 }
 
+function drawMirrors(ctx, g, camX, opts) {
+    if (!g.level.mirrors.length) return
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    for (const m of g.level.mirrors) {
+        const x = m.c * T + T / 2
+        const floorY = (m.r + 1) * T
+        const armed = !g.mirrorUsed
+        const breathe = 0.8 + 0.2 * Math.sin(g.tick * 0.05 + m.c)
+        // the pool of light on the stone — the glass is lit from within;
+        // spent glass dims to an ember (the flasks' own vocabulary)
+        const poolA = armed ? 0.20 * breathe : 0.06
+        const pool = ctx.createRadialGradient(x, floorY - 10, 4, x, floorY - 10, 62)
+        pool.addColorStop(0, `rgba(150,180,235,${poolA.toFixed(3)})`)
+        pool.addColorStop(0.6, `rgba(150,180,235,${(poolA * 0.4).toFixed(3)})`)
+        pool.addColorStop(1, 'rgba(150,180,235,0)')
+        ctx.fillStyle = pool
+        ctx.fillRect(x - 62, floorY - 72, 124, 92)
+        // its shadow stays on the floor while the glass breathes above it
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'
+        ctx.beginPath()
+        ctx.ellipse(x, floorY - 2.5, 25, 3.5, 0, 0, 6.283)
+        ctx.fill()
+        // the standing mirror: an arched panel in a gold frame
+        const w = 44, h = 104
+        const top = floorY - h
+        const spring = top + w / 2          // where the arch begins
+        const glassPath = () => {
+            ctx.beginPath()
+            ctx.moveTo(x - w / 2 + 4, floorY - 3)
+            ctx.lineTo(x - w / 2 + 4, spring)
+            ctx.arc(x, spring, w / 2 - 4, Math.PI, 0)
+            ctx.lineTo(x + w / 2 - 4, floorY - 3)
+            ctx.closePath()
+        }
+        // the glass first — the frame strokes over its edge
+        const sheen = ctx.createLinearGradient(0, top, 0, floorY)
+        if (armed) {
+            sheen.addColorStop(0, `rgba(196,214,244,${(0.34 + 0.14 * breathe).toFixed(3)})`)
+            sheen.addColorStop(0.55, `rgba(140,164,214,${(0.30 + 0.10 * breathe).toFixed(3)})`)
+            sheen.addColorStop(1, 'rgba(96,116,168,0.30)')
+        } else {
+            sheen.addColorStop(0, 'rgba(120,132,160,0.16)')
+            sheen.addColorStop(1, 'rgba(70,80,104,0.14)')
+        }
+        glassPath()
+        ctx.fillStyle = sheen
+        ctx.fill()
+        // the shimmer — one bright band crossing the glass, on tick arithmetic
+        if (armed && !opts.lite) {
+            ctx.save()
+            glassPath()
+            ctx.clip()
+            const band = ((g.tick * 1.4) % (h + 90)) - 45
+            const bx = x - w / 2 - 20
+            const by = floorY - band
+            ctx.strokeStyle = 'rgba(255,255,255,0.30)'
+            ctx.lineWidth = 7
+            ctx.beginPath()
+            ctx.moveTo(bx, by + 26)
+            ctx.lineTo(bx + w + 40, by - 26)
+            ctx.stroke()
+            ctx.restore()
+        }
+        // the frame: dark gold outside, bright gold within — arch and legs
+        ctx.strokeStyle = 'rgba(96,72,26,0.95)'
+        ctx.lineWidth = 5
+        ctx.beginPath()
+        ctx.moveTo(x - w / 2, floorY)
+        ctx.lineTo(x - w / 2, spring)
+        ctx.arc(x, spring, w / 2, Math.PI, 0)
+        ctx.lineTo(x + w / 2, floorY)
+        ctx.stroke()
+        ctx.strokeStyle = '#d8b45e'
+        ctx.lineWidth = 1.8
+        ctx.stroke() // the same path, a brighter rim over the dark one
+        // the finial at the crown and the feet at the base
+        ctx.fillStyle = '#d8b45e'
+        ctx.beginPath()
+        ctx.arc(x, top - 3.5, 3.2, 0, 6.283)
+        ctx.fill()
+        ctx.fillRect(x - w / 2 - 4, floorY - 3, w + 8, 3.5)
+        // the far side answers as architecture: a glowing arch, always lit —
+        // the glass may be spent, the door it pointed to is stone and light
+        const tx = m.to.c * T + T / 2
+        const tFloor = (m.to.r + 1) * T
+        const aw = 40, ah = 96
+        const aTop = tFloor - ah
+        const aR = aw / 2
+        const pulse = 0.24 + 0.06 * Math.sin(g.tick * 0.04 + m.to.c)
+        const glow = ctx.createLinearGradient(0, aTop, 0, tFloor)
+        glow.addColorStop(0, `rgba(170,195,240,${(pulse + 0.08).toFixed(3)})`)
+        glow.addColorStop(1, `rgba(170,195,240,${(pulse * 0.25).toFixed(3)})`)
+        ctx.fillStyle = glow
+        ctx.beginPath()
+        ctx.moveTo(tx - aR, tFloor)
+        ctx.lineTo(tx - aR, aTop + aR)
+        ctx.arc(tx, aTop + aR, aR, Math.PI, 0)
+        ctx.lineTo(tx + aR, tFloor)
+        ctx.closePath()
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(216,180,94,0.55)'
+        ctx.lineWidth = 2.5
+        ctx.stroke()
+        // the arch's light pools at its feet
+        const tPool = ctx.createRadialGradient(tx, tFloor - 6, 3, tx, tFloor - 6, 40)
+        tPool.addColorStop(0, `rgba(170,195,240,${(pulse * 0.5).toFixed(3)})`)
+        tPool.addColorStop(1, 'rgba(170,195,240,0)')
+        ctx.fillStyle = tPool
+        ctx.fillRect(tx - 40, tFloor - 46, 80, 52)
+    }
+    ctx.restore()
+}
+
 function drawTorches(ctx, g, camX, opts) {
     ctx.save()
     ctx.translate(-camX, GRID_Y)
@@ -865,6 +979,7 @@ export function drawScene(ctx, g, a, opts = {}) {
     drawTorches(ctx, g, camX, opts)
     drawBanners(ctx, g, camX)
     drawFlasks(ctx, g, camX, opts)
+    drawMirrors(ctx, g, camX, opts)
     drawDust(ctx, g, camX, opts)
     // world-space actors ride the camera with the tiles: the third court is
     // wider than the viewport, so prince, guards and shadows scroll (the first
