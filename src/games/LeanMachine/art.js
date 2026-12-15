@@ -311,36 +311,80 @@ function drawBike(ctx, s, tick) {
     ctx.fillStyle = CYAN
     ctx.fillRect(-20 + hx, -17, 5, 6)
     ctx.fillRect(15 + hx, -17, 5, 6)
+    // rider pose frames (#7486 gap 4, ART.md bar 2): three tuck frames
+    // quantized like the original's sprite swaps — upright, half-tuck,
+    // full-tuck — plus an asymmetric load frame under hard lean: inside
+    // shoulder drops, inside arm loads the grip, inside knee pins out.
+    // The legs flank the exhausts so the knee frames actually read.
+    const pose = [
+        { top: -24, half: 9, helm: -31, elbow: 0, kneeX: 0, kneeY: 7 }, // upright
+        { top: -21, half: 8, helm: -28, elbow: 2.5, kneeX: -1.5, kneeY: 6 }, // half-tuck
+        { top: -18, half: 7, helm: -25, elbow: -1.5, kneeX: -3, kneeY: 5 }, // full tuck
+    ][grip > 0.86 ? 2 : grip > 0.6 ? 1 : 0]
+    const load = Math.min(1, Math.max(0, (Math.abs(s.lean) - 0.45) / 0.55)) * (1 - tb)
+    const side = s.lean >= 0 ? 1 : -1 // the inside of the lean
     // rider: jacket, leaning further with the bike — mid-wipeout the body is
     // thrown off the seat and the arms flail for the bars that aren't there
     const sh = s.lean * 7 * (1 - tb) + Math.sin(tick * 0.55) * 5 * tb
     const flail = Math.sin(tick * 0.7) * 7 * tb
+    // legs (behind the jacket): hip → knee → boot; the knee pads are the
+    // landmark the frames turn on
+    ctx.strokeStyle = '#181828'
+    ctx.lineWidth = 5
+    for (const sgn of [-1, 1]) {
+        const pin = sgn === side ? load : -load * 0.5
+        const kx = sgn * (8 + pose.kneeX) + sgn * pin * 4
+        const ky = pose.kneeY + (sgn === side ? load * 2.5 : 0)
+        ctx.beginPath()
+        ctx.moveTo(sgn * 7, 1)
+        ctx.lineTo(kx, ky)
+        ctx.lineTo(sgn * 9, 12)
+        ctx.stroke()
+        ctx.fillStyle = CYAN
+        ctx.fillRect(kx - 1, ky - 1, 2, 2) // knee pad
+    }
+    // jacket — narrower and lower as the tuck deepens, compressed under load
     ctx.fillStyle = '#181828'
     ctx.beginPath()
     ctx.moveTo(-11, 2)
-    ctx.lineTo(-9 + sh, -24 - 4 * tb)
-    ctx.lineTo(9 + sh, -24 - 4 * tb)
+    ctx.lineTo(-pose.half + sh, pose.top - 4 * tb + load * 1.5)
+    ctx.lineTo(pose.half + sh, pose.top - 4 * tb + load * 1.5)
     ctx.lineTo(11, 2)
     ctx.closePath(); ctx.fill()
     // spine stripe
     ctx.strokeStyle = CYAN
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.moveTo(sh * 0.6, -22)
+    ctx.moveTo(sh * 0.6, pose.top + 2)
     ctx.lineTo(0, 0)
     ctx.stroke()
-    // arms to the bars (or reaching for them mid-tumble)
+    // arms to the bars in two segments — elbow flares with the tuck frame,
+    // loads on the inside grip under hard lean (or reaches mid-tumble)
     ctx.strokeStyle = '#181828'
     ctx.lineWidth = 5
-    ctx.beginPath(); ctx.moveTo(-8 + sh, -20); ctx.lineTo(-16 + hx, -15 - 16 * tb + flail); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(8 + sh, -20); ctx.lineTo(16 + hx, -15 - 16 * tb - flail); ctx.stroke()
-    // helmet
+    for (const sgn of [-1, 1]) {
+        const sx = sgn * 8 + sh
+        const sy = pose.top + 4 - 4 * tb + load * 1.5
+        const ex = sgn * (12 + pose.elbow + (sgn === side ? -load * 2 : load * 3))
+        const hxy = -15 - 16 * tb - sgn * flail
+        const ey = (sy + hxy) / 2 + 1 + (sgn === side ? load * 2 : 0)
+        ctx.beginPath()
+        ctx.moveTo(sx, sy)
+        ctx.lineTo(ex, ey)
+        ctx.lineTo(sgn * 16 + hx, hxy)
+        ctx.stroke()
+        ctx.fillStyle = CYAN
+        ctx.fillRect(ex - 1, ey - 1, 2, 2) // elbow mark — the load frame's landmark
+    }
+    // helmet — drops with the tuck, tips toward the inside under load
+    const hxm = sh * 1.2 + side * load * 2
+    const hym = pose.helm - 3 * tb + load * 1.5
     ctx.fillStyle = INK
     ctx.beginPath()
-    ctx.arc(sh * 1.2, -31 - 3 * tb, 8, 0, Math.PI * 2)
+    ctx.arc(hxm, hym, 8, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = MAGENTA
-    ctx.fillRect(sh * 1.2 - 2, -39 - 3 * tb, 4, 8) // the stripe on the back of the helmet
+    ctx.fillRect(hxm - 2, hym - 8, 4, 8) // the stripe on the back of the helmet
     ctx.restore()
     ctx.globalAlpha = 1
 }
