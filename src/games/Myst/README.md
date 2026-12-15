@@ -496,6 +496,21 @@ mirroring clouds or seating land — each turns the suite red.
     where the sky is clear, never below floor·(1−depth)), per-spot light,
     seats-under-the-waterline, tint identity and the scene wiring; 13 new
     mutants all die (186 total).
+- **CLOSED by #7632** — the stair-top view showed the blind side of every
+  landmark it advertised: from the stairway top the library's wooden door, the
+  clock tower's warm dial and iron door, the cabin door and the two flanking
+  lanterns all sat on the +z face, away from the node that names them, so the
+  island's one near landmark was occluded by its own tower and the caption's
+  "library stands open" met a blind stone wall over half a frame of empty
+  plateau. The faces now sit on the -z side each building shows this node
+  (`scene.js` `stairTop()`), and the cabin door wears dark plank so it reads
+  against its plank wall. Residual, unfiled: the plateau foreground is still
+  a flat grey field at the camera's feet.
+- **OPEN** — the title screen's only controls hint ("Y — watch the proven
+  route") flows directly under "PRESS ANY KEY TO START", exactly where the
+  attract ▶ WATCH pill anchors at `bottom: 24%`: the pill covers the middle of
+  the line at every desktop size, so the one key the title teaches is the one
+  it hides. Unfiled; the fix is a layout nudge, not a design question.
 
 ## WATCH key (#1624)
 

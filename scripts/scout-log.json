@@ -28,5 +28,10 @@
     "last": "2026-12-15T06:13:51Z",
     "found": 3,
     "note": "scout (SCOUT SSX, #7294): attract + desktop run legs + phone-size legs against SSX (2000) and ART.md; 3 player-visible bullets — the race clock never timed the heat (fmtTime read ticks, HUD fed seconds; top gap, built + shipped same session, #7580), a heat ends with no standings anywhere (silent heatEnd + one-line results), the boost-meter pill is unlabeled. Phone stick/trick-row absence was a harness artifact (start key hides VirtualControls; padType 'full' gates the row) — not filed."
+  },
+  "Myst": {
+    "last": "2026-12-15T09:18:00Z",
+    "found": 2,
+    "note": "scout (SCOUT MYST, #7294): attract desktop + phone legs, a full walk dock->library, pedestal and red-book panels; the mystplay full-run leg was environmentally broken (chrome crash at openGame under multi-lane load) and was replaced by shot.mjs legs. 2 player-visible bullets — the stair-top view showed the blind side of every landmark it advertises (top gap, built + shipped same session, #7632: library door, tower dial + iron door, cabin door and lanterns mirrored to the -z face the node sees, cabin door darkened to read against its wall), and the title screen's only controls hint flows under the attract WATCH pill's bottom-24% anchor (unfiled). Library-interior near-darkness is documented intent (#928) and the caption's own 'ladder into the dark', not filed."
   }
 }
