@@ -49,7 +49,11 @@ export const CFG = {
   STAGE_W: 1040,     // three screens of fixed sequence + the keeper's yard
   EXIT_X: 744,       // the gate — slice 5: it SEALS the act and opens the yard
   RESPAWN_X: 24,
-  DEATH_TICKS: 72,   // the death spin before the curtain falls
+  DEATH_TICKS: 72,   // the whole collapse, hitstop to fade — the curtain at 72
+  DEATH_HITSTOP: 8,  // the rigid beat: the impact holds before the fall begins
+  DEATH_LAND: 24,    // the backward stagger lands (the thud) by this tick
+  DEATH_STRIP: 30,   // the plates leave HERE — the signature peel mid-collapse
+  DEATH_FADE: 52,    // the fade begins; the beat in the undershorts runs to here
   CLEAR_TICKS: 150,  // the STAGE HELD banner before the loop restarts
   SPIKER_SPEED: 0.5, // the spiker's patrol crawl
   SPIKER_SCORE: 150,
@@ -263,6 +267,7 @@ export function makeGame(opts = {}) {
       throwT: 0,
       dead: false,
       deadT: 0,
+      deadArmor: false,   // died WITH the plates on — the collapse strips him
     },
     torch: null,           // ONE at a time — law 2
     fan: [],               // the spread fan's extra torches ride the volley
@@ -304,6 +309,9 @@ function die(gs, cause) {
   k.dead = true
   k.pose = 'dead'
   k.deadT = 0
+  // the signature (#7505): a collapse that still wears its plates strips them
+  // mid-fall — the peel is the death's own voice, not the economy's
+  k.deadArmor = k.armor === 1
   k.vx = 0
   k.vy = 0
   gs.fx.push({ t: 'death', cause, x: k.x, y: k.y })
@@ -358,6 +366,7 @@ function respawn(gs) {
   k.pose = 'run'
   k.dead = false
   k.deadT = 0
+  k.deadArmor = false
   gs.torch = null
   gs.fan = []
   // death reverts to the torch (the cabinet's law): every gift is lost with
@@ -622,6 +631,16 @@ export function step(gs, input = {}) {
 
   // ---- the knight ----
   if (k.dead) {
+    // THE collapse (#7505), authored inside the old 72-tick curtain: the
+    // stagger lands with a thud, the plates leave at the STRIP mark (the
+    // signature peel — only when he died wearing them), then the beat in the
+    // undershorts and the fade. The field is frozen here anyway; the world
+    // never learns the knight is theater.
+    if (k.deadT === CFG.DEATH_LAND) gs.fx.push({ t: 'deathland', x: k.x, y: k.y })
+    if (k.deadT === CFG.DEATH_STRIP && k.deadArmor && k.armor === 1) {
+      k.armor = 0
+      gs.fx.push({ t: 'deathstrip', x: k.x, y: k.y })
+    }
     k.deadT++
     if (k.deadT >= CFG.DEATH_TICKS) respawn(gs)
     return

@@ -105,6 +105,49 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         s2.lives === 2 && s2.armor === 1 && !s2.dead, `lives=${s2.lives} armor=${s2.armor}`)
 }
 
+// ---------- 5b. THE death theater (#7505): the collapse is authored ----------
+// Literal tick marks, not the sim's constants (the file's law): hitstop 8,
+// the stagger lands 24, the plates leave at 30, the fade starts 52, the
+// curtain falls at 72 — the whole theater inside the old death-spin budget.
+{
+    // the beat order is literal — hitstop, land, strip, fade, curtain
+    r.check('theater: the collapse is authored in order',
+        CFG.DEATH_HITSTOP === 8 && CFG.DEATH_LAND === 24 && CFG.DEATH_STRIP === 30 &&
+        CFG.DEATH_FADE === 52 && CFG.DEATH_TICKS === 72)
+
+    // the pit takes a PLATED knight — the collapse's own peel has work to do
+    const gs = makeGame({ seed: 1 })
+    gs.k.x = 318; gs.k.y = 200; gs.k.vy = 2; gs.k.onGround = false
+    let died = -1
+    for (let t = 0; t < 60 && died < 0; t++) { step(gs, {}); if (gs.k.dead) died = gs.tick }
+    r.check('theater: the plated pit death enters the collapse armored',
+        died > 0 && gs.k.armor === 1 && gs.k.deadArmor === true,
+        `dead=${gs.k.dead} armor=${gs.k.armor} deadArmor=${gs.k.deadArmor}`)
+
+    // the thud lands on schedule — deadT 24, no earlier, no later
+    let guard = 0
+    while (gs.k.deadT < 25 && guard++ < 40) step(gs, {})
+    const land = gs.fx.find((f) => f.t === 'deathland')
+    r.check('theater: the stagger lands with a thud at tick 24',
+        gs.k.deadT >= 24 && gs.k.deadT <= 25 && !!land && guard < 40,
+        `deadT=${gs.k.deadT} land=${!!land}`)
+
+    // ...and the plates leave at the strip mark — mid-collapse, not before
+    while (gs.k.deadT < 31 && gs.k.dead) step(gs, {})
+    const strip = gs.fx.find((f) => f.t === 'deathstrip')
+    r.check('theater: the plates strip MID-collapse — armor 1 -> 0 at tick 30',
+        gs.k.dead && gs.k.armor === 0 && gs.k.deadT >= 30 && gs.k.deadT <= 31 && !!strip,
+        `deadT=${gs.k.deadT} armor=${gs.k.armor} strip=${!!strip}`)
+
+    // the curtain never moved: the collapse still ends at tick 72
+    const from = gs.k.deadT
+    let ticks = 0
+    while (gs.k.dead && ticks < 72) { step(gs, {}); ticks++ }
+    r.check('theater: the curtain holds — respawn exactly 72 ticks after death',
+        !gs.k.dead && gs.k.armor === 1 && ticks + from === 72,
+        `ticks=${ticks} from=${from}`)
+}
+
 // ---------- 6+7. THE torch: a parabola, and one at a time (law 2) ----------
 {
     const gs = makeGame({ seed: 1 })

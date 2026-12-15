@@ -20,7 +20,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, publicState, ringBellAt, grantPower, CFG, W, H, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { paintWorld, paintHud, drawText, textWidth, camXOf } from './art.js'
+import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf } from './art.js'
 
 const SIM_MS = FIXED_DT
 
@@ -134,6 +134,21 @@ const ArmorOptionalGame = () => {
                     flash = 6
                     rumble(280, 1)
                     if (audible) playSfx('death')
+                } else if (e.t === 'deathland') {
+                    // the collapse lands: dust off the walkway, the world flinches
+                    burst(e.x, e.y - 2, '#8890a8', 6, 0.8)
+                    shake = Math.max(shake, 5)
+                    rumble(140, 1)
+                    if (audible) playSfx('deathland')
+                } else if (e.t === 'deathstrip') {
+                    // THE peel: the plates leave mid-collapse — the signature,
+                    // no cry this time (the knight is past shouting)
+                    burst(e.x, e.y - 12, '#c0c8d8', 12, 1.2)
+                    burst(e.x, e.y - 10, '#8890a8', 6, 0.9)
+                    shake = Math.max(shake, 6)
+                    flash = 4
+                    rumble(200, 1)
+                    if (audible) playSfx('deathstrip')
                 } else if (e.t === 'finale') {
                     // the ember is spent — slice 5 moved the act's cry here:
                     // the FINALE pays the clear bonus the gate used to pay
@@ -272,6 +287,10 @@ const ArmorOptionalGame = () => {
             }
             ctx.restore()
             paintHud(ctx, s, topScore)
+            // the collapse rides OVER the cabinet chrome (#7505): a pit death
+            // freezes the knight at y≈215 and the HUD band (y≥H-16) would
+            // otherwise swallow the whole theater — the death is the show.
+            if (s.k.dead) paintKnight(ctx, s.k, s.tick, camX)
         }
 
         // ---------------------------------------------------- frame ----
