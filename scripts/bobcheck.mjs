@@ -32,7 +32,7 @@
 //              hit with no death (#7378 bullet 1)
 //   co-op    : two players drive without error and bank kills
 //   determinism : same seed twice -> identical digest
-// `-- --mutate` re-plants eleven fixed bugs in fresh child processes; each MUST die.
+// `-- --mutate` re-plants the fixed bugs in fresh child processes; each MUST die.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -845,7 +845,27 @@ console.log('pilot')
     // 2214 t apex silence) collapses to ONE death and the cave CLEARS — the
     // seed-0 run pushes through to 22 caves. >= 22 locks that in: the mutant
     // that disables the filter reverts the run to 21 and dies right here.
-    ok(r.levelsCleared >= 22, 'the flight-priced climb clears the deep cave (#7607 stage 3)', `cleared=${r.levelsCleared} — the L22 wall is behind the run`)
+    // #7607 stage 6 — THE HUNTER'S CONVERGENCE IS ANSWERED, NOT OUTRUNNED.
+    // The L23 family (six deaths at 430-455t, every one at the wall corner
+    // after the opening trap+pop): the dodge's 30-tick distance roll cannot
+    // see the hot monsta's 1.2 column track over any drift (stage 4's own
+    // diagnosis — fleeing only chose WHICH corner), and the pilot owned two
+    // answers it never used: pop the riding trapped bubble to free the slot
+    // (three attempts rode it 276+t while the hunter converged), and fire at
+    // the converging hunter — the trap gift, the hot monsta walks INTO the
+    // bubble (trap at ~dx/2.8 vs contact at ~dx/2.3). Planner 2a: seam 1 the
+    // pop owns the dodge while the hunter converges; seam 2 a free slot +
+    // grounded + row alignment inside 130px IS the fire. Measured: the L23
+    // family collapses 6 deaths → 1 (a trap-then-collected residual at
+    // sil=70) and the cave CLEARS at 1366t — the seed-0 run pushes through
+    // to 23 caves and the wall moves to L24 (pulppul×3 + monsta×2: the
+    // pilot traps a pulppul at 644t, the bubble rides to the ceiling while
+    // two hot monsta converge on the wall-pinned airborne pilot — the NEXT
+    // law, gated out here: the slot was already locked and the hunter only
+    // entered 160px once the bubble was unreachable). >= 23 locks the new
+    // ceiling in: the mutant that stubs seam 2 reverts the run to 22 and
+    // dies right here.
+    ok(r.levelsCleared >= 23, 'the answered convergence clears the deep cave (#7607 stage 6)', `cleared=${r.levelsCleared} — the L23 family is behind the run, the wall is L24`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
@@ -867,9 +887,17 @@ console.log('pilot')
     let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
     let gapMax = 0, blubbaLive = false, inAttempt = false
     // #7607 stage 4: the engage wall's OWN signature — a monsta-roster cave
-    // that dies with ZERO pops (the pilot never engaged; the hunter collected
-    // the spawn fall at the shield's expiry tick, six byte-identical retries).
-    let wallDeaths = 0, monstaCave = false, cavePops = 0
+    // that dies with ZERO traps and ZERO pops (the pilot never engaged; the
+    // hunter collected the spawn fall at the shield's expiry tick, six
+    // byte-identical retries). Stage 6 widened the signature to traps: the
+    // run now reaches L24, where the monsta cave dies with one trap (the
+    // pulppul at 644t) and zero pops — engaged, and the death is the NEXT
+    // law's shape (the riding slot + the double convergence), not the
+    // un-answered convergence this pin owns. A cave that dies having never
+    // trapped and never popped is still the wall's signature, and the stage-4
+    // mutant (law 6b stubbed) reverts the run to 6 × monsta@91t zero-trap
+    // zero-pop deaths and dies here.
+    let wallDeaths = 0, monstaCave = false, cavePops = 0, caveTraps = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
         step(gs, inp)
@@ -880,11 +908,11 @@ console.log('pilot')
             // (#7335: the seed-0 run completed the letters once — a pin that
             // only tracked '1up' under-counted the lives played)
             else if (ev.type === 'extend') { if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
-            else if (ev.type === 'death') { deaths++; lives--; inAttempt = false; if (monstaCave && cavePops === 0) wallDeaths++ }
-            else if (ev.type === 'trap' && ev.kind === 'pulppul' && gs.level >= 4) deepPulp++
+            else if (ev.type === 'death') { deaths++; lives--; inAttempt = false; if (monstaCave && cavePops === 0 && caveTraps === 0) wallDeaths++ }
+            else if (ev.type === 'trap') { caveTraps++; if (ev.kind === 'pulppul' && gs.level >= 4) deepPulp++ }
             else if (ev.type === 'pop') cavePops++
             else if (ev.type === 'blubba') blubbaLive = true // the chase owns the rest — the escape promise covers it
-            else if (ev.type === 'level' || ev.type === 'screenReset') { inAttempt = true; blubbaLive = false; monstaCave = gs.enemies.some((e) => e.kind === 'monsta'); cavePops = 0 }
+            else if (ev.type === 'level' || ev.type === 'screenReset') { inAttempt = true; blubbaLive = false; monstaCave = gs.enemies.some((e) => e.kind === 'monsta'); cavePops = 0; caveTraps = 0 }
             else if (ev.type === 'levelClear') inAttempt = false
         }
         const rosterWalkers = gs.enemies.length > 0 && gs.enemies.every((e) => e.state === 'walk')
@@ -1282,6 +1310,8 @@ if (process.argv.includes('--mutate')) {
         ['the clock never prices waiting (#7607)', PLANNER, '&& gs.levelT - gs.progressT >= CFG.stallTicks) {', '&& gs.levelT - gs.progressT >= 1e9) {'],
         ['the climb never prices its flight (#7607)', PLANNER, 'function climbFlightThreat(gs, p, cx) {', 'function climbFlightThreat(gs, p, cx) { return false'],
         ['the fall never prices its landing (#7607)', PLANNER, 'if (!p.onGround && hotThreat) {', 'if (!p.onGround && hotThreat && false) {'],
+        ['the convergence is never answered (#7607)', PLANNER, 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14', 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14 && false'],
+        ['the pop never owns the dodge (#7607)', PLANNER, '            dodgeYields = true', '            dodgeYields = false'],
     ]
     const files = {}
     let died = 0

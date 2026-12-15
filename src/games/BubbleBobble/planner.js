@@ -821,7 +821,52 @@ export function decide(gs, idx = 0) {
         // their row whether or not the landing is still fixable.
         return Math.abs(t.y - p.y) < (falling ? 48 : 24)
     })
-    if (near.length) {
+    // 2a) THE HUNTER'S CONVERGENCE IS ANSWERED, NOT OUTRUNNED (#7607 stage 6).
+    // A hot monsta tracks the pilot's column at monstaSpd (1.2) — over ANY
+    // drift: stage 4's own diagnosis, the dodge's 30-tick distance roll
+    // cannot see the arrival (every candidate survives the horizon, the
+    // hunter rides 1.2 over the 1.1 walk), so fleeing only chose WHICH
+    // corner. The measured L23 family is that corner — six deaths at
+    // 430-455t, every one at the wall (x=8) after the opening trap+pop,
+    // sil 67-278: three attempts never popped the trapped bubble (the slot
+    // lock rode 276+t while the hunter converged), and three popped it then
+    // drift-fled the hot window without ever answering it — grounded on the
+    // hunter's row inside 130px with a FREE slot, the pilot steered at some
+    // nearer zenchan's row instead of firing (engage targets the nearest;
+    // the converging hunter is never nearest while it closes). The pilot
+    // owned two answers and used neither. Seam 1: while the hunter
+    // converges, the pop owns the dodge — the slot must free (the ride is
+    // what locked the trap gift). Seam 2: a free slot + grounded + row
+    // alignment inside fire range IS the trap gift — the hot monsta walks
+    // INTO the bubble (it closes at 1.2 into a 1.6 flight: trap at ~dx/2.8,
+    // contact at ~dx/2.3 pressing — the bubble always connects first), and
+    // the fire preempts the flee. Both seams are gated on the convergence
+    // (hot, !snail, inside 160px): every cave without one keeps its census
+    // line byte-identical (stage 4's lesson — the holds every other cave's
+    // census depends on never move).
+    const hunter = free.find((e) => e.kind === 'monsta' && e.hot && !e.snail && Math.abs(e.x - p.x) < 160)
+    let dodgeYields = false
+    if (hunter) {
+        const slotFree = !gs.bubbles.some((b) => b.owner === p.id)
+        const hd = Math.abs(hunter.x - p.x)
+        if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14
+            && free.every((t) => t === hunter || Math.hypot(t.x - p.x, t.y - p.y) > 60)) {
+            // Seam 2 — the trap gift: fire at the converging hunter. A closer
+            // free enemy inside 60 still owns the dodge (the fire would leave
+            // it free to connect), and the 16px floor keeps the pilot out of
+            // the contact band while it blows.
+            return { left: hunter.x < p.x, right: hunter.x > p.x, up: false, down: false, fire: true }
+        }
+        if (!slotFree && gs.bubbles.some((b) => b.trapped) && near.length) {
+            // Seam 1 — the slot is locked by a riding trapped bubble: the
+            // dodge's flee is what let it ride. Tactic 3 owns the pop from
+            // here; its rollout prices the routes honestly (diedAt → the
+            // survive-longest pick), and the bubble's own escape deadline is
+            // the price the dodge could never see.
+            dodgeYields = true
+        }
+    }
+    if (near.length && !dodgeYields) {
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
             for (const cy2 of [-1, 0, 1]) {
