@@ -516,19 +516,23 @@ const WEAPON_ART = {
         g.rect(35, 28, 10, 28, C.wood)
         g.rect(36, 30, 2, 24, C.woodL)
         g.rect(33, 40, 14, 3, C.iron); g.px(40, 44, C.gold)
-        // hands: right on the grip, left under the bow — glove grammar: a lit
-        // knuckle row, one shadow row under it, finger gaps starting below the
+        // hands anchor the silhouette: each fist overlaps the stock it grips and
+        // a skin thumb bar crosses the wood in front of it, so gun and hands read
+        // as one connected shape instead of floating rects (#7566). Glove grammar
+        // kept: lit knuckle row, one shadow row under it, finger gaps below the
         // knuckles, leather cuff with a highlight pixel at the wrist (#6324)
-        g.rect(24, 34, 14, 18, C.skin); g.frame(24, 34, 14, 18, C.woodD)
-        g.rect(25, 35, 12, 2, SKIN_L)
-        g.rect(25, 37, 12, 1, SKIN_D)
-        g.line(28, 38, 28, 45, C.woodD, 1); g.line(32, 38, 32, 45, C.woodD, 1)
-        g.rect(25, 46, 12, 4, C.iron); g.px(26, 47, C.ironL)
-        g.rect(50, 32, 13, 16, C.skin); g.frame(50, 32, 13, 16, C.woodD)
-        g.rect(51, 33, 11, 2, SKIN_L)
-        g.rect(51, 35, 11, 1, SKIN_D)
-        g.line(54, 36, 54, 42, C.woodD, 1); g.line(58, 36, 58, 42, C.woodD, 1)
-        g.rect(51, 43, 11, 3, C.iron); g.px(52, 44, C.ironL)
+        g.rect(26, 34, 14, 18, C.skin); g.frame(26, 34, 14, 18, C.ink)
+        g.rect(27, 35, 12, 2, SKIN_L)
+        g.rect(27, 37, 12, 1, SKIN_D)
+        g.line(30, 38, 30, 45, C.woodD, 1); g.line(34, 38, 34, 45, C.woodD, 1)
+        g.rect(27, 46, 12, 4, C.iron); g.px(28, 47, C.ironL)
+        g.rect(35, 37, 9, 3, SKIN_L); g.rect(35, 40, 9, 1, SKIN_D)
+        g.rect(44, 28, 13, 16, C.skin); g.frame(44, 28, 13, 16, C.ink)
+        g.rect(45, 29, 11, 2, SKIN_L)
+        g.rect(45, 31, 11, 1, SKIN_D)
+        g.line(48, 32, 48, 38, C.woodD, 1); g.line(52, 32, 52, 38, C.woodD, 1)
+        g.rect(45, 39, 11, 3, C.iron); g.px(46, 40, C.ironL)
+        g.rect(41, 32, 9, 3, SKIN_L); g.rect(41, 35, 9, 1, SKIN_D)
     },
     repeater: (g) => {
         // twin rails, drum magazine, shorter stock
@@ -541,10 +545,13 @@ const WEAPON_ART = {
         g.ell(40, 24, 9, 6, C.iron); g.ring(40, 24, 8, C.ironL)   // drum
         g.rect(34, 30, 12, 26, C.woodD); g.rect(36, 32, 8, 24, C.wood)
         g.rect(34, 38, 12, 3, C.goldD)
-        g.rect(22, 36, 14, 18, C.skin); g.frame(22, 36, 14, 18, C.woodD)
-        g.line(26, 36, 26, 46, C.woodD, 1); g.line(30, 36, 30, 46, C.woodD, 1)
-        g.rect(48, 34, 13, 16, C.skin); g.frame(48, 34, 13, 16, C.woodD)
-        g.line(52, 34, 52, 44, C.woodD, 1)
+        // hands anchor the stock the same way as the crossbow (#7566)
+        g.rect(26, 36, 14, 18, C.skin); g.frame(26, 36, 14, 18, C.ink)
+        g.line(30, 36, 30, 46, C.woodD, 1); g.line(34, 36, 34, 46, C.woodD, 1)
+        g.rect(35, 39, 9, 3, SKIN_L); g.rect(35, 42, 9, 1, SKIN_D)
+        g.rect(42, 34, 13, 16, C.skin); g.frame(42, 34, 13, 16, C.ink)
+        g.line(46, 34, 46, 44, C.woodD, 1)
+        g.rect(38, 37, 9, 3, SKIN_L); g.rect(38, 40, 9, 1, SKIN_D)
     },
     launcher: (g) => {
         // occult tube: iron staves, violet bands, a mouth full of fire
@@ -560,9 +567,10 @@ const WEAPON_ART = {
         g.rect(26, 42, 28, 4, C.violet)
         g.px(31, 38, C.greenL); g.px(40, 38, C.greenL); g.px(49, 38, C.greenL)
         g.rect(22, 26, 6, 14, C.steelD); g.rect(52, 26, 6, 14, C.steelD)
-        g.rect(20, 40, 15, 16, C.skin); g.frame(20, 40, 15, 16, C.woodD)
+        // ink-framed fists: same hand language as the crossbow and repeater (#7566)
+        g.rect(20, 40, 15, 16, C.skin); g.frame(20, 40, 15, 16, C.ink)
         g.line(25, 40, 25, 50, C.woodD, 1)
-        g.rect(46, 42, 14, 14, C.skin); g.frame(46, 42, 14, 14, C.woodD)
+        g.rect(46, 42, 14, 14, C.skin); g.frame(46, 42, 14, 14, C.ink)
         g.line(51, 42, 51, 52, C.woodD, 1)
     },
 }
