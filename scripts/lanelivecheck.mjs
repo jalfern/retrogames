@@ -295,17 +295,27 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
     // call site, so nothing but the three log lines changed behaviour). This
     // runs the REAL functions out of warden.sh with a stubbed fetch, the E
     // section's pattern: verdict engine is lanelive.mjs's own, for real.
+    // Interpreter: zsh where it exists (the warden's production shell); the
+    // CI ubuntu runners have NO zsh (lanecheck F11's first red run proved
+    // it, 2026-12-14), so the harnesses fall back to bash — both extracted
+    // functions parse and behave identically there for these cases (the
+    // missing log path returns from slot_exited before its BSD-stat call),
+    // with ONE shim: bash has no `print`, so a last-argument printf stands
+    // in for the `print -r -- "$GH_COMMENTS"` pipe inside gh_lane_live.
     const mLive = warden.match(/gh_lane_live\(\) \{[\s\S]*?\n {4}\}/);
     const mExit = warden.match(/slot_exited\(\) \{[\s\S]*?\n {4}\}/);
     ok(mLive !== null && mExit !== null, 'F0 both functions extract from warden.sh verbatim');
     if (mLive && mExit) {
+        let fshell = 'zsh';
+        try { execFileSync('zsh', ['-c', 'true'], { stdio: 'ignore' }); } catch { fshell = 'bash'; }
         const dir = mkdtempSync(join(tmpdir(), 'lanelivecheck-rc-'));
-        const harness = join(dir, 'probe.zsh');
+        const harness = join(dir, `probe.${fshell}`);
         writeFileSync(harness, [
-            '#!/bin/zsh',
+            `#!/bin/${fshell}`,
             `LANEL="${lib}"`,
             'GH_COMMENTS="$CASE"',
             'gh_comments() { :; }', // the fetch result rides in $CASE
+            ...(fshell === 'bash' ? ['print() { printf "%s\\n" "${@: -1}"; }'] : []),
             mExit[0],
             mLive[0],
             'gh_lane_live "$1" "$2"',
@@ -316,9 +326,9 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
         // provable death) and every case below rides the record alone
         const missing = join(dir, 'no-such-session.log');
         const run = (lane, cmt) => {
-            const r = spawnSync('zsh', [harness, lane, missing],
+            const r = spawnSync(fshell, [harness, lane, missing],
                 { encoding: 'utf8', env: { ...process.env, CASE: cmt } });
-            return `${(r.stdout || '').trim()}${r.status === 0 ? '' : ` (zsh ${r.status}: ${(r.stderr || '').slice(0, 80)}`}`;
+            return `${(r.stdout || '').trim()}${r.status === 0 ? '' : ` (${fshell} ${r.status}: ${(r.stderr || '').slice(0, 80)}`}`;
         };
         const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString().replace(/\.\d{3}Z$/, 'Z');
         const freshA = JSON.stringify([{ body: 'FORGE (a): checkpoint abc123 — PR in the merge loop', created_at: iso(5 * 60000) }]);
@@ -339,9 +349,9 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
         if (mFetch) {
             const cf = join(dir, 'calls');
             const runFetch = (behavior) => {
-                const h = join(dir, 'fetch.zsh');
+                const h = join(dir, `fetch.${fshell}`);
                 writeFileSync(h, [
-                    '#!/bin/zsh',
+                    `#!/bin/${fshell}`,
                     'GH="test/repo"',
                     `CF="${cf}"`,
                     'rm -f "$CF"',
@@ -353,7 +363,7 @@ section('F. gh_lane_live: dead record is rc 2, closed but named');
                     'if [[ -n "$GH_COMMENTS" ]]; then echo "got:$GH_COMMENTS calls:$(cat $CF)"; else echo "empty:tried=$GH_COMMENTS_TRIED calls:$(cat $CF)"; fi',
                     '',
                 ].join('\n'));
-                const r = spawnSync('zsh', [h], { encoding: 'utf8', timeout: 30000 });
+                const r = spawnSync(fshell, [h], { encoding: 'utf8', timeout: 30000 });
                 return (r.stdout || '').trim();
             };
             ok(runFetch('echo "[]"; return 0') === 'got:[] calls:1', 'F7a a conclusive empty window (`[]`) is kept on the first call — never retried');

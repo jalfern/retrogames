@@ -1121,51 +1121,71 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // again). This extracts the WHOLE holder block out of warden.sh and
     // drives it with fixture pages in gh's real output shape (one JSON
     // array per page, slurped by -rs) through a stubbed gh/sleep/log.
+    // The block runs inside a FUNCTION — as kick_lane does in production —
+    // so its `local` declarations and its fail-closed `return 0` behave
+    // exactly as they do in the warden: END=0 after the call is the
+    // early-return proof, END=1 the fall-through.
+    // Interpreter: zsh where it exists (the warden's production shell —
+    // every lane machine is a Mac); the CI ubuntu runners have NO zsh
+    // (ENOENT — this gate's first red run, 2026-12-14), so the harness
+    // falls back to bash. The block's syntax is common to both, and the
+    // proof target — the jq engine on gh's real page shape — is
+    // interpreter-independent either way.
     {
         const m = warden.match(/local KICKS HOLDER HAGE HQ HQERR HQTRY\n[\s\S]*?\n        fi\n/)
         ok(m !== null, 'F11a the holder block extracts from warden.sh verbatim')
         if (m) {
             const dir = mkdtempSync(join(tmpdir(), 'lanecheck-hq-'))
+            let shell = 'zsh'
+            try { execFileSync('zsh', ['-c', 'true'], { stdio: 'ignore' }) } catch { shell = 'bash' }
+            const say = (json) => (shell === 'zsh' ? `print -r -- '${json}'` : `printf '%s' '${json}'`)
             const iso = (minAgo) => new Date(Date.now() - minAgo * 60000).toISOString().replace(/\.\d{3}Z$/, 'Z')
             // fixture bodies carry no apostrophes — the gh stub embeds them
-            // in single-quoted zsh strings
+            // in single-quoted shell strings
             const held = JSON.stringify([
                 { body: 'WARDEN: pulse line', created_at: iso(60) },
                 { body: 'FORGE (b): claimed 2026-12-14T00:00Z — plan: build it', created_at: iso(10) },
                 { body: 'FORGE (b): checkpoint abc123 — PR in the merge loop', created_at: iso(4) },
             ])
             const runHq = (ghStub) => {
-                const h = join(dir, 'hq.zsh')
+                try { rmSync(join(dir, 'calls')) } catch { /* first run */ }
+                const h = join(dir, `hq.${shell}`)
                 writeFileSync(h, [
-                    '#!/bin/zsh',
+                    `#!/bin/${shell}`,
                     'sleep() { :; }', // the retry backoff is instant under test
                     `GH="test/repo"; n=4321; s=d; LOG_DIR="${dir}"`,
                     'ACTIONS=()',
                     'log() { echo "LOG: $*"; }',
                     'clear_target() { echo "CLEARED"; }',
-                    `gh() { ${ghStub} }`,
-                    'echo "BEFORE"',
+                    // the stub rides on its OWN lines: `gh() { ...stub }` on
+                    // one line lets bash swallow the closing `}` as an
+                    // argument (zsh tolerates it, bash does not — the first
+                    // red run of this gate on a zsh-less runner, 2026-12-14)
+                    'gh() {',
+                    `    ${ghStub}`,
+                    '}',
+                    'hq_case() {',
                     m[0],
-                    // the fail-closed branch ends in `return 0`, which at a
-                    // zsh script top level EXITS — the absent AFTER line is
-                    // the early-return proof, so both outcomes stay observable
-                    'echo "AFTER HQ=[$HQ]"',
+                    '    OUT_HQ="$HQ"; END=1',
+                    '}',
+                    'END=0; OUT_HQ=""',
+                    'hq_case',
+                    'echo "END=$END OUT=[$OUT_HQ]"',
                     '',
                 ].join('\n'))
                 try {
-                    return execFileSync('zsh', [h], { encoding: 'utf8', timeout: 60000 }).trim()
+                    return execFileSync(shell, [h], { encoding: 'utf8', timeout: 60000 }).trim()
                 } catch (e) { return `THREW: ${String(e.stderr || e.message).slice(0, 120)}` }
             }
-            const say = (json) => `print -r -- '${json}'`
             const out = runHq(say(held))
-            ok(/AFTER HQ=\[0 b \d{1,2}\]/.test(out), `F11b a live holder answers the verdict (kicks lane age) on gh-real page shape — got ${out.slice(0, 80)}`)
+            ok(/END=1 OUT=\[0 b \d{1,2}\]/.test(out), `F11b a live holder answers the verdict (kicks lane age) on gh-real page shape — got ${out.slice(0, 80)}`)
             const q = runHq(say('[]'))
-            ok(/AFTER HQ=\[0 - 999\]/.test(q), `F11c a quiet issue answers "- 999" (no holder) — got ${q.slice(0, 80)}`)
+            ok(/END=1 OUT=\[0 - 999\]/.test(q), `F11c a quiet issue answers "- 999" (no holder) — got ${q.slice(0, 80)}`)
             const flap = runHq(`c=$(cat "$LOG_DIR/calls" 2>/dev/null || echo 0); c=$((c+1)); echo $c > "$LOG_DIR/calls"; if (( c == 1 )); then echo "gh: flap" >&2; return 1; fi; ${say(held)}`)
-            ok(/AFTER HQ=\[0 b \d{1,2}\]/.test(flap) && flap.includes('retrying once (#7499)'),
+            ok(/END=1 OUT=\[0 b \d{1,2}\]/.test(flap) && flap.includes('retrying once (#7499)'),
                 `F11d a first-attempt failure recovers on the one retry and says so — got ${flap.slice(0, 100)}`)
             const dead = runHq('echo "gh: Could not resolve host: github.com" >&2; return 1')
-            ok(dead.includes('after 2 tries') && dead.includes('Could not resolve host') && dead.includes('CLEARED') && !dead.includes('AFTER HQ='),
+            ok(dead.includes('END=0') && dead.includes('after 2 tries') && dead.includes('Could not resolve host') && dead.includes('CLEARED'),
                 `F11e a dead gh fails CLOSED after the retry — early return, named reason, cleared target — got ${dead.slice(0, 140)}`)
         }
     }
