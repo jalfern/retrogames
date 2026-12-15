@@ -2,9 +2,9 @@
 
 ## Look page (ART.md Rule 1, #7548 — codified with the look slice, #7572)
 
-- **What the player should remember seeing:** a lone steel knight on a
-  moonlit rampart, a blue sash streaming off his waist, and the plates coming
-  off him hit by hit — until the sash turns the red of his tunic.
+- **What the player should remember seeing:** a lone steel knight — SIR ORRIC —
+  on a moonlit rampart, a blue sash streaming off his waist, and the plates
+  coming off him hit by hit — until the sash turns the red of his tunic.
 - **Technique:** cabinet-scale pixel canvas, but the hero is not a sprite
   sheet: ink-outlined capsule limbs and shaped plate over a joint rig, nine
   clips crossfaded — every stride is drawn, not copied.
@@ -38,6 +38,11 @@
   and a torch flame as light source.
 - **Ours:** the knight, the rampart, the keeper, the bound and the shrike are
   invented here; the bare state is a tunic-clad man, not a borrowed hero.
+  The cast is named in the narrator's voice (#7753 item 5): **SIR ORRIC** the
+  knight, **THE SENTRIES** the spikers' collective (the needle, the bound, the
+  shrike), the keeper by his two forms (THE GATE KEEPER / THE EMBER WITHIN).
+  The knight never names himself — his one cry, the strip's 'MY PLATES!', is
+  first person, and the act banners already carried the sentries' name.
 
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
 scale — our own cast, our own rampart, our own lines (#7417, slices 1–10). The
@@ -669,8 +674,11 @@ npm run lint:armoroptional
   the torch never does (law 1), no RNG is spent, and the bells stay the only
   source of gifts. No candles or secret walls; the original hides more than
   bells.
-- **The cast has no names** — beyond the attract copy, the strip cry, the
-  gift lines and the act banners, the knight and the spikers are silent; the
-  dialogue the issue asks for is unwritten.
+- **The named cast is still mostly silent** — the naming pass (#7753 item 5)
+  gave the knight his name (SIR ORRIC, the attract copy's narrator line) and
+  the spikers their collective (THE SENTRIES — the loop cries already carried
+  it; the look page codifies the roster). What remains unwritten is dialogue:
+  beyond the strip cry, the gift lines and the act banners, the cast has no
+  voice of its own.
 - **Two-player** — untouched (the CPU-opponent default would come with the
   next slice that adds a mode).
