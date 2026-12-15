@@ -5,6 +5,7 @@
 // — one brain, three jobs (the PoP planner's pattern, #7243).
 
 import { CFG } from './sim.js'
+import { ROOM_W } from './levels.js'
 
 const T = CFG.TILE
 
@@ -32,6 +33,18 @@ export function demoInput(d, g) {
     if (gd && (gd.state !== 'patrol' || Math.abs(gd.x - p.x) <= 100)) {
         d.stuckT = 0
         return duelInput(d, g, gd, inp)
+    }
+
+    // stage 4 slice 2: the lair of the shadow — at the exit's room, stand and
+    // let it merge (the rebuild's planner, verbatim): the shadow peels off its
+    // replay and folds back into the prince, and the lair's door answers only
+    // the merged prince. The stuck watchdog is suspended here — a standing
+    // merge is not stuck — and so is any carry-over hop.
+    if (g.level.merge && g.shadow && !g.shadow.dead && !g.merged &&
+        g.room === Math.floor(g.level.exit.c / ROOM_W)) {
+        d.stuckT = 0
+        d.jumpT = 0
+        return inp
     }
 
     inp.right = true

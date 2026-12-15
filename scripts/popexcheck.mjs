@@ -54,11 +54,12 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('six courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN',
-        LEVEL_COUNT === 6 && LEVELS[0].name === 'THE NIGHT COURT' &&
+    ok('seven courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR',
+        LEVEL_COUNT === 7 && LEVELS[0].name === 'THE NIGHT COURT' &&
         LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST' &&
         LEVELS[3].name === 'THE HALL OF GLASS' &&
-        LEVELS[4].name === 'THE SPIKE WALK' && LEVELS[5].name === 'THE BROKEN SPAN')
+        LEVELS[4].name === 'THE SPIKE WALK' && LEVELS[5].name === 'THE BROKEN SPAN' &&
+        LEVELS[6].name === "THE SHADOW'S LAIR")
     ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
         LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
     // the guard glyph obeys the same floor law as P and E — a guard with no
@@ -321,7 +322,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: all six courts on one clock, through the advances, to
+    // the whole run: all seven courts on one clock, through the advances, to
     // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
@@ -337,8 +338,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         return { c, t, visited }
     }
     const r1 = runChain()
-    ok('all six courts fall to the brain on one clock',
-        r1.c.status === 'won' && r1.visited.length === 6, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
+    ok('all seven courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 7, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health, the big flasks carried through the advances',
         r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
@@ -655,10 +656,12 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 
 // ---- 8d. the room-flip chains: stage 3 slice 2 of #7243 ------------------------------
 {
-    // the geometry: every court is two rooms of ROOM_W columns, joined at the
-    // centre doorway — the start in room 0, the exit in the last room
+    // the geometry: courts 0–5 are two rooms of ROOM_W columns, joined at the
+    // centre doorway — the lair is three (stage 4 slice 2: a chase needs
+    // length); the start in room 0, the exit in the last room
     ok('ROOM_W is twenty columns', ROOM_W === 20)
-    ok('every court is two rooms wide', LEVELS.every((l) => l.W === 2 * ROOM_W && l.nRooms === 2))
+    ok('every court is rooms wide — six of two, the lair of three',
+        LEVELS.every((l, i) => l.W === (i === 6 ? 3 : 2) * ROOM_W && l.nRooms === (i === 6 ? 3 : 2)))
     ok('the start stands in room 0 and the exit in the last room',
         LEVELS.every((l) => l.start.c < ROOM_W && l.exit.c >= ROOM_W))
 
@@ -992,6 +995,120 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
             b.p.hp === b.p.maxHP && b.p.maxHP === CFG.startHP && !hasEv(b, 'restart'),
             `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     }
+}
+
+// ---- 8h. the shadow's lair: stage 4 slice 2 of #7243 -------------------------------
+{
+    // the court's parse laws: the lair is flagged, the shadow seeps at its
+    // glyph — and the path is flat BY LAW, because the shadow can neither
+    // jump nor climb: a spike, a ledge or a shaft on its walk row fails at
+    // parse time (a shaft would kill the shadow mid-story and break the
+    // lair's ending). "Steel passes through it" needs no pin: strikeHits
+    // knows only guards, and no code path damages the shadow but its phantom
+    // poison — the law is structural.
+    ok("the lair is the seventh court, flagged for the merge",
+        LEVEL_COUNT === 7 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
+        LEVELS[6].merge === true && LEVELS[6].shadowStart !== null)
+    let shaftThrew = false
+    try { parse({ name: 'BAD', merge: true, rows: ['.', '.S...................', '##########.#########'] }) } catch { shaftThrew = true }
+    ok('a lair with a shaft in its floor row throws', shaftThrew)
+    let spikeThrew = false
+    try { parse({ name: 'BAD', merge: true, rows: ['.', '.S................^.', '####################'] }) } catch { spikeThrew = true }
+    ok('a lair with a spike on its walk row throws', spikeThrew)
+    let ledgeThrew = false
+    try { parse({ name: 'BAD', merge: true, rows: ['.', '.S...............##.', '####################'] }) } catch { ledgeThrew = true }
+    ok('a lair with a ledge on its walk row throws', ledgeThrew)
+    let seepThrew = false
+    try { parse({ name: 'BAD', merge: true, rows: ['.', '...................S', '###################.'] }) } catch { seepThrew = true }
+    ok('a shadow with no floor under it throws', seepThrew)
+
+    // the birth: the shadow seeps in at its glyph, behind the prince, and
+    // every other court has no shadow at all
+    const g = makeGame(6)
+    ok('the shadow seeps in behind the prince',
+        g.shadow !== null && g.shadow.x < g.p.x &&
+        g.shadow.x === LEVELS[6].shadowStart.c * T + T / 2 &&
+        g.shadow.hp === CFG.SHADOW_HP && g.shadow.maxHP === CFG.SHADOW_MAX_HP &&
+        !g.merged && g.hist.length === 0)
+    ok('the other six courts have no shadow', [0, 1, 2, 3, 4, 5].every((i) => makeGame(i).shadow === null))
+
+    // the champion's own run through the lair: the re-enactment never lets
+    // the shadow within merge range before the merge, it never leaves the
+    // ground, the phantom flask is drunk, and the merge folds it away at the
+    // exit threshold — inside the hour
+    const k = makeGame(6)
+    const d = makeDemo()
+    let t = 0, mergedAt = -1, mergeRoom = -1, minGap = Infinity, neverJump = true, drankAt = -1
+    while (k.status === 'play' && t < 6000) {
+        step(k, demoInput(d, k))
+        if (k.shadow && !k.shadow.dead) {
+            if (!k.shadow.onGround) neverJump = false
+            const gap = Math.abs(k.shadow.x - k.p.x)
+            if (!k.merged && gap < minGap) minGap = gap
+        }
+        if (k.merged && mergedAt < 0) { mergedAt = t; mergeRoom = k.room }
+        if (k.pots[0].shadowTaken && drankAt < 0) drankAt = t
+        t++
+    }
+    ok('the brain clears the lair on the merge',
+        k.status === 'clear' && k.merged && k.shadow.dead && k.shadow.dieWhy === 'merge' && hasEv(k, 'merge'),
+        `status=${k.status} merged=${k.merged}`)
+    ok('the merge happens at the lair\'s threshold, inside the hour',
+        mergedAt > 0 && mergedAt < 60 * 60 && mergeRoom === Math.floor(LEVELS[6].exit.c / ROOM_W),
+        `mergedAt=${mergedAt} room=${mergeRoom}`)
+    ok('the lair is walked, not jumped — the shadow never leaves the ground', neverJump)
+    ok('the re-enactment never closes before the merge', minGap >= CFG.MERGE_RANGE,
+        `minGap=${Math.round(minGap)}`)
+    ok('the shadow drinks the phantom flask', drankAt > 0 && k.pots[0].taken && k.pots[0].shadowTaken)
+
+    // the lair's door answers only the merged prince — the story beat is the
+    // mechanic, not decoration
+    const gate = makeGame(6)
+    gate.p.x = gate.level.exit.c * T + T / 2
+    gate.p.y = (gate.level.exit.r + 1) * T
+    run(gate, 5)
+    const barred = gate.status
+    gate.merged = true
+    run(gate, 5)
+    ok("the lair's door is barred until the merge", barred === 'play' && gate.status === 'clear',
+        `barred=${barred} after=${gate.status}`)
+
+    // the touch kills once fully awake — outside the lair (synthetic: the
+    // lair's merge flag off, the shadow placed on the prince's floor, past
+    // its wake) ... and is inert before it wakes
+    const kill = makeGame(6)
+    kill.level = { ...kill.level, merge: false }
+    kill.tick = CFG.SHADOW_DELAY + 90
+    kill.shadow.x = kill.p.x + 20
+    step(kill, {})
+    ok("the awake shadow's touch kills outside the lair",
+        kill.status === 'dying' && kill.p.deathReason === 'shadow' &&
+        hasEv(kill, 'die', (e) => e.why === 'shadow'),
+        `status=${kill.status} why=${kill.p.deathReason}`)
+    const inert = makeGame(6)
+    inert.tick = 100
+    inert.shadow.x = inert.p.x + 20
+    step(inert, {})
+    ok('an un-woken shadow is inert even standing inside the prince',
+        inert.status === 'play' && !inert.merged && !inert.shadow.dead)
+
+    // a death restarts the court with the shadow seeped in again — the merge
+    // is undone, the door barred anew (the rebuild's loadLevel resets it)
+    const reborn = makeGame(6)
+    reborn.merged = true
+    reborn.shadow.dead = true
+    reborn.p.state = 'dying'
+    reborn.status = 'dying'
+    run(reborn, CFG.DYING_TICKS + 2)
+    ok('a death re-seeps the shadow and un-merges the lair',
+        reborn.status === 'play' && !reborn.merged && !reborn.shadow.dead && reborn.hist.length <= 1,
+        `status=${reborn.status} merged=${reborn.merged} hist=${reborn.hist.length}`)
+
+    // the clone carries the shadow and its own replay buffer — a prognosis
+    // must not move the live game's timeline
+    const cl = cloneGame(g)
+    ok('the clone copies the shadow and slices the replay buffer',
+        cl.shadow !== null && cl.shadow !== g.shadow && cl.hist !== g.hist && cl.hist.length === 0)
 }
 
 // ---- 9. the animation system ---------------------------------------------------------------

@@ -70,6 +70,20 @@ export const CFG = {
     DRINK_TICKS: 26,
     FLASK_REACH: 8,        // px of grab slack past the body half-width (rebuild: HW + 8)
     MIRROR_REACH: 24,      // px of glass reach from the mirror's centre (the rebuild's mirrorReach, verbatim)
+    // ---- stage 4 slice 2 of #7243: the shadow (the 1989 rebuild, verbatim) ----
+    // The shadow re-enacts the prince's moves SHADOW_DELAY ticks late on the
+    // same grid; it never jumps and tops out at SHADOW_WALK. Its touch kills
+    // once fully awake (bornAt + delay) — in the lair it never kills: at the
+    // exit threshold it peels off the replay and glides (SHADOW_ASSIST) to
+    // the sheathed prince, and MERGE_RANGE is the touch that folds it back
+    // into him. The phantom flasks ride the rebuild's hearts: one poison
+    // kills it, a red heals it to maxHP.
+    SHADOW_DELAY: 210,     // ticks of replay lag (the rebuild's shadowDelay)
+    SHADOW_WALK: 2.4,      // its top pace (the rebuild's shadowWalk)
+    SHADOW_ASSIST: 6,      // the lair threshold's peel-off glide, px/tick (the rebuild's +6)
+    MERGE_RANGE: 26,       // the merge's touch range (the rebuild's mergeRange, verbatim)
+    SHADOW_HP: 1,          // the rebuild's shadow hearts
+    SHADOW_MAX_HP: 2,
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -115,7 +129,9 @@ export function makeGame(levelIndex = 0, opts = {}) {
         },
         // stage 3 slice 1: the flasks of the court. Each is a copy of its
         // glyph — taken is per-run state, the grid itself is never mutated.
-        pots: level.pots.map((pot) => ({ ...pot, taken: false })),
+        // shadowTaken is the shadow's own drink ledger (stage 4 slice 2: it
+        // drinks even the flasks already taken).
+        pots: level.pots.map((pot) => ({ ...pot, taken: false, shadowTaken: false })),
         // stage 2b: the guard post. A guard is patrol-bound to its post, sees
         // the prince along its own floor, winds up before it swings (the
         // telegraph is the whole lesson) and dies in GUARD_HP strikes.
@@ -131,6 +147,24 @@ export function makeGame(levelIndex = 0, opts = {}) {
             hp: CFG.GUARD_HP,
             dead: false,
         })),
+        // stage 4 slice 2: the shadow of the lair. It seeps in at its glyph,
+        // re-enacts the prince's movement inputs SHADOW_DELAY ticks late
+        // (hist is the replay buffer — reset on every load, deaths included)
+        // and its touch kills once fully awake — in the lair it never kills:
+        // the merge folds it back into the prince and opens the door.
+        hist: [],
+        merged: false,
+        shadow: level.shadowStart ? {
+            x: level.shadowStart.c * CFG.TILE + CFG.TILE / 2,
+            y: (level.shadowStart.r + 1) * CFG.TILE,
+            vx: 0, vy: 0,
+            facing: 1,
+            onGround: true,
+            anim: 'idle', animT: 0,
+            hp: CFG.SHADOW_HP, maxHP: CFG.SHADOW_MAX_HP,
+            dead: false, dieT: 0, dieWhy: '',
+            bornAt: 0,
+        } : null,
         // stage 3 slice 3: the magic mirror fires once per court entry; the
         // rebuild's mirrorUsed — reset on every load (death and advance alike)
         mirrorUsed: false,
@@ -281,6 +315,12 @@ function reloadLevel(g) {
     // is the part that stays yours (a second '+' then lifts it again, as there)
     g.pots = fresh.pots
     g.mirrorUsed = fresh.mirrorUsed   // a death gives the glass back (slice 3)
+    // the shadow seeps in again on every death (stage 4 slice 2): the replay
+    // buffer is empty, the merge is undone, and the lair's door stays barred
+    // until the (new) shadow folds back into the prince
+    g.shadow = fresh.shadow
+    g.hist = fresh.hist
+    g.merged = fresh.merged
     g.status = 'play'
     g.statusT = 0
     g.level = fresh.level
@@ -306,6 +346,10 @@ function advance(g) {
         // pots must not ride along (the rebuild's loadLevel resets them too)
         g.pots = next.pots
         g.mirrorUsed = next.mirrorUsed   // the next court brings its own glass
+        // the next court brings its own shadow — or none at all (stage 4 slice 2)
+        g.shadow = next.shadow
+        g.hist = next.hist
+        g.merged = next.merged
         g.level = next.level
         g.levelIndex = next.levelIndex
         g.W = next.W
@@ -618,6 +662,131 @@ function stepGuard(g, gd) {
     }
 }
 
+// ---- stage 4 slice 2 of #7243: the shadow ------------------------------------
+// The shadow re-enacts the prince's moves late: it replays the movement
+// inputs from SHADOW_DELAY ticks ago on the same grid. It never jumps (it is
+// a coward), it drinks phantom flasks — even the ones already taken — falls
+// and spikes kill it (dormant in the lair, whose floor is flat and whole by
+// law — the first hazard court wakes them), steel passes through it (it is
+// not a strike target: strikeHits knows only guards), and its touch kills
+// once it has fully woken. In the lair the touch never kills: at the exit
+// threshold the shadow peels off the replay and glides to the sheathed
+// prince, and the merge folds it back into him (the rebuild's lair law).
+function shadowKill(g, why) {
+    const s = g.shadow
+    s.dead = true
+    s.dieT = 0
+    s.dieWhy = why
+    g.events.push({ type: 'shadowDown', why })
+}
+
+// the shadow's own body: the prince's collision laws on a body that never
+// jumps — gravity only ever pulls it down, the lair's masonry holds it up
+function moveShadowX(g, s, nx) {
+    if (nx === s.x) return
+    const dx = nx - s.x
+    s.x = nx
+    const t = s.y - CFG.BODY_H + 6
+    const b = s.y - 2
+    const r0 = Math.floor(t / CFG.TILE)
+    const r1 = Math.floor(b / CFG.TILE)
+    if (dx > 0) {
+        const c = Math.floor((s.x + CFG.BODY_W / 2) / CFG.TILE)
+        for (let r = r0; r <= r1; r++) {
+            if (isSolid(g, c, r)) { s.x = c * CFG.TILE - CFG.BODY_W / 2 - 0.01; s.vx = 0; return }
+        }
+    } else {
+        const c = Math.floor((s.x - CFG.BODY_W / 2) / CFG.TILE)
+        for (let r = r0; r <= r1; r++) {
+            if (isSolid(g, c, r)) { s.x = (c + 1) * CFG.TILE + CFG.BODY_W / 2 + 0.01; s.vx = 0; return }
+        }
+    }
+}
+
+function stepShadow(g, inp) {
+    // the replay buffer: every play tick pushes the prince's directional
+    // input; the shadow reads the entry SHADOW_DELAY ticks old. The buffer is
+    // not fed through dying/clear — every load resets it anyway.
+    g.hist.push({ left: !!inp.left, right: !!inp.right })
+    if (g.hist.length > CFG.SHADOW_DELAY + 400) g.hist.splice(0, g.hist.length - CFG.SHADOW_DELAY - 400)
+    const s = g.shadow
+    if (!s || g.status !== 'play') return
+    if (s.dead) { s.dieT++; return }
+
+    const replay = g.hist[g.hist.length - 1 - CFG.SHADOW_DELAY]
+    const dirIn = replay ? (replay.right ? 1 : 0) - (replay.left ? 1 : 0) : 0
+    if (dirIn !== 0) {
+        s.facing = dirIn
+        if (Math.abs(s.vx) < CFG.SHADOW_WALK) s.vx = clamp(s.vx + CFG.RUN_ACCEL * dirIn, -CFG.SHADOW_WALK, CFG.SHADOW_WALK)
+        else s.vx = sign(s.vx) * Math.max(CFG.SHADOW_WALK, Math.abs(s.vx) - CFG.FRICTION)
+    } else if (s.onGround) {
+        s.vx = Math.abs(s.vx) < CFG.FRICTION ? 0 : s.vx - CFG.FRICTION * sign(s.vx)
+    }
+    moveShadowX(g, s, s.x + s.vx)
+    // gravity — the shadow never jumps, so it only ever falls
+    s.vy = Math.min(s.vy + CFG.GRAV, CFG.VMAX_FALL)
+    s.onGround = false
+    s.y += s.vy
+    const l = s.x - CFG.BODY_W / 2 + 3
+    const r = s.x + CFG.BODY_W / 2 - 3
+    if (s.vy > 0) {
+        const row = Math.floor(s.y / CFG.TILE)
+        for (let c = Math.floor(l / CFG.TILE); c <= Math.floor(r / CFG.TILE); c++) {
+            if (isSolid(g, c, row)) { s.y = row * CFG.TILE - 0.01; s.vy = 0; s.onGround = true; break }
+        }
+    }
+    // the void law on its own feet: a fall is its death (dormant in the lair)
+    if (s.y > g.H * CFG.TILE + 64) { shadowKill(g, 'fall'); return }
+
+    // phantom flasks: the shadow drinks even the ones already taken (the
+    // rebuild's law) — the lair's red is its heal; a future court's blue is
+    // its death, not yours
+    const stand = Math.floor(s.y / CFG.TILE)
+    for (const pot of g.pots) {
+        if (pot.shadowTaken) continue
+        if (Math.abs(s.x - (pot.c + 0.5) * CFG.TILE) < CFG.BODY_W / 2 + CFG.FLASK_REACH &&
+            Math.abs(stand - pot.r) <= 1) {
+            pot.shadowTaken = true
+            g.events.push({ type: 'shadowDrink', kind: pot.type })
+            if (pot.type === 'b') { s.hp -= 1; if (s.hp <= 0) { shadowKill(g, 'poison'); return } }
+            else if (pot.type === 'r' || pot.type === '+') s.hp = Math.min(s.maxHP, s.hp + 1)
+        }
+    }
+    // its own hazards: standing on spikes kills it (dormant in the lair)
+    if (s.onGround) {
+        const fc = Math.floor(s.x / CFG.TILE)
+        if (g.level.solid[stand * g.W + fc] === 2) { shadowKill(g, 'spikes'); return }
+    }
+
+    // the gait — the prince's clip vocabulary, read off its own pace
+    s.animT++
+    if (s.onGround) s.anim = Math.abs(s.vx) > 0.2 ? (Math.abs(s.vx) > 2.2 ? 'run' : 'walk') : 'idle'
+    else s.anim = s.vy < 0 ? 'jump' : 'fall'
+
+    // the lair threshold: the shadow peels off the replay and glides to the
+    // sheathed prince — a shadow does not obey stone (the glide ignores the
+    // masonry; the rebuild's +6)
+    const p = g.p
+    if (g.level.merge && g.room === Math.floor(g.level.exit.c / ROOM_W)) {
+        s.x += sign(p.x - s.x) * CFG.SHADOW_ASSIST
+    }
+    // the touch: death — or, in the lair, the merge that ends the court. Only
+    // once fully awake (bornAt + delay): a freshly seeped-in shadow is inert
+    // even standing inside the prince.
+    if (g.tick > s.bornAt + CFG.SHADOW_DELAY &&
+        Math.abs(s.x - p.x) < CFG.MERGE_RANGE && Math.abs(s.y - p.y) < CFG.TILE) {
+        if (g.level.merge) {
+            s.dead = true
+            s.dieT = 0
+            s.dieWhy = 'merge'
+            g.merged = true
+            g.events.push({ type: 'merge' })
+        } else if (p.state !== 'dying') {
+            die(g, 'shadow')
+        }
+    }
+}
+
 // the prince's swing, resolved inside stepAirOrGround's tick: the hit window
 // is STRIKE_HIT0..STRIKE_HIT1 elapsed ticks, one guard per swing (the old
 // module's atkHitDone), and a downed guard stays down.
@@ -799,8 +968,14 @@ export function step(g, inp = {}) {
         }
     }
 
-    // the exit door: reach it on foot and the court is cleared
-    if (g.status === 'play' && p.state !== 'dying') {
+    // stage 4 slice 2: the shadow thinks after the prince and the guards —
+    // it re-enacts them, so it must see their latest tick first
+    stepShadow(g, inp)
+
+    // the exit door: reach it on foot and the court is cleared — in the lair
+    // the door answers only the merged prince (stage 4 slice 2): the story
+    // beat is the mechanic, not decoration
+    if (g.status === 'play' && p.state !== 'dying' && !(g.level.merge && !g.merged)) {
         const ec = g.level.exit.c
         const er = g.level.exit.r
         const l = p.x - CFG.BODY_W / 2
@@ -827,17 +1002,19 @@ export function clockText(g) {
 
 export function stateHash(g) {
     const p = g.p
-    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}`
+    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}`
     let h = 5381
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
     return h >>> 0
 }
 
 // deep enough for the DebugKit's prognosis: the level grid is shared (never
-// mutated), the prince, the guards, the flasks and the clock are copied, events
-// are dropped. The pots are copied per-run — a prognosis must not drink them.
+// mutated), the prince, the guards, the flasks, the shadow and the clock are
+// copied, events are dropped. The pots are copied per-run — a prognosis must
+// not drink them — and the shadow's replay buffer is sliced, not shared (the
+// prognosis pushes every tick; the live game's timeline must not move).
 export function cloneGame(g) {
-    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), pots: g.pots.map((pot) => ({ ...pot })), events: [] }
+    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), pots: g.pots.map((pot) => ({ ...pot })), shadow: g.shadow ? { ...g.shadow } : null, hist: g.hist.slice(), events: [] }
 }
 
 export { LEVELS }
