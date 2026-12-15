@@ -187,6 +187,24 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
   ok(near(g.player.vx, e2.top, 1e-9), 'law/tern: the cap pins the jet at exactly top speed')
 }
 {
+  // PHOENIX, era 3: the fastest craft — the cap pins it exactly (v_ss would be
+  // ~11.6, the cap is 5.4), and it gets there fast, but the drag inversion
+  // means it carries MORE inertia than the jet: a different feel, not era II
+  // with bigger numbers.
+  const g = makeGame({ seed: 30 })
+  quiet(g)
+  g.era = 3
+  const e3 = ERAS[3]
+  let t90 = -1
+  for (let i = 0; i < 240; i++) {
+    step(g, { right: true })
+    if (t90 < 0 && g.player.vx >= 0.9 * e3.top) t90 = i + 1
+  }
+  ok(t90 > 5 && t90 <= 40, `law/phoenix: fast — 90% of top speed in ${t90} ticks (band 5..40)`)
+  ok(near(g.player.vx, e3.top, 1e-9), 'law/phoenix: the cap pins the phoenix at exactly top speed')
+  ok(e3.top > ERAS[2].top, 'law/order: the phoenix outflies the jet')
+}
+{
   // decay: release the stick — the biplane drifts to a stop (half-life ~15),
   // the jet holds its line (slick: ~46)
   const decay = (era, v0) => {
@@ -203,25 +221,38 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
   }
   const h1 = decay(1, 1.5)
   const h2 = decay(2, 3.0)
+  const h3 = decay(3, 4.5)
   ok(h1 >= 12 && h1 <= 19, `law/canary: release drift — speed halves in ${h1} ticks (band 12..19)`)
   ok(h2 >= 40 && h2 <= 55, `law/tern: slick drag — speed halves in ${h2} ticks (band 40..55)`)
   ok(h2 > h1, 'law/order: the jet holds its speed longer than the biplane')
+  ok(h3 >= 25 && h3 <= 40, `law/phoenix: release drift — speed halves in ${h3} ticks (band 25..40)`)
+  ok(h3 < h2, 'law/order: the phoenix does NOT hold its speed like the jet — the drag inversion is real on the wire')
 }
 {
   // The ERAS table itself — the ordering IS the design (heavy biplane, slick
-  // fast jet with the sharper weapon). Pin every clause.
-  const [e1, e2] = [ERAS[1], ERAS[2]]
+  // fast jet with the sharper weapon, then the PHOENIX: fastest and hottest,
+  // but NOT slicker — the alien drive carries more inertia than the jet's).
+  // Pin every clause, drag inversion included.
+  const [e1, e2, e3] = [ERAS[1], ERAS[2], ERAS[3]]
   ok(e2.thrust > e1.thrust, 'eras table: the jet thrusts harder')
   ok(e2.top > e1.top, 'eras table: the jet flies faster')
   ok(e2.drag > e1.drag, 'eras table: the jet is slicker (keeps more speed per tick)')
   ok(e2.fireEvery < e1.fireEvery, 'eras table: the jet fires faster')
   ok(e2.boltSpeed > e1.boltSpeed && e2.boltLife > e1.boltLife, 'eras table: the jet bolts are faster and live longer')
   ok(e2.hornetSpeed > e1.hornetSpeed && e2.hornetDive > e1.hornetDive, 'eras table: era II hornets are faster and dive harder')
-  ok(e1.craft === 'CANARY' && e2.craft === 'TERN' && e1.name === 'THE CANOPY YEARS' && e2.name === 'THE MACH YEARS', 'eras table: the cast and the era names')
+  ok(e3.thrust > e2.thrust, 'eras table: the phoenix thrusts harder than the jet')
+  ok(e3.top > e2.top, 'eras table: the phoenix flies faster than the jet')
+  ok(e3.drag < e2.drag, 'eras table: the phoenix is NOT slicker than the jet — more inertia, a different feel (the intentional drag inversion)')
+  ok(e3.fireEvery < e2.fireEvery, 'eras table: the phoenix fires faster than the jet')
+  ok(e3.boltSpeed > e2.boltSpeed && e3.boltLife > e2.boltLife, 'eras table: the phoenix bolts are faster and live longer')
+  ok(e3.hornetSpeed > e2.hornetSpeed && e3.hornetDive > e2.hornetDive, 'eras table: era III hornets are faster and dive harder')
+  ok(e1.craft === 'CANARY' && e2.craft === 'TERN' && e3.craft === 'PHOENIX' &&
+     e1.name === 'THE CANOPY YEARS' && e2.name === 'THE MACH YEARS' && e3.name === 'THE PHOENIX YEARS',
+     'eras table: the cast and the era names')
 }
 {
   // fire cadence: 96 ticks of held FIRE — era 1 fires at 1+16k (6 bolts),
-  // era 2 at 1+7k (14 bolts). Exact counts, both eras.
+  // era 2 at 1+7k (14 bolts), era 3 at 1+5k (20 bolts). Exact counts, all eras.
   const shots = (era) => {
     const g = makeGame({ seed: 25 })
     quiet(g)
@@ -236,9 +267,11 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
   }
   const s1 = shots(1)
   const s2 = shots(2)
+  const s3 = shots(3)
   ok(s1 === 6, `cadence/canary: 6 bolts in 96 ticks (every ${ERAS[1].fireEvery})`)
   ok(s2 === 14, `cadence/tern: 14 bolts in 96 ticks (every ${ERAS[2].fireEvery})`)
-  ok(s2 > s1, 'cadence: the era II weapon out-rates the era I weapon')
+  ok(s3 === 20, `cadence/phoenix: 20 bolts in 96 ticks (every ${ERAS[3].fireEvery})`)
+  ok(s2 > s1 && s3 > s2, 'cadence: each era out-rates the weapon before it')
 }
 {
   // bolt life: a bolt expires and is removed
@@ -284,8 +317,8 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
 
 // ------------------------------------------------ the win, seeds 0-4 ----
 {
-  // The bot IS the win proof: every seed clears wave one, takes the ring, and
-  // lives in era II — with at most one death per seed.
+  // The bot IS the win proof: every seed clears wave one, takes both rings,
+  // and lives in era III — with at most two deaths per seed.
   let allWon = true
   let allClean = true
   const lines = []
@@ -295,7 +328,7 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
     let deathsAtHop = -1
     let inBounds = true
     let capHeld = true
-    for (let i = 0; i < 3600 && !g.end; i++) {
+    for (let i = 0; i < 5400 && !g.end; i++) {
       step(g, plan(g))
       if (g.won && tickAtWon < 0) { tickAtWon = g.tick; deathsAtHop = g.stats.deaths }
       if (i % 15 === 0) {
@@ -308,19 +341,20 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
       }
       g.events.length = 0
     }
-    // The win is the arc: wave one cleared, ring taken, era II reached with a
-    // clean run to the hop (<=1 death) and 2 seconds lived in the new era.
-    // Era II escalation is allowed to eventually overwhelm the bot — that is
-    // the game; the slice's proof ends at surviving the hop.
-    const won = g.won && g.era === 2 && g.stats.transforms === 1 && g.stats.ticksEra2 >= 120
-    const clean = deathsAtHop >= 0 && deathsAtHop <= 1
+    // The win is the arc: wave one cleared, both rings taken, era III (the
+    // PHOENIX) reached with a clean-ish run to the hop (<=2 deaths) and 2
+    // seconds lived in the new era. Era III escalation is allowed to
+    // eventually overwhelm the bot — that is the game; the proof ends at
+    // surviving the second hop.
+    const won = g.won && g.era === 3 && g.stats.transforms === 2 && g.stats.ticksEra3 >= 120
+    const clean = deathsAtHop >= 0 && deathsAtHop <= 2
     if (!won) allWon = false
     if (!clean) allClean = false
     if (!inBounds || !capHeld) allClean = false
     lines.push(`seed ${seed}: won=${won} hop@${tickAtWon} deaths@hop=${deathsAtHop} deaths=${g.stats.deaths} kills=${g.stats.kills} score=${g.score}`)
   }
-  ok(allWon, `win: the bot reaches era II on seeds 0-4 — ${lines.join(' | ')}`)
-  ok(allClean, 'win: a clean run to the hop (<=1 death), bounds and dive caps hold throughout')
+  ok(allWon, `win: the bot reaches era III on seeds 0-4 — ${lines.join(' | ')}`)
+  ok(allClean, 'win: a clean run to the hop (<=2 deaths), bounds and dive caps hold throughout')
 }
 
 // ---------------------------------------------------- wave escalation ----
@@ -329,6 +363,86 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
     'waves: the count climbs 2,3,4,... capped at 6')
   ok(hornetSpeed(1, 1) === 0.9 && near(hornetSpeed(3, 1), 1.02, 1e-9) && hornetSpeed(1, 2) === 1.25 && hornetSpeed(20, 1) === 1.7,
     'waves: scouts are faster per wave and per era, capped at 1.7')
+}
+
+// ------------------------- the second ring, the era-III hop (#7476 #1) ----
+{
+  // The second CHRONO RING reopens once era II is held AND a wave clear brings
+  // the wave to 4 — not before. Both directions, on the scripted-kill fixture.
+  const ringFixture = (wave) => {
+    const g = makeGame({ seed: 40 })
+    quiet(g)
+    g.era = 2
+    g.ringSpent = true
+    g.ring2Spent = false
+    g.ring = null
+    g.spawnQueue = 0
+    g.spawnCd = 99999
+    g.hornets = []
+    g.wave = wave
+    g.player.x = 100
+    g.player.y = 100
+    g.player.heading = 0
+    g.player.vx = 0
+    g.player.vy = 0
+    g.player.invuln = 999999
+    g.hornets.push({ id: 50, x: 155, y: 100, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 })
+    step(g, { a: true })
+    for (let i = 0; i < 13; i++) step(g, {})
+    return g
+  }
+  const early = ringFixture(2)
+  ok(early.wave === 3 && early.ring === null, 'ring2: a wave clear below wave 4 leaves the second ring shut')
+  const late = ringFixture(3)
+  ok(late.wave === 4 && late.ring !== null, 'ring2: era II + wave 4 cleared — the CHRONO RING reopens')
+
+  // The era-2 -> 3 hop: flown through, it pays the hop bonus, locks the second
+  // ring, sets `won` (era III IS the win) and fires the transform.
+  const scoreBefore = late.score
+  late.player.x = late.ring.x
+  late.player.y = late.ring.y
+  step(late, {})
+  ok(late.era === 3 && late.won && late.ring2Spent && late.ring === null && late.stats.transforms === 1,
+    'hop2: the second ring transforms into era III — won, ring2 spent (transforms 1 from this era-II fixture; the full-run proof pins 2)')
+  ok(late.score === scoreBefore + HOP_BONUS, `hop2: the second hop pays ${HOP_BONUS}`)
+  ok(late.events.some((e) => e.t === 'transform' && e.era === 3), 'hop2: the transform event carries era 3')
+}
+
+// ------------------------------------------- scout expiry (#7476 #1) ----
+{
+  // The torus has no edges: without a break-off a surviving charger or saucer
+  // could hold a wave open forever — the seed-0 stalemate. Every scout now
+  // carries a life (derived from its id, never from the rng stream) and leaves
+  // the field when it runs out; an empty field clears the wave just like a
+  // kill does. The win proof above (all five seeds reach era III) is the
+  // behavioral proof the stall is gone.
+  const g = makeGame({ seed: 42 })
+  quiet(g)
+  g.era = 2
+  g.wave = 2
+  g.spawnQueue = 0
+  g.spawnCd = 99999
+  g.hornets = []
+  g.player.invuln = 999999
+  g.hornets.push({ id: 70, kind: 'hornet', x: 300, y: 200, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0, life: 3 })
+  step(g, {})
+  step(g, {})
+  ok(g.hornets.length === 1 && !g.events.some((e) => e.t === 'scoutLeave'), 'scout: alive while its life remains')
+  step(g, {})
+  ok(g.hornets.length === 0 && g.events.some((e) => e.t === 'scoutLeave'), 'scout: the break-off — a scout whose life ran out leaves the field')
+  ok(g.wave === 3, 'scout: the break-off empties the field, so the wave law is the same as a kill — the next wave forms')
+
+  // life === undefined means no expiry: the fixture hornets of the older pins
+  // (no life field) stay immortal, and the spawn path never draws rng for life.
+  const gu = makeGame({ seed: 43 })
+  quiet(gu)
+  gu.spawnQueue = 0
+  gu.spawnCd = 99999
+  gu.hornets = []
+  gu.player.invuln = 999999
+  gu.hornets.push({ id: 71, kind: 'hornet', x: 300, y: 200, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 })
+  for (let i = 0; i < 10; i++) step(gu, {})
+  ok(gu.hornets.length === 1, 'scout: no life field means no expiry — fixture hornets stay immortal')
 }
 
 // --------------------------------------------- the scout roster + entry ----
@@ -463,7 +577,7 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
   g.player.x = g.ring.x
   g.player.y = g.ring.y
   step(g, {})
-  ok(g.era === 2 && g.won && g.ringSpent && g.ring === null && g.score === KILL_SCORE + WAVE_BONUS + HOP_BONUS, `score: the hop pays ${HOP_BONUS} — era II, won, ring spent`)
+  ok(g.era === 2 && !g.won && g.ringSpent && g.ring === null && g.score === KILL_SCORE + WAVE_BONUS + HOP_BONUS, `score: the hop pays ${HOP_BONUS} — era II, ring spent, not yet won (era III is the win)`)
   ok(g.events.some((e) => e.t === 'transform'), 'score: the hop fires the transform event')
 }
 
@@ -624,11 +738,15 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
 // The recipe behind the loop engine (#7476 item 4): pure numbers, pinned here
 // so a louder or non-finite recipe fails at the gate, not at the speaker.
 {
-  ok(ENGINE_LAWS[1] && ENGINE_LAWS[2] && !ENGINE_LAWS[0], 'engine: both eras own a law, slot 0 unused')
+  ok(ENGINE_LAWS[1] && ENGINE_LAWS[2] && ENGINE_LAWS[3] && !ENGINE_LAWS[0],
+    'engine: all three eras own a law, slot 0 unused')
   const a = ENGINE_LAWS[1]
   const b = ENGINE_LAWS[2]
+  const c = ENGINE_LAWS[3]
   ok(a.f0 < b.f0 && a.cut0 < b.cut0 && a.wobbleHz < b.wobbleHz,
     'engine: the jet rides higher, brighter and faster-churning than the prop')
+  ok(c.f0 > b.f0 && c.cut0 > b.cut0 && c.wobbleHz > b.wobbleHz,
+    'engine: the phoenix burns above the jet — era III is audible, not just painted')
 
   // the ratio axis — the one thing the whole voice rides
   ok(speedRatio(0, 0, 100) === 0, 'engine: ratio is 0 at rest')
@@ -640,7 +758,7 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
   // caller's frame loop (the #3300 lesson), so every field must stay finite
   // across the whole input space, inside the gain ceiling.
   let finite = true
-  for (const law of [a, b]) {
+  for (const law of [a, b, c]) {
     for (let r = 0; r <= 1.0001; r += 0.05) {
       for (let t = 0; t < 3; t += 0.07) {
         for (const duck of [0, DUCK_TICKS]) {
@@ -669,16 +787,19 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
 
   // the blade-pass wobble never exceeds the law's amplitude
   let wob = true
-  for (const law of [a, b]) {
+  for (const law of [a, b, c]) {
     for (let t = 0; t < 2; t += 0.013) {
       if (Math.abs(engineVoice(law, t, 0.7, 0).cents) > law.wobble + 1e-9) wob = false
     }
   }
   ok(wob, 'engine: the wobble stays inside the law')
 
-  // the transform is audible: era II steps the pitch up at equal speed
+  // the transform is audible: era II steps the pitch up at equal speed, and
+  // era III steps it up again
   ok(engineVoice(b, 0.3, 0.5, 0).freq > engineVoice(a, 0.3, 0.5, 0).freq,
     'engine: the hop steps the pitch up — era II is audible, not just painted')
+  ok(engineVoice(c, 0.3, 0.5, 0).freq > engineVoice(b, 0.3, 0.5, 0).freq,
+    'engine: era III steps the pitch up again')
 }
 
 // shell wiring pin — the numbers above are only a recipe if the shell plays them

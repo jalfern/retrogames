@@ -18,11 +18,15 @@ export const ENGINE_MAX_GAIN = 0.05
 //   wobble/wobbleHz  blade-pass detune wobble (cents) — the prop's churn;
 //                 the jet keeps a faint one, its compressor never quite still
 // CANOPY YEARS is low and dark (a grass-fire prop); MACH YEARS rides higher
-// and brighter (the stratosphere howls).
+// and brighter (the stratosphere howls); PHOENIX YEARS burns above both.
 export const ENGINE_LAWS = [
   null, // eras are 1-based, like ERAS
   { f0: 62, fSpan: 46, cut0: 460, cutSpan: 640, g0: 0.028, gSpan: 0.020, wobble: 6, wobbleHz: 4.2 },
   { f0: 120, fSpan: 92, cut0: 1250, cutSpan: 1550, g0: 0.024, gSpan: 0.022, wobble: 2, wobbleHz: 6.5 },
+  // PHOENIX YEARS (#7476 #1): the phoenix does not so much fly as burn — the
+  // bed rides higher and brighter than the jet's, with a combustion churn
+  // wobble between the prop's and the jet's (it is not a blade, it is fire).
+  { f0: 160, fSpan: 110, cut0: 1500, cutSpan: 1700, g0: 0.026, gSpan: 0.022, wobble: 4, wobbleHz: 7.5 },
 ]
 
 // A shot ducks the bed for this many ticks (~83 ms at 60 Hz) — enough for the

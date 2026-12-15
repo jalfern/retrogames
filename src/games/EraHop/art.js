@@ -70,11 +70,13 @@ const CLOUDS = (() => {
 
 // ------------------------------------------------- the era backdrops ----
 // #7476 item 3: one painted stage per era, the way the cabinet's painted
-// stages were the memory. Each era gets a cached parallax layer, 2W wide so
-// the drift wraps seamlessly (a W-wide window is always drawn from [off,
+// stages were the memory. Eras I and II get a cached parallax layer, 2W wide
+// so the drift wraps seamlessly (a W-wide window is always drawn from [off,
 // off+W) inside it). Built lazily on first paint, seeded, never rng-fed by
 // the sim. CANOPY YEARS: dusk over ridge and crop field. MACH YEARS:
 // stratosphere night — crescent moon, cirrus, the city grid far below.
+// PHOENIX YEARS (#7476 #1): molten dawn with rising embers — pure procedural,
+// no cached layer; the embers ARE the parallax.
 let canopyLayer = null
 let machLayer = null
 
@@ -190,7 +192,7 @@ function drawEraSky(ctx, era, tick) {
       ctx.fillRect(cx + 6, c.y - 2, c.w - 14, 2)
       ctx.fillRect(cx + 4, c.y + 3, c.w - 10, 2)
     }
-  } else {
+  } else if (era === 2) {
     // THE MACH YEARS: stratosphere night — near-black overhead, a crescent
     // moon, cirrus and the city grid sliding below, contrails overhead.
     const grad = ctx.createLinearGradient(0, 0, 0, H)
@@ -229,6 +231,47 @@ function drawEraSky(ctx, era, tick) {
     const tx = (tick * 0.35) % (W + 40) - 20
     ctx.fillStyle = tick % 30 < 15 ? '#f04030' : '#581810'
     ctx.fillRect(tx | 0, H - 34, 2, 1)
+  } else {
+    // THE PHOENIX YEARS (#7476 #1): dawn after the burn — the mach-years sky
+    // cooled into a molten morning: maroon overhead, a risen sun eating the
+    // horizon, embers climbing. No cached layer: pure procedural, cheap.
+    const grad = ctx.createLinearGradient(0, 0, 0, H)
+    grad.addColorStop(0, '#14060e')
+    grad.addColorStop(0.5, '#38101c')
+    grad.addColorStop(0.78, '#802818')
+    grad.addColorStop(1, '#d86018')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, W, H)
+    // the last night stars — only the high ones, fading with the dawn
+    for (const st of STARS) {
+      if (st.y > H * 0.45) continue
+      const a = st.b * 0.5 * (0.55 + 0.45 * Math.sin((tick + st.ph) * 0.045))
+      ctx.fillStyle = `rgba(240,220,200,${a.toFixed(3)})`
+      ctx.fillRect(st.x | 0, st.y | 0, 1, 1)
+    }
+    // the risen sun: a bright disc with scan gaps, hotter than era I's sun —
+    // this one is up, not going down
+    const sx = 96, sy = H - 46
+    ctx.fillStyle = 'rgba(248,160,48,0.25)'
+    ctx.beginPath()
+    ctx.arc(sx, sy, 26, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#f8d030'
+    ctx.beginPath()
+    ctx.arc(sx, sy, 14, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#802818'
+    ctx.fillRect(sx - 15, sy + 4, 30, 2)
+    ctx.fillRect(sx - 15, sy + 9, 30, 2)
+    // embers rising — the era's signature: deterministic motes climbing and
+    // flickering out, wrapping like everything else on the sky
+    for (let i = 0; i < 14; i++) {
+      const ex = (i * 53 + 17) % W
+      const ey = H - ((tick * (0.3 + (i % 3) * 0.14) + i * 37) % (H + 20))
+      const fl = 0.4 + 0.6 * Math.abs(Math.sin((tick + i * 11) * 0.09))
+      ctx.fillStyle = `rgba(248,140,48,${(fl * 0.7).toFixed(3)})`
+      ctx.fillRect(ex, ey | 0, 1 + (i % 2), 1)
+    }
   }
 }
 
@@ -380,6 +423,51 @@ export function drawTern(ctx, x, y, heading, tick, invuln) {
   ctx.fillStyle = 'rgba(248,160,64,0.25)'
   ctx.fillRect(-15, -1, 4, 1)
   ctx.fillRect(-15, 0, 4, 1)
+  ctx.restore()
+}
+
+// PHOENIX, era 3 (#7476 #1): the fastest craft, and it looks it — gold airframe
+// over a crimson edge, a burning throat and a long ember wake. The jet was
+// silver and clean; the phoenix is fire given wings.
+export function drawPhoenix(ctx, x, y, heading, tick, invuln) {
+  if (invuln && tick % 8 < 4) return
+  ctx.save()
+  ctx.translate(Math.round(x), Math.round(y))
+  ctx.rotate(heading)
+  // swept wings — gold with a crimson leading edge
+  ctx.fillStyle = '#f8c840'
+  ctx.beginPath()
+  ctx.moveTo(9, 0)
+  ctx.lineTo(-7, -10)
+  ctx.lineTo(-4, 0)
+  ctx.lineTo(-7, 10)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(200,48,24,0.8)'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(9, 0)
+  ctx.lineTo(-7, -10)
+  ctx.moveTo(9, 0)
+  ctx.lineTo(-7, 10)
+  ctx.stroke()
+  // spine + canopy
+  ctx.fillStyle = '#f8e070'
+  ctx.fillRect(-9, -1, 17, 2)
+  ctx.fillStyle = '#fff8d8'
+  ctx.fillRect(2, -1, 3, 2)
+  // engine: a burning throat and an ember wake — the phoenix does not so
+  // much fly as burn
+  const f = 0.7 + 0.3 * Math.sin(tick * 0.62)
+  ctx.fillStyle = `rgba(248,96,32,${f.toFixed(3)})`
+  ctx.fillRect(-13, -3, 4, 6)
+  ctx.fillStyle = `rgba(255,224,96,${(f * 0.95).toFixed(3)})`
+  ctx.fillRect(-12, -2, 3, 4)
+  ctx.fillStyle = `rgba(248,96,32,${(f * 0.4).toFixed(3)})`
+  ctx.fillRect(-19, -2, 6, 1)
+  ctx.fillRect(-18, 1, 5, 1)
+  ctx.fillStyle = 'rgba(200,48,24,0.3)'
+  ctx.fillRect(-23, 0, 4, 1)
   ctx.restore()
 }
 
@@ -559,7 +647,7 @@ export function drawRing(ctx, x, y, t) {
 export function drawBoom(ctx, x, y, age, era) {
   const r = 2 + age * 1.3
   const a = Math.max(0, 1 - age / 12)
-  ctx.strokeStyle = era === 2 ? `rgba(88,216,240,${a.toFixed(3)})` : `rgba(248,208,48,${a.toFixed(3)})`
+  ctx.strokeStyle = era === 3 ? `rgba(248,112,64,${a.toFixed(3)})` : era === 2 ? `rgba(88,216,240,${a.toFixed(3)})` : `rgba(248,208,48,${a.toFixed(3)})`
   ctx.lineWidth = 1.5
   ctx.beginPath()
   for (let i = 0; i < 16; i++) {
@@ -585,10 +673,10 @@ export function paintHud(ctx, s, hop) {
   text5(ctx, `SCORE ${String(s.score).padStart(6, '0')}`, 84, 5, '#f8f8f8', 1)
   // lives as little x-marks after the score
   for (let i = 0; i < s.lives; i++) {
-    text5(ctx, 'x', 84 + 72 + i * 8, 5, s.era === 2 ? '#58d8f0' : '#e8d8a8', 1)
+    text5(ctx, 'x', 84 + 72 + i * 8, 5, s.era === 3 ? '#f87040' : s.era === 2 ? '#58d8f0' : '#e8d8a8', 1)
   }
-  let eraTxt = s.era === 2 ? 'ERA II' : 'ERA I'
-  let eraCol = s.era === 2 ? '#58d8f0' : '#f8d030'
+  let eraTxt = s.era === 3 ? 'ERA III' : s.era === 2 ? 'ERA II' : 'ERA I'
+  let eraCol = s.era === 3 ? '#f87040' : s.era === 2 ? '#58d8f0' : '#f8d030'
   if (hop && hop.t < 18) {
     const oldTxt = hop.from === 2 ? 'ERA II' : 'ERA I'
     if (hop.t % 6 < 3) eraTxt = oldTxt
