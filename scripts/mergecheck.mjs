@@ -33,6 +33,15 @@
 //                    fails CLOSED (MAIN UNKNOWN, exit 1) after one retry, the
 //                    advisory read warns "verdict unreadable" instead of
 //                    wedging, and forge-merge refuses before any merge traffic.
+//   Q–T superseded CANCELLED (#7642) — a same-ref dispatch cancelled the
+//                    pull_request `static` run and dispatch runs never reach
+//                    the rollup, so `gh pr checks` answers CANCELLED forever
+//                    while the real verdict lives in the check-runs API at the
+//                    head sha. The fix consults it and only the NEWEST static
+//                    run decides: success merges (Q), dead refuses (R), live
+//                    re-queries until it passes (S); T pins the ordering trap —
+//                    the fallback's `| last` read a superseded SUCCESS over a
+//                    dead newest run, the created_at sort refuses.
 //npm run mergecheck
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -123,6 +132,7 @@ case "$1" in
           empty)   emit '[]' ;;
           pending) emit '[{"name":"static","state":"PENDING"}]' ;;
           failure) emit '[{"name":"static","state":"FAILURE"}]' ;;
+          cancelled) emit '[{"name":"static","state":"CANCELLED"}]' ;;  # #7642: superseded rollup verdict
           *)       emit '[{"name":"static","state":"SUCCESS"}]' ;;
         esac ;;
       view)
@@ -221,14 +231,33 @@ case "$1" in
     # the pull_request rollup stays silent. FAKE_API drives the verdict, and the
     # sha taken from the path is logged so a test can prove the wrapper asked
     # about the PR's CURRENT head (never a cached sha).
+    # #7642 — FAKE_API_SEQ replays the API across polls (one line per call, the
+    # last token sticks): a superseded CANCELLED rollup whose dispatch run only
+    # passes on a later poll. Without a seq file, FAKE_API answers every call.
     apipath="$2"
     sha=\${apipath##*/commits/}; sha=\${sha%%/*}
     tok=\${FAKE_API:-none}
+    if [[ -n "$FAKE_API_SEQ" && -s "$FAKE_API_SEQ" ]]; then
+      tok=$(head -n1 "$FAKE_API_SEQ")
+      if [[ $(wc -l < "$FAKE_API_SEQ") -gt 1 ]]; then tail -n +2 "$FAKE_API_SEQ" > "$FAKE_API_SEQ.t"; mv "$FAKE_API_SEQ.t" "$FAKE_API_SEQ"; fi
+    fi
     [[ -n "$FAKE_LOG" ]] && print -r -- "api:\${sha}:\${tok}" >> "$FAKE_LOG"
     case "$tok" in
       success) emit '{"check_runs":[{"name":"scope","status":"completed","conclusion":"success"},{"name":"static","status":"completed","conclusion":"success"}]}' ;;
       failure) emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"failure"}]}' ;;
       pending) emit '{"check_runs":[{"name":"static","status":"in_progress"}]}' ;;
+      # #7642 — the superseded shape: the list puts the NEWEST run FIRST (the
+      # order that made the old "| last" read the superseded entry). The older
+      # pull_request run was cancelled by the same-ref dispatch.
+      superseded_success)
+        emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"success","created_at":"2026-12-15T09:20:00Z","started_at":"2026-12-15T09:20:04Z"},{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:00:00Z","started_at":"2026-12-15T09:00:02Z"}]}' ;;
+      superseded_cancelled)
+        # newest still dead while an OLDER run passed: the consult must refuse —
+        # "| last" over this list would have merged the superseded SUCCESS.
+        emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:20:00Z"},{"name":"static","status":"completed","conclusion":"success","created_at":"2026-12-15T09:00:00Z"}]}' ;;
+      superseded_live)
+        # newest in progress (the dispatch run), older superseded: keep waiting.
+        emit '{"check_runs":[{"name":"static","status":"in_progress","created_at":"2026-12-15T09:20:00Z"},{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:00:00Z"}]}' ;;
       *)       emit '{"check_runs":[]}' ;;
     esac ;;
   *) echo "fake gh: unhandled: $*" >&2; exit 1 ;;
@@ -236,7 +265,7 @@ esac
 `;
 
 function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = true, deep = false,
-    checks = null, poll = null, waitTimeout = null, api = null } = {}) {
+    checks = null, poll = null, waitTimeout = null, api = null, apiSeq = null } = {}) {
     // realpath the root: macOS /var -> /private/var, and git prints the resolved
     // worktree paths; HOME is sandboxed so zsh's ~/.zshenv cannot prepend
     // homebrew and shadow the fake gh (real gh answering "fake/repo" = silence).
@@ -277,6 +306,7 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
     env.FAKE_MERGED_AT = path.join(root, 'fake-merged-at.txt'); // PR record: merge time (#5713)
     if (checks) { env.FAKE_SEQ = path.join(root, 'seq.txt'); fs.writeFileSync(env.FAKE_SEQ, checks.join('\n') + '\n'); }
     if (api) env.FAKE_API = api;   // #3269: what the check-runs API answers at the head sha
+    if (apiSeq) { env.FAKE_API_SEQ = path.join(root, 'api-seq.txt'); fs.writeFileSync(env.FAKE_API_SEQ, apiSeq.join('\n') + '\n'); }   // #7642: per-poll API verdicts
     if (poll != null) env.MERGE_POLL = String(poll);
     if (waitTimeout != null) env.MERGE_WAIT_TIMEOUT = String(waitTimeout);
     env.PATH = `${path.join(root, 'bin')}:${process.env.PATH}`;
@@ -632,6 +662,88 @@ say('P — #7487: gh never gets --delete-branch; a worktree holding the merged b
         'the branch stays alive for the worktree that holds it');
     ok(!remoteHeads(s2).includes('forge/testfix'), 'remote branch still deleted');
     fs.rmSync(s2.root, { recursive: true, force: true });
+}
+
+say('Q — superseded CANCELLED rollup (#7642): the check-runs API\'s newest run decides, merge fires on its SUCCESS');
+{
+    // The #7642 wedge, replayed: a same-ref workflow_dispatch cancelled the
+    // pull_request `static` run, so `gh pr checks` answers CANCELLED forever
+    // (the dispatch run is invisible to the rollup — #3269's shape, inverted)
+    // while the dispatch run at the head sha passes. The old code refused at
+    // the rollup verdict and never merged; the fix consults the API and takes
+    // the NEWEST static run — which the sandbox lists FIRST, the order that
+    // made the old `| last` read the superseded entry.
+    const s = buildSandbox('cancelled', { withSquat: false, poll: 1, checks: ['cancelled'], api: 'superseded_success' });
+    // Resolve the expected head BEFORE merging: post-merge cleanup prunes the
+    // branch's remote-tracking ref out of the shared git dir (#3013).
+    const head = git(['rev-parse', 'origin/forge/testfix'], s.plumb, s.env).stdout.trim();
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status === 0, `wrapper merges on the newest API verdict (got ${r.status})`);
+    ok(log.includes('checks:cancelled'), 'the rollup answered CANCELLED (the wedge shape)');
+    ok(log.some(l => l === `api:${head}:superseded_success`), 'the fix asked check-runs about the CURRENT head sha');
+    ok(log.indexOf('merge') > log.findIndex(l => l === `api:${head}:superseded_success`), 'merge fired only after the API said success');
+    ok((r.stdout + r.stderr).includes('#7642'), 'the log names the #7642 consult');
+    ok(r.stdout.includes('MERGED (server truth)'), 'normal post-merge cleanup still completes');
+    ok(!remoteHeads(s).includes('forge/testfix'), 'remote branch deleted');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('R — superseded CANCELLED rollup (#7642): the newest API run still dead refuses — the consult cannot smuggle red through');
+{
+    // The guard: CANCELLED at the rollup AND at the API's newest run means the
+    // verdict is genuinely dead (nothing superseded it) — #3120's refusal
+    // stands, now with the API consulted first so a live newer run is never
+    // refused blind.
+    const s = buildSandbox('canceldead', { withSquat: false, poll: 1, checks: ['cancelled'], api: 'superseded_cancelled' });
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status !== 0, `wrapper exits non-zero (got ${r.status})`);
+    ok((r.stdout + r.stderr).includes('#7642'), 'the refusal names the #7642 consult');
+    ok(!log.includes('merge'), 'gh pr merge never fired');
+    ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
+    ok(git(['rev-parse', 'origin/main'], s.plumb, s.env).stdout.trim() === s.base, 'origin/main untouched');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('S — superseded CANCELLED rollup (#7642): a live dispatch run restarts the clock and re-queries; SUCCESS then merges');
+{
+    // The incident's timeline: rollup CANCELLED, API newest run in_progress
+    // (the dispatch run), and only a later poll sees it pass. The fix must
+    // neither refuse on the superseded verdict nor merge blind — it re-queries
+    // every poll and fires once the newest run succeeds.
+    const s = buildSandbox('canlive', { withSquat: false, poll: 1, waitTimeout: 3,
+        checks: ['cancelled'], apiSeq: ['superseded_live', 'superseded_live', 'superseded_success'] });
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    const apis = log.filter(l => l.startsWith('api:'));
+    ok(r.status === 0, `wrapper merges once the live run passes (got ${r.status})`);
+    // Crash-proof: an empty api log must FAIL, not throw (a wrapper that never
+    // consults the API owes us clean assertion failures, not a stack trace).
+    const firstApi = apis[0] || '';
+    const lastApi = apis[apis.length - 1] || '';
+    ok(apis.length >= 3 && firstApi.endsWith(':superseded_live'), 're-queried the API every poll while the run was live');
+    ok(lastApi.endsWith(':superseded_success'), 'the final poll got the SUCCESS verdict');
+    ok(lastApi !== '' && log.indexOf('merge') > log.indexOf(lastApi), 'merge fired only after the newest verdict was SUCCESS');
+    ok(r.stdout.includes('MERGED (server truth)'), 'normal post-merge cleanup still completes');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('T — the silence fallback sorts too (#7642): newest CANCELLED over an older SUCCESS refuses');
+{
+    // The ordering trap the old fallback carried: the API list puts the newest
+    // run first, so `| last` read the SUPERSEDED entry — here an older SUCCESS
+    // that would have merged over a dead newest verdict. The created_at sort
+    // fixes both call sites; this case pins the #3269 fallback leg.
+    const s = buildSandbox('cancelorder', { withSquat: false, poll: 1, checks: ['error', 'empty'], api: 'superseded_cancelled' });
+    const head = git(['rev-parse', 'origin/forge/testfix'], s.plumb, s.env).stdout.trim();
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status !== 0, `wrapper exits non-zero (got ${r.status})`);
+    ok(log.some(l => l === `api:${head}:superseded_cancelled`), 'the fallback consulted the API at the head sha');
+    ok(!log.includes('merge'), 'the superseded older SUCCESS never merged (gh pr merge never fired)');
+    ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
+    fs.rmSync(s.root, { recursive: true, force: true });
 }
 
 say(`mergecheck: ${pass} ok, ${fail} fail`);

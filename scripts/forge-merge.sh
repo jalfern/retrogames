@@ -13,7 +13,9 @@
 #   preflight  names main-squatters and safely removes the clean ones
 #   merge      the law's chain, unchanged semantics (static-only wait; #3269:
 #              when the rollup stays silent the verdict is read from the
-#              check-runs API at the head SHA instead)
+#              check-runs API at the head SHA instead; #7642: when the rollup
+#              answers CANCELLED — a superseded run — the API's NEWEST static
+#              run at the head SHA decides instead of an instant refusal)
 #   post-merge trusts PR *state* from GitHub, not gh's exit code, and completes
 #            every cleanup step gh skipped; exits 0 only when the PR is MERGED,
 #            exits non-zero (touching nothing) when nothing merged.
@@ -53,6 +55,17 @@ WAIT=${MERGE_WAIT_TIMEOUT:-900}
 # #3269 — how many polls of total silence (no `static` entry at all) before the
 # check-runs fallback starts asking about the head SHA directly.
 FALLBACK_AFTER=${MERGE_API_FALLBACK_AFTER:-2}
+# #7642 — the NEWEST `static` verdict at a sha, from the check-runs API. The API
+# does not guarantee list order, and a same-ref workflow_dispatch parks its run
+# beside the superseded pull_request one: `| last` of the raw list reads whatever
+# the order happens to put there (newest-first => the SUPERSEDED, often
+# CANCELLED run — the #7642 wedge). Sort by created_at, tie-break started_at,
+# and only the newest run's conclusion/status ever answers.
+api_verdict() {
+    local sha=$1
+    gh api "repos/$REPO/commits/$sha/check-runs" \
+        --jq '[.check_runs[] | select(.name=="static")] | sort_by(.created_at // "", .started_at // "") | last | if . == null then "" else ((.conclusion // .status) | ascii_downcase) end' 2>/dev/null
+}
 deadline=$(( $(date +%s) + WAIT ))
 misses=0
 api=""
@@ -77,9 +90,41 @@ while :; do
     [[ "$s" == "null" ]] && s=""
     case "$s" in
         SUCCESS) break ;;
-        FAILURE|ERROR|TIMED_OUT|CANCELLED)
+        FAILURE|ERROR|TIMED_OUT)
             echo "forge-merge: required check \`static\` is $s — not merging" >&2
             exit 1 ;;
+        CANCELLED)
+            # #7642 — a rollup CANCELLED is usually a SUPERSEDED run, not a dead
+            # one: a same-ref workflow_dispatch (or a re-push) cancels the
+            # pull_request `static` run, and dispatch check-runs never appear in
+            # the rollup (#3269's shape, inverted), so `gh pr checks` can answer
+            # CANCELLED forever while the dispatch run at the same head sha is
+            # still in_progress or already passed. Refusing here wedged the merge
+            # permanently (PR #7630, mini). Consult the check-runs API at the
+            # head SHA: the NEWEST static run decides — success merges, live
+            # restarts the clock and re-queries next poll, dead or absent
+            # refuses exactly as #3120 always did.
+            head=$(gh pr view --json headRefOid --jq '.headRefOid' 2>/dev/null) || head=""
+            api=""
+            if [[ -n "$head" ]]; then
+                api=$(api_verdict "$head") || api=""
+                [[ "$api" == "null" ]] && api=""
+            fi
+            case "$api" in
+                success)
+                    echo "forge-merge: \`static\` SUCCESS via check-runs API at ${head:0:7} (#7642 — the rollup's CANCELLED was a superseded run; the newest run at the head sha passed)"
+                    break ;;
+                failure|timed_out|cancelled|action_required|startup_error|startup_failure|stale|neutral)
+                    echo "forge-merge: required check \`static\` is $api via check-runs API at ${head:0:7} (#7642 — the newest run at the head sha is dead) — not merging" >&2
+                    exit 1 ;;
+                in_progress|queued|waiting|requested|pending)
+                    deadline=$(( $(date +%s) + WAIT )) ;;   # CI is alive: restart the clock, re-query next poll
+                *)
+                    # No static entry at the head sha (or an unrecognised verdict):
+                    # the #7642 consult must not weaken #3120 — silence never merges.
+                    echo "forge-merge: required check \`static\` is CANCELLED and the check-runs API has no newer verdict — not merging (#7642; #3120: silence never merges)" >&2
+                    exit 1 ;;
+            esac ;;
         PENDING|IN_PROGRESS|QUEUED|WAITING|BLOCKED|REQUESTED)
             deadline=$(( $(date +%s) + WAIT )) ;;   # alive: the never-reported clock restarts
     esac
@@ -102,8 +147,9 @@ while :; do
         head=$(gh pr view --json headRefOid --jq '.headRefOid' 2>/dev/null) || head=""
         api=""
         if [[ -n "$head" ]]; then
-            api=$(gh api "repos/$REPO/commits/$head/check-runs" \
-                --jq '[.check_runs[] | select(.name=="static")] | last | if . == null then "" else ((.conclusion // .status) | ascii_downcase) end' 2>/dev/null) || api=""
+            # #7642: api_verdict sorts by created_at — the raw list order put the
+            # superseded run last and `| last` read it as the verdict.
+            api=$(api_verdict "$head") || api=""
             [[ "$api" == "null" ]] && api=""
         fi
         case "$api" in
