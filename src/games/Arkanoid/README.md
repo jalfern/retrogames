@@ -70,3 +70,33 @@ same-seed determinism by state hash.
   timed at 900 ticks — the original was ~10 s, close enough for now.
 - The pilot's shaft-mode (gap piercing) is the fragile part of the fortress
   clear; a forward-simulated aim verifier would make it provably robust.
+
+## Honest gaps (S6+)
+
+The routable list — the `Honest gaps` header `parseGaps` (idle-kick /
+never-dry picker) reads. Prose history stays above under "Known gaps /
+next ideas".
+
+- **OPEN — two-player alternating mode** (scout, slot d 2026-12-15, #7294
+  rotation): the classic cabinet was two-player and lives and score were
+  per-player — this rebuild is solo-only. A player who remembers the
+  cabinet's second control set finds no way to seat a second pilot. A
+  mode-sized stage (per-player lives/score, the seat handoff, the HUD, and
+  a desktop-keyboard seat per AGENTS.md — no second touchpad); the old
+  section named it first, this is the routable copy.
+- **CLOSED by #7741** — the 1UP promise pays now (scout, slot d 2026-12-15):
+  the controls list promised "1UP every 10,000" and `addScore` never paid
+  it — a player who climbed to 10,000 was told a life was coming and none
+  came. Every 10,000 crossed now pays one extra life, capped at `maxLives`
+  like the `+` capsule; the ledger advances past the cap (a capped crossing
+  is spent, never refunded when a death later drops lives), and a death
+  strips powers, never the ledger. Zero rng (pure score arithmetic); an
+  `oneUp` event carries the voice and the toast. Fidelity interpretation
+  (#237, recorded): the cabinet's own 1UP record is not in this repo's
+  notes; the rebuild's shipped controls promise the threshold and the
+  engine now keeps it.
+- **CLOSED by #7741** — the controls list tells the truth about the
+  capsules (scout, slot d 2026-12-15): it read "L sticky · D direction · C
+  extra ball · B laser" while the sim ships L = laser, D = multiball,
+  C = catch, B = break. The help surface (PauseOverlay + arcade page) now
+  names the verbs the engine pays, and the laser line names L, not B.
