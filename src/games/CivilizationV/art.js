@@ -649,7 +649,11 @@ export function spawnArrow(view, gs, from, to) {
 // The tile loop runs W*H times every frame, so nothing in it may allocate:
 // the lerp targets and the "never seen" colour are module constants, and the
 // rebuild signatures below are rolling integers instead of strings.
-const CIVCOL = CIVS.map((c) => new THREE.Color(c.hex))
+// #7621 gap 2: the owner cast is hue/saturation only (see the tile loop below) —
+// precompute each civ's HSL once, plus a module-scoped scratch so the per-frame
+// loop still allocates nothing.
+const CIVHSL = CIVS.map((c) => new THREE.Color(c.hex).getHSL({ h: 0, s: 0, l: 0 }))
+const TINT_HSL = { h: 0, s: 0, l: 0 }
 const REACHCOL = new THREE.Color(0x6fe3ff)
 const HORIZONCOL = new THREE.Color(0x35b5e0)   // #2075: the port's sea-reach, faint cyan on water
 const WHITE = new THREE.Color(0xffffff)
@@ -693,7 +697,24 @@ export function updateView(view, gs, extra = {}) {
             const g0 = grain[i]
             col.setRGB(base[0] * k * g0, base[1] * k * g0, base[2] * k * g0)
             const owner = tl.owner
-            if (owner >= 0) col.lerp(CIVCOL[owner], gs.visible[0][i] ? 0.22 : 0.12)
+            if (owner >= 0) {
+                // #7621 gap 2: the hue-preserving owner cast. The old flat RGB lerp
+                // (0.22 in sight / 0.12 explored) dragged every owned tile toward the
+                // civ's flat colour — the capital's grass, forest and sand converged
+                // into one pale monochrome patch exactly where the player looks. Now the
+                // tile slides its hue a short arc toward the owner's, saturation nudges
+                // a third of the way, and lightness is never touched: the land stays
+                // land, ownership reads as a cast on it.
+                const k = gs.visible[0][i] ? 1 : 0.5
+                col.getHSL(TINT_HSL)
+                const ch = CIVHSL[owner]
+                let dh = ch.h - TINT_HSL.h
+                if (dh > 0.5) dh -= 1
+                else if (dh < -0.5) dh += 1
+                let h2 = TINT_HSL.h + dh * 0.3 * k
+                h2 -= Math.floor(h2)
+                col.setHSL(h2, TINT_HSL.s + (ch.s - TINT_HSL.s) * 0.3 * k, TINT_HSL.l)
+            }
             col.multiplyScalar(fogv >= 1 ? 1 : 0.86)   // #5991: explored-but-dim lifted 0.72 → 0.86; the dim-vs-in-sight step stays
         }
         // selection reach highlight
