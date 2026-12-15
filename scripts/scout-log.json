@@ -15,9 +15,9 @@
     "note": "scout (SCOUT DOUBLE DRAGON, #7294): the street closed without the arcade's stage-end boss (top gap — built + shipped same session, #7354: the champion, wave four, announced + held pose + boss tell); two places loop where the arcade walked four stages; the hideout reads near-black above the waist line; the lieutenant's HP was invisible (tell shipped with the champion). Slot b scouted earlier the same day and shipped the CONTINUE countdown (#7364)."
   },
   "Emberwood": {
-    "last": "2026-12-14T14:00:00Z",
-    "found": 1,
-    "note": "scout (SCOUT EMBERWOOD, #7294): the shop town was not safe ground — a respawning cinderling patrolled ow-11 and hunted the player mid-shop and mid-sign (top gap, built + shipped same session, #7379: the town carries no monsters, pinned two ways in emberwoodcheck); shop UI, Maw/Wyrm tells, signposts, attract/continue/watch, death/win and the phone leg all verified sound in live play."
+    "last": "2026-12-15T14:15:00Z",
+    "found": 4,
+    "note": "scout (SCOUT EMBERWOOD, #7294, slot c): attract + a real-key town leg + duel + boss arenas + act two + death/win on desktop and a 390x844 phone leg; 4 player-visible bullets — the phone portrait vale is a stamp on a flat void (top gap, skirt built same session), act two's snowline reads as dungeon brown, the WATCH pill sits on the phone HUD's wrapped item line, the town pond reads as a flat dashed slab. Ruled out by play, not filed: water is solid (pond edge blocks), the shop opens at the live keeper (he halts within 44px), the heart-gate bounce my goto saw is a DEV-hook artifact (the door path's pull-inward is gate-proven), the death and win screens both carry a way out."
   },
   "GrindCity": {
     "last": "2026-12-14T17:12:00Z",
