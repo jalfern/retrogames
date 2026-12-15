@@ -17,6 +17,7 @@
 import { validate } from './recording.js'
 import { uploadAllowed } from './consent.js'
 import { playerId } from './player.js'
+import { probeBase, probeStatus } from './relayStatus.js'
 
 export const STORE_DEFAULT = 'https://retrogames.jalfern.workers.dev'
 
@@ -33,16 +34,20 @@ export function storeFromQuery(search, fallback = STORE_DEFAULT) {
 
 // probeStore reads the capability flag. Never throws: a relay that is down
 // reads as "not configured", which is the same practical answer.
+// #7491: gated + cached in relayStatus — a test browser never bills the live
+// worker, and the feedback + store probes on one page load share one request.
+// The harness checks (Node) pass their own base and the gate stands down.
 export async function probeStore(base = STORE_DEFAULT, { fetchImpl = null } = {}) {
-    const f = fetchImpl || globalThis.fetch
-    try {
-        const res = await f(`${base}/status`)
-        if (!res.ok) return { ok: false, sessions: false, err: `http ${res.status}` }
-        const j = await res.json()
-        return { ok: true, sessions: !!j.sessions }
-    } catch (e) {
-        return { ok: false, sessions: false, err: String((e && e.message) || e) }
+    let search = ''
+    let origin = null
+    if (typeof window !== 'undefined' && typeof location !== 'undefined') {
+        search = location.search || ''
+        origin = location.origin
+        if (base === STORE_DEFAULT) base = probeBase(search, STORE_DEFAULT) // ?relay=/?store= relocate
     }
+    const r = await probeStatus({ base, search, origin, fetchImpl })
+    if (!r.ok) return { ok: false, sessions: false, err: r.gated ? 'probe gated off this origin' : (r.err || 'relay unreachable') }
+    return { ok: true, sessions: !!(r.status && r.status.sessions) }
 }
 
 // uploadSession(rec, { player, consent, base, fetchImpl }) — the only path to

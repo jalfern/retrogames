@@ -21,7 +21,12 @@ import { requireDevServer, Report } from './lib/harness.mjs'
 import { launchChrome } from './lib/chromeboot.mjs'
 
 const PORT = process.env.DEV_PORT || 5173
-const PAGE_URL = `http://localhost:${PORT}/retrogames/pacman`
+// #7491: the relay probe is gated to readable origins, so a localhost page no
+// longer probes the live worker on its own. This check stubs the relay host
+// (page.route below) and opts the probe back in with ?relay= — pointed at the
+// production host, which the stub intercepts — so the real probe → /status →
+// button chain still runs end to end instead of being short-circuited.
+const PAGE_URL = `http://localhost:${PORT}/retrogames/pacman?relay=wss://retrogames.jalfern.workers.dev`
 const RELAY_HOST = 'retrogames.jalfern.workers.dev'
 const OUTBOX = 'rg.feedback.outbox'
 const DRAFT = 'rg.feedback.draft'
