@@ -77,16 +77,21 @@ export const CFG = {
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 1.72,    // …capped at act 13. Slice 4 unlocked it (×1.5); slice 6
+  LOOP_CAP: 1.78,    // …capped at act 14. Slice 4 unlocked it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
-                     // 8 raised it once more: act 12 runs ×1.66 uncapped and
-                     // act 13+ rides the new cap. MEASURED: the zero-hit bar is
-                     // clean at ×1.54, ×1.60, ×1.66 and ×1.72 (the probe sweeps
-                     // are on #7417 and #7565) — the cap table rides ×1.66 and
-                     // ×1.72 as-is (the chaos lands permissive at both; the
-                     // ×1.60 table dies at ×1.60 on S4's lip at x≈607 — the
-                     // transfer law holds downward). ×1.78+ is the next
-                     // honest gap.
+                     // 8 raised it once more (×1.72); slice 10 raised it again:
+                     // act 13 runs ×1.72 uncapped and act 14+ rides the new cap
+                     // through the SAME cap table — the third permissive landing
+                     // (×1.66, ×1.72 and ×1.78 all thread TIER_TABLES[11] as-is;
+                     // the probe is on #7417). MEASURED: the zero-hit bar is
+                     // clean at ×1.54 through ×1.78. The ×1.78 thread is eroded
+                     // but PROVEN: the ground pass is a 0.04 px x-alignment over
+                     // ~51 px of air, and the tightest approach clips 2.1 px past
+                     // the ledge watch's band (dy 16.1 against the <14 window) —
+                     // so ×1.84+ must re-probe contact-aware; the permissive
+                     // streak may well end there. The transfer law holds
+                     // downward: the cap table dies at ×1.60 on S4's lip at
+                     // x≈607.
   // ---- slice 5: the gate keeper and the two-form finale ----
   KEEPER_X: 960,     // where the colossus rises — authored, never rolled
   KEEPER_HP: 5,      // the stone shell: five torch bites
@@ -218,7 +223,12 @@ export const TIER_TABLES = {
         // #7565). It still dies at ×1.60 (x≈607, tick 432) — the transfer
         // law holds downward; upward the ×1.60 table also threads ×1.72, so
         // this table stays because it is PROVEN at its marches, not because
-        // the others are forbidden.
+        // the others are forbidden. Slice 10: the same table rides ×1.78
+        // as-is (act 14+) — the third permissive landing, zero hits at loops
+        // 13-15 across the probe seeds; the thread eroded to a vertical pass
+        // (0.04 px of x-alignment over S3 with ~51 px of air; the tightest
+        // approach clips 2.1 px past the ledge watch's band — dy 16.1 vs the
+        // <14 window), so the next rise re-probes contact-aware.
     { x: 150, x0: 118, x1: 186 },
     { x: 384, x0: 352, x1: 430 },
     { x: 476, x0: 448, x1: 524 },
@@ -234,7 +244,8 @@ export const TIER_TABLES = {
 // Slice 8 rides the cap table through the new cap: act 12 (×1.66) and act
 // 13+ (×1.72) share TIER_TABLES[11] — measured at both marches (the probe is
 // on #7565), so the cap tier keeps one table where the geometry proves one
-// is enough.
+// is enough. Slice 10 rides it through ×1.78 too: act 13 (×1.72) and act
+// 14+ (×1.78) join the same table — three marches, one proven thread.
 export function tierSpikers(loop) {
   if (loop <= 5) return null
   if (loop === 6) return TIER_TABLES[6]
@@ -243,7 +254,8 @@ export function tierSpikers(loop) {
   if (loop === 9) return TIER_TABLES[9]
   if (loop === 10) return TIER_TABLES[10]
   return TIER_TABLES[11] // the cap tier serves every act past eleven — act 12
-                         // at ×1.66, act 13+ at ×1.72 (slice 8), measured at both
+                         // at ×1.66, act 13 at ×1.72, act 14+ at ×1.78 (slice
+                         // 10), measured at all three marches
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
