@@ -5,8 +5,8 @@
 // The laws this sim carries (from #7415, Castlevania NES 1986 as the spec):
 //   · the whip charges in three tiers — tap, hold, full charge — and the
 //     tier decides the reach of the slash, never the damage;
-//   · a candle, broken by the whip, drops a heart; hearts are AMMO (they are
-//     banked; spending them is a later slice);
+//   · a candle, broken by the whip, drops a heart; hearts are AMMO — banked,
+//     and spendable: a crouched throw (↓+A) hurls a dagger for one heart;
 //   · a foe advances and hurls in an arc — it telegraphs, so the fight is
 //     reading, not reflex;
 //   · no air control: a jump commits its horizontal speed at takeoff, like
@@ -20,8 +20,8 @@
 //   · a two-hall room graph: descend right from the Gate Hall, return left;
 //     the run ends only when the Iron Knight of the Vigil Hall falls.
 //
-// Everything else the original has — the hourglass, sub-weapon use, the
-// multi-form final boss — is a later slice (see the game's README).
+// Everything else the original has — the hourglass, the multi-form final
+// boss — is a later slice (see the game's README).
 
 export const W = 256, H = 240
 export const FIXED_DT = 1000 / 60
@@ -111,6 +111,18 @@ export const KNIGHT_SCORE = 750
 export const KNIGHT_ARC_LOW = { vx: 2.0, vy: -1.0 }
 export const KNIGHT_ARC_HIGH = { vx: 1.4, vy: -4.2 }
 
+// ── Slice 4: THE DAGGER (sub-weapon) ────────────────────────────────────────
+// Hearts are the whip's bank, and the bank is spendable. Hold ↓ on the floor
+// to CROUCH (planted — no walking, and the descent gate wants idle/walk), then
+// A to throw: one heart becomes one dagger — flat, fast, 1 damage, no arc
+// (the axe is the arc). The throw locks the body for its pose; the dagger
+// keeps its spawn-time flight even if the keeper turns. An empty quiver never
+// mutes the whip: ↓+A at 0 hearts is the crouch-whip, normal charge tiers.
+// The dagger breaks candles like the whip does, spends itself on the first
+// foe it touches, and dies at the walls.
+export const DAGGER_VX = 3.4               // flat flight, px/tick
+export const THROW_TICKS = 14              // the body-locked throw pose
+
 // The foes, by kind. Module-level (never inside gs) so the sim state stays
 // JSON-safe for snapshot/restore. `win` marks the foe whose crumble ends the
 // run: only the Iron Knight. The bonewright's fall is a toll, not a finish.
@@ -153,7 +165,7 @@ export function makeGame() {
             x: SPAWN_X, y: GROUND_Y, vx: 0, vy: 0,
             facing: 1, onGround: true,
             hp: PLAYER_HP, inv: 0,
-            state: 'idle',                // idle|walk|air|charge|whip|hurt|dead|stair|descend
+            state: 'idle',                // idle|walk|air|crouch|charge|whip|throw|hurt|dead|stair|descend
             stateT: 0, anim: 0,
             charge: 0,
             whipT: 0, whipDur: 0, whipReach: 0, whipTier: 0,
@@ -173,11 +185,12 @@ export function makeGame() {
         ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
         heart: null,                      // { x, y, vy, restY, landed } while it exists
         axes: [],                         // { x, y, vx, vy, spin }
+        daggers: [],                      // { x, y, vx } — the keeper's thrown steel
         room: 0,                          // 0 = Gate Hall, 1 = Vigil Hall
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0 },
         _hitSet: null,
     }
 }
@@ -226,6 +239,7 @@ function respawn(gs) {
         foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
     }
     gs.axes = []
+    gs.daggers = []
     gs.events.push({ t: 'respawn' })
 }
 
@@ -259,6 +273,7 @@ export function step(gs, input = {}) {
             p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
             p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
             gs.axes = []
+            gs.daggers = []
             gs.events.push({ t: 'arrive', room: gs.room })
         }
         if (gs.trans.t >= DESCENT_TICKS) gs.trans = null
@@ -286,6 +301,7 @@ export function step(gs, input = {}) {
         gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
         stepFoes(gs)
         stepProjectiles(gs)
+        stepDaggers(gs)
         return
     }
 
@@ -299,6 +315,7 @@ export function step(gs, input = {}) {
         gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
         stepFoes(gs)
         stepProjectiles(gs)
+        stepDaggers(gs)
         return
     }
 
@@ -326,6 +343,7 @@ export function step(gs, input = {}) {
         gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
         stepFoes(gs)
         stepProjectiles(gs)
+        stepDaggers(gs)
         return
     }
 
@@ -348,8 +366,13 @@ export function step(gs, input = {}) {
     } else if (p.state === 'whip') {
         p.whipT++
         if (p.whipT >= p.whipDur) { p.state = p.onGround ? 'idle' : 'air'; p.whipT = 0 }
+    } else if (p.state === 'throw') {
+        // the throw locks the body (the original: you plant and hurl) — the
+        // dagger keeps its spawn-time flight even if the keeper turns
+        p.stateT++
+        if (p.stateT >= THROW_TICKS) { p.state = 'idle'; p.stateT = 0 }
     } else {
-        // idle / walk / air — free to move, charge or jump
+        // idle / walk / air / crouch — free to move, charge, jump or crouch
         // Mount the strip: grounded, within its x-range, the strip line close
         // enough to grab (STAIR_GRAB), and the UP EDGE — up is the intention,
         // pressed at the strip's foot. Walking right under the strip never
@@ -363,15 +386,28 @@ export function step(gs, input = {}) {
             p.vx = 0; p.vy = 0
             p.state = 'stair'
             gs.events.push({ t: 'stair' })
-        } else if (aEdge) { p.state = 'charge'; p.charge = 0 }
-        else if (bEdge && p.onGround) {
+        } else if (aEdge) {
+            // ↓+A with hearts in the quiver is the throw; anything else —
+            // standing, airborne, or an empty quiver — is the charge. The
+            // crouch-whip fires on release with normal tiers: the whip is
+            // never taken away.
+            if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
+            else { p.state = 'charge'; p.charge = 0 }
+        } else if (bEdge && p.onGround) {
             p.vy = JUMP_V
             p.onGround = false
             p.vx = (input.right ? WALK : 0) - (input.left ? WALK : 0)
             p.state = 'air'
             gs.events.push({ t: 'jump' })
         }
-        if (p.state !== 'charge' && p.state !== 'whip' && p.state !== 'stair') {
+        else if (p.onGround && input.down) { p.state = 'crouch'; p.vx = 0 }
+
+        if (p.state === 'crouch') {
+            // the crouch stance: planted — no walking under the held
+            // direction, and the descent gate (idle/walk only) never fires
+            p.vx = 0
+            if (!input.down) p.state = 'idle'
+        } else if (p.state !== 'charge' && p.state !== 'whip' && p.state !== 'stair' && p.state !== 'throw') {
             if (p.onGround) {
                 if (input.left && !input.right) { p.vx = -WALK; p.facing = -1; p.state = 'walk' }
                 else if (input.right && !input.left) { p.vx = WALK; p.facing = 1; p.state = 'walk' }
@@ -435,29 +471,13 @@ export function step(gs, input = {}) {
         const c = gs.room === 0 ? gs.candle : gs.ironCandle
         const foe = gs.room === 0 ? gs.skeleton : gs.knight
         const cfg = gs.room === 0 ? FOES.skel : FOES.knight
-        if (c.alive) {
-            if (overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
-                c.alive = false
-                gs.heart = { x: c.x, y: c.y, vy: -1.2, landed: false, restY: heartRestY(gs.room, c.x), room: gs.room }
-                gs.score += 100
-                gs.events.push({ t: 'candle' })
-            }
+        if (c.alive && overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
+            breakCandle(gs, c)
         }
         if (foe.hp > 0 && foe.state !== 'dead' && !gs._hitSet.has('foe')) {
             if (overlaps(r.x0, r.x1, r.y0, r.y1, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
                 gs._hitSet.add('foe')
-                foe.hp--
-                foe.state = 'hurt'
-                foe.stateT = 0
-                foe.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, foe.x + p.facing * 5))
-                gs.events.push({ t: 'hurt' })
-                if (foe.hp <= 0) {
-                    foe.state = 'dead'
-                    foe.deadT = 0
-                    gs.score += cfg.score
-                    gs.stats.kills++
-                    gs.events.push({ t: cfg.deadEvent })
-                }
+                hitFoe(gs, foe, cfg, p.facing)
             }
         }
     }
@@ -491,6 +511,7 @@ export function step(gs, input = {}) {
     gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
     stepFoes(gs)
     stepProjectiles(gs)
+    stepDaggers(gs)
 }
 
 function heartRestY(room, x) {
@@ -589,6 +610,70 @@ function stepProjectiles(gs) {
     gs.axes = keep
 }
 
+// The sub-weapon: one heart in the quiver, one dagger in the air. Flat — the
+// axe is the arc. The body stays locked in 'throw' for the pose; the dagger
+// keeps its spawn-time flight whatever the keeper does next.
+function throwDagger(gs) {
+    const p = gs.player
+    gs.hearts--
+    gs.stats.thrown++
+    p.state = 'throw'
+    p.stateT = 0
+    p.vx = 0
+    gs.daggers.push({ x: p.x + p.facing * 10, y: p.y - 26, vx: p.facing * DAGGER_VX })
+    gs.events.push({ t: 'dagger' })
+}
+
+function stepDaggers(gs) {
+    // the keeper's steel: flat flight, the room you stand in only. It breaks
+    // the candle like the whip does, spends itself on the first foe it
+    // touches, and dies at the walls — none sails through the scenery.
+    const c = gs.room === 0 ? gs.candle : gs.ironCandle
+    const foe = gs.room === 0 ? gs.skeleton : gs.knight
+    const cfg = gs.room === 0 ? FOES.skel : FOES.knight
+    const keep = []
+    for (const d of gs.daggers) {
+        d.x += d.vx
+        if (d.x < WALL_L - 4 || d.x > WALL_R + 4) continue
+        if (c.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
+            breakCandle(gs, c)
+            continue
+        }
+        if (foe.hp > 0 && foe.state !== 'dead' &&
+            overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+            hitFoe(gs, foe, cfg, d.vx > 0 ? 1 : -1)
+            continue
+        }
+        keep.push(d)
+    }
+    gs.daggers = keep
+}
+
+// One point of damage, from whip or dagger alike — the knockback is the
+// striker's direction, the toll the same.
+function hitFoe(gs, foe, cfg, dir) {
+    foe.hp--
+    foe.state = 'hurt'
+    foe.stateT = 0
+    foe.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, foe.x + dir * 5))
+    gs.events.push({ t: 'hurt' })
+    if (foe.hp <= 0) {
+        foe.state = 'dead'
+        foe.deadT = 0
+        gs.score += cfg.score
+        gs.stats.kills++
+        gs.events.push({ t: cfg.deadEvent })
+    }
+}
+
+// The whip's promise, kept by steel too: every candle drops its heart.
+function breakCandle(gs, c) {
+    c.alive = false
+    gs.heart = { x: c.x, y: c.y, vy: -1.2, landed: false, restY: heartRestY(gs.room, c.x), room: gs.room }
+    gs.score += 100
+    gs.events.push({ t: 'candle' })
+}
+
 // CONTINUE — the run is not over while a life remains to be spent. The hall
 // you died in stands between you and the end: its foe returns at full, the
 // clock resets, score and hearts are kept. The other hall keeps its state (a
@@ -613,6 +698,7 @@ export function continueRun(gs) {
         foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
     }
     gs.axes = []
+    gs.daggers = []
     gs.heart = null
     gs._hitSet = null
     gs._lastSrcX = null
@@ -640,6 +726,8 @@ export function stateHash(gs) {
     put(gs.heart ? gs.heart.y : -1)
     put(gs.axes.length)
     for (const ax of gs.axes) { put(ax.x); put(ax.y) }
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills)
+    put(gs.daggers.length)
+    for (const d of gs.daggers) { put(d.x); put(d.y) }
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown)
     return h >>> 0
 }
