@@ -51,12 +51,18 @@ function camOf(st) {
 
 // --- sky, sun, ground ------------------------------------------------------
 
-function drawSky(ctx, pal, st, t) {
+export function drawSky(ctx, pal, st, t) {
     const bands = pal.sky
-    const bh = (HORIZON_Y + 40) / bands.length
+    // Bands tile the visible sky: the darkest (zenith) at the top edge down to
+    // the brightest (horizon) landing on HORIZON_Y — palette data and frame
+    // must agree (#7682 gap 1: the old -H offset parked every band above the
+    // screen, so captures showed bare canvas with stray haze). The zenith band
+    // alone extends far above the top edge so the loop roll never exposes void.
+    const bh = HORIZON_Y / bands.length
     for (let i = 0; i < bands.length; i++) {
         ctx.fillStyle = bands[i]
-        ctx.fillRect(-W, -H + i * bh - 20, W * 3, bh + 1)
+        const top = i === 0 ? -H - 80 : i * bh
+        ctx.fillRect(-W, top, W * 3, (i === 0 ? H + 80 : 0) + bh + 1)
     }
     // stars in the night rings
     if (st.zoneIdx > 0) {
