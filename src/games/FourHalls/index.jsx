@@ -57,6 +57,36 @@ const floorTones = (mat) => {
 // go darker than dark, and the vault must read as unlit stone, not a
 // reflection of the flagstones). 4th entry: the grout, darkened like the
 // floor's mortar is darker than every floor tone.
+// #7698 art pass: the blade pre-baked as a pixel sprite. drawWeapon rotates
+// it, and a rotated fillRect anti-aliases into a smooth gradient edge once
+// the 224-wide view is upscaled — the one element in the frame outside the
+// house pixel language (#7548). Drawing this sprite with nearest-neighbour
+// sampling keeps the swing and returns chunky pixel steps. Same palette as
+// the old rects, banded: dark edge, steel, highlight column.
+let swordCv = null
+const getSwordSprite = () => {
+    if (swordCv) return swordCv
+    const cv = document.createElement('canvas')
+    cv.width = 20
+    cv.height = 74
+    const c = cv.getContext('2d')
+    const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h) }
+    R(7, 0, 6, 44, '#8d99b5')   // blade steel
+    R(7, 0, 1, 44, '#5a6480')   // left dark edge
+    R(12, 0, 1, 44, '#5a6480')  // right dark edge
+    R(8, 0, 2, 42, '#e8eef8')   // highlight column
+    R(2, 40, 16, 5, '#b8892b')  // guard
+    R(8, 45, 4, 14, '#6b4a22')  // grip
+    R(6, 55, 8, 18, '#6b4a22')  // forearm
+    R(6, 61, 8, 3, '#4a3115')   // forearm band
+    R(5, 46, 10, 10, '#8d99b5') // gauntleted fist
+    R(5, 46, 10, 2, '#e8eef8')  // fist top light
+    R(5, 54, 10, 2, '#5a6480')  // fist bottom shade
+    R(12, 49, 3, 6, '#6e7a96')  // thumb
+    swordCv = cv
+    return cv
+}
+
 const CEIL_TONES = new Map()
 const ceilingTones = (mat) => {
     let t = CEIL_TONES.get(mat)
@@ -591,30 +621,13 @@ const FourHallsGame = () => {
             ctx.save()
             ctx.translate(bx, by)
             ctx.rotate(-0.5 - swing * 1.4 + ar * 0.2)
-            ctx.fillStyle = '#8d99b5'
-            ctx.fillRect(-3, -46, 6, 44)
-            ctx.fillStyle = '#e8eef8'
-            ctx.fillRect(-1, -46, 2, 44)
-            ctx.fillStyle = '#b8892b'
-            ctx.fillRect(-8, -6, 16, 5)
-            ctx.fillStyle = '#6b4a22'
-            ctx.fillRect(-2, -1, 4, 14)
             // #6695 gap 2: gauntleted fist on the grip + forearm running off the
             // bottom of the view, so the sword reads as held instead of floating.
-            // Same flat fillRect language and the sword's own palette; drawn in the
-            // weapon's rotated space so the arm swings with the blade.
-            ctx.fillStyle = '#6b4a22'
-            ctx.fillRect(-4, 9, 8, 18)
-            ctx.fillStyle = '#4a3115'
-            ctx.fillRect(-4, 15, 8, 3)
-            ctx.fillStyle = '#8d99b5'
-            ctx.fillRect(-5, 0, 10, 10)
-            ctx.fillStyle = '#e8eef8'
-            ctx.fillRect(-5, 0, 10, 2)
-            ctx.fillStyle = '#5a6480'
-            ctx.fillRect(-5, 8, 10, 2)
-            ctx.fillStyle = '#6e7a96'
-            ctx.fillRect(2, 3, 3, 6)
+            // #7698: the whole weapon is one pre-baked pixel sprite (#6695's
+            // fillRect stack baked into getSwordSprite); nearest-neighbour sampling
+            // under the rotation keeps every edge a chunky pixel step, so the blade
+            // speaks the house pixel language instead of a smooth gradient.
+            ctx.drawImage(getSwordSprite(), -10, -46)
             ctx.restore()
         }
 
