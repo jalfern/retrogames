@@ -21,10 +21,28 @@ import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
+
+// #7780 (SQUADS 2/5) — the judging camera, landed properly from the #7554
+// throwaway (qa/squads1b@0f09929, camera block only; the damage hooks stay
+// there). ?judgecam=1 puts the lens side-on at a fixed distance, a pure
+// function of the skater's state — no shake, no bank, no solid-body solve, no
+// speed FOV. Same route ⇒ same view, frame for frame, which is what the
+// baseline recorder's pair-diff proof requires. The shipped cabinet never sees
+// it unless the URL carries ?judgecam.
+const JUDGE_PARAMS = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+const JUDGE_CAM = !!(JUDGE_PARAMS && JUDGE_PARAMS.has('judgecam'))
+
+// #7780 — deterministic noise for presentation jitter (the stall-comb sparks
+// and the camera shake). Unseeded Math.random in the tick path broke the
+// baseline recorder's frame-identity proof: two recordings of the same commit
+// diverged pixel for pixel while the sim route stayed byte-identical. This is
+// the same look — jitter seeded by the sim tick alone — reproducible on any
+// machine, which is what the critic's pair-diff needs.
+const jnoise = (t, k) => { const x = Math.sin(t * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) }
 
 // #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
 // identity stays stable): one glyph per TYPE_MS, one voice blip per BLIP_MS.
@@ -1313,7 +1331,7 @@ const GrindCityGame = () => {
             inputLog = r.log.slice()
             bot = makeBot()
             dropTour()   // #3941 slice 72: resume outranks the preview too
-            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again; slice 202: the rings die with it
+            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again; slice 202: the rings die with it; #7780: the particle RNG starts over too
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the resumed line rides clean steel — the polish died with the page's slate
             attractMode = false
             screenRef.current = 'play'
@@ -1398,7 +1416,7 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
-            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate; slice 202: so do the rings
+            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate; slice 202: so do the rings; #7780: the particle RNG starts over too
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: a new line wipes the slate — the park AND the steel remember the RUN, not the page
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
@@ -3204,12 +3222,12 @@ const GrindCityGame = () => {
                 if (stallCombT157 <= 0) {
                     const hot157 = (vst.riskTell || 0) >= TELL_WARN
                     stallCombT157 = hot157 ? STALL_COMB_HOT_S : STALL_COMB_S
-                    const dir157 = Math.random() < 0.5 ? -1 : 1
+                    const dir157 = jnoise(sim.tick, 7) < 0.5 ? -1 : 1
                     const steelK157 = sim.stall && RAILS[sim.stall.ri] ? steelOf(RAILS[sim.stall.ri]) : 'rail'
                     const sparkT157 = steelSpark(steelK157)
                     const hx157 = Math.cos(vst.heading), hz157 = Math.sin(vst.heading)
                     for (let ci = 0; ci < 3; ci++) {
-                        const pw157 = hot157 ? 1.4 + Math.random() * 0.5 : 0.9 + Math.random() * 0.4
+                        const pw157 = hot157 ? 1.4 + jnoise(sim.tick, 11 + ci) * 0.5 : 0.9 + jnoise(sim.tick, 23 + ci) * 0.4
                         emit(fx.sparks, vst.x - hx157 * 0.25, vst.y + 0.04, vst.z - hz157 * 0.25, hx157 * dir157, hz157 * dir157, pw157, sparkT157)
                         AC.playNoise(0.03, hot157 ? 0.013 : 0.008)
                     }
@@ -4038,8 +4056,8 @@ const GrindCityGame = () => {
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
-                camera.position.x += (Math.random() - 0.5) * sim.camShake * 0.5
-                camera.position.y += (Math.random() - 0.5) * sim.camShake * 0.5
+                camera.position.x += (jnoise(sim.tick, 3) - 0.5) * sim.camShake * 0.5
+                camera.position.y += (jnoise(sim.tick, 4) - 0.5) * sim.camShake * 0.5
             }
             if (CAM_SOLID) camRig.clamp(camera.position)   // the keep-off floor outranks the shake (0.15 m of it survives)
             // #3941 slice 116 — bank the lens into the carve (#4316 L6). Pure
@@ -4085,6 +4103,17 @@ const GrindCityGame = () => {
             // #4555 polish — clean shot: while the crane flies, the lower-half
             // attract text steps out of the way of the letters it previews.
             if (hud.tourHide.current) hud.tourHide.current.style.opacity = tour ? '0' : '1'
+            if (JUDGE_CAM) {
+                // #7780 judging camera: side-on, fixed distance, a pure function
+                // of the skater's state — it overrides everything above (shake,
+                // bank, solid-body solve, speed FOV included), so the view is a
+                // deterministic function of the route alone.
+                const jh = vst.heading || 0
+                camera.position.set(vst.x + Math.sin(jh) * 3.6, vst.y + 1.3, vst.z - Math.cos(jh) * 3.6)
+                camera.up.copy(UPV)
+                camera.lookAt(vst.x, vst.y + 0.75, vst.z)
+                if (Math.abs(camera.fov - 35) > 0.05) { camera.fov = 35; camera.updateProjectionMatrix() }
+            }
             const tr84 = PERF ? performance.now() : 0
             renderer.render(scene, camera)
             if (PERF) { const d84 = performance.now() - tr84; fRender84 += d84; fView84 = tr84 - tf84 - fSim84 }
@@ -5435,7 +5464,7 @@ const GrindCityGame = () => {
                     // pass re-smooths from zero on the first frame).
                     delete carveBuf.carv; visCarve = 0; visBank = 0; visTuck = 0; visStreak = 0; visCrouch = 0
                     sim = makeGame(seed >>> 0, modeRef.current)
-                    wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings
+                    wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings; #7780: and on a fresh particle RNG — two drives of one page throw the same sparks
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)

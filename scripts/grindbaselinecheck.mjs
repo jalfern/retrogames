@@ -1,0 +1,63 @@
+// grindbaselinecheck — #7780 (SQUADS 2/5), done-when 1: two recordings of the
+// SAME commit are identical frame for frame. It also proves the critic-input
+// shape (12 frames + sheet + pad stream + trace per run per camera) and
+// reports the feature counters each run actually showed.
+//   node scripts/grindbaselinecheck.mjs [--full] [--cross <ref>]
+// --full records all five runs instead of the one fast run. --cross records
+// the outdir B side at <ref> instead and asserts the sides DIFFER — the
+// comparator's prove-red: a different commit must never read as same-route.
+import { spawnSync } from 'node:child_process'
+import { readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
+import { resolve, dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
+
+const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..')
+const args = process.argv.slice(2)
+const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null }
+const full = args.includes('--full')
+const cross = opt('--cross')
+const runs = full ? 'flat,rail,flip,ramp,line' : 'flat'
+const ROOT = '/tmp/forge/grindbaseline-check'
+const A = join(ROOT, 'a'), B = join(ROOT, 'b')
+rmSync(A, { recursive: true, force: true }); rmSync(B, { recursive: true, force: true })
+
+const port = process.env.DEV_PORT || ''
+const portArg = port ? ['--port', port] : []
+const record = (out, target) => {
+    const r = spawnSync('node', [join(REPO, 'scripts/grindbaseline.mjs'), target || REPO, out, '--runs', runs, ...portArg], { cwd: REPO, stdio: 'inherit' })
+    if (r.status !== 0) { console.log(`FAIL: recorder exited ${r.status} for ${out}`); process.exit(1) }
+}
+record(A, null)
+record(B, cross)
+
+const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
+const fail = []
+const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}: ${msg}`); if (!cond) fail.push(msg) }
+
+const shaA = readdirSync(A)[0]
+const shaB = readdirSync(B)[0]
+ok(!!shaA && !!shaB, `both outdirs hold a sha dir (${shaA} / ${shaB})`)
+if (cross) ok(shaA !== shaB, 'cross mode: the two sides are different commits')
+const dirs = (root, sha) => readdirSync(join(root, sha)).filter((d) => d.startsWith('run-')).sort()
+const dA = dirs(A, shaA), dB = dirs(B, shaB)
+ok(dA.length === (full ? 10 : 2), `${dA.length} run/cam dirs in A (expect ${full ? 10 : 2})`)
+ok(JSON.stringify(dA) === JSON.stringify(dB), 'B recorded the same run/cam dirs')
+
+for (const d of dA) {
+    const pa = join(A, shaA, d), pb = join(B, shaB, d)
+    const frames = readdirSync(pa).filter((f) => f.startsWith('frame-')).sort()
+    ok(frames.length === 12, `${d}: 12 frames (got ${frames.length})`)
+    ok(existsSync(join(pa, 'sheet.png')) && existsSync(join(pb, 'sheet.png')), `${d}: sheet.png on both sides`)
+    const padsA = readFileSync(join(pa, 'pads.txt'), 'utf8')
+    ok(padsA.length > 0 && padsA === readFileSync(join(pb, 'pads.txt'), 'utf8'), `${d}: pad stream identical`)
+    const ta = JSON.parse(readFileSync(join(pa, 'trace.json'), 'utf8'))
+    ok(ta.hashes.length === 12 && ta.trace.length > 0, `${d}: trace has 12 mark hashes + samples`)
+    const sheetSame = sha(join(pa, 'sheet.png')) === sha(join(pb, 'sheet.png'))
+    const framesSame = frames.every((f) => sha(join(pa, f)) === sha(join(pb, f)))
+    if (cross) ok(!framesSame && !sheetSame, `${d}: DIFFERS across commits (comparator prove-red)`)
+    else ok(framesSame && sheetSame, `${d}: identical frame for frame across two recordings`)
+    console.log(`  ${d}: grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)}`)
+}
+
+if (fail.length) { console.log(`grindbaselinecheck: ${fail.length} FAIL`); process.exit(1) }
+console.log(`grindbaselinecheck: PASS (${full ? 'full' : 'quick'}${cross ? ', cross ' + cross : ''})`)
