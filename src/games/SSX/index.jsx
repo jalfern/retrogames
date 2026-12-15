@@ -235,7 +235,7 @@ const SSXGame = () => {
         let shake = 0, camPos = new THREE.Vector3()
         let camFresh = true
         let musicTrack = null, musicStepT = 0
-        let swishT = 0, windT = 0, boostT = 0, crowdT = 0
+        let swishT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0
         let gapFlash = 0, wasChute = false
         let poseOverride = null
@@ -407,8 +407,13 @@ const SSXGame = () => {
                     audioController.playNoise(snd.dur, snd.vol)
                     if (snd.crust) audioController.playSweep(snd.swish[0], snd.swish[1], 0.06, 'triangle', 0.045)
                     const f = 520 + Math.min(900, e.pts * 0.4)
-                    audioController.playTone(f, 0.09, 'square', 0.08)
-                    if (e.mult > 1) audioController.playTone(f * 1.25, 0.09, 'square', 0.06)
+                    // #7846 round-5: the trick callout gains a rhythm with the
+                    // chain — a two-note lift at x2, a three-note run at x3, a
+                    // four-note climb at x4, each voice a step tighter than the
+                    // last (the original's callouts stack as the chain climbs;
+                    // the pitches stay ours).
+                    const fig = e.mult >= 4 ? [1, 1.25, 1.5, 2] : e.mult === 3 ? [1, 1.25, 1.5] : e.mult === 2 ? [1, 1.25] : [1]
+                    fig.forEach((r, k) => audioController.playTone(f * r, 0.08, 'square', 0.075 - k * 0.008, k * 0.07))
                     if (e.bigAir) { shake = Math.max(shake, 0.35); audioController.playTone(58, 0.22, 'sine', 0.14); audioController.duckMusic(0.4, 0.4); crowdRoar(e.who, 0.8, 0.035 + Math.min(0.045, e.pts * 0.00003)) }
                     else if (e.impact > 0.25) audioController.playTone(74, 0.16, 'sine', Math.min(0.12, 0.04 + e.impact * 0.1))
                     // #791: the landing throws a powder burst sized by impact —
@@ -496,7 +501,20 @@ const SSXGame = () => {
                     audioController.playSweep(300, 150, 0.14, 'triangle', 0.07)
                     if (e.pts > 0) { pop = `MANUAL ${e.secs.toFixed(1)}s +${e.pts}`; popT = 110 }
                 }
-                if (e.type === 'finish' && mine) { e.place === 1 ? audioController.playFanfare() : audioController.playTone(300, 0.2, 'square', 0.08); crowdRoar(0, 1.5, e.place === 1 ? 0.1 : 0.07); if (e.place === 1) crowdRoar(0, 1.8, 0.08, 0.45) }
+                if (e.type === 'finish' && mine) {
+                    if (e.place === 1) { audioController.playFanfare(); crowdRoar(0, 1.5, 0.1); crowdRoar(0, 1.8, 0.08, 0.45) }
+                    else {
+                        // #7846 round-5: the finish-line stinger — the bed ducks
+                        // under a rising three-note figure so even a non-win
+                        // finish lands as an event (the win keeps the fanfare,
+                        // which stops the bed outright).
+                        audioController.duckMusic(0.25, 1.0)
+                        audioController.playTone(392, 0.14, 'square', 0.07)
+                        audioController.playTone(494, 0.14, 'square', 0.07, 0.1)
+                        audioController.playTone(587, 0.24, 'square', 0.08, 0.2)
+                        crowdRoar(0, 1.2, 0.07)
+                    }
+                }
                 if (e.type === 'win') { audioController.playFanfare(); crowdRoar(0, 2.2, 0.1) }
                 if (e.type === 'lose' || e.type === 'time') audioController.playDeath()
                 if (e.type === 'land' && mine && e.pts > 800) { pop = `${e.name} +${e.pts}`; popT = 140 }
@@ -943,15 +961,36 @@ const SSXGame = () => {
                 }
             }
 
-            // #780 physical mix: wind rising with speed, a swish off the edge
-            // on hard carves, an open-air hush on hangs, a rising boost engine
-            // (#791: pitch climbs with how long Shift is held) — short
-            // filtered bursts re-triggered on a throttle read as one bed.
-            if (screenRef.current === 'play' && !pausedRef.current && g.phase === 'run' && p.v > 1) {
+            // #7846 round-5 audio sweep: the wind is a continuous bed now —
+            // a loop voice whose gain and brightness ride speed, louder and
+            // brighter in the air (#780's re-triggered bursts were the
+            // substitute for a missing loop voice; Skyward/SkyhookSalvage
+            // proved the idiom). A second loop noise is the carve bed under
+            // the board: gain follows edge angle and speed, so a hard carve
+            // swells and a straight glide hushes. Both start with the run and
+            // stop with pause, finish or screen leave. The hard-carve swish
+            // and the rising boost engine (#791) stay as accents on top.
+            const wantBeds = screenRef.current === 'play' && !pausedRef.current && g.phase === 'run'
+            if (wantBeds) {
+                // Re-assert liveness each frame: the music bed starts via
+                // startMusic(), which internally calls stopMusic() — and
+                // stopMusic stops the wind bed. A mid-run track restart (a
+                // countdown frame, a resume from pause) would otherwise
+                // silently take the wind down while the carve bed survives
+                // (#7846 verify caught exactly that). The liveness check
+                // brings it back the next frame; the set calls below are
+                // no-ops while a bed is down.
+                if (!audioController.hasWindBed()) audioController.startLoopWind(0.05)
+                if (!audioController.hasNoiseBed()) audioController.startLoopNoise(0.05)
+                if (p.v > 1) {
+                    const vN = Math.min(1, Math.max(0, (p.v - 6) / 22))
+                    if (p.air) audioController.setLoopWind(0.012 + vN * 0.038, 700 + vN * 900)
+                    else audioController.setLoopWind(vN * 0.032, 380 + vN * 520)
+                    const edge = Math.abs(steer)
+                    const carveG = p.air ? 0 : Math.min(0.045, p.v > 4 ? (0.008 + vN * 0.03) * (0.35 + edge * 0.65) : 0)
+                    audioController.setLoopNoise(carveG, 500 + edge * 900 + vN * 700)
+                }
                 if (!p.air) {
-                    if (p.v > 16 && (windT = (windT + 1) % 9) === 0) {
-                        audioController.playFilteredNoise(0.24, Math.min(0.05, 0.012 + (p.v - 16) * 0.0035), 420 + p.v * 28)
-                    }
                     if (p.v > 8 && Math.abs(steer) > 0.45 && (swishT = (swishT + 1) % 5) === 0) {
                         const s = Math.abs(steer)
                         const cv = carveVoice(slopeAt(g.course, p.s, p.x), p.v, s)
@@ -961,9 +1000,9 @@ const SSXGame = () => {
                         const hum = p.boostHum || 0
                         audioController.playSweep(150 + hum * 300, 260 + hum * 520, 0.16, 'sawtooth', 0.026 + hum * 0.012)
                     }
-                } else if ((windT = (windT + 1) % 12) === 0) {
-                    audioController.playFilteredNoise(0.3, Math.min(0.055, 0.02 + p.v * 0.0015), 900)
                 }
+            } else {
+                audioController.stopLoopWind(); audioController.stopLoopNoise()
             }
 
             // #7825 crowd murmur: the grandstands are audible as the line comes
@@ -1240,6 +1279,10 @@ const SSXGame = () => {
             window.__ssxTest = {
                 watching: () => watchingRef.current, // #1624 watchcheck: is the prover driving?
             watchSfx: watchSfxLog, // #1638 watchcheck: handoff blips ('start'/'stop')
+                // #7846 round-5: the audio beds' live state — wind + carve loop
+                // voices, for proving the bed starts with the run and stops with
+                // pause/finish (render-only, the sim never sees this).
+                beds: () => audioController._loopState(),
                 probe: () => {
                     const p = g.riders[0]
                     return {
@@ -1542,6 +1585,8 @@ const SSXGame = () => {
             stickApi.current = null
             clearDebris()
             audioController.stopMusic()
+            audioController.stopLoopWind()
+            audioController.stopLoopNoise()
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
             window.removeEventListener('blur', onBlur)
