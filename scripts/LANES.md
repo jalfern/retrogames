@@ -552,6 +552,16 @@ Then the rungs, in order:
      can touch it; if `node scripts/statepark.mjs read` answers a report newer
      than what you read at step 1, fold its open questions into your report so
      nothing evaporates between lanes).
+   - **Depth line (#7501):** at wrap, run
+     `node scripts/depth.mjs --record --lane <slot> --issue <n> [--game
+     "<name>"]` — it reads THIS session's peak prompt tokens and compaction
+     count from the opencode store, prints the canonical
+     `DEPTH: lane=… work=#… peak=… compactions=…` line (paste it into
+     STATE.md and the issue's wrap comment) and appends a record to
+     `/tmp/forge/depth.jsonl` for `npm run depthreport` (the per-game table:
+     sessions, median/max peak prompt, compactions per session). If the tool
+     fails (no store, no sqlite3), write `DEPTH: unavailable` in STATE.md and
+     carry on — wrap never blocks on it.
    - **QA nodes:** Report one line and exit: `QA lane: <done|idle|blocked:
      why>`.
 
