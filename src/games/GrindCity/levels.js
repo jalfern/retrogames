@@ -19,9 +19,34 @@
 // Objective ids are data; sim.js owns the gate for each id (OBJ_MET) and the
 // target counts (OBJ_TARGETS). Every id must exist there — grindcheck pins
 // the tables total, so no stage can ship a goal nothing can close.
+//
+// Squad slice #7814 (stage-ladder): the descent is a LADDER, not a line. Each
+// stage names its PARK; the parks hang off the plaza hub as BRANCHES (LADDER
+// below), and the second park's cards will join as a branch — never appended
+// past the crown. Existing cards keep their indices and their `stage:<n>:clear`
+// stamps: no renumbering, no save migration (the slice-19 "fill the gaps,
+// never renumber" precedent). THE FINAL CARD keeps its crown as the first
+// branch's capstone (`capstone: true`).
+
+export const PARKS = [
+    { id: 'PLAZA', name: 'DOWNTOWN PLAZA' },
+    // EAST DISTRICT — the second park. Its geometry is slice 2 (#7815, lane d);
+    // its cards join LADDER's EAST branch as they land (one entry each).
+    { id: 'EAST', name: 'EAST DISTRICT' },
+]
+
+// The ladder's shape, as data: each branch names its park, the STAGES indices
+// it owns, and its capstone (the card that crowns the branch — THE FINAL CARD
+// for PLAZA; the EAST branch's capstone comes with its last card). A branch
+// hangs off the hub; branches are never a straight line past another's crown.
+export const LADDER = [
+    { park: 'PLAZA', branch: 0, cards: [0, 1, 2, 3, 4, 5], capstone: 5 },
+    { park: 'EAST', branch: 1, cards: [], capstone: null },
+]
 
 export const STAGES = [
     {
+        park: 'PLAZA',
         name: 'DOWNTOWN PLAZA',
         short: 'PLAZA',
         time: 120,               // == RUN_TIME: stage 0 is the pre-slice-7 run itself
@@ -33,6 +58,7 @@ export const STAGES = [
         ],
     },
     {
+        park: 'PLAZA',
         name: 'SUNSET BASIN',
         short: 'BASIN',
         time: 110,
@@ -44,6 +70,7 @@ export const STAGES = [
         ],
     },
     {
+        park: 'PLAZA',
         name: 'MIDNIGHT MEGA',
         short: 'MEGA',
         time: 100,
@@ -55,6 +82,7 @@ export const STAGES = [
         ],
     },
     {
+        park: 'PLAZA',
         name: 'RUSH HOUR',
         short: 'RUSH',
         time: 90,
@@ -66,6 +94,7 @@ export const STAGES = [
         ],
     },
     {
+        park: 'PLAZA',
         name: 'OVERTIME',
         short: 'OVERTIME',
         time: 80,
@@ -84,6 +113,10 @@ export const STAGES = [
         // keeps descending (70s) — the card, not the clock, is the difficulty;
         // whether the 70s is kind is a feel call, Jon's gate (the question is
         // filed, the default is what ships).
+        park: 'PLAZA',
+        // The capstone of the first branch (#7814): the crown stays the crown —
+        // the EAST branch hangs off the hub, never past this card.
+        capstone: true,
         name: 'THE FINAL CARD',
         short: 'CARD',
         time: 70,
