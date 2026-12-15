@@ -656,14 +656,21 @@ the docs/ART.md bar
   tournament now ends `[30,21,13,9,6,5]`: every rider holds points, the orders
   differ heat to heat, and a clean player still champions (30/30). Eight
   ssxcheck gates.
-- **Phone portrait: the pad cluster sits on the rider and the action corridor.**
+- **Phone portrait: the pad cluster sat on the rider and the action corridor.**
   The generic `VirtualControls` (registry `padType 'full'` hides SSX's own
-  stick/trick row by design) puts the d-pad and the GRAB/JUMP/BST/INVERT column
+  stick/trick row by design) put the d-pad and the GRAB/JUMP/BST/INVERT column
   across the middle of the slope — the rider between them, the trick meter under
-  the cluster — so a portrait phone plays the run behind glass. Landscape
-  clears it. Not filed: where a portrait pad belongs is a layout design pass
-  (corner clusters, opacity, a portrait-specific pad), not a mechanic a polish
-  PR settles.
+  the cluster — so a portrait phone played the run behind glass: at 390×844 the
+  stack band was 379 px tall (45 % of the viewport). Landscape clears it.
+  **CLOSED by #7778**: the portrait stack obeys a height budget
+  (`VPAD_STACK_HEIGHT_BUDGET = 0.33` in `padFit.js`, the same `padFitScale`
+  shape as the landscape leg in #3986, gated on `data-portrait="stack"`), the
+  rows collapse toward the bar bottom inside one scaled wrapper, and on a tall
+  touch phone SSX relocates the trick meter above the pad band. The same
+  arrangement (#3939) is kept; at 390×844 the visible band is 279 px and the
+  rider, the corridor and the meter stay clear. `padfitcheck`'s
+  `portraitStackFit` arm proves the footprint and the meter-on-top in chromium
+  and webkit.
 
 ### Scout #7294 (forge slot e, 2026-12-15) — played session: attract, desktop
 run legs, phone-size legs, against SSX (2000) and the docs/ART.md bar
