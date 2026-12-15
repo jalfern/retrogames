@@ -16,7 +16,7 @@ import {
     makeRun, tickBigLoop, stateHash, zoneEvents, rollAt, loopYAt,
     bossHead, bossSegment, bossPath, ZONES, STEER,
     VIEW_W, VIEW_H, X_LIMIT, Y_MIN, Y_MAX, FLY_SPEED, FIRE_EVERY, MAX_BULLETS, INVULN_TICKS,
-    SPREAD_TICKS, SPREAD_VX,
+    SPREAD_TICKS, SPREAD_VX, CONTINUES, CONT_WINDOW,
 } from '../src/games/BigLoop/sim.js'
 import { plan } from '../src/games/BigLoop/planner.js'
 import { MESSAGES, PRESS } from '../src/games/BigLoop/attract.js'
@@ -279,6 +279,46 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     r.check('respawn: back on the rail at the origin, invulnerable, world cleared',
         st.phase === 'rail' && st.x === 0 && st.y === 3 && st.invuln === INVULN_TICKS && st.ebullets.length === 0,
         `phase=${st.phase} x=${st.x} y=${st.y} invuln=${st.invuln}`)
+}
+
+// ---- the continue rule (#7670): the arcade books your fall ---------------------
+{
+    // the fall: last life, dead beat, window opens
+    const fall = (st) => { st.lives = 0; st.phase = 'dead'; st.deadT = 1; tickBigLoop(st, { x: 0, y: 0, shoot: false }) }
+    const st = makeRun(0, 0)
+    st.phase = 'rail'
+    st.score = 4321
+    st.t = 5000
+    st.spread = 300
+    fall(st)
+    r.check('the last life falling opens the continue window',
+        st.phase === 'gameover' && st.contT === CONT_WINDOW && st.contLeft === CONTINUES,
+        `phase=${st.phase} contT=${st.contT} contLeft=${st.contLeft}`)
+    tickBigLoop(st, { x: 0, y: 0, shoot: true })
+    r.check('FIRE inside the window rides the fallen ring again, score/tick/spread kept',
+        st.phase === 'rail' && st.zoneIdx === 0 && st.score === 4321 && st.t >= 5000 &&
+        st.spread >= 290 && st.spread <= 300 &&
+        st.lives === 3 && st.contLeft === CONTINUES - 1 && st.invuln === INVULN_TICKS && st.d === 0,
+        `phase=${st.phase} score=${st.score} t=${st.t} lives=${st.lives} contLeft=${st.contLeft} d=${st.d}`)
+    // outside the window the run ends exactly as it always did
+    const w = makeRun(0, 0)
+    w.phase = 'rail'
+    fall(w)
+    for (let i = 0; i < CONT_WINDOW + 5; i++) tickBigLoop(w, { x: 0, y: 0, shoot: false })
+    r.check('outside the window the run ends exactly as before',
+        w.phase === 'gameover' && w.contT === 0 && w.contLeft === CONTINUES,
+        `phase=${w.phase} contT=${w.contT} contLeft=${w.contLeft}`)
+    // continues are bounded: spend the owed rides, the next fall is final
+    const b = makeRun(0, 0)
+    b.phase = 'rail'
+    for (let k = 0; k < CONTINUES; k++) { fall(b); tickBigLoop(b, { x: 0, y: 0, shoot: true }) }
+    r.check('the owed rides spend the continues', b.contLeft === 0 && b.phase === 'rail', `contLeft=${b.contLeft} phase=${b.phase}`)
+    fall(b)
+    tickBigLoop(b, { x: 0, y: 0, shoot: true })
+    r.check('with the continues spent the window buys nothing', b.phase === 'gameover' && b.contLeft === 0, `phase=${b.phase} contLeft=${b.contLeft}`)
+    for (let i = 0; i < CONT_WINDOW + 5; i++) tickBigLoop(b, { x: 0, y: 0, shoot: false })
+    r.check('a spent run still ends', b.phase === 'gameover' && b.contT === 0, `contT=${b.contT}`)
+    r.check('the arcade books two continues in a five-second window', CONTINUES === 2 && CONT_WINDOW === 300, `${CONTINUES}/${CONT_WINDOW}`)
 }
 
 // ---- the ring economy: fly through a SKYRING, bank +500 -----------------------
@@ -623,6 +663,9 @@ if (process.argv.includes('--mutate')) {
         ['set pieces salt RING ONE too', 'src/games/BigLoop/sim.js', 'if (zoneIdx > 0) {', 'if (zoneIdx >= 0) {'],
         ['the chevron forgets its V', 'src/games/BigLoop/sim.js', 'y0: 3.2 + Math.abs(j) * 1.8', 'y0: 6.8'],
         ["the wall's gap is fixed", 'src/games/BigLoop/sim.js', 'const gapAt = Math.floor(h(s.salt) * (SLOTS.length - 1))', 'const gapAt = 2'],
+        ['the continue forgets the score', 'src/games/BigLoop/sim.js', 'const keep = { score: st.score, t: st.t, spread: st.spread, contLeft: st.contLeft }', 'const keep = { score: 0, t: st.t, spread: st.spread, contLeft: st.contLeft }'],
+        ['the continue window never expires', 'src/games/BigLoop/sim.js', 'st.contT = Math.max(0, st.contT - 1)', 'st.contT = st.contT'],
+        ['the continue is unbounded', 'src/games/BigLoop/sim.js', 'st.contLeft--', 'st.contLeft += 0'],
         ['suppression forgets the scene', 'src/games/BigLoop/sim.js', 'if (Math.abs(ev[k].d - s.d) <= 25) ev.splice(k, 1)', 'if (false) ev.splice(k, 1)'],
         ['RING TWO masquerades as the truss', 'src/games/BigLoop/art.js', "{ id: 'lumen', r: 1.06", "{ id: 'truss', r: 1.06"],
         ['RING TWO forgets its ellipse', 'src/games/BigLoop/art.js', 'rx: 1.22, ry: 0.88', 'rx: 1, ry: 0.88'],
