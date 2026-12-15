@@ -1,81 +1,80 @@
-# STATE — lane a (M3 Studio 1, forge-a), 2026-12-15 session
+# STATE — lane c (M5 Studio 1, forge-c), 2026-12-15 session
 
-Forge session — EMBERWOOD's town pond shipped and merged. One player-noticeable
-fix, claimed and closed in one time-box.
+Forge session — GRIND CITY NPC fidelity slice (#7800 item 2) shipped and merged.
 
 ## Shipped this session
 
-**EMBERWOOD — the town pond breathes (#7844)** (PR #7861, merged `dc6d19e`;
-issue closed, `shipped`). Jon's scout report: from play distance the pool read
-as a flat dashed slab — a dark rectangle with static light dashes, no moving
-highlight, painted floor instead of water.
+**GRIND CITY — the plaza's people are people (#7800 item 2)** (PR #7864,
+merged `a1cbe9f`; the issue stays open — item 3, the board size, is its own
+slice). Jon: "Hold them next to the skater; they should not look like a lower
+grade of character." He was right: four primitives per walker (two leg boxes,
+one torso box, one sphere head), no arms, no clothes, no face, one uniform
+1.47 m build.
 
-- Render-only pond-life pass (`render.js` / `art.js`): every water tile drifts
-  its own crest texture on a seeded phase (rows no longer slide as one slab);
-  one wide additive sun-sheen band glides across the pool at constant speed
-  (linear sweep, seeded start phase, edge-faded wrap) as the moving highlight;
-  glints 7→9, wider (8–18×2.4) on an opacity floor; water tint pale'd
-  `#9fc8e8` → `#c6e4f5` (the old tint multiplied to a dark-teal slab under
-  diorama light).
-- `waterTime` is wall-clock seconds (`performance.now()/1000`), not a per-frame
-  tick — the per-frame version ran the pond in slow motion on
-  software-rendered boxes, so motion gates sampled a near-static surface.
-- Render-only discipline held: zero `rnd()` in the pond pass; per-screen
-  `lcg(seedOf(id + ':water'|':glints'|':sheen'))` streams; the sim/solver/bot
-  never see render state; the seeded sequence at seedN=555 does not shift.
-  Motion animates before the `?lite=1` return.
-- `emberwoodcheck` gates it: distinct per-tile phases, sheen glide delta
-  (measured 2.4–11.4 px/900 ms), and a play-distance pixel gate (pond-box
-  peak luma 249 / mean drift 4.04). Pixel windows widened 500→900 ms —
-  sensitivity, not weakening: a frozen pond reads 0 at any window.
-  **Red proof**: commenting the sheen glide line fails cok 2
-  (`sheenX 136 -> 136`), everything else green; line restored.
-- Harness-only calibration (rule 5a, no Jon): the `trees sway` cok now takes
-  the max sway delta over 3 sample pairs (~900 ms) instead of one 450 ms pair —
-  a 17 s gust trough parked the single pair at 0.0033–0.0041 against the
-  0.004 floor (clean baseline margin was 0.0001). Measured now: 0.0054.
-- Measured at play distance: pond interior mean luma 43.0→62.9, bright-pixel
-  fraction 0.024→0.136.
-
-Gates: emberwoodcheck 390 pass / 0 fail · eslint clean on all changed files ·
-lint:mario / lint:fps / lint:ai 0 errors · `npm run build` ✓ · prod verified
-(Vercel Production `dc6d19e` success; the deployed `Emberwood-53lCtC8o.js`
-chunk carries the `#c6e4f5` tint; https://jalfern.com/retrogames/emberwood
-answers 200).
-
-Follow-up filed: **#7862** (`lane:games`, unclaimed) — the pond's edges: foam
-that laps (the strips pulse opacity but never drift), glint rings (sparkle
-without a water event), cold-country water tints (one global tint ignores the
-#7752 snowline palette).
-
-DEPTH: lane=a work=#7844 peak=82000 compactions=3
-
-## Next queued game
-
-The new-title queue is open and unclaimed at the top: **BLUE BLUR (#7416**,
-the oldest of #7416–#7428). #7862 (this game's follow-up) is also claimable
-for a lane that wants EMBERWOOD context. Do not resume #7800/#7607/#7419 —
-other lanes hold them.
-
-## Open questions
-
-None filed this session — no `waiting-jon` issues from lane a. (Slot d's
-parked report carries its own open question #7853; slot-scoped, it cannot
-evaporate — `statepark read` answers it.)
+- Rig: walkers are now jointed figures at ~1.7 m — hips → knees → shoes,
+  shoulders → elbows → hands, pelvis + chest, neck → head with eyes under a
+  hair cap, beanie or cap with a brim; a third wear an open jacket (back panel
+  + two front panels, the shirt stripe between); sleeves long/short per
+  wardrobe; figures cast shadows like the rest of the plaza.
+- Wardrobes are data: `WALKER_LOOKS` in ambience.js — skin, shirt, pants,
+  shoes, hair, hat + hue, jacket, sleeve length, height (0.95–1.08), build
+  (0.92–1.08) per circuit, every field from the index hash, so zero-randomness
+  stays a law; the new grindcheck law pins palettes/kinds/ranges (6 wardrobes).
+- Walk: `walkerPose` returns the gait `phase` (bob/swing were already its
+  sine); `stepLife` drives thigh swing, knee bend through the swing, arms
+  counter-swinging against their leg with bent elbows, torso counter-rotation
+  + a lean the head cancels. The #7429 cheer contract is byte-identical (hop +
+  turn on earshot; the hop still kicks the legs).
+- Proof: grindcheck 1417 PASS ALL GREEN incl. the new wardrobe law; eslint +
+  the three scoped gates clean (their warnings are pre-existing, none in these
+  files); build green. Before/after at play distance (seed 11, same steps):
+  box-and-ball vs a figure mid-stride with limbs, clothes and stride —
+  /tmp/forge/gc-npc/. Close-up staging (probe walker inside the 6 m cheer
+  radius) is documented in the PR as an honest miss: the plaza's sight lines
+  put pedestrians at 15–30 m, the view players actually meet them in.
+- README: the rig + wardrobe-law note rides in the Ambience section.
 
 ## Machine state
 
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-emberwood-pond`: detached
-  at `origin/main` (`dc6d19e`); branch `forge/emberwood-pond` deleted local +
-  remote (the forge-merge cleanup). The STATE wrap rode its own PR from this
-  worktree, per precedent.
-- Main checkout `~/Dev/retrogames`: untouched this session (lane a works only
-  in its worktree).
-- Dev server on port 5173 stopped via `scripts/devstop.sh` at wrap (log was
-  `/tmp/forge/dev-5173.log`).
-- Probe + evidence live in `/tmp/forge` (never in the worktree):
-  `probe-pond.mjs` (samples `water()` + pond-box pixels like the gate — the
-  tool for recalibrating), `ewc-run7.log` (green 390/0), `ewc-run6.log` (red
-  proof), `ewc-baseline.log` (clean-tree sway baseline 0.0041),
-  `pond-play3-zoom.png` / `pond-after2.png` (visual evidence), `pr.md`,
-  `7844-wrap.md`, `polish-issue.md`.
+- Main checkout `~/Dev/retrogames`: detached at `origin/main` (`a1cbe9f`),
+  clean — forge-merge re-detached it after the squash.
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-gc-npc`: branch
+  `forge/gc-npc` merged and deleted by forge-merge; the tree now sits on
+  `forge/gc-npc-state` at origin/main, carrying this STATE PR.
+- Dev server port 5181 stopped with `scripts/devstop.sh` (never a pattern
+  kill).
+- Artifacts in /tmp/forge/gc-npc/: before/after/probe shots + crops, pr.md,
+  shift-notes.json, dev log.
+
+## Incident — read before touching the stash stack
+
+`git stash` is repo-wide, not per-worktree: a clean-tree `stash` + `pop` on
+this lane yanked ANOTHER lane's stash (3 lines of DoubleDragon dirt) into this
+tree. Recovered: re-stashed path-scoped as stash@{0} with an annotated message
+— content intact, original message lost. Owner: recover from stash@{0} or the
+DoubleDragon branch. Lane rule learned the hard way: never `git stash` in this
+shared repo; for A/B shots use `git checkout <sha> -- <paths>` (what finally
+worked).
+
+## Open items
+
+- #7800 stays open: item 3 (board size, squad gap 8) unsliced; the 00:32Z
+  director pass files or closes the gap-7/gap-8 slices against #7864.
+- #7850 (squad): the SPIN/MEGA/BIG slam-loop re-timing — the trio laws pin the
+  measured re-timed state until it lands.
+- Carry-forward from lane e: #7836 (answered) owns draft PR #7837 — untouched.
+- Lane e's PR #7858 (jonq sweep) was CI-in-flight at this session's end — not
+  mine, left to lane e to land.
+
+## Open questions
+
+None filed this session (no `waiting-jon` issues).
+
+## Next for lane c
+
+Ladder as usual: red-main owner first, then player `feedback` bugs, then the
+queue. GRIND CITY candidates: the board-size slice if the director files it
+(gap 8), #7850's re-timing, or NPC fidelity at close range (the faces read
+when a run passes the wall circuits).
+
+DEPTH: lane=c work=#7800 peak=153426 compactions=0
