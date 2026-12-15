@@ -822,26 +822,28 @@ const SSXGame = () => {
                 if (n >= 2 && trailFade > 0.02) {
                     const e = camera.matrixWorld.elements
                     const rx = e[0], ry = e[1], rz = e[2]
-                    // the chase cam trails the rider by ~20 units and a flight
-                    // is ~22 long, so the ribbon's tail sits at or behind the
-                    // camera plane — near quads explode into huge clipped shapes
-                    // across the frame, and a point 5 units from the lens
-                    // magnifies into a foreground smear. cull only what is at or
-                    // behind the lens, and fade the rest in by depth so the
-                    // ribbon emerges from the camera plane instead of popping.
+                    // the chase cam sits ~7 units behind the board at launch
+                    // (measured on the seed-7 crest capture, #7846), not the ~20
+                    // a full-pull chase implies, so the ribbon's head sat inside
+                    // a wide depth ramp and the fresh trick line faded to ~10%
+                    // alpha — invisible over snow. cull only what is at or behind
+                    // the lens (closer quads explode into foreground smears) and
+                    // ramp the rest in over a short window with a floor, so the
+                    // ribbon reads at the board and still emerges from the camera
+                    // plane instead of popping.
                     const fx = -e[8], fy = -e[9], fz = -e[10]
                     const cx = e[12], cy = e[13], cz = e[14]
                     let i0 = 0
                     while (i0 < n - 1 &&
-                        (trail.pts[i0].x - cx) * fx + (trail.pts[i0].y - cy) * fy + (trail.pts[i0].z - cz) * fz < 4) i0++
+                        (trail.pts[i0].x - cx) * fx + (trail.pts[i0].y - cy) * fy + (trail.pts[i0].z - cz) * fz < 2.5) i0++
                     const span = n - 1 - i0
                     for (let i = i0; i < n; i++) {
                         const pt = trail.pts[i]
                         const k = span ? (i - i0) / span : 1   // 0 tail → 1 head
                         const w = 0.14 + 0.5 * k
                         const vz = (pt.x - cx) * fx + (pt.y - cy) * fy + (pt.z - cz) * fz
-                        const vis = Math.min(1, Math.max(0, (vz - 4) / 10))
-                        const al = (0.35 + 0.65 * k) * (1 - (g.tick - pt.t) / TRAIL_LIFE) * trailFade * vis * vis
+                        const vis = Math.min(1, Math.max(0, (vz - 2.5) / 8))
+                        const al = (0.35 + 0.65 * k) * (1 - (g.tick - pt.t) / TRAIL_LIFE) * trailFade * (0.3 + 0.7 * vis * vis)
                         const tint = TRAIL_TINT[pt.c] || TRAIL_TINT[0]
                         const cr = ((tint >> 16) & 255) / 255, cg = ((tint >> 8) & 255) / 255, cb = (tint & 255) / 255
                         for (let v = 0; v < 2; v++) {
