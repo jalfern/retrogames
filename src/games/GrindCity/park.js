@@ -278,6 +278,37 @@ export const RAILS = [
     { id: 'rim', ax: 28.0, ay: 0.8, az: -5.5, bx: 30.6, by: 0.8, bz: -5.5, kind: 'rail' },
 ]
 
+// #7816 (squad slice 3/4, lane mini) — THE EAST DISTRICT: the second park's
+// own steel. The plaza is bounded to ±48; park two takes the district east of
+// it (x ∈ [56, 104], z ∈ [-48, 48], same y-up law). Its ground does not exist
+// yet — slice 2 (#7815, lane d) raises it — so these rails are the SPEC the
+// ground is built to: every rail names the feature it rides (roof, bank, bowl,
+// deck), and lane d moves ground or pushes back on #7816 before these ship as
+// final. The grammar is the plaza's raised, not rewritten: the same kind and
+// flag vocabulary (rail, coping, lip, deck — no new kinds, no grind-contact
+// change beyond what the new rails need to latch), the same end-pop arc law
+// (vy 1.2, 0.4 s cooldown, ±0.42 m latch window, 4–10 m/s exit bridges the
+// next rail's latch band). One geometry the plaza never used: ANGLED descent
+// steel (bank-spur runs down the bank's own face, like dropin runs down the
+// deck's). A separate export so every stored grind.ri index into RAILS rides
+// untouched — the plaza's steel stays exactly as it is.
+//
+// LINE A — THE DESCENT (3 steel): the roof's edge pops onto the bank spur's
+// high end, the spur's low end pops onto the bowl rim, the rim's end pop drops
+// the rider into the bowl — the plaza's rim law, one steel richer.
+// LINE B — THE DECK PAIR (2 steel): the deck lip (boardslide drags trucks on
+// stone, pays STEEL_DECK at the bite) pops across to the deck's far lip; the
+// pair's ends close the loop back toward the roof at speed.
+export const PARK2_RAILS = [
+    // LINE A — THE DESCENT
+    { id: 'roof2', ax: 60, ay: 6.7, az: -18, bx: 76, by: 6.7, bz: -18, kind: 'coping' },
+    { id: 'bank-spur', ax: 78, ay: 6.2, az: -17, bx: 90, by: 1.0, bz: -17, kind: 'rail' },
+    { id: 'bowl-rim', ax: 92, ay: 0.8, az: -16, bx: 98, by: 0.8, bz: -8, kind: 'coping' },
+    // LINE B — THE DECK PAIR
+    { id: 'deck-lip', ax: 62, ay: 2.35, az: 20, bx: 70, by: 2.35, bz: 20, kind: 'rail', lip: true, deck: true },
+    { id: 'deck-edge', ax: 72, ay: 2.35, az: 21.5, bx: 84, by: 2.35, bz: 21.5, kind: 'coping' },
+]
+
 export function railAt(rail, t) {
     return {
         x: rail.ax + (rail.bx - rail.ax) * t,
