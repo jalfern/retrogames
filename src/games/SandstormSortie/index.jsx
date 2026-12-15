@@ -129,8 +129,22 @@ const SandstormSortieGame = () => {
                     shake = 8
                     flash = 5
                     rumble(240, 1)
-                    popups = [{ msg: 'MAST IS DUST', ttl: 90, col: '#f8d048' }]
-                    if (audible) playSfx('kill')
+                    // the graph's primaries share the fanfare (slice 3): the
+                    // popup names what fell, and the bunker's is heavier
+                    popups = [{ msg: e.id === 'BUNKER' ? 'BUNKER IS DUST' : 'MAST IS DUST', ttl: 90, col: '#f8d048' }]
+                    if (audible) playSfx(e.id === 'BUNKER' ? 'bunkerkill' : 'kill')
+                } else if (e.t === 'dumpkill') {
+                    // the bonus cooks off — amber, and a lighter weight than
+                    // a primary: it was a choice, and the screen says so
+                    burst(e.x, e.y, '#f8d048', 14, 1.3)
+                    burst(e.x, e.y, '#f08020', 10, 1.1)
+                    burst(e.x, e.y, '#b03a2a', 8, 1)
+                    ring(e.x, e.y, '#f08020')
+                    shake = 6
+                    flash = 3
+                    rumble(160, 0.7)
+                    popups = [{ msg: 'DUMP COOKED OFF', ttl: 80, col: '#f0a020' }]
+                    if (audible) playSfx('dumpkill')
                 } else if (e.t === 'crashstart') {
                     if (audible) playSfx('crashstart')
                 } else if (e.t === 'explode') {
@@ -394,10 +408,12 @@ const SandstormSortieGame = () => {
                     if (!gs || gs.phase !== 'play') return false
                     const p = where === 'depot' ? MAP.depot
                         : where === 'mast' ? { x: MAP.mast.x, y: MAP.mast.y + 150 }
+                        : where === 'bunker' ? { x: MAP.objectives[0].x, y: MAP.objectives[0].y + 100 }
+                        : where === 'dump' ? { x: MAP.objectives[1].x, y: MAP.objectives[1].y + 100 }
                         : where === 'sam' ? { x: MAP.sams[0].x + 50, y: MAP.sams[0].y } // inside PICKET-1's envelope
                         : MAP.start
                     gs.heli.x = p.x; gs.heli.y = p.y; gs.heli.vx = 0; gs.heli.vy = 0
-                    if (where === 'mast') gs.heli.face = -Math.PI / 2
+                    if (where === 'mast' || where === 'bunker' || where === 'dump') gs.heli.face = -Math.PI / 2
                     return true
                 },
                 dry: () => { if (gs && gs.phase === 'play') { gs.fuel = 2; return true } return false },

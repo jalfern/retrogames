@@ -1,5 +1,5 @@
 // SANDSTORM SORTIE — sim.js · slice 1: fly, shoot, refuel · slice 2: SAM
-// sites + radar warning (#7428).
+// sites + radar warning · slice 3: the branching objective graph (#7428).
 // Pure module: no React, no DOM, no Math.random — the mission is an authored
 // map with no sim-side randomness, so the sim is pad-deterministic by
 // construction (the shelf's law-3 shape). Juice lives in index.jsx/art.js.
@@ -17,15 +17,20 @@
 //      hits each, and a dead site's envelope is dead. The rack cannot kill
 //      everything (5+5+9 > 18) — the route kills one and slips the other.
 // Slice 2 scope: TWO sites (PICKET-1 on the depot→mast corridor, PICKET-2 on
-// the insertion→depot leg), RWR, lock→launch, missiles, site kills. Honest
-// gaps (README): the branching objective graph + bonus objectives, the weapon
-// rack's variety (rockets, bombs), the mission-briefing intel screens,
-// further missions.
+// the insertion→depot leg), RWR, lock→launch, missiles, site kills.
+// Slice 3 scope: the objective graph — the mission map gains a COMMAND BUNKER
+// (primary, north-west of the mast: the compound's two primaries are 170 px
+// apart, so either order is affordable) and an AMMO DUMP (bonus, sitting ON
+// the corridor: the rack decides — 5+4+9 = 18/18 for the canonical route,
+// the dump only fits if PICKET-1 is slipped). The mission clears when EVERY
+// primary is down; one primary is a tickler, not a win. Honest gaps (README):
+// the weapon rack's variety, the mission-briefing intel screens, further
+// missions, feel debt.
 //
 // The proof (issue): each mission is a proven-completable objective graph
 // with a fuel budget — sandstormcheck flies the direct route into a dry
-// crash AND the planner's depot route to a kill with fuel to spare, now past
-// the pickets too.
+// crash AND the planner's depot route through the graph to a kill with fuel
+// to spare, in BOTH primary orders, now past the pickets too.
 
 export const W = 320, H = 224 // the Genesis-era view; the map scrolls under it
 export const FIXED_DT = 1000 / 60
@@ -47,7 +52,13 @@ export const CFG = {
     REFUEL_RATE: 0.75,// per tick inside the radius
 
     // --- the rack: every shot costs (law 1) ---
-    RACK: 18,
+    // Slice 3 widened it 18 → 22: the graph's arithmetic (PICKET-1 5 +
+    // bunker 3 + mast 9 = 17 kills, plus the dance's waste) needs the slack,
+    // and the kill reserve (site hp + the alive primaries' hp) must not sit
+    // ON the rack — a reserve that exact flips to the bypass on the first
+    // shell spent and strands the dance mid-rotation. Killing BOTH pickets
+    // and both primaries is still 22 + waste > 22: the slip is forced.
+    RACK: 22,
     FIRE_CD: 9,       // ticks between shells — the held-fire cadence
     SHELL_V: 5.4,     // shell speed, px/tick along the face
     SHELL_LIFE: 52,   // ticks in flight — the range is ~280 px
@@ -98,6 +109,19 @@ export const MAP = {
         { id: 'PICKET-1', x: 210, y: 690 },
         { id: 'PICKET-2', x: 620, y: 450 },
     ],
+    // slice 3 — the objective graph. The BUNKER is the mast's northern pair:
+    // 170 px apart, so the corridor route reaches either first and BOTH
+    // orders (bunker→mast, mast→bunker) cost within ~35 px of each other —
+    // the order is the player's, not the tank's. The DUMP sits ON the
+    // depot→corridor line (2 px off it): free to take if the rack allows,
+    // and the rack does NOT allow it on the canonical route (PICKET-1 5 +
+    // bunker 4 + mast 9 = 18 of 18) — slip PICKET-1 and it fits (2+4+9 = 15).
+    // The dump also sits 255 px from the mast, outside the firing dance's
+    // 240 px reach, so the compound engagements never stray onto it.
+    objectives: [
+        { id: 'BUNKER', kind: 'primary', x: 320, y: 130, hp: 3, r: 22, score: 400 },
+        { id: 'DUMP', kind: 'bonus', x: 280, y: 380, hp: 2, r: 20, score: 250 },
+    ],
 }
 
 export function makeGame(opts = {}) {
@@ -115,6 +139,7 @@ export function makeGame(opts = {}) {
         refuelHold: 0,     // ticks inside the depot radius (chatter edge)
         lowFuelSaid: false,
         mast: { x: MAP.mast.x, y: MAP.mast.y, hp: CFG.MAST_HP, alive: true },
+        objectives: MAP.objectives.map((o) => ({ ...o, alive: true })),
         sams: MAP.sams.map((s) => ({
             id: s.id, x: s.x, y: s.y, hp: CFG.SAM_HP,
             alive: true, lock: 0, rearm: 0,
@@ -127,6 +152,23 @@ export function makeGame(opts = {}) {
         shells: [],        // in flight: {x, y, vx, vy, life}
         fx: [],            // the event queue the shell drains (SFX/particles/chatter)
         phaseT: 0,         // ticks spent in crash/clear
+    }
+}
+
+// The graph's law (slice 3): the mission clears when EVERY primary is down —
+// the mast and the bunker. One primary is a tickler, not a win; the first
+// kill says so out loud ('onemore'), the last one clears ('kill').
+function primariesDown(gs) {
+    return !gs.mast.alive && gs.objectives.every((o) => o.kind !== 'primary' || !o.alive)
+}
+
+function finishPrimary(gs) {
+    if (primariesDown(gs)) {
+        gs.phase = 'clear'
+        gs.phaseT = 0
+        gs.fx.push({ t: 'chatter', key: 'kill' })
+    } else {
+        gs.fx.push({ t: 'chatter', key: 'onemore' })
     }
 }
 
@@ -309,9 +351,8 @@ export function step(gs, input = {}) {
                     if (gs.mast.hp <= 0) {
                         gs.mast.alive = false
                         gs.score += CFG.KILL_SCORE + Math.round(gs.fuel) * CFG.FUEL_BONUS
-                        gs.phase = 'clear'
-                        gs.phaseT = 0
-                        gs.fx.push({ t: 'kill', x: gs.mast.x, y: gs.mast.y }, { t: 'chatter', key: 'kill' })
+                        gs.fx.push({ t: 'kill', x: gs.mast.x, y: gs.mast.y, id: 'MAST' })
+                        finishPrimary(gs)
                     }
                 }
             }
@@ -330,6 +371,32 @@ export function step(gs, input = {}) {
                             s.lock = 0 // a dead site's envelope is dead
                             gs.score += CFG.SAM_SCORE
                             gs.fx.push({ t: 'samkill', x: s.x, y: s.y }, { t: 'chatter', key: 'samkill' })
+                        }
+                        break
+                    }
+                }
+            }
+            if (sh.life > 0) {
+                // the graph's targets are cannon targets too (slice 3): the
+                // bunker (primary) and the dump (bonus) take their own hits,
+                // their own scores, their own voices
+                for (const o of gs.objectives) {
+                    if (!o.alive) continue
+                    const dx = sh.x - o.x, dy = sh.y - o.y
+                    if (dx * dx + dy * dy <= o.r * o.r) {
+                        sh.life = 0
+                        o.hp--
+                        gs.score += CFG.HIT_SCORE
+                        gs.fx.push({ t: 'hit', x: sh.x, y: sh.y })
+                        if (o.hp <= 0) {
+                            o.alive = false
+                            gs.score += o.score
+                            if (o.kind === 'bonus') {
+                                gs.fx.push({ t: 'dumpkill', x: o.x, y: o.y }, { t: 'chatter', key: 'dumpkill' })
+                            } else {
+                                gs.fx.push({ t: 'kill', x: o.x, y: o.y, id: o.id })
+                                finishPrimary(gs)
+                            }
                         }
                         break
                     }
@@ -361,6 +428,7 @@ export function stateHash(gs) {
     const hli = gs.heli
     mix(hli.x); mix(hli.y); mix(hli.vx); mix(hli.vy); mix(hli.face)
     mix(gs.mast.hp); mix(gs.mast.alive ? 1 : 0)
+    for (const o of gs.objectives) { mix(o.hp); mix(o.alive ? 1 : 0) }
     mix(gs.samLaunches); mix(gs.rwr ? 1 : 0)
     for (const s of gs.sams) { mix(s.hp); mix(s.alive ? 1 : 0); mix(s.lock); mix(s.rearm) }
     for (const m of gs.missiles) { mix(m.x); mix(m.y); mix(m.face); mix(m.burn); mix(m.life) }
@@ -383,6 +451,7 @@ export function publicState(gs) {
         vx: gs.heli.vx, vy: gs.heli.vy,
         mastHp: gs.mast.hp,
         mastAlive: gs.mast.alive,
+        objectives: gs.objectives.map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, hp: o.hp, alive: o.alive })),
         sams: gs.sams.map((s) => ({ id: s.id, x: s.x, y: s.y, hp: s.hp, alive: s.alive, locked: s.lock > 0 })),
         missiles: gs.missiles.map((m) => ({ x: m.x, y: m.y, face: m.face })),
         rwr: gs.rwr,

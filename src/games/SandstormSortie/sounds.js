@@ -47,6 +47,19 @@ export const SFX = {
         { k: 'noise', d: 0.35, v: 0.3 },
         { k: 'sweep', f0: 200, f1: 30, d: 0.42, w: 'sawtooth', v: 0.24 },
     ],
+    // --- slice 3: the graph's sites have voices too ---
+    bunkerkill: [
+        // heavier than the mast's: reinforced concrete takes longer to lose
+        { k: 'noise', d: 0.6, v: 0.45 },
+        { k: 'sweep', f0: 160, f1: 20, d: 0.7, w: 'sawtooth', v: 0.32 },
+        { k: 'tone', f: 48, d: 0.5, w: 'sine', v: 0.24, delay: 0.05 },
+    ],
+    dumpkill: [
+        // the cook-off: a crack, a fall, and a secondary walking after it
+        { k: 'noise', d: 0.32, v: 0.32 },
+        { k: 'sweep', f0: 340, f1: 50, d: 0.38, w: 'square', v: 0.2 },
+        { k: 'sweep', f0: 900, f1: 200, d: 0.12, w: 'sawtooth', v: 0.1, delay: 0.22 },
+    ],
     missilehit: [
         { k: 'noise', d: 0.3, v: 0.4 },
         { k: 'tone', f: 90, d: 0.35, w: 'sine', v: 0.3 },
