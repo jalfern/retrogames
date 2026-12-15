@@ -1,8 +1,10 @@
 // THE AUTOBATTLE — the attract autopilot for the LIGHT knight (#7427). The
 // bot IS the win proof: autobattlecheck plays the seeds from the first tick
-// and the light knight must possess the dark one. One policy, no randomness:
-//   world — walk the greedy compass toward the dark knight;
-//   arena — commit the engagement when the dark knight is grounded a knight-
+// and the light knight must possess the dark one (slice 2: the dark bishop).
+// One policy, no randomness — and it is piece-blind on purpose: the light
+// knight's own movement is the L-jump whatever the dark side fields.
+//   world — walk the greedy compass toward the dark piece;
+//   arena — commit the engagement when the dark piece is grounded a knight-
 //   jump away (landing on it is the momentum law's first strike), else jump
 //   the in-bounds offset that lands closest.
 // The pad it returns is what a very good player's thumb would hold.

@@ -98,19 +98,47 @@ const KNIGHT = [
   '.PPPPPPPPPPP..',
   '..PPPPPPPPP...',
 ]
-const EYE = { r: 4, c: 8 } // the eye pixel sits here (over B)
+const EYE = { knight: { r: 4, c: 8 }, bishop: { r: 5, c: 6 } } // the eye pixel per form
+
+// The bishop sprite (slice 2, #7427): the mitre with its slit, the flaring
+// robe, the wide pedestal — a different silhouette from the knight's crest,
+// same glyph vocabulary, same 14 x 18 grid. Faces RIGHT like the knight; the
+// dark side's mirror faces left.
+const BISHOP = [
+  '......HH......',
+  '.....HHB......',
+  '....HHBB......',
+  '....HBBB......',
+  '....HBHB......', // the slit: light through the mitre
+  '....HBBB......',
+  '...SHBBBS.....',
+  '...SSBBBS.....',
+  '....SBBB......',
+  '....SBBB......',
+  '...SBBBB......',
+  '...SBBBBB.....',
+  '..SBBBBBB.....',
+  '..SBBBBBBB....',
+  '.SBBBBBBBB....',
+  '.SBBBBBBBBB...',
+  'PPPPPPPPPPPP..',
+  '.PPPPPPPPP....',
+]
+
+const SPRITES = { knight: KNIGHT, bishop: BISHOP }
 
 const mirror = (rows) => rows.map((r) => r.split('').reverse().join(''))
 
-// The sprite cache: one canvas per (side, frame) built once — drawing is
+// The sprite cache: one canvas per (side, form, frame) built once — drawing is
 // then a single drawImage, and the possession lerp recolors on the fly.
 const spriteCache = new Map()
 
-function buildSprite(side, flip, alpha = 1) {
-  const key = `${side}${flip ? 'F' : ''}${alpha.toFixed(2)}`
+function buildSprite(side, flip, alpha = 1, form = 'knight') {
+  const key = `${side}${form}${flip ? 'F' : ''}${alpha.toFixed(2)}`
   if (spriteCache.has(key)) return spriteCache.get(key)
   const pal = PAL[side]
-  const rows = flip ? mirror(KNIGHT) : KNIGHT
+  const rows = flip ? mirror(SPRITES[form] || KNIGHT) : (SPRITES[form] || KNIGHT)
+  const eye = EYE[form] || EYE.knight
   const cv = document.createElement('canvas')
   cv.width = 14
   cv.height = 18
@@ -125,20 +153,22 @@ function buildSprite(side, flip, alpha = 1) {
     }
   }
   // the eye — a bright pixel with a 1px socket
-  const er = flip ? rows[EYE.r].length - 1 - EYE.c : EYE.c
+  const er = flip ? rows[eye.r].length - 1 - eye.c : eye.c
   c.fillStyle = pal.eye
-  c.fillRect(er, EYE.r, 1, 1)
+  c.fillRect(er, eye.r, 1, 1)
   spriteCache.set(key, cv)
   return cv
 }
 
-// drawKnight — the sprite with its animation state.
+// drawKnight — the piece sprite with its animation state (every form rides
+// this one actuator; the form picks the pixel map).
 // opts: { bob (0..1 idle cycle), lean (-1..1 clash lunge), arc (jump height px),
-//         alpha, glow (0..1 possession ring), squash (landing compress) }
+//         alpha, glow (0..1 possession ring), squash (landing compress),
+//         form ('knight' | 'bishop') }
 export function drawKnight(ctx, cx, by, side, tick = 0, opts = {}) {
-  const { bob = 0, lean = 0, arc = 0, alpha = 1, glow = 0, squash = 0 } = opts
-  const flip = side === 'dark' // the dark knight faces left, the light right
-  const spr = buildSprite(side, flip, alpha)
+  const { bob = 0, lean = 0, arc = 0, alpha = 1, glow = 0, squash = 0, form = 'knight' } = opts
+  const flip = side === 'dark' // the dark side faces left, the light right
+  const spr = buildSprite(side, flip, alpha, form)
   const x = Math.round(cx - 7 + lean * 2)
   const y = Math.round(by - 18 - arc + bob + squash * 2)
   if (glow > 0) {

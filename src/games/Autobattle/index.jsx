@@ -137,7 +137,7 @@ const AutobattleGame = () => {
         }
 
         // the attract demo is the win proof run: seed 1, the bot duels — the
-        // dark knight falls, the demo rebuilds
+        // dark bishop falls, the demo rebuilds
         const buildDemo = () => { demo = makeGame({ seed: 1 }) }
 
         // ---------------------------------------------------- paint ----
@@ -145,7 +145,7 @@ const AutobattleGame = () => {
             // world phase: the piece on its marble square; arena: with the arc
             if (s.phase === 'world' || s.phase === 'snap') {
                 const cell = worldCell(p.c, p.r)
-                drawKnight(ctx, cell.x, cell.y + 10, side, s.tick, { bob: Math.sin(s.tick * 0.08 + (side === 'dark' ? 2 : 0)) })
+                drawKnight(ctx, cell.x, cell.y + 10, side, s.tick, { bob: Math.sin(s.tick * 0.08 + (side === 'dark' ? 2 : 0)), form: p.form })
                 return
             }
             const a = s.arena
@@ -172,7 +172,7 @@ const AutobattleGame = () => {
                 lean = (Math.sign(other.c - p.c) || 1) * (cl.t < cl.nextBlow ? 0.6 : -0.4)
             }
             const glow = s.phase === 'won' && side === 'dark' ? 1 : 0
-            drawKnight(ctx, cx, by, side, s.tick, { arc, squash, lean, glow })
+            drawKnight(ctx, cx, by, side, s.tick, { arc, squash, lean, glow, form: p.form })
         }
 
         const paint = () => {

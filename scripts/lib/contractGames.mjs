@@ -82,7 +82,11 @@ const GAMES = [
     { id: 'sandstorm-sortie', path: '/sandstorm-sortie' }, // #7428: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (same seat, #1568)
     { id: 'toybox-gp', path: '/toybox-gp' }, // #7425: the kitchen-table circuit, slice 1 — one track, one rival
     { id: 'chain-reaction', path: '/chain-reaction' }, // #7426: the falling-pair puzzler, slice 1 — the first chain
-    { id: 'autobattle', path: '/autobattle' }, // #7427: the Archon-style duel, slice 1 — the world map, the snap, the knight dogfight
+    // #7427: the Archon-style duel — the world map, the snap, the dogfight
+    // (slice 2: the dark side fields a bishop). `ends`: the ONLY game designed
+    // to finish — possession (or annihilation) stops the ticks legitimately,
+    // so contractcheck pins "survives 600 OR resolves to a named winner".
+    { id: 'autobattle', path: '/autobattle', ends: true },
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only

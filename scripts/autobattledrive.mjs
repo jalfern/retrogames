@@ -3,6 +3,8 @@
 // the adjacency snap, a real arena knight jump (the piece moves), the brain
 // plays out (the auto hook — the same planner autobattlecheck graduates on),
 // the over screen names the outcome, real KeyR restarts, zero page errors.
+// Slice 2: the dark side fields the BISHOP — it strides the diagonals while
+// the light knight (and this drive's arrows) keep the L-jump.
 //
 // Usage: npm run autobattledrive   (needs `npm run dev` on DEV_PORT)
 import { openGame, launch } from './lib/harness.mjs'
@@ -39,7 +41,7 @@ try {
     ok('real key takes the field', s1.screen === 'play' && s1.phase === 'world', `screen=${s1.screen} phase=${s1.phase}`)
 
     // real-arrow world walk: hold east in chunks until the planes snap — the
-    // dark knight walks the greedy compass west, the two meet on the rank
+    // dark bishop strides the greedy diagonals, the two meet on the rank
     let snapped = null
     const t0 = Date.now()
     while (Date.now() - t0 < 20000) {
@@ -68,13 +70,21 @@ try {
         `jumps=${s3.jumps} ${before.c},${before.r} -> ${s3.light.c},${s3.light.r}`)
 
     // the brain plays out: the auto hook IS the bot — synchronous fast-forward
-    // through its plan (single-threaded; the rAF loop cannot interleave)
-    const res = await page.evaluate(() => window.__autobattleTest.auto())
+    // through its plan (single-threaded; the rAF loop cannot interleave). Reset
+    // to the attract seed IN THE SAME evaluate so no frame can slip between the
+    // reset and the auto — the win is then the PINNED trajectory (seed 1, tick
+    // 168) the check proves, not whatever mid-duel state the real-key walk
+    // happened to leave. The greedy policy can lose a bad engagement, and that
+    // is the game, not a broken shell.
+    const res = await page.evaluate(() => {
+        window.__game.reset(1)
+        return window.__autobattleTest.auto()
+    })
     await wait(400)
     const s4 = await st(page)
-    ok('the duel resolves (auto = the bot)', /phase=won|phase=over/.test(res), res)
-    ok('the bot possesses the dark knight', s4.winner === 'light' && s4.score >= 1000,
-        `winner=${s4.winner} score=${s4.score} clashes=${s4.clashes}`)
+    ok('the duel resolves (auto = the bot)', /phase=won/.test(res), res)
+    ok('the bot possesses the dark bishop (seed 1)', s4.winner === 'light' && s4.score >= 1000 && s4.tick === 168,
+        `winner=${s4.winner} score=${s4.score} tick=${s4.tick} clashes=${s4.clashes}`)
 
     // the over screen names the outcome (DOM)
     const dom = await page.evaluate(() => [...document.querySelectorAll('h2')].map((e) => e.textContent || '').join('|'))
