@@ -446,14 +446,49 @@ void main(){
     group.add(sky)
     group.userData.mat = skyMat
 
-    // headlands: seeded low domes ringing the far shore, plus a beach arc the
-    // start line faces. Flat-shaded, no textures — silhouettes do the work.
-    const headlandMat = new THREE.MeshLambertMaterial({ color: 0x2c4f42, flatShading: true })
-    const beachMat = new THREE.MeshLambertMaterial({ color: 0xe4cf9a, flatShading: true })
-    const mkHill = (x, z, r, h, mat) => {
-        const g = new THREE.SphereGeometry(r, 7, 5, 0, Math.PI * 2, 0, Math.PI / 2)
+    // headlands: seeded ridged domes ringing the far shore, plus a beach arc
+    // with the shore detail the bay was missing (#7689 scout: the old flat
+    // hemispheres read as untextured placeholders against the GPU sea). The
+    // silhouette is a ridge line, not a ball: the rim breathes in azimuth, the
+    // flanks carry bumps, and per-vertex tint puts rock on the high ridge,
+    // vegetation on the flanks and sand at a beach dome's waterline. A hash
+    // speckle in the lower band reads as treeline at 210 m. All seeded — no
+    // Math.random, same law as the sea table.
+    const hillMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
+    const C_VEG = new THREE.Color(0x2c4f42)
+    const C_VEG2 = new THREE.Color(0x24443a)
+    const C_DARK = new THREE.Color(0x1a332b)
+    const C_ROCK = new THREE.Color(0x7b857c)
+    const C_SAND = new THREE.Color(0xe4cf9a)
+    const ridge = (a, s) => 0.55 * Math.sin(a * 3 + s) + 0.3 * Math.sin(a * 7 + s * 1.7) + 0.15 * Math.sin(a * 13 + s * 2.3)
+    const mkHill = (x, z, r, h, beach, si) => {
+        const g = new THREE.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2)
+        const pos = g.attributes.position
+        const col = new Float32Array(pos.count * 3)
+        const tmp = new THREE.Color()
+        for (let i = 0; i < pos.count; i++) {
+            const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i)
+            const a = Math.atan2(vz, vx)
+            const rad = Math.min(1, Math.hypot(vx, vz) / r)
+            const yN = Math.max(0, vy / r)
+            const rg = ridge(a, si * 1.7)
+            const hs = 1 + 0.22 * rg * (0.35 + 0.65 * yN)
+            const hy = 1 + 0.3 * ridge(a * 1.3 + 2.1, si * 2.9) * yN * (1 - rad * 0.4)
+            pos.setXYZ(i, vx * hs, vy * hy, vz * hs)
+            const rock = yN > 0.62 + 0.1 * rg
+            const sand = beach && yN < 0.22
+            const spk = hash3(si * 91 + i, i * 7, si)
+            if (sand) tmp.copy(C_SAND)
+            else if (rock) tmp.copy(C_ROCK).multiplyScalar(0.9 + 0.18 * spk)
+            else {
+                tmp.copy(C_VEG).lerp(C_VEG2, spk).multiplyScalar(0.9 + 0.2 * spk)
+                if (yN < 0.42 && spk > 0.74) tmp.copy(C_DARK) // treeline speckle
+            }
+            col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3))
         g.scale(1, h / r, 1)
-        const m = new THREE.Mesh(g, mat)
+        const m = new THREE.Mesh(g, hillMat)
         m.position.set(x, -0.4, z)
         return m
     }
@@ -461,9 +496,77 @@ void main(){
     for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2 + 0.35
         const r = 26 + ((i * 37) % 23)
-        group.add(mkHill(Math.cos(a) * (R + (i % 3) * 24), Math.sin(a) * (R + (i % 2) * 30), r, r * (0.35 + ((i * 53) % 40) / 90), i % 3 === 0 ? beachMat : headlandMat))
+        group.add(mkHill(Math.cos(a) * (R + (i % 3) * 24), Math.sin(a) * (R + (i % 2) * 30), r, r * (0.35 + ((i * 53) % 40) / 90), i % 3 === 0, i))
     }
+    // the shore the start line's bay turns past (#7689): a lighthouse on a rock
+    // point, a pier reaching off the beach arc and two huts behind it — the
+    // landmark a player reads against when the course turns, and the roofline
+    // the empty horizon was missing. Slim and the tallest thing on the skyline,
+    // so it reads as a landmark and not as one more headland.
+    group.add(makeShore(0.35, R))
     return group
+}
+
+// Deterministic integer hash in [0,1) — the bay's seeded-noise law, no rng.
+export function hash3(a, b, c) {
+    let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2246822519)) >>> 0
+    h = (h ^ (h >>> 13)) >>> 0
+    h = Math.imul(h, 1274126177) >>> 0
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
+function makeShore(a0, R) {
+    const g = new THREE.Group()
+    const dirX = Math.cos(a0), dirZ = Math.sin(a0)
+    const rotY = Math.PI / 2 - a0 // local +z aims along the outward radial
+    const lambert = (color, extra) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra })
+    // rock point + lighthouse, seaward of the beach dome
+    const rock = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert(0x5c665e))
+    rock.scale.set(1.3, 0.55, 1.1)
+    rock.position.set(dirX * (R - 12), -0.6, dirZ * (R - 12))
+    rock.rotation.y = a0
+    g.add(rock)
+    const lx = dirX * (R - 13), lz = dirZ * (R - 13)
+    const tower = new THREE.Group()
+    tower.position.set(lx, 1.6, lz)
+    tower.rotation.y = rotY
+    const add = (mesh, y) => { mesh.position.y = y; tower.add(mesh); return mesh }
+    add(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.4, 26, 10), lambert(0xf2efe4)), 13)
+    add(new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.35, 2.2, 10), lambert(0xb8402f)), 8)
+    add(new THREE.Mesh(new THREE.CylinderGeometry(1.95, 2.05, 2.2, 10), lambert(0xb8402f)), 16)
+    add(new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.5, 10), lambert(0x33404a)), 26.2)
+    add(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 8), lambert(0x2a3138, { emissive: 0xffc46b, emissiveIntensity: 0.85 })), 27.6)
+    add(new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.8, 8), lambert(0xb8402f)), 29.6)
+    g.add(tower)
+    // pier off the beach arc: deck + piles reaching into the water
+    const pier = new THREE.Group()
+    pier.position.set(dirX * (R - 2), 0, dirZ * (R - 2))
+    pier.rotation.y = rotY
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 24), lambert(0x8a6a48))
+    deck.position.y = 1.1
+    pier.add(deck)
+    for (let i = 0; i < 6; i++) {
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.4, 6), lambert(0x6b4f36))
+        pile.position.set(0, 0.1, -10 + i * 4)
+        pier.add(pile)
+    }
+    g.add(pier)
+    // two huts behind the beach
+    for (const [da, dr, w, wall] of [[-0.05, 4, 3.6, 0xd9cdb2], [0.06, 7, 2.8, 0xc9bda2]]) {
+        const hut = new THREE.Group()
+        const ha = a0 + da
+        hut.position.set(Math.cos(ha) * (R + dr), 0, Math.sin(ha) * (R + dr))
+        hut.rotation.y = rotY + da
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, w * 0.85), lambert(wall))
+        body.position.y = 1.2
+        hut.add(body)
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 1.5, 4), lambert(0xa8503c))
+        roof.position.y = 3.1
+        roof.rotation.y = Math.PI / 4
+        hut.add(roof)
+        g.add(hut)
+    }
+    return g
 }
 
 // ---- buoys --------------------------------------------------------------------
