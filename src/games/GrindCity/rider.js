@@ -22,6 +22,22 @@ export function modelUrlFor(ghost) {
 // Kenney unit → rig scale: the pack stands 0.773 m; the park's skater reads
 // ~1.05 m over the deck (head + cap on the primitive rig).
 const RIDER_SCALE = 1.36
+// #7715 item 1 — the PROPORTION pass at chase distance. The pack is authored
+// chunky (the scout's "blocky toy"): stubby limbs on a wide body, and the
+// silhouette the player stares at for two minutes is the one at chase
+// distance, where the read is size-on-screen plus shape. Stretch vertical,
+// slim horizontal: the figure reads as a person, not a box. The horizontal
+// plane stays uniform, so the facing and asset laws (horizontal-axis reads in
+// model space, #4643/#4675) do not move; the root sits at the soles (body
+// mesh y-min 0), so the stretch lifts the head and keeps the soles on the
+// tape — RIDER_Y untouched. Poses, clips and the bone grammar ride the same
+// group: nothing about how the rider MOVES changes, only how the body reads.
+const RIDER_TALL = 1.08
+const RIDER_SLIM = 0.94
+// the exact per-axis inverse of the model scale — the world→model conversion
+// below must divide each axis by its own factor now that the scale is not
+// uniform (#7715 item 1); a uniform divideScalar would skew the grab aim.
+const RIDER_INV = [1 / (RIDER_SCALE * RIDER_SLIM), 1 / (RIDER_SCALE * RIDER_TALL), 1 / (RIDER_SCALE * RIDER_SLIM)]
 const RIDER_Y = 0.02                      // soles sit on the grip tape
 // #4643 — the pack authors its skaters FACING +Z, pinned from the GLBs
 // themselves (grindcheck's asset law): the boy's cap brim protrudes to
@@ -187,7 +203,13 @@ export function grabArmTargets(targets, D, reach, lead, flipRad = 0, grab = null
         // body-relative choice.
         const edgeZ = railSide ? railSide * DECK_EDGE_Z : (spec.far ? side : -side) * DECK_EDGE_Z
         const pGrab = new THREE.Vector3(spec.x, GRAB_Y, edgeZ).applyQuaternion(deckQ)
-        pGrab.sub(new THREE.Vector3(0, RIDER_Y, 0)).divideScalar(RIDER_SCALE).applyQuaternion(invYaw)
+        // #7715 item 1: per-axis inverse of the (now non-uniform) model scale —
+        // the world→model conversion divides x/z by RIDER_SCALE·SLIM and y by
+        // RIDER_SCALE·TALL, so the grab aim stays exact under the proportion
+        // pass (a uniform divide would skew it by the stretch factors).
+        pGrab.sub(new THREE.Vector3(0, RIDER_Y, 0))
+            .multiply(new THREE.Vector3(RIDER_INV[0], RIDER_INV[1], RIDER_INV[2]))
+            .applyQuaternion(invYaw)
         const v = pGrab.clone().sub(pSh)
         const dist = v.length()
         if (dist < 1e-6) continue
@@ -471,7 +493,10 @@ export function attachRider(rig, { ghost = false } = {}) {
         }
         const model = new THREE.Group()
         model.add(gltf.scene)
-        model.scale.setScalar(RIDER_SCALE)
+        // #7715 item 1 — the proportion pass: taller and slimmer than the
+        // pack's chunky authoring, so the chase-distance silhouette reads as
+        // a person (see RIDER_TALL/RIDER_SLIM above).
+        model.scale.set(RIDER_SCALE * RIDER_SLIM, RIDER_SCALE * RIDER_TALL, RIDER_SCALE * RIDER_SLIM)
         model.position.y = RIDER_Y
         model.rotation.y = RIDER_YAW
         if (ghost) {
