@@ -1,7 +1,7 @@
 # ARMOR OPTIONAL
 
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
-scale — our own cast, our own rampart, our own lines (#7417, slices 1–4). The
+scale — our own cast, our own rampart, our own lines (#7417, slices 1–5). The
 signature cruelty is the whole design: **the armor IS the health bar.** One hit
 strips the plates; the next hit kills. The torch arcs on a real parabola and
 only ONE flies at a time. The stage is a fixed, authored sequence — never
@@ -13,7 +13,10 @@ over, harder** — the march quickens per act and one authored ledge watch joins
 each act, west to east, so the bell route is guarded act by act. Slice 4
 unlocks the ramp: **past the sixth act the needles move** — the tiers the ×1.3
 geometry could not prove get their ground watches re-authored per tier, and
-the march's cap rises ×1.3 → ×1.5.
+the march's cap rises ×1.3 → ×1.5. Slice 5 caps every act with **the Gate
+Keeper**: cross the gate and it SEALS behind you, and the colossus rises in
+its own yard — five torch bites shatter the stone shell, **and it rises
+again** as the ember within (seven bites, wider, faster) until the true clear.
 
 ## Engine
 
@@ -73,6 +76,27 @@ the march's cap rises ×1.3 → ×1.5.
   NEEDLES MOVE / THEY MOVE FASTER / THE FAST WATCH; the cap tier keeps THEY
   DO NOT TIRE). The economy never changes; acts 1–6 ride the slice-3 stage
   verbatim.
+- Slice 5's laws, on top — **the keeper's yard**: crossing the gate (x=744)
+  flips the phase to `boss` — the gate SEALS (the knight is clamped at the
+  seal, the portcullis drops) and the rampart holds its breath (the spikers
+  freeze). The **Gate Keeper** rises at authored x=960 in the fourth ground
+  segment, the Keeper's Yard (STAGE_W 768 → 1040). Law 3 extends: the fight
+  is authored, never rolled — the colossus paces an authored beat (shell
+  930–976, ember 910–970) and its volley is a **pure solution**: each bone's
+  parabola is solved to land where the knight STOOD at the release tick
+  (Euler-exact against the sim's own integrator, aimed one px below the
+  stone so the ground-crossing step is deterministic); the fight spends zero
+  randomness. Two forms: the stone shell (5 HP, two bones per 96-tick period)
+  shatters under five torch bites and **rises again** as the ember within
+  (7 HP, three staggered bones per 68, wider and faster) until the true
+  clear — the clear bonus moved with the seal: the FINALE pays it, and the
+  act starts over (law 4, untouched). The armor economy **extends into the
+  yard, never changes**: bones and body obey the same ledger (strip → mercy
+  → death; the shield pops; the holy light freezes). Death in the yard
+  re-arms the fight at the gate; the stage keeps its truth. The planner
+  grows a boss branch (bone-dodge by predicted landing, body flee, torch
+  window on the press edge, wall sense at both gates) and the twelve-act
+  zero-hit bar now spans twelve fights — the winnability proof grew a boss.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -80,6 +104,11 @@ the march's cap rises ×1.3 → ×1.5.
   adds the **level law**: it reacts only to spikers in its own contact band —
   the same 14 px window the sim's contact rule reads — so a ledge watch it
   cannot reach is no business of a ground runner's pad (no blind jumps).
+  Slice 5 adds the **keeper fight**: dodge a bone whose predicted landing (the
+  arc re-solved with the sim's own integrator) sits on him, flee the body,
+  keep the torch window — the colossus's tall body crosses the same 56–96 px
+  band the spikers do — throw on the press edge only (law 2), and sense the
+  walls (the sealed gate and the far gate are no exits).
 - `art.js` — the look: 256×224 pixel ink (fillRect + pixel discs only), our
   own 3×5 HUD font, the knight drawn from the feet up (plated vs. the red
   tunic — the peel is legible at a glance), the death spin, the parallax night
@@ -91,12 +120,21 @@ the march's cap rises ×1.3 → ×1.5.
   the shield bubble (a pixel ring over him), and the gift strip on the HUD.
   Slice 3 lets the spiker stand where its y says — the ledge watches pace the
   platforms under their bells — and the walk cycle keeps pace with the
-  quickened march.
+  quickened march. Slice 5 paints the yard: the two-form colossus (the stone
+  shell — the wall's own family, older and colder — and the ember within,
+  charred stone with cracks of fire), its authored states (rise through the
+  stone, the windup's raised bone arm, the rattling break, the revived ember,
+  the spent heap), the spun volley bones, the sealed portcullis, the far
+  gate, the old bones stuck in the walkway, and the keeper's HP bar under the
+  score (top center, and only while the fight is live).
 - `sounds.js` — SFX recipes walked by the shell through `AudioController`
   (synthesized at runtime, nothing before the first gesture). Slice 2 adds the
   bell's ring (a struck bronze partial pair), the grab's rise, and the
   shield's pop. Slice 3 adds the act's cry — a rising war horn over a drum
-  click — when the restart hands the rampart to the next act.
+  click — when the restart hands the rampart to the next act. Slice 5 adds
+  the yard's voices: the gate's slam, the stone chip of a bite, the shell's
+  shatter, the ember's rise, the colossus's fall, and the bone's throw,
+  clack and crack.
 - `attract.js` — the one-message-at-a-time cycling copy.
 
 Juice (particles, shake, flash, popups — including the strip cry "MY PLATES!"
@@ -108,7 +146,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 68 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 86 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -126,7 +164,13 @@ npm run armorcheck        # 68 laws in plain Node: the economy, the torch arc,
                           # rungs past the old ceiling, the per-tier tables
                           # (literal, seed-independent, ground-only — the
                           # ledges hold), and the twelve-act zero-hit bar
-                          # spanning the new ramp
+                          # spanning the new ramp — plus the slice-5 laws:
+                          # the seal and the rise, the authored beat, the
+                          # volley as pure solution (zero randomness spent),
+                          # the economy extended into the yard (bone, body,
+                          # shield, holy light), the two-form finale on real
+                          # bites, death-in-yard re-arming, the hash covering
+                          # the keeper, and the twelve-fight zero-hit bar
 npm run lint:armoroptional
 ```
 
@@ -135,12 +179,12 @@ npm run lint:armoroptional
 - **×1.6+ is unproven** — the phase chaos means no table transfers across
   multipliers (act 10's cap-tier table dies at ×1.4), so a stronger cap needs
   its own per-tier search. The probes that set ×1.5 are on #7417.
-- **Bosses and the two-form finale** — the gate ends the act; nothing waits
-  behind it yet.
-- **One enemy type, one stage** — only the spiker; no flying or leaping foes,
-  no hidden passages, no bonus stage. (The bells gave the platforms a reason
-  to exist, and the watches put them to work, but the rampart is still one
-  flat run.)
+- **One stage, one boss** — the Keeper's Yard caps every act with the same
+  fight (the two forms scale in HP and pace, not in pattern); no second boss,
+  no bonus stage, no hidden passages.
+- **Two enemy types** — the spiker and the keeper; no flying or leaping foes
+  between them. (The bells gave the platforms a reason to exist, and the
+  watches put them to work, but the rampart is still one flat run.)
 - **The bells are the only item surface** — no hidden pots, candles or
   secret walls; the original hides more than bells.
 - **The cast has no names** — beyond the attract copy, the strip cry, the

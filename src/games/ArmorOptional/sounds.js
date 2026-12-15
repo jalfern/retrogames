@@ -44,6 +44,44 @@ export const SFX = {
         { k: 'tone', f: 233, d: 0.16, w: 'square', v: 0.2, delay: 0.18 },
         { k: 'tone', f: 155, d: 0.3, w: 'square', v: 0.22, delay: 0.36 },
     ],
+    // slice 5: the keeper's yard — stone, ember and bone
+    gate: [
+        { k: 'noise', d: 0.18, v: 0.3 },
+        { k: 'sweep', f0: 130, f1: 36, d: 0.3, w: 'sawtooth', v: 0.26 },
+        { k: 'tone', f: 62, d: 0.24, w: 'square', v: 0.2, delay: 0.04 },
+    ],
+    keeperhit: [
+        { k: 'noise', d: 0.05, v: 0.16 },
+        { k: 'tone', f: 196, d: 0.05, w: 'square', v: 0.14 },
+    ],
+    keeperbreak: [
+        { k: 'noise', d: 0.25, v: 0.34 },
+        { k: 'sweep', f0: 320, f1: 60, d: 0.3, w: 'sawtooth', v: 0.24 },
+        { k: 'tone', f: 147, d: 0.12, w: 'square', v: 0.18, delay: 0.08 },
+        { k: 'tone', f: 110, d: 0.16, w: 'square', v: 0.16, delay: 0.18 },
+    ],
+    revive: [
+        { k: 'sweep', f0: 70, f1: 330, d: 0.35, w: 'sawtooth', v: 0.22 },
+        { k: 'tone', f: 220, d: 0.14, w: 'square', v: 0.14, delay: 0.12 },
+        { k: 'noise', d: 0.1, v: 0.08 },
+    ],
+    keeperdown: [
+        { k: 'noise', d: 0.3, v: 0.36 },
+        { k: 'sweep', f0: 240, f1: 40, d: 0.45, w: 'sawtooth', v: 0.28 },
+        { k: 'tone', f: 82, d: 0.3, w: 'square', v: 0.2, delay: 0.1 },
+    ],
+    bonethrow: [
+        { k: 'fnoise', d: 0.08, v: 0.1, freq: 2200 },
+        { k: 'sweep', f0: 500, f1: 900, d: 0.08, w: 'triangle', v: 0.1 },
+    ],
+    boneland: [
+        { k: 'tone', f: 174, d: 0.04, w: 'square', v: 0.12 },
+        { k: 'noise', d: 0.03, v: 0.1 },
+    ],
+    bonehit: [
+        { k: 'noise', d: 0.06, v: 0.2 },
+        { k: 'tone', f: 311, d: 0.05, w: 'square', v: 0.14 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

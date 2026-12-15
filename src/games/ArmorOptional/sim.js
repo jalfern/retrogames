@@ -19,8 +19,18 @@
 // tiers past ×1.3 ride per-tier authored ground watches (TIER_TABLES) and the
 // cap rises ×1.3 → ×1.5. Measured per tier at its exact march; the ledge
 // watches and the economy never change.
-// Honest gaps (README): bosses + the two-form finale, more stages, more enemy
-// types, ×1.6+ (unproven — no table transfers across the phase chaos).
+// Slice 5 (#7417, the two-form finale): the gate no longer ends the act —
+// crossing it SEALS the rampart behind you and opens the KEEPER'S YARD
+// (the authored fourth ground segment, 768→1040), where the gate keeper caps
+// every act: a stone colossus on an authored beat (law 3 extends — never
+// rolled) that lobs bone volleys down pure parabolas aimed at the knight's
+// position at the throw (no RNG — the sim spends none for it). Five torch
+// bites shatter the shell; it RISES AGAIN as the ember within — seven bites,
+// a wider beat, a three-bone fan — and the true clear opens. The armor
+// economy is EXTENDED, never changed: bones and body obey the same ledger
+// (strip → mercy → death; the shield absorbs; the holy light freezes it).
+// Honest gaps (README): more stages, more enemy types, ×1.6+ (unproven — no
+// table transfers across the phase chaos).
 
 export const W = 256, H = 224
 export const FIXED_DT = 1000 / 60
@@ -36,8 +46,8 @@ export const CFG = {
   TORCH_LIFE: 200,   // ticks before an orphan torch expires
   LIVES: 3,
   GROUND_Y: 190,     // top of the rampart walkway
-  STAGE_W: 768,      // three screens of fixed sequence
-  EXIT_X: 744,       // the gate that ends the act
+  STAGE_W: 1040,     // three screens of fixed sequence + the keeper's yard
+  EXIT_X: 744,       // the gate — slice 5: it SEALS the act and opens the yard
   RESPAWN_X: 24,
   DEATH_TICKS: 72,   // the death spin before the curtain falls
   CLEAR_TICKS: 150,  // the STAGE HELD banner before the loop restarts
@@ -65,6 +75,26 @@ export const CFG = {
                      // needles thread at speed. MEASURED: the zero-hit bar is
                      // clean at ×1.5 (the probe sweep is on #7417). ×1.6+ is the
                      // next honest gap — the phase chaos means no table transfers.
+  // ---- slice 5: the gate keeper and the two-form finale ----
+  KEEPER_X: 960,     // where the colossus rises — authored, never rolled
+  KEEPER_HP: 5,      // the stone shell: five torch bites
+  EMBER_HP: 7,       // …and the ember within: seven — the finale is longer
+  KEEPER_SCORE: 1000,
+  EMBER_SCORE: 2000,
+  KEEPER_BEAT: { x0: 930, x1: 976 },   // the shell's authored beat (law 3) —
+  EMBER_BEAT: { x0: 910, x1: 970 },    // …the ember paces wider…
+  KEEPER_SPEED: 0.4,
+  EMBER_SPEED: 0.65,                    // …and faster
+  VOLLEY_PERIOD: 96,
+  EMBER_PERIOD: 68,
+  RISE_TICKS: 40,    // the rise / shatter / re-rise beats — the colossus is
+  BREAK_TICKS: 50,   // insubstantial through them (no contact, no bite)
+  REVIVE_TICKS: 40,
+  DOWN_TICKS: 60,
+  WINDUP_TICKS: 18,  // the throw's telegraph — the one move the knight gets
+  RECOVER_TICKS: 20,
+  BONE_G: 0.19,      // bones fall heavier than torches…
+  BONE_VX: 1.7,      // …the volley's base lob speed (arcs solve per bone)
 }
 
 // The fixed sequence — authored, never rolled (law 3). Ground segments with
@@ -74,6 +104,10 @@ export const STAGE = {
     { x0: 0, x1: 300 },
     { x0: 336, x1: 560 },
     { x0: 592, x1: 768 },
+    // Slice 5: the keeper's yard beyond the gate — authored ground, solid to
+    // the far gate (no pit: the finale is fought on honest stone). Law 3
+    // extends: the yard is a fixed sequence too, never rolled.
+    { x0: 768, x1: 1040 },
   ],
   pits: [
     { x0: 300, x1: 336 },
@@ -235,6 +269,8 @@ export function makeGame(opts = {}) {
     power: { spread: false, shield: false, invT: 0 }, // the gifts — death reverts
     bells: STAGE.bells.map((b) => ({ x: b.x, y: b.y, alive: true })),
     icons: [],             // dropped gifts: falling, settled, or taken
+    bones: [],             // slice 5: the keeper's bone volley — pure arcs, no RNG
+    keeper: null,          // slice 5: the colossus that caps the act — see stepKeeper
     rng: seed,             // mulberry32 state — the bell's gift rides the seed
     spikers: [
       // slice 4: the escalated tiers (×1.36+) ride their per-tier authored
@@ -282,7 +318,10 @@ function die(gs, cause) {
 // chaining into a strip.
 function hurt(gs) {
   const k = gs.k
-  if (k.grace > 0 || k.dead || gs.phase !== 'play') return
+  // slice 5: the economy is EXTENDED into the yard — the keeper's bones and
+  // body obey the very same ledger (strip → mercy → death; shield; holy
+  // light). Only the interstitial phases (clear/over) stay outside it.
+  if (k.grace > 0 || k.dead || (gs.phase !== 'play' && gs.phase !== 'boss')) return
   if (gs.power.invT > 0) return
   if (gs.power.shield) {
     gs.power.shield = false
@@ -326,6 +365,15 @@ function respawn(gs) {
   gs.power.spread = false
   gs.power.shield = false
   gs.power.invT = 0
+  // the yard resets with the life (slice 5): die inside the keeper's arena
+  // and the fight re-arms at the gate — the colossus stands whole again,
+  // the bones vanish, the seal lifts, and the watch resumes its march.
+  if (gs.phase === 'boss') {
+    gs.phase = 'play'
+    gs.phaseT = 0
+    gs.keeper = null
+    gs.bones = []
+  }
 }
 
 // One projectile's tick — the primary torch and the fan's extra torches share
@@ -361,6 +409,32 @@ function advanceShot(gs, t) {
       gs.score += CFG.SPIKER_SCORE
       gs.kills++
       gs.fx.push({ t: 'pop', x: s.x, y: s.y ?? CFG.GROUND_Y - 6 })
+      return 'spent'
+    }
+  }
+  // …or bites the keeper (slice 5) and is spent — one torch, one bite. The
+  // colossus is substantial only while it paces, winds up or recovers; the
+  // interstitial beats (rise, shatter, re-rise, down) are beyond the hand.
+  const kp = gs.keeper
+  if (kp && (kp.state === 'pace' || kp.state === 'windup' || kp.state === 'recover')) {
+    if (Math.abs(t.x - kp.x) < 13 && Math.abs(t.y - (kp.y - 16)) < 18) {
+      kp.hp--
+      gs.fx.push({ t: 'keeperhit', x: kp.x, y: kp.y - 16 })
+      if (kp.hp <= 0) {
+        if (kp.form === 1) {
+          // the shell breaks — THE two-form finale begins: it rises again
+          gs.score += CFG.KEEPER_SCORE
+          kp.state = 'break'
+          kp.stateT = 0
+          gs.fx.push({ t: 'keeperbreak', x: kp.x, y: kp.y })
+        } else {
+          // the ember is spent — the true clear opens (the bonus rides it)
+          gs.score += CFG.EMBER_SCORE
+          kp.state = 'down'
+          kp.stateT = 0
+          gs.fx.push({ t: 'keeperdown', x: kp.x, y: kp.y })
+        }
+      }
       return 'spent'
     }
   }
@@ -404,6 +478,119 @@ export function ringBellAt(gs, i) {
   gs.fx.push({ t: 'bellbreak', x: b.x, y: b.y })
   dropIcon(gs, b)
   return true
+}
+
+// ---- slice 5: the keeper's yard ----
+// The colossus that caps every act. Its beat is authored (law 3 extends —
+// never rolled) and its volley is a pure solution, not a roll: each bone's
+// arc is solved to land where the knight STOOD at the release, and the
+// staggered flight times make the fan a wall at one spot — one decisive move
+// is the whole dodge. The sim spends no randomness for it: seed + pads own
+// every byte. Euler-exact: the solver mirrors the integrator's own sum.
+function throwVolley(gs) {
+  const kp = gs.keeper
+  const k = gs.k
+  if (k.dead) return
+  const handY = kp.y - 30
+  const dx = k.x - kp.x
+  const flights = kp.form === 1 ? [60, 50] : [64, 56, 48]
+  for (const T of flights) {
+    const t = Math.max(30, Math.min(90, T))
+    const x0 = kp.x + Math.sign(dx || 1) * 8
+    const vx = (k.x - x0) / t
+    // aim ONE px below the stone: the Euler crossing (y >= GROUND_Y) then
+    // lands on the solved step itself — deterministic, no float coin-flip
+    const vy = (CFG.GROUND_Y + 1 - handY - (CFG.BONE_G * t * (t + 1)) / 2) / t
+    gs.bones.push({ x: x0, y: handY, vx, vy, spin: 0, t: 0 })
+  }
+  gs.fx.push({ t: 'bonethrow', x: kp.x, y: handY })
+}
+
+// The keeper's state as a number — stateHash mixes sim truth only.
+const KEEPER_STATE_CODES = { rise: 0, pace: 1, windup: 2, recover: 3, break: 4, revive: 5, down: 6 }
+
+function stepKeeper(gs) {
+  const kp = gs.keeper
+  const k = gs.k
+  kp.stateT++
+  switch (kp.state) {
+    case 'rise':
+      if (kp.stateT >= CFG.RISE_TICKS) { kp.state = 'pace'; kp.stateT = 0; kp.volleyT = CFG.WINDUP_TICKS }
+      break
+    case 'pace':
+      kp.x += kp.speed * kp.dir
+      if (kp.x <= kp.beat.x0) { kp.x = kp.beat.x0; kp.dir = 1 }
+      if (kp.x >= kp.beat.x1) { kp.x = kp.beat.x1; kp.dir = -1 }
+      kp.volleyT--
+      if (kp.volleyT <= 0) { kp.state = 'windup'; kp.stateT = 0 }
+      break
+    case 'windup':
+      if (kp.stateT >= CFG.WINDUP_TICKS) { throwVolley(gs); kp.state = 'recover'; kp.stateT = 0 }
+      break
+    case 'recover':
+      if (kp.stateT >= CFG.RECOVER_TICKS) { kp.state = 'pace'; kp.stateT = 0; kp.volleyT = kp.period }
+      break
+    case 'break':
+      // THE two-form finale: the shell breaks — and RISES AGAIN (the ember
+      // within paces wider, faster, and throws the three-bone fan)
+      if (kp.stateT >= CFG.BREAK_TICKS) {
+        kp.form = 2
+        kp.hp = CFG.EMBER_HP
+        kp.beat = CFG.EMBER_BEAT
+        kp.speed = CFG.EMBER_SPEED
+        kp.period = CFG.EMBER_PERIOD
+        kp.state = 'revive'
+        kp.stateT = 0
+        gs.fx.push({ t: 'revive', x: kp.x, y: kp.y })
+      }
+      break
+    case 'revive':
+      if (kp.stateT >= CFG.REVIVE_TICKS) { kp.state = 'pace'; kp.stateT = 0; kp.volleyT = CFG.WINDUP_TICKS }
+      break
+    case 'down':
+      // the ember is spent — the true clear opens: the act starts over,
+      // harder (law 4, untouched), and the finale pays the clear bonus.
+      if (kp.stateT >= CFG.DOWN_TICKS) {
+        gs.score += CFG.CLEAR_SCORE
+        gs.bones = []
+        gs.phase = 'clear'
+        gs.phaseT = 0
+        gs.fx.push({ t: 'finale', x: kp.x, y: kp.y })
+      }
+      break
+  }
+  // body contact — substantial only while it paces, winds up or recovers
+  if (!k.dead && (kp.state === 'pace' || kp.state === 'windup' || kp.state === 'recover') &&
+      Math.abs(kp.x - k.x) < 12 && Math.abs(k.y - (kp.y - 8)) < 22) {
+    hurt(gs)
+  }
+}
+
+// The volley's bones: heavier than torches (BONE_G), spun, and spent on the
+// knight's body (the economy's own ledger) or on the yard stone.
+function stepBones(gs) {
+  const k = gs.k
+  for (const b of gs.bones) {
+    const oldY = b.y
+    b.t++
+    b.vy += CFG.BONE_G
+    b.x += b.vx
+    b.y += b.vy
+    b.spin += 0.3
+    if (!k.dead && Math.abs(b.x - k.x) < 9 && Math.abs(b.y - (k.y - 10)) < 14) {
+      hurt(gs)
+      b.dead = true
+      gs.fx.push({ t: 'bonehit', x: b.x, y: b.y })
+      continue
+    }
+    if (b.vy > 0 && oldY <= CFG.GROUND_Y && b.y >= CFG.GROUND_Y) {
+      b.dead = true
+      gs.fx.push({ t: 'boneland', x: b.x, y: CFG.GROUND_Y })
+      continue
+    }
+    if (b.t >= 240 || b.x < -8 || b.x > CFG.STAGE_W + 8) b.dead = true
+  }
+  gs.bones = gs.bones.filter((b) => !b.dead)
 }
 
 export function step(gs, input = {}) {
@@ -529,8 +716,11 @@ export function step(gs, input = {}) {
   }
 
   // ---- the spikers ----
+  // slice 5: in the yard the watch holds its breath — the colossus stills
+  // the rampart, and the fight is the keeper's alone.
   const mult = loopMult(gs.loop)
   for (const s of gs.spikers) {
+    if (gs.phase !== 'play') continue
     if (!s.alive) continue
     s.animT += mult // the legs keep pace with the march — no ice-skating (law 4)
     s.x += CFG.SPIKER_SPEED * mult * s.dir
@@ -540,6 +730,14 @@ export function step(gs, input = {}) {
     if (!k.dead && Math.abs(s.x - k.x) < 10 && Math.abs((s.y ?? CFG.GROUND_Y - 6) - k.y) < 14) {
       hurt(gs)
     }
+  }
+
+  // ---- slice 5: the keeper's yard ----
+  if (gs.phase === 'boss') {
+    stepKeeper(gs)
+    stepBones(gs)
+    // the gate is SEALED behind the knight — the yard is the whole world
+    if (k.x < CFG.EXIT_X) k.x = CFG.EXIT_X
   }
 
   // ---- the dropped gifts: fall, settle, or vanish down a pit ----
@@ -568,12 +766,18 @@ export function step(gs, input = {}) {
   }
   gs.icons = gs.icons.filter((ic) => !ic.taken && !ic.lost)
 
-  // ---- the gate ----
+  // ---- the gate (slice 5) ---- crossing it SEALS the act behind you and
+  // the keeper's yard opens beyond: the colossus that caps every act rises
+  // to meet you. The clear bonus moved with the seal — the FINALE pays it.
   if (k.x >= CFG.EXIT_X && gs.phase === 'play') {
-    gs.score += CFG.CLEAR_SCORE
-    gs.phase = 'clear'
+    gs.phase = 'boss'
     gs.phaseT = 0
-    gs.fx.push({ t: 'clear', x: k.x, y: k.y })
+    gs.keeper = {
+      form: 1, hp: CFG.KEEPER_HP, x: CFG.KEEPER_X, y: CFG.GROUND_Y, dir: -1,
+      beat: CFG.KEEPER_BEAT, speed: CFG.KEEPER_SPEED, period: CFG.VOLLEY_PERIOD,
+      state: 'rise', stateT: 0, volleyT: 0,
+    }
+    gs.fx.push({ t: 'gate', x: k.x, y: k.y })
   }
 }
 
@@ -585,7 +789,7 @@ export function stateHash(gs) {
     h = Math.imul(h, 16777619) >>> 0
   }
   mix(gs.tick); mix(gs.score); mix(gs.lives); mix(gs.loop); mix(gs.hitsTaken)
-  mix(gs.phase === 'play' ? 0 : gs.phase === 'clear' ? 1 : 2)
+  mix(gs.phase === 'play' ? 0 : gs.phase === 'clear' ? 1 : gs.phase === 'over' ? 2 : 3)
   const k = gs.k
   mix(k.x); mix(k.y); mix(k.vx); mix(k.vy); mix(k.armor); mix(k.grace); mix(k.dead ? 1 : 0)
   const t = gs.torch
@@ -597,6 +801,11 @@ export function stateHash(gs) {
   for (const b of gs.bells) mix(b.alive ? 1 : 0)
   for (const ic of gs.icons) { mix(ICON_TYPES.indexOf(ic.type)); mix(ic.x); mix(ic.y) }
   for (const f of gs.fan) { mix(f.x); mix(f.y); mix(f.vx); mix(f.vy) }
+  // slice 5's truth: the keeper and the volley ride the hash
+  const kp = gs.keeper
+  mix(kp ? kp.form : 0); mix(kp ? kp.hp : -1); mix(kp ? kp.x : -999)
+  mix(kp ? KEEPER_STATE_CODES[kp.state] : -1); mix(kp ? kp.stateT : 0)
+  for (const b of gs.bones) { mix(b.x); mix(b.y); mix(b.vx); mix(b.vy) }
   return h >>> 0
 }
 
@@ -621,6 +830,16 @@ export function publicState(gs) {
     bells: gs.bells.filter((b) => b.alive).length,
     icons: gs.icons.map((ic) => ic.type),
     fan: gs.fan.length,
+    keeper: gs.keeper
+      ? {
+          form: gs.keeper.form,
+          hp: gs.keeper.hp,
+          maxHp: gs.keeper.form === 1 ? CFG.KEEPER_HP : CFG.EMBER_HP,
+          x: gs.keeper.x,
+          state: gs.keeper.state,
+        }
+      : null,
+    bones: gs.bones.length,
     phase: gs.phase,
     x: gs.k.x, y: gs.k.y,
     seed: gs.seed,
