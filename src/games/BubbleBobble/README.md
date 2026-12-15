@@ -10,7 +10,7 @@ font and note is drawn/synthesized at runtime (`index.jsx` painters +
 
 | File | Job | Purity |
 |------|-----|--------|
-| `levels.js` | 100 generated caves: platform/water layout (no ladders — jump-reachable by construction), enemy roster, spawn spread; cave 1 is the arcade's round-1 cave, by hand | pure data + deterministic generator |
+| `levels.js` | 100 caves: platform/water layout (no ladders — jump-reachable by construction), enemy roster, spawn spread; caves 1–10 hand-authored rooms (#7378 bullet 3), 11–100 generated | pure data + deterministic generator |
 | `sim.js` | the whole game as `step(state, inputs)` — physics, traps, chains, letters, water, lightning, Blubba, boss, door | **pure, zero `Math.random()` after seeding; no DOM, no canvas** |
 | `planner.js` | the autopilot: rollout-based dodge + graph BFS movement + pop/engage/loot priorities | pure; `plan(seed)` returns a proven script |
 | `index.jsx` | React shell: fixed-timestep loop, painters, HUD, attract replay, VirtualControls, DEV hook | the only file that touches the browser |
@@ -258,10 +258,13 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    ballistic window), and the pop survival tail (a rollout that stopped AT
    the pop event priced a pop-then-die jump a clean win — the L4 tArr-2475
    death). The tactic itself is proven and pinned.
-3. Cave 1 is the arcade's round-1 cave, re-laid by hand; the other 99 are
-   single-screen generated layouts, not the original's hand-authored rooms;
-   enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
-   walker/hopper/swimmer + Batoya + Pengu), not sprite reproductions.
+3. Caves 1–10 are hand-authored rooms (cave 1 the arcade's round-1 cave;
+   caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
+   the throne, the cross beam, the staggered climb, the bridge, the twin
+   spines, the mesas, the high road, the keep, the staircase); caves 11–100
+   are still single-screen generated layouts. Enemy *kinds* are homages
+   (Zen-Chan/Pulpul/Gouyu analogues: walker/hopper/swimmer + Batoya +
+   Pengu), not sprite reproductions.
  4. Item shop: BETWEEN caves the run stops at a shop (#7378 bullet 1) — the
     door pays LEVEL_BONUS/100 coins on a `coinsEarn` event (a separate wallet,
     the run score's ledger stays exact), and SPEED (green power) / FLAME (red
