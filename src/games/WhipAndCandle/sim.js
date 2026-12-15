@@ -1144,7 +1144,7 @@ function breakTimeCandle(gs, tc) {
     gs.clock.broken++
     gs.score += CLOCK_CANDLE_SCORE
     gs.clock.left = Math.min(gs.clock.left + CLOCK_REFUND, CLOCK_TICKS)
-    gs.events.push({ t: 'clockcandle' })
+    gs.events.push({ t: 'clockcandle', x: tc.x, y: tc.y })
     if (gs.clock.candles.every((c) => !c.alive)) clearClockRoom(gs)
 }
 

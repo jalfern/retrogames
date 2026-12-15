@@ -8,7 +8,7 @@
 import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
-    NICHE, BOSS_EXPOSED,
+    NICHE, BOSS_EXPOSED, CLOCK_TICKS,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -119,6 +119,7 @@ export function textCenter(ctx, str, y, color, scale = 1) {
 let bg = null    // the Gate Hall (room 0)
 let bg1 = null   // the Vigil Hall (room 1)
 let bg2 = null   // the throne room (room 2)
+let bg3 = null   // the clock room (room 3)
 
 function brickHash(r, c) {
     let h = (r * 73856093) ^ (c * 19349663)
@@ -418,6 +419,81 @@ function buildBackground2() {
         g.fillRect(px - 7, GROUND_Y - 6, 14, 6)     // the base
         g.fillStyle = IRON_D                        // the sconce bracket's shadow
         g.fillRect(px - 4, 122, 8, 3)
+    }
+
+    paintFloor(g)
+    paintWallShadow(g)
+    return cv
+}
+// ── the clock room (room 3): the keep's spent time — neither the warm Gate
+//    Hall nor the cold Vigil Hall. The same hue-220 masonry under a sand-gold
+//    wash (the accent law reserves sand-gold for the hourglass and spent
+//    time, and this room IS spent time), lit only by its own gilded candles.
+//    The great face on the back wall is scenery; the pendulum hanging under
+//    it is the room's one moving piece (look page, slice-7 addendum). The two
+//    arches are the doors: the one it came by (left) and the way back (right).
+function buildBackground3() {
+    const cv = newCanvas()
+    const g = cv.getContext('2d')
+
+    paintBricks(g)
+    g.fillStyle = 'rgba(24,16,6,0.30)'      // the room is dim — its own candles are the light
+    g.fillRect(0, 0, W, GROUND_Y)
+    g.fillStyle = 'rgba(248,208,112,0.07)'  // the sand-gold wash — spent time over stone
+    g.fillRect(0, 0, W, GROUND_Y)
+
+    // the great face — a stone ring, a dark dial, sand-gold hours. The hands
+    // are frozen; the pendulum under it is the only thing here that moves.
+    const fx = 128, fy = 78
+    g.fillStyle = STONE_D
+    g.beginPath(); g.arc(fx, fy, 32, 0, Math.PI * 2); g.fill()
+    g.fillStyle = STONE
+    g.beginPath(); g.arc(fx, fy, 30, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#1a1620'
+    g.beginPath(); g.arc(fx, fy, 27, 0, Math.PI * 2); g.fill()
+    for (let i = 0; i < 12; i++) {           // the hours — cardinals in sand-gold
+        const a = (i / 12) * Math.PI * 2
+        const cardinal = i % 3 === 0
+        const r0 = cardinal ? 21 : 23
+        g.fillStyle = cardinal ? SAND : STONE_L
+        g.fillRect(fx + Math.cos(a) * r0 - (cardinal ? 1 : 0), fy + Math.sin(a) * r0 - (cardinal ? 2 : 1),
+            cardinal ? 2 : 1, cardinal ? 4 : 2)
+    }
+    // the frozen hands — iron, stopped at the room's own hour
+    g.strokeStyle = IRON_D
+    g.lineWidth = 2
+    g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx - 9, fy - 12); g.stroke()   // the hour, past ten
+    g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + 14, fy - 8); g.stroke()   // the minute, at two
+    g.lineWidth = 1
+    g.fillStyle = SAND
+    g.fillRect(fx - 1, fy - 1, 2, 2)        // the hub
+
+    // the pendulum slot — a narrow dark case under the face; the rod and bob
+    // swing inside it, drawn per-tick in paintWorld
+    g.fillStyle = STONE_D
+    g.fillRect(118, 112, 20, 84)
+    g.fillStyle = '#0a0810'
+    g.fillRect(121, 115, 14, 78)
+    g.fillStyle = STONE_L
+    g.fillRect(118, 112, 20, 2)             // the case catches the wash
+
+    // the two doors — arches at both ends, gold-trimmed, a faint glow
+    // breathing inside: the way in and the way back (the room is a door,
+    // not a one-way like the throne's)
+    for (const dx of [30, 226]) {
+        g.fillStyle = STONE_D
+        g.fillRect(dx - 20, GROUND_Y - 62, 40, 62)
+        g.fillStyle = '#0a0810'
+        g.fillRect(dx - 16, GROUND_Y - 56, 32, 56)
+        g.beginPath(); g.arc(dx, GROUND_Y - 56, 16, Math.PI, 0); g.fillStyle = '#0a0810'; g.fill()
+        g.strokeStyle = 'rgba(248,208,112,0.35)'
+        g.lineWidth = 1
+        g.beginPath()
+        g.moveTo(dx - 17, GROUND_Y)
+        g.lineTo(dx - 17, GROUND_Y - 56)
+        g.arc(dx, GROUND_Y - 56, 17, Math.PI, 0)
+        g.lineTo(dx + 17, GROUND_Y)
+        g.stroke()
     }
 
     paintFloor(g)
@@ -1125,6 +1201,112 @@ function drawGlassdrop(g, d, tick) {
     drawHourglass(g, x, y - 4, tick)
 }
 
+// ── the clock room (slice 7) ────────────────────────────────────────────────
+// The pendulum: the room's one moving piece of scenery — deterministic like
+// everything here (a sine of the tick, no rng), sand-gold under the frozen
+// face. The gilded candles: the hall candles' own shape with spent time's
+// colors — a sand-gold aura, a gold band, a gold flame (the accent law:
+// sand-gold is the hourglass and spent time, never the curse's violet).
+function drawPendulum(g, tick) {
+    const px = 128, py = 116
+    const ang = 0.30 * Math.sin(tick * 0.045)
+    const len = 60
+    const bx = px + Math.sin(ang) * len
+    const by = py + Math.cos(ang) * len
+    g.strokeStyle = IRON_D
+    g.lineWidth = 2
+    g.beginPath(); g.moveTo(px, py); g.lineTo(bx, by); g.stroke()
+    g.lineWidth = 1
+    g.fillStyle = SAND_D
+    g.beginPath(); g.arc(bx, by, 6, 0, Math.PI * 2); g.fill()
+    g.fillStyle = SAND
+    g.beginPath(); g.arc(bx - 1, by - 1, 4, 0, Math.PI * 2); g.fill()
+}
+
+const GFLAME = [SAND_D, SAND, '#fff0b0']   // the gold flame — spent time's fire
+
+function drawTimeCandle(g, tc, tick) {
+    if (!tc.alive) return
+    const x = Math.round(tc.x), y = Math.round(tc.y)
+    const pulse = Math.sin(tick * 0.08 + x * 0.3)
+    // the sand-gold aura
+    g.globalAlpha = 0.22 + 0.1 * pulse
+    g.fillStyle = SAND
+    g.fillRect(x - 9, y - 22, 18, 26)
+    g.globalAlpha = 0.45
+    g.fillStyle = SAND_D
+    g.fillRect(x - 7, y - 20, 14, 22)
+    g.globalAlpha = 1
+    // the candle — pale wax, a gold band, a gold flame
+    g.fillStyle = WAX
+    g.fillRect(x - 3, y - 14, 6, 14)
+    g.fillRect(x - 4, y - 2, 8, 3)
+    g.fillStyle = SAND
+    g.fillRect(x - 3, y - 8, 6, 2)
+    g.fillStyle = '#d8ccb0'
+    g.fillRect(x - 3, y - 10, 2, 5)
+    g.fillStyle = '#1a1424'
+    g.fillRect(x, y - 17, 1, 3)
+    flame(g, x, y - 16, tick, x % 7, 1, GFLAME)
+}
+
+// The gilded block on the Vigil gallery, and the doorway its breaking leaves:
+// the original's point-block language ("whip the block for 1000 pts") — but
+// the prize here is the room, so the block itself pays nothing (the niche's
+// law: no score for scenery). Broken, the gallery's left end opens: an arch
+// down into the dark, gold-trimmed, a faint glow breathing inside, and the
+// block's rubble on the sill where it stood.
+function drawClockBlock(g, gs, tick) {
+    const b = gs.clockBlock
+    if (b.alive) {
+        const x = Math.round(b.x), y = Math.round(b.y)
+        g.fillStyle = STONE_D
+        g.fillRect(x - 8, y - 8, 16, 16)
+        g.fillStyle = STONE
+        g.fillRect(x - 7, y - 7, 14, 14)
+        g.fillStyle = STONE_L
+        g.fillRect(x - 7, y - 7, 14, 2)
+        // the veins — deterministic, the weathering's own language
+        g.fillStyle = SAND
+        g.fillRect(x - 5, y - 4, 3, 1); g.fillRect(x - 3, y - 3, 1, 3)
+        g.fillRect(x + 1, y - 6, 1, 4); g.fillRect(x + 2, y - 3, 4, 1)
+        g.fillRect(x - 2, y + 2, 4, 1); g.fillRect(x + 3, y + 1, 1, 4)
+        g.fillStyle = SAND_D
+        g.fillRect(x - 6, y + 5, 2, 2); g.fillRect(x + 4, y - 5, 2, 1)
+        // the shimmer — the block knows what it hides
+        g.globalAlpha = 0.14 + 0.08 * Math.sin(tick * 0.06)
+        g.fillStyle = '#fff0b0'
+        g.fillRect(x - 8, y - 8, 16, 16)
+        g.globalAlpha = 1
+    } else {
+        const dx = GALLERY.l + 6
+        const dy = GALLERY.y
+        g.fillStyle = STONE_D
+        g.fillRect(dx - 12, dy - 40, 24, 40)
+        g.fillStyle = '#0a0810'
+        g.fillRect(dx - 9, dy - 36, 18, 36)
+        g.beginPath(); g.arc(dx, dy - 36, 9, Math.PI, 0); g.fillStyle = '#0a0810'; g.fill()
+        g.strokeStyle = 'rgba(248,208,112,0.5)'
+        g.lineWidth = 1
+        g.beginPath()
+        g.moveTo(dx - 10, dy)
+        g.lineTo(dx - 10, dy - 36)
+        g.arc(dx, dy - 36, 10, Math.PI, 0)
+        g.lineTo(dx + 10, dy)
+        g.stroke()
+        g.globalAlpha = 0.10 + 0.05 * Math.sin(tick * 0.05)
+        g.fillStyle = SAND
+        g.fillRect(dx - 8, dy - 34, 16, 34)
+        g.globalAlpha = 1
+        // the rubble where the block stood
+        const x = Math.round(b.x)
+        g.fillStyle = STONE_D
+        g.fillRect(x - 6, dy - 3, 4, 3); g.fillRect(x + 1, dy - 2, 3, 2); g.fillRect(x - 2, dy - 2, 2, 2)
+        g.fillStyle = SAND
+        g.fillRect(x - 5, dy - 4, 2, 1); g.fillRect(x + 2, dy - 3, 1, 1)
+    }
+}
+
 function drawAxes(g, gs) {
     for (const a of gs.axes) {
         g.save()
@@ -1167,11 +1349,18 @@ function drawDaggers(g, gs) {
 export function paintWorld(ctx, gs, tick) {
     const room2 = gs.room === 2
     const room1 = gs.room === 1
-    if (room2) { if (!bg2) bg2 = buildBackground2() }
+    const room3 = gs.room === 3
+    if (room3) { if (!bg3) bg3 = buildBackground3() }
+    else if (room2) { if (!bg2) bg2 = buildBackground2() }
     else if (room1) { if (!bg1) bg1 = buildBackground1() } else if (!bg) bg = buildBackground()
-    ctx.drawImage(room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
+    ctx.drawImage(room3 ? bg3 : room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
 
-    if (room2) {
+    if (room3) {
+        // the clock room: the pendulum is the only moving scenery, the gilded
+        // candles the only lights — and no foe walks here
+        drawPendulum(ctx, tick)
+        for (const tc of gs.clock.candles) drawTimeCandle(ctx, tc, tick)
+    } else if (room2) {
         // the throne room: no torches — the two violet sconces on the pillars
         // and the Sovereign's own column are the only lights down here
         sconce(ctx, 132, 126, tick, 2.9)
@@ -1183,6 +1372,7 @@ export function paintWorld(ctx, gs, tick) {
         torch(ctx, 226, 120, tick, 4.2)
         if (room1) {
             drawCandle(ctx, gs.ironCandle, tick, true)
+            drawClockBlock(ctx, gs, tick)
             drawKnight(ctx, gs.knight, tick)
         } else {
             drawNiche(ctx, gs, tick)
@@ -1290,6 +1480,23 @@ export function paintHud(ctx, gs, topScore) {
                 ctx.fillStyle = i < k.hp ? IRON_L : '#3a3448'
                 ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
             }
+        }
+    } else if (gs.room === 3) {
+        // the clock room: its own clock burns in the band — a sand-gold bar
+        // counting down, and the candles left standing. No foe plate: the
+        // room holds no foe.
+        const left = gs.clock.left
+        const secs = Math.ceil(left / 60)
+        const low = left <= 120
+        text5(ctx, 'CLOCK', 120, 11, low ? '#f85858' : SAND, 1)
+        text5(ctx, String(Math.max(0, secs)).padStart(2, '0'), 156, 11, low ? '#f85858' : '#f8d800', 1)
+        ctx.fillStyle = '#3a3428'
+        ctx.fillRect(176, 11, 72, 3)
+        ctx.fillStyle = low ? '#f85858' : SAND
+        ctx.fillRect(176, 11, Math.max(0, Math.round(72 * left / CLOCK_TICKS)), 3)
+        for (let i = 0; i < 5; i++) {
+            ctx.fillStyle = gs.clock.candles[i].alive ? SAND : '#3a3428'
+            ctx.fillRect(178 + i * 7, 15, 2, 2)
         }
     } else {
         const s = gs.skeleton

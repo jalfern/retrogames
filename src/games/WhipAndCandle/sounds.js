@@ -145,6 +145,34 @@ export const SFX = {
     glassend: [
         { k: 'sweep', f0: 300, f1: 700, d: 0.09, w: 'square', v: 0.05 },
     ],
+    // ── the clock room (slice 7) ──
+    // the gilded block cracks: stone splitting under a gold chime — deeper
+    // than the sconce's crack, because the door behind it is bigger
+    clockblock: [
+        { k: 'noise', d: 0.1, v: 0.1 },
+        { k: 'sweep', f0: 420, f1: 120, d: 0.18, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 1319, d: 0.07, w: 'square', v: 0.05 },
+        { k: 'tone', f: 1760, d: 0.09, w: 'triangle', v: 0.04 },
+    ],
+    // a time candle breaks: one bright, dry chime — higher and shorter than
+    // the heart's, because what it pays is not ammo but seconds
+    clockcandle: [
+        { k: 'tone', f: 1568, d: 0.05, w: 'square', v: 0.06 },
+        { k: 'tone', f: 2349, d: 0.07, w: 'triangle', v: 0.05 },
+    ],
+    // the clock pays out: the fanfare voice under a rising gold climb
+    clockclear: [
+        { k: 'fanfare' },
+        { k: 'tone', f: 1047, d: 0.09, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1319, d: 0.09, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1568, d: 0.16, w: 'square', v: 0.08 },
+    ],
+    // the room clock dies: a low slam, and the door spits you out
+    clockexpire: [
+        { k: 'tone', f: 82, d: 0.16, w: 'square', v: 0.11 },
+        { k: 'noise', d: 0.14, v: 0.09 },
+        { k: 'sweep', f0: 240, f1: 60, d: 0.24, w: 'triangle', v: 0.07 },
+    ],
     // ── the throne room (slice 6) ──
     // steel rings off the robed body: a hard metallic tick, no toll
     clang: [
