@@ -79,7 +79,10 @@ export function paintWorld(ctx, gs, tick, camX) {
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, W, H)
 
-    // stars — fixed to the sky (infinitely far), twinkling on the tick clock
+    // stars — fixed to the sky (infinitely far), twinkling on the tick clock.
+    // Two layers (#7672): the dim far field plus a brighter near field with
+    // cross-sparkles, so the upper frame has weather of its own instead of a
+    // void — the sameness test reads an empty navy field first.
     for (let i = 0; i < 36; i++) {
         const sx = (i * 67 + 23) % 250 + 3
         const sy = (i * 41 + 11) % 118 + 6
@@ -88,8 +91,29 @@ export function paintWorld(ctx, gs, tick, camX) {
             ctx.fillRect(sx, sy, i % 5 ? 1 : 2, 1)
         }
     }
+    for (let i = 0; i < 30; i++) {
+        const sx = (i * 97 + 51) % 252 + 2
+        const sy = (i * 53 + 7) % 104 + 4
+        const ph = (tick + i * 37) % 120
+        if (ph < 84) {
+            ctx.fillStyle = ph < 40 ? '#e8ecff' : '#a8b0d8'
+            ctx.fillRect(sx, sy, 1, 1)
+            if (i % 6 === 0) {
+                ctx.fillRect(sx - 1, sy, 1, 1)
+                ctx.fillRect(sx + 1, sy, 1, 1)
+                ctx.fillRect(sx, sy - 1, 1, 1)
+                ctx.fillRect(sx, sy + 1, 1, 1)
+            }
+        }
+    }
 
-    // the moon, with its two craters and a breath of glow
+    // the moon, with its two craters and a breath of glow — three halo rings
+    // under the breath (#7672) so the moon owns the upper frame instead of
+    // floating alone in the gradient.
+    ctx.globalAlpha = 0.03
+    disc(ctx, 196, 30, 27, '#e8e4c8')
+    ctx.globalAlpha = 0.05
+    disc(ctx, 196, 30, 20, '#e8e4c8')
     ctx.globalAlpha = 0.08
     disc(ctx, 196, 30, 15, '#e8e4c8')
     ctx.globalAlpha = 1
@@ -98,7 +122,23 @@ export function paintWorld(ctx, gs, tick, camX) {
     ctx.fillRect(192, 26, 3, 3)
     ctx.fillRect(198, 33, 2, 2)
 
-    // the far castle — parallax 0.25, one lit window per tower
+    // the far ridge — parallax 0.12 (#7672): pixel hills one step darker than
+    // the castle, with a 1px moon-side rim. The horizon the empty sky ends at,
+    // so the frame reads sky → ridge → castle → rampart in four depths.
+    const ridgeX = (wx) => Math.round(wx - camX * 0.12)
+    for (let i = 0; i < 72; i++) {
+        const h = 8 + ((i * 37) % 7) + (((i * 13) % 11) > 6 ? 5 : 0)
+        const rx = ridgeX(i * 16 - 32)
+        if (rx < -20 || rx > W + 20) continue
+        ctx.fillStyle = '#1b1838'
+        ctx.fillRect(rx, 168 - h, 16, h + 4)
+        ctx.fillStyle = '#2e2a56'
+        ctx.fillRect(rx, 168 - h, 16, 1)
+        ctx.fillRect(rx + 15, 168 - h, 1, h)
+    }
+
+    // the far castle — parallax 0.25, one lit window per tower. Bodies carry a
+    // moon-side rim (#7672) so the midground is lit, not pasted.
     const halfX = (wx) => Math.round(wx - camX * 0.25)
     ctx.fillStyle = '#101028'
     ctx.fillRect(0, 172, W, 18)
@@ -109,6 +149,10 @@ export function paintWorld(ctx, gs, tick, camX) {
         ctx.fillRect(tx, 148, 26, 42)
         for (let c = 0; c < 4; c++) ctx.fillRect(tx + c * 7, 144, 4, 4)
         ctx.fillRect(tx + 11, 136, 4, 8)
+        ctx.fillStyle = '#26264e'
+        ctx.fillRect(tx, 148, 26, 1)
+        ctx.fillRect(tx + 25, 148, 1, 42)
+        ctx.fillRect(tx + 14, 136, 1, 8)
         if (((tick >> 4) + i) % 7 !== 0) {
             ctx.globalAlpha = 0.85
             ctx.fillStyle = '#f8d048'
@@ -150,6 +194,23 @@ export function paintWorld(ctx, gs, tick, camX) {
             if ((wx * 31) % 13 < 2) ctx.fillRect(wx - camX, CFG.GROUND_Y + 1, 1, 1)
         }
     }
+
+    // low mist over the walkway — two drifting dash bands at a breath of
+    // alpha (#7672): the ground breathing into the night, and the night
+    // reaching down to it. Screen-space drift, 1px ink, no gradients.
+    const drift = (tick >> 2) % 64
+    ctx.globalAlpha = 0.06
+    ctx.fillStyle = '#a8b0d8'
+    for (let i = 0; i < 26; i++) {
+        const mx = (((i * 41 + 7 - drift) % 268) + 268) % 268 - 6
+        ctx.fillRect(mx, CFG.GROUND_Y - 5 - ((i * 17) % 6), 3 + (i % 3), 1)
+    }
+    ctx.globalAlpha = 0.04
+    for (let i = 0; i < 18; i++) {
+        const mx = (((i * 59 + 23 - (drift >> 1)) % 268) + 268) % 268 - 6
+        ctx.fillRect(mx, CFG.GROUND_Y - 12 - ((i * 23) % 8), 2 + (i % 2), 1)
+    }
+    ctx.globalAlpha = 1
 
     // the pits — a dark shaft through the wall, spikes at its bottom
     for (const p of STAGE.pits) {
