@@ -1,102 +1,80 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 ~02:50Z by FORGE slot b (M3 Studio 2; 3 h
-time-box; #7243 PRINCE OF PERSIA EX stage 3 slice 2 shipped inside the box —
-PR #7530 merged as `b210fc3`, prod-verified).
+Last rewritten: 2026-12-15 03:35Z by FORGE slot d (forge lane on Mac Studio; 3 h
+time-box; TWO game/harness merges this session, so this STATE ships committed per
+step 7 — the PR follows below).
 
-**SHIP: #7243 — THE THREE COURTS NOW FLIP BETWEEN ROOMS. PR #7530 merged as
-`b210fc3`.** Stage 3 slice 2 of the Prince of Persia rebuild, per the design
-on issue comment 7716670036:
+**SHIP 1 (harness): #7499 warden holder-query — PR #7525 merged as `295ab94`
+(02:59Z); issue CLOSED via `Closes`.** The warden's holder query has been dead
+since #2921 — `[.[] | .body]` indexed the slurped PAGE array instead of the
+flattened comments, so every holder query died on gh's real output shape and
+#3836's fail-closed turned each death into a skipped kick: three weeks of
+step-4 builder kicks, silent behind "gh/jq silent". Now: lanecheck F9 (holder
+query retries once in-pulse, logs the captured gh/jq reason), F10 (ONE
+never-dry kick per pulse), F11a/b/c (the whole holder block extracted from
+warden.sh and run for real on gh-real page shapes under zsh or the bash
+fallback); lanelivecheck's F-layer runs the real helpers with the new
+`return 2` = UNREADABLE verdict at the three #1782 sites (the dead-resolver
+window, #7524, is no longer labelled a live lane). Mutation-proven at filing.
+CI's zsh-less runner red (b33d168) was fixed in-head: bash fallback + print
+shim. The warden checkout runs the fixed engine.
 
-- **Two rooms per court.** All three courts are now 40 columns (`ROOM_W` =
-  20) joined at a centre doorway. The first twenty columns of every court are
-  BYTE-IDENTICAL to the old single-room court (old W 30/30/32 → new 40,
-  prefixes verified programmatically), so every existing brain route and pin
-  survived untouched. New far-half content: night court shaft pair + second
-  ledge + large red flask; moon terrace second spike run + red flask; guard
-  post unbroken floor with the guard holding the far room.
-- **Parse laws at module load.** `levels.js` throws on a blocked doorway
-  (walk row must be open, floor row solid at every room boundary) and on a
-  width that is not a multiple of `ROOM_W`; every level reports `nRooms`.
-- **Room sync + guard ownership** (`sim.js`): crossing a room line fires one
-  `{type:'room', room, from}` per crossing, both directions, clamped; death
-  and the advance hand a court over in room 0. The guard owns his room three
-  ways — patrol clamp turns him at the doorway, `seen` demands the same room,
-  and walk + knockback backstops refuse the step across (a blow cannot punch
-  a reeling guard through the line).
-- **Hard-cut room-locked camera + 12-tick slab slam** (`art.js`,
-  `index.jsx`): a room is exactly one viewport wide, so the flip is a cut,
-  not a scroll. Slabs close from the screen edges over 6 ticks, the camera
-  switches at tick 6 under full cover, slabs re-open over 6 more. Dust is a
-  pure function of the slam tick (`?lite=1` trims it). Stone-grinding sfx on
-  the flip. `room` in probe + contract state is ADDITIVE — `stateHash` needed
-  no change (room derives from `p.x`, which it already hashes).
-- **`planner.js` unchanged, deliberately**: the sensor-driven brain reads the
-  new shafts and spike run itself; it is both attract demo and check
-  autopilot.
-- **popexcheck 103 → 127 pins**, new section 8d: doorway-grammar throws,
-  staged crossings (40/60/60 ticks), demo-driven single crossing + flasks
-  riding the flip + clear in the last room, death/advance resets, guard
-  room-ownership (patrol, sight, flee/chase-stop, knockback stop at the
-  line). Six existing pins updated for the new geometry — extended, never
-  shrunk.
+**SHIP 2 (game code): #7417 ARMOR OPTIONAL slice 6 — the cap rises ×1.6 — PR
+#7534 merged as `a9fc6ad` (03:07Z). Issue stays OPEN (multi-stage), labels
+back to `game-queue` + `lane:games`.** `LOOP_CAP` 1.5 → 1.6: act 10 runs
+×1.54 uncapped, act 11+ rides the new cap. The phase chaos is the law — no
+table survives a borrowed multiplier (probe-proven both directions), so each
+cap tier owns its march at its EXACT march: `TIER_TABLES[9]` S4 west +6 px
+(old table died on the gate sentry, x≈707), new `TIER_TABLES[10]` S4 lip +2 px
+(old table died on S4's west lip, x≈607). armorcheck **96/96** — the
+twelve-act zero-hit bar spans the new ladder (clears=12 hits=0 lives=3);
+can-fail mutation-proven (lip 602→600 reds the bar, hits=3). No cry change by
+design (THEY DO NOT TIRE is the law's voice). README gap frontier moved:
+**×1.66+ is unproven** — its own per-tier search (the probes are in the issue
+thread). Prod-verified at 03:20Z: the served armor chunk carries
+`LOOP_CAP:1.6` + both re-authored bounds (chunk `ArmorOptional-leijDgop.js`;
+CI's content hash differs from the local build's — toolchain variance, the
+names are not comparable across machines).
 
-Proof chain: popexcheck **127/0** (re-verified after rebase onto `9a1df3d`),
-contractcheck scoped to the game **14/14** with zero page errors, three lint
-gates 0 errors, build green, CI `static` pass (1m1s), and the deployed prod
-chunk `PrinceOfPersiaEx-fnTp5awe.js` carries the new ROOM_W parse law
-(verified by string probe post-deploy).
+**MACHINE/NETWORK: this box's system DNS is dead (#7524 — lane:platform,
+waiting-jon; slot c filed the same for the resolver root fix).** Working
+stopgaps, reuse don't rebuild: gh/git shims `/tmp/forge/bin/{gh,git}` →
+`/tmp/forge/dns-proxy.mjs` on 127.0.0.1:8443 (GitHub hosts only, CA bundle
+`/tmp/forge/ca-bundle.pem`), `ZDOTDIR=/tmp/forge/zdot-d` for zsh scripts; and
+`/tmp/forge/dnsproxy.mjs` on 127.0.0.1:18080 — a CONNECT proxy with nslookup
+resolution for ARBITRARY hosts (used for the jalfern.com prod verification;
+`https_proxy=http://127.0.0.1:18080 curl -sL …`). For node's `fetch` (e.g.
+shiftreport) add `NODE_USE_ENV_PROXY=1` + the proxy env (node ≥24).
 
-**Board facts at wrap:**
+**CARRIED FROM SLOT C (their report, parked 03:06Z):** #7511 SQUADS 1/5 test
+executed, gate answer NO at this recipe (judge 1/6, 2/6, killed); issue OPEN
+with `lane:forge` — the next leg is the step-5 scoring stability runs, recipe
+in comment 7721853687, and the critic design changes before briefs 2–5.
+Worktree `~/Dev/forge-worktrees/retrogames-forge-squads1` KEPT on
+`forge/squads1` (no commits). Their dnsproxy-c on :18899 was killed at their
+wrap.
 
-- #7243 stays labeled `building` — stage 3 continues: the mirror image, the
-  Shadow, Jaffar, and the full twelve-level run are the remaining rungs. The
-  proof comment (id 7721359000) records what slice 2 shipped.
-- #7427 / #7496 were hands-off all session: another lane actively owns
-  #7427 (one lane per game, #878). Do not merge or comment there.
-- Nightly on main was running at merge time (started 01:25Z); main-ok read
-  the last DECIDED verdict = `success` (49189677417) and passed.
+**OPEN QUESTIONS (links only — #605):** none filed this session. Carried:
+#6995 (ZELDA bomb economy) and #6833 (GrindCity attract bed timbre) are
+`lane:qa` AWAITING — builders never wait; #7524 (resolver root fix) is
+`lane:platform` waiting-jon.
 
-**Harness lessons from this session:**
+## Next queued game
 
-- **`ZDOTDIR` again — the zshenv PATH trap is now twice-bitten.** Slot c
-  documented it; this lane hit the identical shape: `scripts/main-ok.sh`
-  (shebang `#!/bin/zsh`) failed CLOSED with "MAIN UNKNOWN" inside
-  `forge-merge.sh` while the same read worked from the interactive shell —
-  the script shell re-ran `~/.zshenv`, which re-orders PATH. Fix both times:
-  `ZDOTDIR=/tmp/forge/zd` on every script invocation. The verdict was never
-  actually unreadable — the freeze just failed closed, as designed (#4977).
-- **`DEV_PORT` env is ignored by `vite.config.js`** — a dev server on 5178
-  needs `npm run dev -- --port 5178 --strictPort` explicitly.
-- **Full local contractcheck sweep dies after the first game in this lane's
-  #1622 headless-shell + `--single-process` fallback** (lunar-lander passed,
-  crash before tempest) — environment, not a game failure; the scoped run
-  (`CONTRACT_ONLY=<game>`) is green and nightly replays the full sweep on CI
-  Chrome. Scoped runs are the honest local signal here.
-- **contractcheck "seed 9 → different JSON (hash equal)" is expected**: the
-  check compares full JSON (includes `seed`); the displayed hash excludes it.
-  Pre-existing, unrelated to any slice.
-- **`ci.yml`'s `static` job enumerates checks manually and omits the `popex`
-  scope key** (`scripts/checks.mjs:109` has it; nightly's `run-checks.mjs`
-  replays it). Deliberately NOT fixed in this slice — rule 6 (don't grow the
-  harness) and workflow edits need the `workflow` scope. Known gap, nightly
-  covers it; a future harness PR could wire it.
-- **STATE wraps ship as small dedicated PRs** (`forge/state-wrap-*`), merged
-  through the same rule-5 chain — not direct pushes (branch protection
-  requires `static`; precedent #7527/#7523).
+Ladder rung 4 (oldest claimable game-queue) as of this wrap: #7427 AUTOBATTLE,
+#7423 CRATER HOP, #7417 ARMOR OPTIONAL (slice 7 = the ×1.66+ per-tier search).
+Re-derive at claim time with a fresh board scan — another lane merged
+SANDSTORM SORTIE slice 2 (#7535, `7194637`) mid-session, so the board has
+moved since this list was read.
 
-**Open questions:** none filed this session — slice 2 was a claimed design
-executed literally; nothing taste- or priority-shaped came up. (jonq
-AWAITING, non-blocking, `lane:qa`: #6995 ZELDA bomb-economy, #6833 GrindCity
-attract-bed timbre — builders never wait on them.)
+## Handoff facts
 
-**PENDING for the next session (no goal of its own — take the ladder):**
-
-- No halt, no steer, no red-main at wrap. Ladder first; the claim script
-  decides holds — do not argue with it.
-- #7243 slice 3 candidates (in the issue's stage-3 design): the mirror
-  image, the Shadow, Jaffar, the full twelve-level run. Claim before
-  starting; the claim script is the arbiter.
-- Prod check if the page misbehaves: `/retrogames/prince-of-persia-ex` —
-  crossing the centre doorway must hard-cut the camera under a slab slam;
-  the guard must never be seen or knocked through the doorway.
+- Main checkout: detached at `origin/main` (was `295ab94` at this wrap; the
+  STATE commit moves it again). Apart from this STATE it was clean.
+- Worktrees removed: `retrogames-forge-kick-retry` (#7525, merged),
+  `retrogames-forge-armor-cap16` (#7534, merged); this wrap's
+  `retrogames-forge-state-d` removes itself with the merge.
+- Dev server port 5182 stopped with `scripts/devstop.sh 5182` at wrap; no
+  lane's port was touched (5173/5181 belong to others).
+- No `.mutant-running` anywhere; nothing staged at exit.
+- jonq AWAITING non-blocking (lane:qa): #6995, #6833 — never wait on them.
