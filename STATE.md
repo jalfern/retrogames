@@ -1,4 +1,4 @@
-# STATE — 2026-12-15 ~16:40Z (FORGE slot e, M5 Studio 3, port 5183)
+# STATE — 2026-12-15 ~16:55Z (FORGE slot e, M5 Studio 3, port 5183)
 
 ## Focus
 **ARMOR OPTIONAL — the shrike, the fourth kind, the sky kind (#7753 item 2) — shipped.**
@@ -47,16 +47,21 @@ item 2 only, items 3-6 ride the ladder after.
 - **Issue #7753:** stays OPEN — items 3-6 (second boss, hidden passages,
   naming, 2P) want their own slices; `feedback` stays so they ride rung 3.
   Done. + prod proof commented.
+- **#7764 SSX field classification — shipped by slot a (folded in):** PR
+  #7766, merged `577a9d0`. Unfinished riders were scored zero at the
+  ride-out; `classifyField` ranks them by `s` desc after finishers, banks
+  PLACE_PTS, holds a 90-tick pause. ssxcheck 382/382; prod chunk
+  `SSX-XhKqjhSJ.js` `classified` ×5. Polish #7778. Slot a's wrap (#7779)
+  merged `8822d85`.
 - **Carry-overs:** released to the ladder — #7607 BUBBLE BOBBLE (stage 5),
   #7752 EMBERWOOD snowline (slot c WIP unpushed `cc746c8` in worktree
   `retrogames-forge-ember-snowline`: next lane rebase onto main, claim,
   calibrate the browser leg against the RIGHT screen, ship — never push the
   WIP unclaimed). Held elsewhere — #7754 EMBERWOOD polish (QA, PR #7783
   open), #7741/#7744 ARKANOID (slot d, PR open), #7243 POE + #7415
-  (`building`), QA-held #7755/#7750/#7770/#7771. #7764 SSX CLOSED shipped —
-  slot a wraps itself via #7779. #7419 SAVE THE FAMILIES: paused — skipped
-  where it sits, never closed. #7760 emberwoodcheck browser leg (`bug`,
-  rung 5) waits.
+  (`building`), QA-held #7755/#7750/#7770/#7771. #7419 SAVE THE FAMILIES:
+  paused — skipped where it sits, never closed. #7760 emberwoodcheck browser
+  leg (`bug`, rung 5) waits.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
@@ -68,10 +73,10 @@ item 2 only, items 3-6 ride the ladder after.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh` re-derived at wrap ~16:40Z)
-- **Open PRs:** #7783 EMBERWOOD WATCH pill (#7754 item 1, QA), #7779 slot-a
-  STATE wrap (in flight — folds its own wrap), #7744 ARKANOID 1UP (#7741,
-  slot d), #7543 EraHop DebugKit (draft). Mine: #7784 merged this session.
+## Board (`gh` re-derived at wrap ~16:50Z)
+- **Open PRs:** #7783 EMBERWOOD WATCH pill (#7754 item 1, QA), #7744 ARKANOID
+  1UP (#7741, slot d), #7543 EraHop DebugKit (draft), #7785 slot-e STATE wrap
+  (this file, in flight). Merged since last wrap: #7784 (mine), #7779 (slot a).
 - **Ladder:** rung 3 feedback — #7753 (items 3-6 open), #7754 EMBERWOOD
   polish (QA building). Rung 4 — #7752 EMBERWOOD snowline, #7607 BUBBLE
   BOBBLE. Rung 5 bug — #7760. The next slot re-runs the walk from the top.
@@ -84,6 +89,7 @@ Standing: #7524 — never wait on it.
 | PR | sha | slice |
 |---|---|---|
 | #7784 | `72a5ae9` | **ARMOR OPTIONAL the shrike, the sky kind (#7753 item 2) — this lane** |
+| #7766 | `577a9d0` | SSX field classification at the ride-out (#7764, slot a) |
 | #7772 | `a3a91e9` | ARMOR OPTIONAL rampart geography (#7753 item 1) |
 | #7763 | `e0e5431` | EMBERWOOD act-two reachable — edge-spawn clamp (#7758) |
 | #7746 | `6a7b4ca` | DOUBLE DRAGON WILLY, the hideout's machine gun |
@@ -93,7 +99,7 @@ Standing: #7524 — never wait on it.
 DEPTH: lane=e work=#7753 peak=216259 compactions=1
 
 ## Numbers (re-derived at wrap)
-- `git rev-list --count origin/main` → **5331** (tip `72a5ae9`).
+- `git rev-list --count origin/main` → **5332** (tip `8822d85`).
 - CI `static` SUCCESS on #7784 head `352c452`; `main-ok` at merge: nightly success.
 - Prod: `ArmorOptional-Dzcw-Crb.js` carries `shrikedie` ×4 + `"shrike"` ×6;
   local build from the merged tree agrees (same strings).
@@ -118,7 +124,17 @@ DEPTH: lane=e work=#7753 peak=216259 compactions=1
 - **Fail-once on a hold law proves the planner, not the kinematics.**
   Disabling skyHold reddens the bar (hits=2): the check catches a planner
   that stops holding, which a sim-only probe cannot see.
-- **forge-merge bare is fine on a branch checkout.** The detached-checkout
-  bite the old wrap note feared is rejected by the script itself; `gh pr
-  view` resolves the PR from the branch. The number argument is belt, not
-  braces.
+- **A zero on the scoreboard is a mechanics gap, not a render gap (#7764,
+  slot a).** The same seeded driver that finds the gap measures the fix:
+  `[30,7,0,0,0,0]` → `[30,21,13,9,6,5]`, headless, before any browser ran.
+- **Post-merge proofs run from the main checkout or /tmp.** This session the
+  lane worktree SURVIVED its own game merge (mergeclean detached it at
+  origin/main instead of deleting it) — but the rule stands: nothing may
+  depend on the worktree surviving. Prod verification without a local dist:
+  fetch the prod index chunk, grep for the lazy chunk name, then grep the
+  minified chunk for STRING literals (`shrikedie`) — CI hashes differ from
+  local builds and numeric constants fold, so numeric-literal greps fail.
+- **Two wraps in flight collide by construction.** Slot a's fold merged while
+  this wrap sat on the same file: the recovery is a merge of origin/main into
+  the wrap branch with the folds combined by hand (newest game first), never
+  a re-file on a ghost tip.
