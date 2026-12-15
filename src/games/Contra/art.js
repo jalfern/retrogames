@@ -531,24 +531,58 @@ export function drawGround (ctx, cam, tick) {
     for (let gx = Math.floor(x0 / 12) * 12; gx < x1; gx += 12) {
         if (((gx * 48271) >>> 4) % 2 === 0) ctx.fillRect(gx + ((gx >> 5) % 7), 199 + ((gx >> 3) % 3) * 3, 3, 2)
     }
-    // the sea: two-tone bands with drifting crest lines
+    // the sea (#7610 gap 2): three depth bands — a shallow lit shelf under the
+    // lip, mid water, a deep dark band at the screen bottom — so the surface
+    // carries a value gradient instead of one flat blue stripe. Crests are
+    // broken arcs (a raised pixel at each end) drifting at per-band speeds:
+    // the near band moves fastest, the deep band crawls. Deterministic — hash
+    // of gx plus the tick, never Math.random.
     ctx.fillStyle = C.water
     ctx.fillRect(x0, 208, x1 - x0, 16)
     ctx.fillStyle = C.waterDeep
-    for (let gx = Math.floor(x0 / 24) * 24; gx < x1; gx += 24) {
-        const wy = 212 + (((gx >> 3) % 3) * 3)
-        ctx.fillRect(gx + ((tick >> 2) % 24), wy, 10, 2)
-    }
+    ctx.fillRect(x0, 219, x1 - x0, 5)
+    // shallow shelf: broken light dashes just under the lip
     ctx.fillStyle = C.waterLit
-    for (let gx = Math.floor(x0 / 16) * 16; gx < x1; gx += 16) {
-        const wy = 209 + (((gx + tick) >> 3) % 2) * 7
-        ctx.fillRect(gx - ((tick >> 1) % 16), wy, 6 + ((gx >> 4) % 5), 1)
+    for (let gx = Math.floor(x0 / 9) * 9; gx < x1; gx += 9) {
+        if (((gx * 1597334677) >>> 5) % 4 !== 0) ctx.fillRect(gx - ((tick >> 2) % 9), 209 + ((gx >> 3) % 2), 4, 1)
     }
-    // foam lip at the sand line — dashes breathing in and out
-    const wob = Math.floor(Math.sin(tick / 9) * 1.5 + 1.5)
+    // mid-band crests: arcs drifting left, one every 12px with hashed gaps
+    ctx.fillStyle = C.waterLit
+    for (let gx = Math.floor(x0 / 12) * 12; gx < x1; gx += 12) {
+        if (((gx * 40503) >>> 6) % 5 === 0) continue
+        const cx = gx - ((tick >> 1) % 12)
+        const cy = 212 + ((gx >> 4) % 3)
+        ctx.fillRect(cx, cy, 5, 1)
+        ctx.fillRect(cx, cy - 1, 1, 1)
+        ctx.fillRect(cx + 4, cy - 1, 1, 1)
+    }
+    // troughs: dark dashes riding under the crests at the same drift
+    ctx.fillStyle = C.waterDeep
+    for (let gx = Math.floor(x0 / 16) * 16; gx < x1; gx += 16) {
+        ctx.fillRect(gx - ((tick >> 1) % 16), 215 + ((gx >> 3) % 2), 6, 1)
+    }
+    // deep band: slow crawls at half the mid-band speed
+    ctx.fillStyle = C.water
+    for (let gx = Math.floor(x0 / 20) * 20; gx < x1; gx += 20) {
+        ctx.fillRect(gx - ((tick >> 3) % 20), 221 + ((gx >> 4) % 2), 7, 1)
+    }
+    // foam lip: a traveling wash, not a uniform pulse — the row's y follows a
+    // wave that moves along the shore, dash lengths hash-varied, and every
+    // few clusters a spray fleck detaches into the water below.
     ctx.fillStyle = C.foam
     for (let gx = Math.floor(x0 / 6) * 6; gx < x1; gx += 6) {
-        if (((gx * 2654435761) >>> 6) % 3 !== 0) ctx.fillRect(gx, 206 + (((gx >> 2) + wob) % 2), 4, 2)
+        const h = ((gx * 2654435761) >>> 6) % 5
+        if (h === 4) continue
+        const w = Math.round(Math.sin((gx >> 2) / 2.5 - tick / 8))
+        ctx.fillRect(gx, 206 + w, 2 + (h % 3), 2)
+        if (h === 0) ctx.fillRect(gx + 2, 209 + w, 2, 1)
+    }
+    // swash: a thin film of water left climbing the wet sand, same wave phase
+    ctx.fillStyle = C.waterLit
+    for (let gx = Math.floor(x0 / 10) * 10; gx < x1; gx += 10) {
+        if (((gx * 69069) >>> 7) % 4 !== 0) continue
+        const w = Math.round(Math.sin((gx >> 2) / 2.5 - tick / 8))
+        ctx.fillRect(gx + 1, 203 + w, 3, 1)
     }
     // trunk pillars every ~180 world px, behind entities
     for (let tx = Math.floor(x0 / 180) * 180; tx < x1; tx += 180) {
