@@ -27,6 +27,10 @@
 //     is fiction);
 //   - .mutant-running sits at the worktree root for the whole run: the tree
 //     is frozen; commit nothing while it exists.
+// Jurisdiction (#7465): public/replays/** is generated OUTPUT — replay
+// stamps are data no gate ever mutates, and writers can land late. A dirty
+// or mid-run-edited stamp is neither refused nor a polluter; the source
+// guarantee above is byte-identical for everything else.
 // Checks run from the repo root; when cwd is not a git root, stamp and scans
 // are skipped — the guard must never break a check that passes (muteguardcheck
 // itself fixtures under the ignored .muteguard-tmp/, outside any git root).
@@ -51,6 +55,18 @@ const ABSENT = Symbol('absent')
 let armed = false
 let gitRoot // nearest git root of the planted files; false = not a repo (skips checks)
 const STAMP = '.mutant-running'
+
+// #7465: jurisdiction. Generated REPLAY STAMPS under public/replays/** are
+// OUTPUT, not source. recmethods/replaycheck are stale-red since #7462/
+// #7469 (a plain run never writes over a tracked sample) and landerheat is
+// manual-only — but a writer that lands late still leaves DATA on disk, and
+// no gate mutates a replay stamp. The #2047/#2049 guarantee is about SOURCE:
+// never let planted mutant text ride a commit into main, never trust a run
+// whose source moved underneath it. A dirty stamp does neither, so output
+// paths sit outside the guard's two checks — the replays' own steps stay the
+// judges of replay freshness.
+const OUTPUT = [/^public\/replays\//]
+const isOutput = (file) => OUTPUT.some((re) => re.test(file))
 
 const git = (root, args) => {
     try { return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() }
@@ -90,7 +106,7 @@ function polluter(root) {
     const ours = new Set(relPath.values())
     const dirty = dirtyTracked(root)
     if (dirty === null) return null // unknown — never abort on a git failure
-    return dirty.find((r) => !ours.has(r)) || null
+    return dirty.find((r) => !ours.has(r) && !isOutput(r)) || null // #7465: output is not source
 }
 
 // Arm once. plant() calls this; scripts that mutate without plant() (none
@@ -114,10 +130,12 @@ export function plant(file, mutated) {
     if (!originals.has(p)) {
         const root = rootFor(p)
         if (root && originals.size === 0) {
-            const dirty = dirtyTracked(root)
+            const raw = dirtyTracked(root)
+            const dirty = raw === null ? null : raw.filter((f) => !isOutput(f)) // #7465: output is not source
             if (dirty === null) console.warn('mutateguard: git diff failed at mutant-run start — the #2049 freeze check is offline for this run')
             else if (dirty.length) {
                 console.error(`mutateguard: refusing to start a mutant run — ${dirty.length} tracked file(s) modified in this worktree (${dirty.slice(0, 8).join(', ')}${dirty.length > 8 ? ', …' : ''}). A commit racing plant() commits the mutant (#2047). Commit or stash first; the tree is frozen while .mutant-running exists.`)
+                dumpChain() // #7465: name the leg that asked — the CI log is the only witness
                 process.exit(1)
             }
         }
@@ -155,9 +173,35 @@ export function pull(file) {
     }
 }
 
+// #7465 (move 1): when the guard dies, the CI log should say WHO asked. The
+// dirtier is a sibling process — hard to catch — but the caller chain (bash
+// step -> check script -> guard) is what tells the next reader which leg
+// raced. Best effort: a ps failure just skips the dump; diagnostics never
+// change the guard's verdict.
+function dumpChain() {
+    try {
+        const lines = execFileSync('ps', ['-axo', 'pid=,ppid=,etime=,command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 8 * 1024 * 1024 }).split('\n')
+        const byPid = new Map()
+        for (const l of lines) {
+            const m = l.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)
+            if (m) byPid.set(Number(m[1]), { ppid: Number(m[2]), up: m[3], cmd: m[4] })
+        }
+        const chain = []
+        let pid = process.pid
+        for (let i = 0; i < 12 && byPid.has(pid); i++) {
+            const e = byPid.get(pid)
+            chain.push(`  pid ${pid} (ppid ${e.ppid}, up ${e.up}): ${e.cmd.slice(0, 160)}`)
+            if (e.ppid <= 1) break
+            pid = e.ppid
+        }
+        console.error(`mutateguard: caller chain — the leg that asked (the dirtier is a sibling; check this leg's own log group):\n${chain.join('\n')}`)
+    } catch { /* diagnostics never kill the verdict */ }
+}
+
 function abort(root, dirty) {
     restoreAll()
     console.error(`mutateguard: concurrent edit detected during a mutant run — ${dirty.join(' ')} differ(s) from HEAD but this process never planted them (#2049). The tree was edited while mutants were down; those gate results are untrustworthy. Commit nothing from this run; find the other writer.`)
+    dumpChain() // #7465: name the leg that caught it
     process.exit(1)
 }
 
