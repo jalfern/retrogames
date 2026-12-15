@@ -1,14 +1,14 @@
-// craterhopcheck — CRATER HOP (#7423, slice 1) audited in plain Node, no
-// browser.
+// craterhopcheck — CRATER HOP (#7423) audited in plain Node, no browser.
 //
 // The contract: sim.js is pure (deterministic ticks, all randomness from the
 // seed, JSON-copyable state), so the suspension/parabola laws, the carve law,
-// the pod and UFO schedules, the death/respawn/invuln cycle and the
-// winnability proof are all provable offline against the SAME code the tab
-// runs. Expectations are LITERAL numbers derived from the game's rules, not
-// the sim's own constants — a check that imports the number it audits cannot
-// see the number change. The attract autopilot IS the proof: a planner clear
-// of the level, through carved crater fields, is the winnability law.
+// the pod and UFO schedules, the crawler hatch/leap/contact/kill laws, the
+// death/respawn/invuln cycle and the winnability proof are all provable
+// offline against the SAME code the tab runs. Expectations are LITERAL numbers
+// derived from the game's rules, not the sim's own constants — a check that
+// imports the number it audits cannot see the number change. The attract
+// autopilot IS the proof: a planner clear of the level, through carved crater
+// fields and crawler swarms, is the winnability law.
 
 import {
     makeGame, step, nextLevel, stateHash, carve, groundAt,
@@ -30,7 +30,13 @@ const run = (s, pad, n) => { for (let i = 0; i < n; i++) step(s, pad) }
 //   flat-ground flight ~44 ticks, run speed 2.1/tick -> jump range ~92 px
 //   pods erupt on a 420-tick clock starting at tick 120; UFOs pass on a
 //   2400-tick clock starting at tick 600; the world is 4096 px wide.
+//   a pod erupts at 120, rises 41 ticks, aims 26, then FIRES — so the first
+//   crawler hatches at tick 120 + 41 + 26 - 1 = 186, and the pod's fire
+//   period is 91 (cool) + 41 (rise) + 26 (aim) = 158 ticks -> next at 344.
+//   crawler leap velocity 2.2/tick under the same integration -> apex
+//   sum(2.2 - 0.12*(k-1), k=1..19) = 21.28 px; flight 38 ticks at 0.9/tick.
 const APEX_LAW = 29.48
+const CRAWLER_APEX_LAW = 21.28
 
 // ---- the state is plain data -----------------------------------------------
 {
@@ -103,6 +109,7 @@ function terrainOf(s) { return s.terrain }
     const s = makeGame({ seed: 3 })
     const seen = {}
     for (let i = 1; i <= 1400; i++) {
+        s.jeep.invuln = 10 // the clock probe needs the jeep alive to keep ticking
         step(s, NEUTRAL)
         if (s.podSeq > 0 && !(s.podSeq in seen)) seen[s.podSeq] = i
     }
@@ -168,6 +175,136 @@ function terrainOf(s) { return s.terrain }
     r.check('a dead game stops ticking', s.tick === tickFrozen)
 }
 
+// ---- crawlers: the pods' living cargo (slice 2) ------------------------------
+// hatch schedule: the first crawler leaves the pod on its FIRST fire tick,
+// 120 + 41 + 26 - 1 = 186; the fire period is 158, so the next is 344. The
+// jeep idles (invuln topped so shells and contact cannot end the probe), the
+// crawler tracks it along the heightmap at 0.9 px/tick and stays grounded
+// until its 54-tick leap cooldown is spent.
+{
+    const s = makeGame({ seed: 3 })
+    const hatchTicks = []
+    let lastHatched = 0
+    let mid = null
+    for (let i = 1; i <= 400; i++) {
+        s.jeep.invuln = 10
+        step(s, NEUTRAL)
+        if (s.stats.hatched !== lastHatched) { hatchTicks.push(i); lastHatched = s.stats.hatched }
+        if (i === 200) mid = { ...s.crawlers[0] } // snapshot — the live object keeps mutating
+    }
+    r.check('the first crawler hatches on the pod\'s first fire tick (186)',
+        hatchTicks[0] === 186, `got ${hatchTicks[0]}`)
+    r.check('the pod fires on a 158-tick clock (next hatch 344)',
+        hatchTicks[1] === 344, `got ${hatchTicks[1]}`)
+    r.check('two pods fired inside 400 ticks, both hatched',
+        s.stats.hatched === 2, `hatched=${s.stats.hatched}`)
+    r.check('the crawler tracks the jeep along the heightmap, grounded',
+        mid && mid.grounded && Math.abs(mid.y - groundAt(s.terrain, mid.x)) < 1e-9 &&
+        mid.x < 160 && mid.x > 40 && mid.face === -1,
+        mid ? `x=${mid.x.toFixed(1)} y=${mid.y.toFixed(2)} face=${mid.face}` : 'no crawler at 200')
+}
+
+// the cap: with four alive, the pod's fire hatches NOTHING (screen stays readable)
+{
+    const s = makeGame({ seed: 3 })
+    for (let i = 0; i < 4; i++) {
+        s.crawlers.push({
+            x: 430, y: groundAt(s.terrain, 430), vx: 0, vy: 0, grounded: true,
+            leapCd: 54, birth: 30, face: -1, dead: false,
+        })
+    }
+    for (let i = 1; i <= 400; i++) { s.jeep.invuln = 10; step(s, NEUTRAL) }
+    r.check('the crawler cap holds: four alive, the pod hatches nothing',
+        s.stats.hatched === 0 && s.crawlers.length === 4,
+        `hatched=${s.stats.hatched} alive=${s.crawlers.length}`)
+}
+
+// the leap parabola: on flat ground the crawler's apex is its own law —
+// sum(2.2 - 0.12*(k-1), k=1..19) = 21.28 px — and it comes back down.
+{
+    const s = makeGame({ seed: 7 })
+    const xi = Math.round(s.jeep.x / 8)
+    for (let i = Math.max(0, xi - 8); i <= Math.min(s.terrain.length - 1, xi + 24); i++) s.terrain[i] = 90
+    s.jeep.y = 90
+    s.jeep.invuln = 100000 // contact at the landing is absorbed; the flight is the subject
+    s.crawlers.push({
+        x: s.jeep.x + 40, y: 90, vx: 0, vy: 0, grounded: true,
+        leapCd: 0, birth: 30, face: -1, dead: false,
+    })
+    step(s, NEUTRAL) // the leap tick: vy set, y already one velocity up
+    const c0 = s.crawlers[0]
+    r.check('the crawler commits to the arc within leap range',
+        c0 && !c0.grounded && Math.abs(c0.y - (90 - 2.2)) < 1e-9,
+        c0 ? `grounded=${c0.grounded} y=${c0.y.toFixed(2)}` : 'gone')
+    let minY = c0.y
+    let landed = false
+    for (let i = 0; i < 100; i++) {
+        step(s, NEUTRAL)
+        if (!s.crawlers.length) break // landed and detonated on the jeep — flight complete
+        minY = Math.min(minY, s.crawlers[0].y)
+        if (s.crawlers[0].grounded) { landed = true; break }
+    }
+    const rise = 90 - minY
+    r.check('the crawler leap apex is the parabolic law (21.28 px)',
+        Math.abs(rise - CRAWLER_APEX_LAW) < 0.6, `rise=${rise.toFixed(2)} law=${CRAWLER_APEX_LAW}`)
+    r.check('the crawler comes back down', landed || !s.crawlers.length)
+}
+
+// contact kills: a crawler that reaches the jeep detonates on it (and the
+// bomb's own law — invulnerability absorbs the kill, the crawler still dies)
+{
+    const s = makeGame({ seed: 8 })
+    for (let i = 0; i <= 12; i++) s.terrain[i] = 90
+    s.jeep.y = 90
+    s.jeep.invuln = 0
+    s.crawlers.push({
+        x: s.jeep.x + 6, y: 90, vx: 0, vy: 0, grounded: true,
+        leapCd: 999, birth: 0, face: -1, dead: false,
+    })
+    step(s, NEUTRAL)
+    r.check('crawler contact kills the jeep (a life, the dying pose)',
+        s.phase === 'dying' && s.lives === 2 && s.crawlers.length === 0,
+        `phase=${s.phase} lives=${s.lives} crawlers=${s.crawlers.length}`)
+
+    const s2 = makeGame({ seed: 8 })
+    for (let i = 0; i <= 12; i++) s2.terrain[i] = 90
+    s2.jeep.y = 90
+    s2.jeep.invuln = 10
+    s2.crawlers.push({
+        x: s2.jeep.x + 6, y: 90, vx: 0, vy: 0, grounded: true,
+        leapCd: 999, birth: 0, face: -1, dead: false,
+    })
+    step(s2, NEUTRAL)
+    r.check('invulnerability absorbs the contact — the crawler still detonates',
+        s2.phase === 'play' && s2.lives === 3 && s2.crawlers.length === 0,
+        `phase=${s2.phase} lives=${s2.lives} crawlers=${s2.crawlers.length}`)
+}
+
+// the cannon kills: one shot, +150, one kill — and a crawler's death does NOT
+// carve (the carve law belongs to pods, bombs and jeep deaths alone)
+{
+    const s = makeGame({ seed: 8 })
+    for (let i = 0; i <= 22; i++) s.terrain[i] = 90
+    s.jeep.y = 90
+    const before = s.terrain.slice()
+    s.crawlers.push({
+        x: s.jeep.x + 90, y: 90, vx: 0, vy: 0, grounded: true,
+        leapCd: 999, birth: 0, face: -1, dead: false,
+    })
+    let killed = -1
+    for (let i = 1; i <= 40; i++) {
+        step(s, { b: true }) // fire every tick; the sim releases one shot per 6 ticks
+        if (s.stats.kills > 0 && killed < 0) killed = i
+    }
+    r.check('the cannon kills the crawler (+150, one kill)',
+        killed > 0 && s.score === 150 && s.stats.kills === 1 && s.crawlers.length === 0,
+        `killed@${killed} score=${s.score} kills=${s.stats.kills} crawlers=${s.crawlers.length}`)
+    r.check('the crawler\'s death is a flash, not a blast — nothing carved',
+        s.stats.craters === 0 && s.terrain.join() === before.join())
+    r.check('the death flash is the crawler\'s own kind',
+        s.booms.some((b) => b.kind === 'crawler'))
+}
+
 // ---- winnability: the autopilot IS the proof -------------------------------
 {
     let cleared = 0
@@ -214,6 +351,10 @@ if (process.argv.includes('--mutate')) {
             'gs.podTimer = POD_PERIOD', 'gs.podTimer = POD_PERIOD * 2'],
         ['invulnerability stops protecting the jeep', 'src/games/CraterHop/sim.js',
             "if (gs.jeep.invuln > 0 || gs.phase !== 'play') return", "if (gs.phase !== 'play') return"],
+        ['crawler leaps stop obeying gravity', 'src/games/CraterHop/sim.js',
+            'c.vy = Math.min(MAX_FALL, c.vy + GRAV)', 'c.vy = Math.min(MAX_FALL, c.vy)'],
+        ['crawler contact stops killing the jeep', 'src/games/CraterHop/sim.js',
+            '            c.dead = true\n            killJeep(gs)', '            c.dead = true'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
