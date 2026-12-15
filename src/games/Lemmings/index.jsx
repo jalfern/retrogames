@@ -66,6 +66,36 @@ const floatFor = (idx) => {
 
 const speck = (x, y) => ((x * 7349 + y * 8453) % 7) / 7
 
+// #7710 art pass: the soil's strata walk — seeded and deterministic, built
+// once at module load (fixed seed: every replay and capture paints the same
+// soil forever). A walk down the rows lays runs of 2-5 rows in one family:
+// dark umber, ochre seam, pale dust, a gravel lens, or bare base. A band
+// tints whole tiles and seams its head row, so layers read at play scale —
+// the mass stops being one brown. Pure geology: a function of the row only.
+const DIRT_BANDS = (() => {
+    let seed = 0x51ee7710 >>> 0
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+    const out = new Array(H).fill(null)
+    let y = 0
+    while (y < H) {
+        const thick = 2 + ((rnd() * 4) | 0)
+        const roll = rnd()
+        let band = null
+        if (roll < 0.26) band = { tint: 'rgba(43,24,7,0.20)', seam: '#4a2b0f' }
+        else if (roll < 0.46) band = { tint: 'rgba(158,108,48,0.16)', seam: '#8a5c2a' }
+        else if (roll < 0.60) band = { tint: 'rgba(176,130,66,0.13)', seam: '#a97c3e' }
+        else if (roll < 0.72) band = { tint: 'rgba(122,102,74,0.10)', seam: '#6b5a44', gravel: true }
+        if (band) {
+            band.head = true
+            for (let k = y; k < Math.min(H, y + thick); k++) {
+                out[k] = k === y ? band : { ...band, head: false }
+            }
+        }
+        y += thick
+    }
+    return out
+})()
+
 const LEM_COLORS = {
     body: '#3fae4a', head: '#ffd9a0', hair: '#8a3b12', pants: '#2a5f9e',
 }
@@ -703,35 +733,63 @@ const LemGame = () => {
                             else for (let ox = 0; ox < N; ox++) ctx.fillRect(px + (lean > 0 ? ox : N - 1 - ox), py + topCol(ox), 1, 1)   // lip rides the slope
                         }
                     } else if (t === DIRT) {
-                        // #4485 LOOK: grain, not wallpaper. #5077 added row-keyed
-                        // strata + silhouette rims, #4485 scattered per-tile pebbles —
-                        // but at play scale the flank still read as ONE flat brown:
-                        // bands landed on ~a fifth of rows in a single low-contrast
-                        // tone and every speck sat within a shade of the base fill.
-                        // #5760: same palette, same purity, more material — per-tile
-                        // base jitter across four umber steps, strata on a third of
-                        // rows in two families (dark umber band + ochre seam), and a
-                        // hashed crack notch + bright grain on the rarer hashes.
-                        // Pure function of (x, y, grid): replays and lite captures
-                        // paint identically.
+                        // #4485 LOOK: grain, not wallpaper. #5077 row-keyed strata +
+                        // silhouette rims, #4485 per-tile pebbles, #5760 four-step base
+                        // jitter. #7710: at play scale the spire still read ONE brown —
+                        // bands landed on isolated rows in a ~5% tone shift, the speckle
+                        // was uniform, and nothing eroded or broke the mass. The soil is
+                        // geology now: run-length strata bands (DIRT_BANDS — a tone shift
+                        // plus a crisp head seam), a sunlit topsoil crown over a deeper
+                        // die-off, gravel lenses, embedded stones and erosion rills down
+                        // the cliff faces. Same umber palette, same purity; pure function
+                        // of (x, y, grid): replays and lite captures paint identically.
                         const q = (v, n) => ((v % n) + n) % n
                         const r = x * 7349 + y * 8453
                         const s = x * 15731 + y * 9151
                         const t = x * 3343 + y * 6113
                         const BASE = ['#71431e', '#7a4a22', '#805026', '#764720']
                         ctx.fillStyle = BASE[q(r, 4)]; ctx.fillRect(px, py, TS, TS)
-                        if (q(y * 31 + 5, 9) < 3) { ctx.fillStyle = '#5c3516'; ctx.fillRect(px, py + 4, TS, 2) }
-                        if (q(y * 17 + 11, 13) < 3) { ctx.fillStyle = '#9a6a32'; ctx.fillRect(px, py + 1, TS, 1) }
-                        if (q(y * 23 + 2, 11) < 2) { ctx.fillStyle = '#8a5c2a'; ctx.fillRect(px, py + 6, TS, 1) }
+                        const band = DIRT_BANDS[y]
+                        if (band) {
+                            ctx.fillStyle = band.tint; ctx.fillRect(px, py, TS, TS)
+                            if (band.head) { ctx.fillStyle = band.seam; ctx.fillRect(px, py, TS, 1) }
+                        }
                         const dep = y - surfY[x]
+                        if (dep >= 1 && dep <= 3) { ctx.fillStyle = 'rgba(196,128,54,0.10)'; ctx.fillRect(px, py, TS, TS) }
                         if (dep > 1) {
-                            ctx.fillStyle = `rgba(24,12,4,${Math.min(0.3, (dep - 1) * 0.04).toFixed(2)})`
+                            ctx.fillStyle = `rgba(22,11,3,${Math.min(0.42, (dep - 1) * 0.05).toFixed(2)})`
                             ctx.fillRect(px, py, TS, TS)
                         }
                         const airAt = (gx, gy) => gx >= 0 && gx < W && gy >= 0 && gy < H && gs.grid[gy * W + gx] === 0
                         if (airAt(x - 1, y)) { ctx.fillStyle = '#54300f'; ctx.fillRect(px, py, 2, TS) }
                         if (airAt(x + 1, y)) { ctx.fillStyle = '#54300f'; ctx.fillRect(px + TS - 2, py, 2, TS) }
                         if (airAt(x, y + 1)) { ctx.fillStyle = '#47280e'; ctx.fillRect(px, py + TS - 2, TS, 2) }
+                        // #7710 erosion: water-carved rills on the exposed faces — a 1px
+                        // streak running down from the rim with a spoil dot at its foot.
+                        // Hashed, so the face is scored, not striped.
+                        if ((airAt(x - 1, y) || airAt(x + 1, y)) && q(r, 3) === 0) {
+                            const rx = px + 1 + q(s, TS - 2)
+                            const rl = 3 + q(t, 3)
+                            ctx.fillStyle = '#4a2b0f'; ctx.fillRect(rx, py + 2, 1, rl)
+                            ctx.fillStyle = '#8d5a2c'; ctx.fillRect(rx, py + 1 + rl, 1, 1)
+                        }
+                        // #7710 rock variety: embedded warm-gray stones below the
+                        // crown — lit top, shadowed foot, one tile in eleven hashes.
+                        if (dep > 2 && q(r ^ s, 11) === 0) {
+                            const sx = px + 1 + q(s >> 2, TS - 4), sy = py + 2 + q(r >> 3, TS - 5)
+                            ctx.fillStyle = '#7d6f58'; ctx.fillRect(sx, sy, 3, 2)
+                            ctx.fillStyle = '#a3947a'; ctx.fillRect(sx, sy, 3, 1)
+                            ctx.fillStyle = '#514536'; ctx.fillRect(sx, sy + 2, 3, 1)
+                        }
+                        // #7710 gravel lenses: the seeded walk flags the rows; two or
+                        // three warm pebbles per tile break the uniform speckle.
+                        if (band && band.gravel) {
+                            ctx.fillStyle = '#8a7a63'; ctx.fillRect(px + 1 + q(r, 5), py + 2 + q(r >> 4, 3), 2, 1)
+                            ctx.fillStyle = '#5f5140'; ctx.fillRect(px + 2 + q(s, 4), py + 4 + q(s >> 3, 2), 1, 1)
+                            if (q(t, 2)) { ctx.fillStyle = '#ab9a7e'; ctx.fillRect(px + 4 + q(t, 2), py + 3 + q(t >> 5, 2), 1, 1) }
+                        }
+                        // fine grain (#5760, kept): hashed crack notch + bright flecks
+                        // keep the tile from reading flat up close.
                         ctx.fillStyle = q(r, 2) ? '#8d5a2c' : '#68391a'
                         ctx.fillRect(px + 1 + q(r, 6), py + 2 + q(r >> 3, 5), 2, 2)
                         ctx.fillStyle = q(s, 2) ? '#68391a' : '#8d5a2c'
