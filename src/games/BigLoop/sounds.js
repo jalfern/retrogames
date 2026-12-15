@@ -67,6 +67,16 @@ export function sfxAnvil() {
     audioController.playTone(192, 0.1, 'square', 0.04, 0.01)
 }
 
+export function sfxEnrage() {
+    // THE LONG's enrage roar (#7711): the boss horn torn downward — a
+    // dissonant sawtooth dive with a square shadow under a noise growl. The
+    // voice of the cadence tightening: you hear the fight change, not just
+    // see the serpent redden.
+    audioController.playSweep(220, 55, 0.5, 'sawtooth', 0.13)
+    audioController.playTone(110, 0.45, 'square', 0.07, 0.05)
+    audioController.playNoise(0.4, 0.1)
+}
+
 export function sfxClear() {
     const notes = [523, 659, 784, 1046, 1318]
     notes.forEach((f, i) => audioController.playTone(f, 0.16, 'square', 0.08, i * 0.11))

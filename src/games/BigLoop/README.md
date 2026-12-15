@@ -23,6 +23,14 @@
   muzzle flash, the hurt flinch throws the arms up, the loop dive tucks low,
   and death throws DART off the cycle to tumble away. Discrete frames, stepped
   not slid (PRINCE bar, #7548 rule 2); the cycle's fins step with the bank.
+- **THE LONG's enrage (#7711):** the phase change is announced, never silent.
+  At the crossing below 40% hp: the `THE LONG ENRAGES` banner, a hot halo
+  bursts from the head — two stepped rings, serpent-red `#ff2d2d` outside horn
+  gold `#ffe066`, expanding and fading across 18 ticks — over the persistent
+  recolor (crimson head, red eyes, red health bar), and the cabinet's voice is
+  the boss horn torn downward (sawtooth dive 220→55 Hz under a noise growl)
+  with a rumble to match. Space Harrier's bosses break phase with a hard
+  audiovisual beat; this is that beat.
 - **What it must not look like:** LEAN MACHINE — its striped sunset over a
   neon grid is that game's backdrop; BIG LOOP has no slit sun and no floor
   grid, the ribbon is a track, not a plane. CRATER HOP — dark navy ground with
@@ -55,7 +63,8 @@ TWO and RING THREE, so the shipped game is the whole line, win proven.
    radial burst every 260; TWO sweeps wide and flat, fans thin 3-shot volleys
    every 110 over 10-shot bursts every 240; THREE dives deep with slow lateral
    drift, dropping 2-shot pincer fans every 190 and the widest 16-shot burst
-   every 240. Enrage at <40% hp (×0.62 cadence). Head hp 60/90/120 by ring.
+   every 240. Enrage at <40% hp (×0.62 cadence), announced at the crossing —
+   banner, halo burst, torn-horn roar (#7711). Head hp 60/90/120 by ring.
 5. **The look** — the look page above: three zone palettes (dusk / night /
    fire dawn), banded sky with haze, THE RING ahead on the rail, the track
    ribbon over the void, chunky scaled sprites.
@@ -71,7 +80,7 @@ ticks in range) and **ANVILs** (RING THREE: anchored bombardment platforms, hp
 centre shot by global-tick parity). Attract demo IS the planner's full flight,
 loop included.
 
-## The laws (all provable — `npm run bigloopcheck`, 82/82)
+## The laws (all provable — `npm run bigloopcheck`, 122/122)
 
 - **Committed fire.** Every enemy shot is a straight line committed at launch
   (`fireAimed`) — the check watches each bullet's velocity tick after tick:
@@ -110,7 +119,7 @@ loop included.
   / `stateHash(st)`. Input `{x, y, shoot}` in −1..1.
 - `planner.js` — the autopilot brain; also the attract demo. Pure, deterministic.
 - `art.js` — palettes + all drawing (`drawWorld`, `drawTitle`).
-- `sounds.js` — nine synthesized voices through `audioController`.
+- `sounds.js` — twelve synthesized voices through `audioController`.
 - `attract.js` — attract messages.
 - `index.jsx` — the shell: accumulator loop, keys (arrows + Space/X/Z),
   VirtualControls, PauseOverlay, `exposeGame` (id `big-loop`, snapshot/restore),
@@ -170,9 +179,16 @@ Pad: d-pad + FIRE.
   roll never exposes void. Pinned by two `bigloopcheck` pins (band geometry +
   zenith/horizon colors via a stub ctx). The look page is the contract (#7548
   rule 1).
-- THE LONG's enrage has no tell — below 40% hp the cadence tightens ×0.62 but
-  nothing on the frame or in the voices announces it; the player learns the
-  serpent changed only by dying differently.
+- **CLOSED (#7711)** THE LONG's enrage had no tell — below 40% hp the cadence
+  tightened ×0.62 but nothing on the frame or in the voices announced it; the
+  player learned the serpent changed only by dying differently. The crossing
+  now latches once (`B.enraged` — hp only descends, so the latch fires on
+  exactly the tick the derived threshold first crossed; cadence math, planner
+  seeds and `stateHash` untouched) and announces: `THE LONG ENRAGES` banner,
+  an 18-tick halo burst from the head, and `sfxEnrage` — the boss horn torn
+  downward — with a rumble on the shell's sfx edge. Pinned by five
+  `bigloopcheck` pins (quiet above threshold, announce on the crossing, one-shot,
+  killing blow skips it, ×0.62 cadence) and two mutants that must die.
 
 ## Harness notes
 
