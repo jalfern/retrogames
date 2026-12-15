@@ -1,4 +1,24 @@
-# ADVENTURE — engine notes
+# ADVENTURE
+
+## Look page (#7548 rule 1)
+
+- **Remember:** a silent gold castle room — one yellow square alone under a
+  dropped portcullis, every other colour a rumour in the dark.
+- **Technique:** original-resolution pixels (160x192), smoothing off; rooms
+  are flat colour fields with code-drawn stone grain, sprites are hard-edged
+  blocks with two-frame tells (breathe, chew, flap, stride).
+- **Palette and light:** the cart's own hues — black surround, one saturated
+  room tone per castle, gold floor for the goal room. No time of day: the room
+  tone IS the light, and the vignette only edges the frame.
+- **The one thing with real care:** the dragon — chew frames, heading lean,
+  wing flap, leg stride and tail sway so a hunt reads at a glance.
+- **Must not look like:** IRONKEEP (masonry and torchlight) or FLOOR BOSS
+  (lit arena floors). Adventure stays flat-lit and near-silent in colour: one
+  room tone, black everywhere else, the items the only bright things.
+- **Ours:** rooms, dragons and gate work are drawn in code from our own
+  palette law; the named cart is the bar for feel, never a model sheet.
+
+## Engine notes
 
 Atari 2600 cartridge (Warren Robinett, 1993): 19 connected rooms, three
 color-coded castles with portcullis gates plus an open Blue keep, blue/red

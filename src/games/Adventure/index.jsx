@@ -646,15 +646,23 @@ const AdventureGame = () => {
             ctx.fillStyle = COLORS.black
             ctx.fillRect(dx + 13, hy + 1, 1, 1)
 
-            // Legs
+            // Legs — a 2-frame stride while the dragon actually travels (#7574,
+            // ART.md bar 2): hx/hy are the movement it made last tick (0 when
+            // standing), so a standing dragon keeps its legs planted and a
+            // walking one steps front-leg-forward / back-leg-back on the tick.
+            // Drawn only — no rule reads these pixels.
+            const moving = dragon.hx !== 0 || dragon.hy !== 0
+            const stride = moving ? (sim.tick >> 3) & 1 : 0
             ctx.fillStyle = dragon.color
-            ctx.fillRect(dx + 1, dy + 16, 3, 5)
-            ctx.fillRect(dx + 8, dy + 16, 3, 5)
+            ctx.fillRect(dx + 1 + (stride ? 1 : 0), dy + 16, 3, stride ? 4 : 5)
+            ctx.fillRect(dx + 8 - (stride ? 1 : 0), dy + 16, 3, stride ? 5 : 4)
 
-            // Tail
+            // Tail — sags against the heading tilt, and while traveling sways
+            // one pixel on the same step clock so the whole silhouette moves.
             const ty = dy - tilt
-            ctx.fillRect(dx - 6, ty + 10, 6, 3)
-            ctx.fillRect(dx - 8, ty + 8, 3, 3)
+            const sway = moving ? ((sim.tick >> 3) & 1) : 0
+            ctx.fillRect(dx - 6, ty + 10 + sway, 6, 3)
+            ctx.fillRect(dx - 8, ty + 8 - sway, 3, 3)
 
             // Wings (flap)
             if (sim.tick % 20 < 10) {
