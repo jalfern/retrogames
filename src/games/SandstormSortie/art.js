@@ -317,8 +317,144 @@ export function paintWorld(ctx, s, tick, cam, terrain) {
     ctx.drawImage(terrain, cam.x, cam.y, W, H, 0, 0, W, H)
     drawDepotGlow(ctx, s, tick, cam)
     drawMast(ctx, s, tick, cam)
+    drawSams(ctx, s, tick, cam)
     drawShells(ctx, s, cam)
+    drawMissiles(ctx, s, cam)
     drawHeli(ctx, s, tick, cam)
+}
+
+// --------------------------------------------------------- the pickets ----
+// A SAM site, our own design: a sandbag ring on a concrete pad, two launcher
+// rails fixed on the sky they fear, and a radar dish that never stops
+// turning — until it does. A locked site paints its envelope: a dashed red
+// ring the ship is not allowed to linger in, plus the tracking diamond.
+function drawSams(ctx, s, tick, cam) {
+    for (const sm of s.sams) {
+        const sx = sm.x - cam.x, sy = sm.y - cam.y
+        if (sx < -130 || sx > W + 130 || sy < -130 || sy > H + 130) continue
+
+        // the RWR paint: a locked site's envelope, dashed and breathing
+        if (sm.alive && sm.lock > 0) {
+            ctx.save()
+            ctx.strokeStyle = `rgba(240,48,48,${0.32 + 0.18 * Math.sin(tick * 0.25)})`
+            ctx.lineWidth = 1
+            ctx.setLineDash([6, 6])
+            ctx.beginPath()
+            ctx.arc(sx, sy, CFG.SAM_R, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.setLineDash([])
+            // the tracking diamond, blinking on the site
+            if ((tick % 12) < 7) {
+                ctx.fillStyle = P.beacon
+                ctx.save()
+                ctx.translate(sx, sy - 24)
+                ctx.rotate(Math.PI / 4)
+                ctx.fillRect(-2.5, -2.5, 5, 5)
+                ctx.restore()
+            }
+            ctx.restore()
+        }
+
+        if (!sm.alive) {
+            // the ruin: a blown pad, a twisted rail, a hot center still
+            // breathing — the smoke rides in from the shell's own burst
+            ctx.fillStyle = 'rgba(30,18,4,0.22)'
+            ctx.beginPath()
+            ctx.ellipse(sx + 6, sy - 5, 15, 9, 0, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = P.rockDark
+            ctx.fillRect(sx - 11, sy - 3, 6, 4)
+            ctx.fillRect(sx + 4, sy + 2, 7, 3)
+            ctx.fillRect(sx - 3, sy + 5, 4, 4)
+            ctx.strokeStyle = P.steelDark
+            ctx.lineWidth = 2
+            ctx.beginPath()
+            ctx.moveTo(sx - 5, sy + 1)
+            ctx.lineTo(sx + 8, sy - 8)
+            ctx.stroke()
+            ctx.fillStyle = (tick % 16) < 8 ? P.fire2 : P.fire3
+            ctx.fillRect(sx - 1, sy - 2, 3, 2)
+            continue
+        }
+
+        // the shadow (the sun is south-west: it sits north-east, the law)
+        ctx.fillStyle = 'rgba(30,18,4,0.22)'
+        ctx.beginPath()
+        ctx.ellipse(sx + 7, sy - 6, 15, 9, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // the pad: concrete, ringed with sandbags
+        ctx.fillStyle = P.concreteShade
+        ctx.beginPath()
+        ctx.arc(sx, sy, 17, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = P.concrete
+        ctx.beginPath()
+        ctx.arc(sx, sy, 14, 0, Math.PI * 2)
+        ctx.fill()
+        for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2 + 0.4
+            ctx.fillStyle = i % 2 ? P.sandShade : P.sandDeep
+            ctx.beginPath()
+            ctx.arc(sx + Math.cos(a) * 15, sy + Math.sin(a) * 15, 3.4, 0, Math.PI * 2)
+            ctx.fill()
+        }
+        // the launcher: a mount and two rails, fixed on the sky
+        ctx.fillStyle = P.hullDark
+        ctx.fillRect(sx - 5, sy - 3, 10, 7)
+        ctx.strokeStyle = P.steelDark
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(sx - 3, sy - 2)
+        ctx.lineTo(sx - 8, sy - 13)
+        ctx.moveTo(sx + 3, sy - 2)
+        ctx.lineTo(sx + 8, sy - 13)
+        ctx.stroke()
+        // the dish: it never stops turning — edge-on twice a cycle, like the
+        // tail rotor; a locked site's beacon rides above it
+        ctx.save()
+        ctx.translate(sx, sy - 7)
+        const w = Math.max(1, Math.abs(Math.cos(tick * 0.11)) * 6)
+        ctx.strokeStyle = P.steel
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.ellipse(0, 0, w, 2.5, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+        if (sm.lock > 0 && (tick % 12) < 6) {
+            ctx.fillStyle = P.beacon
+            ctx.fillRect(sx - 1, sy - 18, 2, 2)
+        }
+    }
+}
+
+// the missile: a dart with the burn glowing at its tail and three ghosts of
+// smoke behind it. After burnout the glow dies — the ship out-flew the motor.
+function drawMissiles(ctx, s, cam) {
+    for (const m of s.missiles) {
+        const sx = m.x - cam.x, sy = m.y - cam.y
+        if (sx < -24 || sx > W + 24 || sy < -24 || sy > H + 24) continue
+        for (let i = 1; i <= 3; i++) {
+            ctx.globalAlpha = 0.28 / i
+            ctx.fillStyle = '#cfc8b8'
+            ctx.fillRect(sx - m.vx * i * 3 - 1.5, sy - m.vy * i * 3 - 1.5, 3, 3)
+        }
+        ctx.globalAlpha = 1
+        ctx.save()
+        ctx.translate(sx, sy)
+        ctx.rotate(m.face)
+        ctx.fillStyle = m.burn > 0 ? P.fire1 : P.steelDark
+        ctx.fillRect(-6, -1, 3, 2)
+        ctx.fillStyle = P.steel
+        ctx.fillRect(-3, -1.5, 6, 3)
+        ctx.fillStyle = P.tracerCore
+        ctx.beginPath()
+        ctx.moveTo(5, 0)
+        ctx.lineTo(2, -1.5)
+        ctx.lineTo(2, 1.5)
+        ctx.closePath()
+        ctx.fill()
+        ctx.restore()
+    }
 }
 
 function drawDepotGlow(ctx, s, tick, cam) {
@@ -553,6 +689,15 @@ export function paintHud(ctx, s, ticker) {
     // the mast's remaining plate, right of the ticker
     const plate = s.mast.alive ? `MAST ${s.mast.hp}` : 'DOWN'
     drawText(ctx, plate, W - 6 - textWidth(plate, 1), 214, 1, s.mast.alive ? P.textDim : P.fire2)
+
+    // RWR — the warning receiver, left of the plate: the lamp blinks while
+    // any picket has the ship on radar (a lock lit, or a missile in the air).
+    // Dark = you are nobody's problem. The longest ticker line ends at x≈245,
+    // the plate starts at x≈291 — this is the only slot that cannot collide.
+    const rwrOn = s.rwr === true
+    drawText(ctx, 'RWR', 254, 214, 1, rwrOn ? P.fire2 : P.textDim)
+    ctx.fillStyle = rwrOn && (s.tick % 20) < 12 ? P.beacon : P.hudLine
+    ctx.fillRect(269, 213, 7, 7)
 }
 
 // the edge arrow — the basin is bigger than the screen, and the objective

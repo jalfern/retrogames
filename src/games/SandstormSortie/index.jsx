@@ -149,6 +149,30 @@ const SandstormSortieGame = () => {
                     if (audible) playSfx('refuelpulse')
                 } else if (e.t === 'dryfire') {
                     if (audible) playSfx('dryfire')
+                } else if (e.t === 'samlaunch') {
+                    // a picket's sky-fire: dust ring at the pad, the crack rides
+                    ring(e.x, e.y, '#f03030')
+                    burst(e.x, e.y, '#f8d048', 6, 0.8)
+                    shake = Math.max(shake, 3)
+                    if (audible) playSfx('samlaunch')
+                } else if (e.t === 'samkill') {
+                    // the picket goes up: brighter than a mast hit, no fanfare
+                    burst(e.x, e.y, '#f8d048', 14, 1.3)
+                    burst(e.x, e.y, '#f08020', 10, 1.1)
+                    burst(e.x, e.y, '#6e6e60', 6, 0.9)
+                    ring(e.x, e.y, '#f08020')
+                    shake = 6
+                    if (audible) playSfx('samkill')
+                } else if (e.t === 'missilehit') {
+                    // the ship took one: same weight as a mast kill, and the
+                    // screen knows it — flash, rumble, the ticker screams
+                    burst(e.x, e.y, '#f8d048', 16, 1.4)
+                    burst(e.x, e.y, '#c83838', 12, 1.2)
+                    ring(e.x, e.y, '#c83838')
+                    shake = 9
+                    flash = 6
+                    rumble(320, 1)
+                    if (audible) playSfx('missilehit')
                 } else if (e.t === 'chatter') {
                     const msg = CHATTER[e.key]
                     if (msg) ticker = { msg, ttl: 300 }
@@ -274,6 +298,9 @@ const SandstormSortieGame = () => {
                         step(gs, { left: keys.l, right: keys.r, up: keys.u, down: keys.d, a: keys.a })
                         handleEvents(gs, true)
                         if (gs.tick % 16 === 0 && gs.tick !== lastRotor) { lastRotor = gs.tick; playSfx('rotor') }
+                        // the RWR beeps while any picket has us on radar —
+                        // one steady tick, the way the real thing sounds
+                        if (gs.rwr && gs.tick % 18 === 0) playSfx('rwr')
                         finish(gs)
                     }
                 }
@@ -354,6 +381,9 @@ const SandstormSortieGame = () => {
                         fuel: +s.fuel.toFixed(2), rack: s.rack,
                         mastHp: s.mast.hp, mastAlive: s.mast.alive,
                         shells: s.shells.length, score: s.score,
+                        rwr: s.rwr, samLaunches: s.samLaunches,
+                        sams: s.sams.map((x) => ({ id: x.id, alive: x.alive, hp: x.hp })),
+                        missiles: s.missiles.length,
                         hash: stateHash(s),
                     }
                 },
@@ -362,7 +392,10 @@ const SandstormSortieGame = () => {
                 // see the depot glow and the crash without flying the basin
                 warp: (where) => {
                     if (!gs || gs.phase !== 'play') return false
-                    const p = where === 'depot' ? MAP.depot : where === 'mast' ? { x: MAP.mast.x, y: MAP.mast.y + 150 } : MAP.start
+                    const p = where === 'depot' ? MAP.depot
+                        : where === 'mast' ? { x: MAP.mast.x, y: MAP.mast.y + 150 }
+                        : where === 'sam' ? { x: MAP.sams[0].x + 50, y: MAP.sams[0].y } // inside PICKET-1's envelope
+                        : MAP.start
                     gs.heli.x = p.x; gs.heli.y = p.y; gs.heli.vx = 0; gs.heli.vy = 0
                     if (where === 'mast') gs.heli.face = -Math.PI / 2
                     return true
@@ -408,6 +441,7 @@ const SandstormSortieGame = () => {
                         `x ${Math.round(s.heli.x)} y ${Math.round(s.heli.y)} · v ${Math.hypot(s.heli.vx, s.heli.vy).toFixed(2)} · face ${(s.heli.face * 57.3).toFixed(0)}°`,
                         `fuel ${s.fuel.toFixed(1)}/100 · rack ${s.rack}/18 · score ${s.score}`,
                         `mast ${s.mast.alive ? `${s.mast.hp}/9 hp` : 'DOWN'} · shells ${s.shells.length}`,
+                        `sams ${s.sams.map((x) => `${x.id.slice(-1)}:${x.alive ? x.hp + 'hp' : 'dead'}${x.lock ? '/LOCK' : ''}`).join(' ')} · rwr ${s.rwr ? 'LIT' : '—'} · msl ${s.missiles.length} · launches ${s.samLaunches}`,
                         `hash ${(stateHash(s) >>> 0).toString(16)}`,
                     ]
                 },
@@ -416,6 +450,7 @@ const SandstormSortieGame = () => {
                     { label: 'REFILL', run: () => { if (gs) { gs.fuel = 100; return 'tank full' } return 'no run' } },
                     { label: 'WARP: DEPOT F1', run: () => { if (gs) { gs.heli.x = MAP.depot.x; gs.heli.y = MAP.depot.y; gs.heli.vx = 0; gs.heli.vy = 0; return 'on the pad' } return 'no run' } },
                     { label: 'WARP: MAST', run: () => { if (gs) { gs.heli.x = MAP.mast.x; gs.heli.y = MAP.mast.y + 150; gs.heli.vx = 0; gs.heli.vy = 0; gs.heli.face = -Math.PI / 2; return 'in the firing position' } return 'no run' } },
+                    { label: 'WARP: PICKET-1', run: () => { if (gs) { gs.heli.x = MAP.sams[0].x + 50; gs.heli.y = MAP.sams[0].y; gs.heli.vx = 0; gs.heli.vy = 0; return 'inside the envelope — it will paint you in ~60 ticks' } return 'no run' } },
                     { label: 'MAST -1 HP', run: () => { if (gs && gs.mast.alive) { gs.mast.hp--; if (gs.mast.hp <= 0) { gs.mast.alive = false; gs.score += 500 } return `hp ${gs.mast.hp}` } return 'no run' } },
                     { label: 'PLANNER ×60', run: () => { if (!gs) return 'no run'; for (let i = 0; i < 60; i++) step(gs, plan(gs)); return `tick ${gs.tick}` } },
                 ],

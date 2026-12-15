@@ -35,6 +35,23 @@ export const SFX = {
         { k: 'tone', f: 1150, d: 0.02, w: 'square', v: 0.07 },
         { k: 'noise', d: 0.02, v: 0.05 },
     ],
+    // --- slice 2: the pickets have voices too ---
+    rwr: [
+        { k: 'tone', f: 1400, d: 0.045, w: 'square', v: 0.075 },
+    ],
+    samlaunch: [
+        { k: 'noise', d: 0.25, v: 0.2 },
+        { k: 'sweep', f0: 140, f1: 760, d: 0.3, w: 'sawtooth', v: 0.16 },
+    ],
+    samkill: [
+        { k: 'noise', d: 0.35, v: 0.3 },
+        { k: 'sweep', f0: 200, f1: 30, d: 0.42, w: 'sawtooth', v: 0.24 },
+    ],
+    missilehit: [
+        { k: 'noise', d: 0.3, v: 0.4 },
+        { k: 'tone', f: 90, d: 0.35, w: 'sine', v: 0.3 },
+        { k: 'sweep', f0: 300, f1: 40, d: 0.4, w: 'square', v: 0.18 },
+    ],
     refuel: [{ k: 'sweep', f0: 420, f1: 660, d: 0.12, w: 'triangle', v: 0.12 }],
     refuelpulse: [
         { k: 'tone', f: 210, d: 0.03, w: 'sine', v: 0.06 },
