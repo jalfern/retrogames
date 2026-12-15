@@ -119,11 +119,14 @@ let depthPat = null, depthPatCtx = null
 function depthPatterns(ctx) {
     if (depthPat && depthPatCtx === ctx) return depthPat
     const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
-    // coverage 25% / 44% / 75%, tones tightening as the dither thickens
+    // coverage 25% / 44% / 75%, tones tightening as the dither thickens.
+    // #7581 art pass: hue drifts with depth — the near step stays navy, the
+    // deep steps rotate toward indigo so the cave bottom reads as a different
+    // air than the cave mouth instead of one flat navy value field.
     const steps = [
         { col: '#1a2540', cut: 4 },
-        { col: '#16203a', cut: 7 },
-        { col: '#121a2e', cut: 12 },
+        { col: '#171f40', cut: 7 },
+        { col: '#151736', cut: 12 },
     ]
     depthPat = steps.map(s => {
         const cv = document.createElement('canvas')
@@ -375,7 +378,11 @@ const MetroidGame = () => {
             }
             ctx.globalAlpha = 1
             // distant ridges behind the stars (also parallaxed, mid factor)
-            ctx.fillStyle = '#101a2e'
+            // #7581: two-tone — the ridge body sinks a step deeper than the old
+            // flat #101a2e and the top rows catch a cooler sky tone, so the
+            // silhouettes read as distance (atmospheric perspective) instead
+            // of more navy shapes on the navy field
+            ctx.fillStyle = '#0d1526'
             for (let i = 0; i < 24; i++) {
                 const bx = ((i * 337) % 2000) - (c.x * 0.28) % 2000
                 const px = ((bx % 2000) + 2000) % 2000
@@ -388,6 +395,14 @@ const MetroidGame = () => {
                     const w = Math.round(90 * dy / hgt / 2) * 2
                     ctx.fillRect(px - w, VIEW_H - hgt + dy, w * 2, 2)
                 }
+                // sky-lit crest: the top 6px in the cooler distance tone
+                ctx.fillStyle = '#1a2947'
+                ctx.fillRect(px - 1, VIEW_H - hgt, 2, 2)
+                for (let dy = 2; dy < 6; dy += 2) {
+                    const w = Math.round(90 * dy / hgt / 2) * 2
+                    ctx.fillRect(px - w, VIEW_H - hgt + dy, w * 2, 2)
+                }
+                ctx.fillStyle = '#0d1526'
             }
             // Impact shake (#6622): translate the WORLD plane only — sky, haze,
             // stars and ridges stay pinned, because metroidplay predicts their
@@ -527,11 +542,17 @@ const MetroidGame = () => {
                             // #5721: the lit cap out-values the quieted interior
                             // (#43567c vs ~#1e2a42 body) so a standable surface
                             // is the brightest edge on the play plane
+                            // #7581: a 1px sky rim on the very top row — the cap
+                            // catches direct light, its shoulder falls to the old
+                            // cap tone, so a ledge reads lit-from-above instead
+                            // of merely "lighter than rock"
                             const h = 1 + (speck(tx * 3 + x, ty + 7) > 0.6 ? 1 : 0)
                             ctx.fillStyle = '#43567c'
-                            ctx.fillRect(px + x, py, 1, h)
+                            ctx.fillRect(px + x, py + 1, 1, h)
                             ctx.fillStyle = '#2e3e60'
-                            ctx.fillRect(px + x, py + h, 1, 1)
+                            ctx.fillRect(px + x, py + 1 + h, 1, 1)
+                            ctx.fillStyle = '#6d84b4'
+                            ctx.fillRect(px + x, py, 1, 1)
                         }
                     }
                 } else if (t === SPIKE) {
@@ -575,6 +596,12 @@ const MetroidGame = () => {
             for (const b of gs.world.beacons) {
                 const px = Math.round(b.x * TS + 8 - c.x), py = Math.round(b.y * TS + 16 - c.y)
                 const on = gs.save.x === b.x && gs.save.y === b.y
+                // #7581: light pool on the ground under the beacon — the cave's
+                // one warm accent. An active beacon spills amber onto the floor;
+                // an idle one leaves only a faint cold wash. Pixel blob, the
+                // same hard-edge language as the rest of the plane.
+                ctx.fillStyle = on ? 'rgba(255,176,64,0.13)' : 'rgba(140,180,220,0.06)'
+                pxBlob(ctx, px, py + 3, 15, 4)
                 ctx.fillStyle = '#39404f'
                 ctx.fillRect(px - 2, py - 20, 4, 20)
                 const pulse = on ? 0.75 + 0.25 * Math.sin(gs.tick / 8) : 0.5 + 0.15 * Math.sin(gs.tick / 25)
@@ -701,6 +728,13 @@ const MetroidGame = () => {
                     const OUT = '#0b1220'                           // 1px silhouette rim
                     const ol = (x, y, w, h) => { ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, w + 2, h + 2) }
                     const run = gs.tick % 12 < 6 && Math.abs(p.vx) > 0.4
+                    // #7581: contact shadow — a cool dark pool under the boots
+                    // pins the hunter to the floor instead of letting the suit
+                    // float on the cave
+                    if (p.onGround) {
+                        ctx.fillStyle = 'rgba(4,7,14,0.4)'
+                        pxBlob(ctx, px + 5, py + 20, 7, 2)
+                    }
                     // legs first so the torso plate overlaps their tops
                     const legL = p.onGround ? px + (run ? 2 : 1) : px + 2
                     const legR = p.onGround ? px + (run ? 6 : 5) : px + 5

@@ -6,6 +6,28 @@ the SPACE JUMP clears the two-jump shafts to the relic. Original engine —
 the registry entry names the shape; every tile, sprite, star and sound is
 synthesized at runtime (no assets).
 
+## Look
+
+A cave lit from above — the surface world's blue sky seeping down through the
+ceiling, so every walkable surface reads lit on top and sinks into cool shadow
+below. Light falls from above; depth answers with hue, not just value.
+
+- **Rock mass:** one cool navy family (base `#1e2a42`, strata `#212d49` /
+  `#19243c`, seams `#141d31`), with the depth dither drifting toward indigo
+  (`#1a2540` → `#171f40` → `#151736`) so the cave bottom reads as a different
+  air than the cave mouth instead of one flat navy field.
+- **Lit structure:** walkable caps carry a 1px sky rim `#6d84b4` over cap
+  `#43567c` and shoulder `#2e3e60`; upper-left light chamfers the left face
+  `#3a4c72` / right face `#263554`; ledges cast `#101828` shadow beneath.
+- **Distance:** parallax stars over two-tone ridges (body `#0d1526`, crest
+  `#1a2947`) and a dithered depth haze ramping in from row 88.
+- **The one warm accent:** an active beacon spills an amber light pool
+  `rgba(255,176,64,.13)` onto the floor; every other warm tone is gameplay
+  (cracks, bombs, the hunter's suit).
+- **Language:** hard axis-aligned rects and 2px stair-steps only — no
+  anti-aliased vectors on the play plane; the hunter is pinned by a cool
+  contact shadow `rgba(4,7,14,.4)` under the boots.
+
 ## Engine
 
 - `sim.js` is the whole game as pure functions — physics, bullets, bomb fuse,
