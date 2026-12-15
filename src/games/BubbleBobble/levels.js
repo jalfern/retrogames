@@ -415,6 +415,255 @@ const AUTHORED_ROOMS = {
         entry: { col: 1, row: 2 },
         door: { col: 9, row: 5 },
     },
+    // Caves 11–20 (levels 10–19) — the second hand-authored slice (#7378
+    // bullet 3): ten CAVE-theme rooms, the generator's hash no longer rolls
+    // them. Same laws as the first slice (rows two apart, spans meeting the
+    // row below within two columns, door on a stand cell, entry top-left,
+    // floater law — a pulppul whose sweep covers the row-7/row-9 standables
+    // inside the 29 px window; row 6 is the proven centre band, with the
+    // census-measured spreads of levels 10 and 13 (rows 5/10 and 6/8) —
+    // shelf law — one walker per column
+    // band, platform walkers two rows apart at least three columns apart).
+    // Rosters follow the generator's per-level census: 6 for levels 10–11,
+    // 7 for levels 12–18, and the cave-20 LAIR carries the boss plus six
+    // minions (roster 7, boss units -> blubbaAt 9450).
+    10: {
+        // THE COLONNADE — pillar bases on the floor shelves, caps a row up,
+        // two steps flanking a top cap; the door stands on the cap.
+        platforms: [
+            { row: 5, c0: 7, c1: 9 },
+            { row: 7, c0: 4, c1: 6 }, { row: 7, c0: 9, c1: 11 },
+            { row: 9, c0: 2, c1: 4 }, { row: 9, c0: 11, c1: 13 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 12, c1: 14 },
+        ],
+        // the colonnade rides free: the walkers hold the floor, the two bases
+        // and the right cap. The floaters spread off the row-6 band onto the
+        // census's measured trap rows — one high over the steps (row 5), one
+        // low by the right cap (row 10); each sweep still crosses a standable's
+        // fire window, and the spread lifts the run's deepPulp past the pin
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'tongling', col: 2, row: 11 },
+            { kind: 'zenchan', col: 12, row: 9 },
+            { kind: 'pulppul', col: 8, row: 10 },
+            { kind: 'pulppul', col: 7, row: 5 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 8, row: 5 },
+    },
+    11: {
+        // THE FUNNEL — a wide beam narrowing upward: the row-7 beam spans the
+        // room, the row-5 cap is the spout, the door stands in the spout.
+        platforms: [
+            { row: 5, c0: 6, c1: 9 },
+            { row: 7, c0: 4, c1: 11 },
+            { row: 9, c0: 2, c1: 6 }, { row: 9, c0: 9, c1: 13 },
+            { row: 11, c0: 1, c1: 5 }, { row: 11, c0: 10, c1: 14 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 3, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 12, row: FLOOR_ROW },
+            { kind: 'tongling', col: 4, row: 11 },
+            { kind: 'zenchan', col: 11, row: 9 },
+            // the two floaters share the row-6 band: each sweep covers the
+            // beam and one pair of row-9 shelves (the floater law)
+            { kind: 'pulppul', col: 6, row: 6 },
+            { kind: 'pulppul', col: 9, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 7, row: 5 },
+    },
+    12: {
+        // THE LANTERNS — hanging lanterns: row-9 caps over row-11 bases, a
+        // pair of side beams, and a top lantern; the door stands on top.
+        platforms: [
+            { row: 5, c0: 7, c1: 8 },
+            { row: 7, c0: 3, c1: 5 }, { row: 7, c0: 10, c1: 12 },
+            { row: 9, c0: 5, c1: 7 }, { row: 9, c0: 12, c1: 14 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 8, c1: 10 }, { row: 11, c0: 13, c1: 15 },
+        ],
+        // the lanterns ride free; the walkers hold the floor and the bases
+        // (the shelf law: the row-11 zenchan over the floor walker is the
+        // proven room-7 stack, never two platform walkers in one band)
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 9, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 14, row: FLOOR_ROW },
+            { kind: 'tongling', col: 1, row: 11 },
+            { kind: 'zenchan', col: 9, row: 11 },
+            { kind: 'pulppul', col: 4, row: 6 },
+            { kind: 'pulppul', col: 12, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 7, row: 5 },
+    },
+    13: {
+        // THE GROTTO — a cave mouth: two arch shelves (row 9) under two arch
+        // caps (row 5), a center bridge (row 7) where the door stands.
+        platforms: [
+            { row: 5, c0: 2, c1: 5 }, { row: 5, c0: 10, c1: 13 },
+            { row: 7, c0: 6, c1: 9 },
+            { row: 9, c0: 1, c1: 4 }, { row: 9, c0: 11, c1: 14 },
+            { row: 11, c0: 2, c1: 4 }, { row: 11, c0: 11, c1: 13 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 3, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 8, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'tongling', col: 3, row: 11 },
+            { kind: 'zenchan', col: 3, row: 5 },
+            // the left floater holds the row-6 band (its sweep covers both the
+            // row-9 shelves and the row-7 bridge); the right floater rides the
+            // census's (12,8) spot between the right shelf and the cap — the
+            // spot the generator measured trap-rich on, and the move that
+            // lifts the run's deepPulp past the pin
+            { kind: 'pulppul', col: 5, row: 6 },
+            { kind: 'pulppul', col: 12, row: 8 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 7, row: 7 },
+    },
+    14: {
+        // THE VEINS — three seams branching from a center spine: the row-9
+        // seams meet the row-11 bases, the row-7 veins carry up to the cap.
+        platforms: [
+            { row: 5, c0: 7, c1: 9 },
+            { row: 7, c0: 3, c1: 6 }, { row: 7, c0: 9, c1: 12 },
+            { row: 9, c0: 1, c1: 4 }, { row: 9, c0: 6, c1: 9 }, { row: 9, c0: 11, c1: 14 },
+            { row: 11, c0: 2, c1: 5 }, { row: 11, c0: 10, c1: 13 },
+        ],
+        // the shelf law keeps the veins clear: the row-9 tongue and the
+        // row-11 walker sit four columns apart, the row-7 walker holds the
+        // far vein — no stacked pair in one band
+        spawns: [
+            { kind: 'zenchan', col: 4, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 11, row: FLOOR_ROW },
+            { kind: 'tongling', col: 8, row: 9 },
+            { kind: 'zenchan', col: 4, row: 11 },
+            { kind: 'zenchan', col: 12, row: 7 },
+            { kind: 'pulppul', col: 3, row: 6 },
+            { kind: 'pulppul', col: 12, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 8, row: 5 },
+    },
+    15: {
+        // THE CISTERN — a stepped basin: the wide row-11 shelf is the floor
+        // of the cistern, the row-7 beams its walls, the row-5 cap the lid;
+        // the door stands on the lid.
+        platforms: [
+            { row: 5, c0: 6, c1: 9 },
+            { row: 7, c0: 3, c1: 6 }, { row: 7, c0: 9, c1: 12 },
+            { row: 9, c0: 1, c1: 4 }, { row: 9, c0: 11, c1: 14 },
+            { row: 11, c0: 5, c1: 10 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 3, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 12, row: FLOOR_ROW },
+            { kind: 'tongling', col: 7, row: 11 },
+            { kind: 'zenchan', col: 2, row: 9 },
+            { kind: 'zenchan', col: 10, row: 7 },
+            { kind: 'pulppul', col: 4, row: 6 },
+            { kind: 'pulppul', col: 11, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 8, row: 5 },
+    },
+    16: {
+        // THE GALLERY — one long span over an open floor (the gallery), a
+        // top stub above its middle, climb stubs at both ends; the door
+        // stands at the span's far (right) end, the CROSS BEAM's job.
+        platforms: [
+            { row: 7, c0: 7, c1: 9 },
+            { row: 9, c0: 5, c1: 11 },
+            { row: 11, c0: 1, c1: 4 }, { row: 11, c0: 11, c1: 14 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 8, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'tongling', col: 2, row: 11 },
+            { kind: 'zenchan', col: 6, row: 9 },
+            // the floaters' sweeps cover the gallery span and the row-9
+            // shelf beneath it (the floater law)
+            { kind: 'pulppul', col: 4, row: 6 },
+            { kind: 'pulppul', col: 10, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 11, row: 9 },
+    },
+    17: {
+        // THE ORGAN — three pipes of different lengths: short left and right
+        // (row-9 caps on row-11 bases), the middle pipe tall (row 9 -> row 7
+        // -> row 5); the door stands on the middle pipe's cap.
+        platforms: [
+            { row: 5, c0: 7, c1: 8 },
+            { row: 7, c0: 7, c1: 9 },
+            { row: 9, c0: 2, c1: 4 }, { row: 9, c0: 6, c1: 8 }, { row: 9, c0: 11, c1: 13 },
+            { row: 11, c0: 1, c1: 4 }, { row: 11, c0: 6, c1: 8 }, { row: 11, c0: 12, c1: 14 },
+        ],
+        spawns: [
+            { kind: 'zenchan', col: 2, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 8, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'tongling', col: 3, row: 11 },
+            { kind: 'zenchan', col: 7, row: 9 },
+            { kind: 'pulppul', col: 5, row: 6 },
+            { kind: 'pulppul', col: 12, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 7, row: 5 },
+    },
+    18: {
+        // THE VAULT — a central vault (row-7 floor, row-5 cap with the door)
+        // standing on two row-9 shelves and three row-11 buttresses.
+        platforms: [
+            { row: 5, c0: 7, c1: 8 },
+            { row: 7, c0: 5, c1: 10 },
+            { row: 9, c0: 2, c1: 5 }, { row: 9, c0: 10, c1: 13 },
+            { row: 11, c0: 1, c1: 3 }, { row: 11, c0: 6, c1: 9 }, { row: 11, c0: 12, c1: 14 },
+        ],
+        // the vault rides free up to the cap: the walkers hold the floor and
+        // the two outer buttresses, the tongue the far shelf (the shelf law)
+        spawns: [
+            { kind: 'zenchan', col: 3, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 8, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 13, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 2, row: 11 },
+            { kind: 'tongling', col: 11, row: 9 },
+            { kind: 'pulppul', col: 4, row: 6 },
+            { kind: 'pulppul', col: 11, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 7, row: 5 },
+    },
+    19: {
+        // THE LAIR — the cave-20 boss room: an open arena (two side shelves,
+        // a center perch under the boss) with the door on the perch. The boss
+        // perches at row 3 like the generator's; the door opens only when the
+        // roster (boss + six minions) is dead, and the coverage law budgets
+        // the boss's trap cycles (roster 7 + boss units -> 9450).
+        platforms: [
+            { row: 5, c0: 7, c1: 9 },
+            { row: 7, c0: 6, c1: 9 },
+            { row: 9, c0: 1, c1: 4 }, { row: 9, c0: 11, c1: 14 },
+            { row: 11, c0: 2, c1: 5 }, { row: 11, c0: 10, c1: 13 },
+        ],
+        spawns: [
+            { kind: 'boss', col: 8, row: 3 },
+            { kind: 'zenchan', col: 3, row: FLOOR_ROW },
+            { kind: 'zenchan', col: 12, row: FLOOR_ROW },
+            { kind: 'tongling', col: 3, row: 11 },
+            { kind: 'zenchan', col: 12, row: 9 },
+            // the floaters sweep the side shelves (the floater law); the
+            // arena floor stays open for the boss's dives
+            { kind: 'pulppul', col: 3, row: 6 },
+            { kind: 'pulppul', col: 12, row: 6 },
+        ],
+        entry: { col: 1, row: 2 },
+        door: { col: 8, row: 5 },
+    },
 }
 
 function authoredRoom(level, room) {
@@ -429,7 +678,7 @@ function authoredRoom(level, room) {
         entry: room.entry,
         door: room.door,
         roster: room.spawns.length,
-        blubbaAt: workBudget(room.spawns.length, false), // the coverage law (#7288) — same formula as cave 1
+        blubbaAt: workBudget(room.spawns.length, isBossLevel(level)), // the coverage law (#7288) — same formula as the generated caves; the lair (key 19) budgets the boss
     }
 }
 
