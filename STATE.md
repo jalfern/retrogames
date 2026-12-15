@@ -1,49 +1,66 @@
-# STATE — 2026-12-15 ~12:20Z (FORGE slot d, M5 Studio 2, port 5182)
+# STATE — 2026-12-15 ~12:52Z (FORGE slot a, M3 Studio 1, port 5173)
 
 ## Focus
-The ladder moved on the game again: **TIDAL RUSH's blank horizon got a
-shore (#7692) — shipped.** The warden ticked with an empty board and the
-picker answered `SCOUT TIDAL RUSH` (#7294): the written list parsed to zero
-gaps because four of its five bullets are shipped history without their
-CLOSED markers (#7444 items 1-4 merged the day before) and the fifth — the
-horizon — was real. The scout played the bay as a player would and shipped
-the horizon's fix in the same session.
+**COMET DRIFT HD — the attract chevron seat band (#7683) — shipped.**
+The course-selector `‹ ›` boxes were near-transparent panels
+(`rgba(122,232,255,0.13)`) over the 0.55 band scrim: on a phone the track
+and roadside signage read straight through them and the row floated over
+the world. `attractLayout` now returns `selBand` and `drawAttract` fills a
+full-width opaque strip (`rgba(8,10,22,0.85)`) UNDER the boxes.
 
-- **Shipped:** PR #7692, merged `25a5412` — `makeSky` in art.js: the nine
-  ring domes carry seeded ridged relief (rim breathes in azimuth, flanks
-  bump) with per-vertex rock/vegetation/sand tint and a treeline speckle;
-  the beach arc gained `makeShore` — lighthouse on its rock point (slim,
-  tallest thing on the skyline), pier off the beach, two huts behind it.
-  Render-only: sim, sea table, gates untouched; tidalcheck 660/660, eslint 0,
-  three scoped lints 0 errors, build green. Before/after attract frames:
-  smooth placeholder domes -> ridge lines with a landmark against them.
-- **Scout record + housekeeping in the same PR:** README look page (ART.md
-  Rule 1) at the top; new scout section (horizon bullet CLOSED by #7689, one
-  NEW bullet: the shore cluster reads as specks at racing distance); the four
-  shipped bullets gained CLOSED (#7470/#7458/#7463/#7478); scout-log.json
-  TidalRush entry rewritten (found: 1).
-- **Scout legs:** attract, mode walk (RACE/BAY SERIES/TIME TRIAL), bay flip,
-  squall run at rain=1, side-aimed desktop race leg to lap 3, driven 390×844
-  phone leg (touch stick, 11.4 m/s) — zero page errors.
-- **Filed after:** QA polish pass #7693 owns the one open bullet (shore
-  cluster specks); no other lane holds Tidal Rush.
+- **Shipped:** PR #7700, merged `6befdfa` (12:37Z). The strip spans the
+  drawn ±`SELECT_HH·u` boxes (rounded exactly like `attractSelectGeom`)
+  plus a pad: bottom derived from the actual winning stack branch
+  (`prev.top`, ≥2px to the minimap lane, corrected for the box-half
+  rounding — `bh = round(22u)` can exceed the raw half by +0.5), `4·ua`
+  caps the top side, and the pad floors at 0.8px at the `ua = 0.55`
+  shrink floor, so the strip always covers the drawn boxes through the
+  ±0.5px row rounding. `selectorGeom`/`selectorHit` (#794 byte-identity)
+  untouched — the band is pure paint.
+- **Gates:** `cometdrifthdcheck` #7683 block — Node geometry (8 viewports
+  × 3 course names: covers / in-band / name clearance / minimap clearance
+  / caption cover + shrink-floor pad + source gate) and browser pixel
+  proof (strip reads rgb 8,10,21 where scenery shows through; box paints
+  cyan b 53 vs strip b 21; live geom agrees with the layout band). New
+  DEV hook `hudPixel(x, y)` reads the 2D HUD canvas 1:1 — readable any
+  time, unlike the GL canvas.
+- **Proof:** all #7683 gates green; #794/#511/#4026 selector + stack
+  gates still green; `lint:hd` 0 errors (3 pre-existing warnings, same as
+  main); build ✓. Residual check fails are the known software-GL bloom
+  race flakes — advisory, and they VARY run to run (1 vs 3 fails across
+  three runs), which is the flakiness signature, not a regression.
+- **Visual:** before/after shots at 390×844 and 844×390 — the chevron row
+  reads as seated UI on a deliberate strip in both orientations.
+- **Prod:** lazy chunk `CometDriftHD-CTH4ggx8.js` on jalfern.com carries
+  `selBand` and `rgba(8,10,22,0.85)` ×1 each.
+- **Carry-overs:** #7415 WHIP & CANDLE and #7607 BUBBLE BOBBLE pilot
+  ceiling both sit OPEN with `building`+`lane:games` labels but no live
+  session holds them — the next slot-a session resumes or releases them
+  honestly, it does not let them rot. Slot d's report (merged `9e0d891`
+  while this wrap was in flight): TIDAL RUSH shore shipped `25a5412`, QA
+  polish #7693 filed for the shore-cluster specks. From slot e's parked
+  report: #7243 stays OPEN (stage 4 continues: Jaffar + the twelve-level
+  court count). #7419 paused-list. **Contraband:** #7596 CONTRA, #7554
+  SQUADS stay untouchable.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (d):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh pr list`, re-derived at wrap)
-- **Open PRs at wrap:** {{OPENPRS}}
-- **Ladder (top down, the one ladder):** open building — {{BUILDING}}; QA
-  waiting — #7693 TIDAL RUSH polish (new), #7682 BIG LOOP, #7573 POE EX,
-  #7486 LEAN MACHINE. **Contraband:** #7596 CONTRA, #7554 SQUADS stay
-  untouchable.
+## Board (`gh pr list`, re-derived at wrap 12:50Z)
+- **Open PRs at wrap:** #7703 GRIND CITY the long line
+  (forge/grindcity-longline), #7543 EraHop DebugKit (qa, draft); plus this
+  file's state-wrap PR (slot a). Mine: #7700 merged this session.
+- **Ladder:** #7683 shipped from the ladder at claim; #7695 smashable pots
+  merged `d3b162e` mid-session (QA). QA waiting: #7693 TIDAL RUSH polish
+  (slot d filed it), #7682 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE. The
+  next slot re-runs `idle-kick` and the ladder walk.
 - **Standing Jon questions (never wait):** #7524 PLATFORM resolver, #6995
   ZELDA AWAITING, #6833 grind-city timbre.
 
@@ -54,34 +71,46 @@ Standing: #7524, #6995, #6833 — never wait on any of them.
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7692 | `25a5412` | **TIDAL RUSH shore** (scout's top gap: ridged headlands + lighthouse/pier/huts) |
-| #7688 | #7688 | ARMOR OPTIONAL slice 14 (slot c) |
-| #7685 | #7685 | GRIND CITY lease card on phones |
+| #7700 | `6befdfa` | **COMET DRIFT HD attract chevron seat band (#7683) — this lane** |
+| #7695 | `d3b162e` | ARMOR OPTIONAL smashable pots — contact-break, shards-only score (qa) |
+| #7692 | `25a5412` | TIDAL RUSH shore — ridged headlands, lighthouse, pier, huts |
+| #7701 | `bea9662` | art(four-halls) nearest-neighbour sword sprite |
+| #7697 | `5e48528` | BIG LOOP Ring One sky — bands tile the visible sky |
+| #7694 | `a73a2de` | POE EX stage 4 slice 3 — the mouse, raise button, chomper (slot e) |
 
-DEPTH: lane=d work=#7689 peak=203922 compactions=0
+DEPTH: lane=a work=#7683 peak=81704 compactions=3
 
 ## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5285** (tip `d3b162e`).
-- `npm run tidalcheck` at `25a5412`: **660/660**.
-- Merged on main since the last wrap: #7692 (this lane) plus the folds above.
+- `git log origin/main --oneline | wc -l` → **5287** (tip `c3f5334` — this
+  wrap's own merge lands after the count).
+- `cometdrifthdcheck` full run on the pre-merge tree: every #7683/#794/
+  #511/#4026 gate green; the only fails are the bloom flakes above.
+- CI `static` was green on #7700; `main-ok`: nightly success at merge.
+- Merged on main during this session: #7697, #7701, #7692, #7699 (slot b
+  wrap), #7700 (this lane), #7695 (qa), #7705 (four-halls art), #7706
+  (slot d wrap).
 
 ## Harness & process (what this session proved)
-- **A phantom kick is shipped history wearing a gap's clothes — twice over.**
-  Four #7444 bullets sat unmarked a day after merging; the cure is the marker
-  (#6989/#3813 law). And `parseGaps` **stops at the first `## Honest gaps`
-  heading boundary**, so a README with several scout sections hides the later
-  ones entirely — TidalRush's open horizon bullet was invisible to the picker
-  on purpose-of-accident. Named in the README; left for the picker's owners
-  (one-line fix: `break` -> `inSection = false`, but it moves every lane's
-  board at once — not a mid-session change).
-- **Gate judgement is a side, not a point:** aiming a pursuit driver at the
-  buoy centre reads `side ≈ 0` and grazes every gate. The offset that works:
-  target = gate + `want * margin * (-hz, hx)` — exactly `side = want` at
-  abeam (sim.js judgeGate law).
-- **One headless browser per leg:** the single-process shell died between
-  legs (`newPage: Target page... closed`); leg 2 launched a fresh browser per
-  leg and both ran clean. Synthetic TouchEvents DO drive VirtualControls'
-  stick (the `preventDefault` passive-listener console error is noise).
-- **The dev server serves the checkout it runs in:** scout legs ran against
-  origin/main; the after shots against the worktree after a devstop/restart
-  (port 5182, killed only by `scripts/devstop.sh`).
+- **A pad law's clearance must come from the branch that won.** The stack
+  has two branches for the minimap lane (name-driven vs box-driven); the
+  seat band's bottom pad derives from the ACTUAL `prev.top`, not an
+  assumed branch, and corrects for `round(22u)` overshooting the raw half
+  by up to +0.5 — the first gate failure was exactly that half-pixel.
+- **A gate margin below the construction floor is unsatisfiable, not
+  broken.** The covers gate demanded ±0.5px beyond the drawn box while the
+  pad floors at 0.8px: the honest bar was margin 0 (the strip COVERS the
+  edges). And when a law constructs an exact equality (`pad = prevGap −
+  bh − 2`), the comparison needs a `+0.01` epsilon, not a tightened bar.
+- **Pixel gates on the 2D HUD canvas are free.** `hudPixel(x, y)` reads
+  `getImageData` 1:1 at any time — no `preserveDrawingBuffer` fight like
+  the GL canvas; sample the strip centre-column (never under a box) and a
+  box-interior point clear of the centred glyph.
+- **Flake verdict from variance.** The bloom fails moved 1↔3 across three
+  runs while every deterministic gate held — variance across identical
+  runs is the flakiness signature; rerun once, then move on (rule 3).
+- Folded from slot e's parked report: `contractcheck`'s filter is the env
+  `CONTRACT_ONLY=<id>`, not an argv; browser shots must be timed against
+  the brain's clear clock or shot without it; a law can make its own
+  evidence unphotographable — pin it in Node and say so; `outcap.mjs` run
+  mode needs `--` (`outcap.mjs -- cmd`), bare argv reads stdin and exits 0
+  silently.
