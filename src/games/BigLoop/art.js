@@ -378,24 +378,26 @@ function drawRider(ctx, st, t, bank) {
     const hurt = st.invuln > 0
     ctx.save(); ctx.translate(rx, ry)
     ctx.rotate(bank * 0.35 + (hurt ? 0.18 : 0))
-    // scarf: five segments trailing down-screen, sway damped by calm air
-    const amp = 0.6 + ab * 1.6 + (hurt ? 1.2 : 0)
-    ctx.strokeStyle = '#ff4d6d'
-    ctx.lineWidth = 2.2
-    ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(0, -5)
-    for (let i = 1; i <= 5; i++) {
-        const f = i / 5
-        const sway = Math.sin(t * 0.22 + i * 0.9) * f * amp
-        ctx.lineTo(-bank * 3.5 * f + sway, -5 + f * (9 + (hurt ? 3 : 0)) + Math.cos(t * 0.3 + i) * f * 1.1)
-    }
-    ctx.stroke()
     // thruster wash
     ctx.globalAlpha = 0.6
     const fl = 3 + Math.sin(t * 0.9) * 1.5
     ctx.fillStyle = '#39e6ff'
     ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(0, 8 + fl * 2); ctx.lineTo(4, 8); ctx.closePath(); ctx.fill()
     ctx.globalAlpha = 1
+    // scarf: five segments trailing into the jet wash and past the hull —
+    // sway widest mid-bank, settles to a flutter when the bank ends, flares
+    // when hurt. Drawn over the wash, under the hull: the tail reads.
+    const amp = 0.6 + ab * 1.6 + (hurt ? 1.2 : 0)
+    ctx.strokeStyle = '#ff4d6d'
+    ctx.lineWidth = 2.4
+    ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(0, -4)
+    for (let i = 1; i <= 5; i++) {
+        const f = i / 5
+        const sway = Math.sin(t * 0.22 + i * 0.9) * f * amp
+        ctx.lineTo(-bank * 4.5 * f + sway, -4 + f * (17 + (hurt ? 4 : 0)) + Math.cos(t * 0.3 + i) * f * 1.4)
+    }
+    ctx.stroke()
     // hover-cycle: wedge hull, canopy
     ctx.fillStyle = '#d0d7ff'
     ctx.beginPath()
