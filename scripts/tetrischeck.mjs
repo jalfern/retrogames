@@ -656,7 +656,10 @@ const ATTRACT = {
     MSG: `    'DAS 16/6 · SOFT DROP EVERY 2 FRAMES',\n`,
     // #5604: anchor re-pinned to the #5484 line (the 15px style prop landed
     // in the JSX but never in this anchor — the sweep read stale since 12-07).
-    STACK: "<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: '15px', lineHeight: '1.4' }} />",
+    // #7545: re-pinned again to the #7324 line (the attract card wraps its own
+    // well: mb-6 → mb-3, fixed 15px → tap-scaled fontSize). The stale anchor
+    // redlined tetrischeck --mutate on nightly 49438084324.
+    STACK: "<AttractMessage className={`mb-3 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: `${tapGeom ? Math.min(15, Math.max(11, Math.round(tapGeom.s * 8))) : 15}px`, lineHeight: '1.4' }} />",
 }
 {
     const jsx = readFileSync(ATTRACT.JX, 'utf8')
