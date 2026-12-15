@@ -463,6 +463,89 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
         dropped.every((b, i) => b.vx === v0[i][0] && b.vy === v0[i][1]))
 }
 
+// ---- #7599 gap 1: set pieces — landmark formations at the zone middles -------
+{
+    // THE LITERALS: RING TWO's GATE at d=1064 and CHEVRON at d=1736, RING
+    // THREE's WALL at d=1120 and ESCORT at d=2240. The wall slots are 3.2
+    // apart from -9.6 to 9.6 (the ram reach is ±1.6, so two adjacent missing
+    // slots leave a 6.4-wide safe lane); the chevron is a V of five wisps,
+    // tips low at the heart of the lane; the escort is anvil-ring-anvil with
+    // the prize at the lane's centre between the flanks.
+    const SLOTS = [-9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6]
+    const missingPair = (xs) => {
+        const miss = SLOTS.filter((s) => !xs.some((x) => Math.abs(x - s) < 1e-9))
+        if (miss.length !== 2) return null
+        const i = SLOTS.indexOf(miss[0])
+        return SLOTS.indexOf(miss[1]) === i + 1 ? (SLOTS[i] + SLOTS[i + 1]) / 2 : null
+    }
+    // wall geometry, per seed: exactly the slot spurs, one adjacent pair gone
+    const wallOK = (ev, d, extraOK) => {
+        const at = ev.filter((e) => e.d === d)
+        const spurs = at.filter((e) => e.kind === 'spur')
+        if (spurs.length !== 5 || at.length !== spurs.length + (extraOK ? 1 : 0)) return false
+        if (!spurs.every((e) => SLOTS.some((s) => Math.abs(e.x0 - s) < 1e-9))) return false
+        return missingPair(spurs.map((e) => e.x0)) !== null
+    }
+    for (const seed of [0, 7, 9, 42]) {
+        const e1 = zoneEvents(1, seed), e2 = zoneEvents(2, seed)
+        r.check(`seed ${seed}: RING TWO's GATE is a five-spur wall with one two-slot gap`,
+            wallOK(e1, 1064, false), zoneEvents(1, seed).filter((e) => e.d === 1064).map((e) => `${e.kind}@${e.x0}`).join(' '))
+        const chev = e1.filter((e) => e.d === 1736)
+        const CHEV_Y = [6.8, 5, 3.2, 5, 6.8] // tips low at the heart, arms rising
+        r.check(`seed ${seed}: the WISP CHEVRON is five wisps at x -10..10, tips low, arms rising`,
+            chev.length === 5 && chev.every((e) => e.kind === 'wisp') &&
+            chev.map((e) => e.x0).join() === '-10,-5,0,5,10' &&
+            chev.every((e, i) => Math.abs(e.y0 - CHEV_Y[i]) < 1e-9),
+            chev.map((e) => `${e.x0},${e.y0.toFixed(2)}`).join(' '))
+        r.check(`seed ${seed}: RING THREE's WALL is a spur wall with one anvil over the gap`,
+            wallOK(e2, 1120, true) &&
+            e2.filter((e) => e.d === 1120 && e.kind === 'anvil').length === 1 &&
+            e2.filter((e) => e.d === 1120 && e.kind === 'anvil')[0].y0 === 7.5 &&
+            Math.abs(e2.filter((e) => e.d === 1120 && e.kind === 'anvil')[0].x0 -
+                missingPair(e2.filter((e) => e.d === 1120 && e.kind === 'spur').map((e) => e.x0))) < 1e-9,
+            e2.filter((e) => e.d === 1120).map((e) => `${e.kind}@${e.x0}`).join(' '))
+        const esc = e2.filter((e) => e.d === 2240)
+        r.check(`seed ${seed}: the ANVIL ESCORT is anvil-ring-anvil, the prize at the lane's heart`,
+            esc.length === 3 &&
+            esc[0].kind === 'anvil' && esc[0].x0 === -6 && esc[0].y0 === 7 &&
+            esc[1].kind === 'ring' && esc[1].x0 === 0 && esc[1].y0 === 3 &&
+            esc[2].kind === 'anvil' && esc[2].x0 === 6 && esc[2].y0 === 7,
+            esc.map((e) => `${e.kind}@${e.x0},${e.y0}`).join(' '))
+    }
+    // suppression + placement: the scene reads clean (no shared cast within
+    // ±25 of a formation, swept over sixteen seeds so the sweep cannot pass
+    // by luck), and no formation sits in a loop span or past the cast's end
+    let foreign = 0
+    for (let seed = 0; seed < 16; seed++) {
+        for (const [z, ds] of [[1, [1064, 1736]], [2, [1120, 2240]]]) {
+            const ev = zoneEvents(z, seed)
+            for (const d of ds) {
+                foreign += ev.filter((e) => e.d !== d && Math.abs(e.d - d) <= 25).length
+            }
+        }
+    }
+    r.check('set-piece scenes read clean — no shared cast within ±25 (seeds 0..15)', foreign === 0, `${foreign} foreign`)
+    const LOOP_SAFE = (z, d) => {
+        const len = ZONES[z].len
+        if (d + 25 >= len - 140) return false // past the cast's end, into the boss gate
+        return !ZONES[z].loops.some(([s, l]) => d + 25 > s && d - 25 < s + l)
+    }
+    r.check('no set piece sits in a loop span or crowds the boss gate',
+        LOOP_SAFE(1, 1064) && LOOP_SAFE(1, 1736) && LOOP_SAFE(2, 1120) && LOOP_SAFE(2, 2240))
+    // the wall's gap salts with the seed — a different seed opens it elsewhere
+    const gapOf = (z, d, seed) => missingPair(zoneEvents(z, seed).filter((e) => e.d === d && e.kind === 'spur').map((e) => e.x0))
+    const gaps = new Set([gapOf(1, 1064, 0), gapOf(1, 1064, 7), gapOf(1, 1064, 9), gapOf(2, 1120, 0), gapOf(2, 1120, 7), gapOf(2, 1120, 42)])
+    r.check("the walls' gaps salt with the seed", gaps.size >= 2, [...gaps].join(','))
+    // RING ONE carries no formations: its cast spacing keeps every d unique —
+    // a formation would double a d, so uniqueness proves the slice-1 table whole
+    let dupFree = true
+    for (const seed of [0, 7, 9, 42]) {
+        const ev = zoneEvents(0, seed)
+        if (ev.some((e, i) => i > 0 && ev[i - 1].d === e.d)) dupFree = false
+    }
+    r.check('RING ONE carries no set pieces — every d on its rail is unique', dupFree)
+}
+
 // ---- the registered contract pattern survives 600 ticks ----------------------
 {
     // Mirrors PATTERNS['big-loop'] in scripts/lib/contractGames.mjs and the
@@ -515,6 +598,11 @@ if (process.argv.includes('--mutate')) {
         ['the orb\'s gift never lands', 'src/games/BigLoop/sim.js', 'st.spread = SPREAD_TICKS', 'st.spread = 0'],
         ['the wisp holds still', 'src/games/BigLoop/sim.js', 'e.y = e.y0 + Math.sin(st.t * 0.06 + e.phase) * 2.6', 'e.y = e.y0'],
         ["the anvil's shells run hot", 'src/games/BigLoop/sim.js', 'st.x - 2.2, playerY(st), 15', 'st.x - 2.2, playerY(st), 40'],
+        ['the gate has no gap', 'src/games/BigLoop/sim.js', 'if (j === gapAt || j === gapAt + 1) continue', 'if (j === -99) continue'],
+        ['set pieces salt RING ONE too', 'src/games/BigLoop/sim.js', 'if (zoneIdx > 0) {', 'if (zoneIdx >= 0) {'],
+        ['the chevron forgets its V', 'src/games/BigLoop/sim.js', 'y0: 3.2 + Math.abs(j) * 1.8', 'y0: 6.8'],
+        ["the wall's gap is fixed", 'src/games/BigLoop/sim.js', 'const gapAt = Math.floor(h(s.salt) * (SLOTS.length - 1))', 'const gapAt = 2'],
+        ['suppression forgets the scene', 'src/games/BigLoop/sim.js', 'if (Math.abs(ev[k].d - s.d) <= 25) ev.splice(k, 1)', 'if (false) ev.splice(k, 1)'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

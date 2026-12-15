@@ -141,6 +141,56 @@ export function zoneEvents(zoneIdx, seed = 0) {
         }
         i++
     }
+
+    // Set pieces (#7599 gap 1): each ring past ONE carries two landmark
+    // formations at its middle — scenes, not scatter. Built only from the
+    // ring's own cast (no new kinds, no new physics, no art): RING TWO opens
+    // THE GATE (a spur wall across the strafe field with one two-slot lane
+    // gap) and flies the WISP CHEVRON (a V of wisps cradling the lane, tips
+    // low at the heart, arms rising to the rails); RING THREE fields the IRON
+    // WALL (a spur wall with one anvil anchored over its gap as overwatch)
+    // and the ANVIL ESCORT (two anvils flanking a SKYRING prize). Shared-cast
+    // events within ±25 of a formation are suppressed so the scene reads
+    // clean, and the table is re-sorted by d — spawnAhead consumes in list
+    // order. The gap side salts with the seed (a different seed opens the
+    // wall in a different lane); everything else is fixed geometry, pure of
+    // (zone, seed). RING ONE's slice-1 table never moves — no formations.
+    if (zoneIdx > 0) {
+        const SETS = zoneIdx === 1
+            ? [{ d: 1064, build: 'gate', salt: 5001 }, { d: 1736, build: 'chevron', salt: 5002 }]
+            : [{ d: 1120, build: 'wall', salt: 5003 }, { d: 2240, build: 'escort', salt: 5004 }]
+        const SLOTS = [-9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6] // ram reach is ±1.6
+        for (const s of SETS) {
+            for (let k = ev.length - 1; k >= 0; k--) {
+                if (Math.abs(ev[k].d - s.d) <= 25) ev.splice(k, 1)
+            }
+            if (s.build === 'gate' || s.build === 'wall') {
+                // one two-slot gap: the neighbours sit 6.4 apart, so the safe
+                // lane through the wall is 6.4 wide (|x - gapX| < 3.2)
+                const gapAt = Math.floor(h(s.salt) * (SLOTS.length - 1))
+                const gapX = (SLOTS[gapAt] + SLOTS[gapAt + 1]) / 2
+                for (let j = 0; j < SLOTS.length; j++) {
+                    if (j === gapAt || j === gapAt + 1) continue
+                    ev.push({ d: s.d, kind: 'spur', x0: SLOTS[j] })
+                }
+                if (s.build === 'wall') {
+                    // the overwatch: an anvil anchored above the gap rains slow
+                    // shells on anyone threading it — the wall's own toll
+                    ev.push({ d: s.d, kind: 'anvil', x0: gapX, y0: 7.5 })
+                }
+            } else if (s.build === 'chevron') {
+                for (let j = -2; j <= 2; j++) {
+                    ev.push({ d: s.d, kind: 'wisp', x0: j * 5, y0: 3.2 + Math.abs(j) * 1.8, phase: h(s.salt + j * 7) * 6.28 })
+                }
+            } else {
+                // the escort: anvils high on the flanks, the prize low between
+                ev.push({ d: s.d, kind: 'anvil', x0: -6, y0: 7 })
+                ev.push({ d: s.d, kind: 'ring', x0: 0, y0: 3 })
+                ev.push({ d: s.d, kind: 'anvil', x0: 6, y0: 7 })
+            }
+        }
+        ev.sort((a, b) => a.d - b.d) // stable: formation members keep push order
+    }
     return ev
 }
 

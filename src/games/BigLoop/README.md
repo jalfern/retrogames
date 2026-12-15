@@ -123,12 +123,19 @@ Pad: d-pad + FIRE.
 
 ## Honest gaps
 
-- Zone-middle set pieces are later-slice work (the zone-specific-enemies half
-  of the old gap shipped as #7593: WISPs in RING TWO, ANVILs in RING THREE —
-  RING ONE's table stays byte-identical, the win re-proved).
+- Zone-middle set pieces shipped (#7599 gap 1): each ring past ONE carries two
+  landmark formations at its middle — RING TWO's GATE (a five-spur wall with
+  one two-slot lane gap, the gap salting with the seed) and WISP CHEVRON (a V
+  of five wisps, tips low at the lane's heart); RING THREE's IRON WALL (a spur
+  wall with one anvil anchored over its gap) and ANVIL ESCORT (two anvils
+  flanking a SKYRING prize). Built only from each ring's own cast — no new
+  kinds, no new physics — with the shared cast suppressed near each scene so
+  it reads clean; RING ONE's slice-1 table stays byte-identical and the
+  three-seed win re-proved (the planner now pays a life on seed 0's gate).
+  Per-ring ring structures (size/shape variants, not just palette) are a
+  later slice, as is the attract never mentioning the zone foes.
 - The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
   bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
   game has no run/stop/turn, so those are its honest states; arms and helmet
-  carry each frame. Per-ring ring structures (size/shape variants, not just
-  palette) are a later slice.
+  carry each frame.
 - `bigloopcheck --mutate` needs a committed tree (mutateguard, #2047/#2049).
