@@ -25,6 +25,12 @@ strip), hero select, attract replaying `plan(2)`'s deathless first-person run.
   longer ghosts through the hero cards.
 - The health drain is the arcade's ~1 hp/s (was ~2.5 hp/s — too fast to
   learn the game). This is a shared-engine change; GAUNTLET shares it.
+- Floor and ceiling cells now carry a seeded grain (world-projected 1px
+  speckles, hashed from the cell — no `Math.random`, no shimmer) and a
+  5-bucket tone spread; joints read darker against the stone. The minimap
+  hints unexplored walls as a dim silhouette (`#262f44`) so the maze reads
+  before you walk it, and the side panel's rows were re-spaced to close the
+  dead band above the narrator strip. Art-only; no gameplay change.
 
 ## Controls
 
