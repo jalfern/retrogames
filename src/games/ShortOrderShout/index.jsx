@@ -1009,10 +1009,13 @@ export default function ShortOrderShout() {
                     const frame = moving ? (Math.floor(t / 4) + c.seat) % 4 : 0
                     const img = S.cook[c.seat % 4][frame]
                     const sq = a.turn > 0 ? 0.82 : 1
+                    // grounded shadow on the tile ground, outside the bob so the
+                    // cook reads as standing ON the floor (#7662 gap #1)
+                    ctx.drawImage(S.cookShadow, px, KITCHEN_Y + a.y * TILE + 16)
                     ctx.save()
                     ctx.translate(px + TILE / 2, 0)
                     ctx.scale((c.face === 'left' ? -1 : 1) * sq, 1)
-                    ctx.drawImage(img, -8, py)
+                    ctx.drawImage(img, -9, py - 1)
                     ctx.restore()
                     // facing pip (eyes)
                     ctx.fillStyle = '#181018'
@@ -1573,7 +1576,7 @@ export default function ShortOrderShout() {
                     ctx.save()
                     ctx.shadowColor = 'rgba(0,0,0,0)'
                     ctx.shadowOffsetY = 0
-                    ctx.drawImage(S.cook[n - 1][0], px + 4, 88)
+                    ctx.drawImage(S.cook[n - 1][0], px + 3, 87)
                     ctx.restore()
                     ctx.fillStyle = n === selectRef.current ? '#fff' : '#8a7a8a'
                     ctx.font = '7px "Press Start 2P", monospace'
