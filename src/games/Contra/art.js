@@ -314,6 +314,21 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
             ctx.fillRect(sx + 1, wy + 1, 2, 1)
         }
     }
+    // #7610 art pass (gap 3): the look page promises "one moon from the
+    // top-left" but nothing drew it — rims and dapple carried the light with
+    // no source in frame. A pale full moon, fixed in screen space (a
+    // celestial body does not slide with the camera), one halo ring in the
+    // sky tone and two maria dashes: the eye finally has where the light
+    // comes from, and every lit rim below answers to it.
+    const moonX = 108, moonY = 24
+    ctx.fillStyle = mixHex(skyM, '#f2ffd8', 0.16)
+    ctx.beginPath(); ctx.arc(moonX, moonY, 7, 0, 7); ctx.fill()
+    const moonC = mixHex(skyL, '#f6ffe2', 0.62)
+    ctx.fillStyle = moonC
+    ctx.beginPath(); ctx.arc(moonX, moonY, 5, 0, 7); ctx.fill()
+    ctx.fillStyle = mixHex(moonC, skyM, 0.30)
+    ctx.fillRect(moonX - 2, moonY - 1, 2, 1)
+    ctx.fillRect(moonX + 1, moonY + 2, 2, 1)
     // #5350 art pass: the midground was flat fills — a plain triangle pair and
     // one canopy rect. The original's stage-1 backdrop is a wall of jungle at
     // several depths, so: two parallax bands of crown silhouettes (a lit arc
@@ -409,11 +424,15 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
                     }
                 }
             }
-            // dapple: two speckles riding the lit rim, hash-placed
+            // #7610 gap 3: dapple reads as moonlight only on one axis — the
+            // lit dash rides the top-left rim and its shade twin lands on the
+            // bottom-right rim, so every dappled crown shows its light side.
             if (kind !== 1 && kind !== 3 && ((i * 48271) >>> 0) % 4 === 0) {
                 ctx.fillStyle = C.dapLit
-                ctx.fillRect(x - Math.floor(r * 0.8), y - Math.floor(r * 0.4), 1, 1)
-                ctx.fillRect(x - Math.floor(r * 0.4), y - Math.floor(r * 0.8), 1, 1)
+                ctx.fillRect(x - Math.floor(r * 0.8), y - Math.floor(r * 0.4), 2, 1)
+                ctx.fillRect(x - Math.floor(r * 0.4), y - Math.floor(r * 0.8), 2, 1)
+                ctx.fillStyle = deep
+                ctx.fillRect(x + Math.floor(r * 0.4), y + Math.floor(r * 0.6), 2, 1)
             }
             // #6100: depth inside the crown wall — a hashed trunk-and-stub-branch
             // silhouette in the deep tone (round crowns and palms only; the
@@ -442,6 +461,15 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     for (let bx = m3 - 48; bx < 384 + 48; bx += 48) {
         ctx.beginPath(); ctx.arc(bx + 12, 178, 10, Math.PI, 0); ctx.fill()
         ctx.beginPath(); ctx.arc(bx + 32, 180, 7, Math.PI, 0); ctx.fill()
+        // #7610 gap 3: one moon, one shadow — the right flank of each bump
+        // falls back to the canopy mid-tone and its cast dash lands down-right
+        // in the deep tone, so the bumps read as lit from the top-left.
+        ctx.fillStyle = C.canopy
+        ctx.fillRect(bx + 15, 169, 7, 9)
+        ctx.fillRect(bx + 35, 174, 4, 6)
+        ctx.fillStyle = C.canopyDeep
+        ctx.fillRect(bx + 17, 180, 4, 1)
+        ctx.fillRect(bx + 37, 182, 3, 1)
     }
     // #6100: stems standing in the near canopy — dark columns with a lit left
     // edge and one stub branch, so the bottom band reads as trunks in foliage
@@ -456,11 +484,20 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
         ctx.fillRect(tx + 20, 196 - th, 1, th)
         ctx.fillRect(tx + 23, 199 - th, 4, 1)
     }
-    // dapple speckle across the near canopy so it reads as leaf, not band
-    ctx.fillStyle = C.dapLit
+    // #7610 gap 3: the canopy dapple was hash scatter — 1px dots with no
+    // direction, reading as sensor noise. Moonlight through the canopy falls
+    // on one axis (top-left source): each patch is now a two-step streak
+    // lying along it, fading into its shade dash down-right, so the band
+    // reads as light through leaf gaps.
     for (let i = Math.floor((cam * 0.7) / 6) - 1; i * 6 - cam * 0.7 < 390; i++) {
         if (((i * 31337) >>> 0) % 5 !== 0) continue
-        ctx.fillRect(i * 6 - cam * 0.7, 180 + (((i * 7919) >>> 0) % 12), 1, 1)
+        const dx = i * 6 - cam * 0.7
+        const dy = 179 + (((i * 7919) >>> 0) % 11)
+        ctx.fillStyle = C.dapLit
+        ctx.fillRect(dx, dy, 2, 1)
+        ctx.fillRect(dx + 2, dy + 1, 2, 1)
+        ctx.fillStyle = C.canopyDeep
+        ctx.fillRect(dx + 4, dy + 2, 2, 1)
     }
     for (let i = 0; i < 5; i++) {
         const fx = ((i * 97 + Math.floor(tick / 3) * 3) % 420) - 18
@@ -481,7 +518,10 @@ export function drawFringe (ctx, cam) {
         ctx.fillStyle = C.leaf
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(24, 2, 44, 26); ctx.quadraticCurveTo(22, 18, 0, 10); ctx.closePath(); ctx.fill()
         ctx.fillStyle = C.leafLit
-        ctx.fillRect(0, 0, 10, 3)
+        // #7610 gap 3: the lit corner followed the sprite mirror, so the
+        // right-hand fronds caught light from the top-right — a second moon.
+        // The lit dash now sits on the screen-left top edge either way.
+        ctx.fillRect(flip ? 18 : 0, flip ? 1 : 0, 10, 3)
         ctx.restore()
     }
     frond(-4, 6 + sway, 1.5, false)
@@ -632,6 +672,11 @@ export function drawGround (ctx, cam, tick) {
         ctx.fillRect(tx + 46, 193, 2, 3)
         ctx.fillStyle = C.sandDark
         ctx.fillRect(tx + 44, 196, 46, 2)
+        // #7610 gap 3: cast shadow — the moon is top-left, so the pillar's
+        // shadow lies to its right on the sand, tapering in steps.
+        ctx.fillRect(tx + 90, 196, 7, 2)
+        ctx.fillRect(tx + 99, 197, 5, 1)
+        ctx.fillRect(tx + 106, 197, 4, 1)
         // crown: a scalloped foliage cluster on a trunk stub — canopy blobs
         // with lit top arcs, leaf notches under the rim and dapple speckle,
         // the #7596 crown-wall idiom at pillar scale
@@ -643,13 +688,21 @@ export function drawGround (ctx, cam, tick) {
         ctx.fillStyle = C.canopyLit
         ctx.fillRect(tx + 48, 44, 20, 2)
         ctx.fillRect(tx + 68, 36, 22, 2)
+        // #7610 gap 3: shade the right flank of each lit top line so the
+        // pillar crown catches the same top-left moon as the crown wall.
+        ctx.fillStyle = C.canopy
+        ctx.fillRect(tx + 61, 44, 7, 2)
+        ctx.fillRect(tx + 83, 36, 7, 2)
         ctx.fillStyle = C.canopyDeep
         for (let nx = 46; nx < 72; nx += 3) ctx.fillRect(tx + nx, 53, 1, 2)
         for (let nx = 66; nx < 94; nx += 3) ctx.fillRect(tx + nx, 45, 1, 2)
         ctx.fillStyle = C.dapLit
         ctx.fillRect(tx + 52, 47, 2, 1)
         ctx.fillRect(tx + 74, 39, 2, 1)
-        ctx.fillRect(tx + 86, 41, 2, 1)
+        // #7610 gap 3: the old third speckle sat at (86,41) — the shade flank;
+        // dapple belongs on the lit side only now.
+        ctx.fillStyle = C.canopyDeep
+        ctx.fillRect(tx + 88, 40, 3, 1)
         // hanging vines from the crown rim, leaning a pixel on the tick; the
         // leaf notches alternate sides so the strand reads as a vine, not a line
         ctx.fillStyle = C.leafDark
