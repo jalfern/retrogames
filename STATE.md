@@ -1,65 +1,100 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 ~08:47Z by FORGE slot b (M3 Studio 2, port 5178;
-3 h box). Game code merged this session — #7243 stage 4 slice 1 (PRINCE OF
-PERSIA EX: the spike walk + the broken span) → PR #7618 → `42d9e1b` — so
-per step 7 this STATE is committed to main via the state-wrap PR
-(`state-wrap-b-7243`).
+Last rewritten: 2026-12-15 ~09:45Z by FORGE slot c (worktree
+retrogames-forge-armor-leaper, dev port 5181; 3 h box 08:11–11:11Z, merged
+inside it). Game code merged this session — #7417 ARMOR OPTIONAL slice 11 →
+PR #7631 → `a18af34` — issue closed.
 
-**SHIP: #7243 stage 4 slice 1 — THE SPIKE WALK + THE BROKEN SPAN, PR #7618
-merged as `42d9e1b` (issue stays OPEN: `Part of #7243`, not Closes — the
-twelve-level run, the Shadow and Jaffar are later stage-4 slices).** The run
-grows four courts → six, appended after THE HALL OF GLASS; the existing four
-keep indices, names and pins. THE SPIKE WALK: traversal gauntlet, no guard —
-two spike runs, two step-up ledges, two bottomless floor shafts set away from
-the doorway column, one red flask mid-route. THE BROKEN SPAN: the mirror turned
-from seal to bridge — a seven-tile chasm (white-boxed unjumpable: a held jump
-carries ~174 px, the gap ~336 px) so the glass pair is the only crossing; the
-brink columns stay floored, the chasm is open air over the void. The hour is
-still one hour: no clock tuning, no large flasks in the new courts, so the
-full-run `maxHP === startHP + 2` pin carries unchanged. Gates: `popexcheck`
-**185/0** (main was 149 after the duel-duck landing #7601; this slice adds 36 —
-six-court one-clock runChain at full health, spike-walk clear, chasm void death
-with the glass shut, brain mirror ride), lint:mario/fps/ai 0 errors, build ✓.
-Visual: both courts shot 960×600 (`?lite` off; `__game.step(pad,n)` +
-`__popexTest.goto(i)` drove the broken span to room 1 — mirror, chasm, far
-side and door in frame; `/tmp/forge/shots/poex-spike-walk.png`,
-`poex-broken-span.png`). Prod-verified: lazy chunk carries the two court names.
+**SHIPPED: #7417 ARMOR OPTIONAL slice 11 — the leaper.** Two halves, one PR:
+
+- **The measured audit law** (planner.js, exported `plan()` over `planCore()`):
+  at the platform-landing decision (airborne + Euler arc with east drift
+  predicts a PLATFORM-top landing within 60 ticks) the planner clones `gs`
+  and runs candidates through the REAL `step()`/`planCore()` over a 220-tick
+  window. Conservative commit: the `[6, 2]` rescue (hold-16-east then
+  west-drift) runs ONLY when C0 (the default plan) would take a hit or die
+  inside the window — a zero-hit act can never trip it, so passing threads
+  are provably untouched (measured: the ×1.72/×1.66 rides run with 0
+  triggers; S30 margin 38.8 unchanged). Audit state is DATA (`gs._audit`,
+  `gs._auditLock`) — structuredClone-safe, hash-invisible; clones hand off
+  to `planCore` so the law never re-enters itself. `CFG.PLANNER_AUDIT`
+  gates the whole law. This fixed the four red armorcheck failures.
+- **Look / voice / laws:** `paintLeaper` — three poses on a cold-steel
+  palette (SHELL #3c4c64 / PLATE #5c7088 / SHADE #26313f, spikes #98a8bc,
+  springs #485870): the coil wedge sunk in the band with swept-back spikes
+  and a glaring slit (#f88080) + ±1px shudder in the wind-up; the leap
+  arrowhead with the nose pitched along the arc, spikes streamed back, the
+  spring trailing taut; the recover squash — flat, splayed, crushed stubs,
+  eye dimmed (#a03030) with a 4-tick impact flash. `{t:'coil'}` fx at
+  recover→crouch; coil/leap/leapland SFX; armorcheck section 32 (audit
+  laws) + section 33 (bound laws: fx beats 42/36/26, bands 734/668@184,
+  seed-independent 3-bound roster, one-bite-one-pop, yard freeze); check
+  30-D restructured to run with `PLANNER_AUDIT = false` and re-pin to the
+  leaper-geometrized death (x≈647.7, window 635–660) — the law (hits≥1)
+  unchanged, the pin follows geometry. README: look page, narrative,
+  engine notes, Verify, honest gaps ("three kinds deep", ×1.84 gap audit).
+
+**Gates:** armorcheck **107/111 → 118/118** (suite ~0.6 s). Can-fail
+mutation proof: `sed '[6, 2]' → '[]'` in `auditAndCommit` → 109/113 with
+exactly the four law-dependent FAILs (bar hits=1, slice-10 ×2, rescue
+hitX=647.7); reverse sed restored, git diff empty. `npm run build` OK;
+eslint on changed files 0; lint:mario/fps/ai exit 0. Art visually
+verified: pose sheet from an isolated `paintWorld` render (offscreen
+canvas, fake cast, 8×) — coil / leap / recover each read as authored and
+all distinct from the spiker beside them, so the `kind === 'leaper'`
+branch routes. Prod-verified after the merge (see wrap comment).
 
 **Session decisions worth keeping:**
-- Rebased onto main mid-session instead of stacking: the duel-duck landing
-  (#7601) touched the same three files (popexcheck, index.jsx, music.js) and
-  rebased with zero conflicts — pin counts re-pinned (176 → 185) AFTER the
-  rebase, never before.
-- The shot driver for later rooms: `window.__game.step({right:true,a:true}, n)`
-  steps the sim deterministically (loopLock) with the planner's stuck-hop
-  grammar (hold-jump 16 ticks when x stalls); `__popexTest.goto(i)` jumps the
-  court. Break the walk BEFORE the mirror reach window (|dx| < 24 from the
-  glass centre) or the ride fires and the shot shows the far side.
+- **Conservative commit is what made four reds green without touching a
+  single passing ride.** A rescue law that fires on healthy acts would
+  rewrite every thread that was already fine; firing only inside a measured
+  failure window keeps the passing census identical by construction, and
+  the mutation proof (above) is the shape of the evidence.
+- **A pin that fights new geometry is a re-pin, not a law change.** 30-D's
+  transfer-law pin had to move from the old death x to the leaper-geometrized
+  one (647.7) while its law (hits≥1) stayed; running the pin with
+  `PLANNER_AUDIT = false` separates "the law still holds" from "the number
+  it pinned to is old".
+- **Pose verification needs an isolated render, not attract screenshots.**
+  Attract-mode shots are dim, small and ambiguous at 3×. The trick that
+  worked: in-page `import('/retrogames/src/games/ArmorOptional/art.js')`
+  (Vite serves transformed modules in dev), build a gs from the real
+  `makeGame({seed})`, swap `gs.spikers` to one sprite per pose, shift the
+  knight offscreen (its `anim.sash.nodes` ride with it — faking knight
+  fields one at a time is a losing game), `paintWorld` to an offscreen
+  canvas, crop the walkway band at 8×, photograph. `/tmp/forge/leaperart.js`
+  is the whole probe.
+- Route is `/retrogames/armor-optional` (hyphen); `/armoroptional` falls
+  through to CHAIN REACTION.
+- The dev-server background shell died at session resume but the vite
+  process survived holding :5181 — a failed `--strictPort` start is proof
+  the server is ALIVE, not dead; `curl` first, `scripts/devstop.sh <port>`
+  to stop.
 
-**Carry-over:** none new. Lane holds untouched: #7417 (slot c), #7415 (gpu3090),
-#7557 (slot d), #7486/#7476 QA PRs, #7378, #7588/#7584, #7573. Red-main freeze
-clear at wrap; no `halt`; #6995 (ZELDA) AWAITING — never wait on it.
+**Carry-over folded in:** slot e's wrap (08:35Z): #7607 BB stall stage 1
+shipped (#7616 → `8af4375`); stage-2 residuals stay named (climb landing,
+fire-range-aware cell choice, commit stickiness); their unfiled
+forge-merge.sh gap note (dirty-PR check tests `mergeable == "false"` but gh
+returns `"CONFLICTING"`) stands. Slot c's prior state (08:35Z: leaper
+engine on `b1cbd5f`, 107/111, "leapers draw as plain spikers — do not
+ship until art lands") is fully superseded by this PR.
 
-**LADDER AT WRAP:** open building — #7243 POE EX (stage 4 continues: the court
-count grows to twelve, the Shadow and Jaffar follow), #7607 BB pilot-ceiling,
-#7419 SAVE THE FAMILIES, #7417 ARMOR (slot c leaper), #7415 WHIP & CANDLE.
-Open building-qa — #7610 CONTRA art, #7609 CIV V art, #7554 SQUADS 1b, #7476
-ERA HOP. QA round waiting: #7599 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE.
-Game-queue backlog #7415–#7428. #7524 PLATFORM is waiting-jon.
+**LADDER AT WRAP (fresh scan ~09:45Z — no halt, no steer):** open building —
+#7607 BB pilot ceiling (stage 2, diagnosis in slot e's wrap + the issue),
+#7419 SAVE THE FAMILIES, #7415 WHIP & CANDLE, #7243 POE. Open building-qa —
+#7621 CIV V rung-7 gaps, #7554 SQUADS 1b (motion test), #7476 ERA HOP.
+Open feedback-qa — #7610 CONTRA polish, #7599 BIG LOOP polish, #7486 LEAN
+MACHINE. #7417 left the ladder with this merge.
 
-**Gotchas from this session:** `git add` with one bad pathspec aborts the WHOLE
-add (all-or-nothing) — the commit then says "no changes added" and the chain
-looks like it worked; stage the exact files and re-check `git status`. A branch
-left at an old main is "behind by N commits": rebase before pushing, or the PR
-diffs against a stale base. Headless Chrome here boots via the shell+sp
-fallback (#1622 ladder) — fine at 960×640 scale 1.
+**Open questions:** none filed by this lane. Standing links only (#605):
+#7524 PLATFORM resolver (waiting-jon), #6995 ZELDA bomb economy (AWAITING —
+never wait on it).
 
-**Dev server:** slot b's server on 5178 is stopped at wrap (`devstop.sh 5178`);
-next slot starts its own. The poex-courts worktree is removed; the main
-checkout re-detaches at origin/main after this state-wrap merges.
+**Next queued game:** #7607 stage 2 carries the strongest diagnosis on the
+board; else #7419 / #7415 at the ladder top.
 
-**Open questions:** none filed this session. Standing links: #7524 (PLATFORM
-resolver), #6995 (ZELDA bomb economy, AWAITING).
-
-DEPTH: lane=b work=#7243 peak=82317 compactions=6
+**Timebox note:** box 08:11–11:11Z; merged `a18af34` inside it with time to
+spare. Every measured number lives in the PR body, the issue's checkpoint
+comments and the README gaps; `armorcheck` is the merge contract and it is
+green at 118.
+DEPTH: lane=c work=#7417 peak=217032 compactions=2
