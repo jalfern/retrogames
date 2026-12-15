@@ -278,6 +278,57 @@ export const RAILS = [
     { id: 'rim', ax: 28.0, ay: 0.8, az: -5.5, bx: 30.6, by: 0.8, bz: -5.5, kind: 'rail' },
 ]
 
+// #7816 (squad slice 3/4, lane mini) — THE EAST DISTRICT: the second park's
+// own steel. The plaza is bounded to ±48; park two takes the district east of
+// it (x ∈ [56, 104], z ∈ [-48, 48], same y-up law). Its ground does not exist
+// yet — slice 2 (#7815, lane d) raises it — so these rails are the SPEC the
+// ground is built to: every rail names the feature it rides (roof, bank, bowl,
+// deck), and lane d moves ground or pushes back on #7816 before these ship as
+// final. The grammar is the plaza's raised, not rewritten: the same kind and
+// flag vocabulary (rail, coping, lip, deck — no new kinds, no grind-contact
+// change beyond what the new rails need to latch), the same end-pop arc law
+// (vy 1.2, 0.4 s cooldown, ±0.42 m latch window, 4–10 m/s exit). One geometry
+// the plaza never used: ANGLED descent steel (bank-spur runs down the bank's
+// own face, like dropin runs down the deck's). A separate export so every
+// stored grind.ri index into RAILS rides untouched — the plaza's steel stays
+// exactly as it is.
+//
+// THE LINK LAW (corrected same session, before ship — the air has NO steer):
+// the end pop launches the rider along the rail's OWN heading in a straight
+// line (the airborne branch integrates x/z at a fixed heading; only
+// hold-to-spin turns it, and that is a trick), so every link is COLLINER —
+// the next rail's line sits on the exit ray — and every link DROPS: the pop's
+// 0.4 s cooldown plus the fall through the ±0.42 m window is the chain's
+// engine (the plaza's ledge→link drops 0.65 over a 0.4 m gap and spans 4–10
+// m/s of exit; a flat or side-shifted link is unbridgeable at ANY speed — the
+// first design's 1.0–1.5 m z-offsets were dead links, and grindcheck's #7816
+// section now solves the arc per link to prove none is).
+//
+// LINE A — THE DESCENT (3 steel, one ray at z = -18): the roof's edge pops
+// onto the bank spur's high end (1 m gap; the spur falls 4.6 m down the
+// bank's own face — the angled steel), the spur's low end pops onto the bowl
+// rim (1 m gap, 0.8 m drop), and the rim's end pop drops the rider off the
+// steel and INTO the bowl the rim names — the plaza's rim law, one steel
+// richer. LINE B — THE DECK PAIR (2 steel, one ray at z = 20): the deck lip
+// pops 1 m across and 0.65 m DOWN to the deck's far lip — the plaza's
+// ledge→link drop exactly — and the pair's ends close the loop back toward
+// the roof at speed. CORRECTION (same session, before ship): the deck lip
+// rides BARE. The shipped law of the house counts the flags source-wide —
+// exactly one lip flag and one deck flag in this file, both the plaza's
+// ledge's (slice 28 and slice 142 L2 pin them) — and this slice's gate is
+// every existing pin passing untouched, so the ledge's stone-drag pay
+// (STEEL_DECK at the bite) waits for the slice that amends that law when
+// slices 1–2 wire the district.
+export const PARK2_RAILS = [
+    // LINE A — THE DESCENT (collinear at z = -18)
+    { id: 'roof2', ax: 60, ay: 6.7, az: -18, bx: 76, by: 6.7, bz: -18, kind: 'coping' },
+    { id: 'bank-spur', ax: 77, ay: 6.2, az: -18, bx: 89, by: 1.6, bz: -18, kind: 'rail' },
+    { id: 'bowl-rim', ax: 90, ay: 0.8, az: -18, bx: 98, by: 0.8, bz: -18, kind: 'coping' },
+    // LINE B — THE DECK PAIR (collinear at z = 20)
+    { id: 'deck-lip', ax: 62, ay: 2.35, az: 20, bx: 70, by: 2.35, bz: 20, kind: 'rail' },
+    { id: 'deck-edge', ax: 71, ay: 1.7, az: 20, bx: 83, by: 1.7, bz: 20, kind: 'coping' },
+]
+
 export function railAt(rail, t) {
     return {
         x: rail.ax + (rail.bx - rail.ax) * t,

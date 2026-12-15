@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
-import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
@@ -24868,6 +24868,140 @@ const WORDS62 = {
         && stub215.uniforms.uPeerBase === ringE215.uniforms.uPeerBase
         && stub215.uniforms.uPeerCount === ringE215.uniforms.uPeerCount
         && stub215.uniforms.uBase === ringE215.uniforms.uBase)
+}
+
+// ── #7816 — THE EAST DISTRICT'S STEEL: latch, chain and pay from the DATA ──
+// Slice 3's rails are data until slices 1–2 wire them (no stage entry, no
+// ground yet — the browser legs ride with those, noted not faked). What the
+// data proves NOW: the plaza's steel rides byte-untouched, the new steel keeps
+// the shipped vocabulary inside its own district, and every LINE link bridges
+// on the shipped arc law — the laws extracted from sim.js source (a constant
+// that moves in the sim moves here), the rider solved tick by tick on the
+// sim's own 1/60 s grid across the whole 4–10 m/s exit envelope, the tip law
+// and the dy window spent exactly as tryLatch spends them. The air has NO
+// steer (the airborne branch integrates x/z at a fixed heading), so a link
+// that is not collinear with its exit rail is a dead link at every speed —
+// and the pop's cooldown plus the fall through the window is the chain's
+// engine: a flat link is dead too. The solver is conservative by one tick
+// (the scan starts strictly past the cooldown, where grindCd is beyond any
+// doubt ≤ 0); ground interception is slice 2's ground to place.
+{
+    const parkSrc = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const simSrc = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const law = (re, name, group = 1) => {
+        const m = simSrc.match(re)
+        ok(`#7816 the law "${name}" sits where the slice reads it`, !!m, m ? m[0].replace(/\s+/g, ' ').slice(0, 70) : 'MISSING')
+        return m ? parseFloat(m[group]) : NaN
+    }
+    const LL = law(/const GRIND_LL = ([\d.]+)/, 'GRIND_LL — the latch radius')
+    const DY = law(/const GRIND_DY = ([\d.]+)/, 'GRIND_DY — the latch vertical tolerance')
+    const LIPD = law(/const LIP_DOWN = ([\d.]+)/, 'LIP_DOWN — the lip\'s extra reach')
+    const tipM = simSrc.match(/c\.t <= ([\d.]+) \|\| c\.t >= ([\d.]+)\) continue\s*\/\/ never latch at a rail tip/)
+    ok('#7816 the tip law is tryLatch\'s own — the latch-tip exclusion carrying its "never latch at a rail tip" comment (the lip-catch path at LIP_LL keeps its own pair, unread here)',
+        !!tipM, tipM ? tipM[0].replace(/\s+/g, ' ').slice(0, 80) : 'MISSING')
+    const TIP_LO = tipM ? parseFloat(tipM[1]) : NaN
+    const TIP_HI = tipM ? parseFloat(tipM[2]) : NaN
+    const MIN_ALONG = law(/Math\.abs\(along\) < ([\d.]+)\) continue/, 'the minimum along-speed')
+    const pops = [...simSrc.matchAll(/s\.grindCd = ([\d.]+)\s*\n\s*s\.air = true; s\.vy = ([\d.]+)/g)]
+    const popM = pops.find((m) => simSrc.slice(m.index, m.index + 240).includes("ev(s, 'grind:end')"))
+    ok('#7816 the end pop is the block that pays grind:end — one cooldown, one vy (the chain\'s clock the plaza\'s own line was measured against; the stall and ollie exits carry their own shares)',
+        !!popM && popM[1] === '0.4' && popM[2] === '1.2', popM ? popM[0].replace(/\s+/g, ' ') : 'MISSING')
+    const CD = popM ? parseFloat(popM[1]) : NaN
+    const POP = popM ? parseFloat(popM[2]) : NaN
+    const gM = simSrc.match(/export const G = ([\d.]+) \* ([\d.]+)/)
+    ok('#7816 the gravity the arc falls under is the shipped one (#4316 — snappier than real, exported)',
+        !!gM, gM ? gM[0] : 'MISSING')
+    const GM = gM ? parseFloat(gM[1]) * parseFloat(gM[2]) : NaN
+
+    ok('#7816 the plaza\'s steel rides byte-untouched — ten rails, the shipped ids in the shipped order — and PARK2_RAILS is its OWN export the sim has not adopted yet (the wiring rides with slices 1–2)',
+        RAILS.map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim'
+        && /export const PARK2_RAILS = \[/.test(parkSrc)
+        && !/PARK2_RAILS/.test(simSrc))
+
+    const byId = Object.fromEntries(PARK2_RAILS.map((r) => [r.id, r]))
+    const LINES = [['roof2', 'bank-spur', 'bowl-rim'], ['deck-lip', 'deck-edge']]
+
+    ok('#7816 the east district keeps its bounds — every coordinate inside x ∈ [56, 104], z ∈ [-48, 48], above the ground law — and no id rides into the plaza\'s RAILS, so every stored grind.ri index stands',
+        PARK2_RAILS.every((r) => [r.ax, r.bx].every((x) => x >= 56 && x <= 104)
+            && [r.az, r.bz].every((z) => z >= -48 && z <= 48)
+            && [r.ay, r.by].every((y) => y > 0))
+        && PARK2_RAILS.every((r) => !RAILS.some((p) => p.id === r.id)))
+
+    ok('#7816 the vocabulary is the shipped one — kind ∈ {rail, coping}, and the district carries NO lip/deck/spot flags: park.js keeps exactly one `lip: true` and one `deck: true` (the plaza\'s ledge\'s — the census pins of slice 28 and slice 142 L2 pass untouched), the ledge\'s stone-drag pay waiting for the slice that amends the census; and the bank spur is the district\'s ONLY angled steel, descending 4.6 m over its 12 m span (the geometry the plaza never used outside dropin)',
+        PARK2_RAILS.every((r) => ['rail', 'coping'].includes(r.kind)
+            && Object.keys(r).every((k) => ['id', 'ax', 'ay', 'az', 'bx', 'by', 'bz', 'kind', 'lip', 'deck', 'spot'].includes(k))
+            && r.lip === undefined && r.deck === undefined && r.spot === undefined)
+        && PARK2_RAILS.filter((r) => r.ay !== r.by).length === 1
+        && byId['bank-spur'].by < byId['bank-spur'].ay
+        && Math.abs((byId['bank-spur'].ay - byId['bank-spur'].by) / railLen(byId['bank-spur']) - 4.6 / 12) < 1e-9)
+
+    ok('#7816 the projection laws hold on the new steel — railAt pins both ends and the midpoint, railClosest reads a point ON a rail as d≈0 at its own t and clamps past the tip',
+        PARK2_RAILS.every((r) => {
+            const a = railAt(r, 0), b = railAt(r, 1), m = railAt(r, 0.5)
+            const ends = Math.abs(a.x - r.ax) < 1e-9 && Math.abs(a.y - r.ay) < 1e-9 && Math.abs(a.z - r.az) < 1e-9
+                && Math.abs(b.x - r.bx) < 1e-9 && Math.abs(b.y - r.by) < 1e-9 && Math.abs(b.z - r.bz) < 1e-9
+                && Math.abs(m.x - (r.ax + r.bx) / 2) < 1e-9 && Math.abs(m.z - (r.az + r.bz) / 2) < 1e-9
+            const on = railClosest(r, m.x, m.z)
+            const past = railClosest(r, r.bx + (r.bx - r.ax), r.bz + (r.bz - r.az))
+            return ends && on.d < 1e-9 && Math.abs(on.t - 0.5) < 1e-9 && past.t === 1
+        }))
+
+    ok('#7816 every rail keeps a real latch band — the tip law (t ∈ (0.03, 0.97)) leaves 94% of the span rideable, and the shortest steel in the district still carries 7.5 m of it',
+        PARK2_RAILS.every((r) => 0.94 * railLen(r) >= 7.5)
+        && Math.abs(0.94 * railLen(byId['deck-lip']) - 7.52) < 1e-9)
+
+    ok('#7816 the new steel sells its own steel — the three copings ride STEEL_COPING, the bare spur and the bare deck lip ride RAIL_TOLL (the district\'s flags ride bare per the census law above), and the strict charge order holds across the district (every steel CHARGES, none waives)',
+        steelOf(byId['roof2']) === 'coping' && steelToll(byId['roof2']) === STEEL_COPING
+        && steelOf(byId['bank-spur']) === 'rail' && steelToll(byId['bank-spur']) === RAIL_TOLL
+        && steelOf(byId['bowl-rim']) === 'coping' && steelToll(byId['bowl-rim']) === STEEL_COPING
+        && steelOf(byId['deck-lip']) === 'rail' && steelToll(byId['deck-lip']) === RAIL_TOLL
+        && steelOf(byId['deck-edge']) === 'coping' && steelToll(byId['deck-edge']) === STEEL_COPING
+        && STEEL_DECK < RAIL_TOLL && RAIL_TOLL < STEEL_COPING && STEEL_COPING < 1)
+
+    ok('#7816 the lines pay what the plaza pays — Line A carries three steels (two paid links: the second advances railLineN to 2 and TRIPLE LINE doubles the base), Line B carries two (one link at the base), and the escalation arithmetic is the shipped one',
+        LINES[0].length === 3 && LINES[1].length === 2
+        && TRIPLE_LINE_PTS === 2 * RAIL_LINE_PTS
+        && LINES.every((ids) => ids.length - 1 >= 1))
+
+    // The chain solver: exit `from` at its b end along its OWN heading at
+    // speed v, the pop arc (POP, G) tick by tick from strictly past the
+    // cooldown to the line window's close — the first tick that satisfies
+    // d ≤ LL, the tip law, the dy window (the lip reach on lip steel) and
+    // |along| ≥ MIN_ALONG is the latch. 0 = the link is dead at this speed.
+    const DT = 1 / 60
+    const ENV = Array.from({ length: 13 }, (_, i) => 4 + i * 0.5)   // the design's exit envelope, 4–10 m/s
+    const dirOf = (r) => { const L = railLen(r); return { x: (r.bx - r.ax) / L, z: (r.bz - r.az) / L } }
+    const latchT = (from, to, v) => {
+        const d = dirOf(from)
+        const dl = dirOf(to)
+        const dyDown = to.lip ? DY + LIPD : DY
+        for (let k = Math.floor(CD / DT) + 1; k * DT <= RAIL_LINE_WINDOW + 1e-9; k++) {
+            const t = k * DT
+            const vy = POP - GM * t
+            if (vy > 0.6) continue
+            const x = from.bx + d.x * v * t, z = from.bz + d.z * v * t
+            const y = from.by + POP * t - 0.5 * GM * t * t
+            const c = railClosest(to, x, z)
+            if (c.d > LL) continue
+            if (c.t <= TIP_LO || c.t >= TIP_HI) continue
+            const p = railAt(to, c.t)
+            if (y - p.y > DY || p.y - y > dyDown) continue
+            const along = v * (d.x * dl.x + d.z * dl.z)
+            if (Math.abs(along) < MIN_ALONG) continue
+            return t
+        }
+        return 0
+    }
+    for (const [name, ids] of [['A', LINES[0]], ['B', LINES[1]]]) {
+        for (let i = 0; i < ids.length - 1; i++) {
+            const from = byId[ids[i]], to = byId[ids[i + 1]]
+            const ts = ENV.map((v) => latchT(from, to, v))
+            const dead = ENV.filter((_, j) => ts[j] === 0)
+            const alive = ts.filter((t) => t > 0)
+            ok(`#7816 LINE ${name} link ${i + 1} — ${ids[i]} → ${ids[i + 1]} bridges on the shipped arc: EVERY exit speed in the 4–10 m/s envelope latches the next steel inside the ${RAIL_LINE_WINDOW} s line window (first latch ${alive.length ? Math.min(...alive).toFixed(2) : '—'}–${alive.length ? Math.max(...alive).toFixed(2) : '—'} s past the pop, cooldown ${CD} s, tip law and dy window spent as tryLatch spends them)`,
+                dead.length === 0, dead.length ? `DEAD at v = ${dead.join(', ')} m/s` : '')
+        }
+    }
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
