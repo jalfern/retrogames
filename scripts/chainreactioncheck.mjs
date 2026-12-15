@@ -1,0 +1,210 @@
+// chainreactioncheck — CHAIN REACTION slice 1 (the falling-pair puzzler and
+// the first chain) audited in plain Node, no browser.
+//
+// The contract: sim.js is pure (deterministic ticks, no DOM), so the four-pop
+// law, the gravity re-settle, the pinned chain table, the demo board's
+// six-chain waterfall (scored by the literal ledger), the soft-drop law, the
+// blocked-spawn top-out, the CPU's per-seed determinism, and a winnable match
+// are all provable offline against the SAME code the tab runs. Expectations
+// are LITERAL numbers, not the sim's own constants. The --mutate leg plants
+// five sim mutants and proves this check can fail.
+
+import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import {
+    makeGame, makeDemo, step, stateHash, findGroups, settle, evalLanding, cpuPad,
+    CHAIN_TABLE, DEMO_ROWS, POP_AT, ROWS, COLS, emptyGrid,
+} from '../src/games/ChainReaction/sim.js'
+import { MESSAGES, PRESS } from '../src/games/ChainReaction/attract.js'
+import { SFX, SFX_IDS } from '../src/games/ChainReaction/sounds.js'
+import { plant, pull } from './lib/mutateguard.mjs'
+
+let pass = 0
+const fails = []
+const check = (name, ok, detail = '') => {
+    if (ok) pass++
+    else fails.push(`${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+// ---- the chain table is pure pinned data ------------------------------------
+check('the chain table is the literal faithful ladder',
+    JSON.stringify(CHAIN_TABLE) === JSON.stringify([0, 1, 2, 4, 8, 16, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512]),
+    JSON.stringify(CHAIN_TABLE.slice(0, 8)))
+check('the pop law is 4', POP_AT === 4, `POP_AT=${POP_AT}`)
+
+// ---- the four-pop law: 3 never, 4 always ------------------------------------
+{
+    const g = emptyGrid()
+    g[11][0] = 1; g[11][1] = 1; g[11][2] = 1
+    check('three of a kind never pop', findGroups(g).length === 0)
+    g[10][0] = 1
+    const groups = findGroups(g)
+    check('four of a kind pop', groups.length === 1 && groups[0].cells.length === 4 && groups[0].col === 1)
+    // and an L of 4 pops too (4-directional connectivity)
+    const h = emptyGrid()
+    h[11][0] = 2; h[11][1] = 2; h[10][1] = 2; h[10][2] = 2
+    check('an L-shaped four pops', findGroups(h).length === 1)
+}
+
+// ---- gravity re-settle -------------------------------------------------------
+{
+    const g = emptyGrid()
+    g[5][3] = 3
+    const falls = settle(g)
+    check('a lone blob falls to the well floor', g[11][3] === 3 && g[5][3] === 0 && falls.length === 1 && falls[0].r === 11 && falls[0].from === 5)
+    const h = emptyGrid()
+    h[9][0] = 1; h[11][0] = 2
+    settle(h)
+    check('columns stack in order', h[10][0] === 1 && h[11][0] === 2)
+}
+
+// ---- the demo board: no pre-placed group, and the six-chain waterfall --------
+{
+    const grid = DEMO_ROWS.map((row) => row.split('').map((ch) => (ch === '.' ? 0 : Number(ch))))
+    check('the demo well holds no pre-placed group of four', findGroups(grid).length === 0)
+    check('the demo well is six columns of triples plus the trigger row',
+        grid.slice(9).every((row) => row.join('') === '324132') && grid[8].join('') === '041324')
+
+    const demo = makeDemo()
+    const chains = []
+    let score = 0
+    for (let t = 0; t < 500 && !demo.end; t++) {
+        step(demo)
+        while (demo.events.length) {
+            const e = demo.events.shift()
+            if (e.t === 'pop' && e.side === 'p') chains.push(e.chain)
+        }
+        score = demo.p.score
+    }
+    check('the scripted drop chains 1→6, no gap', JSON.stringify(chains) === JSON.stringify([1, 2, 3, 4, 5, 6]), `chains=${chains}`)
+    // the literal ledger: 10 × 4 popped × table[n], n = 1..6 → 40 × 63 = 2520
+    check('the demo ledger is exactly 2520', score === 2520, `score=${score}`)
+    check('the waterfall ends the demo well', demo.end === 'demo', `end=${demo.end}`)
+}
+
+// ---- the soft-drop law --------------------------------------------------------
+{
+    const countToLand = (pad) => {
+        const s = makeGame(7)
+        for (let t = 0; t < 600; t++) {
+            step(s, pad)
+            if (s.events.some((e) => e.t === 'land' && e.side === 'p')) return t
+            s.events.length = 0
+        }
+        return -1
+    }
+    const soft = countToLand({ down: true })
+    const normal = countToLand({})
+    check('soft drop lands faster than the fall', soft > 0 && normal > 0 && soft < normal, `soft=${soft} normal=${normal}`)
+}
+
+// ---- the top-out law ------------------------------------------------------------
+{
+    const s = makeGame(3)
+    s.p.grid[1][2] = 1 // block the head of the well
+    for (let t = 0; t < 60 && !s.end; t++) step(s, {})
+    check('a blocked spawn tops that side out and ends the match', s.end === 'topout' && s.winner === 'c', `end=${s.end} winner=${s.winner}`)
+}
+
+// ---- the CPU is deterministic per seed ------------------------------------------
+{
+    const run = (seed) => {
+        const s = makeGame(seed)
+        const hashes = []
+        for (let t = 0; t < 900; t++) { step(s, {}); hashes.push(stateHash(s)) }
+        return { s, hashes }
+    }
+    const a = run(42), b = run(42), c = run(43)
+    check('the same seed hashes the same match, tick for tick', a.hashes.every((h, i) => h === b.hashes[i]))
+    check('a different seed diverges', a.hashes.some((h, i) => h !== c.hashes[i]))
+}
+
+// ---- a winnable match: a careful bot (built here on evalLanding) vs the
+// simple CPU. Slice 1 sends no garbage, so a careful seat may survive — the
+// law is: every match either ends with a top-out, or keeps PROGRESSING
+// (score climbing, stack below the danger rows). Nothing may stall. ----
+{
+    const strongMove = (side) => {
+        let best = null
+        for (let rot = 0; rot < 4; rot++) for (let col = 0; col < COLS; col++) {
+            const res = evalLanding(side.grid, side.pair.cols, col, rot)
+            if (!res) continue
+            const score = res.popped * 10 + res.chains * 30 - res.danger * 8
+            if (!best || score > best.score) best = { col, rot, score }
+        }
+        return best || { col: side.pair.c, rot: side.pair.rot, score: 0 }
+    }
+    let ended = 0, pWins = 0, chain2 = 0, stalled = 0
+    for (let seed = 1; seed <= 24; seed++) {
+        const s = makeGame(seed)
+        let score4000 = -1
+        for (let t = 0; t < 6000 && !s.end; t++) {
+            if (!s.p.plan) s.p.plan = strongMove(s.p)
+            step(s, cpuPad(s, s.p))
+            if (t === 3999) score4000 = s.p.score
+        }
+        if (s.end === 'topout') ended++
+        if (s.winner === 'p') pWins++
+        if (s.p.bestChain >= 2 || s.c.bestChain >= 2) chain2++
+        if (!s.end) {
+            // a match that survives must still be PROGRESSING: score climbing
+            // over the last 2000 ticks, or a stack below the danger rows.
+            let maxH = 0
+            for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if (s.p.grid[r][c]) { maxH = Math.max(maxH, ROWS - r); break }
+            if (s.p.score <= score4000 && maxH > 8) stalled++
+        }
+    }
+    check('matches end with a top-out or keep progressing — none stall', stalled === 0, `${stalled} stalled seeds`)
+    check('the careful seat beats the simple CPU at least once in 24 seeds', pWins >= 1, `${pWins} wins, ${ended} ended`)
+    check('real play produces a chain (×2 or better) — the slice\'s named chain', chain2 >= 1, `${chain2}/24 seeds`)
+}
+
+// ---- evalLanding reads the well honestly ------------------------------------------
+{
+    const g = emptyGrid()
+    g[9][0] = 1; g[10][0] = 1; g[11][0] = 1
+    const res = evalLanding(g, [1, 2], 0, 0) // a red pivot onto the red triple
+    check('evalLanding sees the four-pop and the chain it starts', res && res.popped === 4 && res.chains === 1, res ? `popped=${res.popped} chains=${res.chains}` : 'null')
+    const full = Array.from({ length: ROWS }, () => Array(COLS).fill(1))
+    check('evalLanding refuses an occupied well', evalLanding(full, [1, 2], 0, 0) === null)
+}
+
+// ---- every action has a voice, and the pop climbs -----------------------------------
+{
+    check('every action has a synthesized voice', SFX_IDS.length >= 10 && SFX_IDS.every((id) =>
+        Array.isArray(SFX[id]) && SFX[id].length > 0 &&
+        SFX[id].every((v) => ['tone', 'sweep', 'noise', 'fanfare'].includes(v.k))), `${SFX_IDS.length} sfx`)
+    const freqs = [1, 2, 3, 4, 5, 6].map((n) => SFX[`pop${n}`] && SFX[`pop${n}`][0].f)
+    check('the pop pitch climbs one step per chain', freqs.every((f, i) => f > 0 && (i === 0 || f > freqs[i - 1])), freqs.join('<'))
+    check('the attract copy cycles real lines', typeof PRESS === 'string' && PRESS.length > 0 && MESSAGES.length >= 6 && MESSAGES.every((m) => typeof m === 'string' && m.length > 0), `${MESSAGES.length} messages`)
+}
+
+// ---- mutants: prove the checks can fail ---------------------------------------------
+if (process.argv.includes('--mutate')) {
+    const CHILD = 'scripts/chainreactioncheck.mjs'
+    const MUTANTS = [
+        ['the four-pop law becomes five', 'src/games/ChainReaction/sim.js', 'export const POP_AT = 4', 'export const POP_AT = 5'],
+        ['the chain table flattens to ones', 'src/games/ChainReaction/sim.js', 'export const CHAIN_TABLE = [0, 1, 2, 4, 8, 16, 32, 64,', 'export const CHAIN_TABLE = [0, 1, 1, 1, 1, 1, 1, 1,'],
+        ['the soft drop becomes the fall', 'src/games/ChainReaction/sim.js', 'export const SOFT_EVERY = 3', 'export const SOFT_EVERY = 26'],
+        ['the blocked spawn never tops out', 'src/games/ChainReaction/sim.js', "s.end = 'topout'", "s.end = 'topoutX'"],
+        ['gravity never re-settles', 'src/games/ChainReaction/sim.js', 'grid[write][c] = col', 'grid[r][c] = col'],
+    ]
+    let died = 0
+    for (const [name, file, from, to] of MUTANTS) {
+        const orig = readFileSync(file, 'utf8')
+        if (!orig.includes(from)) { check(`mutant anchor: ${name}`, false, file); continue }
+        plant(file, orig.replace(from, to))
+        const res = spawnSync(process.execPath, [CHILD], { encoding: 'utf8' })
+        if (res.status !== 0) { died++; check(`mutant dies: ${name}`, true) }
+        else check(`mutant dies: ${name}`, false, 'child passed despite the bug')
+        pull(file)
+    }
+    check(`all ${MUTANTS.length} mutants die`, died === MUTANTS.length, `${died}/${MUTANTS.length}`)
+}
+
+if (fails.length) {
+    console.error(`chainreactioncheck: ${fails.length} FAIL`)
+    for (const f of fails) console.error(`  ✗ ${f}`)
+    process.exit(1)
+}
+console.log(`chainreactioncheck: ${pass} audits pass`)
