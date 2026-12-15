@@ -63,6 +63,15 @@
 // drawn under the torso — a straight hang would hide) and stays ≥ 0.5 px above
 // the rampart (no pooling at the feet); and the ledger ignores the ribbon —
 // perturbing its nodes leaves the state hash untouched.
+// Slice 10's laws (checks 18, 20, 30, 31): the cap rises ×1.72 → ×1.78 — act
+// 13 runs ×1.72 uncapped and act 14+ rides the new cap through the SAME cap
+// table: the third permissive landing (the probe is on #7417 — zero hits at
+// loops 13-15 across the probe seeds, the thread MEASURED contact-aware: a
+// 0.04 px ground pass over ~51 px of air, the tightest approach 2.1 px past
+// the ledge watch's band, dy 16.1 against the <14 window); the literal ladder
+// (×1.78, dx 8.9), the resolver (one cap table, three marches) and the
+// FOURTEEN-act zero-hit bar follow the new cap; slice 8's ×1.72 proof keeps
+// its march under a pinned cap, the transfer law's shape.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -494,12 +503,13 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×1.72 from act 13 — slice 8 raised it',
+    r.check('escalation: the cap holds at ×1.78 from act 14 — slice 10 raised it',
         loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 &&
-        loopMult(11) === 1.66 && loopMult(12) === 1.72 && loopMult(13) === 1.72 &&
+        loopMult(11) === 1.66 && loopMult(12) === 1.72 && loopMult(13) === 1.78 &&
+        loopMult(14) === 1.78 &&
         dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 &&
-        dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.6,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}`)
+        dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.9 && dxOver(14) === 8.9,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}`)
     r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
         dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
         `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
@@ -538,8 +548,13 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // gate sentry's band; the bar spans the ladder as-is again. Slice 8 raised
     // it again (×1.72): act 12 (×1.66) keeps its table and act 13+ (×1.72)
     // rides the SAME cap table — measured at both marches (the probe is on
-    // #7565) — so the bar now spans THIRTEEN acts, the new cap inside it.
-    const RUN = 18500
+    // #7565) — so the bar spanned THIRTEEN acts. Slice 10 raised it again
+    // (×1.78): act 13 (×1.72) keeps the table uncapped and act 14+ (×1.78)
+    // rides it — the third permissive landing, measured contact-aware (the
+    // probe is on #7417: zero hits at loops 13-15, the thread eroded to a
+    // vertical pass but PROVEN) — so the bar now spans FOURTEEN acts, the new
+    // cap inside it.
+    const RUN = 19500
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
         const gs = makeGame({ seed: 1 })
@@ -555,8 +570,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         return { gs, hashes, clears }
     }
     const A = run()
-    r.check('escalation bar: thirteen acts, zero hits — the proof spans the ramp',
-        A.clears === 13 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 13,
+    r.check('escalation bar: fourteen acts, zero hits — the proof spans the ramp',
+        A.clears === 14 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 14,
         `clears=${A.clears} hits=${A.gs.hitsTaken} lives=${A.gs.lives} loop=${A.gs.loop}`)
     const B = run()
     r.check('determinism: hash-for-hash across the escalated restarts',
@@ -941,7 +956,14 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         return { gs, margin, hitX }
     }
     const A = tierRun(12, 7)
+    // Slice 10 raised the cap to ×1.78: act 14's ×1.72 ride is history, but
+    // the law it proved is not — the cap table threads ×1.72's EXACT march
+    // (the probe is on #7565). The pin reproduces that march the way the
+    // transfer-law check below pins ×1.60; the live ×1.78 proof is check 31.
+    const capSaved = CFG.LOOP_CAP
+    CFG.LOOP_CAP = 1.72
     const B = tierRun(13, 42)
+    CFG.LOOP_CAP = capSaved
     r.check('slice 8: the zero-hit bar rides ×1.72 — act 13 clears, ledger untouched',
         A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3 &&
         B.gs.phase === 'clear' && B.gs.hitsTaken === 0 && B.gs.lives === 3 &&
@@ -1012,6 +1034,45 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     for (const nd of hashGame.k.anim.sash.nodes) nd.x += 50
     r.check('slice 9: the state hash ignores the ribbon — the look is visual only',
         stateHash(hashGame) === before)
+}
+
+// ---------- 31. slice 10: the cap tier's own bar — ×1.78 zero hits, the thread measured ----------
+{
+    // The shape check 30 set: the planner clears the act at the NEW cap's exact
+    // march with the ledger untouched. ×1.78 is the third permissive landing —
+    // the SAME cap table threads it as-is (no new table; the probe is on
+    // #7417: zero hits at loops 13-15 across seeds 1/7/42/2/13/99/2024, the
+    // trace identical — the seed decorates the gifts, never the march).
+    // The thread is MEASURED contact-aware, not by the x-margin alone: at
+    // ×1.78 the planner's jump carries the knight over S3's band at 0.04 px of
+    // x-alignment with ~51 px of air under him, and the tightest approach in
+    // any contact window is the ledge watch's band at tick 306 — dy 16.1 px,
+    // 2.1 px outside the <14 window. The floor pins the thread as PROVEN at
+    // this march: erosion below it means the next cap rise (×1.84, the next
+    // honest gap) must re-probe — and the permissive streak may well end there.
+    const tierRun = (loop, seed = 1) => {
+        const gs = makeGame({ seed, loop })
+        let minDy = Infinity
+        for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+            step(gs, plan(gs))
+            for (const s of gs.spikers) {
+                if (!s.alive) continue
+                if (Math.abs(s.x - gs.k.x) < 10) {
+                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                }
+            }
+        }
+        return { gs, minDy }
+    }
+    const A = tierRun(13, 7)   // act 14 — the first act at ×1.78
+    const B = tierRun(14, 42)  // act 15 — the cap persists past the first ride
+    r.check('slice 10: the zero-hit bar rides ×1.78 — acts 14-15 clear, ledger untouched',
+        A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3 &&
+        B.gs.phase === 'clear' && B.gs.hitsTaken === 0 && B.gs.lives === 3,
+        `A=${A.gs.phase}/hits=${A.gs.hitsTaken} B=${B.gs.phase}/hits=${B.gs.hitsTaken}`)
+    r.check('slice 10: the thread is measured — every contact-window pass clears the band',
+        A.minDy >= 15 && B.minDy >= 15,
+        `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 16.1 at the ledge clip)`)
 }
 
 r.exit()
