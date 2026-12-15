@@ -77,7 +77,7 @@ export const CFG = {
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 1.84,    // …capped at act 15. Slice 4 unlocked it (×1.5); slice 6
+  LOOP_CAP: 1.90,    // …capped at act 16. Slice 4 unlocked it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
                      // 8 raised it once more (×1.72); slice 10 raised it again:
                      // act 13 runs ×1.72 uncapped and act 14+ rides the new cap
@@ -107,7 +107,18 @@ export const CFG = {
                      // holds downward for the cap table: [11] dies at ×1.60
                      // (measured x≈647.7 — slice 11's bound moved the lip death
                      // to the ledge watch's catch; the pin is check 30, audit
-                     // law OFF).
+                     // law OFF). Slice 13 raised it again: act 15 runs ×1.84
+                     // uncapped and act 16+ rides ×1.90 — and TIER_TABLES[12]
+                     // does NOT thread the new march (measured: one hit at tick
+                     // 326, x≈464 on S3's ground needle across all seven probe
+                     // seeds; the probe is on #7653), so the cap rose through
+                     // its OWN authored table (TIER_TABLES[13]: S2's east end
+                     // reaches +4 px again — 352-434 → 352-438, the slice-4
+                     // law's exact increment). The new table threads ×1.90's
+                     // exact march contact-aware (minDy measured below; the
+                     // audit never trips) and rides ×1.66-×1.84 downward as-is;
+                     // the resolver keeps the split because [12]'s marches stay
+                     // pinned at their own authored geometry.
    // ---- slice 11: the planner's measured audit (planner.js) ----
    PLANNER_AUDIT: true, // the second look: a jump that lands the knight on a
                         // platform is re-run on clones of the live state
@@ -297,6 +308,22 @@ export const TIER_TABLES = {
     { x: 626, x0: 600, x1: 664 },
     { x: 704, x0: 680, x1: 744 },
   ],
+  13: [ // act 16+ — the ×1.90 cap tier (slice 13): TIER_TABLES[12] does NOT
+        // thread ×1.90's exact march (measured: one hit at tick 326, x≈463.7
+        // — S3's ground needle meets the knight across all seven probe seeds,
+        // identical trace every seed; the probe is on #7653), so the tier got
+        // its OWN authoring per the slice-4 law: S2's east end reaches +4 px
+        // again (352-434 → 352-438) — the first jump re-phases the second
+        // arc's watch crossing clear of the corridor. MEASURED: the table
+        // threads ×1.90's exact march contact-aware (the audit never trips)
+        // and rides ×1.66-×1.84 downward as-is; at ×1.60 the audit repairs
+        // the thread to a clean clear.
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 438 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 664 },
+    { x: 704, x0: 680, x1: 744 },
+  ],
 }
 
 // The tier's ground watch set, or null when the act-1 stage threads as-is
@@ -310,8 +337,10 @@ export const TIER_TABLES = {
 // 14+ (×1.78) join the same table — three marches, one proven thread. Slice
 // 12 splits it again: the shared table does NOT thread ×1.84 (measured — the
 // probe is on #7638), so act 14 (×1.78) keeps the proven table and act 15+
-// (×1.84) rides its OWN authored one — each march on the geometry measured
-// at its exact march, contact-aware.
+// (×1.84) rides its OWN authored one. Slice 13 splits it again: [12] does NOT
+// thread ×1.90 (measured — the probe is on #7653), so act 15 (×1.84) keeps
+// its table and act 16+ (×1.90) rides its OWN authored one — each march on
+// the geometry measured at its exact march, contact-aware.
 export function tierSpikers(loop) {
   if (loop <= 5) return null
   if (loop === 6) return TIER_TABLES[6]
@@ -322,10 +351,15 @@ export function tierSpikers(loop) {
   if (loop <= 13) return TIER_TABLES[11] // the cap tier's proven marches —
                                          // act 12 at ×1.66, act 13 at ×1.72,
                                          // act 14 at ×1.78 (slice 10)
-  return TIER_TABLES[12]                 // act 15+ rides ×1.84 through its own
-                                         // table (slice 12) — authored at the
-                                         // cap's exact march, measured
-                                         // contact-aware
+  if (loop === 14) return TIER_TABLES[12] // act 15 rides ×1.84 through its
+                                          // own table (slice 12) — authored
+                                          // at its exact march, measured
+                                          // contact-aware
+  return TIER_TABLES[13]                   // act 16+ rides ×1.90 through its
+                                          // own table (slice 13) — [12] does
+                                          // not thread the new march
+                                          // (measured), so [13] is authored
+                                          // at the cap's exact march
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
