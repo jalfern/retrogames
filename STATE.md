@@ -1,106 +1,104 @@
-# STATE — 2026-12-15 ~21:00Z (FORGE slot a, M3 Studio 1, port 5173)
+# STATE — 2026-12-15 ~22:50Z (FORGE slot d, M5 Studio 2, port 5182)
 
 ## Focus
-**SSX portrait pad — settled and shipped (#7778 job 1, MERGED `54163a9`).**
-On a portrait phone the full pad covered 45% of the screen and sat on the
-rider; now the Sony stack obeys a height budget and the rider keeps the
-bottom third. Jon's #3939 arrangement is untouched; landscape is untouched.
+**PRINCE OF PERSIA EX #7243 stage 4 slice 4 — courts 10-11 (SHIPPED).** PR
+#7831, merged `540a2eb` (~22:30Z). The issue stays OPEN (multi-stage: the
+twelfth court, Jaffar, is a later slice).
 
-- **Shipped:** PR #7809, merged `54163a9`. `VPAD_STACK_HEIGHT_BUDGET = 0.33`
-  in `padFit.js` (same `padFitScale` + floor shape as the landscape leg,
-  #3986, gated on `data-portrait="stack"`); the stack rows live in ONE inner
-  flex wrapper that is the single scaled kid, so rows collapse toward the bar
-  bottom instead of each squeezing around its own corner; on a tall touch
-  phone (`TOUCH` + portrait ≥480px, matching the pad's visibility gate) SSX
-  relocates the trick meter below the WATCH pill (`top: calc(16rem +
-  var(--sat))`). Footprint 379px → 279px at 390x844, 220px at 375x667;
-  meter 256–306px fully above pad-band tops 557/439.
-- **Fail-once proof:** both fix halves stubbed off (stack height leg `false`,
-  `tallPhone` initial `false`) → `padfitcheck` red — 10 failed: footprint
-  over budget + meter under the stick ring at both sizes in chromium AND
-  webkit, plus the two chromeCollisions stick arms on the same root cause;
-  the pure-law pin stayed green in the same run (arithmetic untouched, wiring
-  caught). Stubs reverted → green: 258 ok / 0 fail.
-- **Gates:** `ssxcheck` 382/382; eslint clean on touched files; build green;
-  `static` green pre-merge; `main-ok` nightly success.
-- **Prod:** lazy chunk `SSX-D_gjSRXs.js` (was `SSX-DsxiWDl2.js`) carries the
-  meter relocation; live at `https://jalfern.com/retrogames/ssx`.
-- **Housekeeping:** #7778 CLOSED + `shipped` — but note the 20:49Z
-  housekeeping automation fired off the wrap comment: it filed the fidelity
-  sweep as **#7825** (round 4, `feedback`, OPEN) and closed the issue. My
-  mid-wrap reopen was wrong and was corrected (comment on the issue).
-  Job 2 (fidelity sweep vs SSX 2000) lives on #7825 — that is the SSX item
-  for the next QA pass, not #7778.
-- **Carry-overs:** #7800 GRIND CITY (Jon's playtest), #7781 SQUADS 5/5,
-  #7775 DOUBLE DRAGON gaps 2–5, #7760 HARNESS emberwoodcheck blind duel leg,
-  #7607 BUBBLE BOBBLE pilot ceiling (stage 6 merged `3b074a9`, issue still
-  `building`), #7243 POE, **#7419 SAVE
-  THE FAMILIES on Jon's paused list**. QA waiting: #7825, #7770, #7753,
-  #7750, #7476.
+- **THE GUARDS' GALLERY (court 9)** — the duel etiquette's first arbiter.
+  `duelistOf` (closest live guard, same room, in GUARD_SIGHT) takes the
+  field; every other guard that sees the prince enters `escort`: walks to the
+  standoff GUARD_REACH+GUARD_ESCORT (76 px) and waits, never winding.
+  Promotion is automatic (per-tick recompute — the duelist falls and the
+  closest escort becomes the alert); a wind in the air is committed; the cool
+  and stunned wakes answer the etiquette too; one `guardEscort` per entry.
+  The brain clears it at t=892, full health, both guards down.
+- **THE NO-ESCAPE COURT (court 10)** — three laws in one court. The
+  trapdoor field: `=` is a loose floor cell (grid value 3, floor row only —
+  parse throws otherwise); the prince's weight on an unopened plank starts
+  the warn (one `trapWarn`, TRAP_WARN 36 ticks of wobble), the warn is
+  per-plank and bears his weight ONLY (step off → the wobble resets, the
+  plank holds), completion opens it (`trapDrop` → hole → void). The
+  drop-button's slam: `d` climbs the gate while the hold lives (prince on the
+  cell or the mouse parked on it — `mouse.holds` is the kind), but on release
+  it SLAMS shut (gateOpen → 0, `gateSlam`) — no GATE_FALL retreat; the
+  barred-door law extends unchanged; the court's mouse parks on the button
+  and holds forever. The brain: walks the field (watchdog/hop suspended),
+  waits at the door for the mouse's hold, duels the nearest guard. Clears at
+  t=608 with the walked field intact (000000 — no plank opened under it).
+- **Design deviation, recorded on the issue:** the design comment's flavor
+  line ("the planks give way behind him") contradicted its own explicit laws;
+  the literal laws won (weight-started warn, reset on step-off — a walking
+  prince crosses with nothing opening) and the legend text matches the
+  engine.
+- **Presentation.** Planks as warm wood with the ledge's lit top edge, the
+  warn's wobble (`sin(tick*2.3+col)*warn*2.4`) and heat, an open plank drawn
+  as the pit mouth; `groundBelow` counts a closed plank; the drop-button as
+  iron with rivets and a red eye burning while the hold lives; barred door
+  rides gateOpen for both kinds; four new voices (escort call, plank wobble,
+  plank break, slam); attract ELEVEN COURTS + two law lines; win ALL ELEVEN
+  COURTS ARE CLEARED.
+- **Audit.** popexcheck **243 pass, 0 fail** — section 12 adds 21 pins
+  (constants, court shapes, five slice-4 parse throws, etiquette, trap field,
+  slam, brain's clears); prove-it-can-fail: neutralising the `else if (dBtn)`
+  slam branch reddens exactly the two slam pins, restoring greens.
+  contractcheck 14/14; eslint clean; lint:mario/fps/ai 0 errors; build ✓;
+  three visual shots (plank field, held button's lit eye, gallery duel).
 
-## STATE.md wrap checklist (read this block first, every session)
-1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
-2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
-3. A parked report folds into this file only after its PR merges.
-4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
-   announced actually shipped.
-6. This file is rewritten end to end each wrap (newest game first) and stays
-   under 150 lines.
-
-## Board (`gh pr list` / `gh issue list`, re-derived at wrap ~21:02Z)
-- **Open PRs at wrap:** only the two standing drafts (#7790 SQUADS baseline
-  recorder, #7543 EraHop DebugKit). Mine: #7809 merged this session; #7826
-  (BUBBLE BOBBLE stage 6, `3b074a9`) merged mid-wrap from lane c; the slot-a
-  state-wrap PR lands this file.
-- **Ladder (all `building`):** #7800 GRIND CITY, #7781 SQUADS 5/5, #7775
-  DOUBLE DRAGON, #7760 HARNESS emberwoodcheck, #7607 BUBBLE BOBBLE, #7419
-  paused-list, #7243 POE. The next slot re-runs `idle-kick` and the ladder
-  walk.
-- **Standing Jon questions (never wait):** #7524 PLATFORM resolver, #6995
-  ZELDA AWAITING, #6833 grind-city timbre.
+## Carry-over folded from slot c (#7826's wrap, parked 20:57Z — rule 3)
+- **#7607 BUBBLE BOBBLE stays OPEN, stage 7 specced:** the L24 wall — the
+  pilot traps pulppul @644t, ends wall-pinned airborne, two hot monsta
+  converge, tactic 3's wait survives the 70-tick horizon → death @877t ×5
+  (airborne climb vs the rollout horizon). Their harness lesson: an aggregate
+  ceiling cannot price a law the census compensates for — price behavioural
+  laws by their own activation pin.
+- **Ladder after this session:** #7607 stage 7 (next slot re-runs `idle-kick`
+  + the ladder walk), #7775 DOUBLE DRAGON gaps, #7419 (Jon's paused list),
+  GRIND CITY squad rungs (#7814–7817) + Jon's playtest direction (#7800/
+  #7803), #7243 POE — court 12 (Jaffar) next here.
+- **QA waiting:** #7827, #7825, #7770 (waiting-jon), #7753, #7750, #7476,
+  #7573. Slot c's state-wrap PR #7833 was still open at this wrap; the parked
+  copy carries their file.
 
 ## Open questions
 None filed this session (#605 — links only, questions never in this file).
-Standing: #7524, #6995, #6833 — never wait on any of them.
+Standing, never wait on any of them: #7524 PLATFORM resolver, #6995 ZELDA
+AWAITING, #6833 grind-city timbre.
 
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7826 | `3b074a9` | BUBBLE BOBBLE hunter convergence (lane c, mid-wrap) |
-| #7809 | `54163a9` | **SSX portrait pad height budget — this lane** |
-| #7820 | `e618027` | ARMOR OPTIONAL cast names (SIR ORRIC) |
-| #7819 | `d53daea` | WHIP & CANDLE Sovereign unfold reads |
-| #7808 | `6a69f4f` | HARNESS mutecheck gate |
+| #7831 | `540a2eb` | **POE EX courts 10-11 — gallery, trapdoor field, drop-button slam — this lane** |
+| #7826 | `3b074a9` | BUBBLE BOBBLE the hunter-convergence law (slot c) |
+| #7809 | `54163a9` | SSX portrait pad obeys a height budget (slot a) |
 
-DEPTH: lane=a work=#7778 peak=84552 compactions=6
+DEPTH: lane=d work=#7243 peak=217505 compactions=1
 
 ## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5353** (tip `3b074a9`).
-- CI `static` green on #7809 before the merge; `main-ok`: nightly success.
-- Prod: entry `index-Cmkyfibg.js` names lazy chunk `SSX-D_gjSRXs.js`; the
-  chunk carries `16rem` + `var(--sat, 0px)` (the meter relocation).
+- `git log origin/main --oneline | wc -l` → **5355** (tip `540a2eb`).
+- CI `static` green on #7831 before the merge (forge-merge's chain);
+  `main-ok`: nightly success at merge time. `smoke` pass on the PR.
+- Prod: `/retrogames/prince-of-persia-ex` → 308 (Vercel redirect; the route
+  is live, the title stays `visibility: 'private'` until Jon promotes it).
 
 ## Harness & process (what this session proved)
-- **A flex stack scaled per-row keeps every layout box.** Each row around its
-  own bottom corner squeezed a 379px stack by ~10px and the height budget
-  could not land. The rows must live in ONE wrapper that is the single scaled
-  kid; the root's natural `rect.height` stays transform-immune, so
-  `measureFit` re-measures stay honest without touching the math.
-- **Fail-once done right = stub both halves, expect exactly the new arms
-  red.** One red run (10 fail, both engines, pure-law pin green) + one green
-  re-run after restore proves which arm catches which law — no guessing.
-- **Shot mechanics on this box:** one browser per shot (long-lived headless
-  browsers get killed mid-script; 8 sibling lanes share the GPU). The
-  VirtualControls pad hides on a trusted keydown (#290) — pad-visible repros
-  need a synthetic `PointerEvent('pointerdown')` after mount.
-- **Step-5 housekeeping automation fires off wrap comments within ~20 s:**
-  it files the polish pass and closes the issue. Read the issue's timeline
-  before acting on a surprise close/reopen — my reopen of #7778 fought the
-  automation and had to be corrected (#7825 was already carrying job 2).
+- **A browser shot is only as honest as the server behind it.** Two
+  screenshots "passed" against court 0 while the hook reported court 10: the
+  5182 dev server had been squatted by an orphaned `npm run dev` from the
+  ddragon-roster worktree (PPID 1 — dead session) serving STALE code. The
+  probe that caught it: `curl` the dev server for a marker string from the
+  new code (`NO-ESCAPE` in levels.js) before trusting any shot. Cleared with
+  `devstop.sh 5182` (my slot's port, orphan precedent), restarted from the
+  worktree, re-shot.
+- **statepark read at wrap answered a report newer than step 1's** (slot c's
+  #7826 wrap, parked 20:57Z) — folded per #1430 rule 3 (their game PR merged);
+  their state-wrap PR #7833 still open, parked copy carries it.
+- **Events are per-tick in the renderer but accumulate in the pure sim** — a
+  white-box pin that checks `g.events` after a multi-tick run sees the whole
+  run's history in node; `clearEv` before the step when the pin means "this
+  tick only".
 
 ## State-wrap
-This file lands via the slot-a state-wrap PR (`state-wrap-a-7809`) filed this
-wrap; if CI drags past the cap at wrap, the parked copy at
-`/tmp/forge/STATE.a.parked.md` carries it and the next session's step 1b
-lands the PR.
+This file lands via a slot-d state-wrap PR filed this wrap; if CI drags past
+the cap, the parked copy at `/tmp/forge/STATE.d.parked.md` carries it and the
+next session's step 1b lands the PR.
