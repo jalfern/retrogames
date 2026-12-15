@@ -823,6 +823,24 @@ function drawHud(ctx, st, pal) {
     }
 }
 
+// The continue window (#7670): the arcade books your fall — the frame holds
+// open and asks, once more, whether the ride goes on. Countdown in seconds,
+// the ask in the ring's own cyan, over a dim so the frozen rail reads behind.
+export function drawContinue(ctx, st) {
+    ctx.textAlign = 'center'
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'
+    ctx.fillRect(0, 0, W, H)
+    ctx.font = 'bold 20px monospace'
+    ctx.fillStyle = '#eaffff'
+    ctx.fillText('CONTINUE?', W / 2, H / 2 - 18)
+    ctx.font = 'bold 12px monospace'
+    ctx.fillStyle = '#ffe066'
+    ctx.fillText(String(Math.max(1, Math.ceil(st.contT / 60))), W / 2, H / 2)
+    ctx.font = 'bold 8px monospace'
+    ctx.fillStyle = 'rgba(57,230,255,0.9)'
+    ctx.fillText('PRESS FIRE · TAP TO RIDE ON', W / 2, H / 2 + 16)
+}
+
 // Title screen paint: the logo, the bike at rest, the rush behind.
 export function drawTitle(ctx, st, t) {
     ctx.textAlign = 'center'

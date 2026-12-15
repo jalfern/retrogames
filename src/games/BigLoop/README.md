@@ -123,7 +123,7 @@ Pad: d-pad + FIRE.
 
 ## Honest gaps
 
-- Zone-middle set pieces shipped (#7599 gap 1): each ring past ONE carries two
+- **CLOSED (#7599)** Zone-middle set pieces shipped (#7599 gap 1): each ring past ONE carries two
   landmark formations at its middle — RING TWO's GATE (a five-spur wall with
   one two-slot lane gap, the gap salting with the seed) and WISP CHEVRON (a V
   of five wisps, tips low at the lane's heart); RING THREE's IRON WALL (a spur
@@ -143,8 +143,31 @@ Pad: d-pad + FIRE.
   lane, bob, one fast aimed shot) and RING THREE's ANVILS (anchored on high,
   slow shells, pincer then centre) — with the attract-surface check pinning
   both names in the copy. #7599's gaps are all shipped.
-- The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
+- **CLOSED (#7564)** The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
   bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
   game has no run/stop/turn, so those are its honest states; arms and helmet
   carry each frame.
+- **CLOSED (#7670)** the continue rule, the scout's top gap: the run ended the
+  moment lives reached zero — a full restart from RING ONE with score and ring
+  progress erased, where Space Harrier books the fall and the shelf's other
+  continue-carrying titles keep the run alive. `CONTINUES` (2) rides per run:
+  after the last life falls a `CONT_WINDOW` (300 ticks) opens; FIRE inside it
+  rides the ring you fell on again with the score, seed, global tick and any
+  spread still burning kept, three fresh lives and 96 ticks invulnerable;
+  outside the window or spent, the run ends exactly as before. Zone hops carry
+  `contLeft` so the owed rides are per run, not per ring; the over screen waits
+  for the window to close and the held frame asks with a countdown. Pinned by
+  seven `bigloopcheck` pins and three mutants (score forgotten / window never
+  expires / continues unbounded).
+- Ring One's sky reads as a black zenith — the look page promises "indigo
+  zenith to burnt-orange horizon" over a banded high haze, and every capture
+  shows black with thin brown bands and no horizon gradient (RING TWO/THREE
+  read as star fields over the same black). The palette data and the render
+  disagree; the look page is the contract (#7548 rule 1).
+- THE LONG's enrage has no tell — below 40% hp the cadence tightens ×0.62 but
+  nothing on the frame or in the voices announces it; the player learns the
+  serpent changed only by dying differently.
+
+## Harness notes
+
 - `bigloopcheck --mutate` needs a committed tree (mutateguard, #2047/#2049).

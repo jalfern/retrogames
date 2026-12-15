@@ -17,7 +17,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeRun, tickBigLoop, stateHash, ZONES, VIEW_W as W, VIEW_H as H } from './sim.js'
 import { plan } from './planner.js'
-import { drawWorld, drawTitle } from './art.js'
+import { drawWorld, drawTitle, drawContinue } from './art.js'
 import { sfxShoot, sfxKill, sfxHurt, sfxRing, sfxPower, sfxLoop, sfxBoss, sfxClear, sfxGameover, sfxWisp, sfxAnvil } from './sounds.js'
 
 const SIM_MS = 1000 / 60
@@ -84,6 +84,8 @@ const BigLoopGame = () => {
         }
 
         const finish = (st) => {
+            // the continue window is still open: the run is not over yet (#7670)
+            if (st.phase === 'gameover' && st.contT > 0) return
             if (st.phase !== 'gameover' && st.phase !== 'won') return
             if (st.score > topScore) {
                 topScore = st.score
@@ -125,6 +127,8 @@ const BigLoopGame = () => {
             bank += ((inp.x || 0) * 1 - bank) * 0.15
             drawWorld(ctx, s, s.t, bank)
             if (screenRef.current === 'attract') drawTitle(ctx, s, s.t)
+            // the continue window holds the frame open and asks (#7670)
+            if (screenRef.current === 'play' && gs && gs.phase === 'gameover' && gs.contT > 0) drawContinue(ctx, gs)
         }
 
         const frame = (ts) => {

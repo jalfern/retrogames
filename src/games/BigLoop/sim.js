@@ -21,6 +21,8 @@ export const Y_MIN = 1.2, Y_MAX = 9
 export const FLY_SPEED = 16       // base forward speed (units/s)
 export const FIRE_EVERY = 8       // ticks between shots while holding fire
 export const MAX_BULLETS = 14
+export const CONTINUES = 2        // arcade continues owed per run (#7670)
+export const CONT_WINDOW = 300    // ticks the window stays open after the last life
 export const INVULN_TICKS = 96
 export const SPREAD_TICKS = 720   // the orb's gift: 12 s at 60 ticks/s
 export const SPREAD_VX = 2.2      // wing-shot lateral speed (units/s)
@@ -219,6 +221,8 @@ export function makeRun(zoneIdx = 0, seed = 0) {
         deadT: 0,
         hurtSfx: 0, ringSfx: 0, killSfx: 0, orbSfx: 0, wispSfx: 0, anvilSfx: 0,
         spread: 0,                 // ticks of 3-way fire left (orb pickup)
+        contLeft: CONTINUES,       // continues owed this run (#7670)
+        contT: 0,                  // ticks left in the open continue window
         msg: '',                  // transient banner ("SKYRING +500", "THE LONG!")
         msgT: 0,
     }
@@ -284,6 +288,22 @@ export function tickBigLoop(st, input) {
     if (st.invuln > 0) st.invuln--
 
     if (st.phase === 'title' || st.phase === 'gameover' || st.phase === 'won') {
+        // the continue window (#7670): the arcade books your fall — FIRE inside
+        // the window rides the ring you fell on again, score and all; outside it
+        // (or with the continues spent) the run ends exactly as it always did
+        if (st.phase === 'gameover' && st.contT > 0) {
+            st.contT = Math.max(0, st.contT - 1)
+            if (input.shoot && st.contLeft > 0) {
+                st.contLeft--
+                const keep = { score: st.score, t: st.t, spread: st.spread, contLeft: st.contLeft }
+                Object.assign(st, makeRun(st.zoneIdx, st.seed), keep)
+                st.phase = 'rail'
+                st.invuln = INVULN_TICKS
+                st.msg = 'CONTINUE'
+                st.msgT = 90
+            }
+            return st
+        }
         // attract keeps the rail alive behind the title: ghost flight
         st.d = (st.d + 6 / 60) % z.len
         st.loopT = inLoopAt(st.d, st.zoneIdx)
@@ -294,7 +314,7 @@ export function tickBigLoop(st, input) {
     if (st.phase === 'dead') {
         st.deadT--
         if (st.deadT <= 0) {
-            if (st.lives <= 0) { st.phase = 'gameover'; return st }
+            if (st.lives <= 0) { st.phase = 'gameover'; st.contT = CONT_WINDOW; return st }
             // respawn where we died: a boss kill keeps the arena, not the rail
             st.phase = st.bossSpawned ? 'boss' : 'rail'
             st.x = 0; st.y = 3; st.invuln = INVULN_TICKS
@@ -312,7 +332,7 @@ export function tickBigLoop(st, input) {
             // next ring: fresh rail, fresh world, keep score, lives, the
             // global tick (t drives the weave phases — it must never reset)
             // and any spread still burning
-            const keep = { score: st.score, lives: st.lives, t: st.t, spread: st.spread }
+            const keep = { score: st.score, lives: st.lives, t: st.t, spread: st.spread, contLeft: st.contLeft }
             Object.assign(st, makeRun(st.zoneIdx + 1, st.seed), keep)
             st.phase = 'rail'
             st.msg = ZONES[st.zoneIdx].name; st.msgT = 120
@@ -565,7 +585,8 @@ export function bossSegment(st, i) {
 export function stateHash(st) {
     const parts = [st.t, Math.round(st.d * 1e4), Math.round(st.x * 1e4), Math.round(st.y * 1e4),
         st.score, st.lives, st.phase, st.zoneIdx, st.enemies.length, st.bullets.length,
-        st.boss ? st.boss.hp : -1, st.roll ? Math.round(st.roll * 1e3) : 0, st.seed | 0, st.spread | 0]
+        st.boss ? st.boss.hp : -1, st.roll ? Math.round(st.roll * 1e3) : 0, st.seed | 0, st.spread | 0,
+        st.contLeft | 0, st.contT | 0]
     let h = 2166136261
     for (const p of parts) {
         h ^= Math.round(p) & 0xffffffff
