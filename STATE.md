@@ -1,65 +1,62 @@
-# STATE — 2026-12-15 ~17:25Z (FORGE slot c, M5 Studio 1, port 5181)
+# STATE — 2026-12-15 ~21:00Z (FORGE slot a, M3 Studio 1, port 5173)
 
 ## Focus
-**WHIP & CANDLE slice 6 — the throne room, the Ashen Sovereign, the win (#7415, SHIPPED).**
-The keep is three halls deep and the run now ends. Beneath the Vigil Hall, behind
-the broken iron candle, a one-way throne room holds the Ashen Sovereign: two
-forms, one law — the crown is the only weak point, and the hood hides it until
-he is emerging, winding up or recovering. The umbrella's three laws and its
-one-sitting proof are all in, so this slice closes #7415.
+**SSX portrait pad — settled and shipped (#7778 job 1, MERGED `54163a9`).**
+On a portrait phone the full pad covered 45% of the screen and sat on the
+rider; now the Sony stack obeys a height budget and the rider keeps the
+bottom third. Jon's #3939 arrangement is untouched; landscape is untouched.
 
-- **Shipped:** PR #7791, merged `072ec1b` (17:2xZ). The Sovereign's charge is
-  a fixed 54.6 px (`BOSS_DASH_VX` 2.1 × 26): it passes through the keeper and
-  ends 20–34 px past, inside the crown-tap band — that geometry is the fight
-  (the old 88 px dash made `recover2` untappable: 46 windows, 3 taps). Veiled
-  form: stalk, fold-away on the fixed `BOSS_TP` table, two flat curse bolts
-  gated at `adx >= 56`. Bare king: 5 hp, the lean locks the dash direction.
-  The unfold (veil burns out in violet sparks, king rises in a pale column
-  with a bright core) is the slice's centrepiece; the win is the crumble, the
-  gold wash and `THE VIGIL ENDS`.
-- **Gates:** `whipcandlecheck` all audits pass with test 3 rewritten for the
-  throne win law (6000-tick budget; the win lands at 4154, TIME_LIMIT is
-  18000) and section 11 auditing the Sovereign's laws; `--mutate` **15/15**
-  dead (8 hall + 7 throne mutants). eslint clean; lint:mario/fps/ai 0 errors
-  (pre-existing DosShell warnings); build ✓.
-- **Proof:** one sitting, seed 1 — win at tick **4154**, ledger **3650**
-  (1650 halls + 2000 Sovereign), three lives left, throne room untouched; the
-  planner takes its hourglass from the niche it actually finds and spends it
-  at the fight's first free tick. Attract demo = that run, reproducible tick
-  for tick (deterministic sim).
-- **Browser-verified:** shots at ticks 2230/2290/2500/3105/3388/3550/4090/
-  4154 — stalk, volley bolts, unveil, dash, crown tap, crumble wash, win
-  overlay. Two rendering bugs were found in those shots and fixed: the
-  burning veil was drawing the crown gleam (the hood hides the crown —
-  `bare=false` now), and overlapping banners garbled each other on every
-  descent (they stack now: newest on the reading line, older sinking below).
-- **Housekeeping:** #7415 closed + `shipped`; live URL commented on it; prod
-  lazy chunk `WhipAndCandle-Dm6JqLo4.js` carries the throne room. QA polish
-  pass filed as **#7793** (`feedback`) — unfold read, throne silhouette, lash
-  height vs crown band, banner stack in a real sitting; the README's honest
-  gaps are slice boundaries, not bugs.
-- **Carry-overs:** #7778 SSX polish r3, #7775 DOUBLE DRAGON gaps 2–5, #7607
-  BUBBLE BOBBLE pilot ceiling, #7243 POE open on the ladder; **#7419 SAVE THE
-  FAMILIES sits on Jon's paused list**. QA waiting: #7793, #7770, #7753,
-  #7750, #7674, #7476.
+- **Shipped:** PR #7809, merged `54163a9`. `VPAD_STACK_HEIGHT_BUDGET = 0.33`
+  in `padFit.js` (same `padFitScale` + floor shape as the landscape leg,
+  #3986, gated on `data-portrait="stack"`); the stack rows live in ONE inner
+  flex wrapper that is the single scaled kid, so rows collapse toward the bar
+  bottom instead of each squeezing around its own corner; on a tall touch
+  phone (`TOUCH` + portrait ≥480px, matching the pad's visibility gate) SSX
+  relocates the trick meter below the WATCH pill (`top: calc(16rem +
+  var(--sat))`). Footprint 379px → 279px at 390x844, 220px at 375x667;
+  meter 256–306px fully above pad-band tops 557/439.
+- **Fail-once proof:** both fix halves stubbed off (stack height leg `false`,
+  `tallPhone` initial `false`) → `padfitcheck` red — 10 failed: footprint
+  over budget + meter under the stick ring at both sizes in chromium AND
+  webkit, plus the two chromeCollisions stick arms on the same root cause;
+  the pure-law pin stayed green in the same run (arithmetic untouched, wiring
+  caught). Stubs reverted → green: 258 ok / 0 fail.
+- **Gates:** `ssxcheck` 382/382; eslint clean on touched files; build green;
+  `static` green pre-merge; `main-ok` nightly success.
+- **Prod:** lazy chunk `SSX-D_gjSRXs.js` (was `SSX-DsxiWDl2.js`) carries the
+  meter relocation; live at `https://jalfern.com/retrogames/ssx`.
+- **Housekeeping:** #7778 CLOSED + `shipped` — but note the 20:49Z
+  housekeeping automation fired off the wrap comment: it filed the fidelity
+  sweep as **#7825** (round 4, `feedback`, OPEN) and closed the issue. My
+  mid-wrap reopen was wrong and was corrected (comment on the issue).
+  Job 2 (fidelity sweep vs SSX 2000) lives on #7825 — that is the SSX item
+  for the next QA pass, not #7778.
+- **Carry-overs:** #7800 GRIND CITY (Jon's playtest), #7781 SQUADS 5/5,
+  #7775 DOUBLE DRAGON gaps 2–5, #7760 HARNESS emberwoodcheck blind duel leg,
+  #7607 BUBBLE BOBBLE pilot ceiling (stage 6 merged `3b074a9`, issue still
+  `building`), #7243 POE, **#7419 SAVE
+  THE FAMILIES on Jon's paused list**. QA waiting: #7825, #7770, #7753,
+  #7750, #7476.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (c):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh pr list` / `gh issue list`, re-derived at wrap 17:24Z)
-- **Open PRs at wrap:** only the two drafts (#7790 SQUADS baseline recorder,
-  #7543 EraHop DebugKit). Mine: #7791 merged this session; the slot-c
+## Board (`gh pr list` / `gh issue list`, re-derived at wrap ~21:02Z)
+- **Open PRs at wrap:** only the two standing drafts (#7790 SQUADS baseline
+  recorder, #7543 EraHop DebugKit). Mine: #7809 merged this session; #7826
+  (BUBBLE BOBBLE stage 6, `3b074a9`) merged mid-wrap from lane c; the slot-a
   state-wrap PR lands this file.
-- **Ladder:** building — #7778 SSX polish r3, #7775 DOUBLE DRAGON, #7607
-  BUBBLE BOBBLE, #7419 paused-list, #7243 POE. The next slot re-runs
-  `idle-kick` and the ladder walk.
+- **Ladder (all `building`):** #7800 GRIND CITY, #7781 SQUADS 5/5, #7775
+  DOUBLE DRAGON, #7760 HARNESS emberwoodcheck, #7607 BUBBLE BOBBLE, #7419
+  paused-list, #7243 POE. The next slot re-runs `idle-kick` and the ladder
+  walk.
 - **Standing Jon questions (never wait):** #7524 PLATFORM resolver, #6995
   ZELDA AWAITING, #6833 grind-city timbre.
 
@@ -70,41 +67,40 @@ Standing: #7524, #6995, #6833 — never wait on any of them.
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7791 | `072ec1b` | **WHIP & CANDLE slice 6 — throne + Sovereign, this lane** |
-| #7789 | `a8b9941` | EMBERWOOD town pond reads as water |
-| #7788 | `09be9c2` | PapersPleaseMin quote anchored to the speaker |
-| #7787 | `9b69fd4` | STATE: slot d wrap |
-| #7784 | `72a5ae9` | ARMOR OPTIONAL the shrike |
+| #7826 | `3b074a9` | BUBBLE BOBBLE hunter convergence (lane c, mid-wrap) |
+| #7809 | `54163a9` | **SSX portrait pad height budget — this lane** |
+| #7820 | `e618027` | ARMOR OPTIONAL cast names (SIR ORRIC) |
+| #7819 | `d53daea` | WHIP & CANDLE Sovereign unfold reads |
+| #7808 | `6a69f4f` | HARNESS mutecheck gate |
 
-DEPTH: lane=c work=#7415 peak=217253 compactions=2
+DEPTH: lane=a work=#7778 peak=84552 compactions=6
 
 ## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5340** (tip `072ec1b`).
-- CI `static` green on #7791 before the merge; `main-ok`: nightly success.
-- Prod: lazy chunk `WhipAndCandle-Dm6JqLo4.js` carries `ASHEN SOVEREIGN` and
-  `THE THRONE ROOM`; the entry bundle does not (games are lazy chunks).
+- `git log origin/main --oneline | wc -l` → **5353** (tip `3b074a9`).
+- CI `static` green on #7809 before the merge; `main-ok`: nightly success.
+- Prod: entry `index-Cmkyfibg.js` names lazy chunk `SSX-D_gjSRXs.js`; the
+  chunk carries `16rem` + `var(--sat, 0px)` (the meter relocation).
 
 ## Harness & process (what this session proved)
-- **Sync-driven shots age UI per RAF paint, not per sim tick.** Popups and
-  particles decrement ttl in `paint()`, so a synchronous contract-step loop
-  freezes them mid-life: banners from the whole run pile up at the shot. Hold
-  the loop lock and let ~1.6 s of real time pass (paints age the UI against a
-  frozen world), or `release()` after the win so `finish()` paints the
-  overlay. Never judge a banner from a 150 ms prewait.
-- **The first shot after an edit can serve the stale Vite transform.** Two
-  shots taken seconds after the fix rendered byte-identical to the bug; a
-  third, on the settled server, showed the fix. Re-shoot before believing a
-  regression.
-- **Prod polling needs the chunk, `-L` and `--compressed`.** Game code lives
-  in the lazy chunk named in the entry bundle; `jalfern.com` 308s to `www`
-  and gzips, so a bare `curl | grep` reads "not live" forever.
-- **forge-merge's cleanup deletes the lane worktree after the merge.** The
-  state-wrap needs a fresh worktree created after the merge (this session:
-  `retrogames-forge-statewrap-c`); the main checkout stays detached at
-  `origin/main` and is never edited.
+- **A flex stack scaled per-row keeps every layout box.** Each row around its
+  own bottom corner squeezed a 379px stack by ~10px and the height budget
+  could not land. The rows must live in ONE wrapper that is the single scaled
+  kid; the root's natural `rect.height` stays transform-immune, so
+  `measureFit` re-measures stay honest without touching the math.
+- **Fail-once done right = stub both halves, expect exactly the new arms
+  red.** One red run (10 fail, both engines, pure-law pin green) + one green
+  re-run after restore proves which arm catches which law — no guessing.
+- **Shot mechanics on this box:** one browser per shot (long-lived headless
+  browsers get killed mid-script; 8 sibling lanes share the GPU). The
+  VirtualControls pad hides on a trusted keydown (#290) — pad-visible repros
+  need a synthetic `PointerEvent('pointerdown')` after mount.
+- **Step-5 housekeeping automation fires off wrap comments within ~20 s:**
+  it files the polish pass and closes the issue. Read the issue's timeline
+  before acting on a surprise close/reopen — my reopen of #7778 fought the
+  automation and had to be corrected (#7825 was already carrying job 2).
 
 ## State-wrap
-This file lands via the slot-c state-wrap PR (`state-wrap-c-7791`) filed this
+This file lands via the slot-a state-wrap PR (`state-wrap-a-7809`) filed this
 wrap; if CI drags past the cap at wrap, the parked copy at
-`/tmp/forge/STATE.c.parked.md` carries it and the next session's step 1b
+`/tmp/forge/STATE.a.parked.md` carries it and the next session's step 1b
 lands the PR.
