@@ -30,6 +30,7 @@ import { dirname, join } from 'node:path'
 import { BUILDER_LANES, LOCAL_MODEL_URL, M5_MODEL_URL, lanePattern, lanePlan } from './lib/lanes.mjs'
 import { LANE_NAMES } from './lib/laneNames.mjs'
 import { parseSettled } from './lib/settled.mjs'
+import { parseSquadsDir } from './lib/squads.mjs'
 
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => {
@@ -37,7 +38,7 @@ const flag = (name, dflt) => {
     return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : dflt
 }
 if (argv.includes('--help')) {
-    console.log('usage: <issues.json> lanes.mjs --free-a 0|1 --free-b 0|1 --b-loaded 0|1 --free-c 0|1 --free-d 0|1 --free-e 0|1 --studio-up 0|1 --mini-up 0|1 [--settled <path>]')
+    console.log('usage: <issues.json> lanes.mjs --free-a 0|1 --free-b 0|1 --b-loaded 0|1 --free-c 0|1 --free-d 0|1 --free-e 0|1 --studio-up 0|1 --mini-up 0|1 [--settled <path>] [--squads <dir>]')
     console.log('       lanes.mjs --lane-table   (no stdin: eval-ready zsh lane table, #5094 step 2)')
     process.exit(0)
 }
@@ -97,9 +98,20 @@ const settledPath = flag('settled', join(dirname(fileURLToPath(import.meta.url))
 let settled = []
 try { settled = parseSettled(readFileSync(settledPath, 'utf8')) } catch { settled = [] }
 
+// #7557: the squads dir — `forge focus <game>` writes scripts/squads/<slug>.json
+// there (committed via PR to activate on the factory, the settled.json shape).
+// --squads overrides the path (squadcheck's fixtures point it at a temp dir).
+// Missing dir = no squads = today's planner exactly. A malformed FILE warns on
+// stderr and honors nothing here — squadcheck is the LOUD half that fails CI
+// instead (same split as settled).
+const squadsDir = flag('squads', join(dirname(fileURLToPath(import.meta.url)), 'squads'))
+let squads = []
+try { squads = parseSquadsDir(squadsDir) } catch (e) { console.error(`lanes.mjs: ${e.message} — squad fence inactive`); squads = [] }
+
 const plan = lanePlan({
     issues,
     settled,
+    squads,
     freeA: flag('free-a', '0') === '1',
     freeB: flag('free-b', '0') === '1',
     bLoaded: flag('b-loaded', '1') === '1',
@@ -122,3 +134,7 @@ console.log(`QA_MINI_FLAGSHIP=${plan.qaMiniFlagship ? 1 : 0}`)
 console.log(`QA_MINI2_QUEUE=${plan.qaMini2Queue ? 1 : 0}`)
 console.log(`QA_MINI2_FLAGSHIP=${plan.qaMini2Flagship ? 1 : 0}`)
 console.log(`LADDER=${plan.counts.ladder}`)
+// #7557 item 6: squad lanes that fell back to the default queue (their squad
+// shelf was empty). Quoted literal — the warden eval's this output; empty when
+// no squad is dry. The pulse names them ("squad-dry:<lanes>").
+console.log(`SQUAD_FALLBACK='${plan.squadFallback.join(',')}'`)

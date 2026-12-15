@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, heldDirs, ownsGap } from './lib/idle.mjs'
 import { parseSettled, settledState, listState } from './lib/settled.mjs'
+import { parseSquadsDir } from './lib/squads.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -38,6 +39,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 // Jon-side edit is named, not silently honored.
 let settled = []
 try { settled = parseSettled(readFileSync(join(ROOT, 'scripts/settled.json'), 'utf8')) } catch { settled = [] }
+
+// #7557: the squads dir — a squad's game declines every stage pick for lanes
+// outside the squad (the fence: no pick, no scout, no never-dry polish).
+// Committed via PR like settled.json; fail-open to no squads on a missing or
+// malformed dir (squadcheck is the LOUD half).
+let squads = []
+try { squads = parseSquadsDir(join(ROOT, 'scripts/squads')) } catch { squads = [] }
+const squadGames = squads.map((s) => s.game)
 
 // #7294: the scout record — when each game was last scouted and what it
 // found ({ "<Dir>": { last, found, note } }). Committed next to settled.json;
@@ -96,12 +105,12 @@ const qaMode = (process.argv[2] || '') === 'qa'
 // #7294: one heldDirs computation serves both builder rungs (weakest + scout).
 const builderHeld = heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa')))
 const stage = qaMode
-    ? qaIdleStage({ issues, gapsByGame, settled })
-    : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled })
-      || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled })
+    ? qaIdleStage({ issues, gapsByGame, settled, squadGames })
+    : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled, squadGames })
+      || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled, squadGames })
       // #7294: the written gap list is spent — scout instead of stopping.
       // Builder mode only (see the header): the QA path keeps its NONE.
-      || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog })
+      || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames })
 
 // #7248 visibility: when the answer is NONE, name the listed games that WOULD
 // have been candidates — a listed flagship/shelf game with an unowned gap. The

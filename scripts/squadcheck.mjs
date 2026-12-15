@@ -1,0 +1,322 @@
+#!/usr/bin/env node
+// #7557 — proof that forge squads fence the factory. The done-whens from the
+// issue, one by one, against the REAL libs and the REAL binaries:
+//
+//   1. a squad lane never plans a non-squad item (builderLadder's per-lane
+//      fence, lib/lanes.mjs — both carriers: the `squad:<game>` label AND
+//      the game the title names);
+//   2. a non-squad lane never plans, scouts, never-dry-picks or polishes the
+//      squad's game (builderLadder, flagshipStage/weakestStage/scoutStage/
+//      qaIdleStage in lib/idle.mjs, and the claim gate scripts/squadgate.mjs);
+//   3. `unfocus` restores today's behaviour exactly (squads=[] deep-equals
+//      the no-squads plan, which equals the pre-#7557 shared-shift ladder;
+//      a stale `squad:<game>` label with no config is plain queue work);
+//   4. item 6: a squad lane whose shelf is dry falls back to the default
+//      queue and the bin says so (SQUAD_FALLBACK — the warden's pulse line);
+//      the bin's plan output is exactly 14 lines, the warden eval's window;
+//   5. item 4: `--lanes N` prefers the M5 Studio lanes + the M5 mini, and
+//      the config may name lanes explicitly;
+//   6. `forge focus grind-city --lanes 4` writes a valid config with four
+//      named lanes and `forge unfocus` removes it — and NEITHER command can
+//      kill a session (structural: squadcli spawns nothing, signals nothing;
+//      forge's focus/unfocus arm is pure delegation). `forge status` shows
+//      the squads off the checkout's own tree (pinned in section 10 — the
+//      status line itself needs the live main checkout + gh, which a CI
+//      fixture cannot carry; the CLI + pins prove the pieces);
+//   7. the config schema is loud: a malformed file is named, never silently
+//      skipped (the settled.mjs law, #7248) — while every production reader
+//      of the dir fails OPEN (a bad config never bricks the factory);
+//   8. the wiring is pinned where it lives: the warden + forge lane-table
+//      closures carry lib/squads.mjs, both claim scripts run the gate,
+//      package.json/ci.yml/checks.mjs carry squadcheck.
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+    SQUAD_LANE_ORDER, parseSquadFile, parseSquadsDir, squadSlug, squadLabel, squadDisplay,
+    squadGamesOf, pickSquadLanes, resolveSquadLanes, squadMatch, squadNorm,
+    titleSquadSlug, squadOfIssue, issueSquadSlug, hasSquadLabel,
+} from './lib/squads.mjs';
+import { flagshipStage, weakestStage, scoutStage, qaIdleStage } from './lib/idle.mjs';
+import { builderLadder, lanePlan } from './lib/lanes.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const fails = [];
+const ok = (cond, what) => { if (!cond) fails.push(what); };
+const throws = (fn, what) => {
+    try { fn(); fails.push(`${what}: did not throw`); } catch { /* expected */ }
+};
+
+const dir = mkdtempSync(join(tmpdir(), 'squadcheck-'));
+
+// ---------- fixtures ----------
+// One squad on the M5-first lanes, one game it owns, issues on both sides of
+// the fence. Two carriers per squad work: the label (901, 903) and the title
+// alone (904) — item 2 routes player feedback to the squad however it arrives.
+const SQUAD = { game: 'grind-city', lanes: ['c', 'd', 'e', 'mini'], criticStrictness: 'medium', replanHours: 24, referencePull: false };
+const mk = (number, title, labels, over = {}) => ({
+    number, title, body: 'B', state: 'open', created_at: '2026-12-01T00:00:00Z',
+    labels: labels.map((name) => ({ name })), ...over,
+});
+const squadQ = mk(901, 'SQUADS: slice — rails and grinding', ['game-queue', 'lane:games', 'squad:grind-city']);
+const plainQ = mk(902, 'WHIP & CANDLE: slice 2 — the candle spread', ['game-queue', 'lane:games']);
+const squadFb = mk(903, 'Player: grind spark missing on the rail', ['feedback', 'squad:grind-city']);
+const squadFbTitle = mk(904, 'GRIND CITY: flicker at the checkpoint', ['feedback']);
+const plainFb = mk(905, 'Player: coin SFX cuts out mid-level', ['feedback']);
+const allIssues = [squadQ, plainQ, squadFb, squadFbTitle, plainFb];
+const dryShelf = [plainQ, plainFb]; // the squad's shelf holds nothing open
+const inSquad = (n) => [901, 903, 904].includes(n);
+
+const squadsDir = join(dir, 'squads');
+mkdirSync(squadsDir);
+writeFileSync(join(squadsDir, 'grind-city.json'), `${JSON.stringify(SQUAD, null, 2)}\n`);
+// The real settled.json can pause either fixture game; the bin proofs pin a
+// settled fixture of their own so the fence — not Jon's list — is what moves.
+const settledFixture = join(dir, 'settled-empty.json');
+writeFileSync(settledFixture, '[]');
+
+// ---------- 1. the config schema is loud ----------
+const parsed = parseSquadFile({ game: 'grind-city', lanes: ['c'] });
+ok(parsed.criticStrictness === 'medium' && parsed.replanHours === 24 && parsed.referencePull === false,
+    'missing settings take the documented defaults (briefs 4/5 read them off the file)');
+ok(parseSquadFile({ game: 'Grind City', lanes: ['c'] }).game === 'grind-city', 'the game slug normalises');
+throws(() => parseSquadFile({}), 'a config without a game');
+throws(() => parseSquadFile({ game: '...', lanes: ['c'] }), 'a game that reduces to nothing');
+throws(() => parseSquadFile({ game: 'x', lanes: [] }), 'empty lanes');
+throws(() => parseSquadFile({ game: 'x', lanes: ['zz'] }), 'an unknown lane id');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c', 'c'] }), 'a lane listed twice');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], criticStrictness: 'ultra' }), 'a bad criticStrictness');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], replanHours: 0 }), 'replanHours 0');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], replanHours: '24' }), 'a non-integer replanHours');
+throws(() => parseSquadFile({ game: 'x', lanes: ['c'], referencePull: 'yes' }), 'a non-boolean referencePull');
+ok(parseSquadsDir(join(dir, 'no-such-dir')).length === 0, 'a missing dir = no squads (fail-open, the settled.json shape)');
+const badDir = join(dir, 'bad'); mkdirSync(badDir);
+writeFileSync(join(badDir, 'x.json'), '{oops');
+throws(() => parseSquadsDir(badDir), 'malformed JSON is named, never silently skipped');
+const mismatchDir = join(dir, 'mismatch'); mkdirSync(mismatchDir);
+writeFileSync(join(mismatchDir, 'other.json'), JSON.stringify({ game: 'grind-city', lanes: ['c'] }));
+throws(() => parseSquadsDir(mismatchDir), 'the file name must match the game slug');
+const twoDir = join(dir, 'twolanes'); mkdirSync(twoDir);
+writeFileSync(join(twoDir, 'a-game.json'), JSON.stringify({ game: 'a-game', lanes: ['c'] }));
+writeFileSync(join(twoDir, 'b-game.json'), JSON.stringify({ game: 'b-game', lanes: ['c', 'd'] }));
+throws(() => parseSquadsDir(twoDir), 'one lane may sit in at most one squad');
+
+// ---------- 2. the --lanes rule (item 4: M5 Studio first, mini, then the rest) ----------
+ok(pickSquadLanes(4).join() === 'c,d,e,mini', 'the count rule prefers the M5 Studio lanes + the M5 mini');
+ok(SQUAD_LANE_ORDER[0] === 'c' && SQUAD_LANE_ORDER[SQUAD_LANE_ORDER.length - 1] === 'gpu3090',
+    'gpu3090 rides last (idle-time only, #4821)');
+throws(() => pickSquadLanes(0), 'lanes 0');
+throws(() => pickSquadLanes(SQUAD_LANE_ORDER.length + 1), 'more lanes than the table');
+throws(() => pickSquadLanes(2.5), 'a fractional lane count');
+ok(resolveSquadLanes('d, c ,d').join() === 'd,c', 'explicit ids keep the given order and dedupe');
+throws(() => resolveSquadLanes('zz'), 'an explicit unknown lane id');
+throws(() => resolveSquadLanes(''), 'an empty --lanes spec');
+
+// ---------- 3. done-when 1+2: the planner fence, both carriers ----------
+const ladC = builderLadder(allIssues, { squads: [SQUAD], lane: 'c' });
+ok(ladC.length === 3 && ladC.every((i) => inSquad(i.number)),
+    'a squad lane plans ONLY squad work — label (901/903) and title (904), nothing else');
+const ladA = builderLadder(allIssues, { squads: [SQUAD], lane: 'a' });
+ok(ladA.length === 2 && !ladA.some((i) => inSquad(i.number)),
+    'a lane outside every squad never sees squad work — not the label, not the title');
+ok(builderLadder(allIssues, { squads: [SQUAD], lane: 'mini' }).length === 3,
+    'the fence reaches the QA-side lane ids too (mini is a squad lane here)');
+const planF = lanePlan({ issues: allIssues, squads: [SQUAD], freeA: true, freeC: true, freeD: true });
+ok(planF.targets.c != null && inSquad(planF.targets.c) && planF.targets.d != null && inSquad(planF.targets.d),
+    'the warden kicks squad lanes at squad issues');
+ok(planF.targets.a != null && !inSquad(planF.targets.a), 'outside lanes keep the plain queue');
+ok(planF.squadFallback.length === 0, 'a wet shelf never falls back');
+// Squad issues leave the QA lanes' shares, so no QA lane is kicked at a squad
+// game (item 2) — by label AND by title.
+const qaSquad = lanePlan({ issues: [squadFb, squadFbTitle], squads: [SQUAD] });
+const qaPlain = lanePlan({ issues: [squadFb, squadFbTitle], squads: [] });
+ok(qaSquad.counts.feedbackFree === 0, 'squad feedback leaves the QA lanes\' counts');
+ok(qaPlain.counts.feedbackFree === 2, 'without the squad the same issues are QA feedback (control)');
+ok(qaSquad.qaMiniFlagship === true && qaPlain.qaMiniFlagship === false,
+    'a squad-routed report flips mini to the flagship tail, not the queue');
+
+// ---------- 4. done-when 3: unfocus restores today's behaviour exactly ----------
+const flags = { freeA: true, freeB: true, bLoaded: true, freeC: true, freeD: true, freeE: true };
+const withEmpty = lanePlan({ issues: allIssues, squads: [], ...flags });
+const noKey = lanePlan({ issues: allIssues, ...flags });
+ok(JSON.stringify(withEmpty) === JSON.stringify(noKey), 'squads=[] deep-equals the no-squads plan');
+ok(withEmpty.squadFallback.length === 0, 'no lane ever falls back with no squads');
+// The pre-#7557 algorithm: one shared ladder, each free slot shifts the head.
+const shared = builderLadder(allIssues, {});
+const used = new Set();
+const expected = {};
+for (const lane of ['a', 'b', 'c', 'd', 'e']) {
+    const pick = shared.find((i) => !used.has(i.number));
+    if (pick) { used.add(pick.number); expected[lane] = pick.number; } else expected[lane] = null;
+}
+ok(JSON.stringify(withEmpty.targets) === JSON.stringify(expected),
+    'the unfocused plan equals the pre-#7557 shared-shift ladder exactly');
+
+// ---------- 5. item 6: the dry-shelf fallback, and the bin's pulse line ----------
+const planDry = lanePlan({ issues: dryShelf, squads: [SQUAD], freeC: true });
+ok(planDry.targets.c === builderLadder(dryShelf, { squads: [SQUAD] })[0].number,
+    'a dry squad lane falls back to the default queue (item 6)');
+ok(planDry.squadFallback.join() === 'c', 'the fallback lane is named for the pulse');
+const bin = (issues, extra) => spawnSync(process.execPath,
+    [join(ROOT, 'scripts', 'lanes.mjs'), '--squads', squadsDir, '--settled', settledFixture, ...extra],
+    { input: JSON.stringify(issues), encoding: 'utf8' });
+const bDry = bin(dryShelf, ['--free-c', '1']);
+const bDryLines = bDry.stdout.trim().split('\n');
+ok(bDry.status === 0 && bDryLines.length === 14,
+    `the bin prints exactly 14 plan lines (the warden eval's tail -14 window) — got ${bDryLines.length} (status ${bDry.status})`);
+ok(bDryLines[13] === "SQUAD_FALLBACK='c'", `the last line names the dry lane — got ${bDryLines[13]}`);
+const bFull = bin(allIssues, ['--free-c', '1']);
+const bFullLines = bFull.stdout.trim().split('\n');
+const cTarget = Number(bFullLines[2].split('=')[1]);
+ok(bFullLines.length === 14 && inSquad(cTarget),
+    `the bin kicks a squad lane at squad work — C_TARGET=${bFullLines[2]}`);
+ok(bFullLines[13] === "SQUAD_FALLBACK=''", 'a wet shelf names no fallback lane');
+
+// ---------- 6. done-when 2: the stage pickers decline the squad's game ----------
+const gaps = { Emberwood: ['gap A'] };
+ok(flagshipStage({ gapsByGame: gaps, squadGames: ['emberwood'] }) === null,
+    'flagshipStage declines a squad game for lanes outside the squad');
+ok(flagshipStage({ gapsByGame: gaps, squadGames: [] })?.game === 'Emberwood',
+    'flagshipStage still picks the same gap with no squad (control)');
+const shelf = [
+    { label: 'Grind City', dir: 'GrindCity', gaps: ['rails'] },
+    { label: 'Contra', dir: 'Contra', gaps: ['price'] },
+];
+ok(weakestStage({ games: shelf, squadGames: ['grind-city'] })?.dir !== 'GrindCity',
+    'the never-dry rung never picks the squad\'s game');
+ok(weakestStage({ games: [shelf[0]], squadGames: ['grind-city'] }) === null,
+    'a squad-only shelf answers null for outsiders — dry is legal, dry-by-squad is not a failure');
+ok(scoutStage({ games: [shelf[0]], squadGames: ['grind-city'] }) === null,
+    'scouting never sends an outside lane into the squad\'s game (#7294 fence)');
+ok(scoutStage({ games: [shelf[0]] })?.dir === 'GrindCity', 'scoutStage still scouts it with no squad (control)');
+// qaIdleStage takes the issues idle-kick shapes: STRING labels (gh --jq
+// `labels: [.labels[].name]`) — the fixture must carry that shape too.
+const strLabels = (i) => ({ ...i, labels: i.labels.map((l) => l.name) });
+ok(qaIdleStage({ issues: [strLabels(squadFb), strLabels(squadFbTitle)], gapsByGame: gaps, squadGames: ['grind-city'] }) !== null,
+    'squad feedback (label OR title) does not hold the QA lanes off the flagship stage');
+ok(qaIdleStage({ issues: [strLabels(plainFb)], gapsByGame: gaps, squadGames: [] }) === null,
+    'a plain player feedback bug still holds them (control — #6178)');
+
+// ---------- 7. the match laws ----------
+ok(squadMatch({ label: 'GRIND CITY', dir: 'GrindCity' }, 'grind-city') === true, 'squadMatch: the label form');
+ok(squadMatch({ label: 'X', dir: 'GrindCity' }, 'grind-city') === true, 'squadMatch: the glued dir form');
+ok(squadMatch({ label: 'Grind City HD', dir: 'GrindCityHd' }, 'grind-city') === false,
+    'squadMatch: a different game is not the squad\'s game');
+ok(titleSquadSlug('Player: GRIND CITY flicker', [SQUAD]) === 'grind-city', 'titleSquadSlug: the spaced form');
+ok(titleSquadSlug('Player: GrindCity checkpoint', [SQUAD]) === 'grind-city', 'titleSquadSlug: the glued form');
+ok(titleSquadSlug('Player: coin SFX', [SQUAD]) === null, 'titleSquadSlug: an unrelated title');
+ok(titleSquadSlug('GRINDING the city', [SQUAD]) === null, 'titleSquadSlug: word boundaries hold');
+ok(squadOfIssue(squadFb, [SQUAD]) === SQUAD && squadOfIssue(squadFbTitle, [SQUAD]) === null,
+    'squadOfIssue is the LABEL carrier; titles ride titleSquadSlug');
+ok(issueSquadSlug(squadFb) === 'grind-city' && issueSquadSlug(plainQ) === null, 'issueSquadSlug reads the label, config-free');
+ok(hasSquadLabel(squadFb) === true && hasSquadLabel(plainQ) === false, 'hasSquadLabel');
+ok(squadSlug('  Grind   City! ') === 'grind-city' && squadLabel('grind-city') === 'squad:grind-city'
+    && squadDisplay('grind-city') === 'Grind City' && squadNorm('grind-city') === 'grind city'
+    && squadGamesOf([SQUAD]).join() === 'grind-city', 'the slug/label/display/norm helpers');
+
+// ---------- 8. the claim gate (squadgate, fixture gh — never the network) ----------
+const stub = join(dir, 'gh-stub');
+// NOTE: the default JSON must NOT ride an inline ${VAR:-{...}} expansion —
+// bash closes the expansion at the first `}` inside the default and appends
+// the rest, corrupting the value whenever the env IS set (the JSON.parse
+// failure would then fail-open every gate case into a false ALLOW).
+writeFileSync(stub, `#!/bin/bash
+# squadcheck fixture gh: issue JSON for reads, a count for the shelf query.
+if [[ "\${GH_STUB_FAIL:-0}" == 1 ]]; then exit 1; fi
+if [[ "$*" == *--paginate* ]]; then echo "\${GH_STUB_SHELF:-0}"; exit 0; fi
+ISSUE="\${GH_STUB_ISSUE:-}"
+if [[ -z "\$ISSUE" ]]; then ISSUE='{"title":"x","labels":[]}'; fi
+printf '%s' "\$ISSUE"
+`);
+chmodSync(stub, 0o755);
+const gate = (lane, issueObj, { shelfCount = 0, fail = false, squads = squadsDir } = {}) => {
+    const r = spawnSync(process.execPath,
+        [join(ROOT, 'scripts', 'squadgate.mjs'), String(issueObj.number), lane, '--squads', squads],
+        {
+            encoding: 'utf8',
+            env: {
+                ...process.env, GH: stub,
+                GH_STUB_ISSUE: JSON.stringify({ title: issueObj.title, labels: issueObj.labels.map((l) => l.name) }),
+                GH_STUB_SHELF: String(shelfCount), GH_STUB_FAIL: fail ? '1' : '0',
+            },
+        });
+    return `${r.stdout || ''}`.trim();
+};
+ok(gate('a', squadQ).startsWith('REFUSE'), 'gate rule 1: a squad issue is refused to a lane outside the squad');
+ok(gate('c', squadQ) === 'ALLOW', 'gate rule 1: a squad lane claims its own squad issue');
+ok(gate('mini', squadQ) === 'ALLOW', 'gate rule 1: the fence matches by lane id in either namespace');
+ok(gate('a', squadFbTitle).startsWith('REFUSE'), 'gate rule 1: the TITLE carrier — an unlabeled squad-game report is squad work');
+ok(gate('e', squadFbTitle) === 'ALLOW', 'gate rule 1: a squad lane claims the title-carried report');
+ok(gate('a', plainFb, { shelfCount: 1 }) === 'ALLOW', 'gate rule 2: an outside lane on plain work');
+ok(gate('c', plainFb, { shelfCount: 1 }).startsWith('REFUSE'), 'gate rule 2: a squad lane on plain work while the shelf is wet');
+ok(gate('c', plainFb, { shelfCount: 0 }) === 'ALLOW', 'gate item 6: the dry-shelf fallback is claimable');
+ok(gate('c', squadQ, { squads: join(dir, 'gone') }) === 'ALLOW', 'gate: a stale squad label with no config is plain work (unfocus restores)');
+ok(gate('c', squadQ, { squads: badDir }) === 'ALLOW', 'gate fails open on a malformed config dir');
+ok(gate('c', squadQ, { fail: true }) === 'ALLOW', 'gate fails open when gh is down');
+
+// ---------- 9. the CLI (squadcli): focus/unfocus, and no session can die ----------
+const cliDir = mkdtempSync(join(tmpdir(), 'squadcheck-cli-'));
+const cli = (args) => spawnSync(process.execPath,
+    [join(ROOT, 'scripts', 'squadcli.mjs'), ...args, '--dir', cliDir], { encoding: 'utf8' });
+const r1 = cli(['focus', 'Grind City', '--lanes', '4']);
+ok(r1.status === 0 && existsSync(join(cliDir, 'grind-city.json')), 'focus writes the config file');
+const cfg = JSON.parse(readFileSync(join(cliDir, 'grind-city.json'), 'utf8'));
+ok(cfg.game === 'grind-city' && cfg.lanes.join() === 'c,d,e,mini', 'focus --lanes 4 = the M5-first rule');
+ok(r1.stdout.includes('squad:grind-city'), 'focus says the next step (label the issues) out loud');
+ok(cli(['focus', 'Other Game', '--lanes', 'd']).status === 1, 'focus refuses a lane already on a squad');
+ok(cli(['focus', 'GRIND CITY', '--lanes', '2']).status === 1, 'focus refuses a second squad for the same game');
+ok(cli(['focus', 'No Lanes Game']).status === 1, 'focus refuses without --lanes');
+ok(cli(['focus', 'X', '--lanes', 'zz']).status === 1, 'focus refuses an unknown lane id');
+ok(cli(['focus', 'X', '--lanes', '0']).status === 1, 'focus refuses a zero count');
+const r4 = cli(['unfocus', 'Grind City']);
+ok(r4.status === 0 && !existsSync(join(cliDir, 'grind-city.json')), 'unfocus removes the config — nothing else changed');
+ok(cli(['unfocus', 'Grind City']).status === 1, 'unfocus of a missing squad is loud');
+ok(cli(['focus', 'Grind City', '--lanes', 'c,d,studio']).status === 0, 'focus accepts explicit lane ids');
+const r8 = cli(['list']);
+ok(r8.status === 0 && r8.stdout.includes('grind-city') && r8.stdout.includes('c,d,studio'), 'list prints the squad for status/pulse');
+const cliSrc = readFileSync(join(ROOT, 'scripts', 'squadcli.mjs'), 'utf8');
+ok(!/child_process|pkill|pgrep/.test(cliSrc),
+    'squadcli spawns no process and signals nothing — focus/unfocus cannot kill a session');
+const forgeSrc = readFileSync(join(ROOT, 'scripts', 'forge'), 'utf8');
+const arm = (forgeSrc.match(/focus\|unfocus\)\n([\s\S]*?)\n\s*;;/) || [])[1] || '';
+ok(arm.includes('squadcli.mjs') && !/pkill|pgrep/.test(arm),
+    'forge\'s focus/unfocus arm is pure delegation to squadcli — no session ops');
+
+// ---------- 10. the wiring pins (a rotted wire fails CI here, not in prod) ----------
+const warden = readFileSync(join(ROOT, 'scripts', 'warden.sh'), 'utf8');
+ok(warden.includes('lib/squads.mjs'), 'the warden materialises lib/squads.mjs with the lane-table closure');
+ok(warden.includes('SQUAD_FALLBACK'), 'the warden pulse names squad-dry lanes (item 6)');
+ok(warden.includes('squad:'), 'the warden pulse shows each squad + its open count (item 5)');
+ok(forgeSrc.includes('lib/squads.mjs'), 'forge status materialises lib/squads.mjs with the lane-table closure');
+ok(forgeSrc.includes('scripts/squads'), 'forge status reads the checkout\'s squads dir (item 5)');
+const claimSh = readFileSync(join(ROOT, 'scripts', 'forge-claim.sh'), 'utf8');
+const qaSh = readFileSync(join(ROOT, 'scripts', 'qa-claim.sh'), 'utf8');
+ok(claimSh.includes('squadgate.mjs') && qaSh.includes('squadgate.mjs'), 'both claim scripts run the gate');
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+ok(pkg.scripts && pkg.scripts.squadcheck === 'node scripts/squadcheck.mjs', 'package.json carries the squadcheck alias');
+ok(readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8').includes('npm run squadcheck'),
+    'the CI static job runs squadcheck');
+ok(readFileSync(join(ROOT, 'scripts', 'checks.mjs'), 'utf8').includes("'squadcheck'"),
+    'the nightly table carries squadcheck');
+
+// ---------- 11. the real dir (if any) parses — a committed config is always valid ----------
+const realDir = join(ROOT, 'scripts', 'squads');
+if (existsSync(realDir)) {
+    let err = null;
+    try { parseSquadsDir(realDir); } catch (e) { err = e; }
+    ok(!err, `the real scripts/squads must parse: ${err ? err.message : ''}`);
+}
+
+rmSync(dir, { recursive: true, force: true });
+rmSync(cliDir, { recursive: true, force: true });
+
+// ---------- verdict ----------
+if (fails.length) {
+    console.error(`squadcheck: ${fails.length} failure(s):`);
+    for (const f of fails) console.error(`  ✗ ${f}`);
+    process.exit(1);
+}
+console.log('squadcheck: OK — #7557 done-whens proven');

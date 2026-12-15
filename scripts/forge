@@ -1,7 +1,12 @@
 #!/bin/zsh
 # forge — one switch for the factory.
 #
-#   forge status          halted or not, and every opencode session still running
+#   forge status          halted or not, every squad (#7557), every opencode session still running
+#   forge focus <game> --lanes <N|ids>
+#                         write scripts/squads/<slug>.json — N lanes (M5-first)
+#                         or explicit ids go on the squad (#7557, item 1)
+#   forge unfocus <game>  remove the squad config; its lanes return to the
+#                         whole queue. Neither command kills a session.
 #   forge stop [reason]   open a `halt` issue: warden, forge.sh and forge-qa.sh start
 #                         nothing new (#605). Sessions already running finish.
 #   forge stop --now      same, then end the running sessions (unpushed work is lost)
@@ -76,6 +81,8 @@ show() {
         git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/settled.mjs > "$tmp/lib/settled.mjs" 2>/dev/null || true
         # #5094: the bin also imports lib/laneNames.mjs — same closure rule.
         git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/laneNames.mjs > "$tmp/lib/laneNames.mjs" 2>/dev/null || true
+        # #7557: the bin also imports lib/squads.mjs — same closure rule.
+        git -C "$HOME/Dev/retrogames" show origin/main:scripts/lib/squads.mjs > "$tmp/lib/squads.mjs" 2>/dev/null || true
         [[ -s "$tmp/lanes.mjs" && -s "$tmp/lib/lanes.mjs" ]] && table=$(node "$tmp/lanes.mjs" --lane-table </dev/null 2>/dev/null)
         rm -rf "$tmp"
     fi
@@ -106,6 +113,28 @@ show() {
             echo "lanes: $nb/$tot busy$line"
         fi
     fi
+    # #7557 item 5: every squad that exists in the main checkout, its named
+    # lanes and its open squad:<game> count. `forge focus` writes the config
+    # UNCOMMITTED into the checkout and status must show it at once, so this
+    # reads the working tree (unlike the lane table, which judges with
+    # origin/main). A diagnostic: it degrades to "squads: none", never hides
+    # a broken table behind a plausible number.
+    local sq_f sq_game sq_lanes sq_open sq_id sq_named sq_line=""
+    if [[ -d "$HOME/Dev/retrogames/scripts/squads" ]] && command -v jq >/dev/null 2>&1; then
+        for sq_f in "$HOME/Dev/retrogames/scripts/squads"/*.json; do
+            [[ -e "$sq_f" ]] || continue
+            sq_game=$(jq -r '.game // empty' "$sq_f" 2>/dev/null)
+            sq_lanes=$(jq -r '(.lanes // []) | join(",")' "$sq_f" 2>/dev/null)
+            sq_named=""
+            for sq_id in ${(s,.)sq_lanes}; do
+                sq_named="$sq_named$(lane_label "$sq_id"), "
+            done
+            sq_open=$(gh issue list -R $R -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
+            sq_line="$sq_line
+  ${sq_game:-?}: lanes ${sq_named:-(unparsed)}— ${sq_open:-?} open squad:${sq_game} issue(s)"
+        done
+    fi
+    if [[ -n "$sq_line" ]]; then print -r -- "squads:$sq_line"; else echo "squads: none"; fi
     local s=$(sessions)
     if [[ -n "$s" ]]; then echo "sessions:"; print -r -- "$s"; else echo "sessions: none"; fi
 }
@@ -139,5 +168,18 @@ case "$1" in
         show
         echo "(the warden picks it up on its next tick, within 10 min)"
         ;;
-    *) echo "usage: forge status | stop [--now] [reason] | start"; exit 2 ;;
+    focus|unfocus)
+        # #7557 item 1: `forge focus <game> --lanes N` / `forge unfocus <game>`
+        # delegate to squadcli in the main checkout (the merged code judges —
+        # the same source as the lane table). squadcli writes/removes the
+        # config file and says what to do next; it never labels issues, never
+        # touches a running session, never closes anything.
+        sq_cli="$HOME/Dev/retrogames/scripts/squadcli.mjs"
+        if [[ ! -f "$sq_cli" ]]; then
+            echo "forge: squadcli not in the main checkout yet — 'forge $1' ships with #7557"
+            exit 1
+        fi
+        exec node "$sq_cli" "$@"
+        ;;
+    *) echo "usage: forge status | focus <game> --lanes <N|ids> | unfocus <game> | stop [--now] [reason] | start"; exit 2 ;;
 esac

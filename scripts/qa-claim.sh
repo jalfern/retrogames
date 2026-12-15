@@ -14,6 +14,15 @@ n=${1:-}; node=${2:-}; plan=${3:-}
 repo=jalfern/retrogames
 [ -n "$n" ] && [ -n "$node" ] || { echo "usage: qa-claim.sh <issue> <node> \"<plan>\""; exit 2; }
 
+# #7557: the claim-time squad fence (same gate as forge-claim.sh — lane id
+# matches by name in either namespace). Squad issues go to the squad only;
+# squad lanes go to squad issues only (item-6 fallback excepted). The gate
+# fails open internally; REFUSE exits 1 — pick another item.
+SG=$(node "$(dirname "$0")/squadgate.mjs" "$n" "$node" 2>/dev/null) || SG=""
+case "$SG" in
+  REFUSE*) echo "$SG"; echo "Pick another item."; exit 1 ;;
+esac
+
 # newest live claim on the issue as "<lane-id> <minutes since the newest
 # LIVENESS comment>" (#1234, widened by #3072) liveness = ANY comment in the
 # lane namespace except the explicit releases ("claim dead", "yielding",

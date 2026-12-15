@@ -25,6 +25,7 @@
 // deeper on an unlisted game or stops; it never falls back to a listed one.
 
 import { settledState, listState, namesSettled } from './settled.mjs'
+import { squadMatch, issueSquadSlug, titleSquadSlug } from './squads.mjs'
 
 export const FLAGSHIPS = ['SSX', 'Emberwood', 'COMET DRIFT HD', 'Myst', 'DOUBLE DRAGON', 'R-TYPE']
 
@@ -177,13 +178,16 @@ export function heldGames(buildingQaIssues) {
 // lane currently holds — never touch those games. settled (#7248): parsed
 // scripts/settled.json entries — a listed flagship is skipped (settled AND
 // paused; only a jalfern `steer` overrides, and a steer never rides here).
+// squadGames (#7557): squad slugs — a squad's game declines EVERY stage pick
+// for lanes outside the squad (the fence: no pick, no scout, no polish).
 // Returns { game, gap, index } or null (every gap owned => STOP is finally
 // legal — and so is dry-because-listed).
-export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [], settled = [] } = {}) {
+export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [], settled = [], squadGames = [] } = {}) {
     const held = new Set(buildingQa.map(norm))
     for (const game of FLAGSHIPS) {
         if (held.has(norm(game))) continue
         if (settledState(game, settled)) continue // #7248: Jon's list declines it
+        if (squadGames.some((s) => squadMatch({ label: game }, s))) continue // #7557: the squad owns it
         const gaps = gapsByGame[game] || []
         for (let i = 0; i < gaps.length; i++) {
             if (!ownsGap(qaIssues, game, gaps[i])) return { game, gap: gaps[i], index: i }
@@ -209,17 +213,23 @@ export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [],
 // (the automatic polish pass dies with the list; a player `feedback` bug on a
 // settled game is still claimable feedback, so it keeps the QA lanes off the
 // flagship stage via claimableFeedback above).
-export function qaIdleStage({ issues = [], gapsByGame = {}, settled = [] } = {}) {
+export function qaIdleStage({ issues = [], gapsByGame = {}, settled = [], squadGames = [] } = {}) {
     const lbl = (i, l) => (i.labels || []).includes(l)
     // #3093: `lane:manual` feedback belongs to a hand-run lane (docs/MANUAL-LANE.md) —
     // not claimable QA work, and it must not count as feedback that keeps the QA
     // lanes off flagship stages either.
-    const claimableFeedback = issues.some((i) => lbl(i, 'feedback')
+    // #7557: a squad game's `squad:<game>` feedback routes to the squad — it is
+    // not claimable by a QA lane, and it must not hold the QA lanes off the
+    // flagship stage either. Two carriers: the label, and the game the title
+    // names (an unlabeled player report on a squad game is squad work).
+    const squadIssues = squadGames.map((g) => ({ game: g }))
+    const squadIssue = (i) => squadGames.includes(issueSquadSlug(i)) || titleSquadSlug(i.title, squadIssues) != null
+    const claimableFeedback = issues.some((i) => lbl(i, 'feedback') && !squadIssue(i)
         && !lbl(i, 'building-qa') && !lbl(i, 'waiting-jon') && !lbl(i, 'needs-approval') && !lbl(i, 'lane:manual'))
     if (claimableFeedback) return null
-    const qaIssues = issues.filter((i) => lbl(i, 'feedback') || lbl(i, 'building-qa'))
+    const qaIssues = issues.filter((i) => (lbl(i, 'feedback') || lbl(i, 'building-qa')) && !squadIssue(i))
     const held = heldGames(issues.filter((i) => lbl(i, 'building') || lbl(i, 'building-qa')))
-    return flagshipStage({ gapsByGame, qaIssues, buildingQa: held, settled })
+    return flagshipStage({ gapsByGame, qaIssues, buildingQa: held, settled, squadGames })
 }
 
 // ---- the never-dry rung (#1571) ----------------------------------------
@@ -305,7 +315,7 @@ const dirWords = (dir) => norm(String(dir).replace(/([a-z0-9])([A-Z])/g, '$1 $2'
 // the oldest UNOWNED README gap (gap null + index -1 when the game is only
 // named by feedback and its gap list is empty), or null when nothing on the
 // shelf is weak enough to matter (every score 0 — only then is STOP legal).
-export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled = [] } = {}) {
+export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled = [], squadGames = [] } = {}) {
     const held = new Set(heldDirs.map(norm))
     let best = null
     for (const g of games) {
@@ -316,6 +326,9 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
         // never-dry rung in BOTH states — every name form it carries (label,
         // raw dir, spaced dir words) is checked against the list.
         if (listState([g.label, g.dir, dirWords(g.dir)], settled)) continue
+        // #7557: a squad's game declines the never-dry rung for lanes outside
+        // the squad — the squad ships the game's plan, not the shelf's weakest.
+        if (squadGames.some((s) => squadMatch(g, s))) continue
         // #4142: ownership ORs the game's name variants (label / camel-split /
         // raw dir). Before this fix `name` was all ownsGap ever saw; once labels
         // parse (#4142 fix A), an issue that owned the gap by dir-form reference
@@ -467,7 +480,7 @@ export const SCOUT_ORDER = (() => {
     return out
 })()
 
-export function scoutStage({ games = [], heldDirs = [], settled = [], scoutLog = {} } = {}) {
+export function scoutStage({ games = [], heldDirs = [], settled = [], scoutLog = {}, squadGames = [] } = {}) {
     const held = new Set(heldDirs.map(norm))
     // -1 = never scouted (or an unreadable entry): older than any real
     // timestamp, and -1 - -1 = 0 keeps the comparator total (a -Infinity
@@ -478,11 +491,13 @@ export function scoutStage({ games = [], heldDirs = [], settled = [], scoutLog =
         return Number.isFinite(t) ? t : -1
     }
     // A candidate is scoutable when no lane is inside it, it is not a demo,
-    // and Jon's list does not decline it (#7248 — every name form it
-    // carries, same law as weakestStage).
+    // Jon's list does not decline it (#7248 — every name form it carries,
+    // same law as weakestStage), and no squad owns it (#7557 — a squad's
+    // game is scouted by the squad, never by a lane outside the fence).
     const scoutable = (g) => !held.has(norm(g.dir))
         && !/^demos?\b/i.test(g.label || dirWords(g.dir))
         && !listState([g.label, g.dir, dirWords(g.dir)], settled)
+        && !squadGames.some((s) => squadMatch(g, s))
     const tier1 = []
     const taken = new Set()
     for (const w of SCOUT_ORDER) {
