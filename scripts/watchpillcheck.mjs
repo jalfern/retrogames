@@ -126,6 +126,15 @@ const REQUIRED_INSET = { top: 'sat', right: 'sar', bottom: 'sab', left: 'sal' }
 // ride. The exemption is pinned positively (dock + --sar must be present) so it
 // can never rot into a silent hole.
 const DOCKED = ['Zork']
+// #7754: a HUDDOCKED pill sits IN FLOW inside the game's HUD column — not a
+// float at a fixed top — because the HUD's own height is unbounded (Emberwood's
+// secret shop sells repeatable heart containers, so the heart row wraps at ≥12
+// hearts and no fixed rem anchor can honestly clear it). Exemption pinned
+// positively, Zork-style: the WatchButton must be provably INSIDE the left
+// column's div walk, the column keeps its 220px cap, the dock wrapper rides
+// `mt-2 w-fit`, and the strip's own top must ride --sat — dropping any part
+// lands in the failed branch, never a silent hole.
+const HUDDOCKED = ['Emberwood']
 // #3960: a CORRIDOR pill docks between the portrait-stacked pad clusters at
 // short landscape heights (centred, bottom-anchored on --sab). Exemption pinned
 // positively — corridor marker + centred transform + --sab-carrying bottom must
@@ -178,6 +187,38 @@ for (const g of games) {
         rep.check(`${g}: corridor pill centres the pad gap and rides --sab (#3960)`,
             /transform: 'translateX\(-50%\)'/.test(src)
             && /bottom: 'calc\(2rem \+ var\(--sab, 0px\)\)'/.test(src))
+        continue
+    }
+    if (HUDDOCKED.includes(g)) {
+        // Real containment, Zork-style div walk: the pill must sit INSIDE the
+        // left HUD column — count nested divs from the column's open tag to its
+        // matching close. The strip's top rides --sat, the column keeps its
+        // 220px cap, and the dock wrapper is `mt-2 w-fit` (no wider than the
+        // pill). The generic loop's checks are structural here: the pill is in
+        // flow under the chrome band (the strip's own top), inside the strip's
+        // bounds, and cannot reach the right-anchored PAUSE/PADS columns.
+        const open = src.indexOf('<div data-hud="left"')
+        const pill = open !== -1 ? src.indexOf('<WatchButton on=', open) : -1
+        let close = -1
+        if (open !== -1 && pill !== -1) {
+            let depth = 0, i = open
+            while (i < src.length) {
+                const nextOpen = src.indexOf('<div', i)
+                const nextClose = src.indexOf('</div>', i)
+                if (nextClose === -1) break
+                if (nextOpen !== -1 && nextOpen < nextClose) { depth++; i = nextOpen + 4 }
+                else { depth--; i = nextClose + 6
+                    if (depth === 0) { close = nextClose + 6; break } }
+            }
+        }
+        const strip = src.split('\n').find((l) => l.includes('data-hud="strip"')) || ''
+        const stripTop = OFF(strip, 'top')
+        rep.check(`${g}: pill huddle-docks in flow inside the left HUD column (#7754)`,
+            open !== -1 && pill !== -1 && close !== -1 && pill > open && pill < close &&
+            src.includes('data-hud="left" className="max-w-[220px]"') &&
+            src.includes('className="mt-2 w-fit" data-hud="watch"') &&
+            Boolean(stripTop) && stripTop.has === 'sat')
+        rep.info(`${g} ok (hud-docked)`, `${vpSummary()}`)
         continue
     }
     const i = src.search(PILL_USE)
@@ -464,6 +505,55 @@ for (const vp of VPS) {
     if (hud.x + hud.w > pill.x && vertGap < bzWorst) bzWorst = vertGap
 }
 rep.check(`BeeZee score keeps ≥4px off the pill everywhere (worst ${bzWorst.toFixed(1)}px)`, bzWorst >= 4)
+
+// ---- Emberwood #7754 — in-flow pill dock + toast clears the WRAPPED HUD ----------
+// The pill's old 7.9rem float sat on the item row's wrapped second line at
+// 390px, and the toast's class-only top was dead — WatchToast's inline
+// `top: calc(8rem...)` default beats a Tailwind class (inline style beats
+// class), so in watch mode the toast rendered at 8rem, ON the pill row ("the
+// takeover pill + TAKE button pile"). The pill now docks in flow inside the
+// left column (HUDDOCKED branch above); this section re-derives the toast's
+// clearance over the wrapped envelope at every viewport:
+//   left column (wrap-worst): strip 78.4 + 2 heart rows 2×16 + mt-1 4 + 2
+//     ember lines 2×17.5 = 149.4  (17 hearts never fit the 220px column:
+//     17×20 = 340 — the wrap is structural, not a narrow-viewport fluke)
+//   pill dock row: 149.4 + mt-2 8 → 157.4, + 44 pill → 201.4
+//   right column (generous worst): 78.4 + room name wrapped to 2×20 at the
+//     375px flex-shrink + vents/5 flag rows 6×16 = 214.4
+// Toast at 13.75rem = 220 clears the pill row by 18.6 (≥ GAP) and the right
+// column by 5.6 (≥ 4). The toast is centre-band, so it overlaps both columns
+// horizontally at every viewport — the vertical gap IS the clearance law. The
+// message box (bottom-24) is NOT modeled: house precedent (no toast section
+// here models it), and in se-landscape the band between HUD bottom and message
+// box is empty for any toast that clears the HUD.
+const ewIdx = read('../src/games/Emberwood/index.jsx')
+const EW_STRIP = 4.9 * REM
+const EW_HEART_ROW = 16, EW_LINE = 17.5, EW_XS = 16
+const EW_LEFT_BOTTOM = EW_STRIP + 2 * EW_HEART_ROW + 4 + 2 * EW_LINE      // 149.4
+const EW_PILL_BOTTOM = EW_LEFT_BOTTOM + 8 + PILL_H                        // 201.4 (mt-2 + pill)
+const EW_RIGHT_BOTTOM = EW_STRIP + 40 + 6 * EW_XS                         // 214.4
+rep.check('pin: Emberwood dock is mt-2 w-fit under the ember row, old 7.9rem float gone (#7754)',
+    ewIdx.includes('className="mt-2 w-fit" data-hud="watch"') && !ewIdx.includes("top: 'calc(7.9rem"))
+const ewToastTop = (ewIdx.match(/<WatchToast[^>]*?style=\{\{[^}]*top: 'calc\(([\d.]+)rem \+ var\(--sat, 0px\)\)'/) || [])[1]
+rep.check('pin: Emberwood toast top rides the style prop, not a dead class (#7754)', Boolean(ewToastTop))
+let ewWorstPill = Infinity, ewWorstRight = Infinity, ewWorstLeft = Infinity
+for (const vp of VPS) {
+    if (!ewToastTop) continue // the pin above is the red; nothing to model
+    const y = parseFloat(ewToastTop) * REM // sat-free: every layer rides the same --sat
+    const pillGap = y - EW_PILL_BOTTOM
+    const rightGap = y - EW_RIGHT_BOTTOM
+    const leftGap = y - EW_LEFT_BOTTOM
+    if (pillGap < ewWorstPill) ewWorstPill = pillGap
+    if (rightGap < ewWorstRight) ewWorstRight = rightGap
+    if (leftGap < ewWorstLeft) ewWorstLeft = leftGap
+    if (pillGap < GAP) rep.check(`Emberwood toast clears the pill dock row on ${vp.name}`, false, `gap ${pillGap.toFixed(1)}px < ${GAP}`)
+    if (rightGap < 4) rep.check(`Emberwood toast clears the room column on ${vp.name}`, false, `gap ${rightGap.toFixed(1)}px < 4`)
+    if (leftGap < 4) rep.check(`Emberwood toast clears the heart column on ${vp.name}`, false, `gap ${leftGap.toFixed(1)}px < 4`)
+}
+const ewGap = (v) => (Number.isFinite(v) ? v.toFixed(1) : 'n/a') + 'px'
+rep.check(`Emberwood toast keeps ≥${GAP}px off the pill dock row everywhere (worst ${ewGap(ewWorstPill)})`, ewWorstPill >= GAP)
+rep.check(`Emberwood toast keeps ≥4px off the wrapped HUD columns everywhere (worst right ${ewGap(ewWorstRight)}, left ${ewGap(ewWorstLeft)})`,
+    ewWorstRight >= 4 && ewWorstLeft >= 4)
 
 // ---- PickRush #4042 — fuse chip centred; nothing game-inked under the pill ----------
 // The fuse box + REC beacon sat in the canvas top-right corner, and the docked
