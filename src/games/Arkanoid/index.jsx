@@ -471,11 +471,15 @@ const ArkanoidGame = () => {
             // into the field. Drawn BEFORE the pillars so their caps run through the
             // corners and the four rails join into one enclosure; the in-canvas score
             // and round tag seat on it like a machine's status bar below.
+            // #7674 gap 2: the whole enclosure was toned one stop down (linear-light
+            // halved per channel, back to sRGB — #7a1f4f→#5a1b3b, #241236→#1e122a,
+            // #b34a7d→#82375b) so bricks out-read the frame and the ball stays the
+            // brightest thing on screen; HUD text keeps its contrast on the rail.
             const cg = ctx.createLinearGradient(0, 0, 0, CFG.ceilY)
-            cg.addColorStop(0, '#7a1f4f'); cg.addColorStop(1, '#241236')
+            cg.addColorStop(0, '#5a1b3b'); cg.addColorStop(1, '#1e122a')
             ctx.fillStyle = cg
             ctx.fillRect(0, 0, W, CFG.ceilY)
-            ctx.fillStyle = '#b34a7d'
+            ctx.fillStyle = '#82375b'
             ctx.fillRect(0, CFG.ceilY - 2, W, 2)
             ctx.fillStyle = 'rgba(0,0,0,0.5)'
             for (let x = 2; x < W - 4; x += 7) ctx.fillRect(x, 2, 1, 4)
@@ -483,19 +487,19 @@ const ArkanoidGame = () => {
             ctx.fillRect(0, CFG.ceilY, W, 2)
 
             const wg = ctx.createLinearGradient(0, 0, CFG.wallX, 0)
-            wg.addColorStop(0, '#7a1f4f'); wg.addColorStop(1, '#241236')
+            wg.addColorStop(0, '#5a1b3b'); wg.addColorStop(1, '#1e122a')
             ctx.fillStyle = wg
             ctx.fillRect(0, 0, CFG.wallX, H)
             // ridged inner edge: a lit cap + notched ridges, inside edge dark seam
-            ctx.fillStyle = '#b34a7d'
+            ctx.fillStyle = '#82375b'
             ctx.fillRect(CFG.wallX - 2, 0, 2, H)
             ctx.fillStyle = 'rgba(0,0,0,0.5)'
             for (let y = 2; y < H; y += 7) ctx.fillRect(2, y, 4, 1)
             const wg2 = ctx.createLinearGradient(W - CFG.wallX, 0, W, 0)
-            wg2.addColorStop(0, '#241236'); wg2.addColorStop(1, '#7a1f4f')
+            wg2.addColorStop(0, '#1e122a'); wg2.addColorStop(1, '#5a1b3b')
             ctx.fillStyle = wg2
             ctx.fillRect(W - CFG.wallX, 0, CFG.wallX, H)
-            ctx.fillStyle = '#b34a7d'
+            ctx.fillStyle = '#82375b'
             ctx.fillRect(W - CFG.wallX, 0, 2, H)
             ctx.fillStyle = 'rgba(0,0,0,0.5)'
             for (let y = 2; y < H; y += 7) ctx.fillRect(W - 6, y, 4, 1)
@@ -533,7 +537,7 @@ const ArkanoidGame = () => {
                 }
             }
             // bolts where the plank meets the walls
-            ctx.fillStyle = '#b34a7d'
+            ctx.fillStyle = '#82375b'
             ctx.fillRect(CFG.wallX, FLOOR_Y + 7, 2, 2)
             ctx.fillRect(W - CFG.wallX - 2, FLOOR_Y + 7, 2, 2)
 
