@@ -52,6 +52,13 @@ export const SFX = {
         { k: 'sweep', f0: 300, f1: 820, d: 0.1, w: 'sawtooth', v: 0.06 },
         { k: 'noise', d: 0.04, v: 0.05 },
     ],
+    // the dagger leaves the hand: a short, bright shing — higher and thinner
+    // than the axe's whiff; one heart's worth of steel, spent in a moment
+    dagger: [
+        { k: 'sweep', f0: 1400, f1: 2600, d: 0.07, w: 'triangle', v: 0.05 },
+        { k: 'tone', f: 2093, d: 0.04, w: 'square', v: 0.03 },
+        { k: 'noise', d: 0.03, v: 0.04 },
+    ],
     // the axe lands: a steel clink
     axegone: [
         { k: 'tone', f: 1240, d: 0.04, w: 'square', v: 0.06 },

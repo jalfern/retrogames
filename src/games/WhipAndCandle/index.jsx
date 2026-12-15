@@ -125,6 +125,8 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx('knightdead')
                 } else if (e.t === 'throw') {
                     if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'throw')
+                } else if (e.t === 'dagger') {
+                    if (audible) playSfx('dagger')
                 } else if (e.t === 'axegone') {
                     if (audible) playSfx('axegone')
                 } else if (e.t === 'stair') {

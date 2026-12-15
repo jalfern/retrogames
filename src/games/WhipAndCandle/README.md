@@ -1,4 +1,4 @@
-# WHIP & CANDLE (#7415, slice 2)
+# WHIP & CANDLE (#7415, slices 1–4)
 
 **Graymount Keep**, two halls deep. You are the last Vigil-keeper; the
 bonewright lit the keep's candles for itself in the Gate Hall, and the Iron
@@ -44,7 +44,9 @@ not from its siblings:
   cannot walk while wound up, and the release commits. Charge glows by tier
   (leather → gold → violet) so the timing is readable without the HUD.
 - **The heart is ammo, not a heal** — banked hearts are score and the keep's
-  economy; HP only ever goes down until a life is spent. A drop is room-
+  economy; HP only ever goes down until a life is spent. ↓+A spends one of
+  them as a thrown dagger (1 damage, flat at `DAGGER_VX`, one hall deep). A
+  drop is room-
   locked: a heart left behind waits in its hall (`h.room === gs.room`), the
   check pins both halves.
 - **The rooms**: Gate Hall (candle, ledge, bonewright) and Vigil Hall (stair
@@ -90,23 +92,27 @@ not from its siblings:
 | --- | --- |
 | ← → | walk (no air control — commit before you jump); hold at a hall's edge to descend / return |
 | ↑ / ↓ | climb / descend the stair strip (edge-press to mount) |
+| ↓ (on the floor) | crouch — planted, no walking; the descend gate needs you standing |
 | SPACE / A | whip — tap to lash, **hold to charge** (3 tiers) |
+| ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc); at 0 hearts this is the crouch-whip, normal charge tiers |
 | X / B | jump (onto the ledge where the bonewright stands) |
 | ? | pause + rules |
 
-## Honest gaps (slice 2)
+## Honest gaps (after slice 4)
 
 This is two halls, not the keep. What Castlevania has that this slice does
 **not**:
 
 - **Hourglass / bonus stage** — no timing bonus, no bonus stage; the
   torch-clock still only counts down.
-- **Sub-weapons** — the heart is banked ammo but no dagger/axe/throwing
-  weapon is fireable yet; the whip is the only verb.
+- **Sub-weapon variety** — the dagger is the only thrown steel; the axe is
+  the foe's weapon, not yours. No double/triple heart shot, no boomerang
+  cross, no stopwatch.
 - **Multi-form boss** — the Iron Knight is one tougher foe with two arcs,
   not the final form. No Dracula, no hidden weak point, no throne room below
   the Vigil Hall.
-- **Crouch** — ↓ is stairs-only; there is no crouch-whip yet.
+- **Crouch-whip charge from the crouch** — ↓+A at 0 hearts stands you up
+  into the normal charge pose rather than lashing from the squat.
 - **Deeper keep** — two halls is the graph's first edge; the classic's
   corridor of optional rooms (the bone-pillar maze, the clock room) is still
   ahead.

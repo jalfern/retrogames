@@ -7,7 +7,7 @@
 
 import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
-    GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS,
+    GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -356,6 +356,26 @@ function drawKeeper(g, p, tick) {
         return
     }
 
+    if (t === 'crouch') {
+        // the crouch: knees folded, body planted low, coil held at the hip
+        px(-6, -7, 5, 5, TUNIC_D)                // folded thighs
+        px(1, -7, 5, 5, TUNIC_D)
+        px(-6, -3, 5, 3, BOOT); px(1, -3, 5, 3, BOOT)
+        px(-6, -14, 12, 8, TUNIC)                // torso, low
+        px(-6, -8, 12, 2, BELT)
+        px(-6, -14, 12, 2, '#5a6ed0')            // shoulder highlight
+        px(-4, -20, 8, 6, SKIN)                  // head, low
+        px(-5, -21, 9, 3, HAIR)
+        px(-5, -19, 2, 3, HAIR)
+        px(2, -17, 2, 1, '#1a1424')              // eye
+        px(5, -12, 3, 5, SKIN)                   // front arm, hand on the hip
+        g.fillStyle = WHIP                       // the coil, ready to throw
+        g.fillRect(6, -7, 2, 4)
+        g.fillRect(5, -3, 4, 2)
+        g.restore()
+        return
+    }
+
     // legs
     if (t === 'air') {
         px(-5, -8, 4, 6, TUNIC_D); px(1, -10, 4, 8, TUNIC_D)
@@ -365,6 +385,9 @@ function drawKeeper(g, p, tick) {
         px(-5 + sw[0], -8 + sw[1], 4, 8 - Math.max(0, sw[1]), TUNIC_D)
         px(1 + sw[2], -8 + sw[3], 4, 8 - Math.max(0, sw[3]), TUNIC_D)
         px(-5 + sw[0], -2, 5, 2, BOOT); px(1 + sw[2], -2, 5, 2, BOOT)
+    } else if (t === 'throw') {
+        px(-6, -8, 4, 8, TUNIC_D); px(2, -8, 5, 8, TUNIC_D)   // wide brace
+        px(-7, -2, 5, 2, BOOT); px(2, -2, 6, 2, BOOT)
     } else {
         px(-5, -8, 4, 8, TUNIC_D); px(1, -8, 4, 8, TUNIC_D)
         px(-6, -2, 5, 2, BOOT); px(1, -2, 5, 2, BOOT)
@@ -409,6 +432,18 @@ function drawKeeper(g, p, tick) {
         if (prog > 0.75) {                    // crack tip
             g.fillStyle = '#f8f8f8'
             g.fillRect(6 + reach, shoulderY - 2, 3, 5)
+        }
+    } else if (t === 'throw') {
+        // the hurl: body-locked; arm winds back over the first third, then
+        // drives forward — the dagger is already its own sprite in flight
+        const prog = Math.min(1, p.stateT / THROW_TICKS)
+        if (prog < 0.35) {
+            px(-9, shoulderY, 4, 3, SKIN)        // arm wound back
+            px(4, shoulderY, 3, 4, SKIN)
+        } else {
+            px(4, shoulderY - 2, 6, 3, SKIN)     // the drive, arm extended
+            g.fillStyle = WHIP                   // coil kicks up on the back
+            g.fillRect(-9, shoulderY - 5, 3, 3)
         }
     } else if (t === 'hurt') {
         px(-8, shoulderY - 2, 5, 3, SKIN)    // arms thrown back
@@ -655,6 +690,30 @@ function drawAxes(g, gs) {
     }
 }
 
+// ── the keeper's steel ─────────────────────────────────────────────────────
+// A dagger in flight: flat, fast, no arc — a hilt, a crossguard, and a
+// straight blade pointing where it travels. One heart bought this throw.
+function drawDaggers(g, gs) {
+    for (const d of gs.daggers) {
+        g.save()
+        g.translate(Math.round(d.x), Math.round(d.y))
+        if (d.vx < 0) g.scale(-1, 1)
+        g.fillStyle = BOOT                          // grip
+        g.fillRect(-6, -1, 3, 2)
+        g.fillStyle = BELT                          // crossguard
+        g.fillRect(-3, -2, 1, 4)
+        g.fillStyle = AXE_W                         // blade steel
+        g.fillRect(-2, -1, 6, 2)
+        g.fillStyle = '#8888a0'
+        g.fillRect(4, -1, 2, 1)                     // tip catches less light
+        g.globalAlpha = 0.4                         // the whiff of speed
+        g.fillStyle = AXE_W
+        g.fillRect(-10, 0, 4, 1)
+        g.globalAlpha = 1
+        g.restore()
+    }
+}
+
 // ── the world frame ────────────────────────────────────────────────────────
 export function paintWorld(ctx, gs, tick) {
     const room1 = gs.room === 1
@@ -672,6 +731,7 @@ export function paintWorld(ctx, gs, tick) {
     }
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
     drawAxes(ctx, gs)
+    drawDaggers(ctx, gs)
     drawKeeper(ctx, gs.player, tick)
 
     // the descent: the world holds its breath under a fade — dark in, dark
