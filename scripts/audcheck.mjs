@@ -26,6 +26,7 @@ try {
         channel: process.env.SHOT_CHANNEL || 'chrome',
         headless: true,
         args: [
+            '--mute-audio',
             '--autoplay-policy=no-user-gesture-required',
             ...(process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
         ],

@@ -22,7 +22,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if
 const browser = await chromium.launchPersistentContext(resolve(process.env.TMPDIR || '/tmp', 'skywardroom-profile'), {
     executablePath: CHROME,
     viewport: { width: 1280, height: 800 },
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
+    args: ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
         '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
 })
 const mk = async (name, url) => {

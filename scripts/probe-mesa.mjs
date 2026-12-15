@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core'
 const URL = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd?gl=webgl2`
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-background-timer-throttling'] })
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-background-timer-throttling'] })
 const page = await browser.newPage({ viewport: { width: 840, height: 420 }, deviceScaleFactor: 2 })
 page.on('pageerror', (e) => console.log('[pageerror]', e.message))
 await page.goto(URL, { waitUntil: 'load' })

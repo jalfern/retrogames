@@ -266,7 +266,7 @@ async function footerYield(engine, label) {
 
 let haveChromium = true, haveWebkit = true
 try { await chromium.launch(launchOpts(chromium)).then((b) => b.close()) } catch { haveChromium = false }
-try { await webkit.launch({ timeout: 30000 }).then((b) => b.close()) } catch { haveWebkit = false }
+try { const b = quietBrowser(await webkit.launch({ timeout: 30000 })); await b.close() } catch { haveWebkit = false }
 if (haveChromium) await sweep(chromium, 'chrome')
 else skip('chromium will not launch on this box')
 if (haveWebkit) await sweep(webkit, 'webkit')
