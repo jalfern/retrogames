@@ -25,6 +25,7 @@
     "cornerprobe": "node scripts/cornerprobe.mjs",
     "preview": "vite preview",
     "shot": "node scripts/shot.mjs",
+    "contactsheet": "node scripts/contactsheet.mjs",
     "filmstrip": "node scripts/filmstrip.mjs",
     "filmstripcheck": "node scripts/filmstripcheck.mjs",
     "portraitsweep": "node scripts/portraitsweep.mjs",
