@@ -236,6 +236,13 @@ const SimCityMinGame = () => {
             ctx.fillRect(px, py, TILE, 1)
             ctx.fillRect(px, py, 1, TILE)
         }
+        // #7743: does this cell carry the grid (road or plant)? The road's
+        // centerline follows the street's own axis with it.
+        const conductsRoad = (x, y) => {
+            if (x < 0 || y < 0 || x >= W || y >= H) return false
+            const t = gs.grid[y * W + x].t
+            return t === T.ROAD || t === T.PLANT
+        }
         const drawCell = (x, y, c, tk, lit, smolder) => {
             const px = x * TILE, py = y * TILE
             if (c.t === T.WATER) {
@@ -363,8 +370,22 @@ const SimCityMinGame = () => {
             }
             if (c.t === T.ROAD) {
                 ctx.fillStyle = '#3b3b45'; ctx.fillRect(px, py, TILE, TILE)
-                ctx.fillStyle = lit ? '#6f6a3a' : '#54545e'
-                ctx.fillRect(px + TILE / 2 - 1, py + 2, 2, 6); ctx.fillRect(px + TILE / 2 - 1, py + TILE - 8, 2, 6)
+                // #7743 the centerline IS the duct: power riding the road graph
+                // finally reads. The dash runs along the street's own axis (a
+                // horizontal street wore vertical ticks before), and carries the
+                // grid's state — dead road a dark slate dash, lit road warm
+                // brass. Same 2px register, era palette, zero motion.
+                const nh = conductsRoad(x - 1, y) || conductsRoad(x + 1, y)
+                const nv = conductsRoad(x, y - 1) || conductsRoad(x, y + 1)
+                ctx.fillStyle = lit ? '#c9a83c' : '#4b4b55'
+                if (nh && !nv) {
+                    ctx.fillRect(px + 2, py + TILE / 2 - 1, 7, 2); ctx.fillRect(px + TILE - 9, py + TILE / 2 - 1, 7, 2)
+                } else if (nv && !nh) {
+                    ctx.fillRect(px + TILE / 2 - 1, py + 2, 2, 7); ctx.fillRect(px + TILE / 2 - 1, py + TILE - 9, 2, 7)
+                } else {
+                    ctx.fillRect(px + TILE / 2 - 1, py + 2, 2, 6); ctx.fillRect(px + TILE / 2 - 1, py + TILE - 8, 2, 6)
+                    if (nh) { ctx.fillRect(px + 2, py + TILE / 2 - 1, 7, 2); ctx.fillRect(px + TILE - 9, py + TILE / 2 - 1, 7, 2) }
+                }
             } else if (c.t === T.PARK) {
                 ctx.fillStyle = '#2c6b3a'; ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6)
                 ctx.fillStyle = '#57c95e'; ctx.fillRect(px + 8, py + 6, 8, 10)
@@ -463,15 +484,20 @@ const SimCityMinGame = () => {
                 ctx.fillRect(px + 15, t2, 7, h2)
                 ctx.fillStyle = 'rgba(0,0,0,0.30)'
                 ctx.fillRect(px + 11, t1, 1, h); ctx.fillRect(px + 21, t2, 1, h2)
-                // floors every 4 px + seeded lit cells — no two blocks twin
+                // floors every 4 px + seeded lit cells — no two blocks twin.
+                // #7743: the lights ride the grid — an unpowered lot keeps its
+                // windows dark, so a dead district stops reading as a lit one.
+                // c.lit is the sim's own per-lot power flag (yearTick), not the
+                // roads-only `lit` param this tile is drawn with.
                 const LIT = ['#ffe9a6', '#ffcf6b']
+                const WIN = c.lit ? LIT : ['#20262e', '#1b2129']
                 for (let k = 0; k * 4 + 5 <= h; k++) {
                     ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + 5, t1 + 3 + k * 4, 7, 1)
-                    if (tileRand(x, y, 20 + k) % 3) { ctx.fillStyle = LIT[(x + y + k) % 2]; ctx.fillRect(px + 6, t1 + 1 + k * 4, 2, 2) }
+                    if (tileRand(x, y, 20 + k) % 3) { ctx.fillStyle = WIN[(x + y + k) % 2]; ctx.fillRect(px + 6, t1 + 1 + k * 4, 2, 2) }
                 }
                 for (let k = 0; k * 4 + 5 <= h2; k++) {
                     ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + 15, t2 + 3 + k * 4, 7, 1)
-                    if (tileRand(x, y, 30 + k) % 3) { ctx.fillStyle = LIT[(x + y + k + 1) % 2]; ctx.fillRect(px + 16, t2 + 1 + k * 4, 2, 2) }
+                    if (tileRand(x, y, 30 + k) % 3) { ctx.fillStyle = WIN[(x + y + k + 1) % 2]; ctx.fillRect(px + 16, t2 + 1 + k * 4, 2, 2) }
                 }
             }
             // #6081 standing water: a drowned lot keeps the river's own pixel
