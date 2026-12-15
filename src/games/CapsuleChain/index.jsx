@@ -25,6 +25,11 @@ import { paintWorld, paintHud, camXOf } from './art.js'
 
 const SIM_MS = FIXED_DT
 
+const capsuleCount = (...caps) => {
+    const n = caps.filter((c) => c.taken).length
+    return n === 0 ? 'whole' : n === caps.length ? 'all taken' : `${n} taken`
+}
+
 const CapsuleChainGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -54,11 +59,12 @@ const CapsuleChainGame = () => {
         let demo = null
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
-        let keys = { up: false, down: false, left: false, right: false, a: false, b: false }
-        // the speed tap is an EDGE — a quick tap can land between two sim
-        // steps (a slow box runs long frames); latch one pending tap so the
-        // step always sees it. Held keys ride keys.b as before.
+        let keys = { up: false, down: false, left: false, right: false, a: false, b: false, c: false }
+        // the speed tap and the bomb tap are EDGES — a quick tap can land
+        // between two sim steps (a slow box runs long frames); latch one
+        // pending tap so the step always sees it. Held keys ride keys.b/c.
         let pendingB = 0
+        let pendingC = 0
         let shake = 0
         let flash = 0
         let popups = []
@@ -96,12 +102,15 @@ const CapsuleChainGame = () => {
             while (s.events.length) {
                 const e = s.events.shift()
                 if (e.t === 'fire') {
-                    burst(e.x + 11, e.y, e.kind === 'missile' ? ['#f8f8f8', '#f8a800'] : ['#f8d800', '#f8f8f8'], 3, 0.6)
+                    const cols = e.kind === 'missile' ? ['#f8f8f8', '#f8a800']
+                        : e.kind === 'beam' ? ['#f8f8f8', '#3ce8f8']
+                        : ['#f8d800', '#f8f8f8']
+                    burst(e.x + 11, e.y, cols, 3, 0.6)
                     // the train fires with the ship — a spark at every pod muzzle
                     if (e.pods) {
                         for (const [px, py] of e.pods) burst(px + 5, py, ['#3ce8f8', '#f8f8f8'], 2, 0.5)
                     }
-                    if (audible) playSfx(e.kind === 'missile' ? 'missile' : 'fire')
+                    if (audible) playSfx(e.kind === 'missile' ? 'missile' : e.kind === 'beam' ? 'beamFire' : 'fire')
                 } else if (e.t === 'speed') {
                     if (audible) playSfx(`speed${e.notch}`)
                 } else if (e.t === 'upgrade') {
@@ -110,10 +119,33 @@ const CapsuleChainGame = () => {
                     if (e.rung === 'pods') {
                         say('ESCORT PODS ONLINE', '#3ce8f8')
                         if (audible) playSfx('podsOn')
+                    } else if (e.rung === 'shield') {
+                        say('SHIELD ONLINE — ONE HIT FOR THE CHAIN', '#3ce8f8')
+                        if (audible) playSfx('shieldOn')
+                    } else if (e.rung === 'beam') {
+                        say('BEAM ONLINE — TWO BOLTS, ONE SWATH', '#f8f8f8')
+                        if (audible) playSfx('beamOn')
                     } else {
                         say('MISSILE ONLINE', '#ffb020')
                         if (audible) playSfx('upgrade')
                     }
+                } else if (e.t === 'shieldPop') {
+                    // the bubble takes the hit — a ring of cyan shards, the
+                    // chain steps back, the ship rides on
+                    burst(e.x, e.y, ['#3ce8f8', '#f8f8f8', '#78d8e8'], 18, 1.4)
+                    shake = Math.max(shake, 6)
+                    flash = Math.max(flash, 4)
+                    rumble(200, 0.7)
+                    say('SHIELD POPPED — CHAIN BACK TO THE TRAIN', '#3ce8f8')
+                    if (audible) playSfx('shieldPop')
+                } else if (e.t === 'bomb') {
+                    // the wipe — a wide white-out ring, the screen shakes, and
+                    // the sim's bombFlash paints the flash itself
+                    burst(e.x, e.y, ['#f8f8f8', '#f8d800', '#ffb020', '#3ce8f8'], 30, 2.2)
+                    shake = Math.max(shake, 12)
+                    rumble(360, 1)
+                    say('BOMB AWAY', '#f8f8f8')
+                    if (audible) playSfx('bomb')
                 } else if (e.t === 'dud') {
                     burst(e.x, e.y, ['#785878', '#f8d800'], 8, 0.8)
                     if (audible) playSfx('dud')
@@ -145,6 +177,8 @@ const CapsuleChainGame = () => {
                     flash = Math.max(flash, 10)
                     rumble(420, 1)
                     if (e.chain === 'pods') say('THE PODS ARE LOST', '#3ce8f8')
+                    else if (e.chain === 'shield') say('THE BUBBLE IS LOST', '#3ce8f8')
+                    else if (e.chain === 'beam') say('THE BEAM IS LOST', '#f8f8f8')
                     if (audible) playSfx('death')
                 } else if (e.t === 'respawn') {
                     burst(e.x, e.y, ['#3ce8f8', '#f8f8f8'], 10, 1)
@@ -172,6 +206,7 @@ const CapsuleChainGame = () => {
             shake = 0
             flash = 0
             pendingB = 0
+            pendingC = 0
             setFinalInfo(null)
             setSc('play')
         }
@@ -237,9 +272,10 @@ const CapsuleChainGame = () => {
                     } else if (screenRef.current === 'play' && gs && !gs.end) {
                         step(gs, {
                             up: keys.up, down: keys.down, left: keys.left, right: keys.right,
-                            a: keys.a, b: keys.b || pendingB > 0,
+                            a: keys.a, b: keys.b || pendingB > 0, c: keys.c || pendingC > 0,
                         })
                         if (pendingB > 0) pendingB--
+                        if (pendingC > 0) pendingC--
                         handleEvents(gs, true)
                         // the train's hum — a quiet bed while the pods ride
                         if (gs.player.pods.length && gs.tick % 45 === 0) playSfx('podhum')
@@ -275,6 +311,7 @@ const CapsuleChainGame = () => {
             else if (code === 'ArrowRight') keys.right = true
             else if (code === 'Space') keys.a = true
             else if (code === 'KeyX') { keys.b = true; pendingB++ }
+            else if (code === 'KeyC') { keys.c = true; pendingC++ }
         }
         const onUp = (e) => {
             if (e.code === 'ArrowUp') keys.up = false
@@ -283,6 +320,7 @@ const CapsuleChainGame = () => {
             else if (e.code === 'ArrowRight') keys.right = false
             else if (e.code === 'Space') keys.a = false
             else if (e.code === 'KeyX') keys.b = false
+            else if (e.code === 'KeyC') keys.c = false
         }
         const onPointer = () => {
             const sc = screenRef.current
@@ -322,7 +360,9 @@ const CapsuleChainGame = () => {
                         x: Math.round(s.player.x), y: Math.round(s.player.y),
                         chain: CHAIN[s.player.chain], pods: s.player.pods.length, notch: s.speedNotch,
                         deaths: s.deaths, score: s.score,
-                        capsule: s.capsule.taken, capsule2: s.capsule2.taken, shrine: s.shrine.alive,
+                        capsule: s.capsule.taken, capsule2: s.capsule2.taken,
+                        capsule3: s.capsule3.taken, capsule4: s.capsule4.taken,
+                        shield: s.shield, bombs: s.bombs, shrine: s.shrine.alive,
                         hash: stateHash(s),
                     }
                 },
@@ -338,20 +378,21 @@ const CapsuleChainGame = () => {
             }
             exposeGame({
                 id: 'capsule-chain',
-                buttons: ['up', 'down', 'left', 'right', 'a', 'b'],
+                buttons: ['up', 'down', 'left', 'right', 'a', 'b', 'c'],
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame()
                     parts = []; popups = []; shake = 0; flash = 0
-                    keys = { up: false, down: false, left: false, right: false, a: false, b: false }
+                    keys = { up: false, down: false, left: false, right: false, a: false, b: false, c: false }
                     pendingB = 0
+                    pendingC = 0
                     setSc('play')
                 },
                 tick: (pad) => {
                     if (!gs || gs.end) return
                     step(gs, {
                         up: !!pad.up, down: !!pad.down, left: !!pad.left, right: !!pad.right,
-                        a: !!pad.a, b: !!pad.b,
+                        a: !!pad.a, b: !!pad.b, c: !!pad.c,
                     })
                     handleEvents(gs, false)
                 },
@@ -360,7 +401,9 @@ const CapsuleChainGame = () => {
                     seed: contractSeed, phase: gs.phase, deaths: gs.deaths,
                     chain: gs.player.chain, pods: gs.player.pods.length, notch: gs.speedNotch,
                     x: Math.round(gs.player.x), y: Math.round(gs.player.y),
-                    capsule: gs.capsule.taken, capsule2: gs.capsule2.taken, shrine: gs.shrine.alive,
+                    capsule: gs.capsule.taken, capsule2: gs.capsule2.taken,
+                    capsule3: gs.capsule3.taken, capsule4: gs.capsule4.taken,
+                    shield: gs.shield, bombs: gs.bombs, shrine: gs.shrine.alive,
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -375,13 +418,16 @@ const CapsuleChainGame = () => {
                     return [
                         `screen ${screenRef.current} · phase ${s.phase} · tick ${s.tick}`,
                         `x ${Math.round(s.player.x)} y ${Math.round(s.player.y)} · chain ${CHAIN[s.player.chain]} · pods ${s.player.pods.length} · notch ${s.speedNotch}`,
-                        `deaths ${s.deaths} · score ${s.score} · capsules ${s.capsule.taken && s.capsule2.taken ? 'both taken' : s.capsule.taken || s.capsule2.taken ? 'one taken' : 'whole'} · shrine ${s.shrine.alive ? `alive (${s.shrine.state})` : 'rubble'}`,
+                        `shield ${s.shield ? 'up' : 'down'} · bombs ${s.bombs}`,
+                        `deaths ${s.deaths} · score ${s.score} · capsules ${capsuleCount(s.capsule, s.capsule2, s.capsule3, s.capsule4)} · shrine ${s.shrine.alive ? `alive (${s.shrine.state})` : 'rubble'}`,
                         `shots ${s.shots.length} · bolts ${s.bolts.length}`,
                     ]
                 },
                 actions: [
-                    { label: 'UPGRADE: MISSILE', run: () => { if (gs) { gs.player.chain = 1; gs.player.pods = []; return 'chain: missile' } return 'no run' } },
+                    { label: 'UPGRADE: MISSILE', run: () => { if (gs) { gs.player.chain = 1; gs.player.pods = []; gs.shield = false; return 'chain: missile' } return 'no run' } },
                     { label: 'ATTACH: PODS', run: () => { if (gs) { gs.player.chain = 2; attachPods(gs); return 'train: 2 pods' } return 'no run' } },
+                    { label: 'RAISE: SHIELD', run: () => { if (gs) { gs.player.chain = 3; gs.shield = true; return 'bubble: up' } return 'no run' } },
+                    { label: 'ARM: BEAM', run: () => { if (gs) { gs.player.chain = 4; gs.shield = false; return 'weapon: beam' } return 'no run' } },
                     { label: 'WARP: GATE', run: () => { if (gs) { gs.player.x = GOAL_X - 8; gs.camX = 3072 - 256; return 'at the gate' } return 'no run' } },
                     { label: 'KILL SHRINE', run: () => { if (gs && gs.shrine.alive) { gs.shrine.alive = false; gs.shrine.hp = 0; gs.score += 300; return 'rubble' } return 'no run' } },
                 ],
@@ -428,13 +474,13 @@ const CapsuleChainGame = () => {
                     <h2 className="text-4xl font-black mb-2 text-yellow-300" style={{ textShadow: '3px 3px 0 #000' }}>REACH CLEAR</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
                     <p className="text-sm text-cyan-300/80 mb-4">{finalInfo.deaths === 0 ? 'not once stripped' : `the reach took you ${finalInfo.deaths} time${finalInfo.deaths === 1 ? '' : 's'}`}</p>
-                    <p className="text-sm text-cyan-100/80 mb-2">the chain goes on — shield, beam</p>
+                    <p className="text-sm text-cyan-100/80 mb-2">the reach holds more — bomb, bubble, beam</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}
 
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'CAPSULE CHAIN')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} />
+            <VirtualControls visible={play && !paused} thirdAction={{ code: 'KeyC', label: 'BOMB' }} />
         </div>
     )
 }

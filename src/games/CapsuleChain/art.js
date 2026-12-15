@@ -11,7 +11,7 @@
 // glow, shot pulse, gate curtain, pod wake flicker.
 
 import {
-    W, H, HUD_H, STAGE_W, CHAIN, NOTCHES,
+    W, H, HUD_H, STAGE_W, CHAIN, NOTCHES, BOMB_START,
     SHRINE_W, SHRINE_EYE_Y, SHRINE_H, GOAL_X,
 } from './sim.js'
 
@@ -99,8 +99,10 @@ export function paintWorld(ctx, gs) {
     // the gate at the end of the reach
     drawGate(ctx, GOAL_X - camX, tick)
 
-    // the capsule
-    if (!gs.capsule.taken) drawCapsule(ctx, gs.capsule.x - camX, gs.capsule.y, tick)
+    // the capsules — all four ride the reach; taken ones are gone
+    for (const cap of [gs.capsule, gs.capsule2, gs.capsule3, gs.capsule4]) {
+        if (!cap.taken) drawCapsule(ctx, cap.x - camX, cap.y, tick)
+    }
 
     // the wayshrine itself
     drawShrine(ctx, gs.shrine, camX, tick)
@@ -129,6 +131,16 @@ export function paintWorld(ctx, gs) {
             ctx.fillRect(bx, b.y - 1, 6, 3)
             ctx.fillStyle = '#c86810'                       // the tip
             ctx.fillRect(bx + 6, b.y - 1, 3, 3)
+        } else if (b.kind === 'beam') {
+            // the beam — a wider cyan dart, white at the leading edge
+            ctx.fillStyle = '#3ce8f8'
+            ctx.fillRect(bx, b.y - 1, 10, 2)
+            ctx.fillStyle = '#f8f8f8'
+            ctx.fillRect(bx + 7, b.y - 1, 3, 2)
+            if (b.pierced) {
+                ctx.fillStyle = 'rgba(60,232,248,0.5)'
+                ctx.fillRect(bx - 3, b.y - 1, 3, 2)
+            }
         } else {
             ctx.fillStyle = '#f8d800'
             ctx.fillRect(bx, b.y - 1, 6, 2)
@@ -146,6 +158,23 @@ export function paintWorld(ctx, gs) {
     const p = gs.player
     if (gs.phase !== 'dying' && !(p.invuln > 0 && (tick % 8) < 4)) {
         drawShip(ctx, { x: p.x - camX, y: p.y }, tick, p.chain)
+    }
+
+    // the shield bubble — rung 3's armor: a breathing cyan ring around the
+    // SKYLARK; it rides even while the hull blinks through invincibility
+    if (gs.shield && gs.phase !== 'dying') {
+        const r = 13 + Math.sin(tick * 0.12)
+        ctx.strokeStyle = 'rgba(60,232,248,0.55)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.arc(p.x - camX + 2, p.y, r, 0, Math.PI * 2); ctx.stroke()
+        ctx.strokeStyle = 'rgba(248,248,248,0.25)'
+        ctx.beginPath(); ctx.arc(p.x - camX + 2, p.y, r - 2, 0, Math.PI * 2); ctx.stroke()
+    }
+
+    // the bomb flash — the sim owns the countdown, this owns the paint
+    if (gs.bombFlash > 0) {
+        ctx.fillStyle = `rgba(248,248,248,${(gs.bombFlash / 20) * 0.45})`
+        ctx.fillRect(0, 0, W, H)
     }
 }
 
@@ -356,6 +385,7 @@ export function paintHud(ctx, gs) {
     ctx.fillText(`SCORE ${String(gs.score).padStart(6, '0')}`, 5, 5)
     ctx.fillStyle = '#f8d800'
     ctx.fillText(`SCORE ${String(gs.score).padStart(6, '0')}`, 4, 4)
+    paintBombs(ctx, gs)
     ctx.fillStyle = '#785878'
     ctx.textAlign = 'right'
     ctx.fillText('AMBER REACH', W - 4, 4)
@@ -410,8 +440,35 @@ export function paintHud(ctx, gs) {
         ctx.fillRect(cx + 1, y + 6, 50, 11)
         ctx.fillStyle = '#f8f8f8'
         ctx.fillText('MISSILE', cx + 6, y + 8)
+    } else if (rung === 'shield') {
+        ctx.fillStyle = '#1a4a56'
+        ctx.fillRect(cx + 1, y + 6, 50, 11)
+        ctx.fillStyle = '#3ce8f8'
+        ctx.fillText('SHIELD', cx + 4, y + 8)
+    } else if (rung === 'beam') {
+        ctx.fillStyle = '#2a5a6a'
+        ctx.fillRect(cx + 1, y + 6, 50, 11)
+        ctx.fillStyle = '#f8f8f8'
+        ctx.fillText('BEAM', cx + 10, y + 8)
     } else {
         ctx.fillStyle = '#b8c8d8'
         ctx.fillText('GUN', cx + 14, y + 8)
+    }
+
+}
+
+// The bomb pips ride the TOP strip beside the score, not the bottom row:
+// the bottom row already carries the speed bar, its notch name (CRUISE
+// reaches x~178) and the chain chip, and a bomb row down there collides
+// with the notch name. Top strip: score ends ~x62, AMBER REACH starts
+// ~x199 — the loadout sits clean in between.
+function paintBombs(ctx, gs) {
+    ctx.fillStyle = '#0a0618'
+    ctx.fillText('BOMB', 71, 5)
+    ctx.fillStyle = '#f8f8f8'
+    ctx.fillText('BOMB', 70, 4)
+    for (let i = 0; i < BOMB_START; i++) {
+        ctx.fillStyle = i < gs.bombs ? '#f8d800' : '#2a1a3a'
+        ctx.fillRect(102 + i * 7, 5, 5, 6)
     }
 }
