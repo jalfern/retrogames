@@ -12,8 +12,10 @@ checker with top-left bevel and family-tinted flecks; 16x22 cooks, four walk
 frames, ink-outlined with a shadow that stays on the floor under the step.
 
 Palette/light: brick red `#bf4130` / cream `#ecdcae` floor under flat tungsten;
-steel blue-grey equipment row; maroon HUD band; accents only in fire yellow,
-water blue and ticket paper. One bevel direction everywhere: lit top-left.
+lightened steel blue-grey equipment row with a 1 px ink separating edge where
+the maroon band ends on the cabinets, steel-rimmed cooktops; the pass counter
+carries plate stacks and clipped slips at fixed columns; accents only in fire
+yellow, water blue and ticket paper. One bevel direction everywhere: lit top-left.
 
 Real care: the cooks — silhouette, apron seat colour, walk bob, grounded shadow.
 

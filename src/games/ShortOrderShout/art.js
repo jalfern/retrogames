@@ -35,7 +35,7 @@ const PAL = {
     fire1: '#f8d038', fire2: '#f07820', fire3: '#c83018',
     water: '#48a8e0', tomato: '#e03028', bun: '#d8a050', patty: '#8a4828',
     pattyC: '#5c2c14', potato: '#c89858', soup: '#e8c050', char: '#2a2228',
-    equip: '#4a555e', equipHi: '#7e929c', equipLo: '#2e373e', // stainless line cabinets (#5369)
+    equip: '#66747e', equipHi: '#9cb0ba', equipLo: '#3e4a52', // stainless line cabinets (#5369, lightened #7680)
 }
 
 function mk(w, h) {
@@ -50,6 +50,7 @@ function mk(w, h) {
 // seams and kick plate, so the station row reads as one run of diner equipment
 // instead of fragments on the wall. Stations and the wall gaps all draw this.
 function cabinet(g) {
+    g.fillStyle = PAL.ink; g.fillRect(0, 4, TILE, 1) // separating edge: the maroon band ends crisply on the steel (#7680)
     g.fillStyle = PAL.equip; g.fillRect(0, 5, TILE, TILE - 5)
     g.fillStyle = PAL.equipHi; g.fillRect(0, 5, TILE, 2)
     g.fillStyle = PAL.equipLo; g.fillRect(0, 7, TILE, 1)
@@ -140,6 +141,29 @@ function build() {
         g.fillStyle = PAL.chromeLo; g.fillRect(0, TILE - 2, TILE, 2) // chrome foot
     }
 
+    // --- pass props (#7680 gap 2): plate stacks and clipped slips waiting on
+    // the counter. Drawn over the counter row at fixed columns by index.jsx so
+    // the pass reads as a pass; no sim state, and actors draw after them so
+    // cooks still pass in front.
+    S.plateStack = (function () {
+        const [c, g] = mk(12, 10)
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 8, 12, 2) // contact shadow on the slab
+        for (const [y, w, x] of [[6, 10, 1], [4, 11, 0], [2, 10, 1]]) {
+            g.fillStyle = PAL.paper; g.fillRect(x, y, w, 2)
+            g.fillStyle = y === 2 ? PAL.steelHi : PAL.chromeLo
+            g.fillRect(x, y, w, 1) // rim catch-light on each plate
+        }
+        return c
+    })()
+    S.ticketClip = (function () {
+        const [c, g] = mk(8, 10)
+        g.fillStyle = PAL.chromeLo; g.fillRect(0, 0, 8, 1) // clip bar
+        g.fillStyle = PAL.paper; g.fillRect(0, 1, 8, 7) // slip
+        g.fillStyle = '#50484a'; g.fillRect(1, 3, 6, 1); g.fillRect(1, 5, 5, 1); g.fillRect(1, 7, 6, 1)
+        g.fillStyle = PAL.paperLo; g.fillRect(0, 8, 2, 2); g.fillRect(4, 8, 2, 2); g.fillRect(6, 9, 2, 1) // torn hem
+        return c
+    })()
+
     // --- station: walk-in cooler (two tiles wide) -----------------------
     S.cooler = mk(TILE, TILE)[0]
     {
@@ -157,11 +181,12 @@ function build() {
     {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.wall, 0, 0) // wall + cabinet under the cooktop: the row stays one run
-        g.fillStyle = '#20201e'; g.fillRect(3, 4, TILE - 6, 12)
-        g.fillStyle = '#383430'; g.fillRect(3, 4, TILE - 6, 1)
-        g.fillStyle = '#101008'
+        g.fillStyle = PAL.steelLo; g.fillRect(2, 3, TILE - 4, 14) // steel rim: inset appliance, not a hole (#7680)
+        g.fillStyle = '#2a2a26'; g.fillRect(3, 4, TILE - 6, 12)
+        g.fillStyle = '#4a4640'; g.fillRect(3, 4, TILE - 6, 1)
+        g.fillStyle = '#181812'
         g.fillRect(5, 6, TILE - 10, 8)
-        g.fillStyle = '#3c3834'
+        g.fillStyle = '#504a42'
         for (let k = 0; k < 3; k++) g.fillRect(5, 7 + k * 3, TILE - 10, 1)
         S.burner.empty = c
     }
