@@ -1689,11 +1689,19 @@ if (!SKIP_BROWSER) {
             await new Promise(r => setTimeout(r, 450))
             return window.__emberwoodTest.foliage()
         })
+        const fol2 = await page.evaluate(async () => {
+            await new Promise(r => setTimeout(r, 450))
+            return window.__emberwoodTest.foliage()
+        })
         const maxDelta = (a, b) => (Array.isArray(a) && a.length > 0 && a.length === b.length) ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : 0
-        const dTree = maxDelta(fol0.treeRot, fol1.treeRot)
+        // gust is a ~17s sine: a single adjacent pair can land inside a trough
+        // and read ~0 on a perfectly swaying vale (the 450ms pair alone sat on
+        // the floor: 0.0041 clean vs 0.0040). Max over all three pairs spans a
+        // gust swing; a frozen wind still reads 0 on every pair.
+        const dTree = Math.max(maxDelta(fol0.treeRot, fol1.treeRot), maxDelta(fol1.treeRot, fol2.treeRot), maxDelta(fol0.treeRot, fol2.treeRot))
         const dBush = maxDelta(fol0.bushRot, fol1.bushRot)
         const dGrass = maxDelta(fol0.grassOff, fol1.grassOff)
-        cok(dTree > 0.004, `trees sway between samples (peak delta ${dTree.toFixed(4)} rad over ~450ms)`)
+        cok(dTree > 0.004, `trees sway between samples (peak delta ${dTree.toFixed(4)} rad over ~900ms, max of 3 pairs)`)
         cok(dBush > 0.004, `bushes rustle between samples (peak delta ${dBush.toFixed(4)} rad)`)
         cok(dGrass > 0.002, `tall grass shivers — blade texture shifts (peak delta ${dGrass.toFixed(4)} uv)`)
         const keepFol = await page.evaluate(async () => {
