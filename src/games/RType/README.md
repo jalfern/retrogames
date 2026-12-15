@@ -11,8 +11,8 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 302 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends)
-node scripts/rtypecheck.mjs --mutant   # red as `armour-blind p1 core` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf`
+node scripts/rtypecheck.mjs       # sim + browser: 309 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window)
+node scripts/rtypecheck.mjs --mutant   # red as `armour-blind p1 core` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
 one-hit death + mercy + death-reverts-the-arm, capsule cycle, wave charge
@@ -574,10 +574,34 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   curtain still falls). See the #2980 note above for the full law, the voice
   and the zero-rng/hash-honesty proofs.
 
+- **CLOSED by #7717** — the run ends with a continue now (scout, SCOUT R-TYPE
+  #7294): the cabinet asks before it ends. When both pools burn the field freezes
+  under a CONTINUE card — the countdown in the cabinet's red, a tick on every
+  whole second lost, PUSH FIRE blinking under it — and taking it re-opens the leg
+  the run fell on: the bank refills to the full three on BOTH seats (a dark seat
+  comes back lit, its human flag kept), the gear strips the way a wreck strips
+  it, the fallen hearts do not ride back onto the field, the loop the run reached
+  is not rewound, and the score carries exactly as a cabinet carries it. Letting
+  the window lapse falls to the game-over card as before (#7364's shape in this
+  engine). Zero rng by construction; the window's clock is shell juice (never in
+  `gs`), so the tuned streams and the winnability waters stay byte-identical —
+  six sim laws + three browser laws + two mutants (`cont-poor`, `cont-leak`).
+
+- **OPEN** — no music under the fight (scout, SCOUT R-TYPE #7294): the cabinet ran
+  a driving synth loop under every area and the hits sat on top of it; this
+  rebuild has action voices only — between two kills the field flies in silence.
+  A player feels the run as quieter than the cabinet it is modelled on.
+
+- **OPEN** — the SEAT 2 keyboard hint rides on touch devices (scout, SCOUT R-TYPE
+  #7294): `SEAT 2 : WASD+F` sits by the dual pools for the whole CPU flight,
+  phones included — on a thumb-only device the one line that invites a drop-in
+  names verbs that do not exist there. Player-visible misdirection, not wording:
+  the hint is the co-op door's sign.
+
 The registry entry is `private` until Jon promotes it (#379).
 
 ## Harness
-- `scripts/rtypecheck.mjs` — 279 sim+browser laws, thirty-eight named mutants
+- `scripts/rtypecheck.mjs` — 309 sim+browser laws, forty named mutants
   (`armour-blind p1 core`, `pod-blind`, `shield-blind`, `pool-blind`,
   `cargo-blind`, `salvo-blind`, `vent-blind`, `panic-deaf`, `tempo-deaf`,
   `hot-leaks`, `cold-guns`, `spasm-deaf`, `ember-mute`, `dobk-blind`,
@@ -585,7 +609,8 @@ The registry entry is `private` until Jon promotes it (#379).
   `launch-deaf`, `rearm-deaf`, `pursuit-deaf`, `commit-deaf`,
   `duel-ghost`, `coast-through`, `dart-plain`, `flash-deaf`,
   `pre-dodge-deaf`, `cross-blind`, `graze-blind`, `cover-deaf`,
-  `shell-deaf`, `dark-deaf`, `fare-blind`, `loop-deaf`).
+  `shell-deaf`, `dark-deaf`, `fare-blind`, `loop-deaf`, `cont-poor`,
+  `cont-leak`).
 - `__rTest` DEV hook: `probe()` (incl. pod/bits/shield/leg/p2 + wing/wingX/
   wingY/wingLives/wingHuman/wingPod/wingBits/wingShield/p1out) / `setup({…})`
   (`force`, `spawnFCap`, `spawnBCap`, `giveBits`, `toPhase1`, `toPhase2`,
@@ -615,7 +640,9 @@ The registry entry is `private` until Jon promotes it (#379).
    probe `grazeAnn` (the near-miss bonus wink's countdown). #2980 adds
    probe `seatAnn`/`seatIn`/`wingOut` (the return wink, which seat came home,
    seat two's dark flag) and setup `p1Out` (burn seat one's tickets — the
-   mirror of `wingOut`); the stage-clear loop laws drive the gate with
+   mirror of `wingOut`); #7717 adds `contWind` (wind the CONTINUE window toward
+  its expiry — the laws that photograph the card drive the clock from here);
+  the stage-clear loop laws drive the gate with
    deterministic `__game.step` batches — late-leg rAF throttling makes
    wall-clock Space pulses too slow to reach the walk-in. #7360 adds probe
    `loop`/`scroll`/`hpMul` (the ramp's sim truth) and setup `loop: n` (wind

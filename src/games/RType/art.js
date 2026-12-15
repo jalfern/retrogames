@@ -1453,6 +1453,21 @@ export function drawAttract(ctx, phase, tick) {
     center('IREM-ERA CABINET, REBUILT IN CODE', 176, '#8a9ab8')
 }
 
+// #7717 the cabinet asks before it ends: a scrim over the frozen field, the
+// countdown in the cabinet's own red over the take verb, one message stack in
+// the ending card's language (docs/ART.md). The clock is the shell's (juice);
+// the card reads the seconds and the sim's tick for the blink.
+export function drawContinue(ctx, secs, tick) {
+    ctx.fillStyle = 'rgba(4, 6, 14, 0.78)'
+    ctx.fillRect(0, 0, W, H)
+    const title = 'CONTINUE'
+    drawText(ctx, title, Math.round((W - textWidth(title, 2)) / 2), 58, '#ffd98a', 2)
+    const n = String(Math.max(0, Math.min(9, secs)))
+    drawText(ctx, n, Math.round((W - textWidth(n, 4)) / 2), 88, ((tick >> 3) % 2) ? '#ff5a52' : '#a02824', 4)
+    const hint = 'PUSH FIRE'
+    drawText(ctx, hint, Math.round((W - textWidth(hint)) / 2), 154, (tick >> 4) % 2 ? '#f0f0f0' : '#7a86a8')
+}
+
 // #7372 item 4 — the curtain: the campaign's ending in the attract panel's
 // own language (dark wash, hairline edges, corner ticks — one message stack,
 // docs/ART.md). Three beats on the sim's clock (gs.finale.t, zero rng):

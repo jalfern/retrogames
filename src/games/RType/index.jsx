@@ -11,11 +11,12 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, FINALE } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding } from './art.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, FINALE } from './sim.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
+const CONTINUE_MS = 10000 // #7717: the cabinet's window, ten seconds of hesitation
 
 export default function RType() {
     const wrapRef = useRef(null)
@@ -42,6 +43,8 @@ export default function RType() {
         let acc = 0
         let demoHold = 0
         let overAt = 0
+        let contT = 0          // #7717: ms left in the CONTINUE window (shell juice, never in gs)
+        let contSec = -1       // #7717: the last whole second sounded, for the per-second tick
         let shake = 0
         const part = []
         const rings = [] // #2831: expanding cyan rings for hunter-kills on the orbit
@@ -149,6 +152,7 @@ export default function RType() {
             // stopped heart, a soft sweep as the convoy rides home, a high
             // chime as the card lands (original, synthesized — nothing borrowed).
             finale: () => { [262, 330, 392].forEach((f, i) => audioController.playTone(f, 0.5, 'triangle', 0.07, i * 0.16)); audioController.playTone(523, 0.9, 'triangle', 0.06, 0.55) },
+            contgo: () => { [392, 523, 659].forEach((f, i) => audioController.playTone(f, 0.12, 'square', 0.1, i * 0.09)); audioController.playTone(784, 0.2, 'square', 0.09, 0.27) },
             finalehome: () => audioController.playSweep(180, 320, 0.8, 'triangle', 0.05),
             finaledone: () => { audioController.playTone(784, 0.3, 'triangle', 0.05); audioController.playTone(1046, 0.4, 'triangle', 0.04, 0.12) },
             coredown: () => { audioController.playNoise(0.3, 0.18); audioController.playSweep(240, 40, 0.4, 'sawtooth', 0.14); shake = Math.max(shake, 5) },
@@ -275,8 +279,23 @@ export default function RType() {
                 overAt = performance.now()
                 if (gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
             }
+            // #7717 the cabinet asks before it ends: the window opens with a
+            // rising wail and the clock starts; the score is still in play.
+            if (what === 'continue') {
+                contT = CONTINUE_MS
+                contSec = -1
+                audioController.playSweep(140, 560, 0.6, 'square', 0.1)
+            }
             // #7372 item 4 — the curtain ends the run: the score is final here too
             if (what === 'ending' && gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
+        }
+
+        // #7717 taking the window: the leg re-opens whole (sim law), the drain
+        // sounds it, and the run rides again from the head of the leg.
+        const takeContinue = () => {
+            continueRun(gs)
+            drain()
+            endTo('play')
         }
 
         const stepSim = (pad, pad2 = null) => {
@@ -286,7 +305,7 @@ export default function RType() {
             // the vulcan charges too now)
             const ch = gs.ship.charge
             if (ch > 0 && ch % 9 === 0) audioController.playTone(180 + ch * 9, 0.05, 'triangle', 0.045)
-            if (gs.mode === 'gameover' && screen === 'play') endTo('over')
+            if (gs.mode === 'gameover' && screen === 'play') endTo('continue') // #7717 the cabinet asks first
             if (gs.mode === 'ending' && screen === 'play') endTo('ending') // #7372 item 4 — the curtain takes the frame
         }
 
@@ -386,6 +405,7 @@ export default function RType() {
             // #4060 the card floors the demo before the attract text lands on it
             if (screen === 'attract') { drawAttractPanel(ctx); drawAttract(ctx, Math.floor(gs.tick / 170), gs.tick) }
             else drawBanner(ctx, gs)
+            if (screen === 'continue') drawContinue(ctx, Math.floor(contT / 1000), gs.tick) // #7717
             if (screen === 'over') {
                 ctx.fillStyle = 'rgba(4,4,15,0.72)'
                 ctx.fillRect(0, 82, W, 62)
@@ -415,6 +435,17 @@ export default function RType() {
                             else { stepSim(autopilot(gs)); if (gs.mode !== 'play') demoHold = 130 }
                         } else if (screen === 'over') {
                             gs.tick += 1
+                        } else if (screen === 'continue') {
+                            // #7717 the field stands frozen while the cabinet
+                            // waits; a tick sounds on every whole second lost.
+                            contT -= SIM_MS
+                            const sec = Math.ceil(contT / 1000)
+                            if (sec !== contSec) {
+                                contSec = sec
+                                if (sec > 0) audioController.playTone(880, 0.04, 'square', 0.05)
+                            }
+                            if (contT <= 0) endTo('over')
+                            gs.tick += 1
                         } else if (screen === 'ending') {
                             // #7372 item 4 — the sim keeps the curtain's clock;
                             // after the card's hold the cabinet returns to attract.
@@ -433,6 +464,7 @@ export default function RType() {
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             if (screen === 'attract') { startPlay(); return }
+            if (screen === 'continue') { takeContinue(); return } // #7717 the cabinet takes any key
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract'); return }
             // #7372 item 4 — a key at the curtain returns to attract, but only
             // after the opening hold: mashing at the kill cannot eat the ending.
@@ -471,6 +503,7 @@ export default function RType() {
         const onBlur = () => { keys.l = keys.r = keys.u = keys.d = keys.f = false; keys2.l = keys2.r = keys2.u = keys2.d = keys2.f = false }
         const onPointer = () => {
             if (screen === 'attract') { startPlay(); return }
+            if (screen === 'continue') { takeContinue(); return } // #7717 — and any tap
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract') }
             if (screen === 'ending') { if (gs.finale && gs.finale.t >= FINALE.clear) endTo('attract') } // #7372 item 4
         }
@@ -560,6 +593,7 @@ export default function RType() {
                     wingOptsFly: gs.wing && gs.wing.opts ? gs.wing.opts.filter((o) => o.fly).length : 0, // #2925
                 }),
                 start: startPlay,
+                contWind: (ms) => { contT = ms }, // #7717: wind the window toward its expiry (law fixture)
                 hash: () => stateHash(gs),
                 setup: (opts = {}) => {
                     if (screen !== 'play') return false
