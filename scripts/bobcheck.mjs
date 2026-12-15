@@ -832,6 +832,20 @@ console.log('pilot')
     // >= 15 keeps the clearing gate a slack bound on the measured run;
     // deaths <= 20 is the new shape's slack bound (an explosion trips it).
     ok(r.levelsCleared >= 15 && r.deaths <= 20, 'seed 0 breaks the deep-cave ceiling — the floater stall is dead', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
+    // #7607 stage 3 — THE CLIMB PRICES ITS FLIGHT. 6a's max-clearance pick read
+    // the LANDING (the walker at tick+48 vs the cell) but never the jump that
+    // GETS there: the arc crosses the row's contact band (~21 t above takeoff),
+    // and a walker on the pilot's column at a band-crossing tick kills IN
+    // FLIGHT — the idx-21 residual to the letter (a row-10 zenchan caught the
+    // apex at dx=0.65, dy=12.2 while tick+48 had already called the cell safe).
+    // climbFlightThreat now rejects any commit cell whose rising flight enters a
+    // walked row's band — a RANKING (6a picks another cell or waits the patrol
+    // out), with a four-price stall breaker so the filter is never a veto. The
+    // measured effect: the L22 six-death cluster (zenchan ×4 + tongling + the
+    // 2214 t apex silence) collapses to ONE death and the cave CLEARS — the
+    // seed-0 run pushes through to 22 caves. >= 22 locks that in: the mutant
+    // that disables the filter reverts the run to 21 and dies right here.
+    ok(r.levelsCleared >= 22, 'the flight-priced climb clears the deep cave (#7607 stage 3)', `cleared=${r.levelsCleared} — the L22 wall is behind the run`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
@@ -845,9 +859,11 @@ console.log('pilot')
     // the old law holds 7174t silent on L21 (zenchan×3 + tongling×2, all
     // walkers); the priced law's stage 1 left L7 at 5294t, and stage 2's
     // commit fixes (#7607: fire-range gate + directional head guard) took L7
-    // to 640t — the price fires once and the hunt clears the room. The
-    // walker-cave max is now 2214t (the idx 21 deep-cave cluster). The mutant
-    // must cross the bound.
+    // to 640t — the price fires once and the hunt clears the room. Stage 3
+    // (#7607: the climb prices its flight) then retired the idx 21 deep-cave
+    // cluster this max belonged to — the L22 cave CLEARS — leaving 2557t (the
+    // one L22 tongling attempt the collapse left) as the walker-cave max. The
+    // mutant must cross the bound.
     let ledger = 0, onesUps = 0, eff = 0, wasted = 0, deaths = 0, lives = 3, deepPulp = 0
     let gapMax = 0, blubbaLive = false, inAttempt = false
     const gs = makeGame(0)
@@ -876,12 +892,13 @@ console.log('pilot')
     // walker's patrol span — and the flat 34px head veto that killed every
     // cell of a cornered walker's span is now directional (contact floor
     // 16px; inside 34 only when the walker's heading moves away). L7's
-    // silence fell 5294t → 640t; the worst walker-cave attempt is now the
-    // idx 21 deep-cave cluster at 2214t (×11 tries, zenchan deaths — deep-cave
-    // dynamics, not the price). The bound stays ten prices (6000t): it sits
-    // between the measured clean max (2214t) and the old law's 7174t (L21),
+    // silence fell 5294t → 640t. Stage 3 (#7607) then cleared the idx 21
+    // deep-cave cluster those worst attempts belonged to: the climb now prices
+    // its flight, the L22 cave CLEARS, and 2557t (the one L22 tongling attempt
+    // left) is the walker-cave max. The bound stays ten prices (6000t): it sits
+    // between the measured clean max (2557t) and the old law's 7174t (L21),
     // and the run is seed-0 deterministic, so the split is exact, not sampled.
-    ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t ten prices; clean max 2214 idx21, old-law 7174 L21)`)
+    ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t ten prices; clean max 2557 L22, old-law 7174 L21)`)
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
     // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
     // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the
@@ -1242,6 +1259,7 @@ if (process.argv.includes('--mutate')) {
         ['monsta never switches (#7605)', SIM, 'hunting = ((gs.levelT + e.phase) % (2 * CFG.monstaSwitch)) < CFG.monstaSwitch', 'hunting = false'],
         ['monsta outruns the fairness band (#7605)', SIM, 'monstaSpd: 1.2,', 'monstaSpd: 2.05,'],
         ['the clock never prices waiting (#7607)', PLANNER, '&& gs.levelT - gs.progressT >= CFG.stallTicks) {', '&& gs.levelT - gs.progressT >= 1e9) {'],
+        ['the climb never prices its flight (#7607)', PLANNER, 'function climbFlightThreat(gs, p, cx) {', 'function climbFlightThreat(gs, p, cx) { return false'],
     ]
     const files = {}
     let died = 0
