@@ -167,6 +167,13 @@ case "$1" in
         emit "{\\"state\\":\\"$state\\",\\"headRefName\\":\\"$FAKE_BRANCH\\",\\"headRefOid\\":\\"$oid\\",\\"mergedAt\\":\\"$mat\\"}" ;;
       merge)
         [[ -n "$FAKE_LOG" ]] && print -r -- merge >> "$FAKE_LOG"
+        # #7487 — log the flag when present: gh's --delete-branch local
+        # bookkeeping worktree-removes whatever tree holds the head branch
+        # (deleteLocalBranch's default: leg). Story P proves the merge path
+        # never hands gh that authority.
+        db=0
+        for ((i=1; i<=$#args; i++)); do [[ "\${args[$i]}" == "--delete-branch" ]] && db=1; done
+        if [[ $db == 1 && -n "$FAKE_LOG" ]]; then print -r -- deletebranch >> "$FAKE_LOG"; fi
         if [[ "$FAKE_MERGE" == "none" ]]; then
             echo "pull request is not mergeable (simulated)" >&2; exit 1
         fi
@@ -580,6 +587,51 @@ say('O — #5713 fallback leg stays shut: branch gone + a stale mergedAt still r
     ok(git(['rev-parse', 'origin/main'], s.plumb, s.env).stdout.trim() === s.base,
         'origin/main untouched — no cleanup ran over the stale record');
     fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('P — #7487: gh never gets --delete-branch; a worktree holding the merged branch is named, never destroyed');
+{
+    // Phase 1 — the invocation shape. gh's --delete-branch local bookkeeping is
+    // the worktree-destroying actor in the ecosystem: deleteLocalBranch's
+    // default: leg runs `git worktree remove` on whatever worktree holds the
+    // head branch, and git's dirt test is the only thing between it and a live
+    // lane's uncommitted work (#7487: another lane's tree, destroyed). The
+    // merge path must never hand gh that authority — the flag never appears,
+    // and mergeclean post still completes every cleanup step.
+    const s = buildSandbox('p7487flag', { withSquat: false });
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    ok(r.status === 0, `wrapper exits 0 (got ${r.status})`);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8');
+    ok(log.includes('merge'), 'the merge fired');
+    ok(!log.includes('deletebranch'), 'gh pr merge never carried --delete-branch (#7487)');
+    ok(!remoteHeads(s).includes('forge/testfix'), 'remote branch deleted by post, not gh');
+    ok(git(['symbolic-ref', '-q', 'HEAD'], s.lane, s.env).status !== 0, 'lane detached');
+    ok(!git(['rev-parse', '--verify', '--quiet', 'refs/heads/forge/testfix'], s.plumb, s.env).stdout.trim(),
+        'local branch deleted by post');
+    fs.rmSync(s.root, { recursive: true, force: true });
+
+    // Phase 2 — the incident shape: a DIFFERENT lane's worktree holds the
+    // merged branch, dirty ("the next slice, built but not yet committed").
+    // post must name it and leave it in place — never destroyed — while the
+    // rest of the cleanup still completes.
+    const s2 = buildSandbox('p7487held', { withSquat: false });
+    run('gh', ['pr', 'merge', '--squash'], s2.lane, s2.env); // server-side merge lands (the trap exit is fine)
+    git(['checkout', '-q', '--detach', 'origin/main'], s2.lane, s2.env); // the lane lets go
+    const held = path.join(s2.root, 'otherlane');
+    if (git(['worktree', 'add', '-q', held, 'forge/testfix'], s2.plumb, s2.env).status !== 0) throw new Error('held worktree failed');
+    fs.writeFileSync(path.join(held, 'slice-next.js'), 'built, not yet committed\n');
+    fs.appendFileSync(path.join(held, 'README.md'), 'more design notes\n');
+    const r2 = run('node', [path.join(s2.lane, 'scripts', 'lib', 'mergeclean.mjs'), 'post', 'forge/testfix'], s2.lane, s2.env);
+    const out2 = r2.stdout + r2.stderr;
+    ok(r2.status === 0, `post completes the merge cleanup anyway (got ${r2.status})`);
+    ok(out2.includes(held) && out2.includes('#7487') && out2.includes('never destroyed'),
+        'the holding worktree is NAMED — left in place, never destroyed (#7487)');
+    ok(fs.existsSync(path.join(held, 'slice-next.js')), "the held worktree's uncommitted work survives");
+    ok(fs.readFileSync(path.join(held, 'README.md'), 'utf8').includes('more design notes'), 'its edits survive too');
+    ok(git(['branch', '--list', 'forge/testfix'], s2.plumb, s2.env).stdout.includes('forge/testfix'),
+        'the branch stays alive for the worktree that holds it');
+    ok(!remoteHeads(s2).includes('forge/testfix'), 'remote branch still deleted');
+    fs.rmSync(s2.root, { recursive: true, force: true });
 }
 
 say(`mergecheck: ${pass} ok, ${fail} fail`);

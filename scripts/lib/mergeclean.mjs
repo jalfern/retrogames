@@ -79,7 +79,23 @@ export function reapSquats() {
     return squats;
 }
 
-// Runs in the lane worktree after `gh pr merge --squash --delete-branch`.
+// Worktree paths holding `branch` checked out (#7487 — such a tree is NAMED
+// and left in place, never destroyed by merge cleanup).
+export function worktreeHolding(branch) {
+    let out;
+    try { out = git(['worktree', 'list', '--porcelain']); } catch { return []; }
+    const holders = [];
+    let path = null;
+    for (const line of out.split('\n')) {
+        if (line.startsWith('worktree ')) path = line.slice('worktree '.length).trim();
+        else if (line.startsWith('branch ') && path
+            && line.slice('branch '.length).trim() === `refs/heads/${branch}`) holders.push(path);
+    }
+    return holders;
+}
+
+// Runs in the lane worktree after `gh pr merge --squash` (#7487: gh gets no
+// local-cleanup authority — no --delete-branch — so every step below is ours).
 // Server state is the only truth that matters (#2975: gh can exit 1 AFTER a
 // successful merge). Completes every cleanup step gh may have skipped.
 // #5713-fresh window: post runs seconds after `gh pr merge` returns, so a PR
@@ -153,11 +169,24 @@ export function postMerge(branch) {
     // cleanup gets that far; when it dies earlier we still must not leave main's
     // law "main checked out nowhere" violated by our own branch)
     git(['checkout', '--detach', 'origin/main']);
-    // (c) local branch delete
+    // (c) local branch delete — #7487: a worktree holding the branch is NAMED
+    // and left in place. gh's --delete-branch used to worktree-remove such a
+    // tree from the merge path — another lane's uncommitted work, destroyed —
+    // and forge-merge no longer hands gh that authority. This is the last
+    // local step: git's own refusal (a checked-out branch cannot die) kept the
+    // tree alive only by accident and without a name. Now the refusal is
+    // deliberate and the tree is on the record.
     let localGone;
     if (git(['branch', '--list', branch])) {
-        try { git(['branch', '-D', branch]); localGone = true; }
-        catch { console.warn(`mergeclean: local branch ${branch} still held elsewhere — delete by hand: git branch -D ${branch}`); localGone = false; }
+        const holders = worktreeHolding(branch);
+        if (holders.length) {
+            localGone = false;
+            console.warn(`mergeclean: local branch ${branch} is checked out in ${holders.length} worktree(s) — left in place, never destroyed (#7487):`);
+            for (const h of holders) console.warn(`  ${h}`);
+        } else {
+            try { git(['branch', '-D', branch]); localGone = true; }
+            catch { console.warn(`mergeclean: local branch ${branch} still held elsewhere — delete by hand: git branch -D ${branch}`); localGone = false; }
+        }
     } else localGone = true;
     // (d) reap any main-squatter that killed gh's cleanup in the first place
     reapSquats();
@@ -170,7 +199,7 @@ export function postMerge(branch) {
         try { git(['branch', '-d', 'main']); mainGone = true; }
         catch { mainGone = false; console.warn('mergeclean: local `main` still held or unmerged — delete by hand once free: git branch -d main'); }
     }
-    console.log(`mergeclean: done (remote branch ${remoteGone ? 'gone' : 'STILL PRESENT'}, lane detached at origin/main${localGone ? ', local branch deleted' : ''}${mainGone === true ? ', stray main swept' : mainGone === false ? ', stray main KEPT' : ''})`);
+    console.log(`mergeclean: done (remote branch ${remoteGone ? 'gone' : 'STILL PRESENT'}, lane detached at origin/main${localGone ? ', local branch deleted' : ', local branch kept'}${mainGone === true ? ', stray main swept' : mainGone === false ? ', stray main KEPT' : ''})`);
     return 0;
 }
 
