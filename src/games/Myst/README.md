@@ -506,11 +506,20 @@ mirroring clouds or seating land — each turns the suite red.
   (`scene.js` `stairTop()`), and the cabin door wears dark plank so it reads
   against its plank wall. Residual, unfiled: the plateau foreground is still
   a flat grey field at the camera's feet.
-- **OPEN** — the title screen's only controls hint ("Y — watch the proven
-  route") flows directly under "PRESS ANY KEY TO START", exactly where the
-  attract ▶ WATCH pill anchors at `bottom: 24%`: the pill covers the middle of
-  the line at every desktop size, so the one key the title teaches is the one
-  it hides. Unfiled; the fix is a layout nudge, not a design question.
+- **CLOSED by #7651** — the title screen's only controls hint ("Y — watch the
+  proven route") used to be the centered column's last line, and at desktop
+  heights under ~680px the column's bottom landed inside the ▶ WATCH pill's
+  band (bottom 24% + 44px): the pill covered the middle of the line — measured
+  at 1024×620 it swallowed 15.3 of the hint's 16px — so the one key the title
+  teaches was the one it hides. The hint now rides the pill's own stack: an
+  absolute span 8px under the button, the very key the pill fires, with the
+  pill's bottom edge pinned at exactly 24% whether the hint shows or not
+  (#1656's thumb line untouched — measured byte-identical before/after at
+  620/720/800). Below 540px of height the centered PRESS line and the stack
+  cannot both hold, so the hint steps aside there (the pill stays); like all
+  attract copy it hides under the rotate card (#1748). mystcheck pins all
+  four facts and was proven to fail by hand; measured bounding boxes at four
+  viewport heights (1024×620, 1280×720, 1280×800, 1024×500) gate the ship.
 
 ## WATCH key (#1624)
 
