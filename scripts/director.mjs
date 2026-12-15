@@ -71,17 +71,32 @@ const need = (flags, key) => {
 // ---------- gh (live mode only) ----------
 // ghRaw never throws — callers decide whether a failure is fatal (a missing
 // label is NOT fatal: it gets created) or is (a dead gh IS).
+//
+// A body goes to gh as `--input -` on a REAL stdin pipe: gh reads the request
+// body only from --input, and the old shape (payload on stdin with
+// stdio[0]='ignore', no --input) delivered an empty body — GitHub answered
+// 422 and every live slice died at ghCreateIssue (#7818; probes: stdin+ignore
+// FAIL, `--input -` 3/3 OK, staged file OK). On failure the child's stderr is
+// kept in ghLastErr so die() can surface it — "returned no number" hid a 422
+// for a whole session.
+let ghLastErr = '';
 function ghRaw(args, input) {
+    ghLastErr = '';
+    const hasInput = input != null;
     try {
-        return execFileSync('gh', ['api', ...args], {
-            encoding: 'utf8', input: input ?? null, timeout: 30000,
-            stdio: ['ignore', 'pipe', 'pipe'],
+        return execFileSync('gh', ['api', ...(hasInput ? [...args, '--input', '-'] : args)], {
+            encoding: 'utf8', input: hasInput ? input : undefined, timeout: 30000,
+            stdio: [hasInput ? 'pipe' : 'ignore', 'pipe', 'pipe'],
         }).trim();
-    } catch { return null; }
+    } catch (err) {
+        ghLastErr = String(err.stderr || err.message || '').trim();
+        return null;
+    }
 }
+const ghErrTail = () => (ghLastErr ? ` — gh said: ${ghLastErr.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 2).join(' | ')}` : '');
 function ghApi(args, input) {
     const out = ghRaw(args, input);
-    if (out === null) die(`gh api ${args.join(' ')} failed`);
+    if (out === null) die(`gh api ${args.join(' ')} failed${ghErrTail()}`);
     return out;
 }
 const ghJson = (args, input) => { const out = ghRaw(args, input); return out === null ? null : JSON.parse(out || 'null'); };
@@ -94,12 +109,16 @@ function ghOpenByLabel(label) {
 function ghEnsureLabel(label) {
     if (ghRaw([`repos/${REPO}/labels/${encodeURIComponent(label)}`]) !== null) return;
     ghApi([`repos/${REPO}/labels`, '--method', 'POST'], JSON.stringify({
-        name: label, color: 'squad12', description: `Squad slice for ${label.split(':')[1] || label}`,
+        // A real hex color: 'squad12' is not hex, GitHub answered 422 on the
+        // field — a second latent bug on the same dead path (#7818; the live
+        // leg reds here once, probes confirmed field=color). Matches
+        // squad:grind-city's color so squad labels stay one family.
+        name: label, color: '5319e7', description: `Squad slice for ${label.split(':')[1] || label}`,
     }));
 }
 function ghCreateIssue({ title, body, labels }) {
     const out = ghJson([`repos/${REPO}/issues`, '--method', 'POST'], JSON.stringify({ title, body, labels }));
-    if (!out || !out.number) die('issue creation returned no number');
+    if (!out || !out.number) die(`issue creation returned no number${ghErrTail()}`);
     return out.number;
 }
 

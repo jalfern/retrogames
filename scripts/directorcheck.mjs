@@ -261,6 +261,48 @@ if (liveGames.length) {
     notes.push('live proofs skipped — no squad store at ' + storeRoot);
 }
 
+// ---------- live write leg (#7818) ----------
+// Fixture mode never touches gh, so a dead live POST path could stay dead
+// silently (it did, for a whole session). This leg drives the REAL CLI
+// end-to-end: a throwaway store, then `slice` in live mode — which exercises
+// ghEnsureLabel + ghCreateIssue through the fixed `--input -` body path —
+// against a probe slug. The scratch issue must come back labelled; it is then
+// closed and the probe label deleted, so the leg is re-runnable.
+if (liveFlag) {
+    const probeSlug = 'directorcheck-probe';
+    const probeLabel = `squad:${probeSlug}`;
+    const probeStore = mkdtempSync(join(tmpdir(), 'directorcheck-live-'));
+    try {
+        const initR = run(['init', '--game', probeSlug, '--replan-hours', '4', '--store', probeStore]);
+        ok(initR.status === 0, `live write leg: init must succeed: ${initR.stderr}`);
+        const sliceR = run(['slice', '--game', probeSlug, '--lane', 'qa-probe', '--quality', 'camera',
+            '--area', 'live-write-probe', '--title', 'DIRECTORCHECK LIVE PROBE — auto-close (#7818)',
+            '--store', probeStore]);
+        const filed = /SLICE #(\d+) filed/.exec(sliceR.stdout || '');
+        ok(sliceR.status === 0 && filed,
+            `live write leg: slice must file through the live gh path: ${sliceR.stdout}${sliceR.stderr}`);
+        if (filed) {
+            const n = filed[1];
+            const iss = gh([`repos/jalfern/retrogames/issues/${n}`]);
+            const labels = iss === null ? null : (JSON.parse(iss || '{}').labels || []);
+            ok(labels.some((l) => l.name === probeLabel),
+                `live write leg: #${n} must carry ${probeLabel}, got: ${iss}`);
+            try {
+                execFileSync('gh', ['issue', 'close', n, '--repo', 'jalfern/retrogames'],
+                    { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+                notes.push(`live write leg: #${n} filed through gh, labelled, closed`);
+            } catch (err) {
+                fails.push(`live write leg: #${n} filed but could not be closed — close it by hand: ${String(err.stderr || err.message).split('\n')[0]}`);
+            }
+        }
+        if (gh([`repos/jalfern/retrogames/labels/${encodeURIComponent(probeLabel)}`, '--method', 'DELETE']) === null) {
+            notes.push(`live write leg: probe label ${probeLabel} could not be deleted (harmless; later runs reuse it and skip label creation)`);
+        }
+    } finally {
+        rmSync(probeStore, { recursive: true, force: true });
+    }
+}
+
 // ---------- verdict ----------
 for (const n of notes) console.log(`  · ${n}`);
 if (fails.length) {
