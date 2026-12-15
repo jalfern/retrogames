@@ -1167,6 +1167,26 @@ const cok = (c, m) => { if (c) { chromePass++; pass++; console.log('ok   ', m) }
         ok(s.screen === 'ow-20', `the heart-bearer walks the north gate into Ashfell (screen=${s.screen})`)
     }
 
+    // #7758: act two must STAY reachable. The heart door (and the ow-20 spawn
+    // itself, [8,10]) used to drop the hero center on the south exit threshold
+    // (y=172 >= SH*TS-8=168), so checkTransitions bounced the player straight
+    // back to the shrine on tick 0 — the gate leg above exits the loop the
+    // instant the screen flips, which is why the bounce shipped green. Hold on
+    // Ashfell after the door, then climb: screen must stick and hero must move.
+    {
+        const s = createSim(5)
+        s.flags.emberTaken = true
+        spawnRoom(s, 'ow-20', [8, 10])
+        ok(s.hero.y < SH * TS - 8, `the Ashfell spawn sits inside the south threshold (y=${s.hero.y})`)
+        let t = 0
+        while (t < 120) { stepSim(s, P()); t++ }
+        ok(s.screen === 'ow-20', `the heart-door entry holds Ashfell for 120 ticks (screen=${s.screen})`)
+        const y0 = s.hero.y
+        for (let i = 0; i < 90; i++) stepSim(s, P({ ly: -1 }))
+        ok(s.screen === 'ow-20' && s.hero.y < y0 - 40,
+            `the heart-bearer climbs north off the spawn row (y ${y0} -> ${s.hero.y.toFixed(1)}, screen=${s.screen})`)
+    }
+
     // spore vents: gust seals, sealed crag becomes a step, spore bites otherwise
     {
         const s = createSim(3); s.items.gale = true
