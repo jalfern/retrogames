@@ -124,6 +124,27 @@ export const SFX = {
     continue: [
         { k: 'sweep', f0: 330, f1: 660, d: 0.16, w: 'square', v: 0.06 },
     ],
+    // the sconce cracks: stone splitting under a glass tinkle
+    niche: [
+        { k: 'noise', d: 0.07, v: 0.1 },
+        { k: 'tone', f: 220, d: 0.05, w: 'square', v: 0.08 },
+        { k: 'tone', f: 1760, d: 0.05, w: 'triangle', v: 0.04 },
+    ],
+    // the hourglass caught: a clear three-note climb, cooler than the heart
+    glassget: [
+        { k: 'tone', f: 587, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 880, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1175, d: 0.12, w: 'square', v: 0.07 },
+    ],
+    // the flip: the hall exhales — a falling sweep under a soft rush
+    glass: [
+        { k: 'sweep', f0: 900, f1: 240, d: 0.25, w: 'triangle', v: 0.07 },
+        { k: 'noise', d: 0.12, v: 0.04 },
+    ],
+    // the glass runs out: time snaps back — a small rising blip
+    glassend: [
+        { k: 'sweep', f0: 300, f1: 700, d: 0.09, w: 'square', v: 0.05 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

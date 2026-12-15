@@ -14,7 +14,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { makeGame, step, stateHash, SPAWN_X, SKEL_HP } from '../src/games/WhipAndCandle/sim.js'
+import { makeGame, step, stateHash, continueRun, SPAWN_X, SKEL_HP } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -286,6 +286,197 @@ const run = (gs, inputFn, ticks) => {
         `daggers ${g3.daggers.length}`)
 }
 
+// ---------------------------------------------------------------- 10. the hourglass — slice 5 (#7415)
+{
+    // The cracked sconce on the Gate Hall ledge: broken by lash or steel
+    // alike, it drops the hourglass charge — and the charge slows the hall.
+    // Every audit below reads the sim the way the tab does: set a starting
+    // condition, press the buttons, count what the world did.
+
+    const gs = makeGame()
+    ok('the niche waits in the gate hall', !!gs.niche && gs.niche.alive &&
+        gs.niche.x === 208 && gs.niche.y === 132 && gs.niche.room === 0,
+        gs.niche ? `${gs.niche.x},${gs.niche.y} alive ${gs.niche.alive}` : 'no niche in the sim')
+
+    if (gs.niche) {
+        // ── the whip breaks the sconce; the glass drops and banks ──
+        const scoreBefore = gs.score
+        gs.skeleton.x = 60              // keep the bonewright quiet for the measure
+        gs.skeleton.cooldown = 9999
+        gs.player.x = 196; gs.player.y = 158; gs.player.onGround = true
+        step(gs, { a: true })          // the edge tick opens the charge
+        step(gs, { a: false })         // release fires the tap slash
+        let sawNiche = false, sawGet = false
+        for (let i = 0; i < 40 && (gs.niche.alive || gs.glassdrop); i++) {
+            step(gs, i > 24 ? { right: true } : {})
+            for (const e of gs.events) { if (e.t === 'niche') sawNiche = true; if (e.t === 'glassget') sawGet = true }
+            gs.events.length = 0
+        }
+        ok('the whip breaks the niche', !gs.niche.alive && sawNiche,
+            `alive ${gs.niche.alive}, event ${sawNiche}`)
+        ok('the glass drops onto the ledge and banks',
+            gs.glass === 1 && gs.glassdrop === null && sawGet,
+            `glass ${gs.glass}, drop ${gs.glassdrop ? 'still there' : 'gone'}, event ${sawGet}`)
+        ok('the sconce pays no score — the glass is the prize', gs.score === scoreBefore,
+            `score ${gs.score}`)
+    }
+
+    // ── the drop is room-locked, like a heart left behind ──
+    {
+        const g = makeGame()
+        if (!g.niche) ok('a dropped glass waits in its hall', false, 'no niche in the sim')
+        else {
+            g.room = 1
+            g.knight.x = 60
+            g.player.x = 200; g.player.y = 208
+            g.glassdrop = { x: 208, y: 153, vy: 0, restY: 153, landed: true, room: 0 }
+            run(g, () => ({}), 30)
+            ok('a dropped glass waits in its hall',
+                g.glassdrop !== null && g.glass === 0,
+                `drop ${g.glassdrop ? 'still there' : 'gone'}, banked ${g.glass}`)
+        }
+    }
+
+    // ── ↓+B flips the glass: no jump, the hall slows ──
+    {
+        const g = makeGame()
+        g.glass = 1
+        g.player.x = 100
+        let sawFlip = false
+        step(g, { down: true, b: true })
+        for (const e of g.events) if (e.t === 'glass') sawFlip = true
+        ok('↓+B with a charge flips the glass — and does not jump',
+            g.glass === 0 && g.slowT > 0 && g.stats.flips === 1 && sawFlip &&
+            g.player.onGround && g.player.state !== 'air' && g.player.vy === 0,
+            `glass ${g.glass}, slowT ${g.slowT}, flips ${g.stats.flips}, state ${g.player.state}`)
+    }
+
+    // ── half rate, measured — foes and the torch clock both ──
+    {
+        // the bonewright pinned out of throwing (cooldown 9999): he only
+        // walks, so his stride measures the hall's beat directly
+        const stride = (flipped) => {
+            const g = makeGame()
+            g.player.x = 40
+            g.skeleton.x = 196
+            g.skeleton.cooldown = 9999
+            if (flipped) { g.glass = 1; step(g, { down: true, b: true }); g.events.length = 0 }
+            const x0 = g.skeleton.x
+            const t0 = g.timeLeft
+            for (let i = 0; i < 60; i++) { step(g, {}); g.events.length = 0 }
+            return { walk: Math.abs(x0 - g.skeleton.x), clock: t0 - g.timeLeft }
+        }
+        const free = stride(false)
+        const slow = stride(true)
+        ok('the slowed hall strides the foes at half rate',
+            slow.walk > 0 && slow.walk * 2 <= free.walk + 2,
+            `free ${free.walk}px, slowed ${slow.walk}px over 60 ticks`)
+        ok('the torch clock burns at half rate',
+            slow.clock > 0 && slow.clock * 2 <= free.clock + 2,
+            `free ${free.clock}, slowed ${slow.clock} over 60 ticks`)
+    }
+
+    // ── the keeper's steel stays full speed ──
+    {
+        const g = makeGame()
+        g.glass = 1
+        g.candle.alive = false          // the measure must not hit the candle
+        g.skeleton.cooldown = 9999
+        g.player.x = 60
+        step(g, { down: true, b: true })   // flip — the hall is now slowed
+        g.events.length = 0
+        g.hearts = 1
+        step(g, { down: true, a: true })   // throw — the keeper is never slowed
+        ok('a dagger flies through the slowed hall',
+            g.daggers.length === 1 && g.slowT > 0,
+            `daggers ${g.daggers.length}, slowT ${g.slowT}`)
+        const x1 = g.daggers[0] ? g.daggers[0].x : 0
+        for (let i = 0; i < 5; i++) { step(g, {}); g.events.length = 0 }
+        ok('and it keeps its full 3.4 a tick while the hall holds',
+            g.daggers.length === 1 && Math.abs(g.daggers[0].x - x1 - 17) < 0.001,
+            `travelled ${g.daggers.length ? (g.daggers[0].x - x1).toFixed(1) : 'none'} px in 5 ticks`)
+    }
+
+    // ── the glass runs out ──
+    {
+        const g = makeGame()
+        g.glass = 1
+        g.skeleton.cooldown = 9999
+        g.player.x = 100
+        step(g, { down: true, b: true })
+        let sawEnd = false
+        for (let i = 0; i < 500 && g.slowT > 0; i++) {
+            step(g, {})
+            for (const e of g.events) if (e.t === 'glassend') sawEnd = true
+            g.events.length = 0
+        }
+        ok('the glass runs out and the hall snaps back', g.slowT === 0 && sawEnd,
+            `slowT ${g.slowT}, event ${sawEnd}`)
+    }
+
+    // ── an empty glass is no flip — ↓+B jumps as ever ──
+    {
+        const g = makeGame()
+        g.glass = 0
+        g.player.x = 100
+        step(g, { down: true, b: true })
+        ok('an empty glass never flips — ↓+B jumps as ever',
+            g.player.state === 'air' && g.player.vy < 0 && g.slowT === 0 && g.stats.flips === 0,
+            `state ${g.player.state}, vy ${g.player.vy}, slowT ${g.slowT}`)
+    }
+
+    // ── death does not take the glass: the niche stays broken, the charge stays banked ──
+    {
+        const g = makeGame()
+        if (!g.niche) ok('death leaves the niche broken and the charge banked', false, 'no niche in the sim')
+        else {
+            g.niche.alive = false
+            g.glass = 1
+            g.timeLeft = 2                // the clock is the cleanest executioner
+            for (let i = 0; i < 130; i++) { step(g, {}); g.events.length = 0 }
+            ok('death leaves the niche broken and the charge banked',
+                !g.niche.alive && g.glass === 1 && g.lives === 2,
+                `niche ${g.niche.alive}, glass ${g.glass}, lives ${g.lives}`)
+        }
+    }
+
+    // ── continue clears the dropped glass but keeps the banked charge ──
+    {
+        const g = makeGame()
+        g.glass = 1
+        g.glassdrop = { x: 208, y: 153, vy: 0, restY: 153, landed: true, room: 0 }
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue clears the dropped glass and keeps the charge',
+            cont === true && g.glassdrop === null && g.glass === 1,
+            `continued ${cont}, drop ${g.glassdrop ? 'there' : 'gone'}, glass ${g.glass}`)
+    }
+
+    // ── the dagger breaks the sconce too ──
+    {
+        const g = makeGame()
+        if (!g.niche) ok('the dagger breaks the sconce too', false, 'no niche in the sim')
+        else {
+            g.hearts = 1
+            g.skeleton.x = 60; g.skeleton.cooldown = 9999
+            g.player.x = 196; g.player.y = 158; g.player.onGround = true
+            step(g, { down: true, a: true })
+            ok('the dagger breaks the sconce from the ledge',
+                !g.niche.alive && g.glassdrop !== null,
+                `alive ${g.niche.alive}, drop ${g.glassdrop ? 'dropped' : 'none'}`)
+        }
+    }
+
+    // ── the hash sees the glass ──
+    {
+        const a = makeGame(), b = makeGame()
+        b.glass = 1; b.slowT = 100; b.stats.flips = 1
+        if (b.niche) b.niche.alive = false
+        ok('the state hash sees the hourglass', stateHash(a) !== stateHash(b),
+            `${stateHash(a)} vs ${stateHash(b)}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -298,6 +489,10 @@ if (process.argv.includes('--mutate')) {
         ['lives are infinite', 'src/games/WhipAndCandle/sim.js', 'gs.lives--', 'gs.lives -= 0'],
         ['the candle never breaks', 'src/games/WhipAndCandle/sim.js', 'c.alive = false', 'c.alive = true'],
         ['the dagger never spends hearts', 'src/games/WhipAndCandle/sim.js', 'gs.hearts--', 'gs.hearts -= 0'],
+        ['the flip never spends the glass', 'src/games/WhipAndCandle/sim.js', 'gs.glass--', 'gs.glass -= 0'],
+        ['the hall never slows', 'src/games/WhipAndCandle/sim.js',
+            'function hallHold(gs) { return gs.slowT > 0 && gs.tick % 2 === 0 }',
+            'function hallHold(gs) { return false }'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
