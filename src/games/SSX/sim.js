@@ -144,7 +144,7 @@ function newRider(i, isP, gridBack) {
         manual: false, manualT: 0,
         tumble: 0, stomp: 0, stompPow: 0, chain: 0, chainDisp: 0, chainDispT: 0,
         meter: 0, over: false, grind: null, grindT: 0,
-        finished: false, place: 0, finishT: 0, points: 0,
+        finished: false, classified: false, place: 0, finishT: 0, points: 0,
         lastTrick: null, lastTrickT: 0, score: 0,
         crashes: 0, tricksLanded: 0, bigAir: 0,
         carves: [],
@@ -587,7 +587,9 @@ function riderStep(g, r, inp) {
 }
 
 function finishCheck(g, r) {
-    if (r.finished) return
+    // #7764: a classified rider is locked — the DNF book at the window close
+    // is the official one, even if one crosses the line during the pause.
+    if (r.finished || r.classified) return
     const finishS = g.course.finish * DS
     if (g.mode === 'showoff') {
         if (r.s >= finishS) { r.s = 60; push(g, { type: 'loop', who: r.id }) }
@@ -611,6 +613,26 @@ function finishCheck(g, r) {
     }
 }
 
+// #7764: when the ride-out window closes, the field is classified the way a
+// race classifies DNFs — by distance covered. Unfinished riders take the
+// places after the finishers, in `s`-descending order, and bank PLACE_PTS, so
+// the standings the interlude overlay and the final table show are a race
+// instead of a one-rider sweep with five zeros. Finishers keep their line
+// books; classified riders are locked (see finishCheck).
+function classifyField(g) {
+    const finishers = g.riders.filter((r) => r.finished).length
+    const dnf = g.riders.filter((r) => !r.finished).sort((a, b) => b.s - a.s || a.id - b.id)
+    for (const [i, r] of dnf.entries()) {
+        r.classified = true
+        r.place = finishers + 1 + i
+        g.standings[r.id] += PLACE_PTS[Math.min(5, r.place - 1)]
+        r.points = g.standings[r.id]
+        push(g, { type: 'classified', who: r.id, place: r.place })
+    }
+    const p = g.riders[0]
+    if (!p.finished) g.lastHeatPlace = p.place
+}
+
 export function step(g, inp = {}) {
     if (g.end) return
     g.tick++
@@ -625,7 +647,11 @@ export function step(g, inp = {}) {
         // the rest of the field rides out while the standings breathe
         g.heatT++
         for (const r of g.riders) { if (!r.isP) { riderStep(g, r, decide(g, r)); finishCheck(g, r) } }
-        if (g.heatT > 240) {
+        // #7764: the line closes at 240 — whoever is still short of it is
+        // classified by progress there, and the standings breathe with the
+        // real numbers for a beat (90 ticks) before the next heat loads.
+        if (g.heatT === 241) classifyField(g)
+        if (g.heatT > 331) {
             if (g.heat >= HEATS - 1) endHeatEnd(g)
             else loadHeat(g, g.heat + 1)
         }
