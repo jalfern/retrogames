@@ -518,6 +518,16 @@ export default function Emberwood() {
                             {Array.from({ length: hud.max }).map((_, i) => <HeartIcon key={i} full={i < hud.hp} />)}
                         </div>
                         <div data-hud="ember" className="text-amber-300 text-sm mt-1 leading-tight">EMBER x{hud.embers}{hud.items.keys ? ` · KEY x${hud.items.keys}` : ''}{hud.items.bombs ? ` · BOMB x${hud.items.bombs}` : ''}{hud.items.arrows && hud.items.bow ? ` · ARROW x${hud.items.arrows}` : ''}</div>
+                        {/* #7754 item 1: the pill DOCKS IN FLOW in this column, right below
+                            the item row, instead of floating at a fixed top where the row
+                            wraps into it at 390px (hero.max is unbounded — the secret shop
+                            sells repeatable heart containers — so no fixed rem anchor can
+                            honestly clear the HUD). The strip's render condition
+                            (`inGame && !paused`) hides the pill with the rest of the HUD,
+                            and `w-fit` keeps the dock no wider than the pill itself. */}
+                        <div className="mt-2 w-fit" data-hud="watch">
+                            <WatchButton on={watching} />
+                        </div>
                     </div>
                     <div data-hud="right" className="text-right">
                         <div className="text-violet-200 text-sm">{hud.room}</div>
@@ -530,14 +540,19 @@ export default function Emberwood() {
                     </div>
                 </div>
             )}
-            {/* #1624 WATCH — the prover walks the vale; any input takes over. */}
+            {/* #1624 WATCH — the prover walks the vale; any input takes over.
+                #7754 item 1: the pill now docks in flow inside the left HUD column
+                (bottom ~201px at the 375px wrap-worst), so the toast must clear THAT,
+                not the old 7.9rem anchor. The class-only positioning below was dead —
+                WatchToast's inline `top: calc(8rem...)` default beat the Tailwind class
+                (inline style beats class), which piled the toast onto the pill row.
+                The top now rides in the style prop, where it wins. 13.75rem = 220px:
+                18.6px under the pill row, 5.6px under the room column's wrap-worst
+                (watchpillcheck re-derives both). The message box at bottom-24 is not
+                modeled — house precedent, and at 375px-tall se-landscape the band
+                between HUD and message box is empty for any toast that clears the HUD. */}
             {inGame && watching && (
-                <WatchToast className="absolute top-[calc(10.75rem + var(--sat, 0px))]" style={{ textShadow: 'none' }} />
-            )}
-            {inGame && !paused && (
-                <div className="absolute pointer-events-auto" style={{ top: 'calc(7.9rem + var(--sat, 0px))', left: 'calc(0.5rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
-                    <WatchButton on={watching} />
-                </div>
+                <WatchToast style={{ top: 'calc(13.75rem + var(--sat, 0px))', textShadow: 'none' }} />
             )}
             {inGame && hud.msg && !hud.shop && (
                 <div className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-black/80 border border-amber-500 text-amber-100 font-mono text-sm px-4 py-2 rounded pointer-events-none text-center max-w-[80%]">

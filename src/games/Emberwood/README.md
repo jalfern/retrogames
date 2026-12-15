@@ -288,7 +288,14 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   / `x9 · ARROW x30`) and the ▶ WATCH pill is anchored exactly on the wrapped
   line — the bomb and arrow counts are unreadable in plain play, and in watch
   mode the takeover pill + TAKE button pile onto the same line. The pill needs
-  its own row below the HUD on narrow viewports.
+  its own row below the HUD on narrow viewports. — **CLOSED by #7754 item 1**
+  (the pill docks IN FLOW inside the left HUD column — `data-hud="watch"`
+  under the item row — because the heart row's height is unbounded: the secret
+  shop sells repeatable heart containers, so no fixed rem anchor can honestly
+  clear it; and the watch toast's class-only top was dead — WatchToast's inline
+  8rem default beats a Tailwind class — so it now rides the style prop at
+  13.75rem. `watchpillcheck` pins the dock and re-derives both clearances per
+  viewport.)
 - **(scout 2026-12-15, #7294) The town pond reads as a flat dashed slab.** The
   water's shimmer never survives play distance: from the chase/attract
   distance the pool is a dark blue rectangle with a few static-looking light
