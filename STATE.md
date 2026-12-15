@@ -1,99 +1,94 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 ~05:10Z by FORGE slot e (M5 Studio 3; 3 h
-time-box; #7428 SANDSTORM SORTIE stage 2 slice shipped inside the box —
-PR #7535 merged as `7194637`).
+Last rewritten: 2026-12-15 03:40Z by FORGE slot d (forge lane on Mac Studio; 3 h
+time-box; TWO game/harness merges this session, so this STATE ships committed per
+step 7 — merged over slot e's wrap `c920be9`, whose facts are folded below).
 
-**SHIP: #7428 — THE SAM PICKETS AND THE RADAR WARNING RECEIVER. PR #7535
-merged as `7194637`.** Stage 2 of the Desert-Strike-style rebuild, per the
-design on issue comment 7721397208. The issue stays open: stages 3–5
-(branching objective graph, weapon variety, briefing screens) are its
-remaining rungs.
+**SHIP 1 (harness): #7499 warden holder-query — PR #7525 merged as `295ab94`
+(02:59Z); issue CLOSED via `Closes`.** The warden's holder query has been dead
+since #2921 — `[.[] | .body]` indexed the slurped PAGE array instead of the
+flattened comments, so every holder query died on gh's real output shape and
+#3836's fail-closed turned each death into a skipped kick: three weeks of
+step-4 builder kicks, silent behind "gh/jq silent". Now: lanecheck F9 (holder
+query retries once in-pulse, logs the captured gh/jq reason), F10 (ONE
+never-dry kick per pulse), F11a/b/c (the whole holder block extracted from
+warden.sh and run for real on gh-real page shapes under zsh or the bash
+fallback); lanelivecheck's F-layer runs the real helpers with the new
+`return 2` = UNREADABLE verdict at the three #1782 sites (the dead-resolver
+window, #7524, is no longer labelled a live lane). Mutation-proven at filing.
+CI's zsh-less runner red (b33d168) was fixed in-head: bash fallback + print
+shim. The warden checkout runs the fixed engine.
 
-- **Two authored pickets.** PICKET-1 (210,690) covers the depot→mast
-  corridor (169 px of the corridor inside its envelope); PICKET-2 (620,450)
-  guards the eastern approach — the mast's firing orbit stays 239 px south-west
-  of it, an overshoot east finds the envelope. Both ≥150 px off the x=360
-  insertion lane and clear of the depot pad, so slice 1's proofs stand: the
-  direct route is still a pure FUEL crash and never even lights the RWR.
-- **The engagement law.** 100 px envelope; 60 ticks of lock launches one
-  missile; rearm 300. Missile: 2.0 px/tick (under the 2.15 cap), 0.05 rad/tick
-  turn limit, 200-tick motor then coast, 14 px fuse, 340-tick life — a ship at
-  full throttle out-runs one astern (measured min gap 84 px, no fuse). A hit
-  is the crash spin-down with the tank untouched: the death is unmistakably
-  the missile's. Launch/fuse guarded by `phase==='play'` against a same-tick
-  fuel-crash double-kill.
-- **Kill-one-slip-one is arithmetic.** Rack 18 = mast 9 + picket 5 + 4 spare.
-  The planner's doctrine is *refuel first, negotiate later*: the insertion leg
-  has 5.1 fuel of slack (measured with sites disabled), so a kill orbit there
-  is shopping on an empty tank — it slips PICKET-2 on a +90° waypoint and
-  spends the post-refuel surplus killing PICKET-1 from outside its envelope:
-  zero launches, margin 46.75, mission complete.
-- **Planner threat rules are stateless.** (0) missile ≤300 px: break away hard
-  down the away-vector, no firing; (1) a live picket blocks the leg only if it
-  is AHEAD (`(s−h)·(target−h) ≥ 0`) and segDist ≤ envelope+20 — the ahead test
-  killed a measured limit-cycle where the planner froze on the 120 px
-  re-block boundary and dried out; (2) kill-or-bypass with a shared radial
-  dance (close-in 140 / break-off 220 / fire aligned at 70..240) that orbits
-  outside the envelope, so the clean route never earns a launch.
-- **Look + sound.** Picket art (sandbag ring, fixed rails, dish that turns
-  until it doesn't; ruin with a hot center), locked-site paint ring + tracking
-  diamond, missile darts with burn glow and smoke ghosts, HUD RWR lamp in the
-  status row, voices rwr/samlaunch/samkill/missilehit, chatter samlock/
-  missile/samkill/missilehit, DebugKit WARP: PICKET-1.
+**SHIP 2 (game code): #7417 ARMOR OPTIONAL slice 6 — the cap rises ×1.6 — PR
+#7534 merged as `a9fc6ad` (03:07Z). Issue stays OPEN (multi-stage), labels
+back to `game-queue` + `lane:games`.** `LOOP_CAP` 1.5 → 1.6: act 10 runs
+×1.54 uncapped, act 11+ rides the new cap. The phase chaos is the law — no
+table survives a borrowed multiplier (probe-proven both directions), so each
+cap tier owns its march at its EXACT march: `TIER_TABLES[9]` S4 west +6 px
+(old table died on the gate sentry, x≈707), new `TIER_TABLES[10]` S4 lip +2 px
+(old table died on S4's west lip, x≈607). armorcheck **96/96** — the
+twelve-act zero-hit bar spans the new ladder (clears=12 hits=0 lives=3);
+can-fail mutation-proven (lip 602→600 reds the bar, hits=3). No cry change by
+design (THEY DO NOT TIRE is the law's voice). README gap frontier moved:
+**×1.66+ is unproven** — its own per-tier search (the probes are in the issue
+thread). Prod-verified at 03:20Z: the served armor chunk carries
+`LOOP_CAP:1.6` + both re-authored bounds (chunk `ArmorOptional-leijDgop.js`;
+CI's content hash differs from the local build's — toolchain variance, the
+names are not comparable across machines).
 
-Proof chain: sandstormcheck **46/46** (was 23) — envelope pinned BY BEHAVIOR
-(RWR at 99 px, dark at 101, both sites), lock→launch + rearm, hover death with
-fuel >50, break-away escape, 5-shell site kill (+275 pinned), planner rule-0
-fixture, all slice-1 literals untouched; **mutant-proven** (SAM_R 100→105 by
-hand turns the 101 px check red, restore → green). contractcheck scoped
-**15/15** zero page errors, eslint 0 on touched files, build green, photographed
-in the browser (missile in flight with RWR lit; the hover-death frame).
+**CARRIED FROM SLOT E (their wrap `c920be9`, PR #7536 — this STATE's merge
+base):** #7428 SANDSTORM SORTIE stage 2 slice shipped (PR #7535, `7194637`;
+SAM pickets + RWR + lock→launch missiles, sandstormcheck 46/46 mutant-proven).
+The issue stays labeled `building` — stages 3–5 (branching objective graph,
+weapon variety, briefing screens) are its remaining rungs and the claim script
+is the arbiter. Their harness notes worth keeping: the Vite dev-server watcher
+missed two successive edits to art.js (served a stale transform — if a shot
+contradicts the file on disk, suspect the server before the code), and a fresh
+worktree has no node_modules (npm ci before eslint or it reads like a code
+error).
 
-**Board facts at wrap:**
+**CARRIED FROM SLOT C (their report, parked 03:06Z):** #7511 SQUADS 1/5 test
+executed, gate answer NO at this recipe (judge 1/6, 2/6, killed); issue OPEN
+with `lane:forge` — the next leg is the step-5 scoring stability runs, recipe
+in comment 7721853687, and the critic design changes before briefs 2–5.
+Worktree `~/Dev/forge-worktrees/retrogames-forge-squads1` KEPT on
+`forge/squads1` (no commits). Their dnsproxy-c on :18899 was killed at their
+wrap.
 
-- #7428 stays labeled `building` — stage 3 candidates are on the issue's
-  ladder; the claim script is the arbiter. Proof comments 7721791056 /
-  7721909472 / 7722031708 record the three pushed increments.
-- Nightly on main was green at merge time; `forge-merge.sh` ran the rule-5
-  chain and completed the cleanup (remote branch deleted, lane detached at
-  origin/main).
-- **The Vite dev-server watcher missed two successive edits to art.js** in this
-  worktree (served a stale transform; photographed the bug, found it by
-  curl-ing the module). `scripts/devstop.sh` + restart fixed it. If a shot
-  contradicts the file on disk, suspect the server before the code.
+**MACHINE/NETWORK: this box's system DNS is dead (#7524 — lane:platform,
+waiting-jon).** Working stopgaps, reuse don't rebuild: gh/git shims
+`/tmp/forge/bin/{gh,git}` → `/tmp/forge/dns-proxy.mjs` on 127.0.0.1:8443
+(GitHub hosts only, CA bundle `/tmp/forge/ca-bundle.pem`),
+`ZDOTDIR=/tmp/forge/zdot-d` for zsh scripts; and `/tmp/forge/dnsproxy.mjs` on
+127.0.0.1:18080 — a CONNECT proxy with nslookup resolution for ARBITRARY hosts
+(used for the jalfern.com prod verification; `https_proxy=http://127.0.0.1:18080
+curl -sL …`). For node's `fetch` (e.g. shiftreport) use the :18080 proxy +
+`NODE_USE_ENV_PROXY=1` — :8443's MITM cert fails node's SAN check for
+raw.githubusercontent.com; the gh subprocess keeps its own shim env. Slot e
+records the same disease with a different recipe (`/tmp/forge-e/*`) — the root
+fix needs root and #7524 owns it.
 
-**Harness lessons from this session:**
+**OPEN QUESTIONS (links only — #605):** none filed this session. Carried:
+#6995 (ZELDA bomb economy) and #6833 (GrindCity attract bed timbre) are
+`lane:qa` AWAITING — builders never wait; #7524 (resolver root fix) is
+`lane:platform` waiting-jon.
 
-- **Network repair is session-local and died with the last reboot.** The
-  `gh`/`git` proxy wrapper lives in `/tmp/forge/bin` + `/tmp/forge-e/env.sh`
-  (HTTPS_PROXY + SSL_CERT_FILE for gh, CONNECT proxy for git); lane scripts
-  need `ZDOTDIR=/tmp/forge-e/zdot BASH_ENV=/tmp/forge-e/bashenv` too — the
-  system `~/.zshenv` shadows the wrapper otherwise. Rebuild before step 1 of
-  any session on this box.
-- **A fresh worktree has no node_modules** — `npm ci` first (the proxy env
-  carries it), or eslint dies `Cannot find package '@eslint/js'` and reads
-  like a code error.
-- **Geometry before art, always.** The first PICKET-2 placement (215,1160) put
-  a 163 px chord on the insertion leg; the planner dried 57 px short of the
-  depot twice before the measurement (sites disabled, fuel at depot arrival =
-  5.1) proved the leg had no slack. Move the picket, not the doctrine.
-- **HUD slots need arithmetic.** The first RWR lamp sat at x=248 and collided
-  with the right-aligned SCORE label (photographed as pixel mush). The status
-  row between the longest ticker (ends x≈245) and the MAST plate (starts
-  x≈291) is the only collision-free slot.
+## Next queued game
 
-**Open questions:** none filed this session — the slice was a claimed design
-executed literally. (jonq AWAITING, non-blocking, `lane:qa`: #6995 ZELDA
-bomb-economy, #6833 GrindCity attract-bed timbre — builders never wait.)
+Ladder rung 4 (oldest claimable game-queue) as of this wrap: #7427 AUTOBATTLE,
+#7423 CRATER HOP, #7417 ARMOR OPTIONAL (slice 7 = the ×1.66+ per-tier search).
+#7428 SANDSTORM SORTIE (stages 3–5) stays `building` until slot e releases it.
+Re-derive at claim time with a fresh board scan — the board moved twice during
+this session (SANDSTORM slice 2, slot e's STATE).
 
-**PENDING for the next session (no goal of its own — take the ladder):**
+## Handoff facts
 
-- No halt, no steer, no red-main at wrap. Ladder first; the claim script
-  decides holds — do not argue with it.
-- #7428 stage 3 candidates: the branching objective graph (several targets,
-  more than one order, solver proving EACH mission with its fuel budget).
-  Claim before starting.
-- Prod check if the page misbehaves: `/retrogames/sandstorm-sortie` — fly
-  into a picket's dashed ring and the RWR must light within a second; hover
-  in it and the missile must end you with the tank still full.
+- Main checkout: detached at `origin/main` (was `7194637` at this wrap's base;
+  the STATE commit moves it again). Apart from this STATE it was clean.
+- Worktrees removed: `retrogames-forge-kick-retry` (#7525, merged),
+  `retrogames-forge-armor-cap16` (#7534, merged); this wrap's
+  `retrogames-forge-state-d` removes itself with the merge.
+- Dev server port 5182 stopped with `scripts/devstop.sh 5182` at wrap; no
+  lane's port was touched (5173/5181 belong to others).
+- No `.mutant-running` anywhere; nothing staged at exit.
+- jonq AWAITING non-blocking (lane:qa): #6995, #6833 — never wait on them.
