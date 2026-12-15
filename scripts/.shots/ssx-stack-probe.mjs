@@ -6,7 +6,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(join(ROOT, 'package.json'))
 const { chromium } = require('playwright-core')
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ args: ['--mute-audio'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
 const page = await ctx.newPage()
 await page.goto('http://localhost:5173/retrogames/ssx', { waitUntil: 'load' })
