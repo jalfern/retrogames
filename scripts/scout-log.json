@@ -33,5 +33,10 @@
     "last": "2026-12-15T09:18:00Z",
     "found": 2,
     "note": "scout (SCOUT MYST, #7294): attract desktop + phone legs, a full walk dock->library, pedestal and red-book panels; the mystplay full-run leg was environmentally broken (chrome crash at openGame under multi-lane load) and was replaced by shot.mjs legs. 2 player-visible bullets — the stair-top view showed the blind side of every landmark it advertises (top gap, built + shipped same session, #7632: library door, tower dial + iron door, cabin door and lanterns mirrored to the -z face the node sees, cabin door darkened to read against its wall), and the title screen's only controls hint flows under the attract WATCH pill's bottom-24% anchor (unfiled). Library-interior near-darkness is documented intent (#928) and the caption's own 'ladder into the dark', not filed."
+  },
+  "BigLoop": {
+    "last": "2026-12-15T11:04:24Z",
+    "found": 3,
+    "note": "scout (never-dry KICK BIG LOOP — gap 0 was shipped history missing its CLOSED marker, #6989 shape): attract + a woven desktop run to game-over + a dbg tour of all three rings and three THE LONG kills to the win screen + the phone-portrait leg; 3 player-visible bullets — the run ended at zero lives with no continue (top gap, built + shipped same session, #7670: the sim continue rule, held-frame countdown prompt, 7 pins + 3 mutants); Ring One sky reads black zenith against the look page indigo-to-burnt-orange dusk; THE LONG enrage has no tell. Shipped-history bullets gained CLOSED markers and the mutateguard note moved to Harness notes so the picker stops phantom-kicking."
   }
 }
