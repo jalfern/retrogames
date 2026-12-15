@@ -42,6 +42,32 @@ export const ZONES = [
     { name: 'RING THREE',  len: 3200, speed: 20, loops: [[600, 44], [1500, 44], [2400, 44]], boss: 'THE LONG' },
 ]
 
+// Each ring's THE LONG flies its own path and keeps its own attack cadence
+// (#7599 gap 2): pure tables keyed by zone, so the schedule stays a function
+// of (tick, zone) — deterministic by proof, and the three fights are no
+// longer one Lissajous with a bigger health bar. RING ONE is the slice-1
+// original, pinned event for event.
+const BOSS_STYLE = [
+    // RING ONE: the wandering Lissajous — a 5-shot aimed fan, a 12-shot ring burst
+    { path: (t) => ({ x: Math.sin(t * 0.021) * 7, y: 4 + Math.sin(t * 0.033 + 1.3) * 2.5 }),
+      fan: { offs: [-2, -1, 0, 1, 2], spread: 2.2, spd: 24, every: 150 },
+      burst: { every: 260, shots: 12 } },
+    // RING TWO: a wide, flat sweep — the fan turns thin (3 shots) but comes faster
+    { path: (t) => ({ x: Math.sin(t * 0.032) * 8.5, y: 3 + Math.sin(t * 0.009) * 1.4 }),
+      fan: { offs: [-1, 0, 1], spread: 2.6, spd: 26, every: 110 },
+      burst: { every: 240, shots: 10 } },
+    // RING THREE: the diving serpent — slow lateral drift over a deep y-dive,
+    // a heavy 2-shot pincer fan, and the widest ring burst (16 shots)
+    { path: (t) => ({ x: Math.sin(t * 0.012) * 5, y: 2.2 + (1 + Math.cos(t * 0.026)) * 2.75 }),
+      fan: { offs: [-1, 1], spread: 3.4, spd: 22, every: 190 },
+      burst: { every: 240, shots: 16 } },
+]
+
+// The head path of a ring's serpent at its own tick — pure of (t, zoneIdx).
+export function bossPath(t, zoneIdx = 0) {
+    return (BOSS_STYLE[zoneIdx] ?? BOSS_STYLE[0]).path(t)
+}
+
 // Deterministic hash — stands in for RNG where a spawn needs variety.
 export function hash01(n) {
     const s = Math.sin(n * 12.9898) * 43758.5453
@@ -141,7 +167,7 @@ export function makeRun(zoneIdx = 0, seed = 0) {
         boss: null,               // {hp, max, t, x, y} when phase === 'boss'
         clearT: 0,
         deadT: 0,
-        hurtSfx: 0, ringSfx: 0, killSfx: 0, orbSfx: 0,
+        hurtSfx: 0, ringSfx: 0, killSfx: 0, orbSfx: 0, wispSfx: 0, anvilSfx: 0,
         spread: 0,                 // ticks of 3-way fire left (orb pickup)
         msg: '',                  // transient banner ("SKYRING +500", "THE LONG!")
         msgT: 0,
@@ -202,6 +228,8 @@ export function tickBigLoop(st, input) {
     if (st.ringSfx > 0) st.ringSfx--
     if (st.killSfx > 0) st.killSfx--
     if (st.orbSfx > 0) st.orbSfx--
+    if (st.wispSfx > 0) st.wispSfx--
+    if (st.anvilSfx > 0) st.anvilSfx--
     if (st.spread > 0) st.spread--
     if (st.invuln > 0) st.invuln--
 
@@ -322,6 +350,7 @@ export function tickBigLoop(st, input) {
             if (--e.fire <= 0 && rel < 85 && rel > 10) {
                 e.fire = 120
                 fireAimed(st, e, st.x, playerY(st), 25)
+                st.wispSfx = 10
             }
         } else if (e.kind === 'anvil') {
             // RING THREE's bombardment platform (#7593): anchored high, drops
@@ -337,6 +366,7 @@ export function tickBigLoop(st, input) {
                 } else {
                     fireAimed(st, e, st.x, playerY(st), 15)
                 }
+                st.anvilSfx = 12
             }
         }
         // enemy body ram: close range, near lateral
@@ -408,22 +438,24 @@ export function tickBigLoop(st, input) {
     if (st.phase === 'boss' && st.boss) {
         const B = st.boss
         B.t++
-        // head: pure Lissajous of its own tick — the attack schedule below is
-        // a pure function of (B.t, player position): deterministic by proof.
-        B.x = Math.sin(B.t * 0.021) * 7
-        B.y = 4 + Math.sin(B.t * 0.033 + 1.3) * 2.5
+        // head: the ring's own serpent path — a pure function of (B.t, zone),
+        // so the attack schedule below stays deterministic by proof.
+        const style = BOSS_STYLE[st.zoneIdx] ?? BOSS_STYLE[0]
+        const p = style.path(B.t)
+        B.x = p.x
+        B.y = p.y
         const enraged = B.hp < B.max * 0.4
         const rate = enraged ? 0.62 : 1
-        // fan every 150 ticks (scaled by phase), aimed
-        if (B.t % Math.round(150 * rate) === 0) {
-            for (let i = -2; i <= 2; i++) {
-                fireAimed(st, { d: st.d + 34, x: B.x + i * 0.8, y: B.y }, st.x, playerY(st), 24, i * 2.2)
+        // fan: aimed, every style.fan.every ticks (scaled by phase)
+        if (B.t % Math.round(style.fan.every * rate) === 0) {
+            for (const off of style.fan.offs) {
+                fireAimed(st, { d: st.d + 34, x: B.x + off * 0.8, y: B.y }, st.x, playerY(st), style.fan.spd, off * style.fan.spread)
             }
         }
-        // ring burst every 260 ticks: 12 radial, no aim — pure geometry
-        if (B.t % Math.round(260 * rate) === 0) {
-            for (let i = 0; i < 12; i++) {
-                const a = (i / 12) * Math.PI * 2
+        // ring burst: radial, no aim — pure geometry on its unit circle
+        if (B.t % Math.round(style.burst.every * rate) === 0) {
+            for (let i = 0; i < style.burst.shots; i++) {
+                const a = (i / style.burst.shots) * Math.PI * 2
                 st.ebullets.push({ d: st.d + 34, x: B.x, y: B.y, vx: Math.cos(a) * 0.22, vy: Math.sin(a) * 0.16, spd: 26, radial: true })
             }
         }
@@ -475,11 +507,8 @@ export function bossSegment(st, i) {
     const B = st.boss
     const tt = B.t - i * 7
     if (tt < 0) return null
-    return {
-        x: Math.sin(tt * 0.021) * 7,
-        y: 4 + Math.sin(tt * 0.033 + 1.3) * 2.5,
-        z: 34 + i * 6 + Math.sin(tt * 0.017) * 8,
-    }
+    const p = bossPath(tt, st.zoneIdx)
+    return { x: p.x, y: p.y, z: 34 + i * 6 + Math.sin(tt * 0.017) * 8 }
 }
 
 // Round-robin hash of the run — the determinism proof in bigloopcheck.

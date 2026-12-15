@@ -50,8 +50,12 @@ TWO and RING THREE, so the shipped game is the whole line, win proven.
    ground sweeps over your head, controls stay track-relative.
 4. **THE LONG closes every ring** — a ring-serpent whose body is literally a
    train of loops, each segment the head's position at an earlier tick (a pure
-   function — no history, no RNG). Fans every 150 ticks, a 12-shot radial
-   burst every 260, enrage at <40% hp. Head hp 60/90/120 by ring.
+   function — no history, no RNG). Each ring flies its own path and cadence
+   (#7599): ONE wanders a Lissajous with a 5-shot fan every 150 and a 12-shot
+   radial burst every 260; TWO sweeps wide and flat, fans thin 3-shot volleys
+   every 110 over 10-shot bursts every 240; THREE dives deep with slow lateral
+   drift, dropping 2-shot pincer fans every 190 and the widest 16-shot burst
+   every 240. Enrage at <40% hp (×0.62 cadence). Head hp 60/90/120 by ring.
 5. **The look** — the look page above: three zone palettes (dusk / night /
    fire dawn), banded sky with haze, THE RING ahead on the rail, the track
    ribbon over the void, chunky scaled sprites.
@@ -67,7 +71,7 @@ ticks in range) and **ANVILs** (RING THREE: anchored bombardment platforms, hp
 centre shot by global-tick parity). Attract demo IS the planner's full flight,
 loop included.
 
-## The laws (all provable — `npm run bigloopcheck`, 74/74)
+## The laws (all provable — `npm run bigloopcheck`, 82/82)
 
 - **Committed fire.** Every enemy shot is a straight line committed at launch
   (`fireAimed`) — the check watches each bullet's velocity tick after tick:
@@ -122,7 +126,6 @@ Pad: d-pad + FIRE.
 - Zone-middle set pieces are later-slice work (the zone-specific-enemies half
   of the old gap shipped as #7593: WISPs in RING TWO, ANVILs in RING THREE —
   RING ONE's table stays byte-identical, the win re-proved).
-- The boss's Lissajous is fixed-form; variants per ring are not built.
 - The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
   bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
   game has no run/stop/turn, so those are its honest states; arms and helmet
