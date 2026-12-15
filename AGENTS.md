@@ -127,7 +127,9 @@ Per-game `*check` / `*play` aliases: `package.json` + each game's README.
    (`FIXED_DT = 1000/60`), scaling to fit, attract first (any key or tap starts), `'?'`
    toggles `PauseOverlay` (entry via `GAMES.find(g => g.label === '<LABEL>')`), the pad,
    DEV test hooks. Never copy another game's art, HUD, palette, fonts or drawing code:
-   design the look from the original. Pixel titles draw at the original's resolution with
+   design the look from the original — and before the first slice write the game's look
+   page (`docs/ART.md` Rule 1, #7548; a brief with no look page is refused). Pixel titles
+   draw at the original's resolution with
    `imageSmoothingEnabled = false`; 3D and vector titles render at screen resolution.
 3. Render `<VirtualControls />` for mobile — it dispatches `Arrow{Left,Right,Up,Down}` +
    `Space` (the "A" button); pass `secondAction={{ label, code }}` for "B",

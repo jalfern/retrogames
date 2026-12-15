@@ -293,7 +293,10 @@ Then the rungs, in order:
       then screenshot it (`shot.mjs` on your DEV port; canvases sized in CSS
       px × devicePixelRatio).
    3. **Critique before fixing:** comment a ranked list on the issue against
-      this rubric — readability at a glance, palette coherence, motion (does
+      this rubric — **first the sameness test (`docs/ART.md` Rule 3, #7548):** shown
+      beside screenshots of our other games (`npm run contactsheet`), could a stranger
+      tell this one apart at a glance? If not, that is the top gap, ahead of any detail
+      polish — then readability at a glance, palette coherence, motion (does
       everything move), one consistent pixel/stroke language across the
       frame, HUD/text clarity, and detail & fidelity (MODERN: 3D object
       quality, materials, lighting, detail; RETRO: sprite detail, shading,
@@ -434,7 +437,10 @@ Then the rungs, in order:
    promotes a game to `'public'`). That plumbing is all you reuse: never copy
    another game's art, HUD, palette or drawing code. Design the look from the
    original.
-   **Read `docs/ART.md` before drawing anything** and match its exemplars.
+   **Read `docs/ART.md` before drawing anything** and match its exemplars. Write the
+   game's look page first (`docs/ART.md` Rule 1, #7548) — a new game with no look page
+   is refused at its first slice, and the next slice of a game with no look page is the
+   look, not another mechanic.
    **Need a 3D prop, rider or vehicle? Check `docs/MODELS.md` first** — the
    shelf (`modelShelf.js`) is what we own, the library index
    (`modelLibrary.js`, #1140) is where free models live; pull only what the
