@@ -72,6 +72,23 @@
 // (×1.78, dx 8.9), the resolver (one cap table, three marches) and the
 // FOURTEEN-act zero-hit bar follow the new cap; slice 8's ×1.72 proof keeps
 // its march under a pinned cap, the transfer law's shape.
+// Slice 12's laws (checks 18, 20, 23, 31, 33): the cap rises ×1.78 → ×1.84 —
+// act 14 runs ×1.78 uncapped and act 15+ rides the new cap through its OWN
+// authored table: the shared cap table does NOT thread ×1.84 (measured: the
+// eroded S3 ground pass meets the ledge watch's corridor — one hit at tick
+// 304, x≈432-436 across the probe seeds; the probe is on #7638), so S2's east
+// end reaches +4 px per the slice-4 law — the first jump re-phases the second
+// arc's watch crossing clear of the corridor (minDy 33.8 at the gate leaper's
+// window; the audit never trips — a clean C0 thread). The literal ladder
+// (×1.84, dx 9.2), the resolver split (act 12-14 / act 15+), the table
+// literals and the SIXTEEN-act zero-hit bar follow the new cap — the cap
+// persists inside the bar across two rides (act 16 runs the capped march
+// as-is); slice 10's ×1.78 pin keeps its march under the new cap (act 14 is
+// the last uncapped ride), the transfer law's shape. MEASURED downward: the
+// ×1.84 table rides ×1.60-×1.78 as-is (audit OFF at ×1.60) — the eroded
+// ×1.78 thread and the ×1.60 lip death are repairable by re-authoring; the
+// resolver keeps the split because [11]'s marches stay pinned at their own
+// authored geometry.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -503,13 +520,16 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×1.78 from act 14 — slice 10 raised it',
+    r.check('escalation: the cap holds at ×1.84 from act 15 — slice 12 raised it',
         loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 &&
         loopMult(11) === 1.66 && loopMult(12) === 1.72 && loopMult(13) === 1.78 &&
-        loopMult(14) === 1.78 &&
+        // 1 + 0.06·14 carries a float tail (1.8399999999999999) — the march
+        // pins at two decimals; loop 15's min() takes the cap literal exactly
+        +loopMult(14).toFixed(2) === 1.84 && loopMult(15) === 1.84 &&
         dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 &&
-        dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.9 && dxOver(14) === 8.9,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}`)
+        dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.9 &&
+        dxOver(14) === 9.2 && dxOver(15) === 9.2,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} mult15=${loopMult(15)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}/${dxOver(15)}`)
     r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
         dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
         `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
@@ -553,9 +573,16 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // (×1.78): act 13 (×1.72) keeps the table uncapped and act 14+ (×1.78)
     // rides it — the third permissive landing, measured contact-aware (the
     // probe is on #7417: zero hits at loops 13-15, the thread eroded to a
-    // vertical pass but PROVEN) — so the bar now spans FOURTEEN acts, the new
-    // cap inside it.
-    const RUN = 19500
+    // vertical pass but PROVEN) — so the bar spanned FOURTEEN acts. Slice 12
+    // raised it again (×1.84): act 14 (×1.78) keeps its table uncapped and
+    // act 15+ (×1.84) rides its OWN authored one — the shared table does NOT
+    // thread the new march (measured: the eroded S3 ground pass meets the
+    // ledge watch's corridor, one hit at tick 304; the probe is on #7638), so
+    // S2's east end reaches +4 px and the new table threads contact-aware
+    // (minDy 33.8, the audit never trips) — the bar now spans SIXTEEN acts,
+    // the new cap inside it across two rides (act 16 runs the capped march
+    // as-is).
+    const RUN = 22500
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
         const gs = makeGame({ seed: 1 })
@@ -571,8 +598,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         return { gs, hashes, clears }
     }
     const A = run()
-    r.check('escalation bar: fourteen acts, zero hits — the proof spans the ramp',
-        A.clears === 14 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 14,
+    r.check('escalation bar: sixteen acts, zero hits — the proof spans the ramp',
+        A.clears === 16 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 16,
         `clears=${A.clears} hits=${A.gs.hitsTaken} lives=${A.gs.lives} loop=${A.gs.loop}`)
     const B = run()
     r.check('determinism: hash-for-hash across the escalated restarts',
@@ -723,8 +750,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // still holds downward (check 30 reproduces the ×1.60 death)
     r.check('slice 8: the resolver rides one cap table through the new cap',
         tierSpikers(11) === TIER_TABLES[11] && tierSpikers(12) === TIER_TABLES[11] &&
-        tierSpikers(13) === TIER_TABLES[11] && tierSpikers(15) === TIER_TABLES[11],
-        `t12=${tierSpikers(12) === TIER_TABLES[11]} t15=${tierSpikers(15) === TIER_TABLES[11]}`)
+        tierSpikers(13) === TIER_TABLES[11],
+        `t12=${tierSpikers(12) === TIER_TABLES[11]}`)
     r.check('slice 8: the ×1.72 tier is literal — the cap table rides act 13+ as-is',
         ground(12)[3] === '626[600-664]' && ground(12)[4] === '704[680-744]' &&
         ground(12)[0] === '150[118-186]' && ground(12)[1] === '384[352-430]' &&
@@ -738,6 +765,31 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         JSON.stringify(ledgeSeats(12)) === JSON.stringify(ledgeSeats(6)) &&
         JSON.stringify(ledgeSeats(15)) === JSON.stringify(ledgeSeats(6)),
         ledgeSeats(12).join(' '))
+    // slice 12: the cap rose ×1.78 → ×1.84 — act 14 (×1.78) keeps the proven
+    // cap table and act 15+ (×1.84) rides its OWN authored one: the shared
+    // table does NOT thread the new march (measured: the eroded S3 ground pass
+    // meets the ledge watch's corridor — one hit at tick 304, x≈432-436 across
+    // the probe seeds; the probe is on #7638), so S2's east end reaches +4 px
+    // per the slice-4 law — the first jump re-phases the second arc's watch
+    // crossing clear of the corridor (minDy 33.8 at the gate leaper's window;
+    // the audit never trips — a clean C0 thread)
+    r.check('slice 12: the resolver splits the cap tier again — act 14 ×1.78, act 15+ ×1.84',
+        tierSpikers(12) === TIER_TABLES[11] && tierSpikers(13) === TIER_TABLES[11] &&
+        tierSpikers(14) === TIER_TABLES[12] && tierSpikers(15) === TIER_TABLES[12] &&
+        TIER_TABLES[11] !== TIER_TABLES[12],
+        `t13=${tierSpikers(13) === TIER_TABLES[11]} t14=${tierSpikers(14) === TIER_TABLES[12]}`)
+    r.check("slice 12: the ×1.84 tier is literal — S2's east end reaches +4 px",
+        ground(14)[1] === '384[352-434]' && ground(14)[0] === '150[118-186]' &&
+        ground(14)[2] === '476[448-524]' && ground(14)[3] === '626[600-664]' &&
+        ground(14)[4] === '704[680-744]',
+        ground(14).join(' '))
+    r.check('slice 12: the cap tables are authored, never rolled — seed-independent',
+        JSON.stringify(ground(14, 42)) === JSON.stringify(ground(14, 1)) &&
+        JSON.stringify(ground(15, 7)) === JSON.stringify(ground(15, 1)),
+        ground(14).join(' '))
+    r.check('slice 12: the ledge watches hold past the new cap — ground-only authoring',
+        JSON.stringify(ledgeSeats(14)) === JSON.stringify(ledgeSeats(6)),
+        ledgeSeats(14).join(' '))
 }
 
 // ---------- 24. the gate SEALS — the yard opens (law 3 extends) ----------
@@ -1058,8 +1110,11 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // x-alignment with ~51 px of air under him, and the tightest approach in
     // any contact window is the ledge watch's band at tick 306 — dy 16.1 px,
     // 2.1 px outside the <14 window. The floor pins the thread as PROVEN at
-    // this march: erosion below it means the next cap rise (×1.84, the next
-    // honest gap) must re-probe — and the permissive streak may well end there.
+    // this march: erosion below it means the next cap rise must re-probe —
+    // and slice 12 did: ×1.84's exact march does NOT thread the shared table
+    // (one hit at tick 304, x≈432-436 — the probe is on #7638), so the cap
+    // rose through its OWN authored table (TIER_TABLES[12]) and act 14 is
+    // now the last uncapped ×1.78 ride. The live ×1.84 proof is check 33.
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
@@ -1074,15 +1129,13 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         }
         return { gs, minDy }
     }
-    const A = tierRun(13, 7)   // act 14 — the first act at ×1.78
-    const B = tierRun(14, 42)  // act 15 — the cap persists past the first ride
-    r.check('slice 10: the zero-hit bar rides ×1.78 — acts 14-15 clear, ledger untouched',
-        A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3 &&
-        B.gs.phase === 'clear' && B.gs.hitsTaken === 0 && B.gs.lives === 3,
-        `A=${A.gs.phase}/hits=${A.gs.hitsTaken} B=${B.gs.phase}/hits=${B.gs.hitsTaken}`)
+    const A = tierRun(13, 7)   // act 14 — the last uncapped ride at ×1.78
+    r.check('slice 10: the zero-hit bar rides ×1.78 — act 14 clears, ledger untouched',
+        A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3,
+        `A=${A.gs.phase}/hits=${A.gs.hitsTaken}`)
     r.check('slice 10: the thread is measured — every contact-window pass clears the band',
-        A.minDy >= 15 && B.minDy >= 15,
-        `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 16.1 at the ledge clip)`)
+        A.minDy >= 15,
+        `minDy A=${A.minDy.toFixed(1)} (contact window <14; measured 16.1 at the ledge clip)`)
 }
 
 // ---------- 32. slice 11: the measured audit — deaths repaired, survivors untouched ----------
@@ -1213,6 +1266,54 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             gs.phase === 'boss' && le.st === snap.st && le.stT === snap.stT && le.x === snap.x && le.y === snap.y,
             `phase=${gs.phase} st=${le.st} stT=${le.stT} x=${le.x} (frozen at ${snap.st}/${snap.stT})`)
     }
+}
+
+// ---------- 33. slice 12: the cap tier's own bar — ×1.84 zero hits, the thread measured ----------
+{
+    // The shape check 31 set, at the NEW cap's exact march: the planner clears
+    // act 15 (and act 16 — the cap persists) on TIER_TABLES[12] with the
+    // ledger untouched. The shared cap table does NOT thread ×1.84 (measured:
+    // one hit at tick 304, x≈432-436 — the eroded S3 ground pass meets the
+    // ledge watch's corridor across the probe seeds; the probe is on #7638),
+    // so the tier got its own authoring: S2's east end reaches +4 px (the
+    // slice-4 law) — the first jump re-phases the second arc's watch crossing
+    // clear of the corridor. The thread is MEASURED contact-aware: the
+    // tightest pass in any contact window is the gate leaper's band at tick
+    // 539 — dy 33.8 px, nearly 20 px outside the <14 window (the ×1.78 thread
+    // eroded to 16.1; this one is comfortable). The audit never trips: a
+    // clean C0 thread by construction — the conservatism law holds. MEASURED
+    // downward: the table rides ×1.60-×1.78 as-is (audit OFF at ×1.60, zero
+    // hits) — the eroded ×1.78 thread and the ×1.60 lip death are repairable
+    // by re-authoring; the resolver keeps the split because [11]'s marches
+    // stay pinned at their own authored geometry.
+    const tierRun = (loop, seed = 1) => {
+        const gs = makeGame({ seed, loop })
+        let minDy = Infinity
+        let auditSeen = false
+        for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+            if (gs._audit) auditSeen = true
+            step(gs, plan(gs))
+            for (const s of gs.spikers) {
+                if (!s.alive) continue
+                if (Math.abs(s.x - gs.k.x) < 10) {
+                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                }
+            }
+        }
+        return { gs, minDy, auditSeen }
+    }
+    const A = tierRun(14, 7)   // act 15 — the first act at ×1.84
+    const B = tierRun(15, 42)  // act 16 — the cap persists past the first ride
+    r.check('slice 12: the zero-hit bar rides ×1.84 — acts 15-16 clear, ledger untouched',
+        A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3 &&
+        B.gs.phase === 'clear' && B.gs.hitsTaken === 0 && B.gs.lives === 3,
+        `A=${A.gs.phase}/hits=${A.gs.hitsTaken} B=${B.gs.phase}/hits=${B.gs.hitsTaken}`)
+    r.check('slice 12: the thread is measured — every contact-window pass clears the band',
+        A.minDy >= 15 && B.minDy >= 15,
+        `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 33.8 at the gate leaper's clip)`)
+    r.check('slice 12: the audit never trips — the ×1.84 thread is a clean C0 by construction',
+        !A.auditSeen && !B.auditSeen,
+        `auditSeen A=${A.auditSeen} B=${B.auditSeen}`)
 }
 
 r.exit()

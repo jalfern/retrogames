@@ -69,7 +69,18 @@ window. The planner learned a second look too: **the measured audit** — a
 jump that lands the knight on a platform is re-run on clones of the live
 state, and the maneuver that measurably reaches the gate clean takes over
 the one that measurably dies. The zero-hit bar holds at fourteen acts, and
-the ×1.60 transfer death is repaired, not forbidden.
+the ×1.60 transfer death is repaired, not forbidden. Slice 12 raises the cap
+once more: **the rampart marches ×1.84 at act 15** — act 14 runs ×1.78
+uncapped (its eroded thread stays pinned), and the shared cap table does NOT
+thread the new march (measured: the eroded S3 ground pass meets the ledge
+watch's corridor — one hit at tick 304, x≈432-436 across the probe seeds), so
+the tier got its OWN authoring per the slice-4 law: S2's east end reaches
++4 px. The new table threads ×1.84's exact march contact-aware — minDy 33.8
+at the gate leaper's window, the audit never trips (a clean C0 thread) — and
+rides every march downward as-is (×1.60-×1.78 measured, audit OFF at ×1.60):
+the permissive streak continues, and the eroded ×1.78 thread is repairable —
+the resolver keeps the split because [11]'s marches stay pinned at their own
+authored geometry.
 
 ## Engine
 
@@ -216,6 +227,32 @@ the ×1.60 transfer death is repaired, not forbidden.
   law's). The zero-hit bar grows to **fourteen acts** (RUN 19500, fourteen
   clears, zero hits), and the restart determinism hash is equal across the new
   ladder.
+- Slice 12's laws, on top — **the cap rises ×1.84**: `LOOP_CAP` 1.78 → 1.84, so
+  act 14 runs ×1.78 uncapped (its march proven, its table untouched — the last
+  uncapped ride) and act 15+ rides the new cap through `TIER_TABLES[12]` — its
+  OWN authored table, the first cap rise where the shared table does NOT
+  survive the new march. The probe tests the existing table first, as the law
+  demands, and the streak ends there: at ×1.84's EXACT march the phase chaos
+  does NOT land permissive — the eroded S3 ground pass (the 0.04 px
+  x-alignment) meets the ledge watch's corridor and the knight takes a hit at
+  tick 304, x≈432-436, across all seven probe seeds (the probe is on #7638).
+  So the tier gets its authoring per the slice-4 law: S2's east end reaches
+  +4 px (352-430 → 352-434) — the first jump (S2-triggered) re-phases the
+  knight's landing, the second arc's (S3-triggered) watch crossing clears the
+  corridor, and the thread is MEASURED contact-aware: the tightest pass in any
+  contact window is the gate leaper's band at tick 539 — dy 33.8 px, nearly
+  20 px outside the <14 window (the ×1.78 thread eroded to 16.1; this one is
+  comfortable). The audit never trips — a clean C0 thread by construction (the
+  conservatism law holds). MEASURED downward: the new table rides ×1.60-×1.78
+  as-is (audit OFF at ×1.60, zero hits) — the eroded ×1.78 thread and the
+  ×1.60 lip death are repairable by re-authoring; the resolver keeps the split
+  because [11]'s marches stay pinned at their own authored geometry (check 30's
+  transfer law still reproduces [11]'s ×1.60 death). The cap sentry still
+  paces the gate, the ledges still hold (ground-only authoring), the economy
+  never changes, and the act cry is untouched. The zero-hit bar grows to
+  **sixteen acts** (RUN 22500, sixteen clears, zero hits — the new cap inside
+  it across two rides: act 16 runs the capped march as-is), and the restart
+  determinism hash is equal across the new ladder.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -340,18 +377,19 @@ npm run lint:armoroptional
 
 ## Honest gaps
 
-- **×1.84+ is unproven** — the phase chaos can land permissive (×1.66, ×1.72
-  and ×1.78 all threaded the same cap table as-is, no new table), but the
-  ×1.78 thread is eroded: the ground pass is a 0.04 px x-alignment over
-  ~51 px of air, and the tightest approach clips 2.1 px past the ledge
-  watch's contact band (dy 16.1 against the <14 window). A stronger cap needs
-  its own per-tier probe — measured contact-aware, because the x-margin alone
-  no longer tells the story — and the permissive streak may well end there.
-  The probe that set ×1.78 is on #7417; ×1.6/×1.66/×1.72 are on
-  #7417/#7565. Slice 11's measured audit now repairs the platform-landing
-  chains (the bar spans fourteen acts with the audit ON), so the ×1.84
-  probe measures the GROUND thread — the audit's reach is a 220-tick cloned
-  future per jump, not the whole act.
+- **×1.90+ is unproven** — the permissive streak continues at ×1.84, but
+  under the tier's OWN table: the shared cap table does NOT thread ×1.84
+  (measured: the eroded S3 ground pass meets the ledge watch's corridor — one
+  hit at tick 304, x≈432-436 across the probe seeds; the probe is on #7638),
+  so `TIER_TABLES[12]` authors S2's east end +4 px and the new march threads
+  contact-aware (minDy 33.8 at the gate leaper's window, the audit never
+  trips — a clean C0 thread). The ×1.84 table also rides ×1.60-×1.78 as-is
+  (measured, audit OFF at ×1.60) — the eroded ×1.78 thread (dy 16.1, check
+  31) and the ×1.60 lip death are repairable by re-authoring; the resolver
+  keeps the split because [11]'s marches stay pinned at their own geometry.
+  The next rise (×1.90 — act 16's natural march) must re-probe contact-aware
+  at its exact march, ground thread included — and the streak may well end
+  there.
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.
