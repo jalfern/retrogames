@@ -51,6 +51,14 @@ export const SFX = {
         { k: 'sweep', f0: 320, f1: 960, d: 0.12, w: 'square', v: 0.16 },
         { k: 'noise', d: 0.06, v: 0.1 },
     ],
+    // the polish pass: the pot's dry crack — clay shards over a low thud,
+    // one step quieter than the bell's break (the pot is smaller, the
+    // walkway carries it)
+    potbreak: [
+        { k: 'noise', d: 0.08, v: 0.18 },
+        { k: 'tone', f: 165, d: 0.05, w: 'square', v: 0.13 },
+        { k: 'tone', f: 110, d: 0.08, w: 'square', v: 0.11, delay: 0.05 },
+    ],
     over: [
         { k: 'tone', f: 294, d: 0.16, w: 'square', v: 0.2 },
         { k: 'tone', f: 233, d: 0.16, w: 'square', v: 0.2, delay: 0.18 },

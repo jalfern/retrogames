@@ -75,6 +75,13 @@ export const CFG = {
   INV_TICKS: 360,    // brief invincibility: six seconds of holy light
   FAN_UP: 1.05,      // the spread fan: the steeper torch rides TORCH_VY - FAN_UP
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
+  // ---- the polish pass: the pots — the walkway's second item surface ----
+  POT_H: 14,         // the pot stands this tall on the walkway (art + the pop)
+  POT_HIT_W: 9,      // the contact-break half-width — the knight's body is the
+                     // hammer (law 1: nothing in flight ever touches a pot)
+  POT_HIT_H: 14,     // …and the vertical band reads the same datum the contact
+                     // law reads: the pot's base against the knight's feet
+  POT_SCORE: 50,     // a shard pot pays this; a gift pot pays the gift
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
   LOOP_CAP: 1.96,    // …capped at act 17. Slice 4 unlocked it (×1.5); slice 6
@@ -213,6 +220,28 @@ export const STAGE = {
     { x: 222, y: 120 },
     { x: 444, y: 116 },
     { x: 660, y: 120 },
+  ],
+  // The polish pass: a hidden SECOND surface on the walkway — four clay pots,
+  // AUTHORED per position (law 3 extends: never rolled). The knight's body is
+  // the hammer (law 1 keeps the torch's bite pure — nothing in flight ever
+  // touches a pot), so the smash never rides the torch economy. Contents are
+  // AUTHORED shards-only, and that is a law, not a shyness: the march path is
+  // PROVEN geometry. Every pinned march (the RUN bars, the ×1.60 transfer law,
+  // the ×1.78 measured thread) walks the knight east over every ground x, so a
+  // gift pot here would be smashed by those very runs — and a protective gift
+  // (shield/inv) absorbs or prevents the exact hit those pins measure, while
+  // 'spread' would rewrite the torch physics the planner threads. The shards
+  // are invisible to all of it: no survivability change, no icon physics, no
+  // RNG spent — the seed stream is untouched and the march stays byte-identical.
+  // So the pots are a SCORE surface (the bells stay the only ITEM surface); the
+  // reward for finding them is the shard bonus + the break, not a power. All
+  // four sit west of the gate: the boss phase clamps k.x ≥ EXIT_X, so east of
+  // the seal nothing here is reachable (the yard gets no pots).
+  pots: [
+    { x: 90, gift: null },      // the teach: the first pot, straight on the path
+    { x: 270, gift: null },     // before the first pit
+    { x: 540, gift: null },     // before the second pit
+    { x: 670, gift: null },     // under the last platform (ground-reachable)
   ],
   // The second watch (law 4): one authored ledge watch joins per act, west to
   // east — the direction of the player's own march. Each paces directly under
@@ -494,6 +523,7 @@ export function makeGame(opts = {}) {
     fan: [],               // the spread fan's extra torches ride the volley
     power: { spread: false, shield: false, invT: 0 }, // the gifts — death reverts
     bells: STAGE.bells.map((b) => ({ x: b.x, y: b.y, alive: true })),
+    pots: STAGE.pots.map((p) => ({ x: p.x, y: CFG.GROUND_Y, gift: p.gift, alive: true })),
     icons: [],             // dropped gifts: falling, settled, or taken
     bones: [],             // slice 5: the keeper's bone volley — pure arcs, no RNG
     keeper: null,          // slice 5: the colossus that caps the act — see stepKeeper
@@ -719,6 +749,30 @@ export function ringBellAt(gs, i) {
   b.alive = false
   gs.fx.push({ t: 'bellbreak', x: b.x, y: b.y })
   dropIcon(gs, b)
+  return true
+}
+
+// The pot's contents: authored per position, never rolled (law 3 extends —
+// and the seed stream is untouched: no nextRand call, so every existing pin
+// holds). A gift pot pops its gift out of the rim on the bells' own pop; a
+// shard pot pays score. The gift rides the icon economy (drop, settle,
+// pickup) — one code path for both item surfaces.
+function smashPot(gs, pot) {
+  pot.alive = false
+  gs.fx.push({ t: 'potbreak', x: pot.x, y: pot.y })
+  if (pot.gift) {
+    gs.icons.push({ type: pot.gift, x: pot.x, y: pot.y - CFG.POT_H - 2, vx: 0, vy: CFG.ICON_POP_V, settled: false, taken: false })
+  } else {
+    gs.score += CFG.POT_SCORE
+  }
+}
+
+// Smash pot i through the sim's own laws (the DEV panel and the harness's
+// shortcut — a real walk-in is the proof; this is the convenience).
+export function smashPotAt(gs, i) {
+  const p = gs.pots[i]
+  if (!p || !p.alive) return false
+  smashPot(gs, p)
   return true
 }
 
@@ -1090,6 +1144,18 @@ export function step(gs, input = {}) {
   }
   gs.icons = gs.icons.filter((ic) => !ic.taken && !ic.lost)
 
+  // ---- the pots (polish pass): the knight's body is the hammer. Law 1 keeps
+  // the torch's bite pure — nothing in flight ever touches a pot — so only
+  // contact breaks one, and death cannot smash. The vertical band reads the
+  // same datum the contact law reads (the pot's base against the knight's
+  // feet), so a jump arcs clean over a pot: the walkway keeps its rhythm.
+  if (!k.dead) {
+    for (const p of gs.pots) {
+      if (!p.alive) continue
+      if (Math.abs(p.x - k.x) < CFG.POT_HIT_W && Math.abs(p.y - k.y) < CFG.POT_HIT_H) smashPot(gs, p)
+    }
+  }
+
   // ---- the gate (slice 5) ---- crossing it SEALS the act behind you and
   // the keeper's yard opens beyond: the colossus that caps every act rises
   // to meet you. The clear bonus moved with the seal — the FINALE pays it.
@@ -1127,6 +1193,8 @@ export function stateHash(gs) {
   mix(gs.rng)
   mix(gs.power.spread ? 1 : 0); mix(gs.power.shield ? 1 : 0); mix(gs.power.invT)
   for (const b of gs.bells) mix(b.alive ? 1 : 0)
+  // the pots ride the hash too (polish pass) — their alive flags are sim truth
+  for (const p of gs.pots) mix(p.alive ? 1 : 0)
   for (const ic of gs.icons) { mix(ICON_TYPES.indexOf(ic.type)); mix(ic.x); mix(ic.y) }
   for (const f of gs.fan) { mix(f.x); mix(f.y); mix(f.vx); mix(f.vy) }
   // slice 5's truth: the keeper and the volley ride the hash
@@ -1156,6 +1224,7 @@ export function publicState(gs) {
     shield: gs.power.shield,
     invT: gs.power.invT,
     bells: gs.bells.filter((b) => b.alive).length,
+    pots: gs.pots.filter((p) => p.alive).length,
     icons: gs.icons.map((ic) => ic.type),
     fan: gs.fan.length,
     keeper: gs.keeper
