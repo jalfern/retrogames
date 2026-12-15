@@ -910,6 +910,14 @@ export default function ShortOrderShout() {
                 }
             }
 
+            // pass props on the counter (#7680 gap 2): plates and slips waiting
+            // at the pass, fixed columns, no sim state. Over the tiles so the
+            // pass reads as a pass; actors draw after so cooks pass in front.
+            for (const [col, spr, ox] of [
+                [1, S.plateStack, 5], [4, S.plateStack, 6], [7, S.plateStack, 4],
+                [3, S.ticketClip, 8], [6, S.ticketClip, 9], [9, S.ticketClip, 6],
+            ]) ctx.drawImage(spr, KITCHEN_X + col * TILE + ox, KITCHEN_Y + 3 * TILE + 12)
+
             // burner progress rings
             for (let bi = 0; bi < 2; bi++) {
                 const b = g.burners[bi]
