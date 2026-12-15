@@ -5651,8 +5651,18 @@ const GrindCityGame = () => {
                             </div>
                         </div>
                         {/* #3941 slice 63 — lease card: one shot per run at drop-in,
-                            naming where this seed hung the word, whole roster under it */}
-                        <div ref={hud.lease} data-q="lease-call" className="pointer-events-none absolute left-1/2 top-[16%] -translate-x-1/2 whitespace-nowrap rounded border border-[#ffd35e]/50 bg-black/55 px-4 py-1.5 text-center drop-shadow-[0_3px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }}>
+                            naming where this seed hung the word, whole roster under it.
+                            #3941 phone HUD — the card's 16% top sat ON the checklist
+                            column on a phone (measured at 390x844: column top 8.25rem
+                            = 132, card band 135-197 — the S-K-A-T-E letters and the
+                            WORD/MOVED rows read through black/55+blur exactly while the
+                            run's contract was up, the one moment both matter). The
+                            column is content-sized to ~273px (slice 195's measure), the
+                            callout band is 46% of H (388 at 844): the slot between them
+                            is the card's phone home — 17.5rem + sat clears the column
+                            bottom and stays ~5-50px above the callout at every sat.
+                            Desktop keeps 16% byte-for-byte (phoneHud gate). */}
+                        <div ref={hud.lease} data-q="lease-call" className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-[#ffd35e]/50 bg-black/55 px-4 py-1.5 text-center drop-shadow-[0_3px_0_rgba(0,0,0,.9)] ${phoneHud ? 'top-[calc(17.5rem+var(--sat,0px))]' : 'top-[16%]'}`} style={{ opacity: 0 }}>
                             <div ref={hud.leaseTag} data-q="lease-tag" className="text-lg font-black italic tracking-[0.22em] text-[#ffd35e] sm:text-2xl" />
                             <div ref={hud.leaseLine} data-q="lease-line" className="mt-0.5 text-[9px] font-black tracking-[0.1em] text-white/85 sm:text-[11px]" />
                         </div>
