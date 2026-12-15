@@ -26,6 +26,16 @@ import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, de
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
+// #7780 (SQUADS 2/5) — the judging camera, landed properly from the #7554
+// throwaway (qa/squads1b@0f09929, camera block only; the damage hooks stay
+// there). ?judgecam=1 puts the lens side-on at a fixed distance, a pure
+// function of the skater's state — no shake, no bank, no solid-body solve, no
+// speed FOV. Same route ⇒ same view, frame for frame, which is what the
+// baseline recorder's pair-diff proof requires. The shipped cabinet never sees
+// it unless the URL carries ?judgecam.
+const JUDGE_PARAMS = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+const JUDGE_CAM = !!(JUDGE_PARAMS && JUDGE_PARAMS.has('judgecam'))
+
 // #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
 // identity stays stable): one glyph per TYPE_MS, one voice blip per BLIP_MS.
 // KEEPER_NOTES gives every mood a contour; blips ride the whole line, so a
@@ -4085,6 +4095,17 @@ const GrindCityGame = () => {
             // #4555 polish — clean shot: while the crane flies, the lower-half
             // attract text steps out of the way of the letters it previews.
             if (hud.tourHide.current) hud.tourHide.current.style.opacity = tour ? '0' : '1'
+            if (JUDGE_CAM) {
+                // #7780 judging camera: side-on, fixed distance, a pure function
+                // of the skater's state — it overrides everything above (shake,
+                // bank, solid-body solve, speed FOV included), so the view is a
+                // deterministic function of the route alone.
+                const jh = vst.heading || 0
+                camera.position.set(vst.x + Math.sin(jh) * 3.6, vst.y + 1.3, vst.z - Math.cos(jh) * 3.6)
+                camera.up.copy(UPV)
+                camera.lookAt(vst.x, vst.y + 0.75, vst.z)
+                if (Math.abs(camera.fov - 35) > 0.05) { camera.fov = 35; camera.updateProjectionMatrix() }
+            }
             const tr84 = PERF ? performance.now() : 0
             renderer.render(scene, camera)
             if (PERF) { const d84 = performance.now() - tr84; fRender84 += d84; fView84 = tr84 - tf84 - fSim84 }
