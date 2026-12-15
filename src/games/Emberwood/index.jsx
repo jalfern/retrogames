@@ -111,6 +111,7 @@ export default function Emberwood() {
     const screenRef = useRef('attract')
     const [paused, setPaused] = useState(false)
     const pausedRef = useRef(false)
+    const holdRef = useRef(false) // #7760: a gate can freeze the sim clock (the loop still draws)
     const [watching, setWatching] = useState(false) // #1624 WATCH: the prover walks the vale
     const watchingRef = useRef(false)
     const watchSnapRef = useRef(null)
@@ -208,7 +209,7 @@ export default function Emberwood() {
             while (acc >= FIXED_DT && steps < 8) {
                 acc -= FIXED_DT
                 steps++
-                if (pausedRef.current || contractHoldsLoop()) break
+                if (pausedRef.current || contractHoldsLoop() || holdRef.current) break
                 if (sc === 'attract') {
                     if (sim.win || sim.death) resetAttract()
                     stepSim(sim, attractBot(sim))
@@ -223,7 +224,7 @@ export default function Emberwood() {
                     }
                 }
             }
-            if (contractHoldsLoop()) acc = 0
+            if (contractHoldsLoop() || holdRef.current) acc = 0
             autosave()
 
             const fx = sim.fx.splice(0, sim.fx.length)
@@ -453,6 +454,13 @@ export default function Emberwood() {
                     sim.cool = 0
                     return true
                 },
+                // #7760: freeze the sim clock for an observation window. The loop
+                // still draws every frame (the render tell stays readable), but the
+                // fixed-step catch-up — up to 8 ticks per rAF on a loaded box —
+                // stops stepping, so only __emberwoodTest.step advances the world.
+                // Without this the duel leg's arc/tint windows were eaten between
+                // samples on slow machines (swung=false on M5 Studio 1, green on CI).
+                hold: (on) => { holdRef.current = !!on; return holdRef.current },
             }
             mountDbg({
                 title: 'EMBERWOOD',
