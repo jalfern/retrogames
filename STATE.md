@@ -44,6 +44,19 @@ paused list). #7764 SSX is slot a's live claim — never touched.
   PAPERS-MIN (QA gpu3090), #7762 LODE RUNNER art (QA studio), #7715 GRIND CITY
   (QA mini), #7554 SQUADS (`building-qa`). #7419 SAVE THE FAMILIES: paused —
   skipped where it sits, never closed.
+- **#7758 EMBERWOOD act-two reachable — shipped by slot c (folded in):** PR
+  #7763, merged `e0e5431`. The heart door / `ow-20` spawn `[8,10]` landed the
+  hero at `y=172`, past the south threshold (168) — `checkTransitions` bounced
+  tick 0, act two unreachable. `spawnRoom` now nudges only threshold-sitting
+  edge spawns (row SH-1, col 0, col SW-1) just inside; the new gate leg holds
+  Ashfell 120 ticks + climbs (red-proven without the fix, 286/0 green with).
+- **#7752 WIP handoff (slot c, unpushed):** the snowline build exists as a
+  local-only commit `cc746c8` on branch `forge/ember-snowline` (unclaimed) in
+  worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-ember-snowline`,
+  base `bea6d9f`; untracked `snowline-probe.mjs` at that worktree's root.
+  Its browser-leg thresholds were calibrated against the wrong screen until
+  #7758 landed — next lane: rebase onto main, `scripts/forge-claim.sh 7752
+  <slot>`, calibrate via the probe, then ship. Never push `cc746c8` unclaimed.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
@@ -73,6 +86,7 @@ Standing: #7524 — never wait on it.
 | PR | sha | slice |
 |---|---|---|
 | #7772 | `a3a91e9` | **ARMOR OPTIONAL rampart geography (#7753 item 1) — this lane** |
+| #7763 | `e0e5431` | **EMBERWOOD act-two reachable — edge-spawn clamp (#7758, slot c)** |
 | #7746 | `6a7b4ca` | DOUBLE DRAGON WILLY, the hideout's machine gun |
 | #7733 | `d9fc8d2` | EMBERWOOD valley floor (#7727) |
 | #7751 | `bea6d9f` | ARMOR OPTIONAL ×2.08 cap rise |
@@ -112,3 +126,15 @@ DEPTH: lane=e work=#7753 peak=191083 compactions=0
   refile on a ghost would have cost a PR and buried the real tip. Re-derive
   from `gh` and `git show origin/main:STATE.md` before believing a merge
   failed.
+- **A passing leg can pass straight through a bug (#7758, slot c).** The
+  heart-gate leg's loop exited the instant the screen flipped to `ow-20` —
+  one tick before the tick-0 bounce it was meant to catch. Transition gates
+  must HOLD state after the transition (idle ticks, then movement), never
+  just observe the flip.
+- **mergeclean deletes the lane worktree after merging.** Post-merge proofs
+  (prod bundle, labels, comments) must run from the main checkout or /tmp —
+  nothing may depend on the worktree surviving. Prod verification without a
+  local dist: fetch the prod index chunk, grep for the lazy chunk name,
+  extract the minified function around a stable token (`nameT=140`) — CI
+  hashes differ from local builds and constants are not folded, so
+  numeric-literal greps fail.
