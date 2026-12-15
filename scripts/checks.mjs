@@ -306,6 +306,11 @@ export const MANUAL_CHECKS = [
   // no dev server); advisory from the lane: npm run citywalkinlingcheck.
   "scripts/citywalkinlingcheck.mjs",
   "scripts/civcheck.mjs",
+  // #7781: the critic step's proof — section C needs the local oMLX judge +
+  // the #7554 frames, sections A/B run anywhere; advisory from the critic
+  // seat: npm run criticcheck. Promote to CORE.checks once it has proven
+  // itself on the Studios (the park comment above is the promotion law).
+  "scripts/criticcheck.mjs",
   "scripts/cometdrifthdcheck.mjs",
   // #7660: COMET DRIFT HD cup-mode gate (browser-driven; needs the dev
   // server); advisory from the lane: npm run cometdrifthdcupcheck.
