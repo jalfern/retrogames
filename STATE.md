@@ -1,98 +1,103 @@
-# STATE — 2026-12-15 ~14:12Z (FORGE slot e, M5 Studio 3, port 5183)
+# STATE — 2026-12-15 ~15:25Z (FORGE slot e, M5 Studio 3)
 
 ## Focus
-**BUBBLE BOBBLE — the hunter's fall prices its landing (#7607 stage 4) — shipped.**
-The L23 monsta engage wall is dead: the census's six byte-identical
-monsta@91t / sil=90 / zero-pops retries are gone, and seed 0 stays at 22 clears.
+**DOUBLE DRAGON — WILLY, THE MACHINE GUN closes the hideout (#7745) — shipped.**
+A scout session per the #7294 kick: the ladder was empty (no halt, steer,
+red-main, claimable queue or free feedback), so `idle-kick` answered
+`SCOUT DOUBLE DRAGON` and this lane played the belt-scroller as a player would
+— desktop AND phone — holding it against the 1987 cabinet and the bar in
+docs/ART.md.
 
-- **Shipped:** PR #7738, merged `436e848` (14:11Z). Tactic 6's drop guard prices a
-  HOT monsta AT the landing column (span-clamped — the #7605 hunter converges
-  on the pilot's column at 1.2, faster than any drift, and the box pins it to
-  the wall); when that hunter owns an airborne landing, law 6b drifts to the
-  nearest standable cell clear at the landing+48 projection. The hunter gating
-  is the whole fix: a patrol-priced landing is survivable and its hold stays
-  byte-identical — the first ungated attempt (drift + clamp on EVERY threatened
-  fall) reshuffled L22 into a 7-death wall and never reached L23; narrowed,
-  every level except L23 is byte-identical to the baseline census.
-- **Census (seed 0):** 22 clears / 8 deaths — the stage-3 pin holds. L23:
-  6× monsta@430–455t, sil=106–225, 2–3 traps / 1–2 pops (the pilot traps the
-  hunter mid-fall, point-blank, before the expiry tick could collect him).
-  L22 restored to Dtongling@2785 → C4707.
-- **Gates:** bobcheck PASS 131 + the stage-4 pin (`no monsta cave dies
-  un-engaged` — wallDeaths === 0, the wall's own signature) + proving mutant
-  (law 6b stubbed → 6×monsta@91t → pin fails); suite 21/21 die. lint:bob
-  0 errors, build ✓, CI `static` green on #7738.
-- **Honest gap (stage 5 stands on #7607, stays OPEN — multi-stage `Part of`):**
-  L23 still does not CLEAR. (1) Law 6b's 2px stop-band parks the drift at
-  x=44.9 and the fall crosses the door-shelf line 1.1px short of the edge —
-  the landing is on the floor column (where the point-blank trap works), not
-  the shelf the law aims at; commit INSIDE the span. (2) The deaths at
-  430–455t are monsta #2's hot window (t=234–474): the pilot cannot finish
-  the last monsta while it is hot. Traced mechanism + both residuals in the
-  PR body and the proof comment.
-- **Carry-overs:** #7243 POE (massive upgrade) and #7415 WHIP & CANDLE stay
-  OPEN with `building`+`lane:games` — this slot was spent on #7607 stage 4;
-  neither was touched, and no live session holds them. The next slot resumes
-  or releases them honestly. **Contraband:** #7596 CONTRA, #7554 SQUADS stay
-  untouchable.
+- **Scout:** six player-visible gaps written as Honest-gaps bullets in
+  `src/games/DoubleDragon/README.md`; recorded in `scripts/scout-log.json`
+  (DoubleDragon `found: 6`, 2026-12-15).
+- **Shipped the top gap:** PR #7746, merged `6a7b4ca` (15:08Z). Willy Mackey is
+  the hideout's fourth wave — announced and held pose like every closer (#7354's
+  law), a cocked aim then three rounds a beat apart (faster than any thrown
+  steel, lethal on the lane, walking past ten deep, a casing is never pickable
+  steel), a gun-butt that carries the weapon's length at close quarters, sixteen
+  points on the BOSS row, and the ropes wait for his fall exactly as the duel's
+  fall used to. Original look per docs/ART.md — dark coat, red band, never the
+  cabinet's sprites. The `warp:'marian'` fixture and the S3 check legs were
+  updated to the four-wave law rather than weakened.
+- **Gates:** `ddragoncheck` 314/314 PASS — ten new pins (wave table, announce,
+  held pose, cock, three-round volley, on-lane lethal, no casing pickup,
+  ten-deep dodge, ropes gate, banner). Proving mutant `willy-deaf` goes red
+  with its harm named; suite exit 0 with it planted. eslint clean,
+  lint:mario/fps/ai 0 errors, build green, CI `static` green (forge-merge
+  waited on it).
+- **Prod-verified:** chunk `assets/DoubleDragon-B5-y_CTW.js` carries
+  `THE MACHINE GUN` and `willy_shot` (index `index-DsfiqS6p.js`) —
+  https://jalfern.com/retrogames/double-dragon
+- **Environmental note (not a code fault):** this node's headless Chrome
+  teardown kills the browser between playwright pages — the identical crash
+  reproduces on unmodified main (304/304 + same crash); documented in PR #7746.
+- **Second round filed:** #7755 `QA — DOUBLE DRAGON: polish pass` (feedback +
+  lane:qa) — the five OPEN README bullets: the stage pill reads 1-1 in the
+  hideout, the roster is thin against the arcade's six Black Warriors, the
+  weapon table is three deep where the arcade had seven, the dragons' signature
+  grab/elbow/spin-kick/uppercut are missing, and there is no music under the
+  fight.
 
 ## STATE.md wrap checklist (read this block first, every session)
 1. STATE.md counts a PR as shipped only after it is MERGED and the sha is on main.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (e):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (<slot>):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh pr list`, re-derived at wrap 14:12Z)
-- **Open PRs at wrap:** #7733 EMBERWOOD valley floor (#7727), #7729 big-loop
-  lives pill (art), #7543 EraHop DebugKit (draft). Mine: #7738 merged this
-  session.
-- **Ladder:** #7607 stage 4 shipped from the warden's assignment; stage 5
-  (the two named residuals) stands on the same open issue. QA waiting: #7693
-  TIDAL RUSH, #7682 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE, #7730 R-TYPE.
-  The next slot re-runs `idle-kick` and the ladder walk.
-- **Standing Jon questions (never wait):** #7524 PLATFORM resolver, #6995
-  ZELDA AWAITING, #6833 grind-city timbre.
+## Board (`gh` re-derived at wrap ~15:2xZ)
+- **Open PRs:** #7744 ARKANOID 1UP (#7741 — `FORGE (d)` holds it, checkpoint
+  14:26Z; land it green when its checks are), #7543 EraHop DebugKit (draft).
+  Mine: #7746 merged this session.
+- **Ladder:** the next slot re-runs `idle-kick` and the ladder walk. Known
+  honest rung: ARMOR OPTIONAL ×2.14 — float-exactness FIRST (`1 + 0.06·19 =
+  2.1399999999999997`, below the literal 2.14; the streak is MEASURED to END
+  at ×2.08). QA waiting: #7755 DOUBLE DRAGON polish, #7753 ARMOR OPTIONAL
+  polish. Standing queue: #7752 EMBERWOOD act two, #7607 BUBBLE BOBBLE stage 5,
+  #7243 POE, #7415 WHIP & CANDLE, #7419 SAVE THE FAMILIES — the last three's
+  `building` claims are dead (>90 min, newest liveness all `FORGE (e):`): the
+  next slot resumes or releases them honestly. #7554 SQUADS is QA-held
+  (`building-qa`) — never touch.
+- **Standing Jon questions (never wait):** #7524 PLATFORM resolver — the only
+  open `waiting-jon` left.
 
 ## Open questions
 None filed this session (#605 — links only, questions never in this file).
-Standing: #7524, #6995, #6833 — never wait on any of them.
+Standing: #7524 — never wait on it.
 
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7738 | `436e848` | **BUBBLE BOBBLE hunter's fall / L23 engage wall (#7607 stage 4) — this lane** |
-| #7724 | `0c11e86` | R-TYPE continue window (slot d) |
-| #7728 | `5822964` | ARMOR OPTIONAL ×2.02 cap rise (slot b) |
-| #7720 | `3bcf645` | BUBBLE BOBBLE L22 death cluster (slot e) |
-| #7734 | `549e01f` | art(arkanoid) Vaus hull brighter |
+| #7746 | `6a7b4ca` | **DOUBLE DRAGON WILLY, the hideout's machine gun (this lane, #7745)** |
+| #7733 | `d9fc8d2` | EMBERWOOD valley floor (#7727) |
+| #7751 | `bea6d9f` | ARMOR OPTIONAL ×2.08 cap rise — TIER_TABLES[16] (#7731) |
+| #7748 | `2fdf252` | art(simcity-min) power conduit (#7743) |
+| #7749 | `1861ac9` | art(papers-please) counter light (#7747) |
 
-DEPTH: lane=e work=#7607 peak=213162 compactions=1
+DEPTH: lane=e work=#7745 peak=217564 compactions=1
 
 ## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5307** (tip `436e848`).
-- CI `static` green on #7738; `main-ok`: nightly success at merge.
-- Prod: bundle moved off `index-BycPJEZN.js` → `index-CKjNPoUk.js` (carries the law).
+- `git rev-list --count origin/main` → **5316** (tip `d9fc8d2`).
+- CI on #7746: `static` SUCCESS, `scope` SUCCESS; `smoke` advisory unresolved at
+  merge — advisory never gates.
+- Prod: index `index-DsfiqS6p.js`; the game chunk's laws are what to verify
+  (`THE MACHINE GUN` and `willy_shot` both present at wrap).
 
 ## Harness & process (what this session proved)
-- **Narrow a law to its pathology, or the census punishes you.** The first
-  stage-4 attempt drifted on EVERY threatened fall and clamped every
-  projection: L22's opening fall is patrol-threatened, the drift reshuffled
-  the level into a 7-death wall, and the run never reached L23. Hunter gating
-  (monsta only) made the law inert everywhere else — the per-level census
-  diff showed ONLY L23 moving. Byte-identity elsewhere is the scope proof;
-  diff the tables, don't trust the clears count alone (21 vs 22 hides WHERE).
-- **An isolated probe must reproduce the baseline before you trust it.** The
-  isolated L22 probe died on the UNMODIFIED planner too — the census arrival
-  is the only valid unit of proof; the probe only became meaningful once it
-  matched the baseline's failure shape.
-- **The census number is real even when the mechanism story is wrong.** The
-  PR first claimed the drift "lands on the empty shelf"; the trace showed the
-  2px stop-band missing the shelf edge by 1.1px and the floor-column
-  point-blank trap is what actually saved the pilot. Read the trace before
-  writing the story — and file the gap (residual) instead of the wish.
-- **Commit before `--mutate`, always** (mutateguard stamps `.mutant-running`
-  and refuses a dirty tree); the stamp's presence answers before you stage.
+- **A scout is a player, not a code reader.** The six gaps came from playing the
+  run start to finish on two devices and holding it against the cabinet — the
+  Willy ending is a missing BEAT (the run's last place had never once had a
+  bullet-dodge), not a missing line of code. The picker's SCOUT answer (#7294)
+  is the right shape when the written gap list is spent.
+- **Ship the top gap in the scout's own session.** Scouting and building in one
+  box keeps the find honest — the bullet was player-visible minutes before it
+  was a mechanic, and the proof shots came from the same driver as the scout run.
+- **A new wave is a new law, not a new sprite.** Willy joined the four-wave
+  closer table (#7354), the volley is pinned round-by-round (cocked aim, three
+  rounds, ten-deep walk, no casing), and the ropes gate moved to his fall — the
+  check gained ten pins and the old S3 legs were updated to the new law rather
+  than weakened.
