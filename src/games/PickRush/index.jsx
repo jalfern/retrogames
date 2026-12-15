@@ -567,7 +567,7 @@ const PickRushGame = () => {
         // ---------------- painter ----------------
         const paintBack = (tick) => {
             const g = ctx.createLinearGradient(0, 0, 0, VIEW_H)
-            g.addColorStop(0, '#0b1016'); g.addColorStop(0.55, '#131a24'); g.addColorStop(1, '#0d131b')
+            g.addColorStop(0, '#0b1016'); g.addColorStop(0.55, '#17202b'); g.addColorStop(1, '#0d131b')
             ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
 
             // far wall: riveted panels
@@ -594,9 +594,9 @@ const PickRushGame = () => {
             }
 
             // pipes with valves and a periodic steam puff
-            ctx.strokeStyle = '#2c3a4a'; ctx.lineWidth = 5
+            ctx.strokeStyle = '#37475a'; ctx.lineWidth = 5
             ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(VIEW_W, 18); ctx.stroke()
-            ctx.strokeStyle = '#22303e'; ctx.lineWidth = 3
+            ctx.strokeStyle = '#2b3947'; ctx.lineWidth = 3
             ctx.beginPath(); ctx.moveTo(0, 24); ctx.lineTo(300, 24); ctx.stroke()
             for (const v of bgSet('valve', 4, (r) => [Math.floor(r() * VIEW_W), r()])) {
                 ctx.fillStyle = '#3a4c60'; ctx.fillRect(v[0], 15, 5, 11)
@@ -658,28 +658,28 @@ const PickRushGame = () => {
 
         const paintBelt = (tick) => {
             // legs
-            ctx.fillStyle = '#22303e'
+            ctx.fillStyle = '#2b3947'
             for (const lx of [40, 200, 360]) ctx.fillRect(lx, BELT_Y + 12, 7, BIN_TOP + 34 - BELT_Y)
             // frame
-            ctx.fillStyle = '#31404f'; ctx.fillRect(-4, BELT_Y - 3, BELT_END + 8, 4)
+            ctx.fillStyle = '#3d4c5c'; ctx.fillRect(-4, BELT_Y - 3, BELT_END + 8, 4)
             // rubber tread
-            ctx.fillStyle = '#161c24'; ctx.fillRect(-4, BELT_Y, BELT_END + 8, 12)
+            ctx.fillStyle = '#222b36'; ctx.fillRect(-4, BELT_Y, BELT_END + 8, 12)
             ctx.save(); ctx.beginPath(); ctx.rect(-4, BELT_Y, BELT_END + 8, 12); ctx.clip()
-            ctx.strokeStyle = '#2c3947'; ctx.lineWidth = 4
+            ctx.strokeStyle = '#3d4b5b'; ctx.lineWidth = 4
             const off = gs.beltPos
             for (let x = -20; x < BELT_END + 20; x += 14) {
                 ctx.beginPath(); ctx.moveTo(x + off, BELT_Y); ctx.lineTo(x + off + 7, BELT_Y + 12); ctx.stroke()
             }
             ctx.restore()
             // side rails: lit top lip + shadow cast onto the tread
-            ctx.fillStyle = '#46586c'; ctx.fillRect(-4, BELT_Y - 2, BELT_END + 8, 2)
+            ctx.fillStyle = '#54687e'; ctx.fillRect(-4, BELT_Y - 2, BELT_END + 8, 2)
             ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(-4, BELT_Y, BELT_END + 8, 1.5)
             ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(-4, BELT_Y + 1.5, BELT_END + 8, 2)
             ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-4, BELT_Y + 10, BELT_END + 8, 2)
             // end rollers, spinning with the real belt speed
             for (const rx of [-1, BELT_END + 3]) {
                 ctx.fillStyle = '#3a4c60'; circle(ctx, rx + 2, BELT_Y + 6, 7); ctx.fill()
-                ctx.strokeStyle = '#22303e'; ctx.lineWidth = 2
+                ctx.strokeStyle = '#2b3947'; ctx.lineWidth = 2
                 const ra = gs.beltPos * 0.32
                 ctx.beginPath(); ctx.moveTo(rx + 2 - Math.cos(ra) * 5, BELT_Y + 6 - Math.sin(ra) * 5); ctx.lineTo(rx + 2 + Math.cos(ra) * 5, BELT_Y + 6 + Math.sin(ra) * 5); ctx.stroke()
                 ctx.beginPath(); ctx.moveTo(rx + 2 - Math.sin(ra) * 5, BELT_Y + 6 + Math.cos(ra) * 5); ctx.lineTo(rx + 2 + Math.sin(ra) * 5, BELT_Y + 6 - Math.cos(ra) * 5); ctx.stroke()
@@ -736,7 +736,7 @@ const PickRushGame = () => {
             // All seeded through bgSet (zero RNG at draw time), painter-only.
             for (const p of bgSet('plate-mid', 4, (r) => [24 + Math.floor(r() * (VIEW_W - 96)), BELT_Y + 16 + Math.floor(r() * 14), 26 + Math.floor(r() * 20), 13 + Math.floor(r() * 9)])) {
                 const [px, py, pw, ph] = p
-                ctx.fillStyle = 'rgba(36,48,62,0.58)'; ctx.fillRect(px, py, pw, ph)
+                ctx.fillStyle = 'rgba(48,62,78,0.62)'; ctx.fillRect(px, py, pw, ph)
                 ctx.fillStyle = 'rgba(150,180,205,0.13)'; ctx.fillRect(px, py, pw, 1); ctx.fillRect(px, py, 1, ph)
                 ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px, py + ph - 1, pw, 1); ctx.fillRect(px + pw - 1, py, 1, ph)
                 ctx.fillStyle = 'rgba(160,180,205,0.26)'
@@ -750,11 +750,11 @@ const PickRushGame = () => {
             // I-beam uprights on the bin-gap centres, plus two posts framing the rack
             for (const cx of [33, 105, 177, 249, 321, 393]) {
                 const top = BELT_Y + 8
-                ctx.fillStyle = '#22303e'; ctx.fillRect(cx - 4, top, 8, FLOOR_Y - top)
-                ctx.fillStyle = '#2c3a4a'; ctx.fillRect(cx - 3, top, 6, FLOOR_Y - top)
+                ctx.fillStyle = '#2b3947'; ctx.fillRect(cx - 4, top, 8, FLOOR_Y - top)
+                ctx.fillStyle = '#37475a'; ctx.fillRect(cx - 3, top, 6, FLOOR_Y - top)
                 ctx.fillStyle = 'rgba(150,180,205,0.16)'; ctx.fillRect(cx - 3, top, 1, FLOOR_Y - top) // lit web edge
                 ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(cx + 2, top, 1, FLOOR_Y - top)         // shadow edge
-                ctx.fillStyle = '#31404f'; ctx.fillRect(cx - 5, top, 10, 3)          // cap plate under the belt
+                ctx.fillStyle = '#3d4c5c'; ctx.fillRect(cx - 5, top, 10, 3)          // cap plate under the belt
                 ctx.fillStyle = '#161d26'; ctx.fillRect(cx - 5, FLOOR_Y - 2, 10, 2)  // base foot on the floor
                 ctx.fillStyle = 'rgba(160,180,205,0.20)'                             // flange rivets down the web
                 for (let y = top + 9; y < FLOOR_Y - 6; y += 14) { ctx.fillRect(cx - 2, y, 1.5, 1.5); ctx.fillRect(cx + 1, y, 1.5, 1.5) }
@@ -804,7 +804,7 @@ const PickRushGame = () => {
                 // body — bevelled, with faint corrugation so the sides read as
                 // sheet metal rather than flat fills (#5201)
                 const bodyGrad = ctx.createLinearGradient(0, y, 0, FLOOR_Y)
-                bodyGrad.addColorStop(0, '#28333f'); bodyGrad.addColorStop(1, '#1b232d')
+                bodyGrad.addColorStop(0, '#384554'); bodyGrad.addColorStop(1, '#27313d')
                 ctx.fillStyle = bodyGrad; ctx.fillRect(b.x, y, b.w, FLOOR_Y - y + 2)
                 // #5567 interior depth, #6041 material lift: the cutaway back wall
                 // grades from lamp-lit at the mouth to a shadowed floor, with a lit
@@ -818,7 +818,7 @@ const PickRushGame = () => {
                 // shimmer) and visible corrugation ribs. Paint-only: the sim and
                 // the state hash never see any of it (#1142).
                 const innerGrad = ctx.createLinearGradient(0, y + 6, 0, FLOOR_Y)
-                innerGrad.addColorStop(0, '#2c3947'); innerGrad.addColorStop(0.55, '#202a36'); innerGrad.addColorStop(1, '#161d27')
+                innerGrad.addColorStop(0, '#3d4b5b'); innerGrad.addColorStop(0.55, '#2e3a48'); innerGrad.addColorStop(1, '#202934')
                 ctx.fillStyle = innerGrad; ctx.fillRect(b.x + 3, y + 6, b.w - 6, FLOOR_Y - y - 4)
                 ctx.fillStyle = 'rgba(160,190,215,0.16)'; ctx.fillRect(b.x + 3, y + 6, 2, FLOOR_Y - y - 6)
                 ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fillRect(b.x + b.w - 7, y + 6, 4, FLOOR_Y - y - 6)
@@ -857,7 +857,7 @@ const PickRushGame = () => {
                 ctx.fillStyle = spill; ctx.fillRect(b.x + 4, FLOOR_Y - 19, b.w - 8, 14)
                 ctx.globalAlpha = 1
                 ctx.fillStyle = '#2e3c4c'; ctx.fillRect(b.x, y, b.w, 4)
-                ctx.fillStyle = 'rgba(255,255,255,0.24)'; ctx.fillRect(b.x, y, b.w, 1) // rim lip
+                ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillRect(b.x, y, b.w, 1) // rim lip
                 ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(b.x, y + 4, b.w, 1)    // lip under-line
                 ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(b.x, y, 2, FLOOR_Y - y)
                 // open mouth — gradient depth instead of a flat dark band
@@ -1048,8 +1048,8 @@ const PickRushGame = () => {
         }
 
         const paintRail = () => {
-            for (const [ry, shade] of [[RAIL_Y, '#31404f'], [RAIL_Y + 9, '#2a3746']]) {
-                ctx.fillStyle = '#22303e'; ctx.fillRect(0, ry - 12, VIEW_W, 4)
+            for (const [ry, shade] of [[RAIL_Y, '#3d4c5c'], [RAIL_Y + 9, '#2a3746']]) {
+                ctx.fillStyle = '#2b3947'; ctx.fillRect(0, ry - 12, VIEW_W, 4)
                 ctx.fillStyle = shade; ctx.fillRect(0, ry - 8, VIEW_W, 8)
                 ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, ry + 2, VIEW_W, 3)
                 ctx.fillStyle = '#1a2634'
@@ -1141,7 +1141,7 @@ const PickRushGame = () => {
             ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px monospace'
             ctx.fillText(`SHIFT ${gs.shift + 1}`, VIEW_W / 2, 9)
             const left = 1 - gs.shiftTick / SHIFT_TICKS
-            ctx.fillStyle = '#22303e'; ctx.fillRect(VIEW_W / 2 - 60, 12, 120, 4)
+            ctx.fillStyle = '#2b3947'; ctx.fillRect(VIEW_W / 2 - 60, 12, 120, 4)
             ctx.fillStyle = left < 0.18 ? (tick % 20 < 10 ? '#ff5a4f' : '#7c2f28') : '#5dff8f'
             ctx.fillRect(VIEW_W / 2 - 60, 12, 120 * Math.max(0, left), 4)
             // quota gauge — amber pulse when one pick stands between here and the whistle
@@ -1357,7 +1357,7 @@ const PickRushGame = () => {
             ctx.textAlign = 'left'; ctx.font = 'bold 9px monospace'; ctx.fillStyle = '#ffffff'
             ctx.fillText('REPLAY', 21, 17)
             const span = Math.max(1, rp.end - rp.start + 1)
-            ctx.fillStyle = '#2c3a4a'; ctx.fillRect(8, VIEW_H - 9, VIEW_W - 16, 2)
+            ctx.fillStyle = '#37475a'; ctx.fillRect(8, VIEW_H - 9, VIEW_W - 16, 2)
             ctx.fillStyle = '#ffd23f'; ctx.fillRect(8, VIEW_H - 9, Math.round((VIEW_W - 16) * rp.at / span), 2)
             if (rp.at < 150) {
                 ctx.save()
