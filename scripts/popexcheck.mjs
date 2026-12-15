@@ -54,13 +54,14 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('nine courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR, PRINCESS\'S MOUSE, CHOMPER\'S WALK',
-        LEVEL_COUNT === 9 && LEVELS[0].name === 'THE NIGHT COURT' &&
+    ok('eleven courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR, PRINCESS\'S MOUSE, CHOMPER\'S WALK, GUARDS\' GALLERY, NO-ESCAPE COURT',
+        LEVEL_COUNT === 11 && LEVELS[0].name === 'THE NIGHT COURT' &&
         LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST' &&
         LEVELS[3].name === 'THE HALL OF GLASS' &&
         LEVELS[4].name === 'THE SPIKE WALK' && LEVELS[5].name === 'THE BROKEN SPAN' &&
         LEVELS[6].name === "THE SHADOW'S LAIR" &&
-        LEVELS[7].name === "THE PRINCESS'S MOUSE" && LEVELS[8].name === "THE CHOMPER'S WALK")
+        LEVELS[7].name === "THE PRINCESS'S MOUSE" && LEVELS[8].name === "THE CHOMPER'S WALK" &&
+        LEVELS[9].name === "THE GUARDS' GALLERY" && LEVELS[10].name === 'THE NO-ESCAPE COURT')
     ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
         LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
     // the guard glyph obeys the same floor law as P and E — a guard with no
@@ -323,7 +324,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: all nine courts on one clock, through the advances, to
+    // the whole run: all eleven courts on one clock, through the advances, to
     // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
@@ -339,8 +340,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         return { c, t, visited }
     }
     const r1 = runChain()
-    ok('all nine courts fall to the brain on one clock',
-        r1.c.status === 'won' && r1.visited.length === 9, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
+    ok('all eleven courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 11, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health, the big flasks carried through the advances',
         r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
@@ -1008,7 +1009,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     // knows only guards, and no code path damages the shadow but its phantom
     // poison — the law is structural.
     ok("the lair is the seventh court, flagged for the merge",
-        LEVEL_COUNT === 9 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
+        LEVEL_COUNT === 11 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
         LEVELS[6].merge === true && LEVELS[6].shadowStart !== null)
     let shaftThrew = false
     try { parse({ name: 'BAD', merge: true, rows: ['.', '.S...................', '##########.#########'] }) } catch { shaftThrew = true }

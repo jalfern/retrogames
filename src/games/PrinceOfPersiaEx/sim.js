@@ -54,6 +54,11 @@ export const CFG = {
     GUARD_COOL: 44,
     GUARD_PATROL: 4,       // tiles of beat either side of the post
     PARRY_STUN: 28,
+    // stage 4 slice 4 of #7243: the gallery's etiquette — the escort's
+    // standoff, GUARD_REACH + GUARD_ESCORT past the prince (~24 px beyond the
+    // duelist's reach): the second guard walks to it and waits its turn,
+    // never winding, until the duelist falls and it is promoted
+    GUARD_ESCORT: 24,
     STRIKE_DUR: 24,
     STRIKE_HIT0: 8,
     STRIKE_HIT1: 16,
@@ -100,6 +105,13 @@ export const CFG = {
     CHOMP_DROP: 30,        // the rebuild's chompDrop — the snap, ticks
     CHOMP_REST: 8,         // the rebuild's chompRest — the jaws stay shut, ticks
     CHOMP_WARN_LEAD: 20,   // the rebuild's chompWarnLead — the whine's lead-in
+    // ---- stage 4 slice 4 of #7243: the trapdoor (the no-escape court) --------
+    // The prince's weight on an unopened plank starts TRAP_WARN ticks of
+    // wobble; the plank gives way when the warn completes and HOLDS when the
+    // weight leaves it in time (the wobble resets). The number is the court's
+    // whole pacing: a run crosses a two-cell field in ~27 ticks, so the walk
+    // resets every warn — 36 is the width of a hesitating prince's chance.
+    TRAP_WARN: 36,
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -158,7 +170,7 @@ export function makeGame(levelIndex = 0, opts = {}) {
             room: Math.floor(s.c / ROOM_W),   // the room the guard owns (slice 2)
             dir: -1,
             facing: -1,
-            state: 'patrol',          // patrol|alert|wind|cool|stunned|dead
+            state: 'patrol',          // patrol|alert|escort|wind|cool|stunned|dead
             windT: 0, coolT: 0, stunT: 0, hurtT: 0,
             hp: CFG.GUARD_HP,
             dead: false,
@@ -193,10 +205,15 @@ export function makeGame(levelIndex = 0, opts = {}) {
             y: (level.mouseStart.r + 1) * CFG.TILE,
             dir: 1,
             onButton: false,
+            holds: null,                // which button it parked on: 'k' or 'd'
             room: Math.floor(level.mouseStart.c / ROOM_W),
         } : null,
         gateOpen: 0,
         chomps: level.chomps.map((ch) => ({ ...ch })),
+        // stage 4 slice 4: the trapdoor field — the grid's value 3 is law, but
+        // whether a plank has given way is the run's: per-run trap state, reset
+        // on every load (death and advance alike)
+        traps: level.traps.map((t) => ({ ...t, warnT: 0, open: false })),
         status: 'play',               // play|dying|clear|won|lost
         statusT: 0,
         clock: opts.clock ?? CFG.clock,
@@ -210,8 +227,22 @@ export function makeGame(levelIndex = 0, opts = {}) {
 // (value 2) are SOLID like stone but kill on touch, so they block a move the
 // same way and the prince dies standing on them just as he dies walking into
 // their flank (the 1989 rebuild's rule: solid but lethal — jump the run).
-export const isSolid = (g, c, r) =>
-    c < 0 || c >= g.W ? true : r < 0 || r >= g.H ? false : g.level.solid[r * g.W + c] === 1 || g.level.solid[r * g.W + c] === 2
+// Stage 4 slice 4 adds the third value: a trapdoor (3) is a plank over the
+// shaft — solid until the prince's weight opens it, then a hole like any
+// other (the per-run trap state decides; spikeAt only reads 2, so the
+// doorway/lair laws keep working untouched).
+export const isSolid = (g, c, r) => {
+    if (c < 0 || c >= g.W) return true
+    if (r < 0 || r >= g.H) return false
+    const v = g.level.solid[r * g.W + c]
+    if (v === 3) {
+        for (const t of g.traps || []) {
+            if (t.c === c && t.r === r) return !t.open
+        }
+        return true
+    }
+    return v === 1 || v === 2
+}
 
 // ---- collision ------------------------------------------------------------
 
@@ -322,22 +353,34 @@ function chompAt(g) {
     return g.chomps.some((ch) => ch.c === fc && ch.r === fr && chompDown(g, ch))
 }
 
-// ---- the princess's mouse: runs ahead and holds the raise button ------------
+// ---- the princess's mouse: runs ahead and holds the button -------------------
 // The rebuild's stepMouse, verbatim where the numbers exist: it runs its room's
 // walk row at MOUSE_SPEED, reverses at the room's edges (the room it was born
-// in — a mouse does not cross a doorway), and the first time it reaches the
-// button's cell it stops there and holds it for the rest of the court. It
-// never jumps and it never lets go — that is the whole law.
+// in — a mouse does not cross a doorway), and the first time it reaches a
+// button's cell it stops there and holds it for the rest of the court. Stage 4
+// slice 4 widens "a button" to either kind: the 'k' raise or the 'd' drop —
+// the mouse parks on whichever it reaches first and never lets go (that is the
+// whole law; on a drop-button court the never-letting-go is the slam law's
+// answer — a holder that never leaves is the only holder that works).
+// It never jumps.
 function stepMouse(g) {
     const m = g.mouse
-    if (!m || !g.level.button) return
+    if (!m) return
+    const btns = []
+    if (g.level.button) btns.push(g.level.button)
+    if (g.level.dropButton) btns.push(g.level.dropButton)
+    if (!btns.length) return
     if (!m.onButton) {
         m.x += m.dir * CFG.MOUSE_SPEED
         const mc = Math.floor(m.x / CFG.TILE)
-        const k = g.level.button
-        if (mc === k.c && Math.floor((m.y - 1) / CFG.TILE) === k.r) {
-            m.onButton = true
-            g.events.push({ type: 'mouse' })
+        const mr = Math.floor((m.y - 1) / CFG.TILE)
+        for (const k of btns) {
+            if (mc === k.c && mr === k.r) {
+                m.onButton = true
+                m.holds = k.kind
+                g.events.push({ type: 'mouse' })
+                break
+            }
         }
         if (mc >= (m.room + 1) * ROOM_W - 1) m.dir = -1
         if (m.x <= m.room * ROOM_W * CFG.TILE) m.dir = 1
@@ -397,6 +440,9 @@ function reloadLevel(g) {
     g.mouse = fresh.mouse
     g.gateOpen = fresh.gateOpen
     g.chomps = fresh.chomps
+    // stage 4 slice 4: a death gives the trapdoor field back — every plank
+    // closed, every warn reset (the court starts as whole as it ever was)
+    g.traps = fresh.traps
     g.status = 'play'
     g.statusT = 0
     g.level = fresh.level
@@ -431,6 +477,9 @@ function advance(g) {
         g.mouse = next.mouse
         g.gateOpen = next.gateOpen
         g.chomps = next.chomps
+        // the next court brings its own trapdoor field (stage 4 slice 4) —
+        // the old court's opened planks must not ride along
+        g.traps = next.traps
         g.level = next.level
         g.levelIndex = next.levelIndex
         g.W = next.W
@@ -657,7 +706,30 @@ function guardWalk(g, gd, nx) {
     return false
 }
 
-function stepGuard(g, gd) {
+// ---- stage 4 slice 4 of #7243: the etiquette (the 1989 gallery law) -----------
+// Two guards and one prince: the closest live guard on the prince's floor,
+// inside sight, takes the field (the DUELIST); the others ESCORT — they walk
+// to a standoff of GUARD_REACH + GUARD_ESCORT past the prince and wait their
+// turn, never winding. When the duelist falls, the closest escort is promoted
+// and takes the field. A swing already in the air is committed: the etiquette
+// arbitrates approaches, not blades. Tie → first index (the guards array's
+// own order — the post's priority).
+export function duelistOf(g) {
+    const p = g.p
+    if (g.status !== 'play' || p.state === 'dying') return null
+    let best = null
+    let bestDx = Infinity
+    for (const gd of g.guards) {
+        if (gd.dead || gd.room !== g.room) continue
+        if (Math.abs(p.y - gd.y) >= CFG.TILE * 0.6) continue
+        const dx = Math.abs(p.x - gd.x)
+        if (dx > CFG.GUARD_SIGHT) continue
+        if (dx < bestDx) { bestDx = dx; best = gd }
+    }
+    return best
+}
+
+function stepGuard(g, gd, duelist) {
     if (gd.dead) return
     const p = g.p
     if (gd.hurtT > 0) gd.hurtT--
@@ -668,7 +740,10 @@ function stepGuard(g, gd) {
         Math.abs(p.y - gd.y) < CFG.TILE * 0.6 && Math.abs(dx) <= CFG.GUARD_SIGHT
     switch (gd.state) {
         case 'patrol': {
-            if (seen) { gd.state = 'alert'; g.events.push({ type: 'guardAlert' }); break }
+            if (seen && gd === duelist) { gd.state = 'alert'; g.events.push({ type: 'guardAlert' }); break }
+            // stage 4 slice 4: the etiquette — a guard that sees the prince
+            // but is not the duelist escorts: the standoff is its whole job
+            if (seen && duelist) { gd.state = 'escort'; g.events.push({ type: 'guardEscort' }); break }
             // walk the beat around the post; turn at the bounds, walls and lips
             // — and at the room's doorway (stage 3 slice 2: the patrol is
             // clamped to the guard's own room, so the cut never strands him)
@@ -684,8 +759,29 @@ function stepGuard(g, gd) {
             gd.facing = gd.dir
             break
         }
+        case 'escort': {
+            if (!seen) { gd.state = 'patrol'; break }
+            // promoted: the duelist fell — the closest escort takes the field
+            if (gd === duelist) { gd.state = 'alert'; g.events.push({ type: 'guardAlert' }); break }
+            // the standoff: GUARD_REACH + GUARD_ESCORT past the prince — walk
+            // to it and wait. Never winding: the etiquette waits its turn, and
+            // the standoff sits past the prince's own strike reach, so the
+            // duel is one cut at a time.
+            gd.facing = sign(dx) || gd.facing
+            const standoff = CFG.GUARD_REACH + CFG.GUARD_ESCORT
+            if (Math.abs(dx) > standoff) {
+                const nx = gd.x + gd.facing * CFG.GUARD_WALK
+                if (!guardWalk(g, gd, nx)) gd.x = nx
+            }
+            break
+        }
         case 'alert': {
             if (!seen) { gd.state = 'patrol'; break }
+            // stage 4 slice 4: the etiquette arbitrates approaches — an alert
+            // guard that is no longer the duelist falls back to the escort.
+            // (A wind in the air is the exception: the blade is committed,
+            // and wind never re-arbitrates — see below.)
+            if (duelist && gd !== duelist) { gd.state = 'escort'; g.events.push({ type: 'guardEscort' }); break }
             gd.facing = sign(dx) || gd.facing
             if (Math.abs(dx) <= CFG.GUARD_REACH) {
                 // the wind-up: 18 readable ticks before the blade arrives
@@ -729,7 +825,13 @@ function stepGuard(g, gd) {
         }
         case 'cool': {
             gd.coolT++
-            if (gd.coolT >= CFG.GUARD_COOL) { gd.state = seen ? 'alert' : 'patrol'; gd.coolT = 0 }
+            if (gd.coolT >= CFG.GUARD_COOL) {
+                gd.coolT = 0
+                // the wake answers the etiquette: the duelist takes the field
+                // again, anyone else escorts (stage 4 slice 4)
+                gd.state = seen ? (gd === duelist ? 'alert' : 'escort') : 'patrol'
+                if (gd.state === 'escort') g.events.push({ type: 'guardEscort' })
+            }
             break
         }
         case 'stunned': {
@@ -737,7 +839,10 @@ function stepGuard(g, gd) {
             gd.stunT--
             const nx = gd.x - gd.facing * 1.2
             if (!guardWalk(g, gd, nx)) gd.x = nx
-            if (gd.stunT <= 0) gd.state = seen ? 'alert' : 'patrol'
+            if (gd.stunT <= 0) {
+                gd.state = seen ? (gd === duelist ? 'alert' : 'escort') : 'patrol'
+                if (gd.state === 'escort') g.events.push({ type: 'guardEscort' })
+            }
             break
         }
     }
@@ -1038,13 +1143,31 @@ export function step(g, inp = {}) {
     // The chomper's warn whine leads its snap by CHOMP_WARN_LEAD; both fire in
     // the chomper's own room, as the rebuild's chompWarn does.
     stepMouse(g)
-    if (g.level.button) {
-        const k = g.level.button
-        const held = (g.mouse && g.mouse.onButton) ||
-            (Math.floor(g.p.x / CFG.TILE) === k.c && Math.floor((g.p.y - 1) / CFG.TILE) === k.r &&
-                g.p.state !== 'dying')
+    // stage 4 slice 4: the drop-button's slam. A 'k' court's gate retreats at
+    // GATE_FALL once released (the rebuild's slow retreat — the door stays up
+    // long enough to race); a 'd' court's gate does NOT retreat: the moment
+    // the hold leaves it, it SLAMS shut (gateOpen → 0, a gateSlam event). The
+    // slam is the law that makes a holder that never leaves necessary — the
+    // no-escape court's mouse parks on the drop-button and holds it for the
+    // rest of the court, as the princess's mouse holds the raise.
+    const kBtn = g.level.button
+    const dBtn = g.level.dropButton
+    if (kBtn || dBtn) {
+        // the mouse's hold counts for the button it parked on (holds is law in
+        // real play — stepMouse always sets it; the null-tolerant read keeps
+        // the white-boxed pins of the slice-3 contract honest)
+        const mouseOn = (b) => g.mouse && g.mouse.onButton &&
+            (g.mouse.holds == null || g.mouse.holds === b.kind)
+        const onBtn = (b) => !!b && (mouseOn(b) ||
+            (Math.floor(g.p.x / CFG.TILE) === b.c && Math.floor((g.p.y - 1) / CFG.TILE) === b.r &&
+                g.p.state !== 'dying'))
+        const held = onBtn(kBtn) || onBtn(dBtn)
         const was = g.gateOpen
-        g.gateOpen = held ? Math.min(1, was + CFG.GATE_RISE) : Math.max(0, was - CFG.GATE_FALL)
+        if (held) g.gateOpen = Math.min(1, was + CFG.GATE_RISE)
+        else if (dBtn) {
+            g.gateOpen = 0
+            if (was > 0) g.events.push({ type: 'gateSlam' })
+        } else g.gateOpen = Math.max(0, was - CFG.GATE_FALL)
         if (was < CFG.GATE_OPEN && g.gateOpen >= CFG.GATE_OPEN) g.events.push({ type: 'gate' })
         if (was >= CFG.GATE_OPEN && g.gateOpen < CFG.GATE_OPEN) g.events.push({ type: 'gateShut' })
     }
@@ -1055,11 +1178,41 @@ export function step(g, inp = {}) {
         else if (ph === CFG.CHOMP_WAIT) g.events.push({ type: 'chomp', c: ch.c, r: ch.r })
     }
 
+    // stage 4 slice 4: the trapdoor field. The prince's weight on an unopened
+    // plank starts the warn — one trapWarn, TRAP_WARN ticks of wobble — and
+    // the plank gives way (trapDrop) when the warn completes: the cell becomes
+    // a hole in the floor row, and under the void rule a bottomless shaft.
+    // The plank bears the prince's weight ONLY: step off during the warn and
+    // the wobble resets — the plank holds. A prince who keeps walking crosses
+    // the field (every plank he steps off holds); one who stands still on a
+    // warning plank falls when it opens under him — the warn is his chance.
+    if (g.traps.length && g.status === 'play' && p.state !== 'dying') {
+        const fc = Math.floor(p.x / CFG.TILE)
+        const fr = Math.floor((p.y + 1) / CFG.TILE)
+        for (const t of g.traps) {
+            if (t.open) continue
+            if (p.onGround && t.c === fc && t.r === fr) {
+                if (t.warnT === 0) g.events.push({ type: 'trapWarn', c: t.c, r: t.r })
+                t.warnT++
+                if (t.warnT >= CFG.TRAP_WARN) {
+                    t.open = true
+                    t.warnT = 0
+                    g.events.push({ type: 'trapDrop', c: t.c, r: t.r })
+                }
+            } else if (t.warnT > 0) {
+                t.warnT = 0
+            }
+        }
+    }
+
     // stage 2b: the duel. Guards think after the prince moves, and a live
     // guard is the corridor wall — bodies do not pass bodies (the 1989
     // corridor; EX's own bodies answer to it). A hang or climb is over the
     // guard's head, and a different floor is out of arm's reach.
-    for (const gd of g.guards) stepGuard(g, gd)
+    // stage 4 slice 4: the etiquette arbitrates once per tick — the closest
+    // engaged guard takes the field, the others escort (duelistOf, above).
+    const duelist = duelistOf(g)
+    for (const gd of g.guards) stepGuard(g, gd, duelist)
     for (const gd of g.guards) {
         if (gd.dead || p.state === 'dying' || p.state === 'hang' || p.state === 'climb') continue
         if (Math.abs(p.y - gd.y) >= 8) continue
@@ -1084,9 +1237,10 @@ export function step(g, inp = {}) {
     // the exit door: reach it on foot and the court is cleared — in the lair
     // the door answers only the merged prince (stage 4 slice 2), and in a
     // button court it answers only a gate at GATE_OPEN or more (stage 4 slice
-    // 3): the story beat is the mechanic, not decoration, in both courts
+    // 3; the drop-button court keeps the same barred-door law, stage 4 slice
+    // 4): the story beat is the mechanic, not decoration, in all of them
     if (g.status === 'play' && p.state !== 'dying' && !(g.level.merge && !g.merged) &&
-        (!g.level.button || g.gateOpen >= CFG.GATE_OPEN)) {
+        ((!g.level.button && !g.level.dropButton) || g.gateOpen >= CFG.GATE_OPEN)) {
         const ec = g.level.exit.c
         const er = g.level.exit.r
         const l = p.x - CFG.BODY_W / 2
@@ -1113,7 +1267,7 @@ export function clockText(g) {
 
 export function stateHash(g) {
     const p = g.p
-    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}|${g.gateOpen.toFixed(3)}|${g.mouse ? `${g.mouse.onButton ? 1 : 0}${g.mouse.x.toFixed(2)}${g.mouse.dir}` : ''}`
+    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}|${g.gateOpen.toFixed(3)}|${g.mouse ? `${g.mouse.onButton ? 1 : 0}${g.mouse.x.toFixed(2)}${g.mouse.dir}` : ''}|${g.traps.map((t) => `${t.warnT}${t.open ? 1 : 0}`).join('')}`
     let h = 5381
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
     return h >>> 0
@@ -1125,7 +1279,7 @@ export function stateHash(g) {
 // not drink them — and the shadow's replay buffer is sliced, not shared (the
 // prognosis pushes every tick; the live game's timeline must not move).
 export function cloneGame(g) {
-    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), pots: g.pots.map((pot) => ({ ...pot })), shadow: g.shadow ? { ...g.shadow } : null, hist: g.hist.slice(), mouse: g.mouse ? { ...g.mouse } : null, chomps: g.chomps.map((ch) => ({ ...ch })), events: [] }
+    return { ...g, p: { ...g.p }, guards: g.guards.map((gd) => ({ ...gd })), pots: g.pots.map((pot) => ({ ...pot })), shadow: g.shadow ? { ...g.shadow } : null, hist: g.hist.slice(), mouse: g.mouse ? { ...g.mouse } : null, chomps: g.chomps.map((ch) => ({ ...ch })), traps: g.traps.map((t) => ({ ...t })), events: [] }
 }
 
 export { LEVELS }
