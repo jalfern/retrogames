@@ -14292,3 +14292,45 @@ callout band (46% of H = 388 at 844): `17.5rem + safe-area`, ~7px of air over
 the column and 5–50px under the callout at every inset. Desktop keeps `16%`
 byte-for-byte (the `phoneHud` gate); presentation only — no sim byte reads it,
 RUN_V unmoved, `grindcheck` ALL GREEN.
+
+## THE LONG LINE (#3941, Jon's steer #6841): the sentence ends in the bowl
+
+Jon's rail wish, in his words: "lines that link rails together, reasons to
+seek the next one". RAIL LINE (#7313) and TRIPLE LINE (#7507) built the
+economy — steel to steel pays +250, the third steel pays +500 — but the park
+offered exactly ONE true link, and the README's own words said so: "the line
+ends where the sentence does". The escalation paid a line no player could
+ride. This slice gives the sentence its third steel and its destination.
+
+- **The rim (`park.js`)** — rail index 9, appended LAST (stair 6, ledge 7,
+  link 8 ride untouched): a bare handrail on the apron bank at the bowl's
+  rim, x 28.0 → 30.6 at z −5.5, flat at 0.8 m, standard pipe (RAIL_TOLL
+  byte-exact — the census now reads five). Its east end hangs over the bowl:
+  the ground 0.5 m past the tip reads −1.2 m — the plunge is the geometry,
+  not a rule.
+- **The law (measured, not tuned)** — the link's own end pop (vy 1.2 from
+  y 1.22, the 0.4 s cooldown, the ±0.42 m latch window) descends through the
+  rim at 2.5–8 m/s of exit speed. The pinned ride (deck approach at 6 m/s →
+  ledge vt 3.96 → link vt 3.64) latches the rim inside the window with room
+  to spare; a 9 m/s exit overshoots the tip and skips the steel straight
+  into the bowl (landing measured at x 35.9, ground −4.1). The speed-read the
+  tell system already prices (slice 149), now on the line itself: the steel
+  is for the controlled exit, the plunge for the committed one.
+- **The sentence** — ledge → link → rim: the third steel pays `Triple Line`
+  +500 through the existing addTrick economy (read = commit; the chain reads
+  `50-50 · Rail Line · Triple Line`, the latch's own share 90 + 500 = 590
+  raw), and the rim's own end pop drops the rider off the steel and INTO the
+  5 m bowl — measured landing at x 33.6, ground −3.2, phase play, zero bails.
+  The landing retires the stamp and the count (concrete breaks the link):
+  the line ends where the plunge begins.
+- **Honesty** — no new sim byte: the line rides lastRail/lastRailT/railLineN
+  as shipped; RUN_V stays 12; stateOf grows nothing. The bots ride 4 m west
+  of the spot cluster and never see the rim — every banked line, attract
+  style and replay hash byte-identical. grindcheck: 9 new laws (the rim's
+  census, the ride's third steel, the plunge and its landing, the skip, the
+  band) plus the three moved pins re-measured, never copied: the link's
+  index pin (stair 6, ledge 7, link 8 ride under the rim), the census's five
+  standard pipes, the ring budget 1425 → 1453 (the rim's 28 named rings,
+  from the law module). Fail-once proof: the rim lifted to 1.6 m (outside the
+  latch window) turns exactly three FAILs — the height pin, the ride, the
+  band — restored byte-identical, ALL GREEN at 1397.

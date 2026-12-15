@@ -261,6 +261,21 @@ export const RAILS = [
     // rider back on the pad — the line ends where the sentence does. Appended
     // LAST so every old grind.ri index (stair 6, ledge 7) rides untouched.
     { id: 'link', ax: 21.2, ay: LEDGE_Y, az: -5.5, bx: 27.0, by: LEDGE_Y, bz: -5.5, kind: 'rail' },
+    // #3941 THE LONG LINE (Jon's steer #6841: "lines that link rails
+    // together, reasons to seek the next one") — THE RIM: the link's own
+    // sentence continues east as a bare handrail on the apron bank at the
+    // bowl's rim. The link's end pop (vy 1.2, the 0.4 s cooldown, the ±0.42 m
+    // latch window) descends through it at 4–8 m/s of exit speed — the same
+    // arc law that made ledge → link work, measured against the real arc. The
+    // third steel pays TRIPLE LINE through the existing economy (no new sim
+    // byte: the line rides lastRail/lastRailT/railLineN as shipped), and the
+    // rim's own end pop at x 30.6 drops the rider off the steel and INTO the
+    // 5 m bowl — the line ends where the plunge begins. Fast exits (≥9 m/s)
+    // overshoot the tip and skip the steel straight into the bowl: the
+    // speed-read the tell system already prices, now on the line itself.
+    // Appended LAST so every old grind.ri index (stair 6, ledge 7, link 8)
+    // rides untouched.
+    { id: 'rim', ax: 28.0, ay: 0.8, az: -5.5, bx: 30.6, by: 0.8, bz: -5.5, kind: 'rail' },
 ]
 
 export function railAt(rail, t) {

@@ -549,6 +549,7 @@
     "grindfacedrive": "node scripts/grindfacedrive.mjs",
     "grindhold": "node scripts/grindhold.mjs",
     "grindlinedrive": "node scripts/grindlinedrive.mjs",
+    "grindrimdrive": "node scripts/grindrimdrive.mjs",
     "grindshopdrive": "node scripts/grindshopdrive.mjs",
     "grindposedrive": "node scripts/grindposedrive.mjs",
     "grindyawdrive": "node scripts/grindyawdrive.mjs",
