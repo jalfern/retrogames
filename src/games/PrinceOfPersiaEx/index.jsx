@@ -379,6 +379,10 @@ const PrinceOfPersiaExGame = () => {
                     hang: g.p.state === 'hang', clock: g.clock,
                     events: g.events.length, clip: anim.clip,
                     deathReason: g.p.deathReason,
+                    // stage 4 slice 2: the lair's shadow for the browser driver
+                    // (the visual harness freezes the frame on the merge beat)
+                    merged: g.merged,
+                    shadowX: g.shadow ? +g.shadow.x.toFixed(1) : null,
                     // stage 3 slice 2: the room the camera is locked to
                     room: g.room,
                     // #7573: the bed the moment wants (null = silence) — the
