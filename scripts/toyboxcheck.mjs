@@ -1,5 +1,5 @@
-// toyboxcheck — TOYBOX GP slice 1 (the kitchen-table circuit) audited in
-// plain Node, no browser.
+// toyboxcheck — TOYBOX GP audited in plain Node, no browser: slice 1's
+// kitchen-table circuit and slice 2's (#7425) bathroom circuit.
 //
 // The contract: sim.js is pure (deterministic ticks, no randomness, no DOM),
 // so the corridor wall, the pure-pursuit racing line, the pinned turbo
@@ -13,7 +13,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { makeGame, step, stateHash, pursuit, trackDist, TRACK, HALF_W, LAPS, LAP_TIME, COUNT_TICKS, TURBO_TICKS, TURBO_RESPAWN } from '../src/games/ToyboxGP/sim.js'
+import { makeGame, step, stateHash, pursuit, trackDist, TRACK, TRACKS, HALF_W, LAPS, LAP_TIME, COUNT_TICKS, TURBO_TICKS, TURBO_RESPAWN } from '../src/games/ToyboxGP/sim.js'
 import { plan } from '../src/games/ToyboxGP/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -217,6 +217,64 @@ const ok = (name, cond, detail = '') => {
     ok('the walls settle whoever got shoved', dp <= HALF_W && dr <= HALF_W, `d ${dp.toFixed(2)} / ${dr.toFixed(2)}`)
 }
 
+// ---------------------------------------------------------------- 10. slice 2: the bathroom is a real circuit
+{
+    ok('the roster is two circuits, kitchen first', TRACKS.length === 2 && TRACKS[0].id === 'kitchen' && TRACKS[1].id === 'bathroom',
+        TRACKS.map((t) => t.id).join('/'))
+    ok('the bathroom is its own geometry', TRACKS[1].N !== TRACKS[0].N && TRACKS[1].L > TRACKS[0].L,
+        `N ${TRACKS[0].N} vs ${TRACKS[1].N}, L ${TRACKS[0].L.toFixed(0)} vs ${TRACKS[1].L.toFixed(0)}`)
+    // same seed, different circuit: the race must diverge (the track is in the hash)
+    const r1 = makeGame(7, 0), r2 = makeGame(7, 1)
+    for (let i = 0; i < 300; i++) { r1.events.length = 0; r2.events.length = 0; step(r1, plan(r1, r1.player)); step(r2, plan(r2, r2.player)) }
+    ok('the same seed races a different field on the bathroom', stateHash(r1) !== stateHash(r2), `hashes ${stateHash(r1)} / ${stateHash(r2)}`)
+    // deterministic replay on the bathroom
+    const run = (seed) => {
+        const gs = makeGame(seed, 1)
+        for (let i = 0; i < 600 && !gs.end; i++) { gs.events.length = 0; step(gs, { up: true, left: i % 240 < 40 }) }
+        return gs
+    }
+    ok('the bathroom replays hash-for-hash', stateHash(run(7)) === stateHash(run(7)))
+    // the autopilot's proof, on the bathroom: place 1, inside the walls, every seed
+    for (const seed of [0, 7, 9, 42]) {
+        const gs = makeGame(seed, 1)
+        let ticks = 0, maxD = 0, offTicks = 0
+        let grabTick = -1, backTick = -1, lapResets = 0
+        while (!gs.end && ticks < 3600) {
+            step(gs, plan(gs, gs.player))
+            for (const e of gs.events) {
+                if (e.t === 'turbo' && e.who === 'player' && grabTick < 0) {
+                    grabTick = gs.tick
+                    if (gs.player.turboTicks !== TURBO_TICKS) offTicks++
+                }
+                if (e.t === 'turboBack' && grabTick >= 0 && backTick < 0) backTick = gs.tick
+                if (e.t === 'lap' && gs.clock === LAP_TIME) lapResets++
+            }
+            for (const c of [gs.player, gs.rival]) {
+                const d = trackDist(c.x, c.y, c.lastIdx, gs.track).d
+                if (d > maxD) maxD = d
+                if (d > HALF_W) offTicks++
+            }
+            gs.events.length = 0
+            ticks++
+        }
+        ok(`bathroom seed ${seed}: autopilot takes the flag`, gs.end && gs.end.reason === 'win' && gs.end.place === 1,
+            `${ticks} ticks, place ${gs.end && gs.end.place}`)
+        ok(`bathroom seed ${seed}: the corridor holds`, offTicks === 0 && maxD <= HALF_W, `maxD ${maxD.toFixed(2)} ≤ ${HALF_W}`)
+        ok(`bathroom seed ${seed}: the player grabs the bolt`, grabTick > 0, `tick ${grabTick}`)
+        ok(`bathroom seed ${seed}: the bolt returns on its pinned clock`, backTick - grabTick === TURBO_RESPAWN,
+            `${backTick - grabTick} ticks`)
+        ok(`bathroom seed ${seed}: the lap clock resets at the line only`, lapResets === LAPS, `${lapResets} resets`)
+        ok(`bathroom seed ${seed}: the score ledger is exactly 6100`, gs.score === 6100, `score ${gs.score}`)
+    }
+    // the bolt sits at 45% of the BATHROOM's lap, and the idle law still kills
+    const gs = makeGame(7, 1)
+    ok('the bathroom bolt sits at 45% of its lap', gs.turbo.idx === Math.floor(0.45 * TRACKS[1].N), `idx ${gs.turbo.idx} of ${TRACKS[1].N}`)
+    let ticks = 0
+    while (!gs.end && ticks < 3600) { step(gs, {}); gs.events.length = 0; ticks++ }
+    ok('the bathroom clock kills an idle driver at exactly tick 780',
+        gs.end && gs.end.reason === 'clock' && gs.end.tick === COUNT_TICKS + LAP_TIME, `tick ${gs.end && gs.end.tick}`)
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -230,6 +288,7 @@ if (process.argv.includes('--mutate')) {
         ['the line can be farmed', SIM, 'if (fl > car.laps) { car.laps = fl; onLap(gs, car) }', 'if (fl !== car.laps) { car.laps = fl; onLap(gs, car) }'],
         ['the lap clock never runs', SIM, 'gs.clock--', 'gs.clock -= 0'],
         ['every seed races the same rival', SIM, 'mood: MOODS[s % MOODS.length]', 'mood: MOODS[0]'],
+        ['the bathroom races on the kitchen geometry', SIM, 'const { pts, N } = track', 'const { pts, N } = TRACK'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

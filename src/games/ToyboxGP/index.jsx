@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, LAPS, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, TRACKS, LAPS, W, H, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text3, textWidth3 } from './art.js'
@@ -23,6 +23,51 @@ import { paintWorld, paintHud, text3, textWidth3 } from './art.js'
 const SIM_MS = FIXED_DT
 
 const randSeed = () => (Math.floor(Math.random() * 0x7fffffff) >>> 0)
+
+// ?track=bathroom|1 pre-highlights the card on the select screen (QA and
+// screenshots use it; the flow itself is attract → select → grid)
+const initialTrackIdx = () => {
+    try {
+        const q = new URLSearchParams(window.location.search).get('track')
+        return q === 'bathroom' || q === '1' ? 1 : 0
+    } catch { return 0 }
+}
+
+// the select card's mini map: the circuit's own centerline, start band dot
+// included — the room shown as the line it drives
+const TrackPreview = ({ track, active }) => {
+    const ref = useRef(null)
+    useEffect(() => {
+        const c = ref.current
+        if (!c) return
+        const ctx = c.getContext('2d')
+        ctx.clearRect(0, 0, c.width, c.height)
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+        for (const p of track.pts) {
+            if (p.x < minX) minX = p.x
+            if (p.x > maxX) maxX = p.x
+            if (p.y < minY) minY = p.y
+            if (p.y > maxY) maxY = p.y
+        }
+        const s = Math.min((c.width - 10) / (maxX - minX), (c.height - 10) / (maxY - minY))
+        const ox = (c.width - (maxX - minX) * s) / 2 - minX * s
+        const oy = (c.height - (maxY - minY) * s) / 2 - minY * s
+        ctx.lineJoin = 'round'
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)'
+        ctx.lineWidth = 5
+        ctx.beginPath()
+        track.pts.forEach((p, i) => { const x = p.x * s + ox, y = p.y * s + oy; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) })
+        ctx.closePath()
+        ctx.stroke()
+        ctx.strokeStyle = active ? '#f8d800' : '#8aa4ae'
+        ctx.lineWidth = 3
+        ctx.stroke()
+        const p0 = track.pts[0]
+        ctx.fillStyle = '#f0e8d0'
+        ctx.fillRect(p0.x * s + ox - 1.5, p0.y * s + oy - 1.5, 3, 3)
+    }, [track, active])
+    return <canvas ref={ref} width={112} height={66} className="block" style={{ imageRendering: 'pixelated' }} />
+}
 
 const ToyboxGPGame = () => {
     const stageRef = useRef(null)
@@ -36,6 +81,10 @@ const ToyboxGPGame = () => {
     const finalInfoRef = useRef(null)
     const retryRef = useRef(null)      // over-screen retry: run it back
     const toAttractRef = useRef(null)  // back to the attract demo
+    const [selectIdx, setSelectIdx] = useState(initialTrackIdx)
+    const selectRef = useRef(initialTrackIdx())
+    const lastTrackRef = useRef(0)     // the circuit the over-screen retry runs back
+    const selectGoRef = useRef(null)   // card tap: pick the room, take the grid
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -143,21 +192,22 @@ const ToyboxGPGame = () => {
                 try { localStorage.setItem('arcade.toybox-gp.top', String(topScore)) } catch { /* private mode */ }
             }
             overAtRef.current = performance.now()
-            const info = { score: s.score, win: s.end.reason === 'win', reason: s.end.reason, place: s.end.place, top: topScore }
+            const info = { score: s.score, win: s.end.reason === 'win', reason: s.end.reason, place: s.end.place, top: topScore, track: s.trackIdx || 0 }
             finalInfoRef.current = info
             setFinalInfo(info)
             setContLeft(info.win ? 0 : 12)
             setSc('over')
         }
 
-        // over-screen retry: the race runs it back from the grid — a fresh
-        // field, a fresh seed (the rival's mood is the seed's)
-        const retry = () => { startPlay() }
+        // over-screen retry: the race runs it back on the SAME circuit — a
+        // fresh field, a fresh seed (the rival's mood is the seed's)
+        const retry = () => { startPlay(lastTrackRef.current) }
         retryRef.current = retry
         toAttractRef.current = () => { setSc('attract'); buildDemo() }
 
-        const startPlay = () => {
-            gs = makeGame(randSeed())
+        const startPlay = (trackIdx = 0) => {
+            lastTrackRef.current = trackIdx
+            gs = makeGame(randSeed(), trackIdx)
             parts = []
             popups = []
             skids = []
@@ -176,6 +226,16 @@ const ToyboxGPGame = () => {
             // empty grid behind a countdown — the race IS the demo
             for (let i = 0; i < 480 && !demo.end; i++) { demo.events.length = 0; step(demo, plan(demo, demo.player)) }
         }
+
+        // the select screen: the cards move on a tick, the confirm chirps
+        // and takes the grid on the picked circuit
+        const moveSelect = (dir) => {
+            selectRef.current = (selectRef.current + dir + TRACKS.length) % TRACKS.length
+            setSelectIdx(selectRef.current)
+            playSfx('pick')
+        }
+        const confirmSelect = () => { playSfx('select'); startPlay(selectRef.current) }
+        selectGoRef.current = (i) => { selectRef.current = i; setSelectIdx(i); playSfx('select'); startPlay(i) }
 
         // skid marks: laid under a sliding car, worn away over ~100 ticks
         const laySkids = (s) => {
@@ -264,7 +324,14 @@ const ToyboxGPGame = () => {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
-                startPlay()
+                setSc('select')
+                return
+            }
+            if (sc === 'select') {
+                if (code === 'ArrowUp' || code === 'ArrowLeft') { moveSelect(-1); return }
+                if (code === 'ArrowDown' || code === 'ArrowRight') { moveSelect(1); return }
+                if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') { confirmSelect(); return }
+                if (code === 'Escape') { setSc('attract'); buildDemo(); return }
                 return
             }
             if (sc === 'over') {
@@ -288,7 +355,8 @@ const ToyboxGPGame = () => {
         }
         const onPointer = () => {
             const sc = screenRef.current
-            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'attract') { setSc('select'); return }
+            if (sc === 'select') return   // the cards take their own taps
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
                 retry()
@@ -326,10 +394,11 @@ const ToyboxGPGame = () => {
                         laps: s.player.laps, rivalLaps: s.rival.laps, place: s.place,
                         clock: s.clock, score: s.score, turbos: s.turbos,
                         turboAlive: s.turbo.alive,
+                        trackIdx: s.trackIdx || 0,
                         hash: stateHash(s),
                     }
                 },
-                start: () => startPlay(),
+                start: (trackIdx) => startPlay(trackIdx == null ? 0 : trackIdx),
                 hash: () => (gs ? stateHash(gs) : 0),
                 gameTime: () => (gs ? gs.tick / 60 : 0),
                 simSleep: (secs) => new Promise((res) => {
@@ -342,9 +411,9 @@ const ToyboxGPGame = () => {
             exposeGame({
                 id: 'toybox-gp',
                 buttons: ['left', 'right', 'up', 'down', 'a'],
-                reset: (seed) => {
+                reset: (seed, trackIdx = 0) => {
                     contractSeed = seed >>> 0
-                    gs = makeGame(contractSeed)
+                    gs = makeGame(contractSeed, trackIdx)
                     parts = []; popups = []; skids = []; shake = 0; flash = 0
                     scrapeCd = 0; driftCd = 0
                     keys = { l: false, r: false, up: false, down: false, a: false }
@@ -361,6 +430,7 @@ const ToyboxGPGame = () => {
                     playerX: Math.round(gs.player.x), playerY: Math.round(gs.player.y),
                     laps: gs.player.laps, rivalLaps: gs.rival.laps, place: gs.place,
                     clock: gs.clock, turbos: gs.turbos, turboAlive: gs.turbo.alive,
+                    track: gs.trackIdx || 0,
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -412,11 +482,33 @@ const ToyboxGPGame = () => {
                 </div>
             )}
 
+            {screen === 'select' && (
+                <div className="absolute inset-0 bg-black/65 flex flex-col items-center justify-center text-center px-4 font-mono">
+                    <h2 className="text-2xl font-black text-yellow-300 mb-1" style={{ textShadow: '3px 3px 0 #000' }}>PICK YOUR CIRCUIT</h2>
+                    <p className="text-xs text-cyan-300/80 mb-4">ARROWS MOVE &middot; ENTER OR TAP TO RACE</p>
+                    <div className="flex gap-4">
+                        {TRACKS.map((t, i) => (
+                            <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => selectGoRef.current && selectGoRef.current(i)}
+                                className={`flex flex-col items-center gap-2 px-4 py-3 rounded-lg border-2 transition-transform ${selectIdx === i ? 'border-yellow-300 bg-black/60 scale-105' : 'border-slate-500/60 bg-black/40'}`}
+                            >
+                                <TrackPreview track={t} active={selectIdx === i} />
+                                <span className={`text-sm font-bold ${selectIdx === i ? 'text-yellow-300' : 'text-slate-300'}`}>{t.name}</span>
+                                <span className="text-[10px] text-cyan-200/70">{i === 0 ? 'WOOD, A TILE RUNNER, THE CLUTTER' : 'TILE, A MAT RUNNER, THE TUB'}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-4">ESC &mdash; BACK TO THE ATTRACT</p>
+                </div>
+            )}
+
             {screen === 'over' && finalInfo && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
                     <h2 className={`text-4xl font-black mb-2 ${finalInfo.win ? 'text-yellow-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.win ? 'CHEQUERED FLAG' : finalInfo.reason === 'clock' ? 'THE CLOCK DIED' : 'THE RIVAL TOOK THE FLAG'}</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
-                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? `place 1 — the table is yours` : finalInfo.reason === 'clock' ? 'the lap clock ran out before the line' : `place ${finalInfo.place} — the rival crossed first`}</p>
+                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? `place 1 — ${finalInfo.track === 1 ? 'the tub is yours' : 'the table is yours'}` : finalInfo.reason === 'clock' ? 'the lap clock ran out before the line' : `place ${finalInfo.place} — the rival crossed first`}</p>
                     {finalInfo.win && <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>}
                     <p className="text-sm text-yellow-300 font-bold mb-2 animate-pulse">RACE AGAIN? {contLeft} &middot; ENTER / R / TAP</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>

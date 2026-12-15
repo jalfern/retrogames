@@ -9,6 +9,14 @@
 //   { k:'noise', d, v }         { k:'fanfare' }   { k:'death' }
 
 export const SFX = {
+    // the select screen: a tick as the cards move, a chirp on the confirm
+    pick: [
+        { k: 'tone', f: 494, d: 0.04, w: 'square', v: 0.05 },
+    ],
+    select: [
+        { k: 'tone', f: 660, d: 0.06, w: 'square', v: 0.08 },
+        { k: 'tone', f: 990, d: 0.09, w: 'square', v: 0.07 },
+    ],
     // the grid: three beeps climbing into the horn
     beep3: [
         { k: 'tone', f: 523, d: 0.1, w: 'square', v: 0.08 },
