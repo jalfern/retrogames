@@ -1,7 +1,7 @@
 # ARMOR OPTIONAL
 
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
-scale — our own cast, our own rampart, our own lines (#7417, slices 1–5). The
+scale — our own cast, our own rampart, our own lines (#7417, slices 1–6). The
 signature cruelty is the whole design: **the armor IS the health bar.** One hit
 strips the plates; the next hit kills. The torch arcs on a real parabola and
 only ONE flies at a time. The stage is a fixed, authored sequence — never
@@ -17,6 +17,9 @@ the march's cap rises ×1.3 → ×1.5. Slice 5 caps every act with **the Gate
 Keeper**: cross the gate and it SEALS behind you, and the colossus rises in
 its own yard — five torch bites shatter the stone shell, **and it rises
 again** as the ember within (seven bites, wider, faster) until the true clear.
+Slice 6 raises the cap: **the rampart marches ×1.6 at act 11** — act 10 runs
+×1.54 uncapped, and each new tier's ground watch is re-authored and re-proven
+at its exact march, because no table survives a borrowed multiplier.
 
 ## Engine
 
@@ -97,6 +100,22 @@ again** as the ember within (seven bites, wider, faster) until the true clear.
   grows a boss branch (bone-dodge by predicted landing, body flee, torch
   window on the press edge, wall sense at both gates) and the twelve-act
   zero-hit bar now spans twelve fights — the winnability proof grew a boss.
+- Slice 6's laws, on top — **the cap rises ×1.6**: `LOOP_CAP` 1.5 → 1.6, so
+  act 10 runs ×1.54 uncapped and act 11+ rides the new cap. The phase chaos is
+  the law here: multipliers do not share tables (the probe proved the ×1.54
+  table happens to thread ×1.60, but the ×1.60 table dies at ×1.54), so each
+  cap tier owns its march — `TIER_TABLES[9]` (act 10, ×1.54) pulls S4's west
+  end back 6 px (the old table died on the gate sentry at x≈707: the re-phased
+  east approach threads past S5's band at the knight's arrival) and the new
+  `TIER_TABLES[10]` (act 11+, ×1.60) pulls S4's lip back 2 px (the old table
+  died on S4's west lip itself, at x≈607). Both are the FIRST table that
+  proves its act's zero-hit bar at its tier's exact march — a single-bound
+  sweep of the patrol bands (the probe sweep is on #7417); the gate sentry
+  still paces the gate, the ledges still hold (ground-only authoring), and
+  the economy never changes: the armor law is the contract, the rampart just
+  marches faster around it. The twelve-act zero-hit bar spans the new ladder
+  unchanged, and the act cry is untouched — the cap tier's voice (THEY DO NOT
+  TIRE) is the law's, not the multiplier's.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -182,9 +201,9 @@ npm run lint:armoroptional
 
 ## Honest gaps
 
-- **×1.6+ is unproven** — the phase chaos means no table transfers across
-  multipliers (act 10's cap-tier table dies at ×1.4), so a stronger cap needs
-  its own per-tier search. The probes that set ×1.5 are on #7417.
+- **×1.66+ is unproven** — the phase chaos means no table transfers across
+  multipliers (the ×1.60 cap table dies at ×1.54), so a stronger cap needs
+  its own per-tier search. The probes that set ×1.6 are on #7417.
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.
