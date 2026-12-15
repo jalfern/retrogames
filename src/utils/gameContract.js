@@ -356,6 +356,12 @@ export function exposeGame(spec) {
             return { tick: 0, score: 0, done: false, players: lastPlayers, ...s }
         },
         frame: () => {
+            // #7780: repaint synchronously before the readback. The rAF loop's
+            // last presented frame can lag the live state by a pipeline depth
+            // under software GL, so a readback that trusts it is a race; the
+            // contract promises frame() shows exactly what state() reports, and
+            // a sync draw in this same task is the only way to make that true.
+            if (spec.draw) spec.draw()
             const c = spec.canvas()
             return c ? c.toDataURL('image/png') : null
         },

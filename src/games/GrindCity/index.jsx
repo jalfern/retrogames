@@ -1960,6 +1960,7 @@ const GrindCityGame = () => {
             }
         }
         let clock = 0
+        let syncDraw84 = false   // #7780 — a contract frame() draw runs the loop body once, without re-arming rAF
         // #7780 — the draw pass repaints ONLY when the world moved: state hash,
         // ghost tick, fresh events, or a real dt. A held draw over an unchanged
         // state returns before touching the canvas, so however many rAF frames
@@ -2830,7 +2831,7 @@ const GrindCityGame = () => {
         }
 
         const frame = (now) => {
-            raf = requestAnimationFrame(frame)
+            if (!syncDraw84) raf = requestAnimationFrame(frame)   // #7780 — a contract draw must not start a second rAF chain
             const tf84 = PERF ? now : 0
             const gap84 = now - last   // UNCLAMPED — the truth the clamp hides (#4644)
             if (PERF && gap84 > PRES_CLAMP_MS) PERF.clamps++
@@ -5485,6 +5486,10 @@ const GrindCityGame = () => {
             exposeGame({
                 id: 'grind-city',
                 buttons: ['left', 'right', 'up', 'down', 'a', 'b'],
+                // #7780 — one synchronous loop body per contract frame(): the
+                // readback then sees the render of the state it reports, never
+                // a presented frame the pipeline is still chewing on.
+                draw: () => { syncDraw84 = true; try { frame(performance.now()) } finally { syncDraw84 = false } },
                 reset: (seed) => {
                     clearReplay()
                     bestLine = null; setBest(null)   // #3374: a harness session starts with no memory
