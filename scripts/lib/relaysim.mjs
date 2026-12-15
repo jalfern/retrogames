@@ -114,11 +114,14 @@ async function loadWorker({ mutate = false, mutateReadlock = false } = {}) {
 export async function startRelaySim({ bind = true, registry = 'ok', mutate = false, mutateReadlock = false, readKey = SIM_READ_KEY, writeKey = null } = {}) {
     const worker = await loadWorker({ mutate, mutateReadlock })
     const bucket = bind ? mkR2() : null
+    let doCalls = 0
     const env = {
         SESSIONS: bucket || undefined,
+        // #7491 A: count() is the billed Durable Object call. This counter lets
+        // relaycheck prove /status makes ZERO of them and /rooms makes exactly one.
         REGISTRY: registry === 'dead'
-            ? { idFromName: () => { throw new Error('registry down') }, get: () => ({ count: async () => 0 }) }
-            : { idFromName: (n) => n, get: () => ({ count: async () => 0 }) },
+            ? { idFromName: () => { throw new Error('registry down') }, get: () => ({ count: async () => { doCalls++; return 0 } }) }
+            : { idFromName: (n) => n, get: () => ({ count: async () => { doCalls++; return 0 } }) },
         // Jon's deploy carries JON_KEY (feedback already uses it) — the read
         // lockdown pins the deployed shape. Pass readKey:null for the
         // fail-closed pre-deploy worker. SESSION_WRITE_KEY (#2142 separation,
@@ -154,6 +157,7 @@ export async function startRelaySim({ bind = true, registry = 'ok', mutate = fal
     return {
         base: `http://127.0.0.1:${server.address().port}`,
         bucket,
+        doCalls: () => doCalls,
         readHeaders: readKey ? { 'x-session-key': readKey } : {},
         // no-fallback (#1711 audit item 1): the write door is the WRITE key
         // only — the sim hands out no read-key-as-write-key convenience.

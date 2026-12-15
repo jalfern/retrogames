@@ -22,8 +22,15 @@ export function startRelay(port = Number(process.env.PORT || 8787)) {
             res.writeHead(204, corsHeaders(origin)); res.end(); return
         }
         if (path === '/' || path === '/status') {
+            // #7491 A: /status carries no room count — the worker twin mirrors it;
+            // the count moved to /rooms so the probe path stays Durable-Object-free.
             res.writeHead(200, { 'content-type': 'application/json', ...corsHeaders(origin) })
-            res.end(JSON.stringify({ ok: true, service: 'retrogames-relay', rooms: registryCount(reg), feedback: false, jonKey: false, sessions: false }))
+            res.end(JSON.stringify({ ok: true, service: 'retrogames-relay', feedback: false, jonKey: false, sessions: false }))
+            return
+        }
+        if (path === '/rooms') {
+            res.writeHead(200, { 'content-type': 'application/json', ...corsHeaders(origin) })
+            res.end(JSON.stringify({ ok: true, rooms: registryCount(reg) }))
             return
         }
         res.writeHead(404, { 'content-type': 'application/json', ...corsHeaders(origin) })
