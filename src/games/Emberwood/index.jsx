@@ -413,6 +413,7 @@ export default function Emberwood() {
                 prove: (opts) => proveGame(opts || { bombs: true }),
                 screenAt: (x, y) => rend.screenPos(x, y),
                 foliage: () => rend.foliage(),
+                water: () => rend.water(),
                 renderInfo: () => rend.renderInfo(),
                 fxStats: () => ({ ...fxCounts }),
                 tailStats: () => rend.tailStats(),
