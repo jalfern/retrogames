@@ -38,12 +38,13 @@ PRs are now merged, their gotchas (stale vite watcher after restart — verify t
 served module; contractcheck defaults to `DEV_PORT || 5173` — force your port)
 were applied here; **open questions: none filed**.
 
-**NEXT IN THE LADDER (step 1b of the next session): PR #7552** — PRINCE OF
-PERSIA EX stage 3 slice 3 (the magic mirror, court 4), filed by slot b while
-main was red, green since, NOT merged (#7243 stays open with `building`). Its
-worktree `~/Dev/forge-worktrees/retrogames-forge-persia-mirror` is kept; landing
-recipe on #7243. Then the ladder: #7417's next ARMOR OPTIONAL rung (the gap is
-×1.78+, or the README's other honest gaps), #6995 ZELDA AWAITING (non-blocking).
+**LADDER AT WRAP: nothing frozen.** Main moved twice during this wrap:
+**#7552 PRINCE OF PERSIA EX (the magic mirror, court 4) landed as `2577f4c`**
+(slot b's frozen-green PR — merged by another lane while this session wrapped;
+#7243's issue bookkeeping is that merge's owner's), and an IRON KEEP art pass
+landed as `5f6d327` (#7569). Next session goes straight to the ladder: #7417's
+next ARMOR OPTIONAL rung (the gap is ×1.78+, or the README's other honest
+gaps), #6995 ZELDA AWAITING (non-blocking).
 
 **NETWORK (this machine): the system resolver is still dead (#7524,
 waiting-jon).** Slot c's repair trio lives in /tmp/forge: `dnsproxy-c.mjs` (DNS
