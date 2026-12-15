@@ -42,7 +42,7 @@ import { writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, enterStage2, enterStage3, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -91,7 +91,7 @@ const koPay = (gs, idBase = 4000) => {
 // S3: the whole commission in one drive — Walnuts Street, the building site,
 // the hideout, the duel, Marian freed, and the loop home. Done = cleared back
 // on stage 1. Three stages need room — 90,000 ticks.
-const runFull = (seed, max = 90000) => {
+const runFull = (seed, max = 120000) => {
     const gs = makeGame(seed)
     while (gs.tick < max) {
         step(gs, autopilot(gs))
@@ -172,7 +172,7 @@ const runFull = (seed, max = 90000) => {
         gs.billy.state === 'idle' && gs.billy.inv > 0,
         `mode=${gs.mode} lives=${gs.billy.lives} score=${gs.score} enemies=${gs.enemies.length} wave=${gs.waveIdx} out=${gs.billy.out} state=${gs.billy.state}`)
     const g2 = makeGame(6)
-    enterStage3(g2)
+    enterStage4(g2)
     g2.score = 999
     g2.billy.inv = 0
     for (let k = 0; k < 3; k++) {
@@ -182,8 +182,8 @@ const runFull = (seed, max = 90000) => {
     }
     continueRun(g2)
     r.check('#7364: the yard re-opens where you fell — stage kept, Marian tied again',
-        g2.mode === 'play' && g2.stage === 3 && g2.score === 999 &&
-        !!g2.marian && g2.marian.freed === false && g2.bannerKind === 'stage3',
+        g2.mode === 'play' && g2.stage === 4 && g2.score === 999 &&
+        !!g2.marian && g2.marian.freed === false && g2.bannerKind === 'stage4',
         `mode=${g2.mode} stage=${g2.stage} score=${g2.score} marian=${g2.marian ? g2.marian.freed : 'none'} banner=${g2.bannerKind}`)
     // #7365: the credit re-opens the SITE where you fell too — stage kept,
     // banner re-hung, and no Marian on the scaffolding to re-tie
@@ -494,8 +494,8 @@ const runFull = (seed, max = 90000) => {
         !!dropped && clatterAt >= 10, `dropped=${dropped ? dropped.kind : 'nothing'} clatter@spawn=${clatterAt}`)
 }
 
-// ------------------------------------------------- S3 the stages 2 and 3 ---
-{ // the stage doors: the site opens furnished, the hideout behind it
+// ------------------------------------------------- S3 the stage doors ---
+{ // the stage doors: the site opens furnished, the factory floor behind it, the hideout behind that
     const gs = runBot(10)
     const carried = gs.score
     const clearedS1 = gs.mode === 'clear' && gs.bannerKind === 'stage1'
@@ -508,9 +508,36 @@ const runFull = (seed, max = 90000) => {
         `props=${gs.barrels.map((q) => q.kind).join(',')} marian=${gs.marian ? 'present' : 'none'}`)
     const g3 = makeGame(11)
     enterStage3(g3)
-    r.check('S3: the hideout door opens the yard — stage 3, crates solid, Marian tied at the end',
-        g3.stage === 3 && g3.barrels.length === 3 && g3.barrels.every((q) => q.kind === 'crate' && q.hp === CFG.barrelHp) && !!g3.marian && !g3.marian.freed && g3.bannerKind === 'stage3',
-        `props=${g3.barrels.map((q) => q.kind).join(',')} marian=${g3.marian ? (g3.marian.freed ? 'free' : 'tied') : 'none'}`)
+    r.check('#7526: the factory door opens the floor — stage 3, presses and a drum solid, no Marian on the shift',
+        g3.stage === 3 && g3.barrels.length === 3 && g3.barrels.map((q) => q.kind).join(',') === 'press,drum,press' && g3.barrels.every((q) => q.hp === CFG.barrelHp) && !g3.marian && g3.bannerKind === 'stage3',
+        `props=${g3.barrels.map((q) => q.kind).join(',')} marian=${g3.marian ? 'present' : 'none'}`)
+    const g4 = makeGame(12)
+    enterStage4(g4)
+    r.check('S3: the hideout door opens the yard — stage 4, crates solid, Marian tied at the end',
+        g4.stage === 4 && g4.barrels.length === 3 && g4.barrels.every((q) => q.kind === 'crate' && q.hp === CFG.barrelHp) && !!g4.marian && !g4.marian.freed && g4.bannerKind === 'stage4',
+        `props=${g4.barrels.map((q) => q.kind).join(',')} marian=${g4.marian ? (g4.marian.freed ? 'free' : 'tied') : 'none'}`)
+}
+
+{ // #7526 the factory floor: the night shift's own rotation, its own closer
+    r.check('#7526: VANCE the machinist sits between the site and the street (11 hp, 1350 pts)',
+        !!ENEMY_DEF.vance && ENEMY_DEF.vance.hp === 11 && ENEMY_DEF.vance.score === 1350,
+        ENEMY_DEF.vance ? `hp=${ENEMY_DEF.vance.hp} score=${ENEMY_DEF.vance.score}` : 'no vance')
+    r.check('#7526: the crowd law holds on the floor — two or three a wave, until the closer walks',
+        WAVES_FACTORY.length === 4 && WAVES_FACTORY.slice(0, 3).every((w) => w.spawns.length >= 2 && w.spawns.length <= 3),
+        `waves=${WAVES_FACTORY.map((w) => w.spawns.length).join('/')}`)
+    r.check("#7526: the factory's closer walks in ALONE (#7354) — wave four is VANCE, one man",
+        WAVES_FACTORY[3].spawns.length === 1 && WAVES_FACTORY[3].spawns[0].kind === 'vance',
+        `last=${WAVES_FACTORY[3].spawns.map((s) => s.kind).join(',')}`)
+    const gs = makeGame(71)
+    enterStage3(gs)
+    gs.waveIdx = 3
+    gs.billy.x = 740   // past the last wave's trigger — the floor opens the shift
+    gs.billy.inv = CFG.respawnIFrames
+    gs.events.length = 0
+    step(gs, {})
+    r.check('#7526: VANCE announces himself like every stage\'s closer — the cue rides the wave, one man on the floor',
+        gs.events.includes('duel') && gs.duelIntro > 0 && gs.enemies.length === 1 && gs.enemies[0].kind === 'vance',
+        `cue=${gs.events.includes('duel')} intro=${gs.duelIntro} enemies=${gs.enemies.length}`)
 }
 
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
@@ -565,7 +592,7 @@ const runFull = (seed, max = 90000) => {
 { // S3 the duel: Williams himself — ten hit-points, and the wave ends with him
     r.check('S3: the lieutenant is cut from harder cloth (10 hp, 800 pts)', ENEMY_DEF.duel.hp === 10 && ENEMY_DEF.duel.score === 800, `hp=${ENEMY_DEF.duel.hp} score=${ENEMY_DEF.duel.score}`)
     const gs = makeGame(44)
-    enterStage3(gs)
+    enterStage4(gs)
     gs.waveIdx = 2; gs.waveActive = true; gs.camLock = true
     gs.enemies.push({ id: 920, kind: 'duel', x: gs.camX + W + 44, y: 170, face: -1, hp: CFG.duelHp, state: 'enter', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 60, attackCooldown: 40, inv: 0, spinHit: false })
     for (let i = 0; i < 5000 && gs.mode === 'play' && gs.waveIdx < WAVES_S3.length; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
@@ -575,7 +602,7 @@ const runFull = (seed, max = 90000) => {
 
 { // #2825 item 4: the duel announces itself — name cue, intro clock, held pose
     const gs = makeGame(63)
-    enterStage3(gs)
+    enterStage4(gs)
     gs.waveIdx = 2; gs.camX = 340; gs.billy.x = 620; gs.billy.inv = CFG.respawnIFrames
     gs.events.length = 0
     step(gs, {})
@@ -612,7 +639,7 @@ const runFull = (seed, max = 90000) => {
     r.check('the street still reports oak — barrels keep barrel_hit/break', hits1.includes('barrel_hit') && !hits1.includes('crate_hit') && !gs.barrels.includes(bar), `hits=${[...new Set(hits1)].join(',')}`)
     const hits2 = []
     const g2 = makeGame(62)
-    enterStage3(g2)
+    enterStage4(g2)
     const crate = g2.barrels.find((q) => q.kind === 'crate')
     g2.billy.inv = CFG.respawnIFrames
     g2.billy.x = crate.x - 12; g2.billy.y = crate.y
@@ -622,7 +649,7 @@ const runFull = (seed, max = 90000) => {
 
 { // S3 Marian: locked while the duel lives; two cuts and the run goes home
     const gs = makeGame(45)
-    enterStage3(gs)
+    enterStage4(gs)
     gs.waveIdx = 2; gs.waveActive = true; gs.camLock = true; gs.camX = 640
     gs.enemies.push({ id: 921, kind: 'duel', x: 760, y: 150, face: -1, hp: CFG.duelHp, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 999999, attackCooldown: 999999, inv: 0, spinHit: false })
     gs.billy.x = 890; gs.billy.y = gs.marian.y; gs.billy.inv = CFG.respawnIFrames
@@ -641,13 +668,13 @@ const runFull = (seed, max = 90000) => {
     r.check('winnable: the attract autopilot clears Walnuts Street on seeds 1..12', fails.length === 0, fails.length ? `stuck seeds ${fails.join(',')}` : '12/12')
 }
 
-{ // WINNABLE (the whole commission): all three stages, the foreman, the duel, Marian freed
+{ // WINNABLE (the whole commission): all four places, the foreman, the machinist, the duel, Marian freed
     const fails = []
     for (let seed = 1; seed <= 12; seed++) {
         const g = runFull(seed)
         if (!(g.cleared && g.mode === 'play' && g.stage === 1)) fails.push(seed)
     }
-    r.check('winnable: the FULL run — Walnuts, the site, the hideout, the duel, Marian freed — seeds 1..12', fails.length === 0, fails.length ? `stuck seeds ${fails.join(',')}` : '12/12')
+    r.check('winnable: the FULL run — Walnuts, the site, the factory floor, the hideout, the duel, Marian freed — seeds 1..12', fails.length === 0, fails.length ? `stuck seeds ${fails.join(',')}` : '12/12')
 }
 
 { // #2810 item 6 — the score delta flashes on the HUD when a man goes down
@@ -693,7 +720,7 @@ const runFull = (seed, max = 90000) => {
 { // #2882 — the road carries the score, not the streak
     const gs = makeGame(34)
     const a = koPay(gs, 6000)
-    enterStage3(gs)
+    enterStage4(gs)
     r.check('#2882 the hideout opens cold: score carried, chain cooled',
         a === 200 && gs.score >= 200 && gs.chain === 0 && gs.chainT === 0, `score=${gs.score} chain=${gs.chain}`)
     const p = koPay(gs, 6500)
@@ -701,7 +728,7 @@ const runFull = (seed, max = 90000) => {
     // Marian's bonus is not a take — the rescue pays its posted value flat
     const b = gs.score
     gs.waveIdx = WAVES_S3.length; gs.waveActive = false; gs.enemies.length = 0
-    gs.camX = 640   // the end-of-yard camera (enterStage3 left it at the gate; the clamp would drag Billy back)
+    gs.camX = 640   // the end-of-yard camera (enterStage4 left it at the gate; the clamp would drag Billy back)
     gs.billy.x = 890; gs.billy.y = gs.marian.y; gs.billy.inv = CFG.respawnIFrames
     for (let i = 0; i < 40 && !gs.marian.freed; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
     r.check('#2882 the rescue bonus never rides the chain — flat 1000 on a hot board',
@@ -859,7 +886,7 @@ const runFull = (seed, max = 90000) => {
 
     // Marian's ropes answer EITHER dragon's fists
     const gs6 = makeGame(26, { coop: true })
-    enterStage3(gs6)
+    enterStage4(gs6)
     gs6.waveIdx = WAVES_S3.length; gs6.enemies = []; gs6.camLock = false; gs6.camX = 640
     gs6.billy.x = 700; gs6.billy.y = 140; gs6.billy.inv = 999          // Billy stays down the yard
     gs6.jimmy.x = gs6.marian.x - 12; gs6.jimmy.y = gs6.marian.y; gs6.jimmy.human = true
@@ -910,7 +937,7 @@ const runFull = (seed, max = 90000) => {
         deep3 === 3 && deep2 === 2, `coop max=${deep3} solo max=${deep2}`)
 
     // the co-op winnable proof: Billy's proven autopilot + Jimmy's own brain
-    const runFullCoop = (seed, max = 60000) => {
+    const runFullCoop = (seed, max = 90000) => {
         const g = makeGame(seed, { coop: true })
         while (g.tick < max) {
             step(g, autopilot(g), {})
@@ -981,7 +1008,7 @@ const runFull = (seed, max = 90000) => {
     // rescue steel: the duel's last knives outrun their throwers — a cutter
     // walking the ropes still slips the lane before it walks into steel
     const gs4 = makeGame(34, { coop: true })
-    enterStage3(gs4)
+    enterStage4(gs4)
     gs4.waveIdx = WAVES_S3.length
     gs4.enemies.length = 0
     gs4.billy.x = 880; gs4.billy.y = 170; gs4.billy.inv = 999
@@ -2139,7 +2166,7 @@ if (MUTANT) {
             plant: 'if (false && !m.freed && rescueReady(gs)) { /* MUTANT(rescue-blind): the ropes ignore every cut */',
             harm: async (mod) => {
                 const gs = mod.makeGame(2)
-                const max = 90000
+                const max = 120000
                 while (gs.tick < max) {
                     mod.step(gs, mod.autopilot(gs))
                     gs.events.length = 0
@@ -2147,7 +2174,7 @@ if (MUTANT) {
                     if (gs.cleared && gs.mode === 'play' && gs.stage === 1) break
                 }
                 return !(gs.cleared && gs.stage === 1)
-                    ? `HARM NAMED: the honest autopilot ran 90,000 ticks and never brought Marian home (stage ${gs.stage}, freed ${gs.marian ? gs.marian.freed : 'n/a'}) — if the ropes ignore the cut, the commission has no ending and the loop can never be won`
+                    ? `HARM NAMED: the honest autopilot ran 120,000 ticks and never brought Marian home (stage ${gs.stage}, freed ${gs.marian ? gs.marian.freed : 'n/a'}) — if the ropes ignore the cut, the commission has no ending and the loop can never be won`
                     : null
             },
         },
@@ -3112,7 +3139,7 @@ const defuseConsent = async (page) => {
     await page.keyboard.press('KeyZ')
     await page.waitForTimeout(300)
     const freed = await page.evaluate(() => window.__ddTest.probe())
-    r.check('S3: Z cuts Marian loose through the shell — tied to free on real keystrokes', tied.stage === 3 && tied.marian === 'tied:0' && freed.marian === 'free', `stage=${tied.stage} before=${tied.marian} after=${freed.marian}`)
+    r.check('S3: Z cuts Marian loose through the shell — tied to free on real keystrokes', tied.stage === 4 && tied.marian === 'tied:0' && freed.marian === 'free', `stage=${tied.stage} before=${tied.marian} after=${freed.marian}`)
 
     // drawn-vs-logical: the frame is something, and it changed across inputs
     const frameA = await page.evaluate(() => window.__game && window.__game.frame())
@@ -3261,7 +3288,7 @@ const defuseConsent = async (page) => {
     await page.waitForTimeout(600)
     const yardP = await page.evaluate(() => window.__ddTest.probe())
     r.check('#2877 setup: the yard stands with the end camera locked (cast law live)',
-        yardP.stage === 3 && Math.abs(yardP.cam - 640) < 1 && Math.abs(yardP.x - 850) < 1, `stage=${yardP.stage} cam=${yardP.cam} x=${yardP.x}`)
+        yardP.stage === 4 && Math.abs(yardP.cam - 640) < 1 && Math.abs(yardP.x - 850) < 1, `stage=${yardP.stage} cam=${yardP.cam} x=${yardP.x}`)
     const shadowAt = () => page.evaluate(() => {
         const p = window.__ddTest.probe()
         const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)

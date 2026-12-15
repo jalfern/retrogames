@@ -58,8 +58,8 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
   transitions carry the score, never the streak. `chain`/`chainT` ride
   `stateHash` (pure arithmetic, zero `gs.r`); the ×N HUD tag rides the flash.
 - **Stick**: armed Amon drops it on KO; reach + damage double; it dies with you.
-- **Stage loop**: four waves → banner → the hideout; the loop home re-runs Walnuts
-  Street, score carries.
+- **Stage loop**: four waves → banner → the next place (street → building site →
+  factory floor #7526 → hideout); the loop home re-runs Walnuts Street, score carries.
 - **The champion** (#7354): wave four walks in ALONE — the arcade's stage-end
   shape on the street. Announced (the banner rides, he holds his pose at the frame
   edge — the duel's own machinery), stick in hand, twelve points, mass 1.3. The
@@ -551,7 +551,8 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
-- **OPEN — the street closed without the arcade's boss** (scout #7294, 2026-12-14):
+- **CLOSED by #7354 — the street closed without the arcade's boss** (scout #7294,
+  2026-12-14):
   the cabinet ended EVERY stage with a named man walking in alone; Walnuts Street
   ended with a crowd wave and a banner — no boss walks in, no held pose, no boss to
   answer. **STRUCK — shipped this session (#7354)**: wave four is the champion
@@ -570,7 +571,19 @@ of nightly 44762398189).
   MACK, THE FOREMAN, walks in alone, announced, bare-handed (#7354's law now holds
   on every stage). The hideout keeps the duel and Marian; the loop home is
   unchanged. The factory floor is the one place still short of the arcade's four.
-- **OPEN — the hideout reads near-black above the waist line** (scout #7294): the
+  **CLOSED by #7526 — shipped this session**: the run walks all four places —
+  street → building site → FACTORY FLOOR → hideout, to the rescue ending. The
+  floor is its own stage: press silhouettes and an overhead conveyor that still
+  runs the night shift, a molten channel breathing under its grating at the
+  wall's foot (the floor's key light is warm and low — original per
+  docs/ART.md, never the arcade's), its own solid presses and oil drum where the
+  crates were, the night shift in four waves (two or three a wave — the crowd
+  law holds; the giant's aisle carries bare fists, not knives — the knives are
+  the hideout's rotation), and its own named closer: VANCE, THE MACHINIST walks
+  in alone, announced, bare-handed, eleven points sitting between the site's ten
+  and the street's twelve (#7354's law holds on every stage). The hideout keeps
+  the duel and Marian; the loop home is unchanged.
+- **CLOSED by #7365 item 2 — the hideout reads near-black above the waist line** (scout #7294): the
   yard's corrugated wall, pipes and valve wheels only surface under the two chain
   lamps; a caster cocks his blade out of the dark and is unreadable until he is
   already on you. The cast law is right; the ambient floor under it is too low.

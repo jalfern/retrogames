@@ -14,8 +14,8 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, INTRO, endIntro, TIP, TIP_TOUCH, continueRun } from './sim.js'
-import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun } from './sim.js'
+import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'double-dragon:hiscore'
@@ -326,8 +326,8 @@ export default function DoubleDragon() {
             }
             // #2877: the yard's leaking drum keeps time — one soft water blip
             // per fall, only while the drum is on screen, quieter than the bed.
-            // #7365: the yard is stage 3 now (the site is stage 2).
-            if (gs.stage === 3) {
+            // #7526: the yard is stage 4 now (site 2, factory floor 3).
+            if (gs.stage === 4) {
                 const c = Math.floor(t / DRIP_T)
                 if (c !== dripCycle) {
                     dripCycle = c
@@ -471,9 +471,10 @@ export default function DoubleDragon() {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             // #2877: the lamps are the yard's key light — tell the cast law
-            // where the light is this frame (stage 3 only; the street's lamps
-            // are dead and the site runs its own cool floods, #7365).
-            setLampLight(gs.tick, gs.camX, gs.stage === 3)
+            // where the light is this frame (stage 4 only; the street's lamps
+            // are dead, the site runs its own cool floods #7365, and the
+            // factory floor is lit by its molten channel #7526 — no cast).
+            setLampLight(gs.tick, gs.camX, gs.stage === 4)
             drawBackground(ctx, gs.camX, gs.tick, gs.stage)
             ctx.save()
             ctx.translate(Math.round(sx), Math.round(sy))
@@ -503,7 +504,7 @@ export default function DoubleDragon() {
                 ctx.fillStyle = q.c === 0 ? '#ffd23c' : q.c === 1 ? '#ff6a2a' : q.c === 3 ? '#a8763a' : q.c === 4 ? '#eef6ff' : q.c === 5 ? '#5a8ae8' : '#d9dde2'
                 ctx.fillRect(Math.round(q.x - gs.camX), Math.round(q.y), q.s || 2, q.s || 2)
             }
-            for (const p of (gs.stage === 2 ? PROPS_SITE : gs.stage === 3 ? PROPS_YARD : PROPS)) drawProp(ctx, p, gs.camX, gs.tick)
+            for (const p of (gs.stage === 2 ? PROPS_SITE : gs.stage === 3 ? PROPS_FACTORY : gs.stage === 4 ? PROPS_YARD : PROPS)) drawProp(ctx, p, gs.camX, gs.tick)
             ctx.restore()
             drawHud(ctx, gs, screen === 'play', connectedSlots() >= 2) // #2874: the key strip belongs to the street, not the demo; #2863: slot 2 awake = greet it
             if (screen === 'attract') drawAttract(ctx, Math.floor(gs.tick / 150), gs.tick)
@@ -716,8 +717,13 @@ export default function DoubleDragon() {
                         enterStage2(gs)
                         gs.billy.y = 170
                     }
-                    if (opts.warp === 'hideout' && gs.stage !== 3) {
+                    // #7526: the factory warp — stage 3 on demand, presses and all.
+                    if (opts.warp === 'factory' && gs.stage !== 3) {
                         enterStage3(gs)
+                        gs.billy.y = 170
+                    }
+                    if (opts.warp === 'hideout' && gs.stage !== 4) {
+                        enterStage4(gs)
                         gs.billy.y = 170
                     }
                     // #7354: the site's closer, on demand — MACK walks in
@@ -729,8 +735,17 @@ export default function DoubleDragon() {
                         gs.duelIntro = 90
                         gs.enemies.push({ id: gs.nextId++, kind: 'foreman', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 10, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                     }
-                    if (opts.warp === 'marian') {
+                    // #7526: the factory's closer, on demand — VANCE walks in
+                    // announced, bare-handed, the fourth wave's own man.
+                    if (opts.vance) {
                         if (gs.stage !== 3) enterStage3(gs)
+                        gs.billy.x = gs.camX + 180
+                        gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true
+                        gs.duelIntro = 90
+                        gs.enemies.push({ id: gs.nextId++, kind: 'vance', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 11, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                    }
+                    if (opts.warp === 'marian') {
+                        if (gs.stage !== 4) enterStage4(gs)
                         gs.waveIdx = 3; gs.waveActive = false; gs.camLock = false
                         gs.enemies.length = 0
                         gs.camX = 640
@@ -802,8 +817,10 @@ export default function DoubleDragon() {
                     { label: 'TO ABOBO', run: () => { window.__ddTest.setup({ warp: 'abobo' }); return 'before the giant' } },
                     { label: 'TO THE CHAMPION', run: () => { window.__ddTest.setup({ chief: true }); return 'the street closer steps into the light' } },
                     { label: 'TO THE SITE', run: () => { window.__ddTest.setup({ warp: 'site' }); return 'stage 2 — the pour goes on' } },
-                    { label: 'TO HIDEOUT', run: () => { window.__ddTest.setup({ warp: 'hideout' }); return 'stage 3 — the yard opens' } },
+                    { label: 'TO THE FACTORY', run: () => { window.__ddTest.setup({ warp: 'factory' }); return 'stage 3 — the night shift answers' } },
+                    { label: 'TO HIDEOUT', run: () => { window.__ddTest.setup({ warp: 'hideout' }); return 'stage 4 — the yard opens' } },
                     { label: 'TO THE FOREMAN', run: () => { window.__ddTest.setup({ foreman: true }); return 'MACK walks in alone — the site closer' } },
+                    { label: 'TO VANCE', run: () => { window.__ddTest.setup({ vance: true }); return 'VANCE walks in alone — the factory closer' } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },
                     { label: 'FREE MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian', marianFree: true }); return 'ropes cut — the cheer' } },

@@ -283,6 +283,13 @@ export const ENEMY_DEF = {
     // the timesheets settles them with his fists. Every stage ends with one
     // named man walking in alone (#7354); the site's is MACK.
     foreman: { hp: 10, speed: 1.0, score: 1200, reach: 17, tall: 36, color: 'foreman' },
+    // #7526 the factory's closer — VANCE, THE MACHINIST: the man who signs the
+    // work orders settles them with his fists, bare-handed like the foreman and
+    // a touch tougher (the run's third place sits between the site and the
+    // hideout). Every stage ends with one named man walking in alone (#7354);
+    // the factory's is VANCE. His draw case (color 'machinist') lands with the
+    // wiring session — data first, green and additive.
+    vance: { hp: 11, speed: 1.0, score: 1350, reach: 18, tall: 37, color: 'machinist' },
 }
 
 export const WAVES = [
@@ -317,7 +324,28 @@ export const WAVES_S3 = [
     { triggerX: 360, spawns: [{ kind: 'williams', side: 'left', knife: true }, { kind: 'williams', side: 'right', whip: true }] },
     { triggerX: 620, spawns: [{ kind: 'duel', side: 'right', knife: true }] },
 ]
-export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : gs.stage === 3 ? WAVES_S3 : WAVES)
+export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : gs.stage === 3 ? WAVES_FACTORY : gs.stage === 4 ? WAVES_S3 : WAVES)
+
+// #7526 — the factory floor: the cabinet's third place (street → site →
+// FACTORY → hideout → rescue). WIRED: this table runs as gs.stage 3 and the
+// hideout renumbered to 4 (enterStage4). The night shift in its own rotation —
+// leather in the first pair of hands, the mixed shift answers the alarm, the
+// giant clears the aisle — and VANCE walks in alone at the end (#7354's law
+// holds on every stage). Two or three a wave: the crowd law holds.
+export const WAVES_FACTORY = [
+    { triggerX: 90, spawns: [{ kind: 'williams', side: 'right', whip: true }, { kind: 'williams', side: 'left' }] },
+    // the mixed shift answers the alarm — steel in one pair of hands, bare
+    // fists in the other (one amon, not two: the floor's bank of lives is the
+    // SAME bank the street and the site already spent, #7526)
+    { triggerX: 340, spawns: [{ kind: 'amon', side: 'left', stick: true }, { kind: 'williams', side: 'right' }] },
+    // the giant clears the aisle — and the aisle is BARE-HANDED beside him:
+    // the site's wave three (abobo + a bare Williams) is the proven pairing;
+    // the factory's first pass carried a KNIFE with the giant and the honest
+    // autopilot bled out on it (seeds 5/9/10/11), and leather beside the
+    // giant bled out worse (seeds 2/4/7). The knives belong to the hideout.
+    { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }] },
+    { triggerX: 720, spawns: [{ kind: 'vance', side: 'right' }] },
+]
 
 // mulberry32 — the one seeded rng the sim consumes.
 export function mulberry32(seed) {
@@ -422,14 +450,14 @@ export function makeGame(seed = 1, opts = {}) {
         tick: 0, mode: 'play',   // play | clear | gameover
         score: 0, hi: 0,
         cleared: false,
-        stage: 1,               // 1 Walnuts Street · 2 the hideout (#2807 S3)
+        stage: 1,               // 1 Walnuts Street · 2 the building site (#7365) · 3 the factory floor (#7526) · 4 the hideout (#2807 S3)
         camX: 0, camLock: false,
         coop,                   // S4: Jimmy Lee fights beside Billy (#2807)
         billy: makeBilly(),
         jimmy: coop ? makeFighter('jimmy') : null,
         enemies: [],
         pickups: [],
-        barrels: makeBarrels(1),   // stage props: barrels out front, steel on the site, crates in the yard
+        barrels: makeBarrels(1),   // stage props: barrels out front, steel on the site, presses on the factory floor, crates in the yard
         projectiles: [],
         waveIdx: 0, waveActive: false, banner: 0,
         duelIntro: 0,       // #2825: the lieutenant announces himself (banner + held pose)
@@ -485,8 +513,10 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 // the waist-high ones; goons slide the depth axis to get round them. Three
 // clean hits splinter one and it gives up the steel inside.
 // #7365 item 1: the building site stacks STEEL instead — girders and oil
-// drums. S3: the hideout yard stacks CRATES. Same solidity law everywhere
-// (the props array keeps its name; `kind` only steers the art).
+// drums. #7526: the factory floor stacks its own machine-shop solid — press
+// pedestals and an oil drum. S4: the hideout yard stacks CRATES. Same
+// solidity law everywhere (the props array keeps its name; `kind` only
+// steers the art).
 export function makeBarrels(stage = 1) {
     if (stage === 2) {
         return [
@@ -496,6 +526,13 @@ export function makeBarrels(stage = 1) {
         ]
     }
     if (stage === 3) {
+        return [
+            { id: 1, x: 260, y: DEEP_TOP + 12, hp: CFG.barrelHp, shake: 0, kind: 'press' },
+            { id: 2, x: 470, y: 166, hp: CFG.barrelHp, shake: 0, kind: 'drum' },
+            { id: 3, x: 680, y: DEEP_BOT - 10, hp: CFG.barrelHp, shake: 0, kind: 'press' },
+        ]
+    }
+    if (stage === 4) {
         return [
             { id: 1, x: 240, y: DEEP_BOT - 10, hp: CFG.barrelHp, shake: 0, kind: 'crate' },
             { id: 2, x: 420, y: DEEP_TOP + 10, hp: CFG.barrelHp, shake: 0, kind: 'crate' },
@@ -1392,15 +1429,30 @@ export function enterStage2(gs) {
     gs.events.push('stage')
 }
 
-// #7365 item 1: the site clears to the hideout — the yard is the run's
-// ending now (stage 3): Marian, the ropes, the duel with Williams.
+// #7526: the site clears to the FACTORY FLOOR — the run's third place, the
+// cabinet's night shift. Its own solid (presses + an oil drum), its own waves
+// (WAVES_FACTORY), and its own named man closing the shift: VANCE, the
+// machinist, who walks in alone at the end (#7354's law holds on every stage).
 export function enterStage3(gs) {
     gs.stage = 3
     clearField(gs)
     gs.chain = 0; gs.chainT = 0   // #2882: the road carries the score, not the chain
     gs.barrels = makeBarrels(3)
-    gs.marian = { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 }
     gs.bannerKind = 'stage3'
+    gs.banner = 90   // the floor announces itself for a beat and a half
+    gs.mode = 'play'
+    gs.events.push('stage')
+}
+
+// #7365 item 1 / #7526: the factory clears to the hideout — the yard is the
+// run's ending now (stage 4): Marian, the ropes, the duel with Williams.
+export function enterStage4(gs) {
+    gs.stage = 4
+    clearField(gs)
+    gs.chain = 0; gs.chainT = 0   // #2882: the road carries the score, not the chain
+    gs.barrels = makeBarrels(4)
+    gs.marian = { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 }
+    gs.bannerKind = 'stage4'
     gs.banner = 90   // the yard announces itself for a beat and a half
     gs.mode = 'play'
     gs.events.push('stage')
@@ -1426,9 +1478,9 @@ export function continueRun(gs) {
     gs.duelIntro = 0
     gs.scoreFlash = null; gs.livesFx = null; gs.fx = null; gs.gripFx = null
     gs.barrels = makeBarrels(gs.stage)
-    gs.marian = gs.stage === 3 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
+    gs.marian = gs.stage === 4 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
     gs.rescueT = 0
-    gs.bannerKind = gs.stage === 3 ? 'stage3' : gs.stage === 2 ? 'stage2' : null
+    gs.bannerKind = gs.stage === 4 ? 'stage4' : gs.stage === 3 ? 'stage3' : gs.stage === 2 ? 'stage2' : null
     if (gs.stage >= 2) gs.banner = 90
     gs.events.push('stage')
 }
@@ -1446,7 +1498,7 @@ function loopRun(gs) {
 }
 
 export function rescueReady(gs) {
-    return gs.stage === 3 && gs.mode === 'play' && !!gs.marian && !gs.marian.freed &&
+    return gs.stage === 4 && gs.mode === 'play' && !!gs.marian && !gs.marian.freed &&
         gs.waveIdx >= WAVES_S3.length && gs.enemies.length === 0
 }
 
@@ -1467,7 +1519,8 @@ export function step(gs, pad = {}, pad2 = {}) {
         gs.banner -= 1
         if (gs.banner <= 0) {
             if (gs.stage === 1) enterStage2(gs)          // the road runs on: the building site
-            else if (gs.stage === 2) enterStage3(gs)     // the site clears: the hideout
+            else if (gs.stage === 2) enterStage3(gs)     // the site clears: the factory floor
+            else if (gs.stage === 3) enterStage4(gs)     // the factory clears: the hideout
             else loopRun(gs)                             // Marian freed — Walnuts again, score carried
         }
         return gs
@@ -1525,7 +1578,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             // #2825 item 4: the boss wave announces itself — WILLIAMS rides the
             // banner while he holds his pose at the frame edge, then the duel.
             // #7354: the champion announces himself the same way on the street.
-            if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman') { gs.duelIntro = 90; gs.events.push('duel') }
+            if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman' || s.kind === 'vance') { gs.duelIntro = 90; gs.events.push('duel') }
         })
         gs.events.push('wave')
     }
@@ -1591,15 +1644,15 @@ export function step(gs, pad = {}, pad2 = {}) {
         gs.camLock = false
         gs.waveIdx += 1
         if (gs.waveIdx >= wavesFor(gs).length) {
-            if (gs.stage === 1 || gs.stage === 2) {
+            if (gs.stage === 1 || gs.stage === 2 || gs.stage === 3) {
                 gs.mode = 'clear'
                 gs.banner = CFG.clearHold
-                gs.bannerKind = gs.stage === 1 ? 'stage1' : 'stage2'
+                gs.bannerKind = gs.stage === 1 ? 'stage1' : gs.stage === 2 ? 'stage2' : 'stage3'
                 gs.score += 500
                 gs.hi = Math.max(gs.hi, gs.score)
                 gs.events.push('clear')
             }
-            // stage 3: the duel is won — the ropes are next (see rescue below)
+            // stage 4: the duel is won — the ropes are next (see rescue below)
         }
     }
 
@@ -1652,8 +1705,8 @@ export function dragonBrain(gs, b, ally = null) {
         if (b.state === 'grabbed' && gs.tick % 4 === 0) pad.b = true // mash free
         return pad
     }
-    // S3: the duel is won and the ropes are waiting — walk to Marian and cut
-    if (gs.stage === 3 && rescueReady(gs)) {
+    // S4: the duel is won and the ropes are waiting — walk to Marian and cut
+    if (gs.stage === 4 && rescueReady(gs)) {
         const m = gs.marian
         // #2833: the ropes are no excuse to walk into steel. The duel's last
         // blades can still be in the air when the field empties (rescueReady
