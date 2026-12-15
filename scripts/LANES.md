@@ -408,8 +408,10 @@ Then the rungs, in order:
    ran leaves a green PR nobody merges. Before picking, list open non-draft
    PRs on YOUR branches (`forge/*` / `qa/*`) whose issue you claimed. For each
    with required checks green and no hold from `jalfern` (see the hard
-   rules): `gh pr merge <pr> --squash --delete-branch`, then comment the proof
-   on its issue as step 5 does. Then continue.
+   rules): `gh pr merge <pr> --squash` — never `--delete-branch` (#7487: gh's
+   local bookkeeping can worktree-remove another lane's dirty tree holding the
+   branch; remote-branch cleanup belongs to the merge scripts), then comment
+   the proof on its issue as step 5 does. Then continue.
 3. **Work the item — two tracks, one gate.**
    ### Build track (a queued title, a POLISH stage, a never-dry pick)
    **Design in one paragraph.** Name the original (machine and year) and list

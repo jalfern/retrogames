@@ -4,7 +4,12 @@
 # recovery that rule-5's inline form could not do. `gh pr merge --squash
 # --delete-branch` merges server-side but dies on its local bookkeeping when a
 # stale worktree squats on `main`, and then never deletes the remote branch
-# (#2975 first bite, #3012 second). This wrapper:
+# (#2975 first bite, #3012 second). #7487 added a worse bite: that bookkeeping
+# can `git worktree remove` ANOTHER lane's worktree holding the head branch —
+# a live lane's uncommitted work, destroyed by a merge run from elsewhere. So
+# this wrapper never passes --delete-branch: gh merges server-side and touches
+# nothing local; every cleanup step is ours (mergeclean post), and ours names
+# what it refuses to destroy. This wrapper:
 #   preflight  names main-squatters and safely removes the clean ones
 #   merge      the law's chain, unchanged semantics (static-only wait; #3269:
 #              when the rollup stays silent the verdict is read from the
@@ -123,5 +128,8 @@ while :; do
     fi
     sleep "$POLL"
 done
-gh pr merge --squash --delete-branch
+# #7487 — never --delete-branch: gh's local bookkeeping worktree-removes
+# whatever tree holds the head branch (git's dirt test is the only guard).
+# mergeclean post below owns every local step and names what it keeps.
+gh pr merge --squash
 node scripts/lib/mergeclean.mjs post "$branch"
