@@ -1725,11 +1725,21 @@ const TenDeepGame = () => {
 
             <div style={{ zIndex: 2 }} className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'var(--dt-top, 5rem)', left: 'var(--dt-left, 0.75rem)', right: 'var(--dt-right, 0.75rem)' }}>
-                    <span ref={setHud('floor')} className="border border-indigo-400/60 text-indigo-200 px-2 py-0.5 rounded bg-black/40">LEVEL 1</span>
+                    {/* #7881: the mode cue rides INSIDE the floor box, on its
+                        own line under the map name. As an ml-auto member of
+                        the status row it was pushed into the top-right chrome
+                        band (PADS / WATCH pill), wrapped to three lines and
+                        clipped mid-word over the scene — ART rule 6: text
+                        never rides the HUD or the chrome. The box is left-
+                        aligned with its own bg and a width cap, so the cue
+                        wraps inside the box and can never reach the pill. */}
+                    <div className="border border-indigo-400/60 text-indigo-200 px-2 py-0.5 rounded bg-black/40" style={{ maxWidth: '24rem' }}>
+                        <span ref={setHud('floor')}>LEVEL 1</span>
+                        <span ref={setHud('cmd')} className="block text-white/70" style={{ textShadow: '0 1px 4px #000, 0 0 10px #000' }} />
+                    </div>
                     <span className="text-amber-200">POTIONS <b ref={setHud('potions')}>1</b></span>
                     <span className="text-yellow-100">PURSE <b ref={setHud('gold')}>120</b></span>
                     <span className="text-cyan-200">FACING <b ref={setHud('dir')}>EAST</b></span>
-                    <span ref={setHud('cmd')} className="ml-auto text-white/60" />
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #33f' }} />
             </div>
