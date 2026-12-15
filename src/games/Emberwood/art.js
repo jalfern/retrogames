@@ -878,6 +878,51 @@ export function makeTextures() {
         }
         return c
     })()
+    // #7754 pond pass: edge foam and sun glints for the water. Both are pure
+    // deterministic math (a sin-hash, no rnd()) — the seeded sequence above
+    // must never shift. Transparent canvases: the renderer lays them as thin
+    // overlays on the water tiles, so only the painted pixels carry alpha.
+    const phash = (i) => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s) }
+    T.foam = (() => {
+        const [c, g] = mk(16, 6)
+        // an irregular foam band: lumpy bright pixels with spray tails, density
+        // varying along the strip so no two shore edges pulse alike
+        for (let x = 0; x < 16; x++) {
+            const h = phash(x * 3 + 1)
+            const tall = h > 0.6
+            const a = (0.55 + phash(x * 7 + 2) * 0.45).toFixed(2)
+            g.fillStyle = `rgba(223,242,250,${a})`
+            g.fillRect(x, tall ? 2 : 3, 1, tall ? 2 : 1)
+            if (phash(x * 11 + 5) > 0.55) {
+                g.fillStyle = 'rgba(168,216,234,0.5)'
+                g.fillRect(x, tall ? 4 : 2, 1, 1)
+            }
+        }
+        // stray foam flecks off the band, so the edge never reads as one stripe
+        for (let i = 0; i < 6; i++) {
+            g.fillStyle = 'rgba(223,242,250,0.4)'
+            g.fillRect((phash(i * 13 + 9) * 16) | 0, (phash(i * 17 + 4) * 6) | 0, 1, 1)
+        }
+        return c
+    })()
+    T.glint = (() => {
+        const [c, g] = mk(8, 3)
+        // a soft sun-dash: bright core row fading at both ends with a faint
+        // halo above and below — the shimmer the still pond was missing
+        const alphas = [0.12, 0.45, 0.9, 1, 0.9, 0.45, 0.12, 0]
+        for (let x = 0; x < 8; x++) {
+            g.fillStyle = `rgba(234,249,255,${alphas[x]})`
+            g.fillRect(x, 1, 1, 1)
+            if (alphas[x] > 0.4) {
+                g.fillStyle = `rgba(234,249,255,${(alphas[x] * 0.5).toFixed(2)})`
+                g.fillRect(x, 0, 1, 1)
+                g.fillRect(x, 2, 1, 1)
+            }
+        }
+        g.fillStyle = '#ffffff'
+        g.fillRect(3, 1, 2, 1)
+        return c
+    })()
     return doubleTree(gradeTree(T))
 }
 

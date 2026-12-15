@@ -296,6 +296,10 @@ void main(){
     const canopies = []
     const bushes = []
     const grassTiles = []
+    // #7754 pond pass: shore-foam strips and drifting sun glints over water —
+    // animated from waterTime in draw(), cleared per screen in disposeScreen.
+    const foamStrips = []
+    const glintStrips = []
     const braziers = []
     const vents = []
     const dynamic = { doors: new Map(), cracks: new Map(), chests: new Map(), switches: new Map(), npcs: new Map() }
@@ -473,6 +477,9 @@ void main(){
             for (const e of arr || []) reserved.add(`${e.x},${e.y}`)
         }
         if (s.spawn) reserved.add(`${s.spawn[0]},${s.spawn[1]}`)
+        // #7754 pond pass: track the water's bounding box so the glints below
+        // can drift inside the pond instead of wandering the whole screen.
+        let waterBox = null
         for (let y = 0; y < SH; y++) {
             for (let x = 0; x < SW; x++) {
                 const ch = tileAt(s, x, y)
@@ -483,6 +490,33 @@ void main(){
                 m.position.set(FX(x * TS + 8), y * TS + 8, z0)
                 m.receiveShadow = !lite
                 if (ch === '~') m.material.color.set('#9fc8e8')
+                if (ch === '~') {
+                    // #7754 pond pass: foam hugs every water/land boundary — a
+                    // thin overlay strip on the shore side of each wet edge,
+                    // phased per edge so the bands never pulse in lockstep.
+                    // Render-only: the sim, solver and attract never see these.
+                    const ft = T('foam')
+                    if (ft) {
+                        waterBox = waterBox
+                            ? { x0: Math.min(waterBox.x0, x * TS), x1: Math.max(waterBox.x1, (x + 1) * TS), y0: Math.min(waterBox.y0, y * TS), y1: Math.max(waterBox.y1, (y + 1) * TS) }
+                            : { x0: x * TS, x1: (x + 1) * TS, y0: y * TS, y1: (y + 1) * TS }
+                        const D = 3.5
+                        const edges = [
+                            [x, y - 1, x * TS + 8, y * TS + D / 2, TS, D],
+                            [x, y + 1, x * TS + 8, (y + 1) * TS - D / 2, TS, D],
+                            [x - 1, y, x * TS + D / 2, y * TS + 8, D, TS],
+                            [x + 1, y, (x + 1) * TS - D / 2, y * TS + 8, D, TS],
+                        ]
+                        for (const [nx, ny, px, py, w, h] of edges) {
+                            if (tileAt(s, nx, ny) === '~') continue
+                            const fm = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+                                new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, opacity: 0.7 }))
+                            fm.position.set(FX(px), py, -0.5)
+                            screenGroup.add(fm)
+                            foamStrips.push({ mesh: fm, ph: ((x * 7 + y * 13 + nx * 3 + ny * 5) % 12) / 12 * Math.PI * 2 })
+                        }
+                    }
+                }
                 if (ch === '"' && cut && cut[`${id}:${x},${y}`]) m.material.map = T('grass')
                 else if (ch === '"' && T('tallgrass')) {
                     const cl = T('tallgrass').clone()
@@ -547,6 +581,23 @@ void main(){
                     if (!lite) { box.castShadow = true; box.receiveShadow = true }
                     screenGroup.add(box); staticMeshes.push(box)
                 }
+            }
+        }
+        // #7754 pond pass: sun glints — a few soft dashes drifting over the
+        // water's bbox, each with its own wander speed and a sine opacity
+        // envelope, so the pond shimmers instead of sitting as a flat slab.
+        // Seeded per screen (lcg over the screen id): identical every re-entry.
+        if (waterBox && T('glint')) {
+            const rndG = lcg(seedOf(id + ':glints'))
+            const gw = waterBox.x1 - waterBox.x0, gh = waterBox.y1 - waterBox.y0
+            for (let i = 0; i < 7; i++) {
+                const gm = new THREE.Mesh(new THREE.PlaneGeometry(5 + rndG() * 8, 1.6),
+                    new THREE.MeshBasicMaterial({ map: T('glint'), transparent: true, depthWrite: false, opacity: 0 }))
+                const gx = waterBox.x0 + rndG() * gw
+                const gy = waterBox.y0 + rndG() * gh
+                gm.position.set(FX(gx), gy, -0.45)
+                screenGroup.add(gm)
+                glintStrips.push({ mesh: gm, x: gx, y: gy, sp: 0.4 + rndG() * 0.7, amp: 4 + rndG() * 8, ph: rndG() * Math.PI * 2, ph2: rndG() * Math.PI * 2 })
             }
         }
         // #7392: the undergrounds earn the overworld's diorama bar — crag rocks,
@@ -679,6 +730,8 @@ void main(){
         canopies.length = 0
         bushes.length = 0
         grassTiles.length = 0
+        foamStrips.length = 0
+        glintStrips.length = 0
         braziers.length = 0
         vents.length = 0
         dynamic.doors.clear(); dynamic.cracks.clear(); dynamic.chests.clear(); dynamic.switches.clear(); dynamic.npcs.clear()
@@ -1144,6 +1197,16 @@ void main(){
         waterTime += 0.01
         const wt = texCache.get('water')
         if (wt) { wt.offset.x = Math.sin(waterTime) * 0.06; wt.offset.y = waterTime * 0.05 }
+        // #7754 pond pass: the foam bands breathe and the glints drift and
+        // shimmer off waterTime — driven here (not in the wind pass) so the
+        // motion survives ?lite=1, which returns below.
+        for (const f of foamStrips) f.mesh.material.opacity = 0.55 + 0.3 * Math.sin(waterTime * 2.1 + f.ph)
+        for (const gp of glintStrips) {
+            gp.mesh.position.x = FX(gp.x + Math.sin(waterTime * gp.sp + gp.ph) * gp.amp)
+            gp.mesh.position.y = gp.y + Math.cos(waterTime * gp.sp * 0.6 + gp.ph) * 2
+            const env = Math.sin(waterTime * 1.3 + gp.ph2)
+            gp.mesh.material.opacity = env > 0 ? env * env * 0.85 : 0
+        }
         if (lite) {
             renderer.setRenderTarget(null)
             renderer.render(scene, camera)
@@ -1205,6 +1268,12 @@ void main(){
         get camera() { return camera },
         foliage: () => ({
             trees: canopies.length, bushes: bushes.length, grass: grassTiles.length,
+            // #7754 pond pass: shore-foam strips and sun glints on water screens
+            foam: foamStrips.length, glint: glintStrips.length,
+            // motion probe: sampled twice over time these prove the water
+            // animates (foam opacity breathes, glints drift) — harness reads them
+            foamOp: foamStrips.slice(0, 4).map(f => +f.mesh.material.opacity.toFixed(3)),
+            glintX: glintStrips.slice(0, 4).map(g => +g.mesh.position.x.toFixed(2)),
             shelfTrees: canopies.filter((c) => c.mats).length,
             shelfBushes: bushes.filter((b) => b.mats).length,
             shelfAttached: !!shelf,
