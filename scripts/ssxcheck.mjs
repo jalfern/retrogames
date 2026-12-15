@@ -526,12 +526,19 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         step(g, {})
         ok('player crossing second books 7 pts', g.standings[0] === PLACE_PTS[1] && p.place === 2)
         ok('heat ends when the player finishes', g.phase === 'heatEnd')
+        // #7588: the player's place is banked per heat at the line, not read
+        // back from the single-entry heatResults log at tourney end.
+        ok('#7588 heatPlaces banks this heat the moment the line is crossed', g.heatPlaces[0] === 2)
     }
 }
 { // heat progression: a win walks three heats off the seed rotation (#889)
     const g = autopilot(makeGame('race'))
     ok('race wins end after three heats', g.end === 'win' && g.heat === HEATS - 1 && g.place === 1)
     ok('winner books every heat', g.standings[0] === PLACE_PTS[0] * HEATS)
+    // #7588: every heat's player place is banked, so the final table's
+    // "each heat" row can list all three instead of one mislabeled entry.
+    ok('#7588 heatPlaces lists one place per heat, last matches lastHeatPlace',
+        g.heatPlaces.length === HEATS && g.heatPlaces.every((pl) => pl >= 1 && pl <= 6) && g.heatPlaces[HEATS - 1] === g.lastHeatPlace)
 }
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {

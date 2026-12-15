@@ -117,6 +117,14 @@ takeoff throws OVER.
     0–99, negatives clamp to zero. The old body read the same input as ticks,
     which swept whole seconds through the hundredths field and never rolled a
     minute; a heat could not show `1:00`. Pinned by nine ssxcheck gates.
+15. The places are shown (#7588): the player's place in each heat is banked
+    the moment the line is crossed (`g.heatPlaces[g.heat] = r.place` in
+    `finishCheck` — the old `g.heatResults` log only ever took one entry at
+    tourney end, so an "each heat" row built from it mislabeled the last
+    heat). The heat-end interlude renders the live standings overlay and the
+    final screen the rule-6 10/7/5/3/2/1 table plus an EACH HEAT row —
+    offline only; online keeps the #1039 FRIENDS PODIUM. Pinned by two
+    ssxcheck gates.
 
 ## The hero rider (#548)
 
@@ -626,12 +634,20 @@ run legs, phone-size legs, against SSX (2000) and the docs/ART.md bar
   the tournament to one line (`MOUNTAIN CHAMPION — 10 standings points · best
   finish P1`); the 10/7/5/3/2/1 table rule 6 promises is shown per heat or at
   the end nowhere. A player finishes a race never seeing where the field
-  placed. Open.
+  placed. **CLOSED by #7588**: the interlude now renders a live standings
+  overlay (per-rider colors, cumulative points, `NEXT HEAT LOADING…` /
+  `THE FIELD RIDES OUT — TOURNEY DECIDES`), and the final screen carries the
+  full FINAL STANDINGS table plus an EACH HEAT row of per-heat places. Places
+  are banked at the line in `finishCheck` (`g.heatPlaces`), pinned by two
+  ssxcheck gates; offline only — online keeps the #1039 FRIENDS PODIUM.
 - **The boost meter is an unlabeled grey pill.** The bottom-centre bar is the
   only place the trick meter lives; at rest it is a bare grey pill with no
   label anywhere near it, and the only text (`OVER!!`) appears at 100. A new
   player cannot tell what fills or what it is for until the meter first fills.
-  Open.
+  **CLOSED by #7588**: the bar carries a `TRICK METER · FULL ARMS OVER`
+  caption as a flow child above it, and on compact landscape the caption
+  clears the centered trick row (`bottom-20` vs `bottom-24`), so the label is
+  never hidden behind the pad.
 - **The race clock never timed the heat** — WRONG, not missing: `fmtTime` read
   its input as ticks while the HUD fed seconds, so the clock swept integer
   seconds through the hundredths field (`0:00.59 → 0:01.00`) and never rolled a

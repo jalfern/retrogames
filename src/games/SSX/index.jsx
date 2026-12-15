@@ -16,7 +16,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview } from './sim.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS } from './sim.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -41,6 +41,8 @@ const SSXGame = () => {
     const [result, setResult] = useState(null)
     const [netUi, setNetUi] = useState(null)   // #845 online lobby/standings overlay
     const [podium, setPodium] = useState(null) // #845 final friends' podium
+    const [heatEndUi, setHeatEndUi] = useState(null) // #7588 heat-end interlude standings overlay
+    const heatEndSigRef = useRef('') // standings signature — re-render only when they breathe
     const [trickHeld, setTrickHeld] = useState(() => new Set())
     const [watching, setWatching] = useState(false) // #1624 WATCH: the prover rides
     const watchingRef = useRef(false)
@@ -510,6 +512,8 @@ const SSXGame = () => {
             tiltReset()
             setResult(null)
             setPodium(null)
+            setHeatEndUi(null)
+            heatEndSigRef.current = ''
             setMode('play')
             pushNet()
             audioController.playSweep(220, 660, 0.3, 'square', 0.07)
@@ -593,8 +597,37 @@ const SSXGame = () => {
             sfx(g.events.splice(0))
             if (net.active) onlineTick()
             if (g.heat !== shownHeat) { shownHeat = g.heat; setCourseVisuals(); wasChute = false }
+            // #7588: the heat-end interlude — the field rides out while the
+            // standings breathe. Show the player where their finish counts
+            // until the next heat loads (online keeps its FRIENDS panel).
+            if (screenRef.current === 'play' && !net.racing) {
+                if (g.phase === 'heatEnd' && !g.end) {
+                    const sig = g.standings.join(',')
+                    if (sig !== heatEndSigRef.current) {
+                        heatEndSigRef.current = sig
+                        setHeatEndUi({
+                            heat: g.heat, place: g.lastHeatPlace,
+                            rows: g.riders
+                                .map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
+                                .sort((a, b) => b.pts - a.pts),
+                        })
+                    }
+                } else if (heatEndSigRef.current !== '') {
+                    heatEndSigRef.current = ''
+                    setHeatEndUi(null)
+                }
+            }
             if (g.end && screenRef.current === 'play') {
-                setResult({ end: g.end, why: g.why, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, score: p.score, online: net.racing })
+                setResult({
+                    end: g.end, why: g.why, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, score: p.score, online: net.racing,
+                    // #7588: the tournament table rule 6 promises — final
+                    // standings plus each heat's place, offline only (online
+                    // keeps the FRIENDS podium; showoff never scores).
+                    standings: net.racing || g.mode === 'showoff' ? null
+                        : g.riders.map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
+                            .sort((a, b) => b.pts - a.pts),
+                    heats: net.racing || g.mode === 'showoff' ? null : (g.heatPlaces || []).filter(Boolean),
+                })
                 overAt = performance.now()
                 setMode('over')
             }
@@ -946,6 +979,8 @@ const SSXGame = () => {
             setResult(null)
             watchingRef.current = false
             setWatching(false)
+            heatEndSigRef.current = ''
+            setHeatEndUi(null)
             dragId = null
             dragSteer = null
             tiltReset()
@@ -1417,12 +1452,34 @@ const SSXGame = () => {
                         </>
                     )}
                 </div>
-                <div data-hud="meter" className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
+                <div data-hud="meter" className={`absolute left-1/2 -translate-x-1/2 w-64 ${compact ? 'bottom-20' : 'bottom-24'}`}>
+                    {/* #7588: the pill was unlabeled — the caption says what fills
+                        it and what it is for. Compact drops the meter a step so
+                        the caption never collides with the centered trick row. */}
+                    <div className="text-center text-[9px] tracking-[0.25em] text-cyan-200/70 mb-1">TRICK METER · FULL ARMS OVER</div>
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
                     </div>
                     <div ref={setHud('meterFull')} className="text-center text-xs font-black tracking-widest text-yellow-300 mt-1" style={{ opacity: 0 }}>OVER!!</div>
                 </div>
+                {/* #7588: the heat-end interlude — the field rides out while the
+                    standings breathe; the table shows where the finish counts. */}
+                {heatEndUi && (
+                    <div data-heatend="1" className="absolute inset-0 flex items-center justify-center">
+                        <div className="bg-black/75 border border-cyan-300/40 rounded-lg px-6 py-4 text-center font-mono text-cyan-50 min-w-64">
+                            <div className="text-[10px] tracking-[0.3em] text-cyan-300/80 mb-1">HEAT {heatEndUi.heat + 1}/{HEATS} — STANDINGS</div>
+                            <div className="text-sm font-bold text-yellow-300 mb-2">YOU FINISHED P{heatEndUi.place} · +{PLACE_PTS[Math.min(5, heatEndUi.place - 1)]} PTS</div>
+                            {heatEndUi.rows.map((row, i) => (
+                                <div key={row.name} className={`flex items-baseline gap-2 text-xs leading-5 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
+                                    <span className="w-5 text-right opacity-60">P{i + 1}</span>
+                                    <span className="w-16 text-left" style={{ color: row.you ? undefined : `#${row.color.toString(16).padStart(6, '0')}` }}>{row.name}</span>
+                                    <span className="ml-auto tabular-nums">{row.pts}</span>
+                                </div>
+                            ))}
+                            <div className="mt-2 text-[9px] tracking-widest text-cyan-200/50">{heatEndUi.heat + 1 >= HEATS ? 'THE FIELD RIDES OUT — TOURNEY DECIDES' : 'NEXT HEAT LOADING…'}</div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* #1055: while the shared room is up the attract SCENE keeps running
@@ -1444,6 +1501,25 @@ const SSXGame = () => {
                     </h2>
                     <p className="text-lg mb-3">{result.why}</p>
                     <p className="text-sm text-cyan-200/80 mb-4">tricks banked: {result.tricks} · bails: {result.crashes} · best finish P{result.place}</p>
+                    {/* #7588: the tournament table — final standings and each
+                        heat's place, so the race ends on where the field landed. */}
+                    {result.standings && (
+                        <div className="mb-4 bg-black/45 border border-cyan-300/30 rounded px-5 py-3 text-left">
+                            <div className="text-[9px] tracking-[0.3em] opacity-70 mb-1 text-center">FINAL STANDINGS</div>
+                            {result.standings.map((row, i) => (
+                                <div key={row.name} className={`flex items-baseline gap-3 text-sm leading-6 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
+                                    <span className="w-6 opacity-60">P{i + 1}</span>
+                                    <span className="w-20" style={{ color: row.you ? undefined : `#${row.color.toString(16).padStart(6, '0')}` }}>{row.name}</span>
+                                    <span className="ml-auto tabular-nums">{row.pts}</span>
+                                </div>
+                            ))}
+                            {result.heats && result.heats.length > 0 && (
+                                <div className="mt-1 pt-1 border-t border-cyan-300/20 text-[10px] tracking-widest opacity-70 text-center">
+                                    EACH HEAT {result.heats.map((pl) => `P${pl}`).join(' · ')}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}
