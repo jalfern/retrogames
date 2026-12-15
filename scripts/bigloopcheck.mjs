@@ -261,6 +261,74 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
         b2.fanVolleys === 3 && b2.fanShots === 6 && b2.radial === 32, JSON.stringify(b2))
 }
 
+// ---- the enrage announce (#7711): the crossing below 40% hp is spoken --------
+// THE LONG's cadence tightens ×0.62 under 40% hp; before this the player learned
+// it only by dying differently. The latch must fire exactly on the crossing
+// tick, exactly once, and the cadence pin above (hp 999) must be untouched by
+// it — the announce is render/audio + a latched flag, nothing else.
+{
+    const fight = (hp) => {
+        const st = makeRun(0, 0)
+        st.phase = 'boss'
+        st.boss = { hp, max: 60, t: 0, x: 0, y: 4, enraged: false }
+        st.invuln = 99999
+        return st
+    }
+    const tick = (st) => tickBigLoop(st, { x: 0, y: 0, shoot: false })
+
+    // above the threshold: silence
+    const warm = fight(25) // 25 ≥ 60×0.4 = 24
+    tick(warm)
+    r.check('above 40% hp the serpent is quiet — no latch, no announce',
+        warm.boss.enraged === false && warm.enrageSfx === 0 && warm.enrageFlash === 0 && warm.msg !== 'THE LONG ENRAGES',
+        `enraged=${warm.boss.enraged} sfx=${warm.enrageSfx}`)
+
+    // the crossing tick: banner + voice edge + flash window, all at once
+    const cross = fight(23) // 23 < 24
+    tick(cross)
+    r.check('the crossing below 40% hp announces — banner, voice edge, flash window (#7711)',
+        cross.boss.enraged === true && cross.msg === 'THE LONG ENRAGES' && cross.msgT === 90 &&
+        cross.enrageSfx === 14 && cross.enrageFlash === 18,
+        `enraged=${cross.boss.enraged} msg=${cross.msg} sfx=${cross.enrageSfx} flash=${cross.enrageFlash}`)
+
+    // one-shot: the timers decay and never re-arm, the flag stays latched
+    for (let i = 0; i < 30; i++) tick(cross)
+    r.check('the enrage announce is one-shot — timers decay, the flag stays latched (#7711)',
+        cross.enrageSfx === 0 && cross.enrageFlash === 0 && cross.boss.enraged === true,
+        `sfx=${cross.enrageSfx} flash=${cross.enrageFlash} enraged=${cross.boss.enraged}`)
+
+    // the killing blow is not an enrage: hp 0 skips the latch and clears the ring
+    const slay = fight(0)
+    tick(slay)
+    r.check('the killing blow skips the announce — a dead serpent does not enrage (#7711)',
+        slay.boss.enraged === false && slay.enrageSfx === 0 && slay.phase === 'clear',
+        `enraged=${slay.boss.enraged} phase=${slay.phase}`)
+
+    // the cadence really tightens: RING ONE at ×0.62 over the same 600 ticks —
+    // fan every round(150×0.62)=93 → 6 volleys × 5; burst every round(260×0.62)=161 → 3 × 12
+    const st = makeRun(0, 0)
+    st.phase = 'boss'
+    st.boss = { hp: 300, max: 999, t: 0, x: 0, y: 4, enraged: false } // 300 < 399.6: enraged from tick 1
+    st.invuln = 99999
+    const seen = new Set()
+    let fanShots = 0, fanVolleys = 0, radial = 0
+    for (let i = 0; i < 600; i++) {
+        tickBigLoop(st, { x: 0, y: 0, shoot: false })
+        let newFan = 0
+        for (const eb of st.ebullets) {
+            if (seen.has(eb)) continue
+            seen.add(eb)
+            if (eb.radial) radial++
+            else { fanShots++; newFan++ }
+        }
+        if (newFan > 0) fanVolleys++
+    }
+    r.check('the enraged cadence tightens ×0.62: 6 five-shot fans (93), 3 twelve-shot bursts (161) in 600 ticks',
+        fanVolleys === 6 && fanShots === 30 && radial === 36, JSON.stringify({ fanVolleys, fanShots, radial }))
+    r.check('the enraged flight latches once and stays quiet after (#7711)',
+        st.boss.enraged === true && st.enrageSfx === 0, `sfx=${st.enrageSfx}`)
+}
+
 // ---- the damage law: a static rider dies; respawn is clean --------------------
 {
     // Seed 0's first event is a spur (hash01(0) = 0 → r < 0.42) at d=160,
@@ -628,8 +696,8 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     r.check('the attract names the zone foes — WISPs of RING TWO, ANVILS of RING THREE (#7599 gap 5)',
         speaks(/WISP/i) && speaks(/ANVIL/i) && speaks(/RING TWO/i) && speaks(/RING THREE/i),
         MESSAGES.filter((m) => /wisp|anvil/i.test(m)).length + ' foe lines')
-    const fns = ['sfxShoot', 'sfxKill', 'sfxHurt', 'sfxRing', 'sfxPower', 'sfxLoop', 'sfxBoss', 'sfxClear', 'sfxGameover', 'sfxWisp', 'sfxAnvil']
-    r.check('all eleven sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
+    const fns = ['sfxShoot', 'sfxKill', 'sfxHurt', 'sfxRing', 'sfxPower', 'sfxLoop', 'sfxBoss', 'sfxClear', 'sfxGameover', 'sfxWisp', 'sfxAnvil', 'sfxEnrage']
+    r.check('all twelve sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
 }
 
 // ---- the ring shapes: three rings build THE RING three ways (#7599 gap 3) ----
@@ -694,6 +762,9 @@ if (process.argv.includes('--mutate')) {
         ['the continue forgets the score', 'src/games/BigLoop/sim.js', 'const keep = { score: st.score, t: st.t, spread: st.spread, contLeft: st.contLeft }', 'const keep = { score: 0, t: st.t, spread: st.spread, contLeft: st.contLeft }'],
         ['the continue window never expires', 'src/games/BigLoop/sim.js', 'st.contT = Math.max(0, st.contT - 1)', 'st.contT = st.contT'],
         ['the continue is unbounded', 'src/games/BigLoop/sim.js', 'st.contLeft--', 'st.contLeft += 0'],
+        ['the enrage re-announces every tick', 'src/games/BigLoop/sim.js', 'if (!B.enraged && B.hp > 0 && B.hp < B.max * 0.4)', 'if (B.hp > 0 && B.hp < B.max * 0.4)'],
+        ['the killing blow announces enrage', 'src/games/BigLoop/sim.js', 'if (!B.enraged && B.hp > 0 && B.hp < B.max * 0.4)', 'if (!B.enraged && B.hp < B.max * 0.4)'],
+        ['the roar is silenced', 'src/games/BigLoop/sounds.js', 'export function sfxEnrage() {', 'export function sfxEnrageOff() {'],
         ['suppression forgets the scene', 'src/games/BigLoop/sim.js', 'if (Math.abs(ev[k].d - s.d) <= 25) ev.splice(k, 1)', 'if (false) ev.splice(k, 1)'],
         ['RING TWO masquerades as the truss', 'src/games/BigLoop/art.js', "{ id: 'lumen', r: 1.06", "{ id: 'truss', r: 1.06"],
         ['RING TWO forgets its ellipse', 'src/games/BigLoop/art.js', 'rx: 1.22, ry: 0.88', 'rx: 1, ry: 0.88'],

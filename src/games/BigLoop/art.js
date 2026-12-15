@@ -558,6 +558,21 @@ function drawBoss(ctx, st, cam, t) {
         ctx.fillRect(-s * 0.4 + i * s * 0.24, s * (0.2 + jaw * 0.12), s * 0.1, s * 0.1)
     }
     ctx.restore()
+    // the enrage moment (#7711): a hot halo bursts from the head for the
+    // flash window — the frame's answer to the roar, layered on the
+    // persistent recolor above. Two stepped rings, serpent-red and horn-gold,
+    // expanding and fading across the 18 ticks.
+    if (st.enrageFlash > 0) {
+        const k = st.enrageFlash / 18
+        ctx.save(); ctx.translate(p.x, p.y)
+        ctx.globalAlpha = Math.min(1, k * 1.4)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = '#ff2d2d'
+        ctx.beginPath(); ctx.arc(0, 0, s * (1.3 + (1 - k) * 2.4), 0, Math.PI * 2); ctx.stroke()
+        ctx.strokeStyle = '#ffe066'
+        ctx.beginPath(); ctx.arc(0, 0, s * (0.9 + (1 - k) * 2.4), 0, Math.PI * 2); ctx.stroke()
+        ctx.restore()
+    }
     // health bar
     const bw = 120
     ctx.fillStyle = '#00000088'; ctx.fillRect(W / 2 - bw / 2 - 1, 13, bw + 2, 6)

@@ -220,6 +220,8 @@ export function makeRun(zoneIdx = 0, seed = 0) {
         clearT: 0,
         deadT: 0,
         hurtSfx: 0, ringSfx: 0, killSfx: 0, orbSfx: 0, wispSfx: 0, anvilSfx: 0,
+        enrageSfx: 0,              // THE LONG's enrage announce edge (#7711)
+        enrageFlash: 0,            // frame window for the enrage halo burst
         spread: 0,                 // ticks of 3-way fire left (orb pickup)
         contLeft: CONTINUES,       // continues owed this run (#7670)
         contT: 0,                  // ticks left in the open continue window
@@ -284,6 +286,8 @@ export function tickBigLoop(st, input) {
     if (st.orbSfx > 0) st.orbSfx--
     if (st.wispSfx > 0) st.wispSfx--
     if (st.anvilSfx > 0) st.anvilSfx--
+    if (st.enrageSfx > 0) st.enrageSfx--
+    if (st.enrageFlash > 0) st.enrageFlash--
     if (st.spread > 0) st.spread--
     if (st.invuln > 0) st.invuln--
 
@@ -389,7 +393,7 @@ export function tickBigLoop(st, input) {
         if (st.d >= z.len - 90 && !st.bossSpawned) {
             st.phase = 'boss'
             st.bossSpawned = true
-            st.boss = { hp: 60 + st.zoneIdx * 30, max: 60 + st.zoneIdx * 30, t: 0, x: 0, y: 4 }
+            st.boss = { hp: 60 + st.zoneIdx * 30, max: 60 + st.zoneIdx * 30, t: 0, x: 0, y: 4, enraged: false }
             st.msg = z.boss; st.msgT = 120
             st.enemies.length = 0
         }
@@ -514,7 +518,19 @@ export function tickBigLoop(st, input) {
         const p = style.path(B.t)
         B.x = p.x
         B.y = p.y
-        const enraged = B.hp < B.max * 0.4
+        // The enrage latch (#7711): the crossing below 40% hp announces itself —
+        // a banner, a flash window and a voice edge the shell can hear. hp only
+        // descends, so the latch fires on exactly the tick the old derived
+        // threshold first crossed and never again: the cadence math below is
+        // bit-identical to the derived boolean it replaces, and a boss respawn
+        // mid-fight does not re-announce.
+        if (!B.enraged && B.hp > 0 && B.hp < B.max * 0.4) {
+            B.enraged = true
+            st.msg = 'THE LONG ENRAGES'; st.msgT = 90
+            st.enrageSfx = 14
+            st.enrageFlash = 18
+        }
+        const enraged = B.enraged
         const rate = enraged ? 0.62 : 1
         // fan: aimed, every style.fan.every ticks (scaled by phase)
         if (B.t % Math.round(style.fan.every * rate) === 0) {
