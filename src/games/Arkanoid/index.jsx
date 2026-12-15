@@ -854,7 +854,7 @@ const ArkanoidGame = () => {
             window.removeEventListener('virtualcontrols', onPad)
             if (import.meta.env.DEV) { unmountDbg('arkanoid'); unexposeGame(); delete window.__arkTest }
         }
-    }, [setMode])
+    }, [setMode, pickMode])
 
     // #4368 — the stage fits the viewport, not just the width cap (the #3460
     // doctrine, same shape as Smash TV): the bare max-w chain caps WIDTH only,
