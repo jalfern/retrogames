@@ -25,7 +25,7 @@
   state is a tunic-clad man, not a borrowed hero.
 
 A Ghosts 'n Goblins (Capcom, 1985)-style platformer rebuilt in code at cabinet
-scale — our own cast, our own rampart, our own lines (#7417, slices 1–7). The
+scale — our own cast, our own rampart, our own lines (#7417, slices 1–10). The
 signature cruelty is the whole design: **the armor IS the health bar.** One hit
 strips the plates; the next hit kills. The torch arcs on a real parabola and
 only ONE flies at a time. The stage is a fixed, authored sequence — never
@@ -49,7 +49,13 @@ the phase chaos lands permissive: the authored needles thread as-is, proven at
 the tier's exact march with the tightest living-spiker margin at 46 px. Slice
 8 raises it once more: **the rampart marches ×1.72 at act 13** — and the chaos
 lands permissive again: the SAME cap table threads the new march as-is (no new
-table authored), and the zero-hit bar now spans thirteen acts.
+table authored), and the zero-hit bar now spans thirteen acts. Slice 10 raises
+it again: **the rampart marches ×1.78 at act 14** — act 13 runs ×1.72 uncapped,
+and the SAME cap table threads the new march as-is for the third time: the
+zero-hit bar spans fourteen acts, and the thread is measured down to its
+eroded edge — a 0.04 px ground pass over ~51 px of air, the tightest approach
+2.1 px past the ledge watch's band — so the next rise re-probes contact-aware
+(the probe is on #7417).
 
 ## Engine
 
@@ -173,6 +179,28 @@ table authored), and the zero-hit bar now spans thirteen acts.
   economy never changes. The zero-hit bar grows to **thirteen acts** (RUN
   18500, thirteen clears, zero hits), and the restart determinism hash is
   equal across the new ladder.
+- Slice 10's laws, on top — **the cap rises ×1.78**: `LOOP_CAP` 1.72 → 1.78, so
+  act 13 runs ×1.72 uncapped (its march proven, its table untouched) and act
+  14+ rides the new cap through the SAME `TIER_TABLES[11]` — the third
+  permissive landing, where one cap table serves THREE marches (act 12 ×1.66,
+  act 13 ×1.72, act 14+ ×1.78). The probe tests the existing table first, as
+  the law demands: at ×1.78's EXACT march the phase chaos lands permissive
+  again — zero hits at loops 13-15 across seeds 1/7/42/2/13/99/2024, the trace
+  identical (the seed decorates the gifts, never the march). But the thread is
+  MEASURED contact-aware, because the x-margin alone no longer tells the
+  story: the planner's jump carries the knight over S3's band at 0.04 px of
+  x-alignment with ~51 px of air under him, and the tightest approach in any
+  contact window is the ledge watch's band at tick 306 — dy 16.1 px, 2.1 px
+  outside the <14 window. The floors pin the thread as PROVEN at this march;
+  erosion below them means the next cap rise re-probes (×1.84 is the next
+  honest gap, and the permissive streak may well end there). The transfer law
+  still holds downward — the cap table dies at ×1.60 on S4's lip (check 30
+  reproduces it under a pinned cap) — the cap sentry still paces the gate, the
+  ledges still hold (ground-only authoring), the economy never changes, and
+  the act cry is untouched (the cap tier's voice, THEY DO NOT TIRE, is the
+  law's). The zero-hit bar grows to **fourteen acts** (RUN 19500, fourteen
+  clears, zero hits), and the restart determinism hash is equal across the new
+  ladder.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -225,7 +253,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 98 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 111 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -260,17 +288,30 @@ npm run armorcheck        # 98 laws in plain Node: the economy, the torch arc,
                           # and seed-independent, the ×1.72 tier threading
                           # the authored geometry at its exact march, and
                           # the thirteen-act zero-hit bar spanning the
+                          # new ramp — plus the slice-10 laws: the cap
+                          # ladder at ×1.78 (literal rungs, dx 8.9), the
+                          # resolver (one cap table serving THREE marches —
+                          # act 12 ×1.66 / act 13 ×1.72 / act 14+ ×1.78),
+                          # slice 8's ×1.72 proof pinned the way the
+                          # transfer law pins ×1.60, the ×1.78 zero-hit bar
+                          # at acts 14-15, the contact-aware thread floor
+                          # (every contact-window pass clears the band),
+                          # and the fourteen-act zero-hit bar spanning the
                           # new ramp
 npm run lint:armoroptional
 ```
 
 ## Honest gaps
 
-- **×1.78+ is unproven** — the phase chaos means no table transfers across
-  multipliers (the ×1.72 cap table dies at ×1.60), so a stronger cap needs
-  its own per-tier search — though ×1.66 and ×1.72 both taught that the chaos
-  can also land permissive (the authored needles thread them as-is, no new
-  table). The probes that set ×1.6, ×1.66 and ×1.72 are on #7417/#7565.
+- **×1.84+ is unproven** — the phase chaos can land permissive (×1.66, ×1.72
+  and ×1.78 all threaded the same cap table as-is, no new table), but the
+  ×1.78 thread is eroded: the ground pass is a 0.04 px x-alignment over
+  ~51 px of air, and the tightest approach clips 2.1 px past the ledge
+  watch's contact band (dy 16.1 against the <14 window). A stronger cap needs
+  its own per-tier probe — measured contact-aware, because the x-margin alone
+  no longer tells the story — and the permissive streak may well end there.
+  The probe that set ×1.78 is on #7417; ×1.6/×1.66/×1.72 are on
+  #7417/#7565.
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.
