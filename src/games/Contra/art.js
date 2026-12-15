@@ -320,47 +320,120 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     // with the dark arc offset +2,+2 over it leaves a top-left rim — the pixel
     // idiom for light catching foliage) plus hash dapple speckle on the rims
     // and the near canopy. Same speeds, same palette, deterministic hashes.
-    const band = (speed, base, rMin, rVar, step, sil, lit) => {
+    // #7596 art pass: the crown wall was identical semicircles at near-uniform
+    // radius in three greens a few percent apart — one flat wallpaper mass (the
+    // sameness critique's top gap). Now every crown draws one of four
+    // silhouettes off the hashes (round, fan palm, spiky, columnar), the far
+    // band is hazed toward the sky's horizon tone so the bands separate by
+    // VALUE, a hashed one-in-seven leaves sky gaps instead of a continuous arc
+    // line, and the lit rims carry leaf notches so the wall reads as foliage at
+    // native scale. Same parallax speeds, same palette family, deterministic.
+    const band = (speed, base, rMin, rVar, step, sil, lit, haz) => {
         const off = cam * speed
         // #6100 art pass: a deeper tone for the shade side of the crown wall —
         // without it the bands read as flat fills with a rim, not foliage.
         const deep = mixHex(sil, '#03100a', 0.5)
-        ctx.fillStyle = sil
+        // #7596: atmospheric perspective — the far band's greens lean toward
+        // the horizon tone, the near band stays deep.
+        const silC = haz ? mixHex(sil, haz, 0.38) : sil
+        const litC = haz ? mixHex(lit, haz, 0.30) : lit
+        ctx.fillStyle = silC
         ctx.fillRect(0, base - 2, 384, 198 - base)
         for (let i = Math.floor(off / step) - 1; i * step - off < 410; i++) {
             const h1 = (((i * 7919) >>> 0) % 997) / 997
             const h2 = (((i * 104729) >>> 0) % 997) / 997
+            const h3 = (((i * 40503) >>> 0) % 997) / 997
+            const h4 = (((i * 668265263) >>> 0) % 997) / 997
+            // #7596: sky gaps — a crown in seven stands aside so the band
+            // behind and the sky show through the wall.
+            if (h3 < 0.14) continue
             const r = rMin + Math.floor(h1 * rVar)
             const x = i * step - off + Math.floor(h2 * 8)
             const y = base - 2 - r + Math.floor(h2 * 6)
-            ctx.fillStyle = lit
-            ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
-            ctx.fillStyle = sil
-            ctx.beginPath(); ctx.arc(x + 2, y + 2, r, 0, 7); ctx.fill()
+            const kind = Math.floor(h4 * 4)
+            if (kind === 1) {
+                // fan palm: five fronds radiating from the crown base, the two
+                // facing the light in the lit tone
+                const ax = x, ay = base - 2
+                for (let k = -2; k <= 2; k++) {
+                    const an = -Math.PI / 2 + k * 0.38 + h2 * 0.3
+                    const ex = ax + Math.cos(an) * r * 1.5
+                    const ey = ay + Math.sin(an) * r * 1.5
+                    ctx.fillStyle = (k <= -1 || k === 0) ? litC : silC
+                    ctx.beginPath()
+                    ctx.moveTo(ax, ay)
+                    ctx.lineTo(ex - Math.sin(an) * 2, ey + Math.cos(an) * 2)
+                    ctx.lineTo(ex + Math.sin(an) * 2, ey - Math.cos(an) * 2)
+                    ctx.closePath(); ctx.fill()
+                }
+            } else if (kind === 2) {
+                // spiky crown: three lobes at hashed offsets, lit top lobe only
+                ctx.fillStyle = litC
+                ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+                ctx.fillStyle = silC
+                ctx.beginPath(); ctx.arc(x + 2, y + 2, r, 0, 7); ctx.fill()
+                ctx.beginPath(); ctx.arc(x - Math.floor(r * 0.6), y + Math.floor(r * 0.4), Math.floor(r * 0.55), 0, 7); ctx.fill()
+                ctx.beginPath(); ctx.arc(x + Math.floor(r * 0.6), y + Math.floor(r * 0.4), Math.floor(r * 0.55), 0, 7); ctx.fill()
+            } else if (kind === 3) {
+                // columnar crown: a bushy upright column with a cap and a lit
+                // left edge — vertical structure against the round crowns
+                const cw = Math.max(3, Math.floor(r * 0.7))
+                const ch = Math.floor(r * 1.5)
+                ctx.fillStyle = litC
+                ctx.fillRect(x - Math.floor(cw / 2), base - 2 - ch, cw, ch)
+                ctx.beginPath(); ctx.arc(x, base - 2 - ch, Math.floor(cw / 2), Math.PI, 0); ctx.fill()
+                ctx.fillStyle = silC
+                ctx.fillRect(x - Math.floor(cw / 2) + cw - 2, base - 2 - ch, 2, ch)
+                ctx.fillStyle = deep
+                ctx.fillRect(x - Math.floor(cw / 2), base - 2 - ch + Math.floor(ch * 0.4), cw, 1)
+            } else {
+                // round crown: the #5350 idiom — lit arc with the dark arc
+                // offset +2,+2 over it leaves a top-left rim
+                ctx.fillStyle = litC
+                ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+                ctx.fillStyle = silC
+                ctx.beginPath(); ctx.arc(x + 2, y + 2, r, 0, 7); ctx.fill()
+            }
+            // #7596: leaf notches on the lit rim — 1px bites in the deep tone,
+            // hash-placed on the drawn silhouette (round/spiky rim, columnar
+            // left edge); the fan palm's frond edges are already thin
+            if (kind !== 1) {
+                for (let n = 0; n < 2; n++) {
+                    const hn = (((i * 31337 + n * 7717) >>> 0) % 997) / 997
+                    ctx.fillStyle = deep
+                    if (kind === 3) {
+                        const cw2 = Math.max(3, Math.floor(r * 0.7))
+                        ctx.fillRect(x - Math.floor(cw2 / 2), base - 2 - Math.floor(r * 1.5) + Math.floor(hn * r * 1.5), 1, 2)
+                    } else {
+                        ctx.fillRect(x - r + Math.floor(hn * r * 1.6), y - r + Math.floor(hn * r * 0.9), 1, 2)
+                    }
+                }
+            }
             // dapple: two speckles riding the lit rim, hash-placed
-            if (((i * 48271) >>> 0) % 4 === 0) {
+            if (kind !== 1 && kind !== 3 && ((i * 48271) >>> 0) % 4 === 0) {
                 ctx.fillStyle = C.dapLit
                 ctx.fillRect(x - Math.floor(r * 0.8), y - Math.floor(r * 0.4), 1, 1)
                 ctx.fillRect(x - Math.floor(r * 0.4), y - Math.floor(r * 0.8), 1, 1)
             }
             // #6100: depth inside the crown wall — a hashed trunk-and-stub-branch
-            // silhouette in the deep tone, plus shade dappling opposite the lit
-            // rim, so the band reads as jungle with gaps instead of a flat mass.
-            if (((i * 15485863) >>> 0) % 3 === 0) {
+            // silhouette in the deep tone (round crowns and palms only; the
+            // columnar crown is its own trunk), plus shade dappling opposite the
+            // lit rim, so the band reads as jungle with gaps not a flat mass.
+            if (kind !== 3 && ((i * 15485863) >>> 0) % 3 === 0) {
                 ctx.fillStyle = deep
                 const bh = r + 3 + Math.floor(h1 * 7)
                 const bx2 = x + (h2 > 0.5 ? 2 : -3)
                 ctx.fillRect(bx2, base - 2 - bh, 2, bh)
                 ctx.fillRect(bx2 + (h2 > 0.5 ? -2 : 2), base - 2 - bh + 3, 2, 1)
             }
-            if (((i * 69069) >>> 0) % 3 === 0) {
+            if ((kind === 0 || kind === 2) && ((i * 69069) >>> 0) % 3 === 0) {
                 ctx.fillStyle = deep
                 ctx.fillRect(x + Math.floor(r * 0.5), y + Math.floor(r * 0.5), 2, 1)
             }
         }
     }
-    band(0.22, 150, 10, 12, 26, C.mtnFar, C.mtnNear)
-    band(0.45, 168, 8, 9, 22, C.mtnNear, C.canopy)
+    band(0.22, 150, 10, 12, 26, C.mtnFar, C.mtnNear, skyL)
+    band(0.45, 168, 8, 9, 22, C.mtnNear, C.canopy, 0)
     // canopy band with lit bumps; a few fireflies twinkle (cosmetic)
     ctx.fillStyle = C.canopy
     ctx.fillRect(0, 176, 384, 20)

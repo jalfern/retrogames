@@ -3,6 +3,25 @@
 Konami's arcade run-and-gun (1987), RETRO bar (docs/ART.md): 384x224 native,
 everything generated in code. Filed and built as #2779, one PR per stage:
 
+## The look (Rule 1, #7548)
+
+- **What the player should remember:** a night jungle shoreline — a run-and-gun
+  under a wall of layered canopy that breathes with depth, foam at the bottom.
+- **Technique:** native 384x224 pixel sprites; the backdrop is code-drawn
+  parallax bands (round / fan-palm / spiky / columnar crowns) from hashes, no
+  assets anywhere.
+- **Palette and light:** near-black jungle greens; one moon from the top-left
+  (every lit rim faces top-left), fireflies the only warm accent. Night because
+  the stage is an infiltration after dark.
+- **The one thing that gets real care:** the crown wall — four crown
+  silhouettes, atmospheric haze on the far band, leaf notches on the lit rims,
+  sky gaps between crowns (#7596).
+- **What it must not look like:** SUPER MARIO (bright saturated daylight sky)
+  and IRONKEEP (grey stone interior); Contra differs by being a foliage wall
+  over open water, dark by design.
+- **Ours:** the heroes' and soldiers' two-tone pixel bodies are our own design;
+  the 1987 cabinet is the bar for feel and depth, never a model sheet.
+
 - **S1 — the jungle** (merged `8b6dd17`): horizontal scroll, 8-way run-and-gun,
   SPREAD capsule, soldiers/turrets/TNT, attract, `contracheck`.
 - **S2 — the base** (merged `8ada95b`): the waterfall vertical section + the
