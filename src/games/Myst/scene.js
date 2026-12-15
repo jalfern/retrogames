@@ -670,7 +670,10 @@ const BUILDERS = {
     lib.userData.noPick = true
     lib.userData.landmark = 'library'
     mesh(new THREE.ConeGeometry(6.4, 3.4, 12), mat(TX.stoneD), 0, 19.6, 6, g).userData.landmark = 'library'
-    const door = mesh(new THREE.BoxGeometry(1.8, 2.8, 0.3), mat(TX.wood), 0, 11.4, 12.1, g)
+    // #7632 — the stair-top camera stands at -z looking +z, so every face the
+    // node advertises sits on the -z side of its building: the library door on
+    // the near face, not the far one the landing used to see.
+    const door = mesh(new THREE.BoxGeometry(1.8, 2.8, 0.3), mat(TX.wood), 0, 11.4, -0.1, g)
     door.userData.spot = 'libraryDoor'
     const tower = mesh(new THREE.CylinderGeometry(1.8, 2.1, 10, 10), mat(TX.stoneD), 8.5, 14.5, 8, g)
     tower.userData.noPick = true
@@ -680,21 +683,22 @@ const BUILDERS = {
     // the island's one landmark is one landmark near and far.
     const dial = mesh(new THREE.CircleGeometry(0.55, 16),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(DIAL.glow[0], DIAL.glow[1], DIAL.glow[2]), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, fog: true }),
-      8.5, 15.8, 9.9, g)
+      8.5, 15.8, 6.1, g)
     dial.userData.noPick = true
     dial.userData.dial = true
-    const tdoor = mesh(new THREE.BoxGeometry(1.2, 2.2, 0.3), mat(TX.iron), 8.5, 11.1, 9.9, g)
+    const tdoor = mesh(new THREE.BoxGeometry(1.2, 2.2, 0.3), mat(TX.iron), 8.5, 11.1, 6.1, g)
     tdoor.userData.spot = 'towerDoor'
     const cab = new THREE.Group()
     mesh(new THREE.BoxGeometry(4, 3, 3.4), mat(TX.plank), 0, 1.5, 0, cab)
     mesh(new THREE.ConeGeometry(3, 1.6, 4), mat(TX.wood), 0, 3.8, 0, cab).rotation.y = Math.PI / 4
     cab.position.set(-9, 11, 6)
     g.add(cab)
-    const cdoor = mesh(new THREE.BoxGeometry(1, 2, 0.25), mat(TX.wood), -9, 12, 7.75, g)
+    // #7632 — dark plank so the door reads against the plank cabin wall
+    const cdoor = mesh(new THREE.BoxGeometry(1, 2, 0.25), new THREE.MeshStandardMaterial({ color: 0x2e2018, roughness: 0.9 }), -9, 12, 4.25, g)
     cdoor.userData.spot = 'cabinDoor'
     seaPlane(g, -4, SEA_EXTENT, 0.9)
     tree(g, -4, groundHeight(-4, 4, 'stairTop'), 4, 1.3); tree(g, 5, groundHeight(5, 6, 'stairTop'), 6, 1.1); tree(g, -13, groundHeight(-13, 4, 'stairTop'), 4, 1.4)
-    lantern(g, -1.9, groundHeight(-1.9, 11.4, 'stairTop'), 11.4); lantern(g, 1.9, groundHeight(1.9, 11.4, 'stairTop'), 11.4)
+    lantern(g, -1.9, groundHeight(-1.9, 0.6, 'stairTop'), 0.6); lantern(g, 1.9, groundHeight(1.9, 0.6, 'stairTop'), 0.6)
     crate(g, -6.2, groundHeight(-6.2, 2.6, 'stairTop') + 0.45, 2.6, 0.9, 0.4); barrel(g, -7.4, groundHeight(-7.4, 3.6, 'stairTop') + 0.4, 3.6, 0.9)
     boulder(g, TX.stoneD, -11.5, 14.1, 5, 1.1, 0.9); boulder(g, TX.stoneD, 11.8, 13.6, 9, 1, 0.2)
     tuft(g, -5.4, 7.05, 3.4, 1.1); tuft(g, 6.4, 7.05, 2.4, 1)
