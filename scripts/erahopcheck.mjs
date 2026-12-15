@@ -13,7 +13,7 @@
 // the README "Checks" section names the mutations tried and the pin they red.
 
 import { readFileSync } from 'node:fs'
-import { makeGame, step, stateHash, ERAS, W, H, waveCount, hornetSpeed, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS, CHAIN_WINDOW, CHAIN_BONUS, EXTRA_LIFE_EVERY } from '../src/games/EraHop/sim.js'
+import { makeGame, step, stateHash, ERAS, W, H, waveCount, hornetSpeed, scoutKind, wrap, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS, CHAIN_WINDOW, CHAIN_BONUS, EXTRA_LIFE_EVERY } from '../src/games/EraHop/sim.js'
 import { plan } from '../src/games/EraHop/bot.js'
 import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, DUCK_SCALE, speedRatio, engineVoice } from '../src/games/EraHop/engineVoice.js'
 
@@ -329,6 +329,112 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
     'waves: the count climbs 2,3,4,... capped at 6')
   ok(hornetSpeed(1, 1) === 0.9 && near(hornetSpeed(3, 1), 1.02, 1e-9) && hornetSpeed(1, 2) === 1.25 && hornetSpeed(20, 1) === 1.7,
     'waves: scouts are faster per wave and per era, capped at 1.7')
+}
+
+// --------------------------------------------- the scout roster + entry ----
+{
+  // The roster thresholds (#7476 #2): waves 1-2 pure HORNET, CHARGER joins
+  // at 3, SAUCER at 5 — and the roll decides, so every band is reachable.
+  ok(scoutKind(1, 0.99) === 'hornet' && scoutKind(2, 0.0) === 'hornet',
+    'roster: waves 1-2 fly pure HORNET whatever the roll (the win-proof arc is untouched)')
+  ok(scoutKind(3, 0.4) === 'hornet' && scoutKind(3, 0.5) === 'charger' && scoutKind(4, 0.9) === 'charger',
+    'roster: from wave 3 the CHARGER joins the mix')
+  ok(scoutKind(5, 0.7) === 'charger' && scoutKind(5, 0.75) === 'saucer' && scoutKind(9, 0.99) === 'saucer',
+    'roster: from wave 5 the SAUCER joins the mix')
+
+  // Charger law, observed: one locked straight line. Launched at the player's
+  // spot, it never turns, never orbits, never dives — and the player moving
+  // away does not bend its heading by a radian.
+  const gc = makeGame({ seed: 5 })
+  gc.spawnQueue = 0; gc.spawnCd = 99999; gc.hornets = []
+  gc.player.invuln = 999999
+  gc.hornets.push({ id: 90, kind: 'charger', x: 40, y: 40, vx: 1.2, vy: 0, state: 'charge', t: 0, dir: 1, speed: 1.2 })
+  const c0 = { ...gc.hornets[0] }
+  let straight = true
+  let capped = true
+  for (let i = 0; i < 240; i++) {
+    // fly the player away — a homing scout would bend toward it
+    gc.player.x = wrap(gc.player.x + 1.5, W)
+    gc.player.y = wrap(gc.player.y - 1.1, H)
+    step(gc, {})
+    const h = gc.hornets[0]
+    if (!h) break
+    const sp = Math.hypot(h.vx, h.vy)
+    if (sp > c0.speed * 1.6 + 1e-9) capped = false
+    // heading preserved: (vx,vy) stays parallel to the launch bearing
+    const cross = c0.vy * h.vx - c0.vx * h.vy
+    if (Math.abs(cross) > 1e-9 * sp * c0.speed + 1e-12) straight = false
+  }
+  ok(straight, 'charger law: the heading never bends — one straight line, even as the player flees')
+  ok(capped, 'charger law: the era cap binds the straight line too')
+
+  // Saucer law, observed: a constant-turn arc at constant speed. The heading
+  // advances by the same step every tick whichever way the player sits.
+  const gs5 = makeGame({ seed: 5 })
+  gs5.spawnQueue = 0; gs5.spawnCd = 99999; gs5.hornets = []
+  gs5.player.invuln = 999999
+  gs5.hornets.push({ id: 91, kind: 'saucer', x: 100, y: 100, vx: 0.85, vy: 0, state: 'cruise', t: 0, dir: 1, speed: 0.85 })
+  let arcs = true
+  let prevA = 0
+  let first = true
+  let dA = 0
+  for (let i = 0; i < 240; i++) {
+    gs5.player.x = wrap(gs5.player.x - 1.3, W)
+    step(gs5, {})
+    const h = gs5.hornets[0]
+    if (!h) break
+    const a = Math.atan2(h.vy, h.vx)
+    if (Math.abs(Math.hypot(h.vx, h.vy) - 0.85) > 1e-9) arcs = false
+    if (!first) {
+      let da = a - prevA
+      while (da > Math.PI) da -= 2 * Math.PI
+      while (da < -Math.PI) da += 2 * Math.PI
+      if (i === 1) dA = da
+      else if (Math.abs(da - dA) > 1e-9) arcs = false
+    }
+    prevA = a
+    first = false
+  }
+  ok(arcs && near(Math.abs(dA), 0.022, 1e-9), 'saucer law: a constant turn rate — the same arc step every tick, player position irrelevant')
+
+  // Formation entry, observed: waves 1-2 trickle in solo; wave 3 opens with a
+  // volley — the first batch lands on ONE tick, spread along the entry edge.
+  const gf = makeGame({ seed: 11 })
+  gf.player.invuln = 999999
+  const clearWaveNow = (g) => {
+    // the scripted kill: last scout of the wave, field and queue emptied
+    g.spawnQueue = 0
+    g.spawnCd = 99999
+    g.hornets = [{ id: 80 + g.wave, kind: 'hornet', x: wrap(g.player.x + 20, W), y: g.player.y, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 }]
+    g.player.invuln = 999999
+    g.player.fireCd = 0
+    g.player.heading = 0
+    step(g, { a: true }) // fire
+    for (let i = 0; i < 20 && g.hornets.length; i++) step(g, {})
+  }
+  clearWaveNow(gf) // wave 1 -> 2
+  ok(gf.wave === 2 && gf.entryLeft === 0, 'entry: wave 2 queues solo scouts — no volley owed')
+  clearWaveNow(gf) // wave 2 -> 3
+  ok(gf.wave === 3 && gf.entryLeft === Math.min(waveCount(3), 3), 'entry: wave 3 owes a three-scout volley')
+  gf.spawnCd = 1
+  const before = gf.hornets.length
+  step(gf, {})
+  const landed = gf.hornets.length - before
+  ok(landed === 3 && gf.entryLeft === 0 && gf.spawnQueue === waveCount(3) - 3,
+    'entry: the volley lands as ONE batch — three scouts on a single tick, the rest trickle')
+  {
+    // the batch is a formation, not a clump: spread along the entry edge
+    const v = gf.hornets.slice(-3)
+    let maxSpread = 0
+    for (let i = 0; i < v.length; i++) {
+      for (let j = i + 1; j < v.length; j++) {
+        const dx = Math.min(Math.abs(v[i].x - v[j].x), W - Math.abs(v[i].x - v[j].x))
+        const dy = Math.min(Math.abs(v[i].y - v[j].y), H - Math.abs(v[i].y - v[j].y))
+        maxSpread = Math.max(maxSpread, Math.hypot(dx, dy))
+      }
+    }
+    ok(maxSpread >= 30, 'entry: the volley is spread along the edge (a V, not a clump)')
+  }
 }
 
 // --------------------------------------------------- score exactness ----

@@ -438,6 +438,87 @@ export function drawHornet(ctx, x, y, heading, tick, state) {
   ctx.restore()
 }
 
+// The CHARGER (#7476 #2): a launched dart — long narrow delta, crimson nose,
+// engine burn that never fades. Its silhouette IS its law: it points where it
+// will keep going, forever.
+export function drawCharger(ctx, x, y, heading, tick) {
+  ctx.save()
+  ctx.translate(Math.round(x), Math.round(y))
+  ctx.rotate(heading)
+  // narrow delta wings — oxblood, dark edge
+  ctx.fillStyle = '#3a2426'
+  ctx.beginPath()
+  ctx.moveTo(3, 0)
+  ctx.lineTo(-6, -6)
+  ctx.lineTo(-7, -4)
+  ctx.lineTo(-3, 0)
+  ctx.lineTo(-7, 4)
+  ctx.lineTo(-6, 6)
+  ctx.closePath()
+  ctx.fill()
+  // fuselage — dark iron with the crimson lance stripe
+  ctx.fillStyle = '#383034'
+  ctx.beginPath()
+  ctx.moveTo(9, 0)
+  ctx.lineTo(3, -2)
+  ctx.lineTo(-6, -2)
+  ctx.lineTo(-7, 0)
+  ctx.lineTo(-6, 2)
+  ctx.lineTo(3, 2)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#f04030'
+  ctx.fillRect(4, -1, 4, 2)
+  ctx.fillRect(-2, -2, 1, 4)
+  // the burn — a constant ember at the tail (it never coasts)
+  ctx.fillStyle = tick % 6 < 3 ? 'rgba(240,88,48,0.75)' : 'rgba(240,88,48,0.4)'
+  ctx.fillRect(-9, -1, 3, 2)
+  ctx.fillStyle = 'rgba(248,208,48,0.5)'
+  ctx.fillRect(-8, -1, 1, 2)
+  ctx.restore()
+}
+
+// The SAUCER (#7476 #2): a slow-domed disc — wide rim, pale glass, rim lights
+// that chase around the edge. It never points at anything: the art shows the
+// arc law by having no nose at all.
+export function drawSaucer(ctx, x, y, heading, tick) {
+  ctx.save()
+  ctx.translate(Math.round(x), Math.round(y + Math.round(Math.sin(tick / 14))))
+  // rim — dark bronze disc
+  ctx.fillStyle = '#4a4436'
+  ctx.beginPath()
+  ctx.ellipse(0, 1, 8, 3.4, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#2e2a22'
+  ctx.beginPath()
+  ctx.ellipse(0, 2, 8, 2.4, 0, 0, Math.PI)
+  ctx.fill()
+  // dome — pale glass with a glint
+  ctx.fillStyle = '#79c8b4'
+  ctx.beginPath()
+  ctx.ellipse(0, -1.5, 4, 3, 0, Math.PI, 0)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(230,255,245,0.7)'
+  ctx.fillRect(-2, -3, 2, 1)
+  // rim lights chasing around the edge — the tell of the constant turn
+  const ph = Math.floor(tick / 4) % 8
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    const lx = Math.cos(a) * 6.5
+    const ly = 1 + Math.sin(a) * 2.6
+    ctx.fillStyle = i === ph ? '#f8d030' : 'rgba(248,208,48,0.25)'
+    ctx.fillRect(Math.round(lx), Math.round(ly), 1, 1)
+  }
+  ctx.restore()
+}
+
+// One dispatch for the field: the kind rides the scout, the art follows.
+export function drawScout(ctx, x, y, heading, tick, state, kind) {
+  if (kind === 'charger') drawCharger(ctx, x, y, heading, tick)
+  else if (kind === 'saucer') drawSaucer(ctx, x, y, heading, tick)
+  else drawHornet(ctx, x, y, heading, tick, state)
+}
+
 // ---------------------------------------------------------- ring + boom ----
 export function drawRing(ctx, x, y, t) {
   const px = Math.round(x)
