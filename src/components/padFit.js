@@ -28,6 +28,20 @@ export const PAD_FIT_FLOOR = 0.5
 // other pad type keep the pure width law untouched.
 export const VPAD_FULL_HEIGHT_BUDGET = 0.5
 
+// #7778 — the portrait stack's height budget. The #3939 Sony stack (shoulders
+// top, d-pad-in-circle left, face-diamond right, stick below) is TALL, not
+// wide: its three rows measure 379px on a 390x844 phone — 45% of the
+// viewport — and the width leg cannot cap a tall stack (the justify-between
+// shoulders row is stretched, so it reports scrollWidth = usable width and
+// padFitScale never squeezes). Un-capped, the d-pad circle landed ON the
+// rider's rest zone and the stick ring covered the trick meter's left half.
+// The law: the portrait stack may use at most the bottom third of the
+// viewport — the rider's rest zone and the corridor above it belong to the
+// game. Same shape as #3986 (a fraction of height over the real unscaled
+// root height, the same PAD_FIT_FLOOR floor); the landscape full pad and
+// every other pad type keep their legs untouched.
+export const VPAD_STACK_HEIGHT_BUDGET = 0.33
+
 // One cluster (or row) into one width.
 export const padFitScale = (usable, natural) => {
     if (!(usable > 0) || !(natural > 0)) return 1

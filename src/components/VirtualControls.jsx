@@ -6,7 +6,7 @@ import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
-import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, chipDocked } from './padFit'
+import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipDocked } from './padFit'
 import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, verbOf } from './padSkin'
 import { CrossVisual } from './padCross'
@@ -165,13 +165,16 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         // The pad may use at most the bottom half of the screen: the same
         // padFitScale law at height (usable = the budget, natural = the real
         // unscaled root height), floored the same way. Every other pad type
-        // and the portrait stack keep the pure width law byte-for-byte.
+        // keeps the pure width law byte-for-byte — except the portrait stack,
+        // which is tall rather than wide and gets its own smaller budget
+        // (#7778: un-capped it covered the rider's rest zone and the meter).
         const k = stack
             ? padFitScale(usable, Math.max(...widths))
             : padRowScale(usable, widths)
         const fullLandscape = el.dataset.full === '1'
-        const heightBudget = window.innerHeight * VPAD_FULL_HEIGHT_BUDGET
-        const kHeight = fullLandscape
+        const stackPortrait = el.dataset.portrait === 'stack'
+        const heightBudget = window.innerHeight * (stackPortrait ? VPAD_STACK_HEIGHT_BUDGET : VPAD_FULL_HEIGHT_BUDGET)
+        const kHeight = fullLandscape || stackPortrait
             ? padFitScale(heightBudget, rect.height)
             : 1
         const kFit = Math.min(k, kHeight)
@@ -1165,7 +1168,20 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 {/* #3939 portrait full pad: Sony rows (shoulders / circles /
                     stick) instead of the two-side landscape layout, which at
                     phone-portrait widths ran off the right edge. */}
-                {stackFull ? stackRows : (
+                {stackFull ? (
+                    /* #7778 — the stack is ONE scaling block: padFit scales this
+                       wrapper, not each row. Per-row scaling (each row around its
+                       OWN bottom corner) leaves every layout box intact — only the
+                       first row's top edge moves — so a 379px stack squeezed by
+                       only ~10px and the height leg could not land. Collapsing the
+                       rows together toward the bar's bottom-left is what makes the
+                       budget real. The wrapper is a flex kid, not fixed: the type
+                       chip and floating stick (fixed kids of the root) never enter
+                       its transform, and the root's LAYOUT height — the height
+                       leg's natural value — is transform-immune, so re-measures
+                       stay honest. */
+                    <div className="flex flex-col items-stretch gap-1.5">{stackRows}</div>
+                ) : (
                 <>
                 {/* Left control, by CONTROLLER TYPE (#3108): pointer — nothing
                     (the canvas is the surface); tilt — enable/re-centre pill;
