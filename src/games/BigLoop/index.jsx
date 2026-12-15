@@ -18,7 +18,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeRun, tickBigLoop, stateHash, ZONES, VIEW_W as W, VIEW_H as H } from './sim.js'
 import { plan } from './planner.js'
 import { drawWorld, drawTitle } from './art.js'
-import { sfxShoot, sfxKill, sfxHurt, sfxRing, sfxPower, sfxLoop, sfxBoss, sfxClear, sfxGameover } from './sounds.js'
+import { sfxShoot, sfxKill, sfxHurt, sfxRing, sfxPower, sfxLoop, sfxBoss, sfxClear, sfxGameover, sfxWisp, sfxAnvil } from './sounds.js'
 
 const SIM_MS = 1000 / 60
 
@@ -56,7 +56,7 @@ const BigLoopGame = () => {
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.bigloop.top') || 0) || 0 } catch { /* private mode */ }
         // sfx edge-watch: the sim counts, the shell speaks
-        const prev = { hurt: 0, kill: 0, ring: 0, orb: 0, loopT: -1, phase: '', bullets: 0, over: false }
+        const prev = { hurt: 0, kill: 0, ring: 0, orb: 0, wisp: 0, anvil: 0, loopT: -1, phase: '', bullets: 0, over: false }
 
         const inputOf = () => ({
             x: (keys.r ? 1 : 0) - (keys.l ? 1 : 0),
@@ -72,11 +72,14 @@ const BigLoopGame = () => {
             if (st.killSfx > 0 && prev.kill <= 0 && audible) sfxKill()
             if (st.ringSfx === 12 && prev.ring !== 12 && audible) sfxRing()
             if (st.orbSfx === 12 && prev.orb !== 12 && audible) sfxPower()
+            if (st.wispSfx === 10 && prev.wisp !== 10 && audible) sfxWisp()
+            if (st.anvilSfx === 12 && prev.anvil !== 12 && audible) sfxAnvil()
             if (st.loopT >= 0 && prev.loopT < 0) { if (audible) sfxLoop(); rumble(120, 1) }
             if (st.phase === 'boss' && prev.phase !== 'boss' && audible) sfxBoss()
             if (st.phase === 'clear' && prev.phase !== 'clear' && audible) sfxClear()
             if (st.bullets.length > prev.bullets && audible) sfxShoot()
             prev.hurt = st.hurtSfx; prev.kill = st.killSfx; prev.ring = st.ringSfx; prev.orb = st.orbSfx
+            prev.wisp = st.wispSfx; prev.anvil = st.anvilSfx
             prev.loopT = st.loopT; prev.phase = st.phase; prev.bullets = st.bullets.length
         }
 

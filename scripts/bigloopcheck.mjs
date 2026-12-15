@@ -14,7 +14,7 @@
 
 import {
     makeRun, tickBigLoop, stateHash, zoneEvents, rollAt, loopYAt,
-    bossHead, bossSegment, ZONES, STEER,
+    bossHead, bossSegment, bossPath, ZONES, STEER,
     VIEW_W, VIEW_H, X_LIMIT, Y_MIN, Y_MAX, FLY_SPEED, FIRE_EVERY, MAX_BULLETS, INVULN_TICKS,
     SPREAD_TICKS, SPREAD_VX,
 } from '../src/games/BigLoop/sim.js'
@@ -198,6 +198,67 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     r.check('the body always trails the head in depth', s1.z > h1.z, `seg=${s1.z.toFixed(1)} head=${h1.z.toFixed(1)}`)
     r.check('a young serpent has no tail yet', bossSegment({ boss: { t: 3 } }, 5) === null)
 }
+{
+    // #7599 gap 2: each ring's THE LONG flies its own path. Sampled as pure
+    // functions of (tick, zone): RING ONE must still be the slice-1 Lissajous
+    // (the block above plants it literally), and no two rings may share a
+    // flight position at the same tick — the fights are not palette swaps.
+    r.check('RING ONE keeps the slice-1 Lissajous path',
+        [13, 97, 400].every((t) => {
+            const p = bossPath(t, 0)
+            return Math.abs(p.x - Math.sin(t * 0.021) * 7) < 1e-12 &&
+                Math.abs(p.y - (4 + Math.sin(t * 0.033 + 1.3) * 2.5)) < 1e-12
+        }))
+    let distinct = true
+    for (const t of [0, 37, 97, 260, 511]) {
+        const keys = [0, 1, 2].map((zi) => { const p = bossPath(t, zi); return `${p.x},${p.y}` })
+        if (new Set(keys).size !== 3) distinct = false
+    }
+    r.check('the three serpents fly different paths — no ring is a palette swap', distinct)
+    let bounded = true
+    for (let t = 0; t < 600; t++) {
+        for (const zi of [0, 1, 2]) {
+            const p = bossPath(t, zi)
+            if (Math.abs(p.x) > X_LIMIT || p.y < Y_MIN || p.y > Y_MAX) bounded = false
+        }
+    }
+    r.check('every serpent path stays on the field (|x| ≤ 12, y in 1.2..9)', bounded)
+}
+{
+    // The cadences, behaviorally: an isolated boss fight per zone, 600 ticks,
+    // counting the volleys the schedule drops. First principles — B.t starts
+    // at 1 after the first tick and reaches 600 on the last, so a fan "every
+    // N" lands floor(600/N)+[600%N==0] times: ONE 150/260 → 4 fans × 5 +
+    // 2 bursts × 12; TWO 110/240 → 5 × 3 + 2 × 10; THREE 190/240 → 3 × 2 + 2 × 16.
+    const flyBoss = (zoneIdx) => {
+        const st = makeRun(0, 0)
+        st.phase = 'boss'
+        st.zoneIdx = zoneIdx
+        st.boss = { hp: 999, max: 999, t: 0, x: 0, y: 0 }
+        st.invuln = 99999
+        const seen = new Set()
+        let fanShots = 0, fanVolleys = 0, radial = 0
+        for (let i = 0; i < 600; i++) {
+            tickBigLoop(st, { x: 0, y: 0, shoot: false })
+            let newFan = 0
+            for (const eb of st.ebullets) {
+                if (seen.has(eb)) continue
+                seen.add(eb)
+                if (eb.radial) radial++
+                else { fanShots++; newFan++ }
+            }
+            if (newFan > 0) fanVolleys++
+        }
+        return { fanShots, fanVolleys, radial }
+    }
+    const b0 = flyBoss(0), b1 = flyBoss(1), b2 = flyBoss(2)
+    r.check('RING ONE drops 4 five-shot fans (150) and 2 twelve-shot bursts (260) in 600 ticks',
+        b0.fanVolleys === 4 && b0.fanShots === 20 && b0.radial === 24, JSON.stringify(b0))
+    r.check('RING TWO fans faster and thinner: 5 three-shot fans (110), 2 ten-shot bursts (240)',
+        b1.fanVolleys === 5 && b1.fanShots === 15 && b1.radial === 20, JSON.stringify(b1))
+    r.check('RING THREE fans slow and heavy: 3 two-shot pincers (190), 2 sixteen-shot bursts (240)',
+        b2.fanVolleys === 3 && b2.fanShots === 6 && b2.radial === 32, JSON.stringify(b2))
+}
 
 // ---- the damage law: a static rider dies; respawn is clean --------------------
 {
@@ -365,6 +426,13 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     const x0 = we.x0
     for (let i = 0; i < 30; i++) tickBigLoop(st, { x: 0, y: 0, shoot: false })
     r.check('the wisp holds its lane — x stays at x0 while y bobs', we.x === x0, `x=${we.x} x0=${x0}`)
+    // #7599 gap 4: the wisp's let-off carries its own voice — the sim counts
+    // (wispSfx = 10 on the shot), the shell speaks.
+    we.fire = 1
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    r.check("the wisp's fire carries a glass ping — wispSfx lands at 10",
+        st.wispSfx === 10 && we.fire === 120 && st.ebullets.some((b) => b.spd === 25),
+        `wispSfx=${st.wispSfx} fire=${we.fire}`)
 }
 {
     // The anvil is anchored and armored; its shells are SLOW (spd 15 — the
@@ -387,6 +455,8 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
         dropped.length >= 1 && dropped.every((b) => b.spd === 15),
         `n=${dropped.length} spd=[${dropped.map((b) => b.spd).join(',')}]`)
     r.check('the volley is a pincer pair or a single centre shot', dropped.length === 1 || dropped.length === 2, `n=${dropped.length}`)
+    // #7599 gap 4: the volley carries the iron thud — anvilSfx lands at 12.
+    r.check("the anvil's volley carries an iron thud — anvilSfx lands at 12", st.anvilSfx === 12, `anvilSfx=${st.anvilSfx}`)
     const v0 = dropped.map((b) => [b.vx, b.vy])
     tickBigLoop(st, { x: 0, y: 0, shoot: false })
     r.check("the anvil's shells are committed straight lines",
@@ -427,8 +497,8 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
 // ---- the attract surface ------------------------------------------------------
 {
     r.check('the attract has messages and a press prompt', Array.isArray(MESSAGES) && MESSAGES.length > 0 && MESSAGES.every((m) => typeof m === 'string') && typeof PRESS === 'string' && PRESS.includes('PRESS'), `${MESSAGES.length} messages`)
-    const fns = ['sfxShoot', 'sfxKill', 'sfxHurt', 'sfxRing', 'sfxPower', 'sfxLoop', 'sfxBoss', 'sfxClear', 'sfxGameover']
-    r.check('all nine sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
+    const fns = ['sfxShoot', 'sfxKill', 'sfxHurt', 'sfxRing', 'sfxPower', 'sfxLoop', 'sfxBoss', 'sfxClear', 'sfxGameover', 'sfxWisp', 'sfxAnvil']
+    r.check('all eleven sfx voices exist as functions', fns.every((f) => typeof SFX[f] === 'function'), fns.filter((f) => typeof SFX[f] !== 'function').join(',') || 'all present')
 }
 
 // ---- mutants: prove the checks can fail --------------------------------------

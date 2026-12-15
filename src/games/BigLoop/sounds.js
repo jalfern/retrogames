@@ -52,6 +52,21 @@ export function sfxBoss() {
     audioController.playTone(58, 0.8, 'square', 0.08, 0.15)
 }
 
+export function sfxWisp() {
+    // RING TWO's wisp let-off (#7599): a thin glass ping — a high sine with a
+    // shimmering octave above it, light as the foe that fires it.
+    audioController.playTone(2350, 0.09, 'sine', 0.06)
+    audioController.playTone(3520, 0.14, 'sine', 0.03, 0.03)
+}
+
+export function sfxAnvil() {
+    // RING THREE's anvil volley (#7599): an iron strike — a noise transient
+    // over a low square thud with an octave shadow, heavy as the shells.
+    audioController.playNoise(0.08, 0.1)
+    audioController.playTone(96, 0.16, 'square', 0.09)
+    audioController.playTone(192, 0.1, 'square', 0.04, 0.01)
+}
+
 export function sfxClear() {
     const notes = [523, 659, 784, 1046, 1318]
     notes.forEach((f, i) => audioController.playTone(f, 0.16, 'square', 0.08, i * 0.11))
