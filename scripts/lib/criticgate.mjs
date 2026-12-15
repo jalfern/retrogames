@@ -1,0 +1,121 @@
+// criticgate.mjs — the merge-gate half of the #7781 critic step.
+//
+// The critic posts its verdict ON the PR (scripts/critic.mjs judge --post);
+// this gate reads it back at merge time. It lives inside scripts/forge-merge.sh
+// because lanes merge their own PRs (#7781 item 7): a verdict that only a
+// lane chooses to read is not a gate.
+//
+//   1. not a squad slice (no `squad:<game>` label on the PR)  -> SKIP, exit 0
+//   2. squad slice, nothing a player can see                   -> SKIP, exit 0
+//      (how that is decided: a PR is player-visible when ANY changed file is
+//      under src/ or public/ — everything that ships to the browser. Tests,
+//      harness, docs, CI and lockfiles are not: scripts/**, docs/**, .github/**,
+//      package.json, *.md, STATE.md. A PR whose diff is entirely non-visible
+//      skips the critic, and the gate says so on stdout.)
+//   3. visible squad slice, newest trusted CRITIC marker at the CURRENT head:
+//        CRITIC: PASS   -> exit 0, merge may proceed
+//        CRITIC: REJECT -> exit 1, the merge is BLOCKED (#7781 item 7). Three
+//          rejects on one slice: the critic lane labels the slice's issue
+//          `waiting-jon` and the build lane takes another slice — item 8 —
+//          the gate only names that rule when it sees the third reject.
+//        missing / stale head / unreadable -> exit 2: the critic runs on every
+//          squad merge, so a visible squad PR without a fresh verdict never
+//          merges (same shape as #3120: silence never merges).
+//
+// Trust: only comments whose author is OWNER/MEMBER/COLLABORATOR count — the
+// repo is public, and a stranger-shaped "CRITIC: PASS" must not open a merge
+// (the trust gate's shape: a label is approval because only collaborators can
+// add labels; the same goes for the marker).
+//
+// usage: criticgate.mjs [<pr>] [--repo owner/name]
+// (no <pr>: gh infers the PR from the current branch — the forge-merge shape;
+//  with --repo and no positional, real gh refuses, so the repo flag is only
+//  passed through when a positional exists.)
+//
+// Exit codes: 0 merge may proceed (skip or PASS) — 1 REJECT — 2 no verdict /
+// stale / unreadable. This gate FAILS CLOSED: it is the quality gate Jon put
+// on squad merges; an unreadable PR is not a licence to merge.
+
+import { execFileSync } from 'node:child_process'
+
+const GH = process.env.GH || 'gh'
+const argv = process.argv.slice(2)
+const flag = (name) => {
+  const i = argv.indexOf(`--${name}`)
+  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : null
+}
+const pos = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--'))
+const repo = flag('repo') || process.env.REPO || 'jalfern/retrogames'
+const prArg = pos[0] || ''
+
+const gh = (args, opts = {}) => execFileSync(GH, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024, ...opts })
+
+const skip = (why) => { console.log(`criticgate: SKIP — ${why}`); process.exit(0) }
+const block = (code, why) => { console.error(`criticgate: ${why}`); process.exit(code) }
+
+let view
+try {
+  const args = ['pr', 'view', '--json', 'number,labels,files,headRefOid']
+  if (prArg) args.splice(2, 0, String(prArg).replace(/^#/, ''))
+  if (prArg && flag('repo')) args.push('--repo', repo)
+  view = JSON.parse(gh(args))
+} catch (e) {
+  // One retry, then fail closed: an unreadable PR is not a licence to merge.
+  try {
+    const args = ['pr', 'view', '--json', 'number,labels,files,headRefOid']
+    if (prArg) args.splice(2, 0, String(prArg).replace(/^#/, ''))
+    if (prArg && flag('repo')) args.push('--repo', repo)
+    view = JSON.parse(gh(args))
+  } catch (e2) {
+    block(2, `cannot read the PR (${String(e2.message).split('\n')[0].slice(0, 120)}) — refusing to merge without a critic verdict (#7781; #3120: silence never merges)`)
+  }
+}
+
+const labels = (view.labels || []).map((l) => l.name || l)
+const squad = labels.find((l) => l.startsWith('squad:'))
+if (!squad) skip(`not a squad slice (no squad:<game> label) — the critic does not gate it`)
+
+const files = (view.files || []).map((f) => f.path || f)
+const visible = files.some((p) => /^(src|public)\//.test(p))
+if (!visible) skip(`squad slice "${squad}" changes nothing a player can see (no src/ or public/ files in ${files.length} changed) — the critic skips it (#7781 item 7)`)
+
+// Comments: the marker lives on the PR. The api path carries author_association
+// (pr view's comments field does not), so the trust filter is honest.
+let comments = []
+try {
+  comments = JSON.parse(gh(['api', `repos/${repo}/issues/${view.number}/comments`, '--jq', '[.[] | {body, createdAt, author_association, user: .user.login}]']))
+} catch (e) {
+  block(2, `cannot read the PR's comments (${String(e.message).split('\n')[0].slice(0, 120)}) — refusing to merge without a critic verdict (#7781)`)
+}
+
+const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+const markers = comments
+  .filter((c) => TRUSTED.has((c.author_association || '').toUpperCase()))
+  .map((c) => {
+    const m = /^\s*CRITIC:\s*(PASS|REJECT)\b/i.exec(c.body || '')
+    if (!m) return null
+    const head = /^head:\s*([0-9a-f]{7,40})/im.exec(c.body || '')
+    return { verdict: m[1].toUpperCase(), head: head ? head[1].toLowerCase() : null, at: c.createdAt, body: c.body }
+  })
+  .filter(Boolean)
+  .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+
+if (!markers.length) {
+  block(2, `squad slice "${squad}" is player-visible and carries no CRITIC verdict — run scripts/critic.mjs judge --pr ${view.number} --post first; the critic runs on every squad merge (#7781 item 7)`)
+}
+
+const newest = markers[0]
+const head = String(view.headRefOid || '').toLowerCase()
+if (newest.head && head && !head.startsWith(newest.head) && !newest.head.startsWith(head)) {
+  block(2, `the newest CRITIC verdict (${newest.verdict}) is at head ${newest.head} — this PR's head is ${head.slice(0, 7)}; a stale verdict never gates a merge. Re-run the critic at the current head.`)
+}
+
+if (newest.verdict === 'REJECT') {
+  const rejects = markers.filter((m) => m.verdict === 'REJECT').length
+  console.error(`criticgate: CRITIC: REJECT at head ${newest.head || head.slice(0, 7)} — the merge is BLOCKED (#7781 item 7)`)
+  if (rejects >= 3) console.error('criticgate: three rejects on this slice — label its issue `waiting-jon` and the lane takes another slice (#7781 item 8). It does not sit.')
+  process.exit(1)
+}
+
+console.log(`criticgate: PASS at head ${(newest.head || head).slice(0, 7)} — squad slice "${squad}" may merge`)
+process.exit(0)

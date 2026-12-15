@@ -1,0 +1,384 @@
+// critic.mjs — the judging engine of the #7781 critic step.
+//
+// A seat, not a hat: one lane that takes no build work from any squad sees
+// only the result and the reference, never the plan, and never judges work
+// its own lane built. This file is the executable half of that seat — the
+// brief and rubric it serves live in docs/forge/critic-brief.md (Jon's
+// hand-written text; the forge never edits it).
+//
+// The recipe is #7554's, binding (#7554 measured it, #7781's body carries
+// it; where Jon's brief and the issue body differ on mechanics, the body
+// wins):
+//
+//   - sheets, not video (video scored 7/12 at six times the tokens) and not
+//     raw number tables (5/12);
+//   - judging-camera sheets for animation, board, tricks and effects;
+//     game-camera sheets for camera, park, look and momentum;
+//   - never ask for a letter first: ask for the description first, then the
+//     verdict, and name the sheets by a word printed ON the sheet (NORTH /
+//     SOUTH), not by position;
+//   - one fresh stateless call per verdict, no tools by construction (the
+//     API path has no file tools to improvise with — #7511 round 3);
+//   - run each pair twice with the order swapped; a verdict counts only if
+//     both runs agree, otherwise it is "can't tell";
+//   - route-changed pairs are judged on absolute quality only (each sheet
+//     against the rubric line), and the verdict says so;
+//   - the pass rule reads the squad's strictness dial (medium is the start):
+//     target quality BETTER and no quality WORSE. "Can't tell" on the target
+//     is NOT a pass — it goes to Jon with the sheets.
+//
+// Judge calls go to an OpenAI-compatible endpoint (oMLX). The key is read
+// from ~/.config/opencode/opencode.json (the same source the launch scripts
+// re-sync from) and is NEVER logged; CRITIC_URL / CRITIC_KEY / CRITIC_MODEL
+// override. The default provider is `omlx` — the local machine's own oMLX,
+// which serves the judge model on the Studios (#7554 judged on an M5
+// Studio's oMLX; #7781 asks for M5 Studio preference).
+//
+// Every call is timed and its usage recorded: seconds and tokens per slice
+// verdict, and the machine that served the judge, ride along in the verdict
+// JSON and the posted comment (#7781 "Done when").
+
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
+import { join, resolve, dirname, extname } from 'node:path'
+import { hostname } from 'node:os'
+import { launchChrome } from './chromeboot.mjs'
+
+// The eight rubric qualities, in the brief's order, with the short keys the
+// verdict format uses and the camera that may judge each (#7781 item 2).
+export const QUALITIES = [
+  { key: 'animation', name: 'skater animation', camera: 'judging' },
+  { key: 'board', name: 'board', camera: 'judging' },
+  { key: 'camera', name: 'camera', camera: 'game' },
+  { key: 'park', name: 'park', camera: 'game' },
+  { key: 'momentum', name: 'speed and momentum', camera: 'game' },
+  { key: 'tricks', name: 'tricks and combos', camera: 'judging' },
+  { key: 'look', name: 'look', camera: 'game' },
+  { key: 'effects', name: 'feedback effects', camera: 'judging' },
+]
+
+// The rubric lines (docs/forge/critic-brief.md — Jon's table; copied for the
+// absolute-scored legs, which ask each sheet against its own line).
+export const RUBRIC = {
+  'skater animation': { five: 'Moves like a person: weight shifts, knees bend on landing, poses flow into each other', fail: 'Stiff or sliding poses, snapping between them' },
+  'board': { five: 'Board and feet stay connected; flips, grinds and landings read clearly', fail: 'Board floats, or clips through rails and feet' },
+  'camera': { five: 'Follows smoothly, shows where the skater is heading, never under the park or inside a wall', fail: 'Jitter, clipping, losing the skater' },
+  'park': { five: 'Clear lines to skate, plenty to do, ramps and edges readable at speed', fail: 'Flat empty stretches, geometry that is hard to read' },
+  'speed and momentum': { five: 'Speed builds and carries, and the scene sells it', fail: 'Constant speed, no sense of motion' },
+  'tricks and combos': { five: 'Many kinds of trick, each one readable and distinct; tricks chain into a line; rails and grinding are a real part of it', fail: 'A handful of tricks that look alike; nothing links; rails are decoration' },
+  'look': { five: 'The park and the world around it look made with care: materials, lighting, depth, a style of its own', fail: 'Flat lo-fi surfaces, empty backdrop, looks like every other game on the shelf' },
+  'feedback effects': { five: 'The game answers what you do: sparks on a grind, dust on landing, the score popping, the screen reacting to a big trick', fail: 'Tricks land with nothing happening on screen' },
+}
+
+// The question per quality, verbatim from #7781's body (it carries what
+// #7554 measured): description first, then the verdict; the sheets are named
+// by the word printed on them, never by position.
+export const pairQuestion = (quality) =>
+  `These are the same run before and after one change. On ${quality}, describe what differs. Then answer: NORTH better, SOUTH better, or SAME.`
+
+export const absoluteQuestion = (quality) => {
+  const r = RUBRIC[quality] || { five: 'holds up next to the reference', fail: 'broken' }
+  return `Score this sheet 1 to 5 on ${quality}. A 5 looks like: ${r.five}. A common failure: ${r.fail}. Answer on the last line, exactly: SCORE: N`
+}
+
+// The pair call's parts: the two sheets and the question — and NOTHING else.
+// Each sheet names itself by the word printed on it (#7554: never by
+// position), so no text anchor precedes the images. The first replay ran with
+// "Sheet NORTH:" / "Sheet SOUTH:" anchors and the judge answered the
+// last-mentioned option word on the weak pair (frozen: 0/3 units, SOUTH both
+// orders); with the printed word doing the naming and no anchor priming, the
+// same pairs read 3/3. The anchor is not in the recipe; the printed word is.
+export function pairCallParts({ nPath, sPath, quality }) {
+  return [
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${readFileSync(nPath).toString('base64')}` } },
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${readFileSync(sPath).toString('base64')}` } },
+    { type: 'text', text: pairQuestion(quality) },
+  ]
+}
+
+// Verdict parsing (#7554's binding miss: the judge described the damage
+// correctly and then named the wrong clip — the description comes first, so
+// the LAST verdict-shaped mention in the text is the answer; earlier mentions
+// inside the description do not count).
+export function parseVerdict(text) {
+  if (!text) return null
+  const re = /(NORTH|SOUTH)\s+(?:is\s+)?better|(?:is\s+)?\bSAME\b/gi
+  let last = null, m
+  while ((m = re.exec(text))) last = m
+  if (!last) return null
+  const w = last[0].toUpperCase()
+  if (w.includes('NORTH')) return 'NORTH'
+  if (w.includes('SOUTH')) return 'SOUTH'
+  return 'SAME'
+}
+
+export function parseScore(text) {
+  if (!text) return null
+  const re = /SCORE:\s*([1-5])\b/gi
+  let last = null, m
+  while ((m = re.exec(text))) last = m
+  return last ? Number(last[1]) : null
+}
+
+// Normalize one run's answer to the physical recording: the run knows which
+// clip sat NORTH and which SOUTH.
+export function normalizeRun(answer, order) {
+  // order = [northClip, southClip], each 'before' or 'after'
+  if (answer === 'NORTH') return order[0]
+  if (answer === 'SOUTH') return order[1]
+  if (answer === 'SAME') return 'same'
+  return null
+}
+
+// The agreement rule (#7554's recipe, #7781 item 3): two swapped runs, both
+// normalized; equal counts, unequal is "can't tell".
+export function runPairVerdict(runResults) {
+  const sides = runResults.map((r) => normalizeRun(r.answer, r.order))
+  if (sides.some((s) => s === null)) return { side: 'cant', sides }
+  if (sides[0] === sides[1]) return { side: sides[0], sides }
+  return { side: 'cant', sides }
+}
+
+// The pass rule (strictness from the squad config; medium is the start).
+// pairVerdicts: quality key -> { side } where side is 'before' | 'after' |
+// 'same' | 'cant' (which recording is BETTER on that quality).
+// absScores: quality key -> { before: N, after: N } (the absolute leg — the
+// route-changed judgement and the SCORES lines of the brief's format).
+export function applyPassRule({ pairVerdicts, absScores, target, strictness = 'medium', gapsClosed = false }) {
+  const reasons = []
+  const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
+  const tv = pairVerdicts[targetKey]
+  if (strictness === 'high' && !gapsClosed) reasons.push('high strictness: the merge does not close a gap the critic named earlier')
+  for (const q of QUALITIES) {
+    const v = pairVerdicts[q.key]
+    if (!v) continue
+    if (v.side === 'before') reasons.push(`${q.name} went DOWN (before is better)`)
+  }
+  if (strictness === 'low') {
+    // No quality went down.
+    return { pass: reasons.length === 0, reasons }
+  }
+  if (strictness === 'high') {
+    const down = reasons.some((r) => r.includes('went DOWN'))
+    return { pass: !down && gapsClosed, reasons }
+  }
+  // medium (the start): the target quality went up and none went down.
+  const down = reasons.length > 0
+  if (!tv || tv.side === 'cant') {
+    reasons.unshift(`target (${QUALITIES.find((q) => q.key === targetKey)?.name || targetKey}) is "can't tell" — not a pass; it goes to Jon with the sheets`)
+    return { pass: false, reasons }
+  }
+  if (tv.side !== 'after') reasons.push(`target did not go up (${tv.side === 'same' ? 'same' : 'went down'})`)
+  return { pass: !down && tv.side === 'after', reasons }
+}
+
+// Absolute-scored pass rule for route-changed pairs (#7554's recipe does not
+// apply — the route moved, so only each sheet against the rubric line counts).
+export function applyAbsoluteRule({ absScores, target, strictness = 'medium' }) {
+  const reasons = []
+  const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
+  for (const q of QUALITIES) {
+    const b = absScores.before?.[q.key]
+    const a = absScores.after?.[q.key]
+    if (b == null || a == null) continue
+    if (a < b) reasons.push(`${q.name} went DOWN (${b} -> ${a})`)
+  }
+  const tB = absScores.before?.[targetKey]
+  const tA = absScores.after?.[targetKey]
+  const targetUp = tB != null && tA != null && tA > tB
+  if (strictness === 'low') return { pass: reasons.length === 0, reasons, absolute: true }
+  if (!targetUp) reasons.push(`target did not go up (${tB != null && tA != null ? `${tB} -> ${tA}` : 'unscored'})`)
+  return { pass: reasons.length === 0 && targetUp, reasons, absolute: true }
+}
+
+// ---------------------------------------------------------------- endpoint
+
+export function resolveEndpoint(provider = 'omlx') {
+  const cfgPath = join(process.env.HOME || '', '.config', 'opencode', 'opencode.json')
+  let opts = null
+  if (existsSync(cfgPath)) {
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'))
+    opts = cfg.provider?.[provider]?.options || null
+  }
+  const base = (process.env.CRITIC_URL || opts?.baseURL || '').replace(/\/+$/, '')
+  const key = process.env.CRITIC_KEY || opts?.apiKey || ''
+  if (!base || !key) throw new Error(`critic: no endpoint for provider "${provider}" (set CRITIC_URL/CRITIC_KEY or configure provider.${provider} in opencode.json)`)
+  let model = process.env.CRITIC_MODEL || ''
+  if (!model) {
+    const models = JSON.parse(httpGet(`${base}/models`, key)).data.map((m) => m.id)
+    // The judge model #7554 measured (and #7781's recipe assumes): the oQ4e
+    // MTP build. Dflash2 on the same server has failed to load (#7781's first
+    // replay died on it in 0.3 s), so the preference list is explicit and the
+    // fuzzy fallback skips it.
+    const prefer = ['Qwen4-35B-A3B-oQ4e-mtp', 'Qwen4-35B-A3B-oQ8e-mtp']
+    model = prefer.find((p) => models.includes(p))
+      || models.find((id) => id.includes('Qwen4-35B-A3B') && !/Dflash/i.test(id))
+      || models[0]
+    if (!model) throw new Error('critic: endpoint serves no model')
+  }
+  return { base, key, model, machine: hostname(), provider }
+}
+
+function httpGet(url, key) {
+  return execFileSync('curl', ['-s', '-m', '30', '-H', `Authorization: Bearer ${key}`, url], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+}
+
+// One fresh stateless call, no tools by construction. Returns the text plus
+// the timing and usage the verdict must report (#7781 "Done when").
+export async function judgeCall({ ep, parts, maxTokens = 400, temperature = 0, timeoutS = 600 }) {
+  const body = JSON.stringify({
+    model: ep.model,
+    messages: [{ role: 'user', content: parts }],
+    max_tokens: maxTokens,
+    temperature,
+    chat_template_kwargs: { enable_thinking: false },
+  })
+  const t0 = Date.now()
+  try {
+    const out = execFileSync('curl', ['-s', '-m', String(timeoutS), '-X', 'POST',
+      '-H', 'Content-Type: application/json', '-H', `Authorization: Bearer ${ep.key}`,
+      '--data-binary', '@-', `${ep.base}/chat/completions`],
+      { input: body, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    const r = JSON.parse(out)
+    if (r.error) throw new Error(r.error.message || 'endpoint error')
+    const u = r.usage || {}
+    return {
+      text: (r.choices?.[0]?.message?.content || '').trim(),
+      secs: +((Date.now() - t0) / 1000).toFixed(1),
+      promptTokens: u.prompt_tokens ?? null,
+      completionTokens: u.completion_tokens ?? null,
+    }
+  } catch (e) {
+    return { text: '', secs: +((Date.now() - t0) / 1000).toFixed(1), promptTokens: null, completionTokens: null, error: String(e.message).slice(0, 200) }
+  }
+}
+
+// ------------------------------------------------------------------ sheets
+
+// The clip time m:ss.cc from a sim tick (60 fps), exactly as #7554's capture
+// burned it: cs = tick/60*100, then m:ss.cc.
+export const fmtTick = (tick) => {
+  const cs = Math.round((tick / 60) * 100)
+  const m = Math.floor(cs / 6000), s = Math.floor((cs % 6000) / 100), cc = cs % 100
+  return `${m}:${String(s).padStart(2, '0')}.${String(cc).padStart(2, '0')}`
+}
+
+// Compose ONE contact sheet on #7554's tile geometry, exactly (its capture's
+// SHEET): tileW 480, gap 4, a 26 px label strip under each tile burning the
+// frame's m:ss.cc, background #0b0e14, labels #9aa4b2 600 16px monospace —
+// plus the word band the critic recipe requires: the sheet names itself by
+// the word printed on it (#7554: never by position). A sheet without labels
+// (the recorder #7780 burns time into the frames themselves) drops the strip.
+export async function buildSheet({ frames, word, out, labels = null, tileW = 480, cols = 4, bandH = 52, channel = 'chrome' }) {
+  if (!frames?.length) throw new Error(`buildSheet: no frames for ${word}`)
+  mkdirSync(dirname(resolve(out)), { recursive: true })
+  const imgH = await probeAspect(frames[0])
+  const tileH = Math.round(tileW * imgH)
+  const labelH = labels?.length ? 26 : 0
+  const gap = 4
+  const rows = Math.ceil(frames.length / cols)
+  const sheetW = cols * (tileW + gap) + gap
+  const sheetH = bandH + rows * (tileH + labelH + gap) + gap
+  const parts = [`<!doctype html><meta charset="utf-8"><style>
+    body{margin:0;background:#0b0e14;font-family:ui-monospace,Menlo,monospace}
+    .band{height:${bandH}px;display:flex;align-items:center;justify-content:center;
+      color:#fff;font-size:34px;font-weight:700;letter-spacing:14px;background:#000}
+    .grid{display:grid;grid-template-columns:repeat(${cols},${tileW}px);gap:${gap}px;padding:${gap}px}
+    figure{margin:0}
+    img{display:block;width:${tileW}px;height:${tileH}px}
+    figcaption{height:${labelH || 0}px;line-height:${labelH || 0}px;color:#9aa4b2;
+      font:600 16px monospace;padding-left:4px;overflow:hidden}
+  </style>`]
+  if (word) parts.push(`<div class="band">${word}</div>`)
+  parts.push('<div class="grid">')
+  frames.forEach((f, i) => {
+    parts.push(`<figure><img src="data:image/png;base64,${readFileSync(f).toString('base64')}" alt=""><figcaption>${labels?.[i] ?? ''}</figcaption></figure>`)
+  })
+  parts.push('</div>')
+  const htmlFile = join(dirname(resolve(out)), `sheet-${word || 'abs'}-${Date.now()}.html`)
+  writeFileSync(htmlFile, parts.join('\n'))
+  const browser = await launchChrome({ channel })
+  const page = await browser.newPage({ viewport: { width: sheetW, height: sheetH }, deviceScaleFactor: 1 })
+  await page.goto(`file://${htmlFile}`, { waitUntil: 'load' })
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: out, fullPage: true })
+  await browser.close()
+  return { path: out, w: sheetW, h: sheetH }
+}
+
+async function probeAspect(file) {
+  // PNG IHDR: width/height at bytes 16..24, big-endian. No image library needed.
+  const buf = readFileSync(file)
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20)
+  return w && h ? h / w : 9 / 16
+}
+
+// Frames of one recording side: <dir>/frames (judging camera) and, when the
+// recorder (#7780) provides it, <dir>/frames-game. A flat dir of PNGs is
+// also accepted (single-camera recording — every quality judges from it, and
+// the verdict says the camera was not split).
+export function recordingFrames(dir, camera = 'judging') {
+  const sub = camera === 'judging' ? 'frames' : 'frames-game'
+  const subDir = join(dir, sub)
+  const list = (d) => readdirSync(d).filter((f) => ['.png', '.jpg', '.jpeg'].includes(extname(f).toLowerCase())).sort().map((f) => join(d, f))
+  if (existsSync(subDir)) return list(subDir)
+  if (camera === 'judging' && existsSync(join(dir, 'frames-game'))) {
+    // judging missing but game present: only the game qualities can be judged
+    return list(join(dir, 'frames-game'))
+  }
+  if (existsSync(join(dir, 'frames'))) return list(join(dir, 'frames'))
+  return list(dir).filter((f) => !/sheet|\.html$/i.test(f))
+}
+
+// ------------------------------------------------------------ verdict text
+
+const fmtScores = (scores) => QUALITIES.map((q) => `${q.key} ${scores?.[q.key] ?? '-'}`).join(', ')
+
+export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon }) {
+  const lines = []
+  lines.push(`VERDICT: ${verdict}`)
+  lines.push(`SCORES after:  ${fmtScores(absScores?.after)}`)
+  lines.push(`SCORES before: ${fmtScores(absScores?.before)}`)
+  lines.push('GAPS:')
+  if (gaps?.length) gaps.forEach((g, i) => lines.push(`${i + 1}. ${g}`))
+  else lines.push('1. no reference on file — gaps not judged (the critic lane pulls the reference per the squad config)')
+  lines.push('')
+  lines.push(`— ${verdict === 'PASS' ? 'pass' : 'reject'} under ${strictness} strictness${routeChanged ? ', route-changed: absolute judging only (the verdict says so)' : ''}${cantToJon ? ', CAN\'T TELL on the target — goes to Jon with the sheets' : ''}`)
+  const detail = QUALITIES.map((q) => {
+    const v = pairVerdicts?.[q.key]
+    const s = absScores ? `${absScores.before?.[q.key] ?? '-'}->${absScores.after?.[q.key] ?? '-'}` : ''
+    const side = v ? { before: 'BEFORE better', after: 'AFTER better', same: 'same', cant: "can't tell" }[v.side] : '-'
+    return `${q.key}: ${side}${s ? ` (${s})` : ''}${q.key === (QUALITIES.find((x) => x.name === target || x.key === target)?.key || target) ? ' [target]' : ''}`
+  })
+  lines.push('PER QUALITY (pair leg, order-swapped agreement):')
+  detail.forEach((d) => lines.push(`  ${d}`))
+  if (meta) {
+    lines.push('')
+    lines.push(`judge: ${meta.model} on ${meta.machine} via ${meta.base} — ${meta.calls} calls, ${meta.secs}s total, ${meta.promptTokens} prompt tokens, ${meta.completionTokens} completion tokens`)
+  }
+  return lines.join('\n')
+}
+
+// The marker line the merge gate (scripts/lib/criticgate.mjs) reads, and the
+// head it was judged at — a verdict at a stale head never gates a merge.
+export function markerLine(verdict, headSha) {
+  return `CRITIC: ${verdict}${headSha ? ` (head ${headSha.slice(0, 7)})` : ''}\nhead: ${headSha || 'unknown'}`
+}
+
+export function postComment({ pr, body, repo = process.env.REPO || 'jalfern/retrogames' }) {
+  execFileSync('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', '-'], { input: body, encoding: 'utf8' })
+}
+
+// A tiny promise pool: concurrency-limited async map.
+export async function pool(items, n, fn) {
+  const out = new Array(items.length)
+  let i = 0
+  const workers = Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) {
+      const k = i++
+      out[k] = await fn(items[k], k)
+    }
+  })
+  await Promise.all(workers)
+  return out
+}

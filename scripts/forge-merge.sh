@@ -177,5 +177,17 @@ done
 # #7487 — never --delete-branch: gh's local bookkeeping worktree-removes
 # whatever tree holds the head branch (git's dirt test is the only guard).
 # mergeclean post below owns every local step and names what it keeps.
+#
+# #7781 — the critic gate. A squad slice that changes something a player can
+# see merges only with a fresh CRITIC verdict on the PR; a REJECT never
+# merges, and a missing or stale verdict never merges (the critic runs on
+# every squad merge — the gate lives here because lanes merge their own PRs).
+# Non-squad and non-visible PRs skip inside the gate. Fail-closed: a branch
+# that predates the gate must rebase onto origin/main, never bypass it.
+if [[ ! -f scripts/lib/criticgate.mjs ]]; then
+    echo "forge-merge: scripts/lib/criticgate.mjs is not on this branch — rebase onto origin/main and re-run (#7781: the critic gate is never bypassed)" >&2
+    exit 1
+fi
+node scripts/lib/criticgate.mjs || { echo "forge-merge: critic gate refused — not merging (#7781)" >&2; exit 1; }
 gh pr merge --squash
 node scripts/lib/mergeclean.mjs post "$branch"

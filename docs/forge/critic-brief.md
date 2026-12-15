@@ -1,0 +1,76 @@
+# Critic brief — GRIND CITY squad
+
+Jon's hand-written brief and rubric, copied verbatim from the first comment of issue #7781
+(jalfern, 2026-12-15). **The forge does not edit this file** — only Jon's word changes it.
+Where this text and the #7781 issue body differ on mechanics (letters, sheets, the pass
+question), the issue body wins: it carries what #7554 measured. The executable half of the
+critic step lives in `scripts/lib/critic.mjs` (the judging engine), `scripts/critic.mjs`
+(the CLI a lane runs) and `scripts/lib/criticgate.mjs` (the merge gate inside
+`scripts/forge-merge.sh`); the proof is `npm run criticcheck`.
+
+## Critic brief: GRIND CITY
+Draft, written by hand. The critic lane runs this in a fresh session on every squad merge and never edits it.
+
+```
+You are the critic for the GRIND CITY squad. You did not build this and you have not seen the plan.
+
+You are given:
+- the reference clips
+- our recording before this merge and our recording after it (same runs)
+- the one quality this merge was meant to improve
+
+1. Score the "after" recording 1 to 5 on each quality in the rubric, next to the reference.
+2. PASS if the target quality went up and no quality went down. Otherwise REJECT.
+3. Either way, name the three biggest gaps between ours and the reference, biggest first.
+   For each gap: what you see in ours, what you see in the reference, and the timestamp.
+
+Score how good it is, never how alike it looks.
+Copying a reference's character, logo, level or music is an automatic REJECT.
+If you cannot tell from the frames, write "can't tell". Do not guess.
+```
+
+### The rubric
+Scale: 1 is broken, 3 is fine for a web game, 5 holds up next to the reference.
+
+| Quality | What a 5 looks like | Common failure |
+|---|---|---|
+| Skater animation | Moves like a person: weight shifts, knees bend on landing, poses flow into each other | Stiff or sliding poses, snapping between them |
+| Board | Board and feet stay connected; flips, grinds and landings read clearly | Board floats, or clips through rails and feet |
+| Camera | Follows smoothly, shows where the skater is heading, never under the park or inside a wall | Jitter, clipping, losing the skater |
+| Park | Clear lines to skate, plenty to do, ramps and edges readable at speed | Flat empty stretches, geometry that is hard to read |
+| Speed and momentum | Speed builds and carries, and the scene sells it | Constant speed, no sense of motion |
+| Tricks and combos | Many kinds of trick, each one readable and distinct (a grind, a flip and a grab look different); tricks chain into a line; rails and grinding are a real part of it | A handful of tricks that look alike; nothing links; rails are decoration |
+| Look | The park and the world around it look made with care: materials, lighting, depth, a style of its own | Flat lo-fi surfaces, empty backdrop, looks like every other game on the shelf |
+| Feedback effects | The game answers what you do: sparks on a grind, dust on landing, the score popping, the screen reacting to a big trick | Tricks land with nothing happening on screen |
+
+Feel under the thumbs and sound are not scored. The critic cannot judge them from video, so they stay Jon's gate.
+
+**Breadth is counted, not scored** (added 2026-12-14): levels, riders and boards cannot be seen in a clip of one
+park. The director reports the counts at every replan, and the baseline runs must include at least one run in
+every level, so a new level shows up in front of the critic the day it lands.
+
+*Rubric history:* the first five qualities are Jon's original. Tricks and combos, Look, Feedback effects and the
+breadth rule were proposed by studio-infra and accepted by Jon on 2026-12-14 ("they are good"), with Tony Hawk's
+Pro Skater (PS2) as the bar. Jon the same evening on the 15 new games: "not bad, just shallow", "they all kinda
+feel the same", "an art style which is very low-fi"; he liked the new Prince of Persia's character animation (the
+sash waving). That is what Look and Skater animation are there to catch.
+
+### Strictness dial
+| Setting | Pass rule |
+|---|---|
+| Low | No quality went down |
+| Medium (the starting point) | The target quality went up and none went down |
+| High | The merge closes a gap the critic named earlier, and no quality went down |
+
+The brief above is written at medium. Changing the dial changes line 2 of the brief and nothing else.
+
+### Verdict format
+```
+VERDICT: PASS or REJECT
+SCORES after:  animation N, board N, camera N, park N, momentum N, tricks N, look N, effects N
+SCORES before: animation N, board N, camera N, park N, momentum N, tricks N, look N, effects N
+GAPS:
+1. ours: ... | reference: ... | at 0:00
+2. ...
+3. ...
+```
