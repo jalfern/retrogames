@@ -358,6 +358,34 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    arrival into a boss-contact death (the old law clears the same cave at 0
    deaths). Floater and boss caves keep their own clocks (#7315/#7321) —
    the pin scopes to all-walker rosters for exactly that reason.
+   **Stage 6 answered the convergence** (#7607) — the L23 monsta family's own
+   law: a hot monsta tracks the pilot's column at 1.2, over ANY drift, so the
+   dodge's 30-tick distance roll cannot see the arrival (stage 4's own
+   diagnosis — fleeing only chose WHICH corner), and the measured family — six
+   deaths at 430-455t, every one at a wall corner after the opening trap+pop,
+   sil 67-278 — wore that corner. The pilot owned two answers and used
+   neither: the riding trapped bubble locked the one bubble slot (three
+   attempts rode it 276+t while the hunter converged), and a free slot + row
+   alignment was the trap gift (the hot monsta walks INTO the bubble — trap at
+   ~dx/2.8 vs contact at ~dx/2.3). Planner 2a, gated on the convergence (hot,
+   !snail, inside 160px — every other cave's census line stays byte-identical):
+   seam 1, the pop owns the dodge while the hunter converges (the slot must
+   free); seam 2, a free slot + grounded + row alignment inside 130px fires at
+   the hunter (a closer enemy inside 60 still owns the dodge). Measured on
+   seed 0: **23 clears / 8 deaths** (was 22/8), score **211300** (was 205700);
+   the L23 family collapses 6 deaths → **1** (a trap-then-collected residual
+   at sil=70) and the cave **CLEARS** at 1366t — the clearing attempt runs
+   three trap-pop cycles, trapping the hunter itself at 790t. The wall moves
+   to **L24** (pulppul×3 + monsta×2): the pilot traps a pulppul at 644t, the
+   bubble rides to the ceiling while two hot monsta converge on the
+   wall-pinned AIRBORNE pilot — the next law is the climb the 70-tick pop
+   rollout cannot express (its wait candidate survives the horizon while both
+   monsta close). Stage 5's wobble deferral stands (retry determinism ⟺
+   census collapse — measured). The census COMPENSATES for seam 2 — stubbing
+   it still reaches 23 clears on a different trajectory (score 214350 vs
+   211300) — so seam 2 is priced by an activation pin instead: the census
+   replay must fire at a hot hunter inside the band at least once (measured:
+   twice, L22 lt=340 and lt=767; the stub fires zero times).
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
@@ -389,8 +417,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 129 checks
-npm run bobcheck -- --mutate  # + 19 mutants that must die
+npm run bobcheck            # Node, 132 checks
+npm run bobcheck -- --mutate  # + 23 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
