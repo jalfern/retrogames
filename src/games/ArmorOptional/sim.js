@@ -74,13 +74,16 @@ export const CFG = {
   FAN_FLAT: 0.75,    // …the flatter one rides TORCH_VY + FAN_FLAT
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 1.66,    // …capped at act 12. Slice 4 unlocked it (×1.5); slice 6
-                     // raised it (×1.6); slice 7 raised it again: act 11 runs
-                     // ×1.60 uncapped and act 12+ rides the new cap. MEASURED:
-                     // the zero-hit bar is clean at ×1.54, ×1.60 and ×1.66 (the
-                     // probe sweep is on #7417) — the phase chaos means no table
-                     // transfers, so each tier owns its march. ×1.72+ is the
-                     // next honest gap.
+  LOOP_CAP: 1.72,    // …capped at act 13. Slice 4 unlocked it (×1.5); slice 6
+                     // raised it (×1.6); slice 7 raised it again (×1.66); slice
+                     // 8 raised it once more: act 12 runs ×1.66 uncapped and
+                     // act 13+ rides the new cap. MEASURED: the zero-hit bar is
+                     // clean at ×1.54, ×1.60, ×1.66 and ×1.72 (the probe sweeps
+                     // are on #7417 and #7565) — the cap table rides ×1.66 and
+                     // ×1.72 as-is (the chaos lands permissive at both; the
+                     // ×1.60 table dies at ×1.60 on S4's lip at x≈607 — the
+                     // transfer law holds downward). ×1.78+ is the next
+                     // honest gap.
   // ---- slice 5: the gate keeper and the two-form finale ----
   KEEPER_X: 960,     // where the colossus rises — authored, never rolled
   KEEPER_HP: 5,      // the stone shell: five torch bites
@@ -206,6 +209,13 @@ export const TIER_TABLES = {
         // authoring is the cap sentry's gate band — every cap tier's shape.
         // The ×1.60 table does NOT transfer down (it dies here at ×1.60);
         // the ×1.66 table rides its own march (the probe sweep is on #7417).
+        // Slice 8: the same table rides ×1.72 as-is (act 13+) — the chaos
+        // lands permissive there too: zero hits at loops 12-15 across seeds
+        // 1/7/42/2/13/99/2024, tightest margin 38.8 px (the probe is on
+        // #7565). It still dies at ×1.60 (x≈607, tick 432) — the transfer
+        // law holds downward; upward the ×1.60 table also threads ×1.72, so
+        // this table stays because it is PROVEN at its marches, not because
+        // the others are forbidden.
     { x: 150, x0: 118, x1: 186 },
     { x: 384, x0: 352, x1: 430 },
     { x: 476, x0: 448, x1: 524 },
@@ -218,6 +228,10 @@ export const TIER_TABLES = {
 // (acts 1–6, and act 9 — the geometry proves them, so nothing is re-authored).
 // Slice 7 splits the cap tier again: act 11 (×1.60) and act 12+ (×1.66) each
 // own their march — no table is borrowed across the two (the probe proved it).
+// Slice 8 rides the cap table through the new cap: act 12 (×1.66) and act
+// 13+ (×1.72) share TIER_TABLES[11] — measured at both marches (the probe is
+// on #7565), so the cap tier keeps one table where the geometry proves one
+// is enough.
 export function tierSpikers(loop) {
   if (loop <= 5) return null
   if (loop === 6) return TIER_TABLES[6]
@@ -225,7 +239,8 @@ export function tierSpikers(loop) {
   if (loop === 8) return null
   if (loop === 9) return TIER_TABLES[9]
   if (loop === 10) return TIER_TABLES[10]
-  return TIER_TABLES[11] // the cap tier serves every act past eleven
+  return TIER_TABLES[11] // the cap tier serves every act past eleven — act 12
+                         // at ×1.66, act 13+ at ×1.72 (slice 8), measured at both
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)

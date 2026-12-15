@@ -47,6 +47,15 @@
 // ×1.66, tightest living-spiker margin 46 px, loops 12/13 and seeds 7/42
 // identical); the literal ladder (×1.66, dx 8.3), the resolver split (act
 // 11 / act 12+) and the twelve-act zero-hit bar follow the new cap.
+// Slice 8's laws (checks 18, 20, 23, 30): the cap rises ×1.66 → ×1.72 — act
+// 12 runs ×1.66 uncapped (its table untouched) and act 13+ rides the new cap
+// through the SAME cap table: at ×1.72's exact march the phase chaos lands
+// permissive again, the authored needles thread as-is (the probe measured zero
+// hits at loops 12-15 across seven seeds, tightest living-spiker margin
+// 38.8 px — on #7565); the transfer law holds downward (the ×1.66 table dies
+// at ×1.60 on S4's lip, x≈607, tick 432); the literal ladder (×1.72, dx 8.6),
+// the resolver (one cap table, both marches) and the THIRTEEN-act zero-hit bar
+// follow the new cap.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -478,12 +487,12 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×1.66 from act 12 — slice 7 raised it',
+    r.check('escalation: the cap holds at ×1.72 from act 13 — slice 8 raised it',
         loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 &&
-        loopMult(11) === 1.66 && loopMult(13) === 1.66 &&
+        loopMult(11) === 1.66 && loopMult(12) === 1.72 && loopMult(13) === 1.72 &&
         dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 &&
-        dxOver(11) === 8.3 && dxOver(13) === 8.3,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult13=${loopMult(13)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(13)}`)
+        dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.6,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}`)
     r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
         dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
         `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
@@ -519,8 +528,11 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // Slice 7 raised it once more (×1.66): act 11 (×1.60) keeps its table and
     // act 12+ (×1.66) rides a new one — at that march the authored needles
     // thread as-is, so the cap tier's table is the authored geometry plus the
-    // gate sentry's band; the bar spans the ladder as-is again.
-    const RUN = 17000
+    // gate sentry's band; the bar spans the ladder as-is again. Slice 8 raised
+    // it again (×1.72): act 12 (×1.66) keeps its table and act 13+ (×1.72)
+    // rides the SAME cap table — measured at both marches (the probe is on
+    // #7565) — so the bar now spans THIRTEEN acts, the new cap inside it.
+    const RUN = 18500
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
         const gs = makeGame({ seed: 1 })
@@ -536,8 +548,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         return { gs, hashes, clears }
     }
     const A = run()
-    r.check('escalation bar: twelve acts, zero hits — the proof spans the ramp',
-        A.clears === 12 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 12,
+    r.check('escalation bar: thirteen acts, zero hits — the proof spans the ramp',
+        A.clears === 13 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 13,
         `clears=${A.clears} hits=${A.gs.hitsTaken} lives=${A.gs.lives} loop=${A.gs.loop}`)
     const B = run()
     r.check('determinism: hash-for-hash across the escalated restarts',
@@ -681,6 +693,28 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         JSON.stringify(ledgeSeats(11)) === JSON.stringify(ledgeSeats(6)) &&
         JSON.stringify(ledgeSeats(13)) === JSON.stringify(ledgeSeats(6)),
         ledgeSeats(11).join(' '))
+    // slice 8: the cap rose ×1.66 → ×1.72 — act 12 (×1.66) keeps its table and
+    // act 13+ (×1.72) rides the SAME cap table: measured at both marches (the
+    // probe is on #7565), so the resolver keeps one cap table where the
+    // geometry proves one is enough — no new authoring, and the transfer law
+    // still holds downward (check 30 reproduces the ×1.60 death)
+    r.check('slice 8: the resolver rides one cap table through the new cap',
+        tierSpikers(11) === TIER_TABLES[11] && tierSpikers(12) === TIER_TABLES[11] &&
+        tierSpikers(13) === TIER_TABLES[11] && tierSpikers(15) === TIER_TABLES[11],
+        `t12=${tierSpikers(12) === TIER_TABLES[11]} t15=${tierSpikers(15) === TIER_TABLES[11]}`)
+    r.check('slice 8: the ×1.72 tier is literal — the cap table rides act 13+ as-is',
+        ground(12)[3] === '626[600-664]' && ground(12)[4] === '704[680-744]' &&
+        ground(12)[0] === '150[118-186]' && ground(12)[1] === '384[352-430]' &&
+        ground(12)[2] === '476[448-524]',
+        ground(12).join(' '))
+    r.check('slice 8: the cap tables are authored, never rolled — seed-independent',
+        JSON.stringify(ground(12, 42)) === JSON.stringify(ground(12, 1)) &&
+        JSON.stringify(ground(13, 7)) === JSON.stringify(ground(13, 1)),
+        ground(12).join(' '))
+    r.check('slice 8: the ledge watches hold past the new cap — ground-only authoring',
+        JSON.stringify(ledgeSeats(12)) === JSON.stringify(ledgeSeats(6)) &&
+        JSON.stringify(ledgeSeats(15)) === JSON.stringify(ledgeSeats(6)),
+        ledgeSeats(12).join(' '))
 }
 
 // ---------- 24. the gate SEALS — the yard opens (law 3 extends) ----------
@@ -875,6 +909,49 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     gs.keeper.hp = 4
     r.check('slice 5: the hash covers the keeper — a bite changes the run',
         stateHash(gs) !== h0, `${h0} -> ${stateHash(gs)}`)
+}
+
+// ---------- 30. slice 8: the cap tier's own bar — ×1.72 zero hits, transfer law ----------
+{
+    // the tier-level proof shape slice 7 set (loops 12/13, seeds 7/42): the
+    // planner clears the act at the NEW cap's exact march with the ledger
+    // untouched — check 20's bar spans the ramp, and the new cap rides it.
+    // The margin floor (measured 38.8 px at ×1.72, 46.1 at ×1.66) pins the
+    // thread as comfortable, not razor-thin: a tightening below 30 px means
+    // the permissive phase is eroding and the next cap rise must re-probe.
+    const tierRun = (loop, seed = 1) => {
+        const gs = makeGame({ seed, loop })
+        let margin = Infinity
+        let hitX = null
+        for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+            step(gs, plan(gs))
+            if (gs.hitsTaken > 0 && hitX === null) hitX = gs.k.x
+            for (const s of gs.spikers) {
+                if (!s.alive || s.y !== undefined) continue
+                margin = Math.min(margin, Math.abs(s.x - gs.k.x))
+            }
+        }
+        return { gs, margin, hitX }
+    }
+    const A = tierRun(12, 7)
+    const B = tierRun(13, 42)
+    r.check('slice 8: the zero-hit bar rides ×1.72 — act 13 clears, ledger untouched',
+        A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3 &&
+        B.gs.phase === 'clear' && B.gs.hitsTaken === 0 && B.gs.lives === 3 &&
+        A.margin >= 30 && B.margin >= 30,
+        `A=${A.gs.phase}/hits=${A.gs.hitsTaken}/m=${A.margin.toFixed(1)} B=${B.gs.phase}/hits=${B.gs.hitsTaken}/m=${B.margin.toFixed(1)}`)
+    // the transfer law holds DOWNWARD: the ×1.66 cap table placed at ×1.60's
+    // march dies on S4's lip (measured x≈607, tick 432) — the cap table is not
+    // a doormat, and the permissive ×1.72 thread is measured chaos, not a
+    // free pass (upward the ×1.60 table also threads ×1.72 — the probe is on
+    // #7565 — so the cap table stays because it is PROVEN, not forbidden)
+    const saved = CFG.LOOP_CAP
+    CFG.LOOP_CAP = 1.6
+    const D = tierRun(12, 1)
+    CFG.LOOP_CAP = saved
+    r.check('slice 8: the transfer law holds downward — the cap table dies at ×1.60',
+        D.gs.hitsTaken >= 1 && D.hitX !== null && D.hitX > 595 && D.hitX < 620,
+        `hits=${D.gs.hitsTaken} hitX=${D.hitX === null ? 'none' : D.hitX.toFixed(1)}`)
 }
 
 r.exit()

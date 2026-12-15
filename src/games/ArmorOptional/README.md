@@ -22,7 +22,10 @@ Slice 6 raises the cap: **the rampart marches ×1.6 at act 11** — act 10 runs
 at its exact march, because no table survives a borrowed multiplier. Slice 7
 raises it again: **the rampart marches ×1.66 at act 12** — and at that march
 the phase chaos lands permissive: the authored needles thread as-is, proven at
-the tier's exact march with the tightest living-spiker margin at 46 px.
+the tier's exact march with the tightest living-spiker margin at 46 px. Slice
+8 raises it once more: **the rampart marches ×1.72 at act 13** — and the chaos
+lands permissive again: the SAME cap table threads the new march as-is (no new
+table authored), and the zero-hit bar now spans thirteen acts.
 
 ## Engine
 
@@ -132,6 +135,20 @@ the tier's exact march with the tightest living-spiker margin at 46 px.
   chaos law still holds downward: the ×1.66 table dies at ×1.60 (the probe
   reproduces the known lip contact), so act 11 keeps its own. The twelve-act
   zero-hit bar spans the new ladder unchanged; the act cry is untouched.
+- Slice 8's laws, on top — **the cap rises ×1.72**: `LOOP_CAP` 1.66 → 1.72, so
+  act 12 runs ×1.66 uncapped (its table untouched) and act 13+ rides the new
+  cap through the SAME `TIER_TABLES[11]` — the first cap rise where one table
+  serves two marches. The probe tests the existing table first, as the law
+  demands: at ×1.72's EXACT march the phase chaos lands permissive again — the
+  authored needles thread as-is, zero hits across loops 12–15 and seeds
+  1/7/42/2/13/99/2024, the tightest margin to a living spiker at 38.8 px (the
+  probe is on #7565). No new table was authored. The transfer law still holds
+  downward — the same table dies at ×1.60 (it reproduces the documented lip
+  contact at x≈607, tick 432), so act 11 keeps its own — and the cap sentry
+  still paces the gate, the ledges still hold (ground-only authoring), the
+  economy never changes. The zero-hit bar grows to **thirteen acts** (RUN
+  18500, thirteen clears, zero hits), and the restart determinism hash is
+  equal across the new ladder.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -212,22 +229,24 @@ npm run armorcheck        # 98 laws in plain Node: the economy, the torch arc,
                           # plus the death theater: the collapse authored in
                           # order (literal tick marks), the plated pit death
                           # stripping mid-fall, the curtain still at 72 —
-                          # plus the slice-6/7 laws: the cap ladder at ×1.66
-                          # (literal rungs, dx 8.3), the resolver split (act
-                          # 11 ×1.60 / act 12+ ×1.66), the cap tables literal
-                          # and seed-independent, the ×1.66 tier threading the
-                          # authored geometry, and the twelve-act zero-hit bar
-                          # spanning the new ramp
+                          # plus the slice-6/7/8 laws: the cap ladder at
+                          # ×1.72 (literal rungs, dx 8.6), the resolver
+                          # (act 12 ×1.66 / act 13+ ×1.72, one cap table
+                          # serving both marches), the cap tables literal
+                          # and seed-independent, the ×1.72 tier threading
+                          # the authored geometry at its exact march, and
+                          # the thirteen-act zero-hit bar spanning the
+                          # new ramp
 npm run lint:armoroptional
 ```
 
 ## Honest gaps
 
-- **×1.72+ is unproven** — the phase chaos means no table transfers across
-  multipliers (the ×1.66 cap table dies at ×1.60), so a stronger cap needs
-  its own per-tier search — though ×1.66 taught that the chaos can also land
-  permissive (the authored needles thread it as-is). The probes that set
-  ×1.6 and ×1.66 are on #7417.
+- **×1.78+ is unproven** — the phase chaos means no table transfers across
+  multipliers (the ×1.72 cap table dies at ×1.60), so a stronger cap needs
+  its own per-tier search — though ×1.66 and ×1.72 both taught that the chaos
+  can also land permissive (the authored needles thread them as-is, no new
+  table). The probes that set ×1.6, ×1.66 and ×1.72 are on #7417/#7565.
 - **One stage, one boss** — the Keeper's Yard caps every act with the same
   fight (the two forms scale in HP and pace, not in pattern); no second boss,
   no bonus stage, no hidden passages.
