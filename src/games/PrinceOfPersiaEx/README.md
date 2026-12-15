@@ -6,11 +6,13 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stages 1–4·slice-1: six playable courts —
+`/retrogames/prince-of-persia-ex` — stages 1–4·slice-3: nine playable courts —
 **THE NIGHT COURT**, **THE MOON TERRACE**, **THE GUARD POST**, **THE HALL OF
-GLASS**, **THE SPIKE WALK** and **THE BROKEN SPAN**, each two rooms joined at a
-centre doorway — with the first guard duel, the flasks as items, the room-flip
-chains and the magic mirror.
+GLASS**, **THE SPIKE WALK**, **THE BROKEN SPAN**, **THE SHADOW'S LAIR**, **THE
+PRINCESS'S MOUSE** and **THE CHOMPER'S WALK**, each two rooms joined at a
+centre doorway (the lair of three) — with the first guard duel, the flasks as
+items, the room-flip chains, the magic mirror, the shadow's merge, the
+raise button's gate and the chomper's scheduled jaws.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -330,10 +332,68 @@ verbatim where the numbers exist.
   prince's own drink. The music spine needed no change: the lair is the run's
   last court and answers the throne bed.
 
+## Stage 4 slice 3 of #7243 — the mouse, the raise button and the chomper
+
+Two more courts append after the lair — the twelve-level run grows, two
+courts at a time (the slice-1 law) — and the rebuild's stage-3 signatures
+land with them: the princess's mouse, the raise button's gate, the chomper's
+scheduled jaws.
+
+- **THE PRINCESS'S MOUSE** (court 8): the rebuild's L8 concept in EX's
+  masonry. The mouse (`h`) runs its room's walk row at `MOUSE_SPEED` 1.1,
+  reverses at the room's edges, and — the first time it reaches the raise
+  button (`k`) — stops there and holds it for the rest of the court (the
+  rebuild's stepMouse verbatim: it never jumps and it never lets go). The
+  gate climbs `GATE_RISE` 0.12 a tick while held — the prince standing on
+  the button is the same holding — and falls `GATE_FALL` 0.004 a tick once
+  released: the rebuild's slow retreat, the law that makes "the door is up —
+  race the close" real. The court's door answers only a gate at `GATE_OPEN`
+  0.7 or more (the lair's barred-door law with a holder instead of a merge).
+  The mouse's room walk row is flat BY LAW — parse throws on a spike or a
+  ledge there (the lair's law, per-room: the mouse can neither jump nor
+  climb) — and the button must sit in the mouse's own room (the mouse
+  reverses at its room's edges; a button elsewhere is a court it can never
+  open). Room 1 carries the footing lesson: a ledge, a spike run, a red
+  flask as the reward.
+- **THE CHOMPER'S WALK** (court 9): the rebuild's scheduled blade. Three jaw
+  cells (`x`) on the walk row, each on the cycle (`CHOMP_PERIOD` 150,
+  `CHOMP_WAIT` 96 up, `CHOMP_DROP` 30 snap, `CHOMP_REST` 8 shut) with the
+  rebuild's phase `(c % 3) * 22` — staggered, so the court has a rhythm of
+  its own. The cell is not solid — the prince walks it — but standing on it
+  while the jaws are down (`chompDown`, ph ∈ [96, 134)) slices
+  (`die(g, 'chomper')`, "THE JAWS CAME DOWN"); a jump over reads a different
+  foot row and is clean even mid-snap. The warn whine leads the snap by
+  `CHOMP_WARN_LEAD` 20 ticks, in the chomper's own room only (the rebuild's
+  chompWarn gating).
+- **The brain.** Two of the rebuild's planner laws, ported: stand on the
+  button until the gate is fully up, then race the close (the mouse holds
+  too — measured: the door answers at the hold, and the mouse never lets
+  go); and wait behind the jaws, then cross — stepping in only when the
+  up-window holds long enough to clear the whole cell at a run
+  (`upLeft >= crossTime`, with the skid-distance commitment). Measured:
+  court 8 clears at t=523 (the gate held by the mouse), court 9 at t=759,
+  the full nine-court run wins at 5780 ticks at 5/5 health, deterministic
+  to the hash.
+- **Art & sound.** The mouse is a small runner in warm gray — the gait is
+  tick arithmetic, still on the button; the squeak is the rebuild's, kept
+  small. The plate sinks under a holder, with a warm breath while the gate
+  climbs. The chomper's jaws are EX's own reading of the schedule: open on
+  the up window, half-risen and trembling on the warn, snapped shut
+  bone-white on chompDown — teeth-up reads as closed here; the law is the
+  rebuild's, the language is ours. The barred door dims its glow and its
+  iron bars sink into the sill as the gate answers. The snap is the
+  rebuild's three voices (noise, low square, falling saw); the gate answers
+  with a low stone slide and falls back with a quieter one.
+- **Copy.** The attract reads NINE COURTS — ONE HOUR, NO LIVES, with two
+  new lines (the mouse holds the button — the door answers the holding; the
+  jaws snap on a schedule — cross on the up window); the win reads ALL NINE
+  COURTS ARE CLEARED; the death card gains "THE JAWS CAME DOWN". The DEV
+  probe now carries the gate and the mouse, as it carries the lair's merge.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 203 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 220 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
@@ -359,7 +419,14 @@ npm run popexcheck     # 203 pins: boots, the rules, the fall tiers, the hour,
                        # before the merge, never-jump, the phantom drink, the
                        # merge at the threshold, the barred door, the awake
                        # kill branch and its inert pre-wake, the death
-                       # re-seep, the clone's isolation), all seven courts
+                       # re-seep, the clone's isolation), the slice-3 pins
+                       # (the nine constants, the two court shapes and the
+                       # four parse throws, the mouse's run-and-hold and the
+                       # room-edge reverses, the gate's climb/fall/catch and
+                       # the barred door both ways, the hold that carries a
+                       # corpse, the chomp window and the kill/clean/jump-
+                       # over, the warn/snap events with their room gating,
+                       # the brain clearing both courts), all nine courts
                        # winnable by the brain, the full run to won on one
                        # clock at full health, deterministic to the hash, the
                        # animation system, the determinism grep
@@ -373,15 +440,23 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 "two floors cost blood"; restoring it greens the suite. Stage 4 slice 2 adds
 its own: barring the lair's door (the `g.merged` gate removed from the exit
 check) reddens "the lair's door is barred until the merge"; restoring it
-greens the suite.
+greens the suite. Stage 4 slice 3 adds its own: un barring the mouse court's
+door (the `g.gateOpen >= CFG.GATE_OPEN` clause removed from the exit check)
+reddens "the mouse court's door is barred until the gate is up, and answers
+the hold"; restoring it greens the suite.
 
-## Honest gaps (stage 4 slice 2 of #7243)
+## Honest gaps (stage 4 slice 3 of #7243)
 
-- **Seven courts of the twelve-level run.** The shadow's lair landed with
-  stage 4 slice 2 — your own silhouette re-enacts you half a heartbeat late,
-  and the merge ends the court at the door; the spike walk and the broken span
-  landed with slice 1, and the run is winnable end to end on one clock.
-  Jaffar, the mouse and the full twelve-level court count are still ahead.
+- **Nine courts of the twelve-level run.** The mouse and the chomper landed
+  with stage 4 slice 3 — court 8 (THE PRINCESS'S MOUSE: the mouse stands on
+  the button, the gate climbs only while it does, and the barred door reads
+  its bars sinking as the gate rises) and court 9 (THE CHOMPER'S WALK: three
+  jaw-pairs on staggered phases, teeth-up reading as CLOSED in EX's own
+  visual language, the warn tremor leading every snap) — and the run is
+  winnable end to end on one clock, nine courts visited, full health. Jaffar
+  and the full twelve-level court count are still ahead; the mouse and the
+  button land their last laws (the drop-button slam, the trapdoor warn role)
+  with the level set.
   The magic mirror landed with stage 3 slice 3 (THE HALL OF GLASS: walk in,
   the far side takes you, once per court entry, the pillar barring the
   corridor behind); the room-flip chains (two rooms per court) landed with
