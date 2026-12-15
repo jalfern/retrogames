@@ -548,9 +548,136 @@ function drawWarehouse(ctx, camX, tick) {
     }
 }
 
+// #7526 — the factory floor: the run's third place, lit by its own trade.
+// Press silhouettes stand along the back wall, the overhead conveyor still
+// runs the night shift, and at the wall's foot a molten channel breathes
+// under its grating — the floor's key light is warm and low, nothing like
+// the site's cool floods (#7365) or the yard's sodium haze (#2877).
+// Original art per docs/ART.md: the cabinet's factory is data, never pixels.
+function drawFactoryFloor(ctx, camX, tick) {
+    // --- back wall: dark panel steel, seams + rivets ---
+    ctx.fillStyle = '#1d2330'
+    ctx.fillRect(0, 0, W, DEEP_TOP)
+    const woff = Math.round((camX * 0.5) % 64)
+    ctx.fillStyle = '#232a3a'
+    for (let i = -1; i < 7; i++) ctx.fillRect(i * 64 - woff, 0, 2, DEEP_TOP)
+    ctx.fillStyle = '#2a3145'
+    for (let i = -1; i < 7; i++) for (let ry = 8; ry < DEEP_TOP - 20; ry += 24) ctx.fillRect(i * 64 - woff + 4, ry, 1, 1)
+    // --- clerestory: high windows, cold night beyond, panes that have gone dark ---
+    const goff = Math.round((camX * 0.5) % 96)
+    for (let i = -1; i < 5; i++) {
+        const gx = i * 96 - goff + 12
+        if (gx < -60 || gx > W + 4) continue
+        ctx.fillStyle = '#141926'
+        ctx.fillRect(gx, 14, 56, 18)
+        ctx.fillStyle = '#33405c'
+        ctx.fillRect(gx + 2, 16, 52, 14)
+        ctx.fillStyle = '#1d2330'
+        for (let p = 0; p < 4; p++) ctx.fillRect(gx + 2 + p * 13, 16, 2, 14)   // mullions
+        if (R(Math.floor((gx + camX * 0.5) / 96) * 17 + 3) > 0.6) {
+            ctx.fillStyle = '#0e1220'
+            ctx.fillRect(gx + 28, 16, 12, 7)                                    // one pane gone dark
+        }
+    }
+    // --- pipe run across the wall's crown, on brackets ---
+    ctx.fillStyle = '#2a3145'
+    ctx.fillRect(0, 40, W, 3)
+    ctx.fillStyle = '#20263a'
+    ctx.fillRect(0, 46, W, 2)
+    const poff = Math.round((camX * 0.7) % 120)
+    ctx.fillStyle = '#39415a'
+    for (let i = -1; i < 4; i++) ctx.fillRect(i * 120 - poff + 30, 38, 3, 12)
+    // --- press silhouettes along the back: frame, crown, parked ram, flywheel ---
+    const soff = Math.round((camX * 0.7) % 180)
+    for (let i = -1; i < 3; i++) {
+        const px = i * 180 - soff + 40
+        if (px < -70 || px > W + 10) continue
+        ctx.fillStyle = '#242b3c'
+        ctx.fillRect(px, DEEP_TOP - 66, 8, 66)                 // uprights
+        ctx.fillRect(px + 44, DEEP_TOP - 66, 8, 66)
+        ctx.fillRect(px - 4, DEEP_TOP - 74, 60, 10)            // crown
+        ctx.fillStyle = '#2e3648'
+        ctx.fillRect(px + 18, DEEP_TOP - 64, 16, 26)           // ram, parked high
+        ctx.fillStyle = '#1a2030'
+        ctx.fillRect(px - 8, DEEP_TOP - 8, 68, 8)              // bed
+        ctx.fillStyle = '#2a3145'                              // flywheel: stacked-rect disc
+        ctx.fillRect(px + 56, DEEP_TOP - 40, 14, 26)
+        ctx.fillRect(px + 54, DEEP_TOP - 36, 18, 18)
+        ctx.fillStyle = '#39415a'
+        ctx.fillRect(px + 60, DEEP_TOP - 30, 6, 6)             // hub
+        ctx.fillRect(px + 56, DEEP_TOP - 28, 14, 2)            // spoke
+    }
+    // --- overhead conveyor: rail on hangers, trolleys still running (tick-driven) ---
+    ctx.fillStyle = '#1c2231'
+    ctx.fillRect(0, 58, W, 2)
+    const hoff = Math.round((camX * 0.85) % 150)
+    ctx.fillStyle = '#232a3a'
+    for (let i = -1; i < 4; i++) ctx.fillRect(i * 150 - hoff + 20, 52, 2, 6)
+    const toff = Math.round((camX * 0.85 + tick * 0.3) % 150)
+    for (let i = -1; i < 4; i++) {
+        const tx = i * 150 - toff + 60
+        if (tx < -20 || tx > W + 4) continue
+        ctx.fillStyle = '#11161f'
+        ctx.fillRect(tx, 60, 1, 12)                            // drop rod
+        ctx.fillStyle = '#3a4256'
+        ctx.fillRect(tx - 5, 72, 11, 8)                        // the trolley's load
+        ctx.fillStyle = '#4b5058'
+        ctx.fillRect(tx - 5, 72, 11, 2)
+    }
+    // --- the molten channel under its grating: the floor's key light, warm,
+    // low and slow-breathing — a pour, not a flicker ---
+    const breathe = 0.10 + 0.03 * Math.sin(tick / 47)
+    ctx.fillStyle = '#141926'
+    ctx.fillRect(0, DEEP_TOP - 14, W, 14)                      // the trench
+    ctx.fillStyle = `rgba(232,114,42,${breathe.toFixed(3)})`
+    ctx.fillRect(0, DEEP_TOP - 10, W, 9)                       // the melt itself
+    ctx.fillStyle = '#ff9a3c'
+    for (let gx = 0; gx < W; gx += 3) {
+        if (R(gx * 7 + Math.floor(camX / 3)) > 0.72) ctx.fillRect(gx, DEEP_TOP - 8, 2, 2)  // skin breaks
+    }
+    ctx.fillStyle = '#0e1220'                                  // grating bars over the glow
+    for (let gx = 0; gx < W; gx += 6) ctx.fillRect(gx, DEEP_TOP - 14, 3, 14)
+    ctx.fillStyle = '#2a3145'
+    ctx.fillRect(0, DEEP_TOP - 15, W, 1)                       // grate curb
+    const g = ctx.createRadialGradient(W / 2, DEEP_TOP - 4, 6, W / 2, DEEP_TOP - 4, 130)
+    g.addColorStop(0, `rgba(255,140,50,${(breathe * 0.9).toFixed(3)})`)
+    g.addColorStop(1, 'rgba(255,140,50,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, DEEP_TOP + 30)
+    // --- floor: worn plate concrete, plate speckle, a faded amber aisle line,
+    // oil stains seeded along the band ---
+    ctx.fillStyle = '#3a3d44'
+    ctx.fillRect(0, DEEP_TOP, W, H - DEEP_TOP)
+    ctx.fillStyle = '#2e3138'
+    ctx.fillRect(0, DEEP_TOP, W, 2)
+    const joff = Math.round(camX % 110)
+    ctx.fillStyle = '#33363c'
+    for (let i = -1; i < 5; i++) ctx.fillRect(i * 110 - joff, DEEP_TOP, 2, H - DEEP_TOP)
+    for (let gy = DEEP_TOP + 5; gy < H; gy += 5) {
+        for (let gx = 0; gx < W; gx += 5) {
+            const wx = Math.floor((gx + camX) / 5)
+            if (R(wx * 41 + gy * 13) > 0.9) { ctx.fillStyle = '#484c54'; ctx.fillRect(gx, gy, 2, 1) }
+        }
+    }
+    const aoff = Math.round(camX % 26)
+    ctx.fillStyle = 'rgba(184,134,46,0.4)'
+    for (let i = -1; i < 14; i++) ctx.fillRect(i * 26 - aoff, DEEP_TOP + 38, 16, 2)
+    for (let i = 0; i < 5; i++) {
+        const wx = i * 210 + 90
+        const sx = Math.round(wx - camX)
+        if (sx < -20 || sx > W + 20) continue
+        const ry = DEEP_TOP + 14 + Math.floor(R(i * 53 + 11) * 50)
+        ctx.fillStyle = 'rgba(16,18,24,0.5)'
+        ctx.fillRect(sx - 8, ry, 16, 3)
+        ctx.fillRect(sx - 5, ry + 3, 10, 2)
+        ctx.fillRect(sx - 10, ry + 1, 3, 1)
+    }
+}
+
 export function drawBackground(ctx, camX, _tick, stage = 1) {
     if (stage === 2) { drawConstructionSite(ctx, camX, _tick); return }   // #7365 item 1: the site
-    if (stage === 3) { drawWarehouse(ctx, camX, _tick); return }          // the hideout yard
+    if (stage === 3) { drawFactoryFloor(ctx, camX, _tick); return }       // #7526: the factory floor
+    if (stage === 4) { drawWarehouse(ctx, camX, _tick); return }          // the hideout yard
     sky(ctx)
     houses(ctx, camX)
     pylons(ctx, camX)
@@ -800,6 +927,20 @@ export function drawProp(ctx, p, camX, tick = 0) {
         ctx.fillRect(sx - 3, p.y - 5, 6, 1)
         ctx.fillStyle = '#7d3d10'                       // shaded base edge
         ctx.fillRect(sx - 5, p.y - 1, 10, 1)
+    } else if (p.kind === 'scrap') {
+        // #7526: the factory's own dressing — a pile of offcuts, slivers
+        // leaning each way with one bright edge apiece
+        drawShadow(ctx, sx + castPx(p.x), p.y + 1, 13, 0.3)
+        ctx.fillStyle = '#3a4048'
+        ctx.fillRect(sx - 10, p.y - 5, 20, 5)
+        ctx.fillStyle = '#4b5058'
+        ctx.fillRect(sx - 8, p.y - 8, 5, 3)
+        ctx.fillRect(sx + 1, p.y - 9, 6, 4)
+        ctx.fillStyle = '#6a7078'
+        ctx.fillRect(sx - 8, p.y - 8, 5, 1)
+        ctx.fillRect(sx + 1, p.y - 9, 6, 1)
+        ctx.fillStyle = '#22262b'
+        ctx.fillRect(sx - 10, p.y - 1, 20, 1)
     } else {
         // #7189: hydrant grounds itself with the same as the bin
         drawShadow(ctx, sx, p.y + 1, 10, 0.30)
@@ -869,6 +1010,54 @@ function drawGirder(ctx, x, y, sx, bar) {
     }
 }
 
+// #7526 — the factory floor's SOLID: a pedestal press. Same three-hit story
+// as the barrel/crate/girder, told in cast iron, a parked ram and one
+// hazard stripe the night shift has worn half away.
+function drawPress(ctx, x, y, sx, bar) {
+    drawShadow(ctx, sx + castPx(bar.x), y + 1, 15, 0.35)
+    ctx.fillStyle = '#2b2f36'                       // base plinth
+    ctx.fillRect(x - 9, y - 6, 18, 6)
+    ctx.fillStyle = '#3a4048'                       // column
+    ctx.fillRect(x - 3, y - 24, 6, 18)
+    ctx.fillStyle = '#4b5058'
+    ctx.fillRect(x - 3, y - 24, 2, 18)              // lit edge
+    ctx.fillStyle = '#22262b'
+    ctx.fillRect(x + 1, y - 24, 2, 18)              // shadow edge
+    ctx.fillStyle = '#33383f'                       // crown / cross-arm
+    ctx.fillRect(x - 8, y - 28, 16, 5)
+    ctx.fillStyle = '#4b5058'
+    ctx.fillRect(x - 8, y - 28, 16, 1)
+    ctx.fillStyle = '#1a1d22'                       // ram, parked on the anvil
+    ctx.fillRect(x - 2, y - 23, 4, 12)
+    ctx.fillStyle = '#555c66'                       // anvil block
+    ctx.fillRect(x - 6, y - 11, 12, 5)
+    ctx.fillStyle = '#b8862e'                       // hazard stripe, half worn
+    ctx.fillRect(x - 9, y - 5, 11, 2)
+    ctx.fillStyle = '#1d1a12'
+    ctx.fillRect(x - 7, y - 4, 2, 1); ctx.fillRect(x - 3, y - 4, 2, 1)
+    ctx.fillStyle = '#33383f'                       // flywheel at the side
+    ctx.fillRect(x + 6, y - 20, 8, 12)
+    ctx.fillRect(x + 8, y - 22, 4, 16)
+    ctx.fillStyle = '#4b5058'
+    ctx.fillRect(x + 8, y - 17, 4, 6)
+    ctx.fillStyle = '#22262b'
+    ctx.fillRect(x + 9, y - 15, 2, 2)               // hub
+    if (bar.hp <= 2) {                              // chipped + scorched
+        ctx.fillStyle = '#14161a'
+        ctx.fillRect(x - 8, y - 26, 4, 2)           // crown chipped
+        ctx.fillRect(x + 2, y - 14, 2, 5)           // column scored
+        ctx.fillStyle = '#1d1a12'
+        ctx.fillRect(x + 2, y - 5, 6, 2)            // stripe flaked away
+    }
+    if (bar.hp <= 1) {
+        ctx.fillStyle = '#14161a'
+        ctx.fillRect(x - 8, y - 28, 5, 2)           // crown cracked
+        ctx.fillRect(x - 6, y - 26, 1, 3)
+        ctx.fillRect(x + 6, y - 22, 5, 2)           // flywheel knocked askew
+        ctx.fillRect(x + 12, y - 9, 4, 1)           // a shard on the floor
+    }
+}
+
 function drawOilDrum(ctx, x, y, sx, bar) {
     drawShadow(ctx, sx + castPx(bar.x), y + 1, 15, 0.35)
     ctx.fillStyle = '#31465a'                       // drum body, blue-steel
@@ -916,6 +1105,15 @@ export const PROPS_SITE = [
     { x: 545, y: DEEP_BOT + 9, kind: 'pallet' },
     { x: 640, y: DEEP_BOT + 6, kind: 'cone' },
     { x: 820, y: DEEP_BOT + 7, kind: 'drum', leak: true },
+]
+
+// #7526 — the factory floor's foreground dressing: a scrap pile of offcuts,
+// a pallet of castings, one drum that has seen better days. Decor only (the
+// barrels array holds the SOLID presses); drawn nearer than the fight band.
+export const PROPS_FACTORY = [
+    { x: 230, y: DEEP_BOT + 7, kind: 'scrap' },
+    { x: 560, y: DEEP_BOT + 9, kind: 'pallet' },
+    { x: 850, y: DEEP_BOT + 7, kind: 'drum' },
 ]
 
 // Marian — tied to the yard post all stage 2 (#2807: "Marian's rescue
@@ -1081,6 +1279,7 @@ export function drawBarrel(ctx, bar, camX) {
     const y = Math.round(bar.y)
     if (bar.kind === 'crate') return drawCrate(ctx, x, y, sx, bar)
     if (bar.kind === 'girder') return drawGirder(ctx, x, y, sx, bar)   // #7365: the site's steel
+    if (bar.kind === 'press') return drawPress(ctx, x, y, sx, bar)     // #7526: the factory's iron
     if (bar.kind === 'drum') return drawOilDrum(ctx, x, y, sx, bar)
     drawShadow(ctx, sx, y + 1, 15, 0.35)
     ctx.fillStyle = '#7a4a26'
@@ -1180,6 +1379,11 @@ const PAL = {
     // trousers, yellow hard hat — the one palette the site hasn't worn, so
     // the man who can stop the pour reads at a glance.
     foreman: { head: '#c98d5e', body: '#2e3a52', trim: '#1e2738', legs: '#3a3529', shoes: '#20242c', band: '#e8b83a' },
+    // #7526 the factory's closer: VANCE the machinist. Charcoal coveralls,
+    // amber brass-band, goggles pushed up on the brow instead of a hat — the
+    // one palette the floor's night shift hasn't worn, so the man who signs
+    // the work orders reads at a glance.
+    vance: { head: '#c98d5e', body: '#3a3f47', trim: '#23262c', legs: '#2b2e35', shoes: '#191b20', band: '#e8912a' },
 }
 
 // #7179 QA art pass: hex tint helper — a 1px highlight/shadow strip turns the
@@ -1339,6 +1543,14 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(-5 + hx, -33 + bob, 10, 2, pal.band)
         R(-4 + hx, -31 + bob, 8, 2, pal.band)
         R(2 + hx, -30 + bob, 5, 1, '#b8902a')
+        R(-3 + hx, -24 + bob, 6, 2, '#8a8a86')
+    }
+    if (pal === PAL.vance) {     // #7526: goggles pushed up on the brow (strap, two
+        R(-5 + hx, -31 + bob, 10, 1, '#1a1208')                       // amber lenses) + stubble
+        R(-4 + hx, -30 + bob, 3, 2, '#2a2118')
+        R(1 + hx, -30 + bob, 3, 2, '#2a2118')
+        R(-3 + hx, -30 + bob, 2, 1, pal.band)
+        R(2 + hx, -30 + bob, 2, 1, pal.band)
         R(-3 + hx, -24 + bob, 6, 2, '#8a8a86')
     }
     R(2 + hx, -27 + bob, 1, 1, '#1a1208') // eye toward the fight
@@ -1628,7 +1840,7 @@ export function drawEnemy(ctx, e, camX) {
     const sx = Math.round(e.x - camX)
     if (sx < -50 || sx > W + 50) return
     const sy = Math.round(e.y)
-    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15 }[e.kind]
+    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17 }[e.kind]
     let pose = 'walk'
     if (e.state === 'idle') pose = 'idle'
     else if (e.state === 'windup') pose = 'windup'
@@ -1853,7 +2065,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // be invisible — the fight's length was a guess; now it is a read. Juice
     // only in feel, truth only in substance: it reads gs.enemies, never gs.r.
     if (playing) {
-        const boss = gs.enemies.find((e) => (e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman') && e.state !== 'dying')
+        const boss = gs.enemies.find((e) => (e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' || e.kind === 'vance') && e.state !== 'dying')
         if (boss) {
             const maxHp = ENEMY_DEF[boss.kind].hp
             label(ctx, 'BOSS', 108, 34, '#ff9a7a', 1)
@@ -1923,8 +2135,8 @@ export function drawBanner(ctx, gs) {
             labelOut(ctx, 'STAGE CLEAR!', 96, 78, '#ffd98a', 2)
             labelOut(ctx, 'BONUS 500', 118, 106, '#fff', 1)
             // #7365: the road says where it goes next — site after street,
-            // hideout after site.
-            const to = gs.stage === 2 ? 'TO THE HIDEOUT' : 'TO THE BUILDING SITE'
+            // factory after site, hideout after factory (#7526).
+            const to = gs.stage === 3 ? 'TO THE HIDEOUT' : gs.stage === 2 ? 'TO THE FACTORY FLOOR' : 'TO THE BUILDING SITE'
             labelOut(ctx, to, Math.round((W - textWidth(to, 1)) / 2), 122, '#ff9a7a', 1)
         }
     } else if (gs.mode === 'gameover') {
@@ -1933,20 +2145,24 @@ export function drawBanner(ctx, gs) {
         // #2825 item 4: the boss wave announces itself before the exchange —
         // and #7354 puts that announcement on EVERY stage now: the
         // lieutenant in the yard, the champion on the street, the foreman
-        // (#7365) on the site.
+        // (#7365) on the site, the machinist (#7526) on the factory floor.
         const chief = gs.enemies.some((e) => e.kind === 'chief')
         const foreman = gs.enemies.some((e) => e.kind === 'foreman')
-        labelOut(ctx, foreman ? 'MACK' : chief ? 'KANE' : 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
-        labelOut(ctx, foreman ? 'THE FOREMAN' : chief ? 'THE CHAMPION' : 'THE LIEUTENANT', foreman ? 92 : chief ? 90 : 96, 108, '#fff', 1)
+        const vance = gs.enemies.some((e) => e.kind === 'vance')
+        labelOut(ctx, vance ? 'VANCE' : foreman ? 'MACK' : chief ? 'KANE' : 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
+        labelOut(ctx, vance ? 'THE MACHINIST' : foreman ? 'THE FOREMAN' : chief ? 'THE CHAMPION' : 'THE LIEUTENANT', vance ? 90 : foreman ? 92 : chief ? 90 : 96, 108, '#fff', 1)
     } else if (gs.mode === 'play' && gs.bannerKind === 'stage2' && gs.banner > 0 && (gs.banner > 20 || gs.banner % 6 < 4)) {
         // #7365: each stage names itself on the way in — the site announces
-        // its cold light, the yard its ropes.
+        // its cold light, the floor its molten glow, the yard its ropes.
         labelOut(ctx, 'STAGE 2', 116, 78, '#cfe0f0', 2)
         labelOut(ctx, 'THE BUILDING SITE', 96, 108, '#fff', 1)
     } else if (gs.mode === 'play' && gs.bannerKind === 'stage3' && gs.banner > 0 && (gs.banner > 20 || gs.banner % 6 < 4)) {
-        labelOut(ctx, 'STAGE 3', 116, 78, '#ff9a7a', 2)
+        labelOut(ctx, 'STAGE 3', 116, 78, '#ff9a3c', 2)
+        labelOut(ctx, 'THE FACTORY FLOOR', 96, 108, '#fff', 1)
+    } else if (gs.mode === 'play' && gs.bannerKind === 'stage4' && gs.banner > 0 && (gs.banner > 20 || gs.banner % 6 < 4)) {
+        labelOut(ctx, 'STAGE 4', 116, 78, '#ff9a7a', 2)
         labelOut(ctx, 'THE HIDEOUT', 102, 108, '#fff', 1)
-    } else if (gs.mode === 'play' && gs.bannerKind === 'stage3' && rescueReady(gs) && gs.tick % 40 < 28) {
+    } else if (gs.mode === 'play' && gs.bannerKind === 'stage4' && rescueReady(gs) && gs.tick % 40 < 28) {
         labelOut(ctx, 'CUT HER LOOSE!', 96, 84, '#ff9ec0', 1)
     }
 }
