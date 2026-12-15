@@ -16,6 +16,17 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   lateral travel is `lean × TURN × grip` — a bike that is not moving does not
   turn, and the road's curve shoves you outward (`curve × CENTRIFUGAL × grip²`).
   The sprite banks with the lean (rotate + shoulder/helmet/bar offset).
+- **The wrong-way lane** (#7486, oncoming traffic): the original's two-way
+  weave — a slice of the pinned schedule rides the loop BACKWARDS, cars coming
+  AT you on the wrong side. The slice is a law of the schedule, not a draw:
+  every fifth car (index % 5 === 2) is wrong-way, so the rng stream — and the
+  pinned cars — stay verbatim. The wrong-way band [1600, 2800] is slower than
+  the with-flow band: the closing speed is already head-on (you + it). Contact
+  costs exactly what a rear-end costs — the crash economy is symmetric. The
+  autopilot reads wrong-way cars from 4600 units out and panics earlier; the
+  eight-seed winnable proof arbitrates the knobs. Art: wrong-way cars carry
+  head-light glow instead of tail-light glow — the same boxy tourer, facing
+  the other way.
 - **Rider pose frames** (#7486 gap 4, ART.md bar 2): `drawBike` quantizes
   speed into three tuck frames — upright, half-tuck, full-tuck — plus an
   asymmetric load frame under hard lean: inside shoulder drops, inside arm
@@ -44,7 +55,8 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   traversability arbiter for every character.
 - `src/games/LeanMachine/art.js` — the look: a dusk-violet pseudo-3D ribbon
   (segment projection, painter's far→near), banded low sun, magenta rumble
-  strips, dashed cyan lane light, boxy tourer traffic with tail-light glow,
+  strips, dashed cyan lane light, boxy tourer traffic — tail-light glow going
+  with the flow, head-light glow for the wrong-way slice coming AT you —
   gate pylons, and the banked rider silhouette seen from behind — including
   the wipeout tumble (sparks, flail, hop) and its recovery ease-back. All
   generated in code; RETRO bar (docs/ART.md).
@@ -67,12 +79,14 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   counter once and sounds a crisp 1320 Hz tick. A notch is not a shift: the
   box changes gear inside a band, the bar ticks on the edge. The counter rides
   in the state hash like the rest of the box.
-- `scripts/leanmachinecheck.mjs` — 76 laws + 9 mutants, Node-only: frame and
+- `scripts/leanmachinecheck.mjs` — 80 laws + 11 mutants, Node-only: frame and
   loop laws, road determinism (same seed verbatim, different seed diverges,
   curve cap, clean seam), the per-stage re-cut (stage-1 pin, cap + seam on
   every stage, hop identity, distinct characters), the lean contract (early travel follows the ANGLE,
   full-lean travel, exact left/right mirror, settle), literal throttle/brake/
-  coast rates, off-road drag, the pinned traffic schedule, the crash economy
+  coast rates, off-road drag, the pinned traffic schedule, the wrong-way lane
+  (pinned slice, both directions, symmetric head-on crash, stage-2 re-pin),
+  the crash economy
   (floor, mercy, mercy expiry), the wipeout (48-tick tumble, steering refused
   mid-tumble, recovery beat), the gate timer (+12s tick-exact), the gearbox
   (first-gear start, four-gear climb, band-position revs, three-gear fall,
@@ -83,15 +97,13 @@ code to that bar — our own rider, our own road, our own gates. The verb is
 ## Verify
 
 ```bash
-npm run leanmachinecheck          # 76 laws, Node-only
-npm run leanmachinecheck -- --mutate   # the 9 mutants must die (clean tree first)
+npm run leanmachinecheck          # 80 laws, Node-only
+npm run leanmachinecheck -- --mutate   # the 11 mutants must die (clean tree first)
 npm run lint:leanmachine          # scoped lint gate
 CONTRACT_ONLY=lean-machine npm run contractcheck
 ```
 
 ## Honest gaps (the remaining laws — one playable slice each)
 
-1. **Oncoming traffic** — the road is one-way; the original's two-way weave
-   (cars coming AT you on the wrong side) is missing.
-2. **Hills and crests** — the road is flat: curves only. Elevation changes
+1. **Hills and crests** — the road is flat: curves only. Elevation changes
    (the jump-crest read, the compression in the dips) are not in the strip.

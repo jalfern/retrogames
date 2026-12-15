@@ -222,17 +222,32 @@ export function paintWorld(ctx, s, tick) {
                 // cabin
                 ctx.fillStyle = '#141021'
                 ctx.fillRect(cx - cw * 0.62, cy - ch * 0.95, cw * 1.24, ch * 0.42)
-                // tail lights
-                ctx.fillStyle = '#ff2233'
-                const tl = Math.max(1.5, cw * 0.22)
-                ctx.fillRect(cx - cw * 0.92, cy - ch * 0.42, tl, tl * 0.6)
-                ctx.fillRect(cx + cw * 0.92 - tl, cy - ch * 0.42, tl, tl * 0.6)
-                if (cw > 8) {
-                    ctx.globalAlpha = 0.35
+                // tail lights — or, riding the wrong way AT us, head lights
+                // (#7486: the same boxy tourer, facing the other way)
+                if (car.oncoming) {
+                    ctx.fillStyle = '#ffe9a8'
+                    const hl = Math.max(1.5, cw * 0.22)
+                    ctx.fillRect(cx - cw * 0.92, cy - ch * 0.42, hl, hl * 0.6)
+                    ctx.fillRect(cx + cw * 0.92 - hl, cy - ch * 0.42, hl, hl * 0.6)
+                    if (cw > 8) {
+                        ctx.globalAlpha = 0.3
+                        ctx.fillStyle = '#ffe9a8'
+                        ctx.fillRect(cx - cw * 1.05, cy - ch * 0.5, hl * 1.6, ch * 0.2)
+                        ctx.fillRect(cx + cw * 0.65, cy - ch * 0.5, hl * 1.6, ch * 0.2)
+                        ctx.globalAlpha = 1
+                    }
+                } else {
                     ctx.fillStyle = '#ff2233'
-                    ctx.fillRect(cx - cw * 1.05, cy - ch * 0.5, tl * 1.6, ch * 0.2)
-                    ctx.fillRect(cx + cw * 0.65, cy - ch * 0.5, tl * 1.6, ch * 0.2)
-                    ctx.globalAlpha = 1
+                    const tl = Math.max(1.5, cw * 0.22)
+                    ctx.fillRect(cx - cw * 0.92, cy - ch * 0.42, tl, tl * 0.6)
+                    ctx.fillRect(cx + cw * 0.92 - tl, cy - ch * 0.42, tl, tl * 0.6)
+                    if (cw > 8) {
+                        ctx.globalAlpha = 0.35
+                        ctx.fillStyle = '#ff2233'
+                        ctx.fillRect(cx - cw * 1.05, cy - ch * 0.5, tl * 1.6, ch * 0.2)
+                        ctx.fillRect(cx + cw * 0.65, cy - ch * 0.5, tl * 1.6, ch * 0.2)
+                        ctx.globalAlpha = 1
+                    }
                 }
             }
         }

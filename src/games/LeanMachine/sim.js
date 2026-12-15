@@ -2,11 +2,12 @@
 // Deterministic: every random the sim consumes comes from the seed, and the
 // state is JSON-copyable. The laws (the issue body is the spec): the lean IS
 // the steering — lean angle drives lateral travel and the sprite banks with
-// it; throttle/brake; traffic is a pinned, deterministic schedule; checkpoint
-// gates extend the countdown; the clock at zero ends the run. Stages ride the
-// ramp — every 600 segments the traffic re-pins denser and faster AND the road
-// re-cuts with the stage's own curve personality (#7486 gap 1). All content
-// ours — our rider, our road, our gates.
+// it; throttle/brake; traffic is a pinned, deterministic schedule — and a
+// slice of it rides the WRONG WAY, cars coming AT you (#7486, oncoming
+// traffic); checkpoint gates extend the countdown; the clock at zero ends the
+// run. Stages ride the ramp — every 600 segments the traffic re-pins denser
+// and faster AND the road re-cuts with the stage's own curve personality
+// (#7486 gap 1). All content ours — our rider, our road, our gates.
 // Verify with `npm run leanmachinecheck` (Node, no browser).
 
 export const W = 640
@@ -39,6 +40,20 @@ const CAR_SPEED_MAX = 3800
 const LANES = [-0.62, -0.22, 0.22, 0.62]
 const HIT_DZ = 260 // world units of overlap that counts as contact
 const HIT_DX = 0.3 // road-widths of lateral overlap that counts as contact
+
+// ---- the wrong-way lane (#7486, oncoming traffic) ---------------------------
+// The original's two-way weave: a slice of the pinned schedule rides the loop
+// BACKWARDS — cars coming AT you on the wrong side. The slice is a law of the
+// schedule, not a draw (every fifth car, from index 2): the rng stream is
+// untouched, so the pinned cars stay verbatim, and the rhythm is learnable.
+// The wrong-way band is slower than the with-flow band — the closing speed is
+// already head-on (you + it), and the eight-seed winnable proof arbitrates
+// every knob below.
+const ONCOMING_EVERY = 5
+const ONCOMING_START = 2
+const ONCOMING_SPEED_MIN = 1600
+const ONCOMING_SPEED_MAX = 2800
+const ONCOMING_SEE = 4600 // the autopilot reads wrong-way cars from here — a head-on has no rear-end margin
 
 // ---- the clock and the gates ----------------------------------------------
 export const TIME_START = 30 // seconds on the clock at the start
@@ -141,6 +156,8 @@ export function makeRoad(seed, stage = 1) {
 
 // The pinned schedule, per stage: stage 1 is the slice-1 schedule verbatim
 // (the stage salt is 0 at stage 1), later stages re-pin it denser and faster.
+// The wrong-way slice is a law of the schedule, not a draw — no extra rng —
+// so the pinned cars stay verbatim and only their DIRECTION is new (#7486).
 function makeCars(seed, stage = 1) {
     const rng = mulberry32((seed ^ (0x9E3779B9 + Math.imul(stage - 1, 0x85EBCA6B))) >>> 0)
     const count = Math.min(CAR_COUNT + (stage - 1) * STAGE_DENSITY, STAGE_DENSITY_CAP)
@@ -148,11 +165,15 @@ function makeCars(seed, stage = 1) {
     const cars = []
     for (let i = 0; i < count; i++) {
         const dist = Math.floor((i + 0.35 + rng() * 0.3) * (LOOP / count))
+        const oncoming = i % ONCOMING_EVERY === ONCOMING_START
         cars.push({
             dist,
             x: LANES[Math.floor(rng() * 4)] + (rng() - 0.5) * 0.12,
-            speed: CAR_SPEED_MIN + shift + Math.floor(rng() * (CAR_SPEED_MAX - CAR_SPEED_MIN)),
+            speed: oncoming
+                ? ONCOMING_SPEED_MIN + Math.floor(rng() * (ONCOMING_SPEED_MAX - ONCOMING_SPEED_MIN))
+                : CAR_SPEED_MIN + shift + Math.floor(rng() * (CAR_SPEED_MAX - CAR_SPEED_MIN)),
             kind: Math.floor(rng() * 3),
+            oncoming,
             ahead: dist < LOOP / 2, // relZ(pos=0, dist) > 0
         })
     }
@@ -284,8 +305,12 @@ export function step(s, pad) {
     }
 
     // -- traffic: the pinned schedule moves, contact costs speed ----------------
+    // With-flow cars advance; the wrong-way slice rides the loop BACKWARDS —
+    // the closing speed is head-on (you + it), which is the whole point (#7486).
     for (const car of s.cars) {
-        car.dist = (car.dist + car.speed * DT) % LOOP
+        car.dist = car.oncoming
+            ? ((car.dist - car.speed * DT) % LOOP + LOOP) % LOOP
+            : (car.dist + car.speed * DT) % LOOP
         const rel = relZ(s.pos, car.dist)
         const ahead = rel > 0
         if (car.ahead && !ahead) {
@@ -331,9 +356,12 @@ export function plan(s) {
     let panic = false
     for (const car of s.cars) {
         const rel = relZ(s.pos, car.dist)
-        if (rel > 40 && rel < 3200 && Math.abs(car.x - s.x) < 1.6) {
-            threats.push({ rel, x: car.x })
-            if (rel < 900 && Math.abs(car.x - s.x) < 0.5) panic = true
+        // a wrong-way car closes at you + it — the autopilot reads it from
+        // further out, and panics earlier: a head-on has no rear-end margin
+        const horizon = car.oncoming ? ONCOMING_SEE : 3200
+        if (rel > 40 && rel < horizon && Math.abs(car.x - s.x) < 1.6) {
+            threats.push({ rel, x: car.x, oncoming: car.oncoming })
+            if (rel < (car.oncoming ? 1300 : 900) && Math.abs(car.x - s.x) < 0.5) panic = true
         }
     }
     // gap choice: sweep candidate lines and keep the one whose worst
@@ -348,6 +376,9 @@ export function plan(s) {
             let m = Infinity
             for (const t of threats) {
                 let d = Math.abs(cx - t.x) - 0.42 + (t.rel < 1200 ? 0 : 0.3)
+                // a wrong-way car wants a wider berth — it arrives in a
+                // fraction of the time a with-flow threat takes
+                if (t.oncoming) d -= 0.25
                 // crossing penalty: reaching cx by passing through the
                 // NEAREST threat's lane is not a gap, it is a head-on
                 if (t === nearest && (t.x - s.x) * (cx - t.x) > 0) d -= 0.8
@@ -386,6 +417,7 @@ export function stateHash(s) {
     h = Math.imul(h ^ (s.phase === 'over' ? 31 : 17), 0x01000193)
     for (const car of s.cars) {
         put(car.dist); put(car.x); put(car.speed); put(car.ahead ? 1 : 0)
+        put(car.oncoming ? 1 : 0) // the direction is gameplay: it decides where the car goes next
     }
     return h >>> 0
 }
