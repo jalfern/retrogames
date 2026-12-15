@@ -209,7 +209,7 @@ export const GRAB_EDGE = {
 }
 export const GRAB_MAX_AIM = 0.9            // rad: the correction cap — grammar survives
 export const GRAB_RAMP = 0.25             // s: grip tightens, nothing snaps
-const GRAB_Y = 0.035                     // deck-top edge height, rig space
+const GRAB_Y = 0.016                     // deck-top edge height, rig space (#7800 item 3: the street deck's top)
 const DECK_EDGE_Z = 0.103               // half-width of the real deck
 const TORSO_AT = [0, 0.17625, -0.02875] // torso origin in root space (GLB rest)
 const ARM_AT = [0.0999, 0.1115, 0.0115] // arm origin in torso space (|x| side)
@@ -362,31 +362,47 @@ export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push 
 }
 
 // ── the real board ─────────────────────────────────────────────────────────
-// Popsicle outline; deck top at +y, tip curl, dished concave, grip slab,
-// trucks, wheels. Shares rig.mats so the shop keeps painting it.
-function deckGeometry(len, halfW, thick, { dished = 0, gripInset = 0 } = {}) {
+// #7800 item 3 — a STREET deck at street proportions, sized against the
+// rider's stance: 0.80 m over 0.206 m (Jon's numbers — a real street deck),
+// 16 mm of ply under 5 mm of grip, a 48 mm kick over the last 120 mm (a
+// popsicle's curl, not the old 135 mm banana), an 8 mm concave, trucks at
+// ±0.245 with baseplates, hangers and kingpins, 56 mm urethane on a 192 mm
+// hanger — wheel bottoms at −0.120, the rig's own ground line, so the board
+// KISSES the concrete instead of sinking 3 cm into it. The underside carries
+// a real graphic (roundel + bands, tinted by the shop's paint through
+// mats.art) where a stripe used to be. Shares rig.mats so the shop keeps
+// painting it. BOARD exports the numbers so grindcheck can law them.
+export const BOARD = {
+    len: 0.80, halfW: 0.103, thick: 0.016, dished: 0.008,
+    kick: 0.048, kickAt: 0.70,                 // kick rise + where it starts (fraction of half-length)
+    gripLen: 0.74, gripHalfW: 0.094, gripThick: 0.005,
+    truckX: 0.245, axleZ: 0.096,
+    wheelR: 0.028, wheelW: 0.030, wheelY: -0.092,   // bottom = wheelY - wheelR = -0.120
+}
+
+function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70 } = {}) {
     const hl = len / 2
     const s = new THREE.Shape()
-    const tipW = halfW, waist = halfW * (gripInset ? 0.9 : 0.9)
+    const tipW = halfW, waist = halfW * 0.9
     s.moveTo(hl, 0)
     s.bezierCurveTo(hl - 0.05, tipW * 0.82, hl * 0.55, waist, 0, waist * 1.02)
     s.bezierCurveTo(-hl * 0.55, waist, -hl + 0.05, tipW * 0.82, -hl, 0)
     s.bezierCurveTo(-hl + 0.05, -tipW * 0.82, -hl * 0.55, -waist, 0, -waist * 1.02)
     s.bezierCurveTo(hl * 0.55, -waist, hl - 0.05, -tipW * 0.82, hl, 0)
     const geo = new THREE.ExtrudeGeometry(s, {
-        depth: thick, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 12,
+        depth: thick, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 12,
     })
     geo.rotateX(-Math.PI / 2)
     geo.translate(0, -thick / 2, 0)
     geo.computeVertexNormals()
     const pos = geo.attributes.position
     const nrm = geo.attributes.normal
-    const KICK_AT = hl * 0.68, KICK_SPAN = hl - KICK_AT
+    const KICK_AT = hl * kickAt, KICK_SPAN = hl - KICK_AT
     for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
         const ax = Math.abs(x)
         const q = Math.max(0, (ax - KICK_AT) / KICK_SPAN)
-        let dy = 0.135 * q * q                       // nose/tail kick
+        let dy = kick * q * q                          // nose/tail kick — a street curl
         if (dished && nrm.getY(i) > 0.7 && q < 0.5) { // concave, top faces, midship
             const zz = Math.min(1, Math.abs(z) / halfW)
             dy -= dished * (1 - zz * zz)
@@ -407,25 +423,29 @@ export function buildRealBoard(rig) {
     }
     rig.wheels.length = 0
     rig.trucks = []
-    const top = 0.026
-    const deckMesh = new THREE.Mesh(deckGeometry(0.80, 0.103, 0.052, { dished: 0.011 }), mats.deck)
+    const B = BOARD
+    const deckMesh = new THREE.Mesh(deckGeometry(B.len, B.halfW, B.thick, { dished: B.dished, kick: B.kick, kickAt: B.kickAt }), mats.deck)
     deckMesh.castShadow = true
     deck.add(deckMesh)
     // grip slab — sits on the deck's (dished) top and follows the kicks
-    const gripGeo = deckGeometry(0.72, 0.093, 0.014, {})
+    const gripGeo = deckGeometry(B.gripLen, B.gripHalfW, B.gripThick, { kick: B.kick * 0.8, kickAt: B.kickAt })
     const gpos = gripGeo.attributes.position
-    for (let i = 0; i < gpos.count; i++) gpos.setY(i, gpos.getY(i) + top + 0.006 + 0.007)
+    for (let i2 = 0; i2 < gpos.count; i2++) gpos.setY(i2, gpos.getY(i2) + B.thick / 2 + B.gripThick / 2 + 0.001)
     gripGeo.computeVertexNormals()
     const gripMesh = new THREE.Mesh(gripGeo, mats.grip)
     deck.add(gripMesh)
-    // underside graphic stripe (the shop's glow rides it via applyDeck)
+    // underside graphic — a roundel and two bands where a stripe used to be;
+    // the shop's paint tints it through mats.art (applyDeck owns that material)
     if (!mats.art) mats.art = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, emissive: 0x000000 })
-    const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 0.006, 0.052),
-        mats.art,
-    )
-    stripe.position.y = -top - 0.006
-    deck.add(stripe)
+    const gy = -B.thick / 2 - 0.0015
+    const roundel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.002, 20), mats.art)
+    roundel.position.set(0.13, gy, 0)
+    deck.add(roundel)
+    for (const [bx, bl] of [[-0.17, 0.30], [-0.30, 0.14]]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(bl, 0.002, 0.052), mats.art)
+        band.position.set(bx, gy, 0)
+        deck.add(band)
+    }
     const wheelGroup = []
     for (const sx of [-1, 1]) {
         // #4956 slice 117: one pivot per truck, parked AT THE DECK ORIGIN.
@@ -438,25 +458,26 @@ export function buildRealBoard(rig) {
         const pivot = new THREE.Group()
         deck.add(pivot)
         rig.trucks.push({ pivot, sx })
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.014, 0.15), mats.truck || (mats.truck = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 })))
-        plate.position.set(sx * 0.245, -top - 0.012, 0)
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.006, 0.135), mats.truck || (mats.truck = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 })))
+        plate.position.set(sx * B.truckX, -B.thick / 2 - 0.003, 0)
         plate.castShadow = true
         pivot.add(plate)
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10), mats.truck)
-        post.position.set(sx * 0.245, -top - 0.043, 0)
-        pivot.add(post)
-        const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.20, 10), mats.truck)
+        const kingpin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.028, 8), mats.truck)
+        kingpin.position.set(sx * (B.truckX - 0.022), -B.thick / 2 - 0.016, 0)
+        kingpin.rotation.z = sx * 0.5
+        pivot.add(kingpin)
+        const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.185, 10), mats.truck)
         hangar.rotation.x = Math.PI / 2
-        hangar.position.set(sx * 0.245, -0.09, 0)
+        hangar.position.set(sx * B.truckX, B.wheelY, 0)
         pivot.add(hangar)
         for (const sz of [-1, 1]) {
-            const w = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.055, 16), mats.wheel)
+            const w = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR, B.wheelR, B.wheelW, 16), mats.wheel)
             w.rotation.x = Math.PI / 2                    // spin contract: rotation.y = roll (art.js poseSkater)
-            w.position.set(sx * 0.245, -0.09, sz * 0.105)
+            w.position.set(sx * B.truckX, B.wheelY, sz * B.axleZ)
             w.castShadow = true
             pivot.add(w)
             wheelGroup.push(w)
-            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.058, 10), mats.truck)
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, B.wheelW + 0.004, 8), mats.truck)
             cap.rotation.x = Math.PI / 2
             cap.position.copy(w.position)
             pivot.add(cap)
