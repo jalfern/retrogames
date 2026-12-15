@@ -3,5 +3,21 @@
   { "game": "Ultima II", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
   { "game": "Ultima III", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
   { "game": "Ultima IV", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
-  { "game": "Ultima V", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" }
+  { "game": "Ultima V", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
+  { "game": "King's Quest", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
+  { "game": "Zork I", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
+  { "game": "Zork II", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
+  { "game": "Zork III", "state": "settled", "reason": "emulated original; only the wrapper can be polished", "date": "2026-12-14" },
+  { "game": "Weakness Wheel", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Capsule Chain", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Blue Blur", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "The Era Hop", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "The Smiley Wall", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Save the Families", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Lean Machine", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Crater Hop", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Sandstorm Sortie", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Toybox GP", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "Chain Reaction", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" },
+  { "game": "The Autobattle", "state": "paused", "reason": "one of the 15 built 2026-12-14; Jon kept three (Armor Optional, Big Loop, Whip & Candle) to go deep on first", "date": "2026-12-14" }
 ]
