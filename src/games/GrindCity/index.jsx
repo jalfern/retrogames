@@ -21,7 +21,7 @@ import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -1331,7 +1331,7 @@ const GrindCityGame = () => {
             inputLog = r.log.slice()
             bot = makeBot()
             dropTour()   // #3941 slice 72: resume outranks the preview too
-            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again; slice 202: the rings die with it
+            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again; slice 202: the rings die with it; #7780: the particle RNG starts over too
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the resumed line rides clean steel — the polish died with the page's slate
             attractMode = false
             screenRef.current = 'play'
@@ -1416,7 +1416,7 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
-            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate; slice 202: so do the rings
+            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate; slice 202: so do the rings; #7780: the particle RNG starts over too
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: a new line wipes the slate — the park AND the steel remember the RUN, not the page
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
@@ -5481,7 +5481,7 @@ const GrindCityGame = () => {
                     // pass re-smooths from zero on the first frame).
                     delete carveBuf.carv; visCarve = 0; visBank = 0; visTuck = 0; visStreak = 0; visCrouch = 0
                     sim = makeGame(seed >>> 0, modeRef.current)
-                    wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings
+                    wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings; #7780: and on a fresh particle RNG — two drives of one page throw the same sparks
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
