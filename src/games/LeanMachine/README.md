@@ -32,6 +32,16 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   chime. Stage 1 is the slice-1 schedule verbatim (the stage salt is 0);
   the stage is distance (`1 + floor(dist / STAGE_LEN)`), so it can never
   desync from the road.
+- **The second road** (#7486 gap 1): the hop re-cuts the curve strip with the
+  stage's own personality — `makeRoad(seed, stage)`. Stage 1 is the slice-1
+  road VERBATIM (pinned by a literal hash in the check); later stages salt the
+  rng per stage (the same salt `makeCars` uses) and ride a character cycled by
+  stage — WEAVE (short alternating esses), SWEEPERS (long gentle arcs), THE
+  LONG DARK (highway straights), CHICANE (tight 3–4 opposite pairs) — same
+  eased-run vocabulary, same 4-unit cap, same forced-straight seam. The strip
+  wrap always coincides with a hop (`pos ≡ dist mod LOOP`), so the seam is
+  never ridden across mid-stage. The eight-seed winnable proof is the
+  traversability arbiter for every character.
 - `src/games/LeanMachine/art.js` — the look: a dusk-violet pseudo-3D ribbon
   (segment projection, painter's far→near), banded low sun, magenta rumble
   strips, dashed cyan lane light, boxy tourer traffic with tail-light glow,
@@ -57,9 +67,10 @@ code to that bar — our own rider, our own road, our own gates. The verb is
   counter once and sounds a crisp 1320 Hz tick. A notch is not a shift: the
   box changes gear inside a band, the bar ticks on the edge. The counter rides
   in the state hash like the rest of the box.
-- `scripts/leanmachinecheck.mjs` — 70 laws + 8 mutants, Node-only: frame and
+- `scripts/leanmachinecheck.mjs` — 76 laws + 9 mutants, Node-only: frame and
   loop laws, road determinism (same seed verbatim, different seed diverges,
-  curve cap, clean seam), the lean contract (early travel follows the ANGLE,
+  curve cap, clean seam), the per-stage re-cut (stage-1 pin, cap + seam on
+  every stage, hop identity, distinct characters), the lean contract (early travel follows the ANGLE,
   full-lean travel, exact left/right mirror, settle), literal throttle/brake/
   coast rates, off-road drag, the pinned traffic schedule, the crash economy
   (floor, mercy, mercy expiry), the wipeout (48-tick tumble, steering refused
@@ -72,18 +83,15 @@ code to that bar — our own rider, our own road, our own gates. The verb is
 ## Verify
 
 ```bash
-npm run leanmachinecheck          # 70 laws, Node-only
-npm run leanmachinecheck -- --mutate   # the 8 mutants must die (clean tree first)
+npm run leanmachinecheck          # 76 laws, Node-only
+npm run leanmachinecheck -- --mutate   # the 9 mutants must die (clean tree first)
 npm run lint:leanmachine          # scoped lint gate
 CONTRACT_ONLY=lean-machine npm run contractcheck
 ```
 
 ## Honest gaps (the remaining laws — one playable slice each)
 
-1. **The second road** — stages hop and the traffic re-pins, but the curve
-   strip is the same road every stage; the original's stages have their own
-   roads and looks (a per-stage curve personality is the missing half).
-2. **Oncoming traffic** — the road is one-way; the original's two-way weave
+1. **Oncoming traffic** — the road is one-way; the original's two-way weave
    (cars coming AT you on the wrong side) is missing.
-3. **Hills and crests** — the road is flat: curves only. Elevation changes
+2. **Hills and crests** — the road is flat: curves only. Elevation changes
    (the jump-crest read, the compression in the dips) are not in the strip.

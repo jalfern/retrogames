@@ -11,7 +11,7 @@
 // the traversability law.
 
 import {
-    makeGame, step, stateHash, plan, debugPlace, relZ,
+    makeGame, makeRoad, step, stateHash, plan, debugPlace, relZ,
     W, H, FIXED_DT, SEG_LEN, SEGS, LOOP, MAX_SPEED,
     TIME_START, GATE_BONUS, GATE_SEGS, CAR_COUNT, CRASH_SPEED, CRASH_INVULN,
     STAGE_SEGS, STAGE_LEN,
@@ -53,6 +53,42 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     r.check('a different seed builds a different road', JSON.stringify(a) !== JSON.stringify(c))
     r.check('no curve exceeds the 4-unit law', a.every((v) => Math.abs(v) <= 4), String(Math.max(...a.map(Math.abs))))
     r.check('the wrap seam is straight at both ends', a[SEGS - 1] === 0 && a[0] === 0, `${a[SEGS - 1]},${a[0]}`)
+}
+
+// ---- the second road: per-stage curve personality (#7486 gap 1) --------------
+{
+    // the pin: FNV-ish over the stage-1 strip, the same idiom as stateHash —
+    // a literal number, so a re-cut of the stage-1 road cannot slip through
+    const pin = (road) => {
+        let h = 0x811c9dc5
+        for (const v of road) h = Math.imul(h ^ (Math.round(v * 100) | 0), 0x01000193)
+        return (h >>> 0).toString(16)
+    }
+    r.check('stage 1 keeps the slice-1 road verbatim — the pin survives the re-cut',
+        pin(makeRoad(1, 1)) === 'a39be605' && pin(makeRoad(1)) === 'a39be605',
+        pin(makeRoad(1, 1)))
+    r.check('every later stage re-cuts a different road on the same seed',
+        [2, 3, 4, 5, 6, 7].every((st) => JSON.stringify(makeRoad(5, st)) !== JSON.stringify(makeRoad(5, 1))))
+    r.check('the character cycle re-salts: stage 6 rides the weave character again, but a new road',
+        JSON.stringify(makeRoad(5, 6)) !== JSON.stringify(makeRoad(5, 2)))
+    r.check('every stage obeys the 4-unit cap and the clean seam',
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((st) => {
+            const c = makeRoad(9, st)
+            return c.length === SEGS && c.every((v) => Math.abs(v) <= 4) && c[SEGS - 1] === 0 && c[0] === 0
+        }))
+    // direction flips per strip: the characters are distinct personalities,
+    // not one road with a label — the weave fights itself, the long dark runs
+    const flips = (road) => {
+        let n = 0, prev = 0
+        for (const v of road) {
+            const sg = Math.sign(v)
+            if (sg !== 0 && sg !== prev) { if (prev !== 0) n++; prev = sg }
+        }
+        return n
+    }
+    r.check('the characters are distinct personalities: the weave flips far more than the long dark',
+        flips(makeRoad(5, 2)) > flips(makeRoad(5, 4)) * 2,
+        `${flips(makeRoad(5, 2))} vs ${flips(makeRoad(5, 4))}`)
 }
 
 // ---- the lean IS the steering (the contract) --------------------------------
@@ -216,6 +252,8 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
         hop !== null && hop.prev < STAGE_LEN && hop.now >= STAGE_LEN,
         hop ? `${Math.round(hop.prev)} -> ${Math.round(hop.now)}` : 'never hopped')
     r.check('stage 2 re-pins the schedule denser: 32 cars', s.cars.length === 32, `${s.cars.length}`)
+    r.check('the hop re-cuts the road: stage 2 rides the stage-2 strip, verbatim',
+        JSON.stringify(s.curve) === JSON.stringify(makeRoad(s.seed, 2)), 'the curve strip survived the hop unre-cut')
     let broke = -1
     for (let i = 0; i < 600; i++) {
         step(s, plan(s))
@@ -358,12 +396,13 @@ if (process.argv.includes('--mutate')) {
     const MUTANTS = [
         ['steering bypasses the lean', 'src/games/LeanMachine/sim.js', 's.x += s.lean * TURN * grip * DT', 's.x += target * TURN * grip * DT'],
         ['gates stop buying time', 'src/games/LeanMachine/sim.js', 's.timeLeft += GATE_BONUS', 's.timeLeft += 0'],
-        ['the road ignores its seed', 'src/games/LeanMachine/sim.js', 'const rng = mulberry32(seed)', 'const rng = mulberry32(1)'],
+        ['the road ignores its seed', 'src/games/LeanMachine/sim.js', '? mulberry32(seed)', '? mulberry32(1)'],
         ['contact never costs', 'src/games/LeanMachine/sim.js', 'Math.abs(car.x - s.x) < HIT_DX', 'Math.abs(car.x - s.x) < -1'],
         ['the stage never ramps', 'src/games/LeanMachine/sim.js', 'if (ns > s.stage) {', 'if (false) {'],
         ['the wipeout never tumbles', 'src/games/LeanMachine/sim.js', 's.wipe = WIPE_TICKS', 's.wipe = 0'],
         ['the gearbox never upshifts', 'src/games/LeanMachine/sim.js', 'if (pad.up && s.revs > REV_UP && s.gear < GEARS) {', 'if (pad.up && s.revs > REV_UP && s.gear < 1) {'],
         ['the notches never tick', 'src/games/LeanMachine/sim.js', 's.notches += Math.abs(notchesAbove(s.speed) - notchesAbove(sp0))', 's.notches += 0'],
+        ['the hop never re-cuts the road', 'src/games/LeanMachine/sim.js', 's.curve = makeRoad(s.seed, ns)', 's.curve = makeRoad(s.seed, 1)'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
