@@ -134,6 +134,7 @@ export const GAMES = [
     { id: 'crater-hop', path: '/crater-hop' }, // #7423: same seat as contractGames (#1568)
     { id: 'sandstorm-sortie', path: '/sandstorm-sortie' }, // #7428: slice 1 joins the soak at the same seat (#1568, #2806)
     { id: 'toybox-gp', path: '/toybox-gp' }, // #7425: slice 1 joins the soak at the same seat (#1568)
+    { id: 'chain-reaction', path: '/chain-reaction' }, // #7426: same seat as contractGames (#1568)
 ]
 const CAP = 9000
 // #7336: the boot wait per attempt. One attempt times out -> reload and wait

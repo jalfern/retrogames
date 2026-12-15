@@ -91,6 +91,10 @@ export const SCOPES = {
   // TOYBOX GP (#7425): the kitchen-table circuit — pure sim + planner, so
   // toyboxcheck is Node-only and static carries no browser leg.
   toyboxgp: { dirs: ['src/games/ToyboxGP'], lint: ['lint:toybox'], checks: [['toyboxcheck', true]], smoke: [] },
+  // CHAIN REACTION (#7426): the falling-pair puzzler — pure sim, pinned chain
+  // table, scripted demo waterfall. chainreactioncheck is Node-only (laws +
+  // mutants in one script), so static carries no browser leg.
+  reaction: { dirs: ['src/games/ChainReaction'], lint: ['lint:reaction'], checks: [['chainreactioncheck', true]], smoke: [] },
   // #2402: golden traces spec the tvOS ports of Joust + Emberwood — any change
   // to the sims, the fold, the traces or the tool stale-checks here (Node-only,
   // browser-free; a port diff names the first differing tick+field).

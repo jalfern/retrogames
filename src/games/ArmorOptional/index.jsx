@@ -138,6 +138,20 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y - 12, '#f8d048', 14, 1.1)
                     popups = [{ msg: `STAGE HELD  +${CFG.CLEAR_SCORE}`, ttl: 100, col: '#f8d048' }]
                     if (audible) playSfx('clear')
+                } else if (e.t === 'loop') {
+                    // law 4's cry: the act starts over — harder. One line per
+                    // tier, our own; the HUD's ACT readout counts below.
+                    // Slice 4: the tiers past the sixth cry the new law — the
+                    // needles move (per-tier authored watches, faster march).
+                    const line = e.loop === 1 ? 'THE SENTRIES TAKE THE LEDGES'
+                        : e.loop === 2 ? 'THE HIGH ROAD IS HELD'
+                        : e.loop === 3 ? 'EVERY LEDGE IS WATCHED'
+                        : e.loop === 6 ? 'THE NEEDLES MOVE'
+                        : e.loop === 7 ? 'THEY MOVE FASTER'
+                        : e.loop === 8 ? 'THE FAST WATCH'
+                            : 'THEY DO NOT TIRE'
+                    popups = [{ msg: line, ttl: 130, col: '#f8d048' }]
+                    if (audible) playSfx('loopup')
                 }
             }
         }

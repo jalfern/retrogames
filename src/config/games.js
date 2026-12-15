@@ -271,6 +271,8 @@ const ArmorOptionalGame = lazy(() => import('../games/ArmorOptional'))
 const CraterHopGame = lazy(() => import('../games/CraterHop'))
 // TOYBOX GP: the kitchen-table circuit, slice 1 — pure sim + planner + art (#7425).
 const ToyboxGPGame = lazy(() => import('../games/ToyboxGP'))
+// CHAIN REACTION: the falling-pair puzzler, slice 1 — pure sim + jelly art (#7426).
+const ChainReactionGame = lazy(() => import('../games/ChainReaction'))
 
 // SANDSTORM SORTIE: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (#7428).
 const SandstormSortieGame = lazy(() => import('../games/SandstormSortie'))
@@ -2152,5 +2154,18 @@ export const GAMES = [
         theme: 'dark',
         description: 'The shelf\'s first top-down racer, in the spirit of Micro Machines (Midway/Codon, 1995) — wholly our own: two little toy cars on a kitchen table, the track a tile runner\'s path laid across the wood, the walls the clutter itself (the pencil, the steaming mug, the book stack, the die). Three laps, one CPU rival whose racing line is a deterministic pure-pursuit drive — the seed picks its mood, so the same seed always races the same rival. The lap clock is the law: it runs only for you and resets only at the line — let it die and the race is over, and the rival, racing on, will take the flag. One turbo bolt sits on the circuit at 45% of the lap; grab it for a pinned 90-tick boost, and it returns on a pinned 600-tick clock. Bumping trades impulses — the walls bite first. 3…2…1…GO! locks the grid, the walls are a provable corridor (scripts/toyboxcheck.mjs audits containment, the racing line, the turbo timing and the clock law in plain Node), and the sim is pure and deterministic — the same pads hash-for-hash the same run. Slice 1 is the issue\'s named first slice: one track, one rival; more circuits, items and the two-player keyboard option are the README\'s honest gaps, one slice each.',
         controls: ['ARROWS: steer — UP the throttle, DOWN the brake', 'SPACE / ✕: DRIFT — hold through a corner and the tile lets go', 'GRAB the turbo bolt — +100 and a 1.5s boost; it returns on a 10s clock', 'Cross the line before the lap clock dies — it resets only at the line', 'Three laps: cross first to take the flag (place 1)', 'Bump the rival if you dare — the walls bite first', 'Attract: the autopilot races the table — any key or tap takes the seat', '?: pause and read the rules'],
+    },
+    {
+        path: '/chain-reaction',
+        pad: { layout: 'dpad', aLabel: 'TURN', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'grid piece placement — slide/turn/soft-drop on the d-pad, the face button turns too; no analog · full pad offered #4323 sweep' },
+        builtBy: 'forge',
+        genre: 'puzzle',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: ChainReactionGame,
+        label: 'CHAIN REACTION',
+        theme: 'dark',
+        description: 'The first slice of the chain-reaction puzzler — a versus chain-builder in the spirit of Puyo Puyo (Sega, 1992), wholly our own: the JELLY SPRINGS, four invented blob colors with crests of their own (the fin, the ears, the drop tip, the crown), race two wells blob-for-blob against the CPU. The laws are the classic\'s and the body is ours: pairs of two blobs fall into the well — slide them, turn them about their pivot, soft-drop them; a connected group of 4+ of a kind pops, gravity re-settles the columns, and whatever the collapse forms pops next: a CHAIN, paid by the faithful chain table (×1, ×2, ×4, ×8, climbing). The score lives in the chains, not the clears. A blocked spawn tops that side out and ends the match — outlast the CPU. No garbage is sent yet; the nuisance is slice two, and the README\'s honest gaps carry it. All art is synthesized at runtime — jelly beads with faces that blink and go "o" when they pop, squash-and-stretch on landing, a pop pitch that climbs one step per chain — and the sim is pure and deterministic (the same seed hashes the same match). The attract demo is a scripted six-chain waterfall across the whole well, and chainreactioncheck solves it, pins the chain table, and proves the CPU\'s drops are deterministic per seed.',
+        controls: ['Arrows / d-pad: SLIDE the pair — hold to repeat', 'UP / SPACE: TURN — the pair rotates about its pivot', 'Arrow Down: SOFT DROP — one cell every 3 ticks', '4+ of a kind pop; the collapse can pop again — that is a CHAIN', 'The chain table pays ×1, ×2, ×4, ×8… — the score lives in the chains', 'A blocked spawn tops you out — outlast the CPU', 'Attract: the six-chain waterfall — any key or tap takes the seat', '?: pause and read the rules'],
     },
 ]

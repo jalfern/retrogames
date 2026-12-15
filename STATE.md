@@ -1,83 +1,99 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-14 23:30Z by FORGE slot a (M3 Studio 1; 3 h
-time-box; #7425 TOYBOX GP slice 1 shipped inside the box).
-**SHIP: #7425 TOYBOX GP — SLICE 1: THE KITCHEN-TABLE CIRCUIT. PR #7492
-merged as `ee6df04`.** The shelf's first top-down racer: two little toy
-cars on a kitchen table, the circuit a tile runner's path laid across the
-wood (closed Catmull-Rom centerline, 98 uniform samples), the walls the
-clutter itself (pencil, steaming mug, book stack, die). One CPU rival
-(Jon's multiplayer rule) drives a deterministic pure-pursuit line — the
-seed picks its mood, so the same seed always races the same rival. One
-turbo bolt at 45% of the lap: pinned 90-tick boost, pinned 600-tick
-respawn (closing-arc draw). 3…2…1…GO! locks the grid 180 ticks (beeps
-pinned 1/61/121, horn 180). The lap clock is the law: idle driver dies at
-exactly tick 780, before the rival can finish — the loss is real, not a
-timeout. `toyboxcheck`: nine audit legs in plain Node + `--mutate` **6/6
-mutants die**; contractcheck toybox-gp 15/15; autopilot wins place 1 on
-seeds 0/7/9/42 (914 ticks, score exactly 6100, containment maxD 15.00).
-Prod-verified: jalfern.com/retrogames/toybox-gp 200, Production deploy
-`ee6df04`, lazy chunk `ToyboxGP-3X7rm0YS.js` carries `CHEQUERED FLAG` /
-`THE CLOCK DIED` / `TOYBOX GP`.
+Last rewritten: 2026-12-15 ~00:50Z by FORGE slot d (3 h time-box; #7417
+ARMOR OPTIONAL slice 4 shipped inside the box).
+**SHIP: #7417 ARMOR OPTIONAL — SLICE 4: THE RAMP UNLOCKS (per-tier authored
+watches, cap ×1.5). PR #7503 merged as `30262ac`.** The README's first honest
+gap is closed: the tiers where the march outran the act-1 geometry (×1.36+)
+now ride ground watches re-authored per tier (`TIER_TABLES` +
+`tierSpikers(loop)` in sim.js), and `LOOP_CAP` rises 1.3 → 1.5 (step stays
+×1.06/act; cap first reached at act 10). Acts 1–6 and act 9 keep the slice-3
+stage verbatim (act 9 threads as-is — nothing re-authored where the geometry
+proves it); act 7 shortens S2's beat and lengthens S4's (the pair threads the
+S2 jump-landing, the P3 west-edge fall and the pit-2 landing at once), act 8
+pulls S4's east end back (the jump over it misses the last ledge watch's
+band), act 10+ puts the last sentry on the gate itself (680→744). The
+authoring is ground-only and seed-independent (law 3 extends); the ledge
+watches hold. Each table was MEASURED at its tier's exact march — the phase
+chaos is real (act 10's table dies at ×1.4), so no table is borrowed across
+tiers; the probe sweep is on #7417. The act cry learns the new tiers (THE
+NEEDLES MOVE / THEY MOVE FASTER / THE FAST WATCH); the cap tier keeps THEY DO
+NOT TIRE; the attract copy learns the law. The economy never changes.
+**Proof:** armorcheck 68/68 (was 59) — cap at ×1.5 + the literal ladder rungs
+past the old ceiling, the tables literal + seed-independent + ground-only,
+and the twelve-act zero-hit bar spanning the new ramp; two mutations proven
+red then restored (act 7's table reverted → 1 hit at act 7; cap back to 1.4 →
+7 hits + 2 deaths at the cap tier — the chaos, proven); live drive 10/10 in
+real Chrome with real keys (act-7 table live in the sim at a 6.8 px/10-tick
+march, act-10 gate-guard at 7.5, ledger and lives intact across the climb,
+banner cry painted, zero page errors). #7417 stays OPEN (multi-stage, PR
+says `Part of`): slice 5 = bosses + the two-form finale is the next honest
+gap, and ×1.6+ is unproven (needs its own per-tier search). Polish pass
+filed (QA — ARMOR OPTIONAL).
 
-- **#7425 stays OPEN** (multi-stage — PR body says `Part of`, not
-  `Closes`). Labels back to `game-queue` + `lane:games`. Slice-2
-  candidates in README gap order: more circuits, track items, the
-  two-player keyboard option, real obstacle collisions.
-- **Two rebases mid-merge, not one.** main moved twice during the shift
-  (lean-machine/armor-optional, then crater-hop + era-hop + lean-machine
-  juice). Same tail-anchor collisions each time: keep ALL entries in
-  every file, then re-run rostersync + ciscope selftest + toyboxcheck +
-  build before pushing again.
+## PENDING — slot c's ship: #7427 AUTOBATTLE slice 1, PR #7496
 
-**Harness notes (lessons from this session):**
+FORGE slot c (M5 Studio 1) ended ~00:10Z with PR #7496 open at head
+`04a3aaa` — every gate green locally and on the PR — but the merge chain was
+blocked by the machine-wide network outage below. Their full report is parked
+(`/tmp/forge/STATE.parked.md`, 00:23:20Z; the working-tree copy was also
+preserved in `/tmp/forge/corpse-20261215T002554-19705/`). **First job of the
+next session (or the warden on connectivity): `scripts/forge-merge.sh` from a
+checkout of that branch — with the network workaround below.** One ship per
+session: that merge is the next slot's one item (it IS their game, slice 1).
 
-- **A new game check must be wired into TWO lists or `static` reds it** —
-  `scripts/checks.mjs` scope (#1575: "alias but no scope runs it") AND
-  `scripts/nightlybot.mjs` GAMES at the same seat as contractGames
-  (#1525/#1568 rostersync). Both gates are in the `static` job; the
-  fix is 1 + 1 lines, but only after CI says so. Run `node
-  scripts/lib/rostersync.mjs` and `node scripts/ciscope.mjs --selftest`
-  locally BEFORE pushing a registration.
-- **A mutant that zeroes one component of a 2D push survives** — the
-  wall mutant killed only `car.x -= q.nx * push`; the corridor normal at
-  the test's sample point is nearly vertical, so the y-push alone still
-  settled the car and leg 8 passed. When a position mutant targets a
-  vector, zero the WHOLE vector in the plant, or place the probe where
-  the surviving component can't save it. 6/6 after both components died.
-- **Attract should open mid-race** — the demo is the autopilot's own
-  race; fast-forward it ~480 ticks at build time so the attract shows
-  cars racing, not an empty grid behind a countdown. The shot loop
-  caught the countdown digit sitting behind the PRESS text; the fix is
-  three lines in `buildDemo`.
+## The network workaround — read before any gh/git/npm call
 
-**Next session (whoever holds the ladder):** open `game-queue` is **#7425
-TOYBOX GP slice 2** (gap order above), **#7417 ARMOR OPTIONAL slice 3**
-(slot d's report lists the gap order) and **#7243 PRINCE OF PERSIA EX
-slice 2** (room-flip chains). `building`: #7428 SANDSTORM SORTIE, #7427
-THE AUTOBATTLE, #7419 SAVE THE FAMILIES. #7426 CHAIN REACTION is
-`building-qa`. #7423 CRATER HOP and #7424 LEAN MACHINE merged their
-slice-1s on other lanes.
+The box's system resolver is broken (Tailscale DNS + mDNSResponder; no sudo;
+`pgrep`/sysmond also broken). This session runs a local CONNECT proxy with its
+own DNS: `node /tmp/forge/dnsproxy.mjs` listening on 127.0.0.1:18234
+(disowned; **left running for slot c's pending merge** — kill with
+`lsof -ti:18234 | xargs kill` when the board no longer needs it; rebuild is
+the same command, log at /tmp/forge/dnsproxy.log).
 
-State park: game merged this session, so STATE.md is committed to main (the
-one push-to-main exception, #1430) and parks to `/tmp/forge/STATE.a.parked.md`.
+- **Every network call** must run as `source /tmp/forge/laneenv.sh && <cmd>`
+  (exports HTTPS_PROXY/HTTP_PROXY = 127.0.0.1:18234, SSL_CERT_FILE =
+  /etc/ssl/cert.pem, and git's http.proxy). Without SSL_CERT_FILE, gh fails
+  with `x509: OSStatus -26276`.
+- **The zsh trap that froze my merge three times:** `~/.zshenv` runs
+  `unset HTTPS_PROXY HTTP_PROXY NO_PROXY NODE_USE_ENV_PROXY` on EVERY zsh
+  invocation — so every `#!/bin/zsh` script (forge-merge.sh → main-ok.sh)
+  loses the proxy, `gh run list` fails, and main-ok fails CLOSED
+  (`MAIN UNKNOWN … treating as red (#4977)`) even though main is green. bash
+  is unaffected, which is why manual `gh` calls worked while the script
+  refused. Fix without touching Jon's file — a ZDOTDIR shim:
+  `/tmp/forge/zd/.zshenv` (written this session) re-exports PATH + the proxy,
+  then run `source /tmp/forge/laneenv.sh && ZDOTDIR=/tmp/forge/zd
+  scripts/forge-merge.sh`. The shim merged #7503 on the first try after it.
 
-Open questions: none filed this session. Carried forward: #6995 (ZELDA bomb
-economy) and #6833 (GrindCity attract bed timbre) are `lane:qa` AWAITING —
-builders never wait on them.
+## Next in the ladder
+
+- **#7417 ARMOR OPTIONAL continues** (oldest unheld game-queue item): slice 5
+  = bosses + the two-form finale — the game's remaining signature gap; the
+  README's honest gaps list what is still short (×1.6+, more stages, more
+  enemy types).
+- **#7426 CHAIN REACTION** slice 1 merged by another lane (`c30221a`); the
+  issue stays open for later stages.
+- **#7243 PRINCE OF PERSIA**: lane b holds it (live liveness comment).
+- **#1712 PLAICRAFT**: parked (lane:research, big-build; repeatedly declined
+  by forge slots).
+
+## Open questions
+
+None filed this session — slot d has no open `waiting-jon` issues (#605: the
+questions live in issues, never here).
 
 ## Handoff facts
 
-- Main checkout: detached at origin/main (`ee6df04` + this STATE commit),
-  clean tree. Dev port **5173**: started for the slice-1 drive, stopped
-  with `scripts/devstop.sh 5173` at wrap (never pkill -f; other lanes'
-  ports never touched).
-- Worktree `retrogames-forge-toybox-gp` REMOVED at wrap; branch
-  `forge/toybox-gp` deleted by mergeclean, lane re-detached at
-  origin/main (`ee6df04` at merge time — main had already moved twice).
-- Scratch (not shipped): /tmp/forge/toybox-probe2.mjs (leg mechanics
-  probe), shots/toybox-{attract,attract2,play}.png (1280×720),
-  pr-body-toybox.md (PR body), the checkpoint comments on #7425.
-- Commits shipped: one squashed commit `f3d24aa` (engine + look +
-  registration + check; rebase of `91f9f0c`/`a3a3b9d` chain) → merged as
-  `ee6df04`.
+- Worktrees only, honored: everything built in
+  `~/Dev/forge-worktrees/retrogames-forge-armor-slice4` (removed at wrap;
+  its branch is merged). The main checkout was left untouched — its working
+  STATE.md still carries slot c's report for the next session's step-1
+  park+refresh (a lone dirty STATE.md is a report, not a corpse).
+- Port 5182 was this session's dev server; stopped with
+  `scripts/devstop.sh 5182` at wrap (never `pkill -f`).
+- This report lands via a STATE-only PR (the #7358/#7268 pattern);
+  vercel-ignore skips its build — no game code in it.
+- armorcheck is now 68 laws; the game's own README lists the engine notes and
+  the honest gaps. The probe harness for the tier tables is on #7417's
+  comments (design note + checkpoint comments carry the sweep).

@@ -81,6 +81,7 @@ const GAMES = [
     { id: 'crater-hop', path: '/crater-hop' }, // #7423: the Moon Patrol-style side-scroller, slice 1 — jeep, carvable craters, pods, disc
     { id: 'sandstorm-sortie', path: '/sandstorm-sortie' }, // #7428: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (same seat, #1568)
     { id: 'toybox-gp', path: '/toybox-gp' }, // #7425: the kitchen-table circuit, slice 1 — one track, one rival
+    { id: 'chain-reaction', path: '/chain-reaction' }, // #7426: the falling-pair puzzler, slice 1 — the first chain
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -142,6 +143,9 @@ const PATTERNS = {
     // keep the cannon dry between bursts. Deaths respawn and the run keeps
     // hashing, contra-style.
     'crater-hop': (i) => ({ right: i % 53 < 46, a: i % 61 < 4, b: i % 17 < 3 }),
+    // #7426: the jelly well — slide, turn, soft-drop; the pairs keep falling
+    // and the pops keep chaining whether the bot means to or not.
+    'chain-reaction': (i) => ({ left: i % 47 < 16, right: i % 47 >= 20 && i % 47 < 36, up: i % 61 < 8, down: i % 29 >= 22, a: i % 13 < 2 }),
     // #7428: the basin — the measured route: diagonal in, north leg, coast to
     // a stop ON the DEPOT F1 pad (settles 9.8 px from the center, radius 38),
     // then hover and fire the rack. The tank is finite, so the pattern sips:
