@@ -126,6 +126,18 @@ takeoff throws OVER.
     offline only; online keeps the #1039 FRIENDS PODIUM. Pinned by two
     ssxcheck gates.
 
+16. The field is classified (#7764): when the ride-out window closes
+    (`heatT === 241`) `classifyField` ranks the unfinished riders by progress —
+    the way a race classifies DNFs — after the finishers, in `s`-descending
+    order, and banks `PLACE_PTS` in that order. Without it the standings are a
+    one-rider sweep with five zeros: the pace caps (`PACE` 0.88–0.76 of the
+    player's top) plus the seeded miss rolls keep the field 7–120 s short of
+    the line at the player's finish, and the window is only four seconds, so
+    `finishCheck` — the only finish path — banks nobody else. A 90-tick
+    classified pause lets the interlude overlay breathe with the real numbers,
+    and `finishCheck` locks classified riders so a late crossing cannot
+    double-book. Pinned by eight ssxcheck gates.
+
 ## The hero rider (#548)
 
 The player rides a real rigged character: KayKit Adventurers "Rogue_Hooded"
@@ -624,6 +636,34 @@ gate-hole push-out in `cloudPlan` and exactly one gate ("the gate hole holds")
 goes red; restore → 257 green.
 
 ## Honest gaps (filed as the polish pass)
+
+### Scout (forge slot a, 2026-12-15) — played session: attract, full desktop
+tournament, showoff, phone portrait + landscape legs, against SSX (2000) and
+the docs/ART.md bar
+
+- **The field never finishes — rivals score zero for the whole tournament.** At
+  the player's finish the nearest rival is 7–12 s short of the line (worst
+  120 s) and the ride-out window is four seconds, so `finishCheck` — the only
+  scoring path — banks nobody but the player (and MAC, once, in one heat of
+  three): a full tournament ended `[30,7,0,0,0,0]` and the #7588 interlude
+  rendered `P2 MAC 0 … P6 KAELI 0`. Five of six riders were decoration, the
+  `THE FIELD TOOK IT` loss line unreachable, and the rule-6 10/7/5/3/2/1 table
+  a sweep of one rider. **CLOSED by #7764**: at the window close
+  `classifyField` ranks the unfinished by progress — the way a race classifies
+  DNFs — after the finishers and banks `PLACE_PTS` in that order; a 90-tick
+  classified pause lets the overlay breathe with the real numbers and
+  `finishCheck` locks classified riders against a late double-book. The same
+  tournament now ends `[30,21,13,9,6,5]`: every rider holds points, the orders
+  differ heat to heat, and a clean player still champions (30/30). Eight
+  ssxcheck gates.
+- **Phone portrait: the pad cluster sits on the rider and the action corridor.**
+  The generic `VirtualControls` (registry `padType 'full'` hides SSX's own
+  stick/trick row by design) puts the d-pad and the GRAB/JUMP/BST/INVERT column
+  across the middle of the slope — the rider between them, the trick meter under
+  the cluster — so a portrait phone plays the run behind glass. Landscape
+  clears it. Not filed: where a portrait pad belongs is a layout design pass
+  (corner clusters, opacity, a portrait-specific pad), not a mechanic a polish
+  PR settles.
 
 ### Scout #7294 (forge slot e, 2026-12-15) — played session: attract, desktop
 run legs, phone-size legs, against SSX (2000) and the docs/ART.md bar
