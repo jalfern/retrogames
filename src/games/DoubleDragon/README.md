@@ -551,6 +551,45 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by #7745 — the hideout ended on the lieutenant; the arcade ended on the
+  leader's machine gun** (scout #7294, 2026-12-15): the cabinet's run ended in the
+  gang's main hall "where Willy awaits" — Willy Mackey, the Black Warriors' leader,
+  with a machine gun: bursts of bullets down the lane that the depth axis dodges,
+  and a gun-butt for anyone who crowds him. Ours closed the yard with the Williams
+  knife duel and the ropes, so the ending battle was a stab-fight and the run had
+  never once had a bullet-dodge beat. **STRUCK — shipped this session (#7745)**:
+  WILLY, THE MACHINE GUN is the hideout's fourth wave — announced and held pose
+  like every closer (#7354's law), his magazine walks the lane in three readable
+  rounds after a cocked aim (faster than any thrown steel, lethal on the line,
+  walking past ten deep; a casing is never pickable steel), the gun-butt carries
+  the weapon's length at close quarters, his sixteen points count on the BOSS row,
+  and the ropes wait for his fall exactly as the duel's fall used to. Original
+  look per docs/ART.md — dark coat, red band, never the cabinet's sprites.
+- **OPEN — the stage pill reads 1-1 in the hideout**: `art.js` maps the HUD stage
+  tag for stages 2 and 3 only; the yard — the run's last place — reports the first
+  stage, on the play HUD and on the rescue card alike. A player who reaches the
+  hideout is told they are back on Walnuts Street.
+- **OPEN — the roster is thin against the arcade's six Black Warriors**: Williams,
+  Roper (the heavy-thrower: drums, rocks, boxes), Linda (the whip woman), Zack and
+  Jack Abobo, Jeff (the rival martial artist who copies the dragons' moves and
+  breaks your grabs), Mibobo (the fast green Abobo). Ours fields williams, amon,
+  abobo and the four in-house closers — no whip woman, no heavy-thrower, no rival,
+  no green variant; the cabinet's variety of thugs is the genre's texture.
+- **OPEN — the weapon table is three deep where the arcade had seven**: knife,
+  dynamite, bat, whip, carton, drum, rock — heavy objects picked up and thrown
+  (barrels and rocks roll, crates bounce), and a barrel kicked instead of punched
+  runs over anyone in its path. Ours carries knife, whip and stick: no bat, no
+  dynamite, and the drums and crates stay cover instead of becoming weapons.
+- **OPEN — the dragons' signature close play is missing**: the arcade's grab
+  (hair-grab a leaning enemy, knee him three times, throw him over the shoulder),
+  the elbow (jump + punch, strikes behind), the spinning jump kick as an INPUT
+  (jump + kick — ours fires only as the automatic surrounded back-heel), the
+  uppercut that finishes a punch chain, and the head-butt. Our move set is
+  punch / kick / jump-kick / spin / steel; the grapple game is absent.
+- **OPEN — no music under the fight**: the cabinet plays its theme and shifts the
+  music when a boss walks in; ours is synthesized effects only (AudioController
+  tones), so every brawl, duel and the ending run in silence.
+
 - **CLOSED by #7354 — the street closed without the arcade's boss** (scout #7294,
   2026-12-14):
   the cabinet ended EVERY stage with a named man walking in alone; Walnuts Street

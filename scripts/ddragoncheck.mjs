@@ -540,6 +540,78 @@ const runFull = (seed, max = 120000) => {
         `cue=${gs.events.includes('duel')} intro=${gs.duelIntro} enemies=${gs.enemies.length}`)
 }
 
+{ // #7745 WILLY, THE MACHINE GUN — the arcade's ending battle on the yard
+    r.check('#7745: WILLY sits as the yard\'s true closer — wave four is one man, tougher than any before him',
+        WAVES_S3.length === 4 && WAVES_S3[3].spawns.length === 1 && WAVES_S3[3].spawns[0].kind === 'willy'
+        && !!ENEMY_DEF.willy && ENEMY_DEF.willy.hp === 16 && ENEMY_DEF.willy.score === 2000,
+        `waves=${WAVES_S3.map((w) => w.spawns.map((s) => s.kind).join('+')).join('/')}`)
+    const gs = makeGame(73)
+    enterStage4(gs)
+    gs.waveIdx = 3
+    gs.billy.x = 780   // past the last wave's trigger — the yard opens the leader
+    gs.billy.inv = CFG.respawnIFrames
+    gs.events.length = 0
+    step(gs, {})
+    r.check('#7745: the leader announces himself like every closer (#7354) — one man on the yard',
+        gs.events.includes('duel') && gs.duelIntro > 0 && gs.enemies.length === 1 && gs.enemies[0].kind === 'willy',
+        `cue=${gs.events.includes('duel')} intro=${gs.duelIntro} enemies=${gs.enemies.length}`)
+    // the held pose: announced, he marches IN, then holds at the frame edge
+    // while the banner names him (#7354's law, the chief's own idiom)
+    for (let i = 0; i < 300 && gs.enemies[0].state === 'enter'; i++) { step(gs, {}); gs.events.length = 0 }
+    const hx = gs.enemies[0].x
+    for (let i = 0; i < 12; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#7745: the announced leader HOLDS his pose — the banner is the read, not a walk-in',
+        Math.abs(gs.enemies[0].x - hx) <= 1 && gs.duelIntro > 0,
+        `dx=${(gs.enemies[0].x - hx).toFixed(1)} state=${gs.enemies[0].state} intro=${gs.duelIntro}`)
+
+    // the magazine: cock first, then three rounds a beat apart, bullets on the lane
+    const g3 = makeGame(74)
+    g3.billy.inv = 0
+    g3.enemies.push({ id: 971, kind: 'willy', x: g3.billy.x + 120, y: g3.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false })
+    let sawAim = false, sawBurst = false, shots = 0, maxConcurrent = 0
+    for (let i = 0; i < 120; i++) {
+        step(g3, {})
+        const e = g3.enemies[0]
+        if (e && e.state === 'aim') sawAim = true
+        if (e && e.state === 'burst') sawBurst = true
+        shots += g3.events.filter((ev) => ev === 'willy_shot').length
+        maxConcurrent = Math.max(maxConcurrent, g3.projectiles.filter((p) => p.bullet).length)
+        g3.events.length = 0
+    }
+    r.check('#7745: the gunner telegraphs — a cock before the magazine, like any cast',
+        sawAim && sawBurst, `aim=${sawAim} burst=${sawBurst}`)
+    r.check('#7745: three rounds walk the lane — the volley is three beats, never one wave',
+        shots >= 3 && maxConcurrent <= 3 && g3.projectiles.every((p) => !p.bullet || Math.abs(p.vx) > CFG.goonKnife.speed),
+        `shots=${shots} concurrent=${maxConcurrent}`)
+    r.check('#7745: a round ON the line takes the life it finds — the depth law, bullet edition',
+        g3.billy.lives === 2, `lives=${g3.billy.lives}`)
+    r.check('#7745: a casing is not steel — the magazine never lands as pickable weapons',
+        g3.pickups.length === 0, `pickups=${g3.pickups.length}`)
+    // off the lane the rounds walk past
+    const g4 = makeGame(75)
+    g4.billy.inv = 0
+    g4.projectiles.push({ id: 998, x: g4.billy.x - 40, y: g4.billy.y - 20, vx: CFG.willyBullet.speed, spin: 0, side: 'goon', bullet: true })
+    for (let i = 0; i < 150 && g4.projectiles.length; i++) { step(g4, {}); g4.events.length = 0 }
+    r.check('#7745: a round ten deep whizzes past — the belt axis is the dodge',
+        g4.billy.lives === 3 && g4.projectiles.length === 0, `lives=${g4.billy.lives}`)
+    // the ropes wait for the leader
+    const g5 = makeGame(76)
+    enterStage4(g5)
+    g5.waveIdx = 3
+    g5.enemies.push({ id: 972, kind: 'willy', x: g5.billy.x + 120, y: g5.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false })
+    const gated = !rescueReady(g5)
+    g5.enemies.length = 0
+    g5.waveIdx = 4
+    r.check('#7745: the ropes wait for the leader — rescueReady gates on his wave, not the duel\'s',
+        gated && rescueReady(g5), `gated=${gated} after=${rescueReady(g5)}`)
+    // the harness brain leaves the lane on his cock
+    const g6 = makeGame(77)
+    g6.enemies.push({ id: 973, kind: 'willy', x: g6.billy.x + 120, y: g6.billy.y, face: -1, hp: 16, state: 'aim', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false })
+    const pad = autopilot(g6)
+    r.check('#7745: the brain reads the cock from the whole magazine range and steps off the lane',
+        !!(pad.up || pad.down), `up=${!!pad.up} down=${!!pad.down}`)
+}
+
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
     const gs = makeGame(40)
     gs.billy.inv = 0
@@ -647,14 +719,15 @@ const runFull = (seed, max = 120000) => {
     r.check('S3 #2825: crates speak their own heavier tongue — crate_hit/crate_break, never barrel_*', hits2.includes('crate_hit') && hits2.includes('crate_break') && !hits2.includes('barrel_hit') && !hits2.includes('barrel_break'), `hits=${[...new Set(hits2)].join(',')}`)
 }
 
-{ // S3 Marian: locked while the duel lives; two cuts and the run goes home
+{ // S3 Marian: locked while the yard's closer lives; two cuts and the run goes home
     const gs = makeGame(45)
     enterStage4(gs)
-    gs.waveIdx = 2; gs.waveActive = true; gs.camLock = true; gs.camX = 640
-    gs.enemies.push({ id: 921, kind: 'duel', x: 760, y: 150, face: -1, hp: CFG.duelHp, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 999999, attackCooldown: 999999, inv: 0, spinHit: false })
+    // #7745: the leader is the yard's last word — the ropes hold on HIS floor
+    gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true; gs.camX = 640
+    gs.enemies.push({ id: 921, kind: 'willy', x: 760, y: 150, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 999999, attackCooldown: 999999, inv: 0, spinHit: false })
     gs.billy.x = 890; gs.billy.y = gs.marian.y; gs.billy.inv = CFG.respawnIFrames
     for (let i = 0; i < 40; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
-    r.check('S3: the ropes hold while a duelist still stands — no rescue on a live floor', gs.marian.cuts === 0 && !gs.marian.freed, `cuts=${gs.marian.cuts}`)
+    r.check('S3: the ropes hold while the leader still stands — no rescue on a live floor', gs.marian.cuts === 0 && !gs.marian.freed, `cuts=${gs.marian.cuts}`)
     gs.enemies.length = 0
     for (let i = 0; i < 40 && !gs.marian.freed; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
     r.check('S3: two punches cut her loose (+1000 and the cabinet says so)', gs.marian.freed && gs.marian.cuts >= 2 && gs.score >= CFG.rescueBonus, `cuts=${gs.marian.cuts} score=${gs.score}`)
@@ -2056,6 +2129,25 @@ if (MUTANT) {
                 }
                 return threw && !e.hasKnife
                     ? 'HARM NAMED: the lieutenant threw his knife and never went back for it — with no fetch the duel is one cast deep, then a fist fight at the boss\'s own disadvantage: the arcade\'s fight over the asphalt simply vanishes'
+                    : null
+            },
+        },
+        {
+            name: 'willy-deaf',
+            anchor: 'if (e.stateT === 3 || e.stateT === 12 || e.stateT === 21) {',
+            plant: 'if (false) { /* MUTANT(willy-deaf): the magazine never fires */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(78)
+                gs.billy.inv = 0
+                gs.enemies.push({ id: 974, kind: 'willy', x: gs.billy.x + 120, y: gs.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false })
+                let fired = false
+                for (let i = 0; i < 240; i++) {
+                    mod.step(gs, {})
+                    if (gs.projectiles.some((p) => p.bullet)) fired = true
+                    gs.events.length = 0
+                }
+                return !fired
+                    ? 'HARM NAMED: the leader cocks the gun and the magazine never speaks — the arcade\'s ending battle becomes another fist fight, and the run\'s only bullet-dodge beat vanishes'
                     : null
             },
         },

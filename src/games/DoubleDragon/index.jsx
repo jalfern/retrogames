@@ -762,7 +762,9 @@ export default function DoubleDragon() {
                     }
                     if (opts.warp === 'marian') {
                         if (gs.stage !== 4) enterStage4(gs)
-                        gs.waveIdx = 3; gs.waveActive = false; gs.camLock = false
+                        // #7745: the yard's waves run four deep now — the ropes
+                        // wait for the leader's wave, so the doorstep opens past it.
+                        gs.waveIdx = 4; gs.waveActive = false; gs.camLock = false
                         gs.enemies.length = 0
                         gs.camX = 640
                         gs.billy.x = 894; gs.billy.y = gs.marian.y
