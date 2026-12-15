@@ -273,6 +273,8 @@ const CraterHopGame = lazy(() => import('../games/CraterHop'))
 const ToyboxGPGame = lazy(() => import('../games/ToyboxGP'))
 // CHAIN REACTION: the falling-pair puzzler, slice 1 — pure sim + jelly art (#7426).
 const ChainReactionGame = lazy(() => import('../games/ChainReaction'))
+// THE AUTOBATTLE: the Archon-style duel, slice 1 — pure sim + bot + art (#7427).
+const AutobattleGame = lazy(() => import('../games/Autobattle'))
 
 // SANDSTORM SORTIE: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (#7428).
 const SandstormSortieGame = lazy(() => import('../games/SandstormSortie'))
@@ -2167,5 +2169,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'The first slice of the chain-reaction puzzler — a versus chain-builder in the spirit of Puyo Puyo (Sega, 1992), wholly our own: the JELLY SPRINGS, four invented blob colors with crests of their own (the fin, the ears, the drop tip, the crown), race two wells blob-for-blob against the CPU. The laws are the classic\'s and the body is ours: pairs of two blobs fall into the well — slide them, turn them about their pivot, soft-drop them; a connected group of 4+ of a kind pops, gravity re-settles the columns, and whatever the collapse forms pops next: a CHAIN, paid by the faithful chain table (×1, ×2, ×4, ×8, climbing). The score lives in the chains, not the clears. A blocked spawn tops that side out and ends the match — outlast the CPU. No garbage is sent yet; the nuisance is slice two, and the README\'s honest gaps carry it. All art is synthesized at runtime — jelly beads with faces that blink and go "o" when they pop, squash-and-stretch on landing, a pop pitch that climbs one step per chain — and the sim is pure and deterministic (the same seed hashes the same match). The attract demo is a scripted six-chain waterfall across the whole well, and chainreactioncheck solves it, pins the chain table, and proves the CPU\'s drops are deterministic per seed.',
         controls: ['Arrows / d-pad: SLIDE the pair — hold to repeat', 'UP / SPACE: TURN — the pair rotates about its pivot', 'Arrow Down: SOFT DROP — one cell every 3 ticks', '4+ of a kind pop; the collapse can pop again — that is a CHAIN', 'The chain table pays ×1, ×2, ×4, ×8… — the score lives in the chains', 'A blocked spawn tops you out — outlast the CPU', 'Attract: the six-chain waterfall — any key or tap takes the seat', '?: pause and read the rules'],
+    },
+    {
+        path: '/autobattle',
+        footer: 'none',
+        pad: { layout: 'dpad', aLabel: 'AGAIN', buttons: [], analog: false, supports: ['dpad', 'full'], reason: 'a four-way duel: the d-pad is the whole game — a compass step on the world map, a knight jump in the arena; SPACE only starts and restarts' },
+        builtBy: 'forge',
+        genre: 'sim',
+        added: '2026-12-14',
+        visibility: 'private',
+        component: AutobattleGame,
+        label: 'THE AUTOBATTLE',
+        theme: 'dark',
+        description: 'An Archon (Free Fall Associates, 1983)-style duel rebuilt in code at cabinet scale — our own knights, our own planes (#7427). Two chess-minded armies meet on a marble world map; walk your knight onto an adjacent square and the PLANES SNAP — the duel opens on a cold void grid, and you fight as your piece moves: every held direction is a KNIGHT JUMP through the eight L-offsets, all of them reachable through a pinned bijection table. The clash is auto-resolved but steerable by momentum: land within contact range and the lock takes both knights — the one who landed most recently moved in, and strikes first; a dead tie goes to the lower square index, a learnable law, never a coin. Blows alternate on the cadence, each costing a heart and knocking the victim one square; break the dark knight and take POSSESSION (+1000) — it fights for its side no more. Slice 1 is ONE duel: no armies, no campaign — the world map, the snap, the dogfight and the flip are the whole game, and the rest is an honest gap in the README. The harness (autobattlecheck) pins the offset bijection cell by cell, the step laws, the snap, the momentum law, the cadence and the determinism — and the attract demo is the same autopilot the check graduates on: it possesses the dark knight on seeds 0–4, which is the winnability proof.',
+        controls: ['Arrows / d-pad: walk the world map — one square per beat, eight ways', 'Come adjacent to the dark knight and the planes SNAP', 'In the arena every hold is a KNIGHT JUMP — the L-offsets are the moves', 'Land in contact range: the lock opens — the recent lander strikes first', 'Three hearts each — break the dark knight to take possession (+1000)', '?: pause and read the rules'],
     },
 ]

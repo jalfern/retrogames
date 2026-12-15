@@ -82,6 +82,7 @@ const GAMES = [
     { id: 'sandstorm-sortie', path: '/sandstorm-sortie' }, // #7428: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (same seat, #1568)
     { id: 'toybox-gp', path: '/toybox-gp' }, // #7425: the kitchen-table circuit, slice 1 — one track, one rival
     { id: 'chain-reaction', path: '/chain-reaction' }, // #7426: the falling-pair puzzler, slice 1 — the first chain
+    { id: 'autobattle', path: '/autobattle' }, // #7427: the Archon-style duel, slice 1 — the world map, the snap, the knight dogfight
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -127,6 +128,14 @@ const PATTERNS = {
     // legal: the scatter + respawn keep ticks flowing and the hashes
     // deterministic, contra-style.
     'era-hop': (i) => ({ left: i % 53 < 14, right: i % 53 >= 20 && i % 53 < 34, up: i % 61 < 10, down: i % 61 >= 26 && i % 61 < 40, a: i % 9 < 3 }),
+    // #7427: the duel — walk the world map in a compass cycle, then hop the
+    // arena's eight knight offsets. No fire verb: the d-pad IS the game.
+    'autobattle': (i) => {
+        const d = i % 8
+        const dirs = [{ right: true }, { right: true, down: true }, { down: true }, { left: true, down: true },
+            { left: true }, { left: true, up: true }, { up: true }, { right: true, up: true }]
+        return dirs[d]
+    },
     // #7420: the vector maze — walk the rooms, keep the one shot flying.
     // Deaths respawn and the run keeps hashing, contra-style.
     'smiley-wall': (i) => ({ right: i % 47 < 22, left: i % 47 >= 26 && i % 47 < 34, up: i % 53 < 12, down: i % 53 >= 30 && i % 53 < 38, a: i % 23 < 3 }),

@@ -186,6 +186,12 @@ export const SCOPES = {
   // witness), so static carries no browser leg. No mutant leg: the new-game
   // rule — can-fail proven by hand-mutation (README "Checks").
   erahop: { dirs: ['src/games/EraHop'], lint: ['lint:erahop'], checks: ['erahopcheck'], smoke: [] },
+  // THE AUTOBATTLE (#7427): the Archon-style duel; the knight-jump bijection,
+  // the snap and the momentum clash contract are the laws. autobattlecheck is
+  // plain Node (the sim spends no randomness — seed + pads own every byte, the
+  // bot is the win witness), so static carries no browser leg. No mutant leg:
+  // the new-game rule — can-fail proven by hand-mutation (README "Checks").
+  autobattle: { dirs: ['src/games/Autobattle'], lint: ['lint:autobattle'], checks: ['autobattlecheck'], smoke: [] },
 };
 
 // #6193 part 1: the mutant legs a PR can afford. A game PR already pays its
