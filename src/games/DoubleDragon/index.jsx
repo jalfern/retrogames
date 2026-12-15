@@ -192,6 +192,13 @@ export default function DoubleDragon() {
                 audioController.playTone(1560, 0.09, 'square', 0.07, 0.02)
                 audioController.playNoise(0.04, 0.06, 0.05)
             },
+            // #7745: the magazine's voice — a dry crack per round, lower and
+            // harder than a thrown blade's ring; the volley reads as three beats.
+            willy_shot: () => {
+                audioController.playNoise(0.05, 0.12)
+                audioController.playTone(180, 0.06, 'square', 0.10)
+                audioController.playSweep(900, 240, 0.07, 'sawtooth', 0.06)
+            },
             // #2948: the fetch pays a short gripper ring — the duel's steel is
             // back in hand and the aim can re-cock; deny it and that ring
             // belongs to the dragon's own pickup chime instead.
@@ -744,6 +751,15 @@ export default function DoubleDragon() {
                         gs.duelIntro = 90
                         gs.enemies.push({ id: gs.nextId++, kind: 'vance', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 11, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                     }
+                    // #7745: the hideout's true closer, on demand — WILLY walks
+                    // in announced, the magazine at his hip.
+                    if (opts.willy) {
+                        if (gs.stage !== 4) enterStage4(gs)
+                        gs.billy.x = gs.camX + 180
+                        gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true
+                        gs.duelIntro = 90
+                        gs.enemies.push({ id: gs.nextId++, kind: 'willy', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                    }
                     if (opts.warp === 'marian') {
                         if (gs.stage !== 4) enterStage4(gs)
                         gs.waveIdx = 3; gs.waveActive = false; gs.camLock = false
@@ -821,6 +837,7 @@ export default function DoubleDragon() {
                     { label: 'TO HIDEOUT', run: () => { window.__ddTest.setup({ warp: 'hideout' }); return 'stage 4 — the yard opens' } },
                     { label: 'TO THE FOREMAN', run: () => { window.__ddTest.setup({ foreman: true }); return 'MACK walks in alone — the site closer' } },
                     { label: 'TO VANCE', run: () => { window.__ddTest.setup({ vance: true }); return 'VANCE walks in alone — the factory closer' } },
+                    { label: 'TO WILLY', run: () => { window.__ddTest.setup({ willy: true }); return 'the leader steps into the light — the magazine comes with him' } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },
                     { label: 'FREE MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian', marianFree: true }); return 'ropes cut — the cheer' } },

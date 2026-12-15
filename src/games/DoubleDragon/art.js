@@ -1379,6 +1379,9 @@ const PAL = {
     // trousers, yellow hard hat — the one palette the site hasn't worn, so
     // the man who can stop the pour reads at a glance.
     foreman: { head: '#c98d5e', body: '#2e3a52', trim: '#1e2738', legs: '#3a3529', shoes: '#20242c', band: '#e8b83a' },
+    // #7745 the leader: a dark coat over the gang's colours — red band, pale
+    // face under shades-dark brow. Original per docs/ART.md, never the cabinet's.
+    willy: { head: '#c98d5e', body: '#23262e', trim: '#14161c', legs: '#2a2d36', shoes: '#14161c', band: '#b03030' },
     // #7526 the factory's closer: VANCE the machinist. Charcoal coveralls,
     // amber brass-band, goggles pushed up on the brow instead of a hat — the
     // one palette the floor's night shift hasn't worn, so the man who signs
@@ -1840,12 +1843,13 @@ export function drawEnemy(ctx, e, camX) {
     const sx = Math.round(e.x - camX)
     if (sx < -50 || sx > W + 50) return
     const sy = Math.round(e.y)
-    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17 }[e.kind]
+    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17, willy: 1.2 }[e.kind]
     let pose = 'walk'
     if (e.state === 'idle') pose = 'idle'
     else if (e.state === 'windup') pose = 'windup'
     else if (e.state === 'aim') pose = 'windup'
     else if (e.state === 'cast') pose = 'attack'
+    else if (e.state === 'burst') pose = 'attack'
     else if (e.state === 'attack') pose = 'attack'
     else if (e.state === 'stagger') pose = 'hurt'
     else if (e.state === 'down') pose = 'down'
@@ -1926,6 +1930,24 @@ export function drawEnemy(ctx, e, camX) {
         ctx.fillRect(sx + kx * e.face, sy - 18 * def, 7 * e.face, 2)
         ctx.fillStyle = '#3a2c1c'
         ctx.fillRect(sx + (kx - 3) * e.face, sy - 18 * def, 3 * e.face, 2)
+    }
+    // #7745: the leader's gun. Steel-dark at the hip while he walks, squared
+    // on the lane in the cock, arm out for the volley — and the muzzle is a
+    // white star for four ticks per round, the only light the magazine makes.
+    if (e.kind === 'willy' && e.state !== 'dying') {
+        const gx = pose === 'windup' ? 4 : pose === 'attack' ? 12 : 6
+        const gy = sy - (pose === 'windup' || pose === 'attack' ? 21 : 16) * def
+        ctx.fillStyle = '#23262e'
+        ctx.fillRect(sx + gx * e.face, gy, 11 * e.face, 2)          // barrel
+        ctx.fillRect(sx + (gx - 2) * e.face, gy + 2 * e.face, 3 * e.face, 3)  // grip
+        ctx.fillStyle = '#4a4e58'
+        ctx.fillRect(sx + gx * e.face, gy - 1, 4 * e.face, 1)       // receiver
+        if (e.muzzle > 0 && pose === 'attack') {
+            ctx.fillStyle = '#f2ede4'
+            ctx.fillRect(sx + (gx + 11) * e.face, gy - 1, 4 * e.face, 4)
+            ctx.fillStyle = '#ffd93c'
+            ctx.fillRect(sx + (gx + 12) * e.face, gy, 2 * e.face, 2)
+        }
     }
     ctx.globalAlpha = 1
 }
@@ -2065,7 +2087,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // be invisible — the fight's length was a guess; now it is a read. Juice
     // only in feel, truth only in substance: it reads gs.enemies, never gs.r.
     if (playing) {
-        const boss = gs.enemies.find((e) => (e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' || e.kind === 'vance') && e.state !== 'dying')
+        const boss = gs.enemies.find((e) => (e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' || e.kind === 'vance' || e.kind === 'willy') && e.state !== 'dying')
         if (boss) {
             const maxHp = ENEMY_DEF[boss.kind].hp
             label(ctx, 'BOSS', 108, 34, '#ff9a7a', 1)
@@ -2149,8 +2171,9 @@ export function drawBanner(ctx, gs) {
         const chief = gs.enemies.some((e) => e.kind === 'chief')
         const foreman = gs.enemies.some((e) => e.kind === 'foreman')
         const vance = gs.enemies.some((e) => e.kind === 'vance')
-        labelOut(ctx, vance ? 'VANCE' : foreman ? 'MACK' : chief ? 'KANE' : 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
-        labelOut(ctx, vance ? 'THE MACHINIST' : foreman ? 'THE FOREMAN' : chief ? 'THE CHAMPION' : 'THE LIEUTENANT', vance ? 90 : foreman ? 92 : chief ? 90 : 96, 108, '#fff', 1)
+        const willy = gs.enemies.some((e) => e.kind === 'willy')
+        labelOut(ctx, vance ? 'VANCE' : foreman ? 'MACK' : chief ? 'KANE' : willy ? 'WILLY' : 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
+        labelOut(ctx, vance ? 'THE MACHINIST' : foreman ? 'THE FOREMAN' : chief ? 'THE CHAMPION' : willy ? 'THE MACHINE GUN' : 'THE LIEUTENANT', vance ? 90 : foreman ? 92 : chief ? 90 : willy ? 82 : 96, 108, '#fff', 1)
     } else if (gs.mode === 'play' && gs.bannerKind === 'stage2' && gs.banner > 0 && (gs.banner > 20 || gs.banner % 6 < 4)) {
         // #7365: each stage names itself on the way in — the site announces
         // its cold light, the floor its molten glow, the yard its ropes.
