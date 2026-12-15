@@ -138,8 +138,11 @@ Pad: d-pad + FIRE.
   of light (sixteen lamp-nodes, a {16/6} chord web, light beams instead of
   cable stays), RING THREE a heavy hexagon of riveted plate (I-beam spokes,
   pale-gold inner rim, vertex lamps, four stays). Shape is pure art data, so
-  bigloopcheck pins the three ways apart. The attract never mentioning the
-  zone foes is the last gap.
+  bigloopcheck pins the three ways apart. The attract names the zone foes
+  (#7599 gap 5, the last): two announcer lines — RING TWO's WISPs (hold the
+  lane, bob, one fast aimed shot) and RING THREE's ANVILS (anchored on high,
+  slow shells, pincer then centre) — with the attract-surface check pinning
+  both names in the copy. #7599's gaps are all shipped.
 - The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
   bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
   game has no run/stop/turn, so those are its honest states; arms and helmet
