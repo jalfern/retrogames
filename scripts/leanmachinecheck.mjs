@@ -39,8 +39,8 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     r.check('a fresh run: tick 0, playing, stopped, centre, 30s on the clock',
         s.tick === 0 && s.phase === 'play' && s.speed === 0 && s.x === 0 && s.lean === 0 && s.timeLeft === 30 && s.score === 0 && s.checks === 0,
         JSON.stringify({ tick: s.tick, speed: s.speed, x: s.x, timeLeft: s.timeLeft }))
-    r.check('the traffic schedule is pinned: 24 cars, literal speed band, on-road lanes',
-        s.cars.length === 24 && s.cars.every((c) => c.speed >= 2200 && c.speed <= 3800 && Math.abs(c.x) <= 0.75),
+    r.check('the traffic schedule is pinned: 24 cars, with-flow in [2200, 3800], wrong-way in [1600, 2800], on-road lanes',
+        s.cars.length === 24 && s.cars.every((c) => (c.oncoming ? c.speed >= 1600 && c.speed <= 2800 : c.speed >= 2200 && c.speed <= 3800) && Math.abs(c.x) <= 0.75),
         JSON.stringify(s.cars.map((c) => c.speed)))
 }
 
@@ -289,6 +289,51 @@ r.check('24 traffic cars, pinned speeds in [2200, 3800]', CAR_COUNT === 24, `${C
     r.check('a full autopilot lap passes traffic', s.stats.overtimes >= 3, `${s.stats.overtimes}`)
 }
 
+// ---- the wrong-way lane: the two-way weave (#7486, oncoming traffic) ---------
+{
+    const s = makeGame({ seed: 1 })
+    const wrongIdx = s.cars.map((c, i) => (c.oncoming ? i : -1)).filter((i) => i >= 0)
+    r.check('the wrong-way slice is pinned: every fifth car, from index 2',
+        s.cars.length === 24 && JSON.stringify(wrongIdx) === JSON.stringify([2, 7, 12, 17, 22]),
+        wrongIdx.join(','))
+    // direction is a law: with-flow advances, wrong-way retreats. The player
+    // is parked (neutral: the coast clamps at zero), 30 ticks — a wrong-way
+    // car covers at most ~1400 units, far inside the half-loop wrap margin.
+    const before = s.cars.map((c) => c.dist)
+    run(s, NEUTRAL, 30)
+    const delta = (i) => {
+        let d = s.cars[i].dist - before[i]
+        if (d > LOOP / 2) d -= LOOP
+        if (d < -LOOP / 2) d += LOOP
+        return d
+    }
+    r.check('with-flow traffic advances along the loop', delta(0) > 0 && delta(1) > 0, `${delta(0)}, ${delta(1)}`)
+    r.check('the wrong-way slice rides the loop backwards — it comes AT you',
+        wrongIdx.every((i) => delta(i) < 0), wrongIdx.map((i) => Math.round(delta(i))).join(','))
+    // the stage-2 re-pin keeps the slice: 32 cars, every fifth from index 2
+    const g = makeGame({ seed: 1 })
+    g.dist = STAGE_LEN - 2000
+    g.pos = g.dist % LOOP
+    for (let i = 0; i < 300 && g.stage === 1; i++) step(g, plan(g))
+    const wrong2 = g.cars.map((c, i) => (c.oncoming ? i : -1)).filter((i) => i >= 0)
+    r.check('the stage-2 re-pin keeps the wrong-way slice: 6 of 32',
+        g.stage === 2 && JSON.stringify(wrong2) === JSON.stringify([2, 7, 12, 17, 22, 27]),
+        `stage ${g.stage}, ${wrong2.join(',')}`)
+}
+{
+    // head-on contact costs exactly what a rear-end costs — the crash economy
+    // is symmetric: floor to CRASH_SPEED, mercy ticks, the tumble starts
+    const s = makeGame({ seed: 1 })
+    const car = s.cars.find((c) => c.oncoming)
+    s.speed = 3000
+    debugPlace(s, car.dist - 800, car.x) // the wrong-way car closes on us head-on
+    let hit = false
+    for (let i = 0; i < 90 && !hit; i++) { step(s, { up: true }); if (s.stats.crashes === 1) hit = true }
+    r.check('a head-on contact crashes like any other',
+        hit && s.speed <= CRASH_SPEED && s.invuln >= CRASH_INVULN - 2 && s.wipe === 47,
+        `speed ${Math.round(s.speed)}, invuln ${s.invuln}, wipe ${s.wipe}`)
+}
+
 // ---- determinism: seed + pads => the same run ------------------------------------
 {
     const pads = (i) => ({ up: true, right: i % 97 < 30, left: i % 97 >= 55 && i % 97 < 75, down: i % 131 === 0 })
@@ -403,6 +448,8 @@ if (process.argv.includes('--mutate')) {
         ['the gearbox never upshifts', 'src/games/LeanMachine/sim.js', 'if (pad.up && s.revs > REV_UP && s.gear < GEARS) {', 'if (pad.up && s.revs > REV_UP && s.gear < 1) {'],
         ['the notches never tick', 'src/games/LeanMachine/sim.js', 's.notches += Math.abs(notchesAbove(s.speed) - notchesAbove(sp0))', 's.notches += 0'],
         ['the hop never re-cuts the road', 'src/games/LeanMachine/sim.js', 's.curve = makeRoad(s.seed, ns)', 's.curve = makeRoad(s.seed, 1)'],
+        ['the wrong-way slice is unseeded', 'src/games/LeanMachine/sim.js', 'const oncoming = i % ONCOMING_EVERY === ONCOMING_START', 'const oncoming = false'],
+        ['the wrong-way lane never comes at you', 'src/games/LeanMachine/sim.js', '((car.dist - car.speed * DT) % LOOP + LOOP) % LOOP', '((car.dist + car.speed * DT) % LOOP + LOOP) % LOOP'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
