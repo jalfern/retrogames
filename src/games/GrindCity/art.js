@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, EAST_LOOK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3261,25 +3261,127 @@ export function buildEdge(scene) {
 
 // Little people and traffic: one small group per actor, positioned every frame
 // by stepLife from ambience.js poses (world clock — so pause freezes the city
-// exactly like the park). ~1.5 m people, tangent-facing cars.
+// exactly like the park). ~1.7 m people, tangent-facing cars.
+// #7800 item 2 — the people are PEOPLE: Jon held the old boxes-and-a-ball
+// heads next to the skater and called them a lower grade of character. Each
+// walker is now a jointed figure on real proportions (hips → knees → shoes,
+// shoulders → elbows → hands, neck → head with a face), dressed by
+// WALKER_LOOKS — deterministic wardrobes, one per circuit. Geometry is built
+// per walker from shared dimensions; the walk cycle (stepLife) swings the
+// joints off the gait phase ambience.js owns.
 export function buildLife(scene) {
     const life = { walkers: [], cars: [] }
-    WALKERS.forEach((w) => {
+    WALKERS.forEach((w, wi) => {
+        const look = WALKER_LOOKS[wi % WALKER_LOOKS.length]
+        const mat = (color, rough = 0.88) => new THREE.MeshStandardMaterial({ color, roughness: rough })
         const grp = new THREE.Group()
-        const hue = LIFE_HUES[w.hue % LIFE_HUES.length]
-        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.16),
-            new THREE.MeshStandardMaterial({ color: 0x3a4258, roughness: 0.9 }))
-        legL.position.set(-0.11, 0.28, 0)
-        const legR = legL.clone(); legR.position.x = 0.11
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.28),
-            new THREE.MeshStandardMaterial({ color: hue, roughness: 0.85 }))
-        body.position.y = 0.86
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8),
-            new THREE.MeshStandardMaterial({ color: 0xe8c39a, roughness: 0.8 }))
-        head.position.y = 1.32
-        grp.add(legL, legR, body, head)
+        grp.scale.set(look.build, look.height, look.build)
+        const skin = mat(look.skin, 0.72)
+        const shirt = mat(look.shirt)
+        const sleeve = look.jacket ? mat(look.jacket) : shirt
+        const pant = mat(look.pants)
+        const shoeM = mat(look.shoe, 0.7)
+        const hairM = mat(look.hair, 0.95)
+        const hatM = mat(look.hatHue, 0.9)
+        const eyeM = mat(0x241a12, 0.6)
+        const HIP = 0.88
+
+        const leg = (side) => {
+            const hipG = new THREE.Group()
+            hipG.position.set(side * 0.095, HIP, 0)
+            const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.14), pant)
+            thigh.position.y = -0.21
+            const kneeG = new THREE.Group()
+            kneeG.position.y = -0.42
+            const shin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.12), pant)
+            shin.position.y = -0.20
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.26), shoeM)
+            foot.position.set(0, -0.425, 0.05)
+            kneeG.add(shin, foot)
+            hipG.add(thigh, kneeG)
+            grp.add(hipG)
+            return { hipG, kneeG }
+        }
+        const legL = leg(-1), legR = leg(1)
+
+        const torso = new THREE.Group()
+        torso.position.y = HIP
+        const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.20), pant)
+        pelvis.position.y = 0.03
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.22), shirt)
+        chest.position.y = 0.30
+        torso.add(pelvis, chest)
+        if (look.jacket) {
+            // an open jacket: back panel + two front panels, the shirt stripe
+            // between them still reads from every angle the plaza shows
+            const jm = mat(look.jacket)
+            const back = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.36, 0.035), jm)
+            back.position.set(0, 0.30, -0.125)
+            const fl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.035), jm)
+            fl.position.set(-0.14, 0.30, 0.125)
+            const fr = fl.clone()
+            fr.position.x = 0.14
+            torso.add(back, fl, fr)
+        }
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 8), skin)
+        neck.position.y = 0.52
+        const headG = new THREE.Group()
+        headG.position.y = 0.58
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin)
+        head.scale.set(0.92, 1.12, 0.98)
+        head.position.y = 0.10
+        headG.add(head)
+        if (look.hat === 'none') {
+            const hair = new THREE.Mesh(
+                new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM)
+            hair.position.set(0, 0.115, -0.02)
+            headG.add(hair)
+        } else if (look.hat === 'beanie') {
+            const beanie = new THREE.Mesh(
+                new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+            beanie.position.y = 0.12
+            headG.add(beanie)
+        } else {
+            const cap = new THREE.Mesh(
+                new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+            cap.position.y = 0.125
+            const brim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.13), hatM)
+            brim.position.set(0, 0.118, 0.115)
+            headG.add(cap, brim)
+        }
+        for (const sx of [-1, 1]) {
+            const eye = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.012), eyeM)
+            eye.position.set(sx * 0.042, 0.105, 0.096)
+            headG.add(eye)
+        }
+        torso.add(neck, headG)
+
+        const arm = (side) => {
+            const shG = new THREE.Group()
+            shG.position.set(side * 0.225, 0.44, 0)
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.11), sleeve)
+            upper.position.y = -0.14
+            const elG = new THREE.Group()
+            elG.position.y = -0.28
+            const fore = new THREE.Mesh(
+                new THREE.BoxGeometry(0.085, 0.26, 0.095), look.longSleeve ? sleeve : skin)
+            fore.position.y = -0.13
+            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.07), skin)
+            hand.position.y = -0.29
+            elG.add(fore, hand)
+            shG.add(upper, elG)
+            torso.add(shG)
+            return { shG, elG }
+        }
+        const armL = arm(-1), armR = arm(1)
+        grp.add(torso)
+        grp.traverse(o => { if (o.isMesh) o.castShadow = true })
         scene.add(grp)
-        life.walkers.push({ g: grp, legL, legR })
+        life.walkers.push({
+            g: grp, torso, head: headG,
+            thighL: legL.hipG, thighR: legR.hipG, kneeL: legL.kneeG, kneeR: legR.kneeG,
+            shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
+        })
     })
     CARS.forEach((c) => {
         const grp = new THREE.Group()
@@ -3339,8 +3441,23 @@ export function stepLife(life, t, react) {
             hd += d * turn
         }
         w.g.rotation.y = hd
-        w.legL.rotation.x = p.swing * 0.55 - hop * 1.6
-        w.legR.rotation.x = -p.swing * 0.55 - hop * 1.6
+        // #7800 item 2 — the walk: the thigh swings from the gait phase the
+        // pose owns, the knee bends through the swing, the arms counter-swing
+        // against their leg and the torso counter-rotates a hair with a small
+        // forward lean the head cancels (face level). A walk, not a pendulum.
+        // The cheer hop still kicks the legs exactly as #7429 shipped them.
+        const s = Math.sin(p.phase)
+        w.thighL.rotation.x = -s * 0.55 - hop * 1.6
+        w.thighR.rotation.x = s * 0.55 - hop * 1.6
+        w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+        w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+        w.shL.rotation.x = s * 0.42 - hop * 1.2
+        w.shR.rotation.x = -s * 0.42 - hop * 1.2
+        w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+        w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+        w.torso.rotation.y = s * 0.09
+        w.torso.rotation.x = -0.05
+        w.head.rotation.x = 0.05
     })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)
