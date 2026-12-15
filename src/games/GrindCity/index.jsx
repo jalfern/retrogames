@@ -36,6 +36,14 @@ import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperCh
 const JUDGE_PARAMS = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
 const JUDGE_CAM = !!(JUDGE_PARAMS && JUDGE_PARAMS.has('judgecam'))
 
+// #7780 — deterministic noise for presentation jitter (the stall-comb sparks
+// and the camera shake). Unseeded Math.random in the tick path broke the
+// baseline recorder's frame-identity proof: two recordings of the same commit
+// diverged pixel for pixel while the sim route stayed byte-identical. This is
+// the same look — jitter seeded by the sim tick alone — reproducible on any
+// machine, which is what the critic's pair-diff needs.
+const jnoise = (t, k) => { const x = Math.sin(t * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) }
+
 // #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
 // identity stays stable): one glyph per TYPE_MS, one voice blip per BLIP_MS.
 // KEEPER_NOTES gives every mood a contour; blips ride the whole line, so a
@@ -3231,12 +3239,12 @@ const GrindCityGame = () => {
                 if (stallCombT157 <= 0) {
                     const hot157 = (vst.riskTell || 0) >= TELL_WARN
                     stallCombT157 = hot157 ? STALL_COMB_HOT_S : STALL_COMB_S
-                    const dir157 = Math.random() < 0.5 ? -1 : 1
+                    const dir157 = jnoise(sim.tick, 7) < 0.5 ? -1 : 1
                     const steelK157 = sim.stall && RAILS[sim.stall.ri] ? steelOf(RAILS[sim.stall.ri]) : 'rail'
                     const sparkT157 = steelSpark(steelK157)
                     const hx157 = Math.cos(vst.heading), hz157 = Math.sin(vst.heading)
                     for (let ci = 0; ci < 3; ci++) {
-                        const pw157 = hot157 ? 1.4 + Math.random() * 0.5 : 0.9 + Math.random() * 0.4
+                        const pw157 = hot157 ? 1.4 + jnoise(sim.tick, 11 + ci) * 0.5 : 0.9 + jnoise(sim.tick, 23 + ci) * 0.4
                         emit(fx.sparks, vst.x - hx157 * 0.25, vst.y + 0.04, vst.z - hz157 * 0.25, hx157 * dir157, hz157 * dir157, pw157, sparkT157)
                         AC.playNoise(0.03, hot157 ? 0.013 : 0.008)
                     }
@@ -4065,8 +4073,8 @@ const GrindCityGame = () => {
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
-                camera.position.x += (Math.random() - 0.5) * sim.camShake * 0.5
-                camera.position.y += (Math.random() - 0.5) * sim.camShake * 0.5
+                camera.position.x += (jnoise(sim.tick, 3) - 0.5) * sim.camShake * 0.5
+                camera.position.y += (jnoise(sim.tick, 4) - 0.5) * sim.camShake * 0.5
             }
             if (CAM_SOLID) camRig.clamp(camera.position)   // the keep-off floor outranks the shake (0.15 m of it survives)
             // #3941 slice 116 — bank the lens into the carve (#4316 L6). Pure
