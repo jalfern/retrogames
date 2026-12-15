@@ -144,6 +144,64 @@ export function zoneEvents(zoneIdx, seed = 0) {
     return ev
 }
 
+// ---- zone-middle set pieces (#7619) -----------------------------------------
+// Space Harrier's areas had set pieces — authored scenes the rider reads as a
+// moment, not just traffic. One scene per ring at the zone middle
+// (d = len/2, always clear of the loop spans: ONE's loop ends at 936; TWO and
+// THREE sit between their loops), built from the existing cast so the scene
+// reads through placement, not new art: THE GATE (RING ONE — two pylons
+// flanking a seeded gap), THE WALL (RING TWO — a curtain of wisps at one
+// depth with one dark lane), THE ESCORT (RING THREE — two anvils flanking a
+// corridor). Pure of (zone, seed): the gap salts from the same SEED_SALT as
+// the rail, so reset(seed) replays the scene exactly and a different seed
+// flies a different gap. zoneEvents stays byte-identical — the slice-1 pin
+// reads it directly — the scenes ride this channel and merge into the run's
+// table at makeRun, sorted by d like the rest.
+export function setPieceEvents(zoneIdx, seed = 0) {
+    const z = ZONES[zoneIdx]
+    const salt = (seed >>> 0) * SEED_SALT
+    const h = (n) => hash01(n + salt)
+    const d = Math.round(z.len / 2)
+    const ev = []
+    if (zoneIdx === 0) {
+        // THE GATE — gap centre ±6, pylons 5.5 each side (extremes ±11.5):
+        // shoot the pylons or thread the lane between them.
+        const gx = (h(7) - 0.5) * 12
+        ev.push({ d, kind: 'pillar', x0: gx - 5.5, sp: 'THE GATE' })
+        ev.push({ d, kind: 'pillar', x0: gx + 5.5, sp: 'THE GATE' })
+    } else if (zoneIdx === 1) {
+        // THE WALL — gap centre ±1.5 (extremes ±12), inner pair 5.5 each side
+        // (a ram-escape off one lands inside the lane), outer pair 10.5.
+        const gx = (h(131) - 0.5) * 3
+        for (const off of [-10.5, -5.5, 5.5, 10.5]) {
+            ev.push({
+                d, kind: 'wisp', x0: gx + off,
+                y0: 4.2 + h(off * 89 + 11) * 2.6, phase: h(off * 101 + 13) * 6.28,
+                sp: 'THE WALL',
+            })
+        }
+    } else {
+        // THE ESCORT — gap centre ±5, anvils 7 each side (extremes ±12),
+        // anchored high like the rail's own (y0 > 6).
+        const gx = (h(257) - 0.5) * 10
+        ev.push({ d, kind: 'anvil', x0: gx - 7, y0: 6.5 + h(263) * 1.5, sp: 'THE ESCORT' })
+        ev.push({ d, kind: 'anvil', x0: gx + 7, y0: 6.5 + h(269) * 1.5, sp: 'THE ESCORT' })
+    }
+    return ev
+}
+
+// The run's spawn table: the rail's events and the ring's set piece, merged
+// by d — the spawn cursor walks the array in order. zoneEvents itself never
+// moves; the scenes ride this channel only.
+function mergeRailEvents(rail, scenes) {
+    const out = []
+    let i = 0, j = 0
+    while (i < rail.length && j < scenes.length) out.push(rail[i].d <= scenes[j].d ? rail[i++] : scenes[j++])
+    while (i < rail.length) out.push(rail[i++])
+    while (j < scenes.length) out.push(scenes[j++])
+    return out
+}
+
 export function makeRun(zoneIdx = 0, seed = 0) {
     return {
         zoneIdx,
@@ -161,7 +219,7 @@ export function makeRun(zoneIdx = 0, seed = 0) {
         ebullets: [],             // enemy/boss shots, running toward the camera
         enemies: [],              // spawned from zoneEvents as the rail nears them
         evCursor: 0,
-        events: zoneEvents(zoneIdx, seed >>> 0),
+        events: mergeRailEvents(zoneEvents(zoneIdx, seed >>> 0), setPieceEvents(zoneIdx, seed >>> 0)),
         roll: 0,                  // current loop roll angle (radians)
         loopT: -1,                // -1 = not in a loop; else 0..1 progress
         boss: null,               // {hp, max, t, x, y} when phase === 'boss'
@@ -195,6 +253,7 @@ function spawnAhead(st) {
             kind: e.kind, d: e.d, x0: e.x0, y0: e.y0 ?? 2.2, phase: e.phase ?? 0,
             x: e.x0, y: e.y0 ?? 2.2, hp: e.kind === 'anvil' ? 6 : e.kind === 'pillar' ? 3 : e.kind === 'hulk' ? 4 : 2,
             fire: 40 + Math.floor(hash01(st.evCursor * 3 + st.seed * SEED_SALT) * 40),
+            sp: e.sp,
             dead: false,
         })
         st.evCursor++
@@ -329,6 +388,9 @@ export function tickBigLoop(st, input) {
         if (e.dead) continue
         const rel = e.d - st.d
         if (rel > 130 || rel < -6) continue
+        // The scene announces itself as it comes into view (~3 s out) — only
+        // when no other banner is live, so the SKYRING/SPREAD pins keep msg.
+        if (e.sp && rel < 55 && st.msgT <= 0) { st.msg = e.sp; st.msgT = 90 }
         // movement: spurs home laterally, hulks weave, pillars/rings hold
         if (e.kind === 'spur') {
             e.x += Math.max(-1, Math.min(1, st.x - e.x)) * 3.2 / 60

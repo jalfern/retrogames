@@ -69,9 +69,15 @@ that hold their lane and bob on the global tick, one fast aimed shot every 120
 ticks in range) and **ANVILs** (RING THREE: anchored bombardment platforms, hp
 6, dropping slow spd-15 shells that alternate a ±2.2 pincer pair and a single
 centre shot by global-tick parity). Attract demo IS the planner's full flight,
-loop included.
+loop included. The **zone-middle set pieces** (#7619) give each ring one
+authored scene at its middle, built from the existing cast so the scene reads
+through placement: RING ONE's **THE GATE** (two pylons flanking a seeded gap —
+shoot them or thread them), RING TWO's **THE WALL** (a curtain of wisps at one
+depth with one dark lane), RING THREE's **THE ESCORT** (two anvils flanking a
+corridor, their parity shells over the approach). The scene announces itself
+by name as it comes into view.
 
-## The laws (all provable — `npm run bigloopcheck`, 82/82)
+## The laws (all provable — `npm run bigloopcheck`, 91/91)
 
 - **Committed fire.** Every enemy shot is a straight line committed at launch
   (`fireAimed`) — the check watches each bullet's velocity tick after tick:
@@ -91,6 +97,12 @@ loop included.
   from one point — and the gun closes back to a single shot at expiry. The orb
   gives no score, bullets pass through it, and the zone hop carries the gift
   across. (`SPREAD_TICKS`/`SPREAD_VX`, #7474 item 3.)
+- **The scenes are seeded; the table is not.** `setPieceEvents(zone, seed)`
+  salts each gap from the same `SEED_SALT` as the rail — same seed replays the
+  scene exactly, a different seed flies a different gap — and the scenes merge
+  into the run's table by `d` while `zoneEvents` stays byte-identical (the
+  slice-1 pin reads it directly). The planner threads all three scenes: the win
+  is re-proved headless on seeds 0/7/9 (#7619).
 - **Winnability.** The planner (`planner.js` — glide-sim lane search, boss
   predictive aim) wins the whole game headless on seeds 0/7/9: three full
   2π loops, three THE LONG kills, `won` — with the zone foes in the rail
@@ -123,9 +135,6 @@ Pad: d-pad + FIRE.
 
 ## Honest gaps
 
-- Zone-middle set pieces are later-slice work (the zone-specific-enemies half
-  of the old gap shipped as #7593: WISPs in RING TWO, ANVILs in RING THREE —
-  RING ONE's table stays byte-identical, the win re-proved).
 - The hero's PRINCE bar (#7548 rule 2) is now a full pose set (#7564): cruise,
   bank tiers, fire recoil, hurt flinch, loop-dive tuck, death tumble — this
   game has no run/stop/turn, so those are its honest states; arms and helmet

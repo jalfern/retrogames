@@ -13,7 +13,7 @@
 // it may never change, and the boss's radial burst must sit on its unit circle.
 
 import {
-    makeRun, tickBigLoop, stateHash, zoneEvents, rollAt, loopYAt,
+    makeRun, tickBigLoop, stateHash, zoneEvents, setPieceEvents, rollAt, loopYAt,
     bossHead, bossSegment, bossPath, ZONES, STEER,
     VIEW_W, VIEW_H, X_LIMIT, Y_MIN, Y_MAX, FLY_SPEED, FIRE_EVERY, MAX_BULLETS, INVULN_TICKS,
     SPREAD_TICKS, SPREAD_VX,
@@ -461,6 +461,73 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     tickBigLoop(st, { x: 0, y: 0, shoot: false })
     r.check("the anvil's shells are committed straight lines",
         dropped.every((b, i) => b.vx === v0[i][0] && b.vy === v0[i][1]))
+}
+
+// ---- zone-middle set pieces (#7619): one authored scene per ring -------------
+{
+    // The scenes exist, sit at the zone middle, and are clear of the loop
+    // spans. zoneEvents never moves (the slice-1 pin above reads it directly)
+    // — the scenes ride their own channel and merge into the run's table.
+    const scenes = [0, 1, 2].map((z) => setPieceEvents(z, 0))
+    r.check('each ring flies exactly one zone-middle set piece',
+        scenes.every((sp, z) => sp.length >= 2 && sp.every((e) => e.d === Math.round(ZONES[z].len / 2))),
+        scenes.map((sp) => sp.map((e) => e.d).join()).join(' | '))
+    r.check('the scenes sit clear of the loop spans',
+        scenes.every((sp, z) => sp.every((e) => !ZONES[z].loops.some(([s, l]) => e.d >= s && e.d < s + l))))
+    const kinds = scenes.map((sp) => [...new Set(sp.map((e) => e.kind))].join('+')).join(',')
+    const names = scenes.map((sp) => sp[0].sp).join(',')
+    r.check('three scenes — THE GATE (pylons), THE WALL (wisps), THE ESCORT (anvils)',
+        kinds === 'pillar,wisp,anvil' && names === 'THE GATE,THE WALL,THE ESCORT', `${names} [${kinds}]`)
+    r.check('the scenes ride their own channel — zoneEvents never moves',
+        zoneEvents(0, 0).every((e) => !e.sp) && zoneEvents(1, 0).every((e) => !e.sp) &&
+        zoneEvents(2, 0).every((e) => !e.sp) && scenes.every((sp) => sp.every((e) => !!e.sp)))
+}
+{
+    // The gap: on the field, clear of every entity (a lane you can thread),
+    // and salted from the seed like the rest of the layout.
+    let gapOK = true, fieldOK = true
+    for (let z = 0; z < 3; z++) {
+        for (const seed of [0, 7, 9, 42]) {
+            const sp = setPieceEvents(z, seed)
+            const xs = sp.map((e) => e.x0).sort((a, b) => a - b)
+            const gx = xs.reduce((a, b) => a + b, 0) / xs.length
+            if (Math.abs(gx) > 6) gapOK = false
+            if (xs.some((x) => Math.abs(x) > X_LIMIT || Math.abs(x - gx) < 4.5)) fieldOK = false
+        }
+    }
+    r.check('every scene gap is on the field with a threadable lane (≥4.5 clear)', gapOK && fieldOK)
+    r.check('the scenes salt from the seed — same seed replays, another seed flies another gap',
+        JSON.stringify(setPieceEvents(1, 7)) === JSON.stringify(setPieceEvents(1, 7)) &&
+        JSON.stringify(setPieceEvents(0, 0)) !== JSON.stringify(setPieceEvents(0, 7)) &&
+        JSON.stringify(setPieceEvents(2, 0)) !== JSON.stringify(setPieceEvents(2, 42)))
+}
+{
+    // The run table carries the ring's scene, merged in d order (the spawn
+    // cursor walks it), and the scene announces itself as it comes into view
+    // — only when no other banner is live, so the SKYRING/SPREAD pins keep msg.
+    const st = makeRun(2, 0)
+    const inTable = st.events.filter((e) => e.sp)
+    r.check("the run table carries the ring's scene, merged in d order",
+        inTable.length === 2 && inTable.every((e) => e.d === 1600 && e.kind === 'anvil') &&
+        st.events.every((e, i) => i === 0 || e.d >= st.events[i - 1].d),
+        `scenes=${inTable.length} len=${st.events.length}`)
+    const st2 = makeRun(0, 0)
+    st2.phase = 'rail'
+    st2.invuln = 99999
+    st2.d = 1200 - 56 // just outside the announcement band
+    let announced = false
+    for (let i = 0; i < 30 && !announced; i++) {
+        tickBigLoop(st2, { x: 0, y: 0, shoot: false })
+        if (st2.msg === 'THE GATE') announced = true
+    }
+    r.check('THE GATE announces itself as it comes into view', announced && st2.msgT > 0, `msg=${st2.msg} msgT=${st2.msgT}`)
+    const st3 = makeRun(0, 0)
+    st3.phase = 'rail'
+    st3.invuln = 99999
+    st3.d = 1200 - 56
+    st3.msg = 'SKYRING +500'; st3.msgT = 60 // a banner is live
+    for (let i = 0; i < 10; i++) tickBigLoop(st3, { x: 0, y: 0, shoot: false })
+    r.check('a live banner keeps the scene quiet', st3.msg === 'SKYRING +500', st3.msg)
 }
 
 // ---- the registered contract pattern survives 600 ticks ----------------------
