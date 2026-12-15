@@ -811,6 +811,13 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
     'shell: shots duck the engine voice')
   ok(/pausedRef\.current[\s\S]{0,300}stopLoopEngine/.test(shell),
     'shell: pause stops the bed — it must not drone over the menu')
+  // #7476 item 6 — craft animation is presentation-only: the sim never sees
+  // the bank, but the shell must actually compute it and hand it to the draws
+  ok(/const want = Math\.atan2\(pl\.vy, pl\.vx\)/.test(shell)
+    && /draw\(ctx, pl\.x, pl\.y, pl\.heading, s\.tick, pl\.invuln > 0, bank, speedN\)/.test(shell),
+    'shell: the craft banks from the velocity lag and the disc gets the speed (#7476 item 6)')
+  ok(/drawScout\(ctx, h\.x, h\.y, hd, s\.tick, h\.state, h\.kind, s\.era\)/.test(shell),
+    'shell: hornets are drawn with the current era — three silhouettes, one species (#7476 item 6)')
 }
 
 console.log(fail ? `erahopcheck: ${pass} ok, ${fail} FAILURES` : `erahopcheck: ${pass}/${pass} pins green`)
