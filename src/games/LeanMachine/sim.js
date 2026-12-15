@@ -142,6 +142,7 @@ export function makeGame({ seed = 1 } = {}) {
         revs: 0, // 0..1 — position inside the current gear's speed band
         shifts: 0, // total gear changes (the audio edge trigger)
         shiftDir: 0, // +1 up, -1 down — the last shift's direction
+        notches: 0, // speed-bar notch crossings, either direction (the chime edge)
         overrun: false, // coasting above OVERRUN_SPEED: the crackle is live
         // juice timers (cosmetic; derived, never gameplay)
         gateFlash: 0,
@@ -181,11 +182,20 @@ export function step(s, pad) {
     }
 
     // -- throttle / brake ----------------------------------------------------
+    const sp0 = s.speed
     if (pad.up) s.speed += ACCEL * DT
     else if (pad.down) s.speed -= BRAKE * DT
     else s.speed -= COAST * DT
     if (Math.abs(s.x) > 1.05 && s.speed > OFFROAD_MAX) s.speed -= OFFROAD_DRAG * DT
     s.speed = clamp(s.speed, 0, MAX_SPEED)
+
+    // -- the speed-bar notches: the gear-band edges at 1500/3000/4500 u/s -----
+    // A notch is a band boundary, NOT a shift: an early climb past 1500 with
+    // the revs still low crosses a notch without the box changing gear. Count
+    // crossings in either direction; per-tick speed change is ~40 u/s, so at
+    // most one boundary can move per tick.
+    const notchesAbove = (v) => Math.min(3, Math.floor(v / GEAR_SPAN))
+    s.notches += Math.abs(notchesAbove(s.speed) - notchesAbove(sp0))
 
     // -- the gearbox: the revs ride the gear band, the note follows the revs --
     // Upshift needs the throttle held; downshift needs it OFF. The two rules
@@ -332,7 +342,7 @@ export function stateHash(s) {
     const put = (v) => { h = Math.imul(h ^ (Math.round(v * 100) | 0), 0x01000193) }
     put(s.tick); put(s.pos); put(s.x); put(s.lean); put(s.speed)
     put(s.timeLeft); put(s.checks); put(s.score); put(s.invuln); put(s.stage); put(s.wipe)
-    put(s.gear); put(s.revs); put(s.overrun ? 1 : 0)
+    put(s.gear); put(s.revs); put(s.overrun ? 1 : 0); put(s.notches)
     put(s.stats.crashes); put(s.stats.overtimes)
     h = Math.imul(h ^ (s.phase === 'over' ? 31 : 17), 0x01000193)
     for (const car of s.cars) {

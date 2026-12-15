@@ -61,13 +61,13 @@ const LeanMachineGame = () => {
         let flash = 0
         let prevWipe = 0
         let prevOverrun = false
-        let prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0 }
+        let prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0, notches: 0 }
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.leanmachine.top') || 0) || 0 } catch { /* private mode */ }
 
         const startPlay = () => {
             gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
-            prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0 }
+            prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0, notches: 0 }
             shake = 0; flash = 0; prevWipe = 0; prevOverrun = false
             setFinalInfo(null)
             setSc('play')
@@ -132,6 +132,14 @@ const LeanMachineGame = () => {
                     audioController.playTone(360, 0.04, 'square', 0.05)
                     audioController.playTone(240, 0.05, 'square', 0.05, 0.03)
                 }
+            }
+            // the notch chime: each crossing of a speed-bar notch (the
+            // gear-band edges at 1500/3000/4500 u/s) ticks once, either way
+            // — crisper and quieter than the gate chime, distinct from the
+            // shift blip (gated to live play, like it)
+            if (live && s.notches > prev.notches) {
+                prev.notches = s.notches
+                audioController.playTone(1320, 0.05, 'square', 0.045)
             }
             // the overrun crackle: roll off the throttle above the crackle
             // speed and the cylinders pop — one pop on the edge, then a
@@ -277,7 +285,7 @@ const LeanMachineGame = () => {
             reset: (seed) => {
                 contractSeed = seed >>> 0
                 gs = makeGame({ seed: contractSeed })
-                prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0 }
+                prev = { crashes: 0, overtimes: 0, checks: 0, stage: 1, shifts: 0, notches: 0 }
                 prevWipe = 0
                 prevOverrun = false
                 keys = { l: false, r: false, u: false, d: false, a: false }
