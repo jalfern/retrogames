@@ -1053,6 +1053,27 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     BOARDMOD.buildRealBoard(br)
     ok('#4315 the board swaps once — a second attach is a no-op (wheels never double onto the spin list)',
         boardMeshes(br.deck) === nOnce && br.wheels.length === 4)
+    // #7800 item 3 — the board rides real: street proportions measured off
+    // the BUILT geometry, not off a comment. Footprint, ply, kick curl,
+    // urethane kissing the ground line, trucks on the bolt circle, and the
+    // underside graphic under the shop's paint.
+    const bp = br.deck.children[0].geometry.attributes.position
+    let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity, by1 = -Infinity
+    for (let i = 0; i < bp.count; i++) {
+        bx0 = Math.min(bx0, bp.getX(i)); bx1 = Math.max(bx1, bp.getX(i))
+        bz0 = Math.min(bz0, bp.getZ(i)); bz1 = Math.max(bz1, bp.getZ(i))
+        by1 = Math.max(by1, bp.getY(i))
+    }
+    const B = BOARDMOD.BOARD
+    const wheelBottom = Math.min(...br.wheels.map(w => w.position.y - w.geometry.parameters.radiusTop))
+    ok('#7800 item 3 the board is a street deck at street proportions — a 0.80 x 0.206 m footprint, 16 mm of ply, a 48 mm kick curl, 56 mm urethane kissing the -0.120 ground line on trucks at +/-0.245, and an underside graphic (roundel + bands) under the shop paint',
+        Math.abs((bx1 - bx0) - (B.len + 0.008)) < 0.006 && Math.abs((bz1 - bz0) - B.halfW * 2) < 0.012
+        && Math.abs(B.thick - 0.016) < 1e-9 && Math.abs(B.kick - 0.048) < 1e-9
+        && Math.abs(by1 - (B.thick / 2 + B.kick + 0.004)) < 0.004
+        && br.wheels.length === 4 && br.wheels.every(w => Math.abs(w.geometry.parameters.radiusTop - 0.028) < 1e-9)
+        && Math.abs(wheelBottom + 0.120) < 1e-9
+        && br.trucks.length === 2 && br.trucks.every(t => Math.abs(t.pivot.children.find(c => c.geometry && c.geometry.type === 'BoxGeometry').position.x - t.sx * 0.245) < 1e-9)
+        && br.deck.children.some(c => c.geometry && c.geometry.type === 'CylinderGeometry' && Math.abs(c.geometry.parameters.radiusTop - 0.055) < 1e-9))
     // provenance + wiring laws
     const cabSrc = MUT === 'riderskin' ? cab15.replace('attachRider(ghostRig, { ghost: true })', '') : cab15
     const shelfBoy = shelf15.entries.find(e => e.id === 'skater-boy')
