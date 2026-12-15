@@ -1581,7 +1581,11 @@ export default function CometDriftHD() {
                     }
                 }
             }
-            if (!live && g.end) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame(0)); st.endT = 0; sparks.clear(); dust.clear(); streaks.clear() } }
+            // #7636: only the attract demo rebuilds when its race ends — on the
+            // end screen a rebuild swapped a fresh race under the finished
+            // results (TIME climbed, place/SPLITS lied, karts drove behind the
+            // scrim). Dismissal rebuilds via resetTo('attract') anyway.
+            if (!live && g.end && st.screen === 'attract') { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame(0)); st.endT = 0; sparks.clear(); dust.clear(); streaks.clear() } }
             if (live && g.end) { st.screen = 'end'; screenRef.current = 'end'; st.endT = 0; st.endAt = performance.now(); setPadOn(false); if (st.plan) { st.plan = false; setWatching(false) } /* #1637: the flag releases the seat — the prover's finish ends the route */ }
             spawnTick()
         }
