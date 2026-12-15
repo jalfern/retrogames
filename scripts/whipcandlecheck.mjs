@@ -14,7 +14,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { makeGame, step, stateHash } from '../src/games/WhipAndCandle/sim.js'
+import { makeGame, step, stateHash, SPAWN_X, SKEL_HP } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -150,6 +150,142 @@ const run = (gs, inputFn, ticks) => {
         `${ticks} ticks, knight hp ${gs.knight.hp}, player hp ${gs.player.hp}, phase ${gs.phase}`)
 }
 
+// ---------------------------------------------------------------- 7. the quiver economy — slice 4 (#7415)
+{
+    // Hearts are the whip's bank, and the bank is spendable: hold down on the
+    // floor (crouch) and press A — the keeper hurls a dagger for one heart.
+    // Flat, fast, 1 damage; the throw locks the body for its pose.
+    const gs = makeGame()
+    gs.hearts = 2
+    gs.player.x = 120
+    step(gs, { down: true, a: true })
+    ok('a crouched throw spends exactly one heart and locks the throw',
+        gs.player.state === 'throw' && gs.stats.thrown === 1 && gs.hearts === 1,
+        `state ${gs.player.state}, hearts ${gs.hearts}, thrown ${gs.stats.thrown}`)
+    // spawned at the keeper's hand (+10, chest height), already one tick of
+    // flight along — flat, at the facing
+    ok('the dagger spawns at the keeper, flying flat at the facing',
+        gs.daggers.length === 1 && gs.daggers[0].vx === 3.4 && gs.daggers[0].y === 182 &&
+        Math.abs(gs.daggers[0].x - 133.4) < 0.001,
+        `dagger ${gs.daggers.length ? `${gs.daggers[0].x},${gs.daggers[0].y} vx ${gs.daggers[0].vx}` : 'none'}`)
+    step(gs, { down: true })
+    ok('the throw holds its pose — the body is committed', gs.player.state === 'throw')
+
+    // the bonewright stands in the flight path: the dagger spends itself on
+    // the first foe it touches — 1 damage (SKEL_HP 3, so he lives), and the
+    // count drops to zero
+    let sawHurt = false
+    for (let i = 0; i < 40 && gs.daggers.length; i++) {
+        step(gs, { down: true })
+        for (const e of gs.events) if (e.t === 'hurt') sawHurt = true
+        gs.events.length = 0
+    }
+    ok('the dagger spends itself on the first foe it touches — 1 damage',
+        gs.daggers.length === 0 && gs.skeleton.hp === 2 && sawHurt,
+        `skel hp ${gs.skeleton.hp}, daggers ${gs.daggers.length}, hurt event ${sawHurt}`)
+
+    // an empty quiver never mutes the whip: ↓+A at 0 hearts is the
+    // crouch-whip — normal charge tiers, no dagger, no heart spent
+    const g2 = makeGame()
+    g2.player.x = 120
+    step(g2, { down: true, a: true })
+    ok('an empty quiver crouch-whips instead of throwing',
+        g2.player.state === 'charge' && g2.daggers.length === 0 && g2.hearts === 0,
+        `state ${g2.player.state}, daggers ${g2.daggers.length}`)
+    for (let i = 0; i < 20; i++) step(g2, { down: true, a: true })
+    step(g2, { down: true })
+    ok('the crouch-whip fires on release, charge tiers and all',
+        g2.player.state === 'whip' && g2.stats.t1 + g2.stats.t2 + g2.stats.t3 === 1,
+        `state ${g2.player.state}, tiers ${g2.stats.t1}/${g2.stats.t2}/${g2.stats.t3}`)
+}
+
+// ---------------------------------------------------------------- 8. the crouch law — slice 4 (#7415)
+{
+    // On the floor, a held down crouches — and a crouch does not walk. The
+    // stance is a commitment like the stair: planted, until you stand.
+    const gs = makeGame()
+    step(gs, { down: true, right: true })
+    ok('a held down on the floor crouches — no walking under the held direction',
+        gs.player.state === 'crouch' && gs.player.x === 28,
+        `state ${gs.player.state}, x ${gs.player.x}`)
+    step(gs, { down: true, right: true })
+    ok('the crouch holds planted', gs.player.x === 28 && gs.player.vx === 0)
+    step(gs, { right: true })
+    ok('releasing down stands the keeper', gs.player.state === 'idle')
+    step(gs, { right: true })
+    ok('and the walk resumes', gs.player.state === 'walk' && gs.player.x > 28)
+
+    // in the air, down is no crouch — the stance is a floor law
+    const g2 = makeGame()
+    g2.player.y = 150; g2.player.vy = 1; g2.player.onGround = false; g2.player.state = 'air'
+    step(g2, { down: true })
+    ok('an airborne down is no crouch', g2.player.state === 'air', `state ${g2.player.state}`)
+
+    // a jump answers from the crouch — the stance never traps you
+    const g3 = makeGame()
+    step(g3, { down: true })
+    step(g3, { down: true, b: true })
+    ok('a jump answers from the crouch', g3.player.state === 'air' && g3.player.vy < 0,
+        `state ${g3.player.state}, vy ${g3.player.vy}`)
+
+    // the crouch blocks the way down: the descent gate wants idle or walk —
+    // a crouched keeper stands between the hall and the stair
+    const g4 = makeGame()
+    g4.player.x = 230
+    step(g4, { down: true, right: true })
+    ok('a crouch does not descend — stand to take the stair',
+        g4.player.state === 'crouch' && g4.trans === null,
+        `state ${g4.player.state}, trans ${g4.trans}`)
+
+    // the throw locks the flight: the keeper may turn, but the dagger keeps
+    // its spawn-time direction
+    const g5 = makeGame()
+    g5.hearts = 1
+    g5.player.x = 100
+    step(g5, { down: true, a: true })
+    const d = g5.daggers[0]
+    g5.player.facing = -1
+    const x0 = d.x
+    step(g5, { down: true, right: true })
+    ok('a thrown dagger keeps its flight while the keeper re-aims',
+        g5.player.state === 'throw' && d.vx === 3.4 && d.x > x0,
+        `state ${g5.player.state}, vx ${d.vx}, x ${x0} -> ${d.x}`)
+}
+
+// ---------------------------------------------------------------- 9. the dagger and the room — slice 4 (#7415)
+{
+    // the dagger shares the whip's promise: every candle in the room is
+    // breakable — by steel as well as by lash, and the drop falls the same
+    const gs = makeGame()
+    gs.hearts = 1
+    gs.player.x = 46
+    step(gs, { down: true, a: true })
+    for (let i = 0; i < 40 && gs.candle.alive; i++) step(gs, { down: true })
+    ok('a dagger breaks a candle — the drop falls like any other',
+        !gs.candle.alive && gs.heart !== null && gs.score === 100,
+        `candle alive ${gs.candle.alive}, heart ${gs.heart ? 'dropped' : 'none'}`)
+
+    // daggers die at the walls — none sails through the scenery
+    const g2 = makeGame()
+    g2.hearts = 1
+    g2.player.x = 228
+    step(g2, { down: true, a: true })
+    for (let i = 0; i < 10 && g2.daggers.length; i++) step(g2, { down: true })
+    ok('a dagger dies at the wall', g2.daggers.length === 0, `daggers ${g2.daggers.length}`)
+
+    // the quiver is emptied by the journey: the hall swap clears the daggers
+    // in flight — the next hall starts clean
+    const g3 = makeGame()
+    g3.hearts = 3
+    g3.player.x = 100
+    step(g3, { down: true, a: true })
+    ok('a dagger is in flight before the swap', g3.daggers.length === 1)
+    g3.trans = { t: 11, to: 1 }
+    step(g3, {})
+    ok('the hall swap clears the daggers in flight', g3.daggers.length === 0,
+        `daggers ${g3.daggers.length}`)
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -161,6 +297,7 @@ if (process.argv.includes('--mutate')) {
         ['the crumble never ends the run', 'src/games/WhipAndCandle/sim.js', 'foe.deadT >= cfg.dead + WIN_HOLD', 'foe.deadT >= 999999'],
         ['lives are infinite', 'src/games/WhipAndCandle/sim.js', 'gs.lives--', 'gs.lives -= 0'],
         ['the candle never breaks', 'src/games/WhipAndCandle/sim.js', 'c.alive = false', 'c.alive = true'],
+        ['the dagger never spends hearts', 'src/games/WhipAndCandle/sim.js', 'gs.hearts--', 'gs.hearts -= 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
