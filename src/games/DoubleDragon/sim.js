@@ -329,13 +329,21 @@ export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : gs.stage === 3 ? WA
 // #7526 — the factory floor: the cabinet's third place (street → site →
 // FACTORY → hideout → rescue). WIRED: this table runs as gs.stage 3 and the
 // hideout renumbered to 4 (enterStage4). The night shift in its own rotation —
-// steel in the first pair of hands, the mixed shift answers the alarm, the
+// leather in the first pair of hands, the mixed shift answers the alarm, the
 // giant clears the aisle — and VANCE walks in alone at the end (#7354's law
 // holds on every stage). Two or three a wave: the crowd law holds.
 export const WAVES_FACTORY = [
     { triggerX: 90, spawns: [{ kind: 'williams', side: 'right', whip: true }, { kind: 'williams', side: 'left' }] },
-    { triggerX: 340, spawns: [{ kind: 'amon', side: 'left', stick: true }, { kind: 'amon', side: 'right' }] },
-    { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left', knife: true }] },
+    // the mixed shift answers the alarm — steel in one pair of hands, bare
+    // fists in the other (one amon, not two: the floor's bank of lives is the
+    // SAME bank the street and the site already spent, #7526)
+    { triggerX: 340, spawns: [{ kind: 'amon', side: 'left', stick: true }, { kind: 'williams', side: 'right' }] },
+    // the giant clears the aisle — and the aisle is BARE-HANDED beside him:
+    // the site's wave three (abobo + a bare Williams) is the proven pairing;
+    // the factory's first pass carried a KNIFE with the giant and the honest
+    // autopilot bled out on it (seeds 5/9/10/11), and leather beside the
+    // giant bled out worse (seeds 2/4/7). The knives belong to the hideout.
+    { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }] },
     { triggerX: 720, spawns: [{ kind: 'vance', side: 'right' }] },
 ]
 
