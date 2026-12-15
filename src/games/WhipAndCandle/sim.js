@@ -17,14 +17,18 @@
 //     no air control while mounted — the climb is a commitment;
 //   · the gallery above the Vigil Hall is one-way and its underside is a
 //     head-bump: the stairs are the ONLY way up (auditable, not a vibe);
-//   · a two-hall room graph: descend right from the Gate Hall, return left;
-//     the run ends only when the Iron Knight of the Vigil Hall falls;
+//   · a room graph: the Gate Hall, the Vigil Hall, and the throne room
+//     below it — hidden behind the broken iron candle, one-way; the run
+//     ends only when the Ashen Sovereign falls;
 //   · the HOURGLASS slows time: a cracked sconce hides the charge, and a
-//     flip (↓+B) halves the hall's beat — foes, axes and the torch clock —
-//     while the keeper and his steel run full speed.
-//
-// Everything else the original has — the multi-form final boss — is a later
-// slice (see the game's README).
+//     flip (B on the ground, charge in hand) halves the hall's beat — foes,
+//     axes and the torch clock — while the keeper and his steel run full
+//     speed;
+//   · THE SOVEREIGN: two forms, one law — the crown is the only weak point,
+//     bare only while he is emerging, winding up or recovering
+//     (BOSS_EXPOSED); steel on the robe rings. His charge is a fixed
+//     54.6 px: it passes through the keeper and ends inside the crown-tap
+//     band — the geometry the whole fight is built on.
 
 export const W = 256, H = 240
 export const FIXED_DT = 1000 / 60
@@ -163,7 +167,7 @@ export const THROW_TICKS = 14              // the body-locked throw pose
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
-// glass drops onto the ledge like any drop. ↓+B on the ground with a charge
+// glass drops onto the ledge like any drop. B on the ground with a charge
 // in hand FLIPS it: no jump, and for GLASS_TICKS the hall runs at half rate —
 // foes, axes and the torch clock step every other tick. The keeper and his
 // daggers never slow: the glass is his to spend, not the world's. The niche
@@ -491,9 +495,9 @@ export function step(gs, input = {}) {
             if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
             else { p.state = 'charge'; p.charge = 0; p.vx = 0 }   // the keeper plants: no slide into the swing
         } else if (bEdge && p.onGround) {
-            // ↓+B with a charge in hand is the FLIP, not a jump: the glass
-            // turns, the hall slows, the keeper stays planted. An empty hand
-            // jumps as ever — the glass never eats the jump.
+            // B on the ground with a charge in hand is the FLIP, not a jump:
+            // the glass turns, the hall slows, the keeper stays planted. An
+            // empty hand jumps as ever — the glass never eats the jump.
             if (gs.glass > 0) {
                 gs.glass--
                 gs.slowT = GLASS_TICKS

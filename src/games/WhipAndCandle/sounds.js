@@ -145,6 +145,48 @@ export const SFX = {
     glassend: [
         { k: 'sweep', f0: 300, f1: 700, d: 0.09, w: 'square', v: 0.05 },
     ],
+    // ── the throne room (slice 6) ──
+    // steel rings off the robed body: a hard metallic tick, no toll
+    clang: [
+        { k: 'tone', f: 1245, d: 0.04, w: 'square', v: 0.07 },
+        { k: 'noise', d: 0.03, v: 0.06 },
+        { k: 'tone', f: 830, d: 0.06, w: 'triangle', v: 0.05 },
+    ],
+    // the crown struck: a brighter ring than the clang — the weak point pays
+    bossHit: [
+        { k: 'tone', f: 1660, d: 0.05, w: 'square', v: 0.08 },
+        { k: 'tone', f: 2490, d: 0.04, w: 'triangle', v: 0.05 },
+        { k: 'noise', d: 0.03, v: 0.05 },
+    ],
+    // a curse bolt leaves: a violet zip, flat and fast
+    bolt: [
+        { k: 'sweep', f0: 1400, f1: 500, d: 0.09, w: 'sawtooth', v: 0.05 },
+        { k: 'noise', d: 0.03, v: 0.03 },
+    ],
+    // the fold-away / the charge: air rushing through a column — a soft whoosh
+    bossetel: [
+        { k: 'noise', d: 0.1, v: 0.05 },
+        { k: 'sweep', f0: 240, f1: 720, d: 0.12, w: 'triangle', v: 0.04 },
+    ],
+    // the veil burns away: a curse sigh tearing open into a rising chime
+    unveil: [
+        { k: 'sweep', f0: 180, f1: 900, d: 0.4, w: 'sawtooth', v: 0.06 },
+        { k: 'noise', d: 0.15, v: 0.05 },
+        { k: 'tone', f: 1046, d: 0.12, w: 'square', v: 0.06 },
+        { k: 'tone', f: 1568, d: 0.2, w: 'square', v: 0.06 },
+    ],
+    // the king crumbles: the whole room settling into dust
+    bosscrumble: [
+        { k: 'noise', d: 0.3, v: 0.1 },
+        { k: 'tone', f: 82, d: 0.25, w: 'square', v: 0.09 },
+        { k: 'sweep', f0: 300, f1: 60, d: 0.35, w: 'triangle', v: 0.07 },
+        { k: 'tone', f: 1046, d: 0.15, w: 'square', v: 0.05 },
+    ],
+    // the both-halls milestone banks: two quiet chimes, the keep going still
+    hall: [
+        { k: 'tone', f: 660, d: 0.08, w: 'triangle', v: 0.05 },
+        { k: 'tone', f: 990, d: 0.14, w: 'triangle', v: 0.05 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

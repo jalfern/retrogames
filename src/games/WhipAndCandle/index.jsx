@@ -111,7 +111,7 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx('niche')
                 } else if (e.t === 'glassget') {
                     burst(s.player.x, s.player.y - 14, '#cfe0ee', 8)
-                    say('THE HOURGLASS — ↓+B FLIPS IT', '#f8d070')
+                    say('THE HOURGLASS — B FLIPS IT', '#f8d070')
                     if (audible) playSfx('glassget')
                 } else if (e.t === 'glass') {
                     // the flip: time thinning, the hall half-paced
@@ -121,11 +121,51 @@ const WhipAndCandleGame = () => {
                     // the sand is out: the hall snaps back to its own pace
                     if (audible) playSfx('glassend')
                 } else if (e.t === 'hurt') {
-                    // the whip landed on the room's foe
-                    const foe = s.room === 1 ? s.knight : s.skeleton
-                    burst(foe.x, foe.y - 16, s.room === 1 ? '#b8b8c8' : '#e8e0c8', 8)
-                    shake = 5
-                    if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'skelhit')
+                    // the whip landed — on the room's foe, or on the Sovereign's crown
+                    if (s.room === 2) {
+                        burst(s.boss.x, s.boss.y - 32, '#f8e088', 8)
+                        shake = 5
+                        if (audible) playSfx('bossHit')
+                    } else {
+                        const foe = s.room === 1 ? s.knight : s.skeleton
+                        burst(foe.x, foe.y - 16, s.room === 1 ? '#b8b8c8' : '#e8e0c8', 8)
+                        shake = 5
+                        if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'skelhit')
+                    }
+                } else if (e.t === 'clang') {
+                    // steel rings off the robed body — the hood keeps the crown
+                    burst(s.boss.x, s.boss.y - 20, '#b8b8c8', 5)
+                    shake = 3
+                    if (audible) playSfx('clang')
+                } else if (e.t === 'bolt') {
+                    // a curse bolt leaves flat, where the keeper stood
+                    if (audible) playSfx('bolt')
+                } else if (e.t === 'bossetel') {
+                    // the fold-away, or the charge: air through a column
+                    if (audible) playSfx('bossetel')
+                } else if (e.t === 'unveil') {
+                    // the veil burns away; the king rises bare
+                    burst(s.boss.x, s.boss.y - 24, '#a058e0', 14)
+                    burst(s.boss.x, s.boss.y - 32, '#f8e088', 8)
+                    shake = 10
+                    flash = 6
+                    rumble(300, 1)
+                    say('THE VEIL BURNS AWAY', '#a058e0')
+                    if (audible) playSfx('unveil')
+                } else if (e.t === 'bosscrumble') {
+                    // the king comes apart — bone, gold and ash
+                    burst(s.boss.x, s.boss.y - 16, '#e8e0c8', 16)
+                    burst(s.boss.x, s.boss.y - 12, '#f8e088', 12)
+                    burst(s.boss.x, s.boss.y - 8, '#6a6470', 10)
+                    shake = 16
+                    flash = 10
+                    rumble(500, 1)
+                    say('THE SOVEREIGN CRUMBLES', '#f8e088')
+                    if (audible) playSfx('bosscrumble')
+                } else if (e.t === 'hallscleared') {
+                    // the Iron Knight's crumble banks the both-halls milestone
+                    say('THE KEEP FALLS SILENT', '#b8b8c8')
+                    if (audible) playSfx('hall')
                 } else if (e.t === 'skeldead') {
                     burst(s.skeleton.x, s.skeleton.y - 12, '#e8e0c8', 16)
                     shake = 12
@@ -156,7 +196,7 @@ const WhipAndCandleGame = () => {
                     say('THE DESCENT', '#58d8f8')
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
-                    say(e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
+                    say(e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
                     if (audible) playSfx('banner')
                 } else if (e.t === 'continue') {
                     say('THE VIGIL RESUMES', '#f8d800')
@@ -248,11 +288,16 @@ const WhipAndCandleGame = () => {
                 ctx.fillStyle = p.col
                 ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2)
             }
-            // popups
+            // popups — stacked: the newest banner on the reading line, each
+            // older one a line BELOW it, sinking into open air, so a fresh
+            // banner never garbles the one it follows (descent and arrival
+            // fire twelve ticks apart) and a long stack never reaches the HUD
             popups = popups.filter((p) => p.ttl > 0)
-            for (const p of popups) {
-                p.y -= 0.25; p.ttl--
-                text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, p.y, p.ttl > 30 ? p.col : '#787878', 2)
+            for (let i = 0; i < popups.length; i++) {
+                const p = popups[i]
+                p.ttl--
+                const y = 66 + (popups.length - 1 - i) * 11 - (70 - p.ttl) * 0.25
+                text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, y, p.ttl > 30 ? p.col : '#787878', 2)
             }
             if (flash > 0) {
                 ctx.fillStyle = `rgba(248,56,0,${flash / 26})`
@@ -370,6 +415,8 @@ const WhipAndCandleGame = () => {
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
                         niche: s.niche.alive, glass: s.glass, slowT: s.slowT,
+                        bossHp: s.boss.hp, bossPhase: s.boss.phase,
+                        bossState: s.boss.state, bossX: Math.round(s.boss.x),
                         hash: stateHash(s),
                     }
                 },
@@ -408,6 +455,8 @@ const WhipAndCandleGame = () => {
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
                     niche: gs.niche.alive, glass: gs.glass, slowT: gs.slowT,
+                    bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
+                    bossState: gs.boss.state, bossX: Math.round(gs.boss.x),
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -463,7 +512,7 @@ const WhipAndCandleGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
                     <h2 className={`text-4xl font-black mb-2 ${finalInfo.win ? 'text-yellow-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.win ? 'THE VIGIL ENDS' : finalInfo.reason === 'time' ? 'THE CLOCK DIED' : 'THE VIGIL FALLS'}</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
-                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? 'the Iron Knight is dust' : finalInfo.reason === 'time' ? 'the torch-clock ran out' : 'Graymount keeps its dead'}</p>
+                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? 'the Sovereign is dust' : finalInfo.reason === 'time' ? 'the torch-clock ran out' : 'Graymount keeps its dead'}</p>
                     {finalInfo.win ? (
                         <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>
                     ) : (

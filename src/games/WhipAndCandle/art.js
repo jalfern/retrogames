@@ -8,7 +8,7 @@
 import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
-    NICHE,
+    NICHE, BOSS_EXPOSED,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -50,6 +50,16 @@ const VISOR = '#f83600'     // the slit's ember
 const SAND = '#f8d070'      // hourglass sand — the gold of spent time
 const SAND_D = '#b8863c'    // sand in shadow
 const PGLASS = '#cfe0ee'    // the hourglass's pale glass — never the curse's violet
+// the throne room (slice 6): the keep's heart gone out — ash wash, and two
+// lights that belong to the Sovereign alone (look page, slice-6 addendum)
+const ROBE = '#38304e'       // the veiled robe — ash with a violet undertone
+const ROBE_D = '#221c32'     // robe shadow / the guarded folds
+const ROBE_L = '#4e4468'     // robe highlight — the front edge catches the sconces
+const HOOD_D = '#0e0a18'     // the darkness where a face goes
+const CROWN = '#f8e088'      // the bare crown — paler and brighter than any sand
+const CROWN_D = '#a87830'    // crown in shadow — the guarded crown
+const LIGHT = '#f8ecd0'      // the emerge column: the pale light that hardens
+const ASH = '#6a6470'        // what the king is when he crumbles
 
 // ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
 const FONT_ROWS = {
@@ -107,6 +117,7 @@ export function textCenter(ctx, str, y, color, scale = 1) {
 // ── static backgrounds, cached (walls, windows, door, floor, set pieces) ──
 let bg = null    // the Gate Hall (room 0)
 let bg1 = null   // the Vigil Hall (room 1)
+let bg2 = null   // the throne room (room 2)
 
 function brickHash(r, c) {
     let h = (r * 73856093) ^ (c * 19349663)
@@ -311,29 +322,143 @@ function buildBackground1() {
     return cv
 }
 
+// ── the throne room (room 2): under the keep, windowless, lit only by the
+//    Sovereign — an ash wash over the same stone, his alcove, his throne,
+//    his two violet sconces, and the dark stair arch he arrived by (look
+//    page, slice-6 addendum: a third temperature, the keep's heart gone out)
+function buildBackground2() {
+    const cv = newCanvas()
+    const g = cv.getContext('2d')
+
+    paintBricks(g)
+    g.fillStyle = 'rgba(8,6,16,0.42)'   // the ash wash — colder than the cold hall
+    g.fillRect(0, 0, W, GROUND_Y)
+
+    // the stair arch he arrived by (left wall) — dark, and the keep lets
+    // no one back up it: the way down was the only way
+    g.fillStyle = STONE_D
+    g.fillRect(14, GROUND_Y - 62, 40, 62)
+    g.fillStyle = '#07050e'
+    g.fillRect(18, GROUND_Y - 56, 32, 56)
+    g.beginPath()
+    g.arc(34, GROUND_Y - 56, 16, Math.PI, 0)
+    g.fillStyle = '#07050e'
+    g.fill()
+    for (let i = 0; i < 3; i++) {                    // steps falling away inside
+        g.fillStyle = i % 2 ? '#1c1a28' : '#141220'
+        g.fillRect(20 + i * 3, GROUND_Y - 10 - i * 9, 26 - i * 5, 3)
+    }
+
+    // the alcove: a pointed arch at the Sovereign's vigil post, near-black
+    // inside — the throne set into the dark like a blade into a sheath
+    const ax = 176                                   // the alcove's heart (= BOSS_X)
+    g.fillStyle = STONE_D
+    g.fillRect(ax - 30, 96, 60, GROUND_Y - 96)      // the arch's mass
+    g.fillStyle = '#0b0812'
+    g.fillRect(ax - 24, 104, 48, GROUND_Y - 104)    // the dark inside
+    g.beginPath()
+    g.moveTo(ax - 24, 104)
+    g.lineTo(ax, 72)
+    g.lineTo(ax + 24, 104)
+    g.closePath()
+    g.fillStyle = '#0b0812'
+    g.fill()
+    g.strokeStyle = STONE
+    g.lineWidth = 3
+    g.beginPath()
+    g.moveTo(ax - 26, GROUND_Y)
+    g.lineTo(ax - 26, 104)
+    g.lineTo(ax, 70)
+    g.lineTo(ax + 26, 104)
+    g.lineTo(ax + 26, GROUND_Y)
+    g.stroke()
+    // a curse seep at the alcove's floor — the violet waits under the throne
+    g.globalAlpha = 0.14
+    g.fillStyle = CURSE
+    g.fillRect(ax - 24, GROUND_Y - 8, 48, 8)
+    g.globalAlpha = 1
+
+    // the throne itself: stone seat, iron-banded high back, stepped base —
+    // scenery; the king is the sprite drawn in front of it
+    g.fillStyle = STONE_D
+    g.fillRect(ax - 20, GROUND_Y - 8, 40, 8)        // the stepped base
+    g.fillStyle = STONE
+    g.fillRect(ax - 16, GROUND_Y - 12, 32, 4)
+    g.fillStyle = STONE_H
+    g.fillRect(ax - 16, GROUND_Y - 12, 32, 1)       // the base catches light
+    g.fillStyle = STONE
+    g.fillRect(ax - 13, GROUND_Y - 34, 26, 22)      // the seat block
+    g.fillStyle = STONE_L
+    g.fillRect(ax - 13, GROUND_Y - 34, 26, 2)
+    g.fillStyle = STONE_D
+    g.fillRect(ax - 16, GROUND_Y - 30, 4, 14)       // armrests
+    g.fillRect(ax + 12, GROUND_Y - 30, 4, 14)
+    g.fillStyle = STONE
+    g.fillRect(ax - 10, GROUND_Y - 76, 20, 44)      // the high back
+    g.fillStyle = STONE_L
+    g.fillRect(ax - 10, GROUND_Y - 76, 2, 44)
+    g.fillRect(ax + 8, GROUND_Y - 76, 2, 44)
+    g.fillStyle = IRON_D                            // the iron bands
+    g.fillRect(ax - 10, GROUND_Y - 66, 20, 2)
+    g.fillRect(ax - 10, GROUND_Y - 52, 20, 2)
+    g.fillRect(ax - 10, GROUND_Y - 38, 20, 2)
+    g.fillStyle = STONE_H                           // the finial — a blunt peak
+    g.fillRect(ax - 6, GROUND_Y - 82, 12, 6)
+    g.fillRect(ax - 3, GROUND_Y - 86, 6, 4)
+
+    // the two pillars that carry his sconces — free-standing, floor to dark
+    for (const px of [132, 220]) {
+        g.fillStyle = STONE_D
+        g.fillRect(px - 6, 40, 12, GROUND_Y - 40)
+        g.fillStyle = STONE
+        g.fillRect(px - 5, 44, 4, GROUND_Y - 48)    // the lit face
+        g.fillStyle = STONE_H
+        g.fillRect(px - 7, 40, 14, 4)               // the capital
+        g.fillRect(px - 7, GROUND_Y - 6, 14, 6)     // the base
+        g.fillStyle = IRON_D                        // the sconce bracket's shadow
+        g.fillRect(px - 4, 122, 8, 3)
+    }
+
+    paintFloor(g)
+    paintWallShadow(g)
+    return cv
+}
 // ── flames ─────────────────────────────────────────────────────────────────
-function flame(g, x, y, tick, seed, size = 1) {
+function flame(g, x, y, tick, seed, size = 1, cols = null) {
+    const [fc, fb, fa] = cols || [FLAME_C, FLAME_B, FLAME_A]
     const f = Math.sin(tick * 0.31 + seed) + Math.sin(tick * 0.17 + seed * 2.3)
     const h = Math.round((5 + f) * size)
-    g.fillStyle = FLAME_C
+    g.fillStyle = fc
     g.fillRect(x - 2 * size, y - h + 2, 4 * size, h - 1)
-    g.fillStyle = FLAME_B
+    g.fillStyle = fb
     g.fillRect(x - 1 * size, y - h + 1, 2 * size, h - 2)
-    g.fillStyle = FLAME_A
+    g.fillStyle = fa
     g.fillRect(x - Math.max(0, size - 1) / 2, y - h + 3, Math.max(1, size), Math.max(1, h - 5))
     // glow
     g.globalAlpha = 0.10 + 0.03 * f
-    g.fillStyle = FLAME_B
+    g.fillStyle = fb
     g.fillRect(x - 7 * size, y - h - 4, 14 * size, h + 10)
     g.globalAlpha = 1
 }
 
-function torch(g, x, y, tick, seed) {
+function torch(g, x, y, tick, seed, cols = null) {
     g.fillStyle = '#181c26'
     g.fillRect(x - 3, y - 2, 6, 8)
     g.fillStyle = AXE_H
     g.fillRect(x - 1, y - 6, 3, 6)
-    flame(g, x, y - 6, tick, seed, 1)
+    flame(g, x, y - 6, tick, seed, 1, cols)
+}
+
+// the throne room's sconces: iron brackets with the curse's own fire —
+// violet, because they belong to the Sovereign (look page: two lights, both his)
+const VFLAME = [CURSE_D, CURSE, '#d898f8']
+function sconce(g, x, y, tick, seed) {
+    g.fillStyle = '#14121e'
+    g.fillRect(x - 4, y - 2, 8, 10)              // the iron bracket
+    g.fillRect(x - 2, y - 8, 4, 7)
+    g.fillStyle = IRON_D
+    g.fillRect(x - 3, y - 3, 6, 2)
+    flame(g, x, y - 8, tick, seed, 1.2, VFLAME)
 }
 
 // ── the Vigil-keeper ───────────────────────────────────────────────────────
@@ -637,6 +762,218 @@ function drawHeavyAxe(g, x, y, rot) {
     g.restore()
 }
 
+// ── the Ashen Sovereign ────────────────────────────────────────────────────
+// Two forms, one law drawn in pixels: the hood hides the crown, and the
+// crown gleams only when it is bare — BOSS_EXPOSED, the one set whip,
+// dagger and art read alike. ~38px tall, feet at (x, y), facing via
+// transform. The veiled form is a hooded A-line robe with darkness where a
+// face goes; the unveiled king is bone-white, a bare crown, a tattered hem.
+// The unfold is the room's whole story: thirty-six ticks of burning veil.
+function drawSovereign(g, b, tick) {
+    g.save()
+    g.translate(Math.round(b.x), Math.round(b.y))
+    if (b.facing < 0) g.scale(-1, 1)
+
+    const flash = b.flash > 0 && Math.floor(tick / 2) % 2 === 0
+    const px = (x, y, w, h, c) => { g.fillStyle = flash ? '#f8f8f8' : c; g.fillRect(x, y, w, h) }
+    const bare = BOSS_EXPOSED.has(b.state)
+    const king = b.phase === 2
+    const sway = b.state === 'stalk' ? (Math.floor(b.anim / 10) % 2) : 0
+
+    if (b.state === 'dead') {
+        // the crumble: the king comes apart into ash over BOSS_DEAD ticks,
+        // and the crown outlives him — gold on the pile, under the wash
+        const kk = Math.min(1, b.deadT / 60)
+        g.globalAlpha = Math.max(0, 1 - kk * 0.85)
+        const fall = Math.round(kk * 22)
+        px(-8, -24 + fall, 6, 10 - Math.round(kk * 6), ROBE)
+        px(2 + Math.round(kk * 3), -20 + fall, 6, 8, ROBE_D)
+        px(-3, -30 + Math.round(kk * 16), 7, 7, king ? BONE : ROBE_D)
+        g.fillStyle = ASH
+        for (let i = 0; i < 7; i++) {
+            const ax = -9 + ((i * 37 + b.deadT * 3) % 19)
+            const ay = -6 + ((i * 23 + b.deadT * 5) % 14) - Math.round(kk * 10)
+            g.fillRect(ax, ay, 2, 2)
+        }
+        g.globalAlpha = 1
+        if (kk >= 0.8) {                       // the pile that remains, and the crown
+            g.fillStyle = ASH
+            g.fillRect(-10, -4, 20, 4)
+            g.fillStyle = ROBE_D
+            g.fillRect(-6, -6, 5, 3); g.fillRect(3, -5, 4, 2)
+            px(-3, -8, 7, 3, CROWN_D)
+            px(-2, -9, 2, 2, CROWN)
+        }
+        g.restore()
+        return
+    }
+
+    if (b.state === 'vanish') {
+        // the fold-away: the figure rises into its own column and thins
+        const kk = b.stateT / 18
+        g.globalAlpha = Math.max(0, 0.9 - kk)
+        g.globalAlpha *= 0.35
+        g.fillStyle = LIGHT
+        g.fillRect(-7, -46 - Math.round(kk * 8), 14, 46 + Math.round(kk * 8))
+        g.globalAlpha = Math.max(0, 0.9 - kk)
+        const lift = -Math.round(kk * 10)
+        px(-8, -24 + lift, 16, 24, ROBE)
+        px(-5, -36 + lift, 10, 12, ROBE_D)
+        g.globalAlpha = 1
+        g.restore()
+        return
+    }
+
+    if (b.state === 'emerge') {
+        // materialising in the pale light — the column first, the figure
+        // rising through it over the grace beats, the light hardening
+        const kk = Math.min(1, b.stateT / 8)
+        g.globalAlpha = 0.22 + 0.1 * Math.sin(tick * 0.4)
+        g.fillStyle = LIGHT
+        g.fillRect(-9, -48, 18, 48)
+        g.globalAlpha = 0.4
+        g.fillRect(-4, -48, 8, 48)
+        g.globalAlpha = kk
+        const rise = Math.round((1 - kk) * 6)
+        g.translate(0, rise)
+        drawFigure(g, px, bare, king, 0, sway, tick)
+        g.globalAlpha = 1
+        g.restore()
+        return
+    }
+
+    if (b.state === 'unveil') {
+        // the curse sheds the robe: the veil burns out in violet, the king
+        // rises bare into the pale column — the room holds its breath
+        const kk = b.stateT / 36
+        // the pale column, brightening as the veil burns out — a shaft of
+        // light with a core, never a muddy slab against the near-black
+        g.globalAlpha = 0.2 + 0.3 * kk + 0.06 * Math.sin(tick * 0.5)
+        g.fillStyle = LIGHT
+        g.fillRect(-9, -48, 18, 48)
+        g.globalAlpha *= 0.6
+        g.fillRect(-4, -48, 8, 48)
+        g.globalAlpha = 1 - kk                 // the veil, burning out
+        if (kk < 0.9) {
+            g.save()
+            g.globalAlpha *= 1 - kk * 0.6
+            // the hood hides the crown even as it burns: the bare crown
+            // belongs to the king rising, never to the veil falling
+            drawFigure(g, px, false, false, 0, 0, tick)
+            g.restore()
+            g.fillStyle = CURSE                // the sparks it burns into
+            for (let i = 0; i < 6; i++) {
+                const sx = -8 + ((i * 41 + tick * 7) % 17)
+                const sy = -8 - ((i * 29 + tick * 11) % 30)
+                g.fillRect(sx, sy, 2, 2)
+            }
+        }
+        g.globalAlpha = kk                     // the king, rising bare
+        g.save()
+        g.globalAlpha *= kk
+        g.translate(0, Math.round((1 - kk) * 3))
+        drawFigure(g, px, true, true, 0, 0, tick)
+        g.restore()
+        g.globalAlpha = 1
+        g.restore()
+        return
+    }
+
+    drawFigure(g, px, bare, king, leanOf(b.state), sway, tick)
+    g.restore()
+}
+
+// the charge's lean: back for the windup and the recoil, through for the dash
+function leanOf(state) {
+    if (state === 'windup2' || state === 'recover2') return -2
+    if (state === 'dash') return 3
+    return 0
+}
+
+// the figure itself — robe, hood or bone, crown or its absence, sleeves by
+// state. `lean` shifts the upper body along the facing axis: back for the
+// windup and the recoil, through for the dash; the hem stays planted.
+// `bare` is the crown's law, read once.
+function drawFigure(g, px, bare, king, lean, sway, tick) {
+    const hem = sway ? 1 : 0
+    const lx = lean                                  // upper-body shift (facing axis)
+    // the robe: A-line to the floor, front edge catching the sconces
+    px(-9 - hem, -6, 18 + hem * 2, 6, king ? ROBE_D : ROBE)     // hem (tattered when king)
+    if (king) {
+        px(-9, -2, 3, 2, ROBE); px(-4, -1, 4, 1, ROBE)          // the tatters
+        px(2, -2, 3, 2, ROBE); px(6, -1, 3, 1, ROBE)
+    }
+    px(-7 + lx, -24, 14, 18, ROBE)                         // torso
+    px(-7 + lx, -24, 3, 18, ROBE_D)                        // back shadow
+    px(5 + lx, -24, 2, 18, ROBE_L)                         // front highlight
+    px(-8 + lx, -26, 16, 3, ROBE)                          // shoulders
+    // the curse's underglow at the hem — his light, violet
+    g.globalAlpha = 0.5
+    px(-8, -1, 16, 1, CURSE_D)
+    g.globalAlpha = 1
+
+    // sleeves by state: raised for the windup, trailing for the dash
+    if (lean === -2) {                            // leaning back — one sleeve up behind
+        px(-11 + lx, -30, 3, 9, ROBE_D)
+        px(6 + lx, -20, 3, 7, ROBE_D)
+    } else if (lean === 3) {                      // through the dash — arms tucked, hem trailing
+        px(-12, -6, 5, 3, ROBE_D)
+        px(6 + lx, -22, 3, 6, ROBE_D)
+    } else {
+        px(-10 + lx, -23, 3, 9, ROBE_D)
+        px(7 + lx, -23, 3, 9, ROBE_D)
+    }
+
+    if (king) {
+        // the unveiled king: bone-white (the dead), sockets lit by the curse
+        px(-4 + lx, -33, 8, 7, BONE)
+        px(-3 + lx, -31, 2, 2, '#14141c')
+        px(1 + lx, -31, 2, 2, '#14141c')
+        px(-3 + lx, -31, 1, 1, CURSE)
+        px(2 + lx, -31, 1, 1, CURSE)
+        px(-3 + lx, -27, 6, 1, BONE_D)         // the jaw's shadow
+    } else {
+        // the veiled form: the hood, and the darkness where a face goes
+        px(-5 + lx, -36, 10, 10, ROBE)
+        px(-3 + lx, -38, 6, 2, ROBE)           // the peak
+        px(-3 + lx, -32, 6, 6, HOOD_D)
+    }
+
+    // the crown: hidden under the hood, dim when guarded, gleaming when bare
+    if (bare) {
+        g.globalAlpha = 0.16 + 0.05 * Math.sin(tick * 0.35)
+        g.fillStyle = CROWN
+        g.fillRect(-8 + lx, -40, 16, 12)       // the gleam
+        g.globalAlpha = 1
+        px(-5 + lx, -35, 10, 3, CROWN)         // the band
+        px(-5 + lx, -38, 2, 3, CROWN)          // the points
+        px(-1 + lx, -39, 2, 4, CROWN)
+        px(3 + lx, -38, 2, 3, CROWN)
+        px(-5 + lx, -33, 10, 1, CROWN_D)
+    } else if (king) {
+        px(-5 + lx, -35, 10, 3, CROWN_D)       // guarded: the crown, dimmed
+        px(-1 + lx, -37, 2, 2, CROWN_D)
+    }
+    // veiled and guarded: the hood keeps its secret — nothing drawn
+}
+
+// the Sovereign's curse bolts: flat violet shards at the keeper's height —
+// the glow, the body, the hot center; the hitbox is the body (±4, ±3)
+function drawBolts(g, gs) {
+    for (const bo of gs.bolts) {
+        g.globalAlpha = 0.22
+        g.fillStyle = CURSE
+        g.fillRect(bo.x - 6, bo.y - 5, 12, 10)
+        g.globalAlpha = 1
+        g.fillStyle = CURSE
+        g.fillRect(bo.x - 4, bo.y - 3, 8, 6)
+        g.fillStyle = CURSE_D
+        g.fillRect(bo.x - 4, bo.y - 1, 8, 2)
+        g.fillStyle = '#d898f8'
+        g.fillRect(bo.x - 1, bo.y - 2, 3, 3)
+    }
+}
+
 // ── set pieces ─────────────────────────────────────────────────────────────
 function drawCandle(g, c, tick, iron = false) {
     if (!c.alive) return
@@ -798,19 +1135,30 @@ function drawDaggers(g, gs) {
 
 // ── the world frame ────────────────────────────────────────────────────────
 export function paintWorld(ctx, gs, tick) {
+    const room2 = gs.room === 2
     const room1 = gs.room === 1
-    if (room1) { if (!bg1) bg1 = buildBackground1() } else if (!bg) bg = buildBackground()
-    ctx.drawImage(room1 ? bg1 : bg, 0, 0)
+    if (room2) { if (!bg2) bg2 = buildBackground2() }
+    else if (room1) { if (!bg1) bg1 = buildBackground1() } else if (!bg) bg = buildBackground()
+    ctx.drawImage(room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
 
-    torch(ctx, 30, 120, tick, 1.7)
-    torch(ctx, 226, 120, tick, 4.2)
-    if (room1) {
-        drawCandle(ctx, gs.ironCandle, tick, true)
-        drawKnight(ctx, gs.knight, tick)
+    if (room2) {
+        // the throne room: no torches — the two violet sconces on the pillars
+        // and the Sovereign's own column are the only lights down here
+        sconce(ctx, 132, 126, tick, 2.9)
+        sconce(ctx, 220, 126, tick, 5.6)
+        drawSovereign(ctx, gs.boss, tick)
+        drawBolts(ctx, gs)
     } else {
-        drawNiche(ctx, gs, tick)
-        drawCandle(ctx, gs.candle, tick)
-        drawSkel(ctx, gs.skeleton, tick)
+        torch(ctx, 30, 120, tick, 1.7)
+        torch(ctx, 226, 120, tick, 4.2)
+        if (room1) {
+            drawCandle(ctx, gs.ironCandle, tick, true)
+            drawKnight(ctx, gs.knight, tick)
+        } else {
+            drawNiche(ctx, gs, tick)
+            drawCandle(ctx, gs.candle, tick)
+            drawSkel(ctx, gs.skeleton, tick)
+        }
     }
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
     if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
@@ -822,6 +1170,15 @@ export function paintWorld(ctx, gs, tick) {
     // time thinning, the keeper still whole inside it
     if (gs.slowT > 0) {
         ctx.fillStyle = 'rgba(190,214,240,0.06)'
+        ctx.fillRect(0, 0, W, H)
+    }
+
+    // the throne room's end: as the king crumbles the room fills with gold —
+    // the crumble is BOSS_DEAD + WIN_HOLD ticks (120), and the wash reaches
+    // full exactly as the win lands; the frozen final frame keeps it
+    if (room2 && gs.boss.state === 'dead') {
+        const a = Math.min(0.55, (gs.boss.deadT / 120) * 0.55)
+        ctx.fillStyle = `rgba(248,224,136,${a})`
         ctx.fillRect(0, 0, W, H)
     }
 
@@ -882,7 +1239,19 @@ export function paintHud(ctx, gs, topScore) {
         text5(ctx, 'X' + gs.glass, 74, 11, SAND, 1)
     }
     // the room's foe's stance, once it is awake
-    if (gs.room === 1) {
+    if (gs.room === 2) {
+        const b = gs.boss
+        if (b.state !== 'dead') {
+            // the Sovereign: veil-crown violet, king-crown gold — the name
+            // left of the pips (5 * 7 + gap), never under them
+            text5(ctx, 'ASHEN SOVEREIGN', 120, 11, '#8888a8', 1)
+            const max = b.phase === 2 ? 5 : 3
+            for (let i = 0; i < max; i++) {
+                ctx.fillStyle = i < b.hp ? (b.phase === 2 ? CROWN : CURSE) : '#3a3448'
+                ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
+            }
+        }
+    } else if (gs.room === 1) {
         const k = gs.knight
         if (k.state !== 'dead') {
             // name left of the plate pips (4 * 7), never under them
