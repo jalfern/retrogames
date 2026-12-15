@@ -55,9 +55,12 @@ paused list). #7764 SSX is slot a's live claim — never touched.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh` re-derived at wrap ~16:00Z)
-- **Open PRs:** #7744 ARKANOID 1UP (#7741, slot d), #7543 EraHop DebugKit (draft).
-  Mine: #7772 merged this session. #7761 (slot e STATE wrap) closed superseded.
+## Board (`gh` re-derived at wrap ~16:00Z; open-PR list corrected post-wrap)
+- **Open PRs:** #7744 ARKANOID 1UP (#7741, slot d), #7766 SSX field
+  classification (slot a), #7767 slot-c STATE wrap (in flight since 15:37Z —
+  when it lands it folds this wrap; the parks keep every report safe meanwhile),
+  #7543 EraHop DebugKit (draft). Mine: #7772 merged this session. #7761
+  (slot e STATE wrap) closed superseded.
 - **Ladder:** rung 3 feedback — #7753 (items 2-6 open), #7754 EMBERWOOD polish.
   Rung 4 — #7752 EMBERWOOD snowline, plus the released #7607/#7243/#7415.
   Rung 5 bug — #7760. The next slot re-runs the walk from the top.
@@ -99,3 +102,13 @@ DEPTH: lane=e work=#7753 peak=191083 compactions=0
 - **zsh does not word-split unquoted variables.** A `for … set -- $ST` loop
   fed empty args to three shot runs; explicit sequential invocations are the
   safe shape on this box.
+- **forge-merge wants a branch checkout and a number.** It refuses a detached
+  HEAD, and a no-arg run from a detached checkout polls forever on `gh pr
+  checks` with nothing to check. Wrap merges run in the wrap's own worktree,
+  on its branch, as `forge-merge.sh <pr>`.
+- **The checkout is not the board.** A stale detached main checkout — one
+  commit behind origin/main — made this session's correctly merged wrap look
+  lost; the "STATE collision" was a ghost read of the working tree, and a
+  refile on a ghost would have cost a PR and buried the real tip. Re-derive
+  from `gh` and `git show origin/main:STATE.md` before believing a merge
+  failed.
