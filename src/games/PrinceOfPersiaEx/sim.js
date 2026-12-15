@@ -69,6 +69,7 @@ export const CFG = {
     // only, as in the rebuild: drinking never locks the input.
     DRINK_TICKS: 26,
     FLASK_REACH: 8,        // px of grab slack past the body half-width (rebuild: HW + 8)
+    MIRROR_REACH: 24,      // px of glass reach from the mirror's centre (the rebuild's mirrorReach, verbatim)
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -130,6 +131,9 @@ export function makeGame(levelIndex = 0, opts = {}) {
             hp: CFG.GUARD_HP,
             dead: false,
         })),
+        // stage 3 slice 3: the magic mirror fires once per court entry; the
+        // rebuild's mirrorUsed — reset on every load (death and advance alike)
+        mirrorUsed: false,
         status: 'play',               // play|dying|clear|won|lost
         statusT: 0,
         clock: opts.clock ?? CFG.clock,
@@ -276,6 +280,7 @@ function reloadLevel(g) {
     // every pot on every room load, deaths included; the max heart you earned
     // is the part that stays yours (a second '+' then lifts it again, as there)
     g.pots = fresh.pots
+    g.mirrorUsed = fresh.mirrorUsed   // a death gives the glass back (slice 3)
     g.status = 'play'
     g.statusT = 0
     g.level = fresh.level
@@ -300,6 +305,7 @@ function advance(g) {
         // the next court brings its own flasks, all fresh — the old court's
         // pots must not ride along (the rebuild's loadLevel resets them too)
         g.pots = next.pots
+        g.mirrorUsed = next.mirrorUsed   // the next court brings its own glass
         g.level = next.level
         g.levelIndex = next.levelIndex
         g.W = next.W
@@ -708,6 +714,32 @@ export function step(g, inp = {}) {
         else if (spikeAt(g)) die(g, 'spike')
     }
 
+    // stage 3 slice 3: the magic mirror. The glass is not solid — the prince
+    // walks THROUGH its tile (the rebuild's MIRROR is not in SOLIDISH) — and
+    // stepping into it carries him to the far side 'M', once per court entry.
+    // The reach is the rebuild's mirrorReach (24 px from the glass's centre),
+    // the row gate the flask's own (|stand − r| ≤ 1). It fires after the void
+    // and the spikes (a fall through the floor row is still a death) and
+    // before the room chain — the far side may be another room, and the flip
+    // rides the same tick.
+    if (g.level.mirrors.length && !g.mirrorUsed && g.status === 'play' && p.state !== 'dying') {
+        for (const m of g.level.mirrors) {
+            if (Math.abs(p.x - (m.c + 0.5) * CFG.TILE) < CFG.MIRROR_REACH &&
+                Math.abs(Math.floor(p.y / CFG.TILE) - m.r) <= 1) {
+                p.x = (m.to.c + 0.5) * CFG.TILE
+                p.y = (m.to.r + 1) * CFG.TILE
+                p.vx = 0
+                p.vy = 0
+                p.state = 'idle'
+                p.onGround = true
+                p.fallFrom = p.y
+                g.mirrorUsed = true
+                g.events.push({ type: 'mirror' })
+                break
+            }
+        }
+    }
+
     // stage 3 slice 2: the room chain. The prince's centre column crossing a
     // room line flips the court — one event per crossing, and from this tick
     // the sim's room is the truth; the camera is allowed to lag it by the
@@ -795,7 +827,7 @@ export function clockText(g) {
 
 export function stateHash(g) {
     const p = g.p
-    const s = `${g.tick}|${g.clock}|${g.status}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}`
+    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}`
     let h = 5381
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
     return h >>> 0

@@ -17,6 +17,12 @@
 //   b  blue poison flask: one heart lost; at zero, death by poison. It sits
 //      where a walker drinks it — the brain measures its own hop over it
 //      (EX's jump carries ~3.9 tiles, so the 1989 hop window does not fit)
+//   m  magic mirror (stage 3 slice 3 of #7243): the 1989 rebuild's mirror —
+//      walk into the glass and it carries you to its twin 'M'. The mirror's
+//      tile is NOT solid (the rebuild's MIRROR is not in SOLIDISH — the
+//      prince walks THROUGH it); the glass fires once per court
+//   M  the mirror's far side: the pair's destination, standing on the floor
+//      below it (same convention as P and E)
 //
 // Depth (stage 2a of #7243): below the bottom row is the VOID, not bedrock —
 // a hole punched in the floor row is a bottomless shaft (the 1989 rebuild
@@ -24,10 +30,11 @@
 // EX's grid is one floor thick, so the shaft IS the hole). Level 1's two-wide
 // gap in its floor row was a staged drop under bedrock; it is now a real pit.
 //
-// The flasks' other brothers are honest cuts of this slice: the EX grid is
-// one floor thick with no water, so 'f' (fire aura) and 'u' (water reverse)
-// have no EX home yet — the mirror image, the Shadow, Jaffar and the hour's
-// full twelve-level run remain later stage-3 slices.
+// The flasks' other brothers are honest cuts: the EX grid is one floor thick
+// with no water, so 'f' (fire aura) and 'u' (water reverse) have no EX home
+// yet. The mirror image arrived in slice 3 (the 'm'/'M' pair below); the
+// Shadow, Jaffar, the mouse and the hour's full twelve-level run remain
+// later stage-3 slices.
 //
 // Rooms (stage 3 slice 2 of #7243): every court is two rooms of ROOM_W
 // columns, joined at the centre column — the doorway. The walk row stays
@@ -96,6 +103,28 @@ const RAW = [
             '########################################',
         ],
     },
+    {
+        // stage 3 slice 3 of #7243: the fourth court — the Hall of Glass. A
+        // barred corridor only the glass can cross: a full-height pillar
+        // seals room 0 two columns before the doorway, so the exit in room 1
+        // is unreachable on foot. The mirror on the walk row is the only
+        // crossing — the 1989 rebuild's fourth-level concept ("a barred
+        // corridor only the glass can cross"), in EX's own masonry. The floor
+        // is whole: the seal is the pillar, not a pit.
+        name: 'THE HALL OF GLASS',
+        rows: [
+            '..................#.....................',
+            '......B...........#.........B...........',
+            '..................#.....................',
+            '..................#.....................',
+            '...........T......#.....................',
+            '..................#.............T.......',
+            '..................#.....................',
+            '..................#.....................',
+            '.P.............m..#......M..........E...',
+            '########################################',
+        ],
+    },
 ]
 
 export const LEVEL_COUNT = RAW.length
@@ -110,6 +139,8 @@ export function parse(def) {
     const banners = []
     const guards = []
     const pots = []
+    const mirrors = []
+    const mirrorEnds = []
     let start = { c: 1, r: H - 2 }
     let exit = { c: W - 2, r: H - 2 }
     for (let r = 0; r < H; r++) {
@@ -125,6 +156,8 @@ export function parse(def) {
             else if (ch === 'B') banners.push({ c, r })
             else if (ch === 'G') guards.push({ c, r })
             else if (ch === 'r' || ch === '+' || ch === 'b') pots.push({ c, r, type: ch })
+            else if (ch === 'm') mirrors.push({ c, r, to: null })
+            else if (ch === 'M') mirrorEnds.push({ c, r })
         }
     }
     // the start must stand on something; the exit must too — fail loudly at
@@ -148,6 +181,25 @@ export function parse(def) {
             throw new Error(`level ${def.name}: flask has no floor under it`)
         }
     }
+    // stage 3 slice 3: the mirror pair. 'm' is the glass the prince walks
+    // into, 'M' its far side — the rebuild's mirror glyph pair. The glass is
+    // not solid (the prince walks THROUGH its tile), but both glyphs stand on
+    // the floor below, like P/E/G; the pair matches by row-major glyph order
+    // (first m ↔ first M) and the counts must match. Fail loudly, as ever.
+    if (mirrors.length !== mirrorEnds.length) {
+        throw new Error(`level ${def.name}: ${mirrors.length} mirror(s) but ${mirrorEnds.length} far side(s)`)
+    }
+    for (let i = 0; i < mirrors.length; i++) {
+        const m = mirrors[i]
+        const to = mirrorEnds[i]
+        if (m.r + 1 >= H || solid[(m.r + 1) * W + m.c] !== 1) {
+            throw new Error(`level ${def.name}: mirror has no floor under it`)
+        }
+        if (to.r + 1 >= H || solid[(to.r + 1) * W + to.c] !== 1) {
+            throw new Error(`level ${def.name}: mirror far side has no floor under it`)
+        }
+        m.to = { c: to.c, r: to.r }
+    }
     // stage 3 slice 2: the room-flip chain. The grid is nRooms rooms of
     // ROOM_W columns; the centre column between two rooms is the doorway —
     // open on the walk row, floored below (the prince walks through; the
@@ -165,7 +217,7 @@ export function parse(def) {
             throw new Error(`level ${def.name}: doorway at column ${col} has no floor under it`)
         }
     }
-    return { name: def.name, W, H, solid, torches, banners, guards, pots, start, exit, nRooms }
+    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, nRooms }
 }
 
 export const LEVELS = RAW.map(parse)

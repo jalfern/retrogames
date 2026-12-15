@@ -6,10 +6,10 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stages 1–3·slice-2: three playable courts —
-**THE NIGHT COURT**, **THE MOON TERRACE** and **THE GUARD POST**, each two rooms
-joined at a centre doorway — with the first guard duel, the flasks as items and
-the room-flip chains.
+`/retrogames/prince-of-persia-ex` — stages 1–3·slice-3: four playable courts —
+**THE NIGHT COURT**, **THE MOON TERRACE**, **THE GUARD POST** and **THE HALL OF
+GLASS**, each two rooms joined at a centre doorway — with the first guard duel,
+the flasks as items, the room-flip chains and the magic mirror.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -210,10 +210,47 @@ the room-flip chains.
   exactly once, and the flasks on both sides ride through the flip — the
   check pins all of it, staged and driven.
 
+## Stage 3 slice 3 of #7243 — the magic mirror
+
+- `levels.js` — the fourth court, THE HALL OF GLASS, and the legend's mirror
+  pair: `m` is the glass, `M` its far side. The court is a walkable corridor
+  sealed by a full-height pillar (column 18, stone from the top of the grid to
+  the floor) with the glass at column 15 and the far side at column 25 — the
+  exit stands beyond the pillar, so the corridor is barred to anything that
+  walks. `parse` enforces the mirror's laws at module load, in glyph order:
+  the glass needs a floor under it, its far side needs a floor under it (the
+  same law as P, E and G), and the counts must match — `N mirror(s) but M far
+  side(s)` throws loud.
+- `sim.js` — the teleport is the rebuild's rule verbatim: MIRROR_REACH 24 px
+  from the glass's centre (the rebuild's `mirrorReach`), the row gate the
+  flask's own (`|stand − r| ≤ 1`), and the glass is NOT solid — the prince
+  walks through its tile and is carried. The landing is stood-on (feet on the
+  far side's floor, velocities zeroed, `state='idle'`), `mirrorUsed` latches
+  for the court entry — death and the advance both hand the glass back — and
+  the check runs after the void and the spikes (a fall through the floor row
+  is still a death) and before the room chain, so the far side's room flip
+  rides the same tick. The hash carries `mirrorUsed`.
+- `art.js` — `drawMirrors`: an ornate standing mirror at `m` — gold frame,
+  arched glass with a breathing shimmer and a pool of light on the stone —
+  and a glowing, always-lit arch at `M` (the far side waits, lit). The spent
+  glass dims: the shimmer stills and the frame goes dark. All tick arithmetic
+  — the determinism law intact.
+- `index.jsx` — the glass has its own voice: a rising sine sweep with a high
+  shimmer note on the crossing. The attract teaches it (WALK INTO THE GLASS —
+  THE FAR SIDE TAKES YOU, ONCE PER COURT); the win reads ALL FOUR COURTS ARE
+  CLEARED.
+- `planner.js` — unchanged, deliberately: the brain holds right, and holding
+  right from the start walks into the glass — the fourth court is the last,
+  so the mirror ride ends the run. The pillar is beyond any jump EX can make
+  (the held-jump apex falls short of its top), so a spent glass bars the
+  corridor for good. The check pins all of it, staged and driven: the laws'
+  throws, the walk-in ride (the room flip on the same tick), the spent glass,
+  the row gate, the barred corridor and the brain's own route to the win.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 127 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 140 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
@@ -223,8 +260,11 @@ npm run popexcheck     # 127 pins: boots, the rules, the fall tiers, the hour,
                        # poison hop), the rooms (the doorway grammar's throws,
                        # one event per crossing both ways, the flasks riding
                        # the flip, the guard's room — patrol, sight, knockback
-                       # — and the death/advance reset), all three courts
-                       # winnable by the brain, the full run to won on one
+                       # — and the death/advance reset), the glass (the pair's
+                       # floor laws and count, the walk-in ride with the room
+                       # flip on the same tick, the spent glass, the row gate,
+                       # the barred corridor), all four courts winnable by the
+                       # brain, the full run to won on one
                        # clock at full health, deterministic to the hash, the
                        # animation system, the determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
@@ -238,11 +278,13 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
 
 ## Honest gaps (stage 3 of #7243)
 
-- **Three courts of the twelve-level run.** The room-flip chains (two rooms
-  per court) landed with slice 2; the mirror image, the Shadow, Jaffar and
-  the full run — stage 3 still. The sword and the first duel landed with 2b;
-  the flasks (`r`, `+`, `b`) with slice 1. The fire and water flasks (`f`,
-  `u`) are honest cuts until the grid has water to fall into.
+- **Four courts of the twelve-level run.** The magic mirror landed with slice
+  3 (THE HALL OF GLASS: walk in, the far side takes you, once per court entry,
+  the pillar barring the corridor behind); the Shadow, Jaffar and the full
+  twelve-level run are still ahead. The room-flip chains (two rooms per court)
+  landed with slice 2; the sword and the first duel with 2b; the flasks (`r`,
+  `+`, `b`) with slice 1. The fire and water flasks (`f`, `u`) are honest
+  cuts until the grid has water to fall into.
 - **One guard, one post.** The 1989 rebuild's duel etiquette (closest engaged
   guard duels, the rest escort and wait their turn) has nothing to arbitrate
   while a court holds a single guard; it returns with the level set, where

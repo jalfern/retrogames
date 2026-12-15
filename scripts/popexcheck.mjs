@@ -1,5 +1,5 @@
 // popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1, 2a, 2b,
-// 3-slice-1 and 3-slice-2 of #7243).
+// 3-slice-1, 3-slice-2 and 3-slice-3 of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
@@ -48,9 +48,10 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('three courts: NIGHT COURT, MOON TERRACE, GUARD POST',
-        LEVEL_COUNT === 3 && LEVELS[0].name === 'THE NIGHT COURT' &&
-        LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST')
+    ok('four courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS',
+        LEVEL_COUNT === 4 && LEVELS[0].name === 'THE NIGHT COURT' &&
+        LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST' &&
+        LEVELS[3].name === 'THE HALL OF GLASS')
     ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
         LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
     // the guard glyph obeys the same floor law as P and E — a guard with no
@@ -313,7 +314,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: all three courts on one clock, through the advances, to
+    // the whole run: all four courts on one clock, through the advances, to
     // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
@@ -329,8 +330,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         return { c, t, visited }
     }
     const r1 = runChain()
-    ok('all three courts fall to the brain on one clock',
-        r1.c.status === 'won' && r1.visited.length === 3, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
+    ok('all four courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 4, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health, the big flasks carried through the advances',
         r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
@@ -481,7 +482,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 
 // ---- 8c. the flasks: stage 3 slice 1 of #7243 ---------------------------------------
 {
-    // the legend: three courts, four flasks — r teaches (Night Court), + rewards
+    // the legend: four courts, four flasks — r teaches (Night Court), + rewards
     // (Night's far side and the Moon Terrace, past the spike run), b kills (the
     // Guard Post approach, where the brain's own hop is measured against it).
     // Stage 3 slice 2 doubles the night's and the moon's pots: each court now
@@ -798,6 +799,110 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         for (let i = 0; i < 60 && !hit; i++) { step(g, { strike: true }); if (hasEv(g, 'guardHit')) hit = true }
         ok('the swing lands on the reeling guard', hit)
         ok('the knockback stops at the doorway', hit && gd.x === ROOM_W * T + 10, `x=${gd.x}`)
+    }
+}
+
+// ---- 8e. the magic mirror: stage 3 slice 3 of #7243 --------------------------------
+{
+    // the parse laws: the pair matches by row-major glyph order (first m ↔
+    // first M), both glyphs stand on the floor below (the same law as P, E
+    // and G — spikes fail it, the cell must be stone), and the counts must
+    // match. Every failure is loud, at module load.
+    {
+        const glass = LEVELS[3]
+        ok('the hall of glass pairs its mirror', glass.mirrors.length === 1 &&
+            glass.mirrors[0].c === 15 && glass.mirrors[0].r === 8 &&
+            glass.mirrors[0].to.c === 25 && glass.mirrors[0].to.r === 8)
+        // the pillar seals room 0: column 18 is stone from the top of the
+        // grid to the floor — the corridor is barred to anything that walks
+        let pillar = true
+        for (let r = 0; r <= 9; r++) pillar = pillar && glass.solid[r * glass.W + 18] === 1
+        ok('the pillar seals the corridor', pillar)
+    }
+    // every mirror law throws before the width law can (these maps are smaller
+    // than ROOM_W) — the floor laws first, in glyph order: the glass, then
+    // its far side, then the pair count
+    let mirrorThrew = false
+    try { parse({ name: 'BAD', rows: ['......', '.P.mME', '.##.##'] }) } catch { mirrorThrew = true }
+    ok('a mirror with no floor under it throws', mirrorThrew)
+    let farThrew = false
+    try { parse({ name: 'BAD', rows: ['.......', '.P.mME.', '.#.#.##'] }) } catch { farThrew = true }
+    ok('a mirror far side with no floor under it throws', farThrew)
+    let pairThrew = false
+    try { parse({ name: 'BAD', rows: ['.......', '.PmmME.', '.#####.'] }) } catch { pairThrew = true }
+    ok('an unpaired mirror throws', pairThrew)
+
+    // the glass carries him: walk right into it and the far side takes you —
+    // the teleport, the landing and the room flip (the far side is another
+    // room) all on one tick of the walk
+    {
+        const g = makeGame(3)
+        let t = 0
+        while (!g.mirrorUsed && t < 600) { step(g, { right: true }); t++ }
+        ok('the walk into the glass is carried', g.mirrorUsed && g.p.x === 1224 && g.p.y === 432,
+            `x=${g.p.x} y=${g.p.y} ticks=${t}`)
+        ok('the far side is stood on, not flown over', g.p.onGround && g.p.state === 'idle' &&
+            g.p.vx === 0 && g.p.vy === 0)
+        ok('the glass fires and the room flip rides the same tick',
+            hasEv(g, 'mirror') && hasEv(g, 'room', (e) => e.room === 1 && e.from === 0) && g.room === 1)
+        ok('the pillar is behind him', g.p.x > 18 * T)
+    }
+
+    // spent glass: once used, the mirror is a wall of light — walking through
+    // it again does nothing (the rebuild's once-per-entry rule)
+    {
+        const g = makeGame(3)
+        g.mirrorUsed = true
+        g.p.x = 744            // dead centre of the glass
+        g.p.y = 432
+        g.p.onGround = true
+        g.p.state = 'idle'
+        clearEv(g)
+        run(g, 3, {})
+        ok('spent glass does not fire twice', !hasEv(g, 'mirror') && g.p.x === 744 && g.room === 0)
+    }
+
+    // the row gate: the glass answers on its own floor and the floors beside
+    // it — a prince two rows up (clean air) crosses the window untouched
+    {
+        const g = makeGame(3)
+        g.p.x = 744            // inside the reach window
+        g.p.y = 6 * T + 10     // two rows above the glass: |stand − r| = 2
+        g.p.onGround = false
+        g.p.state = 'fall'
+        g.p.vy = 0
+        clearEv(g)
+        run(g, 3, {})
+        ok('the glass ignores the row above it', !hasEv(g, 'mirror') && !g.mirrorUsed)
+    }
+
+    // the barred corridor: with the glass spent, the pillar is a wall to the
+    // exit — walking and jumping at it never crosses it (the seal is the
+    // pillar, and the pillar is taller than any jump EX can make)
+    {
+        const g = makeGame(3)
+        g.mirrorUsed = true
+        let crossed = false
+        for (let i = 0; i < 900; i++) {
+            step(g, { right: true, jump: i % 30 === 0 })
+            if (g.p.x >= 18 * T) { crossed = true; break }
+        }
+        ok('the spent mirror leaves the corridor barred', !crossed && g.p.x < 18 * T && g.status === 'play',
+            `x=${g.p.x} status=${g.status}`)
+    }
+
+    // the brain's own route carries it through the glass: the fourth court is
+    // the last, so the mirror ride ends the run — won, with the glass spent
+    {
+        const full = makeGame(3)
+        const d = makeDemo()
+        let t = 0
+        while (full.status !== 'won' && full.status !== 'lost' && t < 60 * 60 * 2) {
+            step(full, full.status === 'play' ? demoInput(d, full) : {})
+            t++
+        }
+        ok('the brain rides the glass to the win', full.status === 'won' && full.mirrorUsed && t < 60 * 60,
+            `status=${full.status} ticks=${t}`)
     }
 }
 
