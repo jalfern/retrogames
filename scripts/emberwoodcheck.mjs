@@ -1383,6 +1383,51 @@ if (!SKIP_BROWSER) {
         })
         cok(notBlank, 'the canvas drew a lit diorama (frame() shows light, not black)')
 
+        // #7727 scout gate: the phone margins carry the vale's ground, not flat
+        // sky. On a portrait viewport the diorama is a centred band (#959 keeps
+        // the columns at viewW 280) and above/below it sits the margin skirt.
+        // The discriminator is HUE: the skirt tints the margins in the screen's
+        // own ground tone (vale green reads g>r; the dusk-plum sky reads r>g),
+        // and a mean floor keeps a black frame from passing. Neighbour-pixel
+        // delta was the first idea and is measurably useless here — the #6125
+        // tilt-shift soft band deliberately blurs the margins (measured 0.39
+        // with the skirt up, flat sky reads ~0.1), so grain never survives to
+        // the pixel reader. Proved red once by lifting the buildSkirt call.
+        {
+            const pp = await openGame(browser, { url: URL, viewport: { width: 390, height: 844 }, start: true, hook: '__emberwoodTest', touch: true, dsf: 1 })
+            await pp.waitForTimeout(1200)
+            const band = await pp.evaluate(async () => {
+                const url = window.__game && window.__game.frame && window.__game.frame()
+                if (!url || typeof url !== 'string' || !url.startsWith('data:image')) return null
+                const img = new Image()
+                await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url })
+                const d = document.createElement('canvas'); d.width = img.width; d.height = img.height
+                const cc = d.getContext('2d'); cc.drawImage(img, 0, 0)
+                const data = cc.getImageData(0, 0, d.width, d.height).data
+                const stats = (y0, y1) => {
+                    let delta = 0, n = 0, r = 0, g = 0, m = 0, cnt = 0
+                    for (let y = y0; y < y1; y += 7) {
+                        let prev = null
+                        for (let x = 4; x < d.width - 4; x += 3) {
+                            const i = (y * d.width + x) * 4
+                            const l = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
+                            r += data[i]; g += data[i + 1]; m += l; cnt++
+                            if (prev !== null) { delta += Math.abs(l - prev); n++ }
+                            prev = l
+                        }
+                    }
+                    return { delta: n ? delta / n : 0, hue: cnt ? (g - r) / cnt : 0, mean: cnt ? m / cnt : 0 }
+                }
+                const h = d.height
+                return { top: stats(Math.round(h * 0.10), Math.round(h * 0.22)), bottom: stats(Math.round(h * 0.72), Math.round(h * 0.84)) }
+            })
+            // NOTE: pp stays open — closing a page mid-leg kills the shared
+            // single-process shell (the SKIP this gate would otherwise cause);
+            // the leg's own teardown closes the browser.
+            cok(band && band.top.hue > 2 && band.bottom.hue > 2 && band.top.mean > 6 && band.bottom.mean > 6,
+                `the phone margins carry the vale's ground tone, not flat sky (top hue=${band ? band.top.hue.toFixed(1) : 'n/a'} mean=${band ? band.top.mean.toFixed(1) : 'n/a'}, bottom hue=${band ? band.bottom.hue.toFixed(1) : 'n/a'} mean=${band ? band.bottom.mean.toFixed(1) : 'n/a'})`)
+        }
+
         // #1511 hit-feel on touch: the sim's hit-stop and knockback are already
         // gated in Node (4b); the RENDERED tell must be real too — the enemy
         // billboard wears a hot tint for the whole hitT, so a swinging player

@@ -266,7 +266,15 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   ground grain, no props, no gradient — so the HUD and the thumb pad float in
   a void around a small lit island. The margins should read as the vale's own
   ground continuing (grain, edge silhouettes, a distance falloff), not as
-  dead space. — OPEN (top gap of this scout; built in the same session).
+  dead space. — **CLOSED by #7727** (`buildSkirt` in `render.js`: a grain
+  ground plane in the screen's own tone — vale green, cave brown, ash for the
+  snowline — under and around the island, with per-vertex distance falloff and
+  14 dark edge silhouettes seeded by an FNV+LCG over the screen id so the
+  skyline never reshuffles; render-only, the sim/solver/bot never see it and
+  #959's camera gates are untouched. `emberwoodcheck` gates the portrait
+  margins by hue (ground green reads g>r, the dusk-plum sky r>g — the #6125
+  tilt-shift blur kills any grain-delta signal, measured 0.39), proved red
+  once by lifting the call: hue −14.0.)
 - **(scout 2026-12-15, #7294) Act two has no region: the snowline reads as
   dungeon brown.** `ow-20` ASHFELL ASCENT — this README's "snowline region" —
   paints its ash (`a`) and crag (`v`) tiles in the same brown-brick floor and

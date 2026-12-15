@@ -279,6 +279,16 @@ void main(){
 
     let screenGroup = new THREE.Group()
     scene.add(screenGroup)
+    // #7727 scout: the valley floor under the margins. On a phone portrait the
+    // 16x11 diorama is a quarter-height band (#959 keeps the east/west columns
+    // at viewW 280) and everything above and below it was flat sky colour —
+    // the vale read as a stamp on dead space. The skirt lays a grain ground in
+    // the screen's own tone, dark edge silhouettes seeded per screen, and a
+    // distance falloff under and around the island so the margins read as the
+    // vale continuing. Render-only: the sim, solver and bot never see it, and
+    // the camera and #959's gates stay exactly where they are.
+    let skirtGroup = new THREE.Group()
+    scene.add(skirtGroup)
     resize()
     let currentScreen = null
     let structureSig = ''
@@ -375,12 +385,70 @@ void main(){
     // watching when you walk back into town (visual only — the sim never sees it).
     const npcFacing = new Map()
 
+    // #7727: the margin skirt's tone comes from the screen's own map data —
+    // vale green outside, ash for the snowline ascent, cave brown underground.
+    // Deterministic from world.js, never from rng state.
+    function skirtTone(s, dark) {
+        let ash = 0, cave = 0
+        for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+            const ch = tileAt(s, x, y)
+            if (ch === 'a' || ch === 'v') ash++
+            else if (ch === '#' || ch === 'C') cave++
+        }
+        if (!dark) return { ground: '#4a6b3c', prop: '#263c22' }
+        if (ash > cave) return { ground: '#6b6157', prop: '#37322b' }
+        return { ground: '#5d4a3a', prop: '#2e261e' }
+    }
+
+    // FNV-seeded LCG: the skyline is identical on every re-entry of a screen
+    // and identical across runs — no rng state, no Math.random.
+    const seedOf = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
+    const lcg = (s0) => () => (s0 = (Math.imul(s0, 1664525) + 1013904223) >>> 0) / 4294967296
+
+    function buildSkirt(id, s, dark) {
+        const tone = skirtTone(s, dark)
+        const cx = SW * TS / 2, cy = SH * TS / 2
+        const geo = new THREE.PlaneGeometry(760, 980, 24, 30)
+        const pos = geo.attributes.position
+        const col = []
+        for (let i = 0; i < pos.count; i++) {
+            const wx = pos.getX(i), wy = pos.getY(i)
+            const dx = Math.max(0, Math.abs(wx) - SW * TS / 2)
+            const dy = Math.max(0, Math.abs(wy) - SH * TS / 2)
+            const f = 1 - 0.78 * Math.min(1, Math.hypot(dx, dy) / 190)
+            col.push(f, f, f)
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+        const tex = T('skirt')
+        if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10, 13) }
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: tone.ground, map: tex || undefined, vertexColors: true }))
+        m.position.set(cx, cy, -1.6)
+        skirtGroup.add(m)
+        // the vale's treeline seen from far off: dark billboards ringing the
+        // island, seeded per screen id so the skyline never reshuffles
+        const rndS = lcg(seedOf(id))
+        for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2 + rndS() * 0.5
+            const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * 150)
+            const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * 170)
+            const h = 16 + rndS() * 22
+            const t = T(rndS() < 0.72 ? 'tree' : 'rock')
+            if (!t) continue
+            const pm = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.8, h),
+                new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, color: tone.prop }))
+            pm.quaternion.copy(camera.quaternion)
+            pm.position.set(FX(px), py, 4 + rndS() * 4)
+            skirtGroup.add(pm)
+        }
+    }
+
     function buildScreen(id, flags, cut) {
         disposeScreen()
         currentScreen = id
         lastScreenArgs = [id, flags, cut]
         const s = SCREENS[id]
         const dark = !!s.dark
+        buildSkirt(id, s, dark)
         // #5716 art pass: the daytime void behind the island was slate blue
         // (#22305a) — the "navy" half of the frame that fought the declared
         // dusk-amber vale. Warm dusk plum so the lit island reads against it.
@@ -598,6 +666,15 @@ void main(){
         scene.remove(screenGroup)
         screenGroup = new THREE.Group()
         scene.add(screenGroup)
+        // #7727: the skirt is per-screen too (its tone and skyline follow the
+        // map); its maps live in texCache, so only geometry and materials go
+        skirtGroup.traverse(o => {
+            if (o.geometry) o.geometry.dispose()
+            if (o.material) o.material.dispose()
+        })
+        scene.remove(skirtGroup)
+        skirtGroup = new THREE.Group()
+        scene.add(skirtGroup)
         staticMeshes.length = 0
         canopies.length = 0
         bushes.length = 0

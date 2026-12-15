@@ -865,6 +865,19 @@ export function makeTextures() {
             return c
         })(),
     }
+    // #7727 scout: the valley-floor grain for the portrait-margin skirt —
+    // neutral gray so the renderer tints it per screen tone. Appended LAST:
+    // the seeded sequence of every earlier texture must never move.
+    T.skirt = (() => {
+        const [c, g] = mk(32, 32)
+        g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, 32, 32)
+        speckle(g, 32, 32, '#8a8a8a', 30, 90)
+        for (let i = 0; i < 12; i++) {
+            g.fillStyle = rnd() < 0.5 ? '#7b7b7b' : '#999999'
+            g.fillRect((rnd() * 30) | 0, (rnd() * 30) | 0, 2 + ((rnd() * 3) | 0), 1 + ((rnd() * 2) | 0))
+        }
+        return c
+    })()
     return doubleTree(gradeTree(T))
 }
 
