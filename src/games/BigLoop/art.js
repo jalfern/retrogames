@@ -827,12 +827,19 @@ function drawHud(ctx, st, pal) {
         ctx.fillStyle = '#00000099'; ctx.fillRect(4, 13, 40, 3)
         ctx.fillStyle = '#ffe066'; ctx.fillRect(4, 13, w, 3)
     }
-    // lives as little cycles
-    ctx.textAlign = 'right'
-    for (let i = 0; i < st.lives - (st.phase === 'dead' ? 0 : 0); i++) {
-        const lx = W - 8 - i * 12
+    // lives as little cycles — a CENTERED row under the band, not the right
+    // edge: on short/square viewports the shell's PAUSE/PADS pills park on the
+    // canvas's top-right corner and used to clip the glyphs (#7723; the Zelda
+    // #4524 precedent — the pill corners stay inert, content rides the
+    // pill-clear center column).
+    const nlives = st.lives - (st.phase === 'dead' ? 0 : 0)
+    const lw = nlives * 12 - 4
+    const lx0 = Math.round(W / 2 - lw / 2)
+    ctx.fillStyle = '#00000066'; ctx.fillRect(lx0 - 5, 14, lw + 10, 11)
+    for (let i = 0; i < nlives; i++) {
+        const lx = lx0 + 4 + i * 12
         ctx.fillStyle = '#d0d7ff'
-        ctx.beginPath(); ctx.moveTo(lx, 3); ctx.lineTo(lx + 4, 8); ctx.lineTo(lx, 10); ctx.lineTo(lx - 4, 8); ctx.closePath(); ctx.fill()
+        ctx.beginPath(); ctx.moveTo(lx, 16); ctx.lineTo(lx + 4, 21); ctx.lineTo(lx, 23); ctx.lineTo(lx - 4, 21); ctx.closePath(); ctx.fill()
     }
     if (st.msgT > 0 && st.msg) {
         ctx.textAlign = 'center'

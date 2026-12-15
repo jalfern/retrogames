@@ -7,41 +7,41 @@
   "TidalRush": {
     "last": "2026-12-15T12:05:10Z",
     "found": 1,
-    "note": "scout (SCOUT TIDAL RUSH, #7294): attract + mode walk + bay flip + squall run at rain=1 + side-aimed desktop race leg to lap 3 + 390x844 phone leg; the horizon bullet stood and shipped same session (#7689: ridged headlands with rock/veg/sand tint + treeline speckle, lighthouse/pier/huts on the beach arc, render-only, tidalcheck 660/660); 1 new bullet written (the shore cluster reads as specks at racing distance — pier hairline, huts in haze); the four #7444 shipped bullets gained CLOSED markers so the list stops phantom-kicking."
+    "note": "scout (SCOUT TIDAL RUSH, #7294): attract + mode walk + bay flip + squall run at rain=1 + side-aimed desktop race leg to lap 3 + 390x844 phone leg; the horizon bullet stood and shipped same session (#7689: ridged headlands with rock/veg/sand tint + treeline speckle, lighthouse/pier/huts on the beach arc, render-only, tidalcheck 660/660); 1 new bullet written (the shore cluster reads as specks at racing distance \u2014 pier hairline, huts in haze); the four #7444 shipped bullets gained CLOSED markers so the list stops phantom-kicking."
   },
   "DoubleDragon": {
     "last": "2026-12-14T14:10:00Z",
     "found": 4,
-    "note": "scout (SCOUT DOUBLE DRAGON, #7294): the street closed without the arcade's stage-end boss (top gap — built + shipped same session, #7354: the champion, wave four, announced + held pose + boss tell); two places loop where the arcade walked four stages; the hideout reads near-black above the waist line; the lieutenant's HP was invisible (tell shipped with the champion). Slot b scouted earlier the same day and shipped the CONTINUE countdown (#7364)."
+    "note": "scout (SCOUT DOUBLE DRAGON, #7294): the street closed without the arcade's stage-end boss (top gap \u2014 built + shipped same session, #7354: the champion, wave four, announced + held pose + boss tell); two places loop where the arcade walked four stages; the hideout reads near-black above the waist line; the lieutenant's HP was invisible (tell shipped with the champion). Slot b scouted earlier the same day and shipped the CONTINUE countdown (#7364)."
   },
   "Emberwood": {
     "last": "2026-12-14T14:00:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD, #7294): the shop town was not safe ground — a respawning cinderling patrolled ow-11 and hunted the player mid-shop and mid-sign (top gap, built + shipped same session, #7379: the town carries no monsters, pinned two ways in emberwoodcheck); shop UI, Maw/Wyrm tells, signposts, attract/continue/watch, death/win and the phone leg all verified sound in live play."
+    "note": "scout (SCOUT EMBERWOOD, #7294): the shop town was not safe ground \u2014 a respawning cinderling patrolled ow-11 and hunted the player mid-shop and mid-sign (top gap, built + shipped same session, #7379: the town carries no monsters, pinned two ways in emberwoodcheck); shop UI, Maw/Wyrm tells, signposts, attract/continue/watch, death/win and the phone leg all verified sound in live play."
   },
   "GrindCity": {
     "last": "2026-12-14T17:12:00Z",
     "found": 3,
-    "note": "scout (SCOUT GRIND CITY, #7294): attract + a full desktop run + a phone run against THPS (PS1999) and docs/ART.md; 3 player-visible gaps written — the park's edge was unframed (the ±48 clamp invisible, dead margin to the ring road; top gap built + shipped same session, #7407: curb ring + sidewalk + paint line, grindcheck byte-identical), the phone HUD truncates and the watermark sits behind the buttons, the skater reads blocky at chase distance. Slot d scouted earlier the same day and shipped the cold-attract black (#7402); their phone-HUD collisions (coach pill under PUMP, PAD·STICK into SPECIAL) stand with mine in the README."
+    "note": "scout (SCOUT GRIND CITY, #7294): attract + a full desktop run + a phone run against THPS (PS1999) and docs/ART.md; 3 player-visible gaps written \u2014 the park's edge was unframed (the \u00b148 clamp invisible, dead margin to the ring road; top gap built + shipped same session, #7407: curb ring + sidewalk + paint line, grindcheck byte-identical), the phone HUD truncates and the watermark sits behind the buttons, the skater reads blocky at chase distance. Slot d scouted earlier the same day and shipped the cold-attract black (#7402); their phone-HUD collisions (coach pill under PUMP, PAD\u00b7STICK into SPECIAL) stand with mine in the README."
   },
   "SSX": {
     "last": "2026-12-15T06:13:51Z",
     "found": 3,
-    "note": "scout (SCOUT SSX, #7294): attract + desktop run legs + phone-size legs against SSX (2000) and ART.md; 3 player-visible bullets — the race clock never timed the heat (fmtTime read ticks, HUD fed seconds; top gap, built + shipped same session, #7580), a heat ends with no standings anywhere (silent heatEnd + one-line results), the boost-meter pill is unlabeled. Phone stick/trick-row absence was a harness artifact (start key hides VirtualControls; padType 'full' gates the row) — not filed."
+    "note": "scout (SCOUT SSX, #7294): attract + desktop run legs + phone-size legs against SSX (2000) and ART.md; 3 player-visible bullets \u2014 the race clock never timed the heat (fmtTime read ticks, HUD fed seconds; top gap, built + shipped same session, #7580), a heat ends with no standings anywhere (silent heatEnd + one-line results), the boost-meter pill is unlabeled. Phone stick/trick-row absence was a harness artifact (start key hides VirtualControls; padType 'full' gates the row) \u2014 not filed."
   },
   "Myst": {
     "last": "2026-12-15T09:18:00Z",
     "found": 2,
-    "note": "scout (SCOUT MYST, #7294): attract desktop + phone legs, a full walk dock->library, pedestal and red-book panels; the mystplay full-run leg was environmentally broken (chrome crash at openGame under multi-lane load) and was replaced by shot.mjs legs. 2 player-visible bullets — the stair-top view showed the blind side of every landmark it advertises (top gap, built + shipped same session, #7632: library door, tower dial + iron door, cabin door and lanterns mirrored to the -z face the node sees, cabin door darkened to read against its wall), and the title screen's only controls hint flows under the attract WATCH pill's bottom-24% anchor (unfiled). Library-interior near-darkness is documented intent (#928) and the caption's own 'ladder into the dark', not filed."
+    "note": "scout (SCOUT MYST, #7294): attract desktop + phone legs, a full walk dock->library, pedestal and red-book panels; the mystplay full-run leg was environmentally broken (chrome crash at openGame under multi-lane load) and was replaced by shot.mjs legs. 2 player-visible bullets \u2014 the stair-top view showed the blind side of every landmark it advertises (top gap, built + shipped same session, #7632: library door, tower dial + iron door, cabin door and lanterns mirrored to the -z face the node sees, cabin door darkened to read against its wall), and the title screen's only controls hint flows under the attract WATCH pill's bottom-24% anchor (unfiled). Library-interior near-darkness is documented intent (#928) and the caption's own 'ladder into the dark', not filed."
   },
   "BigLoop": {
-    "last": "2026-12-15T11:04:24Z",
-    "found": 3,
-    "note": "scout (never-dry KICK BIG LOOP — gap 0 was shipped history missing its CLOSED marker, #6989 shape): attract + a woven desktop run to game-over + a dbg tour of all three rings and three THE LONG kills to the win screen + the phone-portrait leg; 3 player-visible bullets — the run ended at zero lives with no continue (top gap, built + shipped same session, #7670: the sim continue rule, held-frame countdown prompt, 7 pins + 3 mutants); Ring One sky reads black zenith against the look page indigo-to-burnt-orange dusk; THE LONG enrage has no tell. Shipped-history bullets gained CLOSED markers and the mutateguard note moved to Harness notes so the picker stops phantom-kicking."
+    "last": "2026-12-15T14:05:00Z",
+    "found": 1,
+    "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports \u2014 the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
     "last": "2026-12-15T11:05:00Z",
     "found": 3,
-    "note": "scout (COMET DRIFT HD vs the GP original + docs/ART.md): 3 player-visible gaps. Top gap shipped same session (#7636 via #7648): the attract-demo rebuild fired on the END screen — ~4 s after the flag a fresh race swapped under the results (TIME climbed, place/SPLITS lied); the GP twin shares the line, its fix is Jon's call. Left OPEN for the next lane (README honest-gaps): COMET CUP x3 mode missing (cup.js pure+shared — wiring job), phone attract chevrons overlap the signage. Update at slot b wrap: the x3 gap has since shipped (#7679); the chevrons gap stays open."
+    "note": "scout (COMET DRIFT HD vs the GP original + docs/ART.md): 3 player-visible gaps. Top gap shipped same session (#7636 via #7648): the attract-demo rebuild fired on the END screen \u2014 ~4 s after the flag a fresh race swapped under the results (TIME climbed, place/SPLITS lied); the GP twin shares the line, its fix is Jon's call. Left OPEN for the next lane (README honest-gaps): COMET CUP x3 mode missing (cup.js pure+shared \u2014 wiring job), phone attract chevrons overlap the signage. Update at slot b wrap: the x3 gap has since shipped (#7679); the chevrons gap stays open."
   }
 }
