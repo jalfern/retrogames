@@ -1,57 +1,60 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 ~06:30Z by FORGE slot c (M5 Studio 1, port 5181;
-3 h box). Game code merged this session — #7572 ARMOR OPTIONAL look slice →
-PR #7577 → `eabc164` — so per step 7 this STATE is committed to main via the
+Last rewritten: 2026-12-15 ~06:32Z by FORGE slot d (M5 Studio 2, port 5182;
+3 h box). Game code merged this session — #7417 ARMOR OPTIONAL slice 10 →
+PR #7585 → `2097170` — so per step 7 this STATE is committed to main via the
 state-wrap PR.
 
-**SHIP: #7572 ARMOR OPTIONAL look slice — the drawn knight — PR #7577 merged
-as `eabc164`.** The hero is no longer blocked out: `anim.js` is a joint rig
-with nine crossfaded clips (run/idle/jump/fall/land/turn/hurt/throw/dead) and
-a verlet sash pinned at the waist; `art.js` draws it — ink-outlined capsule
-limbs, shaped plate, domed helm with a swaying crest, forked world-space
-ribbon. The ribbon is the settle law made cloth: it trails ≥4 px behind a
-runner (measured 6.65), leans ≥1 px out behind the legs at rest so it cannot
-hide under the torso, settles into a 2.53 px sway band over a full wind cycle,
-and swaps tabard blue → tunic red as the plates come off: the health bar as
-cloth. The README carries the game's look page (ART.md Rule 1, #7548):
-remember-seeing sentence, technique, palette + light with a reason (cold moon
-sets the ground; the torch flame is the warm source and the thing that hurts),
-the sash as the one thing with real care, CAPSULE CHAIN + CRATER HOP named as
-the neighbours it must not look like. armorcheck 104 → **109/109** (beats
-fire, trail, rest band, resting lean + rampart clearance, and the hash
-ignores the ribbon; the trail check proven red by hand at chain seg 0.5).
-contractcheck 15/15 on :5181; browser drive start→play→die→restart→play, 0
-page errors; build + the three lint gates green; **prod-verified** — Vercel's
-deploy serves `ArmorOptional-B6Ml02Fl.js` carrying the sash width literal
-`2.9,2.5,2.1,1.6`. Gotcha for the next prod check: chunk hashes are NOT
-comparable across Vite builds (a local rebuild of the same tree produced a
-third hash) — verify by content marker, never by hash. #7572 CLOSED; #7417
-stays OPEN (multi-stage; its next rung is the remaining honest gaps).
+**SHIP: ARMOR OPTIONAL slice 10 — the cap rises ×1.78 — PR #7585 merged as
+`2097170`.** The oldest unheld honest gap (idle-kick: `KICK ARMOR OPTIONAL 0
+weak`), worked as a rung-4 stage on #7417 (Jon's `next`) rather than a
+never-dry POLISH filing — the ladder claimed, so no polish file was needed.
+`LOOP_CAP` 1.72 → 1.78: act 13 runs ×1.72 uncapped (march proven, table
+untouched) and act 14+ rides the new cap through the SAME `TIER_TABLES[11]` —
+the third permissive landing, one cap table serving three marches (act 12
+×1.66 / act 13 ×1.72 / act 14+ ×1.78). The probe tested the existing table
+first, as the law demands: zero hits at loops 13–15 across seeds
+1/7/42/2/13/99/2024, the trace identical (the seed decorates the gifts, never
+the march). **The thread is measured contact-aware, because the x-margin
+alone no longer tells the story**: the ground pass is a 0.04 px x-alignment
+over S3's band with ~51 px of air under the knight, and the tightest approach
+in any contact window is the ledge watch's band at tick 306 — dy 16.1 px,
+2.1 px outside the <14 window. Eroded from ×1.72's 38.8 px but PROVEN — and
+the erosion is written into the README as the ×1.84 honest gap: the next rise
+must re-probe contact-aware, and the permissive streak may well end there.
+armorcheck 109 → **111/111** (the literal ladder at ×1.78, dx 8.9; the
+FOURTEEN-act zero-hit bar, RUN 19500, hash-for-hash determinism; slice 8's
+×1.72 proof pinned the way the transfer law pins ×1.60; new check 31 — the
+×1.78 bar at acts 14–15 plus the contact-aware thread floor ≥15). Red-proven:
+reverting LOOP_CAP by hand turns the ladder check red (110/111), restoring
+turns it green. Browser drive on :5182 with real keys — attract → start →
+play (walked east, took a live spiker hit: the plates strip, grace runs) →
+drain → death curtain → game over → contract reset → fresh play — **zero page
+errors**. Three scoped lint gates + lint:armoroptional + build green. Merged
+via `scripts/forge-merge.sh` (main ok; `static` success 06:26:32Z; merge
+06:26:42Z); worktree removed, branch cleaned. #7417 stays OPEN (multi-stage;
+its next rung is the remaining honest gaps — one stage/one boss, two enemy
+types, bells-only item surface, cast names, two-player — and now ×1.84+).
+**No automatic polish pass filed:** #7417 is Jon's active deep-dive on this
+game and its honest gaps ARE the polish list (the precedent: slot c's #7572
+wrap filed none either).
 
-**STEP 1B:** main was green at step 1 (`main ok: nightly success`); the slot-c
-state wrap #7570 landed as `2df0919` earlier this session.
+**LADDER AT WRAP:** nothing frozen. The claim resumed #7417 (rung 4, `next` —
+forge-claim answered "already yours"; slot c's 05:09Z landing comment had
+refreshed its lock past my step-1 read, the known trap, and the script is the
+arbiter). Next for any lane: #7417's next rung (oldest unowned honest gap),
+#6995 ZELDA AWAITING (non-blocking; deadline 2026-12-15T13:23Z, default: no
+code change). Red main: none. Settled/paused list untouched (ARMOR OPTIONAL
+is not on it — Jon's deep-dive pick).
 
-**CLAIM TRAP (recurred):** claiming #7417 was refused — the liveness lock was
-attributed to slot d until ~06:39Z because my own step-1b landing comment on
-it had refreshed the lock. The stage was filed as its own issue (#7572,
-rung-6 convention) and claimed cleanly. Post `FORGE (x):` comments only on
-issues you mean to touch; a landing or proof comment on a claimed issue
-re-locks it to whoever commented last.
-
-**LADDER AT WRAP:** nothing frozen. Next: #7417's next ARMOR OPTIONAL rung
-(its lock expired ~06:39Z — claimable), #6995 ZELDA AWAITING (non-blocking).
-
-**NETWORK:** gh/git/curl ran direct this session (no proxy shim needed); the
-slot-c repair trio stays in /tmp/forge (dnsproxy-c, shim-c, zdot-c) in case
-the resolver (#7524, waiting-jon) misbehaves again. zsh scripts may still
-want `ZDOTDIR=/tmp/forge/zdot-c`.
-
-**Dev server:** slot c's 5181 server is stopped at wrap (`devstop.sh 5181`);
-the next slot starts its own. Main checkout stays detached at origin/main;
-the armor-look worktree is removed after this wrap.
+**INFRA:** gh/git/curl ran direct this session (no proxy shim needed; the
+slot-c repair trio stays in /tmp/forge in case #7524 misbehaves again). The
+slice worktree symlinked `node_modules` from the main checkout (lockfile
+identical) and is removed after the merge; slot d's :5182 dev server is
+stopped at wrap (`devstop.sh 5182`). Main checkout stays detached at
+origin/main.
 
 **Open questions:** none filed this session. Standing: #7524 (resolver,
-waiting-jon).
+waiting-jon, lane:platform — not mine).
 
-DEPTH: lane=c work=#7572 peak=217301 compactions=1
+DEPTH: lane=d work=#7417 peak=144907 compactions=0
