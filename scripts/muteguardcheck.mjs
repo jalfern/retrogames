@@ -214,7 +214,7 @@ async function mutantReplays() {
     const mini = join(WORK, 'jur-fixture.mjs')
     writeFileSync(mini, [
         "import { writeFileSync } from 'node:fs'",
-        "const [, , repo, guardPath] = process.argv.slice(2)",
+        "const [repo, guardPath] = process.argv.slice(2)",
         "const { plant } = await import(guardPath + '?v=' + Date.now())",
         "writeFileSync(repo + '/public/replays/stamped.json', 'DIRTY')",
         "plant(repo + '/fix.txt', 'MUTANT')",
