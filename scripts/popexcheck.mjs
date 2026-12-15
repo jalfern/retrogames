@@ -29,7 +29,7 @@ import { makeGame, step, cloneGame, stateHash, clockText, isSolid, CFG } from '.
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
-import { trackFor, stepFor, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER } from '../src/games/PrinceOfPersiaEx/music.js'
+import { trackFor, stepFor, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER, duelHold, DUEL_DUCK, DUEL_CUES, DUEL_HELD } from '../src/games/PrinceOfPersiaEx/music.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 
 let pass = 0, fail = 0
@@ -1017,6 +1017,79 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     const idxSrc = readFileSync(join(here, '../src/games/PrinceOfPersiaEx/index.jsx'), 'utf8')
     ok('the shell seats the bed and climbs the tempo with the hour',
         /setMusicStep\(stepFor\(/.test(idxSrc) && /startMusic\(wanted\)/.test(idxSrc) && /trackFor\(g\)/.test(idxSrc))
+}
+
+// ---- 11b. the bed ducks under the sword clash (#7595) ----------------------------
+{
+    // the brother's #2667 held duel duck, in EX's words: ONE layback per
+    // exchange, not a per-clash pump — engaged at the first clash cue, held
+    // past the last, released over the quiet
+    ok('the clash lays the bed back ~4 dB — a breath, never silent',
+        DUEL_DUCK > 0.5 && DUEL_DUCK < 1)
+    ok("the clash vocabulary is EX's own steel — and a fall is not a duel",
+        ['parry', 'guardWind', 'guardHit', 'strike'].every((c) => DUEL_CUES.includes(c))
+        && !DUEL_CUES.includes('hurt') && !DUEL_CUES.includes('jump') && !DUEL_CUES.includes('room'))
+    ok('duelHold engages on a cue, extends on later ones, holds between',
+        duelHold(0, 100, 'guardWind') === 100 + DUEL_HELD
+        && duelHold(100 + DUEL_HELD, 130, 'parry') === 130 + DUEL_HELD
+        && duelHold(130 + DUEL_HELD, 160, null) === 130 + DUEL_HELD)
+    ok('duelHold releases after the quiet, and a non-duel cue never re-arms it',
+        duelHold(130 + DUEL_HELD, 130 + DUEL_HELD + 1, null) === 0
+        && duelHold(0, 500, 'flask') === 0 && duelHold(0, 500, 'hurt') === 0)
+    ok('a stale hold never survives a reset — a fresh hour starts unducked',
+        duelHold(9000, 5, null) === 0 && duelHold(9000, 5, 'flask') === 0
+        && duelHold(0, 5, 'parry') === 5 + DUEL_HELD)
+    ok('the hold reads like a fight — between half a second and three seconds',
+        DUEL_HELD >= 30 && DUEL_HELD <= 180)
+    // the wiring is real: the shell engages the layback through setMusicLevel,
+    // feeds the world clock every tick, and the attract never arms it
+    const idxSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'PrinceOfPersiaEx', 'index.jsx'), 'utf8')
+    ok('the shell engages the layback through setMusicLevel (and the attract never arms it)',
+        /duelHold\(duelUntil/.test(idxSrc) && /setMusicLevel\(duck \? DUEL_DUCK : 1\)/.test(idxSrc)
+        && /if \(!attract\) duelUntil = duelHold/.test(idxSrc))
+    // and the law holds in a real duel: the scripted riposte hand (8b's) fed
+    // through the shell's exact sequence — cues per event, the clock per tick —
+    // lays the bed back through the exchange and glides it back over the quiet
+    {
+        const g = makeGame(2)
+        const gd = g.guards[0]
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        clearEv(g)
+        let duelUntil = 0
+        let duckedTicks = 0
+        let guardDown = false
+        let strikeCD = 0
+        for (let i = 0; i < 1500 && !guardDown; i++) {
+            const p = g.p
+            const inp = {}
+            if (strikeCD > 0) strikeCD--
+            const dx = gd.x - p.x
+            const adx = Math.abs(dx)
+            if (gd.state === 'wind') inp.up = true                                   // parry the telegraph
+            else if (gd.state === 'stunned') {
+                if (strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4) { inp.strike = true; strikeCD = 30 }
+                else if (adx > 30) inp.right = dx > 0
+            } else if (adx > CFG.GUARD_REACH - 10) inp.right = dx > 0
+            step(g, inp)
+            for (const e of g.events) {
+                duelUntil = duelHold(duelUntil, g.tick, e.type)
+                if (e.type === 'guardDown') guardDown = true
+            }
+            duelUntil = duelHold(duelUntil, g.tick, null)
+            if (duelUntil > g.tick) duckedTicks++
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('a real duel lays the bed back through the exchange',
+            guardDown && duckedTicks >= DUEL_HELD, `down=${guardDown} ducked=${duckedTicks}`)
+        // the quiet after the kill: the bed glides back within the hold's window
+        for (let i = 0; i < DUEL_HELD + 2; i++) { step(g, {}); duelUntil = duelHold(duelUntil, g.tick, null); g.events.length = 0 }
+        ok('the bed glides back over the quiet after the last clash', duelUntil === 0)
+    }
 }
 
 console.log(`\npopexcheck: ${pass} pass, ${fail} fail`)
