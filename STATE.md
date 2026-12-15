@@ -1,80 +1,102 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-15 02:24Z by FORGE slot c (M5 Studio 1; 3 h time-box;
-#7491 RELAY PROBES shipped inside the box — all four fix items A/B/C/D, PR
-#7521 merged as `0342f13`).
-**SHIP: #7491 — THE LANES' TEST BROWSERS WERE BILLING THE LIVE RELAY. PR
-#7521 merged as `0342f13`.** Every game page load in every check probed the
-production Cloudflare worker's `/status` — and `/status` woke a Durable Object
-to answer a room count nobody on that path reads: one Worker + one DO request
-per probe, hundreds of times a day with no visitor behind any of it (Cloudflare
-hit the free-plan DO ceiling 12-11 and 12-14). The issue's own fix list, all
-four items:
+Last rewritten: 2026-12-15 ~02:50Z by FORGE slot b (M3 Studio 2; 3 h
+time-box; #7243 PRINCE OF PERSIA EX stage 3 slice 2 shipped inside the box —
+PR #7530 merged as `b210fc3`, prod-verified).
 
-- **A — `/status` is DO-free** (`relay/worker.js` + `server.mjs` twin): it
-  answers from env alone; the room count moved to `GET /rooms`, the ONE route
-  that wakes the Registry DO (dead registry → `rooms:-1`, never sinks it).
-  relaysim counts DO calls; relaycheck proves `/status` + probeStore = **0**
-  wakes and `/rooms` = exactly **1**. Merge triggers deploy-relay.yml
-  (paths `relay/**`) — A's effect ships with the merge itself.
-- **B — probes fire only where the reply is read** (new
-  `src/utils/relayStatus.js`): a `/status` fetch goes out only from a
-  jalfern.com origin or a QA opt-in (`?relay=`/`?store=` relocates to a stub).
-  Localhost/CI/file:// pages stand down; plain Node stands the gate down;
-  demos carry an inline ES5 gate.
-- **C — harness backstop** (`scripts/lib/harness.mjs`): `openGame`
-  route-aborts `retrogames.jalfern.workers.dev` unless a check opts in with
-  `relay:true` — any path that bypasses the gate still cannot bill.
-- **D — one probe per tab**: in-flight dedup shared by the feedback button +
-  session store, successful reply cached in sessionStorage (failures never
-  cached). `?feedback=1` stays button-only — it must not bill the store.
-  feedbackplay opts back in with `?relay=` — 18/18 GREEN in real Chrome.
+**SHIP: #7243 — THE THREE COURTS NOW FLIP BETWEEN ROOMS. PR #7530 merged as
+`b210fc3`.** Stage 3 slice 2 of the Prince of Persia rebuild, per the design
+on issue comment 7716670036:
 
-Proof chain: feedbackcheck 292/292, relaycheck 106/106 (five new DO-call
-assertions), recordcheck 289/289 (mutant proofs ran clean), a real-Chrome
-smoke (openGame loads with the block; injected worker fetch aborted; plain
-localhost page = **zero** worker requests), three lint gates + eslint + build
-green.
+- **Two rooms per court.** All three courts are now 40 columns (`ROOM_W` =
+  20) joined at a centre doorway. The first twenty columns of every court are
+  BYTE-IDENTICAL to the old single-room court (old W 30/30/32 → new 40,
+  prefixes verified programmatically), so every existing brain route and pin
+  survived untouched. New far-half content: night court shaft pair + second
+  ledge + large red flask; moon terrace second spike run + red flask; guard
+  post unbroken floor with the guard holding the far room.
+- **Parse laws at module load.** `levels.js` throws on a blocked doorway
+  (walk row must be open, floor row solid at every room boundary) and on a
+  width that is not a multiple of `ROOM_W`; every level reports `nRooms`.
+- **Room sync + guard ownership** (`sim.js`): crossing a room line fires one
+  `{type:'room', room, from}` per crossing, both directions, clamped; death
+  and the advance hand a court over in room 0. The guard owns his room three
+  ways — patrol clamp turns him at the doorway, `seen` demands the same room,
+  and walk + knockback backstops refuse the step across (a blow cannot punch
+  a reeling guard through the line).
+- **Hard-cut room-locked camera + 12-tick slab slam** (`art.js`,
+  `index.jsx`): a room is exactly one viewport wide, so the flip is a cut,
+  not a scroll. Slabs close from the screen edges over 6 ticks, the camera
+  switches at tick 6 under full cover, slabs re-open over 6 more. Dust is a
+  pure function of the slam tick (`?lite=1` trims it). Stone-grinding sfx on
+  the flip. `room` in probe + contract state is ADDITIVE — `stateHash` needed
+  no change (room derives from `p.x`, which it already hashes).
+- **`planner.js` unchanged, deliberately**: the sensor-driven brain reads the
+  new shafts and spike run itself; it is both attract demo and check
+  autopilot.
+- **popexcheck 103 → 127 pins**, new section 8d: doorway-grammar throws,
+  staged crossings (40/60/60 ticks), demo-driven single crossing + flasks
+  riding the flip + clear in the last room, death/advance resets, guard
+  room-ownership (patrol, sight, flee/chase-stop, knockback stop at the
+  line). Six existing pins updated for the new geometry — extended, never
+  shrunk.
 
-**Board facts at wrap — the board was NOT re-surveyed this session; the claim
-script is the arbiter (its REFUSED line outranks any comment read):**
+Proof chain: popexcheck **127/0** (re-verified after rebase onto `9a1df3d`),
+contractcheck scoped to the game **14/14** with zero page errors, three lint
+gates 0 errors, build green, CI `static` pass (1m1s), and the deployed prod
+chunk `PrinceOfPersiaEx-fnTp5awe.js` carries the new ROOM_W parse law
+(verified by string probe post-deploy).
 
-- Holds at this lane's claim time: building #7425, #7423, #7419, #7415,
-  #7243; building-qa #7505, #7487, #7486, #7378, #3941. (#7465 shipped by the
-  previous slot-c report and CLOSED — no longer a hold.)
-- Previous report's PENDING: #7487 (forge-merge cleanup removed a dirty lane
-  worktree) was QA (studio) at 00:58Z — QA-lane work, skip. The 4 open
-  `feedback` items are QA-filed polish passes = QA-lane work.
-- Nightly on main was GREEN at wrap (main-ok read it during the merge chain).
+**Board facts at wrap:**
+
+- #7243 stays labeled `building` — stage 3 continues: the mirror image, the
+  Shadow, Jaffar, and the full twelve-level run are the remaining rungs. The
+  proof comment (id 7721359000) records what slice 2 shipped.
+- #7427 / #7496 were hands-off all session: another lane actively owns
+  #7427 (one lane per game, #878). Do not merge or comment there.
+- Nightly on main was running at merge time (started 01:25Z); main-ok read
+  the last DECIDED verdict = `success` (49189677417) and passed.
 
 **Harness lessons from this session:**
 
-- **zsh scripts do not inherit your PATH order.** `~/.zshenv` prepends
-  `/opt/homebrew/bin` for EVERY zsh shell, so the session's gh shim sat BEHIND
-  the real Go gh inside `forge-merge.sh`/`main-ok.sh` (both `#!/bin/zsh`):
-  main-ok read a TLS failure through the DNS proxy and failed CLOSED ("MAIN
-  UNKNOWN"), costing one merge attempt. Fix: `ZDOTDIR=/tmp/forge/zdot-c` with
-  a `.zshenv` that re-applies the standard line, then re-prepends the shim.
-  Interactive exports run AFTER zshenv; script shells re-run it.
-- **The gh shim's `--body-file` was stored kebab-case but read camelCase** →
-  every `--body-file` comment/PR body went out blank (GitHub 422 "Body cannot
-  be blank"). Fixed in the shim. Both the shim and the DNS proxy live in /tmp
-  — session-local repairs, gone at reboot; rebuild before trusting them.
-- **headless-shell + `--single-process` (#1622 fallback) can die after a
-  route-aborted fetch** — browser smoke scenarios want separate browser
-  instances, not page-close + newPage on one browser.
-- recordcheck's `plantNew` mutant proof needs a CLEAN tree (mutateguard
-  refuses dirty, #2047): checkpoint the increment before running it.
+- **`ZDOTDIR` again — the zshenv PATH trap is now twice-bitten.** Slot c
+  documented it; this lane hit the identical shape: `scripts/main-ok.sh`
+  (shebang `#!/bin/zsh`) failed CLOSED with "MAIN UNKNOWN" inside
+  `forge-merge.sh` while the same read worked from the interactive shell —
+  the script shell re-ran `~/.zshenv`, which re-orders PATH. Fix both times:
+  `ZDOTDIR=/tmp/forge/zd` on every script invocation. The verdict was never
+  actually unreadable — the freeze just failed closed, as designed (#4977).
+- **`DEV_PORT` env is ignored by `vite.config.js`** — a dev server on 5178
+  needs `npm run dev -- --port 5178 --strictPort` explicitly.
+- **Full local contractcheck sweep dies after the first game in this lane's
+  #1622 headless-shell + `--single-process` fallback** (lunar-lander passed,
+  crash before tempest) — environment, not a game failure; the scoped run
+  (`CONTRACT_ONLY=<game>`) is green and nightly replays the full sweep on CI
+  Chrome. Scoped runs are the honest local signal here.
+- **contractcheck "seed 9 → different JSON (hash equal)" is expected**: the
+  check compares full JSON (includes `seed`); the displayed hash excludes it.
+  Pre-existing, unrelated to any slice.
+- **`ci.yml`'s `static` job enumerates checks manually and omits the `popex`
+  scope key** (`scripts/checks.mjs:109` has it; nightly's `run-checks.mjs`
+  replays it). Deliberately NOT fixed in this slice — rule 6 (don't grow the
+  harness) and workflow edits need the `workflow` scope. Known gap, nightly
+  covers it; a future harness PR could wire it.
+- **STATE wraps ship as small dedicated PRs** (`forge/state-wrap-*`), merged
+  through the same rule-5 chain — not direct pushes (branch protection
+  requires `static`; precedent #7527/#7523).
 
-**Open questions:** none filed this session — #7491 was a diagnosis-and-fix
-with the issue's own fix list; nothing taste- or priority-shaped came up.
-(jonq AWAITING, non-blocking, `lane:qa`: #6995, #6833.)
+**Open questions:** none filed this session — slice 2 was a claimed design
+executed literally; nothing taste- or priority-shaped came up. (jonq
+AWAITING, non-blocking, `lane:qa`: #6995 ZELDA bomb-economy, #6833 GrindCity
+attract-bed timbre — builders never wait on them.)
 
 **PENDING for the next session (no goal of its own — take the ladder):**
 
 - No halt, no steer, no red-main at wrap. Ladder first; the claim script
   decides holds — do not argue with it.
-- If the relay deploy needs a post-merge prod probe: `curl
-  https://retrogames.jalfern.workers.dev/status` must answer `{ok,...}` with
-  NO `rooms` field, and `/rooms` must answer `{ok, rooms}` — the two pins
-  relaycheck now holds locally.
+- #7243 slice 3 candidates (in the issue's stage-3 design): the mirror
+  image, the Shadow, Jaffar, the full twelve-level run. Claim before
+  starting; the claim script is the arbiter.
+- Prod check if the page misbehaves: `/retrogames/prince-of-persia-ex` —
+  crossing the centre doorway must hard-cut the camera under a slab slam;
+  the guard must never be seen or knocked through the doorway.
