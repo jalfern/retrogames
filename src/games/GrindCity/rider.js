@@ -64,6 +64,29 @@ function edgeInkMat() {
     }
     return m
 }
+// #7770 — the GEAR ink: the bone-mounted fitout (helm dome + visor, cap band,
+// knee/elbow pads, shoes, socks) rides the bones as RIGID meshes, and a rigid
+// meshbasic never declares objectNormal (three guards beginnormal_vertex
+// behind USE_ENVMAP/USE_SKINNING), so the skinned hull above cannot compile on
+// it. Same law, same constants, different anchor: extrude along the raw normal
+// attribute after begin_vertex — the bone chain in modelMatrix carries the
+// rim with the piece, and the width stays linear in view depth. One ink
+// language across the whole figure: the head reads on the hull, not on the
+// cap's own contrast (#7715 item 1 slice 2's honest residual, closed).
+function gearInkMat() {
+    const m = new THREE.MeshBasicMaterial({ color: 0x171310, side: THREE.BackSide })
+    m.onBeforeCompile = (sh) => {
+        sh.uniforms.uEdgeK = { value: EDGE_K }
+        sh.vertexShader = sh.vertexShader
+            .replace('void main() {', 'uniform float uEdgeK;\nvoid main() {')
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+	{
+		vec4 gcEye = modelViewMatrix * vec4( transformed, 1.0 );
+		transformed += normalize( normal ) * ( uEdgeK * max( -gcEye.z, ${EDGE_MIN.toFixed(1)} ) );
+	}`)
+    }
+    return m
+}
 // #4643 — the pack authors its skaters FACING +Z, pinned from the GLBs
 // themselves (grindcheck's asset law): the boy's cap brim protrudes to
 // z +0.274 — beyond the head's own ±0.227 width — and the girl's ponytail
@@ -445,10 +468,11 @@ export function buildRealBoard(rig) {
 // ── gear that rides the bones ──────────────────────────────────────────────
 // Exported for grindcheck (#4359): the helmet skirt and the welded-shoe list
 // are provable on a fake hero — the GLB never loads in Node.
-export function buildGear(rig, hero) {
+export function buildGear(rig, hero, ink = false) {
     const { head } = hero.bones
     const lm = rig.mats
     rig.heroShoes = []
+    const gear = []                     // #7770 — the bone-mounted fitout, for the ink pass
     if (head) {
         const helm = new THREE.Group()
         // #4359 (item 3): the dome's skirt reaches below the head equator —
@@ -458,11 +482,13 @@ export function buildGear(rig, hero) {
         dome.position.y = 0.05
         dome.castShadow = true
         helm.add(dome)
+        gear.push(dome)
         // #4643: gear z-offsets run +Z — the model's own forward. The old −z
         // placements sat ahead only because the (wrong) yaw mirrored the body.
         const visor = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.028, 0.11), lm.helm)
         visor.position.set(0, 0.048, 0.085)
         helm.add(visor)
+        gear.push(visor)
         helm.position.set(0, 0.115, 0.004)
         helm.visible = false
         head.add(helm)
@@ -472,6 +498,7 @@ export function buildGear(rig, hero) {
         band.rotation.x = Math.PI / 2
         band.position.set(0, 0.06, 0)
         cap.add(band)
+        gear.push(band)
         cap.position.set(0, 0.108, 0)
         head.add(cap)
         rig.heroCap = cap
@@ -483,13 +510,16 @@ export function buildGear(rig, hero) {
         knee.visible = false
         lb.add(knee)
         rig.knees.push(knee)
+        gear.push(knee)
         const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.035, 0.15), lm.foot)
         shoe.position.set(0, -0.16, 0.03)             // #4643: toes point model +Z
         lb.add(shoe)
         rig.heroShoes.push(shoe)   // #4359: weldBoots pins these to the deck
+        gear.push(shoe)
         const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.045, 10), lm.sole)
         sock.position.set(0, -0.125, 0.012)
         lb.add(sock)
+        gear.push(sock)
     }
     for (const ab of hero.armBones) {
         const elbow = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.05), lm.pad)
@@ -497,6 +527,23 @@ export function buildGear(rig, hero) {
         elbow.visible = false
         ab.add(elbow)
         rig.elbows.push(elbow)
+        gear.push(elbow)
+    }
+    // #7770 — the gear ink: one BackSide hull per piece, a CHILD at identity
+    // transform sharing the piece's geometry, so applyWear's visibility flips
+    // and the weldBoots shoe quaternion carry the rim for free — the ink can
+    // never outlive the gear it outlines, and the hidden helm/knees/elbows
+    // stay hidden with their shells. Render-only: the sim, the poses and the
+    // paint contract never see the shells. The ghost stays uninked (#7768's
+    // law: its cyan glass is the rival's read, not the player's).
+    if (ink) {
+        for (const gm of gear) {
+            const shell = new THREE.Mesh(gm.geometry, gearInkMat())
+            shell.castShadow = false
+            shell.receiveShadow = false
+            shell.frustumCulled = false
+            gm.add(shell)
+        }
     }
 }
 
@@ -572,7 +619,7 @@ export function attachRider(rig, { ghost = false } = {}) {
         rig.knees.length = 0
         rig.elbows.length = 0
         rig.ankles.length = 0
-        buildGear(rig, hero)
+        buildGear(rig, hero, !ghost)
         if (rig.lastWorn) import('./art.js').then((A) => A.applyWear(rig, rig.lastWorn))
         if (import.meta.env && import.meta.env.DEV && typeof window !== 'undefined') {
             window.__skater = { ok: true, ghost: !!ghost, clips: Object.keys(clips).length, bones: Object.keys(bones).length }
