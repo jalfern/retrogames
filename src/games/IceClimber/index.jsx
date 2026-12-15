@@ -98,8 +98,15 @@ const IceGame = () => {
         // WIDER than the column gutter (phone); on desktop the column edge wins
         // and the pill stops short of the climber's floor.
         const right = `calc(max(${colR}px, var(--rail-w, 0px)) + 0.75rem + var(--sar, 0px))`
-        for (const el of [watchWrapRef.current, attractWrapRef.current]) {
-            if (el) { el.style.right = right; el.style.left = 'auto' }
+        if (attractWrapRef.current) { attractWrapRef.current.style.right = right; attractWrapRef.current.style.left = 'auto' }
+        // the in-play pill rides the column's TOP-left: watchphonecheck forbids
+        // bottom: offsets under 12rem there (the pad band), and top-right would
+        // cover the summit shelf + carrot once anchored to the column. Top-left
+        // clears the shelf entirely on phones (it starts right of the pill) and
+        // leaves only its empty left tip under the pill on desktop.
+        if (watchWrapRef.current) {
+            watchWrapRef.current.style.left = `calc(${colL}px + 0.75rem + var(--sal, 0px))`
+            watchWrapRef.current.style.right = 'auto'
         }
     }, [])
     const board = () => { try { return JSON.parse(localStorage.getItem('ice.board') || '[]') } catch { return [] } }
@@ -867,11 +874,12 @@ const IceGame = () => {
                     <AttractWatchButton />
                 </div>
             )}
-            {/* #7714: the play WATCH pill rides the column's bottom-right gutter
-                (the #4665 reasoning) — at its old top offset it covered the
-                summit shelf and its carrot once anchored to the column. */}
+            {/* #7714: the play WATCH pill rides the column's top-left gutter —
+                watchphonecheck forbids bottom-anchored pills there (pad band),
+                and top-right covered the summit shelf + carrot once
+                column-anchored. Horizontal anchor is set by applyColumn(). */}
             {play && !paused && (
-                <div ref={watchWrapRef} className="absolute z-50 pointer-events-auto" style={{ bottom: 'calc(0.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
+                <div ref={watchWrapRef} className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
