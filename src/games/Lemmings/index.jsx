@@ -145,6 +145,42 @@ const OHNO_W = 31                                         // 5 px glyphs + 1 px 
 const OHNO_LIFE = 48                                      // world ticks a cry lingers
 const DEMO_FLOATS = 2                                     // #3853 canopies the attract demo spends per level cycle
 
+// #7710 art pass (gap 3): the frame's last anti-aliased curves were the
+// transient ring strokes — ctx.arc painted smooth arcs into a fillRect world,
+// so every hover ring, grant flash and splash read as a soft smear beside the
+// hard-pixel soil and sprites. A ring plotted as blocks keeps one pixel
+// language: a stepped circle outline, one fillRect per step, the same
+// vocabulary as everything else on the frame. Midpoint walk (8-way symmetric)
+// gives the canonical stepped circle; the radius rounds per frame, so an
+// expanding ring grows a pixel at a time instead of gliding. `dash` is an
+// [on,off] arc-length pattern for the press reticle. Pure renderer: the sim
+// never sees it.
+const pixelRing = (ctx, cx, cy, r, color, width = 1, dash = null) => {
+    if (r < 1) return
+    ctx.fillStyle = color
+    const ri = Math.max(1, Math.round(r))
+    const seen = new Set()
+    const put = (px, py) => {
+        const key = (px + 4096) * 8192 + (py + 4096)
+        if (seen.has(key)) return
+        seen.add(key)
+        if (dash) {
+            let ang = Math.atan2(py - cy, px - cx)
+            if (ang < 0) ang += Math.PI * 2
+            if ((ang * r) % (dash[0] + dash[1]) >= dash[0]) return
+        }
+        ctx.fillRect(px, py, width, width)
+    }
+    let x = ri, y = 0, d = 1 - ri
+    while (x >= y) {
+        put(cx + x, cy + y); put(cx + y, cy + x); put(cx - y, cy + x); put(cx - x, cy + y)
+        put(cx - x, cy - y); put(cx - y, cy - x); put(cx + y, cy - x); put(cx + x, cy - y)
+        if (d < 0) d += 2 * y + 3
+        else { d += 2 * (y - x) + 5; x -= 1 }
+        y += 1
+    }
+}
+
 const LemGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -1159,9 +1195,7 @@ const LemGame = () => {
                 if (!L.live || L.flashT <= 0) continue
                 const f = L.flashT / CFG.flash
                 const rx = Math.round(L.x * TS), ry = Math.round((L.y - 0.5) * TS)
-                ctx.strokeStyle = `rgba(255,216,61,${(0.25 + 0.75 * f).toFixed(2)})`
-                ctx.lineWidth = 2
-                ctx.beginPath(); ctx.arc(rx, ry, 8 + (1 - f) * 7, 0, Math.PI * 2); ctx.stroke()
+                pixelRing(ctx, rx, ry, 8 + (1 - f) * 7, `rgba(255,216,61,${(0.25 + 0.75 * f).toFixed(2)})`, 2)
             }
 
             // #3828 drown splashes: an expanding cyan ring with foam flecks,
@@ -1169,9 +1203,7 @@ const LemGame = () => {
             for (const s of splashes) {
                 const f = 1 - s.t / 30
                 const rx = Math.round(s.x * TS), ry = Math.round((s.y - 0.5) * TS)
-                ctx.strokeStyle = `rgba(138,217,242,${(0.85 * f).toFixed(2)})`
-                ctx.lineWidth = 2
-                ctx.beginPath(); ctx.arc(rx, ry, 3 + (1 - f) * 10, 0, Math.PI * 2); ctx.stroke()
+                pixelRing(ctx, rx, ry, 3 + (1 - f) * 10, `rgba(138,217,242,${(0.85 * f).toFixed(2)})`, 2)
                 ctx.fillStyle = `rgba(240,250,255,${(0.9 * f).toFixed(2)})`
                 ctx.fillRect(rx - 4, ry - 1, 2, 2); ctx.fillRect(rx + 3, ry - 2, 2, 2); ctx.fillRect(rx - 1, ry - 4, 2, 2)
             }
@@ -1250,9 +1282,7 @@ const LemGame = () => {
             if (playing && !gest.aim) {
                 const hov = nearestLemming(gs, cursor.x, cursor.y)
                 if (hov) {
-                    ctx.strokeStyle = 'rgba(255,216,61,0.75)'
-                    ctx.lineWidth = 1
-                    ctx.beginPath(); ctx.arc(Math.round(hov.x * TS), Math.round((hov.y - 0.5) * TS), 8, 0, Math.PI * 2); ctx.stroke()
+                    pixelRing(ctx, Math.round(hov.x * TS), Math.round((hov.y - 0.5) * TS), 8, 'rgba(255,216,61,0.75)', 1)
                 }
             }
 
@@ -1264,11 +1294,7 @@ const LemGame = () => {
                 if (L && L.live) {
                     const rx = Math.round(L.x * TS)
                     const ry = Math.round((L.y - 0.5) * TS)
-                    ctx.strokeStyle = '#ffd83d'
-                    ctx.lineWidth = 2
-                    ctx.setLineDash([4, 3])
-                    ctx.beginPath(); ctx.arc(rx, ry, 11 + Math.sin(gs.tick / 4) * 1.5, 0, Math.PI * 2); ctx.stroke()
-                    ctx.setLineDash([])
+                    pixelRing(ctx, rx, ry, 11 + Math.sin(gs.tick / 4) * 1.5, '#ffd83d', 2, [4, 3])
                     ctx.fillStyle = '#ffd83d'
                     ctx.font = 'bold 8px monospace'
                     ctx.fillText(SKILL_NAME[selected][0], rx - 2, ry + 3)
