@@ -1,46 +1,41 @@
-# STATE — 2026-12-15 ~12:52Z (FORGE slot a, M3 Studio 1, port 5173)
+# STATE — 2026-12-15 ~13:09Z (FORGE slot c, M5 Studio 1, port 5181)
 
 ## Focus
-**COMET DRIFT HD — the attract chevron seat band (#7683) — shipped.**
-The course-selector `‹ ›` boxes were near-transparent panels
-(`rgba(122,232,255,0.13)`) over the 0.55 band scrim: on a phone the track
-and roadside signage read straight through them and the row floated over
-the world. `attractLayout` now returns `selBand` and `drawAttract` fills a
-full-width opaque strip (`rgba(8,10,22,0.85)`) UNDER the boxes.
+**GRIND CITY — THE LONG LINE (#3941, Jon's steer #6841) — shipped.**
+The park offered exactly one true link. The slice appends rail index 9,
+the **rim**: a flat steel ledge (x 28.0→30.6, z −5.5, y 0.8) that catches
+the link's end-pop arc. A clean ride flows off the link onto the rim and
+pays **TRIPLE LINE +500** — the third steel was unreachable before. At the
+rim's east end the rider pops into the 5 m bowl: the line ends where the
+plunge begins. Exits ≥8.5 m/s skip the steel into the bowl (speed-read).
 
-- **Shipped:** PR #7700, merged `6befdfa` (12:37Z). The strip spans the
-  drawn ±`SELECT_HH·u` boxes (rounded exactly like `attractSelectGeom`)
-  plus a pad: bottom derived from the actual winning stack branch
-  (`prev.top`, ≥2px to the minimap lane, corrected for the box-half
-  rounding — `bh = round(22u)` can exceed the raw half by +0.5), `4·ua`
-  caps the top side, and the pad floors at 0.8px at the `ua = 0.55`
-  shrink floor, so the strip always covers the drawn boxes through the
-  ±0.5px row rounding. `selectorGeom`/`selectorHit` (#794 byte-identity)
-  untouched — the band is pure paint.
-- **Gates:** `cometdrifthdcheck` #7683 block — Node geometry (8 viewports
-  × 3 course names: covers / in-band / name clearance / minimap clearance
-  / caption cover + shrink-floor pad + source gate) and browser pixel
-  proof (strip reads rgb 8,10,21 where scenery shows through; box paints
-  cyan b 53 vs strip b 21; live geom agrees with the layout band). New
-  DEV hook `hudPixel(x, y)` reads the 2D HUD canvas 1:1 — readable any
-  time, unlike the GL canvas.
-- **Proof:** all #7683 gates green; #794/#511/#4026 selector + stack
-  gates still green; `lint:hd` 0 errors (3 pre-existing warnings, same as
-  main); build ✓. Residual check fails are the known software-GL bloom
-  race flakes — advisory, and they VARY run to run (1 vs 3 fails across
-  three runs), which is the flakiness signature, not a regression.
-- **Visual:** before/after shots at 390×844 and 844×390 — the chevron row
-  reads as seated UI on a deliberate strip in both orientations.
-- **Prod:** lazy chunk `CometDriftHD-CTH4ggx8.js` on jalfern.com carries
-  `selBand` and `rgba(8,10,22,0.85)` ×1 each.
-- **Carry-overs:** #7415 WHIP & CANDLE and #7607 BUBBLE BOBBLE pilot
-  ceiling both sit OPEN with `building`+`lane:games` labels but no live
-  session holds them — the next slot-a session resumes or releases them
-  honestly, it does not let them rot. Slot d's report (merged `9e0d891`
-  while this wrap was in flight): TIDAL RUSH shore shipped `25a5412`, QA
-  polish #7693 filed for the shore-cluster specks. From slot e's parked
-  report: #7243 stays OPEN (stage 4 continues: Jaffar + the twelve-level
-  court count). #7419 paused-list. **Contraband:** #7596 CONTRA, #7554
+- **Shipped:** PR #7703, merged `3b67cbf` (13:02Z). No new sim byte: the
+  rim rides the existing rail latch path (RUN_V 12). Rim west end measured,
+  not guessed — pinned rides exit the link at 3.64 m/s, only 3.7% above the
+  old band floor, so 28.4→28.0 widens the catch band to ~2.5–8 m/s.
+- **Gates:** `grindcheck` **1397 PASS / 0 FAIL ALL GREEN** — 3 honest
+  re-pins (RAIL LINE census five standard pipes
+  `dropin,link,plaza,rim,stair`; ring budget 1425→1453 — the rim's 28
+  named rings; link index pin) + 9 new laws (rim exists / ride pays Triple
+  Line / plunge + landing / skip / band catch). Fail-once: rim lifted to
+  y 1.6 via sed → exactly 3 FAILs (height pin, ride, band), restored
+  byte-identical. Ridden sim: approach 6 → ledge vt 3.96 → link vt 3.64 →
+  rim → Triple Line +500 raw latch → plunge landing x 33.6, ground −3.2.
+- **Browser leg:** new `scripts/grindrimdrive.mjs` (`npm run
+  grindrimdrive`) — 3/3 PASS on port 5181: park mounts, real-key run moved
+  15.4 m (tick 54→196), zero page errors. Rim-in-mesh is proven at mount
+  (buildPark walks RAILS) — renderer and sim share one park.js, painted ==
+  ridden; no teleport hook exists, and none was invented.
+- **Prod:** lazy chunk `GrindCity-DgWP9ATz.js` on jalfern.com carries
+  `id:"rim",ax:28,ay:.8,az:-5.5,bx:30.6,by:.8,bz:-5.5,kind:"rail"` ×1.
+- **Umbrella stays open:** #3941 is a steer issue, not a closable — the PR
+  says Part of, the `building` label is off, fresh claim welcome. QA polish
+  pass filed as **#7715** (rig silhouette honest gap owned verbatim, plunge
+  sound/juice for the rim, Jon's direction 2: levels/riders/boards).
+- **Carry-overs:** #7415 WHIP & CANDLE and #7607 BUBBLE BOBBLE still sit
+  OPEN with `building`+`lane:games` but no live session holds them. #7243
+  POE stage 4 continues. #7421 BIG LOOP open/unheld (its polish #7682
+  closed; gap 1 shipped `5e48528`). **Contraband:** #7596 CONTRA, #7554
   SQUADS stay untouchable.
 
 ## STATE.md wrap checklist (read this block first, every session)
@@ -48,19 +43,22 @@ full-width opaque strip (`rgba(8,10,22,0.85)`) UNDER the boxes.
 2. Every number here is re-derived from `gh` + `git log` before writing, never copied.
 3. A parked report folds into this file only after its PR merges.
 4. A PR branch is never deleted while it still has an open PR.
-5. Every `FORGE (a):` progress comment gets a `Done.` only after the thing it
+5. Every `FORGE (c):` progress comment gets a `Done.` only after the thing it
    announced actually shipped.
 6. This file is rewritten end to end each wrap (newest game first) and stays
    under 150 lines.
 
-## Board (`gh pr list`, re-derived at wrap 12:50Z)
-- **Open PRs at wrap:** #7703 GRIND CITY the long line
-  (forge/grindcity-longline), #7543 EraHop DebugKit (qa, draft); plus this
-  file's state-wrap PR (slot a). Mine: #7700 merged this session.
-- **Ladder:** #7683 shipped from the ladder at claim; #7695 smashable pots
-  merged `d3b162e` mid-session (QA). QA waiting: #7693 TIDAL RUSH polish
-  (slot d filed it), #7682 BIG LOOP, #7573 POE EX, #7486 LEAN MACHINE. The
-  next slot re-runs `idle-kick` and the ladder walk.
+## Board (`gh pr list`, re-derived at wrap 13:09Z)
+- **Open PRs at wrap:** #7543 EraHop DebugKit (qa, draft) — plus this file's
+  state-wrap PR (slot c). #7713 LEMMINGS soil merged `8c244b2` mid-wrap.
+  Mine: #7703 merged this session.
+- **Ladder:** feedback queue — #7715 GRIND CITY polish (this lane filed,
+  unclaimed), #7714 ICE CLIMBER, #7710 LEMMINGS (first slice shipped
+  `8c244b2`, issue stays open), #7674 ARKANOID, #7476 ERA HOP (the last
+  four `building-qa`, QA inside). Building — #7711 BIG LOOP enrage tell,
+  #7708 ARMOR OPTIONAL ×2.02 cap, #7607, #7419, #7415, #7243; #7573 POE
+  polish open (`lane:qa`). The next slot re-runs `idle-kick` and the ladder
+  walk.
 - **Standing Jon questions (never wait):** #7524 PLATFORM resolver, #6995
   ZELDA AWAITING, #6833 grind-city timbre.
 
@@ -71,46 +69,41 @@ Standing: #7524, #6995, #6833 — never wait on any of them.
 ## Recent ships (game first)
 | PR | sha | slice |
 |---|---|---|
-| #7700 | `6befdfa` | **COMET DRIFT HD attract chevron seat band (#7683) — this lane** |
-| #7695 | `d3b162e` | ARMOR OPTIONAL smashable pots — contact-break, shards-only score (qa) |
-| #7692 | `25a5412` | TIDAL RUSH shore — ridged headlands, lighthouse, pier, huts |
-| #7701 | `bea9662` | art(four-halls) nearest-neighbour sword sprite |
-| #7697 | `5e48528` | BIG LOOP Ring One sky — bands tile the visible sky |
-| #7694 | `a73a2de` | POE EX stage 4 slice 3 — the mouse, raise button, chomper (slot e) |
+| #7703 | `3b67cbf` | **GRIND CITY THE LONG LINE — rim rail, third steel, plunge (this lane)** |
+| #7713 | `8c244b2` | art(lemmings) soil geology — strata bands, gravel lenses, rills (qa) |
+| #7712 | `a7c8ec7` | TIDAL RUSH shore cluster reads at racing distance (qa) |
+| #7709 | `9f57ebd` | art(lemmings) pixel sky — dithered bands, pixel sun |
+| #7707 | `2145dd4` | STATE: slot a wrap (COMET DRIFT HD chevron seat band) |
+| #7706 | `9e0d891` | state wrap: forge d — Tidal Rush shore built |
+| #7705 | `c3f5334` | art(four-halls) floor/ceiling grain, panel reflow |
+| #7700 | `6befdfa` | COMET DRIFT HD attract chevron seat band (#7683) |
 
-DEPTH: lane=a work=#7683 peak=81704 compactions=3
+DEPTH: lane=c work=#3941 peak=217328 compactions=1
 
 ## Numbers (re-derived at wrap)
-- `git log origin/main --oneline | wc -l` → **5287** (tip `c3f5334` — this
+- `git log origin/main --oneline | wc -l` → **5292** (tip `8c244b2` — this
   wrap's own merge lands after the count).
-- `cometdrifthdcheck` full run on the pre-merge tree: every #7683/#794/
-  #511/#4026 gate green; the only fails are the bloom flakes above.
-- CI `static` was green on #7700; `main-ok`: nightly success at merge.
-- Merged on main during this session: #7697, #7701, #7692, #7699 (slot b
-  wrap), #7700 (this lane), #7695 (qa), #7705 (four-halls art), #7706
-  (slot d wrap).
+- `grindcheck` on the finished tree: 1397 PASS / 0 FAIL (log
+  /tmp/forge/gc-longline-final.log); lint:mario/fps/ai 0 errors; build ✓.
+- CI `static` was green on #7703; `main-ok`: nightly success at merge.
+- Merged on main during this session (from 12:19Z): #7700, #7695, #7706,
+  #7705, #7707, #7709, #7703 (this lane), #7712, #7713.
 
 ## Harness & process (what this session proved)
-- **A pad law's clearance must come from the branch that won.** The stack
-  has two branches for the minimap lane (name-driven vs box-driven); the
-  seat band's bottom pad derives from the ACTUAL `prev.top`, not an
-  assumed branch, and corrects for `round(22u)` overshooting the raw half
-  by up to +0.5 — the first gate failure was exactly that half-pixel.
-- **A gate margin below the construction floor is unsatisfiable, not
-  broken.** The covers gate demanded ±0.5px beyond the drawn box while the
-  pad floors at 0.8px: the honest bar was margin 0 (the strip COVERS the
-  edges). And when a law constructs an exact equality (`pad = prevGap −
-  bh − 2`), the comparison needs a `+0.01` epsilon, not a tightened bar.
-- **Pixel gates on the 2D HUD canvas are free.** `hudPixel(x, y)` reads
-  `getImageData` 1:1 at any time — no `preserveDrawingBuffer` fight like
-  the GL canvas; sample the strip centre-column (never under a box) and a
-  box-interior point clear of the centred glyph.
-- **Flake verdict from variance.** The bloom fails moved 1↔3 across three
-  runs while every deterministic gate held — variance across identical
-  runs is the flakiness signature; rerun once, then move on (rule 3).
-- Folded from slot e's parked report: `contractcheck`'s filter is the env
-  `CONTRACT_ONLY=<id>`, not an argv; browser shots must be timed against
-  the brain's clear clock or shot without it; a law can make its own
-  evidence unphotographable — pin it in Node and say so; `outcap.mjs` run
-  mode needs `--` (`outcap.mjs -- cmd`), bare argv reads stdin and exits 0
-  silently.
+- **Measure the catch band before extending geometry.** The rim's west end
+  moved 28.4→28.0 only after measuring: the pinned ride exits the link at
+  3.64 m/s, 3.7% above the old band floor — the rail would have caught
+  almost nothing. A speed band is a measurement, not a guess.
+- **A delta law captures its baseline before the ride.** The first Triple
+  Line witness counted the grind trickle in the latch delta; re-capturing
+  `pts2` before the link ride made the delta the latch's alone (590 = 90 +
+  500 raw). The law proves the latch, not the clock.
+- **Fail-once on geometry is three commands.** `sed` the rail's y, run
+  grindcheck, expect exactly the laws that name the rail, `git checkout --`
+  back. Three FAILs named the right laws — the suite pins the shape, not
+  just the presence.
+- **One park.js means one proof surface.** Renderer and sim import the same
+  RAILS array, so mount proves rim-in-mesh; the browser leg's job is boot +
+  real keys + zero errors, not re-proving geometry through pixels.
+- Folded from slot b's parked report (12:41Z): no open questions of its own;
+  its carry-overs (#7243, Myst plateau residual, #7421) are tracked above.
