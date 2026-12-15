@@ -536,6 +536,45 @@ to survive the phone:
   reads — the friend who left knows they left; the flare names the moment,
   the tag names the state. No change is the answer, on the record.
 
+#7775 roster gaps 2-5 (forge) — Linda, Roper and Mibobo walk in:
+
+- **The whip woman answers the alarm (site wave 2).** Linda carries her own
+  leather — `hasWhip` is hers at spawn, the wave table never says it — and
+  the #2944 whip law rides verbatim: the snap owns a line at reach 34 /
+  depth 9, its loop runs fourteen ticks, point-blank folds to knuckles, and
+  the dead woman drops the whip clattering. The hideout's first wave pairs
+  her with the stick-Amon.
+- **The heavy fetches the floor (Roper, factory debut).** Roper does not cast
+  from a belt — he works the aisle for the nearest prop inside
+  `CFG.roperFetch` (70 px), hoists it over his head for `CFG.roperHoist`
+  (22 ticks, a longer read than the cast's 16 because a drum overhead is a
+  bigger promise than a blade at the hip), and heaves it at 2.6 px/t. The
+  drum/rock/crate flies `heavy`: it shatters where it lands
+  (`roper_shatter`) and leaves no pickup — the arcade's throwers spend their
+  scenery. The reload between heaves runs `CFG.roperThrow.cool` (110 ticks);
+  bare hands still answer at reach 18 when a dragon crowds him.
+- **The green giant clears the middle (Mibobo).** Mibobo is Abobo's fast
+  cousin — the charge windup, the shoulder dash and the giant-family grab in
+  a 0.95 px/t green frame worth 1500. The hideout pairs him with a BARE
+  Williams: the proven giant pairing's shape, in the green man's hands.
+- **The yard stops fielding generic pairs (#7775 gap 2).** The hideout's
+  mid-waves answer with the roster's named hands — whip woman leads, the
+  heavy fetches, the green giant clears — five waves now, and the duel and
+  Willy keep their places exactly (#7745's ending stands; the rescue gate
+  reads the table's length, not a number).
+- **The brain learns the new reads — and three old lies.** The autopilot
+  answers the heavy's `aim` at hoist range and the heavy drum's slow walk
+  like any cast. But the winnable sweep bled three honest-brain gaps out of
+  the new traffic, and each is now a law of its own: **the pinned punch** —
+  x against the arena wall or a crate, the jab-evasion dance shifts less
+  than the punch's own depth law, so the brain commits off the lane instead
+  (seed 9); **the charge's 4px wall lookahead** — #7365's law in its charge
+  edition, the old 16px veto oscillated a brain a breath under the lane's
+  far edge, right inside Abobo's shoulder (seed 6); **the face law** — the
+  attack block runs ahead of the walk block, so a same-tick turn+swing
+  threw with yesterday's face; aimed swings now wait the beat the press
+  toward the mark is already turning (seed 6).
+
 ## Verify
 
 ```bash
