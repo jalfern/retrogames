@@ -59,6 +59,7 @@ const HOOD_D = '#0e0a18'     // the darkness where a face goes
 const CROWN = '#f8e088'      // the bare crown — paler and brighter than any sand
 const CROWN_D = '#a87830'    // crown in shadow — the guarded crown
 const LIGHT = '#f8ecd0'      // the emerge column: the pale light that hardens
+const SHAFT = '#fff8e6'      // the unfold's core — the same pale light, near-white at its heart
 const ASH = '#6a6470'        // what the king is when he crumbles
 
 // ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
@@ -769,6 +770,40 @@ function drawHeavyAxe(g, x, y, rot) {
 // transform. The veiled form is a hooded A-line robe with darkness where a
 // face goes; the unveiled king is bone-white, a bare crown, a tattered hem.
 // The unfold is the room's whole story: thirty-six ticks of burning veil.
+
+// The unfold's light, one law: a shaft that fills the alcove's dark from the
+// apex (y≈-134 local) to the floor — tapered, stepped bands with a near-white
+// core and a pool laid on the throne's base. `lit` 0..1 is how fully the light
+// burns; `gain` gutters it to nothing; the caller's feet are the origin.
+function shaftOfLight(g, lit, tick, gain = 1) {
+    if (gain <= 0) return
+    const base = (0.24 + 0.36 * Math.min(1, lit) + 0.05 * Math.sin(tick * 0.5)) * gain
+    // the shaft: eight stepped bands, narrow at the apex, wide at the floor —
+    // never wider than the alcove's dark inside (±24); each band is layered so
+    // the light falls off from the core instead of reading as a stone slab
+    for (let i = 0; i < 8; i++) {
+        const y = -134 + i * 17
+        const hw = Math.round(4 + i * 1.6)
+        g.fillStyle = LIGHT
+        g.globalAlpha = Math.max(0, (base - i * 0.01) * 0.5)
+        g.fillRect(-hw, y, hw * 2, 17)
+        g.globalAlpha = Math.max(0, (base - i * 0.01) * 0.8)
+        g.fillRect(-(hw - 3), y, (hw - 3) * 2, 17)
+    }
+    // the core: near-white, full height, widening where the shaft meets stone
+    g.fillStyle = SHAFT
+    g.globalAlpha = Math.min(0.9, base * 1.05)
+    g.fillRect(-3, -130, 6, 96)
+    g.fillRect(-5, -34, 10, 34)
+    // the pool: light laid on the throne's stepped base and the stones around it
+    g.fillStyle = LIGHT
+    g.globalAlpha = Math.min(0.9, base * 0.9)
+    g.fillRect(-22, -6, 44, 6)
+    g.globalAlpha = Math.min(0.95, base * 1.2)
+    g.fillRect(-14, -4, 28, 4)
+    g.globalAlpha = 1
+}
+
 function drawSovereign(g, b, tick) {
     g.save()
     g.translate(Math.round(b.x), Math.round(b.y))
@@ -809,12 +844,10 @@ function drawSovereign(g, b, tick) {
     }
 
     if (b.state === 'vanish') {
-        // the fold-away: the figure rises into its own column and thins
+        // the fold-away: the figure rises into the shaft and thins, the light
+        // guttering out with him — the alcove's dark closes back over the throne
         const kk = b.stateT / 18
-        g.globalAlpha = Math.max(0, 0.9 - kk)
-        g.globalAlpha *= 0.35
-        g.fillStyle = LIGHT
-        g.fillRect(-7, -46 - Math.round(kk * 8), 14, 46 + Math.round(kk * 8))
+        shaftOfLight(g, 1, tick, Math.max(0, 0.9 - kk) / 0.9)
         g.globalAlpha = Math.max(0, 0.9 - kk)
         const lift = -Math.round(kk * 10)
         px(-8, -24 + lift, 16, 24, ROBE)
@@ -825,14 +858,10 @@ function drawSovereign(g, b, tick) {
     }
 
     if (b.state === 'emerge') {
-        // materialising in the pale light — the column first, the figure
-        // rising through it over the grace beats, the light hardening
+        // materialising in the pale light — the shaft fills the alcove first,
+        // the figure rises through it over the grace beats, the light hardening
         const kk = Math.min(1, b.stateT / 8)
-        g.globalAlpha = 0.22 + 0.1 * Math.sin(tick * 0.4)
-        g.fillStyle = LIGHT
-        g.fillRect(-9, -48, 18, 48)
-        g.globalAlpha = 0.4
-        g.fillRect(-4, -48, 8, 48)
+        shaftOfLight(g, 0.5 + 0.5 * kk, tick)
         g.globalAlpha = kk
         const rise = Math.round((1 - kk) * 6)
         g.translate(0, rise)
@@ -843,29 +872,30 @@ function drawSovereign(g, b, tick) {
     }
 
     if (b.state === 'unveil') {
-        // the curse sheds the robe: the veil burns out in violet, the king
-        // rises bare into the pale column — the room holds its breath
+        // the curse sheds the robe: the shaft fills the alcove from apex to
+        // floor as the veil burns away in violet embers — the king rises bare
+        // into the light, the room holds its breath
         const kk = b.stateT / 36
-        // the pale column, brightening as the veil burns out — a shaft of
-        // light with a core, never a muddy slab against the near-black
-        g.globalAlpha = 0.2 + 0.3 * kk + 0.06 * Math.sin(tick * 0.5)
-        g.fillStyle = LIGHT
-        g.fillRect(-9, -48, 18, 48)
-        g.globalAlpha *= 0.6
-        g.fillRect(-4, -48, 8, 48)
-        g.globalAlpha = 1 - kk                 // the veil, burning out
+        shaftOfLight(g, kk, tick)
+        // the veil, burning out — the hood hides the crown even as it burns:
+        // the bare crown belongs to the king rising, never to the veil falling
         if (kk < 0.9) {
             g.save()
-            g.globalAlpha *= 1 - kk * 0.6
-            // the hood hides the crown even as it burns: the bare crown
-            // belongs to the king rising, never to the veil falling
+            g.globalAlpha = Math.max(0, 1 - kk) * (1 - kk * 0.6)
             drawFigure(g, px, false, false, 0, 0, tick)
             g.restore()
-            g.fillStyle = CURSE                // the sparks it burns into
-            for (let i = 0; i < 6; i++) {
-                const sx = -8 + ((i * 41 + tick * 7) % 17)
-                const sy = -8 - ((i * 29 + tick * 11) % 30)
-                g.fillRect(sx, sy, 2, 2)
+            // the embers the veil burns into: violet, rising the shaft's
+            // height, gathering as the burn takes hold
+            const n = 8 + Math.round(kk * 8)
+            const burn = Math.min(1, (1 - kk) * 2.2)
+            for (let i = 0; i < n; i++) {
+                const seed = i * 53
+                const ex = -11 + ((seed + tick * (2 + (i % 3))) % 23)
+                const ey = -4 - ((seed * 7 + tick * (5 + (i % 5))) % 126)
+                const big = i % 5 !== 0
+                g.globalAlpha = (i % 3 === 0 ? 0.9 : 0.55) * burn
+                g.fillStyle = i % 4 === 0 ? CURSE_D : CURSE
+                g.fillRect(ex, ey, big ? 2 : 1, big ? 2 : 1)
             }
         }
         g.globalAlpha = kk                     // the king, rising bare
