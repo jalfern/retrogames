@@ -234,6 +234,67 @@ const DigDugGame = () => {
             ctx.fillStyle = '#0b0b1c'
             ctx.fillRect(0, FIELD_Y0 + (FLOOR_ROW) * CELL - 4, W, 4)
         }
+        // Tunnel walls (#8169): a dug cell used to be an unpainted void with
+        // hard square corners — passages read punched-out, and the digger
+        // floated in a black maze. Now the cavity warms one step off space-
+        // black, every corner the pump rounds gets a fillet, and the dirt-
+        // facing edges carry a faint lit cut face. Two corner primitives:
+        // an air cell with dirt on both sides at a corner gets a dirt wedge
+        // (the 270° room corner), and a dirt cell with air on both sides at
+        // a corner gets its tip carved back by a concave arc (the 90° bump
+        // where one wall meets another, e.g. shaft meeting side passage).
+        // Pure paint: reads gs.dirt, never touches the sim.
+        const FILLET = 6
+        const CAVE = '#171126'
+        const rockHeld = (r, c) => gs.rocks.some((k) => (k.state === 'held' || k.state === 'warn') && k.row === r && k.col === c)
+        const airAt = (r, c) => r >= AIR_TOP && r <= DIRT_BOT && c >= 0 && c < COLS && !gs.dirt[r][c] && !rockHeld(r, c)
+        const wAt = (k) => FILLET - Math.round(Math.sqrt(FILLET * FILLET - (FILLET - k) * (FILLET - k)))
+        const drawTunnelWalls = () => {
+            for (let r = DIRT_TOP; r <= DIRT_BOT; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const x = c * CELL, y = FIELD_Y0 + r * CELL
+                    if (gs.dirt[r][c]) {
+                        // dirt-side carve: round the tip where two dug edges meet
+                        const aUp = airAt(r - 1, c), aDn = airAt(r + 1, c), aLf = airAt(r, c - 1), aRt = airAt(r, c + 1)
+                        if (!aUp && !aDn && !aLf && !aRt) continue
+                        ctx.fillStyle = CAVE
+                        if (aUp && aLf) for (let k = 0; k < FILLET; k++) { const w = wAt(k); if (w > 0) ctx.fillRect(x, y + k, w, 1) }
+                        if (aUp && aRt) for (let k = 0; k < FILLET; k++) { const w = wAt(k); if (w > 0) ctx.fillRect(x + CELL - w, y + k, w, 1) }
+                        if (aDn && aLf) for (let k = 0; k < FILLET; k++) { const w = wAt(k); if (w > 0) ctx.fillRect(x, y + CELL - 1 - k, w, 1) }
+                        if (aDn && aRt) for (let k = 0; k < FILLET; k++) { const w = wAt(k); if (w > 0) ctx.fillRect(x + CELL - w, y + CELL - 1 - k, w, 1) }
+                        continue
+                    }
+                    if (rockHeld(r, c)) continue // the dome re-paints its cell as earth (#6629)
+                    // cavity: warm dark earth-shadow, not the cool void outside
+                    ctx.fillStyle = CAVE
+                    ctx.fillRect(x, y, CELL, CELL)
+                    // dirt-side flags: the rim and the wedge live on the edges
+                    // that face dirt — the cut face, not the open passage
+                    const dUp = r - 1 >= DIRT_TOP && gs.dirt[r - 1][c] && !rockHeld(r - 1, c)
+                    const dLf = c > 0 && gs.dirt[r][c - 1] && !rockHeld(r, c - 1)
+                    const dRt = c < COLS - 1 && gs.dirt[r][c + 1] && !rockHeld(r, c + 1)
+                    const dDn = r + 1 <= DIRT_BOT && gs.dirt[r + 1][c] && !rockHeld(r + 1, c)
+                    // lit cut faces: brightest under the sky, faint on the sides,
+                    // none on the floor — the earth overhead catches the light
+                    const face = (mult, a, col) => { ctx.globalAlpha = a; ctx.fillStyle = shade(col, mult); ctx.globalAlpha = 1 }
+                    if (dUp) { face(1.22, 0.22, LAYERS[layerOf(r - 1)]); ctx.fillRect(x, y, CELL, 1) }
+                    if (dLf) { face(1.15, 0.12, LAYERS[layerOf(r)]); ctx.fillRect(x, y, 1, CELL) }
+                    if (dRt) { face(1.15, 0.12, LAYERS[layerOf(r)]); ctx.fillRect(x + CELL - 1, y, 1, CELL) }
+                    // room-corner wedges: an air cell corner with dirt on both
+                    // sides gets the wall's own stratum rounding the bump off
+                    const top = LAYERS[layerOf(r - 1)]
+                    const bot = LAYERS[layerOf(r)]
+                    const corner = (col, tx, ty, dirY) => {
+                        ctx.fillStyle = col
+                        for (let k = 0; k < FILLET; k++) { const w = wAt(k); if (w > 0) ctx.fillRect(tx, ty + dirY * k, w, 1) }
+                    }
+                    if (dUp && dLf) corner(top, x, y, 1)
+                    if (dUp && dRt) corner(top, x + CELL - FILLET, y, 1)
+                    if (dDn && dLf) corner(bot, x, y + CELL - 1, -1)
+                    if (dDn && dRt) corner(bot, x + CELL - FILLET, y + CELL - 1, -1)
+                }
+            }
+        }
         const drawRock = (k) => {
             const held = k.state === 'held' || k.state === 'warn'
             const x = k.col * CELL, yBase = held ? cy(k.row) : k.y
@@ -445,6 +506,7 @@ const DigDugGame = () => {
             ctx.fillRect(0, 0, W, SKY_TOP)
 
             drawDirt()
+            drawTunnelWalls()
             for (const v of gs.veggies) drawVeggie(v)
             for (const k of gs.rocks) drawRock(k)
             for (const e of gs.enemies) drawEnemy(e)
