@@ -415,6 +415,15 @@ export function buildCourse(idx) {
     }
 }
 
+// #8002 item 5: the warmup slope — the opening of the course you are about
+// to race, cut short at a practice line. Real terrain, real features, no
+// clock against you: the instructor's descent before heat 1.
+export function buildWarmupCourse(idx) {
+    const c = buildCourse(idx)
+    c.finish = Math.round(c.N * 0.4)
+    return c
+}
+
 export function segAt(c, s) {
     let i = Math.floor(s / DS)
     if (i < 0) i = 0

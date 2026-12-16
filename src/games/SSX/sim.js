@@ -19,8 +19,11 @@
 //   SHOWOFF: 90 seconds, pure trick points against the house target.
 // - FREERIDE (#7990): the practice ride — one rider, no field, no standings,
 //   no clock against you; the line ends the run with the trick sheet.
+// - WARMUP (#8002): the instructor's slope — the race's first course cut
+//   short at a practice line, one rider, nothing banked; the first race of
+//   a session chains off its end.
 
-import { buildCourse, terrainY, segAt, featureLift, HEATS, WALL_X, tournament, gapAt, expressAt, GAP_X, DS } from './course.js'
+import { buildCourse, buildWarmupCourse, terrainY, segAt, featureLift, HEATS, WALL_X, tournament, gapAt, expressAt, GAP_X, DS } from './course.js'
 import { decide, PACE, SKILL, cpuMiss } from './planner.js'
 
 export const FIXED_DT = 1000 / 60
@@ -158,14 +161,20 @@ function newRider(i, isP, gridBack) {
 }
 
 export function makeGame(mode = 'race', seed = 0) {
+    // #8002 item 5: the warmup rides the opening of the course you are about
+    // to race, cut short at a practice line — solo, no clock against you,
+    // nothing banked. The component chains the first race of the session off
+    // the warmup's end; makeGame('race') itself is byte-identical to before.
+    const courseIdx = mode === 'showoff' ? 2 : tournament(seed)[0]
     const g = {
         mode, seed, tick: 0,
-        heat: 0, course: buildCourse(mode === 'showoff' ? 2 : tournament(seed)[0]),
+        heat: 0, course: mode === 'warmup' ? buildWarmupCourse(courseIdx) : buildCourse(courseIdx),
         phase: 'count', count: 180, runT: 0, heatT: 0,
         // #7990: freeride is the practice ride — one rider, the whole mountain,
         // nobody to beat. The field, the standings and the classify are race
         // furniture; freeride keeps the hill and the trick economy only.
-        riders: mode === 'freeride'
+        // #8002 item 5: the warmup rides the same solo law on a short slope.
+        riders: mode === 'freeride' || mode === 'warmup'
             ? [newRider(0, true, 2)]
             : Array.from({ length: 6 }, (_, i) => newRider(i, i === 0, mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1))),
         heatResults: [], standings: [0, 0, 0, 0, 0, 0],
@@ -176,6 +185,7 @@ export function makeGame(mode = 'race', seed = 0) {
         end: null, why: '', place: 0,
         showoffLeft: mode === 'showoff' ? CFG.showoffTime : 0,
         lastHeatPlace: 0, flash: {},
+        coached: {}, // #8002 item 5: which instructor lines have fired (warmup)
         events: [], _rs: (seed * 2654435761 + 101) >>> 0,
     }
     g.riders[0].s = -14
@@ -624,6 +634,19 @@ function finishCheck(g, r) {
         }
         return
     }
+    if (g.mode === 'warmup') {
+        // #8002 item 5: the practice line ends the warmup with the sheet —
+        // tricks, bails, score — and banks nothing: no place, no standings,
+        // no heat book. The warmEnd beat coasts the rider to a halt under
+        // the WARMUP COMPLETE card; the end chains the session's first race.
+        if (r.s >= finishS) {
+            r.finished = true
+            r.finishT = g.heatT
+            g.phase = 'warmEnd'; g.heatT = 0
+            push(g, { type: 'warmDone', tricks: r.tricksLanded, crashes: r.crashes, score: r.score })
+        }
+        return
+    }
     if (g.mode === 'showoff') {
         if (r.s >= finishS) { r.s = 60; push(g, { type: 'loop', who: r.id }) }
         return
@@ -666,6 +689,29 @@ function classifyField(g) {
     if (!p.finished) g.lastHeatPlace = p.place
 }
 
+// #8002 item 5: the instructor — the original's warmup taught the verbs on
+// the slope itself, and this is that voice. Each line fires ONCE, on the
+// state it teaches: the sim owns the clock (`g.coached` is the fired book),
+// the component only renders the card. The lines name OUR controls — the
+// wording is original, nothing is borrowed from any game's script.
+const WARMUP_COACH = [
+    { key: 'carve', when: (g) => g.runT >= 90, text: '← → CARVE — THE EDGE IS YOUR STEERING WHEEL · ↑ TUCK FOR SPEED' },
+    { key: 'air', when: (g, r) => r.air && r.airT > 0.3, text: 'IN THE AIR: ← → SPINS · Z FRONT FLIP · C BACK FLIP · X GRAB — LAND THEM FLAT' },
+    { key: 'land', when: (g, r) => r.tricksLanded >= 1, text: 'TRICKS PAY WHEN YOU LAND THEM CLEAN — CHAINS CLIMB TO x4' },
+    { key: 'boost', when: (g, r) => r.meter >= 100, text: 'METER FULL — SHIFT BOOSTS IT INTO THE HILL · TAKEOFF FULL = OVER, DOUBLE POINTS' },
+    { key: 'manual', when: (g, r) => r.manual, text: 'MANUAL — LAND A TRICK HOLDING ↓ AND RELEASE CLEAN TO PAY IT' },
+    { key: 'line', when: (g, r) => r.s > g.course.finish * DS - 60 * DS, text: 'PRACTICE LINE AHEAD — RIDE IT OUT AND HEAT ONE BEGINS' },
+]
+function coachWarmup(g, r) {
+    if (g.phase !== 'run') return
+    for (const c of WARMUP_COACH) {
+        if (!g.coached[c.key] && c.when(g, r)) {
+            g.coached[c.key] = true
+            push(g, { type: 'coach', text: c.text })
+        }
+    }
+}
+
 export function step(g, inp = {}) {
     if (g.end) return
     g.tick++
@@ -674,6 +720,20 @@ export function step(g, inp = {}) {
         g.count--
         if (g.count % 60 === 0 && g.count > 0) push(g, { type: 'count', n: Math.ceil(g.count / 60) })
         if (g.count <= 0) { g.phase = 'run'; push(g, { type: 'go' }) }
+        return
+    }
+    if (g.phase === 'warmEnd') {
+        // #8002 item 5: the rider coasts to a halt under the WARMUP COMPLETE
+        // card (no input, no books) for a beat of 150 ticks, then the end
+        // fires and the component chains the session's first race.
+        g.heatT++
+        riderStep(g, g.riders[0], {})
+        if (g.heatT >= 150) {
+            const p = g.riders[0]
+            g.end = 'warm'
+            g.why = `WARMUP COMPLETE — ${p.tricksLanded} tricks · ${p.crashes} bails · ${p.score} pts`
+            push(g, { type: 'warm', tricks: p.tricksLanded, crashes: p.crashes, score: p.score })
+        }
         return
     }
     if (g.phase === 'heatEnd') {
@@ -696,6 +756,7 @@ export function step(g, inp = {}) {
     const p = g.riders[0]
     riderStep(g, p, inp)
     finishCheck(g, p)
+    if (g.mode === 'warmup') coachWarmup(g, p) // #8002 item 5: the instructor speaks
     for (const r of g.riders) {
         if (r.isP) continue
         riderStep(g, r, decide(g, r))
@@ -727,6 +788,7 @@ export function step(g, inp = {}) {
 export function rankLabel(g) {
     if (g.mode === 'showoff') return 'SHOWOFF'
     if (g.mode === 'freeride') return 'FREERIDE'
+    if (g.mode === 'warmup') return 'WARMUP' // #8002 item 5: no field to place
     return `P${g.riders[0].place || 1}/6`
 }
 
