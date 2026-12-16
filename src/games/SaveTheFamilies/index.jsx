@@ -328,12 +328,15 @@ export default function SaveTheFamiliesGame() {
                     gs.player.face.dx = 1; gs.player.face.dy = 0
                     return true
                 },
-                // slice 3's test seat (DEV): a frozen CARAPACE sealed in front
-                // of the hero — the crack law's browser bench (first bolt
-                // cracks, the next kills; any direction, never a plate).
+                // slice 3's test seat (DEV): a CARAPACE sealed in front of the
+                // hero, hanging STILL — the crack law's browser bench (first
+                // bolt cracks, the next kills). The shell is omnidirectional:
+                // its facing is not the law (the node pins cover every
+                // direction), so the bench hangs it driftless — deterministic,
+                // and the hero stays alive for the second bolt.
                 carapaceFront: () => {
                     if (!gs) return false
-                    gs.horde.push({ x: gs.player.x + 34, y: gs.player.y, dx: -1, dy: 0, turnT: 999999, walk: 0, kind: 'carapace', cracked: false })
+                    gs.horde.push({ x: gs.player.x + 34, y: gs.player.y, dx: 0, dy: 0, turnT: 999999, walk: 0, kind: 'carapace', cracked: false })
                     gs.player.face.dx = 1; gs.player.face.dy = 0
                     return true
                 },
