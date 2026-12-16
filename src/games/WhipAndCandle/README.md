@@ -94,6 +94,11 @@ not from its siblings:
   curse — a blessed dagger is neither. The quiver's HUD pip and the volley's
   flash wear only this cool steel, the dagger's own iron brightened: never
   sand-gold, never violet, never the heart's red.
+- **The banked cross wears the same steel** (stage 2, #7904): the drop, the
+  turning flight and the HUD pip are the orb's cool steel with a white
+  catch-light — the knight's payout is blessed steel too, never sand-gold,
+  never the curse's violet. Its HUD count rides a sub-row under the pip
+  (y=19): the strip's width is spent by the room names.
 
 ## Engine notes
 
@@ -104,7 +109,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants eighteen sim mutants the audits must kill.
+  `--mutate` plants twenty-two sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -172,6 +177,26 @@ not from its siblings:
   banked glass's own law); a lost race arms nothing. The autopilot never
   enters the clock room, so the ledger run still shows `orb === 0` — the pin
   is in the check.
+- **The knight drops the cross** (#7904 stage 2): the Iron Knight's death
+  branch drops `gs.crossdrop` where he falls (`FOES.knight.crossDrop`) — it
+  falls, lands at `GROUND_Y - 5` and is room-locked like every drop (it
+  survives respawn; CONTINUE clears it, the glass's own law). Catch it and
+  `gs.cross` banks `CROSS_CHARGES` (3) — no score, the glass's pickup law.
+  **↑+A hurls it** (grounded, hearts > 0, charges > 0, none in flight — the
+  stair strip still mounts on ↑+A, the strip's branch comes first): one heart
+  **and one charge** per volley (`throwCross`, the body locks 'throw'). The
+  flight law: `CROSS_VX` 3.4 out, decelerating `CROSS_DECEL` 0.1 a tick,
+  turned at the walls (`WALL_L+6` / `WALL_R−6`, rebound at half speed), and
+  **home** — it vanishes when its velocity has flipped and it is within 3 px
+  of where it left (`x0`), or after `CROSS_TIMEOUT` (240) ticks. Empirically
+  a clean throw out-and-back is **66 ticks** (the check pins the literal).
+  One strike per leg (`hitOut` / `hitBack`), the dagger's hitbox (±4/±3), 1
+  damage, knockback along the flight; in the throne room the exposed crown
+  pays per leg and the robed body rings clang per leg. Scenery (candle,
+  niche, gilded block, time-candles) breaks **without spending** — the cross
+  passes through. The glass never slows it (`hallHold` gates foes and
+  projectiles only — `stepDaggers`' own law). The autopilot never uses
+  ↑+A, so the ledger run's `stats.crosses` stays 0 — the pin is in the check.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -185,7 +210,7 @@ not from its siblings:
   in one sitting — **4154 ticks, ledger 3650** (1650 halls + 2000
   Sovereign), three lives left, the throne room untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants eighteen sim bugs and
+- **Sensitivity**: the check's mutant leg plants twenty-two sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
@@ -194,8 +219,10 @@ not from its siblings:
   hidden stair ignores the iron flame, the emerge grace never protects, the
   king never unveils, the crumble never ends the throne, the dash never
   locks its lean), one on the clock room (the clear never pays the clock
-  back) and two on the orb (the clock never arms the quiver, the blessed
-  quiver never spends a charge). Test 6 arms the autopilot against a
+  back), two on the orb (the clock never arms the quiver, the blessed
+  quiver never spends a charge) and four on the cross (the knight never
+  drops it, the throw never spends a charge, the cross never comes home,
+  the cross never banks). Test 6 arms the autopilot against a
   60-hp Iron Knight and demands the run does NOT clear. The check proves it
   can fail.
 - Shell: Karateka-pattern (`index.jsx`) — one RAF loop, `contractHoldsLoop`
@@ -217,11 +244,12 @@ not from its siblings:
 | ↓ (on the floor) | crouch — planted, no walking; the descend gate needs you standing |
 | SPACE / A | whip — tap to lash, **hold to charge** (3 tiers) |
 | ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the crouch-whip, normal charge tiers |
+| ↑ + A | **hurl the banked cross** (the Iron Knight drops it) — one heart and one of its three charges per volley; turned at the wall, it comes home. At the stair strip it mounts the stair (the strip's law comes first) |
 | X / B (grounded, charge in hand) | **flip the hourglass** — spends a banked charge: no jump, the hall runs at half rate for ~7 world-seconds (clock included) |
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after slice 8)
+## Honest gaps (after #7904 stage 2)
 
 This is three halls, not the keep. What Castlevania has that this slice does
 **not**:
@@ -237,12 +265,14 @@ This is three halls, not the keep. What Castlevania has that this slice does
   point-blocks ("whip the block for 1000 pts") and its clock tower is a route,
   not a bonus room — this game's own gap text ("timing-bonus room", "the
   clock room") was the spec.
-- **Sub-weapon variety — partially closed by #7904 (slice 8)**: the clock
-  room's payout arms a blessed three-dagger volley (↓+A, five charges, the
-  blessing survives CONTINUE). Still missing: the axe as your weapon (it stays
-  the foe's), the boomerang **cross**, and the **stopwatch** (the hourglass
-  slows the hall; it does not freeze foes). Cross and stopwatch are the rest
-  of gap 0, tracked on #7904.
+- **Sub-weapon variety — mostly closed by #7904**: stage 1 (slice 8) armed
+  the blessed three-dagger volley (↓+A, five charges, survives CONTINUE);
+  stage 2 adds the boomerang **cross** — the Iron Knight drops it, ↑+A hurls
+  it, one heart and one charge per volley, turned at the wall and come home
+  (survives death like every drop; CONTINUE clears the dropped cross, keeps
+  the banked charges). Still missing: the axe as your weapon (it stays the
+  foe's), and the **stopwatch** (the hourglass slows the hall; it does not
+  freeze foes). The stopwatch is the rest of gap 0, tracked on #7904.
 - **Crouch-whip charge from the crouch** — ↓+A at 0 hearts stands you up
   into the normal charge pose rather than lashing from the squat.
 - **The throne room is one-way** — no return gate below the Vigil Hall: a
