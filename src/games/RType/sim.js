@@ -247,7 +247,15 @@ export const WAVES = [
         { kind: 'larva', d: 36, y: 104, dive: 1 }, { kind: 'larva', d: 54, y: 186 },
         { kind: 'larva', d: 72, y: 44 }, { kind: 'larva', d: 90, y: 128, dive: 1 } ] },
     { at: 250, bcap: 1 },
-    { at: 300, seg: { y0: FIELD_TOP, y1: 96, len: 130, turret: 96 } },
+    // #8024 the first slab rides the FLOOR, clear under the pilot's flip-band.
+    // As a ceiling slab its gun dangled at the band (muzzle y99 inside the
+    // 84..114 flip) and the aimed round landed on the basic run — one life
+    // left at leg 2. Floor-mounted at y0 130 the gun spawns 13px under the
+    // band (muzzle y127) and the aimed rounds stop landing: the gentler
+    // Stage 1 #8024 item 3 asks for arrives — measured, the teach-curve run
+    // keeps the cabinet's spare, two lives at leg 2. Authored y only — len
+    // and the turret's x draw stand, so the tuned rng streams are untouched.
+    { at: 300, seg: { y0: 130, y1: FIELD_BOT, len: 130, turret: 130 } },
     // #2915 fixed-spot special pods (arcade: D and S hide at authored places,
     // not in the capsule cycle). Authored y — zero rng, streams untouched.
     { at: 340, dcap: { y: 110 } },
