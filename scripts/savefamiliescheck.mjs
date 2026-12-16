@@ -18,6 +18,12 @@
 //              at the plate → EATEN, no score, blocker stands; flank/behind →
 //              the kill falls). Never proximity. Round 1's hash is pinned to
 //              slice 1's: the pure-drifter room is byte-identical.
+//   carapace : slice 3's law — the plan grows carapaces (rounds 1-2 untouched;
+//              from round 3 one per four rounded up, capped at two), and the
+//              shell itself: ANY bolt from ANY direction CRACKS the seal
+//              (consumed, no score, no death — the crack event), the next
+//              kills. Never a plate: omnidirectional. The cracked state rides
+//              the hash (,C0/,C1) — the seal is sim state, not sight.
 //   ledger   : the run's score == the sum of its scored events, kill by kill
 //              and rescue by rescue (the mult at payout time).
 //   win      : the autopilot (bot.js — the same driver the attract rides)
@@ -253,6 +259,96 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
         }
         ok(contained, 'blocker: the plated garrison keeps total wall containment')
     }
+}
+
+// -------------------------------------------------------------- carapace ----
+{
+    // the garrison plan (slice 3): rounds 1-2 stay exactly as slice 2 left
+    // them; from round 3 the plan carries carapaces — one per four rounded
+    // up, capped at two (the debut at round 3, a pair from round 4).
+    ok(garrisonPlan(1).carapaces === 0 && garrisonPlan(2).carapaces === 0,
+        'carapace: rounds 1-2 are carapace-free — slice 2\'s plan untouched')
+    ok(garrisonPlan(3).carapaces === 1 && garrisonPlan(4).carapaces === 2 && garrisonPlan(6).carapaces === 2,
+        'carapace: the ramp — one at the debut (round 3), a pair from round 4, capped')
+    for (const round of [3, 4, 5, 6, 9]) {
+        const gs = makeGame(11)
+        gs.round = round - 1
+        nextRound(gs)
+        const plan = garrisonPlan(round)
+        const cars = gs.horde.filter((e) => e.kind === 'carapace').length
+        ok(gs.round === round && gs.horde.length === plan.total && cars === plan.carapaces
+            && gs.horde.every((e) => e.kind !== 'carapace' || e.cracked === false),
+            `carapace: round ${round} garrisons ${plan.carapaces} sealed carapace(s) of ${plan.total} (got ${cars}/${gs.horde.length})`)
+    }
+}
+{
+    // the crack law: ANY bolt from ANY direction cracks the sealed shell —
+    // the first is consumed (no score, no death, the carapace stands cracked),
+    // the next kills. A frozen carapace at the room's heart; kin and hero
+    // parked far away so only the shell is under test.
+    const frozen = () => {
+        const gs = makeGame(22)
+        gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
+        gs.horde.push({ x: 160, y: 120, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'carapace', cracked: false })
+        gs.kin.x = AX0 + 10; gs.kin.y = AY0 + 10
+        gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
+        return gs
+    }
+    for (const [bx, by, name] of [[-1, 0, 'the front'], [1, 0, 'behind'], [0, -1, 'above'], [0, 1, 'below']]) {
+        const gs = frozen()
+        gs.bullets.push({ x: 160 - bx * 7, y: 120 - by * 7, dx: bx, dy: by, t: 0 })
+        step(gs, {})
+        ok(!!gs.events.find((e) => e.k === 'crack') && gs.horde.length === 1 && gs.horde[0].cracked === true,
+            `carapace: a bolt from ${name} cracks the sealed shell`)
+        ok(gs.bullets.length === 0 && gs.score === 0 && !gs.events.find((e) => e.k === 'kill'),
+            `carapace: the cracking bolt is consumed — no score, no death (${name})`)
+        gs.bullets.push({ x: 160 - bx * 7, y: 120 - by * 7, dx: bx, dy: by, t: 0 })
+        step(gs, {})
+        ok(!!gs.events.find((e) => e.k === 'kill') && gs.horde.length === 0 && gs.score === CFG.killPts,
+            `carapace: the cracked shell falls to the next bolt (${name})`)
+    }
+    {
+        // omnidirectional, never a plate: the frozen carapace faces +x; a bolt
+        // straight AT its drift axis cracks it exactly like any other side —
+        // the blocker's eat would have spark-ed off that same bolt.
+        const gs = frozen()
+        gs.bullets.push({ x: 166, y: 120, dx: -1, dy: 0, t: 0 })
+        step(gs, {})
+        ok(!!gs.events.find((e) => e.k === 'crack') && !gs.events.find((e) => e.k === 'eat'),
+            'carapace: a bolt straight at its drift axis CRACKS — the carapace has no plate')
+    }
+}
+{
+    // the hash watches the turn: the seal is sim state — kind AND cracked
+    // state ride the digest (,C0 → ,C1), the blocker's ,B untouched.
+    const gs = makeGame(23)
+    gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
+    gs.horde.push({ x: 160, y: 120, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'carapace', cracked: false })
+    gs.kin.x = AX0 + 10; gs.kin.y = AY0 + 10
+    gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
+    const hSealed = stateHash(gs)
+    gs.bullets.push({ x: 166, y: 120, dx: -1, dy: 0, t: 0 })
+    step(gs, {})
+    ok(gs.horde.length === 1 && gs.horde[0].cracked === true && stateHash(gs) !== hSealed,
+        'carapace: the crack moves the hash — the seal is the run\'s truth, not sight')
+}
+{
+    // the shell does not change the drift: the round-3 garrison (carapaces
+    // live) keeps the GLOOM law — total wall containment over 600 ticks.
+    const gs = makeGame(32)
+    gs.round = 2
+    nextRound(gs)
+    gs.hordeMax = 0 // watch the garrison only — no reinforcements
+    let contained = true
+    for (let t = 0; t < 600; t++) {
+        step(gs, { mx: 0, my: 0, fx: 0, fy: 0, fire: false })
+        for (const e of gs.horde) {
+            if (e.x < AX0 + CFG.hordeR - 0.001 || e.x > AX1 - CFG.hordeR + 0.001
+                || e.y < AY0 + CFG.hordeR - 0.001 || e.y > AY1 - CFG.hordeR + 0.001) contained = false
+        }
+    }
+    ok(contained, 'carapace: the round-3 garrison keeps total wall containment')
+    ok(gs.horde.some((e) => e.kind === 'carapace'), 'carapace: the round-3 garrison carries the shell')
 }
 {
     // round 1 is byte-identical to slice 1 — the pin was taken from the

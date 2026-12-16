@@ -241,6 +241,13 @@ export function consumeEvents(events, fx) {
                 burst(fx, e.x, e.y, 4, '#cdd7e6', 1.1, 12)
                 fx.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 3, col: '#ffffff', size: 2 })
                 break
+            case 'crack':
+                // the shell's answer: brittle shards of pale shell fly — more
+                // of them than the plate's spark, because the shell actually
+                // breaks. No ring, no shake: the kill still gets both.
+                burst(fx, e.x, e.y, 7, '#cfc3a5', 1.3, 16)
+                fx.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 3, col: '#ffffff', size: 2 })
+                break
             default: break
         }
     }
@@ -290,7 +297,9 @@ export function paint(ctx, gs, fx, tick, attract = false) {
     // the GLOOM — lurching blobs (2-frame squash), glowing eyes, soft shadow.
     // The BLOCKER (slice 2) rides the same law in a colder shell, and its
     // facing carries a steel crest: the plate a player reads at a glance, and
-    // the side that eats bolts.
+    // the side that eats bolts. The CARAPACE (slice 3) rides it in a sealed
+    // pale-bone shell — no crest (the shell is omnidirectional): the seam
+    // glint says "whole", the jagged split says "cracked — the next bolt pays".
     const frame = (tick >> 3) & 1
     for (const e of gs.horde) {
         const bob = Math.sin(e.walk * 0.9)
@@ -300,7 +309,8 @@ export function paint(ctx, gs, fx, tick, attract = false) {
         ctx.translate(e.x | 0, e.y | 0)
         ctx.scale(1 + bob * 0.08, 1 - bob * 0.08)
         drawMap(ctx, frame ? GLOOM_MAP2 : GLOOM_MAP, PAL.gloom, -4, -4,
-            e.kind === 'blocker' ? { b: '#5d5673', B: '#403a55' } : null)
+            e.kind === 'blocker' ? { b: '#5d5673', B: '#403a55' }
+                : e.kind === 'carapace' ? { b: '#cfc3a5', B: '#9a8c6c' } : null)
         ctx.restore()
         // eye glow
         ctx.fillStyle = `rgba(142,240,255,${0.25 + 0.15 * Math.sin(tick * 0.2 + e.walk)})`
@@ -324,6 +334,31 @@ export function paint(ctx, gs, fx, tick, attract = false) {
             ctx.fillStyle = '#e8eef8'
             ctx.fillRect((cx0 - px * 2.5 - 0.5) | 0, (cy0 - py * 2.5 - 0.5) | 0, 1, 1)
             ctx.fillRect((cx0 + px * 2.5 - 0.5) | 0, (cy0 + py * 2.5 - 0.5) | 0, 1, 1)
+        }
+        if (e.kind === 'carapace') {
+            if (!e.cracked) {
+                // the seal: a bright seam glint across the dome — the shell is
+                // whole and the room light catches it. No crest: the carapace
+                // has no weak side; the read is "armored", not "where".
+                ctx.fillStyle = 'rgba(255,246,220,0.55)'
+                ctx.fillRect((e.x - 2) | 0, (e.y - 3) | 0, 4, 1)
+            } else {
+                // the crack: a jagged dark split across the lower shell, the
+                // dark inside showing through and pulsing — the seal is broken.
+                // The pulse is the read: "already cracked, the next bolt pays".
+                const pulse = 0.55 + 0.35 * Math.sin(tick * 0.25 + e.walk)
+                ctx.strokeStyle = `rgba(24,18,36,${pulse})`
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo((e.x - 3) | 0, (e.y) | 0)
+                ctx.lineTo((e.x - 1) | 0, (e.y + 2) | 0)
+                ctx.lineTo((e.x + 1) | 0, (e.y + 1) | 0)
+                ctx.lineTo((e.x + 3) | 0, (e.y + 2) | 0)
+                ctx.stroke()
+                ctx.fillStyle = '#241d33'
+                ctx.fillRect((e.x - 2) | 0, (e.y + 1) | 0, 1, 1)
+                ctx.fillRect((e.x + 2) | 0, (e.y + 1) | 0, 1, 1)
+            }
         }
     }
 

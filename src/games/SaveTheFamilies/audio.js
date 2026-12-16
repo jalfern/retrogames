@@ -76,6 +76,13 @@ export function sfxEat() {
     at.playNoise(0.02, 0.015)
 }
 
+export function sfxCrack() {
+    // the shell takes the bolt — a dry brittle snap, lower and fuller than
+    // the plate's metallic tick: "it broke, not bounced". The kill lands after.
+    at.playNoise(0.06, 0.07)
+    at.playSweep(760, 320, 0.08, 'square', 0.045)
+}
+
 export function sfxStart() {
     at.playTone(262, 0.1, 'square', 0.05)
     at.playTone(330, 0.1, 'square', 0.05, 0.09)

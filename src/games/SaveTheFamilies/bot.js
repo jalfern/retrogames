@@ -15,6 +15,11 @@
 //     swing around the plate (wall-safe side) until the flank opens, then the
 //     same clean-line shot falls. Survival always wins — the orbit only rides
 //     the move-to-kin branch, never the flee.
+//   * the shell (slice 3): an UNCRAKED carapace pays TWO bolts. The bot never
+//     holds fire on it (the bolt is progress, not waste) — it carries a
+//     preference penalty, so the bot shoots soft targets and cracked shells
+//     first and cracks what it must. No orbit: the carapace has no plate to
+//     flank — the shell is omnidirectional.
 
 import { CFG, AX0, AX1, AY0, AY1 } from './sim.js'
 
@@ -30,6 +35,12 @@ function plateFacing(p, e) {
     const l = Math.hypot(dx, dy) || 1
     return (dx / l) * e.dx + (dy / l) * e.dy
 }
+
+// the shell law (slice 3): an uncracked carapace costs two bolts, so its
+// target score carries a penalty — a preference, never a hold. The bot shoots
+// soft targets and cracked shells first; with nothing better in range it
+// cracks the sealed one and the next bolt pays.
+const CARAPACE_PENALTY = 60
 
 // distance from point P to the segment A→B (the shot line), capped at B
 function segDist(p, a, b) {
@@ -63,7 +74,8 @@ export function botPad(gs) {
                 if (dk < bScore) { bScore = dk; blocked = e }
                 continue
             }
-            if (dk < tScore) { tScore = dk; target = e }
+            const ts = dk + (e.kind === 'carapace' && !e.cracked ? CARAPACE_PENALTY : 0)
+            if (ts < tScore) { tScore = ts; target = e }
         }
     } else {
         // nobody to protect: clear the room's eyes — nearest GLOOM to the bot
@@ -74,7 +86,8 @@ export function botPad(gs) {
                 if (d < bScore) { bScore = d; blocked = e }
                 continue
             }
-            if (d < tScore) { tScore = d; target = e }
+            const ts = d + (e.kind === 'carapace' && !e.cracked ? CARAPACE_PENALTY : 0)
+            if (ts < tScore) { tScore = ts; target = e }
         }
     }
     // never fire with the family at the bot's feet (the bolt spawns 7px out)

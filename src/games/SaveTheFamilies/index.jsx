@@ -24,7 +24,7 @@ import { botPad } from './bot.js'
 import { makeFx, consumeEvents, stepFx, paint } from './art.js'
 import {
     sfxShoot, sfxKill, sfxRescue, sfxKinLost, sfxDeath, sfxClear, sfxRound,
-    sfxSpawn, sfxReenter, sfxClink, sfxEat, sfxStart,
+    sfxSpawn, sfxReenter, sfxClink, sfxEat, sfxCrack, sfxStart,
 } from './audio.js'
 
 const LABEL = 'SAVE THE FAMILIES'
@@ -189,6 +189,7 @@ export default function SaveTheFamiliesGame() {
                     case 'reenter': sfxReenter(); break
                     case 'clink': sfxClink(); break
                     case 'eat': sfxEat(); break
+                    case 'crack': sfxCrack(); break
                     default: break
                 }
             }
@@ -280,6 +281,23 @@ export default function SaveTheFamiliesGame() {
                             gs.horde.push({ x: gs.player.x + 40, y: gs.player.y, dx: -1, dy: 0, turnT: 9999, walk: 0, kind: 'blocker' })
                         }
                     } },
+                    { label: 'CARAPACE A GLOOM', run: () => {
+                        // slice 3's test seat: seal the nearest GLOOM in a
+                        // shell (uncracked), or carapace a fresh one at his
+                        // shoulder — the crack law's bench in the live room
+                        if (!gs) return
+                        let best = null, bd = Infinity
+                        for (const e of gs.horde) {
+                            const d = Math.hypot(e.x - gs.player.x, e.y - gs.player.y)
+                            if (d < bd) { bd = d; best = e }
+                        }
+                        if (best) {
+                            best.kind = 'carapace'
+                            best.cracked = false
+                        } else {
+                            gs.horde.push({ x: gs.player.x + 40, y: gs.player.y, dx: -1, dy: 0, turnT: 9999, walk: 0, kind: 'carapace', cracked: false })
+                        }
+                    } },
                     { label: 'THE KIN IS LOST', run: () => { if (gs && gs.kin && gs.kin.alive) { gs.kin.alive = false; gs.mult = 1; gs.lost += 1; gs.reentryT = 30; gs.events.push({ k: 'kinLost', x: gs.kin.x, y: gs.kin.y, by: 'debug' }) } } },
                     { label: 'CLEAR THE ROOM', run: () => { if (gs && gs.phase === 'play') { gs.phase = 'clear'; gs.phaseT = 40 } } },
                     { label: 'NEXT ROUND', run: () => { if (gs) { gs.round += 1; gs.horde.length = 0; gs.hordeMax = Math.min(1 + gs.round, 6) } } },
@@ -294,7 +312,7 @@ export default function SaveTheFamiliesGame() {
                     phase: gs.phase, horde: gs.horde.length, hash: stateHash(gs),
                     x: +gs.player.x.toFixed(1), y: +gs.player.y.toFixed(1),
                     kin: gs.kin ? { x: +gs.kin.x.toFixed(1), y: +gs.kin.y.toFixed(1), alive: gs.kin.alive } : null,
-                    glooms: gs.horde.map((e) => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), kind: e.kind || 'drifter' })),
+                    glooms: gs.horde.map((e) => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), kind: e.kind || 'drifter', ...(e.kind === 'carapace' ? { cracked: !!e.cracked } : {}) })),
                 } : null),
                 hash: () => (gs ? stateHash(gs) : 0),
                 step: (inp, n = 1) => { for (let i = 0; i < n && gs && !gs.end; i++) step(gs, inp || {}) ; return window.__stfTest.state() },
@@ -307,6 +325,18 @@ export default function SaveTheFamiliesGame() {
                 plateFront: () => {
                     if (!gs) return false
                     gs.horde.push({ x: gs.player.x + 34, y: gs.player.y, dx: -1, dy: 0, turnT: 999999, walk: 0, kind: 'blocker' })
+                    gs.player.face.dx = 1; gs.player.face.dy = 0
+                    return true
+                },
+                // slice 3's test seat (DEV): a CARAPACE sealed in front of the
+                // hero, hanging STILL — the crack law's browser bench (first
+                // bolt cracks, the next kills). The shell is omnidirectional:
+                // its facing is not the law (the node pins cover every
+                // direction), so the bench hangs it driftless — deterministic,
+                // and the hero stays alive for the second bolt.
+                carapaceFront: () => {
+                    if (!gs) return false
+                    gs.horde.push({ x: gs.player.x + 34, y: gs.player.y, dx: 0, dy: 0, turnT: 999999, walk: 0, kind: 'carapace', cracked: false })
                     gs.player.face.dx = 1; gs.player.face.dy = 0
                     return true
                 },
