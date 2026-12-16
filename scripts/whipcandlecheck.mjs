@@ -1178,6 +1178,268 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 15. the stopwatch — stage 3 of #7904
+{
+    // The cracked sconce on the east Vigil gallery hides the watch: any lash
+    // breaks it, the watch drops onto the gallery it fell from, and three
+    // charges bank on the walk-over. One heart and one charge buy 300 ticks —
+    // five world-seconds — of frozen world: the living hold, axes hang, both
+    // clocks stop burning. The keeper's own body never holds, the Sovereign
+    // never holds, and the curse bolts keep flying.
+
+    // 15a. the sconce waits on the east gallery
+    {
+        const g = makeGame()
+        ok('the sconce waits on the Vigil gallery, east of the gilded block',
+            !!g.stopNiche && g.stopNiche.alive &&
+            g.stopNiche.x === 224 && g.stopNiche.y === 134 && g.stopNiche.room === 1,
+            g.stopNiche ? `${g.stopNiche.x},${g.stopNiche.y} room ${g.stopNiche.room}` : 'no sconce in the sim')
+    }
+
+    // 15b. the whip breaks it; the watch drops onto the gallery and banks 3
+    {
+        const g = makeGame()
+        g.room = 1
+        g.knight.x = 60; g.knight.cooldown = 9999    // keep the Iron Knight quiet
+        const scoreBefore = g.score
+        g.player.x = 212; g.player.y = 160; g.player.facing = 1; g.player.onGround = true
+        step(g, { a: true })           // the edge tick opens the charge
+        step(g, { a: false })          // release fires the tap slash
+        let sawBreak = false
+        for (let i = 0; i < 60 && (g.stopNiche.alive || (g.stopdrop && !g.stopdrop.landed)); i++) {
+            step(g, {})
+            for (const e of g.events) if (e.t === 'stopniche') sawBreak = true
+            g.events.length = 0
+        }
+        ok('the whip breaks the sconce', !g.stopNiche.alive && sawBreak,
+            `alive ${g.stopNiche.alive}, event ${sawBreak}`)
+        ok('the watch falls onto the gallery it broke from and rests there',
+            !!g.stopdrop && g.stopdrop.x === 224 && g.stopdrop.y === 155 &&
+            g.stopdrop.landed && g.stopdrop.room === 1,
+            g.stopdrop ? `x ${g.stopdrop.x}, y ${g.stopdrop.y}, landed ${g.stopdrop.landed}` : 'no drop')
+        ok('the watch waits — the keeper stands 12 px off, out of the pickup window',
+            g.stop === 0, `stop ${g.stop}`)
+        let sawGet = false
+        for (let i = 0; i < 30 && g.stopdrop; i++) {
+            step(g, { right: true })
+            for (const e of g.events) if (e.t === 'stopget') sawGet = true
+            g.events.length = 0
+        }
+        ok('the walk-over banks three charges — and pays no score',
+            g.stop === 3 && g.stopdrop === null && sawGet && g.score === scoreBefore,
+            `stop ${g.stop}, score ${g.score}, event ${sawGet}`)
+    }
+
+    // 15c. ↑+B with a watch in hand: one heart and one charge freeze the world
+    {
+        const g = makeGame()
+        g.stop = 1; g.hearts = 3
+        const t0 = g.timeLeft
+        step(g, { up: true, b: true })
+        ok('the raise costs a heart and a charge, and the world freezes for 300',
+            g.hearts === 2 && g.stop === 0 && g.stopT === 300 && g.stats.stops === 1 &&
+            g.player.state === 'throw' && g.player.vx === 0,
+            `hearts ${g.hearts}, stop ${g.stop}, stopT ${g.stopT}, state ${g.player.state}`)
+        ok('the raise announces itself', g.events.some((e) => e.t === 'stopfire'), '')
+        // the torch clock: burned on the raise tick (the freeze starts after
+        // the clock section), frozen through the hold, burned again on the
+        // tick the freeze ends
+        let sawEnd = false
+        for (let i = 0; i < 299; i++) {
+            step(g, {})
+            for (const e of g.events) if (e.t === 'stopend') sawEnd = true
+            g.events.length = 0
+        }
+        ok('299 ticks in, the hold still runs and the clock is frozen',
+            g.stopT === 1 && g.timeLeft === t0 - 1 && !sawEnd,
+            `stopT ${g.stopT}, timeLeft ${g.timeLeft} (was ${t0})`)
+        step(g, {})
+        for (const e of g.events) if (e.t === 'stopend') sawEnd = true
+        g.events.length = 0
+        ok('on the 300th tick the world snaps back — stopend, and the clock burns again',
+            g.stopT === 0 && sawEnd && g.timeLeft === t0 - 2,
+            `stopT ${g.stopT}, timeLeft ${g.timeLeft}`)
+        for (let i = 0; i < 10; i++) step(g, {})
+        ok('normal time resumes', g.timeLeft === t0 - 12, `timeLeft ${g.timeLeft}`)
+    }
+
+    // 15d. the gates — an empty hand never raises, no hearts never raises,
+    // and one freeze at a time
+    {
+        const g = makeGame()
+        g.glass = 1; g.hearts = 3                      // no watch: ↑+B is the flip
+        step(g, { up: true, b: true })
+        ok('↑+B with no watch flips the glass instead — nothing freezes',
+            g.glass === 0 && g.slowT > 0 && g.stopT === 0 && g.stats.stops === 0,
+            `glass ${g.glass}, slowT ${g.slowT}`)
+        const h = makeGame()                           // empty hand, empty utility: the jump
+        step(h, { up: true, b: true })
+        ok('↑+B with an empty hand is the jump', h.player.state === 'air' && !h.player.onGround,
+            `state ${h.player.state}`)
+        const k = makeGame()                           // a watch, but no hearts
+        k.stop = 1; k.hearts = 0
+        step(k, { up: true, b: true })
+        ok('no hearts, no raise — the watch stays in hand',
+            k.stop === 1 && k.stopT === 0 && k.stats.stops === 0,
+            `stop ${k.stop}`)
+        const m = makeGame()                           // one freeze at a time
+        m.stop = 2; m.hearts = 3; m.glass = 1
+        step(m, { up: true, b: true })                 // the raise
+        for (let i = 0; i < 14; i++) step(m, {})       // the throw lock lifts
+        step(m, { up: true, b: true })                 // ↑+B again inside the freeze
+        ok('the second ↑+B inside a freeze falls through — the glass flips, the freeze is not renewed',
+            m.stop === 1 && m.glass === 0 && m.slowT > 0 && m.stats.stops === 1 && m.stopT > 250,
+            `stop ${m.stop}, glass ${m.glass}, stopT ${m.stopT}`)
+    }
+
+    // 15e. what the freeze holds — and what it never holds
+    {
+        const g = makeGame()
+        g.player.x = 60
+        g.skeleton.x = 140; g.skeleton.state = 'walk'; g.skeleton.stateT = 0; g.skeleton.cooldown = 9999
+        g.stop = 1; g.hearts = 3
+        step(g, { up: true, b: true })                 // the raise
+        const sx = g.skeleton.x, st = g.skeleton.stateT
+        g.axes.push({ x: 100, y: 180, vx: 2, vy: 1, spin: 0 })
+        for (let i = 0; i < 30; i++) step(g, {})
+        ok('the living hold — the bonewright does not move or act',
+            g.skeleton.x === sx && g.skeleton.stateT === st,
+            `x ${g.skeleton.x} (was ${sx}), stateT ${g.skeleton.stateT} (was ${st})`)
+        const ax = g.axes[0]
+        ok('axes hang in the frozen air — no flight, no bite',
+            g.axes.length === 1 && ax.x === 100 && ax.y === 180,
+            g.axes.length ? `x ${ax.x}, y ${ax.y}` : 'the axe is gone')
+        g.stopT = 0                                    // the freeze lifts (harness hand)
+        step(g, {})
+        ok('the moment the freeze ends, the axe flies again',
+            g.axes.length === 1 && g.axes[0].x === 102,
+            g.axes.length ? `x ${g.axes[0].x}` : 'gone')
+    }
+    {
+        // a crumble already begun keeps falling — the dead do not rise
+        const g = makeGame()
+        g.player.x = 60
+        g.skeleton.hp = 0; g.skeleton.state = 'dead'; g.skeleton.deadT = 5
+        g.stop = 1; g.hearts = 3
+        step(g, { up: true, b: true })                 // the raise tick steps the crumble once
+        for (let i = 0; i < 60; i++) step(g, {})
+        ok('the dead do not rise — a crumble already begun keeps falling inside the freeze',
+            g.skeleton.deadT === 66, `deadT ${g.skeleton.deadT}`)
+    }
+    {
+        // the throne keeps its law: the Sovereign never holds, and the bolts
+        // already in the air keep flying
+        const g = makeGame()
+        g.room = 2
+        g.player.x = 60; g.player.inv = 9999           // the Sovereign may act; it may not bite
+        g.stop = 1; g.hearts = 3
+        const b = g.boss
+        const snap = { x: b.x, state: b.state, stateT: b.stateT, tp: b.teleportT }
+        const bo = { x: 100, y: 150, vx: 3 }
+        g.bolts.push(bo)
+        step(g, { up: true, b: true })                 // the raise — the bolt flies this tick too
+        for (let i = 0; i < 30; i++) step(g, {})
+        ok('the Sovereign never holds — the throne keeps its law inside the freeze',
+            b.x !== snap.x || b.state !== snap.state || b.stateT !== snap.stateT || b.teleportT !== snap.tp,
+            `x ${b.x} (${snap.x}), state ${b.state} (${snap.state}), stateT ${b.stateT} (${snap.stateT}), tp ${b.teleportT} (${snap.tp})`)
+        ok('the curse bolts keep flying — 31 ticks × 3 px, freeze or no freeze',
+            g.bolts.includes(bo) && bo.x === 193,
+            `bolt x ${bo.x}`)
+    }
+    {
+        // both clocks stop burning: the torch and the clock room's own
+        const g = makeGame()
+        g.room = 3
+        g.player.x = 120
+        g.stop = 1; g.hearts = 3
+        const t0 = g.timeLeft, c0 = g.clock.left
+        step(g, { up: true, b: true })                 // the raise
+        for (let i = 0; i < 30; i++) step(g, {})
+        ok('both clocks stop burning inside the freeze — the torch and the room',
+            g.timeLeft === t0 - 1 && g.clock.left === c0,
+            `timeLeft ${g.timeLeft} (${t0}), clock ${g.clock.left} (${c0})`)
+        g.stopT = 0                                    // the freeze lifts
+        for (let i = 0; i < 5; i++) step(g, {})
+        ok('the moment it lifts, both clocks burn again',
+            g.clock.left === c0 - 5 && g.timeLeft === t0 - 6,
+            `clock ${g.clock.left} (${c0}), timeLeft ${g.timeLeft} (${t0})`)
+    }
+
+    // 15f. the keeper never holds — his own freeze is his to move within
+    {
+        const g = makeGame()
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.x = 200; g.skeleton.cooldown = 9999
+        g.stop = 1; g.hearts = 3
+        const x0 = g.player.x
+        step(g, { up: true, b: true })                 // the raise
+        for (let i = 0; i < 14; i++) step(g, {})       // the throw lock lifts
+        step(g, { right: true })
+        ok('the keeper walks inside his own freeze', g.player.x > x0,
+            `x ${g.player.x} (was ${x0})`)
+        step(g, { a: true })
+        step(g, { a: false })
+        ok('and whips — the slash fires inside the frozen world',
+            g.stats.t1 === 1 && g.player.state === 'whip' && g.stopT > 250,
+            `t1 ${g.stats.t1}, stopT ${g.stopT}, state ${g.player.state}`)
+        for (let i = 0; i < 20; i++) step(g, {})       // the whip ends
+        step(g, { down: true, a: true })               // the dagger: steel in hand flies on schedule
+        ok('the dagger leaves the hand inside the freeze', g.daggers.length === 1 && g.hearts === 1,
+            `daggers ${g.daggers.length}, hearts ${g.hearts}`)
+        const dx0 = g.daggers[0].x
+        for (let i = 0; i < 10; i++) step(g, {})
+        ok('and keeps its flat flight while the world is held',
+            g.daggers.length === 1 && g.daggers[0].x > dx0 + 30 && g.stopT > 200,
+            `x ${g.daggers.length ? g.daggers[0].x.toFixed(1) : 'gone'} (was ${dx0.toFixed(1)}), stopT ${g.stopT}`)
+    }
+
+    // 15g. the freeze counts down through death — and does not survive CONTINUE
+    {
+        const g = makeGame()
+        g.stopT = 300
+        g.player.state = 'dead'; g.player.deadT = 0; g.player.vy = 0
+        for (let i = 0; i < 10; i++) step(g, {})
+        ok('death does not pause the freeze — the watch keeps counting down',
+            g.stopT === 290, `stopT ${g.stopT}`)
+    }
+    {
+        const g = makeGame()
+        g.stop = 2
+        g.stopdrop = { x: 224, y: 155, vy: 0, landed: true, restY: 155, room: 1 }
+        g.stopT = 123
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue keeps the banked watch and clears the floor and the freeze',
+            cont === true && g.stop === 2 && g.stopdrop === null && g.stopT === 0,
+            `continued ${cont}, stop ${g.stop}`)
+    }
+
+    // 15h. the hash sees the watch — determinism covers the new state
+    {
+        const ha = makeGame()
+        const hb = makeGame(); hb.stop = 1
+        ok('the state hash sees the banked watch', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+        const hc = makeGame(); hc.stopT = 300
+        ok('the state hash sees the running freeze', stateHash(ha) !== stateHash(hc), `${stateHash(ha)} vs ${stateHash(hc)}`)
+        const hd = makeGame()
+        hd.stopdrop = { x: 224, y: 155, vy: 0, landed: true, restY: 155, room: 1 }
+        ok('the state hash sees the dropped watch', stateHash(ha) !== stateHash(hd), `${stateHash(ha)} vs ${stateHash(hd)}`)
+        const he = makeGame(); he.stopNiche.alive = false
+        ok('the state hash sees the broken sconce', stateHash(ha) !== stateHash(he), `${stateHash(ha)} vs ${stateHash(he)}`)
+        // and a freeze replayed twice lands on the same hash — the raised
+        // watch fires once, the frozen world evolves identically
+        const ra = makeGame(), rb = makeGame()
+        ra.stop = 1; rb.stop = 1
+        ra.hearts = 3; rb.hearts = 3
+        const fire = (gs, i) => (i === 30 ? { up: true, b: true } : {})
+        run(ra, fire, 120)
+        run(rb, fire, 120)
+        ok('the frozen replay is deterministic — same input, same hash, one raise',
+            stateHash(ra) === stateHash(rb) && ra.stats.stops === 1 && ra.stopT === 211,
+            `hash ${stateHash(ra)}, stops ${ra.stats.stops}, stopT ${ra.stopT}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -1228,6 +1490,27 @@ if (process.argv.includes('--mutate')) {
             'Math.abs(c.x - c.x0) < 3', 'Math.abs(c.x - c.x0) < 0'],
         ['the drop never banks', 'src/games/WhipAndCandle/sim.js',
             'gs.cross += CROSS_CHARGES', 'gs.cross += 0'],
+        // the watch's own law (stage 3 of #7904)
+        ['the watch never freezes the torch clock', 'src/games/WhipAndCandle/sim.js',
+            '!hallHold(gs) && !stopHold(gs)) gs.timeLeft--', '!hallHold(gs)) gs.timeLeft--'],
+        ['the freeze never holds the living', 'src/games/WhipAndCandle/sim.js',
+            'const held = stopHold(gs)', 'const held = false'],
+        ['the Sovereign freezes too', 'src/games/WhipAndCandle/sim.js',
+            'else if (gs.room === 2) stepBoss(gs)', 'else if (gs.room === 2 && !stopHold(gs)) stepBoss(gs)'],
+        ['axes bite in the frozen air', 'src/games/WhipAndCandle/sim.js',
+            'if (stopHold(gs)) { keep.push(ax); continue }', 'if (false) { keep.push(ax); continue }'],
+        ['the bolts hang in the frozen air', 'src/games/WhipAndCandle/sim.js',
+            'bo.x += bo.vx', 'bo.x += stopHold(gs) ? 0 : bo.vx'],
+        ['the sconce never drops the watch', 'src/games/WhipAndCandle/sim.js',
+            'gs.stopNiche.alive = false', 'gs.stopNiche.alive = true'],
+        ['the banked watch never arrives', 'src/games/WhipAndCandle/sim.js',
+            'gs.stop += STOP_CHARGES', 'gs.stop += 0'],
+        ['the raise never spends a charge', 'src/games/WhipAndCandle/sim.js',
+            'gs.stop--', 'gs.stop -= 0'],
+        ['the freeze never ends', 'src/games/WhipAndCandle/sim.js',
+            'gs.stopT--', 'gs.stopT -= 0'],
+        ['a running freeze survives CONTINUE', 'src/games/WhipAndCandle/sim.js',
+            'gs.stopT = 0', 'gs.stopT = 300'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
