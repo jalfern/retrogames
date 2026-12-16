@@ -25,6 +25,60 @@ const GRASS = '#60b050'
 const GRASS_D = '#388838'
 const GRASS_L = '#7cc864'
 const DK_BG = '#301010'
+// #7956 art pass: the terrain's warm-shadow family — stone and brick sit in
+// the same ramp as the browns and greens instead of a cool concrete neutral.
+const STONE_L = '#989078'
+const STONE_M = '#706858'
+const STONE_D = '#484038'
+const STONE_O = '#302820'
+const BRICK_L = '#985028'
+const BRICK_M = '#783818'
+const BRICK_V = '#683010'
+const BRICK_D = '#502008'
+
+// #7956 art pass: one terrain language. A stone reads as a rounded boulder —
+// outline ring, light top-left facet, dark bottom-right shade, 1px corner
+// chamfers — not the old cool beveled concrete slab.
+function drawStone(ctx, x, y, c, r, bg) {
+    ctx.fillStyle = STONE_O
+    ctx.fillRect(x + 1, y + 1, 14, 14)
+    ctx.fillStyle = STONE_M
+    ctx.fillRect(x + 2, y + 2, 12, 12)
+    ctx.fillStyle = STONE_L
+    ctx.fillRect(x + 2, y + 2, 12, 2)
+    ctx.fillRect(x + 2, y + 4, 2, 9)
+    ctx.fillStyle = STONE_D
+    ctx.fillRect(x + 4, y + 12, 10, 2)
+    ctx.fillRect(x + 12, y + 4, 2, 8)
+    const h = (c * 5 + r * 3) & 3
+    ctx.fillRect(x + 5 + h, y + 6 + (h & 1), 1, 1)
+    ctx.fillRect(x + 9 - (h & 1), y + 9 + (h >> 1), 1, 1)
+    ctx.fillStyle = bg // corner chamfers round the silhouette off
+    ctx.fillRect(x + 1, y + 1, 1, 1)
+    ctx.fillRect(x + 14, y + 1, 1, 1)
+    ctx.fillRect(x + 1, y + 14, 1, 1)
+    ctx.fillRect(x + 14, y + 14, 1, 1)
+}
+
+// #7956 art pass: the wall reads as staggered brick courses with 1px mortar
+// lines — not the old two punched dark squares per tile.
+function drawBrick(ctx, x, y, c, r) {
+    ctx.fillStyle = BRICK_M
+    ctx.fillRect(x, y, TILE, TILE)
+    if ((c * 3 + r * 5) % 5 === 0) { ctx.fillStyle = BRICK_V; ctx.fillRect(x + 8, y + 8, 7, 7) }
+    ctx.fillStyle = BRICK_L
+    ctx.fillRect(x, y, 7, 1)
+    ctx.fillRect(x + 8, y, 8, 1)
+    ctx.fillRect(x, y + 8, 3, 1)
+    ctx.fillRect(x + 4, y + 8, 7, 1)
+    ctx.fillRect(x + 12, y + 8, 4, 1)
+    ctx.fillStyle = BRICK_D
+    ctx.fillRect(x, y + 7, TILE, 1)
+    ctx.fillRect(x, y + 15, TILE, 1)
+    ctx.fillRect(x + 7, y, 1, 7)
+    ctx.fillRect(x + 3, y + 8, 1, 7)
+    ctx.fillRect(x + 11, y + 8, 1, 7)
+}
 
 function tileColor(ch, kind, t, c, r) {
     if (ch === 'W') return `hsl(215,85%,${38 + 8 * Math.sin((t + c * 4 + r * 2) * 0.06)}%)`
@@ -39,32 +93,35 @@ const NES = {
 
 function drawTile(ctx, ch, x, y, kind, t, c, r) {
     const over = kind === 'over'
-    ctx.fillStyle = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
+    const bg = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
+    ctx.fillStyle = bg
     ctx.fillRect(x, y, TILE, TILE)
-    // grass texture: deterministic per-tile dash pair (dark) + one light speck —
-    // texture, not a flat fill, and no grid seam between tiles
+    // grass texture (#7956 art pass): grain as texture, not litter — sparse
+    // 1px dark dots + one 2x1 dash at hashed positions, uniform density and
+    // low amplitude, plus an occasional light speck. The old isolated 2px
+    // dashes read as noise on the field and dulled entity readability.
     if (over) {
-        const h = (c * 7 + r * 13) & 3
+        const h = (c * 7 + r * 13) & 7
         ctx.fillStyle = GRASS_D
-        if (h === 0) { ctx.fillRect(x + 3, y + 4, 2, 2); ctx.fillRect(x + 10, y + 9, 2, 2) }
-        else if (h === 1) { ctx.fillRect(x + 9, y + 3, 2, 2); ctx.fillRect(x + 4, y + 10, 2, 2) }
-        else if (h === 2) { ctx.fillRect(x + 5, y + 7, 2, 2); ctx.fillRect(x + 11, y + 12, 2, 2) }
-        else { ctx.fillRect(x + 2, y + 11, 2, 2); ctx.fillRect(x + 8, y + 5, 2, 2) }
-        ctx.fillStyle = GRASS_L
-        ctx.fillRect(x + (h & 1 ? 6 : 12), y + (h & 2 ? 4 : 12), 2, 2)
+        ctx.fillRect(x + 2 + (h & 3), y + 3 + ((h >> 1) & 3), 1, 1)
+        ctx.fillRect(x + 10 - (h & 1), y + 9 + (h & 3), 1, 1)
+        ctx.fillRect(x + 5 + ((h >> 2) & 1), y + 12 - (h & 1), 2, 1)
+        if (h & 4) { ctx.fillStyle = GRASS_L; ctx.fillRect(x + 11 - (h & 3), y + 5 + (h & 1), 1, 1) }
     }
     const w = NES[ch]
     if (w) {
-        ctx.fillStyle = w[0]; ctx.fillRect(x, y, TILE, TILE)
-        ctx.fillStyle = w[1]
-        if (ch === '#') { ctx.fillRect(x, y + 11, TILE, 5); ctx.fillRect(x + 12, y, 4, 11) }
-        if (ch === 'R') { ctx.fillRect(x + 2, y + 2, 4, 4); ctx.fillRect(x + 9, y + 8, 5, 4) }
-        if (ch === 'x') { ctx.fillRect(x, y + 12, TILE, 4); ctx.fillRect(x + 11, y, 5, 12) }
-        if (ch === 'g') { ctx.fillRect(x + 3, y + 2, 10, 12); ctx.fillStyle = '#38200a'; ctx.fillRect(x + 6, y + 6, 4, 6) }
-        if (ch === 'C') { ctx.beginPath(); ctx.arc(x + 8, y + 16, 9, Math.PI, 0); ctx.fill() }
-        if (ch === 'D') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 3, 12, 13); ctx.fillStyle = '#f8d878'; ctx.fillRect(x + 7, y + 9, 2, 2) }
-        if (ch === 'S') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 4, 12, 12) }
-        if (ch === 'T') { ctx.fillStyle = '#301808'; ctx.fillRect(x + 6, y + 1, 3, 14); ctx.fillRect(x + 3, y + 7, 3, 3) }
+        if (ch === '#') drawStone(ctx, x, y, c, r, bg)
+        else if (ch === 'R') drawBrick(ctx, x, y, c, r)
+        else {
+            ctx.fillStyle = w[0]; ctx.fillRect(x, y, TILE, TILE)
+            ctx.fillStyle = w[1]
+            if (ch === 'x') { ctx.fillRect(x, y + 12, TILE, 4); ctx.fillRect(x + 11, y, 5, 12) }
+            if (ch === 'g') { ctx.fillRect(x + 3, y + 2, 10, 12); ctx.fillStyle = '#38200a'; ctx.fillRect(x + 6, y + 6, 4, 6) }
+            if (ch === 'C') { ctx.beginPath(); ctx.arc(x + 8, y + 16, 9, Math.PI, 0); ctx.fill() }
+            if (ch === 'D') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 3, 12, 13); ctx.fillStyle = '#f8d878'; ctx.fillRect(x + 7, y + 9, 2, 2) }
+            if (ch === 'S') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 4, 12, 12) }
+            if (ch === 'T') { ctx.fillStyle = '#301808'; ctx.fillRect(x + 6, y + 1, 3, 14); ctx.fillRect(x + 3, y + 7, 3, 3) }
+        }
     }
     const wc = tileColor(ch, kind, t, c, r)
     if (wc) { ctx.fillStyle = wc; ctx.fillRect(x, y, TILE, TILE) }
@@ -90,7 +147,19 @@ function drawTile(ctx, ch, x, y, kind, t, c, r) {
         ctx.fillStyle = (t >> 4) % 2 ? '#f8d800' : '#f85800'; ctx.fillRect(x + 5, y + 3, 6, 5)
         ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 7, y + 5, 2, 2)
     }
-    if (ch === ',') { ctx.fillStyle = '#00a800'; ctx.fillRect(x + 3, y + 10, 2, 5); ctx.fillRect(x + 7, y + 8, 2, 7); ctx.fillRect(x + 11, y + 10, 2, 5) }
+    // #7956 art pass: bladed tuft with a shaded base — the thin 1px strokes
+    // were the frame's last loose stroke language.
+    if (ch === ',') {
+        const h = (c * 11 + r * 7) & 3
+        ctx.fillStyle = GRASS_D
+        ctx.fillRect(x + 3, y + 14, 10, 1)
+        ctx.fillStyle = '#00a800'
+        ctx.fillRect(x + 3, y + 10, 2, 5)
+        ctx.fillRect(x + 7, y + 8 - (h & 1), 2, 6 + (h & 1))
+        ctx.fillRect(x + 11, y + 10, 2, 5)
+        ctx.fillStyle = GRASS_L
+        ctx.fillRect(x + 7, y + 8 - (h & 1), 1, 2)
+    }
     if (ch === 'F') { ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 4, y + 4, 8, 9); ctx.fillRect(x + 6, y + 2, 4, 2); ctx.fillStyle = '#a85000'; ctx.fillRect(x + 6, y + 13, 4, 3) }
 }
 
