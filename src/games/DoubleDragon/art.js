@@ -1322,7 +1322,11 @@ export function drawProjectile(ctx, pr, camX) {
     if (pr.heavy) {
         const [body, lit, dark] = HEAVY_COLORS[pr.kind] || HEAVY_COLORS.barrel
         const f = pr.spin % 16
-        const y = Math.round(pr.y) - 12
+        // #7775 gap 3: the bounce's hop reads — the block lifts off the lane
+        // and the shadow stays home, so the crate's arcs are visible at a
+        // glance; a roll slides flat with its shadow under it.
+        drawShadow(ctx, sx, Math.round(pr.y) + 1, 7, Math.max(0.08, 0.3 - (pr.z || 0) * 0.012))
+        const y = Math.round(pr.y) - 12 - Math.round(pr.z || 0)
         if (f < 6) {                                   // face-on: the whole block
             ctx.fillStyle = body
             ctx.fillRect(sx - 7, y - 7, 14, 14)
@@ -1811,6 +1815,12 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'grabbed') pose = 'grabbed'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
     else if (b.state === 'dying') pose = 'dying'
+    // #7775 gap 3: the load's own beats — the grab braces, the heave commits
+    // overhead, the shove goes low; the carry itself rides the neutral states
+    // (idle when still, walk when the lane moves under it).
+    else if (b.state === 'hoist') pose = 'windup'
+    else if (b.state === 'heave') pose = b.stateT < CFG.propThrow.startup ? 'windup' : 'attack'
+    else if (b.state === 'kickprop') pose = b.stateT < CFG.propKick.startup ? 'windup' : 'kick'
     // #2857 seat tells over the neutral states — relief after a freed grip,
     // the KO flourish over an idle or a walk. Juice rides the pose, nothing else.
     if (b.relief > 0 && pose === 'idle') pose = 'relief'
@@ -1835,6 +1845,33 @@ function drawFighter(ctx, b, camX, pal, props) {
     fighter(ctx, bx, sy - lift, b.face, pose,
         pose === 'dying' ? b.stateT : pose === 'flourish' ? b.flourish : b.anim, pal, 1,   // #2897: dying rides the death clock (tumble + settle)
         lean)
+    // #7775 gap 3: the load rides — the same read Roper's hoist wears: the
+    // prop's own colours over the crown, rising with the grab's lift, swaying
+    // on the carry's walk. The shove draws its load low at the feet; the
+    // release spends it (the sim empties the hand on the startup tick).
+    if (b.hoist) {
+        const [body, lit, dark] = HEAVY_COLORS[b.hoist.kind] || HEAVY_COLORS.barrel
+        if (b.state === 'kickprop') {
+            const lx = bx + 6 * b.face, ly = sy - lift - 12
+            ctx.fillStyle = dark
+            ctx.fillRect(lx - 6, ly, 12, 10)
+            ctx.fillStyle = body
+            ctx.fillRect(lx - 6, ly, 12, 7)
+            ctx.fillStyle = lit
+            ctx.fillRect(lx - 6, ly, 12, 2)
+        } else {
+            const sway = (b.state === 'walk' || b.state === 'carry') && b.anim % 4 < 2 ? 0 : 1
+            const rise = b.state === 'hoist' ? Math.min(1, b.stateT / CFG.propHoist.lift)
+                : b.state === 'heave' && b.stateT < CFG.propThrow.startup ? b.stateT / CFG.propThrow.startup : 1
+            const hy = sy - lift - Math.round(18 + 18 * rise)
+            ctx.fillStyle = dark
+            ctx.fillRect(bx - 6 + sway, hy, 12, 10)
+            ctx.fillStyle = body
+            ctx.fillRect(bx - 6 + sway, hy, 12, 7)
+            ctx.fillStyle = lit
+            ctx.fillRect(bx - 6 + sway, hy, 12, 2)
+        }
+    }
     // #2857 guardian telegraph, #2889 item 1: chevrons off the trailing
     // shoulder while this dragon sprints the holder of his brother — seat-
     // tinted by the band (red answers red, blue answers blue), shimmering on
