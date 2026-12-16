@@ -55,6 +55,12 @@ const SKIN_SHADE = SKINS.map((s) => '#' + [1, 3, 5].map((i) => Math.max(0, parse
 // constant, so every render — counter, photo, mugshot, crowd — carries the
 // same cloth and the byte-identity probes stay byte-identical).
 const GRAIN = (() => { const g = []; let s = 0x2f6a; for (let i = 0; i < 56; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; g.push(2 + (s >>> 7) % 106, 94 + ((s >>> 3) % 26)) } return g })()
+// #7750 WALL GRAIN — the same fixed-table speckle for the left wall (the
+// only booth surface with zero texture: ruled lines on a flat navy wash).
+// Each entry is (x, y, tone): tone & 7 === 0 reads as a light mote, the rest
+// as a dark one. Seeded at module load, never clock- or seed-keyed, so
+// replay frames stay byte-identical and no probe ever sees the wall.
+const WALL_GRAIN = (() => { const g = []; let s = 0x7a31; for (let i = 0; i < 336; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; g.push((s >>> 7) % 248, (s >>> 3) % 436, s & 7) } return g })()
 const SHIRTS = ['#39466e', '#6e4b7a', '#4b7a5e', '#7a634b']
 // #1989 ONE-OFF CROWD inks — headwear and marks of a life, each its own exact
 // color so papersplay can count them as pixels. Chosen clear of every counted
@@ -890,6 +896,19 @@ const PapersPleaseMinGame = () => {
                 ctx.strokeStyle = COL.wallLine
                 for (let y = 14; y < CHS; y += 14) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(250, y); ctx.stroke() }
             }
+            // #7750 WALL GRAIN — the wall was ruled lines on a flat navy
+            // wash: the one booth surface with no texture while the wood rail,
+            // the shirt cloth (#6024) and the passport paper (#4615) all
+            // speckle. A seeded fixed table paints sparse dark motes with a
+            // rare light one — painted UNDER the printed wall (date, rulebook,
+            // sheet, scale), which lands on top opaquely, so every inked
+            // field is untouched. Static: no clock key, no probe reads this
+            // rect (papersplay grades right of the jamb; the wall color
+            // appears in no gate), replay frames stay byte-identical.
+            ctx.fillStyle = 'rgba(0,0,0,0.20)'
+            for (let i = 0; i < WALL_GRAIN.length; i += 3) if (WALL_GRAIN[i + 2]) ctx.fillRect(WALL_GRAIN[i], WALL_GRAIN[i + 1], 1, 1)
+            ctx.fillStyle = 'rgba(154,168,200,0.10)'
+            for (let i = 0; i < WALL_GRAIN.length; i += 3) if (!WALL_GRAIN[i + 2]) ctx.fillRect(WALL_GRAIN[i], WALL_GRAIN[i + 1], 1, 1)
             ctx.fillStyle = '#0d111c'
             ctx.fillRect(250, 0, 2, CHS)
             ctx.fillStyle = '#35405e'
