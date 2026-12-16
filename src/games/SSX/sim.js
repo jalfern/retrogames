@@ -125,6 +125,24 @@ export const GRAB_NAMES = GRABS.map((g) => g.name)
 export const GRAB_POSES = ['grabIndy', 'grabFlat', 'grabMethod', 'grabSalis', 'grabNose', 'grabTail']
 const SPINS = ['', '180', '360', '540', '720', '900', '1080']
 const NAMES = ['JEFF', 'MAC', 'RIFF', 'SIG', 'TYRONE', 'KAELI']
+
+// #8002 item 4: the rider roster — the original's character select offered
+// riders across classes, each with its own statistics; here the six seats
+// were only CPU pace caps (no choice, no stats, no class). Six original
+// riders in three classes of two, each carrying three modest multipliers
+// the sim ACTUALLY applies: top (the speed ceiling, riding the existing
+// pace law), spin (spin + flip rate — the acrobat's air) and tuck (the aero
+// push on the hill). Seat 0 is the neutral all-rounder, so makeGame('race')
+// with no pick is byte-identical play; the CPU seats keep their pace caps.
+export const RIDER_CLASSES = ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER']
+export const ROSTER = [
+    { name: 'JEFF', klass: 'ALLAROUND', stats: { top: 1.0, spin: 1.0, tuck: 1.0 } },
+    { name: 'MAC', klass: 'ALLAROUND', stats: { top: 1.02, spin: 1.02, tuck: 1.0 } },
+    { name: 'RIFF', klass: 'FREESTYLER', stats: { top: 0.98, spin: 1.06, tuck: 1.0 } },
+    { name: 'SIG', klass: 'FREESTYLER', stats: { top: 1.0, spin: 1.05, tuck: 1.02 } },
+    { name: 'TYRONE', klass: 'DOWNHILLER', stats: { top: 1.04, spin: 0.97, tuck: 1.05 } },
+    { name: 'KAELI', klass: 'DOWNHILLER', stats: { top: 1.03, spin: 0.98, tuck: 1.04 } },
+]
 export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e]
 
 // #7580: the argument is SECONDS (the HUD passes g.heatT / 60), not ticks —
@@ -137,9 +155,12 @@ export const fmtTime = (t) => {
     return `${m}:${String(s).padStart(2, '0')}.${String(hh).padStart(2, '0')}`
 }
 
-function newRider(i, isP, gridBack) {
+function newRider(i, isP, gridBack, stats) {
     return {
         id: i, isP, name: isP ? 'YOU' : NAMES[i],
+        // #8002 item 4: the player's rider card — null for the CPU seats,
+        // which keep the plain pace law.
+        stats: stats || null,
         color: RIDER_COLORS[i],
         s: -gridBack * 7, x: ((i % 2) ? 1 : -1) * 0.3 + (i * 0.13), y: 0, vy: 0,
         v: 0, air: false, airT: 0, spin: 0, spinDir: 0, flip: 0, grab: 0, grabKind: 0, stance: i % 2,
@@ -160,7 +181,10 @@ function newRider(i, isP, gridBack) {
     }
 }
 
-export function makeGame(mode = 'race', seed = 0) {
+export function makeGame(mode = 'race', seed = 0, riderId = 0) {
+    // #8002 item 4: the picked rider card rides into the game — seat 0's
+    // neutral all-rounder is the default, so an unpicked game is unchanged.
+    const pick = ROSTER[riderId] || ROSTER[0]
     // #8002 item 5: the warmup rides the opening of the course you are about
     // to race, cut short at a practice line — solo, no clock against you,
     // nothing banked. The component chains the first race of the session off
@@ -175,8 +199,8 @@ export function makeGame(mode = 'race', seed = 0) {
         // furniture; freeride keeps the hill and the trick economy only.
         // #8002 item 5: the warmup rides the same solo law on a short slope.
         riders: mode === 'freeride' || mode === 'warmup'
-            ? [newRider(0, true, 2)]
-            : Array.from({ length: 6 }, (_, i) => newRider(i, i === 0, mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1))),
+            ? [newRider(0, true, 2, pick.stats)]
+            : Array.from({ length: 6 }, (_, i) => newRider(i, i === 0, mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1), i === 0 ? pick.stats : null)),
         heatResults: [], standings: [0, 0, 0, 0, 0, 0],
         // #7989: tournament totals — loadHeat rebuilds the riders per heat
         // (tricksLanded/crashes reset to 0), so the end summary reads these
@@ -203,7 +227,9 @@ export function loadHeat(g, heat) {
     g.course = buildCourse(tournament(g.seed)[heat])
     g.phase = 'count'; g.count = 180; g.heatT = 0
     for (const r of g.riders) {
-        Object.assign(r, newRider(r.id, r.isP, r.isP ? 2 : r.id - 1))
+        // #8002 item 4: the rebuild keeps the player's picked card — the
+        // roster stats ride every heat, not just the first.
+        Object.assign(r, newRider(r.id, r.isP, r.isP ? 2 : r.id - 1, r.stats))
         r.s = (r.isP ? -14 : -(r.id - 1) * 7)
         r.lastTrick = null
     }
@@ -336,7 +362,10 @@ function riderStep(g, r, inp) {
     }
     if (r.stomp > 0) r.stomp--
     if (r.bobble > 0) r.bobble--
-    const pace = r.isP ? 1 : PACE[r.id - 1]
+    // #8002 item 4: the player's picked card carries its top multiplier
+    // through the same pace law the CPU seats use; an unpicked seat rides 1.
+    const st = r.stats
+    const pace = r.isP ? (st ? st.top : 1) : PACE[r.id - 1]
     // #791 analog steer: the board loads onto an edge over ~0.1 s of held
     // pressure instead of snapping to full lock — a tap nips, a hold carves.
     // Touch drag distance feeds the target directly (index.jsx); keyboard/pad
@@ -382,12 +411,12 @@ function riderStep(g, r, inp) {
         r.vy -= CFG.G * dt
         r.y += r.vy * dt
         r.s += r.v * dt
-        r.spin += steer * CFG.spinRate * dt
+        r.spin += steer * CFG.spinRate * (st ? st.spin : 1) * dt
         // #791 doubles: past a second of hang the rotation ledger opens to a
         // second flip — airtime is the limiter (520°/s needs ~1.4 s to bank a
         // DOUBLE), and flipCheck still eats any unfinished attempt.
         const flipCap = (r.over || r.airT > 1.05) ? 720 : 360
-        if (inp.flip && Math.abs(r.flip) < flipCap + 20) r.flip += CFG.flipRate * dt * (inp.flip === 2 ? -1 : 1)
+        if (inp.flip && Math.abs(r.flip) < flipCap + 20) r.flip += CFG.flipRate * (st ? st.spin : 1) * dt * (inp.flip === 2 ? -1 : 1)
         if (inp.grab && !r.grab) { r.grab = 1; r.grabKind = grabKindFor(steer, inp.flip, inp.scrub, r.stance === 0) }
         // #791 slice 12: the invert — a grabbed board pushed over about its long
         // axis. Hands on the board (a held grab) are what turn it, and the roll
@@ -475,7 +504,7 @@ function riderStep(g, r, inp) {
     // an edge-check scrub bites speed. Steering stays live through both.
     r.tuck = !!inp.tuck
     r.scrub = !!inp.scrub
-    if (r.tuck && !r.scrub) r.v += CFG.tuckAcc * dt
+    if (r.tuck && !r.scrub) r.v += CFG.tuckAcc * (st ? st.tuck : 1) * dt
     if (r.scrub) r.v -= CFG.scrubDrag * r.v * dt
     // #3901 manual hold: the edge stays down, the hold accrues; releasing hands
     // the manual off clean and it pays.

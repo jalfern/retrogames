@@ -635,6 +635,23 @@ breaks through on the drive. Mutant proof (done once, by hand): disable the
 gate-hole push-out in `cloudPlan` and exactly one gate ("the gate hole holds")
 goes red; restore → 257 green.
 
+## The rider select (#8002 item 4)
+
+The original opened on a character select: riders across classes, each with its
+own statistics. Here the six seats were only CPU pace caps. Now `ROSTER`
+(sim.js) carries six original riders in three classes of two — ALLAROUND,
+FREESTYLER, DOWNHILLER — each with three modest multipliers the sim actually
+applies: `top` (the speed ceiling, riding the existing pace law), `spin` (spin
++ flip rate) and `tuck` (the aero push). The character select screen opens on
+every start of the session (attract keys/taps first); desktop browses with
+← → and rides with Space/Enter (Esc backs out), a phone taps a card once —
+tap IS browse + ride. The pick rides the player seat through every heat
+(`loadHeat` keeps it) and every mode (warmup and freeride included). Seat 0 is
+the neutral all-rounder, so an unpicked `makeGame('race')` is byte-identical
+play and the CPU seats keep the plain pace law. `ssxcheck`'s roster section
+proves the table, the pick, the per-heat survival and the multiplier wiring
+(tuck + spin dynamic, top/flip pinned at the source).
+
 ## Honest gaps (filed as the polish pass)
 
 ### Scout #7294 round 2 (forge slot d, 2026-12-16) — played session: attract,

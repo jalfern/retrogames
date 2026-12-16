@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER } from '../src/games/SSX/sim.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -1732,6 +1732,57 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('warmup: the beat holds 150 ticks before the end', !g2.end && g2.heatT === 149)
     step(g2, {})
     ok('warmup: the beat ends into the warm end', g2.end === 'warm' && g2.heatT === 150)
+}
+
+// ---- #8002 item 4: the rider roster — the pick rides, the stats are real ----
+{
+    // the table: six original riders, three classes of two, modest multipliers
+    ok('roster: six riders in three classes of two',
+        ROSTER.length === 6 && ROSTER.every((r) => r.name && r.klass) &&
+        ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) => ROSTER.filter((r) => r.klass === c).length === 2))
+    ok('roster: the stats are modest multipliers',
+        ROSTER.every((r) => ['top', 'spin', 'tuck'].every((k) => r.stats[k] >= 0.95 && r.stats[k] <= 1.08)))
+
+    // the pick: the chosen card rides into the game, the default is unchanged
+    const pick = makeGame('race', 0, 4)
+    ok('pick: the chosen rider card rides the player seat', JSON.stringify(pick.riders[0].stats) === JSON.stringify(ROSTER[4].stats))
+    ok('pick: the CPU seats keep the plain pace law', pick.riders.slice(1).every((r) => r.stats === null))
+    const def = makeGame('race')
+    ok('pick: the default seat is the neutral all-rounder', JSON.stringify(def.riders[0].stats) === JSON.stringify(ROSTER[0].stats) && ROSTER[0].stats.top === 1 && ROSTER[0].stats.spin === 1 && ROSTER[0].stats.tuck === 1)
+    ok('pick: an out-of-range id falls back to the default', JSON.stringify(makeGame('race', 0, 99).riders[0].stats) === JSON.stringify(ROSTER[0].stats))
+    ok('pick: the solo modes ride the card too', JSON.stringify(makeGame('freeride', 0, 2).riders[0].stats) === JSON.stringify(ROSTER[2].stats) && JSON.stringify(makeGame('warmup', 0, 3).riders[0].stats) === JSON.stringify(ROSTER[3].stats))
+    const kept = makeGame('race', 0, 4)
+    loadHeat(kept, 1)
+    ok('pick: the card survives the per-heat rebuild', JSON.stringify(kept.riders[0].stats) === JSON.stringify(ROSTER[4].stats))
+
+    // the wiring, proven with extreme stats — the mechanism, not the table
+    const tuckRun = (tuck) => {
+        const g = makeGame('race'); run(g, 181); clear(g)
+        const p = g.riders[0]; p.x = 0; p.v = 12
+        p.stats = { top: 1, spin: 1, tuck }
+        run(g, 90, { tuck: true })
+        return p.v - 12
+    }
+    const gain3 = tuckRun(3), gain1 = tuckRun(1)
+    // drag saturates near the top cap, so 3x push lands past 2x gain — the
+    // unwired law would give the two runs the SAME gain (ratio 1.0)
+    ok('stats: the tuck multiplier scales the aero push', gain3 > gain1 * 2 && gain3 > gain1 + 4)
+    const spinRun = (spin) => {
+        const g = makeGame('race'); run(g, 181); clear(g)
+        const p = g.riders[0]
+        p.x = 0; p.v = 20
+        p.stats = { top: 1, spin, tuck: 1 }
+        p.air = true; p.y = terrainY(g.course, p.s, p.x) + 3; p.vy = -1
+        run(g, 16, { steer: 1 })
+        return p.spin
+    }
+    const spin3 = spinRun(3), spin1 = spinRun(1)
+    ok('stats: the spin multiplier scales the air rotation', spin3 > spin1 * 2 && spin1 > 0)
+    // the top/flip wirings share the same `st` mechanism — pin the lines so a
+    // refactor cannot silently drop them (the dynamic proofs above cover tuck+spin)
+    const SIM_SRC = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'SSX', 'sim.js'), 'utf8')
+    ok('stats: the pace law carries the top multiplier', SIM_SRC.includes('r.isP ? (st ? st.top : 1) : PACE'))
+    ok('stats: the flip ledger carries the spin multiplier', SIM_SRC.includes('CFG.flipRate * (st ? st.spin : 1) * dt'))
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
