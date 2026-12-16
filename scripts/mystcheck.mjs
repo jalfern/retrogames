@@ -3045,5 +3045,40 @@ console.log('MYST — the marker switches (#7937)')
   ok(rw && rw.suffix.length === full.length - 13, '#7937 watchResume keys the dial — the junction resumes before the lever throw')
 }
 
+console.log('MYST — structures wear their bones (#7955: mounted gears, curved hull, windowed buildings)')
+{
+  const sc = readFileSync('src/games/Myst/scene.js', 'utf8')
+  // view blocks: `  name(g) {` opens one, the next opener (or EOF) closes it
+  const starts = [...sc.matchAll(/\n {2}(\w+)\(g\) \{/g)].map((m) => ({ name: m[1], i: m.index }))
+  const block = (name) => {
+    const k = starts.findIndex((s) => s.name === name)
+    if (k < 0) return ''
+    return sc.slice(starts[k].i, k + 1 < starts.length ? starts[k + 1].i : sc.length)
+  }
+  const body = (fn) => sc.slice(sc.indexOf(fn), sc.indexOf('\n}', sc.indexOf(fn)))
+  // the gear law: axle through the hub, pillow block, and all three mounts
+  const gearBody = body('function gear(')
+  ok(/axle/.test(gearBody) && /pillow/.test(gearBody) && /mount\.ground/.test(gearBody) && /mount\.z/.test(gearBody) && /mount\.column/.test(gearBody),
+    '#7955 gear() builds its axle, pillow block and all three mounts — no bare rings')
+  // every gear in a Mechanical view (and the summit gear) rides a named mount
+  for (const v of ['mechanical', 'mechWalk', 'mechCar', 'selTop']) {
+    const calls = block(v).split('\n').filter((l) => /gear\(g,/.test(l))
+    ok(calls.length > 0 && calls.every((l) => /\{ (ground|z|column):/.test(l)),
+      `#7955 every gear in ${v} rides a mount — pedestal, face shaft or column`, String(calls.length))
+  }
+  // the strut helper carries the pedestal legs and the face braces
+  ok(/function bar\(/.test(sc) && (sc.match(/bar\(group,/g) || []).length >= 5, '#7955 struts carry the pedestals and the braces')
+  // the hull is a curved plank-built section, not a slab
+  const sd = block('stoneDeck')
+  ok(!/BoxGeometry\(3\.2, 2\.4, 11\)/.test(sd) && /ExtrudeGeometry/.test(sd) && /keel/.test(sd) && /sternpost/.test(sd) && /strake grooves/.test(sd),
+    '#7955 the stoneDeck hull is an extruded rounded-bilge section with keel, sternpost and straked transom — not a flat box')
+  ok((sd.match(/ExtrudeGeometry/g) || []).length >= 2, '#7955 the transom wears the same curved section as the hull')
+  // the buildings wear windows on every face — and none of them glows warm
+  const paneBody = body('function windowPane(')
+  ok(!/emissive/.test(paneBody), '#7955 window panes are dark glass — the island keeps its one warm light (the lantern)')
+  const st = block('stairTop')
+  ok((st.match(/windowPane\(g,/g) || []).length >= 10, '#7955 the library, tower and cabin wear ten panes on the faces the approaches see', String((st.match(/windowPane\(g,/g) || []).length))
+}
+
 console.log(`\n${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

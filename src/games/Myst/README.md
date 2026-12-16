@@ -364,11 +364,27 @@ mirroring clouds or seating land — each turns the suite red.
   route opens with the shore-walk beat. The 1993 game has no voice acting, so
   the message arrives as written words read aloud — a letter, not a voice.
   Proven by 23 mystcheck pins (1073/0) and a browser shot of the panel.
-- **OPEN — structures read as undecorated primitives.** Mechanical's gear rings
-  hang in the sky with no shaft, axle or frame under them; Stoneship's hull is
-  one flat grey slab from the pier; the island's buildings are windowless boxes
-  from every approach but the stair top. The original's gears ride shafts and
-  frames, its hull curves, its buildings wear doors and windows on every face.
+- **CLOSED by #7955** — structures read as undecorated primitives: Mechanical's
+  gear rings hung in the sky with no shaft, axle or frame under them, Stoneship's
+  hull was one flat grey slab from the pier, and the island's buildings were
+  windowless boxes from every approach but the stair top. The fix is geometry:
+  `gear()` now builds an axle through the hub, a pillow block and the mount the
+  call site names — `{ ground }` an A-frame pedestal on a base slab, `{ z }` a
+  shaft into the mounting face with a bearing plate and two rim braces,
+  `{ column }` a column stand — and every Mechanical gear (four pedestalled on
+  the forge floor, two shafted into the tower drum at their own radius, three
+  into the mechWalk wall, two on columns past the cage) plus Selenitic's summit
+  gear rides one, so no ring hangs bare. The stoneDeck hull is an extruded
+  rounded-bilge section with tumblehome sides, a keel, a sternpost, bulwark
+  rails with cap and stanchions, and a transom wearing the same curved section
+  with three strake grooves — the shipFloat law rides the same group,
+  untouched. The stairTop library, clock tower and cabin wear ten window panes
+  (four on the drum, three on the tower, three on the cabin) on the faces the
+  approaches see: dark glass in stone or wood frames with lintel and sill,
+  never emissive — the pier lantern keeps the island's one warm light. Doors,
+  spots, landmarks and mech tags did not move; all decoration is noPick.
+  Proven by ten mystcheck pins (1083/0) and fail-once (dropping one mount
+  reddened exactly its view's pin, 1082/1).
 - **CLOSED by #7896 (item 3)** — touch has a hover cue. A press names the spot
   under the finger above the message line (▸ *label* — lift to look), a drag
   slides the cue between spots, the release commits it; a quick tap commits on

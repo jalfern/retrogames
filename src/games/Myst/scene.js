@@ -54,6 +54,37 @@ function mesh(g, m, x = 0, y = 0, z = 0, group) {
   return o
 }
 
+// #7955 — a strut between two points: the cylinder a brace, pedestal leg or
+// hull rib needs, oriented along its own length. Decoration only (noPick).
+function bar(group, m, ax, ay, az, bx, by, bz, rad) {
+  const a = new THREE.Vector3(ax, ay, az)
+  const b = new THREE.Vector3(bx, by, bz)
+  const d = b.clone().sub(a)
+  const len = d.length()
+  const o = mesh(new THREE.CylinderGeometry(rad, rad, len, 6), m, 0, 0, 0, group)
+  o.position.copy(a).add(b).multiplyScalar(0.5)
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())
+  o.userData.noPick = true
+  return o
+}
+
+// #7955 — a building's window: dark glass in a stone or wood frame with a
+// lintel and a sill, so every face the approaches see reads as architecture.
+// Never emissive — the island's one warm light stays the pier lantern (the
+// look page's light law). Decoration: noPick throughout.
+function windowPane(group, x, y, z, ry, frameTex = TX.stoneD, w = 0.9, h = 1.3) {
+  const g = new THREE.Group()
+  mesh(new THREE.BoxGeometry(w + 0.24, h + 0.24, 0.14), mat(frameTex), 0, 0, 0, g)
+  mesh(new THREE.BoxGeometry(w, h, 0.18), new THREE.MeshStandardMaterial({ color: 0x161e2a, roughness: 0.3, metalness: 0.15 }), 0, 0, 0.04, g)
+  mesh(new THREE.BoxGeometry(w + 0.4, 0.16, 0.22), mat(frameTex), 0, h / 2 + 0.2, 0.02, g)
+  mesh(new THREE.BoxGeometry(w + 0.34, 0.12, 0.2), mat(frameTex), 0, -h / 2 - 0.12, 0.02, g)
+  g.position.set(x, y, z)
+  g.rotation.y = ry
+  g.traverse((o) => { o.userData.noPick = true })
+  group.add(g)
+  return g
+}
+
 function starGeometry(arms) {
   const outer = 0.5, inner = 0.21
   const shape = new THREE.Shape()
@@ -599,7 +630,12 @@ function foamWash(group, view) {
   }
 }
 
-function gear(group, tex, r, x, y, z, speed, tag) {
+// #7955 — a gear rides its own shaft: the axle through the hub (spinning with
+// the wheel), a pillow block on the near end, and the mount the call site
+// names — a ground pedestal, a shaft into a mounting face, or a column stand.
+// The original's gears ride shafts and frames; bare rings in the air were the
+// gap, so every Mechanical call site passes a mount.
+function gear(group, tex, r, x, y, z, speed, tag, mount = null) {
   const g = new THREE.TorusGeometry(r, r * 0.18, 8, 14)
   const o = mesh(g, mat(tex, { metalness: 0.5, roughness: 0.4 }), x, y, z, group)
   o.userData.spin = speed
@@ -608,7 +644,38 @@ function gear(group, tex, r, x, y, z, speed, tag) {
   c.rotation.x = Math.PI / 2
   c.userData.spin = speed
   c.userData.noPick = true
+  const axle = mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, r * 1.7, 8), mat(TX.iron, { metalness: 0.6 }), x, y, z, group)
+  axle.rotation.x = Math.PI / 2
+  axle.userData.spin = speed
+  axle.userData.noPick = true
+  const pillow = mesh(new THREE.BoxGeometry(r * 0.42, r * 0.5, r * 0.34), mat(TX.iron, { metalness: 0.55 }), x, y, z - r * 0.7, group)
+  pillow.userData.noPick = true
+  if (mount && mount.ground != null) {
+    // pedestal: an A-frame from the ground to the hub, on a base slab
+    const gy = mount.ground
+    bar(group, mat(TX.iron, { metalness: 0.5 }), x - r * 0.85, gy, z, x, y - r * 0.1, z, r * 0.09)
+    bar(group, mat(TX.iron, { metalness: 0.5 }), x + r * 0.85, gy, z, x, y - r * 0.1, z, r * 0.09)
+    mesh(new THREE.BoxGeometry(r * 1.9, 0.22, 0.7), mat(TX.rock), x, gy + 0.11, z, group).userData.noPick = true
+  } else if (mount && mount.z != null) {
+    // shaft into the mounting face: bearing plate at the face, two braces off
+    // the rim so the shaft is held, not just stuck
+    const wz = mount.z
+    const len = Math.max(0.3, Math.abs(wz - z))
+    const shaft = mesh(new THREE.CylinderGeometry(r * 0.16, r * 0.16, len, 8), mat(TX.iron, { metalness: 0.6 }), x, y, (z + wz) / 2, group)
+    shaft.rotation.x = Math.PI / 2
+    shaft.userData.noPick = true
+    mesh(new THREE.BoxGeometry(r * 1.1, r * 1.1, 0.16), mat(TX.iron, { metalness: 0.55 }), x, y, wz, group).userData.noPick = true
+    bar(group, mat(TX.iron, { metalness: 0.5 }), x - r * 0.8, y - r * 0.8, wz, x - r * 0.15, y - r * 0.15, z, r * 0.07)
+    bar(group, mat(TX.iron, { metalness: 0.5 }), x + r * 0.8, y - r * 0.8, wz, x + r * 0.15, y - r * 0.15, z, r * 0.07)
+  } else if (mount && mount.column != null) {
+    // column stand: the gear stands on its own post off the floor
+    const cy = mount.column
+    mesh(new THREE.BoxGeometry(0.28, Math.max(0.4, y - cy), 0.28), mat(TX.iron, { metalness: 0.55 }), x, (y + cy) / 2, z + r * 0.5, group).userData.noPick = true
+    mesh(new THREE.BoxGeometry(0.9, 0.16, 0.9), mat(TX.iron, { metalness: 0.55 }), x, cy + 0.08, z + r * 0.5, group).userData.noPick = true
+    bar(group, mat(TX.iron, { metalness: 0.5 }), x, y - r * 0.9, z + r * 0.5, x, y - r * 0.1, z, r * 0.07)
+  }
   if (tag) { o.userData.landmark = tag; c.userData.landmark = tag }
+  o.userData.hub = c // the wheel's hub, for views that tag it with the wheel
   return o
 }
 
@@ -789,6 +856,19 @@ const BUILDERS = {
     // #7632 — dark plank so the door reads against the plank cabin wall
     const cdoor = mesh(new THREE.BoxGeometry(1, 2, 0.25), new THREE.MeshStandardMaterial({ color: 0x2e2018, roughness: 0.9 }), -9, 12, 4.25, g)
     cdoor.userData.spot = 'cabinDoor'
+    // #7955 — windows on every face the approaches see: four on the library
+    // drum, three on the clock tower, three on the cabin. Dark glass, never
+    // warm — the lantern keeps the island's one warm light.
+    windowPane(g, 0, 13.6, 0.2, Math.PI)
+    windowPane(g, 0, 13.6, 11.8, 0)
+    windowPane(g, -5.8, 13.6, 6, -Math.PI / 2)
+    windowPane(g, 5.8, 13.6, 6, Math.PI / 2)
+    windowPane(g, 10.5, 12.6, 8, Math.PI / 2)
+    windowPane(g, 8.5, 14.2, 9.95, 0)
+    windowPane(g, 8.5, 17.6, 6.15, Math.PI)
+    windowPane(g, -9, 12.7, 7.72, 0, TX.plank)
+    windowPane(g, -11.02, 12.7, 6, -Math.PI / 2, TX.plank)
+    windowPane(g, -6.98, 12.7, 6, Math.PI / 2, TX.plank)
     seaPlane(g, -4, SEA_EXTENT, 0.9)
     tree(g, -4, groundHeight(-4, 4, 'stairTop'), 4, 1.3); tree(g, 5, groundHeight(5, 6, 'stairTop'), 6, 1.1); tree(g, -13, groundHeight(-13, 4, 'stairTop'), 4, 1.4)
     lantern(g, -1.9, groundHeight(-1.9, 0.6, 'stairTop'), 0.6); lantern(g, 1.9, groundHeight(1.9, 0.6, 'stairTop'), 0.6)
@@ -1056,10 +1136,10 @@ const BUILDERS = {
     // everything mounted at z descending toward the camera so nothing buries
     // the pickable torus behind its own backing slab
     const slot = mesh(new THREE.BoxGeometry(2.6, 2.6, 0.4), mat(TX.stoneD), 0, 10.6, 1.4, g); slot.userData.noPick = true
-    const gearW = gear(g, TX.brass, 0.95, 0, 10.6, 1.05, 0)
+    const gearW = gear(g, TX.brass, 0.95, 0, 10.6, 1.05, 0, null, { z: 1.25 })
     gearW.userData.spot = 'takeGear'; gearW.userData.landmark = 'selGear'; gearW.userData.mech = 'selGear'; gearW.userData.noPick = false
-    g.children[g.children.length - 1].userData.mech = 'selGear'
-    g.children[g.children.length - 1].userData.landmark = 'selGear'
+    gearW.userData.hub.userData.mech = 'selGear'
+    gearW.userData.hub.userData.landmark = 'selGear'
     for (const p of [[-0.9, 10.2], [0.9, 10.2], [-0.9, 11], [0.9, 11]]) mesh(new THREE.BoxGeometry(0.14, 0.14, 0.5), mat(TX.brass, { metalness: 0.6 }), p[0], p[1], 1.3, g).userData.noPick = true
     // the worn steps back down, over the lip behind the camera
     const steps = new THREE.Group()
@@ -1092,8 +1172,38 @@ const BUILDERS = {
     seaPlane(g, -0.3, SEA_EXTENT, 0.9)
     rocks(g, TX.grey, [[0, 1.4, -16, 18, 3, 5, 0], [-11, 1.2, -4, 6, 3, 4, 0.3], [12, 1.5, -5, 5, 3.5, 4, -0.4]])
     const ship = new THREE.Group()
-    const hull = mesh(new THREE.BoxGeometry(3.2, 2.4, 11), mat(TX.plank, { roughness: 0.85 }), 0, 0, 0, ship)
+    // #7955 — the hull is a curved plank-built section, not a slab: an
+    // extruded rounded-bilge cross-section with a keel, a raked transom,
+    // bulwark rails and chine strakes, so the planking reads from the pier.
+    // The shipFloat law still rides this group, untouched.
+    const hs = new THREE.Shape()
+    hs.moveTo(-1.45, 1.2)
+    hs.lineTo(-1.6, -0.3)
+    hs.quadraticCurveTo(-1.6, -1.2, -0.7, -1.2)
+    hs.lineTo(0.7, -1.2)
+    hs.quadraticCurveTo(1.6, -1.2, 1.6, -0.3)
+    hs.lineTo(1.45, 1.2)
+    hs.closePath()
+    const hullG = new THREE.ExtrudeGeometry(hs, { depth: 10.6, bevelEnabled: false, curveSegments: 6 })
+    hullG.translate(0, 0, -5.3)
+    const hull = mesh(hullG, mat(TX.plank, { roughness: 0.85 }), 0, 0, 0, ship)
     hull.userData.noPick = true
+    mesh(new THREE.BoxGeometry(0.26, 0.34, 10.9), mat(TX.wood, { roughness: 0.9 }), 0, -1.3, 0, ship).userData.noPick = true // keel
+    // the transom wears the same curved section as the hull, not a flat box,
+    // with three strake grooves across it — the stern reads curved from astern
+    const stern = new THREE.Group()
+    const trG = new THREE.ExtrudeGeometry(hs, { depth: 0.24, bevelEnabled: false, curveSegments: 6 })
+    trG.translate(0, 0, -0.24)
+    mesh(trG, mat(TX.plank, { roughness: 0.85 }), 0, 0, -5.3, stern).userData.noPick = true
+    for (const gy of [-0.5, 0.1, 0.7]) mesh(new THREE.BoxGeometry(2.7, 0.09, 0.08), mat(TX.wood, { color: 0x4a3220, roughness: 0.95 }), 0, gy, -5.56, stern).userData.noPick = true
+    stern.rotation.x = -0.08
+    ship.add(stern)
+    mesh(new THREE.BoxGeometry(0.3, 1.5, 0.3), mat(TX.wood, { roughness: 0.9 }), 0, -1.6, -5.45, ship).userData.noPick = true // sternpost
+    for (const rx of [-1.42, 1.42]) {
+      mesh(new THREE.BoxGeometry(0.14, 0.5, 10.6), mat(TX.plank, { roughness: 0.9 }), rx, 1.55, 0, ship).userData.noPick = true
+      mesh(new THREE.BoxGeometry(0.24, 0.1, 10.7), mat(TX.wood, { roughness: 0.9 }), rx, 1.84, 0, ship).userData.noPick = true
+    }
+    for (const sz of [-4.4, -1.5, 1.5, 4.4]) for (const rx of [-1.42, 1.42]) mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), mat(TX.wood), rx, 1.62, sz, ship).userData.noPick = true
     const bow = mesh(new THREE.ConeGeometry(1.6, 3.2, 4), mat(TX.plank, { roughness: 0.85 }), 0, 0, 7, ship)
     bow.rotation.x = Math.PI / 2; bow.rotation.z = Math.PI / 4; bow.userData.noPick = true
     const deckF = mesh(new THREE.BoxGeometry(3.0, 0.2, 10.6), mat(TX.plank, { roughness: 0.9 }), 0, 1.3, 0, ship); deckF.userData.noPick = true
@@ -1192,15 +1302,15 @@ const BUILDERS = {
   },
   mechanical(g) {
     terrainField(g, TX.mechG, 'mechanical', { metalness: 0.3, roughness: 0.6 })
-    for (const [r, x, z, sp] of [[3, -9, -9, 0.5], [2, 11, -12, -0.8], [1.4, 14, -4, 1.2], [2.2, -12, 2, -0.4]]) gear(g, TX.mech, r, x, 1.5, z, sp)
+    for (const [r, x, z, sp] of [[3, -9, -9, 0.5], [2, 11, -12, -0.8], [1.4, 14, -4, 1.2], [2.2, -12, 2, -0.4]]) gear(g, TX.mech, r, x, 1.5, z, sp, null, { ground: groundHeight(x, z, 'mechanical') })
     // the tower itself: a bronze drum with a waterfall running its west face
     const tower = mesh(new THREE.CylinderGeometry(7.5, 9, 34, 18), mat(TX.mech, { metalness: 0.45, roughness: 0.5 }), 2, 17, 34, g)
     tower.userData.noPick = true
     forgeBounce(tower) // the drum under the forge-breath (item 13)
     forgeLamp(g, 'mechanical')
     forgeSparksPool(g, 'mechanical', 16)
-    gear(g, TX.mech, 3.4, 2, 9, 24.6, 0.22)
-    gear(g, TX.mech, 2.2, 6.6, 12.5, 25.4, -0.34)
+    gear(g, TX.mech, 3.4, 2, 9, 24.6, 0.22, null, { z: 25.55 })
+    gear(g, TX.mech, 2.2, 6.6, 12.5, 25.4, -0.34, null, { z: 25.7 })
     const fall = mesh(new THREE.PlaneGeometry(4, 16), new THREE.MeshStandardMaterial({ map: TX.sea, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), -5.4, 12, 27.5, g)
     fall.rotation.y = -0.5; fall.userData.fall = true
     // the linking book on its bronze pedestal — the way home
@@ -1233,9 +1343,9 @@ const BUILDERS = {
     forgeBounce(wC)
     forgeLamp(g, 'mechWalk')
     forgeSparksPool(g, 'mechWalk', 12)
-    gear(g, TX.mech, 3.2, -4.2, 5.5, 8.4, 0.3)
-    gear(g, TX.mech, 1.8, -1.2, 8.4, 8.8, -0.53)
-    gear(g, TX.mech, 2.4, 4.8, 3.4, 8.6, 0.4)
+    gear(g, TX.mech, 3.2, -4.2, 5.5, 8.4, 0.3, null, { z: 9.7 })
+    gear(g, TX.mech, 1.8, -1.2, 8.4, 8.8, -0.53, null, { z: 9.7 })
+    gear(g, TX.mech, 2.4, 4.8, 3.4, 8.6, 0.4, null, { z: 9.7 })
     // the cage, riding its rails: hangs high until the call lever brings it down
     const cage = new THREE.Group()
     for (const cx of [-0.9, 0.9]) for (const cz of [-0.9, 0.9]) mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2), mat(TX.brass, { metalness: 0.7 }), cx, 1.1, cz, cage)
@@ -1275,8 +1385,8 @@ const BUILDERS = {
     mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.1, 14), mat(TX.brass, { metalness: 0.7 }), 0, 2.25, -6.4, g).userData.noPick = true
     // rails dropping away, and the gear wall sliding past as the cage climbs
     for (const rz of [12, 18, 26]) for (const rx of [-1.6, 1.6]) mesh(new THREE.BoxGeometry(0.14, 30, 0.14), mat(TX.brass, { metalness: 0.6 }), rx, 4, rz - 6.4, g).userData.noPick = true
-    gear(g, TX.mech, 2.6, -3.6, 2.6, 5.6, 0.6)
-    gear(g, TX.mech, 1.6, 3.2, 5.5, 7.6, -0.9)
+    gear(g, TX.mech, 2.6, -3.6, 2.6, 5.6, 0.6, null, { column: 0 })
+    gear(g, TX.mech, 1.6, 3.2, 5.5, 7.6, -0.9, null, { column: 0 })
     forgeLamp(g, 'mechCar')
     forgeSparksPool(g, 'mechCar', 10)
     const pull = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4), mat(TX.iron, { metalness: 0.6 }), 0, 1.2, 1.2, g)
