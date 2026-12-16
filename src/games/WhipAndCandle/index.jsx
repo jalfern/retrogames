@@ -143,6 +143,13 @@ const WhipAndCandleGame = () => {
                     flash = 5
                     say('THE CLOCK PAYS OUT', '#f8d070')
                     if (audible) playSfx('clockclear')
+                } else if (e.t === 'orb') {
+                    // the payout arms the quiver — five blessed volleys until
+                    // the throne. Steel, never sand-gold: the accent law.
+                    burst(s.player.x, s.player.y - 16, '#c8c8d8', 14)
+                    burst(s.player.x, s.player.y - 16, '#f8f8f8', 8)
+                    say('THE QUIVER IS BLESSED', '#c8c8d8')
+                    if (audible) playSfx('orbget')
                 } else if (e.t === 'clockexpire') {
                     // the room clock dies: the door spits you out, no payout
                     say('THE CLOCK DIES', '#8888a8')
@@ -212,7 +219,7 @@ const WhipAndCandleGame = () => {
                 } else if (e.t === 'throw') {
                     if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'throw')
                 } else if (e.t === 'dagger') {
-                    if (audible) playSfx('dagger')
+                    if (audible) playSfx(e.triple ? 'dagger3' : 'dagger')
                 } else if (e.t === 'axegone') {
                     if (audible) playSfx('axegone')
                 } else if (e.t === 'stair') {
@@ -442,7 +449,7 @@ const WhipAndCandleGame = () => {
                         knightX: Math.round(s.knight.x), knightHp: s.knight.hp,
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
-                        niche: s.niche.alive, glass: s.glass, slowT: s.slowT,
+                        niche: s.niche.alive, glass: s.glass, orb: s.orb, slowT: s.slowT,
                         bossHp: s.boss.hp, bossPhase: s.boss.phase,
                         bossState: s.boss.state, bossX: Math.round(s.boss.x),
                         hash: stateHash(s),
@@ -482,7 +489,7 @@ const WhipAndCandleGame = () => {
                     knightX: Math.round(gs.knight.x), knightHp: gs.knight.hp,
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
-                    niche: gs.niche.alive, glass: gs.glass, slowT: gs.slowT,
+                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, slowT: gs.slowT,
                     bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
                     bossState: gs.boss.state, bossX: Math.round(gs.boss.x),
                     hash: stateHash(gs),

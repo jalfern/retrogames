@@ -59,6 +59,14 @@ export const SFX = {
         { k: 'tone', f: 2093, d: 0.04, w: 'square', v: 0.03 },
         { k: 'noise', d: 0.03, v: 0.04 },
     ],
+    // the blessed quiver looses a volley: the same shing snapped three —
+    // three steel voices at once, a hair brighter than the single throw
+    dagger3: [
+        { k: 'sweep', f0: 1400, f1: 2600, d: 0.07, w: 'triangle', v: 0.05 },
+        { k: 'tone', f: 2093, d: 0.04, w: 'square', v: 0.03 },
+        { k: 'tone', f: 2637, d: 0.05, w: 'triangle', v: 0.035 },
+        { k: 'noise', d: 0.04, v: 0.05 },
+    ],
     // the axe lands: a steel clink
     axegone: [
         { k: 'tone', f: 1240, d: 0.04, w: 'square', v: 0.06 },
@@ -166,6 +174,14 @@ export const SFX = {
         { k: 'tone', f: 1047, d: 0.09, w: 'square', v: 0.07 },
         { k: 'tone', f: 1319, d: 0.09, w: 'square', v: 0.07 },
         { k: 'tone', f: 1568, d: 0.16, w: 'square', v: 0.08 },
+    ],
+    // the quiver blessed: a bright steel chime — the payout made audible,
+    // higher and cleaner than the fanfare, because what it arms is steel
+    orbget: [
+        { k: 'tone', f: 1568, d: 0.07, w: 'triangle', v: 0.07 },
+        { k: 'tone', f: 2093, d: 0.07, w: 'triangle', v: 0.06 },
+        { k: 'tone', f: 2637, d: 0.14, w: 'square', v: 0.05 },
+        { k: 'noise', d: 0.03, v: 0.03 },
     ],
     // the room clock dies: a low slam, and the door spits you out
     clockexpire: [
