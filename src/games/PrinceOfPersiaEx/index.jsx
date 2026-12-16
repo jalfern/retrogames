@@ -6,6 +6,7 @@ import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { makeGame, step, cloneGame, clockText, stateHash, CFG } from './sim.js'
+import { LEVEL_COUNT } from './levels.js'
 import { makeAnim, stepAnim, makeGuardAnim, stepGuardAnim } from './anim.js'
 import { makeDemo, demoInput } from './planner.js'
 import { drawScene, VW, VH, fitAttractFont } from './art.js'
@@ -15,9 +16,14 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, WATCH_ATTRACT
 
 const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.search)
 
+// stage 5 slice 1: the court count in words — the attract tagline and the
+// finale card read the run's length from the registry, never a guess
+const COURT_WORDS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN',
+    'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN']
+
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'ELEVEN COURTS — ONE HOUR, NO LIVES',
+    `${COURT_WORDS[LEVEL_COUNT]} COURTS — ONE HOUR, NO LIVES`,
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
     'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
@@ -28,6 +34,7 @@ const ATTRACT_MSGS = [
     "THE CHOMPER'S JAWS SNAP ON A SCHEDULE — CROSS ON THE UP WINDOW",
     'A PLANK THAT WOBBLES UNDER YOU WILL OPEN — KEEP WALKING',
     'THE MOUSE NEVER LEAVES THE DROP-BUTTON — THE DOOR WAITS ON IT',
+    'THE VIZIER STANDS BETWEEN YOU AND THE LAST DOOR — HIS FALL OPENS IT',
     'PRESS ANY KEY TO START',
 ]
 
@@ -344,16 +351,19 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillText('THE HOUR KEEPS RUNNING', VW / 2, VH / 2 + 4)
             } else if (g.status === 'won') {
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'
-                ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
+                ctx.fillRect(VW / 2 - 260, VH / 2 - 62, 520, 124)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('ALL ELEVEN COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
+                // stage 5 slice 1: the finale names the fall — the door
+                // answered only the vizier's death, so the card says it
+                ctx.fillText('JAFFAR HAS FALLEN', VW / 2, VH / 2 - 30)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
-                ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)
+                ctx.fillText(`ALL ${COURT_WORDS[LEVEL_COUNT]} COURTS ARE CLEARED`, VW / 2, VH / 2 - 8)
+                ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 12)
                 ctx.font = '11px monospace'
                 ctx.fillStyle = '#8a8ab0'
-                ctx.fillText('PRESS R OR TAP TO RUN AGAIN', VW / 2, VH / 2 + 32)
+                ctx.fillText('PRESS R OR TAP TO RUN AGAIN', VW / 2, VH / 2 + 36)
             } else if (g.status === 'lost') {
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'
                 ctx.fillRect(VW / 2 - 220, VH / 2 - 44, 440, 88)
@@ -498,6 +508,22 @@ const PrinceOfPersiaExGame = () => {
             actions: [
                 { label: 'skip court', run: () => { g.status = 'clear'; g.statusT = 60 } },
                 { label: 'win', run: () => { g.status = 'won' } },
+                {
+                    // stage 5 slice 1: the vizier's fall for QA — the throne
+                    // room's door answers only his death, and the harness
+                    // needs a way to test the open door without the whole duel
+                    label: 'vizier down',
+                    run: () => {
+                        for (const gd of g.guards) {
+                            if (gd.boss && !gd.dead) {
+                                gd.dead = true
+                                gd.state = 'dead'
+                                gd.hp = 0
+                                g.events.push({ type: 'guardDown', boss: true })
+                            }
+                        }
+                    },
+                },
                 { label: 'hurt', run: () => { g.p.hp = Math.max(1, g.p.hp - 1); g.p.hurtT = 26 } },
                 {
                     label: 'prognosis',

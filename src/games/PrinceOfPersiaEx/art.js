@@ -44,6 +44,15 @@ const PAL = {
     armor: '#50506e', armorShade: '#383850', armorDark: '#2a2a40',
     helm: '#62627e', helmDark: '#44445c',
     guardCloth: '#3c3450',
+    // the vizier (stage 5 slice 1 of #7243): ink over gold — the throne
+    // room's own colors worn against the prince's white and crimson. No
+    // iron: the harness is a robe, the helm a tall hat, and the only metal
+    // is the trim.
+    robe: '#241436', robeShade: '#1a0e28', robeDark: '#120a1c',
+    trim: '#c8a038', trimDark: '#8a6c20',
+    hat: '#1c1030', hatBand: '#c8a038',
+    beard: '#b8b4c8',
+    bladeGold: '#e8d8a0',
     blade: '#d8e0f0', bladeDark: '#9aa4bc',
     shieldFace: '#5c4c30', shieldRim: '#8a7448',
     hud: '#e8d060', hudDim: '#8a8ab0',
@@ -1004,6 +1013,14 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.scale(ga.facing >= 0 ? 1 : -1, 1)
 
     const flash = gd.hurtT > 16 && !gd.dead
+    // stage 5 slice 1: the vizier wears the throne room's own colors — the
+    // same skeleton, but no iron, no helm and no shield (ART.md Rule 3: the
+    // finale must read apart from the tutorial at a glance)
+    if (gd.boss) {
+        drawVizierAt(ctx, gd, ga, flash)
+        ctx.restore()
+        return
+    }
     const armor = flash ? '#9a9ec2' : PAL.armor
     const armorSh = flash ? '#7c80a4' : PAL.armorShade
     const cloth = flash ? '#6a6488' : PAL.guardCloth
@@ -1099,6 +1116,109 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, 6.283); ctx.fill()
 
     ctx.restore()
+}
+
+// stage 5 slice 1 of #7243: the vizier — the guard's skeleton in the throne
+// room's own colors. Ink robe where the guard wears iron, the tall hat where
+// the helm sits, the grey beard under the face, gold trim as his only metal,
+// and no round shield: the far arm is an empty sleeve — he fights one-handed,
+// and the silhouette reads apart from any post guard at a glance (ART.md
+// Rule 3's sameness test: the finale is not the tutorial). The caller owns
+// the save/translate/scale and the restore; this draws the body only.
+function drawVizierAt(ctx, gd, ga, flash) {
+    const pose = ga.pose
+    const sk = skeleton(pose)
+
+    const robe = flash ? '#4a3468' : PAL.robe
+    const robeSh = flash ? '#38264e' : PAL.robeShade
+    const trim = flash ? '#e8d070' : PAL.trim
+
+    // far limbs first, in shadow — the empty sleeve, no shield on it
+    limbPath(ctx, sk.chest, sk.elbR, 5, robeSh)
+    limbPath(ctx, sk.elbR, sk.handR, 4.2, robeSh)
+    // the robe covers the legs — ink to the boot, no iron
+    limbPath(ctx, sk.hip, sk.knR, 6.4, robeSh)
+    limbPath(ctx, sk.knR, sk.footR, 5, PAL.robeDark)
+
+    // torso: the robe — a wider stroke than the guard's harness, no breast
+    // plate; the gold trim is the lit band across the chest
+    limbPath(ctx, sk.hip, sk.chest, 13, robe)
+    // the robe skirt: longer than the guard's — it falls past the knee
+    ctx.fillStyle = robe
+    ctx.beginPath()
+    ctx.moveTo(sk.hip.x - 7, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 7, sk.hip.y - 2)
+    ctx.lineTo(sk.hip.x + 10.5, sk.hip.y + 13)
+    ctx.lineTo(sk.hip.x - 10.5, sk.hip.y + 13)
+    ctx.closePath(); ctx.fill()
+    // trim band + the belt's gold clasp
+    limbPath(ctx, { x: sk.chest.x - 3, y: sk.chest.y + 1 }, { x: sk.chest.x + 4, y: sk.chest.y + 6 }, 5, trim)
+    ctx.fillStyle = PAL.trimDark
+    ctx.fillRect(sk.hip.x - 8, sk.hip.y - 4, 16, 4.5)
+    ctx.fillStyle = trim
+    ctx.fillRect(sk.hip.x - 2, sk.hip.y - 4.5, 4, 5.5)
+
+    // near leg — robe over it, the boot barely showing
+    limbPath(ctx, sk.hip, sk.knL, 6.8, robe)
+    limbPath(ctx, sk.knL, sk.footL, 5.4, PAL.robeDark)
+    ctx.fillStyle = PAL.robeDark
+    ctx.beginPath(); ctx.ellipse(sk.footL.x + 3, sk.footL.y + 1, 5.4, 2.7, 0, 0, 6.283); ctx.fill()
+
+    // head: the face — skin, the grey beard over the jaw, one dark eye
+    ctx.fillStyle = flash ? '#e8c8a8' : PAL.skin
+    ctx.beginPath(); ctx.arc(sk.head.x, sk.head.y, 6.2, 0, 6.283); ctx.fill()
+    ctx.fillStyle = flash ? '#d8d4e8' : PAL.beard
+    ctx.beginPath()
+    ctx.moveTo(sk.head.x - 5.6, sk.head.y + 0.5)
+    ctx.quadraticCurveTo(sk.head.x, sk.head.y + 9.5, sk.head.x + 5.6, sk.head.y + 0.5)
+    ctx.lineTo(sk.head.x + 4.6, sk.head.y - 1.5)
+    ctx.quadraticCurveTo(sk.head.x, sk.head.y + 3.5, sk.head.x - 4.6, sk.head.y - 1.5)
+    ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#14141f'
+    ctx.fillRect(sk.head.x + 1.2, sk.head.y - 1.6, 4.2, 1.6)
+    // the tall hat: a tapered cylinder with the gold band at the brow
+    ctx.fillStyle = flash ? '#3a2458' : PAL.hat
+    ctx.beginPath()
+    ctx.moveTo(sk.head.x - 5.4, sk.head.y - 3.4)
+    ctx.lineTo(sk.head.x - 4.2, sk.head.y - 15.5)
+    ctx.lineTo(sk.head.x + 4.2, sk.head.y - 15.5)
+    ctx.lineTo(sk.head.x + 5.4, sk.head.y - 3.4)
+    ctx.closePath(); ctx.fill()
+    ctx.fillStyle = PAL.hatBand
+    ctx.fillRect(sk.head.x - 5.6, sk.head.y - 5.2, 11.2, 2.2)
+
+    // near arm over the torso — the sword arm, in the sleeve
+    limbPath(ctx, sk.chest, sk.elbL, 5.4, robe)
+    limbPath(ctx, sk.elbL, sk.handL, 4.4, robe)
+
+    // the scimitar: the same trajectory the pose tables carry, but the blade
+    // is gold-tempered and the crossguard gold — his metal, not the iron
+    const a2 = pose.shL + pose.elL
+    const dx = Math.sin(a2)
+    const dy = Math.cos(a2)
+    const px = Math.cos(a2)
+    const py = -Math.sin(a2)
+    const hx = sk.handL.x
+    const hy = sk.handL.y
+    ctx.strokeStyle = PAL.trimDark
+    ctx.lineWidth = 2.6
+    ctx.beginPath(); ctx.moveTo(hx - px * 4, hy - py * 4); ctx.lineTo(hx + px * 4, hy + py * 4); ctx.stroke()
+    ctx.strokeStyle = flash ? '#ffffff' : PAL.bladeGold
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(hx + dx * 2, hy + dy * 2)
+    ctx.quadraticCurveTo(hx + dx * 13 + px * 2.5, hy + dy * 13 + py * 2.5, hx + dx * 25, hy + dy * 25)
+    ctx.stroke()
+    if (ga.clip === 'guardWind' && gd.windMax - gd.windT >= 8 && !gd.dead) {
+        // the held beat: the tip catches the torch light
+        const gx = hx + dx * 25
+        const gy = hy + dy * 25
+        ctx.fillStyle = 'rgba(255,240,200,0.85)'
+        ctx.beginPath(); ctx.arc(gx, gy, 1.8, 0, 6.283); ctx.fill()
+        ctx.strokeStyle = 'rgba(255,240,200,0.35)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.arc(gx, gy, 4.4, 0, 6.283); ctx.stroke()
+    }
 }
 
 // ---- stage 4 slice 2 of #7243: the shadow of the lair -------------------------

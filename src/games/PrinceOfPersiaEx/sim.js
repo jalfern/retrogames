@@ -54,6 +54,19 @@ export const CFG = {
     GUARD_COOL: 44,
     GUARD_PATROL: 4,       // tiles of beat either side of the post
     PARRY_STUN: 28,
+    // ---- stage 5 slice 1 of #7243: the vizier --------------------------------
+    // The rebuild's numbers, tick for tick (its jaffar: speed 1.7, windT 13,
+    // coolT 24 — and six hearts, the most any guard carries). The hit window
+    // is EX's own adaptation: the rebuild's offsets (13/19) assume its 18-tick
+    // wind and would leave the vizier's 13-tick fuse no window at all, so EX
+    // keeps the guard's five-tick tail — lunge ticks 8..12 — on the shorter
+    // fuse, as it widened the 1989 hop window for its own jump.
+    JAFFAR_HP: 6,
+    JAFFAR_WALK: 1.7,
+    JAFFAR_WIND: 13,
+    JAFFAR_HIT0: 8,
+    JAFFAR_HIT1: 14,
+    JAFFAR_COOL: 24,
     // stage 4 slice 4 of #7243: the gallery's etiquette — the escort's
     // standoff, GUARD_REACH + GUARD_ESCORT past the prince (~24 px beyond the
     // duelist's reach): the second guard walks to it and waits its turn,
@@ -163,18 +176,32 @@ export function makeGame(levelIndex = 0, opts = {}) {
         // stage 2b: the guard post. A guard is patrol-bound to its post, sees
         // the prince along its own floor, winds up before it swings (the
         // telegraph is the whole lesson) and dies in GUARD_HP strikes.
-        guards: level.guards.map((s) => ({
-            x: s.c * CFG.TILE + CFG.TILE / 2,
-            y: (s.r + 1) * CFG.TILE,
-            homeC: s.c,
-            room: Math.floor(s.c / ROOM_W),   // the room the guard owns (slice 2)
-            dir: -1,
-            facing: -1,
-            state: 'patrol',          // patrol|alert|escort|wind|cool|stunned|dead
-            windT: 0, coolT: 0, stunT: 0, hurtT: 0,
-            hp: CFG.GUARD_HP,
-            dead: false,
-        })),
+        // stage 5 slice 1: the vizier carries the rebuild's own numbers —
+        // six hearts, the 13-tick telegraph, the 24-tick cool, the 1.7 pace —
+        // while the post guards keep the standing constants (per-guard so the
+        // step reads one code path for both).
+        guards: level.guards.map((s) => {
+            const boss = !!s.boss
+            return {
+                x: s.c * CFG.TILE + CFG.TILE / 2,
+                y: (s.r + 1) * CFG.TILE,
+                homeC: s.c,
+                room: Math.floor(s.c / ROOM_W),   // the room the guard owns (slice 2)
+                dir: -1,
+                facing: -1,
+                state: 'patrol',          // patrol|alert|escort|wind|cool|stunned|dead
+                windT: 0, coolT: 0, stunT: 0, hurtT: 0,
+                hp: boss ? CFG.JAFFAR_HP : CFG.GUARD_HP,
+                dead: false,
+                boss,
+                type: s.type || 'green',
+                walk: boss ? CFG.JAFFAR_WALK : CFG.GUARD_WALK,
+                windMax: boss ? CFG.JAFFAR_WIND : CFG.GUARD_WIND,
+                hit0: boss ? CFG.JAFFAR_HIT0 : CFG.GUARD_HIT0,
+                hit1: boss ? CFG.JAFFAR_HIT1 : CFG.GUARD_HIT1,
+                coolMax: boss ? CFG.JAFFAR_COOL : CFG.GUARD_COOL,
+            }
+        }),
         // stage 4 slice 2: the shadow of the lair. It seeps in at its glyph,
         // re-enacts the prince's movement inputs SHADOW_DELAY ticks late
         // (hist is the replay buffer — reset on every load, deaths included)
@@ -751,7 +778,7 @@ function stepGuard(g, gd, duelist) {
             const roomHi = (gd.room + 1) * ROOM_W * CFG.TILE - CFG.TILE / 2
             const lo = Math.max((gd.homeC - CFG.GUARD_PATROL) * CFG.TILE + CFG.TILE / 2, roomLo)
             const hi = Math.min((gd.homeC + CFG.GUARD_PATROL) * CFG.TILE + CFG.TILE / 2, roomHi)
-            let nx = gd.x + gd.dir * CFG.GUARD_WALK
+            let nx = gd.x + gd.dir * gd.walk
             if (nx < lo) { nx = lo; gd.dir = 1 }
             else if (nx > hi) { nx = hi; gd.dir = -1 }
             if (guardWalk(g, gd, nx)) gd.dir = -gd.dir
@@ -770,7 +797,7 @@ function stepGuard(g, gd, duelist) {
             gd.facing = sign(dx) || gd.facing
             const standoff = CFG.GUARD_REACH + CFG.GUARD_ESCORT
             if (Math.abs(dx) > standoff) {
-                const nx = gd.x + gd.facing * CFG.GUARD_WALK
+                const nx = gd.x + gd.facing * gd.walk
                 if (!guardWalk(g, gd, nx)) gd.x = nx
             }
             break
@@ -784,14 +811,15 @@ function stepGuard(g, gd, duelist) {
             if (duelist && gd !== duelist) { gd.state = 'escort'; g.events.push({ type: 'guardEscort' }); break }
             gd.facing = sign(dx) || gd.facing
             if (Math.abs(dx) <= CFG.GUARD_REACH) {
-                // the wind-up: 18 readable ticks before the blade arrives
+                // the wind-up: a readable telegraph before the blade arrives —
+                // the guard's 18 ticks, the vizier's 13 (stage 5 slice 1)
                 gd.state = 'wind'
-                gd.windT = CFG.GUARD_WIND
-                g.events.push({ type: 'guardWind' })
+                gd.windT = gd.windMax
+                g.events.push({ type: 'guardWind', boss: gd.boss })
                 break
             }
             if (Math.abs(dx) > CFG.GUARD_REACH - 14) {
-                const nx = gd.x + gd.facing * CFG.GUARD_WALK
+                const nx = gd.x + gd.facing * gd.walk
                 if (!guardWalk(g, gd, nx)) gd.x = nx
             }
             break
@@ -802,8 +830,8 @@ function stepGuard(g, gd, duelist) {
             gd.facing = sign(dx) || gd.facing
             gd.windT--
             if (gd.windT > 0 &&
-                gd.windT <= CFG.GUARD_WIND - CFG.GUARD_HIT0 &&
-                gd.windT >= CFG.GUARD_WIND - CFG.GUARD_HIT1 &&
+                gd.windT <= gd.windMax - gd.hit0 &&
+                gd.windT >= gd.windMax - gd.hit1 &&
                 Math.abs(dx) <= CFG.GUARD_REACH - 4 &&
                 Math.abs(p.y - gd.y) < CFG.TILE && p.state !== 'hang') {
                 if (p.block && p.onGround) {
@@ -825,7 +853,7 @@ function stepGuard(g, gd, duelist) {
         }
         case 'cool': {
             gd.coolT++
-            if (gd.coolT >= CFG.GUARD_COOL) {
+            if (gd.coolT >= gd.coolMax) {
                 gd.coolT = 0
                 // the wake answers the etiquette: the duelist takes the field
                 // again, anyone else escorts (stage 4 slice 4)
@@ -1000,7 +1028,7 @@ function strikeHits(g) {
         if (gd.hp <= 0) {
             gd.dead = true
             gd.state = 'dead'
-            g.events.push({ type: 'guardDown' })
+            g.events.push({ type: 'guardDown', boss: gd.boss })
         }
         return
     }
@@ -1235,11 +1263,13 @@ export function step(g, inp = {}) {
     stepShadow(g, inp)
 
     // the exit door: reach it on foot and the court is cleared — in the lair
-    // the door answers only the merged prince (stage 4 slice 2), and in a
-    // button court it answers only a gate at GATE_OPEN or more (stage 4 slice
-    // 3; the drop-button court keeps the same barred-door law, stage 4 slice
-    // 4): the story beat is the mechanic, not decoration, in all of them
+    // the door answers only the merged prince (stage 4 slice 2), in a button
+    // court it answers only a gate at GATE_OPEN or more (stage 4 slice 3; the
+    // drop-button court keeps the same barred-door law, stage 4 slice 4), and
+    // in the throne room it answers only the vizier's fall (stage 5 slice 1):
+    // the story beat is the mechanic, not decoration, in all of them
     if (g.status === 'play' && p.state !== 'dying' && !(g.level.merge && !g.merged) &&
+        !(g.level.boss && g.guards.some((gd) => gd.boss && !gd.dead)) &&
         ((!g.level.button && !g.level.dropButton) || g.gateOpen >= CFG.GATE_OPEN)) {
         const ec = g.level.exit.c
         const er = g.level.exit.r

@@ -1,6 +1,6 @@
 // popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1, 2a, 2b,
-// 3-slice-1, 3-slice-2, 3-slice-3, 4-slice-1, 4-slice-2, 4-slice-3 and
-// 4-slice-4 of #7243).
+// 3-slice-1, 3-slice-2, 3-slice-3, 4-slice-1, 4-slice-2, 4-slice-3,
+// 4-slice-4 and 5-slice-1 of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
@@ -55,14 +55,15 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('eleven courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR, PRINCESS\'S MOUSE, CHOMPER\'S WALK, GUARDS\' GALLERY, NO-ESCAPE COURT',
-        LEVEL_COUNT === 11 && LEVELS[0].name === 'THE NIGHT COURT' &&
+    ok('twelve courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR, PRINCESS\'S MOUSE, CHOMPER\'S WALK, GUARDS\' GALLERY, NO-ESCAPE COURT, THRONE ROOM',
+        LEVEL_COUNT === 12 && LEVELS[0].name === 'THE NIGHT COURT' &&
         LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST' &&
         LEVELS[3].name === 'THE HALL OF GLASS' &&
         LEVELS[4].name === 'THE SPIKE WALK' && LEVELS[5].name === 'THE BROKEN SPAN' &&
         LEVELS[6].name === "THE SHADOW'S LAIR" &&
         LEVELS[7].name === "THE PRINCESS'S MOUSE" && LEVELS[8].name === "THE CHOMPER'S WALK" &&
-        LEVELS[9].name === "THE GUARDS' GALLERY" && LEVELS[10].name === 'THE NO-ESCAPE COURT')
+        LEVELS[9].name === "THE GUARDS' GALLERY" && LEVELS[10].name === 'THE NO-ESCAPE COURT' &&
+        LEVELS[11].name === 'THE THRONE ROOM')
     ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
         LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
     // the guard glyph obeys the same floor law as P and E — a guard with no
@@ -325,7 +326,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: all eleven courts on one clock, through the advances, to
+    // the whole run: all twelve courts on one clock, through the advances, to
     // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
@@ -341,8 +342,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         return { c, t, visited }
     }
     const r1 = runChain()
-    ok('all eleven courts fall to the brain on one clock',
-        r1.c.status === 'won' && r1.visited.length === 11, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
+    ok('all twelve courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 12, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health, the big flasks carried through the advances',
         r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
@@ -1010,7 +1011,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     // knows only guards, and no code path damages the shadow but its phantom
     // poison — the law is structural.
     ok("the lair is the seventh court, flagged for the merge",
-        LEVEL_COUNT === 11 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
+        LEVEL_COUNT === 12 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
         LEVELS[6].merge === true && LEVELS[6].shadowStart !== null)
     let shaftThrew = false
     try { parse({ name: 'BAD', merge: true, rows: ['.', '.S...................', '##########.#########'] }) } catch { shaftThrew = true }
@@ -1657,6 +1658,216 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
             g2.status === 'clear' && t10 < 60 * 60 && !hasEv(g2, 'restart') &&
             g2.p.hp === g2.p.maxHP && g2.traps.every((t) => !t.open) &&
             g2.mouse.onButton && g2.mouse.holds === 'd' && g2.gateOpen >= CFG.GATE_OPEN)
+    }
+}
+
+// ---- 13. the vizier and the throne room: stage 5 slice 1 of #7243 --------
+{
+    const THRONE = 11
+    const t = LEVELS[THRONE]
+
+    // the court itself: twelfth, named, flagged — the boss flag is the
+    // glyph's, and only the throne room's carries one
+    ok('the twelfth court is the throne room',
+        LEVEL_COUNT === 12 && t.name === 'THE THRONE ROOM' && t.boss === true)
+    ok('the boss flag is the glyph\'s, and only the throne room\'s',
+        LEVELS.every((lv) => lv.boss === lv.guards.some((g) => g.boss)) &&
+        t.guards.filter((g) => g.boss).length === 1)
+    ok('the throne room is two rooms, the vizier in the door\'s',
+        t.W === 2 * ROOM_W && t.nRooms === 2 &&
+        Math.floor(t.guards.find((g) => g.boss).c / ROOM_W) === Math.floor(t.exit.c / ROOM_W))
+    ok('the red flask stands before the doorway — the court\'s slack',
+        t.pots.length === 1 && t.pots[0].type === 'r' && t.pots[0].c < t.exit.c)
+    ok('the throne room is dressed — three torches, two banners',
+        t.torches.length === 3 && t.banners.length === 2)
+
+    // the parse laws, each broken on purpose — the throne room's shape is
+    // law (the lair's flat-floor law, grown into the boss court), and the
+    // grammar fails loudly, as ever
+    let threw = false
+    try { parse({ name: 'TWO', rows: ['.', '.P...J' + '.'.repeat(7) + 'J' + '.'.repeat(4) + 'E.', '####################'] }) } catch { threw = true }
+    ok('two viziers in one court do not parse', threw)
+    threw = false
+    try { parse({ name: 'STRAY', rows: ['.', '.P..J' + '.'.repeat(33) + 'E.', '########################################'] }) } catch { threw = true }
+    ok('a vizier outside the door\'s room does not parse', threw)
+    threw = false
+    try { parse({ name: 'LEDGE', rows: ['.', '.P' + '.'.repeat(23) + '#' + '..J' + '.'.repeat(9) + 'E.', '########################################'] }) } catch { threw = true }
+    ok('a ledge on the vizier\'s walk row does not parse', threw)
+    threw = false
+    try { parse({ name: 'SHAFT', rows: ['.', '.P' + '.'.repeat(26) + 'J' + '.'.repeat(9) + 'E.', '#'.repeat(30) + '.' + '#'.repeat(9)] }) } catch { threw = true }
+    ok('a shaft in the throne room floor does not parse', threw)
+
+    // Jaffar's numbers: the shelf rebuild's own, the hit window adapted to
+    // this engine's windT guard — the window must open after the swing
+    // starts and still close inside it (the rebuild's 13/19 offsets would
+    // leave no window at all under `windT > 0`)
+    const ja = makeGame(THRONE).guards.find((gd) => gd.boss)
+    ok('Jaffar carries the vizier of the rebuild\'s health and pace',
+        ja.hp === 6 && CFG.JAFFAR_HP === 6 && ja.walk === CFG.JAFFAR_WALK && CFG.JAFFAR_WALK === 1.7)
+    ok('the vizier telegraphs on 13 and swings on tick 8',
+        ja.windMax === CFG.JAFFAR_WIND && CFG.JAFFAR_WIND === 13 &&
+        ja.hit0 === CFG.JAFFAR_HIT0 && CFG.JAFFAR_HIT0 === 8 &&
+        ja.hit1 === CFG.JAFFAR_HIT1 && CFG.JAFFAR_HIT1 === 14)
+    ok('Jaffar recovers on 24 — quicker than the post guards\' 44',
+        ja.coolMax === CFG.JAFFAR_COOL && CFG.JAFFAR_COOL === 24 && CFG.JAFFAR_COOL < CFG.GUARD_COOL)
+    ok('the vizier is typed and bossed', ja.type === 'jaffar' && ja.boss === true)
+    // the window's shape: five ticks, as the guards' — windMax - hit0 down
+    // to windMax - hit1, clamped by windT > 0
+    const windowTicks = (w, h0, h1) => {
+        let n = 0
+        for (let wT = w; wT > 0; wT--) if (wT <= w - h0 && wT >= w - h1) n++
+        return n
+    }
+    ok('the vizier\'s window is five ticks wide, like the guards\'',
+        windowTicks(ja.windMax, ja.hit0, ja.hit1) === 5 &&
+        windowTicks(CFG.GUARD_WIND, CFG.GUARD_HIT0, CFG.GUARD_HIT1) === 5)
+    ok('the window opens inside the swing — after the first tick, before the last',
+        ja.windMax - ja.hit0 > 0 && ja.windMax - ja.hit0 < ja.windMax)
+
+    // the telegraph: sight wakes the vizier, and the blade lands
+    // JAFFAR_HIT0 ticks into the wind-up — the lesson at the vizier's pace
+    {
+        const g = makeGame(THRONE)
+        const gd = g.guards.find((q) => q.boss)
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        clearEv(g)
+        let alertAt = -1, windAt = -1, hitAt = -1, bossWind = false
+        for (let i = 0; i < 200 && hitAt < 0; i++) {
+            step(g, {})
+            for (const e of g.events) {
+                if (e.type === 'guardAlert' && alertAt < 0) alertAt = i
+                if (e.type === 'guardWind') { if (windAt < 0) windAt = i; if (e.boss === true) bossWind = true }
+                if (e.type === 'hurt' && hitAt < 0) hitAt = i
+            }
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('sight wakes the vizier', alertAt >= 0 && alertAt <= 2, `alertAt=${alertAt}`)
+        ok('the wind telegraphs before the blade — eight ticks, the vizier\'s own',
+            windAt >= 0 && hitAt - windAt >= CFG.JAFFAR_HIT0, `windAt=${windAt} hitAt=${hitAt}`)
+        ok('the wind event says boss', bossWind)
+        ok('the blade costs the prince a heart', g.p.hp === CFG.startHP - 1, `hp=${g.p.hp}`)
+    }
+
+    // the riposte: the same scripted duel hand — parry every wind-up,
+    // riposte every stun that can hold the whole swing, close the floor
+    // between openings — puts the vizier down at full health. Six hearts at
+    // the vizier's pace: the lesson is longer, the grammar identical. The
+    // gate is the planner's own: the swing owns the body for STRIKE_DUR ticks
+    // and a guard that wakes in reach re-opens its window hit0 ticks after
+    // the wake, so an opening must have STRIKE_DUR + 1 - hit0 ticks left —
+    // 17 for the vizier's 8-tick window lead. The reel out-runs the
+    // accelerating prince, so the first stun is often answered with Block
+    // alone and the cut lands on a later opening — the brain's patient
+    // grammar, pinned here by hand.
+    {
+        const g = makeGame(THRONE)
+        const gd = g.guards.find((q) => q.boss)
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        let strikeCD = 0
+        let vizierDown = false, bossFall = false
+        for (let i = 0; i < 3000 && !vizierDown; i++) {
+            const p = g.p
+            const inp = {}
+            if (strikeCD > 0) strikeCD--
+            const dx = gd.x - p.x
+            const adx = Math.abs(dx)
+            if (gd.state === 'wind') {
+                inp.up = true                                   // parry the telegraph
+            } else if (gd.state === 'stunned') {
+                if (strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4 &&
+                    gd.stunT >= CFG.STRIKE_DUR + 1 - gd.hit0) {
+                    inp.strike = true                           // riposte the stun
+                    strikeCD = 30
+                } else if (adx > 30) {
+                    inp.right = dx > 0                           // the reel runs; close it
+                }
+            } else if (adx > CFG.GUARD_REACH - 10) {
+                inp.right = dx > 0                               // stand just outside trigger
+            }
+            step(g, inp)
+            for (const e of g.events) if (e.type === 'guardDown') { vizierDown = true; if (e.boss === true) bossFall = true }
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('the vizier falls to steel alone — six cuts', vizierDown && gd.dead && gd.hp === 0,
+            `dead=${gd.dead} hp=${gd.hp}`)
+        ok('the fall is announced as the boss', bossFall)
+        ok('the scripted duel ends at full health', g.p.hp === CFG.startHP, `hp=${g.p.hp}`)
+    }
+
+    // the boss gate: the throne door answers only the vizier's fall — the
+    // lair's barred-door law, grown into the boss
+    {
+        const g = makeGame(THRONE)
+        g.p.x = g.level.exit.c * T + T / 2
+        g.p.y = (g.level.exit.r + 1) * T
+        g.p.onGround = true
+        step(g, {})
+        ok('the throne stays shut while the vizier lives', g.status === 'play', `status=${g.status}`)
+        g.guards.forEach((gd) => { gd.dead = true; gd.state = 'dead' })
+        step(g, {})
+        ok('the throne opens when the vizier falls', g.status === 'clear', `status=${g.status}`)
+    }
+
+    // the champion's route: the brain walks the whole court and wins the
+    // duel unhit — the flask is slack, never a requirement
+    {
+        const g = makeGame(THRONE)
+        const ticks = pilot(g)
+        ok('the brain clears the throne room', g.status === 'clear', `status=${g.status} ticks=${ticks}`)
+        ok('the brain wins the duel unhit', g.p.hp === CFG.startHP && !hasEv(g, 'restart'), `hp=${g.p.hp}`)
+        ok('the vizier falls to the brain', hasEv(g, 'guardDown', (e) => e.boss === true) &&
+            g.guards.some((gd) => gd.boss && gd.dead))
+    }
+
+    // the slack: one heart, every flask spent — the route still holds. The
+    // red at col 5 is the safety net; the lesson is won without it
+    {
+        const g = makeGame(THRONE)
+        g.p.hp = 1
+        g.pots.forEach((pot) => { pot.taken = true })
+        pilot(g)
+        ok('the throne room is winnable at one heart', g.status === 'clear' && g.p.hp === 1,
+            `status=${g.status} hp=${g.p.hp}`)
+    }
+
+    // the vizier's bed: his theme only in his room, alive, near — the
+    // rebuild's law verbatim, ported into trackFor's vizier branch
+    {
+        const room = Math.floor(t.exit.c / ROOM_W)   // the door's room — the vizier's room too
+        const mkV = (over = {}) => ({
+            levelIndex: over.levelIndex ?? THRONE,
+            status: over.status ?? 'play',
+            room: over.room ?? room,
+            guards: over.guards ?? [{ boss: true, dead: false, x: 28 * T, room }],
+            p: { x: over.px ?? 28 * T },
+        })
+        ok('the vizier\'s theme plays in his room while he lives', trackFor(mkV()) === 'popJaffar')
+        ok('the throne theme answers once he falls',
+            trackFor(mkV({ guards: [{ boss: true, dead: true, x: 28 * T, room }] })) === 'popThrone')
+        ok('the theme keeps the room\'s distance — eight tiles, the rebuild\'s',
+            trackFor(mkV({ px: 28 * T + 7 * T })) === 'popJaffar' &&
+            trackFor(mkV({ px: 28 * T + 9 * T })) === 'popThrone')
+        ok('a guard is not a vizier — no boss, no theme',
+            trackFor(mkV({ guards: [{ boss: false, dead: false, x: 28 * T, room }] })) === 'popThrone')
+        ok('the vizier\'s bed lives in the synth engine', 'popJaffar' in MUSIC && MUSIC.popJaffar.step > 0)
+    }
+
+    // the hash sees the vizier — the harness can watch the duel
+    {
+        const g = makeGame(THRONE)
+        const h0 = stateHash(g)
+        g.guards.find((gd) => gd.boss).hp -= 1
+        ok('the hash moves when the vizier takes a hit', stateHash(g) !== h0)
     }
 }
 
