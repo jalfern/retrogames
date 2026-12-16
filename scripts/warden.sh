@@ -804,6 +804,44 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                     sq_pulse=$(node "$REPO/scripts/director.mjs" pulse --game "$sq_game" 2>/dev/null || true)
                     if [[ -n "$sq_pulse" ]]; then log "$sq_pulse"; fi
                 fi
+                # #7941 item 2: the critic seat's trigger — label the squad's
+                # visible slice PRs and kick the seat when no trusted verdict
+                # sits at the current head. Materialised from origin/main (the
+                # sleepwatch law, with the lane-table closure: lib/squads.mjs
+                # is already here). Fail-open: the diagnostic above stands
+                # alone, and the script itself exits 0 no matter what it saw.
+                CSJS="$LOG_DIR/criticseat-run.mjs"
+                git -C "$REPO" show origin/main:scripts/criticseat.mjs > "$CSJS" 2>/dev/null \
+                    || cp "$REPO/scripts/criticseat.mjs" "$CSJS" 2>/dev/null || true
+                if [[ -n "$sq_critic" && -s "$CSJS" && -s "$LOG_DIR/lib/squads.mjs" ]]; then
+                    CS_DRY=""
+                    [[ "$DRY" == 1 ]] && CS_DRY=--dry
+                    CS_OUT=$(node "$CSJS" --squad "$sq_game" --lane "$sq_critic" \
+                        --job "$(lane_get "$sq_critic" JOB)" \
+                        --pat "$(lane_get "$sq_critic" PAT)" \
+                        --dir "$LOG_DIR" $CS_DRY 2>&1 || true)
+                    if [[ -n "$CS_OUT" ]]; then
+                        while IFS= read -r cs_line; do
+                            [[ -n "$cs_line" ]] && log "criticseat: ${cs_line#criticseat: }"
+                        done <<< "$CS_OUT"
+                        # The seat ride IS this tick's kick for the lane: no
+                        # builder target and no never-dry kick on top of it
+                        # (one fire per slot; forge.sh consumes critic-<slot>).
+                        if grep -q '^criticseat: KICK ' <<< "$CS_OUT"; then
+                            case "$sq_critic" in
+                                a) A_TARGET=""; A_IDLE=0 ;;
+                                b) B_TARGET=""; B_IDLE=0 ;;
+                                c) C_TARGET=""; C_IDLE=0 ;;
+                                d) D_TARGET=""; D_IDLE=0 ;;
+                                e) E_TARGET=""; E_IDLE=0 ;;
+                                # A QA-node seat keeps its own step-5 guard
+                                # (forge-qa.sh's already-running exit) — the
+                                # builder suppression above does not reach it.
+                            esac
+                            ACTIONS+=("critic-kicked:$sq_critic")
+                        fi
+                    fi
+                fi
             done
         fi
     fi

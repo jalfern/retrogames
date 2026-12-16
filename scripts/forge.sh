@@ -264,13 +264,37 @@ PROMPT="$PROMPT Slot notes (#1258): claim with scripts/forge-claim.sh <n> $SLOT 
 export FORGE_OUTCAP_DIR="${FORGE_OUTCAP_DIR:-/tmp/forge/outcap}"
 PROMPT="$PROMPT OUTPUT CAP (#6194, AGENTS rule 9 enforced): pipe any output that may be long through \`scripts/lib/outcap.mjs\` (\`cmd | scripts/lib/outcap.mjs\`, or \`scripts/lib/outcap.mjs -- cmd\`): single lines over 2000 chars are capped (\`…[N chars cut]\`), base64/minified lines (500+ chars) become a one-line marker, and the FULL output is kept under $FORGE_OUTCAP_DIR — the marker names the path. Never let a raw log, build dump or base64 blob into your context."
 
+# #7941: the critic seat — the warden's criticseat step wrote
+# /tmp/forge/critic-<slot> (line 1: the PR number, line 2: the squad slug)
+# when a squad slice PR went up with no trusted verdict at its head. A fresh
+# (<20 min) file means THIS fire is a CRITIC SESSION: judge the PR per the
+# brief — not the ladder. Consumed like the target/neverdry files; the
+# identity line stays "THE FORGE on slot $SLOT." so the slot locks, the
+# warden witnesses and forge status keep working.
+CRIT=""
+CRITSQUAD=""
+cf="$LOG_DIR/critic-$SLOT"
+if [[ -n "$(find "$cf" -maxdepth 0 -mmin -20 2>/dev/null)" ]]; then
+    CRIT=$(head -1 "$cf" 2>/dev/null | tr -dc '0-9')
+    CRITSQUAD=$(sed -n '2p' "$cf" 2>/dev/null | tr -dc 'a-z0-9-')
+    rm -f "$cf"   # consumed — the next needed kick rewrites it
+fi
+if [[ -n "$CRIT" ]]; then
+    echo "$(date): critic seat fire — judge PR #$CRIT (squad ${CRITSQUAD:-?})" >> "$LOG"
+    PROMPT="You are THE FORGE on slot $SLOT wearing the CRITIC SEAT hat (#7941). This fire is a critic session for squad ${CRITSQUAD:-?}: judge PR #$CRIT and nothing else. Do NOT run the scripts/LANES.md ladder, do NOT claim, build or merge anything — the seat takes no build work from any squad. AGENTS.md is the law. Time-box 45 minutes."
+    PROMPT="$PROMPT Seat procedure: (1) Read the PR and its slice issue (gh pr view $CRIT; the slice is its closing issue, a Closes/Fixes/Resolves #N in the body, or the trailing (#N) in the title), plus docs/forge/critic-brief.md — then name the ONE quality the slice was meant to improve, from the brief rubric: skater animation, board, camera, park, speed and momentum, tricks and combos, look, feedback effects. (2) NEVER judge your own work (#7941 item 6): if the slice issue newest FORGE/QA claim comment is this slot — FORGE ($SLOT): — do not judge; comment why on the PR and exit. (3) Fetch the branch (git fetch origin <branch>), find the merge base (git merge-base origin/main <head-sha>), and record BOTH sides with the recorder: node scripts/grindbaseline.mjs <merge-base-sha> /tmp/forge/critic/$SLOT/base and node scripts/grindbaseline.mjs <head-sha> /tmp/forge/critic/$SLOT/head — each records into <outdir>/<sha>/ and spawns plus stops its own dev server (never pass --port: an answering port may serve a different checkout). Pick --runs that exercise the target quality (runs: flat, rail, flip, ramp, line — e.g. tricks or animation: rail,flip; camera, park, look, momentum: line,flat; unsure: all five). (4) Judge and post: node scripts/critic.mjs judge --before /tmp/forge/critic/$SLOT/base/<base-sha> --after /tmp/forge/critic/$SLOT/head/<head-sha> --target '<quality>' --strictness <the criticStrictness in scripts/squads/${CRITSQUAD}.json> --reference $HOME/Dev/forge-reference/grindcity/ --pr $CRIT --post --store ${CRITSQUAD}. The judge endpoint is the engine default and stays so: provider omlx, THIS machine oMLX, Qwen4-35B-A3B-oQ8e-mtp preferred — never set CRITIC_MODEL, never point the judge at an M5 provider (no memory headroom there, #7941 item 3). --store persists the verdict plus its sheets under $HOME/Dev/forge-squads/${CRITSQUAD}/verdicts/<headSha>/ and appends one scores.jsonl line carrying the seconds. (5) Report the seat wall-clock on the slice issue, comment starting FORGE ($SLOT): — the verdict, the recording seconds, the judging seconds, the call count (does one seat keep up with four lanes?). (6) Exit. The merge gate reads the posted marker; on a third REJECT critic.mjs labels the slice waiting-jon itself (#7941 item 5)."
+    PROMPT="$PROMPT OUTPUT CAP (#6194, AGENTS rule 9 enforced): pipe any output that may be long through scripts/lib/outcap.mjs — never let a raw log, build dump or base64 blob into your context. Recordings live outside the repo; the reference set is FROZEN — never copy it into the repo or a PR. Stop any dev server you started with scripts/devstop.sh, never a pkill pattern."
+fi
+
 # target (#1258): the warden writes its assignment to /tmp/forge/target-<slot>
 # right before kickstart; fresh (<20 min) means it belongs to THIS fire. A
 # session takes it FIRST but still via forge-claim.sh — a stale assignment
 # (another lane claimed it since) is refused there and the ladder takes over.
+# #7941: a critic fire consumes the slot first — the verdict is time-sensitive,
+# the target waits for the next tick.
 TARGET=""
 tf="$LOG_DIR/target-$SLOT"
-if [[ -n "$(find "$tf" -maxdepth 0 -mmin -20 2>/dev/null)" ]]; then
+if [[ -z "$CRIT" && -n "$(find "$tf" -maxdepth 0 -mmin -20 2>/dev/null)" ]]; then
     TARGET=$(head -1 "$tf" 2>/dev/null | tr -dc '0-9')
     rm -f "$tf"   # consumed — the next needed kick rewrites it
 fi
@@ -289,7 +313,7 @@ fi
 # is spent — every gap owned or held), the prompt is a SCOUTING session on
 # the named game: play it as a player, write the next player-visible gaps,
 # ship the top one. The ladder still runs first either way.
-if [[ -z "$TARGET" ]]; then
+if [[ -z "$CRIT" && -z "$TARGET" ]]; then
     ndf="$LOG_DIR/neverdry-$SLOT"
     if [[ -n "$(find "$ndf" -maxdepth 0 -mmin -20 2>/dev/null)" ]]; then
         NDSTAGE=$(head -1 "$ndf" 2>/dev/null | tr -dc 'A-Za-z0-9 ._-')
@@ -308,7 +332,7 @@ fi
 # steer (#605): jalfern's `steer` label outranks `next` at the cycle boundary
 # (warden step 4 already ranks it; this names it so the session claims it
 # without re-deriving the order).
-if [[ -z "$TARGET" ]] && [[ -f "$REPO/scripts/jonq.mjs" ]]; then
+if [[ -z "$CRIT" && -z "$TARGET" ]] && [[ -f "$REPO/scripts/jonq.mjs" ]]; then
     STEER=$(node "$REPO/scripts/jonq.mjs" steer 2>/dev/null)
     if [[ -n "$STEER" ]]; then
         echo "$(date): steer $STEER — taking it ahead of the queue this session" >> "$LOG"
@@ -318,8 +342,9 @@ fi
 
 # #601 red-main freeze + #6192 one owner: builders never fix main — the QA
 # studio lane owns it. A freeze stops merging, not building (#5094): keep
-# shipping games; only merges wait for green.
-if [[ -x "$REPO/scripts/main-ok.sh" ]] && ! "$REPO/scripts/main-ok.sh" >/dev/null 2>&1; then
+# shipping games; only merges wait for green. (A critic fire merges nothing —
+# the warning stays off its prompt.)
+if [[ -z "$CRIT" ]] && [[ -x "$REPO/scripts/main-ok.sh" ]] && ! "$REPO/scripts/main-ok.sh" >/dev/null 2>&1; then
     echo "$(date): MAIN RED — nightly failed; slot keeps building (#6192: the studio owns red main)" >> "$LOG"
     PROMPT="$PROMPT WARNING (#601 merge freeze): main is red. Do NOT diagnose it, do NOT read the failing nightly run, do NOT re-run the failing check — the QA studio lane owns red main (#6192). Keep building your game; do not merge anything until main is green."
 fi
