@@ -445,6 +445,37 @@ const DashGame = () => {
                             ctx.fillStyle = 'rgba(122,69,32,0.09)'
                             ctx.fillRect(px + ((x * 7 + y * 5) % 11) + 2, py + ((x * 3 + y * 11) % 10) + 2, 2, 2)
                         }
+                        // #8146 art pass: the cave's own side of the contract.
+                        // The dirt side already wears the #6866 cliff rim; the
+                        // cave side still read as holes cut in the board. Every
+                        // face where open air meets solid rock now carries a
+                        // dark bed hugging the face, with a sparse lit chip, so
+                        // carved rooms — spawn, exit, and every tunnel the
+                        // digger cuts — read as rooms. One warm hue family;
+                        // the dirt/cave contrast stays absolute. Renderer only.
+                        const solidAt = (xx, yy) =>
+                            xx >= 0 && xx < W && yy >= 0 && yy < H && gs.grid[yy * W + xx] !== EMPTY
+                        if (solidAt(x, y - 1)) {
+                            ctx.fillStyle = 'rgba(5,3,1,0.50)'; ctx.fillRect(px, py, TS, 1)
+                            if (speck(x + 31, y + 17) > 0.72) {
+                                ctx.fillStyle = 'rgba(164,104,46,0.18)'
+                                ctx.fillRect(px + ((x * 3 + y * 5) % 9) + 3, py + 1, 2, 1)
+                            }
+                        }
+                        if (solidAt(x - 1, y)) {
+                            ctx.fillStyle = 'rgba(5,3,1,0.50)'; ctx.fillRect(px, py, 1, TS)
+                            if (speck(x + 13, y + 71) > 0.72) {
+                                ctx.fillStyle = 'rgba(164,104,46,0.18)'
+                                ctx.fillRect(px + 1, py + ((x * 5 + y * 3) % 9) + 3, 1, 2)
+                            }
+                        }
+                        if (solidAt(x + 1, y)) {
+                            ctx.fillStyle = 'rgba(5,3,1,0.50)'; ctx.fillRect(px + TS - 1, py, 1, TS)
+                            if (speck(x + 57, y + 3) > 0.72) {
+                                ctx.fillStyle = 'rgba(164,104,46,0.18)'
+                                ctx.fillRect(px + TS - 2, py + ((x * 7 + y * 5) % 9) + 3, 1, 2)
+                            }
+                        }
                         continue
                     }
                     if (t === DIRT) {
@@ -516,8 +547,23 @@ const DashGame = () => {
                         }
                     } else if (t === STEEL) {
                         ctx.fillStyle = '#5b6b7a'; ctx.fillRect(px, py, TS, TS)
+                        // #8146 art pass: the frame gets structure at a glance —
+                        // a shadow edge on the away sides, four corner rivets
+                        // with a lit crown, and one brushed streak per block.
+                        // Era-honest plate metal; no hue off the steel family.
+                        // Renderer only: sim, rules and levels untouched.
+                        ctx.fillStyle = '#333f4b'; ctx.fillRect(px, py + TS - 2, TS, 2); ctx.fillRect(px + TS - 2, py, 2, TS)
                         ctx.fillStyle = '#8595a4'; ctx.fillRect(px, py, TS, 3); ctx.fillRect(px, py, 3, TS)
-                        ctx.fillStyle = '#3d4a57'; ctx.fillRect(px + 4, py + 4, 2, 2); ctx.fillRect(px + 10, py + 10, 2, 2)
+                        ctx.fillStyle = '#3d4a57'
+                        ctx.fillRect(px + 3, py + 3, 2, 2); ctx.fillRect(px + TS - 5, py + 3, 2, 2)
+                        ctx.fillRect(px + 3, py + TS - 5, 2, 2); ctx.fillRect(px + TS - 5, py + TS - 5, 2, 2)
+                        ctx.fillStyle = '#9fb0bf'
+                        ctx.fillRect(px + 3, py + 3, 1, 1); ctx.fillRect(px + TS - 5, py + 3, 1, 1)
+                        ctx.fillRect(px + 3, py + TS - 5, 1, 1); ctx.fillRect(px + TS - 5, py + TS - 5, 1, 1)
+                        if (speck(x * 3 + 11, y * 5 + 29) > 0.62) {
+                            ctx.fillStyle = 'rgba(159,176,191,0.30)'
+                            ctx.fillRect(px + 4, py + 6 + ((speck(x + 7, y + 3) * (TS - 11)) | 0), TS - 8, 1)
+                        }
                     } else if (t === BOULDER) {
                         // #5631 art pass: a boulder is mass, not a sticker — a
                         // shaded sphere (light from the upper-left), a
@@ -697,9 +743,20 @@ const DashGame = () => {
                 ctx.fillStyle = pulse ? '#1d3a1d' : '#a6ffab'
                 ctx.beginPath(); ctx.arc(ex + TS - 5, ey + 8, 1.6, 0, Math.PI * 2); ctx.fill()
             } else {
-                ctx.fillStyle = '#3a2a1a'; ctx.fillRect(ex + 2, ey + 1, TS - 4, TS - 2)
+                // #8146 art pass: the closed door reads as a DOOR, not a hole —
+                // a jamb bed around the opening, an earth-family plank door with
+                // a metal band and a lit handle. Still dim: the flash is the
+                // reward, the closed state only has to be identifiable as
+                // "exit, shut" before the quota lands. Renderer only.
+                ctx.fillStyle = '#241a10'; ctx.fillRect(ex - 1, ey, TS + 2, TS)      // jamb bed
+                ctx.fillStyle = '#4a3a22'; ctx.fillRect(ex + 2, ey + 1, TS - 4, TS - 2)  // door panel
+                ctx.fillStyle = '#5f4c2e'; ctx.fillRect(ex + 3, ey + 2, TS - 6, 2)   // lit top plank
+                ctx.fillStyle = '#2c2010'                                            // plank seams
+                ctx.fillRect(ex + 5, ey + 2, 1, TS - 3); ctx.fillRect(ex + 10, ey + 2, 1, TS - 3)
+                ctx.fillStyle = '#8595a4'; ctx.fillRect(ex + 2, ey + 6, TS - 4, 2)   // metal band
+                ctx.fillStyle = '#3d4a57'; ctx.fillRect(ex + 2, ey + 8, TS - 4, 1)   // band shadow
                 ctx.fillStyle = '#7a6a4a'
-                ctx.beginPath(); ctx.arc(ex + TS - 5, ey + 8, 1.6, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(ex + TS - 5, ey + 11, 1.6, 0, Math.PI * 2); ctx.fill()   // handle glint
             }
 
             // the flies — a bright dart trailing its glow. #2438: the butterfly
