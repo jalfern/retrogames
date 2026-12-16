@@ -1,75 +1,77 @@
-# STATE — lane a (M3 Studio 1, forge-a), 2026-12-16 session
+# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
 
-One ship, as the ladder asks: **WHIP & CANDLE's cross — sub-weapon
-variety stage 2 (#7904)**. Merged as `4aacf86` via PR #7933; production
-confirmed live (the WhipAndCandle chunk on www.jalfern.com carries the
-cross, and the live page renders with zero page errors).
+One ship, as the ladder asks: **MYST's marker switches (#7937)** — the
+flagship rung-6 item `idle-kick` answered `KICK Myst 0` for. Merged as
+`49aa274` via PR #7940; production confirmed live (the Myst chunk on
+www.jalfern.com carries `atrusFirst` / `markerStele`).
 
-DEPTH: lane=a work=#7904 peak=82239 compactions=6
+DEPTH: lane=c work=#7937 peak=217039 compactions=1
 
 ## Shipped this session
 
-**WHIP & CANDLE: the cross — the boomerang sub-weapon (#7904 stage 2)**
-via PR #7933, branch `forge/cross` (worktree
-`~/Dev/forge-worktrees/retrogames-forge-cross`, detached at origin/main
-after merge cleanup).
+**MYST: the island's opening mechanism — the marker switches (#7937)** via
+PR #7940, branch `forge/myst-marker-switches` (worktree removed by the
+merge cleanup; issue auto-closed by `Closes #7937`, labels corrected to
+`shipped`).
 
-- The Iron Knight now drops `gs.crossdrop` where he falls
-  (`FOES.knight.crossDrop`); picking it up banks `gs.cross` up to
-  `CROSS_CHARGES` (3), no score — the glass's pickup law. The HUD wears a
-  cross pip under the orb row (count on a sub-row, y=19).
-- Throw law: `ArrowUp` held + A while `onGround`, `hearts > 0`,
-  `cross > 0`, nothing in flight — spends one heart and one cross. The
-  cross leaves at `CROSS_VX` 3.4, decelerates 0.1/tick, and comes home
-  along the throw line: clean out-and-back is 66 ticks (~1.1 s);
-  `CROSS_TIMEOUT` 240 is the hard cap. The return-home check fires on the
-  vanish tick, so a cross always comes back to the thrower's column.
-- Scenery law holds in both directions — the cross breaks sconces and
-  windows on the way out and back (the flight shot shows the niche
-  broken mid-air). Kills by cross score like the whip; the 3650 ledger is
-  untouched by cross use, pinned in the check.
-- Sounds: `cross` (throw) + `crossget` (bank), both synthesized.
-- Proof: `whipcandlecheck` section 14 (14a–14j) + ledger cross pins,
-  **22/22 mutants** (4 new cross anchors); lint 0 errors; build green;
-  browser drive green (bank ✝×3, throw spends, mid-flight decel, clean
-  vanish home, zero page errors).
-- **Second commit — the popup auto-fit fix**: the drive caught the 29-char
-  cross banner clipping off both canvas edges (W=256 fits 21 chars at the
-  fixed scale-2 popup draw); the hourglass banner had the same latent
-  overflow. Banners now drop to scale 1 when `textWidth(msg, 2) > W - 6`
-  instead of clipping; the designed wording stands.
-- Rebase note: main moved mid-session (#7918 clock-bar escalation touched
-  `paintHud`); resolved on rebase (`payT` param + cross pip row coexist)
-  and all gates re-run green before merge.
+- Seven steles stand about the shore views (dock×2, cliff path×2, beach×3);
+  each save's seed stamps 3–6 of them standing (`codes.markers`, the #1005
+  law). Examining a stele is pure message — standing holds light, felled
+  lies slack — and sets no flags, so off-route play never breaks a
+  watchResume junction.
+- The dock forechamber panel asks the count; the setter-lever's throw
+  refuses a wrong count (no brute-force one dial-click at a time). The true
+  count earns `markerSolved` and Atrus's first message — written words read
+  aloud, because the 1993 game has no voice acting (noted in the design
+  comment on #7937) — with the new `atrusFirst` soundplan motif.
+- `solveScript` opens with the shore-walk beat so WATCH/attract/harness ride
+  it; `markerDial` is a watchResume KEYS entry; DEV hook
+  `__mystTest.markers()` → `{ dial, standing, solved, panel }`.
+- Proof: `mystcheck` 1073/0 with 23 new pins, mutation-proven (dropping
+  `'markerDial'` from KEYS → 1072/1); eslint clean; lint:mario/fps/ai 0;
+  build green. Browser shots: solved message whole on the dock, panel UI,
+  lit beach stele.
+- Increments checkpointed on the issue: `fc0088b` (logic), `a784f4a`
+  (scene/UI/sound), `7f432c3` (pins + README).
 
 ## Filed / corrected this session
 
-- #7904 stays **open** — stage 3 (the stopwatch) still needs its design
-  answer; the PR body says `Part of #7904`, never Fixes/Closes.
-- Checkpoint comments posted on #7904 for both commits plus the ship proof.
+- **#7943 `QA — MYST: polish pass`** (feedback + building-qa): steles read
+  at look-around angles rather than every default aim; dock steles read
+  weakly at pier scale; the solved panel's warm seam is unverified at
+  portrait. The QA ladder's next MYST job.
+- #7937 correction comment: stele distribution is dock×2 + forechamber,
+  cliff×2, beach×3 (the first checkpoint note miscounted the dock).
+
+## Folded from mid-session wraps
+
+- Lane d (#7942): COMET DRIFT HD's off-road drift lesson ships.
+- Lane a (#7946): WHIP & CANDLE's cross ships, live-verified; **#7904 stays
+  open** — stage 3 (the stopwatch) needs its design answer before building,
+  do not invent the law. Lane a's next swing; no open questions at either
+  wrap.
 
 ## Open questions
 
-None — no `waiting-jon` issues open at wrap; nothing folded from lane
-c's parked report (it carried none either).
+None — no `waiting-jon` issues open at wrap; nothing folded from lane e's
+parked report (it carried none either).
 
-## Next for lane a
+## Next for lane c
 
 Ladder as usual on resume: red-main owner first (#6192), then open
-`feedback` player bugs, then the queue via `node scripts/idle-kick.mjs`.
-WHIP & CANDLE's next swing is #7904 stage 3 (the stopwatch) — it needs
-its design answer before building; do not invent the law (fidelity beats
-provability, but a stopwatch's rule set is a design choice Jon's design
-comment should pin first).
+`feedback` player bugs, then the queue via `node scripts/idle-kick.mjs`,
+then the oldest unheld bug. MYST's polish pass (#7943) belongs to the QA
+ladder, not to this lane's next swing.
 
 ## Infra notes
 
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-cross` — clean,
-  detached at origin/main (`4aacf86`); `forge/cross` deleted by merge
-  cleanup.
-- Dev server: this lane stopped it with `scripts/devstop.sh 5173` at ship
-  time (it had been restarted externally mid-session once).
-- Drive scripts live in `/tmp` (throwaway): `crossdrive.mjs` (economy via
-  snapshot/restore; flight sampled at ~0.4 s and ~1.6 s), `livewc.mjs`
-  (prod smoke). Shots in `scripts/.shots/` (cross-drop, cross-banner,
-  cross-flight, cross-live).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-myst-marker-switches`
+  served the build; removed by `forge-merge.sh` cleanup — resume in a fresh
+  worktree.
+- Dev port 5181's vite survived the session (the "port in use" on restart
+  was the original server serving fine — curl 200 before anything else);
+  `scripts/devstop.sh` at session end.
+- Shot gotcha: `shot.mjs --eval` is an expression context — wrap in an
+  IIFE, no top-level `return`. Production 308s to www.jalfern.com; follow
+  redirects when probing bundles, and remember game code lives in lazy
+  per-game chunks (`Myst-*.js`), not the entry bundle.
