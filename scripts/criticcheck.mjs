@@ -1,4 +1,4 @@
-// criticcheck — #7781's proof, in three legs.
+// criticcheck — #7781's proof, in four legs.
 //
 //   A  engine logic, offline: the question text is #7554's binding recipe
 //      (description first, then the verdict; sheets named by the word printed
@@ -12,7 +12,10 @@
 //      a fake gh on PATH): a REJECT stops the merge, a PASS does not, a
 //      missing or stale verdict never merges, a PR that changes nothing a
 //      player can see skips the critic, a non-squad PR is never gated, and a
-//      stranger-shaped "CRITIC: PASS" is not a verdict (trust gate).
+//      stranger-shaped "CRITIC: PASS" is not a verdict (trust gate). #7995
+//      item 5: a PASS is only as good as the store record behind it — a bare
+//      hand-written PASS comment, a tampered hash, a record for another PR or
+//      verdict, a missing file: all refused.
 //   C  the live replay — #7554's PINNED frames through BOTH question formats
 //      (Jon's #7836 answer): the frames pin (capture sha vs the repo pin, or
 //      the #7554 artifact set's own report), the in-box pixel proof deciding
@@ -25,22 +28,36 @@
 //      Needs the local oMLX judge (the 8-bit build — Jon's #7836 answer) and
 //      the frames (/tmp/forge/squads1b); without them the leg SKIPs and the
 //      offline legs still prove the machine.
+//   D  #7995 — the judge on the recorder's NATIVE layout (run-<id>-judge/ +
+//      run-<id>-game/ fixture dirs — the shape that crashed it), the run/bug
+//      pass law (a run: line judges on that run; a bug PR or a slice naming
+//      no showable run is judged at LOW and the verdict says so), the gap step
+//      against the frozen sheets, and the store-backed marker end to end:
+//      judge files the record, hashes it, posts the marker, and the gate
+//      re-reads it. Runs through a MOCK endpoint (CRITIC_URL/KEY/MODEL) — no
+//      oMLX, no game, no dev server; it needs Chrome for the sheet stage.
 //
 // Prove-red (run once by hand, then restore): flip normalizeRun's NORTH arm
 // in scripts/lib/critic.mjs and section A goes red on the agreement pins;
 // drop the criticgate call from the sandbox's forge-merge.sh copy and section
-// B's REJECT scenario merges. The check is advisory (it needs the Studio's
-// oMLX and Chrome): it rides the Studio nightly at most, never CI.
+// B's REJECT scenario merges; make recordingCamSplit blind to the run-*-game
+// dirs (its old existsSync(dir/'frames-game') shape) and section D's native-
+// layout run crashes the way #7995 item 2 describes. The check is advisory
+// (it needs the Studio's oMLX and Chrome): it rides the Studio nightly at
+// most, never CI.
 //npm run criticcheck
-import { spawnSync } from 'node:child_process'
+import { spawnSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import http from 'node:http'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, pairCallPartsA, parseVerdict, parseVerdictA, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
+  recordingRuns, recordingCamSplit, referenceSheets,
 } from './lib/critic.mjs'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -94,11 +111,17 @@ case "$1" in
         git -C "$FAKE_SERVER" push -q origin main
         print -r -- MERGED > "$FAKE_STATE"
         exit 0 ;;
+      comment)
+        cbody=$(cat)
+        [[ -n "$FAKE_POSTED" ]] && printf '%s\\n@@@COMMENT@@@\\n' "$cbody" >> "$FAKE_POSTED"
+        exit 0 ;;
       *) echo "fake gh: unhandled pr sub $2" >&2; exit 1 ;;
     esac ;;
   api)
     case "$2" in
+      graphql) emit "$(cat "$FAKE_GRAPHQL")" ;;
       *comments*) emit "$(cat "$FAKE_COMMENTS")" ;;
+      *issues/*) emit "$(cat "$FAKE_ISSUE")" ;;
       *check-runs*) emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"success"}]}' ;;
       *) emit '{}' ;;
     esac ;;
@@ -151,6 +174,27 @@ const SQUAD_LABELS = [{ name: 'squad:grind-city' }]
 const VISIBLE_FILES = [{ path: 'src/games/GrindCity/index.jsx' }, { path: 'scripts/grindcheck.mjs' }]
 const INVISIBLE_FILES = [{ path: 'scripts/grindbaseline.mjs' }, { path: 'docs/forge/critic-brief.md' }]
 const comment = (body, who = 'OWNER', at = '2026-12-15T18:00:00Z') => ([{ body, createdAt: at, author_association: who, user: { login: 'jalfern' } }])
+
+// #7995 item 5: a PASS marker is only as good as the store record behind it.
+// The fixture writes the record under the sandbox HOME's store root
+// (buildSandbox sets HOME=root, so the gate's default ~/Dev/forge-squads
+// resolves inside the sandbox), hashes it, and returns the marker the seat
+// would post. The opts exist to break it on purpose: tamperSha (a hash that
+// matches nothing), absent (a record that was never filed), verdict vs
+// markerVerdict (a record that disagrees with its marker), pr (a record
+// filed for another PR).
+function storeBacked(s, opts = {}) {
+  const { verdict = 'PASS', markerVerdict = verdict, head = null, pr = 4242, slug = 'grind-city', file = 'verdict-fixture.json', tamperSha = null, absent = false } = opts
+  const h = head || s.headOid
+  const dir = path.join(s.root, 'Dev', 'forge-squads', slug, 'verdicts', h)
+  fs.mkdirSync(dir, { recursive: true })
+  if (!absent) {
+    const rec = { stamp: 'fixture', verdict, headSha: h, pr, body: 'fixture record' }
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(rec, null, 2))
+  }
+  const sha = tamperSha || (absent ? 'a'.repeat(64) : createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest('hex'))
+  return `CRITIC: ${markerVerdict} (head ${h.slice(0, 7)})\nhead: ${h}\nstore: ${slug}/verdicts/${h}/${file}\nsha256: ${sha}`
+}
 
 // ------------------------------------------------------------ section A
 
@@ -244,14 +288,16 @@ function sectionB() {
     ok((r.stderr || '').includes('REJECT') && (r.stderr || '').includes('#7781'), 'the refusal names the critic and the issue')
     fs.rmSync(s.root, { recursive: true, force: true })
   }
-  // 2. PASS does not stop it.
+  // 2. PASS does not stop it — store-backed (#7995 item 5: the marker names
+  //    the verdict record's store path + sha256, and the gate re-hashes it).
   {
     const s = buildSandbox('pass', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
-    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: PASS (head ${s.headOid.slice(0, 7)})\nhead: ${s.headOid}\n\nVERDICT: PASS`)))
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s))))
     const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
     const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
-    ok(log.includes('merge'), 'PASS lets the merge fire')
+    ok(log.includes('merge'), 'store-backed PASS lets the merge fire')
     ok(r.status === 0, `forge-merge exits 0 on PASS (got ${r.status})`)
+    ok(((r.stdout || '') + (r.stderr || '')).includes('store-backed'), 'the gate says the record was re-hashed (store-backed)')
     fs.rmSync(s.root, { recursive: true, force: true })
   }
   // 3. A visible squad slice with NO verdict never merges.
@@ -293,7 +339,7 @@ function sectionB() {
     const s = buildSandbox('codes', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
     fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: REJECT\nhead: ${s.headOid}`)))
     const rej = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
-    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: PASS\nhead: ${s.headOid}`)))
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s, { file: 'verdict-codes.json' }))))
     const pas = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
     fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify([]))
     const non = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
@@ -311,6 +357,34 @@ function sectionB() {
     fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(three))
     const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
     ok(r.status === 1 && (r.stderr || '').includes('waiting-jon'), 'three rejects on one slice: the gate names item 8 (waiting-jon, take another slice)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 10. #7995 item 5: a bare hand-written PASS — the old exploit, every lane
+  //     posts as the same account on the same machine — is not a verdict.
+  {
+    const s = buildSandbox('barepass', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: PASS (head ${s.headOid.slice(0, 7)})\nhead: ${s.headOid}\n\nVERDICT: PASS`)))
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(r.status === 2 && /not store-backed/.test(r.stderr || ''), 'a hand-written CRITIC: PASS is refused: exit 2, "not store-backed" (#7995 item 5) — a comment is not a verdict')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 11. The marker, the store record and THIS PR must agree — each disagreement
+  //     is refused with exit 2 and says which one broke.
+  {
+    const s = buildSandbox('agree', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    const gate = () => run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s, { tamperSha: 'f'.repeat(64), file: 'verdict-tampered.json' }))))
+    let r = gate()
+    ok(r.status === 2 && /sha256 does not match/.test(r.stderr || ''), 'a marker whose hash does not match the store record is refused (#7995)')
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s, { pr: 999, file: 'verdict-otherpr.json' }))))
+    r = gate()
+    ok(r.status === 2 && /PR #999/.test(r.stderr || ''), 'a record filed for another PR never gates this merge (#7995)')
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s, { verdict: 'REJECT', markerVerdict: 'PASS', file: 'verdict-mismatch.json' }))))
+    r = gate()
+    ok(r.status === 2 && /disagree/.test(r.stderr || ''), 'a record that says REJECT behind a PASS marker is refused (#7995)')
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s, { file: 'verdict-absent.json', absent: true }))))
+    r = gate()
+    ok(r.status === 2 && /cannot read the store record/.test(r.stderr || ''), 'a marker pointing at a store record that was never filed is refused (#7995)')
     fs.rmSync(s.root, { recursive: true, force: true })
   }
 }
@@ -597,11 +671,175 @@ async function sectionC() {
   say(`  record: ${path.join(outDir, 'replay.json')}`)
 }
 
+// ------------------------------------------------------------ section D
+// #7995 — the judge on the recorder's NATIVE layout (run-<id>-judge/ +
+// run-<id>-game/ fixture dirs — the shape that crashed it: camSplit read a
+// native recording as single-camera, skipped the game camera, and the game
+// qualities then referenced sheets that were never composed), the run/bug
+// pass law, the gap step against the frozen sheets, and the store-backed
+// marker end to end — judge files the record, hashes it, posts the marker,
+// the gate re-reads it. All through a MOCK endpoint (CRITIC_URL/KEY/MODEL)
+// in the sandbox's fake gh: no oMLX, no game, no dev server. It needs Chrome
+// for the sheet stage; without one the leg SKIPs like C skips without frames.
+
+const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+function mkNativeRec(dir, runIds) {
+  for (const r of runIds) for (const cam of ['judge', 'game']) {
+    const d = path.join(dir, `run-${r}-${cam}`)
+    fs.mkdirSync(d, { recursive: true })
+    for (let i = 0; i < 2; i++) fs.writeFileSync(path.join(d, `frame-${String(i).padStart(2, '0')}.png`), TINY_PNG)
+  }
+}
+
+function mockJudgeServer() {
+  // The engine's three question shapes, answered deterministically: the pair
+  // question -> SAME (the honest read of two identical fixture recordings),
+  // the absolute question -> SCORE: 3, the gap question -> three numbered
+  // gaps (and the image count is recorded: ours + EVERY frozen sheet).
+  const state = { gapImages: 0, calls: 0 }
+  const server = http.createServer((req, res) => {
+    if (req.url === '/models') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'mock-judge' }] })); return }
+    let body = ''
+    req.on('data', (c) => { body += c })
+    req.on('end', () => {
+      state.calls++
+      let answer = 'SAME'
+      try {
+        const text = JSON.stringify(JSON.parse(body).messages?.[0]?.content || [])
+        if (/NORTH better, SOUTH better, or SAME/.test(text)) answer = 'SAME'
+        else if (/Score this sheet 1 to 5/.test(text)) answer = 'SCORE: 3'
+        else if (/biggest gaps/.test(text)) { state.gapImages = (text.match(/data:image\/png/g) || []).length; answer = '1. gap one\n2. gap two\n3. gap three' }
+      } catch { /* unparseable request: SAME */ }
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ choices: [{ message: { content: answer } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }))
+    })
+  })
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, state, port: server.address().port })))
+}
+
+async function sectionD() {
+  say('D — #7995: native-layout judge, the run/bug law, frozen-sheet gaps, store-backed marker (mock endpoint)')
+  const s = buildSandbox('judgelaw', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+  const root = s.root
+  const headOid = s.headOid
+  const baseDir = path.join(root, 'rec', 'base', 'aaaa111')
+  const headDir = path.join(root, 'rec', 'head', 'bbbb222')
+  mkNativeRec(baseDir, ['flat', 'rail'])
+  mkNativeRec(headDir, ['flat', 'rail'])
+  ok(recordingCamSplit(baseDir) && recordingRuns(baseDir).join(',') === 'flat,rail', 'the fixture recordings carry the recorder\'s native layout (run-flat-judge … run-rail-game)')
+
+  // The reference folder: clip + sheet (#7995 item 3) — two sheets, one clip, one work dir.
+  const refDir = path.join(root, 'ref')
+  fs.mkdirSync(refDir, { recursive: true })
+  fs.writeFileSync(path.join(refDir, 'rail-grinds.png'), TINY_PNG)
+  fs.writeFileSync(path.join(refDir, 'park-airs.png'), TINY_PNG)
+  fs.writeFileSync(path.join(refDir, 'rail-grinds.mp4'), Buffer.from('not a real clip'))
+  fs.mkdirSync(path.join(refDir, '_work'))
+  ok(referenceSheets(refDir).length === 2, 'referenceSheets reads the sheets and ignores clips and dirs (#7995 item 3)')
+
+  const storeRoot = path.join(root, 'store')
+  fs.mkdirSync(storeRoot, { recursive: true })
+  fs.writeFileSync(path.join(root, 'ghgraphql.json'), JSON.stringify({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [{ number: 7970 }] } } } } }))
+  const writeIssue = (runLine) => fs.writeFileSync(path.join(root, 'ghissue.json'), JSON.stringify({
+    body: `Squad slice — the plaza\n\n<!-- squad-slice\nlane: c\nquality: park\narea: plaza${runLine ? `\nrun: ${runLine}` : ''}\n-->`,
+  }))
+  const postedFile = path.join(root, 'ghposted.txt')
+  fs.writeFileSync(postedFile, '')
+  const mock = await mockJudgeServer()
+  const env = {
+    ...s.env,
+    CRITIC_URL: `http://127.0.0.1:${mock.port}`, CRITIC_KEY: 'mock', CRITIC_MODEL: 'mock-judge',
+    FORGE_SQUAD_STORE: storeRoot,
+    FAKE_GRAPHQL: path.join(root, 'ghgraphql.json'), FAKE_ISSUE: path.join(root, 'ghissue.json'), FAKE_POSTED: postedFile,
+  }
+  // Async spawn, NOT run()/spawnSync: the judge child talks back to the mock
+  // server in THIS process (curl -> 127.0.0.1), and a blocking parent freezes
+  // the server — the child hangs on -m 600 and the whole check times out.
+  const judgeRun = (outName, extra) => new Promise((resolve) => {
+    const cp = spawn('node', [path.join(SRC, 'scripts', 'critic.mjs'), 'judge', '--before', baseDir, '--after', headDir, '--target', 'park', '--out', path.join(root, outName), ...extra], { cwd: root, env: { ...process.env, ...env } })
+    let stdout = ''
+    let stderr = ''
+    cp.stdout.on('data', (c) => { stdout += c })
+    cp.stderr.on('data', (c) => { stderr += c })
+    cp.on('close', (status) => resolve({ status, stdout, stderr }))
+  })
+  const readRec = (n) => { try { return JSON.parse(fs.readFileSync(path.join(root, n), 'utf8')) } catch { return null } }
+
+  try {
+    // 1. Native layout + the slice's run: line — judged, filed, posted.
+    writeIssue('rail')
+    const r1 = await judgeRun('v1.json', ['--strictness', 'medium', '--reference', refDir, '--pr', '4242', '--post', '--store', 'grind-city'])
+    const v1 = readRec('v1.json')
+    if (!v1 && /chrome|browser|launch|boot/i.test(r1.stderr || '')) {
+      say('  SKIP — no Chrome for the sheet stage (the launchChrome ladder failed); the offline legs still prove the machine')
+      mock.server.close()
+      fs.rmSync(s.root, { recursive: true, force: true })
+      return
+    }
+    ok(!!v1, `the judge runs to a verdict on the recorder's native layout (exit ${r1.status}) — #7995 item 2: it crashed here before`)
+    ok(v1 && Object.keys(v1.pairVerdicts || {}).length === QUALITIES.length, `all ${QUALITIES.length} qualities judged — the game-camera qualities included (their sheets were never composed before)`)
+    ok(v1 && v1.run === 'rail', 'the slice\'s run: line judged on run "rail" alone (#7995 item 1)')
+    ok(v1 && v1.strictness === 'medium' && !v1.lowWhy, 'a slice naming a run the recording carries keeps its strictness — no downgrade')
+    ok(v1 && (v1.gaps || []).length === 3 && mock.state.gapImages === 3, `the gap call carried ours + every frozen sheet (${mock.state.gapImages} images) and named three gaps (#7995 item 3)`)
+    ok(v1 && v1.headSha === headOid, 'the record carries the PR head')
+
+    // The store record + the marker — and the gate reading them back.
+    const storeDir = path.join(storeRoot, 'grind-city', 'verdicts', headOid)
+    const storeFiles = fs.existsSync(storeDir) ? fs.readdirSync(storeDir).filter((f) => /^verdict-.*\.json$/.test(f)) : []
+    ok(storeFiles.length === 1, 'the verdict record is filed under <store>/grind-city/verdicts/<head>/ (#7995 item 5)')
+    const postedBody = fs.readFileSync(postedFile, 'utf8')
+    const mStore = /^store:\s*(\S+)/m.exec(postedBody)
+    const mSha = /^sha256:\s*([0-9a-f]{64})/m.exec(postedBody)
+    ok(!!mStore && !!mSha, 'the posted marker carries store: + sha256: lines')
+    ok(!!(mStore && mSha && storeFiles.length === 1)
+      && mSha[1] === createHash('sha256').update(fs.readFileSync(path.join(storeDir, storeFiles[0]))).digest('hex')
+      && mStore[1] === `grind-city/verdicts/${headOid}/${storeFiles[0]}`,
+      'the marker\'s hash matches the store record\'s bytes, path included')
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify([{ body: postedBody, createdAt: '2026-12-16T08:00:00Z', author_association: 'OWNER', user: { login: 'jalfern' } }]))
+    const g1 = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(g1.status === 1 && /BLOCKED/.test(g1.stderr || ''), 'the gate parses the judge\'s own marker and blocks on its REJECT (the mock reads SAME everywhere — the marker shape is gate-compatible end to end)')
+
+    // 2. A bug-labelled PR is judged at LOW whatever the slice says.
+    fs.writeFileSync(s.env.FAKE_LABELS, JSON.stringify([{ name: 'squad:grind-city' }, { name: 'bug' }]))
+    await judgeRun('v2.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v2 = readRec('v2.json')
+    ok(v2 && v2.strictness === 'low' && /bug/i.test(v2.lowWhy || ''), 'a bug-labelled PR is judged at LOW — a fix is not a quality slice (#7995)')
+    ok(v2 && /judged at LOW/.test(v2.body || ''), 'the verdict SAYS the downgrade out loud')
+    fs.writeFileSync(s.env.FAKE_LABELS, JSON.stringify(SQUAD_LABELS))
+
+    // 3. A slice naming no run is judged at LOW — and says so.
+    writeIssue('')
+    await judgeRun('v3.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v3 = readRec('v3.json')
+    ok(v3 && v3.strictness === 'low' && /names no run/.test(v3.lowWhy || ''), 'a slice naming no run that shows its change is judged at LOW (#7995)')
+    ok(v3 && !v3.run, 'no run filter — the whole recording is judged at the low bar')
+
+    // 4. A slice naming a run the recording does not carry: LOW, not a crash.
+    writeIssue('flip')
+    await judgeRun('v4.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v4 = readRec('v4.json')
+    ok(v4 && v4.strictness === 'low' && /flip/.test(v4.lowWhy || ''), 'a named run the recording does not carry downgrades to LOW with the reason named (#7995)')
+
+    // 5. A manual --run the recording does not carry is a setup error, not a slice.
+    const r5 = await judgeRun('v5.json', ['--strictness', 'medium', '--run', 'flip'])
+    ok(r5.status === 2 && /re-record with --runs flip/.test(r5.stderr || ''), 'a manual --run the recording does not carry dies with the fix named (#7995)')
+
+    mock.server.close()
+    fs.rmSync(s.root, { recursive: true, force: true })
+  } catch (e) {
+    mock.server.close()
+    fs.rmSync(s.root, { recursive: true, force: true })
+    ok(false, `section D errored: ${String(e.message).split('\n')[0].slice(0, 160)}`)
+  }
+}
+
 // ------------------------------------------------------------ main
 
 sectionA()
 sectionB()
 await sectionC()
+await sectionD()
 
 say('')
 say(`criticcheck: ${pass} ok, ${fail} fail`)

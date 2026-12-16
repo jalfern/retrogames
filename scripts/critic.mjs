@@ -150,11 +150,11 @@ async function judge() {
   if (pr && prLabels.includes('bug')) {
     strictness = 'low'
     lowWhy = 'a bug-labelled PR — a fix is not a quality slice (#7995)'
-  } else if (runId && !runBoth && !runArg) {
-    strictness = 'low'
-    lowWhy = `the slice names run "${runId}" but the recording does not carry it on both sides (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — no run can show the change (#7995)`
   } else if (runId && !runBoth && runArg && !pr) {
     die(`run "${runArg}" is not in the recording (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — re-record with --runs ${runArg}`)
+  } else if (runId && !runBoth) {
+    strictness = 'low'
+    lowWhy = `the slice names run "${runId}" but the recording does not carry it on both sides (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — no run can show the change (#7995)`
   } else if (pr && !runId && sliceFound) {
     strictness = 'low'
     lowWhy = sliceRead ? 'the slice names no run that shows its change (#7995)' : 'the slice carries no squad-slice meta block — no run can be named (#7995)'
