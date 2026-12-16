@@ -441,6 +441,15 @@ export function paintWorld(ctx, gs, tick, camX) {
         ctx.fillRect(sx + p.w - 6, p.y + 7, 3, 4)
     }
 
+    // the hidden secrets (slice 19): masonry niches rising from their
+    // platforms — sealed until the knight's body finds them. They ride BEHIND
+    // the cast (the knight and the watches pass in front), and broken, the
+    // open alcove stays: the stage's truth made visible.
+    for (const s of gs.secrets) {
+        if (s.x < x0 - 16 || s.x > x1 + 16) continue
+        paintSecret(ctx, s, camX, tick)
+    }
+
     // the gate that ends the act — slice 5: in the yard it is SEALED behind
     // the knight (the portcullis is down), and the yard's far wall closes
     // the arena beyond the colossus
@@ -603,6 +612,74 @@ function paintPot(ctx, p, camX, tick) {
     if ((tick + p.x * 5) % 110 < 14) {
         ctx.fillStyle = '#c8d0e0'
         ctx.fillRect(sx - 2, topY + 3, 1, 1)
+    }
+}
+
+// The hidden niche (slice 19): a masonry stele rising from its platform, an
+// alcove sealed in mortar until the knight's body finds it. The look page
+// keeps the torch the ONLY warm light on this rampart, so the sealed face is
+// cool moonlit stone and the glint is the pot's "break me" language one step
+// quieter — a longer clock, a dimmer spark. Broken, the alcove stands open:
+// ink inside, two cool shard sparks on the sill (the cache is spent — the
+// score already paid), rubble at the foot. It never warms, and it never
+// refills: the stage keeps its truth.
+function paintSecret(ctx, s, camX, tick) {
+    const sx = Math.round(s.x - camX)
+    const topY = Math.round(s.y)                    // the alcove's sill — the datum the contact law reads
+    const plat = STAGE.platforms.find((p) => s.x >= p.x && s.x <= p.x + p.w)
+    const baseY = plat ? plat.y : topY + 40        // the platform it rises from
+    const panelTop = topY - 16                     // the stele's cap, above the opening
+    // the stele — cool masonry: one highlight column, one shadow, mortar seams
+    ctx.fillStyle = '#5a6270'
+    ctx.fillRect(sx - 9, panelTop, 18, baseY - panelTop)
+    ctx.fillStyle = '#78808f'
+    ctx.fillRect(sx - 9, panelTop, 2, baseY - panelTop)
+    ctx.fillStyle = '#485060'
+    ctx.fillRect(sx + 7, panelTop, 2, baseY - panelTop)
+    ctx.fillStyle = '#2a3040'
+    ctx.fillRect(sx - 9, panelTop, 18, 1)          // the cap's mortar line
+    ctx.fillRect(sx - 9, baseY - 1, 18, 1)
+    ctx.fillRect(sx - 9, panelTop + 7, 18, 1)      // the courses
+    ctx.fillRect(sx - 9, panelTop + 14, 18, 1)
+    if (s.alive) {
+        // sealed: the alcove reads as a darker mortar panel with its own seam
+        // frame — findable only up close, and the hairline crack from the cap
+        // is the tell that something sits behind the face
+        ctx.fillStyle = '#3a4252'
+        ctx.fillRect(sx - 5, topY - 11, 10, 11)
+        ctx.fillStyle = '#2a3040'
+        ctx.fillRect(sx - 5, topY - 11, 10, 1)     // the lintel seam
+        ctx.fillRect(sx - 5, topY - 1, 10, 1)      // the sill seam
+        ctx.fillRect(sx - 5, topY - 11, 1, 11)
+        ctx.fillRect(sx + 4, topY - 11, 1, 11)
+        ctx.fillRect(sx - 2, panelTop + 2, 1, 4)   // the hairline crack
+        if ((tick + s.x * 5) % 130 < 10) {
+            ctx.fillStyle = '#a8b4c8'
+            ctx.fillRect(sx - 1, topY - 7, 1, 1)
+        }
+    } else {
+        // open: ink inside the breach, the sill chipped, two cool shard sparks
+        // where the cache sat, rubble at the foot — what fell stays
+        ctx.fillStyle = '#1a2030'
+        ctx.fillRect(sx - 5, topY - 11, 10, 11)
+        ctx.fillStyle = '#0f1420'
+        ctx.fillRect(sx - 4, topY - 10, 8, 9)
+        ctx.fillStyle = '#2a3040'
+        ctx.fillRect(sx - 5, topY - 11, 10, 1)
+        ctx.fillStyle = '#576070'
+        ctx.fillRect(sx - 6, topY, 12, 2)          // the chipped sill
+        ctx.fillStyle = '#8898b8'
+        ctx.fillRect(sx - 3, topY - 3, 2, 2)
+        ctx.fillRect(sx + 1, topY - 2, 2, 2)
+        if ((tick + s.x * 3) % 90 < 12) {
+            ctx.fillStyle = '#c8d0e0'
+            ctx.fillRect(sx - 3, topY - 3, 1, 1)
+        }
+        ctx.fillStyle = '#485060'
+        ctx.fillRect(sx - 8, baseY - 2, 3, 2)
+        ctx.fillRect(sx + 5, baseY - 2, 3, 2)
+        ctx.fillStyle = '#3a4252'
+        ctx.fillRect(sx + 2, baseY - 1, 2, 1)
     }
 }
 

@@ -173,7 +173,7 @@
 // the literal 2.14): the next rise must re-probe contact-aware and author its
 // own table per the slice-4 law.
 
-import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
+import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
 import { Report } from './lib/harness.mjs'
 
@@ -2252,6 +2252,167 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             s.keeper.kind === 'husk' && s.keeper.maxHp === 6 && s.keeper.hp === 6,
             `kind=${s.keeper ? s.keeper.kind : 'null'} maxHp=${s.keeper ? s.keeper.maxHp : '-'}`)
     }
+}
+
+// ---------- 39. slice 19: the hidden secrets — three niches, off the march path (#7753 item 4) ----------
+// The niches are the walkway's third surface, and they are SCORE-ONLY by the
+// same law the pots read: an authored literal, seed-independent, no rng spent.
+// And the law that makes them HIDDEN rather than hazards: they live OFF the
+// proven march path by pure geometry. The march is every pinned run's spine
+// (the RUN bars, the transfer law, the ×1.78 thread) — a secret on that path
+// would be broken by the very runs whose proof it would absorb. So the contact
+// band (94, 122) sits in the dead air above a ground jump — apex 132.7,
+// Euler-exact (190 − Σ(5.7 − 0.27n), n=1..21) — and only a deliberate second
+// jump from a platform (tops 144–148, apexes 86.7–90.7) passes through it.
+// These checks pin the law from both sides: the break works through the sim's
+// own step(), and no march, no jump-over, no torch in flight, and no death can
+// touch one — while the loop restores the wall whole.
+{
+    // 1. the authored set: three niches, a literal table, never rolled, and all
+    //    west of the gate (the boss phase clamps k.x ≥ EXIT_X — the yard gets none).
+    const lit = STAGE.secrets.map((s) => `${s.x}:${s.y}`).join(' ')
+    r.check('secrets: the placement is authored — three niches at y=108, all west of the gate',
+        STAGE.secrets.length === 3 && lit === '202:108 466:108 676:108' &&
+        STAGE.secrets.every((s) => s.x < CFG.EXIT_X),
+        lit)
+
+    // 2. each niche rides above a platform (the jump that breaks it starts
+    //    there) and stands off its bell — the bell route stays clean.
+    const rides = STAGE.secrets.every((s) =>
+        STAGE.platforms.some((p) => s.x >= p.x && s.x <= p.x + p.w))
+    const clearOfBells = STAGE.secrets.every((s) =>
+        STAGE.bells.every((b) => Math.abs(b.x - s.x) >= 16))
+    r.check('secrets: each niche rides a platform and stands off its bell (Δ≥16)',
+        rides && clearOfBells,
+        STAGE.secrets.map((s) => `x=${s.x} bellΔ=${Math.min(...STAGE.bells.map((b) => Math.abs(b.x - s.x)))}`).join(' '))
+
+    // 3. seed-independent: the same literal on every seed, every niche sealed.
+    r.check('secrets: the set is seed-independent — the same literal on every seed',
+        [7, 42, 2024].every((seed) =>
+            makeGame({ seed }).secrets.map((s) => `${s.x}:${s.y}:${s.alive}`).join(',') ===
+            '202:108:true,466:108:true,676:108:true'))
+
+    // 4. THE off-path proof: the march itself. Three planner runs (the attract's
+    //    own brain) walk the knight east over every ground x — through all three
+    //    niche columns — and not one breaks a niche. The runs also cross the
+    //    restart (secrets rebuild), so the break counter samples EVERY tick.
+    const march = (seed) => {
+        const gs = makeGame({ seed })
+        let broke = 0
+        let maxX = 0
+        for (let t = 0; t < 1600; t++) {
+            step(gs, plan(gs))
+            if (gs.k.x > maxX) maxX = gs.k.x
+            if (gs.secrets.some((s) => !s.alive)) broke++
+        }
+        return { broke, maxX }
+    }
+    const M1 = march(1)
+    const M7 = march(7)
+    const M42 = march(42)
+    r.check('secrets: the march never breaks one — every run walks east clean',
+        M1.broke === 0 && M7.broke === 0 && M42.broke === 0 && M1.maxX >= 700,
+        `broke=${M1.broke}/${M7.broke}/${M42.broke} maxX=${M1.maxX}/${M7.maxX}/${M42.maxX}`)
+
+    // 5. the dead band, measured: a REAL ground jump under every niche never
+    //    reaches the contact band — the apex clears its lower edge by ≥10 px.
+    const jumps = STAGE.secrets.map((s, i) => {
+        const gj = makeGame({ seed: 1 })
+        gj.power.invT = 300                  // a stray watch cannot end the probe
+        gj.k.x = s.x; gj.k.y = CFG.GROUND_Y; gj.k.onGround = true
+        step(gj, { up: true })               // the real jump — the up edge
+        let minDy = Math.abs(s.y - gj.k.y)
+        for (let t = 0; t < 80 && !gj.k.onGround; t++) {
+            step(gj, {})
+            minDy = Math.min(minDy, Math.abs(s.y - gj.k.y))
+        }
+        return { i, minDy, alive: gj.secrets[i].alive }
+    })
+    r.check('secrets: a ground jump under every niche never reaches the band',
+        jumps.every((j) => j.alive && j.minDy >= CFG.SECRET_HIT_H + 10),
+        jumps.map((j) => `#${j.i} minDy=${j.minDy.toFixed(1)}`).join(' '))
+
+    // 6. the break rides the sim's own contact law: a REAL jump from platform 1
+    //    (the knight stands at the niche's column, feet on the top) passes the
+    //    band and smashes — +150, the break fx, the bell route and the other
+    //    niches untouched. No shortcut: step() does the breaking.
+    const gp = makeGame({ seed: 1 })
+    gp.power.invT = 300
+    gp.k.x = 202; gp.k.y = 148; gp.k.onGround = true; gp.k.vy = 0
+    const score0 = gp.score
+    step(gp, { up: true })
+    for (let t = 0; t < 80 && !gp.k.onGround; t++) step(gp, {})
+    r.check('secrets: a platform jump breaks niche 1 through the real contact law',
+        !gp.secrets[0].alive && gp.score === score0 + CFG.SECRET_SCORE &&
+        gp.fx.some((f) => f.t === 'secretbreak') &&
+        gp.bells.every((b) => b.alive) && gp.secrets[1].alive && gp.secrets[2].alive,
+        `alive=${gp.secrets.map((s) => s.alive).join(',')} +${gp.score - score0}`)
+
+    // 7. law 1: nothing in flight breaks a niche. A torch placed DEAD CENTER in
+    //    the band flies through it — the knight stands 52 px west, so any break
+    //    could only have come from the flight itself. Only the body is the hammer.
+    const gt = makeGame({ seed: 1 })
+    gt.k.x = 150; gt.k.y = CFG.GROUND_Y; gt.k.onGround = true; gt.k.facing = 1
+    gt.torch = { x: 202, y: 108, vx: 2.2, vy: -1, spin: 0, t: 0 }
+    for (let t = 0; t < 80 && gt.torch !== null; t++) step(gt, {})
+    r.check('secrets: law 1 — the torch flies clean through; only the body breaks one',
+        gt.secrets.every((s) => s.alive),
+        `torchSpent=${gt.torch === null}`)
+
+    // 8. the harness/DEV shortcut obeys the same law: break a live niche once,
+    //    then refuse a dead one and an out-of-range index — and spend no
+    //    randomness (law 3: the seed stream is never touched, every pin holds).
+    const gs8 = makeGame({ seed: 1 })
+    const rngBefore = gs8.rng
+    const first = smashSecretAt(gs8, 0)
+    const again = smashSecretAt(gs8, 0)
+    const bad = smashSecretAt(gs8, 99)
+    r.check('secrets: smashSecretAt — a live niche breaks once, then the call refuses, no rng spent',
+        first === true && again === false && bad === false &&
+        !gs8.secrets[0].alive && gs8.score === CFG.SECRET_SCORE && gs8.rng === rngBefore,
+        `first=${first} again=${again} bad=${bad} score=${gs8.score} rng ${rngBefore}->${gs8.rng}`)
+
+    // 9. death cannot smash, and the stage keeps its truth: a broken niche stays
+    //    broken through the pit and the respawn (the bells' precedent), and the
+    //    sealed ones stay sealed — death re-plates the knight, never the wall.
+    const gd = makeGame({ seed: 1 })
+    smashSecretAt(gd, 0)
+    gd.k.x = 318; gd.k.y = 200; gd.k.vy = 2; gd.k.onGround = false
+    let guard = 0
+    while (!gd.k.dead && guard++ < 60) step(gd, {})
+    for (let t = 0; t < 120; t++) step(gd, {})
+    r.check('secrets: the stage keeps its truth — the broken niche stays broken, the rest stay sealed',
+        gd.k.dead === false && guard < 60 &&
+        !gd.secrets[0].alive && gd.secrets[1].alive && gd.secrets[2].alive,
+        `alive=${gd.secrets.map((s) => s.alive).join(',')}`)
+
+    // 10. the loop restores the wall: clear the act with a niche broken and the
+    //     restart rebuilds the stage whole — every niche sealed again, score kept.
+    const gl = makeGame({ seed: 1 })
+    smashSecretAt(gl, 0)
+    gl.k.x = CFG.EXIT_X
+    step(gl, {})
+    for (let t = 0; t < 1200 && gl.phase !== 'clear'; t++) step(gl, plan(gl))
+    for (let t = 0; t < 152; t++) step(gl, {})
+    r.check('secrets: the loop restores the wall — every niche sealed again, the score kept',
+        gl.loop === 1 && gl.secrets.every((s) => s.alive) && gl.score >= 1000,
+        `loop=${gl.loop} alive=${gl.secrets.every((s) => s.alive)} score=${gl.score}`)
+
+    // 11. the hash covers the niches — their alive flags are stage truth, so a
+    //     break changes the hash (the look is not the ledger).
+    const gh = makeGame({ seed: 1 })
+    const hBefore = stateHash(gh)
+    smashSecretAt(gh, 0)
+    r.check('secrets: the hash covers the niches — a break is sim truth, not just look',
+        stateHash(gh) !== hBefore)
+
+    // 12. the public state counts them — the HUD reads the wall's condition.
+    const gc = makeGame({ seed: 1 })
+    const before = publicState(gc).secrets
+    smashSecretAt(gc, 1)
+    const after = publicState(gc).secrets
+    r.check('secrets: the public state counts the niches — 3 sealed, then 2',
+        before === 3 && after === 2, `before=${before} after=${after}`)
 }
 
 r.exit()

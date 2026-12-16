@@ -42,6 +42,13 @@
   that LOWERS ITS HEAD: the charge runs head-down with the pauldrons
   dropped, trailing low dust, and the wall beat hangs lower still. When it
   goes down there is no fire to pay — iron on iron, one last time.
+- **The niches (slice 19):** three sealed steles set into the wall face above
+  the platforms — darker mortar panels with a seam frame and a hairline
+  crack, a glint every 130 ticks (the bells' own rhythm, dimmer). Broken,
+  they are the only thing on the rampart that gives light back cold: an ink
+  interior, a chipped sill, two shard sparks and rubble at the foot — and
+  they NEVER warm and never refill. The torch flame stays the only warm light
+  on the wall; the secret's whole palette is the night's own.
 - **Must not look like:** CAPSULE CHAIN and CRATER HOP — the nearest shelf
   neighbours, small faceless figures adrift on a navy field. Ours is one named
   knight in profile, one saturated heraldic accent, cloth that obeys physics,
@@ -162,7 +169,15 @@ windup, and charges in a straight line at constant speed to the wall stop —
 the whole fight is one dodge: the jump. Six torch bites, one form, no
 shell/ember split; at three bites left the suit tightens — the telegraph and
 the window both shrink, the charge kinematic never changes. It throws
-NOTHING: bones stay empty through its fight.
+NOTHING: bones stay empty through its fight. Slice 19 adds **the hidden
+secrets** (#7753 item 4): three niches AUTHORED into the wall face above
+the platforms, each offset from its bell so the bell route stays clean.
+They live off the proven march path by pure geometry — a ground jump
+apexes below their contact band, only a deliberate second jump from a
+platform passes through it — and they pay shards only (+150, three pots'
+worth): score, never a gift, never a rolled thing. The knight's body is
+the hammer; the torch never touches; death cannot smash; the loop seals
+them whole again.
 
 ## Engine
 
@@ -534,6 +549,25 @@ NOTHING: bones stay empty through its fight.
   23883 to 23202 — RUN 23000 passes untouched, the same sixteen acts, zero
   hits, ledger untouched. The proof is the proof: the charge threads, or the
   bar goes red.
+- Slice 19's laws, on top — **the hidden secrets: three niches in the wall**
+  (#7753 item 4). The authored set (law 3 extends: `STAGE.secrets` is a
+  literal, seed-independent, never rolled): {202,108}, {466,108}, {676,108} —
+  each riding a platform, each standing 16–22 px off its bell so the bell
+  route stays clean. The pots' contact law carries over whole: the knight's
+  body is the hammer (law 1 — nothing in flight ever touches a niche), death
+  cannot smash, and the band reads the feet against the niche's base
+  (|dy| < 14 → the band (94, 122)). The geometry is what makes them HIDDEN:
+  a ground jump apexes at 132.7 — Euler-exact, 190 − Σ(5.7 − 0.27n),
+  n=1..21 — clearing the band's lower edge by 10.7 px, while a platform jump
+  (tops 144–148, apexes 86.7–90.7) passes straight through. The march is
+  every pinned run's spine, and every pinned run walks the knight east over
+  every ground x: armorcheck's section 39 samples all three planner runs
+  every tick (across the restart, where the wall rebuilds) and not one breaks
+  a niche. The reward is the shard cache — +150, three pots' worth — score
+  only: no gift, no icon, no rng spent, the seed stream untouched. Stage
+  truth: respawn never touches `gs.secrets` (the bells' precedent); the loop
+  restart rebuilds the wall whole via makeState. The hash mixes the alive
+  flags (a break is sim truth), and publicState counts the sealed ones.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -602,7 +636,12 @@ NOTHING: bones stay empty through its fight.
   trail, the slumped wall beat cooling back to dark, and the collapse: a
   crumpled heap of plate, the helm tipped aside, the last red pixel going out
   — plus the husk's HP bar under the score (one form, six bites, the suit's
-  own red).
+  own red). Slice 19 paints the niches: the sealed stele (a darker mortar
+  panel, a seam frame, a hairline crack, and a glint every 130 ticks — the
+  bells' own rhythm, dimmer) and the open alcove (ink interior, chipped sill,
+  two cool shard sparks, rubble at the foot) — drawn behind the cast, never
+  refilling and never warming: the torch flame stays the only warm light on
+  the rampart.
 - `sounds.js` — SFX recipes walked by the shell through `AudioController`
   (synthesized at runtime, nothing before the first gesture). Slice 2 adds the
   bell's ring (a struck bronze partial pair), the grab's rise, and the
@@ -616,7 +655,9 @@ NOTHING: bones stay empty through its fight.
   Slice 18 adds the husk's voices: struck IRON, not stone — the hollow plate
   ring of a bite (a fifth above the keeper's chip, nothing inside to absorb
   it), the charge's grinding sweep under the dust, and the fall: iron hitting
-  iron one last time, the only colossus whose fall carries no fire.
+  iron one last time, the only colossus whose fall carries no fire. Slice 19
+  adds the niche's voice: secretbreak — a stone-over-mortar crack with two
+  cool upper partials; the wall gives, cold.
 - `attract.js` — the one-message-at-a-time cycling copy.
 
 Juice (particles, shake, flash, popups — including the strip cry "MY PLATES!"
@@ -628,7 +669,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 194 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 206 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -726,7 +767,20 @@ npm run armorcheck        # 194 laws in plain Node: the economy, the torch arc,
                           # (contact strips the armor), the spent recover body,
                           # the hash covering the husk, and the public state
                           # carrying the kind — the HUD reads the second
-                          # colossus
+                          # colossus — plus the slice-19 laws: the authored
+                          # niches (literal, seed-independent, west of the
+                          # gate, each riding a platform and standing off its
+                          # bell), the march never breaking one (three planner
+                          # runs sampled every tick, across the restart), the
+                          # dead band measured (a ground jump's minDy 24.7
+                          # under every niche), the break through the real
+                          # contact law (a platform jump, +150, the bells
+                          # clean), law 1 (a torch placed dead-center in the
+                          # band flies through), the shortcut's refusals (no
+                          # rng spent), death keeping the stage truth, the
+                          # loop restoring the wall whole, the hash covering
+                          # the alive flags, and the public state counting
+                          # the sealed ones
 npm run lint:armoroptional
 ```
 
@@ -775,14 +829,16 @@ npm run lint:armoroptional
   the knight who simply walks; the vertical dimension is a timing lesson, not
   a pressure.
 - **The bells are the only item surface** — the polish pass added four hidden
-  smashable pots, but they are a SCORE surface, not an item surface, and that
-  is a law: the march path is proven geometry, so a gift pot there would be
-  smashed by the very runs whose hits it would absorb (the ×1.60 transfer law,
-  the ×1.78 thread), and 'spread' would rewrite the torch physics the planner
-  threads. The pots are authored shards-only — the knight's body breaks them,
-  the torch never does (law 1), no RNG is spent, and the bells stay the only
-  source of gifts. No candles or secret walls; the original hides more than
-  bells.
+  smashable pots, and slice 19 added three secret niches, but all of them are
+  SCORE surfaces, not item surfaces, and that is a law: the march path is
+  proven geometry, so a gift on it would be smashed by the very runs whose
+  hits it would absorb (the ×1.60 transfer law, the ×1.78 thread), and
+  'spread' would rewrite the torch physics the planner threads. Off the march
+  path a gift is a gift no proof ever touches — unverifiable by construction.
+  The pots and the niches are authored shards-only (+50 / +150) — the
+  knight's body breaks them, the torch never does (law 1), no RNG is spent,
+  and the bells stay the only source of gifts. No candles; the original hides
+  more than bells.
 - **The named cast is still mostly silent** — the naming pass (#7753 item 5)
   gave the knight his name (SIR ORRIC, the attract copy's narrator line) and
   the spikers their collective (THE SENTRIES — the loop cries already carried
