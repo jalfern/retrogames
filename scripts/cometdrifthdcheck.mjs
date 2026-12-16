@@ -11,7 +11,7 @@
 //   npm run cometdrifthdcheck -- --mutate     # breaks a load-bearing line, demands RED
 //   npm run cometdrifthdcheck -- --skip-browser
 import { readFileSync, writeFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeGame, step, decide, stateHash } from '../src/games/CometDrift/sim.js'
 import { TRACK, COURSES, selectCourse, crestDipLaw, crestDust, wallLatAt } from '../src/games/CometDrift/track.js'
@@ -20,6 +20,7 @@ import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY
 import { selectorGeom, selectorHit } from '../src/games/CometDrift/selector.js'
 import * as THREE from 'three'
 import { plant, pull } from './lib/mutateguard.mjs'
+import { snapshotServed, awaitServedChange } from './lib/delivery.mjs'
 
 const args = process.argv.slice(2)
 const MUTATE = args.includes('--mutate')
@@ -31,6 +32,15 @@ const MUTATE_ZIG = args.includes('--mutate-zig')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
+
+// #8051: the dev-server URL of the module Vite serves for a source file, so
+// every mutate proof can hash the served bytes (delivery.mjs) instead of
+// grepping for want-strings esbuild may fold or re-quote away.
+const modUrlFor = (file) => {
+    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
+    const rel = relative(resolve(HERE, '..'), file).split(sep).join('/')
+    return pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/' + rel
+}
 
 let pass = 0; let fail = 0
 const ok = (cond, msg) => {
@@ -64,12 +74,14 @@ const W1 = "if (ev.e === 'bump' && ev.who === 'COMET')"
 const W2 = "if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880"
 const W3 = "if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60)"
 let whomutat = false
+let whoPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
 if (MUTATE_WHO) {
     let wsrc = readFileSync(SHARD, 'utf8')
     for (const w of [W1, W2, W3]) {
         if (!wsrc.includes(w)) { console.error(`MUTATE_WHO: gate not found — probing stale code: ${w}`); process.exit(2) }
         wsrc = wsrc.replace(w, w.replace("'COMET'", "'PLAYER'"))
     }
+    if (!SKIP_BROWSER) whoPrev = await snapshotServed(modUrlFor(SHARD))
     plant(SHARD, wsrc)
     whomutat = true
     console.log('  ..    mutated: the feedback gates listen for PLAYER — the sim names the player COMET; pin + browser gates MUST report a FAIL')
@@ -81,37 +93,19 @@ if (MUTATE_WHO) {
     })
 }
 
-// #7894 delivery proof: the mutation above only means anything if the dev
-// server hands the BROWSER the broken module. Vite's transform cache can
-// serve stale code after an in-place write (a watcher-invalidation miss —
-// observed once on this box: the browser gates measured the CLEAN module
-// while the pins correctly read the mutant on disk; #2047's lesson under a
-// new key — results the session trusted, measured on clean code). Poll the
-// served module until it carries the mutation; abort loudly if it never
-// does, rather than report browser-side greens that proved nothing.
+// #8051 delivery proof (replaces the #7894 want-string poll): esbuild
+// constant-folds and re-quotes on serve, so marker strings can never prove
+// delivery — slot c's attracthud proof aborted on exactly that (#8047).
+// The witness that cannot be folded: the served module's BYTES must change
+// after the plant (mutateguard guarantees nothing else moves mid-run).
 if (MUTATE_WHO && !SKIP_BROWSER) {
-    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
-    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/index.jsx'
-    // ALL THREE planted gates must ride in the served module — a partial
-    // variant (e.g. a cache holding an earlier one-gate experiment) must not
-    // pass the proof. Strings match the SERVED form: esbuild re-quotes string
-    // literals and reflows the one-line `if (...) { stmt }` sources, so no
-    // want-string may span the `) {` boundary (the chime gate's body lands on
-    // the next line in the served module — a tail past it never matches).
-    const gates = [
-        ['bump', ['ev.e === "bump" && ev.who === "PLAYER"', "ev.e === 'bump' && ev.who === 'PLAYER'"]],
-        ['chime', ['ev.e === "lap" && ev.who === "PLAYER") {', "ev.e === 'lap' && ev.who === 'PLAYER') {"],],
-        ['ledger', ['ev.who === "PLAYER" && ev.t > 60', "ev.who === 'PLAYER' && ev.t > 60"]],
-    ]
-    let served = ''
-    const servedAll = () => gates.every(([, vs]) => vs.some((w) => served.includes(w)))
-    for (let i = 0; i < 20 && !servedAll(); i++) {
-        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
-        if (!servedAll()) await new Promise((r) => setTimeout(r, 1000))
+    const modUrl = modUrlFor(SHARD)
+    if (whoPrev == null) {
+        console.error(`MUTATE_WHO: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
     }
-    if (!servedAll()) {
-        const missing = gates.filter(([, vs]) => !vs.some((w) => served.includes(w))).map(([n]) => n).join('+')
-        console.error(`MUTATE_WHO: ${modUrl} served module missing the ${missing} gate(s) for 20s — the browser gates would measure clean code (stale transform cache, or a form mismatch). Restart the dev server and rerun.`)
+    if (!(await awaitServedChange(whoPrev, modUrl))) {
+        console.error(`MUTATE_WHO: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
@@ -125,9 +119,11 @@ if (MUTATE_WHO && !SKIP_BROWSER) {
 const ZLINE = 'const zigBlink = zigOn && (g.zigHintT > 60 || (g.tick >> 3) % 2 === 0)'
 const ZUTIL = 'const zigBlink = false && zigOn && (g.zigHintT > 60 || (g.tick >> 3) % 2 === 0)'
 let zigmutat = false
+let zigPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
 if (MUTATE_ZIG) {
     let zsrc = readFileSync(SHARD, 'utf8')
     if (!zsrc.includes(ZLINE)) { console.error(`MUTATE_ZIG: gate not found — probing stale code: ${ZLINE}`); process.exit(2) }
+    if (!SKIP_BROWSER) zigPrev = await snapshotServed(modUrlFor(SHARD))
     plant(SHARD, zsrc.replace(ZLINE, ZUTIL))
     zigmutat = true
     console.log('  ..    mutated: the lesson never paints — the four browser lesson gates MUST report a FAIL')
@@ -139,18 +135,101 @@ if (MUTATE_ZIG) {
     })
 }
 
-// #7927 delivery proof: the mutation only means anything if the dev server
-// hands the BROWSER the broken module (the #2047/stale-cache lesson).
+// #8051 delivery proof (see the WHO block): served bytes must change. The
+// old `zigBlink = false` marker only survived by luck — esbuild folds the
+// planted `false && ...` into `false`, so the served form happened to still
+// contain the substring; a differently-shaped plant would not (#8047).
 if (MUTATE_ZIG && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (zigPrev == null) {
+        console.error(`MUTATE_ZIG: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(zigPrev, modUrl))) {
+        console.error(`MUTATE_ZIG: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser. Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
+// #8047 attracthud mutant: un-gate the instrument panels — the title screen
+// carries the demo race's HUD again (POS / speed / LAP / minimap over the
+// menu), exactly the pre-#8047 hole. The law pin AND the browser clean-race
+// gates MUST report a FAIL under this run.
+const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; return }"
+const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; return }"
+let attracthudmutat = false
+if (args.includes('--mutate-attracthud')) {
+    const asrc = readFileSync(SHARD, 'utf8')
+    if (!asrc.includes(AHLINE)) { console.error('MUTATE_ATTRACTHUD: gate not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, asrc.replace(AHLINE, AHUTIL))
+    attracthudmutat = true
+    console.log('  ..    mutated: the instrument panels ride the attract again — the law pin + browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (attracthudmutat) {
+            pull(SHARD)
+            console.log('  ..    attracthud mutation restored')
+        }
+    })
+}
+
+// #8047 delivery proof: like #7894/#7927's — the mutation only means anything
+// if the dev server hands the BROWSER the broken module (the #2047/stale-cache
+// lesson). esbuild re-quotes string literals in the served form, so both quote
+// styles are accepted.
+if (args.includes('--mutate-attracthud') && !SKIP_BROWSER) {
     const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
     const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/index.jsx'
+    const servedMut = (s) => s.includes('false && st.screen === "attract"') || s.includes("false && st.screen === 'attract'")
     let served = ''
-    for (let i = 0; i < 20 && !served.includes('zigBlink = false'); i++) {
+    for (let i = 0; i < 20 && !servedMut(served); i++) {
         try { served = await (await fetch(modUrl)).text() } catch { served = '' }
-        if (!served.includes('zigBlink = false')) await new Promise((r) => setTimeout(r, 1000))
+        if (!servedMut(served)) await new Promise((r) => setTimeout(r, 1000))
     }
-    if (!served.includes('zigBlink = false')) {
-        console.error(`MUTATE_ZIG: ${modUrl} served module missing the mutation for 20s — restart the dev server and rerun.`)
+    if (!servedMut(served)) {
+        console.error(`MUTATE_ATTRACTHUD: ${modUrl} served module never carried the mutation for 20s — restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
+// #8059 coursehud mutant: kill the course-name row — the law pin AND the
+// #8059 browser gate MUST report a FAIL (mid-race the race names nothing
+// again, exactly the pre-#8059 hole). The pin carries the statement's own
+// indent, so the `if (false)`-prefixed plant breaks it too (#8047's
+// precedent). Delivery proof uses the #8051 shape: esbuild may fold the
+// planted `if (false)` away, so no marker string can witness it — the served
+// module's bytes changing is the un-foldable witness.
+const CHLINE = '\n            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
+const CHUTIL = '\n            if (false) hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
+let coursemutat = false
+let coursePrev = null // #8059: served-module hash BEFORE the plant (delivery baseline)
+if (args.includes('--mutate-coursehud')) {
+    const csrc = readFileSync(SHARD, 'utf8')
+    if (!csrc.includes(CHLINE)) { console.error('MUTATE_COURSEHUD: course-name row not found — probing stale code.'); process.exit(2) }
+    if (!SKIP_BROWSER) coursePrev = await snapshotServed(modUrlFor(SHARD))
+    plant(SHARD, csrc.replace(CHLINE, CHUTIL))
+    coursemutat = true
+    console.log('  ..    mutated: the course name never paints — the law pin + #8059 browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (coursemutat) {
+            pull(SHARD)
+            console.log('  ..    coursehud mutation restored')
+        }
+    })
+}
+
+// #8059 delivery proof (the #8051 shape — see the WHO/ZIG blocks): the
+// mutation only means anything if the dev server hands the BROWSER the broken
+// module (the #2047/stale-cache lesson).
+if (args.includes('--mutate-coursehud') && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (coursePrev == null) {
+        console.error(`MUTATE_COURSEHUD: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(coursePrev, modUrl))) {
+        console.error(`MUTATE_COURSEHUD: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser. Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
@@ -1223,9 +1302,11 @@ if (args.includes('--mutate-hud')) {
 const MDLAW = 'export const PILL_DOCK = 50'
 const MDUTIL = 'export const PILL_DOCK = 2 /* mapdockmut */'
 let mapdockmutat = false
+let mapdockPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
 if (args.includes('--mutate-mapdock')) {
     const msrc = readFileSync(SCENE, 'utf8')
     if (!msrc.includes(MDLAW)) { console.error('MUTATE_MAPDOCK: dock law not found — probing stale code.'); process.exit(2) }
+    if (!SKIP_BROWSER) mapdockPrev = await snapshotServed(modUrlFor(SCENE))
     plant(SCENE, msrc.replace(MDLAW, MDUTIL))
     mapdockmutat = true
     console.log('  ..    mutated: the minimap dock folds back to the row top — the pill covers the map; law pin + browser gates MUST report a FAIL')
@@ -1237,20 +1318,18 @@ if (args.includes('--mutate-mapdock')) {
     })
 }
 
-// #7910 delivery proof: like #7894's — the browser gates only mean something
-// if the dev server hands the BROWSER the broken dock law (a stale transform
-// cache would measure clean geometry and report a green that proved nothing).
+// #8051 delivery proof (see the WHO block): served bytes must change. The
+// old numeric marker (/PILL_DOCK\s*=\s*2\b/) was folding-safe but still only
+// proved ONE shape of plant; the byte-change witness covers every form and
+// keeps all three proofs on one mechanism.
 if (args.includes('--mutate-mapdock') && !SKIP_BROWSER) {
-    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
-    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/scene.js'
-    let served = ''
-    const servedMut = () => /PILL_DOCK\s*=\s*2\b/.test(served)
-    for (let i = 0; i < 20 && !servedMut(); i++) {
-        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
-        if (!servedMut()) await new Promise((r) => setTimeout(r, 1000))
+    const modUrl = modUrlFor(SCENE)
+    if (mapdockPrev == null) {
+        console.error(`MUTATE_MAPDOCK: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
     }
-    if (!servedMut()) {
-        console.error(`MUTATE_MAPDOCK: ${modUrl} served module never carried the mutation for 20s — the browser gates would measure clean code. Restart the dev server and rerun.`)
+    if (!(await awaitServedChange(mapdockPrev, modUrl))) {
+        console.error(`MUTATE_MAPDOCK: ${modUrl} served bytes never changed after the plant in 60s — the browser gates would measure clean code. Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated dock law')
@@ -1305,6 +1384,27 @@ console.log('reused sim keeps its rules under the new renderer:')
     const gA = makeGame(0); const gB = makeGame(0)
     for (let i = 0; i < 900; i++) { step(gA, decide(gA)); h1.push(stateHash(gA)); step(gB, decide(gB)); h2.push(stateHash(gB)) }
     ok(h1.join() === h2.join(), 'same seed replays identically, tick for tick (900 ticks)')
+}
+{
+    // #8087: the POS plate must not crown an idle player. The grid sits just
+    // BEHIND the start/finish seam, so rivals crossed the line seconds in with
+    // no lap banked (gates empty) — the old rank metric read the WRAPPED
+    // nearest-point s (lap*len + s), which snapped to ~0 on that crossing and
+    // dropped the field below the stationary grid kart: the plate said 1st
+    // while the race ran away. Rank reads the monotonic odometer (k.odo) now —
+    // it only ever grows, so it is honest from tick one, lap after lap.
+    const g = makeGame(7)
+    g.phase = 'race'; g.count = 0
+    const gridOdo = g.karts[0].odo   // the idle player's grid-slot odometer
+    for (let i = 0; i < 60 * 6; i++) step(g, null)   // 6 s: field crosses the seam, player never moves
+    const P = g.karts[0]
+    ok(P.place === g.karts.length, `#8087: idle grid player ranks LAST, not 1st (POS ${P.place}/${g.karts.length})`)
+    const byOdo = [...g.karts].sort((a, b) => b.odo - a.odo)
+    ok(byOdo.every((k, i) => k.place === i + 1), '#8087: place order == odometer order (no seam inversion)')
+    // the idle kart's odometer never moved (ds = 0 every tick), and every
+    // rival really covered ground ahead of the grid slot
+    ok(P.odo === gridOdo, '#8087: idle odometer static at its grid slot')
+    ok(g.karts.slice(1).every((k) => k.odo > P.odo), '#8087: every rival odometer past the idle player')
 }
 {
     // the ladder pays (reference implementation: cometcheck's treadmill — pin
@@ -1375,6 +1475,55 @@ console.log('the off-road drift lesson (#7927 — #517 law, Node half):')
     ok(jsx.includes('g.zigHintT > 60 || (g.tick >> 3) % 2 === 0'), 'the law\'s blink rides HD: solid through 180, 8-tick on/off through the last 60')
     ok(jsx.includes('const Z = hudRects.zig'), 'the drawn lesson reads the contract rect (hudRects.zig — one geometry, #7910 law)')
     ok(jsx.includes('zigLesson: () =>'), 'the harness reads the lesson via __cometHDTest.zigLesson()')
+}
+
+// #8047: the attract-clean HUD law — the GP twin hides the HUD on attract
+// (`if (st.screen !== 'attract') drawHud()`); HD called drawHud unconditionally,
+// so the demo's own state (0 KM/H through its countdown, a ticking LAP clock,
+// POS 7th) painted around the menu as a stale/broken race HUD. The gate must
+// sit AFTER the contract layout + wipe (hudRects is read by the probes on any
+// screen — #7910's one-geometry law — and drawAttract stacks on the canvas
+// without clearing it, #7683) and BEFORE the first instrument panel.
+console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; return }"
+    ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
+    const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
+    const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
+    const iGate = jsx.indexOf(AH)
+    const iPos = jsx.indexOf('const POSR = { x: 2 * u')
+    ok(iGate > 0 && iLayout > 0 && iWipe > 0 && iPos > 0 && iLayout < iWipe && iWipe < iGate && iGate < iPos,
+        'the gate rides after the layout + wipe and before the first panel — hudRects cannot drift and the wipe keeps running on attract (#7910/#7683 laws)')
+}
+
+// #8059: the course-name HUD law — the GP twin draws COURSE.short under its
+// lap plate (CometDrift/index.jsx); HD's race HUD named nothing (the name
+// only existed on the attract menu and the end tally), so mid-race the driver
+// could not tell which course the camera was swinging through. The row rides
+// under the plate on EVERY HUD frame — outside `if (racing)`, so the
+// countdown and end frames keep it; attract stays clean behind the #8047
+// gate above. The BEST row drops 41u -> 48u to clear it (the zig band at 50u
+// keeps its 2u gap). The pin carries the statement's own indent, so the
+// `if (false)`-prefixed mutant breaks it too (#8047's precedent).
+console.log('course-name HUD law (#8059 — the race names its course):')
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    const CRP = "\n            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))"
+    ok(jsx.includes(CRP), 'the course name row is drawn under the LAP plate (COURSE.short, centered, baseline TOP + 39u)')
+    const iLap = jsx.indexOf('hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`')
+    const iCourse = jsx.indexOf(CRP)
+    const iRacing = jsx.indexOf('if (racing) {', iCourse)
+    ok(iLap > 0 && iCourse > iLap && iRacing > iCourse,
+        'the row rides after the plate text and OUTSIDE `if (racing)` — countdown and end frames keep it, attract stays gated (#8047)')
+    const iHalo = jsx.indexOf("hctx.shadowColor = 'rgba(0,0,0,0.7)'", iLap)
+    ok(iHalo > 0 && iCourse > 0 && iHalo < iCourse && jsx.slice(iHalo, iCourse).includes('hctx.shadowBlur = 3'),
+        'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
+    ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
+        'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; return }")
+    ok(iAttractGate > 0 && iAttractGate < iCourse,
+        "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
 }
 
 // ---------------------------------------------------------------- bank voices
@@ -2446,6 +2595,89 @@ if (!SKIP_BROWSER) {
         await b3.close()
     }
 
+    // #8047: the title rides a clean demo race — the four instrument rects are
+    // contract geometry (t.hud()), so the gate samples exactly where the POS /
+    // speed / LAP / minimap panels ride: a point just inside each rect's top
+    // edge (above the attract band, whose top sits under the LAP pill + the
+    // watch hint). On attract all four must read TRANSPARENT — the demo's own
+    // state (0 KM/H, a ticking LAP clock, POS 7th) never paints over the menu;
+    // the moment the race starts the same four points must read PAINTED (the
+    // fix never kills the race HUD — the non-vacuous half).
+    const bAH = await launch()
+    try {
+        const pageAH = await openGame(bAH, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await pageAH.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        const sampleAH = () => pageAH.evaluate(() => {
+            const t = window.__cometHDTest
+            const H = t.hud()
+            const pt = (r) => t.hudPixel(r.x + r.w / 2, r.y + Math.min(6, r.h * 0.15))
+            return { screen: t.screen(), pos: pt(H.pos), speed: pt(H.speed), lap: pt(H.lap), mini: pt(H.mini) }
+        })
+        await pageAH.waitForTimeout(400)
+        const attractPx = await sampleAH()
+        ok(attractPx.screen === 'attract', `the #8047 page sits on attract (${attractPx.screen})`)
+        const paintedOnAttract = ['pos', 'speed', 'lap', 'mini'].filter((k) => attractPx[k].a !== 0)
+        ok(paintedOnAttract.length === 0,
+            `no instrument panel paints over the attract — all four contract rects read transparent at their samples${paintedOnAttract.length ? ` (painted: ${paintedOnAttract.join('+')})` : ''}`)
+        await pageAH.keyboard.press('Space')
+        await pageAH.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await pageAH.waitForTimeout(600)
+        const racePx = await sampleAH()
+        const paintedOnRace = ['pos', 'speed', 'lap', 'mini'].filter((k) => racePx[k].a > 0)
+        ok(paintedOnRace.length === 4, `the race HUD is alive — the same four points read painted once the race starts (${paintedOnRace.join('+') || 'none'})`)
+    } finally {
+        await bAH.close()
+    }
+
+    // #8059: the race must NAME its course — the course-name row rides under
+    // the LAP plate on every HUD frame. The gate samples exactly where the row
+    // draws: baseline TOP + 39u at fu(7) = bold 12px (840x420 -> u = 1.75),
+    // GULCH ≈ 36px wide centered on the plate, so an 11-point strip across the
+    // mid-glyph band (lap.y + 34.5u, ~4px above the baseline) must read
+    // painted at 3+ points once the race runs — countdown, mid-race and late
+    // (the row rides `if (racing)`-free, so all three frames carry it). On
+    // attract the strip is NOT transparent — the menu's own full-width band
+    // (rgba(8,10,22,0.55)) and title glow paint it — so the attract half
+    // checks the COLOR signature instead: the row's ink is #78a0c0
+    // (120,160,192), and nothing the menu draws can land in that window
+    // (band r=8; title gradient b>=240 always; glow r=32; name r=255). The
+    // --mutate-coursehud run kills the fillText and reddens this gate: proof
+    // the samples answer to the row, not to whatever else lives up there.
+    await new Promise((r) => setTimeout(r, 1500))
+    const bCR = await launch()
+    try {
+        const pageCR = await openGame(bCR, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await pageCR.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        const sampleCR = () => pageCR.evaluate(() => {
+            const t = window.__cometHDTest
+            const H = t.hud()
+            const u = H.lap.w / 92
+            const cx = H.lap.x + H.lap.w / 2
+            const y = H.lap.y + 34.5 * u
+            return {
+                screen: t.screen(), course: t.course(), tick: t.probe().tick,
+                pts: [-8.5, -6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6, 8.5].map((dx) => t.hudPixel(cx + dx * u, y)),
+            }
+        })
+        await pageCR.waitForTimeout(400)
+        const crAttract = await sampleCR()
+        ok(crAttract.screen === 'attract', `the #8059 page sits on attract (${crAttract.screen})`)
+        const crAttractInk = crAttract.pts.filter((p) => p.r >= 95 && p.r <= 150 && p.g >= 130 && p.g <= 190 && p.b >= 160 && p.b <= 220).length
+        ok(crAttractInk === 0, `no course-row ink paints over the attract — 0/11 samples carry the #78a0c0 signature (${crAttractInk} hits)`)
+        await pageCR.keyboard.press('Space')
+        await pageCR.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        const crCourse = await pageCR.evaluate(() => window.__cometHDTest.course())
+        ok(crCourse === 'gulch', `the default course is GULCH (${crCourse}) — the row under test names it`)
+        for (const tp of [120, 1500, 3300]) {
+            await pageCR.waitForFunction((n) => window.__cometHDTest.probe().tick >= n, tp, { timeout: 120000 })
+            const px = await sampleCR()
+            const ink = px.pts.filter((p) => p.a > 0).length
+            ok(ink >= 3, `the course row paints at tick ${tp} — ${ink}/11 samples across the GULCH row read painted`)
+        }
+    } finally {
+        await bCR.close()
+    }
+
     // #478 item 8: a portrait phone (390x844) must draw a readable cluster that
     // stays clear of the #437 corner chrome. Chrome rects come from the DOM,
     // panel rects from the shell's own layout — both in CSS px over one canvas.
@@ -2782,5 +3014,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)

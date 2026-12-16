@@ -15,10 +15,11 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, STOP_NICHE } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
+import { makeBanners, pushBanner, tickBanners, clearBanners } from './banners.js'
 
 const SIM_MS = FIXED_DT
 
@@ -66,7 +67,7 @@ const WhipAndCandleGame = () => {
         // sim never learns it happened.
         let clockLeft = -1
         let clockBeat = 0, clockSide = 0
-        let popups = []
+        const banners = makeBanners()
         let parts = []
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.whip-candle.top') || 0) || 0 } catch { /* private mode */ }
@@ -83,7 +84,7 @@ const WhipAndCandleGame = () => {
             }
         }
 
-        const say = (m, c = '#f8d800') => { popups.push({ x: W / 2, y: 66, msg: m, ttl: 70, col: c }) }
+        const say = (m, c = '#f8d800') => pushBanner(banners, m, c)
 
         // the room clock's voice: on every step where the hand moved (and time
         // is not yet up), count a beat; every `span` beats, the escapement
@@ -108,6 +109,19 @@ const WhipAndCandleGame = () => {
             for (let i = 0; i < n; i++) {
                 const a = (i / n) * Math.PI * 2
                 parts.push({ x, y, vx: Math.cos(a) * (0.8 + (i % 3) * 0.4), vy: Math.sin(a) * (0.8 + (i % 3) * 0.4) - 0.5, ttl: 22 + (i % 3) * 6, col })
+            }
+        }
+
+        // the chime-burst (#7887 item 3): not dust but notes — staggered rising
+        // sparks in two octaves of the break's own chime, blooming upward and
+        // fading near the apex so the payout reads the way the heart's +1 pays
+        const chimeBurst = (x, y) => {
+            for (let i = 0; i < 10; i++) {
+                const a = (i / 10) * Math.PI * 2
+                parts.push({ x: x + Math.cos(a) * 2, y, vx: Math.cos(a) * 0.3, vy: -(0.8 + (i % 4) * 0.25), ttl: 24 + (i % 3) * 6, col: i % 2 ? '#f8d070' : '#fff0b0' })
+            }
+            for (let i = 0; i < 5; i++) {
+                parts.push({ x, y: y - 2, vx: (i - 2) * 0.2, vy: -(1.2 + (i % 2) * 0.3), ttl: 30 + i * 3, col: '#fff0b0' })
             }
         }
 
@@ -136,6 +150,13 @@ const WhipAndCandleGame = () => {
                     shake = 4
                     say('THE SCONCE CRACKS', '#f8d070')
                     if (audible) playSfx('niche')
+                } else if (e.t === 'stopniche') {
+                    // the watch sconce cracks: stone and the glint of steel (#7904)
+                    burst(STOP_NICHE.x, STOP_NICHE.y, '#4b5364', 10)
+                    burst(STOP_NICHE.x, STOP_NICHE.y, '#c8c8d8', 6)
+                    shake = 4
+                    say('THE SCONCE CRACKS', '#c8c8d8')
+                    if (audible) playSfx('stopniche')
                 } else if (e.t === 'glassget') {
                     burst(s.player.x, s.player.y - 14, '#cfe0ee', 8)
                     say('THE HOURGLASS — B FLIPS IT', '#f8d070')
@@ -147,6 +168,9 @@ const WhipAndCandleGame = () => {
                 } else if (e.t === 'glassend') {
                     // the sand is out: the hall snaps back to its own pace
                     if (audible) playSfx('glassend')
+                } else if (e.t === 'stopend') {
+                    // the hold is over: the tick-tock unwinds back to silence (#7904)
+                    if (audible) playSfx('stopend')
                 } else if (e.t === 'clockblock') {
                     // the gilded block cracks: stone and gold light — and the
                     // gallery's left end opens onto the clock room
@@ -156,10 +180,11 @@ const WhipAndCandleGame = () => {
                     say('THE GILDED BLOCK CRACKS', '#f8d070')
                     if (audible) playSfx('clockblock')
                 } else if (e.t === 'clockcandle') {
-                    // a time candle breaks: gold light, and the room clock
-                    // buys a few seconds back
-                    burst(e.x, e.y - 8, '#f8d070', 10)
-                    burst(e.x, e.y - 8, '#fff0b0', 5)
+                    // a time candle breaks: the chime-burst pays the seconds
+                    // back the way the heart pays its +1 — rising notes of the
+                    // break's own chime, and the refund named on the banner
+                    chimeBurst(e.x, e.y - 8)
+                    say('+' + Math.round(CLOCK_REFUND / 60) + ' SECONDS', '#f8d070')
                     if (audible) playSfx('clockcandle')
                 } else if (e.t === 'clockclear') {
                     // the clock pays out — score, and thirty seconds of the
@@ -184,6 +209,12 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#c8c8d8', 12)
                     say('THE CROSS BANKED — UP+A HURLS', '#c8c8d8')
                     if (audible) playSfx('crossget')
+                } else if (e.t === 'stopget') {
+                    // the watch niche's payout banks the stopwatch — three
+                    // holds of stopped time. Steel, never sand-gold. (#7904)
+                    burst(s.player.x, s.player.y - 16, '#c8c8d8', 12)
+                    say('THE WATCH BANKED — UP+B HOLDS', '#c8c8d8')
+                    if (audible) playSfx('stopget')
                 } else if (e.t === 'clockexpire') {
                     // the room clock dies: the door spits you out, no payout
                     say('THE CLOCK DIES', '#8888a8')
@@ -256,6 +287,10 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx(e.triple ? 'dagger3' : 'dagger')
                 } else if (e.t === 'cross') {
                     if (audible) playSfx('cross')
+                } else if (e.t === 'stopfire') {
+                    // the hold: the hall stops; only the player keeps time (#7904)
+                    say('TIME HELD', '#f4f4f8')
+                    if (audible) playSfx('stopfire')
                 } else if (e.t === 'axegone') {
                     if (audible) playSfx('axegone')
                 } else if (e.t === 'stair') {
@@ -315,7 +350,7 @@ const WhipAndCandleGame = () => {
                 finalInfoRef.current = null
                 setFinalInfo(null)
                 keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
-                shake = 0; flash = 0; payT = 0; parts = []; popups = []
+                shake = 0; flash = 0; payT = 0; parts = []; clearBanners(banners)
                 setSc('play')
                 audioController.startMusic('underground')
                 return
@@ -328,7 +363,7 @@ const WhipAndCandleGame = () => {
         const startPlay = () => {
             gs = makeGame()
             parts = []
-            popups = []
+            clearBanners(banners)
             shake = 0
             flash = 0
             payT = 0
@@ -360,20 +395,20 @@ const WhipAndCandleGame = () => {
                 ctx.fillStyle = p.col
                 ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2)
             }
-            // popups — stacked: the newest banner on the reading line, each
-            // older one a line BELOW it, sinking into open air, so a fresh
-            // banner never garbles the one it follows (descent and arrival
-            // fire twelve ticks apart) and a long stack never reaches the HUD
-            popups = popups.filter((p) => p.ttl > 0)
-            for (let i = 0; i < popups.length; i++) {
-                const p = popups[i]
-                p.ttl--
-                const y = 66 + (popups.length - 1 - i) * 11 - (70 - p.ttl) * 0.25
+            // banners (#7887 item 5): one banner reads on the line at a time —
+            // the queue turns close-together events over in sequence instead
+            // of stacking them into overlapping lines. A lone banner keeps the
+            // old reading line, rise-and-fade and auto-fit; the grey tail is
+            // unchanged. Two banners can never share a frame, so two lines
+            // can never overlap.
+            const banner = tickBanners(banners)
+            if (banner) {
+                const y = 66 - (70 - banner.ttl) * 0.25
                 // auto-fit: 21 chars is the scale-2 ceiling (6px advance × 2,
                 // W = 256); anything longer drops a step instead of clipping
                 // off both edges — the hourglass and cross banners overflow
-                const sc = textWidth(p.msg, 2) > W - 6 ? 1 : 2
-                text5(ctx, p.msg, p.x - textWidth(p.msg, sc) / 2, y, p.ttl > 30 ? p.col : '#787878', sc)
+                const sc = textWidth(banner.msg, 2) > W - 6 ? 1 : 2
+                text5(ctx, banner.msg, W / 2 - textWidth(banner.msg, sc) / 2, y, banner.ttl > 30 ? banner.col : '#787878', sc)
             }
             if (payT > 0) payT--
             if (flash > 0) {
@@ -493,6 +528,7 @@ const WhipAndCandleGame = () => {
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
                         niche: s.niche.alive, glass: s.glass, orb: s.orb, cross: s.cross, slowT: s.slowT,
+                        stop: s.stop, stopT: s.stopT, stopNiche: s.stopNiche.alive,
                         bossHp: s.boss.hp, bossPhase: s.boss.phase,
                         bossState: s.boss.state, bossX: Math.round(s.boss.x),
                         hash: stateHash(s),
@@ -514,7 +550,7 @@ const WhipAndCandleGame = () => {
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame()
-                    parts = []; popups = []; shake = 0; flash = 0
+                    parts = []; clearBanners(banners); shake = 0; flash = 0
                     keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                     setSc('play')
                 },
@@ -533,6 +569,7 @@ const WhipAndCandleGame = () => {
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
                     niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, cross: gs.cross, slowT: gs.slowT,
+                    stop: gs.stop, stopT: gs.stopT, stopNiche: gs.stopNiche.alive,
                     bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
                     bossState: gs.boss.state, bossX: Math.round(gs.boss.x),
                     hash: stateHash(gs),

@@ -1322,7 +1322,11 @@ export function drawProjectile(ctx, pr, camX) {
     if (pr.heavy) {
         const [body, lit, dark] = HEAVY_COLORS[pr.kind] || HEAVY_COLORS.barrel
         const f = pr.spin % 16
-        const y = Math.round(pr.y) - 12
+        // #7775 gap 3: the bounce's hop reads — the block lifts off the lane
+        // and the shadow stays home, so the crate's arcs are visible at a
+        // glance; a roll slides flat with its shadow under it.
+        drawShadow(ctx, sx, Math.round(pr.y) + 1, 7, Math.max(0.08, 0.3 - (pr.z || 0) * 0.012))
+        const y = Math.round(pr.y) - 12 - Math.round(pr.z || 0)
         if (f < 6) {                                   // face-on: the whole block
             ctx.fillStyle = body
             ctx.fillRect(sx - 7, y - 7, 14, 14)
@@ -1434,6 +1438,17 @@ const PAL = {
     linda: { head: '#c98d5e', body: '#7a2f44', trim: '#521e2e', legs: '#2c2f3c', shoes: '#1c1e26', band: null },
     roper: { head: '#c98d5e', body: '#8a6a3a', trim: '#5f4626', legs: '#3a3529', shoes: '#20242c', band: null },
     mibobo: { head: '#6a4a2c', body: '#3f7a38', trim: '#26521f', legs: '#1e2e1c', shoes: '#121a10', band: '#5aa04a' },
+    // JEFF the rival (#7775) wears the one colour the yard has never worn —
+    // a deep violet gi over darker violet, black belt, bare head: a fellow
+    // fighter's read, not rank-and-file (the dragons' white stays theirs, the
+    // crowd's green stays the crowd's). Original per docs/ART.md.
+    jeff: { head: '#c08a58', body: '#4a3568', trim: '#2e2140', legs: '#42305e', shoes: '#1c1e26', band: null },
+    // ZACK & JACK the Abobo twins (#7775) wear the giant family's bandana in
+    // the two colours no other body on the board wears — burnt orange and
+    // deep teal: one build in two coats, and the pair reads as a pair at a
+    // glance. Original per docs/ART.md, never the cabinet's.
+    zack: { head: '#c98d5e', body: '#b35a2a', trim: '#7a3a1a', legs: '#3a2c20', shoes: '#1c1e26', band: '#e07840' },
+    jack: { head: '#c98d5e', body: '#2a6a72', trim: '#1a4a52', legs: '#20303a', shoes: '#1c1e26', band: '#3f9aa5' },
 }
 
 // #7179 QA art pass: hex tint helper — a 1px highlight/shadow strip turns the
@@ -1603,6 +1618,17 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(-5 + hx, -32 + bob, 10, 2, '#4a3423')                       // pushed back + a workman's brow
         R(-5 + hx, -30 + bob, 10, 1, '#3a2a1c')
         R(-4 + hx, -26 + bob, 8, 2, SKIN_D)
+    }
+    if (pal === PAL.jeff) {      // #7775: the rival's gi — the crossed collar
+        R(-4 + hx, -22 + bob, 2, 4, pal.trim)                         // and the black belt are
+        R(1 + hx, -22 + bob, 2, 4, pal.trim)                          // the read; the head stays
+        R(-2 + hx, -19 + bob, 3, 2, pal.trim)                         // bare (no band, no cap)
+        R(-5 + hx, -13 + bob, 10 + 2 * bulk, 2, '#17151f')
+        R(-1 + hx, -13 + bob, 2, 3, '#0e0d14')
+    }
+    if (pal === PAL.zack || pal === PAL.jack) {   // #7775: the twins' bandana — the
+        R(-6 + hx, -31 + bob, 12, 3, pal.band)                       // family's read, each
+        R(-5 + hx, -27 + bob, 10, 1, SKIN_D)                         // in its own colour
     }
     if (pal === PAL.foreman) {   // #7365: hard hat (crown, band, front brim) + grey stubble
         R(-5 + hx, -33 + bob, 10, 2, pal.band)
@@ -1811,6 +1837,12 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'grabbed') pose = 'grabbed'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
     else if (b.state === 'dying') pose = 'dying'
+    // #7775 gap 3: the load's own beats — the grab braces, the heave commits
+    // overhead, the shove goes low; the carry itself rides the neutral states
+    // (idle when still, walk when the lane moves under it).
+    else if (b.state === 'hoist') pose = 'windup'
+    else if (b.state === 'heave') pose = b.stateT < CFG.propThrow.startup ? 'windup' : 'attack'
+    else if (b.state === 'kickprop') pose = b.stateT < CFG.propKick.startup ? 'windup' : 'kick'
     // #2857 seat tells over the neutral states — relief after a freed grip,
     // the KO flourish over an idle or a walk. Juice rides the pose, nothing else.
     if (b.relief > 0 && pose === 'idle') pose = 'relief'
@@ -1835,6 +1867,33 @@ function drawFighter(ctx, b, camX, pal, props) {
     fighter(ctx, bx, sy - lift, b.face, pose,
         pose === 'dying' ? b.stateT : pose === 'flourish' ? b.flourish : b.anim, pal, 1,   // #2897: dying rides the death clock (tumble + settle)
         lean)
+    // #7775 gap 3: the load rides — the same read Roper's hoist wears: the
+    // prop's own colours over the crown, rising with the grab's lift, swaying
+    // on the carry's walk. The shove draws its load low at the feet; the
+    // release spends it (the sim empties the hand on the startup tick).
+    if (b.hoist) {
+        const [body, lit, dark] = HEAVY_COLORS[b.hoist.kind] || HEAVY_COLORS.barrel
+        if (b.state === 'kickprop') {
+            const lx = bx + 6 * b.face, ly = sy - lift - 12
+            ctx.fillStyle = dark
+            ctx.fillRect(lx - 6, ly, 12, 10)
+            ctx.fillStyle = body
+            ctx.fillRect(lx - 6, ly, 12, 7)
+            ctx.fillStyle = lit
+            ctx.fillRect(lx - 6, ly, 12, 2)
+        } else {
+            const sway = (b.state === 'walk' || b.state === 'carry') && b.anim % 4 < 2 ? 0 : 1
+            const rise = b.state === 'hoist' ? Math.min(1, b.stateT / CFG.propHoist.lift)
+                : b.state === 'heave' && b.stateT < CFG.propThrow.startup ? b.stateT / CFG.propThrow.startup : 1
+            const hy = sy - lift - Math.round(18 + 18 * rise)
+            ctx.fillStyle = dark
+            ctx.fillRect(bx - 6 + sway, hy, 12, 10)
+            ctx.fillStyle = body
+            ctx.fillRect(bx - 6 + sway, hy, 12, 7)
+            ctx.fillStyle = lit
+            ctx.fillRect(bx - 6 + sway, hy, 12, 2)
+        }
+    }
     // #2857 guardian telegraph, #2889 item 1: chevrons off the trailing
     // shoulder while this dragon sprints the holder of his brother — seat-
     // tinted by the band (red answers red, blue answers blue), shimmering on
@@ -1908,7 +1967,12 @@ export function drawEnemy(ctx, e, camX) {
     const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17, willy: 1.2,
         // #7775 the roster: the whip woman a shade above the grunt, the
         // heavy a cut under the giant, the green giant between his two selves
-        linda: 1.02, roper: 1.3, mibobo: 1.34 }[e.kind]
+        linda: 1.02, roper: 1.3, mibobo: 1.34,
+        // #7775 the twins: the giant family's build, one scale between the
+        // green giant and the fat man — identical bodies, two coats
+        zack: 1.36, jack: 1.36,
+        // #7775 the rival: an athlete's build — a shade over the whip woman
+        jeff: 1.06 }[e.kind]
     let pose = 'walk'
     if (e.state === 'idle') pose = 'idle'
     else if (e.state === 'windup') pose = 'windup'
@@ -1956,6 +2020,15 @@ export function drawEnemy(ctx, e, camX) {
         ctx.fillRect(sx - 6 + sway, hy, 12, 7)
         ctx.fillStyle = lit
         ctx.fillRect(sx - 6 + sway, hy, 12, 2)
+    }
+    // #7775: the fury — one twin falls, the other answers: two ember beats
+    // pulse over the survivor's bandana (the anim clock is the pulse), gone
+    // when the clock cools. The read IS the grief: the pair's answer has a face.
+    if (e.fury > 0 && e.state !== 'dying') {
+        const f = Math.floor(e.anim / 5) % 2
+        ctx.fillStyle = '#ff6a3c'
+        ctx.fillRect(sx - 4 + f, sy - Math.round(38 * def), 2, 3)
+        ctx.fillRect(sx + 2 - f, sy - Math.round(40 * def), 2, 3)
     }
     // #2874: hits SHOW — every landed blow lights the man white for a flash,
     // and a wounded goon wears a thin bank over his head, so a newcomer sees
@@ -2161,8 +2234,12 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // current wave blinks before it starts, fills gold once it is live/cleared.
     // #7354: the street carries four waves now (the champion closes it); the
     // tick row shifts left a pitch so the fourth never touches the stage tag.
+    // #7775: the yard runs seven waves — the row keeps shifting with the count
+    // so the LAST tick still ends at x 118, six pixels clear of the tag: the
+    // pill zone carries nothing else, and the hideout's tag is never stamped
+    // over by a tick (the harm probe's ink count is the law's witness).
     const nw = wavesFor(gs).length
-    const tx0 = nw > 3 ? 96 : 102
+    const tx0 = Math.min(nw > 3 ? 96 : 102, 114 - 6 * (nw - 1))
     for (let i = 0; i < nw; i++) {
         const live = i < gs.waveIdx || (i === gs.waveIdx && gs.waveActive)
         ctx.fillStyle = live ? '#ffd98a' : (i === gs.waveIdx && gs.tick % 30 < 18 ? '#8a7333' : '#3a3f52')

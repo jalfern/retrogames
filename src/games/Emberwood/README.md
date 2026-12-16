@@ -361,6 +361,13 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   BOMB` / `x3 · ARROW x12` — BOMB's label on one line and its count on the next,
   so the count reads as belonging to the wrong item; watch mode shows it every
   time. Entries need to be unbreakable units so a wrap falls BETWEEN items.
+  — **CLOSED by #8042** (each entry is now one `whitespace-nowrap` span —
+  `data-hud-entry` — holding `LABEL xN` as a SINGLE text node, with the ` · `
+  separator riding inside the next entry's span so the only break points are the
+  separator's own spaces; a wrap falls BETWEEN entries and never splits a count
+  from its label. `emberwoodcheck` gates it with the #1063 worst-case kit: the
+  row genuinely wraps to two lines inside the 220px column, and every
+  `[data-hud-entry]` keeps its label+count in ONE line box.)
 - **(scout 2026-12-16, #7294) The hero's hurt reads as a red blink; nothing
   trails.** ART.md Rule 2 house bar: hurt is a distinct pose and something on the
   hero trails, sways or settles after motion. Ash blinks `#ff5c5c` for a few
@@ -381,6 +388,30 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   `__emberwoodTest.scarf()`: boot (8 plates), trail (lag + stretch), settle
   (bounded breath), slash flick, hurt flutter (the duel hp-drop leg) and the
   determinism law; proved red by lifting the step call — four gates reddened.)
+
+## Hero poses: gait + stop/turn accents (#8054)
+
+The hero's walk is a **two-beat gait** (`w1`/`w2`, `anim = floor(t*7) % 2`) —
+for a top-down diorama hero that is the right bar; PRINCE's four-beat run is a
+side-view stride and would over-specify this camera. What the gait lacked was
+everything *around* it, and the QA stop/turn audit (#8054) found two snaps:
+releasing a direction froze a mid-stride frame, and turning flipped `dir`
+instantly with no in-between.
+
+The fix follows PRINCE's stage-2 pose system (`PrinceOfPersia/art.js` POSES +
+`sim.js` timers), with one deliberate difference: the accents live **render-side
+only** in `render.js` (`TURN_T = 9`, `STOP_T = 7` frames, frame-counted — each
+drawn frame spends one), never in the sim. `goldentracecheck` replays pin sim
+determinism, and a pose timer has no business feeding physics anyway (PRINCE's
+own comment says the same). The ladder, high to low: story verbs (`slash`,
+`draw`) > `turn1`→`turn2` (head/hair/eyes shift a pixel into the new facing
+before the body turns) > `stop1`→`stop2` (wide bent legs bracing, one pixel of
+torso crouch, then rising to a stand) > gait / `idle`.
+
+`emberwoodcheck` gates it under `hold()` (#7760): the run stays inside the
+w1/w2 family with both beats seen, the release frame catches `stop1`, rest
+returns to `idle`, and a dir flip catches `turn1` before the resumed walk lands
+on the new facing. Read the live pose via `__emberwoodTest.heroAnim()`.
 
 ## Act two — Ashfell Ascent and the Hollow Spire (#1044)
 

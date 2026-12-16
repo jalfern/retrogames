@@ -407,10 +407,16 @@ mirroring clouds or seating land — each turns the suite red.
   release exactly as a click commits on press. The desktop cursor keeps the
   1993 cursor's job — pointer over a hot spot — and the pad's centre-click
   stays the guided aim.
-- **OPEN — the one-page-at-a-time rule is gone.** 1993 let the player carry a
-  single page at a time and dropped pages returned to their place; ours banks
-  all eight freely, so the original's carry tension — the reason pages matter —
-  is absent.
+- **CLOSED by #7967** — the one-page-at-a-time carry rule is back. 1993 let
+  the player carry a single page at a time and an unlifted page stayed pinned
+  in the world; ours had banked all eight freely, so the original's carry
+  tension — the reason pages matter — was absent. `takePage` now refuses a
+  full hand ("Your hands are full — a page rides to its book one at a time"),
+  the refused page stays pinned where it is, and every take round-trips
+  (take → fly home → place → the book closes → fly back out), so no open book
+  rides a travel leg; `clampHand` keeps a pre-rule multi-page save honest.
+  Proven by three mystcheck pin groups (1094/0), fail-proven: the gate
+  removed on purpose reddens the five carry pins.
 - **CLOSED by #838/#989/#996** — all four Ages are walkable node sets:
   MECHANICAL and SELENITIC (stage 1-2), CHANNELWOOD (channels + star terrace,
   flood lever floats the raft), STONESHIP (pier, quarterdeck, ridge

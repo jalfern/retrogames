@@ -8,7 +8,7 @@
 import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
-    NICHE, BOSS_EXPOSED, CLOCK_TICKS,
+    NICHE, STOP_NICHE, BOSS_EXPOSED, CLOCK_TICKS,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -581,6 +581,67 @@ function drawKeeper(g, p, tick) {
         g.fillStyle = WHIP                       // the coil, ready to throw
         g.fillRect(6, -7, 2, 4)
         g.fillRect(5, -3, 4, 2)
+        g.restore()
+        return
+    }
+
+    if (t === 'charge' && p.low) {
+        // the squat's lash (#8070): charging FROM the crouch — the keeper
+        // never stands. Folded legs, low torso, coil wound at the hip, and
+        // the tier glow rides low with it.
+        px(-6, -7, 5, 5, TUNIC_D)                // folded thighs
+        px(1, -7, 5, 5, TUNIC_D)
+        px(-6, -3, 5, 3, BOOT); px(1, -3, 5, 3, BOOT)
+        px(-6, -14, 12, 8, TUNIC)                // torso, low
+        px(-6, -8, 12, 2, BELT)
+        px(-6, -14, 12, 2, '#5a6ed0')            // shoulder highlight
+        px(-4, -20, 8, 6, SKIN)                  // head, low
+        px(-5, -21, 9, 3, HAIR)
+        px(-5, -19, 2, 3, HAIR)
+        px(2, -17, 2, 1, '#1a1424')              // eye
+        const tier = p.charge >= 32 ? 2 : p.charge >= 14 ? 1 : 0
+        px(-9, -12, 4, 3, SKIN)                  // rear arm cocked at the hip
+        px(5, -10, 3, 4, SKIN)                   // front arm, holding low
+        const gr = 4 + tier * 3 + Math.sin(tick * 0.4) * 1.5
+        g.globalAlpha = 0.5
+        g.fillStyle = TIER_C[tier]
+        g.fillRect(-9 - gr / 2, -11 - gr / 2, gr, gr)
+        g.globalAlpha = 1
+        g.fillStyle = WHIP                       // the coil, wound at the hip
+        g.fillRect(-11, -12, 3, 3)
+        g.fillRect(-12, -11, 1, 1)
+        g.restore()
+        return
+    }
+
+    if (t === 'whip' && p.whipLow) {
+        // the low sweep (#8070): crouched body, the lash extended along the
+        // floor — tier-colored, same wobble and crack tip as the standing arc,
+        // but riding at hip height instead of head height.
+        px(-6, -7, 5, 5, TUNIC_D)                // folded thighs
+        px(1, -7, 5, 5, TUNIC_D)
+        px(-6, -3, 5, 3, BOOT); px(1, -3, 5, 3, BOOT)
+        px(-6, -14, 12, 8, TUNIC)                // torso, low
+        px(-6, -8, 12, 2, BELT)
+        px(-6, -14, 12, 2, '#5a6ed0')            // shoulder highlight
+        px(-4, -20, 8, 6, SKIN)                  // head, low
+        px(-5, -21, 9, 3, HAIR)
+        px(-5, -19, 2, 3, HAIR)
+        px(2, -17, 2, 1, '#1a1424')              // eye
+        const prog = Math.min(1, p.whipT / Math.max(1, p.whipDur))
+        const reach = Math.round(p.whipReach * Math.min(1, prog * 1.6))
+        const c = TIER_C[p.whipTier] ?? WHIP
+        px(4, -13, 5, 3, SKIN)                   // extended arm, low
+        g.fillStyle = c
+        const seg = 4
+        for (let i = 0; i < reach; i += seg) {
+            const wob = Math.round(Math.sin(i * 0.35 + prog * 6) * 2 * (1 - prog * 0.5))
+            g.fillRect(8 + i, -11 + wob - (i > reach * 0.7 ? 1 : 0), Math.min(seg, reach - i), 2)
+        }
+        if (prog > 0.75) {                       // crack tip, at the floor line
+            g.fillStyle = '#f8f8f8'
+            g.fillRect(6 + reach, -13, 3, 5)
+        }
         g.restore()
         return
     }
@@ -1224,6 +1285,79 @@ function drawCrossdrop(g, d, tick) {
     g.fillRect(x - 1, y - 8, 1, 2)            // the catch-light on the shaft
 }
 
+// ── the stopwatch (#7904 stage 3) ───────────────────────────────────────────
+// A steel pocket watch: the orb's own grey made clocklike — iron-ringed face,
+// a crown on top, two white hands. One object, two homes: the sconce and the
+// drop, exactly as the hourglass and the cross ride.
+function drawWatch(g, x, y) {
+    g.fillStyle = ORB
+    g.beginPath(); g.arc(x, y, 3.4, 0, Math.PI * 2); g.fill()
+    g.strokeStyle = IRON_D
+    g.lineWidth = 1
+    g.beginPath(); g.arc(x, y, 3.4, 0, Math.PI * 2); g.stroke()
+    g.fillStyle = IRON_D
+    g.fillRect(x - 1, y - 6, 2, 2)            // the crown
+    g.strokeStyle = '#f4f4f8'
+    g.beginPath()
+    g.moveTo(x, y); g.lineTo(x + 1.8, y - 0.6)   // the minute hand
+    g.moveTo(x, y); g.lineTo(x - 0.6, y + 2)     // the hour hand
+    g.stroke()
+}
+
+// The stopwatch sconce: the cracked sconce's own arch in the east gallery
+// wall — same recess, same iron jambs, same sill on the gallery ledge — but
+// the watch inside is steel, and so are its shards when the whip breaks it.
+function drawStopNiche(g, gs) {
+    const x = STOP_NICHE.x, y = STOP_NICHE.y
+    // the recess — an arched dark inset, sill resting on the gallery ledge
+    g.fillStyle = STONE_D
+    g.fillRect(x - 12, y - 10, 24, 32)
+    g.fillStyle = '#10131c'
+    g.fillRect(x - 10, y - 8, 20, 30)
+    g.beginPath(); g.arc(x, y - 8, 10, Math.PI, 0); g.fillStyle = '#10131c'; g.fill()
+    g.fillStyle = STONE
+    g.fillRect(x - 13, y + 22, 26, 3)
+    if (gs.stopNiche.alive) {
+        // the iron jambs, whole
+        g.fillStyle = IRON_D
+        g.fillRect(x - 12, y - 8, 2, 30)
+        g.fillRect(x + 10, y - 8, 2, 30)
+        g.fillStyle = IRON
+        g.fillRect(x - 12, y - 8, 1, 30)
+        g.fillRect(x + 10, y - 8, 1, 30)
+        // the shelf the watch stands on, and the watch
+        g.fillStyle = IRON_D
+        g.fillRect(x - 6, y + 16, 12, 2)
+        drawWatch(g, x, y + 12)
+    } else {
+        // broken: jambs split, steel shards and iron dust on the sill
+        g.fillStyle = IRON_D
+        g.fillRect(x - 12, y - 8, 2, 11)
+        g.fillRect(x + 10, y + 9, 2, 13)
+        g.fillStyle = ORB
+        g.fillRect(x - 4, y + 18, 2, 2)
+        g.fillRect(x + 2, y + 20, 2, 1)
+        g.fillStyle = IRON
+        g.fillRect(x - 7, y + 21, 2, 1)
+        g.fillRect(x + 3, y + 22, 3, 1)
+        g.fillRect(x - 1, y + 23, 2, 1)
+    }
+}
+
+// The banked stopwatch of the sconce's drop: the same bob the hourglass and
+// the cross ride, under the same faint catch-light — steel, not glass.
+function drawStopdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = ORB
+        g.fillRect(x - 7, y - 10, 14, 16)
+        g.globalAlpha = 1
+    }
+    drawWatch(g, x, y)
+}
+
 // ── the clock room (slice 7) ────────────────────────────────────────────────
 // The pendulum: the room's one moving piece of scenery — deterministic like
 // everything here (a sine of the tick, no rng), sand-gold under the frozen
@@ -1246,17 +1380,46 @@ function drawPendulum(g, tick) {
     g.beginPath(); g.arc(bx - 1, by - 1, 4, 0, Math.PI * 2); g.fill()
 }
 
-const GFLAME = [SAND_D, SAND, '#fff0b0']   // the gold flame — spent time's fire
+// The gilded flame's own voice (#7887 item 3): the hall flames flicker
+// nervous and fast; spent time does not — it BREATHES. One slow sine at the
+// pendulum's own pace swells and dims the whole candle, and the core is a
+// warm near-white heart that climbs and brightens on the inhale, so the room
+// reads as time made visible rather than five hall candles in gold. The
+// silhouette stays the hall flame's own (the accent law's shape, spent
+// time's colors) — only the motion language is the gilded one's.
+const GCORE = '#fff4d0'     // the warm core — spent time's near-white heart
+
+function gildedFlame(g, x, y, tick, seed) {
+    const breathe = Math.sin(tick * 0.045 + seed)        // the pendulum's pace
+    const waver = Math.sin(tick * 0.11 + seed * 1.9)     // a soft edge, not a flicker
+    const h = 5 + Math.round(breathe * 1.4 + waver * 0.6)
+    g.fillStyle = SAND_D
+    g.fillRect(x - 2, y - h + 2, 4, h - 1)
+    g.fillStyle = SAND
+    g.fillRect(x - 1, y - h + 1, 2, h - 2)
+    // the warm core — climbs with the inhale
+    const ch = Math.max(1, h - 3 + Math.round((breathe + 1) / 2))
+    g.globalAlpha = 0.65 + 0.35 * (breathe + 1) / 2
+    g.fillStyle = GCORE
+    g.fillRect(x, y - h + 3, 1, ch)
+    g.globalAlpha = 1
+    // the breathing halo — sand-gold, swelling with the flame
+    g.globalAlpha = 0.08 + 0.07 * (breathe + 1) / 2
+    g.fillStyle = SAND
+    g.fillRect(x - 6, y - h - 3, 12, h + 8)
+    g.globalAlpha = 1
+}
 
 function drawTimeCandle(g, tc, tick) {
     if (!tc.alive) return
     const x = Math.round(tc.x), y = Math.round(tc.y)
-    const pulse = Math.sin(tick * 0.08 + x * 0.3)
+    // one slow breath across the whole candle — aura and flame share the phase
+    const breathe = Math.sin(tick * 0.045 + x % 7)
     // the sand-gold aura
-    g.globalAlpha = 0.22 + 0.1 * pulse
+    g.globalAlpha = 0.22 + 0.1 * breathe
     g.fillStyle = SAND
     g.fillRect(x - 9, y - 22, 18, 26)
-    g.globalAlpha = 0.45
+    g.globalAlpha = 0.40 + 0.08 * breathe
     g.fillStyle = SAND_D
     g.fillRect(x - 7, y - 20, 14, 22)
     g.globalAlpha = 1
@@ -1270,7 +1433,7 @@ function drawTimeCandle(g, tc, tick) {
     g.fillRect(x - 3, y - 10, 2, 5)
     g.fillStyle = '#1a1424'
     g.fillRect(x, y - 17, 1, 3)
-    flame(g, x, y - 16, tick, x % 7, 1, GFLAME)
+    gildedFlame(g, x, y - 16, tick, x % 7)
 }
 
 // The gilded block on the Vigil gallery, and the doorway its breaking leaves:
@@ -1321,6 +1484,24 @@ function drawClockBlock(g, gs, tick) {
         g.fillStyle = SAND
         g.fillRect(dx - 8, dy - 34, 16, 34)
         g.globalAlpha = 1
+        // the pendulum's idle micro-swing (#7887 item 6): the door is open and
+        // the keep breathes around it — a whisper of the room's one moving piece
+        // swings inside the arch at the pendulum's own pace (the same
+        // deterministic sine, tick·0.045) at micro-amplitude: a faint iron rod
+        // and the small sand-gold glint where the glow catches the bob. The
+        // secret reads as "something in there never rests" without opening the
+        // room — presentation only, the audited sim never learns it happened.
+        const swing = 0.12 * Math.sin(tick * 0.045)
+        const pvx = dx, pvy = dy - 34
+        const sbx = pvx + Math.sin(swing) * 26
+        const sby = pvy + Math.cos(swing) * 26
+        g.strokeStyle = 'rgba(58,58,74,0.55)'   // the real rod's own iron, a whisper
+        g.lineWidth = 1
+        g.beginPath(); g.moveTo(pvx, pvy); g.lineTo(sbx, sby); g.stroke()
+        g.fillStyle = SAND_D
+        g.beginPath(); g.arc(sbx, sby, 2, 0, Math.PI * 2); g.fill()
+        g.fillStyle = SAND
+        g.fillRect(Math.round(sbx) - 1, Math.round(sby) - 1, 1, 1)   // the glint
         // the rubble where the block stood
         const x = Math.round(b.x)
         g.fillStyle = STONE_D
@@ -1415,12 +1596,17 @@ export function paintWorld(ctx, gs, tick) {
         drawBolts(ctx, gs)
     } else {
         torch(ctx, 30, 120, tick, 1.7)
-        torch(ctx, 226, 120, tick, 4.2)
         if (room1) {
+            // the east torch yields the wall to the stopwatch sconce (#7904):
+            // at 226 its bracket would straddle the sconce's arch, so room 1
+            // hangs it a bay west, clear of the niche
+            torch(ctx, 200, 120, tick, 4.2)
+            drawStopNiche(ctx, gs)
             drawCandle(ctx, gs.ironCandle, tick, true)
             drawClockBlock(ctx, gs, tick)
             drawKnight(ctx, gs.knight, tick)
         } else {
+            torch(ctx, 226, 120, tick, 4.2)
             drawNiche(ctx, gs, tick)
             drawCandle(ctx, gs.candle, tick)
             drawSkel(ctx, gs.skeleton, tick)
@@ -1429,6 +1615,7 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
     if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
     if (gs.crossdrop) drawCrossdrop(ctx, gs.crossdrop, tick)
+    if (gs.stopdrop) drawStopdrop(ctx, gs.stopdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
     drawCrosses(ctx, gs)
@@ -1438,6 +1625,18 @@ export function paintWorld(ctx, gs, tick) {
     // time thinning, the keeper still whole inside it
     if (gs.slowT > 0) {
         ctx.fillStyle = 'rgba(190,214,240,0.06)'
+        ctx.fillRect(0, 0, W, H)
+    }
+
+    // the held hall (#7904): a steel glint over each foe the watch has frozen
+    // — the freeze made visible on the bodies it holds — and a steel wash
+    // over the whole keep. The dead do not glint: a crumble already begun
+    // keeps falling inside the stop (the sim's own law).
+    if (gs.stopT > 0) {
+        ctx.fillStyle = '#f4f4f8'
+        if (gs.room === 0 && gs.skeleton.state !== 'dead') ctx.fillRect(gs.skeleton.x - 1, gs.skeleton.y - 26, 2, 2)
+        if (gs.room === 1 && gs.knight.state !== 'dead') ctx.fillRect(gs.knight.x - 1, gs.knight.y - 34, 2, 2)
+        ctx.fillStyle = 'rgba(206,210,224,0.09)'
         ctx.fillRect(0, 0, W, H)
     }
 
@@ -1502,18 +1701,39 @@ function crossPip(g, x, y, on) {
     if (on) { g.fillStyle = '#f8f8f8'; g.fillRect(x + 2, y, 1, 1) }
 }
 
+function stopPip(g, x, y, on) {
+    // the stopwatch: a steel pocket watch — the orb's own steel with a crown
+    // on top and a white hand across the face, so held time reads as time
+    g.fillStyle = on ? IRON_D : '#3a3a44'
+    g.fillRect(x + 2, y, 1, 1)               // the crown
+    g.fillRect(x + 1, y + 1, 3, 1)
+    g.fillRect(x, y + 2, 5, 3)
+    g.fillRect(x + 1, y + 5, 3, 1)
+    g.fillStyle = on ? ORB : '#3a3a46'
+    g.fillRect(x + 1, y + 2, 3, 3)           // the face
+    if (on) {
+        g.fillStyle = '#f8f8f8'
+        g.fillRect(x + 2, y + 3, 2, 1)       // the hand
+        g.fillRect(x + 1, y + 2, 1, 1)       // the catch-light
+    }
+}
+
 export function paintHud(ctx, gs, topScore, payT = 0) {
     // score strip — one row of text, pips beneath, all inside y<=17
     text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
     text5(ctx, pad6(gs.score), 38, 3, '#f8f8f8', 1)
     const secs = Math.ceil(gs.timeLeft / 60)
     const slow = gs.slowT > 0
+    // the held clock (#7904 stage 3): while the watch runs the seconds do not
+    // fall — the readout goes still steel-white, neither the glass's pale
+    // blink nor the alarm's red
+    const stopped = gs.stopT > 0
     // the clock's payout flash (#7887 item 4): for a beat after clockclear
     // the TIME readout strobes in payout sand-gold and white, so the refund
     // has a body — the seconds no longer just change
     const payOn = payT > 0 && gs.tick % 12 < 6
-    text5(ctx, 'TIME', 118, 3, payT > 0 ? (payOn ? SAND : '#f8f8f8') : slow ? PGLASS : secs <= 60 ? '#f85858' : '#8888a8', 1)
-    const numCol = payT > 0 ? (payOn ? '#f8f8f8' : SAND) : slow ? (gs.tick % 24 < 12 ? PGLASS : '#f8d800') : secs <= 60 ? '#f85858' : '#f8d800'
+    text5(ctx, 'TIME', 118, 3, payT > 0 ? (payOn ? SAND : '#f8f8f8') : stopped ? '#f4f4f8' : slow ? PGLASS : secs <= 60 ? '#f85858' : '#8888a8', 1)
+    const numCol = payT > 0 ? (payOn ? '#f8f8f8' : SAND) : stopped ? '#f4f4f8' : slow ? (gs.tick % 24 < 12 ? PGLASS : '#f8d800') : secs <= 60 ? '#f85858' : '#f8d800'
     text5(ctx, String(secs).padStart(3, '0'), 146, 3, numCol, 1)
     if (payT > 0) {
         // the refund's sweep: a sand-gold line draws out under the readout as
@@ -1550,6 +1770,13 @@ export function paintHud(ctx, gs, topScore, payT = 0) {
     if (gs.cross > 0) {
         crossPip(ctx, 112, 11, true)
         text5(ctx, 'X' + gs.cross, 112, 19, ORB, 1)
+    }
+    // the banked stopwatch — the sconce's payout (#7904 stage 3). Its pip
+    // rides the cross's sub-row: the strip's own width is spent by the room
+    // names, so the watch pip sits at 130 with its count beneath at 138.
+    if (gs.stop > 0) {
+        stopPip(ctx, 130, 18, true)
+        text5(ctx, 'X' + gs.stop, 138, 19, ORB, 1)
     }
     // the room's foe's stance, once it is awake
     if (gs.room === 2) {

@@ -216,6 +216,18 @@ export default function DoubleDragon() {
                 audioController.playTone(60, 0.14, 'square', 0.14, 0.03)
                 shake = Math.max(shake, 4)
             },
+            // #7775 gap 3: the dragons' own heavy voice — the hoist groans up
+            // (the weight leaving the ground, Roper's own read), the heave
+            // drives down, the shove scrapes the lane, the crate's hops tick,
+            // and the shatter pays. The blue seat's answer rides detuned.
+            prop_hoist: () => { audioController.playTone(95, 0.08, 'square', 0.09); audioController.playFilteredNoise(0.14, 0.03, 340) },
+            prop_hoist_b: () => { audioController.playTone(104, 0.08, 'square', 0.09); audioController.playFilteredNoise(0.14, 0.03, 380) },
+            prop_heave: () => { audioController.playSweep(440, 130, 0.13, 'sawtooth', 0.10); audioController.playTone(85, 0.09, 'square', 0.12); shake = Math.max(shake, 2) },
+            prop_heave_b: () => { audioController.playSweep(480, 140, 0.13, 'sawtooth', 0.10); audioController.playTone(92, 0.09, 'square', 0.12); shake = Math.max(shake, 2) },
+            prop_roll: () => { audioController.playNoise(0.09, 0.10); audioController.playTone(75, 0.1, 'square', 0.10) },
+            prop_roll_b: () => { audioController.playNoise(0.09, 0.10); audioController.playTone(80, 0.1, 'square', 0.10) },
+            prop_bounce: () => { audioController.playTone(120, 0.05, 'square', 0.08); audioController.playNoise(0.03, 0.05) },
+            prop_shatter: () => { audioController.playNoise(0.18, 0.14); audioController.playTone(64, 0.13, 'square', 0.13, 0.03); shake = Math.max(shake, 4) },
             // #2948: the fetch pays a short gripper ring — the duel's steel is
             // back in hand and the aim can re-cock; deny it and that ring
             // belongs to the dragon's own pickup chime instead.
@@ -239,6 +251,20 @@ export default function DoubleDragon() {
             goon_steel: () => {
                 audioController.playSweep(500, 220, 0.08, 'triangle', 0.06)
                 audioController.playTone(148, 0.05, 'square', 0.05, 0.02)
+            },
+            // #7775: the rival's answer — a crisp reply-whoosh an octave over
+            // the dragons' own: the copied move is HEARD coming, and it is not
+            // their voice.
+            jeff_mirror: () => {
+                audioController.playSweep(760, 320, 0.09, 'triangle', 0.07)
+                audioController.playTone(210, 0.05, 'square', 0.05)
+            },
+            // #7775: the fury — one twin falls and the other answers: a low
+            // double growl under the ko, the pair's own voice (not the
+            // dragons', not the crowd's).
+            twin_fury: () => {
+                audioController.playSweep(170, 85, 0.16, 'sawtooth', 0.07)
+                audioController.playTone(115, 0.1, 'square', 0.05, 0.06)
             },
             blade_wood: () => { audioController.playTone(120, 0.05, 'square', 0.12); shake = Math.max(shake, 2) },
             blade_hit: () => { audioController.playSweep(300, 60, 0.3, 'sawtooth', 0.16); shake = Math.max(shake, 4) },
@@ -773,7 +799,7 @@ export default function DoubleDragon() {
                     if (opts.willy) {
                         if (gs.stage !== 4) enterStage4(gs)
                         gs.billy.x = gs.camX + 180
-                        // #7775: the yard runs five waves now — Willy is the LAST
+                        // #7775: the yard runs seven waves now — Willy is the LAST
                         // of them; clearing him opens the ropes (rescueReady reads
                         // the table's length, never a hardcoded index).
                         gs.waveIdx = WAVES_S3.length - 1; gs.waveActive = true; gs.camLock = true
@@ -793,9 +819,18 @@ export default function DoubleDragon() {
                         gs.enemies.push({ id: gs.nextId++, kind: 'roper', x: gs.billy.x + 90, y: gs.billy.y, face: -1, hp: 9, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                         if (gs.barrels.length === 0) gs.barrels.push({ id: 97, x: gs.billy.x + 55, y: gs.billy.y, hp: 3, shake: 0 })
                     }
+                    if (opts.jeff) {
+                        gs.enemies.push({ id: gs.nextId++, kind: 'jeff', x: gs.billy.x + 70, y: gs.billy.y, face: -1, hp: 11, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false, mirrorCool: 0 })
+                    }
+                    // #7775: the Abobo twins on demand — the pincer entrance,
+                    // one from each side: kill one and watch the other answer.
+                    if (opts.twins) {
+                        gs.enemies.push({ id: gs.nextId++, kind: 'zack', x: gs.billy.x - 80, y: gs.billy.y, face: 1, hp: 10, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false, fury: 0 })
+                        gs.enemies.push({ id: gs.nextId++, kind: 'jack', x: gs.billy.x + 80, y: gs.billy.y, face: -1, hp: 10, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false, fury: 0 })
+                    }
                     if (opts.warp === 'marian') {
                         if (gs.stage !== 4) enterStage4(gs)
-                        // #7745: the yard's waves run five deep now (#7775) — the ropes
+                        // #7745: the yard's waves run seven deep now (#7775) — the ropes
                         // wait for the leader's wave, so the doorstep opens past it.
                         gs.waveIdx = WAVES_S3.length; gs.waveActive = false; gs.camLock = false
                         gs.enemies.length = 0
@@ -876,6 +911,8 @@ export default function DoubleDragon() {
                     { label: 'TO LINDA', run: () => { window.__ddTest.setup({ linda: true }); return 'the whip woman steps in — leather at her hip' } },
                     { label: 'TO ROPER', run: () => { window.__ddTest.setup({ roper: true }); return 'the heavy-thrower fetches the nearest prop' } },
                     { label: 'TO MIBOBO', run: () => { window.__ddTest.setup({ mibobo: true }); return 'the green giant clears the lane' } },
+                    { label: 'TO JEFF', run: () => { window.__ddTest.setup({ jeff: true }); return "the rival steps in — strike near him and he copies it" } },
+                    { label: 'TO THE TWINS', run: () => { window.__ddTest.setup({ twins: true }); return 'the Abobo twins walk in as a pair — one falls, the other answers' } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },
                     { label: 'FREE MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian', marianFree: true }); return 'ropes cut — the cheer' } },

@@ -91,8 +91,12 @@ if (squad.critic !== lane) { out(`seat is lane "${squad.critic}", invoked lane "
 // comments under issues/) — one reader for both.
 const commentsOf = (n) => {
     try {
+        // The API field is created_at (snake_case); aliasing it to createdAt
+        // keeps the downstream shape — selecting bare `createdAt` yields null
+        // and the newest-verdict sort silently returns the OLDEST marker (#8028,
+        // the twin of criticgate's #8027, fixed the same way in PR #7968).
         return JSON.parse(gh(['api', `repos/${repo}/issues/${n}/comments`, '--jq',
-            '[.[] | {body, createdAt, author_association, user: .user.login}]']))
+            '[.[] | {body, createdAt: .created_at, author_association, user: .user.login}]']))
     } catch { return [] }
 }
 // The newest trusted CRITIC marker on a PR (criticgate's own rules — the

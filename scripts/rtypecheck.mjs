@@ -2930,12 +2930,14 @@ const hudClearRow = (src) => {
 // the authored waves only. At @270 the opening's aimed-fire pocket stacked
 // the first duelist on the first slab turret and this run died in it (game
 // over before leg 2). #7982 rides the duelist past the slab-turret
-// encounter; the basic run now carries itself into Stage 2. The spare-life
-// bar the issue drafted (lives 2 at leg 2) was measured pre-#7988: on the
-// ring main the Gondran guard's aimed round lands one more life before the
-// pilot has reached the ring — that remainder is its own honest gap (the
-// README), not this pin's law. Prove-it-can-fail: restore at: 270 in WAVES
-// and this check reddens.
+// encounter. #8024 gentled the slab itself: the first slab now rides the
+// floor — its ceiling-mounted gun dangled at the pilot's flip-band and the
+// aimed round landed — so the run arrives with the cabinet's spare: two
+// lives, not one. The ring's fire law (#7981) is untouched; the gentleness
+// is the Stage 1's. Prove-it-can-fail: restore at: 270 in WAVES and the
+// carry-it check reddens (measured: game over before leg 2); restore at:
+// 300's ceiling slab (y0: FIELD_TOP, y1: 96) and the spare-life check
+// reddens (measured: leg 2 at lives 1).
 {
     const basicPad = (gs) => {
         const s = gs.ship
@@ -2980,6 +2982,11 @@ const hudClearRow = (src) => {
     }
     r.check('#7982 the teach curve: the basic run carries itself into Stage 2 — the opening no longer ends it',
         leg2Lives !== null,
+        leg2Lives === null
+            ? `game over at tick ${gs.tick} cam${Math.round(gs.camX)}; deaths ${deaths.join(' ') || 'none'}`
+            : `leg 2 at lives ${leg2Lives}; deaths ${deaths.join(' ') || 'none'}`)
+    r.check("#8024 the gentled teach curve: the basic run arrives with the cabinet's spare — two lives at leg 2",
+        leg2Lives !== null && leg2Lives >= 2,
         leg2Lives === null
             ? `game over at tick ${gs.tick} cam${Math.round(gs.camX)}; deaths ${deaths.join(' ') || 'none'}`
             : `leg 2 at lives ${leg2Lives}; deaths ${deaths.join(' ') || 'none'}`)

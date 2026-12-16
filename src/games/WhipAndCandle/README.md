@@ -1,4 +1,4 @@
-# WHIP & CANDLE (#7415, slices 1–6; slice 7 #7869; slice 8 #7904)
+# WHIP & CANDLE (#7415, slices 1–6; slice 7 #7869; slice 8 #7904, stages 1–3)
 
 **Graymount Keep**, three halls deep — and one hidden room where the clock
 pays out. You are the last Vigil-keeper; the
@@ -72,12 +72,24 @@ not from its siblings:
   the paint reads none). The two arches at the room's ends are the doors:
   gold-trimmed, a faint glow breathing inside — the room is a door, not a
   one-way like the throne's.
-- **The gilded candles wear spent time's colors** — the hall candles' own
-  shape (aura, wax, drips, wick, flicker) with a sand-gold aura, a gold band
-  and a gold flame (`GFLAME`). The gilded block on the Vigil gallery is the
+- **The gilded candles wear spent time's colors — and spent time's own
+  motion** (#7887 item 3): the hall candles' own shape (aura, wax, drips,
+  wick) with a sand-gold aura, a gold band and a gilded flame (`gildedFlame`
+  in art.js) that BREATHES on the pendulum's slow sine instead of flickering
+  nervous like the hall flames — a warm near-white core (`GCORE`) climbs and
+  brightens on the inhale, aura and halo share the breath, so the room reads
+  as time made visible. A break pays with a chime-burst (`chimeBurst` in
+  index.jsx — rising staggered sparks in two octaves of the break's own
+  chime, fading near the apex) and the refund named on the banner
+  (`+2 SECONDS`) — the heart's +1 shape. The gilded block on the Vigil
+  gallery is the
   original's point-block language — stone with gold veins and a shimmer — and
   its breaking leaves the gallery's left end open: an arch down into the
-  dark, gold-trimmed, rubble on the sill where the block stood.
+  dark, gold-trimmed, rubble on the sill where the block stood. The open arch
+  carries the pendulum's idle micro-swing (#7887 item 6): a faint iron rod and
+  a sand-gold glint swinging inside it at the pendulum's own pace (tick·0.045,
+  micro-amplitude 0.12 rad), so the keep breathes around the found secret —
+  presentation only; the audited sim never learns it happened.
 - **The HUD carries the room's own clock**: a sand-gold bar burning down in
   the game's top band with the seconds over it and the five candles left as
   gold pips. The last third escalates so the seal is *felt*, not read: amber
@@ -99,6 +111,25 @@ not from its siblings:
   catch-light — the knight's payout is blessed steel too, never sand-gold,
   never the curse's violet. Its HUD count rides a sub-row under the pip
   (y=19): the strip's width is spent by the room names.
+- **The stopwatch wears the same steel** (stage 3, #7904): the sconce, the
+  dropped watch and its HUD pip are the orb's cool steel with a crown tell —
+  never sand-gold (spent time belongs to the hourglass and the clock room),
+  never the curse's violet. Mid-freeze the TIME readout goes pale-steel while
+  the world is held.
+
+### The squat's-lash addendum — two keeper poses (#8070, revises the page, reason: the crouch-whip charges from the crouch)
+
+- **The crouched charge** is the crouch pose mid-wind-up: folded thighs, the
+  low torso at −14 and the head at −20 exactly as the stance holds them — the
+  keeper never rises to swing. The coil is wound at the **hip** (y≈−11), not
+  cocked at the shoulder, and the tier glow (leather → gold → violet, the
+  same `TIER_C` ramp) pulses at the hip with it, so the charge reads low and
+  the timing stays readable without the HUD.
+- **The low sweep** keeps the crouched body and extends the arm at hip
+  height (y≈−13); the lash arc rides the floor line at y≈−11 with the same
+  tier color, wobble and white crack tip as the standing arc — one pose
+  language, two heights. The standing whip's head-height arc is unchanged:
+  high targets still belong to the standing keeper.
 
 ## Engine notes
 
@@ -109,11 +140,19 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants twenty-two sim mutants the audits must kill.
+  `--mutate` plants thirty-five sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
   (leather → gold → violet) so the timing is readable without the HUD.
+- **The squat's lash** (#8070): ↓+A at 0 hearts on the floor charges from
+  the crouch — `p.low` holds the stance through the wind-up, the release
+  hands it to `p.whipLow`, and `whipRect`'s band drops from `y-32` to
+  `y-16`: the sweep takes floor-standing foes and cannot reach the candle,
+  the niches or the Sovereign's crown (the robed body still rings). Same
+  tiers, same reach, same damage; ↓ held at the sweep's end is the crouch
+  again. The flags reset on every full-reset path, and the autopilot never
+  crouch-whips — the ledger hash is untouched.
 - **The heart is ammo, not a heal** — banked hearts are score and the keep's
   economy; HP only ever goes down until a life is spent. ↓+A spends one of
   them as a thrown dagger (1 damage, flat at `DAGGER_VX`, one hall deep). A
@@ -197,6 +236,25 @@ not from its siblings:
   passes through. The glass never slows it (`hallHold` gates foes and
   projectiles only — `stepDaggers`' own law). The autopilot never uses
   ↑+A, so the ledger run's `stats.crosses` stays 0 — the pin is in the check.
+- **The stopwatch stops the world** (#7904 stage 3): a second cracked sconce
+  on the Vigil Hall's east gallery (`STOP_NICHE`, past the iron candle and the
+  gilded block, left of the hidden stair) hides the watch — any lash tier or a
+  dagger breaks it, the watch drops like every drop (room-locked, same pickup
+  promise) and catching it banks `STOP_CHARGES` (3), no score. ↑+B on the
+  ground with a charge in hand and hearts to spend **raises it**: one heart and
+  one charge become `STOP_TICKS` (300 ≈ 5 world-seconds) of frozen world, the
+  body locking the raise-pose as the dagger's throw does. One freeze at a time,
+  and the branch order is the utility hand's law — ↑+B is the watch, B alone
+  stays the flip/jump; the watch never eats either. The frozen world: **living**
+  foes hold (a crumble already begun keeps falling — the dead do not rise), axes
+  in the air hang, **both clocks freeze** ("a running watch stops it dead" — the
+  room clock pauses with the torch clock), but the Sovereign never holds (the
+  source's boss law) and his bolts keep flying; the keeper himself never holds —
+  he walks, whips, jumps and throws inside his own stop. The freeze counts in
+  real ticks — death and the descent do not pause it — and CONTINUE keeps the
+  banked charges but clears the dropped watch and any running freeze. The
+  autopilot never raises it, so the ledger run's `stats.stops` stays 0 — the pin
+  is in the check.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -210,7 +268,7 @@ not from its siblings:
   in one sitting — **4154 ticks, ledger 3650** (1650 halls + 2000
   Sovereign), three lives left, the throne room untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants twenty-two sim bugs and
+- **Sensitivity**: the check's mutant leg plants thirty-five sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
@@ -222,7 +280,14 @@ not from its siblings:
   back), two on the orb (the clock never arms the quiver, the blessed
   quiver never spends a charge) and four on the cross (the knight never
   drops it, the throw never spends a charge, the cross never comes home,
-  the cross never banks). Test 6 arms the autopilot against a
+  the cross never banks), ten on the stopwatch (the torch clock never
+  freezes, the freeze never holds the living, the Sovereign holds anyway,
+  the axes bite through the hold, the bolts hang, the sconce never drops
+  the watch, the bank never arrives, the raise never spends, the freeze
+  never ends, a running freeze survives CONTINUE) and three on the squat's
+  lash (the crouch-whip still stands up to swing, the low sweep rides at
+  head height, the stance does not survive the lash). Test 6 arms the autopilot
+  against a
   60-hp Iron Knight and demands the run does NOT clear. The check proves it
   can fail.
 - Shell: Karateka-pattern (`index.jsx`) — one RAF loop, `contractHoldsLoop`
@@ -243,13 +308,14 @@ not from its siblings:
 | ↑ / ↓ | climb / descend the stair strip (edge-press to mount) |
 | ↓ (on the floor) | crouch — planted, no walking; the descend gate needs you standing |
 | SPACE / A | whip — tap to lash, **hold to charge** (3 tiers) |
-| ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the crouch-whip, normal charge tiers |
+| ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the **crouch-whip** — you charge from the squat without standing, and the release sweeps **low**: it takes floor-standing foes but misses the candle and the crown (the standing whip is still the answer to high targets) |
 | ↑ + A | **hurl the banked cross** (the Iron Knight drops it) — one heart and one of its three charges per volley; turned at the wall, it comes home. At the stair strip it mounts the stair (the strip's law comes first) |
+| ↑ + B (grounded, watch charge, hearts left) | **raise the stopwatch** (the east-gallery sconce pays it) — one heart and one of its three charges: the world holds ~5 world-seconds (living foes and axes hang, both clocks freeze; the Sovereign and his bolts do not). One freeze at a time; the keeper keeps his own time |
 | X / B (grounded, charge in hand) | **flip the hourglass** — spends a banked charge: no jump, the hall runs at half rate for ~7 world-seconds (clock included) |
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after #7904 stage 2)
+## Honest gaps (after #8070)
 
 This is three halls, not the keep. What Castlevania has that this slice does
 **not**:
@@ -270,11 +336,15 @@ This is three halls, not the keep. What Castlevania has that this slice does
   stage 2 adds the boomerang **cross** — the Iron Knight drops it, ↑+A hurls
   it, one heart and one charge per volley, turned at the wall and come home
   (survives death like every drop; CONTINUE clears the dropped cross, keeps
-  the banked charges). Still missing: the axe as your weapon (it stays the
-  foe's), and the **stopwatch** (the hourglass slows the hall; it does not
-  freeze foes). The stopwatch is the rest of gap 0, tracked on #7904.
-- **Crouch-whip charge from the crouch** — ↓+A at 0 hearts stands you up
-  into the normal charge pose rather than lashing from the squat.
+  the banked charges); stage 3 closes the rest — the **stopwatch**: the
+  east-gallery sconce pays three charges, ↑+B raises five frozen seconds
+  (living foes and axes hold, both clocks freeze; the Sovereign and his bolts
+  do not; CONTINUE keeps the banked charges, clears a running freeze). Still
+  missing: the axe as your weapon (it stays the foe's).
+- **CLOSED by #8070** — the crouch-whip charges from the crouch: ↓+A at
+  0 hearts no longer stands you up; the keeper winds the coil from the squat
+  and the release sweeps low along the floor — ground foes fall, the candle
+  and the crown are out of reach, and letting go of ↓ stands you as ever.
 - **The throne room is one-way** — no return gate below the Vigil Hall: a
   death there restarts the fight, and the keep's upper halls are left
   behind. Deliberate (the way down is the way through), but the classic's

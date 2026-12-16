@@ -1308,6 +1308,17 @@ export default function CometDriftHD() {
             const TOP = hudTop(safeTop)
             hudRects = layoutOf(u, W, H, TOP)
             hctx.clearRect(0, 0, W, H)
+            // #8047: the title rides a clean demo race — the GP twin's law
+            // (`if (st.screen !== 'attract') drawHud()`): no POS / speed / LAP /
+            // minimap panels over the attract, where the demo's own state (0 KM/H
+            // through its countdown, a ticking LAP clock, POS 7th) read as a
+            // stale/broken race HUD around the menu. The layout and the wipe still
+            // run every frame: hudRects IS the contract rect (#7910 — one geometry,
+            // it cannot drift, and the test probes read it on any screen), and
+            // drawAttract stacks on this canvas without clearing it, so the wipe
+            // is load-bearing on attract too. zigDrawn answers false here exactly
+            // as the full path would (#7927: zigOn is attract-gated).
+            if (st.screen === 'attract') { zigDrawn = false; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
@@ -1414,6 +1425,20 @@ export default function CometDriftHD() {
             hctx.fillText('LAP', Math.round(W / 2), Math.round(TOP + 11 * u))
             hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11)
             hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(TOP + 25 * u))
+            // #8059: the course name rides under the LAP plate on every HUD
+            // frame — the GP twin's law (CometDrift draws COURSE.short under
+            // its plate). The rung-7 critique found HD mid-race had nothing
+            // naming *which* course you were on: the name only existed on the
+            // attract menu and the end tally. Dark halo per the #7914
+            // readability law so it reads over whatever sand the camera swings
+            // past; outside `if (racing)` so it rides the countdown and end
+            // frames with the plate itself.
+            hctx.font = fu(7)
+            hctx.fillStyle = '#78a0c0'
+            hctx.shadowColor = 'rgba(0,0,0,0.7)'
+            hctx.shadowBlur = 3
+            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))
+            hctx.shadowBlur = 0
             if (racing) {
                 // #7914 item 4: the BEST row floats over bare scene, and at the
                 // Sandbank opening that is bright sand. Measured at the cited
@@ -1422,12 +1447,14 @@ export default function CometDriftHD() {
                 // exposure fault — the HUD's contrast law carries the read.
                 // A dark halo keeps the row legible on whatever the camera
                 // swings past (sand, shadowed wall, sky).
+                // #8059: the row drops 41u → 48u to clear the course-name row
+                // at 39u; the zig band (50u, transient) keeps its 2u gap.
                 hctx.font = fu(8)
                 hctx.shadowColor = 'rgba(0,0,0,0.7)'
                 hctx.shadowBlur = 3
                 if (!st.best) {
                     hctx.fillStyle = 'rgba(150,180,215,0.7)'
-                    hctx.fillText('BEST --:--.--', Math.round(W / 2), Math.round(TOP + 41 * u))
+                    hctx.fillText('BEST --:--.--', Math.round(W / 2), Math.round(TOP + 48 * u))
                 } else {
                     const col = delta < -3 ? '#48f090' : delta > 3 ? '#f87050' : '#90a8c0'
                     const a = `BEST ${fmtTime(st.best)} `
@@ -1435,8 +1462,8 @@ export default function CometDriftHD() {
                     const wa = hctx.measureText(a).width; const wb = hctx.measureText(b).width
                     const x0 = Math.round(W / 2 - (wa + wb) / 2)
                     hctx.textAlign = 'left'
-                    hctx.fillStyle = '#78a0c0'; hctx.fillText(a, x0, Math.round(TOP + 41 * u))
-                    hctx.fillStyle = col; hctx.fillText(b, x0 + wa, Math.round(TOP + 41 * u))
+                    hctx.fillStyle = '#78a0c0'; hctx.fillText(a, x0, Math.round(TOP + 48 * u))
+                    hctx.fillStyle = col; hctx.fillText(b, x0 + wa, Math.round(TOP + 48 * u))
                 }
                 hctx.shadowBlur = 0
             }

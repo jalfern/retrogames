@@ -66,23 +66,58 @@ export function drawBackground(ctx, t) {
 }
 
 // ------------------------------------------------------------ cottage ----
+// #8048: the house side was a flat tan column with a floating door and a roof
+// hidden behind the tray. The wall now carries the cottage: plaster patches,
+// timber frame, stone footings, a cased door on a threshold and one lit window.
+// Deterministic (rnd) and art-only — no sim state touched.
 export function drawCottage(ctx) {
     const w = HOUSE_X + 6
-    // wall
-    ctx.fillStyle = C.wall; ctx.fillRect(0, GLY - 6, w, CH * ROWS)
-    ctx.fillStyle = C.wallDark; ctx.fillRect(w - 10, GLY - 6, 10, CH * ROWS)
-    // stone courses
-    ctx.strokeStyle = 'rgba(120,90,60,0.35)'; ctx.lineWidth = 1
-    for (let y = GLY; y < GLY + CH * ROWS; y += 16) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke() }
-    // roof
-    ctx.fillStyle = C.roof
-    ctx.beginPath(); ctx.moveTo(-4, GLY - 4); ctx.lineTo(w + 8, GLY - 40); ctx.lineTo(w + 8, GLY - 4); ctx.closePath(); ctx.fill()
-    ctx.fillStyle = C.roofDark
-    ctx.beginPath(); ctx.moveTo(-4, GLY - 4); ctx.lineTo(w + 8, GLY - 40); ctx.lineTo(w + 8, GLY - 30); ctx.lineTo(20, GLY - 4); ctx.closePath(); ctx.fill()
-    // door
-    ctx.fillStyle = C.door; rr(ctx, w - 34, GLY + CH * 2 + 12, 26, 44, 5); ctx.fill()
-    ctx.fillStyle = C.doorDark; rr(ctx, w - 30, GLY + CH * 2 + 16, 18, 40, 4); ctx.fill()
-    ctx.fillStyle = C.acornCap; ctx.beginPath(); ctx.arc(w - 15, GLY + CH * 2 + 38, 2.4, 0, 7); ctx.fill()
+    const top = GLY - 6, bot = GLY + CH * ROWS
+    // plaster wall with deterministic tone patches
+    ctx.fillStyle = C.wall; ctx.fillRect(0, top, w, bot - top)
+    for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = `rgba(122,92,62,${(0.05 + rnd(i, 91) * 0.07).toFixed(3)})`
+        ctx.fillRect(rnd(i, 41) * (w - 16), top + 16 + rnd(i, 67) * (bot - top - 56), 10 + rnd(i, 13) * 18, 6 + rnd(i, 29) * 12)
+    }
+    // shaded return edge toward the lawn
+    ctx.fillStyle = C.wallDark; ctx.fillRect(w - 8, top, 8, bot - top)
+    // stone footings: jittered stones over a mortar bed (bar 3 — texture, not fills)
+    ctx.fillStyle = '#8f7458'; ctx.fillRect(0, bot - 30, w, 30)
+    for (let y = 0; y < 2; y++) {
+        for (let x = -6 + y * 7; x < w; x += 15) {
+            ctx.fillStyle = rnd(x, y) > 0.5 ? '#a8896a' : '#977a5c'
+            rr(ctx, x + 1, bot - 28 + y * 15 + rnd(y, x) * 2, 12 + rnd(x, y) * 5, 12, 3)
+            ctx.fill()
+        }
+    }
+    // eave shadow: the roof lives behind the tray, so the wall carries its own top
+    ctx.fillStyle = 'rgba(56,34,18,0.5)'; ctx.fillRect(0, top, w, 7)
+    // timber frame: corner posts, plates, one brace per open panel
+    ctx.fillStyle = '#7a5836'
+    ctx.fillRect(2, top, 6, bot - top)
+    ctx.fillRect(w - 14, top, 6, bot - top)
+    ctx.fillRect(0, top + 12, w, 6)
+    ctx.fillRect(0, top + 216, w, 6)
+    ctx.fillRect(0, bot - 36, w, 6)
+    ctx.strokeStyle = '#7a5836'; ctx.lineWidth = 5
+    ctx.beginPath(); ctx.moveTo(8, top + 210); ctx.lineTo(w - 14, top + 22); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(8, top + 228); ctx.lineTo(w - 14, bot - 42); ctx.stroke()
+    // lit window: someone home in the orchard (warm glow, cross muntins)
+    const wx = 30, wy = top + 64
+    const glow = ctx.createRadialGradient(wx + 12, wy + 13, 2, wx + 12, wy + 13, 34)
+    glow.addColorStop(0, 'rgba(255,210,122,0.5)'); glow.addColorStop(1, 'rgba(255,210,122,0)')
+    ctx.fillStyle = glow; ctx.fillRect(wx - 24, wy - 22, 72, 70)
+    ctx.fillStyle = '#5d4227'; rr(ctx, wx - 3, wy - 3, 30, 32, 3); ctx.fill()
+    ctx.fillStyle = '#ffd9a0'; ctx.fillRect(wx, wy, 24, 26)
+    ctx.fillStyle = '#5d4227'; ctx.fillRect(wx + 11, wy, 2, 26); ctx.fillRect(wx, wy + 12, 24, 2)
+    // door: casing, planks, knob and a threshold stone so it stops floating
+    const dy = GLY + CH * 2 + 12
+    ctx.fillStyle = '#5d4227'; rr(ctx, w - 38, dy - 4, 34, 52, 4); ctx.fill()
+    ctx.fillStyle = C.door; rr(ctx, w - 34, dy, 26, 44, 4); ctx.fill()
+    ctx.fillStyle = C.doorDark
+    for (let i = 0; i < 3; i++) ctx.fillRect(w - 30 + i * 8, dy + 3, 2, 38)
+    ctx.fillStyle = C.acornCap; ctx.beginPath(); ctx.arc(w - 13, dy + 24, 2.4, 0, 7); ctx.fill()
+    ctx.fillStyle = '#a8896a'; rr(ctx, w - 40, dy + 44, 38, 6, 2); ctx.fill()
 }
 
 // ---------------------------------------------------------- lawn tiles ----

@@ -1603,8 +1603,9 @@ export function buildSky(scene) {
 // occurrence.
 // Presentation only: zero sim bytes, no level data read, no physics witness.
 export function lookKeyForStage(stage) {
-    // slice 1 (#7814) sets `park: 'east-district'` on the new stage; until a
-    // stage declares one, every stage grades as the plaza (inert binding).
+    // slice 1 (#7814) sets `park: 'east-district'` on the new stage — the
+    // binding is LIVE: index.jsx's lookGrade calls this for the selected /
+    // ridden card; a stage that declares no park grades as the plaza.
     return stage && stage.park === EAST_LOOK.parkKey ? EAST_LOOK.key : 'plaza'
 }
 

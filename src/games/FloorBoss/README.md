@@ -5,6 +5,26 @@ night shift on a fulfillment floor. Intake conveyor → stow arm → pallet rack
 hauler robots → shipping dock. Orders pour in with deadlines; throughput is the
 score; three expired orders and you're fired. Quota: 1000.
 
+## Look (ART.md Rule 1, #8043)
+
+- **Remember seeing:** a fulfillment floor *under work lights* — painted concrete
+  with hazard-yellow zones, and machines that never stop moving.
+- **Technique:** flat vector shapes at screen resolution on canvas; the floor is
+  baked once into an offscreen texture (per-plate jitter, grain, stains, paint).
+- **Palette and light:** night shift. Ground is cool slate (luma ~38–47, blue-
+  shifted), lit by one cool overhead pool at the floor's centre falling to an edge
+  vignette. Carriers: hazard amber `#c9971f` (walkway, dock hatch, perimeter) and
+  cargo orange/red (bots, orders). The pool is the room's light source, not decor.
+- **The one thing that gets real care:** the floor itself — the same baked wear
+  pattern every player sees (constant seed): plate shading, scuffs, oil stains,
+  the painted walkway and dock hatch. Material over outline.
+- **Must not look like:** IRONKEEP's dark corridor and PICK RUSH's neon strips —
+  the nearest dark shelves. Unlike both, the floor has material and painted zone
+  structure under a working light; it is a lit room seen from above, never a void
+  with neon outlines (#8043 fixed exactly that).
+- **Ours:** the robots, warehouse and shift ladder are our own design; no borrowed
+  characters or worlds.
+
 ## Files
 - `sim.js` — pure, seeded, deterministic engine (no DOM, no React, no three).
   `makeGame(seed)`, `step(gs, pads)`, `state/hash`, `clickCell/setTool/
