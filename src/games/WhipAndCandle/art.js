@@ -1246,17 +1246,46 @@ function drawPendulum(g, tick) {
     g.beginPath(); g.arc(bx - 1, by - 1, 4, 0, Math.PI * 2); g.fill()
 }
 
-const GFLAME = [SAND_D, SAND, '#fff0b0']   // the gold flame — spent time's fire
+// The gilded flame's own voice (#7887 item 3): the hall flames flicker
+// nervous and fast; spent time does not — it BREATHES. One slow sine at the
+// pendulum's own pace swells and dims the whole candle, and the core is a
+// warm near-white heart that climbs and brightens on the inhale, so the room
+// reads as time made visible rather than five hall candles in gold. The
+// silhouette stays the hall flame's own (the accent law's shape, spent
+// time's colors) — only the motion language is the gilded one's.
+const GCORE = '#fff4d0'     // the warm core — spent time's near-white heart
+
+function gildedFlame(g, x, y, tick, seed) {
+    const breathe = Math.sin(tick * 0.045 + seed)        // the pendulum's pace
+    const waver = Math.sin(tick * 0.11 + seed * 1.9)     // a soft edge, not a flicker
+    const h = 5 + Math.round(breathe * 1.4 + waver * 0.6)
+    g.fillStyle = SAND_D
+    g.fillRect(x - 2, y - h + 2, 4, h - 1)
+    g.fillStyle = SAND
+    g.fillRect(x - 1, y - h + 1, 2, h - 2)
+    // the warm core — climbs with the inhale
+    const ch = Math.max(1, h - 3 + Math.round((breathe + 1) / 2))
+    g.globalAlpha = 0.65 + 0.35 * (breathe + 1) / 2
+    g.fillStyle = GCORE
+    g.fillRect(x, y - h + 3, 1, ch)
+    g.globalAlpha = 1
+    // the breathing halo — sand-gold, swelling with the flame
+    g.globalAlpha = 0.08 + 0.07 * (breathe + 1) / 2
+    g.fillStyle = SAND
+    g.fillRect(x - 6, y - h - 3, 12, h + 8)
+    g.globalAlpha = 1
+}
 
 function drawTimeCandle(g, tc, tick) {
     if (!tc.alive) return
     const x = Math.round(tc.x), y = Math.round(tc.y)
-    const pulse = Math.sin(tick * 0.08 + x * 0.3)
+    // one slow breath across the whole candle — aura and flame share the phase
+    const breathe = Math.sin(tick * 0.045 + x % 7)
     // the sand-gold aura
-    g.globalAlpha = 0.22 + 0.1 * pulse
+    g.globalAlpha = 0.22 + 0.1 * breathe
     g.fillStyle = SAND
     g.fillRect(x - 9, y - 22, 18, 26)
-    g.globalAlpha = 0.45
+    g.globalAlpha = 0.40 + 0.08 * breathe
     g.fillStyle = SAND_D
     g.fillRect(x - 7, y - 20, 14, 22)
     g.globalAlpha = 1
@@ -1270,7 +1299,7 @@ function drawTimeCandle(g, tc, tick) {
     g.fillRect(x - 3, y - 10, 2, 5)
     g.fillStyle = '#1a1424'
     g.fillRect(x, y - 17, 1, 3)
-    flame(g, x, y - 16, tick, x % 7, 1, GFLAME)
+    gildedFlame(g, x, y - 16, tick, x % 7)
 }
 
 // The gilded block on the Vigil gallery, and the doorway its breaking leaves:

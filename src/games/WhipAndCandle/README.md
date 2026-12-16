@@ -72,9 +72,17 @@ not from its siblings:
   the paint reads none). The two arches at the room's ends are the doors:
   gold-trimmed, a faint glow breathing inside — the room is a door, not a
   one-way like the throne's.
-- **The gilded candles wear spent time's colors** — the hall candles' own
-  shape (aura, wax, drips, wick, flicker) with a sand-gold aura, a gold band
-  and a gold flame (`GFLAME`). The gilded block on the Vigil gallery is the
+- **The gilded candles wear spent time's colors — and spent time's own
+  motion** (#7887 item 3): the hall candles' own shape (aura, wax, drips,
+  wick) with a sand-gold aura, a gold band and a gilded flame (`gildedFlame`
+  in art.js) that BREATHES on the pendulum's slow sine instead of flickering
+  nervous like the hall flames — a warm near-white core (`GCORE`) climbs and
+  brightens on the inhale, aura and halo share the breath, so the room reads
+  as time made visible. A break pays with a chime-burst (`chimeBurst` in
+  index.jsx — rising staggered sparks in two octaves of the break's own
+  chime, fading near the apex) and the refund named on the banner
+  (`+2 SECONDS`) — the heart's +1 shape. The gilded block on the Vigil
+  gallery is the
   original's point-block language — stone with gold veins and a shimmer — and
   its breaking leaves the gallery's left end open: an arch down into the
   dark, gold-trimmed, rubble on the sill where the block stood.
