@@ -35,6 +35,10 @@
 //     60 Hz device enters a dropped-frame storm: forced armed (`?qarm=1`) on
 //     a throttled CPU, it steps dpr 1.25 → 1 → shadow 512 — visible in
 //     `quality().steps`.
+//   · STORM (#7799) — a machine that NEVER demonstrates 60 Hz (cpu 20x, every
+//     frame slow, no `?qarm`) whose gaps ride over PRES_CLAMP_MS: the clamp
+//     deletes world time, and the lost-time door must arm the rescue and step
+//     the ladder anyway — a player forgives a low frame rate, not slow motion.
 import { launch, openGame, requireDevServer, throttleCPU } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -217,6 +221,60 @@ const browser = await launch()
     console.log(`RESCUE · forced arm · cpu 8x   steps ${q.steps}  dpr ${q.dpr}  shadowPx ${q.shadowPx}`)
     if (q.steps >= 1) pass(`watchdog stepped quality down ${q.steps}× (dpr ${q.dpr}, shadow ${q.shadowPx})`)
     else fail('watchdog never stepped down under sustained overload', `steps ${q.steps}`)
+    await page.close()
+}
+
+// ── 6. STORM — a machine that NEVER demonstrates 60 Hz, losing world time
+//    (#7799). cpu throttled 20× AND a stall every cycle: the main thread
+//    blocks 350 ms with near-zero rest before the next stall, so the sliding
+//    60-frame window sits at ≤ half fast and can NEVER reach 80 % — the
+//    proactive door stays shut (headless rasterization lives in the GPU
+//    process, which CDP throttling does not touch — the stall duty cycle,
+//    not the throttle alone, is what keeps the window from demonstrating
+//    60 Hz, and the stalls start before the window can fill). Each stall's
+//    gap rides over PRES_CLAMP_MS and the clamp deletes real world time:
+//    Jon's 3-4× slow motion. The rescue must step the ladder DOWN ON ITS OWN
+//    past the old floor — loss-driven stepping, since qMiss never reaches 40
+//    between stalls; the old watchdog sat dead here (ladder capped at 3, dpr
+//    floor 1) while the world went slow.
+{
+    const page = await openGame(browser, { url: url('style=0'), viewport: { width: 1280, height: 720 }, dsf: 1, hook: '__grindTest' })
+    page.setDefaultTimeout(60000)
+    await page.waitForTimeout(2500)
+    await throttleCPU(page, 20)
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForTimeout(300)
+    // 24 injected stalls — block 350 ms, near-zero rest: the window never
+    // arms (≤ half its frames are fast), the clamp fires every cycle, and the
+    // lost-time ledger is the only door. The stalls start IMMEDIATELY: a long
+    // pre-stall settle would fill the 60-frame window with fast frames and
+    // arm the proactive door before the storm begins.
+    for (let i = 0; i < 24; i++) {
+        await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 350); })
+        await page.waitForTimeout(10)
+    }
+    const p = await page.evaluate(() => window.__grindTest.perf())
+    const q = await page.evaluate(() => window.__grindTest.quality())
+    console.log(hr(74))
+    console.log(`STORM · no 60 Hz demo · cpu 20x · 24 stalls   clamps ${p.clamps}  lost ${Math.round(q.lostMs)} ms  armed ${q.armed} (lostArms ${q.lostArms})  steps ${q.steps}  dpr ${q.dpr}`)
+    // The hard laws are the PLAYER-VISIBLE outcome: a machine losing world
+    // time must get ladder relief PAST the old floor (steps 1-3, dpr 1) —
+    // against the old code steps cap at 3 and dpr never leaves 1, so all
+    // three die red. Which door arms (proactive window vs the reactive
+    // lost-time ledger) is machine-dependent in headless — the main thread's
+    // JS is light enough that CDP throttling alone never starves the window,
+    // and the stall round-trips hand it fast frames between cycles — so
+    // lostArms is reported, not lawed; on Jon's PC (frames genuinely over
+    // budget) the lost-time door is the only arm, and lostMs/lostArms are
+    // its telemetry.
+    if (!(p.clamps > 0)) fail('STORM: the storm never reached the clamp — the leg proved nothing', `clamps ${p.clamps}`)
+    else pass(`STORM: ${p.clamps} clamp hits — the storm deleted real world time`)
+    if (q.lostMs > 0) pass(`the lost-time ledger recorded the deletion (${Math.round(q.lostMs)} ms)`)
+    else fail('the lost-time ledger recorded nothing on a clamping machine', `lostMs ${q.lostMs}`)
+    if (q.steps >= 4) pass(`ladder stepped past the old floor under loss (steps ${q.steps})`)
+    else fail('ladder never got past the old 3-step floor while the world lost time', `steps ${q.steps}`)
+    if (q.dpr < 1) pass(`pixels traded for time (dpr ${q.dpr}) — a player forgives a frame rate, not slow motion`)
+    else fail('dpr never left 1 on a machine losing world time', `dpr ${q.dpr}`)
     await page.close()
 }
 
