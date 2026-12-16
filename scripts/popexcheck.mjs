@@ -2062,5 +2062,114 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     }
 }
 
+// ---- 13c. the upside-down flask: the 1989 set's turn of #8201 ----------------
+{
+    const GUARD_POST = 2
+    const NIGHT = 0
+
+    // the drink: the prince stands on the violet flask's column and the turn
+    // is full the tick it lands — the event fires, the flask empties, drinkT
+    // rides as ever. The rebuild's law: the sim only keeps the count.
+    {
+        const g = makeGame(GUARD_POST)
+        const pot = g.pots.find((q) => q.type === 'u')
+        ok('the guard post stands the upside-down on the walk row',
+            !!pot && pot.r === 8 && g.level.solid[(pot.r + 1) * g.level.W + pot.c] === 1)
+        g.p.x = (pot.c + 0.5) * T
+        g.p.y = (pot.r + 1) * T
+        g.p.onGround = true
+        clearEv(g)
+        step(g, {})
+        ok('the drink fills the turn — FLIP_TICKS, the rebuild\'s flipDur',
+            g.p.flip === CFG.FLIP_TICKS && CFG.FLIP_TICKS === 600, `flip=${g.p.flip}`)
+        ok('the event fires and the flask empties',
+            pot.taken && hasEv(g, 'flask', (e) => e.kind === 'u') && g.p.drinkT === CFG.DRINK_TICKS,
+            `drinkT=${g.p.drinkT}`)
+    }
+
+    // the countdown: the turn drains one tick at a time to zero while the
+    // prince lives. The night court stands in for the guard post here — no
+    // guard, no duel: the pin watches the count alone.
+    {
+        const g = makeGame(NIGHT)
+        g.p.flip = CFG.FLIP_TICKS
+        run(g, 300)
+        ok('the turn drains — half spent at 300 ticks', g.p.flip === CFG.FLIP_TICKS - 300, `flip=${g.p.flip}`)
+        run(g, 300)
+        ok('the turn ends at zero and the prince lives on',
+            g.p.flip === 0 && g.status === 'play' && g.p.hp === CFG.startHP, `flip=${g.p.flip}`)
+    }
+
+    // the sight-only law: two identical runs — one carrying the turn, one
+    // not — the physics never know it. Position, velocity, health and state
+    // stay identical for the whole walk; only the hash differs (it watches
+    // the count, so the harness can see the turn from outside).
+    {
+        const mk = (flip) => { const g = makeGame(GUARD_POST); g.p.flip = flip; return g }
+        const a = mk(CFG.FLIP_TICKS)
+        const b = mk(0)
+        let same = true
+        for (let i = 0; i < 120; i++) {
+            step(a, { right: true })
+            step(b, { right: true })
+            if (a.p.x !== b.p.x || a.p.y !== b.p.y || a.p.vx !== b.p.vx || a.p.vy !== b.p.vy ||
+                a.p.hp !== b.p.hp || a.p.state !== b.p.state) { same = false; break }
+        }
+        ok('the turn is sight-only — the physics never know it', same)
+        ok('the hash watches the turn', stateHash(a) !== stateHash(b))
+    }
+
+    // the resets: the rebuild regenerates the body on death and on the
+    // court's advance — the turn does not ride either
+    {
+        const g = makeGame(NIGHT)
+        g.p.flip = CFG.FLIP_TICKS
+        // the shaft at col 13 takes him — the void law, as pinned in 2a
+        g.p.x = 13.5 * T
+        g.p.y = 9 * T
+        g.p.onGround = false
+        g.p.state = 'fall'
+        g.p.fallFrom = g.p.y
+        let died = false
+        for (let i = 0; i < 200 && !died; i++) { step(g, {}); if (g.status === 'dying') died = true }
+        ok('the shaft takes him mid-turn', died && g.p.deathReason === 'void', `reason=${g.p.deathReason}`)
+        for (let i = 0; i < 200 && g.status !== 'play'; i++) step(g, {})
+        ok('death restarts the court — the turn does not ride the restart',
+            g.status === 'play' && g.p.flip === 0 && g.levelIndex === NIGHT, `flip=${g.p.flip}`)
+    }
+
+    // the court's advance regenerates the body too (the hour and the health
+    // ride, the rebuild's law — the turn does not)
+    {
+        const g = makeGame(GUARD_POST)
+        g.p.flip = CFG.FLIP_TICKS
+        g.status = 'clear'
+        g.statusT = 0
+        for (let i = 0; i < 200 && g.levelIndex === GUARD_POST; i++) step(g, {})
+        ok('the advance carries the hour and the health — but not the turn',
+            g.levelIndex === GUARD_POST + 1 && g.p.flip === 0 && g.status === 'play',
+            `level=${g.levelIndex} flip=${g.p.flip}`)
+    }
+
+    // the champion's own route drinks it: the grab is the walk-by radius —
+    // the brain drinks what it walks over — sees the turn, and still clears
+    // the court unhit. The flask is slack, never a requirement.
+    {
+        const g = makeGame(GUARD_POST)
+        const d = makeDemo()
+        let sawFlip = false, t = 0
+        while (g.status === 'play' && t < 60 * 60) {
+            step(g, demoInput(d, g))
+            if (g.p.flip > 0) sawFlip = true
+            t++
+        }
+        const pot = g.pots.find((q) => q.type === 'u')
+        ok('the brain drinks the upside-down on its route', sawFlip && pot.taken,
+            `sawFlip=${sawFlip} taken=${pot.taken} ticks=${t}`)
+        ok('the brain clears the turned-over court unhit',
+            g.status === 'clear' && g.p.hp === CFG.startHP, `status=${g.status} hp=${g.p.hp}`)
+    }
+}
+
 console.log(`\npopexcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

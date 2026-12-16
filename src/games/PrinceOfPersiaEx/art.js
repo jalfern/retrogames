@@ -58,6 +58,7 @@ const PAL = {
     hud: '#e8d060', hudDim: '#8a8ab0',
     flask: '#d04050', flaskEmpty: '#3a3040',
     poison: '#5a7cf0',   // the blue flask's liquid (stage 3 slice 1 of #7243)
+    flipInk: '#c060e0',  // the upside-down's liquid and HUD label (stage 6 of #8201 — the rebuild's FLASK_INK.u)
     // the shadow of the lair (stage 4 slice 2 of #7243): near-black ink —
     // the prince's own silhouette with the light taken out of it
     shadowInk: '#0a0a14',
@@ -398,8 +399,9 @@ function flame(ctx, x, y, s, tick, idx) {
 
 // stage 3 slice 1: the flasks in the world — the HUD's own vocabulary at
 // walk-up scale. Glass, liquid by type (red teaches, big red rewards, blue
-// kills), a pool of light breathing on the stone, the big flask sparking.
-// The bob is tick arithmetic (deterministic, like everything else here).
+// kills, violet turns the world over — stage 6 of #8201, the rebuild's
+// FLASK_INK.u), a pool of light breathing on the stone, the big flask
+// sparking. The bob is tick arithmetic (deterministic, like everything else here).
 function drawFlasks(ctx, g, camX, opts) {
     ctx.save()
     ctx.translate(-camX, GRID_Y)
@@ -409,8 +411,8 @@ function drawFlasks(ctx, g, camX, opts) {
         const x = pot.c * T + T / 2
         const floorY = (pot.r + 1) * T
         const big = pot.type === '+'
-        const R = big ? 11 : pot.type === 'b' ? 9 : 8
-        const rgb = pot.type === 'b' ? '90,124,240' : '208,64,80'
+        const R = big ? 11 : pot.type === 'b' || pot.type === 'u' ? 9 : 8
+        const rgb = pot.type === 'b' ? '90,124,240' : pot.type === 'u' ? '192,96,224' : '208,64,80'
         const bob = Math.sin(g.tick * 0.055 + i * 2.1) * 1.6
         const y = floorY - R - 7 + bob
         // the pool of light on the stone — the flask is lit from within
@@ -1368,6 +1370,15 @@ function drawHUD(ctx, g) {
             ctx.beginPath(); ctx.arc(fx, fy, 4.8, 0, 6.283); ctx.fill()
         }
     }
+
+    // stage 6 of #8201: the upside-down's label — the rebuild's corner (bottom
+    // right, its #c060e0), upright while the world turns over it
+    if (g.p.flip > 0) {
+        ctx.font = 'bold 13px monospace'
+        ctx.fillStyle = PAL.flipInk
+        ctx.textAlign = 'right'
+        ctx.fillText('UPSIDE-DOWN', VW - 14, VH - 18)
+    }
     ctx.restore()
 }
 
@@ -1429,6 +1440,16 @@ export function drawScene(ctx, g, a, opts = {}) {
     const camX = clamp(room * ROOM_W * T, 0, Math.max(0, g.W * T - VW))
     ctx.save()
     drawSky(ctx, g, opts)
+    // stage 6 of #8201: the upside-down flask — the whole world turns over
+    // around the screen centre (the rebuild's 180° turn, its sim only keeping
+    // the count). The sky stays upright — the rebuild's gradient law — and the
+    // turn is lifted before the HUD, so the hour and the hearts never turn.
+    ctx.save()
+    if (g.p.flip > 0) {
+        ctx.translate(VW / 2, VH / 2)
+        ctx.rotate(Math.PI)
+        ctx.translate(-VW / 2, -VH / 2)
+    }
     drawFarCity(ctx, camX)
     drawMidArcade(ctx, g, camX)
     drawTiles(ctx, g, camX)
@@ -1476,6 +1497,7 @@ export function drawScene(ctx, g, a, opts = {}) {
         ctx.fillStyle = vg
         ctx.fillRect(0, 0, VW, VH)
     }
+    ctx.restore() // lift the upside-down's turn — the HUD below stays upright
     drawHUD(ctx, g)
     ctx.restore()
 }
