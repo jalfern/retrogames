@@ -131,9 +131,16 @@ export function drawPanelShell(g) {
 
 export function drawLeds(g, n) {
     for (let i = 0; i < 9; i++) {
+        const lx = PANEL.x + 288 + i * 12, ly = PANEL.y + 14
+        // #8102: lit lamps bloom — an 8px dot on the dark plate never read at
+        // play scale; two soft halos in the lamp's own hue make "armed" obvious.
+        if (i < n) {
+            g.fillStyle = 'rgba(255,210,62,0.10)'; g.beginPath(); g.arc(lx + 4, ly + 4, 9, 0, 7); g.fill()
+            g.fillStyle = 'rgba(255,210,62,0.18)'; g.beginPath(); g.arc(lx + 4, ly + 4, 6, 0, 7); g.fill()
+        }
         g.fillStyle = i < n ? P.ledOn : P.led
-        g.fillRect(PANEL.x + 288 + i * 12, PANEL.y + 14, 8, 8)
-        if (i < n) { g.fillStyle = '#fff2b0'; g.fillRect(PANEL.x + 290 + i * 12, PANEL.y + 15, 3, 2) }
+        g.fillRect(lx, ly, 8, 8)
+        if (i < n) { g.fillStyle = '#fff2b0'; g.fillRect(lx + 2, ly + 1, 3, 2) }
     }
 }
 
@@ -152,6 +159,11 @@ export function drawBoltColor(g, c) {
 export function drawStrikes(g, n) {
     for (let i = 0; i < 3; i++) {
         const cx = PANEL.x + 380 - i * 14, cy = PANEL.y + 18
+        // #8102: a taken strike blooms red so the breaker row reads at a glance
+        if (i < n) {
+            g.fillStyle = 'rgba(255,59,48,0.12)'; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill()
+            g.fillStyle = 'rgba(255,59,48,0.20)'; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fill()
+        }
         g.beginPath(); g.arc(cx, cy, 5, 0, 7)
         g.fillStyle = i < n ? P.lock : '#20242a'; g.fill()
         if (i < n) { g.fillStyle = '#ffb3ad'; g.fillRect(cx - 2, cy - 2, 2, 2) }
@@ -228,11 +240,13 @@ function drawWireShape(g, x0, y0, x1, y1, color, lit, pulse, sag = 0, tick = 0) 
 }
 
 export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
-    // #1373 fix: the 148 px span only fits a one-module bomb; from round 3
-    // (two bays) modules are ~115 px tall and the wires + lower strip spilled
-    // into the bay below. Scale the span to the module instead.
-    const top = r.y + Math.max(20, (r.h - Math.min(148, r.h - 24)) / 2)
-    const bot = top + Math.min(148, r.h - 24)
+    // #1373 fix: the span scales to the module, never spilling into the bay
+    // below. #8102: it now fills the bay edge-to-edge instead of floating a
+    // 148px band mid-recess — the dead strips above/below made the device read
+    // as a dim sketch at play scale. Per-module, so the two-bay (~115px) round
+    // still keeps its wiring inside its own bay.
+    const top = r.y + 20
+    const bot = r.y + r.h - 12
     // terminal strips top and bottom — #5535: real hardware now: a shadow line
     // off each strip, a bright top edge, and a slotted screw at each end so the
     // strips read as bolted bars, not painted lines.
@@ -413,7 +427,7 @@ export function moduleFrame(g, r, m, selected, cursorFlash, tick) {
     const seed = m.stamp.charCodeAt(0) * 31 + m.stamp.charCodeAt(1)
     for (let i = 0; i < 24; i++) {
         const gy = r.y + 5 + ((seed * (i + 3) * 17) % Math.max(1, r.h - 10))
-        const a = 0.04 + ((seed * (i + 7) * 13) % 9) * 0.007
+        const a = 0.06 + ((seed * (i + 7) * 13) % 9) * 0.009 // #8102: lifted so the recess reads as brushed metal
         g.fillStyle = i % 2
             ? `rgba(255,255,255,${a.toFixed(3)})`
             : `rgba(158,178,205,${(a * 0.8).toFixed(3)})`
