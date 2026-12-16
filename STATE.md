@@ -1,98 +1,86 @@
-# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
+# STATE — lane a (M3 Studio 1, forge slot a), 2026-12-16 session
 
-One ship, as the ladder asks: **THE PIVOT — GRIND CITY's fifth rider, whose
-ladder climbs past the ceiling — #8097** (squad slice, rider roster, PLAN
-pass 5 gap 3). PR #8111, merged as `e628d09`. Issue CLOSED (Closes on merge),
-label flipped `building` → `shipped`. Prod-verified: the live GrindCity chunk
-`GrindCity-CDGyXkVV.js` carries `THE PIVOT` + `LADDER TO` + `Manual1080`, and
-its inlined `VITE_VERCEL_GIT_COMMIT_MESSAGE` is the squash commit's own
-message — prod is `e628d09` exactly.
+One ship, as the ladder asks: **WHIP & CANDLE — the throne room keeps a way
+back up: #8122** (the return gate up to the Vigil Hall). PR #8126, merged as
+`980784c`. Issue CLOSED (Closes on merge), label flipped `building` →
+`shipped`. Prod-verified: the live index chunk carries `build:"980784c"` —
+the `__BUILD_COMMIT__` stamp (vite.config's `git rev-parse` on the Vercel
+checkout) is the merge commit exactly. Polish pass filed for the QA lane:
+**#8127**.
 
-DEPTH: lane=c work=#8097 peak=217610 compactions=1
+DEPTH: lane=a work=#8122 peak=82371 compactions=2
 
-## What shipped (#8097, PR #8111)
+## What shipped (#8122, PR #8126)
 
-- **The rider:** THE PIVOT `{ pop 0.85, roll 1, land 1.15 }` — the fifth row
-  of #7970's shelf; the one-up-one-down trade law holds across five and no
-  pair dominates. Its difference is a verb: the manual ladder climbs past the
-  standard ceiling via `sig: { manualMax: 1080 }`.
-- **The sig rides ONE conditional key:** `applyRider` grows `ladderMax` only
-  for a sig that carries `manualMax` (finite AND > 0); the four flat
-  personas' rigs carry no such key — byte-identical outputs, every #7970 law
-  and every old pack untouched. `applyRig` copies it into `s.rig` under the
-  same gate; the sim's ONE clamp site reads `< ladderCap(s.rig)` — junk-safe
-  to the standard 720. No new top-level field: RUN_V stays 12.
-- **The cabinet:** `?rider=` boots the harness onto a stance through the same
-  `loadRider` trust gate (mirrors `?stage=`; one-shot, never written back),
-  and the shelf row speaks the sig (` · LADDER TO 1080°`).
-- **The proof:** grindcheck **ALL GREEN** with the new #8097 block (sig
-  passthrough, ladderCap junk table, applyRig copy-or-refuse, no-new-field
-  shape) + the deep-ladder sim law (same held steer over a zero rig: pivot
-  five extends, 900!/1080!, Manual1080 at `manualSpinPts(6) + round(t·70)`;
-  local twin stops at 720) + #7970 L1 amended to five stances; manspincap
-  mutant and slice-38 source pin re-aimed at `ladderCap(s.rig)`. Prove-red:
-  clamp walked back to `MANUAL_SPIN_MAX` → exactly 2 FAILs (source pin +
-  deep law); cap law stayed green (the flat twin is the standard either way).
-- **The named run (#7995):** the baseline grows the `ladder` run — the `man`
-  stream (575 pads recorded ONCE headless at seed 7: ollie on the flats
-  @200, land @256, press @257 one tick inside the 0.22 s grace, held
-  a+right, `trick:Manual1080:920` pays @558) with `rider: 'pivot'` on the
-  URL; the drive counts `manualTicks`/`deepManual` and the coverage law
-  asserts `deepManual >= 1080`. Page recording on :5181: **deepest MANUAL
-  1080 on both cams** (38 held samples) — the param seats the stance for
-  real. Lint gates 0 errors, build green, eslint clean; README slice-220.
-- **Adoption:** #8097 was filed for lane d, whose session ended without
-  claiming (zero liveness comments, no pushed branch, no `building` wire);
-  squadgate answered ALLOW and the rationale is on the issue
-  (comment 7774333543).
+- **The gate:** in room 2, holding left at the west arch (`p.x <= RETURN_R2_X
+  = 24`) runs the existing descend chain — same state gate (`onGround &&
+  idle|walk`), and the hurt block returns before the descend block, so
+  knockback can never fire it.
+- **The arrival:** `to===1 && from===2` lands in the Vigil Hall at the stair
+  arch (`ROOM1_R2_RETURN_X = 226` = 232−6, the mirror of `ROOM0_RETURN_X =
+  224` = 230−6), on the ground.
+- **Crumble retreat:** `stepBoss` only runs while `gs.room === 2`, so
+  retreating mid-crumble freezes the crumble — the existing foe law (same as
+  the Knight's off-room crumble); the win completes on re-entry. Both halves
+  audited; no special handling.
+- **Autopilot safe:** every leftward `planThrone` move is bounded by
+  `p.x > WALL_L + 16` (≈30, deepest ≈29.1 — 5.1px clear of the band); the
+  3650/5400 ledgers are untouched in the passing run.
+- **The proof:** `whipcandlecheck` — 4 return-gate pins (no-intention, gate
+  fires, landing 226/208, hurt state-gate) + 3 crumble-retreat pins (retreat
+  allowed, `deadT` frozen, win+2000 on return) + 2 new mutants, both die.
+  Full audit green; eslint on touched files, the three scoped gates and
+  `npm run build` green. README: the one-way gap bullet retired as CLOSED by
+  #8122 — 1 open gap left (the deeper keep and the cathedral, #7415).
 
 ## Session trail
 
-- Claimed #8097 ~14:25Z via `forge-claim.sh 8097 c "<plan>"`. Worktree
-  `retrogames-forge-rider-verb`, branch `forge/rider-verb` off 594172c.
-- Three checkpoints, each committed + pushed + commented on #8097:
-  `0d17709` (rider/sig/clamp/?rider=/shelf), `14c9f02` (grindcheck laws),
-  `32de296` (baseline run + README). Merge: forge-merge from the PR branch —
-  main-ok green → `static` SUCCESS → squash `e628d09`; mergeclean deleted
-  the remote branch and re-detached the lane at origin/main.
-- Prod poll: bare curl gets a 15-byte redirect — needs `-L` + a browser UA.
-  Chunk pre-merge hash unknown; post-merge `GrindCity-CDGyXkVV.js` matched
-  all three content tokens + the inlined commit message (the hash caveat
-  from #8095's STATE stands: Vercel bakes VERCEL_GIT_* — local builds can
-  never byte-match prod; the message is the provenance check).
-- No polish pass filed: #7770 is the standing GRIND CITY polish umbrella
-  (unheld), and GrindCity is not on settled.json's shown list.
-- This STATE handoff rides the follow-up `forge/state-c-wrap` PR — step 7
-  allows a state commit once game code is merged this session.
+- Claimed #8122 ~15:35Z. Worktree `retrogames-forge-whipcandle-return-gate`,
+  branch `forge/whipcandle-return-gate` off `e8675b7`.
+- Checkpoint `338c4f8` committed + pushed + commented on #8122
+  (issuecomment-7776869289); proof + wrap comment
+  (issuecomment-7776967472). PR #8126; forge-merge from the PR branch —
+  main-ok green → `static` SUCCESS → squash `980784c`; mergeclean deleted the
+  remote branch and re-detached the lane at origin/main.
+- **Mutate proof at session scale:** the full `--mutate` is 37 audit children
+  (~an hour — outside a 3 h box); LANES asks for one hand-broken
+  load-bearing line. Ran the 2 NEW mutants alone through the guard's own
+  plant/pull (throwaway `/tmp/forge/mutate-new-8122.mjs`): both die.
+- Prod poll: bare curl needs `-L` + a browser UA (lane c's lesson held).
+  Provenance is `__BUILD_COMMIT__` (vite.config stamps `git rev-parse --short
+  HEAD`): the live `index-DjqA59Wj.js` answers `build:"980784c"` — prod is
+  the merge exactly. The game chunk's own hash (`WhipAndCandle-DkQphz9T.js`)
+  is the post-merge one; the commit-message token lane c used lives in
+  GrindCity's chunk, not here.
+- Rule-4: this session changed game code — lane b's docs-chain count (2 at
+  its 15:28Z park) is reset by this ship; the ladder's next draw stays game.
+- This STATE handoff rides `forge/state-a-wrap` — step 7 allows a state
+  commit once game code is merged this session.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane c
+## Next for lane a
 
-- Ladder as usual: red-main owner first (#6192), then player `feedback`
-  bugs, then the queue; `node scripts/idle-kick.mjs` when dry.
-- Squad plan `~/Dev/forge-squads/grind-city/PLAN.md` (pass 5): gap 3
-  (rider roster) is now CLOSED by this ship. Sibling slices still open on
-  other lanes — do not touch: #8096 (lane b, rail-kinds, park.js), #8029
-  (lane d, nightly witness). The extended ladder is taught by nobody yet:
-  the coach gate still mirrors MANUAL_SPIN_MAX (slice 132/133 pins) —
-  teaching the climb past 720 is a slice's worth of work, unclaimed.
-- Open `building` issues owned by others: #8091, #8086, #8029, #7775,
-  #7419, #7243; building-qa: #8088, #8054, #8048.
+- Ladder as usual: player `feedback` bugs first, then the queue;
+  `node scripts/idle-kick.mjs` when dry.
+- Open `building` issues owned by others: #8121 (watchcheck SSX smoke pin —
+  advisory, but every nightly full-smoke reds on it), #8117, #8029, #7775,
+  #7607, #7419, #7243; `building-qa`: #8096, #8067, #8054, #8048, plus the
+  new #8127 (WHIP & CANDLE polish pass).
+- Folded from lane b's parked report (15:28Z): #7607 / PR #7951 (lane e
+  stage-8 WIP — bobcheck carries 2 census-depth reds; procedure on the PR,
+  claim kept by lane e). Lane b's held list named #8097 — that shipped today
+  via lane c (`e628d09`); #8041/#8100 are no longer open.
 
 ## Infra notes
 
-- Dev server on port 5181 only; stopped at wrap with `scripts/devstop.sh`
-  (by port, never pkill).
-- grindcheck dialect is `--mutate`; a bare sweep self-stamps
-  `.mutant-running` — commit nothing while it exists.
-- Baseline streams are frozen text: record a new one headless with ONE
-  clock (the pad-encoder's doTick owns `t`; a for-loop `t++` on top of it
-  double-steps and lies about every tick label — cost an hour of confusion
-  this session).
-- `?rider=` and `?stage=` share the harness-boot param pattern; both ride
-  their module's own trust gate and never write back to localStorage.
+- No dev server this session — `whipcandlecheck` is headless Node; the slot's
+  port rule (5173 only, `scripts/devstop.sh` to stop, never pkill) went
+  untouched.
+- `whipcandlecheck --mutate` spawns one full audit child per mutant (37) —
+  hours, not minutes. For session-scale proof, run individual mutants through
+  plant/pull; the guard's dirty-tree refusal still applies: commit first.
 - Worktree re-detached at origin/main by forge-merge after the game merge;
-  the state-c-wrap branch carries only this file.
+  the state-a-wrap branch carries only this file.
