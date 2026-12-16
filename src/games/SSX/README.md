@@ -650,7 +650,13 @@ the docs/ART.md bar
   to learn a line, try a trick chain or just ride has no mode that is not a
   scored event — every run is either the tournament or a clock. Top gap of
   this scout: filed #7990 (lane d's build yielded back mid-session; freeride
-  re-derives from #7990's handoff comment).
+  re-derives from #7990's handoff comment). **CLOSED by #7990**: FREERIDE is
+  the third title mode (key 3) — one rider, no field, no standings, no clock
+  against you; tricks keep scoring and the finish line ends the run with the
+  sheet (score · tricks · bails). The HUD ribbon reads FREERIDE, the end
+  screen drops the standings table and the "best finish" place, and `ssxcheck`
+  gates it (one rider, the line banks the sheet and zero standings points, no
+  classified event, clock honest).
 - **No rider select — the player is locked to one rider.** The original's
   character select offered eight riders (four at the start, four earned with
   World Circuit gold medals) across three classes (Freestyle / BX / Alpine),

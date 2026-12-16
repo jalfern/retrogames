@@ -17,6 +17,8 @@
 //   pays base × hold × chain. The original's ground-combo glue.
 // - RACE: three heats, standings points, the mountain decides the champion.
 //   SHOWOFF: 90 seconds, pure trick points against the house target.
+// - FREERIDE (#7990): the practice ride — one rider, no field, no standings,
+//   no clock against you; the line ends the run with the trick sheet.
 
 import { buildCourse, terrainY, segAt, featureLift, HEATS, WALL_X, tournament, gapAt, expressAt, GAP_X, DS } from './course.js'
 import { decide, PACE, SKILL, cpuMiss } from './planner.js'
@@ -160,7 +162,12 @@ export function makeGame(mode = 'race', seed = 0) {
         mode, seed, tick: 0,
         heat: 0, course: buildCourse(mode === 'showoff' ? 2 : tournament(seed)[0]),
         phase: 'count', count: 180, runT: 0, heatT: 0,
-        riders: Array.from({ length: 6 }, (_, i) => newRider(i, i === 0, mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1))),
+        // #7990: freeride is the practice ride — one rider, the whole mountain,
+        // nobody to beat. The field, the standings and the classify are race
+        // furniture; freeride keeps the hill and the trick economy only.
+        riders: mode === 'freeride'
+            ? [newRider(0, true, 2)]
+            : Array.from({ length: 6 }, (_, i) => newRider(i, i === 0, mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1))),
         heatResults: [], standings: [0, 0, 0, 0, 0, 0],
         // #7989: tournament totals — loadHeat rebuilds the riders per heat
         // (tricksLanded/crashes reset to 0), so the end summary reads these
@@ -601,6 +608,22 @@ function finishCheck(g, r) {
     // is the official one, even if one crosses the line during the pause.
     if (r.finished || r.classified) return
     const finishS = g.course.finish * DS
+    if (g.mode === 'freeride') {
+        // #7990: the line ends the practice ride with the trick sheet — score,
+        // tricks, bails — and banks no standings points (there is no field to
+        // place), never opens the ride-out window and never classifies. The
+        // session books are the totals, the way showoff banks them.
+        if (r.s >= finishS) {
+            r.finished = true
+            r.finishT = g.heatT
+            g.totTricks = r.tricksLanded
+            g.totCrashes = r.crashes
+            g.end = 'done'
+            g.why = `FREERIDE DONE — ${r.score} pts · ${r.tricksLanded} tricks · ${r.crashes} bails`
+            push(g, { type: 'finish', who: r.id, place: 1, t: r.finishT })
+        }
+        return
+    }
     if (g.mode === 'showoff') {
         if (r.s >= finishS) { r.s = 60; push(g, { type: 'loop', who: r.id }) }
         return
@@ -699,9 +722,11 @@ export function step(g, inp = {}) {
 // it. `place` is booked at the line and the live place rides the run ticks;
 // through the countdown the sim has no place yet, and the chip must keep the
 // design's P1 — never the P0 of a rider the field has not ranked. Showoff
-// never shows a place at all. Display only: nothing here writes `place`.
+// never shows a place at all, and neither does freeride (#7990): there is no
+// field to place. Display only: nothing here writes `place`.
 export function rankLabel(g) {
     if (g.mode === 'showoff') return 'SHOWOFF'
+    if (g.mode === 'freeride') return 'FREERIDE'
     return `P${g.riders[0].place || 1}/6`
 }
 
