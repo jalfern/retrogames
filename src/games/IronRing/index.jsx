@@ -741,14 +741,68 @@ const IronRingGame = () => {
                 ROSTER.forEach((rd, i) => {
                     const col = i % 3, row = Math.floor(i / 3)
                     const x = W / 2 - cw * 1.55 + col * (cw * 1.05), y = H * 0.235 + row * (ch * 1.08)
-                    hctx.fillStyle = '#141026'; hctx.fillRect(x, y, cw, ch)
+                    // #8069 art pass: the cell is a lit alcove and the portrait
+                    // is the fighter's own rig language in 2D — a shaded bust in
+                    // guard with the rig's brow/eye/mouth face grammar, lit from
+                    // the top-left like the stage flood, breathing idle. Art
+                    // only: same palette, same read as the fight rig.
+                    const bg = hctx.createLinearGradient(x, y, x, y + ch)
+                    bg.addColorStop(0, '#261b3a'); bg.addColorStop(0.62, '#171129'); bg.addColorStop(1, '#0d0a1c')
+                    hctx.fillStyle = bg; hctx.fillRect(x, y, cw, ch)
+                    const pool = hctx.createRadialGradient(x + cw * 0.5, y + ch * 0.36, cw * 0.05, x + cw * 0.5, y + ch * 0.42, cw * 0.6)
+                    pool.addColorStop(0, 'rgba(255,224,150,0.18)'); pool.addColorStop(1, 'rgba(255,224,150,0)')
+                    hctx.fillStyle = pool; hctx.fillRect(x, y, cw, ch)
                     hctx.strokeStyle = i === cursor ? '#ffd23e' : '#3a2f58'
                     hctx.lineWidth = i === cursor ? 3 : 1
                     hctx.strokeRect(x, y, cw, ch)
-                    hctx.fillStyle = hex(rd.color.skin); hctx.fillRect(x + cw * 0.4, y + ch * 0.12, cw * 0.2, ch * 0.18)
-                    hctx.fillStyle = hex(rd.color.hair); hctx.fillRect(x + cw * 0.38, y + ch * 0.09, cw * 0.24, ch * 0.06)
-                    hctx.fillStyle = hex(rd.color.top); hctx.fillRect(x + cw * 0.34, y + ch * 0.34, cw * 0.32, ch * 0.26)
-                    hctx.fillStyle = hex(rd.color.pants); hctx.fillRect(x + cw * 0.36, y + ch * 0.6, cw * 0.28, ch * 0.12)
+                    const dim = (n, k) => '#' + [16, 8, 0]
+                        .map((s) => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * k)))
+                            .toString(16).padStart(2, '0')).join('')
+                    const C = rd.color
+                    const cx = x + cw * 0.5
+                    const br = Math.sin(Date.now() / 480 + i * 1.3) * ch * 0.012
+                    // floor shadow, then the stance: back leg shaded, front leg lit
+                    hctx.fillStyle = 'rgba(0,0,0,0.45)'
+                    hctx.beginPath(); hctx.ellipse(cx, y + ch * 0.8, cw * 0.24, ch * 0.045, 0, 0, Math.PI * 2); hctx.fill()
+                    hctx.fillStyle = dim(C.pants, 0.62); hctx.fillRect(cx + cw * 0.02, y + ch * 0.63, cw * 0.11, ch * 0.15)
+                    hctx.fillStyle = dim(C.pants, 0.85); hctx.fillRect(cx - cw * 0.14, y + ch * 0.62, cw * 0.11, ch * 0.16)
+                    hctx.fillStyle = dim(C.accent, 0.7); hctx.fillRect(cx + cw * 0.01, y + ch * 0.76, cw * 0.13, ch * 0.045)
+                    hctx.fillStyle = dim(C.accent, 0.95); hctx.fillRect(cx - cw * 0.16, y + ch * 0.76, cw * 0.14, ch * 0.045)
+                    // torso: lit left edge, shaded right flank, shoulder yoke
+                    hctx.fillStyle = hex(C.top); hctx.fillRect(cx - cw * 0.16, y + ch * 0.34 + br, cw * 0.32, ch * 0.3)
+                    hctx.fillStyle = dim(C.top, 1.28); hctx.fillRect(cx - cw * 0.16, y + ch * 0.34 + br, cw * 0.07, ch * 0.3)
+                    hctx.fillStyle = dim(C.top, 0.7); hctx.fillRect(cx + cw * 0.08, y + ch * 0.34 + br, cw * 0.08, ch * 0.3)
+                    hctx.fillStyle = dim(C.top, 1.12); hctx.fillRect(cx - cw * 0.16, y + ch * 0.34 + br, cw * 0.32, ch * 0.05)
+                    // guard arms: left (lit) up, right (shaded) up — gloves accent
+                    hctx.fillStyle = dim(C.top, 0.85); hctx.fillRect(cx - cw * 0.23, y + ch * 0.38 + br, cw * 0.08, ch * 0.14)
+                    hctx.fillStyle = dim(C.skin, 0.9); hctx.fillRect(cx - cw * 0.21, y + ch * 0.29 + br, cw * 0.07, ch * 0.11)
+                    hctx.fillStyle = dim(C.accent, 0.95); hctx.fillRect(cx - cw * 0.23, y + ch * 0.24 + br, cw * 0.1, ch * 0.07)
+                    hctx.fillStyle = dim(C.top, 0.6); hctx.fillRect(cx + cw * 0.15, y + ch * 0.38 + br, cw * 0.08, ch * 0.14)
+                    hctx.fillStyle = dim(C.skin, 0.7); hctx.fillRect(cx + cw * 0.14, y + ch * 0.29 + br, cw * 0.07, ch * 0.11)
+                    hctx.fillStyle = dim(C.accent, 0.7); hctx.fillRect(cx + cw * 0.13, y + ch * 0.24 + br, cw * 0.1, ch * 0.07)
+                    // neck + head with the rig's face grammar, light from top-left
+                    hctx.fillStyle = dim(C.skin, 0.78); hctx.fillRect(cx - cw * 0.045, y + ch * 0.31 + br, cw * 0.09, ch * 0.05)
+                    hctx.fillStyle = hex(C.skin)
+                    hctx.beginPath(); hctx.roundRect(cx - cw * 0.1, y + ch * 0.12 + br, cw * 0.2, ch * 0.19, cw * 0.03); hctx.fill()
+                    hctx.fillStyle = dim(C.skin, 0.74); hctx.fillRect(cx + cw * 0.045, y + ch * 0.12 + br, cw * 0.055, ch * 0.19)
+                    hctx.fillStyle = hex(C.hair)
+                    if (rd.build && rd.build.hair === 'headband') {
+                        hctx.fillRect(cx - cw * 0.1, y + ch * 0.13 + br, cw * 0.2, ch * 0.035)
+                    } else {
+                        hctx.fillRect(cx - cw * 0.105, y + ch * 0.095 + br, cw * 0.21, ch * 0.055)
+                        hctx.fillRect(cx - cw * 0.105, y + ch * 0.14 + br, cw * 0.03, ch * 0.06)
+                    }
+                    hctx.fillStyle = dim(C.hair, 0.9)
+                    hctx.save(); hctx.translate(cx - cw * 0.045, y + ch * 0.185 + br); hctx.rotate(0.18); hctx.fillRect(-cw * 0.035, 0, cw * 0.07, ch * 0.014); hctx.restore()
+                    hctx.save(); hctx.translate(cx + cw * 0.045, y + ch * 0.185 + br); hctx.rotate(-0.18); hctx.fillRect(-cw * 0.035, 0, cw * 0.07, ch * 0.014); hctx.restore()
+                    hctx.fillStyle = '#f2ede4'
+                    hctx.fillRect(cx - cw * 0.062, y + ch * 0.2 + br, cw * 0.035, ch * 0.022)
+                    hctx.fillRect(cx + cw * 0.027, y + ch * 0.2 + br, cw * 0.035, ch * 0.022)
+                    hctx.fillStyle = '#1a1410'
+                    hctx.fillRect(cx - cw * 0.048, y + ch * 0.205 + br, cw * 0.016, ch * 0.016)
+                    hctx.fillRect(cx + cw * 0.032, y + ch * 0.205 + br, cw * 0.016, ch * 0.016)
+                    hctx.fillStyle = dim(C.skin, 0.5)
+                    hctx.fillRect(cx - cw * 0.03, y + ch * 0.26 + br, cw * 0.06, ch * 0.014)
                     ui(Math.max(11, H * 0.022))
                     hctx.textAlign = 'center'
                     hctx.fillStyle = '#fff'
