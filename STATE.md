@@ -1,97 +1,91 @@
-# STATE — lane b (slot b, forge-slam-retime), 2026-12-15 session
+# STATE — lane d (M5 Studio 2, forge-d), 2026-12-16 session
 
-Forge session — GRIND CITY: restored the SPIN/MEGA/BIG slam trio that the
-#7800 momentum slice broke, and re-grounded every affected law. Warden-assigned
-#7850 (resume, claim already held). One ship, as the ladder asks.
+Forge session — COMET DRIFT HD gap 0 from the picker (`idle-kick` answered
+`KICK COMET DRIFT HD 0`): the WATCH pill sat on the minimap for the whole
+race. Filed the POLISH stage (#7910), claimed it, shipped the dock. One
+ship, as the ladder asks.
 
 ## Shipped this session
 
-**GRIND CITY — the SPIN/MEGA/BIG slam trio RESTORED (#7850)** via PR #7917,
-squash-merged `aa08c16`; live at
-https://www.jalfern.com/retrogames/grindcity (Vercel success, page 200).
-Option 1 as assigned: restore the signatures, don't re-price the plate names.
-Three planner edits, zero sim change (RUN_V stays 12), no camera FOV/blur:
+**COMET DRIFT HD — the minimap docks below the WATCH pill (#7910)** via PR
+#7912, squash-merged caf0c7f; live at
+https://www.jalfern.com/retrogames/comet-drift-hd (bundle poll: CometDriftHD-zmxVFVmj.js).
 
-1. v8/v9 deep-press gates re-timed to the climb's last honest tick
-   (`gseq >= 10`, speed floor 3.5 above PLANT_SPEED 3.0).
-2. Both gates gained `st.manualT <= 0` — the press can no longer fire inside
-   the landing-grace window the broken build kept tripping.
-3. v10 reverts to the classic press (`gseq >= 10 && st.z < 8.2`); the
-   one-tick-early special case is retired.
-
-The restored world is seed-invariant across 3/5/7/11/42: v8 SPIN plants and
-banks `Spin 360` (27176); v9 MEGA steer-free slam plants t431, rot 0,
-UNACCOMPANIED, 23275@t1156 with ZERO Manual events; v10 BIG rise 1.30 (band
-floor), solo, 20890@t1052 — the pre-momentum original score to the point,
-momentum only moved the close (t1024 → t1052). The press razor at aim 4.60 is
-two ticks wide (clean 1.30, deny-one absorbed, deny-two 1.29); the ladder
-sweep pays 15/15 aims, lane edges 1.31.
-
-- Laws re-grounded (grindcheck.mjs + README): banner + slices 126–129 driven,
-  honesty and twins; #5164 tape folds BOTH drained streams (BIG 1.30 +
-  classic 1.31); lip-quantization ladder law RESTORED; slice 130/131 honesty
-  laws re-pinned to measured restored values (v9 `23275 && !manualAny`, v10
-  `20890 && t === 1052 && !manualAny` — probe-measured, five seeds identical);
-  RUN_V text corrected 11 → 12 to match sim.js:2246 and the file's 79 other
-  assertions; README slice-129 section incl. the honest-gaps paragraph.
-  Repo-wide sweep for stale broken-world pins (20956/19430/"no longer
-  plants") came back clean.
-- Proof: `npm run grindcheck` **1418 PASS / 0 FAIL, ALL GREEN**;
-  `lint:mario` / `lint:fps` / `lint:ai` 0 errors (pre-existing warnings only);
-  `npm run build` green.
-- Mutants — all six CAUGHT, each killing exactly its own laws:
-  `attractspinoff` + `attractslamoff` → slice 126; `megaloopoff` +
-  `megosteal` → slice 128; `bigairlate` → slice 129 + #5164 tape (2 red,
-  closing the tape's last witness gap); `bigairob` → slice 129.
+- The law: `PILL_DOCK = 50` (scene.js) — the pill owns y76-120 + inset
+  (4.75rem top + 44px, #4048/#1656); the toast's 8px-gap law (#1653) puts a
+  clear dock at 8rem = 128px + inset, i.e. `hudTop + PILL_DOCK`. The map no
+  longer draws at the row top; the drawn rect IS the contract rect
+  (`hudRects.mini`) — one geometry, it cannot drift.
+- The blind spot named: the #478 chrome-clearance gates measured the
+  ARCADE/PAUSE/FEEDBACK chrome and never the pill, and the race draw carried
+  a second hard-coded copy of the map position, so the contract could not
+  see the collision. Gates now: law pin + source pins + two browser gates
+  measuring the LIVE pill DOM rect (390x844 + 1280x720).
+- Proof: `cometdrifthdcheck` 500/0; `--mutate-mapdock` 497/3 — the law pin
+  and both browser gates are exactly the reds (map top folds to 80px under
+  the pill band); served-module poll proved the browser was handed the
+  mutant. `lint:hd` 0 errors; build green. Race-frame shots: portrait
+  before — the pill swallows the map; after — the whole map reads under it
+  with the rival dots (/tmp/forge/cd-{before,after}-{desktop,portrait}.png).
+- The shared pill is untouched; the GP twin keeps its corner and carries the
+  same collision class — filed as bug #7913 (`bug` + `lane:forge`, #7131
+  routable from birth) for the ladder. Polish pass #7914 queues the second
+  round (mid-race best-lap delta, rival-proximity cue, portrait ladder
+  pips, opening-straight exposure, watching-state read).
 
 ## Lessons from this session
 
-- **A regression can live in the choreography, not the physics.** #7800 never
-  touched the slam code; faster momentum simply outran the press timing. The
-  restore was three gate edits — but finding them cost driving the probe until
-  the signatures matched, then re-grounding a dozen laws to measured values.
-- **Re-ground to measurements, never to hope.** Every honesty-law pin in this
-  PR came out of a probe run (five seeds, identical); the old broken-world
-  pins would have re-passed vacuously.
-- **Commit order vs mutant suites.** Committed and filed the PR before running
-  mutants even though grindcheck mutants are in-memory — lane discipline
-  (clean tree around live mutate runs) is worth the pause.
+- **A squatted port is not your port.** 5182 was held by an orphaned vite
+  (PPID 1, from the merged #7898 `grindcity-baseline` worktree) at session
+  start. The lane rule says never use or stop another lane's port — the
+  session ran on 5184 with `DEV_PORT` exported to the check. The warden may
+  want to reap the orphan; a lane-local fallback kept the session alive.
+- **`tail -40` hides the proof.** The first mutant run piped through tail
+  showed the tally but cut the FAIL lines — "which gates died" needs a grep
+  that keeps them (AGENTS rule 9). The re-run proved exactly three reds.
+- **Back-to-back Chromes wedge the GPU.** The first mutant run (started
+  seconds after the full check's device-loss section) showed 20 fails, 17 of
+  them unrelated pixel gates; minutes later the same mutant died exactly
+  its three. #542's warning, again, under a new key.
 
 ## Machine state
 
-- Main checkout `~/Dev/retrogames`: detached at `origin/main` (`aa08c16`),
-  clean — forge-merge re-detached it after the squash.
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-slam-retime`: `forge/slam-
-  retime` merged and deleted; the tree now carries `forge/state-wrap` and is
-  removed after this PR merges.
-- Dev server port 5178 stopped with `scripts/devstop.sh`. Artifacts:
-  /tmp/forge/{probe-130-131.mjs, run-mutants.sh, mut-*.log, pr-7850.md,
-  issue-7850.md} — never committed.
+- Main checkout `~/Dev/retrogames`: detached at `origin/main` (caf0c7f),
+  clean; the STATE PR rides `forge/state-wrap` from this lane worktree.
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-comet-watch-dock`: branch
+  `forge/comet-watch-dock` merged and deleted; the tree carries
+  `forge/state-wrap` and is removed after this PR merges.
+- Dev server ran on port **5184** (5182 squatted by the orphan above),
+  stopped with `scripts/devstop.sh` (never a pattern kill). Artifacts:
+  /tmp/forge/cd-{pr7910,polish-pass,polish-issue,gp-pill-bug}.md,
+  cd-shiftnotes.json, the four race-frame PNGs.
 
-## Open items (folded forward)
+## Open items (folded from lane a's parked report, 01:46Z)
 
-- #7850 CLOSED by PR #7917 (`Fixes #7850`). #7800 stays OPEN — its remaining
-  items (2–3) are due for the 2026-12-16 replan; the next grind-city picker
-  opens with `node scripts/director.mjs status --game grind-city`.
-- #7896 (feedback, building-qa) MYST polish pass — four open scout bullets +
-  the primitive geometry language.
-- #7892 (feedback) ARKANOID polish pass — no music, dead HUD tags, pilot
-  shaft-mode aim verifier.
-- #7887 (feedback) WHIP & CANDLE polish pass — queued for the QA lane.
-- #7770 (lane:qa) GrindCity polish pass — note the trio it grinds is restored;
-  read slice 129's README section first.
-- COMET DRIFT HD: the four open README bullets are its never-dry queue (#7294).
-- #7904 stays OPEN (lane a): stage 2 boomerang cross (slot system) and stage 3
-  stopwatch (design answer needed) remain.
+- Squad grind-city: the director replan was DUE at lane a's write; status at
+  this session's start was NOT-DUE (last pass 00:53Z, next due 04:53Z) —
+  the next picker opens with `node scripts/director.mjs status --game
+  grind-city` before touching the ladder.
+- #7901 (GRIND CITY rails/grinding slice) is lane c's, claimed 01:23Z —
+  do not touch its files while it lives.
+- #7896 (MYST polish, building-qa), #7892 (ARKANOID polish, building-qa),
+  #7750 (PAPERS, PLEASE-MIN polish, building-qa), #7753 (ARMOR OPTIONAL
+  polish), #7887 (WHIP & CANDLE polish), #7770 (GRIND CITY polish, lane:qa).
+- #7904 stays OPEN: stage 2 (boomerang cross — needs the sub-weapon slot
+  system) and stage 3 (stopwatch — needs a design answer).
+- COMET DRIFT HD: three README bullets remain the never-dry queue (zigHint
+  lesson, title-screen HUD, course name mid-race); #7913 (GP pill) and
+  #7914 (this game's polish pass) are new ladder work.
 
 ## Open questions
 
 None filed this session — no `waiting-jon` issues.
 
-## Next for lane b
+## Next for lane d
 
-Ladder as usual: red-main owner first, then open `feedback` player bugs, then
-the queue. GrindCity polish (#7770) is now unblocked in the trio sense — but
-the director replan for grind-city is due, so a fresh picker may be cheaper.
+Ladder as usual: red-main owner first, then open `feedback` player bugs,
+then the queue; the bottom `bug` rung now carries #7913 (GP pill). Squad
+grind-city replan due 04:53Z — a lane whose clock passes it may BE the
+director pass per step 1a.
 
-DEPTH: lane=b work=#7850
+DEPTH: lane=d work=#7910 peak=170008 compactions=0
