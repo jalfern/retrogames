@@ -51,6 +51,24 @@ function codesRideSeed(st) {
     && Array.isArray(c.wheel) && c.wheel.join() === dc.wheel.join()
 }
 
+// #7967 — the carry rule survives the reload. A save written before the rule
+// can hold more than one page in hand; the new law allows one. The hand keeps
+// its FIRST page (JSON preserves key order — the oldest lift wins), and every
+// dropped page rides back to the spot that pinned it: its gone flag is cleared
+// so the page shows again, ready to be lifted in its own round trip.
+function clampHand(st) {
+  const held = Object.keys(st.pages || {})
+  if (held.length <= 1) return st
+  const flags = { ...st.flags }
+  for (const key of held.slice(1)) {
+    for (const n of Object.values(NODES)) {
+      const spot = n.spots.find((x) => x.page === key)
+      if (spot && spot.gone) delete flags[spot.gone]
+    }
+  }
+  return { ...st, pages: { [held[0]]: true }, flags }
+}
+
 export function loadExpedition(storage) {
   let raw = null
   try { raw = (storage || globalThis.localStorage).getItem(EXPEDITION_KEY) } catch { return null }
@@ -63,12 +81,12 @@ export function loadExpedition(storage) {
   if (!codesRideSeed(st)) return null
   // Moment fields can never be present in a serialized save; a hand-edited
   // store gets the same treatment as the serializer gives.
-  return {
+  return clampHand({
     ...st,
     link: null, linkT: 0, pending: null, panelOpen: null, bookOpen: null,
     ride: inFlightRide(st.ride) ? null : (st.ride ?? null),
     rideT: inFlightRide(st.ride) ? 0 : (st.rideT ?? 0),
-  }
+  })
 }
 
 export function storeExpedition(st, storage) {

@@ -451,6 +451,36 @@ console.log('MYST — pages, books, endings')
   ok(spots.some((s) => s.act === 'takeMatch'), 'matches exist (fire needs them)')
 }
 
+console.log('MYST — the carry rule: one page at a time (#7967)')
+{
+  // The lift, the refusal, and the round trip that empties the hand.
+  let g = { ...freshState(), node: 'mechanical' }
+  g.flags = { ...g.flags, switchPanel: true } // the red page's gear alcove, opened
+  const r1 = dispatch(g, { t: 'click', id: 'pageMechanicalBlue' })
+  ok(r1.events.includes('takePage') && r1.state.pages['blue:mechanical'] === true && r1.state.flags.pageBlue_mechanical === true, 'an empty hand lifts a page — it rides in hand and its spot closes')
+  // the red page lives in mechTop, behind the gear alcove (need: switchPanel)
+  const r2 = dispatch({ ...r1.state, node: 'mechTop' }, { t: 'click', id: 'pageMechanicalRed' })
+  ok(r2.events.includes('blocked') && /hands are full/i.test(r2.state.message), 'a full hand refuses the next page — the message says so')
+  ok(!r2.state.flags.pageRed_mechanical && r2.state.pages['red:mechanical'] === undefined, 'the refused page stays pinned where it is — nothing was taken')
+  ok(JSON.stringify(r2.state.pages) === JSON.stringify({ 'blue:mechanical': true }), 'the hand still holds exactly the page it held')
+  const r3 = dispatch({ ...r2.state, node: 'library' }, { t: 'click', id: 'blueBook' })
+  ok(r3.events.includes('placePage') && Object.keys(r3.state.pages).length === 0 && r3.state.placed.blue === 1, 'the book takes the held page — placement empties the hand')
+  const r4 = dispatch({ ...r3.state, node: 'mechTop' }, { t: 'click', id: 'pageMechanicalRed' })
+  ok(r4.events.includes('takePage') && r4.state.pages['red:mechanical'] === true, 'with the hand empty, the next round trip lifts again')
+}
+{
+  // The proven route walks its own law: never more than one page in hand,
+  // every take round-trips to a book, and the island is still won.
+  let s = freshState(913)
+  let worst = 0
+  for (const a of solveScript(s.codes)) {
+    s = dispatch(s, a).state
+    worst = Math.max(worst, Object.keys(s.pages).length)
+  }
+  ok(worst === 1, 'the route never holds more than one page at a time', `worst hand ${worst}`)
+  ok(isWin(s) && s.placed.red === 4 && s.placed.blue === 4, 'and still returns all eight pages and brings Atrus home')
+}
+
 console.log('MYST — attract (rule 6, #365)')
 {
   ok(MESSAGES.length >= 2, 'the attract cycles through more than one message', `${MESSAGES.length}`)
@@ -2282,6 +2312,16 @@ console.log('MYST — the expedition notebook (#7193)')
   ok(resumed && resumed.panelOpen === null, 'the open panel does not resume over the world')
   const guide = watchResume(resumed)
   ok(!!guide && guide.suffix.length > 0, 'the watcher still finds the proven line from the resumed state — one closePanel step later, never a fake demo')
+
+  // #7967 — a save from before the carry rule can hold more than one page.
+  // The reload keeps the first and sends the rest home to their spots.
+  const handStore = fakeStore()
+  const handState = { ...s, pages: { 'blue:mechanical': true, 'red:selenitic': true }, flags: { ...s.flags, pageBlue_mechanical: true, pageRed_selenitic: true } }
+  storeExpedition(handState, handStore)
+  const handBack = loadExpedition(handStore)
+  ok(handBack && JSON.stringify(Object.keys(handBack.pages)) === JSON.stringify(['blue:mechanical']), 'a two-page save keeps only its first page in hand — the new law, even against an old store')
+  ok(handBack && !handBack.flags.pageRed_selenitic, 'the dropped page\u2019s spot reopens — it rides back to the rock it was pinned to')
+  ok(handBack && handBack.flags.pageBlue_mechanical === true, 'the kept page keeps its spot closed')
 
   // Corrupt or foreign stores are no saves.
   const bad = (raw) => { const st = fakeStore(); st.setItem(EXPEDITION_KEY, raw); return loadExpedition(st) }
