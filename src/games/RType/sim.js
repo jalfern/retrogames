@@ -199,18 +199,24 @@ export const STING = {
 
 // #8117 THE CRAWLER — the cabinet's stage-4 mob: it crawls in from off the
 // LEFT edge (behind the convoy, where the nose-worn Force cannot answer it),
-// holds a stand-off, spits aimed rounds at the nearer hull, then charges
-// through the yard and exits right. Authored y/n, ZERO rng: the cadence is
-// arithmetic on (id, shots) — the #2818 stagger law. Contact hurts, the shell
-// rams it, fire kills it. The tail-worn shell plugs its rounds and crushes
-// its charge; that contrast IS the lesson.
+// holds a stand-off behind the hull's column, tracks the nearer hull's band
+// and spits flat chase rounds, then charges through the yard and exits right.
+// Authored y/n, ZERO rng: the cadence is arithmetic on (id, shots) — the
+// #2818 stagger law. Contact hurts, the shell rams it, fire kills it. The
+// tail-worn shell plugs its rounds and crushes its charge; that contrast IS
+// the lesson.
 export const CRAWL = {
     hp: 2,           // light carapace — the ram's 3 pays in one bite, two vulcans
     score: 150,      // larva money, a step under the turret
     enter: 0.55,     // screen crawl-in speed (world vx = the scroll push + this)
-    holdT: 130,      // ticks of crawl-in before the guns speak — it arrives at ~screen 57
-    fireSpd: 1.3,    // the aimed round's speed — the turret's own
-    shots: 2,        // rounds per visit
+    holdT: 80,       // ticks of crawl-in before the guns speak — it arrives at ~screen 30,
+                     // a stand-off BEHIND the hull's column: the chase round then flies flat
+                     // (the lane fold reads it exactly), and the tail-worn shell's plug box
+                     // and ram box both sit on its flight path
+    fireSpd: 1.3,    // the chase round's speed — the turret's own
+    shots: 2,        // rounds per visit — each round and the charge that
+                     // follows it fly ONE collinear line, and the keep-out
+                     // answers the most imminent line on the field
     gap: 26,         // ticks between them, plus the (id) stagger — no rng draws
     leave: 1.15,     // the charge-through screen speed
 }
@@ -1749,13 +1755,15 @@ function runWorld(gs, pad, frozen, pad2) {
                 if (e.stateT >= CRAWL.holdT) { e.state = 'hold'; e.baseY = e.y; e.cd = 18 }
             } else if (e.state === 'hold') {
                 e.x += gs.scroll // rides the push: holds its screen column while the guns speak
-                e.y = e.baseY + Math.sin(e.anim * 0.06) * 5 // the hover bob
+                const tp = nearestPilot(gs, e.x, e.y) // S4 law: the guns take the nearer hull
+                e.baseY += Math.max(-0.8, Math.min(0.8, (tp.y - e.baseY) * 0.05)) // the guns track the hull's band
+                e.y = e.baseY + Math.sin(e.anim * 0.06) * 3 // the hover bob
                 e.cd -= 1
                 if (e.cd <= 0 && e.shots > 0 && !frozen && e.x > gs.camX + 4) {
-                    const tp = nearestPilot(gs, e.x, e.y) // S4 law: the guns take the nearer hull
-                    const dx = tp.x - e.x, dy = tp.y - e.y
-                    const m = Math.max(1e-6, Math.hypot(dx, dy))
-                    gs.bullets.push({ id: gs.nextId++, x: e.x + 6, y: e.y, vx: (dx / m) * CRAWL.fireSpd, vy: (dy / m) * CRAWL.fireSpd })
+                    // a flat chase round at the band the hull left: the lane fold
+                    // reads horizontal fire exactly, so the honest brain sees it
+                    // coming and the stand-off is answered by leaving the band
+                    gs.bullets.push({ id: gs.nextId++, x: e.x + 6, y: e.y, vx: CRAWL.fireSpd, vy: 0 })
                     e.shots -= 1
                     e.cd = CRAWL.gap + ((e.id * 13) % 9)
                     gs.events.push('crawlfire')
@@ -2977,6 +2985,42 @@ export function autopilot(gs) {
     const slip = p2 && p2.dyingT === 0 ? fanSlip(gs, px, py) : 0
     if (slip) { pad.up = slip < 0; pad.down = slip > 0 }
 
+    // #8117 the keep-out: the mob's answer flies flat — a chase round and the
+    // charge that follows it are straight lines the fold reads exactly, and
+    // the lane tie-break can ping-pong between the safe lanes straddling the
+    // line, or drift the hull back onto it toward its target, so the hull
+    // buzzes in place and eats it. The hull keeps the lines out instead:
+    // inside the keep-out, walk off the line; clear of it but near, hold
+    // station (no lane pull-back); well clear, the lanes own the stick. The
+    // most imminent line wins — round or charging body, one collinear pair.
+    // Tail-worn the rounds never come to this: the shield plugs them at the
+    // pod's column, and the charge eats the ram instead.
+    let kt = 1e9
+    let kly = 0
+    for (const b of gs.bullets) {
+        if (b.x >= px - 4) continue
+        const closure = b.vx - gs.scroll
+        if (closure <= 0.1) continue
+        const t = (px - b.x) / closure
+        if (t >= 24) continue
+        const ly = b.y + b.vy * t
+        if (Math.abs(ly - py) > 24) continue
+        if (t < kt) { kt = t; kly = ly }
+    }
+    for (const e of gs.enemies) {
+        if (e.kind !== 'crawler' || e.state !== 'leave' || e.x >= px + 8) continue
+        const t = (px - e.x) / CRAWL.leave
+        if (t >= 24 || Math.abs(e.y - py) > 24) continue
+        if (t < kt) { kt = t; kly = e.y }
+    }
+    if (kt < 1e9) {
+        const d = py - kly // the hull's offset from the line (+ = below)
+        const ad = Math.abs(d)
+        if (ad > 16) { pad.up = false; pad.down = false } // clear but near: hold station
+        else if (d > 0) { pad.up = false; pad.down = true } // on the line: walk off it
+        else { pad.up = true; pad.down = false }
+    }
+
     // station: hold mid-lead, never drift into the grinder, never board the hull
     const want = gs.camX + ((p1 && p1.dyingT === 0) || (dk && dk.dyingT === 0) ? 52 : 62)
     pad.right = px - want < -5
@@ -2989,6 +3033,19 @@ export function autopilot(gs) {
     // trigger discipline: vulcan streams; the charge arms fire when the lane breathes
     if (s.weapon === 'wave' || s.weapon === 'laser') pad.a = lane.risk > 18
     else pad.a = true
+
+    // #8117 the lesson the cabinet teaches: the mob from behind is answered from
+    // behind. While a crawler holds the field, WEAR the shell at the tail — its
+    // spit is a chase round that plugs on the shield and its charge eats the
+    // ram; nose it back the moment the yard is clear so the offense keeps its
+    // reach. The sim edge-detects the press, so one tick of `wear` per change
+    // is the whole verb — and the mount only flips while the pod rides the hull.
+    const pd = gs.pod
+    const crawl = gs.enemies.find((e) => e.kind === 'crawler')
+    if (pd && pd.state === 'attached') {
+        if (crawl && pd.mount !== 'tail') pad.wear = true
+        else if (!crawl && pd.mount === 'tail') pad.wear = true
+    }
     return pad
 }
 

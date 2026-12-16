@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, gondOrbList } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -249,6 +249,150 @@ const runBot = (seed, max = 20000) => {
     gs.bullets.push({ id: 1, x: gs.ship.x, y: gs.ship.y + 30, vx: 0, vy: -1.4 }) // from the side, past the nose plug
     for (let i = 0; i < 40 && gs.lives === 3; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('death with the pod attached costs the pilot AND the shell', gs.lives === 2 && gs.pod === null, `lives=${gs.lives} pod=${gs.pod ? gs.pod.state : 'gone'}`)
+}
+
+{ // #8117 WEAR — the Force turns around: the mount flips, the shell rides the
+  // worn end, the deploy law is untouched, and recall comes home to the end
+  // it was worn on
+    const gs = makeGame(21)
+    gs.ship.inv = 999999
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0 // attach — the nose
+    r.check('a fresh shell wears the NOSE',
+        !!gs.pod && gs.pod.mount !== 'tail' && Math.abs(gs.pod.x - gs.ship.x - POD.noseX) < 1e-6,
+        `mount=${gs.pod ? String(gs.pod.mount) : 'none'}`)
+    step(gs, { wear: true })
+    const wore = gs.events.includes('wear')
+    gs.events.length = 0
+    r.check('WEAR turns the Force to the TAIL — the shell rides the stern',
+        wore && gs.pod.mount === 'tail' && Math.abs(gs.pod.x - gs.ship.x + POD.tailX) < 1e-6,
+        `wore=${wore} mount=${gs.pod ? gs.pod.mount : 'gone'} dx=${gs.pod ? (gs.pod.x - gs.ship.x).toFixed(1) : '-'}`)
+    step(gs, { wear: true }) // held: the edge-trigger eats the second press
+    const held = gs.pod.mount === 'tail'
+    step(gs, {}) // release
+    step(gs, { wear: true })
+    gs.events.length = 0
+    r.check('WEAR is a press-verb — held does not re-flip, release+press turns it home',
+        held && gs.pod.mount === 'nose' && Math.abs(gs.pod.x - gs.ship.x - POD.noseX) < 1e-6,
+        `mount=${gs.pod ? gs.pod.mount : 'gone'}`)
+    // deploy from the tail: the #7372 laws stand — the shell streams forward
+    // from wherever it wore, parks at the edge, and recall comes home to the
+    // WORN end (the tail stays worn)
+    step(gs, {}); step(gs, { wear: true }); gs.events.length = 0 // wear it tail again
+    step(gs, { b: true }); gs.events.length = 0
+    r.check('deployed from the tail, the shell still streams FORWARD — every #7372 pin stands',
+        gs.pod.state === 'fly', `state=${gs.pod.state}`)
+    let parked = false
+    for (let i = 0; i < 120 && !parked; i++) { step(gs, {}); parked = gs.pod.state === 'park'; gs.events.length = 0 }
+    r.check('the parked shell holds at the right screen edge, worn or not',
+        parked && gs.pod.x >= gs.camX + W - 15, `x-cam ${Math.round(gs.pod.x - gs.camX)}`)
+    step(gs, { b: true }); gs.events.length = 0 // recall
+    let home = false
+    for (let i = 0; i < 200 && !home; i++) { step(gs, {}); home = gs.pod && gs.pod.state === 'attached'; gs.events.length = 0 }
+    // the return block sets `attached` after the attached-position update has
+    // already run — the snap to the worn home lands on the next tick
+    step(gs, {}); gs.events.length = 0
+    r.check('recall comes home to the WORN end — the tail stays worn',
+        home && gs.pod.mount === 'tail' && Math.abs(gs.pod.x - gs.ship.x + POD.tailX) < 1e-6,
+        `state=${gs.pod ? gs.pod.state : 'gone'} mount=${gs.pod ? gs.pod.mount : '-'}`)
+    // the worn end is sim truth — the hash hears the flip with the position
+    // held still (a decoration would leave it deaf)
+    const h0 = stateHash(gs)
+    gs.pod.mount = 'nose'
+    r.check('the worn end is sim truth — the hash hears the flip', stateHash(gs) !== h0, `${stateHash(gs)} vs ${h0}`)
+    gs.pod.mount = 'tail'
+}
+
+{ // #8117 the rear read — a round chased from behind PLUGS on the tail-worn
+  // shell and reaches the hull on the nose-worn one. The contrast IS the lesson.
+    const gs = makeGame(22)
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0
+    gs.ship.inv = 0
+    step(gs, { wear: true }); gs.events.length = 0 // tail
+    gs.bullets.push({ id: 1, x: gs.ship.x - 30, y: gs.ship.y, vx: 1.3, vy: 0 })
+    let plugged = false
+    for (let i = 0; i < 40 && !plugged; i++) { step(gs, {}); plugged = gs.events.includes('plug'); gs.events.length = 0 }
+    r.check('a round chased from behind PLUGS on the tail-worn shell',
+        plugged && gs.lives === 3 && gs.bullets.length === 0 && !gs.ship.dead,
+        `plugged=${plugged} lives=${gs.lives} bullets=${gs.bullets.length}`)
+    const gs2 = makeGame(22)
+    gs2.caps.push({ id: 1, x: gs2.ship.x + 4, y: gs2.ship.y, baseY: gs2.ship.y, bob: 0, type: 'force' })
+    step(gs2, {}); gs2.events.length = 0 // nose — no wear
+    gs2.ship.inv = 0
+    gs2.bullets.push({ id: 1, x: gs2.ship.x - 30, y: gs2.ship.y, vx: 1.3, vy: 0 })
+    let reached = false
+    for (let i = 0; i < 40 && !reached; i++) { step(gs2, {}); reached = gs2.lives < 3; gs2.events.length = 0 }
+    r.check('…and the SAME round reaches the hull when the shell wears the nose',
+        reached, `lives=${gs2.lives} why=${gs2.lastDeath || 'alive'}`)
+}
+
+{ // #8117 the ram answers the charge: the tail-worn shell crushes the crawler
+  // BEFORE the hull meets it; nose-worn, the same charge reaches the hull first
+    const gs = makeGame(23)
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0
+    gs.ship.inv = 999999
+    step(gs, { wear: true }); gs.events.length = 0 // tail — the shell rides s.x−14
+    const s0 = gs.score
+    gs.enemies.push({ id: 9, kind: 'crawler', x: gs.pod.x - 20, y: gs.pod.y, baseY: gs.pod.y, hp: CRAWL.hp, state: 'leave', stateT: 0, shots: 0, cd: 0, vx: 0, vy: 0, inv: 0, anim: 0 })
+    let crushed = false
+    for (let i = 0; i < 20 && !crushed; i++) { step(gs, {}); crushed = !gs.enemies.some((e) => e.kind === 'crawler'); gs.events.length = 0 }
+    r.check("the tail-worn shell crushes the charge — the ram's 3 pays on the 2-carapace",
+        crushed && gs.score === s0 + CRAWL.score && !gs.ship.dead,
+        `crushed=${crushed} score +${gs.score - s0}`)
+    const gs2 = makeGame(23)
+    gs2.caps.push({ id: 1, x: gs2.ship.x + 4, y: gs2.ship.y, baseY: gs2.ship.y, bob: 0, type: 'force' })
+    step(gs2, {}); gs2.events.length = 0
+    gs2.ship.inv = 0 // nose-worn: the charge reaches the hull before the nose box
+    gs2.enemies.push({ id: 9, kind: 'crawler', x: gs2.ship.x - 30, y: gs2.ship.y, baseY: gs2.ship.y, hp: CRAWL.hp, state: 'leave', stateT: 0, shots: 0, cd: 0, vx: 0, vy: 0, inv: 0, anim: 0 })
+    let hurt = false
+    for (let i = 0; i < 40 && !hurt; i++) { step(gs2, {}); hurt = gs2.lives < 3; gs2.events.length = 0 }
+    r.check('…and the nose-worn shell answers too late — the charge reaches the hull',
+        hurt, `lives=${gs2.lives} why=${gs2.lastDeath || 'alive'}`)
+}
+
+{ // #8117 the crawler's own law: authored entry off the LEFT edge, ZERO rng
+  // draws, and the visit walks enter -> hold (the guns speak twice) -> leave
+    const gs = makeGame(31)
+    gs.ship.inv = 999999
+    const rngBefore = gs.rngState
+    spawnCrawler(gs, { y: 100 })
+    r.check('the crawler entry draws NO rng — the tuned streams stay theirs',
+        gs.rngState === rngBefore && gs.enemies.length === 1, `rng ${rngBefore} -> ${gs.rngState}`)
+    const e = gs.enemies[0]
+    r.check('it enters off the LEFT edge — the door the nose-worn Force cannot answer',
+        e.kind === 'crawler' && e.state === 'enter' && e.x < gs.camX && Math.abs(e.y - 100) < 1e-6,
+        `state=${e.state} dx=${(e.x - gs.camX).toFixed(1)}`)
+    let sawHold = false, sawLeave = false, fired = 0
+    for (let i = 0; i < 500 && gs.enemies.includes(e); i++) {
+        step(gs, { right: true })
+        fired += gs.events.filter((ev) => ev === 'crawlfire').length
+        gs.events.length = 0
+        if (e.state === 'hold') sawHold = true
+        if (e.state === 'leave') sawLeave = true
+    }
+    r.check('the visit walks enter -> hold -> leave, the guns speak twice, and it exits right',
+        sawHold && sawLeave && fired === CRAWL.shots && !gs.enemies.includes(e) && !gs.ship.dead,
+        `hold=${sawHold} leave=${sawLeave} fired=${fired} gone=${!gs.enemies.includes(e)}`)
+}
+
+{ // #8117 the schedule law: the mob rides legs 2 and 3 — leg 1 stays the
+  // teach curve the #7982/#8024 laws measure, and the rear entries are the
+  // authored shape only ({at, rear:{y}} — no rng fields, inside the leg's span)
+    const rearOf = (t) => t.filter((wv) => wv.rear)
+    r.check('leg 1 carries NO rear entries — the teach curve measures the same stage',
+        rearOf(WAVES).length === 0, `rear entries: ${rearOf(WAVES).length}`)
+    r.check("legs 2 and 3 each carry the crawler's two visits",
+        rearOf(WAVES2).length === 2 && rearOf(WAVES3).length === 2,
+        `legs2=${rearOf(WAVES2).length} legs3=${rearOf(WAVES3).length}`)
+    r.check('rear entries are authored shape only — {at, rear:{y}} and nothing else',
+        [...rearOf(WAVES2), ...rearOf(WAVES3)].every((wv) =>
+            Object.keys(wv).sort().join(',') === 'at,rear' && Number.isFinite(wv.rear.y) && Object.keys(wv.rear).join(',') === 'y'),
+        'shape pinned')
+    r.check("the crawler's visits sit inside their legs' span",
+        rearOf(WAVES2).every((wv) => wv.at > 0 && wv.at < STAGE_END2) && rearOf(WAVES3).every((wv) => wv.at > 0 && wv.at < STAGE_END3),
+        `s2=${rearOf(WAVES2).map((w) => w.at).join('/')} s3=${rearOf(WAVES3).map((w) => w.at).join('/')}`)
 }
 
 { // LASER — charge and release: a tap looses nothing, a full hold spits the big lance
@@ -3035,6 +3179,21 @@ if (MUTANT) {
                 }
                 return !launched
                     ? 'HARM NAMED: seat two watched a gun work its lane for 200 ticks and never threw its shell — the partner is a passenger again, the right edge stays unplugged, and the soft bodies the throw solved at the stand-off walk into the fight whole'
+                    : null
+            },
+        },
+        {
+            name: 'wear-deaf', // #8117: the Force stops turning — the rear stays unanswered
+            anchor: "pd.mount = pd.mount === 'tail' ? 'nose' : 'tail'",
+            plant: "pd.mount = 'nose' /* MUTANT(wear-deaf): the Force never turns */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(21)
+                gs.ship.inv = 999999
+                gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+                mod.step(gs, {}); gs.events.length = 0
+                mod.step(gs, { wear: true }); gs.events.length = 0
+                return gs.pod && gs.pod.mount !== 'tail'
+                    ? 'HARM NAMED: WEAR was pressed and the Force never turned — the shell still rides the nose, the rounds chased from behind still reach the hull, and the stage-4 door stays unanswered'
                     : null
             },
         },
