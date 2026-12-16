@@ -113,8 +113,19 @@ const newestVerdict = (comments) => comments
 const newestClaimLane = (comments) => {
     const ns = comments.filter((c) => /^(QA|FORGE) \(([a-z0-9-]+)\):/.test(c.body || ''))
     for (let i = ns.length - 1; i >= 0; i--) {
-        if (/^(QA|FORGE) \([a-z0-9-]+\): (yielding|claim dead|waiting on Jon)/.test(ns[i].body || '')) continue
-        const m = /^(QA|FORGE) \(([a-z0-9-]+)\):/.exec(ns[i].body || '')
+        const body = ns[i].body || ''
+        if (/^(QA|FORGE) \([a-z0-9-]+\): (yielding|claim dead|waiting on Jon)/.test(body)) continue
+        // #8001: the critic seat's own report is not a builder claim. The seat
+        // comments under the lane namespace (the seat prompt mandates a comment
+        // starting "FORGE ($SLOT):"), so without this the seat's verdict report
+        // reads as the builder's newest voice -> SELF -> the seat is never
+        // kicked for a fresh head (#7968 sat held since 05:54Z on one).
+        // Prefix-scoped on purpose: a builder comment that merely mentions the
+        // critic seat mid-prose is still a claim (#7941 item 6 needs that).
+        if (/^(QA|FORGE) \([a-z0-9-]+\): critic seat\b/i.test(body)) continue
+        // A line-start verdict marker is a verdict, not a claim either.
+        if (/^\s*CRITIC:\s*(PASS|REJECT)\b/im.test(body)) continue
+        const m = /^(QA|FORGE) \(([a-z0-9-]+)\):/.exec(body)
         if (m) return m[2] // group 1 is the namespace, group 2 the lane id
     }
     return null

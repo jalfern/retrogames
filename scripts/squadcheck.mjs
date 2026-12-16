@@ -462,6 +462,29 @@ csFresh();
 r = cs({ CS_ISSUE_COMMENTS: '[{"body":"FORGE (e): claimed 2026-12-16 — plan: build","createdAt":"2026-12-16T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
 ok(csOut(r).includes('SELF pr #100') && !csOut(r).includes('KICK') && !csOut(r).includes('LABEL'),
     'criticseat: a slice built by the seat lane is SELF — never judged, never labeled (#7941 item 6)');
+// 4a. #8001 — the seat's own report is not a builder claim: the seat judged an
+//     old head, the builder pushed a fresh one, and the slice's newest comment
+//     is the seat's report — that must still kick, never read as SELF.
+csFresh();
+r = cs({
+    CS_PRS: '[{"number":100,"title":"GRIND CITY: test slice (#500)","body":"Closes #500","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","labels":[],"isDraft":false}]',
+    CS_PR_COMMENTS: '[{"body":"CRITIC: REJECT (head aaaaaaa)\\nhead: aaaaaaaa\\n\\nVERDICT: REJECT","createdAt":"2026-12-16T01:30:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]',
+    CS_ISSUE_COMMENTS: '[{"body":"FORGE (c): claimed 2026-12-16 — plan: build the ramp","createdAt":"2026-12-16T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}},{"body":"FORGE (c): checkpoint bbbbbbb — ramp in","createdAt":"2026-12-16T01:20:00Z","author_association":"OWNER","user":{"login":"jalfern"}},{"body":"FORGE (e): critic seat report — PR #100 judged at aaaaaaa: REJECT","createdAt":"2026-12-16T01:30:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]'
+});
+ok(csOut(r).includes('DRY-KICK pr #100') && !csOut(r).includes('SELF'),
+    'criticseat: the seat report as newest slice comment is not a claim — a fresh head still kicks (#8001)');
+// 4b. #8001 must not blind item 6: a slice the seat's own lane built is still
+//     SELF even with the seat's report on top of the claim.
+csFresh();
+r = cs({ CS_ISSUE_COMMENTS: '[{"body":"FORGE (e): claimed 2026-12-16 — plan: build","createdAt":"2026-12-16T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}},{"body":"FORGE (e): critic seat complete — PR #100 judged","createdAt":"2026-12-16T02:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
+ok(csOut(r).includes('SELF pr #100') && !csOut(r).includes('KICK') && !csOut(r).includes('LABEL'),
+    'criticseat: skipping the seat report does not hide a genuine self-built slice — still SELF (#8001)');
+// 4c. #8001 is prefix-scoped: a builder comment that mentions the critic seat
+//     mid-prose is still the builder's voice — a seat-lane self-build stays SELF.
+csFresh();
+r = cs({ CS_ISSUE_COMMENTS: '[{"body":"FORGE (c): claimed 2026-12-15 — plan: build","createdAt":"2026-12-15T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}},{"body":"FORGE (e): item 2 — the critic seat deadlock is a different subsystem (#8001); this slice stays self-built","createdAt":"2026-12-16T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
+ok(csOut(r).includes('SELF pr #100') && !csOut(r).includes('KICK') && !csOut(r).includes('LABEL'),
+    'criticseat: a mid-prose mention of the critic seat is still a claim — prefix-scoped, not anywhere (#8001)');
 // 5. a trusted verdict at the CURRENT head needs nothing.
 csFresh();
 r = cs({ CS_PR_COMMENTS: '[{"body":"CRITIC: PASS (head aaaaaaa)\\nhead: aaaaaaaa\\n\\nVERDICT: PASS","createdAt":"2026-12-16T02:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
