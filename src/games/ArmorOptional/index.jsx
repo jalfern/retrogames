@@ -20,7 +20,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, publicState, ringBellAt, smashPotAt, smashSecretAt, grantPower, CFG, W, H, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf } from './art.js'
+import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf, RIVAL_SKIN, P2_SKIN } from './art.js'
 
 const SIM_MS = FIXED_DT
 
@@ -57,11 +57,17 @@ const ArmorOptionalGame = () => {
         // rides. Opt-in; the solo path above stays byte-identical for the
         // contract and armorcheck's pins.
         let rivalG = null
+        // …and its desktop half (slice 21): the two-player race puts a second
+        // HUMAN on a same-seed twin, on the WASD + F pad. One or the other —
+        // a race never carries both an automaton and a player two.
+        let p2G = null
+        let twoP = false
         let raceDone = false
         let raceRes = null
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
         let keys = { l: false, r: false, u: false, b: false }
+        let keys2 = { l: false, r: false, u: false, b: false }
         let shake = 0
         let flash = 0
         let popups = []
@@ -325,6 +331,12 @@ const ArmorOptionalGame = () => {
             // it keeps the two knights from spawning on top of each other.
             rivalG = opts.rival ? makeGame({ seed }) : null
             if (rivalG) rivalG.k.x = CFG.RESPAWN_X - 12
+            // the two-player race (slice 21): the same twin, the same spawn
+            // offset — separation for two sprites, a give nobody needs but
+            // the overlap. P2 is a human; the sim's laws are the fair part.
+            twoP = !!opts.twoPlayer
+            p2G = twoP ? makeGame({ seed }) : null
+            if (p2G) p2G.k.x = CFG.RESPAWN_X - 12
             raceDone = false
             raceRes = null
             parts = []
@@ -332,6 +344,7 @@ const ArmorOptionalGame = () => {
             shake = 0
             flash = 0
             keys = { l: false, r: false, u: false, b: false }
+            keys2 = { l: false, r: false, u: false, b: false }
             setFinalInfo(null)
             setRaceInfo(null)
             setSc('play')
@@ -341,27 +354,30 @@ const ArmorOptionalGame = () => {
         // a boundary (the same discipline finish() keeps): first to the gate
         // (phase 'boss') wins; a down knight loses the race where it stands.
         // A same-tick double crossing goes to the player — home edge, and it
-        // is a tick neither of them can feel.
+        // is a tick neither of them can feel. The opponent is the rival or
+        // player two depending on the mode; the nouns follow the mode.
         const resolveRace = () => {
+            const oppG = twoP ? p2G : rivalG
+            const noun = twoP ? 'PLAYER TWO' : 'THE RIVAL'
             const pDone = gs.phase !== 'play'
-            const rDone = rivalG.phase !== 'play'
+            const rDone = oppG.phase !== 'play'
             if (!pDone && !rDone) return
             raceDone = true
-            const gap = Math.abs(Math.round(gs.k.x - rivalG.k.x))
+            const gap = Math.abs(Math.round(gs.k.x - oppG.k.x))
             let win = false
             let line = ''
             if (pDone && gs.phase === 'boss') {
                 win = true
-                line = rDone ? `THE RIVAL WAS ${gap} PX BEHIND` : 'AT THE GATE — FIRST THROUGH'
+                line = rDone ? `${noun} WAS ${gap} PX BEHIND` : 'AT THE GATE — FIRST THROUGH'
             } else if (pDone && gs.phase === 'over') {
-                line = 'DOWN — THE RIVAL RIDES ON'
-            } else if (rDone && rivalG.phase === 'boss') {
-                line = `THE RIVAL TOOK THE GATE — ${gap} PX AHEAD`
+                line = `DOWN — ${noun} RIDES ON`
+            } else if (rDone && oppG.phase === 'boss') {
+                line = `${noun} TOOK THE GATE — ${gap} PX AHEAD`
             } else {
-                win = true // the rival's own run ended — nothing left to race
-                line = 'THE RIVAL IS DOWN — THE GATE IS YOURS'
+                win = true // the opponent's own run ended — nothing left to race
+                line = `${noun} IS DOWN — THE GATE IS YOURS`
             }
-            raceRes = { win, line }
+            raceRes = { win, line, twoP, winner: win ? 'P1' : 'P2' }
             overAtRef.current = performance.now()
             setRaceInfo(raceRes)
             setSc('race')
@@ -388,25 +404,30 @@ const ArmorOptionalGame = () => {
             if (!s) { ctx.restore(); return }
             const camX = camXOf(s)
             paintWorld(ctx, s, s.tick, camX)
-            // the rival knight rides the same world: same stage, same camera,
-            // a ghost's translucency and a nameplate so it reads at a glance.
-            // Drawn only while it is on screen — the camera follows the player.
-            if (rivalG && (screenRef.current === 'play' || screenRef.current === 'race')) {
-                const rx = Math.round(rivalG.k.x - camX)
-                if (rx > -28 && rx < W + 28) {
+            // the opponent knight rides the same world: same stage, same
+            // camera. The rival is a ghost — translucency, cool steel, a sky
+            // nameplate. Player two is a player — full opacity, green heraldry
+            // through art.js's skin hook, a green nameplate. Drawn only while
+            // on screen — the camera follows the player.
+            const oppG = twoP ? p2G : rivalG
+            if (oppG && (screenRef.current === 'play' || screenRef.current === 'race')) {
+                const ox = Math.round(oppG.k.x - camX)
+                if (ox > -28 && ox < W + 28) {
                     ctx.save()
-                    ctx.globalAlpha = 0.66
-                    paintKnight(ctx, { ...rivalG.k, grace: 0 }, rivalG.tick, camX)
+                    if (!twoP) ctx.globalAlpha = 0.66
+                    paintKnight(ctx, { ...oppG.k, grace: 0 }, oppG.tick, camX, twoP ? P2_SKIN : RIVAL_SKIN)
                     ctx.globalAlpha = 1
-                    const ry = Math.round(rivalG.k.y)
-                    drawText(ctx, 'RIVAL', rx - textWidth('RIVAL', 1) / 2, ry - 38, 1, '#7ab8f0')
-                    ctx.fillStyle = '#7ab8f0'
-                    ctx.fillRect(rx - 1, ry - 31, 3, 3)
+                    const oy = Math.round(oppG.k.y)
+                    const plate = twoP ? 'P2' : 'RIVAL'
+                    const col = twoP ? '#78d888' : '#7ab8f0'
+                    drawText(ctx, plate, ox - textWidth(plate, 1) / 2, oy - 38, 1, col)
+                    ctx.fillStyle = col
+                    ctx.fillRect(ox - 1, oy - 31, 3, 3)
                     ctx.restore()
                 }
                 if (screenRef.current === 'play' && !raceDone) {
-                    const d = Math.round(gs.k.x - rivalG.k.x)
-                    const tag = `RIVAL RUN · ${d === 0 ? 'LEVEL' : d > 0 ? `AHEAD ${d}` : `BEHIND ${-d}`}`
+                    const d = Math.round(gs.k.x - oppG.k.x)
+                    const tag = `${twoP ? 'TWO PLAYERS' : 'RIVAL RUN'} · ${d === 0 ? 'LEVEL' : d > 0 ? `AHEAD ${d}` : `BEHIND ${-d}`}`
                     // second line: the HUD's own SCORE readout owns the top row
                     drawText(ctx, tag, W / 2 - textWidth(tag, 1) / 2, 22, 1, '#f8d048')
                 }
@@ -466,6 +487,16 @@ const ArmorOptionalGame = () => {
                             rivalG.fx.length = 0
                             resolveRace()
                         }
+                        if (twoP && p2G && !raceDone) {
+                            // player two rides the same laws on the same stage:
+                            // the WASD + F pad, the sim's step. Its fx drain
+                            // silently like the rival's — the race reads through
+                            // the nameplates and the AHEAD/BEHIND tag, not a
+                            // second cabinet of popups and shakes.
+                            step(p2G, { left: keys2.l, right: keys2.r, up: keys2.u, b: keys2.b })
+                            p2G.fx.length = 0
+                            resolveRace()
+                        }
                         if (!raceDone) finish(gs)
                     }
                 }
@@ -483,8 +514,12 @@ const ArmorOptionalGame = () => {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
-                // 1 (or anything else) = the solo run; 2 = the rival run
+                // 1 (or anything else) = the solo run; 2 = the rival run;
+                // 3 = the two-player race — the desktop keyboard option. No
+                // attract button and no touchpad for it: Jon's law keeps the
+                // second human off the phone (CPU is the default).
                 if (code === 'Digit2' || code === 'Numpad2') startPlay({ rival: true })
+                else if (code === 'Digit3' || code === 'Numpad3') startPlay({ twoPlayer: true })
                 else startPlay()
                 return
             }
@@ -495,7 +530,9 @@ const ArmorOptionalGame = () => {
             }
             if (sc === 'race') {
                 if (performance.now() - overAtRef.current < 800) return
-                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay({ rival: true }); return }
+                // the run-back keeps the mode: a two-player race runs back
+                // two-player, a rival run runs back against the automaton
+                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(twoP ? { twoPlayer: true } : { rival: true }); return }
                 setSc('attract'); return
             }
             if (pausedRef.current) return
@@ -503,12 +540,25 @@ const ArmorOptionalGame = () => {
             else if (code === 'ArrowRight') keys.r = true
             else if (code === 'ArrowUp') keys.u = true
             else if (code === 'Space') keys.b = true // the torch is the action button
+            // P2's pad — the repo's two-player convention (WASD + F, per
+            // Contra/RType). Live only in the two-player race; in every other
+            // mode these keys do nothing.
+            else if (twoP) {
+                if (code === 'KeyA') keys2.l = true
+                else if (code === 'KeyD') keys2.r = true
+                else if (code === 'KeyW') keys2.u = true
+                else if (code === 'KeyF') keys2.b = true
+            }
         }
         const onUp = (e) => {
             if (e.code === 'ArrowLeft') keys.l = false
             else if (e.code === 'ArrowRight') keys.r = false
             else if (e.code === 'ArrowUp') keys.u = false
             else if (e.code === 'Space') keys.b = false
+            else if (e.code === 'KeyA') keys2.l = false
+            else if (e.code === 'KeyD') keys2.r = false
+            else if (e.code === 'KeyW') keys2.u = false
+            else if (e.code === 'KeyF') keys2.b = false
         }
         const onPointer = (e) => {
             const sc = screenRef.current
@@ -522,7 +572,7 @@ const ArmorOptionalGame = () => {
                 startPlay()
             } else if (sc === 'race') {
                 if (performance.now() - overAtRef.current < 800) return
-                startPlay({ rival: true })
+                startPlay(twoP ? { twoPlayer: true } : { rival: true })
             }
         }
 
@@ -582,13 +632,23 @@ const ArmorOptionalGame = () => {
                         secrets: s.secrets.filter((sec) => sec.alive).length,
                         icons: s.icons.length, fan: s.fan.length,
                         rival: rivalG ? { x: Math.round(rivalG.k.x), phase: rivalG.phase, tick: rivalG.tick } : null,
-                        race: raceRes ? { win: raceRes.win } : null,
+                        p2: p2G ? { x: Math.round(p2G.k.x), phase: p2G.phase, tick: p2G.tick } : null,
+                        twoP,
+                        p2keys: { ...keys2 },
+                        race: raceRes ? { win: raceRes.win, winner: raceRes.winner } : null,
                         hash: stateHash(s),
                     }
                 },
                 start: () => startPlay(),
                 // the rival run on demand (item 6): the CPU opponent's default
                 rival: () => startPlay({ rival: true }),
+                // the two-player race on demand (slice 21): the desktop
+                // keyboard option — P2 rides WASD + F, never the touchpad
+                twoP: () => startPlay({ twoPlayer: true }),
+                // the harness shortcut for the two-player verdict: put P2 at
+                // the gate's edge and let the LIVE loop resolve the race (the
+                // same discipline the drain hook keeps for the curtain)
+                p2warp: () => { if (twoP && p2G) { p2G.k.x = CFG.EXIT_X - 8; return true } return false },
                 raceResult: () => raceRes,
                 notch,
                 // slice 2's knobs: ring a bell through the sim's own laws, or
@@ -660,6 +720,7 @@ const ArmorOptionalGame = () => {
                         `foes ${s.spikers.filter((sp) => sp.alive).length}/${s.spikers.length} · bounds ${s.spikers.filter((sp) => sp.alive && sp.kind === 'leaper').map((sp) => sp.st).join(',') || 'none'} · torch ${s.torch ? 'in flight' : 'held'}${s.fan.length ? ` · fan ${s.fan.length}` : ''}`,
                         `gifts: ${[s.power.spread ? 'SPREAD' : null, s.power.shield ? 'SHIELD' : null, s.power.invT > 0 ? `LIGHT ${s.power.invT}` : null].filter(Boolean).join(' ') || 'none'} · bells ${s.bells.filter((b) => b.alive).length}/3 · pots ${s.pots.filter((p) => p.alive).length}/${s.pots.length} · drops ${s.icons.length}`,
                         ...(rivalG ? [`rival run · rival x ${Math.round(rivalG.k.x)} · phase ${rivalG.phase}${raceDone ? ` · ${raceRes.win ? 'WON' : 'LOST'}` : ''}`] : []),
+                        ...(twoP && p2G ? [`two-player · P2 x ${Math.round(p2G.k.x)} · phase ${p2G.phase}${raceDone ? ` · ${raceRes.winner === 'P1' ? 'P1' : 'P2'} TAKES THE GATE` : ''}`] : []),
                         `hash ${(stateHash(s) >>> 0).toString(16)}`,
                     ]
                 },
@@ -675,6 +736,7 @@ const ArmorOptionalGame = () => {
                     { label: 'GIVE: SHIELD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'shield'); return 'the next hit is somebody else\'s' } },
                     { label: 'GIVE: HOLY LIGHT', run: () => { if (!gs) return 'no run'; grantPower(gs, 'inv'); return 'nothing lands for six seconds' } },
                     { label: 'WARP: GATE', run: () => { if (gs) { gs.k.x = CFG.EXIT_X - 8; return 'at the gate' } return 'no run' } },
+                    { label: 'P2: WARP TO GATE', run: () => { if (twoP && p2G) { p2G.k.x = CFG.EXIT_X - 8; return 'P2 at the gate' } return 'no two-player run' } },
                     { label: 'PLANNER ×60', run: () => { if (!gs) return 'no run'; for (let i = 0; i < 60; i++) step(gs, plan(gs)); return `tick ${gs.tick}` } },
                 ],
             })
@@ -720,13 +782,16 @@ const ArmorOptionalGame = () => {
                         RIVAL RUN — RACE THE AUTOMATON
                     </button>
                     <p className="mt-2 text-xs font-mono text-amber-100/50">PRESS 2 FOR THE RIVAL RUN</p>
+                    <p className="mt-1 text-xs font-mono text-emerald-300/60">PRESS 3 FOR TWO PLAYERS — P2: WASD + F</p>
                 </div>
             )}
 
             {screen === 'race' && raceInfo && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-2 ${raceInfo.win ? 'text-amber-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>
-                        {raceInfo.win ? 'THE GATE IS YOURS' : 'THE RIVAL RIDES ON'}
+                    <h2 className={`text-4xl font-black mb-2 ${(raceInfo.twoP || raceInfo.win) ? 'text-amber-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>
+                        {raceInfo.twoP
+                            ? (raceInfo.winner === 'P1' ? 'PLAYER ONE TAKES THE GATE' : 'PLAYER TWO TAKES THE GATE')
+                            : (raceInfo.win ? 'THE GATE IS YOURS' : 'THE RIVAL RIDES ON')}
                     </h2>
                     <p className="text-sm text-amber-100/80 mb-4">{raceInfo.line}</p>
                     <p className="text-sm text-amber-100/80 mb-2">ENTER / R runs it back</p>

@@ -49,6 +49,12 @@
   interior, a chipped sill, two shard sparks and rubble at the foot — and
   they NEVER warm and never refill. The torch flame stays the only warm light
   on the wall; the secret's whole palette is the night's own.
+- **The race heraldry (slice 21):** the race's opponents each carry their own
+  bundle through the knight's skin hook — THE RIVAL in cool machine steel and
+  a blue crest, still under the ghost's translucency; PLAYER TWO in green
+  plates, tabard and crest at full opacity, so the pair reads at a glance even
+  when both knights are armored. Sir Orric's own heraldry never moves: a race
+  paints beside him, not over him.
 - **Must not look like:** CAPSULE CHAIN and CRATER HOP — the nearest shelf
   neighbours, small faceless figures adrift on a navy field. Ours is one named
   knight in profile, one saturated heraldic accent, cloth that obeys physics,
@@ -663,25 +669,34 @@ them whole again.
 Juice (particles, shake, flash, popups — including the strip cry "MY PLATES!"
 and one line per gift) lives in `index.jsx` and never reaches sim state.
 Controls: Arrows/d-pad walk and jump (up is the leap), SPACE throws the torch
-— the spread rides the same button. The seed decorates the run: the stage is
-authored, the bell's contents are seeded, and seed + pads always agree.
+— the spread rides the same button. The two-player race (slice 21) adds a
+second pad on the keyboard alone — P2 walks with A/D, leaps with W, throws
+with F, the repo's two-player convention — and never a second touchpad (Jon's
+law). The seed decorates the run: the stage is authored, the bell's contents
+are seeded, and seed + pads always agree.
 
-**Rival run (#7753 item 6, slice 20).** An opt-in race mode, and its one
-opponent is the CPU (Jon's multiplayer law: the CPU is the default, a second
-human is a desktop keyboard option that comes later, never a second
-touchpad). Press `2` on the attract — or tap the RIVAL RUN button — and the
-shell holds a second `makeGame` on the same seed (the same authored stage)
-and flies it with `plan()`, the planner that also flies the attract demo.
-The rival starts 12 px behind: a give against a flawless no-hit autopilot,
-and it keeps the two knights from spawning on top of each other. First
-knight across `EXIT_X` (phase → `boss`) wins the race; a downed knight loses
-it where it stands. The verdict resolves inside the loop iteration that
-crosses the boundary — the same discipline `finish()` keeps — and a same-
-tick double crossing goes to the player. The rival's fx queue is drained
-silently (the rival's cabinet is a ghost's one); it paints as a translucent
-knight with a nameplate and a live AHEAD/BEHIND readout. The solo path is
-byte-identical: the contract, armorcheck's pins and the top-score ledger
-never see the race.
+**Rival run and the two-player race (#7753 item 6, slices 20–21).** An opt-in
+race mode. Jon's multiplayer law: the CPU is the default opponent; a second
+human is a desktop keyboard option, never a second touchpad. Press `2` on the
+attract — or tap the RIVAL RUN button — and the shell holds a second
+`makeGame` on the same seed (the same authored stage) and flies it with
+`plan()`, the planner that also flies the attract demo. The rival starts 12 px
+behind: a give against a flawless no-hit autopilot, and it keeps the two
+knights from spawning on top of each other. Press `3` (slice 21 — keyboard
+only, no attract button) for the two-player race: player two takes a same-seed
+twin of the stage on the WASD + F pad, at full opacity in green heraldry.
+First knight across `EXIT_X` (phase → `boss`) wins the race; a downed knight
+loses it where it stands. The verdict resolves inside the loop iteration that
+crosses the boundary — the same discipline `finish()` keeps — and a same-tick
+double crossing goes to the player; the two-player verdict names the winner,
+and the run-back keeps the mode. Both opponents' fx queues drain silently (a
+race is not two cabinets); the race reads through nameplates and a live
+AHEAD/BEHIND tag. art.js grew the palette hook the opponents ride through:
+`paintKnight` takes an optional skin bundle — `RIVAL_SKIN`, cool machine
+steel and a blue crest under the ghost's translucency, or `P2_SKIN`, green
+plates, tabard and crest. The solo path is byte-identical: no skin is passed,
+and the contract, armorcheck's pins and the top-score ledger never see the
+race.
 
 ## Verify
 
@@ -862,11 +877,8 @@ npm run lint:armoroptional
   it; the look page codifies the roster). What remains unwritten is dialogue:
   beyond the strip cry, the gift lines and the act banners, the cast has no
   voice of its own.
-- **Two-player** — the rival run (#7753 item 6, slice 20) shipped the CPU
-  opponent: press `2` on the attract (or tap the button) and a same-seed twin
-  of the stage races you to the gate, flown by the planner — the no-hit
-  autopilot. It starts 12 px behind as a give against a flawless run. What
-  remains: the desktop keyboard option for a second human (Jon's law: CPU is
-  the default; P2 is an option, never a second touchpad), a rival palette hook
-  in art.js (today the rival reads as a translucent knight with a nameplate),
-  and race runs staying out of the top-score ledger (deliberate for now).
+- **Race runs stay out of the top-score ledger** — deliberate, not a gap: a
+  race is a duel, not a score chase, so neither the rival run (#7753 item 6,
+  slice 20) nor the two-player race (slice 21 — press `3`, P2 on WASD + F)
+  ever writes `topScore`. The CPU is the default opponent and the keyboard is
+  the second human's door, per Jon's law; no touchpad follows either.

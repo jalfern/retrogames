@@ -26,7 +26,7 @@ const GLYPH_SRC = {
     ' ': '.../.../.../.../...', '.': '.../.../.../.../.#.', ',': '.../.../.../##./#..',
     ':': '.../.#./.../.#./...', '!': '.#./.#./.#./.../.#.', '?': '###/..#/..#/.../.#.',
     "'": '.#./.#./.../.../...', '-': '.../.../###/.../...', '+': '.../.#./###/.#./...',
-    '/': '..#/..#/.#./#../#..',
+    '/': '..#/..#/.#./#../#..', '·': '.../.../.#./.../...',
 }
 const GLYPHS = {}
 for (const [ch, src] of Object.entries(GLYPH_SRC)) GLYPHS[ch] = src.split('/')
@@ -1370,6 +1370,31 @@ const SHORTS = '#e8e4dc'
 
 const SASH_W = [2.9, 2.5, 2.1, 1.6]
 
+// The knight's palette is one bundle (#7753 item 6): the base is the authored
+// night-rampart look, and a race opponent may carry its own bundle through
+// paintKnight's optional skin argument. The solo path passes nothing and
+// draws the base bundle — byte-identical, hex for hex.
+const BASE_PAL = {
+    INK, SKIN, STEEL, STEEL_L, STEEL_M, STEEL_D, TUNIC, TUNIC_L, TRIM,
+    BOOT, TABARD, TABARD_L, CREST, HAIR, SHORTS,
+}
+// THE RIVAL — the automaton's own heraldry: cool machine steel and a blue
+// crest. The shell still applies the ghost's translucency; the skin only the
+// ink underneath it.
+export const RIVAL_SKIN = {
+    ...BASE_PAL,
+    STEEL: '#a8b8d8', STEEL_L: '#c8d8f0', STEEL_M: '#7080a8', STEEL_D: '#485880',
+    TABARD: '#3050a8', TABARD_L: '#5878c8', CREST: '#5898e0',
+}
+// PLAYER TWO — the second human's heraldry: green plates and crest, so the
+// pair reads at a glance even when both knights are armored. Full opacity;
+// the nameplate carries the rest.
+export const P2_SKIN = {
+    ...BASE_PAL,
+    TUNIC: '#389848', TUNIC_L: '#68c078', TABARD: '#2a7048', TABARD_L: '#58a878',
+    CREST: '#48c060', TRIM: '#e8f0e0',
+}
+
 // a limb as two strokes: the ink under-line reads as the outline at cabinet
 // scale, the material over-line carries the shading
 function limb(ctx, x1, y1, x2, y2, w, col) {
@@ -1393,13 +1418,13 @@ function jointAt(ox, oy, ang, len) {
     return [ox + Math.sin(ang) * len, oy + Math.cos(ang) * len]
 }
 
-function drawKnightBody(ctx, k, tick) {
+function drawKnightBody(ctx, k, tick, pal = BASE_PAL) {
     const p = k.anim.pose
     const armored = k.armor === 1
     const dead = k.dead
     const unders = dead && !k.deadArmor // the #7505 beat: the collapse ends in the plain
-    const limbCol = armored ? STEEL_M : SKIN
-    const bootCol = armored ? STEEL_D : BOOT
+    const limbCol = armored ? pal.STEEL_M : pal.SKIN
+    const bootCol = armored ? pal.STEEL_D : pal.BOOT
 
     const hipX = p.lean * 1.2
     const hipY = -8 - p.hipY
@@ -1453,38 +1478,38 @@ function drawKnightBody(ctx, k, tick) {
     ctx.quadraticCurveTo(0, 1.8, -3.1, 0.7)
     ctx.closePath()
     if (armored) {
-        ctx.fillStyle = STEEL
+        ctx.fillStyle = pal.STEEL
         ctx.fill()
         ctx.strokeStyle = INK
         ctx.lineWidth = 1.1
         ctx.stroke()
-        ctx.fillStyle = STEEL_L // the lit edge of the breastplate
+        ctx.fillStyle = pal.STEEL_L // the lit edge of the breastplate
         ctx.beginPath()
         ctx.ellipse(-0.7, -5.2, 2.1, 1.0, -0.25, 0, Math.PI * 2)
         ctx.fill()
-        ctx.fillStyle = STEEL_D
+        ctx.fillStyle = pal.STEEL_D
         ctx.fillRect(-3.0, -1.7, 6.0, 1.4) // the belt
-        ctx.fillStyle = TABARD
+        ctx.fillStyle = pal.TABARD
         ctx.fillRect(-1.6, -1.7, 3.2, 2.7) // the blue tabard under it
     } else if (unders) {
-        ctx.fillStyle = SKIN
+        ctx.fillStyle = pal.SKIN
         ctx.fill()
         ctx.strokeStyle = INK
         ctx.lineWidth = 1.1
         ctx.stroke()
-        ctx.fillStyle = SHORTS
+        ctx.fillStyle = pal.SHORTS
         ctx.fillRect(-3.0, -1.9, 6.0, 3.5)
-        ctx.fillStyle = TUNIC
+        ctx.fillStyle = pal.TUNIC
         ctx.fillRect(-3.0, -1.9, 6.0, 1.0)
     } else {
-        ctx.fillStyle = TUNIC
+        ctx.fillStyle = pal.TUNIC
         ctx.fill()
         ctx.strokeStyle = INK
         ctx.lineWidth = 1.1
         ctx.stroke()
-        ctx.fillStyle = TUNIC_L // the lit fold of the tunic
+        ctx.fillStyle = pal.TUNIC_L // the lit fold of the tunic
         ctx.fillRect(-2.2, -6.0, 1.3, 4.2)
-        ctx.fillStyle = TRIM
+        ctx.fillStyle = pal.TRIM
         ctx.fillRect(-3.0, -1.9, 6.0, 1.0)
     }
     ctx.restore()
@@ -1495,7 +1520,7 @@ function drawKnightBody(ctx, k, tick) {
 
     // ---- the head ----
     if (armored) {
-        ctx.fillStyle = STEEL
+        ctx.fillStyle = pal.STEEL
         ctx.strokeStyle = INK
         ctx.lineWidth = 1.1
         ctx.beginPath()
@@ -1507,14 +1532,14 @@ function drawKnightBody(ctx, k, tick) {
         ctx.stroke()
         ctx.fillStyle = INK
         ctx.fillRect(headX + 0.7, headY - 1.5, 2.8, 1.5) // the visor slit, facing forward
-        ctx.fillStyle = STEEL_L
+        ctx.fillStyle = pal.STEEL_L
         ctx.beginPath()
         ctx.ellipse(headX - 1.2, headY - 2.2, 1.6, 0.9, -0.3, 0, Math.PI * 2)
         ctx.fill()
         // the crest: a plume on the tick clock — secondary motion at the helm
         const sway = Math.sin(tick / 9) * 0.22
         ctx.lineCap = 'round'
-        ctx.strokeStyle = CREST
+        ctx.strokeStyle = pal.CREST
         ctx.lineWidth = 2.2
         ctx.beginPath()
         ctx.moveTo(headX - 0.4, headY - 3.8)
@@ -1527,14 +1552,14 @@ function drawKnightBody(ctx, k, tick) {
         ctx.quadraticCurveTo(headX - 2.2 + sway * 3, headY - 6.3, headX - 3.4 + sway * 5, headY - 5.6)
         ctx.stroke()
     } else {
-        ctx.fillStyle = SKIN
+        ctx.fillStyle = pal.SKIN
         ctx.strokeStyle = INK
         ctx.lineWidth = 1.1
         ctx.beginPath()
         ctx.arc(headX, headY, 3.4, 0, Math.PI * 2)
         ctx.fill()
         ctx.stroke()
-        ctx.fillStyle = HAIR
+        ctx.fillStyle = pal.HAIR
         ctx.beginPath()
         ctx.arc(headX, headY - 0.5, 3.4, Math.PI * 1.05, Math.PI * 1.95)
         ctx.fill()
@@ -1548,11 +1573,11 @@ function drawKnightBody(ctx, k, tick) {
 // a lit core — and the heraldic fork at the tip (the reference's sash is plain;
 // ours splits, and it carries the rampart palette: tabard blue plated, tunic
 // red stripped). Drawn before the body so its root hides under the torso.
-function drawSash(ctx, k, camX) {
+function drawSash(ctx, k, camX, pal = BASE_PAL) {
     const nodes = k.anim.sash.nodes
     const armored = k.armor === 1 || (k.dead && k.deadArmor)
-    const base = armored ? TABARD : TUNIC
-    const sheen = armored ? TABARD_L : TUNIC_L
+    const base = armored ? pal.TABARD : pal.TUNIC
+    const sheen = armored ? pal.TABARD_L : pal.TUNIC_L
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     for (let pass = 0; pass < 3; pass++) {
@@ -1593,12 +1618,16 @@ function drawSash(ctx, k, camX) {
     }
 }
 
-export function paintKnight(ctx, k, tick, camX) {
+export function paintKnight(ctx, k, tick, camX, skin) {
+    // the optional skin (#7753 item 6): a race opponent's heraldry bundle.
+    // Nothing passed = the base bundle — the solo path draws exactly what it
+    // always drew.
+    const pal = skin || BASE_PAL
     const sx = Math.round(k.x - camX)
     const sy = Math.round(k.y)
     // the mercy flash: he blinks while the grace burns off
     if (k.grace > 0 && !k.dead && (k.grace >> 2) % 2 === 1) return
-    drawSash(ctx, k, camX)
+    drawSash(ctx, k, camX, pal)
     ctx.save()
     if (k.dead) {
         // THE signature collapse (#7505): a rigid hitstop tremor, the stagger
@@ -1622,13 +1651,13 @@ export function paintKnight(ctx, k, tick, camX) {
         if (t >= CFG.DEATH_FADE) {
             ctx.globalAlpha = Math.max(0, 1 - (t - CFG.DEATH_FADE) / (CFG.DEATH_TICKS - CFG.DEATH_FADE))
         }
-        drawKnightBody(ctx, k, tick)
+        drawKnightBody(ctx, k, tick, pal)
         ctx.restore()
         return
     }
     ctx.translate(sx, sy)
     if (k.facing < 0) ctx.scale(-1, 1)
-    drawKnightBody(ctx, k, tick)
+    drawKnightBody(ctx, k, tick, pal)
     ctx.restore()
 }
 
