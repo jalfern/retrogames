@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS } from './progress.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -1298,8 +1298,11 @@ const SSXGame = () => {
         }
         startPlayRef.current = startPlay
         // #8002 item 4 stage 2: the locked-card refusal — a low double blip;
-        // the card's LOCKED header already names the gate.
-        const refuse = () => { audioController.playTone(130, 0.09, 'square', 0.06); audioController.playTone(98, 0.12, 'square', 0.06, 0.1) }
+        // the card's LOCKED header already names the gate. #8164 item 1: the
+        // blip logs its instants so the browser leg can prove it fired at
+        // phone size (the watchSfx precedent, #1638).
+        const refuseLog = []
+        const refuse = () => { refuseLog.push(Math.round(performance.now())); audioController.playTone(130, 0.09, 'square', 0.06); audioController.playTone(98, 0.12, 'square', 0.06, 0.1) }
         refuseRef.current = refuse
         // #8002 item 4: the select screen's confirm — bridges the JSX cards
         // (tap = browse + ride) to the effect's startPlay.
@@ -1310,6 +1313,17 @@ const SSXGame = () => {
             if (!unlockedRef.current.includes(selIdxRef.current)) { refuse(); return }
             riderSelRef.current = selIdxRef.current
             startPlay(pendingModeRef.current)
+        }
+        // #8164 item 3: the DEV unlock lever — QA reaches every seat in
+        // seconds without earning the gate legitimately or stubbing
+        // localStorage by hand (the DebugKit panel and __ssxTest share this
+        // one function; it writes the same save the earn law writes).
+        const unlockLever = (on) => {
+            const ids = on ? ROSTER.map((_, i) => i) : STARTERS
+            unlockedRef.current = ids
+            setUnlocked(ids)
+            saveUnlocks(ids)
+            return on ? 'DEV lever: all six seats ride' : 'DEV lever: back to the three starters'
         }
 
         let dragId = null
@@ -1420,6 +1434,11 @@ const SSXGame = () => {
             window.__ssxTest = {
                 watching: () => watchingRef.current, // #1624 watchcheck: is the prover driving?
             watchSfx: watchSfxLog, // #1638 watchcheck: handoff blips ('start'/'stop')
+                // #8164 item 1/3: the locked-card refusal instants and the DEV
+                // unlock lever, so a browser leg drives the whole ladder.
+                refuseSfx: () => refuseLog.length,
+                unlockAll: () => unlockLever(true),
+                relock: () => unlockLever(false),
                 // #7846 round-5: the audio beds' live state — wind + carve loop
                 // voices, for proving the bed starts with the run and stops with
                 // pause/finish (render-only, the sim never sees this).
@@ -1704,6 +1723,10 @@ const SSXGame = () => {
                 },
                 actions: [
                     { label: 'PROGNOSIS', run: () => window.__ssxTest.prognose() },
+                    // #8164 item 3: the unlock lever, on the F1 panel like
+                    // DoubleDragon's GIVE buttons.
+                    { label: 'UNLOCK ALL', run: () => unlockLever(true) },
+                    { label: 'RELOCK', run: () => unlockLever(false) },
                     { label: 'FULL METER', run: () => { g.riders[0].meter = 100; return 'OVER armed — next takeoff doubles' } },
                     { label: 'BAIL ME', run: () => { g.riders[0].tumble = 60; return 'tumbling' } },
                     { label: 'TO FINISH', run: () => { g.riders[0].s = g.course.finish * DS - 60; return 'near the line' } },
@@ -1957,7 +1980,15 @@ const SSXGame = () => {
                     {!unlocked.includes(selIdx) && (
                         <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
                     )}
-                    <div className="flex gap-2 flex-wrap justify-center max-w-2xl mt-1">
+                    {/* #8164 item 1 — the phone leg: six 96px cards cannot fit
+                        one 390px row, and an accidental 3+3 wrap made the
+                        locked cards taller than their neighbours so the
+                        LOCKED — EARN text crowded the stat bars. On a phone
+                        the ladder is a deliberate 3x2 grid (wider cells,
+                        equal heights, the lock row pinned to the card foot);
+                        from sm up it is the original single row, byte-for-byte
+                        the same cards. */}
+                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-2xl mt-1">
                         {ROSTER.map((r, i) => {
                             // #8002 item 4 stage 2 — an earned seat rides dim
                             // with its gate named; browsing still cycles
@@ -1967,7 +1998,7 @@ const SSXGame = () => {
                             return (
                             <button key={r.name} type="button" data-rider={r.name} data-locked={locked ? '1' : undefined}
                                 onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); if (locked) refuseRef.current?.(); else confirmSelRef.current?.() }}
-                                className={`pointer-events-auto w-24 rounded border px-2 py-1.5 text-left transition-colors ${locked ? 'bg-black/60 border-cyan-300/15 opacity-55' : i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
+                                className={`pointer-events-auto flex flex-col w-full sm:w-24 rounded border px-2 py-1.5 text-left transition-colors ${locked ? 'bg-black/60 border-cyan-300/15 opacity-55' : i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
                                 style={{ boxShadow: !locked && i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
                                 <div className="flex items-center gap-1.5">
                                     <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: `#${RIDER_COLORS[i].toString(16).padStart(6, '0')}` }} />
@@ -1982,7 +2013,7 @@ const SSXGame = () => {
                                         </span>
                                     </div>
                                 ))}
-                                {locked && <div className="text-[7px] tracking-[0.14em] text-yellow-300/90 mt-1">LOCKED — EARN: {r.earn}</div>}
+                                {locked && <div className="text-[7px] tracking-[0.14em] text-yellow-300/90 mt-auto pt-1">LOCKED — EARN: {r.earn}</div>}
                             </button>
                             )
                         })}
