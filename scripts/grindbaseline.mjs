@@ -38,6 +38,13 @@ const RUNS = [
     { id: 'flip', feature: 'flip trick with its landing', seed: 7, stream: 'v3', ticks: 600, markFrom: 250 }, // v3 search bot: air 270-320, the committed flip 310-320, landing 330-360
     { id: 'ramp', feature: 'ramp or transition', seed: 7, stream: 'v10', ticks: 1020, markFrom: 660 }, // v10 AIR route: transitions 670-800 + the kicker 790, landing transitions 870-990
     { id: 'line', feature: 'full line at speed', seed: 7, stream: 'v0', ticks: 1044, markFrom: 700 },  // v0's whole win line (done@1043, max speed 11.26): the fast late line + win approach
+    // #7814 — the breadth law (PLAN.md): one run in every level, so the EAST
+    // card shows up in front of the critic the day it lands. v5's flat cruise
+    // pads ride the EAST district's ground (the sim is stage-aware; the pads
+    // are open-loop, so the route is whatever EAST gives them — measured, and
+    // the mark window seats on the measured span below). ?stage=6 seats the
+    // rung on the harness reset (index.jsx).
+    { id: 'east', feature: 'the EAST district ground — the ladder\'s second park', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 6 },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)
@@ -54,7 +61,7 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
         return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
     }
     const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = []
-    const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0 }
+    const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0, stage: 0 }
     let px = null, pz = null, t = 0
     const sample = () => {
         const s = g.state()
@@ -62,6 +69,7 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
         if (s.air) seen.airTicks++
         if (s.airFlip) seen.flip++
         if (Math.abs(s.slope) > 0.05) seen.slope++
+        if (typeof s.stage === 'number') seen.stage = s.stage   // #7814: the run's rung, measured — the east leg asserts it rode EAST
         if (s.speed > seen.maxSpeed) seen.maxSpeed = s.speed
         if (px !== null) seen.dist += Math.hypot(s.x - px, s.z - pz)
         px = s.x; pz = s.z
@@ -200,7 +208,7 @@ try {
                 let browser = null
                 try {
                     browser = await launch()
-                    const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}`
+                    const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}${run.stage != null ? `&stage=${run.stage}` : ''}`
                     const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game' })
                     await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
                     const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS })

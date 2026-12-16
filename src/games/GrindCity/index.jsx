@@ -13,7 +13,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
-import { STAGES, LADDER, PARKS } from './levels.js'
+import { STAGES, LADDER, PARKS, clampStage } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
@@ -5756,7 +5756,14 @@ const GrindCityGame = () => {
                     camCut = 1; camTick = 0; rig.pw = null; ghostRig.pw = null
                     camRig.reset()
                     sunFlare = 0; monIgn = 0; revertCam = 0
-                    sim = makeGame(seed >>> 0, modeRef.current)
+                    // #7814 — the harness may seat a rung: ?stage=n drops the
+                    // drive onto the ladder's card, so the baseline's EAST run
+                    // puts the second park in front of the critic (PLAN.md's
+                    // breadth law: one baseline run in every level). No param =
+                    // today's ride, byte-identical (clampStage of junk is 0).
+                    const qs = clampStage(Number(new URLSearchParams(window.location.search).get('stage')))
+                    sim = makeGame(seed >>> 0, modeRef.current, qs)
+                    if (qs > 0) { stageSelRef.current = qs; setStageSel(qs); lookGrade(qs) }   // the run wears the rung it rides, as the drop-in does
                     wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings; #7780: and on a fresh particle RNG — two drives of one page throw the same sparks
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'

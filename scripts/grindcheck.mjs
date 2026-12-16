@@ -20480,7 +20480,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'BRANCH ${br.branch + 1} OF ${LADDER.length}') === 1
         && n169(cabRaw169, "cards === 1 ? 'CARD' : 'CARDS'") === 1
         && n169(cabRaw169, 'const topRung = st.stage === STAGES.length - 1') === 1
-        && n169(cabRaw169, 'import { STAGES, LADDER, PARKS } from') === 1)
+        && n169(cabRaw169, 'import { STAGES, LADDER, PARKS, clampStage } from') === 1)
 
     // #7814 slice 2 — THE GRADE BINDING: the scene's look rides the card the
     // player picks or the rung they ride — lookKeyForStage off the ridden
