@@ -28,7 +28,7 @@
 // re-measure the restored build: v8 spins (rot >= 360, `Spin 360`), v9 Mega
 // proves solo (Big Air → Mega Air → Revert), v10's rise is back at 1.30 m.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
@@ -7863,7 +7863,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             : MUT === 'manspinext'
                 ? simRaw38.replace('s.manual.target += 180 * s.manual.dir', 's.manual.target += 0 * s.manual.dir')
                 : MUT === 'manspincap'
-                    ? simRaw38.replace('Math.abs(s.manual.target) < MANUAL_SPIN_MAX', 'Math.abs(s.manual.target) < 1e9')
+                    ? simRaw38.replace('Math.abs(s.manual.target) < ladderCap(s.rig)', 'Math.abs(s.manual.target) < 1e9')
                     : MUT === 'manspinpay'
                         ? simRaw38.replace('const n = manualHalfTurns(s.manual.rot || 0)', 'const n = manualHalfTurns(s.manual.target || 0)')
                         : MUT === 'manspinwire'
@@ -7919,7 +7919,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 38 the ladder lives in one gated block — commit, release-kill, boundary clamp and cap guard sit at ONE site in the manual step, and naming/price read from ONE helper trio whose Manual180 anchor appears exactly once in the sim',
         /if \(s\.manual\.steer && s\.manual\.t > 0\.35 && !s\.manual\.spin\) \{/.test(simRaw38)
         && KILL38.test(simRaw38) && simRaw38.includes(CLAMP38)
-        && /s\.manual\.hold && Math\.abs\(s\.manual\.target\) < MANUAL_SPIN_MAX/.test(simRaw38)
+        && /s\.manual\.hold && Math\.abs\(s\.manual\.target\) < ladderCap\(s\.rig\)/.test(simRaw38)
         && (simRaw38.match(/TRICK_PTS\.Manual180/g) || []).length === 1
         && /export const manualSpinPts = /.test(simRaw38))
 
@@ -7968,12 +7968,58 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return ext === 0 && r.paid?.name === 'Manual180' && Math.abs(r.maxAbsRot - 180) < 1e-6
         })())
 
-    ok('#3941 slice 38 the cap is the air ladder\'s twin — held through the whole 5 s manual the target stops at MANUAL_SPIN_MAX 720: three extends, no 900! word, the board clamps exactly on 720',
+    ok('#3941 slice 38 the cap is the air ladder\'s twin (#8097 amendment — the clamp reads the ceiling through ladderCap, and a flat rig reads the STANDARD 720: the twin is now the floor of the ceiling, not its whole) — held through the whole 5 s manual the target stops at MANUAL_SPIN_MAX 720: three extends, no 900! word, the board clamps exactly on 720',
         (() => {
             const r = manualRun({})
             const ext = (r.wire.match(/manual:extend/g) || []).length
             return ext === 3 && !r.msgs.includes('900!') && Math.abs(r.maxAbsRot - 720) < 1e-6
                 && S38.MANUAL_SPIN_MAX === 720
+        })())
+
+    // #8097 — the rider whose difference is a verb: THE PIVOT's sig raises the
+    // ceiling (ladderMax 1080 rides the rig), so the SAME held steer climbs two
+    // rungs past the standard ladder. Staging mirrors manualRun (seed 9 plaza
+    // east) over a ZERO rig under the persona — the barefoot floor keeps
+    // pop/roll/land out of the climb, so the only difference between the two
+    // runs IS the ceiling. Rides S38 so the manspincap plant grades this too.
+    const riderRun8097 = (riderId) => {
+        const s = S38.makeGame(9, 'run'); s.phase = 'play'
+        s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+        applyRig(s, RIDERS_MOD.applyRider({ pop: 0, roll: 0, land: 0, save: 0 }, riderId))
+        const tick = (pad) => { S38.step(s, pad); const out = s.events.splice(0); return out }   // drain like index.jsx (#1170)
+        let t = 0
+        tick({ a: true })
+        while (t++ < 40 && !s.air) tick({ a: true })
+        while (t++ < 200 && s.air) tick({ a: true })
+        tick({ a: false })
+        tick({ a: true })                                       // manual starts this tick
+        const msgs = []; let lastMsg = s.msg
+        const wire = []
+        let k = 0, paid = null, lastT = s.manual.t, maxAbsRot = 0
+        while (s.manual && k++ < 400) {
+            lastT = s.manual.t
+            const ev = tick({ a: true, right: true })
+            wire.push(...ev)
+            if (s.msg && s.msg !== lastMsg) { msgs.push(s.msg); lastMsg = s.msg }
+            if (s.manual) maxAbsRot = Math.max(maxAbsRot, Math.abs(s.manual.rot || 0))
+            else { const p = ev.find((e) => e.startsWith('trick:')); if (p) { const parts = p.split(':'); paid = { name: parts.slice(1, -1).join(':'), pts: Number(parts.at(-1)) } } }
+        }
+        return { wire: wire.join(' '), msgs, paid, lastT, maxAbsRot, ladderMax: s.rig.ladderMax ?? null, cap: ladderCap(s.rig) }
+    }
+
+    ok('#8097 THE PIVOT climbs past the ceiling — the same held steer that stops at 720 under THE LOCAL runs THE PIVOT two rungs further: five extends, the 900! and 1080! words, the board clamps exactly on 1080 and pays Manual1080 at the ladder\'s own price (manualSpinPts(6) + the time component). The ceiling rides the rig (ladderMax 1080 on the pivot rig, read back through ladderCap) and the flat twin still reads the standard: three extends, no 900!, Manual720, no ladderMax key at all — the sig is a ladder that never ends, priced by the same choke',
+        (() => {
+            const p = riderRun8097('pivot')
+            const ext = (p.wire.match(/manual:extend/g) || []).length
+            const pivotSide = ext === 5 && p.msgs.includes('900!') && p.msgs.includes('1080!')
+                && Math.abs(p.maxAbsRot - 1080) < 1e-6
+                && p.ladderMax === 1080 && p.cap === 1080
+                && p.paid?.name === 'Manual1080' && p.paid?.pts === S38.manualSpinPts(6) + Math.round(p.lastT * 70)
+            const l = riderRun8097('local')
+            const lext = (l.wire.match(/manual:extend/g) || []).length
+            const localSide = lext === 3 && !l.msgs.includes('900!') && Math.abs(l.maxAbsRot - 720) < 1e-6
+                && l.paid?.name === 'Manual720' && l.ladderMax === null && l.cap === 720
+            return pivotSide && localSide
         })())
 
     ok('#3941 slice 38 economy rides the one choke — n=1 pays the OLD bytes (Manual180 = 120); 360 pays 210 raw and ×1.25 in stance through pay() — the time component rides the same multiplier (read = commit)',
@@ -25755,9 +25801,9 @@ const WORDS62 = {
         'data:text/javascript;base64,' + Buffer.from(rdSrc70).toString('base64'))
     const cnt70 = (hay, needle) => hay.split(needle).length - 1
 
-    // L1 — the roster: four stances, one trade each, no dominance.
-    ok('#7970 the roster is four stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 } and THE GRINDER { pop 1, roll 0.9, land 1.5 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
-        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder'
+    // L1 — the roster: five stances, one trade each, no dominance.
+    ok('#7970 the roster is five stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 } and (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot'
         && RID70.defaultRider === 'local'
         && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
         && (() => {
@@ -25813,6 +25859,47 @@ const WORDS62 = {
         && cnt70(cabSrc70, 'data-q="rider-shelf"') === 1
         && cnt70(cabSrc70, 'RIDER_KEY') >= 2
         && !readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8').includes('grindcity.rider.v1'))
+}
+
+// ── THE PIVOT's sig (#8097) — a rider whose difference is a verb: the manual
+// ladder's ceiling. The sig rides ONE conditional key (ladderMax) through
+// applyRider, so the four flat personas' rigs stay byte-identical (no new key);
+// applyRig copies it into s.rig only when it rides; ladderCap is the junk-safe
+// read at the sim's ONE clamp site — anything that is not a finite number ABOVE
+// the standard 720 reads 720, so old packs (no such key), junk rigs and the four
+// flat personas all resume the standard ceiling. ──
+{
+    const rdRaw80 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
+    const rig80 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
+
+    ok('#8097 the sig is ONE conditional key — applyRider grows `ladderMax` ONLY for a rider whose sig carries manualMax (THE PIVOT: sig.manualMax 1080 → rig.ladderMax 1080), and the four flat personas\' rigs carry NO such key at all (`\'ladderMax\' in out === false`) — the byte-identity argument: the four existing outputs are untouched, so every #7970 law, every old pack and the barefoot plaza read the rig they always did. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
+        RIDERS_MOD.RIDERS.find((r) => r.id === 'pivot')?.sig?.manualMax === 1080
+        && RIDERS_MOD.applyRider(rig80, 'pivot').ladderMax === 1080
+        && RIDERS_MOD.RIDER_IDS.filter((id) => id !== 'pivot')
+            .every((id) => !('ladderMax' in RIDERS_MOD.applyRider(rig80, id)))
+        && /if \(Number\.isFinite\(r\.sig\?\.manualMax\) && r\.sig\.manualMax > 0\) out\.ladderMax = r\.sig\.manualMax/.test(rdRaw80))
+
+    ok('#8097 ladderCap is the junk-safe ceiling — the sim\'s ONE clamp site reads its cap through the helper: a finite ladderMax ABOVE the standard raises it (1080 → 1080); everything else reads the standard — the standard itself (720), a LOWER sig (500 → 720: the sig raises the ladder, never lowers it), junk (NaN, a string, missing key, null, undefined) all → 720. A rig that never heard of the key resumes the standard ladder, which is what makes old packs and the flat personas resume byte-identically (the lastRail/railLineN additive precedent: no new top-level field, RUN_V stays 12)',
+        ladderCap({ ladderMax: 1080 }) === 1080
+        && ladderCap({ ladderMax: 1440 }) === 1440
+        && ladderCap({ ladderMax: 720 }) === 720
+        && ladderCap({ ladderMax: 500 }) === 720
+        && ladderCap({ ladderMax: NaN }) === 720
+        && ladderCap({ ladderMax: 'yes' }) === 720
+        && ladderCap({}) === 720
+        && ladderCap(null) === 720
+        && ladderCap(undefined) === 720
+        && MANUAL_SPIN_MAX === 720)
+
+    ok('#8097 the ceiling rides into the sim through applyRig — applyRig copies ladderMax into s.rig ONLY when the rig carries a finite positive one: THE PIVOT\'s rig lands at 1080, THE LOCAL\'s rig has no such key (so stateOf\'s rig spread carries nothing new and the hash laws for flat riders never moved), and a junk ladderMax (\'yes\') on an otherwise full rig is refused. The sim adds NO top-level field for it — makeGame\'s shape is exactly the validRun schema it always was',
+        (() => {
+            const a = makeGame(11, 'run'); applyRig(a, RIDERS_MOD.applyRider(rig80, 'pivot'))
+            const b = makeGame(11, 'run'); applyRig(b, RIDERS_MOD.applyRider(rig80, 'local'))
+            const c = makeGame(11, 'run'); applyRig(c, { pop: 1, roll: 1, land: 1, save: 1, ladderMax: 'yes' })
+            return a.rig.ladderMax === 1080 && !('ladderMax' in b.rig) && !('ladderMax' in c.rig)
+        })()
+        && !Object.keys(makeGame(3, 'run')).includes('ladderMax')
+        && RUN_V === 12)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
