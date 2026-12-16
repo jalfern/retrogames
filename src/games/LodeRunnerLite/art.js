@@ -24,13 +24,21 @@ export const CH = 22
 // (arm separates from torso), Y=overalls shadow (waist under the hem, and
 // the lower leg). Shape is untouched: every '.' and every silhouette pixel
 // stays exactly where the flat map had it — only the tone per pixel changes.
+// #8197 motion depth: the headband scarf (`f`) is the Rule 2 trailing element —
+// it streams level on runA, droops on runB, lifts on hang/fall, sways between
+// the climb frames and settles to rest on stand, so the hero settles after the
+// motion ends instead of snapping still. The scarf stays inside the runner's own
+// hue family (a deeper teal in PALETTES.runner), so lodeplay's pinned window
+// law (g >= b, no strong-blue) still reads the sprite as aqua. dieA/dieB are
+// bar 2's die frames: a crumple to the knees, then flat — painted under the
+// death card instead of a frozen body.
 const RUNNER = {
     stand: [
         '...WWWW.....',
         '..WWWWWW....',
-        '..wwwwwwww..',
-        '...SSSSSS...',
-        '...ssskss...',
+        '..fwwwwwww..',
+        'ff.SSSSSS...',
+        'f..ssskss...',
         '...wwwwww...',
         '..sXwwwwXs..',
         '..sXwwwwXs..',
@@ -44,9 +52,9 @@ const RUNNER = {
     runA: [
         '...WWWW.....',
         '..WWWWWW....',
-        '..wwwwwwww..',
-        '...SSSkSS...',
-        '...wwwwww...',
+        'fffwwwwwww..',
+        '.ffSSSkSS...',
+        '...wwwwss...',
         '..sXwwwwXs..',
         '..sXwwwwXs..',
         '...bbbbbb...',
@@ -58,9 +66,9 @@ const RUNNER = {
     runB: [
         '...WWWW.....',
         '..WWWWWW....',
-        '..wwwwwwww..',
-        '...SSSkSS...',
-        '...wwwwww...',
+        '..fwwwwwww..',
+        '.ffSSSkSS...',
+        'f...wwwwww..',
         '..sXwwwwXs..',
         '..sXwwwwXs..',
         '...bbbbbb...',
@@ -72,8 +80,8 @@ const RUNNER = {
     climbA: [
         '.s........s.',
         '.s........s.',
-        '..s......s..',
-        '..WWWWWWWW..',
+        'f.s......s..',
+        '.fWWWWWWWW..',
         '...SSSkSS...',
         '...wwwwww...',
         '...bbbbbb...',
@@ -85,8 +93,8 @@ const RUNNER = {
         '.s........s.',
         '..s......s..',
         '..s......s..',
-        '..WWWWWWWW..',
-        '...SSSkSS...',
+        '.fWWWWWWWW..',
+        'f..SSSkSS...',
         '...wwwwww...',
         '...bbbbbb...',
         '...YYYYYY...',
@@ -95,10 +103,10 @@ const RUNNER = {
     ],
     hang: [
         '....s..s....',
-        '....s..s....',
-        '....s..s....',
-        '....s..s....',
-        '...WWWWWW...',
+        'ff..s..s....',
+        '.f..s..s....',
+        '..f.s..s....',
+        '..fWWWWW....',
         '...SSSkSS...',
         '...wwwwww...',
         '..sXwwwwXs..',
@@ -108,8 +116,8 @@ const RUNNER = {
         '...YY..YY...',
     ],
     fall: [
-        's.....ww....',
-        's...WWWWWW..',
+        's.ff..ww....',
+        's..fWWWWWW..',
         's...wwwwww..',
         's..SSSkSSS..',
         '....ssssss..',
@@ -119,6 +127,24 @@ const RUNNER = {
         '....bb..bb..',
         '....YY..YY..',
         '...kk...kk..',
+    ],
+    // bar 2 die frames (#8197): crumple to the knees, then flat on the back.
+    dieA: [
+        '............',
+        '...WWWW.....',
+        '..WWWWWW....',
+        '.fwwwwwww...',
+        '...ssskss...',
+        '..sbbbbbs...',
+        '...bb..bb...',
+        '..kkk..kkk..',
+    ],
+    dieB: [
+        '............',
+        '.ffssskss...',
+        '..bbbbbbbb..',
+        '..YY....YY..',
+        '.kkk....kkk.',
     ],
 }
 
@@ -233,8 +259,10 @@ const GUARD = {
 // window stays aqua (g >= b everywhere, no strong-blue), the guards' windows
 // stay warm (r > g + 10), and the four kits stay distinct from each other.
 const PALETTES = {
+    // #8197: `f` is the headband scarf — one shade DEEPER in the same teal,
+    // so the trailing element reads without leaving the pinned aqua window.
     runner: { w: '#98e8c8', s: '#84dcc0', b: '#3ec8b4', k: '#0e2a33',
-        W: '#c8f6e4', S: '#63c4ae', X: '#6cc4ac', Y: '#2aa896' },
+        W: '#c8f6e4', S: '#63c4ae', X: '#6cc4ac', Y: '#2aa896', f: '#177f70' },
     guard: { o: '#f08434', s: '#f2b078', p: '#c8681c', k: '#2a1808',
         W: '#ffb46e', S: '#d08c50', X: '#c76a24', Y: '#a05416' },
     // #1949: THE ROPE hunts with a pair (#1991), and two identical orange kits
@@ -244,7 +272,7 @@ const PALETTES = {
     guard2: { o: '#e05030', s: '#eca470', p: '#a83818', k: '#2a1008',
         W: '#ff9068', S: '#c87848', X: '#b84020', Y: '#882c10' },
     ghost: { w: '#b8c8dc', s: '#ccd8e8', b: '#5e7a9e', k: '#16202e',
-        W: '#e4eef8', S: '#98aec8', X: '#8ea4c0', Y: '#4c688c' },
+        W: '#e4eef8', S: '#98aec8', X: '#8ea4c0', Y: '#4c688c', f: '#5e9e8e' },
 }
 
 function fromMap(map, pal) {
