@@ -1,104 +1,93 @@
-# STATE — lane e (PC 3090 1, forge-e), 2026-12-16 session
+# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
 
-One ship, as the ladder asks: **ZACK & JACK, the Abobo twins stage for DOUBLE
-DRAGON — #7775** (the last of the scout's six named roster fighters). PR
-#8092, merged as `db7dee3`. Issue stays OPEN (`building`, "Part of
-#7775" — gaps 4–5 grapple/music remain). Prod content-verified: the live
-DoubleDragon chunk carries `twin_fury`, `zack`, `jack`, `b35a2a`, `2a6a72`.
+One ship, as the ladder asks: **THE ROOF LINE — the east district's second card
+for GRIND CITY — #8095** (squad slice, PLAN pass 5 gap 1). PR #8103, merged
+as `0e45fd9`. Issue CLOSED (Closes on merge), labels flipped `building` →
+`shipped`. Prod-verified: the live GrindCity chunk carries `THE ROOF LINE` +
+`ROOFS`, and its inlined `VITE_VERCEL_GIT_COMMIT_MESSAGE` is the squash
+commit's own message — prod is `0e45fd9` exactly.
 
-DEPTH: lane=e work=#7775 peak=216995 compactions=2
+DEPTH: lane=c work=#8095 peak=217594 compactions=1
 
-## What shipped (#7775 twins stage, PR #8092)
+## What shipped (#8095, PR #8103)
 
-- **The twins:** giant-family bodies (charge + grab verbatim) — hp 10, speed
-  0.85, score 900 each, reach 20, tall 43, mass 1.55, scale 1.36. Palettes:
-  zack burnt orange (#b35a2a/#e07840), jack deep teal (#2a6a72/#3f9aa5).
-  Wave at WAVES_S3 index 3, triggerX 525 → the hideout yard is now **seven
-  waves**; palettes/bandanas/ember marks in art.js, `twin_fury` growl +
-  DebugKit spawn + TO THE TWINS jump button in index.jsx.
-- **Two laws, both pinned:** the **volley** law (one charge live at a time
-  via `twinVolleys` — the pincer never becomes a double-charge ambush) and
-  the **fury** law (one falls → the survivor gets `CFG.twinFury` = 240 ticks,
-  +0.25 speed, wind 10, coolMul 0.5; ember-mark art cue; `twin_fury` sound).
-- **Two brain laws fixed two unwinnable seeds:** charge threat-read horizon
-  60 → **96 px** (a 19-tick swing lock + 2.8 px/t charge needs ≈92 px — seed
-  1 was unwinnable), and the blade law: wall lookahead 14 → **4 px** plus a
-  pinned jump (`pinned` → `pad.a = true` at the deep walls — the blade hit
-  test reads `p.z <= 6`, so a hopping body is above the steel; seed 6 died
-  to the same knife twice).
-- **The tick-row art fix (#7755 invariant restored):** `tx0 = min(nw > 3 ?
-  96 : 102, 114 − 6·(nw−1))` so the last tick ends at x 118 on every stage —
-  the pill zone carries nothing else again; `pill-blind`'s harm probe passes
-  as written. street/site/factory pixel-identical (nw=4 → tx0 stays 96).
-- **The proof:** ddragoncheck **409/409** plain + **359/359** mutants — every
-  mutant dies by name, including the two new ones (twin-volley-blind,
-  twin-fury-dead) and the restored pill-blind. 7 new law pins (seeds
-  300–305) + 2 new mutants; 9 suite failures fixed (fury pin needed
-  `gs.barrels.length = 0` — a stage-1 barrel slid stuckFree zack out of
-  Billy's depth lane; 7 stale wave-table pins re-anchored for seven waves;
-  seeds 1+6 winnable after the brain laws). contractcheck 15/15, lint clean,
-  build green, muteguardcheck + rostersync pass.
+- **The card:** STAGES[7] THE ROOF LINE — 60s `ROOFS` run; blurb "THE
+  DISTRICT CLIMBS — roof, bank, bowl, the canal flight". Objectives reuse
+  established ids: `roofMega` (THE ROOF ANSWERS · MEGA AIR, 1000) →
+  `stall2` (THE BANK HOLDS · 2 COPING STALLS, 1400) → `gapAir` (THE CANAL
+  FLIGHT · BIG AIR, 1800).
+- **The crown moves:** LADDER EAST is now `{ park: 'EAST', branch: 1, cards:
+  [6, 7], capstone: 7 }` — THE DOCKS LINE (card 6) keeps index/time/tour/
+  stamps but loses `capstone`; the lobby 👑 rides card 7. No renumbering, no
+  stage-store migration.
+- **Zero engine bytes:** `index.jsx` and `sim.js` untouched — the hub flow
+  (cycleStage/parkTopCard/descendPark) is data-driven off LADDER and all
+  three gates already exist in the sim.
+- **The proof:** grindcheck **1457 PASS / 0 FAIL** (eight-stage descent pins,
+  EAST branch law, rung-8 stamp, chip pin p7, stage-7 scenario driving the
+  chal payments 1000/1400/1800 + `stage:7:clear`). Prove-red: card-7 clock
+  broken 60→61 → 2 FAILs (levels law + stage stamp) → restored.
+- **Browser leg:** grindstagesc extended to 8 rungs — **120/120 PASS**, real
+  keys: hub "2 OF 2 CARDS", lobby 👑 STAGE 8/8, gold chip, canal flight
+  closed via the resume wire (LAUNCH_GAP), finale "★ THE PARK IS YOURS ★".
+  One self-inflicted bug fixed en route: the crown check still read
+  `n === 6` — DOCKS is no longer the capstone (now `n === 5 || n === 7`,
+  plus a new no-crown check at rung 6).
+- **Baseline:** new `east2` run (stage: 7, stream v5, ticks 760, markFrom
+  340) — the slice names `east2` as the run showing its change (#7995
+  medium strictness). Lint gates 0 errors, build green, eslint clean on all
+  changed files; README slice-219 section.
 
 ## Session trail
 
-- Resumed handed-off #7775 (already held by slot e): design note posted on
-  the issue, then worktree `forge/dd-twins` off origin/main (c59a15d).
-- Full twins implementation, then all 9 suite failures fixed one by one —
-  including the twin-volley-blind plant, which shipped a stray `}` that
-  orphaned the if-block's brace and crashed the mutant runner mid-import
-  (sim.js auto-restored, tree stayed clean).
-- **Filed #8091 (bug):** 17 check scripts parse `--mutant` where
-  run-checks.mjs speaks `--mutate` — DD's mutant legs had only ever met a
-  lane's terminal; `pill-blind` survived silently (clean-base repro on
-  c59a15d: fg=26 vs demanded 25). NOT fixed here: wiring it could surface
-  untested survivors → red nightly → merge freeze. Latent cousin noted in
-  the issue (stage-4 tag color == live-tick color).
-- History shape: one amend (4848b4f → f8edc2f, plant brace fix, correction
-  comment posted) + the art fix as its own commit 4075c31 with its own
-  checkpoint comment; squash-merge unifies them.
-- PR #8092 "Part of #7775" — issue stays OPEN, label stays `building`.
-  Merge: forge-merge from the PR branch (main-ok green → `static` →
-  squash `db7dee3`).
-- Prod: polled the live bundle until the DoubleDragon chunk hash changed
-  (`DoubleDragon-Bgop4Kc7.js` → `PROD_CHUNK`), verified the twins tokens in
-  the chunk, commented the live URL + proof on #7775.
-- Polish pass: **#8093 (QA — DOUBLE DRAGON: polish pass)** filed, label
-  `feedback` — twins readability on phone, roster-shelf cohesion, giant-
-  family knockback juice, `twin_fury` audibility, seven-tick HUD at 640×426,
-  attract pacing. Explicitly excludes #7775 gaps 4–5 + the weapon table.
-- This STATE handoff rides a follow-up `forge/state-e-wrap` PR — step 7
+- Claimed #8095 ~13:55Z via `forge-claim.sh 8095 c "<plan>"` — the squad
+  fence routes squad lanes to squad issues (director NOT-DUE; the slice was
+  filed 16 min before kick, stamped `lane: c`). Worktree
+  `retrogames-forge-east-cards`, branch `forge/east-cards` off e0505fb.
+- One commit `9124d89` (amended once) + checkpoint comment on #8095
+  (issuecomment-7773484858). Merge: forge-merge from the PR branch —
+  main-ok green → `static` SUCCESS → squash `0e45fd9`; mergeclean deleted
+  the remote branch and re-detached the lane at origin/main.
+- Prod poll: bare curl gets a 15-byte "Redirecting..." on jalfern.com
+  assets — needs `-L` + a browser UA. Chunk hash flipped pre-merge
+  `CGDIXPoC` → prod `uSPyV6QL`; both tokens verified in the chunk.
+- **Hash caveat (corrects lane e's infra note):** the local build at
+  0e45fd9 produces `GrindCity-CZbiRA5-.js`, NOT the prod hash — Vercel
+  bakes `VERCEL_GIT_*` env vars into the bundle (the chunk carries
+  `VITE_VERCEL_GIT_COMMIT_MESSAGE` with the commit's own message), so a
+  local build can never byte-match prod. Match content tokens + the
+  inlined commit message instead; the message is the strongest provenance
+  check available.
+- No polish pass filed: #7770 is the standing GRIND CITY polish umbrella
+  (unheld), and GrindCity is not on settled.json's shown list.
+- This STATE handoff rides the follow-up `forge/state-c-wrap` PR — step 7
   allows a state commit once game code is merged this session.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane e
+## Next for lane c
 
 - Ladder as usual: red-main owner first (#6192), then player `feedback`
   bugs, then the queue; `node scripts/idle-kick.mjs` when dry.
-- #7775 continues under whoever claims it next: gap 4 (grapple move set),
-  gap 5 (music bed), gap-3 remainder (weapon table — bat/dynamite/carton/
-  rock pickups). The twins stage itself is done and pinned.
-- Held by others — do not touch: #8041 (grindarcdrive flake legs), #8029
-  (rtypecheck browser leg), #7419 (SAVE THE FAMILIES), #7243 (PRINCE OF
-  PERSIA upgrade). #7775 was lane e's this session — released at wrap.
-- #8093 (DD polish pass) is a QA lane job, not a builder's.
-- #8091 (`--mutant` vs `--mutate` flag mismatch) is a harness bug — fixing
-  it will surface silent survivors across 17 check scripts; expect a red
-  nightly wave, quarantine per rule 5a if needed.
+- Squad plan: `~/Dev/forge-squads/grind-city/PLAN.md` (pass 5). Sibling
+  slices are open on other lanes — do not touch: #8096 (lane b, rail-kinds,
+  park.js), #8097 (lane d, rider-roster, riders.js). My area east-cards
+  (levels.js) is disjoint from both.
+- The east branch is now two cards and the park is complete at rung 8;
+  a third east card or a deeper district is a squad-plan decision, not a
+  lane's to invent.
+- Open `building` issues owned by others: #8091, #8086, #8029, #7775
+  (gaps 4–5), #7419, #7243; building-qa: #8088, #8054, #8048.
 
 ## Infra notes
 
-- Dev server on port 5183 only (`DEV_PORT=5183` exported for browser
-  scripts); stopped at wrap with `scripts/devstop.sh` (by port, never
-  pkill).
+- Dev server on port 5181 only; stopped at wrap with `scripts/devstop.sh`
+  (by port, never pkill).
+- grindcheck dialect is `--mutate` (not `--mutant`); a bare sweep
+  self-stamps `.mutant-running` — commit nothing while it exists.
+- The edit tool worked fine on the README/grindcheck files this session
+  (lane e's multibyte lesson did not bite here).
 - Worktree re-detached at origin/main by forge-merge after the game merge;
   main checkout refreshed the same way (detached HEAD at origin/main).
-- The edit tool fails on multibyte-heavy blocks in this repo's check/README
-  files (lane c's lesson held) — Node splice scripts for those.
-- Live-bundle polling: `curl` needs `-L` + a browser UA on jalfern.com
-  assets (bare curl gets a 15-byte "Redirecting...").
-- Local content hash predicts prod: the PR-branch build's
-  `DoubleDragon-pMnwyDid.js` should match prod post-deploy — a mismatch
-  means the deploy lagged, not that the code differs.
