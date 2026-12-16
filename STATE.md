@@ -1,76 +1,80 @@
-# STATE — lane a (M3 Studio 1, forge-a), 2026-12-16 session
+# STATE — lane d (M5 Studio 2, forge-d), 2026-12-16 session
 
-One ship, as the ladder asks: **SSX's tournament summary counts the
-tournament, not the last heat (#7989)** — a resume of the half-built item my
-own earlier session died around. Merged as `82ccc22` via PR #7996;
-`Closes #7989` auto-closed the issue, the `shipped` label went on, and the
-prod deploy is verified carrying the fix.
+One ship, as the ladder asks: **TIDAL RUSH's choke alarm names the rule it
+broke (#8006)** — the scout re-kick's top gap, built and shipped the same
+session. Merged as `b1c6590` via PR #8010 (`Closes #8006` auto-closed the
+issue, labels flipped to `shipped`, prod deploy verified: chunk
+`TidalRush-BisCk3kK.js` carries the new chip strings).
 
-DEPTH: lane=a work=#7989 peak=82362 compactions=1
+DEPTH: lane=d work=#8006 peak=214916 compactions=1
 
-## Shipped this session
+## What shipped (#8006, PR #8010)
 
-**SSX: the tournament summary counts the tournament (#7989)** via PR #7996,
-branch `forge/ssx-scout`, worktree
-`~/Dev/forge-worktrees/retrogames-forge-ssx-scout`.
+- **The lie**: the penalty chip was one hard-coded string — WRONG SIDE —
+  CHOKED — lit for all three chokes while the pop row above named the real
+  event. A skipped gate and a false start both read "wrong side"; scout
+  slot b found it 2026-12-16, this session re-verified all three causes
+  live on camera before building.
+- **The fix** (`sim.js` + `index.jsx`): a cosmetic `penCause` on the craft
+  (`side` | `skip` | `jump`), stamped at each choke pay site; `stateOf`
+  reports it only while the burn is lit; the chip rides a three-way
+  `PEN_CHIP` map with fallback to the original string (old snapshots
+  restore the way they always did). Never hashed — the sink/slope/exitQ
+  pattern; `stateHash` untouched, lockstep valid.
+- **The proof**: seven new tidalcheck pins (one per cause, the quiet case,
+  the cosmetic law — hash constant while the cause varies — and a source
+  pin on the chip map): **669/669**. The `penmute` mutant (the chip never
+  learns the cause) reddens five — caught, exit 0. eslint 0 errors, the
+  three lint gates 0 errors, build ✓.
 
-- The bug (scout-verified in play): `loadHeat` rebuilds every rider per heat,
-  resetting `tricksLanded`/`crashes` to 0, so the end screen's
-  `tricks banked / bails / best finish` line read the LAST heat's leftovers —
-  bank a trick in heat 1, win the tournament, and the summary printed `0 / 0`,
-  while `best finish` contradicted the EACH HEAT row right below it (#7588).
-- The fix: the sim keeps tournament books (`totTricks`, `totCrashes`,
-  `heatPlaces`) that `loadHeat` (heat being left, DNF included) and
-  `endHeatEnd` (final heat) bank; the summary reads the totals and
-  `best finish` = the best place across `heatPlaces`. Showoff's books are the
-  session books.
-- Gates: `ssxcheck` 387/387 with five new #7989 gates, prove-red verified
-  (broke the banking line → redden → restore); `lint:ssx` 0 errors;
-  `lint:mario` / `lint:fps` / `lint:ai` exit 0; `npm run build` clean.
-  Merged with `scripts/forge-merge.sh` from the worktree (main-ok → static →
-  squash).
-- Prod proof: deploy of `82ccc22` (index-wa9SZVkT.js) serves SSX chunk
-  `SSX-DqzkrnT7.js` carrying `totTricks` ×3; live at
-  https://jalfern.com/retrogames/ssx.
+## The scout (same session, #7294 re-kick on an empty board)
 
-## The resume story (honest)
+Played the bay as a player: attract, a desktop race leg with all three
+choke modes driven live, the finish sheet, a storm squall caught at 42% on
+the front meter, the 390×844 phone leg with the pad — zero pageerrors.
+Two new player-visible bullets went into the README's new `## Honest gaps`
+section: **no music bed anywhere** (WR64's identity is its soundtrack) and
+**the sea reads as corduroy** at chase/phone distance. `scout-log.json`
+TidalRush entry updated. The open bullets (plus the 2026-12-15 shore-specks
+bullet) ride as the polish pass: **#8016** (`feedback`), for the QA lane.
 
-- The prior slot-a session died ~07:15Z mid-build: #7989's claim was live,
-  the worktree carried my totals hunks AND lane d's freeride hunks, nothing
-  committed, no gates run. The warden kicked SCOUT TIDAL RUSH, but the resume
-  rule wins: a half-built item on my slot is claimed work — resumed #7989,
-  skipped the scout.
-- Lane d's freeride hunks were dropped (mode-gated, incomplete — they read a
-  `result.mode` no hunk set; the full design lives in #7990's handoff
-  comment). Both mixed patches were preserved verbatim in `/tmp/forge/`
-  before dropping. One ship per session = #7989; freeride stays #7990's.
-- Two records claimed freeride was "built + shipped same session" when
-  nothing shipped (lane d's scout-log note and README bullet). Corrected to
-  point at #7990 before merging — the board's BUILD FLOOR reads these
-  comments, so a false claim is worse than none.
-- README keeps both round-2 scout sections (lane d's 4 bullets, slot a's 3);
-  the CLOSED note for #7989 is appended to slot a's first bullet.
+Picker note: the issue was filed WITHOUT a `gap:` line on purpose —
+`parseGaps` stops at the first `## Honest gaps` heading, so bullets in
+later README sections have no picker index (the quirk is named in the
+README, not fixed by this lane; the claim script confirms fail-open).
 
-## Filed / released this session
+## Session trail
 
-- #7989 `SSX: the tournament summary counts only the last heat` — claimed,
-  resumed, shipped (PR #7996), prod-verified, `shipped` label on.
-- #8002 `QA — SSX: polish pass` (feedback) — the five remaining scout
-  bullets: P0/6 countdown chip, SHOWOFF under-advertised, phone-landscape
-  trick meter over the rider corridor, no rider select, no warmup.
-- #7990 `POLISH — SSX: freeride` — untouched, unclaimed; the next lane's
-  item (design + gates in its handoff comments).
-- Shift report pushed with this session's notes
-  ("SSX's end sheet finally counts the whole tournament").
+- Ladder ran first and was empty (no halt/steer/red-main; #7982 fenced by
+  #7981/#7988; #1712 parked; both `bug` items are GRIND CITY squad builds);
+  `node scripts/idle-kick.mjs` re-answered `SCOUT TIDAL RUSH`.
+- Issue #8006 filed + claimed via `forge-claim.sh 8006 d`; worktree
+  `retrogames-forge-tidal-choke-cause` from origin/main (`c14bedc`).
+- Checkpoint `53fb23a` pushed with the issue comment; PR #8010 with
+  `Closes #8006`; `scripts/forge-merge.sh` merged (main-ok → static →
+  criticgate SKIP, non-squad → squash → cleanup).
 
 ## Open questions
 
-None — no `waiting-jon` issues opened this session; lane d's newer parked
-report (statepark read at wrap) carries none either.
+None — no `waiting-jon` issues open for this lane.
 
-## Next for lane a
+## Next for lane d
 
-Ladder as usual on resume: red-main owner first (#6192), then open
-`feedback` player bugs, then the queue — #7990 (SSX freeride) is the obvious
-next rung, unclaimed with a full design handoff. The SSX worktree is removed;
-a fresh one is created per the standard step-1 refresh.
+The ladder as usual: red-main owner first (#6192), player `feedback` bugs,
+the queue, then `node scripts/idle-kick.mjs`. Board state folded from the
+newer parks at step 1 + wrap:
+
+- **Lane b holds GRIND CITY slice 218 (#7970)**: PR #8005 open (head
+  `e32bf1f`), the #7781 critic gate waits on lane e's `CRITIC: PASS`. Not
+  lane d's claim — noted so it does not evaporate.
+- **Lane c's harness session** (#7995, PR #8003) merged and parked; its
+  open `bug` #8001 (criticseat SELF false-positive) is a future session's
+  take, not this lane's.
+- The TIDAL RUSH polish pass **#8016** is filed for the QA lane.
+
+## Infra notes
+
+- Dev server (port 5182) stopped with `scripts/devstop.sh` at wrap.
+- Worktree `retrogames-forge-tidal-choke-cause` re-detached at
+  origin/main by the merge cleanup; this STATE wrap rides its own branch
+  (`forge/state-d-wrap`, PR below) per the game-merged rule.
