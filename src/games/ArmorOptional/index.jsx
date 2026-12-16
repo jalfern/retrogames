@@ -171,13 +171,18 @@ const ArmorOptionalGame = () => {
                     if (audible) playSfx('clear')
                 } else if (e.t === 'gate') {
                     // the seal drops behind the knight — the yard is the whole
-                    // world now, and something in it is already awake
+                    // world now, and something in it is already awake. Slice 18:
+                    // the parity law — the cry names the cap (even acts: the
+                    // empty suit; odd acts: the keeper)
                     burst(e.x, e.y - 20, '#8890a8', 12, 1.0)
                     burst(e.x, e.y - 8, '#5a6270', 8, 0.8)
                     shake = Math.max(shake, 6)
                     flash = 3
                     rumble(240, 1)
-                    popups = [{ msg: 'THE KEEPER WAKES', ttl: 110, col: '#f04040' }]
+                    popups = [{
+                        msg: s.keeper && s.keeper.kind === 'husk' ? 'THE HUSK WAKES' : 'THE KEEPER WAKES',
+                        ttl: 110, col: '#f04040',
+                    }]
                     if (audible) playSfx('gate')
                 } else if (e.t === 'keeperhit') {
                     // one torch, one bite — stone chips off the shell
@@ -210,6 +215,32 @@ const ArmorOptionalGame = () => {
                     flash = 4
                     rumble(320, 1)
                     if (audible) playSfx('keeperdown')
+                } else if (e.t === 'huskhit') {
+                    // one torch, one bite (slice 18) — the empty suit takes it
+                    // like struck iron: plate shavings off a cavity with
+                    // nothing in it, and no cry inside to answer
+                    burst(e.x, e.y, '#7a8294', 6, 0.9)
+                    burst(e.x, e.y, '#3a4150', 4, 0.7)
+                    shake = Math.max(shake, 2)
+                    if (audible) playSfx('huskhit')
+                } else if (e.t === 'huskcharge') {
+                    // the release: the telegraph became motion — dust bursts
+                    // out from under the suit and the yard flinches
+                    burst(e.x, e.y - 2, '#8890a8', 10, 1.1)
+                    burst(e.x, e.y - 4, '#5a6272', 6, 0.8)
+                    shake = Math.max(shake, 5)
+                    rumble(220, 1)
+                    if (audible) playSfx('huskcharge')
+                } else if (e.t === 'huskdown') {
+                    // the empty suit goes down — nothing was ever inside, so
+                    // there is no fire to pay: iron hitting iron, one last
+                    // time (the finale pays the clear behind this)
+                    burst(e.x, e.y - 16, '#7a8294', 14, 1.2)
+                    burst(e.x, e.y - 12, '#3a4150', 8, 1.0)
+                    shake = Math.max(shake, 8)
+                    flash = 4
+                    rumble(300, 1)
+                    if (audible) playSfx('huskdown')
                 } else if (e.t === 'bonethrow') {
                     burst(e.x, e.y - 12, '#e8e0d0', 5, 0.7)
                     if (audible) playSfx('bonethrow')

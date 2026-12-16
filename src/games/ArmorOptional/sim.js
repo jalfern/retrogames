@@ -247,6 +247,32 @@ export const CFG = {
   SHRIKE_Y: 121,     // the crown band's base altitude
   SHRIKE_WHEEL: 6,   // the wheel's amplitude — ±6 px around the base (y ∈ 115-127)
   SHRIKE_WSTEP: 0.09,// the wheel's phase step (rad/tick) — pure, no RNG anywhere
+  // ---- slice 18: the husk — the second colossus (#7753 item 3) ----
+  // The parity law: even acts are capped by the husk, odd acts by the Gate
+  // Keeper (act 1 keeps its established first fight; loop 0 = act 1). The
+  // keeper denies SPACE — volleys land where the knight stood, the dodge is
+  // horizontal; the husk denies the LINE: it paces an authored beat, lowers
+  // its pauldrons, and CHARGES in a straight line at constant speed — the
+  // sealed yard leaves one escape, the jump. The charge speed never changes
+  // (enrage tightens the telegraph and the window, never the kinematic — the
+  // planner's law proves one arc family). The husk throws nothing: its fight
+  // is body-only, gs.bones stays empty through it.
+  HUSK_X: 1004,      // where the empty suit rises — the east end, authored
+  HUSK_HP: 6,        // six torch bites — one form, no shell/ember split
+  HUSK_SCORE: 1500,  // paid at the down (the keeper pays 1000 + 2000 across two)
+  HUSK_BEAT: { x0: 804, x1: 1004 }, // the pace beat — the west edge stands 60 px
+                                    // clear of the sealed gate: the knight at the
+                                    // gate is never inside the pace's body reach
+  HUSK_SPEED: 0.7,   // the pace — the keeper's 0.4, the ember's 0.65: closer
+  HUSK_PERIOD: 120,  // ticks of pace between charges
+  HUSK_WINDUP: 22,   // the pauldron-lowering telegraph — longer than the keeper's 18
+  HUSK_CHARGE: 2.8,  // the charge's constant speed — the one kinematic the law proves
+  HUSK_RECOVER: 34,  // the wall beat — the torch's window (the body's is spent)
+  HUSK_WALL_W: 756,  // the charge's west stop — 12 px clear of the sealed gate
+  HUSK_WALL_E: 1028, // …and east stop, clear of the far wall
+  HUSK_ENRAGE_HP: 3, // at three bites left the suit tightens…
+  HUSK_WINDUP_ENRAGED: 14, // …the telegraph shortens…
+  HUSK_RECOVER_ENRAGED: 22, // …and the window shrinks with it
 }
 
 // The fixed sequence — authored, never rolled (law 3). Ground segments with
@@ -855,7 +881,7 @@ function advanceShot(gs, t) {
   // colossus is substantial only while it paces, winds up or recovers; the
   // interstitial beats (rise, shatter, re-rise, down) are beyond the hand.
   const kp = gs.keeper
-  if (kp && (kp.state === 'pace' || kp.state === 'windup' || kp.state === 'recover')) {
+  if (kp && kp.kind !== 'husk' && (kp.state === 'pace' || kp.state === 'windup' || kp.state === 'recover')) {
     if (Math.abs(t.x - kp.x) < 13 && Math.abs(t.y - (kp.y - 16)) < 18) {
       kp.hp--
       gs.fx.push({ t: 'keeperhit', x: kp.x, y: kp.y - 16 })
@@ -873,6 +899,25 @@ function advanceShot(gs, t) {
           kp.stateT = 0
           gs.fx.push({ t: 'keeperdown', x: kp.x, y: kp.y })
         }
+      }
+      return 'spent'
+    }
+  }
+  // …or bites the husk (slice 18) and is spent — one torch, one bite, the
+  // same law for every kind. The empty suit is substantial while it paces,
+  // winds up or recovers (the charge is the knight's own dodge; the slumped
+  // wall beat is beyond the body's reach but not the hand's — the bite
+  // window stays the window).
+  if (kp && kp.kind === 'husk' && (kp.state === 'pace' || kp.state === 'windup' || kp.state === 'recover')) {
+    if (Math.abs(t.x - kp.x) < 13 && Math.abs(t.y - (kp.y - 16)) < 18) {
+      kp.hp--
+      gs.fx.push({ t: 'huskhit', x: kp.x, y: kp.y - 16 })
+      if (kp.hp <= 0) {
+        // the suit collapses — the true clear opens (the bonus rides it)
+        gs.score += CFG.HUSK_SCORE
+        kp.state = 'down'
+        kp.stateT = 0
+        gs.fx.push({ t: 'huskdown', x: kp.x, y: kp.y })
       }
       return 'spent'
     }
@@ -971,6 +1016,8 @@ function throwVolley(gs) {
 
 // The keeper's state as a number — stateHash mixes sim truth only.
 const KEEPER_STATE_CODES = { rise: 0, pace: 1, windup: 2, recover: 3, break: 4, revive: 5, down: 6 }
+// Slice 18: the husk's own alphabet — the charge has no keeper analogue.
+const HUSK_STATE_CODES = { rise: 0, pace: 1, windup: 2, charge: 3, recover: 4, down: 5 }
 const LEAP_STATE_CODES = { crouch: 0, leap: 1, recover: 2 } // slice 11: the bound's states
 
 function stepKeeper(gs) {
@@ -1025,6 +1072,89 @@ function stepKeeper(gs) {
   }
   // body contact — substantial only while it paces, winds up or recovers
   if (!k.dead && (kp.state === 'pace' || kp.state === 'windup' || kp.state === 'recover') &&
+      Math.abs(kp.x - k.x) < 12 && Math.abs(k.y - (kp.y - 8)) < 22) {
+    hurt(gs)
+  }
+}
+
+// ---- slice 18: the husk's yard ----
+// The second colossus: an empty suit of armour that denies the LINE instead of
+// space. It paces an authored beat, drops its pauldrons (the windup — the
+// telegraph, longer than the keeper's), then CHARGES in a straight line at
+// constant speed toward the knight's side — the direction solved at the
+// release (pure, law 3's shape: no roll, no rng spent). The charge sweeps the
+// sealed yard to its wall stop; the only escape is the jump (the planner's
+// charge law, Euler-exact against this file's own integrator). The husk
+// throws NOTHING — bones stay empty through its fight. The slumped wall beat
+// (recover) is beyond the body's reach — the contact set is pace/windup/
+// charge — but not beyond the hand: the bite set stays the keeper's (the
+// window is the window, one torch one bite). Enrage (hp ≤ 3) tightens the
+// telegraph and the window; the charge kinematic never changes.
+function stepHusk(gs) {
+  const kp = gs.keeper
+  const k = gs.k
+  kp.stateT++
+  const enraged = kp.hp <= CFG.HUSK_ENRAGE_HP
+  switch (kp.state) {
+    case 'rise':
+      if (kp.stateT >= CFG.RISE_TICKS) { kp.state = 'pace'; kp.stateT = 0; kp.chargeT = CFG.HUSK_WINDUP }
+      break
+    case 'pace':
+      kp.x += kp.speed * kp.dir
+      if (kp.x <= kp.beat.x0) { kp.x = kp.beat.x0; kp.dir = 1 }
+      if (kp.x >= kp.beat.x1) { kp.x = kp.beat.x1; kp.dir = -1 }
+      kp.chargeT--
+      if (kp.chargeT <= 0) { kp.state = 'windup'; kp.stateT = 0 }
+      break
+    case 'windup': {
+      const windup = enraged ? CFG.HUSK_WINDUP_ENRAGED : CFG.HUSK_WINDUP
+      if (kp.stateT >= windup) {
+        // the direction is solved at the release — toward the knight's side,
+        // pure: the same comparison the planner's law predicts with
+        kp.chargeDir = k.x >= kp.x ? 1 : -1
+        kp.state = 'charge'
+        kp.stateT = 0
+        gs.fx.push({ t: 'huskcharge', x: kp.x, y: kp.y })
+      }
+      break
+    }
+    case 'charge': {
+      kp.x += kp.chargeDir * CFG.HUSK_CHARGE
+      const wall = kp.chargeDir > 0 ? CFG.HUSK_WALL_E : CFG.HUSK_WALL_W
+      if ((kp.chargeDir > 0 && kp.x >= wall) || (kp.chargeDir < 0 && kp.x <= wall)) {
+        kp.x = wall
+        kp.state = 'recover'
+        kp.stateT = 0
+      }
+      break
+    }
+    case 'recover': {
+      const recover = enraged ? CFG.HUSK_RECOVER_ENRAGED : CFG.HUSK_RECOVER
+      if (kp.stateT >= recover) {
+        // the suit turns off the wall it hit and paces back into its beat
+        kp.dir = -kp.chargeDir
+        kp.state = 'pace'
+        kp.stateT = 0
+        kp.chargeT = CFG.HUSK_PERIOD
+      }
+      break
+    }
+    case 'down':
+      // the empty suit collapses — the true clear opens (the bonus rides it),
+      // exactly as the keeper's down does (law 4, untouched)
+      if (kp.stateT >= CFG.DOWN_TICKS) {
+        gs.score += CFG.CLEAR_SCORE
+        gs.bones = []
+        gs.phase = 'clear'
+        gs.phaseT = 0
+        gs.fx.push({ t: 'finale', x: kp.x, y: kp.y })
+      }
+      break
+  }
+  // body contact — the moving body is the weapon (pace/windup/charge); the
+  // slumped wall beat is spent (recover is out — the bite window is safe
+  // ground). Same ledger as everything else: hurt() strips the armor.
+  if (!k.dead && (kp.state === 'pace' || kp.state === 'windup' || kp.state === 'charge') &&
       Math.abs(kp.x - k.x) < 12 && Math.abs(k.y - (kp.y - 8)) < 22) {
     hurt(gs)
   }
@@ -1293,9 +1423,11 @@ export function step(gs, input = {}) {
     }
   }
 
-  // ---- slice 5: the keeper's yard ----
+  // ---- slice 5: the keeper's yard ---- (slice 18: the husk's yard too —
+  // the kind picks the state machine; the seal is the same law for both)
   if (gs.phase === 'boss') {
-    stepKeeper(gs)
+    if (gs.keeper.kind === 'husk') stepHusk(gs)
+    else stepKeeper(gs)
     stepBones(gs)
     // the gate is SEALED behind the knight — the yard is the whole world
     if (k.x < CFG.EXIT_X) k.x = CFG.EXIT_X
@@ -1345,10 +1477,21 @@ export function step(gs, input = {}) {
   if (k.x >= CFG.EXIT_X && gs.phase === 'play') {
     gs.phase = 'boss'
     gs.phaseT = 0
-    gs.keeper = {
-      form: 1, hp: CFG.KEEPER_HP, x: CFG.KEEPER_X, y: CFG.GROUND_Y, dir: -1,
-      beat: CFG.KEEPER_BEAT, speed: CFG.KEEPER_SPEED, period: CFG.VOLLEY_PERIOD,
-      state: 'rise', stateT: 0, volleyT: 0,
+    // slice 18: the parity law — even acts are capped by the husk, odd acts
+    // by the Gate Keeper (loop 0 = act 1: the first fight is the established
+    // one; the second act introduces the empty suit)
+    if (gs.loop % 2 === 1) {
+      gs.keeper = {
+        kind: 'husk', form: 1, hp: CFG.HUSK_HP, x: CFG.HUSK_X, y: CFG.GROUND_Y, dir: -1,
+        beat: CFG.HUSK_BEAT, speed: CFG.HUSK_SPEED, chargeT: 0, chargeDir: -1,
+        state: 'rise', stateT: 0,
+      }
+    } else {
+      gs.keeper = {
+        kind: 'keeper', form: 1, hp: CFG.KEEPER_HP, x: CFG.KEEPER_X, y: CFG.GROUND_Y, dir: -1,
+        beat: CFG.KEEPER_BEAT, speed: CFG.KEEPER_SPEED, period: CFG.VOLLEY_PERIOD,
+        state: 'rise', stateT: 0, volleyT: 0,
+      }
     }
     gs.fx.push({ t: 'gate', x: k.x, y: k.y })
   }
@@ -1383,10 +1526,16 @@ export function stateHash(gs) {
   for (const p of gs.pots) mix(p.alive ? 1 : 0)
   for (const ic of gs.icons) { mix(ICON_TYPES.indexOf(ic.type)); mix(ic.x); mix(ic.y) }
   for (const f of gs.fan) { mix(f.x); mix(f.y); mix(f.vx); mix(f.vy) }
-  // slice 5's truth: the keeper and the volley ride the hash
+  // slice 5's truth: the keeper and the volley ride the hash — slice 18: the
+  // KIND rides first (the husk's states are its own alphabet), and the
+  // committed charge direction is sim truth (the windup solved it against the
+  // knight's position; it is not derivable from the live state)
   const kp = gs.keeper
+  mix(kp ? (kp.kind === 'husk' ? 1 : 0) : -1)
   mix(kp ? kp.form : 0); mix(kp ? kp.hp : -1); mix(kp ? kp.x : -999)
-  mix(kp ? KEEPER_STATE_CODES[kp.state] : -1); mix(kp ? kp.stateT : 0)
+  mix(kp ? (kp.kind === 'husk' ? HUSK_STATE_CODES[kp.state] : KEEPER_STATE_CODES[kp.state]) : -1)
+  mix(kp ? kp.stateT : 0)
+  mix(kp && kp.kind === 'husk' ? kp.chargeDir : 0)
   for (const b of gs.bones) { mix(b.x); mix(b.y); mix(b.vx); mix(b.vy) }
   return h >>> 0
 }
@@ -1415,9 +1564,12 @@ export function publicState(gs) {
     fan: gs.fan.length,
     keeper: gs.keeper
       ? {
+          kind: gs.keeper.kind,
           form: gs.keeper.form,
           hp: gs.keeper.hp,
-          maxHp: gs.keeper.form === 1 ? CFG.KEEPER_HP : CFG.EMBER_HP,
+          maxHp: gs.keeper.kind === 'husk'
+            ? CFG.HUSK_HP
+            : gs.keeper.form === 1 ? CFG.KEEPER_HP : CFG.EMBER_HP,
           x: gs.keeper.x,
           state: gs.keeper.state,
         }

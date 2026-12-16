@@ -919,6 +919,8 @@ function paintTorch(ctx, t, camX) {
 function paintKeeper(ctx, gs, camX, tick) {
     const kp = gs.keeper
     if (!kp) return
+    // slice 18: the kind picks the colossus — the husk is its own drawing
+    if (kp.kind === 'husk') { paintHusk(ctx, gs, kp, camX); return }
     const sx = Math.round(kp.x - camX)
     const sy = CFG.GROUND_Y
     if (sx < -30 || sx > W + 30) return
@@ -1065,6 +1067,179 @@ function paintKeeper(ctx, gs, camX, tick) {
         if (ember) {
             ctx.globalAlpha = 0.12 + 0.05 * Math.sin(tick * 0.2)
             disc(ctx, sx, sy - 22, 22, fire)
+            ctx.globalAlpha = 1
+        }
+    }
+    ctx.restore()
+}
+
+// Slice 18: THE HUSK — the second colossus, and the only one that is EMPTY.
+// The keeper's family (the same masonry bulk, the same threat-red slit) but
+// colder, darker and set farther from the moon, because there is nothing
+// home: the torso is an open hollow of ink where a man should be, the
+// sleeves end in empty cuffs, and the helm slit stays DARK at pace —
+// nothing to light — GLARING the cast's threat red only through windup and
+// charge, when the suit is moving. The one silhouette in the cast that
+// LOWERS ITS HEAD: the charge runs head-down, pauldrons dropped, trailing
+// low dust. When it goes down there is no fire to pay — iron on iron, one
+// last time. Every pixel is integer ink; the scatter hashes (h1), never
+// Math.random (#7753 item 1's law).
+function paintHusk(ctx, gs, kp, camX) {
+    const sx = Math.round(kp.x - camX)
+    const sy = CFG.GROUND_Y
+    if (sx < -30 || sx > W + 30) return
+    const face = gs.k.x < kp.x ? -1 : 1
+    const plate = '#5a6272'   // colder and darker than the keeper's stone
+    const plateL = '#7a8294'
+    const plateD = '#3a4150'
+    const hollow = '#10131c'  // the cavity where a man should be
+    const eye = '#f04040'     // the cast's threat red — family language
+    const dust = '#8890a8'
+    const enraged = kp.hp <= CFG.HUSK_ENRAGE_HP
+
+    ctx.save()
+    // rise: the empty suit comes UP through the stone at the east end —
+    // clipped at the walkway, the keeper's rise law
+    if (kp.state === 'rise') {
+        const p = Math.min(1, kp.stateT / CFG.RISE_TICKS)
+        ctx.beginPath()
+        ctx.rect(sx - 24, sy - 48, 48, 48)
+        ctx.clip()
+        ctx.translate(0, (1 - p) * 48)
+    }
+    // windup: the suit tensors on its last ticks — a one-pixel tremor
+    // before the release (the keeper's break rattles the same way)
+    if (kp.state === 'windup' && kp.stateT % 2 === 0) ctx.translate(1, 0)
+
+    if (kp.state === 'down') {
+        // the empty suit collapses: a crumpled heap of plate, the helm
+        // tipped to one side, the slit dark at last — one last red pixel
+        // going out of it, and the scatter already on the stone
+        const fade = Math.max(0, 1 - kp.stateT / CFG.DOWN_TICKS)
+        ctx.globalAlpha = Math.max(0.2, fade)
+        ctx.fillStyle = plateD
+        ctx.fillRect(sx - 14, sy - 7, 28, 7)
+        ctx.fillStyle = plate
+        ctx.fillRect(sx - 12, sy - 10, 24, 4)
+        ctx.fillStyle = plateL
+        ctx.fillRect(sx - 12, sy - 10, 24, 1)
+        // the hollow, spilled open where the chest was
+        ctx.fillStyle = hollow
+        ctx.fillRect(sx - 6, sy - 6, 12, 4)
+        // scattered shards — deterministic, the integer-ink law
+        for (let i = 0; i < 5; i++) {
+            ctx.fillStyle = i % 2 ? plate : plateD
+            ctx.fillRect(sx - 18 + Math.round(h1(i * 31 + 7) * 36), sy - 3 - Math.round(h1(i * 17 + 3) * 5), 2, 2)
+        }
+        // the helm, tipped aside
+        ctx.fillStyle = plate
+        ctx.fillRect(sx + face * 13, sy - 8, 9, 8)
+        ctx.fillStyle = plateD
+        ctx.fillRect(sx + face * 13, sy - 8, 9, 2)
+        ctx.fillStyle = hollow
+        ctx.fillRect(sx + face * 13 + 2, sy - 5, 5, 2)
+        if (fade > 0.4) {
+            ctx.fillStyle = eye
+            ctx.globalAlpha = (fade - 0.4) * 1.4
+            ctx.fillRect(sx + face * 13 + 3, sy - 5, 2, 1)
+        }
+        ctx.globalAlpha = 1
+        ctx.restore()
+        return
+    }
+
+    // the settled pose laws: the pauldrons DROP through windup and stay
+    // dropped through charge and recover (only the pace raises them again);
+    // the head-lowering law — the charge runs head-down, the wall beat
+    // hangs lower still, the windup bows first
+    const pauldron = kp.state === 'pace' || kp.state === 'rise' ? 0 : 3
+    const charge = kp.state === 'charge'
+    const recover = kp.state === 'recover'
+    const windup = kp.state === 'windup'
+    const headDrop = charge ? 3 : recover ? 4 : windup ? 2 : 0
+    const lean = charge ? kp.chargeDir * 2 : 0
+
+    const bob = kp.state === 'pace' ? ((kp.stateT >> 3) % 2) : 0 // heavier step than the keeper's
+    const step = kp.state === 'pace' ? ((kp.stateT >> 3) % 2 ? 1 : -1) : 0
+
+    // ---- legs (sy-13 .. sy) — the empty greaves, cuffs open at the ankle ----
+    ctx.fillStyle = plateD
+    ctx.fillRect(sx - 8 + step, sy - 13 + bob, 6, 13 - bob)
+    ctx.fillRect(sx + 2 - step, sy - 13 + bob, 6, 13 - bob)
+    ctx.fillStyle = hollow
+    ctx.fillRect(sx - 8 + step, sy - 1, 6, 1)
+    ctx.fillRect(sx + 2 - step, sy - 1, 6, 1)
+
+    // ---- torso (sy-31 .. sy-13): the open cuirass — the hollow where a
+    // man should be, framed by the suit's own plates ----
+    ctx.fillStyle = plate
+    ctx.fillRect(sx - 10 + lean, sy - 31 + bob, 20, 18)
+    ctx.fillStyle = plateL
+    ctx.fillRect(sx - 10 + lean, sy - 31 + bob, 20, 2)
+    ctx.fillStyle = hollow
+    ctx.fillRect(sx - 6 + lean, sy - 28 + bob, 12, 13)
+    ctx.fillStyle = plateD
+    ctx.fillRect(sx - 7 + lean, sy - 28 + bob, 1, 13)
+    ctx.fillRect(sx + 6 + lean, sy - 28 + bob, 1, 13)
+    ctx.fillRect(sx - 6 + lean, sy - 16 + bob, 12, 1)
+
+    // ---- shoulders: the pauldrons, dropping through windup ----
+    const py = sy - 33 + bob + pauldron
+    ctx.fillStyle = plateL
+    ctx.fillRect(sx - 14 + lean, py, 8, 6)
+    ctx.fillRect(sx + 6 + lean, py, 8, 6)
+    ctx.fillStyle = plateD
+    ctx.fillRect(sx - 14 + lean, py + 5, 8, 1)
+    ctx.fillRect(sx + 6 + lean, py + 5, 8, 1)
+
+    // ---- arms: empty sleeves; the cuffs are open (nothing in them) ----
+    const ax = charge ? -kp.chargeDir * 2 : lean // pinned back along the body in the charge
+    const ay = sy - 27 + bob + (charge ? 1 : pauldron)
+    ctx.fillStyle = plate
+    ctx.fillRect(sx - 14 + ax, ay, 4, charge ? 11 : 12)
+    ctx.fillRect(sx + 10 + ax, ay, 4, charge ? 11 : 12)
+    ctx.fillStyle = hollow
+    ctx.fillRect(sx - 14 + ax, ay + (charge ? 10 : 11), 4, 1)
+    ctx.fillRect(sx + 10 + ax, ay + (charge ? 10 : 11), 4, 1)
+
+    // ---- head (sy-43 .. sy-33): the helm with the slit ----
+    const hx = sx + lean + (charge ? kp.chargeDir : 0)
+    const hy = sy - 43 + bob + headDrop
+    ctx.fillStyle = plate
+    ctx.fillRect(hx - 5, hy, 10, 10)
+    ctx.fillStyle = plateL
+    ctx.fillRect(hx - 5, hy, 10, 2)
+    ctx.fillStyle = plateD
+    ctx.fillRect(hx - 5, hy + 4, 10, 1) // the brow ridge
+    // the slit: DARK at pace and rise — nothing home to light it; GLARING
+    // through windup (the ramp brightens into the release), through the
+    // charge (full glare), and through the wall beat (cooling back to dark)
+    const ex = hx + face * 2
+    if (windup || charge || recover) {
+        ctx.fillStyle = eye
+        ctx.fillRect(ex - 3, hy + 6, 2, 2)
+        ctx.fillRect(ex + 1, hy + 6, 2, 2)
+        const wu = enraged ? CFG.HUSK_WINDUP_ENRAGED : CFG.HUSK_WINDUP
+        const glow = charge ? 0.3
+            : windup ? 0.16 + 0.16 * Math.min(1, kp.stateT / wu)
+            : 0.1 // the wall beat: cooling
+        ctx.globalAlpha = glow
+        disc(ctx, ex, hy + 7, charge ? 6 : 5, eye)
+        ctx.globalAlpha = 1
+    } else {
+        ctx.fillStyle = hollow
+        ctx.fillRect(ex - 3, hy + 6, 2, 2)
+        ctx.fillRect(ex + 1, hy + 6, 2, 2)
+    }
+
+    // ---- the charge's dust trail: low, behind the body, deterministic ----
+    if (charge) {
+        for (let i = 0; i < 4; i++) {
+            const a = 0.5 - i * 0.11
+            if (a <= 0) continue
+            ctx.globalAlpha = a
+            ctx.fillStyle = i % 2 ? dust : plate
+            ctx.fillRect(sx - kp.chargeDir * (7 + i * 6), sy - 2 - (i % 2) * 3, i > 2 ? 2 : 3, 2)
             ctx.globalAlpha = 1
         }
     }
@@ -1403,17 +1578,20 @@ export function paintHud(ctx, gs, top) {
 
     // slice 5: the keeper's own readout — the colossus gets its bar, under
     // the score, top center, and only while the fight is live (the
-    // corner-clearance law #2899: the HUD never covers the fight)
+    // corner-clearance law #2899: the HUD never covers the fight).
+    // Slice 18: the husk joins the readout — one form, six bites, and the
+    // bar carries the suit's own red (the empty family's threat color).
     if (gs.phase === 'boss' && gs.keeper) {
         const kp = gs.keeper
-        const name = kp.form === 1 ? 'THE GATE KEEPER' : 'THE EMBER WITHIN'
+        const husk = kp.kind === 'husk'
+        const name = husk ? 'THE HUSK' : kp.form === 1 ? 'THE GATE KEEPER' : 'THE EMBER WITHIN'
         const nw = textWidth(name, 1)
         drawText(ctx, name, (W - nw) / 2 + 1, 15, 1, '#0a0a18')
-        drawText(ctx, name, (W - nw) / 2, 14, 1, kp.form === 1 ? '#c8d0f0' : '#f8d048')
-        const maxHp = kp.form === 1 ? CFG.KEEPER_HP : CFG.EMBER_HP
+        drawText(ctx, name, (W - nw) / 2, 14, 1, husk ? '#f04040' : kp.form === 1 ? '#c8d0f0' : '#f8d048')
+        const maxHp = husk ? CFG.HUSK_HP : kp.form === 1 ? CFG.KEEPER_HP : CFG.EMBER_HP
         const pw = maxHp * 6 - 2
         for (let i = 0; i < maxHp; i++) {
-            ctx.fillStyle = i < kp.hp ? (kp.form === 1 ? '#c0c8d8' : '#f08020') : '#2a2a48'
+            ctx.fillStyle = i < kp.hp ? (husk ? '#e04848' : kp.form === 1 ? '#c0c8d8' : '#f08020') : '#2a2a48'
             ctx.fillRect((W - pw) / 2 + i * 6, 22, 4, 3)
         }
     }

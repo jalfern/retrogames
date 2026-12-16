@@ -32,15 +32,26 @@
   act's quickened march — the sky keeps pace with the rampart even while its
   altitude keeps its own clock. The eye is the cast's threat red, lit through
   the wheel: family language, but the silhouette is the only one that hangs.
+- **The husk (slice 18):** the second colossus, and the only one that is
+  EMPTY — the keeper's family (the same masonry bulk, the same threat-red
+  slit) but colder, darker and set farther from the moon, because there is
+  nothing home: an open hollow of ink where the chest should be, sleeves
+  that end in empty cuffs, and a helm slit that stays DARK at pace —
+  nothing to light — GLARING the cast's threat red only through windup and
+  charge, when the suit is moving. It is the one silhouette in the cast
+  that LOWERS ITS HEAD: the charge runs head-down with the pauldrons
+  dropped, trailing low dust, and the wall beat hangs lower still. When it
+  goes down there is no fire to pay — iron on iron, one last time.
 - **Must not look like:** CAPSULE CHAIN and CRATER HOP — the nearest shelf
   neighbours, small faceless figures adrift on a navy field. Ours is one named
   knight in profile, one saturated heraldic accent, cloth that obeys physics,
   and a torch flame as light source.
-- **Ours:** the knight, the rampart, the keeper, the bound and the shrike are
-  invented here; the bare state is a tunic-clad man, not a borrowed hero.
-  The cast is named in the narrator's voice (#7753 item 5): **SIR ORRIC** the
-  knight, **THE SENTRIES** the spikers' collective (the needle, the bound, the
-  shrike), the keeper by his two forms (THE GATE KEEPER / THE EMBER WITHIN).
+- **Ours:** the knight, the rampart, the keeper, the husk, the bound and the
+  shrike are invented here; the bare state is a tunic-clad man, not a borrowed
+  hero. The cast is named in the narrator's voice (#7753 item 5): **SIR ORRIC**
+  the knight, **THE SENTRIES** the spikers' collective (the needle, the bound,
+  the shrike), the keeper by his two forms (THE GATE KEEPER / THE EMBER WITHIN),
+  and the empty suit that caps the even acts (THE HUSK, slice 18).
   The knight never names himself — his one cry, the strip's 'MY PLATES!', is
   first person, and the act banners already carried the sentries' name.
 
@@ -143,7 +154,15 @@ at jump apex and the walkway beneath stays safe ground. It wheels on a pure
 cycle — no RNG anywhere — on its own clock that never scales with the march,
 and only a jump-throw or a platform-throw can bite it: the kill is the climb.
 The bar is re-calibrated to RUN 23000 — the same sixteen acts, measured: the
-sky threads, or the bar goes red.
+sky threads, or the bar goes red. Slice 18 adds **the husk** (#7753 item 3):
+the second colossus, the parity law's even-act cap — cross the gate in an
+even act and the EMPTY suit rises at the east end instead of the keeper. It
+paces an authored beat, lowers its pauldrons and GLARES its slit through the
+windup, and charges in a straight line at constant speed to the wall stop —
+the whole fight is one dodge: the jump. Six torch bites, one form, no
+shell/ember split; at three bites left the suit tightens — the telegraph and
+the window both shrink, the charge kinematic never changes. It throws
+NOTHING: bones stay empty through its fight.
 
 ## Engine
 
@@ -487,6 +506,34 @@ sky threads, or the bar goes red.
   phase completing at 22601 — the window's old edge landed inside the
   sixteenth clear), and the bar is re-calibrated: the same sixteen acts,
   measured contact-aware, zero hits, ledger untouched.
+- Slice 18's laws, on top — **the second colossus: THE HUSK** (#7753 item 3).
+  The parity law: even acts are capped by the husk (loop 0 = act 1 is the
+  established keeper fight; the empty suit joins from act 2), odd acts by the
+  Gate Keeper — one gate law, two caps. The husk is ONE form, six torch bites
+  (HUSK_HP 6, HUSK_SCORE 1500 paid at the down — the keeper pays 1000 + 2000
+  across two forms), and its alphabet is its own: rise → pace → windup →
+  charge → recover, plus down (its own state codes; `stateHash` mixes the kind
+  FIRST, then the state code and the charge direction). The pace is an
+  authored beat (x 804–1004 at speed 0.7 — closer than the keeper's 0.4), and
+  the charge clock runs on HUSK_PERIOD 120 ticks of pace between charges. The
+  windup is the pauldron-lowering telegraph (HUSK_WINDUP 22 — longer than the
+  keeper's 18), and the direction is SOLVED AT THE RELEASE: toward the
+  knight's side, pure — the same comparison the planner's law predicts with.
+  The charge is the one kinematic the law proves: constant speed (HUSK_CHARGE
+  2.8 px/tick) in a straight line to the wall stop (HUSK_WALL_W 756 /
+  HUSK_WALL_E 1028 — clear of the sealed gate and the far wall); the only
+  escape is the jump. The wall beat (HUSK_RECOVER 34) is beyond the body's
+  reach — the contact set is pace/windup/charge, the keeper's own — but not
+  beyond the hand: the bite set stays the keeper's (one torch, one bite).
+  Enrage (hp ≤ 3) tightens the telegraph (14) and the window (22); the charge
+  kinematic never changes. The husk throws NOTHING — bones stay empty through
+  its fight, and the down opens the true clear exactly as the keeper's does
+  (law 4, untouched). The fight is measured SHORTER than the keeper's (600
+  ticks vs 685 — the charge rhythm bites faster than the volley's), so the
+  eight husk acts compress the run by 680 ticks: act 17's clear moved from
+  23883 to 23202 — RUN 23000 passes untouched, the same sixteen acts, zero
+  hits, ledger untouched. The proof is the proof: the charge threads, or the
+  bar goes red.
 - `planner.js` — the autopilot: defence first (jump spikers inside 34 px, pit
   lips 14 px ahead), score with the torch inside the arc's descent window
   (56–96 px out). It drives the attract demo AND is armorcheck's no-hit bar.
@@ -509,7 +556,19 @@ sky threads, or the bar goes red.
   Slice 17 adds **the sky hold**: a spiker-triggered jump whose apex rides
   through a live shrike's corridor does not go — the arc is solved against the
   shrike's own clock, Euler-exact (`jumpCrossesShrike`); pit jumps never ask,
-  being position-triggered and tier-invariant.
+  being position-triggered and tier-invariant. Slice 18 adds **the charge
+  law**: `planHusk` is the keeper's vocabulary minus the bones (the husk
+  throws nothing — there is no landing to sense), and `huskChargeCleared`
+  forward-simulates the jump's arc against the husk's charge line — constant
+  speed to the wall stop, the stop ending the charge — and fires on the
+  FIRST tick whose arc carries the knight over the body band through the
+  ENTIRE overlap window (the shrike's hold law is the same prediction run
+  backwards). The arc is PURE VERTICAL — the law's pad drops the march's
+  default eastward walk, because the sim predicts a constant-x knight (the
+  drift once cost a hit per fight — the arc met the husk three px late on
+  the descent). The charge speed never changes (enrage tightens the
+  telegraph and the window, never the kinematic), so one arc family proves
+  every charge.
 - `art.js` — the look: 256×224 pixel ink (fillRect + pixel discs only), our
   own 3×5 HUD font, the knight drawn from the feet up (plated vs. the red
   tunic — the peel is legible at a glance), the signature collapse (#7505:
@@ -536,6 +595,14 @@ sky threads, or the bar goes red.
   wind-up beats, the arrowhead in the air with the spring legs trailing and
   the spikes streamed back along the arc, and the squash of the landing beat
   with the eye DIMMED (the torch's window, drawn as the vulnerability it is).
+  Slice 18 paints the husk: the empty suit in its authored states — the rise
+  through the stone at the east end, the DARK slit at pace (nothing home to
+  light it), the pauldron-lowering windup with the slit GLARING and a
+  one-pixel tremor, the head-down charge with its low deterministic dust
+  trail, the slumped wall beat cooling back to dark, and the collapse: a
+  crumpled heap of plate, the helm tipped aside, the last red pixel going out
+  — plus the husk's HP bar under the score (one form, six bites, the suit's
+  own red).
 - `sounds.js` — SFX recipes walked by the shell through `AudioController`
   (synthesized at runtime, nothing before the first gesture). Slice 2 adds the
   bell's ring (a struck bronze partial pair), the grab's rise, and the
@@ -546,6 +613,10 @@ sky threads, or the bar goes red.
   clack and crack. Slice 11 adds the bound's three beats: the coil's wind
   (a low ratchet click), the bound's rise (a short heavy sweep over the
   launch), and the landing's thud — the heaviest footfall on the rampart.
+  Slice 18 adds the husk's voices: struck IRON, not stone — the hollow plate
+  ring of a bite (a fifth above the keeper's chip, nothing inside to absorb
+  it), the charge's grinding sweep under the dust, and the fall: iron hitting
+  iron one last time, the only colossus whose fall carries no fire.
 - `attract.js` — the one-message-at-a-time cycling copy.
 
 Juice (particles, shake, flash, popups — including the strip cry "MY PLATES!"
@@ -557,7 +628,7 @@ authored, the bell's contents are seeded, and seed + pads always agree.
 ## Verify
 
 ```bash
-npm run armorcheck        # 143 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 194 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -619,7 +690,43 @@ npm run armorcheck        # 143 laws in plain Node: the economy, the torch arc,
                           # contact-aware thread floor at each new march (minDy
                           # 33.8 — the gate leaper's crouch), and the zero-hit
                           # bars spanning the ramp at each new cap (sixteen acts
-                          # at RUN 22500, act 18 at ×2.02, acts 19-20 at ×2.08)
+                          # at RUN 23000 — re-calibrated for the sky, then
+                          # passing untouched under the husk's compression —
+                          # act 18 at ×2.02, acts 19-20 at ×2.08) — plus the
+                          # slice-17 laws: the sky joins one per act from act 2
+                          # (authored bands, seed-independent), the wheel as
+                          # pure phase (hash-for-hash, the seed unspent), the
+                          # crown band taking the apex (strip, not shield), the
+                          # walkway as safe ground (the sky takes the jump, not
+                          # the march), the shrike spending like the needle (the
+                          # sky pays 350), the ground throw peaking below the
+                          # band, the hold law, the yard hold — the colossus
+                          # stills the rampart — and the hash covering the
+                          # shrike — plus the slice-18 laws: the parity law
+                          # (act 1 the keeper, act 2 the husk, alternating —
+                          # authored, never rolled), the husk rising authored at
+                          # the east end (six bites), the rise insubstantial,
+                          # the 22-tick windup as the telegraph, the charge a
+                          # constant 2.8 px/tick line solved toward the knight
+                          # (west when he stands west, east when he stands
+                          # east), the fight spending no randomness (the seed
+                          # stream untouched), the husk throwing NOTHING (the
+                          # pattern is body-only), the planner winning it
+                          # zero-hit, the charge lethal without the jump law
+                          # (the jump IS the dodge — edge-keyed, once per
+                          # charge, the arc clearing the body band on every
+                          # overlap tick), the torch biting the pace body (one
+                          # torch, one bite), the slumped suit still biting
+                          # (the recover is the torch window), the charge
+                          # taking no bite, the last bite dropping the suit
+                          # (1500 paid, the collapse opens), the husk's down
+                          # paying the clear, the enrage deltas (the telegraph
+                          # 22 → 14, the window → 22, the unhuraged running
+                          # its 22), the pace and charge bodies as weapons
+                          # (contact strips the armor), the spent recover body,
+                          # the hash covering the husk, and the public state
+                          # carrying the kind — the HUD reads the second
+                          # colossus
 npm run lint:armoroptional
 ```
 
@@ -654,9 +761,11 @@ npm run lint:armoroptional
   and the probes must prove the tail's exact march. Then re-probe
   contact-aware at that march, ground thread included, and author its own
   table per the slice-4 law.
-- **One stage, one boss** — the Keeper's Yard caps every act with the same
-  fight (the two forms scale in HP and pace, not in pattern); no second boss,
-  no bonus stage, no hidden passages.
+- **One stage, two colossi** — slice 18 gave the second boss its seat: odd
+  acts the Gate Keeper, even acts the empty suit (the parity law). But both
+  cap the SAME yard — same gate, same stone, same clear; the colossi scale in
+  HP and bite economy, not in arena. The bonus stage is still owed: the
+  original gives every stage its own ground, and ours is one yard for all.
 - **Four kinds deep** — the needle (ground and ledge), the bound, the shrike
   and the keeper. The shrike (#7753 item 2) took the sky's seat — the bells
   gave the platforms a reason to exist, the watches put them to work, the
