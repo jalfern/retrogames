@@ -1871,5 +1871,194 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     }
 }
 
+// ---- 13b. the fury at three hearts: the vizier's second phase of #8189 -----
+{
+    const THRONE = 11
+
+    // the trigger itself, choreographed: Jaffar stands at 4 hearts with a
+    // blade in the air (windT at the top of the fuse), the prince's cut
+    // lands mid-swing. strikeHits resolves before stepGuard in the same tick,
+    // so the phase flip cancels the committed blade before it can rule
+    // anything — the prince stands unharmed where the swing was heading.
+    {
+        const g = makeGame(THRONE)
+        const gd = g.guards.find((q) => q.boss)
+        gd.hp = 4
+        gd.state = 'wind'
+        gd.facing = -1                       // the prince stands to his left
+        gd.windT = CFG.JAFFAR_WIND           // full fuse — the blade is in the air
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        clearEv(g)
+        let phaseAt = -1, phaseCount = 0
+        for (let i = 0; i < 40 && phaseAt < 0; i++) {
+            step(g, i === 0 ? { strike: true } : {})
+            phaseCount += g.events.filter((e) => e.type === 'jaffarPhase2').length
+            if (gd.phase2 && phaseAt < 0) phaseAt = i
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('the third cut flips the phase — once', phaseAt >= 0 && phaseCount === 1,
+            `phaseAt=${phaseAt} count=${phaseCount}`)
+        ok('the flip lands at three hearts, exactly', gd.hp === CFG.JAFFAR_PHASE2_HP && CFG.JAFFAR_PHASE2_HP === 3)
+        ok('the phase cancels the blade in the air', gd.state === 'rage' && gd.windT === 0,
+            `state=${gd.state} windT=${gd.windT}`)
+        ok('the beat is full — twenty ticks, one spent on the trigger tick',
+            gd.rageT === CFG.RAGE_BEAT - 1 && CFG.RAGE_BEAT === 20, `rageT=${gd.rageT}`)
+        ok('the prince is untouched by the cancelled swing', g.p.hp === CFG.startHP, `hp=${g.p.hp}`)
+        ok('the numbers swap with the fury — short fuse, short cool, quick pace',
+            gd.windMax === CFG.JAFFAR2_WIND && CFG.JAFFAR2_WIND === 9 &&
+            gd.hit0 === CFG.JAFFAR2_HIT0 && CFG.JAFFAR2_HIT0 === 4 &&
+            gd.hit1 === CFG.JAFFAR2_HIT1 && CFG.JAFFAR2_HIT1 === 9 &&
+            gd.coolMax === CFG.JAFFAR2_COOL && CFG.JAFFAR2_COOL === 16 &&
+            gd.walk === CFG.JAFFAR2_WALK && CFG.JAFFAR2_WALK === 2.3)
+        // the window keeps its shape on the shorter fuse: five ticks, inside
+        // the swing (4..9 on a 9-tick fuse — the guard's own tail, adapted)
+        const windowTicks = (w, h0, h1) => {
+            let n = 0
+            for (let wT = w; wT > 0; wT--) if (wT <= w - h0 && wT >= w - h1) n++
+            return n
+        }
+        ok('the fury\'s window is still five ticks — 4/9 on the short fuse',
+            windowTicks(gd.windMax, gd.hit0, gd.hit1) === 5 &&
+            gd.windMax - gd.hit0 > 0 && gd.windMax - gd.hit0 < gd.windMax)
+        ok('the beat is harmless — the vizier stands tall, he does not swing',
+            gd.state === 'rage' && gd.hurtT >= 0)
+    }
+
+    // the beat ends into the etiquette: one tick of remaining rageT wakes him
+    // the way any cool's end does — sight answers 'alert'
+    {
+        const g = makeGame(THRONE)
+        const gd = g.guards.find((q) => q.boss)
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.facing = 1
+        gd.state = 'rage'
+        gd.rageT = 1
+        clearEv(g)
+        step(g, {})
+        ok('the beat ends on etiquette — sight wakes the furious vizier',
+            gd.state === 'alert', `state=${gd.state}`)
+    }
+
+    // one phase per fight: at two hearts and one, the cut lands and the duel
+    // simply continues — no second flip
+    {
+        const g = makeGame(THRONE)
+        const gd = g.guards.find((q) => q.boss)
+        gd.hp = CFG.JAFFAR_PHASE2_HP         // as if the fury already fired
+        gd.phase2 = true
+        gd.state = 'idle'
+        gd.windMax = CFG.JAFFAR2_WIND
+        let strikeCD = 0, phases = 0
+        for (let i = 0; i < 600 && gd.hp > 1; i++) {
+            const inp = {}
+            if (strikeCD > 0) strikeCD--
+            const dx = gd.x - g.p.x
+            if (Math.abs(dx) <= CFG.STRIKE_REACH - 4 && strikeCD === 0) { inp.strike = true; strikeCD = 30 }
+            else if (Math.abs(dx) > 30) inp.right = dx > 0
+            step(g, inp)
+            phases += g.events.filter((e) => e.type === 'jaffarPhase2').length
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('the fury fires once — two hearts bring no second flip', phases === 0 && gd.hp <= 2,
+            `phases=${phases} hp=${gd.hp}`)
+    }
+
+    // the post guards never phase: the fury is the vizier's
+    {
+        const g = makeGame(2)
+        const gd = g.guards.find((q) => !q.dead)
+        gd.hp = 3
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = gd.x > g.p.x ? 1 : -1
+        let strikeCD = 0, phases = 0
+        for (let i = 0; i < 60 && gd.hp > 2; i++) {
+            const inp = {}
+            if (strikeCD > 0) strikeCD--
+            const dx = gd.x - g.p.x
+            if (Math.abs(dx) <= CFG.STRIKE_REACH - 4 && strikeCD === 0) { inp.strike = true; strikeCD = 30 }
+            else if (Math.abs(dx) > 30) inp.right = dx > 0
+            step(g, inp)
+            phases += g.events.filter((e) => e.type === 'jaffarPhase2').length
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('a guard cut to two hearts never phases', gd.hp === 2 && phases === 0 && gd.phase2 === false,
+            `hp=${gd.hp} phases=${phases}`)
+        ok('the guard keeps the post\'s own numbers after the cut',
+            gd.windMax === CFG.GUARD_WIND, `windMax=${gd.windMax}`)
+    }
+
+    // the whole duel under the fury: the scripted hand, now counted — exactly
+    // one flip, at three hearts, and the duel still ends at full health
+    {
+        const g = makeGame(THRONE)
+        const gd = g.guards.find((q) => q.boss)
+        g.p.x = gd.x - 30
+        g.p.y = gd.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        let strikeCD = 0
+        let vizierDown = false, phases = 0, hpAtPhase = -1
+        for (let i = 0; i < 3000 && !vizierDown; i++) {
+            const p = g.p
+            const inp = {}
+            if (strikeCD > 0) strikeCD--
+            const dx = gd.x - p.x
+            const adx = Math.abs(dx)
+            if (gd.state === 'wind') {
+                inp.up = true                                   // parry the telegraph
+            } else if (gd.state === 'stunned') {
+                if (strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4 &&
+                    gd.stunT >= CFG.STRIKE_DUR + 1 - gd.hit0) {
+                    inp.strike = true                           // riposte the stun
+                    strikeCD = 30
+                } else if (adx > 30) {
+                    inp.right = dx > 0                           // the reel runs; close it
+                }
+            } else if (adx > CFG.GUARD_REACH - 10) {
+                inp.right = dx > 0                               // stand just outside trigger
+            }
+            step(g, inp)
+            for (const e of g.events) {
+                if (e.type === 'guardDown') vizierDown = true
+                if (e.type === 'jaffarPhase2') { phases++; hpAtPhase = gd.hp }
+            }
+            g.events.length = 0
+            if (g.status !== 'play') break
+        }
+        ok('the full duel carries exactly one fury — at three hearts',
+            vizierDown && phases === 1 && hpAtPhase === CFG.JAFFAR_PHASE2_HP,
+            `down=${vizierDown} phases=${phases} hpAtPhase=${hpAtPhase}`)
+        ok('the fury costs the duel nothing — it still ends at full health',
+            g.p.hp === CFG.startHP && gd.dead && gd.hp === 0, `hp=${g.p.hp} gdHp=${gd.hp}`)
+    }
+
+    // the hash sees the fury — the harness can watch the phase from outside
+    {
+        const g = makeGame(THRONE)
+        const gd = g.guards.find((q) => q.boss)
+        const h0 = stateHash(g)
+        gd.phase2 = true
+        gd.rageT = CFG.RAGE_BEAT
+        gd.state = 'rage'
+        ok('the hash moves when the fury fires', stateHash(g) !== h0)
+        const h1 = stateHash(g)
+        gd.rageT = CFG.RAGE_BEAT - 1
+        ok('the hash moves as the beat drains', stateHash(g) !== h1)
+    }
+}
+
 console.log(`\npopexcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
