@@ -224,22 +224,27 @@ const groundTex = () => texFrom(1024, 1024, (x, w) => {
     x.scale(w / 512, w / 512)
     const u = 512
     // Base — loam that reads as fields from the air, not a flat fill.
+    // Albedo carries the dawn: the 15° key only grazes an up-facing plane
+    // (~26% N·L), so ambient does the lighting — the palette is lifted and
+    // value-widened here or the fields render as one dark olive carpet.
     const base = x.createLinearGradient(0, 0, 0, u)
-    base.addColorStop(0, '#556b39')
-    base.addColorStop(0.5, '#5d713f')
-    base.addColorStop(1, '#4c5c32')
+    base.addColorStop(0, '#6d874e')
+    base.addColorStop(0.5, '#79935a')
+    base.addColorStop(1, '#61754a')
     x.fillStyle = base
     x.fillRect(0, 0, u, u)
 
     // Regional variation — soft olive/meadow swells under the parcels, plus
     // harvest-gold and deep-meadow swells so the patchwork is not one olive
     // family at distance.
-    drawBlob(x, 126, 88, 212, 86, '#6e804c', 0.34)
-    drawBlob(x, 388, 300, 222, 96, '#495b2e', 0.30)
-    drawBlob(x, 60, 330, 190, 120, '#77804a', 0.26)
-    drawBlob(x, 300, 60, 180, 100, '#8a855a', 0.22)
-    drawBlob(x, 460, 430, 170, 110, '#5c7040', 0.26)
-    drawBlob(x, 210, 220, 150, 90, '#687a42', 0.22)
+    drawBlob(x, 126, 88, 212, 86, '#7d9159', 0.34)
+    drawBlob(x, 388, 300, 222, 96, '#5a6e3c', 0.30)
+    drawBlob(x, 60, 330, 190, 120, '#8a945c', 0.26)
+    drawBlob(x, 300, 60, 180, 100, '#a89a6a', 0.30)   // pale straw swell
+    drawBlob(x, 460, 430, 170, 110, '#b89f66', 0.32)  // harvest gold
+    drawBlob(x, 210, 220, 150, 90, '#788c50', 0.22)
+    drawBlob(x, 90, 460, 160, 100, '#8a7048', 0.28)   // ploughed umber
+    drawBlob(x, 430, 150, 130, 90, '#42522c', 0.30)   // dark woodland
 
     // Field parcels: a jittered N×N grid. Corner and edge-midpoint jitter is
     // periodic (wrap) and shared by neighbouring cells, so parcels close with
@@ -271,11 +276,11 @@ const groundTex = () => texFrom(1024, 1024, (x, w) => {
         x.quadraticCurveTo(m4[0], m4[1], a[0], a[1])
         x.closePath()
     }
-    const parcels = ['#667a45', '#7d864e', '#4a5b30', '#8a7b52', '#5d7040', '#6f8148',
-        '#57683a', '#75804a', '#a08a55', '#8d8551', '#4f6132', '#6b7a3e']
+    const parcels = ['#7c9455', '#95a061', '#5c7040', '#a5946a', '#738852', '#879b5e',
+        '#6b7e4a', '#8e9a5e', '#b89f66', '#a89d66', '#617544', '#829252']
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const r = groundRand(i * 43 + 13, j * 47 + 14)
-        const col = rgba(parcels[(i * 5 + j * 3 + Math.floor(r * 12)) % parcels.length], 0.30 + r * 0.34)
+        const col = rgba(parcels[(i * 5 + j * 3 + Math.floor(r * 12)) % parcels.length], 0.5 + r * 0.4)
         // Canvas does not wrap draws: a quad crossing the tile edge is drawn
         // clipped on both sides, so paint every parcel at every wrap offset
         // that actually lands on the tile (like drawBlob) or the seam shows a
@@ -306,20 +311,20 @@ const groundTex = () => texFrom(1024, 1024, (x, w) => {
                 x.lineTo(pcx + ca * t + sa * cw, pcy + sa * t - ca * cw)
                 x.stroke()
             }
-            x.strokeStyle = 'rgba(38,48,24,0.14)'
+            x.strokeStyle = 'rgba(26,34,14,0.30)'
             x.lineWidth = 2
             for (let t = -cw; t <= cw; t += step) furrow(t)
-            x.strokeStyle = 'rgba(214,222,168,0.10)'
+            x.strokeStyle = 'rgba(214,222,168,0.22)'
             x.lineWidth = 1
             for (let t = -cw + step / 2; t <= cw; t += step * 3) furrow(t)
             x.restore()
             // Harvest patch — one plucked tone inside the parcel.
             const hx = pcx + (groundRand(i * 71 + 31, j * 73 + 37) - 0.5) * cw * 0.4
             const hy = pcy + (groundRand(i * 79 + 41, j * 83 + 43) - 0.5) * cw * 0.4
-            drawBlob(x, hx, hy, cw * 0.34, cw * 0.26, r > 0.6 ? '#a8945e' : '#54683a', 0.22)
+            drawBlob(x, hx, hy, cw * 0.34, cw * 0.26, r > 0.6 ? '#b89f66' : '#485c34', 0.34)
             parcelPath(i, j)
-            x.strokeStyle = 'rgba(40,52,26,0.24)' // hedgerow — doubled on shared edges
-            x.lineWidth = 1.8
+            x.strokeStyle = 'rgba(30,42,18,0.40)' // hedgerow — doubled on shared edges
+            x.lineWidth = 2.2
             x.stroke()
             x.restore()
         }
@@ -339,8 +344,8 @@ const groundTex = () => texFrom(1024, 1024, (x, w) => {
         for (let k = 0; k < n; k++) {
             const tx = c0[0] + (groundRand(t * 11 + k, 74) - 0.5) * 30
             const ty = c0[1] + (groundRand(t * 11 + k, 75) - 0.5) * 30
-            const rr = 2.5 + groundRand(t * 11 + k, 76) * 3
-            drawBlob(x, tx, ty, rr, rr * (0.65 + groundRand(t * 11 + k, 77) * 0.5), '#33421f', 0.45)
+            const rr = 3.2 + groundRand(t * 11 + k, 76) * 3.6
+            drawBlob(x, tx, ty, rr, rr * (0.65 + groundRand(t * 11 + k, 77) * 0.5), '#2c3a1a', 0.62)
         }
     }
 
@@ -360,6 +365,11 @@ const groundTex = () => texFrom(1024, 1024, (x, w) => {
         x.fillStyle = light ? 'rgba(140,158,96,0.10)' : 'rgba(26,34,18,0.12)'
         x.fillRect(px, py, 2 + groundRand(i, 151) * 2, 2 + groundRand(i, 157) * 2)
     }
+
+    // A whisper of the dawn key over the whole tile so the unlit patchwork
+    // sits in the amber light instead of floating in midday green (#7994).
+    x.fillStyle = rgba('#ffba6e', 0.12)
+    x.fillRect(0, 0, u, u)
 
     // Roads — dirt tracks with a soft shoulder, a faint lighter centre line
     // and a third track so no two views read the same pair of curves.
@@ -762,7 +772,12 @@ const DogfightGame = () => {
         // Grazing-angle ground is where mipmaps blur detail to felt; max
         // anisotropy keeps the patchwork legible out to the horizon (as Beezee).
         gTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), new THREE.MeshLambertMaterial({ map: gTex }))
+        // Unlit ground: the plane is flat, so a lit material applies ONE
+        // uniform factor everywhere — with the 15° key at ~26% N·L that factor
+        // is ambient-only, and it crushed the painted patchwork into a dark
+        // olive carpet (#7994). The fields are painted BY the dawn palette
+        // instead of lit by it; fog still bands the horizon, sky still keys.
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), new THREE.MeshBasicMaterial({ map: gTex }))
         ground.rotation.x = -Math.PI / 2
         scene.add(ground)
 
