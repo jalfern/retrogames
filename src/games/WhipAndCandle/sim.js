@@ -127,6 +127,8 @@ export const KNIGHT_ARC_HIGH = { vx: 1.4, vy: -4.2 }
 // The crown is bare only when the hood falls back: as it materialises
 // (emerge) and as it winds up (volley / the king's dash). Strike then.
 export const ROOM2_SPAWN_X = 34                   // arriving from the Vigil Hall
+export const RETURN_R2_X = 24                     // room 2: the way back up (hold left)
+export const ROOM1_R2_RETURN_X = 226              // arriving back up from the throne room
 export const DESCEND_R2_X = 232                   // room 1: the hidden way down (iron flame lit)
 export const BOSS_X = 176                         // where the Sovereign stands vigil
 export const BOSS_HP_VEIL = 3                     // the veiled form
@@ -486,6 +488,11 @@ export function step(gs, input = {}) {
                 p.x = ROOM3_SPAWN_X; p.y = GROUND_Y
             } else if (gs.trans.to === 1 && gs.trans.from === 3) {
                 p.x = ROOM1_GALLERY_X; p.y = GALLERY.y
+            } else if (gs.trans.to === 1 && gs.trans.from === 2) {
+                // back up the throne's stair: the Vigil Hall's right edge, the
+                // foot of the hidden way down — the same six-past-the-edge rule
+                // ROOM0_RETURN_X keeps for the Gate Hall's stair
+                p.x = ROOM1_R2_RETURN_X; p.y = GROUND_Y
             } else {
                 p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
                 p.y = GROUND_Y
@@ -878,6 +885,10 @@ export function step(gs, input = {}) {
         // the hidden way down: the iron flame lights the stair below the
         // Vigil Hall's right edge. Plain wall without it — the audit knows.
         else if (gs.room === 1 && p.x >= DESCEND_R2_X && input.right && !gs.ironCandle.alive) startDescent(gs, 2)
+        // the way back up: the throne room's left wall keeps the dark stair the
+        // keeper arrived by — hold left at its foot. The foe law holds: leave
+        // mid-crumble and the crumble waits in the empty throne, the win stands.
+        else if (gs.room === 2 && p.x <= RETURN_R2_X && input.left) startDescent(gs, 1)
         // the clock room: the gilded block's absence opens the gallery's left
         // end — on the gallery, block broken, room not yet sealed. Plain edge
         // without it, sealed once cleared or expired.
