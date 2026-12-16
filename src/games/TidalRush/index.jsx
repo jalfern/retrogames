@@ -11,7 +11,7 @@ import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
 import Lobby from '../../components/Lobby'
 import { GAMES } from '../../config/games'
-import { audioController } from '../../utils/AudioController'
+import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { padState } from '../../utils/padState'
 import { held } from '../../utils/onePad'
@@ -2030,6 +2030,12 @@ const TidalRushGame = () => {
             }
         }
 
+        // #8016 item 1: the bay theme bed (AudioController.MUSIC.tidal). The
+        // declarative block below lives at loop level, not inside simTick:
+        // simTick is gated on pause, and the bed must fall silent under the
+        // pause sheet and rise again on resume (SSX's wantBed shape).
+        let musicTrack = null
+        let musicStepT = 0
         let raf = 0
         let last = performance.now()
         let acc = 0
@@ -2041,6 +2047,32 @@ const TidalRushGame = () => {
             while (acc >= SIM_MS) {
                 if (!pausedRef.current && !locked) simTick()
                 acc -= SIM_MS
+            }
+            // #8016 item 1: one original synthesized bed over race AND attract —
+            // full gain under the hulls, a low hum on the attract screen (the
+            // water-court idiom: the soundtrack runs while you watch). Pause
+            // and the results screen fall silent; the tempo lifts with hull
+            // speed so a flat-out run rides a tighter pulse.
+            const wantBed = !pausedRef.current &&
+                (screenRef.current === 'play' || screenRef.current === 'attract')
+            if (wantBed) {
+                if (musicTrack !== 'tidal') {
+                    audioController.startMusic('tidal')
+                    musicTrack = 'tidal'
+                    // startMusic() calls stopMusic(), which takes the engine hum
+                    // down with it; re-light the loop voice the same frame when
+                    // this fires mid-race (a resume from pause), or the motor
+                    // stays silent until the next race start re-arms it.
+                    if (screenRef.current === 'play') audioController.startLoopVoice(52)
+                }
+                audioController.setMusicLevel(screenRef.current === 'attract' ? 0.45 : 1)
+                if (screenRef.current === 'play' && (musicStepT = (musicStepT + 1) % 24) === 0) {
+                    const hull = gs.crafts[mySeat()]
+                    if (hull) audioController.setMusicStep(MUSIC.tidal.step * Math.max(0.85, 1 - 0.15 * Math.max(0, hull.speed - 8) / 24))
+                }
+            } else if (musicTrack) {
+                audioController.stopMusic()
+                musicTrack = null
             }
             draw()
             // #6168 rung 9: the mirror pass runs on the frame's FINAL camera
@@ -2842,6 +2874,7 @@ const TidalRushGame = () => {
                 unmountDbg()
                 unexposeGame()
             }
+            audioController.stopMusic() // #8016: leave no bed playing after a route change
             audioController.stopLoopVoice()
             unexposeFeedbackState()
             renderer.dispose()

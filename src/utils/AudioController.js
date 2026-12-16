@@ -737,6 +737,33 @@ export const MUSIC = {
             0, 0, 2, 0, 0, 0, 2, 2,
         ],
     },
+    // TIDAL RUSH (#8016 item 1): the bay theme — a steady A-major arpeggio
+    // over a root/fifth triangle pump with a light kick-snare drive. An
+    // original composition (no Wave-Race audio quoted — the brief was the
+    // *idiom*: sunny water-court optimism, not those notes). Deliberately
+    // steady: the race seam is `setMusicStep` in the title (tempo lifts with
+    // hull speed), and the attract loop runs the same bed at low gain.
+    tidal: {
+        step: 0.125,
+        lead: [
+            69, 73, 76, 81, 76, 73, 76, 81,
+            71, 76, 80, 83, 80, 76, 80, 83,
+            66, 73, 78, 81, 78, 73, 78, 81,
+            69, 74, 78, 81, 78, 74, 78, 81,
+        ],
+        bass: [
+            45, 0, 52, 0, 45, 0, 52, 0,
+            40, 0, 47, 0, 40, 0, 47, 0,
+            42, 0, 49, 0, 42, 0, 49, 0,
+            38, 0, 45, 0, 38, 0, 45, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 2,
+        ],
+    },
 }
 
 class AudioController {

@@ -3683,12 +3683,19 @@ Player-visible only. Slot b's bullet 3 (the choke alarm) was re-verified
 live this session — every choke still read the same WRONG SIDE string — and
 shipped as #8006 in this PR; the rest is the work list:
 
-1. **No music bed anywhere.** The race, the menu and the attract all run on
+1. ~~**No music bed anywhere.** The race, the menu and the attract all run on
    the engine hum and SFX alone. Wave Race 64's identity is its soundtrack —
    the bay themes are the game's memory — and this is the one cabinet in the
    arcade with no music at all. A synthesized bed over race and attract
    (AudioController tones only, the house law — no assets) would give the bay
-   a voice. Presentation, not mechanics.
+   a voice. Presentation, not mechanics.~~ **CLOSED by #8016 (QA gpu3090)** —
+   `MUSIC.tidal`, an original A-major arpeggio bed (square lead, root/fifth
+   triangle pump, light kick-snare; synthesized tones only, no assets, no
+   borrowed notes), now runs over the race at full gain and over the attract
+   at 0.45, with the step duration lifting with hull speed so a flat-out run
+   rides a tighter pulse. Pause and the results screen fall silent; a bed
+   start mid-race re-lights the engine hum the same frame (startMusic's
+   internal stopMusic would otherwise mute the motor).
 2. **The sea reads as corduroy at distance.** At chase-cam and phone
    distances the swell falls into regular ripple stripes — the one rhythm
    that breaks the water's read at speed against the MODERN bar in
