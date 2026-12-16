@@ -171,14 +171,58 @@ export function drawLawn(ctx, _g) {
 }
 
 // ----------------------------------------------------------- acorn icon ----
+// #8048 gap 4: the purse icon used to read as a plain clay pot — a flat cap
+// rect on a flat blob with one dot. It is now a NUT: a domed cap carrying two
+// rows of fixed scale arcs and a stem nub, seated over a tapered nut body with
+// a light-from-above ramp, an under-shade on the right rim, two fiber-grain
+// streaks and an elongated specular. Every mark is fixed-position (no clock,
+// no roll), so the icon draws byte-identically at every scale it is used at —
+// 12px in a squirrel's paw up to the 34px purse — and the fine texture fades
+// gracefully instead of aliasing at the small end.
 export function drawAcornIcon(ctx, cx, cy, s) {
     ctx.save(); ctx.translate(cx, cy); ctx.scale(s / 16, s / 16)
+    // nut body — tapered, tip-down, light from above-left
+    const body = ctx.createLinearGradient(0, -3, 0, 9)
+    body.addColorStop(0, shade(C.acorn, 26)); body.addColorStop(1, shade(C.acorn, -30))
+    ctx.fillStyle = body
+    ctx.beginPath()
+    ctx.moveTo(-6.5, -3)
+    ctx.bezierCurveTo(-7.6, 3.4, -4.2, 9, 0, 9)
+    ctx.bezierCurveTo(4.2, 9, 7.6, 3.4, 6.5, -3)
+    ctx.closePath(); ctx.fill()
+    // under-shade hugging the right + bottom rim
+    ctx.strokeStyle = 'rgba(52,30,12,0.35)'; ctx.lineWidth = 1.6
+    ctx.beginPath(); ctx.moveTo(5.6, -1.5); ctx.bezierCurveTo(6.6, 3, 3.6, 8, 0.4, 8.4); ctx.stroke()
+    // fiber grain — one light streak, one dark, the nut's own fiber
+    ctx.strokeStyle = 'rgba(255,236,200,0.20)'; ctx.lineWidth = 0.9
+    ctx.beginPath(); ctx.moveTo(-3.4, -0.5); ctx.quadraticCurveTo(-3.9, 3.8, -2.2, 7.2); ctx.stroke()
+    ctx.strokeStyle = 'rgba(60,34,14,0.22)'
+    ctx.beginPath(); ctx.moveTo(1.8, -0.5); ctx.quadraticCurveTo(2.6, 3.8, 1.4, 7.4); ctx.stroke()
+    // elongated specular, upper-left
+    ctx.fillStyle = 'rgba(255,248,224,0.35)'
+    ctx.beginPath(); ctx.ellipse(-3.1, 1.6, 1.5, 2.6, 0.35, 0, 7); ctx.fill()
+    // cap — a dome seated over the nut's shoulder, not a lid
     ctx.fillStyle = C.acornCap
-    rr(ctx, -8, -8, 16, 7, 3); ctx.fill()
-    ctx.fillStyle = C.acornDark; ctx.fillRect(-6, -9, 12, 2)
-    ctx.fillStyle = C.acorn
-    ctx.beginPath(); ctx.moveTo(-7, -1); ctx.quadraticCurveTo(-7, 9, 0, 9); ctx.quadraticCurveTo(7, 9, 7, -1); ctx.closePath(); ctx.fill()
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(-2, 3, 2, 0, 7); ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(-8, -1.6)
+    ctx.quadraticCurveTo(-8, -8.4, 0, -8.4)
+    ctx.quadraticCurveTo(8, -8.4, 8, -1.6)
+    ctx.closePath(); ctx.fill()
+    // cap right-side shade
+    ctx.fillStyle = 'rgba(70,40,16,0.28)'
+    ctx.beginPath(); ctx.moveTo(8, -1.6); ctx.quadraticCurveTo(8, -8.4, 0, -8.4); ctx.quadraticCurveTo(4.6, -7.2, 5.4, -1.6); ctx.closePath(); ctx.fill()
+    // scale texture — two rows of fixed arcs (the cap's weave)
+    ctx.strokeStyle = 'rgba(96,58,26,0.55)'; ctx.lineWidth = 0.9
+    for (const [sy, xs] of [[-6.4, [-4.4, 0, 4.4]], [-3.8, [-6.2, -2.1, 2.1, 6.2]]]) {
+        for (const sx of xs) { ctx.beginPath(); ctx.arc(sx, sy, 1.7, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke() }
+    }
+    // cap rim + top light catch on the dome's left
+    ctx.fillStyle = shade(C.acornCap, -46); ctx.fillRect(-8, -2.4, 16, 1.5)
+    ctx.strokeStyle = 'rgba(255,238,196,0.5)'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(-6.4, -3.2); ctx.quadraticCurveTo(-6.2, -6.9, -1.6, -7.6); ctx.stroke()
+    // stem nub
+    ctx.fillStyle = C.acornDark
+    rr(ctx, -1.3, -10.8, 2.6, 3, 1.1); ctx.fill()
     ctx.restore()
 }
 
