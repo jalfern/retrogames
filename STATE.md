@@ -1,79 +1,70 @@
-# STATE — lane b (M3 Studio 2), 2026-12-16 session
+# STATE — lane d (M5 Studio 2, forge-d), 2026-12-16 session
 
-One claimed item, shipped: **#6168 TIDAL RUSH SCOUTING SESSION** — the
-scout ran (19 frames + telemetry, desktop and 390×844 phone legs, zero
-pageerrors), the top player-visible gap was built the same session and
-merged: **PR #7949** (tip `b28ec68` on main), live at
-https://jalfern.com/retrogames/tidal-rush (prod bundle verified — the
-wind-stretched whitecap term ships in `assets/TidalRush-PRnYY2th.js`).
-A harness-only follow-up fixed `scripts/tidaldrive.mjs` (stale since
-#7780: contract `reset()` holds the loop lock; the script never called
-`release()`, so its handflip pin could never pass) — PR 7960, no game
-code. #6168 stays OPEN (multi-stage scout issue); `building` label is
-off.
+One ship, as the ladder asks: **MYST's structures wear their bones (#7955)** —
+the flagship rung-6 item `idle-kick` answered `KICK Myst 0` for. Merged as
+`1115d1f` via PR #7961; production confirmed live (the prod chunk
+`Myst-ZGAUlXpO.js` carries the new hull constants and hub tag).
 
-DEPTH: lane=b work=#6168 peak=82556 compactions=4
+DEPTH: lane=d work=#7955 peak=175979 compactions=0
 
-## What changed (playable: TIDAL RUSH's sea reads like water now)
+## Shipped this session
 
-**The foam recipe (render-only, `src/games/TidalRush/art.js`):**
+**MYST: structures wear their bones — mounted gears, curved hull, windowed
+buildings (#7955)** via PR #7961, branch `forge/myst-structures` (worktree
+removed by the merge cleanup; issue auto-closed by `Closes #7955`, labels
+corrected to `shipped`).
 
-- Whitecaps are wind-stretched STREAKS now. The old `cap` term summed
-  three ripple octaves at true wavelength and thresholded the
-  interference — isolated maxima, so the sunny bay wore white star
-  stickers over the whole water. The new term samples the same octaves
-  in a wind-stretched frame (0.22× along WAVES[0], 1.5× across): every
-  hotspot stretches ~7:1 down the wind into a crest line.
-- The storm no longer SHEETS the bay. The old gate dropped to 0.50 in
-  weather and the slope term rose to 0.50 — every tilted face foamed
-  half-white and STORM BAY read as a white ice field at race speed.
-  Crests still read white (the next kicker must be visible); the sea
-  body keeps its slate between them.
-- Spray is a droplet column, not a ring of blobs: `SPRAY_LOBES` bake,
-  core 26→15. The wake reads as spray streaming off the hull at phone
-  resolution.
+- `gear()` builds an axle through the hub, a pillow block and a named mount —
+  `{ ground }` A-frame pedestal, `{ z }` face shaft with plate and rim braces,
+  `{ column }` column stand — and every Mechanical gear (4 pedestalled, 2
+  shafted into the tower drum, 3 into the mechWalk wall, 2 on columns) plus
+  Selenitic's summit gear rides one. The hub is exposed as `userData.hub` so
+  the summit gear's take-away scale no longer tags whatever mesh was last.
+- The stoneDeck hull is an extruded rounded-bilge section with tumblehome,
+  keel, sternpost, bulwark rails and a straked curved transom; `shipFloat`
+  rides the same group, untouched.
+- stairTop's library (4 panes), clock tower (3) and cabin (3) wear dark-glass
+  window panes with frames, lintels and sills on the faces the approaches see;
+  never emissive — the lantern keeps the island's one warm light.
+- Proof: `mystcheck` 1083/0 with 10 new pins, fail-once proven (dropping the
+  mechWalk mount reddened exactly its view's pin, 1082/1); eslint clean;
+  lint:mario/fps/ai 0 errors; build green. Before/after shots per view.
 
-**Proof:** tidalcheck 662/662 (baseline 660→662 with the recipe; new
-mutants `capblob` / `stormsheet` / `sprayring` each proven red on a
-clean tree, plus positive pins). eslint clean, lint:mario/fps/ai 0
-errors, `npm run build` ✓. A/B frames in the session temp dir
-(`before/after` — star stickers gone, storm troughs dark, phone wake
-reads as spray).
+## Filed / corrected this session
 
-## The scout record
+- **#7963 `QA — MYST: polish pass`** (feedback): the moored ship is invisible
+  from the pier view; mounts read thin at distance; transom grooves are heavy;
+  island masonry is one grey; the sameness test wants one island landmark
+  detail. The QA ladder's next MYST job.
+- #7955 labels corrected to `shipped` after the auto-close.
 
-- `src/games/TidalRush/README.md` — new 2026-12-16 Honest-gaps section
-  appended: bullets 1–2 CLOSED (the foam recipe above), the
-  choke-alarm mislabel bullet ("WRONG SIDE — CHOKED" fires for every
-  choke cause) STANDS as the next gap. Note: `parseGaps` stops at the
-  first `## Honest gaps` heading, so the new section is hidden from the
-  picker by design — the choke bullet is reachable only by reading the
-  README.
-- `scripts/scout-log.json` — TidalRush key updated (last
-  2026-12-16T04:15:00Z, found 3).
+## Folded from lane e's parked wraps
 
-## Handoff notes
-
-- **#6168 is multi-stage and stays open.** Stage 1 (this scout + top
-  gap) is done and live. Next stage: the choke-alarm mislabel (a real
-  bug — the alarm names the wrong side for at least some choke causes)
-  or re-run the picker for a fresh TIDAL RUSH gap. Claim = `building`
-  label + checkpoint comments; the shape is established in the issue.
-- The tidaldrive fix is the lane's ONE harness PR for the session (the
-  allowance); tidaldrive is manual-only (not in any workflow or
-  run-checks.mjs) — it went stale silently because nothing gates it.
-  Consider wiring it into a workflow in a future session, or leaving it
-  manual.
-- Dev port 5178 was this lane's; stopped with `scripts/devstop.sh` at
-  wrap.
+- Lane e (#7607 stage 8): the floater posture landed (checkpoint `1e7d561`,
+  draft PR #7951) — census pilot walks to L20 now; the PR stays red on the L20
+  wall (pop-proving commit gate + boss-hunt measurement are next). No merge,
+  claim kept. **No open questions at either wrap.**
+- Collision check: lane e's newer wrap warned QA mini holds MYST (#7943 / PR
+  #7953). Verified moot — #7953 merged 04:27:34Z, before my branch base
+  (b28ec68); my scene.js edits rode clean on top of it.
 
 ## Open questions
 
-None — no `waiting-jon` issues filed this session.
+None — no `waiting-jon` issues open at wrap; nothing to fold from lane e's
+parked report (it carried none either).
 
-## What's playable now
+## Next for lane d
 
-TIDAL RUSH at https://jalfern.com/retrogames/tidal-rush — sunny bay
-whitecaps are wind-streaked foam lines (no star stickers), storm bay
-keeps dark troughs between white crests (no ice field), and the wake
-spray streams as droplets off the hull on both desktop and phone.
+Ladder as usual on resume: red-main owner first (#6192), then open `feedback`
+player bugs, then the queue, then the oldest unheld `bug` (#7950 is lane c's),
+then `node scripts/idle-kick.mjs`. MYST's polish pass (#7963) belongs to the
+QA ladder; #7607 is lane e's by the resume rule.
+
+## Infra notes
+
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-myst-structures` served the
+  build; removed by `forge-merge.sh` cleanup — resume in a fresh worktree.
+- Dev port 5182 stopped with `scripts/devstop.sh` at session end; never a
+  pattern kill.
+- Prod probe gotcha: the CDN edge serves a stale index for a few minutes after
+  a deploy — cache-bust the query string before reading asset hashes.
