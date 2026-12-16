@@ -239,7 +239,11 @@ export function surfaceInfo(c, s, x) {
     const crest = smooth01(-lap * 2.4)
     // wind grain: crossed slow sines, never speckle
     const grain = 0.5 + 0.5 * Math.sin(s * 0.09 + x * 1.9) * Math.sin(s * 0.041 - x * 0.7 + 2.0)
-    const t = Math.max(0, Math.min(1, 0.55 * grain + 0.45 * (a / 2.2)))
+    // #8240: the off-piste push used to saturate at 2.2 m — every pixel of the
+    // ±26 m field took a constant +0.45 step toward snowB and the open snow
+    // read as flat grey-blue paper. A soft ramp capped at 0.24 keeps the
+    // "bluer away from the groomed line" depth cue without the wash.
+    const t = Math.max(0, Math.min(1, 0.55 * grain + 0.24 * smooth01(a / 3)))
     let rgb = [
         T.snowA[0] + (T.snowB[0] - T.snowA[0]) * t,
         T.snowA[1] + (T.snowB[1] - T.snowA[1]) * t,
@@ -449,7 +453,9 @@ export function detailTexture(theme) {
     if (!detailCache.has(key)) {
         const night = theme === 'night'
         const cvs = seamless(256, 256, (g) => {
-            g.fillStyle = night ? '#c8cce8' : '#ebeff6'
+            // #8240: near-white day base — the old #ebeff6 fill multiplied a
+            // blue-grey cast into every snow pixel under the wind motifs.
+            g.fillStyle = night ? '#c8cce8' : '#f7f9fc'
             g.fillRect(0, 0, 256, 256)
             // wind cords: soft dark troughs with lit crests, integer sine
             // cycles across x so the tile wraps seamlessly east-west
