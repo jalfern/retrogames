@@ -56,6 +56,7 @@ if (argv.includes('--lane-table')) {
         console.log(`LANE_${u}_JOB=${q(l.job)}`)
         console.log(`LANE_${u}_DEV=${l.dev}`)
         console.log(`LANE_${u}_LOG=${q(l.log)}`)
+        console.log(`LANE_${u}_STREAM=${q(l.stream)}`)
         console.log(`LANE_${u}_MODEL=${q(l.model)}`)
         console.log(`LANE_${u}_LOADED=${q(l.loaded)}`)
         console.log(`LANE_${u}_WITNESS=${q(l.witness)}`)
