@@ -248,6 +248,14 @@ export function exposeGame(spec) {
         // can rebuild the seats the take actually had (seat `off` = nobody
         // there); specs that ignore the third arg replay as before.
         reset: (seed = 0, players = 1, rec = null) => {
+            // #7780: the contract owns the loop from reset on. The #3586
+            // repaint below runs the whole loop body — with loopLock still
+            // false it catch-up-stepped the FRESH sim over stale wall-clock
+            // debt (headless rAF stalls made `now - last` big), so the
+            // drop-in tick varied per page load and the same seed+pads rode
+            // different routes. Same law as the frozen-frame door: the time
+            // the machine spends between contract marks buys no ticks.
+            loopLock = true
             lastPlayers = Math.max(1, Math.min(4, players | 0 || 1))
             spec.reset(seed, lastPlayers, rec)
             if (spec.draw) spec.draw() // #3586: repaint now — rAF can't run mid-evaluate

@@ -46,7 +46,7 @@ const DRIVE = ({ seed, ticks, marks, pat }) => {
         const m = bit(pat[i]) || 0
         return { left: !!(m & 1), right: !!(m & 2), a: !!(m & 4), b: !!(m & 8) }
     }
-    const frames = [], ticksAt = [], hashes = [], trace = []
+    const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = []
     const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0 }
     let px = null, pz = null, t = 0
     const sample = () => {
@@ -67,13 +67,21 @@ const DRIVE = ({ seed, ticks, marks, pat }) => {
             await new Promise((r) => setTimeout(r, 50))
             await new Promise((r) => requestAnimationFrame(r))
             const s = g.state()
-            frames.push(g.frame())
+            const f1 = g.frame()
+            frames.push(f1)
             ticksAt.push(t)
             hashes.push(s.hash)
+            // criterion B (#7780, Jon via #7853): in-session frame
+            // determinism — over a real-time hold with no sim step the
+            // frozen-frame door must repaint nothing, so the regrab is
+            // byte-identical. Recorded per mark for the check to assert.
+            await new Promise((r) => setTimeout(r, 120))
+            await new Promise((r) => requestAnimationFrame(r))
+            heldStable.push(g.frame() === f1)
         }
         while (t < ticks) { g.step(padAt(t), 1); t++; if (t % 10 === 0) { const s = sample(); trace.push([t, s.x, s.z, s.speed]) } }
         g.release()
-        return { metaId: g.meta && g.meta.id, frames, ticksAt, hashes, trace, seen, pads: pat }
+        return { metaId: g.meta && g.meta.id, frames, ticksAt, hashes, heldStable, trace, seen, pads: pat }
     })()
 }
 
@@ -183,7 +191,7 @@ try {
             writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
             out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
             writeFileSync(join(d, 'pads.txt'), out.pads)
-            writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, trace: out.trace, seen: out.seen }, null, 1))
+            writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, heldStable: out.heldStable, trace: out.trace, seen: out.seen }, null, 1))
             record.push({ id: run.id, cam, feature: run.feature, seed: run.seed, hashes: out.hashes, trace: out.trace, seen: out.seen })
             console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, max speed ${out.seen.maxSpeed}`)
             await page.close()

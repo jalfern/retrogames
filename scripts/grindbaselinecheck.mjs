@@ -1,15 +1,24 @@
-// grindbaselinecheck — #7780 (SQUADS 2/5), done-when 1: two recordings of the
-// SAME commit are identical frame for frame. It also proves the critic-input
-// shape (12 frames + sheet + pad stream + trace per run per camera) and
-// reports the feature counters each run actually showed.
+// grindbaselinecheck — #7780 (SQUADS 2/5), done-when per Jon's answer B on
+// #7853 (2026-12-15): cross-session SIM-HASH identity (hard) plus in-session
+// frame determinism (hard — the recorder re-grabs each mark over a 120 ms
+// hold; the frozen-frame door must make the held draw a byte no-op), while
+// the cross-session CAPTURE residual is reported per run (advisory: pixel
+// decode via scripts/lib/pngdiff.mjs) and any frame pair that diverges
+// whole-frame (>= 25% of pixels over thr 8) raises an `unstable-capture`
+// flag — a warning, never a FAIL: presentation-side state the sim-only door
+// key cannot see races on real-time boxes, and the sim hash is the proof.
+// It also proves the critic-input shape (12 frames + sheet + pad stream +
+// trace per run per camera) and reports the feature counters each run showed.
 //   node scripts/grindbaselinecheck.mjs [--full] [--cross <ref>]
 // --full records all five runs instead of the one fast run. --cross records
-// the outdir B side at <ref> instead and asserts the sides DIFFER — the
-// comparator's prove-red: a different commit must never read as same-route.
+// the outdir B side at <ref> instead and asserts the sides DIFFER in sim
+// hash — the comparator's prove-red: a different commit must never read as
+// the same route.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { compare } from './lib/pngdiff.mjs'
 
 const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..')
 const args = process.argv.slice(2)
@@ -33,6 +42,7 @@ record(B, cross)
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
 const fail = []
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}: ${msg}`); if (!cond) fail.push(msg) }
+const unstable = []
 
 const shaA = readdirSync(A)[0]
 const shaB = readdirSync(B)[0]
@@ -51,13 +61,28 @@ for (const d of dA) {
     const padsA = readFileSync(join(pa, 'pads.txt'), 'utf8')
     ok(padsA.length > 0 && padsA === readFileSync(join(pb, 'pads.txt'), 'utf8'), `${d}: pad stream identical`)
     const ta = JSON.parse(readFileSync(join(pa, 'trace.json'), 'utf8'))
-    ok(ta.hashes.length === 12 && ta.trace.length > 0, `${d}: trace has 12 mark hashes + samples`)
+    const tb = JSON.parse(readFileSync(join(pb, 'trace.json'), 'utf8'))
+    ok(ta.hashes.length === 12 && ta.trace.length > 0 && tb.hashes.length === 12 && tb.trace.length > 0, `${d}: trace has 12 mark hashes + samples on both sides`)
+    // hard 1: sim identity — the sim is a pure function of (seed, pads, commit)
+    const hashesSame = JSON.stringify(ta.hashes) === JSON.stringify(tb.hashes)
+    if (cross) ok(!hashesSame, `${d}: sim hashes DIFFER across commits (prove-red)`)
+    else ok(hashesSame, `${d}: sim hashes identical across two sessions`)
+    // hard 2: in-session frame determinism — held draws repaint nothing
+    const heldOk = (t) => Array.isArray(t.heldStable) && t.heldStable.length === 12 && t.heldStable.every(Boolean)
+    ok(heldOk(ta) && heldOk(tb), `${d}: in-session frame determinism (held-draw no-ops, both sessions)`)
+    // advisory: cross-session capture residual, per run
+    let same = 0, worst = null
+    for (const f of frames) {
+        if (sha(join(pa, f)) === sha(join(pb, f))) { same++; continue }
+        const r = compare(join(pa, f), join(pb, f), 8)
+        if (!r.sizeMismatch && (!worst || r.pct > worst.pct)) worst = { f, ...r }
+    }
     const sheetSame = sha(join(pa, 'sheet.png')) === sha(join(pb, 'sheet.png'))
-    const framesSame = frames.every((f) => sha(join(pa, f)) === sha(join(pb, f)))
-    if (cross) ok(!framesSame && !sheetSame, `${d}: DIFFERS across commits (comparator prove-red)`)
-    else ok(framesSame && sheetSame, `${d}: identical frame for frame across two recordings`)
+    console.log(`  ${d}: capture residual ${12 - same}/12 frames differ across sessions` + (worst ? ` — worst ${worst.f} ${worst.diffPx}px (${worst.pct}%, maxD ${worst.maxD})` : '') + (sheetSame ? '; sheet identical' : '; sheet differs'))
+    if (worst && worst.pct >= 25) { unstable.push(d); console.log(`  ${d}: UNSTABLE-CAPTURE — frame ${worst.f} diverges whole-frame (${worst.pct}%)` + (cross ? '' : ' (advisory: presentation race, sim hash is the proof)')) }
+    if (cross) ok(same < 12 || !sheetSame, `${d}: capture DIFFERS across commits (comparator prove-red)`)
     console.log(`  ${d}: grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)}`)
 }
 
 if (fail.length) { console.log(`grindbaselinecheck: ${fail.length} FAIL`); process.exit(1) }
-console.log(`grindbaselinecheck: PASS (${full ? 'full' : 'quick'}${cross ? ', cross ' + cross : ''})`)
+console.log(`grindbaselinecheck: PASS (${full ? 'full' : 'quick'}${cross ? ', cross ' + cross : ''}${unstable.length ? `, ${unstable.length} unstable-capture` : ''})`)
