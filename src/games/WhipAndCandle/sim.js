@@ -175,6 +175,21 @@ export const THROW_TICKS = 14              // the body-locked throw pose
 export const ORB_VOLLEYS = 5               // volleys the clock room pays out
 export const ORB_VOLLEY_DY = 4             // the volley's spread: three flat daggers, ±4 px
 
+// ── Sub-weapon variety, stage 2: THE CROSS (#7904) ──────────────────────────
+// The Iron Knight's fall arms the boomerang. The blessed cross is thrown with
+// ↑+A: one heart and one charge become one cross that arcs out, turns at the
+// far wall, and comes home to the throw point — one strike per leg (out and
+// back). Home is the throw point (x0), keeper-independent: the cross returns
+// to where it was hurled even if the keeper walked. Walls reverse it (halved),
+// never kill it. Scenery breaks under it WITHOUT spending a strike; the glass
+// never slows it. One cross in flight at a time. The banked cross survives
+// death like the banked glass; the drop itself survives respawn but is cleared
+// on CONTINUE into a new run (the glassdrop law).
+export const CROSS_CHARGES = 3             // charges a dropped cross banks
+export const CROSS_VX = 3.4                // launch speed, px/tick (same as the dagger)
+export const CROSS_DECEL = 0.1             // decel toward home; clean out-and-back flight = 66 ticks (the check pins it)
+export const CROSS_TIMEOUT = 240           // hard flight cap, ticks
+
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
@@ -235,7 +250,7 @@ export const FOES = {
         windup: KNIGHT_WINDUP, throw: KNIGHT_THROW, cooldown: KNIGHT_COOLDOWN,
         hurt: KNIGHT_HURT, dead: KNIGHT_DEAD, score: KNIGHT_SCORE,
         arcLow: KNIGHT_ARC_LOW, arcHigh: KNIGHT_ARC_HIGH,
-        deadEvent: 'knightdead', halls: true,
+        deadEvent: 'knightdead', halls: true, crossDrop: true,
     },
 }
 
@@ -302,16 +317,19 @@ export function makeGame() {
         },
         glass: 0,                        // hourglass charges banked (flips left)
         orb: 0,                          // blessed dagger volleys banked (clock-room payout)
+        cross: 0,                        // blessed boomerang charges banked (knight's fall)
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
+        crossdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
         axes: [],                         // { x, y, vx, vy, spin }
         daggers: [],                      // { x, y, vx } — the keeper's thrown steel
+        crosses: [],                      // { x, y, vx, dir, x0, t, hitOut, hitBack } — the boomerang
         room: 0,                          // 0 = Gate Hall, 1 = Vigil Hall
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0 },
         _hitSet: null,
     }
 }
@@ -369,6 +387,7 @@ function respawn(gs) {
     }
     gs.axes = []
     gs.daggers = []
+    gs.crosses = []
     gs.bolts = []
     gs.events.push({ t: 'respawn' })
 }
@@ -435,6 +454,7 @@ export function step(gs, input = {}) {
             p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
             gs.axes = []
             gs.daggers = []
+            gs.crosses = []
             gs.bolts = []
             gs.events.push({ t: 'arrive', room: gs.room })
         }
@@ -464,6 +484,7 @@ export function step(gs, input = {}) {
         stepFoes(gs)
         stepProjectiles(gs)
         stepDaggers(gs)
+        stepCrosses(gs)
         return
     }
 
@@ -478,6 +499,7 @@ export function step(gs, input = {}) {
         stepFoes(gs)
         stepProjectiles(gs)
         stepDaggers(gs)
+        stepCrosses(gs)
         return
     }
 
@@ -506,6 +528,7 @@ export function step(gs, input = {}) {
         stepFoes(gs)
         stepProjectiles(gs)
         stepDaggers(gs)
+        stepCrosses(gs)
         return
     }
 
@@ -550,11 +573,14 @@ export function step(gs, input = {}) {
             p.state = 'stair'
             gs.events.push({ t: 'stair' })
         } else if (aEdge) {
+            // ↑+A with a blessed cross in hand is the HURL — the boomerang
+            // leaves the keeper's hand and comes home to the throw point.
             // ↓+A with hearts in the quiver is the throw; anything else —
-            // standing, airborne, or an empty quiver — is the charge. The
+            // standing, airborne, or an empty hand — is the charge. The
             // crouch-whip fires on release with normal tiers: the whip is
             // never taken away.
-            if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
+            if (p.onGround && input.up && gs.hearts > 0 && gs.cross > 0 && gs.crosses.length === 0) throwCross(gs)
+            else if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
             else { p.state = 'charge'; p.charge = 0; p.vx = 0 }   // the keeper plants: no slide into the swing
         } else if (bEdge && p.onGround) {
             // B on the ground with a charge in hand is the FLIP, not a jump:
@@ -729,6 +755,24 @@ export function step(gs, input = {}) {
         }
     }
 
+    // the knight's drop — the blessed cross falls where he fell, waits in its
+    // hall, and banks when the keeper stands on it. No score: the steel is
+    // the prize (the niche's law). CROSS_CHARGES land in hand per drop.
+    if (gs.crossdrop && !gs.crossdrop.taken) {
+        const d = gs.crossdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            d.taken = true
+            gs.crossdrop = null
+            gs.cross += CROSS_CHARGES
+            gs.events.push({ t: 'crossget' })
+        }
+    }
+
     // ------------------------------------------------------ clock room --
     // The room's own clock burns only while the keeper stands inside it, and
     // the glass slows it like every hall clock (hallHold — the slice-5 glass
@@ -762,6 +806,7 @@ export function step(gs, input = {}) {
     stepFoes(gs)
     stepProjectiles(gs)
     stepDaggers(gs)
+    stepCrosses(gs)
 }
 
 function heartRestY(room, x) {
@@ -1118,6 +1163,93 @@ function stepDaggers(gs) {
     gs.daggers = keep
 }
 
+// ↑+A with a blessed cross in hand: one heart and one charge become one
+// boomerang. The cross leaves the keeper's hand at the throw line, arcs out
+// (decelerating), turns — at the far wall or by its own slowing — and comes
+// home to the THROW POINT (x0), keeper-independent: it returns to where it was
+// hurled even if the keeper walked. One strike per leg (out and back). The
+// body locks the throw pose, exactly as the dagger's does.
+function throwCross(gs) {
+    const p = gs.player
+    gs.hearts--
+    gs.cross--
+    gs.stats.crosses++
+    p.state = 'throw'
+    p.stateT = 0
+    p.vx = 0
+    const dir = p.facing
+    const x0 = p.x + dir * 10
+    gs.crosses.push({ x: x0, y: p.y - 26, vx: dir * CROSS_VX, dir, x0, t: 0, hitOut: false, hitBack: false })
+    gs.events.push({ t: 'cross' })
+}
+
+function stepCrosses(gs) {
+    // the blessed boomerang: it breaks the scenery under it WITHOUT spending a
+    // strike (the cross passes through — the candle, the niche, the gilded
+    // block, the time candles), spends one strike per leg on the foe (out and
+    // back), and is never slowed by the glass (no hallHold gate — the dagger's
+    // own law). Walls turn it (halved), never kill it. It vanishes when it is
+    // home again (moving back, within 3 px of the throw point) or at timeout.
+    const c0 = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
+    const n = gs.room === 0 ? gs.niche : null
+    const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : null
+    const cfg = gs.room === 0 ? FOES.skel : FOES.knight
+    const keep = []
+    for (const c of gs.crosses) {
+        c.t++
+        // the flight: decelerate toward home, clamp at the launch cap, advance
+        c.vx -= c.dir * CROSS_DECEL
+        if (c.vx > CROSS_VX) c.vx = CROSS_VX
+        if (c.vx < -CROSS_VX) c.vx = -CROSS_VX
+        c.x += c.vx
+        // the walls turn it (halved), never kill it
+        if (c.x < WALL_L + 6) { c.x = WALL_L + 6; c.vx = -c.dir * CROSS_VX * 0.5 }
+        if (c.x > WALL_R - 6) { c.x = WALL_R - 6; c.vx = -c.dir * CROSS_VX * 0.5 }
+        // which leg: out (moving away from the throw) or back (moving home)
+        const goingOut = c.vx * c.dir >= 0
+
+        // scenery — broken WITHOUT spending: the cross passes through (no
+        // continue). The candle, the niche, the gilded block, the time candles.
+        if (c0 && c0.alive && overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, c0.x - 7, c0.x + 7, c0.y - 7, c0.y + 7)) breakCandle(gs, c0)
+        if (n && n.alive && overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) breakNiche(gs)
+        if (gs.room === 1 && gs.clockBlock.alive &&
+            overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) breakClockBlock(gs)
+        if (gs.room === 3) {
+            for (const tc of gs.clock.candles) {
+                if (tc.alive && overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
+                    breakTimeCandle(gs, tc)
+                    break
+                }
+            }
+        }
+
+        // the strike — one per leg. The throne room's Sovereign: the bare
+        // crown pays, the robed body rings (the dagger's own law, per leg).
+        if (gs.room === 2) {
+            const b = gs.boss
+            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil') {
+                const crown = overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
+                const body = overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, b.x - 8, b.x + 8, b.y - 28, b.y)
+                const legFree = goingOut ? !c.hitOut : !c.hitBack
+                if (crown && BOSS_EXPOSED.has(b.state)) {
+                    if (legFree) { hitBoss(gs); if (goingOut) c.hitOut = true; else c.hitBack = true }
+                } else if (body) {
+                    if (legFree) { gs.events.push({ t: 'clang' }); if (goingOut) c.hitOut = true; else c.hitBack = true }
+                }
+            }
+        } else if (foe && foe.hp > 0 && foe.state !== 'dead' &&
+            overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+            const legFree = goingOut ? !c.hitOut : !c.hitBack
+            if (legFree) { hitFoe(gs, foe, cfg, c.vx > 0 ? 1 : -1); if (goingOut) c.hitOut = true; else c.hitBack = true }
+        }
+
+        // vanish: home again (moving back, within 3 px of the throw point), or timeout
+        const home = c.vx * c.dir < 0 && Math.abs(c.x - c.x0) < 3
+        if (!home && c.t < CROSS_TIMEOUT) keep.push(c)
+    }
+    gs.crosses = keep
+}
+
 // One point of damage, from whip or dagger alike — the knockback is the
 // striker's direction, the toll the same.
 function hitFoe(gs, foe, cfg, dir) {
@@ -1132,6 +1264,12 @@ function hitFoe(gs, foe, cfg, dir) {
         gs.score += cfg.score
         gs.stats.kills++
         gs.events.push({ t: cfg.deadEvent })
+        // the knight's fall arms the boomerang: the blessed cross drops where
+        // he fell. The knight never climbs — the gallery is his ceiling — so
+        // the cross rests on the floor beneath him, like any drop.
+        if (cfg.crossDrop) {
+            gs.crossdrop = { x: foe.x, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 1 }
+        }
     }
 }
 
@@ -1223,10 +1361,14 @@ export function continueRun(gs) {
     }
     gs.axes = []
     gs.daggers = []
+    gs.crosses = []
     gs.bolts = []
     gs.heart = null
-    // a glass lying where you fell is gone; the charge you banked is yours
+    // a glass lying where you fell is gone; the charge you banked is yours.
+    // The cross keeps its law: the drop on the floor is gone, the banked
+    // charges (gs.cross) carry on.
     gs.glassdrop = null
+    gs.crossdrop = null
     gs.slowT = 0
     gs._hitSet = null
     gs._lastSrcX = null
@@ -1259,16 +1401,21 @@ export function stateHash(gs) {
     put(gs.glass); put(gs.orb); put(gs.slowT)
     put(gs.glassdrop ? (gs.glassdrop.x + (gs.glassdrop.landed ? 1000 : 0)) : -1)
     put(gs.glassdrop ? gs.glassdrop.y : -1)
+    put(gs.cross)
+    put(gs.crossdrop ? (gs.crossdrop.x + (gs.crossdrop.landed ? 1000 : 0)) : -1)
+    put(gs.crossdrop ? gs.crossdrop.y : -1)
     put(gs.axes.length)
     for (const ax of gs.axes) { put(ax.x); put(ax.y) }
     put(gs.daggers.length)
     for (const d of gs.daggers) { put(d.x); put(d.y) }
+    put(gs.crosses.length)
+    for (const c of gs.crosses) { put(c.x); put(c.y); put(c.vx); put(c.t); put(c.hitOut ? 1 : 0); put(c.hitBack ? 1 : 0) }
     put(gs.bolts.length)
     for (const bo of gs.bolts) { put(bo.x); put(bo.y) }
     put(gs.halls ? gs.halls.tick : -1)
     put(gs.clockBlock.alive ? 1 : 0)
     put(gs.clock.done ? 1 : 0); put(gs.clock.left); put(gs.clock.broken)
     for (const tc of gs.clock.candles) put(tc.alive ? 1 : 0)
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips)
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses)
     return h >>> 0
 }

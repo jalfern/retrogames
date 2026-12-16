@@ -67,6 +67,13 @@ export const SFX = {
         { k: 'tone', f: 2637, d: 0.05, w: 'triangle', v: 0.035 },
         { k: 'noise', d: 0.04, v: 0.05 },
     ],
+    // the cross leaves the hand: the dagger's shing, heavier and rising —
+    // more steel in the air, one heart's worth, coming back (#7904 stage 2)
+    cross: [
+        { k: 'sweep', f0: 900, f1: 2200, d: 0.11, w: 'triangle', v: 0.06 },
+        { k: 'tone', f: 1760, d: 0.05, w: 'square', v: 0.035 },
+        { k: 'noise', d: 0.05, v: 0.05 },
+    ],
     // the axe lands: a steel clink
     axegone: [
         { k: 'tone', f: 1240, d: 0.04, w: 'square', v: 0.06 },
@@ -182,6 +189,13 @@ export const SFX = {
         { k: 'tone', f: 2093, d: 0.07, w: 'triangle', v: 0.06 },
         { k: 'tone', f: 2637, d: 0.14, w: 'square', v: 0.05 },
         { k: 'noise', d: 0.03, v: 0.03 },
+    ],
+    // the banked cross caught: the glass's climb a step warmer — the knight's
+    // payout, three volleys of steel banked for the throw (#7904 stage 2)
+    crossget: [
+        { k: 'tone', f: 659, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 988, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1319, d: 0.13, w: 'square', v: 0.07 },
     ],
     // the room clock dies: a low slam, and the door spits you out
     clockexpire: [

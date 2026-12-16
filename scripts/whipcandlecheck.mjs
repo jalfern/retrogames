@@ -102,13 +102,17 @@ const run = (gs, inputFn, ticks) => {
         `skel ${gs.skeleton.hp}, knight ${gs.knight.hp}, boss ${gs.boss.hp}`)
     // the ledger, recomputed by hand — room 0: candle 100 + heart 100 +
     // bonewright 500; room 1: iron candle 100 + iron heart 100 + Iron
-    // Knight 750; the throne: the Sovereign 2000 = 3650
+    // Knight 750; the throne: the Sovereign 2000 = 3650. The knight's cross
+    // banks on the walk-over — scoreless, so the ledger stands.
     ok('score ledger is exactly 3650', gs.score === 3650, `score ${gs.score}`)
     ok('the demo used the FULL charge', gs.stats.t3 >= 1, `t3 ×${gs.stats.t3}`)
     ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
     ok('no lives were lost', gs.lives === 3, `lives ${gs.lives}`)
     ok('the clock never ran out', gs.timeLeft > 0, `${Math.floor(gs.timeLeft / 60)}s left`)
     ok('the ledger run never sees the orb — the autopilot never enters the clock room', gs.orb === 0, `orb ${gs.orb}`)
+    ok('the ledger run banks the knight\'s cross on the walk-over and never hurls it',
+        gs.cross === 3 && gs.stats.crosses === 0 && gs.crossdrop === null,
+        `cross ${gs.cross}, thrown ${gs.stats.crosses}`)
 }
 
 // ---------------------------------------------------------------- 4. hurt, lives and the end
@@ -963,6 +967,217 @@ const run = (gs, inputFn, ticks) => {
     ok('the state hash sees the orb', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
 }
 
+// ---------------------------------------------------------------- 14. the cross — sub-weapon variety, stage 2 (#7904)
+{
+    // The Iron Knight's fall arms the boomerang: his death drops a blessed
+    // cross that waits in his hall (room-locked, scoreless), and standing on
+    // it banks three charges. ↑+A with hearts AND a banked cross is the HURL:
+    // one heart and one charge become one cross that arcs out decelerating,
+    // turns, and comes home to the THROW POINT — keeper-independent, one
+    // strike per leg, scenery broken without spending, never slowed by the
+    // glass, and only one in flight at a time. Literal numbers throughout.
+    const runEv = (g, inputFn, ticks, evList = []) => {
+        for (let i = 0; i < ticks && !g.end; i++) {
+            step(g, inputFn(g, i))
+            for (const e of g.events) evList.push(e)
+            g.events.length = 0
+        }
+        return evList
+    }
+
+    // 14a. the payout — the knight's fall arms the boomerang
+    const gs = makeGame()
+    gs.room = 1
+    gs.hearts = 3
+    gs.player.x = 100; gs.player.facing = 1
+    gs.knight.x = 130; gs.knight.hp = 1; gs.knight.cooldown = 9999
+    for (let i = 0; i < 40; i++) step(gs, { a: true })   // the full charge
+    step(gs, { a: false })
+    for (let i = 0; i < 30; i++) step(gs, {})            // the drop falls and lands
+    ok('the knight\'s fall drops the blessed cross',
+        gs.knight.hp === 0 && gs.score === 750 && !!gs.crossdrop &&
+        gs.crossdrop.landed && gs.crossdrop.room === 1 &&
+        gs.crossdrop.y === 203 && gs.crossdrop.restY === 203 &&
+        Math.abs(gs.crossdrop.x - 119.95) < 0.01,
+        `x ${gs.crossdrop && gs.crossdrop.x.toFixed(2)}, y ${gs.crossdrop && gs.crossdrop.y}`)
+
+    // the drop waits in its own hall — room 0 standing on it banks nothing
+    {
+        const g = makeGame()
+        g.room = 0
+        g.crossdrop = { x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 1 }
+        g.player.x = 120; g.player.y = GROUND_Y; g.player.onGround = true
+        runEv(g, () => ({}), 60)
+        ok('the cross waits in its own hall', !!g.crossdrop && g.cross === 0, `cross ${g.cross}`)
+    }
+
+    // standing on it banks the charges — silently, no score (the steel is the prize)
+    {
+        const evs = []
+        const scoreBefore = gs.score
+        for (let i = 0; i < 180 && gs.crossdrop; i++) {
+            step(gs, { right: gs.player.x < gs.crossdrop.x - 2 })
+            for (const e of gs.events) evs.push(e.t)
+            gs.events.length = 0
+        }
+        ok('standing on the cross banks the charges, silently',
+            gs.cross === 3 && gs.crossdrop === null && evs.includes('crossget') &&
+            gs.score === scoreBefore,
+            `cross ${gs.cross}, score delta ${gs.score - scoreBefore}`)
+    }
+
+    // 14b. the hurl — one heart, one charge, one cross leaving the hand
+    const g2 = makeGame()
+    g2.room = 0
+    g2.hearts = 3
+    g2.cross = 3
+    g2.player.x = 60; g2.player.facing = 1
+    g2.skeleton.cooldown = 9999
+    const evs2 = []
+    step(g2, { up: true, a: true })
+    for (const e of g2.events) evs2.push(e.t)
+    ok('the hurl spends one heart and one charge',
+        g2.hearts === 2 && g2.cross === 2 && g2.stats.crosses === 1 && g2.player.state === 'throw',
+        `hearts ${g2.hearts}, cross ${g2.cross}, state ${g2.player.state}`)
+    ok('the cross leaves the hand at the throw line, already decelerating',
+        g2.crosses.length === 1 &&
+        g2.crosses[0].x === 73.3 && g2.crosses[0].y === 182 &&
+        g2.crosses[0].vx === 3.3 && g2.crosses[0].dir === 1 &&
+        g2.crosses[0].x0 === 70 && g2.crosses[0].t === 1,
+        JSON.stringify(g2.crosses[0]))
+    ok('the hurl announces itself', evs2.includes('cross'), '')
+
+    // 14c. the fall-through — an empty hand still charges, ↓+A is untouched
+    {
+        const g = makeGame()
+        g.room = 0; g.hearts = 3; g.cross = 0
+        step(g, { up: true, a: true })
+        ok('↑+A with an empty hand is still the charge',
+            g.player.state === 'charge' && g.hearts === 3 && g.crosses.length === 0,
+            `state ${g.player.state}`)
+        const h = makeGame()
+        h.room = 0; h.hearts = 2; h.cross = 3
+        step(h, { down: true, a: true })
+        ok('↓+A still hurls the dagger — the banked cross is not spent',
+            h.daggers.length === 1 && h.hearts === 1 && h.cross === 3,
+            `daggers ${h.daggers.length}, cross ${h.cross}`)
+    }
+
+    // 14d. the return law — out, turn, home: 66 ticks, to the THROW POINT
+    {
+        const g = makeGame()
+        g.room = 3; g.hearts = 3; g.cross = 3
+        g.player.x = 60; g.player.facing = 1
+        step(g, { up: true, a: true })
+        let maxX = g.crosses[0].x
+        let last = null
+        for (let i = 0; i < 65; i++) {
+            step(g, {})
+            if (g.crosses.length) {
+                last = { x: g.crosses[0].x, vx: g.crosses[0].vx }
+                maxX = Math.max(maxX, last.x)
+            }
+        }
+        ok('65 ticks out, the cross is still flying', g.crosses.length === 1, `in flight ${g.crosses.length === 1}`)
+        step(g, {})
+        ok('on the 66th tick it is home and gone', g.crosses.length === 0, `crosses ${g.crosses.length}`)
+        ok('the flight arcs out to ≈126 and turns before home',
+            Math.abs(maxX - 126.1) < 0.01 && Math.abs(last.x - 73.3) < 0.001 &&
+            last.vx < 0 && Math.abs(last.vx + 3.2) < 1e-9,
+            `maxX ${maxX.toFixed(2)}, last x ${last.x.toFixed(2)}, vx ${last.vx.toFixed(2)}`)
+    }
+
+    // 14e. one strike per leg — the frozen skeleton takes exactly two
+    {
+        const g = makeGame()
+        g.room = 0; g.hearts = 3; g.cross = 3
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.x = 110; g.skeleton.cooldown = 9999
+        let hurts = 0
+        step(g, { up: true, a: true })
+        for (let i = 0; i < 70 && g.crosses.length; i++) {
+            step(g, {})
+            for (const e of g.events) if (e.t === 'hurt') hurts++
+            g.events.length = 0
+            g.skeleton.x = 110   // the knockback would walk him off the flight line
+        }
+        ok('one strike per leg — the skeleton takes exactly two over the flight',
+            hurts === 2 && g.skeleton.hp === 1, `hurts ${hurts}, hp ${g.skeleton.hp}`)
+    }
+
+    // 14f. scenery breaks WITHOUT spending — the cross passes through
+    {
+        const g = makeGame()
+        g.room = 3; g.hearts = 3; g.cross = 3
+        g.player.x = 60; g.player.facing = 1
+        step(g, { up: true, a: true })
+        for (let i = 0; i < 70 && g.crosses.length; i++) step(g, {})
+        ok('the cross breaks the time candles it flies through',
+            g.clock.candles.map((c) => c.alive).join(',') === 'true,false,false,true,true' &&
+            g.score === 300,
+            `alive ${g.clock.candles.map((c) => c.alive)}, score ${g.score}`)
+        ok('breaking scenery never spends the cross — it still comes home',
+            g.cross === 2 && g.crosses.length === 0, `cross ${g.cross}`)
+    }
+
+    // 14g. the glass never slows it — the dagger's own law
+    {
+        const g = makeGame()
+        g.room = 3; g.hearts = 3; g.cross = 3
+        g.player.x = 60; g.player.facing = 1
+        g.slowT = 100
+        step(g, { up: true, a: true })
+        let ticks = 1
+        while (g.crosses.length && ticks < 500) { step(g, {}); ticks++ }
+        ok('the glass never slows the cross — the flight is the same 66 ticks',
+            ticks === 67, `${ticks} steps`)
+    }
+
+    // 14h. the banked cross survives CONTINUE — the drop on the floor does not
+    {
+        const g = makeGame()
+        g.room = 1; g.cross = 2
+        g.crossdrop = { x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 1 }
+        g.crosses.push({ x: 100, y: 182, vx: 3, dir: 1, x0: 70, t: 5, hitOut: false, hitBack: false })
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue keeps the banked cross and clears the floor',
+            cont === true && g.cross === 2 && g.crossdrop === null && g.crosses.length === 0,
+            `continued ${cont}, cross ${g.cross}`)
+    }
+
+    // 14i. one cross in flight at a time — the gate holds the second hurl
+    {
+        const g = makeGame()
+        g.room = 3; g.hearts = 3; g.cross = 3
+        g.player.x = 60; g.player.facing = 1
+        step(g, { up: true, a: true })            // the hurl
+        for (let i = 0; i < 16; i++) step(g, {})  // the throw lock (14) + release
+        step(g, { up: true, a: true })            // ↑+A again — one is still out there
+        ok('a second ↑+A while one flies charges instead — nothing is spent',
+            g.player.state === 'charge' && g.crosses.length === 1 &&
+            g.hearts === 2 && g.cross === 2,
+            `state ${g.player.state}, crosses ${g.crosses.length}`)
+        for (let i = 0; i < 55; i++) step(g, {})  // the flight ends (66) + margin
+        step(g, {})
+        step(g, { up: true, a: true })            // home at last — hurl again
+        ok('once home, the next ↑+A hurls again',
+            g.crosses.length === 1 && g.hearts === 1 && g.cross === 1 && g.stats.crosses === 2,
+            `crosses ${g.crosses.length}, hearts ${g.hearts}, cross ${g.cross}`)
+    }
+
+    // 14j. the hash sees the cross — determinism covers the new state
+    {
+        const ha = makeGame()
+        const hb = makeGame()
+        hb.cross = 3
+        ok('the state hash sees the banked cross', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+        const hc = makeGame()
+        hc.crosses.push({ x: 100, y: 182, vx: 3, dir: 1, x0: 70, t: 5, hitOut: false, hitBack: false })
+        ok('the state hash sees the cross in flight', stateHash(ha) !== stateHash(hc), `${stateHash(ha)} vs ${stateHash(hc)}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -1004,6 +1219,15 @@ if (process.argv.includes('--mutate')) {
             'gs.orb = ORB_VOLLEYS', 'gs.orb = 0'],
         ['the blessed quiver never spends a charge', 'src/games/WhipAndCandle/sim.js',
             'gs.orb--', 'gs.orb -= 0'],
+        // the cross's own law (stage 2 of #7904)
+        ['the knight\'s fall never arms the boomerang', 'src/games/WhipAndCandle/sim.js',
+            'if (cfg.crossDrop) {', 'if (false) {'],
+        ['the blessed cross never spends a charge', 'src/games/WhipAndCandle/sim.js',
+            'gs.cross--', 'gs.cross -= 0'],
+        ['the cross never comes home', 'src/games/WhipAndCandle/sim.js',
+            'Math.abs(c.x - c.x0) < 3', 'Math.abs(c.x - c.x0) < 0'],
+        ['the drop never banks', 'src/games/WhipAndCandle/sim.js',
+            'gs.cross += CROSS_CHARGES', 'gs.cross += 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -152,6 +152,12 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#f8f8f8', 8)
                     say('THE QUIVER IS BLESSED', '#c8c8d8')
                     if (audible) playSfx('orbget')
+                } else if (e.t === 'crossget') {
+                    // the knight's payout banks the cross — three volleys of
+                    // steel that come home. Steel, never sand-gold.
+                    burst(s.player.x, s.player.y - 16, '#c8c8d8', 12)
+                    say('THE CROSS BANKED — UP+A HURLS', '#c8c8d8')
+                    if (audible) playSfx('crossget')
                 } else if (e.t === 'clockexpire') {
                     // the room clock dies: the door spits you out, no payout
                     say('THE CLOCK DIES', '#8888a8')
@@ -222,6 +228,8 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'throw')
                 } else if (e.t === 'dagger') {
                     if (audible) playSfx(e.triple ? 'dagger3' : 'dagger')
+                } else if (e.t === 'cross') {
+                    if (audible) playSfx('cross')
                 } else if (e.t === 'axegone') {
                     if (audible) playSfx('axegone')
                 } else if (e.t === 'stair') {
@@ -335,7 +343,11 @@ const WhipAndCandleGame = () => {
                 const p = popups[i]
                 p.ttl--
                 const y = 66 + (popups.length - 1 - i) * 11 - (70 - p.ttl) * 0.25
-                text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, y, p.ttl > 30 ? p.col : '#787878', 2)
+                // auto-fit: 21 chars is the scale-2 ceiling (6px advance × 2,
+                // W = 256); anything longer drops a step instead of clipping
+                // off both edges — the hourglass and cross banners overflow
+                const sc = textWidth(p.msg, 2) > W - 6 ? 1 : 2
+                text5(ctx, p.msg, p.x - textWidth(p.msg, sc) / 2, y, p.ttl > 30 ? p.col : '#787878', sc)
             }
             if (payT > 0) payT--
             if (flash > 0) {
@@ -453,7 +465,7 @@ const WhipAndCandleGame = () => {
                         knightX: Math.round(s.knight.x), knightHp: s.knight.hp,
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
-                        niche: s.niche.alive, glass: s.glass, orb: s.orb, slowT: s.slowT,
+                        niche: s.niche.alive, glass: s.glass, orb: s.orb, cross: s.cross, slowT: s.slowT,
                         bossHp: s.boss.hp, bossPhase: s.boss.phase,
                         bossState: s.boss.state, bossX: Math.round(s.boss.x),
                         hash: stateHash(s),
@@ -493,7 +505,7 @@ const WhipAndCandleGame = () => {
                     knightX: Math.round(gs.knight.x), knightHp: gs.knight.hp,
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
-                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, slowT: gs.slowT,
+                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, cross: gs.cross, slowT: gs.slowT,
                     bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
                     bossState: gs.boss.state, bossX: Math.round(gs.boss.x),
                     hash: stateHash(gs),
