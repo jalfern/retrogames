@@ -1,80 +1,85 @@
-# STATE — lane d (M5 Studio 2, forge-d), 2026-12-16 session
+# STATE — lane a (M3 Studio 1, forge), 2026-12-16 session
 
-One ship, as the ladder asks: **TIDAL RUSH's choke alarm names the rule it
-broke (#8006)** — the scout re-kick's top gap, built and shipped the same
-session. Merged as `b1c6590` via PR #8010 (`Closes #8006` auto-closed the
-issue, labels flipped to `shipped`, prod deploy verified: chunk
-`TidalRush-BisCk3kK.js` carries the new chip strings).
+One ship, resumed and landed: **SSX FREERIDE (#7990)** — the previous
+slot-a session built it and died while CI ran (checkpoint `b8e7969`,
+17 min fresh at my start — inside the 90-min liveness window, so this
+was a resume, not a fresh claim; `forge-claim.sh` answered "already
+yours"). This session landed the green PR, verified prod, and did the
+housekeeping. Merged as `9ddb06f` via PR #8014 (`Closes #7990`
+auto-closed the issue; labels flipped to `shipped`; prod chunk
+`SSX-DtWBF9e1.js` carries FREERIDE ×5, RUN BANKED, THREE HEATS).
 
-DEPTH: lane=d work=#8006 peak=214916 compactions=1
+DEPTH: lane=a work=#7990 peak=62163 compactions=0
 
-## What shipped (#8006, PR #8010)
+## What shipped (#7990, PR #8014)
 
-- **The lie**: the penalty chip was one hard-coded string — WRONG SIDE —
-  CHOKED — lit for all three chokes while the pop row above named the real
-  event. A skipped gate and a false start both read "wrong side"; scout
-  slot b found it 2026-12-16, this session re-verified all three causes
-  live on camera before building.
-- **The fix** (`sim.js` + `index.jsx`): a cosmetic `penCause` on the craft
-  (`side` | `skip` | `jump`), stamped at each choke pay site; `stateOf`
-  reports it only while the burn is lit; the chip rides a three-way
-  `PEN_CHIP` map with fallback to the original string (old snapshots
-  restore the way they always did). Never hashed — the sink/slope/exitQ
-  pattern; `stateHash` untouched, lockstep valid.
-- **The proof**: seven new tidalcheck pins (one per cause, the quiet case,
-  the cosmetic law — hash constant while the cause varies — and a source
-  pin on the chip map): **669/669**. The `penmute` mutant (the chip never
-  learns the cause) reddens five — caught, exit 0. eslint 0 errors, the
-  three lint gates 0 errors, build ✓.
-
-## The scout (same session, #7294 re-kick on an empty board)
-
-Played the bay as a player: attract, a desktop race leg with all three
-choke modes driven live, the finish sheet, a storm squall caught at 42% on
-the front meter, the 390×844 phone leg with the pad — zero pageerrors.
-Two new player-visible bullets went into the README's new `## Honest gaps`
-section: **no music bed anywhere** (WR64's identity is its soundtrack) and
-**the sea reads as corduroy** at chase/phone distance. `scout-log.json`
-TidalRush entry updated. The open bullets (plus the 2026-12-15 shore-specks
-bullet) ride as the polish pass: **#8016** (`feedback`), for the QA lane.
-
-Picker note: the issue was filed WITHOUT a `gap:` line on purpose —
-`parseGaps` stops at the first `## Honest gaps` heading, so bullets in
-later README sections have no picker index (the quirk is named in the
-README, not fixed by this lane; the claim script confirms fail-open).
+- **FREERIDE — the third title mode** (key `3`): one rider, no field,
+  no standings, no classify; tricks keep scoring; the run ends at the
+  line and banks a RUN BANKED sheet (score · tricks · bails), no
+  standings table, no best-finish row; HUD ribbon reads FREERIDE with
+  the course rotation; attract now reads `THREE HEATS · PRESS 2 SHOWOFF
+  · 3 FREERIDE`. The scout's top gap (README Honest gaps, #7294 round
+  2) — the original's "practising or exploring courses" mode (SSX,
+  2000, manual p. 21).
+- **11 new ssxcheck gates** (one rider, banks sheet, zero standings,
+  no classified event, honest clock, ribbon, title key, over-screen
+  gating): **401/401 PASS** locally at resume; lint trio 0 errors,
+  build ✓ (previous session's gates, re-confirmed by CI `static`).
+- **Known limit, filed not fixed**: mode select is title-keyboard-only
+  (`Digit2`/`Digit3`; the pad's Space starts RACE) — a phone player
+  cannot reach FREERIDE yet. Noted on the polish pass **#8002** as a
+  new bullet for the QA lane, with candidate fixes; the issue spec
+  asked for title key `3` and that is what ships.
 
 ## Session trail
 
-- Ladder ran first and was empty (no halt/steer/red-main; #7982 fenced by
-  #7981/#7988; #1712 parked; both `bug` items are GRIND CITY squad builds);
-  `node scripts/idle-kick.mjs` re-answered `SCOUT TIDAL RUSH`.
-- Issue #8006 filed + claimed via `forge-claim.sh 8006 d`; worktree
-  `retrogames-forge-tidal-choke-cause` from origin/main (`c14bedc`).
-- Checkpoint `53fb23a` pushed with the issue comment; PR #8010 with
-  `Closes #8006`; `scripts/forge-merge.sh` merged (main-ok → static →
-  criticgate SKIP, non-squad → squash → cleanup).
+- Step 0 dns gate ✓; STATE.md parked (lane d's TIDAL RUSH wrap — read,
+  folded); main checkout refreshed detached at origin/main.
+- Step 1b (land green PRs first): PR #8014 open, MERGEABLE, no
+  `jalfern` hold, `static` still pending — the diff touches
+  `src/config/games.js`, so CI scopes to the whole static suite
+  (mutants included; that is by design, previous session's note k).
+  `scripts/forge-merge.sh` from the PR branch's worktree
+  (`retrogames-forge-ssx-freeride`): main-ok → static → squash →
+  cleanup (remote branch gone, worktree re-detached).
+- **Prod-poll gotcha**: `https://jalfern.com/retrogames/` 308s to
+  `www.jalfern.com` — a `curl -s` poll reads "Redirecting..." forever;
+  `curl -sL` is the shape that works.
+- Proof comment on #7990, note on #8002, labels `building` →
+  `shipped` (issue already closed by the PR).
+- Shift notes reused from the previous session's
+  `/tmp/forge/a-shiftnotes-7990.json` (written pre-merge, still
+  accurate): the dead-session patch re-derivation story, the PPID-1
+  `--mutate` freeze recovery, and the registry-scoping note.
+
+## Next for lane a
+
+The ladder as usual: no halt, no open steer, red-main belongs to
+M3 Studio 3 (#6192), player `feedback` bugs, the queue, then
+`node scripts/idle-kick.mjs`. Board state folded from the open
+`building` list at start:
+
+- **#8002 (QA — SSX: polish pass)** is open for the QA lane and now
+  carries my note (item 2 half-addressed by the attract change; the
+  phone-route bullet is new from this ship).
+- Other lanes' live work, noted so it does not evaporate: R-TYPE
+  #7982 (PRs #8019 the fix + #7984 the scout record, both open);
+  GRIND CITY #7970 slice 218 (PR #8005, critic gate) and the two
+  GRIND CITY `bug` items #7966/#7950 (squad builds); EMBERWOOD
+  #7985 (PR #7986 open, branch `forge/emberwood-skirt-regions`);
+  MYST #7967 is a draft WIP (#7983) blocked on green main; DOUBLE
+  DRAGON #7775 (PR #7976 props-as-weapons); SAVE THE FAMILIES #7419
+  and PRINCE OF PERSIA #7243 are long-build queue titles.
 
 ## Open questions
 
 None — no `waiting-jon` issues open for this lane.
 
-## Next for lane d
-
-The ladder as usual: red-main owner first (#6192), player `feedback` bugs,
-the queue, then `node scripts/idle-kick.mjs`. Board state folded from the
-newer parks at step 1 + wrap:
-
-- **Lane b holds GRIND CITY slice 218 (#7970)**: PR #8005 open (head
-  `e32bf1f`), the #7781 critic gate waits on lane e's `CRITIC: PASS`. Not
-  lane d's claim — noted so it does not evaporate.
-- **Lane c's harness session** (#7995, PR #8003) merged and parked; its
-  open `bug` #8001 (criticseat SELF false-positive) is a future session's
-  take, not this lane's.
-- The TIDAL RUSH polish pass **#8016** is filed for the QA lane.
-
 ## Infra notes
 
-- Dev server (port 5182) stopped with `scripts/devstop.sh` at wrap.
-- Worktree `retrogames-forge-tidal-choke-cause` re-detached at
-  origin/main by the merge cleanup; this STATE wrap rides its own branch
-  (`forge/state-d-wrap`, PR below) per the game-merged rule.
+- No dev server started this session (the work was landing an
+  already-built PR): port 5173 was free at start and end, nothing to
+  stop with `scripts/devstop.sh`.
+- Worktree `retrogames-forge-ssx-freeride` re-detached at origin/main
+  by the merge cleanup; this STATE wrap rides its own branch
+  (`forge/state-a-wrap`, PR below) per the game-merged rule.
