@@ -31,6 +31,20 @@ const ROOT = '/tmp/forge/grindbaseline-check'
 const A = join(ROOT, 'a'), B = join(ROOT, 'b')
 rmSync(A, { recursive: true, force: true }); rmSync(B, { recursive: true, force: true })
 
+// #7780 item 2: between the runs they must show flat-ground riding, a rail
+// grind, a flip trick with its landing, a ramp or transition, and a full line
+// at speed. The counters the drive measured assert each law, so coverage is
+// checked, not hoped for: flat shows NO grind and NO flip (pure riding), rail
+// shows grind ticks, flip shows flip ticks, ramp shows transition slope AND
+// air (the kicker), line shows the win line's speed and distance.
+const COVERAGE = {
+    flat: (s) => s.grind === 0 && s.flip === 0,
+    rail: (s) => s.grind > 0,
+    flip: (s) => s.flip > 0,
+    ramp: (s) => s.slope > 0 && s.airTicks > 0,
+    line: (s) => s.maxSpeed >= 10 && s.dist > 100,
+}
+
 const port = process.env.DEV_PORT || ''
 const portArg = port ? ['--port', port] : []
 const record = (out, target) => {
@@ -88,6 +102,9 @@ for (const d of dA) {
     if (worst && worst.pct >= 25) { unstable.push(d); console.log(`  ${d}: UNSTABLE-CAPTURE — frame ${worst.f} diverges whole-frame (${worst.pct}%)` + (cross ? '' : ' (advisory: presentation race, sim hash is the proof)')) }
     if (cross) ok(same < 12 || !sheetSame, `${d}: capture DIFFERS across commits (comparator prove-red)`)
     console.log(`  ${d}: grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)}`)
+    const runId = d.replace(/^run-/, '').replace(/-(judge|game)$/, '')
+    const law = COVERAGE[runId]
+    if (law) ok(law(ta.seen), `${runId}: coverage — the run SHOWS its feature (grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} slope=${ta.seen.slope} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)})`)
 }
 
 if (fail.length) { console.log(`grindbaselinecheck: ${fail.length} FAIL`); process.exit(1) }
