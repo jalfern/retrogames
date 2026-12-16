@@ -1021,6 +1021,25 @@ export function decide(gs, idx = 0) {
             dodgeYields = true
         }
     }
+    // Seam 3 — THE POP IS THE PROGRESS, NOT A DETOUR (#7607 stage 8). Measured
+    // L23 (index 22): the pilot walked in on its trapped zenchan (dx 22-29 in
+    // the floor pop band |dy|<13, pop at ~+9t) while a 0.55/t zenchan 52px
+    // out tripped the dodge's near filter — the flee won 7 of 10 ticks, the
+    // pilot oscillated, jumped away at t=227, the bubble rode to its 300-t
+    // escape, and the climb that chased it died in the tongling's lane
+    // (7 × Dtongling@428). A walker BEYOND the riding bubble is the next
+    // trap, not a hazard to flee: pop first (the pop resets the stall
+    // price), then answer it with the freed slot. Same-row only — the flee
+    // that breaks a walk-in is the same-row one; a walker BETWEEN pilot and
+    // bubble still owns the dodge (walking in is contact death there).
+    if (!dodgeYields && near.length) {
+        const ride = gs.bubbles.find((b) => b.owner === p.id && b.trapped)
+        if (ride && p.onGround && Math.abs(ride.y - p.y) < 26 && Math.abs(ride.x - p.x) < 40
+            && near.some((n) => n.state === 'walk' && Math.abs(n.y - p.y) < 14
+                && ((n.x > ride.x + 8 && ride.x > p.x + 8) || (n.x < ride.x - 8 && ride.x < p.x - 8)))) {
+            dodgeYields = true
+        }
+    }
     if (near.length && !dodgeYields) {
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
