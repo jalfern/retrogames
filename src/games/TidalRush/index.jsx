@@ -27,6 +27,16 @@ import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRow
 import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
+// #8006: the penalty chip names the rule the choke actually broke. The static
+// "WRONG SIDE" string misnamed two of the three causes — a dropped gate and a
+// false start both lit it while the pop row above named the event correctly
+// (scout 2026-12-16). '' (no burn lit, or a pre-#8006 snapshot) falls back to
+// the original string, so an old restore reads the way it always did.
+const PEN_CHIP = {
+    side: 'WRONG SIDE — CHOKED',
+    skip: 'GATE MISSED — CHOKED',
+    jump: 'JUMPED THE GUN — CHOKED',
+}
 const MESSAGES = [
     'RED BUOY RIGHT · YELLOW BUOY LEFT',
     'CLEAN PASSES CHARGE THE SPRINT',
@@ -1922,7 +1932,14 @@ const TidalRushGame = () => {
             }
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
-            if (hud.pen) hud.pen.style.opacity = p.penalty > 0 ? 1 : 0
+            if (hud.pen) {
+                hud.pen.style.opacity = p.penalty > 0 ? 1 : 0
+                // #8006: the chip's text rides the cause while the burn is lit
+                if (p.penalty > 0) {
+                    const t = PEN_CHIP[p.penCause] || PEN_CHIP.side
+                    if (hud.pen.textContent !== t) hud.pen.textContent = t
+                }
+            }
             // #6301 item 3: the sea-state meter rides the felt swell — the
             // front-mixed dominant amp at the hull (the same law stateOf
             // publishes), normalized sunny 1.35 → lap-3 storm ceiling ~2.5.

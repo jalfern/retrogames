@@ -146,6 +146,9 @@ if (MUT) {
         // #6168 scout 2026-12-16: the storm slope term sheets the bay again —
         // every tilted face foams half-white and the sea reads as an ice field.
         stormsheet: { file: 'src/games/TidalRush/art.js', from: 'face * (0.22 + uStorm * 0.08)', to: 'face * (0.22 + uStorm * 0.28)', note: 'storm slope foam sheets the sea back into an ice field' },
+        // #8006: the chip never learns the cause — stateOf keeps reporting ''
+        // and every choke reads the old WRONG SIDE string again.
+        penmute: { from: "penCause: p.penalty > 0 ? p.penCause : '',", to: "penCause: '',", note: 'the chip never learns the cause — every choke reads the old WRONG SIDE string' },
         // the flat 360 lands in silence again (#3218) — no whoosh-in.
         trickdry: { file: 'src/games/TidalRush/index.jsx', from: "trick: () => { audioController.playSweep(1250, 240, 0.2, 'triangle', 0.06);", to: 'trick: () => {', note: 'flat-360 landing loses its whoosh-in' },
         // hull 0 is fed the local analog pad instead of its wire bytes (#3220) —
@@ -5952,6 +5955,124 @@ console.log('\n24. the hull reflection (rung 9)')
         fin2.every((r, i) => i === 0 || fin2[i - 1].t <= r.t) &&
         water2.every((r) => r.t === null),
         JSON.stringify(rows2.map((r) => [r.name, r.finished, r.t && Math.round(r.t * 10) / 10])))
+}
+
+// ── #8006: the choke alarm must name the rule it broke ─────────────────────────────
+// Scout bullet (issue #8006): the penalty chip was ONE hard-coded string —
+// "WRONG SIDE — CHOKED" — lit for all three chokes while the pop row above it
+// named the real event ("MISS — THROTTLE DOWN", "JUMPED THE GUN — CHOKE AT
+// GO"). The chip lied on two of three causes, every race. The sim now stamps a
+// cosmetic penCause at each pay site ('side' = wrong-side graze, 'skip' =
+// dropped gate, 'jump' = false start); stateOf exposes it only while the burn
+// is lit, and index.jsx maps it through PEN_CHIP. These pins: each pay site
+// stamps its own cause, the quiet case clears it, the hash never sees the
+// field (cosmetic law — lockstep stays valid), and the DOM chip map names all
+// three rules. The penmute mutant (the chip never learns the cause) must
+// redden this section.
+{
+    const NO = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const FULL = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+    // Hull 0 past GO (tick 84), idle at the grid, gate 0 still pending.
+    const pastLights = () => {
+        const g = makeGame(7)
+        for (let k = 0; k < 92; k++) step(g, NO)
+        return g
+    }
+    // Park hull 0 `along` metres from gate 0's line (negative = upstream) and
+    // `lateral` metres to the WRONG side (ws flips the perpendicular with the
+    // gate colour), heading down the tangent at speed.
+    const park = (g, along, lateral) => {
+        const gate = g.course.gates[0]
+        const tx = gate.tangent.x, tz = gate.tangent.z
+        const ws = gate.color === 'red' ? 1 : -1
+        const c = g.crafts[0]
+        c.x = gate.x + tx * along - tz * lateral * ws
+        c.z = gate.z + tz * along + tx * lateral * ws
+        c.heading = Math.atan2(tx, tz)
+        c.speed = 10
+    }
+    // 1. DROPPED GATE: hull parked 16 m past the line (beyond the 14 m skip
+    //    margin), laterally clear of the buoy circle — the next step pays the
+    //    full choke and stamps 'skip'.
+    {
+        const g = pastLights()
+        park(g, 16, 0)
+        step(g, NO)
+        const c = g.crafts[0]
+        ok('#8006: a dropped gate stamps cause "skip" — the chip can name it',
+            c.judged[0] === -1 && c.penalty > 0 && c.penCause === 'skip' &&
+            stateOf(g).penalty === true && stateOf(g).penCause === 'skip',
+            `judged=${c.judged[0]} penalty=${c.penalty} cause=${c.penCause}`)
+    }
+    // 2. WRONG SIDE: hull parked 2 m past the buoy's abeam line, 2.5 m to the
+    //    wrong side — inside the circle, the clip pays the GRAZE choke and
+    //    stamps 'side' (the original string stays true for this cause).
+    {
+        const g = pastLights()
+        park(g, 2, 2.5)
+        step(g, NO)
+        const c = g.crafts[0]
+        ok('#8006: a wrong-side clip stamps cause "side" — the graze names itself',
+            c.judged[0] === -1 && c.penalty > 0 && c.penCause === 'side' &&
+            stateOf(g).penCause === 'side',
+            `judged=${c.judged[0]} penalty=${c.penalty} cause=${c.penCause}`)
+    }
+    // 3. FALSE START: armed race, seat holds throttle through the reds — the
+    //    GO tick pays JUMP_T and stamps 'jump' (sampled at tick 100, the same
+    //    window as the rung-36 pins: before gate 0 can judge anyone).
+    {
+        const g = makeGame(0x5eed36)
+        g.jumpArm = true
+        for (let k = 0; k < 100; k++) step(g, FULL)
+        const c = g.crafts[0]
+        ok('#8006: a false start stamps cause "jump" — the pop and the chip agree',
+            c.jumped === false && c.penalty > 0.7 && c.penCause === 'jump' &&
+            stateOf(g).penCause === 'jump',
+            `penalty=${c.penalty.toFixed(2)} cause=${c.penCause}`)
+    }
+    // 4. QUIET CASE: the burn goes out — stateOf clears the cause with it, so
+    //    the chip never lights a stale rule name.
+    {
+        const g = pastLights()
+        const c = g.crafts[0]
+        c.penalty = 0.05
+        c.penCause = 'skip'
+        ok('#8006: a lit burn reports its cause', stateOf(g).penCause === 'skip')
+        for (let k = 0; k < 6; k++) step(g, NO)
+        ok('#8006: when the burn dies the cause dies with it — no stale string',
+            c.penalty === 0 && stateOf(g).penalty === false && stateOf(g).penCause === '',
+            `penalty=${c.penalty} cause="${stateOf(g).penCause}"`)
+    }
+    // 5. COSMETIC LAW: penCause never enters the hash — the HUD sees the
+    //    cause, the referee never does, so a lockstep pair differing only in
+    //    the string on its chip stays in sync.
+    {
+        const g = pastLights()
+        const c = g.crafts[0]
+        c.penalty = 1.5
+        const hashes = []
+        const causes = []
+        for (const cause of ['side', 'skip', 'jump', '']) {
+            c.penCause = cause
+            hashes.push(stateHash(g))
+            causes.push(stateOf(g).penCause)
+        }
+        ok('#8006: the cause is cosmetic — the hash never sees it (lockstep-safe)',
+            hashes.every((h) => h === hashes[0]) && causes.join() === 'side,skip,jump,',
+            `${hashes.join(',')} vs ${causes.join()}`)
+    }
+    // 6. DOM LAYER: the chip map names all three chokes and the sync path
+    //    reads the cause off stateOf (source pin — the strings ARE the contract).
+    {
+        const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+        const src = readFileSync(join(root, 'src/games/TidalRush/index.jsx'), 'utf8')
+        ok('#8006: the chip map names all three chokes — side, skip, jump',
+            src.includes("side: 'WRONG SIDE — CHOKED'") &&
+            src.includes("skip: 'GATE MISSED — CHOKED'") &&
+            src.includes("jump: 'JUMPED THE GUN — CHOKED'") &&
+            src.includes('PEN_CHIP[p.penCause]'),
+            'PEN_CHIP map + sync path')
+    }
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

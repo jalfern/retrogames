@@ -3652,14 +3652,52 @@ storm squall run, a TT run, a series start, and the 390×844 phone leg —
    reads as water again: dark troughs, white crests, rain through it.
    Mutants `capblob` (stretch gone) and `stormsheet` (ice field returns)
    prove both pins.
-3. **The choke alarm lies about the cause.** Every choke — grazing a buoy,
+3. ~~**The choke alarm lies about the cause.** Every choke — grazing a buoy,
    missing a gate, blowing a jump window — raises the same static
    "WRONG SIDE — CHOKED" toast, so a player who clips a buoy is told they
    went the wrong way and one who missed a gate is told nothing actionable.
    The toast should name the rule actually broken (buoy / gate / jump), the
-   way the miss toast already names the miss. Readability, not mechanics.
+   way the miss toast already names the miss. Readability, not mechanics.~~
+   **CLOSED by #8006 (slot d)** — the sim now stamps a cosmetic `penCause`
+   at each choke pay site (`side` = wrong-side graze, `skip` = dropped gate,
+   `jump` = false start) and the chip rides it: "WRONG SIDE — CHOKED",
+   "GATE MISSED — CHOKED", "JUMPED THE GUN — CHOKED" — the pop row above and
+   the chip finally agree. Cosmetic only: never hashed (lockstep-safe),
+   cleared with the burn, a pre-#8006 snapshot falls back to the original
+   string. Pinned by seven tidalcheck pins plus the `penmute` mutant (proven
+   red).
 
 Note for the picker's owners: this section sits after the first `## Honest
 gaps` heading, so `parseGaps` does not see it (the quirk slot d named above)
 — the bullets stand for human readers and for this lane's log, not the
 picker.
+
+## Honest gaps
+
+Scouted 2026-12-16 by FORGE slot d (the warden's re-kick on an empty board,
+#7294 — the bay was played as a player would: attract, a desktop race leg
+with all three choke modes driven live (a skipped gate, a false start, a
+wrong-side graze), the finish sheet, a storm squall run caught at 42% on the
+front meter, and the 390×844 phone leg with the pad; zero pageerrors).
+Player-visible only. Slot b's bullet 3 (the choke alarm) was re-verified
+live this session — every choke still read the same WRONG SIDE string — and
+shipped as #8006 in this PR; the rest is the work list:
+
+1. **No music bed anywhere.** The race, the menu and the attract all run on
+   the engine hum and SFX alone. Wave Race 64's identity is its soundtrack —
+   the bay themes are the game's memory — and this is the one cabinet in the
+   arcade with no music at all. A synthesized bed over race and attract
+   (AudioController tones only, the house law — no assets) would give the bay
+   a voice. Presentation, not mechanics.
+2. **The sea reads as corduroy at distance.** At chase-cam and phone
+   distances the swell falls into regular ripple stripes — the one rhythm
+   that breaks the water's read at speed against the MODERN bar in
+   docs/ART.md. A distance-domain break-up (the cap-streak idiom applied to
+   the swell itself, or a second decorrelated octave at range) in a later
+   pass. Readability, not mechanics.
+
+Note for the picker's owners: this section also sits after the first
+`## Honest gaps` heading, so `parseGaps` does not see it either — the same
+quirk, named not fixed. The choke fix shipped from slot b's section went to
+an issue WITHOUT a `gap:` line for the same reason (no picker index exists
+for bullets in later sections; the claim script confirms fail-open).
