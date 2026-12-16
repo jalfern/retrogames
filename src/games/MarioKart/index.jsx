@@ -588,22 +588,37 @@ export default function MarioKart() {
                 } else {
                     ctx.drawImage(im, 10, PLAY_H + 5, 30, 20)
                 }
+            } else {
+                // #8152 — an empty slot read as an unfinished frame (thick gold
+                // border, nothing inside). A dim gold "?" marks it as a slot
+                // waiting for an item, so the chrome reads as complete.
+                ctx.textAlign = 'center'
+                ctx.fillStyle = 'rgba(248, 216, 0, 0.32)'
+                ctx.font = 'bold 11px monospace'
+                ctx.fillText('?', 25, PLAY_H + 18)
+                ctx.textAlign = 'left'
             }
             ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 11px monospace'
             ctx.fillText(`${Math.round(P.v * 19.5)} KM/H`, 52, PLAY_H + 18)
             // position — the bottom strip's right side, beside the speed (SNES
             // SMK's corner readout, docked below the fixed chrome band)
-            if (inOverlay) {
-                const suff = ['st', 'nd', 'rd', 'th', 'th'][P.place - 1]
-                ctx.fillStyle = P.place === 1 ? '#f8d800' : '#f8f8f8'
-                ctx.font = 'bold 16px monospace'
-                const ps = `${P.place}${suff}`
-                ctx.fillText(ps, W - 10 - ctx.measureText(ps).width, PLAY_H + 19)
-            }
-            const barW = Math.round(P.v / (CFG.top + CFG.boostOver) * 84)
-            ctx.fillStyle = '#282838'; ctx.fillRect(150, PLAY_H + 10, 84, 8)
+            // #8152 — the readout is measured BEFORE the bar paints: at portrait
+            // width (PORT_W 256) the bar's fixed 84px track ran under it and ate
+            // the left stem of "5th". The track now clamps to the space left of
+            // the readout instead of overlapping it.
+            const suff = ['st', 'nd', 'rd', 'th', 'th'][P.place - 1]
+            const ps = inOverlay ? `${P.place}${suff}` : ''
+            ctx.font = 'bold 16px monospace'
+            const psW = inOverlay ? ctx.measureText(ps).width : 0
+            const trackW = inOverlay ? Math.min(84, Math.max(28, W - 22 - psW - 150)) : 84
+            const barW = Math.round(P.v / (CFG.top + CFG.boostOver) * trackW)
+            ctx.fillStyle = '#282838'; ctx.fillRect(150, PLAY_H + 10, trackW, 8)
             ctx.fillStyle = P.boostT > 0 ? '#f8d800' : P.offroad ? '#f85800' : '#20c020'
             ctx.fillRect(150, PLAY_H + 10, barW, 8)
+            if (inOverlay) {
+                ctx.fillStyle = P.place === 1 ? '#f8d800' : '#f8f8f8'
+                ctx.fillText(ps, W - 10 - psW, PLAY_H + 19)
+            }
             // the demo's 3-2-1 runs under the attract band — the 48px overlay
             // would sit on top of the attract messages, so it is play-only
             if (st.screen !== 'attract' && (g.phase === 'count' || (g.phase === 'race' && g.tick - g.karts[0].lapStart < 40))) {
@@ -658,6 +673,13 @@ export default function MarioKart() {
             // the pill DOM (pinned bottom 24%, watchphonecheck contract) owns
             // the strip below — dock these lines INSIDE the band, above it
             ctx.font = 'bold 8px monospace'
+            // #8152 — the hint line sat on the live track: bright road and the
+            // idle karts showed through the 0.62 band under 8px blue type. A
+            // hard dark plate gives the line its own clear band (the critique's
+            // shadow plate), era-legal like the end panel's.
+            const hw = ctx.measureText(WATCH_ATTRACT_HINT).width
+            ctx.fillStyle = 'rgba(6, 6, 18, 0.85)'
+            ctx.fillRect(W / 2 - hw / 2 - 5, 133, hw + 10, 11)
             ctx.fillStyle = '#141428'
             ctx.fillText(WATCH_ATTRACT_HINT, W / 2 + 1, 141 + 1)
             ctx.fillStyle = '#88a8d8'
