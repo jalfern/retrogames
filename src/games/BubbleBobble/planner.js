@@ -1073,7 +1073,25 @@ export function decide(gs, idx = 0) {
             if (cand.fire && c.bubbles.some((b) => b.owner === c.players[idx].id && b.kind !== 'flame' && !b.trapped && !b.dead)) score -= 40
             if (score > bestScore) { bestScore = score; bestIn = cand }
         }
-        if (bestIn) return bestIn
+        if (bestIn) {
+            // THE DOOR-JUMP IS PRICED, NOT FLED (#7607 stage 8). The 6c ladder
+            // took this flight at a column whose straight-up landing prices
+            // clear (doorAt: flight clear + standable landing + +48 clearance
+            // >= 20). The dodge's own horizontal flee is what un-priced it:
+            // measured, all 10 of L22's r10c9 door-takes drifted RIGHT at
+            // rise/apex (the row-10 tongling closes 6-22px), carried the pilot
+            // past c9's edge (x>159), and dropped it back to row 12 — the climb
+            // never committed, the stall breaker ate the cave (6 × Dtongling).
+            // The dodge's distance score prefers the drift (away from the
+            // walker) and never re-prices the landing the door already priced.
+            // While the committed jump is in the air the pilot rises and falls
+            // STRAIGHT: the landing column is the priced one. Cleared on landing.
+            if (gs._dj) {
+                if (p.onGround) gs._dj = null
+                else if (gs.levelT - gs._dj.t < 44) bestIn = { ...bestIn, left: false, right: false }
+            }
+            return bestIn
+        }
         if (diedBest) return diedBest
     }
 
@@ -1625,6 +1643,7 @@ export function decide(gs, idx = 0) {
                         // vetoes the take — hold on the safe row until it passes.
                         const boss = gs.enemies.find((x) => x.kind === 'boss')
                         if (boss && bossJumpThreat(gs, p, boss)) return inp
+                        gs._dj = { t: gs.levelT, c: door.c, r: door.lr }
                         inp.up = true
                         return inp
                     }
