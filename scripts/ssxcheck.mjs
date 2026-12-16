@@ -1704,5 +1704,35 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#7580 a minute of run ticks reads 1:00.00', g.heatT === 3600 && fmtTime(g.heatT / 60) === '1:00.00')
 }
 
+// ---- #8002 item 5: the warmup slope — the instructor's descent before heat 1 ----
+{
+    const g = makeGame('warmup', 0)
+    ok('warmup: boots solo on the countdown', g.phase === 'count' && g.count === 180 && g.riders.length === 1 && g.riders[0].isP)
+    const race = makeGame('race', 0)
+    ok('warmup: the slope is the race course cut short', g.course.name === race.course.name && g.course.finish < race.course.finish && g.course.finish === Math.round(g.course.N * 0.4))
+    ok('warmup: the rank law reads WARMUP — no field to place', rankLabel(g) === 'WARMUP')
+    ok('warmup: the race itself is untouched', race.riders.length === 6 && race.course.finish === race.course.N - 4)
+    while (g.phase === 'count') step(g, {})
+    ok('warmup: the countdown releases to run', g.phase === 'run')
+    // ride it out with the certified autopilot — the same one that proves the
+    // race winnable; the warmup must end the way a player's does.
+    let t = 0
+    while (!g.end && t < 60000) { step(g, g.phase === 'run' ? decide(g, g.riders[0]) : {}); t++ }
+    ok('warmup: the practice line ends the ride', g.end === 'warm' && g.why.startsWith('WARMUP COMPLETE'))
+    ok('warmup: the instructor spoke on the slope', g.coached.carve === true && g.coached.line === true)
+    ok('warmup: nothing is banked — no places, no standings, no books', g.standings.every((v) => v === 0) && (g.heatPlaces || []).length === 0 && !g.lastHeatPlace && g.totTricks === 0 && g.totCrashes === 0)
+    // the warmEnd beat: 150 ticks of coast under the card, then the end.
+    const g2 = makeGame('warmup', 0)
+    while (g2.phase === 'count') step(g2, {})
+    let t2 = 0
+    while (g2.phase === 'run' && t2 < 60000) { step(g2, decide(g2, g2.riders[0])); t2++ }
+    ok('warmup: the line switches to the warmEnd beat', g2.phase === 'warmEnd' && g2.heatT === 0 && g2.riders[0].finished)
+    step(g2, {})
+    for (let k = 0; k < 148; k++) step(g2, {})
+    ok('warmup: the beat holds 150 ticks before the end', !g2.end && g2.heatT === 149)
+    step(g2, {})
+    ok('warmup: the beat ends into the warm end', g2.end === 'warm' && g2.heatT === 150)
+}
+
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
 process.exit(fail ? 1 : 0)

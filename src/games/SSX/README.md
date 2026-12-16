@@ -667,6 +667,17 @@ the docs/ART.md bar
   Warmup stage where an instructor rider walked the controls before the
   circuit. Here a new player drops straight into heat 1/3; the trick book
   lives behind pause and the title's controls list is the only onboarding.
+  **CLOSED by #8002 item 5**: the first race of a session now opens on the
+  warmup slope — the heat-1 course cut short at a practice line — solo, no
+  clock against you, nothing banked. The instructor's lines fire on the
+  state they teach (carve → tuck, first air → spins/flips/grab, first
+  landing → the clean-landing law, full meter → boost/OVER, manual, the
+  practice line) on an INSTRUCTOR card, and the line itself closes with a
+  WARMUP COMPLETE sheet (tricks · bails · score); heat 1 chains off the
+  end. Later rides in the session go straight to the line, and online
+  keeps the lobby's flow. `ssxcheck` gates it (solo boot, the slope is the
+  race course cut short, the rank law reads WARMUP, the 150-tick beat,
+  nothing banked, the race itself untouched).
 - **Phone landscape: the trick meter bar runs across the rider's corridor.**
   At 844×390 the chase cam puts the rider low-centre, exactly where the
   DOM trick-meter bar and its `TRICK METER · FULL ARMS OVER` caption sit
