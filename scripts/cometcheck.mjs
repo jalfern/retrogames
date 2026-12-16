@@ -1,4 +1,8 @@
-// cometcheck — COMET DRIFT GP's Node gate (no browser, ~10 s).
+// cometcheck — COMET DRIFT GP's Node gate (~10 s, no browser on the CI lane).
+// An optional browser section rides along ONLY when a dev server answers
+// (#7913's clearance gates: the live WATCH pill rect vs the live minimap rect)
+// — CI's node lane never sees it; locally, `npm run dev` + this script prove
+// both halves in one run.
 //
 // Every CIRCUIT in the course pack (#493) is audited as DATA before anyone
 // drives (min radius, no self-crossing road, checkpoint gates on the road),
@@ -3755,6 +3759,116 @@ if (process.argv.includes('--mutate')) {
         '')
     check('#5769: no stale callout survives a reset or the attract re-run',
         /linkAt = -99; linkN = 0; linkWho = null/.test(src), '')
+}
+
+// ---- #7913: the minimap dock keeps the top arc off the WATCH pill ----
+// The GP twin of #7910. The pill is docked chrome: 4.75rem (76px) top + the
+// 44px pill (#1656) + the 8px gap the toast keeps over it (#1653) = the map
+// must clear y128+sat on every race frame. GP's canvas draws below the 78px
+// chrome band (#4404) and is scaled by sc, so the dock is spent through the
+// scale at draw time, and the drawn rect IS the contract rect measured by
+// __cometTest.hud(). The node pins carry the law + the one-geometry wiring;
+// the browser gates below (only when a dev server answers — the CI node lane
+// never sees them) measure the LIVE pill DOM rect vs the LIVE map rect, the
+// portrait + desktop shapes #7910's gates carried.
+
+const mapdockLaw = () => {
+    const src = readFileSync(IDXJS, 'utf8')
+    const pd = /const PILL_DOCK = (\d+)/.exec(src)
+    check('#7913: the dock law clears the pill band (chrome 78 + dock >= 76 + 44 + 8 = 128)',
+        !!pd && 78 + Number(pd[1]) >= 76 + 44 + 8, pd ? `PILL_DOCK = ${pd[1]}` : 'PILL_DOCK not found')
+    check('#7913: the drawn minimap rect IS the contract rect (one geometry, measured by __cometTest.hud())',
+        src.includes('const MR = miniRect()') && src.includes('hud: () => ({ mini: miniRect()'), '')
+    check('#7913: the dock is spent through the canvas scale (source px -> viewport px)',
+        /Math\.ceil\(\(PILL_DOCK \+ 2\) \/ sc\)/.test(src), '')
+}
+
+// The browser clearance gates: the live pill's DOM rect vs the live map rect.
+// Source px -> viewport px through the canvas bounding rect (the canvas is
+// scaled + centered, so the contract rect alone is not enough). Returns the
+// number of gates it ran (0 = skipped, no dev server).
+const browserClearanceGates = async (url) => {
+    let devUp = false
+    try { const res = await fetch(url, { signal: AbortSignal.timeout(1500) }); devUp = res.ok } catch { /* no server — node lane */ }
+    if (!devUp) {
+        console.log(`\n#7913 browser clearance gates: SKIPPED — no dev server at ${url} (run \`npm run dev\` and rerun to measure the live pill vs map rect)`)
+        return 0
+    }
+    const { launch } = await import('./lib/harness.mjs')
+    const browser = await launch()
+    let ran = 0
+    try {
+        for (const [label, viewport] of [['desktop', { width: 1280, height: 720 }], ['portrait', { width: 390, height: 844 }]]) {
+            const page = await browser.newPage({ viewport, deviceScaleFactor: 1 })
+            await page.goto(url, { waitUntil: 'load' })
+            await page.waitForFunction(() => !!window.__cometTest, null, { timeout: 30000 })
+            await page.keyboard.press('KeyX') // a real key: attract -> race (padOn, the pill comes up)
+            await page.waitForSelector('[data-watch-toggle="1"]', { timeout: 10000 })
+            await page.waitForTimeout(300)
+            const m = await page.evaluate(() => {
+                const pill = document.querySelector('[data-watch-toggle="1"]').getBoundingClientRect()
+                const c = document.querySelector('canvas[data-fit="source"]')
+                const cr = c.getBoundingClientRect()
+                const { mini, H } = window.__cometTest.hud()
+                return {
+                    screen: window.__cometTest.screen(),
+                    pillTop: pill.top, pillBottom: pill.bottom,
+                    mapTop: cr.top + (mini.y / H) * cr.height,
+                    miniY: mini.y, miniH: mini.h, H,
+                }
+            })
+            check(`#7913 ${label}: the minimap clears the WATCH pill (pill bottom ${m.pillBottom.toFixed(0)}px + 8px gap vs map top ${m.mapTop.toFixed(0)}px)`,
+                m.screen === 'race' && m.mapTop >= m.pillBottom + 8,
+                `map source y=${m.miniY} h=${m.miniH} on H=${m.H}`)
+            ran++
+            await page.close()
+        }
+    } finally { await browser.close() }
+    return ran
+}
+
+mapdockLaw()
+if (process.argv.includes('--mutate-mapdock')) {
+    // #7913 mapdock mutant: fold the dock back to the row top — the WATCH
+    // pill sits on the map's top arc again, exactly the pre-#7913 hole. The
+    // law pin AND (when a dev server answers) the browser clearance gates
+    // MUST report a FAIL under this run.
+    const IDXJS_PATH = fileURLToPath(IDXJS)
+    const srcN = readFileSync(IDXJS, 'utf8')
+    if (!srcN.includes('const PILL_DOCK = 50')) { console.error('MUTATE_MAPDOCK: dock law not found — probing stale code.'); process.exit(2) }
+    plant(IDXJS_PATH, srcN.replace('const PILL_DOCK = 50', 'const PILL_DOCK = 2 /* mapdockmut */'))
+    console.log('  ..    mutated: the dock folds back to the row top — the pill covers the map; the law pin + browser gates MUST report a FAIL')
+    // delivery proof (#7910's): the browser gates only mean something if the
+    // dev server hands the BROWSER the broken dock law.
+    const COMET_URL = process.env.COMET_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift`
+    let devUp = false
+    try { const res = await fetch(COMET_URL, { signal: AbortSignal.timeout(1500) }); devUp = res.ok } catch { /* node lane */ }
+    if (devUp) {
+        const modUrl = COMET_URL.split('?')[0].replace('/comet-drift', '') + '/src/games/CometDrift/index.jsx'
+        let served = ''
+        const servedMut = () => /PILL_DOCK\s*=\s*2\b/.test(served)
+        for (let i = 0; i < 20 && !servedMut(); i++) {
+            try { served = await (await fetch(modUrl)).text() } catch { served = '' }
+            if (!servedMut()) await new Promise((r) => setTimeout(r, 1000))
+        }
+        if (!servedMut()) {
+            console.error(`MUTATE_MAPDOCK: ${modUrl} served module never carried the mutation for 20s — the browser gates would measure clean code. Restart the dev server and rerun.`)
+            process.exit(2)
+        }
+        console.log('  ..    dev server confirmed: the browser will be handed the mutated dock law')
+    }
+    const before = R.fail
+    try {
+        mapdockLaw()
+        await browserClearanceGates(COMET_URL)
+    } finally {
+        pull(IDXJS_PATH)
+        console.log('  ..    mapdock mutation restored')
+    }
+    if (R.fail > before) console.log('  MUTANT DIED — #7913: the dock law pin is load-bearing')
+    else console.log('  MUTANT SURVIVED — #7913: the dock law pin is BLIND')
+} else {
+    await browserClearanceGates(process.env.COMET_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift`)
 }
 
 console.log(`\n${R.fail === 0 ? 'GREEN' : 'RED — ' + R.fail + ' failed'}`)

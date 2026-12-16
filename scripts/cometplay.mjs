@@ -77,15 +77,16 @@ const cyanCensus = () => page.evaluate(() => {
     const { w, h, horizon } = window.__cometTest.view()
     const d = g.getImageData(0, 0, w, h).data
     const isC = (i) => d[i] >= 30 && d[i] <= 55 && d[i + 1] >= 185 && d[i + 1] <= 215 && d[i + 2] >= 218 && d[i + 2] <= 246
-    const hs = Math.min(h / 176, w / 256)
-    const mmX = Math.round(w - 58 * hs - 2 * hs) - 2
-    const mmY = Math.round(52 * hs) + 2
+    // #7913: the census reads the CONTRACT rect (the drawn minimap rect) —
+    // the map docks below the WATCH pill now, so it must not re-derive the
+    // geometry from the view; one rect, measured, is the whole law.
+    const { mini } = window.__cometTest.hud()
     const dot = { n: 0, x: 0, y: 0 }
     const kart = { n: 0, x: 0, y: 0 }
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
             if (!isC((y * w + x) * 4)) continue
-            if (x >= mmX && y <= mmY) { dot.n++; dot.x += x; dot.y += y }
+            if (x >= mini.x - 2 && y <= mini.y + mini.h + 2) { dot.n++; dot.x += x; dot.y += y }
             else if (y > horizon) { kart.n++; kart.x += x; kart.y += y }
         }
     }

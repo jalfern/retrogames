@@ -38,6 +38,16 @@ const PORT_W = 256
 // H=554; the old 448 left a 19% CSS stretch). 576 covers portrait down to
 // 0.44 aspect; object-contain letterboxes beyond that instead of squashing.
 const PORT_H_MAX = 576
+// #7913 (the GP twin of #7910): the shared WATCH pill is docked chrome —
+// 4.75rem (76px) top + the 44px pill (#1656) + the 8px gap the toast keeps
+// over it (#1653) = the minimap must clear y128+sat on every race frame. The
+// GP canvas top sits at the 78px chrome band (#4404) and the canvas is scaled
+// by sc, so unlike HD's 1:1 overlay the dock is spent through the scale at
+// draw time: the map starts ceil((PILL_DOCK+2)/sc) source px down (+2 source
+// px of rounding floor — the canvas style sizes are floored), which lands the
+// map top at >= 128px+sat in the viewport on every shape, still inside the
+// sky band. The shared pill stays untouched.
+const PILL_DOCK = 50
 const TOUCH = typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 
@@ -103,6 +113,7 @@ export default function CometDrift() {
         let horizonSm = HORIZON
         let u = 1
         let hs = 1
+        let sc = 1 // #7913: the source->viewport scale (relayout), for the pill dock
         let kscale = 1
         let frame = null
         let px = null
@@ -144,7 +155,7 @@ export default function CometDrift() {
             // Size the visible box exactly at the source aspect so the canvas
             // never stretches (no object-contain) — the #4393/#4397 chrome-dock
             // doctrine, matching Contra/Emberwood/Outpost/CometDriftHD.
-            const sc = Math.min(contentW / W, contentH / H)
+            sc = Math.min(contentW / W, contentH / H)
             canvas.style.width = `${Math.floor(W * sc)}px`
             canvas.style.height = `${Math.floor(H * sc)}px`
         }
@@ -1033,6 +1044,15 @@ export default function CometDrift() {
         }
         const dsz = (sz) => Math.max(1, Math.round(sz * hs / 5))
 
+        // #7913: the drawn minimap rect IS the contract rect — one geometry,
+        // read by drawHud and by __cometTest.hud(), so the painted pixels and
+        // the harness can never drift apart (the #7910 law, GP twin: the map
+        // docks below the WATCH pill's band, spent through the canvas scale).
+        const miniRect = () => {
+            const mw = Math.round(58 * hs); const mh = Math.round(50 * hs)
+            return { x: Math.round(W - mw - 2 * hs), y: Math.max(2, Math.ceil((PILL_DOCK + 2) / sc)), w: mw, h: mh }
+        }
+
         const tierReached = (charge) => {
             let t = -1
             for (let i = 0; i < TIERS.length; i++) if (charge >= TIERS[i].t) t = i
@@ -1081,15 +1101,15 @@ export default function CometDrift() {
             drawText(ctx, `${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(23 * hs), '#f2e6d2', dsz(11), 'center')
             drawText(ctx, COURSE.short, Math.round(W / 2), Math.round(37 * hs), '#b08460', dsz(7), 'center')
             ctx.textAlign = 'left'
-            // minimap, right
-            const mw = Math.round(58 * hs); const mh = Math.round(50 * hs)
-            const mx = Math.round(W - mw - 2 * hs); const my = Math.round(2 * hs)
-            panel(mx, my, mw, mh)
+            // minimap, right — #7913: the contract rect, docked below the
+            // WATCH pill's band (the shared pill stays untouched)
+            const MR = miniRect()
+            panel(MR.x, MR.y, MR.w, MR.h)
             ctx.strokeStyle = '#8a5c3c'; ctx.lineWidth = Math.max(1, Math.round(1.6 * hs))
             ctx.beginPath()
             for (let i = 0; i < map.pts.length; i++) {
                 const [qx, qy] = map.pts[i]
-                if (i === 0) ctx.moveTo(mx + qx, my + qy); else ctx.lineTo(mx + qx, my + qy)
+                if (i === 0) ctx.moveTo(MR.x + qx, MR.y + qy); else ctx.lineTo(MR.x + qx, MR.y + qy)
             }
             ctx.closePath(); ctx.stroke()
             for (let i = g.karts.length - 1; i >= 0; i--) {
@@ -1097,7 +1117,7 @@ export default function CometDrift() {
                 const [qx, qy] = map.project(k.x, k.y)
                 ctx.fillStyle = k.isPlayer ? '#28c8e8' : (LIVERY_DOT[k.color] || '#e8dcc4')
                 const ds = Math.max(2, Math.round((k.isPlayer ? 4 : 3) * hs))
-                ctx.fillRect(mx + qx - ds / 2, my + qy - ds / 2, ds, ds)
+                ctx.fillRect(MR.x + qx - ds / 2, MR.y + qy - ds / 2, ds, ds)
             }
             if (st.screen !== 'attract' && (g.phase === 'count' || (g.phase === 'race' && g.tick - P.lapStart < 40))) {
                 ctx.textAlign = 'center'
@@ -1564,6 +1584,9 @@ export default function CometDrift() {
                 return { tick: g.tick, score: Math.round(P.lap * T.len + T.pts[P.idx].s), len: T.len, lap: P.lap, place: P.place, phase: g.phase, done: !!g.end, v: Math.round(P.v * 100) / 100 }
             },
             view: () => ({ w: W, h: H, horizon: HORIZON, horizonNow: HZ, scale: u }),
+            // #7913: the harness measures the live HUD layout via the contract
+            // rect — the drawn minimap rect IS hud().mini (one geometry).
+            hud: () => ({ mini: miniRect(), W, H, hs, sc }),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
             setPlan: (v) => { st.plan = !!v },
             course: () => COURSE.id,
