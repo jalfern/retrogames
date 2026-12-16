@@ -185,6 +185,12 @@ const DECK_MARKS = {
         <circle cx="6.2" cy="13.4" r="0.5" fill="#ffffff" opacity="0.6" />
     </>),
     game: <path d="M12.2 13.8 V10.6 L14.1 12 L15.2 9.8 L16.3 12 L18.2 10.6 V13.8 Z" fill="#ff5ea8" />,   // the crown, pink as its wheels
+    credits: <path d="M8 15.2 V11.2 M12 15.2 V9.2 M16 15.2 V11.2" stroke="#ffd700" strokeWidth="1.1" strokeLinecap="round" opacity="0.9" />,   // slice 218: the credits roll — three gold lines climbing the silver
+    nightbus: (<>
+        <rect x="6.2" y="10.4" width="4.2" height="2.2" rx="0.6" fill="#f7d948" />
+        <rect x="13.6" y="10.4" width="4.2" height="2.2" rx="0.6" fill="#f7d948" />
+    </>),   // slice 218: the night bus's lit windows, yellow as its wheels
+    city: <path d="M5 15 V12 H8 V15 M9.6 15 V9.6 H12.8 V15 M14.4 15 V11.2 H17.6 V15" fill="#36e0ff" opacity="0.85" />,   // slice 218: the whole plaza skyline, cyan as its wheels
 }
 // #3941 slice 34 — the other three racks hang brands too (the honest gap since
 // #4173: the deck earned its marks, but helm, pad and skate rows shared one

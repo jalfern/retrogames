@@ -58,7 +58,7 @@ export const GEAR = [
     // The badge law narrows to the CROWN: buyback === owns('game') — the badge
     // means "bought THE GAME", stable under catalog growth, so a saved finale
     // of any era grandfathers through the v2→v3 door below. allOwned stays the
-    // WALL law (the keeper greets "The whole wall is yours" by it) — badge and
+    // WALL law (the counter greets "The whole wall is yours" by it) — badge and
     // wall part ways on purpose. 12 rows is the hard shelf ceiling: music.js's chime
     // caps the rung at 12 and the top rung must stay under one octave
     // (k < 2) — deck rung 11 gives 2^(11/12), a 13th row would break both.
@@ -123,7 +123,7 @@ export const owns = (shop, id) => {
     return !!(shop && shop.owned && Array.isArray(shop.owned[slot.key]) && shop.owned[slot.key].includes(id))
 }
 
-/** Every deck on the shelf? THE WALL law — the keeper greets "The whole wall
+/** Every deck on the shelf? THE WALL law — the counter greets "The whole wall
  *  is yours" by it (slice 218: the buy-back badge and the wall part ways; the
  *  badge is the crown law, owns('game'), in validShop and buy below). */
 export const allOwned = (shop) => GEAR.every((g) => owns(shop, g.id))

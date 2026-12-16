@@ -16,7 +16,7 @@ the park and every trick name are ours.
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
-| `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
+| `shop.js` | **the skate shop (#3941 slices 16–17, #7970 slice 218)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v3` codec with its v2→v3 and v1 migration doors, bank/buy/equip/sell-the-socks rules and the buy-back badge (the CROWN law: `buyback === owns('game')`; `allOwned` stays the WALL law). Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
 | `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). Slice 45 the flip pair, slice 132 the rung climb, slice 153 the dare cash-out and slice 154 the bite follow — the roster stands at fifteen, the last five live-only. |
 | `camrig.js` | **the camera as a solid body (#4316 slice 46)** — `camPose(st, o)` is the SOLE pose source (chase/action/replay offsets, the air pullback + landing tilt on the sim's own gravity, the tumble settle) and `makeCamRig().place()` collides the smoothed candidate with `parkHeight`: slide closer on the skater→ideal line, rise above the highest ground it crosses, eased lift (no snaps), final clamp = the law. `camBank(lean, mode)` is the L6 bank (#3941 slice 116) — the chase lens rolls into the carve off the sim's own `visCarve`. Pure Node+browser; `grindcamcheck` proves it. |
@@ -896,6 +896,9 @@ cabinet owns the screens and the paint.
   price is the homage — own every deck and the badge says
   `YOU BOUGHT BACK THE GAME` (THPS2's socks gag, worn as a gold line in the
   shop and a gold chip on the lobby).
+  *(Superseded by slice 218 — the shelf grew to twelve decks, total climb
+  358◆, and the badge narrowed to the crown law; the six rows above are
+  slice 16's honest history. See Slice 218 below.)*
 - **The wallet**: the tick a run ends, `checkEnd` — the sim's single finisher,
   and attract lines return before it, so the bots never shop — banks the run's
   gems via `bankGems` (floor the odd, ignore negatives, cap 999) and the over
@@ -907,6 +910,9 @@ cabinet owns the screens and the paint.
   way**: a store that lies about owning everything refuses as hard as one
   that hides it. Junk falls back to a fresh card; no storage just means the
   shelf works for the visit (the mutation rides the closure).
+  *(Superseded twice — slice 17's v2 and slice 218's v3 — but v1 still
+  walks the door: `migrateShop` keeps the structural checks and drops the
+  old badge-consistency demand, healing the badge from what's owned.)*
 - **The till**: the wallet chip (lobby + over card) opens a full-screen shop;
   phones get `pointer-events-auto` chip + backdrop-tap close (same bridge as
   the resume line), keyboard users Tab + Enter, Escape closes. While it's
@@ -966,6 +972,9 @@ stays pure, the sim never hears about any of it, `RUN_V` stays 7.
   **migrates** (wallet/decks/board/badge carry, new slots born-wearing,
   socks on), junk returns null. The cabinet probes `SHOP_KEY` then the legacy
   `SHOP_KEY_V1`, so slice-16 players keep their wallets.
+  *(Superseded by slice 218: v3 keeps this exact shape under the crown badge
+  law, and honest v2 shops walk the new `migrateShop` door — the cabinet
+  probe chain is now `SHOP_KEY` → `SHOP_KEY_V2` → `SHOP_KEY_V1`.)*
 - **The till** grows slot headers and per-slot wording (`RIDING` stays true
   for decks; `WORN` for the rest); the list scrolls (`max-h-[60vh]`) — rows
   below the fold once were the slice-16 six; eleven rows need the scroller.
@@ -14514,3 +14523,70 @@ concrete bites the trucks, fights the meter and eats the pop.
   run; the cabinet carries the catch and the chip. Seven mutants (`steelpop`,
   `steelwobble`, `endpop`, `linelost`, `linewindow`, `linewire`, `seatmute`)
   — all caught; the full suite ALL GREEN.
+
+## Slice 218 — THE LADDER OPENS PAST THE CROWN (#7970, squad slice of #7801's "riders and boards")
+
+The squad's boards half. THE GAME was the ceiling: #7801's four deck-ladder
+laws pinned nine rows, THE GAME last, total exactly 144◆ — any new deck was
+a rewrite of the shelf itself. This slice opens the ladder three rungs out,
+bumps the codec, and proves a saved finale from ANY era walks through
+unharmed. The riders half is the squad's next gap.
+
+- **Three new decks (`shop.js`)** — rung 9 `credits` / AFTER CREDITS, voice
+  `THE SHOW GOES ON` (52◆, `st: { pop: 8, roll: 1 }` — pop-heavy: 8 is
+  +0.40 m/s on the first ollie), rung 10 `nightbus` / NIGHT BUS, voice
+  `NO STOPS TONIGHT` (70◆, `{ pop: 1, roll: 9 }` — roll-heavy: 9 is +36%
+  pump gain; the units ride `RIG_POP`/`RIG_ROLL` in sim.js, no caps), rung
+  11 `city` / GRIND CITY, voice `THE WHOLE PLAZA` (92◆, `{ pop: 5, roll: 6 }`
+  — the balanced crown). Costs strictly up, the `st` grammar, original
+  brands and voices — no THPS likenesses. GEAR totals 358◆, the whole wall
+  463◆, both inside the 999◆ wallet cap. TWELVE rows is the hard ceiling:
+  music.js's buy chime caps the rung at 12 (`Math.min(12, …)`, k = 2^(11/12)
+  < 2) and a thirteenth row would break the octave law — the shelf stops
+  here on purpose.
+- **Codec v3 (`grindcity.shop.v3`)** — the shape is v2's; the BADGE law
+  changes. `buyback` narrows to the CROWN law — `buyback === owns(shop,
+  'game')` — "bought THE GAME", stable under catalog growth, so a saved
+  finale of any era (6-deck or 9-deck, badge true) grandfathers with the
+  badge it earned. `allOwned` stays the WALL law (the counter greets "The
+  whole wall is yours" by it); badge and wall part ways on purpose — a
+  past-the-game shelf may not wear the crown unearned. `honestShape` is the
+  structural half (everything but version and badge), `validShop` the strict
+  read (v3 + shape + crown law — a lying v3 badge is junk, tamper = reset),
+  and `migrateShop` the door: honest v2 walks up whole (badge RE-DERIVED,
+  never re-judged — a false badge is healed, a missing one derived), honest
+  v1 walks up too (structural checks kept, the old badge-consistency demand
+  dropped), junk still null. A migrated store is NOT re-persisted on load —
+  the raw bytes survive untouched until the player's next buy.
+- **The cabinet (`index.jsx`)** — the probe chain grew to three keys:
+  `SHOP_KEY` (v3) → `SHOP_KEY_V2` → `SHOP_KEY_V1`, so slice-16 and slice-17
+  players keep their wallets AND their badges. `DECK_MARKS` grew three rack
+  marks in the row's own palette: AFTER CREDITS the credits roll (three gold
+  lines climbing the silver), NIGHT BUS two lit windows, GRIND CITY the
+  whole plaza skyline — one path, two rects, one path; the drive's
+  rack-child law counts them.
+- **The laws** — grindcheck's slice-218 block: the shelf law rewritten for
+  the deep ladder (twelve rows, costs strictly up, total 358, THE GAME
+  holding rung 8, GRIND CITY topping out — #7801's four laws amended, not
+  broken), the crown-law codec pin, the v1-door pin (widened: healed badge),
+  the NEW v2→v3 door pin, the badge-climb law (flips EXACTLY once, on THE
+  GAME's tick, and stays earned on every rung past it), the keeper fixtures
+  rebanked, the wall law (one maxed till, exact 463◆, badge means THE GAME
+  while the wall rides to GRIND CITY), the personalities cast (the after-
+  hours trio keeps its own faces — no board does everything) and the kit-
+  stack top fitout (GRIND CITY on the deck crown: pop 5 / save 1 / land 6 /
+  roll 8). The #7970 paint-contract pin spans the whole ladder — all twelve
+  rows dress through one `applyDeck` law, the art stripe wears each row's
+  glow. Two mutants — `crownflip` (the badge stops being the crown's) and
+  `v2refuse` (the v2 door refuses the finale it exists to grandfather) —
+  both caught, 1 red; the suite ALL GREEN.
+- **The drive (`grindshopdrive.mjs`)** — the in-browser proof. The kit
+  fixtures deliberately STAY `v: 2` under the v2 key: they are the
+  migration-door proof, and their assertions ride `state()`, never the raw
+  store. The slice-218 leg seeds a saved v2 finale (wallet 142, eight decks
+  incl. THE GAME, badge true), reloads, and watches it grandfather — badge
+  true, wallet whole, owned eleven — with the raw store BYTE-IDENTICAL (the
+  door never rewrites what it did not have to). Then it buys GRIND CITY on
+  the fresh v3 card (wallet 50, deck city, owned twelve, the v3 store
+  carries it), rides it (rig pop 5 / roll 6), and the badge NEVER flips —
+  the crown law holds under catalog growth, in a real browser.
