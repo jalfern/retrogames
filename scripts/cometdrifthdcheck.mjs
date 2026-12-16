@@ -27,6 +27,7 @@ const MUTATE_CHIME = args.includes('--mutate-chime')
 const MUTATE_BLOOM = args.includes('--mutate-bloom')
 const MUTATE_MUSIC = args.includes('--mutate-music')
 const MUTATE_WHO = args.includes('--mutate-who')
+const MUTATE_ZIG = args.includes('--mutate-zig')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
@@ -111,6 +112,45 @@ if (MUTATE_WHO && !SKIP_BROWSER) {
     if (!servedAll()) {
         const missing = gates.filter(([, vs]) => !vs.some((w) => served.includes(w))).map(([n]) => n).join('+')
         console.error(`MUTATE_WHO: ${modUrl} served module missing the ${missing} gate(s) for 20s — the browser gates would measure clean code (stale transform cache, or a form mismatch). Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
+// #7927 zig mutant: kill the lesson draw — the law still fires in the sim
+// (the Node gates stay green) but nothing paints, so the browser lesson
+// gates MUST report a FAIL (solid-hold, blink, desktop pixels, phone
+// pixels). This is the stage's "prove it can fail" half: the pre-#7927
+// build WAS this mutant — HD consumed no zigHint and drew nothing.
+const ZLINE = 'const zigBlink = zigOn && (g.zigHintT > 60 || (g.tick >> 3) % 2 === 0)'
+const ZUTIL = 'const zigBlink = false && zigOn && (g.zigHintT > 60 || (g.tick >> 3) % 2 === 0)'
+let zigmutat = false
+if (MUTATE_ZIG) {
+    let zsrc = readFileSync(SHARD, 'utf8')
+    if (!zsrc.includes(ZLINE)) { console.error(`MUTATE_ZIG: gate not found — probing stale code: ${ZLINE}`); process.exit(2) }
+    plant(SHARD, zsrc.replace(ZLINE, ZUTIL))
+    zigmutat = true
+    console.log('  ..    mutated: the lesson never paints — the four browser lesson gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (zigmutat) {
+            pull(SHARD)
+            console.log('  ..    zig mutation restored')
+        }
+    })
+}
+
+// #7927 delivery proof: the mutation only means anything if the dev server
+// hands the BROWSER the broken module (the #2047/stale-cache lesson).
+if (MUTATE_ZIG && !SKIP_BROWSER) {
+    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
+    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/index.jsx'
+    let served = ''
+    for (let i = 0; i < 20 && !served.includes('zigBlink = false'); i++) {
+        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
+        if (!served.includes('zigBlink = false')) await new Promise((r) => setTimeout(r, 1000))
+    }
+    if (!served.includes('zigBlink = false')) {
+        console.error(`MUTATE_ZIG: ${modUrl} served module missing the mutation for 20s — restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
@@ -1303,6 +1343,40 @@ console.log('reused sim keeps its rules under the new renderer:')
     ok(banked[2] >= 1, 'the autopilot banks the GOLD tier in-race')
 }
 
+// ---------------------------------------------------------------- #7927 zig lesson
+// #517 law: the player's first sub-tier off-road dump fires zigHint once per
+// race and starts the 240-tick lesson clock. HD consumed no event and drew
+// nothing — the twin taught the recovery, HD shipped the crash alone (#7927).
+console.log('the off-road drift lesson (#7927 — #517 law, Node half):')
+{
+    const g = makeGame(5)
+    g.phase = 'race'; g.count = 0
+    const P = g.karts[0]
+    const p = TRACK.pts[40]
+    const lat = TRACK.ROAD_R + (wallLatAt(40, 1) - TRACK.ROAD_R) * 0.6 // inside the sand band
+    const evs = []
+    const pin = () => { P.x = p.x + Math.cos(p.a + Math.PI / 2) * lat; P.y = p.y + Math.sin(p.a + Math.PI / 2) * lat; P.a = p.a; P.idx = 40; P.hint = 40; P.v = 5.2 }
+    const dump = (hold) => {
+        for (let i = 0; i < hold; i++) { pin(); step(g, { u: true, r: true, drift: true }); evs.push(...g.events.splice(0)) }
+        pin(); step(g, { u: true }); evs.push(...g.events.splice(0))
+    }
+    dump(20)
+    ok(P.offroad && P.surf !== 'road', `the seat is off-road (surf ${P.surf}) — the law's own condition`)
+    ok(g.zigHint === 1 && g.zigHintT === 240, `the first sub-tier dump fires the lesson (zigHintT ${g.zigHintT}, law 240)`)
+    ok(evs.filter((e) => e.e === 'zigHint' && e.who === 'COMET').length === 1, 'the sim names the lesson COMET (#7894 law) — exactly one event')
+    const tAfter = g.zigHintT
+    dump(20)
+    ok(g.zigHintT === tAfter - 21 && evs.filter((e) => e.e === 'zigHint').length === 1, `once per race: the second dump never re-fires (clock ${tAfter} -> ${g.zigHintT} — counts down only)`)
+}
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    ok(jsx.includes("ev.e === 'zigHint' && ev.who === 'COMET'"), 'HD consumes the zigHint event under the COMET name law (#7894)')
+    ok(jsx.includes("st.screen !== 'attract' && g.zigHintT > 0"), 'the lesson gate keeps the attract demo clean (the twin\'s own gate)')
+    ok(jsx.includes('g.zigHintT > 60 || (g.tick >> 3) % 2 === 0'), 'the law\'s blink rides HD: solid through 180, 8-tick on/off through the last 60')
+    ok(jsx.includes('const Z = hudRects.zig'), 'the drawn lesson reads the contract rect (hudRects.zig — one geometry, #7910 law)')
+    ok(jsx.includes('zigLesson: () =>'), 'the harness reads the lesson via __cometHDTest.zigLesson()')
+}
+
 // ---------------------------------------------------------------- bank voices
 // #478 item 5: GOLD banks with a rising bell chime the lower tiers never ring.
 console.log('bank voices (#478 item 5 — gold bell chime):')
@@ -2490,6 +2564,113 @@ if (!SKIP_BROWSER) {
         ok(shook, `scraping the cliff wall shakes the screen (live shake ${shakeNow}; pre-#7894 the bump gate never fired — scrapes were silent)`)
     } finally {
         await b8.close()
+    }
+
+    // #7927: the lesson is PAINTED, not just fired. Seat the player in the
+    // sand band with a held sub-tier drift released (the law's own dump —
+    // driftT 30, charge 10 < 50, exactly what the sim checks), then one
+    // in-page sampler rides the WHOLE clock: {t, drawn} per frame until it
+    // ends, amber pixel samples taken once during the solid phase at the
+    // contract rect's own baseline (zigLesson().rect — #7910's one-geometry
+    // law). Desktop first: solid through 180, 8-tick blink through the last
+    // 60, retired at 0, band clear of every column.
+    await new Promise((r) => setTimeout(r, 1500))
+    const b9 = await launch()
+    try {
+        const page9 = await openGame(b9, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await page9.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await page9.keyboard.press('KeyX')
+        await page9.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await page9.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        const { TRACK: T9, wallLatAt: wLat9 } = await import('../src/games/CometDrift/track.js')
+        const p9 = T9.pts[40]
+        const lat9 = T9.ROAD_R + (wLat9(40, 1) - T9.ROAD_R) * 0.6
+        await page9.evaluate(({ x, y, a }) => {
+            const P = window.__cometHDTest.game().karts[0]
+            P.x = x; P.y = y; P.a = a; P.idx = 40; P.hint = 40; P.v = 5.2
+            P.spinT = 0; P.driftT = 30; P.charge = 10; P.boostT = 0; P.offroad = false
+        }, { x: p9.x + Math.cos(p9.a + Math.PI / 2) * lat9, y: p9.y + Math.sin(p9.a + Math.PI / 2) * lat9, a: p9.a })
+        const fired9 = await page9.waitForFunction(() => window.__cometHDTest.game().zigHintT > 0, null, { timeout: 8000 }).then(() => true, () => false)
+        ok(fired9, 'the seated sub-tier off-road dump fires the law in the live race (desktop)')
+        const run9 = await page9.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            const out = []
+            let px = null
+            let n = 0
+            const s = () => {
+                const z = t.zigLesson()
+                out.push({ t: z.t, d: z.drawn })
+                if (!px && z.drawn && z.t > 60) {
+                    const R = z.rect
+                    const hits = []
+                    for (const dy of [-2, -5]) for (let i = 0; i < 12; i++) {
+                        const c = t.hudPixel(Math.round(R.x + R.w * (0.12 + i * 0.069)), R.base + dy)
+                        hits.push(c.r > 200 && c.g > 110 && c.g < 215 && c.b < 125 && c.r - c.b > 90)
+                    }
+                    px = { hits: hits.filter(Boolean).length, n: hits.length }
+                }
+                if (z.t > 0 && n < 400) { n++; requestAnimationFrame(s) } else res({ out, px })
+            }
+            requestAnimationFrame(s)
+        }))
+        const solid9 = run9.out.filter((s) => s.t > 60)
+        const blink9 = run9.out.filter((s) => s.t > 0 && s.t <= 60)
+        const end9 = run9.out[run9.out.length - 1]
+        ok(solid9.length >= 15 && solid9.every((s) => s.d), `the lesson holds solid through the law's first 180 ticks (${solid9.length} frames sampled, all drawn)`)
+        ok(blink9.length > 0 && blink9.some((s) => s.d) && blink9.some((s) => !s.d), `the last second blinks on the law's 8-tick cadence (${blink9.length} frames, both states seen)`)
+        ok(end9.t === 0 && !end9.d, 'the lesson retires when the 240-tick clock runs out')
+        ok(!!run9.px && run9.px.hits >= 4, `the panel wears amber words at the contract rect (${run9.px ? `${run9.px.hits}/${run9.px.n}` : 'n/a'} samples; pre-#7927 nothing drew here)`)
+        const clr9 = await page9.evaluate(() => {
+            const h = window.__cometHDTest.hud()
+            const z = h.zig
+            return { left: z.x - (h.speed.x + h.speed.w), right: h.mini.x - (z.x + z.w), below: z.y - (h.lap.y + h.lap.h), link: z.y - (h.top + 47 * h.u) }
+        })
+        ok(clr9.left >= 0 && clr9.right >= 0 && clr9.below >= 0 && clr9.link >= 0, `the lesson band clears every column on desktop (left ${clr9.left.toFixed(0)}px, right ${clr9.right.toFixed(0)}px, under the LAP plate ${clr9.below.toFixed(0)}px, under the LINK row ${clr9.link.toFixed(0)}px)`)
+    } finally {
+        await b9.close()
+    }
+
+    // #7927: the phone corridor is the tightest fit — the fit scale must
+    // hold the panel between the columns at 390x844 and the amber words
+    // must paint there too (the corridor math is the same law, measured).
+    await new Promise((r) => setTimeout(r, 1500))
+    const b10 = await launch()
+    try {
+        const page10 = await openGame(b10, { url: URL, viewport: { width: 390, height: 844 }, hook: '__cometHDTest', wait: 500 })
+        await page10.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await page10.keyboard.press('KeyX')
+        await page10.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await page10.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        const { TRACK: T10, wallLatAt: wLat10 } = await import('../src/games/CometDrift/track.js')
+        const p10 = T10.pts[40]
+        const lat10 = T10.ROAD_R + (wLat10(40, 1) - T10.ROAD_R) * 0.6
+        await page10.evaluate(({ x, y, a }) => {
+            const P = window.__cometHDTest.game().karts[0]
+            P.x = x; P.y = y; P.a = a; P.idx = 40; P.hint = 40; P.v = 5.2
+            P.spinT = 0; P.driftT = 30; P.charge = 10; P.boostT = 0; P.offroad = false
+        }, { x: p10.x + Math.cos(p10.a + Math.PI / 2) * lat10, y: p10.y + Math.sin(p10.a + Math.PI / 2) * lat10, a: p10.a })
+        const fired10 = await page10.waitForFunction(() => window.__cometHDTest.game().zigHintT > 0, null, { timeout: 8000 }).then(() => true, () => false)
+        ok(fired10, 'the seated sub-tier off-road dump fires the law in the live race (portrait)')
+        const px10 = await page10.evaluate(() => {
+            const t = window.__cometHDTest
+            const z = t.zigLesson()
+            if (!z.drawn || z.t <= 60) return null
+            const R = z.rect
+            const hits = []
+            for (const dy of [-2, -5]) for (let i = 0; i < 12; i++) {
+                const c = t.hudPixel(Math.round(R.x + R.w * (0.12 + i * 0.069)), R.base + dy)
+                hits.push(c.r > 200 && c.g > 110 && c.g < 215 && c.b < 125 && c.r - c.b > 90)
+            }
+            return { hits: hits.filter(Boolean).length, n: hits.length, z: R, hud: t.hud() }
+        })
+        ok(!!px10 && px10.hits >= 4, `the panel wears amber words on the phone corridor too (${px10 ? `${px10.hits}/${px10.n}` : 'n/a'} samples)`)
+        if (px10) {
+            const h = px10.hud; const z = px10.z
+            ok(z.x - (h.speed.x + h.speed.w) >= 0 && h.mini.x - (z.x + z.w) >= 0 && z.y - (h.lap.y + h.lap.h) >= 0,
+                `the phone band clears the columns (left ${(z.x - h.speed.x - h.speed.w).toFixed(0)}px, right ${(h.mini.x - z.x - z.w).toFixed(0)}px, under the LAP plate ${(z.y - h.lap.y - h.lap.h).toFixed(0)}px)`)
+        }
+    } finally {
+        await b10.close()
     }
 
     // #478 item 9: device-loss self-heal, retested headlessly. ?gl=webgl-node
