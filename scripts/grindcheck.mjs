@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
-import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
@@ -25002,6 +25002,183 @@ const WORDS62 = {
                 dead.length === 0, dead.length ? `DEAD at v = ${dead.join(', ')} m/s` : '')
         }
     }
+}
+
+// ── #7815 — THE EAST DISTRICT'S GROUND: the steel's spec, placed ───────────
+// #7816's arc solver spent the air and said "ground interception is slice
+// 2's ground to place" — this section places it. The district is data until
+// slice 1's wiring merges (#7814), so the browser leg notes not fakes: the
+// real-run drive proves the plaza game untouched, and the ground is ridden
+// HERE at the data level — every feature the steel names answers at the
+// district's coordinates, the LINK LAW's ground half holds (each rail rides
+// the house clearance over its named feature, each drop lands on the feature
+// the steel names), the two parks' fields never touch, the plaza's wear
+// never bleeds east, and both steel lines are ridden end to end: the
+// descent (drop-in → roof → spur → rim → bowl) and the deck pair, every
+// blend smooth, every crisp step the named one.
+{
+    const near = (a, b, tol) => Math.abs(a - b) <= tol
+    const parkSrc = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+
+    // ── the contract the ladder hangs on ──
+    ok('#7815 the district is its own park — PARK2 keys it (slice 1\'s stable handle), bounds it to #7816\'s district (x ∈ [56, 104], z ∈ [-48, 48]), y-up like the plaza',
+        PARK2.key === 'east-district' && PARK2.x0 === 56 && PARK2.x1 === 104 && PARK2.z0 === -48 && PARK2.z1 === 48,
+        JSON.stringify(PARK2))
+    ok('#7815 the district field is PURE and EXPORTED — park2Height / park2GradAt / park2ShadeAt are exports the ladder and the sim can import, and the park2 block carries no randomness: Node and browser answer the same number (the plaza\'s own law)',
+        /export function park2Height\(x, z\)/.test(parkSrc)
+        && /export function park2GradAt\(x, z\)/.test(parkSrc)
+        && /export function park2ShadeAt\(x, z\)/.test(parkSrc)
+        && (() => {
+            const iH = parkSrc.indexOf('export function park2Height')
+            const iR = parkSrc.indexOf('export function railAt')
+            return iH > -1 && iR > iH && !/Math\.random|Date\.now|performance\.now/.test(parkSrc.slice(iH, iR))
+        })())
+
+    // ── THE ROOF DECK: a flat 6.0 m butte, the plaza's banded flank ──
+    ok('#7815 the roof deck is FLAT at ROOF2_Y across its slab and along the coping line the roof2 steel rides (z = -18 inclusive — the gate is z <= ROOF2.z1), gradient zero, shade flat 1',
+        near(park2Height(68, -23), ROOF2_Y, 1e-9) && near(park2Height(62, -25), ROOF2_Y, 1e-9)
+        && near(park2Height(74, -20), ROOF2_Y, 1e-9) && near(park2Height(68, -18), ROOF2_Y, 1e-9)
+        && park2GradAt(68, -23).gx === 0 && park2GradAt(68, -23).gz === 0
+        && near(park2ShadeAt(68, -23), 1, 1e-9),
+        `h=${park2Height(68, -23)}`)
+    ok('#7815 the roof\'s west flank bands down like the plaza\'s decks — zero west of the band, strictly between 0 and ROOF2_Y mid-band, full height at x0, and monotone up the flank',
+        park2Height(58.4, -23) === 0 && park2Height(59, -23) > 0 && park2Height(59, -23) < ROOF2_Y
+        && near(park2Height(60, -23), ROOF2_Y, 1e-9)
+        && park2Height(58.6, -23) < park2Height(59, -23) && park2Height(59, -23) < park2Height(59.6, -23),
+        `h(59)=${park2Height(59, -23).toFixed(4)}`)
+    ok('#7815 the east step at x = 77 is CRISP — full ROOF2_Y one side, the bank\'s crest (<= BANK2.top) the other, a 0.5 m drop the steel names (roof2 pops onto the bank spur here)',
+        near(park2Height(76.99, -23), ROOF2_Y, 1e-9) && park2Height(77.01, -23) <= BANK2.top
+        && ROOF2_Y - park2Height(77.01, -23) >= 0.49,
+        `step=${(ROOF2_Y - park2Height(77.01, -23)).toFixed(4)}`)
+
+    // ── THE DROP-IN: the district's way up, steeper than the plaza's ──
+    ok('#7815 the drop-in climbs 0 → ROOF2_Y over its 14 m with the ss law — mid-ramp half height, max grade 1.5·6/14 ≈ 0.643, zero grade at BOTH ends (the landing and the deck blend)',
+        near(park2Height(68, -36), ROOF2_Y / 2, 1e-9)
+        && near(park2GradAt(68, -36).gz, 1.5 * ROOF2_Y / 14, 0.005)
+        && Math.abs(park2GradAt(68, -42.9).gz) <= 0.05 && Math.abs(park2GradAt(68, -29.1).gz) <= 0.05
+        && park2GradAt(68, -36).gx === 0,
+        `gz=${park2GradAt(68, -36).gz.toFixed(4)}`)
+
+    // ── THE BANK: poured LINEAR so the spur steel keeps its bite ──
+    ok('#7815 the bank is LINEAR along its slope — crest 5.5 at x = 77, lip 0.9 at x = 89, the interior exact at the thirds (4.35 / 3.2 / 2.05), grade the constant -4.6/12, zero across it',
+        near(park2Height(77, -18), BANK2.top, 1e-6) && near(park2Height(89, -18), BANK2.foot, 1e-6)
+        && near(park2Height(80, -18), 4.35, 1e-6) && near(park2Height(83, -18), 3.2, 1e-6) && near(park2Height(86, -18), 2.05, 1e-6)
+        && near(park2GradAt(80, -18).gx, -(BANK2.top - BANK2.foot) / (BANK2.x1 - BANK2.x0), 1e-6)
+        && near(park2GradAt(83, -18).gx, -(BANK2.top - BANK2.foot) / (BANK2.x1 - BANK2.x0), 1e-6)
+        && near(park2GradAt(86, -18).gx, -(BANK2.top - BANK2.foot) / (BANK2.x1 - BANK2.x0), 1e-6)
+        && park2GradAt(83, -18).gz === 0,
+        `gx=${park2GradAt(83, -18).gx.toFixed(6)}`)
+    ok('#7815 the bank\'s z-flanks fade over 2 m (rideable slopes, not cliffs) and its east lip at x = 89 is CRISP down to the flats — the spur\'s end pop crosses the 1 m gap onto the rim steel (#7816\'s own numbers)',
+        near(park2Height(83, -29.5), 0.5, 1e-6) && near(park2Height(83, -6.5), 0.5, 1e-6)
+        && near(park2Height(88.9, -18), 0.9383, 0.001) && park2Height(89.1, -18) === 0,
+        `lip=${park2Height(88.9, -18).toFixed(4)}`)
+
+    // ── THE DRAIN BOWL: the plaza's rounded law, elliptical to the district ──
+    ok('#7815 the bowl is the plaza\'s dish law — floor BOWL2.floor at the center, zero at all four lips (the gate is b2 < 1, strict), monotone down the wall, and the baked shade DISHES (the ring law reads the concavity)',
+        near(park2Height(BOWL2.x, BOWL2.z), BOWL2.floor, 1e-9)
+        && park2Height(98, -18) === 0 && park2Height(104, -18) === 0 && park2Height(101, -24) === 0 && park2Height(101, -12) === 0
+        && park2Height(98, -18) > park2Height(99.5, -18) && park2Height(99.5, -18) > park2Height(100.5, -18) && park2Height(100.5, -18) > park2Height(101, -18)
+        && park2ShadeAt(101, -18) > 0.70 && park2ShadeAt(101, -18) < 0.78
+        && park2GradAt(101, -18).gx === 0 && park2GradAt(101, -18).gz === 0,
+        `floor=${park2Height(101, -18)} shade=${park2ShadeAt(101, -18).toFixed(4)}`)
+
+    // ── THE DOCKS: crisp lips, a 0.65 m step, a graded ride-out ──
+    ok('#7815 the docks answer at the deck pair\'s own coordinates — the high dock flat at 1.65 under deck-lip (z = 20 inclusive), the crisp 0.65 m step at x = 71, the low dock flat at 1.0 under deck-edge, the 4 m ride-out ramp grading to the court, the south edges fading over 2 m',
+        near(park2Height(66, 20), DOCK2_HI_Y, 1e-9) && near(park2Height(66, 25), DOCK2_HI_Y, 1e-9)
+        && near(park2Height(70.9, 25), DOCK2_HI_Y, 1e-9) && near(park2Height(71.1, 25), DOCK2_LO_Y, 1e-9)
+        && near(park2Height(77, 20), DOCK2_LO_Y, 1e-9)
+        && near(park2Height(85, 25), DOCK2_LO_Y, 1e-9) && near(park2Height(87, 25), DOCK2_LO_Y / 2, 1e-9) && park2Height(88.9, 25) < 0.01
+        && near(park2Height(66, 31), DOCK2_HI_Y / 2, 1e-9) && park2Height(66, 32.5) === 0,
+        `step=${(park2Height(70.9, 25) - park2Height(71.1, 25)).toFixed(4)}`)
+
+    // ── THE CANAL + KICKER: the district's gap and its launch ──
+    ok('#7815 the canal is the district\'s gap — flat-bottomed at -CANAL2.depth between its banks, blended over 0.8 m on each side, zero on both banks outside the trench',
+        near(park2Height(80, -2), -CANAL2.depth, 1e-9) && near(park2Height(80, -2.7), -CANAL2.depth, 1e-9)
+        && near(park2Height(80, -3.1), -CANAL2.depth / 2, 1e-9)
+        && park2Height(80, -4.5) === 0 && park2Height(80, -0.4) === 0,
+        `h=${park2Height(80, -2)}`)
+    ok('#7815 the kicker is K1\'s law facing the canal — pow(ss(-7, -3.6, z), 2): zero at the back, 0.3981 mid-wedge, full height at the lip, monotone up, and banded in x (zero a metre outside its lane)',
+        park2Height(72, -6.9) < 0.001 && near(park2Height(72, -5), 0.3981, 0.001) && near(park2Height(72, -3.6), KICKER2.h, 1e-9)
+        && park2Height(72, -6.5) < park2Height(72, -5) && park2Height(72, -5) < park2Height(72, -4)
+        && park2Height(65, -5) === 0 && park2Height(79, -5) === 0,
+        `h(72,-5)=${park2Height(72, -5).toFixed(4)}`)
+
+    // ── THE LINK LAW'S GROUND HALF: every rail rides its named feature ──
+    {
+        const byId = Object.fromEntries(PARK2_RAILS.map((r) => [r.id, r]))
+        const CLEAR = { roof2: 0.7, 'bank-spur': 0.7, 'bowl-rim': 0.8, 'deck-lip': 0.7, 'deck-edge': 0.7 }
+        let worst = 0, worstAt = ''
+        for (const [id, clr] of Object.entries(CLEAR)) {
+            const r = byId[id]
+            for (const t of [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]) {
+                const x = r.ax + (r.bx - r.ax) * t, z = r.az + (r.bz - r.az) * t
+                const y = r.ay + (r.by - r.ay) * t
+                const d = Math.abs(y - park2Height(x, z) - clr)
+                if (d > worst) { worst = d; worstAt = `${id}@t=${t}` }
+            }
+        }
+        ok('#7815 the house clearance holds on EVERY rail of the district — roof2 / bank-spur / deck-lip / deck-edge ride 0.7 over their ground and bowl-rim rides 0.8 over the flats, sampled at seven points each (the ground half of #7816\'s link law: the steel sits where the slice reads it)',
+            worst <= 1e-6, worst > 1e-6 ? `off by ${worst.toFixed(6)} at ${worstAt}` : '')
+        ok('#7815 every drop lands on the feature the steel names — 1 m past the roof2 tip the ground is the bank\'s face (not the roof), 1 m past the spur tip the flats open under the rim, and past the rim tip the ground IS the bowl (the end pop drops the rider in)',
+            park2Height(77.5, -18) > 5.0 && park2Height(77.5, -18) < 5.6
+            && park2Height(89.5, -18) < 0.1
+            && park2Height(98.5, -18) < -1,
+            `bank=${park2Height(77.5, -18).toFixed(3)} flats=${park2Height(89.5, -18).toFixed(3)} bowl=${park2Height(98.5, -18).toFixed(3)}`)
+    }
+
+    // ── THE DATA RIDE: both steel lines, end to end, on the ground's own numbers ──
+    {
+        const walk = (x0, z0, x1, z1, step) => {
+            const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / step))
+            const pts = []
+            for (let i = 0; i <= n; i++) {
+                const t = i / n
+                pts.push(park2Height(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t))
+            }
+            return pts
+        }
+        const stepsOf = (pts) => pts.slice(1).map((v, i) => v - pts[i])
+        const spread = (steps) => Math.max(...steps) - Math.min(...steps)
+
+        // LINE A — THE DESCENT: drop-in → roof → (gap) → spur → (gap) → rim → bowl.
+        const climb = stepsOf(walk(68, -43, 68, -18, 0.25))
+        const coping = stepsOf(walk(60, -18, 76, -18, 0.25))
+        const spurPts = walk(77, -18, 89, -18, 0.25)
+        const spur = stepsOf(spurPts)
+        const rim = stepsOf(walk(90, -18, 98, -18, 0.25))
+        const bowlDrop = walk(98, -18, 101, -18, 0.25)
+        ok('#7815 LINE A rides — the drop-in climbs monotone with every 0.25 m step inside the max grade (0.17), the roof and its coping line are FLAT (the roof2 span), the spur\'s steps are UNIFORM (the linear bank, spread < 2 mm — an S-curve here would sink the steel mid-span), the rim\'s flats are FLAT, and the bowl drop descends monotone to the floor',
+            climb.every((s) => s >= -1e-9) && Math.max(...climb) <= 0.17
+            && Math.max(...coping.map(Math.abs)) <= 1e-9
+            && spread(spur) <= 0.002 && spur.every((s) => near(s, -(BANK2.top - BANK2.foot) / (BANK2.x1 - BANK2.x0) * 0.25, 0.002))
+            && Math.max(...rim.map(Math.abs)) <= 1e-9
+            && stepsOf(bowlDrop).every((s) => s <= 1e-9) && near(bowlDrop[bowlDrop.length - 1], BOWL2.floor, 1e-9),
+            `climbMax=${Math.max(...climb).toFixed(4)} spurSpread=${spread(spur).toExponential(1)}`)
+
+        // LINE B — THE DECK PAIR: deck-lip → (0.65 m drop) → deck-edge → ride-out.
+        const lip = stepsOf(walk(62, 20, 70, 20, 0.25))
+        const edge = stepsOf(walk(71, 20, 83, 20, 0.25))
+        const rideOut = walk(85, 25, 88.9, 25, 0.25)
+        ok('#7815 LINE B rides — the high dock is FLAT under deck-lip, the link drops the named 0.65 m at x = 71 (the plaza\'s ledge→link drop exactly), the low dock is FLAT under deck-edge, and the ride-out ramp descends monotone to the court',
+            Math.max(...lip.map(Math.abs)) <= 1e-9
+            && near(park2Height(70.9, 20) - park2Height(71.1, 20), DOCK2_HI_Y - DOCK2_LO_Y, 1e-9)
+            && Math.max(...edge.map(Math.abs)) <= 1e-9
+            && stepsOf(rideOut).every((s) => s <= 1e-9) && rideOut[rideOut.length - 1] < 0.01,
+            `drop=${(park2Height(70.9, 20) - park2Height(71.1, 20)).toFixed(4)}`)
+    }
+
+    // ── SEPARATION + WEAR: two parks, one field each ──
+    ok('#7815 the two parks\' fields never touch — park2Height answers 0 inside the plaza\'s bounds and parkHeight answers 0 out in the district, so a stage entry rides ONE field with no bleed at the seam (x = 48..56)',
+        park2Height(40, -18) === 0 && park2Height(50, -40) === 0 && park2Height(0, 0) === 0
+        && parkHeight(68, -23) === 0 && parkHeight(80, 10) === 0 && parkHeight(101, -18) === 0)
+    ok('#7815 the plaza\'s wear never bleeds east — pack reads 0 at every feature of the district (the wear lines stay in the plaza; the district\'s own wear rides with slice 4\'s look, noted not faked)',
+        [[68, -23], [68, -36], [83, -18], [101, -18], [66, 25], [77, 20], [80, -2], [72, -5]]
+            .every(([x, z]) => groundWear(x, z, park2Height(x, z)).pack === 0))
+
+    // ── the query laws are the plaza's own, on the district's field ──
+    ok('#7815 the district\'s queries are the plaza\'s laws on its own field — park2GradAt is gradAt\'s central difference (e = 0.22) of park2Height, park2ShadeAt is shadeAt\'s 8-point ring curvature (R = 1.7) of park2Height (VISUAL ONLY, the sim never sees it)',
+        /export function park2GradAt\(x, z\) \{\s*const e = 0\.22\s*return \{\s*gx: \(park2Height\(x \+ e, z\) - park2Height\(x - e, z\)\) \/ \(2 \* e\),\s*gz: \(park2Height\(x, z \+ e\) - park2Height\(x, z - e\)\) \/ \(2 \* e\),/.test(parkSrc)
+        && /export function park2ShadeAt\(x, z\) \{\s*const R = 1\.7[\s\S]{0,300}?for \(let k = 0; k < 8; k\+\+\)[\s\S]{0,200}?park2Height/.test(parkSrc))
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
