@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, STOP_NICHE } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
@@ -149,6 +149,13 @@ const WhipAndCandleGame = () => {
                     shake = 4
                     say('THE SCONCE CRACKS', '#f8d070')
                     if (audible) playSfx('niche')
+                } else if (e.t === 'stopniche') {
+                    // the watch sconce cracks: stone and the glint of steel (#7904)
+                    burst(STOP_NICHE.x, STOP_NICHE.y, '#4b5364', 10)
+                    burst(STOP_NICHE.x, STOP_NICHE.y, '#c8c8d8', 6)
+                    shake = 4
+                    say('THE SCONCE CRACKS', '#c8c8d8')
+                    if (audible) playSfx('stopniche')
                 } else if (e.t === 'glassget') {
                     burst(s.player.x, s.player.y - 14, '#cfe0ee', 8)
                     say('THE HOURGLASS — B FLIPS IT', '#f8d070')
@@ -160,6 +167,9 @@ const WhipAndCandleGame = () => {
                 } else if (e.t === 'glassend') {
                     // the sand is out: the hall snaps back to its own pace
                     if (audible) playSfx('glassend')
+                } else if (e.t === 'stopend') {
+                    // the hold is over: the tick-tock unwinds back to silence (#7904)
+                    if (audible) playSfx('stopend')
                 } else if (e.t === 'clockblock') {
                     // the gilded block cracks: stone and gold light — and the
                     // gallery's left end opens onto the clock room
@@ -198,6 +208,12 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#c8c8d8', 12)
                     say('THE CROSS BANKED — UP+A HURLS', '#c8c8d8')
                     if (audible) playSfx('crossget')
+                } else if (e.t === 'stopget') {
+                    // the watch niche's payout banks the stopwatch — three
+                    // holds of stopped time. Steel, never sand-gold. (#7904)
+                    burst(s.player.x, s.player.y - 16, '#c8c8d8', 12)
+                    say('THE WATCH BANKED — UP+B HOLDS', '#c8c8d8')
+                    if (audible) playSfx('stopget')
                 } else if (e.t === 'clockexpire') {
                     // the room clock dies: the door spits you out, no payout
                     say('THE CLOCK DIES', '#8888a8')
@@ -270,6 +286,10 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx(e.triple ? 'dagger3' : 'dagger')
                 } else if (e.t === 'cross') {
                     if (audible) playSfx('cross')
+                } else if (e.t === 'stopfire') {
+                    // the hold: the hall stops; only the player keeps time (#7904)
+                    say('TIME HELD', '#f4f4f8')
+                    if (audible) playSfx('stopfire')
                 } else if (e.t === 'axegone') {
                     if (audible) playSfx('axegone')
                 } else if (e.t === 'stair') {
@@ -507,6 +527,7 @@ const WhipAndCandleGame = () => {
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
                         niche: s.niche.alive, glass: s.glass, orb: s.orb, cross: s.cross, slowT: s.slowT,
+                        stop: s.stop, stopT: s.stopT, stopNiche: s.stopNiche.alive,
                         bossHp: s.boss.hp, bossPhase: s.boss.phase,
                         bossState: s.boss.state, bossX: Math.round(s.boss.x),
                         hash: stateHash(s),
@@ -547,6 +568,7 @@ const WhipAndCandleGame = () => {
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
                     niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, cross: gs.cross, slowT: gs.slowT,
+                    stop: gs.stop, stopT: gs.stopT, stopNiche: gs.stopNiche.alive,
                     bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
                     bossState: gs.boss.state, bossX: Math.round(gs.boss.x),
                     hash: stateHash(gs),
