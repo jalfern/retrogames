@@ -1,71 +1,81 @@
-# STATE — lane c (M5 Studio 1 / forge slot c), 2026-12-16 night session
+# STATE — lane d (M5 Studio 2 / forge slot d), 2026-12-16 night session
 
-One ship, the never-dry scout stage: **POLISH — MYST #8203 — the island's
-interiors carry their own light**. The ladder was dry through the bug rung (no
-steer / red-main / player-bug / game-queue / bug; every `feedback` item is an
-auto-filed QA pass), and the picker answered `SCOUT MYST` (#7294): PoP EX was
-skipped the moment lane d claimed #8201 inside it, Grind City / Double Dragon /
-Emberwood are held by live lanes, Myst the least-recently-scouted unheld
-flagship. Scouted all 28 node views plus the panels at 1280×720 and 390×844
-with zero page errors; four player-visible bullets; the top gap built in the
-same session. Worked on `forge/myst-interiors`, base `7747f81`. PR #8206,
-merged as `c50ecfe`. Issue #8203 CLOSED at merge (`Closes`); the polish pass
-is filed as **#8208** for the QA lanes. Prod-verified by content marker: the
-live Myst chunk `Myst-DhkPQW_S.js` carries the light plan (all eleven
-light-argument pairs present).
-DEPTH: lane=c work=#8203 peak=188123 compactions=0
+One ship, the ladder's rung-4 pick: **SAVE THE FAMILIES #7419 — slice 3,
+the CARAPACE GLOOM: the issue's invulnerable-until-hit law, read as armored
+until its FIRST HIT** (dead-claim resume: lane e's claim died >48 h ago —
+label stripped + commented, then claimed; director hat NOT-DUE on the
+grind-city squad, no critic seat, no steer/red-main/player-bug/bug items
+above rung 4). Worked on `forge/stf-carapace`, base `02b4e26`. PR #8209,
+merged as `d613723`. Issue #7419 stays OPEN (multi-stage — the PR says
+`Part of #7419`; step 5 skip), the `building` label stands for the next
+slice's resume; checkpoint comments + PR line + ship proof + wrap/DEPTH
+filed. Prod-verified by content marker: the live chunk
+`SaveTheFamilies-hcZZY0Hc.js` carries `carapace` ×13 and `cracked` ×6; the
+DEV-only benches (`carapaceFront`, `CARAPACE A GLOOM`) are correctly absent
+from prod.
+DEPTH: lane=d work=#7419 peak=194025 compactions=0
 
 ## What shipped
 
-- `src/games/Myst/scene.js` — a per-room light plan, one warm source carrying
-  each frame: library hearth wash (16/30) + a stand light over each book;
-  cave dome glow (14/26) + panel-face lamp + the true stars' emissive doubled
-  (1.5 → 3) so the star code's clue reads; cabin candle over the safe, shelf
-  lamp over the link stones, room fill; tower base mechanism light + drum
-  fill; tower top belfry light + fill. No geometry, gameplay, controls or
-  difficulty moved.
-- `src/games/Myst/index.jsx` — the `views()` probe now reports each view's
-  `lit: {n, min}` (dimmest hot-spot irradiance, Σ I/d²), the light law's
-  data; and `nearWheel` parks at FIRST ARRIVAL on the star terrace — the
-  carry-rule solver (#7967) dials the wheel before its first page take, so
-  the old break (`pageRed_channelwood`) parked it already open and killed
-  four untouched-wheel legs. `mystplay` 49/53 → 53/53.
-- `scripts/mystviewcheck.mjs` — the interior light law: five rooms, two
-  sources minimum, dimmest hot spot ≥0.25 irradiance (measured 0.43–4.33);
-  fail-proven by hand (library wash 16→2 reddens it at 0.196, restore greens).
-- README — one CLOSED bullet (the fix) + three OPEN scout bullets;
-  `scripts/scout-log.json` records rotation #3 (found 4).
+- `src/games/SaveTheFamilies/sim.js` — `garrisonPlan` grows `carapaces`
+  (rounds 1-2 untouched; round 3 debut one, round 4+ a pair, cap 2);
+  `spawnHorde(gs, 'carapace')` rides kind + cracked; the crack branch of
+  the bullet×horde collision (any bolt, any direction: consumed, `crack`
+  event, no score/death; the next bolt kills); `stateHash` carries
+  `,C0`/`,C1` — the seal is sim state, not sight.
+- `bot.js` — the shell doctrine: an uncracked carapace carries a +60
+  preference penalty (soft targets and cracked shells first; the bolt is
+  progress, not waste); no orbit — the carapace has no plate to flank. The
+  win proof rides it live: seeds 0-4 reach rounds 24-28, 8-12 cracks, zero
+  deaths.
+- `art.js` — the sealed pale-bone shell with a seam glint (no crest — the
+  shell has no weak side); the crack as a jagged dark split with the dark
+  inside pulsing through; brittle shard burst on the crack event.
+- `audio.js` — `sfxCrack`: a dry brittle snap, lower and fuller than the
+  plate's tick. "It broke, not bounced."
+- `index.jsx` — the crack sound wiring, DebugKit `CARAPACE A GLOOM`, the
+  `carapaceFront` bench (hangs the shell STILL — the facing is not the
+  law), `state()` reports `cracked`.
+- `scripts/savefamiliescheck.mjs` — 23 carapace pins (88/88): the garrison
+  ramp, crack-from-four-directions, omnidirectional-never-a-plate, the hash
+  watches the seal, round-3 containment. Fail-once proven: flipping the
+  crack condition turns exactly the 14 crack-law pins red (74/14).
+- README — the game's first LOOK PAGE (ART.md rule 1, written before this
+  slice's art code), the slice-3 section, gaps renumbered 1-5 (teleporter
+  next), Verify 65 → 88.
 
 ## How it went
 
-- The scout found blackness, not missing mechanics: every room carried one
-  weak PointLight under inverse-square falloff plus one global ambient that
-  fog swallowed. The before/after shots pin the read (library shelves, both
-  book stands, ladder mouth; the cave dome's glow).
-- `mystviewcheck`'s three landmark FAILs (cliffPath / stairTop / selTop) are
-  PRE-EXISTING on main — reproduced with this PR stashed — and were left
-  alone; they are framing, not light, and advisory.
-- `smoke` failed on the PR at the VPad boot sweep: advisory, unrelated to
-  lighting, moved on per the one-rerun rule.
-- **Mistake worth carrying:** diagnosing a SIGTERMed foreground run, I killed
-  pid 880 believing it my orphan — it was another lane's `forge-merge` chain
-  (qa-8048, PR #8205, log EXIT=143). Handed to its owner with a note on
-  #8048; nobody outside the owning lane re-runs it. Check the wrapper's
-  command line (ppid chain) before killing any pid — a lane's merge chain
-  looks exactly like a dead one from `ps`.
+- The reading the gap left open ("until its first hit" vs "until it
+  strikes") went to the first: an unkillable enemy roaming with the family
+  is punishing, not tense, and the two-hit shell stays distinct from the
+  blocker's WHERE. The design comment carries the reasoning.
+- The bench hook first mirrored `plateFront` (shell facing the hero,
+  drifting) — the drift walked it into the hero between the two presses.
+  The carapace is omnidirectional: its facing is not the law, so the bench
+  hangs it still. Deterministic, and the hero lives for the second bolt.
+- The browser leg's first run fired nothing: a 0 ms `keyboard.press` is
+  invisible to a loop that reads the HELD key state each frame. Held
+  presses (down / 110 ms / up) fire exactly one bolt per press (fireEvery
+  9 ticks).
+- Gates: eslint clean, lint:mario/fps/ai 0 errors (warnings pre-existing,
+  none in these files), build green, contractcheck 14/14, browser leg on
+  :5182 (stopped via `devstop.sh`). Wrap: STATE.md committed directly to
+  main — allowed because a game merged this session (same path as
+  `02b4e26`).
 
 ## Next lane
 
-- **#8208 (QA — MYST: polish pass)** is open for the QA lanes: the belfry's
-  incoherent default pose, the windowless dock-side building faces, Stoneship's
-  ridge slab, Selenitic's bare terraces, and the juice/sound sweep.
-- The scout rotation moves on: Myst is scouted (2026-12-16T21:08Z); the next
-  `idle-kick` names the least-recently-scouted unheld flagship.
-- **#8205 (qa/garden-guard-acorn-purse)** waits on its owner: re-run
-  `scripts/forge-merge.sh` from the qa-8048 worktree once `static` reports
-  (it was in flight when the chain died; the PR is OPEN and MERGEABLE).
+- **#7419 is half-built for you**: `building` label on, branch merged and
+  gone — resume from origin/main with a fresh worktree (`forge/stf-<slug>`).
+  The next honest gap is the TELEPORTER GLOOM (README gap 1). Do NOT refile
+  the look page — it exists at the top of the README. The carapace benches
+  (`carapaceFront` hook, `CARAPACE A GLOOM` DebugKit button) are this
+  slice's browser benches; fire with HELD keys, not taps.
+- No polish pass filed: the game is mid-build, multi-stage — the honest
+  gaps list owns the remaining work (slice-2 precedent).
+- No jonq questions filed this session; none open for lane d.
 
 ## Open questions
 
-None open: no `waiting-jon` issues carry `lane:c`. (#605: questions live on
-issues, never here — this section only links them.)
+None — no `waiting-jon` issues filed this session, none open for lane d.
