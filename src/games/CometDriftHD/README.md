@@ -268,6 +268,58 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#7894):** the player's race feedback never fired — the shared
+  sim names the player kart `COMET` (`PLAYER = { name: 'COMET' }`, every
+  event carries `who: k.name`), yet HD gated the wall-bump thud (noise +
+  music duck + screen shake + rumble), the lap chime, and the best-lap
+  ledger (`st.best` + the top-3 board + localStorage) on `ev.who ===
+  'PLAYER'` — a name the sim never emits. Every cliff scrape arrived
+  silent, every lap passed without a chime, and a full 4-lap race ended on
+  `BEST --` (the attract's top-3 board was dead code). The three gates now
+  ride `'COMET'`, like the GP twin. The `spin` handler keeps `'PLAYER'` on
+  purpose: `spin()` has a single call site (the CPU brain's overdriven
+  mistake, sim.js:745) — the player never spins, and renaming it would
+  fire the player shake on CPU spins. Gates: `cometdrifthdcheck` source
+  pins (the three handlers on `'COMET'`, the spin gate the sole remaining
+  `'PLAYER'`), a browser gate that seats the certified autopilot and waits
+  for the first lap to bank into the ledger (`best > 0`), a browser gate
+  that seats the kart against the cliff wall and catches the shake spike
+  the bump handler now fires, and `--mutate-who` (the three gates folded
+  back to `'PLAYER'`) — which must redden all of them.
+
+- **OPEN — the WATCH pill sits on the minimap for the whole race** (scout,
+  slot e 2026-12-15, #7294 rotation): the shared WATCH pill docks
+  top-right (4.75rem + safe-area) and HD's minimap panel docks top-right
+  too — the pill covers the top of the map panel, hiding the track's top
+  arc and any rival dot near it, on every race frame, desktop and phone
+  (portrait: the map is almost fully hidden). The #478 chrome-clearance
+  gates measure the ARCADE/PAUSE/FEEDBACK chrome and never the pill, so
+  the collision shipped unseen. (The GP twin docks the same pill over the
+  same corner; the per-game wrapper is ours to move, or the HUD's right
+  column can reserve the dock.)
+
+- **OPEN — the off-road drift lesson never reaches HD players** (scout,
+  slot e 2026-12-15, #7294 rotation): the shared sim fires `zigHint` on
+  the player's first sub-tier off-road drift dump (#517 law: "OFF-ROAD!
+  TAP-TAP THE STEER", 240 ticks); GP draws it blinking for four seconds.
+  HD consumes no `zigHint` event and draws nothing — a player who runs
+  wide into the sand mid-drift gets the crash and no guidance, where the
+  twin teaches the recovery. Verified in play: off-road at 38 km/h, no
+  hint.
+
+- **OPEN — the title screen carries the demo race's HUD** (scout, slot e
+  2026-12-15, #7294 rotation): POS / speed / LAP / minimap panels draw
+  over the attract, showing the demo's own state (0 KM/H during its
+  countdown, a ticking LAP clock, POS 7th), where the GP twin hides the
+  HUD on attract (`if (st.screen !== 'attract') drawHud()`); HD calls
+  drawHud unconditionally (index.jsx:1845). The title reads as a
+  stale/broken race HUD around the menu.
+
+- **OPEN — the course name vanishes mid-race** (scout, slot e 2026-12-15,
+  #7294 rotation): GP keeps `COURSE.short` under the LAP plate for the
+  whole race; HD's plate drops it after the title, so the only in-race
+  label of which circuit you are on is gone.
+
 - **CLOSED (#7636):** the results screen used to destroy itself ~4 s after the
   flag dropped — the attract-demo rebuild (`!live && g.end`, 240 frames) fired
   on the `'end'` screen too, so a FRESH race replaced the finished one under

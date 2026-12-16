@@ -906,8 +906,8 @@ export default function CometDriftHD() {
                     linkAt = g.tick; linkN = ev.n
                 }
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); audioController.duckMusic(0.35, 0.6); shake = 16; rumble(300, 1) }
-                if (ev.e === 'bump' && ev.who === 'PLAYER') { audioController.playNoise(0.12, 0.15); audioController.duckMusic(0.5, 0.35); shake = 7; rumble(100, 0.4) }
-                if (ev.e === 'lap' && ev.who === 'PLAYER') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
+                if (ev.e === 'bump' && ev.who === 'COMET') { audioController.playNoise(0.12, 0.15); audioController.duckMusic(0.5, 0.35); shake = 7; rumble(100, 0.4) }
+                if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
                 if (ev.e === 'end') { if (ev.place === 1) audioController.playFanfare(); else audioController.playDeath() }
             }
         }
@@ -1682,7 +1682,7 @@ export default function CometDriftHD() {
             if (rose) audioController.playTone(990, 0.06, 'square', 0.08)
             if (live) {
                 for (const ev of evs) {
-                    if (ev.e === 'lap' && ev.who === 'PLAYER' && ev.t > 60) {
+                    if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60) {
                         if (!st.best || ev.t < st.best) {
                             st.best = ev.t
                             try { localStorage.setItem(BEST_KEY, String(ev.t)) } catch { /* private mode */ }
@@ -2121,7 +2121,7 @@ export default function CometDriftHD() {
             best: () => st.best,
             fx: () => {
                 const P = g.karts[0]
-                return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, v: P.v }
+                return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, v: P.v }
             },
             fxChain: () => ({ mode: chainMode, pipeline: !!post, bloom: bloomGain.value, radial: Math.round(radialAmt.value * 1000) / 1000, backend: backendName }),
             bloom2d: () => ({ mode: chainMode, on: BLOOM2D_ON && chainMode === 'bloom-2d', discs: bloomDiscsLast, frames: bloomFrames, minLuma: BLOOM2D_MIN_LUMA,
