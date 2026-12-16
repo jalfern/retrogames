@@ -361,6 +361,13 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   BOMB` / `x3 · ARROW x12` — BOMB's label on one line and its count on the next,
   so the count reads as belonging to the wrong item; watch mode shows it every
   time. Entries need to be unbreakable units so a wrap falls BETWEEN items.
+  — **CLOSED by #8042** (each entry is now one `whitespace-nowrap` span —
+  `data-hud-entry` — holding `LABEL xN` as a SINGLE text node, with the ` · `
+  separator riding inside the next entry's span so the only break points are the
+  separator's own spaces; a wrap falls BETWEEN entries and never splits a count
+  from its label. `emberwoodcheck` gates it with the #1063 worst-case kit: the
+  row genuinely wraps to two lines inside the 220px column, and every
+  `[data-hud-entry]` keeps its label+count in ONE line box.)
 - **(scout 2026-12-16, #7294) The hero's hurt reads as a red blink; nothing
   trails.** ART.md Rule 2 house bar: hurt is a distinct pose and something on the
   hero trails, sways or settles after motion. Ash blinks `#ff5c5c` for a few

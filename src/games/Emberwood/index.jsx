@@ -504,6 +504,19 @@ export default function Emberwood() {
 
     const inGame = screen === 'play'
 
+    // #8042 the item row is a list of ENTRY UNITS: each "LABEL xN" is one
+    // whitespace-nowrap span, so a wrap in the 220px column falls BETWEEN
+    // entries and never splits a count from its label (the old single text
+    // node wrapped "BOMB" / "x3" apart and the count read as the wrong
+    // item's). The ' · ' separator rides inside the NEXT entry's span, so
+    // the only break points are the separator's own spaces.
+    const hudEntries = [
+        ['EMBER', hud.embers],
+        ...(hud.items.keys ? [['KEY', hud.items.keys]] : []),
+        ...(hud.items.bombs ? [['BOMB', hud.items.bombs]] : []),
+        ...(hud.items.arrows && hud.items.bow ? [['ARROW', hud.items.arrows]] : []),
+    ]
+
     return (
         <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
             <canvas
@@ -528,7 +541,9 @@ export default function Emberwood() {
                         <div className="flex gap-0.5 flex-wrap">
                             {Array.from({ length: hud.max }).map((_, i) => <HeartIcon key={i} full={i < hud.hp} />)}
                         </div>
-                        <div data-hud="ember" className="text-amber-300 text-sm mt-1 leading-tight">EMBER x{hud.embers}{hud.items.keys ? ` · KEY x${hud.items.keys}` : ''}{hud.items.bombs ? ` · BOMB x${hud.items.bombs}` : ''}{hud.items.arrows && hud.items.bow ? ` · ARROW x${hud.items.arrows}` : ''}</div>
+                        <div data-hud="ember" className="text-amber-300 text-sm mt-1 leading-tight">{hudEntries.map(([label, n], i) => (
+                            <span key={label}>{i > 0 ? ' · ' : ''}<span data-hud-entry className="whitespace-nowrap">{`${label} x${n}`}</span></span>
+                        ))}</div>
                         {/* #7754 item 1: the pill DOCKS IN FLOW in this column, right below
                             the item row, instead of floating at a fixed top where the row
                             wraps into it at 390px (hero.max is unbounded — the secret shop
