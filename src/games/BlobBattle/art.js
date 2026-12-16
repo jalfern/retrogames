@@ -244,9 +244,24 @@ export function stage() {
     grd.addColorStop(1, '#060614')
     g.fillStyle = grd
     g.fillRect(0, 0, W, H)
+    // dithered arena spotlight: a checker-dithered pool of violet light behind
+    // the VS column. The old horizon-only dither at alpha 0.12 was invisible —
+    // the centre of the cabinet was flat void. Hard pixels, Bayer-thresholded
+    // density falloff, so the glow reads as 1991 cabinet light, not airbrush.
+    const gx0 = W / 2, gy0 = H * 0.58, rad = 168
+    for (let py = 0; py < H; py++) {
+        for (let px = 0; px < W; px++) {
+            const d = Math.hypot(px - gx0, py - gy0) / rad
+            if (d > 1) continue
+            const dens = (1 - d) * 0.85
+            if (BAYER[px & 1][py & 1] / 3 >= dens) continue
+            g.fillStyle = `rgba(96,72,210,${(0.20 * (1 - d * d)).toFixed(3)})`
+            g.fillRect(px, py, 1, 1)
+        }
+    }
     // dithered horizon glow under the playfield
     for (let y = 0; y < 40; y++) {
-        const a = (1 - y / 40) * 0.12
+        const a = (1 - y / 40) * 0.22
         g.fillStyle = `rgba(120,80,255,${a.toFixed(3)})`
         for (let x = 0; x < W; x += (y % 2 ? 4 : 2)) g.fillRect(x, H - 40 + y, y % 2 ? 2 : 1, 1)
     }
@@ -337,21 +352,55 @@ export function wellFrame(ctx, x, y, cols, rows, cell) {
     ctx.fillRect(x - 3, y - 3, cols * cell + 6, rows * cell + 6)
     const plate = wellInteriorCanvas(cols, rows, cell)
     ctx.drawImage(plate, x, y)
-    ctx.strokeStyle = PALETTE.wallDark
-    ctx.lineWidth = 2
-    ctx.strokeRect(x - 4, y - 4, cols * cell + 8, rows * cell + 8)
-    ctx.strokeStyle = PALETTE.wall
-    ctx.lineWidth = 1
-    ctx.strokeRect(x - 1.5, y - 1.5, cols * cell + 3, rows * cell + 3)
-    // corner rivets: the same riveted-slab language the garbage wells carry
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'
-    ctx.fillRect(x - 4, y - 4, 3, 3)
-    ctx.fillRect(x + cols * cell + 1.5, y - 4, 3, 3)
-    ctx.fillRect(x - 4, y + rows * cell + 1.5, 3, 3)
-    ctx.fillRect(x + cols * cell + 1.5, y + rows * cell + 1.5, 3, 3)
+    // Chrome well walls: the old 2px + 1.5px strokeRects landed on half pixels
+    // and read as a soft wireframe on a pixel cabinet. Four integer rects make
+    // a real 4px band — dark outline outside, light bevel on the top/left where
+    // the stage light falls, dark bevel on the bottom/right — then rivets in the
+    // riveted-slab language the garbage carries.
+    const w = cols * cell, h = rows * cell
+    const T = 4
+    ctx.fillStyle = '#161c38' // outline
+    ctx.fillRect(x - T - 1, y - T - 1, w + 2 * T + 2, h + 2 * T + 2)
+    ctx.fillStyle = '#4a5478' // band base
+    ctx.fillRect(x - T, y - T, w + 2 * T, T)
+    ctx.fillRect(x - T, y + h, w + 2 * T, T)
+    ctx.fillRect(x - T, y, T, h)
+    ctx.fillRect(x + w, y, T, h)
+    ctx.fillStyle = PALETTE.wall // light bevel, top + left
+    ctx.fillRect(x - T, y - T, w + 2 * T, 1)
+    ctx.fillRect(x - T, y - T, 1, h + 2 * T)
+    ctx.fillStyle = '#20263f' // dark bevel, bottom + right
+    ctx.fillRect(x - T, y + h + T - 1, w + 2 * T, 1)
+    ctx.fillRect(x + w + T - 1, y - T, 1, h + 2 * T)
+    ctx.fillStyle = '#10142a' // inner shadow line against the plate
+    ctx.fillRect(x - 1, y - 1, w + 2, 1)
+    ctx.fillRect(x - 1, y + h, w + 2, 1)
+    ctx.fillRect(x - 1, y - 1, 1, h + 2)
+    ctx.fillRect(x + w, y - 1, 1, h + 2)
+    // rivets: 2x2 dark studs with a 1px highlight, every 12 art px along the
+    // band centreline; corners get a 4x4 plate with a bright stud
+    const stud = (rx, ry) => {
+        ctx.fillStyle = '#2c3346'
+        ctx.fillRect(rx, ry, 2, 2)
+        ctx.fillStyle = PALETTE.wall
+        ctx.fillRect(rx, ry, 1, 1)
+    }
+    for (let rx = x - T + 2; rx <= x + w + T - 4; rx += 12) {
+        stud(rx, y - T + 1)
+        stud(rx, y + h + T - 3)
+    }
+    for (let ry = y - T + 2; ry <= y + h + T - 4; ry += 12) {
+        stud(x - T + 1, ry)
+        stud(x + w + T - 3, ry)
+    }
+    ctx.fillStyle = '#2c3346'
+    ctx.fillRect(x - T, y - T, 4, 4)
+    ctx.fillRect(x + w + T - 4, y - T, 4, 4)
+    ctx.fillRect(x - T, y + h + T - 4, 4, 4)
+    ctx.fillRect(x + w + T - 4, y + h + T - 4, 4, 4)
     ctx.fillStyle = PALETTE.wall
-    ctx.fillRect(x - 3.5, y - 3.5, 1.5, 1.5)
-    ctx.fillRect(x + cols * cell + 2, y - 3.5, 1.5, 1.5)
-    ctx.fillRect(x - 3.5, y + rows * cell + 2, 1.5, 1.5)
-    ctx.fillRect(x + cols * cell + 2, y + rows * cell + 2, 1.5, 1.5)
+    ctx.fillRect(x - T, y - T, 2, 2)
+    ctx.fillRect(x + w + T - 4, y - T, 2, 2)
+    ctx.fillRect(x - T, y + h + T - 4, 2, 2)
+    ctx.fillRect(x + w + T - 4, y + h + T - 4, 2, 2)
 }
