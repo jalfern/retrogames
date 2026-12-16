@@ -67,6 +67,22 @@ export const CFG = {
     JAFFAR_HIT0: 8,
     JAFFAR_HIT1: 14,
     JAFFAR_COOL: 24,
+    // #8189: the vizier's second phase — the fury at three hearts. When the
+    // six fall to three, the duel changes once: a rage beat (RAGE_BEAT ticks)
+    // cancels any blade in the air — a phase flip landing mid-swing would
+    // re-rule a blade already committed, and the parry's stun is the
+    // precedent for cancelling one — and the numbers swap with it: the fuse
+    // shortens 13 → 9 while the window keeps its five-tick tail (4/9 on the
+    // shorter fuse), the cool shortens 24 → 16, the pace rises 1.7 → 2.3.
+    // The post guards never phase: the fury is the vizier's, and the throne
+    // door still answers only his fall.
+    JAFFAR_PHASE2_HP: 3,
+    RAGE_BEAT: 20,
+    JAFFAR2_WIND: 9,
+    JAFFAR2_HIT0: 4,
+    JAFFAR2_HIT1: 9,
+    JAFFAR2_COOL: 16,
+    JAFFAR2_WALK: 2.3,
     // stage 4 slice 4 of #7243: the gallery's etiquette — the escort's
     // standoff, GUARD_REACH + GUARD_ESCORT past the prince (~24 px beyond the
     // duelist's reach): the second guard walks to it and waits its turn,
@@ -191,6 +207,8 @@ export function makeGame(levelIndex = 0, opts = {}) {
                 facing: -1,
                 state: 'patrol',          // patrol|alert|escort|wind|cool|stunned|dead
                 windT: 0, coolT: 0, stunT: 0, hurtT: 0,
+                // #8189: the second phase — the fury is one-shot per fight
+                phase2: false, rageT: 0,
                 hp: boss ? CFG.JAFFAR_HP : CFG.GUARD_HP,
                 dead: false,
                 boss,
@@ -873,6 +891,18 @@ function stepGuard(g, gd, duelist) {
             }
             break
         }
+        case 'rage': {
+            // #8189: the fury's beat — the blade cancelled, he stands tall
+            // facing the prince: readable, hittable, harmless. The wake
+            // answers the etiquette like any cool's end.
+            gd.facing = sign(dx) || gd.facing
+            gd.rageT--
+            if (gd.rageT <= 0) {
+                gd.state = seen ? (gd === duelist ? 'alert' : 'escort') : 'patrol'
+                if (gd.state === 'escort') g.events.push({ type: 'guardEscort' })
+            }
+            break
+        }
     }
 }
 
@@ -1025,6 +1055,25 @@ function strikeHits(g) {
         const inRoom = col >= gd.room * ROOM_W && col < (gd.room + 1) * ROOM_W
         if (!isSolid(g, col, row) && inRoom) gd.x = nx
         g.events.push({ type: 'guardHit', hp: gd.hp })
+        // #8189: the fury at three hearts — the vizier's second phase, once
+        // per fight. The beat cancels any blade in the air (a phase flip
+        // landing mid-swing would re-rule a committed blade — the parry's
+        // stun is the precedent), and the numbers swap with it, so the next
+        // wind is the shorter fuse. Zero still belongs to the fall below.
+        if (gd.boss && !gd.phase2 && gd.hp > 0 && gd.hp <= CFG.JAFFAR_PHASE2_HP) {
+            gd.phase2 = true
+            gd.state = 'rage'
+            gd.rageT = CFG.RAGE_BEAT
+            gd.windT = 0
+            gd.coolT = 0
+            gd.stunT = 0
+            gd.windMax = CFG.JAFFAR2_WIND
+            gd.hit0 = CFG.JAFFAR2_HIT0
+            gd.hit1 = CFG.JAFFAR2_HIT1
+            gd.coolMax = CFG.JAFFAR2_COOL
+            gd.walk = CFG.JAFFAR2_WALK
+            g.events.push({ type: 'jaffarPhase2' })
+        }
         if (gd.hp <= 0) {
             gd.dead = true
             gd.state = 'dead'
@@ -1297,7 +1346,7 @@ export function clockText(g) {
 
 export function stateHash(g) {
     const p = g.p
-    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}|${g.gateOpen.toFixed(3)}|${g.mouse ? `${g.mouse.onButton ? 1 : 0}${g.mouse.x.toFixed(2)}${g.mouse.dir}` : ''}|${g.traps.map((t) => `${t.warnT}${t.open ? 1 : 0}`).join('')}`
+    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}${gd.phase2 ? 1 : 0}${gd.rageT}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}|${g.gateOpen.toFixed(3)}|${g.mouse ? `${g.mouse.onButton ? 1 : 0}${g.mouse.x.toFixed(2)}${g.mouse.dir}` : ''}|${g.traps.map((t) => `${t.warnT}${t.open ? 1 : 0}`).join('')}`
     let h = 5381
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
     return h >>> 0

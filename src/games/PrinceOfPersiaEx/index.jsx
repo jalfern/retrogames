@@ -242,6 +242,11 @@ const PrinceOfPersiaExGame = () => {
                 else if (ev.type === 'strike') audioController.playSweep(520, 210, 0.09, 'triangle', 0.07)
                 else if (ev.type === 'guardHit') { audioController.playTone(150, 0.08, 'square', 0.1); audioController.playNoise(0.04, 0.07) }
                 else if (ev.type === 'guardDown') audioController.playSweep(320, 70, 0.42, 'sawtooth', 0.1)
+                // #8189: the fury hits at three hearts — a falling saw growl under a hiss
+                else if (ev.type === 'jaffarPhase2') {
+                    audioController.playSweep(150, 46, 0.5, 'sawtooth', 0.12)
+                    audioController.playNoise(0.16, 0.07)
+                }
                 else if (ev.type === 'die') audioController.playDeath()
                 else if (ev.type === 'win') audioController.playFanfare()
                 else if (ev.type === 'clear') audioController.playTone(880, 0.12, 'square', 0.1)

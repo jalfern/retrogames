@@ -353,6 +353,11 @@ function guardClipFor(gd, a) {
     if (gd.dead) return 'guardDie'
     if (gd.state === 'stunned') return 'guardStun'
     if (gd.state === 'wind') return 'guardWind'
+    // #8189: the fury's beat stands tall in the wind-up's own raised blade —
+    // the clip rides windMax - windT and the beat holds windT at 0, so the
+    // pose freezes mid-raise. It must win the race against the hurtT reel
+    // below: the triggering blow's stun must not bleed into the stance.
+    if (gd.state === 'rage') return 'guardWind'
     if (gd.hurtT > 12) return 'guardStun' // struck: the same reel, briefly
     if (a.prevX !== null && Math.abs(gd.x - a.prevX) > 0.4) return 'guardWalk'
     return 'guardIdle'

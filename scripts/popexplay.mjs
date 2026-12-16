@@ -6,7 +6,8 @@
 // third court: the guard's wind-up, the held-block parry, the riposte that
 // kills him and clears the post; then the twelfth: the vizier's bed waking
 // near him, the telegraph at his pace, the parry and one gated cut — with
-// zero page errors and screenshots for the eye.
+// zero page errors and screenshots for the eye — and the fury at three
+// hearts: three cuts, the 'rage' beat in the browser.
 // Needs `npm run dev` (or POPEX_URL).
 import { launch, openGame, Report, opt } from './lib/harness.mjs'
 
@@ -236,6 +237,41 @@ r.check('a block held through the wind-up parries the vizier', sawParry, `state=
 r.check('the riposte bites the vizier — one cut of six', p.guards[0].hp === 5, `hp=${p.guards[0].hp}`)
 r.check('the prince stands unharmed over the reeling vizier', p.hp === 3, `hp=${p.hp}`)
 await page.screenshot({ path: 'scripts/.shots/popex-vizier-cut.png' })
+
+// #8189: the fury — the same hand lands two more cuts, and the flip shows:
+// the state reads 'rage' at three hearts (the beat is twenty ticks — the
+// poll sees it), the prince untouched, and the frame is kept for the eye
+let sawRage = false
+await page.keyboard.down('ArrowUp')
+for (let i = 0; i < 1200 && !sawRage; i++) {
+    const gd = p.guards[0]
+    if (gd.state === 'stunned' && gd.hp >= 3) {
+        await page.keyboard.down('KeyX')
+        await page.waitForTimeout(40)
+        await page.keyboard.up('KeyX')
+    } else if (gd.state === 'rage') {
+        sawRage = true
+    } else if (Math.abs(gd.x - p.x) > 40) {
+        // the cut knocked him back: step in, block off while walking
+        await page.keyboard.up('ArrowUp')
+        await page.keyboard.down('ArrowRight')
+        for (let j = 0; j < 40; j++) {
+            await page.waitForTimeout(20)
+            const pr = await probe()
+            if (Math.abs(pr.guards[0].x - pr.x) <= 40 ||
+                ['wind', 'stunned', 'rage'].includes(pr.guards[0].state)) break
+        }
+        await page.keyboard.up('ArrowRight')
+        await page.keyboard.down('ArrowUp')
+    }
+    await page.waitForTimeout(30)
+    p = await probe()
+}
+await page.keyboard.up('ArrowUp')
+r.check('the fury flips at three hearts — the beat shows in the browser',
+    sawRage && p.guards[0].hp === 3, `sawRage=${sawRage} gd=${JSON.stringify(p.guards[0])}`)
+r.check('the prince stands unharmed through the flip', p.hp === 3, `hp=${p.hp}`)
+await page.screenshot({ path: 'scripts/.shots/popex-fury.png' })
 
 // 7. the whole drive left no trace in the console
 r.check('zero page errors', errors.length === 0, errors.join(' | '))
