@@ -21,6 +21,7 @@ import { makeGame, step, stateHash, publicState, ringBellAt, smashPotAt, smashSe
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf, RIVAL_SKIN, P2_SKIN } from './art.js'
+import { ORRIC_FALL, ORRIC_CRY, KEEPER_FALL, HUSK_FALL, cycle } from './voice.js'
 
 const SIM_MS = FIXED_DT
 
@@ -71,6 +72,12 @@ const ArmorOptionalGame = () => {
         let shake = 0
         let flash = 0
         let popups = []
+        // the cast's own words (#8067, item 4): deterministic counters,
+        // never RNG — the sim's seed stream stays untouched
+        let voiceFall = 0
+        let voiceCryAct = -1
+        let voiceKeeper = 0
+        let voiceHusk = 0
         let parts = []
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.armoroptional.top') || 0) || 0 } catch { /* private mode */ }
@@ -106,6 +113,13 @@ const ArmorOptionalGame = () => {
                 } else if (e.t === 'throw') {
                     burst(e.x, e.y - 12, '#f8d040', 5, 0.8) // sparks at the hand-off
                     if (audible) playSfx('throw')
+                    // SIR ORRIC's act cry (#8067): the first torch of the
+                    // act, once per act, keyed on the act number — the same
+                    // act always speaks the same line, no RNG
+                    if (voiceCryAct !== s.loop) {
+                        voiceCryAct = s.loop
+                        popups = [{ msg: cycle(ORRIC_CRY, s.loop), ttl: 80, col: '#f8d048' }]
+                    }
                 } else if (e.t === 'torchland') {
                     burst(e.x, e.y, '#f08020', 6, 0.7)
                     if (audible) playSfx('torchland')
@@ -172,6 +186,11 @@ const ArmorOptionalGame = () => {
                     flash = 6
                     rumble(280, 1)
                     if (audible) playSfx('death')
+                    // the knight's own word for the fall (#8067) — his voice
+                    // so far is the strip cry alone; the collapse theater
+                    // (deathland/deathstrip) carries no lines of its own,
+                    // so this one survives to the end
+                    popups = [{ msg: cycle(ORRIC_FALL, voiceFall++), ttl: 90, col: '#f8f0a0' }]
                 } else if (e.t === 'deathland') {
                     // the collapse lands: dust off the walkway, the world flinches
                     burst(e.x, e.y - 2, '#8890a8', 6, 0.8)
@@ -238,6 +257,7 @@ const ArmorOptionalGame = () => {
                     shake = Math.max(shake, 8)
                     flash = 4
                     rumble(320, 1)
+                    popups = [{ msg: cycle(KEEPER_FALL, voiceKeeper++), ttl: 110, col: '#c8d0f0' }]
                     if (audible) playSfx('keeperdown')
                 } else if (e.t === 'huskhit') {
                     // one torch, one bite (slice 18) — the empty suit takes it
@@ -264,6 +284,10 @@ const ArmorOptionalGame = () => {
                     shake = Math.max(shake, 8)
                     flash = 4
                     rumble(300, 1)
+                    // the empty suit's line is a witness of its silence
+                    // (#8067): no cry was ever inside to answer, so the
+                    // yard names the emptiness — authored, counter-cycled
+                    popups = [{ msg: cycle(HUSK_FALL, voiceHusk++), ttl: 110, col: '#8890a8' }]
                     if (audible) playSfx('huskdown')
                 } else if (e.t === 'bonethrow') {
                     burst(e.x, e.y - 12, '#e8e0d0', 5, 0.7)
@@ -343,6 +367,10 @@ const ArmorOptionalGame = () => {
             popups = []
             shake = 0
             flash = 0
+            voiceFall = 0
+            voiceCryAct = -1
+            voiceKeeper = 0
+            voiceHusk = 0
             keys = { l: false, r: false, u: false, b: false }
             keys2 = { l: false, r: false, u: false, b: false }
             setFinalInfo(null)
@@ -693,6 +721,7 @@ const ArmorOptionalGame = () => {
                     contractSeed = seed >>> 0
                     gs = makeGame({ seed: contractSeed })
                     parts = []; popups = []; shake = 0; flash = 0
+                    voiceFall = 0; voiceCryAct = -1; voiceKeeper = 0; voiceHusk = 0
                     keys = { l: false, r: false, u: false, b: false }
                     setSc('play')
                 },
