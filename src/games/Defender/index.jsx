@@ -705,19 +705,27 @@ const DefenderGame = () => {
                 ctx.scale(p.facing, 1)
                 // #5211: solid hull + cockpit glass so the fighter reads as a
                 // ship at a glance, not an arrow outline.
-                ctx.fillStyle = '#242b38'
+                // #7954: the hull was #242b38 — under the white outline it read
+                // as a faint grey arrow while the mutants glowed orange. The
+                // fighter is the loudest sprite on the cabinet screen (this
+                // file's own header says so): a steel hull that separates from
+                // the sky, a soft cool glow, and a brighter glass.
+                ctx.fillStyle = '#5a6a92'
+                ctx.shadowColor = 'rgba(140,200,255,0.55)'
+                ctx.shadowBlur = 10
                 ctx.beginPath()
                 ctx.moveTo(14, 0); ctx.lineTo(-12, -6); ctx.lineTo(-12, 6); ctx.closePath()
                 ctx.moveTo(-12, -6); ctx.lineTo(-18, 0); ctx.lineTo(-12, 6); ctx.closePath()
                 ctx.fill()
+                ctx.shadowBlur = 0
                 ctx.beginPath()
                 ctx.moveTo(14, 0); ctx.lineTo(-12, -6); ctx.lineTo(-12, 6); ctx.lineTo(14, 0)
                 ctx.moveTo(-12, -6); ctx.lineTo(-18, 0); ctx.lineTo(-12, 6)
                 ctx.moveTo(2, -4); ctx.lineTo(2, -10)
                 ctx.stroke()
-                ctx.fillStyle = '#78dcff'
+                ctx.fillStyle = '#aef0ff'
                 ctx.beginPath()
-                ctx.arc(3, 0, 2, 0, Math.PI * 2)
+                ctx.arc(3, 0, 2.5, 0, Math.PI * 2)
                 ctx.fill()
                 if (thrustFacing === p.facing && thrustFacing !== 0) {
                     ctx.beginPath()
@@ -725,6 +733,17 @@ const DefenderGame = () => {
                     ctx.lineTo(-28 - (tickN % 3) * 3, 0)
                     ctx.strokeStyle = tickN % 2 ? 'white' : 'gray'
                     ctx.stroke()
+                } else {
+                    // #7954: idle engine shimmer — short (4px vs the 10-13px
+                    // thrust flare) and dim, so it never reads as "thrusting".
+                    const f = 0.35 + 0.25 * Math.sin(tickN * 0.3)
+                    ctx.strokeStyle = `rgba(150,200,255,${f.toFixed(2)})`
+                    ctx.lineWidth = 1.5
+                    ctx.beginPath()
+                    ctx.moveTo(-18, 0)
+                    ctx.lineTo(-22 - (tickN % 2), 0)
+                    ctx.stroke()
+                    ctx.lineWidth = 2
                 }
                 ctx.restore()
                 if (sim.carrying !== null) {
