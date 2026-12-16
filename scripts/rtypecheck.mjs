@@ -1726,10 +1726,14 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
 }
 
 { // zero rng: two seeds with the same pads raise the same duelist at the same tick
-    // (inv pinned: the run is watching the schedule, not surviving the grinder)
+    // (inv pinned: the run is watching the schedule, not surviving the grinder).
+    // The window follows the entry: #7982 rode the duel to @350, where it rises
+    // at tick 778 (camX 350 on the scroll law) — the watch outlives the spawn
+    // with room to spare, so a future retune still reddens this instead of
+    // quietly timing out.
     const a = makeGame(7), b = makeGame(23)
     let firstA = null, firstB = null
-    for (let i = 0; i < 700; i++) {
+    for (let i = 0; i < 1200; i++) {
         step(a, {}); step(b, {})
         a.ship.inv = 999999; b.ship.inv = 999999
         a.events.length = 0; b.events.length = 0
@@ -2916,6 +2920,69 @@ const hudClearRow = (src) => {
         }
         return killed && kills === 0 && gs.score === scoreAtKill && !gs.enemies.some((x) => x.kind === 'gond')
     })(), 'the falling ring answered the stream — the cascade can be farmed')
+}
+
+// ---------------------------------------------- the teach curve (#7982) -----
+// The cabinet's Stage 1 opens gentle: a first-timer keeps the bank into
+// Stage 2. Measured with the scout's basic wall-reading pilot — holds the
+// trigger, keeps the mid-screen band, verticals flip on the 24-tick clock,
+// each slab skipped to the nearer flyable lip — zero input variance, seed 1,
+// the authored waves only. At @270 the opening's aimed-fire pocket stacked
+// the first duelist on the first slab turret and this run died in it (game
+// over before leg 2). #7982 rides the duelist past the slab-turret
+// encounter; the basic run now carries itself into Stage 2. The spare-life
+// bar the issue drafted (lives 2 at leg 2) was measured pre-#7988: on the
+// ring main the Gondran guard's aimed round lands one more life before the
+// pilot has reached the ring — that remainder is its own honest gap (the
+// README), not this pin's law. Prove-it-can-fail: restore at: 270 in WAVES
+// and this check reddens.
+{
+    const basicPad = (gs) => {
+        const s = gs.ship
+        const sx = s.x - gs.camX
+        const pad = { left: sx > 150, right: sx < 110, a: true, up: false, down: false, b: false }
+        if (s.dead) return pad
+        // slab skip: steer to the nearer FLYABLE lip of an approaching hullseg
+        let target = null
+        let bestD = 1e9
+        for (const e of gs.enemies) {
+            if (e.kind !== 'hullseg') continue
+            const ahead = e.x - s.x
+            if (ahead > 70 || e.x + e.len < s.x - 10) continue
+            if (s.y < e.y0 - 22 || s.y > e.y1 + 22) continue
+            for (const raw of [e.y0 - 16, e.y1 + 16]) {
+                const y = Math.max(FIELD_TOP + 8, Math.min(FIELD_BOT - 6, raw))
+                if (y > e.y0 - 6 && y < e.y1 + 6) continue // the clamped lip sits in the band: not flyable
+                const d = Math.abs(s.y - y)
+                if (d < bestD) { bestD = d; target = y }
+            }
+        }
+        if (target !== null) {
+            pad.up = s.y > target + 2
+            pad.down = s.y < target - 2
+        } else {
+            // verticals against fire: dir flip on the 24-tick clock
+            const flip = Math.floor(gs.tick / 24) % 2 === 0
+            pad.up = flip
+            pad.down = !flip
+        }
+        return pad
+    }
+
+    const gs = makeGame(1)
+    const deaths = []
+    let leg2Lives = null
+    for (let i = 0; i < 8000 && gs.mode === 'play'; i++) {
+        step(gs, basicPad(gs))
+        if (gs.events.includes('die')) deaths.push(`${gs.tick}:cam${Math.round(gs.camX)}:${gs.lastDeath}`)
+        if (gs.leg === 2 && leg2Lives === null) leg2Lives = gs.lives
+        gs.events.length = 0
+    }
+    r.check('#7982 the teach curve: the basic run carries itself into Stage 2 — the opening no longer ends it',
+        leg2Lives !== null,
+        leg2Lives === null
+            ? `game over at tick ${gs.tick} cam${Math.round(gs.camX)}; deaths ${deaths.join(' ') || 'none'}`
+            : `leg 2 at lives ${leg2Lives}; deaths ${deaths.join(' ') || 'none'}`)
 }
 
 // ----------------------------------------------------------------- mutant ---
