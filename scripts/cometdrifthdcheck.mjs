@@ -193,6 +193,48 @@ if (args.includes('--mutate-attracthud') && !SKIP_BROWSER) {
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
 }
 
+// #8059 coursehud mutant: kill the course-name row — the law pin AND the
+// #8059 browser gate MUST report a FAIL (mid-race the race names nothing
+// again, exactly the pre-#8059 hole). The pin carries the statement's own
+// indent, so the `if (false)`-prefixed plant breaks it too (#8047's
+// precedent). Delivery proof uses the #8051 shape: esbuild may fold the
+// planted `if (false)` away, so no marker string can witness it — the served
+// module's bytes changing is the un-foldable witness.
+const CHLINE = '\n            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
+const CHUTIL = '\n            if (false) hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
+let coursemutat = false
+let coursePrev = null // #8059: served-module hash BEFORE the plant (delivery baseline)
+if (args.includes('--mutate-coursehud')) {
+    const csrc = readFileSync(SHARD, 'utf8')
+    if (!csrc.includes(CHLINE)) { console.error('MUTATE_COURSEHUD: course-name row not found — probing stale code.'); process.exit(2) }
+    if (!SKIP_BROWSER) coursePrev = await snapshotServed(modUrlFor(SHARD))
+    plant(SHARD, csrc.replace(CHLINE, CHUTIL))
+    coursemutat = true
+    console.log('  ..    mutated: the course name never paints — the law pin + #8059 browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (coursemutat) {
+            pull(SHARD)
+            console.log('  ..    coursehud mutation restored')
+        }
+    })
+}
+
+// #8059 delivery proof (the #8051 shape — see the WHO/ZIG blocks): the
+// mutation only means anything if the dev server hands the BROWSER the broken
+// module (the #2047/stale-cache lesson).
+if (args.includes('--mutate-coursehud') && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (coursePrev == null) {
+        console.error(`MUTATE_COURSEHUD: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(coursePrev, modUrl))) {
+        console.error(`MUTATE_COURSEHUD: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser. Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
 // chime mutant (#478 item 5): flatten the gold bell's sparkle so the ladder's
 // chime stops rising — the gold-bell gate MUST go red under this run.
 const AUDIO = resolve(HERE, '../src/games/CometDriftHD/audio.js')
@@ -1434,6 +1476,35 @@ console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
         'the gate rides after the layout + wipe and before the first panel — hudRects cannot drift and the wipe keeps running on attract (#7910/#7683 laws)')
 }
 
+// #8059: the course-name HUD law — the GP twin draws COURSE.short under its
+// lap plate (CometDrift/index.jsx); HD's race HUD named nothing (the name
+// only existed on the attract menu and the end tally), so mid-race the driver
+// could not tell which course the camera was swinging through. The row rides
+// under the plate on EVERY HUD frame — outside `if (racing)`, so the
+// countdown and end frames keep it; attract stays clean behind the #8047
+// gate above. The BEST row drops 41u -> 48u to clear it (the zig band at 50u
+// keeps its 2u gap). The pin carries the statement's own indent, so the
+// `if (false)`-prefixed mutant breaks it too (#8047's precedent).
+console.log('course-name HUD law (#8059 — the race names its course):')
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    const CRP = "\n            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))"
+    ok(jsx.includes(CRP), 'the course name row is drawn under the LAP plate (COURSE.short, centered, baseline TOP + 39u)')
+    const iLap = jsx.indexOf('hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`')
+    const iCourse = jsx.indexOf(CRP)
+    const iRacing = jsx.indexOf('if (racing) {', iCourse)
+    ok(iLap > 0 && iCourse > iLap && iRacing > iCourse,
+        'the row rides after the plate text and OUTSIDE `if (racing)` — countdown and end frames keep it, attract stays gated (#8047)')
+    const iHalo = jsx.indexOf("hctx.shadowColor = 'rgba(0,0,0,0.7)'", iLap)
+    ok(iHalo > 0 && iCourse > 0 && iHalo < iCourse && jsx.slice(iHalo, iCourse).includes('hctx.shadowBlur = 3'),
+        'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
+    ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
+        'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; return }")
+    ok(iAttractGate > 0 && iAttractGate < iCourse,
+        "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
+}
+
 // ---------------------------------------------------------------- bank voices
 // #478 item 5: GOLD banks with a rising bell chime the lower tiers never ring.
 console.log('bank voices (#478 item 5 — gold bell chime):')
@@ -2537,6 +2608,55 @@ if (!SKIP_BROWSER) {
         await bAH.close()
     }
 
+    // #8059: the race must NAME its course — the course-name row rides under
+    // the LAP plate on every HUD frame. The gate samples exactly where the row
+    // draws: baseline TOP + 39u at fu(7) = bold 12px (840x420 -> u = 1.75),
+    // GULCH ≈ 36px wide centered on the plate, so an 11-point strip across the
+    // mid-glyph band (lap.y + 34.5u, ~4px above the baseline) must read
+    // painted at 3+ points once the race runs — countdown, mid-race and late
+    // (the row rides `if (racing)`-free, so all three frames carry it). On
+    // attract the strip is NOT transparent — the menu's own full-width band
+    // (rgba(8,10,22,0.55)) and title glow paint it — so the attract half
+    // checks the COLOR signature instead: the row's ink is #78a0c0
+    // (120,160,192), and nothing the menu draws can land in that window
+    // (band r=8; title gradient b>=240 always; glow r=32; name r=255). The
+    // --mutate-coursehud run kills the fillText and reddens this gate: proof
+    // the samples answer to the row, not to whatever else lives up there.
+    await new Promise((r) => setTimeout(r, 1500))
+    const bCR = await launch()
+    try {
+        const pageCR = await openGame(bCR, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await pageCR.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        const sampleCR = () => pageCR.evaluate(() => {
+            const t = window.__cometHDTest
+            const H = t.hud()
+            const u = H.lap.w / 92
+            const cx = H.lap.x + H.lap.w / 2
+            const y = H.lap.y + 34.5 * u
+            return {
+                screen: t.screen(), course: t.course(), tick: t.probe().tick,
+                pts: [-8.5, -6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6, 8.5].map((dx) => t.hudPixel(cx + dx * u, y)),
+            }
+        })
+        await pageCR.waitForTimeout(400)
+        const crAttract = await sampleCR()
+        ok(crAttract.screen === 'attract', `the #8059 page sits on attract (${crAttract.screen})`)
+        const crAttractInk = crAttract.pts.filter((p) => p.r >= 95 && p.r <= 150 && p.g >= 130 && p.g <= 190 && p.b >= 160 && p.b <= 220).length
+        ok(crAttractInk === 0, `no course-row ink paints over the attract — 0/11 samples carry the #78a0c0 signature (${crAttractInk} hits)`)
+        await pageCR.keyboard.press('Space')
+        await pageCR.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        const crCourse = await pageCR.evaluate(() => window.__cometHDTest.course())
+        ok(crCourse === 'gulch', `the default course is GULCH (${crCourse}) — the row under test names it`)
+        for (const tp of [120, 1500, 3300]) {
+            await pageCR.waitForFunction((n) => window.__cometHDTest.probe().tick >= n, tp, { timeout: 120000 })
+            const px = await sampleCR()
+            const ink = px.pts.filter((p) => p.a > 0).length
+            ok(ink >= 3, `the course row paints at tick ${tp} — ${ink}/11 samples across the GULCH row read painted`)
+        }
+    } finally {
+        await bCR.close()
+    }
+
     // #478 item 8: a portrait phone (390x844) must draw a readable cluster that
     // stays clear of the #437 corner chrome. Chrome rects come from the DOM,
     // panel rects from the shell's own layout — both in CSS px over one canvas.
@@ -2873,5 +2993,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)
