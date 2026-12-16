@@ -35,6 +35,9 @@ for (const [id, n] of Object.entries(NODES)) {
     if (s.act) ok(true, `${id}/${s.id} acts (${s.act})`)
   }
 }
+// #7896 item 3 — the touch hover cue names the spot under the finger, so the
+// label is load-bearing: every spot of every node must carry a readable one.
+ok(Object.values(NODES).every((n) => n.spots.every((s) => typeof s.label === 'string' && s.label.length > 0)), 'every spot carries a label — the touch press cue (#7896) reads it')
 // every node reachable from dock via pure moves/clicks (BFS)
 const seen = new Set(['dock'])
 const q = ['dock']
