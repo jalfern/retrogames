@@ -286,6 +286,40 @@
 // (loopMult(20) = min(2.2, 2.26) = 2.2), so RUN 23000 passes untouched. The
 // streak's next step (×2.32 = 1 + 0.06·22) is UNPROVEN: the next rise must
 // still re-probe contact-aware and author its own table per the slice-4 law.
+// Slice 25's laws (checks 18, 23, 42): the cap rises ×2.26 → ×2.32 —
+// act 22 keeps the literal 2.26 on [19] (min(2.26, 2.32) = 2.26 — the march
+// does NOT move; loop 21's seven-seed clear is the persistence pin) and act
+// 23+ rides ×2.32 through its OWN authored table. This rise carries NO tail:
+// loop 22's ladder lands on 1 + 0.06·22 = 2.32 EXACTLY, so the cap pins the
+// literal and the new march IS the literal 2.32 (loop 23's ladder is 2.38,
+// above the cap — act 24+'s min() takes the cap literal). TIER_TABLES[19]
+// does NOT thread the literal march (measured: the ground needle S4
+// 626[600-676] catches the knight (632.9, 184.6) at tick 469 — minDy 0.57 —
+// the trace is identical across the probe seeds and BOTH loops; the control
+// does not clear: 4 hits, 2 lives spent, it stalls in the yard at t2200).
+// The one-jump story is ALIVE at this cap (slice 16's shape): 3 clean C0s of
+// 60 single patches, all at minDy 33.15 — S4's west end +2, S5's west end
+// −2 and S5's east end +2 — and the 1770-combination pair screen finds 149
+// clean C0 candidates (delta 4:33, 6:40, 8:50, 10:16, 12:10), every one
+// riding the same three fixers. The winner is the smallest delta and the
+// only single carrying the slice-4 law's END (east) AND direction (outward):
+// S5's east end reaches +2 px (680-754 → 680-756). The new table threads
+// the literal march contact-aware (minDy 33.15 at the ground needle
+// 384[352-446] — the audit never trips, a clean C0 across seeds
+// 1/7/42/2/13/99/2024 and both loops, 14/14; clear t1236 on act 23's Gate
+// Keeper / t1151 on act 24's husk — the parity law's two forms) and rides
+// ×2.26/×2.20/×2.14/×2.08 downward clean (33.15/36.15/33.15/36.38);
+// ×2.02/×1.96 take one hit (moot — those marches belong to [15]/[14]); ×1.90
+// the audit repairs (44.5); ×1.84 clean (17.67); ×1.78/×1.72/×1.66 take one
+// hit (moot — [11]/[10] via the resolver). The literal ladder (×2.32 from
+// loop 22 — dx 11.6), the resolver split (act 22 ×2.26 on [19] / act 23+
+// ×2.32 on [20]), the table literals and the bar follow the new cap. Loops
+// ≤ 21 keep their marches and tables byte-identical (loopMult(21) =
+// min(2.26, 2.32) = 2.26), so RUN 23000 passes untouched. The streak's next
+// step (×2.38 = 1 + 0.06·23) is UNPROVEN: loop 23's ladder lands on 2.38
+// EXACTLY (no tail), so that rise pins the literal too — act 23 keeps ×2.32
+// on [20] and act 24+ would ride the literal 2.38; the next rise must still
+// re-probe contact-aware and author its own table per the slice-4 law.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -717,7 +751,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×2.26 from act 22 — slice 24 raised it (act 21 keeps the literal ×2.20 on [18]; act 20 keeps the float tail on [17])',
+    r.check('escalation: the cap holds at ×2.32 from act 23 — slice 25 raised it (act 22 keeps the literal ×2.26 on [19]; act 21 keeps ×2.20 on [18])',
         loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 &&
         loopMult(11) === 1.66 && loopMult(12) === 1.72 && loopMult(13) === 1.78 &&
         // 1 + 0.06·14 carries a float tail (1.8399999999999999) — the march
@@ -743,16 +777,24 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         // the march does NOT move) and act 20 keeps its float tail (min(tail,
         // 2.26) = tail). Loop 22's ladder (1 + 0.06·22 = 2.32) is above the
         // cap, so loop 22+'s min() takes the cap literal exactly.
+        // Slice 25 (2026-12-16, #8134): the cap rises again — ×2.26 → ×2.32.
+        // Loop 22's ladder lands on 1 + 0.06·22 = 2.32 EXACTLY (no tail), so
+        // the rise PINS the new literal: act 23+'s march IS 2.32 (min(2.32,
+        // 2.32) = 2.32); act 22 (loop 21) keeps ×2.26 (min(2.26, 2.32) = 2.26
+        // — the march does NOT move). Loop 23's ladder (1 + 0.06·23 = 2.38)
+        // is above the cap, so loop 23+'s min() takes the cap literal exactly.
         +loopMult(14).toFixed(2) === 1.84 && loopMult(15) === 1.9 &&
         loopMult(16) === 1.96 && loopMult(17) === 2.02 &&
         loopMult(18) === 2.08 && loopMult(19) === 2.1399999999999997 &&
-        loopMult(20) === 2.2 && loopMult(21) === 2.26 && loopMult(22) === 2.26 &&
+        loopMult(20) === 2.2 && loopMult(21) === 2.26 && loopMult(22) === 2.32 &&
+        loopMult(23) === 2.32 &&
         dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 &&
         dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.9 &&
         dxOver(14) === 9.2 && dxOver(15) === 9.5 && dxOver(16) === 9.8 &&
         dxOver(17) === 10.1 && dxOver(18) === 10.4 && dxOver(19) === 10.7 &&
-        dxOver(20) === 11 && dxOver(21) === 11.3 && dxOver(22) === 11.3,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} mult15=${loopMult(15)} mult16=${loopMult(16)} mult17=${loopMult(17)} mult18=${loopMult(18)} mult19=${loopMult(19)} mult20=${loopMult(20)} mult21=${loopMult(21)} mult22=${loopMult(22)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}/${dxOver(15)}/${dxOver(16)}/${dxOver(17)}/${dxOver(18)}/${dxOver(19)}/${dxOver(20)}/${dxOver(21)}/${dxOver(22)}`)
+        dxOver(20) === 11 && dxOver(21) === 11.3 && dxOver(22) === 11.6 &&
+        dxOver(23) === 11.6,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} mult15=${loopMult(15)} mult16=${loopMult(16)} mult17=${loopMult(17)} mult18=${loopMult(18)} mult19=${loopMult(19)} mult20=${loopMult(20)} mult21=${loopMult(21)} mult22=${loopMult(22)} mult23=${loopMult(23)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}/${dxOver(15)}/${dxOver(16)}/${dxOver(17)}/${dxOver(18)}/${dxOver(19)}/${dxOver(20)}/${dxOver(21)}/${dxOver(22)}/${dxOver(23)}`)
     r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
         dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
         `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
@@ -1278,12 +1320,38 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // clears). At the new cap the audit never trips: minDy 33.15 — a clean C0
     // by construction. (The ×2.26 bar itself — 7 seeds × loops 21/22, native,
     // plus loop 20's persistence pin — lives in section 41.)
-    r.check('slice 24: the resolver splits the cap tier again — act 21 keeps ×2.20 on [18], act 22+ ×2.26 on [19]',
+    // slice 25: the cap rose ×2.26 → ×2.32 — and loop 22's ladder is 2.32
+    // EXACTLY (1 + 0.06·22, no float tail), so this rise PINS the new
+    // literal: act 22 (×2.26 on [19]) keeps the proven table — loopMult(21) =
+    // min(2.26, 2.32) = 2.26, march byte-identical (loop 21's seven-seed
+    // clear is the persistence pin) — and act 23+ rides its OWN authored one:
+    // [19] does NOT thread the ×2.32 march (measured: the ground needle S4
+    // 626[600-676] catches the knight (632.9, 184.6) at tick 469 — minDy
+    // 0.57 — identical trace across all seven probe seeds; the control does
+    // not clear: 4 hits, 2 lives spent, it stalls in the yard at t2200).
+    // Unlike slices 23-24 the singles sweep FOUND threads: 3 clean C0s of 60
+    // (slice 16's shape — the one-jump story is ALIVE at this cap), all at
+    // minDy 33.15: S4's west end +2, S5's west end −2, S5's east end +2. The
+    // 1770-combination pair screen returns 149 clean C0 candidates (delta
+    // 4:33, 6:40, 8:50, 10:16, 12:10), every one riding the same three
+    // fixers. The winner is the smallest delta and the only single carrying
+    // the slice-4 law's END (east) AND direction (outward): S5's east end
+    // reaches +2 px (680-754 → 680-756). MEASURED downward: [20] rides
+    // ×2.26/×2.20/×2.14/×2.08 clean (33.15/36.15/33.15/36.38 — the audit
+    // never trips); ×2.02/×1.96 take one hit (honest phase chaos — moot
+    // in-game: those marches belong to [15]/[14] via the resolver); ×1.90 the
+    // audit repairs the thread (44.5); ×1.84 clean (17.67); ×1.78/×1.72/
+    // ×1.66 take one hit (moot — [11]/[10] via the resolver). At the new cap
+    // the audit never trips: minDy 33.15 — a clean C0 by construction. (The
+    // ×2.32 bar itself — 7 seeds × loops 22/23, native, plus loop 21's
+    // persistence pin — lives in section 42.)
+    r.check('slice 24/25: the resolver splits the cap tier again — act 21 keeps ×2.20 on [18], act 22 ×2.26 on [19], act 23+ ×2.32 on [20]',
         tierSpikers(17) === TIER_TABLES[15] && tierSpikers(18) === TIER_TABLES[16] &&
         tierSpikers(19) === TIER_TABLES[17] && tierSpikers(20) === TIER_TABLES[18] &&
-        tierSpikers(21) === TIER_TABLES[19] && tierSpikers(42) === TIER_TABLES[19] &&
-        TIER_TABLES[18] !== TIER_TABLES[19],
-        `t17=${tierSpikers(17) === TIER_TABLES[15]} t18=${tierSpikers(18) === TIER_TABLES[16]} t19=${tierSpikers(19) === TIER_TABLES[17]} t20=${tierSpikers(20) === TIER_TABLES[18]} t21=${tierSpikers(21) === TIER_TABLES[19]} t42=${tierSpikers(42) === TIER_TABLES[19]}`)
+        tierSpikers(21) === TIER_TABLES[19] && tierSpikers(22) === TIER_TABLES[20] &&
+        tierSpikers(42) === TIER_TABLES[20] &&
+        TIER_TABLES[18] !== TIER_TABLES[19] && TIER_TABLES[19] !== TIER_TABLES[20],
+        `t17=${tierSpikers(17) === TIER_TABLES[15]} t18=${tierSpikers(18) === TIER_TABLES[16]} t19=${tierSpikers(19) === TIER_TABLES[17]} t20=${tierSpikers(20) === TIER_TABLES[18]} t21=${tierSpikers(21) === TIER_TABLES[19]} t22=${tierSpikers(22) === TIER_TABLES[20]} t42=${tierSpikers(42) === TIER_TABLES[20]}`)
     r.check("slice 16: the ×2.08 tier is literal — S4's east end reaches +2 px",
         ground(18)[0] === '150[118-186]' && ground(18)[1] === '384[352-442]' &&
         ground(18)[2] === '476[448-524]' && ground(18)[3] === '626[600-670]' &&
@@ -1304,7 +1372,12 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         ground(21)[2] === '476[448-524]' && ground(21)[3] === '626[600-676]' &&
         ground(21)[4] === '704[680-754]',
         ground(21).join(' '))
-    r.check('slice 22/23/24: the cap tables are authored, never rolled — seed-independent',
+    r.check("slice 25: the ×2.32 tier is literal — S5's east end reaches +2 px (the one-jump story is ALIVE at this cap)",
+        ground(22)[0] === '150[118-186]' && ground(22)[1] === '384[352-446]' &&
+        ground(22)[2] === '476[448-524]' && ground(22)[3] === '626[600-676]' &&
+        ground(22)[4] === '704[680-756]',
+        ground(22).join(' '))
+    r.check('slice 22/23/24/25: the cap tables are authored, never rolled — seed-independent',
         JSON.stringify(ground(18, 42)) === JSON.stringify(ground(18, 1)) &&
         JSON.stringify(ground(18, 7)) === JSON.stringify(ground(18, 99)) &&
         JSON.stringify(ground(19, 42)) === JSON.stringify(ground(19, 1)) &&
@@ -1312,14 +1385,17 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         JSON.stringify(ground(20, 42)) === JSON.stringify(ground(20, 1)) &&
         JSON.stringify(ground(20, 7)) === JSON.stringify(ground(20, 99)) &&
         JSON.stringify(ground(21, 42)) === JSON.stringify(ground(21, 1)) &&
-        JSON.stringify(ground(21, 7)) === JSON.stringify(ground(21, 99)),
-        `${ground(18).join(' ')} | ${ground(19).join(' ')} | ${ground(20).join(' ')} | ${ground(21).join(' ')}`)
-    r.check('slice 22/23/24: the ledge watches hold past the new cap — ground-only authoring',
+        JSON.stringify(ground(21, 7)) === JSON.stringify(ground(21, 99)) &&
+        JSON.stringify(ground(22, 42)) === JSON.stringify(ground(22, 1)) &&
+        JSON.stringify(ground(22, 7)) === JSON.stringify(ground(22, 99)),
+        `${ground(18).join(' ')} | ${ground(19).join(' ')} | ${ground(20).join(' ')} | ${ground(21).join(' ')} | ${ground(22).join(' ')}`)
+    r.check('slice 22/23/24/25: the ledge watches hold past the new cap — ground-only authoring',
         JSON.stringify(ledgeSeats(18)) === JSON.stringify(ledgeSeats(6)) &&
         JSON.stringify(ledgeSeats(19)) === JSON.stringify(ledgeSeats(6)) &&
         JSON.stringify(ledgeSeats(20)) === JSON.stringify(ledgeSeats(6)) &&
         JSON.stringify(ledgeSeats(21)) === JSON.stringify(ledgeSeats(6)) &&
-        JSON.stringify(ledgeSeats(22)) === JSON.stringify(ledgeSeats(6)),
+        JSON.stringify(ledgeSeats(22)) === JSON.stringify(ledgeSeats(6)) &&
+        JSON.stringify(ledgeSeats(23)) === JSON.stringify(ledgeSeats(6)),
         ledgeSeats(18).join(' '))
 }
 
@@ -2856,6 +2932,74 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const pin = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) pin.push(tierRun(20, seed))
     r.check('slice 24: act 21 keeps the literal — ×2.20 on [18], 7 seeds, the march byte-identical',
+        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
+        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3).length}/7 clear, hits 0, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}`)
+}
+
+// ---------- 42. slice 25: the cap tier's own bar — ×2.32 zero hits, the literal's march measured ----------
+{
+    // The shape check 41 set, at the ×2.32 march: the planner clears act 23
+    // (loop 22, the LITERAL's exact march — 1 + 0.06·22 = 2.32, no float
+    // tail, so this rise pinned the new literal) and act 24 (loop 23, the cap
+    // persisting at ×2.32 — min(2.38, 2.32) = 2.32) on [20], with the ledger
+    // untouched. [19] does NOT thread the new march (measured: the ground
+    // needle S4 626[600-676] catches the knight (632.9, 184.6) at tick 469 —
+    // minDy 0.57 — identical trace across all seven probe seeds; the control
+    // does not clear: 4 hits, 2 lives spent, it stalls in the yard at
+    // t2200), and the one-jump story is ALIVE at this cap — 3 clean C0s of
+    // 60 singles (slice 16's shape), all at minDy 33.15 — while the
+    // 1770-pair screen returns 149 clean candidates riding the same three
+    // fixers. The winner is the smallest delta and the only single carrying
+    // the slice-4 law's END (east) AND direction (outward): S5's east end
+    // reaches +2 px (680-754 → 680-756). The bar re-verified natively on the
+    // committed table (no spiker overwrite): seeds 1/7/42/2/13/99/2024 ×
+    // loops 22/23 = 14/14 clear, hits 0, lives 3, audit never seen. Act 22's
+    // persistence rides ×2.26 on [19] untouched (loopMult(21) = min(2.26,
+    // 2.32) = 2.26 — the march is byte-identical, 7/7 clear); the parity law
+    // holds on the committed tables — loop 22's Gate Keeper clears at t1236,
+    // loop 23's husk at t1151. MEASURED downward: [20] rides
+    // ×2.26/×2.20/×2.14/×2.08 clean (33.15/36.15/33.15/36.38 — the audit
+    // never trips); ×2.02/×1.96 take one hit (honest phase chaos — moot
+    // in-game: those marches belong to [15]/[14] via the resolver); ×1.90 the
+    // audit repairs (44.5); ×1.84 clean (17.67); ×1.78/×1.72/×1.66 take one
+    // hit (moot — [11]/[10] via the resolver). The streak's next step (×2.38
+    // = 1 + 0.06·23) is UNPROVEN: loop 23's ladder lands on 2.38 EXACTLY
+    // (no tail), so that rise pins the literal too — act 23 keeps ×2.32 on
+    // [20] (min(2.32, 2.38) = 2.32 — the march does not move) and act 24+
+    // would ride the literal 2.38; the next rise must re-probe contact-aware
+    // and author its own table per the slice-4 law.
+    const tierRun = (loop, seed = 1) => {
+        const gs = makeGame({ seed, loop })
+        let minDy = Infinity
+        let auditSeen = false
+        for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+            if (gs._audit) auditSeen = true
+            step(gs, plan(gs))
+            for (const s of gs.spikers) {
+                if (!s.alive) continue
+                if (Math.abs(s.x - gs.k.x) < 10) {
+                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                }
+            }
+        }
+        return { gs, minDy, auditSeen }
+    }
+    const bar = []
+    for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
+        for (const loop of [22, 23]) bar.push(tierRun(loop, seed))
+    }
+    r.check('slice 25: the zero-hit bar rides ×2.32 — 7 seeds × loops 22/23 clear native, ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 25: the thread is measured — every run clears the contact band',
+        bar.every((b) => b.minDy >= 15),
+        `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the needle's margin — the ground needle 384[352-446] at tick 264 — the ×2.32 table's tightest pass)`)
+    r.check('slice 25: the audit never trips — the ×2.32 thread is a clean C0 by construction',
+        bar.every((b) => !b.auditSeen),
+        `auditSeen = ${bar.filter((b) => b.auditSeen).length}/14 runs`)
+    const pin = []
+    for (const seed of [1, 7, 42, 2, 13, 99, 2024]) pin.push(tierRun(21, seed))
+    r.check('slice 25: act 22 keeps the literal — ×2.26 on [19], 7 seeds, the march byte-identical',
         pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
         `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3).length}/7 clear, hits 0, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}`)
 }
