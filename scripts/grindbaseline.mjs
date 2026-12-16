@@ -45,6 +45,12 @@ const RUNS = [
     // the mark window seats on the measured span below). ?stage=6 seats the
     // rung on the harness reset (index.jsx).
     { id: 'east', feature: 'the EAST district ground — the ladder\'s second park', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 6 },
+    // #8095 — the branch deepened: the district's SECOND card gets its own
+    // run (the same breadth law — one run in every level). The pads are
+    // open-loop, so the route is v5's flat cruise on the district's ground;
+    // what the run shows is the card itself — the STAGE 8/8 · ROOFS chip and
+    // the card's own tour (ROOF MEGA / STALL ×2 / CANAL FLIGHT) ride the HUD.
+    { id: 'east2', feature: 'the EAST district\'s second card — THE ROOF LINE', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 7 },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)

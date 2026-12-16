@@ -4569,19 +4569,24 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: seven stages — the descent opens past the crown (#7814) — descending clocks, every objective has a target',
-        STAGES.length === 7 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+    ok('#3941 levels law: eight stages — the district deepens past its first card (#8095) — descending clocks, every objective has a target',
+        STAGES.length === 8 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
         STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 && STAGES[6].time === 65 &&
+        STAGES[7].time === 60 &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
     // #7814 slice 2 — the EAST branch's first card: the district's gate is the
     // grade binding (park: 'east-district' IS what lookKeyForStage reads), the
     // objectives reuse established ids (the OBJ_TARGETS table stays pinned —
-    // no new gate ships with a new branch), and the card crowns its branch.
-    ok('#7814 EAST card law: the first district card binds the harbour grade, reuses the grammar\'s ids, and caps its branch',
-        STAGES[6].park === 'east-district' && STAGES[6].capstone === true &&
+    // no new gate ships with a new branch). #8095 deepened the branch: the
+    // second card joined and carries the crown — the first card keeps its
+    // index, tour and stamps untouched (no renumbering, no migration).
+    ok('#8095 EAST branch law: both district cards bind the harbour grade and reuse the grammar\'s ids; the first card\'s tour is untouched and the second carries the crown',
+        STAGES[6].park === 'east-district' && !STAGES[6].capstone &&
         STAGES[6].objs.map(o => o.id).join(',') === 'railGrab,secret,spell2' &&
-        LADDER[1].park === 'EAST' && LADDER[1].cards.join(',') === '6' && LADDER[1].capstone === 6)
+        STAGES[7].park === 'east-district' && STAGES[7].capstone === true &&
+        STAGES[7].objs.map(o => o.id).join(',') === 'roofMega,stall2,gapAir' &&
+        LADDER[1].park === 'EAST' && LADDER[1].cards.join(',') === '6,7' && LADDER[1].capstone === 7)
     ok('#3941 levels law: stage 0 IS slice 5\'s tour — the pins\' ground (names/shorts/pts unchanged)',
         CHALLENGES === STAGES[0].objs &&
         JSON.stringify(STAGES[0].objs.map(({ id, ...rest }) => rest)) === JSON.stringify([
@@ -4598,10 +4603,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         makeGame(3, 'run', 4).stage === 4 && Math.abs(makeGame(3, 'run', 4).timeLeft - 80) < 0.01 &&
         makeGame(3, 'run', 5).stage === 5 && Math.abs(makeGame(3, 'run', 5).timeLeft - 70) < 0.01 &&
         // #7814 slice 2 — the EAST card stamps like any card: the descent
-        // opened past the crown, so rung 7 is a rung (65s), and the junk list
-        // starts PAST it (6 is no longer junk — it is the district's first card).
+        // opened past the crown, so rung 7 is a rung (65s). #8095 deepened
+        // the branch: rung 8 is a rung too (60s), and the junk list starts
+        // PAST it (7 is no longer junk — it is the district's second card).
         makeGame(3, 'run', 6).stage === 6 && Math.abs(makeGame(3, 'run', 6).timeLeft - 65) < 0.01 &&
-        [7, 8, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        makeGame(3, 'run', 7).stage === 7 && Math.abs(makeGame(3, 'run', 7).timeLeft - 60) < 0.01 &&
+        [8, 9, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
 
     // #7814 slice 2 — the ladder law: the descent is a LADDER, not a line.
@@ -4621,10 +4628,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             // the cards' own park fields agree with their branch's park
             const parkOf = { PLAZA: 'PLAZA', EAST: 'east-district' }
             return LADDER.every(b => b.cards.every(i => STAGES[i].park === parkOf[b.park])) &&
-                // one card per branch entry, never appended past a crown:
-                // PLAZA's capstone stays PLAZA's, and the EAST card is EAST's
+                // one crown per branch, never appended past another's:
+                // PLAZA's capstone stays PLAZA's, and the EAST branch's crown
+                // rides its LAST card (#8095 — the branch deepened, the crown
+                // moved with it)
                 LADDER[0].capstone === 5 && STAGES[5].park === 'PLAZA' &&
-                LADDER[1].capstone === 6 && STAGES[6].park === 'east-district'
+                LADDER[1].capstone === 7 && STAGES[7].park === 'east-district'
         })())
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza
@@ -4715,6 +4724,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             let k = 0; while (k++ < 400 && s.air) fly()
             settle()
         }
+        const gapAir = () => {   // #8095 — the canal's honest shape (slice-5's T() driver): BIG AIR + GAP, same landing
+            s.x = 0; s.z = 2.4; s.y = parkHeight(0, 2.4) + 0.2; s.heading = Math.PI / 2
+            s.speed = 11; s.vy = 6.6; s.air = true; s.launchY = s.y; s.airTop = s.y
+            s.airVXZ = s.speed; s.airTrick = { t: 0.1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            let k = 0; while (k++ < 400 && s.air) fly()
+            settle()
+        }
         const flow = () => {     // one clean Revert: a tricked landing on the pipe wall
             s.x = -41; s.z = 0; s.y = -1.44; s.heading = Math.PI; s.vy = -2.5
             s.speed = 6; s.air = true; s.launchY = s.y; s.airTop = s.y
@@ -4757,7 +4773,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             while (g++ < 30 && s.manualT > 0 && !s.air) fly()
             return s.spotDone
         }
-        return { s, evs, spell, grab, secret, swLatch, stallPop, roofMega, flow, sentence, fly, settle, drain,
+        return { s, evs, spell, grab, secret, swLatch, stallPop, roofMega, gapAir, flow, sentence, fly, settle, drain,
             chal: () => evs.filter(e => e.startsWith('chal:')),
             stageEv: () => evs.filter(e => e.startsWith('stage:')) }
     }
@@ -4936,6 +4952,32 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `honest=${honest.toFixed(1)}s left=${left.toFixed(1)}s sentence=${firedSentence} rev=${rev1}/${rev2} grab=${grab1}/${grab2}`)
     }
 
+    // Stage 7, THE ROOF LINE (#8095 — the district's second card): the line
+    // over the ground's spine. The mega from the roof closes the opening gate
+    // on its own landing; the bank's coping stalls close on the second
+    // committed pop; the canal flight — the district's own gap — closes the
+    // tour and stamps stage:7:clear. Sequential all the way, clock at 60s:
+    // the branch deepens and the descent keeps descending. The east leg's
+    // baseline run (east2) is the critic's window onto this card (#7995).
+    {
+        const t = SK(7)
+        t.roofMega()
+        const afterMega = t.chal().join(',')
+        t.stallPop(); t.stallPop()
+        const afterStall = t.chal().join(',')
+        t.gapAir()
+        ok('#8095 stages: THE ROOF LINE rides roof mega → bank stalls ×2 → the canal flight, sequential all the way',
+            afterMega === 'chal:0:1000' && afterStall === 'chal:0:1000,chal:1:1400' &&
+            t.chal().join(',') === 'chal:0:1000,chal:1:1400,chal:2:1800,chal:done:1500' &&
+            t.stageEv().join(',') === 'stage:7:clear' && t.s.stageClear && t.s.chal === 3,
+            `mega=${afterMega} stall=${afterStall} all=${t.chal().join(',')}`)
+        // One tour per rung per run: the crown silences the gates for good.
+        const before = t.evs.length
+        t.roofMega(); t.gapAir()
+        ok('#8095 stages: THE ROOF LINE crowns once — objectives never re-fire after the crown',
+            !t.evs.slice(before).some(e => e.startsWith('chal:') || e.startsWith('stage:')))
+    }
+
     // Free skate holds the plaza for itself on every rung (the tour is run money).
     {
         const s = makeGame(5, 'free', 1); s.phase = 'play'
@@ -4955,6 +4997,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const p5 = objProgress(makeGame(5, 'run', 5))
         ok('#3941 stages: the chip reads the capstone — THE FINAL CARD opens on FLOW ×2 0/2',
             p5 && p5.id === 'cardRev' && p5.have === 0 && p5.need === 2, JSON.stringify(p5))
+        // #8095 — the district's second card reads its own tour: the branch
+        // deepens, the chip keeps its grammar.
+        const p7 = objProgress(makeGame(5, 'run', 7))
+        ok('#8095 stages: the chip reads the second district card — THE ROOF LINE opens on ROOF MEGA 0/1',
+            p7 && p7.id === 'roofMega' && p7.have === 0 && p7.need === 1, JSON.stringify(p7))
         const t = SK(2, { sw: true })
         t.swLatch()
         const p = objProgress(t.s)
