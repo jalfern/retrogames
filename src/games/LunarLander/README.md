@@ -8,6 +8,26 @@ landing, relight and catch the lunar orbiter crossing the top of the sky to
 refuel; every new terrain steps the multiplier. Five landings docked = mission
 complete.
 
+## Look page (#7902)
+
+- **Remember seeing:** one white beam-drawn horizon under a navy void, a gold
+  speck falling to an amber pad, and big beam numerals for the four numbers
+  that decide the touchdown.
+- **Technique:** vector lines at screen resolution — terrain, craft and every
+  readout glyph drawn with the same stroke (no system type in the play frame);
+  quarter-res bloom and a vignette dress the tube.
+- **Palette and light:** near-black zenith thickening to navy at the horizon;
+  the beam is cool white (#e8f2ff), the machine gold (#e8b64a) with a cyan
+  cabin, pads and tags amber (#ffd76b), failing gates red. The beam is the
+  light source — nothing else casts.
+- **The one thing that gets real care:** the descent readout row — FUEL / ALT /
+  VERT / HORIZ in beam glyphs that redden the instant a landing gate fails.
+- **Must not look like:** ASTEROIDS (vector, but busy rotating ships and no
+  terrain line) and CENTIPEDE (pixel, bright palette). One quiet horizon and
+  one falling speck — the emptiness is the point.
+- **Ours:** the orbiter, the Earthrise disc and the pad-latch cue are our own;
+  the 1979 cabinet is the bar for feel, never a model sheet.
+
 ## Files
 
 - `rng.js` — one seeded generator (mulberry32); the sim path never calls `Math.random`.
