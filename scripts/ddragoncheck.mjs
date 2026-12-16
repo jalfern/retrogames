@@ -758,6 +758,179 @@ const runFull = (seed, max = 120000) => {
     }
 }
 
+{ // #7775 gap 3 — props as weapons: the yard's heavies enter the fight
+    // The scout's law (#7755's honest gaps): heavy objects picked up and
+    // thrown — barrels and rocks roll, crates bounce — and a barrel kicked
+    // instead of punched runs over anyone in its path, while the punch keeps
+    // splintering wood and spilling steel. The fight always answers first: a
+    // man in the lane owns the press.
+    // The hoist: empty hands, quiet lane, prop in the lean-in ring
+    {
+        const gs = makeGame(90)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1
+        step(gs, { punch: true })
+        r.check('#7775 gap 3: the quiet street answers the punch with a grab — empty hands, no man in the lane, wood in the ring: the hoist lifts and the prop leaves the field',
+            p.state === 'hoist' && !!p.hoist && gs.barrels.length === 2, `state=${p.state}`)
+        for (let i = 0; i < 8; i++) step(gs, {})
+        const carried = p.state === 'carry'
+        step(gs, { right: true })
+        r.check('#7775 gap 3: the lift commits to the carry, and the carry walks the lane under its load',
+            carried && p.x > 238, `state=${p.state} x=${p.x}`)
+        step(gs, { a: true })
+        r.check('#7775 gap 3: no jump under a load — the carry\'s feet stay home',
+            p.z === 0, `z=${p.z}`)
+    }
+    // The ring is a ring: wood outside the lean-in owns no grab
+    {
+        const gs = makeGame(100)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 230; p.y = 140; p.face = 1
+        gs.barrels = [{ id: 1, x: 250, y: 140, hp: 3, shake: 0 }]   // dx 20 — outside the ring's 18
+        step(gs, { punch: true })
+        r.check('#7775 gap 3: the ring is a ring — wood two steps out owns no grab; the punch stays a punch',
+            p.state === 'punch' && !p.hoist, `state=${p.state}`)
+    }
+    // The fight answers first: a man in the punch lane owns the press
+    {
+        const gs = makeGame(91)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1
+        gs.enemies.push(mk('williams', 252, 140, { attackCooldown: 99999 }))
+        step(gs, { punch: true })
+        r.check('#7775 gap 3: the fight answers first — a man in the punch lane owns the press; the swing stays a swing and the steel law stands',
+            p.state === 'punch' && !p.hoist, `state=${p.state}`)
+    }
+    // One weapon in hand keeps the press
+    {
+        const gs = makeGame(92)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1; p.weapon = 'knife'
+        step(gs, { punch: true })
+        r.check('#7775 gap 3: one weapon in hand — the steel keeps the press; no hoist over a blade',
+            p.state === 'throw' && !p.hoist, `state=${p.state}`)
+    }
+    // The heave: the roll's law — flat, fast, single-hit, spent, nobody's pickup
+    {
+        const gs = makeGame(93)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1
+        step(gs, { punch: true })
+        for (let i = 0; i < 8; i++) step(gs, {})
+        step(gs, { punch: true })
+        for (let i = 0; i < 6; i++) step(gs, {})
+        const pr = gs.projectiles.find((q) => q.heavy && q.side === 'billy')
+        r.check('#7775 gap 3: the heave rides the mass law — the barrel leaves flat and fast, ONE law deep (the roll does not hop)',
+            !!pr && pr.law === 'roll' && pr.dmg === 3 && !pr.multi && pr.z === 0, pr ? `law=${pr.law} vx=${pr.vx}` : 'none')
+        const e = mk('williams', pr.x + 30, 140, { hp: 9, attackCooldown: 99999 })
+        gs.enemies.push(e)
+        let spent = false
+        for (let i = 0; i < 40 && !spent; i++) { step(gs, {}); gs.events.length = 0; if (!gs.projectiles.includes(pr)) spent = true }
+        r.check('#7775 gap 3: the thrown heavy shatters where the blade sticks — first man down for 3, the heavy spent, and no steel left behind',
+            spent && e.hp <= 6 && gs.pickups.length === 0, `hp=${e.hp} spent=${spent}`)
+    }
+    // The kick-hurl: the multi law — a kicked barrel runs over anyone in its path
+    {
+        const gs = makeGame(94)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1
+        step(gs, { b: true })
+        r.check('#7775 gap 3: the kick-hurl takes the wood — no man in the kick lane, the foot\'s press lifts the barrel for the shove',
+            p.state === 'kickprop' && !!p.hoist, `state=${p.state}`)
+        for (let i = 0; i < 4; i++) step(gs, {})
+        const pr = gs.projectiles.find((q) => q.heavy)
+        const d1 = mk('williams', p.x + 40, 140, { hp: 9, attackCooldown: 99999 })
+        const d2 = mk('williams', p.x + 90, 140, { hp: 9, attackCooldown: 99999 })
+        gs.enemies.push(d1, d2)
+        for (let i = 0; i < 60; i++) { step(gs, {}); gs.events.length = 0 }
+        r.check('#7775 gap 3: a kicked barrel RUNS OVER ANYONE IN ITS PATH — two men, one shove, both down for 2 (the multi law is the kick\'s own)',
+            !!pr && pr.multi && pr.dmg === 2 && d1.hp <= 7 && d2.hp <= 7, `multi=${pr && pr.multi} d1=${d1.hp} d2=${d2.hp}`)
+    }
+    // The kick stays a kick in the fight
+    {
+        const gs = makeGame(99)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1
+        gs.enemies.push(mk('williams', 254, 140, { attackCooldown: 99999 }))
+        step(gs, { b: true })
+        r.check('#7775 gap 3: the kick stays a kick in the fight — a man in the kick lane owns the press; no shove over a swinging man',
+            p.state === 'kick' && !p.hoist, `state=${p.state}`)
+    }
+    // The crate's law: it bounces, and the third ground contact spends it
+    {
+        const gs = makeGame(95)
+        gs.waveIdx = 99
+        gs.stage = 4
+        gs.barrels = [{ id: 1, x: 240, y: 196, hp: 3, shake: 0, kind: 'crate' }]
+        const p = gs.billy
+        p.x = 228; p.y = 196; p.face = 1
+        step(gs, { punch: true })
+        for (let i = 0; i < 8; i++) step(gs, {})
+        step(gs, { punch: true })
+        for (let i = 0; i < 6; i++) step(gs, {})
+        const pr = gs.projectiles.find((q) => q.heavy)
+        r.check('#7775 gap 3: the crate BOUNCES — the throw arcs off the ground with its own climb',
+            !!pr && pr.law === 'bounce' && pr.z > 0 && pr.vz > 0, pr ? `z=${pr.z} vz=${pr.vz}` : 'none')
+        let hops = 0
+        for (let i = 0; i < 90; i++) { step(gs, {}); if (gs.events.includes('prop_bounce')) hops++; gs.events.length = 0 }
+        r.check('#7775 gap 3: the hops are spent — the crate reads its bounces and the third ground contact pays for it',
+            hops >= 2 && !gs.projectiles.some((q) => q.heavy), `hops=${hops}`)
+    }
+    // Solidity in the air: the heavy splinters the wood it meets and is spent
+    {
+        const gs = makeGame(96)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1
+        gs.barrels.push({ id: 50, x: 350, y: 140, hp: 3, shake: 0 })
+        gs.barrels.push({ id: 51, x: 550, y: 140, hp: 3, shake: 0 })
+        step(gs, { punch: true })   // hoists the street barrel (dx 12); the pinned wood sits outside the ring
+        for (let i = 0; i < 8; i++) step(gs, {})
+        step(gs, { punch: true })
+        for (let i = 0; i < 6; i++) step(gs, {})
+        const wood = gs.barrels.find((b) => b.id === 50)
+        const far = gs.barrels.find((b) => b.id === 51)
+        for (let i = 0; i < 60; i++) { step(gs, {}); gs.events.length = 0 }
+        r.check('#7775 gap 3: the solidity law holds in the air — the roll splinters the wood it meets, is spent at it, and the far crate walks away untouched',
+            (!gs.barrels.includes(wood) || wood.hp < 3) && far && far.hp === 3 && !gs.projectiles.some((q) => q.heavy && q.side === 'billy'),
+            `wood=${wood ? wood.hp : 'splintered'} far=${far && far.hp}`)
+    }
+    // The drop law: a life spent while carrying puts the heavy back
+    {
+        const gs = makeGame(97)
+        gs.waveIdx = 99
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1; p.inv = 0
+        step(gs, { punch: true })
+        for (let i = 0; i < 8; i++) step(gs, {})
+        const loaded = !!p.hoist && gs.barrels.length === 2
+        gs.projectiles.push({ id: 500, x: p.x - 20, y: p.y, vx: 3.0, spin: 0, side: 'goon' })
+        for (let i = 0; i < 12; i++) { step(gs, {}); gs.events.length = 0 }
+        r.check('#7775 gap 3: the drop law — a life spent while carrying puts the heavy back at the feet, not into the ground',
+            loaded && !p.hoist && gs.barrels.length === 3, `barrels=${gs.barrels.length}`)
+    }
+    // The carry rides stateHash (#7775's hoistTarget law, player edition)
+    {
+        const gs = makeGame(98)
+        const p = gs.billy
+        p.x = 238; p.y = 140; p.face = 1
+        const h0 = stateHash(gs)
+        step(gs, { punch: true })
+        const h1 = stateHash(gs)
+        p.hoist = { id: 1, kind: 'crate', hp: 3 }
+        const h2 = stateHash(gs)
+        r.check('#7775 gap 3: the carry rides stateHash — an empty hand, a drum in hand and a crate in hand at the same pixel differ in future',
+            h0 !== h1 && h1 !== h2, `${h0}/${h1}/${h2}`)
+    }
+}
+
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
     const gs = makeGame(40)
     gs.billy.inv = 0
@@ -2863,6 +3036,47 @@ if (MUTANT) {
                 }
                 return !wound
                     ? 'HARM NAMED: the whip woman\'s leather goes dead — the loop never winds up, the snap never punishes the lazy lane-share, and a depth law with no long weapon left to test it stops being a law at all'
+                    : null
+            },
+        },
+        {
+            // #7775 gap 3: the fight's first answer — a man in the lane owns the
+            // press. Blind the priority and the hoist eats the swing.
+            name: 'lane-blind',
+            anchor: "    if (kind === 'punch' && p.z === 0 && !p.weapon && !enemyInLane(gs, p, CFG.punch.reach, CFG.punch.depth + 2)) {",
+            plant: "    if (kind === 'punch' && p.z === 0 && !p.weapon /* MUTANT(lane-blind): the hoist steals the punch from the fight — no man ever owns the press */) {",
+            harm: async (mod) => {
+                const gs = mod.makeGame(101)
+                gs.waveIdx = 99
+                const p = gs.billy
+                p.x = 238; p.y = 140; p.face = 1
+                gs.barrels = [{ id: 1, x: 250, y: 140, hp: 3, shake: 0 }]
+                gs.enemies.push({ id: 901, kind: 'williams', x: 252, y: 140, face: -1, hp: 4, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, atkKind: null, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false, lash: 0, wob: 0, kb: 0 })
+                mod.step(gs, { punch: true })
+                return p.state === 'hoist'
+                    ? 'HARM NAMED: the hoist steals the punch from the fight — a dragon punching at a Williams\'s face lifts the barrel overhead instead of swinging, the steel law (the punch splinters, the wood spills steel) dies at point-blank, and the fight\'s first answer becomes the yard\'s furniture'
+                    : null
+            },
+        },
+        {
+            // #7775 gap 3: the kick's own law — the shove runs over ANYONE in
+            // its path. Spend it at the first man and the crowd law dies.
+            name: 'roll-one-hit',
+            anchor: "        multi: mode === 'kick', hits: [], traveled: 0,",
+            plant: "        multi: false, /* MUTANT(roll-one-hit): the kicked barrel stops dead at its first man */ hits: [], traveled: 0,",
+            harm: async (mod) => {
+                const gs = mod.makeGame(102)
+                gs.waveIdx = 99
+                const p = gs.billy
+                p.x = 238; p.y = 140; p.face = 1
+                mod.step(gs, { b: true })
+                for (let i = 0; i < 4; i++) mod.step(gs, {})
+                const mkGoon = (id, x) => ({ id, kind: 'williams', x, y: 140, face: -1, hp: 9, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, atkKind: null, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false, lash: 0, wob: 0, kb: 0 })
+                const d1 = mkGoon(902, 278), d2 = mkGoon(903, 328)
+                gs.enemies.push(d1, d2)
+                for (let i = 0; i < 60; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                return d1.hp <= 7 && d2.hp === 9
+                    ? 'HARM NAMED: the kicked barrel stops dead at its first man — "runs over anyone in its path" becomes "runs into one man": the crowd\'s answer to a hurled barrel dies, and the yard\'s furniture is worth a single thug instead of a lane'
                     : null
             },
         },
