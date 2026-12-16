@@ -19,25 +19,37 @@ function mat(color, opts = {}) {
 // #5382: one shared cloth/skin texture — weave grain plus a vertical AO ramp
 // (top lit, bottom shaded) so every rig face reads as material with volume
 // instead of a flat vinyl slab. Generated in code, never an asset.
+// #8082: the old 64×64 weave (2–3px stripes, alpha up to .09) magnified at
+// fight scale into thick flat bands that read as a render artifact, not
+// fabric. Now 256×256 with a fine low-contrast crosshatch (warp + weft +
+// slubs) so the grain stays cloth-scale, and a smoother, shallower AO ramp.
 let FABRIC = null
 function fabricTexture() {
     if (FABRIC) return FABRIC
+    const S = 256
     const cv = document.createElement('canvas')
-    cv.width = cv.height = 64
+    cv.width = cv.height = S
     const g = cv.getContext('2d')
     g.fillStyle = '#ffffff'
-    g.fillRect(0, 0, 64, 64)
-    for (let y = 0; y < 64; y += 2) { g.fillStyle = `rgba(0,0,0,${y % 4 ? 0.05 : 0.09})`; g.fillRect(0, y, 64, 1) }
-    for (let x = 0; x < 64; x += 3) { g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x, 0, 1, 64) }
+    g.fillRect(0, 0, S, S)
+    // fine crosshatch: weft (horizontal) and warp (vertical) threads, very low
+    // contrast — a woven grid, not scanlines
+    for (let y = 0; y < S; y += 3) { g.fillStyle = `rgba(0,0,0,${y % 6 ? 0.026 : 0.04})`; g.fillRect(0, y, S, 1) }
+    for (let x = 0; x < S; x += 3) { g.fillStyle = 'rgba(0,0,0,0.026)'; g.fillRect(x, 0, 1, S) }
     let s = 7
     const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
-    for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.05})`; g.fillRect((rnd() * 64) | 0, (rnd() * 64) | 0, 1, 1) }
-    const grad = g.createLinearGradient(0, 0, 0, 64)
+    // slubs: short thread irregularities that break the grid's perfect rhythm
+    // so it reads as hand-woven cloth rather than a monitor pattern
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${0.025 + rnd() * 0.035})`; g.fillRect((rnd() * S) | 0, (rnd() * S) | 0, 1 + ((rnd() * 3) | 0), 1) }
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${0.018 + rnd() * 0.028})`; g.fillRect((rnd() * S) | 0, (rnd() * S) | 0, 1, 1) }
+    // AO ramp: shallower and smoother — no flat shaded slab at the bottom
+    const grad = g.createLinearGradient(0, 0, 0, S)
     grad.addColorStop(0, 'rgba(255,255,255,0)')
-    grad.addColorStop(0.55, 'rgba(0,0,0,0.05)')
-    grad.addColorStop(1, 'rgba(0,0,0,0.28)')
+    grad.addColorStop(0.5, 'rgba(0,0,0,0.03)')
+    grad.addColorStop(0.78, 'rgba(0,0,0,0.09)')
+    grad.addColorStop(1, 'rgba(0,0,0,0.19)')
     g.fillStyle = grad
-    g.fillRect(0, 0, 64, 64)
+    g.fillRect(0, 0, S, S)
     FABRIC = new THREE.CanvasTexture(cv)
     FABRIC.wrapS = FABRIC.wrapT = THREE.RepeatWrapping
     FABRIC.colorSpace = THREE.SRGBColorSpace
