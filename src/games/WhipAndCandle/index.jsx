@@ -432,7 +432,11 @@ const WhipAndCandleGame = () => {
                 while (acc >= SIM_MS) {
                     acc -= SIM_MS
                     if (screenRef.current === 'attract' && demo) {
-                        step(demo, plan(demo))
+                        // the demo runs the variant (#7887 item 7): the same
+                        // autopilot with the clock-room detour — the attract
+                        // shows players the secret; the proof run's ledger
+                        // (plan(gs), no variant) never moves
+                        step(demo, plan(demo, 1))
                         handleEvents(demo, false)
                         if (demo.end) buildDemo()
                     } else if (screenRef.current === 'play' && gs) {

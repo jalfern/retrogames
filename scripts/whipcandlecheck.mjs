@@ -116,6 +116,37 @@ const run = (gs, inputFn, ticks) => {
         `cross ${gs.cross}, thrown ${gs.stats.crosses}`)
 }
 
+// ------------------------------------------------- 3b. the demo variant shows the room
+{
+    // The attract demo runs plan(gs, 1) — the same autopilot with the
+    // clock-room detour (#7887 item 7). The proof above is untouched: the
+    // default plan never enters. The variant must still win the run — the
+    // detour is a visit, not a tax: the fifth candle pays, seals the door,
+    // and the standard plan resumes on the gallery.
+    const gs = makeGame()
+    let ticks = 0
+    const rooms = new Set([0])
+    while (!gs.end && ticks < 8000) {
+        step(gs, plan(gs, 1))
+        for (const e of gs.events) if (e.t === 'arrive') rooms.add(e.room)
+        gs.events.length = 0
+        ticks++
+    }
+    ok('the variant run is won too', gs.phase === 'won' && !!gs.end && gs.end.reason === 'sovereign',
+        `${ticks} ticks`)
+    ok('the variant walk actually entered the clock room', rooms.has(3),
+        `rooms {${[...rooms]}}`)
+    ok('the variant cleared the room — five candles, the payout sealed it',
+        gs.clock.done && gs.clock.broken === 5, `done ${gs.clock.done}, broken ${gs.clock.broken}`)
+    // the ledger, recomputed: the proof's 3650 + five gilded candles (750) +
+    // the clear payout (1000) = 5400 — the detour adds the room, never takes
+    ok('the variant ledger is the proof ledger plus the room — 5400',
+        gs.score === 5400, `score ${gs.score}`)
+    ok('the variant banks the same hearts and kills as the proof',
+        gs.hearts === 2 && gs.stats.kills === 3, `hearts ${gs.hearts}, kills ${gs.stats.kills}`)
+    ok('the payout armed the quiver the ledger run never sees', gs.orb > 0, `orb ${gs.orb}`)
+}
+
 // ---------------------------------------------------------------- 4. hurt, lives and the end
 {
     const gs = makeGame()
