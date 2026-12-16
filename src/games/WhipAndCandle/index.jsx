@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
@@ -59,6 +59,13 @@ const WhipAndCandleGame = () => {
         let shake = 0
         let flash = 0
         let payT = 0
+        // the room clock's voice (#7887 item 1): the tick-tock layer rides the
+        // burn itself — it speaks only on a step where the hand actually moved,
+        // so the sim's own gate (room 3, unsealed, keeper alive, glass-hold)
+        // is the voice's gate by construction. Presentation only; the audited
+        // sim never learns it happened.
+        let clockLeft = -1
+        let clockBeat = 0, clockSide = 0
         let popups = []
         let parts = []
         let topScore = 0
@@ -77,6 +84,25 @@ const WhipAndCandleGame = () => {
         }
 
         const say = (m, c = '#f8d800') => { popups.push({ x: W / 2, y: 66, msg: m, ttl: 70, col: c }) }
+
+        // the room clock's voice: on every step where the hand moved (and time
+        // is not yet up), count a beat; every `span` beats, the escapement
+        // speaks — tick, tock, tick… `span` falls from 16 frames at full wind
+        // to 5 at the death, so the tempo rises as the seconds die. A step
+        // where the hand did NOT move (sealed, dead, glass-held, refilled on a
+        // fresh attempt) resets the count: the voice waits for the burn.
+        const clockVoice = (s) => {
+            const burned = s.clock.left < clockLeft && s.clock.left > 0
+            clockLeft = s.clock.left
+            if (!burned) { clockBeat = 0; return }
+            clockBeat++
+            const span = 5 + Math.round((s.clock.left / CLOCK_TICKS) * 11)
+            if (clockBeat >= span) {
+                clockBeat = 0
+                playSfx(clockSide ? 'clocktock' : 'clocktick')
+                clockSide ^= 1
+            }
+        }
 
         const burst = (x, y, col, n = 10) => {
             for (let i = 0; i < n; i++) {
@@ -381,6 +407,7 @@ const WhipAndCandleGame = () => {
                                 a: keys.whip, b: keys.jump,
                             })
                             handleEvents(gs, true)
+                            clockVoice(gs)
                         }
                         finish(gs)   // also catches an end set outside the loop (contract step)
                     }
