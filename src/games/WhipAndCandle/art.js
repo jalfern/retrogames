@@ -585,6 +585,67 @@ function drawKeeper(g, p, tick) {
         return
     }
 
+    if (t === 'charge' && p.low) {
+        // the squat's lash (#8070): charging FROM the crouch — the keeper
+        // never stands. Folded legs, low torso, coil wound at the hip, and
+        // the tier glow rides low with it.
+        px(-6, -7, 5, 5, TUNIC_D)                // folded thighs
+        px(1, -7, 5, 5, TUNIC_D)
+        px(-6, -3, 5, 3, BOOT); px(1, -3, 5, 3, BOOT)
+        px(-6, -14, 12, 8, TUNIC)                // torso, low
+        px(-6, -8, 12, 2, BELT)
+        px(-6, -14, 12, 2, '#5a6ed0')            // shoulder highlight
+        px(-4, -20, 8, 6, SKIN)                  // head, low
+        px(-5, -21, 9, 3, HAIR)
+        px(-5, -19, 2, 3, HAIR)
+        px(2, -17, 2, 1, '#1a1424')              // eye
+        const tier = p.charge >= 32 ? 2 : p.charge >= 14 ? 1 : 0
+        px(-9, -12, 4, 3, SKIN)                  // rear arm cocked at the hip
+        px(5, -10, 3, 4, SKIN)                   // front arm, holding low
+        const gr = 4 + tier * 3 + Math.sin(tick * 0.4) * 1.5
+        g.globalAlpha = 0.5
+        g.fillStyle = TIER_C[tier]
+        g.fillRect(-9 - gr / 2, -11 - gr / 2, gr, gr)
+        g.globalAlpha = 1
+        g.fillStyle = WHIP                       // the coil, wound at the hip
+        g.fillRect(-11, -12, 3, 3)
+        g.fillRect(-12, -11, 1, 1)
+        g.restore()
+        return
+    }
+
+    if (t === 'whip' && p.whipLow) {
+        // the low sweep (#8070): crouched body, the lash extended along the
+        // floor — tier-colored, same wobble and crack tip as the standing arc,
+        // but riding at hip height instead of head height.
+        px(-6, -7, 5, 5, TUNIC_D)                // folded thighs
+        px(1, -7, 5, 5, TUNIC_D)
+        px(-6, -3, 5, 3, BOOT); px(1, -3, 5, 3, BOOT)
+        px(-6, -14, 12, 8, TUNIC)                // torso, low
+        px(-6, -8, 12, 2, BELT)
+        px(-6, -14, 12, 2, '#5a6ed0')            // shoulder highlight
+        px(-4, -20, 8, 6, SKIN)                  // head, low
+        px(-5, -21, 9, 3, HAIR)
+        px(-5, -19, 2, 3, HAIR)
+        px(2, -17, 2, 1, '#1a1424')              // eye
+        const prog = Math.min(1, p.whipT / Math.max(1, p.whipDur))
+        const reach = Math.round(p.whipReach * Math.min(1, prog * 1.6))
+        const c = TIER_C[p.whipTier] ?? WHIP
+        px(4, -13, 5, 3, SKIN)                   // extended arm, low
+        g.fillStyle = c
+        const seg = 4
+        for (let i = 0; i < reach; i += seg) {
+            const wob = Math.round(Math.sin(i * 0.35 + prog * 6) * 2 * (1 - prog * 0.5))
+            g.fillRect(8 + i, -11 + wob - (i > reach * 0.7 ? 1 : 0), Math.min(seg, reach - i), 2)
+        }
+        if (prog > 0.75) {                       // crack tip, at the floor line
+            g.fillStyle = '#f8f8f8'
+            g.fillRect(6 + reach, -13, 3, 5)
+        }
+        g.restore()
+        return
+    }
+
     // legs
     if (t === 'air') {
         px(-5, -8, 4, 6, TUNIC_D); px(1, -10, 4, 8, TUNIC_D)

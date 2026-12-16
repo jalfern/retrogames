@@ -113,6 +113,20 @@ not from its siblings:
   never the curse's violet. Mid-freeze the TIME readout goes pale-steel while
   the world is held.
 
+### The squat's-lash addendum — two keeper poses (#8070, revises the page, reason: the crouch-whip charges from the crouch)
+
+- **The crouched charge** is the crouch pose mid-wind-up: folded thighs, the
+  low torso at −14 and the head at −20 exactly as the stance holds them — the
+  keeper never rises to swing. The coil is wound at the **hip** (y≈−11), not
+  cocked at the shoulder, and the tier glow (leather → gold → violet, the
+  same `TIER_C` ramp) pulses at the hip with it, so the charge reads low and
+  the timing stays readable without the HUD.
+- **The low sweep** keeps the crouched body and extends the arm at hip
+  height (y≈−13); the lash arc rides the floor line at y≈−11 with the same
+  tier color, wobble and white crack tip as the standing arc — one pose
+  language, two heights. The standing whip's head-height arc is unchanged:
+  high targets still belong to the standing keeper.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
@@ -127,6 +141,14 @@ not from its siblings:
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
   (leather → gold → violet) so the timing is readable without the HUD.
+- **The squat's lash** (#8070): ↓+A at 0 hearts on the floor charges from
+  the crouch — `p.low` holds the stance through the wind-up, the release
+  hands it to `p.whipLow`, and `whipRect`'s band drops from `y-32` to
+  `y-16`: the sweep takes floor-standing foes and cannot reach the candle,
+  the niches or the Sovereign's crown (the robed body still rings). Same
+  tiers, same reach, same damage; ↓ held at the sweep's end is the crouch
+  again. The flags reset on every full-reset path, and the autopilot never
+  crouch-whips — the ledger hash is untouched.
 - **The heart is ammo, not a heal** — banked hearts are score and the keep's
   economy; HP only ever goes down until a life is spent. ↓+A spends one of
   them as a thrown dagger (1 damage, flat at `DAGGER_VX`, one hall deep). A
@@ -280,14 +302,14 @@ not from its siblings:
 | ↑ / ↓ | climb / descend the stair strip (edge-press to mount) |
 | ↓ (on the floor) | crouch — planted, no walking; the descend gate needs you standing |
 | SPACE / A | whip — tap to lash, **hold to charge** (3 tiers) |
-| ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the crouch-whip, normal charge tiers |
+| ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the **crouch-whip** — you charge from the squat without standing, and the release sweeps **low**: it takes floor-standing foes but misses the candle and the crown (the standing whip is still the answer to high targets) |
 | ↑ + A | **hurl the banked cross** (the Iron Knight drops it) — one heart and one of its three charges per volley; turned at the wall, it comes home. At the stair strip it mounts the stair (the strip's law comes first) |
 | ↑ + B (grounded, watch charge, hearts left) | **raise the stopwatch** (the east-gallery sconce pays it) — one heart and one of its three charges: the world holds ~5 world-seconds (living foes and axes hang, both clocks freeze; the Sovereign and his bolts do not). One freeze at a time; the keeper keeps his own time |
 | X / B (grounded, charge in hand) | **flip the hourglass** — spends a banked charge: no jump, the hall runs at half rate for ~7 world-seconds (clock included) |
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after #7904 stage 3)
+## Honest gaps (after #8070)
 
 This is three halls, not the keep. What Castlevania has that this slice does
 **not**:
@@ -313,8 +335,10 @@ This is three halls, not the keep. What Castlevania has that this slice does
   (living foes and axes hold, both clocks freeze; the Sovereign and his bolts
   do not; CONTINUE keeps the banked charges, clears a running freeze). Still
   missing: the axe as your weapon (it stays the foe's).
-- **Crouch-whip charge from the crouch** — ↓+A at 0 hearts stands you up
-  into the normal charge pose rather than lashing from the squat.
+- **CLOSED by #8070** — the crouch-whip charges from the crouch: ↓+A at
+  0 hearts no longer stands you up; the keeper winds the coil from the squat
+  and the release sweeps low along the floor — ground foes fall, the candle
+  and the crown are out of reach, and letting go of ↓ stands you as ever.
 - **The throne room is one-way** — no return gate below the Vigil Hall: a
   death there restarts the fight, and the keep's upper halls are left
   behind. Deliberate (the way down is the way through), but the classic's

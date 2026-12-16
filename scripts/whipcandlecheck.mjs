@@ -203,15 +203,19 @@ const run = (gs, inputFn, ticks) => {
     // crouch-whip — normal charge tiers, no dagger, no heart spent
     const g2 = makeGame()
     g2.player.x = 120
+    g2.events.length = 0
     step(g2, { down: true, a: true })
     ok('an empty quiver crouch-whips instead of throwing',
-        g2.player.state === 'charge' && g2.daggers.length === 0 && g2.hearts === 0,
-        `state ${g2.player.state}, daggers ${g2.daggers.length}`)
+        g2.player.state === 'charge' && g2.daggers.length === 0 && g2.hearts === 0 &&
+        g2.player.low === true,
+        `state ${g2.player.state}, daggers ${g2.daggers.length}, low ${g2.player.low}`)
     for (let i = 0; i < 20; i++) step(g2, { down: true, a: true })
     step(g2, { down: true })
+    const g2whip = g2.events.find(e => e.t === 'whip')
     ok('the crouch-whip fires on release, charge tiers and all',
-        g2.player.state === 'whip' && g2.stats.t1 + g2.stats.t2 + g2.stats.t3 === 1,
-        `state ${g2.player.state}, tiers ${g2.stats.t1}/${g2.stats.t2}/${g2.stats.t3}`)
+        g2.player.state === 'whip' && g2.stats.t1 + g2.stats.t2 + g2.stats.t3 === 1 &&
+        g2.player.whipLow === true && g2whip?.low === true,
+        `state ${g2.player.state}, tiers ${g2.stats.t1}/${g2.stats.t2}/${g2.stats.t3}, low ${g2whip?.low}`)
 }
 
 // ---------------------------------------------------------------- 8. the crouch law — slice 4 (#7415)
@@ -1438,6 +1442,119 @@ const run = (gs, inputFn, ticks) => {
             stateHash(ra) === stateHash(rb) && ra.stats.stops === 1 && ra.stopT === 211,
             `hash ${stateHash(ra)}, stops ${ra.stats.stops}, stopT ${ra.stopT}`)
     }
+}
+
+// ---------------------------------------------------------------- 16. the squat's lash — the crouch-whip (#8070)
+// The old crouch-whip stood up to swing: press ↓+A at 0 hearts and the keeper
+// rose out of the crouch into the standing charge. Now ↓+A at 0 hearts on the
+// floor charges FROM the squat — the keeper never stands — and the release
+// sweeps LOW: the lash band drops from head height to the floor, so it takes
+// ground foes and misses the candle, the niches and the crown. The standing
+// whip stays the answer to high targets. Same tiers, same reach, same damage.
+{
+    // a standing charge is never low — the flag means "charged from the squat"
+    const a = makeGame()
+    step(a, { a: true })
+    ok('a standing charge is not the low sweep',
+        a.player.state === 'charge' && a.player.low === false,
+        `state ${a.player.state}, low ${a.player.low}`)
+
+    // airborne ↓+A is the plain charge — there is no floor to sweep
+    const air = makeGame()
+    air.player.y = 150; air.player.vy = 1; air.player.onGround = false; air.player.state = 'air'
+    step(air, { down: true, a: true })
+    ok('an airborne ↓+A charges plain — no floor, no low sweep',
+        air.player.state === 'charge' && air.player.low === false,
+        `state ${air.player.state}, low ${air.player.low}`)
+
+    // the low sweep takes a grounded foe: 1 damage, one hurt event, and the
+    // stance survives the lash — ↓ still held is the crouch again
+    const s = makeGame()
+    s.player.x = 120                       // facing 1 (default)
+    s.skeleton.x = 155
+    s.skeleton.cooldown = 9999             // no axe while the sweep is audited
+    step(s, { down: true, a: true })
+    ok('↓+A at 0 hearts on the floor charges from the squat',
+        s.player.state === 'charge' && s.player.low === true,
+        `state ${s.player.state}, low ${s.player.low}`)
+    for (let i = 0; i < 20; i++) step(s, { down: true, a: true })   // charge 20 → tier 1, reach 38
+    s.events.length = 0
+    step(s, { down: true })               // release → the low sweep
+    ok('the squat\'s lash fires low', s.player.state === 'whip' && s.player.whipLow === true,
+        `state ${s.player.state}, whipLow ${s.player.whipLow}`)
+    let sawHurt = false
+    for (let i = 0; i < 15 && s.player.state === 'whip'; i++) {
+        step(s, { down: true })
+        for (const e of s.events) if (e.t === 'hurt') sawHurt = true
+        s.events.length = 0
+    }
+    ok('the low sweep takes the grounded bonewright — exactly 1 damage',
+        s.skeleton.hp === 2 && sawHurt,
+        `skel hp ${s.skeleton.hp}, hurt event ${sawHurt}`)
+    ok('the stance survives the lash — ↓ held ends the sweep in the crouch',
+        s.player.state === 'crouch' && s.player.whipLow === false,
+        `state ${s.player.state}, whipLow ${s.player.whipLow}`)
+
+    // ...and letting go of ↓ stands the keeper like any whip end
+    const r = makeGame()
+    r.player.x = 120
+    step(r, { down: true, a: true })
+    for (let i = 0; i < 20; i++) step(r, { down: true, a: true })
+    step(r, {})                           // release with ↓ gone
+    for (let i = 0; i < 15; i++) step(r, {})
+    ok('a low sweep released without ↓ ends standing, not crouched',
+        r.player.state === 'idle' && r.player.whipLow === false,
+        `state ${r.player.state}`)
+
+    // the low sweep MISSES the head-height candle — and the standing whip at
+    // the same spot breaks it: the counterproof that the band really moved
+    const c = makeGame()
+    c.player.x = 110; c.player.facing = -1
+    c.skeleton.cooldown = 9999            // parked; the candle is the subject
+    step(c, { down: true, a: true })
+    for (let i = 0; i < 20; i++) step(c, { down: true, a: true })
+    step(c, { down: true })               // low sweep, tier 1: band [192, 208]
+    for (let i = 0; i < 15; i++) step(c, { down: true })
+    ok('the low sweep misses the head-height candle',
+        c.candle.alive === true && c.heart == null,
+        `candle alive ${c.candle.alive}, heart ${c.heart}`)
+    step(c, {})                           // stand
+    step(c, { a: true })                  // standing charge — low must be false
+    const cLow = c.player.low
+    for (let i = 0; i < 20; i++) step(c, { a: true })
+    step(c, {})                           // release → the standing whip: band [176, 208]
+    for (let i = 0; i < 15; i++) step(c, {})
+    ok('the standing whip at the same spot breaks the candle — the band is the difference',
+        cLow === false && c.candle.alive === false && c.heart != null,
+        `standing low ${cLow}, candle alive ${c.candle.alive}, heart ${c.heart != null}`)
+
+    // the Sovereign's crown stays out of the low sweep's reach — the body
+    // still rings, so the sweep is not a free pass under the throne
+    const b = makeGame()
+    b.room = 2
+    b.player.x = 132                      // facing 1 (default); boss posed at 176 —
+                                          // tier-1 reach [136,174] just touches the body [168,184]
+    // pin the king's own clock every tick: the audit sees one posed Sovereign,
+    // never a walking, volleying or folding one
+    const pin = () => {
+        b.boss.state = 'stalk'; b.boss.stateT = 0; b.boss.x = 176
+        b.boss.teleportT = 9999; b.boss.dashCd = 9999; b.boss.volleyCd = 9999
+    }
+    pin()
+    step(b, { down: true, a: true })
+    for (let i = 0; i < 20; i++) { pin(); step(b, { down: true, a: true }) }
+    pin()
+    step(b, { down: true })               // low sweep toward the Sovereign
+    let sawClang = false
+    for (let i = 0; i < 15 && b.player.state === 'whip'; i++) {
+        pin()
+        step(b, { down: true })
+        for (const e of b.events) if (e.t === 'clang') sawClang = true
+        b.events.length = 0
+    }
+    ok('the low sweep rings the robed body but cannot reach the crown',
+        sawClang && b.boss.hp === 3 && b.boss.state === 'stalk',
+        `clang ${sawClang}, boss hp ${b.boss.hp}, state ${b.boss.state}`)
 }
 
 // ---------------------------------------------------------------- mutants: prove the checks can fail
