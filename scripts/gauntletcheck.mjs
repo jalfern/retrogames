@@ -123,6 +123,19 @@ console.log('art')
         ok(frames.length >= 2, `art: ${n} carries a 2-frame walk wobble`, `${frames.length} frames`)
         ok(even, `art: ${n} frames are uniform grids`)
     }
+    // #8176: the heroes carry the same bar — the avatar a stranger watches is
+    // the most legible sprite in the room, never a smaller blob than the beasts.
+    const heroes = ['warrior', 'valkyrie', 'wizard', 'elf']
+    for (const n of heroes) {
+        const { frames, pal } = SPRITE_DATA[n]
+        const w = Math.max(...frames[0].map((r) => r.length))
+        const h = frames[0].length
+        const even = frames.every((f) => f.length === h && f.every((r) => r.length === w))
+        ok(w >= 14 && h >= 14, `art: ${n} hero sprite is ${w}x${h} (>=14x14)`)
+        ok(frames.length >= 2, `art: ${n} carries a 2-frame walk wobble`, `${frames.length} frames`)
+        ok(even, `art: ${n} frames are uniform grids`)
+        ok(frames[0].join('').split('').every((c) => c === ' ' || pal[c]), `art: ${n} palette covers every pixel`)
+    }
 }
 
 // ------------------------------------------------------------------ sound ----
