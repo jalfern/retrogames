@@ -992,6 +992,88 @@ function dungeonWall(ctx, c0, torchPx = []) {
             }
         }
     }
+    // Vertical architecture (#8196): the original's dungeons were framed by
+    // masonry — piers, cornices, blind arcades — not one undifferentiated plane.
+    // Deterministic per room and hash-pinned like every other mark here, so no
+    // flicker; render only, the sim never sees it, and the #5629 brick whisper
+    // stays untouched underneath. A dentilled cornice gives the wall a top
+    // edge, seeded bays between piers carry blind arches, and a pilaster every
+    // six tiles with capital and base gives the field vertical rhythm.
+    const corniceY = 2 * T
+    const pierTop = corniceY + 19
+    // the cornice: lit lip, dentil course, shadowed underside — a projecting band
+    ctx.fillStyle = 'rgba(150,150,185,0.14)'
+    ctx.fillRect(c0 * T - 1, corniceY, RW * T + 2, 5)
+    ctx.fillStyle = 'rgba(190,190,220,0.16)'
+    ctx.fillRect(c0 * T - 1, corniceY, RW * T + 2, 1)
+    ctx.fillStyle = 'rgba(120,120,155,0.16)'
+    for (let dx = Math.floor(c0 * T / 10) * 10; dx < (c0 + RW) * T; dx += 10) ctx.fillRect(dx + 2, corniceY + 5, 5, 3)
+    ctx.fillStyle = 'rgba(5,5,12,0.45)'
+    ctx.fillRect(c0 * T - 1, corniceY + 8, RW * T + 2, 3)
+    // blind arches in every bay between piers — a recessed field under a
+    // voussoired ring, the arcade rhythm the carved rooms carry. World-anchored
+    // (bay = column % 6), so the rhythm is fixed in the room and every view
+    // carries at least one niche; the hash only varies the recess shade.
+    for (let c = Math.max(0, Math.ceil(c0 / 6) * 6); c + 5 < c0 + RW; c += 6) {
+        const aw = 2 * T - 8
+        const ax = (c + 1) * T + (5 * T - aw) / 2
+        const spring = corniceY + 3 * T
+        const rad = aw / 2
+        const sill = baseY - 26
+        // the recess runs from the springing line down to a sill near the
+        // foot-course — a tall blind niche, dark enough to read as depth at
+        // play scale against the 0.58-alpha brick field
+        ctx.fillStyle = `rgba(4,6,16,${(0.46 + hash(c * 3.3) * 0.12).toFixed(3)})`
+        ctx.beginPath()
+        ctx.arc(ax + rad, spring, rad, Math.PI, 0)
+        ctx.rect(ax, spring, aw, sill - spring)
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(190,195,222,0.32)'
+        ctx.lineWidth = 1
+        for (let a = 0; a <= 6; a++) {
+            const th = Math.PI + (a / 6) * Math.PI
+            ctx.beginPath()
+            ctx.moveTo(ax + rad + Math.cos(th) * (rad - 4), spring + Math.sin(th) * (rad - 4))
+            ctx.lineTo(ax + rad + Math.cos(th) * (rad - 1), spring + Math.sin(th) * (rad - 1))
+            ctx.stroke()
+        }
+        ctx.beginPath()
+        ctx.moveTo(ax - 0.5, spring); ctx.lineTo(ax - 0.5, sill)
+        ctx.moveTo(ax + aw + 0.5, spring); ctx.lineTo(ax + aw + 0.5, sill)
+        ctx.stroke()
+        // a lit sill lip so the niche lands on the wall instead of floating
+        ctx.fillStyle = 'rgba(150,155,185,0.24)'
+        ctx.fillRect(ax - 3, sill + 1, aw + 6, 2)
+        ctx.fillStyle = 'rgba(5,5,12,0.35)'
+        ctx.fillRect(ax - 3, sill + 3, aw + 6, 1)
+    }
+    // piers every six tiles: a lighter cut-stone shaft from cornice to
+    // foot-course, jointed every course, with a projecting capital and base so
+    // the rhythm reads grounded instead of painted on. World-anchored like the
+    // bays, so the rhythm never slides with the camera.
+    for (let c = Math.max(0, Math.ceil(c0 / 6) * 6); c < c0 + RW; c += 6) {
+        const x = c * T
+        const j = hash(c * 7.7)
+        ctx.fillStyle = `rgba(132,132,168,${(0.13 + j * 0.07).toFixed(3)})`
+        ctx.fillRect(x, pierTop, T, baseY - pierTop - 10)
+        ctx.fillStyle = 'rgba(5,5,12,0.35)'
+        ctx.fillRect(x - 1, pierTop, 1, baseY - pierTop - 10)
+        ctx.fillRect(x + T, pierTop, 1, baseY - pierTop - 10)
+        ctx.fillStyle = 'rgba(190,190,220,0.18)'
+        ctx.fillRect(x + 1, pierTop, 1, baseY - pierTop - 10)
+        ctx.fillStyle = 'rgba(5,5,12,0.30)'
+        for (let y = pierTop + BH; y < baseY - 12; y += BH) ctx.fillRect(x + 1, y, T - 2, 1)
+        ctx.fillStyle = 'rgba(150,150,185,0.26)'
+        ctx.fillRect(x - 4, corniceY + 11, T + 8, 6)
+        ctx.fillStyle = 'rgba(190,190,220,0.30)'
+        ctx.fillRect(x - 4, corniceY + 11, T + 8, 1)
+        ctx.fillStyle = 'rgba(5,5,12,0.40)'
+        ctx.fillRect(x - 4, corniceY + 17, T + 8, 2)
+        ctx.fillStyle = 'rgba(140,140,175,0.22)'
+        ctx.fillRect(x - 3, baseY - 10, T + 6, 8)
+        ctx.fillStyle = 'rgba(190,190,220,0.20)'
+        ctx.fillRect(x - 3, baseY - 10, T + 6, 1)
+    }
     // mid-scale weathering: seeded damp blooms and mineral patches span several
     // bricks, so the plane carries variation the eye reads at a glance — the
     // per-brick whisper (#5629) stays quiet but the wall is no longer one tone
