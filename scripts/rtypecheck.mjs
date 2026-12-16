@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -3288,6 +3288,167 @@ const hudClearRow = (src) => {
         leg2Lives === null
             ? `game over at tick ${gs.tick} cam${Math.round(gs.camX)}; deaths ${deaths.join(' ') || 'none'}`
             : `leg 2 at lives ${leg2Lives}; deaths ${deaths.join(' ') || 'none'}`)
+}
+
+// --------------------------------------------- the colony (#8024 item 2) ----
+// Leg 1's interior: the wall bands above and below, the guns mounted in
+// them, the corridor threading the wound. The heightmap is pure arithmetic
+// on world x — these laws read the faces, the give-way, the horizontal
+// speech, and the stream's silence. Measured tuning: teach leg2Lives=2 with
+// the baseline's exact death log; solo 5/12 (floor 4); co-op 7/12 (floor 6).
+{
+    // the corridor never closes: across the whole of leg 1 the faces stay
+    // COLONY.minGap apart — the wound breathes, it never swallows
+    let minGap = Infinity
+    for (let x = 0; x <= STAGE_END + 200; x += 8) {
+        const gap = colFloorY(x) - colCeilY(x)
+        if (gap < minGap) minGap = gap
+    }
+    r.check("#8024 the corridor never closes: the wound's faces stay COLONY.minGap apart across leg 1",
+        minGap >= COLONY.minGap, `min gap ${minGap} (law >= ${COLONY.minGap})`)
+
+    // the colony opens in leg 1: wall bands ride ahead of the camera, guns
+    // mounted in them — and leg 2 keeps its open sky (the colony is the
+    // first area's own read)
+    const gs = makeGame(1)
+    for (let i = 0; i < 60; i++) { step(gs, {}); gs.events.length = 0 }
+    const walls = gs.enemies.filter((e) => e.wall && e.kind === 'hullseg')
+    const guns = gs.enemies.filter((e) => e.wall && e.kind === 'turret')
+    r.check('#8024 the colony opens in leg 1: wall bands ride the field, guns mounted in them',
+        walls.length >= 16 && guns.length >= 2, `walls=${walls.length} guns=${guns.length}`)
+    const g2 = makeGame(1)
+    g2.leg = 2
+    g2.enemies.length = 0
+    for (let i = 0; i < 200; i++) { step(g2, {}); g2.events.length = 0 }
+    r.check("#8024 the colony is leg 1's own: leg 2 keeps its open sky",
+        !g2.enemies.some((e) => e.wall), `walls=${g2.enemies.filter((e) => e.wall).length}`)
+
+    // the band is solid to the hull: a ship at the face dies on it
+    const gs3 = makeGame(1)
+    for (let i = 0; i < 10; i++) { step(gs3, {}); gs3.events.length = 0 }
+    // the deepest ceiling face in the window — the sines breathe, so the law
+    // reads the face that is, not one it hopes for
+    const face = gs3.enemies.filter((e) => e.wall && e.kind === 'hullseg' && e.x > 90 && e.x < 290 && e.y1 < 100)
+        .sort((a, b) => b.y1 - a.y1)[0]
+    gs3.ship.inv = 0
+    gs3.ship.x = face.x + 10
+    gs3.ship.y = face.y1 - 2
+    gs3.events.length = 0
+    step(gs3, {})
+    r.check('#8024 the band is solid to the hull: a ship at the face dies on it',
+        gs3.ship.dead && gs3.lastDeath === 'body:hullseg', `dead=${gs3.ship.dead} why=${gs3.lastDeath} face@${face.x}:${face.y1}`)
+
+    // the band eats shots: a round into the face clanks and spends, the wall stands
+    const gs4 = makeGame(1)
+    for (let i = 0; i < 10; i++) { step(gs4, {}); gs4.events.length = 0 }
+    const wall4 = gs4.enemies.find((e) => e.wall && e.kind === 'hullseg' && e.x > 200 && e.x < 290)
+    gs4.shots.push({ id: 991, x: wall4.x - 6, y: (wall4.y0 + wall4.y1) / 2, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+    gs4.events.length = 0
+    step(gs4, {})
+    r.check('#8024 the band eats shots: a round into the face clanks and spends, the wall stands',
+        gs4.events.includes('clank') && !gs4.shots.some((q) => q.id === 991) &&
+        gs4.enemies.some((e) => e.id === wall4.id),
+        `clank=${gs4.events.includes('clank')} shotGone=${!gs4.shots.some((q) => q.id === 991)}`)
+
+    // the wound spends NO rng: a wall gun's shot leaves the stream untouched
+    // (the carriers' law, #2818 — tick arithmetic, never gs.rng)
+    const gs5 = makeGame(1)
+    for (let i = 0; i < 10; i++) { step(gs5, {}); gs5.events.length = 0 }
+    const gun5 = gs5.enemies.find((e) => e.wall && e.kind === 'turret' && e.x < gs5.camX + 300)
+    const rng0 = gs5.rngState
+    gun5.cd = 1
+    gs5.events.length = 0
+    step(gs5, {})
+    r.check("#8024 the wound spends no rng: a wall gun's shot leaves the stream untouched",
+        gs5.rngState === rng0 && gs5.bullets.some((b) => b.vx === -1.3),
+        `rng ${rng0} -> ${gs5.rngState} round=${gs5.bullets.some((b) => b.vx === -1.3)}`)
+
+    // the guns speak horizontally: a wall gun's round rides the corridor's
+    // edge at its muzzle's height — never an aimed duel round (measured: an
+    // aimed source from a face spends the teach bank and the win floor) —
+    // and the guns ride EMBEDDED in the band, fixtures of the wound
+    const gs6 = makeGame(1)
+    for (let i = 0; i < 10; i++) { step(gs6, {}); gs6.events.length = 0 }
+    const gun6 = gs6.enemies.find((e) => e.wall && e.kind === 'turret' && e.x < gs6.camX + 300)
+    gun6.cd = 1
+    gs6.events.length = 0
+    step(gs6, {})
+    const round6 = gs6.bullets.find((b) => b.vx === -1.3)
+    const face6 = gun6.edgeUp ? colCeilY(gun6.x) : colFloorY(gun6.x)
+    r.check("#8024 the guns speak horizontally: the round rides the corridor's edge — muzzle 3 px clear of the face, never aimed",
+        !!round6 && round6.vy === 0 && Math.abs(round6.y - face6) === 3,
+        `round=${round6 ? `${round6.vx},${round6.vy}@${round6.y}` : 'none'} face=${face6}`)
+    r.check('#8024 the guns ride embedded in the band: a fixture of the wound, never a body in the lane',
+        gs6.enemies.filter((e) => e.wall && e.kind === 'turret').every((e) =>
+            e.edgeUp ? colCeilY(e.x) - e.y === COLONY.gunIn : e.y - colFloorY(e.x) === COLONY.gunIn),
+        `gunIn=${COLONY.gunIn}`)
+
+    // the slab owns its span: the wall gives way where a slab rides — a wall
+    // piece under the pilot's slab-skip would anchor it into the plate (the
+    // lip fight). The give-way is same-face: a floor slab's span yields its
+    // FLOOR chunks and guns; the ceiling keeps breathing above it (no face
+    // conflict — measured: the lip fight is the same-face anchor).
+    const gs7 = makeGame(1)
+    gs7.ship.inv = 999999 // the camera push would otherwise grind the drifting hull before the slab fires
+    let slab = null
+    for (let i = 0; i < 1500 && !slab; i++) {
+        step(gs7, {})
+        gs7.events.length = 0
+        slab = gs7.enemies.find((e) => e.kind === 'hullseg' && !e.wall) || null
+    }
+    for (let i = 0; i < 250; i++) { step(gs7, {}); gs7.events.length = 0 }
+    const mid = (FIELD_TOP + FIELD_BOT) / 2
+    const slabTop = !!slab && slab.y1 < mid
+    const chunkIntruder = !!slab && gs7.enemies.some((e) => e.wall && e.kind === 'hullseg' &&
+        (slabTop ? e.y1 < mid : e.y0 > mid) &&
+        e.x < slab.x + slab.len && e.x + e.len > slab.x)
+    const gunIntruder = !!slab && gs7.enemies.some((e) => e.wall && e.kind === 'turret' &&
+        (slabTop ? e.edgeUp : !e.edgeUp) &&
+        e.x > slab.x - 8 && e.x < slab.x + slab.len + 8)
+    r.check('#8024 the slab owns its span: the wall gives way where a slab rides',
+        !!slab && !chunkIntruder && !gunIntruder,
+        slab ? `slab@${Math.round(slab.x)}..${Math.round(slab.x + slab.len)} chunk=${chunkIntruder} gun=${gunIntruder}` : 'no slab fired')
+
+    // the lock clears the wound: the phase-1 arrival takes the walls like
+    // every plate, and the colony stays closed while the station is locked
+    const gs8 = makeGame(1)
+    for (let i = 0; i < 60; i++) { step(gs8, {}); gs8.events.length = 0 }
+    const wallsBefore = gs8.enemies.filter((e) => e.wall).length
+    gs8.camX = STAGE_END - 1
+    gs8.ship.x = gs8.camX + 120
+    gs8.ship.y = 120
+    gs8.ship.inv = 999999
+    for (let i = 0; i < 10 && !gs8.p1; i++) { step(gs8, {}); gs8.events.length = 0 }
+    for (let i = 0; i < 40; i++) { step(gs8, {}); gs8.events.length = 0 }
+    r.check("#8024 the lock clears the wound: phase-1's arrival takes the walls like every plate",
+        !!gs8.p1 && wallsBefore > 0 && !gs8.enemies.some((e) => e.wall),
+        `p1=${!!gs8.p1} wallsBefore=${wallsBefore} walls=${gs8.enemies.filter((e) => e.wall).length}`)
+
+    // the colony re-opens where the run falls: the continue reset clears the
+    // wound, the next breath rebuilds it (stale bounds would suppress it)
+    const gs9 = makeGame(1)
+    for (let i = 0; i < 60; i++) { step(gs9, {}); gs9.events.length = 0 }
+    continueRun(gs9)
+    const reset = gs9.colony === null && !gs9.enemies.some((e) => e.wall)
+    gs9.events.length = 0
+    step(gs9, {})
+    r.check('#8024 the colony re-opens where the run falls: the reset clears the wound, the next breath rebuilds it',
+        reset && gs9.enemies.some((e) => e.wall), `reset=${reset} rebuilt=${gs9.enemies.some((e) => e.wall)}`)
+
+    // the colony never buries a capsule: the wound's faces slide the capsule
+    // along the corridor as it drifts — arithmetic on live positions
+    const gs10 = makeGame(1)
+    for (let i = 0; i < 10; i++) { step(gs10, {}); gs10.events.length = 0 }
+    gs10.caps.push({ id: 981, x: 250, y: 20, baseY: 20, bob: 0, type: 'weapon' })
+    gs10.caps.push({ id: 982, x: 260, y: 210, baseY: 210, bob: 0, type: 'force' })
+    gs10.events.length = 0
+    step(gs10, {})
+    const capHi = gs10.caps.find((c) => c.id === 981)
+    const capLo = gs10.caps.find((c) => c.id === 982)
+    r.check("#8024 the colony never buries a capsule: the wound's faces slide it along the corridor",
+        !!capHi && capHi.y >= colCeilY(capHi.x) + 14 - 0.01 &&
+        !!capLo && capLo.y <= colFloorY(capLo.x) - 14 + 0.01,
+        `hi=${capHi && Math.round(capHi.y)} lo=${capLo && Math.round(capLo.y)}`)
 }
 
 // ----------------------------------------------------------------- mutant ---
