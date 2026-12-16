@@ -367,6 +367,10 @@ export const MANUAL_CHECKS = [
   // #7402: GRIND CITY — the cold-load attract lighting gate (browser-driven;
   // needs the dev server); advisory from the lane: npm run grindcoldcheck.
   "scripts/grindcoldcheck.mjs",
+  // #7950: GRIND CITY — the world-rate gate (browser-driven; needs the dev
+  // server): a burning SPECIAL must never slow the world under 90 % of real
+  // time; advisory from the lane: npm run grindratecheck.
+  "scripts/grindratecheck.mjs",
   // #2147: STRIDELINE — browser-driven like the other demo gates (needs the
   // dev server); advisory from the lane: npm run horsecheck.
   "scripts/homebodyqueuecheck.mjs",

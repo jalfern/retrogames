@@ -288,11 +288,12 @@ reward for steering it around.
 ## Special meter (#3941 slice 4): one big line earns a spell
 
 THPS4's payoff loop, ours: tricks fill a meter, and when it's full the next
-air buys you seconds of slow-motion and doubled score — the moment a line
-becomes the run's headline. Inputs unchanged (the meter is earned and
-auto-spent); #3963 asked how it should fire and the recorded default — auto
-at the start of the next air — is what shipped; Jon's word, whenever it
-lands, wins.
+air buys you a window of doubled score — the moment a line becomes the run's
+headline. Inputs unchanged (the meter is earned and auto-spent); #3963 asked
+how it should fire and the recorded default — auto at the start of the next
+air — is what shipped; Jon's word, whenever it lands, wins. #7950 retired
+the spell's slow-motion: the window pays ×2 money, never ×½ time (the
+world-rate law below).
 
 - **The law** (`sim.js`): every paid trick commit deposits +1 charge, a
   **Revert deposits 2** (the flow verb funds the flow spell); the meter caps
@@ -315,12 +316,23 @@ lands, wins.
   proving zero specials; the spell is the human pump line's own. The cap is
   reachable in one strong segment (~gap-grab-spin-air, Manual, rail + Feeble,
   or two Reverts' worth of flow), so a run can hold two or three spells.
-- **Slow-mo is the cabinet, not the sim**: while `specialT > 0` the frame
-  loop feeds the fixed-timestep accumulator at half rate (the replay's own
-  half-speed grammar). Sim ticks, the pad log, waiting lines and share codes
-  are byte-identical — determinism untouched; the player just lives inside
-  the trick twice as long. The run clock counts world ticks, so the spell
-  costs real run time like the original — signature (5).
+- **The world-rate law (#7950)**: while `specialT > 0` the frame loop used
+  to feed the fixed-timestep accumulator at half rate — "the player just
+  lives inside the trick twice as long." Jon played it: the spell fired
+  every ~13 s at post-momentum commit rates and each burn ran ~6 s of real
+  time at ~0.45× tempo ("the game slows down intermittently … drops to
+  1/2–1/4 speed … almost every token") — a third of an active run in slow
+  motion while the render stayed at 60 fps. `slow84` is now the constant
+  **1**: nothing in the game shapes world time. Sim ticks, the pad log,
+  waiting lines and share codes were already byte-identical under the old
+  law, so determinism is untouched either way; the run clock counts world
+  ticks exactly as before. The spell's identity is all money and voice —
+  `pay()`'s ×2, the gold chip countdown, the warm tint, the fanfare.
+  Proof: `npm run grindratecheck` lights a spell through three 1-second
+  windows and fails if the world runs under 90 % of real time (the old
+  slow-mo reads ~0.5 in every window — proven red against the restored
+  slice-4 expression); grindcheck pins the constant and the dead forms,
+  and `--mutate slowsrc` re-injects the old law to prove the pin bites.
 - **Schema**: `charge/specialT/specialCount` join the sim state → `RUN_V`
   rides **5**; v4 waiting lines retire instead of resuming a meter-blind
   engine. `packIn` is untouched — no new bits, the replay wire unchanged.

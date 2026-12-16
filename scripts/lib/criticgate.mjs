@@ -98,7 +98,11 @@ if (!visible) skip(`squad slice "${squad}" changes nothing a player can see (no 
 // (pr view's comments field does not), so the trust filter is honest.
 let comments = []
 try {
-  comments = JSON.parse(gh(['api', `repos/${repo}/issues/${view.number}/comments`, '--jq', '[.[] | {body, createdAt, author_association, user: .user.login}]']))
+  // The API field is created_at (snake_case); aliasing it to createdAt keeps
+  // the downstream shape. Selecting a missing field left every marker's `at`
+  // null, so the newest-first sort tied and the OLDEST verdict gated the merge
+  // (found on PR #7968: a fresh store-backed PASS lost to a stale REJECT).
+  comments = JSON.parse(gh(['api', `repos/${repo}/issues/${view.number}/comments`, '--jq', '[.[] | {body, createdAt: .created_at, author_association, user: .user.login}]']))
 } catch (e) {
   block(2, `cannot read the PR's comments (${String(e.message).split('\n')[0].slice(0, 120)}) — refusing to merge without a critic verdict (#7781)`)
 }

@@ -525,6 +525,7 @@
     "grindoverdrive": "node scripts/grindoverdrive.mjs",
     "shadowcrawl": "node scripts/shadowcrawl.mjs",
     "grindperf": "node scripts/grindperf.mjs",
+    "grindratecheck": "node scripts/grindratecheck.mjs",
     "grindstagesc": "node scripts/grindstagesc.mjs",
     "grindface4": "node scripts/grindface4.mjs",
     "grindgrabdrive": "node scripts/grindgrabdrive.mjs",
