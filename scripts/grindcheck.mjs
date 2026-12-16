@@ -17060,7 +17060,7 @@ const WORDS62 = {
     if (MUT === 'crouchnofork') simSrc139 = simSrc139.replace('gm < 0.18 && s.speed < PUSH_CAP && !crouch', 'gm < 0.18 && s.speed < PUSH_CAP')
     if (MUT === 'crouchfloor') simSrc139 = simSrc139.replace('export const CROUCH_MIN = 5.5', 'export const CROUCH_MIN = 0')
     if (MUT === 'crouchattract') planSrc139 = planSrc139.replace('if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true', 'if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true\n    if (st.speed > 8) pad.down = true')
-    if (MUT === 'crouchblind') cabSrc139 = cabSrc139.replace('visCrouch = (crouchGate || stompGate) ? Math.min(1, visCrouch + pdt84 * 9) : Math.max(0, visCrouch - pdt84 * 5)', 'visCrouch = 0')
+    if (MUT === 'crouchblind') cabSrc139 = cabSrc139.replace('visCrouch = (crouchGateT || stompGateT) ? Math.min(1, visCrouch + DT * 9) : Math.max(0, visCrouch - DT * 5)', 'visCrouch = 0')
 
     // L1 — ONE gate, honest by construction: every line that mentions the
     // posture and the board's speed either COMPARES (the floor) or SUBTRACTS
@@ -20455,7 +20455,7 @@ const WORDS62 = {
                 ? wearRaw170.replace('vy >= WEAR_LAND_V0', 'vy >= 0')
                 : wearRaw170
     const cabMut170 = MUT === 'wearnoreset'
-        ? cabRaw170.replace('wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: a new line wipes the concrete', ';')
+        ? cabRaw170.replace('wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: a new line wipes the concrete', ';')
         : cabRaw170
     const W170 = await import(
         'data:text/javascript;base64,' + Buffer.from(wearMut170
