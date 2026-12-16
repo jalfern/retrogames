@@ -1454,7 +1454,15 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     {
         const laneAvg = { f: [], r: [] }
-        let clear = true, finite = true, tangent = true
+        // #8181 re-aim: the law reads the road's OWN centre line instead of a
+        // radius band — the east side rings past the district at RROAD_E, so
+        // "on the road" is a min-distance test against the band and "outside
+        // the walls" stays the max-coordinate test. Two directions still never
+        // share a lane. The stretch makes the parameter clock uneven near the
+        // poles (x moves ~30 m per degree on the east arm), so the centre line
+        // is sampled densely — spacing, not the law, is what the count buys.
+        const CT = Array.from({ length: 2000 }, (_, i) => AMB.roadPt(i / 2000))
+        let clear = true, finite = true, tangent = true, onBand = true
         for (let j = 0; j < AMB.CARS.length; j++) {
             const c = AMB.CARS[j]
             let rs = 0, n = 0
@@ -1462,7 +1470,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
                 const p = AMB.carPose(j, t), nx = AMB.carPose(j, t + 0.05)
                 if (!Object.values(p).every(Number.isFinite)) finite = false
                 const m = Math.max(Math.abs(p.x), Math.abs(p.z))
-                if (m < 48.5 || m > 61) clear = false
+                if (m < 48.5) clear = false
+                let dmin = 1e9
+                for (const q of CT) dmin = Math.min(dmin, Math.hypot(q.x - p.x, q.z - p.z))
+                if (dmin > 6) onBand = false
                 const dx = nx.x - p.x, dz = nx.z - p.z, dl = Math.hypot(dx, dz)
                 if (dl > 1e-6 && (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / dl < 0.99) tangent = false
                 rs += Math.hypot(p.x, p.z); n++
@@ -1470,8 +1481,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             laneAvg[c.lane > 0 ? 'f' : 'r'].push(rs / n)
         }
         const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length
-        ok('traffic rings the park outside the walls, faces its motion, and the two directions never share a lane (#3964 finding 7)',
-            AMB.CARS.length >= 4 && finite && clear && tangent && laneAvg.f.length >= 2 && laneAvg.r.length >= 2 && Math.abs(avg(laneAvg.f) - avg(laneAvg.r)) >= 1.5,
+        ok('traffic rings the park on the road\'s own band — every car within 6 m of the centre line (the band half-width plus its lane offset) and outside the ±48 walls, faces its motion, and the two directions never share a lane (#3964 finding 7; #8181 re-aimed the reach: the east side rings past the district at RROAD_E)',
+            AMB.CARS.length >= 4 && finite && clear && onBand && tangent && laneAvg.f.length >= 2 && laneAvg.r.length >= 2 && Math.abs(avg(laneAvg.f) - avg(laneAvg.r)) >= 1.5,
             `mean lane radius ${avg(laneAvg.f).toFixed(1)} / ${avg(laneAvg.r).toFixed(1)}`)
     }
     // coach — the three beats (coach.js is zero-import: the mutant re-imports itself)
