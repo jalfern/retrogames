@@ -617,6 +617,35 @@ function bfsPath(gs, sr, sc, tr, tc) {
 
 const INP = () => ({ left: false, right: false, up: false, down: false, fire: false })
 
+// THE GIFT'S FLIGHT IS PRICED, NOT HOPED (#7607 stage 8 — the L23 deflect).
+// Measured: seam 2's fire at L23 t=332 (gate passed, hd=95) sailed into a
+// left-walking zenchan standing in the corridor and trapped IT (t=351, x=88)
+// — the slot locked on a far bubble while the hot monsta kept converging,
+// seam 1 handed the pop to tactic 3, and tactic 3's rollout — every route
+// pricing dead inside its 70-tick horizon — walked the pilot into the wall
+// corner the horizon could not see (death@422, the census's L23 wall).
+// Engage's own fire deflects the same way: the nearest walker was moving
+// AWAY and a second one behind it crossed the flight first. The price: roll
+// the REAL sim from the fire input — the gift fires only when the FIRST trap
+// names the intended target. A deflecting fire is held: the slot stays free
+// for the gift that can land, and the corridor re-prices every tick as the
+// patrol moves. kMax 72 covers the 130px fire ranges at flight speed plus
+// the patrol's closing; no trap inside it is a stray, and a stray is never
+// a gift (#7117).
+function firePricesHit(gs, idx, cand, targetId) {
+    const c = clone(gs)
+    let evFrom = c.events.length
+    for (let k = 0; k < 72; k++) {
+        step(c, c.players.map((_, i2) => (i2 === idx ? cand : null)))
+        for (let j = evFrom; j < c.events.length; j++) {
+            if (c.events[j].type === 'trap') return c.events[j].id === targetId
+        }
+        evFrom = c.events.length
+        if (c.end) return false
+    }
+    return false
+}
+
 export function decide(gs, idx = 0) {
     const inp = INP()
     const p = gs.players[idx]
@@ -1005,12 +1034,24 @@ export function decide(gs, idx = 0) {
         const slotFree = !gs.bubbles.some((b) => b.owner === p.id)
         const hd = Math.abs(hunter.x - p.x)
         if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14
-            && free.every((t) => t === hunter || Math.hypot(t.x - p.x, t.y - p.y) > 60)) {
+            && free.every((t) => t === hunter || Math.hypot(t.x - p.x, t.y - p.y) > 60
+                || Math.hypot(t.x - p.x, t.y - p.y) > hd)) {
             // Seam 2 — the trap gift: fire at the converging hunter. A closer
             // free enemy inside 60 still owns the dodge (the fire would leave
             // it free to connect), and the 16px floor keeps the pilot out of
-            // the contact band while it blows.
-            return { left: hunter.x < p.x, right: hunter.x > p.x, up: false, down: false, fire: true }
+            // the contact band while it blows. The gift's flight is PRICED
+            // (#7607 stage 8 — the L23 deflect): a corridor walker turns the
+            // gift into a far trap and the locked slot is what kills the
+            // pilot — hold the fire and let the corridor re-price every tick.
+            // And the 60px clause only blocks an enemy CLOSER than the hunter
+            // (#7607 stage 8, measured): one standing BEYOND the hunter's
+            // column cannot take the gift — the flight traps the hunter first
+            // and the price proves it on the real sim. L23 t=382: a zenchan
+            // at 48.2px, 1px beyond the monsta's 47.2, failed the bare clause;
+            // the held gift left the dodge's distance score to pick the corner
+            // flee and the monsta collected at t=422.
+            const gift = { left: hunter.x < p.x, right: hunter.x > p.x, up: false, down: false, fire: true }
+            if (firePricesHit(gs, idx, gift, hunter.id)) return gift
         }
         if (!slotFree && gs.bubbles.some((b) => b.trapped) && near.length) {
             // Seam 1 — the slot is locked by a riding trapped bubble: the
@@ -1047,6 +1088,19 @@ export function decide(gs, idx = 0) {
                 if (cx2 === 0 && cy2 === 0) continue
                 if (cy2 > 0 && p.onGround && p.y + 8 < H - 2) continue // never drop through our own platform
                 if (cy2 < 0 && !p.onGround) continue // no jump in mid-air
+                // The dodge's jump must not launch while the hunter owns our
+                // row (the drop-guard's own pin law, applied to the dodge): a
+                // LU from a grounded row below a converging hot monsta rises
+                // through its band and the fall lands back IN it — measured
+                // L23 t=383: the distance score picked LU (the rise grows dy,
+                // the fall-landing at k≈47 is past the 30-t horizon), apex
+                // 162, the fall met the monsta band at t=420 while the
+                // grounded line kept the gift window open at t≈398. With the
+                // veto the L/R flee remains (the dodge can never end up
+                // candidate-less) and the pilot stays grounded for the price.
+                // hunter is null in every cave without a converging hot
+                // monsta, so those keep their census line byte-identical.
+                if (cy2 < 0 && p.onGround && hunter && Math.abs(hunter.y - p.y) < 13) continue
                 candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
             }
         }
@@ -1445,9 +1499,28 @@ export function decide(gs, idx = 0) {
         // walk-block) — the pilot stood on L2's floor row for 5000 ticks
         // firing nothing while four floor zen-chans went unpopped (#7117).
         if (p.onGround && Math.abs(e.y - p.y) < 14 && Math.abs(e.x - p.x) < 130 && !gs.bubbles.some((b) => b.owner === p.id)) {
-            if (e.x > p.x) { inp.right = true; inp.fire = true }
-            else { inp.left = true; inp.fire = true }
-            return inp
+            // While the hot hunter converges the engage's gift is priced too
+            // (#7607 stage 8 — the L23 deflect re-arms here: the nearest
+            // walker was moving AWAY and a second one behind it crossed the
+            // flight first, trapping the wrong enemy and locking the slot the
+            // seam-2 gift needed). No hunter: the old bare fire stands — every
+            // cave without a converging hot monsta keeps its census line.
+            // And a WALKER is never the gift while the hunter converges
+            // (#7607 stage 8, measured): the price said "z8 traps" and it was
+            // TRUE — and the pilot still died of the lock. A trapped walker
+            // rides 300t while the monsta closes in ~40t; the slot gate
+            // (mine<1) locks every re-fire. t=366 RF → trap z8 t=379 → LU
+            // fall → contact t=422, all three attempts. Seam 2 owns the
+            // hunter's gift and re-prices the corridor every tick; the
+            // engage holds until the geometry frees it. Only the hunter
+            // itself, priced, may fire through the convergence.
+            const gift = { left: e.x < p.x, right: e.x > p.x, up: false, down: false, fire: true }
+            if (!hunter || (e.id === hunter.id && firePricesHit(gs, idx, gift, e.id))) {
+                inp.right = gift.right
+                inp.left = gift.left
+                inp.fire = true
+                return inp
+            }
         }
         // 6a) THE CLOCK PRICES WAITING (#7607): the linger clock punishes
         // stalling — the pilot's own holds carry the same price. progressT is
