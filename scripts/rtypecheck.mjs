@@ -16,7 +16,8 @@
 // wired wrong — armour-blind fire (a mutant of the very bug this build had
 // on the day it was written: the core sat unhittable behind its own plates).
 
-import { writeFileSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, gondOrbList } from '../src/games/RType/sim.js'
@@ -3758,12 +3759,12 @@ if (MUTANT) {
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
-        writeFileSync(SIM, src.replace(p.anchor, p.plant))
+        plant(SIM, src.replace(p.anchor, p.plant))
         let bad
         try {
             bad = await p.harm(await import(`../src/games/RType/sim.js?mutant=${p.name}${Date.now()}`))
         } finally {
-            writeFileSync(SIM, src)
+            pull(SIM)
         }
         r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
     }
@@ -3806,12 +3807,12 @@ if (MUTANT) {
     ]
     for (const p of artPlants) {
         if (!artSrc0.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — art moved; the plant must be re-anchored`); process.exit(2) }
-        writeFileSync(ART, artSrc0.replace(p.anchor, p.plant))
+        plant(ART, artSrc0.replace(p.anchor, p.plant))
         let bad
         try {
             bad = await p.harm()
         } finally {
-            writeFileSync(ART, artSrc0)
+            pull(ART)
         }
         r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
     }

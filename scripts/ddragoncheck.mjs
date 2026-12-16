@@ -42,8 +42,8 @@
 // walk/kick -> die -> restart, zero page errors; S4 adds the default blue
 // seat and the WASD drop-in through real keystrokes.
 
-import { writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
+import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
@@ -3231,13 +3231,13 @@ if (MUTANT) {
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
-        writeFileSync(SIM, src.replace(p.anchor, p.plant))
+        plant(SIM, src.replace(p.anchor, p.plant))
         let bad
         try {
             bad = 'dynamic-import'
             bad = await p.harm(await import(`../src/games/DoubleDragon/sim.js?mutant=${p.name}${Date.now()}`))
         } finally {
-            writeFileSync(SIM, src)
+            pull(SIM)
         }
         r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
     }
@@ -3249,7 +3249,7 @@ if (MUTANT) {
         const panchor = 'a: !!kb.j || !!p.a,           // jump'
         const pplant = 'a: !!kb.j || !!p.b,           // MUTANT(seat-swap): the friend\'s jump migrates onto B'
         if (!psrc.includes(panchor)) { console.error('MUTANT anchor (seat-swap) missing — p2pad moved; the plant must be re-anchored'); process.exit(2) }
-        writeFileSync(PP, psrc.replace(panchor, pplant))
+        plant(PP, psrc.replace(panchor, pplant))
         let bad
         try {
             bad = 'dynamic-import'
@@ -3261,7 +3261,7 @@ if (MUTANT) {
                     : null
             })()
         } finally {
-            writeFileSync(PP, psrc)
+            pull(PP)
         }
         r.check('mutant(seat-swap) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
     }
@@ -3274,7 +3274,7 @@ if (MUTANT) {
         const p2anchor = 'export const isReSeat = (seat2At) => seat2At >= 0'
         const p2plant = 'export const isReSeat = () => false /* MUTANT(reseat-blind): every seating looks like the first */'
         if (!p2src.includes(p2anchor)) { console.error('MUTANT anchor (reseat-blind) missing — p2pad moved; the plant must be re-anchored'); process.exit(2) }
-        writeFileSync(PP2, p2src.replace(p2anchor, p2plant))
+        plant(PP2, p2src.replace(p2anchor, p2plant))
         let bad
         try {
             bad = 'dynamic-import'
@@ -3285,7 +3285,7 @@ if (MUTANT) {
                     : null
             })()
         } finally {
-            writeFileSync(PP2, p2src)
+            pull(PP2)
         }
         r.check('mutant(reseat-blind) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
     }
@@ -3477,13 +3477,13 @@ if (MUTANT) {
         for (const p of artPlants) {
             const asrc = readFileSync(ART, 'utf8')
             if (!asrc.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — art.js moved; the plant must be re-anchored`); process.exit(2) }
-            writeFileSync(ART, asrc.replace(p.anchor, p.plant))
+            plant(ART, asrc.replace(p.anchor, p.plant))
             let bad
             try {
                 bad = 'dynamic-import'
                 bad = await p.harm()
             } finally {
-                writeFileSync(ART, asrc)
+                pull(ART)
             }
             r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
         }
@@ -3497,7 +3497,7 @@ if (MUTANT) {
             const ianchor = "jab_b: () => { audioController.playTone(294, 0.05, 'triangle', 0.12); audioController.playNoise(0.03, 0.05) },"
             const iplant = "jab_b: () => { audioController.playTone(294, 0.05, 'square', 0.10); audioController.playNoise(0.03, 0.05) }, /* MUTANT(mix-clash): 882 Hz beats the pickup chime again */"
             if (!isrc.includes(ianchor)) { console.error('MUTANT anchor (mix-clash) missing — index.jsx moved; the plant must be re-anchored'); process.exit(2) }
-            writeFileSync(IDX, isrc.replace(ianchor, iplant))
+            plant(IDX, isrc.replace(ianchor, iplant))
             let bad
             try {
                 bad = 'read-back'
@@ -3506,7 +3506,7 @@ if (MUTANT) {
                     ? 'HARM NAMED: the jab is a square again — its third harmonic lands a 2 Hz beat under the pickup chime\'s middle note, and on a phone\'s thin midrange the blue seat\'s punches and the steel reward smear into one buzz: you cannot hear what you just did'
                     : null
             } finally {
-                writeFileSync(IDX, isrc)
+                pull(IDX)
             }
             r.check('mutant(mix-clash) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
         }
@@ -3519,7 +3519,7 @@ if (MUTANT) {
             const i2anchor = "seatBack: () => { audioController.playSweep(1175, 587, 0.12, 'square', 0.075); audioController.playTone(440, 0.1, 'square', 0.05, 0.1) },"
             const i2plant = "seatBack: () => { audioController.playSweep(880, 440, 0.12, 'square', 0.04); audioController.playTone(330, 0.1, 'square', 0.035, 0.1) }, /* MUTANT(seat-deaf): the handback news sinks into the burst */"
             if (!i2src.includes(i2anchor)) { console.error('MUTANT anchor (seat-deaf) missing — index.jsx moved; the plant must be re-anchored'); process.exit(2) }
-            writeFileSync(IX2, i2src.replace(i2anchor, i2plant))
+            plant(IX2, i2src.replace(i2anchor, i2plant))
             let bad
             try {
                 bad = 'read-back'
@@ -3528,7 +3528,7 @@ if (MUTANT) {
                     ? 'HARM NAMED: the descent is back at 880 Hz / 0.04 — the machine-gun burst owns that band (the whoosh LP700 bed plus the hits\' square thirds at ~699 Hz), so the handback news measures buried inside the volley: the friend walks away, the computer takes the seat, and nobody at the phone hears a word of it'
                     : null
             } finally {
-                writeFileSync(IX2, i2src)
+                pull(IX2)
             }
             r.check('mutant(seat-deaf) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
         }
