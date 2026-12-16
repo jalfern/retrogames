@@ -50,6 +50,7 @@ const VISOR = '#f83600'     // the slit's ember
 const SAND = '#f8d070'      // hourglass sand — the gold of spent time
 const SAND_D = '#b8863c'    // sand in shadow
 const PGLASS = '#cfe0ee'    // the hourglass's pale glass — never the curse's violet
+const ORB = '#c8c8d8'       // the blessed quiver — the dagger's own steel (accent law: never sand-gold)
 // the throne room (slice 6): the keep's heart gone out — ash wash, and two
 // lights that belong to the Sovereign alone (look page, slice-6 addendum)
 const ROBE = '#38304e'       // the veiled robe — ash with a violet undertone
@@ -1434,6 +1435,16 @@ function glassPip(g, x, y, on) {
     if (on) { g.fillStyle = SAND; g.fillRect(x + 2, y + 3, 1, 1) }
 }
 
+function orbPip(g, x, y, on) {
+    // the blessed quiver: one steel bead — the dagger's own white, iron-ringed,
+    // a catch-light at the corner so it reads on stone
+    g.fillStyle = on ? IRON_D : '#3a3a44'
+    g.fillRect(x, y, 5, 6)
+    g.fillStyle = on ? ORB : '#3a3a46'
+    g.fillRect(x + 1, y + 1, 3, 4)
+    if (on) { g.fillStyle = '#f8f8f8'; g.fillRect(x + 1, y + 1, 1, 1) }
+}
+
 export function paintHud(ctx, gs, topScore) {
     // score strip — one row of text, pips beneath, all inside y<=17
     text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
@@ -1457,6 +1468,11 @@ export function paintHud(ctx, gs, topScore) {
     if (gs.glass > 0) {
         glassPip(ctx, 66, 11, true)
         text5(ctx, 'X' + gs.glass, 74, 11, SAND, 1)
+    }
+    // the blessed quiver — the clock room's payout, until the last volley
+    if (gs.orb > 0) {
+        orbPip(ctx, 92, 11, true)
+        text5(ctx, 'X' + gs.orb, 100, 11, ORB, 1)
     }
     // the room's foe's stance, once it is awake
     if (gs.room === 2) {

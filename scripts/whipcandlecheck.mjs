@@ -108,6 +108,7 @@ const run = (gs, inputFn, ticks) => {
     ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
     ok('no lives were lost', gs.lives === 3, `lives ${gs.lives}`)
     ok('the clock never ran out', gs.timeLeft > 0, `${Math.floor(gs.timeLeft / 60)}s left`)
+    ok('the ledger run never sees the orb — the autopilot never enters the clock room', gs.orb === 0, `orb ${gs.orb}`)
 }
 
 // ---------------------------------------------------------------- 4. hurt, lives and the end
@@ -862,6 +863,106 @@ const run = (gs, inputFn, ticks) => {
     ok('the state hash sees the room', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
 }
 
+// ---------------------------------------------------------------- 13. the orb — sub-weapon variety, stage 1 (#7904)
+{
+    // The gap's own words: sub-weapon variety — the orb is stage 1. The clock
+    // room's clear payout arms the quiver (five blessed volleys), and ↓+A with
+    // a blessing banked spends one heart AND one charge to loose three flat
+    // daggers at three heights. Literal numbers throughout: the check must see
+    // the law change, not ride the sim's constants.
+    const evs = []
+    const runEv = (g, inputFn, ticks, evList = evs) => {
+        for (let i = 0; i < ticks && !g.end; i++) {
+            step(g, inputFn(g, i))
+            for (const e of g.events) evList.push(e)
+            g.events.length = 0
+        }
+        return evList
+    }
+
+    // 13a. the payout — clearing the clock room arms the quiver, and says so
+    const gs = makeGame()
+    gs.room = 3
+    for (const tc of gs.clock.candles) {
+        gs.player.x = tc.x - 6; gs.player.y = GROUND_Y; gs.player.state = 'idle'
+        gs.player.onGround = true; gs.player.facing = 1
+        runEv(gs, (g, i) => (i < 3 ? { a: true } : {}), 20)
+    }
+    ok('the clock room arms the quiver', gs.orb === 5 && gs.clock.done, `orb ${gs.orb}, done ${gs.clock.done}`)
+    ok('the blessing is announced as its own event', evs.some((e) => e.t === 'orb'), '')
+
+    // 13b. the volley — one heart, one charge, three daggers, flat and parallel
+    const g2 = makeGame()
+    g2.room = 1
+    g2.hearts = 3
+    g2.orb = 5
+    g2.player.x = 60
+    const evs2 = []
+    step(g2, { down: true, a: true })
+    for (const e of g2.events) evs2.push(e)
+    ok('a blessed throw spends one heart and one charge',
+        g2.hearts === 2 && g2.orb === 4 && g2.stats.thrown === 1,
+        `hearts ${g2.hearts}, orb ${g2.orb}, thrown ${g2.stats.thrown}`)
+    ok('the volley is three daggers, flat and parallel',
+        g2.daggers.length === 3 && g2.daggers.every((d) => d.vx === 3.4),
+        `daggers ${g2.daggers.length}, vx ${g2.daggers.map((d) => d.vx).join(',')}`)
+    ok('the volley spreads by four pixels at three heights',
+        g2.daggers[0].y === 178 && g2.daggers[1].y === 182 && g2.daggers[2].y === 186 &&
+        g2.daggers.every((d) => Math.abs(d.x - 73.4) < 0.001),
+        g2.daggers.map((d) => `${d.x},${d.y}`).join(' '))
+    ok('the volley announces itself as a triple',
+        evs2.some((e) => e.t === 'dagger' && e.triple === true), '')
+
+    // 13c. the unblessed quiver is unchanged — one dagger, no triple
+    const g3 = makeGame()
+    g3.room = 1
+    g3.hearts = 2
+    const evs3 = []
+    step(g3, { down: true, a: true })
+    for (const e of g3.events) evs3.push(e)
+    ok('an unblessed throw is one dagger and no triple',
+        g3.daggers.length === 1 && g3.orb === 0 && !evs3.some((e) => e.t === 'dagger' && e.triple),
+        `daggers ${g3.daggers.length}, orb ${g3.orb}`)
+
+    // 13d. the volley lands as one — no per-tick guard: the bonewright (3 hp)
+    // falls to a single blessed throw. The hurt stagger (14 ticks) holds him
+    // still while all three daggers spend themselves on him.
+    const g4 = makeGame()
+    g4.room = 0
+    g4.hearts = 3
+    g4.orb = 5
+    g4.player.x = 100; g4.player.facing = 1
+    g4.skeleton.x = 140; g4.skeleton.cooldown = 9999
+    step(g4, { down: true, a: true })
+    for (let i = 0; i < 20 && g4.daggers.length; i++) step(g4, {})
+    ok('the volley lands as one — the bonewright falls to a single throw',
+        g4.skeleton.hp === 0 && g4.skeleton.state === 'dead' && g4.daggers.length === 0,
+        `skel hp ${g4.skeleton.hp}, state ${g4.skeleton.state}, daggers ${g4.daggers.length}`)
+
+    // 13e. the blessing survives CONTINUE — the same law as the banked glass
+    {
+        const g = makeGame()
+        g.orb = 5
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue keeps the blessed quiver', cont === true && g.orb === 5, `continued ${cont}, orb ${g.orb}`)
+    }
+
+    // 13f. a lost race arms no quiver — expiry seals without the payout
+    const g5 = makeGame()
+    g5.room = 3
+    g5.clock.left = 1
+    const evs5 = []
+    runEv(g5, () => ({}), 3, evs5)
+    ok('a lost race arms no quiver', g5.orb === 0 && !evs5.some((e) => e.t === 'orb'), `orb ${g5.orb}`)
+
+    // 13g. the hash sees the orb — determinism covers the new state
+    const ha = makeGame()
+    const hb = makeGame()
+    hb.orb = 5
+    ok('the state hash sees the orb', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -898,6 +999,11 @@ if (process.argv.includes('--mutate')) {
         ['the clear never pays the clock back', 'src/games/WhipAndCandle/sim.js',
             'gs.timeLeft = Math.min(gs.timeLeft + CLOCK_CLEAR_TIME, TIME_LIMIT)',
             'gs.timeLeft = Math.min(gs.timeLeft + 0, TIME_LIMIT)'],
+        // the orb's own law (stage 1 of #7904)
+        ['the clock never arms the quiver', 'src/games/WhipAndCandle/sim.js',
+            'gs.orb = ORB_VOLLEYS', 'gs.orb = 0'],
+        ['the blessed quiver never spends a charge', 'src/games/WhipAndCandle/sim.js',
+            'gs.orb--', 'gs.orb -= 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -164,6 +164,17 @@ export const BOSS_EXPOSED = new Set(['emerge', 'windup', 'windup2', 'recover2'])
 export const DAGGER_VX = 3.4               // flat flight, px/tick
 export const THROW_TICKS = 14              // the body-locked throw pose
 
+// ── Sub-weapon variety, stage 1: THE ORB (#7904) ─────────────────────────────
+// The clock room's payout arms the quiver: clear all five time-candles and
+// ORB_VOLLEYS blessed throws land in the keeper's hand. While the blessing
+// lasts, ↓+A spends one heart and one charge to loose a volley — three
+// parallel daggers at three heights (y−ORB_VOLLEY_DY, y, y+ORB_VOLLEY_DY),
+// the same flat flight. The banked blessing survives death like the banked
+// glass; the autopilot never enters the clock room, so the ledger's run
+// never sees it.
+export const ORB_VOLLEYS = 5               // volleys the clock room pays out
+export const ORB_VOLLEY_DY = 4             // the volley's spread: three flat daggers, ±4 px
+
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
@@ -290,6 +301,7 @@ export function makeGame() {
             candles: TIME_CANDLE_XS.map((x) => ({ x, y: 176, alive: true })),
         },
         glass: 0,                        // hourglass charges banked (flips left)
+        orb: 0,                          // blessed dagger volleys banked (clock-room payout)
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
@@ -1008,7 +1020,9 @@ function stepProjectiles(gs) {
 // axe is the arc. The body stays locked in 'throw' for the pose; the dagger
 // keeps its spawn-time flight whatever the keeper does next. It breaks the
 // candle and the sconce like the whip does, spends itself on the first foe it
-// touches, and dies at the walls — none sails through the scenery.
+// touches, and dies at the walls — none sails through the scenery. While the
+// clock room's blessing is banked, the same throw also spends a charge and
+// leaves three daggers in the air — one volley, one heart.
 function throwDagger(gs) {
     const p = gs.player
     gs.hearts--
@@ -1016,8 +1030,21 @@ function throwDagger(gs) {
     p.state = 'throw'
     p.stateT = 0
     p.vx = 0
-    gs.daggers.push({ x: p.x + p.facing * 10, y: p.y - 26, vx: p.facing * DAGGER_VX })
-    gs.events.push({ t: 'dagger' })
+    if (gs.orb > 0) {
+        // the blessed quiver: one heart, one charge — and three daggers in
+        // one volley. Flat and parallel: same vx, three heights, no physics
+        // change — the volley is three throws that cost one.
+        gs.orb--
+        const x = p.x + p.facing * 10
+        const vx = p.facing * DAGGER_VX
+        gs.daggers.push({ x, y: p.y - 26 - ORB_VOLLEY_DY, vx })
+        gs.daggers.push({ x, y: p.y - 26, vx })
+        gs.daggers.push({ x, y: p.y - 26 + ORB_VOLLEY_DY, vx })
+        gs.events.push({ t: 'dagger', triple: true })
+    } else {
+        gs.daggers.push({ x: p.x + p.facing * 10, y: p.y - 26, vx: p.facing * DAGGER_VX })
+        gs.events.push({ t: 'dagger' })
+    }
 }
 
 function stepDaggers(gs) {
@@ -1152,7 +1179,9 @@ function clearClockRoom(gs) {
     gs.clock.done = true
     gs.score += CLOCK_CLEAR_SCORE
     gs.timeLeft = Math.min(gs.timeLeft + CLOCK_CLEAR_TIME, TIME_LIMIT)
+    gs.orb = ORB_VOLLEYS                    // the payout arms the quiver
     gs.events.push({ t: 'clockclear' })
+    gs.events.push({ t: 'orb' })
 }
 
 function expireClockRoom(gs) {
@@ -1163,8 +1192,9 @@ function expireClockRoom(gs) {
 
 // CONTINUE — the run is not over while a life remains to be spent. The hall
 // you died in stands between you and the end: its foe returns at full, the
-// clock resets, score, hearts and the banked glass charge are kept. The
-// other hall keeps its state (a kill you already banked stays banked).
+// clock resets, score, hearts, the banked glass charge and the blessed quiver
+// are kept. The other hall keeps its state (a kill you already banked stays
+// banked).
 // Returns false if not on the over screen — the shell guards this, the sim
 // refuses to lie.
 export function continueRun(gs) {
@@ -1226,7 +1256,7 @@ export function stateHash(gs) {
     put(gs.heart ? (gs.heart.x + (gs.heart.landed ? 1000 : 0)) : -1)
     put(gs.heart ? gs.heart.y : -1)
     put(gs.niche.alive ? 1 : 0)
-    put(gs.glass); put(gs.slowT)
+    put(gs.glass); put(gs.orb); put(gs.slowT)
     put(gs.glassdrop ? (gs.glassdrop.x + (gs.glassdrop.landed ? 1000 : 0)) : -1)
     put(gs.glassdrop ? gs.glassdrop.y : -1)
     put(gs.axes.length)
