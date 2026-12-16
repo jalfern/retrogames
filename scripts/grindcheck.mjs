@@ -20468,6 +20468,20 @@ const WORDS62 = {
         && n169(cabRaw169, "'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SEVEN RUNGS, SEVEN LINES, SEVEN CLOCKS'") === 1
         && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169))
 
+    // #7814 slice 2 — the branch read: the lobby names the park the selection
+    // rides. The line reads the branch OFF LADDER (never a hardcoded park or
+    // card), the park name comes from PARKS, the count pluralizes — and the
+    // chip's crown stays the TOP rung's alone (the lobby face is branch-aware;
+    // the chip is the run's fact, grindcheck's codec pin owns it).
+    ok('#7814 branch read: the lobby line reads the selected card\'s branch off LADDER + PARKS, and the chip\'s crown stays the top rung\'s',
+        n169(cabRaw169, 'data-q="stage-park"') === 1
+        && n169(cabRaw169, 'LADDER.find((b) => b.cards.includes(stageSel))') === 1
+        && n169(cabRaw169, 'PARKS.find((p) => p.id === br.park)') === 1
+        && n169(cabRaw169, 'BRANCH ${br.branch + 1} OF ${LADDER.length}') === 1
+        && n169(cabRaw169, "cards === 1 ? 'CARD' : 'CARDS'") === 1
+        && n169(cabRaw169, 'const topRung = st.stage === STAGES.length - 1') === 1
+        && n169(cabRaw169, 'import { STAGES, LADDER, PARKS } from') === 1)
+
     ok('#3941 slice 169 sim discipline — the finale adds no sim state the hash could see: RUN_V stays 12, the validator line is the codec\'s whole done-law (`undefined` stays valid, a boolean passes, anything else refuses), and the sim carries no cabinet byte — the word ladderDone never reaches sim.js (the finale is the cabinet\'s alone)',
         RUN_V === 12
         && n169(simRaw169, "(o.done === undefined || typeof o.done === 'boolean')") === 1

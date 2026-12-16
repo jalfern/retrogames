@@ -13,7 +13,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
-import { STAGES, LADDER } from './levels.js'
+import { STAGES, LADDER, PARKS } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
@@ -6067,6 +6067,22 @@ const GrindCityGame = () => {
                                 ? <span data-q="stage-final" className="text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.6)]">👑 STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}</span>
                                 : `STAGE ${stageSel + 1}/${STAGES.length} · ${STAGES[stageSel].name}`}
                         </div>
+                        {/* #7814 slice 2 — the BRANCH READ: the lobby names the
+                            park the selected card rides and where its branch
+                            hangs off the ladder. The descent is a ladder, not a
+                            line — the read makes that visible before the drop-in
+                            (PLAZA's six cards vs the EAST branch's first card). */}
+                        {(() => {
+                            const br = LADDER.find((b) => b.cards.includes(stageSel))
+                            if (!br) return null
+                            const park = PARKS.find((p) => p.id === br.park)
+                            const cards = br.cards.length
+                            return (
+                                <div data-q="stage-park" className={`mt-1 max-w-[88vw] text-center text-[9px] tracking-[0.14em] text-white/35 ${coachCard ? 'max-sm:hidden' : ''}`}>
+                                    {`${park ? park.name : br.park} · BRANCH ${br.branch + 1} OF ${LADDER.length} · ${cards} ${cards === 1 ? 'CARD' : 'CARDS'}`}
+                                </div>
+                            )
+                        })()}
                         {!coachCard && stageSel < STAGES.length - 1 && (
                             <div className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45">
                                 {stageUnlocked > stageSel
