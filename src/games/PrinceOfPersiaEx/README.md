@@ -6,15 +6,16 @@ presentation. The untouched 1989 rebuild (`/prince-of-persia`) stays live until
 this reaches playable parity; this title registers `visibility: 'private'` and
 only Jon promotes it.
 
-`/retrogames/prince-of-persia-ex` — stages 1–4·slice-4: eleven playable
+`/retrogames/prince-of-persia-ex` — stages 1–5·slice-1: twelve playable
 courts — **THE NIGHT COURT**, **THE MOON TERRACE**, **THE GUARD POST**, **THE
 HALL OF GLASS**, **THE SPIKE WALK**, **THE BROKEN SPAN**, **THE SHADOW'S
 LAIR**, **THE PRINCESS'S MOUSE**, **THE CHOMPER'S WALK**, **THE GUARDS'
-GALLERY** and **THE NO-ESCAPE COURT**, each two rooms joined at a centre
-doorway (the lair of three) — with the first guard duel, the flasks as items,
-the room-flip chains, the magic mirror, the shadow's merge, the raise button's
-gate, the chomper's scheduled jaws, the trapdoor field, the drop-button's
-slam and the duel's etiquette.
+GALLERY**, **THE NO-ESCAPE COURT** and **THE THRONE ROOM**, each two rooms
+joined at a centre doorway (the lair of three) — with the first guard duel,
+the flasks as items, the room-flip chains, the magic mirror, the shadow's
+merge, the raise button's gate, the chomper's scheduled jaws, the trapdoor
+field, the drop-button's slam, the duel's etiquette and the vizier Jaffar at
+the last door.
 
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
@@ -444,18 +445,58 @@ scheduled jaws.
   promise a retreat). The barred door rides `gateOpen` for both kinds. The
   voices: the escort's low call, the plank's wobble and its break, and the
   slam's end (noise + a falling saw that stops where the gate stops).
-- **Copy.** The attract reads ELEVEN COURTS — ONE HOUR, NO LIVES, with two new
+- **Copy.** The attract read ELEVEN COURTS — ONE HOUR, NO LIVES, with two new
   lines (a plank that wobbles under you will open — keep walking; the mouse
-  never leaves the drop-button — the door waits on it); the win reads ALL
+  never leaves the drop-button — the door waits on it); the win read ALL
   ELEVEN COURTS ARE CLEARED. Measured: the gallery falls at t=892 and the
   no-escape court at t=608, both at full health with the walked field intact
-  (no plank opened under the brain); the full eleven-court run wins at 7429
+  (no plank opened under the brain); the full eleven-court run won at 7429
   ticks at 5/5 health, deterministic to the hash.
+
+## Stage 5 slice 1 of #7243 — Jaffar and the throne room
+
+- `levels.js` — court 12, THE THRONE ROOM: two flat rooms, no pits, no
+  spikes, no ledges (the lair's flat-floor law grown into the boss court,
+  parse-enforced: one `J` per court, the vizier's post in the exit door's
+  room, the walk row flat, the floor row whole). The legend grows its `J`:
+  the vizier's post, standing on the floor below it, the same convention as
+  P and E. The red flask stands before the doorway — the rebuild's teaching
+  item and the court's slack: the champion's route wins even at one heart,
+  so the flask is a safety net, never a requirement.
+- `sim.js` — Jaffar carries the shelf rebuild's own numbers, tick for tick:
+  six hearts, the 1.7 pace, the 13-tick telegraph, the 24-tick cool — while
+  the post guards keep the standing constants (per-guard stats, one code
+  path). His hit window is adapted to this engine's `windT > 0` guard:
+  `JAFFAR_HIT0/1` is 8/14 (the rebuild's 13/19 offsets would leave no
+  window at all under the guard) — a five-tick window, the guards' own,
+  opening eight ticks into the swing. The boss gate: the throne door answers
+  only the vizier's fall (the lair's barred-door law, grown). The planner's
+  riposte gate generalises to `STRIKE_DUR + 1 - hit0` — 17 for the vizier's
+  8-tick window lead, the swing's own length plus the wake.
+- `music.js` — `popJaffar` wakes. The vizier law, ported from the rebuild
+  into `trackFor`: his theme plays while he stands alive in the prince's
+  room within eight tiles; the throne bed answers once he falls; the
+  dungeon drip everywhere else.
+- `art.js` — the vizier's own look, never the guards': the dark robe with
+  the gold trim, the tall hat with its band, the silver beard on its own
+  chain, the gold blade. The only metal is the trim; the harness is the
+  robe. The hit flash reads on the robe and the trim together.
+- `index.jsx` — the attract tagline and the finale card read the run's
+  length from the registry (`COURT_WORDS[LEVEL_COUNT]`): TWELVE COURTS —
+  ONE HOUR, NO LIVES, and the vizier's line in the attract rotation (THE
+  VIZIER STANDS BETWEEN YOU AND THE LAST DOOR — HIS FALL OPENS IT). The win
+  card names the fall: JAFFAR HAS FALLEN over ALL TWELVE COURTS ARE
+  CLEARED. The DebugKit gains a *vizier down* action for QA.
+- **Measured.** The throne room falls to the brain at t=822 at 3/3 health —
+  the duel won unhit, most cuts landing on the second opening (the reel
+  out-runs the riposte's reach, so the first stun is often answered with
+  Block alone); the full twelve-court run wins at 8322 ticks at 5/5 health,
+  deterministic to the hash.
 
 ## Verify
 
 ```bash
-npm run popexcheck     # 243 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 278 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
@@ -494,10 +535,16 @@ npm run popexcheck     # 243 pins: boots, the rules, the fall tiers, the hour,
                         # committed blade, the plank's warn/drop/reset and the
                         # shaft's read, the slam both ways and the barred door,
                         # the death's re-close, the brain clearing both
-                        # courts), all eleven courts winnable by the brain, the
-                        # full run to won on one clock at full health,
-                        # deterministic to the hash, the animation system, the
-                        # determinism grep
+                        # courts), the slice-5 pins (the throne room's shape
+                        # and the five parse throws, the vizier's numbers and
+                        # his five-tick window, the telegraph at the vizier's
+                        # pace, the scripted duel's gated riposte, the boss
+                        # gate both ways, the brain's unhit clear and the
+                        # one-heart slack, the vizier's bed law, the hash
+                        # seeing the vizier), all twelve courts winnable by
+                        # the brain, the full run to won on one clock at full
+                        # health, deterministic to the hash, the animation
+                        # system, the determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
 npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
@@ -515,23 +562,24 @@ the hold"; restoring it greens the suite. Stage 4 slice 4 adds its own: making
 the drop-button court's gate retreat at GATE_FALL instead of slamming (the
 `else if (dBtn)` branch neutralised) reddens "the drop-button gate SLAMS on
 release — no retreat" and "the prince's hold is futile — the slam resets the
-gate"; restoring it greens the suite.
+gate"; restoring it greens the suite. Stage 5 slice 1 adds its own: un barring
+the throne door (the boss-gate clause removed from the exit check) reddens
+"the throne stays shut while the vizier lives"; restoring it greens the suite.
 
-## Honest gaps (stage 4 slice 4 of #7243)
+## Honest gaps (stage 5 slice 1 of #7243)
 
-- **Eleven courts of the twelve-level run.** The gallery and the no-escape
-  court landed with stage 4 slice 4 — court 9 (THE GUARDS' GALLERY: two
-  guards, the etiquette's first field) and court 10 (THE NO-ESCAPE COURT: the
-  mouse that never leaves the drop-button, the trapdoor field the walk
-  crosses, the slam that makes the hold permanent) — and the run is winnable
-  end to end on one clock, eleven courts visited, full health. Jaffar and the
-  twelfth court are still ahead.
-  The magic mirror landed with stage 3 slice 3 (THE HALL OF GLASS: walk in,
-  the far side takes you, once per court entry, the pillar barring the
-  corridor behind); the room-flip chains (two rooms per court) landed with
-  slice 2; the sword and the first duel with 2b; the flasks (`r`, `+`, `b`)
-  with slice 1. The fire and water flasks (`f`, `u`) are honest cuts until
-  the grid has water to fall into.
+- **The twelve-court run is whole — the vizier landed.** The throne room
+  landed with stage 5 slice 1 — court 11 (THE THRONE ROOM: Jaffar at the last
+  door, the boss-gated exit, his waking bed) — and the run is winnable end to
+  end on one clock, twelve courts visited, full health. Jaffar is one duel:
+  six hearts and the standing grammar — no second phase, and no throne-room
+  set-dressing beyond torch and banner. The gallery and the no-escape court
+  landed with stage 4 slice 4; the magic mirror with stage 3 slice 3 (THE
+  HALL OF GLASS: walk in, the far side takes you, once per court entry, the
+  pillar barring the corridor behind); the room-flip chains (two rooms per
+  court) with slice 2; the sword and the first duel with 2b; the flasks
+  (`r`, `+`, `b`) with slice 1. The fire and water flasks (`f`, `u`) are
+  honest cuts until the grid has water to fall into.
 - **Two guards, one field.** The duel etiquette landed with stage 4 slice 4 —
   the gallery is its first field (the closest guard duels, the other escorts
   at the standoff, promotion on the fall, the wind committed). The full level
@@ -543,11 +591,12 @@ gate"; restoring it greens the suite.
 - **Banners are analytic cloth**, not a simulated grid; water, reflections and
   the palace interiors are ahead.
 - **The music bed is per-court, not the full score.** Each court now runs its
-  own bed (`music.js`: the dungeon drip for the middles, the throne room for
-  the lair — whatever the last court is), and the hour's tempo tightens the
-  step as the sand runs out (`stepFor`). The bed ducks under the sword clash
-  (#7595's held layback). What's still ahead: Jaffar's bed (`popJaffar`
-  exists in the controller but stays dormant until the Vizier himself lands
-  with the level set), and a voice of its own for the lair's chase.
+  own bed (`music.js`: the dungeon drip for the middles, the throne bed for
+  the last court), the vizier's bed woke with him (stage 5 slice 1:
+  `trackFor`'s vizier law — `popJaffar` while Jaffar stands alive between the
+  prince and the door, the throne bed once he falls), and the hour's tempo
+  tightens the step as the sand runs out (`stepFor`). The bed ducks under the
+  sword clash (#7595's held layback). What's still ahead: a voice of its own
+  for the lair's chase.
 - The climb-over interpolates the body over the ledge corner (a few px of
   overlap at speed); a tuck-and-swing rig pass will clean it.

@@ -372,9 +372,10 @@ export function stepGuardAnim(a, gd) {
     a.facing = gd.facing
     a.t++
 
-    // the wind-up rides the sim's countdown: elapsed = GUARD_WIND − windT
+    // the wind-up rides the sim's countdown: elapsed = the guard's own fuse −
+    // windT (the vizier's is 13, the post guard's 18 — stage 5 slice 1)
     let tick = a.t
-    if (a.clip === 'guardWind') tick = CFG.GUARD_WIND - gd.windT
+    if (a.clip === 'guardWind') tick = gd.windMax - gd.windT
     else if (a.clip === 'guardStun' && gd.state === 'stunned') tick = CFG.PARRY_STUN - gd.stunT
     else if (a.clip === 'guardStun' && gd.hurtT > 0) tick = 24 - gd.hurtT
 

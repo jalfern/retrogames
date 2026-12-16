@@ -2,11 +2,13 @@
 // brother's (PrinceOfPersia/music.js): WHICH bed the moment deserves
 // (`trackFor`) and the hour's anxiety as tempo (`stepFor`). The beds live in
 // AudioController's MUSIC — three original melodies in the Hijaz mode
-// (D Eb F# G A Bb C#) composed for this build. `popJaffar` stays dormant
-// until a Jaffar exists (#7243); this module never calls it. No DOM, no
+// (D Eb F# G A Bb C#) composed for this build. Stage 5 slice 1 wakes the
+// third: `popJaffar` plays while the vizier stands between the prince and
+// the door (trackFor's vizier law, ported from the rebuild). No DOM, no
 // audio calls here — the component reads the decisions and applies them.
 
 import { LEVEL_COUNT } from './levels.js'
+import { CFG } from './sim.js'
 
 // #7573: the hour's anxiety is tempo — the brother's ladder (#326-5), same
 // clock scale (CFG.clock ticks, clockText reads them as mm:ss): under five
@@ -23,14 +25,16 @@ export function stepFor(clock, base) {
 
 // the bed for a moment: silence on the attract and on the death / end cards
 // (the original drops to silence when you die; the fanfare outranks the bed),
-// the throne room for the run's last court — whatever the last court is, it
-// is the palace's interior and the run's climax — the dungeon drip everywhere
-// else. Status-keyed like the brother's, in EX's own vocabulary ('won', not
-// 'win'). When
-// #7243 grows the twelve-level run, the last court still answers the throne
-// bed; middle courts keep the drip until their own voices are composed.
+// the vizier's theme while Jaffar stands between the prince and the door
+// (stage 5 slice 1, the rebuild's law verbatim: same room, within eight
+// tiles), the throne room for the run's last court once he falls — and the
+// dungeon drip everywhere else. Status-keyed like the brother's, in EX's own
+// vocabulary ('won', not 'win').
 export function trackFor(g) {
     if (!g || g.status === 'won' || g.status === 'lost' || g.status === 'dying') return null
+    const vizier = (g.guards || []).some((q) => !q.dead && q.boss && q.room === g.room &&
+        Math.abs(q.x - g.p.x) < 8 * CFG.TILE)
+    if (vizier) return 'popJaffar'
     return g.levelIndex === LEVEL_COUNT - 1 ? 'popThrone' : 'pop'
 }
 

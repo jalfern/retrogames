@@ -11,6 +11,12 @@
 //   B  hanging banner (cloth simulated from its top row — no collision)
 //   G  guard post (stage 2b of #7243): a guard stands on the floor below it
 //      (same convention as P and E) and patrols from there — steel only
+//   J  the vizier's post (stage 5 slice 1 of #7243): Jaffar stands on the
+//      floor below it (same convention as P and E) and is the court's boss —
+//      six hearts, the rebuild's faster draw. The court's door answers only
+//      his fall (the lair's barred-door law grown into a boss gate): one J
+//      per court, in the door's room, and his court's walk row is flat BY
+//      LAW (the lair's law — the floor is whole, the fight is the lesson)
 //   S  the shadow's seep-in (stage 4 slice 2 of #7243): the shadow stands on
 //      the floor below it (same convention as P and E) and re-enacts the
 //      prince's moves SHADOW_DELAY ticks late. A court with an S is the LAIR:
@@ -73,9 +79,10 @@
 // with no water, so 'f' (fire aura) and 'u' (water reverse) have no EX home
 // yet. The courts grew with the stages — the spike walk and the broken span
 // arrived in stage 4 slice 1, the shadow's lair in stage 4 slice 2, the
-// princess's mouse and the chomper's walk in stage 4 slice 3, and the guards'
-// gallery and the no-escape court in stage 4 slice 4 (eleven courts now);
-// Jaffar and the hour's full twelve-level run remain later stage-4 slices.
+// princess's mouse and the chomper's walk in stage 4 slice 3, the guards'
+// gallery and the no-escape court in stage 4 slice 4, and the throne room
+// with the vizier in stage 5 slice 1 — twelve courts now, the hour's full
+// run.
 //
 // Rooms (stage 3 slice 2 of #7243): every court is two rooms of ROOM_W
 // columns, joined at the centre column — the doorway. The walk row stays
@@ -328,6 +335,29 @@ const RAW = [
             '#########==##==##==#####################',
         ],
     },
+    {
+        // stage 5 slice 1 of #7243: the twelfth court — the vizier's throne
+        // room. The floor is whole and the fight is the lesson: no pits, no
+        // spikes, no ledges (the boss court's flat-floor law, parse-enforced).
+        // The red flask stands before the doorway — the rebuild's teaching
+        // item and the court's slack: the champion's route wins even at one
+        // heart, so the flask is a safety net, never a requirement. The
+        // vizier's post sits in the door's room, between the prince and the
+        // exit; the door answers only his fall.
+        name: 'THE THRONE ROOM',
+        rows: [
+            '........................................',
+            '.....B..............B...................',
+            '........................................',
+            '........................................',
+            '.....................T..................',
+            '........................................',
+            '..........T.................T...........',
+            '........................................',
+            '.P...r................J...............E.',
+            '########################################',
+        ],
+    },
 ]
 
 export const LEVEL_COUNT = RAW.length
@@ -352,6 +382,7 @@ export function parse(def) {
     let mouseStart = null
     let button = null
     let dropButton = null
+    let bossPost = null
     for (let r = 0; r < H; r++) {
         const line = rows[r]
         for (let c = 0; c < W; c++) {
@@ -364,6 +395,15 @@ export function parse(def) {
             else if (ch === 'T') torches.push({ c, r })
             else if (ch === 'B') banners.push({ c, r })
             else if (ch === 'G') guards.push({ c, r })
+            else if (ch === 'J') {
+                // stage 5 slice 1: the vizier's post — one Jaffar per court,
+                // the court's boss (the door answers only his fall)
+                if (bossPost) {
+                    throw new Error(`level ${def.name}: two viziers — the throne room has one Jaffar`)
+                }
+                bossPost = { c, r }
+                guards.push({ c, r, boss: true, type: 'jaffar' })
+            }
             else if (ch === 'S') shadowStart = { c, r }
             else if (ch === 'h') mouseStart = { c, r }
             else if (ch === 'k') button = { c, r, kind: 'k' }
@@ -456,6 +496,28 @@ export function parse(def) {
             }
         }
     }
+    // stage 5 slice 1: the vizier's court. The door answers only his fall, so
+    // he stands in the door's room — between the prince and the exit, the
+    // rebuild's lair shape — and his court is flat BY LAW (the lair's law:
+    // the floor is whole, the fight is the lesson — no spike or stone on the
+    // walk row, no shaft in the floor row). Fail loudly, as ever.
+    if (bossPost) {
+        if (Math.floor(bossPost.c / ROOM_W) !== Math.floor(exit.c / ROOM_W)) {
+            throw new Error(`level ${def.name}: the vizier's post is not in the door's room`)
+        }
+        const walk = rows[H - 2] || ''
+        for (let c = 0; c < W; c++) {
+            const ch = walk[c] || '.'
+            if (ch === '^' || ch === '#') {
+                throw new Error(`level ${def.name}: the vizier's walk row must be flat — '${ch}' at column ${c}`)
+            }
+        }
+        for (let c = 0; c < W; c++) {
+            if (solid[(H - 1) * W + c] !== 1) {
+                throw new Error(`level ${def.name}: the vizier's floor row must be whole — hole at column ${c}`)
+            }
+        }
+    }
     // stage 4 slice 3: the raise button, the princess's mouse and the chomper
     // jaws. The button stands on the floor below it, like P/E/G. The mouse
     // exists to hold a button — one without a button holds nothing (throw);
@@ -508,7 +570,7 @@ export function parse(def) {
             throw new Error(`level ${def.name}: trapdoor at column ${t.c} is not on the floor row`)
         }
     }
-    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, shadowStart, merge: !!def.merge, nRooms, button, dropButton, mouseStart, chomps, traps }
+    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, shadowStart, merge: !!def.merge, nRooms, button, dropButton, mouseStart, chomps, traps, boss: !!bossPost }
 }
 
 export const LEVELS = RAW.map(parse)

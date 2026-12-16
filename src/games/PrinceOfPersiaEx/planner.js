@@ -208,15 +208,18 @@ function duelInput(d, g, gd, inp) {
     }
     // the riposte: the stunned guard is open — one swing per opening. But the
     // swing owns the body for 23 ticks (strikeT > 0 locks Block out), and a
-    // guard that wakes in reach re-opens its window 42 ticks after the parry
-    // that stunned it (28 stun + 1 wake + 13 telegraph, all measured). A swing
-    // started with under ~10 ticks of stun left is still in flight when the
+    // guard that wakes in reach re-opens its window hit0 ticks after the wake
+    // (the post guard's measured 42 ticks after the parry: 28 stun + 1 wake +
+    // 13 telegraph). A swing started too early is still in flight when the
     // window opens — the prince eats the first window tick and parries a tick
     // late (the guard post's third wind-up, stage 3: stunT=9 cost a heart).
-    // Gate the riposte on a stun that can hold the whole swing; an opening
-    // that closes too fast is answered with Block, as always.
+    // Gate the riposte on a stun that can hold the whole swing: the window
+    // opens STRIKE_DUR + 1 ticks after the riposte at the latest, so the stun
+    // must have at least that many ticks left — 12 for the guard's 13-tick
+    // window lead, 17 for the vizier's 8 (stage 5 slice 1). An opening that
+    // closes too fast is answered with Block, as always.
     if (gd.state === 'stunned' && d.strikeCD === 0 && adx <= CFG.STRIKE_REACH - 4 &&
-        gd.stunT >= 12) {
+        gd.stunT >= CFG.STRIKE_DUR + 1 - gd.hit0) {
         inp.strike = true
         d.strikeCD = 30
         return inp
