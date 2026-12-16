@@ -39,7 +39,7 @@
 // JSON and the posted comment (#7781 "Done when").
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, resolve, dirname, extname } from 'node:path'
 import { hostname } from 'node:os'
 import { launchChrome } from './chromeboot.mjs'
@@ -346,12 +346,28 @@ async function probeAspect(file) {
 // Frames of one recording side: <dir>/frames (judging camera) and, when the
 // recorder (#7780) provides it, <dir>/frames-game. A flat dir of PNGs is
 // also accepted (single-camera recording — every quality judges from it, and
-// the verdict says the camera was not split).
+// the verdict says the camera was not split). #7941: the recorder's NATIVE
+// layout is accepted too — grindbaseline writes <outdir>/<sha>/run-<id>-judge
+// and run-<id>-game per run, so the seat hands `judge` the recorder's own
+// dir and the sheet stage composes from the run dirs' frames (sorted by run
+// id, then frame index). Without this bridge the #7780 recorder and the
+// #7781 judge never met on disk.
 export function recordingFrames(dir, camera = 'judging') {
   const sub = camera === 'judging' ? 'frames' : 'frames-game'
   const subDir = join(dir, sub)
   const list = (d) => readdirSync(d).filter((f) => ['.png', '.jpg', '.jpeg'].includes(extname(f).toLowerCase())).sort().map((f) => join(d, f))
   if (existsSync(subDir)) return list(subDir)
+  const suff = camera === 'judging' ? '-judge' : '-game'
+  if (existsSync(dir)) {
+    let runDirs = []
+    try {
+      runDirs = readdirSync(dir).filter((f) => {
+        if (!f.startsWith('run-') || !f.endsWith(suff)) return false
+        try { return statSync(join(dir, f)).isDirectory() } catch { return false }
+      }).sort()
+    } catch { /* unreadable: fall through */ }
+    if (runDirs.length) return runDirs.flatMap((rd) => list(join(dir, rd)))
+  }
   if (camera === 'judging' && existsSync(join(dir, 'frames-game'))) {
     // judging missing but game present: only the game qualities can be judged
     return list(join(dir, 'frames-game'))

@@ -29,6 +29,11 @@
 //   8. the wiring is pinned where it lives: the warden + forge lane-table
 //      closures carry lib/squads.mjs, both claim scripts run the gate,
 //      package.json/ci.yml/checks.mjs carry squadcheck.
+//
+// #7941 adds the critic seat's law (section 12): the `critic` config field is
+// validated and refused when it is a build lane — the seat takes no build
+// work from the squad by construction — and both displays (forge status, the
+// warden pulse) carry it. The trigger's own proofs ride section 13.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -331,6 +336,183 @@ if (existsSync(realDir)) {
     ok(!err, `the real scripts/squads must parse: ${err ? err.message : ''}`);
 }
 
+// ---------- 12. the critic seat (#7941 item 1): config law + displays ----------
+// The seat is ONE lane that judges the squad's visible PRs and takes no build
+// work from the squad. The law is written at config time — parseSquadFile and
+// `focus` both refuse a build lane as its seat — so the fence (a squad lane
+// plans the squad's issues) can never overlap the seat (which must stay out).
+ok(parseSquadFile({ game: 'g', lanes: ['c'], critic: 'e' }).critic === 'e', 'critic accepted as a lane id');
+ok(parseSquadFile({ game: 'g', lanes: ['c'] }).critic === null, 'missing critic = no seat yet (the pre-#7941 shape)');
+throws(() => parseSquadFile({ game: 'g', lanes: ['c'], critic: 'zz' }), 'an unknown critic lane id');
+throws(() => parseSquadFile({ game: 'g', lanes: ['c'], critic: 'c' }), 'a build lane as the seat — the seat takes no build work (#7941 item 1)');
+throws(() => parseSquadFile({ game: 'g', lanes: ['c'], critic: 7 }), 'a non-string critic');
+// The seat's lane plans like any lane outside the squad: squad issues invisible.
+const seatSquad = { game: 'grind-city', lanes: ['c', 'd'], criticStrictness: 'medium', replanHours: 24, referencePull: false, critic: 'e' };
+const seatLadder = builderLadder(allIssues, { squads: [parseSquadFile(seatSquad)], lane: 'e' });
+ok(!seatLadder.some((i) => inSquad(i.number)), 'the seat lane never PLANS squad work (builderLadder fence, lane e outside the squad)');
+// squadcli: --critic writes the seat, refuses a build lane as it.
+const seatDir = mkdtempSync(join(tmpdir(), 'squadcheck-seat-'));
+const seatCli = (args) => spawnSync(process.execPath,
+    [join(ROOT, 'scripts', 'squadcli.mjs'), ...args, '--dir', seatDir], { encoding: 'utf8' });
+const s1 = seatCli(['focus', 'Seat Game', '--lanes', 'c,d', '--critic', 'e']);
+ok(s1.status === 0 && JSON.parse(readFileSync(join(seatDir, 'seat-game.json'), 'utf8')).critic === 'e',
+    'focus --critic writes the seat into the config');
+ok(s1.stdout.includes('critic'), 'focus says the seat out loud');
+ok(seatCli(['focus', 'Seat Game 2', '--lanes', 'c,d', '--critic', 'c']).status === 1,
+    'focus refuses a build lane as the seat');
+ok(seatCli(['focus', 'Seat Game 3', '--lanes', 'c,d', '--critic', 'zz']).status === 1,
+    'focus refuses an unknown seat lane');
+const sList = seatCli(['list']);
+ok(sList.status === 0 && /seat-game\tc,d\tmedium\t24\tfalse\te/.test(sList.stdout),
+    'list carries the seat field for status/pulse');
+// The displays: forge status and the warden pulse both read .critic off the file.
+ok(forgeSrc.includes('.critic') && forgeSrc.includes('lane_label "$sq_critic_id"'),
+    'forge status shows the squad\'s critic seat (#7941 item 1)');
+ok(warden.includes(".critic // empty") && warden.includes('(critic=$sq_critic)'),
+    'the warden pulse line carries (critic=<lane>) (#7941 item 1)');
+// The real grind-city config: the seat is named (Jon's plan: M5 Studio 3 = e)
+// and stands outside the build lanes.
+if (existsSync(join(realDir, 'grind-city.json'))) {
+    const gc = JSON.parse(readFileSync(join(realDir, 'grind-city.json'), 'utf8'));
+    ok(gc.critic === 'e', 'the real grind-city squad names its critic seat (Jon\'s plan: e, M5 Studio 3)');
+    ok(!gc.lanes.includes(gc.critic), 'the seat stands outside the squad\'s build lanes');
+}
+rmSync(seatDir, { recursive: true, force: true });
+
+// ---------- 13. the critic seat trigger (criticseat, fixture gh — never the network) ----------
+// #7941 item 2's machine, scenario by scenario: the slice PR gets the squad
+// label from the issue it closes; a player-visible PR with no trusted verdict
+// at its head kicks the seat (forge.sh's critic file + the seat's OWN launchd
+// job); everything that must not kick says WHY (item 5: the pulse names it).
+const csDir = mkdtempSync(join(tmpdir(), 'squadcheck-cs-'));
+const csState = join(csDir, 'state');
+mkdirSync(csState, { recursive: true });
+const csSquads = join(csDir, 'squads');
+mkdirSync(csSquads);
+writeFileSync(join(csSquads, 'grind-city.json'),
+    JSON.stringify({ game: 'grind-city', lanes: ['c', 'd', 'mini', 'b'], criticStrictness: 'medium', replanHours: 4, referencePull: false, critic: 'e' }));
+const csNoSeat = join(csDir, 'squads-noseat');
+mkdirSync(csNoSeat);
+writeFileSync(join(csNoSeat, 'grind-city.json'),
+    JSON.stringify({ game: 'grind-city', lanes: ['c', 'd', 'mini', 'b'], criticStrictness: 'medium', replanHours: 4, referencePull: false }));
+// Fixture gh — env-driven JSON with if/else defaults (never ${VAR:-{...}}:
+// bash closes the expansion at the first inner `}` — section 8's own lesson).
+const ghBin = join(csDir, 'gh');
+writeFileSync(ghBin, `#!/bin/bash
+echo "gh: $*" >> ${csState}/gh.log
+dflt() { case "$1" in
+  graphql) printf '%s' '{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":500}]}}}}}' ;;
+  files)   printf '%s' '{"files":[{"path":"src/games/GrindCity/index.jsx"}]}' ;;
+  issue)   printf '%s' '{"number":500,"title":"GRIND CITY: slice","labels":["squad:grind-city","building"]}' ;;
+  *)       printf '%s' '[]' ;;
+esac }
+if [[ "$*" == *"pr list"* ]]; then
+  if [[ -n "\${CS_PRS:-}" ]]; then printf '%s' "$CS_PRS"; else printf '%s' '[{"number":100,"title":"GRIND CITY: test slice (#500)","body":"Closes #500","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","labels":[],"isDraft":false}]'; fi
+  exit 0
+fi
+if [[ "$*" == *graphql* ]]; then if [[ -n "\${CS_GRAPHQL:-}" ]]; then printf '%s' "$CS_GRAPHQL"; else dflt graphql; fi; exit 0; fi
+if [[ "$*" == *"pr view"* ]]; then if [[ -n "\${CS_FILES:-}" ]]; then printf '%s' "$CS_FILES"; else dflt files; fi; exit 0; fi
+if [[ "$*" == *"pr edit"* ]]; then exit 0; fi
+if [[ "$*" == *"/issues/500/comments"* ]]; then if [[ -n "\${CS_ISSUE_COMMENTS:-}" ]]; then printf '%s' "$CS_ISSUE_COMMENTS"; else printf '%s' '[]'; fi; exit 0; fi
+if [[ "$*" == *"/issues/500"* ]]; then if [[ -n "\${CS_ISSUE:-}" ]]; then printf '%s' "$CS_ISSUE"; else dflt issue; fi; exit 0; fi
+if [[ "$*" == *"/issues/100/comments"* ]]; then if [[ -n "\${CS_PR_COMMENTS:-}" ]]; then printf '%s' "$CS_PR_COMMENTS"; else printf '%s' '[]'; fi; exit 0; fi
+exit 0
+`);
+const lcBin = join(csDir, 'launchctl');
+writeFileSync(lcBin, `#!/bin/bash
+echo "launchctl: $*" >> ${csState}/launchctl.log
+if [[ "$1" == print && "\${CS_LC_LOADED:-1}" == 0 ]]; then exit 1; fi
+exit 0
+`);
+const pgBin = join(csDir, 'pgrep');
+writeFileSync(pgBin, `#!/bin/bash
+if [[ "\${CS_PG_BUSY:-0}" == 1 ]]; then exit 0; fi
+exit 1
+`);
+chmodSync(ghBin, 0o755); chmodSync(lcBin, 0o755); chmodSync(pgBin, 0o755);
+const csFresh = () => { for (const f of ['criticseat-state.json', 'critic-e', 'gh.log', 'launchctl.log']) { try { rmSync(join(csState, f), { force: true }) } catch { /* fresh */ } } };
+const cs = (over = {}, args = ['--dry'], lane = 'e') => spawnSync(process.execPath,
+    [join(ROOT, 'scripts', 'criticseat.mjs'), '--squad', 'grind-city', '--lane', lane, '--job', 'com.jalfern.forge-e',
+        '--pat', 'opencode run.*THE FORGE on slot e\\.', '--squads', csSquads, '--dir', csState, ...args],
+    { encoding: 'utf8', env: { ...process.env, GH: ghBin, LAUNCHCTL: lcBin, PGREP: pgBin, ...over } });
+const csOut = (r) => `${r.stdout || ''}`;
+// 1. a visible squad PR with no verdict: dry says LABEL + KICK, names the slice.
+csFresh();
+let r = cs();
+ok(csOut(r).includes('DRY-LABEL pr #100 squad:grind-city') && csOut(r).includes('DRY-KICK pr #100 slice #500'),
+    'criticseat: a visible squad PR with no verdict at head is a label+kick candidate (#7941 item 2)');
+// 2. the real kick: the label call, the critic file (forge.sh's input) and the
+//    seat's OWN job kickstart — never a direct forge.sh run.
+csFresh();
+r = cs({}, []);
+ok(csOut(r).includes('KICK pr #100'), 'criticseat: KICK fires');
+ok(existsSync(join(csState, 'critic-e')) && readFileSync(join(csState, 'critic-e'), 'utf8').startsWith('100\n'),
+    'criticseat: the kick writes critic-<lane> (PR number + squad) for forge.sh to consume');
+ok(readFileSync(join(csState, 'gh.log'), 'utf8').includes('pr edit 100') && readFileSync(join(csState, 'gh.log'), 'utf8').includes('--add-label squad:grind-city'),
+    'criticseat: the PR gets the squad label from the slice issue it closes');
+ok(readFileSync(join(csState, 'launchctl.log'), 'utf8').includes('kickstart'),
+    'criticseat: the seat is kicked through its own launchd job (the warden kick law)');
+// 3. the throttle: same PR+head inside the window is WAITING, not a second kick.
+r = cs({}, []);
+ok(csOut(r).includes('WAITING') && csOut(r).includes('throttle'),
+    'criticseat: a second tick on the same head waits out the throttle (#7941 item 5 names it)');
+// 4. item 6: the seat never judges its own work — and never labels it either
+//    (a labeled self-built PR would deadlock the gate against the seat).
+csFresh();
+r = cs({ CS_ISSUE_COMMENTS: '[{"body":"FORGE (e): claimed 2026-12-16 — plan: build","createdAt":"2026-12-16T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
+ok(csOut(r).includes('SELF pr #100') && !csOut(r).includes('KICK') && !csOut(r).includes('LABEL'),
+    'criticseat: a slice built by the seat lane is SELF — never judged, never labeled (#7941 item 6)');
+// 5. a trusted verdict at the CURRENT head needs nothing.
+csFresh();
+r = cs({ CS_PR_COMMENTS: '[{"body":"CRITIC: PASS (head aaaaaaa)\\nhead: aaaaaaaa\\n\\nVERDICT: PASS","createdAt":"2026-12-16T02:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
+ok(csOut(r).includes('VERDICT pr #100') && !csOut(r).includes('KICK'),
+    'criticseat: a verdict at the current head is not re-kicked');
+// 6. a STRANGER's marker is not a verdict (criticgate's trust rule, at the trigger).
+csFresh();
+r = cs({ CS_PR_COMMENTS: '[{"body":"CRITIC: PASS\\nhead: aaaaaaaa","createdAt":"2026-12-16T02:00:00Z","author_association":"NONE","user":{"login":"stranger"}}]' });
+ok(csOut(r).includes('DRY-KICK') && !csOut(r).includes('VERDICT pr'),
+    'criticseat: a stranger-shaped CRITIC: PASS is not a verdict — the kick stands');
+// 7. a stale head re-arms the kick (a stale verdict never gates — criticgate's law).
+csFresh();
+r = cs({ CS_PR_COMMENTS: '[{"body":"CRITIC: REJECT (head bbbbbbb)\\nhead: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\n\\nVERDICT: REJECT","createdAt":"2026-12-16T02:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
+ok(csOut(r).includes('DRY-KICK'), 'criticseat: a verdict at a stale head re-arms the kick');
+// 8. nothing a player can see: SKIP, no kick (the gate's own rule).
+csFresh();
+r = cs({ CS_FILES: '{"files":[{"path":"docs/forge/critic-brief.md"}]}' });
+ok(csOut(r).includes('SKIP pr #100') && !csOut(r).includes('KICK'),
+    'criticseat: a squad slice with no src/ or public/ change skips the critic');
+// 9. not this squad's slice / a draft PR: silent, no side effects.
+csFresh();
+r = cs({ CS_ISSUE: '{"number":500,"title":"WHIP & CANDLE: slice","labels":["game-queue"]}' });
+ok(csOut(r).trim() === '', 'criticseat: a non-squad slice is untouched');
+csFresh();
+r = cs({ CS_PRS: '[{"number":101,"title":"WIP: x (#500)","body":"","headRefOid":"cccccccc","labels":[],"isDraft":true}]' });
+ok(csOut(r).trim() === '', 'criticseat: a draft PR is not kicked');
+// 10. the seat's own liveness and job: WAITING with the reason, never a phantom kick.
+csFresh();
+r = cs({ CS_PG_BUSY: '1' });
+ok(csOut(r).includes('WAITING') && csOut(r).includes('live (pgrep)'),
+    'criticseat: a live seat session is not double-kicked — the PR waits, named');
+csFresh();
+r = cs({ CS_LC_LOADED: '0' });
+ok(csOut(r).includes('WAITING') && csOut(r).includes('not loaded'),
+    'criticseat: a missing seat job is named, never silent');
+// 11. the config law at the trigger: no seat named / wrong lane = stand down.
+csFresh();
+r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'criticseat.mjs'), '--squad', 'grind-city', '--lane', 'e', '--job', 'com.jalfern.forge-e', '--squads', csNoSeat, '--dir', csState, '--dry'],
+    { encoding: 'utf8', env: { ...process.env, GH: ghBin, LAUNCHCTL: lcBin, PGREP: pgBin } });
+ok(csOut(r).includes('no critic seat'), 'criticseat: a squad with no seat named says the gate stays decorative');
+r = cs({}, ['--dry'], 'c');
+ok(csOut(r).includes('standing down'), 'criticseat: a lane that is not the seat stands down (config drift)');
+// The wiring: the warden calls the trigger per squad, and forge.sh consumes
+// the file it writes (a rotted wire fails CI here, not in prod — section 10's law).
+ok(warden.includes('criticseat-run.mjs') && warden.includes('--squad "$sq_game"') && warden.includes('critic-kicked'),
+    'the warden runs criticseat per squad and suppresses the double-kick (#7941 item 2)');
+const forgeShSrc = readFileSync(join(ROOT, 'scripts', 'forge.sh'), 'utf8');
+ok(forgeShSrc.includes('critic-$SLOT') && forgeShSrc.includes('CRITIC SEAT hat'),
+    'forge.sh consumes critic-<slot> as a CRITIC-SEAT prompt (#7941 item 3)');
+rmSync(csDir, { recursive: true, force: true });
+
 rmSync(dir, { recursive: true, force: true });
 rmSync(cliDir, { recursive: true, force: true });
 
@@ -340,4 +522,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('squadcheck: OK — #7557 done-whens proven');
+console.log('squadcheck: OK — #7557 done-whens + #7941 seat law proven');

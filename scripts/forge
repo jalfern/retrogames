@@ -119,12 +119,17 @@ show() {
     # reads the working tree (unlike the lane table, which judges with
     # origin/main). A diagnostic: it degrades to "squads: none", never hides
     # a broken table behind a plausible number.
-    local sq_f sq_game sq_lanes sq_open sq_id sq_named sq_line=""
+    local sq_f sq_game sq_lanes sq_open sq_id sq_named sq_critic sq_critic_id sq_line=""
     if [[ -d "$HOME/Dev/retrogames/scripts/squads" ]] && command -v jq >/dev/null 2>&1; then
         for sq_f in "$HOME/Dev/retrogames/scripts/squads"/*.json; do
             [[ -e "$sq_f" ]] || continue
             sq_game=$(jq -r '.game // empty' "$sq_f" 2>/dev/null)
             sq_lanes=$(jq -r '(.lanes // []) | join(",")' "$sq_f" 2>/dev/null)
+            # #7941: the critic seat — the lane that judges the squad's visible
+            # PRs and takes no build work. Shown with its visible name.
+            sq_critic_id=$(jq -r '.critic // empty' "$sq_f" 2>/dev/null)
+            sq_critic=""
+            [[ -n "$sq_critic_id" ]] && sq_critic=" — critic $(lane_label "$sq_critic_id")"
             sq_named=""
             # Two-step split: substitute, then force word-split. NOT a (s,.)
             # split flag (a RUNTIME error zsh -n cannot see — the empty dir
@@ -137,7 +142,7 @@ show() {
             sq_named=${sq_named%, }
             sq_open=$(gh issue list -R $R -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
             sq_line="$sq_line
-  ${sq_game:-?}: lanes ${sq_named:-(unparsed)}— ${sq_open:-?} open squad:${sq_game} issue(s)"
+  ${sq_game:-?}: lanes ${sq_named:-(unparsed)}${sq_critic}— ${sq_open:-?} open squad:${sq_game} issue(s)"
         done
     fi
     if [[ -n "$sq_line" ]]; then print -r -- "squads:$sq_line"; else echo "squads: none"; fi
