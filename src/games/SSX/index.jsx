@@ -237,6 +237,10 @@ const SSXGame = () => {
         let musicTrack = null, musicStepT = 0
         let swishT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0
+        // #7846: the view's own pipe-air memory — set when a jump event carries
+        // the sim's pipe flag, consumed by the next clean landing (the +250
+        // pipe bonus is sim-side; this is what lets the HUD name the air).
+        let pipeAirSeen = false
         let gapFlash = 0, wasChute = false
         let poseOverride = null
         const keys = new Set()
@@ -400,6 +404,16 @@ const SSXGame = () => {
                                 Math.cos(a) * 3.4, 1.1 + Math.random() * 1.2, Math.sin(a) * 3.4)
                         }
                     }
+                    // #7846: a pipe lip is not a natural crest — the wall-ride
+                    // gets its own cue (a rising wall rumble under a coping
+                    // ring) and the view remembers it, so the landing can call
+                    // "PIPE AIR" when the sim's +250 pipe bonus pays.
+                    if (e.pipe) {
+                        audioController.playSweep(150, 560, 0.3, 'triangle', 0.075)
+                        audioController.playTone(1560, 0.09, 'square', 0.038, 0.12)
+                        pipeAirSeen = true
+                        shake = Math.max(shake, 0.22)
+                    }
                 }
                 if (e.type === 'land' && mine) {
                     const rr = g.riders[e.who ?? 0] || g.riders[0]
@@ -517,10 +531,22 @@ const SSXGame = () => {
                 }
                 if (e.type === 'win') { audioController.playFanfare(); crowdRoar(0, 2.2, 0.1) }
                 if (e.type === 'lose' || e.type === 'time') audioController.playDeath()
-                if (e.type === 'land' && mine && e.pts > 800) { pop = `${e.name} +${e.pts}`; popT = 140 }
+                if (e.type === 'land' && mine && pipeAirSeen && e.pts > 0) {
+                    // #7846: the pipe air lands — two coping pings over the
+                    // trick figure and the pop names the air the sim just paid
+                    // +250 for. The trick name stays in the line so a 540 off
+                    // the pipe still reads as a 540.
+                    pipeAirSeen = false
+                    audioController.playTone(1240, 0.09, 'square', 0.05)
+                    audioController.playTone(1660, 0.12, 'square', 0.04, 0.07)
+                    crowdRoar(e.who, 0.5, 0.028)
+                    pop = `PIPE AIR · ${e.name} +${e.pts}`
+                    popT = 130
+                }
+                else if (e.type === 'land' && mine && e.pts > 800) { pop = `${e.name} +${e.pts}`; popT = 140 }
                 else if (e.type === 'land' && mine && e.pts > 0) { pop = `${e.name} +${e.pts}`; popT = 110 }
-                if (e.type === 'crash' && mine) { pop = e.what === 'gap' ? 'CREVASS!' : 'BAIL!'; popT = e.what === 'gap' ? 110 : 90 }
-                if (e.type === 'heat') audioController.playTone(520, 0.12, 'square', 0.08)
+                if (e.type === 'crash' && mine) { pipeAirSeen = false; pop = e.what === 'gap' ? 'CREVASS!' : 'BAIL!'; popT = e.what === 'gap' ? 110 : 90 }
+                if (e.type === 'heat') { pipeAirSeen = false; audioController.playTone(520, 0.12, 'square', 0.08) }
             }
         }
 
