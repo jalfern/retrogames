@@ -2234,8 +2234,12 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // current wave blinks before it starts, fills gold once it is live/cleared.
     // #7354: the street carries four waves now (the champion closes it); the
     // tick row shifts left a pitch so the fourth never touches the stage tag.
+    // #7775: the yard runs seven waves — the row keeps shifting with the count
+    // so the LAST tick still ends at x 118, six pixels clear of the tag: the
+    // pill zone carries nothing else, and the hideout's tag is never stamped
+    // over by a tick (the harm probe's ink count is the law's witness).
     const nw = wavesFor(gs).length
-    const tx0 = nw > 3 ? 96 : 102
+    const tx0 = Math.min(nw > 3 ? 96 : 102, 114 - 6 * (nw - 1))
     for (let i = 0; i < nw; i++) {
         const live = i < gs.waveIdx || (i === gs.waveIdx && gs.waveActive)
         ctx.fillStyle = live ? '#ffd98a' : (i === gs.waveIdx && gs.tick % 30 < 18 ? '#8a7333' : '#3a3f52')
