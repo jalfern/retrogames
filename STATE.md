@@ -1,106 +1,103 @@
-# STATE — lane e (M5 Studio 3, forge-e), 2026-12-16 session
+# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
 
-One ship, as the ladder asks: **R-TYPE's opening teaches — the first duel
-rides past the slab turret (#7982)**. Merged as `0bd4dd6` via PR #8019;
-`Closes #7982` auto-closed the issue, the `shipped` label went on, and the
-prod deploy is verified carrying the retune.
+One ship, as the ladder asks: **R-TYPE's browser leg un-frozen (#8017)** —
+the eleven deterministic reds on main were the harness freezing the
+cabinet, not the game. Reset now releases the loop where laws press real
+keys; the #2906 ember law rides contract steps and walks the glyph's
+flicker window. Merged as `3c0c429` via PR #8030; `Closes #8017`
+auto-closed it, `shipped` label on, proof comment posted. Scripts-only
+ship — no game code, no prod surface (Vercel skips scripts-only commits).
 
-DEPTH: lane=e work=#7982 peak=216665 compactions=1
+DEPTH: lane=c work=#8017 peak=217367 compactions=1
 
-## What shipped (#7982, PR #8019)
+## What shipped (#8017, PR #8030, merged 3c0c429)
 
-- **The retune:** `WAVES` — the first duelist duel (`dlc: { y: 76 }`) moved
-  @270→@350, sorted between `dcap@340` and `caps@380`. The duel's law
-  (#2934), its count and its authored y stand untouched — the #2934/#2938
-  pins are green (they count dlc entries and check integer y, not position).
-- **The new law:** `#7982 the teach curve` — the scout's basic pilot (the
-  issue's own bot recipe, seed 1, deterministic) carries itself into
-  Stage 2: `leg 2 at lives 1; deaths 996:cam448:bullet 1241:cam558:bullet
-  4556:cam520:bullet` (the third death is leg 2's own camera, past the
-  arrival the law pins). **Prove-it-can-fail:** restore `at: 270` and this
-  law is the ONLY sim red (game over tick 1311 cam590; deaths cam359 /
-  cam448 / cam558).
-- **The follow:** `#2934 seed-blind` watched 700 ticks — enough for a
-  duelist rising at @270 (tick ~600), not for one rising at @350 (measured:
-  tick 778, camX 350 on the scroll law). The watch runs 1200 ticks; both
-  seeds raise the same duelist at the same tick and place (t=778, x=688,
-  y=101; ids differ by one, which the law always tolerated).
-- **The deviation, documented:** the issue's bar (leg-2 lives ≥ 2) was
-  measured pre-#7988. On the ring main the retune alone yields lives 1 —
-  the Gondran guard's aimed round (#7981) takes the spare life, and the
-  ring's fire law is #7981's pin, outside this issue's mandate. The
-  remainder is filed as an OPEN honest gap in the game README, not papered
-  over. Attribution (ring-quiet, duelist-removal, `at` sweep 350–440 with
-  identical deaths): cam359 = duelist dart (removed by the retune), cam448 =
-  the seg@300 slab turret (the issue's own tolerated source; `spawnSeg`
-  spawns its turret unconditionally), cam558 = the ring guard (the
-  remainder; ring-quiet the run arrives at Stage 2 with lives 2).
-- **README:** the remainder OPEN bullet, plus the Harness tally corrected
-  to the verified 320 laws / 45 mutants (it claimed 309/forty — stale
-  since the ring's ten laws landed; rtypecheck is not in CI, so nothing
-  gated the drift).
+- **Diagnosis — harness mechanics, game clean:** #7780 (`b4673e1`) made
+  the game contract's `reset()` hold the loop (determinism for the GRIND
+  CITY baseline recorder), and the browser leg never called
+  `__game.release()` — every wall-clock law after the first reset watched
+  a frozen sim: verbs latched unconsumed, progress frozen at spawn, the
+  #2906 panic latch never reached. Reproduced twice, byte-identical to
+  the issue's table (309/320, zero page errors); the sim leg stayed green
+  throughout. A player pressing N always threw — the probe had frozen the
+  arcade.
+- **Fix (1) — the loop back:** `release()` rides the two old-generation
+  resets whose laws press real keys and wait the wall clock (#2925 throw,
+  #2931 pad tap). The lock-aware laws after them (#2901/#2934/#2938) stay
+  locked — their determinism depends on it.
+- **Fix (2) — the ember law contract-steps:** the panic latch and the
+  `hotAnn` burn ride `__game.step()` (the deterministic drive the #2934
+  law uses); only the paint waits on rAF. That exposed a second layer:
+  the HOT glyph **flickers** — `#ff7030` one window of four ticks,
+  `#7c2810` the next (`(gs.tick >> 2) % 2`, art.js:1378) — and a locked
+  tick freezes mid-window forever. Proof it was phase, not paint: latch
+  fired (`p1hot=1, hotAnn=59`) with the strip at 0 px; `step(4)` flipped
+  the count 0 → 43 → 0 → 43, exactly on the window. The law walks the
+  flicker: poll, `step({}, 4)`, poll again — two polls catch a bright
+  phase at most; the `hotAnn` budget is the cap. The mute sibling is
+  untouched (`hotAnn ≤ 0` draws nothing, bright or dark).
+- **Proof:** `DEV_PORT=5181 node scripts/rtypecheck.mjs` → **320/320**
+  (ember law `ember px=43`, mute `muted=true`, zero page errors). eslint
+  clean on the file; the three scoped gates + build green.
+- **The invisibility is its own issue:** **#8029** (`bug`, `lane:forge`)
+  — promote rtypecheck's browser leg to the nightly smoke tier. A new
+  nightly gate must pass once on CI before its PR merges (rule 5a), so it
+  was filed, not bundled.
 
 ## Session trail
 
-- Step 1b first: PR #7988 (#7981, the Gondran ring, merge-ready from the
-  prior lane-e session) merged as `695f279` once main-ok went green.
-- #7607's dead claim released (newest FORGE (e) liveness comment 210 min
-  stale, > 90): claim-dead comment + `building` label strip; branch
-  `forge/bb-cave-clock` kept pushed for any lane.
-- #7982 claimed via forge-claim.sh (gap RType#21 unique); worktree
-  `~/Dev/forge-worktrees/retrogames-forge-rtype-opening`, branch
-  `forge/rtype-opening` from origin/main `1d3919c`.
-- Measurement campaign (prototypes `/tmp/forge/proto-*.mjs`, seed 1): the
-  scout-faithful bot reproduced the pre-ring fingerprint exactly; cause
-  attribution ran ring-quiet + duelist-removal + the 350–440 sweep.
-- Commit `99bf010` pushed with the issue checkpoint; PR #8019 filed
-  (`Closes #7982`); `static` green (the full gauntlet — ~200 steps incl.
-  the touched-game mutant leg); merged via `scripts/forge-merge.sh`.
-- The 11 browser-leg reds are pre-existing on main — the FAIL set is
-  byte-identical against a clean d4d450e baseline with its own dev server
-  (308/319), and the Gondran session verified the same 11 pre-#7988.
-  Filed as **#8017** with the FAIL list, what-is-known (sim leg green,
-  keyboard dispatch works, setup docks the pair) and the first diagnostic
-  step. rtypecheck is not in CI — that is how the leg stayed invisible.
-- Prod probe: chunk `RType-DZmV2mB2.js` carries `at:350,dlc:{y:76}` (the
-  old `at:270` gone, the ring intact) — live at
-  https://jalfern.com/retrogames/r-type. Proof comment on the issue.
-- Polish pass filed: **#8024** (`QA — R-TYPE: polish pass`, label
-  `feedback` — the remainder bullet leads its item 3).
-- Factual note left on PR #7984 (slot b's scout-record docs PR): its
-  `RType#21` OPEN bullet is stale on arrival and the Honest-gaps region
-  needs a rebase in favor of main.
-- Lane d's newer report (09:22Z, the GRIND CITY replan pass) folded at
-  wrap: their open questions are **none**.
+- Step 1b housekeeping first: the prior slot-c session's green PR #7986
+  (EMBERWOOD stage 1+2, "Part of #7985") merged as `6dda6e3` via
+  forge-merge.sh; prod-verified (chunk `Emberwood-BDcdBwsO.js` carries
+  the margins). #7985's dead claim released (last FORGE (c) liveness
+  07:07Z, >90 min stale); **stage 3 (HUD item-row wrap) stays open for
+  any lane**.
+- Ladder: rungs 1–4 empty; picked **#8017** (rung 5, oldest unheld bug).
+  #8023 (slice-78) rejected — GRIND CITY has three live lanes inside it
+  (#7970, #7950, #7814); the parallel-lane rule forbids touching it.
+- Worktree `retrogames-forge-rtype-browser-legs`, branch
+  `forge/rtype-browser-legs` from origin/main `6dda6e3`; dev server on
+  5181 (first repro crashed on an HMR artifact — server started mid-install;
+  restart fixed it, repro-2 clean).
+- Commits `eb667d8` (release + contract-step ember) and `a103bc2` (ember
+  law walks the flicker), each checkpointed on the issue. PR #8030
+  filed; `static` green at merge; forge-merge.sh landed `3c0c429`.
+- Other lanes merged mid-session: `4fb8da2` (TIDAL RUSH music bed,
+  #8025) and `b1368be` (SSX trick meter, #8031 — #8002's polish stage).
+- No polish pass filed: the fix touches no game code (scripts-only), and
+  EMBERWOOD's merge was housekeeping on a multi-stage issue (#7985) whose
+  stage 3 remains open.
+
+## Why STATE.md is committed
+
+A game merged this session (#7986, EMBERWOOD) — step 7 allows the
+state-wrap commit. This file goes to main via the `forge/state-c-wrap`
+PR (the c14bedc/#8004 precedent).
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane e
+## Next for lane c
 
-- **The critic hat is lane e's:** per lane d's 09:22 report, PR #8005
-  (lane b's deck-ladder half of #7970, `e32bf1f`, static green) is
-  **merge gated on lane e's CRITIC: PASS**. This session checked the hats
-  and was not a critic session (no `/tmp/forge/critic-e` worktree) — the
-  next lane-e session inherits the judgment, or the warden reassigns.
-- The ladder as usual. The board is thin: no open `game-queue` items;
-  the unclaimed `feedback` polish passes (#8016 TIDAL RUSH, #8002 SSX,
-  #7887 WHIP & CANDLE, #7476 ERA HOP), #8017 (rtypecheck browser-leg
-  reds — undiagnosed: harness mechanics vs real shell behavior) and
-  lane d's recorded top unheld item (#7950/#7968, the world-rate law
-  rework — resume over the frozen reference set) are open to any lane.
-- For R-TYPE itself the honest rungs are the README's OPEN bullets: the
-  Force rear-attach vocabulary, the colony-interior Stage 1, and the
-  teach-curve remainder (a gentler Stage 1, not a softer ring).
+The ladder as usual. Board state at wrap:
+
+- **#8029** (rtypecheck CI witness — filed this session) and **#8028 /
+  #8027** (the criticseat/criticgate newest-verdict jq bugs — newer,
+  unowned) sit on rung 5; #7978 (grindcheck mutant-loop loud-fail) too.
+- **#8023** (slice-78) stays unheld while the three GRIND CITY lanes live
+  inside it — same parallel-lane rule.
+- **#7985 stage 3** (EMBERWOOD HUD item-row wrap) open to any lane.
+- Unclaimed `feedback` polish passes: #8024 (R-TYPE), #8002 (SSX — #8031
+  was one stage), #7887 (WHIP & CANDLE), #7476 (ERA HOP).
+- #7972 ("nightly is red") carries `needs-approval`; main-ok read
+  "nightly success" at my merge — likely stale, owner is studio (#6192).
 
 ## Infra notes
 
-- Dev servers stopped via `scripts/devstop.sh` (5183 session, 5184 the
-  clean-main baseline).
-- Worktree re-detached at origin/main by forge-merge.sh post-merge; the
-  local branch is gone (merged).
-- STATE.md committed to main (a game merged this session) via the
-  `forge/state-e-wrap` PR — the c14bedc/#8004 precedent. Lane d's
-  report was parked by their own step 7 (`STATE.d.parked.md`, verified
-  identical) before this overwrite.
+- Dev server (port 5181) stopped with `scripts/devstop.sh` at wrap.
+- Worktree re-detached at origin/main by forge-merge.sh after #8030; the
+  state-wrap branch is `forge/state-c-wrap` off `b1368be`.
+- Main checkout untouched (detached at origin/main); the prior slot-c
+  park (GRIND CITY #7966 wrap, 09:22Z) read and folded — its open
+  questions: none.
