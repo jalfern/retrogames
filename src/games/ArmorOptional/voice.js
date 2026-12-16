@@ -43,6 +43,23 @@ export const HUSK_FALL = [
     'THE HUSK DREAMS OF NOTHING',
 ]
 
+// The two peaks that had no words of their own (#8142): the gate sealing
+// behind the knight, and the stage held. Both are SIR ORRIC's registers —
+// he is the one who walks through the seal and the one who holds the stage.
+export const ORRIC_SEAL = [
+    'THE GATE SEALS BEHIND ME',
+    'NO ROAD BACK NOW',
+    'THE YARD IS ALL WORLD',
+    'STONE SHUTS ON STONE',
+]
+
+export const ORRIC_HOLD = [
+    'THE RAMPART HOLDS',
+    'THE WATCH GOES ON',
+    'ANOTHER STONE SAFE',
+    'THE NIGHT IS MINE',
+]
+
 // The deterministic advance: a counter picks the line, never chance.
 // Negative counts wrap the same way the act banners' math does.
 export function cycle(table, n) {
