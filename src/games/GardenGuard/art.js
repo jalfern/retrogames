@@ -421,10 +421,55 @@ export function drawClearCeremony(ctx, g) {
 // (ARCADE at y 12-38, FEEDBACK at y 44-70, each ~95px wide) owns the corner,
 // and a 4:3-ish pane insets the canvas to within a few pixels of that edge.
 export function drawTray(ctx, g, hover, shake) {
-    // wooden board
-    const grd = ctx.createLinearGradient(0, 0, 0, TRAY_H)
-    grd.addColorStop(0, C.trayWoodHi); grd.addColorStop(1, C.trayWood)
-    ctx.fillStyle = grd; ctx.fillRect(0, 0, W, TRAY_H)
+    // #8048 gap 3 (ART.md bar 3): the tray band was a flat brown fill while the
+    // cards it holds carried all the detail. It is now a boarded shelf — three
+    // planks with seam bevels, grain streaks, knots and end nails — so the frame
+    // matches the portraits inside it. Deterministic (rnd), art-only, sim untouched.
+    const PLANKS = [0, 35, 70]
+    for (let p = 0; p < PLANKS.length; p++) {
+        const top = PLANKS[p], bot = (p + 1 < PLANKS.length ? PLANKS[p + 1] : TRAY_H - 4)
+        const j = Math.round((rnd(p, 7) - 0.5) * 10)
+        const grd = ctx.createLinearGradient(0, top, 0, bot)
+        grd.addColorStop(0, shade(C.trayWoodHi, j))
+        grd.addColorStop(1, shade(C.trayWood, j))
+        ctx.fillStyle = grd; ctx.fillRect(0, top, W, bot - top)
+        // seam bevel: dark gap where the plank meets the one above, light catch below
+        if (p > 0) {
+            ctx.fillStyle = 'rgba(43,29,18,0.5)'; ctx.fillRect(0, top, W, 2)
+            ctx.fillStyle = 'rgba(255,232,190,0.10)'; ctx.fillRect(0, top + 2, W, 1)
+        }
+        // grain: wavy streaks across the plank, dark/light alternating, deterministic
+        for (let k = 0; k < 3; k++) {
+            const gy = top + 7 + rnd(p, k) * (bot - top - 14)
+            ctx.strokeStyle = (p + k) % 2 === 0 ? 'rgba(58,38,20,0.35)' : 'rgba(255,220,170,0.10)'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            let gx = rnd(k, p) * 60 - 30
+            ctx.moveTo(gx, gy)
+            for (let s = 1; s <= 8; s++) {
+                gx += (W + 60) / 8
+                ctx.lineTo(gx, gy + Math.sin(s * 1.7 + rnd(p, k) * 6) * 1.6)
+            }
+            ctx.stroke()
+        }
+        // knot: a ring where a branch used to be (kept clear of the site-chrome
+        // corner like every other tray element, #1832)
+        const kx = 150 + rnd(p, 21) * (W - 210), ky = top + 10 + rnd(p, 33) * (bot - top - 20)
+        ctx.strokeStyle = 'rgba(58,38,20,0.4)'; ctx.lineWidth = 1.5
+        ctx.beginPath(); ctx.ellipse(kx, ky, 5, 3, 0, 0, 7); ctx.stroke()
+        ctx.fillStyle = 'rgba(43,29,18,0.35)'
+        ctx.beginPath(); ctx.ellipse(kx, ky, 2, 1.2, 0, 0, 7); ctx.fill()
+        // fastener nails: dark head + light catch, the same language as the
+        // cottage plates. The left end of the band sits under the site chrome,
+        // so the visible fastener points are x=126 (clear of it, #1832) and the
+        // right end.
+        for (const nx of [126, W - 10]) {
+            ctx.fillStyle = 'rgba(30,20,12,0.8)'; ctx.beginPath(); ctx.arc(nx, top + (bot - top) / 2, 2, 0, 7); ctx.fill()
+            ctx.fillStyle = 'rgba(255,232,190,0.25)'; ctx.beginPath(); ctx.arc(nx - 0.7, top + (bot - top) / 2 - 0.7, 0.8, 0, 7); ctx.fill()
+        }
+    }
+    // top light catch + the shelf lip at the bottom
+    ctx.fillStyle = 'rgba(255,232,190,0.12)'; ctx.fillRect(0, 0, W, 2)
     ctx.fillStyle = C.trayWoodDark; ctx.fillRect(0, TRAY_H - 4, W, 4)
     // acorn purse (inset so the site's top-left chrome never covers it)
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(ctx, 128, 14, 78, 76, 10); ctx.fill()
