@@ -919,7 +919,7 @@ const MystGame = () => {
         getState: () => [`node ${gs.node} turn ${gs.turn}`, `pages held ${Object.keys(gs.pages).length} · red ${gs.placed.red} blue ${gs.placed.blue}`, gs.message.slice(0, 80)],
         actions: [
           { label: 'PROGNOSIS', run: () => { const w = runSolver(); return w.ending === 'atrus' ? 'puzzles still winnable from scratch' : 'NOT winnable' } },
-          { label: 'all pages', run: () => { AGE_LIST.forEach((a) => { gs.pages[`red:${a}`] = true; gs.pages[`blue:${a}`] = true }); return 'eight pages in hand' } },
+          { label: 'pages home', run: () => { AGE_LIST.forEach((a) => { gs.flags[`pageRed_${a}`] = true; gs.flags[`pageBlue_${a}`] = true }); gs.pages = {}; gs.placed.red = AGE_LIST.length; gs.placed.blue = AGE_LIST.length; return 'all eight pages rest in the books' } },
           { label: 'goto library', run: () => { gs.node = 'library'; gotoNode('library'); aim(); hudStamp = -1; return 'library' } },
           { label: 'white page', run: () => { gs.flags.whitePage = true; return 'the white page appears' } },
         ],
@@ -927,9 +927,11 @@ const MystGame = () => {
     }
 
     // #1473: production-safe feedback state (seed for replay), every build.
-    // Score is journal pages gathered; the notebook keeps the seed across visits.
+    // Score is pages returned to the books (#7967: a hand carries one page at
+    // a time, so holding is not progress — returning is); the notebook keeps
+    // the seed across visits.
     exposeFeedbackState(() => ({
-      tick: playTick, score: Object.keys(gs.pages).length, done: !!gs.ending,
+      tick: playTick, score: gs.placed.red + gs.placed.blue, done: !!gs.ending,
       seed: gs.seed, node: gs.node,
     }))
 

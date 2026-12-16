@@ -351,6 +351,16 @@ function act(s, spot, ev) {
     }
     case 'takePage': {
       if (has(s, spot.gone)) return { state: s, events: [] }
+      // #7967 — Cyan's carry rule: one page at a time. A full hand refuses
+      // the next page — it stays pinned where it is, and the message says
+      // so. Pages leave a hand only by riding home to the book that wants
+      // them; `s.pages` holds only HELD pages (placement deletes them), so
+      // this check is exact.
+      if (Object.keys(s.pages).length > 0) {
+        s.message = 'Your hands are full — a page rides to its book one at a time. Return what you carry before you lift another.'
+        ev.push('blocked')
+        break
+      }
       s.flags[spot.gone] = true; s.pages[spot.page] = true
       s.message = `A ${spot.page.startsWith('red') ? 'RED' : 'BLUE'} page from ${spot.page.split(':')[1]} — it belongs in a book upstairs.`
       ev.push('takePage'); break
@@ -616,6 +626,10 @@ export function currentSpots(st) {
 // Deterministic solve order used by the harness and the attract autopilot.
 // Codes come from the live save (#1005): the script solves whatever island
 // the seed stamped, not the one from some other save's walkthrough.
+// #7967 — the carry rule shapes the route: a page rides to its book one at a
+// time, and book clicks resolve on the library, so every take now round-trips
+// — take, fly home, place, fly back out. Channelwood runs its flood and
+// star-wheel BEFORE the first take, because both of its exits need wheelOpen.
 export function solveScript(codes) {
   if (!codes) throw new Error('solveScript needs the save codes (state.codes)')
   const S = (t, extra = {}) => ({ t, ...extra })
@@ -637,7 +651,14 @@ export function solveScript(codes) {
     S('move', { id: 'towerDoor' }), S('move', { id: 'towerClimb' }),
     S('click', { id: 'mechanicalBook' }),
     S('click', { id: 'matchbook' }),
+    // MECHANICAL — the blue page first: lift it with an empty hand, ride home,
+    // set it in the blue book, and climb back out for the red one.
     S('click', { id: 'pageMechanicalBlue' }),
+    S('move', { id: 'retMechanical' }),
+    S('click', { id: 'blueBook' }),
+    S('move', { id: 'outLibrary' }),
+    S('move', { id: 'towerDoor' }), S('move', { id: 'towerClimb' }),
+    S('click', { id: 'mechanicalBook' }),
     S('move', { id: 'toTowerWalk' }),
     S('toggle', { i: 0 }), S('toggle', { i: 3 }),
     S('click', { id: 'mechCall' }),
@@ -651,9 +672,21 @@ export function solveScript(codes) {
     S('click', { id: 'stepPlateE' }), S('click', { id: 'mechLatch' }), S('click', { id: 'stepPlateE' }),
     S('move', { id: 'exitRoom' }),
     S('click', { id: 'cageBoardTop' }), S('click', { id: 'cageDescend' }), S('click', { id: 'cageOut' }),
+    // the red page rides home the same way: the cage lands, the panel flies.
     S('move', { id: 'retMechanical' }),
+    S('click', { id: 'redBook' }),
+    // SELENITIC — burn the book and take the red page; the fireplace is
+    // burned now, so every later flight home is one click.
     S('click', { id: 'fireplace' }), S('click', { id: 'fireplace' }),
-    S('click', { id: 'pageSeleniticRed' }), S('click', { id: 'pageSeleniticBlue' }),
+    S('click', { id: 'pageSeleniticRed' }),
+    S('move', { id: 'retSelenitic' }),
+    S('click', { id: 'redBook' }),
+    S('click', { id: 'fireplace' }),
+    S('click', { id: 'pageSeleniticBlue' }),
+    S('move', { id: 'retSelenitic' }),
+    S('click', { id: 'blueBook' }),
+    S('click', { id: 'fireplace' }),
+    // the sphere, the sounding path, the throne, the gear — one walk.
     S('click', { id: 'sphere' }), S('dial', { pad: 'sphere', i: 0, step: codes.sphere[0] }), S('dial', { pad: 'sphere', i: 1, step: codes.sphere[1] }), S('dial', { pad: 'sphere', i: 2, step: codes.sphere[2] }), S('dial', { pad: 'sphere', i: 3, step: codes.sphere[3] }), S('closePanel'),
     S('move', { id: 'toSelSound' }),
     ...[0, 1, 2, 3, 4, 5].map((i) => S('click', { id: `stone${i}` })),
@@ -665,13 +698,13 @@ export function solveScript(codes) {
     S('move', { id: 'downGate' }), S('move', { id: 'backThrone' }), S('move', { id: 'backSelSound' }), S('move', { id: 'backSel' }),
     S('move', { id: 'retSelenitic' }),
     S('click', { id: 'ladderDown' }),
+    // CAVE — the star panel opens Channelwood; the flood and the wheel run
+    // before the first take, because both doors home need wheelOpen.
     S('click', { id: 'starPanel' }), ...codes.star.map((v, i) => S('dial', { pad: 'star', i, step: v })), S('closePanel'),
     S('move', { id: 'channelwoodDoor' }),
     S('move', { id: 'toChanChannels' }),
-    S('click', { id: 'pageChannelwoodBlue' }),
     S('click', { id: 'chanFlood' }),
     S('move', { id: 'boardRaft' }),
-    S('click', { id: 'pageChannelwoodRed' }),
     ...Array.from({ length: WHEEL_BITE }, () => S('click', { id: 'wheelTurn' })),
     S('click', { id: 'gearChan' }),
     S('move', { id: 'toChanObs' }),
@@ -679,7 +712,20 @@ export function solveScript(codes) {
     S('move', { id: 'retWheel' }),
     S('click', { id: 'starWheel' }),
     ...codes.wheel.map((v, i) => S('dial', { pad: 'wheel', i, v })),
-    S('move', { id: 'hubBook' }), S('move', { id: 'ladderUp' }),
+    S('closePanel'),
+    S('click', { id: 'pageChannelwoodRed' }),
+    S('move', { id: 'hubBook' }),
+    S('move', { id: 'ladderUp' }),
+    S('click', { id: 'redBook' }),
+    S('move', { id: 'ladderDown' }),
+    S('move', { id: 'channelwoodDoor' }),
+    S('move', { id: 'toChanChannels' }),
+    S('click', { id: 'pageChannelwoodBlue' }),
+    S('move', { id: 'retChanChannels' }),
+    S('move', { id: 'retChannelwood' }),
+    S('move', { id: 'ladderUp' }),
+    S('click', { id: 'blueBook' }),
+    // CABIN / SHIP — the safe, the ridge note, both pages, both books.
     S('move', { id: 'outLibrary' }), S('move', { id: 'cabinDoor' }),
     S('click', { id: 'cabinShelf' }), S('click', { id: 'safe' }),
     ...codes.safe.split('').map((v, i) => S('dial', { pad: 'safe', i, step: Number(v) })),
@@ -689,9 +735,14 @@ export function solveScript(codes) {
     S('click', { id: 'observatory' }),
     S('move', { id: 'retStoneObs' }),
     S('move', { id: 'retStoneDeck' }),
-    S('click', { id: 'pageStoneshipRed' }), S('click', { id: 'pageStoneshipBlue' }),
+    S('click', { id: 'pageStoneshipRed' }),
     S('move', { id: 'retStoneship' }),
-    S('click', { id: 'redBook' }), S('click', { id: 'blueBook' }),
+    S('click', { id: 'redBook' }),
+    S('move', { id: 'outLibrary' }), S('move', { id: 'cabinDoor' }),
+    S('click', { id: 'safe' }),
+    S('click', { id: 'pageStoneshipBlue' }),
+    S('move', { id: 'retStoneship' }),
+    S('click', { id: 'blueBook' }),
     S('click', { id: 'pedestal' }),
   ]
 }
