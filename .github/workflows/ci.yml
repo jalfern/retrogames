@@ -240,8 +240,11 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run watchphonecheck
         if: contains(fromJSON(env.KEYS), 'core') || contains(fromJSON(env.KEYS), 'watchui')
+      # #7915: watch-pill chrome can regress from src/games/** edits (watchui
+      # scope) — gate like watchphonecheck (#3109) above. Main itself stays
+      # covered by the nightly CORE table (checks.mjs) either way.
       - run: node scripts/lib/quarantine.mjs skip watchpillcheck || npm run watchpillcheck
-        if: contains(fromJSON(env.KEYS), 'core')
+        if: contains(fromJSON(env.KEYS), 'core') || contains(fromJSON(env.KEYS), 'watchui')
       - run: npm run feedbackcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run feedbackreplay
