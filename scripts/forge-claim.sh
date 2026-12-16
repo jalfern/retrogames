@@ -84,6 +84,17 @@ if [ "$who" = "$slot" ] && [ "$age" -lt 90 ]; then
   exit 0
 fi
 
+# #7893: one gap, one issue — refuse a claim whose `gap: <dir>#<index>` id an
+# open sibling issue already owns (2026-12-15: #7869 vs #7871, PR #7891 burned).
+# Fail-open: no gap id or a gh error passes the claim through.
+GAPDUP_RC=0
+GAPDUP=$(node "$(dirname "$0")/lib/gapdedup.mjs" "$n" 2>&1) || GAPDUP_RC=$?
+if [ -n "$GAPDUP" ]; then echo "$GAPDUP"; fi
+if [ "$GAPDUP_RC" -eq 1 ]; then
+  echo "forge-claim: refusing #$n — a sibling open issue owns this gap. Pick another item." >&2
+  exit 1
+fi
+
 note=""
 [ -n "$who" ] && note=" (last claim was $who's; no live comment for ${age} min)"
 body="FORGE ($slot): claimed $(date -u +%Y-%m-%dT%H:%MZ)$note — plan: $plan"

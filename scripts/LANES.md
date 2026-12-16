@@ -184,7 +184,9 @@ Then the rungs, in order:
    issue first** (`gh issue create` with `game-queue` + `lane:games`
    for a forge slot, `feedback` + `lane:qa` for a QA node, title
    `POLISH — <GAME>: <gap summary>` or `QA — <GAME>: <gap summary>`, body
-   quoting the gap so it owns it, so it shows on the board and in the shift
+   quoting the gap so it owns it — and carrying a standalone
+   `gap: <dir>#<index>` line with the picker's own `dir` + `index` (the
+   mechanical gap id, #7893) — so it shows on the board and in the shift
    report), **then claim it the normal way** and build it as one stage: it is
    game code, so it counts for AGENTS.md rule 4. A QA node the warden kicked
    with a dry feedback queue runs `node scripts/idle-kick.mjs qa` — it answers
@@ -194,6 +196,13 @@ Then the rungs, in order:
    answers `NONE` with a `DRY-SETTLED: <games>` line first when Jon's settled/
    paused list (#7248) is what declined the stage — the warden's pulse then
    says so instead of reading as a dead shelf.
+
+   **One gap, one issue (#7893).** Before `gh issue create`, run
+   `node scripts/lib/gapdedup.mjs --game <dir> --index <index>` with the
+   picker's own `dir` + `index`: exit 1 prints the sibling issue that already
+   owns the same mechanical `gap:` id — link it instead of filing, or take the
+   next gap. The claim scripts refuse a duplicate `gap:` id as a backstop.
+   An issue with no `gap:` line is never refused (fail-open by design).
 
    **NEVER RUN DRY (#1571) — the last rung.** Since #7131 the bottom `bug`
    rung sits between the normal ladder and this stage: a never-dry-kicked
