@@ -96,9 +96,13 @@ if (!sq) allow() // no squad: the whole queue is yours, as today
 // fails open (ALLOW) rather than stranding the lane.
 try {
     // --paginate + --jq emits one count per page — sum them.
+    // #7991: the issues API returns PULL REQUESTS in the same list — a squad
+    // label on an open PR (work in flight on a pushed branch) is not a free
+    // squad ISSUE, and counting it fenced lanes off warden-kicked items while
+    // the shelf held nothing claimable. select(.pull_request == null) first.
     const pages = gh(['api', '--paginate',
         `repos/${flag('repo', 'jalfern/retrogames')}/issues?state=open&labels=squad%3A${encodeURIComponent(sq.game)}&per_page=100`,
-        '--jq', '[.[] | select((.labels | map(.name) | contains(["building"]) | not) and (.labels | map(.name) | contains(["building-qa"]) | not))] | length'])
+        '--jq', '[.[] | select(.pull_request == null) | select((.labels | map(.name) | contains(["building"]) | not) and (.labels | map(.name) | contains(["building-qa"]) | not))] | length'])
     const shelf = pages.split('\n').map((s) => Number(s.trim())).filter(Number.isFinite)
         .reduce((a, b) => a + b, 0)
     if (shelf > 0) {
