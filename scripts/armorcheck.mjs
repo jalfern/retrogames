@@ -577,6 +577,15 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('bell: the gift falls and settles on its own platform',
         settled > 0 && gs.icons.length === 1 && Math.abs(gs.icons[0].y - 148) < 0.001,
         `settled at ${settled}, y=${gs.icons.length ? gs.icons[0].y : 'gone'}`)
+    // the settle speaks (#8142 item 4): the iconland fx rides the gift's own
+    // type and the platform's exact height — the drop's last beat, and the
+    // reason the quiet settle is now a beat of its own
+    const landFx = gs.fx.find((f) => f.t === 'iconland')
+    r.check('bell: the settle speaks — iconland rides the gift type at the settle height',
+        !!landFx && landFx.type === gs.icons[0].type &&
+        Math.abs(landFx.y - gs.icons[0].y) < 0.001 &&
+        Math.abs(landFx.y - 148) < 0.001,
+        landFx ? `type=${landFx.type} y=${landFx.y}` : 'no iconland fx')
     // walk into it: the grab takes the gift (seed 1's first bell is the shield)
     const type = gs.icons[0].type
     for (let t = 0; t < 40 && gs.icons.length; t++) step(gs, { right: true })
