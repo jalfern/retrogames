@@ -32,7 +32,7 @@
 // (WP_AIR leg 0: 4.6 → 4.8 — the stall feed moved the lane's quantization and the
 // old aim rides a dead pop): the rise reads 1.32 m, solo, inside the band.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, lineWindow, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -25955,7 +25955,7 @@ const WORDS62 = {
     if (MUT === 'steelwobble') simSrc217 = simSrc217.replace('export const STEEL_WOBBLE = { coping: 0.8, rail: 1, deck: 1.25 }', 'export const STEEL_WOBBLE = { coping: 1, rail: 1, deck: 1 }')
     if (MUT === 'endpop') simSrc217 = simSrc217.replace('s.air = true; s.vy = 1.2', 's.air = true; s.vy = 1.2 * steelPop(r)')
     if (MUT === 'linelost') simSrc217 = simSrc217.replace("if (s.railLineN >= 1) { say(s, 'LINE LOST'); ev(s, 'linelost') }", '')
-    if (MUT === 'linewindow') simSrc217 = simSrc217.replace('lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,', 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 ? 1 : 0,')
+    if (MUT === 'linewindow') simSrc217 = simSrc217.replace('lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= lineWindow(s.rig) ? 1 : 0,', 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 ? 1 : 0,')
     if (MUT === 'linewire') cabSrc217 = cabSrc217.replace('const lineTxt = st.lineLive && st.lineN >= 1', 'const lineTxt = false')
     if (MUT === 'seatmute') cabSrc217 = cabSrc217.replace('if (!orbit && latchBeat > 0) camera.position.y -= latchBeat * 0.045', '')
     // The driven rigs below run the MUTATED module when a plant fired (the
@@ -25993,7 +25993,7 @@ const WORDS62 = {
         })()
         && count217(simSrc217, 's.lastRail = -1; s.lastRailT = 0; s.railLineN = 0') === 2
         && count217(simSrc217, 'lineN: s.railLineN || 0,') === 1
-        && count217(simSrc217, 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,') === 1
+        && count217(simSrc217, 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= lineWindow(s.rig) ? 1 : 0,') === 1
         && STEEL_WOBBLE.coping < STEEL_WOBBLE.rail && STEEL_WOBBLE.rail < STEEL_WOBBLE.deck
         && STEEL_POP.deck < STEEL_POP.rail && STEEL_POP.rail < STEEL_POP.coping
         && STEEL_WOBBLE.rail === 1 && STEEL_POP.rail === 1
@@ -26221,9 +26221,9 @@ const WORDS62 = {
         'data:text/javascript;base64,' + Buffer.from(rdSrc70).toString('base64'))
     const cnt70 = (hay, needle) => hay.split(needle).length - 1
 
-    // L1 — the roster: five stances, one trade each, no dominance.
-    ok('#7970 the roster is five stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 } and (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
-        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot'
+    // L1 — the roster: six stances, one trade each, no dominance.
+    ok('#7970 the roster is six stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 } and (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker'
         && RID70.defaultRider === 'local'
         && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
         && (() => {
@@ -26292,7 +26292,7 @@ const WORDS62 = {
     const rdRaw80 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
     const rig80 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
 
-    ok('#8097 the sig is ONE conditional key — applyRider grows `ladderMax` ONLY for a rider whose sig carries manualMax (THE PIVOT: sig.manualMax 1080 → rig.ladderMax 1080), and the four flat personas\' rigs carry NO such key at all (`\'ladderMax\' in out === false`) — the byte-identity argument: the four existing outputs are untouched, so every #7970 law, every old pack and the barefoot plaza read the rig they always did. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
+    ok('#8097 the sig is ONE conditional key — applyRider grows `ladderMax` ONLY for a rider whose sig carries manualMax (THE PIVOT: sig.manualMax 1080 → rig.ladderMax 1080), and every other rider on the roster — the four flat personas plus THE LINKER (#8220, whose sig is railWindow, not manualMax) — carries NO such key at all (`\'ladderMax\' in out === false`) — the byte-identity argument: every existing output is untouched, so every #7970 law, every old pack and the barefoot plaza read the rig they always did. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
         RIDERS_MOD.RIDERS.find((r) => r.id === 'pivot')?.sig?.manualMax === 1080
         && RIDERS_MOD.applyRider(rig80, 'pivot').ladderMax === 1080
         && RIDERS_MOD.RIDER_IDS.filter((id) => id !== 'pivot')
@@ -26319,6 +26319,52 @@ const WORDS62 = {
             return a.rig.ladderMax === 1080 && !('ladderMax' in b.rig) && !('ladderMax' in c.rig)
         })()
         && !Object.keys(makeGame(3, 'run')).includes('ladderMax')
+        && RUN_V === 12)
+}
+
+// ── THE LINKER's sig (#8220) — the roster's second verb: the rail line's own
+// reach. The sig rides ONE conditional key (railWindow) through applyRider, so
+// the five other personas' rigs stay byte-identical (no new key); applyRig
+// copies it into s.rig only when it rides; lineWindow is the junk-safe read at
+// the sim's TWO window sites — the link law and the lineLive presentation wire
+// (read = commit: the chip never goes quiet on a link the sim would still pay)
+// — anything that is not a finite number ABOVE the standard 1.5 s reads 1.5,
+// so old packs (no such key), junk rigs and the five flat/ceiling personas all
+// resume the standard window. ──
+{
+    const rdRaw82 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
+    const simRaw82 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const rig82 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
+
+    ok('#8220 the sig is the line\'s reach — applyRider grows `railWindow` ONLY for a rider whose sig carries it (THE LINKER: sig.railWindow 2.5 → rig.railWindow 2.5), and the five other personas\' rigs carry NO such key at all (`\'railWindow\' in out === false`) — the byte-identity argument holds for the second sig key exactly as #8097 proved it for the first. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
+        RIDERS_MOD.RIDERS.find((r) => r.id === 'linker')?.sig?.railWindow === 2.5
+        && RIDERS_MOD.applyRider(rig82, 'linker').railWindow === 2.5
+        && RIDERS_MOD.RIDER_IDS.filter((id) => id !== 'linker')
+            .every((id) => !('railWindow' in RIDERS_MOD.applyRider(rig82, id)))
+        && /if \(Number\.isFinite\(r\.sig\?\.railWindow\) && r\.sig\.railWindow > 0\) out\.railWindow = r\.sig\.railWindow/.test(rdRaw82))
+
+    ok('#8220 lineWindow is the junk-safe reach — the sim\'s window sites read it: a finite railWindow ABOVE the standard raises it (2.5 → 2.5); everything else reads the standard — the standard itself (1.5), a LOWER sig (1.0 → 1.5: the sig widens the reach, never narrows it), junk (NaN, a string, missing key, null, undefined) all → 1.5. A rig that never heard of the key resumes the standard line, which is what makes old packs and the five other personas resume byte-identically',
+        lineWindow({ railWindow: 2.5 }) === 2.5
+        && lineWindow({ railWindow: 4 }) === 4
+        && lineWindow({ railWindow: 1.5 }) === 1.5
+        && lineWindow({ railWindow: 1.0 }) === 1.5
+        && lineWindow({ railWindow: NaN }) === 1.5
+        && lineWindow({ railWindow: 'yes' }) === 1.5
+        && lineWindow({}) === 1.5
+        && lineWindow(null) === 1.5
+        && lineWindow(undefined) === 1.5
+        && RAIL_LINE_WINDOW === 1.5)
+
+    ok('#8220 the reach rides into the sim through applyRig — applyRig copies railWindow into s.rig ONLY when the rig carries a finite positive one: THE LINKER\'s rig lands at 2.5, THE LOCAL\'s rig has no such key (so stateOf\'s rig spread carries nothing new and the hash laws for the other five never moved), and a junk railWindow (\'yes\') on an otherwise full rig is refused. The sim adds NO top-level field for it — makeGame\'s shape is exactly the validRun schema it always was — and BOTH window sites read the helper: the link law and the lineLive wire (read = commit)',
+        (() => {
+            const a = makeGame(11, 'run'); applyRig(a, RIDERS_MOD.applyRider(rig82, 'linker'))
+            const b = makeGame(11, 'run'); applyRig(b, RIDERS_MOD.applyRider(rig82, 'local'))
+            const c = makeGame(11, 'run'); applyRig(c, { pop: 1, roll: 1, land: 1, save: 1, railWindow: 'yes' })
+            return a.rig.railWindow === 2.5 && !('railWindow' in b.rig) && !('railWindow' in c.rig)
+        })()
+        && !Object.keys(makeGame(3, 'run')).includes('railWindow')
+        && /s\.lastRail !== ri && s\.lastRailT <= lineWindow\(s\.rig\)/.test(simRaw82)
+        && /s\.lastRailT <= lineWindow\(s\.rig\) \? 1 : 0/.test(simRaw82)
         && RUN_V === 12)
 }
 

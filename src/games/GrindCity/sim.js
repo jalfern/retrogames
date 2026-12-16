@@ -185,6 +185,11 @@ export function applyRig(s, rig) {
     const unit = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
     s.rig = { pop: unit(rig?.pop), roll: unit(rig?.roll), save: rig?.save > 0 ? 1 : 0, land: unit(rig?.land) }
     if (Number.isFinite(rig?.ladderMax) && rig.ladderMax > 0) s.rig.ladderMax = rig.ladderMax
+    // #8220: THE LINKER's sig rides through the same way — `railWindow` only
+    // when the rig carries a finite positive one, so the flat personas' rigs
+    // stay byte-identical (no new key) and the sim's line-window reads go back
+    // through lineWindow (junk-safe to the standard 1.5 s).
+    if (Number.isFinite(rig?.railWindow) && rig.railWindow > 0) s.rig.railWindow = rig.railWindow
     s.saveLeft = s.rig.save
     s.saveCnt = 0
     s.saveBank = 0
@@ -343,6 +348,16 @@ export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
 // paces the shortest pop (~0.4 s), so 1.5 s is reach, not slack.
 export const RAIL_LINE_PTS = 250
 export const RAIL_LINE_WINDOW = 1.5
+// #8220 — THE LINKER's sig is the line's own reach: a finite `railWindow` on
+// the rig ABOVE the standard raises it (2.5 → 2.5); everything else reads the
+// standard — the standard itself, a LOWER sig (1.0 → 1.5: the sig widens the
+// reach, never narrows it), junk (NaN, a string, missing key, null, undefined)
+// all → 1.5. Same junk-safe ceiling shape as ladderCap (#8097): a rig that
+// never heard of the key resumes the standard window, which is what makes old
+// packs and the five other personas resume byte-identically. The reach is
+// REACH, not a gift — it grants no points and no speed, it only decides how
+// long the steel-to-steel link stays catchable.
+export const lineWindow = (rig) => (Number.isFinite(rig?.railWindow) && rig.railWindow > RAIL_LINE_WINDOW ? rig.railWindow : RAIL_LINE_WINDOW)
 // #3941 TRIPLE LINE (Jon's #6841 DEPTH: "reasons to seek the next one") — the
 // line ESCALATES: the second steel pays RAIL_LINE as before; every steel after
 // it (a third, a fourth — the line keeps growing, ledge→link→ledge is a real
@@ -1413,7 +1428,7 @@ function tryLatch(s, down) {
         // retire it, a same-rail re-latch is not a line). The paid value is
         // what addTrick returned — stance ×1.25 and spell ×2 ride it, and the
         // banner can't over-promise (read = commit, #3233).
-        if (s.lastRail >= 0 && s.lastRail !== ri && s.lastRailT <= RAIL_LINE_WINDOW) {
+        if (s.lastRail >= 0 && s.lastRail !== ri && s.lastRailT <= lineWindow(s.rig)) {
             // #3941 TRIPLE LINE — the count advances on the PAID link: the
             // second steel pays RAIL_LINE exactly as before; every steel after
             // it pays TRIPLE_LINE (double), the line's own escalation.
@@ -2091,7 +2106,11 @@ export function stateOf(s) {
         // stateOf's JSON — the determinism laws re-hash both sides in-version;
         // RUN_V and the replay wire stay frozen.)
         lineN: s.railLineN || 0,
-        lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,
+        // #8220 — the chip's window reads the rig's OWN reach (lineWindow), so
+        // under THE LINKER the line stays named for the whole 2.5 s it is still
+        // catchable: read = commit, the readout never goes quiet on a link the
+        // sim would still pay.
+        lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= lineWindow(s.rig) ? 1 : 0,
         // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.
