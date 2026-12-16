@@ -195,52 +195,47 @@ export function bertSprite(frame, facing) {
         const sole = shade(PAL.bertFoot, 0.62)  // shaded foot sole
         const { fy, bh, splay } = BERT_GEO[f]
         const bt = fy - bh
-        // ink silhouette: one dark row around the whole body so the bird reads
-        // as a shape against any cube colour (the flat single-tone body used to
-        // melt into the background). Every rect below stays at its pinned spot.
-        px(g, 1 - splay, bt - 1, 16 + 2 * splay, bh + 2, ink)
-        // neck: only when the compressed body drops below the head; dark so it
-        // recedes behind the crown
-        if (bt > 8) px(g, 7, 8, 4, bt - 8, d)
-        // body
-        px(g, 3, bt, 12, bh - 2, b)
-        px(g, 2 - splay, bt + 2, 14 + splay * 2, bh - 2, b)
-        // lit crown + dark belly: a three-tone body instead of one flat orange
-        px(g, 3, bt, 12, 2, lit)
-        px(g, 3, fy - 2, 12, 2, d)
-        // eye stalks: shaded on the outer side so they read as stalks, not antennae
-        px(g, 5, 4, 3, 5, b)
-        px(g, 10, 4, 3, 5, b)
-        px(g, 5, 4, 1, 5, d)
-        px(g, 12, 4, 1, 5, d)
-        // little arms
-        px(g, 1 - splay, fy - 6, 2, 3, d)
-        px(g, 15 + splay, fy - 6, 2, 3, d)
+        // ONE rounded orange mass, head fused to body: the 1982 hopper is a
+        // single blob, not a crown-on-a-stalk. Row spans: narrow crown, full
+        // waist, tapered haunches over the feet.
+        const span = (r) => (r === 0 ? [4, 13] : r < bh - 3 ? [2, 15] : [3, 14])
+        // ink silhouette: a 1px dark ring around the mass so the bird reads as
+        // a shape against any cube colour (the flat single-tone body used to
+        // melt into the background)
+        px(g, 3, bt - 1, 12, 1, ink)
+        for (let r = 0; r < bh; r++) {
+            const [x0, x1] = span(r)
+            px(g, x0 - 1, bt + r, x1 - x0 + 3, 1, ink)
+        }
+        px(g, 2, bt + bh, 14, 1, ink)
+        // body: three tones instead of one flat orange — lit crown, waist,
+        // dark haunches; no neck, no mask band
+        for (let r = 0; r < bh; r++) {
+            const [x0, x1] = span(r)
+            px(g, x0, bt + r, x1 - x0 + 1, 1, r < 2 ? lit : r >= bh - 2 ? d : b)
+        }
+        // stubby side arms, dark so they sit outside the ink ring's waist
+        px(g, 0, bt + 4, 2, 3, d)
+        px(g, 16, bt + 4, 2, 3, d)
         // big hind feet (splayed outward in the squash frames), shaded sole on
         // every frame — the old fy+2 detail clipped away on the grounded frames
         px(g, 1 - splay, fy, 6, 3, PAL.bertFoot)
         px(g, 11 + splay, fy, 6, 3, PAL.bertFoot)
         px(g, 1 - splay, fy + 1, 6, 2, sole)
         px(g, 11 + splay, fy + 1, 6, 2, sole)
-        // long beak (faces `facing`: 1 right, -1 left) in foot-yellow with an
-        // ink mouth line — the old orange snout read as a second body blob
-        const fx = facing > 0 ? 13 : -1
-        px(g, fx < 0 ? 1 : 14, fy - 8, 4, 3, PAL.bertFoot)
-        px(g, fx < 0 ? 0 : 16, fy - 7, 2, 2, PAL.bertFoot)
-        px(g, fx < 0 ? 0 : 14, fy - 7, fx < 0 ? 5 : 4, 1, ink)
-        // eyes on the stalks: ink socket frames drawn over the stalk tops, so
-        // each white sits IN a socket with a 1px ink line under it
-        px(g, 3, 0, 6, 6, ink)
-        px(g, 9, 0, 6, 6, ink)
-        px(g, 4, 1, 4, 4, '#f8f8f8')
-        px(g, 10, 1, 4, 4, '#f8f8f8')
+        // the two huge adjacent eyes sit DIRECTLY on the mass (no stalks, no
+        // socket band); pupils shift a pixel with `facing` so the gaze reads
+        px(g, 3, bt + 1, 5, 4, '#f8f8f8')
+        px(g, 10, bt + 1, 5, 4, '#f8f8f8')
         if (f === 6) {
-            px(g, 5, 2, 2, 1, '#101010'); px(g, 4, 2, 1, 1, '#101010'); px(g, 6, 2, 1, 1, '#101010')
-            px(g, 11, 2, 2, 1, '#101010'); px(g, 10, 2, 1, 1, '#101010'); px(g, 12, 2, 1, 1, '#101010')
+            px(g, 4, bt + 3, 3, 1, '#101010')
+            px(g, 11, bt + 3, 3, 1, '#101010')
         } else {
-            px(g, 5 + (facing > 0 ? 1 : 0), 2, 1, 2, '#101010')
-            px(g, 11 + (facing > 0 ? 1 : 0) - 1, 2, 1, 2, '#101010')
-            if (f === 2) px(g, 7, 6, 4, 1, d)  // the apex-tuck smile
+            px(g, facing > 0 ? 5 : 4, bt + 2, 2, 2, '#101010')
+            px(g, facing > 0 ? 12 : 11, bt + 2, 2, 2, '#101010')
+            // small mouth under the eyes; the apex tuck grins wider
+            if (f === 2) px(g, 7, bt + 5, 4, 1, ink)
+            else px(g, 8, bt + 5, 2, 1, ink)
         }
     })
 }
