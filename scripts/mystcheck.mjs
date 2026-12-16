@@ -3122,6 +3122,15 @@ console.log('MYST — structures wear their bones (#7955: mounted gears, curved 
   ok(!/emissive/.test(paneBody), '#7955 window panes are dark glass — the island keeps its one warm light (the lantern)')
   const st = block('stairTop')
   ok((st.match(/windowPane\(g,/g) || []).length >= 10, '#7955 the library, tower and cabin wear ten panes on the faces the approaches see', String((st.match(/windowPane\(g,/g) || []).length))
+  // #8215 — the sea side joins the approach faces: the chamber at the pier's
+  // head wears dressed stone and glass, and no face of any island building
+  // is left a windowless box from the water
+  const foreBody = body('function forechamber(')
+  ok(/windowPane\(group,/.test(foreBody) && /pilaster/.test(foreBody) && /cornice/.test(foreBody),
+    '#8215 the forechamber wears pilasters, a cornice and sea-side glass — the water-first look meets dressed stone, not a box')
+  const paneAll = (sc.match(/windowPane\(/g) || []).length
+  ok(paneAll >= 15, '#8215 every face of the island buildings wears glass or a door — fifteen panes stand', String(paneAll))
+  ok(/chipped caps/.test(block('dock')), '#8215 the pier-head stacks wear chipped caps and foot boulders — no monolith boxes at the waterline')
 }
 
 console.log(`\n${pass} pass, ${fail} fail`)

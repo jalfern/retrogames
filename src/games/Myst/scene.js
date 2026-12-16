@@ -725,6 +725,19 @@ function forechamber(group, view, x, z) {
   mesh(new THREE.CircleGeometry(0.2, 16), new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.9 }), 0, 1.62, -0.51, g)
   mesh(new THREE.BoxGeometry(0.07, 0.34, 0.07), mat(TX.iron, { metalness: 0.5 }), 0.4, 1.05, -0.5, g)
   for (let r = 0; r < 3; r++) mesh(new THREE.BoxGeometry(0.9 - r * 0.18, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0x2a2a33, roughness: 1 }), 0, 2.0 - r * 0.12, -0.51, g)
+  // #8215 — the sea side wears glass: the chamber the water-first look meets
+  // is dressed stone, not a box — corner pilasters, a cornice band under the
+  // slab roof, and a slit pane on the sea face and both sides, in the #7955
+  // language (dark glass, stone frame, lintel and sill; never emissive).
+  for (const [px, pz] of [[-1.27, -0.95], [1.27, -0.95], [-1.27, 0.95], [1.27, 0.95]]) {
+    const pil = mesh(new THREE.BoxGeometry(0.24, 2.9, 0.24), mat(TX.stoneD), px, 1.45, pz, g)
+    pil.userData.noPick = true
+  }
+  const cornice = mesh(new THREE.BoxGeometry(3.3, 0.16, 2.6), mat(TX.stoneD), 0, 2.86, 0, g)
+  cornice.userData.noPick = true
+  windowPane(group, 0, 1.9, -1.1, Math.PI, TX.stoneD, 0.5, 0.8)
+  windowPane(group, 1.42, 1.8, 0.1, Math.PI / 2, TX.stoneD, 0.6, 0.9)
+  windowPane(group, -1.42, 1.8, 0.1, -Math.PI / 2, TX.stoneD, 0.6, 0.9)
   g.position.set(x, groundHeight(x, z, view), z)
   g.rotation.y = Math.PI
   group.add(g)
@@ -792,6 +805,16 @@ const BUILDERS = {
     seaPlane(g, 0, SEA_EXTENT)
     rocks(g, TX.rock, [[0, 2.4, 37.6, 6, 5, 2, 0], [-6, 4, 40, 8, 8, 4, 0.4], [7, 3.4, 40, 7, 7, 3, -0.3]])
     rocks(g, TX.moss, [[-2, 3.4, 38.4, 2, 1.4, 1.2, 0], [4, 4.4, 39, 2, 2, 1, 0.5]])
+    // #8215 — the pier-head stacks wore chipped caps and foot boulders: the
+    // water-first look met smooth monolith boxes where rock should break light.
+    for (const [cx, cy, cz, cw, ch, cd, cr] of [[0, 5.35, 37.6, 4.6, 1.1, 1.6, 0.06], [-6, 8.5, 40, 6, 1.3, 2.6, 0.45], [7, 7.35, 40, 5.2, 1.1, 2.2, -0.26]]) {
+      const cap = mesh(new THREE.BoxGeometry(cw, ch, cd), mat(TX.rock), cx, cy, cz, g)
+      cap.rotation.y = cr
+      cap.userData.noPick = true
+    }
+    boulder(g, TX.rock, -2.6, 1.2, 37.2, 1.3, 0.7)
+    boulder(g, TX.rock, 3.4, 1.0, 37.4, 1.1, 1.9)
+    boulder(g, TX.moss, 9.6, 1.6, 39, 1.2, 0.4)
     tree(g, -5, 4.4, 39, 1.2); tree(g, 6, 4, 39.4, 1)
     barrel(g, -1.2, 1.79, 31.6, 0.4); crate(g, 1.15, 1.69, 32.4, 0.9, 0.3)
     lantern(g, 1.55, 1.39, 30.4)
@@ -912,6 +935,9 @@ const BUILDERS = {
     // #7955 — windows on every face the approaches see: four on the library
     // drum, three on the clock tower, three on the cabin. Dark glass, never
     // warm — the lantern keeps the island's one warm light.
+    // #8215 — the sea side joins them: the tower's bare fourth face wears its
+    // pane too, so no face of any island building reads as a windowless box.
+    windowPane(g, 6.5, 14.2, 8, -Math.PI / 2)
     windowPane(g, 0, 13.6, 0.2, Math.PI)
     windowPane(g, 0, 13.6, 11.8, 0)
     windowPane(g, -5.8, 13.6, 6, -Math.PI / 2)

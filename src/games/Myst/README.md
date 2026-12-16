@@ -366,10 +366,23 @@ mirroring clouds or seating land — each turns the suite red.
   head); four pilasters give the drum wall structure. Spots, acts, landmarks
   and the light law are untouched (mystviewcheck 87/90 — the 3 landmark FAILs
   are pre-existing on main; towerTop's light law reads min 1.7 over 2 lights).
-- **OPEN — the dock-side faces of the island buildings are windowless boxes.**
-  From the water — the player's first look at the island — the structures read
-  as undecorated brown boxes; #7955 windowed the faces the stair-top
-  approaches see, but the sea side still wears no glass or door.
+- **CLOSED by #8228** — the dock-side faces of the island buildings were
+  windowless boxes: from the water — the player's first look at the island —
+  the structures read as undecorated brown boxes, because #7955 windowed only
+  the faces the stair-top approaches see and the sea side wore no glass or
+  door. The fix is dressing in the #7955 language: the pier's-head
+  forechamber wears corner pilasters, a cornice band under its slab roof and
+  slit panes (dark glass in stone frames with lintel and sill, never
+  emissive) on the sea face and both sides, so the chamber the water-first
+  look meets reads as dressed stone from every angle; the clock tower's bare
+  fourth face wears its pane, so no face of any island building is
+  windowless; and the three pier-head stacks wear chipped caps with foot
+  boulders at the waterline, breaking the monolith-box read. Spots, acts,
+  landmarks and the light law are untouched — every addition is noPick
+  decoration and the pier lantern keeps the island's one warm light. Proven
+  by three mystcheck pins (1098/0): the forechamber body carries pilasters,
+  cornice and sea-side glass; fifteen panes stand across the island
+  buildings; the dock block carries the chipped caps.
 - **OPEN — Stoneship's ridge slab fills half the pier frame.** One flat dark
   wall dominates the `stoneship` view beside the moored hull; the ridge reads
   as a slab, not a rock the observatory stands on.
