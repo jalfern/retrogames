@@ -286,5 +286,10 @@ export function makeCamRig() {
             if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R
         },
         debug() { return { lift, pin } },
+        // #7780 — the harness reset drops the lens in clean: pin/lift/lastD
+        // carry attract-era residue, and a held draw (worldDt84 = 0) freezes
+        // the lift ease at whatever the attract left behind — the recorded
+        // camera would inherit the attract's framing, not the route's.
+        reset() { lift = 0; pin = null; lastD = 0 },
     }
 }

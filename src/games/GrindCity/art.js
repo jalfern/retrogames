@@ -34,6 +34,18 @@ function rnd01(i) {
     return (h % 1000) / 1000
 }
 
+// #7780 — seeded particle noise. The four emitters below (dust/splash/burst/
+// emit) drew every angle, speed, life and tint from the raw RNG, so two
+// recordings of the SAME commit diverged pixel for pixel around every trick
+// landing (measured: maxD 245/255 in localised boxes — the baseline
+// recorder's frame-identity proof, #7780 done-when 1). A call counter,
+// re-seeded by the harness reset, makes each emitter call a pure function of
+// the sim's own event order: same seed + same pads → same sparks on any
+// machine. The look is unchanged — same ranges, same fans, same tints.
+let pseed = 0
+export function resetParticleSeed() { pseed = 0 }
+const prand = () => { pseed = (pseed + 1) | 0; return rnd01(pseed) }
+
 // #3941 slice 197 — `worn` (optional): the static surface-wear field from
 // park.groundWear({pack, stain}). Packed corridors darken the deck stroke,
 // damp stains pool in the flats. STRICTLY DARKENING: every multiplier below
@@ -2205,14 +2217,15 @@ export const GRAB_POSES = {
 // gap). Now the style channels blend from what the eye last saw to the new
 // pose over POSE_WIND seconds. The cache lives ON THE RIG (rig.pw): the first
 // call on a fresh rig renders the full pose (harness laws see slice-10 exact),
-// the cabinet's real-time clock advances the ease, and harness calls that don't
-// move the clock advance by a fixed step. Cruise states — grounded or airborne
+// and the ease advances on WORLD time only (#7780): a call that does not move
+// the clock contributes nothing, so the settled pose is a pure function of the
+// tick sequence and not of how many frames the machine drew in between. Cruise
+// states — grounded or airborne
 // — are in SNAP_KEYS: leaving a trick always renders exact (slice-10 hygiene
 // survives; the landing squash owns the exit), and trick poses wind in.
 export const POSE_WIND = 0.14
 export const BASE_KEY = 'base'
 const SNAP_KEYS = new Set([BASE_KEY, 'air'])
-const WIND_STEP = 0.5                       // dt-less calls settle in two calls
 
 // #4080 item 6 — DEV capture scale: ?windx=n slows ONLY the presentation ease
 // (never the sim, never the clocks) so a 0.14 s wind-in spans enough rAF
@@ -2315,8 +2328,8 @@ export function carveLean(cv, s, t, on) {
     while (dh > Math.PI) dh -= 2 * Math.PI
     while (dh < -Math.PI) dh += 2 * Math.PI
     v.t = t; v.h = s.heading
-    // dt-less calls (harness/contract steps) settle in two steps — WIND_STEP's
-    // precedent; a zero-dh idle call just relaxes the channel.
+    // dt-less calls (harness/contract steps) settle in two steps via the
+    // half-step k below; a zero-dh idle call just relaxes the channel.
     const rate = dt > 0 ? dh / dt : dh * 2
     const want = on ? Math.max(-CARVE_LEAN, Math.min(CARVE_LEAN, (rate / CARVE_FULL) * CARVE_LEAN)) : 0
     const k = dt > 0 ? Math.min(1, dt / CARVE_EASE) : 0.5
@@ -2705,7 +2718,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     } else {
         if (key !== pw.key) { pw.key = key; pw.w = 0; pw.from = pw.cur.slice() }
         const dtw = t - pw.t; pw.t = t
-        if (pw.w < 1) pw.w = Math.min(1, pw.w + (dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP))
+        if (pw.w < 1 && dtw > 0) pw.w = Math.min(1, pw.w + dtw / (POSE_WIND * WSCALE))
         if (pw.w >= 1) pw.cur = T.slice()     // settle lands exactly on target
         else { const e = POP ? 1 : pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
     }
@@ -2852,17 +2865,17 @@ export function dust(p, x, y, z, dirX, dirZ, power) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        const a = Math.random() * Math.PI * 2
-        const sp = 0.6 + Math.random() * 1.2
-        it.life = 0.45 + Math.random() * 0.3
-        it.x = x + (Math.random() - 0.5) * 0.3; it.y = y + 0.04; it.z = z + (Math.random() - 0.5) * 0.3
+        const a = prand() * Math.PI * 2
+        const sp = 0.6 + prand() * 1.2
+        it.life = 0.45 + prand() * 0.3
+        it.x = x + (prand() - 0.5) * 0.3; it.y = y + 0.04; it.z = z + (prand() - 0.5) * 0.3
         it.vx = dirX * power * 0.5 + Math.cos(a) * sp
-        it.vy = 0.7 + Math.random() * 1.1
+        it.vy = 0.7 + prand() * 1.1
         it.vz = dirZ * power * 0.5 + Math.sin(a) * sp
         // #3941 slice 143 — birth color, every writer paints its own particles:
         // this pool is shared with the deck's cold grit (tinted emit), so landing
         // puffs repaint their slots to the pool's warm base rather than inheriting.
-        const j = 0.9 + Math.random() * 0.2
+        const j = 0.9 + prand() * 0.2
         p.cols.setXYZ(idx, p.base.r * j, p.base.g * j, p.base.b * j)
     }
     p.cols.needsUpdate = true
@@ -2882,14 +2895,14 @@ export function splash(p, x, y, z, dirX, dirZ, power) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        const a = base + (Math.random() - 0.5) * 2.2   // a wide fan around travel
-        const sp = 1.2 + Math.random() * 1.6 + power * 0.3
-        it.life = 0.3 + Math.random() * 0.25
-        it.x = x + (Math.random() - 0.5) * 0.25; it.y = y + 0.03; it.z = z + (Math.random() - 0.5) * 0.25
+        const a = base + (prand() - 0.5) * 2.2   // a wide fan around travel
+        const sp = 1.2 + prand() * 1.6 + power * 0.3
+        it.life = 0.3 + prand() * 0.25
+        it.x = x + (prand() - 0.5) * 0.25; it.y = y + 0.03; it.z = z + (prand() - 0.5) * 0.25
         it.vx = Math.cos(a) * sp
-        it.vy = 0.35 + Math.random() * 0.75
+        it.vy = 0.35 + prand() * 0.75
         it.vz = Math.sin(a) * sp
-        const j = 0.85 + Math.random() * 0.3
+        const j = 0.85 + prand() * 0.3
         p.cols.setXYZ(idx, WATER_DROP.r * j, WATER_DROP.g * j, WATER_DROP.b * j)
     }
     p.cols.needsUpdate = true
@@ -2907,14 +2920,14 @@ export function burst(p, x, y, z, n = 16, color) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        const a = Math.random() * Math.PI * 2
-        const sp = 1.7 + Math.random() * 2.4
-        it.life = 0.4 + Math.random() * 0.35
+        const a = prand() * Math.PI * 2
+        const sp = 1.7 + prand() * 2.4
+        it.life = 0.4 + prand() * 0.35
         it.x = x; it.y = y; it.z = z
         it.vx = Math.cos(a) * sp
-        it.vy = 2.2 + Math.random() * 2.4
+        it.vy = 2.2 + prand() * 2.4
         it.vz = Math.sin(a) * sp
-        const j = 0.8 + Math.random() * 0.4
+        const j = 0.8 + prand() * 0.4
         p.cols.setXYZ(idx, col.r * j, col.g * j, col.b * j)
     }
     p.cols.needsUpdate = true
@@ -2931,12 +2944,12 @@ export function emit(p, x, y, z, dirX, dirZ, power, color) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        it.life = 0.35 + Math.random() * 0.25
+        it.life = 0.35 + prand() * 0.25
         it.x = x; it.y = y; it.z = z
-        it.vx = dirX * power + (Math.random() - 0.5) * 2
-        it.vy = 1.5 + Math.random() * 2.5
-        it.vz = dirZ * power + (Math.random() - 0.5) * 2
-        const j = 0.8 + Math.random() * 0.4
+        it.vx = dirX * power + (prand() - 0.5) * 2
+        it.vy = 1.5 + prand() * 2.5
+        it.vz = dirZ * power + (prand() - 0.5) * 2
+        const j = 0.8 + prand() * 0.4
         p.cols.setXYZ(idx, col.r * j, col.g * j, col.b * j)
     }
     p.cols.needsUpdate = true

@@ -355,6 +355,10 @@ export const MANUAL_CHECKS = [
   // no dev server); advisory from the lane: npm run gossamercheck.
   "scripts/gossamercheck.mjs",
   "scripts/gravelcheck.mjs",
+  // #7780: GRIND CITY — the baseline determinism gate (browser-driven; needs
+  // the dev server, two full sessions); advisory from the lane:
+  // npm run grindbaselinecheck.
+  "scripts/grindbaselinecheck.mjs",
   // #7402: GRIND CITY — the cold-load attract lighting gate (browser-driven;
   // needs the dev server); advisory from the lane: npm run grindcoldcheck.
   "scripts/grindcoldcheck.mjs",

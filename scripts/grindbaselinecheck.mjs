@@ -1,0 +1,111 @@
+// grindbaselinecheck — #7780 (SQUADS 2/5), done-when per Jon's answer B on
+// #7853 (2026-12-15): cross-session SIM-HASH identity (hard) plus in-session
+// frame determinism (hard — the recorder re-grabs each mark over a 120 ms
+// hold; the frozen-frame door must make the held draw a byte no-op), while
+// the cross-session CAPTURE residual is reported per run (advisory: pixel
+// decode via scripts/lib/pngdiff.mjs) and any frame pair that diverges
+// whole-frame (>= 25% of pixels over thr 8) raises an `unstable-capture`
+// flag — a warning, never a FAIL: presentation-side state the sim-only door
+// key cannot see races on real-time boxes, and the sim hash is the proof.
+// The residual is reported per run as max AND mean (#7853 answer B).
+// It also proves the critic-input shape (12 frames + sheet + pad stream +
+// trace per run per camera) and reports the feature counters each run showed.
+//   node scripts/grindbaselinecheck.mjs [--full] [--cross <ref>]
+// --full records all five runs instead of the one fast run. --cross records
+// the outdir B side at <ref> instead and asserts the sides DIFFER in sim
+// hash — the comparator's prove-red: a different commit must never read as
+// the same route.
+import { spawnSync } from 'node:child_process'
+import { readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
+import { resolve, dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { compare } from './lib/pngdiff.mjs'
+
+const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..')
+const args = process.argv.slice(2)
+const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null }
+const full = args.includes('--full')
+const cross = opt('--cross')
+const runs = full ? 'flat,rail,flip,ramp,line' : 'flat'
+const ROOT = '/tmp/forge/grindbaseline-check'
+const A = join(ROOT, 'a'), B = join(ROOT, 'b')
+rmSync(A, { recursive: true, force: true }); rmSync(B, { recursive: true, force: true })
+
+// #7780 item 2: between the runs they must show flat-ground riding, a rail
+// grind, a flip trick with its landing, a ramp or transition, and a full line
+// at speed. The counters the drive measured assert each law, so coverage is
+// checked, not hoped for: flat shows NO grind and NO flip (pure riding), rail
+// shows grind ticks, flip shows flip ticks, ramp shows transition slope AND
+// air (the kicker), line shows the win line's speed and distance.
+const COVERAGE = {
+    flat: (s) => s.grind === 0 && s.flip === 0,
+    rail: (s) => s.grind > 0,
+    flip: (s) => s.flip > 0,
+    ramp: (s) => s.slope > 0 && s.airTicks > 0,
+    line: (s) => s.maxSpeed >= 10 && s.dist > 100,
+}
+
+const port = process.env.DEV_PORT || ''
+const portArg = port ? ['--port', port] : []
+const record = (out, target) => {
+    const r = spawnSync('node', [join(REPO, 'scripts/grindbaseline.mjs'), target || REPO, out, '--runs', runs, ...portArg], { cwd: REPO, stdio: 'inherit' })
+    if (r.status !== 0) { console.log(`FAIL: recorder exited ${r.status} for ${out}`); process.exit(1) }
+}
+record(A, null)
+record(B, cross)
+
+const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
+const fail = []
+const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}: ${msg}`); if (!cond) fail.push(msg) }
+const unstable = []
+
+const shaA = readdirSync(A)[0]
+const shaB = readdirSync(B)[0]
+ok(!!shaA && !!shaB, `both outdirs hold a sha dir (${shaA} / ${shaB})`)
+if (cross) ok(shaA !== shaB, 'cross mode: the two sides are different commits')
+const dirs = (root, sha) => readdirSync(join(root, sha)).filter((d) => d.startsWith('run-')).sort()
+const dA = dirs(A, shaA), dB = dirs(B, shaB)
+ok(dA.length === (full ? 10 : 2), `${dA.length} run/cam dirs in A (expect ${full ? 10 : 2})`)
+ok(JSON.stringify(dA) === JSON.stringify(dB), 'B recorded the same run/cam dirs')
+
+for (const d of dA) {
+    const pa = join(A, shaA, d), pb = join(B, shaB, d)
+    const frames = readdirSync(pa).filter((f) => f.startsWith('frame-')).sort()
+    ok(frames.length === 12, `${d}: 12 frames (got ${frames.length})`)
+    ok(existsSync(join(pa, 'sheet.png')) && existsSync(join(pb, 'sheet.png')), `${d}: sheet.png on both sides`)
+    const padsA = readFileSync(join(pa, 'pads.txt'), 'utf8')
+    ok(padsA.length > 0 && padsA === readFileSync(join(pb, 'pads.txt'), 'utf8'), `${d}: pad stream identical`)
+    const ta = JSON.parse(readFileSync(join(pa, 'trace.json'), 'utf8'))
+    const tb = JSON.parse(readFileSync(join(pb, 'trace.json'), 'utf8'))
+    ok(ta.hashes.length === 12 && ta.trace.length > 0 && tb.hashes.length === 12 && tb.trace.length > 0, `${d}: trace has 12 mark hashes + samples on both sides`)
+    // hard 1: sim identity — the sim is a pure function of (seed, pads, commit)
+    const hashesSame = JSON.stringify(ta.hashes) === JSON.stringify(tb.hashes)
+    if (cross) ok(!hashesSame, `${d}: sim hashes DIFFER across commits (prove-red)`)
+    else ok(hashesSame, `${d}: sim hashes identical across two sessions`)
+    // hard 2: in-session frame determinism — held draws repaint nothing
+    const heldOk = (t) => Array.isArray(t.heldStable) && t.heldStable.length === 12 && t.heldStable.every(Boolean)
+    ok(heldOk(ta) && heldOk(tb), `${d}: in-session frame determinism (held-draw no-ops, both sessions)`)
+    // advisory: cross-session capture residual, per run — max AND mean (#7853
+    // answer B: the critic step needs to know how noisy the frames are, and a
+    // mean with no max hides a whole-frame divergence inside a quiet average)
+    let same = 0, worst = null, sumPct = 0
+    for (const f of frames) {
+        if (sha(join(pa, f)) === sha(join(pb, f))) { same++; continue }
+        const r = compare(join(pa, f), join(pb, f), 8)
+        if (r.sizeMismatch) continue
+        sumPct += r.pct
+        if (!worst || r.pct > worst.pct) worst = { f, ...r }
+    }
+    const meanPct = +(sumPct / frames.length).toFixed(3)
+    const sheetSame = sha(join(pa, 'sheet.png')) === sha(join(pb, 'sheet.png'))
+    console.log(`  ${d}: capture residual ${12 - same}/12 frames differ across sessions — mean ${meanPct}%` + (worst ? ` — max ${worst.f} ${worst.diffPx}px (${worst.pct}%, maxD ${worst.maxD})` : ' — max 0%') + (sheetSame ? '; sheet identical' : '; sheet differs'))
+    if (worst && worst.pct >= 25) { unstable.push(d); console.log(`  ${d}: UNSTABLE-CAPTURE — frame ${worst.f} diverges whole-frame (${worst.pct}%)` + (cross ? '' : ' (advisory: presentation race, sim hash is the proof)')) }
+    if (cross) ok(same < 12 || !sheetSame, `${d}: capture DIFFERS across commits (comparator prove-red)`)
+    console.log(`  ${d}: grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)}`)
+    const runId = d.replace(/^run-/, '').replace(/-(judge|game)$/, '')
+    const law = COVERAGE[runId]
+    if (law) ok(law(ta.seen), `${runId}: coverage — the run SHOWS its feature (grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} slope=${ta.seen.slope} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)})`)
+}
+
+if (fail.length) { console.log(`grindbaselinecheck: ${fail.length} FAIL`); process.exit(1) }
+console.log(`grindbaselinecheck: PASS (${full ? 'full' : 'quick'}${cross ? ', cross ' + cross : ''}${unstable.length ? `, ${unstable.length} unstable-capture` : ''})`)
