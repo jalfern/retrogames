@@ -58,7 +58,12 @@ export function domeHeight(x, z, view = 'selenitic') {
  // (the old disc rode 7 cm under one shared sea plane — that is the look this
  // stage removes). null where the view has no sea, e.g. the tower floor.
 export const AGE_GROUND = {
-  stoneship:        { base: 0,   water: -0.3, crest: { x: 0, z: -14, core: 6, rim: 26, h: 4 }, drop: 3.5, skirt: 16, flats: [{ x0: -9, x1: 9, z0: -27, z1: 3, soft: 5 }] },
+  // #7963 — the crest is a low shore (h 1), not a plateau: at h 4 the mound
+  // stood 4 high out to rim 26, and the pier camera (y 1.7) looking at the
+  // moored hull (y 0.75, d 29 from the crest) crosses that band at y 0.8-1.7 —
+  // the slope hid the hull outright. The ridge rocks and the observatory carry
+  // the island's silhouette; the field only shapes the shore and the coast.
+  stoneship:        { base: 0,   water: -0.3, crest: { x: 0, z: -14, core: 6, rim: 26, h: 1 }, drop: 3.5, skirt: 16, flats: [{ x0: -9, x1: 9, z0: -27, z1: 3, soft: 5 }] },
   stoneDeck:        { base: 0,   water: -0.3, crest: { x: 0, z: 40, core: 10, rim: 22, h: 4 }, drop: 3.5, skirt: 16, flats: [{ x0: -14, x1: 14, z0: -18, z1: 16, soft: 4 }] },
   stoneObservatory: { base: 5.1, water: -1.5, crest: { x: 0, z: 3, core: 5, rim: 16, h: 1.5 }, drop: 7.5, skirt: 18, flats: [{ x0: -9, x1: 9, z0: -8, z1: 1, soft: 5 }] },
   mechanical:       { base: 0,   water: null, crest: { x: 2, z: 34, core: 10, rim: 30, h: 3.5 }, drop: 3.5, skirt: 16, flats: [{ x0: -16, x1: 16, z0: -17, z1: 12, soft: 6 }] },

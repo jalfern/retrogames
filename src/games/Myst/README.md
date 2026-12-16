@@ -142,9 +142,10 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   mountain door, gear lifting from its slot) are driven live from `state`
    via `updateMech` (the Channelwood sluice gate, channel water and float ride `chanFlood`).
    Stoneship (#996) is three sibling views — pier, quarterdeck (the bare mast is the
-   landmark) and the ridge dome — joined by free `to:` travel; since #838 item 12 the
-   hull and deck ride `shipFloat` (see the sea.js notes below), so it is not static
-   like the old builder was.
+   landmark) and the ridge dome — joined by free `to:` travel. Since #7963 both hulls
+   come from one `mooredHull()` builder: the quarterdeck's is tagged (`userData.ship`)
+   and rides `shipFloat` (see the sea.js notes below), the pier's is untagged and sits
+   moored-still beyond the coast bar so the ship reads from the dock.
    The star-wheel (#1014) is one `wheelAssembly` built twice (landing + terrace):
    three symbol rings riding `state.wheelDial` (`chanRing0..2`, shortest way
    round), a bronze mark at the crown, and a hub cover that slides clear on
@@ -385,6 +386,21 @@ mirroring clouds or seating land — each turns the suite red.
   spots, landmarks and mech tags did not move; all decoration is noPick.
   Proven by ten mystcheck pins (1083/0) and fail-once (dropping one mount
   reddened exactly its view's pin, 1082/1).
+- **CLOSED by #7963** — the moored ship was invisible from the pier. The hull only
+  existed in the `stoneDeck` view: from `stoneship` the player saw ridge and
+  observatory and no ship at all, though the 1993 Stoneship is the ship's island and
+  the pier's own `toShipDeck` spot promises the crossing. The fix is one shared
+  `mooredHull()` builder: `stoneDeck` keeps its tagged, `shipFloat`-riding copy
+  untouched, and `stoneship` gains an untagged hull moored-still in the +x roadstead
+  at (32, 0.75, 14.5) — beyond the coast bar (the heightfield drops under the
+  waterline past d 36 from the pier), on the 40° `toShipDeck` bearing at d 50,
+  broadside to the sightline. The ridge slab ends at x +2 and the tower/dome moved
+  x 0 → −3 so no rock stands between the pier camera and the hull; the pier crest
+  dropped 4 → 1 so the camera→hull ray clears it; the east shore boulder moved to
+  (14, 1.1, 5), clear of the stern line. The untagged hull keeps mystcheck's one-
+  `userData.ship` law and `dressSea`'s float pass away from it — the glass sea stays
+  glass. The framing audit still passes both views (`observatory` and `shipMast`
+  landmarkSeen), and before/after shots pin the read.
 - **CLOSED by #7896 (item 3)** — touch has a hover cue. A press names the spot
   under the finger above the message line (▸ *label* — lift to look), a drag
   slides the cue between spots, the release commits it; a quick tap commits on
