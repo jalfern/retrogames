@@ -330,8 +330,10 @@ const barFor = (units) => Math.ceil((units * 10) / 12)
 // 10/12, not on a re-capture whose ground truth is in doubt. The pinned
 // frames predate the pin feature, so their provenance is #7554's own report.
 function pinnedFrames(framesDir) {
-  const pinPath = path.join(SRC, 'scripts', 'squads', '1b-pin.json')
-  if (!fs.existsSync(pinPath)) return { err: 'no pin at scripts/squads/1b-pin.json' }
+  // docs/forge/ — NOT scripts/squads/: that dir is squad configs, and
+  // squadcheck refuses a json without a "game" slug there (#7837's static red).
+  const pinPath = path.join(SRC, 'docs', 'forge', '1b-pin.json')
+  if (!fs.existsSync(pinPath)) return { err: 'no pin at docs/forge/1b-pin.json' }
   const pin = JSON.parse(fs.readFileSync(pinPath, 'utf8'))
   const capPath = path.join(framesDir, 'capture.json')
   if (fs.existsSync(capPath)) {
