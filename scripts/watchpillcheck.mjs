@@ -376,15 +376,16 @@ const llSim = read('../src/games/LunarLander/sim.js')
 const llWrap = llIdx.slice(0, llIdx.indexOf('WatchButton on=')).split('\n').reverse().find((l) => l.includes('style={{')) || ''
 const llPillTop = (OFF(llWrap, 'top') || { base: 3.5 * REM }).base
 // #3566 — the gauges moved from the corners (the FEEDBACK/PADS chrome covered
-// them at every viewport) to one centred token row at y≈46, play-screen only.
+// them at every viewport) to one centred token row, play-screen only; #7902
+// turned the row into beam glyphs at y=38 (cap 9, stroke ±0.75, no glow).
 // The pin keeps the row where the check below measures it, and keeps the stage.
 rep.check('pin: LL stage 512x384 + centred gauge row unchanged',
     llSim.includes('export const W = 512') && llSim.includes('export const H = 384') &&
     llIdx.includes('aspect-[512/384]') &&
-    llIdx.includes("text(s, x, 46, 9, col, 0, 'left')") &&
+    llIdx.includes("drawGlyphText(ctx, s, x, 38, 9, col, 0, 'left')") &&
     llIdx.includes("screenRef.current === 'play'"))
-const LL_BANDS = [[38, 50]]           // centred gauge-row band incl. glow/descender
-const LL_HALF_W = 118                // canvas units, half the token row (~220 wide + glow)
+const LL_BANDS = [[37, 48]]           // beam gauge-row band incl. round-cap stroke
+const LL_HALF_W = 175                // canvas units, half the token row worst case (~348 wide)
 const ROWS = 24
 let llWorst = Infinity
 for (const vp of VPS) {

@@ -15,7 +15,7 @@ import VirtualControls from '../../components/VirtualControls'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { GAMES } from '../../config/games'
-import { audioController } from '../../utils/AudioController'
+import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { W, H, CFG, makeGame, step, stateHash } from './sim.js'
@@ -33,6 +33,11 @@ const provenRun = () => {
 
 const ROWCOL = ['#ff5d5d', '#ff9d3f', '#ffd23f', '#5dff8f', '#5dc8ff', '#b08cff']
 const CAPCOL = { L: '#5dff8f', S: '#5dc8ff', D: '#ff9d3f', C: '#b08cff', B: '#ff5d5d', E: '#ffd23f', '+': '#ffffff' }
+
+// #7892 — the bed's tempo IS the round story: 3% faster per round, top
+// speed on DOH (the last round index). Derived from the MUSIC book itself,
+// so there is no mirror constant to drift.
+const bedStepForRound = (r) => MUSIC.arkanoid.step * (1 - 0.03 * Math.min(r, ROUNDS.length - 1))
 
 const ArkanoidGame = () => {
     const stageRef = useRef(null)
@@ -198,7 +203,13 @@ const ArkanoidGame = () => {
                 // clank stream is also the cue for the dry>=60 re-aim: the grind
                 // is audible, so being shaken loose reads as the game, not a ghost.
                 else if (e.type === 'goldHit') { audioController.playTone(160, 0.04, 'triangle', 0.06); burst(e.x + 8, e.y + 4, 3, '#ffe27a') }
-                else if (e.type === 'launch') { audioController.playSweep(360, 620, 0.12, 'square', 0.05) }
+                // #7892 — the launch is the bed's resume seam: death (playDeath)
+                // and the fanfare stop it, so the next launch restarts it. Gated
+                // on 'play' — handleEvents has no screen gate, and the attract
+                // demo runs the same sim (the #3018 autoplay law keeps attract
+                // silent). startMusic is idempotent, so a repeated launch is a
+                // no-op, not a restart.
+                else if (e.type === 'launch') { audioController.playSweep(360, 620, 0.12, 'square', 0.05); if (screenRef.current === 'play') audioController.startMusic('arkanoid') }
                 else if (e.type === 'caught') { audioController.playTone(180, 0.08, 'triangle', 0.05) }
                 else if (e.type === 'capsuleDrop') { audioController.playTone(700, 0.05, 'triangle', 0.05) }
                 else if (e.type === 'ballLost') { audioController.playSweep(320, 140, 0.2, 'square', 0.06) }
@@ -216,7 +227,12 @@ const ArkanoidGame = () => {
                 // left. The toast carries the seat change; the sweep is the
                 // cabinet's "your turn" — brighter than the death sting under it.
                 else if (e.type === 'handoff') { say(`PLAYER ${e.to + 1} — TAKE THE VAUS`); audioController.playSweep(392, 784, 0.45, 'square', 0.07); shake = 4 }
-                else if (e.type === 'round') { say(`${ROUNDS[gs.round].name}`); audioController.playSweep(330, 660, 0.3, 'square', 0.07) }
+                // #7892 — 'round' fires after gs.round++, so this reads the new
+                // round; the gate keeps the attract demo from staging a step
+                // (setMusicStep on a stopped bed parks pendingStep, which
+                // stopMusic does NOT clear — a staged step would leak into the
+                // next startMusic of ANY track).
+                else if (e.type === 'round') { say(`${ROUNDS[gs.round].name}`); audioController.playSweep(330, 660, 0.3, 'square', 0.07); if (screenRef.current === 'play') audioController.setMusicStep(bedStepForRound(gs.round)) }
                 else if (e.type === 'bossEye') { audioController.playNoise(0.07, 0.07); burst(e.x, e.y, 8, '#ff5d5d'); shake = 3 }
                 else if (e.type === 'bossPhase') { say('DOH FLINCHES!'); audioController.playSweep(220, 660, 0.5, 'sawtooth', 0.08) }
                 else if (e.type === 'bossShoot') audioController.playTone(300, 0.05, 'sawtooth', 0.04)
@@ -236,6 +252,10 @@ const ArkanoidGame = () => {
         const finish = (win) => {
             const sc = gs.score
             if (win) localStorage.setItem('arkanoid.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // #7892 — the win fanfare / death sting already stop the bed, but the
+            // end-of-run seam owns the invariant: the bed belongs to the run, not
+            // to the screen it ends on (#3047's law, Contra).
+            audioController.stopMusic()
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -684,8 +704,13 @@ const ArkanoidGame = () => {
             // tags stack below it; 1P keeps its original places.
             const pwY = gs.mode === 2 ? 20 : 10
             if (gs.power.laser === 1) text('LASER', W - 30, pwY, 7, '#ff5db0', 3)
-            if (gs.power.sticky === 1) text('CATCH', W - 30, pwY, 7, '#5dff8f', 3)
-            if (gs.power.multi > 1) text(`${gs.power.multi}x BALL`, W - 32, pwY + 8, 7, '#ffd23f', 3)
+            // #7892 — re-pointed at the live sim state: the sim never sets
+            // `power.sticky`/`power.multi` (the real fields are `power.catch`,
+            // and multiball IS `gs.balls.length`), so these tags were dead reads
+            // that could never light. Catch = the C capsule's hold; the ball tag
+            // now counts actual balls.
+            if (gs.power.catch === 1) text('CATCH', W - 30, pwY, 7, '#5dff8f', 3)
+            if (gs.balls.length > 1) text(`${gs.balls.length}x BALL`, W - 32, pwY + 8, 7, '#ffd23f', 3)
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 20, 10, '#e9f7ff', 6); toast-- }
 
             const sc = screenRef.current
@@ -746,8 +771,18 @@ const ArkanoidGame = () => {
             watchingRef.current = false // #1637 a new run starts with the paddle in your hand
             setWatching(false)
             setMode('play')
+            // #7892 — Escape toggles `paused` ungated (any screen), so a pause
+            // parked on the attract/over screen would ride into the fresh run
+            // with the bed ducked under the overlay. A run always starts awake.
+            setPaused(false)
             say(modeSelRef.current === 2 ? 'PLAYER 1 — BREAK THE WALLS' : ROUNDS[0].name)
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
+            // #7892 — the bed starts with the run (the press that starts it has
+            // already unlocked the audio — #3018). The explicit step overwrites
+            // any pendingStep leaked by a stopped-bed setMusicStep, so round 1
+            // always plays at base tempo.
+            audioController.startMusic('arkanoid')
+            audioController.setMusicStep(bedStepForRound(0))
         }
         const onKeyDown = (ev) => {
             if (ev.code === 'ArrowLeft') keys.l = true
@@ -847,6 +882,7 @@ const ArkanoidGame = () => {
         raf = requestAnimationFrame(frame)
         return () => {
             cancelAnimationFrame(raf)
+            audioController.stopMusic() // #7892 — the bed belongs to the run; leaving the title stops it (#2336)
             unexposeFeedbackState()
             if (canvas.parentNode === wrap) wrap.removeChild(canvas)
             window.removeEventListener('keydown', onKeyDown)
@@ -880,6 +916,16 @@ const ArkanoidGame = () => {
     }, [])
 
     useEffect(() => { pausedRef.current = paused }, [paused])
+
+    // #7892 — pause DUCKS the bed, never stops it: resume rides the launch
+    // seam untouched. One effect covers both pause paths (the ungated Escape
+    // toggle and the overlay's onResume) because both flip `paused`. The
+    // screenRef gate keeps it off the attract/over beds (there is none there —
+    // but the duck must not stage a level change into a stopped engine), and
+    // setMusicLevel clamps and tolerates a null context.
+    useEffect(() => {
+        if (screenRef.current === 'play') audioController.setMusicLevel(paused ? 0.15 : 1)
+    }, [paused])
 
     const entry = GAMES.find((g) => g.label === 'ARKANOID')
 
