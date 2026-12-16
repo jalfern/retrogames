@@ -397,7 +397,7 @@ export const STEEL_RING = { coping: 260, rail: 0, deck: -280 }   // Hz the bare 
 export const steelOf = (r) => (r && r.kind === 'coping') ? 'coping' : (r && r.deck === true) ? 'deck' : 'rail'
 export const steelToll = (r) => steelOf(r) === 'coping' ? STEEL_COPING : steelOf(r) === 'deck' ? STEEL_DECK : RAIL_TOLL
 
-// #3941 slice 200 (#7901) — THE STEEL SPEAKS ON ALL FOUR AXES: slice 142 priced
+// #3941 slice 217 (#7901) — THE STEEL SPEAKS ON ALL FOUR AXES: slice 142 priced
 // the BITE (steelToll) and the RING (STEEL_RING); two feel axes were still
 // one-size everywhere — the balance fight and the hop. Anyone who has dropped
 // onto a stone lip knows the difference: waxed pipe runs steady and throws
@@ -1103,7 +1103,7 @@ function commitGrindGrab(s) {
 function land(s) {
     const at = s.airTrick
     s.air = false
-    // #3941 slice 200 (#7901) — THE FUMBLE BITES: the line has died here
+    // #3941 slice 217 (#7901) — THE FUMBLE BITES: the line has died here
     // silently since the RAIL LINE era; now a LIVE line (a paid link
     // standing) announces its own death — the fall is the tell, the risk
     // made felt. A line at zero says nothing (nothing was built), and a bail
@@ -1325,7 +1325,7 @@ function tryLatch(s, down) {
             // 3 era); the stomp refuses most of it, fresh legs most of all. Both
             // shares < 1 — grants nothing.
             vt: Math.max(2.2, Math.abs(along) * kept),
-            bal: 0, drift: (rnd(s) - 0.5) * 0.5 * steelWobble(r),   // #3941 slice 200 — the steel seeds the fight (STEEL_WOBBLE; rail neutral = byte-exact)
+            bal: 0, drift: (rnd(s) - 0.5) * 0.5 * steelWobble(r),   // #3941 slice 217 — the steel seeds the fight (STEEL_WOBBLE; rail neutral = byte-exact)
             name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : 'Boardslide',
             trickle: 0,
             side: lat > 0 ? -1 : 1,   // exactly-on-line latches read +1 (deterministic default)
@@ -1543,7 +1543,7 @@ export function step(s, input, dt = 1 / 60) {
             s.grind = null
             s.tell = 0   // #3941 slice 149 — leaving the steel clean retires the warning: an air bail after this says tell:0, honest — no live meter was speaking
             s.grindCd = 0.3
-            s.air = true; s.vy = (OLLIE_VY * 0.9 + s.rig.pop * RIG_POP) * steelPop(r)   // #3941 slice 200 — the chosen hop rides the steel: the lip throws, concrete eats (STEEL_POP; rail neutral = byte-exact)
+            s.air = true; s.vy = (OLLIE_VY * 0.9 + s.rig.pop * RIG_POP) * steelPop(r)   // #3941 slice 217 — the chosen hop rides the steel: the lip throws, concrete eats (STEEL_POP; rail neutral = byte-exact)
             lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, spin: 0, spinDir: 0, rot: 0 }
             s.chainClean = 0
@@ -2022,7 +2022,7 @@ export function stateOf(s) {
         // sample hashes shift with the key — no pin compares hashes across versions;
         // RUN_V and the replay wire stay frozen.
         grindSteel: s.grind && RAILS[s.grind.ri] ? steelOf(RAILS[s.grind.ri]) : '',
-        // #3941 slice 200 (#7901) — THE LINE READS (read = commit): the paid
+        // #3941 slice 217 (#7901) — THE LINE READS (read = commit): the paid
         // links standing (railLineN, 0 = no line) and whether the window is
         // STILL OPEN — the combo chip names the tier while the line lives and
         // goes quiet the tick it dies, so the readout can never over-promise
