@@ -606,7 +606,6 @@ const MagicCarpetGame = () => {
 
         const paintCarpetAndHands = (bk = 0) => {
             const sway = (eff.r ? 3 : 0) + (eff.l ? -3 : 0) + bk * 26 // #1637: follows the FLOWN pad
-            const squash = Math.abs(bk) * 4
             const bob = Math.sin(gs.tick * 0.09) * 1.5
             // The veil (#1610): while invisible the carpet and hands shimmer
             // at ghost alpha; VA is 1 whenever the veil is down.
@@ -644,6 +643,16 @@ const MagicCarpetGame = () => {
                 ctx.quadraticCurveTo(p1x, noseY - 3 + dy, 188 + sway, noseY + 2 + dy + flapL * 0.4)
                 ctx.quadraticCurveTo(250 + sway, baseY - 13 + dy + bk * 3, p2x, cRY + dy)
             }
+            // y along the leading edge: the parabola through (p0,cL)-(p1,nose)-
+            // (p2,cR). Fringe, nap and wear all hang off it.
+            const arcY = (x) => {
+                const u = (x - p0x) / (p2x - p0x)
+                const l0 = (u - 0.5) * (u - 1) / 0.5
+                const l1 = u * (u - 1) / -0.25
+                const l2 = u * (u - 0.5) / 0.5
+                return cLY * l0 + noseY * l1 + cRY * l2
+            }
+            const carpetHash = (n) => { const s = Math.sin(n) * 43758.5453; return s - Math.floor(s) }
             ctx.beginPath()
             edge(0)
             ctx.lineTo(p2x, baseY); ctx.lineTo(p0x, baseY); ctx.closePath()
@@ -653,14 +662,106 @@ const MagicCarpetGame = () => {
             field.addColorStop(1, '#571219')
             ctx.fillStyle = field
             ctx.fill()
-            // weave: two threads inside the field, fainter than the hem shadow
-            ctx.strokeStyle = 'rgba(46, 8, 14, 0.4)'
+            // ART pass (#8213 gap 2): the hero element carries the craft. All
+            // interior detail is clipped to the field path above: a plain weave
+            // (fanned warp + staggered weft rows in perspective), pile-nap
+            // striations with a sky sheen on the far pile and curl shadow at
+            // the sides, and worn patterning — abraded patches where the dye
+            // has rubbed to the base cloth. Same edge()/arcY() geometry as the
+            // old band: silhouette, trim line and hands untouched. Draw-side only.
+            ctx.save()
+            ctx.beginPath()
+            edge(0)
+            ctx.lineTo(p2x, baseY); ctx.lineTo(p0x, baseY); ctx.closePath()
+            ctx.clip()
+            // weft: rows follow the edge curve, spacing widening toward the hem
+            // (perspective compression at the far edge); dashed so adjacent
+            // rows stagger over/under the warp like a plain weave.
             ctx.lineWidth = 1
-            edge(4); ctx.stroke()
-            ctx.strokeStyle = 'rgba(20, 4, 8, 0.35)'
-            edge(9); ctx.stroke()
-            // centre medallion: a gold diamond motif breaks the flat field
-            ctx.strokeStyle = 'rgba(216, 168, 64, 0.7)'
+            for (let r = 0; r < 6; r++) {
+                const dy = 3 + r * 1.9 + r * r * 0.62
+                ctx.strokeStyle = r % 2 ? 'rgba(30, 4, 9, 0.30)' : 'rgba(46, 8, 14, 0.34)'
+                ctx.setLineDash([4, 3])
+                ctx.lineDashOffset = r * 2.5
+                edge(dy); ctx.stroke()
+                ctx.setLineDash([])
+                ctx.strokeStyle = 'rgba(206, 106, 88, 0.10)'
+                edge(dy + 1); ctx.stroke()
+            }
+            // warp: threads run hem-to-nose, fanning toward the vanishing point
+            // above the nose so the field reads as depth, not a wall.
+            for (let x = p0x + 3; x < p2x - 1; x += 5) {
+                const t = (x - 160 - sway) / 150
+                ctx.strokeStyle = ((x - p0x) / 5) % 2 ? 'rgba(40, 6, 12, 0.30)' : 'rgba(196, 96, 80, 0.13)'
+                ctx.beginPath()
+                ctx.moveTo(x, baseY + 2)
+                ctx.lineTo(160 + sway + t * 82, noseY + 1)
+                ctx.stroke()
+            }
+            // pile nap: short striations per column, deterministic (no swim) —
+            // light on the sky-facing side of each tuft, shadow in its lee.
+            for (let x = p0x + 2; x < p2x - 2; x += 3) {
+                const h1 = carpetHash(x * 12.9898)
+                const y0 = arcY(x) + 4 + h1 * 6
+                ctx.strokeStyle = h1 > 0.5 ? 'rgba(216, 122, 96, 0.12)' : 'rgba(24, 3, 7, 0.14)'
+                ctx.beginPath()
+                ctx.moveTo(x, y0)
+                ctx.lineTo(x + (h1 - 0.5) * 1.6, y0 + 3 + h1 * 4)
+                ctx.stroke()
+            }
+            // sky sheen on the far pile + curl shadow at the sides: the light
+            // model that separates "carpet at a grazing angle" from flat fill.
+            ctx.strokeStyle = 'rgba(236, 152, 118, 0.16)'
+            ctx.lineWidth = 3.5
+            edge(5); ctx.stroke()
+            ctx.strokeStyle = 'rgba(255, 196, 150, 0.10)'
+            ctx.lineWidth = 1.5
+            edge(2.5); ctx.stroke()
+            ctx.lineWidth = 1
+            let cg = ctx.createLinearGradient(p0x, 0, p0x + 46, 0)
+            cg.addColorStop(0, 'rgba(20, 2, 6, 0.34)')
+            cg.addColorStop(1, 'rgba(20, 2, 6, 0)')
+            ctx.fillStyle = cg
+            ctx.fillRect(p0x, noseY - 4, 46, baseY - noseY + 6)
+            cg = ctx.createLinearGradient(p2x, 0, p2x - 46, 0)
+            cg.addColorStop(0, 'rgba(20, 2, 6, 0.34)')
+            cg.addColorStop(1, 'rgba(20, 2, 6, 0)')
+            ctx.fillStyle = cg
+            ctx.fillRect(p2x - 46, noseY - 4, 46, baseY - noseY + 6)
+            // wear: abraded patches where heels have rubbed the pile to the base
+            // cloth — desaturated dust with scratch ticks across each.
+            const wear = (wx, wy, rx, ry, sd) => {
+                const x = p0x + wx * (p2x - p0x)
+                const y = arcY(x) + wy
+                const g = ctx.createRadialGradient(x, y, 0.5, x, y, rx)
+                g.addColorStop(0, 'rgba(206, 142, 112, 0.30)')
+                g.addColorStop(0.65, 'rgba(178, 108, 92, 0.16)')
+                g.addColorStop(1, 'rgba(178, 108, 92, 0)')
+                ctx.save()
+                ctx.translate(x, y)
+                ctx.scale(1, ry / rx)
+                ctx.fillStyle = g
+                ctx.beginPath()
+                ctx.arc(0, 0, rx, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.restore()
+                ctx.strokeStyle = 'rgba(232, 178, 148, 0.22)'
+                for (let i = 0; i < 3; i++) {
+                    const a = carpetHash(sd + i * 7.3) * Math.PI
+                    ctx.beginPath()
+                    ctx.moveTo(x - Math.cos(a) * rx * 0.7, y - Math.sin(a) * ry * 0.5)
+                    ctx.lineTo(x + Math.cos(a) * rx * 0.7, y + Math.sin(a) * ry * 0.5)
+                    ctx.stroke()
+                }
+            }
+            wear(0.26, 9, 13, 5, 3.1)
+            wear(0.58, 13, 16, 6, 9.7)
+            wear(0.83, 7, 10, 4, 5.9)
+            ctx.restore()
+            // centre medallion: a gold diamond motif breaks the flat field —
+            // dashed and half-faded: traffic has worn it (gap 2 wear).
+            ctx.strokeStyle = 'rgba(216, 168, 64, 0.55)'
+            ctx.setLineDash([5, 2.5])
             ctx.beginPath()
             ctx.moveTo(160 + sway, baseY - 17)
             ctx.lineTo(169 + sway, baseY - 12)
@@ -668,27 +769,51 @@ const MagicCarpetGame = () => {
             ctx.lineTo(151 + sway, baseY - 12)
             ctx.closePath()
             ctx.stroke()
-            // trim: gold band along the edge with a light thread on its crest
+            ctx.setLineDash([])
+            ctx.strokeStyle = 'rgba(216, 168, 64, 0.28)'
+            ctx.beginPath()
+            ctx.moveTo(160 + sway, baseY - 15)
+            ctx.lineTo(166 + sway, baseY - 12)
+            ctx.lineTo(160 + sway, baseY - 9)
+            ctx.lineTo(154 + sway, baseY - 12)
+            ctx.closePath()
+            ctx.stroke()
+            // trim: gold band along the edge with a light thread on its crest,
+            // worn through at three spots where fringe roots pull free.
             ctx.strokeStyle = '#d8a840'
             ctx.lineWidth = 2
             edge(0); ctx.stroke()
             ctx.strokeStyle = '#f2d489'
             ctx.lineWidth = 0.8
             edge(-1); ctx.stroke()
-            // fringe: tassels hang BELOW the leading edge over the field (past
-            // it they read as spikes), swaying with the flap. y comes from the
-            // parabola through (p0,cL)-(p1,nose)-(p2,cR).
-            const arcY = (x) => {
-                const u = (x - p0x) / (p2x - p0x)
-                const l0 = (u - 0.5) * (u - 1) / 0.5
-                const l1 = u * (u - 1) / -0.25
-                const l2 = u * (u - 0.5) / 0.5
-                return cLY * l0 + noseY * l1 + cRY * l2
+            ctx.fillStyle = '#8a1f28'
+            for (const u of [0.2, 0.46, 0.79]) {
+                const x = p0x + u * (p2x - p0x)
+                ctx.beginPath()
+                ctx.moveTo(x - 2, arcY(x) - 1.5)
+                ctx.lineTo(x + 2, arcY(x) - 1)
+                ctx.lineTo(x + 1.4, arcY(x) + 2)
+                ctx.lineTo(x - 1.6, arcY(x) + 1.6)
+                ctx.closePath()
+                ctx.fill()
             }
-            ctx.fillStyle = '#c99a38'
-            for (let x = p0x + 16; x < p2x - 10; x += 22) {
+            ctx.lineWidth = 1
+            // fringe: knotted tassels hang BELOW the leading edge over the field
+            // (past it they read as spikes), swaying with the flap. Each is a
+            // knot plus three strands, root-dark and tip-light.
+            for (let x = p0x + 8; x < p2x - 6; x += 9) {
                 const w = Math.sin(gs.tick * 0.26 + x * 0.11) * 0.8
-                ctx.fillRect(x + w, arcY(x) + 2, 1, 4)
+                const ay = arcY(x) + 2
+                ctx.fillStyle = '#8a6420'
+                ctx.fillRect(x + w * 0.4, ay, 2, 2)
+                for (let s = 0; s < 3; s++) {
+                    const sw = Math.sin(gs.tick * 0.26 + x * 0.11 + s * 1.7) * 0.9
+                    ctx.strokeStyle = s === 1 ? '#e8c860' : '#c99a38'
+                    ctx.beginPath()
+                    ctx.moveTo(x + w * 0.4 + 0.5 + s * 0.7, ay + 2)
+                    ctx.lineTo(x + w * 0.4 + 0.5 + s * 0.7 + sw, ay + 5.5 + (s === 1 ? 1 : 0))
+                    ctx.stroke()
+                }
             }
             // hands gripping the side of the pile: fingers curl OVER the gold
             // trim, forearm widens toward the hem so it reads as reaching from
