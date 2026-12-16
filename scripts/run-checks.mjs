@@ -156,6 +156,20 @@ if (selftestMode) {
     'resolveOnly keeps the one valid label of a mixed request');
   ok(bad.errors.length === 2 && bad.errors.some((e) => e.includes('nopecheck')) && bad.errors.some((e) => e.includes('vpadboot')),
     'unknown and smoke labels are both rejected, each with its reason');
+  // #8091 wiring audit: every "alias -- --mutate" leg must run a script that
+  // actually parses --mutate. The 17 scripts that spoke only --mutant would
+  // have silently run the plain suite under this table (DD's pill-blind
+  // survived because the plant never ran); this guard reds the selftest the
+  // moment a leg is wired to a script that never hears the flag.
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const pkgScripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+  for (const e of table.filter((x) => x.args[1] === '--' && x.args[2] === '--mutate')) {
+    const cmd = pkgScripts[e.args[0]] || '';
+    const m = cmd.match(/scripts\/[\w./-]+\.mjs/);
+    const src = m ? readFileSync(join(root, m[0]), 'utf8') : null;
+    ok(src !== null && src.includes('--mutate'),
+      `mutant leg "${e.args[0]}" runs -- --mutate but its script ${src === null ? `cannot be resolved from package.json ("${cmd}")` : 'never parses --mutate'} (#8091)`);
+  }
   console.log(fails.length
     ? `run-checks --selftest: ${pass} cases ok, ${fails.length} FAILURES`
     : `run-checks --selftest: ${pass} cases ok`);
