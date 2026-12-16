@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
@@ -111,6 +111,19 @@ const WhipAndCandleGame = () => {
             }
         }
 
+        // the chime-burst (#7887 item 3): not dust but notes — staggered rising
+        // sparks in two octaves of the break's own chime, blooming upward and
+        // fading near the apex so the payout reads the way the heart's +1 pays
+        const chimeBurst = (x, y) => {
+            for (let i = 0; i < 10; i++) {
+                const a = (i / 10) * Math.PI * 2
+                parts.push({ x: x + Math.cos(a) * 2, y, vx: Math.cos(a) * 0.3, vy: -(0.8 + (i % 4) * 0.25), ttl: 24 + (i % 3) * 6, col: i % 2 ? '#f8d070' : '#fff0b0' })
+            }
+            for (let i = 0; i < 5; i++) {
+                parts.push({ x, y: y - 2, vx: (i - 2) * 0.2, vy: -(1.2 + (i % 2) * 0.3), ttl: 30 + i * 3, col: '#fff0b0' })
+            }
+        }
+
         const handleEvents = (s, audible) => {
             while (s.events.length) {
                 const e = s.events.shift()
@@ -156,10 +169,11 @@ const WhipAndCandleGame = () => {
                     say('THE GILDED BLOCK CRACKS', '#f8d070')
                     if (audible) playSfx('clockblock')
                 } else if (e.t === 'clockcandle') {
-                    // a time candle breaks: gold light, and the room clock
-                    // buys a few seconds back
-                    burst(e.x, e.y - 8, '#f8d070', 10)
-                    burst(e.x, e.y - 8, '#fff0b0', 5)
+                    // a time candle breaks: the chime-burst pays the seconds
+                    // back the way the heart pays its +1 — rising notes of the
+                    // break's own chime, and the refund named on the banner
+                    chimeBurst(e.x, e.y - 8)
+                    say('+' + Math.round(CLOCK_REFUND / 60) + ' SECONDS', '#f8d070')
                     if (audible) playSfx('clockcandle')
                 } else if (e.t === 'clockclear') {
                     // the clock pays out — score, and thirty seconds of the
