@@ -1890,7 +1890,15 @@ export function step(gs, input = {}) {
     ic.y += ic.vy
     if (ic.vy > 0) {
       for (const top of surfacesAt(gs, ic.x)) {
-        if (oldIy <= top + 0.001 && ic.y >= top) { ic.y = top; ic.settled = true; break }
+        if (oldIy <= top + 0.001 && ic.y >= top) {
+          ic.y = top; ic.settled = true
+          // the settle speaks (#8142 item 4): the gift's own type rides the fx
+          // — the drop's last beat, drained by the shell like every other
+          // juice. No nextRand: the seed stream is untouched, and fx never
+          // rides the hash, so every existing pin holds.
+          gs.fx.push({ t: 'iconland', type: ic.type, x: ic.x, y: ic.y })
+          break
+        }
       }
     }
     if ((ic.y > CFG.GROUND_Y + 24 && groundTopAt(gs, ic.x) === null) || ic.y > H + 40) ic.lost = true

@@ -8,6 +8,9 @@ export const SFX = {
     jump: [{ k: 'sweep', f0: 210, f1: 540, d: 0.09, w: 'square', v: 0.14 }],
     throw: [{ k: 'fnoise', d: 0.1, v: 0.12, freq: 1500 }, { k: 'sweep', f0: 720, f1: 300, d: 0.1, w: 'triangle', v: 0.12 }],
     torchland: [{ k: 'tone', f: 138, d: 0.04, w: 'square', v: 0.1 }],
+    // the gift's settle (#8142 item 4): a soft upper partial, quieter than the
+    // torch's landing — the drop's last beat before the pickup's own voice
+    iconland: [{ k: 'tone', f: 208, d: 0.05, w: 'triangle', v: 0.08 }],
     pop: [{ k: 'sweep', f0: 440, f1: 90, d: 0.12, w: 'sawtooth', v: 0.18 }, { k: 'noise', d: 0.08, v: 0.16 }],
     strip: [
         { k: 'noise', d: 0.14, v: 0.22 },

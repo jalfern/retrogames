@@ -974,7 +974,10 @@ shape: measure before authoring — the shared table may already thread).
 - `attract.js` — the one-message-at-a-time cycling copy.
 
 Juice (particles, shake, flash, popups — including the strip cry "MY PLATES!"
-and one line per gift) lives in `index.jsx` and never reaches sim state.
+and one line per gift, and the gift's own settle — `iconland`, #8142 item 4:
+the bell's drop and the gift pot's pop land their icon in the gift's colour,
+a beat quieter than the pickup that follows) lives in `index.jsx` and never
+reaches sim state — the sim emits the event tag, the shell draws it.
 Controls: Arrows/d-pad walk and jump (up is the leap), SPACE throws the torch
 — the spread rides the same button. The two-player race (slice 21) adds a
 second pad on the keyboard alone — P2 walks with A/D, leaps with W, throws
@@ -1008,7 +1011,7 @@ race.
 ## Verify
 
 ```bash
-npm run armorcheck        # 225 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 230 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-

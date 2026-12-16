@@ -125,6 +125,16 @@ const ArmorOptionalGame = () => {
                 } else if (e.t === 'torchland') {
                     burst(e.x, e.y, '#f08020', 6, 0.7)
                     if (audible) playSfx('torchland')
+                } else if (e.t === 'iconland') {
+                    // the gift settles in its own colour (#8142 item 4): the
+                    // bell's drop / the gift pot's gift lands and speaks — a
+                    // scatter of the gift's hue over a pale glint, one beat
+                    // quieter than the pickup that follows it
+                    const col = e.type === 'spread' ? '#f08020' : e.type === 'shield' ? '#a8d8f8' : '#f8f8b0'
+                    burst(e.x, e.y - 2, col, 6, 0.7)
+                    burst(e.x, e.y - 2, '#e8e0d0', 3, 0.5)
+                    shake = Math.max(shake, 1)
+                    if (audible) playSfx('iconland')
                 } else if (e.t === 'pop') {
                     burst(e.x, e.y - 6, '#909aa8', 10, 1.1)
                     burst(e.x, e.y - 6, '#f04040', 4, 0.8)
