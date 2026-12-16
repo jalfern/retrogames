@@ -1601,6 +1601,7 @@ const GrindCityGame = () => {
         let railJuiceV = 0   // #3941 slice 137 — the grind's speed juice, set by the honest railflow byte at the latch; drives the clang
         let stompV = 0       // #3941 slice 140 — set by the `stomp` byte between railflow and grind:start; damps the latch clang (legs absorb the bite)
         let steelV = 'rail'  // #3941 slice 142 — set by the `steel` byte at every latch; the clang rings the steel it bit (coping sings, concrete thuds)
+        let latchBeat = 0    // #3941 slice 217 (#7901) — THE CATCH YOU FEEL: the seat beat, armed at grind:start scaled by the railflow juice, decayed on the cabinet's own pdt84 clock (the slice-159 pattern) and read by the camera as a small seat dip. Cabinet-local like the kiss clocks: the sim stays curated, no pin moves.
         let plungePend = 0   // #7715 polish — world-seconds of the rim plunge's arm left
                              // (THE LONG LINE, #7703): armed when the rim end pop says
                              // so, consumed by the landing's dress pass, self-expiring.
@@ -1679,7 +1680,7 @@ const GrindCityGame = () => {
             else if (e.startsWith('railflow:')) { railJuiceV = railJuice(parseFloat(e.slice(9)) || 0); stompV = 0; steelV = 'rail' }   // #3941 slice 137 — honest speed the rail bit at; slice 140 — the flow byte opens each latch, so it clears the stomp flag before the stomp byte can set it. #3941 slice 142 — it clears the steel too, so a latch that names no steel rings standard
             else if (e.startsWith('stomp:')) stompV = Math.max(0, Math.min(100, parseInt(e.slice(6), 10) || 0))   // #3941 slice 140 — legs absorbed the bite; the clang that follows is damped. #3941 slice 141 — the byte carries the refused share (0..100): a STALE hold refuses nothing and lands on the bare clang, honest economics
             else if (e.startsWith('steel:')) steelV = e.slice(6) === 'coping' || e.slice(6) === 'deck' ? e.slice(6) : 'rail'   // #3941 slice 142 — the latch names its steel before the ring; unknown words read standard, the byte can never lie about toll (identity only — vt was already spent by the sim)
-            else if (e.startsWith('grind:start')) { const jr = railJuiceV, ab = stompV, ring = STEEL_RING[steelV] || 0; stompV = 0; if (ab) { AC.playTone(560 + 420 * jr + 640 * jr * (1 - ab / 100) + ring * (1 - ab / 100), 0.05, 'triangle', (0.05 + 0.04 * jr) * vs); AC.playNoise(0.1 + 0.06 * jr + (ring < 0 ? 0.04 : 0), (0.05 + 0.05 * jr) * vs) } else { AC.playTone(1200 + 600 * jr + ring, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr + (ring < 0 ? 0.05 : 0), (0.09 + 0.05 * jr) * vs) } }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz); slice 140 — a STOMPED latch lands muted instead: a lower triangle thud under short gravel, the rail's ring absorbed by bent knees; slice 141 — the muting deepens with FRESHNESS: full refund (fresh knees) is the exact slice-140 thud, a fading credit rings toward the open clang (560+1060·jr at credit 0 — where `if (ab)` is false anyway, so stale ≡ bare by construction, one channel); slice 142 — the ring rides STEEL_RING: coping adds 260 Hz of singing pipe, concrete subtracts 280 and drags a longer gravel tail (`ring < 0` is exactly the deck), and a fresh absorb damps the steel's ring the same fraction it refunds the toll — bent knees kill both, one credit, two voices
+            else if (e.startsWith('grind:start')) { const jr = railJuiceV, ab = stompV, ring = STEEL_RING[steelV] || 0; stompV = 0; if (ab) { AC.playTone(560 + 420 * jr + 640 * jr * (1 - ab / 100) + ring * (1 - ab / 100), 0.05, 'triangle', (0.05 + 0.04 * jr) * vs); AC.playNoise(0.1 + 0.06 * jr + (ring < 0 ? 0.04 : 0), (0.05 + 0.05 * jr) * vs) } else { AC.playTone(1200 + 600 * jr + ring, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr + (ring < 0 ? 0.05 : 0), (0.09 + 0.05 * jr) * vs); latchBeat = 0.35 + 0.45 * jr; if (!attractMode && screenRef.current === 'play') burst(fx.burst, sim.x, sim.y, sim.z, 8 + Math.round(12 * jr), steelSpark(steelV)); AC.playSweep(1000 + ring, 240, 0.05, 'triangle', (0.045 + 0.03 * jr) * vs) } }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz); slice 140 — a STOMPED latch lands muted instead: a lower triangle thud under short gravel, the rail's ring absorbed by bent knees; slice 141 — the muting deepens with FRESHNESS: full refund (fresh knees) is the exact slice-140 thud, a fading credit rings toward the open clang (560+1060·jr at credit 0 — where `if (ab)` is false anyway, so stale ≡ bare by construction, one channel); slice 142 — the ring rides STEEL_RING: coping adds 260 Hz of singing pipe, concrete subtracts 280 and drags a longer gravel tail (`ring < 0` is exactly the deck), and a fresh absorb damps the steel's ring the same fraction it refunds the toll — bent knees kill both, one credit, two voices
             else if (e === 'stall') AC.playTone(240, 0.05, 'square', 0.06 * vs)   // tail locks into coping (#3289)
             else if (e.startsWith('spark')) { const rp = Math.max(0, Math.min(100, parseInt(e.slice(6), 10) || 0)) / 100; AC.playNoise(0.05 + 0.03 * rp, (0.07 + 0.06 * rp) * vs) }   // #3941 slice 145 — THE SPARK SINGS THE DROP: the byte carries the premium (0..100) the sim just paid, and the spark's voice thickens and loudens with it — a deckedge spark spits longer and hotter than a plaza tickle; no byte is a plaza spark, byte-exact to the old voice by construction
             else if (e.startsWith('grind:end')) { AC.playTone(700 + 500 * railJuiceV, 0.07, 'square', (0.035 + 0.035 * railJuiceV) * vs)   // #3941 slice 137 — a faster grind pops off the end louder
@@ -4157,6 +4158,13 @@ const GrindCityGame = () => {
                 camera.position.x += (jnoise(sim.tick, 3) - 0.5) * sim.camShake * 0.5
                 camera.position.y += (jnoise(sim.tick, 4) - 0.5) * sim.camShake * 0.5
             }
+            // #3941 slice 217 (#7901) — THE SEAT BEAT: the latch dips the lens a
+            // few centimetres and lets it breathe back out (latchBeat, armed at
+            // grind:start, decayed on pdt84 below). A beat, not a shake: smaller
+            // than the camShake envelope the clamp already budgets (CAM_RAIL_R's
+            // slack), applied BEFORE camRig.clamp so the keep-off floor law still
+            // outranks it — the catch is felt, never at the cost of the lens law.
+            if (!orbit && latchBeat > 0) camera.position.y -= latchBeat * 0.045
             if (CAM_SOLID) camRig.clamp(camera.position)   // the keep-off floor outranks the shake (0.15 m of it survives)
             // #3941 slice 116 — bank the lens into the carve (#4316 L6). Pure
             // orientation: roll the up-vector about the forward axis by camBank
@@ -4265,7 +4273,20 @@ const GrindCityGame = () => {
             // updated on, uppercased — so `89/88 DECKEDGE` says where the number
             // came from, not just how deep it sits against the rung.
             const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}${seat164 ? ` ${seat164.toUpperCase()}` : ''}` : ''
+            // #3941 slice 217 (#7901) — the combo chip carries the live line: while
+            // the RAIL LINE window is open the chip names the tier (steels linked +
+            // 1 — the first steel is the line's root, each paid link a rung), and
+            // the tick the line dies the tier goes quiet (lineLive reads the sim's
+            // own window — read = commit, the chip can never over-promise a link
+            // the window already lost). The LINE LOST tell is the sim's own msg;
+            // this is the standing read. The tier RIDES the chip's tail: the
+            // slice-145/162/163/164 money line stays byte-identical (its pins
+            // read it — the segment appends after it, never on a moved surface),
+            // and a chain with no line keeps the chip byte-exact (lineN 0 → no
+            // segment).
+            const lineTxt = st.lineLive && st.lineN >= 1 ? `LINE \u00d7${st.lineN + 1}` : ''
             if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''
+            if (lineTxt && hud.combo.current) hud.combo.current.textContent = hud.combo.current.textContent ? `${hud.combo.current.textContent} \u00b7 ${lineTxt}` : lineTxt
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             // #3941 slice 156 — the kick timer decrements with the cabinet's own
             // pdt84 and retires on expiry; the msg tail and the flash suffix
@@ -4274,6 +4295,7 @@ const GrindCityGame = () => {
             // #3941 slice 159 — the kiss glow decays on the SAME cabinet clock as
             // the kick tail, so one pdt84 governs both lights.
             if (flashT159 > 0) flashT159 -= pdt84
+            if (latchBeat > 0) latchBeat = Math.max(0, latchBeat - pdt84 * 5)   // #3941 slice 217 — the seat beat breathes out in ~0.2 s on the SAME cabinet clock as the kick tail and the kiss glow: one pdt84 governs all three lights
             if (hud.msg.current) {
                 // the tail rides ONLY a lit DAREDEVIL shout (slice-136 doctrine:
                 // a tail upgrades the shout verbatim, never a word of its own —

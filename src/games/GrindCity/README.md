@@ -14446,3 +14446,59 @@ slice closes.
   real-time box no matter how the sim is seeded. The sim hash proves the ride
   is the same ride; the pixels are a noise report for the critic, never a
   gate. Digging further was Jon's call to stop (#7853, answer B).
+
+## Slice 217 — THE STEEL SPEAKS ON ALL FOUR AXES (#7901, squad slice of #7803's "rails and grinding as a mechanic")
+
+The squad shelf's second slice, builder's hand. Slice 142 priced the steel's
+BITE (`steelToll`) and its RING (`STEEL_RING`); two feel axes were still
+one-size everywhere — the balance fight and the hop. Anyone who has dropped
+onto a stone lip knows the difference: waxed pipe runs steady and throws you;
+concrete bites the trucks, fights the meter and eats the pop.
+
+- **The four axes (`sim.js`)** — `STEEL_WOBBLE { coping 0.8, rail 1, deck
+  1.25 }` multiplies the SEEDED DRIFT at the bite (the seed the meter already
+  seeds — one site in `tryLatch`), `STEEL_POP { coping 1.12, rail 1, deck
+  0.85 }` multiplies the CHOSEN HOP (the ollie-out — the verb that links
+  grind→hop→grind). `rail` is NEUTRAL on both tables, so every pin cut before
+  this slice stands byte-exact on standard steel (the slice-142 law). The
+  order mirrors the toll: smooth steel runs steady and throws, rough steel
+  bites and dies. The END POP (`s.vy = 1.2`, the rail simply ending) is
+  UNTOUCHED — not a chosen hop. Stall (coping-only, #3289) is a separate verb
+  and not re-touched. No `s.speed +=` anywhere: both tables scale quantities
+  the air and the meter already own — grants nothing, honest by construction
+  like the tolls before them.
+- **The line reads (`sim.js`)** — `stateOf` grows `lineN`/`lineLive` (read =
+  commit, presentation-additive like `grindSteel`): the paid links standing
+  and whether the window is STILL OPEN, so the readout can never over-promise
+  a link the sim already lost. RUN_V stays 12; old packs read undefined → 0.
+- **The fumble bites (`sim.js`)** — a concrete landing with a paid link
+  standing (`railLineN >= 1`) announces its own death: `LINE LOST` + the
+  `linelost` byte. Where the RAIL LINE era died silently, the fall is now the
+  tell — the risk made felt. A bail still retires silently (it speaks for
+  itself; the tell sits in `land()` only, glued above the retire line), and
+  the trick chain still banks on its own clock: only the LINE is the loss.
+- **The catch you feel (`index.jsx`)** — `latchBeat`, cabinet-only: armed at
+  `grind:start` scaled by the railflow juice (a bare latch only — a stomp has
+  no seat to speak of), read once as a lens dip BEFORE `camRig.clamp` (the
+  keep-off floor law outranks the catch — felt, never at the cost of the lens
+  law), decayed on the cabinet's own `pdt84` clock (one clock governs the kick
+  tail, the kiss glow and the beat). `sim.js` carries no `latchBeat` — the sim
+  stays curated, no pin moves.
+- **The chip names the tier (`index.jsx`)** — the combo chip's LINE tier RIDES
+  the slice-145/162/163/164 money line's tail: that line stays byte-identical
+  (its four source pins read the same bytes), the tier appends after it
+  (`LINE ×N`, N = links + 1, only while `lineLive`), and the append can only
+  ever touch a chip that already speaks.
+- **The laws** — grindcheck's slice-217 block: source & site (tables,
+  lookups, the two spend sites, the untouched end pop, the tell inside
+  `land()`, the wire keys, RUN_V 12); the wobble MEASURED (seat-probe drift
+  ratios are the table to 1e-9 — identical seats draw identical seeds, because
+  the drift seed is the only random the latch spends on the way in); the hop
+  MEASURED (ollie-out vy ratios, `rig.pop` 0 on all three); the chain rides
+  and the fumble bites (plaza→stair→rim latched with chosen ollies between:
+  the root pays no link, Rail Line +250, Triple Line +500, the wire reads
+  1/1 → 2/1, and the rail-free concrete landing — premise asserted, no rail
+  within 3 m — says LINE LOST and reads 0/0); the wire reads 0/0 on a fresh
+  run; the cabinet carries the catch and the chip. Seven mutants (`steelpop`,
+  `steelwobble`, `endpop`, `linelost`, `linewindow`, `linewire`, `seatmute`)
+  — all caught; the full suite ALL GREEN.

@@ -28,7 +28,7 @@
 // re-measure the restored build: v8 spins (rot >= 360, `Spin 360`), v9 Mega
 // proves solo (Big Air → Mega Air → Revert), v10's rise is back at 1.30 m.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
@@ -191,7 +191,8 @@ if (MUTI > -1 && !MUT) {
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
-        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide']
+        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide',
+        'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -25286,6 +25287,243 @@ const WORDS62 = {
     ok('#7815 the district\'s queries are the plaza\'s laws on its own field — park2GradAt is gradAt\'s central difference (e = 0.22) of park2Height, park2ShadeAt is shadeAt\'s 8-point ring curvature (R = 1.7) of park2Height (VISUAL ONLY, the sim never sees it)',
         /export function park2GradAt\(x, z\) \{\s*const e = 0\.22\s*return \{\s*gx: \(park2Height\(x \+ e, z\) - park2Height\(x - e, z\)\) \/ \(2 \* e\),\s*gz: \(park2Height\(x, z \+ e\) - park2Height\(x, z - e\)\) \/ \(2 \* e\),/.test(parkSrc)
         && /export function park2ShadeAt\(x, z\) \{\s*const R = 1\.7[\s\S]{0,300}?for \(let k = 0; k < 8; k\+\+\)[\s\S]{0,200}?park2Height/.test(parkSrc))
+}
+
+// ── #3941 slice 217 (#7901) — RAILS AND GRINDING AS A MECHANIC: the steel
+// speaks on all four axes — slice 142 priced the BITE (steelToll) and the RING
+// (STEEL_RING); now the WOBBLE (the seeded fight at the bite) and the HOP (the
+// chosen ollie-out) ride their own tables too, `rail` NEUTRAL on both so every
+// pre-slice pin stands byte-exact on standard steel. The LINE reads on the wire
+// (lineN/lineLive — read = commit) and the combo chip names the tier while it
+// lives; the FUMBLE bites — a concrete landing with a paid link standing
+// announces its own death (LINE LOST), where the RAIL LINE era died silently.
+// The seat beat (latchBeat) is cabinet-only: the sim stays curated, RUN_V
+// stays 12. ──
+{
+    const simRaw217 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw217 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let simSrc217 = simRaw217, cabSrc217 = cabRaw217
+    if (MUT === 'steelpop') simSrc217 = simSrc217.replace('export const STEEL_POP = { coping: 1.12, rail: 1, deck: 0.85 }', 'export const STEEL_POP = { coping: 1, rail: 1, deck: 1 }')
+    if (MUT === 'steelwobble') simSrc217 = simSrc217.replace('export const STEEL_WOBBLE = { coping: 0.8, rail: 1, deck: 1.25 }', 'export const STEEL_WOBBLE = { coping: 1, rail: 1, deck: 1 }')
+    if (MUT === 'endpop') simSrc217 = simSrc217.replace('s.air = true; s.vy = 1.2', 's.air = true; s.vy = 1.2 * steelPop(r)')
+    if (MUT === 'linelost') simSrc217 = simSrc217.replace("if (s.railLineN >= 1) { say(s, 'LINE LOST'); ev(s, 'linelost') }", '')
+    if (MUT === 'linewindow') simSrc217 = simSrc217.replace('lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,', 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 ? 1 : 0,')
+    if (MUT === 'linewire') cabSrc217 = cabSrc217.replace('const lineTxt = st.lineLive && st.lineN >= 1', 'const lineTxt = false')
+    if (MUT === 'seatmute') cabSrc217 = cabSrc217.replace('if (!orbit && latchBeat > 0) camera.position.y -= latchBeat * 0.045', '')
+    // The driven rigs below run the MUTATED module when a plant fired (the
+    // slice-29 data-URL pattern — a source pin alone proves nothing about the
+    // sim; the survivor law wants the child to drive).
+    const S217 = simSrc217 === simRaw217 ? { makeGame, step, stateOf } : await import(
+        'data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc217)).toString('base64'))
+
+    const count217 = (hay, needle) => hay.split(needle).length - 1
+    // The slice-145/162/163/164 money line — byte-identical, pinned here too so
+    // the chip append below can only ever ride its tail (the four pre-slice
+    // pins read the same bytes).
+    const money217 = "if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \\u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \\u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''"
+    const lineTxt217 = "const lineTxt = st.lineLive && st.lineN >= 1 ? `LINE \\u00d7${st.lineN + 1}` : ''"
+    const append217 = "if (lineTxt && hud.combo.current) hud.combo.current.textContent = hud.combo.current.textContent ? `${hud.combo.current.textContent} \\u00b7 ${lineTxt}` : lineTxt"
+
+    // L1 — source & site: the two tables, the two lookups, the two spend sites,
+    // the untouched end pop, the tell inside land(), the wire keys, RUN_V 12.
+    ok('#3941 slice 217 source and site — THE STEEL SPEAKS ON ALL FOUR AXES lives in two tables spent at two sites: STEEL_WOBBLE { coping 0.8, rail 1, deck 1.25 } multiplies the SEEDED DRIFT at the bite (`drift: (rnd(s) - 0.5) * 0.5 * steelWobble(r)` — the seed the meter already seeds, one site in tryLatch) and STEEL_POP { coping 1.12, rail 1, deck 0.85 } multiplies the CHOSEN HOP (`(OLLIE_VY * 0.9 + s.rig.pop * RIG_POP) * steelPop(r)` — the ollie-out, one site); `rail` is NEUTRAL on both tables, so every pin cut before this slice stands byte-exact on standard steel (the slice-142 law). The orders mirror the toll — smooth steel runs steady and throws, rough steel bites and dies: wobble coping < rail < deck, pop deck < rail < coping, and both lookups answer through the SAME steelOf the toll spends. The END POP (`s.vy = 1.2`, the rail simply ending) is UNTOUCHED — not a chosen hop — byte-exact once. The FUMBLE tell sits in land() and nowhere else (`if (s.railLineN >= 1) { say(s, ...); ev(s, ...), once, glued above the retire line); the retire line stands twice — bail and land — so the bail retires SILENTLY (it speaks for itself) while only concrete announces. The wire carries lineN/lineLive (read = commit). No `s.speed +=` on any wobble/pop line and RUN_V stays 12: both tables scale quantities the air and the meter already own — grants nothing, honest by construction like the tolls before them',
+        count217(simSrc217, 'export const STEEL_WOBBLE = { coping: 0.8, rail: 1, deck: 1.25 }') === 1
+        && count217(simSrc217, 'export const STEEL_POP = { coping: 1.12, rail: 1, deck: 0.85 }') === 1
+        && count217(simSrc217, 'export const steelWobble = (r) => STEEL_WOBBLE[steelOf(r)]') === 1
+        && count217(simSrc217, 'export const steelPop = (r) => STEEL_POP[steelOf(r)]') === 1
+        && count217(simSrc217, 'bal: 0, drift: (rnd(s) - 0.5) * 0.5 * steelWobble(r),') === 1
+        && count217(simSrc217, 's.air = true; s.vy = (OLLIE_VY * 0.9 + s.rig.pop * RIG_POP) * steelPop(r)') === 1
+        && (simSrc217.match(/s\.air = true; s\.vy = 1\.2$/gm) || []).length === 1
+        && count217(simSrc217, "if (s.railLineN >= 1) { say(s, 'LINE LOST'); ev(s, 'linelost') }") === 1
+        && simSrc217.split("ev(s, 'linelost') }").length === 2
+        && simSrc217.split("ev(s, 'linelost') }")[1].trimStart().startsWith('s.lastRail = -1; s.lastRailT = 0; s.railLineN = 0')
+        && (() => {
+            const iLand = simSrc217.indexOf('function land(s) {')
+            const iTell = simSrc217.indexOf("if (s.railLineN >= 1) { say(s, 'LINE LOST'); ev(s, 'linelost') }")
+            return iLand >= 0 && iTell > iLand
+                && !simSrc217.slice(iLand + 'function land(s) {'.length, iTell).includes('function ')
+        })()
+        && count217(simSrc217, 's.lastRail = -1; s.lastRailT = 0; s.railLineN = 0') === 2
+        && count217(simSrc217, 'lineN: s.railLineN || 0,') === 1
+        && count217(simSrc217, 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,') === 1
+        && STEEL_WOBBLE.coping < STEEL_WOBBLE.rail && STEEL_WOBBLE.rail < STEEL_WOBBLE.deck
+        && STEEL_POP.deck < STEEL_POP.rail && STEEL_POP.rail < STEEL_POP.coping
+        && STEEL_WOBBLE.rail === 1 && STEEL_POP.rail === 1
+        && steelWobble({ kind: 'coping' }) === STEEL_WOBBLE.coping && steelWobble({ deck: true }) === STEEL_WOBBLE.deck && steelWobble({}) === 1
+        && steelPop({ kind: 'coping' }) === STEEL_POP.coping && steelPop({ deck: true }) === STEEL_POP.deck && steelPop({}) === 1
+        && simSrc217.split('\n').filter((l) => /\b(steelWobble|steelPop)\b/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
+        && RUN_V === 12)
+
+    // L2 — the wobble measured on real steel. The seat probe drops the SAME
+    // seat onto three steels on the SAME seed: the drift seed is the only
+    // random the latch spends on the way in (the stall site never fires — no
+    // down-hold, no lip stall), so identical seats draw identical seeds and the
+    // drift ratios ARE the table — exact, not approximate.
+    const seat217 = (S, R, above, speed) => {
+        const L = Math.hypot(R.bx - R.ax, R.bz - R.az)
+        const rx = (R.bx - R.ax) / L, rz = (R.bz - R.az) / L
+        const p = railAt(R, 0.5)
+        S.x = p.x; S.z = p.z; S.y = p.y + above; S.heading = Math.atan2(rz, rx)
+        S.speed = speed; S.vy = -0.5; S.air = true; S.grindCd = 0
+        let t = 0
+        while (!S.grind && S.air && t++ < 480) S217.step(S, {}, dt)
+        return S
+    }
+    ok('#3941 slice 217 the wobble measured — the meter fights the steel it bit: the same seat (seed 7, 0.519 m above the rail, 8 m/s down the pipe) latches the coping lip, the standard plaza and the concrete ledge, and the seeded drift comes off the tables EXACTLY — cop/rail 0.8 (waxed pipe runs steady), deck/rail 1.25 (stone fights the meter) — the ratio is the table itself to 1e-9 because the identical seats draw identical seeds. The rail drift is the vanilla seed: rail neutral = 1, so every pre-slice balance pin stands byte-exact on standard steel',
+        (() => {
+            const RC = RAILS.find((r) => r.id === 'deckedge')
+            const RS = RAILS.find((r) => r.id === 'plaza')
+            const RD = RAILS.find((r) => r.id === 'ledge')
+            const mk = () => { const s = S217.makeGame(7, 'run'); s.phase = 'play'; return s }
+            const cop = seat217(mk(), RC, 0.519, 8)
+            const std = seat217(mk(), RS, 0.519, 8)
+            const dec = seat217(mk(), RD, 0.519, 8)
+            if (!cop.grind || !std.grind || !dec.grind) return false
+            if (!(cop.grind.drift !== 0 && std.grind.drift !== 0 && dec.grind.drift !== 0)) return false
+            if (Math.abs(cop.grind.drift / std.grind.drift - STEEL_WOBBLE.coping / STEEL_WOBBLE.rail) > 1e-9) return false
+            if (Math.abs(dec.grind.drift / std.grind.drift - STEEL_WOBBLE.deck / STEEL_WOBBLE.rail) > 1e-9) return false
+            return steelWobble(RS) === 1 && steelWobble(RC) === STEEL_WOBBLE.coping && steelWobble(RD) === STEEL_WOBBLE.deck
+        })())
+
+    // L3 — the hop measured on real steel: the same three seats, one {a:true}
+    // tick each (the aEdge ollie-out — the verb the rider CHOOSES), and the
+    // launch vy read off the table. rig.pop is 0 on all three (a bare latch
+    // spends no amplitude), so the shared base is identical and the ratios are
+    // the table itself.
+    ok('#3941 slice 217 the hop measured — the chosen hop rides the steel: the same seat latches each steel, one {a:true} ticks the ollie-out (aEdge — the grind/hop/grind link verb), and the launch vy comes off the table EXACTLY — cop/rail 1.12 (the lip throws you), dec/rail 0.85 (concrete eats it) — with rig.pop 0 on all three, so the shared base (OLLIE_VY·0.9 + 0) is identical and the ratios are the table itself to 1e-9. The rail throws the unmultiplied base (> 4 m/s: the hop is real on standard steel, byte-exact there since the table is neutral). The END POP is not here — it is not a chosen hop (pinned untouched in L1)',
+        (() => {
+            const RC = RAILS.find((r) => r.id === 'deckedge')
+            const RS = RAILS.find((r) => r.id === 'plaza')
+            const RD = RAILS.find((r) => r.id === 'ledge')
+            const mk = () => { const s = S217.makeGame(7, 'run'); s.phase = 'play'; return s }
+            const hop = (R) => {
+                const s = seat217(mk(), R, 0.519, 8)
+                if (!s.grind) return null
+                S217.step(s, { a: true }, dt)
+                return s
+            }
+            const cop = hop(RC), std = hop(RS), dec = hop(RD)
+            if (!cop || !std || !dec) return false
+            if (!(cop.air && std.air && dec.air)) return false
+            if (!(cop.rig.pop === 0 && std.rig.pop === 0 && dec.rig.pop === 0)) return false
+            if (Math.abs(cop.vy / std.vy - STEEL_POP.coping / STEEL_POP.rail) > 1e-9) return false
+            if (Math.abs(dec.vy / std.vy - STEEL_POP.deck / STEEL_POP.rail) > 1e-9) return false
+            return std.vy > 4
+        })())
+
+    // L4 — the chain rides, the fumble bites. Three plaza-height standard rails
+    // (plaza/stair/rim — all ≤ 0.8 m, lipPay 1, tell 0: no DAREDEVIL shout can
+    // overwrite a tell), latched in order with a chosen ollie-out between (the
+    // exit stamps the link window — the air between is the line). Then the
+    // fumble: a rail-free concrete landing (the premise is asserted — no rail
+    // within 3 m, no void, flat ground) with a paid link standing.
+    ok('#3941 slice 217 the chain rides and the fumble bites — three plaza-height standard rails latched in order with a chosen ollie-out between, on the seats the sim itself pays: the first steel is the ROOT (railLineN 0, no link paid), the second steel within the window pays RAIL LINE +250 exactly (railLineN 1, the chain carries the name, the wire reads 1/1 while the window stands), the third pays TRIPLE LINE +500 (railLineN 2, wire 2/1 — the escalation the TRIPLE LINE era set, read = commit). Then the fumble: ollie out onto rail-free concrete (premise asserted — no rail within 3 m) and the line ANNOUNCES ITS OWN DEATH — msg LINE LOST, the linelost byte on the wire channel, railLineN retired to 0, the wire reads 0/0. A bail still retires silently (L1: the tell sits in land() only)',
+        (() => {
+            const segDist = (r, x, z) => {
+                const dx = r.bx - r.ax, dz = r.bz - r.az, L2 = dx * dx + dz * dz
+                const t = Math.max(0, Math.min(1, ((x - r.ax) * dx + (z - r.az) * dz) / L2))
+                return Math.hypot(x - (r.ax + dx * t), z - (r.az + dz * t))
+            }
+            const A = RAILS.find((r) => r.id === 'plaza')
+            const B = RAILS.find((r) => r.id === 'stair')
+            const C = RAILS.find((r) => r.id === 'rim')
+            if (![A, B, C].every((r) => r && steelOf(r) === 'rail')) return false
+            const s = S217.makeGame(7, 'run'); s.phase = 'play'
+            const evs = []
+            const pump = (n, pad) => { for (let i = 0; i < n; i++) { S217.step(s, pad || {}, dt); for (const e of s.events) evs.push(e); s.events.length = 0 } }
+            // the seat with the FLUSHING pump: the latch's own events (the
+            // railline byte included) must land in evs the tick they fire —
+            // seat217 above steps without draining, fine for its ratio reads,
+            // wrong here where the byte is the witness.
+            const seat = (R) => {
+                const L = Math.hypot(R.bx - R.ax, R.bz - R.az)
+                const rx = (R.bx - R.ax) / L, rz = (R.bz - R.az) / L
+                const p = railAt(R, 0.5)
+                s.x = p.x; s.z = p.z; s.y = p.y + 0.519; s.heading = Math.atan2(rz, rx)
+                s.speed = 3; s.vy = -0.5; s.air = true; s.grindCd = 0
+                let t = 0
+                while (!s.grind && s.air && t++ < 480) pump(1)
+            }
+            // the root: the first steel pays no link
+            seat(A)
+            let t = 0
+            while (!s.grind && s.air && t++ < 480) pump(1)
+            if (!s.grind || s.railLineN !== 0 || evs.includes('railline')) return false
+            // ollie out A → seat B → the first PAID link
+            const cp0 = s.chainPts
+            pump(1, { a: true })
+            if (!s.air || s.lastRail < 0 || s.lastRailT > RAIL_LINE_WINDOW) return false
+            seat(B)
+            t = 0
+            while (!s.grind && t++ < 480) pump(1)
+            if (!s.grind || s.railLineN !== 1) return false
+            if (!/^RAIL LINE \+250$/.test(s.msg)) return false
+            if (s.chainPts - cp0 !== TRICK_PTS[s.grind.name] + RAIL_LINE_PTS) return false
+            if (!evs.includes('railline')) return false
+            const wB = S217.stateOf(s)
+            if (wB.lineN !== 1 || wB.lineLive !== 1) return false
+            // ollie out B → seat C → the escalation
+            const cp1 = s.chainPts
+            pump(1, { a: true })
+            seat(C)
+            t = 0
+            while (!s.grind && t++ < 480) pump(1)
+            if (!s.grind || s.railLineN !== 2) return false
+            if (!/^TRIPLE LINE \+500$/.test(s.msg)) return false
+            if (s.chainPts - cp1 !== TRICK_PTS[s.grind.name] + TRIPLE_LINE_PTS) return false
+            const wC = S217.stateOf(s)
+            if (wC.lineN !== 2 || wC.lineLive !== 1) return false
+            if (!s.chain.includes('Rail Line') || !s.chain.includes('Triple Line')) return false
+            // the fumble: ollie out C onto rail-free concrete — the line dies
+            // and announces it
+            pump(1, { a: true })
+            let spot = null
+            for (let x = -16; x <= 16 && !spot; x += 0.5) {
+                for (let z = -16; z <= 16; z += 0.5) {
+                    if (parkHeight(x, z) !== 0 || overVoid(x, z)) continue
+                    if (RAILS.every((r) => segDist(r, x, z) > 3)) { spot = { x, z }; break }
+                }
+            }
+            if (!spot) return false
+            s.x = spot.x; s.z = spot.z; s.y = parkHeight(spot.x, spot.z) + 0.5
+            s.heading = 0; s.speed = 3; s.vy = -0.5
+            t = 0
+            while (s.air && t++ < 480) pump(1)
+            if (s.air) return false
+            if (s.railLineN !== 0 || s.msg !== 'LINE LOST') return false
+            if (!evs.includes('linelost')) return false
+            const wD = S217.stateOf(s)
+            return wD.lineN === 0 && wD.lineLive === 0
+        })())
+
+    // L5 — the wire reads the line: a fresh run reads 0/0, and the chain above
+    // read the paid links standing (read = commit — the chip can never
+    // over-promise a link the sim already lost).
+    ok('#3941 slice 217 the wire reads the line — stateOf carries lineN/lineLive on every frame (read = commit, presentation-additive like grindSteel): a fresh run reads 0/0 (no line built), the chain law above reads 1/1 then 2/1 while the links stand with the window open, and 0/0 the tick the line dies on concrete — the readout can never over-promise a link the sim already lost',
+        (() => {
+            const s = S217.makeGame(7, 'run')
+            const w = S217.stateOf(s)
+            return w.lineN === 0 && w.lineLive === 0
+        })())
+
+    // L6 — the cabinet carries the catch and the chip: the seat beat is
+    // cabinet-only (sim.js carries no latchBeat — the sim stays curated), and
+    // the chip tier RIDES the money line tail (the pinned line stays
+    // byte-identical; the append can only touch a chip that already speaks).
+    ok('#3941 slice 217 the cabinet carries the catch and the chip — THE CATCH YOU FEEL is cabinet-only: latchBeat is declared once, armed once at grind:start (0.35 + 0.45 × juice — a bare latch only; a stomp has no seat to speak of), read once as a lens dip BEFORE camRig.clamp (the keep-off floor law outranks the catch — felt, never at the cost of the lens law), and decayed once on the cabinet own pdt84 clock (one clock governs the kick tail, the kiss glow and the beat); sim.js carries NO latchBeat — the sim stays curated, no pin moves. The chip LINE tier RIDES the slice-145/162/163/164 money line: that line stays byte-identical (the four pre-slice source pins read the same bytes), the tier appends after it (`LINE ×N`, N = links + 1, only while lineLive), and the append can only ever touch a chip that already speaks. The latch burst (steelSpark, juice-scaled) and the clang sweep ride the same handler. RUN_V stays 12',
+        count217(cabSrc217, 'let latchBeat = 0') === 1
+        && cabSrc217.split('\n').filter((l) => l.includes('latchBeat = 0.35 + 0.45 * jr') && l.includes('grind:start')).length === 1
+        && count217(cabSrc217, 'burst(fx.burst, sim.x, sim.y, sim.z, 8 + Math.round(12 * jr), steelSpark(steelV))') === 1
+        && count217(cabSrc217, "AC.playSweep(1000 + ring, 240, 0.05, 'triangle', (0.045 + 0.03 * jr) * vs)") === 1
+        && count217(cabSrc217, 'if (!orbit && latchBeat > 0) camera.position.y -= latchBeat * 0.045') === 1
+        && cabSrc217.indexOf('camera.position.y -= latchBeat') < cabSrc217.indexOf('camRig.clamp(camera.position)')
+        && count217(cabSrc217, 'latchBeat = Math.max(0, latchBeat - pdt84 * 5)') === 1
+        && count217(cabSrc217, lineTxt217) === 1
+        && count217(cabSrc217, money217) === 1
+        && count217(cabSrc217, append217) === 1
+        && cabSrc217.indexOf(money217) < cabSrc217.indexOf(append217)
+        && !/latchBeat/.test(simSrc217)
+        && RUN_V === 12)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
