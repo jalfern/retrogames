@@ -157,6 +157,27 @@ not from its siblings:
   keeper is down in the corridor. The corridor's own death law shows: his
   reset is his own, a kill stands.
 
+### The morning-star addendum — the whip's upgrade chain (#8127, revises the page, reason: the iron candle pays a longer, faster lash)
+
+- **The iron candle pays a relic.** Breaking the Vigil Hall's iron candle —
+  already required to descend — drops a morning-star orb at its west side,
+  on the keeper's walk-over path. Walk over it to bank: no score, the relic
+  is the prize (the niche's law — drops that pay score are for the ledger's
+  economy, this one pays in reach).
+- **The chain grows, the bite does not.** With the star banked, every whip
+  charge tier fires 12 px longer (`MS_REACH`) and 3 ticks quicker
+  (`MS_DUR_CUT`) — reach flows into the hitbox, damage unchanged. The tier
+  ordering (26 < 38 < 50) holds in fresh worlds; the ledger's pins (3650 /
+  5400) never move, the star being scoreless.
+- **The relic survives death.** Unlike the dropped cross, the morning star
+  is not cleared on CONTINUE: the candles stay broken for the run, so a
+  cleared drop would be an unrecoverable dead end. An orb left on the
+  ground likewise stays.
+- **Steel, never sand-gold.** The orb and the lash-tip ball wear the ORB
+  grey (`#c8c8d8`) with iron flanges — slice 8's accent law. Once banked,
+  the keeper's lash ends in a spiked ball in both the standing arc and the
+  low sweep.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
@@ -423,6 +444,12 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   are architecture: the cross passes through them unbroken while still
   striking the foe. No plan enters — not the proof's, not the demo's — so
   the 3650/5400 ledgers never move (the clock room's precedent, doubled).
+- **PARTIALLY closed by #8127** — the whip upgrade chain begins: the Vigil's
+  iron candle drops the **morning star**, and the banked star makes every
+  tier's lash 12 px longer and 3 ticks quicker (bite unchanged; the relic
+  survives death, the candles having stayed broken). The chain starts here;
+  the axe as your weapon is still missing (see the sub-weapon bullet above),
+  and #8127's remaining polish items stay open on the issue.
 - **The cathedral top, and Dracula proper** — the corridor of optional rooms
   is begun (the clock room #7869, the bone-pillar corridor #8135); the
   classic's cathedral top with Dracula proper is still ahead. The Sovereign

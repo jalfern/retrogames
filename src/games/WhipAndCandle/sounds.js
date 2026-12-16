@@ -241,6 +241,14 @@ export const SFX = {
         { k: 'tone', f: 1175, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 1568, d: 0.13, w: 'square', v: 0.07 },
     ],
+    // the morning star caught (#8127): the cross's climb down an octave —
+    // iron under the steel, the candle's own weight in the first note
+    msget: [
+        { k: 'tone', f: 330, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'noise', d: 0.02, v: 0.03 },
+        { k: 'tone', f: 494, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 659, d: 0.13, w: 'square', v: 0.07 },
+    ],
     // the watch fires: tick-tock — a dry tick under a lower tock, the hall's
     // own clock answering the keeper
     stopfire: [

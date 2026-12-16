@@ -237,6 +237,12 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#c8c8d8', 12)
                     say('THE WATCH BANKED — UP+B HOLDS', '#c8c8d8')
                     if (audible) playSfx('stopget')
+                } else if (e.t === 'msget') {
+                    // the iron candle's relic: the morning star — the lash
+                    // grows longer and quicker, the bite unchanged. (#8127)
+                    burst(e.x, e.y - 12, '#c8c8d8', 12)
+                    say('THE MORNING STAR — LONGER FASTER WHIP', '#c8c8d8')
+                    if (audible) playSfx('msget')
                 } else if (e.t === 'clockexpire') {
                     // the room clock dies: the door spits you out, no payout
                     say('THE CLOCK DIES', '#8888a8')
