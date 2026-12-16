@@ -72,6 +72,37 @@ import { spawnSync } from 'node:child_process'
 const SELF = fileURLToPath(import.meta.url)
 const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
+// #7978 — anchor guard (the mystcheck.mjs `orig.includes(from)` pattern, adapted
+// to this file's inline plants). A stale plant — a `.replace()` whose target line
+// drifted after a rename — is silently identical to the baseline, the child runs
+// pristine code and the verdict reads SURVIVED ("check is toothless"), which is
+// how nightly 49699646521 went red (crouchblind + wearnoreset, repaired by #7977).
+// Under --mutate, every string-plant replace records a miss; the tail then reports
+// `ANCHOR missing` (exit 2 — the parent reads it as a harness fault) instead of
+// letting a lie pass as a survivor. Regex plants (rerootImports & friends) are not
+// guarded — their targets are patterns, not verbatim lines.
+const ANCHOR_MISSES = []
+if (MUT) {
+    const origReplace = String.prototype.replace
+    String.prototype.replace = function (from, to) {
+        if (typeof from === 'string' && from !== '' && !this.includes(from)) {
+            ANCHOR_MISSES.push(from.replace(/\s+/g, ' ').slice(0, 100))
+        }
+        return origReplace.call(this, from, to)
+    }
+    // The guard has teeth before the run starts: a miss is recorded, a hit is not.
+    {
+        'anchor'.replace('zzz', 'q')
+        const missCaught = ANCHOR_MISSES.length === 1
+        ANCHOR_MISSES.length = 0
+        'anchor'.replace('n', 'N')
+        const hitClean = ANCHOR_MISSES.length === 0
+        if (!missCaught || !hitClean) {
+            console.log(`mutate ${MUT}: ANCHOR GUARD SELF-TEST FAILED (miss=${missCaught} hit=${hitClean}) — harness fault`)
+            process.exit(2)
+        }
+    }
+}
 if (MUTI > -1 && !MUT) {
     // #6224: the bare sweep self-stamps `.mutant-running` at the worktree root
     // for the run's whole life — worktreepurge keeps stamped trees (#2047).
@@ -197,14 +228,25 @@ if (MUTI > -1 && !MUT) {
         'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire']
     const survived = []
     const crashed = []
+    const anchored = []
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // The child's tail line is the only trustworthy verdict (#6203):
-        // `mutate <rule>: caught` / `mutate <rule>: SURVIVED`. A non-zero exit
+        // `mutate <rule>: caught` / `mutate <rule>: SURVIVED` / `mutate <rule>:
+        // ANCHOR missing` (#7978 — the plant never landed). A non-zero exit
         // without a tail is a harness crash (link/syntax/signal) — never a survivor.
         const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`
         if (res.status === 0 && out.includes(`mutate ${rule}: caught`)) { died++; console.log(`mutant dies: ${rule}`) }
         else if (res.status === 1 && out.includes(`mutate ${rule}: SURVIVED`)) { survived.push(rule); console.log(`mutant SURVIVES: ${rule} — check is toothless`) }
+        else if (res.status === 2 && out.includes(`mutate ${rule}: ANCHOR missing`)) {
+            // #7978 — the plant's target string is not in the source (it drifted):
+            // the child ran pristine, so this verdict proves nothing. A harness
+            // fault, never a survivor.
+            anchored.push(rule)
+            console.error(`mutant ANCHOR MISSING: ${rule} — the plant never landed (source drifted); this run proves nothing`)
+            const atail = out.trimEnd().split('\n').slice(-8).map((l) => `  | ${l}`).join('\n')
+            if (atail.trim()) console.error(atail)
+        }
         else {
             crashed.push(rule)
             const why = res.error ? res.error.message : `exit ${res.status}${res.signal ? `, signal ${res.signal}` : ''}`
@@ -215,8 +257,9 @@ if (MUTI > -1 && !MUT) {
     }
     console.log(`mutants: ${died}/${RULES.length} caught`
         + (survived.length ? `, ${survived.length} SURVIVED (${survived.join(', ')})` : '')
+        + (anchored.length ? `, ${anchored.length} ANCHOR-MISSING (${anchored.join(', ')})` : '')
         + (crashed.length ? `, ${crashed.length} CRASHED (${crashed.join(', ')})` : ''))
-    if (crashed.length) { console.error(`HARNESS FAULT — ${crashed.length} mutant children crashed; the check never ran them. Fix the harness; do not read this as a toothless check (#6203).`); finish(1) }
+    if (crashed.length || anchored.length) { console.error(`HARNESS FAULT — ${crashed.length + anchored.length} mutant child(ren) ${crashed.length && anchored.length ? 'crashed or never planted' : crashed.length ? 'crashed' : 'never planted (source drifted, #7978)'}; the check never ran them as mutants. Fix the harness; do not read this as a toothless check (#6203).`); finish(1) }
     if (survived.length) { console.error('check is toothless: rules above survived'); finish(1) }
     console.log(`ALL MUTANTS CAUGHT (${died}/${RULES.length})`)
     finish(0)
@@ -25902,10 +25945,16 @@ const WORDS62 = {
         && RUN_V === 12)
 }
 
-// Verdict contract (#6203): these two tail lines are the only signal the
+// Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
+// A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
+    if (ANCHOR_MISSES.length) {
+        console.log(`mutate ${MUT}: ANCHOR missing — ${ANCHOR_MISSES.length} string plant(s) never landed (target lines drifted); this run proved nothing`)
+        for (const m of ANCHOR_MISSES) console.log(`  | anchor: ${m}`)
+        process.exit(2)
+    }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
 }
 console.log(fails === 0 ? 'ALL GREEN' : `${fails} FAILURES`)
