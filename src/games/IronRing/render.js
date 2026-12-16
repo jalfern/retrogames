@@ -322,7 +322,7 @@ function poolTexture() {
 // bank reads with depth instead of floating. Pure THREE, no canvas: the check
 // imports this in plain Node (ironringcheck part A).
 const SKINS = [0xe2b489, 0xc08a5e, 0x96603c, 0x6f4527, 0xf1cba4, 0xa9744a]
-const ROW_EI = [0.1, 0.07, 0.04]
+const ROW_EI = [0.05, 0.03, 0.02]
 export function buildCrowd(parent, stage) {
     const crowd = []
     const stands = []
@@ -333,16 +333,24 @@ export function buildCrowd(parent, stage) {
         const z = -10.5 + row * 0.5         // the bank rises away from the ring:
                                             // low row nearest, high row farthest,
                                             // so no riser hides the row behind it
-        const depth = 0.1 + row * 0.16      // rows recede toward the wall
+        const depth = 0.3 + row * 0.17      // rows recede into the wall haze
         const ei = ROW_EI[row]
         const step = box(26.6, foot, 0.5, mat(new THREE.Color(0x232329).lerp(wall, 0.18 + row * 0.06), { rough: 0.95 }))
         step.position.set(0, foot / 2, z)
         parent.add(step); stands.push(step)
-        for (let i = 0; i < 26; i++) {
-            const shirt = new THREE.Color(cols[(i * 7 + row * 3) % cols.length]).lerp(wall, depth)
-            const skin = new THREE.Color(SKINS[(i * 5 + row * 2) % SKINS.length]).lerp(wall, depth * 0.7)
+        // #8100: the band reads as depth, not confetti — fewer heads per row,
+        // broken spacing with empty seats, size jitter, and every spectator
+        // hazed further into the wall so the fighters keep the brightest edge
+        // in frame. Still people (torso/head/arms, bobbing), not tiles.
+        for (let i = 0; i < 16; i++) {
+            const h1 = ((i * 73 + row * 31) % 23) / 23
+            const h2 = ((i * 41 + row * 17) % 19) / 19
+            if (h1 < 0.16) continue                       // empty seat: break the comb
+            const shirt = new THREE.Color(cols[(i * 7 + row * 3) % cols.length]).multiplyScalar(0.72).lerp(wall, depth)
+            const skin = new THREE.Color(SKINS[(i * 5 + row * 2) % SKINS.length]).lerp(wall, depth * 0.8)
             const g = new THREE.Group()
-            g.position.set(-12 + i * 0.95 + (row % 2) * 0.4, foot, z)
+            g.position.set(-11.4 + i * 1.52 + (h2 - 0.5) * 0.7 + (row % 2) * 0.5, foot, z)
+            g.scale.setScalar(0.9 + h2 * 0.2)
             const torso = box(0.42, 0.62, 0.28, mat(shirt, { rough: 0.85, emissive: shirt, ei }))
             torso.position.y = 0.31
             const head = new THREE.Mesh(SPHERE, mat(skin, { rough: 0.6 }))
@@ -504,11 +512,13 @@ export function buildMidground(grp, stage) {
 export async function attachShelfProps(stageCtx) {
     try {
         const { loadModel } = await import('../../utils/modelShelf.js')
+        // #8100: the grandstand GLB carried a pale shelf plank plus ball-topped
+        // support posts that landed inside the crowd band — the band read as
+        // clutter and the posts as stray props. The primitive tiers in
+        // buildCrowd already carry the stands; the shelf only dresses ring-side.
         const jobs = [
-            ['grandstand', 0, -11.8, 1.4],
             ['fence', -8.5, -9.5, 1],
             ['crate', 7.5, -9, 1.2],
-            ['lamp_post', -11, -8, 1.4],
         ]
         await Promise.all(jobs.map(async ([id, x, z, s]) => {
             try {
