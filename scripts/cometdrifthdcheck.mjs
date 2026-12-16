@@ -26,6 +26,7 @@ const MUTATE = args.includes('--mutate')
 const MUTATE_CHIME = args.includes('--mutate-chime')
 const MUTATE_BLOOM = args.includes('--mutate-bloom')
 const MUTATE_MUSIC = args.includes('--mutate-music')
+const MUTATE_WHO = args.includes('--mutate-who')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
@@ -49,6 +50,32 @@ if (MUTATE) {
         if (mutated) {
             pull(SHARD)
             console.log('  ..    mutation restored')
+        }
+    })
+}
+
+// #7894 who mutant: send the three player-feedback gates back to 'PLAYER' —
+// but the shared sim names the player kart 'COMET' (sim.js PLAYER = { name:
+// 'COMET' }, events carry who: k.name), so the bump thud, the lap chime and
+// the best-lap ledger all go deaf. This run MUST redden the name pin and both
+// browser gates below.
+const W1 = "if (ev.e === 'bump' && ev.who === 'COMET')"
+const W2 = "if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880"
+const W3 = "if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60)"
+let whomutat = false
+if (MUTATE_WHO) {
+    let wsrc = readFileSync(SHARD, 'utf8')
+    for (const w of [W1, W2, W3]) {
+        if (!wsrc.includes(w)) { console.error(`MUTATE_WHO: gate not found — probing stale code: ${w}`); process.exit(2) }
+        wsrc = wsrc.replace(w, w.replace("'COMET'", "'PLAYER'"))
+    }
+    plant(SHARD, wsrc)
+    whomutat = true
+    console.log('  ..    mutated: the feedback gates listen for PLAYER — the sim names the player COMET; pin + browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (whomutat) {
+            pull(SHARD)
+            console.log('  ..    who mutation restored')
         }
     })
 }
@@ -2327,6 +2354,54 @@ if (!SKIP_BROWSER) {
         await b6.close()
     }
 
+    // #7894: the player's race feedback actually fires. The best-lap ledger
+    // must bank a lap from a real autopilot race — its gate listened for
+    // 'PLAYER' while the sim names the player 'COMET', so BEST sat at "--"
+    // through every real race (the attract board was dead code).
+    await new Promise((r) => setTimeout(r, 1500))
+    const b7 = await launch()
+    try {
+        const page7 = await openGame(b7, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await page7.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await page7.keyboard.press('KeyX')
+        await page7.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await page7.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        await page7.evaluate(() => window.__cometHDTest.setPlan(true)) // the drive flag — the same brain the Node ladder wins with
+        const bested = await page7.waitForFunction(() => window.__cometHDTest.best() > 0, null, { timeout: 150000 }).then(() => true, () => false)
+        const best = await page7.evaluate(() => window.__cometHDTest.best())
+        ok(bested, `the autopilot's first lap banks into the best-lap ledger (best=${best} ticks; pre-#7894 this stayed 0 — the gate listened for 'PLAYER')`)
+    } finally {
+        await b7.close()
+    }
+
+    // #7894: the bump thud must really shake the screen. The kart is placed
+    // just past the escape law's wall at point 40; the live loop's own surface
+    // resolver clamps it and fires the bump — the gate listened for 'PLAYER',
+    // so every scrape was silent. waitForFunction polls per animation frame,
+    // so it catches the shake peak before the 0.86/frame decay drops it.
+    await new Promise((r) => setTimeout(r, 1500))
+    const b8 = await launch()
+    try {
+        const page8 = await openGame(b8, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await page8.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await page8.keyboard.press('KeyX')
+        await page8.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await page8.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        const { TRACK: T8, wallLatAt: wLat8 } = await import('../src/games/CometDrift/track.js')
+        const p8 = T8.pts[40]
+        const off8 = wLat8(40, 1) + 30
+        await page8.evaluate(({ x, y, a }) => {
+            const P = window.__cometHDTest.game().karts[0]
+            P.x = x; P.y = y; P.a = a; P.idx = 40; P.hint = 40; P.v = 6; P.bumpCd = 0
+            P.spinT = 0; P.driftT = 0; P.charge = -1; P.boostT = 0; P.offroad = false
+        }, { x: p8.x + Math.cos(p8.a + Math.PI / 2) * off8, y: p8.y + Math.sin(p8.a + Math.PI / 2) * off8, a: p8.a + Math.PI / 2 })
+        const shook = await page8.waitForFunction(() => window.__cometHDTest.fx().shake >= 5, null, { timeout: 15000 }).then(() => true, () => false)
+        const shakeNow = await page8.evaluate(() => window.__cometHDTest.fx().shake)
+        ok(shook, `scraping the cliff wall shakes the screen (live shake ${shakeNow}; pre-#7894 the bump gate never fired — scrapes were silent)`)
+    } finally {
+        await b8.close()
+    }
+
     // #478 item 9: device-loss self-heal, retested headlessly. ?gl=webgl-node
     // pins three's WebGPU renderer onto its WebGL backend (forceWebGL — no
     // adapter needed), the exact state the refuge exists for; WEBGL_lose_context
@@ -2387,6 +2462,23 @@ if (!SKIP_BROWSER) {
     ok(Object.values(bs.stats).every((s) => s.nan === 0), 'banking: raised wall ribbons stay finite (no NaNs)')
 }
 
+// ---- #7894: the player feedback names --------------------------------------------------
+// The shared sim (CometDrift/sim.js) names the player kart 'COMET' and every
+// event carries who: k.name — so the HD gates that fire on the player's own
+// race feedback (bump thud, lap chime, best-lap ledger) must listen for
+// 'COMET', exactly like the GP twin. 'PLAYER' stays on the spin gate ONLY:
+// spin() has a single call site (the CPU brain), the player never spins —
+// renaming that line would fire the player shake on CPU spins.
+console.log("player feedback names (#7894 — the race feedback rides the sim's own name):")
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    ok(jsx.includes(W1), 'the bump-thud gate listens for COMET (the sim names the player kart)')
+    ok(jsx.includes(W2), 'the lap-chime gate listens for COMET')
+    ok(jsx.includes(W3), 'the best-lap ledger gate listens for COMET')
+    const players = (jsx.match(/who === 'PLAYER'/g) || []).length
+    ok(players === 1 && jsx.includes("if (ev.e === 'spin' && ev.who === 'PLAYER')"), `the sole remaining 'PLAYER' gate is the spin gate (CPU-only; count=${players})`)
+}
+
 // ---- #718: the floor follows the course ------------------------------------------------
 // The sand floor was a flat plane at -1.5 (a Gulch fit); #518's elevation work
 // sank Sandbank to -3.1 and Corkscomb to -4.8, so road, kart and camera drove
@@ -2419,5 +2511,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)

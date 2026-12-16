@@ -45,8 +45,8 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-15T11:05:00Z",
-    "found": 3,
-    "note": "scout (COMET DRIFT HD vs the GP original + docs/ART.md): 3 player-visible gaps. Top gap shipped same session (#7636 via #7648): the attract-demo rebuild fired on the END screen — ~4 s after the flag a fresh race swapped under the results (TIME climbed, place/SPLITS lied); the GP twin shares the line, its fix is Jon's call. Left OPEN for the next lane (README honest-gaps): COMET CUP x3 mode missing (cup.js pure+shared — wiring job), phone attract chevrons overlap the signage. Update at slot b wrap: the x3 gap has since shipped (#7679); the chevrons gap stays open."
+    "last": "2026-12-16T00:15:33Z",
+    "found": 5,
+    "note": "scout (SCOUT COMET DRIFT HD, #7294, slot e): attract desktop+phone, real-key desktop run (throttle, zigzag drift, wall scrapes, off-road), full autopilot race to the end table + restart, cup badge + leg 1, phone portrait (chevron tap, tap-to-start, stick gas, DRIFT tap) + landscape, against the GP twin and docs/ART.md; 5 player-visible bullets — the player's race feedback never fires (wall bumps, lap chime and the best-lap ledger gate on 'PLAYER', but the sim names the player kart 'COMET'; a finished race ends BEST -- and the attract BEST board is dead code; top gap, built + shipped same session, #7894), the WATCH pill sits on the minimap all race (portrait: the map is almost entirely behind it), the off-road drift lesson (zigHint) never reaches HD, the title carries the demo race's HUD where GP hides it, and the course name vanishes mid-race. Prior scout 2026-12-15T11:05Z found 3 (end-screen rebuild #7636, cup x3 #7679, chevrons #7683 — all closed)."
   }
 }
