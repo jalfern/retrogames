@@ -395,6 +395,149 @@ const runBot = (seed, max = 20000) => {
         `s2=${rearOf(WAVES2).map((w) => w.at).join('/')} s3=${rearOf(WAVES3).map((w) => w.at).join('/')}`)
 }
 
+{ // #8148 seat two's shell turns around: R is the wing's own WEAR — the same
+  // press-verb seat one got in #8117, on seat two's stick. The mount flips,
+  // the shell rides the worn end, and the edge-trigger eats holds.
+    const gs = makeGame(5)
+    enableCoop(gs)
+    const w = gs.wing
+    w.human = true
+    w.inv = 999999
+    gs.ship.inv = 999999
+    w.pod = { id: gs.nextId++, state: 'attached', x: w.x + POD.noseX, y: w.y, grace: 0 }
+    gs.events.length = 0
+    r.check('#8148 the wing\'s fresh shell wears the NOSE — the cabinet default',
+        w.pod.mount !== 'tail' && Math.abs(w.pod.x - (w.x + POD.noseX)) < 1e-6,
+        `mount=${String(w.pod.mount)} dx=${(w.pod.x - w.x).toFixed(1)}`)
+    step(gs, {}, { wear: true })
+    const wore = gs.events.includes('wwear')
+    r.check('#8148 R turns the wing\'s shell around — the mount flips, the shell rides the tail',
+        wore && w.pod.mount === 'tail' && Math.abs(w.pod.x - (w.x - POD.tailX)) < 1e-6,
+        `wore=${wore} mount=${String(w.pod.mount)} dx=${(w.pod.x - w.x).toFixed(1)}`)
+    step(gs, {}, { wear: true }) // held: the edge-trigger eats the second press
+    r.check('#8148 the held verb eats the second press — one flip per press',
+        w.pod.mount === 'tail', `mount=${String(w.pod.mount)}`)
+    step(gs, {}, {}) // release, then press again
+    step(gs, {}, { wear: true })
+    r.check('#8148 press again and the shell noses back',
+        w.pod.mount === 'nose' && Math.abs(w.pod.x - (w.x + POD.noseX)) < 1e-6,
+        `mount=${String(w.pod.mount)} dx=${(w.pod.x - w.x).toFixed(1)}`)
+}
+
+{ // #8148 the worn end rides — deploy streams forward from wherever it wore,
+  // recall comes home to the WORN end (the tail stays worn), and the hash
+  // hears the wing's mount with the position held still (a decoration deaf).
+    const gs = makeGame(22)
+    enableCoop(gs)
+    const w = gs.wing
+    w.human = true
+    w.inv = 999999
+    gs.ship.inv = 999999
+    w.pod = { id: gs.nextId++, state: 'attached', x: w.x + POD.noseX, y: w.y, grace: 0 }
+    step(gs, {}, { wear: true }); gs.events.length = 0 // wear it tail
+    step(gs, {}, { b: true }); gs.events.length = 0 // deploy from the tail
+    r.check('#8148 deployed from the tail, the wing\'s shell still streams FORWARD',
+        w.pod.state === 'fly', `state=${w.pod.state}`)
+    let parked = false
+    for (let i = 0; i < 120 && !parked; i++) { step(gs, {}, {}); parked = w.pod && w.pod.state === 'park'; gs.events.length = 0 }
+    r.check('the wing\'s parked shell holds at the right screen edge, worn or not',
+        parked && w.pod.x >= gs.camX + W - 15, `x-cam ${Math.round(w.pod.x - gs.camX)}`)
+    step(gs, {}, { b: true }); gs.events.length = 0 // recall
+    let home = false
+    for (let i = 0; i < 200 && !home; i++) { step(gs, {}, {}); home = w.pod && w.pod.state === 'attached'; gs.events.length = 0 }
+    step(gs, {}, {}); gs.events.length = 0 // the snap to the worn home lands on the next tick
+    r.check('#8148 the wing\'s recall comes home to the WORN end — the tail stays worn',
+        home && w.pod.mount === 'tail' && Math.abs(w.pod.x - (w.x - POD.tailX)) < 1e-6,
+        `state=${w.pod ? w.pod.state : 'gone'} mount=${w.pod ? String(w.pod.mount) : '-'}`)
+    const h0 = stateHash(gs)
+    w.pod.mount = 'nose'
+    r.check('#8148 the worn end is sim truth — the hash hears the wing\'s flip',
+        stateHash(gs) !== h0, `${stateHash(gs)} vs ${h0}`)
+    w.pod.mount = 'tail'
+}
+
+{ // #8148 the CPU wingman plays the lesson itself — the autopilot's own copy:
+  // tail while the crawler holds the field, nose back when the yard clears,
+  // and the hand-off shell is never re-worn. Zero rng draws.
+    const gs = makeGame(7)
+    enableCoop(gs)
+    const w = gs.wing
+    w.inv = 999999
+    gs.ship.inv = 999999
+    w.pod = { id: gs.nextId++, state: 'attached', x: w.x + POD.noseX, y: w.y, grace: 0 }
+    spawnCrawler(gs, { y: w.y })
+    const rngBefore = gs.rngState
+    const pad = wingBrain(gs)
+    r.check('#8148 the CPU wing WEARs the tail while the mob holds the field — and draws NO rng',
+        pad.wear === true && gs.rngState === rngBefore,
+        `wear=${pad.wear} rng ${rngBefore} -> ${gs.rngState}`)
+    step(gs, {}, pad)
+    r.check('#8148 the flip lands on the wing\'s own hull — the shell rides the tail',
+        w.pod && w.pod.mount === 'tail' && gs.events.includes('wwear'),
+        `mount=${w.pod ? String(w.pod.mount) : 'gone'}`)
+    step(gs, {}, wingBrain(gs)) // the press drains — the edge-trigger needs the quiet tick
+    gs.enemies.length = 0
+    gs.events.length = 0
+    const pad2 = wingBrain(gs)
+    r.check('#8148 the yard clears — the CPU noses the shell back', pad2.wear === true, `wear=${pad2.wear}`)
+    step(gs, {}, pad2)
+    r.check('#8148 …and the nose comes back', w.pod.mount === 'nose', `mount=${String(w.pod.mount)}`)
+    // per-hull gear: a shell seat one has called away is never re-worn
+    w.pod.hand = true
+    gs.enemies.push({ id: 71, kind: 'crawler', x: w.x - 40, y: w.y, baseY: w.y, hp: CRAWL.hp, state: 'hold', stateT: 0, shots: 0, cd: 9999, vx: 0, vy: 0, inv: 0, anim: 0 })
+    const pad3 = wingBrain(gs)
+    r.check('#8148 a hand-off shell is never re-worn — per-hull gear stands', pad3.wear === false, `wear=${pad3.wear}`)
+}
+
+{ // #8148 the keep-out generalises to the wing — the #8117 law verbatim on the
+  // wing's own column: a flat rear line inside 24 ticks / 24 px gets the wing
+  // walking off it, clear-but-near holds station, and the charging body is
+  // the same line. The ping-pong answer, seat two's copy.
+    const gs = makeGame(9)
+    enableCoop(gs)
+    const w = gs.wing
+    w.inv = 999999
+    gs.bullets.push({ id: 71, x: w.x - 16, y: w.y, vx: 1.3, vy: 0 }) // the crawler's own spit
+    const t = 16 / (1.3 - gs.scroll)
+    r.check('the flat round closes inside the keep-out window (24 ticks)', t < 24, `t=${t.toFixed(1)}`)
+    const pad = wingBrain(gs)
+    r.check('#8148 the wing ON the flat line walks off it — the keep-out answers',
+        pad.up === true && pad.down === false, `up=${pad.up} down=${pad.down}`)
+    const gs2 = makeGame(9)
+    enableCoop(gs2)
+    const w2 = gs2.wing
+    w2.inv = 999999
+    gs2.bullets.push({ id: 71, x: w2.x - 16, y: w2.y - 20, vx: 1.3, vy: 0 })
+    const pad2 = wingBrain(gs2)
+    r.check('#8148 clear of the line but near — the wing holds station (no buzz)',
+        pad2.up === false && pad2.down === false, `up=${pad2.up} down=${pad2.down}`)
+    const gs3 = makeGame(9)
+    enableCoop(gs3)
+    const w3 = gs3.wing
+    w3.inv = 999999
+    gs3.enemies.push({ id: 72, kind: 'crawler', x: w3.x - 12, y: w3.y, baseY: w3.y, hp: CRAWL.hp, state: 'leave', stateT: 0, shots: 0, cd: 0, vx: 0, vy: 0, inv: 0, anim: 0 })
+    const pad3 = wingBrain(gs3)
+    r.check('#8148 the charging crawler body is the same line — the wing walks off it',
+        pad3.up === true && pad3.down === false, `up=${pad3.up} down=${pad3.down}`)
+}
+
+{ // #8148 the tail-worn wing plugs its own chase — the plug law reads
+  // pd.x/pd.y, so the shell answers the round at the wing's column.
+    const gs = makeGame(13)
+    enableCoop(gs)
+    const w = gs.wing
+    w.human = true
+    w.inv = 0
+    gs.ship.inv = 999999
+    w.pod = { id: gs.nextId++, state: 'attached', x: w.x - POD.tailX, y: w.y, grace: 0, mount: 'tail' }
+    gs.bullets.push({ id: 74, x: w.x - POD.tailX - 14, y: w.y, vx: 1.3, vy: 0 })
+    let plugged = false
+    for (let i = 0; i < 40 && !plugged; i++) { step(gs, {}, {}); plugged = gs.events.includes('plug'); gs.events.length = 0 }
+    r.check('#8148 the tail-worn shell plugs the round chasing the wing — the rear lesson, seat two\'s copy',
+        plugged && !w.dead && gs.bullets.length === 0,
+        `plugged=${plugged} wingDead=${w.dead} bullets=${gs.bullets.length}`)
+}
+
 { // LASER — charge and release: a tap looses nothing, a full hold spits the big lance
     const gs = makeGame(16)
     gs.ship.weapon = 'laser'
