@@ -1156,6 +1156,81 @@ export function decide(gs, idx = 0) {
         return inp
     }
 
+    // 5b) THE FLOATER POSTURE (#7607 stage 8) — the measured L3 wall, the
+    // census's first first-presentation death under the cave-clock law. All
+    // five walkers cleared by lt=925; the survivor was the floating pulppul
+    // (sweep band y 28-85), and for the next 6000 ticks NO law owned the
+    // state: 1b's hunt could not commit from any row the pilot stood on (the
+    // sweep bottoms 35 px above row 7 — the highest shelf), the engage fire
+    // branch needs |e.y - p.y| < 14 and the sweep never reaches a stand
+    // band, 6a prices waiting for WALKERS only, and tactic 6's floatRow chase
+    // steered at the floater's COLUMN — which walks off the shelf edge
+    // whenever the sweep drifts past it (the goal cell is not standable, BFS
+    // answers null, the fallback walks right — off the platform). The pilot
+    // roamed rows 6-13 for 6000 ticks while the committable shelf (row 7
+    // c9-13, where huntPlan commits at some phase every ~100-400 ticks —
+    // probe-bb-floatcommit.mjs) sat 2 cells away. Blubba arrived on budget
+    // and collected. The posture: when the only free enemies are floaters
+    // HIGH above the pilot (1b's own grounded gate) and the hunt cannot
+    // commit from here, walk to the nearest cell the hunt's OWN geometry
+    // commits from — huntPlan on a synthetic grounded pilot, sampled over
+    // the sweep window — and HOLD: 1b commits the moment the phase aligns.
+    // The dodge (2) still owns anything closing within 52 px; the hold is
+    // empty input, never a refusal to move. Grounded, no owned bubble,
+    // Blubba far, no pop debt — the same gates as 1b/1c. Water caves keep
+    // the old tactics (the hunt's geometry is out of scope there, #7315).
+    {
+        const ownsBubble = gs.bubbles.some((b) => b.owner === p.id && b.kind !== 'flame')
+        const blubbaNear = gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)
+        const popDebt = gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
+        if (p.onGround && !gs.lv.water && !ownsBubble && !blubbaNear && !popDebt
+            && free.length && free.every((e) => e.state === 'float' && e.y < p.y - 20)) {
+            const roster = free.map((e) => e.id).sort().join(',')
+            let posture = gs._fposture
+            if (!posture || posture.level !== gs.level || posture.roster !== roster) {
+                // the hunt's own scan, on a synthetic grounded pilot at every
+                // standable cell, over the sweep window (step 6: the windows
+                // run 40-200 ticks wide, probe-bb-floatcommit). Cached per
+                // roster — the set is phase-stable over the sweep period.
+                const cells = []
+                const paths = free.map((e) => floatPath(e, gs.levelT, 900))
+                const fake = { lv: gs.lv, levelT: gs.levelT }
+                for (let r = 1; r <= FLOOR_ROW; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (!stand(gs.lv, r, c)) continue
+                        const hp = { x: c * CELL + 8, y: platTop(r) - 8, onGround: true, vy: 0, inWater: false }
+                        let commit = false
+                        for (let k = 0; k < 900 && !commit; k += 6) {
+                            fake.levelT = gs.levelT + k
+                            for (let fi = 0; fi < free.length; fi++) {
+                                const ePh = { ...free[fi], x: paths[fi][k].x, y: paths[fi][k].y }
+                                if (huntPlan(fake, hp, ePh)) { commit = true; break }
+                            }
+                        }
+                        if (commit) cells.push({ r, c })
+                    }
+                }
+                posture = { level: gs.level, roster, cells }
+                gs._fposture = posture
+            }
+            if (posture.cells.length) {
+                // ON the posture: hold — falling through to the engage would
+                // chase the floater's column off the shelf edge (the wall).
+                if (posture.cells.some((cell) => cell.r === pr && Math.abs(cell.c - pc) <= 1)) {
+                    return inp // hold — empty input; 1b owns the commit
+                }
+                let best = null
+                for (const cell of posture.cells) {
+                    const d = Math.abs(cell.c - pc) + Math.abs(cell.r - pr)
+                    if (!best || d < best.d) best = { ...cell, d }
+                }
+                steer(gs, p, pr, pc, best.r, best.c, inp)
+                return inp
+            }
+            // empty posture — the sweep tops every shelf: the old tactics stand.
+        }
+    }
+
     // 6) engage nearest enemy: line up and blow. The boss is NOT a walk
     // target (#7321): steering to its row walked the pilot into the sweep —
     // the column track held it overhead and the bob collected (7 of the 9
@@ -1553,4 +1628,4 @@ function hashOf(gs) {
     return JSON.stringify([gs.tick, gs.score, gs.level, gs.lives, gs.kills, gs.end, gs.players[0]?.x.toFixed(2)])
 }
 
-export { isBossLevel, bossPlan, bossPath, dipComing, floatPath }
+export { isBossLevel, bossPlan, bossPath, dipComing, floatPath, huntPlan }
