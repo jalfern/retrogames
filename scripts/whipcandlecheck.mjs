@@ -1628,6 +1628,14 @@ if (process.argv.includes('--mutate')) {
             'gs.stopT--', 'gs.stopT -= 0'],
         ['a running freeze survives CONTINUE', 'src/games/WhipAndCandle/sim.js',
             'gs.stopT = 0', 'gs.stopT = 300'],
+        // the squat's lash (#8070)
+        ['the crouch-whip still stands up to swing', 'src/games/WhipAndCandle/sim.js',
+            'p.low = !!(p.onGround && input.down && gs.hearts === 0)', 'p.low = false'],
+        ['the low sweep rides at head height', 'src/games/WhipAndCandle/sim.js',
+            'y0: p.whipLow ? p.y - 16 : p.y - 32', 'y0: p.y - 32'],
+        ['the stance does not survive the lash', 'src/games/WhipAndCandle/sim.js',
+            "p.state = p.onGround ? (p.whipLow && input.down ? 'crouch' : 'idle') : 'air'",
+            "p.state = p.onGround ? 'idle' : 'air'"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

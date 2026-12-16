@@ -136,7 +136,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants thirty-two sim mutants the audits must kill.
+  `--mutate` plants thirty-five sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -264,7 +264,7 @@ not from its siblings:
   in one sitting — **4154 ticks, ledger 3650** (1650 halls + 2000
   Sovereign), three lives left, the throne room untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants thirty-two sim bugs and
+- **Sensitivity**: the check's mutant leg plants thirty-five sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
@@ -276,11 +276,13 @@ not from its siblings:
   back), two on the orb (the clock never arms the quiver, the blessed
   quiver never spends a charge) and four on the cross (the knight never
   drops it, the throw never spends a charge, the cross never comes home,
-  the cross never banks) and ten on the stopwatch (the torch clock never
+  the cross never banks), ten on the stopwatch (the torch clock never
   freezes, the freeze never holds the living, the Sovereign holds anyway,
   the axes bite through the hold, the bolts hang, the sconce never drops
   the watch, the bank never arrives, the raise never spends, the freeze
-  never ends, a running freeze survives CONTINUE). Test 6 arms the autopilot
+  never ends, a running freeze survives CONTINUE) and three on the squat's
+  lash (the crouch-whip still stands up to swing, the low sweep rides at
+  head height, the stance does not survive the lash). Test 6 arms the autopilot
   against a
   60-hp Iron Knight and demands the run does NOT clear. The check proves it
   can fail.
