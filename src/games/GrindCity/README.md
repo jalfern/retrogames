@@ -14704,10 +14704,14 @@ touching anyone else's bytes.
   lexicographic would call 1080 less than 720) and the check asserts
   `deepManual >= 1080`. The slice names its run (#7995): `ladder` is the run
   that shows this change.
-- **Honest gaps left**: the cabinet's coach gate still mirrors
-  `MANUAL_SPIN_MAX` (slice 132/133's pins) — the rung lesson chip retires at
-  the STANDARD ceiling even under the pivot, so the climb past 720 is earned
-  in silence; teaching the extended ladder is its own slice. The rival ghost
+- **Honest gaps left**: the rival ghost
   takes no rig (the #7970 law), so it never rides a stance. The second
   on-screen touch surface stays out (Jon's multiplayer call: the pad's one
   steer axis is the verb).
+- **The follow-up (#8162)** — the residual above shipped: the cabinet's coach
+  gates read the rig's own cap. `ladderCap`'s law mirrors junk-safe through
+  the wire's `ladderMax` key (the coach stays zero-import), so under THE
+  PIVOT the rung lesson climbs past the standard 720 instead of retiring in
+  silence, and the four flat riders read 720 byte-identically. The slice-132/
+  133 pins re-aimed at the new gates; the rungcap mutant now walks the gate
+  back to the standard ceiling and dies on the pivot truth-table case.

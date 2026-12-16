@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, ladderCap, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
 import { STAGES, LADDER, PARKS, clampStage } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -3562,7 +3562,12 @@ const GrindCityGame = () => {
             if (screenRef.current === 'play' && !attractMode) {
                 airT = st.air ? airT + worldDt84 : 0
                 const tc84 = PERF ? performance.now() : 0
-                const want = pickHint(st.air ? { ...st, airT } : st, { ...coachFlags, ...coachBurn })
+                // #8162 — the rig's cap rides the wire: the coach's gates mirror
+                // the sim's extend law (which reads ladderCap(s.rig)), so they
+                // read the same ceiling through the rig's own ladderMax key —
+                // absent on the flat riders, so their gates stay byte-identical.
+                const capWire = { ladderMax: sim.rig?.ladderMax }
+                const want = pickHint(st.air ? { ...st, ...capWire, airT } : { ...st, ...capWire }, { ...coachFlags, ...coachBurn })
                 if (PERF) fCoach84 += performance.now() - tc84
                 // Latch through the moment: an approach flickers (speed dips, air
                 // interrupts the corridor) — once a beat is up it stays until the
@@ -3579,17 +3584,20 @@ const GrindCityGame = () => {
                 // The beat stays unburned and re-arms on the next descent.
                 if (coachId === 'manual' && (st.grinding || st.stall || (!st.air && st.manualT <= 0))) coachId = null
                 // #3941 slice 39 — the ask never outlives its window: it shuts the
-                // tick it dies (manual over, steer released/reversed, or the 720 cap
-                // reached — the exact mirror of the gate). Un-followed beats stay
+                // tick it dies (manual over, steer released/reversed, or the cap
+                // reached — the exact mirror of the gate: the rig's own ladderCap,
+                // #8162). Un-followed beats stay
                 // unburned and re-arm at the next armed manual (slice 13 grammar).
                 if (coachId === 'manspin' && !(st.manual && (st.manualArm === true
-                    || (st.manualHold === true && Math.abs(st.manualTarget) < MANUAL_SPIN_MAX)))) coachId = null
+                    || (st.manualHold === true && Math.abs(st.manualTarget) < ladderCap(sim.rig))))) coachId = null
                 // #3941 slice 132 — the rung chip obeys its own mirror too: the
                 // climb closes the tick the ask dies (manual over, steer released or
-                // reversed, or the ceiling the text itself names — the sim's own
-                // MANUAL_SPIN_MAX, so chip and law can never disagree).
+                // reversed, or the ceiling the rig rides — the sim's own
+                // ladderCap(s.rig), the very cap its extend law reads, so chip and
+                // law can never disagree (#8162: under THE PIVOT the climb is
+                // taught past the standard 720).
                 if (coachId === 'rung' && !(st.manual && st.manualHold === true
-                    && Math.abs(st.manualTarget) >= 360 && Math.abs(st.manualTarget) < MANUAL_SPIN_MAX)) coachId = null
+                    && Math.abs(st.manualTarget) >= 360 && Math.abs(st.manualTarget) < ladderCap(sim.rig))) coachId = null
                 // #3941 slice 43 (#4291): the revert chip obeys its own two
                 // moments (slice-39 closer shape) — the arc closes the tick the
                 // plant flag does, the climb closes when the wall ask dies.

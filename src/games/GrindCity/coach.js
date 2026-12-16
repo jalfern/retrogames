@@ -88,6 +88,14 @@ export const HINTS = [
 
 const fin = (v) => Number.isFinite(v)
 const rolling = (st) => !st.air && !st.grinding && !st.stall && !st.manual
+// #8162 — the ladder's cap rides the wire: index.jsx injects the rig's own
+// ladderMax key (applyRig's — THE PIVOT carries 1080, the flat rigs carry
+// none). The gates mirror sim.js's ladderCap verbatim (slice-35 constant
+// doctrine — the coach imports no sim): a finite ladderMax ABOVE the standard
+// raises it; everything else — absent, junk, a lower sig — reads the STANDARD
+// 720. A flat rider's gate is byte-identical to the literal it replaces; only
+// a raised rig climbs the lesson past the standard ceiling.
+const ladderCap = (st) => (fin(st.ladderMax) && st.ladderMax > 720 ? st.ladderMax : 720)
 
 /** Which hint (id) the rider needs this frame, or null. `st` is the visible
  *  state (stateOf, incl. {airT}) and `flags` the demonstrated-beat record
@@ -161,23 +169,28 @@ export function pickHint(st, flags) {
     // inside the steer-capture window (t < 0.6 s — a press here still commits
     // the spin), and LIVE = the committed hold still buys the next half-turn
     // (steer held continuously toward the spin, target under the ladder's cap
-    // — mirrors MANUAL_SPIN_MAX 720 verbatim, slice-35 constant doctrine).
+    // — the RIG's own ceiling: #8162 reads ladderCap's junk-safe mirror of
+    // the standard 720, slice-35 constant doctrine).
     // Read = commit: the chip is up exactly while the named ask moves the
     // board; at the cap, on a released steer or after the arm shuts, the ask
     // is dead and the gate shuts with it (no over-promise). Placed LAST,
     // slice-30 doctrine — the live manual is a moment no older beat owns.
     if (!f.manspin && st.manual && (st.manualArm === true
-        || (st.manualHold === true && fin(st.manualTarget) && Math.abs(st.manualTarget) < 720))) return 'manspin'
+        || (st.manualHold === true && fin(st.manualTarget) && Math.abs(st.manualTarget) < ladderCap(st)))) return 'manspin'
     // #3941 slice 132 — TEACH THE RUNG: once one rung is rung and the hold is
     // alive, the ladder still has rungs to buy. The gate mirrors sim.js's extend
-    // law verbatim (hold && |target| < 720) narrowed to the CLIMB (|target| ≥ 360
-    // — the arm and the first half-turn stay manspin's, slice 39 keeps its seat
-    // above). Read = commit at both ends: the chip opens the tick a held steer
-    // still buys the next half-turn, and closes the tick the ask dies (released,
-    // reversed, or the ceiling the text itself names). Placed directly behind
-    // manspin — the ask is taught first, the climb inherits it.
+    // law verbatim (hold && |target| under the cap) narrowed to the CLIMB
+    // (|target| ≥ 360 — the arm and the first half-turn stay manspin's, slice 39
+    // keeps its seat above). #8162 — the cap is the RIG's: the sim's own extend
+    // law reads ladderCap(s.rig), so the gate reads the same ceiling through
+    // the wire's ladderMax key — under THE PIVOT the lesson climbs past the
+    // standard 720; a flat rider's gate is byte-identical. Read = commit at both
+    // ends: the chip opens the tick a held steer still buys the next half-turn,
+    // and closes the tick the ask dies (released, reversed, or the ceiling the
+    // rig rides). Placed directly behind manspin — the ask is taught first, the
+    // climb inherits it.
     if (!f.rung && st.manual && st.manualHold === true && fin(st.manualTarget)
-        && Math.abs(st.manualTarget) >= 360 && Math.abs(st.manualTarget) < 720) return 'rung'
+        && Math.abs(st.manualTarget) >= 360 && Math.abs(st.manualTarget) < ladderCap(st)) return 'rung'
     // #3941 slice 45 — TEACH THE FLIP at its two honest windows: the gates
     // read the sim's own ask flags, which sit at the CATCH threshold while
     // the pay margins ride below them (read = commit — the teach never

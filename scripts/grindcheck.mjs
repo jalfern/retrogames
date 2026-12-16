@@ -1851,7 +1851,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && /s\.manualT = MANUAL_GRACE/.test(simSrc14) && /if \(s\.manualT > 0\) s\.manualT -= dt/.test(simSrc14)
         && stateOf(makeGame(3, 'run')).manualT === 0)
     ok('live wiring: the coach chip reads the grace counter, retires on the real manual event, and closes land-bound',
-        /st\.air \? \{ \.\.\.st, airT \} : st/.test(cab14)
+        /st\.air \? \{ \.\.\.st, \.\.\.capWire, airT \} : \{ \.\.\.st, \.\.\.capWire \}/.test(cab14)   // #8162 — the call site re-aimed: the rig's cap rides the wire beside airT
         && /manual:start'\) \{ markBeat\('manual'\); demoMark\('manual'\); loopSeen\.manual = 1 \}/.test(cab14)
         && /coachId === 'manual' && \(st\.grinding \|\| st\.stall \|\| \(!st\.air && st\.manualT <= 0\)\)/.test(cab14)
         && /if \(st\.grinding\) markBeat\('grind'\)/.test(cab14)
@@ -8112,7 +8112,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     if (MUT === 'teachspin') coMut39 = coRaw39.replace("return 'manspin'", 'return null')
     if (MUT === 'teacharm') coMut39 = coRaw39.replace('st.manualArm === true', 'false')
     if (MUT === 'teachhold') coMut39 = coRaw39.replace('st.manualHold === true', 'true')
-    if (MUT === 'teachcap') coMut39 = coRaw39.replace('Math.abs(st.manualTarget) < 720', 'Math.abs(st.manualTarget) < 900')
+    if (MUT === 'teachcap') coMut39 = coRaw39.replace('Math.abs(st.manualTarget) < ladderCap(st)', 'Math.abs(st.manualTarget) < 900')
     if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
     const C39 = coMut39 === coRaw39 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut39).toString('base64'))
 
@@ -16732,7 +16732,7 @@ const WORDS62 = {
     const coRaw132 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     let coMut132 = coRaw132
     if (MUT === 'rungdeaf') coMut132 = coRaw132.replace("return 'rung'", 'return null')
-    if (MUT === 'rungcap') coMut132 = coRaw132.replace('>= 360 && Math.abs(st.manualTarget) < 720', '>= 360 && Math.abs(st.manualTarget) < 900')
+    if (MUT === 'rungcap') coMut132 = coRaw132.replace('>= 360 && Math.abs(st.manualTarget) < ladderCap(st)', '>= 360 && Math.abs(st.manualTarget) < 720')
     const C132 = coMut132 === coRaw132 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut132).toString('base64'))
 
     const cabRaw132 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
@@ -16752,7 +16752,7 @@ const WORDS62 = {
         && coRaw132.indexOf('return \'manspin\'') < coRaw132.indexOf('return \'rung\'')
         && coRaw132.indexOf('return \'rung\'') < coRaw132.indexOf('return \'flip\''))   // the climb inherits the ask — gate seat between them
 
-    ok('#3941 slice 132 gate truth-table — the CLIMB names rung (hold alive, a rung already rung, under the ceiling): 360/540 either side answer rung while manspin is spent, but the fresh ask still belongs to manspin (seat above, slice-39 keeps its window whole); the plain first half-turn (target 180), the arm-without-hold, the released steer, the 720 ceiling the text itself names, no manual, junk on the wire and a spent beat all stay silent (read = commit — the teach never exceeds the law)',
+    ok('#3941 slice 132 gate truth-table — the CLIMB names rung (hold alive, a rung already rung, under the ceiling): 360/540 either side answer rung while manspin is spent, but the fresh ask still belongs to manspin (seat above, slice-39 keeps its window whole); the plain first half-turn (target 180), the arm-without-hold, the released steer, the 720 ceiling the text itself names, no manual, junk on the wire and a spent beat all stay silent (read = commit — the teach never exceeds the law). #8162 amended it — the ceiling is the RIG\'s: a wire carrying the pivot\'s ladderMax 1080 answers rung at 900 either side (the climb past the standard is taught, not earned in silence) and stays silent AT 1080, junk on ladderMax falls back to the standard (900 silent), a fresh ask under the raised cap still belongs to manspin (900, manspin unspent) — while every flat-rider line above is byte-identical (no ladderMax → the standard 720)',
         C132.pickHint(live132(360), SPENT132) === 'rung'
         && C132.pickHint(live132(540), SPENT132) === 'rung' && C132.pickHint(live132(-540), SPENT132) === 'rung'
         && C132.pickHint(live132(540), noMS) === 'manspin' && C132.pickHint(live132(360), noMS) === 'manspin'
@@ -16762,7 +16762,14 @@ const WORDS62 = {
         && C132.pickHint({ phase: 'play', manual: true, manualHold: true, manualTarget: NaN }, SPENT132) === null
         && C132.pickHint({ phase: 'play', manual: true, manualHold: 'y', manualTarget: 540 }, SPENT132) === null
         && C132.pickHint({ phase: 'play', manual: false, manualHold: true, manualTarget: 540 }, SPENT132) === null
-        && C132.pickHint(live132(540), { ...SPENT132, rung: 1 }) === null)
+        && C132.pickHint(live132(540), { ...SPENT132, rung: 1 }) === null
+        // #8162 — the ceiling rides the rig: the pivot's wire (ladderMax 1080)
+        && C132.pickHint({ ...live132(900), ladderMax: 1080 }, SPENT132) === 'rung'
+        && C132.pickHint({ ...live132(-900), ladderMax: 1080 }, SPENT132) === 'rung'
+        && C132.pickHint({ ...live132(1080), ladderMax: 1080 }, SPENT132) === null
+        && C132.pickHint({ ...live132(900), ladderMax: 'yes' }, SPENT132) === null
+        && C132.pickHint({ ...live132(900), ladderMax: 500 }, SPENT132) === null
+        && C132.pickHint({ ...live132(900), ladderMax: 1080 }, noMS) === 'manspin')
 
     ok('#3941 slice 132 earned-quiet and an honest store — eatBeat(rung) blocks the climb forever, and the store codec carries the key additively: v1 stores without rung stay honest stores (never demonstrated), junk and foreign versions drop',
         (() => {
@@ -16781,11 +16788,12 @@ const WORDS62 = {
         && C132.pickDemo(live132(540), { manspin: 1 }, ['manual']) === null
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11/.test(cabRaw132))
 
-    ok('#3941 slice 132 the cabinet wires the lesson honestly — the beat retires ONLY on the paid rung wire, and the wire pattern IS the rung vocabulary: every name manualSpinName pays (Manual180…Manual720) matches the retire key, the plain Manual (no rung, nothing learned) matches nothing, the markBeat sits on that key, and the live closer mirrors the coach gate down to the sim\'s own MANUAL_SPIN_MAX so chip and law can never disagree (a bail pays nothing and leaves the beat armed for the next climb)',
+    ok('#3941 slice 132 the cabinet wires the lesson honestly — the beat retires ONLY on the paid rung wire, and the wire pattern IS the rung vocabulary: every name manualSpinName pays (Manual180…Manual720) matches the retire key, the plain Manual (no rung, nothing learned) matches nothing, the markBeat sits on that key, and the live closer mirrors the coach gate down to the rig\'s own ladderCap(sim.rig) — the very cap the sim\'s extend law reads — so chip and law can never disagree (#8162; the cap rides the wire through the rig\'s own ladderMax key, and a bail pays nothing and leaves the beat armed for the next climb)',
         ['Manual180', 'Manual360', 'Manual540', 'Manual720'].every((n) => /^trick:Manual\d{3}:/.test(`trick:${n}:420`))
         && !/^trick:Manual\d{3}:/.test('trick:Manual:420')
         && /test\(e\)\) \{ markBeat\('rung'\)/.test(cabMut132)
-        && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabRaw132)
+        && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < ladderCap\(sim\.rig\)\)/.test(cabRaw132)
+        && /ladderMax: sim\.rig\?\.ladderMax/.test(cabRaw132)   // #8162 — the cap rides the wire into the coach
         && !/^import /m.test(coRaw132))   // the coach stays presentation-pure: it imports no sim
 
     ok('#3941 slice 132 driven (slice 134 amended — the tighter line pays one word) — the window opens on a REAL climb (seed 7, plate loop v11): the exact wire shape the gate reads stands for positive ticks mid-ladder, dies no later than the ceiling the text names (zero ticks at target 720 see the gate), the whole window closes BEFORE the bank (the chip is gone while the word is still owed — teach and shout never share a tick), the retire key fires on the bank wire Manual720, and the plain Manual matches the retire key not at all — on the drain-side carve the loop pays no plain Manual at all (rungWires are exactly the rung and its fire-site words), so the key\'s no-match on a plain-Manual wire is proven synthetically, exactly the way a bail that pays nothing is',
@@ -16855,11 +16863,11 @@ const WORDS62 = {
     const live133 = (t) => ({ phase: 'play', manual: true, manualArm: false, manualHold: true, manualTarget: t })
     const ROSTER133 = /\(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/g
 
-    ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join — rung\'s word alone until #6045 slice 202 grew manual beside it, because the planner hands v11 manual\'s loose gate so the plate rides the MANUAL too, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip obeys a mirror closer written identical to its live twin — both gates close down to the sim\'s own MANUAL_SPIN_MAX, so chip and law can\'t disagree in either voice',
+    ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join — rung\'s word alone until #6045 slice 202 grew manual beside it, because the planner hands v11 manual\'s loose gate so the plate rides the MANUAL too, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip keeps a mirror closer at the sim\'s own MANUAL_SPIN_MAX (#8162 amended the LIVE coach gate only — the plate\'s voice keeps the standard ceiling it was written against), while the live twin closes at the rig\'s own ladderCap(sim.rig): each voice\'s chip agrees with the law it reads',
         (cabMut133.match(ROSTER133) || []).length === 2
         && Object.keys(COACH.LOOP_EXTRA).at(-1) === '11' && COACH.LOOP_EXTRA[11].includes('rung')
         && /extra\.includes\('rung'\)\) f\.manspin = 1/.test(coRaw133)
-        && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133)
+        && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < ladderCap\(sim\.rig\)\)/.test(cabMut133)
         && /demoId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133))
 
     ok('#3941 slice 133 truth-table at the plate — the FRESH climb answers rung with nothing shown this visit (on the plate the held-steer climb IS manspin\'s ask executed, and manspin is live-only, so the ask cannot starve the climb lesson): 360/540 either side rung, the sub-half-turn and the 720 ceiling the text names silent, a rung already banked this visit answers nothing (read = commit — once rung, the voice is spent), released steer and junk silent; loops without rung in their extra are untouched (the MANUAL loop at a live climb still refuses it, empty extra refuses it), and BASE verbs still ride v11 because its line pumps for real',
