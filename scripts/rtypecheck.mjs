@@ -3896,8 +3896,13 @@ const browser = await launch()
     r.check('POD again calls the shell home to the nose', homed.pod === 'attached', `pod=${homed.pod}`)
 
     // #2925 Options-launch through the shell: a real N press throws the orbs,
-    // and the horizon takes them — the rack reports bare
-    await page.evaluate(() => window.__game.reset(3))
+    // and the horizon takes them — the rack reports bare.
+    // #8017: the contract owns the loop from reset on (#7780 — reset() holds
+    // loopLock and the frame loop zeroes its accumulator while held), so this
+    // generation of laws — real key press, wall-clock wait — needs the loop
+    // back: release() rides every reset here. The laws after the ember law
+    // drive contract steps instead and stay locked (their own comment says why).
+    await page.evaluate(() => { window.__game.reset(3); window.__game.release() })
     await page.waitForTimeout(150)
     await page.evaluate(() => window.__rTest.setup({ giveOptions: true, inv: 999999 }))
     await page.keyboard.press('KeyN')
@@ -3919,7 +3924,7 @@ const browser = await launch()
     // at phone width (the pad also hides at trusted keyboard input: touch first;
     // the tap is a real pointer sequence on the button element).
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.evaluate(() => window.__game.reset(3))
+    await page.evaluate(() => { window.__game.reset(3); window.__game.release() }) // #8017 the loop rides the reset back
     await page.waitForTimeout(150)
     await page.evaluate(() => window.dispatchEvent(new Event('touchstart')))
     const padHasThrow = await page.evaluate(() =>
@@ -4041,10 +4046,19 @@ const browser = await launch()
     // the score field, and it self-mutes when hotAnn runs out. The leg above
     // ended on game-over and setup early-returns off 'play' — reset first
     // (the #2901 leg reseeds for itself too, so ordering stays safe).
+    // #8017: the reset holds the loop (#7780), so the panic latch and the
+    // hotAnn burn ride contract steps — the deterministic drive the #2934
+    // law uses — and only the paint waits on the rAF chain (paint() runs
+    // every frame, locked or not). The wall-clock form of this law flaked
+    // late in the leg on software Chrome (the #2934 comment says so); the
+    // ember no longer is the one that throttles.
     await page.evaluate(() => window.__game.reset(5))
     await page.waitForTimeout(200)
-    await page.evaluate(() => { window.__rTest.setup({ toPhase1: true, inv: 999999 }) })
-    await page.evaluate(() => { window.__rTest.setup({ heat: 0 }) })
+    await page.evaluate(() => {
+        window.__rTest.setup({ toPhase1: true, inv: 999999 })
+        window.__rTest.setup({ heat: 0 }) // the mark sits exactly at HEAT_AT
+        window.__game.step({}, 2) // the latch fires on the next tick
+    })
     let emberPx = 0
     try {
         await page.waitForFunction(() => {
@@ -4061,6 +4075,7 @@ const browser = await launch()
         emberPx = await page.evaluate(() => window.__emberPx)
     } catch {}
     r.check('#2906 the ember voice burns on canvas: HOT appears by the score at ignition', emberPx >= 10, `ember px=${emberPx}`)
+    await page.evaluate(() => window.__game.step({}, 80)) // hotAnn is ~60 ticks — the voice runs out
     let muted = false
     try {
         await page.waitForFunction(() => {
