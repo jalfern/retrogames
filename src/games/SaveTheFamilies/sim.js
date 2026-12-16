@@ -70,7 +70,7 @@ export const CFG = {
     blockerCap: 3,                                  // slice 2: the plated ones cap at three
     carapaceCap: 2,                                 // slice 3: the sealed ones cap at two
     teleporterCap: 1,                               // slice 4: the blinking one never multiplies — one bomb per room
-    blinkBase: 200,                                 // + a seeded [0,100) jitter between blinks
+    blinkBase: 110,                                 // + a seeded [0,70) jitter between blinks — the bomb arms inside a round
     telegraphTicks: 66,                             // the wind-up: the outrun window (hero covers ~138px)
     blastR: 30,                                     // the ring: kin or hero inside at detonation is lost
     blinkDist: 18,                                  // how close it blinks — BESIDE the target, never on top
@@ -166,7 +166,7 @@ function spawnHorde(gs, kind) {
     // blink, tg the wind-up countdown (0 = still drifting).
     if (kind === 'blocker') e.kind = 'blocker'
     if (kind === 'carapace') { e.kind = 'carapace'; e.cracked = false }
-    if (kind === 'teleporter') { e.kind = 'teleporter'; e.tg = 0; e.blinkT = CFG.blinkBase + Math.floor(lcg(gs.rng) * 100) }
+    if (kind === 'teleporter') { e.kind = 'teleporter'; e.tg = 0; e.blinkT = CFG.blinkBase + Math.floor(lcg(gs.rng) * 70) }
     gs.horde.push(e)
     gs.events.push({ k: 'spawn', x: p.x, y: p.y })
 }
@@ -291,7 +291,7 @@ function detonate(gs, e) {
         }
     }
     e.tg = 0
-    e.blinkT = CFG.blinkBase + Math.floor(lcg(gs.rng) * 100)
+    e.blinkT = CFG.blinkBase + Math.floor(lcg(gs.rng) * 70)
 }
 
 // THE one step. inp: { mx, my, fx, fy, fire } — mx/my the move vector (-1..1,
