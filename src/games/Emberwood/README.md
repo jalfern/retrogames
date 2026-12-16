@@ -389,6 +389,30 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   (bounded breath), slash flick, hurt flutter (the duel hp-drop leg) and the
   determinism law; proved red by lifting the step call — four gates reddened.)
 
+## Hero poses: gait + stop/turn accents (#8054)
+
+The hero's walk is a **two-beat gait** (`w1`/`w2`, `anim = floor(t*7) % 2`) —
+for a top-down diorama hero that is the right bar; PRINCE's four-beat run is a
+side-view stride and would over-specify this camera. What the gait lacked was
+everything *around* it, and the QA stop/turn audit (#8054) found two snaps:
+releasing a direction froze a mid-stride frame, and turning flipped `dir`
+instantly with no in-between.
+
+The fix follows PRINCE's stage-2 pose system (`PrinceOfPersia/art.js` POSES +
+`sim.js` timers), with one deliberate difference: the accents live **render-side
+only** in `render.js` (`TURN_T = 9`, `STOP_T = 7` frames, frame-counted — each
+drawn frame spends one), never in the sim. `goldentracecheck` replays pin sim
+determinism, and a pose timer has no business feeding physics anyway (PRINCE's
+own comment says the same). The ladder, high to low: story verbs (`slash`,
+`draw`) > `turn1`→`turn2` (head/hair/eyes shift a pixel into the new facing
+before the body turns) > `stop1`→`stop2` (wide bent legs bracing, one pixel of
+torso crouch, then rising to a stand) > gait / `idle`.
+
+`emberwoodcheck` gates it under `hold()` (#7760): the run stays inside the
+w1/w2 family with both beats seen, the release frame catches `stop1`, rest
+returns to `idle`, and a dir flip catches `turn1` before the resumed walk lands
+on the new facing. Read the live pose via `__emberwoodTest.heroAnim()`.
+
 ## Act two — Ashfell Ascent and the Hollow Spire (#1044)
 
 Felling the Wyrm and carrying the Ember Heart is NOT the end: the shrine's north
