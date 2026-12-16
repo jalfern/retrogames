@@ -4,6 +4,24 @@ A fixed-wing scout over the line. The issue's muscles: **a flight model and
 instruments on the three.js stack** — altitude is ammunition, speed is the
 coin, and the sky keeps books.
 
+## Look — dawn patrol (look page, ART.md rule 1)
+
+- **Remember:** a scout biplane climbing through golden dawn haze over
+  patchwork farmland, amber sun low off the left wing, cloud decks with mauve
+  undersides.
+- **Technique:** full 3D on three.js at screen resolution; every texture
+  code-generated, no assets.
+- **Palette and light:** dawn, ~15° sun. Amber key `#ffb46a` from the left
+  horizon, gold horizon fog `#f5c88f` melting the fields into the sky, deep
+  blue zenith `#24406e`; cool blue ambient so shadows stay blue. Fields are
+  olive-green but read gold-warm under the low light.
+- **The one thing with real care:** the paired Vickers tracers — streams that
+  arc with the sight picture and bloom at the muzzles.
+- **Must not look like:** SKYWARD (saturated noon island) or SKYHOOK SALVAGE
+  (night storm). DOGFIGHT is warm hazy dawn over farmland — neither noon nor
+  night.
+- **Ours:** the roundels, the patchwork and the dawn are our own.
+
 ## The split (the house rule)
 
 - `sim.js` — the whole world as `step(state, input)` at 30 Hz. Zero
