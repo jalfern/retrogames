@@ -47,6 +47,17 @@ boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
   is a FAIL, not a difficulty. The fortress went through three shapes for
   exactly this reason — the shipped one has a gold frame and a destructible
   roof.
+- **The bed belongs to the run (#7892)**: `startMusic('arkanoid')` fires when a
+  run starts and on every launch — the seam the death sting and fanfare stop it
+  at — and the tempo IS the round story: `setMusicStep(bedStepForRound(r))` runs
+  3% faster per round, top on DOH, derived from the MUSIC book (no mirror
+  constant). Pause DUCKS it (a `[paused]` effect drops the level to 0.15 and
+  back), never stops it; Escape toggles pause ungated, so `startPlay` resets
+  `paused` too. `finish` and the effect cleanup stop the bed — the run owns it,
+  not the screen it ends on. Every bed call is gated on
+  `screenRef.current === 'play'`: `handleEvents` has no screen gate and the
+  attract demo runs the same sim, so ungated the bed would start — or stage a
+  `pendingStep` that leaks into the next track — during attract (#3018).
 - **Two pilots, one Vaus (#7877)**: mode 2 seats the cabinet's alternation —
   `gs.lives` / `gs.score` / `gs.oneUpAt` are always the SEATED pilot's ledger,
   so every scoring rule stays seat-blind; `gs.bench` banks the first pilot's
@@ -91,6 +102,12 @@ The routable list — the `Honest gaps` header `parseGaps` (idle-kick /
 never-dry picker) reads. Prose history stays above under "Known gaps /
 next ideas".
 
+- **CLOSED by #7892** — the HUD power tags now read live state (QA polish):
+  the CATCH tag tested `gs.power.sticky` and the ball tag `gs.power.multi` —
+  fields the sim never sets (the real catch power is `power.catch`; multiball
+  is simply `gs.balls.length`), so neither tag could ever light. Re-pointed
+  rather than deleted (the issue allowed "remove or stub-own"): CATCH lights
+  on the C capsule's hold, and the ball tag counts actual balls as `Nx BALL`.
 - **CLOSED by #7877** — two-player alternating mode (scout, slot d
   2026-12-15, #7294 rotation): the classic cabinet was two-player and lives
   and score were per-player — the rebuild was solo-only. Now `1`/`2` at
