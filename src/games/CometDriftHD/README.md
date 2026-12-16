@@ -333,13 +333,22 @@ brain gate). See the GP README for the full seat design and mutant history.
   corridor fit. `--mutate-zig` (the draw gate folded to `false` — the
   pre-#7927 build WAS this mutant) must redden all four browser gates.
 
-- **OPEN — the title screen carries the demo race's HUD** (scout, slot e
-  2026-12-15, #7294 rotation): POS / speed / LAP / minimap panels draw
-  over the attract, showing the demo's own state (0 KM/H during its
-  countdown, a ticking LAP clock, POS 7th), where the GP twin hides the
-  HUD on attract (`if (st.screen !== 'attract') drawHud()`); HD calls
-  drawHud unconditionally (index.jsx:1845). The title reads as a
-  stale/broken race HUD around the menu.
+- **CLOSED (#8047):** the title screen carried the demo race's HUD — HD
+  called drawHud unconditionally, so the POS / speed / LAP / minimap panels
+  drew over the attract showing the demo's own state (0 KM/H during its
+  countdown, a ticking LAP clock, POS 7th): a stale/broken race HUD around
+  the menu, where the GP twin hides the HUD on attract. drawHud now returns
+  early on `st.screen === 'attract'` — after the contract layout and the
+  wipe, before the first panel: hudRects keeps recomputing every frame
+  (#7910's one-geometry law — the probes read it on any screen), the wipe
+  keeps running (#7683: drawAttract stacks on the canvas without clearing
+  it), and zigDrawn answers false exactly as the full path would (#7927).
+  Gates: `cometdrifthdcheck` law pins (the gate rides after the layout +
+  wipe and before the first panel), a browser gate sampling the four
+  contract rects (POS / speed / LAP / minimap) just inside their top edges
+  — transparent on attract, painted the moment the race starts — and
+  `--mutate-attracthud` (the gate folded to `false &&`) — which must redden
+  the pins and the browser gates.
 
 - **OPEN — the course name vanishes mid-race** (scout, slot e 2026-12-15,
   #7294 rotation): GP keeps `COURSE.short` under the LAP plate for the
