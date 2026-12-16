@@ -228,6 +228,15 @@ export default function DoubleDragon() {
             prop_roll_b: () => { audioController.playNoise(0.09, 0.10); audioController.playTone(80, 0.1, 'square', 0.10) },
             prop_bounce: () => { audioController.playTone(120, 0.05, 'square', 0.08); audioController.playNoise(0.03, 0.05) },
             prop_shatter: () => { audioController.playNoise(0.18, 0.14); audioController.playTone(64, 0.13, 'square', 0.13, 0.03); shake = Math.max(shake, 4) },
+            // #7775 gap 3: the table's own voice — the bat's swing whistles
+            // wood (heavier than the whip's crack), the powder blows (the
+            // yard's biggest noise, and the shake rides it), and the spent
+            // stone and carton land with their own thuds.
+            bat: () => { audioController.playNoise(0.07, 0.13); audioController.playSweep(900, 180, 0.09, 'sawtooth', 0.09); audioController.playTone(140, 0.06, 'square', 0.08) },
+            bat_b: () => { audioController.playNoise(0.07, 0.13); audioController.playSweep(980, 200, 0.09, 'sawtooth', 0.09); audioController.playTone(150, 0.06, 'square', 0.08) },
+            dynamite_blast: () => { audioController.playNoise(0.3, 0.2); audioController.playTone(52, 0.25, 'square', 0.16); audioController.playTone(90, 0.15, 'sawtooth', 0.1, 0.02); shake = Math.max(shake, 7) },
+            rock_spent: () => { audioController.playTone(95, 0.06, 'square', 0.1); audioController.playNoise(0.04, 0.06) },
+            carton_spent: () => { audioController.playNoise(0.05, 0.04); audioController.playTone(180, 0.04, 'triangle', 0.05) },
             // #2948: the fetch pays a short gripper ring — the duel's steel is
             // back in hand and the aim can re-cock; deny it and that ring
             // belongs to the dragon's own pickup chime instead.
@@ -340,6 +349,29 @@ export default function DoubleDragon() {
                             t: 14 + Math.floor(Math.random() * 10), c: 3,
                         })
                     }
+                }
+                // #7775 gap 3: the powder's own arrival — a white flash at the
+                // heart, orange and gold outward, gray smoke climbing after.
+                else if (ev === 'dynamite_blast' && gs.fx) {
+                    const fx = gs.fx
+                    gs.fx = null
+                    part.push({ x: fx.x - 5, y: fx.y - 18, vx: 0, vy: 0, t: 4, c: 4, s: 12 })
+                    for (let i = 0; i < 14; i++) {
+                        const a = (i / 14) * Math.PI * 2
+                        part.push({
+                            x: fx.x, y: fx.y - 10,
+                            vx: Math.cos(a) * (1.4 + Math.random() * 1.6), vy: Math.sin(a) * (1.0 + Math.random() * 1.2) - 0.8,
+                            t: 12 + Math.floor(Math.random() * 10), c: i % 2 ? 1 : 0, s: i % 3 === 0 ? 3 : 2,
+                        })
+                    }
+                    for (let i = 0; i < 6; i++) {
+                        part.push({
+                            x: fx.x + (Math.random() - 0.5) * 16, y: fx.y - 12 - Math.random() * 8,
+                            vx: (Math.random() - 0.5) * 0.8, vy: -0.8 - Math.random() * 0.6,
+                            t: 20 + Math.floor(Math.random() * 12), c: 9,
+                        })
+                    }
+                    rumble(220, 0.8)
                 }
                 // #2857 grip-break juice: a white flash and a burst of seat-tinted
                 // sparks where the freeing blow landed — the break reads on the
@@ -899,6 +931,10 @@ export default function DoubleDragon() {
                     { label: 'GIVE STICK', run: () => { gs.billy.weapon = 'stick'; return 'stick in hand' } },
                     { label: 'GIVE KNIFE', run: () => { gs.billy.weapon = 'knife'; return 'steel in hand — PUNCH throws' } },
                     { label: 'GIVE WHIP', run: () => { gs.billy.weapon = 'whip'; return 'coil in hand — PUNCH lashes' } },
+                    { label: 'GIVE BAT', run: () => { gs.billy.weapon = 'bat'; return 'the table\u2019s swing in hand — PUNCH arcs' } },
+                    { label: 'GIVE DYNAMITE', run: () => { gs.billy.weapon = 'dynamite'; return 'powder in hand — PUNCH throws, contact or fuse: it blows' } },
+                    { label: 'GIVE ROCK', run: () => { gs.billy.weapon = 'rock'; return 'the street\u2019s stone in hand — PUNCH rolls it flat' } },
+                    { label: 'GIVE CARTON', run: () => { gs.billy.weapon = 'carton'; return 'the floor\u2019s carton in hand — PUNCH bounces it' } },
                     { label: 'SPAWN BARREL', run: () => { gs.barrels.push({ id: 90 + gs.barrels.length, x: gs.billy.x + 24, y: gs.billy.y, hp: 3, shake: 0 }); return 'a barrel rolls in' } },
                     { label: 'TO ABOBO', run: () => { window.__ddTest.setup({ warp: 'abobo' }); return 'before the giant' } },
                     { label: 'TO THE CHAMPION', run: () => { window.__ddTest.setup({ chief: true }); return 'the street closer steps into the light' } },

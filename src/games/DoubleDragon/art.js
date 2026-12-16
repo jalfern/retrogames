@@ -1311,11 +1311,41 @@ const HEAVY_COLORS = {
     press: ['#3a3f47', '#4a4f57', '#23262c'],
     girder: ['#4b5058', '#6a7078', '#8a9098'],
     barrel: ['#7a4a26', '#8f5a2e', '#3c2612'],
+    carton: ['#b08d5a', '#c8a878', '#8a6a3c'],   // #7775 gap 3: the table's carton — the crate's light cousin, cardboard tan
 }
 
 export function drawProjectile(ctx, pr, camX) {
     const sx = Math.round(pr.x - camX)
     if (sx < -20 || sx > W + 20) return
+    // #7775 gap 3: the table's own flight — checked before the heavy block,
+    // because a rock is not wood and powder is not steel. Each reads as the
+    // thing it is mid-air.
+    if (pr.kind === 'rock') {
+        drawShadow(ctx, sx, Math.round(pr.y) + 1, 6, 0.28)
+        const y = Math.round(pr.y) - 12
+        const f = pr.spin % 8
+        ctx.fillStyle = '#6e6a62'
+        ctx.fillRect(sx - 4, y - 3, 8, 6)
+        ctx.fillStyle = '#8a867c'                  // the lit face turns with the tumble
+        if (f < 4) ctx.fillRect(sx - 4, y - 3, 5, 3)
+        else ctx.fillRect(sx - 1, y - 3, 5, 3)
+        ctx.fillStyle = '#4c4a44'
+        ctx.fillRect(sx - 4, y + 1, 8, 2)
+        return
+    }
+    if (pr.kind === 'dynamite') {
+        drawShadow(ctx, sx, Math.round(pr.y) + 1, 5, 0.2)
+        const y = Math.round(pr.y) - 14
+        const dir = pr.vx >= 0 ? 1 : -1
+        ctx.fillStyle = '#a83226'
+        ctx.fillRect(sx - 4, y - 2, 8, 4)
+        ctx.fillStyle = '#c8483a'
+        ctx.fillRect(sx - 4, y - 2, 8, 2)
+        ctx.fillStyle = '#d8c8a0'
+        ctx.fillRect(sx + 4 * dir, y - 1, 3 * dir, 1)   // the fuse, trailing
+        if (pr.spin % 2 === 0) { ctx.fillStyle = '#ffd890'; ctx.fillRect(sx + 6 * dir, y - 2, 2, 2) }   // the spark winks
+        return
+    }
     // #7775: the hurled heavy tumbles WHOLE — three faces like the blade's,
     // but with weight: a full block, no lamp-flash, the prop's own colours in
     // the air. A drum is not steel; it reads as the thing it was.
@@ -1834,6 +1864,7 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'spin') pose = 'spin'
     else if (b.state === 'throw') pose = throwBeat(b.state, b.stateT, b.tag)   // #7188 item 4: the seat-specific delivery
     else if (b.state === 'whip') pose = b.stateT >= 8 ? 'attack' : 'windup'
+    else if (b.state === 'bat') pose = b.stateT >= CFG.bat.startup ? 'attack' : 'windup'   // #7775 gap 3: the table's swing
     else if (b.state === 'grabbed') pose = 'grabbed'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
     else if (b.state === 'dying') pose = 'dying'
@@ -1921,6 +1952,30 @@ function drawFighter(ctx, b, camX, pal, props) {
         ctx.fillStyle = '#5a3a20'                   // coil at the belt
         ctx.fillRect(bx - 4, sy - lift - 13, 8, 2)
         ctx.fillRect(bx - 4, sy - lift - 11, 2, 2)
+    // #7775 gap 3: the table's own colors at the hip — the bat's wood, the
+    // powder's red stick, the stone's gray, the carton's tan. Each reads as
+    // the thing it is before the first swing.
+    } else if (b.weapon === 'bat') {
+        ctx.fillStyle = pose === 'windup' ? '#8f5a2e' : '#7a4a26'
+        const by = pose === 'windup' ? sy - lift - 28 : sy - lift - 18
+        ctx.fillRect(bx + (pose === 'windup' ? -11 : 6) * b.face, by, 9 * b.face, 3)
+        ctx.fillStyle = '#3c2612'
+        ctx.fillRect(bx + (pose === 'windup' ? -13 : 4) * b.face, by, 2 * b.face, 3)   // the grip, toward the hand
+    } else if (b.weapon === 'dynamite') {
+        ctx.fillStyle = '#a83226'
+        ctx.fillRect(bx + 4 * b.face, sy - lift - 17, 3 * b.face, 7)
+        ctx.fillStyle = '#d8c8a0'
+        ctx.fillRect(bx + 5 * b.face, sy - lift - 20, 1, 3)   // the fuse, standing
+    } else if (b.weapon === 'rock') {
+        ctx.fillStyle = '#6e6a62'
+        ctx.fillRect(bx + 4 * b.face, sy - lift - 17, 5, 4)
+        ctx.fillStyle = '#8a867c'
+        ctx.fillRect(bx + 4 * b.face, sy - lift - 17, 3, 2)
+    } else if (b.weapon === 'carton') {
+        ctx.fillStyle = '#b08d5a'
+        ctx.fillRect(bx + 2 * b.face, sy - lift - 19, 8, 7)
+        ctx.fillStyle = '#8a6a3c'
+        ctx.fillRect(bx + 2 * b.face, sy - lift - 19, 8, 2)
     }
     // #7188 item 4: the throw's own steel and spark — the sim already emptied
     // the hand at the cock, so the paint carries the blade up to the release
@@ -1929,12 +1984,31 @@ function drawFighter(ctx, b, camX, pal, props) {
     if (b.state === 'throw') {
         const beat = throwBeat(b.state, b.stateT, b.tag)
         if (beat === 'throwwind') {
-            ctx.fillStyle = '#cfd6de'                       // blade raised behind the crown
-            ctx.fillRect(bx - 12 * b.face, sy - lift - 30, 7 * b.face, 2)
-            ctx.fillStyle = '#eef2f6'
-            ctx.fillRect(bx - 12 * b.face, sy - lift - 30, 1, 2)   // the point catches the lamp
-            ctx.fillStyle = '#3a2c1c'
-            ctx.fillRect(bx - 5 * b.face, sy - lift - 30, 2 * b.face, 2)  // the handle, toward the cocked hand
+            // #7775 gap 3: the cock carries the table's own item — the sim
+            // emptied the hand at the beat, so the paint raises what left it.
+            if (b.throwKind === 'dynamite') {
+                ctx.fillStyle = '#a83226'
+                ctx.fillRect(bx - 12 * b.face, sy - lift - 31, 3 * b.face, 8)
+                ctx.fillStyle = '#d8c8a0'
+                ctx.fillRect(bx - 11 * b.face, sy - lift - 34, 1, 3)   // the fuse, standing
+            } else if (b.throwKind === 'rock') {
+                ctx.fillStyle = '#6e6a62'
+                ctx.fillRect(bx - 12 * b.face, sy - lift - 31, 6, 5)
+                ctx.fillStyle = '#8a867c'
+                ctx.fillRect(bx - 12 * b.face, sy - lift - 31, 4, 2)
+            } else if (b.throwKind === 'carton') {
+                ctx.fillStyle = '#b08d5a'
+                ctx.fillRect(bx - 13 * b.face, sy - lift - 33, 9, 8)
+                ctx.fillStyle = '#8a6a3c'
+                ctx.fillRect(bx - 13 * b.face, sy - lift - 33, 9, 2)
+            } else {
+                ctx.fillStyle = '#cfd6de'                       // blade raised behind the crown
+                ctx.fillRect(bx - 12 * b.face, sy - lift - 30, 7 * b.face, 2)
+                ctx.fillStyle = '#eef2f6'
+                ctx.fillRect(bx - 12 * b.face, sy - lift - 30, 1, 2)   // the point catches the lamp
+                ctx.fillStyle = '#3a2c1c'
+                ctx.fillRect(bx - 5 * b.face, sy - lift - 30, 2 * b.face, 2)  // the handle, toward the cocked hand
+            }
         } else if (beat === 'throwb' && b.stateT <= 6) {
             ctx.fillStyle = '#ffffff'                       // the flick's spark, two beats
             ctx.fillRect(bx + 16 * b.face, sy - lift - 22, 2, 2)
@@ -1956,6 +2030,23 @@ function drawFighter(ctx, b, camX, pal, props) {
             ctx.fillStyle = '#ffffff'
             ctx.fillRect(lx - 1, ly - 1, 3, 2)
         }
+    }
+    if (b.state === 'bat' && b.stateT >= CFG.bat.startup - 2 && b.stateT <= CFG.bat.startup + CFG.bat.active + 2) {
+        // #7775 gap 3: the swing — the bat rides its own arc: cocked high over
+        // the crown on the windup, sweeping forward and down through the
+        // active window. A rigid bar, not the whip's cracking line — the read
+        // is the swing's own span, wood-brown with the lit edge leading.
+        const t = Math.max(0, Math.min(1, (b.stateT - (CFG.bat.startup - 2)) / (CFG.bat.active + 4)))
+        const ang = -1.9 + t * 2.4   // cocked high behind -> follow low forward
+        const len = CFG.bat.reach * 0.85
+        const px = bx, py = sy - lift - 22
+        ctx.fillStyle = '#7a4a26'
+        for (let i = 2; i <= 9; i++) {
+            const f = i / 9
+            ctx.fillRect(px + b.face * Math.round(Math.cos(ang) * len * f), py + Math.round(Math.sin(ang) * len * f), 3, 3)
+        }
+        ctx.fillStyle = '#e8c87a'
+        ctx.fillRect(px + b.face * Math.round(Math.cos(ang) * len), py + Math.round(Math.sin(ang) * len) - 1, 3, 3)
     }
     ctx.globalAlpha = 1
 }
@@ -2142,6 +2233,40 @@ export function drawPickup(ctx, p, camX) {
         ctx.fillRect(sx + 3, y - 7, 2, 3)
         ctx.fillStyle = '#8a6a3c'
         ctx.fillRect(sx - 1, y - 10, 3, 2)         // handle
+    // #7775 gap 3: the table's own pickups — each reads as the thing it is
+    // at a glance: the bat's wood, the powder's red stick and standing fuse,
+    // the carton's tan flaps, the stone's gray. Original look per docs/ART.md.
+    } else if (p.kind === 'bat') {
+        ctx.fillStyle = '#7a4a26'
+        ctx.fillRect(sx - 7, y - 4, 12, 3)         // the barrel of the bat, low
+        ctx.fillRect(sx + 3, y - 6, 4, 3)
+        ctx.fillStyle = '#8f5a2e'
+        ctx.fillRect(sx + 3, y - 6, 4, 1)          // the lit edge
+        ctx.fillStyle = '#3c2612'
+        ctx.fillRect(sx - 8, y - 3, 2, 2)          // the grip
+    } else if (p.kind === 'dynamite') {
+        ctx.fillStyle = '#a83226'
+        ctx.fillRect(sx - 2, y - 10, 4, 9)         // the red stick, standing
+        ctx.fillStyle = '#c8483a'
+        ctx.fillRect(sx - 2, y - 10, 2, 9)
+        ctx.fillStyle = '#d8c8a0'
+        ctx.fillRect(sx, y - 13, 1, 3)             // the fuse, standing
+        if (Math.floor(p.bob / 8) % 2 === 0) { ctx.fillStyle = '#ffd890'; ctx.fillRect(sx, y - 14, 1, 1) }   // the spark winks
+    } else if (p.kind === 'carton') {
+        ctx.fillStyle = '#b08d5a'
+        ctx.fillRect(sx - 6, y - 9, 12, 8)         // the tan box
+        ctx.fillStyle = '#8a6a3c'
+        ctx.fillRect(sx - 6, y - 9, 12, 2)         // the far flap's shade
+        ctx.fillStyle = '#c8a878'
+        ctx.fillRect(sx - 1, y - 9, 2, 8)          // the seam down the face
+    } else if (p.kind === 'rock') {
+        ctx.fillStyle = '#6e6a62'
+        ctx.fillRect(sx - 5, y - 6, 10, 5)         // the stone, squat
+        ctx.fillRect(sx - 3, y - 8, 6, 2)
+        ctx.fillStyle = '#8a867c'
+        ctx.fillRect(sx - 3, y - 8, 4, 2)          // the lit face
+        ctx.fillStyle = '#4c4a44'
+        ctx.fillRect(sx + 2, y - 4, 3, 3)          // the shade side
     } else {
         ctx.fillStyle = '#b58a4a'
         ctx.fillRect(sx - 6, y - 10, 12, 2)
