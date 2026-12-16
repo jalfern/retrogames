@@ -5,6 +5,27 @@ never Nintendo's names, art or music. Hero **Ash**, the vale of **Emberwood**,
 currency **embers**, bosses the **Bramble Maw** and the **Cinder Wyrm**.
 Bar: **MODERN** (docs/ART.md): pixel art inside a lit 3D diorama.
 
+## Look page (#7548 Rule 1)
+
+- **What the player should remember seeing:** a pixel-art vale floating as a lit
+  island in a 3D diorama — dusk amber on green, dark margin silhouettes ringing
+  every screen like a tabletop model on a workbench.
+- **Technique:** pixel sprites (8–30px runtime canvases, NearestFilter) on
+  three.js geometry: tilted ortho camera, real shadow maps, torch/lantern point
+  lights, bloom + tilt-shift post chain. HD-2D, never flat pixels alone.
+- **Palette and light:** dusk-amber sun over vale green; dungeon screens flip to
+  torch-orange in near-dark; the ASHFELL snowline is cold blue-white with its own
+  bed. Each screen's margin skirt takes the screen's own tone AND silhouettes —
+  forest above ground, crags below it, sparse dead wood on the snowline (#7985).
+- **The one thing that gets real care:** the water — per-tile crest drift, a
+  gliding sun sheen, shore foam and glints (#7844) — and the Wyrm's 60-point
+  spined tail (#888).
+- **What it must not look like:** not MYST's flat painted plates (no depth cues,
+  no shadows), not GRIND CITY's skate-neon saturation; this is dusk-lit miniature
+  woodland with real light.
+- **Ours:** Ash, the vale, the Maw and the Wyrm are our own; the Zelda-like genre
+  is the feel bar, never a model sheet.
+
 ## Layout
 
 - `world.js` — all maps. 16x11 screens of 16px tiles (256x176 units).
@@ -321,6 +342,45 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   the hub screen, and 900 idle ticks in town leave hearts untouched with no
   living foe on screen — proved red by re-planting the cinderling for one
   run.)
+
+- **(scout 2026-12-16, #7294) The cave and snowline margins grow the vale's
+  treeline.** `buildSkirt` ringed EVERY screen with 14 billboards, 72% the vale's
+  round-canopy tree and the rest an OPAQUE rock slab — so BRAMBLE HOLLOW, THE MAW,
+  the spire rooms and the ASHFELL snowfield all wore green forest (and floating
+  dark rectangles) in their margins: a forest underground is wrong-country at a
+  glance, and the margins are the frame every dungeon room is seen through.
+  — **CLOSED by #7985** (region-correct silhouettes: `kind = snow ? 'snow' : dark
+  ? 'cave' : 'vale'` picks from three new transparent silhouettes — `T.spire`
+  crag spires and `T.boulder` for caves (12 of the ring), `T.dead` bare trees and
+  snow stone for the snowline (9, sparse), the vale keeps tree+boulder (14);
+  each silhouette carries its own aspect so the old flat 0.8 stretch is gone, and
+  `tone.prop` tints them per country. Render-only: sim, solver and bot never see
+  it. `emberwoodcheck` gates the mix per region from `__emberwoodTest.skirt()`.)
+- **(scout 2026-12-16, #7294) The HUD item row wraps mid-entry with a full kit.**
+  At desktop width with the borrowed/full kit the row reads `EMBER x0 · KEY x5 ·
+  BOMB` / `x3 · ARROW x12` — BOMB's label on one line and its count on the next,
+  so the count reads as belonging to the wrong item; watch mode shows it every
+  time. Entries need to be unbreakable units so a wrap falls BETWEEN items.
+- **(scout 2026-12-16, #7294) The hero's hurt reads as a red blink; nothing
+  trails.** ART.md Rule 2 house bar: hurt is a distinct pose and something on the
+  hero trails, sways or settles after motion. Ash blinks `#ff5c5c` for a few
+  frames (render.js) and carries nothing — no scarf, cape or hair that settles
+  after a stop or a slash. — **CLOSED by #7985 stage 2** (the scarf: `stepScarf`
+  in render.js chains eight plates — wrap knot, six alternating weave strips and
+  a fringed amber tip, painted in art.js in the hero's own palette family — on a
+  spring chain stepped per frame: the knot pinned at the neck behind the facing,
+  each free point springed to its predecessor at rest length under a 3x hard
+  constraint, hung screen-down, breathed by a slow deterministic breeze, damped
+  0.78. A run whips it taut trailing behind (tip lag ~15px), a stop settles it
+  into a bounded droop breath within ~1 s (maxV 0.01), a slash onset flicks it
+  along the blade and a hurt onset flutters it in time with the existing 12-tick
+  window, the plates pulsing the blink red so the hurt is one event, not two.
+  Render-only: the chain lives in the render closure — sim, solver, bot, save and
+  hash never see it (identical inputs hash alike, gated). Room change or a >26px
+  anchor jump re-knots it. `emberwoodcheck` gates it live via
+  `__emberwoodTest.scarf()`: boot (8 plates), trail (lag + stretch), settle
+  (bounded breath), slash flick, hurt flutter (the duel hp-drop leg) and the
+  determinism law; proved red by lifting the step call — four gates reddened.)
 
 ## Act two — Ashfell Ascent and the Hollow Spire (#1044)
 

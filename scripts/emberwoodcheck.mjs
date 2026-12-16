@@ -1712,6 +1712,35 @@ if (!SKIP_BROWSER) {
         cok(keepFol.trees === 0 && keepFol.bushes === 0 && keepFol.grass === 0,
             `the deep has no brush to blow (dungeon foliage trees=${keepFol.trees}, bushes=${keepFol.bushes}, grass=${keepFol.grass})`)
 
+        // #7985 region-correct margins: the skirt's silhouettes wear the screen's
+        // own country — a cave grows crag spires and boulders (the old ring grew
+        // the vale's tree 72% of the time plus an opaque rock slab), the snowline
+        // stands sparse dead trees and snow stone, the vale keeps its treeline.
+        // Render state only: the sim, solver and bot never see it.
+        {
+            const cave = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('d1-e0', 7, 8)
+                await new Promise(r => setTimeout(r, 200))
+                return window.__emberwoodTest.skirt()
+            })
+            cok(cave.tree === 0 && cave.spire > 0 && cave.boulder > 0,
+                `the cave margin grows crags, not forest (spire=${cave.spire}, boulder=${cave.boulder}, tree=${cave.tree})`)
+            const snow = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('ow-20', 8, 10)
+                await new Promise(r => setTimeout(r, 200))
+                return window.__emberwoodTest.skirt()
+            })
+            cok(snow.tree === 0 && snow.boulder === 0 && snow.dead > 0 && snow.spire > 0,
+                `the snowline stands sparse dead trees and snow stone (dead=${snow.dead}, spire=${snow.spire}, tree=${snow.tree})`)
+            const vale = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('ow-11')
+                await new Promise(r => setTimeout(r, 200))
+                return window.__emberwoodTest.skirt()
+            })
+            cok(vale.tree > 0 && vale.dead === 0 && vale.spire === 0,
+                `the vale keeps its treeline (tree=${vale.tree}, dead=${vale.dead}, spire=${vale.spire})`)
+        }
+
         // #7844 pond life: the town pond must READ as moving water from play
         // distance. Mechanism: every water tile wears its own crest phase (no
         // sliding slab) and the sun sheen glides across the bbox (the moving
@@ -2031,6 +2060,50 @@ if (!SKIP_BROWSER) {
             const sc = (tail && tail.scales) || []
             cok(sc.length > 8 && sc[0] > sc[sc.length - 1] + 0.15, `the tail tapers head→tip (${sc[0]} → ${sc[sc.length - 1]})`)
         }
+
+        // #7985 the hero's scarf (ART.md Rule 2): a render-only trailing chain —
+        // trail, settle, slash flick, hurt flutter; the sim never sees it, so the
+        // determinism leg below is the law this block proves
+        const scarfLeg = await page.evaluate(async () => {
+            const T = window.__emberwoodTest
+            const raf = () => new Promise(r => requestAnimationFrame(r))
+            T.reset(11)
+            T.goto('ow-11', 8, 8) // the town carries no monsters: a safe ground leg
+            for (let i = 0; i < 10; i++) await raf()
+            const boot = T.scarf()
+            for (let i = 0; i < 45; i++) { T.step(1, { left: true }); await raf() }
+            const trail = T.scarf()
+            for (let i = 0; i < 150; i++) { T.step(1, {}); await raf() }
+            const a = T.scarf()
+            for (let i = 0; i < 30; i++) await raf()
+            const b = T.scarf()
+            const maxV = Math.max(...a.pts.map(p => Math.hypot(p.vx, p.vy)))
+            const posDrift = Math.max(...a.pts.map((p, i) => Math.hypot(p.x - b.pts[i].x, p.y - b.pts[i].y)))
+            const settle = { maxV: +maxV.toFixed(3), posDrift: +posDrift.toFixed(3), tipHang: +(a.pts[7].x - a.pts[0].x).toFixed(2) }
+            // the swing starts a tick after the press edge — step both, then read
+            T.step(1, { a: true })
+            T.step(1, {})
+            await raf()
+            const flick = T.scarf().flick
+            // the duel seats the hero above a cinderling; it comes to him
+            T.duel()
+            let hp = T.state().hp
+            for (let i = 0; i < 40 && hp >= 3; i++) { T.step(1, {}); await raf(); hp = T.state().hp }
+            const flutter = T.scarf().flutter
+            const hashes = []
+            for (let r = 0; r < 2; r++) {
+                T.reset(11)
+                for (let i = 0; i < 60; i++) T.step(1, { right: i % 7 < 4, a: i % 11 === 0 })
+                hashes.push(T.state().hash)
+            }
+            return { boot, trailLag: +(trail.pts[7].x - trail.pts[0].x).toFixed(2), trailSegMax: +Math.max(...trail.segLens).toFixed(2), settle, flick, flutter, hp, hashes }
+        })
+        cok(scarfLeg.boot.n === 8 && scarfLeg.boot.vis === 8 && scarfLeg.boot.ready === true, `the scarf boots — eight plates ride the chain (${scarfLeg.boot.vis}/${scarfLeg.boot.n} visible)`)
+        cok(Math.abs(scarfLeg.trailLag) >= 4 && scarfLeg.trailSegMax >= 2.6, `the scarf trails the motion — tip lags ${Math.abs(scarfLeg.trailLag)}px behind the knot, segments stretch to ${scarfLeg.trailSegMax} under a west run`)
+        cok(scarfLeg.settle.maxV <= 0.05 && scarfLeg.settle.posDrift <= 1 && Math.abs(scarfLeg.settle.tipHang) <= 2.5, `the scarf settles after the stop — bounded rest breath (maxV ${scarfLeg.settle.maxV}, drift ${scarfLeg.settle.posDrift}, tip hang ${scarfLeg.settle.tipHang})`)
+        cok(scarfLeg.flick >= 0.5, `a slash flicks the tail along the blade (impulse ${scarfLeg.flick})`)
+        cok(scarfLeg.hp <= 2 && scarfLeg.flutter >= 0.3, `a hurt flutters the scarf with the blink (flutter ${scarfLeg.flutter}, hp ${scarfLeg.hp})`)
+        cok(scarfLeg.hashes[0] === scarfLeg.hashes[1], `the chain is render-only — identical inputs hash alike (${scarfLeg.hashes.join(' = ')})`)
 
         // force death then restart with a keypress
         await page.evaluate(() => { const T = window.__emberwoodTest; T.win() }) // clears bosses flag (harmless)

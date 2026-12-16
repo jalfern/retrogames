@@ -428,6 +428,10 @@ void main(){
     const seedOf = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
     const lcg = (s0) => () => (s0 = (Math.imul(s0, 1664525) + 1013904223) >>> 0) / 4294967296
 
+    // #7985: what the last built skirt planted, per silhouette — the gates read
+    // it to prove a cave grew no forest and a snowline no broadleaves.
+    let skirtCounts = { tree: 0, boulder: 0, spire: 0, dead: 0 }
+
     function buildSkirt(id, s, dark) {
         const tone = skirtTone(s, dark)
         const cx = SW * TS / 2, cy = SH * TS / 2
@@ -447,17 +451,37 @@ void main(){
         const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: tone.ground, map: tex || undefined, vertexColors: true }))
         m.position.set(cx, cy, -1.6)
         skirtGroup.add(m)
-        // the vale's treeline seen from far off: dark billboards ringing the
-        // island, seeded per screen id so the skyline never reshuffles
+        // The margin silhouettes ring the island, seeded per screen id so the
+        // skyline never reshuffles — and #7985 they wear their own country:
+        // the vale keeps its treeline, a cave grows crag spires and boulders
+        // (no forest underground), the snowline stands sparse dead trees and
+        // snow-capped stone. The old ring planted the vale's tree on EVERY
+        // screen, 72% of the time, plus an opaque rock slab that read as a
+        // floating dark rectangle.
+        const snow = dark && isSnow(s)
+        const kind = snow ? 'snow' : dark ? 'cave' : 'vale'
+        const ring = kind === 'vale' ? 14 : kind === 'cave' ? 12 : 9
         const rndS = lcg(seedOf(id))
-        for (let i = 0; i < 14; i++) {
-            const a = (i / 14) * Math.PI * 2 + rndS() * 0.5
-            const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * 150)
-            const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * 170)
+        skirtCounts = { tree: 0, boulder: 0, spire: 0, dead: 0 }
+        for (let i = 0; i < ring; i++) {
+            const a = (i / ring) * Math.PI * 2 + rndS() * 0.5
+            // the snowline's ring stands closer: its silhouettes are thin, and
+            // at the vale's far radius the seed put them all outside the frame
+            // band — sparse means sparse, not invisible (#7985).
+            const rr = kind === 'snow' ? 70 : 150
+            const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * rr)
+            const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * rr)
             const h = 16 + rndS() * 22
-            const t = T(rndS() < 0.72 ? 'tree' : 'rock')
+            const pick = kind === 'vale' ? (rndS() < 0.72 ? 'tree' : 'boulder')
+                : kind === 'cave' ? (rndS() < 0.7 ? 'spire' : 'boulder')
+                    : (rndS() < 0.5 ? 'dead' : 'spire')
+            skirtCounts[pick]++
+            const t = T(pick)
             if (!t) continue
-            const pm = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.8, h),
+            // width/height follow the silhouette's own aspect, not the old flat 0.8
+            const rw = pick === 'boulder' ? 1.34 : pick === 'spire' ? 0.69 : 0.8
+            const rh = pick === 'boulder' ? 0.62 : 1
+            const pm = new THREE.Mesh(new THREE.PlaneGeometry(h * rw, h * rh),
                 new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, color: tone.prop }))
             pm.quaternion.copy(camera.quaternion)
             pm.position.set(FX(px), py, 4 + rndS() * 4)
@@ -844,6 +868,32 @@ void main(){
         return b
     }
     const heroBB = mkBillboard(16, 18)
+    // ---- #7985 the hero's scarf (ART.md Rule 2): a render-only trailing chain ----
+    // Eight plates (knot + six woven strips + fringed tip) ride a spring chain
+    // stepped every frame: running whips it taut trailing behind the motion,
+    // stopping lets it settle into a droop, a slash kicks a flick, a hurt kicks
+    // a flutter. The chain state lives in this closure — the sim, solver, bot,
+    // save and hash never see it (same law as #888's tail and #981's breath).
+    const SCARF_N = 8
+    const SCARF_SEG = 1.8
+    const scarfPool = []
+    for (let i = 0; i < SCARF_N; i++) {
+        const b = i === 0 ? mkBillboard(5, 5) : i === SCARF_N - 1 ? mkBillboard(6, 6) : mkBillboard(7, 4)
+        b.shadow.visible = false
+        b.lastYaw = 0
+        scarfPool.push(b)
+    }
+    const scarf = Array.from({ length: SCARF_N }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }))
+    let scarfReady = false
+    let scarfScreen = ''
+    let scarfFlick = 0 // slash impulse, decays
+    let scarfFlutter = 0 // hurt impulse, decays
+    let scarfLastSwing = 0
+    let scarfLastHurt = 0
+    // facing vectors in FX space (FX mirrors x: world +x east reads right, so
+    // 'right' facing decreases FX-x; y passes through unmirrored)
+    const SCARF_DIRV = { up: [0, -1], down: [0, 1], left: [1, 0], right: [-1, 0] }
+
     // ---- sword swipe arc: additive crescent that sweeps in the facing direction ----
     const ARC_DUR = 12
     const ARC_DIRS = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }
@@ -1000,6 +1050,73 @@ void main(){
     let waterTime = 0
     let lastSim = null
 
+    // #7985 — step the scarf chain one frame. The knot rides the neck (a touch
+    // behind the facing); every free point springs to its predecessor at rest
+    // length, hangs screen-down (world +y = south), breathes on a slow
+    // deterministic breeze, and integrates with damping — so motion trails,
+    // stops settle, and the rest state is a bounded droop, never a stretch.
+    function stepScarf(sim, tSec) {
+        const ax = FX(sim.hero.x), ay = sim.hero.y - 4.5
+        // Re-knot on a room change or a teleport (warp, death respawn, goto) so
+        // the chain never stretches across the stage.
+        if (!scarfReady || sim.screen !== scarfScreen || Math.hypot(ax - scarf[0].x, ay - scarf[0].y) > 26) {
+            scarfScreen = sim.screen
+            scarfReady = true
+            scarfFlick = 0; scarfFlutter = 0
+            for (let i = 0; i < SCARF_N; i++) {
+                const p = scarf[i]
+                p.x = ax; p.y = ay + i * SCARF_SEG * 0.6; p.vx = 0; p.vy = 0
+            }
+            return
+        }
+        const [fdvx, fdvy] = SCARF_DIRV[sim.hero.dir] || [0, 1]
+        // impulse transitions: a swing onset flicks the tail along the blade,
+        // a hurt onset flutters it (the sim's hurt window is 12 ticks)
+        if (sim.swing > 0 && scarfLastSwing <= 0) scarfFlick = 1
+        if (sim.hero.hurt > 0 && scarfLastHurt <= 0) scarfFlutter = 1
+        scarfLastSwing = sim.swing
+        scarfLastHurt = sim.hero.hurt
+        scarf[0].x = ax - fdvx * 2; scarf[0].y = ay - fdvy * 1.5
+        scarf[0].vx = 0; scarf[0].vy = 0
+        for (let i = 1; i < SCARF_N; i++) {
+            const p = scarf[i], prev = scarf[i - 1]
+            const dx = p.x - prev.x, dy = p.y - prev.y
+            const d = Math.hypot(dx, dy) || 1e-6
+            const k = 0.3
+            // spring to the predecessor at rest length: stretched pulls the
+            // point home, compressed pushes it away (sign matters — flipped,
+            // the chain feeds on itself and explodes)
+            p.vx -= (d - SCARF_SEG) * k * dx / d
+            p.vy -= (d - SCARF_SEG) * k * dy / d
+            p.vy += 0.05 * (1 + i * 0.08) // hang: screen down, weighted to the tip
+            p.vx += Math.sin(tSec * 1.4 + i * 0.85) * 0.011 // breeze: a bounded breath
+            p.vy += Math.cos(tSec * 1.15 + i * 0.6) * 0.007
+            if (scarfFlick > 0.01) {
+                p.vx += fdvx * scarfFlick * 0.9 * (i / SCARF_N)
+                p.vy += fdvy * scarfFlick * 0.9 * (i / SCARF_N)
+            }
+            if (scarfFlutter > 0.01) {
+                p.vx += Math.sin(i * 2.4 + tSec * 30) * scarfFlutter * 0.7
+                p.vy += Math.cos(i * 1.7 + tSec * 26) * scarfFlutter * 0.7
+            }
+            p.vx *= 0.78; p.vy *= 0.78
+            p.x += p.vx; p.y += p.vy
+            // hard constraint: a segment never stretches past 3x rest, and the
+            // clamp projects the outward velocity out too — snapping position
+            // alone leaves the velocity feeding the oscillation (a quivering tip)
+            const cx = p.x - prev.x, cy = p.y - prev.y
+            const cd = Math.hypot(cx, cy)
+            if (cd > SCARF_SEG * 3) {
+                p.x = prev.x + cx / cd * SCARF_SEG * 3; p.y = prev.y + cy / cd * SCARF_SEG * 3
+                const ux = cx / cd, uy = cy / cd
+                const vo = p.vx * ux + p.vy * uy
+                if (vo > 0) { p.vx -= vo * ux; p.vy -= vo * uy }
+            }
+        }
+        scarfFlick *= 0.78
+        scarfFlutter *= 0.85
+    }
+
     function sync(sim, tSec) {
         if (!TEX) return
         lastSim = sim
@@ -1138,6 +1255,31 @@ void main(){
         heroBB.mat.color.setRGB(hl, hl, hl)
         if (sim.hero.hurt > 0 && Math.floor(tSec * 14) % 2 === 0) heroBB.mat.color.set('#ff5c5c')
         heroBB.shadow.position.set(FX(hx), hy, 0.12)
+
+        // #7985 the scarf (ART.md Rule 2): trail, sway, settle. Render-only —
+        // the chain stepped above never touches the sim.
+        stepScarf(sim, tSec)
+        const scarfPulse = sim.hero.hurt > 0 && Math.floor(tSec * 14) % 2 === 0
+        for (let i = 0; i < SCARF_N; i++) {
+            const p = scarf[i]
+            const b = scarfPool[i]
+            setTex(b, i === 0 ? 'scarf/knot' : i === SCARF_N - 1 ? 'scarf/tip' : (i % 2 ? 'scarf/b' : 'scarf/a'))
+            // orient the plate along the chain (the #888 tail idiom): the
+            // tangent through this plate, pointing toward the tip
+            const pa = scarf[Math.max(0, i - 1)], pb = scarf[Math.min(SCARF_N - 1, i + 1)]
+            const tx = pb.x - pa.x, ty = pb.y - pa.y
+            if (Math.abs(tx) + Math.abs(ty) > 0.01) b.lastYaw = Math.atan2(ty, tx)
+            b.mesh.quaternion.copy(camera.quaternion)
+            b.mesh.rotateZ(b.lastYaw)
+            const taper = 1 - i * 0.07
+            b.mesh.scale.set(taper, taper, 1)
+            // in front of the hero plane (z 9): a scarf worn over the shoulders
+            // reads on every facing — behind it, the droop hid inside the sprite
+            b.mesh.position.set(p.x, p.y, 9.4 - i * 0.08)
+            const wl = probeLight(SW * TS - p.x, p.y, dark)
+            if (scarfPulse) b.mat.color.setRGB(1.2, 0.45, 0.42)
+            else b.mat.color.setRGB(wl, wl, wl)
+        }
 
         if (sim.arc > 0) {
             const af = sim.arc / ARC_DUR
@@ -1395,6 +1537,10 @@ void main(){
             samples, lite, gl2,
         }),
         get camera() { return camera },
+        // #7985 skirt probe: what the last built margin planted, per silhouette
+        // (a cave must grow spires and boulders, never the vale's tree; a
+        // snowline stands dead trees and snow stone, never broadleaves).
+        skirt: () => ({ ...skirtCounts }),
         // #7844 pond-life probe: per-tile crest phases (distinct values = the
         // surface is not one slab), the sheen's glide position and opacity
         // (the moving highlight), and the pond bbox in frame pixels — the
@@ -1477,6 +1623,20 @@ void main(){
                 dropVis: dropPool.filter(d => d.mesh.visible).length,
             }
         },
+        // #7985 — the hero's scarf chain, live: plate count, world points,
+        // per-segment lengths (the trail/settle signal), tip yaw and the two
+        // impulse decays. Renderer-local state; the sim never sees it.
+        scarfStats: () => ({
+            n: SCARF_N,
+            ready: scarfReady,
+            screen: scarfScreen,
+            vis: scarfPool.filter(b => b.mesh.visible).length,
+            pts: scarf.map(p => ({ x: +p.x.toFixed(2), y: +p.y.toFixed(2), vx: +p.vx.toFixed(3), vy: +p.vy.toFixed(3) })),
+            segLens: scarf.slice(1).map((p, i) => +Math.hypot(p.x - scarf[i].x, p.y - scarf[i].y).toFixed(2)),
+            tipYaw: +(scarfPool[SCARF_N - 1].lastYaw || 0).toFixed(3),
+            flick: +scarfFlick.toFixed(3),
+            flutter: +scarfFlutter.toFixed(3),
+        }),
         // #968 — paint a town NPC's billboard and hand back the pixels as a dataURL,
         // so the audit can read exactly what the colporter/keeper/elder look like.
         npcSprite: (id) => {

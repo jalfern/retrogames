@@ -414,9 +414,11 @@ export default function Emberwood() {
                 screenAt: (x, y) => rend.screenPos(x, y),
                 foliage: () => rend.foliage(),
                 water: () => rend.water(),
+                skirt: () => rend.skirt(), // #7985 per-region margin silhouettes
                 renderInfo: () => rend.renderInfo(),
                 fxStats: () => ({ ...fxCounts }),
                 tailStats: () => rend.tailStats(),
+                scarf: () => rend.scarfStats(),
                 // #2440: the leg at emberwoodcheck's hit-tell loop threw here
                 // since #1527 (the hook was added to render.js but never wired
                 // through), and the SKIP swallowed ~40 browser gates.
