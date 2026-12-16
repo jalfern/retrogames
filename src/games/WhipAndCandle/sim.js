@@ -253,6 +253,30 @@ export const CLOCK_CLEAR_SCORE = 1000
 export const CLOCK_CLEAR_TIME = 1800             // the torch-clock refund: 30 seconds
 export const TIME_CANDLE_XS = [40, 84, 128, 172, 216]  // five gilded candles, floor level
 
+// Room 4 — the bone-pillar corridor (#8135): the first optional hall off the
+// keep's graph, the original's corridor of optional rooms in miniature. The
+// door is a breakable bone pillar set in the Gate Hall's west wall — any lash
+// tier or a dagger breaks it (the gilded block's own law: a door is a door,
+// no score for scenery), and the doorway it leaves is the corridor's mouth:
+// hold left at the hall's west end to slip inside. Four bone pillars stand in
+// the dark; each one broken pays CORRIDOR_PILLAR_SCORE — the clock candles'
+// own language — and the fourth's absence empties the keep's ammo cache:
+// CORRIDOR_CLEAR_HEARTS of dagger steel and CORRIDOR_CLEAR_SCORE to the
+// ledger. The clock room pays time and score; the corridor pays ammo — two
+// optional halls, two different temptations. A bonewright walks the corridor
+// (the Gate Hall's own foe, FOES.skel), and no plan enters: the autopilot
+// never breaks the door, so the 3650/5400 ledgers stand (the clock room's
+// precedent).
+export const BONE_DOOR_X = 22                        // the bone pillar door, Gate Hall's west corner
+export const CORRIDOR_DOOR_X = 24                    // hold left at x <= this (door broken) to enter
+export const ROOM4_SPAWN_X = 30                      // arriving from the Gate Hall's west door
+export const ROOM4_EXIT_X = 226                      // room 4: hold right to return
+export const CORRIDOR_PILLAR_XS = [70, 110, 150, 190]  // four bone pillars, floor-standing
+export const CORRIDOR_FOE_X = 128                    // the bonewright's post
+export const CORRIDOR_PILLAR_SCORE = 150             // a pillar's pay — the clock candles' language
+export const CORRIDOR_CLEAR_SCORE = 1000
+export const CORRIDOR_CLEAR_HEARTS = 4               // the keep's dagger cache
+
 // The foes, by kind. Module-level (never inside gs) so the sim state stays
 // JSON-safe for snapshot/restore. `halls` marks the foe whose crumble banks
 // the both-halls milestone (the ledger's 1650); the run's finish belongs to
@@ -344,6 +368,16 @@ export function makeGame() {
             left: CLOCK_TICKS, done: false, broken: 0,
             candles: TIME_CANDLE_XS.map((x) => ({ x, y: 176, alive: true })),
         },
+        // the corridor (#8135): the bone pillar door in the Gate Hall's west
+        // wall, the four pillars that stand inside, and the bonewright that
+        // walks there. Plain JSON — snapshot-safe like every other state.
+        boneDoor: { alive: true },
+        corridor: { pillars: CORRIDOR_PILLAR_XS.map(() => true), paid: false },
+        corridorFoe: {
+            x: CORRIDOR_FOE_X, y: GROUND_Y, facing: -1,
+            hp: SKEL_HP, state: 'walk', stateT: 0, cooldown: 40,
+            deadT: 0, anim: 0,
+        },
         glass: 0,                        // hourglass charges banked (flips left)
         orb: 0,                          // blessed dagger volleys banked (clock-room payout)
         cross: 0,                        // blessed boomerang charges banked (knight's fall)
@@ -395,7 +429,7 @@ function killPlayer(gs, reason) {
 
 function respawn(gs) {
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : gs.room === 4 ? ROOM4_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0
     p.facing = 1; p.onGround = true
     p.hp = PLAYER_HP; p.inv = 90
@@ -409,6 +443,14 @@ function respawn(gs) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
     } else if (gs.room === 3) {
         gs.clock.left = CLOCK_TICKS
+    } else if (gs.room === 4) {
+        // the corridor resets its own bonewright — a kill stands, and the
+        // broken pillars stay broken (the room is a place, not a once)
+        const foe = gs.corridorFoe
+        if (foe.state !== 'dead') {
+            foe.x = CORRIDOR_FOE_X; foe.y = GROUND_Y; foe.facing = -1
+            foe.hp = FOES.skel.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+        }
     } else {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
         if (foe.state !== 'dead') {
@@ -486,6 +528,14 @@ export function step(gs, input = {}) {
             // ON the gallery it came from — every other swap lands on a floor
             if (gs.trans.to === 3) {
                 p.x = ROOM3_SPAWN_X; p.y = GROUND_Y
+            } else if (gs.trans.to === 4) {
+                // into the corridor: land at its west end, by the door
+                p.x = ROOM4_SPAWN_X; p.y = GROUND_Y
+            } else if (gs.trans.to === 0 && gs.trans.from === 4) {
+                // out of the corridor: land at the Gate Hall's WEST end — the
+                // door you came through. The generic else would wrongly land
+                // at the hall's east edge, by the stair.
+                p.x = SPAWN_X; p.y = GROUND_Y
             } else if (gs.trans.to === 1 && gs.trans.from === 3) {
                 p.x = ROOM1_GALLERY_X; p.y = GALLERY.y
             } else if (gs.trans.to === 1 && gs.trans.from === 2) {
@@ -737,13 +787,19 @@ export function step(gs, input = {}) {
         const r = whipRect(p)
         const c = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
         const n = gs.room === 0 ? gs.niche : null
-        const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : gs.room === 2 ? gs.boss : null
-        const cfg = gs.room === 0 ? FOES.skel : gs.room === 1 ? FOES.knight : null
+        const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : gs.room === 2 ? gs.boss : gs.room === 4 ? gs.corridorFoe : null
+        const cfg = gs.room === 0 ? FOES.skel : gs.room === 1 ? FOES.knight : gs.room === 4 ? FOES.skel : null
         if (c && c.alive && overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
             breakCandle(gs, c)
         }
         if (n && n.alive && overlaps(r.x0, r.x1, r.y0, r.y1, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
             breakNiche(gs)
+        }
+        // the bone pillar door at the Gate Hall's west wall: any lash tier
+        // breaks it — the corridor's door (the gilded block's own law)
+        if (gs.room === 0 && gs.boneDoor.alive &&
+            overlaps(r.x0, r.x1, r.y0, r.y1, BONE_DOOR_X - 8, BONE_DOOR_X + 8, GROUND_Y - 40, GROUND_Y)) {
+            breakBoneDoor(gs)
         }
         // the gilded block on the Vigil gallery: any lash breaks it — the
         // doorway it leaves is the clock room's door (room-locked, like all
@@ -764,6 +820,16 @@ export function step(gs, input = {}) {
             for (const tc of gs.clock.candles) {
                 if (tc.alive && overlaps(r.x0, r.x1, r.y0, r.y1, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
                     breakTimeCandle(gs, tc)
+                }
+            }
+        }
+        // the corridor: the bone pillars answer the whip like the clock
+        // candles — score per pillar, and the fourth's absence pays the cache
+        if (gs.room === 4) {
+            for (let i = 0; i < gs.corridor.pillars.length; i++) {
+                if (gs.corridor.pillars[i] && overlaps(r.x0, r.x1, r.y0, r.y1,
+                    CORRIDOR_PILLAR_XS[i] - 8, CORRIDOR_PILLAR_XS[i] + 8, GROUND_Y - 40, GROUND_Y)) {
+                    breakCorridorPillar(gs, i)
                 }
             }
         }
@@ -897,6 +963,13 @@ export function step(gs, input = {}) {
         // the way back from the clock room: hold right at its right edge —
         // the door is a door, not a one-way like the throne's
         else if (gs.room === 3 && p.x >= CLOCK_EXIT_X && input.right) startDescent(gs, 1)
+        // the bone corridor: the broken pillar's doorway at the Gate Hall's
+        // west wall — hold left there to slip inside. Plain wall without the
+        // break, the audit knows (the clock door's own law).
+        else if (gs.room === 0 && p.x <= CORRIDOR_DOOR_X && input.left && !gs.boneDoor.alive) startDescent(gs, 4)
+        // the way back from the corridor: hold right at its right edge — the
+        // door is a door, not a one-way
+        else if (gs.room === 4 && p.x >= ROOM4_EXIT_X && input.right) startDescent(gs, 0)
     }
 
     gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
@@ -931,6 +1004,7 @@ function stepFoes(gs) {
     if (gs.room === 0) { if (!held || gs.skeleton.state === 'dead') stepFoe(gs, gs.skeleton, FOES.skel) }
     else if (gs.room === 1) { if (!held || gs.knight.state === 'dead') stepFoe(gs, gs.knight, FOES.knight) }
     else if (gs.room === 2) stepBoss(gs)
+    else if (gs.room === 4) { if (!held || gs.corridorFoe.state === 'dead') stepFoe(gs, gs.corridorFoe, FOES.skel) }
 }
 
 function stepFoe(gs, foe, cfg) {
@@ -1215,6 +1289,13 @@ function stepDaggers(gs) {
             breakNiche(gs)
             continue
         }
+        // the bone door answers steel too — one heart's worth of shing on
+        // bone (the gilded block's own law)
+        if (gs.room === 0 && gs.boneDoor.alive &&
+            overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, BONE_DOOR_X - 8, BONE_DOOR_X + 8, GROUND_Y - 40, GROUND_Y)) {
+            breakBoneDoor(gs)
+            continue
+        }
         // the gilded block answers steel too — it sits at the gallery's throw
         // line, the iron candle's own law (room-locked)
         if (gs.room === 1 && gs.clockBlock.alive &&
@@ -1263,6 +1344,29 @@ function stepDaggers(gs) {
             keep.push(d)
             continue
         }
+        if (gs.room === 4) {
+            // the corridor: steel breaks the bone pillars (the dagger spends
+            // itself on them, the clock candles' own law) and the bonewright
+            // takes the hit — one point, the same toll as any foe
+            let spent = false
+            for (let i = 0; i < gs.corridor.pillars.length; i++) {
+                if (gs.corridor.pillars[i] && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3,
+                    CORRIDOR_PILLAR_XS[i] - 8, CORRIDOR_PILLAR_XS[i] + 8, GROUND_Y - 40, GROUND_Y)) {
+                    breakCorridorPillar(gs, i)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            const foe4 = gs.corridorFoe
+            if (foe4.hp > 0 && foe4.state !== 'dead' &&
+                overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, foe4.x - 8, foe4.x + 8, foe4.y - 28, foe4.y)) {
+                hitFoe(gs, foe4, FOES.skel, d.vx > 0 ? 1 : -1)
+                continue
+            }
+            keep.push(d)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, d.vx > 0 ? 1 : -1)
@@ -1302,8 +1406,11 @@ function stepCrosses(gs) {
     // home again (moving back, within 3 px of the throw point) or at timeout.
     const c0 = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
     const n = gs.room === 0 ? gs.niche : null
-    const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : null
-    const cfg = gs.room === 0 ? FOES.skel : FOES.knight
+    // the corridor's bonewright takes the cross like any foe (one strike per
+    // leg); its bone pillars are ARCHITECTURE, not scenery — the cross passes
+    // through them unbroken (#8135)
+    const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : gs.room === 4 ? gs.corridorFoe : null
+    const cfg = gs.room === 0 ? FOES.skel : gs.room === 4 ? FOES.skel : FOES.knight
     const keep = []
     for (const c of gs.crosses) {
         c.t++
@@ -1434,6 +1541,33 @@ function breakClockBlock(gs) {
     gs.events.push({ t: 'clockblock' })
 }
 
+// The bone pillar door is a door, not a prize: no score for scenery — the
+// corridor behind it is the payout (the gilded block's own law). Any lash
+// tier or a dagger breaks it; the doorway it leaves is the Gate Hall's west
+// end, and the corridor's mouth waits there.
+function breakBoneDoor(gs) {
+    gs.boneDoor.alive = false
+    gs.events.push({ t: 'bonebreak' })
+}
+
+// The corridor's law: a broken bone pillar pays the clock candles' language
+// (CORRIDOR_PILLAR_SCORE), and the fourth's absence empties the keep's ammo
+// cache — hearts, the dagger's own bank. The clock room pays time and score;
+// the corridor pays ammo: two optional halls, two different temptations. The
+// payout fires once; the pillars stay broken and the door stays open (the
+// candles' own law — a room is a place, not a once).
+function breakCorridorPillar(gs, i) {
+    gs.corridor.pillars[i] = false
+    gs.score += CORRIDOR_PILLAR_SCORE
+    gs.events.push({ t: 'bonebreak' })
+    if (!gs.corridor.paid && gs.corridor.pillars.every((alive) => !alive)) {
+        gs.corridor.paid = true
+        gs.score += CORRIDOR_CLEAR_SCORE
+        gs.hearts += CORRIDOR_CLEAR_HEARTS
+        gs.events.push({ t: 'corridorpay' })
+    }
+}
+
 // ------------------------------------------------------- the clock room ----
 // The room's three laws, one function each. A time candle pays score and buys
 // the room clock back (capped — the bar never overfills); the fifth broken
@@ -1479,7 +1613,7 @@ export function continueRun(gs) {
     gs.lives = LIVES
     gs.timeLeft = TIME_LIMIT
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : gs.room === 4 ? ROOM4_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
@@ -1488,6 +1622,14 @@ export function continueRun(gs) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
     } else if (gs.room === 3) {
         gs.clock.left = CLOCK_TICKS
+    } else if (gs.room === 4) {
+        // the corridor resets its own bonewright — a kill stands, and the
+        // broken pillars stay broken (the room is a place, not a once)
+        const foe = gs.corridorFoe
+        if (foe.state !== 'dead') {
+            foe.x = CORRIDOR_FOE_X; foe.y = GROUND_Y; foe.facing = -1
+            foe.hp = FOES.skel.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+        }
     } else {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
         if (foe.state !== 'dead') {
