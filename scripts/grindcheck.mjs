@@ -1396,6 +1396,26 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             nearSun.length >= 2 && nearSun.every(b => b.h <= 12.5), nearSun.map(b => b.h.toFixed(1)).join('/'))
     }
     {
+        // #8181 — the district keeps its own horizon: no tower's box and no
+        // ring-road band may touch the East District's bounds. The push law
+        // lives in ambience.js (towerClears); this pin re-asks it over the
+        // shipped array and over the road's own centre line, and pins the
+        // push's cap below the skyline pin's 152.
+        const hw = (AMB.ROAD_OUT - AMB.ROAD_IN) / 2
+        const towerBad = AMB.SKYLINE.filter((b) => !AMB.towerClears(b.a, b.r, b.w, b.dp)).length
+        let roadBad = 0
+        for (let i = 0; i < 96; i++) {
+            const c = AMB.roadPt(i / 96)
+            const qx = Math.max(PARK2.x0 - c.x, 0, c.x - PARK2.x1)
+            const qz = Math.max(PARK2.z0 - c.z, 0, c.z - PARK2.z1)
+            if (Math.hypot(qx, qz) < hw) roadBad++
+        }
+        const rodeOut = AMB.SKYLINE.filter((b) => b.r > 72.001).length
+        ok('#8181 the district keeps its own horizon — every tower box clears the district bounds plus 6 m and the road band plus 2 m (pushed radially in 0.25 m steps, capped at 150), and the ring road band never touches the district: its east side steps past x=104 while the plaza\'s three sides keep RROAD byte-for-byte',
+            towerBad === 0 && roadBad === 0 && AMB.SKYLINE.every(b => b.r >= 70 && b.r <= 150),
+            `${rodeOut} of ${AMB.SKYLINE.length} towers rode out, band clear of the district`)
+    }
+    {
         let inB = true, seated = true, det = true
         for (let i = 0; i < AMB.WALKERS.length; i++) for (let t = 0; t < 400; t += 0.7) {
             const p = AMB.walkerPose(i, t), q = AMB.walkerPose(i, t)
@@ -1434,7 +1454,15 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     {
         const laneAvg = { f: [], r: [] }
-        let clear = true, finite = true, tangent = true
+        // #8181 re-aim: the law reads the road's OWN centre line instead of a
+        // radius band — the east side rings past the district at RROAD_E, so
+        // "on the road" is a min-distance test against the band and "outside
+        // the walls" stays the max-coordinate test. Two directions still never
+        // share a lane. The stretch makes the parameter clock uneven near the
+        // poles (x moves ~30 m per degree on the east arm), so the centre line
+        // is sampled densely — spacing, not the law, is what the count buys.
+        const CT = Array.from({ length: 2000 }, (_, i) => AMB.roadPt(i / 2000))
+        let clear = true, finite = true, tangent = true, onBand = true
         for (let j = 0; j < AMB.CARS.length; j++) {
             const c = AMB.CARS[j]
             let rs = 0, n = 0
@@ -1442,7 +1470,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
                 const p = AMB.carPose(j, t), nx = AMB.carPose(j, t + 0.05)
                 if (!Object.values(p).every(Number.isFinite)) finite = false
                 const m = Math.max(Math.abs(p.x), Math.abs(p.z))
-                if (m < 48.5 || m > 61) clear = false
+                if (m < 48.5) clear = false
+                let dmin = 1e9
+                for (const q of CT) dmin = Math.min(dmin, Math.hypot(q.x - p.x, q.z - p.z))
+                if (dmin > 6) onBand = false
                 const dx = nx.x - p.x, dz = nx.z - p.z, dl = Math.hypot(dx, dz)
                 if (dl > 1e-6 && (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / dl < 0.99) tangent = false
                 rs += Math.hypot(p.x, p.z); n++
@@ -1450,8 +1481,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             laneAvg[c.lane > 0 ? 'f' : 'r'].push(rs / n)
         }
         const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length
-        ok('traffic rings the park outside the walls, faces its motion, and the two directions never share a lane (#3964 finding 7)',
-            AMB.CARS.length >= 4 && finite && clear && tangent && laneAvg.f.length >= 2 && laneAvg.r.length >= 2 && Math.abs(avg(laneAvg.f) - avg(laneAvg.r)) >= 1.5,
+        ok('traffic rings the park on the road\'s own band — every car within 6 m of the centre line (the band half-width plus its lane offset) and outside the ±48 walls, faces its motion, and the two directions never share a lane (#3964 finding 7; #8181 re-aimed the reach: the east side rings past the district at RROAD_E)',
+            AMB.CARS.length >= 4 && finite && clear && onBand && tangent && laneAvg.f.length >= 2 && laneAvg.r.length >= 2 && Math.abs(avg(laneAvg.f) - avg(laneAvg.r)) >= 1.5,
             `mean lane radius ${avg(laneAvg.f).toFixed(1)} / ${avg(laneAvg.r).toFixed(1)}`)
     }
     // coach — the three beats (coach.js is zero-import: the mutant re-imports itself)

@@ -691,6 +691,21 @@ like a place, and the loop a first-timer could never find.
   on the world clock, so pause freezes the city exactly like the park. A ground
   frame butts onto the park's ±52 m mesh edge (same plane, shared border — the
   dome's horizon has no floor of its own) and a dark band carries the ring road.
+- **The district keeps its own horizon (#8181)**: when the East District grew to
+  its own bounds (PARK2, x 56–104), the plaza-era ring road — band x 52.5–63.5 —
+  crossed the district's west margin near the canal, and towers loomed at the
+  roof-butte's flank inside ground that was no longer the plaza's. The fix is a
+  law, not a nudge: the east side of the ring steps out to `RROAD_E = 120` (band
+  114.5–125.5 — `art.js` seats the band radially at ±5.5 off the centre line, so
+  the width holds on the stretched side) while the other three sides keep
+  `RROAD = 58` byte-for-byte; and every tower is pushed radially out — fixed
+  0.25 m steps, capped below the skyline pin's 152 — until its footprint circle
+  clears the district rect +6 m and the road band +2 m (`towerClears`, pure: the
+  same hash re-derives the same answer). Azimuths never move, so the 0.42-rad
+  gap the skyline pin holds survives; `grindcheck` re-proves the law over the
+  shipped array, and the traffic pin was re-aimed with it — "on the road" is now
+  a min-distance test against 2000 centre-line samples (≤6 m), not a radius band
+  the stretch would invalidate.
 - **The people are people (#7800 item 2)**: Jon held the plaza's pedestrians
   next to the skater and called them a lower grade of character — boxes and a
   ball head. Each walker is now a jointed figure on real proportions (~1.7 m:

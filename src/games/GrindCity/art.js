@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3140,8 +3140,16 @@ export function buildCity(scene) {
         let p = 0
         for (let i = 0; i <= N; i++) {
             const c = roadPt(i / N)
-            pos[p++] = c.x * (ROAD_IN / RROAD); pos[p++] = 0.02; pos[p++] = c.z * (ROAD_IN / RROAD)
-            pos[p++] = c.x * (ROAD_OUT / RROAD); pos[p++] = 0.02; pos[p++] = c.z * (ROAD_OUT / RROAD)
+            // #8181 radial half-width: the band stays ROAD_OUT-ROAD_IN wide on
+            // the stretched east side too — radial scaling kept the width only
+            // while every side ran at RROAD, and the district's own bounds now
+            // own the plaza's east margin (the road steps past them)
+            const rl = Math.hypot(c.x, c.z) || 1
+            const hw = (ROAD_OUT - ROAD_IN) / 2
+            const ki = (rl - hw) / rl
+            const ko = (rl + hw) / rl
+            pos[p++] = c.x * ki; pos[p++] = 0.02; pos[p++] = c.z * ki
+            pos[p++] = c.x * ko; pos[p++] = 0.02; pos[p++] = c.z * ko
         }
         for (let i = 0; i < N; i++) {
             const a = i * 2
