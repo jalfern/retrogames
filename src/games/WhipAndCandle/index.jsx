@@ -19,6 +19,7 @@ import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TI
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
+import { makeBanners, pushBanner, tickBanners, clearBanners } from './banners.js'
 
 const SIM_MS = FIXED_DT
 
@@ -66,7 +67,7 @@ const WhipAndCandleGame = () => {
         // sim never learns it happened.
         let clockLeft = -1
         let clockBeat = 0, clockSide = 0
-        let popups = []
+        const banners = makeBanners()
         let parts = []
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.whip-candle.top') || 0) || 0 } catch { /* private mode */ }
@@ -83,7 +84,7 @@ const WhipAndCandleGame = () => {
             }
         }
 
-        const say = (m, c = '#f8d800') => { popups.push({ x: W / 2, y: 66, msg: m, ttl: 70, col: c }) }
+        const say = (m, c = '#f8d800') => pushBanner(banners, m, c)
 
         // the room clock's voice: on every step where the hand moved (and time
         // is not yet up), count a beat; every `span` beats, the escapement
@@ -349,7 +350,7 @@ const WhipAndCandleGame = () => {
                 finalInfoRef.current = null
                 setFinalInfo(null)
                 keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
-                shake = 0; flash = 0; payT = 0; parts = []; popups = []
+                shake = 0; flash = 0; payT = 0; parts = []; clearBanners(banners)
                 setSc('play')
                 audioController.startMusic('underground')
                 return
@@ -362,7 +363,7 @@ const WhipAndCandleGame = () => {
         const startPlay = () => {
             gs = makeGame()
             parts = []
-            popups = []
+            clearBanners(banners)
             shake = 0
             flash = 0
             payT = 0
@@ -394,20 +395,20 @@ const WhipAndCandleGame = () => {
                 ctx.fillStyle = p.col
                 ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2)
             }
-            // popups — stacked: the newest banner on the reading line, each
-            // older one a line BELOW it, sinking into open air, so a fresh
-            // banner never garbles the one it follows (descent and arrival
-            // fire twelve ticks apart) and a long stack never reaches the HUD
-            popups = popups.filter((p) => p.ttl > 0)
-            for (let i = 0; i < popups.length; i++) {
-                const p = popups[i]
-                p.ttl--
-                const y = 66 + (popups.length - 1 - i) * 11 - (70 - p.ttl) * 0.25
+            // banners (#7887 item 5): one banner reads on the line at a time —
+            // the queue turns close-together events over in sequence instead
+            // of stacking them into overlapping lines. A lone banner keeps the
+            // old reading line, rise-and-fade and auto-fit; the grey tail is
+            // unchanged. Two banners can never share a frame, so two lines
+            // can never overlap.
+            const banner = tickBanners(banners)
+            if (banner) {
+                const y = 66 - (70 - banner.ttl) * 0.25
                 // auto-fit: 21 chars is the scale-2 ceiling (6px advance × 2,
                 // W = 256); anything longer drops a step instead of clipping
                 // off both edges — the hourglass and cross banners overflow
-                const sc = textWidth(p.msg, 2) > W - 6 ? 1 : 2
-                text5(ctx, p.msg, p.x - textWidth(p.msg, sc) / 2, y, p.ttl > 30 ? p.col : '#787878', sc)
+                const sc = textWidth(banner.msg, 2) > W - 6 ? 1 : 2
+                text5(ctx, banner.msg, W / 2 - textWidth(banner.msg, sc) / 2, y, banner.ttl > 30 ? banner.col : '#787878', sc)
             }
             if (payT > 0) payT--
             if (flash > 0) {
@@ -549,7 +550,7 @@ const WhipAndCandleGame = () => {
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame()
-                    parts = []; popups = []; shake = 0; flash = 0
+                    parts = []; clearBanners(banners); shake = 0; flash = 0
                     keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                     setSc('play')
                 },

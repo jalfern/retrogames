@@ -19,6 +19,7 @@ import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
     CLOCK_BLOCK, CLOCK_DOOR_X, ROOM3_SPAWN_X, CLOCK_EXIT_X, ROOM1_GALLERY_X,
     CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
+import { makeBanners, pushBanner, tickBanners, clearBanners } from '../src/games/WhipAndCandle/banners.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let failures = 0
@@ -1555,6 +1556,50 @@ const run = (gs, inputFn, ticks) => {
     ok('the low sweep rings the robed body but cannot reach the crown',
         sawClang && b.boss.hp === 3 && b.boss.state === 'stalk',
         `clang ${sawClang}, boss hp ${b.boss.hp}, state ${b.boss.state}`)
+}
+
+// ---------------------------------------------------------------- 17. the banner queue (#7887 item 5)
+// The old popup stack garbled a burst: descent + block crack + room arrive
+// fired inside a second and the stacked lines overlapped — the age drift
+// compressed the 11px spacing toward ~3.5px near expiry while scale-2 glyphs
+// are ~10px tall. Now one banner reads on the line at a time and the rest
+// wait in a capped queue. Literal frame counts (the check may not import
+// banners.js's own constants): a lone banner reads 70 frames; with banners
+// waiting the one on the line reads 44 and the last of the burst reads 70.
+{
+    const bs = makeBanners()
+    pushBanner(bs, 'THE VIGIL HALL', '#f8d800')
+    let lone = 0
+    for (let i = 0; i < 90; i++) if (tickBanners(bs)) lone++
+    ok('a lone banner reads exactly 70 frames, then the line is silent', lone === 70, `${lone} frames`)
+
+    const bs2 = makeBanners()
+    pushBanner(bs2, 'THE DESCENT', '#f8d800')
+    pushBanner(bs2, 'THE CLOCK ROOM', '#f8d800')
+    const order = []
+    for (let i = 0; i < 200; i++) {
+        const cur = tickBanners(bs2)
+        if (cur) order.push(cur.msg)
+    }
+    ok('a burst reads sequentially — never two lines at once',
+        order.length === 114
+            && order.slice(0, 44).every((m) => m === 'THE DESCENT')
+            && order.slice(44).every((m) => m === 'THE CLOCK ROOM'),
+        `${order.length} banner-frames: DESCENT 44 then CLOCK ROOM 70`)
+
+    const bs3 = makeBanners()
+    for (let i = 1; i <= 8; i++) pushBanner(bs3, `B${i}`, '#f8d800')
+    ok('the waiting stack caps at 5 and the oldest falls out first',
+        bs3.queue.length === 5 && bs3.queue[0].msg === 'B4' && bs3.queue[4].msg === 'B8',
+        `queue: ${bs3.queue.map((q) => q.msg).join(',')}`)
+
+    const bs4 = makeBanners()
+    pushBanner(bs4, 'X', '#f8d800')
+    pushBanner(bs4, 'Y', '#f8d800')
+    tickBanners(bs4)
+    clearBanners(bs4)
+    ok('clear empties the line and the queue — a fresh run shows no old banner',
+        tickBanners(bs4) === null && bs4.queue.length === 0 && bs4.active === null)
 }
 
 // ---------------------------------------------------------------- mutants: prove the checks can fail
