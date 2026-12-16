@@ -209,6 +209,34 @@ export const SFX = {
         { k: 'tone', f: 988, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 1319, d: 0.13, w: 'square', v: 0.07 },
     ],
+    // ── the stopwatch (#7904 stage 3) ──
+    // the sconce cracks: stone splitting under a steel tinkle — the watch's
+    // own voice, brighter than the glass sconce's, because steel rings where
+    // glass shatters
+    stopniche: [
+        { k: 'noise', d: 0.07, v: 0.1 },
+        { k: 'tone', f: 220, d: 0.05, w: 'square', v: 0.08 },
+        { k: 'tone', f: 2093, d: 0.05, w: 'triangle', v: 0.04 },
+    ],
+    // the banked stopwatch caught: the cross's climb, one bell brighter —
+    // the sconce's payout, three stops banked for the throw
+    stopget: [
+        { k: 'tone', f: 784, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1175, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 1568, d: 0.13, w: 'square', v: 0.07 },
+    ],
+    // the watch fires: tick-tock — a dry tick under a lower tock, the hall's
+    // own clock answering the keeper
+    stopfire: [
+        { k: 'tone', f: 1245, d: 0.04, w: 'square', v: 0.07 },
+        { k: 'noise', d: 0.02, v: 0.04 },
+        { k: 'tone', f: 830, d: 0.06, w: 'triangle', v: 0.06 },
+    ],
+    // the watch runs out: time snaps back down — the glass's rising blip
+    // inverted, a small falling chime
+    stopend: [
+        { k: 'sweep', f0: 700, f1: 300, d: 0.09, w: 'square', v: 0.05 },
+    ],
     // the room clock dies: a low slam, the rattle of its guts shaking loose
     // as the door seals (#7887 item 1), and the spit-out sweep
     clockexpire: [

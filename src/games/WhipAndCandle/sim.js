@@ -190,6 +190,21 @@ export const CROSS_VX = 3.4                // launch speed, px/tick (same as the
 export const CROSS_DECEL = 0.1             // decel toward home; clean out-and-back flight = 66 ticks (the check pins it)
 export const CROSS_TIMEOUT = 240           // hard flight cap, ticks
 
+// ── Sub-weapon variety, stage 3: THE STOPWATCH (#7904) ──────────────────────
+// The Vigil Hall's east gallery hides the last relic: a cracked sconce with a
+// steel pocket-watch inside. ↑+B spends one heart and one charge (the orb's
+// and the cross's own law — the source's 5-heart price belongs to CV1's
+// heart-saturated economy; the scarcity here lives in the charges) to stop
+// the world for STOP_TICKS: every LIVING foe, every axe in the air and BOTH
+// clocks hold still. The Sovereign does not hold — the source's boss law —
+// and neither do the keeper, his steel or the curse bolts. A crumble already
+// begun keeps falling: the dead do not rise. The banked watch survives death
+// like the banked glass; the drop survives respawn but CONTINUE clears it
+// (the crossdrop law, verbatim).
+export const STOP_TICKS = 300                // one activation: 5 world-seconds frozen
+export const STOP_CHARGES = 3                // charges a dropped watch banks
+export const STOP_NICHE = { x: 224, y: 134 } // the cracked sconce, east gallery — past the iron candle and the gilded block, left of the hidden stair
+
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
@@ -269,6 +284,12 @@ export function tierFor(charge) {
 // whole hall holds on exactly the same beats.
 function hallHold(gs) { return gs.slowT > 0 && gs.tick % 2 === 0 }
 
+// The stopwatch hold: while a freeze runs, the world stands still — living
+// foes, axes in the air, both clocks. The keeper never holds, and neither do
+// his steel, the Sovereign or the curse bolts (the source's boss law). One
+// expression, read everywhere in the same tick — the glass's own law.
+function stopHold(gs) { return gs.stopT > 0 }
+
 export function makeGame() {
     return {
         tick: 0,
@@ -310,6 +331,7 @@ export function makeGame() {
         candle: { x: CANDLE.x, y: CANDLE.y, alive: true },
         ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
         niche: { x: NICHE.x, y: NICHE.y, alive: true, room: 0 },
+        stopNiche: { x: STOP_NICHE.x, y: STOP_NICHE.y, alive: true, room: 1 },
         clockBlock: { x: CLOCK_BLOCK.x, y: CLOCK_BLOCK.y, alive: true },
         clock: {
             left: CLOCK_TICKS, done: false, broken: 0,
@@ -318,9 +340,12 @@ export function makeGame() {
         glass: 0,                        // hourglass charges banked (flips left)
         orb: 0,                          // blessed dagger volleys banked (clock-room payout)
         cross: 0,                        // blessed boomerang charges banked (knight's fall)
+        stop: 0,                         // watch charges banked (sconce drop)
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         crossdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
+        stopdrop: null,                  // { x, y, vy, restY, landed, room } while it exists
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
+        stopT: 0,                        // ticks of frozen world left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
         axes: [],                         // { x, y, vx, vy, spin }
         daggers: [],                      // { x, y, vx } — the keeper's thrown steel
@@ -329,7 +354,7 @@ export function makeGame() {
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0 },
         _hitSet: null,
     }
 }
@@ -426,10 +451,17 @@ export function step(gs, input = {}) {
         gs.slowT--
         if (gs.slowT === 0) gs.events.push({ t: 'glassend' })
     }
+    // The watch counts down in real ticks too — death and the descent do not
+    // pause the freeze. At zero the world snaps back to full rate.
+    if (gs.stopT > 0) {
+        gs.stopT--
+        if (gs.stopT === 0) gs.events.push({ t: 'stopend' })
+    }
 
     // ---------------------------------------------------------- clock ----
-    // The torch clock burns with the hall: a running glass halves it too.
-    if (!hallHold(gs)) gs.timeLeft--
+    // The torch clock burns with the hall: a running glass halves it too, and
+    // a running watch stops it dead.
+    if (!hallHold(gs) && !stopHold(gs)) gs.timeLeft--
     if (gs.timeLeft <= 0 && !gs.trans && p.state !== 'dead') { gs._lastSrcX = null; killPlayer(gs, 'time') }
 
     // ------------------------------------------------------ transition --
@@ -583,10 +615,14 @@ export function step(gs, input = {}) {
             else if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
             else { p.state = 'charge'; p.charge = 0; p.vx = 0 }   // the keeper plants: no slide into the swing
         } else if (bEdge && p.onGround) {
-            // B on the ground with a charge in hand is the FLIP, not a jump:
-            // the glass turns, the hall slows, the keeper stays planted. An
-            // empty hand jumps as ever — the glass never eats the jump.
-            if (gs.glass > 0) {
+            // ↑+B with a watch in hand is the STOPWATCH — the world holds
+            // still for STOP_TICKS. B on the ground with a glass charge is
+            // the FLIP, not a jump; an empty hand jumps as ever. The watch
+            // never eats the jump, the flip, or itself: one freeze at a time,
+            // and no hearts no raise. Up is the watch's own intent — B alone
+            // stays the utility hand's.
+            if (input.up && gs.stop > 0 && gs.hearts > 0 && gs.stopT === 0) raiseStopwatch(gs)
+            else if (gs.glass > 0) {
                 gs.glass--
                 gs.slowT = GLASS_TICKS
                 gs.stats.flips++
@@ -686,6 +722,12 @@ export function step(gs, input = {}) {
             overlaps(r.x0, r.x1, r.y0, r.y1, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) {
             breakClockBlock(gs)
         }
+        // the watch's sconce on the Vigil gallery: any lash breaks it — the
+        // watch drops onto the gallery it fell from (the niche's own law)
+        if (gs.room === 1 && gs.stopNiche.alive &&
+            overlaps(r.x0, r.x1, r.y0, r.y1, gs.stopNiche.x - 8, gs.stopNiche.x + 8, gs.stopNiche.y - 8, gs.stopNiche.y + 8)) {
+            breakStopNiche(gs)
+        }
         // the clock room: the gilded candles answer the whip like any candle —
         // score and room time, no heart (the keep's economy stays the keep's)
         if (gs.room === 3) {
@@ -773,12 +815,33 @@ export function step(gs, input = {}) {
         }
     }
 
+    // the watch's drop — the same promise as the glass: it falls onto the
+    // gallery it broke from, waits in its hall, and banks when the keeper
+    // stands on it. No score: the watch is the prize (the niche's law).
+    // STOP_CHARGES land in hand per drop. From the floor it is out of reach
+    // (the pickup window is 24 px, the gallery 53 above the drop) — climb.
+    if (gs.stopdrop && !gs.stopdrop.taken) {
+        const d = gs.stopdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            d.taken = true
+            gs.stopdrop = null
+            gs.stop += STOP_CHARGES
+            gs.events.push({ t: 'stopget' })
+        }
+    }
+
     // ------------------------------------------------------ clock room --
     // The room's own clock burns only while the keeper stands inside it, and
     // the glass slows it like every hall clock (hallHold — the slice-5 glass
-    // has somewhere to spend itself). At zero the room is sealed and the
-    // keeper is spat back to the gallery: no payout for a lost race.
-    if (gs.room === 3 && !gs.clock.done && p.state !== 'dead' && !hallHold(gs)) {
+    // has somewhere to spend itself); the watch stops it dead (stopHold). At
+    // zero the room is sealed and the keeper is spat back to the gallery: no
+    // payout for a lost race.
+    if (gs.room === 3 && !gs.clock.done && p.state !== 'dead' && !hallHold(gs) && !stopHold(gs)) {
         gs.clock.left--
         if (gs.clock.left <= 0) expireClockRoom(gs)
     }
@@ -827,8 +890,12 @@ function stepFoes(gs) {
     if (hallHold(gs)) return
     // only the foe of the room you are in acts; the other hall holds still.
     // The clock room holds no foe at all — the challenge is the clock.
-    if (gs.room === 0) stepFoe(gs, gs.skeleton, FOES.skel)
-    else if (gs.room === 1) stepFoe(gs, gs.knight, FOES.knight)
+    // The stopwatch holds the LIVING: a crumble already begun keeps falling
+    // (the dead do not rise), and the Sovereign never holds — the source's
+    // boss law.
+    const held = stopHold(gs)
+    if (gs.room === 0) { if (!held || gs.skeleton.state === 'dead') stepFoe(gs, gs.skeleton, FOES.skel) }
+    else if (gs.room === 1) { if (!held || gs.knight.state === 'dead') stepFoe(gs, gs.knight, FOES.knight) }
     else if (gs.room === 2) stepBoss(gs)
 }
 
@@ -1026,6 +1093,8 @@ function stepProjectiles(gs) {
     const p = gs.player
     const keep = []
     for (const ax of gs.axes) {
+        // the stopwatch: axes hang in the frozen air — no flight, no bite
+        if (stopHold(gs)) { keep.push(ax); continue }
         ax.x += ax.vx
         ax.y += ax.vy
         ax.vy += AXE_GRAV
@@ -1117,6 +1186,13 @@ function stepDaggers(gs) {
         if (gs.room === 1 && gs.clockBlock.alive &&
             overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) {
             breakClockBlock(gs)
+            continue
+        }
+        // the watch's sconce answers steel too — at the gallery's throw line,
+        // and the dagger spends itself on it (the gilded block's own law)
+        if (gs.room === 1 && gs.stopNiche.alive &&
+            overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, gs.stopNiche.x - 8, gs.stopNiche.x + 8, gs.stopNiche.y - 8, gs.stopNiche.y + 8)) {
+            breakStopNiche(gs)
             continue
         }
         // the clock room: steel breaks the gilded candles too — the same
@@ -1214,6 +1290,8 @@ function stepCrosses(gs) {
         if (n && n.alive && overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) breakNiche(gs)
         if (gs.room === 1 && gs.clockBlock.alive &&
             overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) breakClockBlock(gs)
+        if (gs.room === 1 && gs.stopNiche.alive &&
+            overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, gs.stopNiche.x - 8, gs.stopNiche.x + 8, gs.stopNiche.y - 8, gs.stopNiche.y + 8)) breakStopNiche(gs)
         if (gs.room === 3) {
             for (const tc of gs.clock.candles) {
                 if (tc.alive && overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
@@ -1248,6 +1326,22 @@ function stepCrosses(gs) {
         if (!home && c.t < CROSS_TIMEOUT) keep.push(c)
     }
     gs.crosses = keep
+}
+
+// ↑+B with a watch in hand: one heart and one charge become STOP_TICKS of
+// frozen world. The body locks the raise-pose exactly as the dagger's throw
+// does; the freeze itself is read everywhere by stopHold — the keeper's own
+// body never holds, so he can still walk, whip and jump inside his own stop.
+function raiseStopwatch(gs) {
+    const p = gs.player
+    gs.hearts--
+    gs.stop--
+    gs.stopT = STOP_TICKS
+    gs.stats.stops++
+    p.state = 'throw'
+    p.stateT = 0
+    p.vx = 0
+    gs.events.push({ t: 'stopfire' })
 }
 
 // One point of damage, from whip or dagger alike — the knockback is the
@@ -1287,6 +1381,15 @@ function breakNiche(gs) {
     gs.niche.alive = false
     gs.glassdrop = { x: gs.niche.x, y: gs.niche.y, vy: -1.2, landed: false, restY: PLAT.y - 5, room: 0 }
     gs.events.push({ t: 'niche' })
+}
+
+// The sconce hides the watch: no score for scenery — the watch is the prize
+// (the niche's own law). It drops onto the gallery it fell from, like any
+// drop.
+function breakStopNiche(gs) {
+    gs.stopNiche.alive = false
+    gs.stopdrop = { x: gs.stopNiche.x, y: gs.stopNiche.y, vy: -1.2, landed: false, restY: GALLERY.y - 5, room: 1 }
+    gs.events.push({ t: 'stopniche' })
 }
 
 // The gilded block is a door, not a prize: no score for scenery — the room
@@ -1366,10 +1469,13 @@ export function continueRun(gs) {
     gs.heart = null
     // a glass lying where you fell is gone; the charge you banked is yours.
     // The cross keeps its law: the drop on the floor is gone, the banked
-    // charges (gs.cross) carry on.
+    // charges (gs.cross) carry on. The watch keeps its law too — and a freeze
+    // running at the end does not survive the run's reset.
     gs.glassdrop = null
     gs.crossdrop = null
+    gs.stopdrop = null
     gs.slowT = 0
+    gs.stopT = 0
     gs._hitSet = null
     gs._lastSrcX = null
     gs.events.push({ t: 'continue' })
@@ -1404,6 +1510,11 @@ export function stateHash(gs) {
     put(gs.cross)
     put(gs.crossdrop ? (gs.crossdrop.x + (gs.crossdrop.landed ? 1000 : 0)) : -1)
     put(gs.crossdrop ? gs.crossdrop.y : -1)
+    put(gs.stop)
+    put(gs.stopdrop ? (gs.stopdrop.x + (gs.stopdrop.landed ? 1000 : 0)) : -1)
+    put(gs.stopdrop ? gs.stopdrop.y : -1)
+    put(gs.stopT)
+    put(gs.stopNiche.alive ? 1 : 0)
     put(gs.axes.length)
     for (const ax of gs.axes) { put(ax.x); put(ax.y) }
     put(gs.daggers.length)
@@ -1416,6 +1527,6 @@ export function stateHash(gs) {
     put(gs.clockBlock.alive ? 1 : 0)
     put(gs.clock.done ? 1 : 0); put(gs.clock.left); put(gs.clock.broken)
     for (const tc of gs.clock.candles) put(tc.alive ? 1 : 0)
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses)
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops)
     return h >>> 0
 }
