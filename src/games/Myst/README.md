@@ -336,6 +336,34 @@ drifting past the fog, or floating 60 units up like a boulder, and a scene that 
 mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
+- **CLOSED by #8203** — the island's interiors read as blackness (scout
+  2026-12-16, top gap, built same session): the library — the hub where the red
+  and blue books, the fireplace, the pedestal and the ladder all live — rendered
+  as a near-black room, because each room carried a single weak PointLight
+  under inverse-square falloff and one global ambient (`interior` sky, i 0.5)
+  that fog swallowed; the cave's dome stars, the star code's only clue, were
+  dim points, and the cabin workshop was a dark blur. The fix is a per-room
+  light plan, one warm source carrying the frame the way the look page already
+  asks of each Age: a hearth wash that reaches the shelves, ladder and pedestal
+  plus a stand light over each book in the library; a blue dome glow and a
+  panel-face lamp in the cave with the true stars' emissive doubled; a candle
+  over the safe, a shelf lamp over the link stones and a room fill in the
+  cabin; a mechanism light and drum fill in the tower base; a belfry light and
+  fill up top. Proven by a new law in `mystviewcheck`: every hot spot of every
+  interior room sits inside two sources at irradiance ≥0.25 (measured 0.43–
+  4.33), fail-proven by hand (the library wash cut to 2 turned the law red at
+  0.196).
+- **OPEN — towerTop's default pose reads incoherent.** The belfry view at the
+  node's own yaw shows the clasp ring, the book and the lever as unconnected
+  floating shapes over a blurred stone backdrop — the gear ring at close range
+  fills the frame with no context. A pose/geometry pass, not a light pass.
+- **OPEN — the dock-side faces of the island buildings are windowless boxes.**
+  From the water — the player's first look at the island — the structures read
+  as undecorated brown boxes; #7955 windowed the faces the stair-top
+  approaches see, but the sea side still wears no glass or door.
+- **OPEN — Stoneship's ridge slab fills half the pier frame.** One flat dark
+  wall dominates the `stoneship` view beside the moored hull; the ridge reads
+  as a slab, not a rock the observatory stands on.
 - **CLOSED by #7885** — the four Ages read as four color grades of one prairie
   (scout 2026-12-15, top gap, built same session): every Age was one hue across
   sky, ground, props and light — Selenitic green everywhere, Mechanical amber

@@ -720,7 +720,11 @@ const MystGame = () => {
         // harness can drive the rings for real and watch the hub answer.
         nearWheel: () => {
           let s = freshState(gs.seed)
-          for (const a of solveScript(s.codes)) { s = dispatch(s, a).state; if (s.node === 'chanWheel' && s.flags.pageRed_channelwood) break }
+          // Park at FIRST ARRIVAL on the terrace — #8203: the carry-rule
+          // solver (#7967) now dials the wheel before its first page take
+          // (both exits home need wheelOpen), so waiting for the red page
+          // parked the wheel already open and the untouched-wheel legs died.
+          for (const a of solveScript(s.codes)) { s = dispatch(s, a).state; if (s.node === 'chanWheel') break }
           s = { ...s, flags: { ...s.flags, chanFlood: true }, node: 'chanWheel', turn: 0 }
           gs = { ...s, link: null, linkT: 0 }; gotoNode(gs.node); aim(); hudStamp = -1
           return { node: gs.node, target: [...gs.codes.wheel], dial: [...gs.wheelDial], open: !!gs.flags.wheelOpen }
@@ -934,6 +938,26 @@ const MystGame = () => {
               if (dbgFirst === null && h) dbgFirst = label(h.object)
               if (h && h.object === m) { landmarkSeen = true; break }
             }
+            // #8203 — the light law's data: every PointLight in the view and
+            // the dimmest hot spot's irradiance (Σ I/d², inverse-square, zero
+            // past the light's own distance). Interiors must read at a glance;
+            // the law itself lives in mystviewcheck.
+            const litSrc = []
+            g.traverse((o) => {
+              if (o.isPointLight) litSrc.push({ p: o.getWorldPosition(new THREE.Vector3()), i: o.intensity, d: o.distance })
+            })
+            let minLit = Infinity
+            for (const m of meshes) {
+              if (!m.userData.spot) continue
+              const p = m.getWorldPosition(new THREE.Vector3())
+              let e = 0
+              for (const s of litSrc) {
+                const d2 = p.distanceToSquared(s.p)
+                if (s.d > 0 && d2 > s.d * s.d) continue
+                e += s.i / Math.max(1, d2)
+              }
+              minLit = Math.min(minLit, e)
+            }
             out[id] = {
               buried: !!buried,
               buriedMesh: buried ? label(buried) : null,
@@ -942,6 +966,7 @@ const MystGame = () => {
               expect,
               landmarkSeen,
               dbgFirst,
+              lit: { n: litSrc.length, min: minLit === Infinity ? -1 : Math.round(minLit * 1000) / 1000 },
               pass: !buried && maxFrac < 0.8 && landmarkSeen,
             }
           })

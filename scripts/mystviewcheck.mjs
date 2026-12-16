@@ -20,5 +20,15 @@ for (const [id, s] of Object.entries(v || {})) {
   r.check(`${id}: caption landmark in view`, s.landmarkSeen, `expect [${s.expect}]`)
   worst = Math.max(worst, s.maxFrac)
 }
+// #8203 — the interior light law: the island's interiors are navigated by
+// sight, and a black room hides the puzzles it asks you to solve. The views()
+// probe reports each room's dimmest hot-spot irradiance (Σ I/d² over the
+// room's PointLights); every room must carry two sources and read at a glance.
+const ROOMS = ['library', 'cave', 'cabin', 'towerBase', 'towerTop']
+for (const id of ROOMS) {
+  const s = (v || {})[id]
+  const lit = s && s.lit
+  r.check(`${id}: every hot spot reads (interior light law)`, !!lit && lit.min >= 0.25 && lit.n >= 2, `min ${lit ? lit.min : '-'} over ${lit ? lit.n : 0} lights`)
+}
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)

@@ -957,6 +957,16 @@ const BUILDERS = {
     const fireLight = new THREE.PointLight(0xff7a30, 8, 14)
     fireLight.position.set(0, 1, 6); g.add(fireLight)
     fireLight.userData.flicker = true
+    // #8203 — the room's warm source: a hearth wash that reaches the shelves,
+    // the ladder mouth and the pedestal, and a stand light over each book so
+    // the two books read at a glance. The hearth's 8/14 alone decayed to
+    // nothing at their distance under inverse-square falloff.
+    const wash = new THREE.PointLight(0xffb870, 16, 30)
+    wash.position.set(0, 3.6, 0); g.add(wash)
+    for (const sx of [-3.4, 3.4]) {
+      const standLit = new THREE.PointLight(0xffd9a0, 2.4, 8)
+      standLit.position.set(sx, 2.3, -5.6); g.add(standLit)
+    }
     const ped = mesh(new THREE.CylinderGeometry(0.5, 0.7, 1, 8), mat(TX.stoneD), 0, 0.5, -1, g)
     ped.userData.spot = 'pedestal'
     const ladder = mesh(new THREE.BoxGeometry(1, 4.4, 0.12), mat(TX.wood), -6, 2.2, 0.5, g)
@@ -985,7 +995,7 @@ const BUILDERS = {
     // seed via updateTrueStars().
     const trueStars = new THREE.Group()
     for (let i = 0; i < 4; i++) {
-      const s = mesh(starGeometry(STAR_SHAPES[i]), new THREE.MeshStandardMaterial({ color: 0xe8f0ff, emissive: 0x9db8ff, emissiveIntensity: 1.5, side: THREE.DoubleSide }), [-2.6, -0.9, 0.9, 2.6][i], [5.4, 6.1, 5.7, 4.9][i], -8.0, trueStars)
+      const s = mesh(starGeometry(STAR_SHAPES[i]), new THREE.MeshStandardMaterial({ color: 0xe8f0ff, emissive: 0x9db8ff, emissiveIntensity: 3, side: THREE.DoubleSide }), [-2.6, -0.9, 0.9, 2.6][i], [5.4, 6.1, 5.7, 4.9][i], -8.0, trueStars)
       s.userData.trueStar = i
       s.userData.twinkleStar = i
       s.userData.noPick = true
@@ -1000,7 +1010,11 @@ const BUILDERS = {
     fall.position.set(-4.8, 0.1, -6.4); fall.userData.spot = 'rocketDoor'
     const fallTop = mesh(new THREE.PlaneGeometry(2, 3.4), new THREE.MeshStandardMaterial({ map: TX.sea, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), -4.8, 2.4, -7.4, g)
     fallTop.userData.spot = 'rocketDoor'; fallTop.userData.fall = true
-    const glow = new THREE.PointLight(0x6a86ff, 3, 18); glow.position.set(0, 4, -2); g.add(glow)
+    // #8203 — the dome is the star code's only clue, so it carries the room:
+    // a blue dome glow over the whole shell and a cool lamp at the panel face
+    // (the old 3/18 lit nothing past its own shadow).
+    const glow = new THREE.PointLight(0x9db8ff, 14, 26); glow.position.set(0, 4.5, -3); g.add(glow)
+    const panelLit = new THREE.PointLight(0xbfd8ff, 5, 10); panelLit.position.set(0, 2.6, -6.6); g.add(panelLit)
     for (const [sx, sz, sh] of [[-2.6, -3.6, 1.6], [3.4, -3, 1.1], [-1.2, -6, 0.8], [2.2, 2.4, 1.3], [-3.6, 1.2, 1.8], [5.6, -1.6, 0.7]]) {
       const spire = mesh(new THREE.ConeGeometry(0.22 + sh * 0.14, sh, 6), mat(TX.rock), sx, sh / 2, sz, g)
       spire.userData.noPick = true
@@ -1019,6 +1033,10 @@ const BUILDERS = {
     pipe.rotation.z = Math.PI / 2; pipe.userData.noPick = true
     for (const px of [-1.6, 1.6]) mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 10), mat(TX.brass, { metalness: 0.6 }), px, 6.6, 0.6, g).rotation.y = Math.PI / 2
     boulder(g, TX.stoneD, 1.8, 0.35, -1.2, 0.6, 0.8)
+    // #8203 — the mechanism light: the shaft house had no source of its own,
+    // so the gears and the climb ladder read as silhouettes in a black drum.
+    const mechLit = new THREE.PointLight(0xffc878, 12, 22); mechLit.position.set(0, 5, 0.5); g.add(mechLit)
+    const drumFill = new THREE.PointLight(0x8fb4ff, 3, 14); drumFill.position.set(0, 1.2, 2); g.add(drumFill)
   },
   towerTop(g) {
     const shell = mesh(new THREE.CylinderGeometry(2.6, 2.6, 4, 12, 1, true), mat(TX.stoneD, { side: THREE.BackSide }), 0, 2, 0, g)
@@ -1029,6 +1047,10 @@ const BUILDERS = {
     stand.rotation.x = -0.4; stand.userData.spot = 'mechanicalBook'
     const lever = mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6), mat(TX.iron, { metalness: 0.7 }), 2.1, 1.4, 0.2, g)
     lever.rotation.z = 0.6; lever.userData.spot = 'towerLever'; lever.userData.landmark = 'towerLever'
+    // #8203 — the belfry light: an open room at dusk still needs its own
+    // source, or the clasp book and the great lever float unlit.
+    const belfry = new THREE.PointLight(0xffd090, 10, 18); belfry.position.set(0, 3.2, 0); g.add(belfry)
+    const belfryFill = new THREE.PointLight(0x8fb4ff, 2.5, 12); belfryFill.position.set(0, 1, 1.5); g.add(belfryFill)
   },
   cabin(g) {
     const shell = mesh(new THREE.BoxGeometry(6, 3.2, 5), mat(TX.plank, { side: THREE.BackSide }), 0, 1.6, 0, g)
@@ -1049,6 +1071,11 @@ const BUILDERS = {
     mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3), mat(TX.wood, { color: 0xe8dcc0 }), 1.2, 1.95, -2.1, g).userData.noPick = true
     const cflame = mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffb040, emissiveIntensity: 1.5 }), 1.2, 2.16, -2.1, g)
     cflame.userData.flicker = true; cflame.userData.noPick = true
+    // #8203 — the workshop's three sources: the candle over the safe, a shelf
+    // lamp over the link stones, and a room fill so the planks read as walls.
+    const candleLit = new THREE.PointLight(0xffc070, 9, 18); candleLit.position.set(1.2, 2.2, -2.1); g.add(candleLit)
+    const shelfLit = new THREE.PointLight(0xffd9a0, 5, 12); shelfLit.position.set(-1.6, 2.4, 1.2); g.add(shelfLit)
+    const roomFill = new THREE.PointLight(0xff9a50, 4, 14); roomFill.position.set(0, 2.6, 0); g.add(roomFill)
   },
   selenitic(g) {
     terrainField(g, TX.selenG, 'selenitic')
