@@ -6390,10 +6390,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
     const cab27raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab27 = cab27raw
-    if (MUT === 'spotchip') cab27 = cab27raw.replace('SPOT LINE \\\\u2713 +${st.spotPts}', 'SPOT LINE \\\\u2713 +${SPOT_LINE_PTS}')
+    if (MUT === 'spotchip') cab27 = cab27raw.replace('SPOT LINE \\u2713 +${st.spotPts}', 'SPOT LINE \\u2713 +${SPOT_LINE_PTS}')
     if (MUT === 'spotcard') cab27 = cab27raw.replace('SPOT LINE +{result.spotPts}', 'SPOT LINE +{SPOT_LINE_PTS}')
+    // #7920 re-ground: the pin reads the FIXED single-backslash arm (the
+    // slice-21 double-escape it used to match byte-for-byte was the bug —
+    // the chip printed literal `\u2713` text). The law is unchanged: the gold
+    // chip prints st.spotPts, never the constant.
     ok('#3941 slice 27 cabinet honesty: the gold chip prints st.spotPts and the run card prints result.spotPts — the paid depth reaches the screen',
-        /SPOT LINE \\\\u2713 \+\$\{st\.spotPts\}/.test(cab27)
+        /SPOT LINE \\u2713 \+\$\{st\.spotPts\}/.test(cab27)
         && /SPOT LINE \+\{result\.spotPts\}/.test(cab27))
 }
 
@@ -25524,6 +25528,27 @@ const WORDS62 = {
         && cabSrc217.indexOf(money217) < cabSrc217.indexOf(append217)
         && !/latchBeat/.test(simSrc217)
         && RUN_V === 12)
+}
+
+// ── #7920 — the SPOT coach cards SPEAK codepoints, not escape text. The
+// slice-21 ternary shipped doubled backslashes (`\\u00b7`, `\\u2192`,
+// `\\u2713`), so the cards printed the literal `\u00b7` / `\u2192` /
+// `\u2713` text instead of `·` / `→` / `✓`. The three arms are pinned
+// byte-exact with the single-backslash escapes the combo and stage chips
+// have always written, and the chip block forbids any doubled escape — a
+// re-escape (or a new arm that ships escape text) goes red here. ──
+{
+    const cabSrc7920 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const i7920 = cabSrc7920.indexOf('if (hud.spotChip.current)')
+    const j7920 = cabSrc7920.indexOf('if (hud.stageChip.current)')
+    const spot7920 = cabSrc7920.slice(i7920, j7920)
+    const cnt7920 = (hay, needle) => hay.split(needle).length - 1
+    ok('#7920 the spot chip cards speak codepoints: the three arms carry single-backslash escapes byte-exact — SPOT LINE ✓ / SPOT · LAND IT → MANUAL / SPOT · GRIND IT → LAND OUT — each exactly once, and the chip block carries no doubled-backslash escape; the slice-21 double-escape that shipped literal \\u00b7 text can never return silently',
+        i7920 > 0 && j7920 > i7920
+        && cnt7920(spot7920, 'SPOT LINE \\u2713 +${st.spotPts}') === 1
+        && cnt7920(spot7920, 'SPOT \\u00b7 LAND IT \\u2192 MANUAL +${SPOT_LINE_PTS}') === 1
+        && cnt7920(spot7920, 'SPOT \\u00b7 GRIND IT \\u2192 LAND OUT +${SPOT_LINE_PTS}') === 1
+        && !/\\\\u[0-9a-fA-F]{4}/.test(spot7920))
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
