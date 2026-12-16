@@ -588,6 +588,11 @@ export default function RType() {
                     podMount: gs.pod ? (gs.pod.mount === 'tail' ? 'tail' : 'nose') : '-', // #8117 the worn end
                     crawlers: gs.enemies.filter((e) => e.kind === 'crawler').length, // #8117 mobs from behind
                     crawlerState: (gs.enemies.find((e) => e.kind === 'crawler') || { state: '-' }).state,
+                    // #8024 the colony: wall bands + mounted guns riding the
+                    // field, and whether the wound is open at all
+                    walls: gs.enemies.filter((e) => e.wall && e.kind === 'hullseg').length,
+                    wallGuns: gs.enemies.filter((e) => e.wall && e.kind === 'turret').length,
+                    colony: gs.colony ? 1 : 0,
                     p1: gs.p1 ? `${gs.p1.mouth}:${gs.p1.coreHp}` : '-',
                     // #2901 fixtures: the desperation latch and its timer —
                     // hot: 1 latched, 0 cold-and-live, -1 no hull; heat counts

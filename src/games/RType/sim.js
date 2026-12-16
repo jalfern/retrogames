@@ -1827,7 +1827,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     // the muzzle clears the face by 3 px (the slab turret's own
                     // standoff); the round rides the corridor's edge home
                     const my = e.edgeUp ? 9 : -9
-                    gs.bullets.push({ id: gs.nextId++, x: e.x, y: e.y + my, vx: -1.3, vy: 0 })
+                    gs.bullets.push({ id: gs.nextId++, x: e.x, y: e.y + my, vx: -1.3, vy: 0, warm: 1 })
                     e.cd = COLONY.cdF + ((e.id * 37) % 61)
                 } else {
                     const dx = tp.x - e.x, dy = tp.y - e.y
