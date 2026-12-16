@@ -16,6 +16,7 @@ const HI_KEY = 'retrogames-defender-hi'
 const DefenderGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
+    const attractBoxRef = useRef(null) // #7969: the WATCH pill box — measured for the attract reflow
     const [paused, setPaused] = React.useState(false)
     const pausedRef = useRef(false)
     const [attractUi, setAttractUi] = React.useState(true) // #1637: DOM mirror of the attract flag
@@ -849,6 +850,12 @@ const DefenderGame = () => {
             if (cameraX + viewWidth > WORLD_WIDTH) ctx.strokeRect(0, 2, (cameraX + viewWidth - WORLD_WIDTH) * sc, MINIMAP_HEIGHT - 4)
 
             // --- HUD: score sheet under the radar, arcade-style ---
+            // #7969: on the attract screen the score sheet fades back — the
+            // reflowed title keeps its glyphs out of the row, and the fade keeps
+            // anything that peeks through from reading as a collision. The radar
+            // stays crisp; save/restore keeps the alpha local to this block.
+            ctx.save()
+            if (isAttractMode) ctx.globalAlpha = 0.3
             ctx.textAlign = 'left'
             ctx.font = '14px monospace'
             if (sim.twoPlayer) {
@@ -933,6 +940,7 @@ const DefenderGame = () => {
                     ctx.stroke()
                 }
             }
+            ctx.restore()
 
             // #1907: wave-clear celebration — an expanding shock ring over the
             // planet plus a flashing banner, then the new-wave countdown tell.
@@ -961,7 +969,18 @@ const DefenderGame = () => {
                 ctx.fillStyle = DIM
                 ctx.fillRect(0, 0, viewWidth, viewHeight)
                 ctx.textAlign = 'center'
-                for (const l of attractFrame(attractTick, viewWidth, viewHeight)) {
+                // #7969: the WATCH pill is DOM (bottom-anchored), so its top edge is
+                // measured, not guessed: hand attractFrame the pill top and the HUD
+                // row's bottom and the attract lines reflow above both. The canvas
+                // maps 1:1 to the container, so the rect delta is already canvas units.
+                let bands
+                const pillEl = attractBoxRef.current
+                if (pillEl) {
+                    const cRect = canvas.getBoundingClientRect()
+                    const pRect = pillEl.getBoundingClientRect()
+                    if (pRect.height > 0) bands = { pillTop: pRect.top - cRect.top, topLimit: MINIMAP_HEIGHT + 62 }
+                }
+                for (const l of attractFrame(attractTick, viewWidth, viewHeight, bands)) {
                     ctx.font = `${l.size}px monospace`
                     ctx.fillStyle = l.col
                     ctx.fillText(l.text, l.x, l.y)
@@ -1146,7 +1165,7 @@ const DefenderGame = () => {
                 {/* #1654: the discoverable WATCH line, before the first Y press. */}
                 {/* #3533: the solo demo gets no seat in 2P hot-seat; the line says how to take it. */}
                 {attractUi && !paused && (
-                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-1.5 rounded-2xl bg-black/75 border border-emerald-900/80 px-5 py-2.5 pointer-events-none" style={{ bottom: '24%' }}>
+                    <div ref={attractBoxRef} className="absolute inset-x-0 z-[70] flex flex-col items-center gap-1.5 rounded-2xl bg-black/75 border border-emerald-900/80 px-5 py-2.5 pointer-events-none" style={{ bottom: '24%' }}>
                         <AttractWatchButton />
                         <div className="text-neutral-200/80 font-mono text-[11px] tracking-widest">PRESS 2 — 2 PLAYER HOT-SEAT (DESKTOP KEYBOARD)</div>
                         <div className="text-emerald-200/80 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</div>
