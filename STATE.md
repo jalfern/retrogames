@@ -8,9 +8,11 @@ so the harness can see the seat. PR #8153, merged as `93698ab`. Issue
 #8148 CLOSED (the PR's `Closes` did it at merge), label flipped
 `building` → `shipped`. rtypecheck **359/359** (339 standing + 18 sim laws
 + 2 browser laws); prove-red: broke the `wWear` flip guard → 8 FAILED
-349/357 → restored, tree clean. Prod-verified: live chunk
-`RType-Cxc1bMJv.js` carries `wwear` ×3 + `KeyR` (bundle
-`index-CFXCM6kQ.js`). DEPTH: lane=c work=#8148 peak=217471 compactions=1
+349/357 → restored, tree clean. Prod-verified at wrap: live chunk
+`RType-6MkobDg9.js` carries `wwear` ×3 + `KeyR` ×1 (bundle
+`index-CWCakKkB.js`; the hashes moved with later merges — grep the
+CURRENT chunk, not these names). DEPTH: lane=c work=#8148 peak=217471
+compactions=1
 
 ## What shipped
 
