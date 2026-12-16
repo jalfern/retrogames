@@ -1340,7 +1340,8 @@ export default function CometDriftHD() {
             }
             hctx.globalAlpha = 1
             // POS
-            panel(2 * u, TOP + 2 * u, 40 * u, 30 * u)
+            const POSR = { x: 2 * u, y: TOP + 2 * u, w: 40 * u, h: 30 * u }
+            panel(POSR.x, POSR.y, POSR.w, POSR.h)
             hctx.fillStyle = '#78a0c0'; hctx.font = fu(8)
             hctx.fillText('POS', Math.round(6 * u), Math.round(TOP + 12 * u))
             const suff = ['st', 'nd', 'rd', 'th', 'th', 'th', 'th'][P.place - 1]
@@ -1414,9 +1415,18 @@ export default function CometDriftHD() {
             hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11)
             hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(TOP + 25 * u))
             if (racing) {
+                // #7914 item 4: the BEST row floats over bare scene, and at the
+                // Sandbank opening that is bright sand. Measured at the cited
+                // frame (HUD 0:09, tick 720): world luma sits far above the
+                // phonecheck floors (avg ~63, uniq ~280), so this is not an
+                // exposure fault — the HUD's contrast law carries the read.
+                // A dark halo keeps the row legible on whatever the camera
+                // swings past (sand, shadowed wall, sky).
                 hctx.font = fu(8)
+                hctx.shadowColor = 'rgba(0,0,0,0.7)'
+                hctx.shadowBlur = 3
                 if (!st.best) {
-                    hctx.fillStyle = 'rgba(120,160,200,0.45)'
+                    hctx.fillStyle = 'rgba(150,180,215,0.7)'
                     hctx.fillText('BEST --:--.--', Math.round(W / 2), Math.round(TOP + 41 * u))
                 } else {
                     const col = delta < -3 ? '#48f090' : delta > 3 ? '#f87050' : '#90a8c0'
@@ -1428,6 +1438,7 @@ export default function CometDriftHD() {
                     hctx.fillStyle = '#78a0c0'; hctx.fillText(a, x0, Math.round(TOP + 41 * u))
                     hctx.fillStyle = col; hctx.fillText(b, x0 + wa, Math.round(TOP + 41 * u))
                 }
+                hctx.shadowBlur = 0
             }
             hctx.textAlign = 'left'
             // minimap right — #7910: docked below the WATCH pill's band, and
@@ -1454,7 +1465,10 @@ export default function CometDriftHD() {
             const nearHeat = nearGap < 0 ? 0 : 1 - nearGap / NEAR
             const nearPulse = nearHeat > 0 ? 0.5 + 0.5 * Math.sin(g.tick * (0.12 + 0.18 * nearHeat)) : 0
             panel(MR.x, MR.y, MR.w, MR.h)
-            hctx.strokeStyle = 'rgba(150,190,220,0.55)'; hctx.lineWidth = Math.max(1, u)
+            // #7914 item 4: the map's track outline and rival dots were thin
+            // enough that "rival context" read as texture at portrait scale;
+            // lift both a step so the map carries the pack's position.
+            hctx.strokeStyle = 'rgba(170,205,235,0.8)'; hctx.lineWidth = Math.max(1, u)
             const m0 = mapNow()
             hctx.beginPath()
             for (let i = 0; i < T.N; i += 6) {
@@ -1473,7 +1487,7 @@ export default function CometDriftHD() {
                 const k = g.karts[i]
                 const [qx, qy] = m0(k.x, k.y)
                 hctx.fillStyle = k.isPlayer ? '#28d8f8' : `#${(LIVERY[k.color] || 0xcccccc).toString(16).padStart(6, '0')}`
-                const ds = Math.max(2, Math.round((k.isPlayer ? 4.5 : 3) * u))
+                const ds = Math.max(2, Math.round((k.isPlayer ? 4.5 : 3.5) * u))
                 if (k.isPlayer && nearHeat > 0) {
                     // the player dot pulses while a rival closes from behind
                     hctx.strokeStyle = `rgba(255,${Math.round(150 - 70 * nearHeat)},70,${(0.3 + 0.6 * nearHeat * nearPulse).toFixed(3)})`
@@ -1486,6 +1500,21 @@ export default function CometDriftHD() {
                 hctx.beginPath()
                 hctx.arc(Math.round(MR.x + qx * MR.w), Math.round(MR.y + qy * MR.h), ds / 2, 0, Math.PI * 2)
                 hctx.fill()
+            }
+            // #7914 item 5: the mid-race WATCH read. The corner pill is 13px
+            // chrome and the only signal that the autopilot is at the wheel;
+            // while the prover drives, a thin emerald edge (emerald-400, the
+            // WatchButton family) around every instrument plate and the map
+            // frame says "the route is driving itself — any input takes over"
+            // without reading the corner. Draw-only, no contract surface.
+            if (st.plan && st.screen === 'race') {
+                hctx.strokeStyle = 'rgba(52,211,153,0.85)'
+                hctx.lineWidth = Math.max(1, u)
+                const edge = (r) => { round(r.x - u, r.y - u, r.w + 2 * u, r.h + 2 * u, 7 * hs()); hctx.stroke() }
+                edge(POSR)
+                edge(hudRects.speed)
+                edge(hudRects.lap)
+                edge(MR)
             }
             // countdown / GO
             if (st.screen !== 'attract' && (g.phase === 'count' || (g.phase === 'race' && g.tick - P.lapStart < 40))) {
