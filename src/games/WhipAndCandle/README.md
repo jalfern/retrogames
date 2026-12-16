@@ -131,6 +131,32 @@ not from its siblings:
   language, two heights. The standing whip's head-height arc is unchanged:
   high targets still belong to the standing keeper.
 
+### The bone-corridor addendum — a fifth, optional room (#8135, revises the page, reason: the graph's next stair)
+
+- **A colder dark: the bone wash.** The corridor is darker than the clock
+  room and colder — the same stone under a heavier shadow, with a spent
+  bone wash (`#e8e0c8` at a breath of alpha) as the room's own light. The
+  trim on both arches is bone, not gold: the corridor's light is the dead's,
+  the accent law keeping its color. Two torches hold the dark back a little
+  — a concession to the keeper's eyes, never the room's voice.
+- **Two arches, one story.** The west arch is the door you came through —
+  dark, no glow, it is behind you. The east arch is the way back to the Gate
+  Hall — a faint bone glow breathing inside, the room's only living light.
+  The bone door in the Gate Hall's west corner stands as a pillar until the
+  whip or the steel takes it; what it leaves is an arch with bone light in
+  it and rubble at the base — the doorway remembers what broke it.
+- **The pillars are architecture, and they answer the whip.** Four bone
+  columns stand floor to skull — four courses of bone, rib notches, a small
+  skull crown — with a faint shimmer while they stand (the pillar knows the
+  lash, the clock block's own law). Broken, they are rubble: the crown on
+  its side among the shards, and they STAY broken — a room is a place, not
+  a once. The cross passes through them unbroken; they are not scenery to
+  be spent, they are the room.
+- **The bonewright wears the same plate** as the Gate Hall's — same bone,
+  same skull, same walk — and the HUD's bone pips count his body when the
+  keeper is down in the corridor. The corridor's own death law shows: his
+  reset is his own, a kill stands.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
@@ -258,6 +284,30 @@ not from its siblings:
   banked charges but clears the dropped watch and any running freeze. The
   autopilot never raises it, so the ledger run's `stats.stops` stays 0 — the pin
   is in the check.
+- **The bone corridor is the deeper keep's first stair** (#8135): the Gate
+  Hall's west corner holds a bone pillar (`BONE_DOOR_X` 22) — any whip tier
+  or a dagger breaks it, no score for scenery (the clock block's own law),
+  and holding left at the doorway (x ≤ `CORRIDOR_DOOR_X` 24) with the door
+  broken slips into room 4, landing by its west wall (`ROOM4_SPAWN_X` 30).
+  Inside: four floor-standing bone pillars (`CORRIDOR_PILLAR_XS`
+  70/110/150/190) — each pays `CORRIDOR_PILLAR_SCORE` (150) to whip or
+  steel alike, and they stay broken (a room is a place, not a once); the
+  fourth's absence pays the keep's ammo cache once — `CORRIDOR_CLEAR_SCORE`
+  (1000) and `CORRIDOR_CLEAR_HEARTS` (4) of dagger steel (`corridor.paid`
+  latch; the clock room pays time, the corridor pays ammo). A bonewright
+  (`corridorFoe`, the `FOES.skel` shape, +500) guards the middle at
+  `CORRIDOR_FOE_X` 128 — the room steps him like any hall, and his death law
+  is his own: dying in the corridor resets HIM (post, hp, walk), a kill
+  stands, the broken pillars stay broken. The way back is a door (hold right
+  at x ≥ `ROOM4_EXIT_X` 226) and it lands at the Gate Hall's WEST end
+  (`SPAWN_X` 28) — the door you came through, not the east edge. The pillars
+  are architecture: the cross passes through them unbroken while still
+  striking the foe (one strike per leg), the dagger spends itself on them
+  like the clock candles. NO plan enters — not the proof's, not the demo's
+  (`plan` returns its empty hand in room 4): the 3650/5400 ledgers never
+  move, the clock room's precedent doubled. The witness is whipcandlecheck
+  section 18 — twenty-three literal pins across the door, the pillars, the
+  cache, the guard, the return, the exclusion and the cross's law.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -271,15 +321,16 @@ not from its siblings:
   in one sitting — **4154 ticks, ledger 3650** (1650 halls + 2000
   Sovereign), three lives left, the throne room untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants thirty-five sim bugs and
+- **Sensitivity**: the check's mutant leg plants forty-four sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
-  the glass, the hall never slows), seven on the throne (the crown stops
+  the glass, the hall never slows), nine on the throne (the crown stops
   being the only weak point, the fold-away leaves its fixed table, the
   hidden stair ignores the iron flame, the emerge grace never protects, the
   king never unveils, the crumble never ends the throne, the dash never
-  locks its lean), one on the clock room (the clear never pays the clock
+  locks its lean, the throne room stays one-way, the stair up lands at the
+  spawn not the arch), one on the clock room (the clear never pays the clock
   back), two on the orb (the clock never arms the quiver, the blessed
   quiver never spends a charge) and four on the cross (the knight never
   drops it, the throw never spends a charge, the cross never comes home,
@@ -287,9 +338,13 @@ not from its siblings:
   freezes, the freeze never holds the living, the Sovereign holds anyway,
   the axes bite through the hold, the bolts hang, the sconce never drops
   the watch, the bank never arrives, the raise never spends, the freeze
-  never ends, a running freeze survives CONTINUE) and three on the squat's
+  never ends, a running freeze survives CONTINUE), three on the squat's
   lash (the crouch-whip still stands up to swing, the low sweep rides at
-  head height, the stance does not survive the lash). Test 6 arms the autopilot
+  head height, the stance does not survive the lash) and seven on the
+  corridor (the bone door never breaks, a pillar pays nothing, the cache
+  never pays the hearts, the corridor stays one-way, the return lands at
+  the hall's east edge, the corridor's foe is out of the whip's reach, the
+  plan rewrites the hand in the corridor). Test 6 arms the autopilot
   against a
   60-hp Iron Knight and demands the run does NOT clear. The check proves it
   can fail.
@@ -318,9 +373,9 @@ not from its siblings:
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after #8122)
+## Honest gaps (after #8135)
 
-This is three halls, not the keep. What Castlevania has that this slice does
+This is five rooms, not the keep. What Castlevania has that this slice does
 **not**:
 
 - **CLOSED by #7869** — the timing-bonus room is here (slice 7): the gilded
@@ -356,11 +411,22 @@ This is three halls, not the keep. What Castlevania has that this slice does
   the mirror of `ROOM0_RETURN_X`. Retreat mid-crumble freezes the crumble (the
   foe law) and the win stands on return; the autopilot ledger never moves (the
   planner's retreat bound keeps it 5 px clear of the band).
-- **Deeper keep, and the cathedral** — three halls is the graph's first
-  stairs; the classic's corridor of optional rooms (the bone-pillar maze,
-  the clock room) and its cathedral top with Dracula proper are still
-  ahead. The Sovereign is this keep's own king, not the original's final
-  form.
+- **CLOSED by #8135** — the bone-pillar corridor, the graph's next stair: the
+  Gate Hall's west corner holds a bone pillar — any lash or the steel breaks
+  it, no score for scenery — and holding left at the broken door slips into
+  room 4: four floor-standing pillars pay +150 each to whip and steel alike,
+  a bone-throwing bonewright guards the middle (+500; the corridor resets its
+  own guard on death, a kill stands), and the fourth pillar's absence pays
+  the keep's ammo cache once — +1000 and four hearts (the clock room pays
+  time, the corridor pays ammo). Hold right at the far end and the return
+  lands at the Gate Hall's WEST door — the one you came through. The pillars
+  are architecture: the cross passes through them unbroken while still
+  striking the foe. No plan enters — not the proof's, not the demo's — so
+  the 3650/5400 ledgers never move (the clock room's precedent, doubled).
+- **The cathedral top, and Dracula proper** — the corridor of optional rooms
+  is begun (the clock room #7869, the bone-pillar corridor #8135); the
+  classic's cathedral top with Dracula proper is still ahead. The Sovereign
+  is this keep's own king, not the original's final form.
 
 Every gap above is a deliberate slice boundary, not an oversight; the issue
 thread (#7415) tracks them for later slices.
