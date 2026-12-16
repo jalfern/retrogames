@@ -599,10 +599,31 @@ const IronRingGame = () => {
                     hctx.fillStyle = frac > 0.3 ? '#ffd23e' : '#ff5a3c'
                     const w = bw * frac
                     hctx.fillRect(i === 0 ? x : x + bw - w, by, w, bh)
+                    // #8088: the nameplate rides INSIDE the bar at its outer end.
+                    // The old row below the bar sat in the WATCH pill's column
+                    // (fixed chrome at 4.75rem, x >= W-124), and above the bar is
+                    // the top chip band (ARCADE/PAUSE) once the rails collapse on
+                    // phones — inside the bar clears both at every viewport.
+                    // Dark halo keeps it legible over the yellow fill AND over
+                    // the dark backing once the fill recedes.
                     ui(Math.max(11, H * 0.024))
                     hctx.textAlign = i === 0 ? 'left' : 'right'
+                    hctx.lineWidth = Math.max(3, H * 0.006)
+                    hctx.strokeStyle = '#170f1f'
                     hctx.fillStyle = '#fff'
-                    hctx.fillText(f[i].def.name, i === 0 ? x : x + bw, by + bh + Math.max(15, H * 0.03))
+                    const nameY = by + bh / 2 + Math.max(11, H * 0.024) * 0.35
+                    hctx.strokeText(f[i].def.name, i === 0 ? x + 6 : x + bw - 6, nameY)
+                    hctx.fillText(f[i].def.name, i === 0 ? x + 6 : x + bw - 6, nameY)
+                    // #8088: legend for the health bar — dim LIFE at the inboard
+                    // end, on the old name row (stars keep the same row further
+                    // inboard; the pill column never reaches this far in).
+                    ui(Math.max(9, H * 0.016))
+                    hctx.textAlign = i === 0 ? 'right' : 'left'
+                    const lifeY = by + bh + Math.max(15, H * 0.03)
+                    hctx.fillStyle = 'rgba(23,15,31,0.9)'
+                    hctx.fillText('LIFE', (i === 0 ? x + bw : x) + 1, lifeY + 1)
+                    hctx.fillStyle = 'rgba(255,255,255,0.72)'
+                    hctx.fillText('LIFE', i === 0 ? x + bw : x, lifeY)
                     const star = Math.max(5, H * 0.009)
                     for (let wn = 0; wn < gs.rounds; wn++) {
                         hctx.fillStyle = wn < f[i].wins ? '#ffd23e' : '#3a3050'
@@ -619,6 +640,17 @@ const IronRingGame = () => {
                         hctx.textAlign = i === 0 ? 'left' : 'right'
                         hctx.fillText('SUPER!', i === 0 ? mx : mx + mw, my - 5)
                     }
+                    // #8088: legend for the super meter — dim METER under the
+                    // bar at the outboard end (the SUPER! flash above already
+                    // names the full state; the footer sits centered, clear of
+                    // both ends).
+                    ui(Math.max(9, H * 0.016))
+                    hctx.textAlign = i === 0 ? 'left' : 'right'
+                    const meterY = my + mhh + Math.max(11, H * 0.018)
+                    hctx.fillStyle = 'rgba(23,15,31,0.9)'
+                    hctx.fillText('METER', (i === 0 ? mx : mx + mw) + 1, meterY + 1)
+                    hctx.fillStyle = 'rgba(255,255,255,0.72)'
+                    hctx.fillText('METER', i === 0 ? mx : mx + mw, meterY)
                     // #1761 item 5: the guard gauge — steel while the guard holds
                     // (it is IRON, after all), flashing gold/crimson as it runs
                     // out, shattering red while the fighter is crushed.
