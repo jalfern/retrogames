@@ -216,6 +216,18 @@ export default function DoubleDragon() {
                 audioController.playTone(60, 0.14, 'square', 0.14, 0.03)
                 shake = Math.max(shake, 4)
             },
+            // #7775 gap 3: the dragons' own heavy voice — the hoist groans up
+            // (the weight leaving the ground, Roper's own read), the heave
+            // drives down, the shove scrapes the lane, the crate's hops tick,
+            // and the shatter pays. The blue seat's answer rides detuned.
+            prop_hoist: () => { audioController.playTone(95, 0.08, 'square', 0.09); audioController.playFilteredNoise(0.14, 0.03, 340) },
+            prop_hoist_b: () => { audioController.playTone(104, 0.08, 'square', 0.09); audioController.playFilteredNoise(0.14, 0.03, 380) },
+            prop_heave: () => { audioController.playSweep(440, 130, 0.13, 'sawtooth', 0.10); audioController.playTone(85, 0.09, 'square', 0.12); shake = Math.max(shake, 2) },
+            prop_heave_b: () => { audioController.playSweep(480, 140, 0.13, 'sawtooth', 0.10); audioController.playTone(92, 0.09, 'square', 0.12); shake = Math.max(shake, 2) },
+            prop_roll: () => { audioController.playNoise(0.09, 0.10); audioController.playTone(75, 0.1, 'square', 0.10) },
+            prop_roll_b: () => { audioController.playNoise(0.09, 0.10); audioController.playTone(80, 0.1, 'square', 0.10) },
+            prop_bounce: () => { audioController.playTone(120, 0.05, 'square', 0.08); audioController.playNoise(0.03, 0.05) },
+            prop_shatter: () => { audioController.playNoise(0.18, 0.14); audioController.playTone(64, 0.13, 'square', 0.13, 0.03); shake = Math.max(shake, 4) },
             // #2948: the fetch pays a short gripper ring — the duel's steel is
             // back in hand and the aim can re-cock; deny it and that ring
             // belongs to the dragon's own pickup chime instead.

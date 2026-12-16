@@ -77,7 +77,11 @@ S2 (the weapons wall, #2807):
 - **Barrels are solid.** Three squat on the street; Billy and the goons must
   ask `blocked()` and walk round them — or hop the waist-high ones (z > 8).
   Three clean hits splinter one: +100, and it spits out the steel inside
-  (knife / whip / stick, seeded). Two traps this taught, both pinned: a goon
+  (knife / whip / stick, seeded). Since #7775 gap 3 the quiet street's punch
+  is the hoist's grab and the kick the hurl — target practice no longer feeds
+  the steel wall; the swing loop is state-agnostic, so the fight's own swing
+  splinters too (a man in the lane owns the press) and so does the lash.
+  Two traps this taught, both pinned: a goon
   slipping off a barrel must move AWAY from its lane (re-deriving the slide
   direction from the current y ping-pongs on the mid-line), and a body in the
   footprint corner has both axes blocked — `stuckFree` slides depth to the
@@ -630,11 +634,23 @@ of nightly 44762398189).
   the hideout's mid-waves answer with the roster's named hands instead of
   generic Williams pairs, and Walnuts Street stays the learning stage. Jeff —
   the biggest AI item on the shelf — is the next session's.
-- **OPEN — the weapon table is three deep where the arcade had seven**: knife,
-  dynamite, bat, whip, carton, drum, rock — heavy objects picked up and thrown
-  (barrels and rocks roll, crates bounce), and a barrel kicked instead of punched
-  runs over anyone in its path. Ours carries knife, whip and stick: no bat, no
-  dynamite, and the drums and crates stay cover instead of becoming weapons.
+- **PARTLY CLOSED by #7775 gap 3 — the weapon table is three deep where the
+  arcade had seven**: knife, dynamite, bat, whip, carton, drum, rock — heavy
+  objects picked up and thrown (barrels and rocks roll, crates bounce), and a
+  barrel kicked instead of punched runs over anyone in its path. **STRUCK —
+  shipped this session (#7775 gap 3)**: the yard's heavies enter the fight.
+  The hoist (PUNCH near wood, quiet lane, empty hands) lifts a prop overhead
+  on an 8-tick read; the heave throws it — ROLL kinds (barrel, drum, girder,
+  press) slide the lane flat and fast, single-hit, and the CRATE arcs and
+  hops, spent at its third ground contact; the kick-hurl shoves it from the
+  feet — rolls run over anyone in their path (2 a man, once each), crates
+  low-bounce. Prop contact splinters the wood and spends the heavy (the
+  solidity law holds in the air); spent heavy is nobody's pickup (#7745's
+  casing law); a life spent or a grip taken while carrying drops the load at
+  the feet; the carry rides stateHash. The punch still splinters and spills
+  steel, and a man in the lane always owns the press — the hoist is the quiet
+  street's verb. **STILL OPEN**: the table itself — no bat, no dynamite, no
+  carton or rock as their own pickups.
 - **OPEN — the dragons' signature close play is missing**: the arcade's grab
   (hair-grab a leaning enemy, knee him three times, throw him over the shoulder),
   the elbow (jump + punch, strikes behind), the spinning jump kick as an INPUT

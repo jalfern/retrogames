@@ -51,6 +51,7 @@ export const CFG = {
     // in the heavier strikes: kick, spin, jump kick, and the down-slide.
     knock: {
         punch: 0.75, kick: 2.25, jumpkick: 3.0, spin: 1.8, whip: 0.85, stomp: 0, // the foot pinning a downed man holds him — it does not shove him
+        prop: 2.4,      // #7775 gap 3: a heavy hurled at a man shoves like a kick's parent — heavier than the boot, lighter than the fall
         stickMul: 1.3,   // steel adds bite to every pushed pound
         downMul: 1.15,   // a knockdown skids further than the man was rocking
         friction: 0.86,  // total travel ≈ v * friction / (1 - friction) ≈ 6.1 v
@@ -104,6 +105,24 @@ export const CFG = {
     roperFetch: 70,                    // px of x-window he fetches a prop across
     roperHoist: 22,                    // ticks of lift — longer read than the cast's 16
     roperThrow: { speed: 2.6, cool: 110 },  // the drum's walk + the re-load between heaves
+    // --- #7775 gap 3: props as weapons. The yard's heavies enter the fight. ---
+    // The hoist ring is Roper's lean-in width (the solid ring holds a body 10+
+    // off the wood, so the grab reaches from just outside it), the lift is a
+    // quick grab's read, and the mass laws ride the release: ROLL kinds (the
+    // street's barrel, drum, girder, press) slide the lane flat and fast; the
+    // CRATE bounces — arcs, hops, spent at the third ground contact. A kicked
+    // heavy runs the lane multi-hit (2 a man, once each — "runs over anyone in
+    // its path"); a thrown heavy shatters where the blade sticks (3, knockdown).
+    // Prop contact splinters the prop and spends the heavy (the solidity law
+    // holds in the air); spent heavy is nobody's pickup (#7745's casing law).
+    propHoist: { ring: 18, depth: 14, lift: 8 },  // lean-in ring + the grab's read
+    propKickRing: 20, propKickDepth: 12,          // the foot's own ring
+    propThrow: { startup: 6, total: 16, dmg: 3 }, // the overhead heave
+    propKick: { startup: 4, total: 12, dmg: 2 },  // the foot shove
+    propRollSpeed: 3.4,                           // the roll's walk — faster than a cast
+    propKickSpeed: 2.7,                           // the shove is a foot's push, not an arm's
+    propCrate: { vz: 2.1, kickVz: 1.1, grav: 0.23, bounce: 0.55, slow: 0.85, hops: 3 },
+    propRange: 260,                               // a shove spends itself before the stage ends
     // --- #2944 the carrier rotation (the later arcade waves fight back) ---
     // A carried steel extends the thug's swing; the whip's snap owns a long
     // line. The windup stays the telegraph law — and the whip's is a beat
@@ -424,11 +443,15 @@ function makeFighter(tag) {
         tag,
         x: tag === 'billy' ? 40 : 24, y: (DEEP_TOP + DEEP_BOT) / 2 | 0, face: 1,
         z: 0, zv: 0,
-        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|grabbed|dying
+        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|hoist|carry|heave|kickprop|grabbed|dying
         stateT: 0, anim: 0,
         attackHit: null,  // set of enemy ids hit by the current swing
         inv: CFG.respawnIFrames, // merciful flicker at the start
         weapon: null,     // null | 'stick'
+        // #7775 gap 3: the heavy in hand — a live prop object ({ id, kind, hp })
+        // between hoist and release, null in every other truth. Sim truth like
+        // every carry: it rides stateHash.
+        hoist: null,
         grabFrom: null,   // enemy id holding him
         presses: 0, pressCooldown: 0,
         lash: 0,          // #2819: white crack-flash ticks left on the whip
@@ -759,11 +782,78 @@ function heaveProp(gs, e) {
     gs.events.push('roper_heave')
 }
 
+// #7775 gap 3: a live prop inside the lean-in ring? Roper's own width — the
+// solid ring holds a body 10+ off the wood, so the grab reaches from just
+// outside it (the same law his fetch already rides).
+function propInRing(gs, p, rx, ry) {
+    for (const q of gs.barrels) {
+        if (Math.abs(q.x - p.x) <= rx && Math.abs(q.y - p.y) <= ry) return q
+    }
+    return null
+}
+
+// #7775 gap 3: the fight always answers first — an enemy inside the swing's own
+// lane owns the press. The window is applySwing's own read (forward, reach,
+// depth tol); the dying and the downed own nothing (a standing swing does not
+// stomp them), so a field of corpses is the quiet street again.
+function enemyInLane(gs, p, reach, tol) {
+    for (const e of gs.enemies) {
+        if (e.state === 'dying' || e.state === 'down') continue
+        const dx = (e.x - p.x) * p.face
+        if (dx > -6 && dx <= reach && Math.abs(e.y - p.y) <= tol) return true
+    }
+    return false
+}
+
+// #7775 gap 3: the drop law — a grip (or any knockdown that lands here) while
+// carrying puts the heavy back at the fighter's feet, one step ahead of the
+// body. Walled feet shatter it instead: the wood gives way, and the carry is
+// spent either way — no re-hoist on the spot.
+function dropProp(gs, p) {
+    const bar = p.hoist
+    p.hoist = null
+    if (!bar) return
+    for (let k = 0; k <= 8; k++) {
+        const x = clamp(p.x + p.face * 16 + (k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 8), 8, STAGE_W - 8)
+        if (!blocked(gs, x, p.y)) {
+            gs.barrels.push({ id: bar.id, kind: bar.kind, hp: bar.hp, shake: 0, x, y: p.y })
+            return
+        }
+    }
+    gs.events.push('prop_shatter')
+    gs.fx = { x: p.x, y: p.y }
+}
+
+// #7775 gap 3: the release — a thrown or kicked heavy leaves hand or foot with
+// its mass law. ROLL kinds (the street's barrel, drum, girder, press) slide the
+// lane flat; the CRATE arcs and hops (the throw from overhead, the kick a low
+// bounce). `multi` is the kick's law — it runs over anyone in its path, one hit
+// per man; a thrown heavy shatters where the blade sticks. The hit list rides
+// as ids (JSON-safe like every carry — no closures, #391).
+function releaseProp(gs, p, mode) {
+    const bar = p.hoist
+    p.hoist = null
+    if (!bar) return
+    const crate = bar.kind === 'crate'
+    const pr = {
+        id: gs.nextId++, x: p.x + p.face * 10, y: p.y, spin: 0, side: p.tag,
+        heavy: true, kind: bar.kind, law: crate ? 'bounce' : 'roll', mode,
+        dmg: mode === 'kick' ? CFG.propKick.dmg : CFG.propThrow.dmg,
+        multi: mode === 'kick', hits: [], traveled: 0,
+        vx: p.face * (mode === 'kick' ? CFG.propKickSpeed : CFG.propRollSpeed),
+        z: 0, vz: 0, hops: 0,
+    }
+    if (crate) { pr.z = mode === 'kick' ? 4 : 14; pr.vz = mode === 'kick' ? CFG.propCrate.kickVz : CFG.propCrate.vz }
+    gs.projectiles.push(pr)
+    gs.events.push(blue(p.tag, mode === 'kick' ? 'prop_roll' : 'prop_heave'))
+}
+
 // A seat takes a hit that costs a life. Arcade lethal stands for BOTH dragons;
 // game over only when every pool is empty (S4: the partner carries on).
 function playerDies(gs, p) {
     p.lives -= 1
     p.weapon = null
+    dropProp(gs, p)   // #7775 gap 3: a life spent drops the load where it fell
     // #2882: damage is the full stop — whoever eats the blow, the shared
     // score board cools its chain (the arcade rewards pressing on untouched).
     gs.chain = 0; gs.chainT = 0
@@ -850,7 +940,16 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
 }
 
 function fighterAttack(gs, p, kind) {
-    if (p.state === 'punch' || p.state === 'kick' || p.state === 'spin' || p.state === 'throw' || p.state === 'whip') return
+    if (p.state === 'punch' || p.state === 'kick' || p.state === 'spin' || p.state === 'throw' || p.state === 'whip'
+        || p.state === 'hoist' || p.state === 'heave' || p.state === 'kickprop') return
+    // #7775 gap 3: the heavy in hand answers the press first — PUNCH heaves it
+    // overhead, KICK shoves it from the hands (the foot's own laws). The carry
+    // outranks the spin: a load overhead is committed, and the surround heel is
+    // an empty-hand trick.
+    if (p.hoist) {
+        if (kind === 'punch') { p.state = 'heave'; p.stateT = 0; return }
+        if (kind === 'kick') { p.state = 'kickprop'; p.stateT = 0; return }
+    }
     // the signature spin back-heel: a swing asked for while surrounded —
     // surround counts radially (the heel boots BOTH ways), unlike a aimed swing
     const grounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && e.inv <= 0)
@@ -859,6 +958,35 @@ function fighterAttack(gs, p, kind) {
         p.state = 'spin'; p.stateT = 0; p.attackHit = new Set()
         gs.events.push(blue(p.tag, 'whoosh'))
         return
+    }
+    // #7775 gap 3: the hoist — the quiet street's verb. Empty hands, no enemy
+    // owning the punch lane, a live prop in the lean-in ring: the punch takes
+    // the wood instead of splintering it. The steel law and the fight answer
+    // first — a man in the lane, a weapon in hand or the spin's surround all
+    // keep the press its own.
+    if (kind === 'punch' && p.z === 0 && !p.weapon && !enemyInLane(gs, p, CFG.punch.reach, CFG.punch.depth + 2)) {
+        const bar = propInRing(gs, p, CFG.propHoist.ring, CFG.propHoist.depth)
+        if (bar) {
+            gs.barrels = gs.barrels.filter((q) => q !== bar)
+            p.hoist = bar
+            p.state = 'hoist'; p.stateT = 0
+            gs.events.push(blue(p.tag, 'prop_hoist'))
+            return
+        }
+    }
+    // #7775 gap 3: the kick-hurl — the foot's answer when no man owns the kick
+    // lane: the heavy leaves as a ground shove (the roll runs the lane, the
+    // crate low-bounces). A man in the lane still owns the press — the kick
+    // stays a kick in the fight, exactly as the punch stays a splinter.
+    if (kind === 'kick' && p.z === 0 && !enemyInLane(gs, p, CFG.kick.reach, CFG.punch.depth + 2)) {
+        const bar = propInRing(gs, p, CFG.propKickRing, CFG.propKickDepth)
+        if (bar) {
+            gs.barrels = gs.barrels.filter((q) => q !== bar)
+            p.hoist = bar
+            p.state = 'kickprop'; p.stateT = 0
+            gs.events.push(blue(p.tag, 'prop_hoist'))
+            return
+        }
     }
     // contextual PUNCH — the weapons wall (#2807): the knife is thrown, not
     // waved; the whip lashes. KICK stays a kick whatever you hold.
@@ -984,6 +1112,13 @@ export function updateFighter(gs, p, pad) {
     // clocks; the glint fades with the sprint (re-stamped while closing).
     if (p.relief > 0) p.relief -= 1
     if (p.flourish > 0) p.flourish -= 1
+    // #7775 gap 3: the drop law — a grip (or any knockdown that lands here)
+    // while carrying puts the heavy back at the feet; walled feet shatter it.
+    // A life spent already dropped it inside playerDies — this catches the grip.
+    if (p.hoist && (p.state === 'grabbed' || p.state === 'down' || p.knock > 0)) {
+        dropProp(gs, p)
+        if (p.state === 'hoist' || p.state === 'carry' || p.state === 'heave' || p.state === 'kickprop') { p.state = 'idle'; p.stateT = 0 }
+    }
     const px0 = p.x, py0 = p.y
     if (p.inv > 0) p.inv -= 1
     if (p.pressCooldown > 0) p.pressCooldown -= 1
@@ -1041,6 +1176,20 @@ export function updateFighter(gs, p, pad) {
         p.stateT += 1
         applySpin(gs, p)
         if (p.stateT >= CFG.spin.total) { p.state = 'idle'; p.stateT = 0 }
+    } else if (p.state === 'hoist') {
+        // #7775 gap 3: the grab's read — the lift commits a beat before the carry
+        p.stateT += 1
+        if (p.stateT >= CFG.propHoist.lift) { p.state = 'carry'; p.stateT = 0 }
+    } else if (p.state === 'heave') {
+        // #7775 gap 3: the overhead heave — the release rides the startup tick
+        p.stateT += 1
+        if (p.stateT === CFG.propThrow.startup) releaseProp(gs, p, 'throw')
+        if (p.stateT >= CFG.propThrow.total) { p.state = 'idle'; p.stateT = 0 }
+    } else if (p.state === 'kickprop') {
+        // #7775 gap 3: the foot shove — the same release on the foot's own clock
+        p.stateT += 1
+        if (p.stateT === CFG.propKick.startup) releaseProp(gs, p, 'kick')
+        if (p.stateT >= CFG.propKick.total) { p.state = 'idle'; p.stateT = 0 }
     }
 
     // new attack inputs
@@ -1049,7 +1198,8 @@ export function updateFighter(gs, p, pad) {
 
     // jump: the A verb (Space / pad.a). ArrowUp/Down are the DEPTH axis —
     // in a belt-scroller the stick walks the street, the buttons do the tricks.
-    if ((pad.a || pad.jump) && p.z === 0 && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip') {
+    // #7775 gap 3: no jump under a load — the carry's own states hold the feet.
+    if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip') {
         p.z = 0.001; p.zv = CFG.jumpV
         p.state = 'jump'; p.stateT = 0
         gs.events.push(blue(p.tag, 'jump'))
@@ -1067,7 +1217,7 @@ export function updateFighter(gs, p, pad) {
     // walking (locked out mid-swing on the ground; air keeps drift).
     // Barrels are solid to grounded bodies — walk round them, hop over them.
     let moving = false
-    const canWalk = p.z > 0 || p.state === 'idle' || p.state === 'walk'
+    const canWalk = p.z > 0 || p.state === 'idle' || p.state === 'walk' || p.state === 'carry' // #7775 gap 3: the carry walks the lane
     const solid = p.z <= 8
     if (canWalk) {
         if (pad.left) { p.face = -1; if (!(solid && blocked(gs, p.x - CFG.walkSpeed, p.y))) { p.x -= CFG.walkSpeed; moving = true } }
@@ -1786,6 +1936,47 @@ export function step(gs, pad = {}, pad2 = {}) {
                 }
             }
             if (!done && (pr.x < gs.camX - 24 || pr.x > gs.camX + W + 24)) done = true
+        } else if (pr.heavy) {
+            // #7775 gap 3: the player's heave — the mass laws on the lane. The
+            // roll slides flat and fast; the crate arcs and hops, spent at the
+            // third ground contact. Prop contact splinters the wood and spends
+            // the heavy (the solidity law holds in the air); a thrown heavy is
+            // spent at its first man, a kicked one runs over anyone in its
+            // path (once each — the hits list keeps the law honest).
+            pr.traveled += Math.abs(pr.vx)
+            if (pr.law === 'bounce') {
+                pr.z += pr.vz
+                pr.vz -= CFG.propCrate.grav
+                if (pr.z <= 0 && pr.vz < 0) {
+                    pr.z = 0
+                    pr.hops += 1
+                    if (pr.hops >= CFG.propCrate.hops) done = true   // the third contact spends it
+                    else { pr.vz = -pr.vz * CFG.propCrate.bounce; pr.vx *= CFG.propCrate.slow; gs.events.push('prop_bounce') }
+                }
+            }
+            if (!done) {
+                for (const bar of gs.barrels) {
+                    if (Math.abs(pr.x - bar.x) <= 10 && Math.abs(pr.y - bar.y) <= 11) {
+                        hurtBarrel(gs, bar)
+                        gs.events.push('blade_wood')
+                        done = true
+                        break
+                    }
+                }
+            }
+            if (!done) {
+                for (const e of gs.enemies) {
+                    if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
+                    if (pr.hits.includes(e.id)) continue
+                    if (Math.abs(pr.x - e.x) <= 10 && Math.abs(pr.y - e.y) <= 7) {
+                        hurtEnemy(gs, e, pr.dmg, true, undefined, pr.side, 'prop')
+                        pr.hits.push(e.id)
+                        if (!pr.multi) done = true
+                        break
+                    }
+                }
+            }
+            if (!done && (pr.x < 8 || pr.x > STAGE_W - 8 || pr.traveled > CFG.propRange)) done = true
         } else {
             for (const e of gs.enemies) {
                 if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
@@ -1805,9 +1996,15 @@ export function step(gs, pad = {}, pad2 = {}) {
             // #7745: a round is not steel — the magazine's casing is nobody's
             // pickup; only thrown blades land as pickable weapons.
             // #7775: spent heavy shatters where it lands — a drum is not
-            // steel either; the casing law, extended.
+            // steel either; the casing law, extended. #7775 gap 3: the
+            // player's heave shatters the same way, and its shards fly.
             if (pr.heavy) {
-                gs.events.push('roper_shatter')
+                if (pr.side === 'goon') {
+                    gs.events.push('roper_shatter')
+                } else {
+                    gs.events.push('prop_shatter')
+                    gs.fx = { x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y }
+                }
             } else if (!pr.bullet) {
                 gs.pickups.push({ x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y, kind: 'knife', bob: 0, stick: CFG.knifeStick })
                 gs.events.push('blade_stick')
@@ -2112,6 +2309,11 @@ export function stateHash(gs) {
     const mixFighter = (p) => {
         mix(p.x); mix(p.y); mix(p.z); mix(p.lives)
         mix(p.state.length); mix(p.face); mix(p.weapon ? 1 : 0); mix(p.out ? 1 : 0)
+        // #7775 gap 3: the carry is the future — a drum in the hand, a crate in
+        // the hand and an empty hand at the same pixel differ in what comes
+        // next (#7775's hoistTarget law, player edition).
+        mix(p.hoist ? 1 : 0)
+        mix(p.hoist && p.hoist.kind === 'crate' ? 1 : 0)
     }
     mixFighter(gs.billy)
     mix(gs.jimmy ? 1 : 0)
