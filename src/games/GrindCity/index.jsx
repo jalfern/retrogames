@@ -867,8 +867,15 @@ const GrindCityGame = () => {
         setShopV({ ...shop })
         // #7970 — the rider's own store (grindcity.rider.v1): who you ride as is
         // not what you bought, so the card stays untouched. Junk rides THE LOCAL.
+        // #8097 — the harness names the ride the way it names the rung (?rider=):
+        // the SAME trust gate (loadRider) reads the parameter, so a junk or
+        // off-roster value still rides THE LOCAL. The store stays the player's
+        // choice; the parameter is a one-shot page override, never written back.
         let rider = defaultRider
-        try { rider = loadRider(window.localStorage.getItem(RIDER_KEY)) } catch { /* no storage — today's ride is the default */ }
+        try {
+            const qRider = new URLSearchParams(window.location.search).get('rider')
+            rider = qRider !== null ? loadRider(qRider) : loadRider(window.localStorage.getItem(RIDER_KEY))
+        } catch { /* no storage — today's ride is the default */ }
         setRiderV(rider)
         applyDeck(rig, styleOf(shop))   // yesterday's purchase rides today's board
         applyWear(rig, wornSet(shop))   // …and the rest of the fitout does too
@@ -6478,11 +6485,15 @@ const GrindCityGame = () => {
                                 const on = riderV === r.id
                                 const trade = ['pop', 'roll', 'land'].filter((k) => r.k[k] !== 1)
                                     .map((k) => `${k.toUpperCase()} ×${r.k[k]}`).join(' · ') || 'NO TRADE — THE BASELINE'
+                                // #8097 — the signature verb reads = commit: the shelf
+                                // names the rider's own ladder ceiling, the same number
+                                // the sim clamps by (sig.manualMax → ladderCap).
+                                const sig = r.sig?.manualMax ? ` · LADDER TO ${r.sig.manualMax}°` : ''
                                 return (
                                     <div key={r.id} data-rider={r.id} className={`gc-press flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${on ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
                                         <div className="min-w-0">
                                             <div className={`truncate text-xs font-black italic tracking-[0.16em] ${on ? 'text-[#ffd35e]' : 'text-white'}`}>{r.name}</div>
-                                            <div className="text-[9px] tracking-[0.14em] text-white/40">{r.tag.toUpperCase()} · {trade}</div>
+                                            <div className="text-[9px] tracking-[0.14em] text-white/40">{r.tag.toUpperCase()} · {trade}{sig}</div>
                                         </div>
                                         <span role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); hud.shopFn.current.rider(r.id) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); hud.shopFn.current.rider(r.id) } }} className={`shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${on ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-[#7dffb0]/60 text-[#7dffb0]'}`}>{on ? 'RIDING' : 'RIDE'}</span>
                                     </div>
