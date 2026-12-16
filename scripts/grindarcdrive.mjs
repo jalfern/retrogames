@@ -1171,17 +1171,32 @@ await page.keyboard.press('Space')
 
 {
     // #3941 slice 78 — leg 28, THE RIM LOOP IN THE PAGE. grindcheck pins v6's
-    // line; here the seventh loop must actually ride the plaza behind the title.
-    // ?style=6 shifts the rotation origin to RIM: the corner chip names it
-    // LOOP 7/7 · RIM, the rider is drawn around the BACK of the halfpipe
-    // (x ≤ −45.4 on-screen), the run banks at least S-K-A-T on the way, and
-    // the loop CYCLES (v6 → v0) — in attract a run ends only when the sim is
-    // over, so the rotation itself is the finish line: checkEnd returns to the
-    // plaza the same tick a win lands, which is why the fifth bank is not
-    // observable from state by design, and why this leg grades the ride, the
-    // rim and the cycle instead. Self-contained: earlier legs leave waiting-
-    // line banks in storage and a re-ridden bank is the player's line, not the
-    // bot's — clear it and reload so the plaza starts on the RIM loop.
+    // line; here the RIM loop must actually ride the plaza behind the title.
+    // ?style=6 origins the rotation at RIM (slice 124 kept "?style=n still
+    // origins the ladder"): the corner chip names the rider, the rider is
+    // drawn around the BACK of the halfpipe (x ≤ −45.4 on-screen), the run
+    // banks at least S-K-A-T on the way, and the loop CYCLES onward — in
+    // attract a run ends only when the sim is over, so the rotation itself is
+    // the finish line: checkEnd returns to the plaza the same tick a win
+    // lands, which is why the fifth bank is not observable from state by
+    // design, and why this leg grades the ride, the rim and the cycle instead.
+    // #8023 RE-AUTHOR (2026-12-16): the plate law below was written against
+    // the 7-plate rotation AND the style-id chip (`LOOP ${attractV + 1}/…`,
+    // so ?style=6 read LOOP 7/7 · RIM). Slice 124 (#5124) re-based the chip
+    // to count the VISITOR's loops (attractLoop — the law grindattractrail
+    // and every shout leg now pin: LOOP 1/13 · <NAME> on a fresh visit), and
+    // the plaza grew 7→13 with HEEL (#5029), SPIN (slice 126), MEGA (slice
+    // 128), BIG (slice 129), RUNG (slice 131) and DARE (slice 152). The page
+    // stayed faithful through all of it — measured on BOTH boxes (#8023): a
+    // fresh ?style=6 visit reads LOOP 1/13 · RIM, loop 1 of the visitor's
+    // cycle, the seventh plate of the ladder, minx −45.68, banked 4, cycled.
+    // Nightly does not run this advisory suite, which is why the stale
+    // expectation sat unseen until #7966's second-box proof. The ride, the
+    // rim and the cycle bars are untouched — same shape as #7966's slice-70
+    // recalibration: bar/expectation stale, page faithful. Self-contained:
+    // earlier legs leave waiting-line banks in storage and a re-ridden bank
+    // is the player's line, not the bot's — clear it and reload so the plaza
+    // starts on the RIM loop.
     const errBefore28 = pageErrors
     await page.goto(`${BASE}?style=6`, { waitUntil: 'load' })
     await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
@@ -1210,8 +1225,8 @@ await page.keyboard.press('Space')
     })
     await page.waitForFunction(() => window.__r78.cycled, null, { timeout: 90000, polling: 120 }).catch(() => {})
     const r78 = await page.evaluate(() => window.__r78)
-    r.check('#3941 slice 78 the seventh loop rides the plaza for real: with the rotation origin at RIM the corner chip reads LOOP 7/7 · RIM, the rider is drawn GROUNDed behind the halfpipe (x ≤ −45.4 on-screen — the coping the loop sings about is the ground it skates), at least S-K-A-T bank en route, and the loop FINISHES its run into the cycle (attract ends a run only when the sim is over, and checkEnd re-arms the plaza the very tick the win lands — five banks are never state-observable, so the v6→v0 rotation is the honest finish line), zero new page errors',
-        r78.plate === 'LOOP 7/7 · RIM' && r78.banked >= 4 && r78.minx <= -45.4 && r78.ticks >= 120 && r78.cycled && pageErrors === errBefore28,
+    r.check('#3941 slice 78 the RIM loop rides the plaza for real (re-authored for #8023 against the shipped rotation): with the rotation origin at RIM the corner chip reads LOOP 1/13 · RIM — the visitor\'s first loop, the seventh plate of the thirteen-plate ladder (slice 78 was authored against LOOP 7/7 · RIM: the style-id chip of the 7-plate rotation, before slice 124 re-based the count to visitor loops and the plaza grew with HEEL/SPIN/MEGA/BIG/RUNG/DARE), the rider is drawn GROUNDed behind the halfpipe (x ≤ −45.4 on-screen — the coping the loop sings about is the ground it skates), at least S-K-A-T bank en route, and the loop FINISHES its run into the cycle (attract ends a run only when the sim is over, and checkEnd re-arms the plaza the very tick the win lands — five banks are never state-observable, so the rotation\'s next plate is the honest finish line), zero new page errors',
+        r78.plate === 'LOOP 1/13 · RIM' && r78.banked >= 4 && r78.minx <= -45.4 && r78.ticks >= 120 && r78.cycled && pageErrors === errBefore28,
         `plate=${r78.plate} banked=${r78.banked} minx=${r78.minx} gated=${r78.ticks} cycled=${r78.cycled} best=${r78.best}`)
     await page.screenshot({ path: '/tmp/forge/grindarc-rim.png' })
 }
