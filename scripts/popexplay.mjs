@@ -1,10 +1,12 @@
 // popexplay — the advisory browser driver for PRINCE OF PERSIA EX (stages 1 +
-// 2a + 2b of #7243): boot into the attract demo, real-key start, real-key run
-// + jump, a staged fatal fall, the court restarting under the running hour —
-// then the second court: the bottomless shaft and the spike crown killing in
-// the browser, each restarting on the terrace; then the third court: the
-// guard's wind-up, the held-block parry, the riposte that kills him and
-// clears the post — with zero page errors and screenshots for the eye.
+// 2a + 2b + 5-slice-1 of #7243): boot into the attract demo, real-key start,
+// real-key run + jump, a staged fatal fall, the court restarting under the
+// running hour — then the second court: the bottomless shaft and the spike
+// crown killing in the browser, each restarting on the terrace; then the
+// third court: the guard's wind-up, the held-block parry, the riposte that
+// kills him and clears the post; then the twelfth: the vizier's bed waking
+// near him, the telegraph at his pace, the parry and one gated cut — with
+// zero page errors and screenshots for the eye.
 // Needs `npm run dev` (or POPEX_URL).
 import { launch, openGame, Report, opt } from './lib/harness.mjs'
 
@@ -172,16 +174,68 @@ r.check('the riposte bites: three swings, three hearts', p.guards[0].hp === 0 &&
     `hp=${p.guards[0].hp} swings=${swings} states=${JSON.stringify(seenStates)} end=${JSON.stringify(p.guards[0])} prince=${p.x.toFixed(0)},hp${p.hp},block=${p.block},strikeT=${p.strikeT}`)
 r.check('the prince stands unharmed over the fallen guard', p.hp === 3, `hp=${p.hp}`)
 await page.screenshot({ path: 'scripts/.shots/popex-guarddown.png' })
-// and the post clears: walk east to the exit. The end card confirms on a fresh
-// press, so the held ArrowRight cannot insta-restart the run on the win frame.
+// and the post clears: walk east to the exit. The clear card lifts on its own
+// clock into the next court, so the held ArrowRight walks on — the proof is
+// the clear itself (status 'clear', or the level already advanced past it).
 await page.keyboard.down('ArrowRight')
-for (let i = 0; i < 200 && p.status !== 'won'; i++) {
+let postCleared = false
+for (let i = 0; i < 200 && !postCleared; i++) {
     await page.waitForTimeout(100)
     p = await probe()
+    postCleared = p.status === 'clear' || p.level > 2
 }
 await page.keyboard.up('ArrowRight')
-r.check('the fallen post clears the court', p.status === 'won', `status=${p.status}`)
+r.check('the fallen post clears the court', postCleared, `status=${p.status} level=${p.level}`)
 await page.screenshot({ path: 'scripts/.shots/popex-post-cleared.png' })
+
+// 6b. the twelfth court: the vizier — the waking bed, the telegraph at his
+// pace, the parry and one cut of his six (the full duel is the Node audit's;
+// the browser proves the bed, the look and the first exchange)
+await page.evaluate(() => window.__popexTest.goto(11))
+await page.waitForTimeout(250)
+p = await probe()
+r.check('the driver reaches the throne room',
+    p.level === 11 && p.status === 'play' && p.guards.length === 1 && p.guards[0].hp === 6,
+    `level=${p.level} guards=${JSON.stringify(p.guards[0])}`)
+r.check('the throne bed runs while the vizier stands in his own room', p.music === 'popThrone',
+    `music=${p.music} room=${p.room}`)
+await page.screenshot({ path: 'scripts/.shots/popex-throne.png' })
+// block goes up before the staging: the parry is sampled inside the swing
+// window, and a held block catches the first wind-up — the same hand the
+// post duel uses, and the strike has no up-gate
+await page.keyboard.down('ArrowUp')
+await page.evaluate(() => window.__popexTest.duel())
+await page.waitForTimeout(120)
+p = await probe()
+r.check("the vizier's bed wakes near the vizier", p.music === 'popJaffar',
+    `music=${p.music} room=${p.room}`)
+// the telegraph at the vizier's pace, and one cut of his six: block held
+// through every wind-up, a strike under it every time he reels while he
+// still carries all six. The poll catches the wind on the first cycle or
+// the second (the first may finish inside the staging wait), and the cut
+// lands early in the reel — the reach holds there, not later.
+sawWind = false
+sawParry = false
+for (let i = 0; i < 400 && !(sawWind && sawParry && p.guards[0].hp === 5); i++) {
+    const gd = p.guards[0]
+    if (gd.state === 'wind') sawWind = true
+    if (gd.state === 'stunned') {
+        sawParry = true
+        if (gd.hp === 6) {
+            await page.keyboard.down('KeyX')
+            await page.waitForTimeout(40)
+            await page.keyboard.up('KeyX')
+        }
+    }
+    await page.waitForTimeout(40)
+    p = await probe()
+}
+await page.keyboard.up('ArrowUp')
+r.check('the vizier winds up before he swings', sawWind, `guards=${JSON.stringify(p.guards[0])}`)
+r.check('a block held through the wind-up parries the vizier', sawParry, `state=${p.guards[0].state}`)
+r.check('the riposte bites the vizier — one cut of six', p.guards[0].hp === 5, `hp=${p.guards[0].hp}`)
+r.check('the prince stands unharmed over the reeling vizier', p.hp === 3, `hp=${p.hp}`)
+await page.screenshot({ path: 'scripts/.shots/popex-vizier-cut.png' })
 
 // 7. the whole drive left no trace in the console
 r.check('zero page errors', errors.length === 0, errors.join(' | '))
