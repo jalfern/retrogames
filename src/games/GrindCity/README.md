@@ -14389,3 +14389,46 @@ slice closes.
   shells; the ghost wiring pin) + mutant `gearink` (`if (ink) {` →
   `if (false) {`) — caught, 1 red. Gates: grindcheck ALL GREEN, eslint,
   lint:mario/fps/ai 0 errors, build green.
+
+## Judging camera & the baseline recorder (#7780, SQUADS 2/5)
+
+- **The judging camera (`?judgecam=1`)** — landed properly from the #7554
+  throwaway (`qa/squads1b@0f09929`, camera block only; the damage hooks stay
+  there): side-on at a fixed distance, a pure function of the skater's state —
+  no shake, no bank, no solid-body solve, no attract. It exists so the squad
+  critic judges animation, board, tricks and effects on footage shot for
+  judging; the game camera stays the default and shows what the judge cam
+  cannot (camera, park, look, momentum).
+- **The recorder (`npm run grindbaseline -- <commit-or-worktree> <outdir>`)** —
+  five fixed runs (`flat`, `rail`, `flip`, `ramp`, `line`), same seed and same
+  pad stream every time (the stream is a per-tick char string, bit 1=left
+  2=right 4=a 8=b, so a run is reproducible on any commit), driven through the
+  harness contract (`reset(seed)` + stepped input). Two recordings per run —
+  the judge cam and the game cam — each 12 frames at 0.5 s spacing with the
+  time burned per tile and one 4x3 contact sheet per run per camera; the pad
+  stream and the route trace ride along. Recordings live OUTSIDE the repo,
+  `~/Dev/forge-squads/grind-city/baseline/<sha>/`, never committed.
+  `--flags A B` writes the per-run `same-route` / `route-changed` flags from
+  the sim hashes + the position trace (tolerance 0.5), never from pixels —
+  a physics merge changes the route under the same pads, and the critic must
+  know it is comparing two different rides, not one ride with one change.
+- **The proof (`npm run grindbaselinecheck`, `--full` for all five runs,
+  `--cross <ref>` for the prove-red)** — per Jon's answer B on #7853:
+  identical SIM HASHES across two recorder sessions of the same commit (hard)
+  plus in-session frame determinism (hard — the frozen-frame door makes a held
+  draw over an unchanged state a byte no-op, so the recorder's re-grab after a
+  120 ms hold is identical). The cross-session pixel residual is reported per
+  run as max AND mean (advisory); a pair whose worst frame diverges whole-frame
+  (≥ 25% of pixels over thr 8) is flagged `unstable-capture` — a warning, never
+  a FAIL, because the sim hash is the proof. `--cross` records a second commit
+  and asserts the sides DIFFER: the comparator's prove-red.
+- **The present-lag hole (recorded per answer B)** — cross-session BYTE
+  identity of the frames was withdrawn from the done-when, and this is why it
+  is a hole, not a tweak: two recorder sessions driving the same commit can
+  read back different pixels over identical sim state. The present path on
+  these nodes (preserveDrawingBuffer + software-GL present) carries a lag the
+  door's sim-only key cannot see — the readback can land on a presented frame
+  from a different sim moment, and presentation-side state races on a
+  real-time box no matter how the sim is seeded. The sim hash proves the ride
+  is the same ride; the pixels are a noise report for the critic, never a
+  gate. Digging further was Jon's call to stop (#7853, answer B).

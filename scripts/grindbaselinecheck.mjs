@@ -7,6 +7,7 @@
 // whole-frame (>= 25% of pixels over thr 8) raises an `unstable-capture`
 // flag — a warning, never a FAIL: presentation-side state the sim-only door
 // key cannot see races on real-time boxes, and the sim hash is the proof.
+// The residual is reported per run as max AND mean (#7853 answer B).
 // It also proves the critic-input shape (12 frames + sheet + pad stream +
 // trace per run per camera) and reports the feature counters each run showed.
 //   node scripts/grindbaselinecheck.mjs [--full] [--cross <ref>]
@@ -70,15 +71,20 @@ for (const d of dA) {
     // hard 2: in-session frame determinism — held draws repaint nothing
     const heldOk = (t) => Array.isArray(t.heldStable) && t.heldStable.length === 12 && t.heldStable.every(Boolean)
     ok(heldOk(ta) && heldOk(tb), `${d}: in-session frame determinism (held-draw no-ops, both sessions)`)
-    // advisory: cross-session capture residual, per run
-    let same = 0, worst = null
+    // advisory: cross-session capture residual, per run — max AND mean (#7853
+    // answer B: the critic step needs to know how noisy the frames are, and a
+    // mean with no max hides a whole-frame divergence inside a quiet average)
+    let same = 0, worst = null, sumPct = 0
     for (const f of frames) {
         if (sha(join(pa, f)) === sha(join(pb, f))) { same++; continue }
         const r = compare(join(pa, f), join(pb, f), 8)
-        if (!r.sizeMismatch && (!worst || r.pct > worst.pct)) worst = { f, ...r }
+        if (r.sizeMismatch) continue
+        sumPct += r.pct
+        if (!worst || r.pct > worst.pct) worst = { f, ...r }
     }
+    const meanPct = +(sumPct / frames.length).toFixed(3)
     const sheetSame = sha(join(pa, 'sheet.png')) === sha(join(pb, 'sheet.png'))
-    console.log(`  ${d}: capture residual ${12 - same}/12 frames differ across sessions` + (worst ? ` — worst ${worst.f} ${worst.diffPx}px (${worst.pct}%, maxD ${worst.maxD})` : '') + (sheetSame ? '; sheet identical' : '; sheet differs'))
+    console.log(`  ${d}: capture residual ${12 - same}/12 frames differ across sessions — mean ${meanPct}%` + (worst ? ` — max ${worst.f} ${worst.diffPx}px (${worst.pct}%, maxD ${worst.maxD})` : ' — max 0%') + (sheetSame ? '; sheet identical' : '; sheet differs'))
     if (worst && worst.pct >= 25) { unstable.push(d); console.log(`  ${d}: UNSTABLE-CAPTURE — frame ${worst.f} diverges whole-frame (${worst.pct}%)` + (cross ? '' : ' (advisory: presentation race, sim hash is the proof)')) }
     if (cross) ok(same < 12 || !sheetSame, `${d}: capture DIFFERS across commits (comparator prove-red)`)
     console.log(`  ${d}: grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)}`)
