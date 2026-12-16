@@ -493,10 +493,39 @@ scheduled jaws.
   Block alone); the full twelve-court run wins at 8322 ticks at 5/5 health,
   deterministic to the hash.
 
+## Stage 5b of #8189 — the fury at three hearts
+
+- `sim.js` — the vizier's second phase, one flip per fight. When the six fall
+  to three (`JAFFAR_PHASE2_HP`), the phase fires on the cut itself: any
+  blade in the air is cancelled (the flip zeroes `windT`/`coolT`/`stunT` —
+  a phase landing mid-swing would re-rule a committed blade, and the
+  parry's stun is the precedent), a twenty-tick `rage` beat follows
+  (`RAGE_BEAT`: he stands tall facing the prince — readable, hittable,
+  harmless), and the etiquette wakes him as any cool's end does. The numbers
+  swap with it: the fuse shortens 13 → 9 (`JAFFAR2_WIND`) while the window
+  keeps its five-tick tail (4/9 on the shorter fuse), the cool 24 → 16, the
+  pace 1.7 → 2.3. The `jaffarPhase2` event fires once; the post guards never
+  phase — the fury is the vizier's. Winnability held through the phase: the
+  pilot's parry fuses independently and the riposte gate reads `hit0` live,
+  so the duel still ends at full health.
+- `anim.js` — the rage pose rides the existing `guardWind` clip frozen at
+  tick 9/18 (mid-raise): the raised blade reads as the threat it is without
+  new frames.
+- `art.js` — the look addendum, the ember mark: while the fury is live the
+  beat swells an ember radial halo behind him and his trim smoulders
+  (`#d47a2e`); the eye catches fire (ember orange, `#ff7a2c`) and the hat
+  band smoulders with the trim. Hit flash still wins over the ember — the
+  cut reads first, the fury after.
+- `index.jsx` — the sting: `jaffarPhase2` plays a falling sawtooth growl
+  (150 → 46 Hz) under a short noise hiss. No new assets — the synth's own.
+- **Measured.** The scripted duel now carries exactly one flip at three
+  hearts and still ends at full health; the brain clears the throne room
+  unhit with the phase live (popexcheck's champion pins, unchanged).
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 278 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 294 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
@@ -541,7 +570,14 @@ npm run popexcheck     # 278 pins: boots, the rules, the fall tiers, the hour,
                         # pace, the scripted duel's gated riposte, the boss
                         # gate both ways, the brain's unhit clear and the
                         # one-heart slack, the vizier's bed law, the hash
-                        # seeing the vizier), all twelve courts winnable by
+                        # seeing the vizier), the fury pins (the third cut
+                        # flipping once at three hearts, the blade cancelled
+                        # same tick with the prince untouched, the numbers
+                        # swap and the five-tick window on the short fuse,
+                        # the beat and its etiquette wake, one phase per
+                        # fight, the guards that never phase, the full duel's
+                        # single flip at full health, the hash watching the
+                        # phase), all twelve courts winnable by
                         # the brain, the full run to won on one clock at full
                         # health, deterministic to the hash, the animation
                         # system, the determinism grep
@@ -565,21 +601,27 @@ release — no retreat" and "the prince's hold is futile — the slam resets the
 gate"; restoring it greens the suite. Stage 5 slice 1 adds its own: un barring
 the throne door (the boss-gate clause removed from the exit check) reddens
 "the throne stays shut while the vizier lives"; restoring it greens the suite.
+Stage 5b adds its own: lifting the fury (`JAFFAR_PHASE2_HP` 3 → 6, so the
+flip fires on the first cut) reddens six of the fury pins; restoring it
+greens the suite.
 
-## Honest gaps (stage 5 slice 1 of #7243)
+## Honest gaps (stage 5b of #8189)
 
-- **The twelve-court run is whole — the vizier landed.** The throne room
-  landed with stage 5 slice 1 — court 11 (THE THRONE ROOM: Jaffar at the last
-  door, the boss-gated exit, his waking bed) — and the run is winnable end to
-  end on one clock, twelve courts visited, full health. Jaffar is one duel:
-  six hearts and the standing grammar — no second phase, and no throne-room
-  set-dressing beyond torch and banner. The gallery and the no-escape court
+- **The twelve-court run is whole — the vizier landed, and so did his fury.**
+  The throne room landed with stage 5 slice 1 — court 11 (THE THRONE ROOM:
+  Jaffar at the last door, the boss-gated exit, his waking bed) — and the run
+  is winnable end to end on one clock, twelve courts visited, full health.
+  Jaffar is two selves: six hearts at the standing grammar, then the fury at
+  three hearts (stage 5b — the cancelled blade, the rage beat, the short
+  fuse, the quick pace; one flip per fight, the guards' never). What the
+  throne room still lacks is set-dressing beyond torch and banner, and the
+  fire and water flasks (`f`, `u`) remain honest cuts until the grid has
+  water to fall into. The gallery and the no-escape court
   landed with stage 4 slice 4; the magic mirror with stage 3 slice 3 (THE
   HALL OF GLASS: walk in, the far side takes you, once per court entry, the
   pillar barring the corridor behind); the room-flip chains (two rooms per
   court) with slice 2; the sword and the first duel with 2b; the flasks
-  (`r`, `+`, `b`) with slice 1. The fire and water flasks (`f`, `u`) are
-  honest cuts until the grid has water to fall into.
+  (`r`, `+`, `b`) with slice 1.
 - **Two guards, one field.** The duel etiquette landed with stage 4 slice 4 —
   the gallery is its first field (the closest guard duels, the other escorts
   at the standoff, promotion on the fall, the wind committed). The full level
