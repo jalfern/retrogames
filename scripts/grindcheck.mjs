@@ -2054,7 +2054,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const art = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const artSrc = MUT === 'shade' ? art.replace(/shadeAt\(/g, 'noShade(').replace(/bumpMap:/g, 'noBump:') : art
     ok('shade wiring: mesh AO multiply + bump relief (#3233)',
-        /shadeAt\(x, z\)/.test(artSrc) && /bumpMap:/.test(artSrc))
+        /groundShadeAt\(x, z\)/.test(artSrc) && /bumpMap:/.test(artSrc))
 }
 
 // ── manual identity (#3233 tail) — live name + honest growing value ────────
@@ -22214,7 +22214,7 @@ const WORDS62 = {
     // both palettes ride the mesh (wearoff severs the feed; wearbright
     // lightens — the darkening line dies)
     ok('#3941 slice 197 the art wire — art.js imports the field, concreteColor takes the worn flag, buildPark bakes the palettes off ONE groundWear sample (worn via st, clean untouched; slice 199 adds the run twin off the same st), the mesh ships the live composite and carries wearCols (wearoff severs the feed, wearbright lightens the stroke)',
-        n197(artMut197, 'shadeAt, groundWear, SPOT_PAD') === 1
+        n197(artMut197, 'groundShadeAt, ARC_D') === 1
         && n197(artMut197, 'function concreteColor(x, z, y, out, worn)') === 1
         && n197(artMut197, 'const st = groundWear(x, z, y)') === 1
         && n197(artMut197, 'concreteColor(x, z, y, c2, st)') === 1
@@ -22563,7 +22563,7 @@ const WORDS62 = {
     // and refreshRun is the blit (runcap lerps the composite toward itself —
     // the wiring pin dies)
     ok('#3941 slice 199 the art wire — buildPark bakes colRun off the same st at full pack, ships colLive (a copy of worn) as the color attribute, carries all four palettes on wearCols, and refreshRun composites through the law module\'s wearComposite (runcap severs the run palette from the blit)',
-        n199(artMut199, 'const colRun = new Float32Array((N + 1) * (N + 1) * 3)') === 1
+        n199(artMut199, 'const colRun = new Float32Array((NX + 1) * (N + 1) * 3)') === 1
         && n199(artMut199, 'const colLive = new Float32Array(colWorn)') === 1
         && n199(artMut199, 'concreteColor(x, z, y, c3, { pack: 1, stain: st.stain })') === 1
         && n199(artMut199, 'colRun[p] = c3.r * dk * lt') === 1
