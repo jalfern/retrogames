@@ -27,6 +27,17 @@
 // (the trust gate's shape: a label is approval because only collaborators can
 // add labels; the same goes for the marker).
 //
+// #7995 item 5 — a comment is not a verdict: every lane posts as the same
+// account on the same machine, so author trust alone let a build lane open
+// its own merge with a hand-written PASS. A PASS marker must now be
+// STORE-BACKED: judge files the verdict record under
+// $FORGE_SQUAD_STORE/<slug>/verdicts/<head>/ and posts `store:` + `sha256:`
+// lines; this gate re-reads that file, re-hashes it and checks the record's
+// verdict/head/pr against the marker. A record that is missing, mismatched or
+// for another PR never merges. REJECT keeps blocking as before — the safe
+// direction needs no proof (and a REJECT that merely exists is already the
+// conservative read).
+//
 // usage: criticgate.mjs [<pr>] [--repo owner/name]
 // (no <pr>: gh infers the PR from the current branch — the forge-merge shape;
 //  with --repo and no positional, real gh refuses, so the repo flag is only
@@ -37,6 +48,10 @@
 // on squad merges; an unreadable PR is not a licence to merge.
 
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { join } from 'node:path'
+import { homedir } from 'node:os'
 
 const GH = process.env.GH || 'gh'
 const argv = process.argv.slice(2)
@@ -95,7 +110,13 @@ const markers = comments
     const m = /^\s*CRITIC:\s*(PASS|REJECT)\b/i.exec(c.body || '')
     if (!m) return null
     const head = /^head:\s*([0-9a-f]{7,40})/im.exec(c.body || '')
-    return { verdict: m[1].toUpperCase(), head: head ? head[1].toLowerCase() : null, at: c.createdAt, body: c.body }
+    const store = /^store:\s*(\S+)/im.exec(c.body || '')
+    const sha = /^sha256:\s*([0-9a-f]{64})/im.exec(c.body || '')
+    return {
+      verdict: m[1].toUpperCase(), head: head ? head[1].toLowerCase() : null,
+      store: store ? store[1] : '', sha256: sha ? sha[1].toLowerCase() : '',
+      at: c.createdAt, body: c.body,
+    }
   })
   .filter(Boolean)
   .sort((a, b) => String(b.at).localeCompare(String(a.at)))
@@ -117,5 +138,40 @@ if (newest.verdict === 'REJECT') {
   process.exit(1)
 }
 
-console.log(`criticgate: PASS at head ${(newest.head || head).slice(0, 7)} — squad slice "${squad}" may merge`)
+// #7995 item 5: a PASS must be store-backed — the marker names the verdict
+// record's store-relative path and sha256, and the gate re-reads and
+// re-hashes it. The record's verdict/head/pr must agree with the marker and
+// with THIS PR: a verdict filed for another head or another PR never gates.
+const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+if (!newest.store || !/^[\w.-]+\/verdicts\/[\w.-]+\/verdict-[\w.-]+\.json$/.test(newest.store)) {
+  block(2, `the newest CRITIC: PASS is not store-backed (no valid store:/sha256: lines) — a comment is not a verdict (#7995). The seat's run files the record under ${storeRoot}/<slug>/verdicts/<head>/ and posts the marker with its hash; re-run: scripts/critic.mjs judge --pr ${view.number} --post --store <slug>`)
+}
+let bytes
+try {
+  bytes = readFileSync(join(storeRoot, newest.store))
+} catch (e) {
+  block(2, `cannot read the store record behind the CRITIC: PASS (${join(storeRoot, newest.store)}) — refusing to merge without a verifiable verdict (#7995; #3120: silence never merges)`)
+}
+const hash = createHash('sha256').update(bytes).digest('hex')
+if (hash !== newest.sha256) {
+  block(2, `the CRITIC: PASS marker's sha256 does not match the store record — marker ${newest.sha256.slice(0, 12)}…, file ${hash.slice(0, 12)}…: the marker and the record disagree; nothing merges (#7995)`)
+}
+let rec
+try {
+  rec = JSON.parse(bytes.toString('utf8'))
+} catch {
+  block(2, `the store record behind the CRITIC: PASS is not JSON — refusing to merge (#7995)`)
+}
+if (String(rec.verdict || '').toUpperCase() !== 'PASS') {
+  block(2, `the store record behind the PASS marker says ${rec.verdict || '?'} — the marker and the record disagree; nothing merges (#7995)`)
+}
+const recHead = String(rec.headSha || '').toLowerCase()
+if (recHead && head && !head.startsWith(recHead.slice(0, 7)) && !recHead.startsWith(head.slice(0, 7))) {
+  block(2, `the store record behind the PASS marker was judged at head ${recHead.slice(0, 7)}, this PR is at ${head.slice(0, 7)} — a stale verdict never gates a merge (#7995)`)
+}
+if (rec.pr != null && String(rec.pr) !== String(view.number)) {
+  block(2, `the store record behind the PASS marker is for PR #${rec.pr}, not #${view.number} — a verdict from another PR never gates this merge (#7995)`)
+}
+
+console.log(`criticgate: PASS at head ${(newest.head || head).slice(0, 7)} — store-backed (${newest.store} re-hashed, record verified) — squad slice "${squad}" may merge`)
 process.exit(0)

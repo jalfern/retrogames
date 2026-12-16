@@ -3,10 +3,21 @@
 //
 //   scripts/critic.mjs judge --before <rec-dir> --after <rec-dir>
 //                            [--target "skater animation"] [--strictness low|medium|high]
-//                            [--route-changed] [--reference <ref-dir>]
+//                            [--run <id>] [--route-changed] [--reference <ref-dir>]
 //                            [--pr <n>] [--post] [--store <squad-slug>]
 //                            [--out <json>] [--provider omlx]
 //                            [--only animation,board] [--runs 2]
+//
+// #7995's pass law, mechanical: with --pr the judge reads the closing slice
+// issue's meta block and the PR's labels. A `run:` line (or --run) names the
+// run that shows the slice's change and the judge composes its sheets from
+// THAT run only; a `bug`-labelled PR is always judged at low ("a fix is not
+// a quality slice"); a slice naming no run the recording carries is judged at
+// low — and the verdict says so ("judged at LOW: …"). The marker the gate
+// reads is store-backed: judge files the verdict record under
+// $FORGE_SQUAD_STORE/<slug>/verdicts/<head>/ FIRST, then posts a marker
+// carrying its path + sha256, and criticgate re-hashes the file at merge
+// time — a hand-written CRITIC: PASS comment can no longer open a merge.
 //
 //   scripts/critic.mjs score --sheets a.png,b.png,c.png
 //                            [--quality "skater animation"] [--calls 3]
@@ -51,12 +62,15 @@ import { writeFileSync, mkdirSync, readdirSync, existsSync, readFileSync, copyFi
 import { join, dirname } from 'node:path'
 import { homedir } from 'node:os'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
-  resolveEndpoint, judgeCall, buildSheet, recordingFrames, formatVerdict,
+  resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit,
+  referenceSheets, formatVerdict,
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
+import { parseSliceMeta } from './lib/squadplan.mjs'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -74,8 +88,9 @@ async function judge() {
   if (!beforeDir || !afterDir) die('judge needs --before <rec-dir> and --after <rec-dir>')
   for (const d of [beforeDir, afterDir]) if (!existsSync(d)) die(`recording dir not found: ${d}`)
   const target = arg('target', 'skater animation')
-  const strictness = arg('strictness', 'medium')
-  if (!['low', 'medium', 'high'].includes(strictness)) die('--strictness must be low|medium|high')
+  const strictnessGiven = arg('strictness', 'medium')
+  if (!['low', 'medium', 'high'].includes(strictnessGiven)) die('--strictness must be low|medium|high')
+  const runArg = arg('run', '')
   const routeChanged = has('route-changed')
   const refDir = arg('reference', '')
   const pr = arg('pr', '')
@@ -84,8 +99,70 @@ async function judge() {
   const quals = QUALITIES.filter((q) => !only.length || only.includes(q.key) || only.includes(q.name))
   if (!quals.length) die(`--only matched no quality (${only.join(', ')})`)
 
+  // #7995 item 1: with --pr the judge reads the slice itself — the PR's
+  // labels (a `bug` PR is judged at LOW: a fix is not a quality slice) and
+  // the closing slice issue's meta block (its `run:` line names the run that
+  // shows the change; the critic then judges ON that run). GraphQL
+  // closingIssuesReferences is criticseat's own honest source. Fail-open: an
+  // unreadable PR context never changes the verdict's shape — it just cannot
+  // downgrade, and the verdict says the slice was unread.
+  let headSha = ''
+  let prLabels = []
+  let sliceMeta = null
+  let sliceFound = false
+  let sliceRead = false
+  if (pr) {
+    try {
+      const repo = process.env.REPO || 'jalfern/retrogames'
+      const v = JSON.parse(execFileSync('gh', ['pr', 'view', String(pr), '--json', 'headRefOid,labels'], { encoding: 'utf8' }))
+      headSha = String(v.headRefOid || '').trim()
+      prLabels = (v.labels || []).map((l) => String(l.name || l).toLowerCase())
+      const [owner, name] = repo.split('/')
+      const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number}}}}}'
+      const res = JSON.parse(execFileSync('gh', ['api', 'graphql', '-f', `query=${q}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${pr}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }))
+      const issues = res?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes || []
+      if (issues.length) {
+        sliceFound = true
+        const body = execFileSync('gh', ['api', `repos/${repo}/issues/${issues[0].number}`, '--jq', '.body'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+        sliceMeta = parseSliceMeta(body)
+        sliceRead = true
+      }
+    } catch (e) {
+      console.error(`critic: PR context unread (${String(e.message).split('\n')[0].slice(0, 120)}) — strictness as given, no downgrade (#7995)`)
+    }
+  }
+
+  // The run this slice is judged on: --run overrides the slice's `run:` line.
+  const runId = runArg || (sliceMeta && sliceMeta.run) || ''
+  const runsBefore = runId ? recordingRuns(beforeDir) : []
+  const runsAfter = runId ? recordingRuns(afterDir) : []
+  const runBoth = !!(runId && runsBefore.includes(runId) && runsAfter.includes(runId))
+
+  // #7995's strictness law, mechanical — the verdict SAYS the downgrade:
+  //   a bug-labelled PR is always judged at low (a fix is not a quality slice);
+  //   a slice naming a run the recording does not carry cannot show its
+  //   change through any run -> low;
+  //   a slice naming no run at all -> low ("nothing got worse" is the bar).
+  // Manual runs (no --pr) keep the strictness they were given; a manual
+  // --run that the recording does not carry is a setup error, not a slice.
+  let strictness = strictnessGiven
+  let lowWhy = ''
+  if (pr && prLabels.includes('bug')) {
+    strictness = 'low'
+    lowWhy = 'a bug-labelled PR — a fix is not a quality slice (#7995)'
+  } else if (runId && !runBoth && !runArg) {
+    strictness = 'low'
+    lowWhy = `the slice names run "${runId}" but the recording does not carry it on both sides (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — no run can show the change (#7995)`
+  } else if (runId && !runBoth && runArg && !pr) {
+    die(`run "${runArg}" is not in the recording (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — re-record with --runs ${runArg}`)
+  } else if (pr && !runId && sliceFound) {
+    strictness = 'low'
+    lowWhy = sliceRead ? 'the slice names no run that shows its change (#7995)' : 'the slice carries no squad-slice meta block — no run can be named (#7995)'
+  }
+  const filterRun = runBoth ? runId : ''
+
   const ep = resolveEndpoint(arg('provider', 'omlx'))
-  console.error(`critic: judge ${ep.model} on ${ep.machine} via ${ep.base} — ${quals.length} qualities, strictness ${strictness}${routeChanged ? ', route-changed (absolute only)' : ''}`)
+  console.error(`critic: judge ${ep.model} on ${ep.machine} via ${ep.base} — ${quals.length} qualities, strictness ${strictness}${strictness !== strictnessGiven ? ` (given ${strictnessGiven}, downgraded: ${lowWhy})` : ''}${routeChanged ? ', route-changed (absolute only)' : ''}${filterRun ? `, run "${filterRun}"` : ''}`)
 
   mkdirSync(OUT_DIR, { recursive: true })
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
@@ -94,15 +171,20 @@ async function judge() {
 
   // Frames per camera per side. A missing game camera falls back to the
   // judging frames and the verdict says the cameras were not split.
-  const camSplit = existsSync(join(beforeDir, 'frames-game')) || existsSync(join(afterDir, 'frames-game'))
+  // #7995 item 2: the recorder's native layout counts as split — grind-
+  // baseline writes run-<id>-judge/ + run-<id>-game/ dirs, not a frames-game
+  // subdir; the old literal test read a native recording as single-camera,
+  // skipped the game camera and then died composing sheets for the game
+  // qualities (camera, park, momentum, look).
+  const camSplit = recordingCamSplit(beforeDir) || recordingCamSplit(afterDir)
   const frames = {}
   for (const cam of ['judging', 'game']) {
     if (cam === 'game' && !camSplit) continue
     frames[cam] = {
-      before: recordingFrames(beforeDir, cam),
-      after: recordingFrames(afterDir, cam),
+      before: recordingFrames(beforeDir, cam, filterRun),
+      after: recordingFrames(afterDir, cam, filterRun),
     }
-    if (!frames[cam].before.length || !frames[cam].after.length) die(`no frames for camera "${cam}" (before: ${frames[cam].before.length}, after: ${frames[cam].after.length})`)
+    if (!frames[cam].before.length || !frames[cam].after.length) die(`no frames for camera "${cam}"${filterRun ? ` on run "${filterRun}"` : ''} (before: ${frames[cam].before.length}, after: ${frames[cam].after.length}) — record both sides with --runs ${filterRun || 'flat,rail,flip,ramp,line'}`)
   }
   if (!frames.judging) die('no judging-camera frames')
 
@@ -198,17 +280,21 @@ async function judge() {
   // Gaps (#7781 item 6): ours vs the reference, biggest first, with the
   // burned-in time. No reference on file -> the verdict says so; the critic
   // lane pulls the reference per the squad config (never committed — public).
+  // #7995 item 3: the frozen set is clip + sheet — one 4x3 contact sheet per
+  // frozen clip (studio-infra, 2026-12-15) — and the gap step reads the
+  // SHEETS: ours against ALL of them in the one call, so the three gaps are
+  // named against the frozen set, not against whichever sheet sorted first.
   let gaps = []
   if (refDir && existsSync(refDir)) {
-    const refSheets = readdirSync(refDir).filter((f) => /\.png$/i.test(f)).sort()
+    const refSheets = referenceSheets(refDir)
     if (refSheets.length) {
       const ours = sheets[`judging|after|`]
       const parts = [
         { type: 'text', text: 'OURS:' },
         { type: 'image_url', image_url: { url: `data:image/png;base64,${readB64(ours)}` } },
-        { type: 'text', text: 'REFERENCE:' },
-        { type: 'image_url', image_url: { url: `data:image/png;base64,${readB64(join(refDir, refSheets[0]))}` } },
-        { type: 'text', text: 'Same run, ours and the reference. Name the three biggest gaps between ours and the reference, biggest first. For each gap one line: what you see in ours, what you see in the reference, and the burned-in time (m:ss.cc) where it shows. Score how good it is, never how alike it looks.' },
+        { type: 'text', text: `REFERENCE (the frozen sheets, ${refSheets.length} on file):` },
+        ...refSheets.map((f) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${readB64(f)}` } })),
+        { type: 'text', text: 'Same run, ours and the reference sheets. Name the three biggest gaps between ours and the reference, biggest first. For each gap one line: what you see in ours, what you see in the reference, and the burned-in time (m:ss.cc) where it shows. Score how good it is, never how alike it looks.' },
       ]
       const res = await judgeCall({ ep, parts, maxTokens: 500 })
       note(res)
@@ -218,54 +304,62 @@ async function judge() {
   }
 
   const meta = { ...ep, ...callMeta, machine: ep.machine }
-  const body = formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon })
+  const body = formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy, run: filterRun })
   if (!camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
 
-  let headSha = ''
-  if (pr) {
-    try { headSha = execFileSync('gh', ['pr', 'view', String(pr), '--json', 'headRefOid', '--jq', '.headRefOid'], { encoding: 'utf8' }).trim() } catch { /* marker falls back to unknown */ }
-  }
-  const posted = pr && has('post') ? markerLine(verdict, headSha) + '\n\n' + body : null
-
-  const out = arg('out', join(OUT_DIR, `verdict-${stamp}.json`))
-  const record = {
-    stamp, verdict, target, strictness, routeChanged, cantToJon,
-    pairVerdicts, pairRuns, absScores, gaps, meta, headSha: headSha || null, pr: pr || null,
-    body: posted || body,
-  }
-  writeFileSync(out, JSON.stringify(record, null, 2))
-  console.log('')
-  console.log(posted ? markerLine(verdict, headSha) : '')
-  console.log(body)
-  console.log('')
-  console.error(`critic: verdict ${verdict} — ${callMeta.calls} calls, ${callMeta.secs}s, ${callMeta.promptTokens} prompt tokens on ${ep.machine}; record: ${out}`)
-  if (posted) {
-    postComment({ pr, body: posted })
-    console.error(`critic: verdict posted on PR #${pr} (the merge gate reads the marker)`)
-  }
-
-  // --store (#7941): file the verdict where the squad keeps its record —
-  // JSON + sheets per head, one scores.jsonl line with the cost (seconds,
-  // tokens, machine, model). Fail-open: a filing trouble never changes the
-  // verdict's exit code.
+  // #7995 item 5: the store record is filed FIRST and hashed, and the marker
+  // carries the record's path + sha256 — the gate re-reads the file under
+  // $FORGE_SQUAD_STORE and re-hashes it, so a hand-written comment (every
+  // lane posts as the same account, on the same machine) can never open a
+  // merge on its own. The stored record's body stays marker-free (a hash of
+  // the file cannot live inside the file); the posted comment is marker +
+  // body. Fail-open as before: a filing trouble never changes the exit code —
+  // it just leaves the marker un-backed, and the gate says so at merge time.
   const slug = arg('store', '')
   const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+  const out = arg('out', join(OUT_DIR, `verdict-${stamp}.json`))
+  const record = {
+    stamp, verdict, target, strictness, strictnessGiven, run: filterRun || null, lowWhy: lowWhy || null,
+    routeChanged, cantToJon,
+    pairVerdicts, pairRuns, absScores, gaps, meta, headSha: headSha || null, pr: pr || null,
+    body,
+  }
+  writeFileSync(out, JSON.stringify(record, null, 2))
+
+  let storeRel = ''
+  let sha256 = ''
   if (slug) {
     try {
       const dir = join(storeRoot, slug, 'verdicts', headSha || 'no-head')
       mkdirSync(dir, { recursive: true })
-      copyFileSync(out, join(dir, `verdict-${stamp}.json`))
+      const storeFile = `verdict-${stamp}.json`
+      copyFileSync(out, join(dir, storeFile))
       for (const f of readdirSync(sheetDir)) if (/\.png$/i.test(f)) copyFileSync(join(sheetDir, f), join(dir, f))
       appendFileSync(join(storeRoot, slug, 'scores.jsonl'), JSON.stringify({
         stamp, pr: pr ? Number(pr) : null, head: headSha || null, verdict, target, strictness,
+        run: filterRun || null, lowWhy: lowWhy || null,
         routeChanged, cantToJon, calls: callMeta.calls, secs: callMeta.secs,
         promptTokens: callMeta.promptTokens, completionTokens: callMeta.completionTokens,
         machine: ep.machine, model: ep.model,
       }) + '\n')
+      storeRel = `${slug}/verdicts/${headSha || 'no-head'}/${storeFile}`
+      sha256 = createHash('sha256').update(readFileSync(join(dir, storeFile))).digest('hex')
       console.error(`critic: stored under ${dir} — ${slug}/scores.jsonl updated`)
     } catch (e) {
       console.error(`critic: --store failed (${String(e.message).split('\n')[0]}) — the verdict stands, the record is not filed`)
     }
+  }
+
+  const posted = pr && has('post') ? markerLine(verdict, headSha, storeRel, sha256) + '\n\n' + body : null
+  console.log('')
+  console.log(posted ? markerLine(verdict, headSha, storeRel, sha256) : '')
+  console.log(body)
+  console.log('')
+  console.error(`critic: verdict ${verdict} — ${callMeta.calls} calls, ${callMeta.secs}s, ${callMeta.promptTokens} prompt tokens on ${ep.machine}; record: ${out}`)
+  if (posted) {
+    if (!sha256) console.error('critic: WARNING — no store record behind this marker: the merge gate refuses a PASS that is not store-backed (#7995); re-run with --store <slug>')
+    postComment({ pr, body: posted })
+    console.error(`critic: verdict posted on PR #${pr} (the merge gate reads the marker and re-hashes the store record)`)
   }
 
   // Third-reject rule (#7781 item 8, #7941): a trusted CRITIC: REJECT posted

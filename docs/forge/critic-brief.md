@@ -8,6 +8,15 @@ critic step lives in `scripts/lib/critic.mjs` (the judging engine), `scripts/cri
 (the CLI a lane runs) and `scripts/lib/criticgate.mjs` (the merge gate inside
 `scripts/forge-merge.sh`); the proof is `npm run criticcheck`.
 
+**Reference layout is clip + sheet** (#7995 item 3, studio-infra 2026-12-15 — infra note,
+outside Jon's verbatim text): the frozen set in `~/Dev/forge-reference/<game>/` carries one
+4x3 contact sheet (`.png`, tiled from the same clip, same windows) beside each frozen clip
+(`.mp4`); a `FROZEN` file dates the set. The gap step reads the **sheets** — ours against
+all of them in the one call — and the clips stay on disk for Jon. The engine's pass law is
+also mechanical now (#7995): a slice's `run:` meta line names the run judged, a `bug` PR or
+a slice naming no run that shows its change is judged at **low**, the verdict says so, and
+a PASS marker is only as good as the store record its `sha256:` line re-hashes to.
+
 ## Critic brief: GRIND CITY
 Draft, written by hand. The critic lane runs this in a fresh session on every squad merge and never edits it.
 

@@ -172,6 +172,10 @@ export function runPairVerdict(runResults) {
 // 'same' | 'cant' (which recording is BETTER on that quality).
 // absScores: quality key -> { before: N, after: N } (the absolute leg — the
 // route-changed judgement and the SCORES lines of the brief's format).
+// #7995 item 6: absScores is accepted for the record but NEVER read here —
+// the pair leg is the decision at every strictness (the 1–5 numbers are
+// unverified until #7511's stability leg closes; the verdict shows them
+// labelled as such).
 export function applyPassRule({ pairVerdicts, absScores, target, strictness = 'medium', gapsClosed = false }) {
   const reasons = []
   const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
@@ -352,12 +356,22 @@ async function probeAspect(file) {
 // dir and the sheet stage composes from the run dirs' frames (sorted by run
 // id, then frame index). Without this bridge the #7780 recorder and the
 // #7781 judge never met on disk.
-export function recordingFrames(dir, camera = 'judging') {
+//
+// #7995 item 1: `runId` narrows the frames to ONE run's dirs (run-<id>-judge
+// / run-<id>-game) — the slice names the run that shows its change, and the
+// critic judges on that run. An empty runId keeps the all-run behaviour.
+export function recordingFrames(dir, camera = 'judging', runId = '') {
   const sub = camera === 'judging' ? 'frames' : 'frames-game'
   const subDir = join(dir, sub)
   const list = (d) => readdirSync(d).filter((f) => ['.png', '.jpg', '.jpeg'].includes(extname(f).toLowerCase())).sort().map((f) => join(d, f))
-  if (existsSync(subDir)) return list(subDir)
   const suff = camera === 'judging' ? '-judge' : '-game'
+  if (runId) {
+    // the named run only; absent here means the caller already downgraded
+    // (the CLI checks both sides before filtering — see recordingRuns)
+    const one = join(dir, `run-${runId}${suff}`)
+    return existsSync(one) ? list(one) : []
+  }
+  if (existsSync(subDir)) return list(subDir)
   if (existsSync(dir)) {
     let runDirs = []
     try {
@@ -376,15 +390,64 @@ export function recordingFrames(dir, camera = 'judging') {
   return list(dir).filter((f) => !/sheet|\.html$/i.test(f))
 }
 
+// #7995: the run ids a recording carries (the recorder's native layout's
+// run-<id>-judge / run-<id>-game dirs). Empty for the old flat layouts.
+export function recordingRuns(dir) {
+  const ids = new Set()
+  try {
+    for (const f of readdirSync(dir)) {
+      const m = /^run-(.+)-(judge|game)$/.exec(f)
+      if (!m) continue
+      try { if (statSync(join(dir, f)).isDirectory()) ids.add(m[1]) } catch { /* not a dir */ }
+    }
+  } catch { /* unreadable: no runs */ }
+  return [...ids].sort()
+}
+
+// #7995 item 2: did the recorder SPLIT the cameras? The native layout's
+// run-*-game dirs count as much as a frames-game subdir — the CLI's old
+// existsSync(dir/'frames-game') test read a native recording as single-
+// camera, skipped the game camera, and then crashed composing sheets for the
+// game-camera qualities (camera, park, momentum, look) that referenced
+// sheets that were never built.
+export function recordingCamSplit(dir) {
+  if (existsSync(join(dir, 'frames-game'))) return true
+  try {
+    return readdirSync(dir).some((f) => /^run-.+-game$/.test(f) && statSync(join(dir, f)).isDirectory())
+  } catch { return false }
+}
+
+// #7995 item 3: the reference folder's frozen sheets — the top-level PNGs.
+// The frozen set is clip + sheet (studio-infra, 2026-12-15): one 4x3 contact
+// sheet per frozen clip, sitting beside the clip it was tiled from, so the
+// gap step reads the sheets and the .mp4s stay on disk for Jon. The finder
+// is exported so the check can prove it on a fixture (and live on the real
+// folder) without a judge call.
+export function referenceSheets(refDir) {
+  try {
+    return readdirSync(refDir).filter((f) => /\.png$/i.test(f)).sort().map((f) => join(refDir, f))
+  } catch { return [] }
+}
+
 // ------------------------------------------------------------ verdict text
 
 const fmtScores = (scores) => QUALITIES.map((q) => `${q.key} ${scores?.[q.key] ?? '-'}`).join(', ')
 
-export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon }) {
+// #7995 item 6: the 1–5 absolute scores have never been tested for stability
+// (#7511's open leg). They are SHOWN here and labelled unverified; the pair
+// leg (applyPassRule — which never reads absScores) is what decides. The one
+// exception is a route-changed pair, where the absolute leg is the only
+// mechanism (#7554's recipe) — the verdict says so on its face.
+export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy = '', run = '' }) {
   const lines = []
   lines.push(`VERDICT: ${verdict}`)
+  if (lowWhy) lines.push(`judged at LOW: ${lowWhy} — the bar is "nothing got worse" (#7995).`)
+  if (run) lines.push(`judged on run "${run}" — the run the slice names as showing its change (#7995).`)
   lines.push(`SCORES after:  ${fmtScores(absScores?.after)}`)
   lines.push(`SCORES before: ${fmtScores(absScores?.before)}`)
+  lines.push(routeChanged
+    ? 'SCORES: the absolute leg (route-changed) — UNVERIFIED numbers (#7511\'s open leg: never tested for stability); this verdict rests on them and says so.'
+    : 'SCORES: unverified 1–5 numbers (#7511\'s open leg) — shown, never part of the decision; the pair leg decides.')
   lines.push('GAPS:')
   if (gaps?.length) gaps.forEach((g, i) => lines.push(`${i + 1}. ${g}`))
   else lines.push('1. no reference on file — gaps not judged (the critic lane pulls the reference per the squad config)')
@@ -407,8 +470,20 @@ export function formatVerdict({ verdict, pairVerdicts, absScores, target, strict
 
 // The marker line the merge gate (scripts/lib/criticgate.mjs) reads, and the
 // head it was judged at — a verdict at a stale head never gates a merge.
-export function markerLine(verdict, headSha) {
-  return `CRITIC: ${verdict}${headSha ? ` (head ${headSha.slice(0, 7)})` : ''}\nhead: ${headSha || 'unknown'}`
+//
+// #7995 item 5: the marker is only as good as the store record behind it.
+// When the verdict was filed to the squad store, the marker carries the
+// record's store-relative path and the sha256 of its bytes; the gate
+// re-reads the file under $FORGE_SQUAD_STORE (default ~/Dev/forge-squads),
+// re-hashes it and checks the record's verdict/head/pr against the marker.
+// A hand-written "CRITIC: PASS" comment — every lane posts as the same
+// account — cannot carry a hash of a file that does not exist, so a comment
+// alone never opens a merge again.
+export function markerLine(verdict, headSha, storeRel = '', sha256 = '') {
+  const lines = [`CRITIC: ${verdict}${headSha ? ` (head ${headSha.slice(0, 7)})` : ''}`, `head: ${headSha || 'unknown'}`]
+  if (storeRel) lines.push(`store: ${storeRel}`)
+  if (sha256) lines.push(`sha256: ${sha256}`)
+  return lines.join('\n')
 }
 
 export function postComment({ pr, body, repo = process.env.REPO || 'jalfern/retrogames' }) {

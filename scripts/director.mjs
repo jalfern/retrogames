@@ -148,7 +148,7 @@ function listSlices(slug, { fixture, root }) {
         : ghOpenByLabel(label);
     return issues.map((i) => {
         const meta = parseSliceMeta(i.body) || {};
-        return { number: i.number, title: i.title || '', lane: meta.lane || '?', quality: meta.quality || '?', area: meta.area || '?' };
+        return { number: i.number, title: i.title || '', lane: meta.lane || '?', quality: meta.quality || '?', area: meta.area || '?', run: meta.run || '' };
     });
 }
 
@@ -264,8 +264,14 @@ function cmdSlice(flags) {
     if (!quality) die(`quality "${rawQuality}" is not a rubric quality (${Object.keys(QUALITIES).join(', ')}) or breadth`);
     const area = normArea(rawArea);
     if (!area) die('area must not be empty');
+    // #7995: the optional run the slice's change shows on. Shape-checked
+    // here, membership never — the recorder's run set grows when a PR adds a
+    // pad stream, and the judge downgrades to low when the named run is not
+    // in the recording.
+    const run = String(flags.run || '').trim();
+    if (run && !/^[\w-]+$/.test(run)) die(`run "${run}" is not a run id (word chars and dash) — the recorder's runs are flat, rail, flip, ramp, line, or a stream a PR added`);
 
-    const meta = { lane, quality, area };
+    const meta = { lane, quality, area, ...(run ? { run } : {}) };
     let body = flags['body-file'] && flags['body-file'] !== '-' ? readFileSync(flags['body-file'], 'utf8') : null;
     if (body == null) {
         body = `Squad slice for ${game} — one quality, one code area, something a player notices.\n\n`
@@ -275,7 +281,7 @@ function cmdSlice(flags) {
     if (existing) {
         const errs = sliceMetaErrors(existing);
         if (errs.length) die(`body meta block invalid: ${errs.join('; ')}`);
-        if (norm(existing.lane) !== norm(lane) || normalizeQuality(existing.quality) !== quality || normArea(existing.area) !== area) {
+        if (norm(existing.lane) !== norm(lane) || normalizeQuality(existing.quality) !== quality || normArea(existing.area) !== area || (existing.run || '') !== run) {
             die('body meta block disagrees with the flags — the flags are the law');
         }
     } else {
@@ -304,7 +310,7 @@ function cmdSlice(flags) {
         ghEnsureLabel(label);
         number = ghCreateIssue({ title, body, labels: [label] });
     }
-    console.log(`SLICE #${number} filed — lane ${lane}, quality ${quality}, area ${area}`);
+    console.log(`SLICE #${number} filed — lane ${lane}, quality ${quality}, area ${area}${run ? `, run ${run}` : ''}`);
     return 0;
 }
 
@@ -447,7 +453,7 @@ function cmdContext(flags) {
     console.log('== OPEN SLICES ==');
     const open = listSlices(game, { fixture, root });
     if (!open.length) console.log('none');
-    for (const s of open) console.log(`  #${s.number} lane ${s.lane} · ${s.quality} · ${s.area} — ${s.title.slice(0, 70)}`);
+    for (const s of open) console.log(`  #${s.number} lane ${s.lane} · ${s.quality} · ${s.area}${s.run ? ` · run ${s.run}` : ''} — ${s.title.slice(0, 70)}`);
 
     console.log('== CRITIC ==');
     if (squad.criticIssue && !fixture) {
