@@ -1836,11 +1836,12 @@ function runWorld(gs, pad, frozen, pad2) {
                 else if (e.kind === 'sting') struck = q.kind === 'l' // #2937 dart-small; the lance still catches it
                     ? e.x > q.x - 5 && e.x < q.x + lance(q) + 5 && Math.abs(e.y - q.y) < 6 + (q.wy ?? 0) * 2
                     : Math.abs(e.x - q.x) < 8 && Math.abs(e.y - q.y) < (q.kind === 'w' ? CFG.waveTiers[q.size] + 3 + (q.hx ?? 0) * 2 : 6)
-                else if (e.kind === 'gond') {
+                else if (e.kind === 'gond' && e.dyingT === 0) {
                     // #7981 the ring: live orbs first — soft bodies, any arm pops
                     // them — then the core between the turning circles: armoured
                     // to the vulcan, open to the charge arms, and open to
-                    // everything once the circle has fallen
+                    // everything once the circle has fallen. A cascading ring is
+                    // a wreck: the stream flies through it, no re-kill, no farm.
                     const half = q.kind === 'w' ? CFG.waveTiers[q.size] + 4 : 7
                     for (let oi = 0; oi < e.orbs.length; oi++) {
                         if (e.orbs[oi].hp <= 0) continue
@@ -1867,6 +1868,7 @@ function runWorld(gs, pad, frozen, pad2) {
                         gs.lastHitY = e.y + Math.sin(a) * GOND.r
                         if (o.hp <= 0) { addScore(gs, 100); gs.events.push('gondpop') } else gs.events.push('hit')
                         q.hit.push(e.id)
+                        if (!q.pierce) { dead = true; break } // the round spends itself on the body
                         continue
                     }
                     gs.lastHitX = e.x; gs.lastHitY = e.y
@@ -1880,6 +1882,7 @@ function runWorld(gs, pad, frozen, pad2) {
                         gs.events.push('gondkill')
                     } else gs.events.push('gondhit')
                     q.hit.push(e.id)
+                    if (!q.pierce) { dead = true; break } // the round spends itself on the heart
                     continue
                 }
                 if (e.kind === 'hullseg') { gs.events.push('clank'); dead = true; break } // armour eats it

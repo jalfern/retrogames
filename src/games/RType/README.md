@@ -624,7 +624,7 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   as one. The ring's truth rides `stateHash` (the heart, the cascade, every
   orb still standing). Zero rng by construction — the rotation is tick
   arithmetic and the fire order walks the live orbs in index order, so the
-  tuned streams and the winnability waters stay byte-identical. Nine laws +
+  tuned streams and the winnability waters stay byte-identical. Ten laws +
   two mutants (`core-soft`, `ring-still`). The mid-setpiece is not a gate:
   the maw law stands untouched.
 - **OPEN — the Force only ever rides the nose, and nothing attacks from

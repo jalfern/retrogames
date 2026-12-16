@@ -2897,6 +2897,25 @@ const hudClearRow = (src) => {
         a.e.orbs[0].hp = 0
         return stateHash(a.gs) !== h0
     })(), 'popping an orb left the hash untouched')
+
+    r.check('#7981 the cascade is the curtain — the stream flies through the falling ring', (() => {
+        const { gs, e } = ringAt(21)
+        e.x = gs.camX + 120
+        for (const o of e.orbs) o.hp = 0
+        e.hp = 1 // one round off the open heart ends the ring
+        shotAt(gs, e.x, e.y, 'v')
+        step(gs, autopilot(gs))
+        const killed = e.hp === 0 && gs.events.includes('gondkill')
+        const scoreAtKill = gs.score
+        let kills = 0
+        for (let i = 0; i < GOND.die; i++) {
+            shotAt(gs, e.x, e.y, 'v') // the stream keeps flying at the wreck
+            step(gs, autopilot(gs))
+            kills += gs.events.filter((ev) => ev === 'gondkill').length
+            gs.events.length = 0
+        }
+        return killed && kills === 0 && gs.score === scoreAtKill && !gs.enemies.some((x) => x.kind === 'gond')
+    })(), 'the falling ring answered the stream — the cascade can be farmed')
 }
 
 // ----------------------------------------------------------------- mutant ---
