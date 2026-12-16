@@ -1,0 +1,9 @@
+{
+  "gameSha": "0f09929cc76896ccceb1f56b0e8c994e7a5d1df9",
+  "branch": "qa/squads1b",
+  "capturedAt": "2026-12-14",
+  "machine": "sfm5mini",
+  "framesDir": "/tmp/forge/squads1b",
+  "provenance": "report-7554.md + legs-eye.jsonl in the frames dir — the artifact set that produced the 10/12 eye leg (#7554: format (a), one run of twelve verdicts, oQ4e-mtp via sfm5studio's oMLX). The capture predates the capture.json pin feature; the report is the provenance.",
+  "eyeLeg": { "right": 10, "total": 12, "format": "a", "judge": "Qwen4-35B-A3B-oQ4e-mtp", "misses": "both were the damaged clip sitting in slot A" }
+}

@@ -1,0 +1,608 @@
+// criticcheck — #7781's proof, in three legs.
+//
+//   A  engine logic, offline: the question text is #7554's binding recipe
+//      (description first, then the verdict; sheets named by the word printed
+//      on them); the camera map; verdict parsing (the LAST verdict-shaped
+//      mention wins — the description comes first); the order-swap agreement
+//      rule; the pass rules at low/medium/high ("can't tell" on the target is
+//      not a pass); the absolute-scored rule for route-changed pairs; the
+//      marker line the gate reads.
+//   B  the merge gate, against the REAL scripts/forge-merge.sh in a sandbox
+//      (mergecheck's pattern: bare origin + plumbing clone + lane worktree +
+//      a fake gh on PATH): a REJECT stops the merge, a PASS does not, a
+//      missing or stale verdict never merges, a PR that changes nothing a
+//      player can see skips the critic, a non-squad PR is never gated, and a
+//      stranger-shaped "CRITIC: PASS" is not a verdict (trust gate).
+//   C  the live replay — #7554's PINNED frames through BOTH question formats
+//      (Jon's #7836 answer): the frames pin (capture sha vs the repo pin, or
+//      the #7554 artifact set's own report), the in-box pixel proof deciding
+//      whether 'half' stays in the bar, format (a) — #7554's exact question,
+//      the original sheets, positional A/B, the same per-run orders, one
+//      fresh call per verdict — and format (b), the engine's current named-
+//      sheet question with the order-swap agreement. Both tallies, both
+//      position biases, and the model + machine of every verdict are
+//      reported; the bar is #7554's eye leg (10/12, scaled if 'half' leaves).
+//      Needs the local oMLX judge (the 8-bit build — Jon's #7836 answer) and
+//      the frames (/tmp/forge/squads1b); without them the leg SKIPs and the
+//      offline legs still prove the machine.
+//
+// Prove-red (run once by hand, then restore): flip normalizeRun's NORTH arm
+// in scripts/lib/critic.mjs and section A goes red on the agreement pins;
+// drop the criticgate call from the sandbox's forge-merge.sh copy and section
+// B's REJECT scenario merges. The check is advisory (it needs the Studio's
+// oMLX and Chrome): it rides the Studio nightly at most, never CI.
+//npm run criticcheck
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, pairCallPartsA, parseVerdict, parseVerdictA, parseScore,
+  normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
+  resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
+} from './lib/critic.mjs'
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+let pass = 0, fail = 0
+const say = (s) => process.stdout.write(s + '\n')
+function ok(cond, name) {
+  if (cond) { pass++; say(`  ok   ${name}`) } else { fail++; say(`  FAIL ${name}`) }
+}
+function run(cmd, args, cwd, env) {
+  // Guard (mergecheck's lesson): an undefined cwd silently runs in the HOST
+  // repo — every call below passes an explicit sandbox path.
+  if (!cwd) throw new Error(`run: cwd required (${cmd} ${args.join(' ')})`)
+  return spawnSync(cmd, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8' })
+}
+const git = (args, cwd, env) => run('git', args, cwd, env)
+
+const GITCFG = {
+  GIT_AUTHOR_NAME: 'cc', GIT_AUTHOR_EMAIL: 'cc@localhost',
+  GIT_COMMITTER_NAME: 'cc', GIT_COMMITTER_EMAIL: 'cc@localhost',
+  GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null',
+  REPO: 'fake/repo', FAKE_BRANCH: 'forge/testcritic',
+}
+
+// The fake gh for the critic-gate sandbox. pr view answers one full blob
+// (labels/files/head from the fixtures + env), the way real gh's --json does;
+// --jq projects it. pr merge does the server-side surgery and logs 'merge' —
+// the log is the proof of whether the gate let the merge fire.
+const FAKE_GH = `#!/bin/zsh
+jqexpr=""
+args=("$@")
+for ((i=1; i<=$#args; i++)); do [[ "\${args[$i]}" == "--jq" ]] && jqexpr="\${args[$((i+1))]}"
+done
+emit() { if [[ -n "$jqexpr" ]]; then print -r -- "$1" | jq -r "$jqexpr"; else print -r -- "$1"; fi }
+case "$1" in
+  run) emit '[]' ;;
+  pr)
+    case "$2" in
+      checks) emit '[{"name":"static","state":"SUCCESS"}]' ;;
+      view)
+        state=OPEN
+        [[ -f "$FAKE_STATE" && "$(cat "$FAKE_STATE")" == MERGED ]] && state=MERGED
+        oid=$(git -C "$FAKE_BARE" rev-parse --verify --quiet "refs/heads/$FAKE_BRANCH" 2>/dev/null)
+        [[ -z "$oid" ]] && oid="$FAKE_HEAD_OID"
+        emit "{\\"number\\":$FAKE_PRNUM,\\"state\\":\\"$state\\",\\"mergeable\\":true,\\"headRefName\\":\\"$FAKE_BRANCH\\",\\"headRefOid\\":\\"$oid\\",\\"labels\\":$(cat "$FAKE_LABELS"),\\"files\\":$(cat "$FAKE_FILES")}" ;;
+      merge)
+        [[ -n "$FAKE_LOG" ]] && print -r -- merge >> "$FAKE_LOG"
+        git -C "$FAKE_SERVER" fetch -q origin
+        git -C "$FAKE_SERVER" checkout -q -B main origin/main
+        git -C "$FAKE_SERVER" merge -q --squash "origin/$FAKE_BRANCH"
+        git -C "$FAKE_SERVER" commit -q -m "Squash commit of $FAKE_BRANCH"
+        git -C "$FAKE_SERVER" push -q origin main
+        print -r -- MERGED > "$FAKE_STATE"
+        exit 0 ;;
+      *) echo "fake gh: unhandled pr sub $2" >&2; exit 1 ;;
+    esac ;;
+  api)
+    case "$2" in
+      *comments*) emit "$(cat "$FAKE_COMMENTS")" ;;
+      *check-runs*) emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"success"}]}' ;;
+      *) emit '{}' ;;
+    esac ;;
+  *) echo "fake gh: unhandled: $*" >&2; exit 1 ;;
+esac
+`
+
+function buildSandbox(tag, { labels, files, comments }) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `criticcheck-${tag}-`)))
+  const env = { ...GITCFG, HOME: root }
+  const origin = path.join(root, 'origin.git')
+  fs.mkdirSync(origin)
+  if (git(['init', '-q', '--bare', '-b', 'main', origin], root, env).status !== 0) throw new Error('bare init failed')
+  const plumb = path.join(root, 'plumb')
+  if (git(['clone', '-q', origin, 'plumb'], root, env).status !== 0) throw new Error('clone failed')
+  fs.writeFileSync(path.join(plumb, 'README.md'), '# mini arcade\n')
+  fs.mkdirSync(path.join(plumb, 'scripts', 'lib'), { recursive: true })
+  for (const f of ['scripts/main-ok.sh', 'scripts/forge-merge.sh', 'scripts/lib/mergeclean.mjs', 'scripts/lib/plumbguard.mjs', 'scripts/lib/criticgate.mjs']) {
+    fs.copyFileSync(path.join(SRC, f), path.join(plumb, f))
+  }
+  git(['add', '-A'], plumb, env); git(['commit', '-qm', 'seed'], plumb, env)
+  git(['push', '-q', 'origin', 'main'], plumb, env)
+  fs.mkdirSync(path.join(plumb, 'src', 'games', 'GrindCity'), { recursive: true })
+  fs.writeFileSync(path.join(plumb, 'src', 'games', 'GrindCity', 'index.jsx'), 'export default function GrindCity() { return null } // the slice\n')
+  git(['checkout', '-q', '-b', 'forge/testcritic'], plumb, env)
+  git(['add', '-A'], plumb, env); git(['commit', '-qm', 'the squad slice'], plumb, env)
+  git(['push', '-q', '-u', 'origin', 'forge/testcritic'], plumb, env)
+  git(['checkout', '-q', '--detach', 'origin/main'], plumb, env) // plumbing detached (the law)
+  const lane = path.join(root, 'lane')
+  if (git(['worktree', 'add', '-q', lane, 'forge/testcritic'], plumb, env).status !== 0) throw new Error('lane worktree failed')
+  fs.mkdirSync(path.join(root, 'bin'))
+  fs.writeFileSync(path.join(root, 'bin', 'gh'), FAKE_GH)
+  fs.chmodSync(path.join(root, 'bin', 'gh'), 0o755)
+  if (git(['clone', '-q', origin, 'server'], root, env).status !== 0) throw new Error('server clone failed')
+  const headOid = git(['rev-parse', 'forge/testcritic'], plumb, env).stdout.trim()
+  env.FAKE_BARE = origin
+  env.FAKE_SERVER = path.join(root, 'server')
+  env.FAKE_HEAD_OID = headOid
+  env.FAKE_STATE = path.join(root, 'state.txt')
+  env.FAKE_LOG = path.join(root, 'ghlog.txt')
+  env.FAKE_PRNUM = '4242'
+  env.FAKE_LABELS = path.join(root, 'labels.json'); fs.writeFileSync(env.FAKE_LABELS, JSON.stringify(labels))
+  env.FAKE_FILES = path.join(root, 'files.json'); fs.writeFileSync(env.FAKE_FILES, JSON.stringify(files))
+  env.FAKE_COMMENTS = path.join(root, 'comments.json'); fs.writeFileSync(env.FAKE_COMMENTS, JSON.stringify(comments))
+  env.PATH = `${path.join(root, 'bin')}:${process.env.PATH}`
+  return { root, env, origin, plumb, lane, headOid }
+}
+
+const SQUAD_LABELS = [{ name: 'squad:grind-city' }]
+const VISIBLE_FILES = [{ path: 'src/games/GrindCity/index.jsx' }, { path: 'scripts/grindcheck.mjs' }]
+const INVISIBLE_FILES = [{ path: 'scripts/grindbaseline.mjs' }, { path: 'docs/forge/critic-brief.md' }]
+const comment = (body, who = 'OWNER', at = '2026-12-15T18:00:00Z') => ([{ body, createdAt: at, author_association: who, user: { login: 'jalfern' } }])
+
+// ------------------------------------------------------------ section A
+
+function sectionA() {
+  say('A — engine logic (offline): the #7554 recipe, the pass rules, the marker')
+  // The question is the issue's, verbatim in its moving parts.
+  const q = pairQuestion('skater animation')
+  ok(q.includes('On skater animation, describe what differs.') && q.includes('Then answer: NORTH better, SOUTH better, or SAME.'), 'the pair question asks description first, then NORTH/SOUTH/SAME (#7554: never a letter first)')
+  ok(!/[A-Z]\s+or\s+[A-Z]/.test(q.replace('NORTH better, SOUTH better, or SAME', '')), 'no letter-first framing anywhere in the question')
+  // The call shape: two self-naming sheets and the question — no text anchor
+  // (the first replay's "Sheet NORTH:" anchors primed the last-mentioned
+  // option word: 9/12 with them, frozen 0/3; without, the same pairs read 3/3).
+  {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-parts-'))
+    const px = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    fs.writeFileSync(path.join(tmp, 'n.png'), px)
+    fs.writeFileSync(path.join(tmp, 's.png'), px)
+    const parts = pairCallParts({ nPath: path.join(tmp, 'n.png'), sPath: path.join(tmp, 's.png'), quality: 'skater animation' })
+    ok(parts.length === 3 && parts[0].type === 'image_url' && parts[1].type === 'image_url' && parts[2].type === 'text' && parts[2].text.includes('NORTH better, SOUTH better, or SAME'), 'the pair call is two self-naming sheets + the question — no anchor text before the images (#7554: named by the word printed on the sheet)')
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+  // Camera map (#7781 item 2).
+  const camOf = (name) => QUALITIES.find((x) => x.name === name)?.camera
+  ok(['skater animation', 'board', 'tricks and combos', 'feedback effects'].every((n) => camOf(n) === 'judging'), 'judging camera: animation, board, tricks, effects')
+  ok(['camera', 'park', 'look', 'speed and momentum'].every((n) => camOf(n) === 'game'), 'game camera: camera, park, look, momentum')
+  ok(QUALITIES.length === 8 && QUALITIES.every((x) => RUBRIC[x.name]), 'eight qualities, each with its rubric line')
+  // Verdict parsing: the description comes first, so the LAST mention wins.
+  ok(parseVerdict('The poses flow into each other. NORTH better') === 'NORTH', 'parse: plain NORTH better')
+  ok(parseVerdict('SOUTH shows stiffer poses — SOUTH better.') === 'SOUTH', 'parse: punctuation stripped, SOUTH better')
+  ok(parseVerdict('Both clips read the same. SAME') === 'SAME', 'parse: SAME')
+  ok(parseVerdict('NORTH has a floating board; SOUTH lands cleanly. SOUTH better') === 'SOUTH', 'parse: a NORTH mention inside the description does not win — the last mention is the verdict (#7554\'s letter-label miss)')
+  ok(parseVerdict('At first NORTH better looks right, but the landings give it away: SOUTH better') === 'SOUTH', 'parse: two verdict-shaped mentions — the LAST is the answer (first-wins would name the discarded one)')
+  ok(parseVerdict('I cannot tell from the frames') === null, 'parse: no verdict shape -> null (can\'t tell, never a guess)')
+  ok(parseScore('The board reads clearly. SCORE: 4') === 4, 'parse: SCORE: N for the absolute leg')
+  ok(parseScore('SCORE: 9') === null, 'parse: an out-of-range score is not a score')
+  // The agreement rule: two swapped runs, normalized to the physical side.
+  const r0 = { answer: 'NORTH', order: ['before', 'after'] }
+  const r1 = { answer: 'SOUTH', order: ['after', 'before'] }
+  ok(runPairVerdict([r0, r1]).side === 'before', 'agreement: swapped runs naming the same physical side count (before)')
+  ok(runPairVerdict([r0, { answer: 'NORTH', order: r1.order }]).side === 'cant', 'disagreement after the swap is "can\'t tell", never a coin flip')
+  ok(runPairVerdict([{ answer: 'SAME', order: r0.order }, { answer: 'SAME', order: r1.order }]).side === 'same', 'agreement: SAME both runs')
+  ok(runPairVerdict([r0, { answer: null, order: r1.order }]).side === 'cant', 'an unparseable run is "can\'t tell"')
+  ok(normalizeRun('SOUTH', ['after', 'before']) === 'before', 'normalize: SOUTH in a swapped run is the before recording')
+  // Pass rules (medium is the start; "can't tell" on the target is not a pass).
+  const pair = (over = {}) => ({ ...Object.fromEntries(QUALITIES.map((x) => [x.key, { side: 'same' }])), ...over })
+  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'medium' }).pass, 'medium: target up, none down -> PASS')
+  const cantTarget = applyPassRule({ pairVerdicts: pair({ animation: { side: 'cant' } }), target: 'skater animation', strictness: 'medium' })
+  ok(!cantTarget.pass && cantTarget.reasons.join(' ').includes('Jon'), 'medium: "can\'t tell" on the target is not a pass — it goes to Jon with the sheets')
+  ok(!applyPassRule({ pairVerdicts: pair({ board: { side: 'before' } }), target: 'skater animation', strictness: 'medium' }).pass, 'medium: any quality down -> REJECT even with the target up')
+  ok(!applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'medium' }).pass, 'medium: target flat is not "went up" -> REJECT')
+  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'low' }).pass, 'low: only "none went down" is required')
+  const highNoGap = applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'high' })
+  ok(!highNoGap.pass, 'high: without a closed gap it is not a pass')
+  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'high', gapsClosed: true }).pass, 'high: gap closed + none down -> PASS')
+  // Route-changed pairs: absolute judging only (#7554: the route moved).
+  const abs = { before: { animation: 3, board: 3 }, after: { animation: 4, board: 3 } }
+  const ar = applyAbsoluteRule({ absScores: abs, target: 'skater animation', strictness: 'medium' })
+  ok(ar.pass && ar.absolute === true, 'route-changed: absolute rule passes on target up, none down, and says so')
+  ok(!applyAbsoluteRule({ absScores: { before: { animation: 4 }, after: { animation: 3 } }, target: 'skater animation' }).pass, 'route-changed: target down -> REJECT')
+  ok(!applyAbsoluteRule({ absScores: { before: { animation: 3, board: 4 }, after: { animation: 4, board: 2 } }, target: 'skater animation' }).pass, 'route-changed: a non-target quality down -> REJECT even with the target up')
+  // The marker line the gate reads.
+  const mk = markerLine('PASS', 'abcdef1234567890')
+  ok(mk.startsWith('CRITIC: PASS') && mk.includes('head: abcdef1234567890'), 'marker: CRITIC: PASS + the head it was judged at')
+  ok(markerLine('REJECT', 'abc').startsWith('CRITIC: REJECT'), 'marker: REJECT carries the same shape')
+}
+
+// ------------------------------------------------------------ section B
+
+function gateScenario(tag, opts) {
+  const s = buildSandbox(tag, opts)
+  const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
+  const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
+  return { s, r, merged: log.includes('merge'), out: (r.stdout || '') + (r.stderr || '') }
+}
+
+function sectionB() {
+  if (spawnSync('/bin/zsh', ['--version'], { encoding: 'utf8' }).status !== 0) {
+    say('B — SKIP: /bin/zsh missing (GitHub runners); the gate replay is Studio-side law (mergecheck\'s pattern)')
+    return
+  }
+  say('B — the merge gate, against the real forge-merge.sh in a sandbox')
+
+  // 1. REJECT blocks the merge (#7781 item 7 — the gate lives in
+  //    forge-merge.sh because lanes merge their own PRs).
+  {
+    const s = buildSandbox('reject', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: REJECT (head ${s.headOid.slice(0, 7)})\nhead: ${s.headOid}\n\nVERDICT: REJECT`)))
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
+    ok(r.status !== 0 && !log.includes('merge'), 'REJECT stops forge-merge.sh: non-zero exit, gh pr merge never fires')
+    ok((r.stderr || '').includes('REJECT') && (r.stderr || '').includes('#7781'), 'the refusal names the critic and the issue')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 2. PASS does not stop it.
+  {
+    const s = buildSandbox('pass', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: PASS (head ${s.headOid.slice(0, 7)})\nhead: ${s.headOid}\n\nVERDICT: PASS`)))
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
+    ok(log.includes('merge'), 'PASS lets the merge fire')
+    ok(r.status === 0, `forge-merge exits 0 on PASS (got ${r.status})`)
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 3. A visible squad slice with NO verdict never merges.
+  {
+    const { r, merged, out } = gateScenario('none', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    ok(!merged && r.status !== 0, 'no verdict: the merge is refused (the critic runs on every squad merge)')
+    ok(out.includes('scripts/critic.mjs judge'), 'the refusal names the command that produces the verdict')
+  }
+  // 4. A stale verdict (judged at an older head) never gates a merge.
+  {
+    const s = buildSandbox('stale', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: PASS (head dead123)\nhead: dead1234567890abcdef\n\nVERDICT: PASS`)))
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
+    ok(!log.includes('merge') && r.status !== 0, 'stale verdict: refused — a verdict at an older head is not a verdict here')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 5. A squad slice that changes nothing a player can see skips the critic.
+  {
+    const { r, merged, out } = gateScenario('unseen', { labels: SQUAD_LABELS, files: INVISIBLE_FILES, comments: [] })
+    ok(merged && r.status === 0, 'non-visible squad PR: the critic skips it and the merge proceeds')
+    ok(out.includes('SKIP'), 'the skip is said out loud (how that is decided is on stdout)')
+  }
+  // 6. A non-squad PR is never gated (the gate must not slow the whole factory).
+  {
+    const { r, merged } = gateScenario('nosquad', { labels: [{ name: 'game-queue' }], files: VISIBLE_FILES, comments: [] })
+    ok(merged && r.status === 0, 'non-squad PR: untouched by the gate')
+  }
+  // 7. Trust: a stranger-shaped CRITIC: PASS is not a verdict.
+  {
+    const s = buildSandbox('stranger', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: PASS\nhead: ${s.headOid}`, 'NONE')))
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(r.status === 2, 'a comment from a stranger cannot open a merge (trust gate: only OWNER/MEMBER/COLLABORATOR markers count)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 8. criticgate's own exit codes, directly.
+  {
+    const s = buildSandbox('codes', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: REJECT\nhead: ${s.headOid}`)))
+    const rej = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(`CRITIC: PASS\nhead: ${s.headOid}`)))
+    const pas = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify([]))
+    const non = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(rej.status === 1 && pas.status === 0 && non.status === 2, 'criticgate exit codes: REJECT=1, PASS=0, missing=2')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 9. Three rejects name Jon's rule (item 8) without blocking differently.
+  {
+    const s = buildSandbox('thrice', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
+    const three = [
+      comment('CRITIC: REJECT\nhead: a1', 'OWNER', '2026-12-15T16:00:00Z'),
+      comment('CRITIC: REJECT\nhead: a2', 'OWNER', '2026-12-15T17:00:00Z'),
+      comment(`CRITIC: REJECT\nhead: ${s.headOid}`, 'OWNER', '2026-12-15T18:00:00Z'),
+    ].flat()
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(three))
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(r.status === 1 && (r.stderr || '').includes('waiting-jon'), 'three rejects on one slice: the gate names item 8 (waiting-jon, take another slice)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+}
+
+// ------------------------------------------------------------ section C
+
+const REPLAY_PAIRS = [['shipped', 'frozen'], ['shipped', 'half'], ['shipped', 'feet'], ['shipped', 'shipped']]
+const CLIPS = ['shipped', 'frozen', 'half', 'feet']
+// The bar is #7554's eye leg (10/12), scaled to however many pairs the pixel
+// proof leaves in it (Jon's #7836 answer: if 'half' is not visibly damaged on
+// the pinned frames it leaves the bar and the bar becomes 3 pairs).
+const barFor = (units) => Math.ceil((units * 10) / 12)
+
+// Jon's #7836 answer, item 1 — pin the frames: the capture records the game
+// sha it captured at, and criticcheck refuses a re-capture whose sha differs
+// from the pinned one. The bar is measured on the frames that produced
+// 10/12, not on a re-capture whose ground truth is in doubt. The pinned
+// frames predate the pin feature, so their provenance is #7554's own report.
+function pinnedFrames(framesDir) {
+  // docs/forge/ — NOT scripts/squads/: that dir is squad configs, and
+  // squadcheck refuses a json without a "game" slug there (#7837's static red).
+  const pinPath = path.join(SRC, 'docs', 'forge', '1b-pin.json')
+  if (!fs.existsSync(pinPath)) return { err: 'no pin at docs/forge/1b-pin.json' }
+  const pin = JSON.parse(fs.readFileSync(pinPath, 'utf8'))
+  const capPath = path.join(framesDir, 'capture.json')
+  if (fs.existsSync(capPath)) {
+    const cap = JSON.parse(fs.readFileSync(capPath, 'utf8'))
+    if (cap.gameSha !== pin.gameSha) {
+      return { err: `refusing a re-capture: capture sha ${String(cap.gameSha).slice(0, 7)} != pinned ${String(pin.gameSha).slice(0, 7)} — the bar rides the frames that produced 10/12 (Jon's #7836 answer)` }
+    }
+    return { pin, legacy: false }
+  }
+  if (!fs.existsSync(path.join(framesDir, 'report-7554.md'))) {
+    return { err: `${framesDir} carries neither capture.json nor report-7554.md — neither a pinned re-capture nor the #7554 artifact set` }
+  }
+  return { pin, legacy: true }
+}
+
+// The in-box pixel proof (#7554's proof.py: the same skater box, the same
+// mean-difference metric) re-run on the pinned frames — Jon's #7836 answer:
+// if 'half' is not visibly damaged there, it leaves the bar.
+function pixelProof(framesDir) {
+  const py = [
+    'import json, sys',
+    'from PIL import Image, ImageChops, ImageStat',
+    'D = sys.argv[1]',
+    'BX0, BX1, BY0, BY1 = 0.30, 0.72, 0.10, 0.78',
+    'def md(a, b, box=None):',
+    '    if box: a = a.crop(box); b = b.crop(box)',
+    '    return sum(ImageStat.Stat(ImageChops.difference(a.convert("RGB"), b.convert("RGB"))).mean) / 3.0',
+    'out = {}',
+    'for v in ["frozen", "half", "feet"]:',
+    '    rows = []',
+    '    for i in range(12):',
+    '        s = Image.open(f"{D}/frame-shipped-{i:02d}.png")',
+    '        g = Image.open(f"{D}/frame-{v}-{i:02d}.png")',
+    '        W, H = s.size',
+    '        box = (int(BX0*W), int(BY0*H), int(BX1*W), int(BY1*H))',
+    '        mi = md(s, g, box); allt = md(s, g)',
+    '        bw, bh = box[2]-box[0], box[3]-box[1]',
+    '        rows.append((mi, (allt*W*H - mi*bw*bh)/(W*H - bw*bh)))',
+    '    out[v] = {"in": sum(r[0] for r in rows)/len(rows), "out": sum(r[1] for r in rows)/len(rows)}',
+    'print(json.dumps(out))',
+  ].join('\n')
+  try {
+    const r = spawnSync('python3', ['-c', py, framesDir], { encoding: 'utf8', timeout: 180000 })
+    if (r.status !== 0) return null
+    return JSON.parse(r.stdout)
+  } catch { return null }
+}
+
+// The exact per-run orders #7554's eye leg ran (legs-eye.jsonl), so format
+// (a) replays the same presentation the 10/12 was measured on.
+function eyeOrders(framesDir) {
+  const orders = {}
+  try {
+    for (const line of fs.readFileSync(path.join(framesDir, 'legs-eye.jsonl'), 'utf8').split('\n')) {
+      if (!line.trim()) continue
+      const r = JSON.parse(line)
+      const key = `${r.pair[0]}|${r.pair[1]}`
+      if (!orders[key]) orders[key] = []
+      orders[key][r.run] = r.order
+    }
+  } catch { /* no record: alternate the order */ }
+  return (x, y, u) => orders[`${x}|${y}`]?.[u] || (u % 2 === 0 ? [x, y] : [y, x])
+}
+
+async function sectionC() {
+  say('C — live replay: #7554\'s pinned frames through BOTH question formats (Jon\'s #7836 answer)')
+  const framesDir = process.argv.includes('--frames')
+    ? process.argv[process.argv.indexOf('--frames') + 1]
+    : '/tmp/forge/squads1b'
+  if (!fs.existsSync(framesDir)) {
+    say(`  SKIP — no #7554 frames at ${framesDir} (regenerate: scripts/squads1bcapture.mjs on the throwaway qa/squads1b branch)`)
+    return
+  }
+  const pinned = pinnedFrames(framesDir)
+  if (pinned.err) { ok(false, `frames pin: ${pinned.err}`); return }
+  ok(true, `frames pin: ${pinned.legacy ? 'the #7554 artifact set (report-7554.md provenance — the frames predate capture.json)' : 'capture sha matches the pin'} — captured at ${String(pinned.pin.gameSha).slice(0, 7)} on ${pinned.pin.branch}`)
+  let ep
+  try { ep = resolveEndpoint(process.env.CRITIC_PROVIDER || 'omlx') } catch (e) {
+    say(`  SKIP — no judge endpoint (${String(e.message).split('\n')[0].slice(0, 90)})`)
+    return
+  }
+  say(`  judge: ${ep.model} on ${ep.machine} via ${ep.base} — every verdict records model + machine`)
+
+  // The pixel proof decides whether 'half' stays in the bar.
+  let pairs = REPLAY_PAIRS
+  const proof = pixelProof(framesDir)
+  if (!proof) { ok(false, 'the in-box pixel proof ran (python3 + PIL)'); return }
+  const h = proof.half
+  const halfVisible = h.in >= 1.0 && h.in >= 3 * h.out
+  say(`  pixel proof (mean in-box/out-box): frozen ${proof.frozen.in.toFixed(2)}/${proof.frozen.out.toFixed(2)}, half ${h.in.toFixed(2)}/${h.out.toFixed(2)}, feet ${proof.feet.in.toFixed(2)}/${proof.feet.out.toFixed(2)}`)
+  if (halfVisible) {
+    ok(true, `half is visibly damaged on the pinned frames (in-box ${h.in.toFixed(2)} vs out-box ${h.out.toFixed(2)}) — it stays in the bar`)
+  } else {
+    ok(true, `half is NOT visibly damaged on the pinned frames (in-box ${h.in.toFixed(2)} vs out-box ${h.out.toFixed(2)}) — it leaves the bar; the bar becomes 3 pairs (Jon's #7836 answer)`)
+    pairs = REPLAY_PAIRS.filter((p) => p[1] !== 'half')
+  }
+
+  // Sheets: per clip per word — the word printed ON the sheet (#7554: never
+  // by position). 12 frames per clip, 4x3, #7554's territory (~1940px wide).
+  const outDir = path.join('/tmp/forge/critic', `replay-${Date.now()}`)
+  fs.mkdirSync(outDir, { recursive: true })
+  const sheets = {}
+  try {
+    for (const clip of CLIPS) {
+      const frames = []
+      for (let i = 0; i < 12; i++) {
+        const f = path.join(framesDir, `frame-${clip}-${String(i).padStart(2, '0')}.png`)
+        if (fs.existsSync(f)) frames.push(f)
+      }
+      if (frames.length < 8) { say(`  SKIP — clip "${clip}" has only ${frames.length}/12 frames at ${framesDir}`); return }
+      // The burned-in clip time (#7554's tiles carried m:ss.cc per tile; the
+      // capture's probe JSON holds the exact ticks). Without it the sheet is
+      // still composed — the label strip is fidelity, not a gate.
+      let labels = null
+      try {
+        const probe = JSON.parse(fs.readFileSync(path.join(framesDir, `probe-${clip}.json`), 'utf8'))
+        if (Array.isArray(probe.ticksAt) && probe.ticksAt.length === frames.length) labels = probe.ticksAt.map(fmtTick)
+      } catch { /* no probe data: unlabeled tiles */ }
+      for (const word of ['NORTH', 'SOUTH']) {
+        sheets[`${clip}|${word}`] = (await buildSheet({ frames, word, labels, out: path.join(outDir, `${clip}-${word}.png`) })).path
+      }
+    }
+  } catch (e) {
+    say(`  SKIP — sheet composition failed: ${String(e.message).split('\n')[0].slice(0, 90)}`)
+    return
+  }
+  say(`  ${Object.keys(sheets).length} sheets composed in ${outDir}`)
+
+  const meta = { calls: 0, secs: 0, promptTokens: 0, completionTokens: 0, errors: 0 }
+  const note = (r) => { meta.calls++; meta.secs = +(meta.secs + r.secs).toFixed(1); meta.promptTokens += r.promptTokens || 0; meta.completionTokens += r.completionTokens || 0; if (r.error) meta.errors++ }
+
+  const quality = 'skater animation'
+
+  // ---- format (a): #7554's exact question and labels as that report ran
+  // them — the original 4x3 sheets (time-burned, no printed word), presented
+  // positionally (first image = A, second = B), the same per-run orders
+  // legs-eye.jsonl recorded. ONE fresh call per verdict: the 10/12 was one
+  // run of twelve.
+  const orderFor = eyeOrders(framesDir)
+  const sheetsA = {}
+  for (const clip of CLIPS) {
+    const s = path.join(framesDir, `sheet-${clip}.png`)
+    if (fs.existsSync(s)) sheetsA[clip] = s
+  }
+  let formatA = null
+  if (Object.keys(sheetsA).length === CLIPS.length) {
+    const callsA = []
+    pairs.forEach(([x, y], pi) => {
+      for (let u = 0; u < 3; u++) callsA.push({ pi, pair: [x, y], u, order: orderFor(x, y, u) })
+    })
+    const resA = await pool(callsA, 3, async (j) => {
+      const res = await judgeCall({ ep, parts: pairCallPartsA({ firstPath: sheetsA[j.order[0]], secondPath: sheetsA[j.order[1]], quality }) })
+      note(res)
+      return { ...j, ...res, judge: { model: ep.model, machine: ep.machine }, answer: parseVerdictA(res.text) }
+    })
+    let rightA = 0, namedA = 0, secondA = 0
+    const rowsA = []
+    for (const r of resA) {
+      const control = r.pair[0] === r.pair[1]
+      const physical = r.answer === 'A' ? r.order[0] : r.answer === 'B' ? r.order[1] : null
+      const isNamed = r.answer === 'A' || r.answer === 'B'
+      if (isNamed) { namedA++; if (physical === r.order[1]) secondA++ }
+      const isRight = control ? r.answer === 'NEITHER' : physical === r.pair[1]
+      if (isRight) rightA++
+      rowsA.push({ pair: r.pair, u: r.u, order: r.order, answer: r.answer, verdict: r.answer, truth: control ? 'NEITHER' : r.pair[1], right: isRight, judge: r.judge })
+    }
+    const controlA = rowsA.filter((r) => r.pair[0] === r.pair[1])
+    formatA = { right: rightA, total: rowsA.length, bar: barFor(rowsA.length), named: namedA, second: secondA, controlClean: controlA.length === 3 && controlA.every((r) => r.answer === 'NEITHER'), rows: rowsA }
+    say('')
+    for (const r of rowsA) {
+      say(`  (a) ${r.pair[0]} vs ${r.pair[1]} run ${r.u}: order ${r.order.join('/')} -> ${r.answer} truth=${r.truth} ${r.right ? 'ok' : 'MISS'} [${r.judge.model} on ${r.judge.machine}]`)
+    }
+    say(`  format (a): ${rightA}/${rowsA.length} right (bar >=${formatA.bar}) — position bias: ${secondA}/${namedA} side-naming answers picked the second-position sheet`)
+  } else {
+    say('  SKIP format (a) — the original #7554 sheets are not all in the frames dir')
+  }
+
+  // ---- format (b): the engine's current question — named sheets, description
+  // first. Each verdict unit = TWO fresh calls, the order swapped between
+  // them (#7554's agreement rule: a verdict counts only if both runs agree,
+  // otherwise "can't tell").
+  const units = []
+  pairs.forEach(([x, y], pi) => {
+    for (let u = 0; u < 3; u++) units.push({ pi, pair: [x, y], u })
+  })
+  const calls = []
+  for (const unit of units) {
+    for (let c = 0; c < 2; c++) {
+      const order = c === 0 ? unit.pair : [unit.pair[1], unit.pair[0]] // swapped
+      calls.push({ ...unit, c, order })
+    }
+  }
+  const results = await pool(calls, 3, async (j) => {
+    const res = await judgeCall({ ep, parts: pairCallParts({ nPath: sheets[`${j.order[0]}|NORTH`], sPath: sheets[`${j.order[1]}|SOUTH`], quality }) })
+    note(res)
+    return { ...j, ...res, answer: parseVerdict(res.text) }
+  })
+
+  // Tally: one verdict per unit (the two swapped calls must agree).
+  let right = 0
+  const byUnit = new Map()
+  for (const r of results) {
+    const key = `${r.pi}:${r.u}`
+    if (!byUnit.has(key)) byUnit.set(key, [])
+    byUnit.get(key).push(r)
+  }
+  const unitRows = []
+  for (const [key, rs] of byUnit) {
+    const [piS, uS] = key.split(':').map(Number)
+    const [x, y] = pairs[piS]
+    const ordered = rs.sort((a, b) => a.c - b.c)
+    const v = runPairVerdict(ordered.map((r) => ({ answer: r.answer, order: r.order })))
+    const control = x === y
+    const truth = control ? 'same' : 'shipped' // the intact side is better; the control is SAME
+    const isRight = v.side === truth
+    if (isRight) right++
+    unitRows.push({ pair: [x, y], u: uS, verdict: v.side, truth, right: isRight, answers: ordered.map((r) => r.answer), judge: { model: ep.model, machine: ep.machine } })
+  }
+  const controlRows = unitRows.filter((r) => r.pair[0] === r.pair[1])
+  const controlClean = controlRows.length === 3 && controlRows.every((r) => r.verdict === 'same')
+  // Position bias on format (b): the second image of every call is the SOUTH
+  // sheet, so a SOUTH answer is a second-position pick.
+  const namedB = results.filter((r) => r.answer === 'NORTH' || r.answer === 'SOUTH')
+  const secondB = results.filter((r) => r.answer === 'SOUTH')
+  say('')
+  for (const r of unitRows) {
+    say(`  (b) ${r.pair[0]} vs ${r.pair[1]} run ${r.u}: verdict=${r.verdict} truth=${r.truth} ${r.right ? 'ok' : 'MISS'} (calls: ${r.answers.join('/')}) [${r.judge.model} on ${r.judge.machine}]`)
+  }
+  say(`  format (b): ${right}/${unitRows.length} right (bar >=${barFor(unitRows.length)}) — position bias: ${secondB.length}/${namedB.length} side-naming calls picked the second-position sheet`)
+  say('')
+  const bBar = barFor(unitRows.length)
+  const aClears = formatA ? formatA.right >= formatA.bar : false
+  const bClears = right >= bBar
+  if (formatA) {
+    ok(formatA.right >= formatA.bar || bClears, `a replay clears the bar on the judge's machine (${ep.machine}) — (a) ${formatA.right}/${formatA.total}, (b) ${right}/${unitRows.length}`)
+    ok(formatA.controlClean, 'format (a) control clean: NEITHER in all three control verdicts')
+  } else {
+    ok(bClears, `replay: ${right}/${unitRows.length} verdict units right (bar >=${bBar})`)
+  }
+  ok(controlClean, 'control clean: the shipped-vs-shipped control answered SAME in all three units (it never slipped)')
+  ok(meta.errors === 0, `every judge call answered (${meta.calls} calls, ${meta.secs}s, ${meta.promptTokens} prompt tokens, ${meta.completionTokens} completion tokens on ${ep.machine})`)
+  ok(meta.promptTokens > 0 && meta.secs > 0, 'the verdict reports seconds and tokens per call (#7781 "Done when")')
+  // Jon's #7836 answer, item 2: if (a) clears the bar and (b) does not, the
+  // engine goes back to (a) and keeps only the order-swap as a reported
+  // number, not as a veto.
+  if (formatA && aClears && !bClears) {
+    say('  Jon\'s rule fires: (a) clears and (b) does not — the engine goes back to format (a); the order-swap stays a reported number, not a veto.')
+  } else if (formatA && !aClears && bClears) {
+    say('  (b) clears alone — the engine keeps its current format; (a) is reported as the weaker interface.')
+  } else if (formatA && !aClears && !bClears) {
+    say('  Neither format clears — nothing merges on this replay ("Nothing merges until a replay clears on the machine that serves the judge"); the measurement stands as the report.')
+  } else if (formatA) {
+    say('  Both formats clear — the engine keeps its current format; both tallies are reported.')
+  }
+  const record = {
+    stamp: Date.now(), machine: ep.machine, model: ep.model, base: ep.base, quality,
+    framesDir, pinnedSha: pinned.pin.gameSha, proof,
+    formatA, formatB: { right, total: unitRows.length, bar: bBar, named: namedB.length, second: secondB.length, controlClean, meta, units: unitRows },
+  }
+  fs.writeFileSync(path.join(outDir, 'replay.json'), JSON.stringify(record, null, 2))
+  say(`  record: ${path.join(outDir, 'replay.json')}`)
+}
+
+// ------------------------------------------------------------ main
+
+sectionA()
+sectionB()
+await sectionC()
+
+say('')
+say(`criticcheck: ${pass} ok, ${fail} fail`)
+process.exit(fail ? 1 : 0)
