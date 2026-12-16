@@ -343,7 +343,11 @@ const WhipAndCandleGame = () => {
                 const p = popups[i]
                 p.ttl--
                 const y = 66 + (popups.length - 1 - i) * 11 - (70 - p.ttl) * 0.25
-                text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, y, p.ttl > 30 ? p.col : '#787878', 2)
+                // auto-fit: 21 chars is the scale-2 ceiling (6px advance × 2,
+                // W = 256); anything longer drops a step instead of clipping
+                // off both edges — the hourglass and cross banners overflow
+                const sc = textWidth(p.msg, 2) > W - 6 ? 1 : 2
+                text5(ctx, p.msg, p.x - textWidth(p.msg, sc) / 2, y, p.ttl > 30 ? p.col : '#787878', sc)
             }
             if (payT > 0) payT--
             if (flash > 0) {
