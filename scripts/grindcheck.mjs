@@ -4643,24 +4643,27 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: eight stages — the district deepens past its first card (#8095) — descending clocks, every objective has a target',
-        STAGES.length === 8 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+    ok('#3941 levels law: nine stages — the district deepens past its second card (#8219) — descending clocks, every objective has a target',
+        STAGES.length === 9 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
         STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 && STAGES[6].time === 65 &&
-        STAGES[7].time === 60 &&
+        STAGES[7].time === 60 && STAGES[8].time === 55 &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
     // #7814 slice 2 — the EAST branch's first card: the district's gate is the
     // grade binding (park: 'east-district' IS what lookKeyForStage reads), the
     // objectives reuse established ids (the OBJ_TARGETS table stays pinned —
-    // no new gate ships with a new branch). #8095 deepened the branch: the
-    // second card joined and carries the crown — the first card keeps its
-    // index, tour and stamps untouched (no renumbering, no migration).
-    ok('#8095 EAST branch law: both district cards bind the harbour grade and reuse the grammar\'s ids; the first card\'s tour is untouched and the second carries the crown',
+    // no new gate ships with a new branch). #8095 deepened the branch and
+    // #8219 deepened it again: the second and third cards joined and each
+    // carried the crown in turn — the earlier cards keep their index, tour
+    // and stamps untouched (no renumbering, no migration).
+    ok('#8219 EAST branch law: all three district cards bind the harbour grade and reuse the grammar\'s ids; the first two keep their tours and the third carries the crown',
         STAGES[6].park === 'east-district' && !STAGES[6].capstone &&
         STAGES[6].objs.map(o => o.id).join(',') === 'railGrab,secret,spell2' &&
-        STAGES[7].park === 'east-district' && STAGES[7].capstone === true &&
+        STAGES[7].park === 'east-district' && !STAGES[7].capstone &&
         STAGES[7].objs.map(o => o.id).join(',') === 'roofMega,stall2,gapAir' &&
-        LADDER[1].park === 'EAST' && LADDER[1].cards.join(',') === '6,7' && LADDER[1].capstone === 7)
+        STAGES[8].park === 'east-district' && STAGES[8].capstone === true &&
+        STAGES[8].objs.map(o => o.id).join(',') === 'switch2,twinRev,grab2' &&
+        LADDER[1].park === 'EAST' && LADDER[1].cards.join(',') === '6,7,8' && LADDER[1].capstone === 8)
     ok('#3941 levels law: stage 0 IS slice 5\'s tour — the pins\' ground (names/shorts/pts unchanged)',
         CHALLENGES === STAGES[0].objs &&
         JSON.stringify(STAGES[0].objs.map(({ id, ...rest }) => rest)) === JSON.stringify([
@@ -4678,11 +4681,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         makeGame(3, 'run', 5).stage === 5 && Math.abs(makeGame(3, 'run', 5).timeLeft - 70) < 0.01 &&
         // #7814 slice 2 — the EAST card stamps like any card: the descent
         // opened past the crown, so rung 7 is a rung (65s). #8095 deepened
-        // the branch: rung 8 is a rung too (60s), and the junk list starts
-        // PAST it (7 is no longer junk — it is the district's second card).
+        // the branch: rung 8 is a rung too (60s). #8219 deepened it again:
+        // rung 9 is a rung (55s), and the junk list starts PAST it (8 is no
+        // longer junk — it is the district's third card).
         makeGame(3, 'run', 6).stage === 6 && Math.abs(makeGame(3, 'run', 6).timeLeft - 65) < 0.01 &&
         makeGame(3, 'run', 7).stage === 7 && Math.abs(makeGame(3, 'run', 7).timeLeft - 60) < 0.01 &&
-        [8, 9, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        makeGame(3, 'run', 8).stage === 8 && Math.abs(makeGame(3, 'run', 8).timeLeft - 55) < 0.01 &&
+        [9, 10, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
 
     // #7814 slice 2 — the ladder law: the descent is a LADDER, not a line.

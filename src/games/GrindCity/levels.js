@@ -44,9 +44,10 @@ export const LADDER = [
     // The descent opened past the crown (#7814 slice 2): the EAST branch's
     // first card hangs here — never appended past PLAZA's capstone. Its
     // capstone comes with the branch's last card; with one card, that card
-    // crowns the branch. The district deepened (#8095): the second card
-    // joined and the crown moved with it — the branch's LAST card caps.
-    { park: 'EAST', branch: 1, cards: [6, 7], capstone: 7 },
+    // crowns the branch. The district deepened twice (#8095, #8219): the
+    // second and third cards joined and the crown moved with each — the
+    // branch's LAST card caps.
+    { park: 'EAST', branch: 1, cards: [6, 7, 8], capstone: 8 },
 ]
 
 export const STAGES = [
@@ -176,10 +177,9 @@ export const STAGES = [
         // REUSE established ids — the OBJ_TARGETS table stays pinned, no new
         // gate ships with the card — and they ask the verbs the first card
         // never rode: the mega, the coping stall, the big air. The clock
-        // keeps descending (60), and the crown moves here: a branch's
-        // capstone comes with its last card.
+        // keeps descending (60). The crown moved on with the branch's last
+        // card (#8219): a branch's capstone comes with its last card.
         park: 'east-district',
-        capstone: true,
         name: 'THE ROOF LINE',
         short: 'ROOFS',
         time: 60,
@@ -188,6 +188,31 @@ export const STAGES = [
             { id: 'roofMega', name: 'THE ROOF ANSWERS · MEGA AIR',      short: 'ROOF MEGA',    pts: 1000 },
             { id: 'stall2',   name: 'THE BANK HOLDS · 2 COPING STALLS', short: 'STALL ×2',     pts: 1400 },
             { id: 'gapAir',   name: 'THE CANAL FLIGHT · BIG AIR',       short: 'CANAL FLIGHT', pts: 1800 },
+        ],
+    },
+    {
+        // Squad slice #8219 (pass 7, gap 1 — the district's THIRD card): the
+        // ground was REAL but two cards rode its spine; this deepens the
+        // district before a third park opens by turning it. The line asks the
+        // verbs the district never asked for — the fakie on the bank's faces,
+        // the flow through the bowl the roof line only flies over, and the
+        // dock steel twice — so the ground carries a line a player can find
+        // and ride past the gate, on terrain #8161 already draws and rides.
+        // No new geometry and no new steel: the card schema carries it the way
+        // the plaza's six cards share one park, and the objectives REUSE
+        // established ids (the OBJ_TARGETS table stays pinned — no new gate
+        // ships with the card). The clock keeps descending (55), and the crown
+        // moves here: a branch's capstone comes with its last card.
+        park: 'east-district',
+        capstone: true,
+        name: 'THE BOWL LINE',
+        short: 'BOWL',
+        time: 55,
+        blurb: 'THE DISTRICT TURNS — fakie the bank, flow the bowl, steel twice',
+        objs: [
+            { id: 'switch2', name: 'FAKIE THE BANK · 2 SWITCH TRICKS', short: 'SWITCH ×2',   pts: 1000 },
+            { id: 'twinRev', name: 'TWIN FLOW · 2 REVERTS',           short: 'TWIN REVERTS', pts: 1400 },
+            { id: 'grab2',   name: 'DOCK STEEL TWICE · 2 RAIL GRABS', short: 'GRAB ×2',      pts: 1800 },
         ],
     },
 ]
