@@ -44,6 +44,11 @@ const ArkanoidGame = () => {
     const [watching, setWatching] = useState(false) // #1637 WATCH: the prover clears the wall
     const watchingRef = useRef(false)
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
+    // #7877 — the mode select: 1P, or the cabinet's alternating two-player.
+    // The ref is what the sim closure reads; the state is what the pills paint.
+    const [modeSel, setModeSel] = useState(1)
+    const modeSelRef = useRef(1)
+    const pickMode = useCallback((m) => { modeSelRef.current = m; setModeSel(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
     const board = () => { try { return JSON.parse(localStorage.getItem('arkanoid.board') || '[]') } catch { return [] } }
@@ -207,6 +212,10 @@ const ArkanoidGame = () => {
                 else if (e.type === 'enemy') { audioController.playNoise(0.05, 0.05); burst(e.x, e.y, 6, '#ff5d5d') }
                 else if (e.type === 'laser') audioController.playTone(960, 0.03, 'square', 0.03)
                 else if (e.type === 'death') { say('LOST!'); audioController.playDeath(); shake = 8 }
+                // #7877 — the seat handoff: P2 takes the Vaus on the board P1
+                // left. The toast carries the seat change; the sweep is the
+                // cabinet's "your turn" — brighter than the death sting under it.
+                else if (e.type === 'handoff') { say(`PLAYER ${e.to + 1} — TAKE THE VAUS`); audioController.playSweep(392, 784, 0.45, 'square', 0.07); shake = 4 }
                 else if (e.type === 'round') { say(`${ROUNDS[gs.round].name}`); audioController.playSweep(330, 660, 0.3, 'square', 0.07) }
                 else if (e.type === 'bossEye') { audioController.playNoise(0.07, 0.07); burst(e.x, e.y, 8, '#ff5d5d'); shake = 3 }
                 else if (e.type === 'bossPhase') { say('DOH FLINCHES!'); audioController.playSweep(220, 660, 0.5, 'sawtooth', 0.08) }
@@ -647,7 +656,17 @@ const ArkanoidGame = () => {
             // soft vignette + scanlines, baked — the field reads as a lit panel, not a void
             ctx.drawImage(fxLayer, 0, 0)
 
-            text(String(gs.score).padStart(6, '0'), 34, 10, 9, '#ffd23f', 4)
+            if (gs.mode === 2) {
+                // #7877 — two ledgers on the rail: the seated pilot's score lit
+                // gold, the other dimmed until it takes the seat. P2's ledger
+                // reads 000000 until the handoff banks P1's final score.
+                const s1 = gs.seat === 0 ? gs.score : gs.bench.score
+                const s2 = gs.seat === 1 ? gs.score : 0
+                text(`P1 ${String(s1).padStart(6, '0')}`, 40, 10, 8, gs.seat === 0 ? '#ffd23f' : '#8fa3d8', gs.seat === 0 ? 4 : 0)
+                text(`P2 ${String(s2).padStart(6, '0')}`, W - 40, 10, 8, gs.seat === 1 ? '#ffd23f' : '#8fa3d8', gs.seat === 1 ? 4 : 0)
+            } else {
+                text(String(gs.score).padStart(6, '0'), 34, 10, 9, '#ffd23f', 4)
+            }
             // lives as mini-Vaus glyphs — same palette as the paddle (pink caps, lit
             // cyan edge, toned hull, white cockpit), so the HUD speaks the field's language
             for (let i = 0; i < gs.lives; i++) {
@@ -657,11 +676,16 @@ const ArkanoidGame = () => {
                 ctx.fillStyle = '#5dc8ff'; ctx.fillRect(x + 1, y + 1, 5, 1)
                 ctx.fillStyle = '#2a5a7a'; ctx.fillRect(x + 1, y + 2, 5, 2)
             }
+            // #7877 — the seat tag rides the lives glyphs: whose Vaus they are
+            if (gs.mode === 2) text(`P${gs.seat + 1}`, 2 + gs.lives * 9 + 10, H - 3, 7, '#5dc8ff', 2)
             if (!ROUNDS[gs.round].boss) text(`${gs.round + 1}-${ROUNDS[gs.round].name.replace('ROUND ', '')}`, W / 2, 10, 8, '#dfe9ff', 3)
             else text('DOH', W / 2, 10, 9, '#ff5d5d', 5)
-            if (gs.power.laser === 1) text('LASER', W - 30, 10, 7, '#ff5db0', 3)
-            if (gs.power.sticky === 1) text('CATCH', W - 30, 10, 7, '#5dff8f', 3)
-            if (gs.power.multi > 1) text(`${gs.power.multi}x BALL`, W - 32, 18, 7, '#ffd23f', 3)
+            // #7877 — in 2P the P2 ledger owns the top-right corner, so the power
+            // tags stack below it; 1P keeps its original places.
+            const pwY = gs.mode === 2 ? 20 : 10
+            if (gs.power.laser === 1) text('LASER', W - 30, pwY, 7, '#ff5db0', 3)
+            if (gs.power.sticky === 1) text('CATCH', W - 30, pwY, 7, '#5dff8f', 3)
+            if (gs.power.multi > 1) text(`${gs.power.multi}x BALL`, W - 32, pwY + 8, 7, '#ffd23f', 3)
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 20, 10, '#e9f7ff', 6); toast-- }
 
             const sc = screenRef.current
@@ -669,13 +693,29 @@ const ArkanoidGame = () => {
                 ctx.fillStyle = 'rgba(3,3,12,0.62)'
                 ctx.fillRect(0, 0, W, H)
                 for (const l of attractFrame(gs.tick)) text(l.text, l.x, l.y, l.size, l.col, l.glow)
+                // #7877 — the seated mode, read back on the cabinet screen. Its
+                // own line above the title: never stacked into the info band, so
+                // rule 6's audit (attract.js) stays the whole story down there.
+                if (modeSelRef.current === 2) text('TWO PLAYERS — ALTERNATING SEATS', W / 2, 24, 8, '#5dc8ff', 4)
             }
             if (sc === 'over') {
                 ctx.fillStyle = 'rgba(3,3,12,0.72)'
                 ctx.fillRect(0, 0, W, H)
-                text(gs.end === 'win' ? 'DOH IS NO MORE' : 'GAME OVER', W / 2, 88, 16, gs.end === 'win' ? '#5dff8f' : '#ff5d5d', 10)
-                text(`SCORE ${String(gs.score).padStart(6, '0')}`, W / 2, 112, 10, '#ffd23f', 4)
-                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, 140, 9, '#e9f7ff', 4)
+                const won = gs.end === 'win'
+                const twoP = gs.mode === 2
+                text(won ? 'DOH IS NO MORE' : 'GAME OVER', W / 2, won && twoP ? 80 : 88, won && twoP ? 14 : 16, won ? '#5dff8f' : '#ff5d5d', 10)
+                if (twoP) {
+                    // #7877 — the reckoning: both ledgers side by side, the
+                    // higher one named. A tie is a dead heat, not a shared win.
+                    const s1 = gs.seat === 0 ? gs.score : gs.bench.score
+                    const s2 = gs.seat === 1 ? gs.score : 0
+                    text(`P1 ${String(s1).padStart(6, '0')}  P2 ${String(s2).padStart(6, '0')}`, W / 2, 106, 9, '#e9f7ff', 3)
+                    const tie = s1 === s2
+                    text(tie ? 'DEAD HEAT' : `PLAYER ${s1 > s2 ? 1 : 2} WINS`, W / 2, 126, 11, tie ? '#8fa3d8' : '#ffd23f', 5)
+                } else {
+                    text(`SCORE ${String(gs.score).padStart(6, '0')}`, W / 2, 112, 10, '#ffd23f', 4)
+                }
+                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, twoP ? 150 : 140, 9, '#e9f7ff', 4)
             }
         }
 
@@ -692,7 +732,8 @@ const ArkanoidGame = () => {
             }
             draw()
             const h = hudRef.current
-            if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
+            // #7877 — the strip names the seated pilot in 2P; 1P is untouched.
+            if (h.score) h.score.textContent = (gs.mode === 2 ? `P${gs.seat + 1} ` : '') + String(gs.score).padStart(6, '0')
             if (h.lives) h.lives.textContent = String(gs.lives)
             if (h.round) h.round.textContent = ROUNDS[gs.round].name
         }
@@ -700,11 +741,12 @@ const ArkanoidGame = () => {
         // ---------------------------------------------------------------- input ----
         const startPlay = () => {
             const pin = seedFromQuery()
-            gs = makeGame(pin != null ? pin >>> 0 : 0)
+            // #7877: the attract select seats the mode — 1P, or alternating 2P.
+            gs = makeGame(pin != null ? pin >>> 0 : 0, modeSelRef.current)
             watchingRef.current = false // #1637 a new run starts with the paddle in your hand
             setWatching(false)
             setMode('play')
-            say(ROUNDS[0].name)
+            say(modeSelRef.current === 2 ? 'PLAYER 1 — BREAK THE WALLS' : ROUNDS[0].name)
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
         const onKeyDown = (ev) => {
@@ -712,7 +754,13 @@ const ArkanoidGame = () => {
             if (ev.code === 'ArrowRight') keys.r = true
             if (ev.code === 'Space') { keys.f = true; keys.fEdge = true }
             if (ev.code === 'Escape' || ev.code === 'Backquote') { ev.preventDefault(); setPaused((p) => !p) }
-            if (screenRef.current === 'attract') { startPlay(); return }
+            if (screenRef.current === 'attract') {
+                // #7877 — 1/2 seat the mode at attract instead of starting; any
+                // other key starts with the seated mode (pills mirror this on touch).
+                if (ev.code === 'Digit1' || ev.code === 'Numpad1') { pickMode(1); return }
+                if (ev.code === 'Digit2' || ev.code === 'Numpad2') { pickMode(2); return }
+                startPlay(); return
+            }
             if (screenRef.current === 'over' && performance.now() - overAtRef.current > 900) { startPlay(); return }
             // #1637 WATCH: Y hands the wall to the prover; any driving key takes it back.
             if (isWatchKey(ev)) { watchingRef.current = !watchingRef.current; setWatching(watchingRef.current); if (watchingRef.current) playWatchStart(); else playWatchStop(); return }
@@ -744,11 +792,13 @@ const ArkanoidGame = () => {
                 watching: () => watchingRef.current, // #1637 watchcheck: is the prover clearing?
                 setKeys: (k) => { keys.l = !!k.l; keys.r = !!k.r; if (k.f) keys.fEdge = true },
                 plan: (seed = 0, opts) => plan(seed, opts),
-                restart: () => { gs = makeGame(0) },
+                restart: (mode = 1) => { gs = makeGame(0, mode) }, // #7877: mode 2 seats the alternation
                 setRound: (n) => { gs.round = n; gs.clearAt = 0; gs.bricks = []; const R = ROUNDS[n]; if (!R.boss) { let id = 0; for (let r = 0; r < R.rows.length; r++) for (let c = 0; c < R.rows[r].length; c++) { const ch = R.rows[r][c]; if (ch === '.') continue; gs.bricks.push({ id: id++, col: c, row: r, x: CFG.wallX + c * CFG.colW, y: CFG.ceilY + r * CFG.rowH, kind: ch === 'g' ? 'gold' : ch === 's' ? 'silver' : 'normal', hp: ch === 's' ? 3 : 1, alive: true, capsule: 'LSDCB+E'.includes(ch) ? ch : null }) } } },
                 events: () => evLog,
                 probe: () => ({
                     tick: gs.tick, screen: screenRef.current, score: gs.score, lives: gs.lives, round: gs.round,
+                    mode: gs.mode, seat: gs.seat, benchScore: gs.bench ? gs.bench.score : null, // #7877
+                    modeSel: modeSelRef.current, // #7877: the attract select, before a run seats it
                     hash: stateHash(gs), paddle: gs.paddle.x,
                     ball: gs.balls[0] ? { x: gs.balls[0].x, y: gs.balls[0].y, vx: gs.balls[0].vx, vy: gs.balls[0].vy, stuck: !!gs.balls[0].stuck } : null,
                 }),
@@ -760,8 +810,8 @@ const ArkanoidGame = () => {
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
                 id: 'arkanoid',
                 buttons: ['left', 'right', 'a'],
-                reset: (seed) => {
-                    gs = makeGame(seed >>> 0)
+                reset: (seed, mode = 1) => { // #7877: mode 2 seats the alternation for QA drivers
+                    gs = makeGame(seed >>> 0, mode)
                     evLog.length = 0; parts.length = 0
                     keys.l = keys.r = keys.f = keys.fEdge = false
                     prevA = false; demoAt = 0
@@ -776,6 +826,7 @@ const ArkanoidGame = () => {
                 state: () => ({
                     tick: gs.tick, score: gs.score, done: gs.end !== null,
                     seed: gs.seed, lives: gs.lives, round: gs.round,
+                    mode: gs.mode, seat: gs.seat, // #7877 — additive; the contract reads tick/score/done/hash
                     paddle: gs.paddle.x, hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -803,7 +854,7 @@ const ArkanoidGame = () => {
             window.removeEventListener('virtualcontrols', onPad)
             if (import.meta.env.DEV) { unmountDbg('arkanoid'); unexposeGame(); delete window.__arkTest }
         }
-    }, [setMode])
+    }, [setMode, pickMode])
 
     // #4368 — the stage fits the viewport, not just the width cap (the #3460
     // doctrine, same shape as Smash TV): the bare max-w chain caps WIDTH only,
@@ -844,9 +895,35 @@ const ArkanoidGame = () => {
             {screen === 'play' && watching && (
                 <WatchToast className="absolute z-50" />
             )}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                #7877 — the mode select rides in the same row: two pills seat 1P or
+                the alternating 2P (tap seats, it never starts — buttons keep their
+                own semantics under #430 tap-to-start, and the start tap then uses
+                the seated mode). One row keeps the cluster's footprint, so the
+                attract prompt above stays unstacked on a phone. */}
+            {/* #7877 — the mode select rides the WATCH row (tap seats, never
+                starts); WATCH stays the row's first child so the watchphone
+                gate's window above the attract button keeps its anchors. */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}><span className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span><AttractWatchButton /></div>
+                <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
+                    <span className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                    <div className="flex items-center gap-2 pointer-events-auto">
+                        <AttractWatchButton />
+                        {[1, 2].map((m) => (
+                            <button
+                                key={m}
+                                data-mode-pill={m}
+                                title={m === 1 ? 'one pilot' : 'two pilots, alternating seats'}
+                                className={`select-none rounded-full border-2 font-mono font-bold tracking-widest transition-all ${modeSel === m ? 'bg-cyan-400 border-cyan-100 text-cyan-950 shadow-lg' : 'bg-white/10 border-white/30 text-slate-200'}`}
+                                style={{ minWidth: 56, height: 44, fontSize: 13, padding: '0 12px', touchAction: 'none' }}
+                                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); pickMode(m) }}
+                            >
+                                {m === 1 ? '1P' : '2P'}
+                            </button>
+                        ))}
+                        <AttractWatchButton />
+                    </div>
+                </div>
             )}
             {screen === 'play' && !paused && (<div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}><WatchButton on={watching} /></div>)}
             <VirtualControls visible={screen === 'play' && !paused} />

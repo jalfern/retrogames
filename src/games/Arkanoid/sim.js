@@ -51,18 +51,28 @@ export const CFG = {
     bossPhases: [[-24, 0, 24], [-32, -16, 0, 16, 32], [-36, -24, -12, 0, 12, 24, 36]],
     clearGrace: 90,
     maxLives: 5,
+    startLives: 3,    // #7877: lives at the opening — and at every seat handoff
     oneUpStep: 10000, // #7741: the shipped controls promise "1UP every 10,000"
 }
 
 const CAPS = 'LSDCB+E'
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 
-export function makeGame(seed = 0) {
+// #7877: mode 2 seats two pilots alternately, the way the cabinet did. The
+// seated pilot's live ledger is ALWAYS gs.lives / gs.score / gs.oneUpAt (so
+// every scoring rule below is seat-blind); gs.bench banks the benched pilot's
+// final {score, lives} at the handoff. Mode 1 keeps the pre-#7877 shape and
+// the pre-#7877 stateHash byte-for-byte — the new fields ride the hash only
+// in mode 2.
+export function makeGame(seed = 0, mode = 1) {
     const gs = {
         seed,
+        mode,
+        seat: 0,
+        bench: null,
         tick: 0,
         round: 0,
-        lives: 3,
+        lives: CFG.startLives,
         score: 0,
         oneUpAt: CFG.oneUpStep, // #7741: the controls promise — 1UP every 10,000
         paddle: { x: W / 2, w: CFG.paddleW },
@@ -179,7 +189,27 @@ function killBall(gs) {
     gs.capsules = []
     gs.lasers = []
     gs.bullets = []
-    if (gs.lives <= 0) { gs.end = 'over'; return }
+    if (gs.lives <= 0) {
+        // #7877 seat handoff: in two-player mode the FIRST pilot's last life
+        // passes the Vaus instead of ending the game — P2 inherits the board
+        // as P1 left it (same round, the wall stays as carved; the power
+        // clearing above is the same clearing any life loss gets), with fresh
+        // lives, a fresh 1UP ledger and score from zero. P2's last life IS
+        // game over. Fidelity interpretation (#237, recorded on #7877): the
+        // cabinet's exact handoff record was not reachable from this repo —
+        // the board-as-left reading is the one shipped and pinned below.
+        if (gs.mode === 2 && gs.seat === 0) {
+            gs.bench = { score: gs.score, lives: 0 }
+            gs.seat = 1
+            gs.score = 0
+            gs.lives = CFG.startLives
+            gs.oneUpAt = CFG.oneUpStep
+            gs.events.push({ type: 'handoff', to: 1 })
+            stickNewBall(gs)
+            return
+        }
+        gs.end = 'over'; return
+    }
     stickNewBall(gs)
 }
 
@@ -554,5 +584,8 @@ export function stateHash(gs) {
         gs.boss ? `p${gs.boss.phase}:${gs.boss.eyes.filter((e) => e.alive).length}@${gs.boss.x.toFixed(2)}` : '-',
         gs.power.laser, gs.power.catch, gs.power.expandAt, gs.power.slowAt, gs.end || '-',
     ]
+    // #7877: the two ledgers ride the hash only in mode 2 — a 1P run hashes
+    // byte-for-byte what it hashed before two players existed.
+    if (gs.mode === 2) parts.push(`m2:seat${gs.seat}:${gs.bench ? gs.bench.score : '-'}`)
     return fnv(parts.join('|'))
 }
