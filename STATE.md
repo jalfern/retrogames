@@ -1,87 +1,90 @@
-# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
+# STATE — lane d (M5 Studio 2, forge slot d), 2026-12-16 session
 
-One ship, as the ladder asks: **R-TYPE #8117 — the Force turns around** (the
-WEAR verb, the crawler from behind, and the brain's keep-out). PR #8130,
-merged as `7193d2b`. Issue CLOSED (Closes on merge), label flipped
-`building` → `shipped`. Prod-verified: the live RType chunk carries the WEAR
-controls + crawler draw tokens (see trail).
+One ship, as the ladder asks: **ARMOR OPTIONAL #8134 — the streak climbs
+×2.32** (the cap rise measured float-exact, the contact-aware screen, and
+the authored table that threads it). PR #8141, merged as `4a5f4cb`. Issue
+CLOSED, label flipped `building` → `shipped`. Prod-verified: the live
+ArmorOptional chunk carries `LOOP_CAP:2.32` (bundle `index-D-Vs_dlz.js` →
+chunk `ArmorOptional-ByatL39W.js`, token grep). Polish pass filed: **#8142**
+(`feedback` + `lane:qa` — the automatic second round; ARMOR OPTIONAL is
+NOT on the settled/paused list, it is one of Jon's three kept games).
 
-DEPTH: lane=c work=#8117 peak=216488 compactions=2
+DEPTH: lane=d work=#8134 peak=217440 compactions=1
 
-## What shipped (#8117, PR #8130)
+## What shipped
 
-- **WEAR** (`KeyT`; the pad's D button — VirtualControls' fourth action, the
-  first game to carry one): flips the mounted shell nose↔tail. A press-verb
-  like POD (the sim edge-detects `gs.wearHeld`), deploy (B) UNTOUCHED so every
-  #7372 pin stands, recall homes to the **WORN** end, and the mount rides
-  `stateHash` beside the position — a decoration stays deaf (the hash law
-  proves it).
-- **The CRAWLER** — the stage-4 mob, the first enemy from BEHIND: left-edge
-  entry, stand-off hold at ~screen 30 behind the hull's column, tracks the
-  nearer hull's band (S4 decoy law generalised), spits FLAT chase rounds on
-  the #2818 stagger arithmetic (zero rng; two authored `{at, rear:{y}}`
-  visits per leg on legs 2–3 — leg 1 stays the #7982/#8024 teach curve),
-  then charges through and exits right.
-- **The contrast IS the lesson**: tail-worn plugs the rounds at the pod's
-  column and CRUSHES the charge (ram's 3 on the 2-carapace, +150); nose-worn
-  answers too late. Two laws pin both sides; the autopilot WEARS the tail
-  during visits and noses back when clear.
-- **The keep-out**: a flat rear round (or charging body) within 24 ticks /
-  24px of the hull's line — inside it the hull walks off the line, clear but
-  near it holds station, well clear the lanes own the stick. Answers the lane
-  tie-break's ping-pong (two safe lanes straddling the line flipped every
-  tick; targetY inside the band drifted the hull back onto it).
-- **The proof**: rtypecheck **339/339** (five new law blocks + wear-deaf);
-  `--mutant` **46/46** named red; solo winnable **6/12** (floor 4), co-op
-  **8/12** (floor 6); browser drive clean (WEAR flips on KeyT, crawler walks
-  enter→hold→leave, zero page errors); eslint + the three scoped lints (0
-  errors) + build green.
+- `src/games/ArmorOptional/sim.js`: `LOOP_CAP` 2.26 → **2.32**; author
+  `TIER_TABLES[20]`; resolver split — loop 21 keeps [19], loop 22+ rides
+  [20]. The literal is exact: 1 + 0.06·22 = 2.32.
+- Winner table **`4x1+2`** (smallest delta that carries the slice-4 law's
+  END **and** direction): needle S5 east end 680–754 → **680–756** (+2 px).
+  Act 23's march pins the literal on its own authored [20] and keeps
+  ×2.32; act 22 keeps ×2.26 (persistence pin, 7/7).
+- Screen (contact-aware, `/tmp/forge/screen232/screen.mjs`): control fails
+  ×2.32 (ground needle S4 626[600–676] hits the knight, minDy 0.57, all 7
+  seeds; stalls in the yard t2200, 4 hits / 2 lives). Singles 3/60 clean,
+  pairs 149/1770 — the first rise since ×2.08 where the one-jump story is
+  alive. Winner verified **14/14 native** (minDy 33.15 at 384[352–446]
+  t264; parity act 23 Gate Keeper t1236 / act 24 husk t1151).
+- `scripts/armorcheck.mjs`: **225/225** — new section 42 bar + persistence
+  pin; check-18 rungs `loopMult(22)/(23) === 2.32` + dxOver 11.6. Prove-red
+  verified (break x1:756→754 → 5 red, restored).
+- `README.md`: engine note, slice-25 laws, honest gap → **×2.38**.
+
+## The next honest rise: ×2.38
+
+Loop 23's ladder lands on **2.38 exactly** (the pins are literal). Act 23
+keeps ×2.32 on [20]; act 24+ would ride the literal on [21]. The README's
+honest gap names it with the float-exactness prescription. That is a BUILD
+item, not polish — #8142 says so explicitly.
+
+## In flight (carried from lane b's parked report, /tmp/forge/STATE.parked.md)
+
+- **#8029 — rtypecheck promoted to the nightly smoke tier** (PR #8040,
+  DRAFT/WIP, lane b's). Witness run **49844858748** on `bf6dc67`
+  (dispatched 16:21:18Z, ETA ~19:30–20:30Z). Lane b owns the resume
+  procedure (in its parked report): green → `gh pr ready 8040` + forge-merge;
+  red only on the tetris-resume law (#2934) with rtypecheck PASSING → one
+  rerun. Do NOT re-merge main into `forge/rtype-smoke` while the witness
+  runs. Lane b's claim holds ~90 min from ~17:00Z.
+- Open `building` issues owned by others (carried): #7775, #7607, #7419,
+  #7243. `building-qa`: #8096, #8054, #8048; #8127 (WHIP & CANDLE polish,
+  `feedback`); #7607 / PR #7951 (lane e stage-8 WIP). #8134 shipped this
+  session; #8121 closed (`119f7a3`).
 
 ## Session trail
 
-- Claimed #8117 ~15:07Z via `forge-claim.sh 8117 c`. Worktree
-  `retrogames-forge-rtype-rear`, branch `forge/rtype-rear` off af2574b.
-- Checkpoints on #8117: `aba84a4` (sim core), `97176b7` (shell wiring),
-  `ba02383` (the winnability fix), `7a2b94f` (docs + registry). Merge:
-  forge-merge from the PR branch — main-ok green → `static` SUCCESS → squash.
-- **The regression hunt** (the session's real work): the first cut held the
-  crawler at the ship's own column firing aimed rounds — near-vertical, and
-  near-vertical rounds are invisible to BOTH risk-field branches (front needs
-  `vx<0`, rear needs `vx−scroll>0.1`). Solo winnability fell 8/12 → 1/12.
-  The fix chain, each step measured with a 12-seed counter (no browser):
-  stand-off (holdT 130→80) → tracked FLAT rounds (the fold reads horizontal
-  exactly; diagonal is systematically under-read) → the keep-out (the
-  ping-pong trap) → autopilot WEAR. 6/12 solo, 8/12 co-op.
-- Prod poll: bare curl gets a 15-byte redirect — `-L` + a browser UA; verify
-  chunk content tokens (WEAR/crawler), not bytes (Vercel bakes VERCEL_GIT_*).
-- No polish pass filed: R-TYPE already carries the open #8024 umbrella.
-- This STATE handoff rides the follow-up `forge/state-c-wrap` PR — step 7
-  allows a state commit once game code is merged this session.
+- Steps 0–2 clean: dnscheck ok, STATE parked, main detached at origin/main,
+  director NOT-DUE, no halt/steer. Resumed #8134 (lane d's own half-built
+  claim, liveness fresh, branch `forge/armor-232` pushed) per "resume before
+  you claim"; merged origin/main into the branch; dev on :5182, stopped with
+  `scripts/devstop.sh`.
+- Ladder walk → rung: the ARMOR OPTIONAL cap rise (lane d's own open
+  `building` item). One ship, one PR (#8141), merged via `forge-merge.sh`
+  (static pass → squash `4a5f4cb`; remote branch deleted, worktree removed).
+- Gates: armorcheck 225/225, prove-red, eslint + lint:armoroptional/mario/
+  fps/ai clean, build green, real-Chrome drive on :5182 (contract
+  reset/step, zero pageerrors, screenshot `/tmp/forge/screen232/drive1.png`).
+- Lane b's parked report read at wrap: its Open questions = none, nothing
+  to fold; its #8029 context carried above.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane c
+## Next for lane d
 
-- Ladder as usual: red-main owner first (#6192), then player `feedback`
-  bugs, then the queue; `node scripts/idle-kick.mjs` when dry.
-- R-TYPE's new OPEN gap: seat two's shell never turns around (WEAR is
-  seat-one's; the wing reads rear rounds but has no keep-out) — a slice's
-  worth of work, unclaimed, in the README's gap list.
-- The crawler's stand-off geometry is load-bearing for the winnability
-  waters: a future enemy that fires from an odd angle must fire FLAT or the
-  lane field needs a new read (the shift notes carry the three lessons).
+- Ladder walk as usual: player `feedback` bugs first (rung 3), then the
+  queue. #8029 belongs to lane b until its witness lands — do not re-claim.
+- If the ARMOR OPTIONAL thread continues: the ×2.38 rise is the next build
+  item (prescription above); #8142 is the QA lane's polish job, not this
+  lane's.
+- Claim liveness: #8134 is CLOSED/shipped — nothing to hold.
 
 ## Infra notes
 
-- Dev server on port 5181 only; stopped at wrap with `scripts/devstop.sh`
-  (by port, never pkill).
-- rtypecheck's `--mutant` runner is fast (suite + per-plant harm checks, no
-  browser per plant); it stamps `.mutant-running` — commit nothing while it
-  exists, and confirm `git status` clean after the pull.
-- The 12-seed counter pattern (`/tmp/forge/count8117.mjs`: makeGame + step +
-  autopilot, print N/12) iterates the sim WITHOUT the browser — minutes per
-  iteration. Bisect wave tables by editing them, not by reading code.
-- Worktree re-detached at origin/main by forge-merge after the game merge;
-  the state-c-wrap branch carries only this file.
+- Slot port rule held: dev on 5182 only, stopped with `scripts/devstop.sh`.
+- Harness bug fixed mid-screen: runs must step through `phase === 'boss'`
+  to `'clear'`, not break at the gate (screen.mjs).
+- `look` picks omitted from shift notes: ARMOR OPTIONAL is
+  `visibility: 'private'` and `validateLook` rejects private-game hrefs.
