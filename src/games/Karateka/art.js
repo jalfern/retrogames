@@ -318,8 +318,14 @@ function drawPlayer(ctx, p, t) {
     const hipY = -8 - bob + (st === 'block' ? 1 : 0)
 
     // ---- legs, planted on the deck ----
-    ctx.fillStyle = PAL.gi
-    const leg = (fx, w, lift) => { if (w > 0) ctx.fillRect(fx, hipY, w, -hipY - lift) }
+    const leg = (fx, w, lift) => {
+        if (w <= 0) return
+        ctx.fillStyle = PAL.gi
+        ctx.fillRect(fx, hipY, w, -hipY - lift)
+        ctx.fillStyle = PAL.giShade
+        ctx.fillRect(fx, hipY, 1, -hipY - lift)                  // back edge of the trouser
+        ctx.fillRect(fx, -1 - lift, w, 1)                        // hem flare over the ankle
+    }
     if (kick) {
         if (phase === 0) { leg(-4, 2, 0); leg(1, 3, 5) }        // knee cocked up
         else if (phase === 1) { leg(-4, 2, 0); ctx.fillRect(1, -7, 8, 2); ctx.fillStyle = PAL.ikinskin; ctx.fillRect(8, -7, 2, 2); ctx.fillStyle = PAL.gi }
@@ -350,6 +356,11 @@ function drawPlayer(ctx, p, t) {
     ctx.fillStyle = PAL.belt
     ctx.fillRect(tx, hipY - 2, 6, 2)
     ctx.fillRect(tx - 1, hipY, 1, 3)                            // belt tail
+    ctx.fillStyle = '#3a2c22'
+    ctx.fillRect(tx + 2, hipY - 2, 2, 2)                        // knot, lighter than the strap
+    ctx.fillStyle = PAL.giShade
+    ctx.fillRect(tx + 3, hipY - 6, 1, 3)                        // chest fold below the collar
+    ctx.fillRect(tx + 1, hipY - 4, 1, 2)                        // lapel shadow, gi crosses over
 
     // ---- head: skin, hair cap, one eye pixel for a facing read ----
     const hy = hipY - 13
@@ -360,6 +371,9 @@ function drawPlayer(ctx, p, t) {
     ctx.fillRect(tx, hy, 1, 3)
     ctx.fillStyle = PAL.belt
     ctx.fillRect(tx + 4, hy + 1, 1, 1)                          // eye
+    ctx.fillStyle = PAL.hair
+    ctx.fillRect(tx + 2, hy - 2, 2, 1)                          // topknot above the cap
+    ctx.fillRect(tx + 4, hy, 1, 1)                              // swept fringe at the brow
 
     // ---- arms by pose ----
     const arm = (ax, ay, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(tx + ax, ay, w, h) }
@@ -383,12 +397,12 @@ function drawPlayer(ctx, p, t) {
         arm(-6, -13, 3, 2, PAL.giShade)
         arm(-5, -10, 3, 2, PAL.giShade)
     } else if (st === 'walk') {
-        arm(3, -13, 2, 5, PAL.gi)
+        arm(3, -13, 2, 5, PAL.giHi)
         fist(3, -14)
         arm(-5, -12, 2, 4, PAL.giShade)
     } else {
         // idle guard: lead forearm up, rear fist at the hip, breath bob
-        arm(3, -14 + bob, 2, 5, PAL.gi)
+        arm(3, -14 + bob, 2, 5, PAL.giHi)
         fist(3, -15 + bob)
         arm(-5, -12, 2, 4, PAL.giShade)
     }
@@ -436,17 +450,22 @@ function drawEnemy(ctx, e, t) {
     const hipY = -9 - bob
 
     // ---- legs ----
-    ctx.fillStyle = PAL.foeShade
+    const leg = (fx, w, lift) => {
+        ctx.fillStyle = PAL.foeShade
+        ctx.fillRect(fx, hipY, w, -hipY - lift)
+        ctx.fillStyle = PAL.foeGi
+        ctx.fillRect(fx + w - 1, hipY, 1, -hipY - lift)         // front edge catches the sun
+    }
     if (st === 'idle') {
         const sh = Math.floor(t / 5) % 2                          // the approach shuffle
-        ctx.fillRect(-4, hipY, 3, -hipY - (sh ? 1 : 0))
-        ctx.fillRect(2, hipY, 3, -hipY - (sh ? 0 : 1))
+        leg(-4, 3, sh ? 1 : 0)
+        leg(2, 3, sh ? 0 : 1)
     } else if (swing) {
-        ctx.fillRect(-5, hipY, 3, -hipY)
-        ctx.fillRect(3, hipY, 3, -hipY)                           // lunge stride
+        leg(-5, 3, 0)
+        leg(3, 3, 0)                                             // lunge stride
     } else {
-        ctx.fillRect(-4, hipY, 3, -hipY)
-        ctx.fillRect(2, hipY, 3, -hipY)
+        leg(-4, 3, 0)
+        leg(2, 3, 0)
     }
 
     // ---- torso: maroon gi, shade on the back, belt ----
@@ -457,8 +476,11 @@ function drawEnemy(ctx, e, t) {
     ctx.fillRect(tx, hipY - 8, 2, 2)
     ctx.fillStyle = PAL.foeShade
     ctx.fillRect(tx + 7, hipY - 7, 1, 7)
+    ctx.fillRect(tx + 4, hipY - 6, 1, 4)                         // chest fold down the gi
     ctx.fillStyle = '#181014'
     ctx.fillRect(tx, hipY - 2, 8, 2)
+    ctx.fillStyle = PAL.foeShade
+    ctx.fillRect(tx + 3, hipY - 2, 2, 2)                         // belt knot
 
     // ---- head + grey war-band, tail fluttering with the tick ----
     const hy = hipY - 12
@@ -469,6 +491,7 @@ function drawEnemy(ctx, e, t) {
     ctx.fillStyle = PAL.foeBand
     ctx.fillRect(tx + 1, hy + 1, 6, 1)
     ctx.fillRect(tx - 1, hy + 1 + (Math.floor(t / 8) % 2), 2, 1) // band tail
+    ctx.fillRect(tx, hy + 1, 1, 2)                               // knot at the temple
 
     // ---- arms ----
     const arm = (ax, ay, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(tx + ax, ay, w, h) }
@@ -476,20 +499,20 @@ function drawEnemy(ctx, e, t) {
     if (telegraph) {
         arm(-2, -16 + shake, 4, 2, PAL.foeGi)                     // arm cocked overhead
         fist(-3, -17 + shake)
-        arm(3, -13, 2, 5, PAL.foeGi)                              // lead guard stays up
+        arm(3, -13, 2, 5, PAL.foeGiHi)                            // lead guard stays up
     } else if (swing) {
-        arm(3, -13, 9, 2, PAL.foeGi)                              // full extension
+        arm(3, -13, 9, 2, PAL.foeGiHi)                            // full extension
         fist(11, -13)
         arm(-5, -11, 3, 3, PAL.foeShade)
     } else if (st === 'recover') {
-        arm(3, -13, 4, 2, PAL.foeGi)                              // arming back
+        arm(3, -13, 4, 2, PAL.foeGiHi)                            // arming back
         fist(6, -13)
         arm(-4, -12, 3, 4, PAL.foeShade)
     } else if (hit) {
         arm(-5, -12, 3, 4, PAL.foeShade)                          // arms drop, head snaps back
         arm(3, -12, 3, 4, PAL.foeShade)
     } else {
-        arm(3, -14 + bob, 2, 5, PAL.foeGi)                        // fists-up guard
+        arm(3, -14 + bob, 2, 5, PAL.foeGiHi)                      // fists-up guard
         fist(3, -15 + bob)
         arm(-6, -13, 3, 4, PAL.foeGi)
     }
