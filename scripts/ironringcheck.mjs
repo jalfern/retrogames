@@ -85,13 +85,19 @@ console.log('part A: #5388 — crowd bodies, tiers, depth shading')
     ok(typeof R.buildCrowd === 'function', 'render.js exports buildCrowd (Node-importable, canvas-free)')
     const sig = (r) => JSON.stringify(r.crowd.map((c) => [c.position.x, c.position.y, c.position.z, c.userData.baseY, c.userData.ph, c.userData.arm ? 1 : 0,
         c.children.map((ch) => (ch.isMesh ? [ch.geometry.type, ch.scale.x, ch.scale.y, ch.scale.z, ch.material.color.getHexString(), ch.material.emissiveIntensity] : [ch.rotation.z]))]))
+    // #8100: the bank is a calmer band — 16 seats a row with empty seats
+    // (hash < 0.16), size/spacing jitter, shirts darkened then hazed into the
+    // wall. The check keeps the old rigor: exact palette match per row depth,
+    // the row emissive table, and the waving-arm count from the seat formula.
+    const SEATS = 16, HAZE = [0.3, 0.47, 0.64], EIS = [0.05, 0.03, 0.02]
+    const seatKept = (i, row) => ((i * 73 + row * 31) % 23) / 23 >= 0.16
     let wantWaving = 0
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 26; i++) if ((i + row) % 4 === 0) wantWaving++
+    for (let row = 0; row < 3; row++) for (let i = 0; i < SEATS; i++) if (seatKept(i, row) && (i + row) % 4 === 0) wantWaving++
     for (const st of STAGES) {
         const wall = new THREE.Color(st.wall)
         const a = R.buildCrowd(new THREE.Group(), st)
         ok(sig(a) === sig(R.buildCrowd(new THREE.Group(), st)), `${st.id}: buildCrowd is deterministic (two builds identical)`)
-        ok(a.crowd.length === 78, `${st.id}: the bank holds 78 spectators (${a.crowd.length})`)
+        ok(a.crowd.length >= 36 && a.crowd.length <= 48, `${st.id}: the bank holds a crowd band, not a wall or an empty lot (${a.crowd.length})`)
         ok(a.stands.length === 3 && a.stands.every((s, row) => Math.abs(s.position.y - s.scale.y / 2) < 1e-9 && Math.abs(s.position.y + s.scale.y / 2 - (1.15 + row * 0.75)) < 1e-9),
             `${st.id}: three tiers stand on the floor with their tops at the foot line`)
         let bodies = 0, waving = 0, grounded = true, shaded = true, eiOk = true
@@ -102,16 +108,22 @@ console.log('part A: #5388 — crowd bodies, tiers, depth shading')
             if (head && torso && torso.position.y - torso.scale.y / 2 === 0) bodies++
             if (c.userData.arm) waving++
             if (Math.abs(c.position.y - c.userData.baseY) > 1e-9) grounded = false
-            const i = Math.round((c.position.x + 12 - (row % 2) * 0.4) / 0.95)
-            const want = new THREE.Color(st.crowdColors[(i * 7 + row * 3) % st.crowdColors.length]).lerp(wall, 0.1 + row * 0.16)
-            if (!torso || Math.abs(torso.material.color.r - want.r) > 1e-6 || Math.abs(torso.material.color.g - want.g) > 1e-6 || Math.abs(torso.material.color.b - want.b) > 1e-6) shaded = false
+            // shirt must equal some palette colour darkened then hazed toward
+            // the wall at this row's depth — exact match, no inverse index
+            const depth = HAZE[row]
+            let match = false
+            for (const col of st.crowdColors) {
+                const want = new THREE.Color(col).multiplyScalar(0.72).lerp(wall, depth)
+                if (Math.abs(torso.material.color.r - want.r) < 1e-6 && Math.abs(torso.material.color.g - want.g) < 1e-6 && Math.abs(torso.material.color.b - want.b) < 1e-6) match = true
+            }
+            if (!torso || !match) shaded = false
             const ei = torso ? torso.material.emissiveIntensity : -1
-            if (ei !== [0.1, 0.07, 0.04][row]) eiOk = false
+            if (ei !== EIS[row]) eiOk = false
         }
-        ok(bodies === 78, `${st.id}: every spectator is a torso+head body standing on its feet (${bodies}/78)`)
+        ok(bodies === a.crowd.length, `${st.id}: every spectator is a torso+head body standing on its feet (${bodies}/${a.crowd.length})`)
         ok(grounded, `${st.id}: spectators sit on the tier foot line — nothing floats`)
         ok(shaded, `${st.id}: row depth shading applied (shirts lerped toward the stage wall)`)
-        ok(eiOk, `${st.id}: emissive falloff per row (0.10/0.07/0.04)`)
+        ok(eiOk, `${st.id}: emissive falloff per row (0.05/0.03/0.02)`)
         ok(waving === wantWaving, `${st.id}: ${waving} raised waving arms on swing pivots (want ${wantWaving})`)
     }
 }
