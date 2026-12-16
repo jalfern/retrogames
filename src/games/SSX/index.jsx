@@ -1789,6 +1789,24 @@ const SSXGame = () => {
                     <span ref={setHud('aPop')} data-apop="1" className="block mb-4 text-2xl font-black italic text-yellow-300 transition-opacity duration-200" style={{ opacity: 0, textShadow: '0 0 18px #f0f, 3px 3px 0 #000' }} />
                     <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
+                    {/* #8002: mode select was keyboard-only — the pad dispatches Space,
+                        which starts RACE, so a phone player could not reach
+                        SHOWOFF/FREERIDE at all (FORGE-a's bullet on this issue). The
+                        chip row dispatches the same keydowns the number keys use, so
+                        audio unlock and mode mapping stay one code path (onDown);
+                        tap-anywhere still drops into RACE. The row's stopPropagation
+                        keeps a chip's tap from also firing the window's tap-to-start. */}
+                    {TOUCH_PAD && (
+                        <div className="flex gap-2 mt-3 pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
+                            {[['RACE', 'Space'], ['SHOWOFF', 'Digit2'], ['FREERIDE', 'Digit3']].map(([label, code]) => (
+                                <button key={code} type="button"
+                                    className="px-3 py-1.5 rounded border border-cyan-300/40 bg-black/45 text-cyan-100 font-mono font-bold text-[11px] tracking-widest active:bg-cyan-300/25"
+                                    onPointerDown={() => { if (screenRef.current === 'attract') window.dispatchEvent(new KeyboardEvent('keydown', { code })) }}>
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <span className="block mt-2 text-xs text-cyan-200/50 tracking-widest">Y — WATCH THE PROVEN ROUTE</span>
                 </div>
             )}
