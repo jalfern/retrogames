@@ -331,7 +331,17 @@ const DonkeyKongGame = () => {
                 ctx.fillStyle = sc
                 ctx.fillRect(sx, sy, 1, 1)
             }
-            ctx.fillStyle = '#0d101a'
+            // #8119 pass: a sodium site-glow band behind the skyline — the city
+            // lights the haze the site stands in, so the blocks and crane
+            // silhouette against it instead of dissolving into the void. Warm,
+            // still within a step of black: the girders keep every bit of
+            // contrast (docs/ART.md bar 3).
+            const glow = ctx.createLinearGradient(0, GH - 84, 0, GH)
+            glow.addColorStop(0, 'rgba(0,0,0,0)')
+            glow.addColorStop(1, '#1a1207')
+            ctx.fillStyle = glow
+            ctx.fillRect(0, GH - 84, GW, 84)
+            ctx.fillStyle = '#161c2b'
             for (const [bx, by, bw, bh] of BACKDROP_BLOCKS) ctx.fillRect(bx, by, bw, bh)
             for (const [wx, wy, wc] of BACKDROP_WINDOWS) {
                 ctx.fillStyle = wc
@@ -339,7 +349,7 @@ const DonkeyKongGame = () => {
             }
             // Tower crane, top right: mast, jib over the site, hook cable. Two
             // pixels of silhouette — depth, not decoration.
-            ctx.fillStyle = '#10141d'
+            ctx.fillStyle = '#1b2231'
             ctx.fillRect(208, 26, 2, 4)   // apex
             ctx.fillRect(208, 30, 2, 120) // mast
             ctx.fillRect(184, 32, 38, 2)  // jib
