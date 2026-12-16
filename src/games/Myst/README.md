@@ -4,6 +4,28 @@ First-person, node-to-node adventure. Every view is a still camera pose in a
 live three.js world; travel is a fade, not a walk. Click/tap hot spots, or step
 and turn with the arrow keys. No inventory UI, no hints — take notes, as in 1993.
 
+## The look (ART.md rule 1)
+
+- **What the player should remember seeing:** four worlds inside books, each a
+  dusk-lit place with one living mechanism breathing in it.
+- **Technique:** full 3D at screen resolution (three.js), still camera poses on
+  a node graph, every texture, sound and face synthesized in code. No pixels.
+- **Palette and light:** the island is dusk — rose sky over a teal sea. Each
+  Age owns one sky family and one GROUND family, and the two must never be the
+  same hue: green sky over slate-and-moss stone, amber sky over rust iron,
+  teal sky over bark-and-moss earth, grey sky over wet dark slate. One warm
+  light source per Age carries the frame: the forge breath, the storm flash,
+  the cloud bounce, the lantern.
+- **The one thing that gets real care:** the linking book's starfield flight —
+  page cover, seam of light, the swirl that pulls you in (#1031/#1035). It is
+  the game's signature motion and the one effect drawn better than anything.
+- **What it must not look like:** GRIND CITY (street-level 3D with a moving
+  avatar and riders) or TIDAL RUSH (open-water racing). Myst is still-camera
+  puzzle worlds: no avatar, no travel motion, only weather and mechanisms move.
+- **Ours:** the island, the four Ages and the two brothers are our own rebuild
+  of Cyan's 1993 places — the brief's names are the bar for feel and depth,
+  never a model sheet; every mesh, texture and voice is generated here.
+
 ## Engine notes
 - `nodes.js` — the node graph: 28 camera poses (island, clock tower, cave,
   cabin, four Ages; Mechanical is a 5-node walkable set: landing, tower base,
@@ -301,6 +323,43 @@ drifting past the fog, or floating 60 units up like a boulder, and a scene that 
 mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
+- **CLOSED by #7885** — the four Ages read as four color grades of one prairie
+  (scout 2026-12-15, top gap, built same session): every Age was one hue across
+  sky, ground, props and light — Selenitic green everywhere, Mechanical amber
+  everywhere, Channelwood teal everywhere, Stoneship grey everywhere — because
+  each ground texture sat in its own sky's hue family and `atmosphere()` dyed
+  fog and sun the same hue. The fix is ground-only: four new `PAL` grounds
+  (`selenG` slate-and-moss, `mechG` rust iron, `chandG` bark-and-moss earth,
+  `stoneG` wet dark slate), their four `texNoise` builds in `scene.js`'s TX
+  table, and the eleven `terrainField` call sites re-seated onto them — props,
+  skies, seas, landmark and storm hue laws untouched. Each Age's frame now holds
+  its sky family and its own ground family at once (amber sky over rust ground
+  with brass gears standing off it; green sky over a slate ridge and teal
+  waterline). `mystcheck`'s palette-separation law pins it: every ground ≥60 RGB
+  from its sky's mid stop, the four grounds ≥30 apart pairwise, and Selenitic/
+  Mechanical's grounds no longer their skies' own colors — proven to fail by
+  hand (Selenitic's ground collapsed onto Mechanical's turned it red, 1040/1).
+  The look page above rides the same PR (ART.md rule 1 — MYST had none).
+- **OPEN — the island's opening mechanism is gone: the marker switches.** In
+  1993 the island opens by counting the marker switches set around the shore and
+  entering the count on the dock forechamber's panel, which earns Atrus's first
+  message; ours has no marker switches and no panel, so the island's first
+  puzzle and Atrus's first voice never arrive.
+- **OPEN — structures read as undecorated primitives.** Mechanical's gear rings
+  hang in the sky with no shaft, axle or frame under them; Stoneship's hull is
+  one flat grey slab from the pier; the island's buildings are windowless boxes
+  from every approach but the stair top. The original's gears ride shafts and
+  frames, its hull curves, its buildings wear doors and windows on every face.
+- **CLOSED by #7896 (item 3)** — touch has a hover cue. A press names the spot
+  under the finger above the message line (▸ *label* — lift to look), a drag
+  slides the cue between spots, the release commits it; a quick tap commits on
+  release exactly as a click commits on press. The desktop cursor keeps the
+  1993 cursor's job — pointer over a hot spot — and the pad's centre-click
+  stays the guided aim.
+- **OPEN — the one-page-at-a-time rule is gone.** 1993 let the player carry a
+  single page at a time and dropped pages returned to their place; ours banks
+  all eight freely, so the original's carry tension — the reason pages matter —
+  is absent.
 - **CLOSED by #838/#989/#996** — all four Ages are walkable node sets:
   MECHANICAL and SELENITIC (stage 1-2), CHANNELWOOD (channels + star terrace,
   flood lever floats the raft), STONESHIP (pier, quarterdeck, ridge

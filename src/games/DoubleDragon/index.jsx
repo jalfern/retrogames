@@ -14,7 +14,7 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun } from './sim.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3 } from './sim.js'
 import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -198,6 +198,23 @@ export default function DoubleDragon() {
                 audioController.playNoise(0.05, 0.12)
                 audioController.playTone(180, 0.06, 'square', 0.10)
                 audioController.playSweep(900, 240, 0.07, 'sawtooth', 0.06)
+            },
+            // #7775: the roster's heavy voice — the hoist groans up (weight
+            // leaving the ground, longer than a cast's cock), the hurl drives
+            // down, and the shatter is the prop paying for itself.
+            roper_hoist: () => {
+                audioController.playTone(85, 0.1, 'square', 0.08)
+                audioController.playFilteredNoise(0.2, 0.04, 300)
+            },
+            roper_heave: () => {
+                audioController.playSweep(500, 140, 0.14, 'sawtooth', 0.10)
+                audioController.playTone(90, 0.08, 'square', 0.12)
+                shake = Math.max(shake, 2)
+            },
+            roper_shatter: () => {
+                audioController.playNoise(0.2, 0.16)
+                audioController.playTone(60, 0.14, 'square', 0.14, 0.03)
+                shake = Math.max(shake, 4)
             },
             // #2948: the fetch pays a short gripper ring — the duel's steel is
             // back in hand and the aim can re-cock; deny it and that ring
@@ -756,15 +773,31 @@ export default function DoubleDragon() {
                     if (opts.willy) {
                         if (gs.stage !== 4) enterStage4(gs)
                         gs.billy.x = gs.camX + 180
-                        gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true
+                        // #7775: the yard runs five waves now — Willy is the LAST
+                        // of them; clearing him opens the ropes (rescueReady reads
+                        // the table's length, never a hardcoded index).
+                        gs.waveIdx = WAVES_S3.length - 1; gs.waveActive = true; gs.camLock = true
                         gs.duelIntro = 90
                         gs.enemies.push({ id: gs.nextId++, kind: 'willy', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                     }
+                    // #7775: the roster, on demand — the whip woman, the green
+                    // giant, and the heavy-thrower with a prop already in his
+                    // fetch window (the full fetch → hoist → hurl chain on tap).
+                    if (opts.linda) {
+                        gs.enemies.push({ id: gs.nextId++, kind: 'linda', x: gs.billy.x + 60, y: gs.billy.y, face: -1, hp: 5, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: true, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                    }
+                    if (opts.mibobo) {
+                        gs.enemies.push({ id: gs.nextId++, kind: 'mibobo', x: gs.billy.x + 80, y: gs.billy.y, face: -1, hp: 10, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                    }
+                    if (opts.roper) {
+                        gs.enemies.push({ id: gs.nextId++, kind: 'roper', x: gs.billy.x + 90, y: gs.billy.y, face: -1, hp: 9, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                        if (gs.barrels.length === 0) gs.barrels.push({ id: 97, x: gs.billy.x + 55, y: gs.billy.y, hp: 3, shake: 0 })
+                    }
                     if (opts.warp === 'marian') {
                         if (gs.stage !== 4) enterStage4(gs)
-                        // #7745: the yard's waves run four deep now — the ropes
+                        // #7745: the yard's waves run five deep now (#7775) — the ropes
                         // wait for the leader's wave, so the doorstep opens past it.
-                        gs.waveIdx = 4; gs.waveActive = false; gs.camLock = false
+                        gs.waveIdx = WAVES_S3.length; gs.waveActive = false; gs.camLock = false
                         gs.enemies.length = 0
                         gs.camX = 640
                         gs.billy.x = 894; gs.billy.y = gs.marian.y
@@ -840,6 +873,9 @@ export default function DoubleDragon() {
                     { label: 'TO THE FOREMAN', run: () => { window.__ddTest.setup({ foreman: true }); return 'MACK walks in alone — the site closer' } },
                     { label: 'TO VANCE', run: () => { window.__ddTest.setup({ vance: true }); return 'VANCE walks in alone — the factory closer' } },
                     { label: 'TO WILLY', run: () => { window.__ddTest.setup({ willy: true }); return 'the leader steps into the light — the magazine comes with him' } },
+                    { label: 'TO LINDA', run: () => { window.__ddTest.setup({ linda: true }); return 'the whip woman steps in — leather at her hip' } },
+                    { label: 'TO ROPER', run: () => { window.__ddTest.setup({ roper: true }); return 'the heavy-thrower fetches the nearest prop' } },
+                    { label: 'TO MIBOBO', run: () => { window.__ddTest.setup({ mibobo: true }); return 'the green giant clears the lane' } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },
                     { label: 'FREE MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian', marianFree: true }); return 'ropes cut — the cheer' } },

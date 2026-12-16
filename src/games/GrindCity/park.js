@@ -278,6 +278,191 @@ export const RAILS = [
     { id: 'rim', ax: 28.0, ay: 0.8, az: -5.5, bx: 30.6, by: 0.8, bz: -5.5, kind: 'rail' },
 ]
 
+// #7816 (squad slice 3/4, lane mini) — THE EAST DISTRICT: the second park's
+// own steel. The plaza is bounded to ±48; park two takes the district east of
+// it (x ∈ [56, 104], z ∈ [-48, 48], same y-up law). Its ground does not exist
+// yet — slice 2 (#7815, lane d) raises it — so these rails are the SPEC the
+// ground is built to: every rail names the feature it rides (roof, bank, bowl,
+// deck), and lane d moves ground or pushes back on #7816 before these ship as
+// final. The grammar is the plaza's raised, not rewritten: the same kind and
+// flag vocabulary (rail, coping, lip, deck — no new kinds, no grind-contact
+// change beyond what the new rails need to latch), the same end-pop arc law
+// (vy 1.2, 0.4 s cooldown, ±0.42 m latch window, 4–10 m/s exit). One geometry
+// the plaza never used: ANGLED descent steel (bank-spur runs down the bank's
+// own face, like dropin runs down the deck's). A separate export so every
+// stored grind.ri index into RAILS rides untouched — the plaza's steel stays
+// exactly as it is.
+//
+// THE LINK LAW (corrected same session, before ship — the air has NO steer):
+// the end pop launches the rider along the rail's OWN heading in a straight
+// line (the airborne branch integrates x/z at a fixed heading; only
+// hold-to-spin turns it, and that is a trick), so every link is COLLINER —
+// the next rail's line sits on the exit ray — and every link DROPS: the pop's
+// 0.4 s cooldown plus the fall through the ±0.42 m window is the chain's
+// engine (the plaza's ledge→link drops 0.65 over a 0.4 m gap and spans 4–10
+// m/s of exit; a flat or side-shifted link is unbridgeable at ANY speed — the
+// first design's 1.0–1.5 m z-offsets were dead links, and grindcheck's #7816
+// section now solves the arc per link to prove none is).
+//
+// LINE A — THE DESCENT (3 steel, one ray at z = -18): the roof's edge pops
+// onto the bank spur's high end (1 m gap; the spur falls 4.6 m down the
+// bank's own face — the angled steel), the spur's low end pops onto the bowl
+// rim (1 m gap, 0.8 m drop), and the rim's end pop drops the rider off the
+// steel and INTO the bowl the rim names — the plaza's rim law, one steel
+// richer. LINE B — THE DECK PAIR (2 steel, one ray at z = 20): the deck lip
+// pops 1 m across and 0.65 m DOWN to the deck's far lip — the plaza's
+// ledge→link drop exactly — and the pair's ends close the loop back toward
+// the roof at speed. CORRECTION (same session, before ship): the deck lip
+// rides BARE. The shipped law of the house counts the flags source-wide —
+// exactly one lip flag and one deck flag in this file, both the plaza's
+// ledge's (slice 28 and slice 142 L2 pin them) — and this slice's gate is
+// every existing pin passing untouched, so the ledge's stone-drag pay
+// (STEEL_DECK at the bite) waits for the slice that amends that law when
+// slices 1–2 wire the district.
+export const PARK2_RAILS = [
+    // LINE A — THE DESCENT (collinear at z = -18)
+    { id: 'roof2', ax: 60, ay: 6.7, az: -18, bx: 76, by: 6.7, bz: -18, kind: 'coping' },
+    { id: 'bank-spur', ax: 77, ay: 6.2, az: -18, bx: 89, by: 1.6, bz: -18, kind: 'rail' },
+    { id: 'bowl-rim', ax: 90, ay: 0.8, az: -18, bx: 98, by: 0.8, bz: -18, kind: 'coping' },
+    // LINE B — THE DECK PAIR (collinear at z = 20)
+    { id: 'deck-lip', ax: 62, ay: 2.35, az: 20, bx: 70, by: 2.35, bz: 20, kind: 'rail' },
+    { id: 'deck-edge', ax: 71, ay: 1.7, az: 20, bx: 83, by: 1.7, bz: 20, kind: 'coping' },
+]
+
+// ── PARK 2 — THE EAST DISTRICT (#7815, squad slice 2/4) ───────────────────
+// The second park's GROUND: a second analytic height field with the plaza's
+// own laws (ss/band blends, y up, pure module, zero randomness) and a
+// character of its own — a roof deck you drop into, a poured bank the spur
+// runs down, a drain bowl past the rim, and a pair of loading docks. The
+// plaza's field is untouched: every plaza pin stays byte-identical, and the
+// district rides its own exports (park2Height / park2GradAt / park2ShadeAt)
+// so slice 1's ladder can hang a stage entry on a park key (PARK2.key)
+// without a second geometry law to learn.
+//
+// THE SPEC IS THE STEEL (#7816): every feature is placed so the shipped
+// PARK2_RAILS sit the house's 0.7 m above their ground — roof2 coping at
+// 6.7 over a 6.0 deck, bank-spur at 6.2→1.6 over the bank's own 5.5→0.9
+// face, bowl-rim at 0.8 over the flats ending at the bowl's west lip, the
+// deck pair at 2.35/1.7 over the docks' 1.65/1.0 tops. The LINK LAW holds
+// by construction: every link collinear (rails fixed at z = -18 / z = 20)
+// and dropping, and the ground under each drop is the feature the steel
+// names. Park district: x ∈ [56, 104], z ∈ [-48, 48] (#7816's bounds).
+export const PARK2 = {
+    key: 'east-district',
+    name: 'THE EAST DISTRICT',
+    x0: 56, x1: 104, z0: -48, z1: 48,
+}
+
+// The roof deck: a 6.0 m butte — west flank banded down to the court,
+// crisp south edge at z = -18 (the coping line the roof2 steel rides),
+// crisp east step 0.5 m down onto the bank's crest at x = 77, and its way
+// up the district's own drop-in: a 14 m ramp on the north face (steeper
+// than the plaza's 3.2 m drop-in — the district's floor is higher, and a
+// hot drop-in is the character, not a bug).
+export const ROOF2_Y = 6.0
+export const ROOF2 = { x0: 60, x1: 77, z0: -29, z1: -18 }
+
+// THE BANK: a poured face from the roof's east step (5.5 at x = 77) down
+// to a crisp 0.9 m lip at x = 89 — LINEAR along the slope, because the spur
+// rail is straight and must keep a constant bite the whole run; an S-curve
+// here would sink the steel into the ground mid-span. The lip drops 0.9 m
+// to the flats (the spur's end pop crosses a 1 m gap and drops 0.8 m onto
+// the rim steel — #7816's own numbers). The z-ends fade over 2 m so the
+// bank's flanks are rideable.
+export const BANK2 = { x0: 77, x1: 89, top: 5.5, foot: 0.9, z0: -30, z1: -6 }
+
+// THE DRAIN BOWL: the plaza's bowl law (rounded, pow(1 - r2, 0.7)),
+// elliptical to fit the district — west lip at x = 98 exactly under the
+// rim rail's end, so the rim's end pop drops the rider INTO the bowl the
+// steel names (the plaza's rim law, one steel richer).
+export const BOWL2 = { x: 101, z: -18, rx: 3, rz: 6, floor: -4.5 }
+
+// THE DOCKS: two loading-dock tops with crisp north lips at z = 20 (the
+// deck pair's steel) — the high dock 1.65 (x 60–71), stepping 0.65 m down
+// at x = 71 to the low dock 1.0 (x 71–85), whose east end is a 4 m ramp
+// back to the court (gradient 0.25, the ride-out the plaza's apron paid
+// for). South edges fade over 2 m; the court between the docks and the
+// canal is flat ground.
+export const DOCK2_HI_Y = 1.65
+export const DOCK2_LO_Y = 1.0
+export const DOCK2 = { z0: 20, z1: 30, hiX0: 60, hiX1: 71, loX0: 71, loX1: 85 }
+
+// THE CANAL: the district's gap — a drained trench across the park at
+// z ∈ [-3.5, -0.5], 1.6 m deep, with the district's own kicker on the
+// north bank (K1's law: a pow(ss, 2) wedge facing the water, launch lane
+// x 68–76, west of the bank's flanks). Fly it +z like the plaza's trench.
+export const CANAL2 = { z0: -3.5, z1: -0.5, depth: 1.6 }
+export const KICKER2 = { x0: 66, x1: 78, z0: -7, z1: -3.5, h: 1.0 }
+
+/** The East District's surface height at (x, z). Same laws as parkHeight,
+ *  a different park: pure, deterministic, every feature blends to its
+ *  neighbours or steps crisp where the steel says so. */
+export function park2Height(x, z) {
+    let h = 0
+    // Roof deck — crisp at x = 77 (the step onto the bank's crest), west
+    // flank banded; the slab runs z ∈ [-29, -18] with crisp north and
+    // south edges (the drop-in lands on the north one, the coping rides
+    // the south one).
+    if (z >= ROOF2.z0 && z <= ROOF2.z1 && x < ROOF2.x1) {
+        h += ROOF2_Y * band(x, ROOF2.x0 - 1.5, ROOF2.x0, ROOF2.x1 - 0.001, ROOF2.x1 + 0.001)
+    }
+    // The district's drop-in — north face: 14 m from the court (z = -43)
+    // up to the slab's crisp north edge, zero grade at both ends.
+    if (z > ROOF2.z0 - 14 && z < ROOF2.z0) {
+        h += ROOF2_Y * ss(0, 1, (z - (ROOF2.z0 - 14)) / 14) * band(x, ROOF2.x0 + 1, ROOF2.x0 + 2.5, ROOF2.x1 - 2.5, ROOF2.x1 - 1)
+    }
+    // The bank — linear along the slope so the spur steel keeps its bite,
+    // crisp east lip at x = 89, z-flanks faded. Mutually exclusive with
+    // the roof at x = 77 (the roof's gate stops at x < 77): the step is
+    // one clean drop, never a stack.
+    if (x >= BANK2.x0 && x <= BANK2.x1 && z > BANK2.z0 && z < BANK2.z1) {
+        const t = (x - BANK2.x0) / (BANK2.x1 - BANK2.x0)
+        h += (BANK2.top - (BANK2.top - BANK2.foot) * t) * band(z, BANK2.z0, BANK2.z0 + 2, BANK2.z1 - 2, BANK2.z1)
+    }
+    // The drain bowl — the plaza's rounded law, elliptical to the district.
+    const b2 = ((x - BOWL2.x) / BOWL2.rx) ** 2 + ((z - BOWL2.z) / BOWL2.rz) ** 2
+    if (b2 < 1) h += BOWL2.floor * Math.pow(1 - b2, 0.7)
+    // The docks — crisp north lips at z = 20; the high dock steps 0.65 m
+    // down at x = 71 to the low dock, whose east end ramps back to court.
+    if (z >= DOCK2.z0 && z < DOCK2.z1 + 2) {
+        const zf = 1 - ss(DOCK2.z1, DOCK2.z1 + 2, z)
+        if (x >= DOCK2.hiX0 - 1.5 && x < DOCK2.hiX1) {
+            h += DOCK2_HI_Y * band(x, DOCK2.hiX0 - 1.5, DOCK2.hiX0, DOCK2.hiX1 - 0.001, DOCK2.hiX1 + 0.001) * zf
+        } else if (x >= DOCK2.hiX1 && x < DOCK2.loX1 + 4) {
+            h += DOCK2_LO_Y * (1 - ss(DOCK2.loX1, DOCK2.loX1 + 4, x)) * zf
+        }
+    }
+    // The canal — the district's gap, drained flat-bottomed.
+    h += -CANAL2.depth * band(x, PARK2.x0 + 2, PARK2.x0 + 5, PARK2.x1 - 5, PARK2.x1 - 2) * band(z, CANAL2.z0, CANAL2.z0 + 0.8, CANAL2.z1 - 0.8, CANAL2.z1)
+    // The district's kicker — K1's law facing the canal (+z).
+    if (z > KICKER2.z0 && z < KICKER2.z1 + 0.001) {
+        h += KICKER2.h * Math.pow(ss(KICKER2.z0, KICKER2.z1 - 0.1, z), 2) * band(x, KICKER2.x0, KICKER2.x0 + 2, KICKER2.x1 - 2, KICKER2.x1)
+    }
+    return h
+}
+
+/** The district's gradient — gradAt's central-difference law on park2Height. */
+export function park2GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park2Height(x + e, z) - park2Height(x - e, z)) / (2 * e),
+        gz: (park2Height(x, z + e) - park2Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The district's baked shading — shadeAt's ring-curvature law on
+ *  park2Height (VISUAL ONLY, the sim never sees it). */
+export function park2ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park2Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park2Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
 export function railAt(rail, t) {
     return {
         x: rail.ax + (rail.bx - rail.ax) * t,
@@ -568,19 +753,20 @@ export const DROPIN_CREST = { x: 5.5, z: -29.5 }
 // FLOOR was the lie). grindcheck WORDS66 re-drives every lease and pins the
 // table to the live saddle at each bank (±0.01 rad) — the constants cannot
 // rot; physics re-audits them every run. sim.js never mentions yaw, so the
-// witness 19530/t1035 and searched 33594/t2894 pins stay byte-identical.
+// witness 20896/t1044 and searched 36530/t2672 pins stay byte-identical.
 export const SADDLE_YAWS = [
-    // THE DRAIN — S@t72 · K@t262 (slice 80: paint slid down the lip row, the
-    // saddle heading at the bank is unchanged −0.0281) · A@t332 · T@t868 · E@t1034
-    [-0.0673, -0.0281, 0.0111, 1.3201, 1.5551],
-    // THE TIP — S@t29 · K@t331 · A@t868 · T@t911 · E@t1034
-    [-0.0304, 0.0502, 1.3201, 1.2809, 1.5551],
-    // THE FOOT — S@t102 · K@t261 · A@t332 · T@t868 · E@t1034 (the drain's own
+    // THE DRAIN — S@t70 · K@t256 (slice 80: paint slid down the lip row; #7800
+    // momentum re-timed the bank and the saddle heading with it — 0.0104) ·
+    // A@t324 · T@t882 · E@t1043
+    [-0.067969, 0.010364, 0.049531, 1.319383, 1.554383],
+    // THE TIP — S@t28 · K@t324 · A@t882 · T@t924 · E@t1043
+    [-0.030418, 0.049531, 1.319383, 1.280216, 1.554383],
+    // THE FOOT — S@t99 · K@t255 · A@t324 · T@t882 · E@t1043 (the drain's own
     // committed crossings, re-hung under a word that opens at the foot — #4583 B)
-    [-0.0673, -0.0281, 0.0111, 1.3201, 1.5551],
+    [-0.067969, -0.028803, 0.049531, 1.319383, 1.554383],
 ]
 // #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
-// driven line CARVES across the plate: off the witness, the saddle turns 13.5°
+// driven line CARVES across the plate: off the witness, the saddle turns 11.2°
 // while the rider crosses THE LAND (the landing carve keeps curving after the
 // paid bank), ~9° across THE RAIL, and dead 0° across the drop-in faces, the
 // lip and the floor — the U-turn's wide part spends itself over 14 m of pipe,
@@ -596,7 +782,7 @@ export const SADDLE_YAWS = [
 // over the same carve it skate'd. Note these are ABSOLUTE crossed headings,
 // NOT deviations from SADDLE_YAWS: the bank fires at radius contact ~1.0–1.5 m
 // BEFORE plate centre, so WORDS66's frozen value is the APPROACH heading while
-// row k is the CROSSING heading (at THE LAND they differ by 0.43 rad — the
+// row k is the CROSSING heading (at THE LAND they differ by 0.35 rad — the
 // carve between contact and centre). The mesh keeps posing at Y[j]; the
 // geometry fans its rows by (arc[k] − yaw), so every slice-64/65/66 law and
 // the deckPaint view-side bearing stand untouched. grindcheck WORDS67 re-drives
@@ -608,29 +794,29 @@ export const ARC_D = [-0.36, -0.18, 0, 0.18, 0.36]
 export const SADDLE_ARCS = [
     // THE DRAIN — rows S · K · A(LAND) · T(FLOOR) · E(DOOR)
     [
-        [-0.0673, -0.0673, -0.0673, -0.0673, -0.0673],
-        [0.0894, 0.0894, 0.0894, 0.0894, 0.0894],
-        [-0.3023, -0.3806, -0.4198, -0.4981, -0.5373],
-        [1.3201, 1.3201, 1.3201, 1.3201, 1.3201],
-        [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
+        [-0.067969, -0.067969, -0.067969, -0.067969, -0.067969],
+        [0.088697, 0.088697, 0.088697, 0.088697, 0.088697],
+        [-0.224636, -0.263803, -0.302969, -0.342136, -0.420469],
+        [1.319383, 1.319383, 1.319383, 1.319383, 1.319383],
+        [1.554383, 1.554383, 1.554383, 1.554383, 1.554383],
     ],
     // THE TIP
     [
-        [-0.0304, -0.0304, -0.0304, -0.0304, -0.0304],
-        [-0.0281, -0.0673, -0.1456, -0.1848, -0.2239],
-        [1.3201, 1.3201, 1.3201, 1.3201, 1.3201],
-        [1.3592, 1.4376, 1.4767, 1.5159, 1.5159],
-        [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
+        [-0.030418, -0.030418, -0.030418, -0.030418, -0.030418],
+        [0.049531, 0.010364, -0.028803, -0.067969, -0.146303],
+        [1.319383, 1.319383, 1.319383, 1.319383, 1.319383],
+        [1.358549, 1.397716, 1.436883, 1.476049, 1.515216],
+        [1.554383, 1.554383, 1.554383, 1.554383, 1.554383],
     ],
     // THE FOOT — rows S · K(LIP) · A(LAND) · T(FLOOR) · E(DOOR): the drain's
     // crossings under a foot-open word (#4583 B), so rows 1–3 are the DRAIN's
     // measured rows at the same ticks the line already pays them
     [
-        [-0.0673, -0.0673, -0.0673, -0.0673, -0.0673],
-        [0.0894, 0.0894, 0.0894, 0.0894, 0.0894],
-        [-0.3023, -0.3806, -0.4198, -0.4981, -0.5373],
-        [1.3201, 1.3201, 1.3201, 1.3201, 1.3201],
-        [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
+        [-0.067969, -0.067969, -0.067969, -0.067969, -0.067969],
+        [0.088697, 0.088697, 0.088697, 0.088697, 0.088697],
+        [-0.224636, -0.263803, -0.302969, -0.342136, -0.420469],
+        [1.319383, 1.319383, 1.319383, 1.319383, 1.319383],
+        [1.554383, 1.554383, 1.554383, 1.554383, 1.554383],
     ],
 ]
 export const deckWordsAt = (seed) => {

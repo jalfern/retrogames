@@ -120,6 +120,41 @@ const WhipAndCandleGame = () => {
                 } else if (e.t === 'glassend') {
                     // the sand is out: the hall snaps back to its own pace
                     if (audible) playSfx('glassend')
+                } else if (e.t === 'clockblock') {
+                    // the gilded block cracks: stone and gold light — and the
+                    // gallery's left end opens onto the clock room
+                    burst(s.clockBlock.x, s.clockBlock.y, '#f8d070', 12)
+                    burst(s.clockBlock.x, s.clockBlock.y, '#4b5364', 8)
+                    shake = 5
+                    say('THE GILDED BLOCK CRACKS', '#f8d070')
+                    if (audible) playSfx('clockblock')
+                } else if (e.t === 'clockcandle') {
+                    // a time candle breaks: gold light, and the room clock
+                    // buys a few seconds back
+                    burst(e.x, e.y - 8, '#f8d070', 10)
+                    burst(e.x, e.y - 8, '#fff0b0', 5)
+                    if (audible) playSfx('clockcandle')
+                } else if (e.t === 'clockclear') {
+                    // the clock pays out — score, and thirty seconds of the
+                    // torch-clock back: the one refund of time in the run
+                    burst(s.player.x, s.player.y - 16, '#f8d070', 18)
+                    burst(s.player.x, s.player.y - 16, '#fff0b0', 10)
+                    shake = 8
+                    flash = 5
+                    say('THE CLOCK PAYS OUT', '#f8d070')
+                    if (audible) playSfx('clockclear')
+                } else if (e.t === 'orb') {
+                    // the payout arms the quiver — five blessed volleys until
+                    // the throne. Steel, never sand-gold: the accent law.
+                    burst(s.player.x, s.player.y - 16, '#c8c8d8', 14)
+                    burst(s.player.x, s.player.y - 16, '#f8f8f8', 8)
+                    say('THE QUIVER IS BLESSED', '#c8c8d8')
+                    if (audible) playSfx('orbget')
+                } else if (e.t === 'clockexpire') {
+                    // the room clock dies: the door spits you out, no payout
+                    say('THE CLOCK DIES', '#8888a8')
+                    shake = 6
+                    if (audible) playSfx('clockexpire')
                 } else if (e.t === 'hurt') {
                     // the whip landed — on the room's foe, or on the Sovereign's crown
                     if (s.room === 2) {
@@ -184,7 +219,7 @@ const WhipAndCandleGame = () => {
                 } else if (e.t === 'throw') {
                     if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'throw')
                 } else if (e.t === 'dagger') {
-                    if (audible) playSfx('dagger')
+                    if (audible) playSfx(e.triple ? 'dagger3' : 'dagger')
                 } else if (e.t === 'axegone') {
                     if (audible) playSfx('axegone')
                 } else if (e.t === 'stair') {
@@ -196,7 +231,7 @@ const WhipAndCandleGame = () => {
                     say('THE DESCENT', '#58d8f8')
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
-                    say(e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
+                    say(e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
                     if (audible) playSfx('banner')
                 } else if (e.t === 'continue') {
                     say('THE VIGIL RESUMES', '#f8d800')
@@ -414,7 +449,7 @@ const WhipAndCandleGame = () => {
                         knightX: Math.round(s.knight.x), knightHp: s.knight.hp,
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
-                        niche: s.niche.alive, glass: s.glass, slowT: s.slowT,
+                        niche: s.niche.alive, glass: s.glass, orb: s.orb, slowT: s.slowT,
                         bossHp: s.boss.hp, bossPhase: s.boss.phase,
                         bossState: s.boss.state, bossX: Math.round(s.boss.x),
                         hash: stateHash(s),
@@ -454,7 +489,7 @@ const WhipAndCandleGame = () => {
                     knightX: Math.round(gs.knight.x), knightHp: gs.knight.hp,
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
-                    niche: gs.niche.alive, glass: gs.glass, slowT: gs.slowT,
+                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, slowT: gs.slowT,
                     bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
                     bossState: gs.boss.state, bossX: Math.round(gs.boss.x),
                     hash: stateHash(gs),

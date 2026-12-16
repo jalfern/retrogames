@@ -57,6 +57,75 @@ export function drawStars(ctx, stars, camX, tick) {
     }
 }
 
+// Vector stroke glyphs (#7902): the 1979 cabinet drew every glyph — the HUD
+// numerals included — with the same beam that drew the terrain. System
+// monospace fillText broke the frame's one stroke language; the readouts and
+// pad tags ride the beam now. Grid is 3 wide x 4 tall units, y down; each
+// glyph is a list of polylines in grid coords. Only the charset the play
+// frame needs: digits, the readout letters, × / - +.
+const GLYPHS = {
+    ' ': [],
+    '0': [[[0, 0], [2, 0], [2, 4], [0, 4], [0, 0]]],
+    '1': [[[0.6, 1], [1, 0], [1, 4]]],
+    '2': [[[0, 0], [2, 0], [2, 2], [0, 2], [0, 4], [2, 4]]],
+    '3': [[[0, 0], [2, 0], [2, 4], [0, 4]], [[0.7, 2], [2, 2]]],
+    '4': [[[0, 0], [0, 2], [2, 2]], [[2, 0], [2, 4]]],
+    '5': [[[2, 0], [0, 0], [0, 2], [2, 2], [2, 4], [0, 4]]],
+    '6': [[[2, 0], [0, 0], [0, 4], [2, 4], [2, 2], [0, 2]]],
+    '7': [[[0, 0], [2, 0], [2, 4]]],
+    '8': [[[0, 0], [2, 0], [2, 4], [0, 4], [0, 0]], [[0, 2], [2, 2]]],
+    '9': [[[2, 2], [2, 0], [0, 0], [0, 2], [2, 2]], [[2, 2], [2, 4], [0, 4]]],
+    'S': [[[2, 0], [0, 0], [0, 2], [2, 2], [2, 4], [0, 4]]],
+    'C': [[[2, 0], [0, 0], [0, 4], [2, 4]]],
+    'O': [[[0, 0], [2, 0], [2, 4], [0, 4], [0, 0]]],
+    'R': [[[0, 4], [0, 0], [2, 0], [2, 2], [0, 2]], [[0.8, 2], [2, 4]]],
+    'E': [[[2, 0], [0, 0], [0, 4], [2, 4]], [[0, 2], [1.6, 2]]],
+    'F': [[[2, 0], [0, 0], [0, 4]], [[0, 2], [1.6, 2]]],
+    'U': [[[0, 0], [0, 4], [2, 4], [2, 0]]],
+    'L': [[[0, 0], [0, 4], [2, 4]]],
+    'A': [[[0, 4], [0, 0], [2, 0], [2, 4]], [[0, 2], [2, 2]]],
+    'T': [[[0, 0], [2, 0]], [[1, 0], [1, 4]]],
+    'V': [[[0, 0], [1, 4], [2, 0]]],
+    'H': [[[0, 0], [0, 4]], [[2, 0], [2, 4]], [[0, 2], [2, 2]]],
+    'I': [[[0, 0], [2, 0]], [[1, 0], [1, 4]], [[0, 4], [2, 4]]],
+    'Z': [[[0, 0], [2, 0], [0, 4], [2, 4]]],
+    'M': [[[0, 4], [0, 0], [1, 2], [2, 0], [2, 4]]],
+    '×': [[[0.2, 0.6], [1.8, 3.4]], [[1.8, 0.6], [0.2, 3.4]]],
+    '/': [[[2, 0], [0, 4]]],
+    '-': [[[0.2, 2], [1.8, 2]]],
+    '+': [[[1, 0.6], [1, 3.4]], [[0.2, 2], [1.8, 2]]],
+}
+
+// Cap-height `size` px; one glyph advance is 4u (3u of beam + 1u of air).
+export const glyphWidth = (s, size) => (s.length ? s.length * 4 * (size / 4) - size / 4 : 0)
+
+// Stroke the string as beam work: one path, round caps, optional tube glow.
+// x,y is the glyph top-left after `align` ('left' | 'center' | 'right').
+export function drawGlyphText(ctx, s, x, y, size, col, glow = 0, align = 'left') {
+    const u = size / 4
+    const w = glyphWidth(s, size)
+    let px = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x
+    ctx.save()
+    ctx.strokeStyle = col
+    ctx.lineWidth = Math.max(1, size / 6)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow }
+    ctx.beginPath()
+    for (const ch of s) {
+        const g = GLYPHS[ch]
+        if (g) for (const line of g) {
+            for (let i = 0; i < line.length; i++) {
+                const X = px + line[i][0] * u, Y = y + line[i][1] * u
+                if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y)
+            }
+        }
+        px += 4 * u
+    }
+    ctx.stroke()
+    ctx.restore()
+}
+
 // terrain polyline: bright line with a soft glow, pads drawn heavier and
 // labelled with their point values — the arcade's landing announcements.
 // #3571 — latch feedback: while the feet span a pad (padSpan, descent only),
@@ -96,11 +165,11 @@ export function drawTerrain(ctx, terrain, cam, camX, camY, latchPad = null, tick
         ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke()
         ctx.shadowBlur = 0
         if (cam.s > 0.7) {
-            ctx.fillStyle = latched
+            // #7902 — the tag rides the beam like everything else on the frame
+            const tagCol = latched
                 ? ((tick >> 3) & 1 ? '#fff6d8' : '#ffe9a0')
                 : 'rgba(255,215,107,0.85)'
-            ctx.font = 'bold 8px monospace'
-            ctx.fillText(String(p.val), (x0 + x1) / 2, y - 5)
+            drawGlyphText(ctx, String(p.val), (x0 + x1) / 2, y - 13, 8, tagCol, 0, 'center')
         }
     }
     ctx.restore()

@@ -14,7 +14,10 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP } from '../src/games/WhipAndCandle/sim.js'
+import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
+    GALLERY, GROUND_Y, DESCENT_TICKS, TIME_LIMIT,
+    CLOCK_BLOCK, CLOCK_DOOR_X, ROOM3_SPAWN_X, CLOCK_EXIT_X, ROOM1_GALLERY_X,
+    CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -105,6 +108,7 @@ const run = (gs, inputFn, ticks) => {
     ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
     ok('no lives were lost', gs.lives === 3, `lives ${gs.lives}`)
     ok('the clock never ran out', gs.timeLeft > 0, `${Math.floor(gs.timeLeft / 60)}s left`)
+    ok('the ledger run never sees the orb — the autopilot never enters the clock room', gs.orb === 0, `orb ${gs.orb}`)
 }
 
 // ---------------------------------------------------------------- 4. hurt, lives and the end
@@ -693,6 +697,272 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 12. the clock room — slice 7 (#7869)
+{
+    // The gap's own words: "the hourglass slows the hall (slice 5), but there
+    // is no timing-bonus room behind it; the torch-clock still only counts
+    // down." The room's laws, one test each: the door (an intact block is a
+    // plain edge; any lash breaks it — no score for scenery), the burn (only
+    // inside, slowed by the glass), the payout (score + room time per candle;
+    // the clear pays score + torch-clock back), the seal (cleared OR expired),
+    // the expulsion (expiry spits you to the gallery, no payout), the silence
+    // (no foe acts in the room, no steel reaches the throne across the wall),
+    // and the death law (respawn in the room, clock refilled, candles stay).
+    const evs = []
+    const runEv = (g, inputFn, ticks, evList = evs) => {
+        for (let i = 0; i < ticks && !g.end; i++) {
+            step(g, inputFn(g, i))
+            for (const e of g.events) evList.push(e)
+            g.events.length = 0
+        }
+        return evList
+    }
+
+    // 12a. the door — an intact block is a plain edge
+    const gs = makeGame()
+    gs.room = 1
+    gs.player.x = 92; gs.player.y = GALLERY.y; gs.player.onGround = true; gs.player.state = 'idle'
+    runEv(gs, () => ({ left: true }), 30)
+    ok('an intact block is a plain edge', gs.room === 1 && gs.trans === null && !evs.some((e) => e.t === 'descend'),
+        `room ${gs.room}, x ${gs.player.x.toFixed(1)}, y ${gs.player.y}`)
+    ok('the room clock waits outside the room', gs.clock.left === CLOCK_TICKS, `left ${gs.clock.left}`)
+
+    // any lash breaks the gilded block — and no score for scenery
+    gs.player.x = 90; gs.player.y = GALLERY.y; gs.player.onGround = true; gs.player.state = 'idle'; gs.player.facing = 1
+    const scoreBefore = gs.score
+    runEv(gs, (g, i) => (i < 3 ? { a: true } : {}), 20)
+    ok('any lash breaks the gilded block', !gs.clockBlock.alive && evs.some((e) => e.t === 'clockblock'))
+    ok('no score for scenery — the room is the prize', gs.score === scoreBefore, `score ${gs.score}`)
+
+    // the broken block opens the gallery's left end
+    runEv(gs, () => ({ left: true }), 4)
+    ok('the broken block opens the gallery end', gs.trans !== null && gs.trans.to === 3 && gs.trans.from === 1,
+        `trans ${gs.trans && gs.trans.to}`)
+    runEv(gs, () => ({}), DESCENT_TICKS + 2)
+    ok('the room takes you in', gs.room === 3 && gs.trans === null && Math.abs(gs.player.x - ROOM3_SPAWN_X) < 0.01 && gs.player.y === GROUND_Y,
+        `room ${gs.room}, x ${gs.player.x}, y ${gs.player.y}`)
+
+    // 12b. the burn — inside only, and the glass slows it like any hall
+    const left0 = gs.clock.left
+    runEv(gs, () => ({}), 60)
+    ok('the room clock burns inside the room', left0 - gs.clock.left === 60, `burned ${left0 - gs.clock.left} of 60`)
+    const gs2 = makeGame()
+    gs2.room = 3
+    gs2.slowT = 420
+    const left2 = gs2.clock.left
+    runEv(gs2, () => ({}), 40)
+    ok('the glass slows the room clock', left2 - gs2.clock.left === 20, `burned ${left2 - gs2.clock.left} of 40`)
+
+    // 12c. the payout — a candle buys score and room time back. The whip run
+    // is 20 ticks and the room clock's gate burns on every active tick (the
+    // refund lands mid-run, on the break tick), so the readable law is
+    // left3 - 20 (the run's burns) + CLOCK_REFUND.
+    const gs3 = makeGame()
+    gs3.room = 3
+    runEv(gs3, () => ({}), 200)
+    const score3 = gs3.score
+    const left3 = gs3.clock.left
+    runEv(gs3, (g, i) => (i < 3 ? { a: true } : {}), 20)
+    ok('a time candle pays score and time', gs3.clock.broken === 1 && gs3.score === score3 + CLOCK_CANDLE_SCORE &&
+        gs3.clock.left === Math.min(left3 + CLOCK_REFUND - 20, CLOCK_TICKS),
+        `broken ${gs3.clock.broken}, score ${gs3.score}, left ${gs3.clock.left}`)
+
+    // steel breaks them too — a dagger spent on a candle is a dagger gone
+    gs3.hearts = 1
+    const broken3 = gs3.clock.broken
+    runEv(gs3, (g, i) => (i === 0 ? { down: true, a: true } : { down: true }), 40)
+    ok('a dagger breaks the candles too', gs3.clock.broken === broken3 + 1 && gs3.daggers.length === 0,
+        `broken ${gs3.clock.broken}, daggers ${gs3.daggers.length}`)
+
+    // the fifth candle clears the room — and the clock PAYS OUT. The last
+    // run is measured from its own start: the torch clock burns at the TOP of
+    // every tick (before the whip hits), the refund lands mid-run on the
+    // break tick, so the readable law is tBefore - 20 (the whole run's burns)
+    // + CLOCK_CLEAR_TIME. The torch budget is set low so the refund reads
+    // under the cap.
+    const alive3 = gs3.clock.candles.filter((c) => c.alive)
+    let sBefore = 0, tBefore = 0
+    for (let ci = 0; ci < alive3.length; ci++) {
+        const tc = alive3[ci]
+        if (ci === alive3.length - 1) {
+            sBefore = gs3.score
+            tBefore = TIME_LIMIT - 3600
+            gs3.timeLeft = tBefore
+        }
+        gs3.player.x = tc.x - 6; gs3.player.y = GROUND_Y; gs3.player.state = 'idle'; gs3.player.onGround = true; gs3.player.facing = 1
+        runEv(gs3, (g, i) => (i < 3 ? { a: true } : {}), 20)
+    }
+    ok('the fifth candle clears the room', gs3.clock.done && gs3.clock.broken === 5, `broken ${gs3.clock.broken}`)
+    ok('the clear pays score and torch-clock back', gs3.score === sBefore + CLOCK_CANDLE_SCORE + CLOCK_CLEAR_SCORE &&
+        gs3.timeLeft === Math.min(tBefore + CLOCK_CLEAR_TIME - 20, TIME_LIMIT),
+        `score ${gs3.score}, time ${gs3.timeLeft}`)
+
+    // sealed once cleared — the door refuses
+    const gs4 = makeGame()
+    gs4.room = 1
+    gs4.clockBlock.alive = false
+    gs4.clock.done = true
+    gs4.player.x = 92; gs4.player.y = GALLERY.y; gs4.player.onGround = true; gs4.player.state = 'idle'
+    runEv(gs4, () => ({ left: true }), 10)
+    ok('sealed once cleared — the door refuses', gs4.room === 1 && gs4.trans === null, `room ${gs4.room}`)
+
+    // 12d. expiry — the room seals and spits you back, no payout
+    const gs5 = makeGame()
+    gs5.room = 3
+    gs5.clock.left = 1
+    const score5 = gs5.score
+    const evs5 = []
+    runEv(gs5, () => ({}), 3, evs5)
+    ok('the clock dying seals the room', gs5.clock.done && evs5.some((e) => e.t === 'clockexpire') &&
+        gs5.trans !== null && gs5.trans.to === 1 && gs5.trans.from === 3, `trans ${gs5.trans && gs5.trans.to}`)
+    ok('no payout for a lost race', gs5.score === score5, `score ${gs5.score}`)
+    runEv(gs5, () => ({}), DESCENT_TICKS + 2, evs5)
+    ok('the keeper is spat back to the gallery', gs5.room === 1 && Math.abs(gs5.player.x - ROOM1_GALLERY_X) < 0.01 && gs5.player.y === GALLERY.y,
+        `room ${gs5.room}, x ${gs5.player.x}, y ${gs5.player.y}`)
+
+    // 12e. the room holds no foe — and no steel reaches the throne across the wall
+    const gs6 = makeGame()
+    gs6.room = 3
+    const bx = gs6.boss.x, bst = gs6.boss.state, bt = gs6.boss.teleportT, kx = gs6.knight.x
+    runEv(gs6, () => ({}), 60)
+    ok('the room holds no foe', gs6.boss.x === bx && gs6.boss.state === bst && gs6.boss.teleportT === bt && gs6.knight.x === kx,
+        `boss ${gs6.boss.x}/${gs6.boss.state}, knight ${gs6.knight.x}`)
+    const gs7 = makeGame()
+    gs7.room = 3
+    const bhp = gs7.boss.hp
+    runEv(gs7, (g, i) => (i < 3 ? { a: true } : {}), 20)
+    ok('no steel reaches the throne from the room', gs7.boss.hp === bhp, `boss hp ${gs7.boss.hp}`)
+
+    // 12f. death in the room — respawn in it, clock refilled, candles stay broken
+    const gs8 = makeGame()
+    gs8.room = 3
+    gs8.clock.candles[0].alive = false
+    gs8.clock.broken = 1
+    gs8.timeLeft = 1
+    runEv(gs8, () => ({}), 101)
+    ok('death in the room refills the clock, keeps the broken candles',
+        gs8.room === 3 && Math.abs(gs8.player.x - ROOM3_SPAWN_X) < 0.01 && gs8.clock.left === CLOCK_TICKS &&
+        !gs8.clock.candles[0].alive && gs8.clock.broken === 1,
+        `room ${gs8.room}, left ${gs8.clock.left}, broken ${gs8.clock.broken}, x ${gs8.player.x}`)
+
+    // 12g. the way back — a door, not a one-way
+    const gs9 = makeGame()
+    gs9.room = 3
+    gs9.player.x = CLOCK_EXIT_X - 4
+    runEv(gs9, () => ({ right: true }), 6)
+    ok('the room has a way back', gs9.trans !== null && gs9.trans.to === 1 && gs9.trans.from === 3,
+        `trans ${gs9.trans && gs9.trans.to}`)
+    runEv(gs9, () => ({}), DESCENT_TICKS + 2)
+    ok('the way back lands on the gallery', gs9.room === 1 && Math.abs(gs9.player.x - ROOM1_GALLERY_X) < 0.01 && gs9.player.y === GALLERY.y,
+        `room ${gs9.room}, x ${gs9.player.x}, y ${gs9.player.y}`)
+
+    // 12h. the hash sees the room — determinism covers the new state
+    const ha = makeGame()
+    const hb = makeGame()
+    hb.clock.candles[0].alive = false
+    ok('the state hash sees the room', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+}
+
+// ---------------------------------------------------------------- 13. the orb — sub-weapon variety, stage 1 (#7904)
+{
+    // The gap's own words: sub-weapon variety — the orb is stage 1. The clock
+    // room's clear payout arms the quiver (five blessed volleys), and ↓+A with
+    // a blessing banked spends one heart AND one charge to loose three flat
+    // daggers at three heights. Literal numbers throughout: the check must see
+    // the law change, not ride the sim's constants.
+    const evs = []
+    const runEv = (g, inputFn, ticks, evList = evs) => {
+        for (let i = 0; i < ticks && !g.end; i++) {
+            step(g, inputFn(g, i))
+            for (const e of g.events) evList.push(e)
+            g.events.length = 0
+        }
+        return evList
+    }
+
+    // 13a. the payout — clearing the clock room arms the quiver, and says so
+    const gs = makeGame()
+    gs.room = 3
+    for (const tc of gs.clock.candles) {
+        gs.player.x = tc.x - 6; gs.player.y = GROUND_Y; gs.player.state = 'idle'
+        gs.player.onGround = true; gs.player.facing = 1
+        runEv(gs, (g, i) => (i < 3 ? { a: true } : {}), 20)
+    }
+    ok('the clock room arms the quiver', gs.orb === 5 && gs.clock.done, `orb ${gs.orb}, done ${gs.clock.done}`)
+    ok('the blessing is announced as its own event', evs.some((e) => e.t === 'orb'), '')
+
+    // 13b. the volley — one heart, one charge, three daggers, flat and parallel
+    const g2 = makeGame()
+    g2.room = 1
+    g2.hearts = 3
+    g2.orb = 5
+    g2.player.x = 60
+    const evs2 = []
+    step(g2, { down: true, a: true })
+    for (const e of g2.events) evs2.push(e)
+    ok('a blessed throw spends one heart and one charge',
+        g2.hearts === 2 && g2.orb === 4 && g2.stats.thrown === 1,
+        `hearts ${g2.hearts}, orb ${g2.orb}, thrown ${g2.stats.thrown}`)
+    ok('the volley is three daggers, flat and parallel',
+        g2.daggers.length === 3 && g2.daggers.every((d) => d.vx === 3.4),
+        `daggers ${g2.daggers.length}, vx ${g2.daggers.map((d) => d.vx).join(',')}`)
+    ok('the volley spreads by four pixels at three heights',
+        g2.daggers[0].y === 178 && g2.daggers[1].y === 182 && g2.daggers[2].y === 186 &&
+        g2.daggers.every((d) => Math.abs(d.x - 73.4) < 0.001),
+        g2.daggers.map((d) => `${d.x},${d.y}`).join(' '))
+    ok('the volley announces itself as a triple',
+        evs2.some((e) => e.t === 'dagger' && e.triple === true), '')
+
+    // 13c. the unblessed quiver is unchanged — one dagger, no triple
+    const g3 = makeGame()
+    g3.room = 1
+    g3.hearts = 2
+    const evs3 = []
+    step(g3, { down: true, a: true })
+    for (const e of g3.events) evs3.push(e)
+    ok('an unblessed throw is one dagger and no triple',
+        g3.daggers.length === 1 && g3.orb === 0 && !evs3.some((e) => e.t === 'dagger' && e.triple),
+        `daggers ${g3.daggers.length}, orb ${g3.orb}`)
+
+    // 13d. the volley lands as one — no per-tick guard: the bonewright (3 hp)
+    // falls to a single blessed throw. The hurt stagger (14 ticks) holds him
+    // still while all three daggers spend themselves on him.
+    const g4 = makeGame()
+    g4.room = 0
+    g4.hearts = 3
+    g4.orb = 5
+    g4.player.x = 100; g4.player.facing = 1
+    g4.skeleton.x = 140; g4.skeleton.cooldown = 9999
+    step(g4, { down: true, a: true })
+    for (let i = 0; i < 20 && g4.daggers.length; i++) step(g4, {})
+    ok('the volley lands as one — the bonewright falls to a single throw',
+        g4.skeleton.hp === 0 && g4.skeleton.state === 'dead' && g4.daggers.length === 0,
+        `skel hp ${g4.skeleton.hp}, state ${g4.skeleton.state}, daggers ${g4.daggers.length}`)
+
+    // 13e. the blessing survives CONTINUE — the same law as the banked glass
+    {
+        const g = makeGame()
+        g.orb = 5
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue keeps the blessed quiver', cont === true && g.orb === 5, `continued ${cont}, orb ${g.orb}`)
+    }
+
+    // 13f. a lost race arms no quiver — expiry seals without the payout
+    const g5 = makeGame()
+    g5.room = 3
+    g5.clock.left = 1
+    const evs5 = []
+    runEv(g5, () => ({}), 3, evs5)
+    ok('a lost race arms no quiver', g5.orb === 0 && !evs5.some((e) => e.t === 'orb'), `orb ${g5.orb}`)
+
+    // 13g. the hash sees the orb — determinism covers the new state
+    const ha = makeGame()
+    const hb = makeGame()
+    hb.orb = 5
+    ok('the state hash sees the orb', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -725,6 +995,15 @@ if (process.argv.includes('--mutate')) {
             'b.deadT >= BOSS_DEAD + WIN_HOLD', 'b.deadT >= 999999'],
         ['the dash never locks its lean', 'src/games/WhipAndCandle/sim.js',
             'b.dashDir = b.facing', 'b.dashDir = -b.facing'],
+        // the clock room's own law (slice 7)
+        ['the clear never pays the clock back', 'src/games/WhipAndCandle/sim.js',
+            'gs.timeLeft = Math.min(gs.timeLeft + CLOCK_CLEAR_TIME, TIME_LIMIT)',
+            'gs.timeLeft = Math.min(gs.timeLeft + 0, TIME_LIMIT)'],
+        // the orb's own law (stage 1 of #7904)
+        ['the clock never arms the quiver', 'src/games/WhipAndCandle/sim.js',
+            'gs.orb = ORB_VOLLEYS', 'gs.orb = 0'],
+        ['the blessed quiver never spends a charge', 'src/games/WhipAndCandle/sim.js',
+            'gs.orb--', 'gs.orb -= 0'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

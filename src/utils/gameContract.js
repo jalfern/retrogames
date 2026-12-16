@@ -248,6 +248,14 @@ export function exposeGame(spec) {
         // can rebuild the seats the take actually had (seat `off` = nobody
         // there); specs that ignore the third arg replay as before.
         reset: (seed = 0, players = 1, rec = null) => {
+            // #7780: the contract owns the loop from reset on. The #3586
+            // repaint below runs the whole loop body — with loopLock still
+            // false it catch-up-stepped the FRESH sim over stale wall-clock
+            // debt (headless rAF stalls made `now - last` big), so the
+            // drop-in tick varied per page load and the same seed+pads rode
+            // different routes. Same law as the frozen-frame door: the time
+            // the machine spends between contract marks buys no ticks.
+            loopLock = true
             lastPlayers = Math.max(1, Math.min(4, players | 0 || 1))
             spec.reset(seed, lastPlayers, rec)
             if (spec.draw) spec.draw() // #3586: repaint now — rAF can't run mid-evaluate
@@ -356,6 +364,12 @@ export function exposeGame(spec) {
             return { tick: 0, score: 0, done: false, players: lastPlayers, ...s }
         },
         frame: () => {
+            // #7780: repaint synchronously before the readback. The rAF loop's
+            // last presented frame can lag the live state by a pipeline depth
+            // under software GL, so a readback that trusts it is a race; the
+            // contract promises frame() shows exactly what state() reports, and
+            // a sync draw in this same task is the only way to make that true.
+            if (spec.draw) spec.draw()
             const c = spec.canvas()
             return c ? c.toDataURL('image/png') : null
         },

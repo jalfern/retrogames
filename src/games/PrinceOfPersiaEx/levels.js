@@ -46,6 +46,22 @@
 //      CHOMP_REST) cycle, phase (c % 3) * 22 (the rebuild's, verbatim), and
 //      standing on the cell while the jaws are down (chompDown) is death.
 //      Cross on the up window; the warn whine leads the snap by CHOMP_WARN_LEAD
+//   =  trapdoor plank (stage 4 slice 4 of #7243): a loose floor cell — SOLID
+//      (value 3, a plank you walk) but only on the FLOOR ROW (parse enforces:
+//      a trapdoor in a wall or a ledge is nonsense). The prince's weight on an
+//      unopened plank starts TRAP_WARN ticks of wobble and one trapWarn event;
+//      then the plank gives way (trapDrop) and the cell is a hole in the floor
+//      row — under the void rule a bottomless shaft. It bears the prince's
+//      weight only: step off during the warn and the wobble resets, the plank
+//      holds. A prince who keeps walking crosses the field safely — every
+//      plank he steps off holds; one who stands still on a warning plank
+//      falls when it opens under him (the warn is his chance to move off).
+//   d  the drop-button (stage 4 slice 4): the rebuild's DROP — while the mouse
+//      (or the prince) holds it the gate climbs GATE_RISE a tick like 'k', but
+//      the moment it is released the gate does NOT retreat: it SLAMS shut
+//      (gateOpen → 0, a gateSlam event). The slam is the law that makes a
+//      holder that never leaves necessary — a drop-button court's mouse holds
+//      it for the rest of the court, as the princess's mouse holds 'k'.
 //
 // Depth (stage 2a of #7243): below the bottom row is the VOID, not bedrock —
 // a hole punched in the floor row is a bottomless shaft (the 1989 rebuild
@@ -56,10 +72,10 @@
 // The flasks' other brothers are honest cuts: the EX grid is one floor thick
 // with no water, so 'f' (fire aura) and 'u' (water reverse) have no EX home
 // yet. The courts grew with the stages — the spike walk and the broken span
-// arrived in stage 4 slice 1, the shadow's lair in stage 4 slice 2, and the
-// princess's mouse and the chomper's walk in stage 4 slice 3 (nine courts
-// now); Jaffar and the hour's full twelve-level run remain later stage-4
-// slices.
+// arrived in stage 4 slice 1, the shadow's lair in stage 4 slice 2, the
+// princess's mouse and the chomper's walk in stage 4 slice 3, and the guards'
+// gallery and the no-escape court in stage 4 slice 4 (eleven courts now);
+// Jaffar and the hour's full twelve-level run remain later stage-4 slices.
 //
 // Rooms (stage 3 slice 2 of #7243): every court is two rooms of ROOM_W
 // columns, joined at the centre column — the doorway. The walk row stays
@@ -266,6 +282,52 @@ const RAW = [
             '########################################',
         ],
     },
+    {
+        // stage 4 slice 4 of #7243: the tenth court — the guards' gallery.
+        // Two guards on posts (cols 10, 15) and the 1989 etiquette: the
+        // closest engaged guard takes the field, the other escorts — it walks
+        // to a standoff past the duelist's reach and waits its turn, never
+        // winding, until the duelist falls and it is promoted. The floor is
+        // whole: the fight, not the footing, is the lesson — and now there
+        // are two of them, one at a time.
+        name: "THE GUARDS' GALLERY",
+        rows: [
+            '........................................',
+            '....B...............B...................',
+            '........................................',
+            '........................................',
+            '................T.......................',
+            '..............................T.........',
+            '........................................',
+            '........................................',
+            '.P........G....G................##.r..E.',
+            '########################################',
+        ],
+    },
+    {
+        // stage 4 slice 4 of #7243: the eleventh court — the no-escape court.
+        // The trapdoor field (cols 9-18: two-cell plank fields with stone
+        // refuges at 11-12, 15-16 and 19 between): the prince's weight starts
+        // the warn, the walk resets it — keep walking and the field holds;
+        // stand still on a warning plank and it opens under you (a hole in
+        // the floor row is a bottomless shaft). The mouse (room 0) holds the
+        // drop-button forever — the gate SLAMS the moment any hold leaves it,
+        // so only a holder that never leaves works — and the twin jaws (cols
+        // 26/30, phases 44/0) bite the walk between the field and the door.
+        name: 'THE NO-ESCAPE COURT',
+        rows: [
+            '........................................',
+            '....B...............B...................',
+            '........................................',
+            '........................................',
+            '................T.......................',
+            '..............................T.........',
+            '........................................',
+            '........................................',
+            '.P..h..d..................x...x...r...E.',
+            '#########==##==##==#####################',
+        ],
+    },
 ]
 
 export const LEVEL_COUNT = RAW.length
@@ -283,11 +345,13 @@ export function parse(def) {
     const mirrors = []
     const mirrorEnds = []
     const chomps = []
+    const traps = []
     let start = { c: 1, r: H - 2 }
     let exit = { c: W - 2, r: H - 2 }
     let shadowStart = null
     let mouseStart = null
     let button = null
+    let dropButton = null
     for (let r = 0; r < H; r++) {
         const line = rows[r]
         for (let c = 0; c < W; c++) {
@@ -302,7 +366,9 @@ export function parse(def) {
             else if (ch === 'G') guards.push({ c, r })
             else if (ch === 'S') shadowStart = { c, r }
             else if (ch === 'h') mouseStart = { c, r }
-            else if (ch === 'k') button = { c, r }
+            else if (ch === 'k') button = { c, r, kind: 'k' }
+            else if (ch === 'd') dropButton = { c, r, kind: 'd' }
+            else if (ch === '=') { solid[i] = 3; traps.push({ c, r }) } // a plank: solid until the prince's weight opens it
             else if (ch === 'x') chomps.push({ c, r, phase: (c % 3) * 22, room: Math.floor(c / ROOM_W) })
             else if (ch === 'r' || ch === '+' || ch === 'b') pots.push({ c, r, type: ch })
             else if (ch === 'm') mirrors.push({ c, r, to: null })
@@ -399,17 +465,24 @@ export function parse(def) {
     // the mouse can neither jump nor climb, so no spike or stone may sit on
     // its path). A chomper cell is not solid — the prince walks it — but it
     // stands on the floor below it, like every feature glyph here. Fail loudly.
+    // Stage 4 slice 4 widens the mouse's law to either button: it holds the
+    // 'k' or the 'd' that sits in its room (a drop-button court's mouse holds
+    // 'd' forever — the slam law makes a holder that never leaves necessary).
     if (button && (button.r + 1 >= H || solid[(button.r + 1) * W + button.c] !== 1)) {
         throw new Error(`level ${def.name}: raise button has no floor under it`)
     }
+    if (dropButton && (dropButton.r + 1 >= H || solid[(dropButton.r + 1) * W + dropButton.c] !== 1)) {
+        throw new Error(`level ${def.name}: drop-button has no floor under it`)
+    }
     if (mouseStart) {
-        if (!button) {
-            throw new Error(`level ${def.name}: the mouse has no raise button to hold`)
-        }
-        if (Math.floor(button.c / ROOM_W) !== Math.floor(mouseStart.c / ROOM_W)) {
-            throw new Error(`level ${def.name}: the mouse's button is in another room — the mouse reverses at its room's edges`)
+        if (!button && !dropButton) {
+            throw new Error(`level ${def.name}: the mouse has no button to hold`)
         }
         const mr = Math.floor(mouseStart.c / ROOM_W)
+        const inRoom = (b) => !!b && Math.floor(b.c / ROOM_W) === mr
+        if (!inRoom(button) && !inRoom(dropButton)) {
+            throw new Error(`level ${def.name}: the mouse's button is in another room — the mouse reverses at its room's edges`)
+        }
         const walk = rows[H - 2] || ''
         for (let c = mr * ROOM_W; c < (mr + 1) * ROOM_W; c++) {
             const ch = walk[c] || '.'
@@ -423,7 +496,19 @@ export function parse(def) {
             throw new Error(`level ${def.name}: chomper has no floor under it`)
         }
     }
-    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, shadowStart, merge: !!def.merge, nRooms, button, mouseStart, chomps }
+    // stage 4 slice 4: the trapdoor. A plank is a loose FLOOR cell — value 3,
+    // neither stone (1) nor spike (2) — and the FLOOR ROW is its only home (a
+    // trapdoor in a wall or a ledge is nonsense; throw). The value keeps the
+    // other laws honest without new code: the doorway law and the lair's
+    // whole-floor law demand value 1, so a trapdoor at a doorway column or in
+    // the lair throws there, as ever; and the start/exit/guard/flask floor
+    // checks demand 1, so no feature may stand on a plank.
+    for (const t of traps) {
+        if (t.r !== H - 1) {
+            throw new Error(`level ${def.name}: trapdoor at column ${t.c} is not on the floor row`)
+        }
+    }
+    return { name: def.name, W, H, solid, torches, banners, guards, pots, mirrors, start, exit, shadowStart, merge: !!def.merge, nRooms, button, dropButton, mouseStart, chomps, traps }
 }
 
 export const LEVELS = RAW.map(parse)

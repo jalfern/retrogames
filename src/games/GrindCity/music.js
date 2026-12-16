@@ -137,7 +137,7 @@ export function bedDrop(r) {
 // Attract rides half the voice, the way the bed does. Stall needs no law:
 // a stalled board is at speed 0, and speed 0 is silence by construction.
 export const ROLL_MAX = 0.07        // the bed's ceiling gain at top speed
-export const ROLL_TOP = 11.5        // m/s: the sim's ground-speed ceiling (MAXV)
+export const ROLL_TOP = 11.5        // m/s: the sim's ground-speed ceiling (MAXV; #7800 measured a 12.5 raise and held it back with MAXV — this mirror follows by name)
 export const ROLL_FLOOR = 2.0       // m/s: the roll starts here — standing is silent
 export const ROLL_CUT_LO = 260      // Hz: a slow roll is muffled
 export const ROLL_CUT_HI = 1500     // Hz: top speed is bright

@@ -161,6 +161,17 @@ export const isAnswer = (comment, ledgeredIds = null) => {
 export const isDefaultNote = (comment) => String(comment.body || '').trim().startsWith('FORGE: no answer')
 export const isOverdue = (deadline, now) => !!deadline && now.getTime() > deadline.getTime()
 
+// #7856 — the sweep un-parks by DELETE-ing `waiting-jon`; a relayed answer
+// drops the label at the source, so the DELETE answers 404 "Label does not
+// exist" and the old code died mid-sweep on it. Only that one shape is
+// swallowable (the label is already in the desired state); auth/network/any
+// other failure still throws — the tick dies loudly, never silently. Pure
+// so jonqcheck can pin it: the gh error carries the body in stdout/stderr.
+export const isLabelMissing = (err) => {
+    const out = `${err?.stdout ?? ''}${err?.stderr ?? ''}`
+    return /Label does not exist/.test(out)
+}
+
 // ---- ledger provenance (#3087 fix 1) -----------------------------------
 // The CLI records the comment ids IT posts (sweep notes, default notes,
 // annotations, `note` stamps): honest provenance for the factory's own

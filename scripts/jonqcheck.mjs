@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path'
 import {
     claimOrder, decide, defaultComment, formatQuestion, halted, isAnswer,
     openQuestions, capReached, parseQuestion, steerIssue, validateAsk,
-    AUDIT_SHAPE, isDefaultNote, ledgerIdSet, noteStamp,
+    AUDIT_SHAPE, isDefaultNote, isLabelMissing, ledgerIdSet, noteStamp,
 } from './lib/jonq.mjs'
 import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, ownsGap, flagshipStage, heldGames, qaIdleStage, neverDrySlots } from './lib/idle.mjs'
 import { parseQuarantine as qpParse, invalidQuarantine as qpInvalid, isQuarantined } from './lib/quarantine.mjs'
@@ -148,6 +148,14 @@ ok(decide({ ...Q(82), comments: [bareNote] }, LATE).state === 'ANSWERED', 'contr
 const defNote = { id: 99, author: 'jalfern', body: defaultComment('keep the duplicate', LATE) }
 ok(isDefaultNote(defNote), 'isDefaultNote still sees the default note')
 ok(decide({ ...Q(83), comments: [defNote] }, LATE, ledgerIdSet([{ id: 99 }])).state === 'DEFAULTED', 'a ledgered default note still reads DEFAULTED')
+// #7856 — the sweep's un-park DELETE answers 404 when a relayed answer
+// already dropped waiting-jon at the source. Only that one shape is
+// swallowable; everything else must still throw so a dead tick stays visible.
+ok(isLabelMissing({ stdout: 'gh: Label does not exist (HTTP 404)\n', stderr: '' }), '#7856: the gh CLI shape (stderr line) is missing-label')
+ok(isLabelMissing({ stdout: '{"message":"Label does not exist","documentation_url":"x","status":404}', stderr: '' }), '#7856: the API body shape is missing-label')
+ok(!isLabelMissing({ stdout: '', stderr: 'gh: HTTP 401: Bad credentials' }), '#7856: an auth failure is NOT missing-label — it must throw')
+ok(!isLabelMissing({ stdout: 'gh: Not Found (HTTP 404)', stderr: '' }), '#7856: a different 404 (issue gone) is NOT missing-label — it must throw')
+ok(!isLabelMissing(null) && !isLabelMissing({}), '#7856: no error / empty error is not missing-label')
 // #3087 fix 2: `jonq.mjs note` stamps the #1418 robot grammar — the safe
 // channel that replaces shape-guessing lane bookkeeping.
 ok(noteStamp('games', 'the ladder stays open; no decision taken') === 'FORGE (games): the ladder stays open; no decision taken', 'noteStamp stamps the lane grammar')
@@ -261,6 +269,13 @@ ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped ghost trail 
     '#3813: parseGaps drops the by-less CLOSED (#<n>) marker')
 ok(parseGaps('## Honest gaps\n- open one\n- shipped **CLOSED (no hash)** names nothing\n').length === 2,
     '#3813: CLOSED ( without a hash must not decline')
+// #7870: the SHIPPED twin — `**SHIPPED (#<n>)` — R-Type's evidence bullets ship
+// with it, and declining CLOSED (#N but not SHIPPED (#N phantom-kicked idle-kick
+// `KICK R-TYPE 0` onto shipped, README-documented work (duplicate report #7872).
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped evidence — **SHIPPED (#7730):** it shipped.\n').length === 1,
+    '#7870: parseGaps drops a SHIPPED (#<n>) marker')
+ok(parseGaps('## Honest gaps\n- open one\n- shipped **SHIPPED (no hash)** names nothing\n').length === 2,
+    '#7870: SHIPPED ( without a hash must not decline (#961 law intact)')
 // #6989: a named-unit closure — `CLOSED by slice 2`, `CLOSED by rung 46` —
 // names the unit that closed it even without a `#hash`. TIDAL RUSH's BAY
 // SERIES bullet (every clause struck or CLOSED by slice/rung N) phantom-
@@ -425,6 +440,17 @@ ok(warden.includes('TARGET=""') && /if \[\[ "\$HALTED" != yes \]\]; then/.test(w
     'warden: halt suppresses the builder plan (#1258 moved the ladder into lanes.mjs; halt skips it whole)')
 ok(warden.includes('.name == "steer"') && warden.includes('$owner'), 'warden: the steer tier is in TARGET, gated on the owner')
 ok(warden.includes('jonq.mjs" sweep') && warden.includes('no sweep, no kicks'), 'warden: the sweep runs each tick, unless halted')
+// #7856 — the sweep died mid-loop on the 404 of an already-dropped
+// waiting-jon label. Tripwires: the only DELETE-label site is inside the
+// tolerant helper, both un-park sites use it, and the helper consults the
+// pure predicate.
+const jqSrc = read('jonq.mjs')
+ok((jqSrc.match(/'DELETE'/g) || []).length === 1 && jqSrc.includes('function dropWaiting'),
+    'jonq sweep: the one DELETE-label site lives inside the 404-tolerant dropWaiting helper (#7856)')
+ok((jqSrc.match(/dropWaiting\(issue\.number\)/g) || []).length === 2,
+    'jonq sweep: both un-park sites (ANSWERED + OVERDUE) go through dropWaiting (#7856)')
+ok(jqSrc.includes('isLabelMissing(err)'),
+    'jonq sweep: dropWaiting swallows only what the pure predicate calls missing-label (#7856)')
 ok(/halted=\$HALTED/.test(warden) && /questions=\$QWAIT/.test(warden), 'warden: the pulse line reports halted + questions')
 const sec4b = ((warden.split('---- 4b.')[1] || '').split('---- 5.')[0])
 ok(sec4b.includes('neverdry.mjs') && sec4b.includes('idle-kick.mjs') && sec4b.includes('$HALTED'),

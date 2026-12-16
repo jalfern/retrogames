@@ -5,6 +5,24 @@ they ride past, drop them in their tagged bins, clear the shift quota before
 the clock kills the line. Original IP — the conveyor-and-bins genre, our art,
 our names, our rules.
 
+## Look (page per ART.md Rule 1, #7548 — written at the #7827 art pass)
+
+- **What the player should remember:** a night-shift sorting line — a gantry
+  crane sliding a dipping claw over a moving belt, cargo dropping into a row
+  of colour-tagged bins under swaying caged lamps.
+- **Technique:** flat-shaded steel shapes at 426×240, hard 1px edges and
+  bevels, no blur; every texture generated in code (seeds, never per-frame rng).
+- **Palette and light:** night-shift navy steel (a `#17202b`→`#3d4b5b` value
+  ramp) lit by three swaying amber lamp pools (`#ffd682`), plus five tag inks
+  (cyan / amber / magenta / green / red) that carry the bin row.
+- **The one thing that gets real care:** the belt itself — moving cleats, end
+  rollers spinning at the true belt speed, contact shadows seating each piece,
+  and the wave marquee announcing at the belt mouth.
+- **What it must not look like:** TIDY BOT (bright cream kitchen, top-down)
+  and FLOOR BOSS (neon grid arena). Both sit dark-adjacent on the shelf, but
+  Pick Rush is a side-view machine hall whose steel catches lamp light — its
+  signature is the moving line, not a static arena.
+
 ## Engine
 
 - `sim.js` — the whole game, pure and seeded (mulberry32). `step(gs, pads)`

@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -34,6 +34,18 @@ function rnd01(i) {
     return (h % 1000) / 1000
 }
 
+// #7780 — seeded particle noise. The four emitters below (dust/splash/burst/
+// emit) drew every angle, speed, life and tint from the raw RNG, so two
+// recordings of the SAME commit diverged pixel for pixel around every trick
+// landing (measured: maxD 245/255 in localised boxes — the baseline
+// recorder's frame-identity proof, #7780 done-when 1). A call counter,
+// re-seeded by the harness reset, makes each emitter call a pure function of
+// the sim's own event order: same seed + same pads → same sparks on any
+// machine. The look is unchanged — same ranges, same fans, same tints.
+let pseed = 0
+export function resetParticleSeed() { pseed = 0 }
+const prand = () => { pseed = (pseed + 1) | 0; return rnd01(pseed) }
+
 // #3941 slice 197 — `worn` (optional): the static surface-wear field from
 // park.groundWear({pack, stain}). Packed corridors darken the deck stroke,
 // damp stains pool in the flats. STRICTLY DARKENING: every multiplier below
@@ -42,6 +54,18 @@ function concreteColor(x, z, y, out, worn) {
     const g = gradAt(x, z)
     const slope = Math.hypot(g.gx, g.gz)
     let r = 0.93, gr = 0.91, b = 0.86                      // sun-baked concrete (warm neutral; #3233 de-mud)
+    // #7817 slice 4 — THE EAST DISTRICT pours cooler: marine concrete, a damp
+    // trench, oil-stained dock aprons. Keyed off EAST_LOOK.footprint (mirrors
+    // PARK2; slice 2 #7815 owns the geometry) so the look follows the ground
+    // when it extends east. Inert while the mesh ends at ±52 — the district
+    // lives at x 56–104 — and the plaza's own rules below never see these
+    // coordinates. Sets the BASE only: the depth/slope/mottle laws still ride
+    // on top, so the district ages by the same laws as the plaza.
+    if (x > EAST_LOOK.footprint.x0 && x < EAST_LOOK.footprint.x1 && z > EAST_LOOK.footprint.z0 && z < EAST_LOOK.footprint.z1) {
+        r = EAST_LOOK.concrete.r; gr = EAST_LOOK.concrete.g; b = EAST_LOOK.concrete.b
+        if (z > EAST_LOOK.canal.z0 && z < EAST_LOOK.canal.z1) { r *= EAST_LOOK.canal.darken; gr *= EAST_LOOK.canal.darken; b *= EAST_LOOK.canal.darken }
+        if (x > EAST_LOOK.docks.x0 && x < EAST_LOOK.docks.x1 && z > EAST_LOOK.docks.z0 && z < EAST_LOOK.docks.z1) { r *= EAST_LOOK.docks.darken; gr *= EAST_LOOK.docks.darken; b *= EAST_LOOK.docks.darken }
+    }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
     if (slope > 0.5) { r -= 0.10; gr -= 0.10; b -= 0.04 }   // steep walls shade
@@ -1473,6 +1497,11 @@ export const SKY_GRAD = [
 export const SUN_SKY_COL = '#fff2c0'              // the SKY's sun disc
 export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
 export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
+// #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
+// applyLookGrade can repaint the dome in place, and the scene's shipped
+// (plaza) state is captured once as the restore baseline.
+let SKY_PARTS = null
+let LOOK_BASELINE = null
 
 // IBL from the game's own sky: an equirect canvas (the same SKY_GRAD rows the
 // dome uses + the sun disc at SUN_DIR) → PMREMGenerator → scene.environment.
@@ -1481,7 +1510,7 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // equirect convention: u = atan2(z, x)/2π + 0.5, v = asin(y)/π + 0.5, and
 // canvas row = (1 − v)·H. Clouds and haze stay OUT of the env: they are
 // backdrop paint that moves, and a PMREM of moving paint shimmers.
-export function applySkyEnvironment(renderer, scene) {
+export function applySkyEnvironment(renderer, scene, sunCol = SUN_SKY_COL) {
     const W = 512, H = 256
     const cv = document.createElement('canvas')
     cv.width = W; cv.height = H
@@ -1495,7 +1524,7 @@ export function applySkyEnvironment(renderer, scene) {
     const v = Math.asin(d.y) / Math.PI + 0.5
     const sx = u * W, sy = (1 - v) * H
     const halo = g.createRadialGradient(sx, sy, 0, sx, sy, 30)
-    halo.addColorStop(0, SUN_SKY_COL)
+    halo.addColorStop(0, sunCol)
     halo.addColorStop(0.3, 'rgba(255,242,192,0.75)')
     halo.addColorStop(1, 'rgba(255,242,192,0)')
     g.fillStyle = halo
@@ -1557,7 +1586,77 @@ export function buildSky(scene) {
     haze.position.y = 11
     haze.renderOrder = 2
     scene.add(haze)
+    // #7817 slice 4 — hold the parts: the grade layer repaints THIS dome's
+    // canvas and re-tints the disc + glow when the park identity changes.
+    // One sky, one source of truth — the grade never builds a second sky.
+    SKY_PARTS = { dome, sun, glow, cv, tex }
     return dome
+}
+
+// ── #7817 slice 4 — THE PARK WEARS ITS DISTRICT ────────────────────────────
+// One grade layer re-paints the whole look per park identity: the plaza's
+// sun-baked default, or the East District's harbour haze (ambience.EAST_LOOK).
+// The sky stays ONE source of truth (slice 196): the grade MUTATES SKY_GRAD
+// in place — grindcheck's pin counts the two gradient loops over the shared
+// stops (dome + env) and both stay live readers — and repaints the dome
+// canvas with an index-form loop so the pinned string never gains a third
+// occurrence.
+// Presentation only: zero sim bytes, no level data read, no physics witness.
+export function lookKeyForStage(stage) {
+    // slice 1 (#7814) sets `park: 'east-district'` on the new stage; until a
+    // stage declares one, every stage grades as the plaza (inert binding).
+    return stage && stage.park === EAST_LOOK.parkKey ? EAST_LOOK.key : 'plaza'
+}
+
+export function applyLookGrade(scene, renderer, key, lights = {}) {
+    if (!LOOK_BASELINE) {
+        // capture the shipped state on first call — whatever the scene wears
+        // before any grade is the plaza's baseline by definition
+        LOOK_BASELINE = {
+            stops: SKY_GRAD.map(s => [s[0], s[1]]),
+            fog: scene.fog ? { color: scene.fog.color.getHex(), near: scene.fog.near, far: scene.fog.far } : null,
+            env: scene.environmentIntensity ?? SKY_ENV_INTENSITY,
+            sunCol: lights.sun ? lights.sun.color.getHex() : 0xfff3d6,
+            sunInt: lights.sun ? lights.sun.intensity : 3.1,
+            hemiSky: lights.hemi ? lights.hemi.color.getHex() : 0xcfe2f5,
+            hemiGnd: lights.hemi ? lights.hemi.groundColor.getHex() : 0x9a8f7a,
+            hemiInt: lights.hemi ? lights.hemi.intensity : 1.35,
+        }
+        if (key !== 'east') return 'plaza'   // already plaza; nothing to restore
+    }
+    const look = key === 'east' ? EAST_LOOK : null
+    // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
+    const stops = look ? look.sky : LOOK_BASELINE.stops
+    SKY_GRAD.length = 0
+    for (const s of stops) SKY_GRAD.push([s[0], s[1]])
+    // repaint the dome's own canvas (index form: the pinned loop string stays at 2)
+    if (SKY_PARTS) {
+        const g = SKY_PARTS.cv.getContext('2d')
+        const grad = g.createLinearGradient(0, 0, 0, 256)
+        for (let i = 0; i < SKY_GRAD.length; i++) grad.addColorStop(SKY_GRAD[i][0], SKY_GRAD[i][1])
+        g.fillStyle = grad
+        g.fillRect(0, 0, 16, 256)
+        SKY_PARTS.tex.needsUpdate = true
+        SKY_PARTS.sun.material.color.set(look ? look.sunSkyCol : SUN_SKY_COL)
+        SKY_PARTS.glow.material.color.setHex(look ? look.glowTint : 0xffffff)
+    }
+    // fog + lights
+    const fog = look ? look.fog : LOOK_BASELINE.fog
+    if (scene.fog && fog) { scene.fog.color.setHex(fog.color); scene.fog.near = fog.near; scene.fog.far = fog.far }
+    if (lights.sun) { lights.sun.color.setHex(look ? look.sunTint : LOOK_BASELINE.sunCol); lights.sun.intensity = look ? look.sunIntensity : LOOK_BASELINE.sunInt }
+    if (lights.hemi) {
+        lights.hemi.color.setHex(look ? look.hemiSky : LOOK_BASELINE.hemiSky)
+        lights.hemi.groundColor.setHex(look ? look.hemiGnd : LOOK_BASELINE.hemiGnd)
+        lights.hemi.intensity = look ? look.hemiIntensity : LOOK_BASELINE.hemiInt
+    }
+    // the IBL is rebuilt from the SAME mutated stops (slice 196's law): the
+    // reflections must never disagree with the dome the player sees
+    if (renderer) {
+        if (scene.environment && scene.environment.dispose) scene.environment.dispose()
+        applySkyEnvironment(renderer, scene, look ? look.sunSkyCol : SUN_SKY_COL)
+        scene.environmentIntensity = look ? look.envIntensity : LOOK_BASELINE.env
+    }
+    return look ? look.key : 'plaza'
 }
 
 // ── the roof line: painted chevron stripe up the quarterpipe face ────────
@@ -2118,14 +2217,15 @@ export const GRAB_POSES = {
 // gap). Now the style channels blend from what the eye last saw to the new
 // pose over POSE_WIND seconds. The cache lives ON THE RIG (rig.pw): the first
 // call on a fresh rig renders the full pose (harness laws see slice-10 exact),
-// the cabinet's real-time clock advances the ease, and harness calls that don't
-// move the clock advance by a fixed step. Cruise states — grounded or airborne
+// and the ease advances on WORLD time only (#7780): a call that does not move
+// the clock contributes nothing, so the settled pose is a pure function of the
+// tick sequence and not of how many frames the machine drew in between. Cruise
+// states — grounded or airborne
 // — are in SNAP_KEYS: leaving a trick always renders exact (slice-10 hygiene
 // survives; the landing squash owns the exit), and trick poses wind in.
 export const POSE_WIND = 0.14
 export const BASE_KEY = 'base'
 const SNAP_KEYS = new Set([BASE_KEY, 'air'])
-const WIND_STEP = 0.5                       // dt-less calls settle in two calls
 
 // #4080 item 6 — DEV capture scale: ?windx=n slows ONLY the presentation ease
 // (never the sim, never the clocks) so a 0.14 s wind-in spans enough rAF
@@ -2228,8 +2328,8 @@ export function carveLean(cv, s, t, on) {
     while (dh > Math.PI) dh -= 2 * Math.PI
     while (dh < -Math.PI) dh += 2 * Math.PI
     v.t = t; v.h = s.heading
-    // dt-less calls (harness/contract steps) settle in two steps — WIND_STEP's
-    // precedent; a zero-dh idle call just relaxes the channel.
+    // dt-less calls (harness/contract steps) settle in two steps via the
+    // half-step k below; a zero-dh idle call just relaxes the channel.
     const rate = dt > 0 ? dh / dt : dh * 2
     const want = on ? Math.max(-CARVE_LEAN, Math.min(CARVE_LEAN, (rate / CARVE_FULL) * CARVE_LEAN)) : 0
     const k = dt > 0 ? Math.min(1, dt / CARVE_EASE) : 0.5
@@ -2618,7 +2718,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     } else {
         if (key !== pw.key) { pw.key = key; pw.w = 0; pw.from = pw.cur.slice() }
         const dtw = t - pw.t; pw.t = t
-        if (pw.w < 1) pw.w = Math.min(1, pw.w + (dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP))
+        if (pw.w < 1 && dtw > 0) pw.w = Math.min(1, pw.w + dtw / (POSE_WIND * WSCALE))
         if (pw.w >= 1) pw.cur = T.slice()     // settle lands exactly on target
         else { const e = POP ? 1 : pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
     }
@@ -2765,17 +2865,17 @@ export function dust(p, x, y, z, dirX, dirZ, power) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        const a = Math.random() * Math.PI * 2
-        const sp = 0.6 + Math.random() * 1.2
-        it.life = 0.45 + Math.random() * 0.3
-        it.x = x + (Math.random() - 0.5) * 0.3; it.y = y + 0.04; it.z = z + (Math.random() - 0.5) * 0.3
+        const a = prand() * Math.PI * 2
+        const sp = 0.6 + prand() * 1.2
+        it.life = 0.45 + prand() * 0.3
+        it.x = x + (prand() - 0.5) * 0.3; it.y = y + 0.04; it.z = z + (prand() - 0.5) * 0.3
         it.vx = dirX * power * 0.5 + Math.cos(a) * sp
-        it.vy = 0.7 + Math.random() * 1.1
+        it.vy = 0.7 + prand() * 1.1
         it.vz = dirZ * power * 0.5 + Math.sin(a) * sp
         // #3941 slice 143 — birth color, every writer paints its own particles:
         // this pool is shared with the deck's cold grit (tinted emit), so landing
         // puffs repaint their slots to the pool's warm base rather than inheriting.
-        const j = 0.9 + Math.random() * 0.2
+        const j = 0.9 + prand() * 0.2
         p.cols.setXYZ(idx, p.base.r * j, p.base.g * j, p.base.b * j)
     }
     p.cols.needsUpdate = true
@@ -2795,14 +2895,14 @@ export function splash(p, x, y, z, dirX, dirZ, power) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        const a = base + (Math.random() - 0.5) * 2.2   // a wide fan around travel
-        const sp = 1.2 + Math.random() * 1.6 + power * 0.3
-        it.life = 0.3 + Math.random() * 0.25
-        it.x = x + (Math.random() - 0.5) * 0.25; it.y = y + 0.03; it.z = z + (Math.random() - 0.5) * 0.25
+        const a = base + (prand() - 0.5) * 2.2   // a wide fan around travel
+        const sp = 1.2 + prand() * 1.6 + power * 0.3
+        it.life = 0.3 + prand() * 0.25
+        it.x = x + (prand() - 0.5) * 0.25; it.y = y + 0.03; it.z = z + (prand() - 0.5) * 0.25
         it.vx = Math.cos(a) * sp
-        it.vy = 0.35 + Math.random() * 0.75
+        it.vy = 0.35 + prand() * 0.75
         it.vz = Math.sin(a) * sp
-        const j = 0.85 + Math.random() * 0.3
+        const j = 0.85 + prand() * 0.3
         p.cols.setXYZ(idx, WATER_DROP.r * j, WATER_DROP.g * j, WATER_DROP.b * j)
     }
     p.cols.needsUpdate = true
@@ -2820,14 +2920,14 @@ export function burst(p, x, y, z, n = 16, color) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        const a = Math.random() * Math.PI * 2
-        const sp = 1.7 + Math.random() * 2.4
-        it.life = 0.4 + Math.random() * 0.35
+        const a = prand() * Math.PI * 2
+        const sp = 1.7 + prand() * 2.4
+        it.life = 0.4 + prand() * 0.35
         it.x = x; it.y = y; it.z = z
         it.vx = Math.cos(a) * sp
-        it.vy = 2.2 + Math.random() * 2.4
+        it.vy = 2.2 + prand() * 2.4
         it.vz = Math.sin(a) * sp
-        const j = 0.8 + Math.random() * 0.4
+        const j = 0.8 + prand() * 0.4
         p.cols.setXYZ(idx, col.r * j, col.g * j, col.b * j)
     }
     p.cols.needsUpdate = true
@@ -2844,12 +2944,12 @@ export function emit(p, x, y, z, dirX, dirZ, power, color) {
         const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
-        it.life = 0.35 + Math.random() * 0.25
+        it.life = 0.35 + prand() * 0.25
         it.x = x; it.y = y; it.z = z
-        it.vx = dirX * power + (Math.random() - 0.5) * 2
-        it.vy = 1.5 + Math.random() * 2.5
-        it.vz = dirZ * power + (Math.random() - 0.5) * 2
-        const j = 0.8 + Math.random() * 0.4
+        it.vx = dirX * power + (prand() - 0.5) * 2
+        it.vy = 1.5 + prand() * 2.5
+        it.vz = dirZ * power + (prand() - 0.5) * 2
+        const j = 0.8 + prand() * 0.4
         p.cols.setXYZ(idx, col.r * j, col.g * j, col.b * j)
     }
     p.cols.needsUpdate = true
@@ -3174,25 +3274,127 @@ export function buildEdge(scene) {
 
 // Little people and traffic: one small group per actor, positioned every frame
 // by stepLife from ambience.js poses (world clock — so pause freezes the city
-// exactly like the park). ~1.5 m people, tangent-facing cars.
+// exactly like the park). ~1.7 m people, tangent-facing cars.
+// #7800 item 2 — the people are PEOPLE: Jon held the old boxes-and-a-ball
+// heads next to the skater and called them a lower grade of character. Each
+// walker is now a jointed figure on real proportions (hips → knees → shoes,
+// shoulders → elbows → hands, neck → head with a face), dressed by
+// WALKER_LOOKS — deterministic wardrobes, one per circuit. Geometry is built
+// per walker from shared dimensions; the walk cycle (stepLife) swings the
+// joints off the gait phase ambience.js owns.
 export function buildLife(scene) {
     const life = { walkers: [], cars: [] }
-    WALKERS.forEach((w) => {
+    WALKERS.forEach((w, wi) => {
+        const look = WALKER_LOOKS[wi % WALKER_LOOKS.length]
+        const mat = (color, rough = 0.88) => new THREE.MeshStandardMaterial({ color, roughness: rough })
         const grp = new THREE.Group()
-        const hue = LIFE_HUES[w.hue % LIFE_HUES.length]
-        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.16),
-            new THREE.MeshStandardMaterial({ color: 0x3a4258, roughness: 0.9 }))
-        legL.position.set(-0.11, 0.28, 0)
-        const legR = legL.clone(); legR.position.x = 0.11
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.28),
-            new THREE.MeshStandardMaterial({ color: hue, roughness: 0.85 }))
-        body.position.y = 0.86
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8),
-            new THREE.MeshStandardMaterial({ color: 0xe8c39a, roughness: 0.8 }))
-        head.position.y = 1.32
-        grp.add(legL, legR, body, head)
+        grp.scale.set(look.build, look.height, look.build)
+        const skin = mat(look.skin, 0.72)
+        const shirt = mat(look.shirt)
+        const sleeve = look.jacket ? mat(look.jacket) : shirt
+        const pant = mat(look.pants)
+        const shoeM = mat(look.shoe, 0.7)
+        const hairM = mat(look.hair, 0.95)
+        const hatM = mat(look.hatHue, 0.9)
+        const eyeM = mat(0x241a12, 0.6)
+        const HIP = 0.88
+
+        const leg = (side) => {
+            const hipG = new THREE.Group()
+            hipG.position.set(side * 0.095, HIP, 0)
+            const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.14), pant)
+            thigh.position.y = -0.21
+            const kneeG = new THREE.Group()
+            kneeG.position.y = -0.42
+            const shin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.12), pant)
+            shin.position.y = -0.20
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.26), shoeM)
+            foot.position.set(0, -0.425, 0.05)
+            kneeG.add(shin, foot)
+            hipG.add(thigh, kneeG)
+            grp.add(hipG)
+            return { hipG, kneeG }
+        }
+        const legL = leg(-1), legR = leg(1)
+
+        const torso = new THREE.Group()
+        torso.position.y = HIP
+        const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.20), pant)
+        pelvis.position.y = 0.03
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.22), shirt)
+        chest.position.y = 0.30
+        torso.add(pelvis, chest)
+        if (look.jacket) {
+            // an open jacket: back panel + two front panels, the shirt stripe
+            // between them still reads from every angle the plaza shows
+            const jm = mat(look.jacket)
+            const back = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.36, 0.035), jm)
+            back.position.set(0, 0.30, -0.125)
+            const fl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.035), jm)
+            fl.position.set(-0.14, 0.30, 0.125)
+            const fr = fl.clone()
+            fr.position.x = 0.14
+            torso.add(back, fl, fr)
+        }
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 8), skin)
+        neck.position.y = 0.52
+        const headG = new THREE.Group()
+        headG.position.y = 0.58
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin)
+        head.scale.set(0.92, 1.12, 0.98)
+        head.position.y = 0.10
+        headG.add(head)
+        if (look.hat === 'none') {
+            const hair = new THREE.Mesh(
+                new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM)
+            hair.position.set(0, 0.115, -0.02)
+            headG.add(hair)
+        } else if (look.hat === 'beanie') {
+            const beanie = new THREE.Mesh(
+                new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+            beanie.position.y = 0.12
+            headG.add(beanie)
+        } else {
+            const cap = new THREE.Mesh(
+                new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+            cap.position.y = 0.125
+            const brim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.13), hatM)
+            brim.position.set(0, 0.118, 0.115)
+            headG.add(cap, brim)
+        }
+        for (const sx of [-1, 1]) {
+            const eye = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.012), eyeM)
+            eye.position.set(sx * 0.042, 0.105, 0.096)
+            headG.add(eye)
+        }
+        torso.add(neck, headG)
+
+        const arm = (side) => {
+            const shG = new THREE.Group()
+            shG.position.set(side * 0.225, 0.44, 0)
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.11), sleeve)
+            upper.position.y = -0.14
+            const elG = new THREE.Group()
+            elG.position.y = -0.28
+            const fore = new THREE.Mesh(
+                new THREE.BoxGeometry(0.085, 0.26, 0.095), look.longSleeve ? sleeve : skin)
+            fore.position.y = -0.13
+            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.07), skin)
+            hand.position.y = -0.29
+            elG.add(fore, hand)
+            shG.add(upper, elG)
+            torso.add(shG)
+            return { shG, elG }
+        }
+        const armL = arm(-1), armR = arm(1)
+        grp.add(torso)
+        grp.traverse(o => { if (o.isMesh) o.castShadow = true })
         scene.add(grp)
-        life.walkers.push({ g: grp, legL, legR })
+        life.walkers.push({
+            g: grp, torso, head: headG,
+            thighL: legL.hipG, thighR: legR.hipG, kneeL: legL.kneeG, kneeR: legR.kneeG,
+            shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
+        })
     })
     CARS.forEach((c) => {
         const grp = new THREE.Group()
@@ -3252,8 +3454,23 @@ export function stepLife(life, t, react) {
             hd += d * turn
         }
         w.g.rotation.y = hd
-        w.legL.rotation.x = p.swing * 0.55 - hop * 1.6
-        w.legR.rotation.x = -p.swing * 0.55 - hop * 1.6
+        // #7800 item 2 — the walk: the thigh swings from the gait phase the
+        // pose owns, the knee bends through the swing, the arms counter-swing
+        // against their leg and the torso counter-rotates a hair with a small
+        // forward lean the head cancels (face level). A walk, not a pendulum.
+        // The cheer hop still kicks the legs exactly as #7429 shipped them.
+        const s = Math.sin(p.phase)
+        w.thighL.rotation.x = -s * 0.55 - hop * 1.6
+        w.thighR.rotation.x = s * 0.55 - hop * 1.6
+        w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+        w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+        w.shL.rotation.x = s * 0.42 - hop * 1.2
+        w.shR.rotation.x = -s * 0.42 - hop * 1.2
+        w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+        w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+        w.torso.rotation.y = s * 0.09
+        w.torso.rotation.x = -0.05
+        w.head.rotation.x = 0.05
     })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)

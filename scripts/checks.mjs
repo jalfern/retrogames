@@ -17,7 +17,7 @@ export const CORE = {
 // here; the rewritten check is browser-only (requireDevServer hard-exits, and no
 // --mutate path survives the rewrite), so it froze the browser-free nightly
 // static job red every night from 2026-11-06 (#601). Smoke carries it now.
-'runwaycheck', 'claimcheck', 'lanelivecheck', 'neverbudrycheck', 'outcapcheck', 'robokitcheck', 'tpscheck', 'lanecheck', 'settledcheck', 'directorcheck', 'scoutcheck', 'squadcheck', 'sleepwatchcheck', 'rewritecheck', 'watchsoakcheck', 'watchphonecheck', 'watchpillcheck', 'watchrespawncheck', 'watchlayoutcheck', 'watchbudgetcheck', 'nightlyverdictcheck', 'worktreepurgecheck', 'mergecheck', 'plumbingcheck', ['muteguardcheck', true], 'reactcheck', ['keycheck', true], 'auditbotcheck',
+'runwaycheck', 'claimcheck', 'lanelivecheck', 'neverbudrycheck', 'outcapcheck', 'robokitcheck', 'tpscheck', 'lanecheck', 'settledcheck', 'directorcheck', 'scoutcheck', 'squadcheck', 'sleepwatchcheck', 'dnscheck', 'rewritecheck', 'watchsoakcheck', 'watchphonecheck', 'watchpillcheck', 'watchrespawncheck', 'watchlayoutcheck', 'watchbudgetcheck', 'nightlyverdictcheck', 'worktreepurgecheck', 'mergecheck', 'plumbingcheck', ['muteguardcheck', true], 'reactcheck', ['keycheck', true], 'auditbotcheck',
     // #1711: the take-grader's offline proof (relaysim + synth takes, loopback
     // only, no gh, no browser — verified #601-safe) on the nightly board.
     'gradeselftest'],
@@ -360,6 +360,10 @@ export const MANUAL_CHECKS = [
   // no dev server); advisory from the lane: npm run gossamercheck.
   "scripts/gossamercheck.mjs",
   "scripts/gravelcheck.mjs",
+  // #7780: GRIND CITY — the baseline determinism gate (browser-driven; needs
+  // the dev server, two full sessions); advisory from the lane:
+  // npm run grindbaselinecheck.
+  "scripts/grindbaselinecheck.mjs",
   // #7402: GRIND CITY — the cold-load attract lighting gate (browser-driven;
   // needs the dev server); advisory from the lane: npm run grindcoldcheck.
   "scripts/grindcoldcheck.mjs",

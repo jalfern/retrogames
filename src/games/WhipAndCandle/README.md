@@ -1,6 +1,7 @@
-# WHIP & CANDLE (#7415, slices 1–6)
+# WHIP & CANDLE (#7415, slices 1–6; slice 7 #7869; slice 8 #7904)
 
-**Graymount Keep**, three halls deep. You are the last Vigil-keeper; the
+**Graymount Keep**, three halls deep — and one hidden room where the clock
+pays out. You are the last Vigil-keeper; the
 bonewright lit the keep's candles for itself in the Gate Hall, the Iron
 Knight guards the Vigil Hall below — and beneath that, past the gallery's
 last step, the Ashen Sovereign keeps a vigil of his own in a throne room the
@@ -56,6 +57,39 @@ not from its siblings:
   batch (the look page's standing ban), nor like the Vigil Hall with a boss
   pasted in — it is darker, windowless, and lit only by curse and crown.
 
+### Slice-7 addendum — the clock room (revises the page, reason: a fourth, optional room)
+
+- **A fourth temperature: spent time.** The clock room is neither the warm
+  Gate Hall nor the cold Vigil Hall — the same hue-220 masonry under a
+  sand-gold wash. The accent law already reserves sand-gold + pale glass for
+  the hourglass and spent time, and this room IS spent time: the gold belongs
+  to the room's candles, its pendulum bob and its clock bar, and nowhere else
+  (never the curse's violet, never the crown's paler gold).
+- **The great face is scenery; the pendulum is the room's one moving piece.**
+  A stone-ringed dial on the back wall with sand-gold hours and iron hands
+  frozen at the room's own hour; under it, a narrow dark case and a pendulum
+  swinging on a sine of the tick (deterministic — the sim carries no rng, and
+  the paint reads none). The two arches at the room's ends are the doors:
+  gold-trimmed, a faint glow breathing inside — the room is a door, not a
+  one-way like the throne's.
+- **The gilded candles wear spent time's colors** — the hall candles' own
+  shape (aura, wax, drips, wick, flicker) with a sand-gold aura, a gold band
+  and a gold flame (`GFLAME`). The gilded block on the Vigil gallery is the
+  original's point-block language — stone with gold veins and a shimmer — and
+  its breaking leaves the gallery's left end open: an arch down into the
+  dark, gold-trimmed, rubble on the sill where the block stood.
+- **The HUD carries the room's own clock**: a sand-gold bar burning down in
+  the game's top band with the seconds over it and the five candles left as
+  gold pips — red under two minutes. No foe plate: the room holds no foe.
+
+### Slice-8 addendum — the blessed quiver (revises the page, reason: a sub-weapon earned by the clock payout)
+
+- **Steel is the orb's accent: `#c8c8d8` (the `ORB` constant in art.js).**
+  The accent law already reserves sand-gold for spent time and violet for the
+  curse — a blessed dagger is neither. The quiver's HUD pip and the volley's
+  flash wear only this cool steel, the dagger's own iron brightened: never
+  sand-gold, never violet, never the heart's red.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
@@ -65,7 +99,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants eight sim mutants the audits must kill.
+  `--mutate` plants eighteen sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -122,6 +156,17 @@ not from its siblings:
   death and transitions; the niche stays broken across respawn, and continue
   clears a dropped glass but keeps the banked charge. No score for scenery —
   the glass is the prize.
+- **The clock room is the timing bonus** (slice 7, #7869): a gilded block set in the Vigil Hall's gallery at the throw line (just right of the stair head) — any lash tier or a dagger breaks it, no score for scenery (the niche's law), and the broken block leaves the gallery's left end open (hold left there, on the gallery, to enter — a plain edge without it, the audit knows). Inside, the room runs its own `CLOCK_TICKS` (600 ≈ 10 world seconds) countdown that burns only while the keeper stands in it and slows through `hallHold` like every hall clock — the slice-5 glass finally has somewhere to spend itself (a flip inside stretches the budget by ~210 real ticks). Five gilded time-candles: each pays `CLOCK_CANDLE_SCORE` (150) and buys `CLOCK_REFUND` (120) ticks of the room clock back (capped); the fifth clears the room and **the clock pays out** — `CLOCK_CLEAR_SCORE` (1000) and `CLOCK_CLEAR_TIME` (1800 = 30 s) of torch-clock, capped at `TIME_LIMIT`: the one refund of time in the run. No hearts in the room — the keep's economy stays the keep's. Cleared OR expired (`clock.done`), the door seals for the run; expiry spits the keeper back to the gallery with no payout. The room holds no foe (the throne does not act across the wall, and no steel reaches it from inside — both audited); the way back is a door (hold right at x ≥ `CLOCK_EXIT_X`). Death inside respawns in it with the clock refilled and the candles still broken. The autopilot never enters — the proof run's ledger (3650) is untouched, the throne room's own precedent.
+- **The clock payout arms the quiver** (slice 8, #7904): clearing the clock
+  room sets `gs.orb` to `ORB_VOLLEYS` (5) blessings. A ↓+A with charges left
+  spends one heart **and one charge** and throws a **three-dagger volley** —
+  three flat parallel blades at y−4 / y / y+4 (`ORB_VOLLEY_DY`), all at
+  `DAGGER_VX`, no arc, no `vy` field (zero physics change). The volley band is
+  up to 3 damage per pass: the bonewright (3 hp) falls to one throw, the Iron
+  Knight (4 hp) needs two. The blessing survives death and CONTINUE (the
+  banked glass's own law); a lost race arms nothing. The autopilot never
+  enters the clock room, so the ledger run still shows `orb === 0` — the pin
+  is in the check.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -135,16 +180,19 @@ not from its siblings:
   in one sitting — **4154 ticks, ledger 3650** (1650 halls + 2000
   Sovereign), three lives left, the throne room untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants fifteen sim bugs and
+- **Sensitivity**: the check's mutant leg plants eighteen sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
-  the glass, the hall never slows) and seven on the throne (the crown stops
+  the glass, the hall never slows), seven on the throne (the crown stops
   being the only weak point, the fold-away leaves its fixed table, the
   hidden stair ignores the iron flame, the emerge grace never protects, the
   king never unveils, the crumble never ends the throne, the dash never
-  locks its lean). Test 6 arms the autopilot against a 60-hp Iron Knight and
-  demands the run does NOT clear. The check proves it can fail.
+  locks its lean), one on the clock room (the clear never pays the clock
+  back) and two on the orb (the clock never arms the quiver, the blessed
+  quiver never spends a charge). Test 6 arms the autopilot against a
+  60-hp Iron Knight and demands the run does NOT clear. The check proves it
+  can fail.
 - Shell: Karateka-pattern (`index.jsx`) — one RAF loop, `contractHoldsLoop`
   gate, `topHud: true` (the game owns the top band, chrome pills recede,
   #4715), `footer: 'none'`, plus the continue countdown on the over screen.
@@ -163,22 +211,33 @@ not from its siblings:
 | ↑ / ↓ | climb / descend the stair strip (edge-press to mount) |
 | ↓ (on the floor) | crouch — planted, no walking; the descend gate needs you standing |
 | SPACE / A | whip — tap to lash, **hold to charge** (3 tiers) |
-| ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc); at 0 hearts this is the crouch-whip, normal charge tiers |
+| ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the crouch-whip, normal charge tiers |
 | X / B (grounded, charge in hand) | **flip the hourglass** — spends a banked charge: no jump, the hall runs at half rate for ~7 world-seconds (clock included) |
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after slice 6)
+## Honest gaps (after slice 8)
 
 This is three halls, not the keep. What Castlevania has that this slice does
 **not**:
 
-- **Bonus stage** — the hourglass slows the hall (slice 5), but there is
-  no timing-bonus room behind it; the torch-clock still only counts down.
-- **Sub-weapon variety** — the dagger is the only thrown steel; the axe is
-  the foe's weapon, not yours. No double/triple heart shot, no boomerang
-  cross, no stopwatch (the hourglass slows the hall; it does not freeze
-  foes).
+- **CLOSED by #7869** — the timing-bonus room is here (slice 7): the gilded
+  block on the Vigil gallery opens the clock room, its own 600-tick countdown
+  burns while the keeper stands in it (the glass slows it — slice 5's law
+  finally spends itself somewhere), five gilded time-candles pay score and buy
+  the clock back, and clearing all five pays the torch-clock 30 seconds — the
+  one refund of time in the run. Cleared or expired, the room seals; the
+  autopilot never enters (the 3650-ledger proof is untouched). The fidelity
+  reading is recorded on #7869: the original's bonus language is hidden
+  point-blocks ("whip the block for 1000 pts") and its clock tower is a route,
+  not a bonus room — this game's own gap text ("timing-bonus room", "the
+  clock room") was the spec.
+- **Sub-weapon variety — partially closed by #7904 (slice 8)**: the clock
+  room's payout arms a blessed three-dagger volley (↓+A, five charges, the
+  blessing survives CONTINUE). Still missing: the axe as your weapon (it stays
+  the foe's), the boomerang **cross**, and the **stopwatch** (the hourglass
+  slows the hall; it does not freeze foes). Cross and stopwatch are the rest
+  of gap 0, tracked on #7904.
 - **Crouch-whip charge from the crouch** — ↓+A at 0 hearts stands you up
   into the normal charge pose rather than lashing from the squat.
 - **The throne room is one-way** — no return gate below the Vigil Hall: a

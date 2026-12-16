@@ -1,5 +1,6 @@
 // popexcheck.mjs — PRINCE OF PERSIA EX, the Node audit (stages 1, 2a, 2b,
-// 3-slice-1, 3-slice-2, 3-slice-3 and 4-slice-1 of #7243).
+// 3-slice-1, 3-slice-2, 3-slice-3, 4-slice-1, 4-slice-2, 4-slice-3 and
+// 4-slice-4 of #7243).
 // Boots the pure sim and pins the 1989 rules the fork carries: the run that
 // builds and skids, the variable jump, the ledge caught automatically as you
 // fall toward it and the fluid climb-over, the leap of faith (steer away, no
@@ -29,7 +30,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, cloneGame, stateHash, clockText, isSolid, chompDown, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
+import { makeGame, step, cloneGame, stateHash, clockText, isSolid, chompDown, duelistOf, CFG } from '../src/games/PrinceOfPersiaEx/sim.js'
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
@@ -54,13 +55,14 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     const g = makeGame(0)
     ok('boots into play', g.status === 'play' && g.p.onGround && g.p.hp === CFG.startHP)
-    ok('nine courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR, PRINCESS\'S MOUSE, CHOMPER\'S WALK',
-        LEVEL_COUNT === 9 && LEVELS[0].name === 'THE NIGHT COURT' &&
+    ok('eleven courts: NIGHT COURT, MOON TERRACE, GUARD POST, HALL OF GLASS, SPIKE WALK, BROKEN SPAN, SHADOW\'S LAIR, PRINCESS\'S MOUSE, CHOMPER\'S WALK, GUARDS\' GALLERY, NO-ESCAPE COURT',
+        LEVEL_COUNT === 11 && LEVELS[0].name === 'THE NIGHT COURT' &&
         LEVELS[1].name === 'THE MOON TERRACE' && LEVELS[2].name === 'THE GUARD POST' &&
         LEVELS[3].name === 'THE HALL OF GLASS' &&
         LEVELS[4].name === 'THE SPIKE WALK' && LEVELS[5].name === 'THE BROKEN SPAN' &&
         LEVELS[6].name === "THE SHADOW'S LAIR" &&
-        LEVELS[7].name === "THE PRINCESS'S MOUSE" && LEVELS[8].name === "THE CHOMPER'S WALK")
+        LEVELS[7].name === "THE PRINCESS'S MOUSE" && LEVELS[8].name === "THE CHOMPER'S WALK" &&
+        LEVELS[9].name === "THE GUARDS' GALLERY" && LEVELS[10].name === 'THE NO-ESCAPE COURT')
     ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
         LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
     // the guard glyph obeys the same floor law as P and E — a guard with no
@@ -323,7 +325,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         `hp=${b.p.hp} maxHP=${b.p.maxHP}`)
     ok('the second clear happens inside the hour', ticks < 60 * 60)
 
-    // the whole run: all nine courts on one clock, through the advances, to
+    // the whole run: all eleven courts on one clock, through the advances, to
     // won — and deterministic to the hash across two runs
     const runChain = () => {
         const c = makeGame(0)
@@ -339,8 +341,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         return { c, t, visited }
     }
     const r1 = runChain()
-    ok('all nine courts fall to the brain on one clock',
-        r1.c.status === 'won' && r1.visited.length === 9, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
+    ok('all eleven courts fall to the brain on one clock',
+        r1.c.status === 'won' && r1.visited.length === 11, `status=${r1.c.status} ticks=${r1.t} visited=${r1.visited.join(',')}`)
     ok('the advance fires and the win is announced', hasEv(r1.c, 'next') && hasEv(r1.c, 'win'))
     ok('the full run ends at full health, the big flasks carried through the advances',
         r1.c.p.hp === r1.c.p.maxHP && r1.c.p.maxHP === CFG.startHP + 2 && !hasEv(r1.c, 'restart'))
@@ -1008,7 +1010,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     // knows only guards, and no code path damages the shadow but its phantom
     // poison — the law is structural.
     ok("the lair is the seventh court, flagged for the merge",
-        LEVEL_COUNT === 9 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
+        LEVEL_COUNT === 11 && LEVELS[6].name === "THE SHADOW'S LAIR" &&
         LEVELS[6].merge === true && LEVELS[6].shadowStart !== null)
     let shaftThrew = false
     try { parse({ name: 'BAD', merge: true, rows: ['.', '.S...................', '##########.#########'] }) } catch { shaftThrew = true }
@@ -1475,6 +1477,186 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         ok("the brain clears the chomper's walk on the schedule — waiting behind the jaws, crossing on the up window",
             g2.status === 'clear' && t9 < 60 * 60 && !hasEv(g2, 'restart') &&
             g2.p.hp === g2.p.maxHP, `ticks=${t9}`)
+    }
+}
+
+// ---- 12. the gallery, the trapdoor field and the drop-button: stage 4 slice 4 of #7243 ----
+{
+    // the slice-4 constants — the law's numbers
+    ok('the slice-4 constants: the escort standoff and the plank warn',
+        CFG.GUARD_ESCORT === 24 && CFG.TRAP_WARN === 36)
+
+    // the courts' shapes: the gallery is the etiquette's field (two guards,
+    // no tricks); the no-escape court carries the plank field, the drop-button
+    // and the mouse that never leaves it
+    ok("the guards' gallery: two guards and no field",
+        LEVELS[9].guards.length === 2 && LEVELS[9].guards[0].c === 10 && LEVELS[9].guards[1].c === 15 &&
+        LEVELS[9].traps.length === 0 && LEVELS[9].button === null && LEVELS[9].dropButton === null &&
+        LEVELS[9].mouseStart === null)
+    ok("the no-escape court: the plank field, the drop-button and the mouse",
+        LEVELS[10].traps.length === 6 &&
+        LEVELS[10].traps[0].c === 9 && LEVELS[10].traps[0].r === 9 &&
+        LEVELS[10].traps[5].c === 18 && LEVELS[10].traps[5].r === 9 &&
+        LEVELS[10].dropButton !== null && LEVELS[10].dropButton.c === 7 && LEVELS[10].dropButton.r === 8 &&
+        LEVELS[10].dropButton.kind === 'd' &&
+        LEVELS[10].mouseStart !== null && LEVELS[10].mouseStart.c === 4 &&
+        LEVELS[10].chomps.length === 2 && LEVELS[10].guards.length === 0 &&
+        makeGame(10).gateOpen === 0 && makeGame(10).traps.every((t) => !t.open && t.warnT === 0))
+    ok('the planks are value 3 — the loose floor, neither stone nor spike',
+        LEVELS[10].solid[9 * LEVELS[10].W + 9] === 3 && LEVELS[10].solid[9 * LEVELS[10].W + 10] === 3 &&
+        LEVELS[10].solid[9 * LEVELS[10].W + 11] === 1 && LEVELS[10].solid[8 * LEVELS[10].W + 9] === 0)
+
+    // the parse laws fail loudly: a plank off the floor row is nonsense; a
+    // plank at the doorway breaks the doorway's floor law (value 3 is not 1);
+    // no feature may stand on a plank; a floorless drop-button holds nothing;
+    // and the mouse's widened law still bars a button in another room
+    const flat10 = '........................................'
+    const floor40 = '########################################'
+    let threw4 = 0
+    try { parse({ name: 'BAD', rows: [flat10, flat10, flat10, flat10, flat10, flat10, flat10, '.........=..............................', '.P................................E.', floor40] }) } catch { threw4++ }
+    try { parse({ name: 'BAD', rows: [flat10, flat10, flat10, flat10, flat10, flat10, flat10, flat10, '.P................................E.', '####################=###################'] }) } catch { threw4++ }
+    try { parse({ name: 'BAD', rows: [flat10, flat10, flat10, flat10, flat10, flat10, flat10, flat10, '.P.......E..............................', '#########=##############################'] }) } catch { threw4++ }
+    try { parse({ name: 'BAD', rows: [flat10, flat10, flat10, flat10, flat10, flat10, flat10, flat10, '.P.....d..............................E.', '#######.################################'] }) } catch { threw4++ }
+    try { parse({ name: 'BAD', rows: [flat10, flat10, flat10, flat10, flat10, flat10, flat10, flat10, '.P.h....................d.............E.', floor40] }) } catch { threw4++ }
+    ok('the slice-4 parse laws throw — plank off the floor row, plank at the doorway, exit on a plank, floorless drop-button, mouse with a foreign drop-button', threw4 === 5)
+
+    // the etiquette: the closest live guard duels, the others escort and wait
+    // their turn — and a blade in the air is committed (the etiquette
+    // arbitrates approaches, never the swing already flying)
+    {
+        const g = makeGame(9)
+        const [a, b] = g.guards
+        a.x = 10 * T; b.x = 12.5 * T            // A nearer the prince, B farther
+        g.p.x = 9 * T; g.p.y = 9 * T            // dx: A=48, B=168 — both inside sight
+        g.p.onGround = true; g.p.state = 'idle'
+        clearEv(g)
+        run(g, 5)
+        ok('etiquette: duelistOf picks the closest live guard', duelistOf(g) === a)
+        ok('etiquette: the duelist engages, the other escorts',
+            a.state !== 'patrol' && b.state === 'escort')
+        ok('etiquette: the escort entry is heard', hasEv(g, 'guardEscort'))
+        // the escort never winds while it waits
+        let bWound = false
+        for (let i = 0; i < 60; i++) { step(g, {}); if (b.state === 'wind') bWound = true }
+        ok('etiquette: the escort never winds — the standoff is its whole job', !bWound)
+        // the duelist falls — the closest escort is promoted
+        a.dead = true; a.state = 'dead'
+        run(g, 3)
+        ok('etiquette: the escort is promoted when the duelist falls',
+            duelistOf(g) === b && b.state !== 'escort')
+    }
+    {
+        // a swing in the air is committed
+        const g = makeGame(9)
+        const [a] = g.guards
+        a.state = 'wind'; a.windT = 10; a.x = 12 * T
+        g.p.x = 9 * T; g.p.y = 9 * T; g.p.onGround = true; g.p.state = 'idle'
+        step(g, {})
+        ok('etiquette: a wind in the air is committed — wind never re-arbitrates',
+            a.state === 'wind' && a.windT === 9)
+    }
+
+    // the trapdoor field: the prince's weight starts the warn — one trapWarn —
+    // and standing through it opens the plank into the shaft; stepping off
+    // during the wobble resets it, the plank holds
+    {
+        const g = makeGame(10)
+        g.p.x = 9 * T + T / 2; g.p.y = 9 * T    // the first plank (col 9, floor row)
+        g.p.onGround = true; g.p.state = 'idle'
+        clearEv(g)
+        step(g, {})
+        ok('the plank warns under a standing foot — one trapWarn, the wobble counts',
+            hasEv(g, 'trapWarn', (e) => e.c === 9 && e.r === 9) && g.traps[0].warnT === 1)
+        run(g, CFG.TRAP_WARN + 40)
+        ok('standing through the warn — the plank opens and the void takes him',
+            g.traps[0].open && hasEv(g, 'trapDrop', (e) => e.c === 9) &&
+            g.status === 'dying' && g.p.deathReason === 'void')
+    }
+    {
+        const g = makeGame(10)
+        g.p.x = 9 * T + T / 2; g.p.y = 9 * T
+        g.p.onGround = true; g.p.state = 'idle'
+        run(g, 20)
+        const warned = g.traps[0].warnT > 0
+        g.p.x = 11 * T + T / 2                  // step onto the refuge (stone)
+        run(g, CFG.TRAP_WARN + 30)
+        ok('step off during the warn — the wobble resets, the plank holds',
+            warned && !g.traps[0].open && g.status === 'play')
+    }
+    {
+        const g = makeGame(10)
+        g.traps[0].open = true
+        ok('an open plank is not solid — the shaft reads; the neighbours hold',
+            !isSolid(g, 9, 9) && isSolid(g, 10, 9) && isSolid(g, 11, 9))
+    }
+
+    // the slam: the drop-button's gate does NOT retreat — the moment the hold
+    // leaves it, it SLAMS shut (gateOpen → 0, one gateSlam). The slice-3 'k'
+    // court's slow GATE_FALL retreat is pinned above; this is the 'd' law
+    {
+        const g = makeGame(10)
+        g.mouse.onButton = true; g.mouse.holds = 'd'
+        run(g, 12)                              // 12 × 0.12 caps the gate at 1.0
+        const up = g.gateOpen >= CFG.GATE_OPEN
+        clearEv(g)
+        g.mouse.onButton = false
+        step(g, {})
+        ok('the drop-button gate SLAMS on release — no retreat',
+            up && g.gateOpen === 0 && hasEv(g, 'gateSlam'))
+    }
+    {
+        // the prince's own hold is futile — step off and the slam answers
+        const g = makeGame(10)
+        g.p.x = 7 * T + T / 2; g.p.y = 9 * T    // the drop-button's cell
+        g.p.onGround = true; g.p.state = 'idle'
+        run(g, 10)
+        const raised = g.gateOpen > 0
+        clearEv(g)
+        g.p.x = 8 * T + T / 2                   // step off
+        step(g, {})
+        ok("the prince's hold is futile — the slam resets the gate",
+            raised && g.gateOpen === 0 && hasEv(g, 'gateSlam'))
+    }
+    {
+        const g = makeGame(10)
+        g.p.x = 38 * T + T / 2; g.p.y = 9 * T   // at the door
+        g.p.onGround = true; g.p.state = 'idle'
+        run(g, 5)
+        const barred = g.status === 'play'
+        g.mouse.onButton = true; g.mouse.holds = 'd'
+        run(g, 10)
+        ok("the no-escape court's door is barred until the gate is up, and answers the hold",
+            barred && g.status === 'clear' && g.gateOpen >= CFG.GATE_OPEN)
+    }
+    {
+        const g = makeGame(10)
+        g.traps[0].open = true
+        g.mouse.onButton = true; g.mouse.holds = 'd'
+        run(g, 10)
+        g.p.y = g.H * T + 10                    // the void takes him (white-boxed)
+        run(g, CFG.DYING_TICKS + 2)
+        ok('a death re-closes the field and re-seeps the mouse',
+            g.status === 'play' && !g.traps[0].open && g.traps[0].warnT === 0 &&
+            g.gateOpen === 0 && !g.mouse.onButton)
+    }
+
+    // the brain clears both courts — the gallery one cut at a time (the
+    // etiquette's payoff), the no-escape court on the walk with the field
+    // intact and the mouse's permanent hold
+    {
+        const g = makeGame(9)
+        clearEv(g)
+        const t9 = pilot(g)
+        ok("the brain clears the guards' gallery — one cut at a time, both guards down",
+            g.status === 'clear' && t9 < 60 * 60 && !hasEv(g, 'restart') &&
+            g.p.hp === g.p.maxHP && g.guards.every((gd) => gd.dead))
+        const g2 = makeGame(10)
+        clearEv(g2)
+        const t10 = pilot(g2)
+        ok('the brain clears the no-escape court on the walk — the field holds, the mouse never leaves',
+            g2.status === 'clear' && t10 < 60 * 60 && !hasEv(g2, 'restart') &&
+            g2.p.hp === g2.p.maxHP && g2.traps.every((t) => !t.open) &&
+            g2.mouse.onButton && g2.mouse.holds === 'd' && g2.gateOpen >= CFG.GATE_OPEN)
     }
 }
 

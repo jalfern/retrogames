@@ -298,7 +298,18 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   water's shimmer never survives play distance: from the chase/attract
   distance the pool is a dark blue rectangle with a few static-looking light
   dashes and no edge foam or moving highlight, so the town's centrepiece reads
-  as painted floor rather than water.
+  as painted floor rather than water. — **CLOSED by #7844** (render-only pond-life
+  pass: every water tile drifts its own crest texture on a seeded phase so the
+  rows no longer slide as one slab; a wide soft sun-sheen band glides across the
+  pool at constant speed (linear sweep, edge-faded wrap) as the moving highlight;
+  glints went 7→9, wider, on an opacity floor; the water tint pale'd #9fc8e8 →
+  #c6e4f5 because the old tint multiplied to a dark-teal slab under diorama
+  light. `waterTime` is wall-clock seconds now, not a per-frame tick, so the
+  whole pond keeps real-time motion on slow boxes. `emberwoodcheck` pins it:
+  distinct per-tile phases, sheen glide delta, and a play-distance pixel gate
+  (pond-box peak luma + mean drift). Render-only: the pond pass draws from
+  per-screen `lcg` streams (`:water`, `:glints`, `:sheen`) and the sim, solver
+  and bot never see render state.)
 
 - The vale's town was not safe ground: `ow-11` carried a cinderling at the
   town's southeast that respawned on re-entry and hunted the player between

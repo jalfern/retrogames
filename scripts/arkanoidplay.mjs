@@ -82,6 +82,46 @@ await page.waitForTimeout(150)
 const paused = await page.evaluate(() => !!document.body.textContent.match(/RESUME|resume/))
 r.check('? / ESC opens the pause overlay', paused)
 
+// #7877 — the second pilot: the mode select seats 2P with real keys, the
+// handoff passes the seat on the last life (the board survives), and the
+// reckoning only comes after P2's last life too.
+await page.reload()
+await page.waitForFunction(() => !!window.__arkTest, null, { timeout: 15000 })
+{
+    const a = await probe()
+    r.check('a reload returns to attract', a.screen === 'attract', a.screen)
+    await page.keyboard.press('Digit2')
+    let p = await settle((q) => q.modeSel === 2)
+    r.check('the real 2 key seats TWO PLAYERS at attract', p.modeSel === 2, String(p.modeSel))
+    await page.keyboard.press('Digit1')
+    p = await settle((q) => q.modeSel === 1)
+    r.check('the real 1 key seats solo back', p.modeSel === 1, String(p.modeSel))
+    await page.keyboard.press('Digit2')
+    await settle((q) => q.modeSel === 2)
+    await page.keyboard.press('Enter')
+    p = await settle((q) => q.screen === 'play')
+    r.check('Enter starts the seated mode with P1 on the seat', p.screen === 'play' && p.mode === 2 && p.seat === 0, JSON.stringify({ screen: p.screen, mode: p.mode, seat: p.seat }))
+    // hand P1 a ledger, then drop the last ball: the seat must pass, not end
+    await page.evaluate(() => {
+        const g = window.__arkTest.state()
+        g.score = 4321
+        g.lives = 1
+        g.balls = [{ x: 20, y: 999, vx: 0, vy: 2, stuck: false, held: 0 }]
+    })
+    p = await settle((q) => q.seat === 1, 6000)
+    r.check("P1's last life hands the seat to P2 (no game over)", p.seat === 1 && p.lives === 3 && p.screen === 'play', JSON.stringify({ seat: p.seat, lives: p.lives, screen: p.screen }))
+    r.check('P1\'s ledger is banked, P2 starts from zero', p.benchScore === 4321 && p.score === 0, `bench=${p.benchScore} score=${p.score}`)
+    // P2's last life IS game over
+    await page.evaluate(() => {
+        const g = window.__arkTest.state()
+        g.score = 99999
+        g.lives = 1
+        g.balls = [{ x: 20, y: 999, vx: 0, vy: 2, stuck: false, held: 0 }]
+    })
+    p = await settle((q) => q.screen === 'over', 6000)
+    r.check('P2 losing the last life ends the 2P game', p.screen === 'over', p.screen)
+}
+
 r.check('no page errors', errors.length === 0, errors.join(' | '))
 clearTimeout(HARD)
 await r.exit(browser)

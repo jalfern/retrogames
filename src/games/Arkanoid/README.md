@@ -47,27 +47,52 @@ boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
   is a FAIL, not a difficulty. The fortress went through three shapes for
   exactly this reason — the shipped one has a gold frame and a destructible
   roof.
+- **The bed belongs to the run (#7892)**: `startMusic('arkanoid')` fires when a
+  run starts and on every launch — the seam the death sting and fanfare stop it
+  at — and the tempo IS the round story: `setMusicStep(bedStepForRound(r))` runs
+  3% faster per round, top on DOH, derived from the MUSIC book (no mirror
+  constant). Pause DUCKS it (a `[paused]` effect drops the level to 0.15 and
+  back), never stops it; Escape toggles pause ungated, so `startPlay` resets
+  `paused` too. `finish` and the effect cleanup stop the bed — the run owns it,
+  not the screen it ends on. Every bed call is gated on
+  `screenRef.current === 'play'`: `handleEvents` has no screen gate and the
+  attract demo runs the same sim, so ungated the bed would start — or stage a
+  `pendingStep` that leaks into the next track — during attract (#3018).
+- **Two pilots, one Vaus (#7877)**: mode 2 seats the cabinet's alternation —
+  `gs.lives` / `gs.score` / `gs.oneUpAt` are always the SEATED pilot's ledger,
+  so every scoring rule stays seat-blind; `gs.bench` banks the first pilot's
+  final ledger at the handoff. The handoff is `killBall`'s last-life branch:
+  the seat passes, the board survives as carved (same round, the wall stays
+  as P1 left it), fresh lives, a fresh 1UP ledger, score from zero; the second
+  pilot's last life IS game over, and a win ends the game for both seats.
+  Mode 1 never reads the new fields and its `stateHash` is byte-for-byte the
+  pre-#7877 one — the 2P parts ride the hash only in mode 2. Fidelity
+  interpretation (#237, recorded on #7877): the cabinet's exact handoff
+  record was unreachable from this repo — board-as-left is the shipped,
+  pinned reading.
 
 ## Verifying
 
 ```bash
 npm run arkcheck              # Node: geometry, rules, ledger, pilot, mutants
-npm run arkcheck -- --mutate  # 5 fixed bugs replanted — each must be caught
+npm run arkcheck -- --mutate  # 6 fixed bugs replanted — each must be caught
 npm run arkplay               # Chrome, real keys only (needs `npm run dev`)
 ```
 
 `arkcheck` (in the CI `static` gate) asserts: rows 15 wide × 7 rounds, no
 sealed pockets, capsule uniqueness, centre/edge paddle angles, silver = 3
 contacts, gold immortal, the pilot WINS on 8/8 seeds with **zero deaths** and
-exactly 15 eyes across 3 phases, one forced death still ends in a win, and
-same-seed determinism by state hash.
+exactly 15 eyes across 3 phases, one forced death still ends in a win,
+same-seed determinism by state hash, and the two-player laws (#7877): the
+handoff fires on the first pilot's last life and only there, the ledgers
+never mix, the board survives the handoff, the second pilot's last life ends
+the game, and the mode-1 hash ignores the seat fields entirely.
 
 ## Known gaps / next ideas
 
-- Two-player alternating mode (the classic was two-player) — a natural next
-  step; lives and score are per-player in the original cabinet.
 - Extra-ball (`C`) and multiball already exist in the sim; `E` expand is
-  timed at 900 ticks — the original was ~10 s, close enough for now.
+  timed at 600 ticks — the original was ~10 s, which 600 ticks at 60 fps is
+  exactly (the old 900-tick note was stale prose; the CFG never moved).
 - The pilot's shaft-mode (gap piercing) is the fragile part of the fortress
   clear; a forward-simulated aim verifier would make it provably robust.
 
@@ -77,13 +102,25 @@ The routable list — the `Honest gaps` header `parseGaps` (idle-kick /
 never-dry picker) reads. Prose history stays above under "Known gaps /
 next ideas".
 
-- **OPEN — two-player alternating mode** (scout, slot d 2026-12-15, #7294
-  rotation): the classic cabinet was two-player and lives and score were
-  per-player — this rebuild is solo-only. A player who remembers the
-  cabinet's second control set finds no way to seat a second pilot. A
-  mode-sized stage (per-player lives/score, the seat handoff, the HUD, and
-  a desktop-keyboard seat per AGENTS.md — no second touchpad); the old
-  section named it first, this is the routable copy.
+- **CLOSED by #7892** — the HUD power tags now read live state (QA polish):
+  the CATCH tag tested `gs.power.sticky` and the ball tag `gs.power.multi` —
+  fields the sim never sets (the real catch power is `power.catch`; multiball
+  is simply `gs.balls.length`), so neither tag could ever light. Re-pointed
+  rather than deleted (the issue allowed "remove or stub-own"): CATCH lights
+  on the C capsule's hold, and the ball tag counts actual balls as `Nx BALL`.
+- **CLOSED by #7877** — two-player alternating mode (scout, slot d
+  2026-12-15, #7294 rotation): the classic cabinet was two-player and lives
+  and score were per-player — the rebuild was solo-only. Now `1`/`2` at
+  attract (or the mode pills beside the WATCH button) seats one pilot or the
+  alternation: per-player lives and score in the sim, the seat handoff on the
+  first pilot's last life (P2 inherits the board as P1 left it — same round,
+  fresh lives, score from zero; the fidelity interpretation is recorded on
+  the issue per #237), the seat tag and both ledgers on the HUD, and the
+  over-screen reckoning — the higher ledger wins, ties read DEAD HEAT. One
+  control set, no second touchpad (AGENTS.md): alternating seats never play
+  simultaneously, so the one pad and the phone both seat either pilot.
+  `arkcheck` pins the laws and a mutant that kills the handoff branch must
+  die; `arkplay` drives the seat change with real keys.
 - **CLOSED by #7741** — the 1UP promise pays now (scout, slot d 2026-12-15):
   the controls list promised "1UP every 10,000" and `addScore` never paid
   it — a player who climbed to 10,000 was told a life was coming and none

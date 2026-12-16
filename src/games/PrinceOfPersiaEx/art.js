@@ -116,13 +116,18 @@ export function fitAttractFont(msg, maxW, size, min) {
 }
 
 // ground y below a point (for contact shadows) — first solid tile top. Spikes
-// count (they ARE solid); the void under the grid returns -1 — a bottomless
-// shaft has no floor to cast a shadow on, and drawShadow skips it.
+// count (they ARE solid); a trapdoor counts while its plank holds (stage 4
+// slice 4 — an open one is the void); the void under the grid returns -1 — a
+// bottomless shaft has no floor to cast a shadow on, and drawShadow skips it.
 function groundBelow(g, x, y) {
     const c = Math.floor(x / T)
     for (let r = Math.floor(y / T); r < g.H; r++) {
         const v = g.level.solid[r * g.W + c]
         if (v === 1 || v === 2) return r * T
+        if (v === 3) {
+            const t = (g.traps || []).find((t2) => t2.c === c && t2.r === r)
+            if (!t || !t.open) return r * T
+        }
     }
     return -1
 }
@@ -293,6 +298,57 @@ function drawTiles(ctx, g, camX) {
                 ctx.fillStyle = '#6f6a90'
                 ctx.fill()
             }
+        }
+    }
+    // stage 4 slice 4: the trapdoor field — planks over the shaft. A closed
+    // plank is warm wood with the ledge's lit top edge (it IS a floor, and it
+    // must read as one at a glance); the prince's weight sets it wobbling —
+    // the shake and the heat grow with the warn — and when it gives way the
+    // cell becomes the pit mouth, the same dark shaft as any hole in the
+    // floor row (the grid keeps its value 3; the trap state draws the gap).
+    for (let r = 0; r < g.H; r++) {
+        for (let c = c0; c <= c1; c++) {
+            if (g.level.solid[r * g.W + c] !== 3) continue
+            const t = (g.traps || []).find((t2) => t2.c === c && t2.r === r)
+            const x = c * T, y = r * T
+            if (t && t.open) {
+                const grad = ctx.createLinearGradient(0, y, 0, y + T)
+                grad.addColorStop(0, 'rgba(4,4,10,0.55)')
+                grad.addColorStop(1, 'rgba(0,0,0,0.95)')
+                ctx.fillStyle = grad
+                ctx.fillRect(x, y, T, T)
+                continue
+            }
+            const warn = t ? t.warnT / CFG.TRAP_WARN : 0
+            const shake = warn > 0 ? Math.sin(g.tick * 2.3 + c) * warn * 2.4 : 0
+            ctx.save()
+            ctx.translate(shake, 0)
+            // the plank — three boards across the cell, warm wood in the cold
+            // stone, dark seams between them
+            ctx.fillStyle = '#5c4628'
+            ctx.fillRect(x + 1, y, T - 2, T)
+            for (let i = 0; i < 3; i++) {
+                ctx.fillStyle = i % 2 ? '#6a5232' : '#645030'
+                ctx.fillRect(x + 1, y + i * (T / 3), T - 2, T / 3 - 1)
+            }
+            // the lit top edge — the same promise the stone floor makes
+            ctx.fillStyle = PAL.ledgeTop
+            ctx.fillRect(x + 1, y, T - 2, 3)
+            ctx.fillStyle = 'rgba(255,220,160,0.14)'
+            ctx.fillRect(x + 1, y + 3, T - 2, 2)
+            // grain and nail heads
+            ctx.fillStyle = 'rgba(20,12,4,0.35)'
+            ctx.fillRect(x + 6, y + T * 0.45, T - 12, 1.5)
+            ctx.fillRect(x + 10, y + T * 0.78, T - 20, 1.5)
+            ctx.fillStyle = '#2a2018'
+            ctx.fillRect(x + 4, y + 6, 2.5, 2.5)
+            ctx.fillRect(x + T - 7, y + 6, 2.5, 2.5)
+            // the warn's heat — the plank glows from below as it nears the break
+            if (warn > 0) {
+                ctx.fillStyle = `rgba(255,120,50,${0.28 * warn})`
+                ctx.fillRect(x + 1, y, T - 2, T)
+            }
+            ctx.restore()
         }
     }
     // pit mouths: a hole punched in the floor row is the void itself — a dark
@@ -649,38 +705,74 @@ function drawMouse(ctx, g) {
 }
 
 function drawButton(ctx, g) {
-    const k = g.level.button
-    if (!k) return
-    const x = (k.c + 0.5) * T
-    const y = (k.r + 1) * T             // the floor line under the cell
+    // stage 4 slice 4: both button kinds draw here — the 'k' pressure plate
+    // (warm stone, the slice-3 court) and the 'd' drop-button (iron plate,
+    // red eye: the no-escape court's permanent hold). The held read mirrors
+    // the sim's law exactly: the mouse counts only for the kind it parked on
+    // (holds null-tolerant, as the sim's white-boxed pins are).
     const p = g.p
-    const held = (g.mouse && g.mouse.onButton) ||
-        (Math.floor(p.x / T) === k.c && Math.floor((p.y - 1) / T) === k.r && p.state !== 'dying')
-    const sink = held ? 2 : 0
-    ctx.save()
-    // the gate answers the holding — a faint warm breath while it climbs
-    if (g.gateOpen > 0) {
-        const glow = ctx.createRadialGradient(x, y - 4, 2, x, y - 4, 34)
-        glow.addColorStop(0, `rgba(255,200,106,${0.10 * g.gateOpen})`)
-        glow.addColorStop(1, 'rgba(255,200,106,0)')
-        ctx.fillStyle = glow
-        ctx.fillRect(x - 34, y - 38, 68, 68)
+    for (const k of [g.level.button, g.level.dropButton]) {
+        if (!k) continue
+        const held = (g.mouse && g.mouse.onButton &&
+            (g.mouse.holds == null || g.mouse.holds === k.kind)) ||
+            (Math.floor(p.x / T) === k.c && Math.floor((p.y - 1) / T) === k.r && p.state !== 'dying')
+        const x = (k.c + 0.5) * T
+        const y = (k.r + 1) * T             // the floor line under the cell
+        const sink = held ? 2 : 0
+        ctx.save()
+        // the gate answers the holding — a faint warm breath while it climbs
+        if (g.gateOpen > 0) {
+            const glow = ctx.createRadialGradient(x, y - 4, 2, x, y - 4, 34)
+            glow.addColorStop(0, `rgba(255,200,106,${0.10 * g.gateOpen})`)
+            glow.addColorStop(1, 'rgba(255,200,106,0)')
+            ctx.fillStyle = glow
+            ctx.fillRect(x - 34, y - 38, 68, 68)
+        }
+        // the socket — a dark ring in the floor the plate lives in
+        ctx.fillStyle = PAL.mortar
+        ctx.beginPath()
+        ctx.ellipse(x, y - 1.5, 16, 5, 0, 0, 6.283)
+        ctx.fill()
+        if (k.kind === 'd') {
+            // the drop-button — iron over the socket, rivets at the rim, and
+            // the red eye at its heart: it burns while the hold lives and
+            // dies to an ember the instant the hold leaves (the slam takes
+            // the gate the same tick, so the eye must not promise a retreat)
+            ctx.fillStyle = held ? '#3c3c54' : PAL.armorDark
+            ctx.beginPath()
+            ctx.ellipse(x, y - 3.5 + sink, 14, 4.4, 0, 0, 6.283)
+            ctx.fill()
+            ctx.fillStyle = held ? '#50506e' : PAL.armor
+            ctx.beginPath()
+            ctx.ellipse(x, y - 4.5 + sink, 10.5, 3.2, 0, 0, 6.283)
+            ctx.fill()
+            ctx.fillStyle = PAL.armorShade
+            ctx.fillRect(x - 12.5, y - 5 + sink, 2, 2)
+            ctx.fillRect(x + 10.5, y - 5 + sink, 2, 2)
+            ctx.fillStyle = held ? 'rgba(255,90,70,0.95)' : 'rgba(224,64,64,0.35)'
+            ctx.beginPath()
+            ctx.ellipse(x, y - 4.5 + sink, 3.4, 1.7, 0, 0, 6.283)
+            ctx.fill()
+            if (held) {
+                const eg = ctx.createRadialGradient(x, y - 5 + sink, 1, x, y - 5 + sink, 14)
+                eg.addColorStop(0, 'rgba(255,80,60,0.30)')
+                eg.addColorStop(1, 'rgba(255,80,60,0)')
+                ctx.fillStyle = eg
+                ctx.fillRect(x - 14, y - 19 + sink, 28, 28)
+            }
+        } else {
+            // the plate — warm stone, sunk while a holder stands on it
+            ctx.fillStyle = held ? '#6a6480' : '#8d87a8'
+            ctx.beginPath()
+            ctx.ellipse(x, y - 3.5 + sink, 13, 4, 0, 0, 6.283)
+            ctx.fill()
+            ctx.fillStyle = held ? '#575170' : '#a49ec0'
+            ctx.beginPath()
+            ctx.ellipse(x, y - 4.5 + sink, 9, 2.6, 0, 0, 6.283)
+            ctx.fill()
+        }
+        ctx.restore()
     }
-    // the socket — a dark ring in the floor the plate lives in
-    ctx.fillStyle = PAL.mortar
-    ctx.beginPath()
-    ctx.ellipse(x, y - 1.5, 16, 5, 0, 0, 6.283)
-    ctx.fill()
-    // the plate — warm stone, sunk while a holder stands on it
-    ctx.fillStyle = held ? '#6a6480' : '#8d87a8'
-    ctx.beginPath()
-    ctx.ellipse(x, y - 3.5 + sink, 13, 4, 0, 0, 6.283)
-    ctx.fill()
-    ctx.fillStyle = held ? '#575170' : '#a49ec0'
-    ctx.beginPath()
-    ctx.ellipse(x, y - 4.5 + sink, 9, 2.6, 0, 0, 6.283)
-    ctx.fill()
-    ctx.restore()
 }
 
 function drawChomps(ctx, g) {
@@ -745,8 +837,10 @@ function drawDoor(ctx, g, camX) {
     const y = e.r * T
     const pulse = 0.8 + 0.2 * Math.sin(g.tick * 0.04)
     // stage 4 slice 3: the button court's door is barred until the gate is up —
-    // the glow stays dim and iron bars ride the gate's climb down into the floor
-    const barred = !!g.level.button && g.gateOpen < CFG.GATE_OPEN
+    // the glow stays dim and iron bars ride the gate's climb down into the floor.
+    // Stage 4 slice 4: the drop-button court keeps the same law (the slam only
+    // makes the bar's return instant — the drawing rides gateOpen either way).
+    const barred = (!!g.level.button || !!g.level.dropButton) && g.gateOpen < CFG.GATE_OPEN
     const dim = barred ? 0.25 : 1
     // the way out: a warm arch of light in the dark stone
     const glow = ctx.createRadialGradient(x + T / 2, y + T * 0.4, 6, x + T / 2, y + T * 0.4, 90)

@@ -17,7 +17,7 @@ const LITE = typeof window !== 'undefined' && /[?&]lite=/.test(window.location.s
 
 const ATTRACT_MSGS = [
     'PRINCE OF PERSIA EX',
-    'NINE COURTS — ONE HOUR, NO LIVES',
+    'ELEVEN COURTS — ONE HOUR, NO LIVES',
     'THE LEDGE IS CAUGHT AS YOU FALL — ↑ CLIMBS OVER',
     'FALLS ARE MEASURED IN FLOORS: TWO HURTS, THREE KILLS',
     'THE FLOOR HOLES ARE BOTTOMLESS — THE SPIKES DO NOT BLUFF',
@@ -26,6 +26,8 @@ const ATTRACT_MSGS = [
     'IN THE LAIR YOUR SHADOW RE-ENACTS YOU — STOP MOVING AND IT CATCHES UP',
     'THE MOUSE HOLDS THE BUTTON — THE DOOR ANSWERS THE HOLDING, NOT THE STEP',
     "THE CHOMPER'S JAWS SNAP ON A SCHEDULE — CROSS ON THE UP WINDOW",
+    'A PLANK THAT WOBBLES UNDER YOU WILL OPEN — KEEP WALKING',
+    'THE MOUSE NEVER LEAVES THE DROP-BUTTON — THE DOOR WAITS ON IT',
     'PRESS ANY KEY TO START',
 ]
 
@@ -217,6 +219,14 @@ const PrinceOfPersiaExGame = () => {
                 else if (ev.type === 'chomp') { audioController.playNoise(0.06, 0.26); audioController.playTone(170, 0.07, 'square', 0.2); audioController.playSweep(240, 60, 0.42, 'sawtooth', 0.15) }
                 else if (ev.type === 'gate') { audioController.playNoise(0.18, 0.09); audioController.playSweep(90, 180, 0.4, 'triangle', 0.09) }
                 else if (ev.type === 'gateShut') { audioController.playSweep(180, 70, 0.3, 'triangle', 0.06); audioController.playNoise(0.1, 0.07) }
+                // stage 4 slice 4: the escort's step-out (a low call — the
+                // second guard takes up the watch), the plank's wobble and
+                // its break, and the drop-button's slam (no retreat: the
+                // voice ends where the gate ends)
+                else if (ev.type === 'guardEscort') audioController.playTone(140, 0.07, 'square', 0.055)
+                else if (ev.type === 'trapWarn') audioController.playSweep(85, 130, 0.16, 'triangle', 0.05)
+                else if (ev.type === 'trapDrop') { audioController.playNoise(0.14, 0.2); audioController.playSweep(190, 55, 0.36, 'sawtooth', 0.12) }
+                else if (ev.type === 'gateSlam') { audioController.playNoise(0.2, 0.13); audioController.playSweep(130, 40, 0.32, 'sawtooth', 0.13) }
                 // the duel (stage 2b): the guard's growl, his wind-up's rising
                 // tension, the parry's clang, steel on steel, and the fall
                 else if (ev.type === 'guardAlert') audioController.playTone(170, 0.1, 'square', 0.09)
@@ -337,7 +347,7 @@ const PrinceOfPersiaExGame = () => {
                 ctx.fillRect(VW / 2 - 260, VH / 2 - 56, 520, 112)
                 ctx.font = 'bold 24px monospace'
                 ctx.fillStyle = '#e8d060'
-                ctx.fillText('ALL NINE COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
+                ctx.fillText('ALL ELEVEN COURTS ARE CLEARED', VW / 2, VH / 2 - 18)
                 ctx.font = 'bold 13px monospace'
                 ctx.fillStyle = '#ffffff'
                 ctx.fillText(`TIME LEFT ${clockText(g)}`, VW / 2, VH / 2 + 6)

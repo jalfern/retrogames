@@ -59,7 +59,11 @@ export const CFG = {
                             // read as thrown down, short enough that the classic
                             // stomp-the-downed-man beat still reaches him
         min: 0.06,       // below this the slide is sub-pixel — call it rest
-        mass: { williams: 1, amon: 1.15, abobo: 1.7, duel: 1.35, chief: 1.3, foreman: 1.1 }, // giants barely rock
+        mass: { williams: 1, amon: 1.15, abobo: 1.7, duel: 1.35, chief: 1.3, foreman: 1.1,
+            // #7775 the roster: the whip woman is light on her feet, the
+            // heavy-thrower is a mountain, the green giant rocks less than
+            // the fat one (he is lighter, not softer)
+            linda: 0.9, roper: 1.5, mibobo: 1.45 },
     },
     getupTime: 22,        // then this many ticks of enemy i-frames
     respawnIFrames: 100,
@@ -92,6 +96,14 @@ export const CFG = {
     // --- #7745 Willy's magazine: faster than any thrown steel, three rounds a
     // beat apart. Bullets never land as pickable steel — a casing is not a weapon.
     willyBullet: { speed: 4.6, cock: 20 },
+    // --- #7775 gap 2: the roster's heavy-thrower law. A drum is heavier than
+    // a blade and the read runs longer: the fetch reaches across the fight,
+    // the hoist is a beat longer than a cast's cock, and the hurl walks the
+    // lane slower than a cast — spent heavy is nobody's pickup (#7745's
+    // casing law extended: a drum is not steel).
+    roperFetch: 70,                    // px of x-window he fetches a prop across
+    roperHoist: 22,                    // ticks of lift — longer read than the cast's 16
+    roperThrow: { speed: 2.6, cool: 110 },  // the drum's walk + the re-load between heaves
     // --- #2944 the carrier rotation (the later arcade waves fight back) ---
     // A carried steel extends the thug's swing; the whip's snap owns a long
     // line. The windup stays the telegraph law — and the whip's is a beat
@@ -273,6 +285,22 @@ export const ENEMY_DEF = {
     williams: { hp: 4, speed: 0.85, score: 200, reach: 16, tall: 32, color: 'williams' },
     amon: { hp: 6, speed: 0.95, score: 300, reach: 17, tall: 36, color: 'amon' },
     abobo: { hp: 14, speed: 0.7, score: 1000, reach: 20, tall: 44, color: 'abobo' },
+    // --- #7775 gap 2: the Black Warriors roster, the scout's six (#7294,
+    // recorded in #7755). The crowd stops being one pair of hands: the whip
+    // woman, the heavy-thrower and the fast green giant walk the later waves.
+    // LINDA — the whip woman: quicker than the grunt, her leather is her own
+    // (the whip rides the #2944 carrier law verbatim), and she answers a lane
+    // from a body-and-a-half out.
+    linda: { hp: 5, speed: 1.0, score: 400, reach: 16, tall: 33, color: 'linda' },
+    // ROPER — the heavy-thrower: slow as the giant, tougher than the crowd,
+    // and the yard's props are his ammunition — he fetches them and hurls
+    // them (the hoist law below; no heavy in reach, he brawls like the heavy
+    // he is).
+    roper: { hp: 9, speed: 0.75, score: 600, reach: 18, tall: 38, color: 'roper' },
+    // MIBOBO — the fast green Abobo: the giant's family charge and grab, a
+    // beat faster and a cut tougher-less than the fat man — between the
+    // giant and the crowd in every column that matters.
+    mibobo: { hp: 10, speed: 0.95, score: 1500, reach: 20, tall: 43, color: 'mibobo' },
     // S3 duel: Williams the lieutenant (the arcade's stage-2 boss) — faster,
     // tougher than his cap-wearing namesakes, and he fights with steel.
     duel: { hp: CFG.duelHp, speed: CFG.duelSpeed, score: CFG.duelScore, reach: CFG.duelReach, tall: 34, color: 'duel' },
@@ -320,7 +348,9 @@ export const WAVES = [
 // ends with one named man). Two per wave at most — the crowd law holds.
 export const WAVES_S2 = [
     { triggerX: 90, spawns: [{ kind: 'amon', side: 'right', stick: true }, { kind: 'williams', side: 'left' }] },
-    { triggerX: 340, spawns: [{ kind: 'williams', side: 'left', whip: true }, { kind: 'amon', side: 'right' }] },
+    // #7775: the whip woman answers the alarm — the site's leather walks in
+    // with its owner (Linda's whip is her own; the wave table never says it).
+    { triggerX: 340, spawns: [{ kind: 'linda', side: 'right' }, { kind: 'amon', side: 'left', stick: true }] },
     { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }] },
     { triggerX: 720, spawns: [{ kind: 'foreman', side: 'right' }] },
 ]
@@ -329,9 +359,16 @@ export const WAVES_S2 = [
 // duel with Williams himself. No third wheel in the duel: one man, one lie.
 // #2944: the yard is the fullest rotation — steel in one pair of hands,
 // leather in the next, knives at the lieutenant's belt.
+// #7775 gap 2: the yard stops fielding the generic Williams pair — its
+// mid-waves answer with the roster's named hands: the whip woman leads, the
+// heavy-thrower fetches the crates, the green giant clears the middle. The
+// duel and Willy keep their places exactly (#7745's ending stands).
 export const WAVES_S3 = [
-    { triggerX: 90, spawns: [{ kind: 'williams', side: 'left', stick: true }, { kind: 'williams', side: 'right' }] },
-    { triggerX: 360, spawns: [{ kind: 'williams', side: 'left', knife: true }, { kind: 'williams', side: 'right', whip: true }] },
+    { triggerX: 90, spawns: [{ kind: 'williams', side: 'left', stick: true }, { kind: 'linda', side: 'right' }] },
+    { triggerX: 360, spawns: [{ kind: 'williams', side: 'left', knife: true }, { kind: 'roper', side: 'right' }] },
+    // #7775: the green giant clears the yard's middle — the proven giant
+    // pairing's shape (a bare Williams beside him), in the green man's hands.
+    { triggerX: 490, spawns: [{ kind: 'mibobo', side: 'right' }, { kind: 'williams', side: 'left' }] },
     { triggerX: 620, spawns: [{ kind: 'duel', side: 'right', knife: true }] },
     // #7745: the arcade's ending battle — the leader himself walks in alone.
     // The duel stops being the yard's last word; WILLY closes the run.
@@ -347,10 +384,11 @@ export const wavesFor = (gs) => (gs.stage === 2 ? WAVES_S2 : gs.stage === 3 ? WA
 // holds on every stage). Two or three a wave: the crowd law holds.
 export const WAVES_FACTORY = [
     { triggerX: 90, spawns: [{ kind: 'williams', side: 'right', whip: true }, { kind: 'williams', side: 'left' }] },
-    // the mixed shift answers the alarm — steel in one pair of hands, bare
-    // fists in the other (one amon, not two: the floor's bank of lives is the
+    // the mixed shift answers the alarm — steel in one pair of hands, and
+    // #7775 the heavy in the other: Roper debuts on the factory floor, where
+    // the drums are (one amon, not two: the floor's bank of lives is the
     // SAME bank the street and the site already spent, #7526)
-    { triggerX: 340, spawns: [{ kind: 'amon', side: 'left', stick: true }, { kind: 'williams', side: 'right' }] },
+    { triggerX: 340, spawns: [{ kind: 'amon', side: 'left', stick: true }, { kind: 'roper', side: 'right' }] },
     // the giant clears the aisle — and the aisle is BARE-HANDED beside him:
     // the site's wave three (abobo + a bare Williams) is the proven pairing;
     // the factory's first pass carried a KNIFE with the giant and the honest
@@ -506,7 +544,12 @@ function spawnEnemy(gs, kind, side, stick) {
         // #2944: the carrier rotation — leather in a goon's hand, and the kind
         // of swing its current windup resolved to (whip | stick | punch). Both
         // ride stateHash: the carry and the telegraph ARE the future.
-        hasWhip: false, atkKind: null,
+        // #7775: Linda's leather is her own — the whip woman walks in armed,
+        // the wave table never has to say it twice.
+        hasWhip: kind === 'linda', atkKind: null,
+        // #7775: the committed hoist — which prop is in Roper's hands. Sim
+        // truth like every carry: it rides stateHash.
+        hoistTarget: null,
         tgt: null,                          // S4: which dragon this thug works
         attackCooldown: 30 + Math.floor(rng(gs) * 60),
         inv: 0, spinHit: false,
@@ -677,6 +720,43 @@ function throwKnife(gs, p) {
 function goonCast(gs, e) {
     gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 10, y: e.y, vx: e.face * CFG.goonKnife.speed, spin: 0, side: 'goon' })
     gs.events.push('goon_throw')
+}
+
+// #7775: the nearest LIVE prop in the heavy-thrower's fetch window (x only —
+// the depth axis is his to walk; the window is how far he leaves the fight to
+// fetch). Props are spent the moment they are hurled, so "live" is the barrels
+// array itself.
+function nearestProp(gs, e, window) {
+    let best = null, bd = 1e9
+    for (const q of gs.barrels) {
+        if (Math.abs(q.x - e.x) > window) continue
+        const d = Math.abs(q.x - e.x) + Math.abs(q.y - e.y) * 0.5
+        if (d < bd) { bd = d; best = q }
+    }
+    return best
+}
+
+// #7775: the heavy-thrower's release. The prop he hoisted leaves the yard and
+// walks the lane — slower than a cast, heavier than a blade. It splinters the
+// props it meets (the solidity law holds in the air) and shatters where a
+// blade sticks; spent heavy is nobody's pickup (#7745's casing law extended).
+// The committed target first; the nearest live prop in arm's reach if the
+// hoist was knocked loose mid-cock; nothing at all if the yard is clean — the
+// hurl whiffs into the throw's motion and the threat is spent.
+function heaveProp(gs, e) {
+    let bar = e.hoistTarget && gs.barrels.includes(e.hoistTarget) ? e.hoistTarget : null
+    if (!bar) {
+        let bd = 41
+        for (const q of gs.barrels) {
+            const d = Math.abs(q.x - e.x) + Math.abs(q.y - e.y)
+            if (d < bd) { bd = d; bar = q }
+        }
+    }
+    e.hoistTarget = null
+    if (!bar) return
+    gs.barrels = gs.barrels.filter((q) => q !== bar)
+    gs.projectiles.push({ id: gs.nextId++, x: e.x + e.face * 12, y: e.y, vx: e.face * CFG.roperThrow.speed, spin: 0, side: 'goon', heavy: true, kind: bar.kind })
+    gs.events.push('roper_heave')
 }
 
 // A seat takes a hit that costs a life. Arcade lethal stands for BOTH dragons;
@@ -1056,7 +1136,8 @@ function updateEnemy(gs, e) {
     // (seeds 7/8/10/19/21/23 all froze this way). Center-line + k-slip keeps
     // the street flowing; a few px of sprite overlap at the rim is the honest
     // arcade abstraction.
-    const rad = e.kind === 'abobo' ? 8 : e.kind === 'amon' || e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' ? 5 : 4
+    const rad = e.kind === 'abobo' ? 8 : e.kind === 'mibobo' ? 7 : e.kind === 'roper' ? 6
+        : e.kind === 'amon' || e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' ? 5 : 4
     if (e.inv > 0) e.inv -= 1
     e.anim += 1
     if (e.wob > 0) e.wob -= 1   // #2857: the stagger wobble settles as he recovers
@@ -1145,11 +1226,43 @@ function updateEnemy(gs, e) {
         // Abobo's shoulder charge (#2810 item 3): from mid-distance the giant
         // telegraphs two beats of run-up, then body-checks the lane. Telegraph
         // first, depth still decides (a lane over, it whooses past).
-        if (e.kind === 'abobo' && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14
+        // #7775: the family move — the green giant charges the same way; his
+        // speed is the only difference the law makes.
+        if ((e.kind === 'abobo' || e.kind === 'mibobo') && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14
             && e.attackCooldown <= 0 && attackerCount(gs) < attackerCap(gs)) {
             e.state = 'chargewind'; e.stateT = 0
             gs.events.push('chargewind')
             break
+        }
+
+        // #7775: ROPER, the heavy-thrower — the yard's props are his
+        // ammunition. The #2948 retrieval law, heavy edition: out of punch
+        // range with a prop in the fetch window, he walks the heavy to the
+        // fight (blocked()/k-slip gait like every walk — whoever reaches it
+        // first owns it); at the prop he hoists, and the aim state's longer
+        // cock is the read. In punch range the fist answers first — the fetch
+        // never ignores a free kill. No heavy in reach, he brawls like the
+        // heavy he is.
+        if (e.kind === 'roper' && b.z === 0 && b.inv <= 0 && b.state !== 'dying'
+            && adx > def.reach + 6 && e.castCooldown <= 0 && attackerCount(gs) < attackerCap(gs)) {
+            const bar = nearestProp(gs, e, CFG.roperFetch)
+            if (bar) {
+                // the grab leans in: blocked() holds a body 10+radius off the
+                // wood, so the reach is the solid ring's own width — he takes
+                // the heavy from just outside it, the way a man leans for a drum
+                if (Math.abs(bar.x - e.x) <= 18 && Math.abs(bar.y - e.y) <= 14) {
+                    e.state = 'aim'; e.stateT = 0; e.hoistTarget = bar
+                    gs.events.push('roper_hoist')
+                    break
+                }
+                const rx = bar.x - e.x, ry = bar.y - e.y
+                const stepX = Math.abs(rx) > 2 ? clamp(rx, -def.speed, def.speed) : 0
+                const stepY = Math.abs(ry) > 2 ? clamp(ry, -def.speed * 0.8, def.speed * 0.8) : 0
+                const px = e.x, py = e.y
+                moveEntity(gs, e, stepX, stepY, rad)
+                if ((stepX !== 0 && e.x === px) || (stepY !== 0 && e.y === py)) depthSlip(gs, e, rad)
+                break
+            }
         }
 
         // S3: the casters. Steel stays steel at range — an armed goon holds its
@@ -1241,7 +1354,9 @@ function updateEnemy(gs, e) {
         }
 
         // grab attempt (grounded, uninvited Billy)
-        const grabOk = (e.kind === 'amon' || e.kind === 'abobo')
+        // #7775: the giant family grabs — the green giant's hands are his
+        // father's hands.
+        const grabOk = (e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'mibobo')
         if (grabOk && b.z === 0 && b.inv <= 0 && b.state !== 'grabbed'
             && b.state !== 'dying' && adx <= CFG.grabRange && Math.abs(dy) <= 5 && e.attackCooldown <= 0
             && attackerCount(gs) < attackerCap(gs)) {
@@ -1320,7 +1435,10 @@ function updateEnemy(gs, e) {
             if (!blocked(gs, e.x, e.y + stepY, rad)) e.y += stepY
         }
         e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
-        if (e.stateT >= CFG.goonKnife.windup) { e.state = e.kind === 'willy' ? 'burst' : 'cast'; e.stateT = 0 }
+        // #7775: the heavy's cock runs longer than the cast's — a drum over
+        // the head is a bigger read than a blade at the hip.
+        const wind = e.kind === 'roper' ? CFG.roperHoist : CFG.goonKnife.windup
+        if (e.stateT >= wind) { e.state = e.kind === 'willy' ? 'burst' : 'cast'; e.stateT = 0 }
         break
     }
     case 'burst': {
@@ -1341,15 +1459,22 @@ function updateEnemy(gs, e) {
     case 'cast': {
         e.stateT += 1
         if (e.stateT === 3) {
-            goonCast(gs, e)
-            // #2948 steel RUNS: the cast spends the blade — for the lieutenant
-            // too. The arcade's duel was a fight over the ground: his belt is
-            // one knife, and the rest lives on the asphalt until he walks it
-            // back (see the retrieval beat in 'walk'). The old "belt full,
-            // cooldown is his reload" comfort traded the arcade's most quoted
-            // duel beat for uptime — fidelity wins (AGENTS law).
-            e.hasKnife = false
-            e.castCooldown = e.kind === 'duel' ? 60 + Math.floor(rng(gs) * 30) : 70 + Math.floor(rng(gs) * 50)
+            if (e.kind === 'roper') {
+                // #7775: the heavy answers — the prop leaves the yard and
+                // walks the lane; the hands are empty and the reload is long.
+                heaveProp(gs, e)
+                e.castCooldown = CFG.roperThrow.cool + Math.floor(rng(gs) * 40)
+            } else {
+                goonCast(gs, e)
+                // #2948 steel RUNS: the cast spends the blade — for the lieutenant
+                // too. The arcade's duel was a fight over the ground: his belt is
+                // one knife, and the rest lives on the asphalt until he walks it
+                // back (see the retrieval beat in 'walk'). The old "belt full,
+                // cooldown is his reload" comfort traded the arcade's most quoted
+                // duel beat for uptime — fidelity wins (AGENTS law).
+                e.hasKnife = false
+                e.castCooldown = e.kind === 'duel' ? 60 + Math.floor(rng(gs) * 30) : 70 + Math.floor(rng(gs) * 50)
+            }
         }
         if (e.stateT >= 14) { e.state = 'back'; e.stateT = 0; e.attackCooldown = 40 }
         break
@@ -1679,7 +1804,11 @@ export function step(gs, pad = {}, pad2 = {}) {
             // quivers there for a beat before it becomes grabbable steel.
             // #7745: a round is not steel — the magazine's casing is nobody's
             // pickup; only thrown blades land as pickable weapons.
-            if (!pr.bullet) {
+            // #7775: spent heavy shatters where it lands — a drum is not
+            // steel either; the casing law, extended.
+            if (pr.heavy) {
+                gs.events.push('roper_shatter')
+            } else if (!pr.bullet) {
                 gs.pickups.push({ x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y, kind: 'knife', bob: 0, stick: CFG.knifeStick })
                 gs.events.push('blade_stick')
             }
@@ -1827,10 +1956,13 @@ export function dragonBrain(gs, b, ally = null) {
         || ((e.state === 'aim' || e.state === 'burst') && e.kind === 'willy' && Math.abs(e.x - b.x) < 210 && Math.abs(e.y - b.y) <= 12)))
     if (threat && b.z === 0) {
         if (threat.state === 'chargewind' || threat.state === 'charge') {
-            // a shouldering giant outruns boots — slip off the lane, don't flee down it
+            // a shouldering giant outruns boots — slip off the lane, don't flee down it.
+            // The wall lookahead is a 4px commitment, not the dash's 16px veto — #7365's
+            // law in its charge edition: at the old width a brain a breath under the
+            // lane's far edge flipped every tick and danced inside the charge's depth
+            // (#7775 seed 6 — Abobo's shoulder landed on a brain oscillating 147.4/148.3).
             let dir = b.y > threat.y ? 1 : b.y < threat.y ? -1 : 1
-            const ny = b.y + dir * 16
-            if (ny < DEEP_TOP || ny > DEEP_BOT) dir = -dir
+            if (b.y + dir * 4 < DEEP_TOP || b.y + dir * 4 > DEEP_BOT) dir = -dir
             pad[dir < 0 ? 'up' : 'down'] = true
             return pad
         }
@@ -1844,6 +1976,20 @@ export function dragonBrain(gs, b, ally = null) {
             let dir = b.y > threat.y ? 1 : b.y < threat.y ? -1 : (b.y > (DEEP_TOP + DEEP_BOT) / 2 ? -1 : 1)
             if (b.y + dir * 4 < DEEP_TOP || b.y + dir * 4 > DEEP_BOT) dir = -dir
             pad[dir > 0 ? 'down' : 'up'] = true
+            return pad
+        }
+        // #7775: a jab is answered by backing off on x — but the arena wall
+        // (or a crate) holds the feet, and the dance below shifts less than
+        // the punch's own depth law. When x is pinned, commit off the lane
+        // instead: the same answer the charge and cast branches give (seed 9
+        // — a roper's jab landed on a brain cornered at camX+W-8).
+        const away = threat.x > b.x ? -1 : 1
+        const probeX = b.x + away * CFG.walkSpeed
+        const pinned = probeX < gs.camX + 8 || probeX > gs.camX + W - 8 || blocked(gs, probeX, b.y)
+        if (pinned) {
+            let dir = b.y > threat.y ? 1 : b.y < threat.y ? -1 : (b.y > (DEEP_TOP + DEEP_BOT) / 2 ? -1 : 1)
+            if (b.y + dir * 12 < DEEP_TOP || b.y + dir * 12 > DEEP_BOT) dir = -dir
+            pad[dir < 0 ? 'up' : 'down'] = true
             return pad
         }
         if (gs.tick % 3 === 0) pad.up = gs.tick % 6 === 0
@@ -1894,16 +2040,26 @@ export function dragonBrain(gs, b, ally = null) {
             // the heel still only boots when two are genuinely within reach.
             const surroundPad = ally ? 14 : 6
             const surrounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && Math.abs(e.x - b.x) <= CFG.spin.reach + surroundPad && Math.abs(e.y - b.y) <= 10).length >= 2
+            // #7775 face law: face rides walk input, and the attack block runs
+            // ahead of the walk block — a swing pressed on the same tick the
+            // press flips is thrown with the YESTERDAY face (seed 6: a kick
+            // swung away from Abobo mid threat-flicker, eaten by a straight
+            // right inside the 19-tick lock). The heel counts radially, and the
+            // close deadzone hides behind the swing's own 6px back-tolerance;
+            // an aimed swing waits the beat the press above is already turning.
+            const faceOk = surrounded || adx < 6 || Math.sign(dx) === b.face
             if (!surrounded && ally) {
                 // #2851 technician's cadence: the arcade duo split by school —
                 // Billy=power (the 9-beat hammer-kick), Jimmy=technique. The blue
                 // seat jabs-jabs-crosses on a 13-beat; 13 ⊥ 9, so the dragons
                 // interleave instead of swinging the same bar in lockstep.
-                const ph = gs.tick % 13
-                if (ph < 2 || (ph >= 3 && ph < 5)) pad.punch = true
-                else if (ph >= 6 && ph < 8) pad.b = true
+                if (faceOk) {
+                    const ph = gs.tick % 13
+                    if (ph < 2 || (ph >= 3 && ph < 5)) pad.punch = true
+                    else if (ph >= 6 && ph < 8) pad.b = true
+                }
             }
-            else if (!surrounded && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
+            else if (!surrounded && faceOk && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
             else if (surrounded && gs.tick % (ally ? 5 : 7) < 2) pad.b = true // spin back-heel
         }
     }
@@ -1974,6 +2130,10 @@ export function stateHash(gs) {
         // #2948: a thrower WITH a fetch history and a bare fist fight differ
         // in future even on the same pixel with the same empty hand.
         mix(e.knifeUser ? 1 : 0)
+        // #7775: the committed hoist — the thrower with a drum in the hand
+        // and the empty-handed thrower at the same pixel differ in future
+        // (#2948's retrieval law, heavy edition).
+        mix(e.hoistTarget ? 1 : 0)
         mix(e.atkKind === 'whip' ? 1 : e.atkKind === 'stick' ? 2 : 0)
     }
     return h >>> 0

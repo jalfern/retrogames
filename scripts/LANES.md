@@ -184,7 +184,9 @@ Then the rungs, in order:
    issue first** (`gh issue create` with `game-queue` + `lane:games`
    for a forge slot, `feedback` + `lane:qa` for a QA node, title
    `POLISH — <GAME>: <gap summary>` or `QA — <GAME>: <gap summary>`, body
-   quoting the gap so it owns it, so it shows on the board and in the shift
+   quoting the gap so it owns it — and carrying a standalone
+   `gap: <dir>#<index>` line with the picker's own `dir` + `index` (the
+   mechanical gap id, #7893) — so it shows on the board and in the shift
    report), **then claim it the normal way** and build it as one stage: it is
    game code, so it counts for AGENTS.md rule 4. A QA node the warden kicked
    with a dry feedback queue runs `node scripts/idle-kick.mjs qa` — it answers
@@ -194,6 +196,13 @@ Then the rungs, in order:
    answers `NONE` with a `DRY-SETTLED: <games>` line first when Jon's settled/
    paused list (#7248) is what declined the stage — the warden's pulse then
    says so instead of reading as a dead shelf.
+
+   **One gap, one issue (#7893).** Before `gh issue create`, run
+   `node scripts/lib/gapdedup.mjs --game <dir> --index <index>` with the
+   picker's own `dir` + `index`: exit 1 prints the sibling issue that already
+   owns the same mechanical `gap:` id — link it instead of filing, or take the
+   next gap. The claim scripts refuse a duplicate `gap:` id as a backstop.
+   An issue with no `gap:` line is never refused (fail-open by design).
 
    **NEVER RUN DRY (#1571) — the last rung.** Since #7131 the bottom `bug`
    rung sits between the normal ladder and this stage: a never-dry-kicked
@@ -319,6 +328,16 @@ Then the rungs, in order:
 
 ## Session procedure
 
+0. **Name lookups first (#7524).** The session's opening command is
+   `node scripts/dnscheck.mjs --gate` — one fresh getaddrinfo of
+   `api.github.com` in THIS shell, the context your session actually runs in
+   (2026-12-14: the machine resolved fine while the OpenCode-service shells
+   did not, so the warden's own check could not see it). Exit 1: say
+   `name lookups are dead in this shell` and exit cleanly — never build or
+   ride a proxy workaround (#7524 retired them). Exit 0: carry on to step 1.
+   The warden rides the same check as `dns=ok`/`dns=DEAD` on its pulse and
+   keeps ONE `dns-alarm` issue while lookups are dead.
+
 1. **Read `STATE.md` first — then refresh the checkout; never build in it.**
    - **Forge slots:** `STATE.md` may BE the previous session's report — step 7
      deliberately leaves it written-but-uncommitted in the main checkout, so a
@@ -356,6 +375,22 @@ Then the rungs, in order:
      if anything tracked besides `STATE.md` is dirty there, STOP and comment
      on the newest open `building`/`building-qa` issue what you found — do not
      guess.
+1a. **Squad lanes: check the director hat before claiming anything (#7806).**
+    If your slot is named in the `lanes` of any `scripts/squads/*.json`, you
+    are a squad lane: run `node scripts/director.mjs status --game <slug>`
+    (the config's `game` value; the store lives outside the repo, so run it
+    from anywhere). `DUE` → this session may BE the director pass: run
+    `node scripts/director.mjs begin --game <slug> --lane <your slot>`. The
+    lock in the squad store is what makes one-director-at-a-time law — if
+    `begin` refuses, another lane is directing and you take a slice instead.
+    If `begin` succeeds, the WHOLE session is the pass per
+    `docs/SQUAD-DIRECTOR.md`: read `context`, rewrite the plan, file slices
+    (at most one per lane, one area each — the engine refuses violations),
+    finish with `record` (which lifts the hat). Build nothing, claim no
+    ladder item, touch no game code. `NOT-DUE` (or a refused `begin`) →
+    continue to step 2 as usual; the warden's pulse line reports squad lanes
+    holding no open slice while a replan is not due, so an idle squad lane
+    never reads as a dead factory.
 2. **Claim, then open your worktree — the main checkout is plumbing, not your
    workspace.** Claim with your lane's script — never by hand:
    - **Forge slots:** `scripts/forge-claim.sh <n> <slot> "<one-line plan>"` —

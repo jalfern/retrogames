@@ -164,6 +164,17 @@ export const BOSS_EXPOSED = new Set(['emerge', 'windup', 'windup2', 'recover2'])
 export const DAGGER_VX = 3.4               // flat flight, px/tick
 export const THROW_TICKS = 14              // the body-locked throw pose
 
+// ── Sub-weapon variety, stage 1: THE ORB (#7904) ─────────────────────────────
+// The clock room's payout arms the quiver: clear all five time-candles and
+// ORB_VOLLEYS blessed throws land in the keeper's hand. While the blessing
+// lasts, ↓+A spends one heart and one charge to loose a volley — three
+// parallel daggers at three heights (y−ORB_VOLLEY_DY, y, y+ORB_VOLLEY_DY),
+// the same flat flight. The banked blessing survives death like the banked
+// glass; the autopilot never enters the clock room, so the ledger's run
+// never sees it.
+export const ORB_VOLLEYS = 5               // volleys the clock room pays out
+export const ORB_VOLLEY_DY = 4             // the volley's spread: three flat daggers, ±4 px
+
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
@@ -174,6 +185,38 @@ export const THROW_TICKS = 14              // the body-locked throw pose
 // stays broken for the run (like candles); a banked charge survives death.
 export const NICHE = { x: 208, y: 132 }       // the cracked sconce, on the ledge
 export const GLASS_TICKS = 420                // one flip: ~7 world-seconds of slow
+
+// ── Slice 7: THE CLOCK ROOM (the timing-bonus hall) ─────────────────────────
+// The gap's own words: "the hourglass slows the hall (slice 5), but there is
+// no timing-bonus room behind it; the torch-clock still only counts down."
+// The original (Castlevania, NES 1986) hides its bonuses behind breakable
+// blocks — "whip the block for 1000 pts" is the walkthrough's language — so a
+// GILDED BLOCK set in the Vigil Hall's gallery, just right of the stair head,
+// is the door: any lash tier or a dagger breaks it, and the broken block
+// leaves the clock doorway open at the gallery's left end (hold left there to
+// enter — a plain edge without it, the audit knows, same law as the throne
+// stair). Inside, the room runs its OWN countdown (CLOCK_TICKS) and five
+// gilded time-candles: each broken buys CLOCK_REFUND ticks of the room clock
+// back (+CLOCK_CANDLE_SCORE), and the room clock slows with the hall through
+// hallHold like every other clock — the slice-5 glass finally has somewhere
+// to spend itself. Clear all five before the clock dies and the clock PAYS
+// OUT: CLOCK_CLEAR_SCORE and CLOCK_CLEAR_TIME ticks of torch-clock — the one
+// refund of time in the run. Expiry seals the room and spits the keeper back
+// to the gallery with no payout. Cleared OR expired, `clock.done` seals the
+// door for the run. No foes in the room: the challenge is the clock and the
+// whip tiers, and the autopilot never enters (the throne-room precedent — the
+// proof run's ledger is untouched).
+export const CLOCK_BLOCK = { x: 104, y: 134 }    // the gilded block, on the gallery — at the throw line, like the iron candle
+export const CLOCK_DOOR_X = 100                  // gallery left end: hold left to enter
+export const ROOM3_SPAWN_X = 30                  // arriving from the gallery door
+export const CLOCK_EXIT_X = 226                  // room 3: hold right to return
+export const ROOM1_GALLERY_X = 100               // returning from the room to the gallery
+export const CLOCK_TICKS = 600                   // the room clock: 10 world-seconds
+export const CLOCK_REFUND = 120                  // a time candle buys this much back
+export const CLOCK_CANDLE_SCORE = 150
+export const CLOCK_CLEAR_SCORE = 1000
+export const CLOCK_CLEAR_TIME = 1800             // the torch-clock refund: 30 seconds
+export const TIME_CANDLE_XS = [40, 84, 128, 172, 216]  // five gilded candles, floor level
 
 // The foes, by kind. Module-level (never inside gs) so the sim state stays
 // JSON-safe for snapshot/restore. `halls` marks the foe whose crumble banks
@@ -252,7 +295,13 @@ export function makeGame() {
         candle: { x: CANDLE.x, y: CANDLE.y, alive: true },
         ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
         niche: { x: NICHE.x, y: NICHE.y, alive: true, room: 0 },
+        clockBlock: { x: CLOCK_BLOCK.x, y: CLOCK_BLOCK.y, alive: true },
+        clock: {
+            left: CLOCK_TICKS, done: false, broken: 0,
+            candles: TIME_CANDLE_XS.map((x) => ({ x, y: 176, alive: true })),
+        },
         glass: 0,                        // hourglass charges banked (flips left)
+        orb: 0,                          // blessed dagger volleys banked (clock-room payout)
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
@@ -296,15 +345,19 @@ function killPlayer(gs, reason) {
 
 function respawn(gs) {
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0
     p.facing = 1; p.onGround = true
     p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
     // the hall you died in resets its foe — unless the foe is already dead
-    // (a kill stands; deadT keeps counting toward the win)
+    // (a kill stands; deadT keeps counting toward the win). The clock room
+    // has no foe: its law is the clock, and the clock refills — a fresh
+    // attempt at the candles still standing (they stay broken).
     if (gs.room === 2) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
+    } else if (gs.room === 3) {
+        gs.clock.left = CLOCK_TICKS
     } else {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
         if (foe.state !== 'dead') {
@@ -368,8 +421,17 @@ export function step(gs, input = {}) {
         gs.trans.t++
         if (gs.trans.t * 2 === DESCENT_TICKS) {
             gs.room = gs.trans.to
-            p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
-            p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
+            // the clock room lands on the floor; the way back from it lands
+            // ON the gallery it came from — every other swap lands on a floor
+            if (gs.trans.to === 3) {
+                p.x = ROOM3_SPAWN_X; p.y = GROUND_Y
+            } else if (gs.trans.to === 1 && gs.trans.from === 3) {
+                p.x = ROOM1_GALLERY_X; p.y = GALLERY.y
+            } else {
+                p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : ROOM0_RETURN_X
+                p.y = GROUND_Y
+            }
+            p.vx = 0; p.vy = 0; p.onGround = true
             p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
             gs.axes = []
             gs.daggers = []
@@ -583,13 +645,29 @@ export function step(gs, input = {}) {
         const r = whipRect(p)
         const c = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
         const n = gs.room === 0 ? gs.niche : null
-        const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : gs.boss
+        const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : gs.room === 2 ? gs.boss : null
         const cfg = gs.room === 0 ? FOES.skel : gs.room === 1 ? FOES.knight : null
         if (c && c.alive && overlaps(r.x0, r.x1, r.y0, r.y1, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
             breakCandle(gs, c)
         }
         if (n && n.alive && overlaps(r.x0, r.x1, r.y0, r.y1, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
             breakNiche(gs)
+        }
+        // the gilded block on the Vigil gallery: any lash breaks it — the
+        // doorway it leaves is the clock room's door (room-locked, like all
+        // of the keep's secrets)
+        if (gs.room === 1 && gs.clockBlock.alive &&
+            overlaps(r.x0, r.x1, r.y0, r.y1, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) {
+            breakClockBlock(gs)
+        }
+        // the clock room: the gilded candles answer the whip like any candle —
+        // score and room time, no heart (the keep's economy stays the keep's)
+        if (gs.room === 3) {
+            for (const tc of gs.clock.candles) {
+                if (tc.alive && overlaps(r.x0, r.x1, r.y0, r.y1, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
+                    breakTimeCandle(gs, tc)
+                }
+            }
         }
         if (gs.room === 2) {
             // The Sovereign's law: steel rings off the robed body — the hood
@@ -608,7 +686,7 @@ export function step(gs, input = {}) {
                     gs.events.push({ t: 'clang' })
                 }
             }
-        } else if (foe.hp > 0 && foe.state !== 'dead' && !gs._hitSet.has('foe')) {
+        } else if (foe && foe.hp > 0 && foe.state !== 'dead' && !gs._hitSet.has('foe')) {
             if (overlaps(r.x0, r.x1, r.y0, r.y1, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
                 gs._hitSet.add('foe')
                 hitFoe(gs, foe, cfg, p.facing)
@@ -651,6 +729,16 @@ export function step(gs, input = {}) {
         }
     }
 
+    // ------------------------------------------------------ clock room --
+    // The room's own clock burns only while the keeper stands inside it, and
+    // the glass slows it like every hall clock (hallHold — the slice-5 glass
+    // has somewhere to spend itself). At zero the room is sealed and the
+    // keeper is spat back to the gallery: no payout for a lost race.
+    if (gs.room === 3 && !gs.clock.done && p.state !== 'dead' && !hallHold(gs)) {
+        gs.clock.left--
+        if (gs.clock.left <= 0) expireClockRoom(gs)
+    }
+
     // ------------------------------------------------------ descend ------
     // The way down / the way back, by intention: hold the direction at the
     // hall's edge. Knockback (hurt) can't trigger it — the state gate holds.
@@ -660,6 +748,14 @@ export function step(gs, input = {}) {
         // the hidden way down: the iron flame lights the stair below the
         // Vigil Hall's right edge. Plain wall without it — the audit knows.
         else if (gs.room === 1 && p.x >= DESCEND_R2_X && input.right && !gs.ironCandle.alive) startDescent(gs, 2)
+        // the clock room: the gilded block's absence opens the gallery's left
+        // end — on the gallery, block broken, room not yet sealed. Plain edge
+        // without it, sealed once cleared or expired.
+        else if (gs.room === 1 && p.x <= CLOCK_DOOR_X && input.left && Math.abs(p.y - GALLERY.y) < 2 &&
+            !gs.clockBlock.alive && !gs.clock.done) startDescent(gs, 3)
+        // the way back from the clock room: hold right at its right edge —
+        // the door is a door, not a one-way like the throne's
+        else if (gs.room === 3 && p.x >= CLOCK_EXIT_X && input.right) startDescent(gs, 1)
     }
 
     gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
@@ -676,7 +772,7 @@ function heartRestY(room, x) {
 }
 
 function startDescent(gs, to) {
-    gs.trans = { t: 0, to }
+    gs.trans = { t: 0, to, from: gs.room }
     gs.player.state = 'descend'
     gs.events.push({ t: 'descend', to })
 }
@@ -684,10 +780,11 @@ function startDescent(gs, to) {
 function stepFoes(gs) {
     // the hourglass hold: on the hall's off-beat, nothing in it moves
     if (hallHold(gs)) return
-    // only the foe of the room you are in acts; the other hall holds still
+    // only the foe of the room you are in acts; the other hall holds still.
+    // The clock room holds no foe at all — the challenge is the clock.
     if (gs.room === 0) stepFoe(gs, gs.skeleton, FOES.skel)
     else if (gs.room === 1) stepFoe(gs, gs.knight, FOES.knight)
-    else stepBoss(gs)
+    else if (gs.room === 2) stepBoss(gs)
 }
 
 function stepFoe(gs, foe, cfg) {
@@ -923,7 +1020,9 @@ function stepProjectiles(gs) {
 // axe is the arc. The body stays locked in 'throw' for the pose; the dagger
 // keeps its spawn-time flight whatever the keeper does next. It breaks the
 // candle and the sconce like the whip does, spends itself on the first foe it
-// touches, and dies at the walls — none sails through the scenery.
+// touches, and dies at the walls — none sails through the scenery. While the
+// clock room's blessing is banked, the same throw also spends a charge and
+// leaves three daggers in the air — one volley, one heart.
 function throwDagger(gs) {
     const p = gs.player
     gs.hearts--
@@ -931,8 +1030,21 @@ function throwDagger(gs) {
     p.state = 'throw'
     p.stateT = 0
     p.vx = 0
-    gs.daggers.push({ x: p.x + p.facing * 10, y: p.y - 26, vx: p.facing * DAGGER_VX })
-    gs.events.push({ t: 'dagger' })
+    if (gs.orb > 0) {
+        // the blessed quiver: one heart, one charge — and three daggers in
+        // one volley. Flat and parallel: same vx, three heights, no physics
+        // change — the volley is three throws that cost one.
+        gs.orb--
+        const x = p.x + p.facing * 10
+        const vx = p.facing * DAGGER_VX
+        gs.daggers.push({ x, y: p.y - 26 - ORB_VOLLEY_DY, vx })
+        gs.daggers.push({ x, y: p.y - 26, vx })
+        gs.daggers.push({ x, y: p.y - 26 + ORB_VOLLEY_DY, vx })
+        gs.events.push({ t: 'dagger', triple: true })
+    } else {
+        gs.daggers.push({ x: p.x + p.facing * 10, y: p.y - 26, vx: p.facing * DAGGER_VX })
+        gs.events.push({ t: 'dagger' })
+    }
 }
 
 function stepDaggers(gs) {
@@ -953,6 +1065,28 @@ function stepDaggers(gs) {
         }
         if (n && n.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
             breakNiche(gs)
+            continue
+        }
+        // the gilded block answers steel too — it sits at the gallery's throw
+        // line, the iron candle's own law (room-locked)
+        if (gs.room === 1 && gs.clockBlock.alive &&
+            overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) {
+            breakClockBlock(gs)
+            continue
+        }
+        // the clock room: steel breaks the gilded candles too — the same
+        // promise as the whip's, and a dagger spent on them is a dagger gone
+        if (gs.room === 3) {
+            let spent = false
+            for (const tc of gs.clock.candles) {
+                if (tc.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
+                    breakTimeCandle(gs, tc)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            keep.push(d)
             continue
         }
         if (gs.room === 2) {
@@ -1017,10 +1151,50 @@ function breakNiche(gs) {
     gs.events.push({ t: 'niche' })
 }
 
+// The gilded block is a door, not a prize: no score for scenery — the room
+// behind it is the payout (the niche's own law). Any lash tier or a dagger
+// breaks it; the doorway it leaves is the gallery's left end.
+function breakClockBlock(gs) {
+    gs.clockBlock.alive = false
+    gs.events.push({ t: 'clockblock' })
+}
+
+// ------------------------------------------------------- the clock room ----
+// The room's three laws, one function each. A time candle pays score and buys
+// the room clock back (capped — the bar never overfills); the fifth broken
+// candle clears the room and the clock PAYS OUT (score + torch-clock, capped
+// at the run's limit); expiry seals the room and spits the keeper back to the
+// gallery with no payout. Cleared OR expired, `clock.done` seals the door —
+// the room is once per run, like the niche.
+function breakTimeCandle(gs, tc) {
+    tc.alive = false
+    gs.clock.broken++
+    gs.score += CLOCK_CANDLE_SCORE
+    gs.clock.left = Math.min(gs.clock.left + CLOCK_REFUND, CLOCK_TICKS)
+    gs.events.push({ t: 'clockcandle', x: tc.x, y: tc.y })
+    if (gs.clock.candles.every((c) => !c.alive)) clearClockRoom(gs)
+}
+
+function clearClockRoom(gs) {
+    gs.clock.done = true
+    gs.score += CLOCK_CLEAR_SCORE
+    gs.timeLeft = Math.min(gs.timeLeft + CLOCK_CLEAR_TIME, TIME_LIMIT)
+    gs.orb = ORB_VOLLEYS                    // the payout arms the quiver
+    gs.events.push({ t: 'clockclear' })
+    gs.events.push({ t: 'orb' })
+}
+
+function expireClockRoom(gs) {
+    gs.clock.done = true
+    gs.events.push({ t: 'clockexpire' })
+    startDescent(gs, 1)
+}
+
 // CONTINUE — the run is not over while a life remains to be spent. The hall
 // you died in stands between you and the end: its foe returns at full, the
-// clock resets, score, hearts and the banked glass charge are kept. The
-// other hall keeps its state (a kill you already banked stays banked).
+// clock resets, score, hearts, the banked glass charge and the blessed quiver
+// are kept. The other hall keeps its state (a kill you already banked stays
+// banked).
 // Returns false if not on the over screen — the shell guards this, the sim
 // refuses to lie.
 export function continueRun(gs) {
@@ -1030,12 +1204,14 @@ export function continueRun(gs) {
     gs.lives = LIVES
     gs.timeLeft = TIME_LIMIT
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
     if (gs.room === 2) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
+    } else if (gs.room === 3) {
+        gs.clock.left = CLOCK_TICKS
     } else {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
         if (foe.state !== 'dead') {
@@ -1080,7 +1256,7 @@ export function stateHash(gs) {
     put(gs.heart ? (gs.heart.x + (gs.heart.landed ? 1000 : 0)) : -1)
     put(gs.heart ? gs.heart.y : -1)
     put(gs.niche.alive ? 1 : 0)
-    put(gs.glass); put(gs.slowT)
+    put(gs.glass); put(gs.orb); put(gs.slowT)
     put(gs.glassdrop ? (gs.glassdrop.x + (gs.glassdrop.landed ? 1000 : 0)) : -1)
     put(gs.glassdrop ? gs.glassdrop.y : -1)
     put(gs.axes.length)
@@ -1090,6 +1266,9 @@ export function stateHash(gs) {
     put(gs.bolts.length)
     for (const bo of gs.bolts) { put(bo.x); put(bo.y) }
     put(gs.halls ? gs.halls.tick : -1)
+    put(gs.clockBlock.alive ? 1 : 0)
+    put(gs.clock.done ? 1 : 0); put(gs.clock.left); put(gs.clock.broken)
+    for (const tc of gs.clock.candles) put(tc.alive ? 1 : 0)
     put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips)
     return h >>> 0
 }

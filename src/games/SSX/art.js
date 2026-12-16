@@ -34,6 +34,11 @@ export const THEMES = {
         shadow: [150, 168, 212], edge: [70, 190, 240], rock: [42, 35, 31], rock2: [20, 17, 16],
         ice: [105, 165, 230],
         lane: [97, 117, 173],
+        // #7846: halfpipe identity — waxed transition blue (built wall, not
+        // snow hump) and the bright coping strip at the wall crest. Day snow
+        // is near-white, so both must out-counter it: a saturated packed blue
+        // and a cyan-ice edge.
+        pipeWall: [70, 110, 180], pipeCope: [140, 225, 255],
         capSnow: [252, 254, 255],
         peak: [92, 102, 132], peakSun: [225, 232, 245], peakRock: [58, 64, 96],
     },
@@ -44,6 +49,9 @@ export const THEMES = {
         shadow: [22, 28, 72], edge: [255, 60, 200], rock: [20, 14, 11], rock2: [8, 6, 5],
         ice: [88, 138, 220],
         lane: [26, 48, 92],
+        // #7846: night snow is dark, so the waxed wall rides LIGHTER than the
+        // piste (moonlit wax) and the coping is cold bright ice.
+        pipeWall: [160, 190, 250], pipeCope: [215, 235, 255],
         capSnow: [150, 160, 215],
         peak: [30, 34, 78], peakSun: [56, 62, 120], peakRock: [18, 20, 48],
     },
@@ -54,6 +62,8 @@ export const THEMES = {
         shadow: [118, 88, 158], edge: [255, 90, 60], rock: [19, 10, 8], rock2: [7, 3, 4],
         ice: [128, 148, 224],
         lane: [97, 117, 173],
+        // #7846: cool blue against the pink dusk snow — the wall reads built.
+        pipeWall: [86, 108, 186], pipeCope: [140, 220, 250],
         capSnow: [255, 238, 228],
         peak: [128, 76, 92], peakSun: [255, 200, 170], peakRock: [76, 46, 66],
     },
@@ -374,6 +384,29 @@ export function surfaceInfo(c, s, x) {
     if (chT > 0.01) {
         const lane = 0.42 * chT
         rgb = rgb.map((v, k) => v * (1 - lane) + T.lane[k] * lane)
+    }
+    // #7846: halfpipe identity — a pipe span is a BUILT feature, not a snow
+    // hump. The transitions get a waxed wall band (packed blue like a groomed
+    // halfpipe wall, strongest mid-span where the lift actually carries) and
+    // the wall crest gets a bright coping strip, so the launch lip reads as a
+    // metal/ice edge before the rider reaches it. Painted on the same surface
+    // featureLift carries (pinned by ssxterraincheck), same stroke as the
+    // crevasse walls and the express lane above.
+    for (const p of (c.pipes || [])) {
+        const i = s / DS
+        if (i < p.i0 - 1 || i > p.i1 + 1) continue
+        const t = Math.max(0, Math.min(1, (i - p.i0) / (p.i1 - p.i0)))
+        const wall = Math.max(0, Math.min(1, (a - 0.35) / 0.65))
+        const fade = 1 - smooth01((a - 1.4) / 1.2)
+        if (wall <= 0.04 || fade <= 0.04) continue
+        const span = Math.sin(Math.PI * t)
+        const waxT = 0.42 * wall * fade * (0.35 + 0.65 * span)
+        rgb = rgb.map((v, k) => v * (1 - waxT) + T.pipeWall[k] * waxT)
+        // coping: the strip where the wall crest is highest — top of the wall,
+        // mid-span — the one line a halfpipe is drawn with in every photo. Kept
+        // to a band (wall top, before the fade skirt) so it reads as an edge.
+        const copeT = smooth01((wall - 0.75) / 0.25) * smooth01((fade - 0.55) / 0.4) * smooth01((span - 0.45) / 0.55)
+        if (copeT > 0.02) rgb = rgb.map((v, k) => v * (1 - copeT) + T.pipeCope[k] * copeT)
     }
     if (lift > 0.3) rgb = rgb.map((v) => Math.min(255, v * (1 + 0.15 * smooth01((lift - 0.3) / 2))))
     else if (lift < -0.3) rgb = rgb.map((v) => v * (1 + Math.max(-0.62, lift * 0.055)))

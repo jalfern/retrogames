@@ -711,6 +711,32 @@ export const MUSIC = {
             1, 0, 2, 2, 1, 2, 1, 2,
         ],
     },
+    // ARKANOID: original 8-bit bed (composed for this build, per the law above).
+    // A-minor, four bars of an eighth-note lead over a root/octave triangle pump;
+    // the last bar climbs through E into G so the loop resolves to A. Deliberately
+    // steady — the round seam is `setMusicStep` in the title (3% faster per round,
+    // top speed on DOH), so nothing here is the tempo story; the story is the climb.
+    arkanoid: {
+        step: 0.12,
+        lead: [
+            69, 0, 69, 72, 0, 76, 0, 72,
+            69, 0, 69, 72, 0, 76, 79, 76,
+            65, 0, 65, 69, 0, 72, 0, 69,
+            67, 0, 67, 71, 0, 74, 76, 74,
+        ],
+        bass: [
+            45, 0, 45, 0, 52, 0, 45, 0,
+            45, 0, 45, 0, 52, 0, 45, 0,
+            41, 0, 41, 0, 48, 0, 41, 0,
+            43, 0, 43, 0, 50, 0, 43, 0,
+        ],
+        perc: [
+            0, 0, 2, 0, 0, 0, 2, 0,
+            0, 0, 2, 0, 0, 0, 2, 0,
+            0, 0, 2, 0, 0, 0, 2, 0,
+            0, 0, 2, 0, 0, 0, 2, 2,
+        ],
+    },
 }
 
 class AudioController {
@@ -1171,6 +1197,11 @@ class AudioController {
         } catch { /* already stopped */ }
     }
 
+    // #7846: liveness checks for the beds. stopMusic() (and the fanfare/
+    // death stingers that call it) stops the wind bed — a title that runs a
+    // music track beside a wind bed needs to notice and re-assert it.
+    hasNoiseBed() { return !!this._noise }
+
     // ---- persistent wind-rush bed (#3300 item 3) ----
     // The loop-noise bed's sibling for AIR rather than rain: a glider is
     // motorless, but absolute silence reads as a dead mixer, not as honesty.
@@ -1217,6 +1248,8 @@ class AudioController {
             setTimeout(() => { try { src.disconnect(); lp.disconnect(); gain.disconnect() } catch { /* already gone */ } }, 1000)
         } catch { /* already stopped */ }
     }
+
+    hasWindBed() { return !!this._wind }
 
     // ---- music engine (lookahead scheduler) ----
     _note(freq, t, dur, type = 'square', vol = 0.5, vib = null) {
@@ -1341,6 +1374,16 @@ class AudioController {
 
     // ---- verification hooks ----
     _musicState() { return { playing: !!(this.music && this.music.playing), track: this.music && this.music.track, step: this.music && this.music.step, stepDur: this.music && this.music.playing ? this.music.stepDur : null, ctx: this.ctx && this.ctx.state, level: this.musicScale, vib: this.music ? this.music.vibrato : null } }
+    // #7846 round-5: the loop beds' live state — wind and carve noise are
+    // continuous voices now, so a check can prove they start with the run
+    // and stop with pause/finish instead of trusting burst scheduling.
+    _loopState() {
+        const gv = (n) => (n ? n.gain.gain.value : null)
+        return {
+            wind: this._wind ? { gain: gv(this._wind), cut: this._wind.lp.frequency.value } : null,
+            noise: this._noise ? { gain: gv(this._noise), cut: this._noise.lp.frequency.value } : null,
+        }
+    }
     // #3052 MIX measurement: the bus spectrum at finer resolution than the peak
     // tap's 256-point grid (a second, lazily-built analyser on musicGain — a
     // tap has no side effect on the signal, so no game's sound moves; built only

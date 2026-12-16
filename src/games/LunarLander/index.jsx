@@ -22,7 +22,7 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog }
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { policyProbs, mulberry32, sampleAction, obsFrom, actionVector, ACTION_VECS,
     HEAT_XS, HEAT_VXS, HEAT_EPISODES } from './policy.js'
-import { makeStars, makeCam, drawStars, drawTerrain, drawLander, drawOrbiter } from './art.js'
+import { makeStars, makeCam, drawStars, drawTerrain, drawLander, drawOrbiter, drawGlyphText, glyphWidth } from './art.js'
 
 const SIM_MS = 1000 / 60
 const REPLAY_PATH = 'replays/lander-ppo.json'
@@ -395,8 +395,10 @@ const LunarLanderGame = () => {
             // title owns the band — the live SCORE/LEM readouts of a demo nobody
             // steers stay home in play mode, where the real score lives.
             if (screenRef.current !== 'attract') {
-                text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, W / 2, 14, 10, '#e9f7ff', 2)
-                text(`×${gs.mult}  LEM ${gs.cycle}/${TARGET_CYCLES}`, W / 2, 28, 8, '#8fa3d8')
+                // #7902 — beam glyphs, not system type: the cabinet drew its
+                // numerals with the same beam as the terrain, and so do we
+                drawGlyphText(ctx, `SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, W / 2, 5, 10, '#e9f7ff', 2, 'center')
+                drawGlyphText(ctx, `×${gs.mult}  LEM ${gs.cycle}/${TARGET_CYCLES}`, W / 2, 19, 8, '#8fa3d8', 0, 'center')
             }
             // #3566 — the landing gauges ride the centred banner, not the corners:
             // the FEEDBACK/PADS chrome covers the corner zones at every viewport,
@@ -415,12 +417,11 @@ const LunarLanderGame = () => {
                     [`HORIZ ${hz > 0 ? 'R' : hz < 0 ? 'L' : '-'} ${Math.abs(hz)}`, Math.abs(hz) > CFG.softHoriz ? '#ff5d5d' : '#8fff9f'],
                 ]
                 const gap = 14
-                ctx.font = 'bold 9px monospace'
-                const tw = tokens.reduce((a, [s]) => a + ctx.measureText(s).width, 0)
+                const tw = tokens.reduce((a, [s]) => a + glyphWidth(s, 9), 0)
                 let x = (W - (tw + gap * (tokens.length - 1))) / 2
                 for (const [s, col] of tokens) {
-                    text(s, x, 46, 9, col, 0, 'left')
-                    x += ctx.measureText(s).width + gap
+                    drawGlyphText(ctx, s, x, 38, 9, col, 0, 'left')
+                    x += glyphWidth(s, 9) + gap
                 }
             }
             for (let i = 0; i < gs.landers; i++) {

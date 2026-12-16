@@ -300,6 +300,13 @@ void main(){
     // animated from waterTime in draw(), cleared per screen in disposeScreen.
     const foamStrips = []
     const glintStrips = []
+    // #7844 pond-life pass: per-tile water clones (each crests on its own
+    // phase, so the surface never slides as one slab), the gliding sun sheen,
+    // and the live pond bbox (frame pixels, for the harness) — all cleared
+    // per screen in disposeScreen. Render-only: the sim never sees these.
+    const waterTiles = []
+    let sheen = null
+    let waterBoxLive = null
     // #7752 snowline: falling flakes on snow screens — wrapped fall + sway in
     // draw(), spawned per screen in buildScreen, cleared in disposeScreen.
     const snowStrips = []
@@ -501,6 +508,9 @@ void main(){
         // #7754 pond pass: track the water's bounding box so the glints below
         // can drift inside the pond instead of wandering the whole screen.
         let waterBox = null
+        // #7844: per-tile crest phases from a per-screen seeded stream (never
+        // the global rnd() — the sim's seeded sequence stays untouched).
+        const rndW = lcg(seedOf(id + ':water'))
         for (let y = 0; y < SH; y++) {
             for (let x = 0; x < SW; x++) {
                 const ch = tileAt(s, x, y)
@@ -511,8 +521,23 @@ void main(){
                 const m = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: tex }))
                 m.position.set(FX(x * TS + 8), y * TS + 8, z0)
                 m.receiveShadow = !lite
-                if (ch === '~') m.material.color.set('#9fc8e8')
+                // #7844: a paler tint — under the diorama's dim light the old
+                // '#9fc8e8' multiplied down to a dark-teal slab; water should
+                // read as water even at chase distance.
+                if (ch === '~') m.material.color.set('#c6e4f5')
                 if (ch === '~') {
+                    // #7844 pond-life pass: each water tile wears its own clone
+                    // of the water texture with a seeded phase, so draw() drifts
+                    // the crests out of lockstep — the surface stops reading as
+                    // one sliding slab. Repeat wrap so the offset tiles cleanly.
+                    const wt0 = T('water')
+                    if (wt0) {
+                        const cl = wt0.clone()
+                        cl.wrapS = cl.wrapT = THREE.RepeatWrapping
+                        cl.needsUpdate = true
+                        m.material.map = cl
+                        waterTiles.push({ tex: cl, ph: rndW() * Math.PI * 2 })
+                    }
                     // #7754 pond pass: foam hugs every water/land boundary — a
                     // thin overlay strip on the shore side of each wet edge,
                     // phased per edge so the bands never pulse in lockstep.
@@ -606,15 +631,39 @@ void main(){
                 }
             }
         }
+        // #7844 pond-life pass: the live bbox leaves buildScreen for the
+        // harness (water() projects it to frame pixels) and the sheen below.
+        waterBoxLive = waterBox
+        // #7844 pond-life pass: the sun sheen — one wide, soft glare that
+        // glides over the pond in draw(), the moving highlight the still pond
+        // was missing. Sized to stay inside the bbox even at the glide's
+        // extremes (the pond is small; a wider band would glow the shore).
+        if (waterBox && T('sheen')) {
+            const gwS = waterBox.x1 - waterBox.x0, ghS = waterBox.y1 - waterBox.y0
+            // plane aspect matches the blob's footprint in the texture (60x20
+            // of 64x64) so the glare lands ~26x9 world units — a band, not a ball
+            const sm = new THREE.Mesh(new THREE.PlaneGeometry(gwS * 0.58, ghS * 0.9),
+                new THREE.MeshBasicMaterial({ map: T('sheen'), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending }))
+            sm.position.set(FX((waterBox.x0 + waterBox.x1) / 2), (waterBox.y0 + waterBox.y1) / 2, -0.42)
+            sm.rotation.z = -0.12 // a hair of tilt: organic, but the band still reads horizontal
+            screenGroup.add(sm)
+            // own seeded stream: where in the sweep each screen's glare starts,
+            // identical on re-entry, and never touching the ':water'/':glints'
+            // sequences above or below.
+            const rndS = lcg(seedOf(id + ':sheen'))
+            sheen = { mesh: sm, cx: FX((waterBox.x0 + waterBox.x1) / 2), cy: (waterBox.y0 + waterBox.y1) / 2, gw: gwS, gh: ghS, ph: rndS() }
+        }
         // #7754 pond pass: sun glints — a few soft dashes drifting over the
         // water's bbox, each with its own wander speed and a sine opacity
         // envelope, so the pond shimmers instead of sitting as a flat slab.
         // Seeded per screen (lcg over the screen id): identical every re-entry.
+        // #7844: wider dashes on a higher floor — at chase distance the old
+        // 5-13u slivers at opacity 0 half the time vanished into the tile.
         if (waterBox && T('glint')) {
             const rndG = lcg(seedOf(id + ':glints'))
             const gw = waterBox.x1 - waterBox.x0, gh = waterBox.y1 - waterBox.y0
-            for (let i = 0; i < 7; i++) {
-                const gm = new THREE.Mesh(new THREE.PlaneGeometry(5 + rndG() * 8, 1.6),
+            for (let i = 0; i < 9; i++) {
+                const gm = new THREE.Mesh(new THREE.PlaneGeometry(8 + rndG() * 10, 2.4),
                     new THREE.MeshBasicMaterial({ map: T('glint'), transparent: true, depthWrite: false, opacity: 0 }))
                 const gx = waterBox.x0 + rndG() * gw
                 const gy = waterBox.y0 + rndG() * gh
@@ -772,6 +821,9 @@ void main(){
         grassTiles.length = 0
         foamStrips.length = 0
         glintStrips.length = 0
+        waterTiles.length = 0
+        sheen = null
+        waterBoxLive = null
         snowStrips.length = 0
         braziers.length = 0
         vents.length = 0
@@ -1237,9 +1289,31 @@ void main(){
 
     function draw() {
         if (!TEX) return
-        waterTime += 0.01
-        const wt = texCache.get('water')
-        if (wt) { wt.offset.x = Math.sin(waterTime) * 0.06; wt.offset.y = waterTime * 0.05 }
+        // wall-clock seconds, not per-frame: on a slow (software-rendered) box
+        // a per-frame tick runs the whole pond in slow motion and the motion
+        // gates sample a nearly static surface. Bounded sines/offsets below,
+        // so a large base value is safe.
+        waterTime = performance.now() / 1000
+        // #7844 pond-life pass: every water tile drifts on its own seeded
+        // phase — the crest rows no longer slide as one slab — and the sun
+        // sheen glides over the top of the pond. Render clock, so it survives
+        // ?lite=1 like the foam and glints below.
+        for (const wtile of waterTiles) {
+            wtile.tex.offset.x = Math.sin(waterTime * 0.7 + wtile.ph) * 0.09
+            wtile.tex.offset.y = waterTime * 0.05 + wtile.ph * 0.2
+        }
+        if (sheen) {
+            // Linear sweep, not a sine: a sine lingers at its extremes, so a
+            // short sample window can catch the band parked. Constant speed
+            // means any two samples see motion; the wrap hides in the edge
+            // fade below (opacity reaches 0 exactly at the wrap point).
+            const u = ((waterTime * 0.2 + sheen.ph) % 1 + 1) % 1
+            const edgeX = Math.abs(u - 0.5) * 2
+            sheen.mesh.position.x = sheen.cx + (u - 0.5) * sheen.gw * 0.42
+            sheen.mesh.position.y = sheen.cy + Math.cos(waterTime * 0.23) * sheen.gh * 0.16
+            const edge = edgeX <= 0.8 ? 1 : Math.max(0, 1 - (edgeX - 0.8) * 5)
+            sheen.mesh.material.opacity = Math.max(0, (0.32 + 0.16 * Math.sin(waterTime * 0.47 + 1.3)) * edge)
+        }
         // #7754 pond pass: the foam bands breathe and the glints drift and
         // shimmer off waterTime — driven here (not in the wind pass) so the
         // motion survives ?lite=1, which returns below.
@@ -1248,7 +1322,9 @@ void main(){
             gp.mesh.position.x = FX(gp.x + Math.sin(waterTime * gp.sp + gp.ph) * gp.amp)
             gp.mesh.position.y = gp.y + Math.cos(waterTime * gp.sp * 0.6 + gp.ph) * 2
             const env = Math.sin(waterTime * 1.3 + gp.ph2)
-            gp.mesh.material.opacity = env > 0 ? env * env * 0.85 : 0
+            // #7844: a small floor while the envelope is up — with nine wider
+            // dashes some shimmer is always on the water, never all-dark
+            gp.mesh.material.opacity = env > 0 ? 0.15 + env * env * 0.75 : 0
         }
         // #7752 snowline: flakes fall on a wrapped column (waterTime is in
         // seconds; the ×6 scale turns the 2.5–6.0 design fall into a calm
@@ -1319,6 +1395,34 @@ void main(){
             samples, lite, gl2,
         }),
         get camera() { return camera },
+        // #7844 pond-life probe: per-tile crest phases (distinct values = the
+        // surface is not one slab), the sheen's glide position and opacity
+        // (the moving highlight), and the pond bbox in frame pixels — the
+        // harness samples that box to prove the water reads at play distance.
+        // Render state only; the sim, solver and bot never see it.
+        water: () => {
+            let box = null
+            if (waterBoxLive) {
+                const b = waterBoxLive
+                let px0 = 1e9, px1 = -1e9, py0 = 1e9, py1 = -1e9
+                for (const [wx, wy] of [[FX(b.x0), b.y0], [FX(b.x1), b.y0], [FX(b.x0), b.y1], [FX(b.x1), b.y1]]) {
+                    const v = new THREE.Vector3(wx, wy, 0).project(camera)
+                    px0 = Math.min(px0, v.x); px1 = Math.max(px1, v.x)
+                    py0 = Math.min(py0, v.y); py1 = Math.max(py1, v.y)
+                }
+                box = {
+                    x: Math.max(0, Math.round((px0 + 1) / 2 * bufW)), y: Math.max(0, Math.round((1 - py1) / 2 * bufH)),
+                    w: Math.round((px1 - px0) / 2 * bufW), h: Math.round((py1 - py0) / 2 * bufH),
+                }
+            }
+            return {
+                tiles: waterTiles.length,
+                ph: waterTiles.slice(0, 8).map(w => +w.ph.toFixed(3)),
+                sheenX: sheen ? +sheen.mesh.position.x.toFixed(2) : null,
+                sheenOp: sheen ? +sheen.mesh.material.opacity.toFixed(3) : null,
+                box,
+            }
+        },
         foliage: () => ({
             trees: canopies.length, bushes: bushes.length, grass: grassTiles.length,
             // #7754 pond pass: shore-foam strips and sun glints on water screens
