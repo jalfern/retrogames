@@ -4052,6 +4052,11 @@ const browser = await launch()
     // every frame, locked or not). The wall-clock form of this law flaked
     // late in the leg on software Chrome (the #2934 comment says so); the
     // ember no longer is the one that throttles.
+    // The glyph also flickers — '#ff7030' one window of four ticks,
+    // '#7c2810' the next ((gs.tick >> 2) % 2, art.js) — and a locked loop
+    // freezes the tick mid-window, so the law walks the flicker: poll, step
+    // one window, poll again. Two polls catch a bright phase at most; the
+    // hotAnn budget (~60 ticks) is the cap, and the mute law steps the rest.
     await page.evaluate(() => window.__game.reset(5))
     await page.waitForTimeout(200)
     await page.evaluate(() => {
@@ -4061,18 +4066,25 @@ const browser = await launch()
     })
     let emberPx = 0
     try {
-        await page.waitForFunction(() => {
-            if (window.__rTest.probe().p1hot !== 1) return false
-            window.__emberPx = 0
-            const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
-            if (!cv) return false
-            const d = cv.getContext('2d').getImageData(120, 8, 18, 7).data
-            let n = 0
-            for (let i = 0; i < d.length; i += 4) if (d[i] > 190 && d[i + 1] > 60 && d[i + 1] < 190 && d[i + 2] < 90) n++
-            window.__emberPx = n
-            return n >= 10
-        }, { timeout: 4000 })
-        emberPx = await page.evaluate(() => window.__emberPx)
+        for (let i = 0; i < 16 && emberPx < 10; i++) {
+            const ann = await page.evaluate(() => window.__rTest.probe().p1ann)
+            if (ann <= 0) break // the voice ran out before a bright window
+            try {
+                await page.waitForFunction(() => {
+                    if (window.__rTest.probe().p1hot !== 1) return false
+                    window.__emberPx = 0
+                    const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
+                    if (!cv) return false
+                    const d = cv.getContext('2d').getImageData(120, 8, 18, 7).data
+                    let n = 0
+                    for (let i = 0; i < d.length; i += 4) if (d[i] > 190 && d[i + 1] > 60 && d[i + 1] < 190 && d[i + 2] < 90) n++
+                    window.__emberPx = n
+                    return n >= 10
+                }, { timeout: 750 })
+                emberPx = await page.evaluate(() => window.__emberPx)
+            } catch {}
+            await page.evaluate(() => window.__game.step({}, 4)) // flip the flicker window
+        }
     } catch {}
     r.check('#2906 the ember voice burns on canvas: HOT appears by the score at ignition', emberPx >= 10, `ember px=${emberPx}`)
     await page.evaluate(() => window.__game.step({}, 80)) // hotAnn is ~60 ticks — the voice runs out
