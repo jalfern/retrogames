@@ -743,6 +743,13 @@ export default function CometDriftHD() {
         let shake = 0
         // #1690: LINK chain callout state (set from the sim's link event)
         let linkAt = -99; let linkN = 0
+        // #7914 item 1: best-lap delta read state. paceBase re-bases whenever
+        // the odometer crosses a new lap (P.lapStart changes at GO and at every
+        // banked lap) or runs backwards (a fresh race swapped in under us, e.g.
+        // a later cup leg) — so the delta is always "this lap so far vs the
+        // best pace projected to the same fraction of the lap".
+        let paceLapStart = -1; let paceBase = 0
+        let bestFlashAt = -99
         let fovK = 0
         let crestK = 0
         let dipK = 0
@@ -1225,11 +1232,14 @@ export default function CometDriftHD() {
             hctx.arcTo(x, y, x + w, y, r)
             hctx.closePath()
         }
-        const panel = (x, y, w, h) => {
+        const panel = (x, y, w, h, stroke) => {
             round(x, y, w, h, 6 * hs())
             hctx.fillStyle = 'rgba(10,16,26,0.62)'
             hctx.fill()
-            hctx.strokeStyle = 'rgba(80,200,230,0.4)'
+            // #7914 item 1: optional stroke override (the lap plate tints while
+            // the driver is ahead of best pace); every other panel keeps the
+            // stock cyan.
+            hctx.strokeStyle = stroke || 'rgba(80,200,230,0.4)'
             hctx.lineWidth = 1
             hctx.stroke()
         }
@@ -1340,12 +1350,45 @@ export default function CometDriftHD() {
                 hctx.fillText(`CUP ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}`, Math.round(6 * u), Math.round(TOP + 81 * u))
             }
             // LAP centre
-            panel(Math.round((W - 92 * u) / 2), TOP + 2 * u, Math.round(92 * u), Math.round(28 * u))
+            // #7914 item 1: live best-lap delta — a signed read against the
+            // player's best pace projected to the current fraction of the lap,
+            // drawn under the plate. F1 convention: ahead of best pace reads
+            // negative (time banked) and tints the plate green; behind is a red
+            // '+'. Neutral grey within ±3 ticks so the sign never flickers on
+            // jitter. No arrow glyphs — canvas monospace tofu risk; the sign
+            // carries it. When no best exists yet the read is a faint placeholder.
+            const racing = st.screen !== 'attract' && g.phase === 'race' && !g.end
+            let delta = null
+            if (racing && st.best > 0) {
+                if (P.lapStart !== paceLapStart || P.sUnwrap < paceBase) { paceLapStart = P.lapStart; paceBase = P.sUnwrap }
+                const frac = Math.max(0, Math.min(1.04, (P.sUnwrap - paceBase) / T.len))
+                delta = (g.tick - P.lapStart) - st.best * frac
+            }
+            const beat = g.tick - bestFlashAt < 45
+            const lapStroke = beat ? ((g.tick >> 2) % 2 === 0 ? '#ffffff' : '#48f090')
+                : delta !== null && delta < -3 ? 'rgba(72,240,144,0.55)' : undefined
+            panel(Math.round((W - 92 * u) / 2), TOP + 2 * u, Math.round(92 * u), Math.round(28 * u), lapStroke)
             hctx.textAlign = 'center'
             hctx.fillStyle = '#78a0c0'; hctx.font = fu(8)
             hctx.fillText('LAP', Math.round(W / 2), Math.round(TOP + 11 * u))
             hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11)
             hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(TOP + 25 * u))
+            if (racing) {
+                hctx.font = fu(8)
+                if (!st.best) {
+                    hctx.fillStyle = 'rgba(120,160,200,0.45)'
+                    hctx.fillText('BEST --:--.--', Math.round(W / 2), Math.round(TOP + 41 * u))
+                } else {
+                    const col = delta < -3 ? '#48f090' : delta > 3 ? '#f87050' : '#90a8c0'
+                    const a = `BEST ${fmtTime(st.best)} `
+                    const b = `${delta < 0 ? '-' : '+'}${(Math.abs(delta) / 60).toFixed(2)}`
+                    const wa = hctx.measureText(a).width; const wb = hctx.measureText(b).width
+                    const x0 = Math.round(W / 2 - (wa + wb) / 2)
+                    hctx.textAlign = 'left'
+                    hctx.fillStyle = '#78a0c0'; hctx.fillText(a, x0, Math.round(TOP + 41 * u))
+                    hctx.fillStyle = col; hctx.fillText(b, x0 + wa, Math.round(TOP + 41 * u))
+                }
+            }
             hctx.textAlign = 'left'
             // minimap right — #7910: docked below the WATCH pill's band, and
             // the drawn rect IS the contract rect (hudRects.mini), so the
@@ -1686,6 +1729,10 @@ export default function CometDriftHD() {
                 for (const ev of evs) {
                     if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60) {
                         if (!st.best || ev.t < st.best) {
+                            // #7914 item 1: pulse the lap plate when the record
+                            // falls — only when a previous best existed (the
+                            // first banked lap sets the mark, it doesn't beat it).
+                            if (st.best) bestFlashAt = g.tick
                             st.best = ev.t
                             try { localStorage.setItem(BEST_KEY, String(ev.t)) } catch { /* private mode */ }
                         }
@@ -1862,6 +1909,9 @@ export default function CometDriftHD() {
             prevPlace = g.karts[0].place
             camA = g.karts[0].a
             camLift = 0
+            // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
+            // pulse hanging over the new lap plate)
+            paceLapStart = -1; paceBase = 0; bestFlashAt = -99
             sparks.clear(); dust.clear(); streaks.clear()
             selPress.dir = dir
             selPress.t = performance.now()
@@ -1897,6 +1947,9 @@ export default function CometDriftHD() {
             prevPlace = g.karts[0].place
             camA = g.karts[0].a
             camLift = 0
+            // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
+            // pulse hanging over the new lap plate)
+            paceLapStart = -1; paceBase = 0; bestFlashAt = -99
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(screen === 'race')
         }
@@ -1931,6 +1984,9 @@ export default function CometDriftHD() {
             prevPlace = g.karts[0].place
             camA = g.karts[0].a
             camLift = 0
+            // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
+            // pulse hanging over the new lap plate)
+            paceLapStart = -1; paceBase = 0; bestFlashAt = -99
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(true)
             audioController.playSweep(300, 700, 0.12, 'square', 0.07)
@@ -2203,6 +2259,7 @@ export default function CometDriftHD() {
                 prevPlace = g.karts[0].place
                 camA = g.karts[0].a
                 camLift = 0
+                paceLapStart = -1; paceBase = 0; bestFlashAt = -99 // #7914 item 1
                 sparks.clear(); dust.clear(); streaks.clear()
                 // the desert remembers the session: a re-race keeps the scars
                 // (they keep decaying); only a course swap rebuilds the field.
