@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime } from '../src/games/SSX/sim.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -572,6 +572,24 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     g.riders[1].s = finishS + 1
     step(g, {})
     ok('#7764 a classified rider crossing late does not double-book', g.standings[1] === booked)
+}
+{ // #7989: the summary reads tournament totals — the books survive the
+    // loadHeat rider rebuild, and every heat banks a place (finished or DNF)
+    const g = makeGame('race', 3); run(g, 181)
+    g.riders[0].tricksLanded = 4
+    g.riders[0].crashes = 1
+    loadHeat(g, 1)
+    ok('#7989 loadHeat banks the leaving heat\u2019s books into the totals', g.totTricks === 4 && g.totCrashes === 1)
+    ok('#7989 the new heat starts with fresh books', g.riders[0].tricksLanded === 0 && g.riders[0].crashes === 0)
+    autopilot(g)
+    ok('#7989 the final heat\u2019s books bank at endHeatEnd', g.totTricks >= 4 && g.totCrashes >= 1)
+    ok('#7989 every heat banks a place for the summary, finished or classified',
+        g.heatPlaces.length === HEATS && g.heatPlaces.every((pl) => pl >= 1 && pl <= 6))
+    const s = makeGame('showoff'); run(s, 181)
+    s.riders[0].tricksLanded = 3
+    s.showoffLeft = 0.01
+    step(s, {})
+    ok('#7989 showoff totals are the session books', s.end !== null && s.totTricks === 3 && s.totCrashes === 0)
 }
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {

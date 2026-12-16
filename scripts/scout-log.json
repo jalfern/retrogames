@@ -30,9 +30,9 @@
     "note": "scout (SCOUT GRIND CITY, #7294): attract + a full desktop run + a phone run against THPS (PS1999) and docs/ART.md; 3 player-visible gaps written — the park's edge was unframed (the ±48 clamp invisible, dead margin to the ring road; top gap built + shipped same session, #7407: curb ring + sidewalk + paint line, grindcheck byte-identical), the phone HUD truncates and the watermark sits behind the buttons, the skater reads blocky at chase distance. Slot d scouted earlier the same day and shipped the cold-attract black (#7402); their phone-HUD collisions (coach pill under PUMP, PAD·STICK into SPECIAL) stand with mine in the README."
   },
   "SSX": {
-    "last": "2026-12-15T15:33:24Z",
-    "found": 2,
-    "note": "scout (SCOUT SSX, #7294 ladder): attract, full desktop tournament, showoff, phone portrait+landscape legs against SSX (2000) and ART.md; 2 player-visible bullets — the AI field can never finish a heat so five riders score zero all tournament and THE FIELD TOOK IT is unreachable (top gap, built + shipped same session, #7764: DNFs classified by progress at the ride-out line), phone-portrait pad cluster sits over the rider/action corridor (readability, unfiled — layout design pass). Manual ollie+grab and attract liveness verified working; the trick-HUD 'AIR' vs 'INDY AIR' one-frame probe discrepancy was unverified and is dropped."
+    "last": "2026-12-16T07:10:00Z",
+    "found": 4,
+    "note": "scout (SCOUT SSX, #7294 round 2, slot d): attract + desktop legs (race, air trick, showoff, finish interlude) + phone portrait (stand, play, pad) + phone landscape leg against SSX (2000) and ART.md; 4 player-visible bullets — no FREERIDE mode (top gap, filed #7990; lane d's build yielded back, freeride re-derives from #7990's handoff comment), no rider select with statistics and classes, no warmup stage, and the phone-landscape trick meter runs across the rider corridor. The tree also carried a foreign uncommitted slot-a scout section (3 bullets: tournament summary reads the last heat, P0/6 countdown chip, SHOWOFF under-advertised) — preserved in the README; its top bullet (#7989, tournament totals) ships with slot a's build. Prior scout 2026-12-15T15:33Z found 2 (field DNFs shipped #7764; portrait pad cluster shipped #7778)."
   },
   "Myst": {
     "last": "2026-12-15T21:05:00Z",

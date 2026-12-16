@@ -637,6 +637,72 @@ goes red; restore → 257 green.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #7294 round 2 (forge slot d, 2026-12-16) — played session: attract,
+desktop legs (race, air trick, showoff, finish interlude), phone portrait
+(stand, play, pad) + phone landscape leg, against SSX (2000, EA Canada) and
+the docs/ART.md bar
+
+- **There is no FREERIDE — no way to practise or explore a mountain.** The
+  original offered three ways onto a course: race it, enter the trick
+  competition, or "practising or exploring courses in freeride mode" (SSX
+  (2000), manual p. 21). This ride offers two: RACE (the three-heat
+  tournament) and SHOWOFF (90 s against the house bank). A player who wants
+  to learn a line, try a trick chain or just ride has no mode that is not a
+  scored event — every run is either the tournament or a clock. Top gap of
+  this scout: filed #7990 (lane d's build yielded back mid-session; freeride
+  re-derives from #7990's handoff comment).
+- **No rider select — the player is locked to one rider.** The original's
+  character select offered eight riders (four at the start, four earned with
+  World Circuit gold medals) across three classes (Freestyle / BX / Alpine),
+  each with own statistics and boarding style. Here the six seats are CPU
+  pace caps only and the player's rider is fixed: no choice, no statistics,
+  no class, no unlocks.
+- **No warmup — the first run starts untaught.** The original opened on a
+  Warmup stage where an instructor rider walked the controls before the
+  circuit. Here a new player drops straight into heat 1/3; the trick book
+  lives behind pause and the title's controls list is the only onboarding.
+- **Phone landscape: the trick meter bar runs across the rider's corridor.**
+  At 844×390 the chase cam puts the rider low-centre, exactly where the
+  DOM trick-meter bar and its `TRICK METER · FULL ARMS OVER` caption sit
+  bottom-centre — the bar cuts through the rider and the field around them
+  all run. Portrait clears it (#7778 moved the meter above the pad band);
+  landscape keeps the meter at bottom-centre over the action.
+
+### Scout (forge slot a, 2026-12-16) — played session: attract, full desktop
+tournament, showoff leg, phone portrait + landscape legs, against SSX (2000)
+and the docs/ART.md bar
+
+- **The tournament summary counts only the last heat.** The end screen's
+  `tricks banked: N · bails: N · best finish PN` line reads as the tournament
+  tally, but `loadHeat` rebuilds every rider per heat (`tricksLanded`/`crashes`
+  reset to 0) and the summary reads the player's LAST-heat counters. Verified
+  in play: bank INDY AIR +181 in heat 1, win the tournament — the summary still
+  prints `tricks banked: 0 · bails: 0`. And `best finish` reads `p.place` at
+  the end (the final heat's place), not the best place across the heats — the
+  EACH HEAT row right below it (#7588) can show `P3 · P1` while the line above
+  claims a different single number. The standings table is right; this one line
+  contradicts it. **CLOSED by #7989**: the sim keeps tournament books (`totTricks`,
+  `totCrashes`, `heatPlaces`) that `loadHeat` and `endHeatEnd` bank as each
+  heat's riders are rebuilt (or the tournament ends), so the summary now reads
+  the whole tournament's tricks and bails plus `best finish` = the best place
+  across `heatPlaces` — the number the EACH HEAT row already showed. `ssxcheck`
+  gates the banking (books survive the rebuild, every heat banks a place
+  finished or DNF, showoff totals are the session books).
+- **The rank chip reads `P0/6` during the countdown.** `place: 0` until the
+  sim computes live places, and the rAF loop overwrites the static `P1/6`
+  markup on the first frame — for the ~3 s countdown the HUD shows a place that
+  does not exist (both desktop and phone legs).
+- **SHOWOFF is barely advertised.** The pulsing attract prompt is `PRESS ANY
+  KEY OR TAP`, which always starts RACE; `PRESS 2 FOR SHOWOFF` lives only as
+  one rotating attract message, so most players never see mode 2 exist. The
+  original SSX gave Tricky mode equal billing in its mode select.
+
+Verified working, dropped: the sparkle dots above the horizon are the #685
+sun-glitter layer (art, not an artifact); `Digit2` on attract does start
+showoff (discoverability, not function); grab latches on HOLD in air
+(`INDY AIR` +179 confirmed — the earlier "grabs never latch" reading was a
+10 ms tap driver artifact); the heat clock sweeps correctly in-run.
+
 ### Scout (forge slot a, 2026-12-15) — played session: attract, full desktop
 tournament, showoff, phone portrait + landscape legs, against SSX (2000) and
 the docs/ART.md bar

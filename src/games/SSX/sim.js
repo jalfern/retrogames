@@ -162,6 +162,10 @@ export function makeGame(mode = 'race', seed = 0) {
         phase: 'count', count: 180, runT: 0, heatT: 0,
         riders: Array.from({ length: 6 }, (_, i) => newRider(i, i === 0, mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1))),
         heatResults: [], standings: [0, 0, 0, 0, 0, 0],
+        // #7989: tournament totals — loadHeat rebuilds the riders per heat
+        // (tricksLanded/crashes reset to 0), so the end summary reads these
+        // accumulated books instead of the final heat's leftovers.
+        totTricks: 0, totCrashes: 0, heatPlaces: [],
         end: null, why: '', place: 0,
         showoffLeft: mode === 'showoff' ? CFG.showoffTime : 0,
         lastHeatPlace: 0, flash: {},
@@ -172,6 +176,12 @@ export function makeGame(mode = 'race', seed = 0) {
 }
 
 export function loadHeat(g, heat) {
+    // #7989: bank the heat being left before the riders are rebuilt — its
+    // tricks/crashes books are final (the player is not stepped in heatEnd),
+    // and a DNF'd heat still banks its classified place for the summary.
+    g.totTricks += g.riders[0].tricksLanded
+    g.totCrashes += g.riders[0].crashes
+    if (g.lastHeatPlace) g.heatPlaces[g.heat] ??= g.lastHeatPlace
     g.heat = heat
     g.course = buildCourse(tournament(g.seed)[heat])
     g.phase = 'count'; g.count = 180; g.heatT = 0
@@ -672,6 +682,9 @@ export function step(g, inp = {}) {
     if (g.mode === 'showoff') {
         g.showoffLeft -= 1 / 60
         if (g.showoffLeft <= 0) {
+            // #7989: showoff is one 90 s session — its books are the totals.
+            g.totTricks = p.tricksLanded
+            g.totCrashes = p.crashes
             g.end = p.score >= CFG.showoffTarget ? 'win' : 'time'
             g.why = g.end === 'win' ? `SHOWOFF CLEARED — ${p.score} pts beats the house ${CFG.showoffTarget}` : `THE CLOCK KEEPS IT — ${p.score}/${CFG.showoffTarget} pts`
             push(g, { type: g.end, score: p.score, target: CFG.showoffTarget })
@@ -683,8 +696,13 @@ export function step(g, inp = {}) {
 }
 
 function endHeatEnd(g) {
-    g.heatResults.push({ heat: g.heat, place: g.lastHeatPlace })
+    // #7989: the final heat's books are never loaded out — bank them here so
+    // the summary reads the tournament, and the DNF place like loadHeat does.
     const p = g.riders[0]
+    g.totTricks += p.tricksLanded
+    g.totCrashes += p.crashes
+    if (g.lastHeatPlace) g.heatPlaces[g.heat] ??= g.lastHeatPlace
+    g.heatResults.push({ heat: g.heat, place: g.lastHeatPlace })
     const best = Math.max(...g.standings.filter((_, i) => i !== 0))
     g.place = 1 + g.standings.filter((v, i) => i !== 0 && v > g.standings[0]).length
     g.end = g.standings[0] >= best && g.standings[0] > 0 ? 'win' : 'lose'
