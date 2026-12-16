@@ -19,6 +19,7 @@
 //     lane: e
 //     quality: tricks-and-combos
 //     area: rails-and-grinding
+//     run: rail            <- optional (#7995): the run that shows the change
 //     -->
 //   The area is the code-area key: no two OPEN slices of a squad may name the
 //   same area, and no lane may hold two open slices — the filing engine
@@ -87,8 +88,9 @@ export function parseSliceMeta(body) {
     return meta;
 }
 
-export function renderSliceMeta({ lane, quality, area }) {
-    return `<!-- squad-slice\nlane: ${lane}\nquality: ${quality}\narea: ${area}\n-->`;
+export function renderSliceMeta({ lane, quality, area, run = '' }) {
+    const runLine = run ? `\nrun: ${run}` : '';
+    return `<!-- squad-slice\nlane: ${lane}\nquality: ${quality}\narea: ${area}${runLine}\n-->`;
 }
 
 export function sliceMetaErrors(meta) {
@@ -98,6 +100,14 @@ export function sliceMetaErrors(meta) {
     if (!meta.quality) errs.push('meta: quality missing');
     else if (!normalizeQuality(meta.quality)) errs.push(`meta: quality "${meta.quality}" is not a rubric quality (${Object.keys(QUALITIES).join(', ')}) or breadth`);
     if (!meta.area) errs.push('meta: area missing');
+    // #7995: the optional `run:` line names the run that shows the slice's
+    // change — the judge composes its sheets from that run alone, and a slice
+    // naming no run is judged at low. Shape is checked here, membership never:
+    // the set grows when a PR adds a pad stream to the recorder's RUNS.
+    if (meta.run !== undefined) {
+        if (!String(meta.run).trim()) errs.push('meta: run: is empty — name the run that shows the change (flat, rail, flip, ramp, line, or a stream a PR added), or leave the line out');
+        else if (!/^[\w-]+$/.test(String(meta.run).trim())) errs.push(`meta: run "${meta.run}" is not a run id (word chars and dash)`);
+    }
     return errs;
 }
 
