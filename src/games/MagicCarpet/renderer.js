@@ -529,6 +529,17 @@ void main(){
         (r0 - vnoise((vWorld.xz + vec2(0.36, 0.0)) * 2.8 + 13.9)) * 0.10,
         0.0,
         (r0 - vnoise((vWorld.xz + vec2(0.0, 0.36)) * 2.8 + 13.9)) * 0.10) * exp(-vDist * 0.003);
+    // ART pass (#8213 gap 3): a fifth bend octave on a FAST fade. The four
+    // above ride slow fades sized for flight distance, so the strip of ground
+    // directly under the carpet (<=~55u) — seen at a grazing angle every
+    // second — took no high-frequency facet and read soft. exp(-d*0.055) is
+    // gone by ~60u: mid/far terrain keeps exactly the octaves above.
+    // Draw-side only; the sim never sees it.
+    r0 = vnoise(vWorld.xz * 7.0 + 41.7);
+    bend += vec3(
+        (r0 - vnoise((vWorld.xz + vec2(0.14, 0.0)) * 7.0 + 41.7)) * 0.12,
+        0.0,
+        (r0 - vnoise((vWorld.xz + vec2(0.0, 0.14)) * 7.0 + 41.7)) * 0.12) * exp(-vDist * 0.055);
     nrm = normalize(nrm + bend);
     // ART pass (#7062 gap #1): the high sun left gentle hills with almost no
     // shading gradient (dot ~0.74 everywhere), so relief that did survive read
@@ -581,6 +592,16 @@ void main(){
     float detA = vnoise(vWorld.xz * 5.4 + 33.7);
     float detB = vnoise(vWorld.xz * 11.3 + 5.2);
     tex *= 1.0 + ((detA - 0.5) * 0.6 + (detB - 0.5) * 0.4) * 0.22 * exp(-vDist * 0.0032);
+    // ART pass (#8213 gap 3): close-range crispness in the albedo. detA/detB
+    // ride a slow fade (0.0032) for the flight band; the ground right under
+    // the carpet got their lower frequencies only and read blurry. Two higher
+    // octaves on a fast fade (gone by ~55u) give that strip defined speckle;
+    // at cell sizes >=1px in the close band the fast fade keeps it from
+    // shimmering where fog hasn't taken over yet. Draw-side only.
+    float cw = exp(-vDist * 0.05);
+    float detC = vnoise(vWorld.xz * 15.0 + 61.3);
+    float detD = vnoise(vWorld.xz * 26.0 + 27.9);
+    tex *= 1.0 + ((detC - 0.5) * 0.55 + (detD - 0.5) * 0.4) * 0.30 * cw;
     land = land * tex;
     vec3 col = land * diff * mix(vec3(1.0), uSunCol, 0.25);
     vec3 V = normalize(uCamPos - vWorld);
