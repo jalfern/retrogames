@@ -92,9 +92,32 @@ for (const g of RUNGS) {
     }, g.n)
     await page.reload()
     await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
-    // REAL keys: the arrows climb the shelf, Space drops in (skip law — the
-    // arrows keep their usual job on the attract, the tour swallows nothing)
-    for (let k = 0; k < g.n; k++) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(50) }
+    // #7814 slice 1 — REAL keys ride THE HUB: a living ladder opens on the
+    // park choice, Space descends the chosen park's ladder (seated at its top
+    // unlocked rung), Space drops in. Rung 1 (unlocked 0) keeps the old flat
+    // path — no hub, no climb. Rung 7 hops EAST first: the branch is a choice
+    // now, and the hop proves the choice rides real keys. (Skip law — the
+    // arrows keep their usual job on the attract, the tour swallows nothing.)
+    if (g.n === 0) {
+        // fresh shelf: no hub — Space drops straight into rung 1
+    } else {
+        if (g.n === 6) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(50) }   // hub: PLAZA → EAST
+        try { await page.waitForFunction(() => !!document.querySelector('[data-q="park-select"]'), { timeout: 5000 }) } catch { /* the checks below report it */ }
+        const hub = await page.evaluate(() => ({
+            sel: document.querySelector('[data-q="park-select"]')?.textContent || '',
+            rows: [...document.querySelectorAll('[data-q="park-row"]')].map((el) => el.textContent || ''),
+        }))
+        r.check(`rung ${g.n + 1}: the living ladder opens the park hub`,
+            hub.sel.includes('CHOOSE YOUR PARK') && hub.rows.length === 2, JSON.stringify(hub.rows))
+        r.check(`rung ${g.n + 1}: the hub names the parks, their cards and the seat`,
+            (hub.rows[0] || '').startsWith(g.n === 6 ? 'DOWNTOWN PLAZA' : '▶ DOWNTOWN PLAZA') &&
+            /DOWNTOWN PLAZA · \d OF 6 CARDS/.test(hub.rows[0] || '') &&
+            (g.n === 6
+                ? (hub.rows[1] || '').startsWith('▶ EAST DISTRICT') && /EAST DISTRICT · 1 OF 1 CARD/.test(hub.rows[1] || '')
+                : /EAST DISTRICT · LOCKED/.test(hub.rows[1] || '')),
+            JSON.stringify(hub.rows))
+        await page.keyboard.press('Space'); await page.waitForTimeout(50)   // descend: hub → the park's ladder
+    }
     // the lobby line names the rung — and every capstone wears the crown's
     // face (#7814: branch-aware, not just the last index); the branch read
     // names the park the selection rides
@@ -105,8 +128,9 @@ for (const g of RUNGS) {
     }))
     r.check(`rung ${g.n + 1}: the lobby line names the rung`,
         lobby.line.includes(`STAGE ${g.n + 1}/7 · ${g.name}`), `"${lobby.line}"`)
+    const parkWant = g.n === 0 ? g.park : `${g.park} · ESC PARKS`
     r.check(`rung ${g.n + 1}: the lobby reads the branch the card rides`,
-        lobby.park === g.park, `"${lobby.park}" want "${g.park}"`)
+        lobby.park === parkWant, `"${lobby.park}" want "${parkWant}"`)
     if (g.n === 5 || g.n === 6) {
         r.check(`rung ${g.n + 1}: the lobby line wears the crown (#5697 + #7814 — a capstone reads as picking THE moment)`,
             lobby.final.includes('👑') && lobby.final.includes(g.name), `"${lobby.final}"`)
@@ -189,6 +213,38 @@ for (const g of RUNGS) {
         !!store && store.v === 1 && store.unlocked === Math.min(g.n + 1, 6) && store.done === (g.n === 6),
         JSON.stringify(store))
     r.check(`rung ${g.n + 1}: zero page errors`, errors.length === 0, errors.slice(0, 2).join(' | '))
+    await page.close()
+}
+
+// ── #7814 slice 1 — the ESC round trip: the ladder tier answers ESC with
+// the park hub, the hub rides back down with Space, and the seat is kept.
+{
+    const page = await openGame(browser, { url: `${BASE}?seed=7`, hook: '__grindTest', wait: 400 })
+    const errors = []
+    page.on('pageerror', (e) => errors.push(String(e)))
+    await page.evaluate(() => { window.localStorage.setItem('grindcity.stages.v1', JSON.stringify({ v: 1, unlocked: 2, done: false })) })
+    await page.reload()
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    try { await page.waitForFunction(() => !!document.querySelector('[data-q="park-select"]'), { timeout: 5000 }) } catch { /* reported below */ }
+    await page.keyboard.press('Space'); await page.waitForTimeout(80)   // hub → PLAZA ladder, seated at its top rung
+    const tier = await page.evaluate(() => ({
+        hub: !!document.querySelector('[data-q="park-select"]'),
+        line: document.querySelector('[data-q="stage-select"]')?.textContent || '',
+    }))
+    r.check('the descent seats the ladder tier at the park\'s top rung',
+        !tier.hub && tier.line.includes('STAGE 3/7 · MIDNIGHT MEGA'), JSON.stringify(tier))
+    await page.keyboard.press('Escape'); await page.waitForTimeout(80)
+    const back = await page.evaluate(() => ({
+        hub: document.querySelector('[data-q="park-select"]')?.textContent || '',
+        line: document.querySelector('[data-q="stage-select"]')?.textContent || '',
+    }))
+    r.check('ESC answers the ladder tier with the park hub',
+        back.hub.includes('CHOOSE YOUR PARK') && back.line === '', JSON.stringify(back))
+    await page.keyboard.press('Space'); await page.waitForTimeout(80)
+    const again = await page.evaluate(() => document.querySelector('[data-q="stage-select"]')?.textContent || '')
+    r.check('Space rides back down — the seat is kept',
+        again.includes('STAGE 3/7 · MIDNIGHT MEGA'), `"${again}"`)
+    r.check('the hub round trip: zero page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
     await page.close()
 }
 

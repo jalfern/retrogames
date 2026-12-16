@@ -443,6 +443,15 @@ const GrindCityGame = () => {
     const [stageUnlocked, setStageUnlocked] = useState(0)
     const stageSelRef = useRef(0)
     const unlockedRef = useRef(0)
+    // #7814 slice 1 — THE HUB: when the ladder is alive (something crowned),
+    // the plaza opens on a park choice instead of the flat line — level
+    // select shows the parks and their cards, and progression reads as a
+    // ladder you climb and revisit. A fresh page (unlocked 0) never sees it:
+    // rung 1 is the only option, so the hub would be a door onto one room.
+    const [hubOpen, setHubOpen] = useState(false)
+    const [parkSel, setParkSel] = useState(0)
+    const hubOpenRef = useRef(false)
+    const parkSelRef = useRef(0)
     // #3941 slice 169 — THE PARK IS YOURS: the ladder's finale flag. The top
     // rung crowned is the one crown with no next; the bit persists in the
     // stage store (wire-compatible — a legacy store reads false) and the
@@ -808,6 +817,9 @@ const GrindCityGame = () => {
                 if (validStageStore(o)) {
                     unlockedRef.current = o.unlocked; setStageUnlocked(o.unlocked)
                     if (o.done) { ladderDoneRef.current = true; setLadderDone(true) }
+                    // #7814 — a returning visitor lands on the hub: the park
+                    // choice opens over the ladder this device already climbed.
+                    if (o.unlocked > 0) { hubOpenRef.current = true; setHubOpen(true) }
                 }
             }
         } catch { /* no storage — the ladder starts at rung 1 */ }
@@ -1533,6 +1545,9 @@ const GrindCityGame = () => {
             setScreen('attract')
             setResult(null)
             lastRace = null   // #3941 slice 6: the plaza releases the race card too
+            // #7814 — the plaza is a hub you ride from: every return to the
+            // attract with a living ladder opens the park choice.
+            if (unlockedRef.current > 0) { hubOpenRef.current = true; setHubOpen(true) }
         }
 
         const cycleMode = (d) => {
@@ -1544,14 +1559,59 @@ const GrindCityGame = () => {
         // #3941 slice 7 — pick a career rung on the lobby (↑/↓). Locked rungs
         // simply aren't in the rotation: the crown is the only key. With rung 1
         // the only option the arrows click — nothing to pick, nothing to lose.
+        // #7814 slice 1 — the rotation is the RUNG'S OWN PARK: the second
+        // park's cards hang off the ladder as a branch, so a park is climbed
+        // within itself — the arrows never walk past the crown into the next
+        // district. The hub (below) is the door between parks.
         const cycleStage = (d) => {
             const top = unlockedRef.current
             if (top <= 0) { audioController.playTone(300, 0.05, 'square', 0.05); return }
-            const n = (stageSelRef.current + d + top + 1) % (top + 1)
+            const br = LADDER.find((b) => b.cards.includes(stageSelRef.current))
+            const parkRing = br ? br.cards.filter((c) => c <= top) : null
+            const ring = parkRing && parkRing.length ? parkRing : Array.from({ length: top + 1 }, (_, i) => i)
+            const at = ring.indexOf(stageSelRef.current)
+            const n = ring[(at + d + ring.length) % ring.length]
             stageSelRef.current = n
             setStageSel(n)
             lookGrade(n)   // #7814 — the lobby previews the district the card rides
             audioController.playTone(520 + d * 160, 0.05, 'square', 0.07)
+        }
+
+        // #7814 slice 1 — THE PARK CHOICE (the hub tier). Arrows hop the parks
+        // the ladder has opened; Space rides the chosen park's ladder, seated
+        // at its top unlocked rung — the rung this park would offer next. The
+        // district previews through the grade itself (the park's top unlocked
+        // card is the bind), so the lobby wears the park before the drop-in.
+        // A park is LOCKED while no card of it is unlocked: the row stays
+        // visible — the locked EAST row is the promise of the branch, not a
+        // missing feature.
+        const rideableParks = () =>
+            PARKS.map((p, i) => i).filter((i) =>
+                LADDER.some((b) => b.park === PARKS[i].id && b.cards.some((c) => c <= unlockedRef.current)))
+        const parkTopCard = (pi) => {
+            const br = LADDER.find((b) => b.park === PARKS[pi].id)
+            if (!br) return 0
+            const open = br.cards.filter((c) => c <= unlockedRef.current)
+            return open.length ? open[open.length - 1] : br.cards[0]
+        }
+        const cyclePark = (d) => {
+            const ride = rideableParks()
+            if (ride.length < 2) { audioController.playTone(300, 0.05, 'square', 0.05); return }
+            const at = ride.indexOf(parkSelRef.current)
+            const next = ride[(at + d + ride.length) % ride.length]
+            parkSelRef.current = next
+            setParkSel(next)
+            lookGrade(parkTopCard(next))   // the hop previews the district it lands on
+            audioController.playTone(520 + d * 160, 0.05, 'square', 0.07)
+        }
+        const descendPark = () => {
+            const top = parkTopCard(parkSelRef.current)
+            stageSelRef.current = top
+            setStageSel(top)
+            lookGrade(top)
+            hubOpenRef.current = false
+            setHubOpen(false)
+            audioController.playTone(660, 0.06, 'square', 0.07)
         }
 
         // A crowned tour unlocks the next rung (and the ladder outlives the
@@ -1863,6 +1923,12 @@ const GrindCityGame = () => {
                 if (screenRef.current !== 'attract') {
                     pausedRef.current = !pausedRef.current
                     setPaused(pausedRef.current)
+                } else if (c === 'Escape' && !hubOpenRef.current && unlockedRef.current > 0) {
+                    // #7814 — the ladder tier answers ESC with the park hub:
+                    // the choice is always one key away, never a dead end.
+                    hubOpenRef.current = true
+                    setHubOpen(true)
+                    audioController.playTone(440, 0.05, 'square', 0.06)
                 }
                 return
             }
@@ -1875,6 +1941,18 @@ const GrindCityGame = () => {
                 // still cycle, Space still drops in). The tour never swallows
                 // or delays an input.
                 dropTour()
+                // #7814 slice 1 — THE HUB TIER: when the ladder is alive the
+                // plaza opens on the park choice; arrows hop parks, Space (or
+                // Enter) rides the chosen park's ladder. The skip law still
+                // holds — no key is swallowed, every key keeps a job.
+                if (hubOpenRef.current && unlockedRef.current > 0) {
+                    if (c === 'ArrowUp' || c === 'ArrowDown') { cyclePark(c === 'ArrowUp' ? 1 : -1); return }
+                    if (c === 'Space' || c === 'Enter') { descendPark(); return }
+                    if (c === 'ArrowLeft' || c === 'ArrowRight') { cycleMode(c === 'ArrowRight' ? 1 : -1); return }
+                    if (c === 'KeyR' && pendingRun) { resumePending(); return }   // #3470: the line waits no more
+                    if (c.startsWith('Arrow') || /^Key/.test(c)) { startGame(modeRef.current); return }
+                    return
+                }
                 if (c === 'ArrowLeft' || c === 'ArrowRight') { cycleMode(c === 'ArrowRight' ? 1 : -1); return }
                 if (c === 'ArrowUp' || c === 'ArrowDown') { cycleStage(c === 'ArrowUp' ? 1 : -1); return }   // #3941 slice 7: pick the rung
                 if (c === 'KeyR' && pendingRun) { resumePending(); return }   // #3470: the line waits no more
@@ -1910,7 +1988,12 @@ const GrindCityGame = () => {
             // App's tapStart answers this tap with a synthetic Space that must
             // not act on the screen the tap just opened. 'play' has no branch:
             // there the synthetic Space IS the tap's job (tap-to-ollie).
-            if (screenRef.current === 'attract') { tapSpaceGuard = true; startGame(modeRef.current) }
+            if (screenRef.current === 'attract') {
+                // #7814 — the tap rides the hub first: on a phone the park
+                // choice is the ladder tier's door, then the tap drops in.
+                if (hubOpenRef.current && unlockedRef.current > 0) { tapSpaceGuard = true; descendPark(); return }
+                tapSpaceGuard = true; startGame(modeRef.current)
+            }
             else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }
             else if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }   // slice 75 skip law, tap edition (slice 99: watched seconds commit on the way out)
             else if (screenRef.current === 'over') { tapSpaceGuard = true; toAttract() }
@@ -6071,6 +6154,30 @@ const GrindCityGame = () => {
                             stage line collapses on narrow screens and the
                             next-up sub-hint hides entirely. After the first
                             drop-in the career ladder returns everywhere. */}
+                        {/* #7814 slice 1 — THE PARK CHOICE: the plaza is a hub
+                            you ride from. Level select shows the parks and
+                            their cards; a revisit hops branches instead of
+                            walking the whole line. The locked EAST row stays
+                            visible — the branch is the promise, not a missing
+                            feature. ESC in the ladder tier comes back here. */}
+                        {hubOpen && stageUnlocked > 0 ? (
+                            <div data-q="park-select" className={`mt-3 text-center ${coachCard ? 'max-sm:hidden' : ''}`}>
+                                <div className="text-[11px] font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">▲▼ CHOOSE YOUR PARK</div>
+                                {PARKS.map((p, pi) => {
+                                    const br = LADDER.find((b) => b.park === p.id)
+                                    if (!br) return null
+                                    const open = br.cards.filter((c) => c <= stageUnlocked)
+                                    const locked = open.length === 0
+                                    const sel = parkSel === pi
+                                    return (
+                                        <div key={p.id} data-q="park-row" className={`mt-1 max-w-[88vw] text-[10px] font-black tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${locked ? 'text-white/25' : sel ? 'text-[#ffd700]' : 'text-white/60'}`}>
+                                            {sel && !locked ? '▶ ' : ''}{p.name} · {locked ? 'LOCKED — CROWN THE LADDER' : `${open.length} OF ${br.cards.length} ${br.cards.length === 1 ? 'CARD' : 'CARDS'}`}
+                                        </div>
+                                    )
+                                })}
+                                <div data-q="park-hint" className="mt-1 max-w-[88vw] text-[9px] tracking-[0.14em] text-white/35">SPACE · RIDE THE PARK'S LADDER</div>
+                            </div>
+                        ) : (<>
                         <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
                             {/* #3941 slice 169 — a complete ladder wears the ★. */}
                             {stageUnlocked > 0 ? '▲▼ ' : ''}{ladderDone ? '★ ' : ''}
@@ -6094,7 +6201,7 @@ const GrindCityGame = () => {
                             const cards = br.cards.length
                             return (
                                 <div data-q="stage-park" className={`mt-1 max-w-[88vw] text-center text-[9px] tracking-[0.14em] text-white/35 ${coachCard ? 'max-sm:hidden' : ''}`}>
-                                    {`${park ? park.name : br.park} · BRANCH ${br.branch + 1} OF ${LADDER.length} · ${cards} ${cards === 1 ? 'CARD' : 'CARDS'}`}
+                                    {`${park ? park.name : br.park} · BRANCH ${br.branch + 1} OF ${LADDER.length} · ${cards} ${cards === 1 ? 'CARD' : 'CARDS'}${stageUnlocked > 0 ? ' · ESC PARKS' : ''}`}
                                 </div>
                             )
                         })()}
@@ -6121,6 +6228,7 @@ const GrindCityGame = () => {
                         {!coachCard && stageSel === STAGES.length - 1 && ladderDone && (
                             <div data-q="ladder-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd35e]">EVERY RUNG CROWNED — THE PARK IS YOURS</div>
                         )}
+                        </>)}
                         {/* #3941 slice 16 — the till: gems outlive the run and the
                             shop opens from here (and from the over card). It shows
                             only when there's a reason to look — gems in the wallet

@@ -21887,15 +21887,16 @@ const WORDS62 = {
     ok('#6001 the swallow sits between the paused check and the screen branches — the synthetic Space can never reach a transition',
         kd.indexOf("if (tapSpaceGuard && c === 'Space') { tapSpaceGuard = false; return }") > kd.indexOf('if (pausedRef.current) return')
         && kd.indexOf("if (tapSpaceGuard && c === 'Space')") < kd.indexOf("if (screenRef.current === 'attract') {"))
-    ok('#6001 all four transition arms carry the guard and the tap\'s own keyup disarms it',
-        tapRaw.includes("if (screenRef.current === 'attract') { tapSpaceGuard = true; startGame(modeRef.current) }")
+    ok('#6001 every transition arm carries the guard and the tap\'s own keyup disarms it',
+        tapRaw.includes("if (hubOpenRef.current && unlockedRef.current > 0) { tapSpaceGuard = true; descendPark(); return }")   // #7814 — the hub's descent is a transition arm too: the synthetic Space must not drop into the rung the tap just selected
+        && tapRaw.includes("tapSpaceGuard = true; startGame(modeRef.current)")
         && tapRaw.includes("else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'over') { tapSpaceGuard = true; toAttract() }")
         && tapRaw.includes("if (ev.code === 'Space') tapSpaceGuard = false"))
-    ok('#6001 tap-to-ollie survives — onPointer arms exactly the four transitions, never a play branch',
-        cnt(tapRaw, 'tapSpaceGuard = true') === 4
-        && cnt(op, 'tapSpaceGuard = true') === 4
+    ok('#6001 tap-to-ollie survives — onPointer arms exactly the five transitions, never a play branch',
+        cnt(tapRaw, 'tapSpaceGuard = true') === 5
+        && cnt(op, 'tapSpaceGuard = true') === 5
         && !op.includes("=== 'play'"))
 }
 
