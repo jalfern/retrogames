@@ -327,17 +327,40 @@ void main() {
   float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, vH);
   col += vec3(0.16, 0.46, 0.42) * crestGlow * 0.38 * (1.0 - uStorm * 0.65);
   // foam rides crest tops (height) with a softened band + a gentle slope term;
-  // storms foam harder — crests must read white so the next kicker is visible
-  float crest = smoothstep(0.95 - uStorm * 0.45, 1.42 - uStorm * 0.35, vH);
+  // storms foam harder — crests must read white so the next kicker is visible.
+  // #6168 scout 2026-12-16 — the storm no longer SHEETS the bay. The old gate
+  // dropped to 0.50 in weather and the slope term rose to 0.50, so every
+  // tilted face foamed half-white and STORM BAY read as a white ice field at
+  // race speed. The gate still drops with weather — kicker tops must read —
+  // but the slope term barely grows: in a storm the spray lives on the crests,
+  // not on every face, and the sea body keeps its slate between them.
+  float crest = smoothstep(0.95 - uStorm * 0.30, 1.42 - uStorm * 0.25, vH);
   float face = smoothstep(0.30, 0.60, 1.0 - n.y);
-  float foam = clamp(crest * 0.85 + face * (0.22 + uStorm * 0.28), 0.0, 1.0);
+  float foam = clamp(crest * 0.85 + face * (0.22 + uStorm * 0.08), 0.0, 1.0);
   // #6016 — wind-ripple whitecaps: thin streaks where a chop crest rides a
   // rising swell face, so the mid-field carries surface texture instead of
   // waiting for the tallest summits to foam. Crest-only (the swell slope is
   // the wave's own crest line); storms barely add more because they already
   // foam hard on the swell crests.
-  float rH = 0.5 * sin(ra) + 0.3 * sin(rb) + 0.2 * sin(rc);
-  float cap = smoothstep(0.55, 0.90, rH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);
+  // #6168 scout 2026-12-16 — the whitecap RECIPE. The old cap summed the three
+  // ripple octaves at their true wavelengths and thresholded the interference:
+  // those maxima are isolated points, so the sunny bay wore white star
+  // stickers scattered over the whole water (in storm they read as snowflakes
+  // on the ice sheet). Real wind-stretched foam is STREAKS — long thin lines
+  // down the travel direction. Sample the same three octaves in a wind-stretched
+  // frame (0.22x along the dominant swell WAVES[0], 1.5x across): every
+  // interference hotspot stretches ~7:1 down the wind into a crest line, and
+  // the raised threshold breaks a streak only along its crest third. The
+  // cross-wind axis is finer than the old rH, so the term fades with distance
+  // like the chop does (aliasing floor).
+  vec2 wd = vec2(-0.867, 0.498);
+  vec2 sp = vec2(dot(rp, wd) * 0.22, dot(rp, vec2(-wd.y, wd.x)) * 1.5);
+  float sA = 1.7 * sp.x + 1.1 * sp.y - uT * 2.2;
+  float sB = 3.1 * sp.x - 2.3 * sp.y + uT * 3.1 + 1.7;
+  float sC = 5.3 * (sp.x + sp.y) - uT * 4.4 + 4.2;
+  float sH = 0.5 * sin(sA) + 0.3 * sin(sB) + 0.2 * sin(sC);
+  float cap = smoothstep(0.60, 0.88, sH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);
+  cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0);
   foam = clamp(foam + cap, 0.0, 1.0);
   float tw = 0.85 + 0.15 * sin(vWorld.x * 7.3 + vWorld.z * 5.1 + uT * 9.0);
   // #3329 — BEAT cue: where the two crossing seas stack ABOVE both swells a
@@ -836,6 +859,14 @@ export function makeSki(colorHex) {
 // even a screen-filling particle reads as water shrapnel. The lobe table is
 // exported pure data (fixed mulberry32 seed, zero Math.random) so tidalcheck
 // can prove the cluster off-DOM, and the bake is identical in every session.
+// #6168 scout 2026-12-16 — the ring becomes a COLUMN. Six lobes hung on a
+// ring (d 12-26, small r) read at chase-cam size as a white STAR sticker
+// stuck on the water — every hull wore them across the bay. Real spray thrown
+// by a hull streams: lobes now stack down the sprite's vertical axis (the
+// screen-space wake stream toward the chase cam) at a pitch that overlaps them
+// into one bumpy droplet column, with the seeded jitter only ACROSS the
+// stream. A near particle reads as water shrapnel flung down-stream, never as
+// six star points.
 export const SPRAY_LOBES = (() => {
     let s = 0x5eed1a17
     const rnd = () => {
@@ -849,7 +880,10 @@ export const SPRAY_LOBES = (() => {
     for (let i = 0; i < 6; i++) {
         const a = rnd() * Math.PI * 2
         const d = 12 + rnd() * 14
-        out.push({ x: 32 + Math.cos(a) * d, y: 32 + Math.sin(a) * d, r: Math.min(4 + rnd() * 7, 31 - d), a: 0.5 + rnd() * 0.35 })
+        const y = 32 + (i - 2.5) * (6.5 + d * 0.10)
+        const x = 32 + Math.cos(a) * (2.0 + d * 0.06)
+        const r = Math.min(4.5 + rnd() * 6, 31 - Math.abs(y - 32))
+        out.push({ x, y, r, a: 0.5 + rnd() * 0.35 })
     }
     return out
 })()
@@ -869,7 +903,10 @@ const spraySprite = () => {
         g.arc(x, y, r, 0, Math.PI * 2)
         g.fill()
     }
-    puff(32, 32, 26, 0.95)
+    // #6168 scout 2026-12-16 — the core shrinks 26→15 so the column lobes
+    // stand proud of it: the silhouette is a down-stream droplet streak, not
+    // a round balloon with a bump or two.
+    puff(32, 32, 15, 0.95)
     for (const l of SPRAY_LOBES) puff(l.x, l.y, l.r, l.a)
     return new THREE.CanvasTexture(c)
 }

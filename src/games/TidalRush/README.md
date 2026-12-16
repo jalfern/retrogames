@@ -3617,3 +3617,49 @@ shape), and the look page (ART.md Rule 1) is written at the top of this
 README. Note for the picker's owners: `parseGaps` stops at the first
 `## Honest gaps` heading boundary, so a README carrying more than one such
 section hides the later ones — named here, not fixed by this lane.
+
+## Honest gaps
+
+Scouted 2026-12-16 by FORGE slot b (`SCOUT TIDAL RUSH`, #6168 — the picker
+answered SCOUT; the bay was played as a player would: attract and the mode
+walk over RACE / TIME TRIAL / BAY SERIES with ▼ wrapping backwards, a bay
+flip, a real-key Sunny race leg, pause, the fast-forwarded finish sheet, a
+storm squall run, a TT run, a series start, and the 390×844 phone leg —
+19 frames, zero pageerrors). Player-visible only.
+
+1. ~~**The sunny bay's water is stuck with white star stickers.** At race
+   speed the sea scattered round white puffballs across the whole bay — and
+   up close they were the spray sprite: #4569's ring of six lobes around a
+   fat core, which at chase-cam distance reads as a white star sticker
+   plastered on the water, and every hull wore them along its wake~~
+   **CLOSED in this PR** — the spray bake is now a droplet COLUMN: the six
+   lobes stack down the sprite's vertical axis (the screen-space wake stream
+   toward the chase cam) with the seeded jitter only across it, and the core
+   shrinks 26→15 so the column stands proud. A near particle reads as water
+   shrapnel flung down-stream, never as six star points. The sea's own
+   `cap` term got the same treatment in the same pass (below). Render-only:
+   sim, gates and HUD untouched; tidalcheck 662/662 with the column law
+   pinned (`sprayring` mutant proves the pin can fail). Before/after: the
+   wake's star blobs are streaming droplet streaks.
+2. ~~**STORM BAY's sea whitens into an ice field.** In the squall the whole
+   water went pale — crest foam plus slope foam sheeted every wave face into
+   a uniform white plane with the star stickers on top~~ **CLOSED in this
+   PR** — same recipe as the foam: the whitecap `cap` term is now
+   wind-stretched streaks (streak space along the wind axis, threshold
+   gated on wave height, distance-faded) instead of three-sine interference
+   hotspots, the storm crest gate backs off, and the slope term keeps a
+   small storm growth (`uStorm * 0.08`) instead of a sheet. The storm sea
+   reads as water again: dark troughs, white crests, rain through it.
+   Mutants `capblob` (stretch gone) and `stormsheet` (ice field returns)
+   prove both pins.
+3. **The choke alarm lies about the cause.** Every choke — grazing a buoy,
+   missing a gate, blowing a jump window — raises the same static
+   "WRONG SIDE — CHOKED" toast, so a player who clips a buoy is told they
+   went the wrong way and one who missed a gate is told nothing actionable.
+   The toast should name the rule actually broken (buoy / gate / jump), the
+   way the miss toast already names the miss. Readability, not mechanics.
+
+Note for the picker's owners: this section sits after the first `## Honest
+gaps` heading, so `parseGaps` does not see it (the quirk slot d named above)
+— the bullets stand for human readers and for this lane's log, not the
+picker.
