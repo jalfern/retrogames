@@ -391,6 +391,21 @@ Then the rungs, in order:
     continue to step 2 as usual; the warden's pulse line reports squad lanes
     holding no open slice while a replan is not due, so an idle squad lane
     never reads as a dead factory.
+ 1b. **Critic seat hat (#7941).** A squad config may name a `critic` lane
+    (`critic` in `scripts/squads/*.json`) — the seat that judges every
+    player-visible squad slice. If your slot is a seat for some squad and
+    `/tmp/forge/critic-<slot>` is fresh (<20 min — the warden's squad loop
+    writes it via `scripts/criticseat.mjs` and kicks your job), THIS session
+    is a critic session: the seat takes no build work from any squad. Do not
+    claim, do not run the ladder, do not merge. The fire's prompt carries the
+    seat procedure (record both sides with `scripts/grindbaseline.mjs`, judge
+    with `scripts/critic.mjs judge --pr <n> --post --store <slug>`, report the
+    verdict + seconds on the slice issue, never judge your own slot's work);
+    the strictness comes from the squad config's `criticStrictness`, and the
+    judge endpoint is the engine default — never point it at another machine.
+    Lane e's normal fires are consumed by critic fires while that file is
+    fresh. Everything else here still applies: STATE.md, checkpoints, shift
+    report.
 2. **Claim, then open your worktree — the main checkout is plumbing, not your
    workspace.** Claim with your lane's script — never by hand:
    - **Forge slots:** `scripts/forge-claim.sh <n> <slot> "<one-line plan>"` —

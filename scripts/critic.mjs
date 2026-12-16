@@ -4,7 +4,8 @@
 //   scripts/critic.mjs judge --before <rec-dir> --after <rec-dir>
 //                            [--target "skater animation"] [--strictness low|medium|high]
 //                            [--route-changed] [--reference <ref-dir>]
-//                            [--pr <n>] [--post] [--out <json>] [--provider omlx]
+//                            [--pr <n>] [--post] [--store <squad-slug>]
+//                            [--out <json>] [--provider omlx]
 //                            [--only animation,board] [--runs 2]
 //
 //   scripts/critic.mjs score --sheets a.png,b.png,c.png
@@ -20,24 +21,35 @@
 // pass rule, names the gaps when a reference is on file, and prints the
 // verdict in the format of docs/forge/critic-brief.md. `--post` puts the
 // verdict on the PR with the CRITIC marker the merge gate reads
-// (scripts/lib/criticgate.mjs, inside scripts/forge-merge.sh).
+// (scripts/lib/criticgate.mjs, inside scripts/forge-merge.sh). `--store
+// <squad-slug>` files the verdict where the squad keeps its record (#7941):
+// the verdict JSON + sheets land in $FORGE_SQUAD_STORE/<slug>/verdicts/<head>/
+// (default root ~/Dev/forge-squads) and one scores.jsonl line is appended —
+// seconds, tokens, machine, model included, so the seat reports its cost.
+// A third trusted CRITIC: REJECT posted on the PR escalates the slice's
+// closing issue to Jon (`waiting-jon` + a CRITIC SEAT note) — #7781 item 8,
+// done where the third reject is posted, not where a lane later reads the
+// gate's warning.
 //
 // `score` is #7511's open leg, run once and reported: three shipped sheets,
 // 1–5 on one quality, in fresh calls each — the spread tracked against the
 // reference. The pass rule does not use these numbers.
 //
 // Recording dirs: <dir>/frames (judging camera) and <dir>/frames-game (game
-// camera) — the shape scripts/grindbaseline.mjs (#7780) records; a flat dir
-// of PNGs also works (single camera: every quality judges from it, and the
-// verdict says the cameras were not split). Reference dir: reference sheets
-// (PNGs), pulled per the squad config — never committed (the repo is public).
+// camera) — the shape scripts/grindbaseline.mjs (#7780) records; the
+// recorder's NATIVE layout (<dir>/run-<id>-judge/ + run-<id>-game/) is
+// accepted directly (#7941); a flat dir of PNGs also works (single camera:
+// every quality judges from it, and the verdict says the cameras were not
+// split). Reference dir: reference sheets (PNGs), pulled per the squad
+// config — never committed (the repo is public).
 //
 // The judge endpoint: provider `omlx` by default (the local machine's oMLX —
 // #7781 asks for M5 Studio preference), CRITIC_URL/CRITIC_KEY/CRITIC_MODEL
 // override. The key is read from opencode.json and never logged.
 
-import { writeFileSync, mkdirSync, readdirSync, existsSync, readFileSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readdirSync, existsSync, readFileSync, copyFileSync, appendFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
+import { homedir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
@@ -231,6 +243,68 @@ async function judge() {
     postComment({ pr, body: posted })
     console.error(`critic: verdict posted on PR #${pr} (the merge gate reads the marker)`)
   }
+
+  // --store (#7941): file the verdict where the squad keeps its record —
+  // JSON + sheets per head, one scores.jsonl line with the cost (seconds,
+  // tokens, machine, model). Fail-open: a filing trouble never changes the
+  // verdict's exit code.
+  const slug = arg('store', '')
+  const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+  if (slug) {
+    try {
+      const dir = join(storeRoot, slug, 'verdicts', headSha || 'no-head')
+      mkdirSync(dir, { recursive: true })
+      copyFileSync(out, join(dir, `verdict-${stamp}.json`))
+      for (const f of readdirSync(sheetDir)) if (/\.png$/i.test(f)) copyFileSync(join(sheetDir, f), join(dir, f))
+      appendFileSync(join(storeRoot, slug, 'scores.jsonl'), JSON.stringify({
+        stamp, pr: pr ? Number(pr) : null, head: headSha || null, verdict, target, strictness,
+        routeChanged, cantToJon, calls: callMeta.calls, secs: callMeta.secs,
+        promptTokens: callMeta.promptTokens, completionTokens: callMeta.completionTokens,
+        machine: ep.machine, model: ep.model,
+      }) + '\n')
+      console.error(`critic: stored under ${dir} — ${slug}/scores.jsonl updated`)
+    } catch (e) {
+      console.error(`critic: --store failed (${String(e.message).split('\n')[0]}) — the verdict stands, the record is not filed`)
+    }
+  }
+
+  // Third-reject rule (#7781 item 8, #7941): a trusted CRITIC: REJECT posted
+  // here is counted on the PR; at three the slice's closing issue(s) go to
+  // Jon — `waiting-jon` label + one CRITIC SEAT note. The note says CRITIC
+  // SEAT, never bare CRITIC: — the merge gate's marker regex must not read
+  // prose. Fail-open like the store: escalation trouble never changes the
+  // exit code, and the gate still blocks the merge on the REJECT itself.
+  if (posted && verdict === 'REJECT') {
+    try {
+      const repo = process.env.REPO || 'jalfern/retrogames'
+      const comments = JSON.parse(execFileSync('gh', ['api', `repos/${repo}/issues/${pr}/comments`, '--jq', '[.[] | {body, author_association}]'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }))
+      const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+      const rejects = comments.filter((c) => TRUSTED.has((c.author_association || '').toUpperCase()) && /^\s*CRITIC:\s*REJECT\b/i.test(c.body || '')).length
+      if (rejects >= 3) {
+        const [owner, name] = repo.split('/')
+        const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number}}}}}'
+        const res = JSON.parse(execFileSync('gh', ['api', 'graphql', '-f', `query=${q}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${pr}`], { encoding: 'utf8' }))
+        const issues = res?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes || []
+        const note = [
+          'CRITIC SEAT: three trusted `CRITIC: REJECT` verdicts on this slice — it is not moving at this bar.',
+          '',
+          `PR #${pr} (head ${headSha.slice(0, 7) || 'unknown'}), target "${target}", strictness ${strictness}.`,
+          `The sheets and the verdict record live under ${storeRoot}/${slug || '<squad>'}/verdicts/${headSha || 'no-head'}/.`,
+          '',
+          'Escalating per #7781 item 8 / #7941: the lane takes another slice. Labeling `waiting-jon`.',
+        ].join('\n')
+        for (const it of issues) {
+          try { execFileSync('gh', ['issue', 'edit', String(it.number), '--add-label', 'waiting-jon'], { encoding: 'utf8' }) } catch { /* label may already be on it */ }
+          try { execFileSync('gh', ['issue', 'comment', String(it.number), '--body-file', '-'], { input: note, encoding: 'utf8' }) } catch { /* noted below */ }
+          console.error(`critic: third reject — issue #${it.number} labeled waiting-jon and noted`)
+        }
+        if (!issues.length) console.error('critic: third reject — no closing issue found on the PR; nothing to escalate (the gate still blocks the merge)')
+      }
+    } catch (e) {
+      console.error(`critic: third-reject escalation failed (${String(e.message).split('\n')[0]}) — the gate still blocks the merge`)
+    }
+  }
+
   if (cantToJon && !rule.pass) console.error("critic: CAN'T TELL on the target — not a pass; it goes to Jon with the sheets (#7781 item 5)")
   process.exit(rule.pass ? 0 : 1)
 }
