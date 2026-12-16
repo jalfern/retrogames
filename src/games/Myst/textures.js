@@ -74,6 +74,13 @@ export const PAL = {
   grey: (v) => mix([44, 46, 52], [150, 152, 158], v),
   mech: (v) => mix([40, 26, 10], [190, 138, 52], v),
   chand: (v) => mix([16, 40, 44], [96, 170, 150], v),
+  // #7885 — ground must leave its sky's hue family: slate-and-moss stone under
+  // the green Selenitic sky, rust iron under the amber Mechanical one, bark-and-
+  // moss earth under teal Channelwood, wet dark slate under the grey Atlantic.
+  selenG: (v) => mix([38, 48, 42], [118, 138, 122], v),
+  mechG: (v) => mix([52, 32, 16], [142, 98, 50], v),
+  chandG: (v) => mix([30, 36, 20], [84, 96, 54], v),
+  stoneG: (v) => mix([26, 30, 36], [88, 96, 104], v),
   shelf: (v) => mix([30, 18, 10], [96, 60, 32], v),
   pageR: (v) => mix([70, 8, 10], [190, 40, 34], v),
   pageB: (v) => mix([10, 18, 70], [40, 70, 190], v),
