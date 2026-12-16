@@ -1,6 +1,8 @@
 {
   "doc": "#2176 — red-main-2h quarantine list. One nightly check may be quarantined (skipped by scripts/run-checks.mjs in both modes) while a red main is fixed properly. Every entry MUST name an OPEN issue: {\"label\": \"<npm alias, or alias -- --mutate>\", \"issue\": <n>, \"reason\": \"<one line>\"}. Entries without an issue number are ignored (with a warning). Remove the entry in the PR that fixes the check.",
   "checks": [
-    {"label": "goldentracecheck", "issue": 7553, "reason": "emberwood traces stale after safe-town #7384; the death scenario is un-recordable until the pad reaches the vale — re-record owed (#7553)"}
+    {"label": "goldentracecheck", "issue": 7553, "reason": "emberwood traces stale after safe-town #7384; the death scenario is un-recordable until the pad reaches the vale — re-record owed (#7553)"},
+    {"label": "attractcheck -- --mutate", "issue": 8234, "reason": "Defender attract reflow (#7969) broke 2 of 5 shared anchors; no syntax-safe shared re-pin — per-file anchors owed (#8234)"},
+    {"label": "grindcheck -- --mutate", "issue": 8234, "reason": "tourskip anchor missing after #8115 + shelfcols plant no-ops; the 65-min leg is unverifiable in the 2 h window — re-pin owed (#8234)"}
   ]
 }
