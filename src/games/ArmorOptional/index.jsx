@@ -21,7 +21,7 @@ import { makeGame, step, stateHash, publicState, ringBellAt, smashPotAt, smashSe
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf, RIVAL_SKIN, P2_SKIN } from './art.js'
-import { ORRIC_FALL, ORRIC_CRY, KEEPER_FALL, HUSK_FALL, cycle } from './voice.js'
+import { ORRIC_FALL, ORRIC_CRY, KEEPER_FALL, HUSK_FALL, ORRIC_SEAL, ORRIC_HOLD, cycle } from './voice.js'
 
 const SIM_MS = FIXED_DT
 
@@ -78,6 +78,8 @@ const ArmorOptionalGame = () => {
         let voiceCryAct = -1
         let voiceKeeper = 0
         let voiceHusk = 0
+        let voiceSeal = 0
+        let voiceHold = 0
         let parts = []
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.armoroptional.top') || 0) || 0 } catch { /* private mode */ }
@@ -210,7 +212,12 @@ const ArmorOptionalGame = () => {
                     // the ember is spent — slice 5 moved the act's cry here:
                     // the FINALE pays the clear bonus the gate used to pay
                     burst(e.x, e.y - 16, '#f8d048', 16, 1.2)
-                    popups = [{ msg: `STAGE HELD  +${CFG.CLEAR_SCORE}`, ttl: 110, col: '#f8d048' }]
+                    popups = [
+                        { msg: `STAGE HELD  +${CFG.CLEAR_SCORE}`, ttl: 110, col: '#f8d048' },
+                        // the knight's own word for the held stage (#8142),
+                        // under the banner — the peak finally has a voice
+                        { msg: cycle(ORRIC_HOLD, voiceHold++), ttl: 110, col: '#f8f0a0', y: 80 },
+                    ]
                     if (audible) playSfx('clear')
                 } else if (e.t === 'gate') {
                     // the seal drops behind the knight — the yard is the whole
@@ -225,6 +232,10 @@ const ArmorOptionalGame = () => {
                     popups = [{
                         msg: s.keeper && s.keeper.kind === 'husk' ? 'THE HUSK WAKES' : 'THE KEEPER WAKES',
                         ttl: 110, col: '#f04040',
+                    }, {
+                        // the knight speaks as the seal drops (#8142) — the
+                        // gate moment had no line of its own until now
+                        msg: cycle(ORRIC_SEAL, voiceSeal++), ttl: 110, col: '#f8f0a0', y: 80,
                     }]
                     if (audible) playSfx('gate')
                 } else if (e.t === 'keeperhit') {
@@ -371,6 +382,8 @@ const ArmorOptionalGame = () => {
             voiceCryAct = -1
             voiceKeeper = 0
             voiceHusk = 0
+            voiceSeal = 0
+            voiceHold = 0
             keys = { l: false, r: false, u: false, b: false }
             keys2 = { l: false, r: false, u: false, b: false }
             setFinalInfo(null)
@@ -472,7 +485,7 @@ const ArmorOptionalGame = () => {
             for (const p of popups) {
                 p.ttl--
                 ctx.globalAlpha = p.ttl > 25 ? 1 : p.ttl / 25
-                drawText(ctx, p.msg, W / 2 - textWidth(p.msg, 2) / 2, 56, 2, p.col)
+                drawText(ctx, p.msg, W / 2 - textWidth(p.msg, 2) / 2, p.y ?? 56, 2, p.col)
             }
             ctx.globalAlpha = 1
             if (flash > 0) {
@@ -722,6 +735,7 @@ const ArmorOptionalGame = () => {
                     gs = makeGame({ seed: contractSeed })
                     parts = []; popups = []; shake = 0; flash = 0
                     voiceFall = 0; voiceCryAct = -1; voiceKeeper = 0; voiceHusk = 0
+                    voiceSeal = 0; voiceHold = 0
                     keys = { l: false, r: false, u: false, b: false }
                     setSc('play')
                 },
