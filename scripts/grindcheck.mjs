@@ -38,6 +38,7 @@ import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../sr
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
+import * as RIDERS_MOD from '../src/games/GrindCity/riders.js'   // #7970 — the rider-select half: stance multipliers over the gear rig
 import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -192,7 +193,8 @@ if (MUTI > -1 && !MUT) {
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
         'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide',
-        'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute']
+        'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
+        'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -5116,7 +5118,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             (cab16.match(/applyWear\(rig, wornSet\(shop\)\)/g) || []).length === 4)
         ok('the socks beat is wired: doSell spends nothing it cannot pay, persists, repaints — and the till bridge carries sell next to buy and equip',
             /const doSell = \(\) => \{[\s\S]{0,400}?sellSocks\(shop\)[\s\S]{0,200}?persistShop\(\)[\s\S]{0,200}?applyWear\(rig, wornSet\(shop\)\)/.test(cab16)
-            && /hud\.shopFn\.current = \{ open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell \}/.test(cab16)
+            && /hud\.shopFn\.current = \{ open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell[^}]*\}/.test(cab16)
             && /const act = sold \? null : sellable \? \(\) => hud\.shopFn\.current\.sell\(\) : worn \? null/.test(cab16))
     }
 
@@ -25612,6 +25614,92 @@ const WORDS62 = {
         && cnt7920(spot7920, 'SPOT \\u00b7 LAND IT \\u2192 MANUAL +${SPOT_LINE_PTS}') === 1
         && cnt7920(spot7920, 'SPOT \\u00b7 GRIND IT \\u2192 LAND OUT +${SPOT_LINE_PTS}') === 1
         && !/\\\\u[0-9a-fA-F]{4}/.test(spot7920))
+}
+
+// ── #7970 — THE RIDER SELECT: a persona is a STANCE over the gear rig, never
+// a new body (docs/MODELS.md holds the line — the shelf carries two bodies and
+// one of them is the rival ghost's). The stance MULTIPLIES the wink units the
+// rig pays (pop/roll/land); it grants nothing of its own, so barefoot rides
+// zero under every persona (#3941 slice 20 holds byte-exact). Every non-local
+// pays for its specialty in another channel — one up, one down — so no stance
+// is a free upgrade and none strictly dominates. SAVE rides untouched (the
+// helmet law): the stance never scales it. The rider is its own store
+// (grindcity.rider.v1), never the shop card — who you ride as is not what you
+// bought. The stance enters the sim through ONE door: applyRider at the two
+// run-start sites; the rival ghost never rides a persona. ──
+{
+    const rdRaw70 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
+    const cabRaw70 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let rdSrc70 = rdRaw70, cabSrc70 = cabRaw70
+    if (MUT === 'riderflat') rdSrc70 = rdSrc70.replace('pop: 1.6, roll: 0.85', 'pop: 1.6, roll: 1')
+    if (MUT === 'ridersaveclobber') rdSrc70 = rdSrc70.replace('save: rig?.save > 0 ? 1 : 0,', 'save: 0,')
+    if (MUT === 'riderjunkaccept') rdSrc70 = rdSrc70.replace('isRider(raw) ? raw : defaultRider', 'raw || defaultRider')
+    if (MUT === 'riderunwire') cabSrc70 = cabSrc70.replace(/applyRider\(rigOf\(shop\), rider\)/g, 'rigOf(shop)')
+    // The driven pins below run the MUTATED module when a plant fired (the
+    // slice-29 data-URL pattern — a source pin alone proves nothing; riders.js
+    // imports nothing, so the source is the whole module).
+    const RID70 = rdSrc70 === rdRaw70 ? RIDERS_MOD : await import(
+        'data:text/javascript;base64,' + Buffer.from(rdSrc70).toString('base64'))
+    const cnt70 = (hay, needle) => hay.split(needle).length - 1
+
+    // L1 — the roster: four stances, one trade each, no dominance.
+    ok('#7970 the roster is four stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 } and THE GRINDER { pop 1, roll 0.9, land 1.5 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder'
+        && RID70.defaultRider === 'local'
+        && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
+        && (() => {
+            for (const r of RID70.RIDERS) {
+                const ks = ['pop', 'roll', 'land'].map((k) => r.k[k])
+                if (r.id === 'local') { if (ks.some((v) => v !== 1)) return false; continue }
+                if (ks.filter((v) => v > 1).length !== 1 || ks.filter((v) => v < 1).length !== 1) return false
+            }
+            for (const a of RID70.RIDERS) for (const b of RID70.RIDERS) {
+                if (a.id === b.id) continue
+                if (['pop', 'roll', 'land'].every((k) => a.k[k] >= b.k[k])
+                    && ['pop', 'roll', 'land'].some((k) => a.k[k] > b.k[k])) return false
+            }
+            return true
+        })())
+
+    // L2 — the stance scales what you earned: multipliers only, save untouched,
+    // barefoot zero under every persona, junk reads the floor.
+    const rig70 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
+    const bom70 = RID70.applyRider(rig70, 'bomber')
+    ok('#7970 the stance MULTIPLIES the rig and grants nothing — applyRider scales pop/roll/land by the catalog (bomber on a 2-deck/3-skate rig: pop ×1.6, roll ×0.85, land untouched), normalizes save exactly the way applyRig does (rig?.save > 0 ? 1 : 0 — the helmet law: the stance never scales the save), reads an unknown id as THE LOCAL (k = 1, byte-identical rig), reads junk units as the floor (non-finite/negative pop/roll/land -> 0), and a BARE rig rides ZERO under every persona on the roster — zero times any stance is still zero, so #3941 slice 20 (the barefoot plaza rides exactly as before) holds under every rider',
+        Math.abs(bom70.pop - RIG_POP * 2 * 1.6) < 1e-12
+        && Math.abs(bom70.roll - RIG_ROLL * 3 * 0.85) < 1e-12
+        && bom70.land === RIG_LAND && bom70.save === 1
+        && RID70.applyRider(rig70, 'local').pop === rig70.pop
+        && RID70.applyRider(rig70, 'local').roll === rig70.roll
+        && RID70.applyRider(rig70, 'local').land === rig70.land
+        && RID70.applyRider(rig70, 'local').save === 1
+        && RID70.applyRider(rig70, 'nobody').pop === rig70.pop
+        && RID70.applyRider({ pop: -5, roll: NaN, land: Infinity, save: 'yes' }, 'local').pop === 0
+        && RID70.applyRider({ pop: -5, roll: NaN, land: Infinity, save: 'yes' }, 'local').save === 0
+        && RID70.applyRider(null, 'flow').pop === 0
+        && RIDERS_MOD.RIDER_IDS.every((id) => {
+            const r = RID70.applyRider({ pop: 0, roll: 0, land: 0, save: 0 }, id)
+            return r.pop === 0 && r.roll === 0 && r.land === 0 && r.save === 0
+        })
+        && (() => { const s = makeGame(11, 'run'); applyRig(s, RID70.applyRider({ pop: 0, roll: 0, land: 0, save: 0 }, 'grinder')); return s.rig.pop === 0 && s.rig.roll === 0 && s.rig.land === 0 })())
+
+    // L3 — the rider's own store: one honest string, junk rides THE LOCAL.
+    ok('#7970 the rider is its own store, not the card — grindcity.rider.v1 holds one honest id string: loadRider round-trips every roster id, packRider writes only roster ids, and junk (null, a JSON object, an off-roster name, undefined) rides THE LOCAL — the same trust bar the shop door holds. The store is separate from the shop card on purpose: who you ride as is not what you bought, so the v3 codec and its pins never move',
+        RID70.RIDER_KEY === 'grindcity.rider.v1'
+        && RID70.RIDER_IDS.every((id) => RID70.loadRider(id) === id && RID70.packRider(id) === id)
+        && RID70.loadRider(null) === 'local' && RID70.loadRider('nobody') === 'local'
+        && RID70.loadRider('{"id":"bomber"}') === 'local' && RID70.packRider(undefined) === 'local'
+        && RID70.isRider('flow') === true && RID70.isRider('ghost') === false)
+
+    // L4 — the cabinet: one door, both run sites, the shelf on the wall.
+    ok('#7970 the stance enters through ONE door — applyRider(rigOf(shop), rider) stands at BOTH run-start sites (the live drop-in and the harness reset) and nowhere else: applyRider is called exactly twice in the cabinet and both calls are the pinned run-start string (the rival ghost takes no rig, so it can never ride a persona), the roster comes from riders.js by named import, the pick hangs off hud.shopFn (rider: doRider), the shelf section carries data-q="rider-shelf", and the shop codec never hears the rider key — the card stays untouched by the choice',
+        cnt70(cabSrc70, 'applyRider(rigOf(shop), rider)') === 2
+        && cnt70(cabSrc70, 'applyRider(') === 2
+        && cnt70(cabSrc70, "import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'") === 1
+        && cnt70(cabSrc70, 'sell: doSell, rider: doRider }') === 1
+        && cnt70(cabSrc70, 'data-q="rider-shelf"') === 1
+        && cnt70(cabSrc70, 'RIDER_KEY') >= 2
+        && !readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8').includes('grindcity.rider.v1'))
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
