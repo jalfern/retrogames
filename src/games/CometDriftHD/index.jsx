@@ -908,6 +908,10 @@ export default function CometDriftHD() {
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); audioController.duckMusic(0.35, 0.6); shake = 16; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'COMET') { audioController.playNoise(0.12, 0.15); audioController.duckMusic(0.5, 0.35); shake = 7; rumble(100, 0.4) }
                 if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
+                // #7927: the lesson moment wears its own voice — a falling
+                // double-blip the sand itself never makes (the crash already
+                // bumps and spins); the law's words ride the panel below.
+                if (ev.e === 'zigHint' && ev.who === 'COMET') { audioController.playTone(560, 0.09, 'square', 0.1); audioController.playTone(420, 0.12, 'square', 0.09, 0.1) }
                 if (ev.e === 'end') { if (ev.place === 1) audioController.playFanfare(); else audioController.playDeath() }
             }
         }
@@ -1205,17 +1209,37 @@ export default function CometDriftHD() {
             const d = cupBadgeGeom(cssW, cssH, hs())
             return cupBadgeGeom(cssW, cssH, hs(), { hh: d.hh, hw: d.hw, cy: cssH - d.hh - 6 })
         }
+        // #7927 (#517 law): the lesson's words are the law's own — the twin
+        // teaches 'OFF-ROAD! TAP-TAP THE STEER' after the first sub-tier
+        // off-road dump; HD owns the band it rides and the look around it.
+        const ZIG_TEXT = 'OFF-ROAD! TAP-TAP THE STEER'
         const layoutOf = (u, W, H, top) => {
             const mw = Math.round(62 * u)
+            // #7927: the lesson band — the corridor between the left stack
+            // (right edge 68u) and the minimap lane (left edge W-64u), under
+            // the LAP plate and the LINK callout row (baseline top+44u). The
+            // font fits by estimate before the panel may touch a column
+            // (attractLayout's name-fit law, Node-safe — no context here).
+            const zc0 = 70 * u; const zc1 = W - 66 * u
+            const zAvail = Math.max(40, zc1 - zc0)
+            let zfs = 9
+            const zest = (f) => ZIG_TEXT.length * 0.6 * f * u + 12 * u
+            while (zfs > 6 && zest(zfs) > zAvail) zfs -= 0.5
+            const zw = Math.min(Math.round(zest(zfs)), Math.round(zAvail))
+            const zy = top + Math.round(50 * u); const zh = Math.round(16 * u)
             return {
                 u, W, H, top,
                 pos: { x: 2 * u, y: top + 2 * u, w: 40 * u, h: 30 * u },
                 speed: { x: 2 * u, y: top + 35 * u, w: 66 * u, h: 30 * u },
                 lap: { x: Math.round((W - 92 * u) / 2), y: top + 2 * u, w: Math.round(92 * u), h: Math.round(28 * u) },
                 mini: { x: Math.round(W - mw - 2 * u), y: top + PILL_DOCK, w: mw, h: mw },
+                // the drawn rect IS the contract rect (#7910 law): the gate's
+                // pixel samples ride this geometry, base included — it cannot drift.
+                zig: { x: Math.round((zc0 + zc1) / 2 - zw / 2), y: zy, w: zw, h: zh, fs: zfs, base: zy + Math.round(zh / 2 + zfs * u * 0.36) },
             }
         }
         let hudRects = layoutOf(hs(), cssW, cssH, hudTop(safeTop))
+        let zigDrawn = false // #7927: the lesson AS DRAWN this frame — the contract the gates sample
         const round = (x, y, w, h, r) => {
             hctx.beginPath()
             hctx.moveTo(x + r, y)
@@ -1378,6 +1402,27 @@ export default function CometDriftHD() {
                 hctx.shadowColor = g.phase === 'race' ? '#18c060' : '#6090ff'
                 hctx.shadowBlur = 18 * u
                 hctx.fillText(g.phase === 'race' ? 'GO!' : String(Math.ceil(g.count / 60)), W / 2, H * 0.5)
+                hctx.shadowBlur = 0
+                hctx.textAlign = 'left'
+            }
+            // #7927 (#517 law): the off-road drift lesson — the first sub-tier
+            // dump teaches the tap-tap steer that keeps a drift alive, in HD's
+            // own band: the corridor panel under the LAP plate, wearing the
+            // off-road amber the speed bar already speaks. The law's own
+            // cadence: solid through the first 180 ticks, 8-tick on/off
+            // through the last 60 — the twin counts the same seconds.
+            const zigOn = st.screen !== 'attract' && g.zigHintT > 0
+            const zigBlink = zigOn && (g.zigHintT > 60 || (g.tick >> 3) % 2 === 0)
+            zigDrawn = zigBlink
+            if (zigBlink) {
+                const Z = hudRects.zig
+                panel(Z.x, Z.y, Z.w, Z.h)
+                hctx.textAlign = 'center'
+                hctx.font = fu(Z.fs)
+                hctx.fillStyle = '#f8a040'
+                hctx.shadowColor = 'rgba(248,88,32,0.85)'
+                hctx.shadowBlur = 7 * u
+                hctx.fillText(ZIG_TEXT, Math.round(Z.x + Z.w / 2), Z.base)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
@@ -2101,6 +2146,10 @@ export default function CometDriftHD() {
                 const d = hctx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data
                 return { r: d[0], g: d[1], b: d[2], a: d[3] }
             },
+            // #7927: the lesson as DRAWN — t is the law's own countdown,
+            // drawn is this frame's gate, rect the contract geometry (base
+            // included) the pixel samples must answer to (#7910's one-geometry law).
+            zigLesson: () => ({ t: g.zigHintT, drawn: zigDrawn, rect: hudRects.zig }),
             setStick: (v) => { setStick(Number(v) || 0, 0); return padState.x },
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
