@@ -391,6 +391,24 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   (front read needs `vx<0`, rear read needs `vx−scroll>0.1`), and the honest
   brain sat in the line and died (1/12).
 
+- **#8024 item 1, seat two's half (QA):** the wear lesson generalises to the
+  wing. KeyY (desktop keyboard only — the ONE-touchpad rule stands, seat two
+  gets no pad button) flips the wing's shell nose↔tail with the same
+  edge-detected press-verb law (`w.wearHeld` latches it in `runWing`), the
+  attached shell rides the worn end through `podHomeX`, and deploy/recall keep
+  every #7372 pin. The wing's worn end rides `stateHash` (a decoration stays
+  deaf), the `wwear` event speaks the flip, and the #2841 hand-off carries
+  `mount` across — a tail-worn shell seat one calls lands on seat one's tail.
+  The wing brain's lesson is the #8117 autopilot's rule, seat two's copy:
+  crawler on the field + nose shell → press WEAR; yard clear + tail shell →
+  press it back. And the wing got the keep-out block seat one got: a flat
+  rear round (closure > 0.1, inside 24 ticks, within 24px of the wing's line)
+  or a charging crawler body walks the wing off the line — inside the
+  keep-out it walks off it, clear-but-near holds station, well clear the lanes
+  own the stick. Fresh capsule spawns seat the nose by default (`podHomeX`
+  reads `mount || nose`); the continue-path and finale re-seats re-seat the
+  pod on its worn end instead of snapping it to the nose.
+
 ## Honest gaps (S5+)
 
 - **CLOSED by #7372 item 4** — the campaign ends now (scout, SCOUT R-TYPE
@@ -682,15 +700,25 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   rounds and crushes the charge, the nose-worn shell answers too late. See the
   #8117 design note above for the keep-out, the flat-round fold and the
   measured floors (solo 6/12, co-op 8/12).
-- **OPEN — seat two's shell never turns around:** WEAR is seat-one's verb —
-  the wing's verb cluster (WASD/F/G/H) has no T, and Jon's multiplayer rule
-  keeps ONE touchpad, so the wing's pod stays nose-only. In co-op the rear
-  lesson is carried by seat one's tail (its plug shields the lanes both hulls
-  ride), but a wing flying the field alone must answer the mob's chase rounds
-  with its own risk field — which reads the rear rounds (the #8117 wing rear
-  read) but has no keep-out, so a wing pinned on its own lane can still be
-  ping-ponged into a flat round. The cabinet's stage-6/7 guides put the rear
-  shell on EVERY hull.
+- **CLOSED by #8024 item 1 (seat two's half)** — seat two's shell turns around
+  too: WEAR was seat-one's verb — the wing's verb cluster (WASD/F/G/H) had no
+  T, and Jon's multiplayer rule keeps ONE touchpad, so the wing's pod stayed
+  nose-only. Now **KeyY** flips the wing's mounted shell nose↔tail — the same
+  press-verb law seat one's #8117 block pinned (the sim edge-detects it via
+  `w.wearHeld`, the shell latches it), deploy/recall on the #7372 pins, recall
+  homing to the WORN end, the wing's worn end riding `stateHash` alongside the
+  position. A new sim event `wwear` speaks the flip (the same zip as `wear`,
+  sparks at the wing's pod), and the hand-off CARRIES THE MOUNT: a tail-worn
+  shell seat one calls with its own POD button lands on seat one's TAIL, not
+  its nose — the worn end crosses between pilots. Seat two gets no pad button
+  (one touchpad stays one touchpad); Y is the desktop-keyboard verb, and the
+  CPU wing brain plays the lesson itself: it WEARS the tail while a crawler
+  holds the field and noses back when the yard clears (#8117's lesson, seat
+  two's copy), and the wing's KEEP-OUT — the same block seat one got — walks it
+  off a flat chase round or charging crawler on its line, so a wing pinned on
+  its own lane can no longer be ping-ponged into the mob's answer. The
+  cabinet's stage-6/7 guides put the rear shell on EVERY hull; now both hulls
+  can wear it.
 - **OPEN — Stage 1 flies open starfield where the cabinet flew inside a
   collapsing colony (scout, SCOUT R-TYPE #7294):** the cabinet's first area is
   a colony interior — walls above and below with turrets mounted on them, the
@@ -767,6 +795,9 @@ The registry entry is `private` until Jon promotes it (#379).
     count and its live phase), setup `spawnCrawler:{y}` (the mob enters from
     BEHIND on its own clock — spawnCrawler owns the entry geometry) and the
     contract pad button `wear` (the flip verb, drained like POD/THROW).
+    #8024's seat-two half adds `wingMount` to the exposed state (the wing's
+    worn end, `-` when bare) and the `wwear` sim event; seat two's flip
+    itself is the desktop key Y, outside the contract's pad.
 - DebugKit (F1): GIVE POD, POD OUT/IN, GIVE BITS, TO PHASE-2, OPEN VENTS,
   SPAWN BIT POD, GIVE LASER, TO PHASE-1, OPEN MAW, HEAT CORE, P2 SEAT IN/OUT, +1 WING LIFE, WING OUT, P1 OUT,
   GEAR THE WING, TO DOBK, DOBK MAW, GIVE DOUBLE, GIVE SPEED UP, SPAWN O POD, GIVE OPTIONS, THROW OPTIONS,

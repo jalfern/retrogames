@@ -65,11 +65,12 @@ export default function RType() {
         let podQ = false // POD is a press-verb: latch so sub-frame taps (bots) still reach the sim
         let launchQ = false // #2925 Options-launch (N/M) — press-verb, seat one
         let wearQ = false // #8117 WEAR (T) flips the worn end — press-verb, seat one
-        // seat two (S4): WASD + F fire + G pod, V relieves the human. No second
+        // seat two (S4): WASD + F fire + G pod + H throw + Y wear, V relieves the human. No second
         // touchpad — Jon's multiplayer rule: the pad stays seat one's.
         const keys2 = { l: false, r: false, u: false, d: false, f: false }
         let podQ2 = false
         let launchQ2 = false // #2925 throw verb, seat two (H)
+        let wearQ2 = false // #8024 WEAR (Y) flips seat two's worn end — press-verb
         let hiscore = Number(localStorage.getItem(HS_KEY) || 0)
 
         const sfx = {
@@ -195,6 +196,8 @@ export default function RType() {
             crawlarrive: () => audioController.playSweep(180, 90, 0.2, 'sawtooth', 0.07),
             crawlfire: () => { audioController.playTone(300, 0.04, 'square', 0.06); audioController.playNoise(0.02, 0.03) },
             wear: () => { audioController.playSweep(240, 720, 0.1, 'square', 0.07); audioController.playTone(180, 0.05, 'triangle', 0.06, 0.08) },
+            // #8024 seat two's flip speaks the same zip — one verb, two cockpits
+            wwear: () => { audioController.playSweep(240, 720, 0.1, 'square', 0.07); audioController.playTone(180, 0.05, 'triangle', 0.06, 0.08) },
             // #2934 the duel speaks: its arrival is a hungry two-tone dive,
             // its gun is a sharper report than a turret's, and the crouch
             // before the pass rises like a held breath.
@@ -258,6 +261,7 @@ export default function RType() {
                     attachFlash = 14
                 }
                 else if (ev === 'wear') bursts(8, (gs.pod ? gs.pod.x : gs.ship.x) - sx, gs.pod ? gs.pod.y : gs.ship.y, 3) // #8117: the flip sparks where the shell wears
+                else if (ev === 'wwear') { const w = gs.wing; if (w && w.pod) bursts(8, w.pod.x - sx, w.pod.y, 3) } // #8024: seat two's flip sparks where ITS shell wears
                 // seat two (S4): its wrecks and ceremonies read at ITS position
                 else if (ev === 'wingdie') bursts(18, (gs.lastWreckX ?? gs.ship.x) - sx, gs.lastWreckY ?? gs.ship.y, 2)
                 else if (ev === 'wingin') { const w = gs.wing; if (w) bursts(8, w.x - sx, w.y, 3) }
@@ -295,6 +299,7 @@ export default function RType() {
             launchQ = false // #2925 press-latches die with the run
             launchQ2 = false
             wearQ = false // #8117 the flip is a press too
+            wearQ2 = false // #8024 the wing's flip dies with the run
             setMode('play')
             screen = 'play'
             startBed() // #7730 the fight has its bed from the first tick
@@ -353,9 +358,10 @@ export default function RType() {
         // seat two (S4): its keys reach the sim every tick; the human flag is
         // what hands the CPU wingman the yoke (any seat-two press takes the seat)
         const simPad2 = () => {
-            const p = { left: keys2.l, right: keys2.r, up: keys2.u, down: keys2.d, a: keys2.f, b: podQ2, l: launchQ2 }
+            const p = { left: keys2.l, right: keys2.r, up: keys2.u, down: keys2.d, a: keys2.f, b: podQ2, l: launchQ2, wear: wearQ2 }
             podQ2 = false
             launchQ2 = false
+            wearQ2 = false // #8024 the wing's flip drains the same way
             return p
         }
         const takeSeat2 = () => { if (gs.wing && !gs.wing.out) gs.wing.human = true }
@@ -524,6 +530,7 @@ export default function RType() {
             if (e.code === 'KeyF') { keys2.f = true; takeSeat2() }
             if (e.code === 'KeyG' && !e.repeat) { podQ2 = true; takeSeat2() }
             if (e.code === 'KeyH' && !e.repeat) { launchQ2 = true; takeSeat2() } // #2925 its throw
+            if (e.code === 'KeyY' && !e.repeat) { wearQ2 = true; takeSeat2() } // #8024 its flip: Y turns the wing's shell around
             if (e.code === 'KeyV' && !e.repeat && gs.wing) gs.wing.human = false
         }
         const onUp = (e) => {
@@ -626,6 +633,7 @@ export default function RType() {
                     wingX: gs.wing ? Math.round(gs.wing.x) : 0, wingY: gs.wing ? Math.round(gs.wing.y) : 0,
                     wingLives: gs.wing ? gs.wing.lives : 0, wingHuman: gs.wing && gs.wing.human ? 1 : 0,
                     wingPod: gs.wing && gs.wing.pod ? gs.wing.pod.state : '-',
+                    wingMount: gs.wing && gs.wing.pod ? gs.wing.pod.mount || 'nose' : '-', // #8024 the wing's worn end is observable
                     wingBits: gs.wing ? gs.wing.bits.length : 0, wingShield: gs.wing && shieldOnAt(gs.wing) ? 1 : 0,
                     wingWeapon: gs.wing ? gs.wing.weapon : '-', wingSpd: gs.wing ? gs.wing.spd || 0 : 0, p1out: gs.ship.out ? 1 : 0,
                     // #2980 the carry/return pair: the wink voice, its seat, seat two's dark flag

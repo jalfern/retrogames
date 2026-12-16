@@ -499,6 +499,7 @@ function makeWing(gs) {
         bits: [],
         bHeld: false,
         lHeld: false, // #2925 edge-detector for the throw verb
+        wearHeld: false, // #8024 edge-detector for the WEAR verb (seat two's mount flip)
     }
 }
 
@@ -1112,7 +1113,7 @@ function loopStage(gs) {
         fresh.x = gs.camX + 26
         fresh.y = 76
         Object.assign(gs.wing, fresh)
-        if (gs.wing.pod) { gs.wing.pod.state = 'attached'; gs.wing.pod.x = fresh.x + POD.noseX; gs.wing.pod.y = fresh.y }
+        if (gs.wing.pod) { gs.wing.pod.state = 'attached'; gs.wing.pod.x = podHomeX(fresh, gs.wing.pod); gs.wing.pod.y = fresh.y } // #8024: the wing's shell re-seats on its worn end
     }
     // the loop re-runs Walnuts-style: score and lives carry, the arm stays
 }
@@ -1216,7 +1217,7 @@ export function step(gs, pad, pad2) {
             const w = gs.wing
             if (w && !w.out && !w.dead) {
                 w.x = s.x + 26; w.y = s.y + 18
-                if (w.pod) { w.pod.state = 'attached'; w.pod.x = w.x + POD.noseX; w.pod.y = w.y }
+                if (w.pod) { w.pod.state = 'attached'; w.pod.x = podHomeX(w, w.pod); w.pod.y = w.y } // #8024: the wing's shell rides home on its worn end too
             }
         }
         if (f.t >= FINALE.total && !f.done) { f.done = true; gs.events.push('finaledone') }
@@ -2398,6 +2399,8 @@ function runWing(gs, pad2, frozen) {
     w.bHeld = !!pad.b
     const wL = !!pad.l && !w.lHeld // #2925 the throw is a press-verb here too
     w.lHeld = !!pad.l
+    const wW = !!pad.wear && !w.wearHeld // #8024 the flip is a press-verb here too
+    w.wearHeld = !!pad.wear
     if (w.inv > 0) w.inv -= 1
     w.anim += 1
     if (w.cd > 0) w.cd -= 1
@@ -2490,7 +2493,15 @@ function runWing(gs, pad2, frozen) {
             if (pd.state === 'attached') { pd.state = 'fly'; pd.grace = POD.dockGrace; gs.events.push('podlaunch') }
             else if (pd.state !== 'return') pd.state = 'return'
         }
-        if (pd.state === 'attached') { pd.x = w.x + POD.noseX; pd.y = w.y }
+        // #8024 item 1: seat two's shell turns around too — WEAR (Y) flips the
+        // worn end nose↔tail exactly like seat one's, and the attached shell
+        // rides the worn end through podHomeX. The handoff carries the mount
+        // over, so a tail-worn shell still comes home to seat one's tail.
+        if (!frozen && wW && pd.state === 'attached') {
+            pd.mount = pd.mount === 'tail' ? 'nose' : 'tail'
+            gs.events.push('wwear')
+        }
+        if (pd.state === 'attached') { pd.x = podHomeX(w, pd); pd.y = w.y }
         else if (pd.state === 'fly') {
             pd.x += POD.launch
             if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
@@ -2500,11 +2511,11 @@ function runWing(gs, pad2, frozen) {
         if (pd.state === 'return') {
             // #2841: an asked-for shell flies to the CALLER — seat one pressed POD
             // bare, so this pod is now bound for its nose and hands itself over.
-            const tgt = pd.hand && !gs.pod && !s.dead && !s.out ? { x: s.x + POD.noseX, y: s.y } : { x: w.x + POD.noseX, y: w.y }
+            const tgt = pd.hand && !gs.pod && !s.dead && !s.out ? { x: podHomeX(s, pd), y: s.y } : { x: podHomeX(w, pd), y: w.y }
             const dx = tgt.x - pd.x, dy = tgt.y - pd.y
             const m = Math.max(1e-6, Math.hypot(dx, dy))
             if (pd.hand && m <= POD.dock) {
-                gs.pod = { id: pd.id, state: 'attached', x: s.x + POD.noseX, y: s.y, grace: 0 }
+                gs.pod = { id: pd.id, state: 'attached', x: podHomeX(s, pd), y: s.y, grace: 0, mount: pd.mount }
                 w.pod = null
                 gs.events.push('poddock'); gs.events.push('force')
             }
@@ -2543,7 +2554,7 @@ function runWing(gs, pad2, frozen) {
 // arithmetic, zero gs.rng draws: the tuned stream and every S1–S3 law stay
 // byte-identical the moment a co-op run starts.
 export function wingBrain(gs) {
-    const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+    const pad = { left: false, right: false, up: false, down: false, a: false, b: false, wear: false }
     const w = gs.wing
     if (!w || w.out || w.dead || w.human || gs.mode !== 'play') return pad
     const s = gs.ship
@@ -2735,6 +2746,39 @@ export function wingBrain(gs) {
     const slipW = gs.p2 && gs.p2.dyingT === 0 ? fanSlip(gs, w.x, w.y) : 0
     if (slipW) { pad.up = slipW < 0; pad.down = slipW > 0 }
 
+    // #8024 the keep-out, seat two's copy of #8117's: the mob's answer flies
+    // flat, and the lane tie-break can ping-pong the wing across the line the
+    // same way it makes seat one buzz. Inside the keep-out, walk off the line;
+    // clear but near, hold station; well clear, the lanes own the stick. The
+    // most imminent line wins — chase round or charging crawler, one pair.
+    // Tail-worn the rounds never come to this: the shield plugs them at the
+    // pod's column, and the charge eats the ram instead.
+    let kt = 1e9
+    let kly = 0
+    for (const b of gs.bullets) {
+        if (b.x >= w.x - 4) continue
+        const closure = b.vx - gs.scroll
+        if (closure <= 0.1) continue
+        const t = (w.x - b.x) / closure
+        if (t >= 24) continue
+        const ly = b.y + b.vy * t
+        if (Math.abs(ly - w.y) > 24) continue
+        if (t < kt) { kt = t; kly = ly }
+    }
+    for (const e of gs.enemies) {
+        if (e.kind !== 'crawler' || e.state !== 'leave' || e.x >= w.x + 8) continue
+        const t = (w.x - e.x) / CRAWL.leave
+        if (t >= 24 || Math.abs(e.y - w.y) > 24) continue
+        if (t < kt) { kt = t; kly = e.y }
+    }
+    if (kt < 1e9) {
+        const d = w.y - kly // the hull's offset from the line (+ = below)
+        const ad = Math.abs(d)
+        if (ad > 16) { pad.up = false; pad.down = false } // clear but near: hold station
+        else if (d > 0) { pad.up = false; pad.down = true } // on the line: walk off it
+        else { pad.up = true; pad.down = false }
+    }
+
     // #2841 formation drift: on a quiet lane the wing eases half a body-length
     // toward its partner (the originals flew as a pair, not a spaced pair);
     // it falls back to station the moment the lane heats up.
@@ -2777,6 +2821,19 @@ export function wingBrain(gs) {
     // trigger discipline: vulcan streams; charge arms loose when its lane breathes
     pad.a = w.weapon === 'vulcan' ? true : riskAt(w.y) > 18
     if (cover) pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane
+
+    // #8024 the lesson, seat two's copy of #8117's: while a crawler holds the
+    // field, WEAR the shell at the tail — its spit plugs on the shield and its
+    // charge eats the ram; nose it back the moment the yard is clear so the
+    // offense keeps its reach. The sim edge-detects the press, so one tick of
+    // `wear` per change is the whole verb — and the mount only flips while the
+    // pod rides the hull. A shell mid-hand-off is already flying home; the
+    // lesson waits for the attach.
+    const crawlW = gs.enemies.find((e) => e.kind === 'crawler')
+    if (pdW && pdW.state === 'attached') {
+        if (crawlW && pdW.mount !== 'tail') pad.wear = true
+        else if (!crawlW && pdW.mount === 'tail') pad.wear = true
+    }
     return pad
 }
 
@@ -2806,7 +2863,7 @@ function fanSlip(gs, hx, hy) {
 }
 
 export function autopilot(gs) {
-    const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+    const pad = { left: false, right: false, up: false, down: false, a: false, b: false, wear: false }
     const s = gs.ship
     if (gs.mode !== 'play' || s.dead) return pad
     const px = s.x, py = s.y
@@ -3106,7 +3163,7 @@ export function stateHash(gs) {
         mix(wg.bits.length)
         for (const bt of wg.bits) { mix(bt.px ?? 0); mix(bt.py ?? 0) }
         mix(wg.pod ? 1 : 0)
-        if (wg.pod) { mix(wg.pod.x); mix(wg.pod.y); mix(wg.pod.state.length) }
+        if (wg.pod) { mix(wg.pod.x); mix(wg.pod.y); mix(wg.pod.state.length); mix(wg.pod.mount === 'tail' ? 1 : 0) } // #8024: the wing's worn end rides the hash too
     }
     return h >>> 0
 }

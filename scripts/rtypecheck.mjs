@@ -1225,6 +1225,125 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
         `pod=${gs.pod ? gs.pod.state : 'none'} wing=${gs.wing.pod ? gs.wing.pod.state : 'bare'}`)
 }
 
+// ------------------------------------------------- #8024 seat-two wear -----
+{ // #8024 seat two's shell turns around too: WEAR (Y) flips the wing's worn
+  // end nose<->tail exactly like seat one's, the shell rides the worn end,
+  // deploy/recall stand on the #7372 pins, and the hash hears the flip
+    const gs = coopGame(12)
+    gs.ship.inv = 999999
+    gs.wing.inv = 999999
+    gs.wing.human = true // the pad2 verb is seat two's key law, not the brain's
+    gs.caps.push({ id: 1, x: gs.wing.x + 4, y: gs.wing.y, baseY: gs.wing.y, bob: 0, type: 'force' })
+    step(gs, {}, {}); gs.events.length = 0 // attach — the nose
+    r.check('a fresh wing shell wears the NOSE',
+        !!gs.wing.pod && gs.wing.pod.mount !== 'tail' && Math.abs(gs.wing.pod.x - gs.wing.x - POD.noseX) < 1e-6,
+        `mount=${gs.wing.pod ? String(gs.wing.pod.mount) : 'none'}`)
+    step(gs, {}, { wear: true })
+    const wwore = gs.events.includes('wwear')
+    gs.events.length = 0
+    r.check('WEAR turns the wing\'s Force to the TAIL — the shell rides the stern',
+        wwore && gs.wing.pod.mount === 'tail' && Math.abs(gs.wing.pod.x - gs.wing.x + POD.tailX) < 1e-6,
+        `wwore=${wwore} mount=${gs.wing.pod ? gs.wing.pod.mount : 'gone'}`)
+    step(gs, {}, { wear: true }) // held: the edge-trigger eats the second press
+    const wheld = gs.wing.pod.mount === 'tail'
+    step(gs, {}, {}) // release
+    step(gs, {}, { wear: true })
+    gs.events.length = 0
+    r.check('the wing\'s WEAR is a press-verb — held does not re-flip, release+press turns it home',
+        wheld && gs.wing.pod.mount === 'nose' && Math.abs(gs.wing.pod.x - gs.wing.x - POD.noseX) < 1e-6,
+        `mount=${gs.wing.pod ? gs.wing.pod.mount : 'gone'}`)
+    // deploy from the tail: the #7372 laws stand on the wing too
+    step(gs, {}); step(gs, {}, { wear: true }); gs.events.length = 0 // wear it tail again
+    step(gs, {}, { b: true }); gs.events.length = 0
+    r.check('deployed from the wing\'s tail, the shell still streams FORWARD',
+        gs.wing.pod.state === 'fly', `state=${gs.wing.pod ? gs.wing.pod.state : 'none'}`)
+    step(gs, {}, { b: true }); gs.events.length = 0
+    step(gs, {}, {}) // release — the recall is its own press
+    step(gs, {}, { b: true }); gs.events.length = 0 // recall
+    let whomed = false
+    for (let i = 0; i < 200 && !whomed; i++) { step(gs, {}, {}); whomed = gs.wing.pod && gs.wing.pod.state === 'attached'; gs.events.length = 0 }
+    step(gs, {}, {}); gs.events.length = 0 // the snap to the worn home lands next tick
+    r.check('the wing\'s recall comes home to the WORN end — the tail stays worn',
+        whomed && gs.wing.pod.mount === 'tail' && Math.abs(gs.wing.pod.x - gs.wing.x + POD.tailX) < 1e-6,
+        `state=${gs.wing.pod ? gs.wing.pod.state : 'gone'} mount=${gs.wing.pod ? gs.wing.pod.mount : '-'}`)
+    // the worn end is sim truth — the hash hears the flip with the position held
+    const h0 = stateHash(gs)
+    gs.wing.pod.mount = 'nose'
+    r.check('the wing\'s worn end is sim truth — the hash hears the flip', stateHash(gs) !== h0, `${stateHash(gs)} vs ${h0}`)
+    gs.wing.pod.mount = 'tail'
+}
+
+{ // #8024 the wing brain's lesson and keep-out: WEAR while the mob's charge
+  // holds the field, nose it back when the yard clears; and the mob's flat
+  // answers walk it off the line the same way seat one's do (#8117)
+    const gs = coopGame(12)
+    gs.ship.inv = 999999
+    gs.wing.inv = 999999
+    gs.wing.human = false // the brain's own account
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.wing.pod = { id: 77, state: 'attached', x: gs.wing.x + POD.noseX, y: gs.wing.y, grace: 0 }
+    const quiet = wingBrain(gs)
+    r.check('quiet lane, nose shell: the brain keeps the offense at reach',
+        quiet.wear === false, `wear=${quiet.wear}`)
+    spawnCrawler(gs, { y: gs.wing.y })
+    const mob = wingBrain(gs)
+    r.check('a crawler on the field: the brain WEARs at the tail — the ram answers the charge',
+        mob.wear === true, `wear=${mob.wear}`)
+    gs.enemies.length = 0
+    gs.wing.pod.mount = 'tail'
+    const clear = wingBrain(gs)
+    r.check('yard clear, tail worn: the brain noses it back — the offense keeps its reach',
+        clear.wear === true, `wear=${clear.wear}`)
+    // the keep-out, seat two's copy of #8117's: flat rounds and charging
+    // crawlers walk the wing off the line they are aimed at
+    gs.wing.pod.mount = 'nose'
+    gs.bullets.push({ id: 91, x: gs.wing.x - 15, y: gs.wing.y - 5, vx: 1.3, vy: 0 })
+    const kp = wingBrain(gs)
+    r.check('a round on the wing\'s line: the keep-out walks it off — down, never into it',
+        kp.down === true && kp.up === false, `up=${kp.up} down=${kp.down}`)
+    gs.bullets.length = 0
+    gs.enemies.push({ id: 92, kind: 'crawler', x: gs.wing.x - 10, y: gs.wing.y - 4, baseY: gs.wing.y - 4, hp: CRAWL.hp, state: 'leave', stateT: 0, shots: 0, cd: 0, vx: 0, vy: 0, inv: 0, anim: 0 })
+    const kc = wingBrain(gs)
+    r.check('a charging crawler on the line: the same walk-off — the ram never meets the hull',
+        kc.down === true && kc.up === false, `up=${kc.up} down=${kc.down}`)
+}
+
+{ // #8024 end to end: the lesson drives the verb through the sim — a CPU wing
+  // with a nose shell and a crawler on the field flips to the tail by its own
+  // press, and the shell rides the stern
+    const gs = coopGame(12)
+    gs.ship.inv = 999999
+    gs.wing.inv = 999999
+    gs.wing.human = false
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.caps.length = 0
+    gs.wing.pod = { id: 77, state: 'attached', x: gs.wing.x + POD.noseX, y: gs.wing.y, grace: 0 }
+    spawnCrawler(gs, { y: gs.wing.y })
+    let flipped = false
+    for (let i = 0; i < 30 && !flipped; i++) { step(gs, {}); flipped = gs.wing.pod && gs.wing.pod.mount === 'tail'; gs.events.length = 0 }
+    r.check('end to end: the brain\'s own press flips the wing\'s shell to the tail',
+        flipped && Math.abs(gs.wing.pod.x - gs.wing.x + POD.tailX) < 1e-6,
+        `mount=${gs.wing.pod ? gs.wing.pod.mount : 'gone'}`)
+}
+
+{ // #8024 the handoff carries the mount: a tail-worn shell handed to seat one
+  // lands on seat one's TAIL, not its nose — the worn end crosses between pilots
+    const gs = coopGame(5)
+    gs.ship.inv = 999999
+    gs.wing.inv = 999999
+    gs.wing.human = true // keep the brain's lesson off the pin — seat two idles
+    gs.wing.pod = { id: 77, state: 'attached', x: gs.wing.x + POD.noseX, y: gs.wing.y, grace: 0, mount: 'tail' }
+    gs.bullets.length = 0
+    let got = false
+    for (let i = 0; i < 90 && !got; i++) { step(gs, { b: i === 0 }, {}); gs.events.length = 0; got = !!gs.pod }
+    step(gs, {}); gs.events.length = 0 // seat one's attached snap
+    r.check('the handoff carries the mount — a tail-worn shell lands on seat one\'s tail',
+        got && gs.pod.mount === 'tail' && Math.abs(gs.pod.x - gs.ship.x + POD.tailX) < 1e-6 && !gs.wing.pod,
+        `mount=${gs.pod ? gs.pod.mount : 'none'} dx=${gs.pod ? (gs.pod.x - gs.ship.x).toFixed(1) : '-'} wing=${gs.wing.pod ? gs.wing.pod.state : 'bare'}`)
+}
+
 // ---------------------------------------------------- #2901 law set -------
 { // desperation phase — the core speeds up past 1000
     const quiet = (g) => { g.enemies.length = 0; g.bullets.length = 0; g.missiles.length = 0; g.ship.inv = 999999 }
