@@ -733,15 +733,22 @@ const SSXGame = () => {
                 }
             }
             if (g.end && screenRef.current === 'play') {
+                // #7989: the summary line reads the tournament, not the last
+                // heat — loadHeat resets the per-heat counters, so tricks and
+                // bails come from the sim's accumulated books and the best
+                // place from the per-heat places (the EACH HEAT row's source).
+                const heatsRow = net.racing || g.mode === 'showoff' ? null : (g.heatPlaces || []).filter(Boolean)
                 setResult({
-                    end: g.end, why: g.why, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, score: p.score, online: net.racing,
+                    end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
+                    place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
+                    score: p.score, online: net.racing,
                     // #7588: the tournament table rule 6 promises — final
                     // standings plus each heat's place, offline only (online
                     // keeps the FRIENDS podium; showoff never scores).
                     standings: net.racing || g.mode === 'showoff' ? null
                         : g.riders.map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
                             .sort((a, b) => b.pts - a.pts),
-                    heats: net.racing || g.mode === 'showoff' ? null : (g.heatPlaces || []).filter(Boolean),
+                    heats: heatsRow,
                 })
                 overAt = performance.now()
                 setMode('over')
