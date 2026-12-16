@@ -11,7 +11,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 339 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around)
+node scripts/rtypecheck.mjs       # sim + browser: 359 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -391,6 +391,25 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   (front read needs `vx<0`, rear read needs `vx−scroll>0.1`), and the honest
   brain sat in the line and died (1/12).
 
+- **#8148 the wing's shell turns around (builder):** the cabinet's ATTACH
+  lesson lands on seat two's hull too. The wing's pod stayed nose-only because
+  WEAR was seat-one's verb — **R** is now the wing's own (keyboard-only; the
+  touchpad stays ONE per Jon's rule, and on touch the CPU holds seat two and
+  plays the lesson itself): `runWing` edge-detects the press via
+  `w.wearHeld`, the mount flips like seat one's, the attached shell rides
+  `podHomeX` (the worn end), recall and the loop-carry come home to it, and
+  the plug law answers at the wing's column. The worn end is sim truth —
+  `stateHash` mixes the wing's mount alongside its position. The CPU wingman
+  grew the autopilot's lesson (tail while a crawler holds the field, nose
+  back when the yard clears, a hand-off shell never re-worn) and the #8117
+  keep-out verbatim on its own column, so a wing pinned on its lane walks off
+  the flat line instead of buzz-sawing in it. Zero rng anywhere new — every
+  read is arithmetic on live positions — and the solo path is untouched by
+  construction (wing null ⇒ runWing returns, the hash's wing section stays
+  skipped). DebugKit grew WING POD / WING WEAR and the mount on the status
+  line; the probe grew `wingPodMount` so the browser laws read the worn end.
+  Measured: 359/359, prove-red 8 reds on a broken flip guard.
+
 ## Honest gaps (S5+)
 
 - **CLOSED by #7372 item 4** — the campaign ends now (scout, SCOUT R-TYPE
@@ -682,15 +701,26 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   rounds and crushes the charge, the nose-worn shell answers too late. See the
   #8117 design note above for the keep-out, the flat-round fold and the
   measured floors (solo 6/12, co-op 8/12).
-- **OPEN — seat two's shell never turns around:** WEAR is seat-one's verb —
-  the wing's verb cluster (WASD/F/G/H) has no T, and Jon's multiplayer rule
-  keeps ONE touchpad, so the wing's pod stays nose-only. In co-op the rear
-  lesson is carried by seat one's tail (its plug shields the lanes both hulls
-  ride), but a wing flying the field alone must answer the mob's chase rounds
-  with its own risk field — which reads the rear rounds (the #8117 wing rear
-  read) but has no keep-out, so a wing pinned on its own lane can still be
-  ping-ponged into a flat round. The cabinet's stage-6/7 guides put the rear
-  shell on EVERY hull.
+- **CLOSED by #8148** — seat two's shell turns around now: the cabinet's
+  stage-6/7 guides put the rear shell on EVERY hull, and here the wing's pod
+  stayed nose-only because WEAR was seat-one's verb and the wing's cluster
+  (WASD/F/G/H) had no wear key. **R** is the wing's own WEAR (keyboard-only —
+  Jon's multiplayer rule keeps ONE touchpad, and on a thumb-only screen the
+  CPU holds seat two (#7730) and wears the tail itself): the sim edge-detects
+  the press, the mount flips, the shell rides the worn end, deploy streams
+  forward from wherever it wore, recall and the loop-carry come home to the
+  WORN end, and the plug law (reading `pd.x/pd.y`) answers at the wing's own
+  column. The worn end is sim truth on both hulls — `stateHash` mixes the
+  wing's mount alongside its position, so a decoration stays deaf. The CPU
+  wingman plays the autopilot's lesson verbatim — tail while a crawler holds
+  the field, nose back when the yard clears, and a shell seat one has called
+  away (hand) is never re-worn, per-hull gear — and the wing's risk field
+  grew the #8117 keep-out verbatim (flat rear round or charging crawler body
+  within 24 ticks and 24 px of the wing's line → walk off it; clear-but-near
+  → hold station), the answer to the ping-pong the rear read alone could not
+  settle. Zero rng anywhere new; the solo (wing-null) path is untouched by
+  construction. 20 laws (18 sim + 2 browser) + prove-red (broke the flip
+  guard → 8 red).
 - **OPEN — Stage 1 flies open starfield where the cabinet flew inside a
   collapsing colony (scout, SCOUT R-TYPE #7294):** the cabinet's first area is
   a colony interior — walls above and below with turrets mounted on them, the

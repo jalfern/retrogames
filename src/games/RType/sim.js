@@ -499,6 +499,7 @@ function makeWing(gs) {
         bits: [],
         bHeld: false,
         lHeld: false, // #2925 edge-detector for the throw verb
+        wearHeld: false, // #8148 edge-detector for seat two's WEAR verb (mount flip)
     }
 }
 
@@ -1027,6 +1028,7 @@ function respawnWing(gs) {
     fresh.x = gs.camX + 26
     fresh.y = clamp((s.dead || s.out ? 120 : s.y) < 120 ? 164 : 76, FIELD_TOP + 8, FIELD_BOT - 8)
     Object.assign(w, fresh) // lives / human / out stay on the seat object
+    w.wearHeld = false // #8148 the edge-detector comes home with the hull — a stale press must not eat the first WEAR
     gs.events.push('wingin')
 }
 
@@ -1112,7 +1114,8 @@ function loopStage(gs) {
         fresh.x = gs.camX + 26
         fresh.y = 76
         Object.assign(gs.wing, fresh)
-        if (gs.wing.pod) { gs.wing.pod.state = 'attached'; gs.wing.pod.x = fresh.x + POD.noseX; gs.wing.pod.y = fresh.y }
+        gs.wing.wearHeld = false // #8148 the loop re-seats the detector too
+        if (gs.wing.pod) { gs.wing.pod.state = 'attached'; gs.wing.pod.x = podHomeX(fresh, gs.wing.pod); gs.wing.pod.y = fresh.y } // #8148: it comes home to the worn end
     }
     // the loop re-runs Walnuts-style: score and lives carry, the arm stays
 }
@@ -2398,6 +2401,8 @@ function runWing(gs, pad2, frozen) {
     w.bHeld = !!pad.b
     const wL = !!pad.l && !w.lHeld // #2925 the throw is a press-verb here too
     w.lHeld = !!pad.l
+    const wWear = !!pad.wear && !w.wearHeld // #8148 WEAR is a press-verb here too — seat two turns its own shell
+    w.wearHeld = !!pad.wear
     if (w.inv > 0) w.inv -= 1
     w.anim += 1
     if (w.cd > 0) w.cd -= 1
@@ -2486,11 +2491,20 @@ function runWing(gs, pad2, frozen) {
         // commanded) and gives up the errand if the caller no longer needs it.
         if (pd.hand && (gs.pod || s.dead || s.out)) pd.hand = false
         if (!frozen && pd.hand && pd.state === 'attached') pd.state = 'return'
+        // #8148: seat two turns its own Force around — the same ATTACH lesson
+        // seat one got in #8117: the mounted shell swaps nose↔tail, deploy
+        // streams forward from wherever it wore, and recall comes home to the
+        // WORN end. The plug law reads pd.x/pd.y, so a tail-worn shell answers
+        // the chase rounds at the wing's own column.
+        if (!frozen && wWear && pd.state === 'attached') {
+            pd.mount = pd.mount === 'tail' ? 'nose' : 'tail'
+            gs.events.push('wwear')
+        }
         if (!frozen && wB) {
             if (pd.state === 'attached') { pd.state = 'fly'; pd.grace = POD.dockGrace; gs.events.push('podlaunch') }
             else if (pd.state !== 'return') pd.state = 'return'
         }
-        if (pd.state === 'attached') { pd.x = w.x + POD.noseX; pd.y = w.y }
+        if (pd.state === 'attached') { pd.x = podHomeX(w, pd); pd.y = w.y } // #8148: it rides the worn end
         else if (pd.state === 'fly') {
             pd.x += POD.launch
             if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
@@ -2500,7 +2514,8 @@ function runWing(gs, pad2, frozen) {
         if (pd.state === 'return') {
             // #2841: an asked-for shell flies to the CALLER — seat one pressed POD
             // bare, so this pod is now bound for its nose and hands itself over.
-            const tgt = pd.hand && !gs.pod && !s.dead && !s.out ? { x: s.x + POD.noseX, y: s.y } : { x: w.x + POD.noseX, y: w.y }
+            // #8148: otherwise it homes to the WORN end — the tail stays worn.
+            const tgt = pd.hand && !gs.pod && !s.dead && !s.out ? { x: s.x + POD.noseX, y: s.y } : { x: podHomeX(w, pd), y: w.y }
             const dx = tgt.x - pd.x, dy = tgt.y - pd.y
             const m = Math.max(1e-6, Math.hypot(dx, dy))
             if (pd.hand && m <= POD.dock) {
@@ -2543,7 +2558,7 @@ function runWing(gs, pad2, frozen) {
 // arithmetic, zero gs.rng draws: the tuned stream and every S1–S3 law stay
 // byte-identical the moment a co-op run starts.
 export function wingBrain(gs) {
-    const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+    const pad = { left: false, right: false, up: false, down: false, a: false, b: false, wear: false } // #8148 the wear verb joins the wing's stick
     const w = gs.wing
     if (!w || w.out || w.dead || w.human || gs.mode !== 'play') return pad
     const s = gs.ship
@@ -2735,6 +2750,40 @@ export function wingBrain(gs) {
     const slipW = gs.p2 && gs.p2.dyingT === 0 ? fanSlip(gs, w.x, w.y) : 0
     if (slipW) { pad.up = slipW < 0; pad.down = slipW > 0 }
 
+    // #8148 the keep-out generalises to the wing: the #8117 law verbatim, on
+    // the wing's own column. A flat chase round (or the charging crawler body
+    // behind it) within 24 ticks and 24px of the wing's line gets the wing
+    // walking off the line; clear of it but near, hold station; well clear,
+    // the lanes own the stick. The most imminent line wins — round or body,
+    // one collinear pair. This is the answer to the ping-pong the rear read
+    // alone could not settle: two safe lanes straddling the flat line flip
+    // every tick and the wing buzzes in place. Zero rng — positions and states.
+    let kt = 1e9
+    let kly = 0
+    for (const b of gs.bullets) {
+        if (b.x >= w.x - 4) continue
+        const closure = b.vx - gs.scroll
+        if (closure <= 0.1) continue
+        const t = (w.x - b.x) / closure
+        if (t >= 24) continue
+        const ly = b.y + b.vy * t
+        if (Math.abs(ly - w.y) > 24) continue
+        if (t < kt) { kt = t; kly = ly }
+    }
+    for (const e of gs.enemies) {
+        if (e.kind !== 'crawler' || e.state !== 'leave' || e.x >= w.x + 8) continue
+        const t = (w.x - e.x) / CRAWL.leave
+        if (t >= 24 || Math.abs(e.y - w.y) > 24) continue
+        if (t < kt) { kt = t; kly = e.y }
+    }
+    if (kt < 1e9) {
+        const d = w.y - kly // the wing's offset from the line (+ = below)
+        const ad = Math.abs(d)
+        if (ad > 16) { pad.up = false; pad.down = false } // clear but near: hold station
+        else if (d > 0) { pad.up = false; pad.down = true } // on the line: walk off it
+        else { pad.up = true; pad.down = false }
+    }
+
     // #2841 formation drift: on a quiet lane the wing eases half a body-length
     // toward its partner (the originals flew as a pair, not a spaced pair);
     // it falls back to station the moment the lane heats up.
@@ -2777,6 +2826,20 @@ export function wingBrain(gs) {
     // trigger discipline: vulcan streams; charge arms loose when its lane breathes
     pad.a = w.weapon === 'vulcan' ? true : riskAt(w.y) > 18
     if (cover) pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane
+
+    // #8148 the lesson the cabinet teaches, seat two's copy: the mob from
+    // behind is answered from behind. While a crawler holds the field, WEAR
+    // the shell at the tail — its spit is a chase round that plugs on the
+    // shield and its charge eats the ram; nose it back the moment the yard
+    // clears so the offense keeps its reach. Same law as the autopilot (the
+    // sim edge-detects the press, so one tick of `wear` per change is the
+    // whole verb) — but the wing's OWN shell: per-hull gear, and a shell
+    // seat one has called away (hand) is never re-worn. Zero rng.
+    const crawlW = gs.enemies.find((e) => e.kind === 'crawler')
+    if (pdW && !pdW.hand && pdW.state === 'attached') {
+        if (crawlW && pdW.mount !== 'tail') pad.wear = true
+        else if (!crawlW && pdW.mount === 'tail') pad.wear = true
+    }
     return pad
 }
 
@@ -3106,7 +3169,7 @@ export function stateHash(gs) {
         mix(wg.bits.length)
         for (const bt of wg.bits) { mix(bt.px ?? 0); mix(bt.py ?? 0) }
         mix(wg.pod ? 1 : 0)
-        if (wg.pod) { mix(wg.pod.x); mix(wg.pod.y); mix(wg.pod.state.length) }
+        if (wg.pod) { mix(wg.pod.x); mix(wg.pod.y); mix(wg.pod.state.length); mix(wg.pod.mount === 'tail' ? 1 : 0) } // #8148 the worn end is sim truth here too
     }
     return h >>> 0
 }
