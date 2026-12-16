@@ -438,21 +438,27 @@ const STARS = (() => {
 
 // #7372 item 3 — the world changes. The cabinet's areas have their own ground
 // and biome; this rebuild fought every leg and every boss over one
-// starfield-and-nebula gradient. Leg is area: leg 1 the open sky (the
-// cabinet's indigo — untouched), leg 2 high orbit over the planet the fortress
-// was cut from (steel sky, cold nebulae, the planet's dark limb under the
-// field), leg 3 the descent to the Bydo bridgehead (ember sky, warm haze, a
-// jagged crust on the horizon — the area's own ground). The loop drifts the
-// sky one deterministic step (#7360 gave the loop a voice; now it has a sky
-// too), saturating at RAMP.cap = 3. Shared: the star layers, the sparkle, the
-// vignette — only the world's paint changes. All original, all in code.
+// starfield-and-nebula gradient. Leg is area: leg 1 the colony interior
+// (marrow umber, vein-glow nebulae, spore motes where the stars were —
+// #8024: the cabinet's first area is the inside of the wound), leg 2 high
+// orbit over the planet the fortress was cut from (steel sky, cold nebulae,
+// the planet's dark limb under the field), leg 3 the descent to the Bydo
+// bridgehead (ember sky, warm haze, a jagged crust on the horizon — the
+// area's own ground). The loop drifts the sky one deterministic step (#7360
+// gave the loop a voice; now it has a sky too), saturating at RAMP.cap = 3.
+// Shared: the star layers, the sparkle, the vignette — only the world's
+// paint changes. All original, all in code.
 const WORLD = {
     1: {
-        sky: ['#04040f', '#0a0a24', '#101034'],
-        neb: [[64, 28, 110, 0.3], [20, 90, 120, 0.22], [150, 30, 70, 0.2]],
-        haze: [90, 120, 170, 0.14],
-        wash: [[52, 190, 150, 0.11], [52, 130, 190, 0.07]],
-        edge: '#1c2440',
+        // #8024 the colony interior: marrow umber, vein-glow nebulae, and the
+        // wound's spore motes. The open indigo sky belonged to a stage that
+        // no longer exists — the wall bands carry the ground now.
+        sky: ['#100503', '#1c0c07', '#28130b'],
+        neb: [[122, 58, 44, 0.3], [86, 38, 58, 0.22], [168, 88, 56, 0.2]],
+        haze: [170, 92, 60, 0.14],
+        wash: [[150, 70, 45, 0.11], [110, 52, 70, 0.07]],
+        edge: '#40201a',
+        spore: true,
     },
     2: {
         sky: ['#05070d', '#0a1120', '#121b2b'],
@@ -531,10 +537,22 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
     wash.addColorStop(1, rgba(biome.wash[1], 0))
     ctx.fillStyle = wash
     ctx.fillRect(0, 0, W, H)
+    // #8024 the wound breathes: a slow membrane wash pulsing with the tick —
+    // the interior's own tide, low behind the field
+    if (leg === 1) {
+        const br = 0.045 + 0.03 * Math.sin(tick * 0.018)
+        const breath = ctx.createRadialGradient(W * 0.5, H * 0.52, 26, W * 0.5, H * 0.52, 190)
+        breath.addColorStop(0, `rgba(168,88,56,${br.toFixed(3)})`)
+        breath.addColorStop(1, 'rgba(168,88,56,0)')
+        ctx.fillStyle = breath
+        ctx.fillRect(0, 0, W, H)
+    }
     // four parallax layers, far to near: far = sparse, small, dim blue-gray;
     // near = dense, large, bright white-cyan; about a third of the near
-    // brightest burn warm
+    // brightest burn warm. The colony's interior swaps the cold sky for the
+    // wound's own motes — spore-light drifting in the marrow (#8024)
     const F = [0.13, 0.27, 0.46, 0.75]
+    const spore = !!biome.spore
     for (let l = 0; l < 4; l++) {
         for (const st of STARS[l]) {
             const sx = ((st.x - camX * F[l] - tick * (0.012 + l * 0.009)) % W + W) % W
@@ -544,7 +562,7 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
             // hugging the core — the feathered radial bloom this replaced (#5447)
             // read as lens bokeh at play scale; one chunky pixel language
             if (l >= 2 && st.b > 0.78) {
-                ctx.fillStyle = warm ? 'rgba(255,190,110,0.28)' : 'rgba(150,180,215,0.24)'
+                ctx.fillStyle = warm || spore ? 'rgba(255,190,110,0.28)' : 'rgba(150,180,215,0.24)'
                 const bx = sx | 0, by = st.y | 0
                 const sz = l === 3 ? 2 : 1
                 ctx.fillRect(bx - 1, by, 1, sz)
@@ -554,21 +572,21 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
             }
             let fill
             if (l === 3)
-                fill = tw ? (warm ? '#ffedd6' : '#ffffff') : (warm ? '#ffcf96' : '#c8dcff')
+                fill = tw ? (warm || spore ? '#ffedd6' : '#ffffff') : (warm || spore ? '#ffcf96' : '#c8dcff')
             else if (l === 2)
-                fill = st.b > 0.85 ? '#c4dcf4' : '#89aed4'
+                fill = spore ? (st.b > 0.85 ? '#e0b488' : '#a87850') : (st.b > 0.85 ? '#c4dcf4' : '#89aed4')
             else if (l === 1)
-                fill = '#5e76a0'
+                fill = spore ? '#7a5038' : '#5e76a0'
             else
-                fill = '#2a3a58'
+                fill = spore ? '#42281a' : '#2a3a58'
             const sz = l === 3 ? 2 : l === 2 && st.b > 0.85 ? 2 : 1
             ctx.fillStyle = fill
             ctx.fillRect(sx | 0, st.y | 0, sz, sz)
         }
     }
     // the area's own ground — drawn over the stars so the horizon occludes
-    // them: leg 2's planet limb, leg 3's crust. Leg 1 is open sky; nothing
-    // between it and the stars.
+    // them: leg 2's planet limb, leg 3's crust. Leg 1 is the colony interior
+    // — its ground is the wound's own bands, drawn with the field (#8024).
     if (leg === 2) {
         // high orbit — the planet's dark limb under the field, one cold rim
         // pixel where crust meets sky (the fortress was cut from this world)
@@ -642,6 +660,28 @@ export function drawLarva(ctx, e, camX) {
 
 export function drawTurret(ctx, e, camX) {
     const x = Math.round(e.x - camX), y = Math.round(e.y)
+    if (e.wall) {
+        // #8024 the wound's own gun: a flesh socket set INTO the band, the
+        // barrel riding the corridor's edge (aim points down the tunnel).
+        // The socket stays inside the band; only the barrel clears the face —
+        // a protruding housing is a lip the pilot must un-see (#2938).
+        ctx.fillStyle = '#3a2418'
+        ctx.fillRect(x - 6, y - 5, 12, 10)
+        ctx.fillStyle = '#221410'
+        ctx.fillRect(x - 4, y - 3, 8, 6)
+        const a = e.aim || Math.PI
+        ctx.strokeStyle = '#54301c'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8)
+        ctx.stroke()
+        if (e.anim < 5) { ctx.fillStyle = '#ff9a5c'; ctx.fillRect(x + Math.cos(a) * 8 - 1, y + Math.sin(a) * 8 - 1, 3, 3) }
+        // the vein spark — the wound's lit core, warm where the field's is cyan
+        ctx.fillStyle = '#ff8a50'
+        ctx.fillRect(x - 1, y - 1, 2, 2)
+        return
+    }
     ctx.fillStyle = '#5a606c'
     ctx.fillRect(x - 7, y - 3, 14, 7)
     ctx.fillStyle = '#b8bec9'
@@ -905,6 +945,15 @@ export function drawBullet(ctx, b, camX) {
         ctx.restore()
         return
     }
+    if (b.warm) { // #8024 the wound's own tracer: an ember riding the corridor's
+        // edge, where the field's bullets are cyan — the wall speaks in its
+        // own colour before your eye finds the gun
+        ctx.fillStyle = '#a85838'
+        ctx.fillRect(Math.round(b.x - camX) - 2, Math.round(b.y) - 1, 4, 2)
+        ctx.fillStyle = '#ff9a5c'
+        ctx.fillRect(Math.round(b.x - camX), Math.round(b.y) - 1, 2, 2)
+        return
+    }
     ctx.drawImage(SPR.bullet, Math.round(b.x - camX) - 2, Math.round(b.y) - 2)
 }
 
@@ -1038,6 +1087,34 @@ export function drawWave(ctx, q, camX) {
 // armour hull-segment: riveted plates with a lit open-side edge
 export function drawSeg(ctx, e, camX) {
     const x = Math.round(e.x - camX)
+    if (e.wall) {
+        // #8024 the colony's band: charred-umber flesh, not riveted plate —
+        // the wound's own wall. The face rim breathes with the chunk's anim;
+        // the growth nodes ride INSIDE the band and never protrude into the
+        // lane (#2938's lesson: a lip the pilot must un-see is a death). The
+        // paint clips to the field — the collision band reaches past the
+        // hairlines, the pixels stop at them like every slab's.
+        const y0 = Math.max(e.y0, FIELD_TOP)
+        const y1 = Math.min(e.y1, FIELD_BOT)
+        const h = y1 - y0
+        const top = (e.y0 + e.y1) / 2 < 120 // the ceiling band: the lane hangs below
+        ctx.fillStyle = '#221410'
+        ctx.fillRect(x, y0, e.len, h)
+        ctx.fillStyle = '#2e1c14'
+        for (let px = 0; px < e.len - 4; px += 8) ctx.fillRect(x + px + 1, y0 + 1, 6, Math.max(3, h - 2))
+        ctx.fillStyle = '#54301c'
+        for (let px = 4; px < e.len - 4; px += 10) {
+            const n = (e.id * 7 + px * 13) % 5
+            ctx.fillRect(x + px, top ? y1 - 5 - n : y0 + 2 + n, 3, 3)
+        }
+        // the face: a vein rim on the lane side, pulsing across the chunks
+        const pulse = (Math.sin((e.anim || 0) * 0.06 + x * 0.11) + 1) / 2
+        ctx.fillStyle = '#7a4030'
+        ctx.fillRect(x, top ? y1 - 2 : y0, e.len, 2)
+        ctx.fillStyle = pulse > 0.55 ? '#a85838' : '#8a4c34'
+        ctx.fillRect(x, top ? y1 - 1 : y0 + 1, e.len, 1)
+        return
+    }
     ctx.fillStyle = '#4a3c2c'
     ctx.fillRect(x, e.y0, e.len, e.y1 - e.y0)
     ctx.fillStyle = '#6a5a48'

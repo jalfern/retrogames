@@ -62,6 +62,43 @@ export const DOBK = {
     station: 188,     // screen-x of the hull face when it planters itself
 }
 
+// #8024 item 2 — THE COLONY (leg 1's identity): the cabinet's first area is
+// the inside of a Bydo colony — walls above and below, turrets mounted on
+// them, the flight threading a breathing corridor. "Inside the wound", not
+// "outer space". The heightmap is pure arithmetic on world x — two
+// incommensurate sines per wall, ZERO rng draws, so the tuned streams stay
+// theirs and every replay breathes the same wound. The walls ride the
+// hullseg machinery for free: solid to the hull, eat shots with a clank,
+// refuse the Force shell, shove duelists, and score as walls in both
+// brains' lane risks. Legs 2-3 keep their open skies — the colony is the
+// first area's own read, and the Phase-1 lock clears it like every plate.
+export const COLONY = {
+    chunk: 32,      // wall chunk width — the bands' pixel language
+    maxDepth: 16,   // a face may reach at most this far into the field —
+    minGap: 112,    // …and the corridor never closes under this — threadable
+    lead: 96,       // chunks and guns are kept this far ahead of the camera
+    tail: 40,       // and live this far behind it
+    turretF: 272,   // floor-gun spacing in world px — sparse: the wound
+    turretC: 352,   // speaks, it does not chatter (measured against the
+    cdF: 200,       // teach-curve pilot's bank)
+
+    gunIn: 6,       // the guns ride EMBEDDED in the band (face ∓ 6): the band
+                    // kills the hull at face+4, so an embedded gun is never
+                    // reachable — a fixture of the wound, not a body in the
+                    // lane (measured: a protruding gun is a collision the
+                    // flip-sweep cannot un-see once it has flown past).
+}
+export function colDepthC(x) {
+    const d = 9 + 10 * Math.sin(x * 0.019) + 7 * Math.sin(x * 0.0077 + 2.1) + 3 * Math.sin(x * 0.043 + 0.7)
+    return Math.max(0, Math.min(COLONY.maxDepth, Math.round(d)))
+}
+export function colDepthF(x) {
+    const d = 9 + 10 * Math.sin(x * 0.0165 + 1.3) + 7 * Math.sin(x * 0.0091 + 4.2) + 3 * Math.sin(x * 0.047 + 2.9)
+    return Math.max(0, Math.min(COLONY.maxDepth, Math.round(d)))
+}
+export const colCeilY = (x) => FIELD_TOP + colDepthC(x)
+export const colFloorY = (x) => FIELD_BOT - colDepthF(x)
+
 export const CFG = {
     shipSpeed: 2.1,
     vulcanCd: 6,
@@ -547,6 +584,7 @@ export function makeGame(seed = 1) {
         pending: [],               // {t,run} — run is authored, not serialized: keep ids
         schedule: WAVES.map((w, i) => ({ ...w, idx: i, fired: false })),
         waveIdx: 0,
+        colony: null,                  // #8024 leg 1's wall state {cNext,fNext,tF,tC} — null until the colony opens
         banner: 0,
         p1: null,                  // Phase-1 hull
         next1up: CFG.oneUpEvery,
@@ -788,6 +826,77 @@ function addBitOn(gs, ship, bits, isWing) {
     return true
 }
 
+// #8024 the colony gives way where a slab rides: the slab IS the wall's
+// buttress there — a wall piece would hang a second lip under the pilot's
+// slab-skip and anchor it into the plate. Tested at chunk-spawn time and
+// again from spawnSeg (a chunk may exist before its slab fires).
+const slabOverlaps = (gs, x0, x1, top) => gs.enemies.some((e) =>
+    e.kind === 'hullseg' && !e.wall && x0 < e.x + e.len && x1 > e.x &&
+    (top ? e.y1 < (FIELD_TOP + FIELD_BOT) / 2 : e.y0 > (FIELD_TOP + FIELD_BOT) / 2))
+
+// #8024 keep the colony ahead of the camera: wall chunks + the guns mounted
+// on them. Pure world-x arithmetic — zero rng draws, ever (the stream law);
+// the guns' cadences are tick arithmetic like the carriers' (#2818). Chunks
+// are flat 32px bands (the slab's own language); the face breathes between
+// chunks. Both faces are kept, minus the spans a slab owns.
+export function spawnColony(gs) {
+    if (gs.leg !== 1 || gs.camLock) return
+    if (!gs.colony) {
+        const start = gs.camX - COLONY.tail
+        gs.colony = {
+            cNext: Math.floor(start / COLONY.chunk) * COLONY.chunk,
+            fNext: Math.floor(start / COLONY.chunk) * COLONY.chunk,
+            tF: 88 + COLONY.turretF * Math.max(0, Math.ceil((start - 88) / COLONY.turretF)),
+            tC: 176 + COLONY.turretC * Math.max(0, Math.ceil((start - 176) / COLONY.turretC)),
+        }
+    }
+    const col = gs.colony
+    const horizon = gs.camX + W + COLONY.lead
+    while (col.cNext < horizon) {
+        const x = col.cNext
+        col.cNext += COLONY.chunk
+        if (slabOverlaps(gs, x, x + COLONY.chunk, true)) continue // the ceiling slab owns this span
+        gs.enemies.push({
+            id: gs.nextId++, kind: 'hullseg', wall: 1,
+            x, y0: -8, y1: colCeilY(x + COLONY.chunk / 2), len: COLONY.chunk,
+            vx: 0, hp: Infinity, inv: Infinity,
+        })
+    }
+    while (col.fNext < horizon) {
+        const x = col.fNext
+        col.fNext += COLONY.chunk
+        if (slabOverlaps(gs, x, x + COLONY.chunk, false)) continue // the floor slab owns this span
+        gs.enemies.push({
+            id: gs.nextId++, kind: 'hullseg', wall: 1,
+            x, y0: colFloorY(x + COLONY.chunk / 2), y1: H + 8, len: COLONY.chunk,
+            vx: 0, hp: Infinity, inv: Infinity,
+        })
+    }
+    // the guns: floor face and ceiling face, staggered, EMBEDDED in the band
+    // (face ∓ gunIn) — fixtures of the wound; the muzzle clears the face by 3
+    // px, the same standoff a slab turret's round gets
+    while (col.tF < horizon) {
+        const x = col.tF
+        col.tF += COLONY.turretF
+        if (slabOverlaps(gs, x - 8, x + 8, false)) continue
+        const id = gs.nextId++
+        gs.enemies.push({
+            id, kind: 'turret', wall: 1, x, y: colFloorY(x) + COLONY.gunIn,
+            face: -1, hp: 3, cd: 130 + ((id * 53) % 70), anim: 0, inv: 0, edgeUp: false,
+        })
+    }
+    while (col.tC < horizon) {
+        const x = col.tC
+        col.tC += COLONY.turretC
+        if (slabOverlaps(gs, x - 8, x + 8, true)) continue
+        const id = gs.nextId++
+        gs.enemies.push({
+            id, kind: 'turret', wall: 1, x, y: colCeilY(x) - COLONY.gunIn,
+            face: -1, hp: 3, cd: 130 + ((id * 53) % 70), anim: 0, inv: 0, edgeUp: true,
+        })
+    }
+}
+
 function spawnSeg(gs, cfg) {
     const id = gs.nextId++
     gs.enemies.push({
@@ -801,6 +910,15 @@ function spawnSeg(gs, cfg) {
         y: topSeg ? cfg.y1 + 9 : cfg.y0 - 9,               // gun protrudes toward the open lane
         face: -1, hp: 3, cd: 60 + Math.floor(rng(gs) * 60), anim: 0, inv: 0,
         edgeUp: topSeg,
+    })
+    // #8024 the colony gives way where this slab rides — the slab IS the
+    // wall's buttress there; a wall piece hanging a second lip under the
+    // pilot's slab-skip would anchor it into the plate (the lip fight).
+    const sx = gs.camX + W + 20
+    gs.enemies = gs.enemies.filter((e) => {
+        if (!e.wall) return true
+        const e1 = e.kind === 'hullseg' ? e.x + e.len : e.x + 6
+        return !(e.x < sx + cfg.len + 8 && e1 > sx - 8)
     })
 }
 
@@ -825,7 +943,7 @@ function startPhase1(gs) {
     gs.camLock = true
     // the dreadnought's arrival clears the field: stray hull-plates and their
     // guns fall away (leaving them would freeze the station on a slab the lock ends)
-    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number')
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
     gs.bullets.length = 0
     gs.missiles.length = 0
     const hx = gs.camX + 170   // hull face anchors mid-right of screen
@@ -854,7 +972,7 @@ function startPhase1(gs) {
 // a flank gun pair and a hunter battery ride the plating.
 function startPhase2(gs) {
     gs.camLock = true
-    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number')
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
     gs.bullets.length = 0
     gs.missiles.length = 0
     gs.p2 = {
@@ -961,7 +1079,7 @@ function startLeg3(gs) {
 // run exactly where it always did, just past a bigger graveyard.
 function startDobk(gs) {
     gs.camLock = true
-    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number')
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
     gs.bullets.length = 0
     gs.missiles.length = 0
     gs.dobk = {
@@ -1070,6 +1188,7 @@ function loopStage(gs) {
     gs.camX = 0
     gs.camLock = false
     gs.enemies.length = 0
+    gs.colony = null // #8024 the colony re-opens with the loop's leg 1
     gs.bullets.length = 0
     gs.missiles.length = 0
     gs.shots.length = 0
@@ -1158,6 +1277,7 @@ export function continueRun(gs) {
         gs.camX = 0
         gs.camLock = false
         gs.enemies.length = 0
+        gs.colony = null // #8024 the colony re-opens where the run fell
         gs.bullets.length = 0
         gs.missiles.length = 0
         gs.shots.length = 0
@@ -1277,6 +1397,7 @@ function runWorld(gs, pad, frozen, pad2) {
     if (s.x < gs.camX + 2) s.x = gs.camX + 2
     if (s.x > gs.camX + W - 10) s.x = gs.camX + W - 10
     if (!frozen && sAlive && s.x - CFG.crushX <= gs.camX && killShip(gs, s, gs, 'crush')) return
+    spawnColony(gs) // #8024 the colony breathes — leg 1's walls ride ahead of the camera
 
     // --- ship
     if (!frozen && sAlive) {
@@ -1407,6 +1528,10 @@ function runWorld(gs, pad, frozen, pad2) {
     for (let i = gs.caps.length - 1; i >= 0; i--) {
         const c = gs.caps[i]
         c.x -= 0.85; c.bob += 0.06; c.y = c.baseY + Math.sin(c.bob) * 16
+        // #8024 the colony never buries a capsule: the wound's faces slide the
+        // capsule along the corridor as it drifts — arithmetic on live
+        // positions, zero rng (the stream law)
+        if (gs.leg === 1) c.y = clamp(c.y, colCeilY(c.x) + 14, colFloorY(c.x) - 14)
         if (c.x < gs.camX - 20) { gs.caps.splice(i, 1); continue }
         let taken = false
         if (!frozen && sAlive && Math.abs(c.x - s.x) < 12 && Math.abs(c.y - s.y) < 12) {
@@ -1688,13 +1813,28 @@ function runWorld(gs, pad, frozen, pad2) {
             if (e.x < gs.camX - 24) { gs.enemies.splice(i, 1); continue }
         } else if (e.kind === 'turret') {
             const tp = nearestPilot(gs, e.x, e.y) // S4: the guns take the nearer hull
-            e.aim = Math.atan2(tp.y - e.y, tp.x - e.x)
+            // #8024 the wound's own guns do not AIM: a wall gun speaks down the
+            // corridor — straight left at its muzzle's height. Aimed fire from a
+            // face is a duel the flip-band pilot cannot win (measured: every
+            // extra aimed source spent the teach bank and the win floor); a
+            // horizontal round only hunts the hull that flies AT the wound.
+            // The colony's guns spend NO rng — tick arithmetic keeps the tuned
+            // stream theirs (the carriers' law, #2818).
+            e.aim = e.wall ? Math.PI : Math.atan2(tp.y - e.y, tp.x - e.x)
             e.cd -= 1
             if (e.cd <= 0 && !frozen && e.x > gs.camX && e.x < gs.camX + W + 10) {
-                const dx = tp.x - e.x, dy = tp.y - e.y
-                const m = Math.max(1e-6, Math.hypot(dx, dy))
-                gs.bullets.push({ id: gs.nextId++, x: e.x, y: e.y + (e.edgeUp ? -6 : 6), vx: (dx / m) * 1.3, vy: (dy / m) * 1.3 })
-                e.cd = 95 + Math.floor(rng(gs) * 55)
+                if (e.wall) {
+                    // the muzzle clears the face by 3 px (the slab turret's own
+                    // standoff); the round rides the corridor's edge home
+                    const my = e.edgeUp ? 9 : -9
+                    gs.bullets.push({ id: gs.nextId++, x: e.x, y: e.y + my, vx: -1.3, vy: 0, warm: 1 })
+                    e.cd = COLONY.cdF + ((e.id * 37) % 61)
+                } else {
+                    const dx = tp.x - e.x, dy = tp.y - e.y
+                    const m = Math.max(1e-6, Math.hypot(dx, dy))
+                    gs.bullets.push({ id: gs.nextId++, x: e.x, y: e.y + (e.edgeUp ? -6 : 6), vx: (dx / m) * 1.3, vy: (dy / m) * 1.3 })
+                    e.cd = 95 + Math.floor(rng(gs) * 55)
+                }
                 if (hotGuns(gs, e)) e.cd = Math.floor(e.cd * 0.75)   // #2906
                 e.anim = 0
                 gs.events.push('tsfire')
@@ -1903,6 +2043,9 @@ function runWorld(gs, pad, frozen, pad2) {
         }
         // hullseg: anchored to world; scrolls out of life behind the camera
         if (e.kind === 'hullseg' && e.x + e.len < gs.camX - 8) { gs.enemies.splice(i, 1); continue }
+        // #8024 the colony's guns scroll out behind the camera too — the wound
+        // does not follow the convoy into the next area
+        if (e.wall && e.kind !== 'hullseg' && e.x < gs.camX - 24) { gs.enemies.splice(i, 1); continue }
     }
 
     // --- player shots
@@ -2921,7 +3064,15 @@ export function autopilot(gs) {
                     if (t < 50 && Math.abs(e.baseY + Math.sin(e.sine + t * 0.08) * 22 - y) < 10) consider(t)
                 }
             }
-            if (e.kind === 'hullseg' && px + 6 > e.x - 16 && px < e.x + e.len && y > e.y0 - 12 && y < e.y1 + 12) consider(0.5)
+            // #8024 the wound's chunks score a wider net than a slab's: the
+            // faces step between 32px chunks (the sines run ~12px per chunk at
+            // their steepest), so a lane must clear a face by 16, not 12, and
+            // see it 48px out — a slab keeps the tuned 12/16 window exactly.
+            if (e.kind === 'hullseg') {
+                const m = e.wall ? 16 : 12
+                const lead = e.wall ? 48 : 16
+                if (px + 6 > e.x - lead && px < e.x + e.len && y > e.y0 - m && y < e.y1 + m) consider(0.5)
+            }
             if ((e.kind === 'turret' || e.kind === 'pod' || e.kind === 'bitpod' || e.kind === 'crawler') && Math.abs(e.x - px) < 34 && Math.abs(e.y - y) < 24) consider(0.5) // #8117: the crawler's charge is a wall too
             if (e.kind === 'gond' && e.dyingT === 0) {
                 // #7981 ring tactics, range-aware: at distance the circle is a
@@ -2966,11 +3117,30 @@ export function autopilot(gs) {
     }
     const safe = lanes.filter((l) => l.risk >= 20)
     // an approaching slab owns the station soon: commit to its open side early
-    const slab = gs.enemies.find((e) => e.kind === 'hullseg' && px < e.x + e.len + 6 && e.x - px < 56)
+    // (#8024: a wall chunk is NOT a slab here — the wound's bands ride the same
+    // machinery, and the first hullseg in range may be one)
+    const slab = gs.enemies.find((e) => e.kind === 'hullseg' && !e.wall && px < e.x + e.len + 6 && e.x - px < 56)
     let lane
     if (!safe.length) {
         lane = lanes.reduce((a, b) => (b.risk > a.risk ? b : a), lanes[0] || { y: 118, risk: 0 })
-        if (slab) lane = { y: (slab.y0 + slab.y1) / 2 >= 120 ? FIELD_TOP + 10 : FIELD_BOT - 10, risk: lane.risk }
+        // #8024 inside the colony the faces bracket the field and the slabs
+        // ride their spans: the commit takes the slab's open side CLAMPED to
+        // the corridor's worst-case faces (a FIELD extreme sits inside a band
+        // where the wound runs deep — measured: body:hullseg at the ceiling
+        // past a floor slab), and with no slab near it holds the corridor's
+        // middle — never lanes[0], whose flip toward the near edge is a flip
+        // INTO a face.
+        if (slab) {
+            const open = (slab.y0 + slab.y1) / 2 >= 120
+            lane = {
+                y: gs.colony
+                    ? (open ? FIELD_TOP + COLONY.maxDepth + 14 : FIELD_BOT - COLONY.maxDepth - 14)
+                    : (open ? FIELD_TOP + 10 : FIELD_BOT - 10),
+                risk: lane.risk,
+            }
+        } else if (gs.colony && gs.leg === 1) {
+            lane = { y: (colCeilY(px + 40) + colFloorY(px + 40)) / 2, risk: lane.risk }
+        }
     } else {
         // the great ship: ride the maw lane — hunters curve to you there.
         // in the field: hold a live launcher's lane and cut its birds at the
