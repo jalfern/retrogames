@@ -80,6 +80,42 @@ if (MUTATE_WHO) {
     })
 }
 
+// #7894 delivery proof: the mutation above only means anything if the dev
+// server hands the BROWSER the broken module. Vite's transform cache can
+// serve stale code after an in-place write (a watcher-invalidation miss —
+// observed once on this box: the browser gates measured the CLEAN module
+// while the pins correctly read the mutant on disk; #2047's lesson under a
+// new key — results the session trusted, measured on clean code). Poll the
+// served module until it carries the mutation; abort loudly if it never
+// does, rather than report browser-side greens that proved nothing.
+if (MUTATE_WHO && !SKIP_BROWSER) {
+    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
+    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/index.jsx'
+    // ALL THREE planted gates must ride in the served module — a partial
+    // variant (e.g. a cache holding an earlier one-gate experiment) must not
+    // pass the proof. Strings match the SERVED form: esbuild re-quotes string
+    // literals and reflows the one-line `if (...) { stmt }` sources, so no
+    // want-string may span the `) {` boundary (the chime gate's body lands on
+    // the next line in the served module — a tail past it never matches).
+    const gates = [
+        ['bump', ['ev.e === "bump" && ev.who === "PLAYER"', "ev.e === 'bump' && ev.who === 'PLAYER'"]],
+        ['chime', ['ev.e === "lap" && ev.who === "PLAYER") {', "ev.e === 'lap' && ev.who === 'PLAYER') {"],],
+        ['ledger', ['ev.who === "PLAYER" && ev.t > 60', "ev.who === 'PLAYER' && ev.t > 60"]],
+    ]
+    let served = ''
+    const servedAll = () => gates.every(([, vs]) => vs.some((w) => served.includes(w)))
+    for (let i = 0; i < 20 && !servedAll(); i++) {
+        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
+        if (!servedAll()) await new Promise((r) => setTimeout(r, 1000))
+    }
+    if (!servedAll()) {
+        const missing = gates.filter(([, vs]) => !vs.some((w) => served.includes(w))).map(([n]) => n).join('+')
+        console.error(`MUTATE_WHO: ${modUrl} served module missing the ${missing} gate(s) for 20s — the browser gates would measure clean code (stale transform cache, or a form mismatch). Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
 // chime mutant (#478 item 5): flatten the gold bell's sparkle so the ladder's
 // chime stops rising — the gold-bell gate MUST go red under this run.
 const AUDIO = resolve(HERE, '../src/games/CometDriftHD/audio.js')
