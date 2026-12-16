@@ -368,28 +368,24 @@ for (const g of games) {
 }
 
 // ---- named HUD corners (the exact crowding #1653 flagged) ---------------------
-// LunarLander: the #3566 centred token row (gauges off the corners — the
-// FEEDBACK/PADS chrome covered them at every viewport) now rides the beam
-// (#7902 — vector glyphs, not system type): FUEL/ALT/VERT/HORIZ drawn with
-// drawGlyphText at TOP y=38, size 9 — glyph box 9px tall (units 0..4 × u=9/4)
-// plus the 1.5px round-cap margin — centred, gap 14. The stage keeps its
-// 512x384 aspect box. LL_HALF_W is the worst-case token set (FUEL 999 /
-// ALT 9999 / VERT +999 / HORIZ R 99) through glyphWidth(s, 9) = len*9 - 2.25,
-// plus the three gaps and the stroke cap; LL_BANDS brackets the glyph box.
-// The pin keeps the row where the check below measures it, and keeps the stage.
+// LunarLander: right-column readouts ALT(y16)/HORIZ(y40) in a 512x384 stage,
+// aspect box centred in the root, HUD text rows (~24px) below it; the canvas
+// flex-shrinks no further than its intrinsic height (384).
 const llIdx = read('../src/games/LunarLander/index.jsx')
 const llSim = read('../src/games/LunarLander/sim.js')
 const llWrap = llIdx.slice(0, llIdx.indexOf('WatchButton on=')).split('\n').reverse().find((l) => l.includes('style={{')) || ''
 const llPillTop = (OFF(llWrap, 'top') || { base: 3.5 * REM }).base
 // #3566 — the gauges moved from the corners (the FEEDBACK/PADS chrome covered
-// them at every viewport) to one centred token row, play-screen only.
+// them at every viewport) to one centred token row, play-screen only; #7902
+// turned the row into beam glyphs at y=38 (cap 9, stroke ±0.75, no glow).
+// The pin keeps the row where the check below measures it, and keeps the stage.
 rep.check('pin: LL stage 512x384 + centred gauge row unchanged',
     llSim.includes('export const W = 512') && llSim.includes('export const H = 384') &&
     llIdx.includes('aspect-[512/384]') &&
     llIdx.includes("drawGlyphText(ctx, s, x, 38, 9, col, 0, 'left')") &&
     llIdx.includes("screenRef.current === 'play'"))
-const LL_BANDS = [[36, 50]]           // beam-glyph row: box 37.25..47.75 incl. round cap
-const LL_HALF_W = 180                // canvas units, half the worst-case token row + cap (#7902)
+const LL_BANDS = [[37, 48]]           // beam gauge-row band incl. round-cap stroke
+const LL_HALF_W = 175                // canvas units, half the token row worst case (~348 wide)
 const ROWS = 24
 let llWorst = Infinity
 for (const vp of VPS) {

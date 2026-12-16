@@ -1177,6 +1177,45 @@ if (args.includes('--mutate-hud')) {
     })
 }
 
+// #7910 mapdock mutant: fold the minimap dock back to the row top — the WATCH
+// pill sits on the map's top arc again, exactly the pre-#7910 hole. The law
+// pin AND both browser clearance gates MUST report a FAIL under this run.
+const MDLAW = 'export const PILL_DOCK = 50'
+const MDUTIL = 'export const PILL_DOCK = 2 /* mapdockmut */'
+let mapdockmutat = false
+if (args.includes('--mutate-mapdock')) {
+    const msrc = readFileSync(SCENE, 'utf8')
+    if (!msrc.includes(MDLAW)) { console.error('MUTATE_MAPDOCK: dock law not found — probing stale code.'); process.exit(2) }
+    plant(SCENE, msrc.replace(MDLAW, MDUTIL))
+    mapdockmutat = true
+    console.log('  ..    mutated: the minimap dock folds back to the row top — the pill covers the map; law pin + browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (mapdockmutat) {
+            pull(SCENE)
+            console.log('  ..    mapdock mutation restored')
+        }
+    })
+}
+
+// #7910 delivery proof: like #7894's — the browser gates only mean something
+// if the dev server hands the BROWSER the broken dock law (a stale transform
+// cache would measure clean geometry and report a green that proved nothing).
+if (args.includes('--mutate-mapdock') && !SKIP_BROWSER) {
+    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
+    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/scene.js'
+    let served = ''
+    const servedMut = () => /PILL_DOCK\s*=\s*2\b/.test(served)
+    for (let i = 0; i < 20 && !servedMut(); i++) {
+        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
+        if (!servedMut()) await new Promise((r) => setTimeout(r, 1000))
+    }
+    if (!servedMut()) {
+        console.error(`MUTATE_MAPDOCK: ${modUrl} served module never carried the mutation for 20s — the browser gates would measure clean code. Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated dock law')
+}
+
 // ---------------------------------------------------- phone HUD (#478 item 8)
 // A 390x844 portrait phone is width-bound under the old fit ratio (0.93) and
 // drew 7px digits. Portrait viewports now take a height-driven lift, the floor
@@ -1185,7 +1224,7 @@ if (args.includes('--mutate-hud')) {
 console.log('phone HUD (#478 item 8 — portrait scale, readable floor, safe-area top):')
 {
     const HS = await import('file://' + SCENE + '?t=' + (Date.now() + 4))
-    const { hudScale, hudTop, HUD_MIN, HUD_PORTRAIT_MAX, CHROME_BAND } = HS
+    const { hudScale, hudTop, HUD_MIN, HUD_PORTRAIT_MAX, CHROME_BAND, PILL_DOCK } = HS
     const OLD = (w, h) => Math.max(0.72, Math.min(2, Math.min(h / 240, w / 420)))
     ok(HUD_MIN > 0.72, `floor lifted 0.72 → ${HUD_MIN} (no more 7px digits on a small screen)`)
     const phone = hudScale(390, 844)
@@ -1208,6 +1247,15 @@ console.log('phone HUD (#478 item 8 — portrait scale, readable floor, safe-are
     ok(SRC8.includes('hudScale(cssW, cssH)') && SRC8.includes('hudTop(safeTop)'), 'index.jsx drives scale + top from the shared laws')
     ok(SRC8.includes("'--sat'"), 'the shell reads the same safe-area inset the chrome uses')
     ok(SRC8.includes('hud: () =>'), 'the harness measures the live HUD layout via __cometHDTest.hud()')
+    // #7910: the WATCH pill is docked chrome — 4.75rem (76px) top + the 44px
+    // pill (#1656) + the 8px gap the toast keeps over it (#1653) = a clear
+    // dock at 128px from the safe-area top. The row starts at CHROME_BAND
+    // (78), so the top-right panel docks at hudTop + PILL_DOCK. Pre-#7910 the
+    // minimap drew at the row top and the pill covered its top arc — and the
+    // rival dots near it — on every race frame, desktop and phone alike.
+    ok(CHROME_BAND + PILL_DOCK >= 76 + 44 + 8, `the minimap dock clears the WATCH pill's band (row ${CHROME_BAND} + dock ${PILL_DOCK} = ${CHROME_BAND + PILL_DOCK}px >= 128 — pill y76-120 + 8px gap)`)
+    ok(SRC8.includes('y: top + PILL_DOCK'), 'the minimap rect docks below the pill band (one geometry, measured by __cometHDTest.hud())')
+    ok(SRC8.includes('const MR = hudRects.mini'), 'the drawn minimap reads the contract rect — no second geometry to drift')
 }
 
 // ------------------------------------------------------------------ rules
@@ -2342,13 +2390,16 @@ if (!SKIP_BROWSER) {
                 const r = el.getBoundingClientRect()
                 return { x: r.left, y: r.top, w: r.width, h: r.height, bottom: r.bottom, right: r.right }
             }
-            return { hud, arcade: rect('[data-nav="arcade"]'), pause: rect('[data-nav="pause"]'), feedback: rect('[data-feedback="open"]') }
+            return { hud, arcade: rect('[data-nav="arcade"]'), pause: rect('[data-nav="pause"]'), feedback: rect('[data-feedback="open"]'), watch: rect('[data-watch-toggle="1"]') }
         })
-        const { hud, arcade, pause, feedback } = m
+        const { hud, arcade, pause, feedback, watch } = m
         const leftStack = Math.max(arcade.bottom, feedback ? feedback.bottom : 0)
         ok(hud.u >= 1.1, `portrait 390x844 draws a thumb-readable cluster (u=${hud.u.toFixed(2)})`)
         ok(hud.pos.y >= leftStack && hud.speed.y >= leftStack, `POS/speed dock below the WHOLE left stack (arcade ${arcade.bottom.toFixed(0)}px, feedback ${feedback ? feedback.bottom.toFixed(0) : 'n/a'}px vs rows ${hud.pos.y.toFixed(0)}/${hud.speed.y.toFixed(0)})`)
         ok(hud.mini.y >= pause.bottom && hud.lap.y >= pause.bottom && hud.pos.y >= leftStack, `every panel starts below the chrome row (buttons bottom ${pause.bottom.toFixed(0)}px vs rows ${hud.mini.y.toFixed(0)}/${hud.pos.y.toFixed(0)})`)
+        // #7910: the WATCH pill is docked chrome the #478 gates never measured
+        // — in portrait it used to cover the map's top half for the whole race.
+        ok(watch && hud.mini.y >= watch.bottom + 8, `the minimap clears the WATCH pill in portrait (pill bottom ${watch ? watch.bottom.toFixed(0) : 'n/a'}px + 8px gap vs map top ${hud.mini.y.toFixed(0)}px)`)
         ok(hud.lap.x >= hud.pos.x + hud.pos.w && hud.lap.x + hud.lap.w <= hud.mini.x, 'LAP / POS / minimap do not overlap each other at portrait scale')
         ok(hud.mini.x + hud.mini.w <= hud.W && hud.mini.y + hud.mini.h <= hud.H && hud.pos.y + hud.pos.h <= hud.H, 'every panel stays inside the viewport')
         ok(hud.pos.w >= 40 && hud.lap.h >= 26, `panels themselves grew with the scale (POS ${hud.pos.w.toFixed(0)}x${hud.pos.h.toFixed(0)}, LAP h ${hud.lap.h})`)
@@ -2376,14 +2427,17 @@ if (!SKIP_BROWSER) {
                 const r = el.getBoundingClientRect()
                 return { x: r.left, y: r.top, w: r.width, h: r.height, bottom: r.bottom, right: r.right }
             }
-            return { hud, attract: window.__cometHDTest.attract(), arcade: rect('[data-nav="arcade"]'), pause: rect('[data-nav="pause"]'), feedback: rect('[data-feedback="open"]') }
+            return { hud, attract: window.__cometHDTest.attract(), arcade: rect('[data-nav="arcade"]'), pause: rect('[data-nav="pause"]'), feedback: rect('[data-feedback="open"]'), watch: rect('[data-watch-toggle="1"]') }
         })
-        const { hud, attract, arcade, pause, feedback } = m
+        const { hud, attract, arcade, pause, feedback, watch } = m
         const leftStack = Math.max(arcade.bottom, feedback ? feedback.bottom : 0)
         const rightStack = pause.bottom
         ok(hud.pos.y >= leftStack && hud.speed.y >= leftStack, `POS/speed dock below the whole left stack (arcade ${arcade.bottom.toFixed(0)}px, feedback ${feedback ? feedback.bottom.toFixed(0) : 'n/a'}px vs rows ${hud.pos.y.toFixed(0)}/${hud.speed.y.toFixed(0)})`)
         ok(hud.lap.y >= Math.max(leftStack, rightStack), `LAP docks below both stacks (left ${leftStack.toFixed(0)}px / right ${rightStack.toFixed(0)}px vs row ${hud.lap.y.toFixed(0)})`)
         ok(hud.mini.y >= rightStack && hud.mini.y >= leftStack, `minimap docks below both stacks (left ${leftStack.toFixed(0)}px / right ${rightStack.toFixed(0)}px vs row ${hud.mini.y.toFixed(0)})`)
+        // #7910: desktop too — the pill docked at 4.75rem sat on the map's top
+        // arc on every race frame; the map now docks below the pill's band.
+        ok(watch && hud.mini.y >= watch.bottom + 8, `the minimap clears the WATCH pill on desktop (pill bottom ${watch ? watch.bottom.toFixed(0) : 'n/a'}px + 8px gap vs map top ${hud.mini.y.toFixed(0)}px)`)
         ok(attract.band[0] >= leftStack, `the attract band starts below the left stack (band ${attract.band[0].toFixed(0)} vs ${leftStack.toFixed(0)})`)
         ok(hud.u >= 1.5, `desktop draws a coarse readable cluster (u=${hud.u.toFixed(2)})`)
     } finally {

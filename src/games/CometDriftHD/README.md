@@ -220,6 +220,8 @@ npm run cometdrifthdscenerycheck    # #639 dress audit: build/rules/win on every
 npm run cometdrifthdscenerycheck -- --mutate  # parks a barrier on the line, RED
 npm run cometdrifthdcheck -- --mutate     # kills particle spawning, demands RED
 npm run cometdrifthdcheck -- --mutate-spin  # freezes the wheel-blur law, demands RED
+npm run cometdrifthdcheck -- --mutate-mapdock # folds the map dock back to the row
+                                            # top (the pill covers the map), demands RED
 npm run cometdrifthdcheck -- --mutate-heal # disarms device-loss self-heal, demands RED
 npm run cometdrifthdcheck -- --mutate-bloom2d # refuge 2D bloom never paints, demands RED
 npm run cometdrifthdphonecheck    # #987 phone audit: navigator.gpu killed BEFORE page
@@ -287,16 +289,23 @@ brain gate). See the GP README for the full seat design and mutant history.
   the bump handler now fires, and `--mutate-who` (the three gates folded
   back to `'PLAYER'`) — which must redden all of them.
 
-- **OPEN — the WATCH pill sits on the minimap for the whole race** (scout,
-  slot e 2026-12-15, #7294 rotation): the shared WATCH pill docks
-  top-right (4.75rem + safe-area) and HD's minimap panel docks top-right
-  too — the pill covers the top of the map panel, hiding the track's top
-  arc and any rival dot near it, on every race frame, desktop and phone
-  (portrait: the map is almost fully hidden). The #478 chrome-clearance
-  gates measure the ARCADE/PAUSE/FEEDBACK chrome and never the pill, so
-  the collision shipped unseen. (The GP twin docks the same pill over the
-  same corner; the per-game wrapper is ours to move, or the HUD's right
-  column can reserve the dock.)
+- **CLOSED (#7910):** the WATCH pill sat on the minimap for the whole race —
+  the shared pill docks top-right (4.75rem + safe-area, 44px tall per #1656,
+  so y76-120 + inset) and HD's minimap drew at the instrument row's top
+  (`hudTop + 2u`), so the pill covered the map's top arc and any rival dot
+  near it on every race frame, desktop and phone alike (portrait: the map was
+  almost fully hidden). The #478 chrome-clearance gates measured the ARCADE/
+  PAUSE/FEEDBACK chrome and never the pill, so the collision shipped unseen.
+  The right column now reserves the dock: the map draws at `hudTop +
+  PILL_DOCK` (PILL_DOCK = 50 → 8rem = 128px + inset, the same 8px gap the
+  toast keeps over the pill per #1653), and the drawn rect IS the contract
+  rect (`hudRects.mini` — one geometry, it cannot drift). Gates: the law pin
+  (`cometdrifthdcheck`: row 78 + dock 50 ≥ 128), the source pins (layoutOf +
+  the drawn map read the dock), two browser gates measuring the LIVE pill's
+  DOM rect (390x844 portrait + 1280x720 desktop: `mini.y ≥ watch.bottom +
+  8`), and `--mutate-mapdock` (folds the dock back to the row top) — which
+  must redden all of them. The shared pill is untouched; the GP twin keeps
+  its own corner (its map clearance is a filed bug note of its own).
 
 - **OPEN — the off-road drift lesson never reaches HD players** (scout,
   slot e 2026-12-15, #7294 rotation): the shared sim fires `zigHint` on
@@ -545,3 +554,33 @@ same HD scars. DEV: `sandState().sim` reports `{cells, coals, depth}`;
 `cometdrifthdsandcheck` gates the depth/decal laws, the chip→crack fade,
 heal-away deletes, queue bounds, determinism, and `--mutate` pairs the merge
 off (`v = v0`) and demands red.
+
+## The map docks below the pill (#7910)
+
+The minimap is where a player watches rivals come up behind and reads the
+next corner — and the shared WATCH pill sat on top of it on every race
+frame: the pill docks top-right at 4.75rem + safe-area and stands 44px tall
+(#4048 / #1656), so it owned y76-120 + inset, while the map drew at the
+instrument row's top (`hudTop + 2u`). The pill covered the track's top arc
+and every rival dot near it; in phone portrait the map was almost fully
+hidden. The #478 chrome-clearance gates measured the ARCADE/PAUSE/FEEDBACK
+chrome and never the pill — the exact blind spot that let the collision ship
+unseen (scout, slot e 2026-12-15, #7294 rotation).
+
+The right column now reserves the dock, and the pill keeps its arcade-wide
+law — the shared chrome is untouched:
+
+- **The law.** `PILL_DOCK = 50` (scene.js): the pill's bottom rides 120px +
+  inset (4.75rem top + 44px); the 8px gap the watch toast keeps over it
+  (#1653) puts a clear dock at 8rem = 128px + inset. The instrument row
+  starts at CHROME_BAND (78), so a top-right panel sharing the corner with
+  the pill docks at `hudTop + PILL_DOCK` — never at the row top.
+- **One geometry.** `layoutOf`'s `mini` rect IS the docked rect, and the race
+  draw reads `hudRects.mini` — the pixels and `__cometHDTest.hud()` cannot
+  drift. The draw used to carry a second hard-coded copy of the map position
+  (row top), which is why the contract could not see the collision.
+- **The gates** (`cometdrifthdcheck`): the law pin (row 78 + dock 50 ≥ 128),
+  the source pins (layoutOf docks; the drawn map reads the contract rect),
+  and two browser gates that measure the LIVE pill's DOM rect on a portrait
+  phone and on desktop (`mini.y ≥ watch.bottom + 8`). `--mutate-mapdock`
+  folds the dock back to the row top and all of them must go red.

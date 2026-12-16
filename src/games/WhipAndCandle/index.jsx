@@ -58,6 +58,7 @@ const WhipAndCandleGame = () => {
         let keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
         let shake = 0
         let flash = 0
+        let payT = 0
         let popups = []
         let parts = []
         let topScore = 0
@@ -141,6 +142,7 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#fff0b0', 10)
                     shake = 8
                     flash = 5
+                    payT = 110                 // the HUD's payout flash — the refund gets a body
                     say('THE CLOCK PAYS OUT', '#f8d070')
                     if (audible) playSfx('clockclear')
                 } else if (e.t === 'orb') {
@@ -279,7 +281,7 @@ const WhipAndCandleGame = () => {
                 finalInfoRef.current = null
                 setFinalInfo(null)
                 keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
-                shake = 0; flash = 0; parts = []; popups = []
+                shake = 0; flash = 0; payT = 0; parts = []; popups = []
                 setSc('play')
                 audioController.startMusic('underground')
                 return
@@ -295,6 +297,7 @@ const WhipAndCandleGame = () => {
             popups = []
             shake = 0
             flash = 0
+            payT = 0
             setFinalInfo(null)
             setSc('play')
             audioController.startMusic('underground')
@@ -315,7 +318,7 @@ const WhipAndCandleGame = () => {
             const s = screenRef.current === 'attract' ? demo : gs
             if (!s) { ctx.restore(); return }
             paintWorld(ctx, s, s.tick)
-            paintHud(ctx, s, topScore)
+            paintHud(ctx, s, topScore, payT)
             // particles
             parts = parts.filter((p) => p.ttl > 0)
             for (const p of parts) {
@@ -334,6 +337,7 @@ const WhipAndCandleGame = () => {
                 const y = 66 + (popups.length - 1 - i) * 11 - (70 - p.ttl) * 0.25
                 text5(ctx, p.msg, p.x - textWidth(p.msg, 2) / 2, y, p.ttl > 30 ? p.col : '#787878', 2)
             }
+            if (payT > 0) payT--
             if (flash > 0) {
                 ctx.fillStyle = `rgba(248,56,0,${flash / 26})`
                 ctx.fillRect(0, 0, W, H)

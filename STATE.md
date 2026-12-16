@@ -1,93 +1,97 @@
-# STATE — lane a (M3 Studio 1, forge-a), 2026-12-15 session
+# STATE — lane b (slot b, forge-slam-retime), 2026-12-15 session
 
-Forge session — WHIP & CANDLE gap-0 stage 1: the orb. Claimed #7904, picked
-the orb over the other two sub-weapons, shipped it. One ship, as the ladder
-asks.
+Forge session — GRIND CITY: restored the SPIN/MEGA/BIG slam trio that the
+#7800 momentum slice broke, and re-grounded every affected law. Warden-assigned
+#7850 (resume, claim already held). One ship, as the ladder asks.
 
 ## Shipped this session
 
-**WHIP & CANDLE — the orb, the clock room's payout arms a three-dagger volley
-(#7904 stage 1)** via PR #7907, squash-merged `5637190`; live at
-https://www.jalfern.com/retrogames/whip-candle (deployed chunk
-`WhipAndCandle-BLK8nARr.js` carries the quiver). The honest gaps named
-sub-weapon variety and had none — the dagger was the only thrown steel.
+**GRIND CITY — the SPIN/MEGA/BIG slam trio RESTORED (#7850)** via PR #7917,
+squash-merged `aa08c16`; live at
+https://www.jalfern.com/retrogames/grindcity (Vercel success, page 200).
+Option 1 as assigned: restore the signatures, don't re-price the plate names.
+Three planner edits, zero sim change (RUN_V stays 12), no camera FOV/blur:
 
-- Laws (sim.js + whipcandlecheck section 13): clearing the clock room arms the
-  quiver (`gs.orb = ORB_VOLLEYS`, 5); ↓+A with charges left spends one heart
-  AND one charge to loose three flat parallel daggers (`y−4 / y / y+4`, all at
-  `DAGGER_VX`, no `vy` field — zero physics change); the blessing banks like
-  the glass — it survives death and CONTINUE, and a lost race arms nothing;
-  the autopilot never enters the clock room, so ledger pin 3650 is untouched
-  (`gs.orb === 0` pinned).
-- Look: steel `#c8c8d8` wears it per the accent law (HUD pip + `X` count,
-  payout burst + banner "THE QUIVER IS BLESSED", `orbget` / `dagger3` SFX).
-  Art page rides in the README slice-8 addendum.
-- Proof: `whipcandlecheck` 113/113 audits (eleven new section-13 pins + the
-  ledger pin); `--mutate` 18/18 mutants die including the two new ones ("the
-  clock never arms the quiver", "the blessed quiver never spends a charge").
-  Browser drive on port 5173 with the quiver armed as the payout leaves it:
-  `orb 5→4, hearts 3→2, playerState 'throw'`, the bonewright takes the
-  volley's band (`skelHp 3→1`), one dagger breaks the cursed candle on the
-  way; zero page errors; two shots in scripts/.shots/.
-- Picked the orb over the other two: the stopwatch has no free activation
-  button, and the boomerang cross needs a sub-weapon slot system. Stages 2–3
-  keep #7904 OPEN by design (`Part of #7904`, no close, no `shipped` label);
-  the automatic polish pass is already queued (#7887) so no duplicate filed.
+1. v8/v9 deep-press gates re-timed to the climb's last honest tick
+   (`gseq >= 10`, speed floor 3.5 above PLANT_SPEED 3.0).
+2. Both gates gained `st.manualT <= 0` — the press can no longer fire inside
+   the landing-grace window the broken build kept tripping.
+3. v10 reverts to the classic press (`gseq >= 10 && st.z < 8.2`); the
+   one-tick-early special case is retired.
+
+The restored world is seed-invariant across 3/5/7/11/42: v8 SPIN plants and
+banks `Spin 360` (27176); v9 MEGA steer-free slam plants t431, rot 0,
+UNACCOMPANIED, 23275@t1156 with ZERO Manual events; v10 BIG rise 1.30 (band
+floor), solo, 20890@t1052 — the pre-momentum original score to the point,
+momentum only moved the close (t1024 → t1052). The press razor at aim 4.60 is
+two ticks wide (clean 1.30, deny-one absorbed, deny-two 1.29); the ladder
+sweep pays 15/15 aims, lane edges 1.31.
+
+- Laws re-grounded (grindcheck.mjs + README): banner + slices 126–129 driven,
+  honesty and twins; #5164 tape folds BOTH drained streams (BIG 1.30 +
+  classic 1.31); lip-quantization ladder law RESTORED; slice 130/131 honesty
+  laws re-pinned to measured restored values (v9 `23275 && !manualAny`, v10
+  `20890 && t === 1052 && !manualAny` — probe-measured, five seeds identical);
+  RUN_V text corrected 11 → 12 to match sim.js:2246 and the file's 79 other
+  assertions; README slice-129 section incl. the honest-gaps paragraph.
+  Repo-wide sweep for stale broken-world pins (20956/19430/"no longer
+  plants") came back clean.
+- Proof: `npm run grindcheck` **1418 PASS / 0 FAIL, ALL GREEN**;
+  `lint:mario` / `lint:fps` / `lint:ai` 0 errors (pre-existing warnings only);
+  `npm run build` green.
+- Mutants — all six CAUGHT, each killing exactly its own laws:
+  `attractspinoff` + `attractslamoff` → slice 126; `megaloopoff` +
+  `megosteal` → slice 128; `bigairlate` → slice 129 + #5164 tape (2 red,
+  closing the tape's last witness gap); `bigairob` → slice 129.
 
 ## Lessons from this session
 
-- **A fresh run banks zero hearts.** The first browser drive misfired: ↓+A on
-  a fresh run is the crouch-whip until a candle drops a heart, so the drive
-  must bank hearts as well as the orb before it can throw. Contract drives set
-  up the economy, not just the sub-weapon.
-- **Stale prose counts rot silently.** The README claimed fifteen mutants but
-  carried sixteen before this session's two — slice 7's "the clear never pays
-  the clock back" was never credited. Corrected to eighteen while adding. A
-  count in prose is not code: grep the mutant list when you touch it.
+- **A regression can live in the choreography, not the physics.** #7800 never
+  touched the slam code; faster momentum simply outran the press timing. The
+  restore was three gate edits — but finding them cost driving the probe until
+  the signatures matched, then re-grounding a dozen laws to measured values.
+- **Re-ground to measurements, never to hope.** Every honesty-law pin in this
+  PR came out of a probe run (five seeds, identical); the old broken-world
+  pins would have re-passed vacuously.
+- **Commit order vs mutant suites.** Committed and filed the PR before running
+  mutants even though grindcheck mutants are in-memory — lane discipline
+  (clean tree around live mutate runs) is worth the pause.
 
 ## Machine state
 
-- Main checkout `~/Dev/retrogames`: detached at `origin/main` (`5637190`),
-  clean — forge-merge re-detached it after the squash; this STATE PR rides on
-  `forge/state-wrap` from the lane worktree.
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-orb`: branch `forge/orb`
-  merged and deleted; the tree now carries `forge/state-wrap` and is removed
-  after this PR merges.
-- Dev server port 5173 stopped with `scripts/devstop.sh` (never a pattern
-  kill). Artifacts: /tmp/orbedrive.mjs (the browser drive),
-  scripts/.shots/orb-volley-early.png + orb-banner.png,
-  /tmp/forge/orb-proof-comment.md + orb-shiftnotes.json.
+- Main checkout `~/Dev/retrogames`: detached at `origin/main` (`aa08c16`),
+  clean — forge-merge re-detached it after the squash.
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-slam-retime`: `forge/slam-
+  retime` merged and deleted; the tree now carries `forge/state-wrap` and is
+  removed after this PR merges.
+- Dev server port 5178 stopped with `scripts/devstop.sh`. Artifacts:
+  /tmp/forge/{probe-130-131.mjs, run-mutants.sh, mut-*.log, pr-7850.md,
+  issue-7850.md} — never committed.
 
-## Open items (folded from lane e's parked report, 01:22Z)
+## Open items (folded forward)
 
-- #7898 (GRIND CITY baseline recorder) — MERGED `b4673e1` at 01:23Z, one
-  minute after lane e parked. Resolved; its baseline worktree
-  `retrogames-forge-grindcity-baseline` still stands — leave it to its owners.
-- Squad grind-city: the director replan is DUE — the next picker opens with
-  `node scripts/director.mjs status --game grind-city` before touching the
-  ladder (#7850 lane b, #7814/#7815 QA slices).
-- #7896 (feedback, building-qa) MYST polish pass — the four open scout
-  bullets + the primitive geometry language.
+- #7850 CLOSED by PR #7917 (`Fixes #7850`). #7800 stays OPEN — its remaining
+  items (2–3) are due for the 2026-12-16 replan; the next grind-city picker
+  opens with `node scripts/director.mjs status --game grind-city`.
+- #7896 (feedback, building-qa) MYST polish pass — four open scout bullets +
+  the primitive geometry language.
 - #7892 (feedback) ARKANOID polish pass — no music, dead HUD tags, pilot
   shaft-mode aim verifier.
-- #7887 (feedback) WHIP & CANDLE polish pass — queued for the QA lane; the
-  orb stage touched none of its bullets.
-- #7770 (lane:qa) GrindCity polish pass.
-- COMET DRIFT HD: the four open README bullets are its never-dry queue
-  (scout #7294).
-- #7904 stays OPEN: stage 2 (boomerang cross — needs the sub-weapon slot
-  system) and stage 3 (stopwatch — no free activation button; needs a design
-  answer before a build).
+- #7887 (feedback) WHIP & CANDLE polish pass — queued for the QA lane.
+- #7770 (lane:qa) GrindCity polish pass — note the trio it grinds is restored;
+  read slice 129's README section first.
+- COMET DRIFT HD: the four open README bullets are its never-dry queue (#7294).
+- #7904 stays OPEN (lane a): stage 2 boomerang cross (slot system) and stage 3
+  stopwatch (design answer needed) remain.
 
 ## Open questions
 
 None filed this session — no `waiting-jon` issues.
 
-## Next for lane a
+## Next for lane b
 
 Ladder as usual: red-main owner first, then open `feedback` player bugs, then
-the queue. WHIP & CANDLE's next stage is #7904, but stage 2 wants a slot-system
-design call first — a fresh never-dry pick on a game no other lane holds may
-be cheaper.
+the queue. GrindCity polish (#7770) is now unblocked in the trio sense — but
+the director replan for grind-city is due, so a fresh picker may be cheaper.
 
-DEPTH: lane=a work=#7904 peak=82572 compactions=4
+DEPTH: lane=b work=#7850

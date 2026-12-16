@@ -49,6 +49,8 @@ const IRON_D = '#3a3a4a'    // plate shadow / joints
 const VISOR = '#f83600'     // the slit's ember
 const SAND = '#f8d070'      // hourglass sand — the gold of spent time
 const SAND_D = '#b8863c'    // sand in shadow
+const AMBER = '#f8a038'     // the clock's first alarm — sand turning on its keeper
+const ALARM_D = '#7c2828'   // the alarm's dark half — the blink's other beat
 const PGLASS = '#cfe0ee'    // the hourglass's pale glass — never the curse's violet
 const ORB = '#c8c8d8'       // the blessed quiver — the dagger's own steel (accent law: never sand-gold)
 // the throne room (slice 6): the keep's heart gone out — ash wash, and two
@@ -1445,15 +1447,28 @@ function orbPip(g, x, y, on) {
     if (on) { g.fillStyle = '#f8f8f8'; g.fillRect(x + 1, y + 1, 1, 1) }
 }
 
-export function paintHud(ctx, gs, topScore) {
+export function paintHud(ctx, gs, topScore, payT = 0) {
     // score strip — one row of text, pips beneath, all inside y<=17
     text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
     text5(ctx, pad6(gs.score), 38, 3, '#f8f8f8', 1)
     const secs = Math.ceil(gs.timeLeft / 60)
     const slow = gs.slowT > 0
-    text5(ctx, 'TIME', 118, 3, slow ? PGLASS : secs <= 60 ? '#f85858' : '#8888a8', 1)
-    const numCol = slow ? (gs.tick % 24 < 12 ? PGLASS : '#f8d800') : secs <= 60 ? '#f85858' : '#f8d800'
+    // the clock's payout flash (#7887 item 4): for a beat after clockclear
+    // the TIME readout strobes in payout sand-gold and white, so the refund
+    // has a body — the seconds no longer just change
+    const payOn = payT > 0 && gs.tick % 12 < 6
+    text5(ctx, 'TIME', 118, 3, payT > 0 ? (payOn ? SAND : '#f8f8f8') : slow ? PGLASS : secs <= 60 ? '#f85858' : '#8888a8', 1)
+    const numCol = payT > 0 ? (payOn ? '#f8f8f8' : SAND) : slow ? (gs.tick % 24 < 12 ? PGLASS : '#f8d800') : secs <= 60 ? '#f85858' : '#f8d800'
     text5(ctx, String(secs).padStart(3, '0'), 146, 3, numCol, 1)
+    if (payT > 0) {
+        // the refund's sweep: a sand-gold line draws out under the readout as
+        // the seconds return, then fades with the flash
+        const w = Math.min(50, Math.round((110 - payT) * 50 / 18))
+        ctx.globalAlpha = payT > 30 ? 1 : payT / 30
+        ctx.fillStyle = SAND
+        ctx.fillRect(118, 9, w, 1)
+        ctx.globalAlpha = 1
+    }
     if (topScore > 0) {
         text5(ctx, 'HI', 196, 3, '#8888a8', 1)
         text5(ctx, pad6(topScore), 210, 3, '#8888a8', 1)
@@ -1500,15 +1515,19 @@ export function paintHud(ctx, gs, topScore) {
     } else if (gs.room === 3) {
         // the clock room: its own clock burns in the band — a sand-gold bar
         // counting down, and the candles left standing. No foe plate: the
-        // room holds no foe.
+        // room holds no foe. The last third escalates so the keeper feels the
+        // seal coming without reading numbers (#7887 item 2): sand-gold until
+        // 200, amber through the third, then the alarm red — blinking as the
+        // last two minutes burn (a cleared clock holds its color, still).
         const left = gs.clock.left
         const secs = Math.ceil(left / 60)
-        const low = left <= 120
-        text5(ctx, 'CLOCK', 120, 11, low ? '#f85858' : SAND, 1)
-        text5(ctx, String(Math.max(0, secs)).padStart(2, '0'), 156, 11, low ? '#f85858' : '#f8d800', 1)
+        const esc = left <= 120 ? 2 : left <= CLOCK_TICKS / 3 ? 1 : 0
+        const beat = esc === 2 && !gs.clock.done && gs.tick % 12 < 6
+        text5(ctx, 'CLOCK', 120, 11, esc === 2 ? '#f85858' : esc === 1 ? AMBER : SAND, 1)
+        text5(ctx, String(Math.max(0, secs)).padStart(2, '0'), 156, 11, esc === 2 ? '#f85858' : esc === 1 ? AMBER : '#f8d800', 1)
         ctx.fillStyle = '#3a3428'
         ctx.fillRect(176, 11, 72, 3)
-        ctx.fillStyle = low ? '#f85858' : SAND
+        ctx.fillStyle = beat ? ALARM_D : esc === 2 ? '#f85858' : esc === 1 ? AMBER : SAND
         ctx.fillRect(176, 11, Math.max(0, Math.round(72 * left / CLOCK_TICKS)), 3)
         for (let i = 0; i < 5; i++) {
             ctx.fillStyle = gs.clock.candles[i].alive ? SAND : '#3a3428'
