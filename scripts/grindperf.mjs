@@ -225,29 +225,38 @@ const browser = await launch()
 }
 
 // ── 6. STORM — a machine that NEVER demonstrates 60 Hz, losing world time
-//    (#7799). CPU throttled 20x every frame is slow (never ≤20 ms fast), so
-//    the sliding 60-Hz window can never reach 80 % — the proactive door stays
-//    shut — and injected 300 ms stalls push gaps over PRES_CLAMP_MS, where the
-//    clamp deletes world time: Jon's 3-4× slow motion. The lost-time door must
-//    arm the rescue and step the ladder DOWN ON ITS OWN; the old watchdog sat
-//    dead here (no ?qarm, never armed, zero steps) while the world went slow.
+//    (#7799). cpu throttled 20× AND a stall every cycle: the main thread
+//    blocks 350 ms with near-zero rest before the next stall, so the sliding
+//    60-frame window sits at ≤ half fast and can NEVER reach 80 % — the
+//    proactive door stays shut (headless rasterization lives in the GPU
+//    process, which CDP throttling does not touch — the stall duty cycle,
+//    not the throttle alone, is what keeps the window from demonstrating
+//    60 Hz, and the stalls start before the window can fill). Each stall's
+//    gap rides over PRES_CLAMP_MS and the clamp deletes real world time:
+//    Jon's 3-4× slow motion. The lost-time door must arm the rescue and step
+//    the ladder DOWN ON ITS OWN — loss-driven stepping, since qMiss never
+//    reaches 40 between stalls; the old watchdog sat dead here (no ?qarm,
+//    never armed, zero steps, ladder capped at 3) while the world went slow.
 {
     const page = await openGame(browser, { url: url('style=0'), viewport: { width: 1280, height: 720 }, dsf: 1, hook: '__grindTest' })
     page.setDefaultTimeout(60000)
     await page.waitForTimeout(2500)
     await throttleCPU(page, 20)
     await page.evaluate(() => window.__grindTest.start())
-    await page.waitForTimeout(1200)
-    // 20 injected stalls — the main thread blocks 300 ms, the next rAF gap
-    // lands over the 250 ms clamp and the world loses real time.
-    for (let i = 0; i < 20; i++) {
-        await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 300); })
-        await page.waitForTimeout(150)
+    await page.waitForTimeout(300)
+    // 24 injected stalls — block 350 ms, near-zero rest: the window never
+    // arms (≤ half its frames are fast), the clamp fires every cycle, and the
+    // lost-time ledger is the only door. The stalls start IMMEDIATELY: a long
+    // pre-stall settle would fill the 60-frame window with fast frames and
+    // arm the proactive door before the storm begins.
+    for (let i = 0; i < 24; i++) {
+        await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 350); })
+        await page.waitForTimeout(10)
     }
     const p = await page.evaluate(() => window.__grindTest.perf())
     const q = await page.evaluate(() => window.__grindTest.quality())
     console.log(hr(74))
-    console.log(`STORM · no 60 Hz demo · cpu 20x · 20 stalls   clamps ${p.clamps}  lost ${q.lostMs} ms  armed ${q.armed} (lostArms ${q.lostArms})  steps ${q.steps}  dpr ${q.dpr}`)
+    console.log(`STORM · no 60 Hz demo · cpu 20x · 24 stalls   clamps ${p.clamps}  lost ${Math.round(q.lostMs)} ms  armed ${q.armed} (lostArms ${q.lostArms})  steps ${q.steps}  dpr ${q.dpr}`)
     if (!(p.clamps > 0)) fail('STORM: the storm never reached the clamp — the leg proved nothing', `clamps ${p.clamps}`)
     else pass(`STORM: ${p.clamps} clamp hits — the storm deleted real world time`)
     if (q.armed && q.lostArms >= 1) pass(`lost-time door armed the rescue without a 60 Hz demonstration (lostArms ${q.lostArms})`)
