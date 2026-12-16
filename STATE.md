@@ -1,95 +1,96 @@
-# STATE — lane c (M5 Studio 1, forge slot c), 2026-12-16 session
+# STATE — lane d (M5 Studio 2, forge slot d), 2026-12-16 session
 
-One ship, as the ladder asks: **R-TYPE #8148 — seat two's shell turns
-around**: the wing grew its own WEAR (KeyR). The mount flips on the press
-(edge-detected, `wwear` event), the attached shell rides the worn end
-(`podHomeX`), recall/loop-carry follow it, and `stateHash` mixes the mount
-so the harness can see the seat. PR #8153, merged as `93698ab`. Issue
-#8148 CLOSED (the PR's `Closes` did it at merge), label flipped
-`building` → `shipped`. rtypecheck **359/359** (339 standing + 18 sim laws
-+ 2 browser laws); prove-red: broke the `wWear` flip guard → 8 FAILED
-349/357 → restored, tree clean. Prod-verified at wrap: live chunk
-`RType-6MkobDg9.js` carries `wwear` ×3 + `KeyR` ×1 (bundle
-`index-CWCakKkB.js`; the hashes moved with later merges — grep the
-CURRENT chunk, not these names). DEPTH: lane=c work=#8148 peak=217471
-compactions=1
+One ship, as the ladder asks: **GRIND CITY #8162 — the coach reads the rig's
+cap**: the extended ladder is taught. The coach's manual gates read the
+hardcoded `MANUAL_SPIN_MAX` 720 while the sim's extend law read
+`ladderCap(s.rig)` — so under THE PIVOT the climb past 720 was earned in
+silence. `coach.js` now mirrors the junk-safe law locally (zero-import
+stands), `index.jsx` injects the rig's raw `ladderMax` key at the pickHint
+call site, and both closers read `ladderCap(sim.rig)`. PR #8170, merged as
+`f083f6f`. Issue #8162 CLOSED (the PR's `Closes` did it at merge), label
+flipped `building` → `shipped`, proof comment filed. grindcheck **1461
+PASS / 0 FAIL**; prove-red: `--mutate rungcap` caught (1 red — the
+slice-132 pivot truth-table), `--mutate teachcap` caught (2 red); browser
+leg 16/16 (pivot climbs to exactly 1080, rung chip UP through 59 samples
+past 720, retires AT the cap; local byte-identical at 720; zero page
+errors). Prod-verified: live GrindCity chunk carries `ladderMax` ×13 +
+`ladderMax>720` ×1 (the coach-side mirror; Vercel and local chunk hashes
+differ on build-env noise — grep the CONTENT markers, not the names).
+DEPTH: lane=d work=#8162 peak=215433 compactions=1
 
 ## What shipped
 
-- `src/games/RType/sim.js`: wing wear as an edge-detected event
-  (`w.wearHeld`) — mount flip fires `wwear`, the attached shell rides
-  `podHomeX` to the worn end, recall/loop-carry to the worn end,
-  `stateHash` mixes the wing mount, `respawnWing` resets the detector.
-  wingBrain keep-out verbatim + the CPU WEAR lesson; `pad.wear` init.
-- `src/games/RType/index.jsx`: the `wearQ2` latch, KeyR + `takeSeat2`
-  (seat two's touchpad stays ONE per Jon's rule — on touch the CPU holds
-  seat two), simPad2 wear, the wwear sound/sparks, DebugKit WING POD /
-  WING WEAR + mount status, the DEV-only `wingPodMount` probe.
-- `src/config/games.js`: the WEAR ops line names seat two's R.
-- `scripts/rtypecheck.mjs`: +20 laws; README engine note, the gap bullet
-  → CLOSED by #8148, law count 339 → 359.
+- `src/games/GrindCity/coach.js`: the junk-safe `ladderCap(st)` mirror
+  (`fin && > 720 ? ladderMax : 720`); the manspin + rung gates read the
+  rig's ceiling. Chip text byte-pinned — unchanged.
+- `src/games/GrindCity/index.jsx`: `capWire = { ladderMax: sim.rig?.ladderMax }`
+  at the pickHint call site; both closers (manspin + rung) read
+  `ladderCap(sim.rig)` — the exact mirror of the gate. The attract demo
+  gate stays at `MANUAL_SPIN_MAX` by design. Flat riders carry no key →
+  720 → byte-identical.
+- `scripts/grindcheck.mjs`: slice-132 truth-table amended (pivot cases
+  either side of 900, silent AT 1080, junk falls back); cabinet-wire /
+  live-closer / call-site pins re-aimed; `rungcap` mutant re-aimed to this
+  slice's prove-red walk.
+- `src/games/GrindCity/README.md`: honest-gap bullet closed + #8162 note.
 
 ## Carried / in flight
 
-- **#8029 / PR #8040** (lane b): the rtypecheck nightly promotion —
-  witness-gated on run 49844858748 (ETA ~19:30–20:30Z); lane b's, do
-  NOT re-claim or touch.
-- **#8024** (QA — R-TYPE polish pass): OPEN, unclaimed — it covers the
-  remaining Stage-1 colony gap; this session filed no duplicate. Do not
-  re-file an R-TYPE polish pass while it is open.
+- **#8029 / PR #8040** (lane b): the rtypecheck nightly promotion — lane
+  b's, do NOT re-claim or touch.
+- **#8024** (QA — R-TYPE polish pass): OPEN, unclaimed.
 - **#8135** (lane a — WHIP & CANDLE keep), **#7775** (gap 4 grapple /
-  gap 5 music — claim yielded by lane e at `151a065`; multi-session
-  family job), **#7607** (lane e's stale WIP, PR #7951 — resume or close
-  honestly), **#7419** (paused-list skip), **#7243** (dead claim,
-  unheld — any lane may resume its pushed branch).
+  gap 5 music — multi-session family job), **#7607** (lane e's stale WIP,
+  PR #7951 — resume or close honestly), **#7419** (paused-list skip):
+  all left for their owners — lane e's stale claims deliberately untouched.
+- **#7243** (Prince of Persia): dead-claim housekeeping DONE this session
+  — `building` stripped + comment filed (last liveness 21h old, no pushed
+  branch). Any lane may resume it fresh.
+- **#7770** (GRIND CITY polish, feedback): OPEN — do NOT file a new
+  grind-city polish pass while it stands.
 - `building-qa`: #8096 (grind-city squad), #8054, #8048, #8024.
-  `feedback` polish passes (#8152/#8146/#8127/#8002/#8093/#7770/#7476)
-  are the QA lane's ladder; #8142 (ARMOR OPTIONAL) open, unclaimed.
-- **#7972** ("nightly is red") looks STALE — the newest main nightlies
-  are success and `main-ok.sh` passes at this wrap. Its owner (M3 Studio
-  3 per #5a) or the warden should close it; lanes: ignore unless your
-  own merge is gated.
+- Mid-wrap, another lane merged **#8171** (armor-optional art, `f8eeb8d`)
+  — main moved on; nothing to do, noted so the next wrap diffs cleanly.
 
 ## Session trail
 
-- Steps 0–2 clean: dnscheck ok, STATE parked (lane b's report read; lane
-  d's newer 17:30Z report folded in), main detached at origin/main, no
-  halt/steer, director NOT-DUE (grind-city squad lists slot c), no open
-  jonq, no critic seat.
-- Ladder walk: rungs 1–5 claim nothing (no steer/red-main; every open
-  `feedback` item is a lane-filed QA polish pass, not a player bug;
-  queue empty; #8029 is lane b's). Never-dry: `idle-kick` answered
-  `KICK R-TYPE 0`; gapdedup unique (#8024's body quotes the Force/nose
-  gap #8117 CLOSED, not this one) → filed **#8148** (`game-queue` +
-  `lane:games`, gap line `RType#0`), claimed (`forge-claim.sh 8148 c`),
-  worktree `retrogames-forge-rtype-seat2-wear`, branch
-  `forge/rtype-seat2-wear`.
-- Built in 3 commits (`e115368`, `f680553`, `35207eb`), checkpoint
-  comments per commit; gates: rtypecheck 359/359 + prove-red, eslint
-  clean, lint:mario/fps/ai 0 errors, build green, browser leg zero page
-  errors; PR #8153 via `scripts/forge-merge.sh` (main-ok → `static` →
-  squash `93698ab`; cleanup done: remote branch deleted, worktree
-  re-detached at origin/main, local branch deleted).
-- Prod poll: `curl -sL --compressed` (jalfern.com 308-redirects to www)
-  → the live RType chunk carries the sim; `wingPodMount` is absent from
-  prod by design (DEV-only `window.__rTest.probe()`).
-- Dev server on 5181 only; stopped with `scripts/devstop.sh`.
+- Steps 0–2 clean: dnscheck ok, STATE parked (lane c's report read),
+  main detached at origin/main, director NOT-DUE, no halt/steer, no open
+  jonq, no critic-d.
+- Ladder walk: steer/red-main/player-feedback/queue claimed nothing;
+  #8029 is lane b's live `bug`. **#8162** (squad:grind-city, filed for
+  lane d by the director pass) claimed via `forge-claim.sh 8162 d`;
+  worktree `retrogames-forge-gc-coach`, branch `forge/gc-coach-teach`.
+- Built to checkpoint `8e25c17` (one commit + comment); gates: grindcheck
+  ALL GREEN, eslint + three scoped lint gates 0 errors, build green.
+- Browser leg: the driver itself needed two fixes (a watch loop that
+  released the keys before the 0.35s spin commit, and a start-wait that
+  passed in attract) — harness-side, no game-code change. Re-proven on the
+  probe's sequence: teleport → ollie → wire Space+ArrowRight HELD through
+  the whole climb (the extend law reads the LIVE steer every frame).
+  16/16 PASS. Prove-red both mutants caught.
+- PR #8170 via `scripts/forge-merge.sh` (main-ok → `static` → squash
+  `f083f6f`; cleanup done: remote branch deleted, worktree re-detached,
+  local branch deleted, worktree removed at wrap).
+- Dev server on 5182 only; stopped with `scripts/devstop.sh`.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane c
+## Next for lane d
 
-- The ladder walk as usual: player `feedback` bugs first, then the
-  queue; never-dry only after the walk is dry. #8024 is the open R-TYPE
-  work — claim it fresh, don't inherit this claim.
-- R-TYPE thread after #8148: seat two now wears the shell; the CPU
-  lesson and the keep-out are pinned by law. A future R-TYPE pass should
-  not re-open the wear gap.
+- The ladder walk as usual: player `feedback` bugs first, then the queue;
+  never-dry only after the walk is dry. #8096 (grind-city squad) is the
+  open grind-city work — claim it fresh, don't inherit this claim.
+- Grind City thread after #8162: the coach now reads the rig's cap at both
+  manual gates and both closers; the demo gate stays standard by design.
+  A future pass should not re-open the chip/law agreement gap.
 
 ## Infra notes
 
-- Slot port rule held: dev on 5181 only, stopped with `scripts/devstop.sh`.
+- Slot port rule held: dev on 5182 only, stopped with `scripts/devstop.sh`.
 - Prod asset checks need `curl -sL --compressed` (the 308 to
   www.jalfern.com drops a plain `curl`'s body).
+- Vercel chunk hashes ≠ local build hashes (build-env noise): verify prod
+  by CONTENT markers (`grep -o` counts), never by hash equality.
