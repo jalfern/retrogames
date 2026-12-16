@@ -7,6 +7,27 @@ look**. The mechanics are rebuilt to the classic's bar; the characters, the
 stages and the names are invented here (docs/ART.md: never copy the
 original's sprites or art).
 
+## The look (the page this game owed — ART.md rule 1, written at slice 3)
+
+- **Remember seeing:** a dark living room where the only bright things are
+  the people you must reach and the eyes of the things that must not.
+- **Technique:** RETRO bar — 320×240, chunky code-generated pixel sprites
+  (string maps, one map px = one canvas px), `imageSmoothingEnabled = false`.
+- **Palette and light:** night. The field is dark wood and violet wall under
+  a vignette; ONE warm light source — the door's spill — because the door is
+  where the family slips in. The horde carries cold cyan eyes; the family
+  carries warm halos. Warm = worth reaching, cold = worth fearing.
+- **The one thing with real care:** the GLOOM lurch — a two-frame squash on
+  a seeded walk cycle, every shambler out of phase, so the horde breathes
+  instead of slides. The plated castes ride the same lurch in their own ink
+  (the blocker's steel crest, the carapace's sealed bone shell): the horde
+  reads as a caste, never as noise.
+- **Must NOT look like:** JOUST's bright arena sky (our field IS the dark —
+  the shapes are legible by what they are, not by a sky) and BUBBLE BOBBLE's
+  saturated cave glow (our dark is warm wood and one doorway, not cave light).
+- **Ours:** the MARLOW family, the GLOOM, the bolt-thrower, the house —
+  invented here; Robotron is the bar for feel and depth, never a model sheet.
+
 ## What slice 1 is
 
 The MARLOW family hides in the living room while **the GLOOM** — shuffling

@@ -21,6 +21,15 @@
 // never proximity: the law the harness pins. Round 1 stays a pure-drifter room,
 // byte-identical to slice 1 (the hash carries a blocker's kind and nothing
 // else's).
+//
+// Slice 3 — THE CARAPACE GLOOM: from round 3 the garrison carries carapaces
+// too (garrisonPlan, capped) — the issue's third named law, "one is
+// invulnerable until hit", read as ARMORED UNTIL ITS FIRST HIT. The shell is
+// omnidirectional (never a plate): ANY bolt CRACKS it — consumed, no score, no
+// death, the seal breaks (the crack event) — and the NEXT bolt kills. The
+// cracked state is sim state and rides the hash (`,C0`/`,C1`): whether the
+// next bolt pays is the run's truth, not sight. Rounds 1-2 stay exactly as
+// slice 2 left them.
 
 export const VIEW_W = 320
 export const VIEW_H = 240
@@ -46,15 +55,19 @@ export const CFG = {
     roundHorde: (round) => Math.min(1 + round, 6), // round 1 → 2 … cap 6
     lostHordeCap: 7,                                // a lost rescue feeds the horde
     blockerCap: 3,                                  // slice 2: the plated ones cap at three
+    carapaceCap: 2,                                 // slice 3: the sealed ones cap at two
 }
 
-// The garrison law (#7419 slice 2): from round 2 the room's horde carries one
-// BLOCKER per two GLOOM (capped); round 1 is the pure-drifter room. The plan is
-// the law — makeGame/nextRound spawn it, the harness pins it.
+// The garrison law (#7419 slices 2-3): round 1 is the pure-drifter room; from
+// round 2 the horde carries one BLOCKER per two GLOOM (capped); from round 3
+// it carries CARAPACES too — one per four, rounded up, capped (the debut at
+// round 3, a pair from round 4). The plan is the law — makeGame/nextRound
+// spawn it, the harness pins it.
 export function garrisonPlan(round) {
     const total = CFG.roundHorde(round)
     const blockers = round >= 2 ? Math.min(Math.floor(total / 2), CFG.blockerCap) : 0
-    return { total, blockers }
+    const carapaces = round >= 3 ? Math.min(Math.ceil(total / 4), CFG.carapaceCap) : 0
+    return { total, blockers, carapaces }
 }
 
 // The family — our own cast (the issue: invent it). The roster rotates per
@@ -127,8 +140,10 @@ function spawnHorde(gs, kind) {
         walk: lcg(gs.rng) * 6,
     }
     // the BLOCKER's kind rides the entity; drifters carry no field (slice 1's
-    // shape, and the hash's)
+    // shape, and the hash's). The CARAPACE (slice 3) rides kind + cracked —
+    // the seal's state is sim state, the hash watches it.
     if (kind === 'blocker') e.kind = 'blocker'
+    if (kind === 'carapace') { e.kind = 'carapace'; e.cracked = false }
     gs.horde.push(e)
     gs.events.push({ k: 'spawn', x: p.x, y: p.y })
 }
@@ -172,8 +187,9 @@ export function nextRound(gs) {
     spawnKin(gs)
     // drifters first, the plated ones after — the garrison's shape is the plan
     const plan = garrisonPlan(gs.round)
-    for (let i = 0; i < plan.total - plan.blockers; i++) spawnHorde(gs)
+    for (let i = 0; i < plan.total - plan.blockers - plan.carapaces; i++) spawnHorde(gs)
     for (let i = 0; i < plan.blockers; i++) spawnHorde(gs, 'blocker')
+    for (let i = 0; i < plan.carapaces; i++) spawnHorde(gs, 'carapace')
     gs.events.push({ k: 'round', round: gs.round })
 }
 
@@ -328,6 +344,16 @@ export function step(gs, inp = {}) {
                         gs.events.push({ k: 'eat', x: b.x, y: b.y })
                         break
                     }
+                    // the CARAPACE's shell (slice 3): ANY bolt from ANY
+                    // direction cracks it — consumed, no score, no death, the
+                    // seal breaks; the next bolt kills. Omnidirectional, never
+                    // a plate: the hemisphere test is the blocker's alone.
+                    if (e.kind === 'carapace' && !e.cracked) {
+                        e.cracked = true
+                        gs.bullets.splice(i, 1)
+                        gs.events.push({ k: 'crack', x: b.x, y: b.y })
+                        break
+                    }
                     gs.horde.splice(j, 1)
                     gs.bullets.splice(i, 1)
                     gs.score += CFG.killPts
@@ -387,7 +413,7 @@ export function stateHash(gs) {
     put(`${gs.tick}|${gs.score}|${gs.lives}|${gs.round}|${gs.mult}|${gs.lost}|${gs.phase}|${gs.phaseT}|${gs.rescued}|${gs.rng.v}|${gs.hordeMax}|${gs.spawnT}|${gs.reentryT}|${gs.end ? 1 : 0}`)
     put(`p${gs.player.x},${gs.player.y},${gs.player.face.dx},${gs.player.face.dy},${gs.player.cool},${gs.player.invuln}`)
     if (gs.kin) put(`k${gs.kin.alive ? 1 : 0},${gs.kin.x},${gs.kin.y},${gs.kin.dx},${gs.kin.dy},${gs.kin.turnT},${gs.kin.who},${gs.kin.panic}`)
-    for (const e of gs.horde) put(`h${e.x},${e.y},${e.dx},${e.dy},${e.turnT},${e.walk}${e.kind === 'blocker' ? ',B' : ''}`)
+    for (const e of gs.horde) put(`h${e.x},${e.y},${e.dx},${e.dy},${e.turnT},${e.walk}${e.kind === 'blocker' ? ',B' : e.kind === 'carapace' ? (e.cracked ? ',C1' : ',C0') : ''}`)
     for (const b of gs.bullets) put(`b${b.x},${b.y},${b.dx},${b.dy},${b.t}`)
     return h >>> 0
 }
