@@ -20,6 +20,12 @@
 //     preference penalty, so the bot shoots soft targets and cracked shells
 //     first and cracks what it must. No orbit: the carapace has no plate to
 //     flank — the shell is omnidirectional.
+//   * the fuse (slice 4): a FUSED teleporter is a RING, not a body — its reach
+//     is the blast, and the bot outruns the reach (threat radius blastR + 12,
+//     never the 30px contact range). Defuse first: a fused teleporter carries a
+//     target BONUS, so the bomb is shot before the softer threats — while the
+//     hold-fire laws still rule (a line across the family is never drawn, even
+//     at a bomb: the geometry decides, the doctrine does not cheat it).
 
 import { CFG, AX0, AX1, AY0, AY1 } from './sim.js'
 
@@ -41,6 +47,14 @@ function plateFacing(p, e) {
 // soft targets and cracked shells first; with nothing better in range it
 // cracks the sealed one and the next bolt pays.
 const CARAPACE_PENALTY = 60
+
+// the fuse law (slice 4): a fused teleporter is a bomb on a countdown — the
+// defuse beats every softer target. A bonus, never a hold: the line laws
+// (never across the family) still rule the shot.
+const FUSE_URGENCY = 40
+
+// a fused teleporter's threat reach: the RING, not the body (slice 4)
+const ringReach = (e) => (e.kind === 'teleporter' && e.tg > 0 ? CFG.blastR + 12 : 30)
 
 // distance from point P to the segment A→B (the shot line), capped at B
 function segDist(p, a, b) {
@@ -75,6 +89,7 @@ export function botPad(gs) {
                 continue
             }
             const ts = dk + (e.kind === 'carapace' && !e.cracked ? CARAPACE_PENALTY : 0)
+                - (e.kind === 'teleporter' && e.tg > 0 ? FUSE_URGENCY : 0)
             if (ts < tScore) { tScore = ts; target = e }
         }
     } else {
@@ -87,6 +102,7 @@ export function botPad(gs) {
                 continue
             }
             const ts = d + (e.kind === 'carapace' && !e.cracked ? CARAPACE_PENALTY : 0)
+                - (e.kind === 'teleporter' && e.tg > 0 ? FUSE_URGENCY : 0)
             if (ts < tScore) { tScore = ts; target = e }
         }
     }
@@ -100,10 +116,13 @@ export function botPad(gs) {
     }
 
     // --- the move: survive, then rescue ---------------------------------------
-    let threat = null, td = 30
+    // the fuse (slice 4): a fused teleporter threatens at its RING's reach,
+    // not at contact range — the bot outruns the blast, it does not dance at
+    // its edge. Every other GLOOM threatens at 30px, as ever.
+    let threat = null, td = Infinity
     for (const e of gs.horde) {
         const d = dist(e, p)
-        if (d < td) { td = d; threat = e }
+        if (d < ringReach(e) && d < td) { td = d; threat = e }
     }
     if (threat) {
         // flee the GLOOM, biased along the wall-free axis so corners don't trap it

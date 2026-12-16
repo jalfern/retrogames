@@ -30,6 +30,19 @@
 // cracked state is sim state and rides the hash (`,C0`/`,C1`): whether the
 // next bolt pays is the run's truth, not sight. Rounds 1-2 stay exactly as
 // slice 2 left them.
+//
+// Slice 4 — THE TELEPORTER GLOOM: from round 4 the garrison carries one
+// blinking GLOOM (garrisonPlan, capped at ONE — the bomb never multiplies) —
+// the issue's fourth named law, "one teleports and explodes". It rides slice
+// 1's drift law, then on a seeded cadence it BLINKS: it repositions beside the
+// family (the hero, when nobody is at the door) — never on top of them, or the
+// telegraph would be skippable — and lights its fuse: it STANDS STILL for
+// telegraphTicks (the outrun window: the hero covers ~138px, the ring is 30),
+// then DETONATES — kin or hero inside the ring is lost (the boom event; the
+// teleporter SURVIVES its own ring and starts the cadence over). One bolt kills
+// it at any time: a mid-fuse kill is the DEFUSE. The fuse rides the hash
+// (`,T0,<blinkT>` / `,T1,<tg>`): whether the ring is coming is the run's
+// truth, not sight. Rounds 1-3 stay exactly as slice 3 left them.
 
 export const VIEW_W = 320
 export const VIEW_H = 240
@@ -56,18 +69,25 @@ export const CFG = {
     lostHordeCap: 7,                                // a lost rescue feeds the horde
     blockerCap: 3,                                  // slice 2: the plated ones cap at three
     carapaceCap: 2,                                 // slice 3: the sealed ones cap at two
+    teleporterCap: 1,                               // slice 4: the blinking one never multiplies — one bomb per room
+    blinkBase: 110,                                 // + a seeded [0,70) jitter between blinks — the bomb arms inside a round
+    telegraphTicks: 66,                             // the wind-up: the outrun window (hero covers ~138px)
+    blastR: 30,                                     // the ring: kin or hero inside at detonation is lost
+    blinkDist: 18,                                  // how close it blinks — BESIDE the target, never on top
 }
 
-// The garrison law (#7419 slices 2-3): round 1 is the pure-drifter room; from
+// The garrison law (#7419 slices 2-4): round 1 is the pure-drifter room; from
 // round 2 the horde carries one BLOCKER per two GLOOM (capped); from round 3
 // it carries CARAPACES too — one per four, rounded up, capped (the debut at
-// round 3, a pair from round 4). The plan is the law — makeGame/nextRound
-// spawn it, the harness pins it.
+// round 3, a pair from round 4); from round 4 it carries one TELEPORTER — the
+// blinking caste never multiplies (cap ONE: one bomb per room is the law). The
+// plan is the law — makeGame/nextRound spawn it, the harness pins it.
 export function garrisonPlan(round) {
     const total = CFG.roundHorde(round)
     const blockers = round >= 2 ? Math.min(Math.floor(total / 2), CFG.blockerCap) : 0
     const carapaces = round >= 3 ? Math.min(Math.ceil(total / 4), CFG.carapaceCap) : 0
-    return { total, blockers, carapaces }
+    const teleporters = round >= 4 ? CFG.teleporterCap : 0
+    return { total, blockers, carapaces, teleporters }
 }
 
 // The family — our own cast (the issue: invent it). The roster rotates per
@@ -141,9 +161,12 @@ function spawnHorde(gs, kind) {
     }
     // the BLOCKER's kind rides the entity; drifters carry no field (slice 1's
     // shape, and the hash's). The CARAPACE (slice 3) rides kind + cracked —
-    // the seal's state is sim state, the hash watches it.
+    // the seal's state is sim state, the hash watches it. The TELEPORTER
+    // (slice 4) rides kind + the fuse: blinkT is the cadence to the next
+    // blink, tg the wind-up countdown (0 = still drifting).
     if (kind === 'blocker') e.kind = 'blocker'
     if (kind === 'carapace') { e.kind = 'carapace'; e.cracked = false }
+    if (kind === 'teleporter') { e.kind = 'teleporter'; e.tg = 0; e.blinkT = CFG.blinkBase + Math.floor(lcg(gs.rng) * 70) }
     gs.horde.push(e)
     gs.events.push({ k: 'spawn', x: p.x, y: p.y })
 }
@@ -185,11 +208,16 @@ export function nextRound(gs) {
     gs.spawnT = CFG.spawnEvery
     gs.phase = 'play'
     spawnKin(gs)
-    // drifters first, the plated ones after — the garrison's shape is the plan
+    // drifters first, the plated ones after, the blinkers last — the garrison's
+    // shape is the plan. From round 4 the castes eat the whole slate (drifters
+    // can hit zero); a lost rescue still feeds plain drifters back in through
+    // the respawns (hordeMax grows with every loss).
     const plan = garrisonPlan(gs.round)
-    for (let i = 0; i < plan.total - plan.blockers - plan.carapaces; i++) spawnHorde(gs)
+    const drifters = Math.max(0, plan.total - plan.blockers - plan.carapaces - plan.teleporters)
+    for (let i = 0; i < drifters; i++) spawnHorde(gs)
     for (let i = 0; i < plan.blockers; i++) spawnHorde(gs, 'blocker')
     for (let i = 0; i < plan.carapaces; i++) spawnHorde(gs, 'carapace')
+    for (let i = 0; i < plan.teleporters; i++) spawnHorde(gs, 'teleporter')
     gs.events.push({ k: 'round', round: gs.round })
 }
 
@@ -200,6 +228,70 @@ function loseKin(gs, x, y, by) {
     gs.hordeMax = Math.min(gs.hordeMax + 1, CFG.lostHordeCap)
     gs.reentryT = CFG.kinReentry
     gs.events.push({ k: 'kinLost', x, y, by })
+}
+
+// THE BLINK (slice 4): the teleporter repositions BESIDE its target — the kin
+// when someone is at the door, the hero when nobody is — and lights its fuse.
+// The landing is never on top of the target (contact would skip the telegraph:
+// the law is the RING, not the touch). Seeded angles first; a cornered target
+// falls back to the room-center direction, which is always inside the arena
+// and always at blinkDist — the guarantee holds unconditionally.
+function blinkTo(gs, e) {
+    const fromX = e.x, fromY = e.y
+    const isKin = !!(gs.kin && gs.kin.alive)
+    const t = isKin ? gs.kin : gs.player
+    const minD = CFG.hordeR + (isKin ? CFG.kinR : CFG.playerR) + 2
+    let bx = 0, by = 0, found = false
+    for (let i = 0; i < 8 && !found; i++) {
+        const a = lcg(gs.rng) * Math.PI * 2
+        const x = t.x + Math.cos(a) * CFG.blinkDist
+        const y = t.y + Math.sin(a) * CFG.blinkDist
+        if (x >= AX0 + CFG.hordeR && x <= AX1 - CFG.hordeR
+            && y >= AY0 + CFG.hordeR && y <= AY1 - CFG.hordeR
+            && Math.hypot(x - t.x, y - t.y) >= minD) { bx = x; by = y; found = true }
+    }
+    if (!found) {
+        // the cornered-target fallback: blinkDist toward the room's heart
+        const cx = (AX0 + AX1) / 2, cy = (AY0 + AY1) / 2
+        const dx = cx - t.x, dy = cy - t.y
+        const l = Math.hypot(dx, dy) || 1
+        bx = t.x + (dx / l) * CFG.blinkDist
+        by = t.y + (dy / l) * CFG.blinkDist
+    }
+    e.x = bx; e.y = by
+    e.tg = CFG.telegraphTicks
+    gs.events.push({ k: 'blink', x: fromX, y: fromY, toX: bx, toY: by })
+    gs.events.push({ k: 'fuse', x: bx, y: by })
+}
+
+// THE RING (slice 4): the fuse runs out. Kin inside it are lost — by 'blast',
+// the same ledger as any loss; the hero inside it (unprotected) pays a life
+// through the death path. Other GLOOM stand: the blast is the GLOOM's against
+// the family and YOU, never a horde weapon. The teleporter SURVIVES its own
+// ring and starts the cadence over — the bomb is a persistent hazard, and one
+// bolt is still the answer.
+function detonate(gs, e) {
+    gs.events.push({ k: 'boom', x: e.x, y: e.y, r: CFG.blastR })
+    const kin = gs.kin
+    if (kin && kin.alive && Math.hypot(kin.x - e.x, kin.y - e.y) < CFG.blastR) {
+        loseKin(gs, kin.x, kin.y, 'blast')
+    }
+    const p = gs.player
+    if (p.invuln <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < CFG.blastR) {
+        gs.lives -= 1
+        gs.mult = 1
+        gs.events.push({ k: 'death', x: p.x, y: p.y })
+        if (gs.lives <= 0) {
+            gs.phase = 'over'
+            gs.end = true
+        } else {
+            p.invuln = CFG.invuln
+            p.x = (AX0 + AX1) / 2
+            p.y = (AY0 + AY1) / 2
+        }
+    }
+    e.tg = 0
+    e.blinkT = CFG.blinkBase + Math.floor(lcg(gs.rng) * 70)
 }
 
 // THE one step. inp: { mx, my, fx, fy, fire } — mx/my the move vector (-1..1,
@@ -251,8 +343,21 @@ export function step(gs, inp = {}) {
     }
 
     // --- GLOOM law: constant-velocity drift, wall bounces, seeded turns -------
+    // The TELEPORTER (slice 4) rides this law while it drifts — the blink
+    // changes how it REPOSITIONS, never how it shuffles. Fused (tg > 0) it
+    // stands still: the wind-up is the read, and the standstill is the law
+    // (it cannot drift into the family mid-fuse).
     const hs = hordeSpeed(gs)
     for (const e of gs.horde) {
+        if (e.kind === 'teleporter') {
+            if (e.tg > 0) {
+                e.tg -= 1
+                if (e.tg === 0) detonate(gs, e)
+                continue
+            }
+            e.blinkT -= 1
+            if (e.blinkT <= 0) { blinkTo(gs, e); continue }
+        }
         e.turnT -= 1
         if (e.turnT <= 0) {
             const d = DIRS8[Math.floor(lcg(gs.rng) * 8)]
@@ -413,7 +518,7 @@ export function stateHash(gs) {
     put(`${gs.tick}|${gs.score}|${gs.lives}|${gs.round}|${gs.mult}|${gs.lost}|${gs.phase}|${gs.phaseT}|${gs.rescued}|${gs.rng.v}|${gs.hordeMax}|${gs.spawnT}|${gs.reentryT}|${gs.end ? 1 : 0}`)
     put(`p${gs.player.x},${gs.player.y},${gs.player.face.dx},${gs.player.face.dy},${gs.player.cool},${gs.player.invuln}`)
     if (gs.kin) put(`k${gs.kin.alive ? 1 : 0},${gs.kin.x},${gs.kin.y},${gs.kin.dx},${gs.kin.dy},${gs.kin.turnT},${gs.kin.who},${gs.kin.panic}`)
-    for (const e of gs.horde) put(`h${e.x},${e.y},${e.dx},${e.dy},${e.turnT},${e.walk}${e.kind === 'blocker' ? ',B' : e.kind === 'carapace' ? (e.cracked ? ',C1' : ',C0') : ''}`)
+    for (const e of gs.horde) put(`h${e.x},${e.y},${e.dx},${e.dy},${e.turnT},${e.walk}${e.kind === 'blocker' ? ',B' : e.kind === 'carapace' ? (e.cracked ? ',C1' : ',C0') : e.kind === 'teleporter' ? (e.tg > 0 ? `,T1,${e.tg}` : `,T0,${e.blinkT}`) : ''}`)
     for (const b of gs.bullets) put(`b${b.x},${b.y},${b.dx},${b.dy},${b.t}`)
     return h >>> 0
 }

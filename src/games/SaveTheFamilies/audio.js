@@ -83,6 +83,28 @@ export function sfxCrack() {
     at.playSweep(760, 320, 0.08, 'square', 0.045)
 }
 
+export function sfxBlink() {
+    // the departure and the arrival — a warble that falls, then a soft snap
+    // up where it landed. The room's eye is yanked across it in one beat.
+    at.playSweep(880, 240, 0.1, 'sine', 0.035)
+    at.playNoise(0.04, 0.03)
+    at.playSweep(320, 1250, 0.09, 'sine', 0.03, null, 0.06)
+}
+
+export function sfxFuse() {
+    // the wind-up you can hear: a slow rise through the whole window — the
+    // outrun time, audible. When it stops, the ring lands.
+    at.playSweep(200, 1500, 0.9, 'sawtooth', 0.026)
+}
+
+export function sfxBoom() {
+    // THE RING: noise, a low body, and the room's shake you can hear — the
+    // loudest thing in the house since a rescue was lost.
+    at.playNoise(0.32, 0.13)
+    at.playSweep(180, 42, 0.4, 'triangle', 0.085)
+    at.playTone(58, 0.3, 'sine', 0.075, 0.02)
+}
+
 export function sfxStart() {
     at.playTone(262, 0.1, 'square', 0.05)
     at.playTone(330, 0.1, 'square', 0.05, 0.09)
