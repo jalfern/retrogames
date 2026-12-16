@@ -1559,7 +1559,7 @@ console.log('#3482 the Blue Castle and the duplicate chalice (either cup wins)')
 }
 
 // --------------------------------------------------------------- mutants -----
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('\nmutants (each MUST turn the suite red)')
     const I = IDX.pathname
     const SM = SIMF.pathname

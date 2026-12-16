@@ -93,7 +93,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
 const PORT = process.env.DEV_PORT || 5173
 const MUTANT = (() => {
-    const hit = argv.find((a) => a.startsWith('--mutant'))
+    const hit = argv.find((a) => a.startsWith('--mutant') || a.startsWith('--mutate'))
     if (!hit) return null
     const v = hit.includes('=') ? hit.split('=')[1] : 'strip'
     if (v !== 'strip' && v !== 'launder') { console.error(`cooptakes: unknown --mutant=${v} (strip|launder)`); process.exit(2) }

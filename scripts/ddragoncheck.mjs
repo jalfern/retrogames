@@ -55,7 +55,7 @@ import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SIM = join(ROOT, 'src/games/DoubleDragon/sim.js')
 const BASE = process.env.DDRAGON_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
-const MUTANT = process.argv.includes('--mutant')
+const MUTANT = process.argv.includes('--mutant') || process.argv.includes('--mutate')
 
 const r = new Report('ddragoncheck')
 

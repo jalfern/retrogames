@@ -27,7 +27,7 @@ const SIM = join(ROOT, 'src/games/RType/sim.js')
 const ART = join(ROOT, 'src/games/RType/art.js')
 const SHELL = join(ROOT, 'src/games/RType/index.jsx')
 const BASE = process.env.RTYPE_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
-const MUTANT = process.argv.includes('--mutant')
+const MUTANT = process.argv.includes('--mutant') || process.argv.includes('--mutate')
 
 const r = new Report('rtypecheck')
 

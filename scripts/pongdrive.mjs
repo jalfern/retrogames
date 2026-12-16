@@ -395,7 +395,7 @@ r.check('zero page errors across the ride', errors.length === 0, errors.join(' |
 // The chip gates are browser-level, so the mutants ride this script: plant a
 // broken chip into index.jsx, re-run pongdrive childless, expect red. The tree
 // must be CLEAN at start (mutateguard law, #2047) — commit, then mutate.
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const { plant, pull } = await import('./lib/mutateguard.mjs')
     const { readFileSync } = await import('node:fs')
     console.log('chip mutants (each MUST die)')

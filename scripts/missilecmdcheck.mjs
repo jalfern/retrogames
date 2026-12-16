@@ -1213,7 +1213,7 @@ console.log('bonus city (#3753): bank, arcade order, dedicated stream')
         'banked raids replay byte-equal from the seed (cityRand is seeded too)', `${JSON.stringify(p1)} vs ${JSON.stringify(p2)}`)
 }
 
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/MissileCommand/index.jsx'
     const S = 'src/games/MissileCommand/sim.js'

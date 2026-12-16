@@ -64,7 +64,7 @@ import { bakeFakeMicWav, fakeMicArgs, fakeMicInit, PRIME_MS } from './lib/fakemi
 const argv = process.argv.slice(2)
 const PORT = process.env.DEV_PORT || 5173
 const MUTANT = (() => {
-    const hit = argv.find((a) => a.startsWith('--mutant'))
+    const hit = argv.find((a) => a.startsWith('--mutant') || a.startsWith('--mutate'))
     if (!hit) return null
     const v = hit.includes('=') ? hit.split('=')[1] : 'shift'
     if (!['shift', 'silent', 'few'].includes(v)) { console.error(`claptestplay: unknown --mutant=${v} (shift|silent|few)`); process.exit(2) }

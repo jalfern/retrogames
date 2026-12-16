@@ -87,7 +87,7 @@ const bandOverlaps = (mesh, stack) => mesh.map(m => {
 })
 
 // --- MUTANT: out-of-plane third wheel must turn the tooth-band law red
-const mutArg = process.argv.indexOf('--mutant')
+const mutArg = ['--mutant', '--mutate'].map((f) => process.argv.indexOf(f)).find((i) => i >= 0) ?? -1
 if (mutArg >= 0 && process.argv[mutArg + 1] === 'outofplane') {
   const needle = 'z: 1.90, rRoot: 1.0925' // third wheel spec
   if (!html.includes(needle)) { console.error('mutant: needle not found in page'); process.exit(1) }

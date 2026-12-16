@@ -32,7 +32,7 @@ const ART = join(ROOT, 'src/games/Contra/art.js')
 const INDEX = join(ROOT, 'src/games/Contra/index.jsx')
 const REGISTRY = join(ROOT, 'src/config/games.js')
 const BASE = process.env.CONTRA_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
-const MUTANT = process.argv.includes('--mutant')
+const MUTANT = process.argv.includes('--mutant') || process.argv.includes('--mutate')
 
 const r = new Report('contracheck')
 
