@@ -374,11 +374,16 @@ export const CLOUD_FIELD = {
     baseY: 112, lift: 30,          // deck altitude: centres 112..142u
     cell: 96, jitter: 0.35,       // lattice step ≈ one noise cell of the shadow field (1/scale ≈ 91u)
     floor: 0.55,                  // cell density required to raise a body
-    puffs: 4,                     // billboard puffs per body
+    // #8192 art pass (gap #1): six puffs per body, not four — a crown, a mid
+    // ring and a belly ring, so the tower stacks into one mass instead of a
+    // scatter of discs. Placement law, wind and lattice are untouched.
+    puffs: 6,                     // billboard puffs per body
     r: 480,                       // recirculation radius; bodies fold through a fade shell
     fade0: 380, fade1: 470,       // alpha shell: a body is invisible before it folds
-    domeKeep: 0.45,               // the dome's primary painted layer steps back to this share of its mix
-    baseA: 0.9,                   // core alpha of a body's puffs before density/fog/shell
+    // #8192: the dome's painted layer keeps a touch more of its mix (0.55) as
+    // the backing mass behind the bodies — the veil was reading as flat streak.
+    domeKeep: 0.55,               // the dome's primary painted layer steps back to this share of its mix
+    baseA: 1.0,                   // core alpha of a body's puffs before density/fog/shell
 }
 
 const fract1 = (v) => v - Math.floor(v)
@@ -414,7 +419,9 @@ export function buildCloudCells() {
             if (d < F.floor) continue
             out.push({
                 ix, iz, x, y: F.baseY + hash21js(x * 0.31 + 5.7, z * 0.17 + 9.3) * F.lift, z,
-                d, size: F.cell * (0.5 + 0.75 * d), seed: hash21js(ix + 0.5, iz - 0.5),
+                // #8192: bodies a shade wider (still inside the 0.5..1.35 cell
+                // gate band) — the cluster reads as one tower, not a speck
+                d, size: F.cell * (0.62 + 0.72 * d), seed: hash21js(ix + 0.5, iz - 0.5),
             })
         }
     }
@@ -721,7 +728,7 @@ void main(){
     // so the skyline on the sun's bearing glows instead of sitting one cold
     // band. Tracking sun direction keeps it honest as the camera turns.
     col += uSunCol * pow(max(sd, 0.0), 3.0) * (0.06 + 0.10 * (1.0 - el));
-    vec2 cp = d.xz / max(abs(d.y) + 0.18, 0.18);
+    vec2 cp = d.xz / (0.42 + abs(d.y) * 1.15);
     // ART pass (#6475 gap #1): the plane projection compresses the whole upper
     // sky into well under one noise cell (cp spans ~0.6-1.2 across the top of
     // frame), so at fbm3's 1.15 the veils rendered as one giant airbrushed
@@ -730,19 +737,28 @@ void main(){
     // frequencies so the veils billow at every elevation. Shape only: the
     // coverage thresholds, palette and drift clocks below are untouched, and
     // the sim never sees the dome.
+    // #8192 art pass (gap #1): the old divisor (|d.y|+0.18) still exploded at
+    // mid elevations — cp reached 20-60 half-way up the frame and the veils
+    // combed into cirrus fibre exactly where cruise frames look. The new
+    // divisor keeps cp at ~0.3-2 across the WHOLE frame, so every elevation
+    // gets the same lobe size; the frequencies below retune to that scale.
     vec2 cpw = cp + vec2(fbm2(cp * 1.9 + 4.7), fbm2(cp * 1.9 + 8.3)) * 0.5;
-    float c = fbm3(cpw * 2.1 + vec2(uWorldTime * 0.0002, uWorldTime * 0.0001));
-    float c2 = fbm3(cpw * 3.4 + vec2(-uWorldTime * 0.00035, uWorldTime * 0.00023) + 9.1);
-    float fine = fbm2(cpw * 6.5 + vec2(uWorldTime * 0.0005, -uWorldTime * 0.0003));
+    float c = fbm3(cpw * 2.6 + vec2(uWorldTime * 0.0002, uWorldTime * 0.0001));
+    float c2 = fbm3(cpw * 3.6 + vec2(-uWorldTime * 0.00035, uWorldTime * 0.00023) + 9.1);
+    // #8192: the fine term shades the veils — high enough to shade lobes, low
+    // enough not to comb them back into strands.
+    float fine = fbm2(cpw * 4.0 + vec2(uWorldTime * 0.0005, -uWorldTime * 0.0003));
     // #4088 art pass: the veils used to start ~12° up, leaving the sky's bottom
     // third — what every cruise frame shows — empty. They now lift off the
     // horizon line (thin at the skyline, full body a little higher).
-    float cov = smoothstep(0.56 - uCloudMix * 0.12, 0.80, c) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.55, 1.0, d.y) * 0.35);
-    float cov2 = smoothstep(0.58 - uCloudMix * 0.1, 0.84, c2) * smoothstep(0.01, 0.14, d.y);
-    col = mix(col, uCloudCol * (0.78 + 0.34 * fine), cov2 * uCloudMix * 0.55);
+    // #8192: thresholds tighten a shade so the veils carry edges (a mass with
+    // a rim), and the second layer holds more mix as the backing body.
+    float cov = smoothstep(0.52 - uCloudMix * 0.12, 0.76, c) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.55, 1.0, d.y) * 0.35);
+    float cov2 = smoothstep(0.54 - uCloudMix * 0.1, 0.78, c2) * smoothstep(0.01, 0.14, d.y);
+    col = mix(col, uCloudCol * (0.70 + 0.46 * fine), cov2 * uCloudMix * 0.7);
     // #1764 item 5 stage 6: the primary painted layer steps back (domeKeep) —
     // the bodies are the cumulus now; the dome keeps a thinner veil behind them.
-    col = mix(col, uCloudCol * (0.86 + 0.3 * fine), cov * uCloudMix * ${CLOUD_FIELD.domeKeep});
+    col = mix(col, uCloudCol * (0.80 + 0.40 * fine), cov * uCloudMix * ${CLOUD_FIELD.domeKeep});
     // #1764 item 4 stage 2: submerged, the dome is the underside of the sea —
     // deep teal, sun reduced to a wavering shaft overhead (light through waves).
     float shaft = pow(max(0.0, d.y), 1.5) * (0.5 + 0.5 * sin(d.x * 9.0 + uWorldTime * 0.11) * sin(d.z * 7.0 - uWorldTime * 0.08));
@@ -792,15 +808,25 @@ void main(){
                 const hs = hash21js(c.seed * 13.1 + p * 7.7, c.ix * 3.3 - c.iz * 1.7 + p)
                 const hb = hash21js(c.seed * 5.9 - p * 2.3, c.ix + c.iz * 0.7 + p * 11.1)
                 const ha = hash21js(c.seed * 1.7 + p * 3.1, c.ix * 0.9 + p * 1.3)
-                const ang = (p / CLOUD_FIELD.puffs) * Math.PI * 2 + c.seed * 6.2831
-                const rad = p === 0 ? c.size * 0.06 : c.size * (0.16 + 0.26 * hs)
+                // #8192 art pass (gap #1): the cluster STACKS — puff 0 is the
+                // crown riding high, puffs 1-2 a mid ring, puffs 3-5 the belly
+                // hung wide below. vLitH (altitude over baseY) then lights the
+                // crown and leaves the belly cool, so a tower reads sun-lit on
+                // top and shadowed underneath at a glance. Same anchor, same
+                // wind wrap, same cell data — only the billboard offsets move.
+                const tier = p === 0 ? 1 : p <= 2 ? 0 : -1
+                const ang = (p / CLOUD_FIELD.puffs) * Math.PI * 2 + c.seed * 6.2831 + tier * 0.9
+                const rad = tier === 1 ? c.size * 0.05 : c.size * (tier === -1 ? 0.28 + 0.12 * hs : 0.16 + 0.16 * hs)
+                const yoff = tier === 1 ? c.size * (0.20 + 0.07 * hb)
+                    : tier === 0 ? c.size * (0.02 + 0.09 * hb)
+                        : -c.size * (0.13 + 0.11 * hb)
                 aAnchor[k * 3] = c.x; aAnchor[k * 3 + 1] = c.y; aAnchor[k * 3 + 2] = c.z
                 aOff[k * 3] = Math.cos(ang) * rad
-                aOff[k * 3 + 1] = (hb - 0.5) * c.size * 0.3
+                aOff[k * 3 + 1] = yoff
                 aOff[k * 3 + 2] = Math.sin(ang) * rad
-                aSize[k] = c.size * (0.55 + 0.4 * ha)
+                aSize[k] = c.size * (tier === 1 ? 0.50 + 0.20 * ha : tier === 0 ? 0.60 + 0.26 * ha : 0.68 + 0.30 * ha)
                 aSeed[k] = c.seed + p * 0.37
-                aDens[k] = Math.min(1, CLOUD_FIELD.baseA * (0.55 + (c.d - CLOUD_FIELD.floor) * 1.1))
+                aDens[k] = Math.min(1, CLOUD_FIELD.baseA * (0.62 + (c.d - CLOUD_FIELD.floor) * 1.0) * (0.85 + 0.3 * ha))
                 k++
             }
         }
@@ -843,18 +869,32 @@ void main(){
     float ang = atan(vP.y, vP.x);
     float lobes = 0.80 + 0.20 * sin(ang * 3.0 + vSeed * 6.2831) + 0.10 * sin(ang * 5.0 - vSeed * 4.13);
     float rr = length(vP) / max(lobes, 0.4);
-    // #5788: denser falloff — solid core inside a soft rim, not a flat haze
-    float edge = smoothstep(1.0, 0.58, rr);
-    float core = smoothstep(0.62, 0.16, rr);
-    float disc = clamp(edge * (0.66 + 0.62 * core), 0.0, 1.0);
+    // #5788: denser falloff — solid core inside a soft rim, not a flat haze.
+    // #8192 art pass (gap #1): firmer still — a cumulus has an EDGE. The rim
+    // band tightens and the core widens so each puff carries a solid body
+    // instead of dissolving into the sky at half alpha.
+    float edge = smoothstep(1.02, 0.46, rr);
+    float core = smoothstep(0.68, 0.14, rr);
+    float disc = clamp(edge * (0.72 + 0.62 * core), 0.0, 1.0);
     if (disc <= 0.002) discard;
-    float lit = clamp(0.28 + 0.5 * vLitH + 0.42 * dot(normalize(vP + vec2(1e-4)), normalize(uSunScr)), 0.0, 1.0);
-    vec3 col = mix(uCloudCol * 0.52, uCloudCol * 1.14, lit);
-    col += vec3(0.10, 0.10, 0.13) * core * vLitH * lit;
-    // rim shading: the outer band reads as shadowed volume (#5788)
-    col *= 1.0 - 0.16 * clamp(edge - core, 0.0, 1.0);
-    float alpha = disc * vAlpha * (0.55 + 0.45 * uCloudMix) * (1.0 - vFog * 0.88) * (1.0 - uSub);
-    col = mix(col, uFogCol, vFog);
+    // #8192: two lights, not one. vLitH is the puff's own height in the tower
+    // (crown high, belly low) and vP.y shades each disc top-to-bottom, so even
+    // from BELOW the deck (camera under the clouds — what a cruise frame shows)
+    // every puff carries a lit crown edge and a shadowed belly instead of a
+    // flat grey. The tone floor sits at 0.60: a cumulus underside is bright
+    // grey, not storm.
+    float lit = clamp(0.30 + 0.60 * vLitH + 0.30 * dot(normalize(vP + vec2(1e-4)), normalize(uSunScr)) + 0.22 * vP.y, 0.0, 1.0);
+    vec3 col = mix(uCloudCol * 0.60, uCloudCol * 1.24, lit);
+    col += vec3(0.13, 0.12, 0.15) * core * vLitH * lit;
+    // rim shading: the outer band reads as shadowed volume (#5788, deepened #8192)
+    col *= 1.0 - 0.22 * clamp(edge - core, 0.0, 1.0);
+    // #8192: bodies must survive the haze layer to read as mass — the aerial
+    // law still drives vFog (the census pins aerialG), but the alpha erosion
+    // eases from 0.88 to 0.62 and the mix gain lifts, so a near tower is a
+    // cloud and a folded one is still haze. The colour haze eases the same way
+    // (0.78): a deck in haze keeps its white, it does not turn to storm.
+    float alpha = disc * vAlpha * (0.82 + 0.18 * uCloudMix) * (1.0 - vFog * 0.62) * (1.0 - uSub);
+    col = mix(col, uFogCol, vFog * 0.78);
     gl_FragColor = vec4(col, alpha);
 }
 `,
