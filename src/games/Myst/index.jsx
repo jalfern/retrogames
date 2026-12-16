@@ -26,7 +26,7 @@ import { notebookSeed, storeSeed, loadSeed } from './codes.js'
 import { loadExpedition, storeExpedition } from './save.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { MESSAGES, PRESS } from './attract.js'
-import { buildWorld, atmosphere, updateTrueStars, updateWheel } from './scene.js'
+import { buildWorld, atmosphere, updateTrueStars, updateWheel, updateMarkers } from './scene.js'
 import { drawVision, drawPortrait } from './visions.js'
 import { shipFloat, SHIP_ROCK } from './sea.js'
 import { drawLink, linkEnvelope, LINK_TICKS, LINK_PALETTE } from './link.js'
@@ -72,7 +72,7 @@ const MystGame = () => {
   const watchRef = useRef({ seq: null, i: 0, wait: 0, pending: false, budget: 0 })
   const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
   const ctl = useRef(null)
-  const syncHud = (s) => setHud({ message: s.message, caption: NODES[s.node].caption, pages: { ...s.pages }, placed: { ...s.placed }, panel: s.panelOpen, book: s.bookOpen, ending: s.ending, links: Object.fromEntries(AGE_LIST.map((a) => [a, !!s.flags[`link_${a}`]])), visions: spectatorViews(s), sphere: [...s.sphereDial], star: [...s.starDial], wheel: [...s.wheelDial], switches: [...s.switches], gears: gearRows(s), dial: s.safeDial, link: s.link, portraits: portraitViews(s) })
+  const syncHud = (s) => setHud({ message: s.message, caption: NODES[s.node].caption, pages: { ...s.pages }, placed: { ...s.placed }, panel: s.panelOpen, book: s.bookOpen, ending: s.ending, links: Object.fromEntries(AGE_LIST.map((a) => [a, !!s.flags[`link_${a}`]])), visions: spectatorViews(s), sphere: [...s.sphereDial], star: [...s.starDial], wheel: [...s.wheelDial], switches: [...s.switches], gears: gearRows(s), dial: s.safeDial, markerDial: s.markerDial, link: s.link, portraits: portraitViews(s) })
 
   useEffect(() => {
     const wrap = stageRef.current
@@ -135,7 +135,7 @@ const MystGame = () => {
       : (mountSaved && mountSaved.seed === notebookSeed() ? mountSaved.seed : notebookSeed())
     let gs = freshState(mountSeed)
     let seedStamp = -1
-    const syncStars = () => { if (gs.seed !== seedStamp) { seedStamp = gs.seed; updateTrueStars(root, gs.codes.star); updateWheel(root, gs.codes.wheel) } }
+    const syncStars = () => { if (gs.seed !== seedStamp) { seedStamp = gs.seed; updateTrueStars(root, gs.codes.star); updateWheel(root, gs.codes.wheel); updateMarkers(root, gs.codes.markers) } }
     syncStars()
     const toneBulbs = []
     root.traverse((o) => { if (o.userData && o.userData.tone != null && o.material) toneBulbs.push(o) })
@@ -196,6 +196,9 @@ const MystGame = () => {
           case 'cageShaft': m.o.position.y += ((F.mechCarDown ? m.y0 : m.y0 + 3.2) - m.o.position.y) * k; break
           case 'doorTop': { const o = F.mechDoorOpen ? 1 : 0; m.o.position.x += (m.x0 + 1.95 * o - m.o.position.x) * k; m.o.rotation.y += (-0.9 * o - m.o.rotation.y) * k; break }
           case 'plateD': m.o.position.y += ((F.mechPlateD ? m.y0 - 0.07 : m.y0) - m.o.position.y) * k; break
+          // #7937 — the forechamber's seam holds a warm light once the count
+          // is kept; before that the panel is cold stone.
+          case 'markerPanel': m.o.material.opacity += ((F.markerSolved ? 0.6 : 0) - m.o.material.opacity) * k; break
           case 'plateE': m.o.position.y += ((F.mechPlateE ? m.y0 - 0.07 : m.y0) - m.o.position.y) * k; break
           case 'latch': m.o.rotation.z += ((F.mechLatchD || F.mechLatchE ? -0.5 : 0.55) - m.o.rotation.z) * k; break
           case 'topGear': { const open = !!F.switchPanel; m.o.position.z += (m.z0 - (open ? 1.5 : 0) - m.o.position.z) * k; m.o.rotation.z += dt * (open ? 1.4 : 0.3); break }
@@ -723,6 +726,9 @@ const MystGame = () => {
           return { node: gs.node, target: [...gs.codes.wheel], dial: [...gs.wheelDial], open: !!gs.flags.wheelOpen }
         },
         wheel: () => ({ dial: [...gs.wheelDial], target: [...gs.codes.wheel], open: !!gs.flags.wheelOpen, panel: gs.panelOpen }),
+        // #7937 — the island's opening mechanism: the shore's standing set,
+        // the dial's count, and whether the panel has kept it.
+        markers: () => ({ dial: gs.markerDial, standing: [...gs.codes.markers], solved: !!gs.flags.markerSolved, panel: gs.panelOpen }),
         // #1024 — park in the control room at the SPECTATOR. 'all' thaws every
         // lens (a returning explorer); the default keeps only what the walk to
         // Mechanical discovered, so the harness sees sealed lenses too.
@@ -926,6 +932,20 @@ const MystGame = () => {
         </>
       )}
 
+      {hud.panel === 'markers' && screen === 'play' && (
+        <Panel title="THE FORECHAMBER PANEL — the island's count" onClose={() => closeHud(false)} skin="stone" ink="#e8c37a">
+          <div className="text-center text-[11px] tracking-widest text-amber-100/70 mb-1 uppercase">How many markers stand about the shore?</div>
+          <div className="flex gap-6 justify-center my-2 items-center">
+            <button className="px-4 py-2 border border-amber-500 text-amber-200 text-2xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'markers', i: 0 })}>
+              {hud.markerDial}
+            </button>
+            <button className="px-4 py-2 border border-amber-300 text-amber-100 text-sm tracking-widest" onClick={() => ctl.current?.action({ t: 'markersSet' })}>
+              SET THE COUNT
+            </button>
+          </div>
+          <div className="text-xs text-amber-200/60">walk the shore and count the markers that hold light · the lever throws only the count you set · A / Enter closes</div>
+        </Panel>
+      )}
       {hud.panel === 'safe' && screen === 'play' && (
         <Panel title="IRON SAFE — three dials" onClose={() => closeHud(false)} skin="iron" ink="#fbbf24">
           <div className="flex gap-6 justify-center my-2">

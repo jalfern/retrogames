@@ -15,9 +15,9 @@ export const NODES = {
       // #7937 — the island's opening mechanism: the forechamber at the pier's
       // head asks the shore's count, and the markers it counts stand among
       // the rocks (two here; two on the cliff path; three on the beach).
-      { id: 'forePanel', label: 'the forechamber panel', yaw: 19, w: 36, h: 48, act: 'forePanel' },
-      { id: 'marker0', label: 'a marker on the left rocks', yaw: -21, w: 26, h: 34, act: 'markerStele', marker: 0 },
-      { id: 'marker1', label: 'a marker at the pier\u2019s end', yaw: 31, w: 26, h: 34, act: 'markerStele', marker: 1 },
+      { id: 'forePanel', label: 'the forechamber panel', yaw: -34, w: 36, h: 48, act: 'forePanel' },
+      { id: 'marker0', label: 'a marker beside the pier', yaw: 33, w: 26, h: 34, act: 'markerStele', marker: 0 },
+      { id: 'marker1', label: 'a marker at the rocks\u2019 edge', yaw: -40, w: 26, h: 34, act: 'markerStele', marker: 1 },
     ],
   },
   cliffPath: {
@@ -41,9 +41,9 @@ export const NODES = {
       { id: 'backPath', label: 'back up the path', yaw: -45, w: 70, h: 40, to: 'cliffPath' },
       { id: 'boat', label: 'the boat', yaw: 0, w: 60, h: 30, msg: 'A fishing boat, salt-rotted. It will never sail again.' },
       // #7937 — and three on the beach itself.
-      { id: 'marker4', label: 'a marker by the boat', yaw: 24, w: 26, h: 34, act: 'markerStele', marker: 4 },
-      { id: 'marker5', label: 'a marker at the waterline', yaw: -16, w: 26, h: 34, act: 'markerStele', marker: 5 },
-      { id: 'marker6', label: 'a marker under the crag', yaw: -27, w: 26, h: 34, act: 'markerStele', marker: 6 },
+      { id: 'marker4', label: 'a marker by the boat', yaw: -33, w: 26, h: 34, act: 'markerStele', marker: 4 },
+      { id: 'marker5', label: 'a marker at the waterline', yaw: 16, w: 26, h: 34, act: 'markerStele', marker: 5 },
+      { id: 'marker6', label: 'a marker under the crag', yaw: 29, w: 26, h: 34, act: 'markerStele', marker: 6 },
     ],
   },
   landing: {
