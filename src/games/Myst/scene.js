@@ -1177,26 +1177,33 @@ const BUILDERS = {
     // bulwark rails and chine strakes, so the planking reads from the pier.
     // The shipFloat law still rides this group, untouched.
     const hs = new THREE.Shape()
-    hs.moveTo(-1.6, 1.2)
+    hs.moveTo(-1.45, 1.2)
     hs.lineTo(-1.6, -0.3)
     hs.quadraticCurveTo(-1.6, -1.2, -0.7, -1.2)
     hs.lineTo(0.7, -1.2)
     hs.quadraticCurveTo(1.6, -1.2, 1.6, -0.3)
-    hs.lineTo(1.6, 1.2)
+    hs.lineTo(1.45, 1.2)
     hs.closePath()
     const hullG = new THREE.ExtrudeGeometry(hs, { depth: 10.6, bevelEnabled: false, curveSegments: 6 })
     hullG.translate(0, 0, -5.3)
     const hull = mesh(hullG, mat(TX.plank, { roughness: 0.85 }), 0, 0, 0, ship)
     hull.userData.noPick = true
     mesh(new THREE.BoxGeometry(0.26, 0.34, 10.9), mat(TX.wood, { roughness: 0.9 }), 0, -1.3, 0, ship).userData.noPick = true // keel
-    const transom = mesh(new THREE.BoxGeometry(3.1, 2.3, 0.24), mat(TX.plank, { roughness: 0.85 }), 0, 0.05, -5.42, ship)
-    transom.rotation.x = -0.1; transom.userData.noPick = true // raked stern
-    for (const rx of [-1.52, 1.52]) {
+    // the transom wears the same curved section as the hull, not a flat box,
+    // with three strake grooves across it — the stern reads curved from astern
+    const stern = new THREE.Group()
+    const trG = new THREE.ExtrudeGeometry(hs, { depth: 0.24, bevelEnabled: false, curveSegments: 6 })
+    trG.translate(0, 0, -0.24)
+    mesh(trG, mat(TX.plank, { roughness: 0.85 }), 0, 0, -5.3, stern).userData.noPick = true
+    for (const gy of [-0.5, 0.1, 0.7]) mesh(new THREE.BoxGeometry(2.7, 0.09, 0.08), mat(TX.wood, { color: 0x4a3220, roughness: 0.95 }), 0, gy, -5.56, stern).userData.noPick = true
+    stern.rotation.x = -0.08
+    ship.add(stern)
+    mesh(new THREE.BoxGeometry(0.3, 1.5, 0.3), mat(TX.wood, { roughness: 0.9 }), 0, -1.6, -5.45, ship).userData.noPick = true // sternpost
+    for (const rx of [-1.42, 1.42]) {
       mesh(new THREE.BoxGeometry(0.14, 0.5, 10.6), mat(TX.plank, { roughness: 0.9 }), rx, 1.55, 0, ship).userData.noPick = true
       mesh(new THREE.BoxGeometry(0.24, 0.1, 10.7), mat(TX.wood, { roughness: 0.9 }), rx, 1.84, 0, ship).userData.noPick = true
     }
-    for (const sz of [-4.4, -1.5, 1.5, 4.4]) for (const rx of [-1.52, 1.52]) mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), mat(TX.wood), rx, 1.62, sz, ship).userData.noPick = true
-    for (const cy of [-0.3, 0.45]) for (const rx of [-1.61, 1.61]) mesh(new THREE.BoxGeometry(0.05, 0.1, 10.6), mat(TX.wood, { color: 0x4a3220, roughness: 0.95 }), rx, cy, 0, ship).userData.noPick = true
+    for (const sz of [-4.4, -1.5, 1.5, 4.4]) for (const rx of [-1.42, 1.42]) mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), mat(TX.wood), rx, 1.62, sz, ship).userData.noPick = true
     const bow = mesh(new THREE.ConeGeometry(1.6, 3.2, 4), mat(TX.plank, { roughness: 0.85 }), 0, 0, 7, ship)
     bow.rotation.x = Math.PI / 2; bow.rotation.z = Math.PI / 4; bow.userData.noPick = true
     const deckF = mesh(new THREE.BoxGeometry(3.0, 0.2, 10.6), mat(TX.plank, { roughness: 0.9 }), 0, 1.3, 0, ship); deckF.userData.noPick = true
