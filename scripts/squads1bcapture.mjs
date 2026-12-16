@@ -5,6 +5,7 @@
 // burned per tile, and the numbers-leg probe collected per sampled frame.
 // Usage: node scripts/squads1bcapture.mjs <variant:shipped|frozen|half|feet> <outdir> [seed]
 import { writeFileSync, mkdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { launch, openGame } from './lib/harness.mjs'
 
 const [,, variant, outDir, seedArg] = process.argv
@@ -79,6 +80,14 @@ try {
         writeFileSync(`${outDir}/frame-${variant}-${String(i).padStart(2, '0')}.png`, Buffer.from(out.frames[i].split(',')[1], 'base64'))
     }
     writeFileSync(`${outDir}/probe-${variant}.json`, JSON.stringify({ variant, seed, ticksAt: out.ticksAt, probes: out.probes }, null, 1))
+    // Jon's #7836 answer, item 1: record the game sha this capture was made
+    // against — criticcheck (pin: scripts/squads/1b-pin.json on main) refuses
+    // a re-capture whose sha differs from the pin, so the bar keeps riding the
+    // frames that produced 10/12. Run from the worktree whose dev server
+    // serves the capture port, so the recorded sha is the served game.
+    const gameSha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+    const gameBranch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim()
+    writeFileSync(`${outDir}/capture.json`, JSON.stringify({ gameSha, gameBranch, capturedAt: new Date().toISOString(), variant, seed }, null, 1))
     console.log(JSON.stringify({ variant, seed, frames: out.frames.length, ticks: out.ticksAt.at(-1), driveMs, probes: out.probes.filter(Boolean).length }))
     await page.close()
 } finally {
