@@ -29,9 +29,11 @@ const ArmorOptionalGame = () => {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [finalInfo, setFinalInfo] = useState(null)
+    const [raceInfo, setRaceInfo] = useState(null)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
+    const startRef = useRef(null) // the attract menu's route into a run (solo / rival)
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -50,6 +52,13 @@ const ArmorOptionalGame = () => {
 
         let gs = null
         let demo = null
+        // the rival run (#7753 item 6): a CPU knight on a same-seed twin of the
+        // stage, flown by the planner — the same autopilot the attract demo
+        // rides. Opt-in; the solo path above stays byte-identical for the
+        // contract and armorcheck's pins.
+        let rivalG = null
+        let raceDone = false
+        let raceRes = null
         let contractSeed = 0
         let raf = 0, last = 0, acc = 0
         let keys = { l: false, r: false, u: false, b: false }
@@ -307,20 +316,64 @@ const ArmorOptionalGame = () => {
             playSfx('over')
         }
 
-        const startPlay = () => {
-            gs = makeGame({ seed: (Date.now() % 0xffffffff) >>> 0 })
+        const startPlay = (opts = {}) => {
+            const seed = (Date.now() % 0xffffffff) >>> 0
+            gs = makeGame({ seed })
+            // the rival run: a second, same-seed instance — the same authored
+            // stage, the same hazard schedule. The rival starts 12 px behind:
+            // a give against a flawless planner (the no-hit attract bar), and
+            // it keeps the two knights from spawning on top of each other.
+            rivalG = opts.rival ? makeGame({ seed }) : null
+            if (rivalG) rivalG.k.x = CFG.RESPAWN_X - 12
+            raceDone = false
+            raceRes = null
             parts = []
             popups = []
             shake = 0
             flash = 0
             keys = { l: false, r: false, u: false, b: false }
             setFinalInfo(null)
+            setRaceInfo(null)
             setSc('play')
+        }
+
+        // the race's verdict, resolved inside the loop iteration that crosses
+        // a boundary (the same discipline finish() keeps): first to the gate
+        // (phase 'boss') wins; a down knight loses the race where it stands.
+        // A same-tick double crossing goes to the player — home edge, and it
+        // is a tick neither of them can feel.
+        const resolveRace = () => {
+            const pDone = gs.phase !== 'play'
+            const rDone = rivalG.phase !== 'play'
+            if (!pDone && !rDone) return
+            raceDone = true
+            const gap = Math.abs(Math.round(gs.k.x - rivalG.k.x))
+            let win = false
+            let line = ''
+            if (pDone && gs.phase === 'boss') {
+                win = true
+                line = rDone ? `THE RIVAL WAS ${gap} PX BEHIND` : 'AT THE GATE — FIRST THROUGH'
+            } else if (pDone && gs.phase === 'over') {
+                line = 'DOWN — THE RIVAL RIDES ON'
+            } else if (rDone && rivalG.phase === 'boss') {
+                line = `THE RIVAL TOOK THE GATE — ${gap} PX AHEAD`
+            } else {
+                win = true // the rival's own run ended — nothing left to race
+                line = 'THE RIVAL IS DOWN — THE GATE IS YOURS'
+            }
+            raceRes = { win, line }
+            overAtRef.current = performance.now()
+            setRaceInfo(raceRes)
+            setSc('race')
+            playSfx(win ? 'clear' : 'over')
         }
 
         // the attract demo is the planner's proof run: seed 1, deterministic —
         // the same autopilot armorcheck graduates on (a no-hit clear)
         const buildDemo = () => { demo = makeGame({ seed: 1 }) }
+
+        // the menu's route into a run, for the attract overlay's button
+        startRef.current = { solo: () => startPlay(), rival: () => startPlay({ rival: true }) }
 
         // ---------------------------------------------------- paint ----
         const paint = () => {
@@ -335,6 +388,29 @@ const ArmorOptionalGame = () => {
             if (!s) { ctx.restore(); return }
             const camX = camXOf(s)
             paintWorld(ctx, s, s.tick, camX)
+            // the rival knight rides the same world: same stage, same camera,
+            // a ghost's translucency and a nameplate so it reads at a glance.
+            // Drawn only while it is on screen — the camera follows the player.
+            if (rivalG && (screenRef.current === 'play' || screenRef.current === 'race')) {
+                const rx = Math.round(rivalG.k.x - camX)
+                if (rx > -28 && rx < W + 28) {
+                    ctx.save()
+                    ctx.globalAlpha = 0.66
+                    paintKnight(ctx, { ...rivalG.k, grace: 0 }, rivalG.tick, camX)
+                    ctx.globalAlpha = 1
+                    const ry = Math.round(rivalG.k.y)
+                    drawText(ctx, 'RIVAL', rx - textWidth('RIVAL', 1) / 2, ry - 38, 1, '#7ab8f0')
+                    ctx.fillStyle = '#7ab8f0'
+                    ctx.fillRect(rx - 1, ry - 31, 3, 3)
+                    ctx.restore()
+                }
+                if (screenRef.current === 'play' && !raceDone) {
+                    const d = Math.round(gs.k.x - rivalG.k.x)
+                    const tag = `RIVAL RUN · ${d === 0 ? 'LEVEL' : d > 0 ? `AHEAD ${d}` : `BEHIND ${-d}`}`
+                    // second line: the HUD's own SCORE readout owns the top row
+                    drawText(ctx, tag, W / 2 - textWidth(tag, 1) / 2, 22, 1, '#f8d048')
+                }
+            }
             parts = parts.filter((p) => p.ttl > 0)
             for (const p of parts) {
                 p.x += p.vx; p.y += p.vy; p.ttl--
@@ -382,7 +458,15 @@ const ArmorOptionalGame = () => {
                     } else if (screenRef.current === 'play' && gs && gs.phase !== 'over') {
                         step(gs, { left: keys.l, right: keys.r, up: keys.u, b: keys.b })
                         handleEvents(gs, true)
-                        finish(gs)
+                        if (rivalG && !raceDone) {
+                            // the rival rides the same laws: the planner's pad,
+                            // the sim's step. Its fx stay silent — the rival's
+                            // cabinet is a ghost's one.
+                            step(rivalG, plan(rivalG))
+                            rivalG.fx.length = 0
+                            resolveRace()
+                        }
+                        if (!raceDone) finish(gs)
                     }
                 }
             }
@@ -399,12 +483,19 @@ const ArmorOptionalGame = () => {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
-                startPlay()
+                // 1 (or anything else) = the solo run; 2 = the rival run
+                if (code === 'Digit2' || code === 'Numpad2') startPlay({ rival: true })
+                else startPlay()
                 return
             }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
                 if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(); return }
+                setSc('attract'); return
+            }
+            if (sc === 'race') {
+                if (performance.now() - overAtRef.current < 800) return
+                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay({ rival: true }); return }
                 setSc('attract'); return
             }
             if (pausedRef.current) return
@@ -419,12 +510,19 @@ const ArmorOptionalGame = () => {
             else if (e.code === 'ArrowUp') keys.u = false
             else if (e.code === 'Space') keys.b = false
         }
-        const onPointer = () => {
+        const onPointer = (e) => {
             const sc = screenRef.current
-            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'attract') {
+                // the menu's own button answers for itself (see the JSX)
+                if (e.target && e.target.closest && e.target.closest('[data-armor-rival]')) return
+                startPlay(); return
+            }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
                 startPlay()
+            } else if (sc === 'race') {
+                if (performance.now() - overAtRef.current < 800) return
+                startPlay({ rival: true })
             }
         }
 
@@ -483,10 +581,15 @@ const ArmorOptionalGame = () => {
                         pots: s.pots.filter((p) => p.alive).length,
                         secrets: s.secrets.filter((sec) => sec.alive).length,
                         icons: s.icons.length, fan: s.fan.length,
+                        rival: rivalG ? { x: Math.round(rivalG.k.x), phase: rivalG.phase, tick: rivalG.tick } : null,
+                        race: raceRes ? { win: raceRes.win } : null,
                         hash: stateHash(s),
                     }
                 },
                 start: () => startPlay(),
+                // the rival run on demand (item 6): the CPU opponent's default
+                rival: () => startPlay({ rival: true }),
+                raceResult: () => raceRes,
                 notch,
                 // slice 2's knobs: ring a bell through the sim's own laws, or
                 // hand the knight a gift directly (the browser drive's route)
@@ -556,6 +659,7 @@ const ArmorOptionalGame = () => {
                         `lives ${s.lives} · score ${s.score} · hits ${s.hitsTaken} · throws ${s.throws} · kills ${s.kills}`,
                         `foes ${s.spikers.filter((sp) => sp.alive).length}/${s.spikers.length} · bounds ${s.spikers.filter((sp) => sp.alive && sp.kind === 'leaper').map((sp) => sp.st).join(',') || 'none'} · torch ${s.torch ? 'in flight' : 'held'}${s.fan.length ? ` · fan ${s.fan.length}` : ''}`,
                         `gifts: ${[s.power.spread ? 'SPREAD' : null, s.power.shield ? 'SHIELD' : null, s.power.invT > 0 ? `LIGHT ${s.power.invT}` : null].filter(Boolean).join(' ') || 'none'} · bells ${s.bells.filter((b) => b.alive).length}/3 · pots ${s.pots.filter((p) => p.alive).length}/${s.pots.length} · drops ${s.icons.length}`,
+                        ...(rivalG ? [`rival run · rival x ${Math.round(rivalG.k.x)} · phase ${rivalG.phase}${raceDone ? ` · ${raceRes.win ? 'WON' : 'LOST'}` : ''}`] : []),
                         `hash ${(stateHash(s) >>> 0).toString(16)}`,
                     ]
                 },
@@ -608,6 +712,25 @@ const ArmorOptionalGame = () => {
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-amber-300">{PRESS}</p>
+                    <button
+                        data-armor-rival
+                        className="pointer-events-auto mt-5 px-4 py-2 border border-sky-400/60 text-sky-300 font-mono text-sm font-bold hover:bg-sky-400/10 active:bg-sky-400/20"
+                        onPointerDown={(e) => { e.stopPropagation(); startRef.current?.rival() }}
+                    >
+                        RIVAL RUN — RACE THE AUTOMATON
+                    </button>
+                    <p className="mt-2 text-xs font-mono text-amber-100/50">PRESS 2 FOR THE RIVAL RUN</p>
+                </div>
+            )}
+
+            {screen === 'race' && raceInfo && (
+                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-center font-mono px-6">
+                    <h2 className={`text-4xl font-black mb-2 ${raceInfo.win ? 'text-amber-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>
+                        {raceInfo.win ? 'THE GATE IS YOURS' : 'THE RIVAL RIDES ON'}
+                    </h2>
+                    <p className="text-sm text-amber-100/80 mb-4">{raceInfo.line}</p>
+                    <p className="text-sm text-amber-100/80 mb-2">ENTER / R runs it back</p>
+                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}
 
