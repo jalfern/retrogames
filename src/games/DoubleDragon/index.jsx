@@ -259,6 +259,13 @@ export default function DoubleDragon() {
                 audioController.playSweep(760, 320, 0.09, 'triangle', 0.07)
                 audioController.playTone(210, 0.05, 'square', 0.05)
             },
+            // #7775: the fury — one twin falls and the other answers: a low
+            // double growl under the ko, the pair's own voice (not the
+            // dragons', not the crowd's).
+            twin_fury: () => {
+                audioController.playSweep(170, 85, 0.16, 'sawtooth', 0.07)
+                audioController.playTone(115, 0.1, 'square', 0.05, 0.06)
+            },
             blade_wood: () => { audioController.playTone(120, 0.05, 'square', 0.12); shake = Math.max(shake, 2) },
             blade_hit: () => { audioController.playSweep(300, 60, 0.3, 'sawtooth', 0.16); shake = Math.max(shake, 4) },
             rope: () => audioController.playNoise(0.05, 0.08),
@@ -792,7 +799,7 @@ export default function DoubleDragon() {
                     if (opts.willy) {
                         if (gs.stage !== 4) enterStage4(gs)
                         gs.billy.x = gs.camX + 180
-                        // #7775: the yard runs six waves now — Willy is the LAST
+                        // #7775: the yard runs seven waves now — Willy is the LAST
                         // of them; clearing him opens the ropes (rescueReady reads
                         // the table's length, never a hardcoded index).
                         gs.waveIdx = WAVES_S3.length - 1; gs.waveActive = true; gs.camLock = true
@@ -815,9 +822,15 @@ export default function DoubleDragon() {
                     if (opts.jeff) {
                         gs.enemies.push({ id: gs.nextId++, kind: 'jeff', x: gs.billy.x + 70, y: gs.billy.y, face: -1, hp: 11, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false, mirrorCool: 0 })
                     }
+                    // #7775: the Abobo twins on demand — the pincer entrance,
+                    // one from each side: kill one and watch the other answer.
+                    if (opts.twins) {
+                        gs.enemies.push({ id: gs.nextId++, kind: 'zack', x: gs.billy.x - 80, y: gs.billy.y, face: 1, hp: 10, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false, fury: 0 })
+                        gs.enemies.push({ id: gs.nextId++, kind: 'jack', x: gs.billy.x + 80, y: gs.billy.y, face: -1, hp: 10, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false, fury: 0 })
+                    }
                     if (opts.warp === 'marian') {
                         if (gs.stage !== 4) enterStage4(gs)
-                        // #7745: the yard's waves run six deep now (#7775) — the ropes
+                        // #7745: the yard's waves run seven deep now (#7775) — the ropes
                         // wait for the leader's wave, so the doorstep opens past it.
                         gs.waveIdx = WAVES_S3.length; gs.waveActive = false; gs.camLock = false
                         gs.enemies.length = 0
@@ -899,6 +912,7 @@ export default function DoubleDragon() {
                     { label: 'TO ROPER', run: () => { window.__ddTest.setup({ roper: true }); return 'the heavy-thrower fetches the nearest prop' } },
                     { label: 'TO MIBOBO', run: () => { window.__ddTest.setup({ mibobo: true }); return 'the green giant clears the lane' } },
                     { label: 'TO JEFF', run: () => { window.__ddTest.setup({ jeff: true }); return "the rival steps in — strike near him and he copies it" } },
+                    { label: 'TO THE TWINS', run: () => { window.__ddTest.setup({ twins: true }); return 'the Abobo twins walk in as a pair — one falls, the other answers' } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },
                     { label: 'FREE MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian', marianFree: true }); return 'ropes cut — the cheer' } },

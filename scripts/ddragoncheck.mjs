@@ -63,13 +63,14 @@ const r = new Report('ddragoncheck')
 const mk = (kind, x, y, over = {}) => ({
     id: 900 + Math.floor(x), kind, x, y,
     face: over.face ?? (x > 40 ? -1 : 1),
-    hp: over.hp ?? ({ williams: 4, amon: 6, abobo: 14, linda: 5, roper: 9, mibobo: 10, jeff: 11 }[kind]),   // #7775: the roster's own cloth
+    hp: over.hp ?? ({ williams: 4, amon: 6, abobo: 14, linda: 5, roper: 9, mibobo: 10, zack: 10, jack: 10, jeff: 11 }[kind]),   // #7775: the roster's own cloth
     state: over.state ?? 'walk', stateT: over.stateT ?? 0, anim: 0,
     hasStick: !!over.hasStick, stickDropped: false,
     hasWhip: !!over.hasWhip, atkKind: over.atkKind ?? null, lash: 0,   // #2944
     hasKnife: !!over.hasKnife, castCooldown: over.castCooldown ?? 0,
     attackCooldown: over.attackCooldown ?? 60,
     mirrorCool: over.mirrorCool ?? 0,   // #7775: the rival's pace between answers (undefined would block every mirror)
+    fury: over.fury ?? 0,               // #7775: the survivor's fury clock (only the twins' pair-law reads it)
     inv: over.inv ?? 0, spinHit: false, ...over.rest,
 })
 
@@ -555,13 +556,13 @@ const runFull = (seed, max = 120000) => {
 }
 
 { // #7745 WILLY, THE MACHINE GUN — the arcade's ending battle on the yard
-    r.check('#7745: WILLY sits as the yard\'s true closer — wave six is one man, tougher than any before him (#7775: the yard runs six deep now)',
-        WAVES_S3.length === 6 && WAVES_S3[5].spawns.length === 1 && WAVES_S3[5].spawns[0].kind === 'willy'
+    r.check('#7745: WILLY sits as the yard\'s true closer — wave seven is one man, tougher than any before him (#7775: the yard runs seven deep now)',
+        WAVES_S3.length === 7 && WAVES_S3[6].spawns.length === 1 && WAVES_S3[6].spawns[0].kind === 'willy'
         && !!ENEMY_DEF.willy && ENEMY_DEF.willy.hp === 16 && ENEMY_DEF.willy.score === 2000,
         `waves=${WAVES_S3.map((w) => w.spawns.map((s) => s.kind).join('+')).join('/')}`)
     const gs = makeGame(73)
     enterStage4(gs)
-    gs.waveIdx = 5
+    gs.waveIdx = 6
     gs.billy.x = 780   // past the last wave's trigger — the yard opens the leader
     gs.billy.inv = CFG.respawnIFrames
     gs.events.length = 0
@@ -626,11 +627,12 @@ const runFull = (seed, max = 120000) => {
         !!(pad.up || pad.down), `up=${!!pad.up} down=${!!pad.down}`)
 }
 
-{ // #7775 THE ROSTER — Linda, Roper, Mibobo, Jeff: the crowd stops being one pair of hands
+{ // #7775 THE ROSTER — Linda, Roper, Mibobo, Zack & Jack, Jeff: the crowd stops being one pair of hands
     // The scout's six (#7294, recorded in #7755): Williams, Roper, Linda, Zack
-    // and Jack Abobo, Jeff, Mibobo. This ladder has shipped four of them — the
-    // whip woman, the heavy-thrower, the fast green giant, and the rival who
-    // copies the dragons' moves. Zack and Jack (the Abobo twins) stay on it.
+    // and Jack Abobo, Jeff, Mibobo. This ladder has shipped ALL of them — the
+    // whip woman, the heavy-thrower, the fast green giant, the Abobo twins
+    // (the pair with the volley and the fury) and the rival who copies the
+    // dragons' moves.
     r.check('#7775: the roster stands — Linda quicker than the grunt, Roper slower and tougher than the crowd, Mibobo the fast green giant',
         !!ENEMY_DEF.linda && ENEMY_DEF.linda.hp > ENEMY_DEF.williams.hp && ENEMY_DEF.linda.speed > ENEMY_DEF.williams.speed
         && !!ENEMY_DEF.roper && ENEMY_DEF.roper.hp > ENEMY_DEF.amon.hp
@@ -638,20 +640,30 @@ const runFull = (seed, max = 120000) => {
         && !!ENEMY_DEF.mibobo && ENEMY_DEF.mibobo.hp < ENEMY_DEF.abobo.hp
         && ENEMY_DEF.mibobo.speed > ENEMY_DEF.abobo.speed && ENEMY_DEF.mibobo.score > ENEMY_DEF.abobo.score,
         `linda=${ENEMY_DEF.linda?.hp}hp/${ENEMY_DEF.linda?.speed} roper=${ENEMY_DEF.roper?.hp}hp/${ENEMY_DEF.roper?.speed} mibobo=${ENEMY_DEF.mibobo?.hp}hp/${ENEMY_DEF.mibobo?.speed}`)
-    r.check('#7775: the hideout answers with NAMED hands — the whip woman leads, the heavy-thrower holds the lane, the green giant and the rival clear the middle; no mid-wave is the generic Williams pair, and the duel + Willy keep their places',
-        WAVES_S3.length === 6
+    r.check('#7775: the twins stand — two giant-family bodies, each tougher than the heavy and a cut under the fat man, slower than the green giant, identical builds in two coats',
+        !!ENEMY_DEF.zack && !!ENEMY_DEF.jack
+        && ENEMY_DEF.zack.hp > ENEMY_DEF.roper.hp && ENEMY_DEF.zack.hp < ENEMY_DEF.abobo.hp
+        && ENEMY_DEF.jack.hp === ENEMY_DEF.zack.hp && ENEMY_DEF.jack.speed === ENEMY_DEF.zack.speed
+        && ENEMY_DEF.jack.score === ENEMY_DEF.zack.score && ENEMY_DEF.jack.tall === ENEMY_DEF.zack.tall
+        && ENEMY_DEF.zack.speed < ENEMY_DEF.mibobo.speed && ENEMY_DEF.zack.score > ENEMY_DEF.roper.score && ENEMY_DEF.zack.score < ENEMY_DEF.abobo.score,
+        `zack=${ENEMY_DEF.zack?.hp}hp/${ENEMY_DEF.zack?.speed}/${ENEMY_DEF.zack?.score} jack=${ENEMY_DEF.jack?.hp}hp/${ENEMY_DEF.jack?.speed}/${ENEMY_DEF.jack?.score}`)
+    r.check('#7775: the hideout answers with NAMED hands — the whip woman leads, the heavy-thrower holds the lane, the green giant and the twins clear the middle, the rival walks it; no mid-wave is the generic Williams pair, and the duel + Willy keep their places',
+        WAVES_S3.length === 7
         && WAVES_S3[0].spawns.some((s) => s.kind === 'linda')
         && WAVES_S3[1].spawns.some((s) => s.kind === 'roper')
         && WAVES_S3[2].spawns.some((s) => s.kind === 'mibobo')
-        && WAVES_S3[3].spawns.some((s) => s.kind === 'jeff')
-        && WAVES_S3[3].triggerX > WAVES_S3[2].triggerX && WAVES_S3[3].triggerX < WAVES_S3[4].triggerX
-        && WAVES_S3.slice(0, 4).every((w) => !w.spawns.every((s) => s.kind === 'williams'))
-        && WAVES_S3[4].spawns.some((s) => s.kind === 'duel') && WAVES_S3[5].spawns.some((s) => s.kind === 'willy'),
+        && WAVES_S3[3].spawns.length === 2
+        && WAVES_S3[3].spawns.some((s) => s.kind === 'zack') && WAVES_S3[3].spawns.some((s) => s.kind === 'jack')
+        && WAVES_S3[3].spawns.find((s) => s.kind === 'zack').side !== WAVES_S3[3].spawns.find((s) => s.kind === 'jack').side
+        && WAVES_S3[4].spawns.some((s) => s.kind === 'jeff')
+        && WAVES_S3[4].triggerX > WAVES_S3[3].triggerX && WAVES_S3[4].triggerX < WAVES_S3[5].triggerX
+        && WAVES_S3.slice(0, 5).every((w) => !w.spawns.every((s) => s.kind === 'williams'))
+        && WAVES_S3[5].spawns.some((s) => s.kind === 'duel') && WAVES_S3[6].spawns.some((s) => s.kind === 'willy'),
         `waves=${WAVES_S3.map((w) => w.spawns.map((s) => s.kind).join('+')).join('/')}`)
     r.check('#7775: the roster walks the later places — Linda debuts on the site, Roper on the factory floor, and Walnuts Street stays the learning stage',
         WAVES_S2[1].spawns.some((s) => s.kind === 'linda')
         && WAVES_FACTORY[1].spawns.some((s) => s.kind === 'roper')
-        && WAVES.every((w) => w.spawns.every((s) => !['linda', 'roper', 'mibobo', 'jeff'].includes(s.kind))),
+        && WAVES.every((w) => w.spawns.every((s) => !['linda', 'roper', 'mibobo', 'zack', 'jack', 'jeff'].includes(s.kind))),
         `s2w2=${WAVES_S2[1].spawns.map((s) => s.kind).join('+')} facw2=${WAVES_FACTORY[1].spawns.map((s) => s.kind).join('+')}`)
 
     // Linda: the whip is HER OWN — the spawn path arms her without a wave flag
@@ -692,6 +704,105 @@ const runFull = (seed, max = 120000) => {
         step(gs, {})
         r.check('#7775: the giant family grabs — point-blank, the green man\'s hands are his father\'s hands',
             gs.enemies[0].state === 'grab' && gs.billy.state === 'grabbed', `e=${gs.enemies[0].state} b=${gs.billy.state}`)
+    }
+    // Zack & Jack: the pair's own law — the volley and the fury (#7775)
+    {
+        // the volley: the pair takes turns — one charge is live at a time
+        const gs = makeGame(300)
+        gs.waveIdx = 99
+        gs.billy.inv = 99999
+        gs.enemies.push(mk('zack', gs.billy.x + 90, gs.billy.y, { attackCooldown: 0 }))
+        gs.enemies.push(mk('jack', gs.billy.x - 90, gs.billy.y, { attackCooldown: 0 }))
+        let charged = 0, doubled = false
+        for (let i = 0; i < 90; i++) {
+            step(gs, {})
+            const z = gs.enemies.find((e) => e.kind === 'zack'), j = gs.enemies.find((e) => e.kind === 'jack')
+            const zLive = z && (z.state === 'chargewind' || z.state === 'charge')
+            const jLive = j && (j.state === 'chargewind' || j.state === 'charge')
+            if (zLive || jLive) charged += 1
+            if (zLive && jLive) doubled = true
+            gs.events.length = 0
+        }
+        r.check('#7775: the twins take turns — one charge is live at a time; the partner holds his run-up while a charge walks the lane',
+            charged > 0 && !doubled, `charged=${charged} doubled=${doubled}`)
+    }
+    {
+        // the fury: one falls, the other answers — and the answer cools on its clock
+        const gs = makeGame(301)
+        gs.waveIdx = 99
+        gs.barrels.length = 0   // the street's wood owns the twins' spot — stuckFree would slide zack off the lane and the swing would splinter a barrel instead
+        gs.billy.x = 238; gs.billy.y = 140; gs.billy.face = 1
+        const z = mk('zack', 252, 140, { hp: 1, attackCooldown: 99999 })
+        const j = mk('jack', 320, 140, { attackCooldown: 99999 })
+        gs.enemies.push(z, j)
+        let growled = false, hot = -1
+        step(gs, { punch: true })
+        for (let i = 0; i < 10; i++) {
+            step(gs, {})
+            if (gs.events.includes('twin_fury')) growled = true
+            if (hot < 0 && z.state === 'dying') hot = j.fury   // read at the death tick's end
+            gs.events.length = 0
+        }
+        for (let i = 0; i < CFG.twinFury.ticks + 5; i++) { step(gs, {}); gs.events.length = 0 }
+        r.check('#7775: the fury — one twin falls and the other answers: the growl lands under the ko, the survivor carries the clock, and it cools to zero',
+            z.state === 'dying' && hot >= CFG.twinFury.ticks - 1 && hot <= CFG.twinFury.ticks && growled && j.fury === 0,
+            `z=${z.state} hot=${hot} growled=${growled} cooled=${j.fury}`)
+    }
+    {
+        // the fury shortens the read — the survivor's run-up is a snap
+        const gs = makeGame(302)
+        gs.waveIdx = 99
+        gs.billy.inv = 99999
+        const j = mk('jack', gs.billy.x + 90, gs.billy.y, { attackCooldown: 0, fury: 240 })
+        gs.enemies.push(j)
+        let wind = 0, winding = false
+        for (let i = 0; i < 40; i++) {
+            step(gs, {})
+            if (j.state === 'chargewind') { winding = true; wind += 1 }
+            else if (winding) break
+            gs.events.length = 0
+        }
+        r.check('#7775: the fury shortens the read — the survivor\'s run-up is exactly CFG.twinFury.wind ticks, not the family\'s 16',
+            winding && wind === CFG.twinFury.wind, `wind=${wind}`)
+    }
+    {
+        // the fury has legs — the survivor closes the last steps faster
+        const run = (fury) => {
+            const gs = makeGame(303)
+            gs.waveIdx = 99
+            gs.billy.inv = 99999
+            const e = mk('zack', gs.billy.x + 60, gs.billy.y, { attackCooldown: 99999, fury })
+            gs.enemies.push(e)
+            let ticks = 0
+            while (ticks < 120 && Math.abs(e.x - gs.billy.x) > 24) { step(gs, {}); ticks += 1; gs.events.length =0 }
+            return ticks
+        }
+        const calm = run(0), hot = run(240)
+        r.check('#7775: the fury has legs — the survivor of a fallen twin closes the last steps faster than his calm brother',
+            hot < calm, `calm=${calm} hot=${hot}`)
+    }
+    {
+        // the twins grab like the family — point-blank, the pair's hands are the giants' hands
+        const gs = makeGame(304)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        gs.enemies.push(mk('jack', gs.billy.x + 12, gs.billy.y, { attackCooldown: 0 }))
+        step(gs, {})
+        r.check('#7775: the twins grab like the family — point-blank, the pair\'s hands are the giants\' hands',
+            gs.enemies[0].state === 'grab' && gs.billy.state === 'grabbed', `e=${gs.enemies[0].state} b=${gs.billy.state}`)
+    }
+    {
+        // the fury rides the hash — the survivor and the calm twin at the same
+        // pixel differ in what comes next
+        const gs = makeGame(305)
+        gs.waveIdx = 99
+        gs.billy.inv = 99999
+        gs.enemies.push(mk('zack', gs.billy.x + 60, gs.billy.y, { attackCooldown: 99999 }))
+        const calm = stateHash(gs)
+        gs.enemies[0].fury = 240
+        const hot = stateHash(gs)
+        r.check('#7775: the fury rides the hash — the survivor and the calm twin at the same pixel differ in what comes next',
+            calm !== hot, `calm=${calm} hot=${hot}`)
     }
     // Roper: the full chain — fetch, hoist, hurl; the prop spent, the drum lethal
     {
@@ -1124,7 +1235,7 @@ const runFull = (seed, max = 120000) => {
     r.check('S3: the lieutenant is cut from harder cloth (10 hp, 800 pts)', ENEMY_DEF.duel.hp === 10 && ENEMY_DEF.duel.score === 800, `hp=${ENEMY_DEF.duel.hp} score=${ENEMY_DEF.duel.score}`)
     const gs = makeGame(44)
     enterStage4(gs)
-    gs.waveIdx = 4; gs.waveActive = true; gs.camLock = true   // #7775: the duel is the yard's fifth wave now
+    gs.waveIdx = 5; gs.waveActive = true; gs.camLock = true   // #7775: the duel is the yard's sixth wave now
     gs.enemies.push({ id: 920, kind: 'duel', x: gs.camX + W + 44, y: 170, face: -1, hp: CFG.duelHp, state: 'enter', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 60, attackCooldown: 40, inv: 0, spinHit: false })
     for (let i = 0; i < 5000 && gs.mode === 'play' && gs.waveIdx < WAVES_S3.length; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
     r.check('S3: the duel is won the honest way — the wave closes only when he falls', gs.waveIdx >= WAVES_S3.length && gs.mode === 'play', `wave=${gs.waveIdx} mode=${gs.mode} lives=${gs.billy.lives}`)
@@ -1134,7 +1245,7 @@ const runFull = (seed, max = 120000) => {
 { // #2825 item 4: the duel announces itself — name cue, intro clock, held pose
     const gs = makeGame(63)
     enterStage4(gs)
-    gs.waveIdx = 4; gs.camX = 340; gs.billy.x = 620; gs.billy.inv = CFG.respawnIFrames   // #7775: the duel's trigger is the yard's fifth
+    gs.waveIdx = 5; gs.camX = 340; gs.billy.x = 620; gs.billy.inv = CFG.respawnIFrames   // #7775: the duel's trigger is the yard's sixth
     gs.events.length = 0
     step(gs, {})
     const sawDuel = gs.events.includes('duel') && gs.duelIntro > 0
@@ -1186,7 +1297,7 @@ const runFull = (seed, max = 120000) => {
     const gs = makeGame(45)
     enterStage4(gs)
     // #7745: the leader is the yard's last word — the ropes hold on HIS floor
-    gs.waveIdx = 5; gs.waveActive = true; gs.camLock = true; gs.camX = 640   // #7775: Willy's wave is the yard's LAST now
+    gs.waveIdx = 6; gs.waveActive = true; gs.camLock = true; gs.camX = 640   // #7775: Willy's wave is the yard's LAST now
     gs.enemies.push({ id: 921, kind: 'willy', x: 760, y: 150, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 999999, attackCooldown: 999999, inv: 0, spinHit: false })
     gs.billy.x = 890; gs.billy.y = gs.marian.y; gs.billy.inv = CFG.respawnIFrames
     for (let i = 0; i < 40; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
@@ -2347,11 +2458,12 @@ console.log('p2 pad seat (#2860)')
     r.check('#2944 escalation law: Walnuts wave 1 is bare-knuckled, wave 3 answers with the whip',
         WAVES[0].spawns.every((s) => !s.stick && !s.whip && !s.knife)
         && WAVES[2].spawns.some((s) => s.whip) && !WAVES[2].spawns.some((s) => s.knife))
-    r.check('#2944 the hideout runs the fullest rotation — steel and leather, then knife AND heavy (#7775: the whip walks with its owner); the rival\'s wave is bare-handed and the duel keeps ONLY knives',
+    r.check('#2944 the hideout runs the fullest rotation — steel and leather, then knife AND heavy (#7775: the whip walks with its owner); the twins and the rival walk bare-handed and the duel keeps ONLY knives',
         WAVES_S3[0].spawns.some((s) => s.stick) && WAVES_S3[0].spawns.some((s) => s.kind === 'linda')
         && WAVES_S3[1].spawns.some((s) => s.knife) && WAVES_S3[1].spawns.some((s) => s.kind === 'roper')
         && WAVES_S3[3].spawns.every((s) => !s.whip && !s.stick && !s.knife)
-        && WAVES_S3[4].spawns.every((s) => !s.whip && !s.stick) && WAVES_S3[4].spawns.some((s) => s.knife))
+        && WAVES_S3[4].spawns.every((s) => !s.whip && !s.stick && !s.knife)
+        && WAVES_S3[5].spawns.every((s) => !s.whip && !s.stick) && WAVES_S3[5].spawns.some((s) => s.knife))
     r.check('#7365 the site runs the night shift — steel, then the whip woman (#7775), the giant, and the foreman walks in bare-handed',
         WAVES_S2[0].spawns.some((s) => s.stick)
         && WAVES_S2[1].spawns.some((s) => s.kind === 'linda') && !WAVES_S2[1].spawns.some((s) => s.knife)
@@ -3102,8 +3214,8 @@ if (MUTANT) {
         },
         {
             name: 'mibobo-flat',
-            anchor: "if ((e.kind === 'abobo' || e.kind === 'mibobo') && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14",
-            plant: "if ((e.kind === 'abobo') && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14 /* MUTANT(mibobo-flat): the green giant forgets the family charge */",
+            anchor: "if ((e.kind === 'abobo' || e.kind === 'mibobo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14",
+            plant: "if ((e.kind === 'abobo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14 /* MUTANT(mibobo-flat): the green giant forgets the family charge */",
             harm: async (mod) => {
                 const gs = mod.makeGame(83)
                 gs.billy.inv = 0
@@ -3225,6 +3337,51 @@ if (MUTANT) {
                 for (let i = 0; i < 60; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return d1.hp <= 7 && d2.hp === 9
                     ? 'HARM NAMED: the kicked barrel stops dead at its first man — "runs over anyone in its path" becomes "runs into one man": the crowd\'s answer to a hurled barrel dies, and the yard\'s furniture is worth a single thug instead of a lane'
+                    : null
+            },
+        },
+        {
+            // #7775: the twins' volley — the pair takes turns. Spend it and
+            // two shoulders arrive in the same beat.
+            name: 'twin-volley-blind',
+            anchor: ' && !twinVolleys(gs, e)) {',
+            plant: ') { /* MUTANT(twin-volley-blind): both twins charge at once — the pair\'s volley dies */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(306)
+                gs.waveIdx = 99
+                gs.billy.inv = 99999
+                gs.enemies.push(mk('zack', gs.billy.x + 90, gs.billy.y, { attackCooldown: 0 }))
+                gs.enemies.push(mk('jack', gs.billy.x - 90, gs.billy.y, { attackCooldown: 0 }))
+                let doubled = false
+                for (let i = 0; i < 60; i++) {
+                    mod.step(gs, {})
+                    const z = gs.enemies.find((e) => e.kind === 'zack'), j = gs.enemies.find((e) => e.kind === 'jack')
+                    if (z && j && (z.state === 'chargewind' || z.state === 'charge') && (j.state === 'chargewind' || j.state === 'charge')) doubled = true
+                    gs.events.length = 0
+                }
+                return doubled
+                    ? 'HARM NAMED: both twins charge at once — the pair\'s volley dies and two shoulders arrive in the same beat: the alternation IS the pair\'s pressure (one holds his run-up while the other\'s charge walks the lane), and without it the twins are just two Mibobos flanking — the pressure doubles where it should take turns, and the dodge law (one lane, one answer) stops being enough'
+                    : null
+            },
+        },
+        {
+            // #7775: the fury — one twin falls, the other answers. Kill it and
+            // the second twin is just another body at the same pace as the first.
+            name: 'twin-fury-dead',
+            anchor: 'p.fury = CFG.twinFury.ticks',
+            plant: 'p.fury = 0 /* MUTANT(twin-fury-dead): the fallen twin\'s partner never answers */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(307)
+                gs.waveIdx = 99
+                gs.barrels.length = 0   // same lane law as the pin: the wood would steal the swing
+                gs.billy.x = 238; gs.billy.y = 140; gs.billy.face = 1
+                const z = mk('zack', 252, 140, { hp: 1, attackCooldown: 99999 })
+                const j = mk('jack', 320, 140, { attackCooldown: 99999 })
+                gs.enemies.push(z, j)
+                mod.step(gs, { punch: true })
+                for (let i = 0; i < 8; i++) mod.step(gs, {})
+                return z.state === 'dying' && j.fury === 0
+                    ? 'HARM NAMED: one twin falls and the other stands calm — the pair\'s answer has no legs: the fury (faster on the feet, a shorter read, a shorter rest) is the twins\' whole reason to walk as a pair, and without it the second twin is mown down at the same pace as the first, and the yard never hears the growl under the ko'
                     : null
             },
         },
