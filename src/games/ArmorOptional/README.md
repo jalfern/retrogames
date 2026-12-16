@@ -1114,12 +1114,15 @@ npm run lint:armoroptional
   knight's body breaks them, the torch never does (law 1), no RNG is spent,
   and the bells stay the only source of gifts. No candles; the original hides
   more than bells.
-- **The named cast is still mostly silent** — the naming pass (#7753 item 5)
-  gave the knight his name (SIR ORRIC, the attract copy's narrator line) and
-  the spikers their collective (THE SENTRIES — the loop cries already carried
-  it; the look page codifies the roster). What remains unwritten is dialogue:
-  beyond the strip cry, the gift lines and the act banners, the cast has no
-  voice of its own.
+- **The named cast speaks in four registers** — the polish pass (#8067 item 4)
+  gave the cast authored lines on four formerly-silent events, cycled by
+  display-layer counters (no RNG, the seed stream untouched): SIR ORRIC's fall
+  when the torch goes out (`death`), his cry on the first throw of each act,
+  the colossus keeper's dying words (`keeperdown`), and the husk's own lines as
+  it falls (`huskdown` — the empty suit that answers everything with silence
+  speaks last). The rival run and P2 share the tables — the voice belongs to
+  the cast, not the instance. What remains unwritten: the sentries still speak
+  only in the loop cries, and no line marks the gate or the STAGE HELD moment.
 - **Race runs stay out of the top-score ledger** — deliberate, not a gap: a
   race is a duel, not a score chase, so neither the rival run (#7753 item 6,
   slice 20) nor the two-player race (slice 21 — press `3`, P2 on WASD + F)

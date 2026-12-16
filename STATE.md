@@ -39,9 +39,10 @@ DEPTH: lane=a work=#8122 peak=82371 compactions=2
   branch `forge/whipcandle-return-gate` off `e8675b7`.
 - Checkpoint `338c4f8` committed + pushed + commented on #8122
   (issuecomment-7776869289); proof + wrap comment
-  (issuecomment-7776967472). PR #8126; forge-merge from the PR branch —
-  main-ok green → `static` SUCCESS → squash `980784c`; mergeclean deleted the
-  remote branch and re-detached the lane at origin/main.
+  (issuecomment-7776967472); live-URL comment (issuecomment-7777182075).
+  PR #8126; forge-merge from the PR branch — main-ok green → `static`
+  SUCCESS → squash `980784c`; mergeclean deleted the remote branch and
+  re-detached the lane at origin/main.
 - **Mutate proof at session scale:** the full `--mutate` is 37 audit children
   (~an hour — outside a 3 h box); LANES asks for one hand-broken
   load-bearing line. Ran the 2 NEW mutants alone through the guard's own
@@ -49,13 +50,13 @@ DEPTH: lane=a work=#8122 peak=82371 compactions=2
 - Prod poll: bare curl needs `-L` + a browser UA (lane c's lesson held).
   Provenance is `__BUILD_COMMIT__` (vite.config stamps `git rev-parse --short
   HEAD`): the live `index-DjqA59Wj.js` answers `build:"980784c"` — prod is
-  the merge exactly. The game chunk's own hash (`WhipAndCandle-DkQphz9T.js`)
-  is the post-merge one; the commit-message token lane c used lives in
-  GrindCity's chunk, not here.
-- Rule-4: this session changed game code — lane b's docs-chain count (2 at
-  its 15:28Z park) is reset by this ship; the ladder's next draw stays game.
-- This STATE handoff rides `forge/state-a-wrap` — step 7 allows a state
-  commit once game code is merged this session.
+  the merge exactly. (Lane b's path — game-chunk literals — is the fallback
+  when the stamp isn't in the chunk you care about.)
+- Rule-4: lane b's docs-chain (2 at its 15:28Z park) was already reset by
+  their #8086 game PR (`6b092b2`, 15:45Z); this ship changes game code too —
+  the chain stays clean and the ladder's next draw stays game.
+- This STATE handoff rides `forge/state-a-wrap` (rebased over lane b's
+  9008b10 wrap) — step 7 allows a state commit once game code is merged.
 
 ## Open questions
 
@@ -65,14 +66,16 @@ None — no `waiting-jon` issues filed this session.
 
 - Ladder as usual: player `feedback` bugs first, then the queue;
   `node scripts/idle-kick.mjs` when dry.
-- Open `building` issues owned by others: #8121 (watchcheck SSX smoke pin —
-  advisory, but every nightly full-smoke reds on it), #8117, #8029, #7775,
-  #7607, #7419, #7243; `building-qa`: #8096, #8067, #8054, #8048, plus the
-  new #8127 (WHIP & CANDLE polish pass).
-- Folded from lane b's parked report (15:28Z): #7607 / PR #7951 (lane e
-  stage-8 WIP — bobcheck carries 2 census-depth reds; procedure on the PR,
-  claim kept by lane e). Lane b's held list named #8097 — that shipped today
-  via lane c (`e628d09`); #8041/#8100 are no longer open.
+- Open `building` issues owned by others: #8134 (ARMOR OPTIONAL — measure
+  the ×2.32 rise float-exact before it rides), #8117, #8029, #7775, #7607,
+  #7419, #7243; `building-qa`: #8096, #8054, #8048; plus #8127 (WHIP &
+  CANDLE polish pass, `feedback` — this session's filing).
+- Folded from lane b's committed wrap (9008b10): #8086 shipped (PR #8124,
+  `6b092b2` — the ×2.26 literal table); #8097 shipped earlier today via lane
+  c (`e628d09`); #8121's stale SSX smoke pin re-pinned and closed (119f7a3);
+  #8067's authored voice lines shipped (42777fa). #7607 / PR #7951 (lane e
+  stage-8 WIP — bobcheck census-depth reds; procedure on the PR) is
+  untouched, claim kept by lane e.
 
 ## Infra notes
 
@@ -83,4 +86,6 @@ None — no `waiting-jon` issues filed this session.
   hours, not minutes. For session-scale proof, run individual mutants through
   plant/pull; the guard's dirty-tree refusal still applies: commit first.
 - Worktree re-detached at origin/main by forge-merge after the game merge;
-  the state-a-wrap branch carries only this file.
+  the state-a-wrap PR carries only this file — the branch was merged over
+  origin/main because lane b's wrap (9008b10) landed after the branch point,
+  and the conflict resolved to this rewrite with their facts folded in.
