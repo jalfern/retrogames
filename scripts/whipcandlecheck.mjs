@@ -17,7 +17,10 @@ import { spawnSync } from 'node:child_process'
 import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
     GALLERY, GROUND_Y, DESCENT_TICKS, TIME_LIMIT,
     CLOCK_BLOCK, CLOCK_DOOR_X, ROOM3_SPAWN_X, CLOCK_EXIT_X, ROOM1_GALLERY_X,
-    CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME } from '../src/games/WhipAndCandle/sim.js'
+    CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME,
+    // the corridor (#8135) — constants position the audit; every expectation
+    // below is a LITERAL number, so a changed constant cannot slip through
+    BONE_DOOR_X, ROOM4_SPAWN_X, ROOM4_EXIT_X, CORRIDOR_PILLAR_XS, CORRIDOR_FOE_X } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { makeBanners, pushBanner, tickBanners, clearBanners } from '../src/games/WhipAndCandle/banners.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -114,6 +117,8 @@ const run = (gs, inputFn, ticks) => {
     ok('the ledger run banks the knight\'s cross on the walk-over and never hurls it',
         gs.cross === 3 && gs.stats.crosses === 0 && gs.crossdrop === null,
         `cross ${gs.cross}, thrown ${gs.stats.crosses}`)
+    // the corridor's law: no plan enters — the ledger stands outside room 4
+    ok('the ledger run never sees the corridor', !rooms.has(4), `rooms {${[...rooms]}}`)
 }
 
 // ------------------------------------------------- 3b. the demo variant shows the room
@@ -145,6 +150,8 @@ const run = (gs, inputFn, ticks) => {
     ok('the variant banks the same hearts and kills as the proof',
         gs.hearts === 2 && gs.stats.kills === 3, `hearts ${gs.hearts}, kills ${gs.stats.kills}`)
     ok('the payout armed the quiver the ledger run never sees', gs.orb > 0, `orb ${gs.orb}`)
+    // the detour visits the clock room and only the clock room — 5400 stands
+    ok('the variant never detours to the corridor either', !rooms.has(4), `rooms {${[...rooms]}}`)
 }
 
 // ---------------------------------------------------------------- 4. hurt, lives and the end
@@ -1695,6 +1702,240 @@ const run = (gs, inputFn, ticks) => {
         tickBanners(bs4) === null && bs4.queue.length === 0 && bs4.active === null)
 }
 
+// ---------------------------------------------------------------- 18. the bone corridor — the deeper keep (#8135)
+{
+    // The gap's own words: "the classic's corridor of optional rooms (the
+    // bone-pillar maze, the clock room) ... are still ahead." The corridor is
+    // the graph's next stair, in the clock room's shape: a room off the graph
+    // no plan enters, so the ledgers never move (pinned in sections 3/3b).
+    // Its laws, one test each: the door (an intact pillar is a plain wall;
+    // any lash OR the steel breaks it — no score for scenery), the descent
+    // (hold left at the broken door, land by the corridor's west wall), the
+    // pillars (+150 each to whip and steel alike, and they stay broken — a
+    // room is a place, not a once), the cache (the fourth's absence pays
+    // +1000 and four hearts, once), the bonewright (he walks and throws in
+    // here, +500 on the lash, and his reset is his own — a kill stands), the
+    // return (hold right at the far end, land at the Gate Hall's WEST door —
+    // the one you came through, not the east edge), the cross's law (the
+    // pillars are architecture: the cross passes through them unbroken while
+    // still striking the foe), and the plan's exclusion (no plan enters — the
+    // unit law behind the ledger pins). Constants position the audit; every
+    // expectation is a LITERAL number.
+    const evs = []
+    const runEv = (g, inputFn, ticks, evList = evs) => {
+        for (let i = 0; i < ticks && !g.end; i++) {
+            step(g, inputFn(g, i))
+            for (const e of g.events) evList.push(e)
+            g.events.length = 0
+        }
+        return evList
+    }
+
+    // 18a. the door — an intact pillar is a plain wall
+    const gs = makeGame()
+    gs.player.x = 20; gs.player.y = GROUND_Y; gs.player.onGround = true; gs.player.state = 'idle'
+    runEv(gs, () => ({ left: true }), 30)
+    ok('an intact bone door is a plain wall',
+        gs.room === 0 && gs.trans === null && gs.boneDoor.alive,
+        `room ${gs.room}, door ${gs.boneDoor.alive}, x ${gs.player.x.toFixed(1)}`)
+
+    // any lash breaks the door pillar — and no score for scenery
+    gs.player.x = 16; gs.player.y = GROUND_Y; gs.player.onGround = true
+    gs.player.state = 'idle'; gs.player.facing = 1
+    const scoreDoor = gs.score
+    runEv(gs, (g, i) => (i < 3 ? { a: true } : {}), 20)
+    ok('any lash breaks the bone door', !gs.boneDoor.alive && evs.some((e) => e.t === 'bonebreak'),
+        `door ${gs.boneDoor.alive}`)
+    ok("no score for scenery — the door is the corridor's mouth", gs.score === scoreDoor,
+        `score ${gs.score}`)
+
+    // the broken door opens the Gate Hall's west end — and the corridor takes
+    // you in by its west wall
+    runEv(gs, () => ({ left: true }), 4)
+    ok('the broken door opens the west end',
+        gs.trans !== null && gs.trans.to === 4 && gs.trans.from === 0,
+        `trans ${gs.trans && gs.trans.to}`)
+    runEv(gs, () => ({}), DESCENT_TICKS + 2)
+    ok('the corridor takes you in by its west wall',
+        gs.room === 4 && gs.trans === null && Math.abs(gs.player.x - 30) < 0.01 && gs.player.y === GROUND_Y,
+        `room ${gs.room}, x ${gs.player.x.toFixed(2)}`)
+
+    // steel breaks the door too — a dagger spent on the pillar is a dagger gone
+    {
+        const g = makeGame()
+        g.hearts = 1
+        g.player.x = 16; g.player.y = GROUND_Y; g.player.onGround = true
+        g.player.state = 'idle'; g.player.facing = 1
+        const evsD = []
+        runEv(g, (gi, i) => (i === 0 ? { down: true, a: true } : { down: true }), 30, evsD)
+        ok('steel breaks the bone door too',
+            !g.boneDoor.alive && g.daggers.length === 0 && evsD.some((e) => e.t === 'bonebreak' && e.x === 22),
+            `door ${g.boneDoor.alive}, daggers ${g.daggers.length}`)
+    }
+
+    // 18b. the pillars — the whip's pay, each on its own (the guard pinned
+    // out of the measure: a dead bonewright walks no beat)
+    const gs2 = makeGame()
+    gs2.room = 4
+    gs2.boneDoor.alive = false          // the way in was through the broken door
+    gs2.corridorFoe.state = 'dead'; gs2.corridorFoe.hp = 0
+    for (let i = 0; i < 3; i++) {
+        gs2.player.x = CORRIDOR_PILLAR_XS[i] - 6; gs2.player.y = GROUND_Y
+        gs2.player.onGround = true; gs2.player.state = 'idle'; gs2.player.facing = 1
+        const s = gs2.score
+        runEv(gs2, (g, ti) => (ti < 3 ? { a: true } : {}), 20)
+        ok(`pillar ${i + 1} pays +150 to the whip`,
+            gs2.corridor.pillars[i] === false && gs2.score === s + 150 && !gs2.corridor.paid,
+            `score ${gs2.score}, paid ${gs2.corridor.paid}`)
+    }
+
+    // 18c. the cache — the fourth's absence pays the keep's ammo, once
+    gs2.player.x = CORRIDOR_PILLAR_XS[3] - 6; gs2.player.y = GROUND_Y
+    gs2.player.onGround = true; gs2.player.state = 'idle'; gs2.player.facing = 1
+    const evsPay = []
+    runEv(gs2, (g, ti) => (ti < 3 ? { a: true } : {}), 20, evsPay)
+    ok('the cache pays +1000 and four hearts — once',
+        gs2.corridor.pillars.every((alive) => !alive) && gs2.corridor.paid &&
+        gs2.score === 1600 && gs2.hearts === 4 &&
+        evsPay.filter((e) => e.t === 'corridorpay').length === 1,
+        `pillars [${gs2.corridor.pillars}], score ${gs2.score}, hearts ${gs2.hearts}`)
+
+    // steel breaks the pillars too — a dagger spent on a pillar is a dagger gone
+    {
+        const g = makeGame()
+        g.room = 4
+        g.corridorFoe.state = 'dead'; g.corridorFoe.hp = 0
+        g.hearts = 1
+        g.player.x = 88; g.player.y = GROUND_Y; g.player.onGround = true
+        g.player.state = 'idle'; g.player.facing = 1
+        const s = g.score
+        const evsG = []
+        runEv(g, (gi, i) => (i === 0 ? { down: true, a: true } : { down: true }), 30, evsG)
+        ok('steel breaks a pillar too',
+            g.corridor.pillars[1] === false && g.daggers.length === 0 && g.score === s + 150 &&
+            evsG.some((e) => e.t === 'bonebreak' && e.x === 110),
+            `pillars [${g.corridor.pillars}], score ${g.score}, daggers ${g.daggers.length}`)
+    }
+
+    // 18d. the bonewright — the corridor's own guard
+    {
+        // he walks his beat and throws in here — the room steps him like any hall
+        const g = makeGame()
+        g.room = 4
+        g.player.x = 30; g.player.y = GROUND_Y; g.player.onGround = true; g.player.state = 'idle'
+        const evsB = []
+        runEv(g, () => ({}), 75, evsB)
+        ok("the corridor's bonewright walks his beat and throws",
+            evsB.some((e) => e.t === 'throw') && g.axes.length >= 1,
+            `throws ${evsB.filter((e) => e.t === 'throw').length}, bones ${g.axes.length}`)
+    }
+    {
+        // the lash kills him — the same toll as any hall (the foe pinned hurt
+        // and quiet: the slash lands inside the hurt window, before he walks;
+        // pillar 3 pre-broken so the slash's band is the foe's alone — a
+        // broken pillar pays nothing again, the room is a place, not a once)
+        const g = makeGame()
+        g.room = 4
+        g.corridor.pillars[2] = false
+        g.corridorFoe.hp = 1; g.corridorFoe.state = 'hurt'; g.corridorFoe.stateT = 0
+        g.corridorFoe.cooldown = 9999
+        g.player.x = 115; g.player.y = GROUND_Y; g.player.onGround = true
+        g.player.state = 'idle'; g.player.facing = 1
+        const s = g.score, k = g.stats.kills
+        const evsK = []
+        runEv(g, (gi, i) => (i < 3 ? { a: true } : {}), 20, evsK)
+        ok("the lash kills the corridor's bonewright — +500",
+            g.corridorFoe.state === 'dead' && g.score === s + 500 && g.stats.kills === k + 1 &&
+            evsK.some((e) => e.t === 'skeldead'),
+            `state ${g.corridorFoe.state}, score ${g.score}`)
+    }
+    {
+        // his death law — the corridor resets its own bonewright; the pillars
+        // stay broken. The clock is the cleanest executioner: death at the
+        // timeout, respawn by the corridor's west wall, the guard back on post.
+        const g = makeGame()
+        g.room = 4
+        g.corridorFoe.x = 200; g.corridorFoe.hp = 2; g.corridorFoe.cooldown = 9999
+        g.corridor.pillars[0] = false
+        g.timeLeft = 2
+        runEv(g, () => ({}), 115)
+        ok('the corridor resets its own bonewright on death',
+            g.room === 4 && g.lives === 2 && g.corridorFoe.hp === 3 &&
+            g.corridorFoe.state === 'walk' && g.corridorFoe.cooldown <= 40 &&
+            g.corridorFoe.x > 115 && g.corridorFoe.x < 128 && g.corridor.pillars[0] === false,
+            `lives ${g.lives}, foe ${g.corridorFoe.x.toFixed(1)}/${g.corridorFoe.hp}/${g.corridorFoe.state}, pillar ${g.corridor.pillars[0]}`)
+    }
+    {
+        // ...and a kill stands — the dead bonewright does not rise
+        const g = makeGame()
+        g.room = 4
+        g.corridorFoe.state = 'dead'; g.corridorFoe.hp = 0; g.corridorFoe.x = 200
+        g.timeLeft = 2
+        runEv(g, () => ({}), 115)
+        ok('a kill stands — the dead bonewright does not rise',
+            g.room === 4 && g.lives === 2 && g.corridorFoe.state === 'dead' &&
+            g.corridorFoe.hp === 0 && g.corridorFoe.x === 200,
+            `lives ${g.lives}, foe ${g.corridorFoe.state} at ${g.corridorFoe.x}`)
+    }
+
+    // 18e. the return — hold right at the far end, land at the WEST door
+    gs2.player.x = 226; gs2.player.y = GROUND_Y; gs2.player.onGround = true
+    gs2.player.state = 'idle'; gs2.player.facing = 1
+    runEv(gs2, () => ({ right: true }), 4)
+    ok('hold right at the far end opens the way back',
+        gs2.trans !== null && gs2.trans.to === 0 && gs2.trans.from === 4,
+        `trans ${gs2.trans && gs2.trans.to}`)
+    runEv(gs2, () => ({}), DESCENT_TICKS + 2)
+    ok("the return lands at the Gate Hall's WEST door — the one you came through",
+        gs2.room === 0 && Math.abs(gs2.player.x - 28) < 0.01 && gs2.player.y === GROUND_Y,
+        `room ${gs2.room}, x ${gs2.player.x.toFixed(2)}`)
+
+    // the door stays open, the pillars stay broken — a room is a place, not a once
+    const scoreRe = gs2.score
+    runEv(gs2, () => ({ left: true }), 8)
+    ok('the corridor takes you back in through the open door',
+        gs2.trans !== null && gs2.trans.to === 4 && gs2.trans.from === 0,
+        `trans ${gs2.trans && gs2.trans.to}`)
+    const evsRe = []
+    runEv(gs2, () => ({}), DESCENT_TICKS + 2, evsRe)
+    ok('re-entry pays nothing — the cache was once',
+        gs2.room === 4 && Math.abs(gs2.player.x - 30) < 0.01 && gs2.score === scoreRe &&
+        gs2.corridor.pillars.every((alive) => !alive) && !evsRe.some((e) => e.t === 'corridorpay'),
+        `room ${gs2.room}, score ${gs2.score}`)
+
+    // 18f. the plan's exclusion — no plan moves a hand in the corridor, not
+    // the proof's, not the demo's: the output stands empty (the unit law
+    // behind the ledger pins)
+    {
+        const g = makeGame()
+        g.room = 4
+        ok("no plan moves a hand in the corridor — the proof's", Object.keys(plan(g)).length === 0,
+            `plan keys ${Object.keys(plan(g)).join(',') || 'none'}`)
+        ok("no plan moves a hand in the corridor — the demo's", Object.keys(plan(g, 1)).length === 0,
+            `plan keys ${Object.keys(plan(g, 1)).join(',') || 'none'}`)
+    }
+
+    // 18g. the cross — the pillars are architecture, not scenery
+    {
+        const g = makeGame()
+        g.room = 4
+        g.hearts = 1; g.cross = 1
+        g.corridorFoe.hp = 1; g.corridorFoe.cooldown = 9999
+        g.player.x = 96; g.player.y = GROUND_Y; g.player.onGround = true
+        g.player.state = 'idle'; g.player.facing = 1
+        const s = g.score
+        const evsC = []
+        runEv(g, (gi, i) => (i === 0 ? { up: true, a: true } : {}), 150, evsC)
+        ok('the cross passes the pillars unbroken — architecture, not scenery',
+            g.corridor.pillars.every((alive) => alive) && !evsC.some((e) => e.t === 'bonebreak'),
+            `pillars [${g.corridor.pillars}]`)
+        ok('and still strikes the bonewright — one heart, one charge, one toll',
+            g.corridorFoe.state === 'dead' && g.score === s + 500 &&
+            g.crosses.length === 0 && g.stats.crosses === 1,
+            `foe ${g.corridorFoe.state}, score ${g.score}, crosses ${g.stats.crosses}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -1779,6 +2020,22 @@ if (process.argv.includes('--mutate')) {
         ['the stance does not survive the lash', 'src/games/WhipAndCandle/sim.js',
             "p.state = p.onGround ? (p.whipLow && input.down ? 'crouch' : 'idle') : 'air'",
             "p.state = p.onGround ? 'idle' : 'air'"],
+        // the corridor's own laws (#8135)
+        ['the bone door never breaks', 'src/games/WhipAndCandle/sim.js',
+            'gs.boneDoor.alive = false', 'gs.boneDoor.alive = true'],
+        ['a pillar pays nothing', 'src/games/WhipAndCandle/sim.js',
+            'gs.score += CORRIDOR_PILLAR_SCORE', 'gs.score += 0'],
+        ['the cache never pays the hearts', 'src/games/WhipAndCandle/sim.js',
+            'gs.hearts += CORRIDOR_CLEAR_HEARTS', 'gs.hearts += 0'],
+        ['the corridor stays one-way', 'src/games/WhipAndCandle/sim.js',
+            'gs.room === 4 && p.x >= ROOM4_EXIT_X && input.right', 'false'],
+        ["the return lands at the hall's east edge", 'src/games/WhipAndCandle/sim.js',
+            'gs.trans.to === 0 && gs.trans.from === 4', 'false'],
+        ["the corridor's foe is out of the whip's reach", 'src/games/WhipAndCandle/sim.js',
+            'gs.room === 2 ? gs.boss : gs.room === 4 ? gs.corridorFoe : null',
+            'gs.room === 2 ? gs.boss : null'],
+        ['the plan rewrites the hand in the corridor', 'src/games/WhipAndCandle/planner.js',
+            'if (gs.room === 4) return inp', 'if (gs.room === 4) return { ...inp, left: !inp.left }'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

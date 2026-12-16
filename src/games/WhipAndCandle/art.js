@@ -9,6 +9,7 @@ import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
     NICHE, STOP_NICHE, BOSS_EXPOSED, CLOCK_TICKS,
+    BONE_DOOR_X, CORRIDOR_PILLAR_XS,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -123,6 +124,7 @@ let bg = null    // the Gate Hall (room 0)
 let bg1 = null   // the Vigil Hall (room 1)
 let bg2 = null   // the throne room (room 2)
 let bg3 = null   // the clock room (room 3)
+let bg4 = null   // the bone-pillar corridor (room 4)
 
 function brickHash(r, c) {
     let h = (r * 73856093) ^ (c * 19349663)
@@ -497,6 +499,51 @@ function buildBackground3() {
         g.arc(dx, GROUND_Y - 56, 17, Math.PI, 0)
         g.lineTo(dx + 17, GROUND_Y)
         g.stroke()
+    }
+
+    paintFloor(g)
+    paintWallShadow(g)
+    return cv
+}
+
+// Room 4 — the bone-pillar corridor (#8135): the first optional hall off the
+// keep's graph. Darker than the clock room and colder — the bone wash is the
+// room's own light, spent over stone. Two arches: the west one is the door
+// you came through (dark, no glow — it is behind you), the east one is the
+// way back to the Gate Hall (a faint bone glow breathing inside, the room's
+// only living light). The pillars and the bonewright are drawn per-tick in
+// paintWorld — they change; the walls do not.
+function buildBackground4() {
+    const cv = newCanvas()
+    const g = cv.getContext('2d')
+
+    paintBricks(g)
+    g.fillStyle = 'rgba(10,8,14,0.38)'       // the corridor is darker than the clock room
+    g.fillRect(0, 0, W, GROUND_Y)
+    g.fillStyle = 'rgba(232,224,200,0.045)'  // the bone wash — spent bone over stone
+    g.fillRect(0, 0, W, GROUND_Y)
+
+    // the two arches — the way in (west, dark) and the way back (east, glowing)
+    for (const [dx, glow] of [[18, false], [236, true]]) {
+        g.fillStyle = STONE_D
+        g.fillRect(dx - 20, GROUND_Y - 62, 40, 62)
+        g.fillStyle = '#0a0810'
+        g.fillRect(dx - 16, GROUND_Y - 56, 32, 56)
+        g.beginPath(); g.arc(dx, GROUND_Y - 56, 16, Math.PI, 0); g.fillStyle = '#0a0810'; g.fill()
+        g.strokeStyle = 'rgba(232,224,200,0.30)'   // bone trim, not gold — the corridor's own light
+        g.lineWidth = 1
+        g.beginPath()
+        g.moveTo(dx - 17, GROUND_Y)
+        g.lineTo(dx - 17, GROUND_Y - 56)
+        g.arc(dx, GROUND_Y - 56, 17, Math.PI, 0)
+        g.lineTo(dx + 17, GROUND_Y)
+        g.stroke()
+        if (glow) {
+            g.globalAlpha = 0.08
+            g.fillStyle = BONE
+            g.fillRect(dx - 14, GROUND_Y - 54, 28, 54)
+            g.globalAlpha = 1
+        }
     }
 
     paintFloor(g)
@@ -1511,6 +1558,96 @@ function drawClockBlock(g, gs, tick) {
     }
 }
 
+// ── the corridor's bone (#8135) ─────────────────────────────────────────────
+// The bone pillar: the corridor's architecture, standing floor to skull. The
+// whip answers it (the clock block's own law — the block knows what it hides;
+// the pillar knows the lash): a faint shimmer while it stands. Broken, it is
+// rubble — the pillars stay broken; a room is a place, not a once.
+function drawBonePillar(g, x, alive, tick) {
+    const top = GROUND_Y - 40
+    if (alive) {
+        // the shaft — a dark body, a lit face, four courses of bone
+        g.fillStyle = BONE_D
+        g.fillRect(x - 8, top, 16, 40)
+        g.fillStyle = BONE
+        g.fillRect(x - 7, top + 1, 14, 38)
+        g.fillStyle = BONE_D
+        for (let i = 1; i < 4; i++) g.fillRect(x - 7, top + 1 + i * 9, 14, 1)
+        // the rib notches — the weathering's own language, deterministic
+        g.fillRect(x - 5, top + 4, 2, 3)
+        g.fillRect(x + 3, top + 13, 2, 3)
+        g.fillRect(x - 4, top + 22, 2, 3)
+        g.fillRect(x + 2, top + 31, 2, 3)
+        // the skull crown — a small skull caps the column
+        g.fillStyle = BONE
+        g.fillRect(x - 5, top - 7, 10, 8)
+        g.fillStyle = '#1a1620'
+        g.fillRect(x - 3, top - 5, 2, 2)
+        g.fillRect(x + 1, top - 5, 2, 2)
+        g.fillStyle = BONE_D
+        g.fillRect(x - 2, top - 1, 4, 1)
+        // the shimmer — the pillar knows the whip
+        g.globalAlpha = 0.10 + 0.06 * Math.sin(tick * 0.06 + x * 0.7)
+        g.fillStyle = '#fff0d8'
+        g.fillRect(x - 8, top - 7, 16, 47)
+        g.globalAlpha = 1
+    } else {
+        // the rubble — bone scattered at the base, the crown on its side
+        g.fillStyle = BONE
+        g.fillRect(x - 7, GROUND_Y - 3, 4, 3)
+        g.fillRect(x - 2, GROUND_Y - 2, 3, 2)
+        g.fillRect(x + 3, GROUND_Y - 4, 4, 4)
+        g.fillStyle = BONE_D
+        g.fillRect(x - 5, GROUND_Y - 1, 3, 1)
+        g.fillRect(x + 1, GROUND_Y - 1, 2, 1)
+        g.fillRect(x + 6, GROUND_Y - 2, 2, 2)
+        // the skull, on its side among the shards
+        g.fillStyle = BONE
+        g.fillRect(x - 1, GROUND_Y - 7, 6, 5)
+        g.fillStyle = '#1a1620'
+        g.fillRect(x + 1, GROUND_Y - 6, 1, 2)
+        g.fillStyle = BONE_D
+        g.fillRect(x + 3, GROUND_Y - 3, 2, 1)
+    }
+}
+
+// The bone door of the Gate Hall — the pillar standing in the west corner,
+// and the arch it leaves when broken. The door is not a prize (no score — the
+// clock block's law): the arch is the corridor's mouth, and the bone light
+// inside is the corridor's own.
+function drawBoneDoor(g, gs, tick) {
+    if (gs.boneDoor.alive) {
+        drawBonePillar(g, BONE_DOOR_X, true, tick)
+        return
+    }
+    const dx = BONE_DOOR_X
+    const dy = GROUND_Y
+    g.fillStyle = STONE_D
+    g.fillRect(dx - 12, dy - 40, 24, 40)
+    g.fillStyle = '#0a0810'
+    g.fillRect(dx - 9, dy - 36, 18, 36)
+    g.beginPath(); g.arc(dx, dy - 36, 9, Math.PI, 0); g.fillStyle = '#0a0810'; g.fill()
+    g.strokeStyle = 'rgba(232,224,200,0.4)'   // bone trim, not gold — the corridor's own light
+    g.lineWidth = 1
+    g.beginPath()
+    g.moveTo(dx - 10, dy)
+    g.lineTo(dx - 10, dy - 36)
+    g.arc(dx, dy - 36, 10, Math.PI, 0)
+    g.lineTo(dx + 10, dy)
+    g.stroke()
+    g.globalAlpha = 0.10 + 0.05 * Math.sin(tick * 0.05)
+    g.fillStyle = BONE
+    g.fillRect(dx - 8, dy - 34, 16, 34)
+    g.globalAlpha = 1
+    // the rubble where the pillar stood — the doorway remembers what broke it
+    g.fillStyle = BONE_D
+    g.fillRect(dx - 10, dy - 2, 4, 2)
+    g.fillRect(dx + 5, dy - 3, 3, 3)
+    g.fillStyle = BONE
+    g.fillRect(dx - 7, dy - 4, 3, 2)
+    g.fillRect(dx + 2, dy - 2, 2, 2)
+}
+
 function drawAxes(g, gs) {
     for (const a of gs.axes) {
         g.save()
@@ -1577,12 +1714,24 @@ export function paintWorld(ctx, gs, tick) {
     const room2 = gs.room === 2
     const room1 = gs.room === 1
     const room3 = gs.room === 3
-    if (room3) { if (!bg3) bg3 = buildBackground3() }
+    const room4 = gs.room === 4
+    if (room4) { if (!bg4) bg4 = buildBackground4() }
+    else if (room3) { if (!bg3) bg3 = buildBackground3() }
     else if (room2) { if (!bg2) bg2 = buildBackground2() }
     else if (room1) { if (!bg1) bg1 = buildBackground1() } else if (!bg) bg = buildBackground()
-    ctx.drawImage(room3 ? bg3 : room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
+    ctx.drawImage(room4 ? bg4 : room3 ? bg3 : room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
 
-    if (room3) {
+    if (room4) {
+        // the corridor: the pillars stand or lie, the bonewright walks — and
+        // two torches hold the dark back a little. The corridor's own light
+        // is bone; the torches are a concession to the keeper's eyes.
+        torch(ctx, 56, 120, tick, 2.2)
+        torch(ctx, 200, 120, tick, 5.1)
+        for (let i = 0; i < gs.corridor.pillars.length; i++) {
+            drawBonePillar(ctx, CORRIDOR_PILLAR_XS[i], gs.corridor.pillars[i], tick)
+        }
+        drawSkel(ctx, gs.corridorFoe, tick)
+    } else if (room3) {
         // the clock room: the pendulum is the only moving scenery, the gilded
         // candles the only lights — and no foe walks here
         drawPendulum(ctx, tick)
@@ -1607,6 +1756,7 @@ export function paintWorld(ctx, gs, tick) {
             drawKnight(ctx, gs.knight, tick)
         } else {
             torch(ctx, 226, 120, tick, 4.2)
+            drawBoneDoor(ctx, gs, tick)
             drawNiche(ctx, gs, tick)
             drawCandle(ctx, gs.candle, tick)
             drawSkel(ctx, gs.skeleton, tick)
@@ -1636,6 +1786,7 @@ export function paintWorld(ctx, gs, tick) {
         ctx.fillStyle = '#f4f4f8'
         if (gs.room === 0 && gs.skeleton.state !== 'dead') ctx.fillRect(gs.skeleton.x - 1, gs.skeleton.y - 26, 2, 2)
         if (gs.room === 1 && gs.knight.state !== 'dead') ctx.fillRect(gs.knight.x - 1, gs.knight.y - 34, 2, 2)
+        if (gs.room === 4 && gs.corridorFoe.state !== 'dead') ctx.fillRect(gs.corridorFoe.x - 1, gs.corridorFoe.y - 26, 2, 2)
         ctx.fillStyle = 'rgba(206,210,224,0.09)'
         ctx.fillRect(0, 0, W, H)
     }
@@ -1823,7 +1974,10 @@ export function paintHud(ctx, gs, topScore, payT = 0) {
             ctx.fillRect(178 + i * 7, 15, 2, 2)
         }
     } else {
-        const s = gs.skeleton
+        // the Gate Hall's bonewright — or the corridor's, when the keeper is
+        // down in room 4 (#8135). Same bone, same plate; the room decides
+        // which body the pips count.
+        const s = gs.room === 4 ? gs.corridorFoe : gs.skeleton
         if (s.state !== 'dead') {
             // name left of the bone pips (3 * 7 + 2 gap), never under them
             text5(ctx, 'BONEWRIGHT', 170, 11, '#8888a8', 1)
