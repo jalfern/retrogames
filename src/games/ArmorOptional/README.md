@@ -281,7 +281,28 @@ Keeper / 1151 on act 24's husk — the parity law's two forms — and rides
 step is ×2.38, UNPROVEN — loop 23's ladder is 2.38 exactly, act 23 keeps
 ×2.32 on [20] (the march does not move), and act 24+ would ride the
 literal on its own authored table [21], which must still re-probe
-contact-aware and author its own table.
+contact-aware and author its own table. Slice 26 lands ×2.38 — and the
+prescription's last clause turns out to be unnecessary: **the rampart
+marches ×2.38 from act 24** (act 23 keeps its literal ×2.32 — `min(2.32,
+2.38) = 2.32`, the march does not move). The rise carries NO tail — `1 +
+0.06·23` = 2.38 exactly, so the cap pins the literal (loop 24's ladder is
+2.44, above the cap — act 25+'s min() takes the cap literal too). And
+[20] DOES thread the new march — the control runs clean 7/7 at loop 23
+(t1197, minDy 36.15 at the ground needle 385.3[352-446] tick 261, the
+audit never trips; the ×2.32 thread's tightest pass — 33.15 at tick 264,
+the same needle family — moves to tick 261 and WIDENS) — so NO table
+[21] was authored and the resolver does not split: act 24+ rides ×2.38 on
+the SAME [20], two marches, one proven thread (slice 10's shape). The
+bar: acts 24-25 clear at ×2.38, 14/14 native (seven seeds × loops 23/24 —
+act 24's husk t1197 / act 25's Gate Keeper t1282, the parity law's two
+forms), plus loop 22's persistence pin on the ×2.32 march, 7/7 (Gate
+Keeper t1236). [20] rides ×2.32/×2.26/×2.20/×2.14/×2.08 downward clean
+(33.15/33.15/36.15/33.15/36.38); ×1.90 the audit repairs (44.5); ×1.84
+clean (17.67); the hits at ×2.02/×1.96/×1.78/×1.72/×1.66 are moot (those
+marches belong to lower tables via the resolver). The next honest step is
+×2.44, UNPROVEN — loop 24's ladder is 2.44 exactly, so the next rise
+pins the literal too; it must re-probe contact-aware FIRST (slice 26's
+shape: measure before authoring — the shared table may already thread).
 
 ## Engine
 
@@ -736,6 +757,39 @@ contact-aware and author its own table.
   23's ladder is 2.38 exactly, so the next rise pins the literal too and
   must re-probe contact-aware and author its own table per the slice-4
   law.
+- Slice 26's laws, on top — **the cap rose ×2.32 → ×2.38, the rise pinned
+  the literal again, and the incumbent table threaded the new march**:
+  loop 23's ladder lands on 1 + 0.06·23 = 2.38 EXACTLY (no tail), so act
+  24+ rides the literal 2.38 and act 25+ keeps it too (loop 24's ladder
+  is 2.44 — `min(2.44, 2.38) = 2.38`); act 23 keeps ×2.32 on [20]
+  (`min(2.32, 2.38) = 2.32` — the march does not move, loop 22's
+  seven-seed clear is the persistence pin). The literal ladder: dx 11.9
+  from loop 23 (loop 22 keeps ×2.32 — dx 11.6). [20] DOES thread the new
+  march — the control runs clean 7/7 at loop 23 (t1197, minDy 36.15 at
+  the ground needle 385.3[352-446] tick 261, the audit never trips; the
+  ×2.32 thread's tightest pass, 33.15 at tick 264 in the same needle
+  family, moves to tick 261 and WIDENS) — so NO table [21] was authored
+  and the resolver does NOT split (slice 10's precedent: marches sharing
+  one proven thread): the first rise in the ladder's history where the
+  incumbent table holds. The zero-hit bar rides the new cap: **acts 24-25
+  clear at ×2.38** (minDy 36.15; the audit never trips; re-verified
+  natively on the committed table, 14/14 across seven seeds × loops
+  23/24, plus loop 22's persistence pin on the ×2.32 march, 7/7; act
+  24's husk clears at t1197, act 25's Gate Keeper at t1282 — the parity
+  law's two forms). [20] rides ×2.32/×2.26/×2.20/×2.14/×2.08 downward
+  clean (33.15/33.15/36.15/33.15/36.38); ×2.02/×1.96 take one hit each
+  (MOOT — those marches belong to [15]/[14]); ×1.90 the audit repairs
+  (44.5); ×1.84 clean (17.67); ×1.78/×1.72/×1.66 take one hit (MOOT —
+  [11]/[10] via the resolver); ×1.60 clean (36.38). The cast is
+  identical at loops 22-25 (fourteen spikers — ledges/leapers/shrikes
+  fully sliced by loop 6), and loopMult caps at the literal for every
+  loop 23+, so the one thread covers act 24+ as-is. Loops ≤ 22 stay
+  byte-identical so RUN 23000 passes untouched (the bar ends on loop 16
+  — act 24's clear lives above the window's edge, as every cap rise
+  has). The next honest step is ×2.44, UNPROVEN — loop 24's ladder is
+  2.44 exactly, so the next rise pins the literal too and must re-probe
+  contact-aware FIRST: slice 26's shape is measure-before-author — split
+  only if the shared table does NOT thread.
 - The pot laws, on top — **pots are a score surface, nothing else**. Four
   smashable pots (x=90, 270, 540, 670) sit on the ground west of the gate
   (the keeper's yard at x≥744 is unreachable — the boss phase clamps `k.x`).
@@ -1112,44 +1166,36 @@ npm run lint:armoroptional
 
 ## Honest gaps
 
-- **×2.38+ is unproven — the streak is MEASURED to END at ×2.32** — the
-  permissive streak now rides ×2.32 through `TIER_TABLES[20]`, its OWN
-  authored table: [19] does NOT thread the new march (measured: the ground
-  needle S4 626[600-676] catches the knight (632.9, 184.6) at tick 469 —
-  minDy 0.57 — identical trace across all seven probe seeds and BOTH loops
-  22/23; the control does not clear — 4 hits, 2 lives spent, it stalls in
-  the yard at t2200). The rise pinned the LITERAL again — `1 + 0.06·22` =
-  2.32 exactly, no float tail — so act 22 keeps ×2.26 on [19]
-  (`min(2.26, 2.32) = 2.26`: the march byte-identical, clear 7/7, hits 0,
-  minDy 33.15 — the persistence pin in check 42) and act 23+ rides ×2.32.
-  And the ladder's history turns around — this time the one-jump story is
-  ALIVE (slice 16's shape): 3 clean C0s of 60 single patches, all at
-  minDy 33.15 — S4's west end +2, S5's west end −2 and S5's east end +2 —
-  and the 1770-combination pair screen returns 149 clean C0 candidates
-  (delta 4:33, 6:40, 8:50, 10:16, 12:10), every one riding the same three
-  fixers. The winner is the smallest delta and the only single carrying
-  the slice-4 law's END (east) AND direction (outward): S5's east end
-  reaches +2 px (680-754 → 680-756). The new march threads contact-aware
-  (minDy 33.15 — the ground needle 384[352-446] at tick 264, the audit
-  never trips: a clean C0 thread by construction; the bar re-verified
-  natively on the committed table, 14/14 across seven seeds × loops
-  22/23, act 23's Gate Keeper clearing at t1236 and act 24's husk at
-  t1151 — the parity law's two forms). It also rides ×2.26/×2.20/×2.14/
-  ×2.08 downward clean (33.15 / 36.15 / 33.15 / 36.38, audit never
-  trips); ×2.02/×1.96 take one hit each — honest phase chaos, MOOT in-game
-  (those marches belong to [15]/[14] via the resolver); ×1.90 the audit
-  repairs the thread (minDy 44.5); ×1.84 rides clean (17.67); ×1.78/×1.72/
-  ×1.66 take one hit each (MOOT — [11]/[10] via the resolver), so the
-  resolver keeps the split because each tier's marches stay pinned at their
-  own geometry. The cast is identical at loops 22/23 (fourteen spikers),
-  so [20] is valid for act 24+ as-is. The next rise (×2.38 — the cap's
-  next honest step) must FIRST measure float-exactness: loop 23's ladder
-  lands on `1 + 0.06·23` = 2.38 exactly (NO tail — the rise would pin the
-  literal), but loop 22's ladder is 2.32 (below ANY cap ≥ 2.32), so act
-  23's march does NOT move under ×2.38 — `min(2.32, 2.38) = 2.32` — and
-  act 24+ would ride the literal 2.38 on its own authored table [21],
-  which must re-probe contact-aware and author its own table per the
-  slice-4 law.
+- **×2.44+ is unproven — the streak is MEASURED to END at ×2.38** — the
+  permissive streak now rides ×2.38 through the SAME `TIER_TABLES[20]`
+  slice 25 authored for ×2.32 — the first rise where the incumbent table
+  threads the new march: the control runs clean 7/7 at loop 23 (t1197,
+  minDy 36.15 at the ground needle 385.3[352-446] tick 261 — the audit
+  never trips; the ×2.32 thread's tightest pass, 33.15 at tick 264 in the
+  same needle family, moves to tick 261 and WIDENS), so no table [21] was
+  authored and the resolver does not split (slice 10's precedent: two
+  marches, one proven thread). The rise pinned the LITERAL again — `1 +
+  0.06·23` = 2.38 exactly, no float tail — so act 23 keeps ×2.32 on [20]
+  (`min(2.32, 2.38) = 2.32`: the march byte-identical, clear 7/7, hits 0,
+  minDy 33.15 — the persistence pin in check 43) and act 24+ rides ×2.38
+  (the bar: 14/14 native across seven seeds × loops 23/24 — act 24's husk
+  t1197, act 25's Gate Keeper t1282, the parity law's two forms; the audit
+  never trips). [20] also rides ×2.32/×2.26/×2.20/×2.14/×2.08 downward
+  clean (33.15/33.15/36.15/33.15/36.38, audit never trips); ×2.02/×1.96
+  take one hit each — honest phase chaos, MOOT in-game (those marches
+  belong to [15]/[14] via the resolver); ×1.90 the audit repairs the
+  thread (44.5); ×1.84 rides clean (17.67); ×1.78/×1.72/×1.66 take one
+  hit each (MOOT — [11]/[10] via the resolver); ×1.60 rides clean
+  (36.38). The cast is identical at loops 22-25 (fourteen spikers —
+  ledges/leapers/shrikes fully sliced by loop 6), and loopMult caps at
+  the literal for every loop 23+, so the one thread covers act 24+ as-is.
+  The next rise (×2.44 — the cap's next honest step) must FIRST measure
+  float-exactness: loop 24's ladder lands on `1 + 0.06·24` = 2.44 exactly
+  (NO tail — the rise would pin the literal), but loop 23's ladder is 2.38
+  (below ANY cap ≥ 2.38), so act 24's march does NOT move under ×2.44 —
+  `min(2.38, 2.44) = 2.38` — and act 25+ would ride the literal 2.44 on
+  the shared [20] IF the re-probe says it threads (slice 26's shape:
+  measure FIRST, author [21] only if [20] does NOT).
 - **One stage, two colossi** — slice 18 gave the second boss its seat: odd
   acts the Gate Keeper, even acts the empty suit (the parity law). But both
   cap the SAME yard — same gate, same stone, same clear; the colossi scale in

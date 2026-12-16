@@ -95,11 +95,15 @@ export const CFG = {
                      // precedent (no gift, no icon, no rng spent)
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 2.32,    // …capped at ×2.32 from act 23 — act 23 rides the LITERAL
-                     // (Slice 25 below: no tail this rise either — loop 22's
-                     // ladder lands on 2.32 exactly); act 22 still rides the
-                     // literal 2.26 on [19] — min(2.26, 2.32) = 2.26, the rise
-                     // leaves the ride untouched (Slice 24). Slice 4 unlocked
+  LOOP_CAP: 2.38,    // …capped at ×2.38 from act 24 — act 24 rides the LITERAL
+                     // (Slice 26 below: no tail this rise either — loop 23's
+                     // ladder lands on 2.38 exactly — and [20] THREADS the new
+                     // march as-is (measured: control clean 7/7 at loop 23,
+                     // t1197, minDy 36.15), so NO table [21] was authored and
+                     // the resolver does not split: two marches, one proven
+                     // thread); act 23 still rides the literal 2.32 on [20] —
+                     // min(2.32, 2.38) = 2.32, the rise leaves that ride
+                     // untouched (Slice 25). Slice 4 unlocked
                      // it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
                      // 8 raised it once more (×1.72); slice 10 raised it again:
@@ -888,7 +892,15 @@ export const TIER_TABLES = {
         // those marches belong to lower tables via the resolver); ×1.90 the
         // audit repairs (minDy 44.5); ×1.84 rides clean (17.67). The cast
         // is identical at loops 22/23 (fourteen spikers), so [20] is valid
-        // for act 24+ as-is.
+        // for act 24+ as-is. Slice 26: [20] ALSO threads the literal ×2.38
+        // march AS-IS — the control runs clean 7/7 at loop 23 (t1197, minDy
+        // 36.15 at the ground needle 385.3[352-446] at tick 261 — the audit
+        // never trips; the ×2.32 thread's tightest pass, 33.15 at tick 264
+        // in the same needle family, moves to tick 261 and WIDENS to 36.15).
+        // So act 23 keeps ×2.32 on [20] (persistence — min(2.32, 2.38) =
+        // 2.32, the march byte-identical) and act 24+ rides ×2.38 on the
+        // SAME table — two marches, one proven thread (slice 10's shape),
+        // no split.
     { x: 150, x0: 118, x1: 186 },
     { x: 384, x0: 352, x1: 446 },
     { x: 476, x0: 448, x1: 524 },
@@ -950,6 +962,17 @@ export const TIER_TABLES = {
 // 2.26 — min(2.26, 2.32) leaves the ride untouched) keeps [19] and act 23+
 // rides its OWN authored one — the single patch S5's east end +2 px, measured
 // at the literal's exact march.
+// Slice 26 does NOT split it again: [20] DOES thread the literal ×2.38 march
+// (measured — the control runs clean 7/7 at loop 23, t1197, minDy 36.15 at
+// the ground needle 385.3[352-446] tick 261, the audit never trips; the
+// ×2.32 thread's tightest pass — 33.15 at tick 264, the same needle family —
+// moves to tick 261 and WIDENS), so act 23 keeps ×2.32 on [20] (min(2.32,
+// 2.38) = 2.32 — the march does not move; loop 22's seven-seed clear is the
+// persistence pin) and act 24+ rides ×2.38 on the SAME table — two marches,
+// one proven thread (slice 10's shape). The cast is identical at loops
+// 22-25 (fourteen spikers — ledges/leapers/shrikes fully sliced by loop 6)
+// and loopMult caps at the literal for EVERY loop 23+, so the one thread
+// covers act 24+ as-is.
 export function tierSpikers(loop) {
   if (loop <= 5) return null
   if (loop === 6) return TIER_TABLES[6]
@@ -998,11 +1021,23 @@ export function tierSpikers(loop) {
                                           // on [19] — min(2.26, 2.32) = 2.26, the
                                           // cap rise leaves the ride untouched
                                           // (slice 25)
-  return TIER_TABLES[20]                 // act 23+ rides the ×2.32 tier —
-                                         // loop 22's ladder lands on 2.32
-                                         // EXACTLY (no tail), so the march
-                                         // IS the literal, through its OWN
-                                         // table (slice 25): [19] does not
+  return TIER_TABLES[20]                 // act 22+ rides the cap tier — and
+                                         // slice 26 does NOT split it: [20]
+                                         // threads the literal ×2.38 march
+                                         // AS-IS (measured — control clean
+                                         // 7/7 at loop 23, t1197, minDy
+                                         // 36.15 at 385.3[352-446] tick 261,
+                                         // audit never trips), so act 23
+                                         // keeps ×2.32 on [20] (persistence:
+                                         // min(2.32, 2.38) = 2.32, march
+                                         // byte-identical) and act 24+ rides
+                                         // ×2.38 on the SAME table — two
+                                         // marches, one proven thread (slice
+                                         // 10's shape). The ×2.32 tier itself
+                                         // (slice 25): loop 22's ladder lands
+                                         // on 2.32 EXACTLY (no tail), so the
+                                         // march IS the literal, through its
+                                         // OWN authored table: [19] does not
                                          // thread it (measured: the ground
                                          // needle S4 catches at tick 469,
                                          // minDy 0.57 — identical trace
