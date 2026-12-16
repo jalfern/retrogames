@@ -4313,6 +4313,28 @@ const browser = await launch()
     await page.waitForTimeout(200)
     const wC = await page.evaluate(() => window.__rTest.probe())
     r.check('V relieves the human — the wingman brain resumes the seat', wC.wingHuman === 0, `human=${wC.wingHuman}`)
+    // #8148: R is seat two's WEAR — the wing's own shell turns around through
+    // the shell (the touchpad stays seat one's; the keyboard carries the verb).
+    await liveWing()
+    await page.evaluate(() => window.__rTest.setup({ giveWingPod: true, wingInv: 999999 }))
+    let wR = await page.evaluate(() => window.__rTest.probe())
+    for (let i = 0; i < 6 && wR.wingPodMount !== 'tail'; i++) {
+        await liveWing()
+        await page.evaluate(() => window.__rTest.setup({ giveWingPod: true, wingInv: 999999 }))
+        await page.keyboard.press('KeyR')
+        await page.waitForTimeout(150)
+        wR = await page.evaluate(() => window.__rTest.probe())
+    }
+    r.check('R turns the wing shell around through the shell — seat two has its own WEAR',
+        wR.wingHuman === 1 && wR.wingPodMount === 'tail', `human=${wR.wingHuman} mount=${wR.wingPodMount}`)
+    let wR2 = wR
+    for (let i = 0; i < 4 && wR2.wingPodMount !== 'nose'; i++) {
+        await page.keyboard.press('KeyR')
+        await page.waitForTimeout(150)
+        wR2 = await page.evaluate(() => window.__rTest.probe())
+    }
+    r.check('…and the second press noses it back — one flip per press',
+        wR2.wingPodMount === 'nose', `mount=${wR2.wingPodMount}`)
     await liveWing()
     await page.evaluate(() => window.__rTest.setup({ giveWingPod: true, wingInv: 999999 }))
     // press-and-hold-its-seat: the same G press takes the seat AND lances the

@@ -633,6 +633,7 @@ export default function RType() {
                     wingX: gs.wing ? Math.round(gs.wing.x) : 0, wingY: gs.wing ? Math.round(gs.wing.y) : 0,
                     wingLives: gs.wing ? gs.wing.lives : 0, wingHuman: gs.wing && gs.wing.human ? 1 : 0,
                     wingPod: gs.wing && gs.wing.pod ? gs.wing.pod.state : '-',
+                    wingPodMount: gs.wing && gs.wing.pod ? (gs.wing.pod.mount === 'tail' ? 'tail' : 'nose') : '-', // #8148 the wing's worn end — observable like seat one's podMount
                     wingBits: gs.wing ? gs.wing.bits.length : 0, wingShield: gs.wing && shieldOnAt(gs.wing) ? 1 : 0,
                     wingWeapon: gs.wing ? gs.wing.weapon : '-', wingSpd: gs.wing ? gs.wing.spd || 0 : 0, p1out: gs.ship.out ? 1 : 0,
                     // #2980 the carry/return pair: the wink voice, its seat, seat two's dark flag
