@@ -397,7 +397,7 @@ function primaryAction(sim) {
     const s = scr(sim)
     const npc = npcNear(sim, tx, ty)
     if (npc) {
-        if (npc.kind === 'shop') { sim.shop.open = true; sim.shop.sel = 0; sim.shop.id = npc.id; emit(sim, 'ui', 0, 0) }
+        if (npc.kind === 'shop') { sim.shop.open = true; sim.shop.sel = 0; sim.shop.id = npc.id; emit(sim, 'ui', h.x, h.y) }
         else if (npc.id === 'elder' && !sim.flags.elderGifted) {
             sim.flags.elderGifted = true
             grant(sim, 'potion')
@@ -1100,7 +1100,7 @@ function stepShop(sim, inp) {
             if (offer.item === 'arrows') { grant(sim, 'arrows'); if (sim.shop.id === 'colporter') sim.items.arrows += 10 }
             else if (offer.item === 'bombs') { grant(sim, 'bombs'); sim.items.bombs += 3 } // shop bundle 4 = +3 after grant
             else grant(sim, offer.item)
-            emit(sim, 'buy', 0, 0)
+            emit(sim, 'buy', sim.hero.x, sim.hero.y)
         } else say(sim, 'NOT ENOUGH EMBERS', 90)
     }
     if (inp.bPressed || inp.startPressed) sim.shop.open = false

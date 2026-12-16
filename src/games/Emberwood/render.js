@@ -1025,7 +1025,8 @@ void main(){
                 case 'crack': spawnParts(e.x, e.y, ['#8d8999', '#4e4a5a', '#ffd27a'], 16, 3.5, 2.4); break
                 case 'coin': spawnParts(e.x, e.y, JUICE.coin, 4, 1.2, 1.4); break
                 case 'heart': spawnParts(e.x, e.y, ['#ff8896', '#e8384a'], 5, 1.4, 1.4); break
-                case 'key': case 'unlock': spawnParts(e.x, e.y, ['#e8c24a', '#fff3cf'], 8, 2, 1.6); break
+                case 'key': spawnParts(e.x, e.y, ['#e8c24a', '#fff3cf'], 8, 2, 1.6); break
+                case 'unlock': spawnParts(e.x, e.y, ['#e8c24a', '#fff3cf'], 8, 2, 1.6); shake = Math.max(shake, 2); break // #8054 the turn of the key lands with a thump
                 case 'switch': spawnParts(e.x, e.y, ['#c9a24a', '#ffe08a'], 10, 2.2, 1.8); break
                 case 'shoot': spawnParts(e.x, e.y, ['#e8e2d0'], 2, 1, 0.6); break
                 case 'spit': spawnParts(e.x, e.y, JUICE.magic, 4, 1.6, 1); break
@@ -1043,6 +1044,19 @@ void main(){
                 case 'spore': spawnParts(e.x, e.y, ['#8cc45f', '#4c8438'], 6, 2, 1.2); break
                 case 'mantle': spawnParts(e.x, e.y, ['#57506a', '#2c2733', '#ff7a3c'], 14, 3.2, 2.2); shake = Math.max(shake, 5); break
                 case 'roar': spawnParts(e.x, e.y, ['#ff9a3c', '#ffd27a'], 18, 3.6, 2.6); shake = Math.max(shake, 7); break
+                // #8054 item 4 — small-verb juice: every verb the sim emits now lands.
+                case 'draw': spawnParts(e.x, e.y, ['#8ce0ff', '#ffffff'], 2, 1, 0.8); break
+                case 'placebomb': spawnDust(e.x, e.y + 2, 0, 0.4, 2); spawnParts(e.x, e.y - 2, ['#ffd27a', '#ff9a3c'], 3, 1.2, 1); break
+                case 'potion': spawnParts(e.x, e.y, ['#ff8896', '#ffd0d8', '#ffffff'], 8, 1.6, 2.2); break
+                case 'heroDeath': spawnParts(e.x, e.y, JUICE.blood, 16, 3.6, 2.6); spawnParts(e.x, e.y, ['#ffd27a', '#ff9a3c'], 10, 2.8, 2.2); shake = Math.max(shake, 8); break
+                case 'ui': spawnParts(e.x, e.y, ['#ffe08a', '#fff3cf'], 6, 1.6, 1.6); break
+                case 'buy': spawnParts(e.x, e.y, JUICE.coin, 10, 2.2, 2); shake = Math.max(shake, 2); break
+                case 'read': spawnParts(e.x, e.y - 6, ['#e8e2d0', '#ffffff'], 4, 1.2, 1.2); break
+                case 'chest': spawnParts(e.x, e.y, ['#e8c24a', '#ffe08a', '#fff3cf'], 10, 2.2, 2); shake = Math.max(shake, 2); break
+                case 'push': spawnDust(e.x, e.y + 4, 0, 0.5, 2); break
+                case 'thunk': spawnDust(e.x, e.y, 0, 0, 2); shake = Math.max(shake, 1); break
+                case 'grunt': spawnDust(e.x, e.y + 2, 0, 0.3, 2); break
+                case 'revive': spawnParts(e.x, e.y, ['#8ce0ff', '#ffffff', '#bff2ff'], 12, 2.2, 2.4); break
             }
         }
     }
