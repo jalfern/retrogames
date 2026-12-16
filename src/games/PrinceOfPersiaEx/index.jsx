@@ -465,6 +465,18 @@ const PrinceOfPersiaExGame = () => {
                     g.p.state = 'idle'
                     g.p.facing = 1
                 },
+                // #8212: stage the fury — the vizier's phase flipped by hand
+                // so the browser driver can photograph the room holding its
+                // breath (the sim's own flip rides the cut at three hearts)
+                fury: () => {
+                    for (let i = 0; i < g.guards.length; i++) {
+                        const gd = g.guards[i]
+                        if (gd.boss) {
+                            gd.phase2 = true
+                            gd.hp = 3
+                        }
+                    }
+                },
                 // stage a spike contact — the hazard pin: stand the prince on
                 // the first spike cell of the current court (the crown rule:
                 // the tips touch the tile top, so there is no safe rim)

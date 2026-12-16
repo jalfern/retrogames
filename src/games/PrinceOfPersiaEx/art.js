@@ -9,7 +9,7 @@
 // is tick arithmetic, no Math.random in anything that reaches state()).
 
 import { CFG, chompDown } from './sim.js'
-import { ROOM_W } from './levels.js'
+import { ROOM_W, LEVEL_COUNT } from './levels.js'
 import { JOINTS, sampleClip } from './anim.js'
 
 export const VW = 960
@@ -578,6 +578,13 @@ function drawMirrors(ctx, g, camX, opts) {
 function drawTorches(ctx, g, camX, opts) {
     ctx.save()
     ctx.translate(-camX, GRID_Y)
+    // #8212: the throne room's torches burn in the court's own gold-white,
+    // and gutter — slow, dim, embering — when the vizier's fury wakes
+    const royal = isThroneCourt(g)
+    const fury = royal && throneFury(g)
+    const g0 = royal ? '255,214,120' : '255,176,74'
+    const g1 = royal ? '255,190,90' : '255,140,50'
+    const dim = fury ? 0.55 : 1
     for (let i = 0; i < g.level.torches.length; i++) {
         const t = g.level.torches[i]
         const x = t.c * T + T / 2
@@ -592,20 +599,23 @@ function drawTorches(ctx, g, camX, opts) {
         // light pool first (under the flame, over the stone)
         const R = opts.lite ? 70 : 105
         const glow = ctx.createRadialGradient(x, y - 8, 4, x, y - 8, R)
-        const breathe = 0.86 + 0.14 * Math.sin(g.tick * 0.05 + i * 1.7)
-        glow.addColorStop(0, `rgba(255,176,74,${0.30 * breathe})`)
-        glow.addColorStop(0.5, `rgba(255,140,50,${0.12 * breathe})`)
-        glow.addColorStop(1, 'rgba(255,140,50,0)')
+        const breathe = 0.86 + 0.14 * Math.sin(g.tick * (fury ? 0.026 : 0.05) + i * 1.7)
+        glow.addColorStop(0, `rgba(${g0},${(0.30 * breathe * dim).toFixed(3)})`)
+        glow.addColorStop(0.5, `rgba(${g1},${(0.12 * breathe * dim).toFixed(3)})`)
+        glow.addColorStop(1, `rgba(${g1},0)`)
         ctx.fillStyle = glow
         ctx.fillRect(x - R, y - 8 - R, R * 2, R * 2)
-        flame(ctx, x, y - 4, 1.15, g.tick, i)
-        // sparks rise and fade — deterministic
+        flame(ctx, x, y - 4, royal ? 1.25 : 1.15, g.tick, i)
+        // sparks rise and fade — deterministic; embers under the fury
         if (!opts.lite) {
-            for (let s = 0; s < 3; s++) {
-                const life = ((g.tick * (0.9 + s * 0.23) + i * 37 + s * 53) % 60) / 60
-                const sy = y - 8 - life * 34
+            const span = fury ? 84 : 60
+            const n = fury ? 4 : 3
+            for (let s = 0; s < n; s++) {
+                const life = ((g.tick * (0.9 + s * 0.23) + i * 37 + s * 53) % span) / span
+                const sy = y - 8 - life * (fury ? 56 : 34)
                 const sx = x + Math.sin(life * 9 + s * 2 + i) * 5
-                ctx.fillStyle = `rgba(255,220,140,${(1 - life) * 0.7})`
+                const col = fury ? (s % 2 ? '255,122,44' : '212,122,46') : '255,220,140'
+                ctx.fillStyle = `rgba(${col},${((1 - life) * (fury ? 0.8 : 0.7)).toFixed(3)})`
                 ctx.fillRect(sx, sy, 1.6, 1.6)
             }
         }
@@ -656,6 +666,197 @@ function drawBanners(ctx, g, camX) {
         ctx.lineTo(ax + hemSway, ay + rows * rh + 7)
         ctx.closePath(); ctx.fill()
     }
+    ctx.restore()
+}
+
+// ---- the throne room's own colors (#8212) ----------------------------------
+// The twelfth court wears the vizier's ink over gold — the court's palette
+// already lives in the vizier's robe and trim, and here the room itself wears
+// it. Wall-plane dressing behind the actors (alcove, pilasters, throne on its
+// dais, the door's gold frame) and the floor-plane carpet runner that leads
+// the eye from the entry to the last door. Nothing here feeds the sim, and no
+// court but the last one draws a line of it. When the fury wakes
+// (`jaffarPhase2`), the room holds its breath with him: the gold smoulders to
+// his ember, the alcove's glow swells behind the crown, embers rise.
+
+const THRONE_INK = '#241436'
+const THRONE_INK_DARK = '#1a0e28'
+const THRONE_INK_DEEP = '#120a1c'
+const THRONE_GOLD = '#c8a038'
+const THRONE_GOLD_DIM = '#8a6c20'
+const THRONE_EMBER = '#d47a2e'
+const THRONE_JEWEL = '#b03040'
+
+function isThroneCourt(g) {
+    return g.levelIndex === LEVEL_COUNT - 1
+}
+
+function throneFury(g) {
+    for (let i = 0; i < g.guards.length; i++) {
+        const gd = g.guards[i]
+        if (gd.boss && gd.phase2 && !gd.dead) return true
+    }
+    return false
+}
+
+// the wall plane: alcove, pilasters, throne and dais, the door's frame
+export function drawThroneCourt(ctx, g, camX, opts) {
+    if (!isThroneCourt(g)) return
+    const fury = throneFury(g)
+    const trim = fury ? THRONE_EMBER : THRONE_GOLD
+    const trimDim = fury ? '#8a4a1e' : THRONE_GOLD_DIM
+    const breathe = 0.8 + 0.2 * Math.sin(g.tick * (fury ? 0.03 : 0.05))
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    const floorY = 9 * T
+    const ax = 15 * T + T / 2 // the throne's centre, between the torch and the doorway
+    const aw = 100
+    const aSpring = 270
+    // -- the alcove: an arch of ink behind the throne, gold-trimmed twice
+    ctx.beginPath()
+    ctx.moveTo(ax - aw, floorY)
+    ctx.lineTo(ax - aw, aSpring)
+    ctx.arc(ax, aSpring, aw, Math.PI, 0)
+    ctx.lineTo(ax + aw, floorY)
+    ctx.closePath()
+    const alc = ctx.createLinearGradient(0, aSpring - aw, 0, floorY)
+    alc.addColorStop(0, THRONE_INK_DEEP)
+    alc.addColorStop(1, THRONE_INK_DARK)
+    ctx.fillStyle = alc
+    ctx.fill()
+    ctx.strokeStyle = trim
+    ctx.globalAlpha = 0.5
+    ctx.lineWidth = 3
+    ctx.stroke()
+    ctx.globalAlpha = 1
+    ctx.beginPath()
+    ctx.moveTo(ax - aw + 10, floorY - 4)
+    ctx.lineTo(ax - aw + 10, aSpring)
+    ctx.arc(ax, aSpring, aw - 10, Math.PI, 0)
+    ctx.lineTo(ax + aw - 10, floorY - 4)
+    ctx.strokeStyle = trimDim
+    ctx.globalAlpha = 0.55
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    ctx.globalAlpha = 1
+    // -- the pilasters flanking it: ink shafts, the court's gold caps
+    const pilaster = (px) => {
+        ctx.fillStyle = '#1b1b32'
+        ctx.fillRect(px - 11, 240, 22, floorY - 240)
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'
+        ctx.fillRect(px + 4, 240, 7, floorY - 240)
+        ctx.fillStyle = trimDim
+        ctx.fillRect(px - 17, 224, 34, 16)
+        ctx.fillStyle = trim
+        ctx.fillRect(px - 17, 224, 34, 4)
+        ctx.fillStyle = trimDim
+        ctx.fillRect(px - 15, floorY - 14, 30, 14)
+        ctx.fillStyle = trim
+        ctx.fillRect(px - 15, floorY - 14, 30, 3)
+    }
+    pilaster(ax - aw - 18)
+    pilaster(ax + aw + 18)
+    // -- the dais: two stone steps, warm on the tread
+    const step = (hw, y0, y1) => {
+        ctx.fillStyle = PAL.stone
+        ctx.fillRect(ax - hw, y0, hw * 2, y1 - y0)
+        ctx.fillStyle = PAL.ledgeWarm
+        ctx.fillRect(ax - hw, y0, hw * 2, 3)
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'
+        ctx.fillRect(ax - hw, y1 - 3, hw * 2, 3)
+    }
+    step(96, floorY - 24, floorY)
+    step(72, floorY - 48, floorY - 24)
+    // -- the throne: ink over gold, the crown on its pediment
+    const seatY = floorY - 48
+    ctx.fillStyle = THRONE_INK
+    ctx.fillRect(ax - 34, seatY - 44, 68, 44)
+    ctx.beginPath()
+    ctx.moveTo(ax - 30, seatY - 40)
+    ctx.lineTo(ax - 30, seatY - 96)
+    ctx.arc(ax, seatY - 96, 30, Math.PI, 0)
+    ctx.lineTo(ax + 30, seatY - 40)
+    ctx.closePath()
+    ctx.fillStyle = THRONE_INK
+    ctx.fill()
+    ctx.strokeStyle = trim
+    ctx.lineWidth = 2.5
+    ctx.stroke()
+    ctx.fillStyle = THRONE_INK_DARK
+    ctx.fillRect(ax - 40, seatY - 52, 10, 16)
+    ctx.fillRect(ax + 30, seatY - 52, 10, 16)
+    ctx.fillStyle = trim
+    ctx.fillRect(ax - 40, seatY - 52, 10, 3)
+    ctx.fillRect(ax + 30, seatY - 52, 10, 3)
+    // the crown — gold band, three points, one jewel: the seat the vizier
+    // took, and the seat the run ends at
+    const crY = seatY - 126
+    ctx.fillStyle = trim
+    ctx.beginPath()
+    ctx.moveTo(ax - 14, crY + 2)
+    ctx.lineTo(ax - 14, crY - 6)
+    ctx.lineTo(ax - 7, crY - 1)
+    ctx.lineTo(ax, crY - 9)
+    ctx.lineTo(ax + 7, crY - 1)
+    ctx.lineTo(ax + 14, crY - 6)
+    ctx.lineTo(ax + 14, crY + 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = THRONE_JEWEL
+    ctx.beginPath()
+    ctx.arc(ax, crY - 3, 2.4, 0, 6.283)
+    ctx.fill()
+    // -- the last door wears the same gold: a frame around its warm arch
+    const e = g.level.exit
+    const dx = e.c * T + T / 2
+    const dy = e.r * T + 14
+    ctx.beginPath()
+    ctx.moveTo(dx - 26, e.r * T + T)
+    ctx.lineTo(dx - 26, dy)
+    ctx.arc(dx, dy, 26, Math.PI, 0)
+    ctx.lineTo(dx + 26, e.r * T + T)
+    ctx.strokeStyle = trim
+    ctx.globalAlpha = 0.65
+    ctx.lineWidth = 3
+    ctx.stroke()
+    ctx.globalAlpha = 1
+    // -- the fury: the room holds its breath with the vizier
+    if (fury && !opts.lite) {
+        const gl = ctx.createRadialGradient(ax, crY, 6, ax, crY, 90)
+        gl.addColorStop(0, `rgba(212,122,46,${(0.16 * breathe).toFixed(3)})`)
+        gl.addColorStop(1, 'rgba(212,122,46,0)')
+        ctx.fillStyle = gl
+        ctx.fillRect(ax - 90, crY - 90, 180, 180)
+        for (let s = 0; s < 5; s++) {
+            const life = ((g.tick * (0.8 + s * 0.17) + s * 41) % 70) / 70
+            const ex = ax - 40 + ((s * 53) % 80) + Math.sin(life * 7 + s * 2) * 6
+            const ey = floorY - 20 - life * 120
+            ctx.fillStyle = s % 2
+                ? `rgba(255,122,44,${((1 - life) * 0.5).toFixed(3)})`
+                : `rgba(212,122,46,${((1 - life) * 0.5).toFixed(3)})`
+            ctx.fillRect(ex, ey, 1.8, 1.8)
+        }
+    }
+    ctx.restore()
+}
+
+// the floor plane: the carpet runner, under every actor — the run's last
+// stride, from the entry to the door's sill
+export function drawThroneCarpet(ctx, g, camX) {
+    if (!isThroneCourt(g)) return
+    ctx.save()
+    ctx.translate(-camX, GRID_Y)
+    const floorY = 9 * T
+    const x0 = 2 * T
+    const x1 = 38 * T
+    ctx.fillStyle = PAL.sashDark
+    ctx.fillRect(x0, floorY, x1 - x0, 9)
+    ctx.fillStyle = 'rgba(200,160,56,0.5)'
+    ctx.fillRect(x0, floorY, x1 - x0, 2)
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'
+    ctx.fillRect(x0, floorY + 7, x1 - x0, 2)
+    ctx.fillStyle = 'rgba(200,160,56,0.35)'
+    for (let x = x0 + 120; x < x1 - 60; x += 240) ctx.fillRect(x, floorY + 2, 3, 5)
     ctx.restore()
 }
 
@@ -1454,11 +1655,16 @@ export function drawScene(ctx, g, a, opts = {}) {
     drawMidArcade(ctx, g, camX)
     drawTiles(ctx, g, camX)
     drawDoor(ctx, g, camX)
+    // #8212: the throne room's own colors — wall dressing behind the torch
+    // light, so the pools fall over the gold and the ink
+    drawThroneCourt(ctx, g, camX, opts)
     drawTorches(ctx, g, camX, opts)
     drawBanners(ctx, g, camX)
     drawFlasks(ctx, g, camX, opts)
     drawMirrors(ctx, g, camX, opts)
     drawDust(ctx, g, camX, opts)
+    // #8212: the carpet runner rides the floor plane, under every actor
+    drawThroneCarpet(ctx, g, camX)
     // world-space actors ride the camera with the tiles: the third court is
     // wider than the viewport, so prince, guards and shadows scroll (the first
     // two courts never scroll — camX is 0 there — but the transform is uniform,
