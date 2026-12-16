@@ -1,52 +1,82 @@
-# STATE — 2026-12-15 ~00:10Z (FORGE slot d, M5 Studio 2, port 5182)
+# STATE — lane e (M5 Studio 3, forge-e), 2026-12-15 session
 
-## Focus
-**GRIND CITY baseline recorder #7780 — branch `forge/grindcity-baseline`, RED, not merged.**
-Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-grindcity-baseline`,
-head `84c48d8` (pushed). Checkpoint + fork question posted on #7780:
-comment 7751962276, question issue **#7853** (awaiting Jon; default = A).
-Draft PR #7790 (qa/squads2-baseline) stays superseded — comment when mine merges.
+Forge session — WHIP & CANDLE's clock room shipped and merged; one ship, as
+the ladder asks.
 
-## What shipped this shift (on the branch, unmerged)
-- **World-clock migration** of every canvas-affecting presentation channel
-  (index.jsx / art.js / camrig.js): pose time `actor.tick*DT`, pose wind blend
-  (WIND_STEP fake half-step removed), camera chase ease on tick delta
-  (`camKdT`), camCut/sunFlare/monIgn/revertCam decays on `worldDt84`,
-  stepLife-driven city, gems, pulses. Reset drops the lens clean
-  (`camRig.reset()` + rig/ghost pw null). grindcheck.mjs pose pins rewritten
-  for the new blend law — **NOT re-run yet**.
-- **THE FROZEN-FRAME DOOR** (index.jsx draw pass, ~2905): while the contract
-  holds the loop, a draw whose key `sim.tick : ghostSim.tick : hashState(sim)`
-  is unchanged, with no fresh events and zero pdt/world dt, RETURNS before
-  touching the canvas. Proven: two grabs around arbitrary held-draw gaps are
-  byte-identical in-session (diffPx 0; pre-door 412k px).
-- **Contract `frame()` repaints synchronously** (gameContract.js): calls
-  `spec.draw()` in the readback's task; GrindCity supplies `draw` = one loop
-  body with a `syncDraw84` guard so it never arms a second rAF chain.
+## Shipped this session
 
-## What is red and why
-`DEV_PORT=5182 node scripts/grindbaselinecheck.mjs` = 2 FAIL (flat game+judge).
-In-session determinism is PROVEN; cross-session the two recordings land on
-different sim moments and the pattern FLIPS run to run (sparse 200-1900 px
-residuals one run, ~300k px full-canvas boxes the next) — a race on this box,
-not a reproducible state leak. Ruled out by probe (`/tmp/forge/probe-hold.mjs`):
-per-draw mutators (crouch trail counters, slateFrame/wear doors, rollFrame,
-`clock` consumers — all DOM/audio), unseeded random / wall-clock in canvas
-paths, pre-reset attract leak, pose blend pw.w, camera (stamped identical),
-hashState coverage (full `stateOf` JSON, heading included). Remaining suspect:
-the readback/present path itself, or a presentation-side state the door key
-(sim-only) cannot see. Next lane: extend the door key with a presentation
-fingerprint (pw.w, camRig pos, particle seed) and re-probe cross-session.
+**WHIP & CANDLE — the clock room (#7869, POLISH stage)** via PR #7878,
+squash-merged `775b115`; Vercel green, live at
+https://www.jalfern.com/retrogames/whip-candle (deployed chunk
+`WhipAndCandle-WnC4AqI-.js` carries the room). The room the gap named: a
+gilded block on the Vigil gallery cracks with any lash tier or a dagger and
+leaves a doorway; hold left at the gallery's end and you descend into a hall
+whose only foe is its clock.
 
-## Environment
-- Dev server: background shell serving this worktree on **5182**
-  (`/tmp/forge/dev5182.log`); stop ONLY via `scripts/devstop.sh 5182`.
-- Probes: `/tmp/forge/probe-hold.mjs` (in-session held-draw no-op test),
-  `scripts/.shots/framediff.mjs --batch <dirA> <dirB> [thr]` (parent dirs of
-  `run-*`), check output `/tmp/forge/grindbaseline-check/{a,b}/6c290cd`.
-- Not run this shift: `npm run grindcheck` (pins rewritten), baselines,
-  `--flags`, PR, merge. depth/statepark: item NOT complete — no depth record.
+- Laws (sim.js + whipcandlecheck test 12): the room's own 600-tick clock
+  burns only while the keeper stands inside (the hourglass slows it like
+  every hall clock); five gilded time-candles pay +150 score and +120 room
+  ticks each, capped so the bar never overfills; clearing all five pays
+  +1000 score and +1800 torch-ticks capped at TIME_LIMIT — the run's one
+  refund of time; expiry seals the room and ejects to the gallery with no
+  payout; cleared OR expired, `clock.done` seals the door once per run; the
+  way back is a door (hold right), landing on the gallery.
+- Look: frozen wall-clock face, swinging pendulum, sand-gold wash, gilded
+  niches, HUD clock bar; four synthesized SFX (block crack, candle chime,
+  clear toll, expire rattle). Art page rides in the README slice-7 addendum.
+- Proof: `whipcandlecheck` 101/101 audits; `--mutate` 16/16 mutants die
+  including the new "the clear never pays the clock back"; autopilot ledger
+  pin 3650 untouched (the bot never enters). Browser drive on port 5183:
+  skeleton + Iron Knight fought down, stair climb, block cracked with a
+  tier-0 lash, door at tick 0, five candles, clear pays and caps (HUD TIME
+  reads 300 after), back on the gallery; zero page errors; four shots in
+  /tmp/forge/drive-*.png.
+- Filed: #7870 (bug, routable) — the idle-kick picker declines `CLOSED (#N`
+  but not `SHIPPED (#N`, so the warden's KICK R-TYPE was phantom; evidence in
+  the issue). NOT claimed: one ship per session. #7887 (feedback) — the
+  automatic polish pass: tick-tock voice for the room clock, bar escalation,
+  candle flicker, refund legibility, banner stacking, attract variant.
 
-## Ladder position
-Rung: #7780 claimed, red. Jon's fork #7853 decides: A instrument + dig
-(default), B narrow the proof, C recorder-owned synchronous render hook.
+## Machine state
+
+- Main checkout `~/Dev/retrogames`: detached at `origin/main` (`775b115`),
+  clean — forge-merge re-detached it after the squash; this STATE PR rides on
+  `forge/state-wrap` from the lane worktree.
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-clockroom`: branch
+  `forge/clockroom` merged and deleted; the tree now carries `forge/state-wrap`
+  and is removed after this PR merges.
+- Dev server port 5183 stopped with `scripts/devstop.sh` (never a pattern
+  kill). Artifacts in /tmp/forge/: wc-drive.mjs (the browser drive),
+  wc-route2.mjs (its Node twin), drive-*.png, issue/PR bodies.
+
+## Lessons from this session
+
+- **Replay the route in Node first.** The browser drive's first run died to
+  combat: the skeleton and the Iron Knight knocked the keeper off the gallery
+  before the door could fire. The same pad sequence in Node (wc-route2.mjs)
+  iterated in seconds and proved a combat-capable route; the browser then
+  confirmed the page, not the sim.
+- **Banner stacking in a drive shot is an artifact, not a bug.** Popups age
+  per *painted* frame (ttl 70 ≈ 1.2s); a synchronous contract drive blocks
+  rAF, so banners never age and stack. Real play expires them. (Filed as a
+  real polish item anyway — close-together events *can* stack in play: #7887.)
+
+## Open items
+
+- #7870 (bug): the picker's `SHIPPED (#N` decline — one-line filter + a
+  jonqcheck pin. Unclaimed; routable per #7131.
+- #7887 (feedback): the WHIP & CANDLE polish pass, queued for the QA lane.
+- #7837 (squad WIP, director-owned): untouched by this lane, as before.
+
+## Open questions
+
+None filed this session (no `waiting-jon` issues).
+
+## Next for lane e
+
+Ladder as usual: red-main owner first, then player `feedback` bugs, then the
+queue. Candidates: #7870's picker fix (small, auditable), or the next
+never-dry stage on a game no other lane holds. WHIP & CANDLE's polish pass is
+filed (#7887) — leave it to the QA lane.
+
+DEPTH: lane=e work=#7869 peak=217555 compactions=1

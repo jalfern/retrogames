@@ -150,6 +150,24 @@ if [[ -f "$REPO/scripts/jonq.mjs" ]] && [[ "$(node "$REPO/scripts/jonq.mjs" halt
     exit 0
 fi
 
+# #7524: name lookups are the factory's first dependency — every gh call (the
+# claim scripts, the warden's record reads, every push) resolves api.github.com
+# through THIS shell. On 2026-12-14 a dead resolver killed hours of lanes while
+# the record still read healthy, and the workaround was an ad-hoc proxy that
+# did not survive a reboot. The gate runs one fresh getaddrinfo; a dead verdict
+# says so in the log and exits cleanly — never a proxy. Fail-open: a missing
+# lib or a tool error (rc 2) never blocks a launch.
+if [[ -s "$REPO/scripts/dnscheck.mjs" ]]; then
+    DNSRC=0
+    node "$REPO/scripts/dnscheck.mjs" --gate >>"$LOG" 2>&1 || DNSRC=$?
+    if (( DNSRC == 1 )); then
+        echo "$(date): name lookups are dead in this shell ($NODE) — exiting cleanly, no proxy workaround (#7524)" >> "$LOG"
+        exit 0
+    elif (( DNSRC != 0 )); then
+        echo "$(date): dnscheck tool error (rc=$DNSRC) — fail-open, launching anyway (#7524)" >> "$LOG"
+    fi
+fi
+
 # If this lane's model server is down, SKIP; the warden retries later.
 # (studio and builder deliberately share the builder's model: a second
 # stream batches with the first, and a session spends much of its time in

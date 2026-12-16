@@ -103,11 +103,15 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // mouth fog: the tube's whole read is a lit vector tunnel, so the void
     // between the rings gets a faint hue wash that brightens toward the rim —
     // volume without paint, alpha stays in phosphor-glow territory (#5870).
+    // #7882: the old 2–7% stops vanished on screen and the tunnel read as a
+    // flat mandala; the cabinet's colorizer flooded the mouth, so the wash now
+    // ramps 0→16% with an extra mid stop for a softer falloff.
     {
         const fog = ctx.createRadialGradient(CX, CY, RF * 0.9, CX, CY, RN)
         fog.addColorStop(0, colA(0.5, 0))
-        fog.addColorStop(0.6, colA(0.5, 0.02 * a))
-        fog.addColorStop(1, colA(0.5, 0.07 * a))
+        fog.addColorStop(0.45, colA(0.5, 0.035 * a))
+        fog.addColorStop(0.75, colA(0.5, 0.08 * a))
+        fog.addColorStop(1, colA(0.5, 0.16 * a))
         ctx.fillStyle = fog
         ctx.beginPath(); ctx.arc(CX, CY, RN, 0, Math.PI * 2); ctx.fill()
     }
@@ -118,7 +122,10 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // The near segment carries the same glow language as the rings (#5870):
     // an unlit line on black next to a glowing rim reads as a different stroke.
     const SEG_T = [0, 0.34, 0.68, 1]
-    const SEG_A = [0.16, 0.55, 0.8]
+    // #7882: the far stop stays <=0.2 (tempestcheck #3617 gate), but the mid
+    // band was wiry 1px next to the glowing rim — it now carries weight and a
+    // faint glow so the spokes read as one stroke language with the rings.
+    const SEG_A = [0.16, 0.68, 0.88]
     for (let i = 0; i < n; i += step) {
         for (let k = 0; k < 3; k++) {
             const p0 = ringPt(g, i, SEG_T[k])
@@ -126,17 +133,17 @@ export function drawTube(ctx, g, tick, opts = {}) {
             const c = col((SEG_T[k] + SEG_T[k + 1]) / 2)
             ctx.globalAlpha = SEG_A[k] * a
             ctx.strokeStyle = c
-            if (k === 2) { ctx.shadowColor = c; ctx.shadowBlur = 6 }
-            ctx.lineWidth = k === 2 ? 1.4 : 1
+            if (k > 0) { ctx.shadowColor = c; ctx.shadowBlur = k === 2 ? 6 : 3.5 }
+            ctx.lineWidth = k === 2 ? 1.5 : k === 1 ? 1.2 : 1
             ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke()
-            if (k === 2) { ctx.shadowBlur = 0 }
+            if (k > 0) { ctx.shadowBlur = 0 }
         }
     }
     ctx.globalAlpha = a
 
     // depth hoops (#3617): two faint rings between the far ring and the rim —
     // the perspective cue that makes the faces read as a receding tunnel
-    for (const [t, ha, lw] of [[0.34, 0.4, 0.9], [0.68, 0.55, 1.05]]) {
+    for (const [t, ha, lw] of [[0.34, 0.5, 1.0], [0.68, 0.68, 1.15]]) {
         ctx.globalAlpha = ha * a
         ctx.lineWidth = lw
         const c = col(t)

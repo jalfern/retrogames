@@ -116,8 +116,8 @@ const CRT_CSS = `
 .rogue-crt-overlay {
   position: absolute; inset: 0; pointer-events: none; z-index: 40;
   background:
-    // #5925 — ambient phosphor haze, dosed up again in the #6844 art pass:
-    // the tube interior reads as a tube, not a void.
+    /* #5925 — ambient phosphor haze, dosed up again in the #6844 art pass:
+       the tube interior reads as a tube, not a void. */
     radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.10) 0%, rgba(70,255,140,0.045) 45%, rgba(0,0,0,0) 78%),
     repeating-linear-gradient(0deg, rgba(0,0,0,0.34) 0px, rgba(0,0,0,0.34) 1px, transparent 1px, transparent 3px),
     radial-gradient(ellipse at center, rgba(0,0,0,0) 46%, rgba(0,0,0,0.66) 100%);

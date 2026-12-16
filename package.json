@@ -417,6 +417,7 @@
     "claimcheck": "node scripts/claimcheck.mjs",
     "lanelivecheck": "node scripts/lanelivecheck.mjs",
     "lanecheck": "node scripts/lanecheck.mjs",
+    "dnscheck": "node scripts/dnscheck.mjs --selftest",
     "settledcheck": "node scripts/settledcheck.mjs",
     "scoutcheck": "node scripts/scoutcheck.mjs",
     "squadcheck": "node scripts/squadcheck.mjs",

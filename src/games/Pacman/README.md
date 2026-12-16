@@ -1,5 +1,23 @@
 # PAC-MAN (1980, Midway/Namco port)
 
+## Look page (ART.md Rule 1)
+
+- **Remember seeing:** a lit blue maze with peach dots, a yellow wedge hero
+  chomping them down, four coloured ghosts hunting him out of a pink-gated house.
+- **Technique:** vector lines at screen resolution — contour-traced double-line
+  walls under a phosphor bloom, round-cap strokes; sprites are code-drawn arcs.
+- **Palette and light:** black tube field with a cool ambient pool under the
+  maze; wall blue `#2121ff`, dot peach `#ffb8ae`, hero `#ffff00`, ghost hues in
+  the cabinet family. The light source is the maze itself (phosphor bloom), not
+  a sky.
+- **The one thing that gets real care:** the capture beat — the spin-collapse
+  and the READY! flash that close a life (#7832).
+- **Must not look like:** THE SMILEY WALL (cyan single-line Berzerk rooms in a
+  stroke font) and CHAIN REACTION (flat grid wells); this field is a seated,
+  bloomed double-line maze carrying food dots, not a vector arena.
+- **Ours:** the bead eye, hem flap, breath halo and fruit synths are our own
+  drawings; the 1980 cabinet is the feel bar, never a model sheet.
+
 Breadth-first ghost town: four pen-held ghosts, one energizer gamble, tunnel
 wrap, arcade cornering (#472: held diagonals keep the heading and pre-turn the
 other axis; a 180 is instant; turns start up to 4px early).

@@ -1,5 +1,22 @@
 # TEMPEST (Atari, 1981) — engine notes
 
+## Look page (ART.md Rule 1, written 2026-12-15, QA #7882)
+
+- **Remember:** a receding neon tunnel — you ride the bright rim while color bands
+  march down the tube toward you and burn out at the far ring.
+- **Technique:** vector lines at screen resolution, glow-stroked; no pixels, no
+  sprite fills — only phosphor fog washes inside the mouth.
+- **Palette and light:** black void + a seeded starfield outside the mouth. The
+  colorizer is the light source: one hue rotates and spreads 165° along depth, so
+  rainbow bands march rim-ward; enemy hues stay fixed for readability.
+- **The one thing that gets real care:** the colorizer cycle — the depth-spread hue
+  march plus the rim pulse that makes the whole tube breathe.
+- **Must not look like:** QBert (flat tiled plane, solid fills, no depth light) and
+  Galaga (sprite invaders on flat black). Ours is a receding 3D vector tunnel whose
+  light comes from the cycling colorizer, not from tile fills or sprite sheets.
+- **Ours:** original glyphs (hinged flipper, diamond pulser, orbit spinner) and a
+  twin-dart CLS. The named classic is the feel bar, never a model sheet.
+
 The vector tube shooter: ride the glowing rim of a polygonal tube, fire down the
 faces, and stop everything before it reaches you. Original by Dave Theurer.
 

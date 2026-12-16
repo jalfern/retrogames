@@ -29,7 +29,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
     DEFAULT_DEADLINE_HOURS, MAX_OPEN_PER_LANE, WAITING_LABEL, QUESTION_LABEL,
-    claimOrder, decide, defaultComment, formatQuestion, halted, isAnswer,
+    claimOrder, decide, defaultComment, formatQuestion, halted, isAnswer, isLabelMissing,
     laneLabel, openQuestions, steerIssue, validateAsk,
     TITLE_ASK_SHAPE, TITLE_ASK_DAYS, titleAskBlocked,
     hasDefaultLine, unlabeledQuestions, UNLABELED_FLAG,
@@ -100,6 +100,22 @@ const commentsOf = (n) => ghJson(`repos/${REPO}/issues/${n}/comments?per_page=10
 function ensureLabel(name, color = '8C9556') {
     try { gh([`repos/${REPO}/labels/${name}`]) } catch {
         gh(['repos/' + REPO + '/labels', '-f', `name=${name}`, '-f', `color=${color}`, '-f', `description=${name} (jonq #605)`])
+    }
+}
+
+// #7856 — un-park is DELETE waiting-jon; a relayed answer drops the label at
+// the source, and the raw DELETE used to kill the whole sweep on that 404
+// (2026-12-15 14:27 tick, #7836 ANSWERED path). Swallow only "Label does not
+// exist" — the label is already in the desired state — and log it; any other
+// gh failure still throws, so a dead tick stays visible.
+function dropWaiting(n) {
+    try { gh(['-X', 'DELETE', `repos/${REPO}/issues/${n}/labels/${WAITING_LABEL}`]) }
+    catch (err) {
+        if (isLabelMissing(err)) {
+            console.log(`#${n} — waiting-jon already gone (dropped at the source); nothing to un-park`)
+            return
+        }
+        throw err
     }
 }
 
@@ -183,14 +199,14 @@ function cmdSweep(opts, now) {
                 continue
             }
             if (opts.dry) { console.log(`DRY #${issue.number} answered — un-park + close`); actions++; continue }
-            gh(['-X', 'DELETE', `repos/${REPO}/issues/${issue.number}/labels/${WAITING_LABEL}`])
+            dropWaiting(issue.number)
             closeQuestion(issue.number, "FORGE: answered — closing the question; Jon's reply above is the record.")
             console.log(`#${issue.number} ANSWERED — un-parked + closed`)
             actions++
         } else if (state === 'OVERDUE') {
             const note = defaultComment(defaultText, now)
             if (opts.dry) { console.log(`DRY #${issue.number} overdue — ${note} + close`); actions++; continue }
-            gh(['-X', 'DELETE', `repos/${REPO}/issues/${issue.number}/labels/${WAITING_LABEL}`])
+            dropWaiting(issue.number)
             closeQuestion(issue.number, `${note} — closing the question.`, 'default-note')
             console.log(`#${issue.number} DEFAULTED — ${note} + closed`)
             actions++

@@ -1155,6 +1155,15 @@ const nodeResult = { pass, fail }
 const SKIP_BROWSER = process.env.EMBERWOOD_NO_BROWSER === '1'
 let browser = null, page = null, chromePass = 0, chromeFail = 0
 const cok = (c, m) => { if (c) { chromePass++; pass++; console.log('ok   ', m) } else { chromeFail++; fail++; console.log('FAIL ', m) } }
+// #7760: close() on a shell that already died can leave the promise pending
+// forever (the pipe is gone; playwright waits for an exit event that never
+// fires) — seen tearing down the phone phase AFTER every leg had reported.
+// Every teardown close gets a budget so the suite always reaches its summary;
+// an orphaned shell (if the budget wins) dies with the CI job.
+const withBudget = (p, ms, label) => new Promise((resolve) => {
+    const t = setTimeout(() => { console.log(`note  ${label} passed its ${ms}ms budget — moving on`); resolve() }, ms)
+    Promise.resolve(p).then(() => { clearTimeout(t); resolve() }, () => { clearTimeout(t); resolve() })
+})
 
 
 // ---- 9. ACT TWO — the Gale Charm, the heart gate, spore vents and the Hollow King ----
@@ -1436,10 +1445,10 @@ if (!SKIP_BROWSER) {
         // motion probe pins the fall itself: two wall-clock samples of the
         // strip Y must differ (the wrapped fall runs on the render clock, and
         // survives ?lite=1 because it updates before the lite return in
-        // draw()). Runs on the EXISTING page with a portrait viewport, before
-        // the #7727 leg opens its phone page — a second browser.newPage kills
-        // the single-process shell on nodes with no Chrome (#1622), which would
-        // skip this leg and everything after it.
+        // draw()). Runs on the EXISTING page with a portrait viewport — the
+        // phone pixel legs (#7727, portLite) get their own fresh browsers in
+        // the #7760 phone phase, so this leg's heavy readbacks never share a
+        // shell with a second live page (the observed shell-death trigger).
         {
             await page.setViewportSize({ width: 390, height: 844 })
             await page.waitForTimeout(600)
@@ -1490,51 +1499,6 @@ if (!SKIP_BROWSER) {
                 `the cave dungeon still reads warm brown (top r-b=${caveBand ? caveBand.top.dr.toFixed(1) : 'n/a'}, bottom r-b=${caveBand ? caveBand.bottom.dr.toFixed(1) : 'n/a'})`)
         }
 
-        // #7727 scout gate: the phone margins carry the vale's ground, not flat
-        // sky. On a portrait viewport the diorama is a centred band (#959 keeps
-        // the columns at viewW 280) and above/below it sits the margin skirt.
-        // The discriminator is HUE: the skirt tints the margins in the screen's
-        // own ground tone (vale green reads g>r; the dusk-plum sky reads r>g),
-        // and a mean floor keeps a black frame from passing. Neighbour-pixel
-        // delta was the first idea and is measurably useless here — the #6125
-        // tilt-shift soft band deliberately blurs the margins (measured 0.39
-        // with the skirt up, flat sky reads ~0.1), so grain never survives to
-        // the pixel reader. Proved red once by lifting the buildSkirt call.
-        {
-            const pp = await openGame(browser, { url: URL, viewport: { width: 390, height: 844 }, start: true, hook: '__emberwoodTest', touch: true, dsf: 1 })
-            await pp.waitForTimeout(1200)
-            const band = await pp.evaluate(async () => {
-                const url = window.__game && window.__game.frame && window.__game.frame()
-                if (!url || typeof url !== 'string' || !url.startsWith('data:image')) return null
-                const img = new Image()
-                await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url })
-                const d = document.createElement('canvas'); d.width = img.width; d.height = img.height
-                const cc = d.getContext('2d'); cc.drawImage(img, 0, 0)
-                const data = cc.getImageData(0, 0, d.width, d.height).data
-                const stats = (y0, y1) => {
-                    let delta = 0, n = 0, r = 0, g = 0, m = 0, cnt = 0
-                    for (let y = y0; y < y1; y += 7) {
-                        let prev = null
-                        for (let x = 4; x < d.width - 4; x += 3) {
-                            const i = (y * d.width + x) * 4
-                            const l = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
-                            r += data[i]; g += data[i + 1]; m += l; cnt++
-                            if (prev !== null) { delta += Math.abs(l - prev); n++ }
-                            prev = l
-                        }
-                    }
-                    return { delta: n ? delta / n : 0, hue: cnt ? (g - r) / cnt : 0, mean: cnt ? m / cnt : 0 }
-                }
-                const h = d.height
-                return { top: stats(Math.round(h * 0.10), Math.round(h * 0.22)), bottom: stats(Math.round(h * 0.72), Math.round(h * 0.84)) }
-            })
-            // NOTE: pp stays open — closing a page mid-leg kills the shared
-            // single-process shell (the SKIP this gate would otherwise cause);
-            // the leg's own teardown closes the browser.
-            cok(band && band.top.hue > 2 && band.bottom.hue > 2 && band.top.mean > 6 && band.bottom.mean > 6,
-                `the phone margins carry the vale's ground tone, not flat sky (top hue=${band ? band.top.hue.toFixed(1) : 'n/a'} mean=${band ? band.top.mean.toFixed(1) : 'n/a'}, bottom hue=${band ? band.bottom.hue.toFixed(1) : 'n/a'} mean=${band ? band.bottom.mean.toFixed(1) : 'n/a'})`)
-        }
-
         // #1511 hit-feel on touch: the sim's hit-stop and knockback are already
         // gated in Node (4b); the RENDERED tell must be real too — the enemy
         // billboard wears a hot tint for the whole hitT, so a swinging player
@@ -1543,15 +1507,26 @@ if (!SKIP_BROWSER) {
         const tell = await page.evaluate(async () => {
             const T = window.__emberwoodTest
             const raf = () => new Promise(r => requestAnimationFrame(r))
-            T.step(1, { a: true }); await raf()   // aPressed — the swing arms
-            T.step(1, {}); await raf()            // aReleased
-            let seen = 0, swung = false
-            for (let i = 0; i < 40; i++) {
-                T.step(1, {}); await raf()
-                if (T.state().arc) swung = true
-                if (T.hitTell() > 0) seen++
+            // #7760: hold the loop. On a loaded box its fixed-step catch-up
+            // (up to 8 ticks per rAF) ate the arc and tint windows between
+            // samples — M5 Studio 1 read swung=false/seen=0 while CI's quiet
+            // 60fps never showed it. Held, the sim advances only through
+            // T.step; the loop still draws every frame, so the render tell
+            // stays readable at every step.
+            T.hold(true)
+            try {
+                T.step(1, { a: true }); await raf()   // aPressed — the swing arms
+                T.step(1, {}); await raf()            // aReleased
+                let seen = 0, swung = false
+                for (let i = 0; i < 40; i++) {
+                    T.step(1, {}); await raf()
+                    if (T.state().arc) swung = true
+                    if (T.hitTell() > 0) seen++
+                }
+                return { seen, swung }
+            } finally {
+                T.hold(false)
             }
-            return { seen, swung }
         })
         cok(tell.swung, 'the swing ran (an arc was live during the window)')
         // #2447: back from NOTE — the duel foe is survivable now, so tinted
@@ -1639,13 +1614,6 @@ if (!SKIP_BROWSER) {
             `portrait keeps east/west coverage on full-bleed (viewW=${port.viewW.toFixed(1)}, viewH=${port.viewH.toFixed(1)}, floors 280/>210)`)
         cok(Math.abs(port.bufferW / port.bufferH - port.cssW / port.cssH) < 0.02,
             `portrait buffer follows the viewport aspect (buffer ${port.bufferW}x${port.bufferH} vs css ${port.cssW}x${port.cssH})`)
-        const portLite = await browser.newPage({ viewport: { width: 390, height: 844 } })
-        await portLite.goto(`${URL}?lite=1`, { waitUntil: 'load' })
-        await portLite.waitForFunction(() => window.__emberwoodTest, null, { timeout: 15000 })
-        const pl = await portLite.evaluate(() => window.__emberwoodTest.renderInfo())
-        cok(pl.lite && pl.bufferH === 640 && Math.abs(pl.bufferW / pl.bufferH - pl.cssW / pl.cssH) < 0.02 && pl.viewW >= 280,
-            `?lite=1 portrait follows the box aspect at 640 tall (buffer=${pl.bufferW}x${pl.bufferH}, viewW=${pl.viewW.toFixed(1)})`)
-        await portLite.close()
         // #1063 the 390px portrait pass: the full-kit HUD (incl. the GALE line)
         // must keep its two columns apart inside the phone edge, and the CLIMB
         // ASHFELL win button must stay a real touch target.
@@ -1721,11 +1689,19 @@ if (!SKIP_BROWSER) {
             await new Promise(r => setTimeout(r, 450))
             return window.__emberwoodTest.foliage()
         })
+        const fol2 = await page.evaluate(async () => {
+            await new Promise(r => setTimeout(r, 450))
+            return window.__emberwoodTest.foliage()
+        })
         const maxDelta = (a, b) => (Array.isArray(a) && a.length > 0 && a.length === b.length) ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : 0
-        const dTree = maxDelta(fol0.treeRot, fol1.treeRot)
+        // gust is a ~17s sine: a single adjacent pair can land inside a trough
+        // and read ~0 on a perfectly swaying vale (the 450ms pair alone sat on
+        // the floor: 0.0041 clean vs 0.0040). Max over all three pairs spans a
+        // gust swing; a frozen wind still reads 0 on every pair.
+        const dTree = Math.max(maxDelta(fol0.treeRot, fol1.treeRot), maxDelta(fol1.treeRot, fol2.treeRot), maxDelta(fol0.treeRot, fol2.treeRot))
         const dBush = maxDelta(fol0.bushRot, fol1.bushRot)
         const dGrass = maxDelta(fol0.grassOff, fol1.grassOff)
-        cok(dTree > 0.004, `trees sway between samples (peak delta ${dTree.toFixed(4)} rad over ~450ms)`)
+        cok(dTree > 0.004, `trees sway between samples (peak delta ${dTree.toFixed(4)} rad over ~900ms, max of 3 pairs)`)
         cok(dBush > 0.004, `bushes rustle between samples (peak delta ${dBush.toFixed(4)} rad)`)
         cok(dGrass > 0.002, `tall grass shivers — blade texture shifts (peak delta ${dGrass.toFixed(4)} uv)`)
         const keepFol = await page.evaluate(async () => {
@@ -1735,6 +1711,62 @@ if (!SKIP_BROWSER) {
         })
         cok(keepFol.trees === 0 && keepFol.bushes === 0 && keepFol.grass === 0,
             `the deep has no brush to blow (dungeon foliage trees=${keepFol.trees}, bushes=${keepFol.bushes}, grass=${keepFol.grass})`)
+
+        // #7844 pond life: the town pond must READ as moving water from play
+        // distance. Mechanism: every water tile wears its own crest phase (no
+        // sliding slab) and the sun sheen glides across the bbox (the moving
+        // highlight). Pixels: the pond box in frame space carries a bright
+        // highlight and its mean shifts between frames — the read survives at
+        // chase distance, which is the whole complaint.
+        // Runs AFTER the foliage gates on purpose: the wind-sway cok above reads
+        // a gust-envelope phase off the wall clock, and this block's ~3s of
+        // sampling shifts that phase into a trough. The pond gates are
+        // phase-robust (real-time clock, constant-speed sweep), so they move;
+        // the calibrated gates keep their timing.
+        {
+            await page.evaluate(() => window.__emberwoodTest.goto('ow-11'))
+            await page.waitForTimeout(450)
+            const w0 = await page.evaluate(() => window.__emberwoodTest.water())
+            const pondSample = async () => await page.evaluate(async () => {
+                const url = window.__game.frame()
+                if (!url || typeof url !== 'string' || !url.startsWith('data:image')) return null
+                const img = new Image()
+                await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url })
+                const b = window.__emberwoodTest.water().box
+                if (!b || b.w < 8 || b.h < 8) return null
+                const d = document.createElement('canvas'); d.width = img.width; d.height = img.height
+                const cc = d.getContext('2d'); cc.drawImage(img, 0, 0)
+                const data = cc.getImageData(b.x, b.y, b.w, b.h).data
+                const ix = Math.round(b.w * 0.18), iy = Math.round(b.h * 0.18)
+                let s = 0, mx = 0, cnt = 0
+                for (let y = iy; y < b.h - iy; y += 2) {
+                    for (let x = ix; x < b.w - ix; x += 2) {
+                        const i = (y * b.w + x) * 4
+                        const l = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+                        s += l; if (l > mx) mx = l; cnt++
+                    }
+                }
+                return { mean: cnt ? s / cnt : 0, max: mx }
+            })
+            // 900ms windows: the band's light contribution is constant while it
+            // sits mid-box, so a 500ms pair can land under the drift floor on a
+            // perfectly moving pond. A frozen pond reads 0 at any window.
+            const p1 = await pondSample()
+            await page.waitForTimeout(900)
+            const w1 = await page.evaluate(() => window.__emberwoodTest.water())
+            const p2 = await pondSample()
+            await page.waitForTimeout(900)
+            const p3 = await pondSample()
+            const distinctPh = new Set(w0.ph || []).size
+            cok(w0.tiles >= 6 && distinctPh >= 4,
+                `every water tile crests on its own phase (${w0.tiles} tiles, ${distinctPh} distinct phases of ${w0.ph.length})`)
+            cok(w1.sheenX !== null && Math.abs(w1.sheenX - w0.sheenX) > 0.5,
+                `the sun sheen glides over the pond (sheenX ${w0.sheenX} -> ${w1.sheenX})`)
+            const peak = Math.max(p1 && p1.max || 0, p2 && p2.max || 0, p3 && p3.max || 0)
+            const drift = p1 && p2 && p3 ? Math.max(Math.abs(p1.mean - p2.mean), Math.abs(p2.mean - p3.mean)) : 0
+            cok(peak >= 170 && drift >= 1.5,
+                `the pond interior carries a bright moving highlight at play distance (peak luma ${peak.toFixed(0)} floor 170, mean drift ${drift.toFixed(2)} floor 1.5)`)
+        }
 
         // drive to a fight and swing: use goto + step to spawn next to a monster
         const fought = await page.evaluate(() => {
@@ -2016,10 +2048,92 @@ if (!SKIP_BROWSER) {
         const clean = errors.length === 0
         cok(clean, `zero page/console errors across the whole session${clean ? '' : ' -> ' + errors.slice(0, 4).join(' | ')}`)
     } catch (e) {
-        console.log('SKIP browser leg:', e.message)
+        // #7760: a browser death (or any throw in a leg) used to print SKIP and
+        // fall through to "0 fail" + exit 0 — 25 legs went dark and the suite
+        // still said green. A crash is now loud and non-zero.
+        fail++
+        console.log(`FAIL  browser section: ${e.message}`)
     } finally {
-        if (browser) await browser.close()
+        if (browser) { try { await withBudget(browser.close(), 15000, 'main shell close') } catch { /* the dead thing cannot be closed twice */ } }
+        browser = null
     }
+
+    // #7760 phone phase: the two portrait pixel legs (#7727 margin skirt,
+    // portLite buffer aspect) run one per FRESH browser, after the main
+    // section is done and its shell is closed. On the shell+sp nodes the
+    // observed shell deaths cluster on page lifecycle — a second live page on
+    // the shared shell killed it at #7727's openGame on M3 Ultra, and M5
+    // Studio 1 lost it at portLite's newPage (one renderer crash takes the
+    // whole single-process shell, #1622). A dedicated browser per leg makes
+    // the lifecycle moot: the shell exits with the leg, and a death costs
+    // that one leg's coks — loudly — never the legs after it.
+    const phoneLeg = async (name, fn) => {
+        let br = null
+        try {
+            br = await launch({})
+            await fn(br)
+        } catch (e) {
+            fail++
+            console.log(`FAIL  ${name}: ${e.message}`)
+        } finally {
+            if (br) { try { await withBudget(br.close(), 15000, `${name} shell close`) } catch { /* the dead thing cannot be closed twice */ } }
+        }
+    }
+
+    await phoneLeg('#7727 phone margins', async (br) => {
+        // #7727 scout gate: the phone margins carry the vale's ground, not flat
+        // sky. On a portrait viewport the diorama is a centred band (#959 keeps
+        // the columns at viewW 280) and above/below it sits the margin skirt.
+        // The discriminator is HUE: the skirt tints the margins in the screen's
+        // own ground tone (vale green reads g>r; the dusk-plum sky reads r>g),
+        // and a mean floor keeps a black frame from passing. Neighbour-pixel
+        // delta was the first idea and is measurably useless here — the #6125
+        // tilt-shift soft band deliberately blurs the margins (measured 0.39
+        // with the skirt up, flat sky reads ~0.1), so grain never survives to
+        // the pixel reader. Proved red once by lifting the buildSkirt call.
+        const pp = await openGame(br, { url: URL, viewport: { width: 390, height: 844 }, start: true, hook: '__emberwoodTest', touch: true, dsf: 1 })
+        await pp.waitForTimeout(1200)
+        const band = await pp.evaluate(async () => {
+            const url = window.__game && window.__game.frame && window.__game.frame()
+            if (!url || typeof url !== 'string' || !url.startsWith('data:image')) return null
+            const img = new Image()
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url })
+            const d = document.createElement('canvas'); d.width = img.width; d.height = img.height
+            const cc = d.getContext('2d'); cc.drawImage(img, 0, 0)
+            const data = cc.getImageData(0, 0, d.width, d.height).data
+            const stats = (y0, y1) => {
+                let delta = 0, n = 0, r = 0, g = 0, m = 0, cnt = 0
+                for (let y = y0; y < y1; y += 7) {
+                    let prev = null
+                    for (let x = 4; x < d.width - 4; x += 3) {
+                        const i = (y * d.width + x) * 4
+                        const l = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
+                        r += data[i]; g += data[i + 1]; m += l; cnt++
+                        if (prev !== null) { delta += Math.abs(l - prev); n++ }
+                        prev = l
+                    }
+                }
+                return { delta: n ? delta / n : 0, hue: cnt ? (g - r) / cnt : 0, mean: cnt ? m / cnt : 0 }
+            }
+            const h = d.height
+            return { top: stats(Math.round(h * 0.10), Math.round(h * 0.22)), bottom: stats(Math.round(h * 0.72), Math.round(h * 0.84)) }
+        })
+        // #7760: pp no longer has to stay open for the suite's sake — the
+        // dedicated browser closes under the leg. (browser.close exits the
+        // shell; the old page.close() fear was the SHARED shell dying.)
+        cok(band && band.top.hue > 2 && band.bottom.hue > 2 && band.top.mean > 6 && band.bottom.mean > 6,
+            `the phone margins carry the vale's ground tone, not flat sky (top hue=${band ? band.top.hue.toFixed(1) : 'n/a'} mean=${band ? band.top.mean.toFixed(1) : 'n/a'}, bottom hue=${band ? band.bottom.hue.toFixed(1) : 'n/a'} mean=${band ? band.bottom.mean.toFixed(1) : 'n/a'})`)
+    })
+
+    await phoneLeg('#959 lite portrait', async (br) => {
+        const portLite = await br.newPage({ viewport: { width: 390, height: 844 } })
+        await portLite.goto(`${URL}?lite=1`, { waitUntil: 'load' })
+        await portLite.waitForFunction(() => window.__emberwoodTest, null, { timeout: 15000 })
+        const pl = await portLite.evaluate(() => window.__emberwoodTest.renderInfo())
+        cok(pl.lite && pl.bufferH === 640 && Math.abs(pl.bufferW / pl.bufferH - pl.cssW / pl.cssH) < 0.02 && pl.viewW >= 280,
+            `?lite=1 portrait follows the box aspect at 640 tall (buffer=${pl.bufferW}x${pl.bufferH}, viewW=${pl.viewW.toFixed(1)})`)
+        await withBudget(portLite.close(), 10000, 'portLite close')
+    })
 } else {
     console.log('(Chrome leg skipped: EMBERWOOD_NO_BROWSER=1)')
 }
@@ -2077,6 +2191,16 @@ if (!SKIP_BROWSER) {
     const rsrc = readFileSync(new URL('../src/games/Emberwood/render.js', import.meta.url), 'utf8')
     ok(rsrc.includes('smoothstep(${POST.softBand[0]}, ${POST.softBand[1]}'), '#6125 the compose shader interpolates POST (pin tracks the shipped chain)')
     ok(rsrc.includes('blurMat.uniforms.r.value = POST.softRadius'), '#6125 draw() feeds POST.softRadius to the soft pass')
+}
+
+// ---- #7760: the browser legs cannot die silently ----
+{
+    const src = readFileSync(new URL('./emberwoodcheck.mjs', import.meta.url), 'utf8')
+    ok(src.includes('FAIL  browser section'), '#7760 a browser-section crash prints FAIL and exits non-zero (the old SKIP hid renderer deaths behind "0 fail")')
+    ok(src.includes('phoneLeg'), '#7760 the portrait pixel legs run one per fresh browser, after the main shell closes')
+    ok(src.includes('T.hold(true)'), '#7760 the duel leg holds the sim loop (catch-up bursts ate the arc window on loaded boxes)')
+    const game = readFileSync(new URL('../src/games/Emberwood/index.jsx', import.meta.url), 'utf8')
+    ok(game.includes('holdRef'), '#7760 the test hook can freeze the sim clock while the loop still draws')
 }
 
 console.log(`\nemberwoodcheck: ${pass} pass, ${fail} fail${SKIP_BROWSER ? '' : `  [node ${nodeResult.pass}/${nodeResult.fail ? nodeResult.fail : 0}, chrome ${chromePass}/${chromeFail}]`}`)

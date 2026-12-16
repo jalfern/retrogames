@@ -79,6 +79,10 @@ export function walkerPose(i, t) {
         heading: Math.atan2(dx, dz),
         bob: Math.abs(Math.sin(t * 6 + i * 2.1)) * 0.07,
         swing: Math.sin(t * 6 + i * 2.1),
+        // the gait clock itself (#7800 item 2): bob and swing are both its
+        // sine, and the renderer drives knees, elbows and torso counter-rot
+        // off the same phase so one source owns the walk cycle
+        phase: t * 6 + i * 2.1,
     }
 }
 
@@ -133,3 +137,71 @@ export const ROAD_OUT = 63.5
 // palette for the little people + cars — sun-faded street colors, original
 export const LIFE_HUES = [0xd76a3c, 0x3c86d7, 0x58b368, 0xb04f9e, 0xe0c04a, 0x7d6be0]
 export const CAR_HUES = [0xc94f4f, 0x4f7fc9, 0xe0ddcf, 0x40a08c, 0xd78a2e, 0x6a6f7e]
+
+// ── walker looks: one wardrobe per circuit (#7800 item 2) ───────────────────
+// Jon, holding the plaza's people next to the skater: "they should not look
+// like a lower grade of character." Every field below derives from the index
+// hash at the top of the file — zero randomness stays a law of this module,
+// and grindcheck pins the palettes, the hat kinds and the build range. The
+// renderer (art.js) reads these to build the figure; the sim never sees any
+// of it.
+export const SKIN_TONES = [0xf0d0b0, 0xd9a878, 0xb07848, 0x8a5a34, 0x5f3d24]
+export const PANT_HUES = [0x3a4258, 0x4a4a52, 0x6b5b3e, 0x37474f, 0x2e2b33]
+export const SHOE_HUES = [0x23262e, 0x3a2f28, 0x40464e]
+export const HAIR_HUES = [0x2a1e16, 0x4a3220, 0x6b4a2a, 0x8a6a3a, 0x9a9a9a, 0x191512]
+export const JACKET_HUES = [0x7a4a32, 0x3f4a5a, 0x5a3a52, 0x44584a, 0x6a5a3a]
+export const HAT_HUES = [0x2e3440, 0x7a3b30, 0x37584a, 0x54486a, 0x8a6a30]
+export const HAT_KINDS = ['none', 'none', 'cap', 'beanie', 'none', 'beanie']
+
+export const WALKER_LOOKS = WALKERS.map((w, i) => {
+    const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+    return {
+        skin: pick(21, SKIN_TONES),
+        shirt: LIFE_HUES[w.hue % LIFE_HUES.length],
+        pants: pick(22, PANT_HUES),
+        shoe: pick(24, SHOE_HUES),
+        hair: pick(25, HAIR_HUES),
+        hat: pick(23, HAT_KINDS),
+        hatHue: pick(26, HAT_HUES),
+        jacket: fr(i, 27) < 0.34 ? pick(28, JACKET_HUES) : null,
+        longSleeve: fr(i, 29) < 0.5,
+        height: 0.95 + fr(i, 30) * 0.13,
+        build: 0.92 + fr(i, 31) * 0.16,
+    }
+})
+
+// #7817 slice 4 — THE EAST DISTRICT wears harbour haze: the port the plaza
+// grew away from. Pure data (Node-safe, like the rest of this file): the look
+// layer in art.js reads it to grade sky/fog/sun/IBL and to tint the district's
+// poured concrete. The plaza's own numbers live in index.jsx/art.js defaults —
+// this block only ever describes the SECOND park, so a missing stage simply
+// never reads it.
+//   sky rows are [t, css] top→bottom, same shape as art.SKY_GRAD;
+//   the footprint MIRRORS PARK2 — slice 2 (#7815) owns the authoritative
+//   geometry, and if the shape moves, this one constant follows it.
+export const EAST_LOOK = {
+    key: 'east',
+    parkKey: 'east-district',          // the stage field slice 1 sets to bind
+    // steel zenith → sea-smoke → grey-green haze band → sodium-dust horizon:
+    // the plaza's clean blue-and-sand ladder, curdled by marine layer
+    sky: [
+        [0, '#3a5a78'],
+        [0.45, '#7d95a8'],
+        [0.75, '#b8c2c4'],
+        [1, '#d8c9a8'],
+    ],
+    sunSkyCol: '#e9d8a8',              // the disc, dimmed through the haze
+    glowTint: 0xc9b78c,                // the glow plane's material tint (plaza: white)
+    fog: { color: 0xbcc8ca, near: 42, far: 165 },   // pulled in, colder
+    envIntensity: 0.34,                // overcast: a flatter IBL than the plaza's 0.5
+    sunTint: 0xd9c69a, sunIntensity: 2.3,           // sodium through marine haze
+    hemiSky: 0xa8bcc8, hemiGround: 0x6f6a5c, hemiIntensity: 1.1,
+    // the district footprint (x 56–104, z −48..48 — east of the ring road)
+    footprint: { x0: 56, x1: 104, z0: -48, z1: 48 },
+    // poured-marine concrete: cool grey-green where the plaza is sun-baked warm
+    concrete: { r: 0.80, g: 0.81, b: 0.79 },
+    // the drained canal trench reads damp and dark
+    canal: { z0: -3.5, z1: -0.5, darken: 0.72 },
+    // the loading-dock aprons read oil-stained
+    docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.86 },
+}

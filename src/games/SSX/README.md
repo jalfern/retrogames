@@ -838,3 +838,19 @@ check (lane luma < side − 10 **and** lane blue ≥ red) needs the lane to stay
 blue-pushed; a ramp reaching x = 0.90 flips lane b−r to −1.2 and fails
 `ssxterraincheck`. Render-only: no `terrainY`, `SURF_TILE`, UV or `SASTRUGI`
 change. Pinned by ssxterraincheck (85), ssxcheck (363), ssxmountaincheck (266).
+
+## The crowd roars (#7825 — polish round 4)
+
+The stands were visual-only: `crowdHype` drove the hops as the line came up,
+but the grandstands were silent. Now the crowd is audible. A throttled murmur
+bed (short lowpass bursts re-triggered every 10 ticks, the #780 idiom) swells
+with `crowdHype(p.s, standS)` — the same smoothstep that drives the hops —
+and past half hype a brighter voice partial joins. Event roars layer through
+`crowdRoar(who, dur, vol, delay)`: big air and OVER tricks get a cheer scaled
+by the trick's points, a bail gets a soft "ooh" (yours and rivals', gated by
+that rider's distance to the stands), and the finish/win stacks a full roar
+over the fanfare. All synthesis goes through `audioController.playFilteredNoise`
+(repo law: no assets); the sim is untouched — render/audio only, so ssxcheck
+and the whole scoring ladder are unaffected. Everything is gated out until
+`attachShelf` records `standS` (and while `standS` is undefined the hype reads
+zero anyway).

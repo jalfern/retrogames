@@ -629,6 +629,20 @@ void main(){
   float warm = clamp(vLight.r * 1.6 - 0.25, 0.0, 1.0);
   c += alb * vec3(0.085, 0.10, 0.145) * (1.0 - clamp(dot(vLight, vec3(0.3333)), 0.0, 1.0)) * (1.0 - 0.8 * warm);
   c = pow(c, vec3(0.90));
+  // #7889 the floor catches the torch: flagstone mortar seams and a two-scale
+  // grain rise only inside the warm channel, so the lit pool reads as laid
+  // stone and the dark hall keeps its flat silence. Floor quads carry world
+  // cell coords in vUv, so fract() is cell-local and the seams land on the
+  // grid. Walls/ceiling (BRICK), water and stairs never take this term.
+  if (abs(vMat - 1.0) < 0.5) {
+    vec2 f = fract(vUv);
+    float dEdge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+    float seam = 1.0 - smoothstep(0.015, 0.07, dEdge);
+    c *= 1.0 - 0.34 * seam * warm;
+    float gA = fract(sin(dot(floor(vUv * 6.0), vec2(12.9898, 78.233))) * 43758.5453);
+    float gB = fract(sin(dot(floor(vUv * 22.0) + 7.31, vec2(39.425, 11.711))) * 24634.634);
+    c += vec3(0.028, 0.024, 0.018) * ((gA - 0.5) + 0.6 * (gB - 0.5)) * warm;
+  }
   // #6721 the far end: fog-darkness with a silhouette, not a cutout slab.
   // Grazing surfaces catch a faint cool rim while the fog is mid-thick (it
   // fades again at full black so the vanishing point stays dark), and a

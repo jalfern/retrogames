@@ -1,6 +1,7 @@
-# WHIP & CANDLE (#7415, slices 1–6)
+# WHIP & CANDLE (#7415, slices 1–6; slice 7 #7869)
 
-**Graymount Keep**, three halls deep. You are the last Vigil-keeper; the
+**Graymount Keep**, three halls deep — and one hidden room where the clock
+pays out. You are the last Vigil-keeper; the
 bonewright lit the keep's candles for itself in the Gate Hall, the Iron
 Knight guards the Vigil Hall below — and beneath that, past the gallery's
 last step, the Ashen Sovereign keeps a vigil of his own in a throne room the
@@ -55,6 +56,31 @@ not from its siblings:
 - **It must not look like** the purple-navy throne rooms of the 2026-12-14
   batch (the look page's standing ban), nor like the Vigil Hall with a boss
   pasted in — it is darker, windowless, and lit only by curse and crown.
+
+### Slice-7 addendum — the clock room (revises the page, reason: a fourth, optional room)
+
+- **A fourth temperature: spent time.** The clock room is neither the warm
+  Gate Hall nor the cold Vigil Hall — the same hue-220 masonry under a
+  sand-gold wash. The accent law already reserves sand-gold + pale glass for
+  the hourglass and spent time, and this room IS spent time: the gold belongs
+  to the room's candles, its pendulum bob and its clock bar, and nowhere else
+  (never the curse's violet, never the crown's paler gold).
+- **The great face is scenery; the pendulum is the room's one moving piece.**
+  A stone-ringed dial on the back wall with sand-gold hours and iron hands
+  frozen at the room's own hour; under it, a narrow dark case and a pendulum
+  swinging on a sine of the tick (deterministic — the sim carries no rng, and
+  the paint reads none). The two arches at the room's ends are the doors:
+  gold-trimmed, a faint glow breathing inside — the room is a door, not a
+  one-way like the throne's.
+- **The gilded candles wear spent time's colors** — the hall candles' own
+  shape (aura, wax, drips, wick, flicker) with a sand-gold aura, a gold band
+  and a gold flame (`GFLAME`). The gilded block on the Vigil gallery is the
+  original's point-block language — stone with gold veins and a shimmer — and
+  its breaking leaves the gallery's left end open: an arch down into the
+  dark, gold-trimmed, rubble on the sill where the block stood.
+- **The HUD carries the room's own clock**: a sand-gold bar burning down in
+  the game's top band with the seconds over it and the five candles left as
+  gold pips — red under two minutes. No foe plate: the room holds no foe.
 
 ## Engine notes
 
@@ -122,6 +148,7 @@ not from its siblings:
   death and transitions; the niche stays broken across respawn, and continue
   clears a dropped glass but keeps the banked charge. No score for scenery —
   the glass is the prize.
+- **The clock room is the timing bonus** (slice 7, #7869): a gilded block set in the Vigil Hall's gallery at the throw line (just right of the stair head) — any lash tier or a dagger breaks it, no score for scenery (the niche's law), and the broken block leaves the gallery's left end open (hold left there, on the gallery, to enter — a plain edge without it, the audit knows). Inside, the room runs its own `CLOCK_TICKS` (600 ≈ 10 world seconds) countdown that burns only while the keeper stands in it and slows through `hallHold` like every hall clock — the slice-5 glass finally has somewhere to spend itself (a flip inside stretches the budget by ~210 real ticks). Five gilded time-candles: each pays `CLOCK_CANDLE_SCORE` (150) and buys `CLOCK_REFUND` (120) ticks of the room clock back (capped); the fifth clears the room and **the clock pays out** — `CLOCK_CLEAR_SCORE` (1000) and `CLOCK_CLEAR_TIME` (1800 = 30 s) of torch-clock, capped at `TIME_LIMIT`: the one refund of time in the run. No hearts in the room — the keep's economy stays the keep's. Cleared OR expired (`clock.done`), the door seals for the run; expiry spits the keeper back to the gallery with no payout. The room holds no foe (the throne does not act across the wall, and no steel reaches it from inside — both audited); the way back is a door (hold right at x ≥ `CLOCK_EXIT_X`). Death inside respawns in it with the clock refilled and the candles still broken. The autopilot never enters — the proof run's ledger (3650) is untouched, the throne room's own precedent.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -168,13 +195,22 @@ not from its siblings:
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after slice 6)
+## Honest gaps (after slice 7)
 
 This is three halls, not the keep. What Castlevania has that this slice does
 **not**:
 
-- **Bonus stage** — the hourglass slows the hall (slice 5), but there is
-  no timing-bonus room behind it; the torch-clock still only counts down.
+- **CLOSED by #7869** — the timing-bonus room is here (slice 7): the gilded
+  block on the Vigil gallery opens the clock room, its own 600-tick countdown
+  burns while the keeper stands in it (the glass slows it — slice 5's law
+  finally spends itself somewhere), five gilded time-candles pay score and buy
+  the clock back, and clearing all five pays the torch-clock 30 seconds — the
+  one refund of time in the run. Cleared or expired, the room seals; the
+  autopilot never enters (the 3650-ledger proof is untouched). The fidelity
+  reading is recorded on #7869: the original's bonus language is hidden
+  point-blocks ("whip the block for 1000 pts") and its clock tower is a route,
+  not a bonus room — this game's own gap text ("timing-bonus room", "the
+  clock room") was the spec.
 - **Sub-weapon variety** — the dagger is the only thrown steel; the axe is
   the foe's weapon, not yours. No double/triple heart shot, no boomerang
   cross, no stopwatch (the hourglass slows the hall; it does not freeze

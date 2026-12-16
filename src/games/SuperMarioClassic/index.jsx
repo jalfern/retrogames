@@ -831,6 +831,20 @@ const SuperMarioGame = () => {
         const BUSH_LOBES = [[8, 2, 8], [24, 5, 10], [40, 2, 8]]
         const drawBush = (x, y) => drawLobes(x, y + 16, 48, BUSH_LOBES, C.bush, C.bushLight)
 
+        // Mid-ground depth layers (#7876 art pass): the sky was a single flat
+        // plane — one scroll plane between sky and foreground. Two layers give
+        // the frame depth in the shelf's own pixel language: a far hazy cloud
+        // band at 0.2x camera, then hill mounds pinned to world columns at 0.55x
+        // (the mid plane between the clouds' 0.4x and the ground's 1x), seated
+        // on the ground line. Own lobe shapes; greens from the existing palette
+        // (pipe-dark body, bush-green sunlit cap). Decor only, no gameplay change.
+        const HILL_LOBES_BIG = [[20, 8, 16], [56, 14, 26], [92, 9, 15]]
+        const HILL_LOBES_SMALL = [[12, 6, 11], [32, 9, 16], [50, 5, 9]]
+        const FAR_LOBES = [[6, 3, 5], [13, 4, 6], [20, 3, 4]]
+        // Mound chain, big/small alternating; the last column stays on screen
+        // until the camera has moved 107*16/0.55 px — past the level's right edge.
+        const HILLS = [[2, 0], [9, 1], [16, 0], [23, 1], [30, 0], [37, 1], [44, 0], [51, 1], [58, 0], [65, 1], [72, 0], [79, 1], [86, 0], [93, 1], [100, 0], [107, 1]]
+
         const drawFlag = () => {
             const fx = level.flagCol * TILE + 8
             ctx.fillStyle = '#d8d8d8'; ctx.fillRect(fx, 3 * TILE, 2, 10 * TILE)
@@ -1085,6 +1099,27 @@ const SuperMarioGame = () => {
                 // Sky drift: clouds parallax at ~0.4x the camera and wind slowly
                 // sideways, re-entering off the right edge — the world feels alive.
                 const span = VIEW_W + 64
+                // Mid-ground depth (rung 7, #7876 gap #1): parallax hill
+                // mounds at 0.55× and a far hazy cloud band at 0.2× sit
+                // between the static sky and the play plane, so the frame
+                // is never a single flat column of sky over one plane.
+                // Both skip the underground biome (its sky is black void).
+                if (level.bg !== 'under') {
+                    const fspan = VIEW_W + 56
+                    for (let i = 0; i < 12; i++) {
+                        const base = i * 41 - cam * 0.2 - tick * 0.02
+                        const sx = ((base % fspan) + fspan) % fspan - 28
+                        ctx.globalAlpha = 0.45
+                        drawLobes(sx, i % 2 ? 30 : 58, 26, FAR_LOBES, C.cloud)
+                        ctx.globalAlpha = 1
+                    }
+                    for (const [hc, tier] of HILLS) {
+                        const sx = hc * TILE - cam * 0.55
+                        const w = tier ? 58 : 112
+                        if (sx < -w || sx > VIEW_W) continue
+                        drawLobes(sx, 13 * TILE, w, tier ? HILL_LOBES_SMALL : HILL_LOBES_BIG, C.pipeDark, C.bush)
+                    }
+                }
                 for (const c of level.decor.clouds) {
                     const base = c * TILE - cam * 0.4 - tick * 0.05
                     const sx = ((base % span) + span) % span - 32

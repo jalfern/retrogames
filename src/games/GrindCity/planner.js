@@ -312,9 +312,18 @@ function botInner(st, bot) {
     }
 
     // manual timing: arm on landing, press in the grace window, hold, release.
-    // The classic gates (gseq===0 && seq<0) put the gap landing in cooldown, so
-    // the witness line never manuals; v2 opens the gates to show the manual chip.
-    const gate = (bot.v === 2 || bot.v === 11) ? bot.cool === 0 : bot.cool === 0 && bot.gseq === 0 && bot.seq < 0
+    // #7800 momentum re-ground — the gate now SAYS who arms. The old blanket
+    // branch (cool===0 && gseq===0 && seq<0 for every loop) was load-bearing
+    // in exactly two places: v5's SPOT sentence (grind → land → MANUAL is
+    // the sim's own payout condition, sim.js spot:line — v5 keeps those
+    // conditions byte-exact, measured identical to the old feed) and luck
+    // everywhere else. The luck was the bug: the faster pipe pass landed the
+    // witness after the gap cooldown expired and it manuals at t420 — a
+    // 35-tick stall down to 1.9 m/s on the flagship line, against the whole
+    // point of the slice. The showcases (v2, v11) arm on cool===0 alone;
+    // v5 arms on its sentence conditions; NOBODY else does — the witness
+    // (and every other loop) never manuals (slice-13/130/131 honesty).
+    const gate = bot.v === 2 || bot.v === 11 ? bot.cool === 0 : bot.v === 5 ? bot.cool === 0 && bot.gseq === 0 && bot.seq < 0 : false
     if (bot.wasAir && !st.air && bot.m === 0 && gate) bot.m = 90
     bot.wasAir = st.air
     if (bot.m > 0) {
