@@ -123,6 +123,9 @@ if (MUT) {
         // the soap bubbles return (#4569) — the droplet cluster empties, the
         // sprite is one soft disk again, and the pool inflates to balloon size.
         lobesgone: { file: 'src/games/TidalRush/art.js', from: 'for (let i = 0; i < 6; i++) {\n        const a = rnd() * Math.PI * 2', to: 'for (let i = 0; i < 0; i++) {\n        const a = rnd() * Math.PI * 2', note: '#4569 droplet lobes never bake — the sprite is a soft balloon again' },
+        // #6168 scout 2026-12-16: the column opens back into a ring — the
+        // star stickers return to the water.
+        sprayring: { file: 'src/games/TidalRush/art.js', from: 'const x = 32 + Math.cos(a) * (2.0 + d * 0.06)', to: 'const x = 32 + Math.cos(a) * d', note: 'the droplet column opens back into a ring — star stickers return' },
         balloonsize: { file: 'src/games/TidalRush/art.js', from: 'size: 0.30, transparent: true, opacity: 0.9', to: 'size: 0.42, transparent: true, opacity: 0.9', note: '#4569 pool size inflated back — near-camera orbs cover the shot' },
         // #5558: rain drops rasterise as square sprites again — the map comes
         // off and each point is an axis-aligned white square once more.
@@ -136,7 +139,13 @@ if (MUT) {
         chopflat: { file: 'src/games/TidalRush/art.js', from: 'n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);', to: 'n = normalize(n);', note: 'ripple chop gone — the sea reads flat again at play distance' },
         // #6016 art pass: the whitecap streaks die — mid-field foam falls back
         // to the tallest summits only.
-        capoff: { file: 'src/games/TidalRush/art.js', from: 'float cap = smoothstep(0.55, 0.90, rH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);', to: 'float cap = 0.0;', note: 'whitecap streaks gone — foam returns to crest summits only' },
+        capoff: { file: 'src/games/TidalRush/art.js', from: 'float cap = smoothstep(0.60, 0.88, sH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);', to: 'float cap = 0.0;', note: 'whitecap streaks gone — foam returns to crest summits only' },
+        // #6168 scout 2026-12-16: the wind-stretch dies — the interference
+        // hotspots collapse back into isolated star stickers on the water.
+        capblob: { file: 'src/games/TidalRush/art.js', from: 'vec2 sp = vec2(dot(rp, wd) * 0.22, dot(rp, vec2(-wd.y, wd.x)) * 1.5);', to: 'vec2 sp = rp;', note: 'whitecap stretch gone — streaks collapse back into star stickers' },
+        // #6168 scout 2026-12-16: the storm slope term sheets the bay again —
+        // every tilted face foams half-white and the sea reads as an ice field.
+        stormsheet: { file: 'src/games/TidalRush/art.js', from: 'face * (0.22 + uStorm * 0.08)', to: 'face * (0.22 + uStorm * 0.28)', note: 'storm slope foam sheets the sea back into an ice field' },
         // the flat 360 lands in silence again (#3218) — no whoosh-in.
         trickdry: { file: 'src/games/TidalRush/index.jsx', from: "trick: () => { audioController.playSweep(1250, 240, 0.2, 'triangle', 0.06);", to: 'trick: () => {', note: 'flat-360 landing loses its whoosh-in' },
         // hull 0 is fed the local analog pad instead of its wire bytes (#3220) —
@@ -1775,7 +1784,12 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // swell faces. Pure render cue — the ridden table is untouched, so the sim
     // must never hear of it.
     ok('the sea wears chop: ripple gradient tilts the fragment normal', artJs.includes('n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);') && artJs.includes('float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0)'))
-    ok('whitecap streaks ride rising swell faces', artJs.includes('float cap = smoothstep(0.55, 0.90, rH)') && artJs.includes('foam = clamp(foam + cap, 0.0, 1.0);'))
+    ok('whitecap streaks ride rising swell faces', artJs.includes('float cap = smoothstep(0.60, 0.88, sH)') && artJs.includes('foam = clamp(foam + cap, 0.0, 1.0);'))
+    // #6168 scout 2026-12-16: the two laws the new recipe stands on — the
+    // wind-stretch that keeps streaks streaks, and the slope term that keeps
+    // the storm sea water instead of sheeting it into an ice field.
+    ok('whitecaps are wind-stretched streaks, not star stickers', artJs.includes('vec2 sp = vec2(dot(rp, wd) * 0.22, dot(rp, vec2(-wd.y, wd.x)) * 1.5);'))
+    ok('the storm sea stays water — slope foam barely grows with weather', artJs.includes('face * (0.22 + uStorm * 0.08)'))
     ok('chop is render-only — the sim still rides the table', !/ripK|rgrad|whitecap/i.test(simJs))
     // the flat 360 lands with air in it: sfx.trick carries a whoosh sweep.
     ok('the flat-360 landing carries a whoosh-in', /trick: \(\) => \{ audioController\.playSweep\(/.test(jsx2))
@@ -2484,17 +2498,20 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
 
 // #4569 — droplet spray: one soft radial disk balloons into soap bubbles at
 // chase-cam distance. The sprite must be a granular cluster: ≥5 seeded lobes
-// hanging OFF-centre inside the 64px sprite, baked from a fixed seed (zero
-// Math.random — reproducible shots), and the pool size must stay small enough
-// that the nearest particle never covers the shot.
+// inside the 64px sprite, baked from a fixed seed (zero Math.random —
+// reproducible shots), and the pool size must stay small enough that the
+// nearest particle never covers the shot. #6168 scout 2026-12-16 — the cluster
+// is a COLUMN: lobes stacked down the stream axis, narrow across it. A ring of
+// lobes (the #4569 bake) read at chase-cam size as white star stickers stuck
+// on the water, worn by every hull across the bay.
 {
     const artJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/art.js'), 'utf8')
     const { SPRAY_LOBES } = await import('../src/games/TidalRush/art.js')
-    ok('#4569 spray is a granular cluster: ≥5 lobes, off-centre, inside the sprite',
+    ok('#4569 spray is a granular column: ≥5 lobes stacked down-stream, inside the sprite',
         SPRAY_LOBES.length >= 5 && SPRAY_LOBES.every((l) => {
-            const d = Math.hypot(l.x - 32, l.y - 32)
-            return d > 10 && d + l.r <= 32 && l.r >= 3 && l.a > 0.3
-        }))
+            const dy = Math.abs(l.y - 32)
+            return Math.abs(l.x - 32) <= 4 && dy + l.r <= 31 && l.r >= 3 && l.a > 0.3
+        }) && Math.max(...SPRAY_LOBES.map((l) => l.y)) - Math.min(...SPRAY_LOBES.map((l) => l.y)) >= 20)
     // determinism the honest way: replay the documented mulberry32 seed and the
     // table must match byte-for-byte — reseed the bake and this trips.
     ok('#4569 the droplet bake rides the fixed seed (replayed here, reproducible)',
@@ -2512,7 +2529,10 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
                 for (let i = 0; i < 6; i++) {
                     const a = rnd() * Math.PI * 2
                     const d = 12 + rnd() * 14
-                    out.push({ x: 32 + Math.cos(a) * d, y: 32 + Math.sin(a) * d, r: Math.min(4 + rnd() * 7, 31 - d), a: 0.5 + rnd() * 0.35 })
+                    const y = 32 + (i - 2.5) * (6.5 + d * 0.10)
+                    const x = 32 + Math.cos(a) * (2.0 + d * 0.06)
+                    const r = Math.min(4.5 + rnd() * 6, 31 - Math.abs(y - 32))
+                    out.push({ x, y, r, a: 0.5 + rnd() * 0.35 })
                 }
                 return out
             }
