@@ -93,18 +93,22 @@ export function drawSky(ctx, cityIndex, t, stars, clouds) {
         ctx.fillRect(sx - sr, y, sr * 2, 2 + i * 2.2)
     }
     ctx.restore()
-    // Lit clouds (#6891): every lobe gets a vertical gradient — dark crown on
-    // top, warm underside toward the sun's hue — instead of one flat
-    // silhouette fill. Strength falls off with distance from the sun disc, so
-    // near the sun the banks glow from below and far away they stay shadow.
+    // Lit clouds (#6891, retinted for #8190): every lobe gets a vertical
+    // gradient — a translucent sky-violet crown over a warm underside — and
+    // the bank stays sheer enough that the dusk gradient reads through it.
+    // The warm side mixes the sun's hue toward the city haze and dims with
+    // distance from the sun disc, so far banks are haze-shadow, not mud.
     const sn = parseInt(P.sun[1].slice(1), 16)
+    const hn = parseInt(P.haze.slice(1), 16)
+    const cn = parseInt(P.sky[0].slice(1), 16)
     for (const c of clouds) {
         const cx = ((c.x * W + t * c.sp) % (W + 500)) - 250
         const cy = c.y * H * 0.7
-        const lit = Math.max(0.15, Math.min(1, 1 - Math.abs(cx - sx) / (W * 0.85)))
-        const wr = Math.round(18 + (((sn >> 16) & 255) - 18) * lit * 0.6)
-        const wg = Math.round(10 + (((sn >> 8) & 255) - 10) * lit * 0.6)
-        const wb = Math.round(28 + ((sn & 255) - 28) * lit * 0.6)
+        const lit = Math.max(0.2, Math.min(1, 1 - Math.abs(cx - sx) / (W * 0.85)))
+        const warm = 0.35 + 0.65 * lit
+        const wr = Math.round(((sn >> 16) & 255) * warm + ((hn >> 16) & 255) * (1 - warm))
+        const wg = Math.round(((sn >> 8) & 255) * warm + ((hn >> 8) & 255) * (1 - warm))
+        const wb = Math.round((sn & 255) * warm + (hn & 255) * (1 - warm))
         const lobes = [
             [cx, cy, c.s, c.s * 0.26],
             [cx - c.s * 0.55, cy + c.s * 0.12, c.s * 0.5, c.s * 0.18],
@@ -112,8 +116,8 @@ export function drawSky(ctx, cityIndex, t, stars, clouds) {
         ]
         for (const [lx, ly, rx, ry] of lobes) {
             const lg = ctx.createLinearGradient(0, ly - ry, 0, ly + ry * 1.2)
-            lg.addColorStop(0, `rgba(18,10,28,${Math.min(0.92, c.a + 0.28)})`)
-            lg.addColorStop(1, `rgba(${wr},${wg},${wb},${c.a + 0.14})`)
+            lg.addColorStop(0, `rgba(${(cn >> 16) & 255},${(cn >> 8) & 255},${cn & 255},${c.a * 0.8})`)
+            lg.addColorStop(1, `rgba(${wr},${wg},${wb},${c.a + 0.12})`)
             ctx.fillStyle = lg
             ctx.beginPath(); ctx.ellipse(lx, ly, rx, ry, 0, 0, 6.28); ctx.fill()
         }
