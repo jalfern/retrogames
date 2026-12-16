@@ -200,6 +200,19 @@ npm run cometcheck -- --mutate # mutates the checkpoint gate AND the #518 slopeK
                               #       term, demands RED both times (elevation audits:
                               #       relief >=25px, h=0 datum, seam continuity, grade cap,
                               #       downhill-outruns-uphill speed proof)
+npm run cometcheck -- --mutate-mapdock
+                              # #7913: folds the minimap dock back to the row top
+                              #       (the WATCH pill covers the map's top arc again),
+                              #       demands RED from the dock-law pin + the browser
+                              #       clearance gates. The browser half needs a dev
+                              #       server (delivery-proven: the served module must
+                              #       carry the mutation); the node pin dies either way
+npm run cometcheck            # (+3 #7913 node pins: the dock law, the contract rect,
+                              #       the scale-spent dock — plus, when a dev server
+                              #       answers, 2 browser clearance gates: the live
+                              #       WATCH pill DOM rect vs the live minimap rect,
+                              #       desktop + portrait. CI's node lane never sees
+                              #       the browser half — it skips with no server)
 npm run lint:comet            # eslint gate for the game + harness
 node scripts/comet-retighten.mjs  # re-derive the #1669 pulls (deterministic hill-climb;
                               #       output must stay == the appended TIGHTEN blocks;
@@ -571,3 +584,23 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   before the tyres do. Gated in cometcheck. — **CLOSED by #706** (merge
   `d393eef`; this bullet described the shipped work and lacked the marker,
   #961 pattern — marker added by #2488).
+- **CLOSED by #7913 (the GP twin of #7910):** the minimap kept its top arc
+  off the WATCH pill. The pill is docked chrome — 4.75rem (76px) top + the
+  44px button (#1656) + the 8px gap the toast keeps over it (#1653) = the map
+  must clear y128+sat on every race frame — and GP's minimap drew at the
+  canvas top (source y=2) under the 78px chrome band (#4404): on every phone
+  frame the pill sat on the map's top arc and its rival dots (repro, 390x844:
+  39px of a 76px map, 80px wide — more than half the map; on desktop windows
+  under the rail threshold the canvas fills the width and collides the same
+  way). The fix spends the dock through the canvas scale —
+  `y = max(2, ceil((PILL_DOCK + 2) / sc))` source px, `PILL_DOCK = 50`
+  (78 chrome + 50 >= 76 + 44 + 8), +2 source px of rounding floor — so the
+  map top lands at >= 128px+sat on every shape (measured: desktop 133px,
+  portrait 131px vs pill bottom 120px) and stays inside the sky band; a flat
+  50px source dock would have pushed the map onto the road at desktop scale.
+  The drawn rect IS the contract rect (`__cometTest.hud().mini` — one
+  geometry; cometplay's cyan census reads it instead of re-deriving the
+  rect). The shared pill stays untouched. Gates: cometcheck's 3 node pins +
+  2 browser clearance gates (desktop + portrait, skipped with no dev server)
+  + `--mutate-mapdock` (folds the dock back, demands RED, delivery-proven
+  against the dev server's served module).
