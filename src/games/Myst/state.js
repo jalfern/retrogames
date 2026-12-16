@@ -64,6 +64,7 @@ export function freshState(seed) {
     // has set into the tower's wall. MYST's own slot is not here: it never left.
     gearsSeated: {},
     safeDial: '000',
+    markerDial: 0,
     sphereDial: [-1, -1, -1, -1],
     starDial: [0, 0, 0, 0],
     wheel: 0,
@@ -196,8 +197,23 @@ export function dispatch(st, a) {
       break
     }
     case 'closePanel': s.panelOpen = null; s.bookOpen = null; ev.push('page'); break
+    // #7937 — the setter-lever: the island's count commits only on the throw,
+    // so the panel cannot be brute-forced one dial-click at a time.
+    case 'markersSet': {
+      if (has(s, 'markerSolved')) { s.message = 'The count is already kept — the panel\u2019s seam holds its warm light.'; ev.push('look'); break }
+      if (s.markerDial === s.codes.markers.length) {
+        s.flags.markerSolved = true; s.panelOpen = null
+        s.message = 'The lever throws, the dial holds — and the stone answers. Words arrive whole, the way a letter read aloud: "So the markers yet keep their count. Stranger \u2014 I am Atrus; this island is my book of Myst, and it was never meant to keep you out. Come inland, to the tree that does not belong among the stones \u2014 it knows what the tower keeps. \u2014 A."'
+        ev.push('atrusFirst')
+      } else {
+        s.message = 'The setter-lever throws — and the panel stays dark. The count is not so.'
+        ev.push('blocked')
+      }
+      break
+    }
     case 'dial': {
       const i = a.i
+      if (a.pad === 'markers') { s.markerDial = a.v != null ? ((a.v % 10) + 10) % 10 : (s.markerDial + 1) % 10; ev.push('dial') }
       if (a.pad === 'safe') { const d = s.safeDial.split(''); d[i] = String(a.v != null ? ((a.v % 10) + 10) % 10 : (Number(d[i]) + (a.step || 1)) % 10); s.safeDial = d.join(''); ev.push('dial'); if (s.safeDial === s.codes.safe && !has(s, 'safeOpen')) { s.flags.safeOpen = true; s.panelOpen = null; s.message = 'The safe swings open. Inside: a book bound in blue, and cold sea-light leaking from its pages.'; ev.push('safeOpen', 'link:stoneship'); s.flags.link_stoneship = true } }
       if (a.pad === 'sphere') { const vv = a.v != null ? a.v : a.step; s.sphereDial[i] = vv != null ? ((vv % 4) + 4) % 4 : ((s.sphereDial[i] + 1) % 4); ev.push('dial'); if (s.sphereDial.every((v, j) => v === s.codes.sphere[j]) && !has(s, 'sphereSolved')) { s.flags.sphereSolved = true; s.panelOpen = null; s.message = 'The tones stack in perfect order — the sphere hums, and its stone lid grinds open.'; ev.push('sphereSolved') } }
       if (a.pad === 'star') { const vv = a.v != null ? a.v : a.step; s.starDial[i] = vv != null ? Math.max(1, Math.min(4, vv)) : (s.starDial[i] % 4) + 1; ev.push('dial'); if (s.starDial.every((v, j) => v === s.codes.star[j]) && !has(s, 'starPanel')) { s.flags.starPanel = true; s.flags.link_channelwood = true; s.panelOpen = null; s.message = 'The symbols match the dome. Deep in the rock, something heavy slides free.'; ev.push('starSolved', 'link:channelwood') } }
@@ -310,6 +326,24 @@ function act(s, spot, ev) {
       break
     }
     case 'shelfNote': s.message = `A note in Atrus's hand: "The lock takes three numbers — ${safeWords(s.codes.safe)}. I am sorry, my sons."`; ev.push('look'); break
+    // #7937 — the island's opening mechanism: the shore's marker steles and
+    // the dock forechamber's count panel. Examining a stele sets no flag —
+    // the count lives in this save's codes, and the panel asks for it.
+    case 'markerStele': {
+      const stands = s.codes.markers.includes(spot.marker)
+      s.message = stands
+        ? 'A marker of grey stone, standing set against the dusk. The star carved on its face holds a faint light, the way the pier lantern does.'
+        : 'A marker lying slack in the shingle, half-swallowed by the sand. The star carved on its face is dark.'
+      ev.push('look')
+      break
+    }
+    case 'forePanel': {
+      if (has(s, 'markerSolved')) { s.message = 'The forechamber panel is finished — its seam holds a warm light now, the way a letter holds its reader.'; ev.push('look'); break }
+      s.panelOpen = 'markers'
+      s.message = 'The forechamber panel: a dial and a setter-lever under an inscription worn by an older hand. The island asks its question in stone — how many markers stand about the shore?'
+      ev.push('panel')
+      break
+    }
     case 'pedestal': {
       if (has(s, 'whitePage')) { s.ending = 'atrus'; s.message = 'The white page seats itself. The air folds — ATRUS steps onto the dock of Myst at dawn, and the island finally exhales.'; ev.push('endGood') }
       else { s.message = 'An empty slot on the pedestal, sized for a single white page.'; ev.push('look') }
@@ -586,6 +620,18 @@ export function solveScript(codes) {
   if (!codes) throw new Error('solveScript needs the save codes (state.codes)')
   const S = (t, extra = {}) => ({ t, ...extra })
   return [
+    // #7937 — the island's opening mechanism: walk the shore, examine the seven
+    // markers, count the ones that stand, set the count on the forechamber
+    // panel — Atrus's first message — then the proven route as it was.
+    S('click', { id: 'marker0' }), S('click', { id: 'marker1' }),
+    S('move', { id: 'dockBeach' }),
+    S('click', { id: 'marker2' }), S('click', { id: 'marker3' }),
+    S('move', { id: 'toBoat' }),
+    S('click', { id: 'marker4' }), S('click', { id: 'marker5' }), S('click', { id: 'marker6' }),
+    S('move', { id: 'backPath' }), S('move', { id: 'backDock' }),
+    S('click', { id: 'forePanel' }),
+    S('dial', { pad: 'markers', i: 0, v: codes.markers.length }),
+    S('markersSet'),
     S('move', { id: 'dockBeach' }), S('move', { id: 'toLanding' }),
     S('click', { id: 'palmIllusion' }), S('move', { id: 'toStairs' }),
     S('move', { id: 'towerDoor' }), S('move', { id: 'towerClimb' }),
@@ -669,7 +715,7 @@ export function runSolver(start = freshState()) {
 // proven line — the honest answer there is "no guide yet", never a fake demo.
 export function watchResume(st) {
   if (st.ending || st.pending) return null
-  const KEYS = ['seed', 'codes', 'node', 'flags', 'pages', 'placed', 'gearsSeated', 'safeDial',
+  const KEYS = ['seed', 'codes', 'node', 'flags', 'pages', 'placed', 'gearsSeated', 'safeDial', 'markerDial',
     'sphereDial', 'starDial', 'wheel', 'wheelDial', 'switches', 'selStone', 'selChair',
     'ending', 'pending', 'bookOpen', 'panelOpen']
   const canon = (s) => JSON.stringify(KEYS.map((k) => s[k]))
