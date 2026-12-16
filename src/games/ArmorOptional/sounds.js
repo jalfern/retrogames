@@ -124,6 +124,26 @@ export const SFX = {
         { k: 'sweep', f0: 880, f1: 220, d: 0.16, w: 'sawtooth', v: 0.16 },
         { k: 'fnoise', d: 0.07, v: 0.12, freq: 2400 },
     ],
+    // slice 18: the husk's voices — struck IRON, not stone. The keeper's
+    // chip is masonry; the suit's bite is a hollow plate ring (a fifth
+    // above, thin — nothing inside to absorb it), the charge is a grinding
+    // sweep under the dust, and the fall is iron hitting iron one last
+    // time: the heaviest register on the rampart, and the only colossus
+    // whose fall carries no fire.
+    huskhit: [
+        { k: 'noise', d: 0.04, v: 0.14 },
+        { k: 'tone', f: 247, d: 0.07, w: 'square', v: 0.13 },
+        { k: 'tone', f: 370, d: 0.05, w: 'square', v: 0.07, delay: 0.01 },
+    ],
+    huskcharge: [
+        { k: 'sweep', f0: 60, f1: 150, d: 0.22, w: 'sawtooth', v: 0.2 },
+        { k: 'noise', d: 0.12, v: 0.16 },
+    ],
+    huskdown: [
+        { k: 'noise', d: 0.3, v: 0.34 },
+        { k: 'sweep', f0: 200, f1: 36, d: 0.4, w: 'sawtooth', v: 0.26 },
+        { k: 'tone', f: 74, d: 0.26, w: 'square', v: 0.18, delay: 0.08 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)
