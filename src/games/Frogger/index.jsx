@@ -656,10 +656,22 @@ const FroggerGame = () => {
                 const riverY = y - CELL / 2
                 band(riverY, CELL, r % 2 ? '#12406e' : '#103758', 1.22, 0.78)
                 grain(riverY, CELL, 23 + r * 7)
-                ctx.fillStyle = 'rgba(160,215,255,0.09)'
-                // shimmer drifts with the row's current (#6142) — read-only off tickN
-                const off = ((gs.tickN * (r % 2 ? 0.18 : -0.14)) % 16 + 16) % 16
-                for (let i = 0; i < COLS; i++) ctx.fillRect((i * CELL + Math.floor(off)) % (W + 10) - 10, y - 4 + (i % 3) * 6, 9, 1)
+                // #8163 art pass — the river reads as water, not blue paint:
+                // two ripple lines per lane, each a broken dash pattern from
+                // hash2, drifting with the row's current (#6142) — read-only
+                // off tickN. Fixed constants only, so frames stay repeatable
+                // and the checks' pins (rails/dashes) are untouched.
+                for (let line = 0; line < 2; line++) {
+                    const ry = y - 5 + line * 9
+                    const off = ((gs.tickN * (r % 2 ? 0.18 : -0.14) * (line ? 0.6 : 1)) % 26 + 26) % 26
+                    ctx.fillStyle = line ? 'rgba(160,215,255,0.10)' : 'rgba(160,215,255,0.16)'
+                    for (let x = 0; x < 22; x++) {
+                        const seg = hash2(x + line * 31, r * 13 + line)
+                        if (seg % 3 === 0) continue
+                        const len = 5 + (seg % 5)
+                        ctx.fillRect(((x * 13 + off) % (W + 26)) - 13, ry + ((seg >> 3) % 3) - 1, len, 1)
+                    }
+                }
             }
             gs.riverLanes.forEach((lane, i) => {
                 const y = rowMid(RIVER_TOP + i)
