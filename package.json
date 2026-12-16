@@ -450,6 +450,7 @@
     "lint:civ": "eslint src/games/CivilizationV src/components src/utils src/config src/main.jsx scripts/civcheck.mjs scripts/civplay.mjs scripts/civclock.mjs scripts/lib",
     "popcheck": "node scripts/popcheck.mjs",
     "popexcheck": "node scripts/popexcheck.mjs",
+    "popexdressingcheck": "node scripts/popexdressingcheck.mjs",
     "popexplay": "node scripts/popexplay.mjs",
     "civcheck": "node scripts/civcheck.mjs",
     "civplay": "node scripts/civplay.mjs",

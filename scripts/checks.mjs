@@ -481,6 +481,9 @@ export const MANUAL_CHECKS = [
   "scripts/physicswalkcheck.mjs",
   "scripts/pickcheck.mjs",
   "scripts/plantcheck.mjs",
+  // #8212: PRINCE OF PERSIA EX — the throne room's dressing law (Node-only,
+  // recording stub ctx); advisory from the lane: npm run popexdressingcheck.
+  "scripts/popexdressingcheck.mjs",
   "scripts/pwacheck.mjs",
   "scripts/reefcheck.mjs",
   // #1711: consent + session-store gate; pure Node with a loopback stub store,
