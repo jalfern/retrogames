@@ -267,7 +267,7 @@ const GardenGuardGame = () => {
             drawBackground(ctx, g.sec)
             drawLawn(ctx, g)
             drawCottage(ctx)
-            for (let r = 0; r < ROWS; r++) drawMower(ctx, r, g.mowerRun[r], g.mowers[r])
+            for (let r = 0; r < ROWS; r++) drawMower(ctx, r, g.mowerRun[r], g.mowers[r], g.sec)
             const t = g.sec
             // plants back-to-front by row
             const sorted = [...g.plants].sort((a, b) => a.r - b.r)
@@ -324,7 +324,7 @@ const GardenGuardGame = () => {
             drawCottage(ctx)
             // #2336 gap 2: pass the real mower run (was hardwired 0 — the
             // scarecrow sweep never actually painted on the marquee).
-            for (let r = 0; r < ROWS; r++) drawMower(ctx, r, demoG.mowerRun[r], demoG.mowers[r])
+            for (let r = 0; r < ROWS; r++) drawMower(ctx, r, demoG.mowerRun[r], demoG.mowers[r], demoG.sec)
             for (const p of demoG.plants) drawPlant(ctx, p, demoG.sec)
             for (const e of [...demoG.enemies].sort((a, b) => a.x - b.x)) drawEnemy(ctx, e, demoG.sec)
             for (const pr of demoG.projs) drawProj(ctx, pr)
