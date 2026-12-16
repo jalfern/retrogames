@@ -184,24 +184,30 @@ export const EAST_LOOK = {
     parkKey: 'east-district',          // the stage field slice 1 sets to bind
     // steel zenith → sea-smoke → grey-green haze band → sodium-dust horizon:
     // the plaza's clean blue-and-sand ladder, curdled by marine layer
+    // #7851 reject rework: the haze was a whisper — the pair leg read the
+    // district "same" as the plaza at sheet scale. Pushed one clear step
+    // harder on every channel (deeper zenith, denser cold fog, flatter IBL)
+    // so the sameness test passes at a glance; still the same ladder, curdled.
     sky: [
-        [0, '#3a5a78'],
-        [0.45, '#7d95a8'],
-        [0.75, '#b8c2c4'],
-        [1, '#d8c9a8'],
+        [0, '#2c4a66'],
+        [0.45, '#68849a'],
+        [0.75, '#a4b2b2'],
+        [1, '#c9bc9e'],
     ],
-    sunSkyCol: '#e9d8a8',              // the disc, dimmed through the haze
-    glowTint: 0xc9b78c,                // the glow plane's material tint (plaza: white)
-    fog: { color: 0xbcc8ca, near: 42, far: 165 },   // pulled in, colder
-    envIntensity: 0.34,                // overcast: a flatter IBL than the plaza's 0.5
-    sunTint: 0xd9c69a, sunIntensity: 2.3,           // sodium through marine haze
-    hemiSky: 0xa8bcc8, hemiGround: 0x6f6a5c, hemiIntensity: 1.1,
+    sunSkyCol: '#e4d2a0',              // the disc, dimmed through the haze
+    glowTint: 0xbfa97c,                // the glow plane's material tint (plaza: white)
+    fog: { color: 0xa9bcc0, near: 34, far: 140 },   // pulled in harder, colder
+    envIntensity: 0.3,                 // overcast: a flatter IBL than the plaza's 0.5
+    sunTint: 0xd3bf92, sunIntensity: 2.0,           // sodium through marine haze
+    hemiSky: 0x93aab8, hemiGround: 0x5d6258, hemiIntensity: 1.0,
     // the district footprint (x 56–104, z −48..48 — east of the ring road)
     footprint: { x0: 56, x1: 104, z0: -48, z1: 48 },
-    // poured-marine concrete: cool grey-green where the plaza is sun-baked warm
-    concrete: { r: 0.80, g: 0.81, b: 0.79 },
+    // poured-marine concrete: cool grey-green where the plaza is sun-baked warm.
+    // #7851 reject rework: one clear step cooler AND darker — at sheet scale
+    // the old 0.80/0.81/0.79 read as the plaza's own grey.
+    concrete: { r: 0.64, g: 0.70, b: 0.68 },
     // the drained canal trench reads damp and dark
-    canal: { z0: -3.5, z1: -0.5, darken: 0.72 },
+    canal: { z0: -3.5, z1: -0.5, darken: 0.6 },
     // the loading-dock aprons read oil-stained
-    docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.86 },
+    docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.78 },
 }
