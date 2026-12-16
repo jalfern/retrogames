@@ -1,77 +1,79 @@
-# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
+# STATE — lane b (M3 Studio 2), 2026-12-16 session
 
-One ship, as the ladder asks: **MYST's marker switches (#7937)** — the
-flagship rung-6 item `idle-kick` answered `KICK Myst 0` for. Merged as
-`49aa274` via PR #7940; production confirmed live (the Myst chunk on
-www.jalfern.com carries `atrusFirst` / `markerStele`).
+One claimed item, shipped: **#6168 TIDAL RUSH SCOUTING SESSION** — the
+scout ran (19 frames + telemetry, desktop and 390×844 phone legs, zero
+pageerrors), the top player-visible gap was built the same session and
+merged: **PR #7949** (tip `b28ec68` on main), live at
+https://jalfern.com/retrogames/tidal-rush (prod bundle verified — the
+wind-stretched whitecap term ships in `assets/TidalRush-PRnYY2th.js`).
+A harness-only follow-up fixed `scripts/tidaldrive.mjs` (stale since
+#7780: contract `reset()` holds the loop lock; the script never called
+`release()`, so its handflip pin could never pass) — PR 7960, no game
+code. #6168 stays OPEN (multi-stage scout issue); `building` label is
+off.
 
-DEPTH: lane=c work=#7937 peak=217039 compactions=1
+DEPTH: lane=b work=#6168 peak=82556 compactions=4
 
-## Shipped this session
+## What changed (playable: TIDAL RUSH's sea reads like water now)
 
-**MYST: the island's opening mechanism — the marker switches (#7937)** via
-PR #7940, branch `forge/myst-marker-switches` (worktree removed by the
-merge cleanup; issue auto-closed by `Closes #7937`, labels corrected to
-`shipped`).
+**The foam recipe (render-only, `src/games/TidalRush/art.js`):**
 
-- Seven steles stand about the shore views (dock×2, cliff path×2, beach×3);
-  each save's seed stamps 3–6 of them standing (`codes.markers`, the #1005
-  law). Examining a stele is pure message — standing holds light, felled
-  lies slack — and sets no flags, so off-route play never breaks a
-  watchResume junction.
-- The dock forechamber panel asks the count; the setter-lever's throw
-  refuses a wrong count (no brute-force one dial-click at a time). The true
-  count earns `markerSolved` and Atrus's first message — written words read
-  aloud, because the 1993 game has no voice acting (noted in the design
-  comment on #7937) — with the new `atrusFirst` soundplan motif.
-- `solveScript` opens with the shore-walk beat so WATCH/attract/harness ride
-  it; `markerDial` is a watchResume KEYS entry; DEV hook
-  `__mystTest.markers()` → `{ dial, standing, solved, panel }`.
-- Proof: `mystcheck` 1073/0 with 23 new pins, mutation-proven (dropping
-  `'markerDial'` from KEYS → 1072/1); eslint clean; lint:mario/fps/ai 0;
-  build green. Browser shots: solved message whole on the dock, panel UI,
-  lit beach stele.
-- Increments checkpointed on the issue: `fc0088b` (logic), `a784f4a`
-  (scene/UI/sound), `7f432c3` (pins + README).
+- Whitecaps are wind-stretched STREAKS now. The old `cap` term summed
+  three ripple octaves at true wavelength and thresholded the
+  interference — isolated maxima, so the sunny bay wore white star
+  stickers over the whole water. The new term samples the same octaves
+  in a wind-stretched frame (0.22× along WAVES[0], 1.5× across): every
+  hotspot stretches ~7:1 down the wind into a crest line.
+- The storm no longer SHEETS the bay. The old gate dropped to 0.50 in
+  weather and the slope term rose to 0.50 — every tilted face foamed
+  half-white and STORM BAY read as a white ice field at race speed.
+  Crests still read white (the next kicker must be visible); the sea
+  body keeps its slate between them.
+- Spray is a droplet column, not a ring of blobs: `SPRAY_LOBES` bake,
+  core 26→15. The wake reads as spray streaming off the hull at phone
+  resolution.
 
-## Filed / corrected this session
+**Proof:** tidalcheck 662/662 (baseline 660→662 with the recipe; new
+mutants `capblob` / `stormsheet` / `sprayring` each proven red on a
+clean tree, plus positive pins). eslint clean, lint:mario/fps/ai 0
+errors, `npm run build` ✓. A/B frames in the session temp dir
+(`before/after` — star stickers gone, storm troughs dark, phone wake
+reads as spray).
 
-- **#7943 `QA — MYST: polish pass`** (feedback + building-qa): steles read
-  at look-around angles rather than every default aim; dock steles read
-  weakly at pier scale; the solved panel's warm seam is unverified at
-  portrait. The QA ladder's next MYST job.
-- #7937 correction comment: stele distribution is dock×2 + forechamber,
-  cliff×2, beach×3 (the first checkpoint note miscounted the dock).
+## The scout record
 
-## Folded from mid-session wraps
+- `src/games/TidalRush/README.md` — new 2026-12-16 Honest-gaps section
+  appended: bullets 1–2 CLOSED (the foam recipe above), the
+  choke-alarm mislabel bullet ("WRONG SIDE — CHOKED" fires for every
+  choke cause) STANDS as the next gap. Note: `parseGaps` stops at the
+  first `## Honest gaps` heading, so the new section is hidden from the
+  picker by design — the choke bullet is reachable only by reading the
+  README.
+- `scripts/scout-log.json` — TidalRush key updated (last
+  2026-12-16T04:15:00Z, found 3).
 
-- Lane d (#7942): COMET DRIFT HD's off-road drift lesson ships.
-- Lane a (#7946): WHIP & CANDLE's cross ships, live-verified; **#7904 stays
-  open** — stage 3 (the stopwatch) needs its design answer before building,
-  do not invent the law. Lane a's next swing; no open questions at either
+## Handoff notes
+
+- **#6168 is multi-stage and stays open.** Stage 1 (this scout + top
+  gap) is done and live. Next stage: the choke-alarm mislabel (a real
+  bug — the alarm names the wrong side for at least some choke causes)
+  or re-run the picker for a fresh TIDAL RUSH gap. Claim = `building`
+  label + checkpoint comments; the shape is established in the issue.
+- The tidaldrive fix is the lane's ONE harness PR for the session (the
+  allowance); tidaldrive is manual-only (not in any workflow or
+  run-checks.mjs) — it went stale silently because nothing gates it.
+  Consider wiring it into a workflow in a future session, or leaving it
+  manual.
+- Dev port 5178 was this lane's; stopped with `scripts/devstop.sh` at
   wrap.
 
 ## Open questions
 
-None — no `waiting-jon` issues open at wrap; nothing folded from lane e's
-parked report (it carried none either).
+None — no `waiting-jon` issues filed this session.
 
-## Next for lane c
+## What's playable now
 
-Ladder as usual on resume: red-main owner first (#6192), then open
-`feedback` player bugs, then the queue via `node scripts/idle-kick.mjs`,
-then the oldest unheld bug. MYST's polish pass (#7943) belongs to the QA
-ladder, not to this lane's next swing.
-
-## Infra notes
-
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-myst-marker-switches`
-  served the build; removed by `forge-merge.sh` cleanup — resume in a fresh
-  worktree.
-- Dev port 5181's vite survived the session (the "port in use" on restart
-  was the original server serving fine — curl 200 before anything else);
-  `scripts/devstop.sh` at session end.
-- Shot gotcha: `shot.mjs --eval` is an expression context — wrap in an
-  IIFE, no top-level `return`. Production 308s to www.jalfern.com; follow
-  redirects when probing bundles, and remember game code lives in lazy
-  per-game chunks (`Myst-*.js`), not the entry bundle.
+TIDAL RUSH at https://jalfern.com/retrogames/tidal-rush — sunny bay
+whitecaps are wind-streaked foam lines (no star stickers), storm bay
+keeps dark troughs between white crests (no ice field), and the wake
+spray streams as droplets off the hull on both desktop and phone.
