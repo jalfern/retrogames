@@ -396,20 +396,20 @@ const cloudTex = (seed) => texFrom(256, 128, (x, w, h) => {
         const r = h * (stratus ? 0.3 : 0.24) * (0.45 + bell) * (0.75 + groundRand(i, seed + 5) * 0.5)
         const cy = base - r * (stratus ? 0.35 : 0.62)
         const g = x.createRadialGradient(cx, cy, r * 0.15, cx, cy, r)
-        g.addColorStop(0, 'rgba(255,255,255,0.95)')
-        g.addColorStop(0.62, 'rgba(247,250,255,0.6)')
-        g.addColorStop(1, 'rgba(247,250,255,0)')
+        g.addColorStop(0, 'rgba(255,244,228,0.95)')
+        g.addColorStop(0.62, 'rgba(250,236,214,0.6)')
+        g.addColorStop(1, 'rgba(250,236,214,0)')
         x.fillStyle = g
         x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill()
     }
     x.globalCompositeOperation = 'source-atop'
     let g = x.createLinearGradient(0, base - h * 0.34, 0, base)
-    g.addColorStop(0, 'rgba(96,110,132,0)')
-    g.addColorStop(1, 'rgba(96,110,132,0.5)')
+    g.addColorStop(0, 'rgba(104,84,104,0)')
+    g.addColorStop(1, 'rgba(104,84,104,0.5)')
     x.fillStyle = g; x.fillRect(0, 0, w, base)
     g = x.createLinearGradient(0, 0, 0, base - h * 0.3)
-    g.addColorStop(0, 'rgba(255,247,222,0.55)')
-    g.addColorStop(1, 'rgba(255,247,222,0)')
+    g.addColorStop(0, 'rgba(255,214,150,0.65)')
+    g.addColorStop(1, 'rgba(255,214,150,0)')
     x.fillStyle = g; x.fillRect(0, 0, w, base - h * 0.3)
     x.globalCompositeOperation = 'destination-out'
     const fade = (x0, x1) => {
@@ -435,21 +435,23 @@ const sparkTex = () => texFrom(32, 32, (x, w) => {
 // Canvas top = zenith, mid ≈ horizon band, bottom = haze below the deck.
 const skyTex = () => texFrom(4, 256, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0.00, '#2f5f9e')
-    g.addColorStop(0.42, '#6f9fd0')
-    g.addColorStop(0.50, '#cfe3ec')
-    g.addColorStop(0.55, '#e7e6ce')
-    g.addColorStop(1.00, '#7f8a6a')
+    g.addColorStop(0.00, '#20386b')
+    g.addColorStop(0.25, '#4a6b9b')
+    g.addColorStop(0.38, '#7d8ba6')
+    g.addColorStop(0.46, '#d9a878')
+    g.addColorStop(0.50, '#f5c88f')
+    g.addColorStop(0.56, '#dfa874')
+    g.addColorStop(1.00, '#6b654e')
     x.fillStyle = g; x.fillRect(0, 0, w, h)
 })
 
 // Soft warm sun halo — additive sprite, brighter core, haze falloff.
 const sunHaloTex = () => texFrom(128, 128, (x, w) => {
     const g = x.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2)
-    g.addColorStop(0.00, 'rgba(255,252,235,1)')
-    g.addColorStop(0.18, 'rgba(255,244,205,0.85)')
-    g.addColorStop(0.55, 'rgba(255,228,170,0.32)')
-    g.addColorStop(1.00, 'rgba(255,220,160,0)')
+    g.addColorStop(0.00, 'rgba(255,246,220,1)')
+    g.addColorStop(0.18, 'rgba(255,214,150,0.85)')
+    g.addColorStop(0.55, 'rgba(255,170,90,0.32)')
+    g.addColorStop(1.00, 'rgba(255,140,60,0)')
     x.fillStyle = g; x.fillRect(0, 0, w, w)
 })
 
@@ -720,16 +722,18 @@ const DogfightGame = () => {
         MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
         const scene = new THREE.Scene()
-        scene.background = new THREE.Color(0xaec6e0)
-        // Aerial haze: dense enough that the far ground melts into the sky's
-        // horizon band (fog color = the dome's #cfe3ec stop) instead of cutting
+        scene.background = new THREE.Color(0xf5c88f)
+        // Dawn haze: dense enough that the far ground melts into the sky's
+        // horizon band (fog color = the dome's #f5c88f stop) instead of cutting
         // a hard seam. Engagement ranges (<500) stay under ~8% fog.
-        scene.fog = new THREE.FogExp2(0xcfe3ec, 0.00072)
+        scene.fog = new THREE.FogExp2(0xf5c88f, 0.00072)
         const camera = new THREE.PerspectiveCamera(72, 1, 0.5, 2600)
         scene.add(camera)
-        const sun = new THREE.DirectionalLight(0xfff2cf, 2.15)
-        sun.position.set(-140, 260, 90)
-        scene.add(sun, new THREE.HemisphereLight(0xbfd8f2, 0x4c5636, 0.5))
+        // Dawn patrol: a 15° amber key from the left horizon (the look page's
+        // light), against a cool sky-ambient so shadows stay blue, not mud.
+        const sun = new THREE.DirectionalLight(0xffb46a, 2.9)
+        sun.position.set(-240, 70, 100)
+        scene.add(sun, new THREE.HemisphereLight(0x9db4d4, 0x514634, 0.5))
 
         const disposables = []
         const keep = (o) => { disposables.push(o); return o }
