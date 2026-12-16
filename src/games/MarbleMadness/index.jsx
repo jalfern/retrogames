@@ -48,6 +48,14 @@ const SIDE1_HI = shade(SIDE1, 1.22)
 const SIDE1_LO = shade(SIDE1, 0.5)
 const SIDE2_HI = shade(SIDE2, 1.22)
 const SIDE2_LO = shade(SIDE2, 0.5)
+
+// #8236 art pass — the tops join the skirts' language: eight spot offsets
+// inside the diamond (|du|+|dv| <= 0.2 from the centre) for the hashed grain
+// speckles, so a tile's grain never repeats across the board.
+const TOP_SPECK = [
+    [0.3, 0.5], [0.5, 0.3], [0.7, 0.5], [0.5, 0.7],
+    [0.4, 0.4], [0.6, 0.6], [0.4, 0.6], [0.6, 0.4],
+]
 const STRATUM = 'rgba(10,12,30,0.28)'
 
 let attractPlan = null
@@ -392,6 +400,35 @@ const MarbleMadnessGame = () => {
                     // darkens where it drops into a skirt (S/E). One 1px stroke
                     // language for the whole world; painter-only, sim never sees it.
                     diamond(c, r, zt, tileTint(c, r, pairIdx, (c + r) & 1))
+                    // #8236 art pass — the top speaks the skirt's language
+                    // (ART.md bar 3): a vertical light gradient per tile (the
+                    // sky catches the north vertex, the south vertex falls into
+                    // shade), two hashed grain speckles in the skirts' alpha
+                    // language, and the cabinet's tile seam as a 1px dark
+                    // outline UNDER the #3895 rim lights. Painter-only: the
+                    // sim never sees it and tileTint keeps its grain register.
+                    const yTopN = isoY(c, r, zt), yTopS = isoY(c + 1, r + 1, zt)
+                    const tg = ctx.createLinearGradient(0, yTopN, 0, yTopS)
+                    tg.addColorStop(0, 'rgba(255,255,255,0.055)')
+                    tg.addColorStop(0.55, 'rgba(255,255,255,0)')
+                    tg.addColorStop(1, 'rgba(6,8,24,0.10)')
+                    ctx.fillStyle = tg
+                    ctx.beginPath()
+                    ctx.moveTo(isoX(c, r), yTopN)
+                    ctx.lineTo(isoX(c + 1, r), isoY(c + 1, r, zt))
+                    ctx.lineTo(isoX(c + 1, r + 1), yTopS)
+                    ctx.lineTo(isoX(c, r + 1), isoY(c, r + 1, zt))
+                    ctx.closePath()
+                    ctx.fill()
+                    ctx.strokeStyle = 'rgba(6,8,24,0.12)'
+                    ctx.lineWidth = 1
+                    ctx.stroke()
+                    const th = (((c * 73856093) ^ (r * 19349663)) >>> 8) & 0x3f
+                    for (let i = 0; i < 2; i++) {
+                        const su = TOP_SPECK[(th >> (i * 3)) & 7]
+                        ctx.fillStyle = (th >> (i * 3 + 2)) & 1 ? 'rgba(255,255,255,0.10)' : 'rgba(6,8,24,0.16)'
+                        ctx.fillRect(isoX(c + su[0], r + su[1]) | 0, isoY(c + su[0], r + su[1], zt) | 0, 1, 1)
+                    }
                     const litN = z - (zn >= 0 ? Math.min(zn, z) : minZ) > 0
                     const litW = z - (zw >= 0 ? Math.min(zw, z) : minZ) > 0
                     if (litN || litW) {
