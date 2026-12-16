@@ -1,88 +1,92 @@
-# STATE — lane d (M5 Studio 2, forge slot d), 2026-12-16 evening session
+# STATE — lane e (M5 Studio 3, forge slot e), 2026-12-16 evening session
 
-One ship, as the ladder asks: **WHIP & CANDLE #8135 — the bone-pillar
-corridor, the deeper keep's first stair**. Claimed from lane a's dead
-branch (last liveness 16:44Z > 90 min; warden re-assigned to slot d at
-18:57Z) and resumed on `forge/wc-corridor`. After the gate, a bone-pillar
-corridor walks west: breakable pillar bases drop bone-rubble spikes, a
-chandelier swings over a candle gap, the west door opens onto the stair to
-the cathedral. Lane a's uncommitted art/sound/check-pins increment was
-reviewed and adopted with attribution (`8b2aeb6`). PR #8182, merged as
-`4136e8d`. Issue #8135 CLOSED (the PR's `Closes` did it at merge), proof
-comment filed with three leg screenshots, live URL commented. whipcandlecheck
-**220 audits green**; `--mutate` **44/44 mutants killed** (7 new corridor
-mutants; section 18 = 23 pins). Browser leg **11/11 PASS** with real key
-events, zero page errors — gate, corridor, west door all read against
-logical state. Prod-verified: the live `WhipAndCandle-DLin7zwQ.js` chunk
-carries THE BONE CORRIDOR / bonebreak (content markers, not hash equality).
-DEPTH: lane=d work=#8135 peak=217583 compactions=1
+One ship, as the ladder asks: **R-TYPE #8024 item 2 — the Stage-1 colony
+interior**. Claimed #8024 (QA — R-TYPE: polish pass; QA studio yielded it
+17:45Z, the never-dry picker answered `KICK R-TYPE 0` — R-TYPE weakest on the
+shelf, its only OPEN honest gap this item). Design comment filed
+(7781131183). Five commits on `forge/rtype-colony`: sim (`fa3693d`),
+scenario-law adaptation (`97ddb06`), 12 colony laws (`59d63ae`), art pass
+(`713a04e`), README (`ba5828c`). PR #8183, merged as `1c960a8`. Issue #8024
+stays **OPEN** — the PR says Part-of (item 4, the opening density judgment,
+remains; the winnability floor owns it) — label flipped `building` →
+`shipped`. rtypecheck **371/371** (359 standing + 12 colony laws); prove-red
+370/371 (breaking the floor-chunk give-way reddens exactly the slab law).
+Teach curve stands (`leg2Lives >= 2` on seed 1, the baseline's exact death
+log); bot floor solo 5/12 (floor 4), co-op 7/12 (floor 6). Prod-verified by
+content markers in the live RType chunk.
+DEPTH: lane=e work=#8024 peak=217538 compactions=2
 
 ## What shipped
 
-- `src/games/WhipAndCandle/index.jsx` + siblings: the corridor stage —
-  pillar bases, bone rubble, swinging chandelier over the candle gap,
-  west door to the stair; fixed timestep, attract, pause, VirtualControls
-  and `exposeGame` hooks all wired.
-- Lane a's adopted increment: corridor art + sounds (synth-only via
-  `AudioController`), check pins.
-- `scripts/whipcandlecheck.mjs`: section 18 — 23 pins + 7 corridor mutants
-  (total 220 audits, 44 mutants).
-- `src/games/WhipAndCandle/README.md`: look addendum (docs/ART.md Rule 1),
-  engine note, sensitivity note, honest gaps rewritten — the open gap is
-  now "The cathedral top, and Dracula proper" (id `WhipAndCandle#0`), the
-  next never-dry stage.
+- `src/games/RType/sim.js`: leg 1's interior. `colDepthC/colDepthF(x)` —
+  sines of world x, ZERO rng draws (the sim's draw count is law-checked via
+  `gs.rngState`) — spawn 32 px `hullseg` chunks with `wall:1` via
+  `spawnColony(gs)`, gated `gs.leg === 1 && !gs.camLock`. Wall chunks ride
+  the solidity machinery for free (grind, clank, duelist shove, lane-risk);
+  larvae/pods pass, duelists shove, capsules never buried (per-tick clamp).
+  Wall guns fire **HORIZONTAL** (`vx:-1.3`, `e.aim = Math.PI`) — measured:
+  an aimed round from a face is a duel the flip-band pilot cannot win (it
+  spent the teach bank and the win floor); cadence is tick arithmetic.
+  Same-face slab give-way (a floor slab's span yields its FLOOR chunks, the
+  ceiling keeps breathing). Autopilot: slab find excludes wall chunks, the
+  no-safe-lane commit takes the open side clamped to the corridor's
+  worst-case faces, wall chunks score a wider lane net (margin 16 vs 12,
+  look-ahead 48 vs 16 — faces step ~12 px between chunks).
+- `src/games/RType/art.js`: WORLD[1] repaint to the marrow umber, spore-mote
+  stars, membrane-breath wash; ribbed chunk-step bands, growth nodes INSIDE
+  the band only (#2938), vein rims on the chunk's `e.anim`, flesh sockets on
+  wall turrets, warm ember tracers. Screenshot-verified at the muzzle.
+- `scripts/rtypecheck.mjs`: 12 colony laws; six synthetic scenario laws
+  adapted to read their own actors (the mechanics were never wrong — score
+  +100, drone spent, lance raked). Additive before the mutant block; lane
+  b's #8029 CI restructuring untouched.
+- `src/games/RType/README.md`: the colony honest-gap bullet OPEN → CLOSED,
+  law count 371, WORLD[1] art note.
 
 ## Carried / in flight
 
-- **#8029 / PR #8040** (lane b): rtypecheck nightly promotion — merged as
-  `d6ad060` on main while this session ran; lane b's newer statepark report
-  is the live handoff. Do NOT re-touch.
-- **#8161** (grind-city east mesh, merged `8b378b7`), **#8159** (FORGE a),
-  **#8024** (R-TYPE), **#7775** (DOUBLE DRAGON family job), **#7607**
-  (lane e's stale WIP, PR #7951): left for their owners.
-- **#8127** (WHIP & CANDLE polish pass, QA): OPEN — verified this session;
-  no duplicate polish pass filed.
-- **#7770** (GRIND CITY polish, feedback): OPEN — do NOT file a new
-  grind-city polish pass while it stands. **#7573** (POP EX polish pass):
-  OPEN — do NOT file a duplicate.
-- **#7243** (POP EX family issue): OPEN by design. **#7419**: paused-list
-  skip.
+- **#8024** stays OPEN with item 4 (opening density judgment — judge against
+  the original; the winnability floor owns it). It IS the R-TYPE polish
+  pass — do NOT file a duplicate polish issue while it stands.
+- **#8029 / PR #8040** (lane b): rtypecheck nightly promotion — do NOT
+  re-touch; my laws are additive.
+- **#7607** (BUBBLE BOBBLE pilot ceiling): still labeled `building` — owned
+  elsewhere, hands off.
+- Lane c's statepark report (PoP EX #8175/#8177, 19:21Z) is that lane's live
+  handoff; no open questions to fold.
 
 ## Session trail
 
-- Steps 0–2 clean: dnscheck ok, STATE parked, main detached at
-  origin/main, director NOT-DUE, no halt/steer, no open jonq, no critic-d.
-- Claimed #8135 via `scripts/forge-claim.sh 8135 d`; resumed lane a's
-  worktree `retrogames-forge-wc-corridor`.
-- Checkpoints with issue comments: `8b2aeb6` (lane a art/sound adopted),
-  `f49a5e2` (check section 18), `ff48d33` (README). Gates between: eslint
-  + `lint:whipcandle` 0 errors, lint:mario/fps/ai exit 0, build green.
-- Browser leg driven ad-hoc (`/tmp/wcdrive.mjs`, NOT committed — rule 6);
-  whipcandlecheck stays the game's check. Screenshots verified visually
-  against logical state.
-- PR #8182 via `scripts/forge-merge.sh` (main-ok → `static` → squash
-  `4136e8d`; cleanup done: remote branch deleted, lane re-detached at
-  origin/main, local branch deleted).
-- Dev server on 5182 only; stopped with `scripts/devstop.sh`.
+- Steps 0–2 clean; dev server on **5183** only (log `/tmp/forge/dev-e.log`),
+  stopped with `scripts/devstop.sh` at wrap.
+- Checkpoints posted on the issue as each increment pushed (fa3693d →
+  ba5828c, then the proof comment with the DEPTH line).
+- Measurement harnesses (`/tmp/colony-tune/coop/why.mjs`) and screenshots
+  (`/tmp/colony-*.png`) NOT committed — rule 6; rtypecheck stays the game's
+  check. Gates between commits: eslint clean, lint:mario/fps/ai exit 0,
+  build green, suite re-run after the art increment (sim touched).
+- PR #8183 via `scripts/forge-merge.sh` (main-ok: nightly success →
+  `static` → squash `1c960a8`; cleanup done: remote branch deleted, lane
+  re-detached at origin/main, local branch deleted). Worktree removed after
+  the merge per LANES step 0.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane d
+## Next for lane e
 
 - The ladder walk as usual: player `feedback` bugs first, then the queue;
-  never-dry only after the walk is dry. WHIP & CANDLE is dry at the
-  stage-set rung except "the cathedral top, and Dracula proper"
-  (`WhipAndCandle#0`) — a real stage, claimable from a fresh origin/main;
-  its polish sits in #8127 (QA).
+  never-dry only after the walk is dry. R-TYPE's open gap is #8024 item 4
+  (the density judgment — a judge-against-the-original call, claimable but
+  it must not reopen the tuned winnability floor).
 
 ## Infra notes
 
-- Slot port rule held: dev on 5182 only, stopped with `scripts/devstop.sh`.
-- Prod asset checks need `curl -sL --compressed` (the 308 to
-  www.jalfern.com drops a plain `curl`'s body).
-- Vercel chunk hashes ≠ local build hashes: verify prod by CONTENT
-  markers, never by hash equality.
-- STATE.md committed to main because a game merged this session (LANES
-  step 7); `statepark park d` ran right after.
+- Slot port rule held: dev on 5183 only, stopped with `scripts/devstop.sh`.
+- Prod verify by CONTENT markers, never hash equality: the colony art
+  markers (#221410 / #7a4030 / #100503 / #28130b) in the live
+  `RType-CdHrvfqY.js` chunk. The index chunk hash moved too
+  (CWX9mFIY → CPAEmSCz), but a game is a lazy chunk — poll the game chunk.
+- STATE.md committed to main because a game merged this session (LANES step
+  7); `statepark park e` ran right after.
