@@ -1080,9 +1080,13 @@ const MissileBattleGame = () => {
             )}
 
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'MISSILE BATTLE')} onResume={handleResume} />}
-            {/* #1637 WATCH — the solver intercepts the storm; any input takes over. */}
+            {/* #1637 WATCH — the solver intercepts the storm; any input takes over.
+                top rides the style prop: the component's default top is an INLINE
+                style, which beats any top-* class (#8132 — the old
+                top-[10.75rem] class never applied, so the toast sat on the docked
+                WATCH pill, its wrapped second line clipped). */}
             {play && watching && (
-                <WatchToast className="absolute z-50 top-[calc(10.75rem + var(--sat,0px))]" />
+                <WatchToast className="absolute z-50" style={{ top: 'calc(10.75rem + var(--sat, 0px))' }} />
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
