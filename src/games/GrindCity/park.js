@@ -329,6 +329,140 @@ export const PARK2_RAILS = [
     { id: 'deck-edge', ax: 71, ay: 1.7, az: 20, bx: 83, by: 1.7, bz: 20, kind: 'coping' },
 ]
 
+// ── PARK 2 — THE EAST DISTRICT (#7815, squad slice 2/4) ───────────────────
+// The second park's GROUND: a second analytic height field with the plaza's
+// own laws (ss/band blends, y up, pure module, zero randomness) and a
+// character of its own — a roof deck you drop into, a poured bank the spur
+// runs down, a drain bowl past the rim, and a pair of loading docks. The
+// plaza's field is untouched: every plaza pin stays byte-identical, and the
+// district rides its own exports (park2Height / park2GradAt / park2ShadeAt)
+// so slice 1's ladder can hang a stage entry on a park key (PARK2.key)
+// without a second geometry law to learn.
+//
+// THE SPEC IS THE STEEL (#7816): every feature is placed so the shipped
+// PARK2_RAILS sit the house's 0.7 m above their ground — roof2 coping at
+// 6.7 over a 6.0 deck, bank-spur at 6.2→1.6 over the bank's own 5.5→0.9
+// face, bowl-rim at 0.8 over the flats ending at the bowl's west lip, the
+// deck pair at 2.35/1.7 over the docks' 1.65/1.0 tops. The LINK LAW holds
+// by construction: every link collinear (rails fixed at z = -18 / z = 20)
+// and dropping, and the ground under each drop is the feature the steel
+// names. Park district: x ∈ [56, 104], z ∈ [-48, 48] (#7816's bounds).
+export const PARK2 = {
+    key: 'east-district',
+    name: 'THE EAST DISTRICT',
+    x0: 56, x1: 104, z0: -48, z1: 48,
+}
+
+// The roof deck: a 6.0 m butte — west flank banded down to the court,
+// crisp south edge at z = -18 (the coping line the roof2 steel rides),
+// crisp east step 0.5 m down onto the bank's crest at x = 77, and its way
+// up the district's own drop-in: a 14 m ramp on the north face (steeper
+// than the plaza's 3.2 m drop-in — the district's floor is higher, and a
+// hot drop-in is the character, not a bug).
+export const ROOF2_Y = 6.0
+export const ROOF2 = { x0: 60, x1: 77, z0: -29, z1: -18 }
+
+// THE BANK: a poured face from the roof's east step (5.5 at x = 77) down
+// to a crisp 0.9 m lip at x = 89 — LINEAR along the slope, because the spur
+// rail is straight and must keep a constant bite the whole run; an S-curve
+// here would sink the steel into the ground mid-span. The lip drops 0.9 m
+// to the flats (the spur's end pop crosses a 1 m gap and drops 0.8 m onto
+// the rim steel — #7816's own numbers). The z-ends fade over 2 m so the
+// bank's flanks are rideable.
+export const BANK2 = { x0: 77, x1: 89, top: 5.5, foot: 0.9, z0: -30, z1: -6 }
+
+// THE DRAIN BOWL: the plaza's bowl law (rounded, pow(1 - r2, 0.7)),
+// elliptical to fit the district — west lip at x = 98 exactly under the
+// rim rail's end, so the rim's end pop drops the rider INTO the bowl the
+// steel names (the plaza's rim law, one steel richer).
+export const BOWL2 = { x: 101, z: -18, rx: 3, rz: 6, floor: -4.5 }
+
+// THE DOCKS: two loading-dock tops with crisp north lips at z = 20 (the
+// deck pair's steel) — the high dock 1.65 (x 60–71), stepping 0.65 m down
+// at x = 71 to the low dock 1.0 (x 71–85), whose east end is a 4 m ramp
+// back to the court (gradient 0.25, the ride-out the plaza's apron paid
+// for). South edges fade over 2 m; the court between the docks and the
+// canal is flat ground.
+export const DOCK2_HI_Y = 1.65
+export const DOCK2_LO_Y = 1.0
+export const DOCK2 = { z0: 20, z1: 30, hiX0: 60, hiX1: 71, loX0: 71, loX1: 85 }
+
+// THE CANAL: the district's gap — a drained trench across the park at
+// z ∈ [-3.5, -0.5], 1.6 m deep, with the district's own kicker on the
+// north bank (K1's law: a pow(ss, 2) wedge facing the water, launch lane
+// x 68–76, west of the bank's flanks). Fly it +z like the plaza's trench.
+export const CANAL2 = { z0: -3.5, z1: -0.5, depth: 1.6 }
+export const KICKER2 = { x0: 66, x1: 78, z0: -7, z1: -3.5, h: 1.0 }
+
+/** The East District's surface height at (x, z). Same laws as parkHeight,
+ *  a different park: pure, deterministic, every feature blends to its
+ *  neighbours or steps crisp where the steel says so. */
+export function park2Height(x, z) {
+    let h = 0
+    // Roof deck — crisp at x = 77 (the step onto the bank's crest), west
+    // flank banded; the slab runs z ∈ [-29, -18] with crisp north and
+    // south edges (the drop-in lands on the north one, the coping rides
+    // the south one).
+    if (z >= ROOF2.z0 && z <= ROOF2.z1 && x < ROOF2.x1) {
+        h += ROOF2_Y * band(x, ROOF2.x0 - 1.5, ROOF2.x0, ROOF2.x1 - 0.001, ROOF2.x1 + 0.001)
+    }
+    // The district's drop-in — north face: 14 m from the court (z = -43)
+    // up to the slab's crisp north edge, zero grade at both ends.
+    if (z > ROOF2.z0 - 14 && z < ROOF2.z0) {
+        h += ROOF2_Y * ss(0, 1, (z - (ROOF2.z0 - 14)) / 14) * band(x, ROOF2.x0 + 1, ROOF2.x0 + 2.5, ROOF2.x1 - 2.5, ROOF2.x1 - 1)
+    }
+    // The bank — linear along the slope so the spur steel keeps its bite,
+    // crisp east lip at x = 89, z-flanks faded. Mutually exclusive with
+    // the roof at x = 77 (the roof's gate stops at x < 77): the step is
+    // one clean drop, never a stack.
+    if (x >= BANK2.x0 && x <= BANK2.x1 && z > BANK2.z0 && z < BANK2.z1) {
+        const t = (x - BANK2.x0) / (BANK2.x1 - BANK2.x0)
+        h += (BANK2.top - (BANK2.top - BANK2.foot) * t) * band(z, BANK2.z0, BANK2.z0 + 2, BANK2.z1 - 2, BANK2.z1)
+    }
+    // The drain bowl — the plaza's rounded law, elliptical to the district.
+    const b2 = ((x - BOWL2.x) / BOWL2.rx) ** 2 + ((z - BOWL2.z) / BOWL2.rz) ** 2
+    if (b2 < 1) h += BOWL2.floor * Math.pow(1 - b2, 0.7)
+    // The docks — crisp north lips at z = 20; the high dock steps 0.65 m
+    // down at x = 71 to the low dock, whose east end ramps back to court.
+    if (z >= DOCK2.z0 && z < DOCK2.z1 + 2) {
+        const zf = 1 - ss(DOCK2.z1, DOCK2.z1 + 2, z)
+        if (x >= DOCK2.hiX0 - 1.5 && x < DOCK2.hiX1) {
+            h += DOCK2_HI_Y * band(x, DOCK2.hiX0 - 1.5, DOCK2.hiX0, DOCK2.hiX1 - 0.001, DOCK2.hiX1 + 0.001) * zf
+        } else if (x >= DOCK2.hiX1 && x < DOCK2.loX1 + 4) {
+            h += DOCK2_LO_Y * (1 - ss(DOCK2.loX1, DOCK2.loX1 + 4, x)) * zf
+        }
+    }
+    // The canal — the district's gap, drained flat-bottomed.
+    h += -CANAL2.depth * band(x, PARK2.x0 + 2, PARK2.x0 + 5, PARK2.x1 - 5, PARK2.x1 - 2) * band(z, CANAL2.z0, CANAL2.z0 + 0.8, CANAL2.z1 - 0.8, CANAL2.z1)
+    // The district's kicker — K1's law facing the canal (+z).
+    if (z > KICKER2.z0 && z < KICKER2.z1 + 0.001) {
+        h += KICKER2.h * Math.pow(ss(KICKER2.z0, KICKER2.z1 - 0.1, z), 2) * band(x, KICKER2.x0, KICKER2.x0 + 2, KICKER2.x1 - 2, KICKER2.x1)
+    }
+    return h
+}
+
+/** The district's gradient — gradAt's central-difference law on park2Height. */
+export function park2GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park2Height(x + e, z) - park2Height(x - e, z)) / (2 * e),
+        gz: (park2Height(x, z + e) - park2Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The district's baked shading — shadeAt's ring-curvature law on
+ *  park2Height (VISUAL ONLY, the sim never sees it). */
+export function park2ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park2Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park2Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
 export function railAt(rail, t) {
     return {
         x: rail.ax + (rail.bx - rail.ax) * t,
