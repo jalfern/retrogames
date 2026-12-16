@@ -158,7 +158,10 @@ export const BOSS_EXPOSED = new Set(['emerge', 'windup', 'windup2', 'recover2'])
 // A to throw: one heart becomes one dagger — flat, fast, 1 damage, no arc
 // (the axe is the arc). The throw locks the body for its pose; the dagger
 // keeps its spawn-time flight even if the keeper turns. An empty quiver never
-// mutes the whip: ↓+A at 0 hearts is the crouch-whip, normal charge tiers.
+// mutes the whip: ↓+A at 0 hearts is the CROUCH-WHIP (#8070) — the keeper
+// charges from the squat without standing, and the release sweeps LOW: the
+// band drops from head-height to the floor, so it takes ground foes and
+// misses the candle, the niches and the crown. Same tiers, same reach.
 // The dagger breaks candles like the whip does, spends itself on the first
 // foe it touches, and dies at the walls.
 export const DAGGER_VX = 3.4               // flat flight, px/tick
@@ -306,6 +309,8 @@ export function makeGame() {
             state: 'idle',                // idle|walk|air|crouch|charge|whip|throw|hurt|dead|stair|descend
             stateT: 0, anim: 0,
             charge: 0,
+            low: false,                  // crouch-charge in progress (the squat's lash)
+            whipLow: false,              // the lash in flight is the low sweep
             whipT: 0, whipDur: 0, whipReach: 0, whipTier: 0,
             deadT: 0,
         },
@@ -393,6 +398,7 @@ function respawn(gs) {
     p.facing = 1; p.onGround = true
     p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
+    p.low = false; p.whipLow = false
     // the hall you died in resets its foe — unless the foe is already dead
     // (a kill stands; deadT keeps counting toward the win). The clock room
     // has no foe: its law is the clock, and the clock refills — a fresh
@@ -431,7 +437,9 @@ function resetBoss(gs) {
 
 function whipRect(p) {
     const x0 = p.facing > 0 ? p.x + 4 : p.x - 4 - p.whipReach
-    return { x0, x1: x0 + p.whipReach, y0: p.y - 32, y1: p.y }
+    // the low sweep (#8070) rides the floor: head-height targets — the candle,
+    // the niches, the Sovereign's crown — are simply out of reach.
+    return { x0, x1: x0 + p.whipReach, y0: p.whipLow ? p.y - 16 : p.y - 32, y1: p.y }
 }
 
 function overlaps(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) {
@@ -484,6 +492,7 @@ export function step(gs, input = {}) {
             }
             p.vx = 0; p.vy = 0; p.onGround = true
             p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
+            p.low = false; p.whipLow = false
             gs.axes = []
             gs.daggers = []
             gs.crosses = []
@@ -577,13 +586,21 @@ export function step(gs, input = {}) {
             p.vx = 0                    // stand and swing — the feet stay planted
             p.state = 'whip'
             p.charge = 0
+            p.whipLow = p.low           // the squat's lash sweeps the floor (#8070)
+            p.low = false
             gs._hitSet = new Set()
             gs.stats[tier === 0 ? 't1' : tier === 1 ? 't2' : 't3']++
-            gs.events.push({ t: 'whip', tier })
+            gs.events.push({ t: 'whip', tier, low: p.whipLow })
         }
     } else if (p.state === 'whip') {
         p.whipT++
-        if (p.whipT >= p.whipDur) { p.state = p.onGround ? 'idle' : 'air'; p.whipT = 0 }
+        if (p.whipT >= p.whipDur) {
+            // the stance survives the lash: ↓ still held on the floor is the
+            // crouch again — the squat's keeper stays low (#8070)
+            p.state = p.onGround ? (p.whipLow && input.down ? 'crouch' : 'idle') : 'air'
+            p.whipT = 0
+            p.whipLow = false
+        }
     } else if (p.state === 'throw') {
         // the throw locks the body (the original: you plant and hurl) — the
         // dagger keeps its spawn-time flight even if the keeper turns
@@ -613,7 +630,13 @@ export function step(gs, input = {}) {
             // never taken away.
             if (p.onGround && input.up && gs.hearts > 0 && gs.cross > 0 && gs.crosses.length === 0) throwCross(gs)
             else if (p.onGround && input.down && gs.hearts > 0) throwDagger(gs)
-            else { p.state = 'charge'; p.charge = 0; p.vx = 0 }   // the keeper plants: no slide into the swing
+            else {
+                // the squat's lash (#8070): ↓+A at 0 hearts on the floor charges
+                // FROM the crouch — the keeper never stands to swing. Airborne
+                // ↓+A is the plain charge (no floor to sweep).
+                p.state = 'charge'; p.charge = 0; p.vx = 0
+                p.low = !!(p.onGround && input.down && gs.hearts === 0)
+            }   // the keeper plants: no slide into the swing
         } else if (bEdge && p.onGround) {
             // ↑+B with a watch in hand is the STOPWATCH — the world holds
             // still for STOP_TICKS. B on the ground with a glass charge is
@@ -1449,6 +1472,7 @@ export function continueRun(gs) {
     p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
+    p.low = false; p.whipLow = false
     if (gs.room === 2) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
     } else if (gs.room === 3) {
