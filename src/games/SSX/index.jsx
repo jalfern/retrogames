@@ -1684,6 +1684,17 @@ const SSXGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
+    // #8002 item 3 — short landscape: the bottom band belongs to the pad, the
+    // stick ring and the rider's corridor (the chase cam puts the rider
+    // low-centre, exactly where a bottom-centre meter measured over the
+    // action at 844x390). Compact lifts the meter into the right column
+    // under SPEED — the same stack language portrait (#7778) uses — and
+    // leaves the portrait and desktop anchors untouched.
+    const meterAnchor = TOUCH && tallPhone
+        ? { cls: 'left-1/2 -translate-x-1/2', style: { top: 'calc(16rem + var(--sat, 0px))' } }
+        : compact
+            ? { cls: '', style: { top: 'calc(7.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' } }
+            : { cls: 'left-1/2 -translate-x-1/2 bottom-24', style: undefined }
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
@@ -1737,8 +1748,10 @@ const SSXGame = () => {
                 </div>
                 {/* #7778 touch portrait: the bottom anchor sat under the stick
                     ring and measured half-covered; the pad owns the bottom band
-                    there, so the meter rides below the WATCH pill instead. */}
-                <div data-hud="meter" className={`absolute left-1/2 -translate-x-1/2 w-64 ${TOUCH && tallPhone ? '' : compact ? 'bottom-20' : 'bottom-24'}`} style={TOUCH && tallPhone ? { top: 'calc(16rem + var(--sat, 0px))' } : undefined}>
+                    there, so the meter rides below the WATCH pill instead.
+                    #8002 item 3: compact landscape lifts it into the right
+                    column under SPEED — the bottom band is pad + rider there. */}
+                <div data-hud="meter" className={`absolute w-64 ${meterAnchor.cls}`} style={meterAnchor.style}>
                     {/* #7588: the pill was unlabeled — the caption says what fills
                         it and what it is for. Compact drops the meter a step so
                         the caption never collides with the centered trick row. */}
