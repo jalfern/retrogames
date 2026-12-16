@@ -340,7 +340,7 @@ function climbFlightThreat(gs, p, cx) {
 // out of reach and escapes ANGRY — the first cut of this hunt fired from 200px
 // out and turned every clear into an escape cascade (54 escapes, deaths to the
 // angry families it created).
-function huntPlan(gs, p, e) {
+function huntPlan(gs, p, e, idx, prove = true) {
     if (gs.lv.water && p.inWater) return null
     const grounded = p.onGround
     const path = floatPath(e, gs.levelT, 170)
@@ -394,7 +394,145 @@ function huntPlan(gs, p, e) {
             if (Math.abs(path[t + 1].x - px) < 14 && Math.abs(path[t + 1].y - arc[t + 1]) < 13) { unsafe = true; break }
         }
         if (unsafe) continue
-        return { jump: grounded, fireIn: f, dir, trapIn: trapped }
+        const plan = { jump: grounded, fireIn: f, dir, trapIn: trapped }
+        // THE POP-PROOF GATE (#7607 stage 8, the L20 wall): the gates above
+        // prove the trap CLOSES near the pilot — never that tactic 3 can LAND
+        // the pop. The trapped bubble rises at floatV and sine-drifts while
+        // the pilot lands (~30t); by then it can have left branch A's window
+        // (dy -48..-8) or reachX, and a cave with no climb row (L20: the top
+        // platform is row 5, the ceiling bubble at y34 opens no jump window on
+        // any cell) escapes BY DESIGN — the census measured 7 byte-identical
+        // boss deaths at lt=1492: both pulppuls trapped then escaped
+        // (638→938, 1177→1477), the pop never landed in the 300t window, and
+        // the angry families ended the run. So the gate rolls the REAL sim
+        // from this fire input — trap, land, pop-or-escape — and the hunt only
+        // fires a trap tactic 3's own geometry lands. Unproven means
+        // uncommitted: the plan re-derives every tick, so the jump fires on
+        // the first phase whose trap IS poppable, and the escape cascade that
+        // fed the angry families never starts.
+        // The proof enforces on BOSS levels only: there the escaped angry
+        // families feed the boss fight (L20's death was boss contact at
+        // lt=1492 after both pulppuls trapped-then-escaped walled), so a
+        // demonstrably unlandable pop must never commit. Non-boss caves keep
+        // the baseline behavior — their census wins ride the re-trap roulette
+        // (the trap escapes, the phase re-presents, the re-trap pops: the L3
+        // win at lt=4014 and the L6 clears are exactly that shape), and a
+        // wall refusal there starves the held pilot instead (measured: the
+        // wall gate on every level stalled L6 at 4 traps/4 pops and the run
+        // died to Blubba at 6577t — 6145 wall refusals on the held pulppul).
+        if (prove && isBossLevel(gs.level) && !popProof(gs, p, idx, plan, e.id)) continue
+        return plan
+    }
+    return null
+}
+
+// The pop-proof rollout: phase 1 plays the committed hunt on the real sim with
+// the commit's OWN fire timing — jump at tick 0 (the grounded commit), hold the
+// arc, then the same in-air re-derivation decide plays every tick (cheap gates
+// only, prove=false: no nested rollouts), firing on the tick it says
+// fireIn === 0 with its direction (the 1.1 px fire-tick drift the contact scan
+// models). A proof computed at a fire tick the commit never plays proves
+// nothing — the pop windows are px-tight and the sweep is a sine: ±2 ticks of
+// fire drift moved the trap out of every window the real fire would have
+// landed (the census's L6 stall: the held pilot's pulppul traps were all
+// refused on a rollout whose fire tick was never the one played). Phase 2 then
+// asks the one question the cheap gates never did: is this trap's pop
+// DEMONSTRABLY unlandable? The script runs tactic 3's ballistic branches
+// (contact pops with no input; the jump window — grounded, dy -48..-8 — jumps
+// at it, the climb's own 44+reach drift law closing the horizontal gap;
+// same-level walks in), and the answer is the sim's. A pop removes the enemy:
+// true. The wall — the bubble clamped at the ceiling and tactic 3's own climb
+// scan finding NO cell whose jump window opens on it (L20: the top platform is
+// row 5, rows 3-4 empty, the y34 bubble opens nothing) — refuses the fire:
+// false. Everything else the minimal script fails to pop is tactic 3's
+// business, not a refusal: the climb walk, the re-trap and the phase drift it
+// owns all land pops this script cannot see (the census's L3 win rode exactly
+// that path — two escapes, a re-trap, a pop at lt=4014), so an escape WITHOUT
+// the wall shown allows the commit. The budget is the escape clock plus the
+// flight.
+function popProof(gs, p, idx, plan, eId) {
+    const c = clone(gs)
+    const roll = (cand) => c.players.map((_, i2) => (i2 === idx ? cand : null))
+    // phase 1 — the committed hunt, on the commit's own timing
+    const maxK = plan.fireIn + 56
+    let fired = false
+    for (let k = 0; k <= maxK && !fired; k++) {
+        let cand = null
+        if (k === 0 && plan.jump) cand = { ...INP(), up: true }
+        else {
+            const cpk = c.players[idx]
+            if (cpk && !cpk.onGround) {
+                const eCur = c.enemies.find((x) => x.id === eId)
+                if (eCur) {
+                    const re = huntPlan(c, cpk, eCur, idx, false)
+                    if (re && re.fireIn === 0) {
+                        cand = { ...INP(), fire: true }
+                        if (re.dir > 0) cand.right = true
+                        else if (re.dir < 0) cand.left = true
+                    }
+                }
+            }
+        }
+        step(c, roll(cand))
+        if (cand && cand.fire) fired = true
+        const cp = c.players[idx]
+        if (!cp || cp.deadT > 0 || c.end) return false
+    }
+    if (!fired) return false // the re-derivation never found the fire — refuse
+    let wall = false
+    const budget = CFG.escapeTicks + 45
+    for (let k = 0; k < budget; k++) {
+        let cand = null
+        const cp = c.players[idx]
+        if (!cp || cp.deadT > 0 || c.end) return false
+        const e2 = c.enemies.find((x) => x.id === eId)
+        if (!e2) return true // popped — the roster lost it
+        if (e2.state === 'trap') {
+            const bb = c.bubbles.find((b) => b.trapped === eId)
+            if (!bb || bb.dead) return false
+            const dx = bb.x - cp.x
+            const dy = bb.y - cp.y
+            const reachX = bb.r + CFG.popR - 4
+            if (Math.abs(dx) < reachX && Math.abs(dy) < 13) {
+                // contact band — the sim pops on touch, no input needed
+            } else if (cp.onGround && dy < -8 && dy >= -48 && Math.abs(dx) <= 44 + reachX) {
+                cand = { ...INP(), up: true }
+                if (dx > 4) cand.right = true
+                else if (dx < -4) cand.left = true
+            } else if (Math.abs(dy) < 13 && Math.abs(dx) <= 26) {
+                cand = { ...INP() }
+                if (dx > 0) cand.right = true
+                else if (dx < -4) cand.left = true
+            }
+            // the wall: clamped at the ceiling, tactic 3's own climb scan
+            // (branch C's law — a stand cell whose jump window opens on the
+            // bubble, the 44+reach drift limit) finds nothing. The bubble
+            // waits at the ceiling for a climb that does not exist; the
+            // escape that follows is by design, and the fire must not feed it.
+            if (bb.y <= FIELD_Y0 + 19 && !climbCell(c, cp, bb)) wall = true
+        } else if (e2.angry) {
+            return !wall // escaped: the wall refuses, anything else allows
+        }
+        // else: the bubble is still in flight — wait for the trap
+        step(c, roll(cand))
+    }
+    return !wall
+}
+
+// Tactic 3 branch C's own scan, on the rollout's state: a stand cell whose
+// jump window opens on the bubble (w = b.y - (platTop(r)-8) in [-48,-8]) and
+// whose column the jump drift can close (|dx| <= 44+reach). Null = the climb
+// has no landing — the wall.
+function climbCell(c, cp, bb) {
+    const reach = bb.r + CFG.popR - 4
+    for (let r = 1; r <= FLOOR_ROW; r++) {
+        const w = bb.y - (platTop(r) - 8)
+        if (w < -48 || w > -8) continue
+        for (let col = 0; col < COLS; col++) {
+            if (!stand(c.lv, r, col)) continue
+            if (Math.abs(col * CELL + 8 - bb.x) > 44 + reach) continue
+            return { r, col }
+        }
     }
     return null
 }
@@ -564,7 +702,7 @@ export function decide(gs, idx = 0) {
                 // engage fire branch's job); airborne: near the arc's band.
                 if (p.onGround ? e.y >= p.y - 20 : e.y >= p.y + 30 || e.y < p.y - 64) continue
                 if (Math.abs(e.x - p.x) > 200) continue
-                const plan = huntPlan(gs, p, e)
+                const plan = huntPlan(gs, p, e, idx)
                 if (plan) { hunt = { e, plan }; break }
             }
             if (hunt) {
@@ -1204,7 +1342,11 @@ export function decide(gs, idx = 0) {
                             fake.levelT = gs.levelT + k
                             for (let fi = 0; fi < free.length; fi++) {
                                 const ePh = { ...free[fi], x: paths[fi][k].x, y: paths[fi][k].y }
-                                if (huntPlan(fake, hp, ePh)) { commit = true; break }
+                                // prove=false: the audit prices COMMIT GEOMETRY on a
+                                // synthetic state (no players, no bubbles — the real
+                                // sim cannot step it). The pop-proof gate runs at the
+                                // commit itself (1b), on the live state.
+                                if (huntPlan(fake, hp, ePh, undefined, false)) { commit = true; break }
                             }
                         }
                         if (commit) cells.push({ r, c })
