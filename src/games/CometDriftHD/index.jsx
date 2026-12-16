@@ -1357,14 +1357,30 @@ export default function CometDriftHD() {
             const bg = hctx.createLinearGradient(0, 0, Math.round(58 * u), 0)
             if (P.boostT > 0) { bg.addColorStop(0, '#4060ff'); bg.addColorStop(1, '#ffd840') } else if (P.offroad) { bg.addColorStop(0, '#f85820'); bg.addColorStop(1, '#f8a040') } else { bg.addColorStop(0, '#18c890'); bg.addColorStop(1, '#70f0c8') }
             if (barW > 1) { round(Math.round(6 * u), Math.round(TOP + 49 * u), barW, Math.round(6 * u), 3 * u); hctx.fillStyle = bg; hctx.fill() }
-            for (let i = 0; i < 3; i++) {
-                const held = P.driftT > 0 && tierReached(P.charge) >= i
-                const pulse = held && tierReached(P.charge) === i && (g.tick >> 2) % 2 === 0
-                hctx.fillStyle = held ? (pulse ? '#ffffff' : TIER_COL[i]) : 'rgba(120,160,200,0.25)'
-                const cx = Math.round((13 + i * 9) * u); const cy = Math.round(TOP + 60 * u)
-                hctx.beginPath()
-                hctx.moveTo(cx - 3.4 * u, cy - 2.6 * u); hctx.lineTo(cx, cy); hctx.lineTo(cx - 3.4 * u, cy + 2.6 * u)
-                hctx.lineTo(cx - 1.7 * u, cy); hctx.closePath(); hctx.fill()
+            // #7914 item 3: the drift ladder at portrait scale is sub-thumb as
+            // chevrons, so below u 1.4 the three pips become a three-segment
+            // fill bar under the KM/H bar — same law: lit when the tier is
+            // reached mid-drift, newest lit tier pulses.
+            const tierLit = P.driftT > 0 ? tierReached(P.charge) : -1
+            if (u < 1.4) {
+                const bw = Math.round(18 * u); const bgap = Math.round(2 * u)
+                const bx0 = Math.round(6 * u); const by = Math.round(TOP + 57 * u); const bh = Math.round(6 * u)
+                for (let i = 0; i < 3; i++) {
+                    const held = tierLit >= i
+                    const pulse = held && tierLit === i && (g.tick >> 2) % 2 === 0
+                    hctx.fillStyle = held ? (pulse ? '#ffffff' : TIER_COL[i]) : 'rgba(120,160,200,0.25)'
+                    round(bx0 + i * (bw + bgap), by, bw, bh, 2 * u); hctx.fill()
+                }
+            } else {
+                for (let i = 0; i < 3; i++) {
+                    const held = tierLit >= i
+                    const pulse = held && tierLit === i && (g.tick >> 2) % 2 === 0
+                    hctx.fillStyle = held ? (pulse ? '#ffffff' : TIER_COL[i]) : 'rgba(120,160,200,0.25)'
+                    const cx = Math.round((13 + i * 9) * u); const cy = Math.round(TOP + 60 * u)
+                    hctx.beginPath()
+                    hctx.moveTo(cx - 3.4 * u, cy - 2.6 * u); hctx.lineTo(cx, cy); hctx.lineTo(cx - 3.4 * u, cy + 2.6 * u)
+                    hctx.lineTo(cx - 1.7 * u, cy); hctx.closePath(); hctx.fill()
+                }
             }
             // #7660: the armed grand prix rides under the speed/ladder column —
             // GP's HUD law (the cup counter under POS), in HD's panel language.
