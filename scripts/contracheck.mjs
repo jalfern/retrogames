@@ -18,7 +18,8 @@
 // The browser leg drives real key events through the shell: attract → seat →
 // run/jump/fire → die → restart, plus a warped boss visit, with zero page errors.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
@@ -32,7 +33,7 @@ const ART = join(ROOT, 'src/games/Contra/art.js')
 const INDEX = join(ROOT, 'src/games/Contra/index.jsx')
 const REGISTRY = join(ROOT, 'src/config/games.js')
 const BASE = process.env.CONTRA_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
-const MUTANT = process.argv.includes('--mutant')
+const MUTANT = process.argv.includes('--mutant') || process.argv.includes('--mutate')
 
 const r = new Report('contracheck')
 
@@ -2737,13 +2738,13 @@ if (MUTANT) {
         const f = p.file || SIM
         const src = readFileSync(f, 'utf8')
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — ${p.mod || 'sim.js'} moved; the plant must be re-anchored`); process.exit(2) }
-        writeFileSync(f, src.replace(p.anchor, p.plant))
+        plant(f, src.replace(p.anchor, p.plant))
         let bad
         try {
             bad = 'dynamic-import'
             bad = await p.harm(await import(`../src/games/Contra/${p.mod || 'sim.js'}?mutant=${p.name}${Date.now()}`))
         } finally {
-            writeFileSync(f, src)
+            pull(f)
         }
         r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
     }

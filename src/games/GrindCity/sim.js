@@ -159,10 +159,14 @@ export const RIG_BANK = 0.2     // save fraction banked per banked chain, per pa
 export const SAVE_MAX = 3       // most the pocket can hold — one slam cashes one save
 
 /** Rig a run with the wink units (rungs + a save flag). Junk-safe by law:
- *  any missing, non-finite or negative unit reads 0 — barefoot is the floor. */
+ *  any missing, non-finite or negative unit reads 0 — barefoot is the floor.
+ *  #8097: a rider sig's `ladderMax` rides through when the rider carries one —
+ *  the four flat personas' rigs stay byte-identical (no new key), and the sim's
+ *  ladder clamp reads it back through ladderCap (junk-safe to the standard 720). */
 export function applyRig(s, rig) {
     const unit = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
     s.rig = { pop: unit(rig?.pop), roll: unit(rig?.roll), save: rig?.save > 0 ? 1 : 0, land: unit(rig?.land) }
+    if (Number.isFinite(rig?.ladderMax) && rig.ladderMax > 0) s.rig.ladderMax = rig.ladderMax
     s.saveLeft = s.rig.save
     s.saveCnt = 0
     s.saveBank = 0
@@ -262,10 +266,19 @@ export const spinPts = (spin) => TRICK_PTS.Spin * spinHalfTurns(spin)
 // (120); n=0 pays the old Manual (30). The single pay() choke keeps stance and
 // spell scaling (read = commit, #3233).
 export const MANUAL_SPIN_RATE = 180 / 0.45      // deg/s — unchanged commit-time spin rate
-export const MANUAL_SPIN_MAX = 720              // deg — the air ladder's ceiling is the ground's twin
+export const MANUAL_SPIN_MAX = 720              // deg — the STANDARD ceiling: the air ladder's ceiling is the ground's twin. #8097: a rider sig may raise it (ladderCap below); the standard ladder still ends here at n=4.
 export const manualHalfTurns = (rot) => Math.floor((Math.abs(rot) + 1e-6) / 180)
 export const manualSpinName = (n) => (n <= 0 ? 'Manual' : `Manual${n * 180}`)
 export const manualSpinPts = (n) => TRICK_PTS.Manual + (TRICK_PTS.Manual180 - TRICK_PTS.Manual) * n
+// #8097 — THE PIVOT'S LADDER IS ITS OWN CEILING. The standard ladder shuts at
+// MANUAL_SPIN_MAX 720; a rider whose sig grows `manualMax` climbs past it while
+// the steer is held. ladderCap reads the ceiling off the RIG (applyRig copied
+// it from the rider's sig — the ONE door), junk-safe by the same law as every
+// read here: a missing, non-finite or sub-standard ceiling reads the standard
+// 720, so the four flat personas and every pre-#8097 pack ride the old ladder
+// byte-exact. A ceiling, never a wink unit — the economy still rides the one
+// pay() choke and manualSpinPts is the SAME linear formula at every n.
+export const ladderCap = (rig) => (Number.isFinite(rig?.ladderMax) && rig.ladderMax > MANUAL_SPIN_MAX ? rig.ladderMax : MANUAL_SPIN_MAX)
 // RUNG PAYS IN SPEED (#3941 slice 135, #3406): the ladder has always paid in
 // points; now it pays in MOMENTUM. When a RUNGED manual (n ≥ 2 half-turns — the
 // rung the slice-132 truth table names) COMPLETES, the board kicks out of the two-
@@ -280,7 +293,9 @@ export const manualSpinPts = (n) => TRICK_PTS.Manual + (TRICK_PTS.Manual180 - TR
 export const RUNG_FLOW_BASE = 1.2   // m/s returned to the board at rung (n=2) completion
 export const RUNG_FLOW_STEP = 0.5   // extra m/s per rung above n=2 (n=4 pays BASE + 2·STEP)
 export const RUNG_FLOW_CAP = 2.2    // m/s — pinned to BASE+2·STEP: MANUAL_SPIN_MAX ends
-                                    // the ladder at n=4, so the cap IS the top rung's word
+                                    // the STANDARD ladder at n=4, so the cap IS the top rung's
+                                    // word there; a sig ladder's deeper rungs (#8097, n=5/6)
+                                    // ride this same cap — the kick law never inflates.
 
 // THE RAIL SINGS ITS SPEED (#3941 slice 137 — the grind's look and sound ride the
 // board's velocity). THPS/SSX (this flagship's bar): bombing a rail throws sparks
@@ -1731,7 +1746,7 @@ export function step(s, input, dt = 1 / 60) {
                     const d = maxRot - Math.abs(s.manual.rot)
                     s.manual.rot = s.manual.target                 // clamp ON the boundary
                     s.heading += d * s.manual.dir * Math.PI / 180
-                    if (s.manual.hold && Math.abs(s.manual.target) < MANUAL_SPIN_MAX) {
+                    if (s.manual.hold && Math.abs(s.manual.target) < ladderCap(s.rig)) {
                         s.manual.target += 180 * s.manual.dir      // the held steer ASKS again
                         say(s, `${Math.abs(s.manual.target)}!`)
                         ev(s, 'manual:extend')

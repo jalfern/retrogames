@@ -509,7 +509,7 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
 }
 
 // prove-it-can-fail: planted bugs the witness MUST die on
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const S = 'src/games/SpaceInvaders/sim.js'
     const J = 'src/games/SpaceInvaders/index.jsx'
     const MUTANTS = [

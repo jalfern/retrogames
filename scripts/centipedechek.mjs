@@ -417,7 +417,7 @@ console.log('#3726 §bite: the garden\u2019s bugs bite the column')
 }
 
 // ------------------------------------------------------------------ mutants ----
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/Centipede/index.jsx'
     const S = 'src/games/Centipede/sim.js'

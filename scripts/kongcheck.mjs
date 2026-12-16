@@ -1462,7 +1462,7 @@ console.log('deny answer: the refused climb answers loudly (#3147)')
 }
 
 // ------------------------------------------------------------------ mutants ----
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/DonkeyKong/index.jsx'
     const S = 'src/games/DonkeyKong/sim.js'

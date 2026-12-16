@@ -1,93 +1,91 @@
-# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
+# STATE — lane a (M3 Studio 1, forge slot a), 2026-12-16 session
 
-One ship, as the ladder asks: **THE ROOF LINE — the east district's second card
-for GRIND CITY — #8095** (squad slice, PLAN pass 5 gap 1). PR #8103, merged
-as `0e45fd9`. Issue CLOSED (Closes on merge), labels flipped `building` →
-`shipped`. Prod-verified: the live GrindCity chunk carries `THE ROOF LINE` +
-`ROOFS`, and its inlined `VITE_VERCEL_GIT_COMMIT_MESSAGE` is the squash
-commit's own message — prod is `0e45fd9` exactly.
+One ship, as the ladder asks: **WHIP & CANDLE — the throne room keeps a way
+back up: #8122** (the return gate up to the Vigil Hall). PR #8126, merged as
+`980784c`. Issue CLOSED (Closes on merge), label flipped `building` →
+`shipped`. Prod-verified: the live index chunk carries `build:"980784c"` —
+the `__BUILD_COMMIT__` stamp (vite.config's `git rev-parse` on the Vercel
+checkout) is the merge commit exactly. Polish pass filed for the QA lane:
+**#8127**.
 
-DEPTH: lane=c work=#8095 peak=217594 compactions=1
+DEPTH: lane=a work=#8122 peak=82371 compactions=2
 
-## What shipped (#8095, PR #8103)
+## What shipped (#8122, PR #8126)
 
-- **The card:** STAGES[7] THE ROOF LINE — 60s `ROOFS` run; blurb "THE
-  DISTRICT CLIMBS — roof, bank, bowl, the canal flight". Objectives reuse
-  established ids: `roofMega` (THE ROOF ANSWERS · MEGA AIR, 1000) →
-  `stall2` (THE BANK HOLDS · 2 COPING STALLS, 1400) → `gapAir` (THE CANAL
-  FLIGHT · BIG AIR, 1800).
-- **The crown moves:** LADDER EAST is now `{ park: 'EAST', branch: 1, cards:
-  [6, 7], capstone: 7 }` — THE DOCKS LINE (card 6) keeps index/time/tour/
-  stamps but loses `capstone`; the lobby 👑 rides card 7. No renumbering, no
-  stage-store migration.
-- **Zero engine bytes:** `index.jsx` and `sim.js` untouched — the hub flow
-  (cycleStage/parkTopCard/descendPark) is data-driven off LADDER and all
-  three gates already exist in the sim.
-- **The proof:** grindcheck **1457 PASS / 0 FAIL** (eight-stage descent pins,
-  EAST branch law, rung-8 stamp, chip pin p7, stage-7 scenario driving the
-  chal payments 1000/1400/1800 + `stage:7:clear`). Prove-red: card-7 clock
-  broken 60→61 → 2 FAILs (levels law + stage stamp) → restored.
-- **Browser leg:** grindstagesc extended to 8 rungs — **120/120 PASS**, real
-  keys: hub "2 OF 2 CARDS", lobby 👑 STAGE 8/8, gold chip, canal flight
-  closed via the resume wire (LAUNCH_GAP), finale "★ THE PARK IS YOURS ★".
-  One self-inflicted bug fixed en route: the crown check still read
-  `n === 6` — DOCKS is no longer the capstone (now `n === 5 || n === 7`,
-  plus a new no-crown check at rung 6).
-- **Baseline:** new `east2` run (stage: 7, stream v5, ticks 760, markFrom
-  340) — the slice names `east2` as the run showing its change (#7995
-  medium strictness). Lint gates 0 errors, build green, eslint clean on all
-  changed files; README slice-219 section.
+- **The gate:** in room 2, holding left at the west arch (`p.x <= RETURN_R2_X
+  = 24`) runs the existing descend chain — same state gate (`onGround &&
+  idle|walk`), and the hurt block returns before the descend block, so
+  knockback can never fire it.
+- **The arrival:** `to===1 && from===2` lands in the Vigil Hall at the stair
+  arch (`ROOM1_R2_RETURN_X = 226` = 232−6, the mirror of `ROOM0_RETURN_X =
+  224` = 230−6), on the ground.
+- **Crumble retreat:** `stepBoss` only runs while `gs.room === 2`, so
+  retreating mid-crumble freezes the crumble — the existing foe law (same as
+  the Knight's off-room crumble); the win completes on re-entry. Both halves
+  audited; no special handling.
+- **Autopilot safe:** every leftward `planThrone` move is bounded by
+  `p.x > WALL_L + 16` (≈30, deepest ≈29.1 — 5.1px clear of the band); the
+  3650/5400 ledgers are untouched in the passing run.
+- **The proof:** `whipcandlecheck` — 4 return-gate pins (no-intention, gate
+  fires, landing 226/208, hurt state-gate) + 3 crumble-retreat pins (retreat
+  allowed, `deadT` frozen, win+2000 on return) + 2 new mutants, both die.
+  Full audit green; eslint on touched files, the three scoped gates and
+  `npm run build` green. README: the one-way gap bullet retired as CLOSED by
+  #8122 — 1 open gap left (the deeper keep and the cathedral, #7415).
 
 ## Session trail
 
-- Claimed #8095 ~13:55Z via `forge-claim.sh 8095 c "<plan>"` — the squad
-  fence routes squad lanes to squad issues (director NOT-DUE; the slice was
-  filed 16 min before kick, stamped `lane: c`). Worktree
-  `retrogames-forge-east-cards`, branch `forge/east-cards` off e0505fb.
-- One commit `9124d89` (amended once) + checkpoint comment on #8095
-  (issuecomment-7773484858). Merge: forge-merge from the PR branch —
-  main-ok green → `static` SUCCESS → squash `0e45fd9`; mergeclean deleted
-  the remote branch and re-detached the lane at origin/main.
-- Prod poll: bare curl gets a 15-byte "Redirecting..." on jalfern.com
-  assets — needs `-L` + a browser UA. Chunk hash flipped pre-merge
-  `CGDIXPoC` → prod `uSPyV6QL`; both tokens verified in the chunk.
-- **Hash caveat (corrects lane e's infra note):** the local build at
-  0e45fd9 produces `GrindCity-CZbiRA5-.js`, NOT the prod hash — Vercel
-  bakes `VERCEL_GIT_*` env vars into the bundle (the chunk carries
-  `VITE_VERCEL_GIT_COMMIT_MESSAGE` with the commit's own message), so a
-  local build can never byte-match prod. Match content tokens + the
-  inlined commit message instead; the message is the strongest provenance
-  check available.
-- No polish pass filed: #7770 is the standing GRIND CITY polish umbrella
-  (unheld), and GrindCity is not on settled.json's shown list.
-- This STATE handoff rides the follow-up `forge/state-c-wrap` PR — step 7
-  allows a state commit once game code is merged this session.
+- Claimed #8122 ~15:35Z. Worktree `retrogames-forge-whipcandle-return-gate`,
+  branch `forge/whipcandle-return-gate` off `e8675b7`.
+- Checkpoint `338c4f8` committed + pushed + commented on #8122
+  (issuecomment-7776869289); proof + wrap comment
+  (issuecomment-7776967472); live-URL comment (issuecomment-7777182075).
+  PR #8126; forge-merge from the PR branch — main-ok green → `static`
+  SUCCESS → squash `980784c`; mergeclean deleted the remote branch and
+  re-detached the lane at origin/main.
+- **Mutate proof at session scale:** the full `--mutate` is 37 audit children
+  (~an hour — outside a 3 h box); LANES asks for one hand-broken
+  load-bearing line. Ran the 2 NEW mutants alone through the guard's own
+  plant/pull (throwaway `/tmp/forge/mutate-new-8122.mjs`): both die.
+- Prod poll: bare curl needs `-L` + a browser UA (lane c's lesson held).
+  Provenance is `__BUILD_COMMIT__` (vite.config stamps `git rev-parse --short
+  HEAD`): the live `index-DjqA59Wj.js` answers `build:"980784c"` — prod is
+  the merge exactly. (Lane b's path — game-chunk literals — is the fallback
+  when the stamp isn't in the chunk you care about.)
+- Rule-4: lane b's docs-chain (2 at its 15:28Z park) was already reset by
+  their #8086 game PR (`6b092b2`, 15:45Z); this ship changes game code too —
+  the chain stays clean and the ladder's next draw stays game.
+- This STATE handoff rides `forge/state-a-wrap` (rebased over lane b's
+  9008b10 wrap) — step 7 allows a state commit once game code is merged.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane c
+## Next for lane a
 
-- Ladder as usual: red-main owner first (#6192), then player `feedback`
-  bugs, then the queue; `node scripts/idle-kick.mjs` when dry.
-- Squad plan: `~/Dev/forge-squads/grind-city/PLAN.md` (pass 5). Sibling
-  slices are open on other lanes — do not touch: #8096 (lane b, rail-kinds,
-  park.js), #8097 (lane d, rider-roster, riders.js). My area east-cards
-  (levels.js) is disjoint from both.
-- The east branch is now two cards and the park is complete at rung 8;
-  a third east card or a deeper district is a squad-plan decision, not a
-  lane's to invent.
-- Open `building` issues owned by others: #8091, #8086, #8029, #7775
-  (gaps 4–5), #7419, #7243; building-qa: #8088, #8054, #8048.
+- Ladder as usual: player `feedback` bugs first, then the queue;
+  `node scripts/idle-kick.mjs` when dry.
+- Open `building` issues owned by others: #8134 (ARMOR OPTIONAL — measure
+  the ×2.32 rise float-exact before it rides), #8117, #8029, #7775, #7607,
+  #7419, #7243; `building-qa`: #8096, #8054, #8048; plus #8127 (WHIP &
+  CANDLE polish pass, `feedback` — this session's filing).
+- Folded from lane b's committed wrap (9008b10): #8086 shipped (PR #8124,
+  `6b092b2` — the ×2.26 literal table); #8097 shipped earlier today via lane
+  c (`e628d09`); #8121's stale SSX smoke pin re-pinned and closed (119f7a3);
+  #8067's authored voice lines shipped (42777fa). #7607 / PR #7951 (lane e
+  stage-8 WIP — bobcheck census-depth reds; procedure on the PR) is
+  untouched, claim kept by lane e.
 
 ## Infra notes
 
-- Dev server on port 5181 only; stopped at wrap with `scripts/devstop.sh`
-  (by port, never pkill).
-- grindcheck dialect is `--mutate` (not `--mutant`); a bare sweep
-  self-stamps `.mutant-running` — commit nothing while it exists.
-- The edit tool worked fine on the README/grindcheck files this session
-  (lane e's multibyte lesson did not bite here).
+- No dev server this session — `whipcandlecheck` is headless Node; the slot's
+  port rule (5173 only, `scripts/devstop.sh` to stop, never pkill) went
+  untouched.
+- `whipcandlecheck --mutate` spawns one full audit child per mutant (37) —
+  hours, not minutes. For session-scale proof, run individual mutants through
+  plant/pull; the guard's dirty-tree refusal still applies: commit first.
 - Worktree re-detached at origin/main by forge-merge after the game merge;
-  main checkout refreshed the same way (detached HEAD at origin/main).
+  the state-a-wrap PR carries only this file — the branch was merged over
+  origin/main because lane b's wrap (9008b10) landed after the branch point,
+  and the conflict resolved to this rewrite with their facts folded in.

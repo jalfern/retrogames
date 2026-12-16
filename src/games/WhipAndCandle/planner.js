@@ -38,7 +38,7 @@
 
 // The foe laws are read from the sim, never re-typed: a planner that guesses
 // throwMin/range drifts from the tab and the autopilot dies on a technicality.
-import { FOES, BOSS_TP, BOSS_EXPOSED, BOSS_VANISH, BOSS_DASH_VX, BOSS_DASH_TICKS, GROUND_Y } from './sim.js'
+import { FOES, BOSS_TP, BOSS_EXPOSED, BOSS_VANISH, BOSS_DASH_VX, BOSS_DASH_TICKS, GROUND_Y, CLOCK_BLOCK } from './sim.js'
 
 const GALLERY_Y = 160          // local copies so the planner stays dependency-light
 const STAIR_BASE_X = 40
@@ -47,13 +47,18 @@ const WALL_L = 14, WALL_R = 242
 const CHARGE_TICKS = 34        // a full charge is this long; the foe moves during it
 const BITE_LEVEL = 20          // the bite law's elevation gate (|Δy| < 20)
 
-export function plan(gs) {
+export function plan(gs, variant) {
     const inp = {}
     if (!gs || gs.phase !== 'play' || gs.end || gs.trans) return inp
     const p = gs.player
     if (p.state === 'dead' || p.state === 'hurt' || p.state === 'descend') return inp
     if (gs.room === 2) return planThrone(gs, inp)
-    return gs.room === 0 ? planGate(gs, inp) : planVigil(gs, inp)
+    // room 3 is the clock room's, and only the demo variant (plan(gs, 1),
+    // #7887 item 7) enters it: the attract demo shows players the secret,
+    // while the proof run's plan — no variant — never does, and its ledger
+    // stands. The default plan idles here; it can never reach the room.
+    if (gs.room === 3) return variant ? planClockRoom(gs, inp) : inp
+    return gs.room === 0 ? planGate(gs, inp) : planVigil(gs, inp, variant)
 }
 
 function chargeAndRelease(p, inp) {
@@ -221,15 +226,20 @@ function planGate(gs, inp) {
 }
 
 // ── the Vigil Hall (room 1): climb, iron candle, heart, knight ──────────────
-function planVigil(gs, inp) {
+function planVigil(gs, inp, variant) {
     const p = gs.player
     const k = gs.knight
     const onGallery = p.onGround && Math.abs(p.y - GALLERY_Y) < 2
+    // the demo variant's clock-room detour (#7887 item 7): live once the iron
+    // candle is looted and its heart banked; sealed once the room is cleared
+    // or expired (clock.done). The proof run passes no variant — never live.
+    const detour = variant && !gs.clock.done && !gs.ironCandle.alive && !gs.heart
 
     // the strip is a commitment: no dodge while mounted
     if (p.state === 'stair') {
-        // going up (candle still ahead) or down (already looted)?
-        if (gs.ironCandle.alive || (gs.heart && gs.heart.landed && gs.heart.room === 1)) {
+        // going up (candle still ahead, or the detour needs the gallery) or
+        // down (already looted)?
+        if (gs.ironCandle.alive || (gs.heart && gs.heart.landed && gs.heart.room === 1) || detour) {
             inp.up = true; inp.right = true       // climb toward the gallery
         } else {
             inp.down = true; inp.left = true      // drop back to the floor
@@ -275,6 +285,34 @@ function planVigil(gs, inp) {
         if (Math.abs(dxh) > 2) { inp.right = dxh > 0; inp.left = dxh < 0; return inp }
     }
 
+    // ── the detour (#7887 item 7): the gilded block is the door — break it,
+    // walk left into the doorway it leaves, and the room takes him (room 3 is
+    // planClockRoom's). Clearing the room seals the door (clock.done), so the
+    // walk back out is the walk back out, and the standard plan below resumes
+    // with the drop to the floor. An expiry would seal it the same way — the
+    // detour degrades, it never strands.
+    if (detour) {
+        if (gs.room === 1) {
+            if (gs.clockBlock.alive) {
+                if (onGallery) {
+                    const dxb = CLOCK_BLOCK.x - p.x
+                    // the slash goes where the keeper FACES: banking the iron
+                    // heart leaves him facing east of the block, so turn into
+                    // the lash (or stand on the block's own line) before the
+                    // charge — a full charge facing away breaks nothing
+                    const turned = Math.abs(dxb) < 6 || p.facing === Math.sign(dxb)
+                    if (Math.abs(dxb) <= 42 && turned && chargeSafe(gs, p, k, FOES.knight)) return chargeAndRelease(p, inp)
+                    inp.right = dxb > 0; inp.left = dxb < 0
+                    return inp
+                }
+                return climbToGallery(gs, inp, p)
+            }
+            if (onGallery) { inp.left = true; return inp }   // at x <= 100 the doorway takes him
+            return climbToGallery(gs, inp, p)
+        }
+        return inp   // room 3 is planClockRoom's; anywhere else the detour waits
+    }
+
     // the knight is down — his crumble banks the both-halls milestone (the
     // ledger's 1650). Wait it out on the floor, then take the hidden stair:
     // the iron flame is lit, and the Vigil Hall's east edge is no longer a
@@ -290,6 +328,50 @@ function planVigil(gs, inp) {
 
     // on the floor: fight the Iron Knight, never past the return descent
     return fightFoe(gs, inp, k, FOES.knight, 32)
+}
+
+// the strip climb for the detour only — the iron-candle branch keeps its own
+// proven copy of this walk. A knockback low is the only way here: neither the
+// gallery nor the clock room holds a foe that can reach the keeper.
+function climbToGallery(gs, inp, p) {
+    const onFloor = p.onGround && p.y > GALLERY_Y + 4
+    if (onFloor) {
+        if (p.x >= STAIR_BASE_X && p.x <= STAIR_BASE_X + 26) { inp.up = true; return inp }
+        if (p.x > STAIR_BASE_X + 26) { inp.left = true; return inp }
+        inp.right = true; return inp           // west of the foot: walk to it
+    }
+    if (!p.onGround) return inp                        // falling: ride it out
+    if (p.x < STAIR_BASE_X) { inp.right = true; return inp }  // walk to the foot
+    inp.up = true; return inp                                   // mount + climb
+}
+
+// ── the clock room (room 3) — the demo variant only (#7887 item 7) ──────────
+// No foe lives here (audited), so there is no dodge and no charge gate: walk,
+// full-charge, break. Every candle buys the room clock +120 back; the fifth
+// clears the room, and the payout SEALS the door (clock.done) — the walk out
+// (hold right at the exit line) is the walk out, and the standard plan
+// resumes on the gallery. Were the clock ever to expire, the sim spits the
+// keeper out and seals the room the same way: the detour degrades, never
+// strands. The room laws are read from the sim (gs.clock), never re-typed.
+function planClockRoom(gs, inp) {
+    const p = gs.player
+    if (gs.clock.done) {
+        inp.right = true                            // hold right: x >= 226 walks out
+        return inp
+    }
+    let target = null
+    for (const tc of gs.clock.candles) {
+        if (tc.alive && (!target || tc.x < target.x)) target = tc
+    }
+    if (!target) { inp.right = true; return inp }   // sealed mid-room: head out
+    const dx = target.x - p.x
+    // the slash goes where the keeper faces — and the door lands him facing
+    // west (the entry walk held left), candle one east: turn into the lash
+    // (or stand on the candle's own line) before the charge
+    const turned = Math.abs(dx) < 6 || p.facing === Math.sign(dx)
+    if (Math.abs(dx) <= 42 && turned && p.onGround) return chargeAndRelease(p, inp)
+    inp.right = dx > 0; inp.left = dx < 0
+    return inp
 }
 
 // rules 5–7 against a foe, with an optional leftward clamp (the Vigil Hall's

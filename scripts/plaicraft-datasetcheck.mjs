@@ -76,7 +76,7 @@ class Report {
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DS = path.join(here, 'plaicraft-dataset.mjs')
-const MUTATE = process.argv.includes('--mutant')
+const MUTATE = process.argv.includes('--mutant') || process.argv.includes('--mutate')
 
 const r = new Report('plaicraft:datasetcheck')
 const shaHex = (buf) => createHash('sha256').update(buf).digest('hex')

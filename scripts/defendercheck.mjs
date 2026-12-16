@@ -1714,7 +1714,7 @@ console.log('desperation law (#4305): all humans dead — all landers go mutants
     ok(jsx.includes('sim.overrun ?'), 'and the human counter blinks red while the planet is lost')
 }
 
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/Defender/index.jsx'
     const S = 'src/games/Defender/sim.js'

@@ -184,7 +184,7 @@ try {
 ok(logWhy === '', `scripts/scout-log.json malformed (${logWhy}) — a lane write must be { "<Dir>": { last, found, note? } }`)
 
 // --------------------------------------------------------------- mutants ----
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const spec = {
         kick: [kick, [kickScouts, kickQaUnchanged]],
         warden: [warden, [wardenKicksScout, wardenScoutPulse, wardenNamesIdle]],

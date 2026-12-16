@@ -2696,8 +2696,14 @@ for (const g of [...FLAGSHIP, ...ARCADE]) {
 }
 for (const g of FLAGSHIP) {
     const src = readRoster(`src/games/${g}/index.jsx`)
+    // #8121: re-pin — the regex backtracks over EVERY `screen === 'attract'`
+    // opening, so the window only has to span the attract card's own JSX.
+    // SSX's card is ~3000 chars (#8002's chip row + its comment rode in with
+    // #8057); the old 1600 aged out and reds the smoke tier on every branch.
+    // 4000 keeps ~1000 chars of slack; if a card grows past the window, the
+    // fix is re-pinning this number (anchor-rot class, #7977) — not a game change.
     rep.check(`${g}: attract screen shows the WATCH hint`,
-        /screen === 'attract'[\s\S]{0,1600}?Y — [Ww][Aa][Tt][Cc][Hh] THE PROVEN ROUTE/i.test(src))
+        /screen === 'attract'[\s\S]{0,4000}?Y — [Ww][Aa][Tt][Cc][Hh] THE PROVEN ROUTE/i.test(src))
 }
 // #1654: the arcade family draws WATCH_ATTRACT_HINT — JSX titles in index.jsx,
 // the canvas contracts in attract.js (import + a drawn line, no orphans).

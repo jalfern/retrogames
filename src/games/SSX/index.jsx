@@ -43,6 +43,9 @@ const SSXGame = () => {
     const [podium, setPodium] = useState(null) // #845 final friends' podium
     const [heatEndUi, setHeatEndUi] = useState(null) // #7588 heat-end interlude standings overlay
     const heatEndSigRef = useRef('') // standings signature — re-render only when they breathe
+    const [warmUi, setWarmUi] = useState(null) // #8002 item 5 WARMUP COMPLETE card — the practice-line beat
+    const warmUiRef = useRef(false) // the card fires once per warmup ride
+    const warmupDoneRef = useRef(false) // #8002 item 5: the session's warmup is earned — later rides go straight to the line
     const [trickHeld, setTrickHeld] = useState(() => new Set())
     const [watching, setWatching] = useState(false) // #1624 WATCH: the prover rides
     const watchingRef = useRef(false)
@@ -237,6 +240,7 @@ const SSXGame = () => {
         let musicTrack = null, musicStepT = 0
         let swishT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0
+        let coachText = '', coachAt = 0 // #8002 item 5: the instructor's line + when it spoke
         // #7846: the view's own pipe-air memory — set when a jump event carries
         // the sim's pipe flag, consumed by the next clean landing (the +250
         // pipe bonus is sim-side; this is what lets the HUD name the air).
@@ -382,6 +386,13 @@ const SSXGame = () => {
                 const mine = e.who === 0 || e.who === undefined
                 if (e.type === 'count') audioController.playTone(660, 0.1, 'square', 0.1)
                 if (e.type === 'go') audioController.playSweep(440, 880, 0.4, 'square', 0.12)
+                // #8002 item 5: the instructor's card — a soft two-note call;
+                // the line itself rides the HUD (syncHud reads coachText).
+                if (e.type === 'coach') {
+                    coachText = e.text; coachAt = performance.now()
+                    audioController.playTone(784, 0.07, 'sine', 0.05)
+                    audioController.playTone(1046, 0.09, 'sine', 0.045, 0.09)
+                }
                 // ollie = small chirp; roller/lip auto-launch (#665) = deeper,
                 // louder pop scaled with launch power — a crest is not silent
                 if (e.type === 'jump' && mine) {
@@ -712,6 +723,12 @@ const SSXGame = () => {
             sfx(g.events.splice(0))
             if (net.active) onlineTick()
             if (g.heat !== shownHeat) { shownHeat = g.heat; setCourseVisuals(); wasChute = false }
+            // #8002 item 5: the WARMUP COMPLETE card rides the warmEnd beat —
+            // the sheet is the practice run's own (tricks, bails, score).
+            if (screenRef.current === 'play' && g.mode === 'warmup' && g.phase === 'warmEnd' && !warmUiRef.current) {
+                warmUiRef.current = true
+                setWarmUi({ tricks: g.riders[0].tricksLanded, crashes: g.riders[0].crashes, score: g.riders[0].score })
+            }
             // #7588: the heat-end interlude — the field rides out while the
             // standings breathe. Show the player where their finish counts
             // until the next heat loads (online keeps its FRIENDS panel).
@@ -731,6 +748,15 @@ const SSXGame = () => {
                     heatEndSigRef.current = ''
                     setHeatEndUi(null)
                 }
+            }
+            // #8002 item 5: the warmup's end is not a result screen — it
+            // chains the session's first race off the practice line. The
+            // WARMUP COMPLETE card just rode the beat; startPlay resets g to
+            // the race, so the result block below reads the fresh g.end
+            // (null) and stays out of the way.
+            if (g.end === 'warm' && g.mode === 'warmup' && screenRef.current === 'play') {
+                warmupDoneRef.current = true
+                startPlay('race')
             }
             if (g.end && screenRef.current === 'play') {
                 // #7989: the summary line reads tournament totals — loadHeat
@@ -1173,7 +1199,7 @@ const SSXGame = () => {
             if (h.rank) h.rank.textContent = rankLabel(g)
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
-            if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : g.mode === 'freeride' ? `FREERIDE · ${rotationName(g.seed)} · ${g.course.name}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
+            if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : g.mode === 'freeride' ? `FREERIDE · ${rotationName(g.seed)} · ${g.course.name}` : g.mode === 'warmup' ? `WARMUP · ${rotationName(g.seed)} · ${g.course.name}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
             if (h.clock) h.clock.textContent = g.mode === 'showoff' ? String(Math.max(0, Math.ceil(g.showoffLeft))) : fmtTime(g.heatT / 60)
             if (h.pop) { h.pop.textContent = pop; h.pop.style.opacity = popT > 0 ? '1' : '0' }
             if (h.flash) h.flash.style.opacity = (gapFlash * 0.45).toFixed(3)
@@ -1205,6 +1231,10 @@ const SSXGame = () => {
                     h.count.style.opacity = g.heatT < 28 ? '1' : '0'
                 } else h.count.style.opacity = '0'
             }
+            // #8002 item 5: the instructor's card fades on its own clock (4.2 s),
+            // the way the pop does — no React churn per tick.
+            if (h.coach) h.coach.style.opacity = coachText && performance.now() - coachAt < 4200 ? '1' : '0'
+            if (h.coachText) h.coachText.textContent = coachText
         }
 
         const startPlay = (mode) => {
@@ -1212,6 +1242,11 @@ const SSXGame = () => {
             // tour. Offline races run seed 0 (deterministic tour); net races keep the
             // lobby's seed — overriding there would desync the seats.
             const pin = seedFromQuery()
+            // #8002 item 5: the first RACE of a session opens on the warmup
+            // slope — the instructor's practice descent — before heat 1. The
+            // book is earned once per session; online seats keep the lobby's
+            // flow (a warmup there would desync the field's clock).
+            if (mode === 'race' && !warmupDoneRef.current && !net.active) mode = 'warmup'
             g = makeGame(mode, pin != null ? pin >>> 0 : 0)
             shownHeat = g.heat
             setCourseVisuals()
@@ -1219,6 +1254,8 @@ const SSXGame = () => {
             setTrickHeld(new Set())
             poseOverride = null
             setResult(null)
+            setWarmUi(null); warmUiRef.current = false // #8002 item 5: the WARMUP COMPLETE card re-arms per ride
+            coachText = ''; coachAt = 0
             watchingRef.current = false
             setWatching(false)
             heatEndSigRef.current = ''
@@ -1734,6 +1771,14 @@ const SSXGame = () => {
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                 </div>
                 <div ref={setHud('count')} className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                {/* #8002 item 5: the instructor — the warmup's voice rides a
+                    card of its own under the top band, where nothing else lives. */}
+                <div data-hud="coach" ref={setHud('coach')} className="absolute top-[15%] left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0 }}>
+                    <div className="bg-black/60 border border-cyan-300/40 rounded px-4 py-2">
+                        <div className="text-[8px] tracking-[0.35em] text-cyan-300/70 mb-0.5">INSTRUCTOR</div>
+                        <div ref={setHud('coachText')} className="text-[11px] tracking-widest text-cyan-50" />
+                    </div>
+                </div>
                 <div data-hud="speed-col" className="absolute right-3 text-right" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                     <div data-hud="speed" className={`bg-black/45 border border-cyan-300/30 rounded ${compact ? 'px-2.5 py-1' : 'px-3 py-1.5'}`}>
                         <div className={`tracking-widest opacity-70 ${compact ? 'text-[8px]' : 'text-[9px]'}`}>SPEED</div>
@@ -1776,6 +1821,17 @@ const SSXGame = () => {
                                 </div>
                             ))}
                             <div className="mt-2 text-[9px] tracking-widest text-cyan-200/50">{heatEndUi.heat + 1 >= HEATS ? 'THE FIELD RIDES OUT — TOURNEY DECIDES' : 'NEXT HEAT LOADING…'}</div>
+                        </div>
+                    </div>
+                )}
+                {/* #8002 item 5: the WARMUP COMPLETE card — the practice-line
+                    beat; the session's first race chains off it. */}
+                {warmUi && (
+                    <div data-warm="1" className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div className="bg-black/75 border border-cyan-300/40 rounded-lg px-6 py-4 text-center font-mono text-cyan-50 min-w-64">
+                            <div className="text-sm font-black tracking-[0.3em] text-yellow-300 mb-2">WARMUP COMPLETE</div>
+                            <div className="text-xs text-cyan-100">{warmUi.tricks} TRICKS · {warmUi.crashes} BAILS · {warmUi.score} PTS</div>
+                            <div className="mt-2 text-[9px] tracking-widest text-cyan-200/60">HEAT 1 AHEAD — NOTHING FROM THIS RIDE IS BANKED</div>
                         </div>
                     </div>
                 )}

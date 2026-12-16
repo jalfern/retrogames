@@ -350,10 +350,16 @@ brain gate). See the GP README for the full seat design and mutant history.
   `--mutate-attracthud` (the gate folded to `false &&`) — which must redden
   the pins and the browser gates.
 
-- **OPEN — the course name vanishes mid-race** (scout, slot e 2026-12-15,
-  #7294 rotation): GP keeps `COURSE.short` under the LAP plate for the
-  whole race; HD's plate drops it after the title, so the only in-race
-  label of which circuit you are on is gone.
+- **CLOSED (#8075):** the course name vanishes mid-race (scout, slot e
+  2026-12-15, #7294 rotation) — the `LAP n/3` plate now carries
+  `COURSE.short` under it on every HUD frame, outside `if (racing)`, so
+  countdown and end frames keep it too: dark halo per the #7914 law, the
+  BEST row dropped 41u → 48u to clear it, attract stays clean behind the
+  #8047 gate. GP-twin parity; proven by `cometdrifthdcheck`'s law pin +
+  browser strip (name painted at ticks 120/1500/3300) and the
+  `--mutate-coursehud` mutant. Bullet retired by #8110 — the fix shipped
+  in #8075 but the ledger still read OPEN, so idle-kick kept serving the
+  phantom gap.
 
 - **CLOSED (#7636):** the results screen used to destroy itself ~4 s after the
   flag dropped — the attract-demo rebuild (`!live && g.end`, 240 frames) fired

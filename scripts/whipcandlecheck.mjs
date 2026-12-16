@@ -116,6 +116,37 @@ const run = (gs, inputFn, ticks) => {
         `cross ${gs.cross}, thrown ${gs.stats.crosses}`)
 }
 
+// ------------------------------------------------- 3b. the demo variant shows the room
+{
+    // The attract demo runs plan(gs, 1) — the same autopilot with the
+    // clock-room detour (#7887 item 7). The proof above is untouched: the
+    // default plan never enters. The variant must still win the run — the
+    // detour is a visit, not a tax: the fifth candle pays, seals the door,
+    // and the standard plan resumes on the gallery.
+    const gs = makeGame()
+    let ticks = 0
+    const rooms = new Set([0])
+    while (!gs.end && ticks < 8000) {
+        step(gs, plan(gs, 1))
+        for (const e of gs.events) if (e.t === 'arrive') rooms.add(e.room)
+        gs.events.length = 0
+        ticks++
+    }
+    ok('the variant run is won too', gs.phase === 'won' && !!gs.end && gs.end.reason === 'sovereign',
+        `${ticks} ticks`)
+    ok('the variant walk actually entered the clock room', rooms.has(3),
+        `rooms {${[...rooms]}}`)
+    ok('the variant cleared the room — five candles, the payout sealed it',
+        gs.clock.done && gs.clock.broken === 5, `done ${gs.clock.done}, broken ${gs.clock.broken}`)
+    // the ledger, recomputed: the proof's 3650 + five gilded candles (750) +
+    // the clear payout (1000) = 5400 — the detour adds the room, never takes
+    ok('the variant ledger is the proof ledger plus the room — 5400',
+        gs.score === 5400, `score ${gs.score}`)
+    ok('the variant banks the same hearts and kills as the proof',
+        gs.hearts === 2 && gs.stats.kills === 3, `hearts ${gs.hearts}, kills ${gs.stats.kills}`)
+    ok('the payout armed the quiver the ledger run never sees', gs.orb > 0, `orb ${gs.orb}`)
+}
+
 // ---------------------------------------------------------------- 4. hurt, lives and the end
 {
     const gs = makeGame()
@@ -582,6 +613,38 @@ const run = (gs, inputFn, ticks) => {
             gs.trans !== null && gs.trans.to === 2, `trans ${gs.trans === null ? 'null' : JSON.stringify(gs.trans)}`)
     }
 
+    // ── the throne room's way back up (#8122) ──
+    {
+        // hold left at the left wall's foot — the dark stair he arrived by
+        const gs = makeGame()
+        gs.room = 2
+        gs.boss.x = 176; gs.boss.volleyCd = 9999; gs.boss.teleportT = 9999   // keep the throne quiet
+        gs.player.x = 25; gs.player.y = 208; gs.player.onGround = true
+        step(gs, {})
+        ok('no intention at the arch — the wall holds', gs.trans === null,
+            `trans ${gs.trans === null ? 'null' : JSON.stringify(gs.trans)}`)
+        gs.player.x = 24
+        step(gs, { left: true })
+        ok('hold left at the arch — the throne gives the Vigil Hall back',
+            gs.trans !== null && gs.trans.to === 1 && gs.trans.from === 2,
+            `trans ${gs.trans === null ? 'null' : JSON.stringify(gs.trans)}`)
+        // the landing: the Vigil Hall's right edge, on the floor — the mirror
+        // of ROOM0_RETURN_X's six-past-the-edge rule (232 − 6 = 226)
+        for (let i = 0; i < DESCENT_TICKS; i++) step(gs, {})
+        ok('the keeper lands six past the hidden stair — 226, on the floor',
+            gs.room === 1 && gs.player.x === 226 && gs.player.y === 208 && gs.trans === null,
+            `room ${gs.room}, x ${gs.player.x}, y ${gs.player.y}`)
+        // the state gate holds: knockback at the arch is no door
+        const g2 = makeGame()
+        g2.room = 2
+        g2.boss.x = 176; g2.boss.volleyCd = 9999; g2.boss.teleportT = 9999
+        g2.player.x = 21; g2.player.y = 208; g2.player.onGround = true
+        g2.player.state = 'hurt'; g2.player.stateT = 0
+        step(g2, { left: true })
+        ok('knockback at the arch is no door — the state gate holds', g2.trans === null,
+            `trans ${g2.trans === null ? 'null' : JSON.stringify(g2.trans)}`)
+    }
+
     // ── the pale light hardens on a beat count: no bite in the emerge's first
     //    seven beats, the bite arrives on the eighth ──
     {
@@ -676,6 +739,36 @@ const run = (gs, inputFn, ticks) => {
         ok('the crumble ends the run — the throne is won, 2000 to the ledger',
             gs.phase === 'won' && !!gs.end && gs.end.reason === 'sovereign' && gs.score === scoreBefore + 2000,
             `phase ${gs.phase}, reason ${gs.end && gs.end.reason}, score ${gs.score}`)
+    }
+
+    // ── retreat mid-crumble: the crumble waits, the win stands (#8122) ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.phase = 2; b.hp = 1; b.state = 'stalk'; b.stateT = 0; b.teleportT = 9999
+        hitBoss(gs)
+        ok('the king crumbles', b.state === 'dead' && b.hp === 0, `state ${b.state}, hp ${b.hp}`)
+        const scoreBefore = gs.score
+        // walk out the arch while the crumble runs
+        p.x = 24; p.y = 208; p.onGround = true
+        step(gs, { left: true })
+        ok('the crumble allows the retreat — the arch opens mid-fall',
+            gs.trans !== null && gs.trans.to === 1 && gs.trans.from === 2,
+            `trans ${gs.trans === null ? 'null' : JSON.stringify(gs.trans)}`)
+        const frozen = b.deadT
+        for (let i = 0; i < DESCENT_TICKS; i++) step(gs, {})
+        ok('the crumble waits in the empty throne — the foe law',
+            gs.room === 1 && b.deadT === frozen && gs.phase === 'play',
+            `room ${gs.room}, deadT ${b.deadT}, phase ${gs.phase}`)
+        // back down again: the crumble resumes and finishes its fall
+        gs.room = 2
+        p.x = 100; p.y = 208; p.onGround = true
+        let won = false
+        for (let i = 0; i < 200 && !won; i++) { step(gs, {}); won = gs.phase === 'won' }
+        ok('and the win stands on return — the crumble finished its fall',
+            won && gs.end.reason === 'sovereign' && gs.score === scoreBefore + 2000,
+            `phase ${gs.phase}, score ${gs.score}`)
     }
 
     // ── the folded forms cannot bite — and the unfolded ones do ──
@@ -1626,6 +1719,11 @@ if (process.argv.includes('--mutate')) {
             'BOSS_TP = [70, 210, 120, 190, 90, 160]', 'BOSS_TP = [70, 211, 120, 190, 90, 160]'],
         ['the hidden stair ignores the iron flame', 'src/games/WhipAndCandle/sim.js',
             'input.right && !gs.ironCandle.alive', 'input.right && true'],
+        // the throne's way back up (#8122)
+        ['the throne room stays one-way', 'src/games/WhipAndCandle/sim.js',
+            'gs.room === 2 && p.x <= RETURN_R2_X && input.left', 'false'],
+        ['the stair up lands at the spawn, not the arch', 'src/games/WhipAndCandle/sim.js',
+            'p.x = ROOM1_R2_RETURN_X', 'p.x = ROOM1_SPAWN_X'],
         ['the emerge grace never protects', 'src/games/WhipAndCandle/sim.js',
             'BOSS_EMERGE_GRACE = 8', 'BOSS_EMERGE_GRACE = 0'],
         ['the king never unveils', 'src/games/WhipAndCandle/sim.js',

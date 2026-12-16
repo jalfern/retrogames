@@ -59,7 +59,9 @@ export const SCOPES = {
   sweep: { dirs: ['src/games/Minesweeper'], lint: ['lint:sweep'], checks: [['sweepcheck', true]], smoke: [] },
   paper: { dirs: ['src/games/Paperboy'], lint: ['lint:paper'], checks: [['papercheck', true]], smoke: ['paperplay'] },
   tendeep: { dirs: ['src/games/TenDeep'], lint: ['lint:tendeep'], checks: [['tendeepcheck', true]], smoke: ['tendeepplay'] },
-  firecrew: { dirs: ['src/games/FireCrew'], lint: ['lint:firecrew'], checks: [['firecrewcheck', true]], smoke: ['firecrewplay'] },
+  // #8091 audit: firecrewcheck carries no mutant suite -- FireCrew's mutants
+  // ride attractcheck --mutate; the [alias, true] flag only ever ran plain.
+  firecrew: { dirs: ['src/games/FireCrew'], lint: ['lint:firecrew'], checks: ['firecrewcheck'], smoke: ['firecrewplay'] },
   hunter: { dirs: ['src/games/SpyHunter'], lint: ['lint:hunter'], checks: [['huntercheck', true]], smoke: [] },
   excite: { dirs: ['src/games/Excitebike'], lint: ['lint:excite'], checks: [['excitecheck', true]], smoke: ['exciteplay'] },
   kart: { dirs: ['src/games/MarioKart'], lint: ['lint:kart'], checks: ['kartcheck'], smoke: [] },
@@ -80,14 +82,18 @@ export const SCOPES = {
   leanmachine: { dirs: ['src/games/LeanMachine'], lint: ['lint:leanmachine'], checks: [['leanmachinecheck', true]], smoke: [] },
   // ARMOR OPTIONAL (#7417): the two-hit economy — pure sim + planner, so
   // armorcheck is Node-only and static carries no browser leg.
-  armoroptional: { dirs: ['src/games/ArmorOptional'], lint: ['lint:armoroptional'], checks: [['armorcheck', true]], smoke: [] },
+  // #8091 audit: armorcheck carries no mutant suite (README mutants are
+  // hand-proofs); the [alias, true] flag only ever ran plain.
+  armoroptional: { dirs: ['src/games/ArmorOptional'], lint: ['lint:armoroptional'], checks: ['armorcheck'], smoke: [] },
   // CRATER HOP (#7423): the Moon Patrol-style side-scroller — pure sim,
   // carvable craters, pod + disc schedules. craterhopcheck is Node-only
   // (laws + traversability solver + mutants in one script).
   craterhop: { dirs: ['src/games/CraterHop'], lint: ['lint:craterhop'], checks: [['craterhopcheck', true]], smoke: [] },
   // SANDSTORM SORTIE (#7428): the fuel-economy heli sim — pure sim + planner,
   // so sandstormcheck is Node-only and static carries no browser leg.
-  sandstormsortie: { dirs: ['src/games/SandstormSortie'], lint: ['lint:sandstormsortie'], checks: [['sandstormcheck', true]], smoke: [] },
+  // #8091 audit: sandstormcheck carries no mutant suite (README mutants are
+  // hand-proofs); the [alias, true] flag only ever ran plain.
+  sandstormsortie: { dirs: ['src/games/SandstormSortie'], lint: ['lint:sandstormsortie'], checks: ['sandstormcheck'], smoke: [] },
   // TOYBOX GP (#7425): the kitchen-table circuit — pure sim + planner, so
   // toyboxcheck is Node-only and static carries no browser leg.
   toyboxgp: { dirs: ['src/games/ToyboxGP'], lint: ['lint:toybox'], checks: [['toyboxcheck', true]], smoke: [] },
@@ -132,8 +138,12 @@ export const SCOPES = {
   comet: { dirs: ['src/games/CometDrift'], lint: ['lint:comet'], checks: ['cometcheck'], smoke: [] },
   // #1502: Rogue dodged its gate since the batch-14 port — the dir was
   // unowned (escalate-to-all ran every OTHER suite but never roguecheck).
-  rogue: { dirs: ['src/games/Rogue'], lint: ['lint:rogue'], checks: [['roguecheck', true]], smoke: [] },
-  rally: { dirs: ['src/games/RallyCoDriver'], lint: [], checks: [['rallycheck', true], ['rallylinkcheck', true]], smoke: [] },
+  // #8091 audit: roguecheck carries no mutant suite (README mutants are
+  // hand-proofs); the [alias, true] flag only ever ran plain.
+  rogue: { dirs: ['src/games/Rogue'], lint: ['lint:rogue'], checks: ['roguecheck'], smoke: [] },
+  // #8091 audit: rallycheck carries no mutant suite -- rallylinkcheck's do
+  // (it parses --mutate); only rallycheck demoted.
+  rally: { dirs: ['src/games/RallyCoDriver'], lint: [], checks: ['rallycheck', ['rallylinkcheck', true]], smoke: [] },
   // #3103: PINBALL joins the table. pinballcheck is plain Node (zero DOM,
   // literal expectations), so it runs in the browser-free static job too.
   pinball: { dirs: ['src/games/Pinball'], lint: [], checks: ['pinballcheck'], smoke: [] },
@@ -199,6 +209,15 @@ export const SCOPES = {
   // survived on main across two sessions. Rule 5a: the first nightly on the
   // promotion branch is the CI-Chrome calibration.
   rtype: { dirs: ['src/games/RType'], lint: [], checks: [], smoke: ['rtypecheck'] },
+  // #8091: DOUBLE DRAGON -- the ~45-mutant suite only ever met a lane's
+  // terminal: ddragoncheck parsed '--mutant' where the table speaks
+  // '--mutate', so no wiring could ever plant anything (and none existed --
+  // it sat in MANUAL_CHECKS). The mutant block is Node-only (zero browser
+  // references), so it rides the browser-free nightly; ~12 min, over the
+  // ~2-min PR-leg budget, so NOT in PR_MUTATES. Promotion per #1575: the
+  // file leaves MANUAL_CHECKS in this same commit. The plain browser leg
+  // stays lane-advisory (npm run ddragoncheck) -- static has no dev server.
+  ddragon: { dirs: ['src/games/DoubleDragon'], lint: [], checks: [['ddragoncheck', true]], smoke: [] },
 };
 
 // #6193 part 1: the mutant legs a PR can afford. A game PR already pays its
@@ -221,6 +240,11 @@ export const SCOPES = {
 // touched GAMES' legs, and muteguardcheck's unmutated audit already gates
 // every PR (#1808). Promote a leg here when a sweep shows room under the
 // budget — the selftest below keeps the table honest meanwhile.
+// #8091 audit removed the firecrew/rogue/rallycheck legs: those scripts carry
+// no mutant suite (the wired legs only ever ran plain -- FireCrew's mutants
+// ride attractcheck --mutate; the rest are hand-proofs per README). Promote a
+// leg here only when the SCRIPT parses --mutate; run-checks --selftest now
+// guards exactly that.
 // Keyed by scope key; ciscope --selftest pins every entry to a real
 // [alias, true] leg of the named scope, so it cannot rot.
 export const PR_MUTATES = {
@@ -230,7 +254,6 @@ export const PR_MUTATES = {
   sweep: ['sweepcheck'],
   paper: ['papercheck'],
   tendeep: ['tendeepcheck'],
-  firecrew: ['firecrewcheck'],
   hunter: ['huntercheck'],
   excite: ['excitecheck'],
   qbert: ['qbertcheck'],
@@ -239,8 +262,7 @@ export const PR_MUTATES = {
   outrun: ['outruncheck'],
   lander: ['landercheck'],
   pong: ['pongcheck'],
-  rogue: ['roguecheck'],
-  rally: ['rallycheck', 'rallylinkcheck'],
+  rally: ['rallylinkcheck'],
   marbleRush: ['rollercheck'],
   skyhook: ['skyhookcheck'],
   lem: ['recmethods'],
@@ -332,9 +354,9 @@ export const MANUAL_CHECKS = [
   // #2779: CONTRA S1 readiness gate — browser-driven (needs the dev server);
   // advisory from the lane: npm run contracheck.
   "scripts/contracheck.mjs",
-  // #2807: DOUBLE DRAGON S1 readiness gate — browser leg needs the dev server;
-  // advisory from the lane: npm run ddragoncheck.
-  "scripts/ddragoncheck.mjs",
+  // #8091: ddragoncheck left this park -- the ddragon scope runs its mutant
+  // leg nightly now (the block is Node-only). The plain browser leg stays
+  // lane-advisory: npm run ddragoncheck.
   // #8029: rtypecheck left this list — it owns the `rtype` scope's smoke now.
   "scripts/creditscheck.mjs",
   // ORIZURU — browser-driven demo gate (needs the dev server);

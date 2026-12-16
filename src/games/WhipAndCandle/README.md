@@ -6,8 +6,8 @@ bonewright lit the keep's candles for itself in the Gate Hall, the Iron
 Knight guards the Vigil Hall below — and beneath that, past the gallery's
 last step, the Ashen Sovereign keeps a vigil of his own in a throne room the
 keep forgot. Break the candles, bank the hearts they cough up, and descend:
-the keep is a room graph now, and every hall is a decision. The last one is
-one-way.
+the keep is a room graph now, and every hall is a decision. Even the last one
+leads back — the throne room's dark stair is the keeper's to climb (#8122).
 
 ## Look — Graymount Keep (#7548 rule 1)
 
@@ -70,8 +70,8 @@ not from its siblings:
   frozen at the room's own hour; under it, a narrow dark case and a pendulum
   swinging on a sine of the tick (deterministic — the sim carries no rng, and
   the paint reads none). The two arches at the room's ends are the doors:
-  gold-trimmed, a faint glow breathing inside — the room is a door, not a
-  one-way like the throne's.
+  gold-trimmed, a faint glow breathing inside — the room is a door, and the
+  throne's stair arch is a door too (#8122).
 - **The gilded candles wear spent time's colors — and spent time's own
   motion** (#7887 item 3): the hall candles' own shape (aura, wax, drips,
   wick) with a sand-gold aura, a gold band and a gilded flame (`gildedFlame`
@@ -163,11 +163,14 @@ not from its siblings:
   strip, gallery with the iron candle, Iron Knight) and the throne room
   (room 2). Hold the direction at a hall's edge to descend / return
   (`DESCEND_R0_X`, `DESCEND_R1_X`); the swap happens mid-transition, the
-  clock runs, the world holds its breath. The throne room is **hidden and
-  one-way**: the iron candle on the gallery must be broken first, then hold
-  right at the hall's right edge (`DESCEND_R2_X`) — plain wall without it,
-  the audit knows. No return gate: `ROOM2_SPAWN_X`, and the way down is the
-  way through.
+  clock runs, the world holds its breath. The throne room is **hidden**: the
+  iron candle on the gallery must be broken first, then hold right at the
+  hall's right edge (`DESCEND_R2_X`) — plain wall without it, the audit knows.
+  The way back up is the dark stair at the throne room's left edge
+  (`RETURN_R2_X`, hold left): it lands at the Vigil Hall's right edge
+  (`ROOM1_R2_RETURN_X`), six past the hidden stair's own edge — the mirror of
+  `ROOM0_RETURN_X` (#8122). Retreat mid-crumble freezes the crumble (the foe
+  law) and the win stands on return.
 - **The stair is a law, not a texture**: the 45° strip is grabbable only on
   an edge-press of ↑ while inside the grab band (`STAIR_GRAB` above the feet,
   `STAIR_BASE_X..STAIR_TOP_X`), climbed slowly at `STAIR_SPEED` on both axes,
@@ -205,7 +208,7 @@ not from its siblings:
   death and transitions; the niche stays broken across respawn, and continue
   clears a dropped glass but keeps the banked charge. No score for scenery —
   the glass is the prize.
-- **The clock room is the timing bonus** (slice 7, #7869): a gilded block set in the Vigil Hall's gallery at the throw line (just right of the stair head) — any lash tier or a dagger breaks it, no score for scenery (the niche's law), and the broken block leaves the gallery's left end open (hold left there, on the gallery, to enter — a plain edge without it, the audit knows). Inside, the room runs its own `CLOCK_TICKS` (600 ≈ 10 world seconds) countdown that burns only while the keeper stands in it and slows through `hallHold` like every hall clock — the slice-5 glass finally has somewhere to spend itself (a flip inside stretches the budget by ~210 real ticks). Five gilded time-candles: each pays `CLOCK_CANDLE_SCORE` (150) and buys `CLOCK_REFUND` (120) ticks of the room clock back (capped); the fifth clears the room and **the clock pays out** — `CLOCK_CLEAR_SCORE` (1000) and `CLOCK_CLEAR_TIME` (1800 = 30 s) of torch-clock, capped at `TIME_LIMIT`: the one refund of time in the run. No hearts in the room — the keep's economy stays the keep's. Cleared OR expired (`clock.done`), the door seals for the run; expiry spits the keeper back to the gallery with no payout. The room holds no foe (the throne does not act across the wall, and no steel reaches it from inside — both audited); the way back is a door (hold right at x ≥ `CLOCK_EXIT_X`). Death inside respawns in it with the clock refilled and the candles still broken. The autopilot never enters — the proof run's ledger (3650) is untouched, the throne room's own precedent.
+- **The clock room is the timing bonus** (slice 7, #7869): a gilded block set in the Vigil Hall's gallery at the throw line (just right of the stair head) — any lash tier or a dagger breaks it, no score for scenery (the niche's law), and the broken block leaves the gallery's left end open (hold left there, on the gallery, to enter — a plain edge without it, the audit knows). Inside, the room runs its own `CLOCK_TICKS` (600 ≈ 10 world seconds) countdown that burns only while the keeper stands in it and slows through `hallHold` like every hall clock — the slice-5 glass finally has somewhere to spend itself (a flip inside stretches the budget by ~210 real ticks). Five gilded time-candles: each pays `CLOCK_CANDLE_SCORE` (150) and buys `CLOCK_REFUND` (120) ticks of the room clock back (capped); the fifth clears the room and **the clock pays out** — `CLOCK_CLEAR_SCORE` (1000) and `CLOCK_CLEAR_TIME` (1800 = 30 s) of torch-clock, capped at `TIME_LIMIT`: the one refund of time in the run. No hearts in the room — the keep's economy stays the keep's. Cleared OR expired (`clock.done`), the door seals for the run; expiry spits the keeper back to the gallery with no payout. The room holds no foe (the throne does not act across the wall, and no steel reaches it from inside — both audited); the way back is a door (hold right at x ≥ `CLOCK_EXIT_X`). Death inside respawns in it with the clock refilled and the candles still broken. The proof autopilot never enters — its ledger (3650) is untouched, the throne room's own precedent. The attract demo runs a **variant**, `plan(gs, 1)` (#7887 item 7): the same autopilot with the detour — after the iron heart is banked, turn into the gilded block, break it, hold left through the doorway, clear the room (the fifth candle's payout seals the door, so the walk out is the walk out) and rejoin the standard plan — so the attract shows players the secret while the ledger never moves. The slash law applies inside: the keeper faces where he walks, and the door lands him facing west, so the variant turns into every lash. The witness is whipcandlecheck 3b: the variant run is won, rooms {0,1,3,2}, 5/5 candles, ledger exactly 5400 (3650 + 750 + 1000), the same hearts and kills as the proof.
 - **The clock payout arms the quiver** (slice 8, #7904): clearing the clock
   room sets `gs.orb` to `ORB_VOLLEYS` (5) blessings. A ↓+A with charges left
   spends one heart **and one charge** and throws a **three-dagger volley** —
@@ -315,7 +318,7 @@ not from its siblings:
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after #8070)
+## Honest gaps (after #8122)
 
 This is three halls, not the keep. What Castlevania has that this slice does
 **not**:
@@ -326,7 +329,9 @@ This is three halls, not the keep. What Castlevania has that this slice does
   finally spends itself somewhere), five gilded time-candles pay score and buy
   the clock back, and clearing all five pays the torch-clock 30 seconds — the
   one refund of time in the run. Cleared or expired, the room seals; the
-  autopilot never enters (the 3650-ledger proof is untouched). The fidelity
+  proof autopilot never enters (the 3650-ledger proof is untouched) — the
+  attract demo's variant does (#7887 item 7: `plan(gs, 1)`, witness 3b — the
+  room is shown, the ledger never moves). The fidelity
   reading is recorded on #7869: the original's bonus language is hidden
   point-blocks ("whip the block for 1000 pts") and its clock tower is a route,
   not a bonus room — this game's own gap text ("timing-bonus room", "the
@@ -345,10 +350,12 @@ This is three halls, not the keep. What Castlevania has that this slice does
   0 hearts no longer stands you up; the keeper winds the coil from the squat
   and the release sweeps low along the floor — ground foes fall, the candle
   and the crown are out of reach, and letting go of ↓ stands you as ever.
-- **The throne room is one-way** — no return gate below the Vigil Hall: a
-  death there restarts the fight, and the keep's upper halls are left
-  behind. Deliberate (the way down is the way through), but the classic's
-  backtracking is not here.
+- **CLOSED by #8122** — the throne room's return gate: the dark stair at the
+  room's left edge (hold left at `RETURN_R2_X`) climbs back to the Vigil
+  Hall, landing six past the hidden stair's own edge (`ROOM1_R2_RETURN_X`) —
+  the mirror of `ROOM0_RETURN_X`. Retreat mid-crumble freezes the crumble (the
+  foe law) and the win stands on return; the autopilot ledger never moves (the
+  planner's retreat bound keeps it 5 px clear of the band).
 - **Deeper keep, and the cathedral** — three halls is the graph's first
   stairs; the classic's corridor of optional rooms (the bone-pillar maze,
   the clock room) and its cathedral top with Dracula proper are still
