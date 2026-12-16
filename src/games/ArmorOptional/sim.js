@@ -465,6 +465,33 @@ export const CFG = {
   SHRIKE_Y: 121,     // the crown band's base altitude
   SHRIKE_WHEEL: 6,   // the wheel's amplitude — ±6 px around the base (y ∈ 115-127)
   SHRIKE_WSTEP: 0.09,// the wheel's phase step (rad/tick) — pure, no RNG anywhere
+  // ---- slice 28: the hunter — the fifth kind, the walk-line diver (#8142 item 2) ----
+  // The shrike owns the jump apex; the hunter owns the WALK LINE. It cruises
+  // above everything the knight can reach by jumping from the ground (crown
+  // band 115-127, ground-jump apex ≈ 129.8) at y 90-102. The dive is the
+  // CAMPER'S PUNISHMENT, not the jumper's: the hunter WATCHES a grounded
+  // knight under it and commits only once that knight has stood STILL inside
+  // the window for HUNTER_WATCH straight ticks. A moving knight already
+  // out-drifts the pure solution, so a dive committed against a walker would
+  // miss — the watch is what makes the dive honest. The dive itself is a PURE
+  // SOLUTION like the leaper's bound — solved ONCE against the knight's
+  // position at commit and flown Euler-exact, no tracking, no RNG (law 3):
+  // a knight still walking (WALK 1.35 px/tick) drifts ≥ 24 px clear of the
+  // impact point by touchdown; a camper eats the strike. The sky pressures the
+  // walk line — standing still is the mistake, not jumping.
+  HUNTER_SCORE: 300,  // between the bound (250) and the crown (350)
+  HUNTER_VX: 1.1,     // the cruise's ground speed — its own clock, never ×mult
+  HUNTER_Y: 96,       // the cruise datum — above the crown band and both jump apexes
+  HUNTER_WHEEL: 6,    // the wheel's amplitude (y ∈ 90-102)
+  HUNTER_WSTEP: 0.07, // the wheel's phase step (rad/tick) — pure, no RNG anywhere
+  HUNTER_TRIGGER: 40, // the |dx| window the watch counts inside
+  HUNTER_WATCH: 60,   // straight still ticks under the window before the commit —
+                      //   above the planner's longest stand-run (56, measured on
+                      //   acts 5/10/12), so the bar checks stay honest; a real
+                      //   camper standing a full second still eats the dive
+  HUNTER_DVY: 4.4,    // the dive's fall speed px/tick (the shrike's plunge is 3.6)
+  HUNTER_COOL: 90,    // ticks before it will commit again
+  HUNTER_STRIKE: 6,   // the hover beat at the walk line — the torch's window
   // ---- slice 18: the husk — the second colossus (#7753 item 3) ----
   // The parity law: even acts are capped by the husk, odd acts by the Gate
   // Keeper (act 1 keeps its established first fight; loop 0 = act 1). The
@@ -599,6 +626,19 @@ export const STAGE = {
     { x: 230, x0: 180, x1: 280 }, // act 2 — the west sky, over the first bell
     { x: 440, x0: 380, x1: 500 }, // act 3 — the middle sky, over the second bell
     { x: 675, x0: 620, x1: 730 }, // act 4 — the east sky, over the third bell
+  ],
+  // Slice 28: the fifth kind — THE HUNTERS. Band-locked in the HIGH sky,
+  // authored west to east, one joins per act from act 2 (the leapers', the
+  // shrikes' and the ledge watches' shape — law 4's escalation, law 3's
+  // authoring — seed-independent). Each cruises above the crown band and
+  // dives at the walk line. The bands stay west of the gate, clear of the pit
+  // lips and the pit apex zones (apex ≈ x 314.5 / 574.5), and off every
+  // platform — a platform jump may only reach a band by drifting into it, and
+  // the audit's clone-and-step measures that.
+  hunters: [
+    { x: 128, x0: 92, x1: 165 },  // act 2 — the west walk, before the first crawl
+    { x: 372, x0: 345, x1: 400 }, // act 3 — between the first pit and bell 2's platform
+    { x: 508, x0: 480, x1: 535 }, // act 4 — between bell 2's platform and the second pit
   ],
 }
 
@@ -1267,6 +1307,17 @@ export function makeGame(opts = {}) {
         y: CFG.SHRIKE_Y, wheel: (s.x * 3) % (Math.PI * 2),
         animT: (s.x * 7) % 60,
       })),
+      // slice 28: the fifth kind joins one per act, west to east (law 4's
+      // shape; law 3's authoring — the bands are literal, seed-independent).
+      // The wheel's phase and the opening cooldown are pure functions of the
+      // authored x — never rolled (the shrike's precedent).
+      ...STAGE.hunters.slice(0, Math.min(loop, STAGE.hunters.length)).map((s) => ({
+        kind: 'hunter', x: s.x, x0: s.x0, x1: s.x1, dir: 1, alive: true,
+        y: CFG.HUNTER_Y, wheel: (s.x * 5) % (Math.PI * 2),
+        st: 'cruise', stT: 0, dvx: 0, cool: (s.x * 11) % CFG.HUNTER_COOL,
+        watch: 0, watchX: -1,
+        animT: (s.x * 7) % 60,
+      })),
     ],
     prev: { up: false, b: false },
     fx: [],                // sim-side event queue (juice drains it; trace-excluded)
@@ -1395,13 +1446,15 @@ function advanceShot(gs, t) {
   }
   // the torch bites one spiker and is spent — the shrike included (slice 17:
   // the band sits above the ground throw's peak, so the bite is the climb's
-  // reward; one torch, one bite, the same law for every kind)
+  // reward) and the hunter too (slice 28: the high sky, more than all — one
+  // torch, one bite, the same law for every kind)
   for (const s of gs.spikers) {
     if (!s.alive) continue
     if (Math.abs(t.x - s.x) < 9 && Math.abs(t.y - (s.y ?? CFG.GROUND_Y - 6)) < 10) {
       s.alive = false
       gs.score += s.kind === 'leaper' ? CFG.LEAPER_SCORE
-        : s.kind === 'shrike' ? CFG.SHRIKE_SCORE : CFG.SPIKER_SCORE
+        : s.kind === 'shrike' ? CFG.SHRIKE_SCORE
+        : s.kind === 'hunter' ? CFG.HUNTER_SCORE : CFG.SPIKER_SCORE
       gs.kills++
       gs.fx.push({ t: s.kind === 'shrike' ? 'shrikedie' : 'pop', x: s.x, y: s.y ?? CFG.GROUND_Y - 6 })
       return 'spent'
@@ -1568,6 +1621,7 @@ const KEEPER_STATE_CODES = { rise: 0, pace: 1, windup: 2, recover: 3, break: 4, 
 // Slice 18: the husk's own alphabet — the charge has no keeper analogue.
 const HUSK_STATE_CODES = { rise: 0, pace: 1, windup: 2, charge: 3, recover: 4, down: 5 }
 const LEAP_STATE_CODES = { crouch: 0, leap: 1, recover: 2 } // slice 11: the bound's states
+const HUNTER_STATE_CODES = { cruise: 0, dive: 1, strike: 2, climb: 3 } // slice 28: the diver's
 
 function stepKeeper(gs) {
   const kp = gs.keeper
@@ -1800,6 +1854,79 @@ function stepShrike(gs, s) {
   s.y = CFG.SHRIKE_Y + CFG.SHRIKE_WHEEL * Math.sin(s.wheel)
 }
 
+// Slice 28: the hunter keeps its own clock — the shrike's law. The cruise is
+// the shrike's patrol shape (the bounce at the authored ends) one band higher;
+// the dive is the leaper's pure-solution shape solved against the KNIGHT: the
+// horizontal speed is solved once at commit so the diver arrives at the
+// knight's position at commit exactly when the fall completes, then flown
+// Euler-exact — no tracking, no second thought, zero randomness spent (law 3).
+// The WATCH is what makes the commit honest: the diver only solves against a
+// knight that has stood still under it for HUNTER_WATCH straight ticks — a
+// walker out-drifts the solution (≥24px by touchdown), so a dive fired at a
+// moving knight is a lie the sim refuses to tell. The counter is the KNIGHT's
+// immobility, not the hunter's patience: it resets the instant the knight
+// moves, leaves the ground, or leaves the window, and it rides the hash (it is
+// future truth — it decides when the next commit can fire).
+// The strike beat is the hover at the walk line; the climb goes straight home
+// and the wheel resumes where the phase left it.
+function stepHunter(gs, s) {
+  if (s.cool > 0) s.cool--
+  if (s.st === 'cruise') {
+    s.x += CFG.HUNTER_VX * s.dir
+    if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
+    if (s.x >= s.x1) { s.x = s.x1; s.dir = -1 }
+    s.wheel += CFG.HUNTER_WSTEP
+    s.y = CFG.HUNTER_Y + CFG.HUNTER_WHEEL * Math.sin(s.wheel)
+    const k = gs.k
+    // the watch: a grounded knight ON THE WALK LINE — the ground itself,
+    // platform tops don't count — inside the window. Still = its x hasn't
+    // moved since the last watched tick. The dive commits only when the watch
+    // expires: pure solution, solved once against THIS instant's position,
+    // never tracked.
+    const inWin = !k.dead && k.onGround && k.y >= CFG.GROUND_Y - 0.5
+        && Math.abs(k.x - s.x) < CFG.HUNTER_TRIGGER
+    const still = inWin && s.watchX >= 0 && Math.abs(k.x - s.watchX) < 0.05
+    s.watch = still ? s.watch + 1 : 0
+    s.watchX = inWin ? k.x : -1
+    if (inWin && s.cool <= 0 && s.watch >= CFG.HUNTER_WATCH) {
+      s.st = 'dive'
+      s.stT = 0
+      s.watch = 0
+      s.watchX = -1
+      const fall = (CFG.GROUND_Y - 8 - s.y) / CFG.HUNTER_DVY
+      s.dvx = (k.x - s.x) / fall
+    }
+    return
+  }
+  if (s.st === 'dive') {
+    s.stT++
+    s.x += s.dvx
+    s.y += CFG.HUNTER_DVY
+    if (s.y >= CFG.GROUND_Y - 8) {
+      // touchdown at the walk line — the strike altitude, beak down
+      s.y = CFG.GROUND_Y - 8
+      s.st = 'strike'
+      s.stT = 0
+    }
+    return
+  }
+  if (s.st === 'strike') {
+    s.stT++ // the hover beat — the vulnerable window, the torch's
+    if (s.stT >= CFG.HUNTER_STRIKE) { s.st = 'climb'; s.stT = 0 }
+    return
+  }
+  // climb — straight home; the wheel resumes where the phase left it
+  s.stT++
+  s.y -= CFG.HUNTER_DVY
+  const base = CFG.HUNTER_Y + CFG.HUNTER_WHEEL * Math.sin(s.wheel)
+  if (s.y <= base) {
+    s.y = base
+    s.st = 'cruise'
+    s.stT = 0
+    s.cool = CFG.HUNTER_COOL
+  }
+}
+
 export function step(gs, input = {}) {
   gs.tick++
   const k = gs.k
@@ -1961,6 +2088,8 @@ export function step(gs, input = {}) {
       stepLeaperBeat(gs, s) // slice 11: the bound keeps its own clock
     } else if (s.kind === 'shrike') {
       stepShrike(gs, s) // slice 17: the sky keeps its own clock too
+    } else if (s.kind === 'hunter') {
+      stepHunter(gs, s) // slice 28: the diver keeps its own clock too
     } else {
       s.x += CFG.SPIKER_SPEED * mult * s.dir
       if (s.x <= s.x0) { s.x = s.x0; s.dir = 1 }
@@ -2086,6 +2215,15 @@ export function stateHash(gs) {
     // slice 17: the shrike's truth rides the hash too — the wheel's phase and
     // the altitude (the sky is sim truth like the bound's arc)
     if (s.kind === 'shrike') { mix(s.y); mix(s.wheel) }
+    // slice 28: the diver's truth rides the hash too — state, the committed
+    // dive vector (it is not derivable from the live state), the wheel, the
+    // cooldown, the beat clock and the watch (it decides when the next commit
+    // can fire — future truth, the watchX memory rides with it)
+    if (s.kind === 'hunter') {
+      mix(s.y); mix(s.wheel); mix(HUNTER_STATE_CODES[s.st])
+      mix(s.dvx); mix(s.cool); mix(s.stT)
+      mix(s.watch); mix(s.watchX)
+    }
   }
   // slice 2's truth: the seed state, the gifts, the bells, the drops, the fan
   mix(gs.rng)

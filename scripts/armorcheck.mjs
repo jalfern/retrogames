@@ -387,6 +387,33 @@
 // next rise must re-probe contact-aware FIRST — slice 27's shape: measure
 // before authoring, split only if the measurement says the shared table
 // does NOT thread.
+// Slice 28's laws (check 45): the walk-line hunter (#8142 item 2) — the
+// fifth kind and the first that LEAVES the sky. It cruises y 90-102 (above
+// the crown band AND the ground-jump apex ≈129.8 — the shrike owns the jump,
+// the hunter owns the walk line), and the dive is the CAMPER'S PUNISHMENT:
+// the watch. A grounded knight ON THE WALK LINE inside the |dx| < 40 window
+// is watched; the counter rides the KNIGHT's immobility (|dx| < 0.05 since
+// the last watched tick) and resets the instant the knight moves, leaves the
+// ground, or leaves the window. The dive commits only when the watch expires
+// (HUNTER_WATCH = 60 straight still ticks, cool expired): 60 is above the
+// planner's longest stand-run — 56, measured on acts 5-7/9-12/14-18, the
+// sweep covering acts 0-30 — so every bar check stays honest without the
+// planner learning a new look, and a real camper standing a full second
+// still eats the dive. Then it commits ONE ballistic dive — solved ONCE
+// against the COMMIT position (dvx = dx/fall from the strike altitude 182),
+// flown Euler-exact, no tracking, no RNG (law 3's shape): the hash covers
+// dvx, watch and watchX (the watch is future truth — it decides when the
+// next commit can fire), so a mid-dive re-solve would be sim truth, not
+// look. The design math is the proof: WALK 1.35 px/tick drifts the walker
+// ≥ 24 px clear of every touchdown (measured floor 24.5), the camper eats
+// the strike (hit ~tick 79 of a still stand: watch 60 + fall 18-21; the
+// second dive cannot start before ~178 — cool 90 lands on climb completion).
+// The bands are authored clean of pit lips, pit apexes and platform edges;
+// every spawn phase (wheel, cool stagger, animT) is a pure function of the
+// authored x — the seed stream is never spent. The ground throw peaks y≈166,
+// below the cruise ceiling 112: only the six-tick strike hover (172-192) is
+// the torch's window. The yard stills the whole rampart (phase !== 'play' →
+// the kind holds its breath).
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -903,7 +930,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 // ---------- 19. the second watch: authored order, seed-independent ----------
 {
     const seat = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike')
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike'
+            && s.kind !== 'hunter')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     r.check('watch: act 2 puts one on the first platform — under bell 1',
         JSON.stringify(seat(1)) === JSON.stringify(['222@142[200-244]']), seat(1).join(' '))
@@ -912,8 +940,9 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         seat(3).length === 3 && seat(3)[2] === '660@142[640-680]' &&
         // slice 11: the roster grows — act 4 carries 5 ground + 3 ledges + 3 bounds;
         // slice 17: the sky joins the roster — loop 4 carries 5 ground + 3 ledges +
-        // 3 bounds + 3 shrikes (one joins per act from act 2, law 4's shape)
-        makeGame({ seed: 1, loop: 4 }).spikers.length === 14,
+        // 3 bounds + 3 shrikes (one joins per act from act 2, law 4's shape);
+        // slice 28: the hunter joins too — 3 more, one per act from act 2
+        makeGame({ seed: 1, loop: 4 }).spikers.length === 17,
         `act3 ${seat(2).join(' ')} act4 ${seat(3).join(' ')}`)
     r.check('watch: the order is authored, never rolled — seed-independent',
         JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 99)) &&
@@ -1092,7 +1121,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         .filter((s) => s.y === undefined)
         .map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const ledgeSeats = (loop, seed = 1) => makeGame({ seed, loop }).spikers
-        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike')
+        .filter((s) => s.y !== undefined && s.kind !== 'leaper' && s.kind !== 'shrike'
+            && s.kind !== 'hunter')
         .map((s) => `${s.x}@${s.y}[${s.x0}-${s.x1}]`)
     const lit = (t) => t.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
     const authoredGround = STAGE.spikers.map((s) => `${s.x}[${s.x0}-${s.x1}]`)
