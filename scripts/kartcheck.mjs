@@ -264,6 +264,21 @@ console.log('— rules (proven by state, not prose) —')
         g3Found ? 'recipe: playFanfare + 440->1760 triangle 0.9s + 1568 Hz tail + rumble, win only, confetti frozen at spawn' : 'win sting wiring not found in index.jsx')
 }
 {
+    // #8152 items 1-2 — HUD legibility. The speed bar's track must clamp to the
+    // space left of the place readout (at PORT_W 256 the fixed 84px track ran
+    // under it and ate the readout's left stem), the empty item slot carries a
+    // dim "?" placeholder so the chrome never reads unfinished, and the attract
+    // watch-hint sits on its own dark plate instead of the live track showing
+    // through the 0.62 band under 8px type.
+    const jsx4 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    const g4Found = /const trackW = inOverlay \? Math\.min\(84, Math\.max\(28, W - 22 - psW - 150\)\) : 84/.test(jsx4) &&
+        /ctx\.fillText\('\?', 25, PLAY_H \+ 18\)/.test(jsx4) &&
+        /ctx\.fillRect\(W \/ 2 - hw \/ 2 - 5, 133, hw \+ 10, 11\)/.test(jsx4)
+    check('HUD: clamped speed track, slot placeholder, plated watch hint (#8152)',
+        g4Found,
+        g4Found ? 'recipe: trackW clamps left of the readout, dim ? in the empty slot, 0.85 plate under the hint line' : 'one of the #8152 HUD fixes not found in index.jsx')
+}
+{
     const g2 = makeGame()
     g2.phase = 'race'
     const k = g2.karts[1]
