@@ -3455,11 +3455,20 @@ if (MUTANT) {
                     const ink = []
                     const ctx = { fillStyle: '', fillRect: (x, y) => { if (x >= 124 && x < 141 && y >= 19 && y < 26) ink.push(ctx.fillStyle) } }
                     m.drawHud(ctx, gs)
-                    // '#000' is the pill's drop shadow (it rides into the zone at
-                    // +1,+1); the foreground must be one color, 25 px — the '1-1'
-                    // ink count. A '4-1' tag (29 px) or any other color fails here.
-                    const fg = ink.filter((c) => c !== '#000')
-                    return fg.length === 25 && fg.every((c) => c === '#8fd0ff')
+                    // #8091 Finding 2: the harm signature is exactly 25 px of
+                    // the planted street blue, and nothing else may inflate
+                    // the count. The zone is not empty: the hideout runs six
+                    // waves (#7775 gap-2), so the tick row starts at x 96 with
+                    // a 6px pitch and tick six (x 126) lands inside it — the
+                    // old "everything but the shadow" count read that one tick
+                    // pixel as tag ink (fg=26 vs the demanded 25) and
+                    // pill-blind survived the plant silently. Count only
+                    // '#8fd0ff': the drop shadow ('#000'), idle ticks
+                    // ('#3a3f52'), the blink ('#8a7333') and a live tick
+                    // ('#ffd98a') all fall away. Green on main as-is, and
+                    // still green once #8092 shifts the tick row clear.
+                    const fg = ink.filter((c) => c === '#8fd0ff')
+                    return fg.length === 25
                         ? 'HARM NAMED: the hideout\'s pill reads 1-1 in street blue again — the fourth chapter wears the first chapter\'s tag, and a player who just punched through the factory cannot see where they are: the stage pill lies about the run'
                         : null
                 },
@@ -3722,9 +3731,12 @@ if (MUTANT) {
 // (four tags, four colors, an unknown stage falls back to the street), and
 // the pixels — drawHud is rendered per stage on a recording ctx and the pill
 // zone (x 124..140, rows 19..25) is decoded back into a 7x17 grid that must
-// match FONT glyph for glyph. The zone carries nothing else: wave ticks end
-// at x 118 (#7354 shifted them a pitch), the shadow rides '#000', the boss
-// bar sits on row 34, the score/lives flashes start at row 26.
+// match FONT glyph for glyph. The zone carries other ink — the hideout runs
+// six waves (#7775 gap-2), so its tick row starts at x 96 with a 6px pitch
+// and the sixth tick (x 126) lands inside it — but never in a tag color:
+// the scenario parks waveIdx at -1, so every tick draws idle slate
+// (#3a3f52), the shadow rides '#000', the boss bar sits on row 34, and the
+// score/lives flashes start at row 26. (#8091 Finding 3.)
 {
     const tags = [1, 2, 3, 4].map((s) => stageTag(s).tag)
     r.check('#7755 stage pill — the table names all four chapters (1-1..4-1)',
@@ -3740,6 +3752,11 @@ if (MUTANT) {
         const st = stageTag(s)
         const gs = makeGame(5)
         gs.stage = s
+        // #8091 Finding 3: park the wave ticks — a LIVE tick wears #ffd98a,
+        // the hideout's own tag color, so a mid-wave decode would read tick
+        // gold as tag ink. waveIdx -1 draws every tick idle slate, which no
+        // chapter's tag color matches.
+        gs.waveIdx = -1
         const ink = []
         const ctx = { fillStyle: '', fillRect: (x, y) => { if (ctx.fillStyle === st.color && x >= 124 && x < 141 && y >= 19 && y < 26) ink.push([x - 124, y - 19]) } }
         drawHud(ctx, gs)
