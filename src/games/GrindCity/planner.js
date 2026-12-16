@@ -42,10 +42,13 @@ export const WP = [
 // Heelflip law — no brake. The crest's downhill switches pump AND push off, so
 // B is free for a true rising edge on the first airborne tick; cool swallows
 // the landing manual. The showcase banks the heel flick it shows (slice 119).
-// v = 10 is the BIG loop (#3941 slice 129): v0's drain aimed straighter into
-// the gap lane (WP_AIR) with the lip pop ONE tick earlier — 8.66 m/s into the
-// ollie buys the two centimetres the apex quantization withholds from v0's
-// 1.28, so the landing pays Big Air (rise 1.30) and shouts it UNACCOMPANIED.
+// v = 10 is the BIG loop (#3941 slice 129, RESTORED by #7850): v0's drain
+// aimed straighter into the gap lane (WP_AIR), the lip pop at the CLASSIC
+// gate 10 — the straighter line carries ~8.8 m/s into the ollie, so the
+// landing pays Big Air (rise 1.30) and shouts it UNACCOMPANIED. The tier
+// rides SOLO on the straighter lane, no combo to compete with; v10's
+// signature is the solo tier at 1.30, not centimetres over v0 (the gap
+// itself rides 1.31 now — momentum carried the classic line past the miss).
 // v = 11 is the RUNG loop (#3941 slice 131): the manual showcase with its
 // thumb ON the ladder — v2's drain, but steer held while the tail is down, so
 // the sim's ground ladder (slice 38) extends ask-by-ask to its 720° ceiling and
@@ -62,14 +65,16 @@ export function makeBot(v = 0) {
     return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false, dareFired: false, dareDone: false }
 }
 
-// #3941 slice 129 — THE BIG route: v0's drain with the drop-in aimed AT the
-// gap lane instead of at the plaza edge it later curves to. The straighter
-// line carries ~0.17 m/s more into the kicker lip (8.66 vs 8.49), and combined
-// with the one-earlier press (see botInner) that buys the ollie the two
-// centimetres the apex quantization withholds from v0's 1.28 — rise 1.30, the
-// Big Air band. Legs 1–9 are WP verbatim, so every letter, the trench, the
-// pipe and the far-coping pop ride exactly where v0 rides them; only leg 0
-// moved, and only 0.4 m inward. v0–v9 never read this table: pins hold.
+// #3941 slice 129 — THE BIG route (RESTORED by #7850): v0's drain with the
+// drop-in aimed AT the gap lane instead of at the plaza edge it later curves
+// to. The straighter line carries more speed into the kicker lip than v0's
+// curving drain — the restored classic press (gate 10, see botInner) measures
+// ~8.8 m/s into the ollie — and that samples the apex INSIDE the band: rise
+// 1.30 at the shipped aim, the Big Air band, riding SOLO. The ladder law
+// pays the whole aim lane (x 4.30–5.00, every aim ≥ 1.30). Legs 1–9 are WP
+// verbatim, so every letter, the trench, the pipe and the far-coping pop ride
+// exactly where v0 rides them; only leg 0 moved, and only 0.4 m inward.
+// v0–v9 never read this table: pins hold.
 export const WP_AIR = [{ x: 4.6, z: -16, r: 3.0 }].concat(WP.slice(1))
 
 // #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
@@ -397,16 +402,17 @@ function botInner(st, bot) {
         if (bot.gseq === 1) pad.a = true
         if (bot.v === 1 && st.air && !bot.flipF && !bot.bWas) { pad.b = true; bot.flipF = true }
         else if (bot.v === 1 && st.air && bot.flipF && (st.airFlipTurns || 1) < 2) pad.b = true
-        // #3941 slice 129 — v10 pops ONE TICK EARLIER (9 where the classic
-        // waits for 10): lower on the face the line has not yet bled into the
-        // lip, so 8.66 m/s instead of 8.49 rides into the ollie. The face is
-        // the razor — measured: ONE tick early (gate 8, press z≈2.73) the
-        // climbing surface eats the launch (rise collapses to 0.19); TWO
-        // ticks early (gate 7, press z≈2.58) the rise pays (1.31) but the
-        // wrong-speed approach mis-times the cruise and the ride never
-        // finishes. WP_AIR's straighter aim buys the margin. See the WP_AIR
-        // header and botInner's slice note.
-        if (bot.gseq >= (bot.v === 10 ? 9 : 10) && st.z < 8.2) pad.a = true
+        // #7850 — v10 rides the CLASSIC press again (gate 10). Momentum
+        // inverted the razor: slice 129's one-tick-early pop (gate 9) was
+        // measured to buy the tier on the old feed, but the hotter feed's
+        // straighter WP_AIR aim now reads ≤1.29 on the early press across
+        // the WHOLE aim lane (the paid plateau went EMPTY) while the SAME
+        // pop one tick late reads 1.30, inside the band. The restored razor
+        // is TWO ticks wide on the late side: deny the press one tick and
+        // the climb absorbs it (still 1.30), deny two and it is a 1.29 fall
+        // out of the band. The classic timing is the shipped press that
+        // pays. See the WP_AIR header and the ladder law in grindcheck.
+        if (bot.gseq >= 10 && st.z < 8.2) pad.a = true
         if (bot.gseq > 70) { bot.gseq = 0; bot.flipF = false }
     } else if (bot.i === 2 && !st.air && st.z > 1.6 && st.z < 3.6 && st.speed > 4 && bot.seq < 0) {
         bot.gseq = 1
@@ -551,9 +557,18 @@ function botInner(st, bot) {
     // never a promise the wall won't keep; speed ≥ 4.5 buys the hang.
     // cool=90 at the press covers the landing (slice-119 precedent) — the
     // catch must not arm a manual into the tail of the spin.
+    // #7850 — the press also waits out the landing grace (manualT ≤ 0). The
+    // sim's manual-start rule fires on ANY A-edge while the grace is armed,
+    // and momentum's hotter feed launches the bot off the crest drop-away
+    // onto the QP shoulder one window before the press: the grace was still
+    // alive at the old press tick and the sim ate it as Manual (t422, no
+    // plant). Holding the press ~14 ticks for the grace to expire restores
+    // the plant. The face climb bleeds the bot to ~3.9 m/s by expiry, so the
+    // speed floor drops 4 → 3.5: still above the sim's own PLANT_SPEED (3.0)
+    // with margin, and the wall keeps the board (climb ≈ 5 m/s·m/m pays).
     if (bot.v === 8) {
         if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && bot.seq < 0 && bot.gseq === 0 &&
-            bot.cool === 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 4) {
+            bot.cool === 0 && st.manualT <= 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 3.5) {
             bot.pF = true; bot.pT = 56; bot.cool = 90
             pad.a = true
             pad.right = true; pad.left = false   // steer AT the takeoff tick — the plant
@@ -582,9 +597,16 @@ function botInner(st, bot) {
     // cool=90 at the press keeps the manual out of the landing (slice-119
     // doctrine), and Revert rides the toast behind its own tier word — the
     // first-paid guard slice 127 added, exercised, not extended.
+    // #7850 — the same grace wait as v8 (manualT ≤ 0): the landing-grace
+    // Manual was eating the steer-free press too; the plant only returns
+    // once the press lands after the grace has expired. And the same floor
+    // drop 4 → 3.5: the face climb bleeds the bot to ~3.9 m/s by grace
+    // expiry, so the old floor would hold the press hostage until the stall
+    // rule abandons the line (no plant, classic run). 3.5 still clears the
+    // sim's PLANT_SPEED (3.0) with margin.
     if (bot.v === 9) {
         if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && bot.seq < 0 && bot.gseq === 0 &&
-            bot.cool === 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 4) {
+            bot.cool === 0 && st.manualT <= 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 3.5) {
             bot.pF = true; bot.pT = 90; bot.cool = 90
             pad.a = true
             pad.right = false; pad.left = false   // the press is steer-free — the plant captures nothing
@@ -598,28 +620,28 @@ function botInner(st, bot) {
     }
 
     // #3941 slice 129 — the BIG loop (#3941): the middle tier closes. The
-    // tier family jumps from no paid air straight to Mega: v0's gap pop lands
-    // rise 1.28 (two centimetres under BIG_RISE — the sim samples the apex at
-    // tick granularity, so the true parabola shaves ~vy·dt/2) and the slam
-    // lands ~4.4 m; the band in between has never stood on the callout. v10
-    // rides v0's drain and pops the SAME kicker lip ONE TICK EARLIER (the
-    // press law in the gap block answers 9 instead of 10 for v10): lower on
-    // the face the line has not yet bled, so more speed rides into the ollie
-    // (vy = 4.6 + 0.16·speed) and the sampled rise lands inside 1.30–1.90.
-    // One tick earlier presses lower on the face — two ticks clip into it (the
-    // climbing face outruns the board), so the squeeze is real: WP_AIR runs
-    // the lane STRAIGHTER (the drop-in aims at the gap lane instead of
-    // curving into it) to carry the extra ~0.06 m/s the quantization asks
-    // for. The press never steers — v0's lane arrives under the WP dead-band
-    // (that is why v0 pays no Spin word either), rot stays 0, no spin word
-    // exists to compete, and land() pays Gap → Big Air in one tick with Gap
-    // off the whitelist by design (slice 127): the TIER is the tick's first
-    // vocabulary word, so BIG AIR! stands unaccompanied exactly as the
-    // original prints it. The far-coping Melon + Revert follows behind its
-    // own burn — the loop speaks BIG AIR! first and REVERT! last, mirroring
-    // v9's MEGA cadence one tier down. Zero new bot fields and no v10-pad
-    // block: the discipline lives in the two touched lines (press delay +
-    // WP_AIR), which is exactly what the slice's laws grade.
+    // gap pop is the one pop whose height is a dial, and the Big Air band
+    // (1.30–1.90) is what v10 stands on — the attract line that finally pays
+    // the tier between the silent gap and the Mega slam. v10 rides v0's
+    // drain and pops the SAME kicker lip at the CLASSIC gate 10 (RESTORED by
+    // #7850 — this slice once shipped a one-tick-earlier press, but the
+    // hotter momentum feed reads ≤1.29 on the early press across the whole
+    // aim lane, the paid plateau went EMPTY, while the classic pop pays):
+    // the straighter WP_AIR aim carries ~8.8 m/s into the ollie and the
+    // sampled rise lands inside the band — 1.30 at the shipped aim. The sim
+    // samples the apex at tick granularity (the true parabola shaves
+    // ~vy·dt/2), so the press razor is TWO ticks wide on the late side: one
+    // tick of slip is absorbed (still 1.30), two is a 1.29 fall out of the
+    // band. The press never steers — v0's lane arrives under the WP dead-
+    // band, rot stays 0, no spin word exists to compete, and land() pays Gap
+    // → Big Air in one tick with Gap off the whitelist by design (slice 127):
+    // the TIER is the tick's first vocabulary word, so BIG AIR! stands
+    // unaccompanied exactly as the original prints it. The far-coping Melon +
+    // Revert follows behind its own burn — the loop speaks BIG AIR! first and
+    // REVERT! last, mirroring v9's MEGA cadence one tier down. Zero new bot
+    // fields and no v10-pad block: the discipline lives in the two touched
+    // lines (press gate + WP_AIR), which is exactly what the slice's laws
+    // grade.
     return pad
 }
 

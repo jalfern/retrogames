@@ -7488,9 +7488,12 @@ the shout, slice 128 proved the ceiling (MEGA solo) and Big Air — rise 1.30–
 — had been paid before (the #3941 searched line's secret-bowl pop banks one,
 slice 48) but **never on the attract**: no rider on the plate reached the band,
 so no visitor ever heard it. This slice closes that: the plate grows an
-eleventh style, `BIG` (v10), whose gap pop lands **on the band** at rise 1.30:
-the lip that used to launch v0's silent 1.28 now launches a shoutable tier, and
-the ride is otherwise v0's drain (rail, grind, revert, no spin).
+eleventh style, `BIG` (v10), whose gap pop lands **on the band** at rise 1.30
+and rides the tier **unaccompanied**, the rest of the ride v0's drain (rail,
+grind, revert, no spin). #7850 restored the ride after the momentum slice
+(#7800) re-timed it: the one-tick-early press this slice first shipped was
+retired — the classic gate-10 press is the shipped tick, and v0's own gap pop
+now rides 1.31 inside the band too.
 
 **Why a wall line is the wrong tool (the measurement that shaped the slice).**
 The slice-128 note suggested "a softer pump into the same wall", and the first
@@ -7508,86 +7511,97 @@ probe did the arithmetic against the plant law and it does not close:
   of the wall family's reach *by the laws on the books* — honest, and it moved
   the search to the one pop whose height is a dial: the gap ollie.
 
-**The lip quantisation (the real finding).** v0's pop reaches **1.28**, two
-centimetres under the band — and the rise here is what the game SAMPLES, not the
-arc's true top: land() pays `airTop − launchY`, both measured at tick passes, so
-the apex can be missed by up to half a tick of climb (`vy·dt/2`). The gap lip is
-a stair of sampled values (1.17 / 1.28 / …) and no press-slide on v0's stance
-lands in 1.30–1.90: one tick earlier reads **1.29** (one cent short of the floor),
-one tick later reads 1.27, and two ticks earlier the face eats the launch
-entirely (z≈2.76, rise collapses to 0.19). The fix is not a new verb — it is
-catching the pop one tick earlier AND buying the speed that tick costs, so the
-launcher rises instead of clipping.
+**The lip quantisation (the real finding).** The rise here is what the game
+SAMPLES, not the arc's true top: land() pays `airTop − launchY`, both measured
+at tick passes, so the apex can be missed by up to half a tick of climb
+(`vy·dt/2`). The gap lip is a stair of sampled values, and the momentum slice
+(#7800) carried the classic line past the miss: **v0's gap pop now rides 1.31,
+INSIDE the band** — the flagship line pays the tier it once fell one
+quantization step short of. That is the honesty twist #7850 lives with: the
+band floor is real AND the classic line now stands on it, so v10's signature is
+no longer "centimetres v0 is denied" — it is the tier riding **solo** on the
+straighter lane at the classic press.
 
-**The v10 line (WP_AIR=0 with a slower aim and a hair-earlier pop).** v0's drain
-with leg 0 moved: entry aim x 5.0 → **4.6** (a shallower line into the lane) and
-the pop releases at `gseq ≥ 9` (v0 and the rest of the plate still wait for 10;
+**The v10 line (WP_AIR=0 aimed at the gap lane, the CLASSIC press).** v0's drain
+with leg 0 moved: entry aim x 5.0 → **4.6** (a shallower line into the lane),
+and the pop releases at the **classic `gseq ≥ 10`** — the shared pop law answers
+10 for EVERY line (#7850 retired the one-tick-early special case
 `bot.v === 10 ? 9 : 10`):
-- the press arrives at z≈2.87 — the moment `z ≥ 2.85` holds and the delay is
-  gone — and the pop launches at **vy 5.97** against v0's 5.94 (both measured:
-  v0's press z≈3.05 at 8.49 m/s; v10's z≈2.87 at 8.66 m/s — the
-  straighter leg-0 aim carries ~0.17 m/s more into the lip, and the one-tick-
-  earlier press catches it before the pump bleeds);
-- launch y ≈ 0.46 (the lip), sampled apex y ≈ **1.7603** ⇒ rise **1.30** —
-  exactly on the band floor, tier pays, shout fires;
-- an aim sweep (x = 4.35–4.90) shows the picture honestly: the plateau at 1.30 is
-  **narrow** — x∈[4.55, 4.70] (0.15 m wide, all five seeds, all byte-identical) —
-  and x≤4.50 or x≥4.75 fall back to no tier pay (19430–19530 by x); the press razor is one tick
-  wide besides (gate 9 only pays-and-finishes: gate 8 → 0.19, gate 10 → 1.29, one
-  cent under the floor). The line is balanced on a single tick by construction —
-  any wider plateau would be fiction;
+- the momentum feed **inverted the razor**: the one-tick-early press (gate 9)
+  now reads **≤1.29 across the whole aim lane** — the paid plateau went EMPTY —
+  while the SAME pop one tick late (gate 10) reads **1.30, inside the band**.
+  The classic timing is the shipped press that pays;
+- the straighter leg-0 aim carries ~**8.8 m/s** into the lip at the classic
+  press (measured 8.79 at z≈3.12), and the sampled rise lands at **1.30** —
+  the band floor, tier pays, shout fires;
+- the aim sweep (x = 4.30–5.00, step 0.05) shows the picture honestly: **every
+  aim pays (15/15)** — the six lane edges read 1.31, the plateau 1.30 — so the
+  paid plateau is the lane itself and the 0.15 m reach margin the momentum
+  slice killed is back; the press razor at the shipped aim is **TWO ticks
+  wide**: deny the press one tick and the climb absorbs it (still 1.30), deny
+  two and it reads 1.29, out of the band;
 - everything else inherits v0: rot ≡ **0** (the press still lands inside WP's
   dead-band — v10 needs **no discipline block**; spin 0 is mechanic, not
   policy), the board latches the plaza rail, lip and far-coping toasts pay,
-  Revert! lands. Win at **t=1024**, score **20890** — the pop tick now banks
-  `Gap:500 + Big Air:150` where v0's 1.28 landed with the gap alone — across
-  seeds 3/5/7/11/42, all byte-identical.
+  Revert! lands. Win at **t=1052** (the momentum constants moved the close
+  from the original 1024), score **20890** — the pop tick banks
+  `Gap:500 + Big Air:150` — across seeds 3/5/7/11/42, all byte-identical.
 
 **Honesty: the shout stays ONE word.** The band pays at the same landing tick
 as Gap (silent) and the far-side grind (WP dead-band, no Spin word) — so the
-callout at 328 speaks `BIG AIR!` alone, then Revert! at 732 as every revert
-does. The style is named **BIG**, not BIG AIR, so the trick chip never competes
-with the tier for the board (`STYLE_NAMES` tail: `MEGA`, `BIG`).
+callout speaks `BIG AIR!` alone, then Revert! behind the burn as every revert
+does (measured `BIG AIR!` at 325, `REVERT!` at 766; the tier tick's only
+whitelisted word is Big Air). The style is named **BIG**, not BIG AIR, so the
+trick chip never competes with the tier for the board (`STYLE_NAMES` tail:
+`MEGA`, `BIG`).
 
-**Harness.** grindcheck 934 → **937** laws, all green:
+**Harness.** grindcheck's slice-129 rows are re-grounded to the RESTORED
+signatures, all green:
 - *plate-structure*: STYLE_N 11, the `BIG` tail with the slice-128 MEGA clause
-  kept, WP_AIR at 4 entries with the 0-branch grown to `9|10`, the selector
-  prefix `0|1|2|3|4|5|9|10`, and v0/v2–v9 keeping their dead-band legs;
-- *slice 129 driven*: across seeds 3/5/7/11/42 — finish@1024, tier word exactly
-  `BIG AIR!` then `Revert!`, rot ≡ 0, no bail, no manual/plant, and the same
-  hash all five seeds (determinism);
-- *honesty twins*: v0's rise pinned at **1.28** (the band floor is real — if a
-  future line starts paying Big Air from v0's stance, that is a rule change and
-  this law says so), plus the two mutants:
-  `bigairlate` (suppress the press at gseq 9 — the pop falls back to v0's
-  silent 1.28 lip, the tier word dies) and `bigairob` (steer at the press tick
-  — Spin 360! outranks the tier and the word dies). Both exit 0, exactly one
-  red each. Browser legs: **grindbigshout** (new; `?seed=7&style=10` — chip
-  `LOOP 1/11 · BIG`, callout BIG AIR! verbatim then Revert!, no Spin 360! /
-  MEGA AIR! / boardslide words on the ride, zero page errors) and the /10→/11
-  plate amend of grindmegashout/grindattractspin/grindattractrail — all four
-  green on the cabinet.
+  kept, WP_AIR at 4 entries aiming the drop-in at the gap lane (4.6) with legs
+  1–9 WP verbatim, and the shared pop law answering **10 for EVERY line** (the
+  v10 one-tick-early special case is gone — the classic press tick is the only
+  press tick);
+- *slice 129 driven*: across seeds 3/5/7/11/42 — finish@**1052**, BIG AIR at
+  rise **1.30** (inside the band, below mega), tier word exactly `BIG AIR!`
+  then `REVERT!`, rot ≡ 0, no Spin/Flip/Manual/Mega word ever banks, no bail,
+  win, and the same hash all five seeds (determinism);
+- *honesty twins*: v0 rides byte-exact at **20896@t1044** with its gap air
+  INSIDE the band (**1.31** — momentum carried the classic line past the miss),
+  v8 keeps its spin-owned slam (**Spin 360** the first word, **27176**), v9
+  keeps its solo MEGA (**23275**) — plus the two mutants: `bigairlate` (deny
+  the press from gseq 9 — a superset of the shipped tick, so the pop never
+  fires at all: rise 0, the tape reads `NOT YET`) and `bigairob` (steer at the
+  press tick — Spin 180 outranks the tier and the solo word dies). Both exit 0,
+  exactly one red each. Browser legs unchanged: **grindbigshout**
+  (`?seed=7&style=10` — chip `LOOP 1/11 · BIG`, callout BIG AIR! verbatim then
+  Revert!, no Spin 360! / MEGA AIR! / boardslide words on the ride, zero page
+  errors) and the /10→/11 plate amend of grindmegashout/grindattractspin/
+  grindattractrail — all four green on the cabinet.
 
-**Honest gaps left.** The Big Air line sits on the band **floor**, not in its
-middle — the 1.31–1.90 span stays unpaid by any attract rider (the searched
-line's bowl pop still owns the only mid-band rise on the board: the #3394
-honesty law pins that line's bank — one Big Air and two MEGA, 33594/t2894 —
-and the searched line's only mid-band rise rides it). A mid-band twelfth
-rider is not shipped on this slice: the span is owned by the searched line's
-bowl pop and any new line would re-ground the honesty pin on v0's 1.28 — a
-rule change this slice does not make. Whether a human line reaches 1.30 at all with thumb
-timing is **not established**: v10 exists only on the attract (`?style=10` origins
-it; live runs start on Classic v0), so the plateau is a machine-line property,
-not a thumb-reachable one — reaching it on the cabinet means driving the attract
-ladder, not a live thumb press. The reach margins are measured: the plateau is
-0.15 m wide in aim, and the press razor is one tick wide besides — one tick
-earlier and the face eats the launch (rise 0.19); two ticks earlier the rise
-pays (1.31) but the ride collapses (stalls at the cruise edge, never wins).
-And the full reachability question — can a thumb on the on-screen pad hold the
-line — is unanswerable from this slice's own law: the pad's press latency is
-~1 tick at 60 fps, so no real thumb timing can hold the razor. The Manual family
-stays on the toast; Gap and WallPlant stay quiet by
-design.
+**Honest gaps left.** The Big Air lines all sit on the band **floor**, not in
+its middle — every in-band rise on the board rides the same gap-lip pop law at
+the floor or one step above it: v10 solo at **1.30**, v0's own gap pop at
+**1.31** (the momentum slice carried the classic line past the quantization
+miss), and the searched line's tape banking its Big Air chip at the same 1.31
+while its bowl presses clear MEGA_RISE into Mega territory (#5164's mid-band
+law measures the chip, not the span). The band's middle — everything between
+1.31 and MEGA_RISE — stays unpaid by any rider. A mid-band twelfth rider is not
+shipped on this slice: the span is owned by the board's existing airs, and any
+new attract line enters the rollout competition and would re-ground the #3941
+honesty pin family (the searched bank **36530/t2672** under #7800, the v0 twin
+**20896/t1044**) — a rule change this slice does not make. What the restored
+razor DOES answer is the thumb question on the measured lane: the band-paying
+press window is **TWO ticks wide** — the shipped tick and one tick of late slip
+the climb absorbs (still 1.30) — while one tick early is already cold (gate 9
+reads ≤1.29 across the whole aim lane) and two ticks late reads 1.29, out of
+the band. A thumb at the pad's own ~1-tick latency therefore holds the floor
+when its slip lands late — exactly one tick of slack, and two is a fall. What
+stays machine-line is the cabinet question: v10 exists only on the attract
+(`?style=10` origins it; live runs start on Classic v0), so the 15/15 paid
+plateau is the lane's property, and reaching it on the cabinet means driving
+the attract ladder, not a live thumb press. The Manual family stays on the
+toast; Gap and WallPlant stay quiet by design.
 
 ## The manual gets its shout — MANUAL! / MANUAL 720! at the bank (#3941 slice 130)
 
