@@ -397,6 +397,30 @@ export const STEEL_RING = { coping: 260, rail: 0, deck: -280 }   // Hz the bare 
 export const steelOf = (r) => (r && r.kind === 'coping') ? 'coping' : (r && r.deck === true) ? 'deck' : 'rail'
 export const steelToll = (r) => steelOf(r) === 'coping' ? STEEL_COPING : steelOf(r) === 'deck' ? STEEL_DECK : RAIL_TOLL
 
+// #3941 slice 200 (#7901) — THE STEEL SPEAKS ON ALL FOUR AXES: slice 142 priced
+// the BITE (steelToll) and the RING (STEEL_RING); two feel axes were still
+// one-size everywhere — the balance fight and the hop. Anyone who has dropped
+// onto a stone lip knows the difference: waxed pipe runs steady and throws
+// you; concrete bites the trucks, fights the meter and eats the pop. So the
+// kept share is no longer the steel's only word. STEEL_WOBBLE multiplies the
+// seeded drift at the bite (the meter's own seed — grab damp and lipPay ride
+// on top in the order slice 146 set); STEEL_POP multiplies the OLLIE-OUT —
+// the hop the rider CHOOSES, the verb that links grind→hop→grind — while the
+// end pop (the rail simply ending) is untouched: not a chosen hop. The order
+// mirrors the toll's: fast steel = smooth + lively, rough steel = biting +
+// dead, and `rail` is NEUTRAL on both tables — every pin cut before this
+// slice stands byte-exact on standard steel, the slice-142 law. Stall is a
+// separate verb (coping-only, #3289) and is not re-touched. No `s.speed +=`
+// anywhere and no toll moved: the pop table scales a vy the air already owns
+// and the wobble table scales a seed the meter already seeds — both grants
+// nothing, honest by construction like the tolls before them. Exported with
+// steelWobble/steelPop so the harness pins the grid by the SAME literals the
+// sim spends.
+export const STEEL_WOBBLE = { coping: 0.8, rail: 1, deck: 1.25 }  // the meter's bite: waxed runs steady, stone fights
+export const STEEL_POP = { coping: 1.12, rail: 1, deck: 0.85 }    // the hop's throw: the lip pops you, concrete eats it
+export const steelWobble = (r) => STEEL_WOBBLE[steelOf(r)]
+export const steelPop = (r) => STEEL_POP[steelOf(r)]
+
 // #3941 slice 145 — HIGH LIPS PAY FOR THE DROP: THE SPARK METER READS THE GROUND.
 // Since trickle was cut (the slice-2 era) every spark paid the same six whether the
 // rider balanced a 0.72 m plaza rail or the deckedge 3.9 m above the plaza floor —
@@ -1079,6 +1103,13 @@ function commitGrindGrab(s) {
 function land(s) {
     const at = s.airTrick
     s.air = false
+    // #3941 slice 200 (#7901) — THE FUMBLE BITES: the line has died here
+    // silently since the RAIL LINE era; now a LIVE line (a paid link
+    // standing) announces its own death — the fall is the tell, the risk
+    // made felt. A line at zero says nothing (nothing was built), and a bail
+    // speaks for itself (the chain dies with it — THPS law, untouched). The
+    // trick chain still banks on its own clock: only the LINE is the loss.
+    if (s.railLineN >= 1) { say(s, 'LINE LOST'); ev(s, 'linelost') }
     s.lastRail = -1; s.lastRailT = 0; s.railLineN = 0         // RAIL LINE — concrete breaks the link: the law is steel to steel
     let bailedAir = false
     if (at) {
@@ -1294,7 +1325,7 @@ function tryLatch(s, down) {
             // 3 era); the stomp refuses most of it, fresh legs most of all. Both
             // shares < 1 — grants nothing.
             vt: Math.max(2.2, Math.abs(along) * kept),
-            bal: 0, drift: (rnd(s) - 0.5) * 0.5,
+            bal: 0, drift: (rnd(s) - 0.5) * 0.5 * steelWobble(r),   // #3941 slice 200 — the steel seeds the fight (STEEL_WOBBLE; rail neutral = byte-exact)
             name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : 'Boardslide',
             trickle: 0,
             side: lat > 0 ? -1 : 1,   // exactly-on-line latches read +1 (deterministic default)
@@ -1512,7 +1543,7 @@ export function step(s, input, dt = 1 / 60) {
             s.grind = null
             s.tell = 0   // #3941 slice 149 — leaving the steel clean retires the warning: an air bail after this says tell:0, honest — no live meter was speaking
             s.grindCd = 0.3
-            s.air = true; s.vy = OLLIE_VY * 0.9 + s.rig.pop * RIG_POP
+            s.air = true; s.vy = (OLLIE_VY * 0.9 + s.rig.pop * RIG_POP) * steelPop(r)   // #3941 slice 200 — the chosen hop rides the steel: the lip throws, concrete eats (STEEL_POP; rail neutral = byte-exact)
             lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, spin: 0, spinDir: 0, rot: 0 }
             s.chainClean = 0
@@ -1991,6 +2022,16 @@ export function stateOf(s) {
         // sample hashes shift with the key — no pin compares hashes across versions;
         // RUN_V and the replay wire stay frozen.
         grindSteel: s.grind && RAILS[s.grind.ri] ? steelOf(RAILS[s.grind.ri]) : '',
+        // #3941 slice 200 (#7901) — THE LINE READS (read = commit): the paid
+        // links standing (railLineN, 0 = no line) and whether the window is
+        // STILL OPEN — the combo chip names the tier while the line lives and
+        // goes quiet the tick it dies, so the readout can never over-promise
+        // a link the window already lost. Presentation-channel additive like
+        // grindSteel above; old packs read undefined → 0. (hashState hashes
+        // stateOf's JSON — the determinism laws re-hash both sides in-version;
+        // RUN_V and the replay wire stay frozen.)
+        lineN: s.railLineN || 0,
+        lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,
         // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.
