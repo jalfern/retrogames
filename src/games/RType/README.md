@@ -11,8 +11,8 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 309 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window)
-node scripts/rtypecheck.mjs --mutant   # red as `armour-blind p1 core` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak`
+node scripts/rtypecheck.mjs       # sim + browser: 320 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve)
+node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
 one-hit death + mercy + death-reverts-the-arm, capsule cycle, wave charge
@@ -643,12 +643,25 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   walls) is missing, and the first area the cabinet teaches is the one place
   the rebuild's sky says "outer space" where the cabinet said "inside the
   wound".
+- **OPEN — the basic pilot reaches Stage 2 on its last life (measured,
+  #7982):** the cabinet's gentle opening keeps the first-timer's bank, and
+  #7982's retune thinned the opening's aimed-fire pocket — the first duel
+  now rides past the first slab turret instead of stacking its darts on the
+  turret's aimed round, and the teach-curve law pins what the retune
+  honestly supports: the basic run carries itself into Stage 2. But the run
+  arrives with one life left, not the two the issue drafted: the slab
+  turret's aimed round at @300 still lands (the issue's own tolerated
+  source), and the Gondran guard's aimed round — #7981 merged after the
+  retune was measured — takes the second life in the ring fight itself
+  (ring-quiet, the same run arrives at Stage 2 with two). The ring's fire
+  law is #7981's pin and stands untouched; closing this gap is a gentler
+  Stage 1, not a softer ring.
 
 The registry entry is `private` until Jon promotes it (#379).
 
 ## Harness
-- `scripts/rtypecheck.mjs` — 309 sim+browser laws, forty named mutants
-  (`armour-blind p1 core`, `pod-blind`, `shield-blind`, `pool-blind`,
+- `scripts/rtypecheck.mjs` — 320 sim+browser laws, forty-five named mutants
+  (`armour-blind`, `pod-blind`, `shield-blind`, `pool-blind`,
   `cargo-blind`, `salvo-blind`, `vent-blind`, `panic-deaf`, `tempo-deaf`,
   `hot-leaks`, `cold-guns`, `spasm-deaf`, `ember-mute`, `dobk-blind`,
   `twin-collapse`, `speed-deaf`, `mirror-deaf`, `opts-leak`,
@@ -656,7 +669,8 @@ The registry entry is `private` until Jon promotes it (#379).
   `duel-ghost`, `coast-through`, `dart-plain`, `flash-deaf`,
   `pre-dodge-deaf`, `cross-blind`, `graze-blind`, `cover-deaf`,
   `shell-deaf`, `dark-deaf`, `fare-blind`, `loop-deaf`, `cont-poor`,
-  `cont-leak`).
+  `cont-leak`, `core-soft`, `ring-still`, `answer-deaf`, `cycle-deaf`,
+  `half-blind`, `larva-flat`, `pod-flat`, `band-open`, `hud-drop`).
 - `__rTest` DEV hook: `probe()` (incl. pod/bits/shield/leg/p2 + wing/wingX/
   wingY/wingLives/wingHuman/wingPod/wingBits/wingShield/p1out) / `setup({…})`
   (`force`, `spawnFCap`, `spawnBCap`, `giveBits`, `toPhase1`, `toPhase2`,

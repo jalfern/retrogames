@@ -247,13 +247,18 @@ export const WAVES = [
         { kind: 'larva', d: 36, y: 104, dive: 1 }, { kind: 'larva', d: 54, y: 186 },
         { kind: 'larva', d: 72, y: 44 }, { kind: 'larva', d: 90, y: 128, dive: 1 } ] },
     { at: 250, bcap: 1 },
-    // #2934 the first duel: authored y, right after the first bit capsule —
-    // the convoy answers your firepower with something that answers back.
-    { at: 270, dlc: { y: 76 } },
     { at: 300, seg: { y0: FIELD_TOP, y1: 96, len: 130, turret: 96 } },
     // #2915 fixed-spot special pods (arcade: D and S hide at authored places,
     // not in the capsule cycle). Authored y — zero rng, streams untouched.
     { at: 340, dcap: { y: 110 } },
+    // #2934 the first duel: authored y — the convoy answers your firepower
+    // with something that answers back. #7982 moved it here from @270, past
+    // the slab-turret encounter: at @270 the duel and the first slab turret
+    // stacked their aimed fire on the pilot and the basic run died in the
+    // pocket (measured: game over before leg 2 on the ring main). Riding
+    // later thins the pocket to one source at a time; the duel's law, its
+    // count and its y stand untouched (#2934/#2938 pins green).
+    { at: 350, dlc: { y: 76 } },
     { at: 380, caps: 1 },
     { at: 430, pod: { y: 64, missiles: 3 } },
     // #7981 the ring rides mid-leg, after the first special pod and before the
