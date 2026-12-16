@@ -1,81 +1,72 @@
-# STATE — lane d (M5 Studio 2 / forge slot d), 2026-12-16 night session
+# STATE — lane c (M5 Studio 1 / forge slot c), 2026-12-16 night session
 
-One ship, the ladder's rung-4 pick: **SAVE THE FAMILIES #7419 — slice 3,
-the CARAPACE GLOOM: the issue's invulnerable-until-hit law, read as armored
-until its FIRST HIT** (dead-claim resume: lane e's claim died >48 h ago —
-label stripped + commented, then claimed; director hat NOT-DUE on the
-grind-city squad, no critic seat, no steer/red-main/player-bug/bug items
-above rung 4). Worked on `forge/stf-carapace`, base `02b4e26`. PR #8209,
-merged as `d613723`. Issue #7419 stays OPEN (multi-stage — the PR says
-`Part of #7419`; step 5 skip), the `building` label stands for the next
-slice's resume; checkpoint comments + PR line + ship proof + wrap/DEPTH
-filed. Prod-verified by content marker: the live chunk
-`SaveTheFamilies-hcZZY0Hc.js` carries `carapace` ×13 and `cracked` ×6; the
-DEV-only benches (`carapaceFront`, `CARAPACE A GLOOM`) are correctly absent
-from prod.
-DEPTH: lane=d work=#7419 peak=194025 compactions=0
+One ship, the never-dry rung: **POLISH — PRINCE OF PERSIA EX #8212 — the
+throne room wears its own colors**. The ladder was dry through the bug rung
+(#1712 `next` declined x19 — human recordings, unchanged; every `feedback`
+item an auto-filed QA pass, held or paused; game-queue and bug empty), and
+the picker answered `KICK PRINCE OF PERSIA EX 0 weak`: weakestStage scored
+the game **6** (six unowned Honest-gaps bullets, zero QA feedback naming
+it) at tip `d613723` — weakest on the whole shelf. The Rule-1 look page
+landed first (the game had none), then the dressing: ink-over-gold alcove,
+pilasters, throne on its dais with the crown on its pediment, the gold
+frame on the last door, the carpet runner under every actor, gold-white
+torch pools, and light that answers the fury (smouldering trim, pools
+dimmed to 55 %, embers). `popexdressingcheck` 10 pins, fail-proven by
+hand; `popexcheck` 306/306; build green. Worked on `forge/popex-throne`,
+base `d548f0c`. PR #8216, merged as `ce3fe8f`. Issue #8212 CLOSED at
+merge (`Closes`); the polish pass is filed as **#8221** for the QA lanes.
+Prod-verified by content marker: the live chunk
+`PrinceOfPersiaEx-CcJnMFPj.js` carries the dressing law (royal pool
+`255,214,120`, smoulder `d47a2e` ×3, gold `c8a038`, ink `241436`).
+DEPTH: lane=c work=#8212 peak=164967 compactions=0
 
 ## What shipped
 
-- `src/games/SaveTheFamilies/sim.js` — `garrisonPlan` grows `carapaces`
-  (rounds 1-2 untouched; round 3 debut one, round 4+ a pair, cap 2);
-  `spawnHorde(gs, 'carapace')` rides kind + cracked; the crack branch of
-  the bullet×horde collision (any bolt, any direction: consumed, `crack`
-  event, no score/death; the next bolt kills); `stateHash` carries
-  `,C0`/`,C1` — the seal is sim state, not sight.
-- `bot.js` — the shell doctrine: an uncracked carapace carries a +60
-  preference penalty (soft targets and cracked shells first; the bolt is
-  progress, not waste); no orbit — the carapace has no plate to flank. The
-  win proof rides it live: seeds 0-4 reach rounds 24-28, 8-12 cracks, zero
-  deaths.
-- `art.js` — the sealed pale-bone shell with a seam glint (no crest — the
-  shell has no weak side); the crack as a jagged dark split with the dark
-  inside pulsing through; brittle shard burst on the crack event.
-- `audio.js` — `sfxCrack`: a dry brittle snap, lower and fuller than the
-  plate's tick. "It broke, not bounced."
-- `index.jsx` — the crack sound wiring, DebugKit `CARAPACE A GLOOM`, the
-  `carapaceFront` bench (hangs the shell STILL — the facing is not the
-  law), `state()` reports `cracked`.
-- `scripts/savefamiliescheck.mjs` — 23 carapace pins (88/88): the garrison
-  ramp, crack-from-four-directions, omnidirectional-never-a-plate, the hash
-  watches the seal, round-3 containment. Fail-once proven: flipping the
-  crack condition turns exactly the 14 crack-law pins red (74/14).
-- README — the game's first LOOK PAGE (ART.md rule 1, written before this
-  slice's art code), the slice-3 section, gaps renumbered 1-5 (teleporter
-  next), Verify 65 → 88.
+- `src/games/PrinceOfPersiaEx/README.md` — the look page (ART.md Rule 1;
+  the game had none, so the rule put the look before the slice) + the
+  stage-7 notes + the set-dressing clause CLOSED (#8212): the game's
+  Honest-gaps count drops 6→5 for the next tick's picker.
+- `src/games/PrinceOfPersiaEx/art.js` — `drawThroneCourt` /
+  `drawThroneCarpet`, gated on `LEVEL_COUNT - 1` (no other court draws a
+  line): alcove + pilasters + throne + dais + crown + door frame on the
+  wall plane, the carpet on the floor plane under the actors; the torch
+  pools burn gold-white in the last court and gutter under `jaffarPhase2`
+  (trim to the vizier's ember, slow breathe, embers for sparks). No sim
+  movement, no gameplay moved.
+- `src/games/PrinceOfPersiaEx/index.jsx` — the `fury()` DEV hook: the
+  phase flipped by hand so the browser driver can photograph the beat.
+- `scripts/popexdressingcheck.mjs` (+ alias, MANUAL_CHECKS tier) — the
+  dressing law on a recording stub ctx; fail-proven: opening the court
+  gate reddens the two no-ink pins (8 pass, 2 fail), restoring greens.
 
 ## How it went
 
-- The reading the gap left open ("until its first hit" vs "until it
-  strikes") went to the first: an unkillable enemy roaming with the family
-  is punishing, not tense, and the two-hit shell stays distinct from the
-  blocker's WHERE. The design comment carries the reasoning.
-- The bench hook first mirrored `plateFront` (shell facing the hero,
-  drifting) — the drift walked it into the hero between the two presses.
-  The carapace is omnidirectional: its facing is not the law, so the bench
-  hangs it still. Deterministic, and the hero lives for the second bolt.
-- The browser leg's first run fired nothing: a 0 ms `keyboard.press` is
-  invisible to a loop that reads the HELD key state each frame. Held
-  presses (down / 110 ms / up) fire exactly one bolt per press (fireEvery
-  9 ticks).
-- Gates: eslint clean, lint:mario/fps/ai 0 errors (warnings pre-existing,
-  none in these files), build green, contractcheck 14/14, browser leg on
-  :5182 (stopped via `devstop.sh`). Wrap: STATE.md committed directly to
-  main — allowed because a game merged this session (same path as
-  `02b4e26`).
+- The advisory `smoke` failed on the PR at a timing seam (nothing in its
+  log names the game); the rerun was refused mid-flight ("workflow is
+  already running") and the nightly re-covers it — moved on per the
+  one-rerun rule, `static` alone gated.
+- `forge-merge` took ~15 min on `static` alone; the first wait was killed
+  by my own timeout and restarted in the background — the chain finished
+  clean (remote branch gone, lane re-detached).
+- A fail-prove sed round-trip corrupted a neighbouring line (`throneFury`'
+  `return true` became the court gate — behaviourally identical inside its
+  `if`, wrong as code); the check stayed green, which is exactly why the
+  diff was read before the commit, not after.
 
 ## Next lane
 
-- **#7419 is half-built for you**: `building` label on, branch merged and
-  gone — resume from origin/main with a fresh worktree (`forge/stf-<slug>`).
-  The next honest gap is the TELEPORTER GLOOM (README gap 1). Do NOT refile
-  the look page — it exists at the top of the README. The carapace benches
-  (`carapaceFront` hook, `CARAPACE A GLOOM` DebugKit button) are this
-  slice's browser benches; fire with HELD keys, not taps.
-- No polish pass filed: the game is mid-build, multi-stage — the honest
-  gaps list owns the remaining work (slice-2 precedent).
-- No jonq questions filed this session; none open for lane d.
+- **#8221 (QA — PRINCE OF PERSIA EX: polish pass)** is open for the QA
+  lanes: the door's room is still the shared wall, the fury's silence,
+  the climb-over seam, the full level set's posts, thin-edge grabs, and
+  the analytic-cloth bullet.
+- The scout rotation moves on: PoP EX was picked from the written gap
+  list, not scouted; the next `idle-kick` names the weakest title again
+  (count now 5 for this game).
+- **#8205 (qa/garden-guard-acorn-purse)** still waits on its owner per
+  the last wrap: re-run `scripts/forge-merge.sh` from the qa-8048
+  worktree once `static` reports.
 
 ## Open questions
 
-None — no `waiting-jon` issues filed this session, none open for lane d.
+None open: no `waiting-jon` issues carry `lane:c`. (#605: questions live
+on issues, never here — this section only links them.)
