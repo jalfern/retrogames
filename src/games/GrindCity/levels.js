@@ -41,7 +41,11 @@ export const PARKS = [
 // hangs off the hub; branches are never a straight line past another's crown.
 export const LADDER = [
     { park: 'PLAZA', branch: 0, cards: [0, 1, 2, 3, 4, 5], capstone: 5 },
-    { park: 'EAST', branch: 1, cards: [], capstone: null },
+    // The descent opened past the crown (#7814 slice 2): the EAST branch's
+    // first card hangs here — never appended past PLAZA's capstone. Its
+    // capstone comes with the branch's last card; with one card, that card
+    // crowns the branch.
+    { park: 'EAST', branch: 1, cards: [6], capstone: 6 },
 ]
 
 export const STAGES = [
@@ -125,6 +129,29 @@ export const STAGES = [
             { id: 'cardRev',  name: 'DOUBLE FLOW · 2 REVERTS',     short: 'FLOW ×2',   pts: 1200 },
             { id: 'cardGrab', name: 'DOUBLE STEEL · 2 RAIL GRABS', short: 'GRAB ×2',   pts: 1600 },
             { id: 'cardLine', name: 'THE SENTENCE · SPOT LINE',    short: 'SPOT LINE', pts: 2000 },
+        ],
+    },
+    {
+        // Squad slice #7814 (slice 2 of 4) — the EAST branch's FIRST CARD: the
+        // descent opens past the crown. The district's ground landed (slice
+        // 2/4, #7815: park2Height + roof/bank/bowl/docks/canal), and the card
+        // rides the SAME plaza physics — park2Height is VISUAL ONLY, the sim
+        // never sees it — wearing the harbour-haze grade through the park
+        // field's lookKeyForStage binding (park: 'east-district' IS the bind,
+        // art.js). The objectives REUSE established ids: the OBJ_TARGETS
+        // table is grindcheck-pinned, so no new gate ships here — the district
+        // asks the grammar's own verbs (steel, the secret, the special), and
+        // the clock keeps descending (65).
+        park: 'east-district',
+        capstone: true,
+        name: 'THE DOCKS LINE',
+        short: 'DOCKS',
+        time: 65,
+        blurb: 'THE DISTRICT ASKS — steel, the canal, sodium night',
+        objs: [
+            { id: 'railGrab', name: 'DOCKSIDE STEEL · RAIL GRAB', short: 'DOCK GRAB', pts: 900 },
+            { id: 'secret',   name: 'THE DRAINED CANAL · SECRET', short: 'CANAL',     pts: 1100 },
+            { id: 'spell2',   name: 'SODIUM NIGHT · 2 SPECIALS',  short: 'SPELL ×2',  pts: 1500 },
         ],
     },
 ]

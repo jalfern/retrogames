@@ -29,7 +29,7 @@
 // proves solo (Big Air → Mega Air → Revert), v10's rise is back at 1.30 m.
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
-import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
+import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
@@ -4567,11 +4567,19 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: six stages, descending clocks, every objective has a target',
-        STAGES.length === 6 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
-        STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 &&
+    ok('#3941 levels law: seven stages — the descent opens past the crown (#7814) — descending clocks, every objective has a target',
+        STAGES.length === 7 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+        STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 && STAGES[6].time === 65 &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
+    // #7814 slice 2 — the EAST branch's first card: the district's gate is the
+    // grade binding (park: 'east-district' IS what lookKeyForStage reads), the
+    // objectives reuse established ids (the OBJ_TARGETS table stays pinned —
+    // no new gate ships with a new branch), and the card crowns its branch.
+    ok('#7814 EAST card law: the first district card binds the harbour grade, reuses the grammar\'s ids, and caps its branch',
+        STAGES[6].park === 'east-district' && STAGES[6].capstone === true &&
+        STAGES[6].objs.map(o => o.id).join(',') === 'railGrab,secret,spell2' &&
+        LADDER[1].park === 'EAST' && LADDER[1].cards.join(',') === '6' && LADDER[1].capstone === 6)
     ok('#3941 levels law: stage 0 IS slice 5\'s tour — the pins\' ground (names/shorts/pts unchanged)',
         CHALLENGES === STAGES[0].objs &&
         JSON.stringify(STAGES[0].objs.map(({ id, ...rest }) => rest)) === JSON.stringify([
@@ -4587,8 +4595,35 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         makeGame(3, 'run', 3).stage === 3 && Math.abs(makeGame(3, 'run', 3).timeLeft - 90) < 0.01 &&
         makeGame(3, 'run', 4).stage === 4 && Math.abs(makeGame(3, 'run', 4).timeLeft - 80) < 0.01 &&
         makeGame(3, 'run', 5).stage === 5 && Math.abs(makeGame(3, 'run', 5).timeLeft - 70) < 0.01 &&
-        [6, 7, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        // #7814 slice 2 — the EAST card stamps like any card: the descent
+        // opened past the crown, so rung 7 is a rung (65s), and the junk list
+        // starts PAST it (6 is no longer junk — it is the district's first card).
+        makeGame(3, 'run', 6).stage === 6 && Math.abs(makeGame(3, 'run', 6).timeLeft - 65) < 0.01 &&
+        [7, 8, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
+
+    // #7814 slice 2 — the ladder law: the descent is a LADDER, not a line.
+    // Every card hangs off exactly one branch, every branch names a capstone
+    // it owns, and no branch is a straight line past another's crown — the
+    // EAST branch hangs off the hub with its own card, never appended past
+    // PLAZA's capstone (the slice-1 schema's one law, now measurable).
+    ok('#7814 ladder law: every card hangs off one branch exactly once; each branch owns its capstone; the crown never swallows the next branch',
+        (() => {
+            const seen = LADDER.flatMap(b => b.cards)
+            if (seen.length !== STAGES.length || new Set(seen).size !== seen.length) return false
+            for (const b of LADDER) {
+                if (b.capstone === null) { if (b.cards.length !== 0) return false; continue }
+                if (!b.cards.includes(b.capstone)) return false
+                if (!STAGES[b.capstone].capstone) return false
+            }
+            // the cards' own park fields agree with their branch's park
+            const parkOf = { PLAZA: 'PLAZA', EAST: 'east-district' }
+            return LADDER.every(b => b.cards.every(i => STAGES[i].park === parkOf[b.park])) &&
+                // one card per branch entry, never appended past a crown:
+                // PLAZA's capstone stays PLAZA's, and the EAST card is EAST's
+                LADDER[0].capstone === 5 && STAGES[5].park === 'PLAZA' &&
+                LADDER[1].capstone === 6 && STAGES[6].park === 'east-district'
+        })())
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza
     // rail grab leg, the coping stall, the roof-crest mega, the secret bowl.
@@ -20399,7 +20434,9 @@ const WORDS62 = {
 
     ok('#3941 slice 169 codec law — the done bit round-trips or refuses: packStages writes it honestly (a crowned pack keeps true, the no-crown pack writes false), every honest pack validates, a legacy v1 store WITHOUT the field stays valid (it reads false — the wire is compatible both ways), and a lying `done` refuses the whole store like any corruption',
         (() => {
-            const crowned = JSON.parse(SIM169.packStages(5, true))
+            // #7814 slice 2 — the crowned pack rides the ladder's TOP rung:
+            // with the EAST branch past the crown, that is index 6, not 5.
+            const crowned = JSON.parse(SIM169.packStages(STAGES.length - 1, true))
             const plain = JSON.parse(SIM169.packStages(9))
             return crowned.done === true && plain.done === false && crowned.unlocked === STAGES.length - 1
                 && SIM169.validStageStore(crowned) && SIM169.validStageStore(plain)
@@ -20428,7 +20465,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'EVERY RUNG CROWNED — THE PARK IS YOURS') === 1
         && n169(cabRaw169, '...(ladderDone ? [LADDER_DONE_MSG] : [])') === 1
         && n169(cabRaw169, "const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'") === 1
-        && n169(cabRaw169, "'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SIX RUNGS, SIX LINES, SIX CLOCKS'") === 1
+        && n169(cabRaw169, "'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SEVEN RUNGS, SEVEN LINES, SEVEN CLOCKS'") === 1
         && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169))
 
     ok('#3941 slice 169 sim discipline — the finale adds no sim state the hash could see: RUN_V stays 12, the validator line is the codec\'s whole done-law (`undefined` stays valid, a boolean passes, anything else refuses), and the sim carries no cabinet byte — the word ladderDone never reaches sim.js (the finale is the cabinet\'s alone)',

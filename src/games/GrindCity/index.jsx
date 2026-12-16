@@ -13,7 +13,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
-import { STAGES } from './levels.js'
+import { STAGES, LADDER } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
@@ -332,7 +332,7 @@ const MESSAGES = [
     'HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s AND BEYOND · RELEASE TO FREEZE IT',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · REVERTS + MEGA AIRS COUNT DOUBLE · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
     'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
-    'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SIX RUNGS, SIX LINES, SIX CLOCKS',
+    'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SEVEN RUNGS, SEVEN LINES, SEVEN CLOCKS',
 ]
 
 // #3941 slice 169 — the trophy: a device that has crowned the top rung rides
@@ -1489,7 +1489,10 @@ const GrindCityGame = () => {
             // square), so the card is heard as the card without fighting the
             // start — the sting + fanfare stay the ceremony's; this is the
             // rung's own face at the drop-in.
-            if (m === 'run' && stageSelRef.current === STAGES.length - 1) {
+            // #7814 slice 2 — the gold motif belongs to the CARD, and a card
+            // is a branch capstone: with the EAST branch hanging past the
+            // crown, the motif rides every capstone, not just the last index.
+            if (m === 'run' && LADDER.some(b => b.capstone === stageSelRef.current)) {
                 ;[523, 659, 784].forEach((f, i) => audioController.playTone(f, 0.14, 'triangle', 0.055, 0.18 + i * 0.09))
                 audioController.playTone(1046, 0.42, 'triangle', 0.05, 0.46)
                 audioController.playTone(131, 0.75, 'sine', 0.06, 0.18)
@@ -2604,7 +2607,11 @@ const GrindCityGame = () => {
                                     ? '★ THE PARK IS YOURS ★'
                                     : `RUNG ${n + 1} CLEARED — ${STAGES[n].name} ✓`
                                 card.querySelector('[data-q="crown-sub"]').textContent = top
-                                    ? 'THE FINAL CARD IS YOURS · EVERY RUNG CROWNED'
+                                    // #7814 slice 2 — the top rung is the ladder's
+                                    // end, not the plaza's: the EAST branch hangs
+                                    // past the crown, so the ceremony speaks for
+                                    // every branch, never for one card's name.
+                                    ? 'EVERY RUNG CROWNED · THE LADDER IS YOURS'
                                     : `${STAGES[n].short} TOUR · ${STAGES[Math.min(n + 1, STAGES.length - 1)].name} UNLOCKED`
                             }
                         }
@@ -6056,7 +6063,7 @@ const GrindCityGame = () => {
                                 top rung's selection wears the crown in pure
                                 gold with a glow, so picking it reads as picking
                                 THE moment — not rung six of six. */}
-                            {stageSel === STAGES.length - 1
+                            {STAGES[stageSel].capstone || stageSel === STAGES.length - 1
                                 ? <span data-q="stage-final" className="text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.6)]">👑 STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}</span>
                                 : `STAGE ${stageSel + 1}/${STAGES.length} · ${STAGES[stageSel].name}`}
                         </div>
@@ -6072,7 +6079,11 @@ const GrindCityGame = () => {
                             The complete ladder's line (#3941 slice 169) speaks
                             once the crown is actually paid. */}
                         {!coachCard && stageSel === STAGES.length - 1 && !ladderDone && (
-                            <div data-q="card-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd700]/85">THE FINAL CARD · FLOW ×2 · STEEL ×2 · THE SENTENCE</div>
+                            // #7814 slice 2 — the hint speaks off the card the
+                            // descent actually rests on: the name, then the
+                            // tour's own shorts. No hardcoded card any more —
+                            // the EAST branch's first card reads as itself.
+                            <div data-q="card-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd700]/85">{`${STAGES[stageSel].name} · ${STAGES[stageSel].objs.map(o => o.short).join(' · ')}`}</div>
                         )}
                         {/* #3941 slice 169 — the top rung's sub-hint was empty;
                             a complete ladder speaks there instead. */}
