@@ -14642,3 +14642,72 @@ seat all follow the data.
   grade, exactly as THE DOCKS LINE does. Extending the mesh east is a
   geometry slice (#7815's law: the spec is the steel), not a card slice. The
   third park waits behind this one (PLAN.md pass 5).
+
+## Slice 220 — THE PIVOT: a rider whose difference is a verb (#8097, squad slice of the rider roster)
+
+THE FIFTH RIDER (#7970's shelf grows one row): **THE PIVOT** — `{ pop 0.85,
+roll 1, land 1.15 }`, the trade law holding across five (one channel up, one
+down, the third at 1; no pair dominates). Its difference is not a number on
+the rig but a verb on the ladder: THE PIVOT's manual **climbs past the
+ceiling**. The sig is one field — `sig: { manualMax: 1080 }` — and the whole
+slice is the argument that one conditional key can change the ladder without
+touching anyone else's bytes.
+
+- **The sig rides ONE conditional key.** `applyRider` grows `ladderMax` only
+  for a rider whose sig carries `manualMax` (finite AND > 0): THE PIVOT's rig
+  lands at 1080, the four flat personas' rigs carry NO such key at all. The
+  byte-identity argument: the four existing outputs are untouched, so every
+  #7970 law, every old pack and the barefoot plaza read the rig they always
+  did. `applyRig` copies the key into `s.rig` under the same finite-positive
+  gate; `stateOf`'s rig spread carries it as presentation (additive by the
+  `manualPts`/`lastRail` precedent — the flat riders' hashes never moved).
+- **ladderCap is the junk-safe ceiling.** The sim's ONE clamp site (the manual
+  spin's hold-ask guard, formerly `< MANUAL_SPIN_MAX`) now reads
+  `< ladderCap(s.rig)`: a finite `ladderMax` ABOVE the standard raises it
+  (1080 → 1080); everything else reads the standard 720 — the standard itself,
+  a lower sig (the sig raises the ladder, never lowers it), NaN, strings,
+  missing keys, null, undefined. A rig that never heard of the key resumes the
+  standard ladder, which is what makes old packs resume byte-identically.
+  **No new top-level state field**: `makeGame`'s shape is exactly the validRun
+  schema it always was — RUN_V stays 12.
+- **The shelf speaks the sig.** The rider row carries ` · LADDER TO 1080°`
+  under the stance's trade — the shelf tells you what the rider is FOR before
+  you drop in. `?rider=` boots the harness onto a stance the way `?stage=`
+  names a rung: the SAME `loadRider` trust gate reads the parameter (junk rides
+  THE LOCAL), one-shot, never written back to the store.
+- **The economy is the same choke.** The climb pays through `manualSpinName`/
+  `manualSpinPts` — Manual1080 is n=6, priced by the ladder's own table plus
+  the time component — and the rung-flow kick caps exactly as slice 135
+  promised: the top rung pays RUNG_FLOW_CAP (2.20 m/s, witnessed on the
+  recording), no rung pays past the promise. The cap is the air ladder's twin
+  with room to grow: slice 38's law stands for every flat rig, amended only in
+  where the number comes from.
+- **The pins** — grindcheck: the #8097 block (sig passthrough + the riders
+  source conditional, the ladderCap junk table, the applyRig copy-or-refuse +
+  the no-new-top-level-field shape), the deep-ladder sim law (the SAME held
+  steer over a zero rig: THE PIVOT runs five extends, the 900!/1080! words,
+  Manual1080 at `manualSpinPts(6) + round(t·70)`; THE LOCAL twin stops at
+  three extends and 720 with no ladderMax key), the roster law amended to
+  five stances (#7970 L1's trade and no-dominance loops cover the pivot
+  unchanged), and the manspincap mutant + slice-38 source pin re-aimed at
+  `ladderCap(s.rig)`. Prove-red: the clamp walked back to `MANUAL_SPIN_MAX`
+  reddened exactly the source pin and the deep law — the cap law stayed green
+  (the flat twin is the standard ceiling either way).
+- **The baseline** — `grindbaseline.mjs` grows the `ladder` run (rider:
+  pivot, the `man` stream): hand-crafted open-loop pads recorded ONCE headless
+  against the shipped sim at seed 7 — cruise the drop-in's own run-out, ollie
+  on the flats @200, land @256, the press @257 ONE tick inside the 0.22 s
+  grace, held a+right through the climb: five extends, the 900!/1080! words,
+  `trick:Manual1080:920` pays @558, a 17-tick ride-out. The coverage law is
+  measured, not claimed: the drive counts `manualTicks` (the held climb) and
+  `deepManual` (the deepest rung the chip showed — parsed numerically, because
+  lexicographic would call 1080 less than 720) and the check asserts
+  `deepManual >= 1080`. The slice names its run (#7995): `ladder` is the run
+  that shows this change.
+- **Honest gaps left**: the cabinet's coach gate still mirrors
+  `MANUAL_SPIN_MAX` (slice 132/133's pins) — the rung lesson chip retires at
+  the STANDARD ceiling even under the pivot, so the climb past 720 is earned
+  in silence; teaching the extended ladder is its own slice. The rival ghost
+  takes no rig (the #7970 law), so it never rides a stance. The second
+  on-screen touch surface stays out (Jon's multiplayer call: the pad's one
+  steer axis is the verb).

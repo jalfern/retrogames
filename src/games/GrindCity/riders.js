@@ -15,14 +15,24 @@
 // The stance SCALES what you earned — rigOf still sums rungs, the economy never
 // inflates. It grants no units of its own, so a bare rig rides zero under every
 // persona: the barefoot floor holds byte-exact (#3941 slice 20).
+//
+// #8097 — a persona may also carry a `sig`: a SIGNATURE VERB the rider alone
+// does well, grown onto the schema as a field (not a wink unit). THE PIVOT's
+// sig is `manualMax` — the manual ladder's ceiling is its own, so the ground
+// ladder climbs past the standard 720° while the steer is held. The ceiling is
+// a CEILING, not a unit: the stance still grants no wink units, so a bare rig
+// rides zero under the Pivot too, and the four flat personas carry no sig —
+// their rig shape stays byte-identical (#3941 slice 20 holds under all five).
 
-/** The roster. `k` is the stance multiplier per wink channel; order is shelf
- *  order (THE LOCAL first — the default a fresh card rides). */
+/** The roster. `k` is the stance multiplier per wink channel; `sig` (optional)
+ *  is the signature verb's own field. Order is shelf order (THE LOCAL first —
+ *  the default a fresh card rides). */
 export const RIDERS = [
     { id: 'local', name: 'THE LOCAL', tag: 'the city is your board', k: { pop: 1, roll: 1, land: 1 } },
     { id: 'bomber', name: 'THE BOMBER', tag: 'air first', k: { pop: 1.6, roll: 0.85, land: 1 } },
     { id: 'flow', name: 'THE FLOWRIDER', tag: 'momentum is everything', k: { pop: 0.85, roll: 1.5, land: 1 } },
     { id: 'grinder', name: 'THE GRINDER', tag: 'land soft, ride long', k: { pop: 1, roll: 0.9, land: 1.5 } },
+    { id: 'pivot', name: 'THE PIVOT', tag: 'the ladder never ends', k: { pop: 0.85, roll: 1, land: 1.15 }, sig: { manualMax: 1080 } },
 ]
 
 export const RIDER_IDS = RIDERS.map((r) => r.id)
@@ -38,16 +48,21 @@ export const riderOf = (id) => RIDERS.find((r) => r.id === id) || RIDERS[0]
  *  non-finite or negative unit reads 0 (barefoot is the floor), an unknown
  *  rider rides THE LOCAL (k = 1, no change), and SAVE passes through as the
  *  helmet's 0/1 — the stance never scales it. The stance MULTIPLIES; it adds
- *  nothing, so a bare rig stays bare under every persona. */
+ *  nothing, so a bare rig stays bare under every persona. The ONE thing a sig
+ *  adds is its ceiling (#8097): `ladderMax` rides the rig for the rider that
+ *  owns it — a ceiling, never a wink unit — so the four flat personas' rigs are
+ *  byte-identical and a bare rig still rides zero under the Pivot. */
 export function applyRider(rig, id) {
     const r = riderOf(id)
     const u = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
-    return {
+    const out = {
         pop: u(rig?.pop) * r.k.pop,
         roll: u(rig?.roll) * r.k.roll,
         save: rig?.save > 0 ? 1 : 0,
         land: u(rig?.land) * r.k.land,
     }
+    if (Number.isFinite(r.sig?.manualMax) && r.sig.manualMax > 0) out.ladderMax = r.sig.manualMax
+    return out
 }
 
 // Persistence: the rider is its own store, not the shop card — who you ride as

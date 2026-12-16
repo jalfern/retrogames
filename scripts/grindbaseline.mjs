@@ -51,6 +51,14 @@ const RUNS = [
     // what the run shows is the card itself — the STAGE 8/8 · ROOFS chip and
     // the card's own tour (ROOF MEGA / STALL ×2 / CANAL FLIGHT) ride the HUD.
     { id: 'east2', feature: 'the EAST district\'s second card — THE ROOF LINE', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 7 },
+    // #8097 — the rider whose difference is a verb: THE PIVOT's manual ladder
+    // climbs past the standard ceiling (five extends, Manual1080, the 900!/1080!
+    // words). The pads are hand-crafted open-loop — recorded ONCE headless
+    // against the shipped sim at seed 7 (scripts/lib/grindbaseline-streams.mjs):
+    // ollie on the flats @200, land @256, the press @257 one tick inside the
+    // 0.22 s grace, held a+right through the climb, Manual1080 pays @558.
+    // ?rider=pivot seats the stance on the harness reset (index.jsx's boot).
+    { id: 'ladder', feature: 'THE PIVOT\'s manual ladder — the climb to Manual1080', seed: 7, stream: 'man', ticks: 575, markFrom: 226, rider: 'pivot' },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)
@@ -67,7 +75,7 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
         return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
     }
     const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = []
-    const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0, stage: 0 }
+    const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0, stage: 0, manualTicks: 0, deepManual: 0 }
     let px = null, pz = null, t = 0
     const sample = () => {
         const s = g.state()
@@ -76,6 +84,8 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
         if (s.airFlip) seen.flip++
         if (Math.abs(s.slope) > 0.05) seen.slope++
         if (typeof s.stage === 'number') seen.stage = s.stage   // #7814: the run's rung, measured — the east leg asserts it rode EAST
+        if (s.manualHold) seen.manualTicks++   // #8097: the held climb — the ladder run's own counter
+        if (s.manualName) { const mm = /MANUAL (\d+)/.exec(s.manualName); if (mm) seen.deepManual = Math.max(seen.deepManual, +mm[1]) }   // the deepest rung the chip showed (numeric — lexicographic would call 1080 < 720)
         if (s.speed > seen.maxSpeed) seen.maxSpeed = s.speed
         if (px !== null) seen.dist += Math.hypot(s.x - px, s.z - pz)
         px = s.x; pz = s.z
@@ -214,7 +224,7 @@ try {
                 let browser = null
                 try {
                     browser = await launch()
-                    const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}${run.stage != null ? `&stage=${run.stage}` : ''}`
+                    const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}${run.stage != null ? `&stage=${run.stage}` : ''}${run.rider != null ? `&rider=${run.rider}` : ''}`
                     const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game' })
                     await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
                     const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS })
@@ -230,7 +240,7 @@ try {
                     try { await browser.close() } catch { /* single-process shell already gone */ }
                     browser = null
                     record.push({ id: run.id, cam, feature: run.feature, seed: run.seed, hashes: out.hashes, trace: out.trace, seen: out.seen })
-                    console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, max speed ${out.seen.maxSpeed}`)
+                    console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, ${out.seen.manualTicks} manual ticks (deepest MANUAL ${out.seen.deepManual}), max speed ${out.seen.maxSpeed}`)
                     lastErr = null
                     break
                 } catch (e) {

@@ -43,6 +43,7 @@ const COVERAGE = {
     flip: (s) => s.flip > 0,
     ramp: (s) => s.slope > 0 && s.airTicks > 0,
     line: (s) => s.maxSpeed >= 10 && s.dist > 100,
+    ladder: (s) => s.deepManual >= 1080 && s.manualTicks > 0,   // #8097: THE PIVOT's climb — the chip really showed MANUAL 1080 while the steer was held
 }
 
 const port = process.env.DEV_PORT || ''
@@ -101,7 +102,7 @@ for (const d of dA) {
     console.log(`  ${d}: capture residual ${12 - same}/12 frames differ across sessions — mean ${meanPct}%` + (worst ? ` — max ${worst.f} ${worst.diffPx}px (${worst.pct}%, maxD ${worst.maxD})` : ' — max 0%') + (sheetSame ? '; sheet identical' : '; sheet differs'))
     if (worst && worst.pct >= 25) { unstable.push(d); console.log(`  ${d}: UNSTABLE-CAPTURE — frame ${worst.f} diverges whole-frame (${worst.pct}%)` + (cross ? '' : ' (advisory: presentation race, sim hash is the proof)')) }
     if (cross) ok(same < 12 || !sheetSame, `${d}: capture DIFFERS across commits (comparator prove-red)`)
-    console.log(`  ${d}: grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)}`)
+    console.log(`  ${d}: grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} manual=${ta.seen.manualTicks} deepManual=${ta.seen.deepManual} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)}`)
     const runId = d.replace(/^run-/, '').replace(/-(judge|game)$/, '')
     const law = COVERAGE[runId]
     if (law) ok(law(ta.seen), `${runId}: coverage — the run SHOWS its feature (grind=${ta.seen.grind} flip=${ta.seen.flip} air=${ta.seen.airTicks} slope=${ta.seen.slope} maxSpeed=${ta.seen.maxSpeed} dist=${Math.round(ta.seen.dist)})`)
