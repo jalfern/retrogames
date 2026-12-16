@@ -159,7 +159,9 @@ try {
     // screen-RIGHT (Δheading < 0) at speed. The pad().steer pin above covers
     // only the mapping half; this leg goes red if the flip is ever undone.
     {
-        await page.evaluate(() => window.__game.reset(7))
+        // #7780: contract reset() holds the loop lock — release() hands the
+        // world back to rAF, else the tick wait below never advances.
+        await page.evaluate(() => { window.__game.reset(7); window.__game.release() })
         await page.waitForFunction('window.__tidalTest.probe().tick >= 90', { timeout: 30000 })
         await page.keyboard.down('ArrowUp')
         await page.waitForFunction('window.__tidalTest.craft().speed > 9', { timeout: 30000 })
@@ -188,7 +190,7 @@ try {
         const handOk = { done: false, det: '' }
         try {
             for (let seed = 5; seed < 9 && !(flipOk.done && handOk.done); seed++) {
-                await page.evaluate((sd) => window.__game.reset(sd), seed >>> 0)
+                await page.evaluate((sd) => { window.__game.reset(sd); window.__game.release() }, seed >>> 0)
                 await wait(4200) // countdown out
                 const base = (await page.evaluate(() => window.__tidalTest.probe())).score
                 let last = base, hsSeen = 0, arm = false
@@ -228,7 +230,7 @@ try {
     // we read, so the pose is re-set every frame and every bound is a range
     // over the decay, never a single value.
     {
-        await page.evaluate(() => window.__game.reset(7))
+        await page.evaluate(() => { window.__game.reset(7); window.__game.release() })
         await wait(4200) // countdown out, hulls grounded and still
         const limb = await page.evaluate(async () => {
             const T = window.__tidalTest
@@ -268,7 +270,7 @@ try {
     // bend the elbow out of range; bounds are ranges over the one-frame
     // decay (tuck smoother rate 6, grab lerp kG≈0.21).
     {
-        await page.evaluate(() => window.__game.reset(7))
+        await page.evaluate(() => { window.__game.reset(7); window.__game.release() })
         await wait(4200) // countdown out, hulls grounded and still
         const limb = await page.evaluate(async () => {
             const T = window.__tidalTest
@@ -313,6 +315,7 @@ try {
     // contract drive: steer through gates to the squall and past the finish
     const drive = await page.evaluate(async () => {
         window.__game.reset(7)
+        window.__game.release()
         let frontSeen = 0, frontMax = 0
         for (let i = 0; i < 150; i++) {
             const s = window.__tidalTest.autoDrive(60)
@@ -718,7 +721,11 @@ try {
     // FEEDBACK stack, PAUSE) at 390px. The old left-1/2 column was capped at
     // half-viewport wide: it wrapped and touched the FEEDBACK pill at 0px.
     {
-        const p2 = await openGame(browser, { url: `${BASE}/tidal-rush?lite=1`, hook: '__tidalTest', viewport: { width: 390, height: 844 } })
+        // #7491 gates the relay probe for localhost/CI test browsers, so the
+        // FEEDBACK pill never mounts on its own here — ?feedback=1 is the QA
+        // force-on every chrome-clearance script uses (#737). Without it the
+        // vacuity guard below only ever sees two pills.
+        const p2 = await openGame(browser, { url: `${BASE}/tidal-rush?lite=1&feedback=1`, hook: '__tidalTest', viewport: { width: 390, height: 844 } })
         await p2.waitForFunction('window.__game', { timeout: 20000 })
         await p2.keyboard.press('Enter')
         await wait(4800)
@@ -850,7 +857,7 @@ try {
     // presentation uses: taxTells counts exactly the plain chatter landings
     // that knot the stern ribbon.
     {
-        await page.evaluate(() => window.__game.reset(11))
+        await page.evaluate(() => { window.__game.reset(11); window.__game.release() })
         await wait(4200) // countdown out
         const hopFull = await page.evaluate(() => {
             const T = window.__tidalTest
@@ -973,7 +980,7 @@ try {
     // other four's cap proof; the survival leg's detail carries the raw
     // race-end census (observed 8, 34–36, 39) so every run re-measures it.
     {
-        await page.evaluate(() => { window.__tidalTest.cap(30); window.__tidalTest.cap(5, 'knot'); window.__game.reset(11) })
+        await page.evaluate(() => { window.__tidalTest.cap(30); window.__tidalTest.cap(5, 'knot'); window.__game.reset(11); window.__game.release() })
         await wait(4200) // countdown out
         await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s of world time — measured up to 95/94/128 sends/jolts/exit-Q past the 30 cap, up to 34 knots past the 5
         const capFull = await page.evaluate(() => window.__tidalTest.probe().hopViz)
@@ -1047,7 +1054,7 @@ try {
         ok('the refilled race reaches the cap again (rung 32)',
             refill.slamSeriesCapped === true && refill.slamSeries.length === 30,
             `n=${refill.slamSeries.length} capped=${refill.slamSeriesCapped}`)
-        await page.evaluate(() => window.__game.reset(13))
+        await page.evaluate(() => { window.__game.reset(13); window.__game.release() })
         const hreset = await page.evaluate(() => window.__tidalTest.probe().hopViz)
         ok('harness reset clears the cap state (rung 32)',
             hreset.slamSeries.length === 0 && hreset.slamSeriesCapped === false && hreset.slamCount === 0
@@ -1075,7 +1082,7 @@ try {
     // rung-29 disease, third read, subsumed). Trick landings are excluded by
     // design: the sim sets their exitQ but the presentation never consumes it.
     {
-        await page.evaluate(() => window.__game.reset(11))
+        await page.evaluate(() => { window.__game.reset(11); window.__game.release() })
         await wait(4200) // countdown out
         const eqFull = await page.evaluate(() => {
             const T = window.__tidalTest
@@ -1129,7 +1136,7 @@ try {
     // every other pin green. Trick landings never knot — the write sits in the
     // plain branch, and the probe measured 0 trick-chatter landings.
     {
-        await page.evaluate(() => window.__game.reset(11))
+        await page.evaluate(() => { window.__game.reset(11); window.__game.release() })
         await wait(4200) // countdown out
         const knotFull = await page.evaluate(() => {
             const T = window.__tidalTest
