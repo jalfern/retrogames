@@ -509,6 +509,50 @@ const MinesweeperGame = () => {
         }
 
         // ------------------------------------------------------- paint ----
+        // #8012: the dug cell wears its own material — recessed earth, not a
+        // void. The covered slate is raised (light rim top/left, shadow bottom/
+        // right, per-tile tint + grain + mortar seam, #6862/#5946); the opened
+        // cell inverts the bevel and keeps the same seed family, so the board
+        // reads as one material dug INTO rather than a flat hole beside raised
+        // tiles (docs/ART.md criterion 3: texture, not flat fills). The chord
+        // preview (#3032) paints through this same helper — the preview must
+        // stay pixel-identical to what the release opens. The cell centre stays
+        // clean (tint within ±6, grain snapped out of the centre box) because
+        // sweepplay samples the centre pixel of a previewed ring cell.
+        const paintOpen = (px, py, c, i) => {
+            const seed = (i * 2654435761 + 0x9e3779b9) >>> 0
+            const tint = (((seed >>> 16) & 0xff) / 255 - 0.5) * 10 // ±5 per channel
+            ctx.fillStyle = `rgb(${16 + tint | 0},${21 + tint | 0},${39 + tint | 0})`
+            ctx.fillRect(px, py, c, c)
+            // recessed bevel: shadow inside top+left, faint catch-light bottom/right
+            ctx.fillStyle = 'rgba(4,7,16,0.8)'
+            ctx.fillRect(px, py, c, 2)
+            ctx.fillRect(px, py, 2, c)
+            ctx.fillStyle = 'rgba(126,146,196,0.10)'
+            ctx.fillRect(px, py + c - 1, c, 1)
+            ctx.fillRect(px + c - 1, py, 1, c)
+            // soil grain: seeded speckles off the same LCG family as the slate,
+            // snapped out of the centre box so the centre pixel stays the base
+            let h = seed
+            const n = c >= 16 ? 3 : 2
+            const lo = Math.round(c * 0.35), hi = Math.round(c * 0.65)
+            for (let k = 0; k < n; k++) {
+                h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+                const u = (h & 0xff) / 255, v = ((h >>> 8) & 0xff) / 255
+                const sw = Math.max(1, Math.round(c * 0.10))
+                let lx = 3 + Math.round(u * (c - 4 - sw))
+                let ly = 3 + Math.round(v * (c - 4 - sw))
+                if (lx + sw > lo && lx < hi && ly + sw > lo && ly < hi) {
+                    lx = u < 0.5 ? Math.max(3, lo - sw - 1) : Math.min(c - 3 - sw, hi + 1)
+                }
+                ctx.fillStyle = k % 2 === 0 ? 'rgba(4,8,18,0.5)' : 'rgba(140,160,210,0.06)'
+                ctx.fillRect(px + lx, py + ly, sw, sw)
+            }
+            // mortar seam — same family as the covered tile's
+            ctx.strokeStyle = 'rgba(6,10,22,0.6)'
+            ctx.lineWidth = 1
+            ctx.strokeRect(px + .5, py + .5, c - 1, c - 1)
+        }
         const cellPaint = (s, x, y) => {
             const i = idx(s, x, y)
             const c = s.cell
@@ -519,10 +563,7 @@ const MinesweeperGame = () => {
                 : cascade.length > 0 && s.mines[i] && !s.flag[i] && cascade.indexOf(i) < cascTotal - cascWait
             const dead = s.end === 'dead'
             if (revealed) {
-                ctx.fillStyle = '#101527'
-                ctx.fillRect(px, py, c, c)
-                ctx.strokeStyle = '#1c2440'
-                ctx.strokeRect(px + .5, py + .5, c - 1, c - 1)
+                paintOpen(px, py, c, i)
                 if (s.mines[i]) {
                     if (i === boomAt) {
                         // #5180: the stepped-on mine wears the blast — white-hot
@@ -565,10 +606,7 @@ const MinesweeperGame = () => {
                 // un-flattens the ring ahead of the cancel.
                 const pressing = press && press.inside && !s.end && screenRef.current === 'play'
                 if (pressing && press.preview.has(i)) {
-                    ctx.fillStyle = '#101527'
-                    ctx.fillRect(px, py, c, c)
-                    ctx.strokeStyle = '#1c2440'
-                    ctx.strokeRect(px + .5, py + .5, c - 1, c - 1)
+                    paintOpen(px, py, c, i)
                     return
                 }
                 const sunk = !!(pressing && i === idx(s, press.x, press.y))
