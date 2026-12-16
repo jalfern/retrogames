@@ -643,24 +643,22 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   walls) is missing, and the first area the cabinet teaches is the one place
   the rebuild's sky says "outer space" where the cabinet said "inside the
   wound".
-- **OPEN — the basic pilot reaches Stage 2 on its last life (measured,
-  #7982):** the cabinet's gentle opening keeps the first-timer's bank, and
-  #7982's retune thinned the opening's aimed-fire pocket — the first duel
-  now rides past the first slab turret instead of stacking its darts on the
-  turret's aimed round, and the teach-curve law pins what the retune
-  honestly supports: the basic run carries itself into Stage 2. But the run
-  arrives with one life left, not the two the issue drafted: the slab
-  turret's aimed round at @300 still lands (the issue's own tolerated
-  source), and the Gondran guard's aimed round — #7981 merged after the
-  retune was measured — takes the second life in the ring fight itself
-  (ring-quiet, the same run arrives at Stage 2 with two). The ring's fire
-  law is #7981's pin and stands untouched; closing this gap is a gentler
-  Stage 1, not a softer ring.
+- **CLOSED by #8024 item 3** — the basic pilot arrives Stage 2 with the
+  cabinet's spare (measured, #7982's honest gap): the first slab now rides the
+  FLOOR the way @500's does. As a ceiling slab its gun dangled at the pilot's
+  flip-band (muzzle y99 inside the 84..114 band) and the aimed round landed —
+  one life gone before the ring, the Gondran guard's aimed round took the
+  second. Floor-mounted, the same round threads under the band and the
+  teach-curve run keeps 2/3/1/3 lives into leg 2 on seeds 1-4 (seed 1 is the
+  pin: `leg2Lives >= 2`, #8024's check; the bot floor across seeds 1-12 holds
+  at 8/12, above the 4-win bar). The ring's fire law (#7981) stands
+  untouched — the gentleness is the Stage 1's, not the ring's; the tuned rng
+  streams are byte-identical (authored y only, the turret's x draw unchanged).
 
 The registry entry is `private` until Jon promotes it (#379).
 
 ## Harness
-- `scripts/rtypecheck.mjs` — 320 sim+browser laws, forty-five named mutants
+- `scripts/rtypecheck.mjs` — 321 sim+browser laws, forty-five named mutants
   (`armour-blind`, `pod-blind`, `shield-blind`, `pool-blind`,
   `cargo-blind`, `salvo-blind`, `vent-blind`, `panic-deaf`, `tempo-deaf`,
   `hot-leaks`, `cold-guns`, `spasm-deaf`, `ember-mute`, `dobk-blind`,
