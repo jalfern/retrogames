@@ -407,7 +407,7 @@ function mkKart(def, row) {
         ...def, row,
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
-        a: p.a, v: 0, idx: i, hint: i, sUnwrap: p.s,
+        a: p.a, v: 0, idx: i, hint: i, sUnwrap: p.s, odo: p.s,
         boostT: 0, boostTier: -1, spinT: 0, driftT: 0, charge: -1, steerVis: 0, driftG: 0,
         link: 0, linkCarry: 0,
         grade: 0, braking: 0, lat: 0, bank: 0,
@@ -445,8 +445,14 @@ function progress(k) {
 }
 
 function rank(g) {
-    const score = (k) => (k.finished ? 1e12 - k.finishT : progress(k))
-    const order = [...g.karts].sort((a, b) => score(b) - score(a))
+    // #8087: rank on the monotonic odometer (k.odo), never the wrapped
+    // nearest-point s. The old metric read T.pts[k.idx].s + lap*len: the grid
+    // sits just BEHIND the start/finish seam, so a rival crossed the line
+    // seconds in — no lap banked yet (gates empty) — s snapped to ~0 and the
+    // plate crowned the idle grid kart 1st. odo only grows, so the field is
+    // ranked by ground really covered from tick one (row breaks exact ties).
+    const score = (k) => (k.finished ? 1e12 - k.finishT : k.odo)
+    const order = [...g.karts].sort((a, b) => (score(b) - score(a)) || (a.row - b.row))
     order.forEach((k, i) => { k.place = i + 1 })
 }
 
@@ -677,6 +683,14 @@ function checkpoints(g, k, prevS) {
     let unw = (k.sUnwrap === undefined ? prevS : k.sUnwrap) + ds
     if (Math.abs(unw - s) > H) unw = s
     k.sUnwrap = unw
+    // #8087: the RANKING odometer. sUnwrap re-anchors to the wrapped s at the
+    // seam (and progress() reads that wrapped s), so a rival crossing
+    // start/finish — the grid sits just BEHIND the line, so this happens
+    // seconds into the race, long before any lap banks — collapsed below an
+    // idle kart and the POS plate crowned the stationary player 1st. odo only
+    // ever grows, by the real per-tick stride (clamped so a teleport can't
+    // fake ground), and never re-anchors: honest from tick one, lap after lap.
+    k.odo += Math.max(0, Math.min(ds, 400))
     if (ds >= 0 && ds < 200) {
         for (let ci = 0; ci < CHECKPOINTS.length; ci++) {
             const c = CHECKPOINTS[ci]

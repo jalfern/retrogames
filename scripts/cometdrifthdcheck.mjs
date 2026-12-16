@@ -1386,6 +1386,27 @@ console.log('reused sim keeps its rules under the new renderer:')
     ok(h1.join() === h2.join(), 'same seed replays identically, tick for tick (900 ticks)')
 }
 {
+    // #8087: the POS plate must not crown an idle player. The grid sits just
+    // BEHIND the start/finish seam, so rivals crossed the line seconds in with
+    // no lap banked (gates empty) — the old rank metric read the WRAPPED
+    // nearest-point s (lap*len + s), which snapped to ~0 on that crossing and
+    // dropped the field below the stationary grid kart: the plate said 1st
+    // while the race ran away. Rank reads the monotonic odometer (k.odo) now —
+    // it only ever grows, so it is honest from tick one, lap after lap.
+    const g = makeGame(7)
+    g.phase = 'race'; g.count = 0
+    const gridOdo = g.karts[0].odo   // the idle player's grid-slot odometer
+    for (let i = 0; i < 60 * 6; i++) step(g, null)   // 6 s: field crosses the seam, player never moves
+    const P = g.karts[0]
+    ok(P.place === g.karts.length, `#8087: idle grid player ranks LAST, not 1st (POS ${P.place}/${g.karts.length})`)
+    const byOdo = [...g.karts].sort((a, b) => b.odo - a.odo)
+    ok(byOdo.every((k, i) => k.place === i + 1), '#8087: place order == odometer order (no seam inversion)')
+    // the idle kart's odometer never moved (ds = 0 every tick), and every
+    // rival really covered ground ahead of the grid slot
+    ok(P.odo === gridOdo, '#8087: idle odometer static at its grid slot')
+    ok(g.karts.slice(1).every((k) => k.odo > P.odo), '#8087: every rival odometer past the idle player')
+}
+{
     // the ladder pays (reference implementation: cometcheck's treadmill — pin
     // the kart to one road point so a long drift accrues without it wandering
     // into a wall). In a real race the autopilot's line precision rarely holds
