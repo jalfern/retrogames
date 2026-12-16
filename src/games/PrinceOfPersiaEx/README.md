@@ -17,6 +17,30 @@ merge, the raise button's gate, the chomper's scheduled jaws, the trapdoor
 field, the drop-button's slam, the duel's etiquette and the vizier Jaffar at
 the last door.
 
+## The look (Rule 1, #7548)
+
+- **What the player should remember seeing:** a palace at night that owns its
+  own light — every court lit by torch pools under one moon, and the last
+  court lit in the vizier's ink-and-gold.
+- **Technique:** screen-resolution vector shapes on canvas 2D — layered
+  parallax night, analytic cloth and flame, a procedural-skeleton prince;
+  no pixel grid, no assets.
+- **Palette and light:** night over the palace: sky `#0a0a1e → #2a2040`,
+  stone `#3a3a58`, one moon; torch orange `#ffb04a / #ff8a2a` pools the
+  trembling light. Each actor carries the court's own colors — the prince
+  white tunic and crimson sash, the guard iron over night, the vizier ink
+  `#241436` over gold `#c8a038` — so a fight reads as light answering dark.
+- **The one thing that gets real care:** the prince's motion — a procedural
+  skeleton with per-joint easing, the crimson sash and beard verlet chains
+  that trail every stride. The run's stride is the best animation on the
+  shelf and the house's named reference (ART.md Rule 2).
+- **What it must not look like:** the 1989 rebuild `/prince-of-persia` (flat
+  silhouette blocks on a single flat palette) and GRIND CITY (daylit 3D
+  steel) — this is a night palace in vector layers, motion-carried, one
+  light source per court.
+- **Ours.** The vizier, the twelve courts and their dressing are our own;
+  PoP 1989 is the bar for feel and depth, never a model sheet.
+
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
 - `sim.js` — the pure deterministic engine, `step(g, input)` at 60 Hz. No
