@@ -495,19 +495,37 @@ const SpaceInvadersGame = () => {
             }
 
             // the four destructible forts (original overlay green), 2x2 bricks.
-            // Each live brick is a mortar base, a bright top lip and a lit corner —
-            // flat #00ff00 was the frame's one large untextured surface (#5932).
+            // #8167 — the interior is ONE solid mass like the cabinet's: the #5932
+            // per-brick lip+corner striped every row into corduroy at a glance and
+            // muddied the silhouette. Shade only the silhouette instead — lit cap
+            // where a brick's top is exposed, shadow under the bottom and on bare
+            // flanks — so the mass reads solid and damage carves chunky lit-edged
+            // holes out of it, the original's read. Cells (the damage model) untouched.
             for (const b of world.bunkers) {
                 for (let r = 0; r < BUNKER_ROWS; r++) {
                     const m = b.cells[r]
+                    const up = r > 0 ? b.cells[r - 1] : 0
+                    const down = r < BUNKER_ROWS - 1 ? b.cells[r + 1] : 0
                     for (let c = 0; c < 11; c++) if ((m >> c) & 1) {
                         const x = b.x + c * 2, y = b.y + r * 2
-                        ctx.fillStyle = '#005c00'
-                        ctx.fillRect(x, y, 2, 2)
                         ctx.fillStyle = '#00ff00'
-                        ctx.fillRect(x, y, 2, 1)
-                        ctx.fillStyle = '#5aff5a'
-                        ctx.fillRect(x, y, 1, 1)
+                        ctx.fillRect(x, y, 2, 2)
+                        if (!(up >> c & 1)) {
+                            ctx.fillStyle = '#5aff5a'
+                            ctx.fillRect(x, y, 2, 1)
+                        }
+                        if (!(down >> c & 1)) {
+                            ctx.fillStyle = '#005c00'
+                            ctx.fillRect(x, y + 1, 2, 1)
+                        }
+                        if (c === 0 || !((m >> (c - 1)) & 1)) {
+                            ctx.fillStyle = '#005c00'
+                            ctx.fillRect(x, y, 1, 2)
+                        }
+                        if (c === 10 || !((m >> (c + 1)) & 1)) {
+                            ctx.fillStyle = '#005c00'
+                            ctx.fillRect(x + 1, y, 1, 2)
+                        }
                     }
                 }
             }
