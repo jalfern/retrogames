@@ -178,24 +178,44 @@ try {
     for (const run of runs) {
         for (const cam of ['judge', 'game']) {
             // A fresh browser per recording: the single-process headless shell
-            // on these nodes dies between page loads in one browser (#7780).
-            const browser = await launch()
-            const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}`
-            const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game' })
-            await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
-            const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: MARKS, pat: patStr(run) })
-            if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
-            const d = join(outDir, `run-${run.id}-${cam}`)
-            mkdirSync(d, { recursive: true })
-            const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt })
-            writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
-            out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
-            writeFileSync(join(d, 'pads.txt'), out.pads)
-            writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, heldStable: out.heldStable, trace: out.trace, seen: out.seen }, null, 1))
-            record.push({ id: run.id, cam, feature: run.feature, seed: run.seed, hashes: out.hashes, trace: out.trace, seen: out.seen })
-            console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, max speed ${out.seen.maxSpeed}`)
-            await page.close()
-            await browser.close()
+            // on these nodes dies between page loads in one browser (#7780),
+            // and can die MID-recording too (observed 2026-12-15: rail/game,
+            // "Target page... closed" inside DRIVE, after three clean
+            // recordings). A recording is a pure function of (seed, pads,
+            // commit), so ONE retry with a fresh browser cannot corrupt it —
+            // only a second death fails the run.
+            let lastErr = null
+            for (let attempt = 1; attempt <= 2; attempt++) {
+                let browser = null
+                try {
+                    browser = await launch()
+                    const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}`
+                    const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game' })
+                    await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
+                    const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: MARKS, pat: patStr(run) })
+                    if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
+                    const d = join(outDir, `run-${run.id}-${cam}`)
+                    mkdirSync(d, { recursive: true })
+                    const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt })
+                    writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
+                    out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
+                    writeFileSync(join(d, 'pads.txt'), out.pads)
+                    writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, heldStable: out.heldStable, trace: out.trace, seen: out.seen }, null, 1))
+                    try { await page.close() } catch { /* page died with the browser — the recording is already on disk */ }
+                    try { await browser.close() } catch { /* single-process shell already gone */ }
+                    browser = null
+                    record.push({ id: run.id, cam, feature: run.feature, seed: run.seed, hashes: out.hashes, trace: out.trace, seen: out.seen })
+                    console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, max speed ${out.seen.maxSpeed}`)
+                    lastErr = null
+                    break
+                } catch (e) {
+                    lastErr = e
+                    if (attempt === 1) console.error(`  ${run.id}/${cam}: recording died (${String(e.message).split('\n')[0]}) — one retry with a fresh browser`)
+                } finally {
+                    if (browser) { try { await browser.close() } catch { /* died mid-recording */ } }
+                }
+            }
+            if (lastErr) throw lastErr
         }
     }
 } finally {
