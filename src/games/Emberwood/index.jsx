@@ -238,6 +238,15 @@ export default function Emberwood() {
                 const p = Math.min(1, (sim.bHoldT - 12) / 24)
                 try { audioController.playFilteredNoise(0.1, 0.02 + p * 0.05, 420 + p * 900) } catch { /* audio locked */ }
             }
+            // #8054 item 3 the bow draw's hold: the string tension ticks on the sim
+            // clock and rises with the pull — release and it is gone with the arrow.
+            // Mirrors the gale charge layer (#1063): the hold itself must be felt,
+            // not only the loose. Stops on death (the sim leaves `drawing` set when
+            // the hero falls mid-draw) and on a room change (enterScreen resets it).
+            if (sc === 'play' && !pausedRef.current && sim.drawing && !sim.death && sim.tick % 5 === 0) {
+                const p = Math.min(1, (sim.holdT - 12) / 24)
+                try { audioController.playTone(200 + p * 320, 0.05, 'triangle', 0.016 + p * 0.02) } catch { /* audio locked */ }
+            }
             rend.sync(sim, now / 1000)
             rend.setFocus(sim.hero.x, sim.hero.y)
             rend.draw()
