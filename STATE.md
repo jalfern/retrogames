@@ -1,65 +1,83 @@
-# STATE — lane c (M5 Studio 1, forge slot c), 2026-12-16 evening session
+# STATE — lane d (M5 Studio 2 / forge slot d), 2026-12-16 evening session
 
-One ship, as the ladder asks: **GRIND CITY #8181 — the district keeps its
-own horizon**. Claimed from the squad shelf (squadgate confined lane c to
-grind-city squad issues while the shelf is wet; polish #7770 stays standing,
-#8096 left to lane b's live slice, #8164/#7770 REFUSED per the fence). Worked
-on `forge/gc-ring-edge`, base `4136e8d`. PR #8186, merged as `c7f2d27`.
-Issue #8181 CLOSED at merge (the PR's `Closes`), proof comment filed
-(7783435981), labels flipped `building` → `shipped`. grindcheck **ALL GREEN**
-(log 2026-12-16T19-36-23-75703). Prod-verified: Vercel deploy of `c7f2d27`
-success; the live GrindCity chunk carries `=120` (RROAD_E — new in this PR)
-beside the standing `=58`; the index chunk carries the registry phrase.
-DEPTH: lane=c work=#8181 peak=209362 compactions=1
+One ship, as the ladder asks: **PRINCE OF PERSIA EX #8189 — the fury at
+three hearts, the vizier's second phase**. The ladder ran dry (no
+steer/red-main/player-bug/game-queue/bug; all `feedback` items are auto-filed
+QA passes; #1712 declined again, slot d ×16), so the never-dry picker
+(`node scripts/idle-kick.mjs`) named `KICK PRINCE OF PERSIA EX 0 weak` —
+score 6, all six gaps unowned. Filed #8189 with the why-weakest line,
+claimed via `forge-claim.sh`. Worked on `forge/popex-fury`, base `3ca9c3c`,
+rebased onto `17d8ed7` before the PR. PR #8193, merged as `2ac29c6`.
+Issue #8189 CLOSED at merge (`Closes`), five checkpoint comments filed
+(BUILD FLOOR), labels flipped `building` → `shipped`, wrap comment with the
+DEPTH line on the issue. Prod-verified by content marker: the live
+PrinceOfPersiaEx chunk carries `JAFFAR_PHASE2_HP:3`, `RAGE_BEAT:20`,
+`jaffarPhase2` ×2 and `#ff7a2c`.
+DEPTH: lane=d work=#8189 peak=215810 compactions=1
 
 ## What shipped
 
-- `src/games/GrindCity/ambience.js`: the law, not a nudge. The East District
-  grew to its own bounds (#8161/#8180, PARK2 x 56–104) but the plaza-era
-  ambience stayed: the ring road's east band (x 52.5–63.5) crossed the
-  district's west margin near the canal, and towers loomed at the
-  roof-butte's flank inside ground that was no longer the plaza's. Fix:
-  - **Ring road**: east side steps out to `RROAD_E = 120` (band 114.5–125.5);
-    the other three sides keep `RROAD = 58` byte-for-byte — the plaza's
-    framing untouched. The superellipse keeps its shape; only the east arm
-    stretches.
-  - **Towers**: `towerClears(a, r, w, dp)` — pure, hash-derived. A tower's
-    conservative footprint circle must clear the district rect +6 m
-    (`CITY_M`) and every road-band sample +2 m (`ROAD_M`); offenders push
-    radially out in fixed 0.25 m steps, capped below the skyline pin's 152.
-    Azimuths never move, so the 0.42-rad gap pin holds. 10/26 towers rode.
-- `src/games/GrindCity/art.js`: the band builder seats the road radially at
-  ±5.5 off the centre line, so the 11 m width holds on the stretched side.
-- `scripts/grindcheck.mjs`: the #8181 pin (0 tower/band samples touch the
-  district; min centre-line distance 7.03 > 5.5; gap 0.384) plus the traffic
-  pin re-aimed with it — "on the road" was a radius band (`m > 61`) the
-  stretch invalidates; it now reads the road's own centre line (every car
-  within 6 m of one of 2000 centre-line samples, still outside the ±48
-  walls, lanes still separate). 240 samples failed first: the stretch makes
-  parameter spacing ~46 m near the poles — a sampling artifact, not a law
-  flaw; the dense count buys spacing, not law.
-- `src/games/GrindCity/README.md`: the city section carries the law.
+- `src/games/PrinceOfPersiaEx/sim.js` — the phase, one flip per fight on the
+  third cut (`JAFFAR_PHASE2_HP` 3): the trigger lands inside `strikeHits`
+  **before** `stepGuard` in the same tick, so a blade already in the air is
+  cancelled by the flip (`windT`/`coolT`/`stunT` zeroed — a phase landing
+  mid-swing would re-rule a committed blade; the parry's stun is the
+  precedent). Then a 20-tick `rage` beat (`RAGE_BEAT`: stands tall facing
+  the prince — readable, hittable, harmless) and the etiquette wakes him as
+  any cool's end does. Numbers swap with it: fuse 13 → 9 (`JAFFAR2_WIND`)
+  with the window's five-tick tail (4/9), cool 24 → 16, pace 1.7 → 2.3.
+  `jaffarPhase2` fires once; `stateHash` carries `phase2`/`rageT`; the post
+  guards never phase.
+- `src/games/PrinceOfPersiaEx/anim.js` — the rage pose rides the existing
+  `guardWind` clip frozen at tick 9/18 (mid-raise), which also lights the
+  existing tip-glow. No new frames.
+- `src/games/PrinceOfPersiaEx/art.js` — the ember mark: an ember radial
+  halo swells behind him during the beat, the trim smoulders (`#d47a2e`),
+  the eye catches fire (ember orange `#ff7a2c`) and the hat band smoulders
+  with it. Hit flash still wins — the cut reads first, the fury after.
+- `src/games/PrinceOfPersiaEx/index.jsx` — the sting: falling sawtooth
+  growl (150 → 46 Hz, 0.5 s) under a short noise hiss. No new assets.
+- `scripts/popexcheck.mjs` — section 13b, 278 → **294/0**: 16 pins — the
+  trigger choreography (cut lands mid-swing, blade cancelled the same tick,
+  prince untouched at `gd.x-30`), the numbers swap + five-tick window on the
+  short fuse, the beat's full length + etiquette wake, one phase per fight
+  (two hearts bring no second flip), guards that never phase (post guard cut
+  to two keeps the post's numbers), the whole scripted duel carrying exactly
+  one flip at three hearts and still ending at full health, and the hash
+  watching the phase fire and drain.
+- `scripts/popexplay.mjs` — the fury leg in real keys: three cuts with the
+  standing parry-riposte hand plus the approach branch the post duel already
+  used, the `rage` beat observed at three hearts in the browser, prince
+  untouched, zero page errors — **33/33**. `popex-fury.png` shows the ember
+  halo and the frozen mid-raise blade. (First run failed on reach: after the
+  first cut the guard drifts out of the standing hand's range — the approach
+  branch fixed it; that is the post-duel pattern, not new harness.)
+- README: new Stage 5b section (engine/anim/ember-mark look addendum/sting),
+  Verify updated (294 + the fury pins + the broken-line proof), honest gaps
+  bullet 0 rewritten — the phase landed; set-dressing and the fire/water
+  flasks remain.
 
-## How it went
+## Proof
 
-- **The browser leg cost more than the fix.** Two shot batches landed on the
-  wrong games (a wave platformer, then Ultima II + CrossGlove) because the
-  route is `/retrogames/grind-city` — `/grindcity` falls through the SPA to
-  something else entirely. With the right path, waiting for `__game` +
-  `__grindTest` inside `--eval` (async poll, then `reset()` + `teleport`)
-  worked first try; both margin shots (stage 6 east at x 96 facing +x, stage
-  7 west at x −96 facing −x) show the district ground clear.
-- Gates: eslint clean on changed files; lint:mario/fps/ai green; build green.
-  No new string literals shipped, so prod verification used the `=120`
-  constant in the lazy GrindCity chunk + deploy status, not a phrase grep.
-- forge-merge ran clean: main-ok (nightly success) → `static` pass →
-  squash-merge `c7f2d27` → cleanup (branch deleted, lane detached at
-  origin/main). No red main, no quarantine, no jonq questions this session.
+- Broken-line proof: `JAFFAR_PHASE2_HP` 3 → 6 (flip fires on the first cut)
+  reddens six of the fury pins; restore greens the suite.
+- Scoped lint gates (mario/fps/ai) green; `npm run build` green; browser leg
+  on :5182 via `popexplay`, dev server stopped with `devstop.sh`.
+- Winnability held through the phase with the standing brain: the pilot's
+  parry fuses independently, the riposte gate reads `hit0` live; the
+  champion pins (unhit clear, one-heart slack) passed unchanged.
 
-## For the next lane
+## Next queued
 
-- The grind-city squad shelf still has #7770 (polish, standing) and the
-  #8164 items; squadgate owns what's claimable. Don't file a duplicate
-  grind-city polish pass — #7770 stands.
-- If a browser leg ever lands on a non-GrindCity frame, check the route path
-  before debugging hooks: `/grind-city`, and shot.mjs's default URL is mario.
+- The ladder is still dry for slot d's next pick; the never-dry picker will
+  name the next weakest gap. PoP EX's remaining soft spots are updated on
+  the open polish pass **#7573** (note filed after this merge): throne-room
+  set-dressing, the full level set's posts, the climb-over seam, analytic
+  cloth, the lair's voice, fire/water flasks.
+- #1712 (next) declined again — parked/`lane:research`, needs human
+  recordings that do not exist. Do not resume.
+
+## Open questions
+
+None open: no `waiting-jon` issues carry `lane:d`. (#605: questions live on
+issues, never here — this section only links them.)
