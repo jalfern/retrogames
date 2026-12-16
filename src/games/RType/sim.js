@@ -87,6 +87,7 @@ export const CFG = {
 // grinds it like everything else.
 export const POD = {
     noseX: 14,          // attached: pod centre rides this far off the nose
+    tailX: 14,          // #8117: worn at the TAIL the shell rides this far off the stern
     launch: 3.6,        // deploy speed forward
     recall: 3.2,        // retrieve speed back to the nose
     rad: 6,             // shell radius for plugging/ramming reads
@@ -102,6 +103,12 @@ export const POD = {
     laserTiers: [24, 42, 62],   // lance lengths at charge <25 / <50 / max
 }
 export const CYCLE = ['vulcan', 'laser', 'wave']
+
+// #8117 where the WORN end puts the attached shell's centre: the nose by
+// default, the tail once the Force has turned around. Every re-attach site
+// (respawn, the finale's ride home, the dock snaps) reads this one truth, so
+// the shell always comes home to the end it was worn on.
+export const podHomeX = (s, pd) => s.x + (pd && pd.mount === 'tail' ? -POD.tailX : POD.noseX)
 // #2915 fidelity note: the arcade's standard capsules cycle V→L→W only;
 // Double and Speed Up are FIXED-SPOT pods (dcap/scap in the schedule), never
 // cycle steps. Double sits on the full arcade list between Vulcan and Laser —
@@ -188,6 +195,24 @@ export const STING = {
     cd: 80,          // ticks between answers: fire answers with one, not a swarm
     hp: 1,           // light airframe — one vulcan pays
     score: 200,      // turret money: the answer costs less than the ferry
+}
+
+// #8117 THE CRAWLER — the cabinet's stage-4 mob: it crawls in from off the
+// LEFT edge (behind the convoy, where the nose-worn Force cannot answer it),
+// holds a stand-off, spits aimed rounds at the nearer hull, then charges
+// through the yard and exits right. Authored y/n, ZERO rng: the cadence is
+// arithmetic on (id, shots) — the #2818 stagger law. Contact hurts, the shell
+// rams it, fire kills it. The tail-worn shell plugs its rounds and crushes
+// its charge; that contrast IS the lesson.
+export const CRAWL = {
+    hp: 2,           // light carapace — the ram's 3 pays in one bite, two vulcans
+    score: 150,      // larva money, a step under the turret
+    enter: 0.55,     // screen crawl-in speed (world vx = the scroll push + this)
+    holdT: 130,      // ticks of crawl-in before the guns speak — it arrives at ~screen 57
+    fireSpd: 1.3,    // the aimed round's speed — the turret's own
+    shots: 2,        // rounds per visit
+    gap: 26,         // ticks between them, plus the (id) stagger — no rng draws
+    leave: 1.15,     // the charge-through screen speed
 }
 
 // #7981 Gondran — the cabinet's Stage-1 mid-setpiece: a circle of orbs rotating
@@ -308,6 +333,10 @@ export const WAVES2 = [
     { at: 120, bcap: 1 },
     { at: 150, bpod: { y: 74, n: 3 } },
     { at: 180, seg: { y0: FIELD_TOP, y1: 92, len: 140, turret: 92 } },
+    // #8117 the first mob from behind: the cabinet teaches rear defense after
+    // the opening — the crawler crawls in off the left edge under the first
+    // slab's wake. Authored y, zero rng.
+    { at: 235, rear: { y: 120 } },
     { at: 260, pod: { y: 152, missiles: 3 } },
     // #2934 leg 2 gets its own duel — mid-field, dead centre, no terrain to
     // hide a pass behind (authored y, zero rng).
@@ -317,6 +346,9 @@ export const WAVES2 = [
         { kind: 'larva', d: 52, y: 120, dive: 1 } ] },
     { at: 380, bpod: { y: 162, n: 2 } },
     { at: 400, bcap: 1 },
+    // #8117 the second visit rides late — between the bit capsule and the last
+    // slab, so the pilot answers the rear while the field still asks the front.
+    { at: 430, rear: { y: 150 } },
     { at: 450, seg: { y0: 126, y1: FIELD_BOT, len: 130, turret: 126 } },
 ]
 
@@ -327,6 +359,9 @@ export const WAVES3 = [
     { at: 50, spawn: [
         { kind: 'larva', d: 0, y: 88, dive: 1 }, { kind: 'larva', d: 22, y: 150 },
         { kind: 'larva', d: 44, y: 112, dive: 1 }, { kind: 'larva', d: 66, y: 178 } ] },
+    // #8117 the bridgehead carries the rear lesson too — the guides say to
+    // wear the shell at the back before the gate. Authored y, zero rng.
+    { at: 110, rear: { y: 130 } },
     { at: 130, bcap: 1 },
     { at: 170, seg: { y0: FIELD_TOP, y1: 88, len: 130, turret: 88 } },
     // #2938 the duel bookends the stage: one hunter mid-field under the slab
@@ -336,6 +371,7 @@ export const WAVES3 = [
     { at: 230, spawn: [
         { kind: 'larva', d: 0, y: 140, dive: 1 }, { kind: 'larva', d: 24, y: 72, dive: 1 },
         { kind: 'larva', d: 48, y: 118 } ] },
+    { at: 255, rear: { y: 100 } }, // #8117 the last visit under the gate's shadow
     { at: 280, pod: { y: 160, missiles: 3 } },
 ]
 
@@ -479,6 +515,7 @@ export function makeGame(seed = 1) {
         pod: null,                     // S2 force pod: {id,state,x,y} attached|fly|park|return
         bHeld: false,                  // edge-detector for the POD button
         lHeld: false,                  // #2925 edge-detector for the throw verb (Options-launch)
+        wearHeld: false,               // #8117 edge-detector for the WEAR verb (mount flip)
         bits: [],                      // S3 bit chain: [{id,px,py}] newest-first; 4 => shield
         optAnn: 0,                     // #2919 juice: HUD "OPTIONS" voice countdown at summon (never hashed)
         grazeAnn: 0,                   // #2952 juice: the near-miss bonus winks at the hull for ~1 s (never hashed)
@@ -675,6 +712,22 @@ function spawnDuelist(gs, y) {
         inv: 0, anim: 0,
     })
     gs.events.push('duelarrive')
+}
+
+// #8117 the crawler: it enters just off the LEFT edge — behind the convoy,
+// where the cabinet's stage 4 sends its mobs. The world vx rides the camera
+// push plus its own legs, so it climbs into the yard from behind on screen
+// coords. Authored y only, zero rng draws — the tuned streams stay theirs.
+export function spawnCrawler(gs, cfg = {}) {
+    const y = clamp(cfg.y ?? 120, FIELD_TOP + 10, FIELD_BOT - 8)
+    gs.enemies.push({
+        id: gs.nextId++, kind: 'crawler',
+        x: gs.camX - 14, y, baseY: y,
+        hp: CRAWL.hp, state: 'enter', stateT: 0,
+        shots: CRAWL.shots, cd: 0,
+        vx: 0, vy: 0, inv: 0, anim: 0,
+    })
+    gs.events.push('crawlarrive')
 }
 
 // Where bit i rides THIS tick: chained at its slot, or swinging the shield
@@ -1046,7 +1099,7 @@ function loopStage(gs) {
     if (gs.lives > 0) respawn(gs) // (S4) a seat stays dark only when nobody carried it
     else gs.ship.dead = true
     gs.ship.inv = CFG.respawnIFrames
-    if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = gs.ship.x + POD.noseX; gs.pod.y = gs.ship.y }
+    if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
     // seat two carries (S4): tickets carry, the hull re-seats beside the leader
     if (gs.wing && !gs.wing.out && gs.wing.lives > 0) {
         const fresh = makeShip()
@@ -1075,7 +1128,7 @@ function finale(gs) {
     gs.dobk = null
     gs.camLock = false
     if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
-    if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = gs.ship.x + POD.noseX; gs.pod.y = gs.ship.y }
+    if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
     gs.finale = { t: 0, done: false }
     gs.events.push('finale')
 }
@@ -1153,7 +1206,7 @@ export function step(gs, pad, pad2) {
             const s = gs.ship
             s.x = gs.camX + 60
             s.y += (76 - s.y) * 0.02
-            if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = s.x + POD.noseX; gs.pod.y = s.y }
+            if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(s, gs.pod); gs.pod.y = s.y } // #8117: the worn end rides home too
             const w = gs.wing
             if (w && !w.out && !w.dead) {
                 w.x = s.x + 26; w.y = s.y + 18
@@ -1188,6 +1241,8 @@ function runWorld(gs, pad, frozen, pad2) {
     const sAlive = !s.dead // S4: seat one may hang while the wing works
     const bPress = !!pad.b && !gs.bHeld   // POD button is edge-triggered
     gs.bHeld = !!pad.b
+    const wearPress = !!pad.wear && !gs.wearHeld // #8117 WEAR is a press-verb like POD
+    gs.wearHeld = !!pad.wear
     // #2841 (S4 polish): a bare seat CALLS for the shell — pressing POD with no
     // pod of your own asks the wing to fly its spare over. Per-hull gear is still
     // the rule (no press, no hand-off); the original passed pods between pilots.
@@ -1328,6 +1383,7 @@ function runWorld(gs, pad, frozen, pad2) {
             if (wv.bpod) spawnBitPod(gs, wv.bpod.y, wv.bpod.n)
             if (wv.dlc) spawnDuelist(gs, wv.dlc.y) // #2934
             if (wv.gond) spawnGondran(gs, wv.gond.y) // #7981 the ring
+            if (wv.rear) spawnCrawler(gs, wv.rear)   // #8117 the mob from the left edge
             if (wv.spawn) {
                 for (const it of wv.spawn) gs.pending.push({ t: gs.tick + it.d, kind: it.kind, y: it.y, dive: it.dive })
             }
@@ -1533,16 +1589,24 @@ function runWorld(gs, pad, frozen, pad2) {
         if (thrown) gs.events.push('optlaunch')
     }
 
-    // --- force pod (S2): attached rides the nose; B deploys to the edge; B
-    // again (or touching it) recalls; armour rejects it; the wall grinds it
+    // --- force pod (S2): attached rides the worn end; B deploys to the edge; B
+    // again (or touching it) recalls; armour rejects it; the wall grinds it.
+    // #8117: WEAR turns the Force around — the mounted shell swaps nose↔tail,
+    // and recall comes home to the worn end. Deploy is untouched: the shell
+    // streams forward from wherever it wore, so every #7372 pin stands, and
+    // attached is still a shield at BOTH ends — the gun lives only out there.
     if (gs.pod) {
         const pd = gs.pod
         if (pd.grace > 0) pd.grace -= 1 // #2823: the deploy/recall rhythm
+        if (!frozen && sAlive && wearPress && pd.state === 'attached') {
+            pd.mount = pd.mount === 'tail' ? 'nose' : 'tail'
+            gs.events.push('wear')
+        }
         if (!frozen && sAlive && bPress) {
             if (pd.state === 'attached') { pd.state = 'fly'; pd.grace = POD.dockGrace; gs.events.push('podlaunch') }
             else if (pd.state !== 'return') pd.state = 'return'
         }
-        if (pd.state === 'attached') { pd.x = s.x + POD.noseX; pd.y = s.y }
+        if (pd.state === 'attached') { pd.x = podHomeX(s, pd); pd.y = s.y }
         else if (pd.state === 'fly') {
             pd.x += POD.launch
             if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
@@ -1550,7 +1614,7 @@ function runWorld(gs, pad, frozen, pad2) {
         if (!frozen && sAlive && (pd.state === 'fly' || pd.state === 'park') && !(pd.grace > 0) &&
             Math.hypot(pd.x - s.x, pd.y - s.y) <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
         if (pd.state === 'return') {
-            const dx = s.x + POD.noseX - pd.x, dy = s.y - pd.y
+            const dx = podHomeX(s, pd) - pd.x, dy = s.y - pd.y
             const m = Math.max(1e-6, Math.hypot(dx, dy))
             if (m <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
             else { pd.x += (dx / m) * POD.recall; pd.y += (dy / m) * POD.recall }
@@ -1672,6 +1736,35 @@ function runWorld(gs, pad, frozen, pad2) {
             e.x += e.vx; e.y += e.vy
             if (e.x < gs.camX - 24 || e.x > gs.camX + W + 30) { gs.enemies.splice(i, 1); continue }
             if (e.y < FIELD_TOP - 12 || e.y > FIELD_BOT + 12) { gs.enemies.splice(i, 1); continue }
+        } else if (e.kind === 'crawler') {
+            // #8117 the stage-4 mob: crawl in from BEHIND, spit, charge through.
+            // The world vx rides the camera push plus its own legs, so on screen
+            // it climbs in from the left edge — the one door the nose-worn Force
+            // cannot answer. The guns' cadence is arithmetic on (id, shots):
+            // the #2818 stagger law, zero rng draws.
+            e.anim += 1 // the legs and the hover bob tick together
+            if (e.state === 'enter') {
+                e.x += gs.scroll + CRAWL.enter
+                e.stateT += 1
+                if (e.stateT >= CRAWL.holdT) { e.state = 'hold'; e.baseY = e.y; e.cd = 18 }
+            } else if (e.state === 'hold') {
+                e.x += gs.scroll // rides the push: holds its screen column while the guns speak
+                e.y = e.baseY + Math.sin(e.anim * 0.06) * 5 // the hover bob
+                e.cd -= 1
+                if (e.cd <= 0 && e.shots > 0 && !frozen && e.x > gs.camX + 4) {
+                    const tp = nearestPilot(gs, e.x, e.y) // S4 law: the guns take the nearer hull
+                    const dx = tp.x - e.x, dy = tp.y - e.y
+                    const m = Math.max(1e-6, Math.hypot(dx, dy))
+                    gs.bullets.push({ id: gs.nextId++, x: e.x + 6, y: e.y, vx: (dx / m) * CRAWL.fireSpd, vy: (dy / m) * CRAWL.fireSpd })
+                    e.shots -= 1
+                    e.cd = CRAWL.gap + ((e.id * 13) % 9)
+                    gs.events.push('crawlfire')
+                    if (e.shots <= 0) e.state = 'leave'
+                }
+            } else { // leave — the charge through the yard, out the right edge
+                e.x += gs.scroll + CRAWL.leave
+                if (e.x > gs.camX + W + 24) { gs.enemies.splice(i, 1); continue }
+            }
         } else if (e.kind === 'gond') {
             // #7981 the ring: the circle turns on pure tick arithmetic, one orb
             // answers per staggered clock, and the cascade is the curtain. The
@@ -1849,6 +1942,9 @@ function runWorld(gs, pad, frozen, pad2) {
                 else if (e.kind === 'sting') struck = q.kind === 'l' // #2937 dart-small; the lance still catches it
                     ? e.x > q.x - 5 && e.x < q.x + lance(q) + 5 && Math.abs(e.y - q.y) < 6 + (q.wy ?? 0) * 2
                     : Math.abs(e.x - q.x) < 8 && Math.abs(e.y - q.y) < (q.kind === 'w' ? CFG.waveTiers[q.size] + 3 + (q.hx ?? 0) * 2 : 6)
+                else if (e.kind === 'crawler') struck = q.kind === 'l' // #8117 soft carapace — the larva-sized box pays
+                    ? e.x > q.x - 5 && e.x < q.x + lance(q) + 5 && Math.abs(e.y - q.y) < 6 + (q.wy ?? 0) * 2
+                    : Math.abs(e.x - q.x) < 9 && Math.abs(e.y - q.y) < (q.kind === 'w' ? CFG.waveTiers[q.size] + 4 + (q.hx ?? 0) * 2 : 6)
                 else if (e.kind === 'gond' && e.dyingT === 0) {
                     // #7981 the ring: live orbs first — soft bodies, any arm pops
                     // them — then the core between the turning circles: armoured
@@ -1913,7 +2009,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 }
                 if (e.hp <= 0) {
                     gs.enemies.splice(m, 1)
-                    addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : 300)
+                    addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                     gs.events.push('boom')
                     if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose
                 }
@@ -2116,6 +2212,7 @@ function runWorld(gs, pad, frozen, pad2) {
             else if (e.kind === 'bitpod') hit = Math.abs(e.x - s.x) < 12 && Math.abs(e.y - s.y) < 10
             else if (e.kind === 'duelist') hit = Math.abs(e.x - s.x) < 10 && Math.abs(e.y - s.y) < 8 // #2934 the pass hurts
             else if (e.kind === 'sting') hit = Math.abs(e.x - s.x) < 8 && Math.abs(e.y - s.y) < 6 // #2937 the answer hurts — dart-small
+            else if (e.kind === 'crawler') hit = Math.abs(e.x - s.x) < 9 && Math.abs(e.y - s.y) < 7 // #8117 the charge through the yard hurts
             else if (e.kind === 'gond' && e.dyingT === 0) {
                 // #7981 the circle is a wall of bodies: a live orb or the core
                 // grinds what stands in front of it, the cabinet's law
@@ -2154,6 +2251,7 @@ function runWorld(gs, pad, frozen, pad2) {
             else if (e.kind === 'bitpod') hit = Math.abs(e.x - wgBody.x) < 12 && Math.abs(e.y - wgBody.y) < 10
             else if (e.kind === 'duelist') hit = Math.abs(e.x - wgBody.x) < 10 && Math.abs(e.y - wgBody.y) < 8 // #2934 the pass hurts seat two too
             else if (e.kind === 'sting') hit = Math.abs(e.x - wgBody.x) < 8 && Math.abs(e.y - wgBody.y) < 6 // #2937 the answer hunts the nearer hull — and hurts it
+            else if (e.kind === 'crawler') hit = Math.abs(e.x - wgBody.x) < 9 && Math.abs(e.y - wgBody.y) < 7 // #8117 seat two meets the same mob
             else if (e.kind === 'gond' && e.dyingT === 0) {
                 // #7981 seat two meets the same wall of bodies
                 for (const g of gondOrbList(e)) {
@@ -2187,7 +2285,7 @@ function podRamInto(gs, pd) {
             gs.lastHitX = e.x; gs.lastHitY = e.y; gs.events.push('ram')
             if (e.hp <= 0) {
                 gs.enemies.splice(i, 1)
-                addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : 300)
+                addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                 gs.events.push('boom')
                 if (e.kind === 'bitpod') releaseBits(gs, e) // shell-down carriers spill too
             }
@@ -2220,7 +2318,7 @@ function optDrones(gs, ent) {
                 gs.lastHitX = e.x; gs.lastHitY = e.y; gs.events.push('ram')
                 if (e.hp <= 0) {
                     gs.enemies.splice(j, 1)
-                    addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : 300)
+                    addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                     gs.events.push('boom')
                     if (e.kind === 'bitpod') releaseBits(gs, e) // carriers spill to a drone too
                 }
@@ -2466,9 +2564,18 @@ export function wingBrain(gs) {
         let risk = 999
         const consider = (t) => { if (t > 0 && t < risk) risk = t }
         for (const b of gs.bullets) {
-            if (b.x - w.x < -4 || b.vx >= 0) continue
-            const t = (b.x - w.x) / (-b.vx + 0.45)
             if (b.volley) continue // #2951: the fan is read by the slip below, not the lane field
+            if (b.x >= w.x - 4) {
+                if (b.vx >= 0) continue
+                const t = (b.x - w.x) / (-b.vx + 0.45)
+                if (t < 34 && Math.abs(bulletLaneY(b, t) - y) < 10) consider(t)
+                continue
+            }
+            // #8117 the rear read: seat two dodges the chase from behind too —
+            // the crawler's spit and a turret's parting shot cross the same lane
+            const closure = b.vx - gs.scroll
+            if (closure <= 0.1) continue
+            const t = (w.x - b.x) / closure
             if (t < 34 && Math.abs(bulletLaneY(b, t) - y) < 10) consider(t)
         }
         for (const e of gs.enemies) {
@@ -2482,7 +2589,7 @@ export function wingBrain(gs) {
                 }
             }
             if (e.kind === 'hullseg' && w.x + 6 > e.x - 16 && w.x < e.x + e.len && y > e.y0 - 12 && y < e.y1 + 12) consider(0.5)
-            if ((e.kind === 'turret' || e.kind === 'pod' || e.kind === 'bitpod') && Math.abs(e.x - w.x) < 30 && Math.abs(e.y - y) < 22) consider(0.5)
+            if ((e.kind === 'turret' || e.kind === 'pod' || e.kind === 'bitpod' || e.kind === 'crawler') && Math.abs(e.x - w.x) < 30 && Math.abs(e.y - y) < 22) consider(0.5) // #8117: the charge is a wall for seat two too
             if (e.kind === 'gond' && e.dyingT === 0) {
                 // #7981 seat two reads the ring the same way: a kill zone at
                 // distance (its stream pops the orbs), a wall of bodies close in
@@ -2529,8 +2636,17 @@ export function wingBrain(gs) {
         let fire = 999
         const breathe = (t) => { if (t > 0 && t < fire) fire = t }
         for (const b of gs.bullets) {
-            if (b.x - w.x < -4 || b.vx >= 0) continue
-            const t = (b.x - w.x) / (-b.vx + 0.45)
+            if (b.x >= w.x - 4) {
+                if (b.vx >= 0) continue
+                const t = (b.x - w.x) / (-b.vx + 0.45)
+                if (t < 34 && Math.abs(bulletLaneY(b, t) - y) < 10) breathe(t)
+                continue
+            }
+            // #8117 the rear read — rounds only, per the law above: the crawler's
+            // body is not incoming FIRE; its spit is.
+            const closure = b.vx - gs.scroll
+            if (closure <= 0.1) continue
+            const t = (w.x - b.x) / closure
             if (t < 34 && Math.abs(bulletLaneY(b, t) - y) < 10) breathe(t)
         }
         for (const e of gs.enemies) {
@@ -2697,20 +2813,32 @@ export function autopilot(gs) {
         let risk = 999
         const consider = (t) => { if (t > 0 && t < risk) risk = t }
         for (const b of gs.bullets) {
-            if (b.x - px < -4 || b.vx >= 0) continue
-            // #2951 ROOT FIX: this numerator was inverted since S1 — t came out
-            // negative for every round ahead of the hull, so consider(t>0) never
-            // fired and the lane field was blind to straight fire. Measured: a
-            // round 50px out bought zero reaction; the pilot survived on strafe
-            // and kill-races and ate what the cabinet pilot side-steps. The
-            // crossing time is (b.x - px) over the closure (its dive + the push).
-            const t = (b.x - px) / (-b.vx + 0.45)
             // #2951: volley rounds are read by the fan slip below, not by the
             // lane field — quitting the throat lane to dodge loses the kill race
             // and invites MORE volleys. The slip leaves the aim line a hand's
             // width without leaving the vent.
             if (b.volley) continue
-            if (t < 40 && Math.abs(bulletLaneY(b, t) - y) < 10) consider(t) // #2911: folds ricochets
+            if (b.x >= px - 4) {
+                if (b.vx >= 0) continue
+                // #2951 ROOT FIX: this numerator was inverted since S1 — t came out
+                // negative for every round ahead of the hull, so consider(t>0) never
+                // fired and the lane field was blind to straight fire. Measured: a
+                // round 50px out bought zero reaction; the pilot survived on strafe
+                // and kill-races and ate what the cabinet pilot side-steps. The
+                // crossing time is (b.x - px) over the closure (its dive + the push).
+                const t = (b.x - px) / (-b.vx + 0.45)
+                if (t < 40 && Math.abs(bulletLaneY(b, t) - y) < 10) consider(t) // #2911: folds ricochets
+                continue
+            }
+            // #8117 the rear read: rounds that chase from behind — the crawler's
+            // aimed spit, a turret's parting shot at the hull it passed — were
+            // invisible to this field; the old guard skipped every b.vx >= 0.
+            // Closure is the round's legs over the camera push; the same 40-tick
+            // window and the same fold the forward fire gets.
+            const closure = b.vx - gs.scroll
+            if (closure <= 0.1) continue
+            const t = (px - b.x) / closure
+            if (t < 40 && Math.abs(bulletLaneY(b, t) - y) < 10) consider(t)
         }
         for (const e of gs.enemies) {
             if (e.kind === 'larva') {
@@ -2723,7 +2851,7 @@ export function autopilot(gs) {
                 }
             }
             if (e.kind === 'hullseg' && px + 6 > e.x - 16 && px < e.x + e.len && y > e.y0 - 12 && y < e.y1 + 12) consider(0.5)
-            if ((e.kind === 'turret' || e.kind === 'pod' || e.kind === 'bitpod') && Math.abs(e.x - px) < 34 && Math.abs(e.y - y) < 24) consider(0.5)
+            if ((e.kind === 'turret' || e.kind === 'pod' || e.kind === 'bitpod' || e.kind === 'crawler') && Math.abs(e.x - px) < 34 && Math.abs(e.y - y) < 24) consider(0.5) // #8117: the crawler's charge is a wall too
             if (e.kind === 'gond' && e.dyingT === 0) {
                 // #7981 ring tactics, range-aware: at distance the circle is a
                 // kill zone — the stream pops its orbs on contact, so the pilot
@@ -2880,7 +3008,7 @@ export function stateHash(gs) {
     if (s.opts) for (const o of s.opts) { mix(o.px); mix(o.py); mix(o.docked ? 1 : 0); mix(o.fly ? 1 : 0) } // #2925 the thrown state is sim truth too
     const pd = gs.pod
     mix(pd ? 1 : 0)
-    if (pd) { mix(pd.x); mix(pd.y); mix(pd.state.length); mix(pd.state.charCodeAt(0)) }
+    if (pd) { mix(pd.x); mix(pd.y); mix(pd.state.length); mix(pd.state.charCodeAt(0)); mix(pd.mount === 'tail' ? 1 : 0) } // #8117 the worn end is sim truth
     mix(gs.bits.length)
     for (const bt of gs.bits) { mix(bt.px ?? 0); mix(bt.py ?? 0) }
     mix(gs.leg)
