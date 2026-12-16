@@ -573,7 +573,9 @@ console.log('— art (#226: the SNES redraw) —')
 // tan, and it is the one color a screenshot cannot audit in Node — so the
 // palette is pinned here. Every role is named, so "make the road grey" is a
 // one-line change the harness can see.
-check('named SNES palette (~16 colours)', SNES && Object.keys(SNES).length >= 14 && Object.keys(SNES).length <= 24,
+// the ceiling moved 24 -> 30 with the #8149 horizon strata ramp (six named
+// bed tones); the guard still bounds the table, the bound follows the art.
+check('named SNES palette (bounded)', SNES && Object.keys(SNES).length >= 14 && Object.keys(SNES).length <= 30,
     `${Object.keys(SNES).length} named`)
 check('road is GREY asphalt, not the old tan #e8d8b8', isGrey(SNES.road) && SNES.road !== '#e8d8b8', SNES.road)
 // ART.md bar 3: ground has grain. grainShift is pure, so the grain's density
