@@ -307,14 +307,31 @@ brain gate). See the GP README for the full seat design and mutant history.
   must redden all of them. The shared pill is untouched; the GP twin keeps
   its own corner (its map clearance is a filed bug note of its own).
 
-- **OPEN — the off-road drift lesson never reaches HD players** (scout,
-  slot e 2026-12-15, #7294 rotation): the shared sim fires `zigHint` on
-  the player's first sub-tier off-road drift dump (#517 law: "OFF-ROAD!
-  TAP-TAP THE STEER", 240 ticks); GP draws it blinking for four seconds.
-  HD consumes no `zigHint` event and draws nothing — a player who runs
-  wide into the sand mid-drift gets the crash and no guidance, where the
-  twin teaches the recovery. Verified in play: off-road at 38 km/h, no
-  hint.
+- **CLOSED (#7927):** the off-road drift lesson never reached HD players —
+  the shared sim fires `zigHint` on the player's first sub-tier off-road
+  drift dump (#517 law: "OFF-ROAD! TAP-TAP THE STEER", 240 ticks), GP draws
+  it blinking for four seconds, and HD consumed no event and drew nothing:
+  a player who ran wide into the sand mid-drift got the crash and no
+  guidance, where the twin teaches the recovery. HD now rides the law's own
+  cadence — solid through the first 180 ticks, 8-tick on/off through the
+  last 60, retired at 0 — in its own band: a `panel()` in the corridor
+  between the left stack and the minimap lane under the LAP plate
+  (`layoutOf`'s `zig` rect, the drawn rect IS the contract rect per #7910,
+  baseline included so the gate's pixels sample exactly where the words
+  ride), wearing the off-road amber the speed-bar gradient already speaks
+  (`#f8a040`), with a falling double-blip (560→420 square) under the COMET
+  name law (#7894) and the attract-demo gate the twin keeps. The font fits
+  by estimate before the panel may touch a column (attractLayout's name-fit
+  law). Probe: `__cometHDTest.zigLesson()` = `{t, drawn, rect}`. Gates:
+  `cometdrifthdcheck` Node law gates (the sand-band seat fires the lesson
+  once per race — 240-tick clock, COMET-named event, second dump never
+  re-fires), five source pins (event consumption, attract gate, blink
+  cadence, contract-rect draw, probe), a desktop browser gate that rides
+  the WHOLE clock in one in-page sampler (solid-through-180, blink both
+  states, retired at 0) with amber pixel samples at the contract baseline
+  and live clearance of every column, and a portrait gate for the tightest
+  corridor fit. `--mutate-zig` (the draw gate folded to `false` — the
+  pre-#7927 build WAS this mutant) must redden all four browser gates.
 
 - **OPEN — the title screen carries the demo race's HUD** (scout, slot e
   2026-12-15, #7294 rotation): POS / speed / LAP / minimap panels draw
