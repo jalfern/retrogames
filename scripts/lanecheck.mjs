@@ -65,6 +65,18 @@
 // the #3419 shape the caps exist to bound); in scripts/warden.sh drop the
 // `--stream` argument from slot_live — G18 goes red (the table's STREAM
 // feeds nothing, the witness stays dark for every lane — #7903's shape).
+// For #7930 drop the `== *opencode*` chain HOLD in scripts/portreap.sh — K6
+// goes red (an orphaned listener carrying the serve-host token would be
+// reaped: #2121's live driver killed); drop the age floor — K4b goes red (a
+// just-started tree would be reaped); drop the npmorph disjunct from the
+// death proof — K5b goes red (#7930's own shape, the PPID-1 npm launcher,
+// would HOLD instead of being reaped). K4 pins the worst failure — a
+// listener with a live parent is never killed; its HOLD reason is
+// environment-bound (under a session every spawnable chain carries opencode,
+// so the chain rule answers first). The death proof's other arm (a
+// hand-started server: no opencode, live terminal parent) cannot be
+// constructed from inside a session — K2 pins its source text. Verified by
+// hand.
 
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync, appendFileSync, existsSync } from 'node:fs'
@@ -1605,6 +1617,162 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
             const t = read(plistFile)
             ok(stream !== '' && t.includes(`<string>/tmp/forge/${stream}</string>`),
                 `J9 lane ${id}: the table's tap log ${stream || '(none)'} is what ${plistFile} writes`)
+        }
+    }
+}
+
+// ---- K. ORPHAN PORT REAPER (#7930) -----------------------------------------
+// A session that died can orphan its vite on a slot's named port: the
+// launcher reparents to launchd, the warden's port witness reads the chain
+// (no opencode ancestor) FREE and kicks — but nothing reaps it, and the
+// next session's --strictPort bind dies (#7930: 9 h on slot d's 5182, two
+// sessions fell back to 5184). forge.sh reaps at launch, on the slot's OWN
+// port, by port only. Mutant proof (required one): drop the `== *opencode*`
+// chain HOLD in portreap.sh — K6 goes red; drop the age floor — K4b goes
+// red; drop the npmorph disjunct from the death proof — K5b goes red (#7930's
+// npm-launcher shape would HOLD). All verified by hand.
+{
+    section('K. orphan port reaper (#7930)')
+    const forge = read('forge.sh'), reap = read('portreap.sh'), md = read('LANES.md')
+    // K1 — forge.sh materialises the reaper AND its devstop from origin/main
+    // (merge = install, the keysync/devstop pattern) and calls it on the
+    // slot's OWN dev port, fail-open: a missing or HOLDing reaper never
+    // blocks a launch (#7524's shape).
+    ok(forge.includes('origin/main:scripts/portreap.sh') && forge.includes('origin/main:scripts/devstop.sh')
+        && /zsh "\$REAPER" "\$DEV"/.test(forge) && /portreap: :\$DEV not reaped/.test(forge),
+        'K1 forge.sh reaps the slot\'s own port at launch — reaper + devstop from origin/main, fail-open')
+    // K1b — the reap sits AFTER the "session already running" guard: that
+    // guard exits at the top of forge.sh, so the launch-time reap can never
+    // touch the slot's own live session.
+    ok(forge.indexOf('already running, skipping') < forge.indexOf('portreap.sh'),
+        'K1b the launch reap sits after the already-running guard (own live session never reaped)')
+    // K2 — portreap.sh reaps by port through devstop, never by pattern, and
+    // carries all three HOLD conditions: the opencode-chain rule (#2121),
+    // the PPID-1 death proof, and the age floor.
+    ok(!/pkill/.test(reap) && reap.includes('devstop.sh') && reap.includes('*opencode*')
+        && reap.includes('npmorph') && reap.includes('REAP_AGE'),
+        'K2 portreap: by port via devstop, never a pattern kill; chain HOLD + PPID-1 death proof + age floor')
+    // K3 — the playbook names it: a lane may reap a PPID-1 squatter on its
+    // OWN port; still never another lane's, never a pattern.
+    ok(/portreap/.test(md) && /#7930/.test(md),
+        'K3 LANES.md names the port reaper for a lane\'s own port')
+    // K4-K6 — the reaper for real (the H18-H20 shape: a real listener, a
+    // real port). darwin only: the fleet is macOS and the reaper ships BSD
+    // tooling; CI's static keeps the pins, the functional proof rides the
+    // Studio lanes (the J3 skip pattern).
+    const zsh = ['/bin/zsh', '/usr/bin/zsh'].find((p) => existsSync(p))
+    if (process.platform !== 'darwin' || !zsh) {
+        console.log('  SKIP — K4-K6 functional reaper proof rides the macOS fleet (#7930)')
+    } else {
+        const dir = mkdtempSync(join(tmpdir(), 'portreap-'))
+        const listener = join(dir, 'listener.js')
+        // One fixture, three argv shapes below: a plain bound listener, the
+        // same one carrying the serve-host token as an argument (ps shows
+        // argv — H18's trick), and the port file each one writes.
+        writeFileSync(listener,
+            'const net=require("net"),fs=require("fs");' +
+            'const s=net.createServer();s.listen(0,"127.0.0.1",()=>{' +
+            'fs.writeFileSync(process.argv[2],String(s.address().port));setInterval(()=>{},60000)})')
+        const waitPort = (file) => {
+            for (let i = 0; i < 100; i++) {
+                try {
+                    const p = Number(readFileSync(file, 'utf8').trim()) || 0
+                    if (p) return p
+                } catch { /* not bound yet */ }
+                execFileSync('sleep', ['0.1'])
+            }
+            return 0
+        }
+        const listening = (port) => {
+            try { execFileSync('lsof', ['-nP', '-t', '-iTCP:' + port, '-sTCP:LISTEN'], { stdio: 'ignore' }); return true } catch { return false }
+        }
+        const killByPort = (port) => {
+            try {
+                const pid = Number(execFileSync('lsof', ['-nP', '-t', '-iTCP:' + port, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim().split('\n')[0])
+                if (pid) process.kill(pid)
+            } catch { /* already gone */ }
+        }
+        const runReap = (port, reapAge = '0') => {
+            try {
+                return { code: 0, out: execFileSync(zsh, [join(here, 'portreap.sh'), String(port)],
+                    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+                        env: { ...process.env, REAP_AGE: reapAge, LANG: 'C', LC_ALL: 'C' } }).trim() }
+            } catch (e) { return { code: e.status ?? -1, out: ((e.stdout || '') + '').trim() } }
+        }
+        const ports = []
+        try {
+            // K4 — the live shape: a listener with a live parent is never
+            // killed, whatever the reason. Under a session every spawnable
+            // chain carries opencode (the test process itself), so the chain
+            // rule answers first here; in production a live lane's server
+            // carries opencode the same way — this is the worst-failure pin.
+            const pf4 = join(dir, 'port4')
+            const holder = spawn(process.execPath, [listener, pf4], { stdio: 'ignore' })
+            const port4 = waitPort(pf4); ports.push(port4)
+            ok(port4 > 0, 'K4a the live-parent holder bound an ephemeral port')
+            execFileSync('sleep', ['1.2'])
+            const r4 = runReap(port4)
+            ok(r4.code === 1 && listening(port4),
+                `K4 a live parent's listener HOLDs, never dies (exit ${r4.code}: ${r4.out.slice(0, 80)})`)
+            holder.kill()
+            // K4b — the age floor: an orphan too young under a real REAP_AGE
+            // HOLDs (a mid-session tree the chain cannot see stays alive).
+            const pf4b = join(dir, 'port4b')
+            execFileSync('/bin/sh', ['-c', `node "${listener}" "${pf4b}" >/dev/null 2>&1 & exit 0`], { stdio: 'ignore' })
+            const port4b = waitPort(pf4b); ports.push(port4b)
+            ok(port4b > 0, 'K4b the young orphan bound an ephemeral port')
+            execFileSync('sleep', ['1.2'])
+            const r4b = runReap(port4b, '3600')
+            ok(r4b.code === 1 && /young/.test(r4b.out) && listening(port4b),
+                `K4b a young orphan HOLDs under REAP_AGE=3600 (exit ${r4b.code}: ${r4b.out.slice(0, 80)})`)
+            // K5 — orphaned (the launcher shell exits; the listener
+            // reparents to launchd, PPID 1), old enough: reaped BY PORT.
+            const pf5 = join(dir, 'port5')
+            execFileSync('/bin/sh', ['-c', `node "${listener}" "${pf5}" >/dev/null 2>&1 & exit 0`], { stdio: 'ignore' })
+            const port5 = waitPort(pf5); ports.push(port5)
+            ok(port5 > 0, 'K5a the orphan holder bound an ephemeral port')
+            execFileSync('sleep', ['1.2'])
+            const r5 = runReap(port5)
+            ok(r5.code === 0 && /reaped/.test(r5.out) && !listening(port5),
+                `K5 a PPID-1 orphan is reaped by port (exit ${r5.code}: ${r5.out.slice(0, 80)})`)
+            // K5b — the #7930 shape exactly: an `npm run dev` argv parent at
+            // PPID 1 with the listener as ITS child (selfppid ≠ 1 — only the
+            // npmorph disjunct can prove death). devstop must take the npm
+            // parent too, or the squatter's launcher lingers.
+            const parentJs = join(dir, 'parent.js')
+            writeFileSync(parentJs,
+                'const {spawn}=require("child_process"),fs=require("fs");' +
+                'const c=spawn(process.execPath,[process.argv[2],process.argv[3]],{stdio:"ignore"});' +
+                'fs.writeFileSync(process.argv[4],String(process.pid));setInterval(()=>{},60000)')
+            const pf5b = join(dir, 'port5b'), pid5b = join(dir, 'pid5b')
+            execFileSync('/bin/sh', ['-c',
+                `exec -a "npm run dev --port 5199" node "${parentJs}" "${listener}" "${pf5b}" "${pid5b}" & exit 0`],
+                { stdio: 'ignore' })
+            const port5b = waitPort(pf5b); ports.push(port5b)
+            ok(port5b > 0, 'K5b the npm-launcher orphan bound an ephemeral port')
+            execFileSync('sleep', ['1.2'])
+            const r5b = runReap(port5b)
+            let npmPidGone = false
+            try {
+                const npmPid = Number(readFileSync(pid5b, 'utf8').trim())
+                if (npmPid) { process.kill(npmPid, 0); } else { npmPidGone = true }
+            } catch { npmPidGone = true }
+            ok(r5b.code === 0 && /reaped/.test(r5b.out) && !listening(port5b) && npmPidGone,
+                `K5b the #7930 npm-launcher shape is reaped, launcher included (exit ${r5b.code}: ${r5b.out.slice(0, 80)})`)
+            // K6 — orphaned AND carrying the serve-host token in its argv:
+            // the chain rule beats the death proof — a #2121 live driver is
+            // never reaped, however it got reparented.
+            const pf6 = join(dir, 'port6')
+            execFileSync('/bin/sh', ['-c', `node "${listener}" "${pf6}" opencode-serve-host >/dev/null 2>&1 & exit 0`], { stdio: 'ignore' })
+            const port6 = waitPort(pf6); ports.push(port6)
+            ok(port6 > 0, 'K6a the tokened orphan bound an ephemeral port')
+            execFileSync('sleep', ['1.2'])
+            const r6 = runReap(port6)
+            ok(r6.code === 1 && /opencode in its chain/.test(r6.out) && listening(port6),
+                `K6 an orphaned serve-host-shaped listener HOLDs (exit ${r6.code}: ${r6.out.slice(0, 80)})`)
+        } finally {
+            for (const p of ports) killByPort(p)
+            rmSync(dir, { recursive: true, force: true })
         }
     }
 }
