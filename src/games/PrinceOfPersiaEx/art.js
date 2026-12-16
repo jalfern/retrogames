@@ -1129,9 +1129,27 @@ function drawVizierAt(ctx, gd, ga, flash) {
     const pose = ga.pose
     const sk = skeleton(pose)
 
+    // #8189: the fury — at three hearts the vizier burns. The beat glows: an
+    // ember halo behind him that swells as the stance settles, the eye lit
+    // like a coal. After the beat the mark stays — the gold trim smoulders
+    // ember — so the phase the prince is fighting reads on the body, not only
+    // in the fuse. Code, original, the torch family's own heat; nothing
+    // borrowed.
+    const fury = !!gd.phase2 && !gd.dead
+    const inBeat = fury && gd.state === 'rage'
+    if (fury) {
+        const swell = inBeat ? 1 - gd.rageT / CFG.RAGE_BEAT : 1
+        const r = 24 + (inBeat ? 8 * swell : 0)
+        const grad = ctx.createRadialGradient(0, -22, 3, 0, -22, r)
+        grad.addColorStop(0, inBeat ? `rgba(255,122,44,${(0.2 + 0.14 * swell).toFixed(3)})` : 'rgba(224,104,42,0.1)')
+        grad.addColorStop(1, 'rgba(224,104,42,0)')
+        ctx.fillStyle = grad
+        ctx.beginPath(); ctx.arc(0, -22, r, 0, 6.283); ctx.fill()
+    }
+
     const robe = flash ? '#4a3468' : PAL.robe
     const robeSh = flash ? '#38264e' : PAL.robeShade
-    const trim = flash ? '#e8d070' : PAL.trim
+    const trim = flash ? '#e8d070' : fury ? '#d47a2e' : PAL.trim
 
     // far limbs first, in shadow — the empty sleeve, no shield on it
     limbPath(ctx, sk.chest, sk.elbR, 5, robeSh)
@@ -1174,7 +1192,8 @@ function drawVizierAt(ctx, gd, ga, flash) {
     ctx.lineTo(sk.head.x + 4.6, sk.head.y - 1.5)
     ctx.quadraticCurveTo(sk.head.x, sk.head.y + 3.5, sk.head.x - 4.6, sk.head.y - 1.5)
     ctx.closePath(); ctx.fill()
-    ctx.fillStyle = '#14141f'
+    // #8189: the eye catches fire with the fury — ember orange, not the calm dark
+    ctx.fillStyle = !flash && fury ? '#ff7a2c' : '#14141f'
     ctx.fillRect(sk.head.x + 1.2, sk.head.y - 1.6, 4.2, 1.6)
     // the tall hat: a tapered cylinder with the gold band at the brow
     ctx.fillStyle = flash ? '#3a2458' : PAL.hat
@@ -1184,7 +1203,7 @@ function drawVizierAt(ctx, gd, ga, flash) {
     ctx.lineTo(sk.head.x + 4.2, sk.head.y - 15.5)
     ctx.lineTo(sk.head.x + 5.4, sk.head.y - 3.4)
     ctx.closePath(); ctx.fill()
-    ctx.fillStyle = PAL.hatBand
+    ctx.fillStyle = !flash && fury ? '#d47a2e' : PAL.hatBand
     ctx.fillRect(sk.head.x - 5.6, sk.head.y - 5.2, 11.2, 2.2)
 
     // near arm over the torso — the sword arm, in the sleeve
