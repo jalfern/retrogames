@@ -4709,10 +4709,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return LADDER.every(b => b.cards.every(i => STAGES[i].park === parkOf[b.park])) &&
                 // one crown per branch, never appended past another's:
                 // PLAZA's capstone stays PLAZA's, and the EAST branch's crown
-                // rides its LAST card (#8095 — the branch deepened, the crown
-                // moved with it)
+                // rides its LAST card (#8095 deepened the branch, #8219
+                // deepened it again — the crown moved with each)
                 LADDER[0].capstone === 5 && STAGES[5].park === 'PLAZA' &&
-                LADDER[1].capstone === 7 && STAGES[7].park === 'east-district'
+                LADDER[1].capstone === 8 && STAGES[8].park === 'east-district'
         })())
 
     // #8161 — THE GATE: the district's ground is RIDABLE, not just drawn.
