@@ -36,6 +36,20 @@ const PAL = {
     mud: '#6b3f10', water: '#2050d0', waterHi: '#60a0ff',
     boost: '#ffe23f', gate: '#e40000',
 }
+// #8061 art & fidelity: a two-step shade ramp over the cartridge palette —
+// the RETRO bar shades with flat steps, never a gradient on a sprite.
+const sh = (hex, f) => {
+    const n = parseInt(hex.slice(1), 16)
+    const ch = (v) => Math.max(0, Math.min(255, Math.round(v * f)))
+    const rgb = (ch((n >> 16) & 255) << 16) | (ch((n >> 8) & 255) << 8) | ch(n & 255)
+    return '#' + rgb.toString(16).padStart(6, '0')
+}
+// #8061: render-side animation clocks — wheel spin integrates each bike's OWN
+// speed (the wheels stand still at the gate and in a wreck), the scarf wave
+// breathes on artClock. Never touches sim state.
+const spins = new Map()
+let youSpin = 0
+let artClock = 0
 const RIDE = {
     you: { body: '#e40000', trim: '#f8f8f8', hel: '#f8f8f8' },
     rivals: [
@@ -595,22 +609,84 @@ const ExcitebikeGame = () => {
         // #3883 stagger overlapping name labels: a tight pack stacks its riders'
         // name tags up in a small column instead of garbling them together.
         let labelStack = []
-        const drawBike = (cx, cy, pitch, p, riderName, lane) => {
+        const drawBike = (cx, cy, pitch, p, riderName, lane, fx) => {
             const dy = laneDy(lane); const s = laneSc(lane)
+            // #8061 art & fidelity: the title object gets its own sprite pass —
+            // spoked wheels that turn with the bike's speed, tread notches on
+            // the rim, a ramped frame + finned engine block, fork and bars,
+            // rider pose frames (set / lean / tuck) and a scarf that streams
+            // with speed and settles when the bike stops (ART.md Rule 2).
+            // Cartridge flat tones with a two-step ramp — the RETRO bar shades
+            // with steps, and every pixel is still generated in code.
+            const spin = (fx && fx.spin) || 0
+            const pose = (fx && fx.pose) || 'set'
+            const spd = (fx && fx.spd) || 0
             ctx.save(); ctx.translate(cx, cy - dy); ctx.scale(s, s); ctx.rotate(-pitch)
-            // wheels
-            ctx.fillStyle = '#181818'
-            ctx.fillRect(-9, -3, 6, 6); ctx.fillRect(3, -3, 6, 6)
-            ctx.fillStyle = '#585858'; ctx.fillRect(-8, -2, 4, 4); ctx.fillRect(4, -2, 4, 4)
-            // frame + body
-            ctx.fillStyle = p.body
-            ctx.fillRect(-8, -9, 16, 5)
-            ctx.fillStyle = p.trim; ctx.fillRect(-6, -12, 9, 3)         // tank/fairing
-            // rider
-            ctx.fillStyle = p.body; ctx.fillRect(-3, -18, 5, 8)         // torso
-            ctx.fillStyle = p.hel; ctx.fillRect(-1, -21, 5, 4)          // helmet
-            ctx.fillStyle = '#e8c090'; ctx.fillRect(3, -14, 3, 2)       // arm to bars
-            ctx.fillRect(5, -13, 2, 5)
+            const wheel = (wx, ph) => {
+                // tyre: a pixel disc, r3 — the old 6px square read as a block
+                ctx.fillStyle = '#181818'
+                for (let dyy = -3; dyy <= 3; dyy++) {
+                    const w = Math.floor(Math.sqrt(Math.max(0, 9 - dyy * dyy)))
+                    if (w) ctx.fillRect(wx - w, dyy, w * 2, 1)
+                }
+                // tread notches ride the rim at the spin angle
+                ctx.fillStyle = '#484848'
+                for (let k = 0; k < 3; k++) {
+                    const ang = ph + k * 2.094
+                    ctx.fillRect(wx + Math.round(Math.cos(ang) * 3), Math.round(Math.sin(ang) * 3), 1, 1)
+                }
+                // four turning spokes + hub: the read of speed at this scale
+                ctx.fillStyle = '#8a8a8a'
+                for (let a = 0; a < 4; a++) {
+                    const ang = ph + a * Math.PI / 2
+                    for (let t = 1; t <= 2; t++) {
+                        ctx.fillRect(wx + Math.round(Math.cos(ang) * t), Math.round(Math.sin(ang) * t), 1, 1)
+                    }
+                }
+                ctx.fillStyle = '#c8c8c8'; ctx.fillRect(wx, 0, 1, 1)
+            }
+            wheel(-6, spin); wheel(6, spin)
+            // frame + engine: the ramp reads machined, not flat
+            ctx.fillStyle = p.body; ctx.fillRect(-8, -9, 16, 5)
+            ctx.fillStyle = sh(p.body, 1.35); ctx.fillRect(-8, -9, 16, 1)
+            ctx.fillStyle = sh(p.body, 0.62); ctx.fillRect(-8, -5, 16, 1)
+            ctx.fillStyle = '#3c3c3c'; ctx.fillRect(-4, -6, 7, 4)
+            ctx.fillStyle = '#6a6a6a'; ctx.fillRect(-4, -6, 7, 1)
+            ctx.fillStyle = '#202020'; ctx.fillRect(-3, -4, 1, 2); ctx.fillRect(-1, -4, 1, 2); ctx.fillRect(1, -4, 1, 2)
+            ctx.fillStyle = '#808080'; ctx.fillRect(-10, -7, 3, 2)   // exhaust stub
+            // tank/fairing in the trim with its own ramp
+            ctx.fillStyle = p.trim; ctx.fillRect(-6, -12, 9, 3)
+            ctx.fillStyle = sh(p.trim, 0.7); ctx.fillRect(-6, -10, 9, 1)
+            // fork leg to the front hub + bars
+            ctx.fillStyle = '#b0b0b0'; ctx.fillRect(6, -14, 1, 13)
+            ctx.fillStyle = '#d8d8d8'; ctx.fillRect(4, -15, 5, 2)
+            // rider — pose frames, jersey ramp, visor, glove and boot
+            const jerseyHi = sh(p.body, 1.3), jerseyLo = sh(p.body, 0.6)
+            let tx = -3, ty = -18, hx = -1, hy = -22
+            if (pose === 'lean') { tx = -2; ty = -17; hx = 1; hy = -21 }
+            if (pose === 'tuck') { tx = -4; ty = -16; hx = -2; hy = -19 }
+            ctx.fillStyle = jerseyLo
+            if (pose === 'tuck') { ctx.fillRect(tx + 5, ty + 5, 4, 2); ctx.fillRect(tx + 2, ty + 6, 3, 2) }
+            else { ctx.fillRect(tx + 3, ty + 6, 2, 5); ctx.fillRect(tx + 5, ty + 5, 2, 4) }
+            ctx.fillStyle = '#101010'
+            if (pose === 'tuck') { ctx.fillRect(tx + 7, ty + 6, 2, 2) } else { ctx.fillRect(tx + 6, ty + 9, 2, 2) }
+            ctx.fillStyle = p.body; ctx.fillRect(tx, ty, 5, 8)
+            ctx.fillStyle = jerseyHi; ctx.fillRect(tx, ty, 5, 1)
+            ctx.fillStyle = jerseyLo; ctx.fillRect(tx, ty + 7, 5, 1)
+            ctx.fillStyle = p.hel; ctx.fillRect(hx, hy, 5, 4)
+            ctx.fillStyle = sh(p.hel, 0.72); ctx.fillRect(hx, hy + 3, 5, 1)
+            ctx.fillStyle = '#101010'; ctx.fillRect(hx + 3, hy + 1, 2, 1)   // visor
+            ctx.fillStyle = '#e8c090'; ctx.fillRect(tx + 4, ty + 2, 3, 2)   // arm to the bars
+            ctx.fillStyle = p.trim; ctx.fillRect(tx + 6, ty + 3, 2, 2)      // glove
+            // the scarf (Rule 2): streams back with speed, waves on artClock,
+            // droops and settles when the bike stops
+            const ax = hx, ay = hy + 4
+            for (let k = 1; k <= 5; k++) {
+                const sx = ax - 1 - k * 2 - spd * 2
+                const sy = ay + Math.sin(artClock * 0.25 + k * 0.8) * (0.8 + k * 0.3) * (0.35 + spd * 0.8) + k * (1.1 - spd * 0.7)
+                ctx.fillStyle = k % 2 ? p.trim : sh(p.trim, 0.72)
+                ctx.fillRect(Math.round(sx), Math.round(sy), 2, 1)
+            }
             ctx.restore()
             if (riderName) {
                 // #6793 nameplate, not a sky-column: #3883's stagger had no cap,
@@ -631,13 +707,21 @@ const ExcitebikeGame = () => {
             }
         }
         const drawRider = (cx, cy, rot, p, lane) => {
-            // a rider separated from the bike (#2387 tumble/remount theatre)
+            // a rider separated from the bike (#2387 tumble/remount theatre) —
+            // #8061: same sprite language as drawBike (jersey ramp, visor) and
+            // the scarf trails the tumble
             const dy = laneDy(lane); const s = laneSc(lane)
             ctx.save(); ctx.translate(cx, cy - dy); ctx.scale(s, s); ctx.rotate(rot)
-            ctx.fillStyle = p.body; ctx.fillRect(-2, -7, 5, 8)
+            ctx.fillStyle = sh(p.body, 0.6); ctx.fillRect(-2, -7, 5, 8)
+            ctx.fillStyle = p.body; ctx.fillRect(-2, -7, 5, 1)
             ctx.fillStyle = p.hel; ctx.fillRect(-1, -11, 5, 4)
+            ctx.fillStyle = '#101010'; ctx.fillRect(2, -10, 2, 1)
             ctx.fillStyle = '#e8c090'; ctx.fillRect(2, -4, 3, 2)
             ctx.fillStyle = '#181818'; ctx.fillRect(-2, 1, 2, 5); ctx.fillRect(1, 1, 2, 5)
+            for (let k = 1; k <= 3; k++) {
+                ctx.fillStyle = k % 2 ? p.trim : sh(p.trim, 0.72)
+                ctx.fillRect(Math.round(-3 - k * 2), Math.round(-6 + Math.sin(artClock * 0.25 + k) * 1.6 + k), 2, 1)
+            }
             ctx.restore()
         }
         const drawScars = (tr, camX) => {
@@ -816,6 +900,7 @@ const ExcitebikeGame = () => {
             const scr = screenRef.current
             if (scr === 'edit') { vclock++; drawEditor(); return } // #2576 the sim stays parked; the bay breathes on vclock
             labelStack = [] // #3883 fresh stagger column per frame
+            artClock++; youSpin += gs.v * 0.055 // #8061 render-side clocks
             const tr = track(gs.track)
             const camX = Math.max(0, gs.x - 84)
             const sx = shake > 0 ? Math.sin(gs.tick * 3.1) * shake * 0.6 : 0
@@ -830,6 +915,7 @@ const ExcitebikeGame = () => {
             const renderables = []
             for (const r of gs.rivals) {
                 const rx = r.d % LAP
+                spins.set(r.name, (spins.get(r.name) || 0) + (r.down > 0 ? 0 : r.v) * 0.055) // #8061 wheel spin per rival
                 const ddx = rx - camX
                 if (ddx > -20 && ddx < W + 20) {
                     renderables.push({ lane: r.lane || 0, fn: () => {
@@ -843,14 +929,14 @@ const ExcitebikeGame = () => {
                             const gy = g2s(groundY(tr.ground, rx))
                             const p = 110 - r.down
                             if (p < 34) {
-                                drawBike(ddx + Math.sin(p * 0.5) * 3, gy - 4 - Math.abs(Math.sin(p * 0.3)) * 7, 1.15 + Math.sin(p * 0.42) * 0.45, col, null, r.lane)
+                                drawBike(ddx + Math.sin(p * 0.5) * 3, gy - 4 - Math.abs(Math.sin(p * 0.3)) * 7, 1.15 + Math.sin(p * 0.42) * 0.45, col, null, r.lane, { pose: 'set' })
                                 drawRider(ddx - 4 + p * 0.35, gy - 18 - Math.abs(Math.sin(p * 0.3)) * 9, p * 0.5, col, r.lane)
                             } else if (r.down > 24) {
                                 if (gs.tick % 22 < 14) drawRider(ddx + 9 - Math.sin(gs.tick * 0.12) * 3, gy - 6, Math.sin(gs.tick * 0.3) * 0.2, col, r.lane)
-                                drawBike(ddx, gy - 4, 1.15, col, r.name, r.lane)
+                                drawBike(ddx, gy - 4, 1.15, col, r.name, r.lane, { pose: 'set' })
                             } else {
                                 const hp = 24 - r.down
-                                drawBike(ddx, gy - 4, 1.15 * Math.min(1, hp / 18), col, r.name, r.lane)
+                                drawBike(ddx, gy - 4, 1.15 * Math.min(1, hp / 18), col, r.name, r.lane, { pose: 'set' })
                                 drawRider(ddx - 3, gy - 10 - (hp < 16 ? Math.sin((hp / 16) * Math.PI) * 12 : 0), hp < 16 ? -0.6 : 0, col, r.lane)
                             }
                             const wy = g2s(groundY(tr.ground, rx)) - 34 + Math.sin(gs.tick * 0.15) * 2 - laneDy(r.lane)
@@ -863,7 +949,7 @@ const ExcitebikeGame = () => {
                         } else {
                             const py = g2s(r.air ? r.alt : groundY(tr.ground, rx)) - 6
                             const tilt = leans[r.name] ? Math.sin(leans[r.name] * 0.8) * leans[r.name] * 0.02 : 0
-                            drawBike(ddx, py, r.pitch + tilt, col, r.name, r.lane)
+                            drawBike(ddx, py, r.pitch + tilt, col, r.name, r.lane, { spin: spins.get(r.name) || 0, pose: r.air ? 'tuck' : (r.v > 0.6 ? 'lean' : 'set'), spd: Math.min(1, r.v / 2.4) })
                         }
                     } })
                 }
@@ -871,7 +957,7 @@ const ExcitebikeGame = () => {
             if (!(gs.crash > 0 && gs.tick % 6 < 3)) {
                 renderables.push({ lane: gs.lane || 0, fn: () => {
                     const jlean = leanYou.t > 0 ? Math.sin(leanYou.t * 0.9) * leanYou.t * 0.02 : 0
-                    drawBike(gs.x - camX, g2s(gs.alt) - 6, gs.pitch + jlean, RIDE.you, null, gs.lane)
+                    drawBike(gs.x - camX, g2s(gs.alt) - 6, gs.pitch + jlean, RIDE.you, null, gs.lane, { spin: youSpin, pose: gs.air ? 'tuck' : (gs.v > 0.6 ? 'lean' : 'set'), spd: Math.min(1, gs.v / 2.4) })
                     if (preTell && gs.tick % 8 < 5) {
                         // a rival is closing on your back ON YOUR LINE — amber
                         // chevrons at the rear wheel, the visual half of the
