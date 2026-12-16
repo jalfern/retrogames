@@ -233,6 +233,51 @@ export function makeTextures() {
         g.fillStyle = '#1c4620'; g.beginPath(); g.arc(16, 16, 5, 0, 7); g.fill()
         return c
     })()
+    // #7985 the skirt's margins wear their own country: the old billboards were
+    // the vale's tree plus an OPAQUE rock slab, so caves grew forest and the
+    // snowline grew broadleaves. These three are transparent silhouettes in
+    // neutral stone grey — the skirt tints them per region (tone.prop), so the
+    // cave's crags read brown-dark, the snowline's cold blue, the vale's green.
+    T.boulder = (() => {
+        const [c, g] = mk(16, 12)
+        g.clearRect(0, 0, 16, 12)
+        g.fillStyle = '#8a8698'
+        g.beginPath()
+        g.moveTo(1, 12); g.lineTo(2, 7); g.lineTo(5, 4); g.lineTo(9, 3)
+        g.lineTo(13, 5); g.lineTo(15, 9); g.lineTo(15, 12); g.closePath(); g.fill()
+        g.fillStyle = '#a09cb0'; g.fillRect(5, 4, 4, 2); g.fillRect(9, 5, 2, 1)
+        g.fillStyle = '#6e6a7c'; g.fillRect(2, 9, 3, 3); g.fillRect(12, 8, 3, 4)
+        speckle(g, 16, 12, '#8a8698', 12, 8)
+        return c
+    })()
+    T.spire = (() => {
+        const [c, g] = mk(18, 26)
+        g.clearRect(0, 0, 18, 26)
+        // a crag spire: three stacked tapered shards, crevices between
+        g.fillStyle = '#7f7b8d'
+        g.beginPath()
+        g.moveTo(3, 26); g.lineTo(4, 16); g.lineTo(2, 15); g.lineTo(6, 8)
+        g.lineTo(5, 7); g.lineTo(9, 1); g.lineTo(12, 6); g.lineTo(11, 8)
+        g.lineTo(15, 16); g.lineTo(13, 17); g.lineTo(15, 26); g.closePath(); g.fill()
+        g.fillStyle = '#9894a8'; g.fillRect(8, 2, 2, 4); g.fillRect(6, 9, 2, 5); g.fillRect(11, 17, 2, 6)
+        g.fillStyle = '#5d5969'; g.fillRect(4, 15, 8, 1); g.fillRect(6, 7, 6, 1); g.fillRect(9, 1, 1, 5)
+        speckle(g, 18, 26, '#7f7b8d', 16, 12)
+        return c
+    })()
+    T.dead = (() => {
+        const [c, g] = mk(24, 30)
+        g.clearRect(0, 0, 24, 30)
+        // a cold-country dead tree: bare trunk, four bare branches, no canopy
+        g.fillStyle = '#6b6779'
+        g.fillRect(11, 12, 3, 18)
+        g.fillRect(6, 10, 6, 2); g.fillRect(4, 7, 3, 4)
+        g.fillRect(13, 8, 6, 2); g.fillRect(18, 5, 3, 4)
+        g.fillRect(8, 16, 4, 2); g.fillRect(7, 19, 2, 3)
+        g.fillRect(14, 14, 4, 2); g.fillRect(17, 11, 2, 4)
+        g.fillStyle = '#848093'; g.fillRect(11, 12, 1, 16)
+        g.fillStyle = '#514d5e'; g.fillRect(11, 26, 3, 4); g.fillRect(9, 29, 7, 1)
+        return c
+    })()
     T.fence = (() => {
         const [c, g] = mk(16, 16)
         g.clearRect(0, 0, 16, 16)

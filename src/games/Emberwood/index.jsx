@@ -414,6 +414,7 @@ export default function Emberwood() {
                 screenAt: (x, y) => rend.screenPos(x, y),
                 foliage: () => rend.foliage(),
                 water: () => rend.water(),
+                skirt: () => rend.skirt(), // #7985 per-region margin silhouettes
                 renderInfo: () => rend.renderInfo(),
                 fxStats: () => ({ ...fxCounts }),
                 tailStats: () => rend.tailStats(),

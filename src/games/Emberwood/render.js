@@ -428,6 +428,10 @@ void main(){
     const seedOf = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
     const lcg = (s0) => () => (s0 = (Math.imul(s0, 1664525) + 1013904223) >>> 0) / 4294967296
 
+    // #7985: what the last built skirt planted, per silhouette — the gates read
+    // it to prove a cave grew no forest and a snowline no broadleaves.
+    let skirtCounts = { tree: 0, boulder: 0, spire: 0, dead: 0 }
+
     function buildSkirt(id, s, dark) {
         const tone = skirtTone(s, dark)
         const cx = SW * TS / 2, cy = SH * TS / 2
@@ -447,17 +451,37 @@ void main(){
         const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: tone.ground, map: tex || undefined, vertexColors: true }))
         m.position.set(cx, cy, -1.6)
         skirtGroup.add(m)
-        // the vale's treeline seen from far off: dark billboards ringing the
-        // island, seeded per screen id so the skyline never reshuffles
+        // The margin silhouettes ring the island, seeded per screen id so the
+        // skyline never reshuffles — and #7985 they wear their own country:
+        // the vale keeps its treeline, a cave grows crag spires and boulders
+        // (no forest underground), the snowline stands sparse dead trees and
+        // snow-capped stone. The old ring planted the vale's tree on EVERY
+        // screen, 72% of the time, plus an opaque rock slab that read as a
+        // floating dark rectangle.
+        const snow = dark && isSnow(s)
+        const kind = snow ? 'snow' : dark ? 'cave' : 'vale'
+        const ring = kind === 'vale' ? 14 : kind === 'cave' ? 12 : 9
         const rndS = lcg(seedOf(id))
-        for (let i = 0; i < 14; i++) {
-            const a = (i / 14) * Math.PI * 2 + rndS() * 0.5
-            const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * 150)
-            const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * 170)
+        skirtCounts = { tree: 0, boulder: 0, spire: 0, dead: 0 }
+        for (let i = 0; i < ring; i++) {
+            const a = (i / ring) * Math.PI * 2 + rndS() * 0.5
+            // the snowline's ring stands closer: its silhouettes are thin, and
+            // at the vale's far radius the seed put them all outside the frame
+            // band — sparse means sparse, not invisible (#7985).
+            const rr = kind === 'snow' ? 70 : 150
+            const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * rr)
+            const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * rr)
             const h = 16 + rndS() * 22
-            const t = T(rndS() < 0.72 ? 'tree' : 'rock')
+            const pick = kind === 'vale' ? (rndS() < 0.72 ? 'tree' : 'boulder')
+                : kind === 'cave' ? (rndS() < 0.7 ? 'spire' : 'boulder')
+                    : (rndS() < 0.5 ? 'dead' : 'spire')
+            skirtCounts[pick]++
+            const t = T(pick)
             if (!t) continue
-            const pm = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.8, h),
+            // width/height follow the silhouette's own aspect, not the old flat 0.8
+            const rw = pick === 'boulder' ? 1.34 : pick === 'spire' ? 0.69 : 0.8
+            const rh = pick === 'boulder' ? 0.62 : 1
+            const pm = new THREE.Mesh(new THREE.PlaneGeometry(h * rw, h * rh),
                 new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, color: tone.prop }))
             pm.quaternion.copy(camera.quaternion)
             pm.position.set(FX(px), py, 4 + rndS() * 4)
@@ -1395,6 +1419,10 @@ void main(){
             samples, lite, gl2,
         }),
         get camera() { return camera },
+        // #7985 skirt probe: what the last built margin planted, per silhouette
+        // (a cave must grow spires and boulders, never the vale's tree; a
+        // snowline stands dead trees and snow stone, never broadleaves).
+        skirt: () => ({ ...skirtCounts }),
         // #7844 pond-life probe: per-tile crest phases (distinct values = the
         // surface is not one slab), the sheen's glide position and opacity
         // (the moving highlight), and the pond bbox in frame pixels — the

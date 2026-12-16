@@ -1712,6 +1712,35 @@ if (!SKIP_BROWSER) {
         cok(keepFol.trees === 0 && keepFol.bushes === 0 && keepFol.grass === 0,
             `the deep has no brush to blow (dungeon foliage trees=${keepFol.trees}, bushes=${keepFol.bushes}, grass=${keepFol.grass})`)
 
+        // #7985 region-correct margins: the skirt's silhouettes wear the screen's
+        // own country — a cave grows crag spires and boulders (the old ring grew
+        // the vale's tree 72% of the time plus an opaque rock slab), the snowline
+        // stands sparse dead trees and snow stone, the vale keeps its treeline.
+        // Render state only: the sim, solver and bot never see it.
+        {
+            const cave = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('d1-e0', 7, 8)
+                await new Promise(r => setTimeout(r, 200))
+                return window.__emberwoodTest.skirt()
+            })
+            cok(cave.tree === 0 && cave.spire > 0 && cave.boulder > 0,
+                `the cave margin grows crags, not forest (spire=${cave.spire}, boulder=${cave.boulder}, tree=${cave.tree})`)
+            const snow = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('ow-20', 8, 10)
+                await new Promise(r => setTimeout(r, 200))
+                return window.__emberwoodTest.skirt()
+            })
+            cok(snow.tree === 0 && snow.boulder === 0 && snow.dead > 0 && snow.spire > 0,
+                `the snowline stands sparse dead trees and snow stone (dead=${snow.dead}, spire=${snow.spire}, tree=${snow.tree})`)
+            const vale = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('ow-11')
+                await new Promise(r => setTimeout(r, 200))
+                return window.__emberwoodTest.skirt()
+            })
+            cok(vale.tree > 0 && vale.dead === 0 && vale.spire === 0,
+                `the vale keeps its treeline (tree=${vale.tree}, dead=${vale.dead}, spire=${vale.spire})`)
+        }
+
         // #7844 pond life: the town pond must READ as moving water from play
         // distance. Mechanism: every water tile wears its own crest phase (no
         // sliding slab) and the sun sheen glides across the bbox (the moving
