@@ -85,7 +85,11 @@ not from its siblings:
   gallery is the
   original's point-block language — stone with gold veins and a shimmer — and
   its breaking leaves the gallery's left end open: an arch down into the
-  dark, gold-trimmed, rubble on the sill where the block stood.
+  dark, gold-trimmed, rubble on the sill where the block stood. The open arch
+  carries the pendulum's idle micro-swing (#7887 item 6): a faint iron rod and
+  a sand-gold glint swinging inside it at the pendulum's own pace (tick·0.045,
+  micro-amplitude 0.12 rad), so the keep breathes around the found secret —
+  presentation only; the audited sim never learns it happened.
 - **The HUD carries the room's own clock**: a sand-gold bar burning down in
   the game's top band with the seconds over it and the five candles left as
   gold pips. The last third escalates so the seal is *felt*, not read: amber

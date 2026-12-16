@@ -1484,6 +1484,24 @@ function drawClockBlock(g, gs, tick) {
         g.fillStyle = SAND
         g.fillRect(dx - 8, dy - 34, 16, 34)
         g.globalAlpha = 1
+        // the pendulum's idle micro-swing (#7887 item 6): the door is open and
+        // the keep breathes around it — a whisper of the room's one moving piece
+        // swings inside the arch at the pendulum's own pace (the same
+        // deterministic sine, tick·0.045) at micro-amplitude: a faint iron rod
+        // and the small sand-gold glint where the glow catches the bob. The
+        // secret reads as "something in there never rests" without opening the
+        // room — presentation only, the audited sim never learns it happened.
+        const swing = 0.12 * Math.sin(tick * 0.045)
+        const pvx = dx, pvy = dy - 34
+        const sbx = pvx + Math.sin(swing) * 26
+        const sby = pvy + Math.cos(swing) * 26
+        g.strokeStyle = 'rgba(58,58,74,0.55)'   // the real rod's own iron, a whisper
+        g.lineWidth = 1
+        g.beginPath(); g.moveTo(pvx, pvy); g.lineTo(sbx, sby); g.stroke()
+        g.fillStyle = SAND_D
+        g.beginPath(); g.arc(sbx, sby, 2, 0, Math.PI * 2); g.fill()
+        g.fillStyle = SAND
+        g.fillRect(Math.round(sbx) - 1, Math.round(sby) - 1, 1, 1)   // the glint
         // the rubble where the block stood
         const x = Math.round(b.x)
         g.fillStyle = STONE_D
