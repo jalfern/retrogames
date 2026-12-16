@@ -35,6 +35,10 @@
 //     60 Hz device enters a dropped-frame storm: forced armed (`?qarm=1`) on
 //     a throttled CPU, it steps dpr 1.25 → 1 → shadow 512 — visible in
 //     `quality().steps`.
+//   · STORM (#7799) — a machine that NEVER demonstrates 60 Hz (cpu 20x, every
+//     frame slow, no `?qarm`) whose gaps ride over PRES_CLAMP_MS: the clamp
+//     deletes world time, and the lost-time door must arm the rescue and step
+//     the ladder anyway — a player forgives a low frame rate, not slow motion.
 import { launch, openGame, requireDevServer, throttleCPU } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -217,6 +221,39 @@ const browser = await launch()
     console.log(`RESCUE · forced arm · cpu 8x   steps ${q.steps}  dpr ${q.dpr}  shadowPx ${q.shadowPx}`)
     if (q.steps >= 1) pass(`watchdog stepped quality down ${q.steps}× (dpr ${q.dpr}, shadow ${q.shadowPx})`)
     else fail('watchdog never stepped down under sustained overload', `steps ${q.steps}`)
+    await page.close()
+}
+
+// ── 6. STORM — a machine that NEVER demonstrates 60 Hz, losing world time
+//    (#7799). CPU throttled 20x every frame is slow (never ≤20 ms fast), so
+//    the sliding 60-Hz window can never reach 80 % — the proactive door stays
+//    shut — and injected 300 ms stalls push gaps over PRES_CLAMP_MS, where the
+//    clamp deletes world time: Jon's 3-4× slow motion. The lost-time door must
+//    arm the rescue and step the ladder DOWN ON ITS OWN; the old watchdog sat
+//    dead here (no ?qarm, never armed, zero steps) while the world went slow.
+{
+    const page = await openGame(browser, { url: url('style=0'), viewport: { width: 1280, height: 720 }, dsf: 1, hook: '__grindTest' })
+    page.setDefaultTimeout(60000)
+    await page.waitForTimeout(2500)
+    await throttleCPU(page, 20)
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForTimeout(1200)
+    // 20 injected stalls — the main thread blocks 300 ms, the next rAF gap
+    // lands over the 250 ms clamp and the world loses real time.
+    for (let i = 0; i < 20; i++) {
+        await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 300); })
+        await page.waitForTimeout(150)
+    }
+    const p = await page.evaluate(() => window.__grindTest.perf())
+    const q = await page.evaluate(() => window.__grindTest.quality())
+    console.log(hr(74))
+    console.log(`STORM · no 60 Hz demo · cpu 20x · 20 stalls   clamps ${p.clamps}  lost ${q.lostMs} ms  armed ${q.armed} (lostArms ${q.lostArms})  steps ${q.steps}  dpr ${q.dpr}`)
+    if (!(p.clamps > 0)) fail('STORM: the storm never reached the clamp — the leg proved nothing', `clamps ${p.clamps}`)
+    else pass(`STORM: ${p.clamps} clamp hits — the storm deleted real world time`)
+    if (q.armed && q.lostArms >= 1) pass(`lost-time door armed the rescue without a 60 Hz demonstration (lostArms ${q.lostArms})`)
+    else fail('rescue never armed on a machine losing world time', `armed ${q.armed} lostArms ${q.lostArms}`)
+    if (q.steps >= 1) pass(`ladder stepped down under loss (steps ${q.steps}, dpr ${q.dpr})`)
+    else fail('ladder never stepped down while the world lost time', `steps ${q.steps}`)
     await page.close()
 }
 

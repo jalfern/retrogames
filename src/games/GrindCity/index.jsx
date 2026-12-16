@@ -1959,17 +1959,43 @@ const GrindCityGame = () => {
         const ARM_WIN = 60
         const armRing = new Int8Array(ARM_WIN)   // 1 = fast (gap ≤ 20 ms), 0 = slow
         let armFill = 0, armHead = 0, armFastN = 0
+        // #7799 — THE LOST-TIME DOOR. The 60-Hz demonstration above arms the
+        // rescue PROACTIVELY (a capable machine entering a storm steps down
+        // early); it cannot arm REACTIVELY: a machine whose frames are already
+        // over PRES_CLAMP_MS when play starts — or a storm that begins before
+        // 80 % of the window is fast — never demonstrates 60 Hz, so the rescue
+        // stays dead while the clamp silently deletes world time and the game
+        // rides in 3-4× slow motion (Jon, 2026-12-15). Lost time is the
+        // second door: every millisecond the clamp eats (gap − raw, held
+        // frames and multi-second tab suspensions excluded — a hold is not
+        // slow motion, and the deliberate special half-speed rides raw84, so
+        // it is never counted here) arms the rescue at once. The harness law
+        // survives: a 10-Hz box has 100-ms gaps — under the clamp, zero loss,
+        // it never arms, and the pixel legs keep a canvas that stays put.
+        let qLost = 0            // world ms lost to the clamp since the last rescue step
+        let qLostTotal = 0       // session cumulative (telemetry)
+        let qLostArms = 0        // times the lost-time door armed the rescue
+        const Q_MAX = 5          // the ladder used to bottom out at 3 — with the
+                                 // heavy East District content a step-3 machine
+                                 // can still clamp, and a bottomed-out ladder is
+                                 // a slow-motion guarantee (#7799)
+        const Q_LOST_STEP_MS = 750   // this much lost world time steps down at once
         const Q_ARM = import.meta.env.DEV && GLQ.get('qarm') === '1'   // grindperf forces the arm (harness floor is 10 Hz)
         const qualityStepDown = () => {
             qStep++
             if (qStep === 1) qDpr = Math.min(qDpr, 1.25)
             else if (qStep === 2) qDpr = Math.min(qDpr, 1)
+            // #7799 — below the shadow floor the only lever left is pixels:
+            // a player forgives a lower frame rate, not slow motion.
+            else if (qStep === 4) qDpr = Math.min(qDpr, 0.75)
+            else if (qStep === 5) qDpr = Math.min(qDpr, 0.5)
             renderer.setPixelRatio(qDpr)
             resize()
             if (qStep === 3 && SHA) {
                 sun.shadow.mapSize.set(512, 512)
                 if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
             }
+            qLost = 0   // the step is the answer to the loss ledger — start it over
         }
         let clock = 0
         let syncDraw84 = false   // #7780 — a contract frame() draw runs the loop body once, without re-arming rAF
@@ -2847,6 +2873,11 @@ const GrindCityGame = () => {
             const tf84 = PERF ? now : 0
             const gap84 = now - last   // UNCLAMPED — the truth the clamp hides (#4644)
             if (PERF && gap84 > PRES_CLAMP_MS) PERF.clamps++
+            // #7799 — the hold decision moves to the top of the frame: the
+            // lost-time ledger below must not count held frames (a paused
+            // world is not a slow world). Same expression, same value — the
+            // old home's comment travels with it.
+            const hold84 = pausedRef.current || contractHoldsLoop()
             if (gap84 > 0 && gap84 < 2000) {     // multi-second gaps are tab suspensions, not play
                 if (!qArmed) {
                     const fast = gap84 <= 20 ? 1 : 0
@@ -2858,8 +2889,23 @@ const GrindCityGame = () => {
                     if (armFill === ARM_WIN && armFastN >= ARM_WIN * 0.8) qArmed = true
                 }
                 if (Q_ARM) qArmed = true
+                // #7799 — THE LOST-TIME DOOR (reactive half): the clamp only
+                // deletes world time on a frame over PRES_CLAMP_MS, and on the
+                // play screen only — a boot hitch, the attract bot's search
+                // spike or a held frame is not the player's run going slow.
+                // Every deleted millisecond arms the rescue at once (no 60 Hz
+                // demonstration required), and Q_LOST_STEP_MS of deleted time
+                // steps the ladder down immediately: 40 consecutive slow
+                // frames is 10 s of slow motion at 60 Hz and nearly 30 s in a
+                // clamp storm — the rescue used to arrive after the symptom.
+                if (!hold84 && screenRef.current === 'play' && gap84 > PRES_CLAMP_MS) {
+                    const lost84 = gap84 - PRES_CLAMP_MS
+                    qLost += lost84
+                    qLostTotal += lost84
+                    if (!qArmed) { qArmed = true; qLostArms++ }
+                }
                 qMiss = gap84 > 32 ? qMiss + 1 : 0
-                if (qArmed && qStep < 3 && qMiss >= 40) { qualityStepDown(); qMiss = 0 }
+                if (qArmed && qStep < Q_MAX && (qMiss >= 40 || qLost >= Q_LOST_STEP_MS)) { qualityStepDown(); qMiss = 0 }
             }
             // SPECIAL slow-mo (#3941 slice 4): while the spell burns, the world
             // advances at half real speed — the replay's own half-speed grammar.
@@ -2880,7 +2926,8 @@ const GrindCityGame = () => {
             // worldDt84/particles freeze exactly like the park. (Pre-pass the
             // sim clocks ran 3.2 s cards down to 0 while the player read the
             // pause menu — the asymmetry slice 84 left standing.)
-            const hold84 = pausedRef.current || contractHoldsLoop()
+            // (#7799 — hold84 is computed at the top of the frame now, so the
+            // lost-time ledger can exclude held frames; same value, same laws.)
             viewSlow86 = slow84; viewHold86 = hold84
             acc += hold84 ? 0 : raw84 * slow84
             if (PERF && !hold84) PERF.accMs += raw84 * slow84
@@ -4884,6 +4931,11 @@ const GrindCityGame = () => {
                     const gl = renderer.getContext()
                     return { steps: qStep, armed: qArmed, dpr: renderer.getPixelRatio(),
                         samples: gl.getParameter(gl.SAMPLES), shadowPx: sun.shadow.mapSize.x,
+                        // #7799 — the lost-time ledger: total world ms the clamp
+                        // deleted this session, the ms deleted since the last
+                        // rescue step, and how many times the lost-time door
+                        // armed the rescue without a 60 Hz demonstration.
+                        lostMs: qLostTotal, lostWindowMs: qLost, lostArms: qLostArms,
                         // #4659 — the cap the profile ships with and whether the
                         // coarse pointer was seen, so the PHONE leg can prove the
                         // cap at boot (before any throttle could let the RESCUE
