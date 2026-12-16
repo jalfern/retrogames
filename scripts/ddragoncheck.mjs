@@ -431,8 +431,14 @@ const runFull = (seed, max = 120000) => {
     const bar2 = gs.barrels.find((q) => q.x === 250)
     gs.camX = 106
     gs.billy.x = bar2.x - 14; gs.billy.y = bar2.y; gs.billy.face = 1
-    for (let i = 0; i < 70; i++) { step(gs, { b: i % 20 === 0 }); gs.events.length = 0 }
-    r.check('barrel: three kicks splinter it (+100)', !gs.barrels.includes(bar2) && gs.score >= scoreBefore + 100, `gone=${!gs.barrels.includes(bar2)} score ${scoreBefore}->${gs.score}`)
+    // #7775 gap 3 moved the splinter's home: the quiet street's punch is the
+    // hoist's grab and the kick the hurl, so target practice no longer feeds
+    // the steel wall. The swing loop is state-agnostic — the lash proves it on
+    // a quiet street, and the fight's own swing splinters too, at the press
+    // (the fight-answers-first pin measures the wood's hp through the swing).
+    gs.billy.weapon = 'whip'
+    for (let i = 0; i < 100 && gs.barrels.includes(bar2); i++) { step(gs, { punch: i % 30 === 0 }); gs.events.length = 0 }
+    r.check('barrel: the lash splinters it (+100)', !gs.barrels.includes(bar2) && gs.score >= scoreBefore + 100, `gone=${!gs.barrels.includes(bar2)} score ${scoreBefore}->${gs.score}`)
     r.check('barrel: and it spits out the steel inside', gs.pickups.some((p) => ['knife', 'whip', 'stick'].includes(p.kind)), `dropped=${gs.pickups.map((p) => p.kind).join(',') || 'nothing'}`)
     r.check('barrel: mid-lane wood never wedges a body — stuckFree keeps the street flowing', gs.billy.x > 0 && gs.barrels.length >= 1, `billy x=${gs.billy.x.toFixed(0)} barrels=${gs.barrels.length}`)
 }
@@ -486,9 +492,12 @@ const runFull = (seed, max = 120000) => {
     const bar = g3.barrels.find((q) => q.x === 250)
     g3.camX = 106
     g3.billy.x = bar.x - 14; g3.billy.y = bar.y; g3.billy.face = 1
+    // #7775 gap 3: the quiet street's kick is the hurl now — the break's tells
+    // are proven under the lash (the swing loop is state-agnostic)
+    g3.billy.weapon = 'whip'
     let dropped = null, clatterAt = 0, fxAt = null
-    for (let i = 0; i < 70; i++) {
-        step(g3, { b: i % 20 === 0 }); g3.events.length = 0
+    for (let i = 0; i < 140 && g3.barrels.includes(bar); i++) {
+        step(g3, { punch: i % 30 === 0 }); g3.events.length = 0
         if (!fxAt && g3.fx) fxAt = { x: g3.fx.x, y: g3.fx.y }
         if (!dropped) { const d = g3.pickups.find((p) => ['knife', 'whip', 'stick'].includes(p.kind)); if (d) { dropped = d; clatterAt = d.clatter || 0 } }
     }
@@ -799,10 +808,18 @@ const runFull = (seed, max = 120000) => {
         gs.waveIdx = 99
         const p = gs.billy
         p.x = 238; p.y = 140; p.face = 1
+        // the wood behind the man takes the swing — the steel law's proof.
+        // (A standing man cannot be pinned BETWEEN billy and the wood: his own
+        // stand-off is reach−4 and the solid ring is 10+, against a 15 reach —
+        // so the fight side is proven at the press and the loop at the lash.)
+        gs.barrels = [{ id: 95, x: 250, y: 140, hp: 3, shake: 0, kind: 'barrel' }]
         gs.enemies.push(mk('williams', 252, 140, { attackCooldown: 99999 }))
         step(gs, { punch: true })
-        r.check('#7775 gap 3: the fight answers first — a man in the punch lane owns the press; the swing stays a swing and the steel law stands',
-            p.state === 'punch' && !p.hoist, `state=${p.state}`)
+        const st = p.state
+        for (let i = 0; i < 12; i++) step(gs, {})
+        r.check('#7775 gap 3: the fight answers first — a man in the punch lane owns the press; the swing stays a swing, and the swing is what splinters',
+            st === 'punch' && !p.hoist && gs.barrels[0] && gs.barrels[0].hp === 2,
+            `state=${st} barHp=${gs.barrels[0] ? gs.barrels[0].hp : 'gone'}`)
     }
     // One weapon in hand keeps the press
     {
@@ -1024,17 +1041,21 @@ const runFull = (seed, max = 120000) => {
     const hits1 = []
     const gs = makeGame(61)
     gs.billy.inv = CFG.respawnIFrames
+    // #7775 gap 3: the quiet street's punch is the hoist's — the wood's voice
+    // is proven under the lash (the swing loop is state-agnostic)
+    gs.billy.weapon = 'whip'; gs.billy.face = 1
     const bar = gs.barrels.find((q) => q.x === 250)
     gs.billy.x = bar.x - 12; gs.billy.y = bar.y
-    for (let i = 0; i < 60; i++) { step(gs, { punch: i % 10 === 0 }); hits1.push(...gs.events); gs.events.length = 0 }
+    for (let i = 0; i < 110 && gs.barrels.includes(bar); i++) { step(gs, { punch: i % 30 === 0 }); hits1.push(...gs.events); gs.events.length = 0 }
     r.check('the street still reports oak — barrels keep barrel_hit/break', hits1.includes('barrel_hit') && !hits1.includes('crate_hit') && !gs.barrels.includes(bar), `hits=${[...new Set(hits1)].join(',')}`)
     const hits2 = []
     const g2 = makeGame(62)
     enterStage4(g2)
     const crate = g2.barrels.find((q) => q.kind === 'crate')
     g2.billy.inv = CFG.respawnIFrames
+    g2.billy.weapon = 'whip'; g2.billy.face = 1
     g2.billy.x = crate.x - 12; g2.billy.y = crate.y
-    for (let i = 0; i < 80 && g2.barrels.includes(crate); i++) { step(g2, { punch: i % 10 === 0 }); hits2.push(...g2.events); g2.events.length = 0 }
+    for (let i = 0; i < 100 && g2.barrels.includes(crate); i++) { step(g2, { punch: i % 30 === 0 }); hits2.push(...g2.events); g2.events.length = 0 }
     r.check('S3 #2825: crates speak their own heavier tongue — crate_hit/crate_break, never barrel_*', hits2.includes('crate_hit') && hits2.includes('crate_break') && !hits2.includes('barrel_hit') && !hits2.includes('barrel_break'), `hits=${[...new Set(hits2)].join(',')}`)
 }
 
@@ -1597,7 +1618,10 @@ const runFull = (seed, max = 120000) => {
     gsW.billy.x = 40; gsW.billy.y = 180; gsW.billy.inv = 999; gsW.jimmy.inv = 999
     gsW.barrels.length = 0
     gsW.barrels.push({ id: 991, x: 58, y: 180, hp: 3, shake: 0, kind: 'barrel' })
-    for (let i = 0; i < 90 && gsW.score === 0; i++) { step(gsW, { b: true }, {}); gsW.events.length = 0 }
+    // #7775 gap 3: the quiet street's kick is the hurl now — the break's score
+    // is proven under the lash (the swing loop is state-agnostic)
+    gsW.billy.weapon = 'whip'; gsW.billy.face = 1
+    for (let i = 0; i < 90 && gsW.score === 0; i++) { step(gsW, { punch: i % 30 === 0 }, {}); gsW.events.length = 0 }
     r.check('#2857 flair is a KO strut, not a chore — splintered wood pays score but never the pose',
         gsW.score > 0 && gsW.billy.flourish === 0, `score=${gsW.score} flourish=${gsW.billy.flourish}`)
 

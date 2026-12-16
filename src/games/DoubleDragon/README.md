@@ -77,7 +77,11 @@ S2 (the weapons wall, #2807):
 - **Barrels are solid.** Three squat on the street; Billy and the goons must
   ask `blocked()` and walk round them — or hop the waist-high ones (z > 8).
   Three clean hits splinter one: +100, and it spits out the steel inside
-  (knife / whip / stick, seeded). Two traps this taught, both pinned: a goon
+  (knife / whip / stick, seeded). Since #7775 gap 3 the quiet street's punch
+  is the hoist's grab and the kick the hurl — target practice no longer feeds
+  the steel wall; the swing loop is state-agnostic, so the fight's own swing
+  splinters too (a man in the lane owns the press) and so does the lash.
+  Two traps this taught, both pinned: a goon
   slipping off a barrel must move AWAY from its lane (re-deriving the slide
   direction from the current y ping-pongs on the mid-line), and a body in the
   footprint corner has both axes blocked — `stuckFree` slides depth to the
