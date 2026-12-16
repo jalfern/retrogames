@@ -119,14 +119,18 @@ let depthPat = null, depthPatCtx = null
 function depthPatterns(ctx) {
     if (depthPat && depthPatCtx === ctx) return depthPat
     const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
-    // coverage 25% / 44% / 75%, tones tightening as the dither thickens.
+    // coverage 31% / 56% / 88% / 100%, tones tightening as the dither thickens.
     // #7581 art pass: hue drifts with depth — the near step stays navy, the
     // deep steps rotate toward indigo so the cave bottom reads as a different
     // air than the cave mouth instead of one flat navy value field.
+    // #8139 art pass: a fourth, solid deep step + thicker coverage on the near
+    // steps — the old ramp sat within a few lum of the #1e2a42 body, so the AO
+    // volume was invisible at play scale and the mass read as flat wallpaper.
     const steps = [
-        { col: '#1a2540', cut: 4 },
-        { col: '#171f40', cut: 7 },
-        { col: '#151736', cut: 12 },
+        { col: '#1a2540', cut: 5 },
+        { col: '#171f40', cut: 9 },
+        { col: '#151736', cut: 14 },
+        { col: '#101226', cut: 17 },
     ]
     depthPat = steps.map(s => {
         const cv = document.createElement('canvas')
@@ -475,7 +479,9 @@ const MetroidGame = () => {
                     // the era palette; seams, cap and strata draw over it
                     const dep = depthAt(tx, ty)
                     if (dep >= 3) {
-                        ctx.fillStyle = dep >= 8 ? dPats[2] : dep >= 5 ? dPats[1] : dPats[0]
+                        // #8139: four-step ramp — the deep step reaches solid
+                        // dark so the cave bottom actually sinks in value
+                        ctx.fillStyle = dep >= 11 ? dPats[3] : dep >= 7 ? dPats[2] : dep >= 4 ? dPats[1] : dPats[0]
                         ctx.fillRect(px, py, TS, TS)
                     }
                     // row-level strata (#5409): one dithered band per rock row,
@@ -490,6 +496,18 @@ const MetroidGame = () => {
                         ctx.fillStyle = '#172135'
                         for (let x = 1; x < TS; x += 2) if (speck(tx * 13 + x, b + 3) > 0.7) ctx.fillRect(px + x, py + b + 1, 1, 1)
                     }
+                    // room-scale strata beds (#8139): every few rock rows one
+                    // sedimentary bed line runs across the mass — dark over
+                    // faint light, with per-row jitter and drop-outs so the
+                    // rhythm never reads as a ruling line. Large-scale value
+                    // structure under the per-tile speckle.
+                    if (!openTop && (ty % 5 === 2) && speck(23, ty * 3) > 0.25) {
+                        const by = py + 2 + (speck(5, ty) > 0.5 ? 1 : 0)
+                        ctx.fillStyle = '#131b2f'
+                        ctx.fillRect(px, by, TS, 1)
+                        ctx.fillStyle = '#182338'
+                        ctx.fillRect(px, by + 1, TS, 1)
+                    }
                     // rare hairline crack
                     if (speck(tx + 5, ty + 2) > 0.85) {
                         ctx.fillStyle = '#121a2e'
@@ -502,15 +520,25 @@ const MetroidGame = () => {
                     // full-length seams on BOTH axes did). Beds stay long runs
                     // with rare chip gaps; head joints are half-height and
                     // alternate by row parity, so no vertical line runs true.
+                    // #8139: head joints thinned to a minority of tiles and bed
+                    // seams chip at per-tile offsets — at 84% joint density the
+                    // mass read as regular wallpaper at play scale.
                     ctx.fillStyle = '#141d31'
                     if (!openR) {
-                        const top = (ty & 1) ? 8 : 0
-                        if (speck(tx * 7 + 1, ty * 3 + 1) > 0.14) ctx.fillRect(px + TS - 1, py + top, 1, 8)
+                        if (speck(tx * 7 + 1, ty * 3 + 1) > 0.62) {
+                            // head joint: rare; half-height on odd rows, full on even
+                            if (ty & 1) ctx.fillRect(px + TS - 1, py + 8, 1, 8)
+                            else ctx.fillRect(px + TS - 1, py, 1, TS)
+                        }
                     }
                     if (!openBot) {
-                        if (speck(tx * 3 + 1, ty * 7 + 1) > 0.86) {
-                            ctx.fillRect(px, py + TS - 1, 6, 1)
-                            ctx.fillRect(px + 10, py + TS - 1, 6, 1)
+                        const gp = speck(tx * 3 + 1, ty * 7 + 1)
+                        if (gp > 0.55) {
+                            // chip gap at a tile-dependent offset: the bed seam
+                            // breaks instead of ruling straight across the mass
+                            const g = 4 + ((speck(tx * 11 + 2, ty * 5 + 3) * 8) | 0)
+                            ctx.fillRect(px, py + TS - 1, g, 1)
+                            ctx.fillRect(px + g + 3, py + TS - 1, TS - g - 3, 1)
                         } else ctx.fillRect(px, py + TS - 1, TS, 1)
                     }
                     // dark shadow under ledges; air-facing vertical sides get a

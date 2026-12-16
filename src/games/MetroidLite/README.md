@@ -14,8 +14,12 @@ below. Light falls from above; depth answers with hue, not just value.
 
 - **Rock mass:** one cool navy family (base `#1e2a42`, strata `#212d49` /
   `#19243c`, seams `#141d31`), with the depth dither drifting toward indigo
-  (`#1a2540` → `#171f40` → `#151736`) so the cave bottom reads as a different
-  air than the cave mouth instead of one flat navy field.
+  (`#1a2540` → `#171f40` → `#151736` → solid `#101226`) so the cave bottom
+  reads as a different air than the cave mouth instead of one flat navy field.
+  Room-scale sedimentary beds (dark line + faint light under-line, jittered
+  and with drop-outs every few rows) carry large-scale value structure, and
+  mortar head joints stay a minority of tiles so the mass breaks instead of
+  ruling like wallpaper (#8139).
 - **Lit structure:** walkable caps carry a 1px sky rim `#6d84b4` over cap
   `#43567c` and shoulder `#2e3e60`; upper-left light chamfers the left face
   `#3a4c72` / right face `#263554`; ledges cast `#101828` shadow beneath.
