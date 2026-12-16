@@ -135,14 +135,15 @@ export const STAGES = [
     {
         // Squad slice #7814 (slice 2 of 4) — the EAST branch's FIRST CARD: the
         // descent opens past the crown. The district's ground landed (slice
-        // 2/4, #7815: park2Height + roof/bank/bowl/docks/canal), and the card
-        // rides the SAME plaza physics — park2Height is VISUAL ONLY, the sim
-        // never sees it — wearing the harbour-haze grade through the park
-        // field's lookKeyForStage binding (park: 'east-district' IS the bind,
-        // art.js). The objectives REUSE established ids: the OBJ_TARGETS
-        // table is grindcheck-pinned, so no new gate ships here — the district
-        // asks the grammar's own verbs (steel, the secret, the special), and
-        // the clock keeps descending (65).
+        // 2/4, #7815: park2Height + roof/bank/bowl/docks/canal), and #8161
+        // made it REAL: the seam law (park.js groundHeightAt) rides and draws
+        // the district's field east of the ±52 seam, and the GATE
+        // (EAST_BOUND + DISTRICT_SEAT) drops this card onto the district's own
+        // ground — the harbour-haze grade still binds through the park field
+        // (park: 'east-district' IS the bind, art.js). The objectives REUSE
+        // established ids: the OBJ_TARGETS table is grindcheck-pinned, so no
+        // new gate ships here — the district asks the grammar's own verbs
+        // (steel, the secret, the special), and the clock keeps descending (65).
         park: 'east-district',
         // The crown moved to the branch's second card (#8095): a branch's
         // capstone comes with its LAST card — THE DOCKS LINE opened the
@@ -166,9 +167,12 @@ export const STAGES = [
         // rides its edge, the roof's east step pours down THE BANK, the
         // bank's lip drops to the rim and THE BOWL, and THE CANAL — the
         // district's own gap, kicker on the north bank — closes the flight.
-        // Same plaza physics, same harbour grade (park: 'east-district' IS
-        // the lookKeyForStage bind), no new geometry: the card schema carries
-        // it the way the plaza's six cards share one park. The objectives
+        // #8161 made the spine RIDABLE: the seam law rides the district's own
+        // field and the GATE drops this card on its butte (DISTRICT_SEAT)
+        // inside the district's bound (EAST_BOUND) — same harbour grade
+        // (park: 'east-district' IS the lookKeyForStage bind), no new
+        // geometry: the card schema carries it the way the plaza's six cards
+        // share one park. The objectives
         // REUSE established ids — the OBJ_TARGETS table stays pinned, no new
         // gate ships with the card — and they ask the verbs the first card
         // never rode: the mega, the coping stall, the big air. The clock

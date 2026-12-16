@@ -1536,6 +1536,19 @@ export function groundGradAt(x, z) {
 export function groundShadeAt(x, z) {
     return x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
+// #8161 — THE GATE opens: the district's own east edge is the east branch's
+// bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
+// plaza's cards never sample the district, byte-identical by construction.
+// The east cards ride the merged world east to PARK2.x1: the bridge IS drawn
+// and ridden ground, so the west stays the plaza's edge — one continuous
+// world, not a wall mid-mesh with the plaza visible beyond it.
+export const EAST_BOUND = PARK2.x1
+// #8161 — the district's drop-in seat: on the roof butte's slab where the
+// 14 m north-face ramp lands (its crest at ROOF2.z0 = -29), 2 m past it,
+// facing the south coping — the district's hot drop-in the field already
+// carries (6.0 m over the slab's crisp south edge; the plaza's is 3.2 m).
+// The plaza's seat (6, -31.5) is untouched: plaza runs stay byte-identical.
+export const DISTRICT_SEAT = { x: 68, z: -27 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

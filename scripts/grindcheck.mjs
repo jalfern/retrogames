@@ -32,7 +32,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
-import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
@@ -4678,6 +4678,55 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 LADDER[0].capstone === 5 && STAGES[5].park === 'PLAZA' &&
                 LADDER[1].capstone === 7 && STAGES[7].park === 'east-district'
         })())
+
+    // #8161 — THE GATE: the district's ground is RIDABLE, not just drawn.
+    // The seam law gave the east field to the sim; the gate gives the east
+    // branch's cards the district's own drop-in seat and bound. The plaza's
+    // seat and clamp never move — byte-identical by construction: the plaza's
+    // clamp (48) sits inside the seam (52), and its seat is west of it, so
+    // every plaza sample still lands on parkHeight/gradAt.
+    {
+        const simSrcGate = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+        const parkSrcGate = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+        // seat law: every plaza rung keeps the plaza's seat EXACT; the east
+        // branch's cards drop on the district's own ground — the butte's slab
+        // where the 14 m north-face ramp lands, east of the seam, at the
+        // field's own height (ROOF2_Y), riding park2Height through the seam.
+        const plazaSeatOK = [0, 1, 2, 3, 4, 5].every(i => {
+            const g = makeGame(5, 'run', i)
+            return g.x === 6 && g.z === -31.5 && g.y === parkHeight(6, -31.5)
+        })
+        const eastSeatOK = [6, 7].every(i => {
+            const g = makeGame(5, 'run', i)
+            return g.x === DISTRICT_SEAT.x && g.z === DISTRICT_SEAT.z &&
+                g.x > MESH_RANGE && g.y === ROOF2_Y && g.y === park2Height(g.x, g.z)
+        })
+        // clamp law: a rider past either ceiling is held at it — the east
+        // stage at the district's own edge, every other stage at the plaza's.
+        const holdAt = (stage, over, air) => {
+            const g = makeGame(5, 'run', stage); g.phase = 'play'
+            g.x = over; g.z = 0; g.y = groundHeightAt(over, 0) + (air ? 2 : 0)
+            g.air = air; g.vy = 0; g.speed = 1
+            step(g, {})
+            return g.x
+        }
+        ok('#8161 the gate — the district\'s cards drop on its own ground and ride to its own edge; the plaza\'s seat and clamp never move',
+            plazaSeatOK && eastSeatOK &&
+            EAST_BOUND === PARK2.x1 && MESH_EAST === PARK2.x1 &&
+            Math.abs(holdAt(7, EAST_BOUND + 5, false) - EAST_BOUND) < 1e-6 &&
+            Math.abs(holdAt(7, EAST_BOUND + 5, true) - EAST_BOUND) < 1e-6 &&
+            Math.abs(holdAt(0, BOUND + 5, false) - BOUND) < 1e-6 &&
+            Math.abs(holdAt(0, BOUND + 5, true) - BOUND) < 1e-6 &&
+            // the law's shape: both clamp sites read the stage-aware ceiling,
+            // the seat dispatch reads the park bind, and the gate's data lives
+            // with the field it gates (park.js, next to the seam law)
+            (simSrcGate.match(/Math\.min\(xHiOf\(s\.stage\), s\.x\)/g) || []).length === 2 &&
+            /const xHiOf = \(stage\) => \(STAGES\[clampStage\(stage\)\]\.park === PARK2\.key \? EAST_BOUND : BOUND\)/.test(simSrcGate) &&
+            /st\.park === PARK2\.key \? DISTRICT_SEAT : \{ x: 6, z: -31\.5 \}/.test(simSrcGate) &&
+            /export const EAST_BOUND = PARK2\.x1/.test(parkSrcGate) &&
+            /export const DISTRICT_SEAT = \{ x: 68, z: -27 \}/.test(parkSrcGate),
+            `plaza=${plazaSeatOK} east=${eastSeatOK} holdE=${holdAt(7, EAST_BOUND + 5, false)} holdP=${holdAt(0, BOUND + 5, false)}`)
+    }
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza
     // rail grab leg, the coping stall, the roof-crest mega, the secret bowl.

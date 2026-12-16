@@ -7,8 +7,18 @@
 // groundHeightAt/groundGradAt): the plaza's field west of the seam — every
 // plaza sample stays on parkHeight/gradAt, byte-identical — and the district's
 // own field east of it, so the east stage rides the terrain it now draws.
-import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
+// #8161 — the GATE: EAST_BOUND + DISTRICT_SEAT open the east branch's cards
+// onto the district's own ground and bound (the plaza's clamp and seat never
+// move — plaza runs stay byte-identical).
+import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
+
+// #8161 — THE GATE LAW: the east branch's cards ride the merged world east to
+// the district's own edge (PARK2.x1); every other stage keeps the plaza's
+// clamp (±BOUND — inside the seam, so the plaza never samples the district).
+// The stage is the pack's own field (slice 7), so the law survives resume;
+// junk stages fall back to the plaza through clampStage.
+const xHiOf = (stage) => (STAGES[clampStage(stage)].park === PARK2.key ? EAST_BOUND : BOUND)
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
                                 // camera's landing projection is the SAME parabola land() rides
@@ -699,10 +709,15 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
     // hand-edited store can never index a missing stage.
     const stIdx = clampStage(stageIdx)
     const st = STAGES[stIdx]
+    // #8161 — THE GATE: the east branch's cards drop into the district's own
+    // ground — the district's drop-in seat on the roof butte where the 14 m
+    // ramp lands. The plaza's cards keep the plaza's seat, byte-identical.
+    // Same heading law both: +z, down the drop-in.
+    const seat = st.park === PARK2.key ? DISTRICT_SEAT : { x: 6, z: -31.5 }
     const s = {
         seed, mode, tick: 0, score: 0, done: false, won: false,
         phase: 'menu',            // menu | play | tumble | over
-        x: 6, z: -31.5, y: groundHeightAt(6, -31.5),
+        x: seat.x, z: seat.z, y: groundHeightAt(seat.x, seat.z),
         heading: Math.PI / 2,    // +z (down the drop-in)
         speed: 3.0, vy: 0, air: false,
         lastSlope: 0,
@@ -1665,7 +1680,7 @@ export function step(s, input, dt = 1 / 60) {
         s.vy -= G * dt
         s.y += s.vy * dt
         if (s.y > s.airTop) s.airTop = s.y   // amplitude peak (#3941)
-        s.x = Math.max(-BOUND, Math.min(BOUND, s.x))
+        s.x = Math.max(-BOUND, Math.min(xHiOf(s.stage), s.x))
         s.z = Math.max(-BOUND, Math.min(BOUND, s.z))
         // gap sensing (the trench runs along +z)
         if (s.z > GAP.z0 && s.z < GAP.z1 && s.x > GAP.x0 && s.x < GAP.x1) {
@@ -1895,7 +1910,7 @@ export function step(s, input, dt = 1 / 60) {
         // ride the surface
         s.x += fx * s.speed * dt
         s.z += fz * s.speed * dt
-        s.x = Math.max(-BOUND, Math.min(BOUND, s.x))
+        s.x = Math.max(-BOUND, Math.min(xHiOf(s.stage), s.x))
         s.z = Math.max(-BOUND, Math.min(BOUND, s.z))
         const h = groundHeightAt(s.x, s.z)
         // drop-away launches: ground falls away faster than gravity can follow
