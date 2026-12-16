@@ -172,6 +172,49 @@
 // UNPROVEN and carries a float tail (1 + 0.06·19 = 2.1399999999999997 — not
 // the literal 2.14): the next rise must re-probe contact-aware and author its
 // own table per the slice-4 law.
+// Slice 22's laws (checks 18, 20, 23, 36, 37): the cap rises ×2.08 → ×2.14 —
+// act 19 runs ×2.08 (loop 18's ladder lands on 2.08 exactly; the min() keeps
+// the old cap literal) and act 20+ rides the new cap through its OWN authored
+// table. The rise carries a FLOAT TAIL the ladder had never carried before:
+// 1 + 0.06·19 = 2.1399999999999997 — BELOW the literal 2.14 — so act 20's
+// min() returns the tail, not the rung; the "×2.14" march IS the tail, and
+// check 18 pins its exact value (loop 20's ladder is 2.2, so act 21+ rides
+// the literal — the bar measures BOTH marches). TIER_TABLES[16] does NOT
+// thread the new marches (measured: the east ledge watch 660@142[640-680]
+// catches the knight at tick 485, x≈658.5 y≈138.2, minDy 3.8 — identical
+// trace across all seven probe seeds and BOTH marches; the control clears
+// with one hit). NO single seat-end patch threads clean at this cap: the
+// 60-patch sweep (±2/±4/±6 on either end, seed 1, loops 19/20) finds three
+// zero-hit RESCUES on S4 (x0+4, x1−4, x1−6 — the audit commits an escape,
+// C0 hits) and zero clean C0 threads — the first cap in the ladder's history
+// where the one-jump story dies outright. The sweep went to pairs: 1620
+// combinations screened audit-OFF on seed 1 (a clean C0 thread is exactly an
+// audit-OFF zero-hit clear — the audit's C0 clone would return 'ok' and
+// never commit, so the trace is identical), 80 clean C0 candidates, and all
+// 80 pass the full bar (7 seeds × loops 19/20, 14/14, audit never trips).
+// The winner is the smallest delta of the route-sharing three (clear t1152
+// on the tail / t1237 on the literal) and the only one carrying the
+// slice-4 law's end AND direction on both patches: S2's AND S5's east ends
+// each reach +2 px (352-442 → 352-444, 680-748 → 680-750) — slice 15's
+// shape at slice 16's delta, and the widest margin of its family (minDy
+// 48.0 vs the family's 36.2). The new table threads the cap's marches
+// contact-aware (minDy 48.0 — the audit never trips, a clean C0 by
+// construction) across seeds 1/7/42/2/13/99/2024 and both loops, and rides
+// ×2.08/×2.02/×1.96/×1.90/×1.84/×1.78 downward clean (audit never trips;
+// the ×1.96 margin erodes to 15.1 — 1.1 px outside the <14 window, eroded
+// but PROVEN); at ×1.72 the audit repairs the thread (minDy 48.0 — the same
+// repair route [16] found); the floor is ×1.66 (the ledge watch
+// 444@138[420-468] catches at tick 298 — two hits, the act does not clear)
+// and ×1.60 (one hit at tick 461, the act still clears). The literal ladder
+// (×2.14 tail at loop 19 — dx 10.7; ×2.14 literal at loop 20+ — dx 10.7),
+// the resolver split (act 19 ×2.08 on [16] / act 20+ ×2.14 on [17]), the
+// table literals and the bar follow the new cap. Loops ≤ 18 keep their
+// marches and tables byte-identical (loopMult(18) = min(2.08, 2.14) = 2.08),
+// so RUN 23000 passes untouched (the bar ends on loop 16 — act 17's clear
+// lives above the window, as every cap rise has). The streak's next step
+// (×2.20) is UNPROVEN: loop 20's ladder lands on 2.2 exactly (no tail —
+// 1 + 0.06·20 = 2.2), so the rise would pin the literal; the next rise must
+// still re-probe contact-aware and author its own table per the slice-4 law.
 
 import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
@@ -603,24 +646,30 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('escalation: the march quickens ×1.06 per act — literal ladder',
         dxOver(1) === 5.3 && dxOver(2) === 5.6 && dxOver(3) === 5.9 && dxOver(4) === 6.2,
         `dx10: ${dxOver(1)}/${dxOver(2)}/${dxOver(3)}/${dxOver(4)}`)
-    r.check('escalation: the cap holds at ×2.08 from act 19 — slice 16 raised it',
+    r.check('escalation: the cap holds at ×2.14 from act 21 — slice 22 raised it (act 20 rides the float tail)',
         loopMult(5) === 1.3 && loopMult(9) === 1.54 && loopMult(10) === 1.6 &&
         loopMult(11) === 1.66 && loopMult(12) === 1.72 && loopMult(13) === 1.78 &&
         // 1 + 0.06·14 carries a float tail (1.8399999999999999) — the march
         // pins at two decimals; loop 15's min() takes the old cap literal
         // exactly (1.9); 1 + 0.06·16 has NO tail — it lands on 1.96 exactly;
-        // 1 + 0.06·17 also has NO tail — it lands on 2.02 exactly; and
-        // 1 + 0.06·18 has NO tail either — it lands on 2.08 exactly (and
-        // loops 18/19's min() take the cap literal exactly), so loop 18+
-        // rides the new cap literal with no rounding
+        // 1 + 0.06·17 also has NO tail — it lands on 2.02 exactly; 1 + 0.06·18
+        // has NO tail either — it lands on 2.08 exactly, so act 19's min()
+        // keeps the old cap literal and the rise leaves the ride untouched.
+        // Slice 22's tail is the first the CAP rides: 1 + 0.06·19 =
+        // 2.1399999999999997 — BELOW the literal 2.14 — so loop 19's min()
+        // returns the tail, not the rung (pinned to the exact double: the
+        // literal round-trips); loop 20's ladder is 2.2, so loop 20+'s min()
+        // takes the cap literal exactly — the bar measures BOTH marches
         +loopMult(14).toFixed(2) === 1.84 && loopMult(15) === 1.9 &&
         loopMult(16) === 1.96 && loopMult(17) === 2.02 &&
-        loopMult(18) === 2.08 && loopMult(19) === 2.08 &&
+        loopMult(18) === 2.08 && loopMult(19) === 2.1399999999999997 &&
+        loopMult(20) === 2.14 && loopMult(21) === 2.14 &&
         dxOver(5) === 6.5 && dxOver(9) === 7.7 && dxOver(10) === 8 &&
         dxOver(11) === 8.3 && dxOver(12) === 8.6 && dxOver(13) === 8.9 &&
         dxOver(14) === 9.2 && dxOver(15) === 9.5 && dxOver(16) === 9.8 &&
-        dxOver(17) === 10.1 && dxOver(18) === 10.4 && dxOver(19) === 10.4,
-        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} mult15=${loopMult(15)} mult16=${loopMult(16)} mult17=${loopMult(17)} mult18=${loopMult(18)} mult19=${loopMult(19)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}/${dxOver(15)}/${dxOver(16)}/${dxOver(17)}/${dxOver(18)}/${dxOver(19)}`)
+        dxOver(17) === 10.1 && dxOver(18) === 10.4 && dxOver(19) === 10.7 &&
+        dxOver(20) === 10.7 && dxOver(21) === 10.7,
+        `mult5=${loopMult(5)} mult9=${loopMult(9)} mult10=${loopMult(10)} mult11=${loopMult(11)} mult12=${loopMult(12)} mult13=${loopMult(13)} mult14=${loopMult(14)} mult15=${loopMult(15)} mult16=${loopMult(16)} mult17=${loopMult(17)} mult18=${loopMult(18)} mult19=${loopMult(19)} mult20=${loopMult(20)} mult21=${loopMult(21)} dx=${dxOver(5)}/${dxOver(9)}/${dxOver(10)}/${dxOver(11)}/${dxOver(12)}/${dxOver(13)}/${dxOver(14)}/${dxOver(15)}/${dxOver(16)}/${dxOver(17)}/${dxOver(18)}/${dxOver(19)}/${dxOver(20)}/${dxOver(21)}`)
     r.check('escalation: the ladder runs on past the old ceiling — literal rungs',
         dxOver(6) === 6.8 && dxOver(7) === 7.1 && dxOver(8) === 7.4,
         `dx10: ${dxOver(6)}/${dxOver(7)}/${dxOver(8)}`)
@@ -1064,23 +1113,55 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // the same watch at ×1.60. At the new cap the audit never trips: minDy
     // 33.8 at the gate leaper's crouch — the floor shared by every proven
     // thread.
-    r.check('slice 16: the resolver splits the cap tier again — act 18 ×2.02, act 19+ ×2.08',
+    // slice 22: the cap rose ×2.08 → ×2.14 — act 19 (×2.08) keeps [16] and
+    // act 20+ rides its OWN authored one: [16] does NOT thread the new
+    // marches (measured: the east ledge watch 660@142[640-680] catches the
+    // knight at tick 485, minDy 3.8 — identical trace across all seven probe
+    // seeds and BOTH marches, the float tail and the literal; the control
+    // clears with one hit). Unlike ×2.02 and ×2.08, NO single seat-end patch
+    // threads clean at this cap: the 60-patch sweep finds three zero-hit
+    // RESCUES on S4 (x0+4, x1−4, x1−6 — the audit commits an escape, C0
+    // hits) and zero clean C0 threads, so the sweep went to pairs: 1620
+    // combinations screened audit-OFF on seed 1, 80 clean C0 candidates, all
+    // 80 pass the full bar (7 seeds × loops 19/20, 14/14). The winner is the
+    // smallest delta of the route-sharing three (clear t1152 on the tail /
+    // t1237 on the literal) and the only one carrying the slice-4 law's end
+    // AND direction on both patches: S2's AND S5's east ends each reach +2 px
+    // (352-442 → 352-444, 680-748 → 680-750) — slice 15's shape at slice
+    // 16's delta, and the widest margin of its family (minDy 48.0 vs 36.2).
+    // MEASURED downward: [17] rides ×2.08/×2.02/×1.96/×1.90/×1.84/×1.78 as-is
+    // (audit never trips; the ×1.96 margin erodes to 15.1 — 1.1 px outside
+    // the <14 window, eroded but PROVEN); ×1.72 the audit repairs the thread
+    // to a clean clear (minDy 48.0 — the same repair route [16] found); the
+    // floor is ×1.66 (the ledge watch 444@138[420-468] catches at tick 298 —
+    // two hits, the act does not clear) and ×1.60 (one hit at tick 461, the
+    // act still clears). At the new cap the audit never trips: minDy 48.0 —
+    // a clean C0 by construction.
+    r.check('slice 22: the resolver splits the cap tier again — act 19 ×2.08 on [16], act 20+ ×2.14 on [17]',
         tierSpikers(17) === TIER_TABLES[15] && tierSpikers(18) === TIER_TABLES[16] &&
-        tierSpikers(42) === TIER_TABLES[16] &&
-        TIER_TABLES[15] !== TIER_TABLES[16],
-        `t17=${tierSpikers(17) === TIER_TABLES[15]} t18=${tierSpikers(18) === TIER_TABLES[16]} t42=${tierSpikers(42) === TIER_TABLES[16]}`)
+        tierSpikers(19) === TIER_TABLES[17] && tierSpikers(42) === TIER_TABLES[17] &&
+        TIER_TABLES[16] !== TIER_TABLES[17],
+        `t17=${tierSpikers(17) === TIER_TABLES[15]} t18=${tierSpikers(18) === TIER_TABLES[16]} t19=${tierSpikers(19) === TIER_TABLES[17]} t42=${tierSpikers(42) === TIER_TABLES[17]}`)
     r.check("slice 16: the ×2.08 tier is literal — S4's east end reaches +2 px",
         ground(18)[0] === '150[118-186]' && ground(18)[1] === '384[352-442]' &&
         ground(18)[2] === '476[448-524]' && ground(18)[3] === '626[600-670]' &&
         ground(18)[4] === '704[680-748]',
         ground(18).join(' '))
-    r.check('slice 16: the cap tables are authored, never rolled — seed-independent',
+    r.check("slice 22: the ×2.14 tier is literal — S2's AND S5's east ends each reach +2 px",
+        ground(19)[0] === '150[118-186]' && ground(19)[1] === '384[352-444]' &&
+        ground(19)[2] === '476[448-524]' && ground(19)[3] === '626[600-670]' &&
+        ground(19)[4] === '704[680-750]',
+        ground(19).join(' '))
+    r.check('slice 22: the cap tables are authored, never rolled — seed-independent',
         JSON.stringify(ground(18, 42)) === JSON.stringify(ground(18, 1)) &&
-        JSON.stringify(ground(18, 7)) === JSON.stringify(ground(18, 99)),
-        ground(18).join(' '))
-    r.check('slice 16: the ledge watches hold past the new cap — ground-only authoring',
+        JSON.stringify(ground(18, 7)) === JSON.stringify(ground(18, 99)) &&
+        JSON.stringify(ground(19, 42)) === JSON.stringify(ground(19, 1)) &&
+        JSON.stringify(ground(19, 7)) === JSON.stringify(ground(19, 99)),
+        `${ground(18).join(' ')} | ${ground(19).join(' ')}`)
+    r.check('slice 22: the ledge watches hold past the new cap — ground-only authoring',
         JSON.stringify(ledgeSeats(18)) === JSON.stringify(ledgeSeats(6)) &&
-        JSON.stringify(ledgeSeats(19)) === JSON.stringify(ledgeSeats(6)),
+        JSON.stringify(ledgeSeats(19)) === JSON.stringify(ledgeSeats(6)) &&
+        JSON.stringify(ledgeSeats(20)) === JSON.stringify(ledgeSeats(6)),
         ledgeSeats(18).join(' '))
 }
 
@@ -1730,8 +1811,11 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 // ---------- 36. slice 16: the cap tier's own bar — ×2.08 zero hits, the thread measured ----------
 {
     // The shape check 35 set, at the ×2.08 march: the planner clears act 19
-    // (×2.08 on [16] — the new cap's exact march) and act 20 (the cap
-    // persists past the first ×2.08 ride) with the ledger untouched. [15]
+    // (×2.08 on [16]) with the ledger untouched. (Slice 22 raised the cap to
+    // ×2.14 and moved act 20's persistence row to section 37, where the
+    // ×2.14 bar is measured on [17] — act 19's march and table are
+    // unchanged: loopMult(18) = min(2.08, 2.14) = 2.08 and tierSpikers(18)
+    // keeps [16], so this section's bar rides the rise untouched.) [15]
     // does NOT thread ×2.08 (measured: the east ledge watch 660@142[640-680]
     // catches the knight at tick 454, minDy 0.1 — identical trace across all
     // seven probe seeds and both loops; the control never clears), and unlike
@@ -1753,13 +1837,10 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // watch takes one hit (tick 456/469, minDy 0.1) but the act still
     // clears: a SOFTER floor than [15], which died on the same watch at
     // ×1.60 audit-OFF. The audit never trips at the cap: minDy 33.8 at the
-    // gate leaper's crouch — the floor shared by every proven thread. The bar
-    // re-verified natively on the committed table (no spiker overwrite):
-    // seeds 1/7/42/2/13/99/2024 × loops 18/19 = 14/14 clear, hits 0, lives
-    // 3, audit never seen. The streak's next step (×2.14) is UNPROVEN and
-    // carries a float tail (1 + 0.06·19 = 2.1399999999999997 — not the
-    // literal 2.14): the next rise must re-probe contact-aware and author its
-    // own table per the slice-4 law.
+    // gate leaper's crouch — the floor shared by every proven thread. The
+    // streak's next step (×2.14) was UNPROVEN when slice 16 landed and
+    // carried a float tail — slice 22 landed exactly that: section 37
+    // measures the ×2.14 bar on [17], the tail's exact march included.
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
@@ -1776,16 +1857,74 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         }
         return { gs, minDy, auditSeen }
     }
-    const A = tierRun(18, 7)   // act 19 — the new cap's exact march on [16]
-    const B = tierRun(19, 42)  // act 20 — the cap persists past the first ×2.08 ride
-    r.check('slice 16: the zero-hit bar rides ×2.08 — acts 19-20 clear, ledger untouched',
+    const A = tierRun(18, 7)   // act 19 — the ×2.08 march on [16], untouched
+                               // by slice 22's cap rise
+    r.check('slice 16: the zero-hit bar rides ×2.08 — act 19 clears, ledger untouched',
+        A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3,
+        `A=${A.gs.phase}/hits=${A.gs.hitsTaken}`)
+    r.check('slice 16: the thread is measured — every contact-window pass clears the band',
+        A.minDy >= 15,
+        `minDy A=${A.minDy.toFixed(1)} (contact window <14; measured 33.8 at the gate leaper's crouch)`)
+    r.check('slice 16: the audit never trips — the ×2.08 thread is a clean C0 by construction',
+        !A.auditSeen,
+        `auditSeen A=${A.auditSeen}`)
+}
+
+// ---------- 37. slice 22: the cap tier's own bar — ×2.14 zero hits, the tail's march measured ----------
+{
+    // The shape check 36 set, at the ×2.14 march: the planner clears act 20
+    // (the FLOAT TAIL's exact march — loopMult(19) = 2.1399999999999997,
+    // BELOW the literal 2.14, on [17]) and act 21 (the cap literal's march —
+    // the cap persists past the first tail ride) with the ledger untouched.
+    // [16] does NOT thread either march (measured: the east ledge watch
+    // 660@142[640-680] catches the knight at tick 485, x≈658.5 y≈138.2,
+    // minDy 3.8 — identical trace across all seven probe seeds and BOTH
+    // marches; the control clears with one hit), and NO single seat-end patch
+    // threads clean at this cap — the first in the ladder's history: the
+    // 60-patch sweep finds three zero-hit RESCUES on S4 (x0+4, x1−4, x1−6 —
+    // the audit commits an escape, C0 hits) and zero clean C0 threads. So
+    // the sweep went to pairs: 1620 combinations screened audit-OFF on seed 1
+    // (a clean C0 thread is exactly an audit-OFF zero-hit clear — the
+    // audit's C0 clone returns 'ok' and never commits, so the traces are
+    // identical), 80 clean C0 candidates, and all 80 pass the full bar (7
+    // seeds × loops 19/20, 14/14). The winner is the smallest delta of the
+    // route-sharing three (clear t1152 on the tail / t1237 on the literal)
+    // and the only one carrying the slice-4 law's end AND direction on both
+    // patches: S2's AND S5's east ends each reach +2 px (352-442 → 352-444,
+    // 680-748 → 680-750) — slice 15's shape at slice 16's delta, and the
+    // widest margin of its family (minDy 48.0 vs the family's 36.2). The bar
+    // re-verified natively on the committed table (no spiker overwrite):
+    // seeds 1/7/42/2/13/99/2024 × loops 19/20 = 14/14 clear, hits 0, lives
+    // 3, audit never seen. The streak's next step (×2.20) is UNPROVEN: loop
+    // 20's ladder lands on 2.2 exactly (no tail), so that rise pins the
+    // literal — and must still re-probe contact-aware and author its own
+    // table per the slice-4 law.
+    const tierRun = (loop, seed = 1) => {
+        const gs = makeGame({ seed, loop })
+        let minDy = Infinity
+        let auditSeen = false
+        for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+            if (gs._audit) auditSeen = true
+            step(gs, plan(gs))
+            for (const s of gs.spikers) {
+                if (!s.alive) continue
+                if (Math.abs(s.x - gs.k.x) < 10) {
+                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                }
+            }
+        }
+        return { gs, minDy, auditSeen }
+    }
+    const A = tierRun(19, 7)   // act 20 — the float tail's exact march on [17]
+    const B = tierRun(20, 42)  // act 21 — the cap persists past the first tail ride
+    r.check('slice 22: the zero-hit bar rides ×2.14 — acts 20-21 clear, ledger untouched',
         A.gs.phase === 'clear' && A.gs.hitsTaken === 0 && A.gs.lives === 3 &&
         B.gs.phase === 'clear' && B.gs.hitsTaken === 0 && B.gs.lives === 3,
         `A=${A.gs.phase}/hits=${A.gs.hitsTaken} B=${B.gs.phase}/hits=${B.gs.hitsTaken}`)
-    r.check('slice 16: the thread is measured — every contact-window pass clears the band',
+    r.check('slice 22: the thread is measured — every contact-window pass clears the band',
         A.minDy >= 15 && B.minDy >= 15,
-        `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 33.8 at the gate leaper's crouch)`)
-    r.check('slice 16: the audit never trips — the ×2.08 thread is a clean C0 by construction',
+        `minDy A=${A.minDy.toFixed(1)} B=${B.minDy.toFixed(1)} (contact window <14; measured 48.0 — the widest margin of the sweep's winning family)`)
+    r.check('slice 22: the audit never trips — the ×2.14 thread is a clean C0 by construction',
         !A.auditSeen && !B.auditSeen,
         `auditSeen A=${A.auditSeen} B=${B.auditSeen}`)
 }
