@@ -1042,11 +1042,36 @@ const BUILDERS = {
     const shell = mesh(new THREE.CylinderGeometry(2.6, 2.6, 4, 12, 1, true), mat(TX.stoneD, { side: THREE.BackSide }), 0, 2, 0, g)
     shell.userData.noPick = true
     const fl = mesh(new THREE.CircleGeometry(2.6, 12), mat(TX.stoneD), 0, 0.02, 0, g); fl.rotation.x = -Math.PI / 2
-    gear(g, TX.brass, 1.1, -1.2, 2.4, -1.6, 0.9)
+    // #8208 pose pass — the belfry reads as ONE mechanism, not three floating
+    // shapes: the cog ring rides a shaft into the drum wall (#7955's law — no
+    // bare rings in the air) and frames the book below it, the book of cogs
+    // rests on a lectern with its cog clasp, and the great lever stands in its
+    // own pivot housing. Pilasters give the drum wall structure at a glance.
+    for (const a of [90, 150, 210, 330]) {
+      const ar = THREE.MathUtils.degToRad(a)
+      const pil = mesh(new THREE.BoxGeometry(0.4, 4, 0.4), mat(TX.stoneD), Math.sin(ar) * 2.42, 2, Math.cos(ar) * 2.42, g)
+      pil.userData.noPick = true
+    }
+    gear(g, TX.brass, 1.1, 0, 2.0, -2.0, 0.9, null, { z: -2.5 })
+    // the lectern: base slab, stone pedestal, then the tilted desk
+    mesh(new THREE.BoxGeometry(0.8, 0.14, 0.7), mat(TX.rock), 0, 0.07, -1.45, g).userData.noPick = true
+    mesh(new THREE.BoxGeometry(0.5, 1.0, 0.42), mat(TX.stoneD), 0, 0.6, -1.45, g).userData.noPick = true
     const stand = mesh(new THREE.BoxGeometry(1, 0.12, 0.7), mat(TX.brass, { metalness: 0.6 }), 0, 1.2, -1.4, g)
     stand.rotation.x = -0.4; stand.userData.spot = 'mechanicalBook'
+    // the book of cogs: leather covers over a page block, cog clasp at the fore-edge
+    const bk = new THREE.Group(); bk.position.set(0, 1.28, -1.4); bk.rotation.x = -0.4; g.add(bk)
+    mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), mat(TX.wood, { color: 0x7a4a26 }), 0, 0, 0, bk).userData.noPick = true
+    mesh(new THREE.BoxGeometry(0.62, 0.09, 0.44), new THREE.MeshStandardMaterial({ color: 0xe9dcbd, roughness: 0.9 }), 0, 0.07, 0, bk).userData.noPick = true
+    const clasp = mesh(new THREE.TorusGeometry(0.1, 0.035, 6, 12), mat(TX.brass, { metalness: 0.6 }), 0, 0.09, 0.24, bk)
+    clasp.userData.spin = 0.6; clasp.userData.noPick = true
+    mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 6), mat(TX.brass, { metalness: 0.6 }), 0, 0.09, 0.24, bk).rotation.x = Math.PI / 2
+    // the great lever in its pivot housing: base, pedestal, axle at the foot, brass knob at the head
+    mesh(new THREE.BoxGeometry(0.9, 0.16, 0.9), mat(TX.rock), 1.75, 0.08, 0.2, g).userData.noPick = true
+    mesh(new THREE.BoxGeometry(0.55, 0.62, 0.55), mat(TX.stoneD), 1.75, 0.42, 0.2, g).userData.noPick = true
+    mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.62, 8), mat(TX.iron, { metalness: 0.6 }), 1.68, 0.76, 0.2, g).rotation.z = Math.PI / 2
     const lever = mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6), mat(TX.iron, { metalness: 0.7 }), 2.1, 1.4, 0.2, g)
     lever.rotation.z = 0.6; lever.userData.spot = 'towerLever'; lever.userData.landmark = 'towerLever'
+    mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(TX.brass, { metalness: 0.6 }), 2.55, 2.06, 0.2, g).userData.noPick = true
     // #8203 — the belfry light: an open room at dusk still needs its own
     // source, or the clasp book and the great lever float unlit.
     const belfry = new THREE.PointLight(0xffd090, 10, 18); belfry.position.set(0, 3.2, 0); g.add(belfry)
