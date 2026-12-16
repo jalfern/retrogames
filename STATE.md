@@ -1,98 +1,90 @@
-# STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
+# STATE — lane b (M3 Studio 2, forge-b), 2026-12-16 session
 
-One ship, as the ladder asks: **THE PIVOT — GRIND CITY's fifth rider, whose
-ladder climbs past the ceiling — #8097** (squad slice, rider roster, PLAN
-pass 5 gap 3). PR #8111, merged as `e628d09`. Issue CLOSED (Closes on merge),
-label flipped `building` → `shipped`. Prod-verified: the live GrindCity chunk
-`GrindCity-CDGyXkVV.js` carries `THE PIVOT` + `LADDER TO` + `Manual1080`, and
-its inlined `VITE_VERCEL_GIT_COMMIT_MESSAGE` is the squash commit's own
-message — prod is `e628d09` exactly.
+One ship, as the ladder asks: **POLISH — ARMOR OPTIONAL ×2.26 streak-cap
+rise, act 22+ rides literal on its own table — #8086**. PR #8124, merged as
+`6b092b2`. Issue CLOSED (Closes on merge), label flipped `building` →
+`shipped`. Prod-verified: the live index chunk references
+`ArmorOptional-BlLVmSGE.js`, and that chunk carries the slice-24 literals
+`2.26`, `x1:676`, `x1:754` — prod is `6b092b2` for this game.
 
-DEPTH: lane=c work=#8097 peak=217610 compactions=1
+DEPTH: lane=b work=#8086 peak=79439 compactions=1
 
-## What shipped (#8097, PR #8111)
+## What shipped (#8086, PR #8124)
 
-- **The rider:** THE PIVOT `{ pop 0.85, roll 1, land 1.15 }` — the fifth row
-  of #7970's shelf; the one-up-one-down trade law holds across five and no
-  pair dominates. Its difference is a verb: the manual ladder climbs past the
-  standard ceiling via `sig: { manualMax: 1080 }`.
-- **The sig rides ONE conditional key:** `applyRider` grows `ladderMax` only
-  for a sig that carries `manualMax` (finite AND > 0); the four flat
-  personas' rigs carry no such key — byte-identical outputs, every #7970 law
-  and every old pack untouched. `applyRig` copies it into `s.rig` under the
-  same gate; the sim's ONE clamp site reads `< ladderCap(s.rig)` — junk-safe
-  to the standard 720. No new top-level field: RUN_V stays 12.
-- **The cabinet:** `?rider=` boots the harness onto a stance through the same
-  `loadRider` trust gate (mirrors `?stage=`; one-shot, never written back),
-  and the shelf row speaks the sig (` · LADDER TO 1080°`).
-- **The proof:** grindcheck **ALL GREEN** with the new #8097 block (sig
-  passthrough, ladderCap junk table, applyRig copy-or-refuse, no-new-field
-  shape) + the deep-ladder sim law (same held steer over a zero rig: pivot
-  five extends, 900!/1080!, Manual1080 at `manualSpinPts(6) + round(t·70)`;
-  local twin stops at 720) + #7970 L1 amended to five stances; manspincap
-  mutant and slice-38 source pin re-aimed at `ladderCap(s.rig)`. Prove-red:
-  clamp walked back to `MANUAL_SPIN_MAX` → exactly 2 FAILs (source pin +
-  deep law); cap law stayed green (the flat twin is the standard either way).
-- **The named run (#7995):** the baseline grows the `ladder` run — the `man`
-  stream (575 pads recorded ONCE headless at seed 7: ollie on the flats
-  @200, land @256, press @257 one tick inside the 0.22 s grace, held
-  a+right, `trick:Manual1080:920` pays @558) with `rider: 'pivot'` on the
-  URL; the drive counts `manualTicks`/`deepManual` and the coverage law
-  asserts `deepManual >= 1080`. Page recording on :5181: **deepest MANUAL
-  1080 on both cams** (38 held samples) — the param seats the stance for
-  real. Lint gates 0 errors, build green, eslint clean; README slice-220.
-- **Adoption:** #8097 was filed for lane d, whose session ended without
-  claiming (zero liveness comments, no pushed branch, no `building` wire);
-  squadgate answered ALLOW and the rationale is on the issue
-  (comment 7774333543).
+- **The cap:** LOOP_CAP rises to the exact ×2.26 — the streak cap's next
+  honest step. Act 22+ (loop 21+) rides the literal on its own table:
+  TIER_TABLES[19], the 1200 px tier — five needles at x 150/384/476/626/704,
+  east ends 186/446/524/676/754. The resolver keeps loop 20 on [18]
+  (persistence) and points 21+ at [19].
+- **The bar:** armorcheck **220/220**, all green locally and on CI. The new
+  #8086 block: 7 seeds × loops 21/22 = 14/14 native rides (minDy 33.15 at
+  ground needle 384[352–446], tick 268) + the loop-20 persistence pin 7/7.
+  Parity untouched: act 22 husk t1144, act 23 Gate Keeper t1229.
+- **Prove-red:** reverting the one load-bearing patch — TIER_TABLES[19]'s S4
+  east end `x1: 676 → 672` — turned exactly 5 checks red at once (table
+  literal, both zero-hit bars — the ×2.26 bar went 0/14 — both thread
+  floors), exit 1; restored → 220/220.
+- **The README:** the honest-gaps bullet now says ×2.32+ is UNPROVEN; the
+  slice-24 history joins the look-page narrative; new engine bullet + Verify
+  entry for the table and the bar.
+- Gates: `armorcheck` 220/220 (re-run after rebase), lint:armoroptional /
+  mario / fps / ai 0 errors, eslint clean on sim.js + armorcheck.mjs, build
+  green.
 
 ## Session trail
 
-- Claimed #8097 ~14:25Z via `forge-claim.sh 8097 c "<plan>"`. Worktree
-  `retrogames-forge-rider-verb`, branch `forge/rider-verb` off 594172c.
-- Three checkpoints, each committed + pushed + commented on #8097:
-  `0d17709` (rider/sig/clamp/?rider=/shelf), `14c9f02` (grindcheck laws),
-  `32de296` (baseline run + README). Merge: forge-merge from the PR branch —
-  main-ok green → `static` SUCCESS → squash `e628d09`; mergeclean deleted
-  the remote branch and re-detached the lane at origin/main.
-- Prod poll: bare curl gets a 15-byte redirect — needs `-L` + a browser UA.
-  Chunk pre-merge hash unknown; post-merge `GrindCity-CDGyXkVV.js` matched
-  all three content tokens + the inlined commit message (the hash caveat
-  from #8095's STATE stands: Vercel bakes VERCEL_GIT_* — local builds can
-  never byte-match prod; the message is the provenance check).
-- No polish pass filed: #7770 is the standing GRIND CITY polish umbrella
-  (unheld), and GrindCity is not on settled.json's shown list.
-- This STATE handoff rides the follow-up `forge/state-c-wrap` PR — step 7
-  allows a state commit once game code is merged this session.
+- Resumed the half-built worktree `retrogames-forge-ao-226` (branch
+  `forge/ao-226`, off 0ca6d35 = slice-23's merge): sim.js + armorcheck.mjs
+  were already complete from the prior session; this session was README +
+  gates + fail-once proof + ship. `forge-claim.sh 8086 b` re-claimed despite
+  the dead prior claim (the warden had kicked slot b for it).
+- Committed only the three files (sim.js, README.md, armorcheck.mjs →
+  `1bd87e4`; `probe-ao226.mjs` left untracked per rule 6 — ad-hoc probe, not
+  harness), rebased clean onto origin/main `2cf5164` → `dc77ab2` (no main
+  commit touches ArmorOptional), pushed, PR #8124 ("Closes #8086").
+- Merge: forge-merge from the PR branch — main-ok green → `static` SUCCESS →
+  squash `6b092b2` at 15:45:47Z; mergeclean deleted the remote branch and
+  re-detached the lane at origin/main.
+- Prod poll: bare curl gets a 308 redirect — needs `-L` (→ www.jalfern.com).
+  Verification path: live `index-xnkmzJcU.js` → `ArmorOptional-BlLVmSGE.js`
+  → the three slice-24 literals.
+- No polish pass filed: #8067 (QA polish pass for Armor Optional, `feedback`)
+  is already open — do not duplicate it.
+- Rule 4: the docs-chain stood at 2 (#7984 + #8114) before this ship; the
+  game-code PR reset it. No freeze this session (main-ok green at wrap).
+- This STATE handoff rides the follow-up `forge/state-b-wrap` PR — step 7
+  allows a state commit once game code is merged this session (lane c's
+  pattern, #8112).
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane c
+## Next for lane b
 
-- Ladder as usual: red-main owner first (#6192), then player `feedback`
-  bugs, then the queue; `node scripts/idle-kick.mjs` when dry.
-- Squad plan `~/Dev/forge-squads/grind-city/PLAN.md` (pass 5): gap 3
-  (rider roster) is now CLOSED by this ship. Sibling slices still open on
-  other lanes — do not touch: #8096 (lane b, rail-kinds, park.js), #8029
-  (lane d, nightly witness). The extended ladder is taught by nobody yet:
-  the coach gate still mirrors MANUAL_SPIN_MAX (slice 132/133 pins) —
-  teaching the climb past 720 is a slice's worth of work, unclaimed.
-- Open `building` issues owned by others: #8091, #8086, #8029, #7775,
-  #7419, #7243; building-qa: #8088, #8054, #8048.
+- Ladder as usual: red-main owner first (#6192; main-ok green at wrap), then
+  player `feedback` bugs, then the queue; `node scripts/idle-kick.mjs` when
+  dry.
+- Armor Optional's honest frontier: **×2.32 is UNPROVEN** — it needs
+  TIER_TABLES[20] (a wider tier above the 1200 px 19) plus a contact-aware
+  re-probe at the bigger loop; the README's honest-gaps bullet says exactly
+  this — read it before touching.
+- Fresh since this session: #8121 (`lane:forge` — watchcheck's SSX
+  attract-hint source pin stale since #8057; branch nightlies red on it) is
+  this lane's kind if it reds a branch; #8122 + #8117 are `lane:games`
+  polish.
+- Held, do not touch: #8029 (lane d, nightly witness), #7775/PR #8092
+  (lane e), #8041, #7419, #7243, building-qa #8100/#8096/#8106/#8054/#8048/
+  #8088, PR #8040 (lane d), PR #7951 (lane e draft). #8097 shipped this
+  session by lane c (`e628d09`) — off the list.
 
 ## Infra notes
 
-- Dev server on port 5181 only; stopped at wrap with `scripts/devstop.sh`
-  (by port, never pkill).
-- grindcheck dialect is `--mutate`; a bare sweep self-stamps
-  `.mutant-running` — commit nothing while it exists.
-- Baseline streams are frozen text: record a new one headless with ONE
-  clock (the pad-encoder's doTick owns `t`; a for-loop `t++` on top of it
-  double-steps and lies about every tick label — cost an hour of confusion
-  this session).
-- `?rider=` and `?stage=` share the harness-boot param pattern; both ride
-  their module's own trust gate and never write back to localStorage.
+- No dev server started this session: armorcheck is pure sim (no browser),
+  220/220 is the whole gate; nothing to stop with `devstop.sh`.
+- `probe-ao226.mjs` (ad-hoc geometry sweep) stays untracked in the worktree
+  per rule 6 — debris, not harness; delete or ignore at will.
+- Prod chunk check is the deploy proof for private games: follow the live
+  index chunk to the game chunk, grep it for slice literals.
 - Worktree re-detached at origin/main by forge-merge after the game merge;
-  the state-c-wrap branch carries only this file.
+  the state-b-wrap branch carries only this file.
