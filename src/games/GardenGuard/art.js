@@ -230,7 +230,11 @@ export function drawCardPortrait(ctx, id, x, y, w, h, sec, sel) {
 }
 
 // posed defender, drawn around its foot point (fx, fy); ~28px tall budget.
-function drawCardPose(ctx, id, fx, fy, sec) {
+// phase/kick are optional secondary-motion inputs (#8048): phase offsets the
+// idle sway so two of the same defender don't sway in lockstep, kick (0..1)
+// is a shot recoil that lifts the squirrel's tail and lets it settle. Pure
+// functions of (sec, phase, kick) — the determinism contract holds.
+function drawCardPose(ctx, id, fx, fy, sec, phase = 0, kick = 0) {
     ctx.lineJoin = 'round'
     if (id === 'daisy') {
         // two blooms and a leaf — the gilded daisy at full height
@@ -246,9 +250,16 @@ function drawCardPose(ctx, id, fx, fy, sec) {
         bloom(fx - 6, fy - 20, 7, sec * 0.4)
         bloom(fx + 6, fy - 14, 4, -sec * 0.5)
     } else if (id === 'squirrel') {
-        // sitting up, big curled tail, hefting an acorn overhead
+        // sitting up, big curled tail, hefting an acorn overhead.
+        // #8048 secondary motion: the tail curls with a slow idle sway on its
+        // own phase; a shot kicks it up (kick 0..1) and it settles back down.
+        const sway = Math.sin(sec * 2.3 + phase) * (1.1 + kick * 2.4)
+        const lift = kick * kick * 4.5
         ctx.fillStyle = '#8a5a2c'
-        ctx.beginPath(); ctx.moveTo(fx - 5, fy - 2); ctx.quadraticCurveTo(fx - 16, fy - 6, fx - 12, fy - 18); ctx.quadraticCurveTo(fx - 8, fy - 12, fx - 5, fy - 8); ctx.closePath(); ctx.fill()
+        ctx.beginPath(); ctx.moveTo(fx - 5, fy - 2); ctx.quadraticCurveTo(fx - 16 - sway, fy - 6 - lift * 0.5, fx - 12 - sway * 1.5, fy - 18 - lift); ctx.quadraticCurveTo(fx - 8 - sway * 0.7, fy - 12 - lift * 0.4, fx - 5, fy - 8); ctx.closePath(); ctx.fill()
+        // lighter inner curl rides the same sway — the tail reads as fur, not board
+        ctx.fillStyle = '#a8703a'
+        ctx.beginPath(); ctx.moveTo(fx - 5.5, fy - 4); ctx.quadraticCurveTo(fx - 12.5 - sway * 0.8, fy - 7 - lift * 0.4, fx - 10 - sway * 1.2, fy - 15.5 - lift * 0.85); ctx.quadraticCurveTo(fx - 7.5 - sway * 0.5, fy - 11 - lift * 0.3, fx - 5.5, fy - 8.5); ctx.closePath(); ctx.fill()
         ctx.fillStyle = '#b9793f'
         ctx.beginPath(); ctx.ellipse(fx, fy - 7, 6.5, 8, 0, 0, 7); ctx.fill()
         ctx.beginPath(); ctx.arc(fx + 2, fy - 16, 5, 0, 7); ctx.fill()
@@ -539,9 +550,9 @@ export function drawPlant(ctx, p, t) {
     ctx.fillStyle = 'rgba(70,45,25,0.35)'; ctx.beginPath(); ctx.ellipse(cx, cy + 22, 26, 9, 0, 0, 7); ctx.fill()
     const sway = Math.sin((t * 2 + p.anim)) * 1.5
     // the posed critter at field scale, feet on the mound
-    const pose = (s = FIELD_SCALE, dx = 0, dy = 0, rot = 0) => {
+    const pose = (s = FIELD_SCALE, dx = 0, dy = 0, rot = 0, phase = 0, kick = 0) => {
         ctx.save(); ctx.translate(cx + dx, cy + 18 + dy); ctx.rotate(rot); ctx.scale(s, s)
-        drawCardPose(ctx, p.type, 0, 0, t)
+        drawCardPose(ctx, p.type, 0, 0, t, phase, kick)
         ctx.restore()
     }
     if (def.kind === 'bomb') {
@@ -557,7 +568,7 @@ export function drawPlant(ctx, p, t) {
         // recoil right after firing: cool resets to def.rate, so (def.rate - p.cool)
         // is time-since-shot; squash + kick the body back off the muzzle.
         const rec = Math.max(0, 1 - (def.rate - p.cool) / 0.14)
-        pose(FIELD_SCALE * (1 - rec * 0.14), sway * 0.4 - rec * 3, 0)
+        pose(FIELD_SCALE * (1 - rec * 0.14), sway * 0.4 - rec * 3, 0, 0, p.anim, rec)
         if (rec > 0.5) {
             ctx.fillStyle = def.kind === 'frost' ? 'rgba(191,240,255,0.85)' : 'rgba(255,230,168,0.9)'
             ctx.beginPath(); ctx.arc(cx + 16, cy - 8, 3 + rec * 4, 0, 7); ctx.fill()
@@ -794,7 +805,11 @@ export function drawAcornDrop(ctx, d, t) {
 // Now it is a real scarecrow (pole + cross-arms + burlap head + scarf): gold
 // glow while armed, grey and head-tilted once it has swept. ~44px tall, so a
 // newcomer can count five of them and tell the spent ones.
-function scarecrowAt(ctx, x, gy, armed, tilt = 0) {
+// #8048 secondary motion: the scarf keeps moving after the body does — a cloth
+// tail hangs and breathes in the breeze while parked (sway on `sec`), and
+// streams out behind with a fast flutter while the sweeper runs (`stream` 0..1;
+// the sweep travels right, so the tail trails left). Spent cloth hangs limp.
+function scarecrowAt(ctx, x, gy, armed, tilt = 0, sec = 0, stream = 0) {
     ctx.save()
     ctx.translate(x, gy); ctx.rotate(tilt)
     if (armed) { ctx.fillStyle = 'rgba(255,210,74,0.30)'; ctx.beginPath(); ctx.arc(0, -26, 17, 0, 7); ctx.fill() }
@@ -803,8 +818,43 @@ function scarecrowAt(ctx, x, gy, armed, tilt = 0) {
     // pole + cross-arms
     ctx.fillStyle = wood; ctx.fillRect(-1.5, -40, 3, 40)
     ctx.fillRect(-13, -31, 26, 3)
-    // scarf
-    ctx.fillStyle = armed ? '#c23b2e' : '#6a6a66'; ctx.fillRect(-5, -26, 10, 4)
+    // scarf: the neck wrap, then the cloth tail
+    const cloth = armed ? '#c23b2e' : '#6a6a66'
+    const clothShade = armed ? '#9c2b21' : '#55554f'
+    ctx.fillStyle = cloth; ctx.fillRect(-5, -26, 10, 4)
+    if (stream > 0) {
+        // running: the tail streams back against the travel and flutters fast
+        const w1 = Math.sin(sec * 15 + x * 0.21) * 2.4 * stream
+        const w2 = Math.sin(sec * 15 + 1.9 + x * 0.21) * 3.2 * stream
+        ctx.fillStyle = cloth
+        ctx.beginPath(); ctx.moveTo(-4, -25.5)
+        ctx.quadraticCurveTo(-10 - stream * 3, -25.5 + w1, -17 - stream * 6, -24.5 + w2)
+        ctx.lineTo(-16 - stream * 6, -21.5 + w2)
+        ctx.quadraticCurveTo(-9 - stream * 3, -22 + w1, -4, -22)
+        ctx.closePath(); ctx.fill()
+        ctx.fillStyle = clothShade
+        ctx.beginPath(); ctx.moveTo(-4, -23.5)
+        ctx.quadraticCurveTo(-9 - stream * 3, -23.2 + w1 * 0.8, -14.5 - stream * 5, -22.6 + w2 * 0.8)
+        ctx.lineTo(-14.5 - stream * 5, -21.5 + w2 * 0.8)
+        ctx.quadraticCurveTo(-9 - stream * 3, -22 + w1 * 0.8, -4, -22.2)
+        ctx.closePath(); ctx.fill()
+    } else {
+        // parked: a tapered tail hangs from the wrap and sways on the breeze;
+        // once spent (armed false) the cloth hangs limp and still
+        const sway = armed ? Math.sin(sec * 1.9 + x * 0.13) * 1.7 : 0
+        ctx.fillStyle = cloth
+        ctx.beginPath(); ctx.moveTo(-3.5, -22.5)
+        ctx.quadraticCurveTo(-4.5 + sway * 0.5, -17, -3 + sway, -11.5)
+        ctx.lineTo(1.5 + sway, -12)
+        ctx.quadraticCurveTo(2 + sway * 0.5, -17, 1.5, -22.5)
+        ctx.closePath(); ctx.fill()
+        ctx.fillStyle = clothShade
+        ctx.beginPath(); ctx.moveTo(-0.5, -22.5)
+        ctx.quadraticCurveTo(0 + sway * 0.6, -17, 0.5 + sway * 0.8, -12.5)
+        ctx.lineTo(1.5 + sway, -12)
+        ctx.quadraticCurveTo(2 + sway * 0.5, -17, 1.5, -22.5)
+        ctx.closePath(); ctx.fill()
+    }
     // burlap head
     ctx.fillStyle = burlap; ctx.beginPath(); ctx.arc(0, -33, 7, 0, 7); ctx.fill()
     // straw fringe
@@ -816,16 +866,16 @@ function scarecrowAt(ctx, x, gy, armed, tilt = 0) {
     ctx.restore()
 }
 
-export function drawMower(ctx, r, prog, armed) {
+export function drawMower(ctx, r, prog, armed, sec = 0) {
     const gy = rowY(r) + 20
     if (prog > 0) {
         const mx = prog
         // motion blur bar
         ctx.fillStyle = 'rgba(255,240,200,0.25)'; ctx.fillRect(HOUSE_X - 4, gy - 8, mx - (HOUSE_X - 4), 14)
-        scarecrowAt(ctx, mx, gy, true)
+        scarecrowAt(ctx, mx, gy, true, 0, sec, 1)
     }
     // parked scarecrow on the cottage line: gold while armed, grey when spent
-    scarecrowAt(ctx, HOUSE_X - 8, gy, armed !== false, armed === false ? -0.1 : 0)
+    scarecrowAt(ctx, HOUSE_X - 8, gy, armed !== false, armed === false ? -0.1 : 0, sec, 0)
 }
 
 // ------------------------------------------------------------ cursor ----
