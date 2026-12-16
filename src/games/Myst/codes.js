@@ -31,6 +31,12 @@ export function deriveCodes(seed) {
     star: shuffled([1, 2, 3, 4], rnd),
     sphere: shuffled([0, 1, 2, 3], rnd),
     wheel: shuffled([0, 1, 2, 3, 4], rnd).slice(0, 3),
+    // #7937 — the island's opening mechanism: seven marker steles stand about
+    // the shore, and this save decides which of them STAND SET (the rest lie
+    // slack). The forechamber panel asks their count, so the first puzzle of
+    // the island is this save's too — same law as the safe, the stars, the
+    // sphere and the wheel (#1005): the answer comes from the world.
+    markers: shuffled([0, 1, 2, 3, 4, 5, 6], rnd).slice(0, 3 + Math.floor(rnd() * 4)),
   }
 }
 

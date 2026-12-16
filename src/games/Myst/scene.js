@@ -91,6 +91,23 @@ export function updateWheel(root, wheel) {
   })
 }
 
+// #7937 — the shore's markers wear THIS save's standing set: the ones the
+// seed set stand upright with their carved star holding light; the rest lie
+// slack, dark. Seat the pose whenever the island changes — same law as the
+// true stars and the wheel's clue-stars.
+export function updateMarkers(root, markers) {
+  if (!root || !Array.isArray(markers)) return
+  const stand = new Set(markers)
+  root.traverse((o) => {
+    if (!o.userData || o.userData.markerStele !== true || o.userData.marker == null) return
+    const on = stand.has(o.userData.marker)
+    o.rotation.x = on ? 0 : 1.22
+    o.traverse((c) => {
+      if (c.userData && c.userData.markerGlyph != null && c.material) c.material.opacity = on ? 0.85 : 0.07
+    })
+  })
+}
+
 // The great star-wheel, assembled once and used twice (landing and terrace):
 // three concentric rings of five star-symbols, a bronze mark at the crown, and
 // a hub whose cover hides the Age's linking book until the rings align.
@@ -595,6 +612,55 @@ function gear(group, tex, r, x, y, z, speed, tag) {
   return o
 }
 
+// #7937 — the island's opening mechanism: a marker stele of the shore. It
+// stands set or lies slack by this save's codes (updateMarkers seats the
+// pose); the carved star holds a faint warm light when it stands — the pier
+// lantern's cream, the island's one warm light, small. The column carries
+// the spot so the raycast can reach it.
+function markerStele(group, view, x, z, i, spotId, face = 0) {
+  const g = new THREE.Group()
+  mesh(new THREE.BoxGeometry(0.8, 0.24, 0.8), mat(TX.rock), 0, 0.12, 0, g)
+  const col = mesh(new THREE.CylinderGeometry(0.19, 0.27, 1.7, 6), mat(TX.stoneD), 0, 1.1, 0, g)
+  col.userData.spot = spotId
+  mesh(new THREE.BoxGeometry(0.5, 0.16, 0.42), mat(TX.rock), 0, 2.02, 0, g)
+  const glyph = mesh(starGeometry(4), new THREE.MeshBasicMaterial({ color: 0xe8c37a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }), 0, 1.32, 0.24, g)
+  glyph.scale.setScalar(0.38)
+  glyph.userData.markerGlyph = i
+  glyph.userData.noPick = true
+  g.position.set(x, groundHeight(x, z, view), z)
+  g.rotation.y = face
+  g.userData.marker = i
+  g.userData.markerStele = true
+  group.add(g)
+  return g
+}
+
+// #7937 — the dock forechamber: a small stone chamber at the pier's head,
+// its panel asking the shore's count. Built opening-facing +z and turned to
+// face the dock camera; the slab carries the spot, and the seam behind it
+// holds a warm light once the count is kept (mech 'markerPanel', driven
+// live from state in index.jsx).
+function forechamber(group, view, x, z) {
+  const g = new THREE.Group()
+  mesh(new THREE.BoxGeometry(2.7, 0.2, 2.1), mat(TX.stoneD), 0, 0.1, 0, g)
+  mesh(new THREE.BoxGeometry(2.7, 2.8, 0.35), mat(TX.rock), 0, 1.5, -0.85, g)
+  mesh(new THREE.BoxGeometry(0.35, 2.8, 1.9), mat(TX.rock), -1.18, 1.5, 0.1, g)
+  mesh(new THREE.BoxGeometry(0.35, 2.8, 1.9), mat(TX.rock), 1.18, 1.5, 0.1, g)
+  mesh(new THREE.BoxGeometry(3.1, 0.32, 2.4), mat(TX.stoneD), 0, 3.0, 0, g)
+  const slab = mesh(new THREE.BoxGeometry(1.3, 1.5, 0.16), mat(TX.stoneD), 0, 1.42, -0.6, g)
+  slab.userData.spot = 'forePanel'
+  const seam = mesh(new THREE.BoxGeometry(1.44, 1.64, 0.05), new THREE.MeshBasicMaterial({ color: 0xe8c37a, transparent: true, opacity: 0, depthWrite: false }), 0, 1.42, -0.68, g)
+  seam.userData.mech = 'markerPanel'
+  seam.userData.noPick = true
+  mesh(new THREE.CircleGeometry(0.2, 16), new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.9 }), 0, 1.62, -0.51, g)
+  mesh(new THREE.BoxGeometry(0.07, 0.34, 0.07), mat(TX.iron, { metalness: 0.5 }), 0.4, 1.05, -0.5, g)
+  for (let r = 0; r < 3; r++) mesh(new THREE.BoxGeometry(0.9 - r * 0.18, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0x2a2a33, roughness: 1 }), 0, 2.0 - r * 0.12, -0.51, g)
+  g.position.set(x, groundHeight(x, z, view), z)
+  g.rotation.y = Math.PI
+  group.add(g)
+  return g
+}
+
 const BUILDERS = {
   dock(g) {
     terrainField(g, TX.rock, 'dock')
@@ -607,6 +673,12 @@ const BUILDERS = {
     barrel(g, -1.2, 1.79, 31.6, 0.4); crate(g, 1.15, 1.69, 32.4, 0.9, 0.3)
     lantern(g, 1.55, 1.39, 30.4)
     tuft(g, -2.4, groundHeight(-2.4, 37.6, 'dock') + 0.06, 37.6, 1.1); tuft(g, 5.2, groundHeight(5.2, 38.2, 'dock') + 0.06, 38.2, 0.9)
+    // #7937 — the island's opening mechanism: the forechamber at the pier's
+    // head asks the shore's count; two of the seven markers stand among
+    // the rocks it counts.
+    forechamber(g, 'dock', 3.6, 33.4)
+    markerStele(g, 'dock', -3.0, 32.6, 0, 'marker0', Math.PI)
+    markerStele(g, 'dock', 6.8, 36.6, 1, 'marker1', Math.PI)
     isleGullBirds(g, 'dock', [0, 1.5, 42]) // #838 item 16 — the bay wheels ahead of the pier
     pierWashDisks(g) // and the swell laps up the six pilings
     // QA art pass (#5056) — the bay mirrors what stands over it: the island's
@@ -628,6 +700,9 @@ const BUILDERS = {
     boulder(g, TX.rock, -5.2, 13.6, 8, 0.9, 0.5); boulder(g, TX.moss, 5.6, 12.6, 7, 0.7, 1.2)
     tuft(g, -4.4, 14.6, 10, 1.3); tuft(g, 4.8, 13.6, 9, 1.1); tuft(g, 1.8, groundHeight(1.8, 17.4, 'cliffPath') + 0.06, 17.4, 0.8)
     mesh(new THREE.CylinderGeometry(0.28, 0.32, 2.6, 7), mat(TX.wood), -5.8, 14.8, 12, g).rotation.z = 1.35
+    // #7937 — two more markers stand about the cut.
+    markerStele(g, 'cliffPath', -3.4, 14.6, 2, 'marker2', 0)
+    markerStele(g, 'cliffPath', 3.8, 15.8, 3, 'marker3', 0)
     isleGullBirds(g, 'cliffPath', [-10, 0.5, 4]) // #838 item 16 — the ring over the water below the cut
   },
   beach(g) {
@@ -642,6 +717,11 @@ const BUILDERS = {
     barrel(g, -12.2, 0.4, 26.2, 0.7); crate(g, -15.6, 0.3, 27, 0.9, 0.5); barrel(g, -16.4, 0.4, 24.6, 1.1)
     tuft(g, -12.5, groundHeight(-12.5, 28.4, 'beach') + 0.06, 28.4, 1.2); tuft(g, -17, groundHeight(-17, 28.6, 'beach') + 0.06, 28.6, 1)
     boulder(g, TX.rock, -9.5, 0.7, 27.5, 0.8, 0.7)
+    // #7937 — and three on the beach itself: by the boat, at the waterline,
+    // at the crag's foot.
+    markerStele(g, 'beach', -10.8, 23.0, 4, 'marker4', Math.PI)
+    markerStele(g, 'beach', -16.8, 27.6, 5, 'marker5', Math.PI)
+    markerStele(g, 'beach', -18.8, 26.8, 6, 'marker6', Math.PI)
     isleGullBirds(g, 'beach', [-6, 0.5, 26]) // #838 item 16 — the bay over the rotted boat's water
   },
   landing(g) {

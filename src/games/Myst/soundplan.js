@@ -358,6 +358,12 @@ export function plan(ev) {
     case 'splash': P.push({ type: 'noise', dur: 0.9, vol: 0.16 }, { type: 'fnoise', dur: 0.7, vol: 0.12, freq: 400 }, { type: 'sweep', f0: 300, f1: 80, dur: 0.8, wave: 'sine', vol: 0.06 }); break
     case 'endSurface': [294, 370, 440, 587].forEach((f, i) => P.push({ type: 'tone', f, dur: 0.9, wave: 'sine', vol: 0.08, delay: i * 0.3 })); P.push({ type: 'fnoise', dur: 1.6, vol: 0.05, freq: 700 }); break
     case 'soundbook': P.push({ type: 'fnoise', dur: 0.22, vol: 0.09, freq: 1300 }, { type: 'tone', f: 330, dur: 0.18, wave: 'sine', vol: 0.05, delay: 0.06 }, { type: 'tone', f: 440, dur: 0.18, wave: 'sine', vol: 0.04, delay: 0.18 }); break
+    // #7937 — Atrus's first message: his word arriving whole — a warm rising
+    // figure over a long shimmer. The island's first voice, written not
+    // spoken: the 1993 original carries no voice acting, and this is the
+    // game's established voice for Atrus (the notes and captions in his
+    // careful hand). Distinct from the endGood fanfare he saves for the end.
+    case 'atrusFirst': [330, 415, 494, 659].forEach((f, i) => P.push({ type: 'tone', f, dur: 0.6, wave: 'sine', vol: 0.08, delay: i * 0.22 })); P.push({ type: 'fnoise', dur: 1.4, vol: 0.04, freq: 800, delay: 0.3 }); break
     default: break
   }
   return P
