@@ -20,7 +20,9 @@ currency is **acorns**, defenders are critters, every sprite is drawn in code.
 - `art.js` — procedural look: gradient dusk sky, cottage + scarecrow-mowers
   (a real scarecrow per lane: gold glow while armed, grey and head-tilted once
   spent — #1832), checkerboard lawn with grain, the wooden card tray + acorn
-  purse (inset right of the site's top-left chrome — #1832), **framed portrait
+  purse (inset right of the site's top-left chrome — #1832; the purse acorn is
+  a nut, not a pot — domed scale cap, stem nub, fiber-grained body, #8048
+  gap 4), **framed portrait
   plates on the cards** (#2328: each defender posed at card scale on a soil
   mound under its own dusk hue — treeline, low sun, drifting cloud — inside a
   beveled, riveted frame that gilds when selected; breathing on the sim clock,
