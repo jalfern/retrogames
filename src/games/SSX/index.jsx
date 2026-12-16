@@ -16,7 +16,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel } from './sim.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -46,6 +46,14 @@ const SSXGame = () => {
     const [warmUi, setWarmUi] = useState(null) // #8002 item 5 WARMUP COMPLETE card — the practice-line beat
     const warmUiRef = useRef(false) // the card fires once per warmup ride
     const warmupDoneRef = useRef(false) // #8002 item 5: the session's warmup is earned — later rides go straight to the line
+    // #8002 item 4: the character select — the picked rider card rides every
+    // start of the session; the attract's keys/taps open the select first.
+    const [selIdx, setSelIdx] = useState(0)
+    const selIdxRef = useRef(0)
+    const riderSelRef = useRef(0)
+    const pendingModeRef = useRef('race')
+    const startPlayRef = useRef(null)
+    const confirmSelRef = useRef(null)
     const [trickHeld, setTrickHeld] = useState(() => new Set())
     const [watching, setWatching] = useState(false) // #1624 WATCH: the prover rides
     const watchingRef = useRef(false)
@@ -1247,7 +1255,8 @@ const SSXGame = () => {
             // book is earned once per session; online seats keep the lobby's
             // flow (a warmup there would desync the field's clock).
             if (mode === 'race' && !warmupDoneRef.current && !net.active) mode = 'warmup'
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0)
+            // #8002 item 4: the picked rider card rides into the game.
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current)
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
@@ -1265,6 +1274,13 @@ const SSXGame = () => {
             tiltReset()
             setMode('play')
             audioController.playSweep(220, 660, 0.3, 'square', 0.07)
+        }
+        startPlayRef.current = startPlay
+        // #8002 item 4: the select screen's confirm — bridges the JSX cards
+        // (tap = browse + ride) to the effect's startPlay.
+        confirmSelRef.current = () => {
+            riderSelRef.current = selIdxRef.current
+            startPlay(pendingModeRef.current)
         }
 
         let dragId = null
@@ -1301,7 +1317,21 @@ const SSXGame = () => {
                     if (net.role === 'host' && (e.code === 'Space' || e.code === 'Enter')) netHostStart()
                     return
                 }
-                startPlay(e.code === 'Digit2' ? 'showoff' : e.code === 'Digit3' ? 'freeride' : 'race')
+                // #8002 item 4: every start rides through the character select
+                // first — the original opened on a rider pick, not straight
+                // onto the hill. Digit2/3 still choose the mode; the pick
+                // happens on the select screen.
+                pendingModeRef.current = e.code === 'Digit2' ? 'showoff' : e.code === 'Digit3' ? 'freeride' : 'race'
+                selIdxRef.current = riderSelRef.current
+                setSelIdx(riderSelRef.current)
+                setMode('select')
+                return
+            }
+            if (sc === 'select') {
+                if (e.code === 'Escape') { setMode('attract'); return }
+                if (e.code === 'ArrowLeft') { selIdxRef.current = (selIdxRef.current + ROSTER.length - 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
+                if (e.code === 'ArrowRight') { selIdxRef.current = (selIdxRef.current + 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
+                if (e.code === 'Space' || e.code === 'Enter') { confirmSelRef.current?.(); return }
                 return
             }
             if (sc === 'over') {
@@ -1328,7 +1358,12 @@ const SSXGame = () => {
             const sc = screenRef.current
             if (sc === 'attract') {
                 if (net.active) { if (net.role === 'host') netHostStart(); return }
-                startPlay('race'); return
+                // #8002 item 4: tap-to-start opens the character select.
+                pendingModeRef.current = 'race'
+                selIdxRef.current = riderSelRef.current
+                setSelIdx(riderSelRef.current)
+                setMode('select')
+                return
             }
             if (sc === 'over' && performance.now() - overAt > 900) setMode('attract')
         }
@@ -1870,6 +1905,48 @@ const SSXGame = () => {
                         ))}
                     </div>
                     <span className="block mt-2 text-xs text-cyan-200/50 tracking-widest">Y — WATCH THE PROVEN ROUTE</span>
+                </div>
+            )}
+
+            {screen === 'select' && (
+                /* #8002 item 4 — the character select. The original opened on a
+                   rider pick: six riders, three classes, each with its own
+                   statistics. The cards reuse the HUD tile language (black
+                   glass, cyan border, mono type) and the stat bars read the
+                   roster's real multipliers. Desktop browses with ← → and
+                   rides with Space/Enter (Esc backs out); a phone taps a card
+                   once — tap IS browse + ride. The picked card rides every
+                   start of the session; seat 0's neutral all-rounder is the
+                   default, so the unpicked flow is untouched. */
+                <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 flex flex-col items-center justify-center gap-2 px-3 font-mono">
+                    <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
+                    <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
+                    <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
+                    <div className="flex gap-2 flex-wrap justify-center max-w-2xl mt-1">
+                        {ROSTER.map((r, i) => (
+                            <button key={r.name} type="button" data-rider={r.name}
+                                onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); confirmSelRef.current?.() }}
+                                className={`pointer-events-auto w-24 rounded border px-2 py-1.5 text-left transition-colors ${i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
+                                style={{ boxShadow: i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: `#${RIDER_COLORS[i].toString(16).padStart(6, '0')}` }} />
+                                    <span className={`text-[11px] font-bold tracking-wider ${i === selIdx ? 'text-yellow-200' : 'text-cyan-100'}`}>{r.name}</span>
+                                </div>
+                                <div className="text-[8px] tracking-[0.18em] text-cyan-200/60 mt-0.5">{r.klass}</div>
+                                {[['top', 'SPD'], ['spin', 'SPN'], ['tuck', 'TCK']].map(([k, lab]) => (
+                                    <div key={k} className="flex items-center gap-1 mt-0.5">
+                                        <span className="text-[7px] tracking-widest text-cyan-200/60 w-7 shrink-0">{lab}</span>
+                                        <span className="h-1 flex-1 rounded bg-black/60 overflow-hidden">
+                                            <span className="block h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: `${Math.max(6, Math.min(100, ((r.stats[k] - 0.94) / 0.14) * 100))}%` }} />
+                                        </span>
+                                    </div>
+                                ))}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
+                        ← → BROWSE · SPACE RIDE · ESC BACK{pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}
+                    </div>
                 </div>
             )}
 
