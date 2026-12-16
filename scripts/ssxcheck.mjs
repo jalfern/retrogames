@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER } from '../src/games/SSX/sim.js'
+import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -1783,6 +1784,64 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     const SIM_SRC = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'SSX', 'sim.js'), 'utf8')
     ok('stats: the pace law carries the top multiplier', SIM_SRC.includes('r.isP ? (st ? st.top : 1) : PACE'))
     ok('stats: the flip ledger carries the spin multiplier', SIM_SRC.includes('CFG.flipRate * (st ? st.spin : 1) * dt'))
+}
+
+// ---- #8002 item 4 stage 2: the unlock ladder — earned riders, pure laws ----
+{
+    // the table's half: three starters (one per class), three earned (one per
+    // class), every earned seat named by its gate and covered by a law
+    ok('unlock: three starters, one per class',
+        STARTERS.length === 3 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
+            STARTERS.filter((i) => ROSTER[i].klass === c).length === 1))
+    const earned = ROSTER.map((r, i) => (r.earn ? i : -1)).filter((i) => i >= 0)
+    ok('unlock: three earned, one per class, every earned seat carries its gate word',
+        earned.length === 3 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
+            earned.filter((i) => ROSTER[i].klass === c).length === 1) &&
+        earned.every((i) => typeof ROSTER[i].earn === 'string' && ROSTER[i].earn.length > 0))
+    ok('unlock: every earned seat has exactly one law and every law names an earned seat',
+        LAWS.length === earned.length && earned.every((i) => LAWS.filter((l) => l.rider === i).length === 1) &&
+        LAWS.every((l) => earned.includes(l.rider)))
+
+    // the laws themselves, read off the run's book exactly as the sim ends it
+    ok('law: the mountain win opens MAC — and the podium it stands on',
+        JSON.stringify(qualifies({ mode: 'race', end: 'win', place: 1 })) === JSON.stringify([1, 5]))
+    ok('law: a circuit podium opens KAELI without the win',
+        JSON.stringify(qualifies({ mode: 'race', end: 'lose', place: 2 })) === JSON.stringify([5]) &&
+        JSON.stringify(qualifies({ mode: 'race', end: 'lose', place: 3 })) === JSON.stringify([5]))
+    ok('law: P4 and below open nothing',
+        qualifies({ mode: 'race', end: 'lose', place: 4 }).length === 0 &&
+        qualifies({ mode: 'race', end: 'lose', place: 0 }).length === 0)
+    ok('law: clearing the house opens SIG',
+        JSON.stringify(qualifies({ mode: 'showoff', end: 'win', place: 0 })) === JSON.stringify([3]))
+    ok('law: the clock keeps it — nothing opens',
+        qualifies({ mode: 'showoff', end: 'time', place: 0 }).length === 0)
+    ok('law: warmup and freeride bank nothing, so they open no gate',
+        qualifies({ mode: 'warmup', end: 'warm', place: 0 }).length === 0 &&
+        qualifies({ mode: 'freeride', end: 'done', place: 0 }).length === 0)
+
+    // persistence: a fresh device rides the starters; the saved book comes
+    // back, drops junk seats, and never loses a starter
+    ok('persist: a fresh device rides the starters',
+        JSON.stringify(loadUnlocks()) === JSON.stringify(STARTERS))
+    const stub = {
+        store: {},
+        getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null },
+        setItem(k, v) { this.store[k] = String(v) },
+    }
+    globalThis.localStorage = stub
+    try {
+        saveUnlocks([4, 1, 0, 2])
+        ok('persist: the book round-trips, sorted', stub.store[UNLOCK_KEY] === JSON.stringify([0, 1, 2, 4]))
+        ok('persist: the saved book comes back', JSON.stringify(loadUnlocks()) === JSON.stringify([0, 1, 2, 4]))
+        stub.store[UNLOCK_KEY] = '[99, "x", 3]'
+        ok('persist: junk seats drop, starters never leave',
+            JSON.stringify(loadUnlocks()) === JSON.stringify([0, 2, 3, 4]))
+        stub.store[UNLOCK_KEY] = '{not json'
+        ok('persist: a corrupted book falls back to the starters',
+            JSON.stringify(loadUnlocks()) === JSON.stringify(STARTERS))
+    } finally {
+        delete globalThis.localStorage
+    }
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
