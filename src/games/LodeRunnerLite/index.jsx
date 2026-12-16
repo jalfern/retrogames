@@ -424,10 +424,12 @@ const LodeRunnerLiteGame = () => {
             if (!prev || prev.x !== e.x || prev.y !== e.y) movedT.set(e, { x: e.x, y: e.y, t: now })
         }
 
-        const drawEnt = (c, set, e, now, alpha = 1) => {
+        const drawEnt = (c, set, e, now, alpha = 1, pose = null) => {
             c.save()
             if (alpha < 1) c.globalAlpha = alpha
-            const img = frameOf(set, e, now)
+            // #8197: a pose override paints a named frame over the action
+            // frame — the death beat uses it for the die frames (bar 2).
+            const img = pose ? set[pose] : frameOf(set, e, now)
             // #2004: a lip-clinging body hangs INTO the pit — sink the sprite
             // so hands grip the lip line and legs paint inside the hole below.
             let dy = e.onLip && e.mode === 'stand' ? Math.round(CH * 0.45) : 0
@@ -540,7 +542,7 @@ const LodeRunnerLiteGame = () => {
                 if (now - doomed.t0 >= 650) doomed = null
                 else if ((now - doomed.t0) % 130 < 75) {
                     ctx.globalAlpha = 0.85
-                    drawEnt(ctx, art.runner, { x: doomed.x, y: doomed.y, mode: 'stand', face: 1 }, now)
+                    drawEnt(ctx, art.runner, { x: doomed.x, y: doomed.y, mode: 'stand', face: 1 }, now, 1, 'dieB')
                     ctx.globalAlpha = 1
                 }
             }
@@ -578,7 +580,10 @@ const LodeRunnerLiteGame = () => {
             }
             if (g.player.alive && !g.end) {
                 trackMove(g.player, now)
-                drawEnt(ctx, art.runner, g.player, now)
+                // #8197 bar 2: the death beat paints the crumple, then the flat
+                // body, under the card — death animates instead of freezing.
+                drawEnt(ctx, art.runner, g.player, now, 1,
+                    deathBeat ? (now - deathBeat.t0 < DEATH_BEAT_MS / 2 ? 'dieA' : 'dieB') : null)
             }
             ctx.restore()   // end the world layer — everything above shook, the card does not
             // DEATH CARD (#2067): the frozen scene dips under the vault's navy
