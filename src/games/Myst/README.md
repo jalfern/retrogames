@@ -265,6 +265,18 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   own pitch (`stone:0..5` events); a wrong stone is a detuned saw buzz. The
   sounding field (`selSound`) also drones a low approach hum (`hum`, `amb:'stones'`)
   so the rock feels alive before you touch it.
+- Marker switches (#7937) — the island's opening mechanism. `codes.js` stamps
+  3–6 of the seven standing spots per save (`codes.markers`); `nodes.js` places
+  seven stele spots (dock×2, cliff path×2, beach×3) and the forechamber panel
+  at the pier head; `scene.js` (`markerStele`/`forechamber`, exported
+  `updateMarkers`) lights the standing ones and warms the panel seam once
+  solved. Examining a stele is pure message — no flags — so off-route play
+  never breaks a watchResume junction. The count commits only on the
+  setter-lever's throw (`markersSet`): a wrong count is refused, so the panel
+  cannot be brute-forced one dial-click at a time. The true count earns
+  `markerSolved` and Atrus's first message (the `atrusFirst` motif in
+  `soundplan.js`); `solveScript` opens with the shore-walk beat, so
+  WATCH/attract/harness ride it, and `markerDial` is a watchResume KEYS entry.
 - One driver: the RAF loop owns the clock (`FIXED_DT 1000/60`, catch-up cap).
 
 ## Verify
@@ -340,11 +352,18 @@ mirroring clouds or seating land — each turns the suite red.
   Mechanical's grounds no longer their skies' own colors — proven to fail by
   hand (Selenitic's ground collapsed onto Mechanical's turned it red, 1040/1).
   The look page above rides the same PR (ART.md rule 1 — MYST had none).
-- **OPEN — the island's opening mechanism is gone: the marker switches.** In
-  1993 the island opens by counting the marker switches set around the shore and
-  entering the count on the dock forechamber's panel, which earns Atrus's first
-  message; ours has no marker switches and no panel, so the island's first
-  puzzle and Atrus's first voice never arrive.
+- **CLOSED by #7937** — the island's opening mechanism is back: the marker
+  switches. In 1993 the island opens by counting the marker switches set around
+  the shore and entering the count on the dock forechamber's panel, which earns
+  Atrus's first message. Now: seven steles stand about the dock, cliff path and
+  beach; each save's seed stamps 3–6 of them standing (lit), and examining a
+  stele tells you whether it stands or lies slack in the shingle. The
+  forechamber panel at the pier's head asks the count; the setter-lever's throw
+  commits only the count you set — a wrong count is refused, so the panel can't
+  be brute-forced. The true count earns Atrus's first message, and the proven
+  route opens with the shore-walk beat. The 1993 game has no voice acting, so
+  the message arrives as written words read aloud — a letter, not a voice.
+  Proven by 23 mystcheck pins (1073/0) and a browser shot of the panel.
 - **OPEN — structures read as undecorated primitives.** Mechanical's gear rings
   hang in the sky with no shaft, axle or frame under them; Stoneship's hull is
   one flat grey slab from the pier; the island's buildings are windowless boxes

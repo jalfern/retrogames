@@ -2967,5 +2967,83 @@ console.log('MYST — the palette keeps its families apart (#7885: ground leaves
   ok(dist(mid(PAL.mechG), mid(PAL.mech)) > 10, '#7885 Mechanical\'s ground is no longer its sky\'s own amber')
 }
 
+// #7937 — the island's opening mechanism: the marker switches. Seven steles
+// stand about the shore views; each save's seed stamps which of them hold
+// light; the forechamber panel asks the count and the setter-lever's throw
+// commits it — Atrus's first message, then the proven route as it was.
+console.log('MYST — the marker switches (#7937)')
+{
+  // codes: the standing set is a seeded slice of 3–6 of the seven spots
+  const MSEEDS = [1, 7, 13, 42, 101, 5150, 90210, 8080, 31337, 777]
+  const sets = MSEEDS.map((seed) => deriveCodes(seed).markers)
+  ok(sets.every((m) => Array.isArray(m) && m.length >= 3 && m.length <= 6 && new Set(m).size === m.length && m.every((v) => v >= 0 && v <= 6)), '#7937 every save stamps 3–6 distinct markers of the seven')
+  ok(new Set(sets.map((m) => m.join(','))).size === MSEEDS.length, '#7937 ten saves stamp ten different counts — the mechanism is per-save, not fixed')
+  const union = [...new Set(sets.flat())].sort((a, b) => a - b)
+  ok(union.length === 7 && union.every((v, i) => v === i), '#7937 across the seeds, every one of the seven steles stands somewhere')
+
+  // nodes: seven stele spots + the forechamber panel, distributed over the shore
+  const steles = []
+  for (const [id, n] of Object.entries(NODES)) for (const s of n.spots) if (s.act === 'markerStele') steles.push([id, s])
+  ok(steles.length === 7, '#7937 seven stele spots stand across the island')
+  ok(new Set(steles.map(([, s]) => s.marker)).size === 7 && steles.every(([, s]) => s.marker >= 0 && s.marker <= 6), '#7937 the seven marker indices are distinct and in range')
+  const byView = {}
+  for (const [id, s] of steles) (byView[id] = byView[id] || []).push(s.marker)
+  ok(byView.dock && byView.dock.length === 2 && byView.cliffPath && byView.cliffPath.length === 2 && byView.beach && byView.beach.length === 3, '#7937 the steles stand dock×2, cliff path×2, beach×3')
+  ok(!!NODES.dock.spots.find((s) => s.act === 'forePanel'), '#7937 the dock carries the forechamber count panel')
+
+  // examining a stele is pure message: standing vs slack, and no flags
+  const s42 = freshState(42) // seed 42: marker0 stands, marker1 lies slack
+  const r0 = dispatch(s42, { t: 'click', id: 'marker0' })
+  ok(/standing set against the dusk/.test(r0.state.message) && r0.events.includes('look'), '#7937 a standing marker holds its light')
+  const r1 = dispatch(r0.state, { t: 'click', id: 'marker1' })
+  ok(/half-swallowed by the sand/.test(r1.state.message), '#7937 a felled marker lies dark in the shingle')
+  ok(Object.keys(r1.state.flags).length === 0 && Object.keys(r1.state.pages).length === 0, '#7937 examining the shore sets no flags — the count lives in the save, not in what you touched')
+
+  // the panel asks its question; a wrong count is refused by the throw
+  const s7 = freshState(7) // seed 7: markers [2,0,6,4,5,1] — six stand
+  const c7 = deriveCodes(7)
+  let p = dispatch(s7, { t: 'click', id: 'forePanel' }).state
+  ok(p.panelOpen === 'markers' && /how many markers stand/i.test(p.message), '#7937 the forechamber panel asks the shore\u2019s count')
+  p = dispatch(p, { t: 'dial', pad: 'markers', i: 0, v: (c7.markers.length + 1) % 10 }).state
+  const refused = dispatch(p, { t: 'markersSet' })
+  ok(!refused.state.flags.markerSolved && refused.events.includes('blocked') && /stays dark/.test(refused.state.message), '#7937 a wrong count is refused — the lever throws, the panel stays dark')
+  ok(dispatch(s7, { t: 'dial', pad: 'markers', i: 0 }).state.markerDial === 1, '#7937 the dial clicks up')
+  ok(dispatch(s7, { t: 'dial', pad: 'markers', i: 0, v: 12 }).state.markerDial === 2, '#7937 the dial wraps at ten')
+  ok(dispatch(s7, { t: 'dial', pad: 'markers', i: 0, v: -1 }).state.markerDial === 9, '#7937 the dial wraps backwards too')
+
+  // the true count earns Atrus's first message
+  p = dispatch(s7, { t: 'dial', pad: 'markers', i: 0, v: c7.markers.length }).state
+  const solved = dispatch(p, { t: 'markersSet' })
+  ok(!!solved.state.flags.markerSolved && solved.state.panelOpen === null, '#7937 the true count earns the flag and closes the panel')
+  ok(solved.events.includes('atrusFirst'), '#7937 the solve sings atrusFirst')
+  ok(/I am Atrus/.test(solved.state.message), '#7937 Atrus\u2019s first message arrives whole')
+  const again = dispatch(solved.state, { t: 'markersSet' })
+  ok(!again.events.includes('atrusFirst') && again.events.includes('look'), '#7937 the count is kept once — re-throwing only looks')
+  ok(dispatch(solved.state, { t: 'click', id: 'forePanel' }).state.panelOpen === null, '#7937 the finished panel no longer opens')
+
+  // the soundplan motif for the message
+  const motif = plan('atrusFirst')
+  ok(Array.isArray(motif) && motif.length >= 5 && motif.some((c) => c.type === 'tone' && c.f === 330) && motif.some((c) => c.type === 'fnoise'), '#7937 atrusFirst plans a rising four-tone call over sea-noise')
+
+  // the proven route opens with the shore-walk beat, and watchResume keys the dial
+  const full = solveScript(c7)
+  const beat = [
+    { t: 'click', id: 'marker0' }, { t: 'click', id: 'marker1' },
+    { t: 'move', id: 'dockBeach' },
+    { t: 'click', id: 'marker2' }, { t: 'click', id: 'marker3' },
+    { t: 'move', id: 'toBoat' },
+    { t: 'click', id: 'marker4' }, { t: 'click', id: 'marker5' }, { t: 'click', id: 'marker6' },
+    { t: 'move', id: 'backPath' }, { t: 'move', id: 'backDock' },
+    { t: 'click', id: 'forePanel' },
+    { t: 'dial', pad: 'markers', i: 0, v: c7.markers.length },
+    { t: 'markersSet' },
+  ]
+  ok(JSON.stringify(full.slice(0, 14)) === JSON.stringify(beat), '#7937 the proven route opens with the shore-walk beat')
+  let w = freshState(7)
+  for (let i = 0; i < 13; i++) w = dispatch(w, full[i]).state // through the dial, before the throw
+  const rw = watchResume(w)
+  ok(rw && rw.suffix.length === full.length - 13, '#7937 watchResume keys the dial — the junction resumes before the lever throw')
+}
+
 console.log(`\n${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
