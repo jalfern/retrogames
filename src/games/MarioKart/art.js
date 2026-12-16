@@ -46,6 +46,15 @@ export const SNES = {
     // the low barrier ring
     barrier:   '#3a3a46',
     barrierTop:'#c8c8d2',
+    // the far ridge band — the horizon mass strata ramp (#8149): lit rim on
+    // the silhouette, four beds stepping down, dark base where the mass
+    // meets the haze band. Era browns, same hue family as the old two-tone.
+    mtnRim:    '#b88870',
+    mtnA:      '#a87868',
+    mtnB:      '#906050',
+    mtnC:      '#7c5444',
+    mtnD:      '#684438',
+    mtnBase:   '#503428',
     // trackside trees
     trunk:     '#784818',
     leaf:      '#186810',

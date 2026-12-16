@@ -9,7 +9,7 @@ import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { TRACK, SCENERY, TX, TY } from './track.js'
-import { buildGround, buildSky, buildSprites, KART, pack } from './art.js'
+import { buildGround, buildSky, buildSprites, KART, pack, SNES } from './art.js'
 import { steerPedals, smoothSteer, STEER_PIPELINE } from '../../utils/padState'
 import { rumble } from '../../components/gamepadMap'
 import { currentPad } from '../../utils/onePad'
@@ -37,6 +37,12 @@ const PORT_W = 256
 // portrait down to 0.44 aspect; object-contain below letterboxes beyond that.
 const PORT_H_MAX = 576
 const ROAD_ROWS = 122   // horizon -> bottom of the playfield (camera framing)
+
+// the horizon mass strata ramp (#8149), packed once: the raster picks these
+// by depth instead of packing two flat tones per pixel
+const MTN_RIM = pack(SNES.mtnRim); const MTN_A = pack(SNES.mtnA)
+const MTN_B = pack(SNES.mtnB); const MTN_C = pack(SNES.mtnC)
+const MTN_D = pack(SNES.mtnD); const MTN_BASE = pack(SNES.mtnBase)
 const HUD_ROWS = 24     // instrument strip along the bottom
 const CAM_H = 55
 const PP = 520
@@ -260,7 +266,18 @@ export default function MarioKart() {
                     if (sh > 0.5 && y >= HORIZON - sh) { px[o++] = standPixel(wx, y - (HORIZON - sh)); continue }
                     const mh = sky.mtn[wx]
                     if (y > HORIZON - mh) {
-                        px[o++] = y > HORIZON - mh + 5 ? pack('#a87868') : pack('#906050')
+                        // strata beds with a per-column ripple (#8149): the
+                        // mass was two flat tones filling a third of the
+                        // frame; the beds step down the SNES brown ramp and
+                        // the ripple keeps them from reading as ruled lines.
+                        const d = y - (HORIZON - mh)
+                        const rp = (Math.imul((wx + 1) >> 2, 2654435761) >>> 29) & 3
+                        px[o++] = d < 2 ? MTN_RIM
+                            : d > mh - 3 ? MTN_BASE
+                            : d < 5 + rp ? MTN_A
+                            : d < 12 + (rp & 1) ? MTN_B
+                            : d < 26 + rp ? MTN_C
+                            : MTN_D
                         continue
                     }
                     if (y < 60 && sky.cloud[((y * 256) + ((x + cA) & 255)) | 0]) { px[o++] = 0xfff8f8f8; continue }
