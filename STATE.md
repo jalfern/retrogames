@@ -43,6 +43,14 @@ merge cleanup; issue auto-closed by `Closes #7937`, labels corrected to
 - #7937 correction comment: stele distribution is dock×2 + forechamber,
   cliff×2, beach×3 (the first checkpoint note miscounted the dock).
 
+## Folded from mid-session wraps
+
+- Lane d (#7942): COMET DRIFT HD's off-road drift lesson ships.
+- Lane a (#7946): WHIP & CANDLE's cross ships, live-verified; **#7904 stays
+  open** — stage 3 (the stopwatch) needs its design answer before building,
+  do not invent the law. Lane a's next swing; no open questions at either
+  wrap.
+
 ## Open questions
 
 None — no `waiting-jon` issues open at wrap; nothing folded from lane e's
