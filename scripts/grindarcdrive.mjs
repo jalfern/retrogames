@@ -274,11 +274,24 @@ const hold86 = () => page.evaluate((p) => window.__grindTest.teleport({ x: p.x, 
     // neutral-white per sample would measure the handover instant, not the law.
     const oneBreath = S71.every((s) => s.g.filter((g) => g < 0.95).length <= 1)
     const seenK = new Set(S71.map((s) => s.sp.nx).filter(Boolean))
+    const cad71d = cadMid(S71)
     const dip71 = ['S', 'K', 'A', 'T', 'E'].filter((k) => seenK.has(k)).map((k) => {
-        const gs = S71.filter((s) => s.sp.nx === k).map((s) => s.g['SKATE'.indexOf(k)])
-        return { k, lo: Math.min(...gs), hi: Math.max(...gs), n: gs.length }
+        const rows = S71.filter((s) => s.sp.nx === k)
+        const gs = rows.map((s) => s.g['SKATE'.indexOf(k)])
+        return { k, lo: Math.min(...gs), hi: Math.max(...gs), n: gs.length, span: rows[rows.length - 1].rt - rows[0].rt }
     })
-    const dipOK = dip71.filter((d) => d.n >= minN86(6, cadMid(S71))).every((d) => d.lo < 0.85 && d.hi > 0.92)
+    // #8041: the breath is a 1.257 s heartbeat (pulse71 = 0.5 + 0.5·sin(5t);
+    // the hook quantizes g to 2 decimals), so a dip/recover window only binds
+    // when the observation is RESOLVABLE — median cadence ≤ 300 ms AND ≥ the
+    // shrunk sample floor AND a span of ≥ one full period (1500 ms) so both
+    // the dip and the recover fall inside the letter's own window (the
+    // slice-86 pattern). A letter observed shorter than that measures the
+    // sampling grid, not the law. Once bound, recovery reads ≥ 0.92, not
+    // > 0.92: the hook's 2-decimal rounding means a strict > measures the
+    // quantizer — a leg that ended at exactly 0.92, the quantized recovery
+    // edge, read red on a quiet box.
+    const dipBind = dip71.filter((d) => cad71d <= 300 && d.n >= minN86(6, cad71d) && d.span >= 1500)
+    const dipOK = dipBind.every((d) => d.lo < 0.85 && d.hi >= 0.92)
     // Slice-86 (#4621 item 4): the provable breath law is FOLLOW-THIS-BEAT —
     // whenever a plate is deep (<0.95), it is the plate the hook names (nx),
     // at ≥85% of deep samples: the board showed one-tick handover crossfades
@@ -289,9 +302,9 @@ const hold86 = () => page.evaluate((p) => window.__grindTest.teleport({ x: p.x, 
     const deepOf = (s) => { let d = -1, dg = 0.95; s.g.forEach((g, j) => { if (g < dg) { dg = g; d = j } }); return d }
     const mis71 = S71.filter((s) => { const d = deepOf(s); return d >= 0 && 'SKATE'[d] !== s.sp.nx })
     const misRate = S71.length ? mis71.length / S71.length : 1
-    r.check('#3941 slice 71 the deck breathes for the objective the cabinet names: whenever a plate runs deep (<0.95) it is nx\'s plate at ≥85% of deep samples (the ≤15% allowance is the one-tick handover crossfade the board proved — outgoing shallow while the incoming begins to sink), deep stays exclusive (at most one plate under 0.95 per sample), and every letter seen at nx dipped below g=0.85 and recovered above g=0.92',
+    r.check('#3941 slice 71 the deck breathes for the objective the cabinet names: whenever a plate runs deep (<0.95) it is nx\'s plate at ≥85% of deep samples (the ≤15% allowance is the one-tick handover crossfade the board proved — outgoing shallow while the incoming begins to sink), deep stays exclusive (at most one plate under 0.95 per sample), and every letter whose nx observation is resolvable (median cadence ≤ 300 ms, ≥ the shrunk sample floor, span ≥ 1500 ms — at least one full 1.257 s breath period, #8041) dipped below g=0.85 and recovered to ≥ g=0.92 (the hook quantizes g to 2 decimals — recovery reads against the quantizer, not past it)',
         oneBreath && misRate <= 0.15 && dipOK,
-        `mis=${mis71.length}/${S71.length} ${dip71.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
+        `mis=${mis71.length}/${S71.length} cad=${cad71d} ${dip71.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n},sp${d.span})`).join(' ')}`)
 }
 
 // ride the face for real (keys), then drop a board on the LAND station: the
@@ -433,7 +446,12 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     const t0 = Date.now()
     let done = false
     while (!done && Date.now() - t0 < 150000) {
-        const s = await tour()
+        // #8041: ONE round-trip per poll — tour() and camPos() fetched in the
+        // same evaluate, the same frame tick. Two separate calls skew under
+        // load (the s/c fetch pair straddled the beat: the crest's ê was read
+        // against a camera a round-trip stale), and the flat-topped bell
+        // turned that skew into argmax jitter.
+        const s = await page.evaluate(() => { const g = window.__grindTest, t = g.tour(); return t.on ? { ...t, cam: g.camPos() } : t })
         if (!s.on) { done = true; break }
         if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = []; maxDev = 0; legRatio.length = 0; curDev = 0; leanRatios.length = 0; curFly = []; crestObs.length = 0; curFlyE = []; settleObs.length = 0; stopSamples = null }   // plaza cycled: watch the newest flight
         const TB = tourPathAt(s.seed)
@@ -450,7 +468,28 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
                 if (curFly.length >= 6 && curFlyE.length === curFly.length) {
                     let mi = 0
                     for (let q = 1; q < curFly.length; q++) if (curFly[q] > curFly[mi]) mi = q
-                    crestObs.push({ e: curFlyE[mi], q: tourArcPeakAt(TB, prevI), qh: invSS(tourArcPeakAt(TB, prevI)) })
+                    // #8041: sub-sample crest. The deviation bell is flat-topped
+                    // and a 0.9 s leg collects ~6 samples, so the raw argmax
+                    // jitters ±1 sample (ê moves ~0.03 — the same design read as
+                    // 0.61 and 0.63 across runs). Refine through the contiguous
+                    // 3-point window around the argmax with a Lagrange parabola;
+                    // its vertex is the crest's sub-sample position. The vertex
+                    // binds only when the window is concave (a < 0) and it lies
+                    // inside the window — otherwise the raw argmax stands (a
+                    // parabola can not sharpen a monotone edge, and a stalled
+                    // card clock collides x's: NaN falls through to the raw read).
+                    const i0 = Math.max(0, Math.min(mi - 1, curFly.length - 3))
+                    const [x0, x1, x2] = [curFlyE[i0], curFlyE[i0 + 1], curFlyE[i0 + 2]]
+                    const [v0, v1, v2] = [curFly[i0], curFly[i0 + 1], curFly[i0 + 2]]
+                    const d0 = (x0 - x1) * (x0 - x2), d1 = (x1 - x0) * (x1 - x2), d2 = (x2 - x0) * (x2 - x1)
+                    const ca = v0 / d0 + v1 / d1 + v2 / d2                                       // x² coefficient
+                    const cb = -(v0 * (x1 + x2) / d0 + v1 * (x0 + x2) / d1 + v2 * (x0 + x1) / d2) // x coefficient
+                    let e = curFlyE[mi]
+                    if (ca < -1e-9) {
+                        const vx = -cb / (2 * ca)
+                        if (vx >= x0 && vx <= x2) e = vx
+                    }
+                    crestObs.push({ e, q: tourArcPeakAt(TB, prevI), qh: invSS(tourArcPeakAt(TB, prevI)) })
                 }
                 curFly = []
                 curFlyE = []
@@ -474,7 +513,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             stopDwell = TB[s.i].dwell
             if (s.stops.join(',') !== EXPECT72(s.seed)) formOK = false
         }
-        const c = await page.evaluate(() => window.__grindTest.camPos())
+        const c = s.cam
         minClear = Math.min(minClear, c.clear)
         // Slice-86 (#4621 item 3): the camera brake is WORLD-derived — measure
         // near only once the world says the brake is done (dolly === 1), not
@@ -525,9 +564,9 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 85 the drive SEES the lean (#4631): per completed fly leg, the camera\'s lateral deviation off the chord is BACK-loaded — mean deviation over the leg\'s last half ≥ 1.5× the first half, and the leg-mean ≥ 1.8 — a symmetric sin(πe) bell lands at ≈1.17 through the same lagged lens (pure settle lag, measured at 10–60 fps), so this margin can only be paid by a crane that crests late and tucks INTO the beat',
         leanRatios.length >= 2 && leanRatios.every((q) => q >= 1.5) && leanRatios.reduce((t, q) => t + q, 0) / leanRatios.length >= 1.8,
         `lean=[${leanRatios.map((q) => q.toFixed(2)).join(' ')}] (symmetric ≈1.17, leaned mirror 2.04)`)
-    r.check('#3941 slice 87 the drive SEES the CROWN: per completed fly leg, the live camera\'s lateral deviation argmaxes at the leg\'s OWN designed crown read through the cabinet\'s smoothstep clock — q̂ = smoothstep⁻¹(tourArcPeakAt), the ease compresses a design 0.72 to a clock 0.65 — the crest can lag q̂ (the camrig chases, so late is allowed) by at most 0.20 of the leg and never more than 0.08 early, and where the law crowns PAST the floor (q > MIN + 0.02) the camera lands past mid-leg (ê > 0.62) — the adaptive tilt is visible in the page, not just in Node',
+    r.check('#3941 slice 87 the drive SEES the CROWN: per completed fly leg, the live camera\'s lateral deviation argmaxes at the leg\'s OWN designed crown read through the cabinet\'s smoothstep clock — q̂ = smoothstep⁻¹(tourArcPeakAt), the ease compresses a design 0.72 to a clock 0.65 — the crest can lag q̂ (the camrig chases, so late is allowed) by at most 0.20 of the leg and never more than 0.08 early, and where the law crowns PAST the floor (q > MIN + 0.02) the observed crest still lands at that leg\'s OWN design crown (ê ≥ q̂ − 0.04, #8041: per-leg, not the old absolute 0.62 — the constant measured the template lottery, and the flat-topped bell\'s ±1-sample argmax jitter is now refined to a sub-sample Lagrange vertex, so ê reads the crest, not the poll grid) — the adaptive tilt is visible in the page, not just in Node',
         crestObs.length >= 2 && crestObs.every((o) => o.e >= o.qh - 0.08 && o.e <= o.qh + 0.20)
-        && crestObs.some((o) => o.q > TOUR_PEAK_MIN + 0.02 && o.e > 0.62),
+        && crestObs.some((o) => o.q > TOUR_PEAK_MIN + 0.02 && o.e >= o.qh - 0.04),
         `crowns=[${crestObs.map((o) => `${o.q.toFixed(2)}/${o.qh.toFixed(2)}->${o.e.toFixed(2)}`).join(' ')}]`)
     const longSettles = settleObs.filter((q) => q.chord >= 20)
     r.check('#3941 slice 83 the card lands INSIDE its dwell (#4616 item 2, #4620-calibrated): tracking the live cardPx/near through each settled stop, the last frame still drifting past the settled size falls at least 0.15 s before the beat hands over — measured settle, not the paint table — so the clock never promises a beat the rig eats; the long-approach stop (chord ≥ 20 m) is observed and lands near-zero-drift; and the probe is LIVE through the SETTLED size (every observed card stands ≥ SETTLEREF px on the lens that ships and its near edge projects inside the frame) — a dead cardPx/near channel reads red here, not quietly green. (Slice 84\'s real-time tick #4620 landed even the cut-in card settled — drift measured 0.00 since — so the drift tolerance stands as feed-forward insurance for a lease that breaks, not rent this build charges.)',
