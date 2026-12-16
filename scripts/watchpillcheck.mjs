@@ -412,7 +412,12 @@ rep.check('pin: Kart adaptive backing + right-edge place text unchanged',
     // #4493 docked the HUD clear of the chrome strap — the place text moved
     // from y22 onto the docked band under the playfield. Re-grounded by #4492
     // (found on this PR's CI merge ref; #4493 shipped before it was re-run).
-    mk.includes("ctx.fillText(ps, W - 10 - ctx.measureText(ps).width, PLAY_H + 19)"))
+    // #8152 re-grounded again: the width is now pre-measured into psW so the
+    // speed-bar track can clamp to the space left of the readout. Right-dock
+    // geometry is unchanged — same W-10-minus-width, same PLAY_H+19 baseline,
+    // same bold 16px mono, and the margin model below still passes.
+    mk.includes("const psW = inOverlay ? ctx.measureText(ps).width : 0") &&
+    mk.includes("ctx.fillText(ps, W - 10 - psW, PLAY_H + 19)"))
 let mkWorst = Infinity
 for (const vp of VPS) {
     let W, H
