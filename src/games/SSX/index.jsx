@@ -733,19 +733,23 @@ const SSXGame = () => {
                 }
             }
             if (g.end && screenRef.current === 'play') {
-                // #7989: the summary line reads the tournament, not the last
-                // heat — loadHeat resets the per-heat counters, so tricks and
-                // bails come from the sim's accumulated books and the best
-                // place from the per-heat places (the EACH HEAT row's source).
-                const heatsRow = net.racing || g.mode === 'showoff' ? null : (g.heatPlaces || []).filter(Boolean)
+                // #7989: the summary line reads tournament totals — loadHeat
+                // resets the per-heat counters, so tricks and bails come from
+                // the sim's accumulated books and the best place from the
+                // per-heat places (the EACH HEAT row's source).
+                // #7990: freeride rides alone — no standings table, no EACH
+                // HEAT row; the sheet is tricks, bails and the run's own score.
+                const solo = net.racing || g.mode === 'showoff' || g.mode === 'freeride'
+                const heatsRow = solo ? null : (g.heatPlaces || []).filter(Boolean)
                 setResult({
+                    mode: g.mode,
                     end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
                     place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
                     score: p.score, online: net.racing,
                     // #7588: the tournament table rule 6 promises — final
                     // standings plus each heat's place, offline only (online
                     // keeps the FRIENDS podium; showoff never scores).
-                    standings: net.racing || g.mode === 'showoff' ? null
+                    standings: solo ? null
                         : g.riders.map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
                             .sort((a, b) => b.pts - a.pts),
                     heats: heatsRow,
@@ -1169,7 +1173,7 @@ const SSXGame = () => {
             if (h.rank) h.rank.textContent = rankLabel(g)
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
-            if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
+            if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : g.mode === 'freeride' ? `FREERIDE · ${rotationName(g.seed)} · ${g.course.name}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
             if (h.clock) h.clock.textContent = g.mode === 'showoff' ? String(Math.max(0, Math.ceil(g.showoffLeft))) : fmtTime(g.heatT / 60)
             if (h.pop) { h.pop.textContent = pop; h.pop.style.opacity = popT > 0 ? '1' : '0' }
             if (h.flash) h.flash.style.opacity = (gapFlash * 0.45).toFixed(3)
@@ -1260,7 +1264,7 @@ const SSXGame = () => {
                     if (net.role === 'host' && (e.code === 'Space' || e.code === 'Enter')) netHostStart()
                     return
                 }
-                startPlay(e.code === 'Digit2' ? 'showoff' : 'race')
+                startPlay(e.code === 'Digit2' ? 'showoff' : e.code === 'Digit3' ? 'freeride' : 'race')
                 return
             }
             if (sc === 'over') {
@@ -1535,7 +1539,7 @@ const SSXGame = () => {
                         music: audioController._musicState(),
                     }
                 },
-                start: (m) => startPlay(m === 'showoff' ? 'showoff' : 'race'),
+                start: (m) => startPlay(m === 'showoff' ? 'showoff' : m === 'freeride' ? 'freeride' : 'race'),
                 boostMeter: () => { g.riders[0].meter = 100; return g.riders[0].meter },
                 // #7846: the trick-trail ribbon — live point count + fade, so a
                 // QA bot can prove the air writes on screen; `launch` fires a
@@ -1778,11 +1782,16 @@ const SSXGame = () => {
 
             {screen === 'over' && result && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${result.end === 'win' ? 'text-yellow-300' : 'text-red-400'}`}>
-                        {result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : 'THE FIELD TOOK IT'}
+                    <h2 className={`text-4xl font-black mb-1 ${result.end === 'win' || result.end === 'done' ? 'text-yellow-300' : 'text-red-400'}`}>
+                        {result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
                     </h2>
                     <p className="text-lg mb-3">{result.why}</p>
-                    <p className="text-sm text-cyan-200/80 mb-4">tricks banked: {result.tricks} · bails: {result.crashes} · best finish P{result.place}</p>
+                    {/* #7990: freeride rides alone — a "best finish" place is
+                        the race screen's furniture, not the practice sheet's. */}
+                    <p className="text-sm text-cyan-200/80 mb-4">
+                        tricks banked: {result.tricks} · bails: {result.crashes}
+                        {result.mode !== 'freeride' ? ` · best finish P${result.place}` : ''}
+                    </p>
                     {/* #7588: the tournament table — final standings and each
                         heat's place, so the race ends on where the field landed. */}
                     {result.standings && (

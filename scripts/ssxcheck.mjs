@@ -600,6 +600,25 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     step(s, {})
     ok('#7989 showoff totals are the session books', s.end !== null && s.totTricks === 3 && s.totCrashes === 0)
 }
+{ // #7990: freeride — the practice ride. One rider, no field, no standings:
+    // the line ends the run with the sheet, the clock only counts, and the
+    // step after the line is a no-op.
+    const g = makeGame('freeride', 0)
+    ok('#7990 freeride fields exactly one rider, the player', g.riders.length === 1 && g.riders[0].isP)
+    ok('#7990 the rank chip reads FREERIDE, never a place', rankLabel(g) === 'FREERIDE')
+    ok('#7990 freeride keeps the showoff clock off', g.showoffLeft === 0)
+    autopilot(g)
+    ok('#7990 the line ends the ride', g.end === 'done' && g.why.startsWith('FREERIDE DONE'))
+    ok('#7990 the sheet carries score, tricks and bails', /FREERIDE DONE — \d+ pts · \d+ tricks · \d+ bails/.test(g.why))
+    ok('#7990 the session books are the totals', g.totTricks === g.riders[0].tricksLanded && g.totCrashes === g.riders[0].crashes)
+    ok('#7990 the line banks no standings points', g.standings.every((v) => v === 0))
+    ok('#7990 no classified event — there is no field to classify', !hasEv(g, 'classified'))
+    ok('#7990 the ride ends done, not win or lose', hasEv(g, 'finish', (e) => e.place === 1) && !hasEv(g, 'win') && !hasEv(g, 'lose'))
+    ok('#7990 the clock is honest — elapsed time counted up', g.heatT > 180 && g.riders[0].finishT > 0)
+    const h0 = stateHash(g)
+    run(g, 30)
+    ok('#7990 the step after the line changes nothing', stateHash(g) === h0)
+}
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {
         const g = makeGame('race', seed)
