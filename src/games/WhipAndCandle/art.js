@@ -233,8 +233,18 @@ function buildBackground() {
     const g = cv.getContext('2d')
 
     paintBricks(g)
-    g.fillStyle = 'rgba(248,168,0,0.05)'   // firelight wash — the warm hall
+    g.fillStyle = 'rgba(248,168,0,0.10)'   // firelight wash — the warm hall
     g.fillRect(0, 0, W, GROUND_Y)
+    // firelight pools under the two torches (#8127): a five-percent wash is a
+    // whisper — the pools are the firelight the look page promises on the wall
+    for (const [tx, ty] of [[30, 120], [226, 120]]) {
+        const pool = g.createRadialGradient(tx, ty - 6, 4, tx, ty - 6, 46)
+        pool.addColorStop(0, 'rgba(248,168,0,0.22)')
+        pool.addColorStop(0.55, 'rgba(248,140,0,0.10)')
+        pool.addColorStop(1, 'rgba(248,140,0,0)')
+        g.fillStyle = pool
+        g.fillRect(tx - 46, ty - 52, 92, 92)
+    }
 
     // arched windows — night behind, moon in the left one
     archWindow(g, 60, 48, 40, 48, true)
@@ -588,6 +598,27 @@ function sconce(g, x, y, tick, seed) {
     flame(g, x, y - 8, tick, seed, 1.2, VFLAME)
 }
 
+// the whip trail (#8127): the lash is a motion, not a line — two after-arcs at
+// earlier reach, one pixel thin and faded, so a single frame reads the arc.
+// Drawn from the whip's existing state only; the sim carries no trail.
+function lashTrail(g, c, prog, whipReach, y) {
+    const seg = 4
+    g.save()
+    for (const [lag, alpha] of [[0.30, 0.28], [0.60, 0.15]]) {
+        const tprog = prog - lag
+        if (tprog <= 0) continue
+        const treach = Math.round(whipReach * Math.min(1, tprog * 1.6))
+        if (treach < seg) continue
+        g.globalAlpha = alpha
+        g.fillStyle = c
+        for (let i = 0; i < treach; i += seg) {
+            const wob = Math.round(Math.sin(i * 0.35 + tprog * 6) * 2 * (1 - tprog * 0.5))
+            g.fillRect(8 + i, y + wob, Math.min(seg, treach - i), 1)
+        }
+    }
+    g.restore()
+}
+
 // ── the Vigil-keeper ───────────────────────────────────────────────────────
 // 16w x 26h, feet at (x, y). facing via transform; drawn facing right.
 function drawKeeper(g, p, tick) {
@@ -679,6 +710,7 @@ function drawKeeper(g, p, tick) {
         const reach = Math.round(p.whipReach * Math.min(1, prog * 1.6))
         const c = TIER_C[p.whipTier] ?? WHIP
         px(4, -13, 5, 3, SKIN)                   // extended arm, low
+        lashTrail(g, c, prog, p.whipReach, -11)  // the arc's after-image
         g.fillStyle = c
         const seg = 4
         for (let i = 0; i < reach; i += seg) {
@@ -740,6 +772,7 @@ function drawKeeper(g, p, tick) {
         const reach = Math.round(p.whipReach * Math.min(1, prog * 1.6))
         const c = TIER_C[p.whipTier] ?? WHIP
         px(4, shoulderY - 1, 5, 3, SKIN)     // extended arm
+        lashTrail(g, c, prog, p.whipReach, shoulderY)  // the arc's after-image
         g.fillStyle = c
         const seg = 4
         for (let i = 0; i < reach; i += seg) {
