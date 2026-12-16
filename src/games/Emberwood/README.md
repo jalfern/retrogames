@@ -365,7 +365,22 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   trails.** ART.md Rule 2 house bar: hurt is a distinct pose and something on the
   hero trails, sways or settles after motion. Ash blinks `#ff5c5c` for a few
   frames (render.js) and carries nothing — no scarf, cape or hair that settles
-  after a stop or a slash.
+  after a stop or a slash. — **CLOSED by #7985 stage 2** (the scarf: `stepScarf`
+  in render.js chains eight plates — wrap knot, six alternating weave strips and
+  a fringed amber tip, painted in art.js in the hero's own palette family — on a
+  spring chain stepped per frame: the knot pinned at the neck behind the facing,
+  each free point springed to its predecessor at rest length under a 3x hard
+  constraint, hung screen-down, breathed by a slow deterministic breeze, damped
+  0.78. A run whips it taut trailing behind (tip lag ~15px), a stop settles it
+  into a bounded droop breath within ~1 s (maxV 0.01), a slash onset flicks it
+  along the blade and a hurt onset flutters it in time with the existing 12-tick
+  window, the plates pulsing the blink red so the hurt is one event, not two.
+  Render-only: the chain lives in the render closure — sim, solver, bot, save and
+  hash never see it (identical inputs hash alike, gated). Room change or a >26px
+  anchor jump re-knots it. `emberwoodcheck` gates it live via
+  `__emberwoodTest.scarf()`: boot (8 plates), trail (lag + stretch), settle
+  (bounded breath), slash flick, hurt flutter (the duel hp-drop leg) and the
+  determinism law; proved red by lifting the step call — four gates reddened.)
 
 ## Act two — Ashfell Ascent and the Hollow Spire (#1044)
 

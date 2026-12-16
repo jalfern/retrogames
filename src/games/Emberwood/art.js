@@ -569,6 +569,44 @@ export function makeTextures() {
         T.hero[d] = { w1: hero(d, 'w1'), w2: hero(d, 'w2'), slash: hero(d, 'slash'), draw: hero(d, 'draw') }
     }
 
+    // ---------------- the hero's scarf (ART.md Rule 2) ----------------
+    // Ash's trailing element: an ember-red scarf the renderer chains plate by
+    // plate so it whips with the motion and settles after it — the sash the
+    // character bar asks for. Four plates: a wrap knot, two alternating weave
+    // strips, and a fringed tip in the vale's amber. Ours, in the hero's own
+    // palette family — crimson against the tunic green, amber picking up the
+    // dusk light, and neither the tunic nor the hurt blink.
+    const scarfPlate = (() => {
+        const base = '#b0403a', dark = '#7e2c28', lit = '#d8615a', fringe = '#e0a34e'
+        const knot = (() => {
+            const [c, g] = mk(5, 5)
+            g.fillStyle = dark; g.fillRect(0, 1, 5, 3)
+            g.fillStyle = base; g.fillRect(1, 0, 3, 5)
+            g.fillStyle = lit; g.fillRect(1, 1, 2, 1)
+            g.fillStyle = dark; g.fillRect(0, 2, 5, 1) // the wrap seam
+            return c
+        })()
+        const strip = (weave) => {
+            const [c, g] = mk(7, 4)
+            g.fillStyle = weave ? base : dark; g.fillRect(0, 0, 7, 4)
+            g.fillStyle = weave ? lit : base; g.fillRect(0, 0, 7, 1) // sunlit top edge
+            g.fillStyle = dark; g.fillRect(weave ? 3 : 5, 1, 1, 3) // weave seam, alternating side
+            return c
+        }
+        const tip = (() => {
+            const [c, g] = mk(6, 6)
+            g.fillStyle = base; g.fillRect(0, 0, 5, 4)
+            g.fillStyle = lit; g.fillRect(0, 0, 5, 1)
+            g.fillStyle = fringe // the amber fringe threads, off the far edge
+            g.fillRect(5, 0, 1, 2)
+            g.fillRect(4, 4, 1, 2)
+            g.fillRect(2, 4, 1, 2)
+            return c
+        })()
+        return { knot, a: strip(true), b: strip(false), tip }
+    })()
+    T.scarf = scarfPlate
+
     // ---------------- enemies ----------------
     T.cinder = [0, 1].map(f => {
         const [c, g] = mk(14, 14)
