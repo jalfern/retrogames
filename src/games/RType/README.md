@@ -11,7 +11,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 359 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around)
+node scripts/rtypecheck.mjs       # sim + browser: 371 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -152,7 +152,10 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   `art.js` — including a 5x7 font for the HUD (the repo bans font *assets*).
   The S.E.E.D. is a cyan ball with a band walking down it (rotation sells
   it); the force capsule is the weapon capsule's silhouette in blue with a
-  white spark. Beware `Date.now() >> 2` for animation frames — >2^31 ms
+  white spark. The Stage-1 colony interior is WORLD[1] — marrow-umber sky,
+  spore-mote stars, a membrane-breath wash per tick — with ribbed chunk-step
+  bands, growth nodes inside the band only, and wall guns in flesh sockets
+  (#8024 item 2). Beware `Date.now() >> 2` for animation frames — >2^31 ms
   overflows int32 into negative indices and `drawImage(undefined)` throws
   every frame.
 
@@ -721,14 +724,36 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   settle. Zero rng anywhere new; the solo (wing-null) path is untouched by
   construction. 20 laws (18 sim + 2 browser) + prove-red (broke the flip
   guard → 8 red).
-- **OPEN — Stage 1 flies open starfield where the cabinet flew inside a
-  collapsing colony (scout, SCOUT R-TYPE #7294):** the cabinet's first area is
-  a colony interior — walls above and below with turrets mounted on them, the
-  flight threading the corridor. Leg 1 opens on open space with free slabs:
-  the claustrophobic colony read (walls the hull can grind, turrets on the
-  walls) is missing, and the first area the cabinet teaches is the one place
-  the rebuild's sky says "outer space" where the cabinet said "inside the
-  wound".
+- **CLOSED by #8024 item 2** — Stage 1 flies inside the wound now (scout,
+  SCOUT R-TYPE #7294): leg 1 opens inside the colony interior — floor and
+  ceiling bands of marrow-umber flesh, breathing, ribbed, with turrets
+  embedded in their faces and the flight threading the corridor. The bands
+  are a heightmap — `colDepthC/colDepthF(x)` sines of world x (ZERO rng:
+  the sim's draw count stays at zero) — spawned as 32 px `hullseg` chunks
+  with `wall:1` by `spawnColony(gs)`, gated `gs.leg === 1 && !gs.camLock`.
+  Wall chunks ride the solidity machinery for free (grind, clank, duelist
+  shove, lane-risk); larvae and pods pass through, duelists get shoved, and
+  capsules never end up buried (per-tick clamp). Floor slabs give way
+  same-face — a slab's span yields its FLOOR chunks while the ceiling keeps
+  breathing above, because the lip fight is the same-face anchor. Wall guns
+  fire **HORIZONTAL** (`vx:-1.3`, `e.aim = Math.PI`): measured, an aimed
+  round from a face is a duel the flip-band pilot cannot win (it spent the
+  teach bank and the win floor), while a horizontal one only hunts the hull
+  flying AT the wound. Cadence is tick arithmetic, not rng:
+  `COLONY.cdF + ((e.id*37)%61)`, first shot `130 + ((id*53)%70)`. The
+  autopilot's slab find excludes wall chunks, the no-safe-lane commit takes
+  the slab's open side clamped to the corridor's worst-case faces, and wall
+  chunks score a wider lane net (margin 16 vs 12, look-ahead 48 vs 16 —
+  the faces step ~12 px between 32 px chunks). Art: WORLD[1] repainted to
+  the marrow umber with spore-mote stars and a membrane-breath wash;
+  growth nodes INSIDE the band only (#2938), vein rims pulsing on the
+  chunk's `e.anim`, flesh sockets, warm ember tracers. 12 colony laws
+  (371/371 measured); prove-red: breaking the floor-chunk give-way reddens
+  exactly the slab law (370/371). The teach curve stands — `leg2Lives >= 2`
+  on seed 1 with the baseline's exact death log; bot floor solo 5/12 (floor
+  4), co-op 7/12 (floor 6). Item 4 (the opening density judgment) stays
+  OPEN — the winnability floor owns it; legs 2–3 are untouched (crawlers
+  and the finale live outside the colony).
 - **CLOSED by #8024 item 3** — the basic pilot arrives Stage 2 with the
   cabinet's spare (measured, #7982's honest gap): the first slab now rides the
   FLOOR the way @500's does. As a ceiling slab its gun dangled at the pilot's
