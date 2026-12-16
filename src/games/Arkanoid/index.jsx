@@ -901,10 +901,14 @@ const ArkanoidGame = () => {
                 own semantics under #430 tap-to-start, and the start tap then uses
                 the seated mode). One row keeps the cluster's footprint, so the
                 attract prompt above stays unstacked on a phone. */}
+            {/* #7877 — the mode select rides the WATCH row (tap seats, never
+                starts); WATCH stays the row's first child so the watchphone
+                gate's window above the attract button keeps its anchors. */}
             {screen === 'attract' && (
                 <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
                     <span className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
                     <div className="flex items-center gap-2 pointer-events-auto">
+                        <AttractWatchButton />
                         {[1, 2].map((m) => (
                             <button
                                 key={m}
