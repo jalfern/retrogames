@@ -23,7 +23,7 @@ import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resum
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
-import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
+import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
 // #7780 (SQUADS 2/5) — the judging camera, landed properly from the #7554
@@ -825,8 +825,8 @@ const GrindCityGame = () => {
         // mutation rides the closure, only persistence is skipped.
         let shop = freshShop()
         try {
-            const raw = window.localStorage.getItem(SHOP_KEY) ?? window.localStorage.getItem(SHOP_KEY_V1)   // v2 first; yesterday's card at the v1 key still shops
-            const loaded = loadShop(raw)   // v2 kept; an honest slice-16 v1 store migrates (slice 17)
+            const raw = window.localStorage.getItem(SHOP_KEY) ?? window.localStorage.getItem(SHOP_KEY_V2) ?? window.localStorage.getItem(SHOP_KEY_V1)   // v3 first; yesterday's cards at the v2/v1 keys still shop (slice 218)
+            const loaded = loadShop(raw)   // v3 kept; honest v2/v1 stores migrate through the v1→v2 precedent (#7970)
             if (loaded) shop = loaded
         } catch { /* no storage — a fresh card waits at the counter */ }
         setShopV({ ...shop })
