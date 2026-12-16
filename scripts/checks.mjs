@@ -192,6 +192,13 @@ export const SCOPES = {
   // bot is the win witness), so static carries no browser leg. No mutant leg:
   // the new-game rule — can-fail proven by hand-mutation (README "Checks").
   autobattle: { dirs: ['src/games/Autobattle'], lint: ['lint:autobattle'], checks: ['autobattlecheck'], smoke: [] },
+  // R-TYPE (#8029): the S1 readiness gate rides the browser tier — the sim core
+  // is plain Node, but rtypecheck's leg needs the dev server, so it rides smoke
+  // like pitfall. Promoted out of MANUAL_CHECKS after #8017 proved the leg
+  // deterministic (320/320, ~8 min); its invisibility is why a deterministic red
+  // survived on main across two sessions. Rule 5a: the first nightly on the
+  // promotion branch is the CI-Chrome calibration.
+  rtype: { dirs: ['src/games/RType'], lint: [], checks: [], smoke: ['rtypecheck'] },
 };
 
 // #6193 part 1: the mutant legs a PR can afford. A game PR already pays its
@@ -328,9 +335,7 @@ export const MANUAL_CHECKS = [
   // #2807: DOUBLE DRAGON S1 readiness gate — browser leg needs the dev server;
   // advisory from the lane: npm run ddragoncheck.
   "scripts/ddragoncheck.mjs",
-  // #2808: R-TYPE S1 readiness gate — browser-driven; advisory from the lane:
-  // npm run rtypecheck.
-  "scripts/rtypecheck.mjs",
+  // #8029: rtypecheck left this list — it owns the `rtype` scope's smoke now.
   "scripts/creditscheck.mjs",
   // ORIZURU — browser-driven demo gate (needs the dev server);
   // advisory from the lane: npm run cranescheck.
