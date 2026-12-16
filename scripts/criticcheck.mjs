@@ -116,7 +116,7 @@ function buildSandbox(tag, { labels, files, comments }) {
   if (git(['clone', '-q', origin, 'plumb'], root, env).status !== 0) throw new Error('clone failed')
   fs.writeFileSync(path.join(plumb, 'README.md'), '# mini arcade\n')
   fs.mkdirSync(path.join(plumb, 'scripts', 'lib'), { recursive: true })
-  for (const f of ['scripts/main-ok.sh', 'scripts/forge-merge.sh', 'scripts/lib/mergeclean.mjs', 'scripts/lib/plumbguard.mjs', 'scripts/lib/criticgate.mjs']) {
+  for (const f of ['scripts/main-ok.sh', 'scripts/forge-merge.sh', 'scripts/lib/mergeclean.mjs', 'scripts/lib/plumbguard.mjs', 'scripts/lib/criticgate.mjs', 'scripts/lib/unpushed.mjs']) {
     fs.copyFileSync(path.join(SRC, f), path.join(plumb, f))
   }
   git(['add', '-A'], plumb, env); git(['commit', '-qm', 'seed'], plumb, env)

@@ -42,12 +42,23 @@
 //                    re-queries until it passes (S); T pins the ordering trap —
 //                    the fallback's `| last` read a superseded SUCCESS over a
 //                    dead newest run, the created_at sort refuses.
+//   U unpushed self (#7928) — the lane's worktree carries a commit the PR
+//                    never got: the witness refuses BEFORE merge traffic; the
+//                    merge would ship a branch that is not what is on disk.
+//   V dirty self (#7928)    — the lane's worktree carries uncommitted tracked
+//                    work at merge time: refused; step 4's law is commit first.
+//   W witness unit (#7928)  — the pure decision, pinned without git: another
+//                    worktree holding the branch dirty/unpushed refuses (the
+//                    #7928 collision shape — a merge over a live session's
+//                    worktree), an unreadable witness fails closed, a clean
+//                    self clears.
 //npm run mergecheck
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { witness } from './lib/unpushed.mjs';   // #7928 scenario W pins the pure decision
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
@@ -282,6 +293,12 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
     fs.copyFileSync(path.join(SRC, 'scripts', 'forge-merge.sh'), path.join(plumb, 'scripts', 'forge-merge.sh'));
     fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'mergeclean.mjs'), path.join(plumb, 'scripts', 'lib', 'mergeclean.mjs'));
     fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'plumbguard.mjs'), path.join(plumb, 'scripts', 'lib', 'plumbguard.mjs'));
+    // #7837: the critic gate is fail-closed on forge-merge — the sandbox must
+    // carry it or every merge scenario dies on the existence check (the fake
+    // gh answers a label-less PR view, so the gate SKIPs, exit 0).
+    fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'criticgate.mjs'), path.join(plumb, 'scripts', 'lib', 'criticgate.mjs'));
+    // #7928: the unpushed-work witness — same fail-closed shape.
+    fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'unpushed.mjs'), path.join(plumb, 'scripts', 'lib', 'unpushed.mjs'));
     git(['add', '-A'], plumb, env); git(['commit', '-qm', 'seed'], plumb, env);
     git(['push', '-q', 'origin', 'main'], plumb, env);
     const base = git(['rev-parse', 'HEAD'], plumb, env).stdout.trim();
@@ -744,6 +761,59 @@ say('T — the silence fallback sorts too (#7642): newest CANCELLED over an olde
     ok(!log.includes('merge'), 'the superseded older SUCCESS never merged (gh pr merge never fired)');
     ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
     fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('U — #7928: the lane carries an UNPUSHED commit at merge time — the witness refuses before any traffic');
+{
+    // The #7928 shape, self leg: a merge fired over work the PR does not carry
+    // ships a branch that is not what is on disk (#5713's post-merge tie,
+    // moved to where it can still prevent the merge). The refusal must land
+    // BEFORE reap/main-ok/merge — no gh traffic at all.
+    const s = buildSandbox('unpushed', { withSquat: false });
+    fs.writeFileSync(path.join(s.lane, 'extra.js'), 'a fix committed but never pushed\n');
+    git(['add', '-A'], s.lane, s.env);
+    git(['commit', '-qm', 'the unpushed fix'], s.lane, s.env);
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim() : '';
+    ok(r.status !== 0, `forge-merge refuses on the unpushed commit (got ${r.status})`);
+    ok((r.stderr + r.stdout).includes('#7928'), 'the refusal names the witness');
+    ok((r.stderr + r.stdout).includes('unpushed'), 'the refusal says why: unpushed commits');
+    ok(!log.includes('merge'), 'gh pr merge never fired (refusal is pre-traffic)');
+    ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
+    ok(git(['rev-parse', 'origin/main'], s.plumb, s.env).stdout.trim() === s.base, 'origin/main untouched');
+    ok(fs.existsSync(path.join(s.lane, 'extra.js')), 'the unpushed work survives');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('V — #7928: the lane carries UNCOMMITTED tracked work at merge time — refused, step 4 law (commit first)');
+{
+    const s = buildSandbox('dirtyself', { withSquat: false });
+    fs.appendFileSync(path.join(s.lane, 'game.js'), '// half-finished, never committed\n');
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim() : '';
+    ok(r.status !== 0, `forge-merge refuses on the dirty tree (got ${r.status})`);
+    ok((r.stderr + r.stdout).includes('#7928'), 'the refusal names the witness');
+    ok(!log.includes('merge'), 'gh pr merge never fired');
+    ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
+    ok(fs.readFileSync(path.join(s.lane, 'game.js'), 'utf8').includes('half-finished'), 'the uncommitted work survives');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('W — #7928 witness unit: the pure decision, pinned without git');
+{
+    const H = (path, extra = {}) => ({ path, dirty: false, unpushed: 0, readable: true, ...extra });
+    ok(witness([], '').hold === false, 'no holders clears');
+    ok(witness([H('/a')], '/a').hold === false, 'a clean self clears');
+    ok(witness([H('/a', { unpushed: 2 })], '/a').hold === true, 'an unpushed self holds');
+    ok(witness([H('/a', { dirty: true })], '/a').hold === true, 'a dirty self holds');
+    // The #7928 collision shape: git normally refuses a second checkout of one
+    // branch, but --force / stale registrations exist — and the decision must
+    // not depend on git's cooperation to protect the other session.
+    ok(witness([H('/a', { dirty: true })], '/b').hold === true, 'another worktree with dirty work holds (#7928)');
+    ok(witness([H('/a', { unpushed: 1 })], '/b').hold === true, 'another worktree with unpushed commits holds (#7928)');
+    ok(witness([H('/a')], '/b').hold === false, 'another CLEAN worktree does not hold');
+    ok(witness([H('/a', { readable: false })], '/b').hold === true, 'an unreadable witness fails closed');
+    ok(witness(null, '/a').hold === true, 'malformed input fails closed');
 }
 
 say(`mergecheck: ${pass} ok, ${fail} fail`);

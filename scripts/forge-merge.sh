@@ -35,6 +35,17 @@ if [[ "$branch" == main ]]; then
     echo "forge-merge: lane is on \`main\`, not a PR branch — run: git checkout --detach origin/main" >&2
     exit 1
 fi
+# #7928 — the machine-local witness, before any merge traffic. A worktree on
+# this box holding the branch with unpushed commits or uncommitted work is a
+# live session inside it — evidence no comment race can erase (the 2026-12-16
+# mini collision: a merge fired over a verifying session's worktree, deleted
+# it, and killed its server). Fail-closed like the critic gate: a branch that
+# predates the witness must rebase onto origin/main, never bypass it.
+if [[ ! -f scripts/lib/unpushed.mjs ]]; then
+    echo "forge-merge: scripts/lib/unpushed.mjs is not on this branch — rebase onto origin/main and re-run (#7928: the unpushed-work witness is never bypassed)" >&2
+    exit 1
+fi
+node scripts/lib/unpushed.mjs --branch "$branch" --self "$(pwd -P)" || { echo "forge-merge: unpushed-work witness refused — not merging (#7928)" >&2; exit 1; }
 node scripts/lib/mergeclean.mjs reap   # advisory; a dirty squat is named, not destroyed
 # #3735 — the plumbing checkout must hold HEAD truth when a merge lands: a lane's
 # stray edits there make every cleanup/prune decision ambiguous (#2047's shape).
