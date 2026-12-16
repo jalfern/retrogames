@@ -48,6 +48,10 @@ const CAM_H = 55
 const PP = 520
 const BACK = 92
 const FOG_C = [0xa8, 0xc8, 0xf8]
+// The second haze step (#8172): the far band lifts one paler tone where
+// the ridge beds, so the horizon reads as a stepped haze over water
+// instead of one flat wash meeting the strata.
+const FOG_C2 = [0xc8, 0xdc, 0xf8]
 // The touchpad is for thumbs: on a desktop it used to sit over the page.
 // A touch device answers one of these; a keyboard-and-mouse box, neither.
 const TOUCH = typeof window !== 'undefined' &&
@@ -288,17 +292,33 @@ export default function MarioKart() {
                 const dd = (CAM_H * PP) / (y - HORIZON + 0.6)
                 const dl = dd / PP
                 const fr = dd > 2200 ? Math.min(0.8, (dd - 2200) / 1400) : 0
+                // #8172: the fog band was one flat colour where the ridge now
+                // beds. The saturated rows lift to a paler second haze step
+                // (FOG_C2) and every fogged cell carries a ±6 ripple dither,
+                // so the band reads as shallow-water grain under the strata
+                // instead of a filled rect.
+                const deep = dd > 4300
+                const frE = deep ? 0.92 : fr
                 const cosd = ca * dd; const sind = sa * dd
                 let wx = cx + cosd + sa * (W / 2) * dl
                 let wy = cy + sind - ca * (W / 2) * dl
                 const stepX = -sa * dl; const stepY = ca * dl
                 let o = y * W
                 if (fr > 0) {
+                    const fc0 = FOG_C[0] + (deep ? FOG_C2[0] - FOG_C[0] : 0)
+                    const fc1 = FOG_C[1] + (deep ? FOG_C2[1] - FOG_C[1] : 0)
+                    const fc2 = FOG_C[2] + (deep ? FOG_C2[2] - FOG_C[2] : 0)
                     for (let x = 0; x < W; x++) {
                         const tx = wx | 0; const ty = wy | 0
                         const c = (tx < 0 || ty < 0 || tx >= TX || ty >= TY) ? 0xff30a028 : gnd[ty * TX + tx]
                         const r = c & 255; const gg = (c >> 8) & 255; const b = (c >> 16) & 255
-                        px[o++] = ((r + (FOG_C[0] - r) * fr) | 0) | (((gg + (FOG_C[1] - gg) * fr) | 0) << 8) | (((b + (FOG_C[2] - b) * fr) | 0) << 16) | 0xff000000
+                        // shallow-water grain: a slow world-space ripple nudges
+                        // the haze target a couple of levels so the band breathes
+                        // like water under the ridge instead of sitting flat.
+                        // The frequency is low enough that the far band's big
+                        // world-steps stay smooth instead of aliasing to noise.
+                        const gr = Math.sin(wx * 0.03 + y * 0.45) * 6
+                        px[o++] = ((r + (fc0 + gr - r) * frE) | 0) | (((gg + (fc1 + gr - gg) * frE) | 0) << 8) | (((b + (fc2 + gr - b) * frE) | 0) << 16) | 0xff000000
                         wx += stepX; wy += stepY
                     }
                 } else {
@@ -387,6 +407,22 @@ export default function MarioKart() {
                 ctx.fillStyle = (g.tick >> 1) % 2 ? '#f8d800' : '#f85800'
                 ctx.fillRect(-PW * 0.3, PBOT - 8, 12, 10 + (g.tick % 6)); ctx.fillRect(PW * 0.3 - 12, PBOT - 8, 12, 10 + ((g.tick + 3) % 6))
             }
+            // the charge tell, attached (#8172): while the mini-turbo charges,
+            // exhaust flames lick UP off the pipes. The burst flames point
+            // down and the playfield clip eats them — an upward lick reads.
+            // Tick-flickered, no pool: the flame belongs to the sprite.
+            if (P.driftT >= CFG.mt1 && P.v > 1) {
+                const cl = P.driftT >= CFG.mt2 ? 2 : 1
+                const fl = 7 + cl * 4 + (g.tick % 4) * 2
+                const co = cl === 2 ? '#48c8f8' : '#f89020'
+                const cc = cl === 2 ? '#a8e8f8' : '#f8d800'
+                for (const ex of [-PW * 0.3, PW * 0.3 - 10]) {
+                    ctx.fillStyle = co
+                    ctx.fillRect(ex, PBOT - 8 - fl, 10, fl)
+                    ctx.fillStyle = cc
+                    ctx.fillRect(ex + 3, PBOT - 6 - fl, 4, fl - 2)
+                }
+            }
             ctx.restore()
         }
 
@@ -394,7 +430,7 @@ export default function MarioKart() {
         // memory (like the camera and shake), never the sim — kartcheck
         // stays hash-for-hash. Jitter is a pure function of the tick, so a
         // replayed attract demo jitters identically (no Math.random). ----
-        const fx = { sparks: [], dust: [], sparkTotal: 0, flames: [], confetti: [], burstT: 0, flashT: 0, itemSpinT: 0 }
+        const fx = { sparks: [], dust: [], sparkTotal: 0, flames: [], confetti: [], skids: [], burstT: 0, flashT: 0, itemSpinT: 0 }
         const jit = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
         // #7046 gap 5 — confetti is frozen at spawn (seeds derived from the
         // tick), then aged purely by frame: no Math.random in the pool.
@@ -454,12 +490,27 @@ export default function MarioKart() {
                         c: lvl === 2 ? '#48c8f8' : lvl === 1 ? '#f89020' : null, sz: lvl === 2 ? 3 : 2 })
                 }
                 fx.sparkTotal += n
+                // skid traces (#8172): every 2nd tick while the drift is on,
+                // two marks drop under the rear tires and slide down with the
+                // road — the squeal made visible. The tick gate is the only
+                // seed, so a replayed attract demo lays the same rubber.
+                if (g.tick % 2 === 0) {
+                    for (const side of [-1, 1]) {
+                        fx.skids.push({ x: W / 2 + side * PW * 0.42, y: PLAY_H - 12,
+                            len: 5 + Math.abs(P.steerVis || 0) * 7,
+                            vy: 1.6 + P.v * 0.12, life: 22, dir })
+                    }
+                }
             } else if (P.spinT > 0) {
                 for (let i = 0; i < 3; i++) fx.dust.push({ x: W / 2 + (jit(g.tick * 3.1 + i) - 0.5) * 44,
                     y: PLAY_H - 10, vx: (jit(g.tick * 1.3 + i) - 0.5) * 1.3, vy: 0.2 + jit(g.tick * 2.1 + i) * 0.5, life: 18 })
             }
             for (const s of fx.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.12; s.life-- }
             fx.sparks = fx.sparks.filter((s) => s.life > 0 && s.y < PLAY_H + 4)
+            // skid marks ride the road down, aging out like the dust
+            for (const s of fx.skids) { s.y += s.vy; s.life-- }
+            fx.skids = fx.skids.filter((s) => s.life > 0 && s.y < PLAY_H + 6)
+            if (fx.skids.length > 120) fx.skids.splice(0, fx.skids.length - 120)
             for (const d of fx.dust) { d.x += d.vx; d.y += d.vy; d.life-- }
             fx.dust = fx.dust.filter((d) => d.life > 0)
             if (fx.sparks.length > 160) fx.sparks.splice(0, fx.sparks.length - 160)
@@ -516,6 +567,17 @@ export default function MarioKart() {
         const drawFx = () => {
             ctx.save()
             ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip()
+            // skid traces first — road-level marks under the kart, bending
+            // with the steer pose so a long drift arcs like real rubber
+            for (const s of fx.skids) {
+                ctx.globalAlpha = Math.max(0, s.life / 22) * 0.5
+                ctx.strokeStyle = '#2a2a34'
+                ctx.lineWidth = 3
+                ctx.beginPath()
+                ctx.moveTo(s.x, s.y)
+                ctx.quadraticCurveTo(s.x - s.dir * s.len * 0.4, s.y + s.len * 0.55, s.x - s.dir * s.len, s.y + s.len)
+                ctx.stroke()
+            }
             for (const d of fx.dust) {
                 ctx.globalAlpha = Math.max(0, d.life / 24) * 0.6
                 ctx.fillStyle = '#9a8a68'; ctx.fillRect(d.x, d.y, 3, 3)
