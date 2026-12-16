@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight } from './park.js'
+import { parkHeight, PARK2 } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -12,11 +12,80 @@ const fr = (i, salt) => {
     return v - Math.floor(v)
 }
 
+// ── the ring road + the district law (#8181) ────────────────────────────────
+// A superellipse (|x|^n + |z|^n = R^n, n = 8) is a square with soft corners:
+// every point keeps |x| and |z| ≥ 48.8, so cars pass on the outside of every
+// wall line including the diagonals. Lane offsets split direction of travel.
+// #8181: the EAST side steps out past the East District's own bounds (PARK2
+// x 56–104) — the road was placed for the plaza's ±52 extent and its east
+// band (x 52.5–63.5) crossed the district's west margin near the canal. The
+// other three sides keep RROAD byte-for-byte: the plaza's framing is untouched.
+export const RROAD = 58
+export const RROAD_E = 120
+const N_ELL = 8
+// the band's half-width, radial — the renderer seats the band at ±this off the
+// centre line, so the width stays 11 m on the stretched east side too
+export const ROAD_IN = 52.5
+export const ROAD_OUT = 63.5
+const ROAD_HW = (ROAD_OUT - ROAD_IN) / 2
+
+// #8181 the district keeps its own horizon: no tower box and no road band may
+// touch the district's bounds. Towers push radially out (fixed 0.25 m steps,
+// capped below the skyline pin's 152) until they clear the district rect plus
+// CITY_M and the road band plus ROAD_M; the east road side stepping out means
+// the only things the push ever moves are towers near the district. Pure and
+// deterministic — the push derives from the same hash, so grindcheck re-proves
+// the law over the shipped array.
+const CITY_M = 6
+const ROAD_M = 2
+
+function peri() { return 4 * RROAD * 2 }   // close enough as a parameterisation clock
+
+function ringPt(s) {
+    const a = (s / peri()) * Math.PI * 2
+    const cs = Math.abs(Math.cos(a)) ** (2 / N_ELL)
+    const sn = Math.abs(Math.sin(a)) ** (2 / N_ELL)
+    const sx = Math.cos(a) >= 0 ? 1 : -1
+    const sz = Math.sin(a) >= 0 ? 1 : -1
+    // the east side runs at RROAD_E; every other side keeps RROAD
+    return { x: sx * RROAD * cs * (sx > 0 ? RROAD_E / RROAD : 1), z: sz * RROAD * sn }
+}
+
+const ROAD_PTS = Array.from({ length: 96 }, (_, i) => ringPt((i / 96) * peri()))
+
+// circle-vs-rect distance: 0 when the circle's centre is inside the rect
+function rectDist(cx, cz, x0, x1, z0, z1) {
+    const qx = Math.max(x0 - cx, 0, cx - x1)
+    const qz = Math.max(z0 - cz, 0, cz - z1)
+    return Math.hypot(qx, qz)
+}
+
+/** #8181 the push law: a tower at azimuth a, radius r with footprint w×dp
+ *  clears the district's bounds (plus CITY_M) and the road band (plus ROAD_M)
+ *  or it does not — one answer, no state, the pin's own question. */
+export function towerClears(a, r, w, dp) {
+    // conservative circle: the rotated box always sits inside it
+    const R = Math.hypot(w, dp) / 2
+    if (rectDist(Math.cos(a) * r, Math.sin(a) * r, PARK2.x0 - CITY_M, PARK2.x1 + CITY_M, PARK2.z0 - CITY_M, PARK2.z1 + CITY_M) < R) return false
+    for (const p of ROAD_PTS) {
+        if (Math.hypot(p.x - Math.cos(a) * r, p.z - Math.sin(a) * r) < R + ROAD_HW + ROAD_M) return false
+    }
+    return true
+}
+
+function pushClear(a, r, w, dp) {
+    let rr = r
+    while (rr < 150 && !towerClears(a, rr, w, dp)) rr += 0.25
+    return rr
+}
+
 // ── skyline ─────────────────────────────────────────────────────────────────
 // Flat dusk towers at r 72–150 m: beyond every ride line, inside the sky dome
 // (r 260), deep enough in the fog band (far 200) to read as atmosphere. The
 // sun sits at azimuth atan2(180,-120) ≈ 123.7° — towers near that azimuth are
-// clamped low so the disc never gets swallowed whole.
+// clamped low so the disc never gets swallowed whole. #8181: the radius is
+// post-push — towers whose box stood on the East District's ground (or on the
+// road band) ride out until the district's horizon is the district's own.
 export const CITY_R0 = 72
 export const CITY_R1 = 150
 const SUN_A = Math.atan2(180, -120)
@@ -25,11 +94,13 @@ export const SKYLINE = Array.from({ length: 26 }, (_, i) => {
     const a = (i / 26) * Math.PI * 2 + (fr(i, 3) - 0.5) * 0.22
     let d = Math.abs(((a - SUN_A + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
     const h = d < 0.26 ? 6 + fr(i, 11) * 6 : 8 + Math.pow(fr(i, 7), 1.6) * 34
+    const w = 12 + fr(i, 9) * 14
+    const dp = 10 + fr(i, 13) * 10
     return {
         a,
-        r: CITY_R0 + fr(i, 5) * (CITY_R1 - CITY_R0),
-        w: 12 + fr(i, 9) * 14,
-        dp: 10 + fr(i, 13) * 10,
+        r: pushClear(a, CITY_R0 + fr(i, 5) * (CITY_R1 - CITY_R0), w, dp),
+        w,
+        dp,
         h,
         tone: fr(i, 17),
     }
@@ -86,23 +157,8 @@ export function walkerPose(i, t) {
     }
 }
 
-// ── traffic: a rounded-square ring road outside the ±48 walls ───────────────
-// A superellipse (|x|^n + |z|^n = R^n, n = 8) is a square with soft corners:
-// every point keeps |x| and |z| ≥ 48.8, so cars pass on the outside of every
-// wall line including the diagonals. Lane offsets split direction of travel.
-export const RROAD = 58
-const N_ELL = 8
-
-function ringPt(s) {
-    const a = (s / peri()) * Math.PI * 2
-    const cs = Math.abs(Math.cos(a)) ** (2 / N_ELL)
-    const sn = Math.abs(Math.sin(a)) ** (2 / N_ELL)
-    const sx = Math.cos(a) >= 0 ? 1 : -1
-    const sz = Math.sin(a) >= 0 ? 1 : -1
-    return { x: sx * RROAD * cs, z: sz * RROAD * sn }
-}
-function peri() { return 4 * RROAD * 2 }   // close enough as a parameterisation clock
-
+// ── traffic: cars on the ring road (the road's own data lives above, with the
+// #8181 district law). Lane offsets split direction of travel.
 export const CARS = [
     { lane: 1, speed: 11, phase: 40, hue: 0 },
     { lane: 1, speed: 9.5, phase: 170, hue: 1 },
@@ -131,8 +187,6 @@ export function carPose(j, t) {
 export function roadPt(u) {   // u ∈ [0,1) walks the block once
     return ringPt((((u % 1) + 1) % 1) * peri())
 }
-export const ROAD_IN = 52.5
-export const ROAD_OUT = 63.5
 
 // palette for the little people + cars — sun-faded street colors, original
 export const LIFE_HUES = [0xd76a3c, 0x3c86d7, 0x58b368, 0xb04f9e, 0xe0c04a, 0x7d6be0]

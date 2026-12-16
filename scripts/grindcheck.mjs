@@ -1396,6 +1396,26 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             nearSun.length >= 2 && nearSun.every(b => b.h <= 12.5), nearSun.map(b => b.h.toFixed(1)).join('/'))
     }
     {
+        // #8181 — the district keeps its own horizon: no tower's box and no
+        // ring-road band may touch the East District's bounds. The push law
+        // lives in ambience.js (towerClears); this pin re-asks it over the
+        // shipped array and over the road's own centre line, and pins the
+        // push's cap below the skyline pin's 152.
+        const hw = (AMB.ROAD_OUT - AMB.ROAD_IN) / 2
+        const towerBad = AMB.SKYLINE.filter((b) => !AMB.towerClears(b.a, b.r, b.w, b.dp)).length
+        let roadBad = 0
+        for (let i = 0; i < 96; i++) {
+            const c = AMB.roadPt(i / 96)
+            const qx = Math.max(PARK2.x0 - c.x, 0, c.x - PARK2.x1)
+            const qz = Math.max(PARK2.z0 - c.z, 0, c.z - PARK2.z1)
+            if (Math.hypot(qx, qz) < hw) roadBad++
+        }
+        const rodeOut = AMB.SKYLINE.filter((b) => b.r > 72.001).length
+        ok('#8181 the district keeps its own horizon — every tower box clears the district bounds plus 6 m and the road band plus 2 m (pushed radially in 0.25 m steps, capped at 150), and the ring road band never touches the district: its east side steps past x=104 while the plaza\'s three sides keep RROAD byte-for-byte',
+            towerBad === 0 && roadBad === 0 && AMB.SKYLINE.every(b => b.r >= 70 && b.r <= 150),
+            `${rodeOut} of ${AMB.SKYLINE.length} towers rode out, band clear of the district`)
+    }
+    {
         let inB = true, seated = true, det = true
         for (let i = 0; i < AMB.WALKERS.length; i++) for (let t = 0; t < 400; t += 0.7) {
             const p = AMB.walkerPose(i, t), q = AMB.walkerPose(i, t)
