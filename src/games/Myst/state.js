@@ -655,7 +655,7 @@ export function solveScript(codes) {
     // set it in the blue book, and climb back out for the red one.
     S('click', { id: 'pageMechanicalBlue' }),
     S('move', { id: 'retMechanical' }),
-    S('click', { id: 'blueBook' }),
+    S('click', { id: 'blueBook' }), S('closeBook'),
     S('move', { id: 'outLibrary' }),
     S('move', { id: 'towerDoor' }), S('move', { id: 'towerClimb' }),
     S('click', { id: 'mechanicalBook' }),
@@ -674,17 +674,17 @@ export function solveScript(codes) {
     S('click', { id: 'cageBoardTop' }), S('click', { id: 'cageDescend' }), S('click', { id: 'cageOut' }),
     // the red page rides home the same way: the cage lands, the panel flies.
     S('move', { id: 'retMechanical' }),
-    S('click', { id: 'redBook' }),
+    S('click', { id: 'redBook' }), S('closeBook'),
     // SELENITIC — burn the book and take the red page; the fireplace is
     // burned now, so every later flight home is one click.
     S('click', { id: 'fireplace' }), S('click', { id: 'fireplace' }),
     S('click', { id: 'pageSeleniticRed' }),
     S('move', { id: 'retSelenitic' }),
-    S('click', { id: 'redBook' }),
+    S('click', { id: 'redBook' }), S('closeBook'),
     S('click', { id: 'fireplace' }),
     S('click', { id: 'pageSeleniticBlue' }),
     S('move', { id: 'retSelenitic' }),
-    S('click', { id: 'blueBook' }),
+    S('click', { id: 'blueBook' }), S('closeBook'),
     S('click', { id: 'fireplace' }),
     // the sphere, the sounding path, the throne, the gear — one walk.
     S('click', { id: 'sphere' }), S('dial', { pad: 'sphere', i: 0, step: codes.sphere[0] }), S('dial', { pad: 'sphere', i: 1, step: codes.sphere[1] }), S('dial', { pad: 'sphere', i: 2, step: codes.sphere[2] }), S('dial', { pad: 'sphere', i: 3, step: codes.sphere[3] }), S('closePanel'),
@@ -716,7 +716,7 @@ export function solveScript(codes) {
     S('click', { id: 'pageChannelwoodRed' }),
     S('move', { id: 'hubBook' }),
     S('move', { id: 'ladderUp' }),
-    S('click', { id: 'redBook' }),
+    S('click', { id: 'redBook' }), S('closeBook'),
     S('move', { id: 'ladderDown' }),
     S('move', { id: 'channelwoodDoor' }),
     S('move', { id: 'toChanChannels' }),
@@ -724,7 +724,7 @@ export function solveScript(codes) {
     S('move', { id: 'retChanChannels' }),
     S('move', { id: 'retChannelwood' }),
     S('move', { id: 'ladderUp' }),
-    S('click', { id: 'blueBook' }),
+    S('click', { id: 'blueBook' }), S('closeBook'),
     // CABIN / SHIP — the safe, the ridge note, both pages, both books.
     S('move', { id: 'outLibrary' }), S('move', { id: 'cabinDoor' }),
     S('click', { id: 'cabinShelf' }), S('click', { id: 'safe' }),
@@ -737,12 +737,12 @@ export function solveScript(codes) {
     S('move', { id: 'retStoneDeck' }),
     S('click', { id: 'pageStoneshipRed' }),
     S('move', { id: 'retStoneship' }),
-    S('click', { id: 'redBook' }),
+    S('click', { id: 'redBook' }), S('closeBook'),
     S('move', { id: 'outLibrary' }), S('move', { id: 'cabinDoor' }),
     S('click', { id: 'safe' }),
     S('click', { id: 'pageStoneshipBlue' }),
     S('move', { id: 'retStoneship' }),
-    S('click', { id: 'blueBook' }),
+    S('click', { id: 'blueBook' }), S('closeBook'),
     S('click', { id: 'pedestal' }),
   ]
 }

@@ -458,13 +458,14 @@ console.log('MYST — the carry rule: one page at a time (#7967)')
   g.flags = { ...g.flags, switchPanel: true } // the red page's gear alcove, opened
   const r1 = dispatch(g, { t: 'click', id: 'pageMechanicalBlue' })
   ok(r1.events.includes('takePage') && r1.state.pages['blue:mechanical'] === true && r1.state.flags.pageBlue_mechanical === true, 'an empty hand lifts a page — it rides in hand and its spot closes')
-  const r2 = dispatch(r1.state, { t: 'click', id: 'pageMechanicalRed' })
+  // the red page lives in mechTop, behind the gear alcove (need: switchPanel)
+  const r2 = dispatch({ ...r1.state, node: 'mechTop' }, { t: 'click', id: 'pageMechanicalRed' })
   ok(r2.events.includes('blocked') && /hands are full/i.test(r2.state.message), 'a full hand refuses the next page — the message says so')
   ok(!r2.state.flags.pageRed_mechanical && r2.state.pages['red:mechanical'] === undefined, 'the refused page stays pinned where it is — nothing was taken')
   ok(JSON.stringify(r2.state.pages) === JSON.stringify({ 'blue:mechanical': true }), 'the hand still holds exactly the page it held')
   const r3 = dispatch({ ...r2.state, node: 'library' }, { t: 'click', id: 'blueBook' })
   ok(r3.events.includes('placePage') && Object.keys(r3.state.pages).length === 0 && r3.state.placed.blue === 1, 'the book takes the held page — placement empties the hand')
-  const r4 = dispatch({ ...r3.state, node: 'mechanical' }, { t: 'click', id: 'pageMechanicalRed' })
+  const r4 = dispatch({ ...r3.state, node: 'mechTop' }, { t: 'click', id: 'pageMechanicalRed' })
   ok(r4.events.includes('takePage') && r4.state.pages['red:mechanical'] === true, 'with the hand empty, the next round trip lifts again')
 }
 {
