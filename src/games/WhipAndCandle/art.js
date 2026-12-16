@@ -339,8 +339,8 @@ function buildBackground2() {
     g.fillStyle = 'rgba(8,6,16,0.42)'   // the ash wash — colder than the cold hall
     g.fillRect(0, 0, W, GROUND_Y)
 
-    // the stair arch he arrived by (left wall) — dark, and the keep lets
-    // no one back up it: the way down was the only way
+    // the stair arch he arrived by (left wall) — dark, and the way back up:
+    // hold left at its foot and the keep gives the Vigil Hall back (#8122)
     g.fillStyle = STONE_D
     g.fillRect(14, GROUND_Y - 62, 40, 62)
     g.fillStyle = '#07050e'
