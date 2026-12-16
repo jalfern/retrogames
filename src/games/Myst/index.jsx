@@ -729,6 +729,76 @@ const MystGame = () => {
         // #7937 — the island's opening mechanism: the shore's standing set,
         // the dial's count, and whether the panel has kept it.
         markers: () => ({ dial: gs.markerDial, standing: [...gs.codes.markers], solved: !!gs.flags.markerSolved, panel: gs.panelOpen }),
+        // #7943 — the stele read probe (the handoff's runtime probe): where
+        // each marker stele stands in the world, whether it is in frame, and
+        // what the camera's ray meets first on the way to it — the ground
+        // truth for "the groups enter the scene graph but draw nothing".
+        steles: () => {
+          const out = []
+          root.updateMatrixWorld(true)
+          camera.updateMatrixWorld(true)
+          const camPos = new THREE.Vector3()
+          camera.getWorldPosition(camPos)
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)
+          const rc = new THREE.Raycaster()
+          const identify = (o) => ({
+            d: 0,
+            spot: (o.userData && o.userData.spot) || null,
+            marker: o.userData && o.userData.marker != null ? o.userData.marker : null,
+            stele: !!(o.userData && o.userData.markerStele),
+            geo: (o.geometry && o.geometry.type) || '?',
+            landmark: (o.userData && o.userData.landmark) || null,
+          })
+          root.traverse((o) => {
+            if (!o.userData || o.userData.markerStele !== true || o.userData.marker == null) return
+            const wp = new THREE.Vector3()
+            o.getWorldPosition(wp)
+            const col = o.children.find((c) => c.userData && c.userData.spot)
+            const target = new THREE.Vector3()
+            if (col) col.getWorldPosition(target)
+            else target.copy(wp).add(new THREE.Vector3(0, 1.1, 0))
+            const camSpace = target.clone().applyMatrix4(camera.matrixWorldInverse)
+            const behind = camSpace.z > -0.1
+            const ndc = target.clone().project(camera)
+            const dir = target.clone().sub(camPos)
+            const dist = dir.length()
+            const facing = dir.clone().normalize().dot(fwd)
+            const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize()
+            const yawSuggest = Math.atan2(dir.dot(right), dir.dot(fwd)) * 180 / Math.PI
+            rc.set(camPos, dir.clone().normalize())
+            rc.near = 0.05
+            rc.far = dist + 1
+            const hits = rc.intersectObject(root, true)
+            const first = hits.length ? hits[0] : null
+            const info = first ? identify(first.object) : null
+            if (info) info.d = +first.distance.toFixed(2)
+            // the drawn surface under the stele: a ray down from 40 up, skipping
+            // the stele's own meshes — what the camera actually meets there
+            rc.set(new THREE.Vector3(wp.x, wp.y + 40, wp.z), new THREE.Vector3(0, -1, 0))
+            rc.far = 80
+            const isOwn = (m) => { let q = m; while (q) { if (q === o) return true; q = q.parent } return false }
+            const below = rc.intersectObject(root, true).filter((h) => !isOwn(h.object)).slice(0, 3)
+            const surface = below.length ? below.map((h) => ({ y: +h.point.y.toFixed(2), geo: h.object.geometry && h.object.geometry.type, sea: !!(h.object.userData && h.object.userData.isSea) })) : null
+            let visChain = true
+            let p = o
+            while (p) { if (p.visible === false) visChain = false; p = p.parent }
+            out.push({
+              marker: o.userData.marker,
+              world: wp.toArray().map((v) => +v.toFixed(2)),
+              behind,
+              facing: +facing.toFixed(2),
+              ndc: [+ndc.x.toFixed(2), +ndc.y.toFixed(2), +ndc.z.toFixed(2)],
+              inFrame: !behind && Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z >= -1 && ndc.z <= 1,
+              dist: +dist.toFixed(1),
+              visChain,
+              firstHit: info,
+              occluded: !!(info && !info.stele && info.d < dist - 0.3),
+              yawSuggest: Math.round(yawSuggest),
+              terrainSurface: surface,
+            })
+          })
+          return out
+        },
         // #1024 — park in the control room at the SPECTATOR. 'all' thaws every
         // lens (a returning explorer); the default keeps only what the walk to
         // Mechanical discovered, so the harness sees sealed lenses too.
