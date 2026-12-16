@@ -179,6 +179,16 @@ const WhipAndCandleGame = () => {
                     shake = 5
                     say('THE GILDED BLOCK CRACKS', '#f8d070')
                     if (audible) playSfx('clockblock')
+                } else if (e.t === 'bonebreak') {
+                    // bone takes the whip — the Gate Hall's door pillar or one
+                    // of the corridor's (#8135): bone shards and a dry crack.
+                    // The door's break names itself (a secret opens); the
+                    // corridor's pillars pay in silence — the score ticks.
+                    burst(e.x, e.y, '#e8e0c8', 12)
+                    burst(e.x, e.y, '#b0a888', 8)
+                    shake = 5
+                    if (s.room === 0) say('THE BONE PILLAR CRACKS', '#e8e0c8')
+                    if (audible) playSfx('bonebreak')
                 } else if (e.t === 'clockcandle') {
                     // a time candle breaks: the chime-burst pays the seconds
                     // back the way the heart pays its +1 — rising notes of the
@@ -196,6 +206,18 @@ const WhipAndCandleGame = () => {
                     payT = 110                 // the HUD's payout flash — the refund gets a body
                     say('THE CLOCK PAYS OUT', '#f8d070')
                     if (audible) playSfx('clockclear')
+                } else if (e.t === 'corridorpay') {
+                    // the corridor pays its cache (#8135): score, and the
+                    // keep's dagger steel — four hearts. Bone burst, not gold:
+                    // the clock pays in time's color, the corridor in bone's.
+                    // No payT — that flash is the TIME text's, and time is
+                    // not what this pays.
+                    burst(s.player.x, s.player.y - 16, '#e8e0c8', 16)
+                    burst(s.player.x, s.player.y - 16, '#f83600', 8)
+                    shake = 8
+                    flash = 5
+                    say('THE CORRIDOR PAYS — HEARTS +4', '#e8e0c8')
+                    if (audible) playSfx('corridorpay')
                 } else if (e.t === 'orb') {
                     // the payout arms the quiver — five blessed volleys until
                     // the throne. Steel, never sand-gold: the accent law.
@@ -227,7 +249,7 @@ const WhipAndCandleGame = () => {
                         shake = 5
                         if (audible) playSfx('bossHit')
                     } else {
-                        const foe = s.room === 1 ? s.knight : s.skeleton
+                        const foe = s.room === 1 ? s.knight : s.room === 4 ? s.corridorFoe : s.skeleton
                         burst(foe.x, foe.y - 16, s.room === 1 ? '#b8b8c8' : '#e8e0c8', 8)
                         shake = 5
                         if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'skelhit')
@@ -267,7 +289,11 @@ const WhipAndCandleGame = () => {
                     say('THE KEEP FALLS SILENT', '#b8b8c8')
                     if (audible) playSfx('hall')
                 } else if (e.t === 'skeldead') {
-                    burst(s.skeleton.x, s.skeleton.y - 12, '#e8e0c8', 16)
+                    // the bonewright is down — the Gate Hall's, or the corridor's
+                    // when the keeper is in room 4 (#8135). Same bone, same
+                    // crumble; the room decides which body scatters.
+                    const f = s.room === 4 ? s.corridorFoe : s.skeleton
+                    burst(f.x, f.y - 12, '#e8e0c8', 16)
                     shake = 12
                     flash = 8
                     rumble(300, 1)
@@ -302,7 +328,7 @@ const WhipAndCandleGame = () => {
                     say('THE DESCENT', '#58d8f8')
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
-                    say(e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
+                    say(e.room === 4 ? 'THE BONE CORRIDOR' : e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
                     if (audible) playSfx('banner')
                 } else if (e.t === 'continue') {
                     say('THE VIGIL RESUMES', '#f8d800')

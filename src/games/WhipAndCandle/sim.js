@@ -1547,7 +1547,7 @@ function breakClockBlock(gs) {
 // end, and the corridor's mouth waits there.
 function breakBoneDoor(gs) {
     gs.boneDoor.alive = false
-    gs.events.push({ t: 'bonebreak' })
+    gs.events.push({ t: 'bonebreak', x: BONE_DOOR_X, y: GROUND_Y - 20 })
 }
 
 // The corridor's law: a broken bone pillar pays the clock candles' language
@@ -1559,7 +1559,7 @@ function breakBoneDoor(gs) {
 function breakCorridorPillar(gs, i) {
     gs.corridor.pillars[i] = false
     gs.score += CORRIDOR_PILLAR_SCORE
-    gs.events.push({ t: 'bonebreak' })
+    gs.events.push({ t: 'bonebreak', x: CORRIDOR_PILLAR_XS[i], y: GROUND_Y - 20 })
     if (!gs.corridor.paid && gs.corridor.pillars.every((alive) => !alive)) {
         gs.corridor.paid = true
         gs.score += CORRIDOR_CLEAR_SCORE

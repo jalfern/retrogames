@@ -17,7 +17,10 @@ import { spawnSync } from 'node:child_process'
 import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
     GALLERY, GROUND_Y, DESCENT_TICKS, TIME_LIMIT,
     CLOCK_BLOCK, CLOCK_DOOR_X, ROOM3_SPAWN_X, CLOCK_EXIT_X, ROOM1_GALLERY_X,
-    CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME } from '../src/games/WhipAndCandle/sim.js'
+    CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME,
+    // the corridor (#8135) — constants position the audit; every expectation
+    // below is a LITERAL number, so a changed constant cannot slip through
+    BONE_DOOR_X, ROOM4_SPAWN_X, ROOM4_EXIT_X, CORRIDOR_PILLAR_XS, CORRIDOR_FOE_X } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { makeBanners, pushBanner, tickBanners, clearBanners } from '../src/games/WhipAndCandle/banners.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -114,6 +117,8 @@ const run = (gs, inputFn, ticks) => {
     ok('the ledger run banks the knight\'s cross on the walk-over and never hurls it',
         gs.cross === 3 && gs.stats.crosses === 0 && gs.crossdrop === null,
         `cross ${gs.cross}, thrown ${gs.stats.crosses}`)
+    // the corridor's law: no plan enters — the ledger stands outside room 4
+    ok('the ledger run never sees the corridor', !rooms.has(4), `rooms {${[...rooms]}}`)
 }
 
 // ------------------------------------------------- 3b. the demo variant shows the room
@@ -145,6 +150,8 @@ const run = (gs, inputFn, ticks) => {
     ok('the variant banks the same hearts and kills as the proof',
         gs.hearts === 2 && gs.stats.kills === 3, `hearts ${gs.hearts}, kills ${gs.stats.kills}`)
     ok('the payout armed the quiver the ledger run never sees', gs.orb > 0, `orb ${gs.orb}`)
+    // the detour visits the clock room and only the clock room — 5400 stands
+    ok('the variant never detours to the corridor either', !rooms.has(4), `rooms {${[...rooms]}}`)
 }
 
 // ---------------------------------------------------------------- 4. hurt, lives and the end

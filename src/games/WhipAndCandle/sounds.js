@@ -47,6 +47,14 @@ export const SFX = {
         { k: 'noise', d: 0.16, v: 0.12 },
         { k: 'sweep', f0: 320, f1: 70, d: 0.22, w: 'triangle', v: 0.08 },
     ],
+    // bone takes the whip — the door or a pillar cracks (#8135): a dry snap
+    // under a settling thud. Bone's own voice: no glass, no gold, no ring —
+    // the architecture of the corridor, larger than the bonewright's crack
+    bonebreak: [
+        { k: 'noise', d: 0.07, v: 0.1 },
+        { k: 'tone', f: 240, d: 0.05, w: 'square', v: 0.08 },
+        { k: 'sweep', f0: 400, f1: 90, d: 0.16, w: 'triangle', v: 0.07 },
+    ],
     // the axe leaves the hand: a metallic whiff
     throw: [
         { k: 'sweep', f0: 300, f1: 820, d: 0.1, w: 'sawtooth', v: 0.06 },
@@ -193,6 +201,14 @@ export const SFX = {
         { k: 'tone', f: 1047, d: 0.09, w: 'square', v: 0.07 },
         { k: 'tone', f: 1319, d: 0.09, w: 'square', v: 0.07 },
         { k: 'tone', f: 1568, d: 0.16, w: 'square', v: 0.08 },
+    ],
+    // the corridor pays its cache (#8135): a rising bone chime — the keep's
+    // ammo counted out. Triangle, not square: warm where the clock's payout
+    // is brass. The C climb (523-784-1047), a third below the cross's E.
+    corridorpay: [
+        { k: 'tone', f: 523, d: 0.07, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 784, d: 0.07, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 1047, d: 0.15, w: 'triangle', v: 0.09 },
     ],
     // the quiver blessed: a bright steel chime — the payout made audible,
     // higher and cleaner than the fanfare, because what it arms is steel
