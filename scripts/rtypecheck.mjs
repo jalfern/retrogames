@@ -3896,8 +3896,13 @@ const browser = await launch()
     r.check('POD again calls the shell home to the nose', homed.pod === 'attached', `pod=${homed.pod}`)
 
     // #2925 Options-launch through the shell: a real N press throws the orbs,
-    // and the horizon takes them — the rack reports bare
-    await page.evaluate(() => window.__game.reset(3))
+    // and the horizon takes them — the rack reports bare.
+    // #8017: the contract owns the loop from reset on (#7780 — reset() holds
+    // loopLock and the frame loop zeroes its accumulator while held), so this
+    // generation of laws — real key press, wall-clock wait — needs the loop
+    // back: release() rides every reset here. The laws after the ember law
+    // drive contract steps instead and stay locked (their own comment says why).
+    await page.evaluate(() => { window.__game.reset(3); window.__game.release() })
     await page.waitForTimeout(150)
     await page.evaluate(() => window.__rTest.setup({ giveOptions: true, inv: 999999 }))
     await page.keyboard.press('KeyN')
@@ -3919,7 +3924,7 @@ const browser = await launch()
     // at phone width (the pad also hides at trusted keyboard input: touch first;
     // the tap is a real pointer sequence on the button element).
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.evaluate(() => window.__game.reset(3))
+    await page.evaluate(() => { window.__game.reset(3); window.__game.release() }) // #8017 the loop rides the reset back
     await page.waitForTimeout(150)
     await page.evaluate(() => window.dispatchEvent(new Event('touchstart')))
     const padHasThrow = await page.evaluate(() =>
@@ -4041,26 +4046,48 @@ const browser = await launch()
     // the score field, and it self-mutes when hotAnn runs out. The leg above
     // ended on game-over and setup early-returns off 'play' — reset first
     // (the #2901 leg reseeds for itself too, so ordering stays safe).
+    // #8017: the reset holds the loop (#7780), so the panic latch and the
+    // hotAnn burn ride contract steps — the deterministic drive the #2934
+    // law uses — and only the paint waits on the rAF chain (paint() runs
+    // every frame, locked or not). The wall-clock form of this law flaked
+    // late in the leg on software Chrome (the #2934 comment says so); the
+    // ember no longer is the one that throttles.
+    // The glyph also flickers — '#ff7030' one window of four ticks,
+    // '#7c2810' the next ((gs.tick >> 2) % 2, art.js) — and a locked loop
+    // freezes the tick mid-window, so the law walks the flicker: poll, step
+    // one window, poll again. Two polls catch a bright phase at most; the
+    // hotAnn budget (~60 ticks) is the cap, and the mute law steps the rest.
     await page.evaluate(() => window.__game.reset(5))
     await page.waitForTimeout(200)
-    await page.evaluate(() => { window.__rTest.setup({ toPhase1: true, inv: 999999 }) })
-    await page.evaluate(() => { window.__rTest.setup({ heat: 0 }) })
+    await page.evaluate(() => {
+        window.__rTest.setup({ toPhase1: true, inv: 999999 })
+        window.__rTest.setup({ heat: 0 }) // the mark sits exactly at HEAT_AT
+        window.__game.step({}, 2) // the latch fires on the next tick
+    })
     let emberPx = 0
     try {
-        await page.waitForFunction(() => {
-            if (window.__rTest.probe().p1hot !== 1) return false
-            window.__emberPx = 0
-            const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
-            if (!cv) return false
-            const d = cv.getContext('2d').getImageData(120, 8, 18, 7).data
-            let n = 0
-            for (let i = 0; i < d.length; i += 4) if (d[i] > 190 && d[i + 1] > 60 && d[i + 1] < 190 && d[i + 2] < 90) n++
-            window.__emberPx = n
-            return n >= 10
-        }, { timeout: 4000 })
-        emberPx = await page.evaluate(() => window.__emberPx)
+        for (let i = 0; i < 16 && emberPx < 10; i++) {
+            const ann = await page.evaluate(() => window.__rTest.probe().p1ann)
+            if (ann <= 0) break // the voice ran out before a bright window
+            try {
+                await page.waitForFunction(() => {
+                    if (window.__rTest.probe().p1hot !== 1) return false
+                    window.__emberPx = 0
+                    const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
+                    if (!cv) return false
+                    const d = cv.getContext('2d').getImageData(120, 8, 18, 7).data
+                    let n = 0
+                    for (let i = 0; i < d.length; i += 4) if (d[i] > 190 && d[i + 1] > 60 && d[i + 1] < 190 && d[i + 2] < 90) n++
+                    window.__emberPx = n
+                    return n >= 10
+                }, { timeout: 750 })
+                emberPx = await page.evaluate(() => window.__emberPx)
+            } catch {}
+            await page.evaluate(() => window.__game.step({}, 4)) // flip the flicker window
+        }
     } catch {}
     r.check('#2906 the ember voice burns on canvas: HOT appears by the score at ignition', emberPx >= 10, `ember px=${emberPx}`)
+    await page.evaluate(() => window.__game.step({}, 80)) // hotAnn is ~60 ticks — the voice runs out
     let muted = false
     try {
         await page.waitForFunction(() => {
