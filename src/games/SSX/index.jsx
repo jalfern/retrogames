@@ -16,7 +16,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push } from './sim.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel } from './sim.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -1163,7 +1163,10 @@ const SSXGame = () => {
             if (h.meterFill) h.meterFill.style.width = `${p.meter.toFixed(0)}%`
             if (h.meterFull) h.meterFull.style.opacity = p.meter >= 100 ? (Math.floor(now / 160) % 2 ? '1' : '0.3') : '0'
             if (h.speed) h.speed.textContent = String(Math.round(p.v * 3.6))
-            if (h.rank) h.rank.textContent = g.mode === 'showoff' ? 'SHOWOFF' : `P${p.place}/6`
+            // #8002: the chip reads the sim's rank law — the gate keeps the
+            // design's P1 until the first run tick books a live place, so the
+            // rAF loop can never paint the unbooked P0/6 over it.
+            if (h.rank) h.rank.textContent = rankLabel(g)
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
             if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`

@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel } from '../src/games/SSX/sim.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -546,6 +546,15 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#7764 the standings pay the full table every heat',
         g.standings.reduce((a, b) => a + b, 0) === PLACE_PTS.reduce((a, b) => a + b, 0) * HEATS)
     ok('#7764 the champion still beats the classified field', g.standings[0] === PLACE_PTS[0] * HEATS)
+}
+{ // #8002 unit: the rank chip never reads a place that does not exist
+    const g = makeGame('race')
+    ok('#8002 the gate keeps the design P1/6, never the unbooked P0/6', rankLabel(g) === 'P1/6')
+    run(g, 181); clear(g)
+    ok('#8002 the first run tick replaces it with the live place',
+        g.riders[0].place >= 1 && rankLabel(g) === `P${g.riders[0].place}/6`)
+    const s = makeGame('showoff')
+    ok('#8002 showoff never shows a place', rankLabel(s) === 'SHOWOFF')
 }
 { // #7764 unit: finishers keep their line books, DNFs take the next places by s
     const g = makeGame('race'); run(g, 181); clear(g)

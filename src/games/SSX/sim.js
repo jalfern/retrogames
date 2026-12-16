@@ -695,6 +695,16 @@ export function step(g, inp = {}) {
     p.place = 1 + g.riders.filter((q) => q.id !== 0 && q.s > p.s).length
 }
 
+// #8002: the face-plate rank law lives in the sim so the Node audit can pin
+// it. `place` is booked at the line and the live place rides the run ticks;
+// through the countdown the sim has no place yet, and the chip must keep the
+// design's P1 — never the P0 of a rider the field has not ranked. Showoff
+// never shows a place at all. Display only: nothing here writes `place`.
+export function rankLabel(g) {
+    if (g.mode === 'showoff') return 'SHOWOFF'
+    return `P${g.riders[0].place || 1}/6`
+}
+
 function endHeatEnd(g) {
     // #7989: the final heat's books are never loaded out — bank them here so
     // the summary reads the tournament, and the DNF place like loadHeat does.
