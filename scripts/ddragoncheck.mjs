@@ -46,7 +46,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -450,7 +450,7 @@ const runFull = (seed, max = 120000) => {
     gs.billy.weapon = 'knife'
     gs.pickups.push({ x: gs.billy.x + 4, y: gs.billy.y, kind: 'whip', bob: 0 })
     step(gs, {}); gs.events.length = 0
-    r.check('one in hand: walking over a second weapon changes nothing', gs.billy.weapon === 'knife' && gs.pickups.length === 1, `weapon=${gs.billy.weapon} pickups=${gs.pickups.length}`)
+    r.check('one in hand: walking over a second weapon changes nothing', gs.billy.weapon === 'knife' && gs.pickups.filter((p) => p.kind === 'whip').length === 1, `weapon=${gs.billy.weapon} pickups=${gs.pickups.map((p) => p.kind).join(',')}`)
     const g2 = runFull(10)
     for (let i = 0; i < 300 && !(g2.mode === 'play' && g2.stage === 1); i++) { step(g2, autopilot(g2)); g2.events.length = 0 }
     r.check('the loop re-arms Walnuts Street: barrels refill for the next pass', g2.mode === 'play' && g2.stage === 1 && g2.barrels.length === 3 && g2.barrels.every((q) => q.hp === CFG.barrelHp), `mode=${g2.mode} stage=${g2.stage} barrels=${g2.barrels.map((q) => q.hp).join('/')}`)
@@ -601,7 +601,7 @@ const runFull = (seed, max = 120000) => {
     r.check('#7745: a round ON the line takes the life it finds — the depth law, bullet edition',
         g3.billy.lives === 2, `lives=${g3.billy.lives}`)
     r.check('#7745: a casing is not steel — the magazine never lands as pickable weapons',
-        g3.pickups.length === 0, `pickups=${g3.pickups.length}`)
+        g3.pickups.every((p) => p.kind === 'rock'), `pickups=${g3.pickups.map((p) => p.kind).join(',') || 'none'} (the street's own rubble only)`)
     // off the lane the rounds walk past
     const g4 = makeGame(75)
     g4.billy.inv = 0
@@ -1083,7 +1083,7 @@ const runFull = (seed, max = 120000) => {
         let spent = false
         for (let i = 0; i < 40 && !spent; i++) { step(gs, {}); gs.events.length = 0; if (!gs.projectiles.includes(pr)) spent = true }
         r.check('#7775 gap 3: the thrown heavy shatters where the blade sticks — first man down for 3, the heavy spent, and no steel left behind',
-            spent && e.hp <= 6 && gs.pickups.length === 0, `hp=${e.hp} spent=${spent}`)
+            spent && e.hp <= 6 && gs.pickups.every((p) => p.kind === 'rock'), `hp=${e.hp} spent=${spent} pickups=${gs.pickups.map((p) => p.kind).join(',')}`)
     }
     // The kick-hurl: the multi law — a kicked barrel runs over anyone in its path
     {
@@ -2686,10 +2686,280 @@ console.log('p2 pad seat (#2860)')
         isReSeat(-1) === false && isReSeat(0) === true && isReSeat(5000) === true)
 }
 
+// ------------------------- #7775 gap 3: the table — bat, dynamite, rock, carton ---
+// The arcade's seven-deep table (knife, dynamite, bat, whip, carton, drum,
+// rock): knife/whip/stick ride the drop, drum rides the prop, and the table's
+// four stand in the world as their own pickups — one per chapter, themed to
+// its place. Static placement is deliberate: the drop's rng flow is pinned law
+// and the table does not ride it. Pinned here: placement per chapter (and the
+// restock on a fresh field), one-in-hand, the bat's arc (bite + knockdown +
+// the depth law + the wood law), the dynamite's blast (contact AND fuse, the
+// radius, men only), the rock's roll (flat, single-hit), the carton's bounce
+// (two hops), the casing law (spent table is nobody's pickup), and the table
+// in hand riding stateHash.
+{ // the table stands in the world — one item per chapter, and a fresh field restocks
+    const t1 = makeGame(3)
+    r.check('table: the street stocks its rubble', t1.pickups.some((p) => p.kind === 'rock'), `pickups=${t1.pickups.map((p) => p.kind).join(',') || 'none'}`)
+    const t2 = makeGame(3); enterStage2(t2)
+    r.check('table: the site stocks its powder', t2.pickups.some((p) => p.kind === 'dynamite'), `pickups=${t2.pickups.map((p) => p.kind).join(',') || 'none'}`)
+    const t3 = makeGame(3); enterStage3(t3)
+    r.check('table: the floor stocks its carton', t3.pickups.some((p) => p.kind === 'carton'), `pickups=${t3.pickups.map((p) => p.kind).join(',') || 'none'}`)
+    const t4 = makeGame(3); enterStage4(t4)
+    r.check('table: the yard stocks the gang\u2019s bat', t4.pickups.some((p) => p.kind === 'bat'), `pickups=${t4.pickups.map((p) => p.kind).join(',') || 'none'}`)
+    t4.pickups.length = 0
+    enterStage4(t4)
+    r.check('table: a fresh field restocks the chapter\u2019s own item', t4.pickups.some((p) => p.kind === 'bat'), `pickups=${t4.pickups.map((p) => p.kind).join(',') || 'none'}`)
+    r.check('table: the table is a table — makeTable stocks every chapter',
+        [1, 2, 3, 4].every((s) => makeTable(s).length === 1), 'one item per chapter')
+}
+{ // the bat: the melee answer — pickup, swing, bite, knockdown, the depth law, the wood law
+    const gs = makeGame(12)
+    gs.waveIdx = 99   // no wave interference — the fight is the pin's
+    gs.pickups.push({ x: gs.billy.x + 6, y: gs.billy.y, kind: 'bat', bob: 0 })
+    step(gs, {}); gs.events.length = 0
+    r.check('bat: the table\u2019s swing is in your hand', gs.billy.weapon === 'bat', `weapon=${gs.billy.weapon}`)
+    const e = mk('williams', gs.billy.x + 20, gs.billy.y, { hp: 9, attackCooldown: 99999 })
+    gs.enemies.push(e)
+    step(gs, { punch: true }); gs.events.length = 0
+    r.check('bat: PUNCH swings — not a throw, the hand keeps the bat',
+        gs.billy.state === 'bat' && gs.billy.weapon === 'bat', `state=${gs.billy.state} weapon=${gs.billy.weapon}`)
+    for (let i = 0; i < 16; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('bat: the arc bites for 4 — a 9-hp man stands at 5', e.hp === 5, `hp=${e.hp}`)
+    r.check('bat: the knockdown law — a swung bat floors a standing man (44 ticks flat)',
+        e.state === 'down', `state=${e.state} (downTime ${CFG.downTime})`)
+    // the depth law: a man ten deep is untouched by the swing
+    const g2 = makeGame(12)
+    g2.waveIdx = 99
+    g2.billy.weapon = 'bat'; g2.billy.face = 1; g2.billy.state = 'idle'
+    const e2 = mk('williams', g2.billy.x + 20, g2.billy.y + 14, { attackCooldown: 99999 })
+    g2.enemies.push(e2)
+    // the enemy's walk law depth-tracks toward Billy (0.8×speed a tick) — over
+    // the swing's 16-tick window it would close the 4px of slack and land.
+    // Re-pin the lane after every step: each step begins at +14, one step of
+    // tracking short of the swing's tol(10). The law under test is the slack.
+    for (let i = 0; i < 16; i++) { step(g2, { punch: i === 0 }); e2.y = g2.billy.y + 14; g2.events.length = 0 }
+    r.check('bat: the depth law holds — ten deep, the swing finds nothing', e2.hp === 4 && e2.state !== 'down', `hp=${e2.hp} state=${e2.state}`)
+    // the wood law: the swing splinters the street's barrels (that is how steel comes out)
+    const g3 = makeGame(12)
+    g3.waveIdx = 99
+    g3.billy.weapon = 'bat'; g3.billy.face = 1; g3.billy.state = 'idle'
+    const bar = g3.barrels[0]
+    g3.billy.x = bar.x - 18; g3.billy.y = bar.y
+    for (let i = 0; i < 110 && g3.barrels.includes(bar); i++) { step(g3, { punch: i % 26 === 0 }); g3.events.length = 0 }
+    r.check('bat: the swing splinters wood — the bat clears the barrel law', !g3.barrels.includes(bar), `barHp=${bar.hp}`)
+}
+{ // the dynamite: thrown on the knife's beat, contact OR fuse — it blows; the radius owns the lane
+    const gs = makeGame(13)
+    gs.waveIdx = 99
+    gs.pickups.push({ x: gs.billy.x + 6, y: gs.billy.y, kind: 'dynamite', bob: 0 })
+    step(gs, {}); gs.events.length = 0
+    r.check('dynamite: the powder is in your hand', gs.billy.weapon === 'dynamite', `weapon=${gs.billy.weapon}`)
+    const e = mk('williams', gs.billy.x + 60, gs.billy.y, { hp: 5, attackCooldown: 99999 })
+    gs.enemies.push(e)
+    const before = gs.pickups.length
+    step(gs, { punch: true }); gs.events.length = 0
+    r.check('dynamite: PUNCH throws it — the hand empties, the stick flies',
+        gs.billy.state === 'throw' && gs.billy.weapon === null, `state=${gs.billy.state} weapon=${gs.billy.weapon}`)
+    let blew = false
+    for (let i = 0; i < 60 && !blew; i++) { step(gs, {}); if (gs.events.includes('dynamite_blast')) blew = true; gs.events.length = 0 }
+    r.check('dynamite: contact with a man — it blows (the blast takes the 5-hp man)', blew && (e.state === 'dying' || e.hp <= 0), `blew=${blew} hp=${e.hp} state=${e.state}`)
+    r.check('dynamite: the casing law — spent powder is nobody\u2019s pickup', gs.pickups.length === before, `pickups ${before}->${gs.pickups.length}`)
+    // the fuse: a throw into a CLEAN empty lane still blows at the fuse's end
+    const g2 = makeGame(13)
+    g2.waveIdx = 99
+    g2.enemies.length = 0
+    g2.barrels.length = 0   // the fuse's own test — no wood to catch the stick first
+    g2.billy.weapon = 'dynamite'; g2.billy.face = 1; g2.billy.state = 'idle'
+    step(g2, { punch: true })
+    let fuseBlew = false, ticks = 0
+    for (let i = 0; i < CFG.dynamite.fuse + 30 && !fuseBlew; i++) { step(g2, {}); ticks++; if (g2.events.includes('dynamite_blast')) fuseBlew = true; g2.events.length = 0 }
+    r.check('dynamite: the fuse speaks — a clean lane blows at the fuse\u2019s end', fuseBlew && ticks <= CFG.dynamite.fuse + 16, `blew=${fuseBlew} ticks=${ticks} fuse=${CFG.dynamite.fuse}`)
+    // the radius: a man inside falls; a man beyond the blast and a man on another lane walk
+    const g3 = makeGame(13)
+    g3.waveIdx = 99
+    g3.enemies.length = 0
+    g3.billy.weapon = 'dynamite'; g3.billy.face = 1; g3.billy.state = 'idle'
+    const near = mk('williams', g3.billy.x + 40, g3.billy.y, { hp: 5, attackCooldown: 99999 })
+    const far = mk('williams', g3.billy.x + 95, g3.billy.y, { hp: 9, attackCooldown: 99999 })
+    const deep = mk('williams', g3.billy.x + 40, g3.billy.y + 30, { hp: 9, attackCooldown: 99999 })
+    g3.enemies.push(near, far, deep)
+    step(g3, { punch: true })
+    for (let i = 0; i < 60; i++) { step(g3, {}); g3.events.length = 0 }
+    r.check('dynamite: the blast owns its radius — the near man falls, the far man and the deep lane walk',
+        (near.state === 'dying' || near.hp <= 0) && far.hp === 9 && deep.hp === 9,
+        `near=${near.hp}/${near.state} far=${far.hp}/${far.state} deep=${deep.hp}/${deep.state}`)
+}
+{ // the rock: thrown flat and fast, single-hit, spent — "barrels and rocks roll"
+    const gs = makeGame(14)
+    gs.waveIdx = 99
+    gs.pickups.push({ x: gs.billy.x + 6, y: gs.billy.y, kind: 'rock', bob: 0 })
+    step(gs, {}); gs.events.length = 0
+    r.check('rock: the stone is in your hand', gs.billy.weapon === 'rock', `weapon=${gs.billy.weapon}`)
+    const e = mk('williams', gs.billy.x + 70, gs.billy.y, { hp: 9, attackCooldown: 99999 })
+    gs.enemies.push(e)
+    const before = gs.pickups.length
+    step(gs, { punch: true })
+    let pr = null
+    for (let i = 0; i < 6 && !pr; i++) { step(gs, {}); gs.events.length = 0; pr = gs.projectiles.find((q) => q.kind === 'rock') || null }
+    r.check('rock: it leaves flat — the roll law, no arc (z stays home)', !!pr && pr.law === 'roll' && pr.z === 0, pr ? `law=${pr.law} z=${pr.z}` : 'none')
+    let spent = false
+    for (let i = 0; i < 60 && !spent; i++) { step(gs, {}); gs.events.length = 0; if (!gs.projectiles.includes(pr)) spent = true }
+    r.check('rock: single-hit — the first man down for 3, the stone spent',
+        spent && e.hp <= 6, `hp=${e.hp} spent=${spent}`)
+    r.check('rock: the casing law — a spent stone is nobody\u2019s pickup', gs.pickups.length === before, `pickups ${before}->${gs.pickups.length}`)
+}
+{ // the carton: thrown, arcs and hops — the crate's light cousin, spent at the second contact
+    const gs = makeGame(15)
+    gs.waveIdx = 99
+    gs.pickups.push({ x: gs.billy.x + 6, y: gs.billy.y, kind: 'carton', bob: 0 })
+    step(gs, {}); gs.events.length = 0
+    r.check('carton: the box is in your hand', gs.billy.weapon === 'carton', `weapon=${gs.billy.weapon}`)
+    const e = mk('williams', gs.billy.x + 120, gs.billy.y, { hp: 9, attackCooldown: 99999 })
+    gs.enemies.push(e)
+    const before = gs.pickups.length
+    step(gs, { punch: true })
+    let pr = null, maxZ = 0, bounces = 0
+    for (let i = 0; i < 6 && !pr; i++) { step(gs, {}); gs.events.length = 0; pr = gs.projectiles.find((q) => q.kind === 'carton') || null }
+    for (let i = 0; i < 90 && gs.projectiles.includes(pr); i++) {
+        step(gs, {})
+        if (pr) { maxZ = Math.max(maxZ, pr.z); bounces += gs.events.filter((ev) => ev === 'prop_bounce').length }
+        gs.events.length = 0
+    }
+    r.check('carton: it arcs — the bounce law lifts it off the lane', !!pr && maxZ > 4, `maxZ=${maxZ}`)
+    r.check('carton: two hops where a crate takes three — spent at the second contact', bounces >= 1 && !gs.projectiles.includes(pr), `bounces=${bounces} spent=${!gs.projectiles.includes(pr)}`)
+    r.check('carton: the casing law — a spent carton is nobody\u2019s pickup', gs.pickups.length === before, `pickups ${before}->${gs.pickups.length}`)
+    r.check('carton: light — its bite is 2, the crate\u2019s heft is not', pr && pr.dmg === 2, `dmg=${pr ? pr.dmg : '?'}`)
+}
+{ // the table in hand rides stateHash — the carry law, table edition
+    const gs = makeGame(16)
+    gs.billy.weapon = null; const hEmpty = stateHash(gs)
+    gs.billy.weapon = 'knife'; const hKnife = stateHash(gs)
+    gs.billy.weapon = 'bat'; const hBat = stateHash(gs)
+    gs.billy.weapon = 'dynamite'; const hDyn = stateHash(gs)
+    r.check('hash: the table in hand is the future — knife, bat, powder and the empty hand differ',
+        hEmpty !== hKnife && hKnife !== hBat && hBat !== hDyn, `${hEmpty} ${hKnife} ${hBat} ${hDyn}`)
+    gs.billy.weapon = null
+    gs.billy.state = 'throw'; gs.billy.throwKind = 'rock'; const hRockThrow = stateHash(gs)
+    gs.billy.throwKind = 'carton'; const hCartonThrow = stateHash(gs)
+    gs.billy.state = 'idle'; gs.billy.throwKind = null
+    r.check('hash: the throw\u2019s own kind rides mid-delivery — a rock and a carton in the air differ',
+        hRockThrow !== hCartonThrow, `${hRockThrow} vs ${hCartonThrow}`)
+    r.check('hash: the table\u2019s kinds all carry their own number',
+        Object.values(WEAPON_HASH).length === 7 && new Set(Object.values(WEAPON_HASH)).size === 7, Object.keys(WEAPON_HASH).join(','))
+}
+
 // ------------------------------------------------------------- the mutants ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
     const plants = [
+        {
+            // #7775 gap 3: the table never stands in the world — the chapters
+            // stay bare and the seven-deep armory stays three-deep forever.
+            name: 'table-blind',
+            anchor: 'export function makeTable(stage = 1) {\n    const mid = ((DEEP_TOP + DEEP_BOT) / 2) | 0',
+            plant: 'export function makeTable(stage = 1) {\n    if (stage) return [] /* MUTANT(table-blind): the table never enters the world */\n    const mid = ((DEEP_TOP + DEEP_BOT) / 2) | 0',
+            harm: async (mod) => {
+                const stocked = [1, 2, 3, 4].every((s) => mod.makeTable(s).length > 0)
+                const gs = mod.makeGame(1)
+                return !stocked && gs.pickups.length === 0
+                    ? 'HARM NAMED: every chapter stands bare — the street, site, floor and yard stock nothing, and the arcade\u2019s seven-deep weapon table stays three-deep: the bat, powder, stone and carton never enter the fight, and the gap this commission close stays open in the shipped game'
+                    : null
+            },
+        },
+        {
+            // #7775 gap 3: the powder walks the lane and never blows — the
+            // fuse's read was a lie and the table's biggest weapon is a dud.
+            name: 'dynamite-dud',
+            anchor: 'if (!done && (pr.x < 8 || pr.x > STAGE_W - 8 || pr.fuse <= 0)) done = true',
+            plant: 'if (!done && (pr.x < 8 || pr.x > STAGE_W - 8 || false)) done = true /* MUTANT(dynamite-dud): the fuse never speaks */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(13)
+                gs.waveIdx = 99
+                gs.enemies.length = 0
+                gs.barrels.length = 0
+                gs.billy.weapon = 'dynamite'; gs.billy.face = 1; gs.billy.state = 'idle'
+                mod.step(gs, { punch: true })
+                let blew = false
+                for (let i = 0; i < mod.CFG.dynamite.fuse + 30 && !blew; i++) { mod.step(gs, {}); gs.events.length = 0; if (gs.events.includes('dynamite_blast')) blew = true }
+                return !blew
+                    ? 'HARM NAMED: the stick walks the clean lane and never blows — the fuse is a read with no consequence, the blast never arrives, and the dynamite is a dud the player learns to fear for nothing: the arcade\u2019s powder barrel becomes a thrown stick'
+                    : null
+            },
+        },
+        {
+            // #7775 gap 3: the bat bites but never drops the man — the
+            // table's swing loses its knockdown authority.
+            name: 'bat-soft',
+            anchor: "const down = p.state === 'kick' || stick || p.state === 'whip' || p.state === 'bat'",
+            plant: "const down = p.state === 'kick' || stick || p.state === 'whip' /* MUTANT(bat-soft): the bat's swing never floors a man */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(12)
+                gs.waveIdx = 99
+                gs.billy.weapon = 'bat'; gs.billy.face = 1; gs.billy.state = 'idle'
+                const e = { id: 900, kind: 'williams', x: gs.billy.x + 20, y: gs.billy.y, face: -1, hp: 9, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false }
+                gs.enemies.push(e)
+                mod.step(gs, { punch: true })
+                for (let i = 0; i < 16; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                return e.hp === 5 && e.state !== 'down'
+                    ? 'HARM NAMED: the arc bites (9 -> 5) but the man stays on his feet — the bat swings like a wet noodle, the knockdown law forgets the table, and a swung bat becomes a slower, weaker jab: the melee answer loses its authority'
+                    : null
+            },
+        },
+        {
+            // #7775 gap 3: the carton slides flat like a stone — the crate's
+            // light cousin loses its arc and the bounce law reads as a bug.
+            name: 'carton-stone',
+            anchor: 'z: 12, vz: CFG.carton.vz, hops: 0, hopsMax: CFG.carton.hops,',
+            plant: 'z: 0, vz: 0, hops: 0, hopsMax: CFG.carton.hops, /* MUTANT(carton-stone): the carton never leaves the ground */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(15)
+                gs.waveIdx = 99
+                gs.billy.weapon = 'carton'; gs.billy.face = 1; gs.billy.state = 'idle'
+                mod.step(gs, { punch: true })
+                let pr = null
+                for (let i = 0; i < 6 && !pr; i++) { mod.step(gs, {}); gs.events.length = 0; pr = gs.projectiles.find((q) => q.kind === 'carton') || null }
+                let maxZ = 0
+                for (let i = 0; i < 90 && gs.projectiles.includes(pr); i++) { mod.step(gs, {}); gs.events.length = 0; if (pr) maxZ = Math.max(maxZ, pr.z) }
+                return maxZ < 1
+                    ? 'HARM NAMED: the carton never leaves the lane — no arc, no hop, the bounce law slides it flat like a stone: the crate\u2019s light cousin loses the one read that tells it apart from the rock, and "crates bounce" stops being true of the table'
+                    : null
+            },
+        },
+        {
+            // #7775 gap 3: the spent stone comes back as steel — the casing
+            // law breaks and the yard becomes an armoury.
+            name: 'casing-blind',
+            anchor: "gs.events.push('rock_spent')   // #7775 gap 3: the stone does not splinter — it lands with a thud",
+            plant: "gs.events.push('rock_spent'); gs.pickups.push({ x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y, kind: 'rock', bob: 0 }) /* MUTANT(casing-blind): the spent rock lands as a pickup */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(14)
+                gs.waveIdx = 99
+                gs.enemies.length = 0
+                gs.billy.weapon = 'rock'; gs.billy.face = 1; gs.billy.state = 'idle'
+                const before = gs.pickups.length
+                mod.step(gs, { punch: true })
+                for (let i = 0; i < 80; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                return gs.pickups.length > before
+                    ? 'HARM NAMED: the spent stone lands back on the street as pickable steel — the casing law (#7745, "a spent heavy is nobody\u2019s pickup") breaks for the table, one thrown rock becomes an infinite rock, and the yard fills with free ammunition: the economy the whole weapon system rides collapses'
+                    : null
+            },
+        },
+        {
+            // #7775 gap 3: the table in hand goes invisible to the hash — a
+            // dynamite and a knife at the same pixel share a future.
+            name: 'hash-blind',
+            anchor: 'mix(p.weapon ? (WEAPON_HASH[p.weapon] || 0) : 0)',
+            plant: 'mix(0) /* MUTANT(hash-blind): the weapon kind stops riding the hash */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(16)
+                gs.billy.weapon = 'knife'; const hKnife = mod.stateHash(gs)
+                gs.billy.weapon = 'dynamite'; const hDyn = mod.stateHash(gs)
+                gs.billy.weapon = 'rock'; const hRock = mod.stateHash(gs)
+                return hKnife === hDyn && hDyn === hRock
+                    ? 'HARM NAMED: a knife, a dynamite and a rock at the same pixel hash to one future — the table in hand is invisible to the replay\u2019s eye, the carry law (#7775\u2019s own "a drum in the hand and an empty hand differ") is broken for the whole table, and a seed that looks won can be won by a different game than the one played'
+                    : null
+            },
+        },
         {
             name: 'retrieval-dead',
             anchor: 'e.knifeUser && !e.hasKnife && adx > def.reach + 6',
@@ -3721,7 +3991,9 @@ if (MUTANT) {
     let rearedAt = -1, landed = false
     for (let i = 0; i < 600; i++) {
         step(gs, {}, {})
-        if (gs.projectiles.length > 0 || gs.pickups.length > 0) landed = true
+        // the street stocks its own rubble (#7775 gap 3) — "landed" is the
+        // cast's blade, not the table's: a knife in the dirt or a blade in flight
+        if (gs.projectiles.length > 0 || gs.pickups.some((p) => p.kind === 'knife')) landed = true
         if (gs.events.includes('goon_rearm')) { rearedAt = i; break }
         gs.events.length = 0
     }
@@ -3738,7 +4010,8 @@ if (MUTANT) {
     const e = gs.enemies[0]
     for (let i = 0; i < 60; i++) { step(gs, {}, {}); gs.events.length = 0 }
     r.check('#2948: whoever reaches first owns it — Billy takes the asphalt steel off the lieutenant\'s fetch',
-        gs.billy.weapon === 'knife' && !e.hasKnife && gs.pickups.length === 0, `billy=${gs.billy.weapon} duel=${e.hasKnife} left=${gs.pickups.length}`)
+        gs.billy.weapon === 'knife' && !e.hasKnife && !gs.pickups.some((p) => p.kind === 'knife'),
+        `billy=${gs.billy.weapon} duel=${e.hasKnife} left=${gs.pickups.map((p) => p.kind).join(',') || 'none'}`)
 }
 
 { // denied steel, no cast: without its blade the duelist never re-aims

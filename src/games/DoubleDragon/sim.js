@@ -52,6 +52,8 @@ export const CFG = {
     knock: {
         punch: 0.75, kick: 2.25, jumpkick: 3.0, spin: 1.8, whip: 0.85, stomp: 0, // the foot pinning a downed man holds him — it does not shove him
         prop: 2.4,      // #7775 gap 3: a heavy hurled at a man shoves like a kick's parent — heavier than the boot, lighter than the fall
+        bat: 1.8,       // #7775 gap 3: the table's swing — a solid shove between the whip's snap and the prop's weight
+        dynamite: 3.2,  // #7775 gap 3: the blast throws a man — harder than any kick's parent
         stickMul: 1.3,   // steel adds bite to every pushed pound
         downMul: 1.15,   // a knockdown skids further than the man was rocking
         friction: 0.86,  // total travel ≈ v * friction / (1 - friction) ≈ 6.1 v
@@ -139,6 +141,24 @@ export const CFG = {
     propKickSpeed: 2.7,                           // the shove is a foot's push, not an arm's
     propCrate: { vz: 2.1, kickVz: 1.1, grav: 0.23, bounce: 0.55, slow: 0.85, hops: 3 },
     propRange: 260,                               // a shove spends itself before the stage ends
+    // --- #7775 gap 3: the table itself — bat, dynamite, carton, rock. ---
+    // The arcade's seven-deep table (knife, dynamite, bat, whip, carton, drum,
+    // rock): knife/whip/stick ride the drop, drum rides the prop, and these
+    // four stand in the world as their own pickups — one per chapter, themed
+    // to its place (the street's rubble, the site's powder, the floor's
+    // shipping carton, the gang's own bat in the yard). The BAT is the melee
+    // answer — a swing, not a throw (the beat-em-up's own law; the stick's
+    // heavier cousin). The DYNAMITE is thrown and owns its blast radius —
+    // contact with man or wood, the stage edge, or the fuse's end: it blows
+    // (men only — the dragons know where their own powder lands). The ROCK
+    // rolls flat and fast ("barrels and rocks roll"), single-hit, spent at
+    // its first man. The CARTON arcs and hops ("crates bounce" — the crate's
+    // light cousin), spent at the second contact. Spent table items are
+    // nobody's pickup (#7745's casing law, extended: powder is not steel).
+    bat: { startup: 6, active: 6, recover: 12, reach: 26, dmg: 4, depth: 10 },
+    dynamite: { speed: 3.0, fuse: 90, blast: 34, blastDepth: 16, dmg: 6 },
+    rock: { speed: 3.2, dmg: 3 },
+    carton: { speed: 2.8, dmg: 2, vz: 1.7, hops: 2 },
     // --- #2944 the carrier rotation (the later arcade waves fight back) ---
     // A carried steel extends the thug's swing; the whip's snap owns a long
     // line. The windup stays the telegraph law — and the whip's is a beat
@@ -483,11 +503,12 @@ function makeFighter(tag) {
         tag,
         x: tag === 'billy' ? 40 : 24, y: (DEEP_TOP + DEEP_BOT) / 2 | 0, face: 1,
         z: 0, zv: 0,
-        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|hoist|carry|heave|kickprop|grabbed|dying
+        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|bat|hoist|carry|heave|kickprop|grabbed|dying
         stateT: 0, anim: 0,
         attackHit: null,  // set of enemy ids hit by the current swing
         inv: CFG.respawnIFrames, // merciful flicker at the start
-        weapon: null,     // null | 'stick'
+        weapon: null,     // null | the table: 'stick' | 'knife' | 'whip' | 'bat' | 'dynamite' | 'rock' | 'carton' (#7775 gap 3)
+        throwKind: null,  // #7775 gap 3: the table's delivery — the kind that left the hand on the throw beat
         // #7775 gap 3: the heavy in hand — a live prop object ({ id, kind, hp })
         // between hoist and release, null in every other truth. Sim truth like
         // every carry: it rides stateHash.
@@ -573,7 +594,7 @@ export function makeGame(seed = 1, opts = {}) {
         billy: makeBilly(),
         jimmy: coop ? makeFighter('jimmy') : null,
         enemies: [],
-        pickups: [],
+        pickups: makeTable(1),   // #7775 gap 3: the table stands in the world — the street's rubble out front
         barrels: makeBarrels(1),   // stage props: barrels out front, steel on the site, presses on the factory floor, crates in the yard
         projectiles: [],
         waveIdx: 0, waveActive: false, banner: 0,
@@ -668,6 +689,19 @@ export function makeBarrels(stage = 1) {
         { id: 2, x: 430, y: 168, hp: CFG.barrelHp, shake: 0 },
         { id: 3, x: 700, y: DEEP_BOT - 8, hp: CFG.barrelHp, shake: 0 },
     ]
+}
+
+// #7775 gap 3: the table stands in the world — one item per chapter, themed to
+// its place. Static placement is deliberate: the drop's rng flow is pinned law
+// (the seed pins ride it), and the table does not need to ride it — a pickup
+// is a pickup. The street's rubble, the site's powder, the floor's shipping
+// carton, the gang's own bat in the yard.
+export function makeTable(stage = 1) {
+    const mid = ((DEEP_TOP + DEEP_BOT) / 2) | 0
+    if (stage === 2) return [{ x: 350, y: mid, kind: 'dynamite', bob: 0 }]
+    if (stage === 3) return [{ x: 360, y: mid, kind: 'carton', bob: 0 }]
+    if (stage === 4) return [{ x: 330, y: mid, kind: 'bat', bob: 0 }]
+    return [{ x: 150, y: mid, kind: 'rock', bob: 0 }]
 }
 
 export function blocked(gs, x, y, radius = 0) {
@@ -781,6 +815,50 @@ const blue = (seat, ev) => (seat === 'jimmy' ? ev + '_b' : ev)
 function throwKnife(gs, p) {
     gs.projectiles.push({ id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.knifeSpeed, spin: 0, side: p.tag })
     gs.events.push(blue(p.tag, 'throw'))
+}
+
+// #7775 gap 3: the table's own throws — the delivery beat is the knife's, the
+// mass law is each item's own. The dynamite walks the lane on its fuse; the
+// rock rolls flat and fast ("barrels and rocks roll"); the carton arcs and
+// hops ("crates bounce" — the crate's light cousin, two hops where a crate
+// takes three). Spent on the beat: the hand is empty the moment the item
+// leaves it (the casing law's read — powder is not steel, a spent rock is
+// nobody's pickup).
+function throwDynamite(gs, p) {
+    gs.projectiles.push({ id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.dynamite.speed, spin: 0, side: p.tag, kind: 'dynamite', fuse: CFG.dynamite.fuse })
+    gs.events.push(blue(p.tag, 'throw'))
+}
+function throwRock(gs, p) {
+    gs.projectiles.push({
+        id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.rock.speed, spin: 0, side: p.tag,
+        heavy: true, kind: 'rock', law: 'roll', mode: 'throw', dmg: CFG.rock.dmg,
+        multi: false, hits: [], traveled: 0, z: 0, vz: 0, hops: 0, hopsMax: 0,
+    })
+    gs.events.push(blue(p.tag, 'prop_heave'))
+}
+function throwCarton(gs, p) {
+    gs.projectiles.push({
+        id: gs.nextId++, x: p.x + p.face * 10, y: p.y, vx: p.face * CFG.carton.speed, spin: 0, side: p.tag,
+        heavy: true, kind: 'carton', law: 'bounce', mode: 'throw', dmg: CFG.carton.dmg,
+        multi: false, hits: [], traveled: 0, z: 12, vz: CFG.carton.vz, hops: 0, hopsMax: CFG.carton.hops,
+    })
+    gs.events.push(blue(p.tag, 'prop_heave'))
+}
+
+// #7775 gap 3: the blast — every man inside the powder's radius goes down.
+// The depth law holds (the blast is a lane event: wide in x, tight in y —
+// the same law a cast's lane rides). Kills ride hurtEnemy's own law (KO,
+// chain, the twins' fury). The stick itself is spent: powder is not steel,
+// and the spent powder is nobody's pickup (#7745's casing law, extended).
+function dynamiteBlast(gs, pr) {
+    for (const e of gs.enemies) {
+        if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
+        if (Math.abs(pr.x - e.x) <= CFG.dynamite.blast && Math.abs(pr.y - e.y) <= CFG.dynamite.blastDepth) {
+            hurtEnemy(gs, e, CFG.dynamite.dmg, true, undefined, pr.side, 'dynamite')
+        }
+    }
+    gs.events.push('dynamite_blast')
+    gs.fx = { x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y, blast: true }
 }
 
 // S3: a Williams lets one fly — flat down its own lane, the arcade's stage-2
@@ -898,6 +976,7 @@ function releaseProp(gs, p, mode) {
 function playerDies(gs, p) {
     p.lives -= 1
     p.weapon = null
+    p.throwKind = null   // #7775 gap 3: the delivery dies with the seat — no lingering kind
     dropProp(gs, p)   // #7775 gap 3: a life spent drops the load where it fell
     // #2882: damage is the full stop — whoever eats the blow, the shared
     // score board cools its chain (the arcade rewards pressing on untouched).
@@ -993,7 +1072,7 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
 
 function fighterAttack(gs, p, kind) {
     if (p.state === 'punch' || p.state === 'kick' || p.state === 'spin' || p.state === 'throw' || p.state === 'whip'
-        || p.state === 'hoist' || p.state === 'heave' || p.state === 'kickprop') return
+        || p.state === 'bat' || p.state === 'hoist' || p.state === 'heave' || p.state === 'kickprop') return
     // #7775 gap 3: the heavy in hand answers the press first — PUNCH heaves it
     // overhead, KICK shoves it from the hands (the foot's own laws). The carry
     // outranks the spin: a load overhead is committed, and the surround heel is
@@ -1042,9 +1121,19 @@ function fighterAttack(gs, p, kind) {
     }
     // contextual PUNCH — the weapons wall (#2807): the knife is thrown, not
     // waved; the whip lashes. KICK stays a kick whatever you hold.
-    if (kind === 'punch' && p.z === 0 && p.weapon === 'knife') {
+    // #7775 gap 3: the table throws too — dynamite, rock and carton leave the
+    // hand on the same delivery beat (throwKind carries the kind out; the
+    // hand empties on the release, the casing law's own read).
+    if (kind === 'punch' && p.z === 0 && (p.weapon === 'knife' || p.weapon === 'dynamite' || p.weapon === 'rock' || p.weapon === 'carton')) {
+        p.throwKind = p.weapon
         p.weapon = null
         p.state = 'throw'; p.stateT = 0
+        return
+    }
+    // #7775 gap 3: the bat is the melee answer — its own swing, not a throw.
+    if (kind === 'punch' && p.z === 0 && p.weapon === 'bat') {
+        p.state = 'bat'; p.stateT = 0; p.attackHit = new Set()
+        gs.events.push(blue(p.tag, 'bat'))
         return
     }
     if (kind === 'punch' && p.z === 0 && p.weapon === 'whip') {
@@ -1065,6 +1154,7 @@ function fighterAttack(gs, p, kind) {
 
 function reachFor(p, kind) {
     if (kind === 'whip') return CFG.whip.reach
+    if (kind === 'bat') return CFG.bat.reach   // #7775 gap 3: the table's swing owns its own arc
     const stick = p.weapon === 'stick'
     if (kind === 'punch') return stick ? CFG.stickPunchReach : CFG.punch.reach
     return stick ? CFG.stickKickReach : CFG.kick.reach
@@ -1077,8 +1167,8 @@ function applySwing(gs, p) {
     const reach = reachFor(p, p.state)
     const stick = p.weapon === 'stick'
     const dmg = stick ? CFG.stickDmg : p.state === 'whip' ? CFG.whip.dmg : cfg.dmg
-    const down = p.state === 'kick' || stick || p.state === 'whip'
-    const tol = p.state === 'whip' ? CFG.whip.depth : CFG.punch.depth + 2
+    const down = p.state === 'kick' || stick || p.state === 'whip' || p.state === 'bat'
+    const tol = p.state === 'whip' ? CFG.whip.depth : p.state === 'bat' ? CFG.bat.depth : CFG.punch.depth + 2
     for (const e of gs.enemies) {
         if (p.attackHit.has(e.id)) continue
         if (e.state === 'dying') continue
@@ -1218,16 +1308,23 @@ export function updateFighter(gs, p, pad) {
     }
 
     // attack state machines
-    if (p.state === 'punch' || p.state === 'kick' || p.state === 'whip') {
+    if (p.state === 'punch' || p.state === 'kick' || p.state === 'whip' || p.state === 'bat') {
         p.stateT += 1
         const cfg = CFG[p.state]
         applySwing(gs, p)
-        if (p.state !== 'whip') { applyJumpKick(gs, p); applyStomp(gs, p) }
+        if (p.state !== 'whip' && p.state !== 'bat') { applyJumpKick(gs, p); applyStomp(gs, p) }
         if (p.stateT >= cfg.startup + cfg.active + cfg.recover) { p.state = p.z > 0 ? 'jump' : 'idle'; p.stateT = 0 }
     } else if (p.state === 'throw') {
         p.stateT += 1
-        if (p.stateT === CFG.throwK.startup) throwKnife(gs, p)
-        if (p.stateT >= CFG.throwK.total) { p.state = 'idle'; p.stateT = 0 }
+        // #7775 gap 3: the delivery beat answers for the whole table — the
+        // knife's throw, and the table's own mass laws on the same beat.
+        if (p.stateT === CFG.throwK.startup) {
+            if (p.throwKind === 'dynamite') throwDynamite(gs, p)
+            else if (p.throwKind === 'rock') throwRock(gs, p)
+            else if (p.throwKind === 'carton') throwCarton(gs, p)
+            else throwKnife(gs, p)
+        }
+        if (p.stateT >= CFG.throwK.total) { p.state = 'idle'; p.stateT = 0; p.throwKind = null }
     } else if (p.state === 'spin') {
         p.stateT += 1
         applySpin(gs, p)
@@ -1255,7 +1352,7 @@ export function updateFighter(gs, p, pad) {
     // jump: the A verb (Space / pad.a). ArrowUp/Down are the DEPTH axis —
     // in a belt-scroller the stick walks the street, the buttons do the tricks.
     // #7775 gap 3: no jump under a load — the carry's own states hold the feet.
-    if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip') {
+    if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip' && p.state !== 'bat') {
         p.z = 0.001; p.zv = CFG.jumpV
         p.state = 'jump'; p.stateT = 0
         gs.events.push(blue(p.tag, 'jump'))
@@ -1337,7 +1434,12 @@ const twinVolleys = (gs, e) => {
 function nearestEnemy(gs, self) {
     let best = null, bd = 1e9
     for (const e of gs.enemies) {
-        if (e.state === 'dying' || e.state === 'enter') continue
+        // #7775: a downed man is not the mark — the brain that fixates on the
+        // corpse kicks it through the window law's blind spot (down is not in
+        // swingOk's exclusion list) and locks itself kick-deep while the real
+        // threat casts (seed 2: a roper's body 2px off, a williams' knife 140px
+        // off, the locked body ate the cast). Position against the standing.
+        if (e.state === 'dying' || e.state === 'enter' || e.state === 'down') continue
         const d = Math.abs(e.x - self.x) + Math.abs(e.y - self.y) * 0.6
         if (d < bd) { bd = d; best = e }
     }
@@ -1820,7 +1922,7 @@ function clearField(gs) {
     gs.waveActive = false
     gs.camLock = false
     gs.enemies = []
-    gs.pickups = []
+    gs.pickups = makeTable(gs.stage)   // #7775 gap 3: every fresh field re-stocks the table for its chapter
     gs.projectiles = []
     gs.camX = 0
     // S4 second wind: when the road opens a fresh stage, a drained seat
@@ -1893,6 +1995,7 @@ export function continueRun(gs) {
     for (const p of fighters(gs)) {
         p.lives = CFG.lives       // the full bank, not the second wind's single life
         p.weapon = null
+        p.throwKind = null        // #7775 gap 3: the continue carries no spent delivery
         p.attackHit = null
         p.presses = 0; p.pressCooldown = 0
         p.lash = 0
@@ -2054,7 +2157,9 @@ export function step(gs, pad = {}, pad2 = {}) {
                 if (pr.z <= 0 && pr.vz < 0) {
                     pr.z = 0
                     pr.hops += 1
-                    if (pr.hops >= CFG.propCrate.hops) done = true   // the third contact spends it
+                    // #7775 gap 3: the carton is the crate's light cousin —
+                    // two hops where the crate takes three (pr.hopsMax).
+                    if (pr.hops >= (pr.hopsMax || CFG.propCrate.hops)) done = true   // the last contact spends it
                     else { pr.vz = -pr.vz * CFG.propCrate.bounce; pr.vx *= CFG.propCrate.slow; gs.events.push('prop_bounce') }
                 }
             }
@@ -2081,6 +2186,22 @@ export function step(gs, pad = {}, pad2 = {}) {
                 }
             }
             if (!done && (pr.x < 8 || pr.x > STAGE_W - 8 || pr.traveled > CFG.propRange)) done = true
+        } else if (pr.kind === 'dynamite') {
+            // #7775 gap 3: the powder walks the lane on its fuse — contact
+            // with a man or the wood, the stage edge, or the fuse's end: it
+            // blows. The blast rides the landing block (one landing law for
+            // the whole lane), and the stick leaves nothing behind.
+            pr.fuse -= 1
+            for (const e of gs.enemies) {
+                if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
+                if (Math.abs(pr.x - e.x) <= 10 && Math.abs(pr.y - e.y) <= 7) { done = true; break }
+            }
+            if (!done) {
+                for (const bar of gs.barrels) {
+                    if (Math.abs(pr.x - bar.x) <= 10 && Math.abs(pr.y - bar.y) <= 11) { done = true; break }
+                }
+            }
+            if (!done && (pr.x < 8 || pr.x > STAGE_W - 8 || pr.fuse <= 0)) done = true
         } else {
             for (const e of gs.enemies) {
                 if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
@@ -2105,10 +2226,16 @@ export function step(gs, pad = {}, pad2 = {}) {
             if (pr.heavy) {
                 if (pr.side === 'goon') {
                     gs.events.push('roper_shatter')
+                } else if (pr.kind === 'rock') {
+                    gs.events.push('rock_spent')   // #7775 gap 3: the stone does not splinter — it lands with a thud
+                } else if (pr.kind === 'carton') {
+                    gs.events.push('carton_spent') // #7775 gap 3: the carton folds soft — cardboard is not wood
                 } else {
                     gs.events.push('prop_shatter')
                     gs.fx = { x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y }
                 }
+            } else if (pr.kind === 'dynamite') {
+                dynamiteBlast(gs, pr)   // #7775 gap 3: the blast IS the landing — the stick leaves nothing behind
             } else if (!pr.bullet) {
                 gs.pickups.push({ x: clamp(pr.x, 8, STAGE_W - 8), y: pr.y, kind: 'knife', bob: 0, stick: CFG.knifeStick })
                 gs.events.push('blade_stick')
@@ -2332,6 +2459,19 @@ export function dragonBrain(gs, b, ally = null) {
     // close BOTH axes: a target 20px deep across a crate is not in kick range —
     // mashing depth into wood is the stall the co-op seeds found. Walk to the
     // target's side of the prop, then the lane opens underneath you.
+    // #7775 gap 3: the table's own verbs — a powder/stone/box in the hand is
+    // spent down the lane (the delivery beat is the knife's), and the spent
+    // heavy frees the hand for the street's own steel. The throw waits for the
+    // face (the face law rides walk input) and an honest lane (the projectile
+    // owns a 7px depth tolerance); beyond kick range the walk-in closes a gap
+    // the throw crosses anyway, and the threat branches above already own the
+    // press when a man is winding up close.
+    const throwable = b.weapon === 'dynamite' || b.weapon === 'rock' || b.weapon === 'carton'
+    if (throwable && target.inv <= 0 && target.state !== 'dying' && target.state !== 'down' &&
+        target.state !== 'getup' && adx >= 20 && adx <= 130 && Math.abs(dy) <= 6 && Math.sign(dx) === b.face) {
+        pad.punch = true
+        return pad
+    }
     if (adx > 16 || Math.abs(dy) > 10) { pad.right = dx > 0; pad.left = dx < 0 }
     else {
         // Face the mark before swinging: face only rides walk input, and the
@@ -2378,6 +2518,7 @@ export function dragonBrain(gs, b, ally = null) {
                     else if (ph >= 6 && ph < 8) pad.b = true
                 }
             }
+            else if (!surrounded && b.weapon === 'bat' && faceOk && gs.tick % 26 < 2) pad.punch = true // #7775 gap 3: the bat's own arc — the swing rides the window law like any swing (24-tick lock, the hand keeps the wood)
             else if (!surrounded && faceOk && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
             else if (surrounded && gs.tick % (ally ? 5 : 7) < 2) pad.b = true // spin back-heel
         }
@@ -2416,6 +2557,11 @@ export function rng(gs) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
+// #7775 gap 3: the table in the hand is the future — a dynamite and a knife
+// at the same pixel differ in what comes next (the carry law, table edition:
+// #2948's retrieval law's own sibling). Zero is the empty hand.
+export const WEAPON_HASH = { knife: 1, whip: 2, stick: 3, bat: 4, dynamite: 5, rock: 6, carton: 7 }
+
 export function stateHash(gs) {
     let h = 2166136261
     const mix = (v) => { h ^= Math.round(v * 1000) & 0xffffffff; h = Math.imul(h, 16777619) }
@@ -2430,7 +2576,12 @@ export function stateHash(gs) {
     mix(gs.coop ? 1 : 0)
     const mixFighter = (p) => {
         mix(p.x); mix(p.y); mix(p.z); mix(p.lives)
-        mix(p.state.length); mix(p.face); mix(p.weapon ? 1 : 0); mix(p.out ? 1 : 0)
+        mix(p.state.length); mix(p.face); mix(p.out ? 1 : 0)
+        // #7775 gap 3: the table in the hand is the future — the bat and the
+        // knife and the empty hand at the same pixel differ in what comes
+        // next, and so does the throw's own kind mid-delivery.
+        mix(p.weapon ? (WEAPON_HASH[p.weapon] || 0) : 0)
+        mix(p.state === 'throw' && p.throwKind ? (WEAPON_HASH[p.throwKind] || 0) : 0)
         // #7775 gap 3: the carry is the future — a drum in the hand, a crate in
         // the hand and an empty hand at the same pixel differ in what comes
         // next (#7775's hoistTarget law, player edition).

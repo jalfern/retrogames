@@ -631,8 +631,8 @@ to survive the phone:
 
 ```bash
 npm run dev -- --port 5173 --strictPort   # one terminal
-npm run ddragoncheck                    # 409 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), winnable, browser legs
-npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, twin-volley-blind, twin-fury-dead, roper-dead, whip-dead must go RED (named)
+npm run ddragoncheck                    # 439 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), winnable, browser legs
+npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, twin-volley-blind, twin-fury-dead, roper-dead, whip-dead, table-blind, dynamite-dud, bat-soft, carton-stone, casing-blind, hash-blind must go RED (named)
 CONTRACT_ONLY=double-dragon npm run contractcheck   # window.__game contract leg
 ```
 
@@ -682,23 +682,46 @@ of nightly 44762398189).
   referent yet — our grapple game is absent (the gap below); Jeff fights
   CLEAN (the grab law never touches him), and the break-free answer rides
   the grapple family's own session.
-- **PARTLY CLOSED by #7775 gap 3 — the weapon table is three deep where the
-  arcade had seven**: knife, dynamite, bat, whip, carton, drum, rock — heavy
-  objects picked up and thrown (barrels and rocks roll, crates bounce), and a
-  barrel kicked instead of punched runs over anyone in its path. **STRUCK —
-  shipped this session (#7775 gap 3)**: the yard's heavies enter the fight.
-  The hoist (PUNCH near wood, quiet lane, empty hands) lifts a prop overhead
-  on an 8-tick read; the heave throws it — ROLL kinds (barrel, drum, girder,
-  press) slide the lane flat and fast, single-hit, and the CRATE arcs and
-  hops, spent at its third ground contact; the kick-hurl shoves it from the
-  feet — rolls run over anyone in their path (2 a man, once each), crates
-  low-bounce. Prop contact splinters the wood and spends the heavy (the
-  solidity law holds in the air); spent heavy is nobody's pickup (#7745's
-  casing law); a life spent or a grip taken while carrying drops the load at
-  the feet; the carry rides stateHash. The punch still splinters and spills
-  steel, and a man in the lane always owns the press — the hoist is the quiet
-  street's verb. **STILL OPEN**: the table itself — no bat, no dynamite, no
-  carton or rock as their own pickups.
+- **CLOSED by #7775 gap 3 — the weapon table is seven deep, as the arcade had
+  it**: knife, dynamite, bat, whip, carton, drum, rock — heavy objects picked
+  up and thrown (barrels and rocks roll, crates bounce), and a barrel kicked
+  instead of punched runs over anyone in its path. **STRUCK — shipped in
+  #7775 gap 3's first pass**: the yard's heavies enter the fight. The hoist
+  (PUNCH near wood, quiet lane, empty hands) lifts a prop overhead on an
+  8-tick read; the heave throws it — ROLL kinds (barrel, drum, girder, press)
+  slide the lane flat and fast, single-hit, and the CRATE arcs and hops, spent
+  at its third ground contact; the kick-hurl shoves it from the feet — rolls
+  run over anyone in their path (2 a man, once each), crates low-bounce. Prop
+  contact splinters the wood and spends the heavy (the solidity law holds in
+  the air); spent heavy is nobody's pickup (#7745's casing law); a life spent
+  or a grip taken while carrying drops the load at the feet; the carry rides
+  stateHash. The punch still splinters and spills steel, and a man in the lane
+  always owns the press — the hoist is the quiet street's verb. **STRUCK —
+  shipped this session (#7775 gap 3, the table)**: the four stand in the world
+  as their own pickups — one per chapter, themed to its place (the street's
+  rubble, the site's powder, the floor's shipping carton, the gang's own bat
+  in the yard). Static placement is deliberate: the drop's rng flow is pinned
+  law, and the table does not ride it — a pickup is a pickup. The **BAT** is
+  the melee answer: PUNCH swings a wide arc (reach 26, bite 4, knockdown — the
+  beat-em-up's own law, the stick's heavier cousin), and the swing splinters
+  wood like any swing. The **DYNAMITE** is thrown on the knife's delivery beat
+  and walks the lane on a 90-tick fuse — contact with man or wood, the stage
+  edge, or the fuse's end: it blows, and the blast owns its radius (34×16, men
+  only — the dragons know where their own powder lands). The **ROCK** rolls
+  flat and fast (the roll law, single-hit, spent at its first man — "barrels
+  and rocks roll"). The **CARTON** arcs and hops (the bounce law, two hops
+  where a crate takes three, bite 2 — "crates bounce", the crate's light
+  cousin). The laws hold: one in hand; spent table items are nobody's pickup
+  (#7745's casing law, extended — powder is not steel, a spent rock is not
+  steel); KICK stays a kick; the hoist keeps its empty-hand law; and the table
+  in hand rides stateHash (a dynamite and a knife at the same pixel differ in
+  what comes next — the carry law, table edition). The attract brain learned
+  the table the same session: it throws the heavies down the lane at 20–130px
+  (the spent heavy frees the hand for the street's steel), swings the bat on
+  the window law's cadence, and — the winnability trace's second lesson —
+  `nearestEnemy` no longer fixates on a downed man: the brain that kicked a
+  corpse kick-deep while a williams cast 140px off is the trade a real player
+  never makes.
 - **OPEN — the dragons' signature close play is missing**: the arcade's grab
   (hair-grab a leaning enemy, knee him three times, throw him over the shoulder),
   the elbow (jump + punch, strikes behind), the spinning jump kick as an INPUT
