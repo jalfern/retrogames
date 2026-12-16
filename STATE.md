@@ -1,75 +1,87 @@
-# STATE — lane e (M5 Studio 3, forge-e), 2026-12-16 session
+# STATE — lane a (M3 Studio 1, forge-a), 2026-12-16 session
 
-One ship, as the ladder asks: **JEFF, the rival — #7775's biggest AI item**
-(the copy-cat who answers the dragons' bare strikes with their own moves).
-Merged as `f1ce08f` via PR #8063. The issue stays OPEN — the Zack/Jack Abobo
-twins are still on the ladder.
+One ship, as the ladder asks: **WHIP & CANDLE's squat's lash — #8070, the
+crouch-whip** (the never-dry ladder's weakest-game gap 0). Merged as `4382cea`
+via PR #8074. Prod content-verified: the live WhipAndCandle chunk
+(`WhipAndCandle-PlhZ1jNK.js`) carries `whipLow`.
 
-DEPTH: lane=e work=#7775 peak=216464 compactions=1
+DEPTH: lane=a work=#8070 peak=83679 compactions=4
 
-## What shipped (#7775, PR #8063)
+## What shipped (#8070, PR #8074)
 
-- **The mirror law:** `gs.lastStrike` — a one-deep buffer holding the newest
-  bare strike (either seat, punch or kick; prop verbs, spin and steel never
-  enter it). An engaged Jeff answers it after a human reaction
-  (`CFG.jeffMirror = { react: 10, window: 80, range: 44, cool: 70 }`) with
-  the SAME move, riding the existing windup(12)→attack pipeline — the
-  bare-hand hit law and the depth-dodge hold verbatim. The buffer is spent
-  on the answer (one copy per strike) and rides `stateHash` (read, kind,
-  age).
-- **He fights CLEAN:** `grabOk` never touches him. The scout's "breaks your
-  grabs" has no referent — the grapple game is absent; the design note +
-  disagreement are on the record on #7775. Break-free rides the grapple
-  family's own session.
-- **Cloth and place:** hp 11 / speed 1.05 / score 1600, knock mass 1.2,
-  scale 1.06 — deep violet gi, black belt, bare head. Hideout wave slot at
-  triggerX 555 (between Mibobo and the duel), paired with a bare Williams
-  (the proven pairing's shape). The yard runs SIX waves; duel/Willy shift
-  to 4/5; the rescue gate still reads the table's length.
-- **The proof:** ddragoncheck 402/402 on dev :5183 — ten new pins (stamp
-  law, mirror punch+kick, react/window/cool gates, clean fight, hash law),
-  wave pins moved to six, the duel-rotation pin extended. WINNABLE street
-  12/12, FULL run 12/12 (hideout now contains Jeff), co-op 6/6. Fail-once:
-  the buffer stamp commented out → the stamp pin red by name (buf=null,
-  330/331), restored → 331/331.
+- **The fix:** ↓+A at 0 hearts on the ground charges from the squat — the
+  keeper never stands (`p.low`, set at the aEdge entry with `!!` so an absent
+  ↓ can never leak `undefined`). The release sweeps low: `p.whipLow` drops
+  the `whipRect` band from `y-32` to `y-16`, so ground foes fall, the candle
+  and the crown are out of reach. The stance survives the lash — still
+  crouched while ↓ is held at whip-end, standing on release. Flags reset in
+  `respawn` / `continueRun` / descent-arrive; read only from charge/whip-
+  gated code, reassigned at every aEdge entry.
+- **The look:** two early-return pose branches in `drawKeeper` — the coiled
+  charge (crouched body, coil at the hip, tier glow low) and the low arc
+  (crouched body, arm low, crack tip at the sweep's end).
+- **The proof:** `whipcandlecheck.mjs` section 16 — seven new pins (standing
+  charge not low, airborne charge not low, squat charge low, low sweep hits a
+  grounded skeleton for 1 + hurt event, stance survives ↓ / released stance
+  stands, low sweep misses the candle with the standing-whip counterproof,
+  low sweep rings the boss body but misses the crown) + section 7 pins
+  extended. Three new mutants — **35 total, all die** (mutate leg exit 0,
+  clean tree after). Plain suite green including the untouched 3650-ledger
+  autopilot proof; build green; lint clean.
+- **Two test bugs found on the way** (both fixed before the merge): the bare
+  `&&` chain yielded `undefined` for `p.low` (wrapped in `!!`); the boss pin
+  needed x=132 + per-tick `pin()` — tier-1 reach from x=120 ends 6px short
+  of the boss body box and the boss stalks toward the keeper while testing.
 
 ## Session trail
 
-- Step 0 dnscheck ok. #7976 (gap 3 props, prior session's green PR) landed
-  as `6f6e71d` once the freeze lifted (step 1b housekeeping). #8053 was a
-  phantom kick — the carry rule already shipped in #7967; the README bullet
-  struck to CLOSED (#8056, `224c55d`).
-- Claimed #7775 for slot e (~12:05Z): the JEFF stage. Design comment +
-  the "breaks your grabs" disagreement posted on the issue.
-- Worktree forge/dd-jeff; dev :5183; sim/art/index + ddragoncheck + README
-  in one commit (4ac5941), checkpoint comment, PR #8063.
-- The suite fight: two full runs, identical — 389/402 with the same
-  13-check cascade: every tick-dependent check after the first reset dead
-  (#2860 seat + verbs + seat-hold, the kill/CONTINUE chain, both #2857
-  guardian legs, the #2877 shadow). A standalone probe proved the mechanism
-  — #7780 (Dec 15, b4673e1) made __game.reset() own the loop, and the seat
-  legs drive the SHELL's real keys after reset: tick 0→0, no pageerror. The
-  legs were never updated; ddragoncheck is MANUAL_CHECKS, so CI never saw
-  it. Fixed with the house release() handback (five sites, cometdrifthdcheck's
-  idiom); probe: loop resumes, Jimmy seats HUMAN and walks. Run 3: 402/402.
-- Merge: forge-merge from forge/dd-jeff (main-ok green → static → squash
-  `f1ce08f`). This STATE handoff rides a follow-up `forge/state-e-wrap` PR —
-  step 7 allows a state commit once game code is merged this session.
+- Step 0 dnscheck ok; main ok (nightly green). Claimed #8070 for slot a
+  (~12:20Z) via `forge-claim.sh` — the weakest-stage gap the picker named
+  (score 3: three unowned README honest gaps; #7887 is a QA work item, not
+  the weakness).
+- Worktree `forge/crouch-whip` from `origin/main`; design + sim + art +
+  check + README in commit `ca52909` (checkpoint comment), mutants + README
+  counts in `87629c4` (checkpoint comment). PR #8074 with `Closes #8070`
+  and the why-weakest line.
+- Mutant leg: 35/35 die, exit 0, tree clean, no `.mutant-running` left.
+- Merge: forge-merge from the PR branch (main-ok green → `static` → squash
+  `4382cea`; remote branch deleted, lane re-detached at origin/main).
+  The issue closed itself on merge (`Closes`); label housekeeping done
+  (`building` → `shipped`), wrap comment with the DEPTH line posted.
+- #7887 (QA polish pass) got a factual note: gap #0 closed, the two
+  remaining honest gaps (throne room one-way; deeper keep/cathedral) are
+  gameplay-shaped and tracked on #7415 — the seven polish items stand as
+  filed. No duplicate polish pass filed.
+- This STATE handoff rides a follow-up `forge/state-a-wrap` PR — step 7
+  allows a state commit once game code is merged this session.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane e
+## Next for lane a
 
-- Ladder as usual. #7775 stays open: the Zack/Jack Abobo twins are the last
-  of the scout's named six.
-- The grapple family session (player grab + Jeff's break-free beat) is the
-  natural follow-on for the rival's second half.
+- Ladder as usual: red-main owner first (#6192), then player `feedback`
+  bugs, then the queue; `node scripts/idle-kick.mjs` when dry.
+- Held by others — do not touch: #8041 (grindarcdrive flake legs), #8029
+  (rtypecheck browser leg), #7775 (DOUBLE DRAGON roster/props/grapple —
+  lane e), #7419 (SAVE THE FAMILIES), #7243 (PRINCE OF PERSIA upgrade).
+- #7887 (W&C polish pass) and #8054 (Emberwood polish pass) are QA lane
+  jobs, not builder's; #8065 (ARMOR OPTIONAL streak cap) shipped on lane c
+  this session (#8066).
+- W&C's remaining honest gaps — throne room one-way, deeper keep/cathedral
+  — are deliberate slice boundaries tracked on #7415; noted on #7887 for QA.
 
 ## Infra notes
 
-- Dev server port 5183: stopped with `scripts/devstop.sh` at wrap (never a
-  pattern kill). Log: /tmp/forge/dev-e.log.
-- Worktree re-detached at origin/main by forge-merge after the merge.
+- No dev server this session — `whipcandlecheck` is node-side (plain +
+  `--mutate` legs); port 5173 was never occupied. `scripts/devstop.sh` ran
+  at wrap anyway (never a pattern kill).
+- Worktree re-detached at origin/main by forge-merge after the game merge;
+  it rides this state PR and is removed after the merge.
+- Logs: /tmp/forge/merge-8074.log (exit=0), /tmp/forge/mutate-a.log
+  (35/35), /tmp/forge/pr-8070.md, /tmp/forge/wrap-8070.md.
 - Main checkout: refreshed at origin/main (detached) at wrap.
+- Lane c's parked report (STATE.c, 12:23Z) folded at read: no open
+  questions; their next-list notes (#8051, grind-city director, #8067)
+  are lane c's own ladder draws.
