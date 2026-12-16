@@ -9,9 +9,15 @@
 //   criticStrictness low|medium|high   — stored for brief 5 (the critic)
 //   replanHours      integer           — stored for brief 4 (the director)
 //   referencePull    boolean           — stored for brief 5
+//   critic           lane id (optional) — the critic SEAT (#7941): the one lane
+//                    that judges the squad's visible PRs and takes NO build
+//                    work from the squad. Validated as a known lane id and
+//                    refused when it is also a build lane — the seat is a hat,
+//                    never a second claim on one lane. Missing = no seat yet
+//                    (the pre-#7941 shape: the gate has judge, no kicker).
 //
-// Only `lanes` does anything in #7557; the other three ride the file so the
-// later briefs find their settings where Jon's plan says.
+// Only `lanes` did anything in #7557; the other settings ride the file so the
+// later briefs find them where Jon's plan says. `critic` is brief 5's seat.
 //
 // The fence this lib feeds (the planner's per-lane ladder, the stage pickers'
 // squadGames decline, the warden's QA hold counts) has one rule in every
@@ -86,7 +92,19 @@ export function parseSquadFile(obj, name = 'squad') {
     }
     const referencePull = obj.referencePull == null ? false : obj.referencePull
     if (typeof referencePull !== 'boolean') throw new Error(`${name}: referencePull must be a boolean`)
-    return { ...obj, game, lanes, criticStrictness, replanHours, referencePull }
+    // #7941: the critic seat — a lane id, known, and NOT a build lane of this
+    // squad (the seat takes no build work from any squad; a lane that builds
+    // for the squad is not free to be its judge).
+    const critic = obj.critic == null ? null : obj.critic
+    if (critic != null) {
+        if (typeof critic !== 'string' || !isLaneId(critic)) {
+            throw new Error(`${name}: "critic" "${obj.critic}" is not a known lane id (${Object.keys(LANE_NAMES).join(', ')})`)
+        }
+        if (lanes.includes(critic)) {
+            throw new Error(`${name}: "critic" lane "${critic}" is also a build lane — the seat takes no build work from the squad (#7941 item 1)`)
+        }
+    }
+    return { ...obj, game, lanes, criticStrictness, replanHours, referencePull, critic }
 }
 
 // parseSquadsDir — read every *.json in the dir into validated squads.

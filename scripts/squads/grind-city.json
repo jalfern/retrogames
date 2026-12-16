@@ -8,5 +8,6 @@
   ],
   "criticStrictness": "medium",
   "replanHours": 4,
-  "referencePull": false
+  "referencePull": false,
+  "critic": "e"
 }

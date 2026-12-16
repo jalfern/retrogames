@@ -29,6 +29,11 @@
 //   8. the wiring is pinned where it lives: the warden + forge lane-table
 //      closures carry lib/squads.mjs, both claim scripts run the gate,
 //      package.json/ci.yml/checks.mjs carry squadcheck.
+//
+// #7941 adds the critic seat's law (section 12): the `critic` config field is
+// validated and refused when it is a build lane — the seat takes no build
+// work from the squad by construction — and both displays (forge status, the
+// warden pulse) carry it. The trigger's own proofs ride section 13.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -331,6 +336,49 @@ if (existsSync(realDir)) {
     ok(!err, `the real scripts/squads must parse: ${err ? err.message : ''}`);
 }
 
+// ---------- 12. the critic seat (#7941 item 1): config law + displays ----------
+// The seat is ONE lane that judges the squad's visible PRs and takes no build
+// work from the squad. The law is written at config time — parseSquadFile and
+// `focus` both refuse a build lane as its seat — so the fence (a squad lane
+// plans the squad's issues) can never overlap the seat (which must stay out).
+ok(parseSquadFile({ game: 'g', lanes: ['c'], critic: 'e' }).critic === 'e', 'critic accepted as a lane id');
+ok(parseSquadFile({ game: 'g', lanes: ['c'] }).critic === null, 'missing critic = no seat yet (the pre-#7941 shape)');
+throws(() => parseSquadFile({ game: 'g', lanes: ['c'], critic: 'zz' }), 'an unknown critic lane id');
+throws(() => parseSquadFile({ game: 'g', lanes: ['c'], critic: 'c' }), 'a build lane as the seat — the seat takes no build work (#7941 item 1)');
+throws(() => parseSquadFile({ game: 'g', lanes: ['c'], critic: 7 }), 'a non-string critic');
+// The seat's lane plans like any lane outside the squad: squad issues invisible.
+const seatSquad = { game: 'grind-city', lanes: ['c', 'd'], criticStrictness: 'medium', replanHours: 24, referencePull: false, critic: 'e' };
+const seatLadder = builderLadder(allIssues, { squads: [parseSquadFile(seatSquad)], lane: 'e' });
+ok(!seatLadder.some((i) => inSquad(i.number)), 'the seat lane never PLANS squad work (builderLadder fence, lane e outside the squad)');
+// squadcli: --critic writes the seat, refuses a build lane as it.
+const seatDir = mkdtempSync(join(tmpdir(), 'squadcheck-seat-'));
+const seatCli = (args) => spawnSync(process.execPath,
+    [join(ROOT, 'scripts', 'squadcli.mjs'), ...args, '--dir', seatDir], { encoding: 'utf8' });
+const s1 = seatCli(['focus', 'Seat Game', '--lanes', 'c,d', '--critic', 'e']);
+ok(s1.status === 0 && JSON.parse(readFileSync(join(seatDir, 'seat-game.json'), 'utf8')).critic === 'e',
+    'focus --critic writes the seat into the config');
+ok(s1.stdout.includes('critic'), 'focus says the seat out loud');
+ok(seatCli(['focus', 'Seat Game 2', '--lanes', 'c,d', '--critic', 'c']).status === 1,
+    'focus refuses a build lane as the seat');
+ok(seatCli(['focus', 'Seat Game 3', '--lanes', 'c,d', '--critic', 'zz']).status === 1,
+    'focus refuses an unknown seat lane');
+const sList = seatCli(['list']);
+ok(sList.status === 0 && /seat-game\tc,d\tmedium\t24\tfalse\te/.test(sList.stdout),
+    'list carries the seat field for status/pulse');
+// The displays: forge status and the warden pulse both read .critic off the file.
+ok(forgeSrc.includes('.critic') && forgeSrc.includes('lane_label "$sq_critic_id"'),
+    'forge status shows the squad\'s critic seat (#7941 item 1)');
+ok(warden.includes(".critic // empty") && warden.includes('(critic=$sq_critic)'),
+    'the warden pulse line carries (critic=<lane>) (#7941 item 1)');
+// The real grind-city config: the seat is named (Jon's plan: M5 Studio 3 = e)
+// and stands outside the build lanes.
+if (existsSync(join(realDir, 'grind-city.json'))) {
+    const gc = JSON.parse(readFileSync(join(realDir, 'grind-city.json'), 'utf8'));
+    ok(gc.critic === 'e', 'the real grind-city squad names its critic seat (Jon\'s plan: e, M5 Studio 3)');
+    ok(!gc.lanes.includes(gc.critic), 'the seat stands outside the squad\'s build lanes');
+}
+rmSync(seatDir, { recursive: true, force: true });
+
 rmSync(dir, { recursive: true, force: true });
 rmSync(cliDir, { recursive: true, force: true });
 
@@ -340,4 +388,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('squadcheck: OK — #7557 done-whens proven');
+console.log('squadcheck: OK — #7557 done-whens + #7941 seat law proven');

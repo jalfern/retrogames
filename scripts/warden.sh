@@ -790,8 +790,11 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 [[ -e "$sq_f" ]] || continue
                 sq_game=$(jq -r '.game // empty' "$sq_f" 2>/dev/null)
                 sq_lanes=$(jq -r '(.lanes // []) | join(",")' "$sq_f" 2>/dev/null)
+                # #7941: the critic seat rides the pulse line — "(critic=e)",
+                # empty when the squad has no seat yet.
+                sq_critic=$(jq -r '.critic // empty' "$sq_f" 2>/dev/null)
                 sq_open=$(gh issue list -R "$GH" -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
-                log "squad: ${sq_game:-?} on ${sq_lanes:-?} — ${sq_open:-?} open squad:${sq_game} issue(s)"
+                log "squad: ${sq_game:-?} on ${sq_lanes:-?}${sq_critic:+ (critic=$sq_critic)} — ${sq_open:-?} open squad:${sq_game} issue(s)"
                 # #7806 items 2–3: the director's own pulse line — passes,
                 # last pass, open slices, replan DUE/not-due, the hat, and
                 # the squad lanes holding no slice while a replan is not due.

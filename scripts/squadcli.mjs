@@ -40,7 +40,7 @@ function loadSquads() {
 
 if (cmd === 'focus') {
     const game = rest.find((a) => !a.startsWith('--'))
-    if (!game) usage('focus <game> --lanes <N|ids> [--strictness low|medium|high] [--replan-hours N] [--reference-pull]')
+    if (!game) usage('focus <game> --lanes <N|ids> [--critic <lane>] [--strictness low|medium|high] [--replan-hours N] [--reference-pull]')
     const slug = squadSlug(game)
     if (!slug) die(`"${game}" does not reduce to a slug (a-z0-9-)`)
     const lanesSpec = arg('lanes')
@@ -52,6 +52,13 @@ if (cmd === 'focus') {
     const replanHours = Number(arg('replan-hours', '24'))
     if (!Number.isInteger(replanHours) || replanHours < 1 || replanHours > 720) die(`--replan-hours must be an integer 1..720 (got "${arg('replan-hours')}")`)
     const referencePull = hasFlag('reference-pull')
+    // #7941: the critic seat — optional lane id, refused when it builds for
+    // the squad (parseSquadFile holds the same law; focus says it at write time).
+    const critic = arg('critic')
+    if (critic !== undefined) {
+        if (!critic || critic !== String(critic).trim()) die('--critic needs a lane id (e.g. --critic e)')
+        if (lanes.includes(critic)) die(`lane "${critic}" is a build lane of this squad — the critic seat takes no build work from it (#7941 item 1)`)
+    }
 
     const dir = squadsDir
     if (existsSync(dir)) {
@@ -64,6 +71,7 @@ if (cmd === 'focus') {
     mkdirSync(dir, { recursive: true })
     const file = join(dir, `${slug}.json`)
     const cfg = { game: slug, lanes, criticStrictness: strictness, replanHours, referencePull }
+    if (critic !== undefined) cfg.critic = critic
     writeFileSync(file, `${JSON.stringify(cfg, null, 2)}\n`)
 
     // Warn-only registry check (never refuses — the slug is Jon's word).
@@ -77,6 +85,7 @@ if (cmd === 'focus') {
     } catch { /* no registry readable: skip the warn */ }
 
     console.log(`focused: squad "${squadDisplay(slug)}" (${squadLabel(slug)}) on ${lanes.length} lane(s): ${lanes.join(', ')}`)
+    if (critic !== undefined) console.log(`critic:  seat on lane ${critic} — it judges the squad's visible PRs and takes no build work (#7941)`)
     console.log(`config:  ${file}`)
     console.log(`next:    label the open issues the squad should take \`${squadLabel(slug)}\`;`)
     console.log(`         the fence holds those lanes to them from the next plan tick.`)
@@ -103,7 +112,7 @@ if (cmd === 'list') {
     let squads
     try { squads = parseSquadsDir(squadsDir) } catch { squads = null }
     if (!squads) process.exit(0)
-    for (const s of squads) console.log(`${s.game}\t${s.lanes.join(',')}\t${s.criticStrictness}\t${s.replanHours}\t${s.referencePull}`)
+    for (const s of squads) console.log(`${s.game}\t${s.lanes.join(',')}\t${s.criticStrictness}\t${s.replanHours}\t${s.referencePull}\t${s.critic || ''}`)
     process.exit(0)
 }
 
