@@ -81,6 +81,11 @@ export function drawDungeon(ctx, st, t) {
     const colStep = new Float32Array(N)
     const colCourses = new Int32Array(N)
     const colMort = new Array(N)
+    // #8013: per-column grazing flag. Pass-2 course joints are skipped on sloped
+    // (grazing) faces: there top/step drift column to column, so the joint row
+    // stair-steps into a diagonal dash ribbon instead of a level course line —
+    // and the original drew such side panels flat (the silhouette shows corners).
+    const colSlope = new Uint8Array(N)
     // #5513: previous column's brick index per course. A vertical mortar joint
     // is drawn on the ONE column whose brick index changes — the boundary — so
     // joints land as single 2px lines instead of the multi-column zigzag the
@@ -172,7 +177,11 @@ export function drawDungeon(ctx, st, t) {
             for (let c = 0; c <= courses; c++) {
                 const y0 = top + capH + Math.round(c * courseStep)
                 const y1 = top + capH + Math.round((c + 1) * courseStep)
-                const bh = Math.max(1, y1 - y0 - 1)
+                // #8013: on a sloped (grazing) face the 1px mortar gap aliases
+                // into a stair-step dash ribbon running down the wall — the
+                // original's side panels were seamless colour, the jointed bond
+                // is for square faces. Sloped faces tile the courses seam-less.
+                const bh = facing > 0.5 ? Math.max(1, y1 - y0 - 1) : Math.max(1, y1 - y0)
                 // #5513: running bond — four bricks per cell face (a half-cell
                 // brick reads as a plank at combat range), odd courses staggered
                 // a half brick so the joints zigzag into a bond instead of
@@ -184,7 +193,10 @@ export function drawDungeon(ctx, st, t) {
                 const wb = (wallC + (c & 1) * 0.125) * 4
                 const bi = Math.floor(wb)
                 // torch light rises across the courses — lower bricks catch more
-                const tint = lit * (0.88 + (c / (courses + 1)) * 0.22 + blockBias
+                // #8013: the torch rise across courses steps too on a sloped
+                // face; scale it with the same wear as the jitter so grazing
+                // walls shade smoothly instead of banding.
+                const tint = lit * (0.88 + (c / (courses + 1)) * 0.22 * wear + blockBias
                     + (grainHash(mapX * 2 + bi, mapY + 7 * c, side + 13) - 0.5) * 0.16 * wear)
                 ctx.fillStyle = shade(base, tint)
                 ctx.fillRect(x, y0, w, bh)
@@ -200,6 +212,7 @@ export function drawDungeon(ctx, st, t) {
                 }
             }
             colMason[s] = 1
+            colSlope[s] = facing <= 0.5 ? 1 : 0
             colX[s] = x
             colTop[s] = top
             colStep[s] = courseStep
@@ -232,7 +245,7 @@ export function drawDungeon(ctx, st, t) {
     // in each column's own top/step reads as hand-laid courses converging on
     // the horizon; square faces keep them level.
     for (let s = 0; s < N; s++) {
-        if (!colMason[s]) continue
+        if (!colMason[s] || colSlope[s]) continue
         ctx.fillStyle = colMort[s]
         const top = colTop[s], step = colStep[s], courses = colCourses[s]
         for (let c = 1; c <= courses; c++) {
@@ -241,7 +254,7 @@ export function drawDungeon(ctx, st, t) {
             // rows zigzag by ±1-2px, and a single-row rect leaves the other
             // row's gap pixel bare — that is what chopped courses into dashes
             let r0 = row, r1 = row
-            if (s + 1 < N && colMason[s + 1] && colCourses[s + 1] >= c) {
+            if (s + 1 < N && colMason[s + 1] && !colSlope[s + 1] && colCourses[s + 1] >= c) {
                 r1 = colTop[s + 1] + capH + Math.round(c * colStep[s + 1]) - 1
             }
             ctx.fillRect(colX[s], Math.min(r0, r1), 3, Math.abs(r0 - r1) + 1)
