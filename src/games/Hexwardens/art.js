@@ -291,50 +291,84 @@ export function consumeEvents(fx, gs, now) {
 }
 
 // ---------------------------------------------------------------- paint -----
-function glyph(ctx, cls, x, y) {
-    ctx.strokeStyle = VOID
+// Class glyphs are FILLED SILHOUETTES at puck scale (#7971 fix 1): the old
+// hairline strokes read as a smudge on an 8px disc, so every class looked
+// like a colored dot. Each shape fills its ~9px box in dark ink on the puck;
+// `accent` (the side's own color) opens one window per glyph — the vigil's
+// pupil, the cart's hubs — so the silhouette keeps an inner light and never
+// collapses to a blob.
+function glyph(ctx, cls, x, y, accent) {
     ctx.fillStyle = VOID
-    ctx.lineWidth = 1.4
-    ctx.lineCap = 'round'
     switch (cls) {
-        case 'warden': // shield
+        case 'warden': // heater shield
             ctx.beginPath()
-            ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y - 3); ctx.lineTo(x + 3, y + 1)
-            ctx.lineTo(x, y + 4); ctx.lineTo(x - 3, y + 1)
+            ctx.moveTo(x - 3.6, y - 4); ctx.lineTo(x + 3.6, y - 4); ctx.lineTo(x + 3.6, y - 0.5)
+            ctx.lineTo(x, y + 4.6); ctx.lineTo(x - 3.6, y - 0.5)
+            ctx.closePath(); ctx.fill()
+            ctx.fillStyle = accent
+            ctx.fillRect(x - 0.7, y - 2.6, 1.4, 3.4)
+            break
+        case 'lancer': // spear: filled shaft + head
+            ctx.beginPath()
+            ctx.moveTo(x - 3.2, y + 3.2); ctx.lineTo(x + 1.4, y - 1.4)
+            ctx.lineTo(x + 2.4, y - 0.4); ctx.lineTo(x - 2.2, y + 4.2)
+            ctx.closePath(); ctx.fill()
+            ctx.beginPath()
+            ctx.moveTo(x + 4.6, y - 4.6); ctx.lineTo(x + 1.2, y - 3.4); ctx.lineTo(x + 3.4, y - 1.2)
             ctx.closePath(); ctx.fill()
             break
-        case 'lancer': // spear
-            ctx.beginPath(); ctx.moveTo(x - 3, y + 3); ctx.lineTo(x + 2, y - 2); ctx.stroke()
-            ctx.beginPath(); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x + 1, y - 3); ctx.lineTo(x + 3, y - 1); ctx.closePath(); ctx.fill()
+        case 'skirmisher': // bow crescent + arrow
+            ctx.beginPath()
+            ctx.arc(x - 1.5, y, 4.6, -Math.PI / 2.6, Math.PI / 2.6)
+            ctx.arc(x - 1.5, y, 2.9, Math.PI / 2.6, -Math.PI / 2.6, true)
+            ctx.closePath(); ctx.fill()
+            ctx.beginPath()
+            ctx.moveTo(x - 4.2, y - 0.7); ctx.lineTo(x + 2.6, y - 0.7); ctx.lineTo(x + 2.6, y + 0.7); ctx.lineTo(x - 4.2, y + 0.7)
+            ctx.closePath(); ctx.fill()
+            ctx.beginPath()
+            ctx.moveTo(x + 5, y); ctx.lineTo(x + 2.4, y - 1.8); ctx.lineTo(x + 2.4, y + 1.8)
+            ctx.closePath(); ctx.fill()
             break
-        case 'skirmisher': // bow + arrow
-            ctx.beginPath(); ctx.arc(x - 1, y, 4, -Math.PI / 3, Math.PI / 3); ctx.stroke()
-            ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.stroke()
-            break
-        case 'vigil': // eye
-            ctx.beginPath(); ctx.ellipse(x, y, 4, 2.2, 0, 0, Math.PI * 2); ctx.stroke()
-            ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill()
+        case 'vigil': // almond eye, pupil in the side's color
+            ctx.beginPath()
+            ctx.moveTo(x - 4.6, y)
+            ctx.quadraticCurveTo(x, y - 3.8, x + 4.6, y)
+            ctx.quadraticCurveTo(x, y + 3.8, x - 4.6, y)
+            ctx.closePath(); ctx.fill()
+            ctx.fillStyle = accent
+            ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill()
             break
         case 'general': // crown
             ctx.beginPath()
-            ctx.moveTo(x - 4, y + 2); ctx.lineTo(x - 4, y - 1); ctx.lineTo(x - 2, y + 0.5)
-            ctx.lineTo(x, y - 3); ctx.lineTo(x + 2, y + 0.5); ctx.lineTo(x + 4, y - 1)
-            ctx.lineTo(x + 4, y + 2)
+            ctx.moveTo(x - 4.2, y + 2.6); ctx.lineTo(x - 4.2, y - 1.4); ctx.lineTo(x - 2, y + 0.4)
+            ctx.lineTo(x, y - 3.6); ctx.lineTo(x + 2, y + 0.4); ctx.lineTo(x + 4.2, y - 1.4)
+            ctx.lineTo(x + 4.2, y + 2.6)
             ctx.closePath(); ctx.fill()
             break
-        case 'brute': // claw
+        case 'brute': // three talons, curved
             for (let i = -1; i <= 1; i++) {
-                ctx.beginPath(); ctx.moveTo(x + i * 2.6 - 1, y - 3); ctx.lineTo(x + i * 2.6 + 1, y + 3); ctx.stroke()
+                ctx.beginPath()
+                ctx.moveTo(x + i * 3 - 1.3, y - 3.6)
+                ctx.quadraticCurveTo(x + i * 3 + 1.6, y - 0.5, x + i * 3 + i * 0.8, y + 3.6)
+                ctx.lineTo(x + i * 3 - 1.3 + i * 0.8, y + 3.6)
+                ctx.quadraticCurveTo(x + i * 3 - 0.4, y - 0.5, x + i * 3 - 1.3, y - 3.6)
+                ctx.closePath(); ctx.fill()
             }
             break
-        case 'cart': // box on two wheels
-            ctx.strokeRect(x - 4, y - 3, 8, 5)
-            ctx.beginPath(); ctx.arc(x - 2, y + 3.4, 1.6, 0, Math.PI * 2); ctx.stroke()
-            ctx.beginPath(); ctx.arc(x + 2, y + 3.4, 1.6, 0, Math.PI * 2); ctx.stroke()
+        case 'cart': // filled box on two wheels, hubs in the side's color
+            ctx.fillRect(x - 4.4, y - 3.8, 8.8, 5.4)
+            ctx.beginPath(); ctx.arc(x - 2.3, y + 3, 1.9, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(x + 2.3, y + 3, 1.9, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = accent
+            ctx.beginPath(); ctx.arc(x - 2.3, y + 3, 0.8, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(x + 2.3, y + 3, 0.8, 0, Math.PI * 2); ctx.fill()
             break
         default: // fighter: sword
-            ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 3); ctx.stroke()
-            ctx.beginPath(); ctx.moveTo(x - 2.5, y - 1); ctx.lineTo(x + 2.5, y - 1); ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(x, y - 4.6); ctx.lineTo(x + 1.4, y - 1.2); ctx.lineTo(x + 1.4, y + 1.6)
+            ctx.lineTo(x - 1.4, y + 1.6); ctx.lineTo(x - 1.4, y - 1.2)
+            ctx.closePath(); ctx.fill()
+            ctx.fillRect(x - 3.2, y + 1.6, 6.4, 1.5)
             break
     }
 }
@@ -388,7 +422,7 @@ function drawUnit(ctx, gs, u, now, anim) {
     ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke()
     ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2)
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke()
-    glyph(ctx, u.cls, x, y)
+    glyph(ctx, u.cls, x, y, col)
 
     // the general's banner
     if (u.cls === 'general') {
@@ -433,7 +467,7 @@ function drawGhost(ctx, g, x, y, t) {
     ctx.fillStyle = shade(g.side === 0 ? GOLD : CRIMSON, -70)
     ctx.fill()
     ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke()
-    glyph(ctx, g.cls, x, y)
+    glyph(ctx, g.cls, x, y, g.side === 0 ? GOLD : CRIMSON)
     ctx.globalAlpha = 1
 }
 
