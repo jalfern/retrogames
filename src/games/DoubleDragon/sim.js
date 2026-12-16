@@ -1434,7 +1434,12 @@ const twinVolleys = (gs, e) => {
 function nearestEnemy(gs, self) {
     let best = null, bd = 1e9
     for (const e of gs.enemies) {
-        if (e.state === 'dying' || e.state === 'enter') continue
+        // #7775: a downed man is not the mark — the brain that fixates on the
+        // corpse kicks it through the window law's blind spot (down is not in
+        // swingOk's exclusion list) and locks itself kick-deep while the real
+        // threat casts (seed 2: a roper's body 2px off, a williams' knife 140px
+        // off, the locked body ate the cast). Position against the standing.
+        if (e.state === 'dying' || e.state === 'enter' || e.state === 'down') continue
         const d = Math.abs(e.x - self.x) + Math.abs(e.y - self.y) * 0.6
         if (d < bd) { bd = d; best = e }
     }
@@ -2454,6 +2459,19 @@ export function dragonBrain(gs, b, ally = null) {
     // close BOTH axes: a target 20px deep across a crate is not in kick range —
     // mashing depth into wood is the stall the co-op seeds found. Walk to the
     // target's side of the prop, then the lane opens underneath you.
+    // #7775 gap 3: the table's own verbs — a powder/stone/box in the hand is
+    // spent down the lane (the delivery beat is the knife's), and the spent
+    // heavy frees the hand for the street's own steel. The throw waits for the
+    // face (the face law rides walk input) and an honest lane (the projectile
+    // owns a 7px depth tolerance); beyond kick range the walk-in closes a gap
+    // the throw crosses anyway, and the threat branches above already own the
+    // press when a man is winding up close.
+    const throwable = b.weapon === 'dynamite' || b.weapon === 'rock' || b.weapon === 'carton'
+    if (throwable && target.inv <= 0 && target.state !== 'dying' && target.state !== 'down' &&
+        target.state !== 'getup' && adx >= 20 && adx <= 130 && Math.abs(dy) <= 6 && Math.sign(dx) === b.face) {
+        pad.punch = true
+        return pad
+    }
     if (adx > 16 || Math.abs(dy) > 10) { pad.right = dx > 0; pad.left = dx < 0 }
     else {
         // Face the mark before swinging: face only rides walk input, and the
@@ -2500,6 +2518,7 @@ export function dragonBrain(gs, b, ally = null) {
                     else if (ph >= 6 && ph < 8) pad.b = true
                 }
             }
+            else if (!surrounded && b.weapon === 'bat' && faceOk && gs.tick % 26 < 2) pad.punch = true // #7775 gap 3: the bat's own arc — the swing rides the window law like any swing (24-tick lock, the hand keeps the wood)
             else if (!surrounded && faceOk && gs.tick % 9 < 2) pad.b = true // kick (kicks knock down)
             else if (surrounded && gs.tick % (ally ? 5 : 7) < 2) pad.b = true // spin back-heel
         }
