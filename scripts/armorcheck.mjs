@@ -723,6 +723,15 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // ledger untouched, loop 16 at the window's edge, act 17's clear (@23883)
     // living above the run exactly as the cap rises always have. The proof is
     // the proof: the sky threads, or the bar goes red.
+    // Slice 18 added THE HUSK — the second colossus (the parity law: even
+    // acts are capped by the husk, odd acts by the keeper) — and the husk's
+    // fight is SHORTER than the keeper's (measured: 600 ticks vs 685 — the
+    // charge rhythm bites faster than the volley's), so the eight husk acts
+    // compress the run by 680 ticks: act 17's clear moved from 23883 to
+    // 23202 — still above the window's edge, by 202 ticks. RUN 23000 passes
+    // untouched: the same sixteen acts, zero hits, ledger untouched, loop 16
+    // at the window's edge, act 17's clear (@23202) living above the run. The
+    // proof is the proof: the charge threads, or the bar goes red.
     const RUN = 23000
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
@@ -2006,6 +2015,242 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         b.spikers.find((s) => s.kind === 'shrike').alive = false
         r.check('slice 17: the hash covers the shrike — a kill is sim truth, not just look',
             stateHash(b) !== hA)
+    }
+}
+
+// ---------- 38. slice 18: the husk — the second colossus (#7753 item 3) ----------
+{
+    // the harness's shortcut to the husk's yard: the parity law seats it —
+    // loop 1 = act 2 — and the knight is seated where the check needs him
+    // (the MARCH is the bar's proof, not this section's subject)
+    const atHusk = (seed = 1, kx = CFG.EXIT_X) => {
+        const gs = makeGame({ seed, loop: 1 })
+        gs.k.x = kx
+        step(gs, {})
+        return gs
+    }
+
+    // 1. the parity law — even acts the husk, odd acts the keeper
+    {
+        const kinds = [0, 1, 2, 3, 15, 16].map((loop) => {
+            const gs = makeGame({ seed: 1, loop })
+            gs.k.x = CFG.EXIT_X
+            step(gs, {})
+            return gs.keeper.kind
+        })
+        // loops 0/1/2/3/15/16 = acts 1/2/3/4/16/17 — act 16 even (husk),
+        // act 17 odd (keeper): the alternation runs the whole ladder
+        r.check('slice 18: the parity law — act 1 the keeper, act 2 the husk, alternating',
+            kinds.join(',') === 'keeper,husk,keeper,husk,husk,keeper', kinds.join(','))
+        const s7 = makeGame({ seed: 7, loop: 1 })
+        const s99 = makeGame({ seed: 99, loop: 1 })
+        s7.k.x = CFG.EXIT_X; step(s7, {})
+        s99.k.x = CFG.EXIT_X; step(s99, {})
+        r.check('slice 18: the parity is authored, never rolled — seed-independent',
+            s7.keeper.kind === 'husk' && s99.keeper.kind === 'husk' &&
+            s7.keeper.x === 1004 && s99.keeper.x === 1004, `s7=${s7.keeper.x} s99=${s99.keeper.x}`)
+    }
+
+    // 2. the rise — authored at the east end, insubstantial (the body is
+    //    beyond reach through it, the hand beyond it — the keeper's law)
+    {
+        const gs = atHusk()
+        r.check('slice 18: the husk rises authored — the east end, six bites',
+            gs.keeper.kind === 'husk' && gs.keeper.hp === 6 && gs.keeper.x === 1004 && gs.keeper.state === 'rise',
+            `hp=${gs.keeper.hp} x=${gs.keeper.x}`)
+        const k = atHusk(1, 1004) // the knight seated UNDER the rise point
+        hold(k, {}, 39) // the rise completes at 40 — 39 keeps it insubstantial
+        r.check('slice 18: the rise is insubstantial — the body cannot hurt through it',
+            k.phase === 'boss' && k.keeper.state === 'rise' && k.hitsTaken === 0,
+            `state=${k.keeper.state} hits=${k.hitsTaken}`)
+    }
+
+    // 3. the charge kinematics — direction solved at the release (pure, law
+    //    3's shape), constant speed (the enrage never touches the kinematic)
+    {
+        const w = atHusk(1, 744) // the knight WEST of the suit
+        hold(w, {}, 62) // rise 40 + pace 22 → the windup
+        r.check('slice 18: the windup is the telegraph — 22 ticks, longer than the keeper\'s 18',
+            w.keeper.state === 'windup' && CFG.HUSK_WINDUP === 22, `state=${w.keeper.state}`)
+        hold(w, {}, 22) // the windup completes — the direction is solved
+        r.check('slice 18: the charge is solved toward the knight — west when he stands west',
+            w.keeper.state === 'charge' && w.keeper.chargeDir === -1, `dir=${w.keeper.chargeDir}`)
+        const x0 = w.keeper.x
+        hold(w, {}, 5)
+        const px = (x0 - w.keeper.x) / 5 // westbound: x falls
+        r.check('slice 18: the charge is a constant-speed line — 2.8 px/tick',
+            Math.abs(px - 2.8) < 1e-9, `dx/tick=${px}`)
+        const e = atHusk(1, 1020) // the knight EAST of the suit
+        hold(e, {}, 84) // → the charge, solved at the release
+        r.check('slice 18: …and east when he stands east — the release reads the knight',
+            e.keeper.chargeDir === 1, `dir=${e.keeper.chargeDir}`)
+    }
+
+    // 4. the fight is body-only — no rng spent, no bones, and the planner
+    //    wins it (the bar proves it across the ramp; this pin proves the shape)
+    {
+        const gs = atHusk(1, 850)
+        const rng0 = gs.rng
+        let bones = 0
+        let cleared = false
+        for (let t = 0; t < 1200; t++) {
+            step(gs, plan(gs))
+            bones += gs.bones.length
+            if (gs.phase === 'clear') { cleared = true; break }
+        }
+        r.check('slice 18: the husk fight spends no randomness — the seed stream untouched',
+            gs.rng === rng0, `rng ${rng0}->${gs.rng}`)
+        r.check('slice 18: the husk throws NOTHING — bones stay empty, the pattern is body-only',
+            bones === 0, `bonesTotal=${bones}`)
+        r.check('slice 18: the planner wins the husk fight — zero hits, the ledger untouched',
+            cleared && gs.hitsTaken === 0 && gs.lives === 3 && gs.score === 2500,
+            `clear=${cleared} hits=${gs.hitsTaken} score=${gs.score}`)
+    }
+
+    // 5. the fail-once control — without the law's jump the charge is lethal:
+    //    the law IS the dodge (disable it and this check goes red with it)
+    {
+        const gs = atHusk(1, 850) // the knight INSIDE the charge's path
+        let hit = false
+        for (let t = 0; t < 600; t++) {
+            const pad = plan(gs)
+            const muted = { left: pad.left, right: pad.right, up: false, b: pad.b }
+            step(gs, muted)
+            if (gs.hitsTaken > 0) { hit = true; break }
+        }
+        r.check('slice 18: the charge is lethal without the law — the jump IS the dodge',
+            hit, `hits=${gs.hitsTaken}`)
+    }
+
+    // 6. the law's arc — measured, not assumed: it fires on the press edge
+    //    and every overlap tick rides outside the body band
+    {
+        const gs = atHusk(1, 850)
+        let fired = false
+        let minClear = Infinity
+        for (let t = 0; t < 600; t++) {
+            const pad = plan(gs)
+            if (pad.up && (gs.keeper.state === 'windup' || gs.keeper.state === 'charge')) fired = true
+            step(gs, pad)
+            const substantial = gs.keeper &&
+                (gs.keeper.state === 'pace' || gs.keeper.state === 'windup' || gs.keeper.state === 'charge')
+            if (substantial && Math.abs(gs.keeper.x - gs.k.x) < 12) {
+                minClear = Math.min(minClear, Math.abs(gs.k.y - (CFG.GROUND_Y - 8)) - 22)
+            }
+            if (gs.phase === 'clear') break
+        }
+        r.check('slice 18: the charge law fires — the jump is edge-keyed, once per charge',
+            fired, `fired=${fired}`)
+        r.check('slice 18: the arc clears the body band — measured on every overlap tick',
+            minClear > 0, `minClear=${minClear.toFixed(2)}`)
+    }
+
+    // 7. the bite — one torch, one bite; the sets are the keeper's (the
+    //    slumped suit still bites — the window is the window)
+    {
+        const gs = atHusk()
+        hold(gs, {}, 63) // rise + the first pace beats — substantial
+        const hp0 = gs.keeper.hp
+        gs.keeper.state = 'pace'
+        gs.keeper.stateT = 0
+        gs.torch = { x: gs.keeper.x, y: CFG.GROUND_Y - 16, vx: 0, vy: 0, spin: 0, t: 0 }
+        hold(gs, {}, 1)
+        r.check('slice 18: the torch bites the pace body — one torch, one bite',
+            gs.keeper.hp === hp0 - 1 && gs.torch === null, `hp ${hp0}->${gs.keeper.hp}`)
+        gs.keeper.state = 'recover'
+        gs.keeper.stateT = 0
+        gs.torch = { x: gs.keeper.x, y: CFG.GROUND_Y - 16, vx: 0, vy: 0, spin: 0, t: 0 }
+        hold(gs, {}, 1)
+        r.check('slice 18: the slumped suit still bites — the recover is the torch\'s window',
+            gs.keeper.hp === hp0 - 2 && gs.torch === null, `hp=${gs.keeper.hp}`)
+        gs.keeper.state = 'charge'
+        gs.keeper.stateT = 0
+        gs.torch = { x: gs.keeper.x, y: CFG.GROUND_Y - 16, vx: 0, vy: 0, spin: 0, t: 0 }
+        hold(gs, {}, 1)
+        r.check('slice 18: the charge takes no bite — the dodge is the knight\'s whole job',
+            gs.keeper.hp === hp0 - 2 && gs.torch !== null,
+            `hp=${gs.keeper.hp} torch=${gs.torch ? 'flying' : 'spent'}`)
+    }
+
+    // 8. the payout — 1500 at the down, the finale pays the clear bonus
+    {
+        const gs = atHusk()
+        hold(gs, {}, 63)
+        gs.keeper.hp = 1
+        gs.keeper.state = 'pace'
+        gs.keeper.stateT = 0
+        gs.torch = { x: gs.keeper.x, y: CFG.GROUND_Y - 16, vx: 0, vy: 0, spin: 0, t: 0 }
+        const s0 = gs.score
+        hold(gs, {}, 1)
+        r.check('slice 18: the last bite drops the suit — 1500 paid, the collapse opens',
+            gs.keeper.state === 'down' && gs.score === s0 + 1500,
+            `state=${gs.keeper.state} +${gs.score - s0}`)
+        hold(gs, {}, 60) // DOWN_TICKS — the finale pays the clear bonus
+        r.check('slice 18: the husk\'s down pays the clear — the act opens as always',
+            gs.phase === 'clear' && gs.score === s0 + 2500, `phase=${gs.phase} +${gs.score - s0}`)
+    }
+
+    // 9. the enrage — the telegraph and the window tighten (14 / 22); the
+    //    charge kinematic NEVER changes (the law proves one arc family)
+    {
+        const gs = atHusk()
+        hold(gs, {}, 63)
+        gs.keeper.hp = 3 // the enrage threshold
+        gs.keeper.state = 'windup'
+        gs.keeper.stateT = 0
+        hold(gs, {}, 14)
+        r.check('slice 18: the enraged suit winds up in 14 — the telegraph shortens',
+            gs.keeper.state === 'charge', `state=${gs.keeper.state}`)
+        const g2 = atHusk()
+        hold(g2, {}, 63)
+        g2.keeper.hp = 3
+        g2.keeper.state = 'recover'
+        g2.keeper.stateT = 0
+        hold(g2, {}, 22)
+        r.check('slice 18: the enraged window shrinks to 22 — the bite beat tightens',
+            g2.keeper.state === 'pace', `state=${g2.keeper.state}`)
+        const g3 = atHusk()
+        hold(g3, {}, 63)
+        g3.keeper.hp = 4 // above the threshold
+        g3.keeper.state = 'windup'
+        g3.keeper.stateT = 0
+        hold(g3, {}, 21)
+        const stillWinding = g3.keeper.state === 'windup'
+        hold(g3, {}, 1)
+        r.check('slice 18: the unhuraged telegraph runs its 22 — the enrage is the delta',
+            stillWinding && g3.keeper.state === 'charge', `state=${g3.keeper.state}`)
+    }
+
+    // 10. the contact law — the moving body is a weapon; the slumped body
+    //     is spent (the bite window is safe ground — the design's whole point)
+    {
+        const hurtAt = (state) => {
+            const gs = atHusk(1, 900)
+            gs.keeper.state = state
+            gs.keeper.stateT = 0
+            gs.keeper.x = 900 // the body sits on the knight
+            hold(gs, {}, 1)
+            return gs.hitsTaken
+        }
+        r.check('slice 18: the pace body is a weapon — contact strips the armor',
+            hurtAt('pace') === 1, `hits=${hurtAt('pace')}`)
+        r.check('slice 18: the charge body is the threat itself — contact strips the armor',
+            hurtAt('charge') === 1, `hits=${hurtAt('charge')}`)
+        r.check('slice 18: the slumped suit is spent — the recover body cannot hurt',
+            hurtAt('recover') === 0, `hits=${hurtAt('recover')}`)
+    }
+
+    // 11. the hash + the public state — the kind is sim truth, not just look
+    {
+        const gs = atHusk()
+        const h0 = stateHash(gs)
+        gs.keeper.chargeDir = 1
+        r.check('slice 18: the hash covers the husk — the committed direction is sim truth',
+            stateHash(gs) !== h0)
+        const s = publicState(gs)
+        r.check('slice 18: the public state carries the kind — the HUD reads the second colossus',
+            s.keeper.kind === 'husk' && s.keeper.maxHp === 6 && s.keeper.hp === 6,
+            `kind=${s.keeper ? s.keeper.kind : 'null'} maxHp=${s.keeper ? s.keeper.maxHp : '-'}`)
     }
 }
 

@@ -351,10 +351,112 @@ function landingAhead(gs, x, reach) {
   return false
 }
 
+// Slice 18: the husk fight — the keeper's vocabulary minus the bones (the
+// husk throws nothing), plus THE CHARGE LAW: the whole fight is one dodge.
+// The husk denies the line — a straight charge sweeps the sealed yard and
+// the only escape is the jump. The law is Euler-exact against the sim's own
+// integrator (vy += GRAV, then y += vy): it forward-simulates the jump's arc
+// against the husk's charge line and fires on the FIRST tick whose arc
+// carries the knight over the body band through the ENTIRE overlap window —
+// the shrike's hold law is the same prediction run backwards (there: a jump
+// that rides through the corridor does not go; here: a jump that clears it
+// does). The charge speed never changes (enrage tightens the telegraph and
+// the window, never the kinematic), so one arc family proves every charge.
+function huskChargeCleared(gs, kp) {
+  const k = gs.k
+  if (!k.onGround || k.dead) return false
+  // the windup waits itself out first — the direction is solved at its end
+  // (toward the knight's side, pure: the same comparison stepHusk uses)
+  let windupLeft = 0
+  if (kp.state === 'windup') {
+    const wu = kp.hp <= CFG.HUSK_ENRAGE_HP ? CFG.HUSK_WINDUP_ENRAGED : CFG.HUSK_WINDUP
+    windupLeft = Math.max(0, wu - kp.stateT)
+  }
+  const dir = kp.state === 'charge' ? kp.chargeDir : (k.x >= kp.x ? 1 : -1)
+  let hx = kp.x
+  let ky = k.y
+  let kvy = CFG.JUMP_V
+  let grounded = false
+  for (let t = 0; t < 140; t++) {
+    // the husk's line — it runs at constant speed to its wall stop; the stop
+    // ends the charge (the slumped recover beyond it is out of the contact
+    // set — the sim's own law, mirrored here)
+    if (t >= windupLeft) {
+      const wall = dir > 0 ? CFG.HUSK_WALL_E : CFG.HUSK_WALL_W
+      const nx = hx + dir * CFG.HUSK_CHARGE
+      if ((dir > 0 && nx >= wall) || (dir < 0 && nx <= wall)) return true
+      hx = nx
+    }
+    // the knight's arc — the sim's own sum (vy += GRAV, then y += vy)
+    if (!grounded) {
+      kvy += CFG.GRAV
+      ky += kvy
+      if (ky >= CFG.GROUND_Y) { ky = CFG.GROUND_Y; kvy = 0; grounded = true }
+    }
+    // contact fails the arc: the charge is live only while it runs, and the
+    // body band is the sim's own window (|k.y − (husk.y − 8)| < 22)
+    if (t >= windupLeft && Math.abs(hx - k.x) < 12) {
+      if (grounded) return false // landed with the charge still coming: caught
+      if (Math.abs(ky - (CFG.GROUND_Y - 8)) < 22) return false
+    }
+  }
+  return true
+}
+
+function planHusk(gs) {
+  const k = gs.k
+  const kp = gs.keeper
+  const pad = { left: false, right: true, up: false, b: false }
+  if (!kp) return {}
+  const dx = kp.x - k.x
+
+  // 1. THE CHARGE LAW — windup and charge: the jump or the hit. The law
+  //    fires on the first tick whose arc clears the whole overlap; otherwise
+  //    the knight holds his line (moving cannot help — the charge is solved
+  //    toward him at the release, and the jump is edge-keyed: it fires once).
+  //    The arc is PURE VERTICAL — the law's pad drops the march's default
+  //    eastward walk: the sim predicts a constant-x knight, so the jump must
+  //    be one (the drift once cost a hit per fight — the arc met the husk
+  //    three px late on the descent).
+  if (kp.state === 'windup' || kp.state === 'charge') {
+    if (huskChargeCleared(gs, kp)) return { left: false, right: false, up: true, b: false }
+    return {}
+  }
+
+  // 2. the body — the moving body only (the pace; the rise is beyond reach,
+  //    the charge is the law's own, the slumped wall beat is spent)
+  if (kp.state === 'pace' && Math.abs(dx) < BODY_FLEE) {
+    let d = dx > 0 ? -1 : 1
+    // wall sense: the sealed gate (west) and the far gate (east) are no exits
+    if (d < 0 && k.x - 18 < CFG.EXIT_X) d = 1
+    if (d > 0 && k.x + 18 > CFG.STAGE_W - 8) d = -1
+    pad.left = d < 0
+    pad.right = d > 0
+    return pad
+  }
+
+  // 3. the transition (rise): stand and watch — the husk throws nothing
+  if (kp.state !== 'pace' && kp.state !== 'recover') return {}
+
+  // 4. the window: throw on the press edge only (law 2 — never a second
+  //    torch while one flies), close when far, back off when too close —
+  //    the husk has no bones, so there is no landing to sense
+  const adx = Math.abs(dx)
+  if (adx >= TORCH_LO && adx <= TORCH_HI && !gs.torch && k.onGround && !gs.prev.b) pad.b = true
+  if (adx > TORCH_HI || adx < TORCH_LO) {
+    const step = adx > TORCH_HI ? (dx > 0 ? 1 : -1) : (dx > 0 ? -1 : 1)
+    pad.left = step < 0
+    pad.right = step > 0
+  }
+  return pad
+}
+
 function planCore(gs) {
   const k = gs.k
   if (k.dead) return {}
-  if (gs.phase === 'boss') return planKeeper(gs)
+  // slice 18: the kind picks the fight's vocabulary — the husk's is the
+  // keeper's minus the bones, plus the charge law
+  if (gs.phase === 'boss') return gs.keeper && gs.keeper.kind === 'husk' ? planHusk(gs) : planKeeper(gs)
   if (gs.phase !== 'play') return {}
   const pad = { left: false, right: true, up: false, b: false }
 
