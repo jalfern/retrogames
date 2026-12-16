@@ -1119,6 +1119,14 @@ export const hudScale = (w, h) => {
 // same safe-area inset, so the band adds the identical inset.
 export const CHROME_BAND = 78
 export const hudTop = (safeTop) => CHROME_BAND + Math.max(0, safeTop)
+// #7910: the WATCH pill is docked chrome (#4048 law) — top 4.75rem = 76px +
+// safe-area, 44px tall (#1656), so its bottom rides 120px + inset; the 8px
+// gap the watch toast keeps over it (#1653) puts a clear dock at 8rem =
+// 128px + inset. The instrument row starts at CHROME_BAND (78), so a panel
+// sharing the top-right corner with the pill docks at hudTop + PILL_DOCK,
+// not at the row top: the minimap used to draw at the row top and the pill
+// sat on its top arc — and every rival dot near it — on every race frame.
+export const PILL_DOCK = 50
 
 // ---- #511 item 4: the attract screen's vertical stack. Fractions of H put
 // the title baseline 0.06H above the course-name line — at lite scale (u≈1.5

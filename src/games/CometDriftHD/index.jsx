@@ -21,7 +21,7 @@ import {
     S, trackGeometryStats, buildKart, makePool, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
     loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, roadRollAt, buildDriver, spinBlurAt, landingSquash, makeStreakPool,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
-    hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow,
+    hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
 } from './scene.js'
@@ -1212,7 +1212,7 @@ export default function CometDriftHD() {
                 pos: { x: 2 * u, y: top + 2 * u, w: 40 * u, h: 30 * u },
                 speed: { x: 2 * u, y: top + 35 * u, w: 66 * u, h: 30 * u },
                 lap: { x: Math.round((W - 92 * u) / 2), y: top + 2 * u, w: Math.round(92 * u), h: Math.round(28 * u) },
-                mini: { x: Math.round(W - mw - 2 * u), y: top + 2 * u, w: mw, h: mw },
+                mini: { x: Math.round(W - mw - 2 * u), y: top + PILL_DOCK, w: mw, h: mw },
             }
         }
         let hudRects = layoutOf(hs(), cssW, cssH, hudTop(safeTop))
@@ -1347,15 +1347,17 @@ export default function CometDriftHD() {
             hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11)
             hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(TOP + 25 * u))
             hctx.textAlign = 'left'
-            // minimap right
-            const mw = Math.round(62 * u)
-            panel(Math.round(W - mw - 2 * u), TOP + 2 * u, mw, mw)
+            // minimap right — #7910: docked below the WATCH pill's band, and
+            // the drawn rect IS the contract rect (hudRects.mini), so the
+            // pixels and __cometHDTest.hud() can never drift apart.
+            const MR = hudRects.mini
+            panel(MR.x, MR.y, MR.w, MR.h)
             hctx.strokeStyle = 'rgba(150,190,220,0.55)'; hctx.lineWidth = Math.max(1, u)
             const m0 = mapNow()
             hctx.beginPath()
             for (let i = 0; i < T.N; i += 6) {
                 const [qx, qy] = m0(T.pts[i].x, T.pts[i].y)
-                const px0 = Math.round(W - mw - 2 * u + qx * mw); const py0 = Math.round(TOP + 2 * u + qy * mw)
+                const px0 = Math.round(MR.x + qx * MR.w); const py0 = Math.round(MR.y + qy * MR.h)
                 if (i === 0) hctx.moveTo(px0, py0); else hctx.lineTo(px0, py0)
             }
             hctx.closePath(); hctx.stroke()
@@ -1365,7 +1367,7 @@ export default function CometDriftHD() {
                 hctx.fillStyle = k.isPlayer ? '#28d8f8' : `#${(LIVERY[k.color] || 0xcccccc).toString(16).padStart(6, '0')}`
                 const ds = Math.max(2, Math.round((k.isPlayer ? 4.5 : 3) * u))
                 hctx.beginPath()
-                hctx.arc(Math.round(W - mw - 2 * u + qx * mw), Math.round(TOP + 2 * u + qy * mw), ds / 2, 0, Math.PI * 2)
+                hctx.arc(Math.round(MR.x + qx * MR.w), Math.round(MR.y + qy * MR.h), ds / 2, 0, Math.PI * 2)
                 hctx.fill()
             }
             // countdown / GO
