@@ -1795,18 +1795,24 @@ const SSXGame = () => {
                         chip row dispatches the same keydowns the number keys use, so
                         audio unlock and mode mapping stay one code path (onDown);
                         tap-anywhere still drops into RACE. The row's stopPropagation
-                        keeps a chip's tap from also firing the window's tap-to-start. */}
-                    {TOUCH_PAD && (
-                        <div className="flex gap-2 mt-3 pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
-                            {[['RACE', 'Space'], ['SHOWOFF', 'Digit2'], ['FREERIDE', 'Digit3']].map(([label, code]) => (
-                                <button key={code} type="button"
-                                    className="px-3 py-1.5 rounded border border-cyan-300/40 bg-black/45 text-cyan-100 font-mono font-bold text-[11px] tracking-widest active:bg-cyan-300/25"
-                                    onPointerDown={() => { if (screenRef.current === 'attract') window.dispatchEvent(new KeyboardEvent('keydown', { code })) }}>
-                                    {label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
+                        keeps a chip's tap from also firing the window's tap-to-start.
+                        Item 2 verdict: the phone half was a reachability gap (#8046);
+                        the billing gap stands on desktop — "PRESS 2 SHOWOFF" lived only
+                        as one of seven rotating attract messages while any key dropped
+                        the player into RACE, and the original gave Tricky equal billing
+                        in its mode select. The row now rides every screen: desktop
+                        chips carry the number-key billing (1 RACE · 2 SHOWOFF ·
+                        3 FREERIDE). Any-key-or-tap still starts RACE — the law is
+                        untouched, the modes are just finally on the card. */}
+                    <div className="flex gap-2 mt-3 pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
+                        {[['1', 'RACE', 'Space'], ['2', 'SHOWOFF', 'Digit2'], ['3', 'FREERIDE', 'Digit3']].map(([key, label, code]) => (
+                            <button key={code} type="button"
+                                className="px-3 py-1.5 rounded border border-cyan-300/40 bg-black/45 text-cyan-100 font-mono font-bold text-[11px] tracking-widest active:bg-cyan-300/25"
+                                onPointerDown={() => { if (screenRef.current === 'attract') window.dispatchEvent(new KeyboardEvent('keydown', { code })) }}>
+                                {TOUCH_PAD ? label : `${key} ${label}`}
+                            </button>
+                        ))}
+                    </div>
                     <span className="block mt-2 text-xs text-cyan-200/50 tracking-widest">Y — WATCH THE PROVEN ROUTE</span>
                 </div>
             )}
