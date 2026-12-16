@@ -14590,3 +14590,55 @@ unharmed. The riders half is the squad's next gap.
   the fresh v3 card (wallet 50, deck city, owned twelve, the v3 store
   carries it), rides it (rig pop 5 / roll 6), and the badge NEVER flips —
   the crown law holds under catalog growth, in a real browser.
+
+## Slice 219 — THE DISTRICT DEEPENS: THE ROOF LINE (#8095, squad slice of #7803's "levels first")
+
+The squad's levels half, the east ground's SECOND card. #7814 hung THE DOCKS
+LINE on the district and left it the park's only card; this slice deepens the
+park before a third opens — the card schema already carried it, so the slice
+is rules, not terrain: `levels.js` grows one STAGES entry and the EAST
+branch's crown moves with its last card. No new geometry (`park.js`
+untouched), no renumbering, no save migration — the slice-19 law holds: THE
+DOCKS LINE keeps its index, 65s clock, tour and `stage:6:clear` stamp. The
+hub flow needed ZERO index.jsx bytes: cycleStage/parkTopCard/descendPark
+read LADDER, so the branch ring, the park row's card count and the drop-in's
+seat all follow the data.
+
+- **The card**: `THE ROOF LINE` — 60s (the clock keeps descending:
+  120/110/100/90/80/70/65/60), short `ROOFS`, blurb "THE DISTRICT CLIMBS —
+  roof, bank, bowl, the canal flight". The line rides the ground's spine as
+  #7815 built it: the district's hot drop-in lands on the roof butte, the
+  south coping rides its edge, the roof's east step pours down THE BANK, the
+  bank's lip drops to the rim and THE BOWL, and THE CANAL — the district's
+  own gap, kicker on the north bank — closes the flight. Same plaza physics
+  under the harbour grade (`park: 'east-district'` IS the lookKeyForStage
+  bind), the way the plaza's six cards share one park.
+- **The tour**: the verbs the first card never rode, all established ids —
+  the OBJ_TARGETS table stays pinned, no new gate ships: THE ROOF ANSWERS ·
+  MEGA AIR (roofMega, 1000) → THE BANK HOLDS · 2 COPING STALLS (stall2,
+  1400) → THE CANAL FLIGHT · BIG AIR (gapAir, 1800). Sequential all the way;
+  the crown pays +1500 and stamps `stage:7:clear`. The branch's capstone
+  comes with its last card: the crown moved from THE DOCKS LINE to THE ROOF
+  LINE, and the capstone's run-start motif rides every LADDER capstone — so
+  it moved with it.
+- **The pins** — grindcheck's stage block: the levels law reads EIGHT stages
+  with the descending clocks; the EAST branch law proves both cards bind the
+  harbour grade, the first card's tour byte-untouched, the second carrying
+  the crown; the stamp pin seats rung 8 (60s) and moves the junk list past
+  it; the ladder law's crown check rides the branch's last card; the chip
+  pin opens THE ROOF LINE on ROOF MEGA 0/1; and a scenario drive rides the
+  whole tour — the mega closes on its own landing, the bank stalls on the
+  second committed pop, the canal flight closes and stamps — then proves the
+  crown silences the gates. The gapAir driver joins the SK factory in
+  slice-5's T() shape (BIG AIR + GAP, same landing).
+- **The baseline** — `grindbaseline.mjs` grows an `east2` run (stage: 7, v5
+  pads): the breadth law (one run in every level) so the card shows in front
+  of the critic the day it lands — the STAGE 8/8 · ROOFS chip and the card's
+  tour ride the HUD. The slice names its run: `east2` is the run that shows
+  this change (#7995's medium-strictness window).
+- **Honest gaps left**: the mesh still ends at the ±52 seam — the district's
+  own ground (park2Height's roof/bank/bowl/canal) is data the renderer does
+  not draw yet; the card rides the plaza's geometry wearing the harbour
+  grade, exactly as THE DOCKS LINE does. Extending the mesh east is a
+  geometry slice (#7815's law: the spec is the steel), not a card slice. The
+  third park waits behind this one (PLAN.md pass 5).

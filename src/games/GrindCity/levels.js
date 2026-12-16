@@ -44,8 +44,9 @@ export const LADDER = [
     // The descent opened past the crown (#7814 slice 2): the EAST branch's
     // first card hangs here — never appended past PLAZA's capstone. Its
     // capstone comes with the branch's last card; with one card, that card
-    // crowns the branch.
-    { park: 'EAST', branch: 1, cards: [6], capstone: 6 },
+    // crowns the branch. The district deepened (#8095): the second card
+    // joined and the crown moved with it — the branch's LAST card caps.
+    { park: 'EAST', branch: 1, cards: [6, 7], capstone: 7 },
 ]
 
 export const STAGES = [
@@ -143,7 +144,10 @@ export const STAGES = [
         // asks the grammar's own verbs (steel, the secret, the special), and
         // the clock keeps descending (65).
         park: 'east-district',
-        capstone: true,
+        // The crown moved to the branch's second card (#8095): a branch's
+        // capstone comes with its LAST card — THE DOCKS LINE opened the
+        // district, THE ROOF LINE crowns it. The card keeps its index, time,
+        // tour and stamps (no renumbering, no migration — the slice-19 law).
         name: 'THE DOCKS LINE',
         short: 'DOCKS',
         time: 65,
@@ -152,6 +156,34 @@ export const STAGES = [
             { id: 'railGrab', name: 'DOCKSIDE STEEL · RAIL GRAB', short: 'DOCK GRAB', pts: 900 },
             { id: 'secret',   name: 'THE DRAINED CANAL · SECRET', short: 'CANAL',     pts: 1100 },
             { id: 'spell2',   name: 'SODIUM NIGHT · 2 SPECIALS',  short: 'SPELL ×2',  pts: 1500 },
+        ],
+    },
+    {
+        // Squad slice #8095 (pass 5, gap 1 — the district's SECOND card):
+        // THE DOCKS LINE was the east ground's only card; this deepens the
+        // park before a third opens. The line rides the ground's SPINE: the
+        // district's hot drop-in lands on the roof butte, the south coping
+        // rides its edge, the roof's east step pours down THE BANK, the
+        // bank's lip drops to the rim and THE BOWL, and THE CANAL — the
+        // district's own gap, kicker on the north bank — closes the flight.
+        // Same plaza physics, same harbour grade (park: 'east-district' IS
+        // the lookKeyForStage bind), no new geometry: the card schema carries
+        // it the way the plaza's six cards share one park. The objectives
+        // REUSE established ids — the OBJ_TARGETS table stays pinned, no new
+        // gate ships with the card — and they ask the verbs the first card
+        // never rode: the mega, the coping stall, the big air. The clock
+        // keeps descending (60), and the crown moves here: a branch's
+        // capstone comes with its last card.
+        park: 'east-district',
+        capstone: true,
+        name: 'THE ROOF LINE',
+        short: 'ROOFS',
+        time: 60,
+        blurb: 'THE DISTRICT CLIMBS — roof, bank, bowl, the canal flight',
+        objs: [
+            { id: 'roofMega', name: 'THE ROOF ANSWERS · MEGA AIR',      short: 'ROOF MEGA',    pts: 1000 },
+            { id: 'stall2',   name: 'THE BANK HOLDS · 2 COPING STALLS', short: 'STALL ×2',     pts: 1400 },
+            { id: 'gapAir',   name: 'THE CANAL FLIGHT · BIG AIR',       short: 'CANAL FLIGHT', pts: 1800 },
         ],
     },
 ]
