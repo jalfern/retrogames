@@ -60,6 +60,11 @@ const MystGame = () => {
   const linkRef = useRef(null)
   const screenRef = useRef('attract')
   const pausedRef = useRef(false)
+  // #7896 item 3: touch has no hover — a press shows the spot's label as a
+  // pre-tap cue, a drag slides it between spots, the release commits.
+  const [hoverSpot, setHoverSpot] = useState(null)
+  const hoverRef = useRef(null)
+  const touchRef = useRef(null)
   // #1624 WATCH: the island plays itself on solveScript's proven route.
   const watchingRef = useRef(false)
   const [watching, setWatching] = useState(false)
@@ -423,6 +428,16 @@ const MystGame = () => {
       const hit = ray.intersectObjects(list, false)[0]
       return hit ? hot.find((h) => h.mesh === hit.object) : null
     }
+    // #7896 item 3: touch has no hover — the press shows the spot's label as
+    // a pre-tap cue, a drag slides the cue between spots, the release commits
+    // it. The desktop cursor keeps the 1993 cursor's job: pointer over a hot
+    // spot, click on press.
+    const setHover = (h) => {
+      const spot = h && NODES[h.node].spots.find((s) => s.id === h.id)
+      const next = spot ? { id: spot.id, label: spot.label } : null
+      hoverRef.current = next
+      setHoverSpot(next)
+    }
     const onPointer = (ev) => {
       audioController.unlock?.()
       if (screenRef.current === 'attract') { startPlay(); return }
@@ -430,13 +445,37 @@ const MystGame = () => {
       if (pausedRef.current || gs.panelOpen || gs.bookOpen || gs.link) return
       // #1624: a tap on the island is you taking the reins back
       if (watchingRef.current) stopWatch()
+      if (ev.pointerType === 'touch') {
+        if (touchRef.current != null) return // one finger drives the cue
+        touchRef.current = ev.pointerId
+        setHover(pick(ev))
+        return
+      }
       const h = pick(ev)
       if (h) doClick(h.id)
       else sfx('look')
     }
     const onMove = (ev) => {
+      if (ev.pointerType === 'touch') {
+        if (touchRef.current === ev.pointerId) setHover(pick(ev)) // drag slides the cue
+        return
+      }
       if (screenRef.current !== 'play' || gs.panelOpen || gs.bookOpen || gs.link) { canvas.style.cursor = 'default'; return }
       canvas.style.cursor = pick(ev) ? 'pointer' : 'default'
+    }
+    const onUp = (ev) => {
+      if (ev.pointerType !== 'touch' || touchRef.current !== ev.pointerId) return
+      touchRef.current = null
+      const h = hoverRef.current
+      setHover(null)
+      if (screenRef.current !== 'play' || gs.panelOpen || gs.bookOpen || gs.link) return
+      if (h) doClick(h.id)
+      else sfx('look')
+    }
+    const onCancel = (ev) => {
+      if (ev.pointerType !== 'touch' || touchRef.current !== ev.pointerId) return
+      touchRef.current = null
+      setHover(null)
     }
     const onCloseEv = (ev) => doAction({ t: ev.detail?.book ? 'closeBook' : 'closePanel' })
     window.addEventListener('mystclose', onCloseEv)
@@ -444,6 +483,8 @@ const MystGame = () => {
     window.addEventListener('virtualcontrols', onPad)
     canvas.addEventListener('pointerdown', onPointer)
     canvas.addEventListener('pointermove', onMove)
+    canvas.addEventListener('pointerup', onUp)
+    canvas.addEventListener('pointercancel', onCancel)
 
     const startPlay = () => {
       // #7193 — the notebook remembers the expedition, not just the island:
@@ -824,6 +865,9 @@ const MystGame = () => {
       window.removeEventListener('virtualcontrols', onPad)
       canvas.removeEventListener('pointerdown', onPointer)
       canvas.removeEventListener('pointermove', onMove)
+      canvas.removeEventListener('pointerup', onUp)
+      canvas.removeEventListener('pointercancel', onCancel)
+      touchRef.current = null; hoverRef.current = null
       if (import.meta.env.DEV) { unmountDbg(); delete window.__mystTest }
       if (watchToastTimer) clearTimeout(watchToastTimer)
       renderer.dispose()
@@ -869,6 +913,14 @@ const MystGame = () => {
             </div>
           </div>
           <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px]" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
+            {/* #7896 item 3: the touch press cue — the spot under the finger,
+                named, until the finger lifts. No desktop counterpart: the
+                cursor already does that job there. */}
+            {hoverSpot && (
+              <div data-mysthover={hoverSpot.id} className="text-[11px] text-amber-300/90 mb-0.5">
+                ▸ {hoverSpot.label} — lift to look
+              </div>
+            )}
             {hud.message}
           </div>
         </>

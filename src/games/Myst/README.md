@@ -350,10 +350,12 @@ mirroring clouds or seating land — each turns the suite red.
   one flat grey slab from the pier; the island's buildings are windowless boxes
   from every approach but the stair top. The original's gears ride shafts and
   frames, its hull curves, its buildings wear doors and windows on every face.
-- **OPEN — touch has no hover cue.** On desktop the cursor turns to a pointer
-  over a hot spot — the 1993 cursor's job; on a phone there is no pre-tap
-  feedback at all, so hot spots are discovered by tapping and missing, and the
-  pad's centre-click is the only guided aim.
+- **CLOSED by #7896 (item 3)** — touch has a hover cue. A press names the spot
+  under the finger above the message line (▸ *label* — lift to look), a drag
+  slides the cue between spots, the release commits it; a quick tap commits on
+  release exactly as a click commits on press. The desktop cursor keeps the
+  1993 cursor's job — pointer over a hot spot — and the pad's centre-click
+  stays the guided aim.
 - **OPEN — the one-page-at-a-time rule is gone.** 1993 let the player carry a
   single page at a time and dropped pages returned to their place; ours banks
   all eight freely, so the original's carry tension — the reason pages matter —
