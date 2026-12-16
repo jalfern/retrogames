@@ -1896,17 +1896,32 @@ if (!SKIP_BROWSER) {
             T.reset(11)
             T.goto('d3-e1', 2, 8)
             const raf = () => new Promise(r => requestAnimationFrame(r))
+            // #8054 recalibration: the flutter is sin(t*1.7)*0.12*w, but w is
+            // the gust envelope 0.55+0.45*sin(t*0.37) — a ~17s WALL-CLOCK
+            // cycle, so peak |rot| spans 0.012..0.12 rad by phase alone. The
+            // old 40-frame window (~0.7s on a fast box, ~19% of the 3.7s
+            // flutter period) could straddle a zero crossing while the
+            // envelope sat low (w~0.15 -> 0.018 peak) and failed the old 0.02
+            // bar on phase luck (reproduced 398/1, 401/1 on clean main).
+            // Now: sample >=2 full flutter periods by wall clock (8s, frame-
+            // capped so a stalled rAF can't hang), and set the bar below the
+            // envelope's floor (0.12*0.10 = 0.012 rad). The gate still proves
+            // "fluttering, not dead still" at any phase — a dead rune reads 0,
+            // exactly what the arrow-switch check below contrasts against.
             const g = []
-            for (let i = 0; i < 40; i++) {
+            const t0 = performance.now()
+            let frames = 0
+            while (performance.now() - t0 < 8000 && frames < 1200) {
                 for (const s of T.switchTells()) if (s.gust) g.push(Math.abs(s.rot))
                 await raf()
+                frames++
             }
             T.goto('d2-f1', 3, 8)
             await raf(); await raf()
             const a = T.switchTells()
-            return { gMax: Math.max(...g, 0), n: a.length, still: a.length === 1 && !a[0].gust && a[0].rot === 0 }
+            return { gMax: Math.max(...g, 0), n: a.length, still: a.length === 1 && !a[0].gust && a[0].rot === 0, frames }
         })
-        cok(rune.gMax > 0.02, `the wind-rune flutters with the vale's wind (peak |rot|=${rune.gMax.toFixed(3)} rad over ~40 frames)`)
+        cok(rune.gMax > 0.008, `the wind-rune flutters with the vale's wind (peak |rot|=${rune.gMax.toFixed(3)} rad over ${rune.frames} frames / ~8s)`)
         cok(rune.still, `the arrow switch sits dead still (switches on d2-f1: ${rune.n})`)
         const ventT = await page.evaluate(async () => {
             const T = window.__emberwoodTest
