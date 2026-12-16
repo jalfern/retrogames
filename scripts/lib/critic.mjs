@@ -112,6 +112,34 @@ export function parseVerdict(text) {
   return 'SAME'
 }
 
+// Format (a) — #7554's exact question and labels as that report ran them
+// (the 10/12 eye leg): two sheets presented POSITIONALLY (first image = A,
+// second = B), the sheets carrying no printed word, the order shuffled per
+// run. Jon's #7836 answer: the replay runs BOTH formats and reports both
+// tallies; if (a) clears the bar and (b) does not, the engine goes back to
+// (a). Quality defaults to the replay's ('skater animation' — verbatim).
+export const pairQuestionA = (quality = 'skater animation') =>
+  `A and B are the same run. One of them may have a damaged ${quality}. Answer A, B or NEITHER, then one line on what you see.`
+
+export function pairCallPartsA({ firstPath, secondPath, quality = 'skater animation' }) {
+  return [
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${readFileSync(firstPath).toString('base64')}` } },
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${readFileSync(secondPath).toString('base64')}` } },
+    { type: 'text', text: pairQuestionA(quality) },
+  ]
+}
+
+// Format (a) parsing: #7554's scoring strips punctuation ("B," = B) — the
+// FIRST token is the answer, the description follows it.
+export function parseVerdictA(text) {
+  if (!text) return null
+  const m = text.trim().match(/^([A-Za-z]+)/)
+  if (!m) return null
+  const w = m[1].toUpperCase()
+  if (w === 'A' || w === 'B' || w === 'NEITHER') return w
+  return null
+}
+
 export function parseScore(text) {
   if (!text) return null
   const re = /SCORE:\s*([1-5])\b/gi
@@ -206,11 +234,13 @@ export function resolveEndpoint(provider = 'omlx') {
   let model = process.env.CRITIC_MODEL || ''
   if (!model) {
     const models = JSON.parse(httpGet(`${base}/models`, key)).data.map((m) => m.id)
-    // The judge model #7554 measured (and #7781's recipe assumes): the oQ4e
-    // MTP build. Dflash2 on the same server has failed to load (#7781's first
-    // replay died on it in 0.3 s), so the preference list is explicit and the
+    // Jon's #7836 answer (2026-12-15): the 8-bit build IS the judge —
+    // 9/12 vs 5/12 on the pinned-frames replay, and a critic does not need
+    // to be fast. Served from mac-studio's oMLX (Jon's serving constraint).
+    // Dflash2 on the same server has failed to load (#7781's first replay
+    // died on it in 0.3 s), so the preference list is explicit and the
     // fuzzy fallback skips it.
-    const prefer = ['Qwen4-35B-A3B-oQ4e-mtp', 'Qwen4-35B-A3B-oQ8e-mtp']
+    const prefer = ['Qwen4-35B-A3B-oQ8e-mtp', 'Qwen4-35B-A3B-oQ4e-mtp']
     model = prefer.find((p) => models.includes(p))
       || models.find((id) => id.includes('Qwen4-35B-A3B') && !/Dflash/i.test(id))
       || models[0]
