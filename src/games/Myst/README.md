@@ -353,10 +353,19 @@ mirroring clouds or seating land — each turns the suite red.
   interior room sits inside two sources at irradiance ≥0.25 (measured 0.43–
   4.33), fail-proven by hand (the library wash cut to 2 turned the law red at
   0.196).
-- **OPEN — towerTop's default pose reads incoherent.** The belfry view at the
-  node's own yaw shows the clasp ring, the book and the lever as unconnected
-  floating shapes over a blurred stone backdrop — the gear ring at close range
-  fills the frame with no context. A pose/geometry pass, not a light pass.
+- **CLOSED by #8208** — towerTop's default pose read incoherent: the belfry
+  view at the node's own yaw showed the clasp ring, the book and the lever as
+  unconnected floating shapes over a blurred stone backdrop, and the gear ring
+  at close range filled the frame with no context — a call site #7955's mount
+  law missed, so a bare ring rode the air and the "book" was a tilted plank
+  with nothing on it. The pose pass makes the belfry ONE mechanism: the cog
+  ring rides a shaft and bearing plate into the drum wall (#7955's `mount`)
+  and frames the lectern below it; the book of cogs is covers over a page
+  block with a spinning cog clasp at the fore-edge; the great lever stands in
+  its own pivot housing (base, pedestal, axle at the foot, brass knob at the
+  head); four pilasters give the drum wall structure. Spots, acts, landmarks
+  and the light law are untouched (mystviewcheck 87/90 — the 3 landmark FAILs
+  are pre-existing on main; towerTop's light law reads min 1.7 over 2 lights).
 - **OPEN — the dock-side faces of the island buildings are windowless boxes.**
   From the water — the player's first look at the island — the structures read
   as undecorated brown boxes; #7955 windowed the faces the stair-top
