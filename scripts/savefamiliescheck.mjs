@@ -24,6 +24,17 @@
 //              (consumed, no score, no death — the crack event), the next
 //              kills. Never a plate: omnidirectional. The cracked state rides
 //              the hash (,C0/,C1) — the seal is sim state, not sight.
+//   teleporter: slice 4's law — the plan grows ONE blinker from round 4 (the
+//              bomb never multiplies), and the blink itself: it repositions
+//              BESIDE the kin (the hero when nobody is at the door), never on
+//              top (contact would skip the telegraph), stands still for
+//              telegraphTicks, then the RING detonates — kin or hero inside is
+//              lost, the GLOOM survives its own blast, one bolt at any time is
+//              the defuse. The outrun law is measured: the hero at full speed
+//              leaves the ring inside the wind-up. The fuse rides the hash
+//              (,T0/<blinkT>, ,T1/<tg>) — the ring coming is the run's truth.
+//              The stress proof rides it live: hold fire and the bombs ARM —
+//              the autopilot's feet still outrun every ring (zero deaths).
 //   ledger   : the run's score == the sum of its scored events, kill by kill
 //              and rescue by rescue (the mult at payout time).
 //   win      : the autopilot (bot.js — the same driver the attract rides)
@@ -358,6 +369,209 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     for (let t = 0; t < 120; t++) step(gs, {})
     ok(gs.round === 1 && stateHash(gs) === 201517950,
         'determinism: the round-1 hash pin holds — slice 2 left the pure-drifter room byte-identical')
+}
+
+// ------------------------------------------------------------- teleporter ----
+{
+    // the garrison plan (slice 4): rounds 1-3 stay exactly as slice 3 left
+    // them; from round 4 the plan carries ONE TELEPORTER — the blinking caste
+    // never multiplies (one bomb per room is the law).
+    ok(garrisonPlan(1).teleporters === 0 && garrisonPlan(2).teleporters === 0 && garrisonPlan(3).teleporters === 0,
+        'teleporter: rounds 1-3 are teleporter-free — slices 2-3 plans untouched')
+    ok(garrisonPlan(4).teleporters === 1 && garrisonPlan(6).teleporters === 1 && garrisonPlan(9).teleporters === 1,
+        'teleporter: the ramp — one at the debut (round 4), and it never multiplies')
+    for (const round of [4, 5, 6, 9]) {
+        const gs = makeGame(11)
+        gs.round = round - 1
+        nextRound(gs)
+        const plan = garrisonPlan(round)
+        const tels = gs.horde.filter((e) => e.kind === 'teleporter').length
+        ok(gs.round === round && gs.horde.length === plan.total && tels === plan.teleporters
+            && gs.horde.every((e) => e.kind !== 'teleporter' || (e.tg === 0 && e.blinkT >= CFG.blinkBase)),
+            `teleporter: round ${round} garrisons ${plan.teleporters} blinking GLOOM of ${plan.total} (got ${tels}/${gs.horde.length})`)
+    }
+}
+{
+    // the blink law: the fuse lights BESIDE THE FAMILY — reposition next to
+    // the kin, never on top of them (contact would skip the telegraph), and
+    // the wind-up is lit.
+    const gs = makeGame(41)
+    gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
+    gs.kin.x = 160; gs.kin.y = 120; gs.kin.dx = 0; gs.kin.dy = 0; gs.kin.turnT = 99999
+    gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
+    gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
+    const kx = gs.kin.x, ky = gs.kin.y
+    step(gs, {})
+    const blink = gs.events.find((e) => e.k === 'blink')
+    const e = gs.horde[0]
+    ok(!!blink && !!gs.events.find((x) => x.k === 'fuse'), 'teleporter: the blink lights the fuse — blink + fuse events')
+    ok(Math.hypot(e.x - kx, e.y - ky) >= CFG.hordeR + CFG.kinR + 1, 'teleporter: the blink lands beside the kin, never on top (no contact skip)')
+    ok(e.tg === CFG.telegraphTicks, 'teleporter: the fuse is lit — telegraphTicks of wind-up')
+    ok(e.x >= AX0 + CFG.hordeR && e.x <= AX1 - CFG.hordeR && e.y >= AY0 + CFG.hordeR && e.y <= AY1 - CFG.hordeR,
+        'teleporter: the blink stays inside the room')
+}
+{
+    // no kin at the door: the blink rides the HERO instead — the parenthetical
+    // in the law ("beside the family (or the hero)"), at exactly blinkDist.
+    const gs = makeGame(42)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kin.alive = false; gs.reentryT = 99999   // nobody to protect this tick
+    gs.player.x = 160; gs.player.y = 120
+    gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
+    step(gs, {})
+    const e = gs.horde[0]
+    ok(!!gs.events.find((x) => x.k === 'blink') && near(Math.hypot(e.x - 160, e.y - 120), CFG.blinkDist, 0.01),
+        'teleporter: with no kin the blink rides the hero — beside him, fuse lit')
+}
+{
+    // the wind-up: the fused GLOOM STANDS STILL — the ring is the read and the
+    // standstill is the law (it cannot drift into the family mid-fuse) — and
+    // the fuse counts down one tick per step.
+    const gs = makeGame(43)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kin.x = 160; gs.kin.y = 120; gs.kin.dx = 0; gs.kin.dy = 0; gs.kin.turnT = 99999
+    gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
+    gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
+    step(gs, {})
+    const e = gs.horde[0]
+    const x0 = e.x, y0 = e.y
+    let still = true
+    for (let t = 0; t < 20; t++) {
+        step(gs, {})
+        if (e.x !== x0 || e.y !== y0) still = false
+    }
+    ok(still, 'teleporter: the fused GLOOM stands still through the wind-up')
+    ok(e.tg === CFG.telegraphTicks - 20, 'teleporter: the fuse counts down one tick per step')
+}
+{
+    // the ring law: kin INSIDE the ring are lost — by 'blast', the same ledger
+    // as any loss (the streak dies, the horde grows). The GLOOM stands: it
+    // SURVIVES its own ring and starts the cadence over. Kin pinned at the
+    // wall (fleeing into it) make the geometry deterministic.
+    const gs = makeGame(44)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kin.x = AX0 + CFG.kinR; gs.kin.y = 120; gs.kin.dx = -1; gs.kin.dy = 0; gs.kin.turnT = 99999
+    gs.player.x = AX1 - 14; gs.player.y = AY0 + 14
+    gs.horde.push({ x: gs.kin.x + CFG.blinkDist, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 1 })
+    step(gs, {})
+    const lost = gs.events.find((e) => e.k === 'kinLost')
+    ok(!!gs.events.find((e) => e.k === 'boom') && !!lost && lost.by === 'blast', 'teleporter: kin inside the ring are lost — by blast')
+    ok(gs.mult === 1 && gs.lost === 1 && gs.hordeMax === 1, 'teleporter: the blast loss runs the same ledger — streak dies, horde grows')
+    ok(gs.horde.length === 1 && gs.horde[0].kind === 'teleporter' && gs.horde[0].tg === 0, 'teleporter: the GLOOM survives its own ring')
+    ok(gs.horde[0].blinkT >= CFG.blinkBase, 'teleporter: the cadence starts over after the boom')
+}
+{
+    // the ring and the hero: inside the ring costs a LIFE (the death path —
+    // the streak dies, the spawn mercy, the middle of the room). Outside, the
+    // ring is a lesson.
+    const mk = (hx) => {
+        const gs = makeGame(45)
+        gs.hordeMax = 0; gs.horde.length = 0
+        gs.kin.x = AX0 + CFG.kinR; gs.kin.y = AY0 + CFG.kinR; gs.kin.turnT = 99999 // cornered, far away
+        gs.player.x = hx; gs.player.y = 120
+        gs.horde.push({ x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 1 })
+        return gs
+    }
+    {
+        const gs = mk(176)   // 16px from the ring's heart — inside
+        step(gs, {})
+        ok(!!gs.events.find((e) => e.k === 'boom') && !!gs.events.find((e) => e.k === 'death'), 'teleporter: the hero inside the ring pays a life')
+        ok(gs.lives === 2 && gs.mult === 1, 'teleporter: the blast runs the death path — a life, the streak dies')
+        ok(gs.player.invuln === CFG.invuln && near(gs.player.x, (AX0 + AX1) / 2), 'teleporter: the spawn mercy follows the blast')
+    }
+    {
+        const gs = mk(230)   // 70px away — outside the ring
+        step(gs, {})
+        ok(!!gs.events.find((e) => e.k === 'boom') && !gs.events.find((e) => e.k === 'death') && gs.lives === 3,
+            'teleporter: outside the ring the blast is a lesson — no life')
+        ok(gs.kin.alive && gs.lost === 0, 'teleporter: kin outside the ring stand')
+    }
+}
+{
+    // the outrun proof: the hero at full speed LEAVES the ring inside the
+    // wind-up — the law's promise, measured (issue: "a telegraphed blast the
+    // player can outrun").
+    const gs = makeGame(46)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kin.alive = false; gs.reentryT = 99999
+    gs.player.x = 176; gs.player.y = 120   // 16px from the heart — inside the ring
+    gs.horde.push({ x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: CFG.telegraphTicks })
+    for (let t = 0; t < CFG.telegraphTicks; t++) step(gs, { mx: 1, my: 0 })
+    ok(!!gs.events.find((e) => e.k === 'boom') && gs.lives === CFG.lives, 'teleporter outrun: the hero holds RUN and the ring never catches him')
+    ok(Math.hypot(gs.player.x - 160, gs.player.y - 120) > CFG.blastR, 'teleporter outrun: at detonation the hero is outside the ring')
+}
+{
+    // the defuse: ONE bolt at any time — mid-fuse the kill lands and the ring
+    // never does. The bolt is the answer.
+    const gs = makeGame(47)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kin.x = AX0 + CFG.kinR; gs.kin.y = AY0 + CFG.kinR; gs.kin.turnT = 99999
+    gs.player.x = 126; gs.player.y = 120   // 34px left of the heart
+    gs.horde.push({ x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: CFG.telegraphTicks })
+    let killed = false, boomed = false
+    for (let t = 0; t < 30 && !killed; t++) {
+        step(gs, { fx: 1, fy: 0, fire: true })
+        if (gs.events.find((e) => e.k === 'kill')) killed = true
+        if (gs.events.find((e) => e.k === 'boom')) boomed = true
+    }
+    ok(killed && !boomed, 'teleporter: mid-fuse the bolt DEFUSES — the kill lands, the ring never does')
+    ok(gs.horde.length === 0 && gs.lives === CFG.lives && gs.score === CFG.killPts, 'teleporter: the defused bomb leaves no ring, no life, and pays the kill')
+}
+{
+    // the hash watches the fuse: ,T0 is the drift, ,T1 is the beat — whether
+    // the ring is coming is the run's truth, not sight.
+    const gs = makeGame(48)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kin.x = 160; gs.kin.y = 120; gs.kin.dx = 0; gs.kin.dy = 0; gs.kin.turnT = 99999
+    gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
+    gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
+    const hDrift = stateHash(gs)
+    step(gs, {})
+    ok(gs.horde[0].tg > 0 && stateHash(gs) !== hDrift, 'teleporter: the fuse rides the hash — the blink moves the digest')
+}
+{
+    // the blinker keeps the GLOOM law: the round-4 garrison (bomb live) keeps
+    // total wall containment over 600 ticks — blinks included.
+    const gs = makeGame(35)
+    gs.round = 3
+    nextRound(gs)
+    gs.hordeMax = 0 // watch the garrison only — no reinforcements
+    gs.lives = 99   // the containment witness, not a survival run
+    let contained = true
+    for (let t = 0; t < 600; t++) {
+        step(gs, { mx: 0, my: 0, fx: 0, fy: 0, fire: false })
+        for (const e of gs.horde) {
+            if (e.x < AX0 + CFG.hordeR - 0.001 || e.x > AX1 - CFG.hordeR + 0.001
+                || e.y < AY0 + CFG.hordeR - 0.001 || e.y > AY1 - CFG.hordeR + 0.001) contained = false
+        }
+    }
+    ok(contained, 'teleporter: the round-4 garrison keeps total wall containment — blinks included')
+    ok(gs.horde.some((e) => e.kind === 'teleporter'), 'teleporter: the round-4 garrison carries the bomb')
+}
+{
+    // the proof rides it LIVE: hold fire and the bombs ARM — across seeds 0-4
+    // the autopilot's FEET still outrun every ring (zero deaths), and the
+    // blink/boom law fires in the live run (the doctrine is exercised, not
+    // only benched). The firing win proof above already graduates the bot on
+    // the same rounds: it defuses the bombs on sight — zero blinks needed.
+    let blinks = 0, booms = 0
+    for (const seed of [0, 1, 2, 3, 4]) {
+        const gs = makeGame(seed)
+        gs.lives = 99
+        let deaths = 0
+        for (let t = 0; t < 3600 && !gs.end; t++) {
+            const pad = botPad(gs)
+            pad.fire = false
+            step(gs, pad)
+            for (const e of gs.events) {
+                if (e.k === 'blink') blinks++
+                if (e.k === 'boom') booms++
+                if (e.k === 'death') deaths++
+            }
+        }
+        ok(!gs.end && deaths === 0, `teleporter stress: seed ${seed} — the feet alone outrun the rings (zero deaths, got ${deaths})`)
+    }
+    ok(blinks >= 1 && booms >= 1, `teleporter stress: the bomb arms and detonates in the live run (blinks ${blinks}, booms ${booms})`)
 }
 
 // ---------------------------------------------------------------- ledger ----
