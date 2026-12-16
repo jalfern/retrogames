@@ -11,7 +11,7 @@
 //   npm run cometdrifthdcheck -- --mutate     # breaks a load-bearing line, demands RED
 //   npm run cometdrifthdcheck -- --skip-browser
 import { readFileSync, writeFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeGame, step, decide, stateHash } from '../src/games/CometDrift/sim.js'
 import { TRACK, COURSES, selectCourse, crestDipLaw, crestDust, wallLatAt } from '../src/games/CometDrift/track.js'
@@ -20,6 +20,7 @@ import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY
 import { selectorGeom, selectorHit } from '../src/games/CometDrift/selector.js'
 import * as THREE from 'three'
 import { plant, pull } from './lib/mutateguard.mjs'
+import { snapshotServed, awaitServedChange } from './lib/delivery.mjs'
 
 const args = process.argv.slice(2)
 const MUTATE = args.includes('--mutate')
@@ -31,6 +32,15 @@ const MUTATE_ZIG = args.includes('--mutate-zig')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
+
+// #8051: the dev-server URL of the module Vite serves for a source file, so
+// every mutate proof can hash the served bytes (delivery.mjs) instead of
+// grepping for want-strings esbuild may fold or re-quote away.
+const modUrlFor = (file) => {
+    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
+    const rel = relative(resolve(HERE, '..'), file).split(sep).join('/')
+    return pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/' + rel
+}
 
 let pass = 0; let fail = 0
 const ok = (cond, msg) => {
@@ -64,12 +74,14 @@ const W1 = "if (ev.e === 'bump' && ev.who === 'COMET')"
 const W2 = "if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880"
 const W3 = "if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60)"
 let whomutat = false
+let whoPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
 if (MUTATE_WHO) {
     let wsrc = readFileSync(SHARD, 'utf8')
     for (const w of [W1, W2, W3]) {
         if (!wsrc.includes(w)) { console.error(`MUTATE_WHO: gate not found — probing stale code: ${w}`); process.exit(2) }
         wsrc = wsrc.replace(w, w.replace("'COMET'", "'PLAYER'"))
     }
+    if (!SKIP_BROWSER) whoPrev = await snapshotServed(modUrlFor(SHARD))
     plant(SHARD, wsrc)
     whomutat = true
     console.log('  ..    mutated: the feedback gates listen for PLAYER — the sim names the player COMET; pin + browser gates MUST report a FAIL')
@@ -81,37 +93,19 @@ if (MUTATE_WHO) {
     })
 }
 
-// #7894 delivery proof: the mutation above only means anything if the dev
-// server hands the BROWSER the broken module. Vite's transform cache can
-// serve stale code after an in-place write (a watcher-invalidation miss —
-// observed once on this box: the browser gates measured the CLEAN module
-// while the pins correctly read the mutant on disk; #2047's lesson under a
-// new key — results the session trusted, measured on clean code). Poll the
-// served module until it carries the mutation; abort loudly if it never
-// does, rather than report browser-side greens that proved nothing.
+// #8051 delivery proof (replaces the #7894 want-string poll): esbuild
+// constant-folds and re-quotes on serve, so marker strings can never prove
+// delivery — slot c's attracthud proof aborted on exactly that (#8047).
+// The witness that cannot be folded: the served module's BYTES must change
+// after the plant (mutateguard guarantees nothing else moves mid-run).
 if (MUTATE_WHO && !SKIP_BROWSER) {
-    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
-    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/index.jsx'
-    // ALL THREE planted gates must ride in the served module — a partial
-    // variant (e.g. a cache holding an earlier one-gate experiment) must not
-    // pass the proof. Strings match the SERVED form: esbuild re-quotes string
-    // literals and reflows the one-line `if (...) { stmt }` sources, so no
-    // want-string may span the `) {` boundary (the chime gate's body lands on
-    // the next line in the served module — a tail past it never matches).
-    const gates = [
-        ['bump', ['ev.e === "bump" && ev.who === "PLAYER"', "ev.e === 'bump' && ev.who === 'PLAYER'"]],
-        ['chime', ['ev.e === "lap" && ev.who === "PLAYER") {', "ev.e === 'lap' && ev.who === 'PLAYER') {"],],
-        ['ledger', ['ev.who === "PLAYER" && ev.t > 60', "ev.who === 'PLAYER' && ev.t > 60"]],
-    ]
-    let served = ''
-    const servedAll = () => gates.every(([, vs]) => vs.some((w) => served.includes(w)))
-    for (let i = 0; i < 20 && !servedAll(); i++) {
-        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
-        if (!servedAll()) await new Promise((r) => setTimeout(r, 1000))
+    const modUrl = modUrlFor(SHARD)
+    if (whoPrev == null) {
+        console.error(`MUTATE_WHO: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
     }
-    if (!servedAll()) {
-        const missing = gates.filter(([, vs]) => !vs.some((w) => served.includes(w))).map(([n]) => n).join('+')
-        console.error(`MUTATE_WHO: ${modUrl} served module missing the ${missing} gate(s) for 20s — the browser gates would measure clean code (stale transform cache, or a form mismatch). Restart the dev server and rerun.`)
+    if (!(await awaitServedChange(whoPrev, modUrl))) {
+        console.error(`MUTATE_WHO: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
@@ -125,9 +119,11 @@ if (MUTATE_WHO && !SKIP_BROWSER) {
 const ZLINE = 'const zigBlink = zigOn && (g.zigHintT > 60 || (g.tick >> 3) % 2 === 0)'
 const ZUTIL = 'const zigBlink = false && zigOn && (g.zigHintT > 60 || (g.tick >> 3) % 2 === 0)'
 let zigmutat = false
+let zigPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
 if (MUTATE_ZIG) {
     let zsrc = readFileSync(SHARD, 'utf8')
     if (!zsrc.includes(ZLINE)) { console.error(`MUTATE_ZIG: gate not found — probing stale code: ${ZLINE}`); process.exit(2) }
+    if (!SKIP_BROWSER) zigPrev = await snapshotServed(modUrlFor(SHARD))
     plant(SHARD, zsrc.replace(ZLINE, ZUTIL))
     zigmutat = true
     console.log('  ..    mutated: the lesson never paints — the four browser lesson gates MUST report a FAIL')
@@ -139,18 +135,18 @@ if (MUTATE_ZIG) {
     })
 }
 
-// #7927 delivery proof: the mutation only means anything if the dev server
-// hands the BROWSER the broken module (the #2047/stale-cache lesson).
+// #8051 delivery proof (see the WHO block): served bytes must change. The
+// old `zigBlink = false` marker only survived by luck — esbuild folds the
+// planted `false && ...` into `false`, so the served form happened to still
+// contain the substring; a differently-shaped plant would not (#8047).
 if (MUTATE_ZIG && !SKIP_BROWSER) {
-    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
-    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/index.jsx'
-    let served = ''
-    for (let i = 0; i < 20 && !served.includes('zigBlink = false'); i++) {
-        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
-        if (!served.includes('zigBlink = false')) await new Promise((r) => setTimeout(r, 1000))
+    const modUrl = modUrlFor(SHARD)
+    if (zigPrev == null) {
+        console.error(`MUTATE_ZIG: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
     }
-    if (!served.includes('zigBlink = false')) {
-        console.error(`MUTATE_ZIG: ${modUrl} served module missing the mutation for 20s — restart the dev server and rerun.`)
+    if (!(await awaitServedChange(zigPrev, modUrl))) {
+        console.error(`MUTATE_ZIG: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser. Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
@@ -1264,9 +1260,11 @@ if (args.includes('--mutate-hud')) {
 const MDLAW = 'export const PILL_DOCK = 50'
 const MDUTIL = 'export const PILL_DOCK = 2 /* mapdockmut */'
 let mapdockmutat = false
+let mapdockPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
 if (args.includes('--mutate-mapdock')) {
     const msrc = readFileSync(SCENE, 'utf8')
     if (!msrc.includes(MDLAW)) { console.error('MUTATE_MAPDOCK: dock law not found — probing stale code.'); process.exit(2) }
+    if (!SKIP_BROWSER) mapdockPrev = await snapshotServed(modUrlFor(SCENE))
     plant(SCENE, msrc.replace(MDLAW, MDUTIL))
     mapdockmutat = true
     console.log('  ..    mutated: the minimap dock folds back to the row top — the pill covers the map; law pin + browser gates MUST report a FAIL')
@@ -1278,20 +1276,18 @@ if (args.includes('--mutate-mapdock')) {
     })
 }
 
-// #7910 delivery proof: like #7894's — the browser gates only mean something
-// if the dev server hands the BROWSER the broken dock law (a stale transform
-// cache would measure clean geometry and report a green that proved nothing).
+// #8051 delivery proof (see the WHO block): served bytes must change. The
+// old numeric marker (/PILL_DOCK\s*=\s*2\b/) was folding-safe but still only
+// proved ONE shape of plant; the byte-change witness covers every form and
+// keeps all three proofs on one mechanism.
 if (args.includes('--mutate-mapdock') && !SKIP_BROWSER) {
-    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
-    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/scene.js'
-    let served = ''
-    const servedMut = () => /PILL_DOCK\s*=\s*2\b/.test(served)
-    for (let i = 0; i < 20 && !servedMut(); i++) {
-        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
-        if (!servedMut()) await new Promise((r) => setTimeout(r, 1000))
+    const modUrl = modUrlFor(SCENE)
+    if (mapdockPrev == null) {
+        console.error(`MUTATE_MAPDOCK: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
     }
-    if (!servedMut()) {
-        console.error(`MUTATE_MAPDOCK: ${modUrl} served module never carried the mutation for 20s — the browser gates would measure clean code. Restart the dev server and rerun.`)
+    if (!(await awaitServedChange(mapdockPrev, modUrl))) {
+        console.error(`MUTATE_MAPDOCK: ${modUrl} served bytes never changed after the plant in 60s — the browser gates would measure clean code. Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated dock law')
