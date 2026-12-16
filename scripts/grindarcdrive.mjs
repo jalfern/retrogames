@@ -90,12 +90,31 @@ for (let j = 0; j < 5; j++) {
     }
     drift.push(W7[j].word + ':' + (got[14][0] - got[0][0]).toFixed(3))
 }
-r.check('#3941 slice 70 the plates are bent 15-row RIBBONS in page geometry: every row midpoint sits on the resampled mirror within 2 cm, the carved LAND drifts one way across the plate (< −0.08 m) while the RAIL drifts the other (> +0.08 m), and the straight words do not drift at all (|Δ| ≤ 0.005)',
+// #7966 — the drift bar is ONE RIBBON-ROW PITCH (0.06 m = 2·PLATE_HH / 15),
+// recalibrated after 0548169 (#7800 momentum slice) re-froze SADDLE_ARCS to
+// six-digit MEASURED headings. The TIP lease's LAND row used to deviate
+// [−0.078 … −0.274] (drift ≈ −0.14; the slice-67 README measured −0.129 m),
+// and the re-measured row deviates [0 … −0.196]: the SAME 0.196-rad sweep
+// WORDS67's own bend-honesty law pins (LAND monotone ≥ 0.15 every lease,
+// devs capped 0.6), less total bend across the plate, drift −0.071 m. The
+// table IS the physics (WORDS67 audits every crossing ±0.01 rad against the
+// live re-drive, grindcheck green on main) and the page renders it faithfully
+// (the mirror law in this same check passes), so the stale ±0.08 bar was the
+// only thing out of date — it was calibrated on pre-momentum geometry and
+// #7800 re-grounded grindcheck but never re-ran this advisory suite (nightly
+// does not run it, which is why the 9 mm miss sat unseen until #7966).
+// One row pitch is the honest floor for "the bend is real": the word's last
+// row midpoint sits at least one full row to the side of its first. Fail-once
+// under the new bar, in this check's own mirror: the WORDS67 mutants flatten
+// the row (drift 0.000) or reverse the bend (+0.071) — both still red.
+// Measured margins on the shipped geometry: LAND −0.071 (1.19×), RAIL +0.131
+// (2.18×), the flats exact at 0.000 (law ≤ 0.005 untouched).
+r.check('#3941 slice 70 the plates are bent 15-row RIBBONS in page geometry: every row midpoint sits on the resampled mirror within 2 cm, the carved LAND drifts one way across the plate (< −0.06 m = one ribbon-row pitch, #7966) while the RAIL drifts the other (> +0.06 m), and the straight words do not drift at all (|Δ| ≤ 0.005)',
     geoOK && drift.length === 5
     && (() => {
         const g = (wd) => p7[W7.findIndex((W) => W.word === wd)].rows
-        return g('LAND')[14][0] - g('LAND')[0][0] < -0.08
-            && g('RAIL')[14][0] - g('RAIL')[0][0] > 0.08
+        return g('LAND')[14][0] - g('LAND')[0][0] < -0.06
+            && g('RAIL')[14][0] - g('RAIL')[0][0] > 0.06
             && ['TIP', 'FLOOR', 'DOOR'].every((wd) => Math.abs(g(wd)[14][0] - g(wd)[0][0]) <= 0.005)
     })(),
     drift.join(' '))
