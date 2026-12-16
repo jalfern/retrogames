@@ -2599,7 +2599,7 @@ console.log('MYST — mutants (each MUST die)')
       `chanObs:          { base: 4.4, water: -0.5, crest: { x: 0, z: -57, core: 5, rim: 16, h: 1.2 }, drop: 6, skirt: 18, flats: [{ x0: -10, x1: 10, z0: -72, z1: -61, soft: 5 }] }`,
       `chanObs:          { base: 2.2, water: -0.5, crest: { x: 0, z: -53, core: 3, rim: 12, h: 0.8 }, drop: 3, skirt: 10, flats: [{ x0: -11, x1: 11, z0: -61, z1: -49, soft: 5 }] }`],
     ['the scene keeps the flat disc (the Stoneship heightfield is not displaced)', 'src/games/Myst/scene.js',
-      `terrainField(g, TX.grey, 'stoneship')`,
+      `terrainField(g, TX.stoneG, 'stoneship')`,
       `const ground = mesh(new THREE.CircleGeometry(70, 26), mat(TX.grey), 0, -0.05, 0, g); ground.rotation.x = -Math.PI / 2`],
     ['the scene displaces the wrong height (the Selenitic dome leaks into the Ages)', TR,
       `if (view === 'selenitic' || view === 'selSound') return domeHeight(x, z, view)`,
