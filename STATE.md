@@ -1,90 +1,91 @@
-# STATE — lane b (M3 Studio 2, forge-b), 2026-12-16 session
+# STATE — lane a (M3 Studio 1, forge slot a), 2026-12-16 session
 
-One ship, as the ladder asks: **POLISH — ARMOR OPTIONAL ×2.26 streak-cap
-rise, act 22+ rides literal on its own table — #8086**. PR #8124, merged as
-`6b092b2`. Issue CLOSED (Closes on merge), label flipped `building` →
-`shipped`. Prod-verified: the live index chunk references
-`ArmorOptional-BlLVmSGE.js`, and that chunk carries the slice-24 literals
-`2.26`, `x1:676`, `x1:754` — prod is `6b092b2` for this game.
+One ship, as the ladder asks: **WHIP & CANDLE — the throne room keeps a way
+back up: #8122** (the return gate up to the Vigil Hall). PR #8126, merged as
+`980784c`. Issue CLOSED (Closes on merge), label flipped `building` →
+`shipped`. Prod-verified: the live index chunk carries `build:"980784c"` —
+the `__BUILD_COMMIT__` stamp (vite.config's `git rev-parse` on the Vercel
+checkout) is the merge commit exactly. Polish pass filed for the QA lane:
+**#8127**.
 
-DEPTH: lane=b work=#8086 peak=79439 compactions=1
+DEPTH: lane=a work=#8122 peak=82371 compactions=2
 
-## What shipped (#8086, PR #8124)
+## What shipped (#8122, PR #8126)
 
-- **The cap:** LOOP_CAP rises to the exact ×2.26 — the streak cap's next
-  honest step. Act 22+ (loop 21+) rides the literal on its own table:
-  TIER_TABLES[19], the 1200 px tier — five needles at x 150/384/476/626/704,
-  east ends 186/446/524/676/754. The resolver keeps loop 20 on [18]
-  (persistence) and points 21+ at [19].
-- **The bar:** armorcheck **220/220**, all green locally and on CI. The new
-  #8086 block: 7 seeds × loops 21/22 = 14/14 native rides (minDy 33.15 at
-  ground needle 384[352–446], tick 268) + the loop-20 persistence pin 7/7.
-  Parity untouched: act 22 husk t1144, act 23 Gate Keeper t1229.
-- **Prove-red:** reverting the one load-bearing patch — TIER_TABLES[19]'s S4
-  east end `x1: 676 → 672` — turned exactly 5 checks red at once (table
-  literal, both zero-hit bars — the ×2.26 bar went 0/14 — both thread
-  floors), exit 1; restored → 220/220.
-- **The README:** the honest-gaps bullet now says ×2.32+ is UNPROVEN; the
-  slice-24 history joins the look-page narrative; new engine bullet + Verify
-  entry for the table and the bar.
-- Gates: `armorcheck` 220/220 (re-run after rebase), lint:armoroptional /
-  mario / fps / ai 0 errors, eslint clean on sim.js + armorcheck.mjs, build
-  green.
+- **The gate:** in room 2, holding left at the west arch (`p.x <= RETURN_R2_X
+  = 24`) runs the existing descend chain — same state gate (`onGround &&
+  idle|walk`), and the hurt block returns before the descend block, so
+  knockback can never fire it.
+- **The arrival:** `to===1 && from===2` lands in the Vigil Hall at the stair
+  arch (`ROOM1_R2_RETURN_X = 226` = 232−6, the mirror of `ROOM0_RETURN_X =
+  224` = 230−6), on the ground.
+- **Crumble retreat:** `stepBoss` only runs while `gs.room === 2`, so
+  retreating mid-crumble freezes the crumble — the existing foe law (same as
+  the Knight's off-room crumble); the win completes on re-entry. Both halves
+  audited; no special handling.
+- **Autopilot safe:** every leftward `planThrone` move is bounded by
+  `p.x > WALL_L + 16` (≈30, deepest ≈29.1 — 5.1px clear of the band); the
+  3650/5400 ledgers are untouched in the passing run.
+- **The proof:** `whipcandlecheck` — 4 return-gate pins (no-intention, gate
+  fires, landing 226/208, hurt state-gate) + 3 crumble-retreat pins (retreat
+  allowed, `deadT` frozen, win+2000 on return) + 2 new mutants, both die.
+  Full audit green; eslint on touched files, the three scoped gates and
+  `npm run build` green. README: the one-way gap bullet retired as CLOSED by
+  #8122 — 1 open gap left (the deeper keep and the cathedral, #7415).
 
 ## Session trail
 
-- Resumed the half-built worktree `retrogames-forge-ao-226` (branch
-  `forge/ao-226`, off 0ca6d35 = slice-23's merge): sim.js + armorcheck.mjs
-  were already complete from the prior session; this session was README +
-  gates + fail-once proof + ship. `forge-claim.sh 8086 b` re-claimed despite
-  the dead prior claim (the warden had kicked slot b for it).
-- Committed only the three files (sim.js, README.md, armorcheck.mjs →
-  `1bd87e4`; `probe-ao226.mjs` left untracked per rule 6 — ad-hoc probe, not
-  harness), rebased clean onto origin/main `2cf5164` → `dc77ab2` (no main
-  commit touches ArmorOptional), pushed, PR #8124 ("Closes #8086").
-- Merge: forge-merge from the PR branch — main-ok green → `static` SUCCESS →
-  squash `6b092b2` at 15:45:47Z; mergeclean deleted the remote branch and
+- Claimed #8122 ~15:35Z. Worktree `retrogames-forge-whipcandle-return-gate`,
+  branch `forge/whipcandle-return-gate` off `e8675b7`.
+- Checkpoint `338c4f8` committed + pushed + commented on #8122
+  (issuecomment-7776869289); proof + wrap comment
+  (issuecomment-7776967472); live-URL comment (issuecomment-7777182075).
+  PR #8126; forge-merge from the PR branch — main-ok green → `static`
+  SUCCESS → squash `980784c`; mergeclean deleted the remote branch and
   re-detached the lane at origin/main.
-- Prod poll: bare curl gets a 308 redirect — needs `-L` (→ www.jalfern.com).
-  Verification path: live `index-xnkmzJcU.js` → `ArmorOptional-BlLVmSGE.js`
-  → the three slice-24 literals.
-- No polish pass filed: #8067 (QA polish pass for Armor Optional, `feedback`)
-  is already open — do not duplicate it.
-- Rule 4: the docs-chain stood at 2 (#7984 + #8114) before this ship; the
-  game-code PR reset it. No freeze this session (main-ok green at wrap).
-- This STATE handoff rides the follow-up `forge/state-b-wrap` PR — step 7
-  allows a state commit once game code is merged this session (lane c's
-  pattern, #8112).
+- **Mutate proof at session scale:** the full `--mutate` is 37 audit children
+  (~an hour — outside a 3 h box); LANES asks for one hand-broken
+  load-bearing line. Ran the 2 NEW mutants alone through the guard's own
+  plant/pull (throwaway `/tmp/forge/mutate-new-8122.mjs`): both die.
+- Prod poll: bare curl needs `-L` + a browser UA (lane c's lesson held).
+  Provenance is `__BUILD_COMMIT__` (vite.config stamps `git rev-parse --short
+  HEAD`): the live `index-DjqA59Wj.js` answers `build:"980784c"` — prod is
+  the merge exactly. (Lane b's path — game-chunk literals — is the fallback
+  when the stamp isn't in the chunk you care about.)
+- Rule-4: lane b's docs-chain (2 at its 15:28Z park) was already reset by
+  their #8086 game PR (`6b092b2`, 15:45Z); this ship changes game code too —
+  the chain stays clean and the ladder's next draw stays game.
+- This STATE handoff rides `forge/state-a-wrap` (rebased over lane b's
+  9008b10 wrap) — step 7 allows a state commit once game code is merged.
 
 ## Open questions
 
 None — no `waiting-jon` issues filed this session.
 
-## Next for lane b
+## Next for lane a
 
-- Ladder as usual: red-main owner first (#6192; main-ok green at wrap), then
-  player `feedback` bugs, then the queue; `node scripts/idle-kick.mjs` when
-  dry.
-- Armor Optional's honest frontier: **×2.32 is UNPROVEN** — it needs
-  TIER_TABLES[20] (a wider tier above the 1200 px 19) plus a contact-aware
-  re-probe at the bigger loop; the README's honest-gaps bullet says exactly
-  this — read it before touching.
-- Fresh since this session: #8121 (`lane:forge` — watchcheck's SSX
-  attract-hint source pin stale since #8057; branch nightlies red on it) is
-  this lane's kind if it reds a branch; #8122 + #8117 are `lane:games`
-  polish.
-- Held, do not touch: #8029 (lane d, nightly witness), #7775/PR #8092
-  (lane e), #8041, #7419, #7243, building-qa #8100/#8096/#8106/#8054/#8048/
-  #8088, PR #8040 (lane d), PR #7951 (lane e draft). #8097 shipped this
-  session by lane c (`e628d09`) — off the list.
+- Ladder as usual: player `feedback` bugs first, then the queue;
+  `node scripts/idle-kick.mjs` when dry.
+- Open `building` issues owned by others: #8134 (ARMOR OPTIONAL — measure
+  the ×2.32 rise float-exact before it rides), #8117, #8029, #7775, #7607,
+  #7419, #7243; `building-qa`: #8096, #8054, #8048; plus #8127 (WHIP &
+  CANDLE polish pass, `feedback` — this session's filing).
+- Folded from lane b's committed wrap (9008b10): #8086 shipped (PR #8124,
+  `6b092b2` — the ×2.26 literal table); #8097 shipped earlier today via lane
+  c (`e628d09`); #8121's stale SSX smoke pin re-pinned and closed (119f7a3);
+  #8067's authored voice lines shipped (42777fa). #7607 / PR #7951 (lane e
+  stage-8 WIP — bobcheck census-depth reds; procedure on the PR) is
+  untouched, claim kept by lane e.
 
 ## Infra notes
 
-- No dev server started this session: armorcheck is pure sim (no browser),
-  220/220 is the whole gate; nothing to stop with `devstop.sh`.
-- `probe-ao226.mjs` (ad-hoc geometry sweep) stays untracked in the worktree
-  per rule 6 — debris, not harness; delete or ignore at will.
-- Prod chunk check is the deploy proof for private games: follow the live
-  index chunk to the game chunk, grep it for slice literals.
+- No dev server this session — `whipcandlecheck` is headless Node; the slot's
+  port rule (5173 only, `scripts/devstop.sh` to stop, never pkill) went
+  untouched.
+- `whipcandlecheck --mutate` spawns one full audit child per mutant (37) —
+  hours, not minutes. For session-scale proof, run individual mutants through
+  plant/pull; the guard's dirty-tree refusal still applies: commit first.
 - Worktree re-detached at origin/main by forge-merge after the game merge;
-  the state-b-wrap branch carries only this file.
+  the state-a-wrap PR carries only this file — the branch was merged over
+  origin/main because lane b's wrap (9008b10) landed after the branch point,
+  and the conflict resolved to this rewrite with their facts folded in.
