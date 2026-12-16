@@ -106,6 +106,33 @@ function drawSegText(g, x, y, text, dh, col, glow) {
     }
 }
 
+// #8116 art pass — socketed indicator lamp: seated shadow, steel bezel ring,
+// domed glass with a specular. Lit lamps carry the halo; dark ones a rim light.
+// The face's hardware vocabulary (#5084 brushed steel, #6064 knurled dials)
+// applied to the banks that were flat fills. Pure view; fixed coordinates.
+function drawLamp(g, x, y, r, on, col, dimCol) {
+    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.beginPath(); g.arc(x, y + 1, r + 2.5, 0, 7); g.fill()
+    const bz = g.createRadialGradient(x - r * 0.4, y - r * 0.5, 1, x, y, r + 2)
+    bz.addColorStop(0, C.steelHi); bz.addColorStop(0.7, C.steel); bz.addColorStop(1, C.steelLo)
+    g.fillStyle = bz
+    g.beginPath(); g.arc(x, y, r + 2, 0, 7); g.fill()
+    g.strokeStyle = C.edge
+    g.beginPath(); g.arc(x, y, r + 2, 0, 7); g.stroke()
+    const gl = g.createRadialGradient(x - r * 0.3, y - r * 0.35, 0.5, x, y, r)
+    if (on) {
+        g.shadowColor = col; g.shadowBlur = 8
+        gl.addColorStop(0, '#ffffff'); gl.addColorStop(0.3, col); gl.addColorStop(1, dimCol)
+    } else {
+        gl.addColorStop(0, 'rgba(255,255,255,0.10)'); gl.addColorStop(0.5, dimCol); gl.addColorStop(1, '#0b0d08')
+    }
+    g.fillStyle = gl
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill()
+    g.shadowBlur = 0
+    g.fillStyle = 'rgba(255,255,255,0.5)'
+    g.beginPath(); g.arc(x - r * 0.35, y - r * 0.4, r * 0.22, 0, 7); g.fill()
+}
+
 // chassis + PCB — static texture built once (grain is decor, not sim)
 let chassisTex = null
 function chassis() {
@@ -374,32 +401,62 @@ function drawBombView(g, gs, now, opts = {}) {
         g.beginPath(); g.arc(d.x - d.r * 0.4, d.y - d.r * 0.3, d.r * 0.55, 0, 7); g.fill()
     }
 
-    // fuse plate
+    // fuse plate — #8116 art pass: was a naked black rect on brushed steel, the
+    // one flat decal on a machined face. Now a socketed instrument: steel bezel
+    // frame with corner screws, recessed glass mouth, and sheen bands drawn OVER
+    // the digits so the readout sits behind glass. Fixed coords, no RNG.
+    g.fillStyle = C.steelLo; g.fillRect(cx - 98, 82, 196, 52)
+    g.fillStyle = C.steelHi; g.fillRect(cx - 98, 82, 196, 1)
+    g.fillStyle = C.edge; g.fillRect(cx - 98, 133, 196, 1)
+    for (const [sx, sy] of [[cx - 94, 87], [cx + 94, 87], [cx - 94, 129], [cx + 94, 129]]) {
+        g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(sx, sy, 2.5, 0, 7); g.fill()
+        g.fillStyle = C.steelHi; g.beginPath(); g.arc(sx - 0.5, sy - 0.5, 1.5, 0, 7); g.fill()
+    }
     g.fillStyle = C.screen; g.fillRect(cx - 92, 86, 184, 44)
-    g.strokeStyle = '#000'; g.strokeRect(cx - 92, 86, 184, 44)
+    const rec = g.createLinearGradient(0, 86, 0, 97)
+    rec.addColorStop(0, 'rgba(0,0,0,0.55)'); rec.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = rec; g.fillRect(cx - 92, 86, 184, 11)
     const secs = Math.max(0, Math.ceil(gs.fuse / 60))
     const fuseCol = secs <= 10 ? C.red : secs <= 20 ? C.amber : C.green
     const blink = secs <= 10 && Math.floor(now / 250) % 2 === 0
     drawSegText(g, cx - 66, 92, `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`, 32, blink ? '#200806' : fuseCol, true)
+    // glass: diagonal sheen bands + corner vignette over the digits
+    g.save()
+    g.beginPath(); g.rect(cx - 92, 86, 184, 44); g.clip()
+    g.fillStyle = 'rgba(255,255,255,0.05)'
+    g.beginPath(); g.moveTo(cx - 58, 86); g.lineTo(cx - 30, 86); g.lineTo(cx - 72, 130); g.lineTo(cx - 100, 130); g.closePath(); g.fill()
+    g.fillStyle = 'rgba(255,255,255,0.03)'
+    g.beginPath(); g.moveTo(cx - 16, 86); g.lineTo(cx - 4, 86); g.lineTo(cx - 46, 130); g.lineTo(cx - 58, 130); g.closePath(); g.fill()
+    const vg = g.createRadialGradient(cx, 108, 34, cx, 108, 112)
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.35)')
+    g.fillStyle = vg; g.fillRect(cx - 92, 86, 184, 44)
+    g.restore()
     g.font = '8px "Press Start 2P", monospace'; g.textAlign = 'center'
     g.fillStyle = C.label; g.fillText('FUSE', cx, 146)
 
-    // step dots
+    // step dots — #8116: socketed square LEDs in the lamp language, not flat chips
     if (st) {
     const n = gs.bombs[gs.bomb].steps.length
     for (let i = 0; i < n; i++) {
         const done = i < gs.step
-        g.fillStyle = done ? C.green : gs.step === i ? C.amber : '#1c1f16'
-        g.fillRect(cx + 100 + i * 16, 100, 11, 11)
-        g.strokeStyle = '#000'; g.strokeRect(cx + 100 + i * 16, 100, 11, 11)
+        const cur = gs.step === i
+        const dx = cx + 100 + i * 16, dy = 100
+        g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(dx - 2, dy - 1, 15, 15)
+        g.fillStyle = C.steelLo; g.fillRect(dx - 2, dy - 2, 15, 15)
+        g.fillStyle = C.steelHi; g.fillRect(dx - 2, dy - 2, 15, 1)
+        g.fillStyle = C.edge; g.fillRect(dx - 2, dy + 12, 15, 1)
+        const col = done ? C.green : cur ? C.amber : '#1c1f16'
+        if (done || cur) { g.shadowColor = col; g.shadowBlur = 6 }
+        g.fillStyle = col; g.fillRect(dx, dy, 11, 11)
+        g.shadowBlur = 0
+        g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(dx + 1, dy + 1, 9, 2)
+        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(dx + 1, dy + 8, 9, 2)
     }
     g.fillStyle = C.label; g.fillText(`BOMB ${gs.bomb + 1}/${E.BOMBS}`, cx + 100 + (n * 16) / 2 - 2, 130)
 
-    // strike lamps (left bank)
+    // strike lamps (left bank) — #8116: socketed dome lamps, not flat circles
     for (let i = 0; i < Math.max(3, gs.strikes); i++) {
-        g.fillStyle = i < gs.strikes ? C.red : '#241210'
-        g.beginPath(); g.arc(124 + i * 15, 108, 5, 0, 7); g.fill()
-        g.strokeStyle = '#000'; g.stroke()
+        drawLamp(g, 124 + i * 15, 108, 5, i < gs.strikes, C.red, C.redDim)
     }
     g.fillStyle = C.label; g.fillText('STRIKES', 124 + Math.max(2, gs.strikes - 1) * 7, 130)
 
