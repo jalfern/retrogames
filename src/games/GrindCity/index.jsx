@@ -4567,10 +4567,10 @@ const GrindCityGame = () => {
             if (hud.spotChip.current) {
                 const el = hud.spotChip.current
                 el.textContent = st.spotDone
-                    ? `SPOT LINE \\u2713 +${st.spotPts}`
+                    ? `SPOT LINE \u2713 +${st.spotPts}`
                     : st.spotOut
-                        ? `SPOT \\u00b7 LAND IT \\u2192 MANUAL +${SPOT_LINE_PTS}`
-                        : `SPOT \\u00b7 GRIND IT \\u2192 LAND OUT +${SPOT_LINE_PTS}`
+                        ? `SPOT \u00b7 LAND IT \u2192 MANUAL +${SPOT_LINE_PTS}`
+                        : `SPOT \u00b7 GRIND IT \u2192 LAND OUT +${SPOT_LINE_PTS}`
                 el.style.color = st.spotDone ? '#ffd35e' : '#7dffb0'
                 el.style.borderColor = st.spotDone ? 'rgba(255,211,94,.7)' : 'rgba(125,255,176,.55)'
                 el.style.opacity = st.spotArmed && st.phase === 'play' ? '0.85' : '0'
