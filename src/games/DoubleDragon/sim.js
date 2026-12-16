@@ -64,7 +64,9 @@ export const CFG = {
             // #7775 the roster: the whip woman is light on her feet, the
             // heavy-thrower is a mountain, the green giant rocks less than
             // the fat one (he is lighter, not softer)
-            linda: 0.9, roper: 1.5, mibobo: 1.45 },
+            linda: 0.9, roper: 1.5, mibobo: 1.45,
+            // #7775 the rival: a fighter's weight — he rocks like the champion
+            jeff: 1.2 },
     },
     getupTime: 22,        // then this many ticks of enemy i-frames
     respawnIFrames: 100,
@@ -105,6 +107,12 @@ export const CFG = {
     roperFetch: 70,                    // px of x-window he fetches a prop across
     roperHoist: 22,                    // ticks of lift — longer read than the cast's 16
     roperThrow: { speed: 2.6, cool: 110 },  // the drum's walk + the re-load between heaves
+    // --- #7775: JEFF, the rival's copy law. The buffer is the read: react is
+    // the human beat before he answers, window is how long a strike stays
+    // copyable, range is his own territory (he answers inside his fight, not
+    // across the yard), cool is his pace between answers — one copy per
+    // strike, the buffer spent on the answer.
+    jeffMirror: { react: 10, window: 80, range: 44, cool: 70 },
     // --- #7775 gap 3: props as weapons. The yard's heavies enter the fight. ---
     // The hoist ring is Roper's lean-in width (the solid ring holds a body 10+
     // off the wood, so the grab reaches from just outside it), the lift is a
@@ -205,6 +213,7 @@ export function endIntro(gs) {
     gs.waveIdx = 0; gs.waveActive = false; gs.camLock = false; gs.camX = 0
     gs.banner = 0; gs.bannerKind = null
     gs.tick = 0
+    gs.lastStrike = null   // #7775: the tick rewinds — the rival's buffer must not outlive the movie
     gs.events.push('stage')
 }
 
@@ -320,6 +329,12 @@ export const ENEMY_DEF = {
     // beat faster and a cut tougher-less than the fat man — between the
     // giant and the crowd in every column that matters.
     mibobo: { hp: 10, speed: 0.95, score: 1500, reach: 20, tall: 43, color: 'mibobo' },
+    // JEFF — the rival martial artist (#7775): the yard's first copy-cat.
+    // Quicker than the crowd's best and tougher than anyone but the giants'
+    // family; he answers the dragons' own bare strikes with their own moves
+    // (the mirror law in 'walk'), and he fights CLEAN — the grab law never
+    // touches him, the way a rival never wrestles.
+    jeff: { hp: 11, speed: 1.05, score: 1600, reach: 18, tall: 36, color: 'jeff' },
     // S3 duel: Williams the lieutenant (the arcade's stage-2 boss) — faster,
     // tougher than his cap-wearing namesakes, and he fights with steel.
     duel: { hp: CFG.duelHp, speed: CFG.duelSpeed, score: CFG.duelScore, reach: CFG.duelReach, tall: 34, color: 'duel' },
@@ -380,14 +395,19 @@ export const WAVES_S2 = [
 // leather in the next, knives at the lieutenant's belt.
 // #7775 gap 2: the yard stops fielding the generic Williams pair — its
 // mid-waves answer with the roster's named hands: the whip woman leads, the
-// heavy-thrower fetches the crates, the green giant clears the middle. The
-// duel and Willy keep their places exactly (#7745's ending stands).
+// heavy-thrower fetches the crates, the green giant clears the middle, and
+// the rival walks it with him. The duel and Willy keep their places exactly
+// (#7745's ending stands).
 export const WAVES_S3 = [
     { triggerX: 90, spawns: [{ kind: 'williams', side: 'left', stick: true }, { kind: 'linda', side: 'right' }] },
     { triggerX: 360, spawns: [{ kind: 'williams', side: 'left', knife: true }, { kind: 'roper', side: 'right' }] },
     // #7775: the green giant clears the yard's middle — the proven giant
     // pairing's shape (a bare Williams beside him), in the green man's hands.
     { triggerX: 490, spawns: [{ kind: 'mibobo', side: 'right' }, { kind: 'williams', side: 'left' }] },
+    // #7775: the rival walks the yard's middle — JEFF, the copy-cat, in the
+    // proven pairing's shape (a bare Williams beside him). His fight is the
+    // mirror law: he answers the dragons' strikes with their own moves.
+    { triggerX: 555, spawns: [{ kind: 'jeff', side: 'right' }, { kind: 'williams', side: 'left' }] },
     { triggerX: 620, spawns: [{ kind: 'duel', side: 'right', knife: true }] },
     // #7745: the arcade's ending battle — the leader himself walks in alone.
     // The duel stops being the yard's last word; WILLY closes the run.
@@ -522,6 +542,9 @@ export function makeGame(seed = 1, opts = {}) {
     const gs = {
         seed: seed >>> 0, rngState: seed >>> 0, nextId: 1,
         tick: 0, mode: 'play',   // play | clear | gameover
+        // #7775: the rival's buffer — the newest bare strike (either seat) and
+        // the tick it landed; Jeff copies what is in it. null = nothing read.
+        lastStrike: null,
         score: 0, hi: 0,
         cleared: false,
         stage: 1,               // 1 Walnuts Street · 2 the building site (#7365) · 3 the factory floor (#7526) · 4 the hideout (#2807 S3)
@@ -575,6 +598,7 @@ function spawnEnemy(gs, kind, side, stick) {
         hoistTarget: null,
         tgt: null,                          // S4: which dragon this thug works
         attackCooldown: 30 + Math.floor(rng(gs) * 60),
+        mirrorCool: 0,                      // #7775: the rival's pace between answers (only Jeff reads it)
         inv: 0, spinHit: false,
         lash: 0,                            // #2944: crack-flash ticks on a whip bite (juice)
         wob: 0,                             // #2857: stagger wobble juice (never hashed)
@@ -1000,6 +1024,10 @@ function fighterAttack(gs, p, kind) {
         gs.events.push(blue(p.tag, 'whip'))
         return
     }
+    // #7775: the rival's buffer — the bare strike (either seat, grounded or
+    // air) is the read Jeff copies. The prop verbs, the spin and the steel
+    // returned above and never enter it; the buffer is one strike deep.
+    gs.lastStrike = { seat: p.tag, kind, t: gs.tick }
     if (p.z > 0) { p.state = kind === 'punch' ? 'punch' : 'kick'; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'whoosh')); return }
     p.state = kind
     p.stateT = 0
@@ -1372,6 +1400,7 @@ function updateEnemy(gs, e) {
         const adx = Math.abs(dx)
         if (e.attackCooldown > 0) e.attackCooldown -= 1
         if (e.castCooldown > 0) e.castCooldown -= 1
+        if (e.mirrorCool > 0) e.mirrorCool -= 1   // #7775: the rival's pace between answers
 
         // Abobo's shoulder charge (#2810 item 3): from mid-distance the giant
         // telegraphs two beats of run-up, then body-checks the lane. Telegraph
@@ -1503,9 +1532,33 @@ function updateEnemy(gs, e) {
             }
         }
 
+        // #7775: JEFF, the rival — he copies the dragons' moves. The buffer is
+        // the read: the newest bare strike (either seat) stays copyable for a
+        // beat, and an engaged Jeff answers it with the SAME move after a
+        // human reaction — the windup's own 12 ticks are the tell, and depth
+        // still decides (the belt axis is the dodge, as ever). The buffer is
+        // spent on the answer: one copy per strike, a new strike re-buffers.
+        // He fights CLEAN: the grab law below never touches him, the way a
+        // rival never wrestles (the break-free answer rides the grapple
+        // family's own session — there is no player grab to break yet).
+        if (e.kind === 'jeff' && gs.lastStrike && e.mirrorCool <= 0
+            && b.z === 0 && b.inv <= 0 && b.state !== 'dying' && b.state !== 'grabbed'
+            && adx <= CFG.jeffMirror.range && Math.abs(dy) <= 8
+            && attackerCount(gs) < attackerCap(gs)) {
+            const age = gs.tick - gs.lastStrike.t
+            if (age >= CFG.jeffMirror.react && age <= CFG.jeffMirror.window) {
+                e.state = 'windup'; e.stateT = 0; e.atkKind = gs.lastStrike.kind
+                e.mirrorCool = CFG.jeffMirror.cool
+                gs.lastStrike = null
+                gs.events.push('jeff_mirror')
+                break
+            }
+        }
+
         // grab attempt (grounded, uninvited Billy)
         // #7775: the giant family grabs — the green giant's hands are his
-        // father's hands.
+        // father's hands. #7775: the rival is NOT in the family — Jeff fights
+        // clean; the grab law is the thugs' tool and never his.
         const grabOk = (e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'mibobo')
         if (grabOk && b.z === 0 && b.inv <= 0 && b.state !== 'grabbed'
             && b.state !== 'dying' && adx <= CFG.grabRange && Math.abs(dy) <= 5 && e.attackCooldown <= 0
@@ -2338,5 +2391,9 @@ export function stateHash(gs) {
         mix(e.hoistTarget ? 1 : 0)
         mix(e.atkKind === 'whip' ? 1 : e.atkKind === 'stick' ? 2 : 0)
     }
+    // #7775: the rival's buffer is the future — the strike Jeff read, and how
+    // long ago, differ in what he answers with (the windup's own law).
+    mix(gs.lastStrike ? 1 : 0)
+    if (gs.lastStrike) { mix(gs.lastStrike.kind === 'kick' ? 1 : 0); mix(gs.tick - gs.lastStrike.t) }
     return h >>> 0
 }

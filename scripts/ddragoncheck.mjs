@@ -63,12 +63,13 @@ const r = new Report('ddragoncheck')
 const mk = (kind, x, y, over = {}) => ({
     id: 900 + Math.floor(x), kind, x, y,
     face: over.face ?? (x > 40 ? -1 : 1),
-    hp: over.hp ?? ({ williams: 4, amon: 6, abobo: 14, linda: 5, roper: 9, mibobo: 10 }[kind]),   // #7775: the roster's own cloth
+    hp: over.hp ?? ({ williams: 4, amon: 6, abobo: 14, linda: 5, roper: 9, mibobo: 10, jeff: 11 }[kind]),   // #7775: the roster's own cloth
     state: over.state ?? 'walk', stateT: over.stateT ?? 0, anim: 0,
     hasStick: !!over.hasStick, stickDropped: false,
     hasWhip: !!over.hasWhip, atkKind: over.atkKind ?? null, lash: 0,   // #2944
     hasKnife: !!over.hasKnife, castCooldown: over.castCooldown ?? 0,
     attackCooldown: over.attackCooldown ?? 60,
+    mirrorCool: over.mirrorCool ?? 0,   // #7775: the rival's pace between answers (undefined would block every mirror)
     inv: over.inv ?? 0, spinHit: false, ...over.rest,
 })
 
@@ -554,13 +555,13 @@ const runFull = (seed, max = 120000) => {
 }
 
 { // #7745 WILLY, THE MACHINE GUN — the arcade's ending battle on the yard
-    r.check('#7745: WILLY sits as the yard\'s true closer — wave five is one man, tougher than any before him (#7775: the yard runs five deep now)',
-        WAVES_S3.length === 5 && WAVES_S3[4].spawns.length === 1 && WAVES_S3[4].spawns[0].kind === 'willy'
+    r.check('#7745: WILLY sits as the yard\'s true closer — wave six is one man, tougher than any before him (#7775: the yard runs six deep now)',
+        WAVES_S3.length === 6 && WAVES_S3[5].spawns.length === 1 && WAVES_S3[5].spawns[0].kind === 'willy'
         && !!ENEMY_DEF.willy && ENEMY_DEF.willy.hp === 16 && ENEMY_DEF.willy.score === 2000,
         `waves=${WAVES_S3.map((w) => w.spawns.map((s) => s.kind).join('+')).join('/')}`)
     const gs = makeGame(73)
     enterStage4(gs)
-    gs.waveIdx = 4
+    gs.waveIdx = 5
     gs.billy.x = 780   // past the last wave's trigger — the yard opens the leader
     gs.billy.inv = CFG.respawnIFrames
     gs.events.length = 0
@@ -610,7 +611,7 @@ const runFull = (seed, max = 120000) => {
     // the ropes wait for the leader
     const g5 = makeGame(76)
     enterStage4(g5)
-    g5.waveIdx = 4   // #7775: Willy's wave is the yard's LAST now
+    g5.waveIdx = 5   // #7775: Willy's wave is the yard's LAST now
     g5.enemies.push({ id: 972, kind: 'willy', x: g5.billy.x + 120, y: g5.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 99999, inv: 0, spinHit: false })
     const gated = !rescueReady(g5)
     g5.enemies.length = 0
@@ -625,11 +626,11 @@ const runFull = (seed, max = 120000) => {
         !!(pad.up || pad.down), `up=${!!pad.up} down=${!!pad.down}`)
 }
 
-{ // #7775 THE ROSTER — Linda, Roper, Mibobo: the crowd stops being one pair of hands
+{ // #7775 THE ROSTER — Linda, Roper, Mibobo, Jeff: the crowd stops being one pair of hands
     // The scout's six (#7294, recorded in #7755): Williams, Roper, Linda, Zack
-    // and Jack Abobo, Jeff, Mibobo. This slice ships three of them — the whip
-    // woman, the heavy-thrower, the fast green giant. Jeff (the rival who
-    // copies the dragons' moves) stays on the ladder for the next session.
+    // and Jack Abobo, Jeff, Mibobo. This ladder has shipped four of them — the
+    // whip woman, the heavy-thrower, the fast green giant, and the rival who
+    // copies the dragons' moves. Zack and Jack (the Abobo twins) stay on it.
     r.check('#7775: the roster stands — Linda quicker than the grunt, Roper slower and tougher than the crowd, Mibobo the fast green giant',
         !!ENEMY_DEF.linda && ENEMY_DEF.linda.hp > ENEMY_DEF.williams.hp && ENEMY_DEF.linda.speed > ENEMY_DEF.williams.speed
         && !!ENEMY_DEF.roper && ENEMY_DEF.roper.hp > ENEMY_DEF.amon.hp
@@ -637,18 +638,20 @@ const runFull = (seed, max = 120000) => {
         && !!ENEMY_DEF.mibobo && ENEMY_DEF.mibobo.hp < ENEMY_DEF.abobo.hp
         && ENEMY_DEF.mibobo.speed > ENEMY_DEF.abobo.speed && ENEMY_DEF.mibobo.score > ENEMY_DEF.abobo.score,
         `linda=${ENEMY_DEF.linda?.hp}hp/${ENEMY_DEF.linda?.speed} roper=${ENEMY_DEF.roper?.hp}hp/${ENEMY_DEF.roper?.speed} mibobo=${ENEMY_DEF.mibobo?.hp}hp/${ENEMY_DEF.mibobo?.speed}`)
-    r.check('#7775: the hideout answers with NAMED hands — the whip woman leads, the heavy-thrower holds the lane, the green giant clears the middle; no mid-wave is the generic Williams pair, and the duel + Willy keep their places',
-        WAVES_S3.length === 5
+    r.check('#7775: the hideout answers with NAMED hands — the whip woman leads, the heavy-thrower holds the lane, the green giant and the rival clear the middle; no mid-wave is the generic Williams pair, and the duel + Willy keep their places',
+        WAVES_S3.length === 6
         && WAVES_S3[0].spawns.some((s) => s.kind === 'linda')
         && WAVES_S3[1].spawns.some((s) => s.kind === 'roper')
         && WAVES_S3[2].spawns.some((s) => s.kind === 'mibobo')
-        && WAVES_S3.slice(0, 3).every((w) => !w.spawns.every((s) => s.kind === 'williams'))
-        && WAVES_S3[3].spawns.some((s) => s.kind === 'duel') && WAVES_S3[4].spawns.some((s) => s.kind === 'willy'),
+        && WAVES_S3[3].spawns.some((s) => s.kind === 'jeff')
+        && WAVES_S3[3].triggerX > WAVES_S3[2].triggerX && WAVES_S3[3].triggerX < WAVES_S3[4].triggerX
+        && WAVES_S3.slice(0, 4).every((w) => !w.spawns.every((s) => s.kind === 'williams'))
+        && WAVES_S3[4].spawns.some((s) => s.kind === 'duel') && WAVES_S3[5].spawns.some((s) => s.kind === 'willy'),
         `waves=${WAVES_S3.map((w) => w.spawns.map((s) => s.kind).join('+')).join('/')}`)
     r.check('#7775: the roster walks the later places — Linda debuts on the site, Roper on the factory floor, and Walnuts Street stays the learning stage',
         WAVES_S2[1].spawns.some((s) => s.kind === 'linda')
         && WAVES_FACTORY[1].spawns.some((s) => s.kind === 'roper')
-        && WAVES.every((w) => w.spawns.every((s) => !['linda', 'roper', 'mibobo'].includes(s.kind))),
+        && WAVES.every((w) => w.spawns.every((s) => !['linda', 'roper', 'mibobo', 'jeff'].includes(s.kind))),
         `s2w2=${WAVES_S2[1].spawns.map((s) => s.kind).join('+')} facw2=${WAVES_FACTORY[1].spawns.map((s) => s.kind).join('+')}`)
 
     // Linda: the whip is HER OWN — the spawn path arms her without a wave flag
@@ -764,6 +767,126 @@ const runFull = (seed, max = 120000) => {
         const pad = autopilot(gs)
         r.check('#7775: the brain reads the hoist and steps off the lane — the drum\'s cock is a threat the honest autopilot answers',
             !!(pad.up || pad.down), `up=${!!pad.up} down=${!!pad.down}`)
+    }
+
+    // JEFF, the rival — the mirror law: he copies the newest bare strike (#7775)
+    {
+        const gs = makeGame(201)
+        r.check('#7775: the rival stands — Jeff out-cloths the crowd and the giant, out-speeds the grunt, and lands between the lieutenant and the leader on the score sheet',
+            !!ENEMY_DEF.jeff && ENEMY_DEF.jeff.hp === 11 && ENEMY_DEF.jeff.score === 1600
+            && ENEMY_DEF.jeff.hp > ENEMY_DEF.mibobo.hp && ENEMY_DEF.jeff.speed > ENEMY_DEF.williams.speed
+            && ENEMY_DEF.jeff.score > ENEMY_DEF.duel.score && ENEMY_DEF.jeff.score < ENEMY_DEF.willy.score,
+            `jeff=${ENEMY_DEF.jeff?.hp}hp/${ENEMY_DEF.jeff?.speed}/${ENEMY_DEF.jeff?.score}`)
+    }
+    // the bare strike is the read: Billy's punch buffers itself, seat and kind
+    {
+        const gs = makeGame(202)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        step(gs, { punch: true })
+        r.check('#7775: the bare strike is the read — Billy\'s punch buffers itself (seat, kind, tick) for the rival to copy',
+            !!gs.lastStrike && gs.lastStrike.seat === 'billy' && gs.lastStrike.kind === 'punch' && gs.lastStrike.t === gs.tick,
+            `buf=${JSON.stringify(gs.lastStrike)} tick=${gs.tick}`)
+    }
+    // the prop verbs never enter it: a knife in the hand answers the punch with a throw
+    {
+        const gs = makeGame(203)
+        gs.waveIdx = 99
+        gs.billy.weapon = 'knife'
+        step(gs, { punch: true })
+        r.check('#7775: the prop verbs never enter the buffer — the knife is thrown, not waved, and the rival reads nothing',
+            gs.billy.state === 'throw' && gs.lastStrike === null, `state=${gs.billy.state} buf=${!!gs.lastStrike}`)
+    }
+    // the copy itself: a punch landed near Jeff, and he answers with a punch
+    {
+        const gs = makeGame(204)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        gs.enemies.push(mk('jeff', gs.billy.x + 30, gs.billy.y, { attackCooldown: 99999 }))
+        gs.lastStrike = { seat: 'billy', kind: 'punch', t: gs.tick - 12 }
+        step(gs, {})
+        const jeff = gs.enemies.find((e) => e.kind === 'jeff')
+        r.check('#7775: the rival copies — a punch landed within his read and Jeff answers with a punch of his own; the buffer is spent on the answer',
+            !!jeff && jeff.state === 'windup' && jeff.atkKind === 'punch' && gs.events.includes('jeff_mirror') && gs.lastStrike === null,
+            `state=${jeff?.state} atk=${jeff?.atkKind} buf=${gs.lastStrike}`)
+    }
+    // and the kick copies the same way — the law is the strike, not the limb
+    {
+        const gs = makeGame(205)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        gs.enemies.push(mk('jeff', gs.billy.x + 30, gs.billy.y, { attackCooldown: 99999 }))
+        gs.lastStrike = { seat: 'billy', kind: 'kick', t: gs.tick - 12 }
+        step(gs, {})
+        const jeff = gs.enemies.find((e) => e.kind === 'jeff')
+        r.check('#7775: the rival copies the kick too — the law is the strike, not the limb; the windup carries the copied kind',
+            !!jeff && jeff.state === 'windup' && jeff.atkKind === 'kick' && gs.events.includes('jeff_mirror'),
+            `state=${jeff?.state} atk=${jeff?.atkKind}`)
+    }
+    // the reaction gate: two ticks old is too fresh — the read has not landed
+    {
+        const gs = makeGame(206)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        gs.enemies.push(mk('jeff', gs.billy.x + 30, gs.billy.y, { attackCooldown: 99999 }))
+        gs.lastStrike = { seat: 'billy', kind: 'punch', t: gs.tick - 2 }
+        let mirrored = false
+        for (let i = 0; i < 4; i++) { step(gs, {}); if (gs.events.includes('jeff_mirror')) mirrored = true; gs.events.length = 0 }
+        r.check('#7775: the rival has human reaction — a strike two ticks old is too fresh to copy; he answers the fight, not the frame',
+            !mirrored && gs.enemies[0].state === 'walk', `mirrored=${mirrored} state=${gs.enemies[0].state}`)
+    }
+    // the window gate: two hundred ticks old is stale — he fights his own fight
+    {
+        const gs = makeGame(207)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        gs.enemies.push(mk('jeff', gs.billy.x + 30, gs.billy.y, { attackCooldown: 99999 }))
+        gs.lastStrike = { seat: 'billy', kind: 'punch', t: gs.tick - 200 }
+        let mirrored = false
+        for (let i = 0; i < 10; i++) { step(gs, {}); if (gs.events.includes('jeff_mirror')) mirrored = true; gs.events.length = 0 }
+        r.check('#7775: the copy is a reaction, not a record — a stale read goes unanswered; the rival\'s own fight stands on its feet',
+            !mirrored && gs.enemies[0].state === 'walk', `mirrored=${mirrored} state=${gs.enemies[0].state}`)
+    }
+    // the cool gate: one copy per strike, and the rival rests between answers
+    {
+        const gs = makeGame(208)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        gs.enemies.push(mk('jeff', gs.billy.x + 30, gs.billy.y, { attackCooldown: 99999, mirrorCool: 120 }))
+        gs.lastStrike = { seat: 'billy', kind: 'punch', t: gs.tick - 12 }
+        let mirrored = false
+        for (let i = 0; i < 30; i++) { step(gs, {}); if (gs.events.includes('jeff_mirror')) mirrored = true; gs.events.length = 0 }
+        r.check('#7775: one copy per strike — a read inside the window still waits while the rival\'s cool runs; the buffer holds for when it ends',
+            !mirrored && gs.lastStrike !== null, `mirrored=${mirrored} buf=${!!gs.lastStrike}`)
+    }
+    // the clean fight: point-blank on the lane, Jeff never grabs
+    {
+        const gs = makeGame(209)
+        gs.waveIdx = 99
+        gs.billy.inv = 0
+        gs.enemies.push(mk('jeff', gs.billy.x + 12, gs.billy.y, { attackCooldown: 99999 }))
+        let grabbed = false
+        for (let i = 0; i < 150; i++) {
+            step(gs, {})
+            if (gs.events.includes('grabbed')) grabbed = true
+            gs.events.length = 0
+        }
+        r.check('#7775: the rival fights CLEAN — point-blank on the lane, Jeff never grabs; the grapple law is the thugs\' tool, and the break-free answer rides the grapple family\'s own session',
+            !grabbed && gs.billy.state !== 'grabbed' && gs.enemies[0].state !== 'grab',
+            `grabbed=${grabbed} b=${gs.billy.state} e=${gs.enemies[0].state}`)
+    }
+    // the buffer rides stateHash (#2948's law, rival edition): read, kind, age
+    {
+        const gs = makeGame(210)
+        const h0 = stateHash(gs)
+        gs.lastStrike = { seat: 'billy', kind: 'punch', t: gs.tick }
+        const h1 = stateHash(gs)
+        gs.lastStrike = { seat: 'billy', kind: 'kick', t: gs.tick }
+        const h2 = stateHash(gs)
+        gs.lastStrike = { seat: 'billy', kind: 'punch', t: gs.tick - 30 }
+        const h3 = stateHash(gs)
+        r.check('#7775: the rival\'s buffer rides stateHash — the strike Jeff read, its kind, and its age differ in what he answers with',
+            h0 !== h1 && h1 !== h2 && h2 !== h3, `h=${h0}/${h1}/${h2}/${h3}`)
     }
 }
 
@@ -1001,7 +1124,7 @@ const runFull = (seed, max = 120000) => {
     r.check('S3: the lieutenant is cut from harder cloth (10 hp, 800 pts)', ENEMY_DEF.duel.hp === 10 && ENEMY_DEF.duel.score === 800, `hp=${ENEMY_DEF.duel.hp} score=${ENEMY_DEF.duel.score}`)
     const gs = makeGame(44)
     enterStage4(gs)
-    gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true   // #7775: the duel is the yard's fourth wave now
+    gs.waveIdx = 4; gs.waveActive = true; gs.camLock = true   // #7775: the duel is the yard's fifth wave now
     gs.enemies.push({ id: 920, kind: 'duel', x: gs.camX + W + 44, y: 170, face: -1, hp: CFG.duelHp, state: 'enter', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 60, attackCooldown: 40, inv: 0, spinHit: false })
     for (let i = 0; i < 5000 && gs.mode === 'play' && gs.waveIdx < WAVES_S3.length; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
     r.check('S3: the duel is won the honest way — the wave closes only when he falls', gs.waveIdx >= WAVES_S3.length && gs.mode === 'play', `wave=${gs.waveIdx} mode=${gs.mode} lives=${gs.billy.lives}`)
@@ -1011,7 +1134,7 @@ const runFull = (seed, max = 120000) => {
 { // #2825 item 4: the duel announces itself — name cue, intro clock, held pose
     const gs = makeGame(63)
     enterStage4(gs)
-    gs.waveIdx = 3; gs.camX = 340; gs.billy.x = 620; gs.billy.inv = CFG.respawnIFrames   // #7775: the duel's trigger is the yard's fourth
+    gs.waveIdx = 4; gs.camX = 340; gs.billy.x = 620; gs.billy.inv = CFG.respawnIFrames   // #7775: the duel's trigger is the yard's fifth
     gs.events.length = 0
     step(gs, {})
     const sawDuel = gs.events.includes('duel') && gs.duelIntro > 0
@@ -1063,7 +1186,7 @@ const runFull = (seed, max = 120000) => {
     const gs = makeGame(45)
     enterStage4(gs)
     // #7745: the leader is the yard's last word — the ropes hold on HIS floor
-    gs.waveIdx = 4; gs.waveActive = true; gs.camLock = true; gs.camX = 640   // #7775: Willy's wave is the yard's LAST now
+    gs.waveIdx = 5; gs.waveActive = true; gs.camLock = true; gs.camX = 640   // #7775: Willy's wave is the yard's LAST now
     gs.enemies.push({ id: 921, kind: 'willy', x: 760, y: 150, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 999999, attackCooldown: 999999, inv: 0, spinHit: false })
     gs.billy.x = 890; gs.billy.y = gs.marian.y; gs.billy.inv = CFG.respawnIFrames
     for (let i = 0; i < 40; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
@@ -2224,10 +2347,11 @@ console.log('p2 pad seat (#2860)')
     r.check('#2944 escalation law: Walnuts wave 1 is bare-knuckled, wave 3 answers with the whip',
         WAVES[0].spawns.every((s) => !s.stick && !s.whip && !s.knife)
         && WAVES[2].spawns.some((s) => s.whip) && !WAVES[2].spawns.some((s) => s.knife))
-    r.check('#2944 the hideout runs the fullest rotation — steel and leather, then knife AND heavy (#7775: the whip walks with its owner); the duel keeps ONLY knives',
+    r.check('#2944 the hideout runs the fullest rotation — steel and leather, then knife AND heavy (#7775: the whip walks with its owner); the rival\'s wave is bare-handed and the duel keeps ONLY knives',
         WAVES_S3[0].spawns.some((s) => s.stick) && WAVES_S3[0].spawns.some((s) => s.kind === 'linda')
         && WAVES_S3[1].spawns.some((s) => s.knife) && WAVES_S3[1].spawns.some((s) => s.kind === 'roper')
-        && WAVES_S3[3].spawns.every((s) => !s.whip && !s.stick) && WAVES_S3[3].spawns.some((s) => s.knife))
+        && WAVES_S3[3].spawns.every((s) => !s.whip && !s.stick && !s.knife)
+        && WAVES_S3[4].spawns.every((s) => !s.whip && !s.stick) && WAVES_S3[4].spawns.some((s) => s.knife))
     r.check('#7365 the site runs the night shift — steel, then the whip woman (#7775), the giant, and the foreman walks in bare-handed',
         WAVES_S2[0].spawns.some((s) => s.stick)
         && WAVES_S2[1].spawns.some((s) => s.kind === 'linda') && !WAVES_S2[1].spawns.some((s) => s.knife)
@@ -3899,7 +4023,10 @@ const defuseConsent = async (page) => {
 
     // S4 leg: the blue dragon is on the street by default (Jon's rule), and a
     // real WASD press takes the seat drop-in — the Contra S4 law, browser-proved.
-    await page.evaluate(() => window.__game.reset(17))
+    // #7780: the contract owns the loop from reset on — these legs drive the
+    // SHELL's real keys and pads, so the clock goes back to the game's own
+    // loop (the house handback, cometdrifthdcheck's idiom).
+    await page.evaluate(() => { window.__game.reset(17); window.__game.release() })
     await page.waitForTimeout(120)
     const seat0 = await page.evaluate(() => window.__ddTest.probe())
     r.check('S4: co-op is the default seat — Jimmy fights beside Billy on a fresh cabinet',
@@ -3920,7 +4047,7 @@ const defuseConsent = async (page) => {
     // idle, pad 2 live — and GamepadBridge's rAF poll, onePad slot 2, the
     // p2Merge seat and the sim run for real off the fake. No keyboard key is
     // pressed in this leg; the WASD seat above proves the keyboard path.
-    await page.evaluate(() => window.__game.reset(31))
+    await page.evaluate(() => { window.__game.reset(31); window.__game.release() })   // #7780 handback
     await page.waitForTimeout(150)
     await page.evaluate(() => {
         const mkButtons = () => Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false }))
@@ -4001,7 +4128,7 @@ const defuseConsent = async (page) => {
 
     // #2857 guardian telegraph on the live cabinet: a thug takes Billy, and the
     // CPU seat that sprints to the rescue wears the glint the phone player reads.
-    await page.evaluate(() => window.__game.reset(29))
+    await page.evaluate(() => { window.__game.reset(29); window.__game.release() })   // #7780 handback
     await page.waitForTimeout(150)
     await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, allyGrip: [300, 180], allyX: 140, allyY: 180, allyInv: 999 }))
     let glintLive = false
@@ -4012,7 +4139,7 @@ const defuseConsent = async (page) => {
     // #2857 item 5: the ropes phase with steel still in the air. The CPU guardian
     // must answer the blade before it walks to its brother's rescue — driven here
     // on real keystrokes: Billy walks the last stretch and cuts while Jimmy lives.
-    await page.evaluate(() => window.__game.reset(37))
+    await page.evaluate(() => { window.__game.reset(37); window.__game.release() })   // #7780 handback
     await page.waitForTimeout(150)
     await page.evaluate(() => window.__ddTest.setup({ warp: 'marian', clearEnemies: true, allyX: 830, allyY: 160, allyInv: 0 }))
     await page.evaluate(() => window.__ddTest.setup({ flyKnife: true }))
@@ -4034,7 +4161,7 @@ const defuseConsent = async (page) => {
     // Fresh cabinet, warp to the end; park the dragon at x 850 — inside the
     // camera's clamp (it stays 640 there) and clear of crates, drums, seeps
     // and Marian herself.
-    await page.evaluate(() => window.__game.reset(23))
+    await page.evaluate(() => { window.__game.reset(23); window.__game.release() })   // #7780 handback
     await page.waitForTimeout(150)
     await page.evaluate(() => { window.__ddTest.setup({ warp: 'marian', clearEnemies: true }); window.__ddTest.setup({ x: 850 }) })
     await page.waitForTimeout(600)
