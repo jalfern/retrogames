@@ -816,9 +816,14 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 if [[ -n "$sq_critic" && -s "$CSJS" && -s "$LOG_DIR/lib/squads.mjs" ]]; then
                     CS_DRY=""
                     [[ "$DRY" == 1 ]] && CS_DRY=--dry
+                    # --squads names the repo's dir: $CSJS runs from $LOG_DIR
+                    # (/tmp), where the default squads path resolves next to the
+                    # copy, not the repo — without it the trigger sees no squads
+                    # and never fires (#7957).
                     CS_OUT=$(node "$CSJS" --squad "$sq_game" --lane "$sq_critic" \
                         --job "$(lane_get "$sq_critic" JOB)" \
                         --pat "$(lane_get "$sq_critic" PAT)" \
+                        --squads "$REPO/scripts/squads" \
                         --dir "$LOG_DIR" $CS_DRY 2>&1 || true)
                     if [[ -n "$CS_OUT" ]]; then
                         while IFS= read -r cs_line; do
