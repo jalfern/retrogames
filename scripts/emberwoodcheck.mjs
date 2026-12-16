@@ -2131,6 +2131,54 @@ if (!SKIP_BROWSER) {
         cok(scarfLeg.hp <= 2 && scarfLeg.flutter >= 0.3, `a hurt flutters the scarf with the blink (flutter ${scarfLeg.flutter}, hp ${scarfLeg.hp})`)
         cok(scarfLeg.hashes[0] === scarfLeg.hashes[1], `the chain is render-only — identical inputs hash alike (${scarfLeg.hashes.join(' = ')})`)
 
+        // ---- Stop/turn accents — #8054 QA pass (ART.md Rule 2): the frozen
+        // walk pose and the instant dir-snap were the lane's last hatless
+        // snaps. The hero now bracing-stops (stop1/stop2 — wide bent legs, a
+        // pixel of torso crouch) and faces his new way with a pivot beat
+        // (turn1 -> turn2, head+hair+eyes shifting one pixel before the body
+        // turns); both are render-side frame-counted accents (PRINCE's
+        // skidT/turnT pattern), sim determinism untouched — goldentracecheck
+        // replays still match. Leg runs under hold() (#7760): only T.step
+        // advances the world, every rAF is one rendered frame, so the accents
+        // are caught frame-exact. Run under hold and sample the gait (must
+        // stay in the w1/w2 family, both beats seen), step with no input and
+        // catch the brace on the next frame, idle at rest, then step LEFT and
+        // catch the pivot — the turn accent precedes the dir flip on screen —
+        // and the resumed walk lands on left with the gait back.
+        const anim = await page.evaluate(async () => {
+            const T = window.__emberwoodTest
+            if (!T || !T.heroAnim || !T.hold) return null
+            T.reset(11)
+            T.goto('ow-11', 8, 8) // town: no monsters, a safe ground leg
+            T.hold(true)
+            const raf = () => new Promise((r) => requestAnimationFrame(r))
+            try {
+                T.step(1, { right: true }) // settle the facing first (a dir flip
+                for (let i = 0; i < 12; i++) await raf() // would spend the turn accent)
+                const gaits = new Set()
+                for (let i = 0; i < 56; i++) { T.step(1, { right: true }); await raf(); gaits.add(T.heroAnim().pose) }
+                const poses = { gait: [...gaits] }
+                T.step(1, {}) // release -> brace on the very next rendered frame
+                await raf()
+                poses.stop = T.heroAnim().pose
+                for (let i = 0; i < 14; i++) await raf()
+                poses.idle = T.heroAnim().pose
+                T.step(1, { left: true }) // dir flips inside the sim -> pivot beat
+                await raf()
+                poses.turn = T.heroAnim().pose
+                for (let i = 0; i < 20; i++) { T.step(1, { left: true }); await raf() }
+                const end = T.heroAnim()
+                return { poses, end }
+            } finally { T.hold(false) }
+        })
+        cok(anim, 'heroAnim hook live', !!anim)
+        cok(anim && anim.poses.gait.length === 2 && anim.poses.gait.every((p) => p === 'w1' || p === 'w2'),
+            `#8054 run poses stay in the w1/w2 gait family (${anim ? anim.poses.gait.join(',') : 'no samples'})`)
+        cok(anim && anim.poses.stop === 'stop1', `#8054 stop catches the brace pose (${anim ? anim.poses.stop : 'no sample'})`)
+        cok(anim && anim.poses.idle === 'idle', `#8054 rest is the standing pose (${anim ? anim.poses.idle : 'no sample'})`)
+        cok(anim && anim.poses.turn === 'turn1' && (anim.end.pose === 'w1' || anim.end.pose === 'w2') && anim.end.dir === 'left',
+            `#8054 turn catches the pivot and the resumed walk lands on left (${anim ? anim.poses.turn + '/' + anim.end.pose + '/' + anim.end.dir : 'no samples'})`)
+
         // force death then restart with a keypress
         await page.evaluate(() => { const T = window.__emberwoodTest; T.win() }) // clears bosses flag (harmless)
         await page.evaluate(() => {

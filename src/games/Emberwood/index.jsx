@@ -428,6 +428,7 @@ export default function Emberwood() {
                 ventTints: () => rend.ventTints(),
                 npcSprite: (id) => rend.npcSprite(id),
                 npcAnim: () => rend.npcAnim(),
+                heroAnim: () => rend.heroAnim(), // #8054 stop/turn accent gate reads the rendered pose
                 saveNow: () => { writeSave(saveState(sim)); setHasSave(true); return true },
                 hasSave: () => !!readSave(),
                 clearSave: () => { clearSave(); setHasSave(false); return true },

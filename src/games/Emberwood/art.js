@@ -516,7 +516,7 @@ export function makeTextures() {
         return c
     })()
 
-    // ---------------- hero: 3 dirs x (walk1, walk2, slash, draw) ----------------
+    // ------- hero: 4 dirs x (idle, walk1, walk2, stop1, stop2, turn1, turn2, slash, draw) -------
     const hero = (dir, pose) => {
         const [c, g] = mk(16, 18)
         g.clearRect(0, 0, 16, 18)
@@ -526,22 +526,32 @@ export function makeTextures() {
         g.fillStyle = bodyD
         if (pose === 'w1') { g.fillRect(5, 13, 2, 4); g.fillRect(9, 14, 2, 3) }
         else if (pose === 'w2') { g.fillRect(5, 14, 2, 3); g.fillRect(9, 13, 2, 4) }
+        else if (pose === 'stop1') { g.fillRect(4, 15, 2, 2); g.fillRect(10, 15, 2, 2) } // brace: wide, knees bent
+        else if (pose === 'stop2') { g.fillRect(4, 14, 2, 3); g.fillRect(10, 14, 2, 3) } // settle: wide, rising
         else { g.fillRect(5, 14, 2, 3); g.fillRect(9, 14, 2, 3) }
+        // #8054 stop/turn accents (ART.md Rule 2, the PRINCE's stage-2 model):
+        // the brace crouches the upper body a pixel into the bent knees; the
+        // pivot leans the head a pixel into the new facing while the torso
+        // stays. Cosmetics only — render.js owns the accent windows and the sim
+        // never sees these poses.
+        const brace = pose === 'stop1' ? 1 : 0
+        const hx = pose === 'turn2' ? (dir === 'left' ? -1 : dir === 'right' ? 1 : 0) : 0
+        const hy = brace + (pose === 'turn2' ? (dir === 'down' ? 1 : dir === 'up' ? -1 : 0) : 0)
         // torso
-        g.fillStyle = body; g.fillRect(4, 7, 8, 7)
-        g.fillStyle = bodyD; g.fillRect(4, 12, 8, 2)
+        g.fillStyle = body; g.fillRect(4, 7 + brace, 8, 7)
+        g.fillStyle = bodyD; g.fillRect(4, 12 + brace, 8, 2)
         // #1511 the hero is the vale's focus: a sunlit seam and a buckle read at
         // double resolution instead of one flat green slab.
-        g.fillStyle = '#46a86c'; g.fillRect(4, 7, 8, 1)
+        g.fillStyle = '#46a86c'; g.fillRect(4, 7 + brace, 8, 1)
         // belt
-        g.fillStyle = '#8a6236'; g.fillRect(4, 11, 8, 1)
-        g.fillStyle = '#c9a24a'; g.fillRect(7, 11, 2, 1)
+        g.fillStyle = '#8a6236'; g.fillRect(4, 11 + brace, 8, 1)
+        g.fillStyle = '#c9a24a'; g.fillRect(7, 11 + brace, 2, 1)
         // head
-        g.fillStyle = skin; g.fillRect(5, 2, 6, 5)
-        g.fillStyle = hair; g.fillRect(4, 1, 8, 2)
-        if (!back) { g.fillRect(4, 2, 1, 3); g.fillRect(11, 2, 1, 3) }
-        if (!back && dir !== 'up') { g.fillStyle = '#222'; g.fillRect(dir === 'left' ? 6 : 9, 4, 1, 1) }
-        if (back) { g.fillStyle = hair; g.fillRect(5, 3, 6, 3) }
+        g.fillStyle = skin; g.fillRect(5 + hx, 2 + hy, 6, 5)
+        g.fillStyle = hair; g.fillRect(4 + hx, 1 + hy, 8, 2)
+        if (!back) { g.fillRect(4 + hx, 2 + hy, 1, 3); g.fillRect(11 + hx, 2 + hy, 1, 3) }
+        if (!back && dir !== 'up') { g.fillStyle = '#222'; g.fillRect((dir === 'left' ? 6 : 9) + hx, 4 + hy, 1, 1) }
+        if (back) { g.fillStyle = hair; g.fillRect(5 + hx, 3 + hy, 6, 3) }
         // arms + sword
         if (pose === 'slash') {
             g.fillStyle = skin
@@ -566,7 +576,12 @@ export function makeTextures() {
     }
     T.hero = {}
     for (const d of ['left', 'right', 'up', 'down']) {
-        T.hero[d] = { w1: hero(d, 'w1'), w2: hero(d, 'w2'), slash: hero(d, 'slash'), draw: hero(d, 'draw') }
+        T.hero[d] = {
+            idle: hero(d, 'idle'), w1: hero(d, 'w1'), w2: hero(d, 'w2'),
+            stop1: hero(d, 'stop1'), stop2: hero(d, 'stop2'),
+            turn1: hero(d, 'turn1'), turn2: hero(d, 'turn2'),
+            slash: hero(d, 'slash'), draw: hero(d, 'draw'),
+        }
     }
 
     // ---------------- the hero's scarf (ART.md Rule 2) ----------------

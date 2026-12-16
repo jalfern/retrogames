@@ -890,6 +890,20 @@ void main(){
     let scarfFlutter = 0 // hurt impulse, decays
     let scarfLastSwing = 0
     let scarfLastHurt = 0
+    // #8054 stop/turn accents (ART.md Rule 2, the PRINCE's stage-2 model): the
+    // PRINCE owns its turn/skid timers in the sim, but they "never feed the
+    // physics" — here they live render-side only, and frame-counted rather than
+    // wall-clock so a slow box stretches the beat instead of skipping it. A stop
+    // braces through stop1→stop2 into a still idle; a facing change plants
+    // (turn1) and leans the head into the new dir (turn2) before the gait
+    // resumes. The sim never sees any of it — the determinism hash is untouched.
+    const TURN_T = 9 // frames — the PRINCE's turnT
+    const STOP_T = 7 // frames — the PRINCE's skidT
+    let heroDirSeen = ''
+    let heroMovingSeen = false
+    let turnT = 0
+    let stopT = 0
+    let heroPose = 'idle'
     // facing vectors in FX space (FX mirrors x: world +x east reads right, so
     // 'right' facing decreases FX-x; y passes through unmirrored)
     const SCARF_DIRV = { up: [0, -1], down: [0, 1], left: [1, 0], right: [-1, 0] }
@@ -1247,7 +1261,20 @@ void main(){
         }
         lantern.position.set(FX(hx), hy, 12)
 
-        const pose = sim.swing > 0 ? 'slash' : (sim.drawing ? 'draw' : (sim.moving ? 'w' + (anim + 1) : 'w1'))
+        // #8054 — stop/turn accents. Priority matches the PRINCE's ladder: the
+        // story verbs (slash, draw) outrank the accents; the accents outrank the
+        // gait; idle is the floor. Frame-counted — each drawn frame spends one.
+        if (!heroDirSeen) { heroDirSeen = sim.hero.dir; heroMovingSeen = sim.moving }
+        if (sim.hero.dir !== heroDirSeen) { turnT = TURN_T; heroDirSeen = sim.hero.dir }
+        if (!sim.moving && heroMovingSeen) stopT = STOP_T
+        heroMovingSeen = sim.moving
+        let pose
+        if (sim.swing > 0) pose = 'slash'
+        else if (sim.drawing) pose = 'draw'
+        else if (turnT > 0) { turnT--; pose = turnT > TURN_T / 2 ? 'turn1' : 'turn2' }
+        else if (stopT > 0) { stopT--; pose = stopT > STOP_T / 2 ? 'stop1' : 'stop2' }
+        else pose = sim.moving ? 'w' + (anim + 1) : 'idle'
+        heroPose = pose
         setTex(heroBB, `hero/${sim.hero.dir}/${pose}`)
         heroBB.mesh.position.set(FX(hx), hy, 9)
         heroBB.mesh.scale.x = 1
@@ -1682,5 +1709,10 @@ void main(){
             }
             return out
         },
+        // #8054 — the hero's live pose, so the gates can prove the stop/turn
+        // accents without reading pixels (the npcAnim idiom, hero side). pose is
+        // what the billboard wears this frame: idle | w1 | w2 | stop1 | stop2 |
+        // turn1 | turn2 | slash | draw.
+        heroAnim: () => ({ pose: heroPose, dir: lastSim ? lastSim.hero.dir : '', moving: !!(lastSim && lastSim.moving) }),
     }
 }
