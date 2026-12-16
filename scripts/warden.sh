@@ -243,14 +243,24 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # a `--mutate` sweep. On 2026-11-25 slot b was double-spawned exactly this
     # way while a 30+-min mutant sweep ran. Before any spawn also ask: the
     # slot's own pid, a fresh `.mutant-running` stamp (#2049) on the worktree
-    # named in its session log, or a recent session-log write. Caps inside
+    # named in its session log, a recent session-log write, or — #7903
+    # (2026-12-16) — the slot's TAP stream log: a background worker that
+    # outlives its launcher session (slot d exited `session exit=0` at
+    # 00:16:13Z, its worker posted a checkpoint at 00:22:50Z, the kick landed
+    # at 00:23:07Z past every dark witness and past the #7575 exit-tail
+    # override that short-circuited the comment record) keeps generating
+    # tokens the KeepAlive tap mirrors. Tap growth AFTER the exit line holds
+    # the kick; a cleanly finished session's last gasp predates its exit
+    # line, so turnaround pays no tax (#3419's law). Caps inside
     # slotlive.mjs keep the guard self-terminating; a missing lib fail-opens.
     SLV="$LOG_DIR/slotlive.mjs"
     git -C "$REPO" show origin/main:scripts/lib/slotlive.mjs > "$SLV" 2>/dev/null \
         || cp "$REPO/scripts/lib/slotlive.mjs" "$SLV" 2>/dev/null || true
-    slot_live() {  # $1 = pgrep pattern for the session, $2 = its session log
+    slot_live() {  # $1 = pgrep pattern for the session, $2 = its session log,
+                   # $3 = the slot's tap stream log (#7903; optional — a missing
+                   # file or empty arg is no witness, fail-open)
         [[ -s "$SLV" ]] || return 1
-        [[ "$(node "$SLV" --pat "$1" --log "$2" 2>/dev/null | tail -1)" == LIVE* ]]
+        [[ "$(node "$SLV" --pat "$1" --log "$2" --stream "${3:-}" 2>/dev/null | tail -1)" == LIVE* ]]
     }
 
     # ---- 1e. ORPHAN WITNESS (#6163) -----------------------------------------
@@ -326,11 +336,11 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # literals stay byte-identical to the render (lanecheck J8).
         LANE_A_NAME='M3 Studio 1'; LANE_B_NAME='M3 Studio 2'; LANE_C_NAME='M5 Studio 1'; LANE_D_NAME='M5 Studio 2'; LANE_E_NAME='M5 Studio 3'
         LANE_STUDIO_NAME='M3 Studio 3'; LANE_MINI_NAME='M5 mini 1'; LANE_GPU3090_NAME='PC 3090 1'
-        LANE_A_JOB='com.jalfern.forge';   LANE_A_DEV=5173; LANE_A_LOG='last.log';         LANE_A_MODEL='local'; LANE_A_LOADED='always'; LANE_A_WITNESS='kick'; LANE_A_QASPILL=1; LANE_A_PAT='opencode run.*THE FORGE( on slot a)?\.'
-        LANE_B_JOB='com.jalfern.forge-b'; LANE_B_DEV=5178; LANE_B_LOG='last-forge-b.log'; LANE_B_MODEL='local'; LANE_B_LOADED='job';    LANE_B_WITNESS='kick'; LANE_B_PAT='opencode run.*THE FORGE on slot b\.'
-        LANE_C_JOB='com.jalfern.forge-c'; LANE_C_DEV=5181; LANE_C_LOG='last-forge-c.log'; LANE_C_MODEL='m5';    LANE_C_LOADED='job';    LANE_C_WITNESS='idle'; LANE_C_PAT='opencode run.*THE FORGE on slot c\.'
-        LANE_D_JOB='com.jalfern.forge-d'; LANE_D_DEV=5182; LANE_D_LOG='last-forge-d.log'; LANE_D_MODEL='m5';    LANE_D_LOADED='job';    LANE_D_WITNESS='idle'; LANE_D_PAT='opencode run.*THE FORGE on slot d\.'
-        LANE_E_JOB='com.jalfern.forge-e'; LANE_E_DEV=5183; LANE_E_LOG='last-forge-e.log'; LANE_E_MODEL='m5';    LANE_E_LOADED='job';    LANE_E_WITNESS='idle'; LANE_E_PAT='opencode run.*THE FORGE on slot e\.'
+        LANE_A_JOB='com.jalfern.forge';   LANE_A_DEV=5173; LANE_A_LOG='last.log';         LANE_A_STREAM='stream-builder.log'; LANE_A_MODEL='local'; LANE_A_LOADED='always'; LANE_A_WITNESS='kick'; LANE_A_QASPILL=1; LANE_A_PAT='opencode run.*THE FORGE( on slot a)?\.'
+        LANE_B_JOB='com.jalfern.forge-b'; LANE_B_DEV=5178; LANE_B_LOG='last-forge-b.log'; LANE_B_STREAM='stream-builderb.log'; LANE_B_MODEL='local'; LANE_B_LOADED='job';    LANE_B_WITNESS='kick'; LANE_B_PAT='opencode run.*THE FORGE on slot b\.'
+        LANE_C_JOB='com.jalfern.forge-c'; LANE_C_DEV=5181; LANE_C_LOG='last-forge-c.log'; LANE_C_STREAM='stream-builderc.log'; LANE_C_MODEL='m5';    LANE_C_LOADED='job';    LANE_C_WITNESS='idle'; LANE_C_PAT='opencode run.*THE FORGE on slot c\.'
+        LANE_D_JOB='com.jalfern.forge-d'; LANE_D_DEV=5182; LANE_D_LOG='last-forge-d.log'; LANE_D_STREAM='stream-builderd.log'; LANE_D_MODEL='m5';    LANE_D_LOADED='job';    LANE_D_WITNESS='idle'; LANE_D_PAT='opencode run.*THE FORGE on slot d\.'
+        LANE_E_JOB='com.jalfern.forge-e'; LANE_E_DEV=5183; LANE_E_LOG='last-forge-e.log'; LANE_E_STREAM='stream-buildere.log'; LANE_E_MODEL='m5';    LANE_E_LOADED='job';    LANE_E_WITNESS='idle'; LANE_E_PAT='opencode run.*THE FORGE on slot e\.'
         LOCAL_MODEL_URL='http://127.0.0.1:8000/v1'
         M5_MODEL_URL='http://100.65.45.116:8000/v1'
     fi
@@ -701,7 +711,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         fi
         if [[ "$(lane_get "$lid" WITNESS)" == idle ]]; then
             lane_driven "$(lane_get "$lid" DEV)" && idle=0
-            slot_live "$(lane_get "$lid" PAT)" "$LOG_DIR/$(lane_get "$lid" LOG)" && idle=0
+            slot_live "$(lane_get "$lid" PAT)" "$LOG_DIR/$(lane_get "$lid" LOG)" "$LOG_DIR/$(lane_get "$lid" STREAM)" && idle=0
         fi
         # pgrep is universal: every lane's freeness consults its session
         # pattern here ('kick'-witness lanes stop at this; 'idle'-witness
@@ -828,8 +838,9 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # the guards a/b always had (orphan witness #6163, holder-skip
         # #2797/#3072, 3-strike stall counter, key-death check #1614): the
         # old M5 loop kicked them past all of those.
-        local spat slog dev
+        local spat slog dev sstream
         spat=$(lane_get "$s" PAT); slog="$LOG_DIR/$(lane_get "$s" LOG)"; dev=$(lane_get "$s" DEV)
+        sstream="$LOG_DIR/$(lane_get "$s" STREAM)"
         # #2121: a session invisible to pgrep (serve-hosted) but driving this
         # slot's pinned port means the slot is NOT idle — kick another tick.
         # #6163: unless that session is provably DEAD — no pid + its log ends
@@ -847,8 +858,8 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # #3419: the port witness has an age cap and pgrep is blind to serve
         # hosts — ask the slot's OWN liveness (pid / fresh mutant stamp on its
         # worktree / recent session-log write) before spawning a second driver.
-        if slot_live "$spat" "$slog"; then
-            log "#$n: slot $s skip-kick — session live beyond pgrep/port (#3419)"
+        if slot_live "$spat" "$slog" "$sstream"; then
+            log "#$n: slot $s skip-kick — session live beyond pgrep/port (#3419, tap witness #7903)"
             ACTIONS+=("slot-alive:$s")
             return 0
         fi
@@ -1145,7 +1156,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             nd_job=$(lane_get "$nd_slot" JOB)
             # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
-            if slot_live "$(lane_get "$nd_slot" PAT)" "$LOG_DIR/$(lane_get "$nd_slot" LOG)"; then
+            if slot_live "$(lane_get "$nd_slot" PAT)" "$LOG_DIR/$(lane_get "$nd_slot" LOG)" "$LOG_DIR/$(lane_get "$nd_slot" STREAM)"; then
                 log "never-dry: slot $nd_slot skip-kick — session live (#3419)"
                 ACTIONS+=("slot-alive:$nd_slot")
                 continue

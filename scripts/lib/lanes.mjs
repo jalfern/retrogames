@@ -79,15 +79,20 @@ export const OWNER = 'jalfern'
 //           m5_free shape), 'kick' consults them at kick time (kick_lane).
 //   qaSpill slot a also hosts the QA spill session (#1258 era): a QA item
 //           running there holds the slot, exactly like a live session does.
+//   stream  the slot's TAP stream log (#7903): the KeepAlive tap mirrors
+//           every model token the slot's provider serves, so tap growth
+//           AFTER the launcher's `session exit=` line proves the lane's
+//           work outlived its session. Names match the tap plists exactly
+//           (lanecheck J9 pins the two together).
 export const BUILDER_LANES = [
-    { id: 'a', job: 'com.jalfern.forge', dev: 5173, log: 'last.log', model: 'local', loaded: 'always', witness: 'kick', qaSpill: true },
-    { id: 'b', job: 'com.jalfern.forge-b', dev: 5178, log: 'last-forge-b.log', model: 'local', loaded: 'job', witness: 'kick' },
-    { id: 'c', job: 'com.jalfern.forge-c', dev: 5181, log: 'last-forge-c.log', model: 'm5', loaded: 'job', witness: 'idle' },
-    { id: 'd', job: 'com.jalfern.forge-d', dev: 5182, log: 'last-forge-d.log', model: 'm5', loaded: 'job', witness: 'idle' },
+    { id: 'a', job: 'com.jalfern.forge', dev: 5173, log: 'last.log', stream: 'stream-builder.log', model: 'local', loaded: 'always', witness: 'kick', qaSpill: true },
+    { id: 'b', job: 'com.jalfern.forge-b', dev: 5178, log: 'last-forge-b.log', stream: 'stream-builderb.log', model: 'local', loaded: 'job', witness: 'kick' },
+    { id: 'c', job: 'com.jalfern.forge-c', dev: 5181, log: 'last-forge-c.log', stream: 'stream-builderc.log', model: 'm5', loaded: 'job', witness: 'idle' },
+    { id: 'd', job: 'com.jalfern.forge-d', dev: 5182, log: 'last-forge-d.log', stream: 'stream-builderd.log', model: 'm5', loaded: 'job', witness: 'idle' },
     // #7255: lane e — the third M5 Studio builder, on trial until 2027-01-08.
     // Removable without leftovers: delete this row, the two plists, the
     // forge.sh tap branch and the warden literals, and the factory forgets it.
-    { id: 'e', job: 'com.jalfern.forge-e', dev: 5183, log: 'last-forge-e.log', model: 'm5', loaded: 'job', witness: 'idle' },
+    { id: 'e', job: 'com.jalfern.forge-e', dev: 5183, log: 'last-forge-e.log', stream: 'stream-buildere.log', model: 'm5', loaded: 'job', witness: 'idle' },
 ]
 // Session identity lives in the prompt (forge.sh's SLOT_PAT). Slot a's
 // pattern also matches pre-#1258 prompts ("THE FORGE." with no slot word),

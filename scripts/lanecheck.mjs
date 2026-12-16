@@ -57,6 +57,14 @@
 // `return 2` to `return 0` — lanelivecheck C3a + F1 go red (the mislabel
 // that turned a dead resolver into hours of "live" lanes); drop the
 // never-dry `break` — F10 goes red (three sessions race one shared stage).
+// For #7903 three flips, all verified by hand: in scripts/lib/slotlive.mjs
+// drop the `sig.streamPastExit` conjunct from the tap witness — G14/G17b go
+// red (a cleanly finished session's own last gasp would HOLD the lane: every
+// resume taxed, #3419's law inverted); drop the `st <= streamCap` clause —
+// G15 goes red (a dead worker's frozen tap wedges the lane's kicks forever,
+// the #3419 shape the caps exist to bound); in scripts/warden.sh drop the
+// `--stream` argument from slot_live — G18 goes red (the table's STREAM
+// feeds nothing, the witness stays dark for every lane — #7903's shape).
 
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync, appendFileSync, existsSync } from 'node:fs'
@@ -66,7 +74,7 @@ import { fileURLToPath } from 'node:url'
 import { builderLadder, lanePlan } from './lib/lanes.mjs'
 import { LANE_NAMES } from './lib/laneNames.mjs'
 import { laneVerdict, zombieVerdict, deadEvidence } from './lib/lanebusy.mjs'
-import { slotVerdict, slotLive, DEFAULT_STAMP_CAP_MIN, DEFAULT_LOG_CAP_MIN } from './lib/slotlive.mjs'
+import { slotVerdict, slotLive, DEFAULT_STAMP_CAP_MIN, DEFAULT_LOG_CAP_MIN, DEFAULT_STREAM_CAP_MIN } from './lib/slotlive.mjs'
 import { parkPath, newestReport, readReport, parkReport } from './lib/statepark.mjs'
 import { flagshipStage, heldGames, qaIdleStage, weakestStage, parseGaps } from './lib/idle.mjs'
 import { slotsLine, throughputLine } from '../src/pages/floor.js'
@@ -1201,8 +1209,8 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
 // spawn site, G11 the collector's pgrep self-match filter.
 {
     const caps = { stampCapMin: 120, logCapMin: 45 }
-    ok(DEFAULT_STAMP_CAP_MIN === 120 && DEFAULT_LOG_CAP_MIN === 45,
-        'G0 the caps are the documented ones: a 30–60 min sweep stays inside, a crashed lane recovers in ≤45 min of silence')
+    ok(DEFAULT_STAMP_CAP_MIN === 120 && DEFAULT_LOG_CAP_MIN === 45 && DEFAULT_STREAM_CAP_MIN === 20,
+        'G0 the caps are the documented ones: a 30–60 min sweep stays inside, a crashed lane recovers in ≤45 min of silence, a post-exit tap hold expires in ≤20 min (#7903)')
     ok(slotVerdict({ pidAlive: true, stampAgeMin: null, logAgeMin: null }).why === 'pid',
         'G1 the slot\'s own pid outranks every other signal (planner→kick race close)')
     ok(slotVerdict({ pidAlive: false, stampAgeMin: 20, logAgeMin: 32, logExited: false }).why === 'mutant-sweep',
@@ -1218,7 +1226,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         'G6 a missing or empty signal set is QUIET — the witness holds back duplicates, never the factory')
     ok(warden.includes('origin/main:scripts/lib/slotlive.mjs') && warden.includes('[[ -s "$SLV" ]] || return 1'),
         'G7 warden materialises slotlive from origin/main (sleepwatch law) and fail-opens on a missing lib')
-    const aliveAt = warden.search(/session live beyond pgrep\/port \(#3419\)/)
+    const aliveAt = warden.search(/session live beyond pgrep\/port \(#3419/)
     const stallAt2 = warden.search(/add_label "\$n" stalled/)
     ok(aliveAt > -1 && stallAt2 > -1 && aliveAt < stallAt2,
         'G8 the liveness skip returns BEFORE the 3-kick stall rule — a quiet-but-live slot never stacks toward a false stalled')
@@ -1263,6 +1271,54 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
                 'G12d a just-written log/stamp (age rounds negative) still reads LIVE, not nonsense')
         } finally { rmSync(tmp, { recursive: true, force: true }) }
     }
+    // G13-G16 — #7903's verdict shapes: the lane's work OUTLIVED its launcher
+    // session (slot d exited 00:16:13Z, its worker posted a checkpoint at
+    // 00:22:50Z, the kick landed at 00:23:07Z past every dark witness and
+    // past the #7575 exit-tail override that short-circuited the comment
+    // record — a second driver spawned onto one claim, one worktree).
+    {
+        const scaps = { stampCapMin: 120, logCapMin: 45, streamCapMin: 20 }
+        ok(slotVerdict({ pidAlive: false, stampAgeMin: null, logAgeMin: 7, logExited: true,
+            streamAgeMin: 0.3, streamPastExit: true }, scaps).why === 'tap-stream',
+            'G13 the #7903 sighting: exit tail 7 min old, the tap written 18 s ago (AFTER the exit line) — the worker outlived the launcher, LIVE not idle')
+        ok(slotVerdict({ pidAlive: false, stampAgeMin: null, logAgeMin: 7, logExited: true,
+            streamAgeMin: 7, streamPastExit: false }, scaps).busy === false,
+            'G14 a cleanly finished session (tap last gasp AT OR BEFORE the exit line) pays no tax — #3419\'s law, G5 untouched')
+        ok(slotVerdict({ pidAlive: false, stampAgeMin: null, logAgeMin: 60, logExited: true,
+            streamAgeMin: 21, streamPastExit: true }, scaps).busy === false,
+            'G15 a dead worker\'s frozen tap expires past the cap — silence expires, the factory moves (#7903\'s self-termination)')
+        ok(slotVerdict({ pidAlive: false, stampAgeMin: null, logAgeMin: 60, logExited: true,
+            streamAgeMin: null, streamPastExit: false }, scaps).busy === false,
+            'G16 no tap file = no witness (fail-open): #7575\'s record-only leftover stays kickable')
+    }
+    // G17 collector end-to-end for the tap pairing (#7903): the exit tail and
+    // the tap's mtime decide streamPastExit TOGETHER in the collector — the
+    // pure verdict reads the pair, never re-derives it.
+    {
+        const tmp = mkdtempSync(join(tmpdir(), 'lanecheck-tap-'))
+        const log = join(tmp, 'session.log')
+        const tap = join(tmp, 'stream-builderd.log')
+        try {
+            const ago = (min) => new Date(Date.now() - min * 60000)
+            writeFileSync(log, 'work done\nsession exit=0\n')
+            utimesSync(log, ago(10), ago(10))
+            writeFileSync(tap, 'tokens\n')
+            utimesSync(tap, ago(8), ago(8))   // 2 min AFTER the exit line (> the 90 s margin)
+            ok(slotLive({ pat: 'lanecheck-never-matches-xyz', log, stream: tap }).why === 'tap-stream',
+                'G17a exit tail 10 min ago + tap written 2 min after it ⇒ LIVE tap-stream (the #7903 worker)')
+            utimesSync(tap, ago(12), ago(12))  // 2 min BEFORE the exit line
+            ok(slotLive({ pat: 'lanecheck-never-matches-xyz', log, stream: tap }).busy === false,
+                'G17b tap predating the exit line ⇒ QUIET (a finished session never blocks its own resume)')
+            ok(slotLive({ pat: 'lanecheck-never-matches-xyz', log }).busy === false,
+                'G17c no --stream arg ⇒ QUIET (fail-open; the QA loop keeps the 2-arg shape, G9)')
+        } finally { rmSync(tmp, { recursive: true, force: true }) }
+    }
+    // G18 the warden wiring (#7903): slot_live takes the tap log as $3 and
+    // all three builder call sites feed it the table's STREAM — the witness
+    // is dark for a lane whose tap path never reaches the lib.
+    ok(warden.includes('--stream "${3:-}"')
+        && (warden.match(/lane_get "\$(lid|s|nd_slot)" STREAM/g) || []).length >= 3,
+        'G18 slot_live passes the tap stream at the freeness loop, kick_lane and never-dry — the table feeds all three')
 }
 
 // ---- H. ORPHAN WITNESS (#6163) ----------------------------------------------
@@ -1449,16 +1505,17 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     {
         const rows = lib.match(/\{ id: '[a-e]'[^}]*\}/g) || []
         ok(rows.length === 5, `J2 the table carries exactly five builder lanes: got ${rows.length}`)
-        for (const [id, dev, job, logf] of [
-            ['a', '5173', 'com.jalfern.forge', 'last.log'],
-            ['b', '5178', 'com.jalfern.forge-b', 'last-forge-b.log'],
-            ['c', '5181', 'com.jalfern.forge-c', 'last-forge-c.log'],
-            ['d', '5182', 'com.jalfern.forge-d', 'last-forge-d.log'],
-            ['e', '5183', 'com.jalfern.forge-e', 'last-forge-e.log'],
+        for (const [id, dev, job, logf, streamf] of [
+            ['a', '5173', 'com.jalfern.forge', 'last.log', 'stream-builder.log'],
+            ['b', '5178', 'com.jalfern.forge-b', 'last-forge-b.log', 'stream-builderb.log'],
+            ['c', '5181', 'com.jalfern.forge-c', 'last-forge-c.log', 'stream-builderc.log'],
+            ['d', '5182', 'com.jalfern.forge-d', 'last-forge-d.log', 'stream-builderd.log'],
+            ['e', '5183', 'com.jalfern.forge-e', 'last-forge-e.log', 'stream-buildere.log'],
         ]) {
             const row = rows.find((r) => r.includes(`id: '${id}'`)) || ''
-            ok(row.includes(`dev: ${dev}`) && row.includes(`job: '${job}'`) && row.includes(`log: '${logf}'`),
-                `J2 lane ${id} row: dev ${dev}, job ${job}, log ${logf}`)
+            ok(row.includes(`dev: ${dev}`) && row.includes(`job: '${job}'`) && row.includes(`log: '${logf}'`)
+                && row.includes(`stream: '${streamf}'`),
+                `J2 lane ${id} row: dev ${dev}, job ${job}, log ${logf}, tap ${streamf} (#7903)`)
         }
     }
     // J3 — the bin renders the table eval-ready, and the render is valid zsh
@@ -1467,8 +1524,9 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         const out = execFileSync(process.execPath, [join(here, 'lanes.mjs'), '--lane-table'], { encoding: 'utf8' })
         ok(out.includes("LANE_IDS='a b c d e'") && out.includes('LANE_A_DEV=5173')
             && out.includes("LANE_D_MODEL='m5'") && out.includes('LANE_A_QASPILL=1')
+            && out.includes("LANE_D_STREAM='stream-builderd.log'")
             && !out.includes('LANE_B_QASPILL'),
-            'J3 lanes.mjs --lane-table renders the five lanes (a carries the QA spill; b–e do not)')
+            'J3 lanes.mjs --lane-table renders the five lanes (a carries the QA spill; b–e do not) + the #7903 tap logs')
         // zsh lives at different paths by platform (/bin/zsh on macOS,
         // /usr/bin/zsh on the ubuntu runners); probe the candidates and SKIP
         // the eval only where zsh is nowhere (plumbingcheck's #2278 pattern —
@@ -1529,6 +1587,25 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         ok(drifted.length === 0,
             drifted.length ? `J8 fail-open literals drifted from the table: ${drifted.join(', ')}`
                 : 'J8 the warden\'s pre-step-2 literals are byte-identical to the lane table render')
+    }
+    // J9 — #7903: every lane's tap stream log IS the file its tap plist
+    // writes (--out), so the witness can never read a path no tap writes —
+    // drift turns the witness dark, and a dark witness is #7903's shape.
+    {
+        const table = lib.match(/\{ id: '[a-e]'[^}]*\}/g) || []
+        for (const [id, plistFile] of [
+            ['a', 'com.jalfern.tap-builder.plist'],
+            ['b', 'com.jalfern.tap-builderb.plist'],
+            ['c', 'com.jalfern.tap-builderc.plist'],
+            ['d', 'com.jalfern.tap-builderd.plist'],
+            ['e', 'com.jalfern.tap-buildere.plist'],
+        ]) {
+            const row = table.find((r) => r.includes(`id: '${id}'`)) || ''
+            const stream = (row.match(/stream: '([^']+)'/) || [])[1] || ''
+            const t = read(plistFile)
+            ok(stream !== '' && t.includes(`<string>/tmp/forge/${stream}</string>`),
+                `J9 lane ${id}: the table's tap log ${stream || '(none)'} is what ${plistFile} writes`)
+        }
     }
 }
 
