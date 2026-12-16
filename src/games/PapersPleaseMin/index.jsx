@@ -437,7 +437,16 @@ const PapersPleaseMinGame = () => {
         }
 
         const drawFace = (c, f, x, y, s = 1) => {
-            const P = (v) => v * s
+            // #7750 CRISP PRINT — the photo prints at PHOTO.s (0.9) and the
+            // bulletin mugshot at ARC_MUG.s (0.44): every v*s below landed on
+            // a fractional coordinate, so the canvas antialiased each rect
+            // edge and the print read coarser than the s = 1 compared face it
+            // is checked against. Scales other than 1 now snap to the pixel
+            // grid; s = 1 returns the source value untouched, so the counter
+            // face and every scale-1 probe (portraitPix/castPix/crowdPix
+            // byte-identity) are unchanged by construction — the two
+            // portraits stay the same function, one ink language.
+            const P = (v) => (s === 1 ? v : Math.round(v * s))
             // #1943 MINIMUM INK — the thin COMPARED strokes (thin brow, glasses
             // bridge, shut-mouth bar) are 1.5-2.25px inside the photo at the old
             // 0.75 crop: antialiasing ate them at phone scale, and a compared
@@ -446,7 +455,7 @@ const PapersPleaseMinGame = () => {
             // value there is already >= 2), so the counter face and every
             // scale-1 probe (portraitPix/crowdPix/castPix byte-identity) are
             // untouched — doctrine: the two portraits stay the same function.
-            const PL = (v, m = 2) => Math.max(v * s, m)
+            const PL = (v, m = 2) => (s === 1 ? Math.max(v, m) : Math.max(Math.round(v * s), m))
             // #2080 MARKS AGE — the gen hands a step (0 first walk-up of the
             // week, 1 any return, see gen.js): a returning neighbour wears the
             // years — the scar gains its fourth stitch, the mole spreads, a
@@ -789,7 +798,10 @@ const PapersPleaseMinGame = () => {
             // the same way lifting a photo and leaning in crops the world.
             const sz = zoom ? PHOTO_ZOOM.s : PHOTO.s
             const oxz = zoom ? Math.round(PHOTO.w / 2 - 55 * sz) : PHOTO.ox
-            drawFace(ctx, pp.photo, x + PHOTO.x + oxz, y + PHOTO.y + PHOTO.oy, sz)
+            // #7750 the print's origin snaps to the pixel grid with its own
+            // geometry: a fractional anchor would drag every snapped rect back
+            // onto fractional device pixels and undo the crisp print.
+            drawFace(ctx, pp.photo, Math.round(x + PHOTO.x + oxz), Math.round(y + PHOTO.y + PHOTO.oy), sz)
             // #1976 aged print — the amber wash covers the whole print but not
             // the frame line (inset 1), so the photo reads as an old print IN a
             // fresh frame. Never inside drawFace: byte-identity of the two
@@ -1129,7 +1141,11 @@ const PapersPleaseMinGame = () => {
                     box(row.mug.x, row.mug.y, row.mug.w, row.mug.h, COL.paper, COL.paperLine)
                     ctx.save()
                     ctx.beginPath(); ctx.rect(row.mug.x, row.mug.y, row.mug.w, row.mug.h); ctx.clip()
-                    drawFace(ctx, row.w.face, row.mug.x + row.mug.w / 2 - 55 * ARC_MUG.s, row.mug.y + ARC_MUG.oy, ARC_MUG.s)
+                    // #7750 the print lands on whole pixels: the face anchor
+                    // snaps with the grid inside drawFace, so the mug frame's
+                    // own half-pixel centering rounds here instead of
+                    // dragging the whole print back onto fractional coords.
+                    drawFace(ctx, row.w.face, Math.round(row.mug.x + row.mug.w / 2 - 55 * ARC_MUG.s), row.mug.y + ARC_MUG.oy, ARC_MUG.s)
                     ctx.restore()
                     if (row.hl) {
                         ctx.strokeStyle = ARC_HL; ctx.lineWidth = 2

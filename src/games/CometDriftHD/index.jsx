@@ -1418,6 +1418,25 @@ export default function CometDriftHD() {
             // the drawn rect IS the contract rect (hudRects.mini), so the
             // pixels and __cometHDTest.hud() can never drift apart.
             const MR = hudRects.mini
+            // #7914 item 2: the proximity cue. The pack is the threat but the
+            // map only ever showed *where* rivals are, never how fast they are
+            // closing. The closest kart behind the player (positive sUnwrap
+            // gap — the sim's unwrapped arc length, monotonic per kart) within
+            // NEAR units heats a warm frame tint and a pulse ring on the player
+            // dot; the pulse quickens as the gap closes. Draw-only: no sim, no
+            // contract surface.
+            const NEAR = 150
+            let nearGap = -1
+            if (st.screen !== 'attract' && g.phase === 'race') {
+                for (let i = 0; i < g.karts.length; i++) {
+                    const k = g.karts[i]
+                    if (k.isPlayer) continue
+                    const d = P.sUnwrap - k.sUnwrap
+                    if (d > 0 && d < NEAR && (nearGap < 0 || d < nearGap)) nearGap = d
+                }
+            }
+            const nearHeat = nearGap < 0 ? 0 : 1 - nearGap / NEAR
+            const nearPulse = nearHeat > 0 ? 0.5 + 0.5 * Math.sin(g.tick * (0.12 + 0.18 * nearHeat)) : 0
             panel(MR.x, MR.y, MR.w, MR.h)
             hctx.strokeStyle = 'rgba(150,190,220,0.55)'; hctx.lineWidth = Math.max(1, u)
             const m0 = mapNow()
@@ -1428,11 +1447,26 @@ export default function CometDriftHD() {
                 if (i === 0) hctx.moveTo(px0, py0); else hctx.lineTo(px0, py0)
             }
             hctx.closePath(); hctx.stroke()
+            if (nearHeat > 0) {
+                // the frame warms with closeness — a thin rear band around the map
+                hctx.strokeStyle = `rgba(255,${Math.round(150 - 70 * nearHeat)},70,${(0.22 + 0.5 * nearHeat * nearPulse).toFixed(3)})`
+                hctx.lineWidth = Math.max(1.5, 2 * u)
+                hctx.strokeRect(MR.x - u, MR.y - u, MR.w + 2 * u, MR.h + 2 * u)
+            }
             for (let i = g.karts.length - 1; i >= 0; i--) {
                 const k = g.karts[i]
                 const [qx, qy] = m0(k.x, k.y)
                 hctx.fillStyle = k.isPlayer ? '#28d8f8' : `#${(LIVERY[k.color] || 0xcccccc).toString(16).padStart(6, '0')}`
                 const ds = Math.max(2, Math.round((k.isPlayer ? 4.5 : 3) * u))
+                if (k.isPlayer && nearHeat > 0) {
+                    // the player dot pulses while a rival closes from behind
+                    hctx.strokeStyle = `rgba(255,${Math.round(150 - 70 * nearHeat)},70,${(0.3 + 0.6 * nearHeat * nearPulse).toFixed(3)})`
+                    hctx.lineWidth = Math.max(1, u)
+                    hctx.beginPath()
+                    hctx.arc(Math.round(MR.x + qx * MR.w), Math.round(MR.y + qy * MR.h),
+                        ds / 2 + 1.5 * u + 2.5 * u * nearHeat * nearPulse, 0, Math.PI * 2)
+                    hctx.stroke()
+                }
                 hctx.beginPath()
                 hctx.arc(Math.round(MR.x + qx * MR.w), Math.round(MR.y + qy * MR.h), ds / 2, 0, Math.PI * 2)
                 hctx.fill()

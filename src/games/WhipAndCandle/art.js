@@ -1204,6 +1204,26 @@ function drawGlassdrop(g, d, tick) {
     drawHourglass(g, x, y - 4, tick)
 }
 
+// The banked cross of the knight's drop: the same bob the hourglass rides,
+// under the same faint catch-light — steel, not glass (#7904 stage 2).
+function drawCrossdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = ORB
+        g.fillRect(x - 7, y - 12, 14, 18)
+        g.globalAlpha = 1
+    }
+    g.fillStyle = IRON_D                      // the shadow ring behind the steel
+    g.fillRect(x - 2, y - 9, 4, 14)
+    g.fillStyle = AXE_W                       // the cross itself
+    g.fillRect(x - 1, y - 8, 2, 12)
+    g.fillRect(x - 4, y - 5, 8, 2)
+    g.fillStyle = '#fff'
+    g.fillRect(x - 1, y - 8, 1, 2)            // the catch-light on the shaft
+}
+
 // ── the clock room (slice 7) ────────────────────────────────────────────────
 // The pendulum: the room's one moving piece of scenery — deterministic like
 // everything here (a sine of the tick, no rng), sand-gold under the frozen
@@ -1348,6 +1368,29 @@ function drawDaggers(g, gs) {
     }
 }
 
+// The hurled cross: the same steel cross turning as it flies, the whiff of
+// speed trailing behind it — one heart bought this throw too (#7904 stage 2).
+function drawCrosses(g, gs) {
+    for (const c of gs.crosses) {
+        const x = Math.round(c.x)
+        const y = Math.round(c.y)
+        g.globalAlpha = 0.35
+        g.fillStyle = AXE_W
+        if (c.vx >= 0) g.fillRect(x - 9, y - 1, 5, 2)
+        else g.fillRect(x + 5, y - 1, 5, 2)
+        g.globalAlpha = 1
+        g.save()
+        g.translate(x, y)
+        g.rotate(c.t * 0.25)
+        g.fillStyle = AXE_W
+        g.fillRect(-1, -5, 2, 10)
+        g.fillRect(-4, -3, 8, 2)
+        g.fillStyle = '#fff'
+        g.fillRect(-1, -5, 1, 2)
+        g.restore()
+    }
+}
+
 // ── the world frame ────────────────────────────────────────────────────────
 export function paintWorld(ctx, gs, tick) {
     const room2 = gs.room === 2
@@ -1385,8 +1428,10 @@ export function paintWorld(ctx, gs, tick) {
     }
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
     if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
+    if (gs.crossdrop) drawCrossdrop(ctx, gs.crossdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
+    drawCrosses(ctx, gs)
     drawKeeper(ctx, gs.player, tick)
 
     // the slowed hall: a pale wash over everything while the glass runs —
@@ -1447,6 +1492,16 @@ function orbPip(g, x, y, on) {
     if (on) { g.fillStyle = '#f8f8f8'; g.fillRect(x + 1, y + 1, 1, 1) }
 }
 
+function crossPip(g, x, y, on) {
+    // the blessed cross: a Latin cross in the dagger's own steel — thrown,
+    // turned at the wall, come home. A catch-light on the top of the shaft so
+    // it reads on stone.
+    g.fillStyle = on ? ORB : '#3a3a46'
+    g.fillRect(x + 2, y, 1, 7)        // the shaft
+    g.fillRect(x, y + 2, 5, 1)        // the arm
+    if (on) { g.fillStyle = '#f8f8f8'; g.fillRect(x + 2, y, 1, 1) }
+}
+
 export function paintHud(ctx, gs, topScore, payT = 0) {
     // score strip — one row of text, pips beneath, all inside y<=17
     text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
@@ -1488,6 +1543,13 @@ export function paintHud(ctx, gs, topScore, payT = 0) {
     if (gs.orb > 0) {
         orbPip(ctx, 92, 11, true)
         text5(ctx, 'X' + gs.orb, 100, 11, ORB, 1)
+    }
+    // the banked cross — the knight's payout. Its count rides a sub-row under
+    // the pip (y=19, the one thing outside the y<=17 strip): the strip's own
+    // width is spent by the room names, so the cross count goes beneath.
+    if (gs.cross > 0) {
+        crossPip(ctx, 112, 11, true)
+        text5(ctx, 'X' + gs.cross, 112, 19, ORB, 1)
     }
     // the room's foe's stance, once it is awake
     if (gs.room === 2) {

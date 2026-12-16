@@ -95,6 +95,26 @@ if [[ "$SLOT" == a ]] && ! pgrep -f "opencode run.*THE FORGE" >/dev/null; then
     pkill -u "$(id -u)" -f "user-data-dir=/tmp/forge/[^/]*-profile" 2>/dev/null || true
 fi
 
+# #7930: a session that died can orphan its vite on the slot's OWN named port
+# — the warden's port witness reads a reparented listener (no opencode in its
+# chain) FREE and kicks, but nothing reaps it, and this session's
+# --strictPort bind dies (9 h on slot d's 5182: two sessions fell back to
+# 5184). Reap at launch — after the "session already running" guard above,
+# so this slot's own live session can never be reaped — a PPID-1,
+# opencode-free, >2 h node listener on OUR port is provably dead. Kill by
+# port (portreap -> devstop — never a pattern kill). Merge = install: the
+# reaper and its devstop ride origin/main, not the lagging tree; fail-open
+# (a missing or HOLDing reaper never blocks a launch — the #7524 shape).
+REAPER="$LOG_DIR/portreap.sh"
+git -C "$REPO" show origin/main:scripts/portreap.sh > "$REAPER" 2>/dev/null \
+    || cp "$REPO/scripts/portreap.sh" "$REAPER" 2>/dev/null || true
+git -C "$REPO" show origin/main:scripts/devstop.sh > "$LOG_DIR/devstop.sh" 2>/dev/null \
+    || cp "$REPO/scripts/devstop.sh" "$LOG_DIR/devstop.sh" 2>/dev/null || true
+if [[ -s "$REAPER" ]]; then
+    zsh "$REAPER" "$DEV" >> "$LOG" 2>&1 \
+        || echo "$(date): portreap: :$DEV not reaped (HOLD or error) — the session falls back as before (#7930)" >> "$LOG"
+fi
+
 # #1622: session-start screenshot smoke — launch, shoot a blank page, close (~1 s).
 # Its verdict rides the warden's pulse as `shots=ok(mode)` / `shots=broken(reason)`
 # so "Chrome is dead on this box" is said once, out loud, instead of every PR

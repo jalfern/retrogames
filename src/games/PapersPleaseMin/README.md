@@ -96,6 +96,19 @@ pure atmosphere until this stage made it load-bearing:
   `s*68 >= 54`) plus a live gate (photo brow ink: 34 thin vs 74 thick dark-
   family px on bare faces — exact hex would lie about AA-scaled ink, count
   the family) hold the gain against the next quiet shrink.
+- **#7750 CRISP PRINT** — the passport face is print-crisp, not a smear:
+  `drawFace` is authored on a 72-unit canvas drawn at scale `s`, and the
+  paper prints at `s = 0.9` (passport) / `0.44` (mugshot), so every rect
+  landed on fractional device pixels and the browser antialiased each into
+  its neighbor. When `s !== 1`, `drawFace` rounds every rect through one
+  scale-point helper and both scaled callers round the anchor they pass in
+  (a fractional origin would drag the snapped rects back onto fractional
+  pixels). `s === 1` returns source values untouched — the desk portrait,
+  the crowd, the cast photo and the `portraitPix`/`castPix`/`crowdPix`
+  byte-identity probes are unchanged by construction. Doctrine holds: same
+  `drawFace` as the counter face, same rules, same tints — the day's amber
+  wash stays a booth-side pass over the finished card, never inside
+  `drawFace`.
 - The rule rides `DAY_RULES` from **day 1**, not a late wake: the
   +1-rule-per-day growth law has no free slot after day 1 (day 6 owns
   IDREQ, day 7 CURFEW), and unlike the paper laws the photo check needs
