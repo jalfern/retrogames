@@ -35,7 +35,7 @@
 // work from the squad by construction — and both displays (forge status, the
 // warden pulse) carry it. The trigger's own proofs ride section 13.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -508,6 +508,28 @@ ok(csOut(r).includes('standing down'), 'criticseat: a lane that is not the seat 
 // the file it writes (a rotted wire fails CI here, not in prod — section 10's law).
 ok(warden.includes('criticseat-run.mjs') && warden.includes('--squad "$sq_game"') && warden.includes('critic-kicked'),
     'the warden runs criticseat per squad and suppresses the double-kick (#7941 item 2)');
+// #7957: the warden materialises criticseat into $LOG_DIR (a /tmp path), where
+// the script's default squads dir resolves next to the COPY, not the repo — so
+// the call site must name the repo's scripts/squads or the trigger finds no
+// squads and never fires. The fixtures above pass --squads by hand, so only a
+// call-site assertion catches its removal; the mimic below proves the shape.
+const csCallAt = warden.indexOf('CS_OUT=$(node "$CSJS"');
+const csCall = csCallAt >= 0 ? warden.slice(csCallAt, warden.indexOf('|| true)', csCallAt)) : '';
+ok(csCall.includes('--squads "$REPO/scripts/squads"'),
+    'the warden call site names the repo squads dir (--squads "$REPO/scripts/squads", #7957)');
+const csMimic = join(csDir, 'warden-mimic');
+mkdirSync(join(csMimic, 'lib'), { recursive: true });
+copyFileSync(join(ROOT, 'scripts', 'criticseat.mjs'), join(csMimic, 'criticseat-run.mjs'));
+// the warden's materialisation closure: squads.mjs imports laneNames.mjs
+copyFileSync(join(ROOT, 'scripts', 'lib', 'squads.mjs'), join(csMimic, 'lib', 'squads.mjs'));
+copyFileSync(join(ROOT, 'scripts', 'lib', 'laneNames.mjs'), join(csMimic, 'lib', 'laneNames.mjs'));
+csFresh();
+r = spawnSync(process.execPath,
+    [join(csMimic, 'criticseat-run.mjs'), '--squad', 'grind-city', '--lane', 'e', '--job', 'com.jalfern.forge-e',
+        '--pat', 'opencode run.*THE FORGE on slot e\\.', '--squads', realDir, '--dir', csState, '--dry'],
+    { encoding: 'utf8', env: { ...process.env, GH: ghBin, LAUNCHCTL: lcBin, PGREP: pgBin } });
+ok(csOut(r).includes('DRY-LABEL pr #100') && !csOut(r).includes('no squad'),
+    'criticseat from a foreign dir with --squads finds the real squad and triggers (#7957)');
 const forgeShSrc = readFileSync(join(ROOT, 'scripts', 'forge.sh'), 'utf8');
 ok(forgeShSrc.includes('critic-$SLOT') && forgeShSrc.includes('CRITIC SEAT hat'),
     'forge.sh consumes critic-<slot> as a CRITIC-SEAT prompt (#7941 item 3)');
