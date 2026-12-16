@@ -560,10 +560,12 @@ const runBot = (seed, max = 20000) => {
     for (let i = 0; i < 30; i++) {
         step(gs2, {})
         gs2.events.length = 0
-        const left = gs2.enemies.filter((e) => e.kind === 'turret')
+        // #8024: the colony's wall guns ride leg 1's field from tick 0 — the
+        // law counts the raked turrets, not the wound's fixtures
+        const left = gs2.enemies.filter((e) => e.kind === 'turret' && !e.wall)
         if (left.length <= 1) sawTwo = true
     }
-    r.check('the lance pierces — one beam rakes a line of turrets', sawTwo, `turrets left ${gs2.enemies.filter((e) => e.kind === 'turret').length}`)
+    r.check('the lance pierces — one beam rakes a line of turrets', sawTwo, `turrets left ${gs2.enemies.filter((e) => e.kind === 'turret' && !e.wall).length}`)
 }
 
 { // wave charge: nothing loose before the minimum hold; tiers by charge
@@ -613,7 +615,9 @@ const runBot = (seed, max = 20000) => {
     const s0 = gs.score
     step(gs, {}) // the release: the gold round looses 4 px behind the fighter
     for (let i = 0; i < 10 && gs.enemies.length; i++) { step(gs, {}); gs.events.length = 0 }
-    r.check('#7372 a charged round pays a two-hp fighter in one bite', gs.enemies.length === 0 && gs.score >= s0 + 100, `enemies=${gs.enemies.length} score +${gs.score - s0}`)
+    // #8024: the colony refills leg 1's field from tick 0 — the law reads its
+    // own fighter (id 2), not the field's total
+    r.check('#7372 a charged round pays a two-hp fighter in one bite', !gs.enemies.some((e) => e.id === 2) && gs.score >= s0 + 100, `enemies=${gs.enemies.length} score +${gs.score - s0}`)
     // …and it bites for exactly two: a three-hp fighter lives at one
     const gs2 = makeGame(73)
     gs2.enemies.length = 0
@@ -621,7 +625,9 @@ const runBot = (seed, max = 20000) => {
     gs2.enemies.push({ id: 2, kind: 'larva', x: gs2.ship.x + 16, y: gs2.ship.y - 1, baseY: gs2.ship.y - 1, sine: 0, dive: false, state: 'sine', stateT: 0, vx: 0, vy: 0, hp: 3, anim: 0, inv: 0 })
     step(gs2, {})
     for (let i = 0; i < 10 && gs2.enemies.length; i++) { step(gs2, {}); gs2.events.length = 0 }
-    r.check('#7372 the bite is two, not three — the three-hp fighter lives at one', gs2.enemies.length === 1 && gs2.enemies[0].hp === 1, `hp=${gs2.enemies[0]?.hp ?? 'dead'}`)
+    // #8024: read the law's own fighter (id 2) — the colony fills the rest
+    const f2 = gs2.enemies.find((e) => e.id === 2)
+    r.check('#7372 the bite is two, not three — the three-hp fighter lives at one', !!f2 && f2.hp === 1, `hp=${f2?.hp ?? 'dead'}`)
 }
 
 { // #7372 the charge never leaks across an arm change (the hold is still up —
@@ -1897,7 +1903,7 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     const sc4 = g4.score
     step(g4, pad0)
     r.check('#2925 a drone pays for its kill with its life — soft body dies, orb spends, one bite',
-        g4.enemies.length === 1 && g4.enemies[0].id === 901 && g4.ship.opts === null &&
+        !g4.enemies.some((e) => e.id === 900) && g4.enemies.some((e) => e.id === 901) && g4.ship.opts === null && // #8024: the colony rides the field — read the law's own larvae, not the total
         g4.events.includes('ram') && g4.events.includes('boom') && g4.events.includes('optspent') && g4.score - sc4 === 100,
         `enemies ${g4.enemies.map((e) => e.id).join(',')} opts=${g4.ship === null ? 'x' : g4.ship.opts} drew ${g4.score - sc4}`)
     // the second larva lives because the first kill SPENT the drone
@@ -1973,7 +1979,7 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     g11.bullets.length = 0; g11.missiles.length = 0; g11.ship.inv = 999; g11.wing.inv = 999
     step(g11, pad0, pad0)
     r.check('#2925 the wing drone kills and spends too — woptspent, per-hull armour',
-        g11.enemies.length === 0 && g11.wing.opts === null && g11.events.includes('woptspent'),
+        !g11.enemies.some((e) => e.id === 903) && g11.wing.opts === null && g11.events.includes('woptspent'), // #8024: the colony rides the field — read the law's own larva
         `enemies ${g11.enemies.length} opts=${g11.wing.opts === null ? 'bare' : 'holds'}`)
 
     // sim truth + determinism: the fly bit moves the hash, and streams that
@@ -2652,6 +2658,10 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
 { // the band is honest: a wide escape is not a graze, and a hit is never one
     const wide = makeGame(2)
     wide.enemies.length = 0; wide.bullets.length = 0; wide.missiles.length = 0; wide.schedule.length = 0
+    // #8024: the colony (leg 1's walls) would ceiling the climbing ship — any
+    // climb eventually meets a band. The band's law reads the duelist, not the
+    // leg; leg 2 keeps the field the scenario asked for: empty.
+    wide.leg = 2
     wide.ship.y = 120
     wide.enemies.push({ id: 952, kind: 'duelist', x: wide.ship.x + 110, y: 120, baseY: 120, hp: DUEL.hp, t: DUEL.commitAt - 1, cd: 999999, vx: 0, vy: 0, state: 'hunt', stateT: 0, inv: 0, anim: 0 })
     const w0 = wide.score
