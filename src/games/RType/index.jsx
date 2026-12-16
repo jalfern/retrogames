@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, FINALE } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -133,6 +133,15 @@ export default function RType() {
             deflect: () => audioController.playTone(210, 0.03, 'square', 0.06),
             // #2831: a hunter popped by the orbit bursts as a cyan ring at the bit
             hunterring: () => { audioController.playSweep(980, 240, 0.14, 'square', 0.09); audioController.playNoise(0.05, 0.06) },
+            // #7981 the ring speaks: arrival is a rising call; its orbs answer on
+            // the staggered clock; a popped orb chirps; the armoured heart clanks
+            // and the charge arms bite; the fall out-stays the pop like a heart.
+            gondwarn: () => { audioController.playSweep(140, 420, 0.35, 'square', 0.09); audioController.playTone(210, 0.2, 'triangle', 0.07, 0.1) },
+            gondfire: () => audioController.playSweep(560, 320, 0.05, 'square', 0.05),
+            gondpop: () => { audioController.playNoise(0.06, 0.09); audioController.playSweep(760, 200, 0.09, 'square', 0.07) },
+            gondclank: () => { audioController.playSweep(240, 90, 0.08, 'square', 0.1); audioController.playNoise(0.03, 0.04) },
+            gondhit: () => { audioController.playSweep(330, 150, 0.12, 'sawtooth', 0.09) },
+            gondkill: () => { audioController.playNoise(0.3, 0.15); audioController.playSweep(190, 42, 0.45, 'sawtooth', 0.12); shake = Math.max(shake, 3) },
             bitslost: () => audioController.playSweep(500, 120, 0.25, 'triangle', 0.09),
             leg2: () => { audioController.playTone(392, 0.12, 'square', 0.1); audioController.playTone(523, 0.14, 'square', 0.1, 0.1) },
             p2arrive: () => { audioController.playSweep(70, 110, 0.7, 'sawtooth', 0.14); audioController.playTone(140, 0.6, 'triangle', 0.07) },
@@ -361,6 +370,7 @@ export default function RType() {
                 else if (e.kind === 'bitpod') drawBitPod(ctx, e, gs.camX)
                 else if (e.kind === 'duelist') drawDuelist(ctx, e, gs.camX) // #2934
                 else if (e.kind === 'sting') drawSting(ctx, e, gs.camX) // #2937
+                else if (e.kind === 'gond') drawGond(ctx, e, gs.camX) // #7981 the ring
             }
             for (const c of gs.caps) drawCap(ctx, c, gs.camX)
             for (const b of gs.bullets) drawBullet(ctx, b, gs.camX)

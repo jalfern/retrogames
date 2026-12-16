@@ -19,7 +19,7 @@
 import { writeFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, gondOrbList } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -2796,6 +2796,128 @@ const hudClearRow = (src) => {
         `mode=${below.mode} loop=${below.loop} leg=${below.leg} finale=${!!below.finale}`)
 }
 
+// #7981 Gondran — the cabinet's Stage-1 mid-setpiece: the ring on its authored
+// leg-1 spot, the turning circle, the staggered answer, the armoured heart and
+// the cascade. Every law reads the live sim, zero rng by construction.
+{
+    const ringAt = (seed = 3) => {
+        const gs = makeGame(seed)
+        gs.ship.inv = 999999
+        spawnGondran(gs, 112)
+        return { gs, e: gs.enemies[gs.enemies.length - 1] }
+    }
+    const shotAt = (gs, x, y, kind, size = 0) => {
+        gs.shots.push({ id: gs.nextId++, x, y, kind, size, pierce: kind !== 'v', hit: [], vy: 0 })
+    }
+
+    r.check('#7981 the ring rides the authored leg-1 spot with its circle whole',
+        WAVES.some((w) => w.gond && w.gond.y === 112) && (() => {
+            const { e } = ringAt()
+            return e.orbs.length === GOND.n && e.orbs.every((o) => o.hp === GOND.orbHp) && e.hp === GOND.coreHp && e.y === 112 && e.dyingT === 0
+        })(), 'the schedule or the circle moved')
+
+    r.check('#7981 the circle turns on pure tick arithmetic — same seed, same stream', (() => {
+        const a = ringAt(5), b = ringAt(5)
+        step(a.gs, autopilot(a.gs))
+        step(b.gs, autopilot(b.gs))
+        const oa = gondOrbList(a.e)[0], ob = gondOrbList(b.e)[0]
+        return Math.abs(a.e.ang - GOND.spin) < 1e-9 && Math.abs(oa.x - ob.x) < 1e-9 && Math.abs(oa.y - ob.y) < 1e-9
+    })(), 'the ring did not turn, or turned off-stream')
+
+    r.check('#7981 one orb answers per staggered clock, from a live orb in order', (() => {
+        const { gs, e } = ringAt(7)
+        e.x = gs.camX + 200 // on-screen AND inside the guard's half — the ring fires at the approaching pilot
+        e.fireT = 1
+        gs.bullets.length = 0
+        step(gs, autopilot(gs))
+        const fromRing = gs.bullets.filter((b) => gondOrbList(e).some((g) => Math.abs(g.x - b.x) < 4 && Math.abs(g.y - b.y) < 4))
+        return fromRing.length >= 1 && gs.events.includes('gondfire')
+    })(), 'the circle stayed silent')
+
+    r.check('#7981 the stream pops the orbs one by one', (() => {
+        const { gs, e } = ringAt(9)
+        e.x = gs.camX + 120 // on-screen: the spawn edge sits past the shot despawn line
+        const g0 = gondOrbList(e)[0]
+        shotAt(gs, g0.x, g0.y, 'v')
+        step(gs, autopilot(gs))
+        return e.orbs[0].hp === 0 && gs.events.includes('gondpop') && gs.score >= 100
+    })(), 'a vulcan round passed through an orb')
+
+    r.check('#7981 the vulcan clanks the armoured heart while the circle turns', (() => {
+        const { gs, e } = ringAt(11)
+        e.x = gs.camX + 120
+        shotAt(gs, e.x, e.y, 'v')
+        step(gs, autopilot(gs))
+        return e.hp === GOND.coreHp && gs.events.includes('gondclank')
+    })(), 'the stream opened the heart without the ring falling')
+
+    r.check('#7981 the charge arms bite the heart even while the ring turns', (() => {
+        const { gs, e } = ringAt(13)
+        e.x = gs.camX + 120
+        shotAt(gs, e.x, e.y, 'l', 2)
+        step(gs, autopilot(gs))
+        const lance = e.hp
+        const c = ringAt(13)
+        c.e.x = c.gs.camX + 120
+        shotAt(c.gs, c.e.x, c.e.y, 'w', 2)
+        step(c.gs, autopilot(c.gs))
+        return lance === GOND.coreHp - 3 && c.e.hp === GOND.coreHp - 2 && c.gs.events.includes('gondhit')
+    })(), 'the lance and the crescent did not bite the heart')
+
+    r.check('#7981 the ring falls open and the cascade takes the heart off the field', (() => {
+        const { gs, e } = ringAt(15)
+        e.x = gs.camX + 120
+        for (const o of e.orbs) o.hp = 0
+        shotAt(gs, e.x, e.y, 'v')
+        step(gs, autopilot(gs))
+        const hurt = e.hp === GOND.coreHp - 1 && gs.events.includes('gondhit')
+        e.hp = 1
+        shotAt(gs, e.x, e.y, 'v')
+        step(gs, autopilot(gs))
+        const killed = e.hp === 0 && e.dyingT === GOND.die && gs.events.includes('gondkill')
+        for (let i = 0; i < GOND.die + 2; i++) step(gs, autopilot(gs))
+        return hurt && killed && !gs.enemies.some((x) => x.kind === 'gond')
+    })(), 'the open heart refused the stream, or the cascade left the ring aboard')
+
+    r.check('#7981 the circle is a wall of bodies — a live orb grinds the hull', (() => {
+        const { gs, e } = ringAt(17)
+        gs.ship.inv = 0
+        const g0 = gondOrbList(e)[0]
+        gs.ship.x = g0.x
+        gs.ship.y = g0.y
+        const lives = gs.lives
+        step(gs, autopilot(gs))
+        return gs.lives < lives || gs.ship.dead
+    })(), 'the hull flew through the orb untouched')
+
+    r.check('#7981 the ring is sim truth — the hash rides the circle', (() => {
+        const a = ringAt(19)
+        step(a.gs, autopilot(a.gs))
+        const h0 = stateHash(a.gs)
+        a.e.orbs[0].hp = 0
+        return stateHash(a.gs) !== h0
+    })(), 'popping an orb left the hash untouched')
+
+    r.check('#7981 the cascade is the curtain — the stream flies through the falling ring', (() => {
+        const { gs, e } = ringAt(21)
+        e.x = gs.camX + 120
+        for (const o of e.orbs) o.hp = 0
+        e.hp = 1 // one round off the open heart ends the ring
+        shotAt(gs, e.x, e.y, 'v')
+        step(gs, autopilot(gs))
+        const killed = e.hp === 0 && gs.events.includes('gondkill')
+        const scoreAtKill = gs.score
+        let kills = 0
+        for (let i = 0; i < GOND.die; i++) {
+            shotAt(gs, e.x, e.y, 'v') // the stream keeps flying at the wreck
+            step(gs, autopilot(gs))
+            kills += gs.events.filter((ev) => ev === 'gondkill').length
+            gs.events.length = 0
+        }
+        return killed && kills === 0 && gs.score === scoreAtKill && !gs.enemies.some((x) => x.kind === 'gond')
+    })(), 'the falling ring answered the stream — the cascade can be farmed')
+}
+
 // ----------------------------------------------------------------- mutant ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
@@ -3522,6 +3644,40 @@ if (MUTANT) {
                 mod.continueRun(gs)
                 return gs.p1 || gs.p2 || gs.dobk
                     ? "HARM NAMED: the reopened leg carries the dead fortress back onto the field — the pilot starts the leg against a boss the run already killed, and the camera lock rides a corpse"
+                    : null
+            },
+        },
+        {
+            name: 'core-soft', // #7981: the stream opens the heart without the ring
+            anchor: "                    if (q.kind === 'v' && ring) { gs.events.push('gondclank'); dead = true; break }",
+            plant: "                    if (false) { gs.events.push('gondclank'); dead = true; break } // MUTANT(core-soft): the clank never answers",
+            harm: async (mod) => {
+                const gs = mod.makeGame(11)
+                gs.ship.inv = 999999
+                mod.spawnGondran(gs, 112)
+                const e = gs.enemies[gs.enemies.length - 1]
+                e.x = gs.camX + 120 // on-screen: the spawn edge sits past the shot despawn line
+                gs.shots.push({ id: gs.nextId++, x: e.x, y: e.y, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                mod.step(gs, mod.autopilot(gs))
+                return e.hp < mod.GOND.coreHp
+                    ? 'HARM NAMED: the vulcan stream opened the heart while the circle still turned — the ring stopped being the answer and the cabinet\'s mid-setpiece a speed bump'
+                    : null
+            },
+        },
+        {
+            name: 'ring-still', // #7981: the circle freezes — the turning gap never moves
+            anchor: "            e.ang += GOND.spin\n",
+            plant: "            e.ang += 0 /* MUTANT(ring-still): the circle freezes */\n",
+            harm: async (mod) => {
+                const gs = mod.makeGame(5)
+                gs.ship.inv = 999999
+                mod.spawnGondran(gs, 112)
+                const e = gs.enemies[gs.enemies.length - 1]
+                e.x = gs.camX + 120
+                const y0 = mod.gondOrbList(e)[0].y
+                for (let i = 0; i < 6; i++) mod.step(gs, mod.autopilot(gs))
+                return Math.abs(mod.gondOrbList(e)[0].y - y0) < 1e-9
+                    ? 'HARM NAMED: the circle froze — the turning gap the pilot reads stopped turning, and the ring became a static wall of orbs'
                     : null
             },
         },

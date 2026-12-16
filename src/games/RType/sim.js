@@ -190,6 +190,49 @@ export const STING = {
     score: 200,      // turret money: the answer costs less than the ferry
 }
 
+// #7981 Gondran — the cabinet's Stage-1 mid-setpiece: a circle of orbs rotating
+// round a master core, each orb answering with a round on a staggered clock.
+// The ring blocks the passage the way the colony corridor does; the orbs are
+// soft (the vulcan stream pops them one by one) and the core behind them is
+// armoured to the vulcan — the cabinet's answer is the charge arm — until the
+// ring falls and the core stands open. Zero rng by construction: the rotation
+// is tick arithmetic (e.ang), the fire order walks the live orbs in index
+// order, every hit is a circle test on live positions.
+export const GOND = {
+    n: 6,             // orbs on the circle
+    r: 34,            // orbit radius
+    spin: 0.05,       // rad/tick of the rotation
+    orbR: 6,          // orb body radius (hit + contact)
+    coreR: 9,         // master core radius (hit + contact)
+    orbHp: 1,         // soft: the stream pops them one by one
+    coreHp: 4,        // the heart behind the ring
+    fireCd: 48,       // staggered clock: one orb answers per this many ticks
+    die: 46,          // the cascade before the ring leaves the field
+    score: 2000,      // the mid-setpiece pays like a heart, not like a larva
+}
+
+// The live circle, in index order — draw, collision, contact and both brains
+// all read the same positions, the discipline the bits set (#2919's px/py).
+export function gondOrbList(e) {
+    const out = []
+    for (let i = 0; i < e.orbs.length; i++) {
+        const a = e.ang + (i * Math.PI * 2) / e.orbs.length
+        out.push({ o: e.orbs[i], x: e.x + Math.cos(a) * GOND.r, y: e.y + Math.sin(a) * GOND.r })
+    }
+    return out
+}
+
+export function spawnGondran(gs, y) {
+    gs.enemies.push({
+        id: gs.nextId++, kind: 'gond',
+        x: gs.camX + W + 26, y,
+        ang: 0, t: 0, fireT: GOND.fireCd, fireIdx: 0,
+        hp: GOND.coreHp, dyingT: 0,
+        orbs: Array.from({ length: GOND.n }, () => ({ hp: GOND.orbHp, flash: 0 })),
+    })
+    gs.events.push('gondwarn')
+}
+
 // stage script: camX triggers -> delayed spawns (queue keeps spacing seeded-free:
 // the schedule is authored, only enemy jitter draws rng).
 export const WAVES = [
@@ -213,6 +256,9 @@ export const WAVES = [
     { at: 340, dcap: { y: 110 } },
     { at: 380, caps: 1 },
     { at: 430, pod: { y: 64, missiles: 3 } },
+    // #7981 the ring rides mid-leg, after the first special pod and before the
+    // second slab: the cabinet's Stage-1 mid-setpiece. Authored y, zero rng.
+    { at: 460, gond: { y: 112 } },
     // #2919 the O pod rides the slab lip at 92 — the pilot has to skirt the
     // armour to claim the shield-guns (authored y, zero rng)
     { at: 500, seg: { y0: 118, y1: FIELD_BOT, len: 150, turret: 118 }, ocap: { y: 92 } },
@@ -1268,6 +1314,7 @@ function runWorld(gs, pad, frozen, pad2) {
             if (wv.pod) spawnPod(gs, wv.pod.y, wv.pod.missiles)
             if (wv.bpod) spawnBitPod(gs, wv.bpod.y, wv.bpod.n)
             if (wv.dlc) spawnDuelist(gs, wv.dlc.y) // #2934
+            if (wv.gond) spawnGondran(gs, wv.gond.y) // #7981 the ring
             if (wv.spawn) {
                 for (const it of wv.spawn) gs.pending.push({ t: gs.tick + it.d, kind: it.kind, y: it.y, dive: it.dive })
             }
@@ -1612,6 +1659,41 @@ function runWorld(gs, pad, frozen, pad2) {
             e.x += e.vx; e.y += e.vy
             if (e.x < gs.camX - 24 || e.x > gs.camX + W + 30) { gs.enemies.splice(i, 1); continue }
             if (e.y < FIELD_TOP - 12 || e.y > FIELD_BOT + 12) { gs.enemies.splice(i, 1); continue }
+        } else if (e.kind === 'gond') {
+            // #7981 the ring: the circle turns on pure tick arithmetic, one orb
+            // answers per staggered clock, and the cascade is the curtain. The
+            // ring is world-fixed — it enters with the scroll and leaves behind
+            // it like the slabs do.
+            if (e.dyingT > 0) {
+                e.dyingT -= 1
+                if (e.dyingT === 0) gs.enemies.splice(i, 1)
+                continue
+            }
+            e.ang += GOND.spin
+            e.t += 1
+            for (const o of e.orbs) if (o.flash > 0) o.flash -= 1
+            if (e.x < gs.camX - 40) { gs.enemies.splice(i, 1); continue } // missed: the scroll takes it
+            e.fireT -= 1
+            // #7981 the guard fires at the pilot who approaches — once the ring
+            // is past the hull's column it is a silent wreck the scroll carries
+            // away; point-blank fire from a grinding ring is not the cabinet's law
+            if (e.fireT <= 0 && !frozen && e.x > gs.camX + W * 0.5 && e.x < gs.camX + W + 10) {
+                const tp = nearestPilot(gs, e.x, e.y)
+                for (let k = 0; k < e.orbs.length; k++) {
+                    const idx = (e.fireIdx + k) % e.orbs.length
+                    if (e.orbs[idx].hp <= 0) continue
+                    const a = e.ang + (idx * Math.PI * 2) / e.orbs.length
+                    const ox = e.x + Math.cos(a) * GOND.r, oy = e.y + Math.sin(a) * GOND.r
+                    const dx = tp.x - ox, dyy = tp.y - oy
+                    const m = Math.max(1e-6, Math.hypot(dx, dyy))
+                    gs.bullets.push({ id: gs.nextId++, x: ox, y: oy, vx: (dx / m) * 1.3, vy: (dyy / m) * 1.3 })
+                    e.fireIdx = (idx + 1) % e.orbs.length
+                    e.fireT = GOND.fireCd
+                    gs.events.push('gondfire')
+                    break
+                }
+                if (e.fireT <= 0) e.fireT = GOND.fireCd // no live orb left: the clock rests
+            }
         } else if (e.kind === 'duelist') {
             // #2934 — the duel. Three phases: it closes to a stand-off, hunts
             // the nearer hull across every lane (this is the reactive enemy —
@@ -1734,6 +1816,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 const e = gs.enemies[m]
                 if (q.hit.includes(e.id)) continue
                 let struck = false
+                let gondHitOi = -1
                 if (e.kind === 'hullseg') struck = q.x + lance(q) + 2 > e.x && q.x < e.x + e.len && q.y > e.y0 && q.y < e.y1
                 else if (e.kind === 'larva') struck = q.kind === 'l'
                     ? e.x > q.x - 5 && e.x < q.x + lance(q) + 5 && Math.abs(e.y - q.y) < 6 + (q.wy ?? 0) * 2
@@ -1753,7 +1836,55 @@ function runWorld(gs, pad, frozen, pad2) {
                 else if (e.kind === 'sting') struck = q.kind === 'l' // #2937 dart-small; the lance still catches it
                     ? e.x > q.x - 5 && e.x < q.x + lance(q) + 5 && Math.abs(e.y - q.y) < 6 + (q.wy ?? 0) * 2
                     : Math.abs(e.x - q.x) < 8 && Math.abs(e.y - q.y) < (q.kind === 'w' ? CFG.waveTiers[q.size] + 3 + (q.hx ?? 0) * 2 : 6)
+                else if (e.kind === 'gond' && e.dyingT === 0) {
+                    // #7981 the ring: live orbs first — soft bodies, any arm pops
+                    // them — then the core between the turning circles: armoured
+                    // to the vulcan, open to the charge arms, and open to
+                    // everything once the circle has fallen. A cascading ring is
+                    // a wreck: the stream flies through it, no re-kill, no farm.
+                    const half = q.kind === 'w' ? CFG.waveTiers[q.size] + 4 : 7
+                    for (let oi = 0; oi < e.orbs.length; oi++) {
+                        if (e.orbs[oi].hp <= 0) continue
+                        const a = e.ang + (oi * Math.PI * 2) / e.orbs.length
+                        const ox = e.x + Math.cos(a) * GOND.r, oy = e.y + Math.sin(a) * GOND.r
+                        if (Math.abs(ox - q.x) < GOND.orbR + 4 && Math.abs(oy - q.y) < half) { gondHitOi = oi; struck = true; break }
+                    }
+                    if (!struck && Math.abs(e.x - q.x) < GOND.coreR + 4 && Math.abs(e.y - q.y) < half + 1) struck = true
+                }
                 if (!struck) continue
+                if (e.kind === 'gond') {
+                    // #7981 the shot spends itself on one body of the ring: an orb
+                    // pops, or the core answers — armoured to the vulcan (the clank
+                    // is the law: the stream alone never opens the heart), open to
+                    // the charge arms even while the circle turns, and open to
+                    // everything once the ring has fallen
+                    const dmg = q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : 1
+                    if (gondHitOi >= 0) {
+                        const o = e.orbs[gondHitOi]
+                        o.hp -= dmg
+                        o.flash = 5
+                        const a = e.ang + (gondHitOi * Math.PI * 2) / e.orbs.length
+                        gs.lastHitX = e.x + Math.cos(a) * GOND.r
+                        gs.lastHitY = e.y + Math.sin(a) * GOND.r
+                        if (o.hp <= 0) { addScore(gs, 100); gs.events.push('gondpop') } else gs.events.push('hit')
+                        q.hit.push(e.id)
+                        if (!q.pierce) { dead = true; break } // the round spends itself on the body
+                        continue
+                    }
+                    gs.lastHitX = e.x; gs.lastHitY = e.y
+                    const ring = e.orbs.some((o) => o.hp > 0)
+                    if (q.kind === 'v' && ring) { gs.events.push('gondclank'); dead = true; break }
+                    e.hp -= dmg
+                    if (e.hp <= 0) {
+                        e.hp = 0
+                        e.dyingT = GOND.die
+                        addScore(gs, GOND.score)
+                        gs.events.push('gondkill')
+                    } else gs.events.push('gondhit')
+                    q.hit.push(e.id)
+                    if (!q.pierce) { dead = true; break } // the round spends itself on the heart
+                    continue
+                }
                 if (e.kind === 'hullseg') { gs.events.push('clank'); dead = true; break } // armour eats it
                 gs.lastHitX = e.x; gs.lastHitY = e.y
                 e.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
@@ -1972,6 +2103,14 @@ function runWorld(gs, pad, frozen, pad2) {
             else if (e.kind === 'bitpod') hit = Math.abs(e.x - s.x) < 12 && Math.abs(e.y - s.y) < 10
             else if (e.kind === 'duelist') hit = Math.abs(e.x - s.x) < 10 && Math.abs(e.y - s.y) < 8 // #2934 the pass hurts
             else if (e.kind === 'sting') hit = Math.abs(e.x - s.x) < 8 && Math.abs(e.y - s.y) < 6 // #2937 the answer hurts — dart-small
+            else if (e.kind === 'gond' && e.dyingT === 0) {
+                // #7981 the circle is a wall of bodies: a live orb or the core
+                // grinds what stands in front of it, the cabinet's law
+                for (const g of gondOrbList(e)) {
+                    if (g.o.hp > 0 && Math.abs(g.x - s.x) < GOND.orbR + 2 && Math.abs(g.y - s.y) < GOND.orbR + 2) { hit = true; break }
+                }
+                if (!hit && Math.abs(e.x - s.x) < GOND.coreR && Math.abs(e.y - s.y) < GOND.coreR) hit = true
+            }
             else if (e.kind === 'hullseg') hit = s.x + 5 > e.x && s.x - 5 < e.x + e.len && s.y + 4 > e.y0 && s.y - 4 < e.y1
             if (hit) { if (e.kind === 'duelist') e.spent = 1 /* #2952 a pass that touched the hull was not dodged */; if (killShip(gs, s, gs, 'body:' + e.kind)) return }
         }
@@ -2002,6 +2141,13 @@ function runWorld(gs, pad, frozen, pad2) {
             else if (e.kind === 'bitpod') hit = Math.abs(e.x - wgBody.x) < 12 && Math.abs(e.y - wgBody.y) < 10
             else if (e.kind === 'duelist') hit = Math.abs(e.x - wgBody.x) < 10 && Math.abs(e.y - wgBody.y) < 8 // #2934 the pass hurts seat two too
             else if (e.kind === 'sting') hit = Math.abs(e.x - wgBody.x) < 8 && Math.abs(e.y - wgBody.y) < 6 // #2937 the answer hunts the nearer hull — and hurts it
+            else if (e.kind === 'gond' && e.dyingT === 0) {
+                // #7981 seat two meets the same wall of bodies
+                for (const g of gondOrbList(e)) {
+                    if (g.o.hp > 0 && Math.abs(g.x - wgBody.x) < GOND.orbR + 2 && Math.abs(g.y - wgBody.y) < GOND.orbR + 2) { hit = true; break }
+                }
+                if (!hit && Math.abs(e.x - wgBody.x) < GOND.coreR && Math.abs(e.y - wgBody.y) < GOND.coreR) hit = true
+            }
             else if (e.kind === 'hullseg') hit = wgBody.x + 5 > e.x && wgBody.x - 5 < e.x + e.len && wgBody.y + 4 > e.y0 && wgBody.y - 4 < e.y1
             if (hit) { if (e.kind === 'duelist') e.spent = 1 /* #2952 the pass spent on seat two is no dodge for seat one */; killWing(gs, wgBody, 'body:' + e.kind); break }
         }
@@ -2324,6 +2470,16 @@ export function wingBrain(gs) {
             }
             if (e.kind === 'hullseg' && w.x + 6 > e.x - 16 && w.x < e.x + e.len && y > e.y0 - 12 && y < e.y1 + 12) consider(0.5)
             if ((e.kind === 'turret' || e.kind === 'pod' || e.kind === 'bitpod') && Math.abs(e.x - w.x) < 30 && Math.abs(e.y - y) < 22) consider(0.5)
+            if (e.kind === 'gond' && e.dyingT === 0) {
+                // #7981 seat two reads the ring the same way: a kill zone at
+                // distance (its stream pops the orbs), a wall of bodies close in
+                if (e.x - w.x < 90) {
+                    for (const g of gondOrbList(e)) {
+                        if (g.o.hp > 0 && g.x > w.x - 6 && Math.abs(g.y - y) < 14) { consider(0.5); break }
+                    }
+                    if (e.x > w.x - 6 && Math.abs(e.y - y) < 16) consider(0.5)
+                }
+            }
             // #2937 seat two reads the carrier's answer the same way (docs/AI.md:
             // a lane a brain must dodge has to be sensed by that brain)
             if (e.kind === 'sting' && e.vx < 0 && e.x > w.x - 6) {
@@ -2555,6 +2711,18 @@ export function autopilot(gs) {
             }
             if (e.kind === 'hullseg' && px + 6 > e.x - 16 && px < e.x + e.len && y > e.y0 - 12 && y < e.y1 + 12) consider(0.5)
             if ((e.kind === 'turret' || e.kind === 'pod' || e.kind === 'bitpod') && Math.abs(e.x - px) < 34 && Math.abs(e.y - y) < 24) consider(0.5)
+            if (e.kind === 'gond' && e.dyingT === 0) {
+                // #7981 ring tactics, range-aware: at distance the circle is a
+                // kill zone — the stream pops its orbs on contact, so the pilot
+                // holds the band and fires; close in, the same bodies are a wall
+                // and the lanes they ride score as one
+                if (e.x - px < 90) {
+                    for (const g of gondOrbList(e)) {
+                        if (g.o.hp > 0 && g.x > px - 6 && Math.abs(g.y - y) < 14) { consider(0.5); break }
+                    }
+                    if (e.x > px - 6 && Math.abs(e.y - y) < 16) consider(0.5)
+                }
+            }
             // #2937 the carrier's answer is a committed line — the same intercept
             // math the duel's dash uses: where it's going, not where it is.
             if (e.kind === 'sting' && e.vx < 0 && e.x > px - 6) {
@@ -2712,6 +2880,11 @@ export function stateHash(gs) {
     for (const m of gs.missiles) { mix(m.x); mix(m.y); mix(m.a) }
     mix(gs.enemies.length)
     for (const e of gs.enemies) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp === Infinity ? -1 : e.hp); mix(e.state ? e.state.length : 0) }
+    for (const e of gs.enemies) {
+        // #7981 the ring's truth rides the hash: the heart, the cascade and
+        // every orb still standing (the rotation is tick arithmetic, not state)
+        if (e.kind === 'gond') { mix(e.dyingT); mix(Math.round(e.ang * 100)); for (const o of e.orbs) mix(o.hp) }
+    }
     mix(gs.caps.length)
     for (const c of gs.caps) { mix(c.x); mix(c.y) }
     mix(gs.p1 ? 1 : 0)

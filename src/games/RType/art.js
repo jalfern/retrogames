@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE, GOND } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -742,6 +742,75 @@ export function drawDuelist(ctx, e, camX) {
 // committed line. The nose points down its own velocity; the line was aimed
 // at launch and is never corrected, and the art says so honestly — a straight
 // streak behind it, no rudder, no eye tracking you.
+// #7981 Gondran — the Stage-1 ring: a master core wearing a turning circle of
+// orbs. The orbs ride the house's enemy greens with a cold white band; the core
+// is the hearts' Bydo red, and once the ring falls its rim opens white-hot —
+// the exposed answer the cabinet asks for. The cascade collapses the circle
+// inward under a flaring heart.
+export function drawGond(ctx, e, camX) {
+    const x = Math.round(e.x - camX), y = Math.round(e.y)
+    const ring = e.orbs.some((o) => o.hp > 0)
+    const k = e.dyingT > 0 ? e.dyingT / 46 : 1
+    ctx.save()
+    ctx.translate(x, y)
+    // the tethers: faint energy lines core-to-orb while the circle turns
+    if (e.dyingT === 0) {
+        ctx.strokeStyle = 'rgba(120,220,255,0.16)'
+        ctx.lineWidth = 1
+        for (let i = 0; i < e.orbs.length; i++) {
+            if (e.orbs[i].hp <= 0) continue
+            const a = e.ang + (i * Math.PI * 2) / e.orbs.length
+            ctx.beginPath()
+            ctx.moveTo(0, 0)
+            ctx.lineTo(Math.cos(a) * GOND.r * k, Math.sin(a) * GOND.r * k)
+            ctx.stroke()
+        }
+    }
+    // the orbs: shaded pods, one fill each voice of the larva family
+    for (let i = 0; i < e.orbs.length; i++) {
+        const o = e.orbs[i]
+        if (o.hp <= 0) continue
+        const a = e.ang + (i * Math.PI * 2) / e.orbs.length
+        const ox = Math.round(Math.cos(a) * GOND.r * k), oy = Math.round(Math.sin(a) * GOND.r * k)
+        ctx.fillStyle = '#3f6a1a'
+        ctx.fillRect(ox - 4, oy - 3, 8, 6)
+        ctx.fillRect(ox - 3, oy - 4, 6, 8)
+        ctx.fillStyle = '#6f9a26'
+        ctx.fillRect(ox - 3, oy - 3, 5, 5)
+        ctx.fillStyle = '#c2e86a'
+        ctx.fillRect(ox - 2, oy - 3, 3, 2) // top-lit shoulder
+        ctx.fillStyle = '#e8fbff'
+        ctx.fillRect(ox - 1, oy - 1, 2, 2) // the cold band
+        if (o.flash > 0) {
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(ox - 4, oy - 4, 8, 8)
+        }
+    }
+    // the master core: the hearts' red, plus-shaded into a circle
+    ctx.fillStyle = '#5a1420'
+    ctx.fillRect(-8, -6, 16, 12); ctx.fillRect(-6, -8, 12, 16)
+    ctx.fillStyle = '#a01828'
+    ctx.fillRect(-6, -5, 12, 10); ctx.fillRect(-5, -6, 10, 12)
+    ctx.fillStyle = '#e04050'
+    ctx.fillRect(-3, -3, 6, 6)
+    ctx.fillStyle = '#ffd0d0'
+    ctx.fillRect(-2, -2, 2, 2) // the glint
+    if (!ring && e.dyingT === 0) {
+        // exposed: the rim opens white-hot on a slow pulse — the answer shows
+        const pulse = 0.35 + 0.25 * Math.sin(e.t * 0.25)
+        ctx.strokeStyle = `rgba(232,251,255,${pulse.toFixed(2)})`
+        ctx.lineWidth = 2
+        ctx.strokeRect(-10, -10, 20, 20)
+    }
+    if (e.dyingT > 0) {
+        // the cascade: the heart flares and swallows the frame line
+        const f = 1 - k
+        ctx.fillStyle = `rgba(255,240,220,${(0.7 * (1 - f)).toFixed(2)})`
+        ctx.fillRect(-14 * f - 2, -14 * f - 2, 28 * f + 4, 28 * f + 4)
+    }
+    ctx.restore()
+}
+
 export function drawSting(ctx, e, camX) {
     const x = Math.round(e.x - camX), y = Math.round(e.y)
     ctx.save()

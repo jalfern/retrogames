@@ -607,6 +607,43 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   copy for the harness). The dual pools themselves stay — the wing's tickets
   are keyboard-free to read.
 
+- **CLOSED by #7981** — the Stage-1 ring turns now (scout, SCOUT R-TYPE
+  #7294): the cabinet's mid-setpiece has a home. Gondran rides leg 1 at camX
+  460 — a circle of six orbs rotating round a master core on pure tick
+  arithmetic, one orb answering with an aimed round per staggered clock while
+  the ring is still inbound (the guard fires at the pilot who approaches; once
+  it is past the hull's column it is a silent wreck the scroll carries away).
+  The orbs are soft: the vulcan stream pops them one by one (+100 each). The
+  heart behind them is armoured to the stream — the vulcan clanks and dies on
+  it — and open to the charge arms while the circle turns; once the ring has
+  fallen the heart stands open to everything, and its cascade takes the ring
+  off the field. Body contact is honest (a live orb or the core grinds the
+  hull, both seats), and both brains read the circle range-aware: at distance
+  it is a kill zone — the stream pops its orbs on contact, so the pilot holds
+  the band and fires — and close in it is a wall of bodies whose lanes score
+  as one. The ring's truth rides `stateHash` (the heart, the cascade, every
+  orb still standing). Zero rng by construction — the rotation is tick
+  arithmetic and the fire order walks the live orbs in index order, so the
+  tuned streams and the winnability waters stay byte-identical. Ten laws +
+  two mutants (`core-soft`, `ring-still`). The mid-setpiece is not a gate:
+  the maw law stands untouched.
+- **OPEN — the Force only ever rides the nose, and nothing attacks from
+  behind (scout, SCOUT R-TYPE #7294):** the cabinet's ATTACH button connects
+  the Force to EITHER end of the ship, and rear-attaching is the cabinet's
+  repeated lesson — stage 3 puts turrets behind you, stage 4 crawls mobs in
+  from off the left edge, and the stage 6/7 guides all say to wear the shell
+  at the back. Here the shell plugs the nose and the world never fires from
+  behind at all, so the cabinet's rear-defense vocabulary has no counterpart:
+  a player who knows the stick never meets the moment the Force turns around.
+- **OPEN — Stage 1 flies open starfield where the cabinet flew inside a
+  collapsing colony (scout, SCOUT R-TYPE #7294):** the cabinet's first area is
+  a colony interior — walls above and below with turrets mounted on them, the
+  flight threading the corridor. Leg 1 opens on open space with free slabs:
+  the claustrophobic colony read (walls the hull can grind, turrets on the
+  walls) is missing, and the first area the cabinet teaches is the one place
+  the rebuild's sky says "outer space" where the cabinet said "inside the
+  wound".
+
 The registry entry is `private` until Jon promotes it (#379).
 
 ## Harness
