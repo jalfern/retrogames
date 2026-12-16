@@ -80,7 +80,12 @@ not from its siblings:
   dark, gold-trimmed, rubble on the sill where the block stood.
 - **The HUD carries the room's own clock**: a sand-gold bar burning down in
   the game's top band with the seconds over it and the five candles left as
-  gold pips — red under two minutes. No foe plate: the room holds no foe.
+  gold pips. The last third escalates so the seal is *felt*, not read: amber
+  at 200 ticks, then the alarm red under two minutes — blinking as it burns
+  (a cleared clock holds its color, still). The clear toll pays out visibly:
+  for two seconds the TIME readout strobes in sand-gold and white with a
+  sand-gold sweep drawing out beneath it, so the refund has a body. No foe
+  plate: the room holds no foe.
 
 ### Slice-8 addendum — the blessed quiver (revises the page, reason: a sub-weapon earned by the clock payout)
 
