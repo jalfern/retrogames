@@ -161,6 +161,18 @@ export const SFX = {
         { k: 'sweep', f0: 300, f1: 700, d: 0.09, w: 'square', v: 0.05 },
     ],
     // ── the clock room (slice 7) ──
+    // the room clock's voice (#7887 item 1): the escapement's two faces —
+    // tick up, tock down, dry clicks of wood and brass. Quiet by law: the
+    // race carries itself, the voice only marks the beat, and the tempo
+    // (not the volume) rises as the seconds die — the shell rides the burn.
+    clocktick: [
+        { k: 'noise', d: 0.02, v: 0.035 },
+        { k: 'tone', f: 1150, d: 0.025, w: 'square', v: 0.028 },
+    ],
+    clocktock: [
+        { k: 'noise', d: 0.02, v: 0.035 },
+        { k: 'tone', f: 760, d: 0.03, w: 'square', v: 0.028 },
+    ],
     // the gilded block cracks: stone splitting under a gold chime — deeper
     // than the sconce's crack, because the door behind it is bigger
     clockblock: [
@@ -197,11 +209,19 @@ export const SFX = {
         { k: 'tone', f: 988, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 1319, d: 0.13, w: 'square', v: 0.07 },
     ],
-    // the room clock dies: a low slam, and the door spits you out
+    // the room clock dies: a low slam, the rattle of its guts shaking loose
+    // as the door seals (#7887 item 1), and the spit-out sweep
     clockexpire: [
         { k: 'tone', f: 82, d: 0.16, w: 'square', v: 0.11 },
         { k: 'noise', d: 0.14, v: 0.09 },
         { k: 'sweep', f0: 240, f1: 60, d: 0.24, w: 'triangle', v: 0.07 },
+        // the rattle: five short steel strikes bunched under the slam — the
+        // escapement let go all at once, and the expiry gets its own signature
+        { k: 'tone', f: 2350, d: 0.03, w: 'square', v: 0.045 },
+        { k: 'tone', f: 1750, d: 0.035, w: 'square', v: 0.04 },
+        { k: 'noise', d: 0.03, v: 0.05 },
+        { k: 'tone', f: 2900, d: 0.025, w: 'triangle', v: 0.035 },
+        { k: 'noise', d: 0.02, v: 0.04 },
     ],
     // ── the throne room (slice 6) ──
     // steel rings off the robed body: a hard metallic tick, no toll
