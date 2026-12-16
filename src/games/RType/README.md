@@ -11,8 +11,8 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 320 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve)
-node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind`
+node scripts/rtypecheck.mjs       # sim + browser: 339 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around)
+node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
 one-hit death + mercy + death-reverts-the-arm, capsule cycle, wave charge
@@ -144,7 +144,10 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   lane while strafing the cycle. The charge arms release when the lane
   breathes (`pad.a = risk > 18` for wave AND laser). It never deploys the
   pod — attached plugging is pure upside for it; human pod-work is on top
-  of the proven floor.
+  of the proven floor. It does WEAR the tail while a crawler holds the field
+  (#8117 — plug + ram, the lesson itself) and noses back when the yard
+  clears; and its keep-out walks the hull off any flat rear line the lane
+  tie-break would ping-pong it into.
 - **Art** is 320x224 nearest-neighbour, all hand-laid pixel tables in
   `art.js` — including a 5x7 font for the HUD (the repo bans font *assets*).
   The S.E.E.D. is a cyan ball with a band walking down it (rotation sells
@@ -351,6 +354,42 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   for a spent co-op seat — the courtesy that makes a shared run worth joining.
   Winnability re-measured with the fare live: solo 8/12 (the branches need a
   partner — untouched by construction), co-op 12/12.
+
+- **#8117 the Force turns around (builder):** the cabinet's ATTACH lesson is
+  live, and the world finally fires from behind. **WEAR** (KeyT; the phone
+  pad's D button — VirtualControls' fourth action, still ONE pad) flips the
+  mounted shell nose↔tail: a press-verb like POD (the sim edge-detects it via
+  `gs.wearHeld`, the shell latches it), deploy (B) UNTOUCHED so every #7372
+  pin stands, and recall comes home to the **WORN** end (the tail stays worn).
+  The worn end is sim truth — `stateHash` mixes the mount alongside the
+  position, so a decoration stays deaf. And the **CRAWLER** joins as the
+  stage-4 mob: it crawls in off the LEFT edge (the one door the nose-worn
+  Force cannot answer), holds a stand-off at ~screen 30 BEHIND the hull's
+  column, tracks the nearer hull's band (0.05/tick, clamped 0.8 — the S4 decoy
+  law generalises: the guns take the nearer hull) and spits FLAT chase rounds
+  on the #2818 stagger arithmetic (zero rng), then charges through the yard and
+  exits right. Two authored visits per leg on legs 2–3 (`{at, rear:{y}}` — leg
+  1 stays the teach curve the #7982/#8024 laws measure). The contrast IS the
+  lesson: the tail-worn shell **PLUGS** the chase rounds at its column and
+  **CRUSHES** the charge (the ram's 3 pays on the 2-carapace, +150); the
+  nose-worn shell answers too late — the round reaches the hull, the charge
+  reaches the hull. The autopilot plays the lesson itself: it WEARS the tail
+  while a crawler holds the field and noses back when the yard clears. And the
+  brain's **KEEP-OUT** answers the rounds for any hull that wasn't wearing —
+  a flat rear round (or charging crawler body) within 24 ticks and 24px of the
+  hull's line gets a keep-out: inside it the hull walks off the line, clear of
+  it but near it holds station (no lane pull-back), well clear the lanes own
+  the stick. The keep-out is the honest answer to the lane tie-break's
+  ping-pong — two safe lanes straddling the round's line flipped every tick
+  and the hull buzzed in place, while a targetY inside the band drifted it
+  back onto the line. The flat round is what makes the fold exact: diagonal
+  fire is systematically under-read (the hull drifts off the column and the
+  fold's impact-time prediction misses the band), so the guns track and spit
+  flat. Measured, not assumed: solo winnable 6/12 (floor 4), co-op 8/12
+  (floor 6) — and the stand-off is why: a crawler that held the hull's own
+  column fired near-vertical rounds invisible to BOTH risk-field branches
+  (front read needs `vx<0`, rear read needs `vx−scroll>0.1`), and the honest
+  brain sat in the line and died (1/12).
 
 ## Honest gaps (S5+)
 
@@ -627,14 +666,31 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   tuned streams and the winnability waters stay byte-identical. Ten laws +
   two mutants (`core-soft`, `ring-still`). The mid-setpiece is not a gate:
   the maw law stands untouched.
-- **OPEN — the Force only ever rides the nose, and nothing attacks from
-  behind (scout, SCOUT R-TYPE #7294):** the cabinet's ATTACH button connects
-  the Force to EITHER end of the ship, and rear-attaching is the cabinet's
-  repeated lesson — stage 3 puts turrets behind you, stage 4 crawls mobs in
-  from off the left edge, and the stage 6/7 guides all say to wear the shell
-  at the back. Here the shell plugs the nose and the world never fires from
-  behind at all, so the cabinet's rear-defense vocabulary has no counterpart:
-  a player who knows the stick never meets the moment the Force turns around.
+- **CLOSED by #8117** — the Force rides either end now, and the world fires
+  from behind (scout, SCOUT R-TYPE #7294): the cabinet's ATTACH button
+  connects the Force to EITHER end of the ship, and rear-attaching is the
+  cabinet's repeated lesson — stage 3 puts turrets behind you, stage 4 crawls
+  mobs in from off the left edge, and the stage 6/7 guides all say to wear the
+  shell at the back. Here the shell plugs the nose and the world never fires
+  from behind at all, so the cabinet's rear-defense vocabulary had no
+  counterpart: a player who knew the stick never met the moment the Force
+  turns around. Now WEAR (KeyT / the pad's D button) flips the mounted shell
+  nose↔tail — deploy untouched, recall homing to the WORN end, the worn end
+  riding `stateHash` — and the CRAWLER crawls in off the left edge, holds a
+  stand-off behind the hull's column, tracks the nearer hull's band and spits
+  flat chase rounds before charging through: the tail-worn shell plugs the
+  rounds and crushes the charge, the nose-worn shell answers too late. See the
+  #8117 design note above for the keep-out, the flat-round fold and the
+  measured floors (solo 6/12, co-op 8/12).
+- **OPEN — seat two's shell never turns around:** WEAR is seat-one's verb —
+  the wing's verb cluster (WASD/F/G/H) has no T, and Jon's multiplayer rule
+  keeps ONE touchpad, so the wing's pod stays nose-only. In co-op the rear
+  lesson is carried by seat one's tail (its plug shields the lanes both hulls
+  ride), but a wing flying the field alone must answer the mob's chase rounds
+  with its own risk field — which reads the rear rounds (the #8117 wing rear
+  read) but has no keep-out, so a wing pinned on its own lane can still be
+  ping-ponged into a flat round. The cabinet's stage-6/7 guides put the rear
+  shell on EVERY hull.
 - **OPEN — Stage 1 flies open starfield where the cabinet flew inside a
   collapsing colony (scout, SCOUT R-TYPE #7294):** the cabinet's first area is
   a colony interior — walls above and below with turrets mounted on them, the
@@ -658,7 +714,7 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 The registry entry is `private` until Jon promotes it (#379).
 
 ## Harness
-- `scripts/rtypecheck.mjs` — 321 sim+browser laws, forty-five named mutants
+- `scripts/rtypecheck.mjs` — 339 sim+browser laws, forty-six named mutants
   (`armour-blind`, `pod-blind`, `shield-blind`, `pool-blind`,
   `cargo-blind`, `salvo-blind`, `vent-blind`, `panic-deaf`, `tempo-deaf`,
   `hot-leaks`, `cold-guns`, `spasm-deaf`, `ember-mute`, `dobk-blind`,
@@ -668,7 +724,8 @@ The registry entry is `private` until Jon promotes it (#379).
   `pre-dodge-deaf`, `cross-blind`, `graze-blind`, `cover-deaf`,
   `shell-deaf`, `dark-deaf`, `fare-blind`, `loop-deaf`, `cont-poor`,
   `cont-leak`, `core-soft`, `ring-still`, `answer-deaf`, `cycle-deaf`,
-  `half-blind`, `larva-flat`, `pod-flat`, `band-open`, `hud-drop`).
+  `half-blind`, `larva-flat`, `pod-flat`, `band-open`, `hud-drop`,
+   `wear-deaf`).
 - `__rTest` DEV hook: `probe()` (incl. pod/bits/shield/leg/p2 + wing/wingX/
   wingY/wingLives/wingHuman/wingPod/wingBits/wingShield/p1out) / `setup({…})`
   (`force`, `spawnFCap`, `spawnBCap`, `giveBits`, `toPhase1`, `toPhase2`,
@@ -705,10 +762,14 @@ The registry entry is `private` until Jon promotes it (#379).
    wall-clock Space pulses too slow to reach the walk-in. #7360 adds probe
    `loop`/`scroll`/`hpMul` (the ramp's sim truth) and setup `loop: n` (wind
    the loop count and re-resolve the ramp BEFORE any boss fixture, so the
-   hearts spawn at the loop's multiplier).
+   hearts spawn at the loop's multiplier). #8117 adds probe `podMount`
+    (the worn end — `nose`/`tail`/`-`), `crawlers`/`crawlerState` (the mob's
+    count and its live phase), setup `spawnCrawler:{y}` (the mob enters from
+    BEHIND on its own clock — spawnCrawler owns the entry geometry) and the
+    contract pad button `wear` (the flip verb, drained like POD/THROW).
 - DebugKit (F1): GIVE POD, POD OUT/IN, GIVE BITS, TO PHASE-2, OPEN VENTS,
   SPAWN BIT POD, GIVE LASER, TO PHASE-1, OPEN MAW, HEAT CORE, P2 SEAT IN/OUT, +1 WING LIFE, WING OUT, P1 OUT,
   GEAR THE WING, TO DOBK, DOBK MAW, GIVE DOUBLE, GIVE SPEED UP, SPAWN O POD, GIVE OPTIONS, THROW OPTIONS,
-  SPAWN DUELIST, SPAWN VOLLEY.
+  SPAWN DUELIST, SPAWN VOLLEY, WEAR TAIL/NOSE, SPAWN CRAWLER.
 - Contract id `r-type` in `contractGames.mjs` (GAMES + PATTERNS — the pattern
   taps `b` every 97 ticks) and the nightly soak roster (`nightlybot.mjs`).

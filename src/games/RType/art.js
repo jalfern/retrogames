@@ -829,6 +829,58 @@ export function drawSting(ctx, e, camX) {
     ctx.restore()
 }
 
+// #8117 the crawler — the mob from BEHIND: a segmented Bydo crawler in the
+// house enemy greens (the gond orbs' own family), three pairs of legs stepping
+// on e.anim, and a gold gun-port that blinks before it speaks — the turret's
+// telegraph language worn on the wrong end of the sky. It faces right: the
+// edge it climbs in from is the one the nose-worn Force cannot answer.
+export function drawCrawler(ctx, e, camX) {
+    const x = Math.round(e.x - camX), y = Math.round(e.y)
+    if (e.state === 'leave') { // the charge drags heat behind it, the duelist's own idiom
+        ctx.fillStyle = 'rgba(194,232,106,0.30)'
+        ctx.fillRect(x - 16, y - 2, 6, 3)
+        ctx.fillStyle = 'rgba(194,232,106,0.16)'
+        ctx.fillRect(x - 23, y - 1, 5, 2)
+    }
+    // legs first — they step UNDER the shell, three pairs, phase-offset so the
+    // stride reads as legs and not as a sliding box
+    ctx.fillStyle = '#2c4a12'
+    for (let i = 0; i < 3; i++) {
+        const lx = x - 6 + i * 5
+        const step = Math.round(Math.sin(e.anim * 0.2 + i * 2.4) * 2)
+        ctx.fillRect(lx - 1, y + 3, 2, 4)
+        ctx.fillRect(lx - 1 + step, y + 6, 3, 2) // the foot plants ahead of the swing
+    }
+    // the carapace: three segments, dark shell / mid plate / top-lit shoulder,
+    // seams between them dark as the gond orbs' shadow side
+    ctx.fillStyle = '#3f6a1a'
+    ctx.fillRect(x - 9, y - 4, 6, 8)   // abdomen
+    ctx.fillRect(x - 3, y - 5, 6, 10)  // mid segment
+    ctx.fillRect(x + 3, y - 4, 5, 8)   // head
+    ctx.fillStyle = '#6f9a26'
+    ctx.fillRect(x - 8, y - 3, 4, 5)
+    ctx.fillRect(x - 2, y - 4, 4, 7)
+    ctx.fillRect(x + 4, y - 3, 3, 5)
+    ctx.fillStyle = '#c2e86a'
+    ctx.fillRect(x - 8, y - 4, 4, 1)
+    ctx.fillRect(x - 2, y - 5, 4, 1)
+    ctx.fillRect(x + 4, y - 4, 3, 1)
+    ctx.fillStyle = '#26400f'
+    ctx.fillRect(x - 3, y - 4, 1, 8) // the seams
+    ctx.fillRect(x + 3, y - 3, 1, 6)
+    // the gun-port: dim gold at rest, and a searing blink as the round loads —
+    // the duel's own law (gold on the cooldown, white-hot at the edge)
+    const hot = e.state === 'hold' && e.cd <= 8
+    ctx.fillStyle = '#5a606c'
+    ctx.fillRect(x + 8, y - 1, 3, 3) // the barrel
+    ctx.fillStyle = hot && (e.anim >> 2) % 2 === 0 ? '#fff2b0' : hot ? '#ffd23c' : '#7a5c14'
+    ctx.fillRect(x + 9, y - 1, 2, 2) // the port that speaks
+    if (hot) { // the halo widens ahead of the muzzle — seen from behind, in time
+        ctx.fillStyle = 'rgba(255,210,60,0.18)'
+        ctx.fillRect(x + 8, y - 4, 8, 8)
+    }
+}
+
 export function drawMissile(ctx, m, camX) {    const x = Math.round(m.x - camX), y = Math.round(m.y)
     ctx.save()
     ctx.translate(x, y)
