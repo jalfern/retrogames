@@ -146,7 +146,11 @@ if (has('--flags')) {
     process.exit(0)
 }
 
-const [target, outRootArg] = process.argv.slice(2).filter((a, i) => !a.startsWith('--') && !(process.argv[i - 1] === '--runs' || process.argv[i - 1] === '--port'))
+const raw = process.argv.slice(2)
+// NB: the skip-back looks at the SAME array's previous element — comparing
+// against process.argv[i-1] shifted every index by 2 and ate the first flag
+// value as the target (caught re-deriving the streams, 2026-12-16).
+const [target, outRootArg] = raw.filter((a, i) => !a.startsWith('--') && !(raw[i - 1] === '--runs' || raw[i - 1] === '--port'))
 const outRoot = resolve(outRootArg || join(homedir(), 'Dev/forge-squads/grind-city/baseline'))
 const only = (arg('--runs', '') || '').split(',').filter(Boolean)
 const runs = RUNS.filter((r) => !only.length || only.includes(r.id))
