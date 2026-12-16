@@ -3,7 +3,7 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
@@ -1285,8 +1285,15 @@ export function buildPolishLayers(scene) {
 
 export function buildPark(scene) {
     const N = Math.ceil((RANGE * 2) / STEP)
-    const pos = new Float32Array((N + 1) * (N + 1) * 3)
-    const col = new Float32Array((N + 1) * (N + 1) * 3)
+    // #8161 — THE DISTRICT BECOMES REAL TERRAIN: the grid's x span runs east
+    // to MESH_EAST (the district's own edge); z stays the plaza's ±RANGE.
+    // Node heights, AO and normals read the seam law (groundHeightAt /
+    // groundShadeAt) — west of the seam the plaza field, byte-identical;
+    // east of it the district's, so concreteColor's EAST_LOOK branch finally
+    // sees its own coordinates and the drawn ground IS the ridden ground.
+    const NX = Math.ceil((MESH_EAST + RANGE) / STEP)
+    const pos = new Float32Array((NX + 1) * (N + 1) * 3)
+    const col = new Float32Array((NX + 1) * (N + 1) * 3)
     // #3941 slice 197 — the worn twin of `col`: same geometry, same AO, only
     // the concrete carries the park's remembered lines.
     // #3941 slice 199 — plus the RUN twin `colRun`: the most-ridden concrete
@@ -1295,17 +1302,17 @@ export function buildPark(scene) {
     // and run, blitted by refreshRun through the wear law's own weight. All
     // four arrays live on mesh.userData.wearCols so the DEV knobs swap them
     // without a rebuild (the #4327 A/B pattern).
-    const colWorn = new Float32Array((N + 1) * (N + 1) * 3)
-    const colRun = new Float32Array((N + 1) * (N + 1) * 3)
+    const colWorn = new Float32Array((NX + 1) * (N + 1) * 3)
+    const colRun = new Float32Array((NX + 1) * (N + 1) * 3)
     const idx = []
     const c = new THREE.Color()
     const c2 = new THREE.Color()
     const c3 = new THREE.Color()
     let p = 0
-    for (let i = 0; i <= N; i++) {
+    for (let i = 0; i <= NX; i++) {
         for (let j = 0; j <= N; j++) {
             const x = -RANGE + i * STEP, z = -RANGE + j * STEP
-            const y = parkHeight(x, z)
+            const y = groundHeightAt(x, z)
             pos[p] = x; pos[p + 1] = y; pos[p + 2] = z
             const st = groundWear(x, z, y)
             concreteColor(x, z, y, c)
@@ -1313,7 +1320,8 @@ export function buildPark(scene) {
             concreteColor(x, z, y, c3, { pack: 1, stain: st.stain })
             // baked curvature AO (#3233): transitions darken cool (the same law
             // as the bowl depth tint), crowns warm slightly into the sun.
-            const ao = shadeAt(x, z)
+            // #8161 — the seam law: the district's own curvature east of it.
+            const ao = groundShadeAt(x, z)
             const dk = Math.min(1, ao), lt = Math.max(1, ao)
             col[p] = c.r * dk * lt
             col[p + 1] = c.g * dk * (1 + (lt - 1) * 0.75)
@@ -1327,7 +1335,7 @@ export function buildPark(scene) {
             p += 3
         }
     }
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < NX; i++) {
         for (let j = 0; j < N; j++) {
             const a = i * (N + 1) + j, b = a + 1, d = a + (N + 1), e = d + 1
             idx.push(a, d, b, b, d, e)
@@ -1344,9 +1352,9 @@ export function buildPark(scene) {
     const colLive = new Float32Array(colWorn)
     geo.setAttribute('color', new THREE.BufferAttribute(colLive, 3))
     // 4 m-tiling UVs for the concrete texture
-    const uv = new Float32Array((N + 1) * (N + 1) * 2)
+    const uv = new Float32Array((NX + 1) * (N + 1) * 2)
     let u = 0
-    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    for (let i = 0; i <= NX; i++) for (let j = 0; j <= N; j++) {
         uv[u++] = (-RANGE + i * STEP) / 4
         uv[u++] = (-RANGE + j * STEP) / 4
     }
@@ -1357,11 +1365,12 @@ export function buildPark(scene) {
     {
         const e = 0.3
         let q = 0
-        for (let i = 0; i <= N; i++) {
+        for (let i = 0; i <= NX; i++) {
             for (let j = 0; j <= N; j++) {
                 const x = -RANGE + i * STEP, z = -RANGE + j * STEP
-                const gx = (parkHeight(x + e, z) - parkHeight(x - e, z)) / (2 * e)
-                const gz = (parkHeight(x, z + e) - parkHeight(x, z - e)) / (2 * e)
+                // #8161 — the seam law: the district's own slope east of it
+                const gx = (groundHeightAt(x + e, z) - groundHeightAt(x - e, z)) / (2 * e)
+                const gz = (groundHeightAt(x, z + e) - groundHeightAt(x, z - e)) / (2 * e)
                 const L = Math.hypot(gx, 1, gz)
                 nrm[q] = -gx / L; nrm[q + 1] = 1 / L; nrm[q + 2] = -gz / L
                 q += 3

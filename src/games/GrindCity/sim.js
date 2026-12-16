@@ -3,8 +3,22 @@
 // The renderer and grindcheck import this SAME file — the ridden park IS the
 // drawn park (park.js is the single surface).
 
-import { parkHeight, gradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
+// #8161 — the ground the sim rides reads the seam law (park.js
+// groundHeightAt/groundGradAt): the plaza's field west of the seam — every
+// plaza sample stays on parkHeight/gradAt, byte-identical — and the district's
+// own field east of it, so the east stage rides the terrain it now draws.
+// #8161 — the GATE: EAST_BOUND + DISTRICT_SEAT open the east branch's cards
+// onto the district's own ground and bound (the plaza's clamp and seat never
+// move — plaza runs stay byte-identical).
+import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
+
+// #8161 — THE GATE LAW: the east branch's cards ride the merged world east to
+// the district's own edge (PARK2.x1); every other stage keeps the plaza's
+// clamp (±BOUND — inside the seam, so the plaza never samples the district).
+// The stage is the pack's own field (slice 7), so the law survives resume;
+// junk stages fall back to the plaza through clampStage.
+const xHiOf = (stage) => (STAGES[clampStage(stage)].park === PARK2.key ? EAST_BOUND : BOUND)
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
                                 // camera's landing projection is the SAME parabola land() rides
@@ -695,10 +709,15 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
     // hand-edited store can never index a missing stage.
     const stIdx = clampStage(stageIdx)
     const st = STAGES[stIdx]
+    // #8161 — THE GATE: the east branch's cards drop into the district's own
+    // ground — the district's drop-in seat on the roof butte where the 14 m
+    // ramp lands. The plaza's cards keep the plaza's seat, byte-identical.
+    // Same heading law both: +z, down the drop-in.
+    const seat = st.park === PARK2.key ? DISTRICT_SEAT : { x: 6, z: -31.5 }
     const s = {
         seed, mode, tick: 0, score: 0, done: false, won: false,
         phase: 'menu',            // menu | play | tumble | over
-        x: 6, z: -31.5, y: parkHeight(6, -31.5),
+        x: seat.x, z: seat.z, y: groundHeightAt(seat.x, seat.z),
         heading: Math.PI / 2,    // +z (down the drop-in)
         speed: 3.0, vy: 0, air: false,
         lastSlope: 0,
@@ -1154,7 +1173,7 @@ function land(s) {
         s.airTrick = null
     }
     if (bailedAir) { bail(s, 'BAILED — landed it short'); return }
-    const h = parkHeight(s.x, s.z)
+    const h = groundHeightAt(s.x, s.z)
     s.y = h
     // #3941 slice 150 — THE DARE PAYS: this line is the CLEAN side of the landing —
     // an air bail returned above, and bail() zeroes the peak at every crash and at
@@ -1231,7 +1250,7 @@ function land(s) {
     ev(s, `land:${Math.min(9, Math.abs(s.vy)).toFixed(1)}`)
     s.vy = 0
     // convert downhill momentum along slope
-    const g = gradAt(s.x, s.z)
+    const g = groundGradAt(s.x, s.z)
     const fx = Math.cos(s.heading), fz = Math.sin(s.heading)
     s.speed = Math.max(s.speed * 0.94, Math.abs(s.airVXZ || s.speed))
     s.lastSlope = g.gx * fx + g.gz * fz
@@ -1463,7 +1482,7 @@ export function step(s, input, dt = 1 / 60) {
         s.bailT -= dt
         if (s.bailT <= 0) {
             s.phase = 'play'
-            const h = parkHeight(s.x, s.z)
+            const h = groundHeightAt(s.x, s.z)
             s.y = h; s.speed = 1.6; s.vy = 0; s.grind = null; s.stall = null; s.manual = null
             s.tell = 0   // #3941 slice 149 — standing back up clears the warning: the crash already committed its number; the next one must start silent
         }
@@ -1661,7 +1680,7 @@ export function step(s, input, dt = 1 / 60) {
         s.vy -= G * dt
         s.y += s.vy * dt
         if (s.y > s.airTop) s.airTop = s.y   // amplitude peak (#3941)
-        s.x = Math.max(-BOUND, Math.min(BOUND, s.x))
+        s.x = Math.max(-BOUND, Math.min(xHiOf(s.stage), s.x))
         s.z = Math.max(-BOUND, Math.min(BOUND, s.z))
         // gap sensing (the trench runs along +z)
         if (s.z > GAP.z0 && s.z < GAP.z1 && s.x > GAP.x0 && s.x < GAP.x1) {
@@ -1670,7 +1689,7 @@ export function step(s, input, dt = 1 / 60) {
         }
         collectPretty(s)   // gems and the secret spot read in the air too
         tryLatch(s, input.down)   // #3941 slice 140 — the latch reads the held ↓ for the stomp (input is the step's own pad)
-        if (!s.grind && s.y <= parkHeight(s.x, s.z)) { s.airVXZ = s.speed; land(s) }
+        if (!s.grind && s.y <= groundHeightAt(s.x, s.z)) { s.airVXZ = s.speed; land(s) }
         s.aPrev = a; s.bPrev = b
         return s
     }
@@ -1788,7 +1807,7 @@ export function step(s, input, dt = 1 / 60) {
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0)
     // gravity along slope
     const fx = Math.cos(s.heading), fz = Math.sin(s.heading)
-    const g = gradAt(s.x, s.z)
+    const g = groundGradAt(s.x, s.z)
     const slope = g.gx * fx + g.gz * fz
     s.lastSlope = slope
     const gm = Math.hypot(g.gx, g.gz)
@@ -1891,9 +1910,9 @@ export function step(s, input, dt = 1 / 60) {
         // ride the surface
         s.x += fx * s.speed * dt
         s.z += fz * s.speed * dt
-        s.x = Math.max(-BOUND, Math.min(BOUND, s.x))
+        s.x = Math.max(-BOUND, Math.min(xHiOf(s.stage), s.x))
         s.z = Math.max(-BOUND, Math.min(BOUND, s.z))
-        const h = parkHeight(s.x, s.z)
+        const h = groundHeightAt(s.x, s.z)
         // drop-away launches: ground falls away faster than gravity can follow
         const drop = h - s.y
         if (drop < -(0.06 + 0.55 * s.speed * dt) && s.speed > 3) {
@@ -1943,7 +1962,7 @@ export function stateOf(s) {
     // runs at this instant), and the degrees the board can still spin at the
     // flip rate (1020°/s — slice 43's own step) across it.
     const at = s.air ? s.airTrick : null
-    const yRel = s.air ? Math.max(0, s.y - parkHeight(s.x, s.z)) : 0
+    const yRel = s.air ? Math.max(0, s.y - groundHeightAt(s.x, s.z)) : 0
     const tLand = s.air ? (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 2 * G * yRel))) / G : 0
     const canSpin = 1020 * tLand   // deg still reachable at flip speed (#43's step)
     return {

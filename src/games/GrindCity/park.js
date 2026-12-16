@@ -1512,7 +1512,66 @@ export const SEAT_CLEAR = 0.05
 // Beyond the drawn park there is no mesh; the ideal stands.
 export const MESH_RANGE = BOUND + 4
 export const MESH_STEP = 0.8
+// #8161 — THE DISTRICT BECOMES REAL TERRAIN (approach (a); slice 219's
+// residual): the drawn mesh no longer stops at the ±52 seam — east of it the
+// grid runs on to the district's own east edge (PARK2.x1), and both the mesh
+// and meshHeightAt sample the district's field (park2Height). The seam is
+// POSITIONAL, not staged: west of it the plaza's field, east of it the
+// district's. The plaza's own sampling never crosses the seam (its clamp is
+// 48, the seam 52), so every plaza pin stays byte-identical; the east stage
+// rides the district's ground the moment its gate opens.
+export const MESH_EAST = PARK2.x1
+/** The ground the sim rides and the mesh draws — ONE law, one source (the
+ *  slice-69 standing): the plaza's field west of the seam, the district's
+ *  east of it. Pure and deterministic like both fields. */
+export function groundHeightAt(x, z) {
+    return x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+}
+/** The gradient half of the same seam law — gradAt west, park2GradAt east. */
+export function groundGradAt(x, z) {
+    return x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+}
+/** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
+ *  shadeAt west, park2ShadeAt east — the district ages by its own curvature. */
+export function groundShadeAt(x, z) {
+    return x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+}
+// #8161 — THE GATE opens: the district's own east edge is the east branch's
+// bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
+// plaza's cards never sample the district, byte-identical by construction.
+// The east cards ride the merged world east to PARK2.x1: the bridge IS drawn
+// and ridden ground, so the west stays the plaza's edge — one continuous
+// world, not a wall mid-mesh with the plaza visible beyond it.
+export const EAST_BOUND = PARK2.x1
+// #8161 — the district's drop-in seat: on the roof butte's slab where the
+// 14 m north-face ramp lands (its crest at ROOF2.z0 = -29), 2 m past it,
+// facing the south coping — the district's hot drop-in the field already
+// carries (6.0 m over the slab's crisp south edge; the plaza's is 3.2 m).
+// The plaza's seat (6, -31.5) is untouched: plaza runs stay byte-identical.
+export const DISTRICT_SEAT = { x: 68, z: -27 }
 export function meshHeightAt(x, z) {
+    // #8161 — the district grid: the same MESH_STEP lattice running east from
+    // the seam column to MESH_EAST. Node heights come from groundHeightAt —
+    // the seam column itself (x = MESH_RANGE) still reads the PLAZA field, so
+    // the bridge quad from the plaza's edge down onto the district's floor IS
+    // the mesh's own triangulation, and this function reconstructs it exactly.
+    if (x > MESH_RANGE) {
+        if (x > MESH_EAST || Math.abs(z) > MESH_RANGE) return parkHeight(x, z)
+        const ni = Math.ceil((MESH_EAST - MESH_RANGE) / MESH_STEP)
+        const i = Math.min(Math.floor((x - MESH_RANGE) / MESH_STEP), ni - 1)
+        const j = Math.min(Math.floor((z + MESH_RANGE) / MESH_STEP), Math.ceil((MESH_RANGE * 2) / MESH_STEP) - 1)
+        const fx = (x - MESH_RANGE) / MESH_STEP - i
+        const fz = (z + MESH_RANGE) / MESH_STEP - j
+        const xa = MESH_RANGE + i * MESH_STEP, za = -MESH_RANGE + j * MESH_STEP
+        const va = groundHeightAt(xa, za)
+        const vb = groundHeightAt(xa, za + MESH_STEP)
+        const vd = groundHeightAt(xa + MESH_STEP, za)
+        const ve = groundHeightAt(xa + MESH_STEP, za + MESH_STEP)
+        // same d–b diagonal as the plaza grid and buildPark's quads
+        return fx + fz <= 1
+            ? va + (vd - va) * fx + (vb - va) * fz
+            : ve + (vb - ve) * (1 - fx) + (vd - ve) * (1 - fz)
+    }
     if (Math.abs(x) > MESH_RANGE || Math.abs(z) > MESH_RANGE) return parkHeight(x, z)
     const n = Math.ceil((MESH_RANGE * 2) / MESH_STEP)
     const i = Math.min(Math.floor((x + MESH_RANGE) / MESH_STEP), n - 1)
