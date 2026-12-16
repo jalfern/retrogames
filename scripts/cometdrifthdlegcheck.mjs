@@ -71,6 +71,28 @@ if (args.includes('--mutate-leg')) {
             console.log('  ..    leg mutation restored')
         }
     })
+    // Vite serves the transformed module from its graph and the fs watcher that
+    // invalidates it is async — a page load right after plant() can still get
+    // the STALE cache of the fix, and the browser leg would measure the wrong
+    // code (seen once: the folded-back mutant passed its own rendered gates).
+    // Poll the dev URL until the page would actually load the folded source.
+    // (After the restore handler above: a hard exit must never leave the
+    // mutant text on disk — the #2047 trap.)
+    const modUrl = BASE.replace('/retrogames/comet-drift-hd', '/retrogames/src/games/CometDriftHD/scene.js')
+    for (let i = 0; i < 40; i++) {
+        try {
+            const served = await (await fetch(modUrl)).text()
+            if (!served.includes('fillI: 3')) break // the fix is gone from the served module
+        } catch { /* dev server not answering yet */ }
+        await new Promise((r) => setTimeout(r, 250))
+    }
+    try {
+        const served = await (await fetch(modUrl)).text()
+        if (served.includes('fillI: 3')) {
+            console.error('MUTATE_LEG: the dev server still serves the FIXED module after 10s — the browser leg would measure the wrong code.')
+            process.exit(2)
+        }
+    } catch { /* requireDevServer below owns the server-down case */ }
 }
 
 // ---- Node leg: the laws on the palette and the materials -------------------
