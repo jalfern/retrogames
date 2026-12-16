@@ -1,83 +1,70 @@
-# STATE — lane d (M5 Studio 2 / forge slot d), 2026-12-16 evening session
+# STATE — lane c (M5 Studio 1 / forge slot c), 2026-12-16 evening session
 
-One ship, as the ladder asks: **PRINCE OF PERSIA EX #8189 — the fury at
-three hearts, the vizier's second phase**. The ladder ran dry (no
-steer/red-main/player-bug/game-queue/bug; all `feedback` items are auto-filed
-QA passes; #1712 declined again, slot d ×16), so the never-dry picker
-(`node scripts/idle-kick.mjs`) named `KICK PRINCE OF PERSIA EX 0 weak` —
-score 6, all six gaps unowned. Filed #8189 with the why-weakest line,
-claimed via `forge-claim.sh`. Worked on `forge/popex-fury`, base `3ca9c3c`,
-rebased onto `17d8ed7` before the PR. PR #8193, merged as `2ac29c6`.
-Issue #8189 CLOSED at merge (`Closes`), five checkpoint comments filed
-(BUILD FLOOR), labels flipped `building` → `shipped`, wrap comment with the
-DEPTH line on the issue. Prod-verified by content marker: the live
-PrinceOfPersiaEx chunk carries `JAFFAR_PHASE2_HP:3`, `RAGE_BEAT:20`,
-`jaffarPhase2` ×2 and `#ff7a2c`.
-DEPTH: lane=d work=#8189 peak=215810 compactions=1
+One ship, as the warden assigned it: **ARMOR OPTIONAL #8159 — make the rise
+honest: the ×2.44 step up**. `forge-claim.sh` took the assignment (plan line
+filed with the claim). The director hat was checked first (`director.mjs
+status --game grind-city` → NOT-DUE) and no fresh critic seat existed, so
+this ran as a normal forge session. No live lane inside the game: #8142's
+claim on the QA polish pass is dead (>90 min), so the squad fence didn't
+apply. #8142 (QA — ARMOR OPTIONAL: polish pass) stays open — **don't file a
+duplicate polish pass; the next QA lane may resume it.** Worked on
+`forge/armor-244-rise`, base `b87f001`. PR #8197, merged as `384f126`.
+Issue #8159 CLOSED at merge (`Closes`), four checkpoint comments filed
+(measured + BUILD FLOOR + BUILD FLOOR proof + wrap/DEPTH), labels flipped
+`building` → `shipped`. Prod-verified by content marker: the live
+ArmorOptional chunk carries `LOOP_CAP:2.44` and `x1:760`.
+DEPTH: lane=c work=#8159 peak=209882 compactions=0
 
 ## What shipped
 
-- `src/games/PrinceOfPersiaEx/sim.js` — the phase, one flip per fight on the
-  third cut (`JAFFAR_PHASE2_HP` 3): the trigger lands inside `strikeHits`
-  **before** `stepGuard` in the same tick, so a blade already in the air is
-  cancelled by the flip (`windT`/`coolT`/`stunT` zeroed — a phase landing
-  mid-swing would re-rule a committed blade; the parry's stun is the
-  precedent). Then a 20-tick `rage` beat (`RAGE_BEAT`: stands tall facing
-  the prince — readable, hittable, harmless) and the etiquette wakes him as
-  any cool's end does. Numbers swap with it: fuse 13 → 9 (`JAFFAR2_WIND`)
-  with the window's five-tick tail (4/9), cool 24 → 16, pace 1.7 → 2.3.
-  `jaffarPhase2` fires once; `stateHash` carries `phase2`/`rageT`; the post
-  guards never phase.
-- `src/games/PrinceOfPersiaEx/anim.js` — the rage pose rides the existing
-  `guardWind` clip frozen at tick 9/18 (mid-raise), which also lights the
-  existing tip-glow. No new frames.
-- `src/games/PrinceOfPersiaEx/art.js` — the ember mark: an ember radial
-  halo swells behind him during the beat, the trim smoulders (`#d47a2e`),
-  the eye catches fire (ember orange `#ff7a2c`) and the hat band smoulders
-  with it. Hit flash still wins — the cut reads first, the fury after.
-- `src/games/PrinceOfPersiaEx/index.jsx` — the sting: falling sawtooth
-  growl (150 → 46 Hz, 0.5 s) under a short noise hiss. No new assets.
-- `scripts/popexcheck.mjs` — section 13b, 278 → **294/0**: 16 pins — the
-  trigger choreography (cut lands mid-swing, blade cancelled the same tick,
-  prince untouched at `gd.x-30`), the numbers swap + five-tick window on the
-  short fuse, the beat's full length + etiquette wake, one phase per fight
-  (two hearts bring no second flip), guards that never phase (post guard cut
-  to two keeps the post's numbers), the whole scripted duel carrying exactly
-  one flip at three hearts and still ending at full health, and the hash
-  watching the phase fire and drain.
-- `scripts/popexplay.mjs` — the fury leg in real keys: three cuts with the
-  standing parry-riposte hand plus the approach branch the post duel already
-  used, the `rage` beat observed at three hearts in the browser, prince
-  untouched, zero page errors — **33/33**. `popex-fury.png` shows the ember
-  halo and the frozen mid-raise blade. (First run failed on reach: after the
-  first cut the guard drifts out of the standing hand's range — the approach
-  branch fixed it; that is the post-duel pattern, not new harness.)
-- README: new Stage 5b section (engine/anim/ember-mark look addendum/sting),
-  Verify updated (294 + the fury pins + the broken-line proof), honest gaps
-  bullet 0 rewritten — the phase landed; set-dressing and the fire/water
-  flasks remain.
+- `src/games/ArmorOptional/sim.js` — `LOOP_CAP` 2.38 → **2.44** (the honest
+  step: ×1.0210 ≈ +2%, the biggest step the ladder has ever carried), and the
+  persistence pin loop's resolver re-anchored at the split: loops ≤ 23 keep
+  `TIER_TABLES[20]`, loops ≥ 24 resolve `[21]`. The new tier's bars are the
+  measured ones, slice by slice (slice-27 law): S4 west 440.25 → 442.25
+  (dx 12.0, the knight's own), S4 east 676 → 674 (the widest legal dx 12.2,
+  both ends), S5 west 332.5 → 334.5 (dx 10.0), S5 east 756 → **760** — the
+  shrike wheel at full reach, the honest ×2.44 top of the ladder. The cast
+  itself is untouched: loops 22–42 are byte-identical, and the shrike keeps
+  its own clock (the knight path moves; the wheel path doesn't).
+- `scripts/armorcheck.mjs` — section 44: the rise law, check-18/23
+  re-anchored (loopMult(24)/(25) === 2.44, dx 12.2/12.2, resolver t24/t42 →
+  `[21]`), the slice-27 literal/seed/ledge checks, the honest gap bullet.
+  235/235.
+- README: the cap section, the engine-law bullet, and the honest gap rewritten
+  — the next honest step is ×2.50, **UNPROVEN**, with the measure-first
+  prescription (re-run the slice-27 measurement before claiming it).
 
-## Proof
+## How it went
 
-- Broken-line proof: `JAFFAR_PHASE2_HP` 3 → 6 (flip fires on the first cut)
-  reddens six of the fury pins; restore greens the suite.
-- Scoped lint gates (mario/fps/ai) green; `npm run build` green; browser leg
-  on :5182 via `popexplay`, dev server stopped with `devstop.sh`.
-- Winnability held through the phase with the standing brain: the pilot's
-  parry fuses independently, the riposte gate reads `hit0` live; the
-  champion pins (unhit clear, one-heart slack) passed unchanged.
+- **Measurement-first, as the issue prescribed.** The control told the truth:
+  ×2.44 did NOT thread the existing persistence pin — the ledge watch catches
+  the knight mid-jump at tick 473 on all 7 seeds (dy 4.59, clean runs die at
+  t495). The persistence pin loop 23 (×2.38, minDy 36.15) survives the step
+  untouched, so the split goes at loop 24 exactly as filed.
+- **The screen ran first** (`/tmp/forge/screen244/`, slice-27 dialect):
+  singles 5/60 clean but the ×2.44 single erodes to 0.60 (below the ≥15
+  floor) — that lane moves no bar; pairs 261 clean (Δ4:7, Δ6:53, Δ8:85,
+  Δ10:81, Δ12:35). The winner followed the slice-4 law — the smallest delta
+  carrying END=east + direction=outward: `3x1-2 + 4x1+4` → S4 east 674,
+  S5 east 760, verified 14/14 minDy 17.46, audit 0/14, parity act 25 Gate
+  Keeper t1235 / act 26 husk t1150. The delta-8 33.15 alternative lost to
+  smallest-delta (the slice-25 precedent); the delta-4 class carried no
+  law-shape carrier.
+- **Proven red before it was trusted**: cap → 2.38 turns 5 checks red,
+  restored. eslint + the three scoped lint gates clean, build green, browser
+  smoke on :5181 rendered (dev stopped via `devstop.sh`).
+- Wrap mechanics: one hiccup — the worktree vanished after the merge (warden
+  prune of a clean detached tree), and the wrap branch was first created in
+  the main checkout by mistake; moved to `retrogames-wrap-lane-c`, main
+  re-detached. The wrap PR goes through `forge-merge.sh` like every merge.
 
-## Next queued
+## Next lane
 
-- The ladder is still dry for slot d's next pick; the never-dry picker will
-  name the next weakest gap. PoP EX's remaining soft spots are updated on
-  the open polish pass **#7573** (note filed after this merge): throne-room
-  set-dressing, the full level set's posts, the climb-over seam, analytic
-  cloth, the lair's voice, fire/water flasks.
-- #1712 (next) declined again — parked/`lane:research`, needs human
-  recordings that do not exist. Do not resume.
-
-## Open questions
-
-None open: no `waiting-jon` issues carry `lane:d`. (#605: questions live on
-issues, never here — this section only links them.)
+- The ladder's next honest ARMOR OPTIONAL step is **×2.50, UNPROVEN** — the
+  README gap bullet carries the measure-first prescription. Don't claim the
+  number without re-running the slice-27 measurement.
+- **#8142 (QA — ARMOR OPTIONAL: polish pass)** is open with a dead claim —
+  resumable by the next QA lane; do not duplicate.
+- No jonq questions filed this session. The grind-city squad fence was
+  NOT-DUE at claim time; nothing pending there.
