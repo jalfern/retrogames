@@ -621,7 +621,7 @@ export function step(gs, input = {}) {
             // never eats the jump, the flip, or itself: one freeze at a time,
             // and no hearts no raise. Up is the watch's own intent — B alone
             // stays the utility hand's.
-            if (input.up && gs.stop > 0 && gs.hearts > 0 && gs.stopT === 0) useStopwatch(gs)
+            if (input.up && gs.stop > 0 && gs.hearts > 0 && gs.stopT === 0) raiseStopwatch(gs)
             else if (gs.glass > 0) {
                 gs.glass--
                 gs.slowT = GLASS_TICKS
@@ -1332,7 +1332,7 @@ function stepCrosses(gs) {
 // frozen world. The body locks the raise-pose exactly as the dagger's throw
 // does; the freeze itself is read everywhere by stopHold — the keeper's own
 // body never holds, so he can still walk, whip and jump inside his own stop.
-function useStopwatch(gs) {
+function raiseStopwatch(gs) {
     const p = gs.player
     gs.hearts--
     gs.stop--
