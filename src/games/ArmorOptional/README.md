@@ -666,6 +666,23 @@ Controls: Arrows/d-pad walk and jump (up is the leap), SPACE throws the torch
 — the spread rides the same button. The seed decorates the run: the stage is
 authored, the bell's contents are seeded, and seed + pads always agree.
 
+**Rival run (#7753 item 6, slice 20).** An opt-in race mode, and its one
+opponent is the CPU (Jon's multiplayer law: the CPU is the default, a second
+human is a desktop keyboard option that comes later, never a second
+touchpad). Press `2` on the attract — or tap the RIVAL RUN button — and the
+shell holds a second `makeGame` on the same seed (the same authored stage)
+and flies it with `plan()`, the planner that also flies the attract demo.
+The rival starts 12 px behind: a give against a flawless no-hit autopilot,
+and it keeps the two knights from spawning on top of each other. First
+knight across `EXIT_X` (phase → `boss`) wins the race; a downed knight loses
+it where it stands. The verdict resolves inside the loop iteration that
+crosses the boundary — the same discipline `finish()` keeps — and a same-
+tick double crossing goes to the player. The rival's fx queue is drained
+silently (the rival's cabinet is a ghost's one); it paints as a translucent
+knight with a nameplate and a live AHEAD/BEHIND readout. The solo path is
+byte-identical: the contract, armorcheck's pins and the top-score ledger
+never see the race.
+
 ## Verify
 
 ```bash
@@ -845,5 +862,11 @@ npm run lint:armoroptional
   it; the look page codifies the roster). What remains unwritten is dialogue:
   beyond the strip cry, the gift lines and the act banners, the cast has no
   voice of its own.
-- **Two-player** — untouched (the CPU-opponent default would come with the
-  next slice that adds a mode).
+- **Two-player** — the rival run (#7753 item 6, slice 20) shipped the CPU
+  opponent: press `2` on the attract (or tap the button) and a same-seed twin
+  of the stage races you to the gate, flown by the planner — the no-hit
+  autopilot. It starts 12 px behind as a give against a flawless run. What
+  remains: the desktop keyboard option for a second human (Jon's law: CPU is
+  the default; P2 is an option, never a second touchpad), a rival palette hook
+  in art.js (today the rival reads as a translucent knight with a nameplate),
+  and race runs staying out of the top-score ledger (deliberate for now).
