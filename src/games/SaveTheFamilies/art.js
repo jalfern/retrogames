@@ -248,6 +248,33 @@ export function consumeEvents(events, fx) {
                 burst(fx, e.x, e.y, 7, '#cfc3a5', 1.3, 16)
                 fx.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 3, col: '#ffffff', size: 2 })
                 break
+            case 'blink':
+                // the departure and the arrival: a violet burst where it stood,
+                // a white gale where it landed, a small ring at the new heart —
+                // the room's eye is yanked across it in one tick.
+                burst(fx, e.x, e.y, 6, '#7a5aa8', 1.3, 16)
+                burst(fx, e.toX, e.toY, 10, '#d9c7ff', 2.0, 24)
+                fx.rings.push({ x: e.toX, y: e.toY, r: 2, vr: 1.8, life: 12, col: 'rgba(216,190,255,0.8)' })
+                fx.shake = Math.max(fx.shake, 2)
+                break
+            case 'fuse':
+                // the wind-up lights: three white sparks at the heart. The
+                // sound owns the rest — art.js never plays, it only shows.
+                burst(fx, e.x, e.y, 3, '#efe6ff', 0.8, 12)
+                break
+            case 'boom':
+                // THE RING lands — the room's biggest event since a rescue was
+                // lost. The primary ring reaches EXACTLY the law's radius (a
+                // boom that overshot its hitbox would be a lie): r 4 + vr 2.2
+                // × 12 life ≈ 30 = CFG.blastR.
+                burst(fx, e.x, e.y, 18, '#c9a7ff', 2.8, 30)
+                burst(fx, e.x, e.y, 8, '#4a3b63', 1.6, 26)
+                fx.rings.push({ x: e.x, y: e.y, r: 4, vr: 2.2, life: 12, col: 'rgba(230,214,255,0.9)' })
+                fx.rings.push({ x: e.x, y: e.y, r: 2, vr: 1.4, life: 18, col: 'rgba(122,90,168,0.7)' })
+                fx.flash = 8
+                fx.flashCol = 'rgba(200,170,255,0.35)'
+                fx.shake = 9
+                break
             default: break
         }
     }
@@ -300,6 +327,9 @@ export function paint(ctx, gs, fx, tick, attract = false) {
     // the side that eats bolts. The CARAPACE (slice 3) rides it in a sealed
     // pale-bone shell — no crest (the shell is omnidirectional): the seam
     // glint says "whole", the jagged split says "cracked — the next bolt pays".
+    // The TELEPORTER (slice 4) rides it in void-violet ink with a rune at the
+    // heart — fused, it flashes white-hot on an accelerating cadence: the
+    // beat of the countdown, visible before it is heard.
     const frame = (tick >> 3) & 1
     for (const e of gs.horde) {
         const bob = Math.sin(e.walk * 0.9)
@@ -308,9 +338,13 @@ export function paint(ctx, gs, fx, tick, attract = false) {
         ctx.save()
         ctx.translate(e.x | 0, e.y | 0)
         ctx.scale(1 + bob * 0.08, 1 - bob * 0.08)
+        const telFlash = e.kind === 'teleporter' && e.tg > 0
+            && ((tick >> Math.max(0, Math.round((e.tg / CFG.telegraphTicks) * 3))) & 1) === 0
         drawMap(ctx, frame ? GLOOM_MAP2 : GLOOM_MAP, PAL.gloom, -4, -4,
             e.kind === 'blocker' ? { b: '#5d5673', B: '#403a55' }
-                : e.kind === 'carapace' ? { b: '#cfc3a5', B: '#9a8c6c' } : null)
+                : e.kind === 'carapace' ? { b: '#cfc3a5', B: '#9a8c6c' }
+                    : e.kind === 'teleporter' ? (telFlash ? { b: '#efe6ff', B: '#b79aff' } : { b: '#7a5aa8', B: '#463268' })
+                        : null)
         ctx.restore()
         // eye glow
         ctx.fillStyle = `rgba(142,240,255,${0.25 + 0.15 * Math.sin(tick * 0.2 + e.walk)})`
@@ -358,6 +392,32 @@ export function paint(ctx, gs, fx, tick, attract = false) {
                 ctx.fillStyle = '#241d33'
                 ctx.fillRect((e.x - 2) | 0, (e.y + 1) | 0, 1, 1)
                 ctx.fillRect((e.x + 2) | 0, (e.y + 1) | 0, 1, 1)
+            }
+        }
+        if (e.kind === 'teleporter') {
+            if (e.tg > 0) {
+                // the fuse: the ring is the law made visible. The outer ring
+                // sits at EXACTLY the blast radius — "this far" — and the
+                // inner ring contracts to the body as the beat runs out, its
+                // pulse accelerating. The outrun window, drawn.
+                const k = 1 - e.tg / CFG.telegraphTicks   // 0 → 1 as the beat runs out
+                ctx.strokeStyle = `rgba(201,167,255,${0.30 + 0.30 * k})`
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(e.x | 0, e.y | 0, CFG.blastR, 0, Math.PI * 2); ctx.stroke()
+                const ir = 3 + (CFG.blastR - 3) * (1 - k)
+                ctx.strokeStyle = `rgba(240,230,255,${0.45 + 0.4 * Math.abs(Math.sin(tick * (0.25 + k * 0.45)))})`
+                ctx.beginPath(); ctx.arc(e.x | 0, e.y | 0, ir, 0, Math.PI * 2); ctx.stroke()
+            } else {
+                // the idle read: a rune at the heart, and a ghost a step away
+                // — the blinker is never quite here.
+                const pulse = 0.4 + 0.3 * Math.sin(tick * 0.18 + e.walk)
+                ctx.fillStyle = `rgba(216,190,255,${pulse})`
+                ctx.fillRect((e.x - 1) | 0, (e.y - 2) | 0, 2, 2)
+                if (((tick * 7 + ((e.walk * 13) | 0)) % 97) < 4) {
+                    ctx.fillStyle = 'rgba(216,190,255,0.5)'
+                    ctx.fillRect((e.x + 3) | 0, (e.y - 3) | 0, 1, 1)
+                    ctx.fillRect((e.x - 4) | 0, (e.y + 2) | 0, 1, 1)
+                }
             }
         }
     }

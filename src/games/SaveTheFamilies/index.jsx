@@ -19,12 +19,12 @@ import {
     exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery,
 } from '../../utils/gameContract'
 import { currentPad, slotActive } from '../../utils/onePad'
-import { makeGame, step, stateHash, FAMILY, VIEW_W, VIEW_H } from './sim.js'
+import { makeGame, step, stateHash, FAMILY, CFG, VIEW_W, VIEW_H } from './sim.js'
 import { botPad } from './bot.js'
 import { makeFx, consumeEvents, stepFx, paint } from './art.js'
 import {
     sfxShoot, sfxKill, sfxRescue, sfxKinLost, sfxDeath, sfxClear, sfxRound,
-    sfxSpawn, sfxReenter, sfxClink, sfxEat, sfxCrack, sfxStart,
+    sfxSpawn, sfxReenter, sfxClink, sfxEat, sfxCrack, sfxBlink, sfxFuse, sfxBoom, sfxStart,
 } from './audio.js'
 
 const LABEL = 'SAVE THE FAMILIES'
@@ -36,6 +36,7 @@ const MESSAGES = [
     'A GLOOM THAT REACHES THEM TAKES THEM',
     'YOUR OWN BOLTS KILL TOO — MIND YOUR LINES',
     'A PLATED GLOOM EATS FRONT BOLTS — FLANK IT',
+    'A BLINKING GLOOM DETONATES — OUTRUN THE RING',
     'EVERY SAVE BUILDS THE ×MULTIPLIER',
     'LOSE ONE, LOSE THE STREAK — AND THE HORDE GROWS',
 ]
@@ -190,6 +191,9 @@ export default function SaveTheFamiliesGame() {
                     case 'clink': sfxClink(); break
                     case 'eat': sfxEat(); break
                     case 'crack': sfxCrack(); break
+                    case 'blink': sfxBlink(); break
+                    case 'fuse': sfxFuse(); break
+                    case 'boom': sfxBoom(); break
                     default: break
                 }
             }
@@ -298,6 +302,25 @@ export default function SaveTheFamiliesGame() {
                             gs.horde.push({ x: gs.player.x + 40, y: gs.player.y, dx: -1, dy: 0, turnT: 9999, walk: 0, kind: 'carapace', cracked: false })
                         }
                     } },
+                    { label: 'BLINK A GLOOM', run: () => {
+                        // slice 4's test seat: tag the nearest GLOOM as a
+                        // teleporter (fuse cadence shortened so the blink is
+                        // on screen in seconds), or blink a fresh one at his
+                        // shoulder — the ring law's bench in the live room
+                        if (!gs) return
+                        let best = null, bd = Infinity
+                        for (const e of gs.horde) {
+                            const d = Math.hypot(e.x - gs.player.x, e.y - gs.player.y)
+                            if (d < bd) { bd = d; best = e }
+                        }
+                        if (best) {
+                            best.kind = 'teleporter'
+                            best.tg = 0
+                            best.blinkT = 30
+                        } else {
+                            gs.horde.push({ x: gs.player.x + 40, y: gs.player.y, dx: 1, dy: 0, turnT: 9999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 30 })
+                        }
+                    } },
                     { label: 'THE KIN IS LOST', run: () => { if (gs && gs.kin && gs.kin.alive) { gs.kin.alive = false; gs.mult = 1; gs.lost += 1; gs.reentryT = 30; gs.events.push({ k: 'kinLost', x: gs.kin.x, y: gs.kin.y, by: 'debug' }) } } },
                     { label: 'CLEAR THE ROOM', run: () => { if (gs && gs.phase === 'play') { gs.phase = 'clear'; gs.phaseT = 40 } } },
                     { label: 'NEXT ROUND', run: () => { if (gs) { gs.round += 1; gs.horde.length = 0; gs.hordeMax = Math.min(1 + gs.round, 6) } } },
@@ -312,7 +335,7 @@ export default function SaveTheFamiliesGame() {
                     phase: gs.phase, horde: gs.horde.length, hash: stateHash(gs),
                     x: +gs.player.x.toFixed(1), y: +gs.player.y.toFixed(1),
                     kin: gs.kin ? { x: +gs.kin.x.toFixed(1), y: +gs.kin.y.toFixed(1), alive: gs.kin.alive } : null,
-                    glooms: gs.horde.map((e) => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), kind: e.kind || 'drifter', ...(e.kind === 'carapace' ? { cracked: !!e.cracked } : {}) })),
+                    glooms: gs.horde.map((e) => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), kind: e.kind || 'drifter', ...(e.kind === 'carapace' ? { cracked: !!e.cracked } : {}), ...(e.kind === 'teleporter' ? { tg: e.tg, blinkT: e.blinkT } : {}) })),
                 } : null),
                 hash: () => (gs ? stateHash(gs) : 0),
                 step: (inp, n = 1) => { for (let i = 0; i < n && gs && !gs.end; i++) step(gs, inp || {}) ; return window.__stfTest.state() },
@@ -337,6 +360,20 @@ export default function SaveTheFamiliesGame() {
                 carapaceFront: () => {
                     if (!gs) return false
                     gs.horde.push({ x: gs.player.x + 34, y: gs.player.y, dx: 0, dy: 0, turnT: 999999, walk: 0, kind: 'carapace', cracked: false })
+                    gs.player.face.dx = 1; gs.player.face.dy = 0
+                    return true
+                },
+                // slice 4's test seat (DEV): a TELEPORTER fused in front of the
+                // hero at `dist` px — the ring law's browser bench. The fuse is
+                // lit now (tg = the full wind-up): fire and the bolt DEFUSES it
+                // (the kill lands, the ring never does); hold still and the
+                // ring lands — inside blastR it costs a life, outside it is a
+                // lesson. Deterministic like the other benches: the setup rides
+                // the hook, the presses stay real keys in the driver.
+                teleFront: (dist = 34) => {
+                    if (!gs) return false
+                    const d = Math.max(12, dist || 34)   // never inside the contact radius — the ring is the law, not the touch
+                    gs.horde.push({ x: gs.player.x + d, y: gs.player.y, dx: 0, dy: 0, turnT: 999999, walk: 0, kind: 'teleporter', tg: CFG.telegraphTicks, blinkT: CFG.blinkBase })
                     gs.player.face.dx = 1; gs.player.face.dy = 0
                     return true
                 },
