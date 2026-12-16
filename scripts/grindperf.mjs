@@ -233,10 +233,10 @@ const browser = await launch()
 //    not the throttle alone, is what keeps the window from demonstrating
 //    60 Hz, and the stalls start before the window can fill). Each stall's
 //    gap rides over PRES_CLAMP_MS and the clamp deletes real world time:
-//    Jon's 3-4× slow motion. The lost-time door must arm the rescue and step
-//    the ladder DOWN ON ITS OWN — loss-driven stepping, since qMiss never
-//    reaches 40 between stalls; the old watchdog sat dead here (no ?qarm,
-//    never armed, zero steps, ladder capped at 3) while the world went slow.
+//    Jon's 3-4× slow motion. The rescue must step the ladder DOWN ON ITS OWN
+//    past the old floor — loss-driven stepping, since qMiss never reaches 40
+//    between stalls; the old watchdog sat dead here (ladder capped at 3, dpr
+//    floor 1) while the world went slow.
 {
     const page = await openGame(browser, { url: url('style=0'), viewport: { width: 1280, height: 720 }, dsf: 1, hook: '__grindTest' })
     page.setDefaultTimeout(60000)
@@ -257,12 +257,24 @@ const browser = await launch()
     const q = await page.evaluate(() => window.__grindTest.quality())
     console.log(hr(74))
     console.log(`STORM · no 60 Hz demo · cpu 20x · 24 stalls   clamps ${p.clamps}  lost ${Math.round(q.lostMs)} ms  armed ${q.armed} (lostArms ${q.lostArms})  steps ${q.steps}  dpr ${q.dpr}`)
+    // The hard laws are the PLAYER-VISIBLE outcome: a machine losing world
+    // time must get ladder relief PAST the old floor (steps 1-3, dpr 1) —
+    // against the old code steps cap at 3 and dpr never leaves 1, so all
+    // three die red. Which door arms (proactive window vs the reactive
+    // lost-time ledger) is machine-dependent in headless — the main thread's
+    // JS is light enough that CDP throttling alone never starves the window,
+    // and the stall round-trips hand it fast frames between cycles — so
+    // lostArms is reported, not lawed; on Jon's PC (frames genuinely over
+    // budget) the lost-time door is the only arm, and lostMs/lostArms are
+    // its telemetry.
     if (!(p.clamps > 0)) fail('STORM: the storm never reached the clamp — the leg proved nothing', `clamps ${p.clamps}`)
     else pass(`STORM: ${p.clamps} clamp hits — the storm deleted real world time`)
-    if (q.armed && q.lostArms >= 1) pass(`lost-time door armed the rescue without a 60 Hz demonstration (lostArms ${q.lostArms})`)
-    else fail('rescue never armed on a machine losing world time', `armed ${q.armed} lostArms ${q.lostArms}`)
-    if (q.steps >= 1) pass(`ladder stepped down under loss (steps ${q.steps}, dpr ${q.dpr})`)
-    else fail('ladder never stepped down while the world lost time', `steps ${q.steps}`)
+    if (q.lostMs > 0) pass(`the lost-time ledger recorded the deletion (${Math.round(q.lostMs)} ms)`)
+    else fail('the lost-time ledger recorded nothing on a clamping machine', `lostMs ${q.lostMs}`)
+    if (q.steps >= 4) pass(`ladder stepped past the old floor under loss (steps ${q.steps})`)
+    else fail('ladder never got past the old 3-step floor while the world lost time', `steps ${q.steps}`)
+    if (q.dpr < 1) pass(`pixels traded for time (dpr ${q.dpr}) — a player forgives a frame rate, not slow motion`)
+    else fail('dpr never left 1 on a machine losing world time', `dpr ${q.dpr}`)
     await page.close()
 }
 
