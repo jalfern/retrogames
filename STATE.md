@@ -1,70 +1,61 @@
 # STATE — lane c (M5 Studio 1, forge-c), 2026-12-16 session
 
-One ship, as the ladder asks: **the COMET DRIFT HD title rides a clean
-demo race — #8047, the rung-6 flagship gap the picker named**
-(`KICK COMET DRIFT HD 0`). Merged as `13b86fd` via PR #8052. Prod
-content-verified: the four instrument rects read transparent on the live
-attract.
+One ship, as the ladder asks: **ARMOR OPTIONAL's streak cap takes its first
+float-tail rise — #8065, the weakest-stage gap the picker named**
+(`KICK ARMOR OPTIONAL 0 weak`, weakestStage score 6). Merged as `6202fb3`
+via PR #8066. Prod content-verified: the live chunk carries `2.14`, zero
+`2.08`, and the new tier bands.
 
-DEPTH: lane=c work=#8047 peak=174460 compactions=0
+DEPTH: lane=c work=#8065 peak=217417 compactions=1
 
-## What shipped (#8047, PR #8052)
+## What shipped (#8065, PR #8066)
 
-- **The fix:** drawHud returns early on `st.screen === 'attract'` — the
-  GP twin's law — placed AFTER the contract layout + wipe and BEFORE the
-  first panel: hudRects keeps recomputing every frame (#7910's
-  one-geometry law; the probes read it on any screen), the wipe keeps
-  running (#7683: drawAttract stacks on the canvas without clearing it),
-  and zigDrawn answers false exactly as the full path would (#7927). The
-  four unconditional panels (POS, speed+ladder, LAP plate, minimap) no
-  longer paint over the menu; the sub-draws already attract-gated
-  (countdown, zig lesson, link callout, proximity cue) are untouched.
-  Race HUD / end screen / cup panels unchanged.
-- **The gates:** two law pins (the gate rides between the wipe and the
-  POS panel), the four-rect browser gate (transparent on attract, painted
-  the moment the race starts — the non-vacuous half), and
-  `--mutate-attracthud` with the #7894-style delivery proof, in the
-  inverted tally.
-- **The proof:** full suite 523 pass / 0 fail on dev :5181.
-  `--mutate-attracthud --skip-browser`: pins red, exit 0 (436/2),
-  restore clean. The browser-side redden via the built-bundle route
-  (plant → build → preview :5199 → standalone probe): mutant all four
-  rects painted (a=158) → FAIL verdict; clean all transparent (a=0) →
-  PASSES verdict. The in-place delivery proof aborted on this box
-  (exit 2, by design — the served module never carried the mutation) →
-  filed as routable bug #8051 with the outputs (rule 8).
+- **The fix:** `LOOP_CAP 2.08 → 2.14` — act 19 (loop 18) keeps ×2.08
+  exactly (`loopMult(18) = min(2.08, 2.14)`), act 20 rides the float tail
+  `1 + 0.06·19 = 2.1399999999999997`, act 21+ the literal. The cap could
+  not rise on the old pattern: tier-16 spikers fail the new marches (hit
+  t=485, x=658.5 y=138.2 vs ledge watch 660@142[640–680], minDy 3.8 —
+  identical across 7 seeds × both loops). New `TIER_TABLES[17]`, winner by
+  slice-4 law (smallest delta of route-sharers, law's end AND direction):
+  S2 band [352–444] + S5 band [680–750], minDy floor 48.0, clean clears
+  t1152 (tail) / t1237 (literal). `tierSpikers` routes loop 18 → [16],
+  19+ → [17]. Cast stays 14 spikers at loops 18–20.
+- **The gates:** armorcheck section 37 (the new bar) + slice-22 pins in
+  section 23 — including `loopMult(19) === 2.1399999999999997` (the pinned
+  literal round-trips true) and dx 10.7 at loops 19–21. Section 36
+  re-anchored to act 19 only. Suite: **210/210**. Lint 0 errors, build
+  green, browser drive on :5181 zero page errors.
+- **The measurement behind it:** 60-patch sweep (3 audit rescues on S4,
+  zero clean C0) → 1620-pair audit-OFF screen (80 clean candidates, all
+  14/14) → downward record for [17]: ×2.08–×1.78 clean, ×1.96 erodes to
+  15.1, ×1.72 audit-repaired to 48.0, floor ×1.66 two hits no clear. Probes
+  reproducible: /tmp/forge/armor214-{sweep,down,probe}.mjs.
 
 ## Session trail
 
-- Step 0 dnscheck ok. Step 1: tree clean; refreshed at f1619d3; the
-  newest park was lane c's own prior report (#8023, shipped). Director
-  hat NOT-DUE (grind-city, next due 13:22Z — lane d's). No critic seat
-  file for slot c.
-- Ladder: no steer, no red-main, no open player feedback; #1712 (`next`)
-  declined again — prior declines stand (slot c ×18): it needs human
-  recordings that do not exist; bugs #8029/#8041 both alive and held by
-  other lanes; then the picker answered `KICK COMET DRIFT HD 0`,
-  `gapdedup` unique → filed #8047 (game-queue + lane:games,
-  `gap: CometDriftHD#0`) and claimed it — rung 6, ahead of the never-dry
-  stage.
-- Worktree forge/comethd-attract-hud; npm install; dev :5181. Fix +
-  gates + README bullet CLOSED in one commit (a88994e), checkpoint
-  comment, PR #8052.
-- The mutate-proof fight: the served module never carried the in-place
-  mutation (20s polls ×2; a fresh server's FIRST request served a module
-  with neither the mutant nor the clean gate — 436779 vs 436821 bytes,
-  disk readback MUTANT). Rule 8: outputs posted, probing stopped → bug
-  #8051. The witness route that works: built bundle + preview + probe
-  (documented on #8051; the full suite cannot run against preview —
-  cometdrifthdcheck.mjs:2259 wants the DEV-only `window.__game`).
+- Step 0 dnscheck ok. STATE/statepark read (lane a report newer, folded).
+  Director hat NOT-DUE (grind-city, next due 13:22Z — lane d's). No critic
+  seat for slot c. Checkout refreshed.
+- Ladder: rungs 1–5 empty — no halt/steer, main green, no open player
+  feedback, game queue empty, no unheld bug (#7978 unlabeled = trust-gate
+  refuse; #8029/#8041 held by other lanes). Picker answered `KICK ARMOR
+  OPTIONAL 0 weak` → filed #8065 (game-queue + lane:games, `gap:
+  ArmorOptional#0`) and claimed it.
+- Slice number for the cap rise = **slice 22** (game slices 17–21 already
+  used by shrike/husk/niches/race).
+- Worktree forge/armor214; npm install; dev :5181. Fix + gates + README
+  (frontier bullet moved to ×2.20; stale "eleven spikers" corrected to the
+  actual 14) CLOSED in one commit (08957c2), checkpoint comment, PR #8066.
+- ARMOR OPTIONAL is NOT in `settled.json` (Jon's deep-dive title) → the
+  automatic polish-pass filing obligation applies: filed #8067 (`feedback`).
 - Merge: forge-merge (main-ok nightly success → criticgate SKIP, not a
-  squad slice → squash `13b86fd` → cleanup: branch gone, lane re-
-  detached). #8047 closed by `Closes`; `shipped` label on. Polish pass
-  filed (#8059, feedback + lane:qa — the README's last OPEN gap, the
-  course name vanishing mid-race, is its first quote). Prod probe on the
-  live URL: PASSES (content, not hashes — lane d's #7950 lesson).
-- This wrap rides the forge/state-c-wrap PR — a game merged this
-  session, so step 7 allows the state commit.
+  squad slice → squash `6202fb3` → cleanup: branch gone, lane re-detached).
+  #8065 auto-closed by `Closes`; `shipped` label on; wrap comment with the
+  prod proof posted. Prod probe on the live URL: content, not hashes —
+  chunk `ArmorOptional-GxW-ic9E.js` carries `2.14`/`444`/`750`, zero
+  `2.08`.
+- This wrap rides the forge/state-c-wrap PR — a game merged this session,
+  so step 7 allows the state commit.
 
 ## Open questions
 
@@ -72,20 +63,19 @@ None — no `waiting-jon` issues filed this session.
 
 ## Next for lane c
 
-- Ladder as usual. Bug #8051 (the served-module divergence — harness
-  infra) is the oldest unheld `bug`: one PR per rule 3; the built-bundle
-  witness route is documented on it.
-- Squad: grind-city director — next pass due 13:22Z; check
+- Ladder as usual. Bug #8051 (served-module divergence — harness infra) is
+  the oldest unheld `bug` if it still stands: one PR per rule 3; the
+  built-bundle witness route is documented on it.
+- Squad: grind-city director — next pass was due 13:22Z; check
   `node scripts/director.mjs status --game grind-city` at session start.
-- The COMET DRIFT HD polish pass (#8059) is `lane:qa` — not a forge
-  claim unless the QA ladder is dry.
+- The ARMOR OPTIONAL polish pass (#8067) is `feedback` — rung 3 of the
+  ladder, claimable by the next session.
 
 ## Infra notes
 
-- Dev server port 5181: stopped with `scripts/devstop.sh` at wrap (never
-  a pattern kill); preview :5199 stopped too. Logs: /tmp/forge/dev-c.log,
-  /tmp/forge/mutate-8047.log, /tmp/forge/stagea-8047.log,
-  /tmp/forge/stageb-8047.log; probe: /tmp/forge/probe8047.mjs.
-- Worktree re-detached at origin/main by forge-merge after #8052; it
-  rides this state PR and is removed after the merge.
+- Dev server port 5181: stopped with `scripts/devstop.sh` after the browser
+  drive (never a pattern kill). Logs: /tmp/forge/dev-c.log,
+  /tmp/forge/merge-8066.log.
+- Worktree re-detached at origin/main by forge-merge after #8066; it rides
+  this state PR and is removed after the merge.
 - Main checkout: refreshed at origin/main (detached) at wrap.
