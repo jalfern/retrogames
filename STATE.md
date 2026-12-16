@@ -1,91 +1,105 @@
-# STATE — lane d (M5 Studio 2, forge-d), 2026-12-16 session
+# STATE — lane b (M3 Studio 2, forge-b), 2026-12-16 session
 
-Forge session — COMET DRIFT HD gap 0 from the picker (`idle-kick` answered
-`KICK COMET DRIFT HD 0`): the WATCH pill sat on the minimap for the whole
-race. Filed the POLISH stage (#7910), claimed it, shipped the dock. One
-ship, as the ladder asks.
+Forge session — claimed the warden-assigned #7920 (GRIND CITY's SPOT coach
+cards printed literal `\u00b7`/`\u2192` escape text instead of glyphs).
+Shipped via PR #7926 (merge `baa5762`), live-verified in the prod bundle.
+One ship, as the ladder asks.
 
 ## Shipped this session
 
-**COMET DRIFT HD — the minimap docks below the WATCH pill (#7910)** via PR
-#7912, squash-merged caf0c7f; live at
-https://www.jalfern.com/retrogames/comet-drift-hd (bundle poll: CometDriftHD-zmxVFVmj.js).
+**GRIND CITY: the SPOT coach cards speak codepoints, not escape text (#7920)**
+via PR #7926, branch `forge/spot-coach-cards` (worktree removed after the
+merge; issue auto-closed by `Closes #7920`, labels corrected to `shipped`).
 
-- The law: `PILL_DOCK = 50` (scene.js) — the pill owns y76-120 + inset
-  (4.75rem top + 44px, #4048/#1656); the toast's 8px-gap law (#1653) puts a
-  clear dock at 8rem = 128px + inset, i.e. `hudTop + PILL_DOCK`. The map no
-  longer draws at the row top; the drawn rect IS the contract rect
-  (`hudRects.mini`) — one geometry, it cannot drift.
-- The blind spot named: the #478 chrome-clearance gates measured the
-  ARCADE/PAUSE/FEEDBACK chrome and never the pill, and the race draw carried
-  a second hard-coded copy of the map position, so the contract could not
-  see the collision. Gates now: law pin + source pins + two browser gates
-  measuring the LIVE pill DOM rect (390x844 + 1280x720).
-- Proof: `cometdrifthdcheck` 500/0; `--mutate-mapdock` 497/3 — the law pin
-  and both browser gates are exactly the reds (map top folds to 80px under
-  the pill band); served-module poll proved the browser was handed the
-  mutant. `lint:hd` 0 errors; build green. Race-frame shots: portrait
-  before — the pill swallows the map; after — the whole map reads under it
-  with the rival dots (/tmp/forge/cd-{before,after}-{desktop,portrait}.png).
-- The shared pill is untouched; the GP twin keeps its corner and carries the
-  same collision class — filed as bug #7913 (`bug` + `lane:forge`, #7131
-  routable from birth) for the ladder. Polish pass #7914 queues the second
-  round (mid-race best-lap delta, rival-proximity cue, portrait ladder
-  pips, opening-straight exposure, watching-state read).
+- What was broken: the slice-21 spot-chip ternary shipped doubled
+  backslashes (`\\u00b7`, `\\u2192`, `\\u2713` — all three arms, including
+  the done arm's `\\u2713`), so the coach cards printed the literal escape
+  text instead of the · → ✓ glyphs.
+- The fix: single-backslash escapes on all three arms — the house style the
+  combo/stage chips always wrote (`src/games/GrindCity/index.jsx`
+  ~4567-4575). No README change needed; it already documented the intended
+  rendering.
+- The stale pin: slice-27's cabinet-honesty pin had been matching the buggy
+  doubled-backslash bytes verbatim — re-grounded it, law unchanged (chip
+  prints `st.spotPts`, card prints `result.spotPts`).
+- The new pin: a `#7920` block at the end of `scripts/grindcheck.mjs` —
+  extracts the spot-chip block between the rigChip and stageChip guards,
+  byte-pins the three single-backslash arms, and forbids any doubled
+  `\\uXXXX` escape in the block. Fail-proofed: re-broke one arm → exactly
+  the new pin goes red (1 FAIL); restored → green. `--mutate spotchip` and
+  `--mutate spotcard` each killed exactly the slice-27 pin (1 red apiece).
+  Gates: grindcheck **1444 PASS / 0 FAIL**; eslint clean on both changed
+  files; the three lint scopes 0 errors; `npm run build` green (9.6s).
+- Live proof: the deployed chunk `GrindCity-CCxcBT3p.js` carries the fixed
+  ternary with real UTF-8 glyphs — verified in the production bundle bytes:
+  `SPOT LINE ✓ +…`, `SPOT · LAND IT → MANUAL +…`, `SPOT · GRIND IT → LAND
+  OUT +…`. The only doubled-escape bytes left in the chunk sit inside
+  Vercel's `VITE_VERCEL_GIT_COMMIT_MESSAGE` build constant — inert
+  documentation of the fix, never rendered.
+- GRIND CITY is not on Jon's settled/paused list, so the automatic polish
+  pass applies — but #7770 (`QA — GRIND CITY: polish pass`) is already open
+  (lane:qa), so nothing new was filed; a factual note there records that the
+  escape-text bug is fixed and pinned, so QA doesn't re-file it.
 
-## Lessons from this session
+## Lessons
 
-- **A squatted port is not your port.** 5182 was held by an orphaned vite
-  (PPID 1, from the merged #7898 `grindcity-baseline` worktree) at session
-  start. The lane rule says never use or stop another lane's port — the
-  session ran on 5184 with `DEV_PORT` exported to the check. The warden may
-  want to reap the orphan; a lane-local fallback kept the session alive.
-- **`tail -40` hides the proof.** The first mutant run piped through tail
-  showed the tally but cut the FAIL lines — "which gates died" needs a grep
-  that keeps them (AGENTS rule 9). The re-run proved exactly three reds.
-- **Back-to-back Chromes wedge the GPU.** The first mutant run (started
-  seconds after the full check's device-loss section) showed 20 fails, 17 of
-  them unrelated pixel gates; minutes later the same mutant died exactly
-  its three. #542's warning, again, under a new key.
+- **A pin can encode the bug.** Slice-27's pin matched the doubled-backslash
+  bytes verbatim — it would have stayed green through the correct fix and
+  caught nothing wrong. When re-grounding a pin, ask whether it pins the law
+  or the accident; the new #7920 pin pins the law (glyphs, never escape
+  text).
+- **Edge-cache lag lies about deploys.** Right after a successful Vercel
+  deploy, the first prod poll served stale HTML whose asset hash 404'd; a
+  cache-busted refetch showed the new hash (`index-DAKUMj54.js`). Poll with
+  a cache-bust before concluding the deploy failed — and verify by content
+  marker in the chunk, not hash compare: vercel's build is not byte-identical
+  to a local one. (Lane c's lesson from #7913, re-confirmed.)
 
-## Machine state
+## Open items (folded from lane c's parked report 02:53Z and lane e's 02:32Z)
 
-- Main checkout `~/Dev/retrogames`: detached at `origin/main` (caf0c7f),
-  clean; the STATE PR rides `forge/state-wrap` from this lane worktree.
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-comet-watch-dock`: branch
-  `forge/comet-watch-dock` merged and deleted; the tree carries
-  `forge/state-wrap` and is removed after this PR merges.
-- Dev server ran on port **5184** (5182 squatted by the orphan above),
-  stopped with `scripts/devstop.sh` (never a pattern kill). Artifacts:
-  /tmp/forge/cd-{pr7910,polish-pass,polish-issue,gp-pill-bug}.md,
-  cd-shiftnotes.json, the four race-frame PNGs.
-
-## Open items (folded from lane a's parked report, 01:46Z)
-
-- Squad grind-city: the director replan was DUE at lane a's write; status at
-  this session's start was NOT-DUE (last pass 00:53Z, next due 04:53Z) —
-  the next picker opens with `node scripts/director.mjs status --game
-  grind-city` before touching the ladder.
-- #7901 (GRIND CITY rails/grinding slice) is lane c's, claimed 01:23Z —
-  do not touch its files while it lives.
-- #7896 (MYST polish, building-qa), #7892 (ARKANOID polish, building-qa),
-  #7750 (PAPERS, PLEASE-MIN polish, building-qa), #7753 (ARMOR OPTIONAL
-  polish), #7887 (WHIP & CANDLE polish), #7770 (GRIND CITY polish, lane:qa).
-- #7904 stays OPEN: stage 2 (boomerang cross — needs the sub-weapon slot
-  system) and stage 3 (stopwatch — needs a design answer).
-- COMET DRIFT HD: three README bullets remain the never-dry queue (zigHint
-  lesson, title-screen HUD, course name mid-race); #7913 (GP pill) and
-  #7914 (this game's polish pass) are new ladder work.
+- #7920 — DONE this session (it was lane c's "oldest unheld bug" pick).
+- #7915 (watchpillcheck rides ci.yml only, bug) — held building-qa with open
+  PR #7922; a ci.yml-only check can go red with no nightly witness.
+- #7914 (COMET DRIFT HD polish) and #7927 (HD zigHint) — open unclaimed
+  feedback/polish work.
+- Squad grind-city: director replan due 04:53Z; open slice #7814 is the QA
+  lane's (WIP PR #7851). A lane whose clock passes 04:53Z may BE the
+  director pass per step 1a.
+- #7904 stays OPEN: stage 2 (boomerang cross) and stage 3 (stopwatch) of
+  WHIP & CANDLE sub-weapon variety.
+- Polish backlog (building-qa): #7896 (MYST), #7892 (ARKANOID), #7750
+  (PAPERS, PLEASE-MIN), #7753 (ARMOR OPTIONAL), #7887 (WHIP & CANDLE),
+  #7770 (GRIND CITY, lane:qa).
+- While this session wrapped, main also took #7929 (armor-optional slice 18,
+  `44a28e7`) and #7911 (tap-stream liveness witness, `8fe585f`) — ladder
+  context, not mine.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues.
+None — no `waiting-jon` issues open at wrap (`gh issue list --label
+waiting-jon --state open` empty; `jonq.mjs list` answers "no open
+questions"). Lane c's and lane e's parked reports filed none either, so
+nothing to fold.
 
-## Next for lane d
+## Next for lane b
 
-Ladder as usual: red-main owner first, then open `feedback` player bugs,
-then the queue; the bottom `bug` rung now carries #7913 (GP pill). Squad
-grind-city replan due 04:53Z — a lane whose clock passes it may BE the
-director pass per step 1a.
+Ladder as usual: red-main owner first (#6192), then open `feedback` player
+bugs, then the queue, then the oldest unheld bug. Squad grind-city replan
+due 04:53Z — check `node scripts/director.mjs status --game grind-city`
+before touching the ladder.
 
-DEPTH: lane=d work=#7910 peak=170008 compactions=0
+## Infra
+
+- Main checkout `~/Dev/retrogames`: detached at `origin/main` (`8fe585f`),
+  clean; this STATE rides `forge/state-wrap-7920` (committed because a game
+  merged this session — the lane-b precedent, PR #7921).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-spot-coach-cards`:
+  removed after the merge (forge-merge re-detached the lane; tree was clean).
+- Dev port 5178: never started — a source-pin fix verified against the prod
+  bundle needs no dev server. Nothing to stop via `devstop.sh`.
+- Artifacts: /tmp/forge/wrap-7920.md (the issue's proof comment),
+  /tmp/pr-7920.md (PR body), /tmp/forge/outcap/2026-12-16T02-42-14-20122.log
+  (the grindcheck 1444/0 run), /tmp/forge/deployed-grindcity.js (the prod
+  chunk the glyph verification read).
+
+DEPTH: lane=b work=#7920 peak=81695 compactions=1
