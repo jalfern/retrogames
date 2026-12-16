@@ -509,6 +509,12 @@ function makeCraft(id, name, color, startArc, skill) {
         convTell: 0,
         boost: 0, boosting: false,
         penalty: 0,                   // seconds of choked throttle left
+        // #8006: which rule the burn broke — 'side' (wrong-side clip at the
+        // buoy), 'skip' (the gate dropped) or 'jump' (throttle held through
+        // the reds). Cosmetic like pop/exitQ: the chip names it, the hash
+        // never reads it, the wire never carries it. '' = no burn lit (or a
+        // pre-#8006 snapshot, which the HUD answers with the old string).
+        penCause: '',
         jumped: false,                // #6788: marked for throttle held through the reds
         score: 0,                     // #3220: this hull's own bank — humans ride
         // MAKO/TUNDRA now, so the scoreboard must follow the seat, not the bay's
@@ -643,6 +649,7 @@ function judgeGate(gs, c, g, i) {
         // the hull reached the gate, it just rode the wrong side. The full skip
         // (below) keeps PENALTY_T: dropping the whole gate stays the dearer miss.
         c.penalty = PENALTY_GRAZE
+        c.penCause = 'side'           // #8006: the chip names the rule broken
         c.boost = Math.max(0, c.boost - 0.25)
         if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'miss', i, id: c.id })
     }
@@ -910,6 +917,7 @@ function stepCraft(gs, c, pad) {
         if (along > SKIP_MARGIN || c.progress > c.targetArc + SKIP_MARGIN) {
             c.judged[i] = -1
             c.penalty = PENALTY_T
+            c.penCause = 'skip'       // #8006: dropped gate, not a wrong side
             if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'miss', i, id: c.id })
         }
     }
@@ -1742,6 +1750,7 @@ export function step(gs, padIn, seatPads) {
         if (c.jumped && gatesOpen) {
             c.jumped = false
             c.penalty = Math.max(c.penalty, JUMP_T)
+            c.penCause = 'jump'       // #8006: the pop's rule, on the chip too
             gs.events.push({ t: gs.tick, type: 'jump', id: c.id })
         }
         pad.throttle = Math.max(0, Math.min(1, pad.throttle))
@@ -1799,6 +1808,9 @@ export function stateOf(gs) {
         rain: Math.round(p.rain * 100) / 100,  // squall at Kai's hull (#3191)
         boost: Math.round(p.boost * 100) / 100,
         airborne: p.airborne, penalty: p.penalty > 0,
+        // #8006: the chip's rule name — '' while no burn is lit (cosmetic,
+        // never hashed; the HUD maps it to the alarm string)
+        penCause: p.penalty > 0 ? p.penCause : '',
         // #3276 trick state for harness/HUD: pitch radians this air + handstand pays
         flip: Math.round(p.flipAng * 100) / 100, hsPaid: p.hsPaid,
         // #3280: grab pose + what the last landing paid (cosmetic, wire-free)
