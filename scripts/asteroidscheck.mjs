@@ -800,7 +800,7 @@ console.log('bounty digits + who-is-flying tell (#3730): the bounty pays visibly
 }
 
 // ------------------------------------------------------------------ mutants ----
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/Asteroids/index.jsx'
     const S = 'src/games/Asteroids/sim.js'

@@ -407,7 +407,7 @@ console.log(`neverbudry: ${pass} ok / ${fails.length} fail`)
 for (const f of fails) console.log(`  FAIL ${f}`)
 
 // --------------------------------------------------------------- mutants ----
-if (process.argv.includes('--mutant')) {
+if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const spec = {
         forge: [forgeMd, [rungPresent, rungAfterFlagship, stopOnFlagshipsGone, rungDemands]],
         kick: [kick, [kickWired]],

@@ -42,8 +42,8 @@
 // walk/kick -> die -> restart, zero page errors; S4 adds the default blue
 // seat and the WASD drop-in through real keystrokes.
 
-import { writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
+import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun } from '../src/games/DoubleDragon/sim.js'
@@ -55,7 +55,7 @@ import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SIM = join(ROOT, 'src/games/DoubleDragon/sim.js')
 const BASE = process.env.DDRAGON_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
-const MUTANT = process.argv.includes('--mutant')
+const MUTANT = process.argv.includes('--mutant') || process.argv.includes('--mutate')
 
 const r = new Report('ddragoncheck')
 
@@ -3388,13 +3388,13 @@ if (MUTANT) {
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
-        writeFileSync(SIM, src.replace(p.anchor, p.plant))
+        plant(SIM, src.replace(p.anchor, p.plant))
         let bad
         try {
             bad = 'dynamic-import'
             bad = await p.harm(await import(`../src/games/DoubleDragon/sim.js?mutant=${p.name}${Date.now()}`))
         } finally {
-            writeFileSync(SIM, src)
+            pull(SIM)
         }
         r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
     }
@@ -3406,7 +3406,7 @@ if (MUTANT) {
         const panchor = 'a: !!kb.j || !!p.a,           // jump'
         const pplant = 'a: !!kb.j || !!p.b,           // MUTANT(seat-swap): the friend\'s jump migrates onto B'
         if (!psrc.includes(panchor)) { console.error('MUTANT anchor (seat-swap) missing — p2pad moved; the plant must be re-anchored'); process.exit(2) }
-        writeFileSync(PP, psrc.replace(panchor, pplant))
+        plant(PP, psrc.replace(panchor, pplant))
         let bad
         try {
             bad = 'dynamic-import'
@@ -3418,7 +3418,7 @@ if (MUTANT) {
                     : null
             })()
         } finally {
-            writeFileSync(PP, psrc)
+            pull(PP)
         }
         r.check('mutant(seat-swap) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
     }
@@ -3431,7 +3431,7 @@ if (MUTANT) {
         const p2anchor = 'export const isReSeat = (seat2At) => seat2At >= 0'
         const p2plant = 'export const isReSeat = () => false /* MUTANT(reseat-blind): every seating looks like the first */'
         if (!p2src.includes(p2anchor)) { console.error('MUTANT anchor (reseat-blind) missing — p2pad moved; the plant must be re-anchored'); process.exit(2) }
-        writeFileSync(PP2, p2src.replace(p2anchor, p2plant))
+        plant(PP2, p2src.replace(p2anchor, p2plant))
         let bad
         try {
             bad = 'dynamic-import'
@@ -3442,7 +3442,7 @@ if (MUTANT) {
                     : null
             })()
         } finally {
-            writeFileSync(PP2, p2src)
+            pull(PP2)
         }
         r.check('mutant(reseat-blind) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
     }
@@ -3612,11 +3612,20 @@ if (MUTANT) {
                     const ink = []
                     const ctx = { fillStyle: '', fillRect: (x, y) => { if (x >= 124 && x < 141 && y >= 19 && y < 26) ink.push(ctx.fillStyle) } }
                     m.drawHud(ctx, gs)
-                    // '#000' is the pill's drop shadow (it rides into the zone at
-                    // +1,+1); the foreground must be one color, 25 px — the '1-1'
-                    // ink count. A '4-1' tag (29 px) or any other color fails here.
-                    const fg = ink.filter((c) => c !== '#000')
-                    return fg.length === 25 && fg.every((c) => c === '#8fd0ff')
+                    // #8091 Finding 2: the harm signature is exactly 25 px of
+                    // the planted street blue, and nothing else may inflate
+                    // the count. The zone is not empty: the hideout runs six
+                    // waves (#7775 gap-2), so the tick row starts at x 96 with
+                    // a 6px pitch and tick six (x 126) lands inside it — the
+                    // old "everything but the shadow" count read that one tick
+                    // pixel as tag ink (fg=26 vs the demanded 25) and
+                    // pill-blind survived the plant silently. Count only
+                    // '#8fd0ff': the drop shadow ('#000'), idle ticks
+                    // ('#3a3f52'), the blink ('#8a7333') and a live tick
+                    // ('#ffd98a') all fall away. Green on main as-is, and
+                    // still green once #8092 shifts the tick row clear.
+                    const fg = ink.filter((c) => c === '#8fd0ff')
+                    return fg.length === 25
                         ? 'HARM NAMED: the hideout\'s pill reads 1-1 in street blue again — the fourth chapter wears the first chapter\'s tag, and a player who just punched through the factory cannot see where they are: the stage pill lies about the run'
                         : null
                 },
@@ -3625,13 +3634,13 @@ if (MUTANT) {
         for (const p of artPlants) {
             const asrc = readFileSync(ART, 'utf8')
             if (!asrc.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — art.js moved; the plant must be re-anchored`); process.exit(2) }
-            writeFileSync(ART, asrc.replace(p.anchor, p.plant))
+            plant(ART, asrc.replace(p.anchor, p.plant))
             let bad
             try {
                 bad = 'dynamic-import'
                 bad = await p.harm()
             } finally {
-                writeFileSync(ART, asrc)
+                pull(ART)
             }
             r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
         }
@@ -3645,7 +3654,7 @@ if (MUTANT) {
             const ianchor = "jab_b: () => { audioController.playTone(294, 0.05, 'triangle', 0.12); audioController.playNoise(0.03, 0.05) },"
             const iplant = "jab_b: () => { audioController.playTone(294, 0.05, 'square', 0.10); audioController.playNoise(0.03, 0.05) }, /* MUTANT(mix-clash): 882 Hz beats the pickup chime again */"
             if (!isrc.includes(ianchor)) { console.error('MUTANT anchor (mix-clash) missing — index.jsx moved; the plant must be re-anchored'); process.exit(2) }
-            writeFileSync(IDX, isrc.replace(ianchor, iplant))
+            plant(IDX, isrc.replace(ianchor, iplant))
             let bad
             try {
                 bad = 'read-back'
@@ -3654,7 +3663,7 @@ if (MUTANT) {
                     ? 'HARM NAMED: the jab is a square again — its third harmonic lands a 2 Hz beat under the pickup chime\'s middle note, and on a phone\'s thin midrange the blue seat\'s punches and the steel reward smear into one buzz: you cannot hear what you just did'
                     : null
             } finally {
-                writeFileSync(IDX, isrc)
+                pull(IDX)
             }
             r.check('mutant(mix-clash) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
         }
@@ -3667,7 +3676,7 @@ if (MUTANT) {
             const i2anchor = "seatBack: () => { audioController.playSweep(1175, 587, 0.12, 'square', 0.075); audioController.playTone(440, 0.1, 'square', 0.05, 0.1) },"
             const i2plant = "seatBack: () => { audioController.playSweep(880, 440, 0.12, 'square', 0.04); audioController.playTone(330, 0.1, 'square', 0.035, 0.1) }, /* MUTANT(seat-deaf): the handback news sinks into the burst */"
             if (!i2src.includes(i2anchor)) { console.error('MUTANT anchor (seat-deaf) missing — index.jsx moved; the plant must be re-anchored'); process.exit(2) }
-            writeFileSync(IX2, i2src.replace(i2anchor, i2plant))
+            plant(IX2, i2src.replace(i2anchor, i2plant))
             let bad
             try {
                 bad = 'read-back'
@@ -3676,7 +3685,7 @@ if (MUTANT) {
                     ? 'HARM NAMED: the descent is back at 880 Hz / 0.04 — the machine-gun burst owns that band (the whoosh LP700 bed plus the hits\' square thirds at ~699 Hz), so the handback news measures buried inside the volley: the friend walks away, the computer takes the seat, and nobody at the phone hears a word of it'
                     : null
             } finally {
-                writeFileSync(IX2, i2src)
+                pull(IX2)
             }
             r.check('mutant(seat-deaf) goes RED: harm named', bad !== null, bad || 'harm NOT named — mutant survived')
         }
@@ -3879,9 +3888,12 @@ if (MUTANT) {
 // (four tags, four colors, an unknown stage falls back to the street), and
 // the pixels — drawHud is rendered per stage on a recording ctx and the pill
 // zone (x 124..140, rows 19..25) is decoded back into a 7x17 grid that must
-// match FONT glyph for glyph. The zone carries nothing else: wave ticks end
-// at x 118 (#7354 shifted them a pitch), the shadow rides '#000', the boss
-// bar sits on row 34, the score/lives flashes start at row 26.
+// match FONT glyph for glyph. The zone carries other ink — the hideout runs
+// six waves (#7775 gap-2), so its tick row starts at x 96 with a 6px pitch
+// and the sixth tick (x 126) lands inside it — but never in a tag color:
+// the scenario parks waveIdx at -1, so every tick draws idle slate
+// (#3a3f52), the shadow rides '#000', the boss bar sits on row 34, and the
+// score/lives flashes start at row 26. (#8091 Finding 3.)
 {
     const tags = [1, 2, 3, 4].map((s) => stageTag(s).tag)
     r.check('#7755 stage pill — the table names all four chapters (1-1..4-1)',
@@ -3897,6 +3909,11 @@ if (MUTANT) {
         const st = stageTag(s)
         const gs = makeGame(5)
         gs.stage = s
+        // #8091 Finding 3: park the wave ticks — a LIVE tick wears #ffd98a,
+        // the hideout's own tag color, so a mid-wave decode would read tick
+        // gold as tag ink. waveIdx -1 draws every tick idle slate, which no
+        // chapter's tag color matches.
+        gs.waveIdx = -1
         const ink = []
         const ctx = { fillStyle: '', fillRect: (x, y) => { if (ctx.fillStyle === st.color && x >= 124 && x < 141 && y >= 19 && y < 26) ink.push([x - 124, y - 19]) } }
         drawHud(ctx, gs)

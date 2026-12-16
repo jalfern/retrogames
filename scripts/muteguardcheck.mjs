@@ -137,6 +137,11 @@ const SAFE = {
     // #1711 S8: CLAP_DUMP copies the synth take's stored bytes to a tmp path
     // for the --file= analyze self-prove; paths outside tmpdir are refused.
     'plaicraft-clap.mjs': 'CLAP_DUMP take-dump constrained to tmpdir; reads --file, mutates nothing tracked',
+    // Read 2026-12-16 (#8091): the --mutate alias brought claptestplay into the
+    // audit's view. Its only write is the claptest-take-*.json dump under
+    // realpathSync(os.tmpdir()) handed to the `--file=` re-grade child, and
+    // rmSync'd right after. Nothing tracked is ever rewritten.
+    'claptestplay.mjs': 'take dumps under tmpdir for the plaicraft-clap --file= re-grade; never rewrites tracked files',
     'ws2check.mjs': 'mkdtemp fixture dirs + tmpdir html only; mutants run in memory',
     // Pre-existing on main since 2ee8b35 (scripts/*.mjs is docs-shaped, so no
     // scope ran the audit when it landed — noted on #1571). Read 2026-11-05:

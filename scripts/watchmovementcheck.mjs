@@ -46,7 +46,8 @@
 // Kinematics are analytic in t, so gates 2–5 need no real-time waiting.
 
 import { guardChrome } from './chromecleanup.mjs'
-import { readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { plantNew, pull } from './lib/mutateguard.mjs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -87,12 +88,12 @@ const bandOverlaps = (mesh, stack) => mesh.map(m => {
 })
 
 // --- MUTANT: out-of-plane third wheel must turn the tooth-band law red
-const mutArg = process.argv.indexOf('--mutant')
+const mutArg = ['--mutant', '--mutate'].map((f) => process.argv.indexOf(f)).find((i) => i >= 0) ?? -1
 if (mutArg >= 0 && process.argv[mutArg + 1] === 'outofplane') {
   const needle = 'z: 1.90, rRoot: 1.0925' // third wheel spec
   if (!html.includes(needle)) { console.error('mutant: needle not found in page'); process.exit(1) }
   const TMP = 'public/demos/.wm-mutant-tmp.html'
-  writeFileSync(resolve(ROOT, TMP), html.replace(needle, 'z: 2.45, rRoot: 1.0925'))
+  plantNew(resolve(ROOT, TMP), html.replace(needle, 'z: 2.45, rRoot: 1.0925'))
   let caught = false, detail = ''
   try {
     const mb = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--mute-audio'] })
@@ -109,7 +110,7 @@ if (mutArg >= 0 && process.argv[mutArg + 1] === 'outofplane') {
       caught = ovs.some(o => o.ov < 0.02)
     } finally { await mb.close() }
   } finally {
-    rmSync(resolve(ROOT, TMP), { force: true })
+    pull(resolve(ROOT, TMP))
     guardChrome()
   }
   console.log(caught
